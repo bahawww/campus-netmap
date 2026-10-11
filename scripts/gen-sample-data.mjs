@@ -2,7 +2,7 @@
 // Koordinat hanya placeholder; ganti dengan denah kampus asli.
 import { writeFileSync } from 'node:fs'
 
-const [LNG0, LAT0] = [106.8270, -6.3630] // titik pojok gedung (dummy)
+const [LNG0, LAT0] = [110.4338, -7.0530] // pojok gedung (dummy) di kampus Polines, Tembalang, Semarang
 const W = 0.0002, H = 0.00015 // ukuran 1 ruangan dalam derajat
 const floors = [
   { level: 0, name: 'Lantai 1' },

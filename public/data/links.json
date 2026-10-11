@@ -1,0 +1,65 @@
+[
+  {
+    "id": "l-mv38neibbq9",
+    "a": "RT-1",
+    "b": "SW-1",
+    "kind": "utp",
+    "route": "orth"
+  },
+  {
+    "id": "l-mv38nj84a47",
+    "a": "RT-1",
+    "b": "AP-1",
+    "kind": "utp",
+    "route": "orth"
+  },
+  {
+    "id": "l-mv38nnz8qne",
+    "a": "SW-1",
+    "b": "AP-3",
+    "kind": "utp",
+    "route": "orth"
+  },
+  {
+    "id": "l-mv38nqqolvb",
+    "a": "SW-1",
+    "b": "AP-2",
+    "kind": "utp",
+    "route": "orth"
+  },
+  {
+    "id": "l-mv3cpzusuna",
+    "a": "SW-2",
+    "b": "AP-4",
+    "kind": "utp",
+    "route": "orth"
+  },
+  {
+    "id": "l-mv3cq2eomd0",
+    "a": "SW-2",
+    "b": "AP-5",
+    "kind": "utp",
+    "route": "orth"
+  },
+  {
+    "id": "l-mv3cq50si2o",
+    "a": "SW-2",
+    "b": "AP-8",
+    "kind": "utp",
+    "route": "orth"
+  },
+  {
+    "id": "l-mv3cq768o4f",
+    "a": "SW-2",
+    "b": "AP-7",
+    "kind": "utp",
+    "route": "orth"
+  },
+  {
+    "id": "l-mv3cq9kmtsk",
+    "a": "SW-2",
+    "b": "AP-6",
+    "kind": "utp",
+    "route": "orth"
+  }
+]
