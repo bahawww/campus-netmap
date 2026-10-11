@@ -13,7 +13,7 @@ function hint(ed: ReturnType<typeof useEditor.getState>, nSel: number): string {
       return n ? `Titik ${n + 1}: klik, atau ketik panjang (4) / panjang+sudut (4a90) lalu Enter · Shift/F8 = ortho · ${n >= 3 ? 'Enter/dobel klik = selesai · ' : ''}Backspace = undo titik` : 'Klik titik pertama poligon'
     case 'door': return 'Klik di sisi ruangan untuk menaruh pintu (lebar diatur di panel Gambar) · seret tanda untuk menggeser · Esc selesai'
     case 'device': return `Klik untuk menaruh ${ed.deviceType} · Esc selesai`
-    case 'link': return ed.linkFrom ? 'Klik perangkat tujuan kabel · klik perangkat sama = batal' : 'Klik perangkat asal kabel'
+    case 'link': return ed.linkFrom ? 'Klik perangkat tujuan kabel · boleh ganti lantai / gedung dulu (kabel antar lantai / backbone) · klik perangkat sama = batal' : 'Klik perangkat asal kabel'
     case 'ruler': return n === 1 ? 'Klik titik kedua · atau ketik jarak lalu Enter' : 'Klik titik pertama untuk mengukur'
     default:
       return ed.mode === 'building' ? 'Mode gedung: seret handle untuk ubah denah · klik gedung lain untuk memilih · F = zoom ke gedung'

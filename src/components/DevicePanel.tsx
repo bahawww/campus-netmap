@@ -1,9 +1,14 @@
+import type { Data } from '../dataStore'
+import { effStatus, useLiveDevices } from '../live'
 import { useMapStore } from '../store'
+import Insights from './Insights'
 import type { Building, DeviceType, Devices } from '../types'
 
 const LABEL: Record<DeviceType, string> = { router: 'Router', switch: 'Switch', ap: 'Access Point', server: 'Server' }
 
-export default function DevicePanel({ buildings, devices }: { buildings: Building[]; devices: Devices }) {
+export default function DevicePanel({ buildings, devices, data }: { buildings: Building[]; devices: Devices; data: Data }) {
+  const live = useLiveDevices()
+  const isDown = (d: { id: string; status: 'up' | 'down' }) => effStatus(d, live) === 'down'
   const { level, buildingId, types, query, selectedId, toggleType, setQuery, select, setBuilding, showLinks, showLabels, toggleView } = useMapStore()
   const building = buildings.find((b) => b.id === buildingId) ?? buildings[0]
   const overview = !buildingId
@@ -36,11 +41,11 @@ export default function DevicePanel({ buildings, devices }: { buildings: Buildin
       </div>
       {overview && !q ? (
         <>
-          <p className="hint">Ringkasan: {buildings.length} gedung · {devices.features.length} perangkat{devices.features.some((f) => f.properties.status === 'down') ? ` · ${devices.features.filter((f) => f.properties.status === 'down').length} DOWN` : ''}. Zoom dekat untuk melihat isi lantai dasar semua gedung; pilih gedung di daftar atau klik gedung di peta untuk masuk.</p>
+          <p className="hint">Ringkasan: {buildings.length} gedung · {devices.features.length} perangkat{devices.features.some((f) => isDown(f.properties)) ? ` · ${devices.features.filter((f) => isDown(f.properties)).length} DOWN` : ''}. Zoom dekat untuk melihat isi lantai dasar semua gedung; pilih gedung di daftar atau klik gedung di peta untuk masuk.</p>
           <ul>
             {buildings.map((b) => {
               const ds = devices.features.filter((f) => f.properties.building === b.id)
-              const down = ds.filter((f) => f.properties.status === 'down').length
+              const down = ds.filter((f) => isDown(f.properties)).length
               return (
                 <li key={b.id} onClick={() => setBuilding(b.id)}>
                   <b>{b.name}</b>
@@ -57,12 +62,13 @@ export default function DevicePanel({ buildings, devices }: { buildings: Buildin
         {list.map((d) => (
           <li key={d.id} className={d.id === selectedId ? 'sel' : ''} onClick={() => select(d.id, d.level, d.building)}>
             <span className={`dot ${d.type}`} /> {d.name}
-            <small>{d.ip} · {floorName(d)}{d.status === 'down' ? ' · DOWN' : ''}</small>
+            <small>{d.ip} · {floorName(d)}{isDown(d) ? ' · DOWN' : ''}</small>
           </li>
         ))}
       </ul>
       </>
       )}
+      <Insights data={data} />
     </aside>
   )
 }

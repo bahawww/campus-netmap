@@ -21,6 +21,14 @@ const FEATURES: [string, string][] = [
   ['Kolaborasi', 'Banyak orang mengedit bersamaan seperti Google Docs: kursor dan nama tampil, otomatis tersimpan. Undo hanya membatalkan perubahanmu; "Batal edit" mengurungkan semua perubahanmu di sesi ini.'],
   ['Warna', 'Warna gedung, lantai, dan ruangan bisa diubah (tombol ↺ = bawaan). Kunci ruangan agar tidak tergeser.'],
   ['Data', 'Ekspor/impor JSON dan CSV ada di bagian "Data" di panel editor.'],
+  ['Kabel antar lantai & gedung', 'Alat Kabel: klik perangkat asal, ganti lantai/gedung, klik perangkat tujuan. Atau pilih perangkat > "Sambung kabel ke perangkat…". Antar lantai tampil sebagai cincin (klik = lompat ke ujung lain); antar gedung (backbone) tampil sebagai garis tebal di peta. Panjang termasuk kenaikan vertikal (3,5 m/lantai; backbone turun ke lantai dasar). Panel "Backbone & antar lantai" memantau statusnya.'],
+  ['Status live', 'Server mem-ping IP semua perangkat tiap 15 detik (DOWN setelah 2 kali gagal). Titik perangkat bergaris merah = DOWN, riwayat naik/turun di panel kiri. Saklar "Pakai status hasil ping" bisa dimatikan.'],
+  ['Analisis jaringan', 'Jalur kabel terpendek antar dua perangkat (meter, hop) dan dampak jika satu perangkat mati; hasilnya disorot di peta dan di diagram topologi.'],
+  ['Topologi', 'Tab "Topologi": diagram otomatis router → switch → AP. Klik perangkat untuk membukanya di peta.'],
+  ['Coverage WiFi', 'Perkiraan sinyal AP per lantai (heatmap), memperhitungkan tembok dan daya pancar AP. Persentase area tanpa sinyal layak ikut dihitung.'],
+  ['Port', 'Kotak port per perangkat: hijau = terpakai, merah = bentrok. Di mode edit bisa isi VLAN/catatan per port dan memasang kabel ke port.'],
+  ['Laporan', 'PDF denah per lantai + tabel, dan Excel inventaris perangkat/kabel (panel kiri > Laporan).'],
+  ['Riwayat & versi', 'Log siapa mengubah apa, snapshot otomatis tiap ±5 menit, simpan versi bernama, dan kembalikan seluruh data ke versi lama (di panel editor).'],
 ]
 
 // Toolbar melayang ala CAD di atas peta + lembar bantuan pintasan

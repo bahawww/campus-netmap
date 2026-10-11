@@ -4,6 +4,8 @@ import react from '@vitejs/plugin-react'
 import { getYDoc, setupWSConnection } from 'y-websocket/bin/utils'
 import { randomBytes, timingSafeEqual } from 'node:crypto'
 import type { IncomingMessage } from 'node:http'
+import { monitor } from './server/monitor.ts'
+import { versions } from './server/versions.ts'
 import { defineConfig, loadEnv, type Plugin, type PreviewServer, type ViteDevServer } from 'vite'
 import { WebSocketServer } from 'ws'
 
@@ -90,10 +92,10 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'NETMAP_')
   if (!env.NETMAP_USER || !env.NETMAP_PASS) throw new Error('Isi NETMAP_USER dan NETMAP_PASS di .env.local')
   return {
-  plugins: [auth(env.NETMAP_USER, env.NETMAP_PASS), react(), collab()],
+  plugins: [auth(env.NETMAP_USER, env.NETMAP_PASS), react(), collab(), monitor(), versions()],
   // Simpan dari server tidak boleh memicu reload halaman
   server: {
-    watch: { ignored: ['**/public/data/**'] },
+    watch: { ignored: ['**/public/data/**', '**/.netmap-data/**'] },
     allowedHosts: ['map.louvre.my.id'],
   },
   }

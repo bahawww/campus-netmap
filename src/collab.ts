@@ -14,6 +14,11 @@ export const maps = {
   doors: ydoc.getMap<unknown>('doors'),
 }
 
+// Log perubahan (siapa mengubah apa, kapan): Y.Array bersama, tidak ikut undo
+export interface LogEntry { t: number; u: string; x: string }
+export const logArr = ydoc.getArray<LogEntry>('log')
+export const useLog = create<{ log: LogEntry[] }>(() => ({ log: [] }))
+
 export const LOCAL = 'local' // origin edit lokal: hanya ini yang bisa di-undo (edit orang lain tidak ikut)
 export const SEED = 'seed'
 
@@ -39,6 +44,7 @@ export const usePeers = create<{ peers: Peer[] }>(() => ({ peers: [] }))
 const saved = (() => { try { return localStorage.getItem('netmap-name') } catch { return null } })()
 export const me = { name: saved || `Tamu-${ydoc.clientID % 1000}`, color: COLORS[ydoc.clientID % COLORS.length] }
 export const useMe = create<{ name: string }>(() => ({ name: me.name }))
+logArr.observe(() => useLog.setState({ log: logArr.toArray().slice(-300).reverse() }))
 export function setMyName(name: string) {
   me.name = name.trim() || me.name
   useMe.setState({ name: me.name })
