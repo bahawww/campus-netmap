@@ -22,8 +22,8 @@ export default function App() {
         <MapView {...data} />
         {editing && <Toolbar />}
         {editing && <Hud />}
-        <FloorSwitcher floors={(data.buildings.find((b) => b.id === buildingId) ?? data.buildings[0]).floors} />
-        {!editing && <button className="edit-btn" onClick={() => setEditing(true)}>✎ Edit peta</button>}
+        {buildingId && <FloorSwitcher floors={(data.buildings.find((b) => b.id === buildingId) ?? data.buildings[0]).floors} />}
+        {!editing && <button className="edit-btn" onClick={() => { if (!buildingId) useMapStore.getState().setBuilding(data.buildings[0].id); setEditing(true) }}>✎ Edit peta</button>}
       </main>
     </div>
   )

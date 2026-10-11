@@ -1,0 +1,62 @@
+import * as Y from 'yjs'
+import { WebsocketProvider } from 'y-websocket'
+import { create } from 'zustand'
+import type { Pt } from './geo'
+
+// Dokumen bersama (CRDT Yjs): satu Y.Map per jenis data, isinya objek JSON per entitas (id -> objek).
+// Dua orang mengedit entitas yang berbeda = digabung otomatis; entitas yang sama = yang terakhir menang.
+export const ydoc = new Y.Doc()
+export const maps = {
+  buildings: ydoc.getMap<unknown>('buildings'),
+  rooms: ydoc.getMap<unknown>('rooms'),
+  devices: ydoc.getMap<unknown>('devices'),
+  links: ydoc.getMap<unknown>('links'),
+  doors: ydoc.getMap<unknown>('doors'),
+}
+
+export const LOCAL = 'local' // origin edit lokal: hanya ini yang bisa di-undo (edit orang lain tidak ikut)
+export const SEED = 'seed'
+
+export const undoManager = new Y.UndoManager(Object.values(maps), { trackedOrigins: new Set([LOCAL]), captureTimeout: 500 })
+
+export const useUndo = create<{ canUndo: boolean; canRedo: boolean }>(() => ({ canUndo: false, canRedo: false }))
+const syncUndo = () => useUndo.setState({ canUndo: undoManager.undoStack.length > 0, canRedo: undoManager.redoStack.length > 0 })
+;(['stack-item-added', 'stack-item-popped', 'stack-cleared'] as const).forEach((ev) => undoManager.on(ev, syncUndo))
+export const undo = () => undoManager.undo()
+export const redo = () => undoManager.redo()
+// Urungkan semua perubahan yang dibuat di sesi ini (perubahan orang lain tetap)
+export const undoAll = () => { undoManager.stopCapturing(); while (undoManager.undoStack.length) undoManager.undo() }
+
+export const provider = new WebsocketProvider(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`, 'collab', ydoc)
+export const useSync = create<{ status: 'connecting' | 'online' | 'offline'; synced: boolean }>(() => ({ status: 'connecting', synced: false }))
+provider.on('status', (e: { status: string }) => useSync.setState({ status: e.status === 'connected' ? 'online' : e.status === 'connecting' ? 'connecting' : 'offline' }))
+provider.on('sync', (synced: boolean) => useSync.setState({ synced }))
+
+// Kehadiran (awareness): siapa yang online, kursor, dan pilihan masing-masing
+const COLORS = ['#e8590c', '#1c7ed6', '#2f9e44', '#ae3ec9', '#d6336c', '#0c8599', '#f08c00', '#5f3dc4']
+export interface Peer { id: number; user: { name: string; color: string }; cursor: Pt | null; sel: string[]; bid: string; level: number }
+export const usePeers = create<{ peers: Peer[] }>(() => ({ peers: [] }))
+const saved = (() => { try { return localStorage.getItem('netmap-name') } catch { return null } })()
+export const me = { name: saved || `Tamu-${ydoc.clientID % 1000}`, color: COLORS[ydoc.clientID % COLORS.length] }
+export const useMe = create<{ name: string }>(() => ({ name: me.name }))
+export function setMyName(name: string) {
+  me.name = name.trim() || me.name
+  useMe.setState({ name: me.name })
+  provider.awareness.setLocalStateField('user', { ...me })
+  try { localStorage.setItem('netmap-name', me.name) } catch { /* abaikan */ }
+}
+provider.awareness.setLocalStateField('user', { ...me })
+provider.awareness.on('change', () => {
+  const peers: Peer[] = []
+  provider.awareness.getStates().forEach((s, id) => { if (id !== ydoc.clientID && s.user) peers.push({ id, user: s.user, cursor: s.cursor ?? null, sel: s.sel ?? [], bid: s.bid ?? '', level: s.level ?? 0 }) })
+  usePeers.setState({ peers })
+})
+export const setPresence = (patch: Partial<Pick<Peer, 'cursor' | 'sel' | 'bid' | 'level'>>) =>
+  Object.entries(patch).forEach(([k, v]) => provider.awareness.setLocalStateField(k, v))
+
+// Promise: selesai saat sinkron pertama dengan server
+export const whenSynced = () => new Promise<void>((resolve) => {
+  if (provider.synced) return resolve()
+  const h = (s: boolean) => { if (s) { provider.off('sync', h); resolve() } }
+  provider.on('sync', h)
+})
