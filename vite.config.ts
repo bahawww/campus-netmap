@@ -17,7 +17,9 @@ function collab(): Plugin {
         if (!req.url?.startsWith('/collab')) return // sisanya (HMR Vite) bukan urusan kita
         // Hanya dari halaman situs ini sendiri (Origin = Host)
         const origin = req.headers.origin
-        if (!origin || new URL(origin).host !== req.headers.host) return void socket.destroy()
+        let host = ''
+        try { host = new URL(origin ?? '').host } catch { /* Origin rusak / "null" */ }
+        if (!host || host !== req.headers.host) return void socket.destroy()
         wss.handleUpgrade(req, socket, head, (ws) => setupWSConnection(ws, req, { docName: 'netmap' }))
       })
 
