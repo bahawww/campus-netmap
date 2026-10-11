@@ -1,10 +1,10 @@
 import { create } from 'zustand'
-import { angleDeg, bbox, center, flipPt, inRing, nearestOnRing, pointInRing, polar, mPerDeg, open, pointBox, rectRing, resizeToM, rotatePt, sizeM, snapBox, snapTol, stripRing, translate, type Box, type Guide, type Pt } from './geo'
+import { angleDeg, bbox, center, flipPt, inRing, nearestOnRing, pointInRing, polar, mPerDeg, open, pointBox, rectRing, resizeToM, rotatePt, sizeM, snapBox, snapTol, translate, type Box, type Guide, type Pt } from './geo'
 import { useDataStore, type NewDevice, type NewRoom } from './dataStore'
 import { useMapStore } from './store'
 import type { DeviceType, LinkKind } from './types'
 
-export type Tool = 'select' | 'rect' | 'poly' | 'device' | 'link' | 'brect' | 'bpoly' | 'ruler' | 'door' | 'stair' | 'stairp' | 'void' // brect/bpoly = gambar denah gedung baru
+export type Tool = 'select' | 'rect' | 'poly' | 'device' | 'link' | 'brect' | 'bpoly' | 'ruler' | 'door' | 'stair' | 'void' // brect/bpoly = gambar denah gedung baru
 export type Mode = 'rooms' | 'building'
 export type Arrange = 'left' | 'cx' | 'right' | 'top' | 'cy' | 'bottom' | 'distH' | 'distV'
 
@@ -16,8 +16,8 @@ interface EditorState {
   deviceType: DeviceType // jenis perangkat yang ditaruh oleh alat 'device'
   focus: boolean // mode fokus: peta dasar diganti kanvas gambar (grid + penggaris) untuk satu gedung
   toggleFocus: () => void
-  stairWidth: number // lebar tangga belok (m)
-  setStairWidth: (w: number) => void
+  stairKind: 'tangga' | 'flat' // tangga berundak, atau bordes/flat (ruang istirahat tanpa anak tangga)
+  setStairKind: (k: 'tangga' | 'flat') => void
   doorWidth: number // lebar pintu baru (m)
   setDoorWidth: (w: number) => void
   linkKind: LinkKind
@@ -27,8 +27,10 @@ interface EditorState {
   draft: Pt[] // titik yang sudah diklik saat menggambar
   cursor: Pt | null // posisi mouse untuk pratinjau
   guides: Guide[] // garis bantu (snap) yang sedang tampil
-  clipboard: { rooms: NewRoom[]; devices: NewDevice[] }
+  clipboard: { rooms: NewRoom[]; devices: NewDevice[]; from?: { bid: string; level: number } }
   newBuilding: (outline: Pt[]) => void
+  wallMagnet: boolean // magnet kabel: titik belok menempel ke tembok ruangan / denah gedung
+  toggleWallMagnet: () => void
   snapOn: boolean // snap ke objek/garis bantu/grid (tahan Alt = mati sementara)
   ortho: boolean // arah dikunci kelipatan 45 derajat saat menggambar (Shift = sementara)
   numInput: string // ukuran yang diketik saat menggambar (mis. 5x3 atau 4a90)
@@ -163,6 +165,59 @@ function osnapTargets(exclude: string[]) {
 }
 
 // Snap titik: OSNAP (sudut/tengah/perangkat) didahulukan, lalu garis bantu sejajar, lalu grid
+// Magnet tembok: titik terdekat di sisi ruangan / denah gedung (lantai aktif) dalam toleransi tolDeg, digeser gapM ke sisi tempat kursor berada (gapM 0 = tepat di garis tembok)
+const WALL_GAP = 0 // m: kabel tepat segaris dengan tembok (tanpa jarak); perangkat memakai jarak sendiri
+export function wallSnap(p: Pt, tolDeg: number, gapM = WALL_GAP): { pt: Pt; a: Pt; b: Pt } | null {
+  const { bid, level } = here()
+  const d = useDataStore.getState().data
+  const bd = d?.buildings.find((b) => b.id === bid)
+  if (!d || !bd) return null
+  const rings: Pt[][] = [bd.outline as Pt[], ...d.rooms.features.filter((f) => f.properties.building === bid && f.properties.level === level).map((f) => open(f.geometry.coordinates[0]))]
+  let best: ReturnType<typeof nearestOnRing> | null = null
+  for (const r of rings) { const n = nearestOnRing(p, r); if (n.d <= tolDeg && (!best || n.d < best.d)) best = n }
+  if (!best) return null
+  const m = mPerDeg(p[1])
+  const sx = (best.b[0] - best.a[0]) * m.x, sy = (best.b[1] - best.a[1]) * m.y, l = Math.hypot(sx, sy) || 1
+  const nx = -sy / l, ny = sx / l
+  const side = Math.sign((p[0] - best.pt[0]) * m.x * nx + (p[1] - best.pt[1]) * m.y * ny) || 1
+  return { pt: [best.pt[0] + (nx * side * gapM) / m.x, best.pt[1] + (ny * side * gapM) / m.y], a: best.a, b: best.b }
+}
+
+// Posisi perangkat: menempel ke tembok terdekat (magnet, 25 cm dari tembok), selain itu grid. Mengembalikan label/garis untuk HUD.
+export function devicePt(raw: Pt, zoom: number): { p: Pt; guides: Guide[]; label: string } {
+  if (useEditor.getState().wallMagnet && snapActive()) {
+    const w = wallSnap(raw, snapTol(zoom) * 1.5, 0.25)
+    if (w) return { p: w.pt, guides: [{ kind: 'size', line: [w.a, w.b] }], label: 'Tembok' }
+  }
+  return { p: gridPt(raw), guides: [], label: '' }
+}
+
+// Bantu atur kabel: titik belok menempel lurus (horizontal/vertikal) atau 45° terhadap titik sebelum & sesudahnya, dengan garis bantu
+export function cableSnap(p: Pt, neighbors: Pt[], zoom: number): { p: Pt; guides: Guide[]; label: string } {
+  if (!snapActive()) return { p, guides: [], label: '' }
+  const tol = snapTol(zoom), m = mPerDeg(p[1])
+  const q: Pt = [...p]
+  const guides: Guide[] = []
+  let label = ''
+  for (const n of neighbors) {
+    if (Math.abs(q[0] - n[0]) < tol) { q[0] = n[0]; guides.push({ kind: 'align', line: [n, [n[0], q[1]]] }); label = 'Tegak lurus' }
+    if (Math.abs(q[1] - n[1]) < tol) { q[1] = n[1]; guides.push({ kind: 'align', line: [n, [q[0], n[1]]] }); label = label ? 'Siku' : 'Datar' }
+  }
+  if (!label) for (const n of neighbors) { // tak ada yang lurus: coba diagonal 45°
+    const dx = (q[0] - n[0]) * m.x, dy = (q[1] - n[1]) * m.y
+    if (Math.abs(Math.abs(dx) - Math.abs(dy)) < tol * m.x) {
+      const d = (Math.abs(dx) + Math.abs(dy)) / 2
+      q[0] = n[0] + (Math.sign(dx) * d) / m.x; q[1] = n[1] + (Math.sign(dy) * d) / m.y
+      guides.push({ kind: 'align', line: [n, q] }); label = '45°'; break
+    }
+  }
+  if (useEditor.getState().wallMagnet) { // magnet tembok menimpa hasil sejajar (sumbu tembok tetap lurus dengan tetangga bila searah)
+    const w = wallSnap(q, tol * 1.5)
+    if (w) { q[0] = w.pt[0]; q[1] = w.pt[1]; guides.push({ kind: 'size', line: [w.a, w.b] }); label = 'Tembok' }
+  }
+  return { p: q, guides, label }
+}
+
 export function snapPoint(p: Pt, zoom: number, exclude: string[] = []) {
   if (!snapActive()) return { p, guides: [] as Guide[], label: '', mark: null as Pt | null }
   const tol = snapTol(zoom)
@@ -199,6 +254,8 @@ export const useEditor = create<EditorState>((set, get) => {
     editing: false,
     mode: 'rooms',
     notice: '',
+    wallMagnet: true,
+    toggleWallMagnet: () => set((s) => ({ wallMagnet: !s.wallMagnet, guides: [], snapLabel: '' })),
     snapOn: true,
     ortho: false,
     numInput: '',
@@ -210,8 +267,8 @@ export const useEditor = create<EditorState>((set, get) => {
     deviceType: 'ap',
     focus: false,
     toggleFocus: () => set((s) => (s.editing ? { focus: !s.focus } : s)),
-    stairWidth: 1.2,
-    setStairWidth: (stairWidth) => set({ stairWidth }),
+    stairKind: 'tangga',
+    setStairKind: (stairKind) => set({ stairKind }),
     doorWidth: 0.9,
     setDoorWidth: (doorWidth) => set({ doorWidth }),
     linkKind: 'utp',
@@ -262,7 +319,7 @@ export const useEditor = create<EditorState>((set, get) => {
     // Ketik ukuran saat menggambar: rect "5x3"; poligon/penggaris "4" (panjang) atau "4a90" (panjang + sudut)
     typeKey: (k) => {
       const { draft, tool, numInput } = get()
-      if (!draft.length || !['rect', 'brect', 'stair', 'stairp', 'void', 'poly', 'bpoly', 'ruler'].includes(tool)) return
+      if (!draft.length || !['rect', 'brect', 'stair', 'void', 'poly', 'bpoly', 'ruler'].includes(tool)) return
       if (k === 'Backspace') return set({ numInput: numInput.slice(0, -1) })
       if (/^[0-9.xXa,]$/.test(k)) set({ numInput: numInput + k.toLowerCase().replace(',', 'x') })
     },
@@ -335,14 +392,16 @@ export const useEditor = create<EditorState>((set, get) => {
           // Tangga menghubungkan lantai ini ke lantai di atasnya (atau di bawahnya kalau ini lantai teratas)
           const floors = activeBuilding()?.floors ?? []
           const to = [level + 1, level - 1].find((l) => floors.some((f) => f.level === l))
-          if (to === undefined) return set({ draft: [], cursor: null, guides: [], notice: 'Tambah lantai lain dulu supaya tangga punya tujuan' })
-          const sid = data.addStairPair(bid, level, to, { pts: rectRing(a, p) })
+          if (to === undefined && get().stairKind !== 'flat') return set({ draft: [], cursor: null, guides: [], notice: 'Tambah lantai lain dulu supaya tangga punya tujuan' })
+          const sid = get().stairKind === 'flat'
+            ? data.addRooms(bid, level, [{ pts: rectRing(a, p), kind: 'stair', flat: true, name: 'Bordes' }])[0] // flat: satu ruangan, dihubungkan manual ke tangga
+            : data.addStairPair(bid, level, to!, { pts: rectRing(a, p) })
           return set({ draft: [], cursor: null, guides: [], tool: 'select', selectedIds: sid ? [sid] : [], notice: sid ? '' : OUT })
         }
         const [id] = data.addRooms(bid, level, [{ pts: rectRing(a, p), ...(tool === 'void' ? { kind: 'void' as const, name: 'Void' } : {}) }])
         if (!id) return set({ draft: [], cursor: null, guides: [], notice: OUT })
         set({ draft: [], cursor: null, guides: [], tool: 'select', selectedIds: [id] })
-      } else if (tool === 'poly' || tool === 'bpoly' || tool === 'stairp') {
+      } else if (tool === 'poly' || tool === 'bpoly') {
         const last = draft[draft.length - 1]
         if (last && Math.hypot(p[0] - last[0], p[1] - last[1]) < MIN_GAP) return
         set({ draft: [...draft, p], notice: '' })
@@ -351,18 +410,9 @@ export const useEditor = create<EditorState>((set, get) => {
 
     finishPoly: () => {
       const { draft, tool } = get()
-      if (draft.length < (tool === 'stairp' ? 2 : 3)) return
+      if (draft.length < 3) return
       const { bid, level } = here()
       const data = useDataStore.getState()
-      if (tool === 'stairp') {
-        // Tangga belok: klik titik jalur tengah, lebar dari stairWidth; tujuan = lantai di atas (atau bawah)
-        const floors = activeBuilding()?.floors ?? []
-        const to = [level + 1, level - 1].find((l) => floors.some((f) => f.level === l))
-        if (to === undefined) return set({ draft: [], cursor: null, guides: [], notice: 'Tambah lantai lain dulu supaya tangga punya tujuan' })
-        const { pts, strip } = stripRing(draft, get().stairWidth)
-        const sid = data.addStairPair(bid, level, to, { pts, strip })
-        return set({ draft: [], cursor: null, guides: [], tool: 'select', selectedIds: sid ? [sid] : [], notice: sid ? '' : OUT })
-      }
       if (tool === 'bpoly') {
         return get().newBuilding(draft)
       }
@@ -376,8 +426,10 @@ export const useEditor = create<EditorState>((set, get) => {
       pasteN = 0
       set({
         clipboard: {
-          rooms: rooms.map((f) => ({ pts: ptsOf(f), kind: f.properties.kind, name: f.properties.name })),
+          // Hanya jenis + ukuran/bentuk (+ flat/landai & arah naik/turun untuk tangga); hubungan logika (links) tidak ikut disalin
+          rooms: rooms.map((f) => ({ pts: ptsOf(f), kind: f.properties.kind, name: f.properties.name, ...(f.properties.kind === 'stair' ? { flat: f.properties.flat, ramp: f.properties.ramp, toLevel: f.properties.toLevel === undefined ? undefined : Math.sign(f.properties.toLevel - f.properties.level) } : {}) })),
           devices: devices.map((f) => ({ type: f.properties.type, pt: f.geometry.coordinates as Pt, name: f.properties.name, ip: f.properties.ip, status: f.properties.status })),
+          from: { bid: activeBuilding()?.id ?? '', level: here().level },
         },
       })
     },
@@ -389,10 +441,24 @@ export const useEditor = create<EditorState>((set, get) => {
       const { bid, level } = here()
       const m = mPerDeg(view.center[1])
       const k = ++pasteN * 2
-      const mv = (p: Pt) => translate([p], k / m.x, -k / m.y)[0]
       const data = useDataStore.getState()
+      const b = activeBuilding()
+      const floors = b?.floors ?? []
+      // Gedung lain: pindahkan kelompok ke tengah tampilan (kalau di dalam denah) atau tengah gedung; gedung sama: geser 2 m tiap tempel
+      const all = [...clipboard.rooms.flatMap((c) => c.pts), ...clipboard.devices.map((c) => c.pt)]
+      const gc = center(all)
+      const other = clipboard.from && clipboard.from.bid !== bid
+      const target: Pt = b ? (inRing(view.center, b.outline as Pt[]) ? view.center : center(b.outline as Pt[])) : view.center
+      const dx = other ? target[0] - gc[0] + (k - 2) / m.x : k / m.x, dy = other ? target[1] - gc[1] - (k - 2) / m.y : -k / m.y
+      const mv = (p: Pt) => translate([p], dx, dy)[0]
+      const stairName = (to: number | undefined, flat?: boolean) => (flat ? 'Bordes' : to === undefined ? 'Tangga' : `Tangga ke ${floors.find((f) => f.level === to)?.name}`)
       const ids = [
-        ...data.addRooms(bid, level, clipboard.rooms.map((c) => ({ ...c, pts: translate(c.pts, k / m.x, -k / m.y), name: `${c.name} (salin)` }))),
+        ...data.addRooms(bid, level, clipboard.rooms.map((c) => {
+          if (c.kind !== 'stair') return { ...c, pts: translate(c.pts, dx, dy), name: `${c.name} (salin)` }
+          // tangga: arah naik/turun dipertahankan ke lantai tetangga di sini (kalau ada); tanpa hubungan logika
+          const to = c.toLevel ? [level + c.toLevel].find((l) => floors.some((f) => f.level === l)) : undefined
+          return { pts: translate(c.pts, dx, dy), kind: 'stair' as const, flat: c.flat, ramp: c.ramp, toLevel: to, name: stairName(to, c.flat) }
+        })),
         ...data.addDevices(bid, level, clipboard.devices.map((c) => ({ ...c, pt: mv(c.pt), name: `${c.name} (salin)`, room: undefined }))),
       ]
       set({ tool: 'select', selectedIds: ids, notice: ids.length ? '' : 'Hasil tempel di luar denah gedung' })

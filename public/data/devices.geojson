@@ -4,106 +4,6 @@
   {
    "type": "Feature",
    "properties": {
-    "id": "RT-1",
-    "building": "gedung-a",
-    "level": 1,
-    "type": "router",
-    "name": "Router 1",
-    "ip": "10.0.2.10",
-    "status": "up",
-    "room": "Ruang Helper"
-   },
-   "geometry": {
-    "type": "Point",
-    "coordinates": [
-     110.43465630215151,
-     -7.053760816528683
-    ]
-   }
-  },
-  {
-   "type": "Feature",
-   "properties": {
-    "id": "SW-1",
-    "building": "gedung-a",
-    "level": 1,
-    "type": "switch",
-    "name": "Switch 1",
-    "ip": "10.0.2.11",
-    "status": "up",
-    "room": "Ruang Helper"
-   },
-   "geometry": {
-    "type": "Point",
-    "coordinates": [
-     110.43468762640079,
-     -7.0537609980017155
-    ]
-   }
-  },
-  {
-   "type": "Feature",
-   "properties": {
-    "id": "AP-1",
-    "building": "gedung-a",
-    "level": 1,
-    "type": "ap",
-    "name": "AP 1",
-    "ip": "10.0.2.12",
-    "status": "up",
-    "room": "Ruang Helper"
-   },
-   "geometry": {
-    "type": "Point",
-    "coordinates": [
-     110.43465609680585,
-     -7.053783568168656
-    ]
-   }
-  },
-  {
-   "type": "Feature",
-   "properties": {
-    "id": "AP-2",
-    "building": "gedung-a",
-    "level": 1,
-    "type": "ap",
-    "name": "AP 2",
-    "ip": "10.0.2.13",
-    "status": "up",
-    "room": "LTT.II.01 "
-   },
-   "geometry": {
-    "type": "Point",
-    "coordinates": [
-     110.4346873633798,
-     -7.0536536118067055
-    ]
-   }
-  },
-  {
-   "type": "Feature",
-   "properties": {
-    "id": "AP-3",
-    "building": "gedung-a",
-    "level": 1,
-    "type": "ap",
-    "name": "AP 3",
-    "ip": "10.0.2.14",
-    "status": "up",
-    "room": "LTT.II.01 "
-   },
-   "geometry": {
-    "type": "Point",
-    "coordinates": [
-     110.43468214897052,
-     -7.053754380097519
-    ]
-   }
-  },
-  {
-   "type": "Feature",
-   "properties": {
     "id": "SW-2",
     "building": "gedung-a",
     "level": 0,
@@ -116,8 +16,8 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
-     110.43473611568774,
-     -7.053789553415342
+     110.43473174497689,
+     -7.053792290976176
     ]
    }
   },
@@ -136,8 +36,8 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
-     110.43477695904221,
-     -7.053739242563452
+     110.43478302468287,
+     -7.0537447037857675
     ]
    }
   },
@@ -156,8 +56,8 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
-     110.43473511276909,
-     -7.05364914452602
+     110.43475274813147,
+     -7.05365503216652
     ]
    }
   },
@@ -176,8 +76,8 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
-     110.434686071197,
-     -7.053663842581727
+     110.43465142106538,
+     -7.053717139954159
     ]
    }
   },
@@ -196,8 +96,8 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
-     110.43466067546522,
-     -7.053645673087516
+     110.43468408303306,
+     -7.053657220749642
     ]
    }
   },
@@ -216,8 +116,8 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
-     110.43468715162496,
-     -7.053789553415338
+     110.43468346521178,
+     -7.053794076985988
     ]
    }
   }

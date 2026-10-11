@@ -26,6 +26,7 @@ export default function App() {
         {editing && <Toolbar />}
         {editing && <Hud />}
         {buildingId && <FloorSwitcher floors={(data.buildings.find((b) => b.id === buildingId) ?? data.buildings[0]).floors} />}
+        {!editing && <a href="/logout" style={{ position: 'absolute', left: 12, bottom: 12, padding: '4px 10px', border: '1px solid #bbb', borderRadius: 8, background: '#fff', color: '#212529', fontSize: 13, textDecoration: 'none', zIndex: 1 }}>Keluar</a>}
         {!editing && <button className="edit-btn" onClick={() => { if (!buildingId) useMapStore.getState().setBuilding(data.buildings[0].id); setEditing(true) }}>✎ Edit peta</button>}
       </main>
     </div>
