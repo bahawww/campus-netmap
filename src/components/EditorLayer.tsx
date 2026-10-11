@@ -1,0 +1,146 @@
+import { Marker, useMap } from 'react-map-gl/maplibre'
+import { bbox, center, mPerDeg, open, scaleAround, snapTol, translate, type Guide, type Pt } from '../geo'
+import { useDataStore } from '../dataStore'
+import { useMapStore } from '../store'
+import { gridPt, markDragEnd, othersBoxes, snapMove, snapPoint, useEditor } from '../editorStore'
+
+const MIN_SCALE = 0.02
+// Sudut bbox: barat laut, timur laut, tenggara, barat daya. Offset piksel mendorong kotak resize keluar dari sudut.
+const CORNERS: { x: 'minX' | 'maxX'; y: 'minY' | 'maxY'; off: [number, number] }[] = [
+  { x: 'minX', y: 'maxY', off: [-10, -10] },
+  { x: 'maxX', y: 'maxY', off: [10, -10] },
+  { x: 'maxX', y: 'minY', off: [10, 10] },
+  { x: 'minX', y: 'minY', off: [-10, 10] },
+]
+
+// Handle edit item terpilih. Ruangan: geser + resize (satu atau banyak), bentuk (satu saja).
+// Semua drag snap ke ruangan lain / grid dan menampilkan garis bantu (align = oranye, ukuran sama = ungu).
+export default function EditorLayer() {
+  const { editing, tool, mode, selectedIds, setGuides, setSnap } = useEditor()
+  const buildingId = useMapStore((s) => s.buildingId)
+  const building = useDataStore((s) => s.data?.buildings.find((b) => b.id === buildingId))
+  const setOutline = useDataStore((s) => s.setOutline)
+  const canPlace = useDataStore((s) => s.canPlace)
+  const bmode = mode === 'building'
+  const rooms = useDataStore((s) => s.data?.rooms.features)
+  const devices = useDataStore((s) => s.data?.devices.features)
+  const setPts = useDataStore((s) => s.setPts)
+  const moveDevices = useDataStore((s) => s.moveDevices)
+  const { current: map } = useMap()
+  const sel = (rooms ?? []).filter((f) => selectedIds.includes(f.properties.id))
+  const selDev = bmode ? [] : (devices ?? []).filter((f) => selectedIds.includes(f.properties.id))
+  // item yang diedit: ruangan terpilih, atau denah gedung aktif (mode gedung)
+  const lockedSel = !bmode && sel.some((f) => f.properties.locked) // ruangan terkunci: tanpa handle
+  const items: { id: string; pts: Pt[] }[] = lockedSel ? [] : bmode ? (building ? [{ id: building.id, pts: building.outline as Pt[] }] : []) : sel.map((f) => ({ id: f.properties.id, pts: open(f.geometry.coordinates[0]) }))
+  if (!editing || tool !== 'select' || !(items.length || selDev.length) || !map) return null
+
+  const stop = (e: { originalEvent: { stopPropagation: () => void } }) => e.originalEvent.stopPropagation()
+  const drag = { draggable: true, onClick: stop, onDragEnd: () => { markDragEnd(); setGuides([]); setSnap('', null) } }
+
+  const devMarkers = selDev.map((f) => (
+    <Marker key={f.properties.id} longitude={f.geometry.coordinates[0]} latitude={f.geometry.coordinates[1]} {...drag}
+      onDrag={(e) => moveDevices([[f.properties.id, gridPt([e.lngLat.lng, e.lngLat.lat])]])}>
+      <div className="h-dev" title={`Seret: pindah ${f.properties.name}`} />
+    </Marker>
+  ))
+  if (!items.length) return <>{devMarkers}</>
+
+  const tol = () => snapTol(map.getZoom())
+  const excl = bmode ? [building?.id ?? ''] : selectedIds
+  const others = othersBoxes(excl)
+  // Mode ruangan: setPts (ditolak kalau keluar denah gedung). Mode gedung: seluruh isi gedung ikut bergerak.
+  const apply = (entries: [string, Pt[]][], carry?: (p: Pt) => Pt) => (bmode ? setOutline(entries[0][0], entries[0][1], carry) : setPts(entries, carry))
+  const allPts = items.flatMap((i) => i.pts)
+  const c = center(allPts)
+  const b = bbox(allPts)
+
+  const move = (lng: number, lat: number) => {
+    let dx = lng - c[0], dy = lat - c[1]
+    const s = snapMove({ minX: b.minX + dx, maxX: b.maxX + dx, minY: b.minY + dy, maxY: b.maxY + dy }, excl, map.getZoom())
+    dx += s.dx; dy += s.dy
+    // Menabrak dinding gedung: coba geser sepanjang dinding (hanya x atau y)
+    for (const [mx, my] of [[dx, dy], [dx, 0], [0, dy]]) {
+      const entries = items.map((i) => [i.id, translate(i.pts, mx, my)] as [string, Pt[]])
+      if (bmode ? setOutline(entries[0][0], entries[0][1], (p) => [p[0] + mx, p[1] + my]) : canPlace(entries)) {
+        if (!bmode) apply(entries, (p) => [p[0] + mx, p[1] + my])
+        break
+      }
+    }
+    setGuides(s.guides)
+  }
+  const mover = (
+    <Marker longitude={c[0]} latitude={c[1]} {...drag} onDrag={(e) => move(e.lngLat.lng, e.lngLat.lat)}>
+      <div className="h-move" title="Seret: geser" />
+    </Marker>
+  )
+
+  const snap1 = (p: Pt) => {
+    const s = snapPoint(p, map.getZoom(), excl)
+    setSnap(s.label, s.mark)
+    return { p: s.p, guides: s.guides }
+  }
+
+  // Resize bbox seluruh pilihan dari satu sudut; sudut seberangnya tetap. Perangkat di dalam ikut diskala.
+  const resize = (i: number, raw: Pt) => {
+    const cur: Pt = [b[CORNERS[i].x], b[CORNERS[i].y]]
+    const opp = CORNERS[(i + 2) % 4]
+    const anchor: Pt = [b[opp.x], b[opp.y]]
+    let { p, guides } = snap1(raw)
+    // Ukuran sama dengan ruangan lain: lebar/tinggi menempel ke ukuran yang ada
+    const m = mPerDeg((anchor[1] + p[1]) / 2)
+    const tm = tol() * m.x
+    const sizes = others.map((o) => ({ o, w: (o.maxX - o.minX) * m.x, h: (o.maxY - o.minY) * m.y }))
+    const w = Math.abs(p[0] - anchor[0]) * m.x, h = Math.abs(p[1] - anchor[1]) * m.y
+    const extra: Guide[] = []
+    const mw = sizes.find((s) => Math.abs(s.w - w) <= tm)
+    const mh = sizes.find((s) => Math.abs(s.h - h) <= tm)
+    if (mw) p = [anchor[0] + Math.sign(p[0] - anchor[0]) * (mw.w / m.x), p[1]]
+    if (mh) p = [p[0], anchor[1] + Math.sign(p[1] - anchor[1]) * (mh.h / m.y)]
+    const nb = { minX: Math.min(anchor[0], p[0]), maxX: Math.max(anchor[0], p[0]), minY: Math.min(anchor[1], p[1]), maxY: Math.max(anchor[1], p[1]) }
+    if (mw) extra.push({ kind: 'size', line: [[mw.o.minX, mw.o.minY], [mw.o.maxX, mw.o.minY]] }, { kind: 'size', line: [[nb.minX, nb.minY], [nb.maxX, nb.minY]] })
+    if (mh) extra.push({ kind: 'size', line: [[mh.o.minX, mh.o.minY], [mh.o.minX, mh.o.maxY]] }, { kind: 'size', line: [[nb.minX, nb.minY], [nb.minX, nb.maxY]] })
+    setGuides([...guides, ...extra])
+    const sx = (p[0] - anchor[0]) / (cur[0] - anchor[0])
+    const sy = (p[1] - anchor[1]) / (cur[1] - anchor[1])
+    if (sx < MIN_SCALE || sy < MIN_SCALE) return
+    apply(items.map((i) => [i.id, scaleAround(i.pts, anchor, sx, sy)] as [string, Pt[]]), (q) => scaleAround([q], anchor, sx, sy)[0])
+  }
+
+  const resizers = CORNERS.map((k, i) => (
+    <Marker key={`c${i}`} longitude={b[k.x]} latitude={b[k.y]} offset={k.off} {...drag} onDrag={(e) => resize(i, [e.lngLat.lng, e.lngLat.lat])}>
+      <div className="h-resize" title="Seret: ubah ukuran" />
+    </Marker>
+  ))
+  if (items.length > 1) return <>{resizers}{mover}{devMarkers}</>
+
+  const id = items[0].id
+  const pts = items[0].pts
+  return (
+    <>
+      {pts.map((p, i) => {
+        const q = pts[(i + 1) % pts.length]
+        const mid: Pt = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]
+        return (
+          <Marker key={`m${i}/${pts.length}`} longitude={mid[0]} latitude={mid[1]} onClick={(e) => { stop(e); apply([[id, [...pts.slice(0, i + 1), mid, ...pts.slice(i + 1)]]]) }}>
+            <div className="h-mid" title="Klik: tambah titik" />
+          </Marker>
+        )
+      })}
+      {resizers}
+      {pts.map((p, i) => (
+        <Marker key={`v${i}`} longitude={p[0]} latitude={p[1]} {...drag} onDrag={(e) => {
+          const s = snap1([e.lngLat.lng, e.lngLat.lat])
+          setGuides(s.guides)
+          apply([[id, pts.map((q, j) => (j === i ? s.p : q))]])
+        }}>
+          <div className="h-vertex" title="Seret: ubah bentuk. Klik dua kali: hapus titik" onDoubleClick={(e) => {
+            e.stopPropagation()
+            if (pts.length > 3) apply([[id, pts.filter((_, j) => j !== i)]])
+          }} />
+        </Marker>
+      ))}
+      {mover}
+      {devMarkers}
+    </>
+  )
+}

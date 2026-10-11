@@ -1,0 +1,61 @@
+import { useEffect } from 'react'
+import { useMap } from 'react-map-gl/maplibre'
+import { markDragEnd, useEditor } from '../editorStore'
+
+// Shift + seret di peta = kotak pilih. Selama Shift ditekan, geser peta dimatikan.
+export default function Marquee() {
+  const { current: map } = useMap()
+  const active = useEditor((s) => s.editing && s.tool === 'select')
+
+  useEffect(() => {
+    if (!map || !active) return
+    const m = map.getMap()
+    const el = m.getCanvasContainer()
+    const box = document.createElement('div')
+    box.className = 'marquee'
+    box.style.display = 'none'
+    el.appendChild(box)
+    let start: { x: number; y: number } | null = null
+    const pos = (e: MouseEvent) => { const r = el.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top } }
+    const key = (e: KeyboardEvent) => { if (e.key !== 'Shift') return
+      if (e.type === 'keydown') m.dragPan.disable()
+      else m.dragPan.enable() }
+    const off = () => m.dragPan.enable()
+    const down = (e: MouseEvent) => {
+      if (e.shiftKey && e.button === 0 && !(e.target as Element).closest('.maplibregl-marker')) start = pos(e)
+    }
+    const move = (e: MouseEvent) => {
+      if (!start) return
+      const p = pos(e)
+      Object.assign(box.style, { display: 'block', left: `${Math.min(p.x, start.x)}px`, top: `${Math.min(p.y, start.y)}px`, width: `${Math.abs(p.x - start.x)}px`, height: `${Math.abs(p.y - start.y)}px` })
+    }
+    const up = (e: MouseEvent) => {
+      if (!start) return
+      const s = start, p = pos(e)
+      start = null
+      box.style.display = 'none'
+      if (Math.hypot(p.x - s.x, p.y - s.y) < 4) return
+      const a = m.unproject([s.x, s.y]), b = m.unproject([p.x, p.y])
+      useEditor.getState().marquee({ minX: Math.min(a.lng, b.lng), maxX: Math.max(a.lng, b.lng), minY: Math.min(a.lat, b.lat), maxY: Math.max(a.lat, b.lat) })
+      markDragEnd()
+    }
+    el.addEventListener('mousedown', down)
+    window.addEventListener('mousemove', move)
+    window.addEventListener('mouseup', up)
+    window.addEventListener('keydown', key)
+    window.addEventListener('keyup', key)
+    window.addEventListener('blur', off)
+    return () => {
+      el.removeEventListener('mousedown', down)
+      window.removeEventListener('mousemove', move)
+      window.removeEventListener('mouseup', up)
+      window.removeEventListener('keydown', key)
+      window.removeEventListener('keyup', key)
+      window.removeEventListener('blur', off)
+      box.remove()
+      off()
+    }
+  }, [map, active])
+
+  return null
+}

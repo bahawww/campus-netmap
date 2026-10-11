@@ -1,0 +1,436 @@
+import { useEffect, useState } from 'react'
+import { useStore } from 'zustand'
+import { useMapStore } from '../store'
+import { useDataStore } from '../dataStore'
+import { mods, useEditor, type Arrange, type Tool } from '../editorStore'
+import type { DeviceType, LinkKind } from '../types'
+import { center, distM, linkPath, open, pathM, resizeToM, sizeM, translate, type Pt } from '../geo'
+
+const TOOLS: { id: Tool; label: string; hint: string }[] = [
+  { id: 'select', label: 'Pilih', hint: 'Klik ruangan (Shift = tambah pilihan, Ctrl+A = semua). Shift+seret = kotak pilih. Seret titik bulat = bentuk, kotak biru = ukuran, lingkaran tengah = geser. Klik titik kecil di sisi = tambah titik; klik dua kali titik = hapus. Panah = geser 0,5 m (Shift 5 m).' },
+  { id: 'rect', label: 'Kotak', hint: 'Klik dua sudut berseberangan. Garis bantu muncul saat sejajar dengan ruangan lain.' },
+  { id: 'poly', label: 'Poligon', hint: 'Klik tiap sudut. Enter atau klik dua kali = selesai. Backspace = undo titik. Esc = batal.' },
+]
+
+const DEVICES: { id: DeviceType; label: string }[] = [{ id: 'router', label: 'Router' }, { id: 'switch', label: 'Switch' }, { id: 'ap', label: 'AP' }, { id: 'server', label: 'Server' }]
+const ARRANGE: [Arrange, string, string][] = [['left', '⇤', 'Rata kiri'], ['cx', '↔', 'Tengah horizontal'], ['right', '⇥', 'Rata kanan'], ['top', '⤒', 'Rata atas'], ['cy', '↕', 'Tengah vertikal'], ['bottom', '⤓', 'Rata bawah'], ['distH', '⇹', 'Sebar horizontal (min 3)'], ['distV', '⥮', 'Sebar vertikal (min 3)']]
+
+// Preset model perangkat: mengisi jenis, model, jumlah port, dan catatan
+const PRESETS: { label: string; type: DeviceType; model: string; ports: number; notes: string }[] = [
+  { label: 'MikroTik hAP lite (RB941-2nD-TC)', type: 'router', model: 'MikroTik RB941-2nD-TC', ports: 4, notes: '4x Ethernet 10/100, WiFi 2.4 GHz 802.11b/g/n, RouterOS L4' },
+  { label: 'MikroTik hEX (RB750Gr3)', type: 'router', model: 'MikroTik RB750Gr3', ports: 5, notes: '5x Gigabit Ethernet, RouterOS L4' },
+  { label: 'MikroTik CRS326-24G-2S+', type: 'switch', model: 'MikroTik CRS326-24G-2S+RM', ports: 26, notes: '24x Gigabit + 2x SFP+' },
+  { label: 'TP-Link TL-SG1024D', type: 'switch', model: 'TP-Link TL-SG1024D', ports: 24, notes: '24x Gigabit unmanaged' },
+  { label: 'MikroTik cAP ac', type: 'ap', model: 'MikroTik RBcAPGi-5acD2nD', ports: 2, notes: 'Dual-band 802.11ac, 2x Gigabit' },
+  { label: 'Ubiquiti UniFi U6-Lite', type: 'ap', model: 'Ubiquiti U6-Lite', ports: 1, notes: 'WiFi 6, PoE' },
+  { label: 'Server rack 1U', type: 'server', model: 'Server 1U', ports: 2, notes: '' },
+]
+const csv = (rows: (string | number)[][]) => rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n')
+const download = (name: string, text: string, type: string) => {
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(new Blob([text], { type }))
+  a.download = name
+  a.click()
+}
+
+const GRIDS = [0, 0.5, 1, 2, 5]
+const LINKS: { id: LinkKind; label: string }[] = [{ id: 'utp', label: 'UTP' }, { id: 'fiber', label: 'Fiber' }, { id: 'wireless', label: 'Wireless' }]
+
+const undoRedo = useDataStore.temporal
+
+export default function EditorPanel() {
+  const { buildingId, level, setLevel, setBuilding } = useMapStore()
+  const { data, dirty, saving, error, save, renameBuilding, removeBuilding, addFloor, renameFloor, removeFloor, updateRoom, setPts, updateDevice, updateLink, routeLinks, importAll } = useDataStore()
+  const ed = useEditor()
+  const { tool, setTool, selectedIds, select, setEditing, draft } = ed
+  const past = useStore(undoRedo, (s) => s.pastStates.length)
+  const future = useStore(undoRedo, (s) => s.futureStates.length)
+  const clip = ed.clipboard.rooms.length + ed.clipboard.devices.length
+  const [newFloor, setNewFloor] = useState('')
+  const [copyFloor, setCopyFloor] = useState(false)
+  const [auto, setAuto] = useState(false)
+  const { showLinks, showLabels, toggleView } = useMapStore()
+
+  useEffect(() => select([]), [level, buildingId, select])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return
+      const s = useEditor.getState()
+      const mod = e.ctrlKey || e.metaKey
+      const k = e.key.toLowerCase()
+      const step = e.shiftKey ? 5 : 0.5
+      // Ketik ukuran saat menggambar (CAD dynamic input)
+      if (!mod && s.draft.length && ['rect', 'brect', 'poly', 'bpoly', 'ruler'].includes(s.tool)) {
+        if (/^[0-9.,xXa]$/.test(e.key) || (e.key === 'Backspace' && s.numInput)) { e.preventDefault(); s.typeKey(e.key); return }
+        if (e.key === 'Enter' && s.numInput) { e.preventDefault(); s.commitTyped(); return }
+      }
+      const bm = s.mode === 'building'
+      if (e.key === 'F3') { e.preventDefault(); s.toggleSnap(); return }
+      if (e.key === 'F8') { e.preventDefault(); s.toggleOrtho(); return }
+      if (!mod && !e.altKey) {
+        const dev: Record<string, DeviceType> = { '1': 'router', '2': 'switch', '3': 'ap', '4': 'server' }
+        if (k === 'v') { s.setTool('select'); return }
+        if (k === 'b') { s.setTool(bm ? 'brect' : 'rect'); return }
+        if (k === 'p') { s.setTool(bm ? 'bpoly' : 'poly'); return }
+        if (k === 'm') { s.setTool('ruler'); return }
+        if (k === 'f') { s.requestFit(); return }
+        if (k === 'l') { s.toggleLock(); return }
+        if (e.key === '?') { s.setHelp(!s.help); return }
+        if (!bm && k === 'k') { s.setTool('link'); return }
+        if (!bm && dev[k]) { s.setTool('device', dev[k]); return }
+      }
+      if (mod && k === 'z') { e.preventDefault(); (e.shiftKey ? undoRedo.getState().redo : undoRedo.getState().undo)() }
+      else if (mod && k === 'y') { e.preventDefault(); undoRedo.getState().redo() }
+      else if (!mod && k === 'r' && s.selectedIds.length) s.rotate(e.shiftKey ? -90 : 90)
+      else if (mod && k === 'c') s.copy()
+      else if (mod && k === 'v') { e.preventDefault(); s.paste() }
+      else if (mod && k === 'd') { e.preventDefault(); s.duplicate() }
+      else if (mod && k === 'a') { e.preventDefault(); s.selectAll() }
+      else if (e.key === 'Escape') { if (s.draft.length) s.cancelDraft(); else if (s.tool !== 'select') s.setTool('select'); else s.select([]) }
+      else if (e.key === 'Enter' && s.tool === 'poly') s.finishPoly()
+      else if (e.key === 'Backspace' && s.draft.length) s.popDraft()
+      else if ((e.key === 'Delete' || e.key === 'Backspace') && s.selectedIds.length) s.deleteSelected()
+      else if (e.key.startsWith('Arrow') && s.selectedIds.length) {
+        e.preventDefault()
+        s.nudge(e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0, e.key === 'ArrowUp' ? step : e.key === 'ArrowDown' ? -step : 0)
+      }
+    }
+    const track = (e: KeyboardEvent) => { mods.alt = e.altKey; mods.shift = e.shiftKey }
+    const reset = () => { mods.alt = false; mods.shift = false }
+    window.addEventListener('keydown', onKey)
+    window.addEventListener('keydown', track)
+    window.addEventListener('keyup', track)
+    window.addEventListener('blur', reset)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('keydown', track)
+      window.removeEventListener('keyup', track)
+      window.removeEventListener('blur', reset)
+    }
+  }, [])
+
+  // Simpan otomatis 1,5 detik setelah perubahan terakhir
+  useEffect(() => {
+    if (!auto || !dirty || saving) return
+    const t = setTimeout(save, 1500)
+    return () => clearTimeout(t)
+  }, [auto, dirty, saving, data, save])
+
+  useEffect(() => {
+    const warn = (e: BeforeUnloadEvent) => { if (dirty) e.preventDefault() }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [dirty])
+
+  if (!data) return null
+  const building = data.buildings.find((b) => b.id === buildingId) ?? data.buildings[0]
+  const floors = building.floors
+  const rooms = data.rooms.features.filter((f) => f.properties.building === building.id && f.properties.level === level)
+  const sel = rooms.filter((f) => selectedIds.includes(f.properties.id))
+  const devs = data.devices.features.filter((f) => f.properties.building === building.id && f.properties.level === level)
+  const devPos = (id: string) => data.devices.features.find((f) => f.properties.id === id)?.geometry.coordinates as Pt | undefined
+  const lenOf = (l: (typeof data.links)[number]) => { const a = devPos(l.a), b = devPos(l.b); return a && b ? pathM(linkPath(l, a, b)) : 0 }
+  const floorLinks = data.links.filter((l) => devs.some((d) => d.properties.id === l.a) && devs.some((d) => d.properties.id === l.b))
+  const totals = data.links.reduce<Record<string, number>>((t, l) => ({ ...t, [l.kind]: (t[l.kind] ?? 0) + lenOf(l) }), {})
+  const link = data.links.find((l) => selectedIds.length === 1 && l.id === selectedIds[0])
+  const devName = (id: string) => data.devices.features.find((f) => f.properties.id === id)?.properties.name ?? id
+  const dev = devs.find((f) => selectedIds.length === 1 && f.properties.id === selectedIds[0])
+  const room = sel.length === 1 ? sel[0] : undefined
+  const pts = room && open(room.geometry.coordinates[0])
+  const size = pts && sizeM(pts)
+  const c = pts && center(pts)
+  const num = (v: string) => (v.trim() === '' || Number.isNaN(Number(v)) ? null : Number(v))
+
+  const rulerM = tool === 'ruler' && draft.length ? (draft.length >= 2 ? distM(draft[0], draft[1]) : ed.cursor ? distM(draft[0], ed.cursor) : 0) : 0
+  const bsize = sizeM(building.outline as Pt[])
+  const bsec = (
+    <>
+      <h2>Gedung</h2>
+      <div className="row tools">
+        <button className={ed.mode === 'rooms' ? 'on' : ''} onClick={() => ed.setMode('rooms')}>Edit lantai & ruangan</button>
+        <button className={ed.mode === 'building' ? 'on' : ''} onClick={() => ed.setMode('building')}>Edit denah gedung</button>
+      </div>
+      <div className="row">
+        <select value={building.id} onChange={(e) => setBuilding(e.target.value)}>
+          {data.buildings.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+        </select>
+        <button title="Hapus gedung" disabled={data.buildings.length < 2} onClick={() => {
+          if (!confirm(`Hapus gedung "${building.name}" beserta semua lantai, ruangan, dan perangkatnya?`)) return
+          const next = data.buildings.find((b) => b.id !== building.id)!
+          removeBuilding(building.id)
+          setBuilding(next.id)
+        }}>×</button>
+      </div>
+      <div className="row"><input value={building.name} onChange={(e) => renameBuilding(building.id, e.target.value)} /></div>
+      <p className="hint">Denah gedung {bsize.w.toFixed(1)} × {bsize.h.toFixed(1)} m. Lantai, ruangan, dan perangkat tidak bisa keluar dari denah ini.</p>
+      <div className="row tools">
+        <button className={tool === 'brect' ? 'on' : ''} onClick={() => setTool('brect')}>+ Gedung (kotak)</button>
+        <button className={tool === 'bpoly' ? 'on' : ''} onClick={() => setTool('bpoly')}>+ Gedung (poligon)</button>
+      </div>
+      {(tool === 'brect' || tool === 'bpoly') && <p className="hint">{tool === 'brect' ? 'Klik dua sudut untuk denah gedung baru.' : 'Klik tiap sudut denah. Enter atau klik dua kali = selesai.'}</p>}
+      {tool === 'bpoly' && <div className="row"><button disabled={draft.length < 3} onClick={ed.finishPoly}>Selesai ({draft.length} titik)</button><button onClick={ed.cancelDraft}>Batal</button></div>}
+    </>
+  )
+
+  return (
+    <aside className="panel editor">
+      <h1>Editor peta</h1>
+      <div className="row">
+        <button className="primary" disabled={!dirty || saving} onClick={save}>{saving ? 'Menyimpan...' : dirty ? 'Simpan' : 'Tersimpan'}</button>
+        <button onClick={() => (!dirty || confirm('Ada perubahan belum disimpan. Keluar?')) && setEditing(false)}>Selesai</button>
+      </div>
+      <label className="chk"><input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /> Simpan otomatis</label>
+      {error && <p className="err">{error}</p>}
+      {ed.notice && <p className="err">{ed.notice}</p>}
+      <div className="row tools">
+        <button onClick={() => {
+          const a = document.createElement('a')
+          a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }))
+          a.download = 'netmap-export.json'
+          a.click()
+        }}>Ekspor JSON</button>
+        <button onClick={() => {
+          const bn = (id: string) => data.buildings.find((b) => b.id === id)
+          const fl = (id: string, lv: number) => bn(id)?.floors.find((f) => f.level === lv)?.name ?? lv
+          download('netmap-perangkat.csv', csv([['id', 'nama', 'jenis', 'model', 'ip', 'mac', 'port', 'status', 'gedung', 'lantai', 'ruang', 'catatan'],
+            ...data.devices.features.map((f) => { const p = f.properties; return [p.id, p.name, p.type, p.model ?? '', p.ip, p.mac ?? '', p.ports ?? '', p.status, bn(p.building)?.name ?? '', fl(p.building, p.level), p.room, p.notes ?? ''] })]), 'text/csv')
+          download('netmap-kabel.csv', csv([['id', 'dari', 'port_dari', 'ke', 'port_ke', 'jenis', 'label', 'panjang_m'],
+            ...data.links.map((l) => [l.id, devName(l.a), l.portA ?? '', devName(l.b), l.portB ?? '', l.kind, l.label ?? '', lenOf(l).toFixed(1)])]), 'text/csv')
+        }}>Ekspor CSV</button>
+        <label className="filebtn">Impor JSON
+          <input type="file" accept="application/json" hidden onChange={async (e) => {
+            const f = e.target.files?.[0]
+            e.target.value = ''
+            if (!f) return
+            try {
+              const d = JSON.parse(await f.text())
+              if (!Array.isArray(d.buildings) || !d.buildings.length || !d.rooms?.features || !d.devices?.features) throw new Error('format salah')
+              if (confirm('Ganti semua data peta dengan isi file? (bisa di-undo)')) { importAll(d); setBuilding(d.buildings[0].id) }
+            } catch (err) { alert(`Impor gagal: ${err instanceof Error ? err.message : err}`) }
+          }} />
+        </label>
+      </div>
+      <div className="row tools">
+        <button disabled={!past} title="Ctrl+Z" onClick={() => undoRedo.getState().undo()}>↶ Undo</button>
+        <button disabled={!future} title="Ctrl+Y" onClick={() => undoRedo.getState().redo()}>↷ Redo</button>
+      </div>
+
+      {bsec}
+      {ed.mode === 'building' ? (
+        <p className="hint">Mode gedung: seret titik bulat = bentuk, kotak biru = ukuran, lingkaran tengah = geser (seluruh lantai ikut). Klik gedung lain untuk memilihnya. Ukuran/bentuk tidak boleh lebih kecil dari isi gedung. Zoom jauh menampilkan gedung, zoom dekat menampilkan lantai.</p>
+      ) : (
+      <>
+      <h2>Lantai di {building.name}</h2>
+      <ul className="floorlist">
+        {[...floors].reverse().map((f) => (
+          <li key={f.level} className={f.level === level ? 'sel' : ''} onClick={() => setLevel(f.level)}>
+            <input value={f.name} onClick={(e) => e.stopPropagation()} onChange={(e) => renameFloor(building.id, f.level, e.target.value)} />
+            <button title="Hapus lantai" disabled={floors.length < 2} onClick={(e) => {
+              e.stopPropagation()
+              if (confirm(`Hapus "${f.name}" beserta semua ruangan dan perangkatnya?`)) {
+                removeFloor(building.id, f.level)
+                setLevel(Math.max(0, f.level <= level ? level - 1 : level))
+              }
+            }}>×</button>
+          </li>
+        ))}
+      </ul>
+      <form className="row" onSubmit={(e) => { e.preventDefault(); setLevel(addFloor(building.id, newFloor, copyFloor ? level : undefined)); setNewFloor('') }}>
+        <input placeholder="Nama lantai baru" value={newFloor} onChange={(e) => setNewFloor(e.target.value)} />
+        <button>Tambah</button>
+      </form>
+      <label className="chk"><input type="checkbox" checked={copyFloor} onChange={(e) => setCopyFloor(e.target.checked)} /> Salin denah lantai yang aktif</label>
+
+      <h2>Alat</h2>
+      <div className="row tools">
+        {TOOLS.map((t) => <button key={t.id} className={t.id === tool ? 'on' : ''} onClick={() => setTool(t.id)}>{t.label}</button>)}
+      </div>
+      <p className="hint">{TOOLS.find((t) => t.id === tool)?.hint}</p>
+      {tool === 'poly' && <div className="row"><button disabled={draft.length < 3} onClick={ed.finishPoly}>Selesai ({draft.length} titik)</button><button onClick={ed.cancelDraft}>Batal</button></div>}
+      <div className="row tools">
+        <button className={tool === 'ruler' ? 'on' : ''} onClick={() => setTool('ruler')}>Penggaris</button>
+        <label className="chk"><input type="checkbox" checked={showLinks} onChange={() => toggleView('showLinks')} /> Kabel</label>
+        <label className="chk"><input type="checkbox" checked={showLabels} onChange={() => toggleView('showLabels')} /> Label</label>
+      </div>
+      {tool === 'ruler' && <p className="hint">Klik dua titik untuk mengukur (snap ke dinding/ruangan). Jarak: <b>{rulerM.toFixed(2)} m</b></p>}
+      <label className="chk">Grid snap{' '}
+        <select value={ed.grid} onChange={(e) => ed.setGrid(Number(e.target.value))}>
+          {GRIDS.map((g) => <option key={g} value={g}>{g ? `${g} m` : 'mati'}</option>)}
+        </select>
+      </label>
+
+      <h2>Perangkat</h2>
+      <div className="row tools">
+        {DEVICES.map((d) => <button key={d.id} className={tool === 'device' && ed.deviceType === d.id ? 'on' : ''} onClick={() => setTool('device', d.id)}>{d.label}</button>)}
+      </div>
+      <div className="row tools">
+        <button className={tool === 'link' ? 'on' : ''} onClick={() => setTool('link')}>Kabel</button>
+        <select value={ed.linkKind} onChange={(e) => ed.setLinkKind(e.target.value as LinkKind)}>
+          {LINKS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
+        </select>
+      </div>
+      {tool === 'link' && <p className="hint">{ed.linkFrom ? `Dari ${devName(ed.linkFrom)}: klik perangkat tujuan (klik lagi perangkat yang sama = batal).` : 'Klik perangkat asal, lalu perangkat tujuan. Klik kabel di alat Pilih untuk mengubah atau menghapus.'}</p>}
+      {tool === 'device' && <p className="hint">Klik peta untuk menaruh {ed.deviceType}. Esc = selesai. Seret perangkat terpilih untuk memindah.</p>}
+      <div className="row tools">
+        <button disabled={!sel.length && !dev} title="Ctrl+C" onClick={ed.copy}>Salin</button>
+        <button disabled={!clip} title="Ctrl+V: tempel di gedung + lantai aktif" onClick={ed.paste}>Tempel</button>
+        <button disabled={!sel.length} title="Ctrl+D" onClick={ed.duplicate}>Duplikat</button>
+      </div>
+
+      {sel.length > 0 && (
+        <>
+          <div className="row tools">
+            <button title="Putar -90° (Shift+R)" onClick={() => ed.rotate(-90)}>↺ 90°</button>
+            <button title="Putar +90° (R)" onClick={() => ed.rotate(90)}>↻ 90°</button>
+            <button title="Putar -15°" onClick={() => ed.rotate(-15)}>↺ 15°</button>
+            <button title="Putar +15°" onClick={() => ed.rotate(15)}>↻ 15°</button>
+            <button title="Balik horizontal" onClick={() => ed.flip('h')}>⇋</button>
+            <button title="Balik vertikal" onClick={() => ed.flip('v')}>⇅</button>
+          </div>
+          {sel.length > 1 && (
+            <>
+              <div className="row tools">{ARRANGE.map(([k, ic, t]) => <button key={k} title={t} disabled={k.startsWith('dist') && sel.length < 3} onClick={() => ed.arrange(k)}>{ic}</button>)}</div>
+              <div className="row tools"><button onClick={() => ed.matchSize('w')}>Samakan lebar</button><button onClick={() => ed.matchSize('h')}>Samakan tinggi</button></div>
+            </>
+          )}
+        </>
+      )}
+
+      <h2>Perangkat di lantai ini ({devs.length})</h2>
+      <ul>
+        {devs.map((f) => (
+          <li key={f.properties.id} className={selectedIds.includes(f.properties.id) ? 'sel' : ''} onClick={(e) => {
+            setTool('select')
+            select(e.shiftKey ? [...selectedIds, f.properties.id] : [f.properties.id])
+          }}>
+            <span className={`dot ${f.properties.type}`} /> {f.properties.name} <small className="inline">{f.properties.ip}{f.properties.status === 'down' ? ' · DOWN' : ''}</small>
+          </li>
+        ))}
+      </ul>
+
+      <h2>Kabel di lantai ini ({floorLinks.length})</h2>
+      <p className="hint">Total semua gedung: {Object.entries(totals).map(([k, v]) => `${k} ${v.toFixed(0)} m`).join(' · ') || 'belum ada'}</p>
+      {floorLinks.length > 0 && (
+        <div className="row tools">
+          <button title="Rute siku otomatis untuk semua kabel di lantai ini" onClick={() => routeLinks(floorLinks.map((l) => l.id), 'orth')}>Rapikan semua</button>
+          <button title="Lurus semua, buang belokan manual" onClick={() => routeLinks(floorLinks.map((l) => l.id), 'straight')}>Luruskan semua</button>
+        </div>
+      )}
+      <ul>
+        {floorLinks.map((l) => (
+          <li key={l.id} className={selectedIds.includes(l.id) ? 'sel' : ''} onClick={() => { setTool('select'); select([l.id]) }}>
+            {devName(l.a)} ↔ {devName(l.b)} <small className="inline">{l.kind} · {lenOf(l).toFixed(1)} m{l.label ? ` · ${l.label}` : ''}</small>
+          </li>
+        ))}
+      </ul>
+
+      <h2>Ruangan di lantai ini ({rooms.length})</h2>
+      <ul>
+        {rooms.map((f) => (
+          <li key={f.properties.id} className={selectedIds.includes(f.properties.id) ? 'sel' : ''} onClick={(e) => {
+            setTool('select')
+            select(e.shiftKey ? [...selectedIds, f.properties.id] : [f.properties.id])
+          }}>
+            {f.properties.locked ? '🔒 ' : ''}{f.properties.name || '(tanpa nama)'} <small className="inline">{f.properties.kind === 'corridor' ? 'koridor' : 'ruang'}</small>
+          </li>
+        ))}
+      </ul>
+
+      {selectedIds.length > 1 && (
+        <div className="inspector">
+          <h2>{selectedIds.length} item terpilih</h2>
+          <button className="danger" onClick={ed.deleteSelected}>Hapus semua terpilih</button>
+        </div>
+      )}
+      {link && (
+        <div className="inspector">
+          <h2>Kabel terpilih</h2>
+          <p className="hint">{devName(link.a)} ↔ {devName(link.b)}</p>
+          <label>Jenis
+            <select value={link.kind} onChange={(e) => updateLink(link.id, { kind: e.target.value as LinkKind })}>
+              {LINKS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
+            </select>
+          </label>
+          <label>Label <input value={link.label ?? ''} onChange={(e) => updateLink(link.id, { label: e.target.value })} /></label>
+          <div className="grid2">
+            <label>Port {devName(link.a)} <input value={link.portA ?? ''} placeholder="ether1" onChange={(e) => updateLink(link.id, { portA: e.target.value })} /></label>
+            <label>Port {devName(link.b)} <input value={link.portB ?? ''} placeholder="ether2" onChange={(e) => updateLink(link.id, { portB: e.target.value })} /></label>
+          </div>
+          <p className="hint">Panjang jalur: <b>{lenOf(link).toFixed(1)} m</b> ({(link.via?.length ?? 0)} belokan manual{link.route === 'orth' ? ', rute siku otomatis' : ''}). Seret titik di kabel untuk membelok.</p>
+          <div className="row tools">
+            <button onClick={() => routeLinks([link.id], 'straight')}>Lurus</button>
+            <button onClick={() => routeLinks([link.id], 'orth')}>Siku otomatis</button>
+          </div>
+          <button className="danger" onClick={ed.deleteSelected}>Hapus kabel</button>
+        </div>
+      )}
+      {dev && (
+        <div className="inspector">
+          <h2>Perangkat terpilih ({dev.properties.id})</h2>
+          <label>Nama <input value={dev.properties.name} onChange={(e) => updateDevice(dev.properties.id, { name: e.target.value })} /></label>
+          <div className="grid2">
+            <label>Jenis
+              <select value={dev.properties.type} onChange={(e) => updateDevice(dev.properties.id, { type: e.target.value as DeviceType })}>
+                {DEVICES.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
+              </select>
+            </label>
+            <label>Status
+              <select value={dev.properties.status} onChange={(e) => updateDevice(dev.properties.id, { status: e.target.value as 'up' | 'down' })}>
+                <option value="up">up</option><option value="down">down</option>
+              </select>
+            </label>
+          </div>
+          <label>Preset model
+            <select value="" onChange={(e) => { const pr = PRESETS[Number(e.target.value)]; if (pr) updateDevice(dev.properties.id, { type: pr.type, model: pr.model, ports: pr.ports, notes: pr.notes }) }}>
+              <option value="">pilih untuk mengisi otomatis...</option>
+              {PRESETS.map((pr, i) => <option key={pr.label} value={i}>{pr.label}</option>)}
+            </select>
+          </label>
+          <label>Model <input value={dev.properties.model ?? ''} onChange={(e) => updateDevice(dev.properties.id, { model: e.target.value })} /></label>
+          <div className="grid2">
+            <label>MAC <input value={dev.properties.mac ?? ''} placeholder="AA:BB:CC:DD:EE:FF" onChange={(e) => updateDevice(dev.properties.id, { mac: e.target.value })} /></label>
+            <label>Jumlah port <input type="number" min="0" value={dev.properties.ports ?? ''} onChange={(e) => updateDevice(dev.properties.id, { ports: e.target.value === '' ? undefined : Number(e.target.value) })} /></label>
+          </div>
+          {dev.properties.ports !== undefined && (() => {
+            const used = data.links.filter((l) => l.a === dev.properties.id || l.b === dev.properties.id).length
+            return <p className={used > dev.properties.ports ? 'err' : 'hint'}>Port terpakai: {used} / {dev.properties.ports}{used > dev.properties.ports ? ' (kelebihan!)' : ''}</p>
+          })()}
+          <label>Catatan <input value={dev.properties.notes ?? ''} onChange={(e) => updateDevice(dev.properties.id, { notes: e.target.value })} /></label>
+          <label>IP <input value={dev.properties.ip} onChange={(e) => updateDevice(dev.properties.id, { ip: e.target.value })} /></label>
+          <label>Ruang (otomatis dari posisi) <input value={dev.properties.room} onChange={(e) => updateDevice(dev.properties.id, { room: e.target.value })} /></label>
+          {data.links.filter((l) => l.a === dev.properties.id || l.b === dev.properties.id).map((l) => (
+            <p key={l.id} className="hint">{l.kind}: {devName(l.a === dev.properties.id ? l.b : l.a)}{(l.a === dev.properties.id ? l.portA : l.portB) ? ` (${l.a === dev.properties.id ? l.portA : l.portB})` : ''} <button onClick={() => select([l.id])}>pilih</button></p>
+          ))}
+          <button className="danger" onClick={ed.deleteSelected}>Hapus perangkat</button>
+        </div>
+      )}
+      {room && pts && size && c && (
+        <div className="inspector">
+          <h2>Ruangan terpilih</h2>
+          <label>Nama <input value={room.properties.name} onChange={(e) => updateRoom(room.properties.id, { name: e.target.value })} /></label>
+          <label className="chk"><input type="checkbox" checked={!!room.properties.locked} onChange={ed.toggleLock} /> Kunci (tidak bisa digeser/diubah/dihapus) · L</label>
+          <label>Jenis
+            <select value={room.properties.kind} onChange={(e) => updateRoom(room.properties.id, { kind: e.target.value as 'room' | 'corridor' })}>
+              <option value="room">Ruang</option>
+              <option value="corridor">Koridor</option>
+            </select>
+          </label>
+          <div className="grid2">
+            <label>Lebar (m) <input type="number" step="0.5" min="0.5" key={`w${size.w.toFixed(2)}`} defaultValue={size.w.toFixed(2)}
+              onBlur={(e) => { const v = num(e.target.value); if (v && v > 0) setPts([[room.properties.id, resizeToM(pts, v, size.h)]]) }} /></label>
+            <label>Tinggi (m) <input type="number" step="0.5" min="0.5" key={`h${size.h.toFixed(2)}`} defaultValue={size.h.toFixed(2)}
+              onBlur={(e) => { const v = num(e.target.value); if (v && v > 0) setPts([[room.properties.id, resizeToM(pts, size.w, v)]]) }} /></label>
+            <label>Bujur <input type="number" step="0.00001" key={`x${c[0].toFixed(7)}`} defaultValue={c[0].toFixed(7)}
+              onBlur={(e) => { const v = num(e.target.value); if (v !== null) setPts([[room.properties.id, translate(pts, v - c[0], 0)]]) }} /></label>
+            <label>Lintang <input type="number" step="0.00001" key={`y${c[1].toFixed(7)}`} defaultValue={c[1].toFixed(7)}
+              onBlur={(e) => { const v = num(e.target.value); if (v !== null) setPts([[room.properties.id, translate(pts, 0, v - c[1])]]) }} /></label>
+          </div>
+          <button className="danger" onClick={ed.deleteSelected}>Hapus ruangan</button>
+        </div>
+      )}
+      </>
+      )}
+    </aside>
+  )
+}
