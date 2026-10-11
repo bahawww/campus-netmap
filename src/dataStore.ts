@@ -16,7 +16,7 @@ type Device = Devices['features'][number]
 export interface NewDevice { type: DeviceType; pt: Pt; name?: string; ip?: string; status?: DeviceProps['status']; room?: string }
 const PREFIX: Record<DeviceType, string> = { router: 'RT', switch: 'SW', ap: 'AP', server: 'SRV' }
 const LABEL: Record<DeviceType, string> = { router: 'Router', switch: 'Switch', ap: 'AP', server: 'Server' }
-export interface NewRoom { pts: Pt[]; kind?: RoomProps['kind']; name?: string; toLevel?: number }
+export interface NewRoom { pts: Pt[]; kind?: RoomProps['kind']; name?: string; toLevel?: number; strip?: number; ramp?: boolean }
 
 interface DataState {
   data: Data | null
@@ -30,6 +30,9 @@ interface DataState {
   renameFloor: (bid: string, level: number, name: string) => void
   removeFloor: (bid: string, level: number) => void
   addRooms: (bid: string, level: number, items: NewRoom[]) => string[]
+  // Satu tangga = dua ruangan 'stair' berpasangan (pair) di lantai asal & tujuan; posisinya bebas diubah per lantai
+  addStairPair: (bid: string, level: number, to: number, item: Omit<NewRoom, 'kind' | 'toLevel'>) => string | null
+  pairStair: (id: string) => string | null // tangga lama (bayangan) → buat pasangan nyata di lantai tujuan
   updateRoom: (id: string, patch: Partial<RoomProps>) => void
   // carry: perangkat di dalam ruangan (sebelum diubah) ikut dipindah lewat fungsi ini
   setPts: (entries: [string, Pt[]][], carry?: (p: Pt, roomId: string) => Pt) => void
@@ -45,6 +48,7 @@ interface DataState {
   addDoor: (bid: string, level: number, roomId: string, pt: Pt, widthM: number) => string | null
   moveDoor: (id: string, pt: Pt) => void // geser sepanjang sisi ruangan induk
   setDoorWidth: (id: string, widthM: number) => void
+  updateDoor: (id: string, patch: Partial<Doors['features'][number]['properties']>) => void
   importAll: (d: Data) => void
 }
 
@@ -252,11 +256,36 @@ export const useDataStore = create<DataState>()((set, get) => {
       if (!fitting.length) return []
       const added: Room[] = fitting.map((it, i) => ({
         type: 'Feature',
-        properties: { id: newId() + i, building: bid, level, kind: it.kind ?? 'room', name: it.name ?? `Ruang ${level + 1}.${n + i + 1}`, ...(it.toLevel !== undefined ? { toLevel: it.toLevel } : {}) },
+        properties: { id: newId() + i, building: bid, level, kind: it.kind ?? 'room', name: it.name ?? `Ruang ${level + 1}.${n + i + 1}`, ...(it.toLevel !== undefined ? { toLevel: it.toLevel } : {}), ...(it.strip ? { strip: it.strip } : {}), ...(it.ramp ? { ramp: true } : {}) },
         geometry: poly(it.pts),
       }))
       edit((d) => ({ ...d, rooms: { ...d.rooms, features: [...d.rooms.features, ...added] } }))
       return added.map((f) => f.properties.id)
+    },
+
+    addStairPair: (bid, level, to, item) => {
+      const d0 = get().data
+      const outline = d0?.buildings.find((b) => b.id === bid)?.outline
+      if (!d0 || (outline && !item.pts.every((p) => inRing(p, outline)))) return null
+      const toName = (l: number) => d0.buildings.find((b) => b.id === bid)?.floors.find((f) => f.level === l)?.name
+      const a = newId(), b = newId()
+      const mk = (id: string, lv: number, other: string, dest: number): Room => ({
+        type: 'Feature',
+        properties: { id, building: bid, level: lv, kind: 'stair', toLevel: dest, pair: other, name: `Tangga ke ${toName(dest)}`, ...(item.strip ? { strip: item.strip } : {}), ...(item.ramp ? { ramp: true } : {}) },
+        geometry: poly(item.pts),
+      })
+      edit((d) => ({ ...d, rooms: { ...d.rooms, features: [...d.rooms.features, mk(a, level, b, to), mk(b, to, a, level)] } }))
+      return a
+    },
+
+    pairStair: (id) => {
+      const s = get().data?.rooms.features.find((f) => f.properties.id === id)
+      if (!s || s.properties.kind !== 'stair' || s.properties.toLevel === undefined || s.properties.pair) return null
+      const b = newId(), p = s.properties
+      const toName = get().data?.buildings.find((x) => x.id === p.building)?.floors.find((f) => f.level === p.level)?.name
+      const twin: Room = { ...s, properties: { ...p, id: b, level: p.toLevel!, toLevel: p.level, pair: id, locked: undefined, name: `Tangga ke ${toName}` } }
+      edit((d) => ({ ...d, rooms: { ...d.rooms, features: [...d.rooms.features.map((f) => (f === s ? { ...f, properties: { ...f.properties, pair: b } } : f)), twin] } }))
+      return b
     },
 
     updateRoom: (id, patch) =>
@@ -318,6 +347,7 @@ export const useDataStore = create<DataState>()((set, get) => {
     removeItems: (ids) =>
       edit((d) => {
         const gone = new Set(d.rooms.features.filter((f) => !f.properties.locked && ids.includes(f.properties.id)).map((f) => f.properties.id))
+        d.rooms.features.forEach((f) => { if (f.properties.pair && gone.has(f.properties.id)) gone.add(f.properties.pair) }) // hapus tangga = hapus pasangannya
         return prune({
           ...d,
           links: d.links.filter((l) => !ids.includes(l.id)),
@@ -362,6 +392,8 @@ export const useDataStore = create<DataState>()((set, get) => {
         const e = nearestOnRing(pt, open(room.geometry.coordinates[0]))
         return { ...d, doors: { ...d.doors, features: d.doors.features.map((f) => (f === door ? { ...f, geometry: { type: 'LineString', coordinates: doorSeg(e.pt, e.a, e.b, door.properties.width) } } : f)) } }
       }),
+
+    updateDoor: (id, patch) => edit((d) => ({ ...d, doors: { ...d.doors, features: d.doors.features.map((f) => (f.properties.id === id ? { ...f, properties: { ...f.properties, ...patch } } : f)) } })),
 
     setDoorWidth: (id, widthM) =>
       edit((d) => ({

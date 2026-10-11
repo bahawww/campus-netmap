@@ -1,10 +1,10 @@
 import { create } from 'zustand'
-import { angleDeg, bbox, center, flipPt, inRing, nearestOnRing, pointInRing, polar, mPerDeg, open, pointBox, rectRing, resizeToM, rotatePt, sizeM, snapBox, snapTol, translate, type Box, type Guide, type Pt } from './geo'
+import { angleDeg, bbox, center, flipPt, inRing, nearestOnRing, pointInRing, polar, mPerDeg, open, pointBox, rectRing, resizeToM, rotatePt, sizeM, snapBox, snapTol, stripRing, translate, type Box, type Guide, type Pt } from './geo'
 import { useDataStore, type NewDevice, type NewRoom } from './dataStore'
 import { useMapStore } from './store'
 import type { DeviceType, LinkKind } from './types'
 
-export type Tool = 'select' | 'rect' | 'poly' | 'device' | 'link' | 'brect' | 'bpoly' | 'ruler' | 'door' | 'stair' // brect/bpoly = gambar denah gedung baru
+export type Tool = 'select' | 'rect' | 'poly' | 'device' | 'link' | 'brect' | 'bpoly' | 'ruler' | 'door' | 'stair' | 'stairp' | 'void' // brect/bpoly = gambar denah gedung baru
 export type Mode = 'rooms' | 'building'
 export type Arrange = 'left' | 'cx' | 'right' | 'top' | 'cy' | 'bottom' | 'distH' | 'distV'
 
@@ -16,6 +16,8 @@ interface EditorState {
   deviceType: DeviceType // jenis perangkat yang ditaruh oleh alat 'device'
   focus: boolean // mode fokus: peta dasar diganti kanvas gambar (grid + penggaris) untuk satu gedung
   toggleFocus: () => void
+  stairWidth: number // lebar tangga belok (m)
+  setStairWidth: (w: number) => void
   doorWidth: number // lebar pintu baru (m)
   setDoorWidth: (w: number) => void
   linkKind: LinkKind
@@ -208,6 +210,8 @@ export const useEditor = create<EditorState>((set, get) => {
     deviceType: 'ap',
     focus: false,
     toggleFocus: () => set((s) => (s.editing ? { focus: !s.focus } : s)),
+    stairWidth: 1.2,
+    setStairWidth: (stairWidth) => set({ stairWidth }),
     doorWidth: 0.9,
     setDoorWidth: (doorWidth) => set({ doorWidth }),
     linkKind: 'utp',
@@ -258,7 +262,7 @@ export const useEditor = create<EditorState>((set, get) => {
     // Ketik ukuran saat menggambar: rect "5x3"; poligon/penggaris "4" (panjang) atau "4a90" (panjang + sudut)
     typeKey: (k) => {
       const { draft, tool, numInput } = get()
-      if (!draft.length || !['rect', 'brect', 'stair', 'poly', 'bpoly', 'ruler'].includes(tool)) return
+      if (!draft.length || !['rect', 'brect', 'stair', 'stairp', 'void', 'poly', 'bpoly', 'ruler'].includes(tool)) return
       if (k === 'Backspace') return set({ numInput: numInput.slice(0, -1) })
       if (/^[0-9.xXa,]$/.test(k)) set({ numInput: numInput + k.toLowerCase().replace(',', 'x') })
     },
@@ -269,7 +273,7 @@ export const useEditor = create<EditorState>((set, get) => {
       const nums = numInput.split(/[xa]/).map((v) => parseFloat(v))
       const from = draft[draft.length - 1]
       let p: Pt | null = null
-      if (tool === 'rect' || tool === 'brect' || tool === 'stair') {
+      if (tool === 'rect' || tool === 'brect' || tool === 'stair' || tool === 'void') {
         const w = nums[0], h = Number.isFinite(nums[1]) ? nums[1] : nums[0]
         if (w > 0 && h > 0) {
           const m = mPerDeg(from[1])
@@ -320,7 +324,7 @@ export const useEditor = create<EditorState>((set, get) => {
       if (tool === 'device') {
         const ids = data.addDevices(bid, level, [{ type: deviceType, pt: p }])
         set({ selectedIds: ids, notice: ids.length ? '' : OUT })
-      } else if (tool === 'rect' || tool === 'brect' || tool === 'stair') {
+      } else if (tool === 'rect' || tool === 'brect' || tool === 'stair' || tool === 'void') {
         if (!draft.length) return set({ draft: [p], notice: '' })
         const [a] = draft
         if (Math.abs(p[0] - a[0]) < MIN_GAP || Math.abs(p[1] - a[1]) < MIN_GAP) return
@@ -332,13 +336,13 @@ export const useEditor = create<EditorState>((set, get) => {
           const floors = activeBuilding()?.floors ?? []
           const to = [level + 1, level - 1].find((l) => floors.some((f) => f.level === l))
           if (to === undefined) return set({ draft: [], cursor: null, guides: [], notice: 'Tambah lantai lain dulu supaya tangga punya tujuan' })
-          const [sid] = data.addRooms(bid, level, [{ pts: rectRing(a, p), kind: 'stair', toLevel: to, name: `Tangga ke ${floors.find((f) => f.level === to)?.name}` }])
+          const sid = data.addStairPair(bid, level, to, { pts: rectRing(a, p) })
           return set({ draft: [], cursor: null, guides: [], tool: 'select', selectedIds: sid ? [sid] : [], notice: sid ? '' : OUT })
         }
-        const [id] = data.addRooms(bid, level, [{ pts: rectRing(a, p) }])
+        const [id] = data.addRooms(bid, level, [{ pts: rectRing(a, p), ...(tool === 'void' ? { kind: 'void' as const, name: 'Void' } : {}) }])
         if (!id) return set({ draft: [], cursor: null, guides: [], notice: OUT })
         set({ draft: [], cursor: null, guides: [], tool: 'select', selectedIds: [id] })
-      } else if (tool === 'poly' || tool === 'bpoly') {
+      } else if (tool === 'poly' || tool === 'bpoly' || tool === 'stairp') {
         const last = draft[draft.length - 1]
         if (last && Math.hypot(p[0] - last[0], p[1] - last[1]) < MIN_GAP) return
         set({ draft: [...draft, p], notice: '' })
@@ -347,9 +351,18 @@ export const useEditor = create<EditorState>((set, get) => {
 
     finishPoly: () => {
       const { draft, tool } = get()
-      if (draft.length < 3) return
+      if (draft.length < (tool === 'stairp' ? 2 : 3)) return
       const { bid, level } = here()
       const data = useDataStore.getState()
+      if (tool === 'stairp') {
+        // Tangga belok: klik titik jalur tengah, lebar dari stairWidth; tujuan = lantai di atas (atau bawah)
+        const floors = activeBuilding()?.floors ?? []
+        const to = [level + 1, level - 1].find((l) => floors.some((f) => f.level === l))
+        if (to === undefined) return set({ draft: [], cursor: null, guides: [], notice: 'Tambah lantai lain dulu supaya tangga punya tujuan' })
+        const { pts, strip } = stripRing(draft, get().stairWidth)
+        const sid = data.addStairPair(bid, level, to, { pts, strip })
+        return set({ draft: [], cursor: null, guides: [], tool: 'select', selectedIds: sid ? [sid] : [], notice: sid ? '' : OUT })
+      }
       if (tool === 'bpoly') {
         return get().newBuilding(draft)
       }

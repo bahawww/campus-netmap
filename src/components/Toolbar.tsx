@@ -3,7 +3,7 @@ import { useEditor, type Tool } from '../editorStore'
 import type { DeviceType } from '../types'
 
 const SHORTCUTS: [string, string][] = [
-  ['V', 'Pilih'], ['B', 'Kotak (di mode gedung: denah gedung baru)'], ['P', 'Poligon'], ['T', 'Tangga (hubungkan ke lantai lain)'], ['D', 'Pintu (klik di sisi ruangan)'], ['M', 'Penggaris'], ['K', 'Kabel'], ['1-4', 'Router / Switch / AP / Server'],
+  ['V', 'Pilih'], ['B', 'Kotak (di mode gedung: denah gedung baru)'], ['P', 'Poligon'], ['T', 'Tangga lurus (T lagi = tangga belok: klik tiap belokan, Enter selesai)'], ['O', 'Void: kotak ber-X = bukaan tanpa lantai'], ['D', 'Pintu (klik di sisi ruangan)'], ['M', 'Penggaris'], ['K', 'Kabel'], ['1-4', 'Router / Switch / AP / Server'],
   ['X', 'Mode fokus (grid + penggaris, peta disembunyikan)'], ['F', 'Zoom ke pilihan / gedung'], ['L', 'Kunci / buka kunci ruangan'], ['R / Shift+R', 'Putar ±90°'],
   ['Ctrl+C / V / D', 'Salin / tempel / duplikat'], ['Ctrl+Z / Y', 'Undo / redo (hanya perubahanmu)'], ['Ctrl+A', 'Pilih semua'], ['Delete', 'Hapus pilihan'], ['Panah (Shift)', 'Geser 0,5 m (5 m)'],
   ['Shift+klik / Shift+seret', 'Tambah pilihan / kotak pilih'], ['Shift saat gambar', 'Ortho 45° (kotak: persegi)'], ['Alt (tahan)', 'Matikan snap sementara'], ['F3 / F8', 'Snap / ortho on-off'],
@@ -34,7 +34,7 @@ export default function Toolbar() {
     { id: bmode ? 'brect' : 'rect', label: 'Kotak', key: 'B' },
     { id: bmode ? 'bpoly' : 'poly', label: 'Poligon', key: 'P' },
     { id: 'ruler', label: 'Ukur', key: 'M' },
-    ...(bmode ? [] : [{ id: 'stair' as Tool, label: 'Tangga', key: 'T' }, { id: 'door' as Tool, label: 'Pintu', key: 'D' }, { id: 'link' as Tool, label: 'Kabel', key: 'K' }]),
+    ...(bmode ? [] : [{ id: 'stair' as Tool, label: 'Tangga', key: 'T' }, { id: 'stairp' as Tool, label: 'Tangga belok', key: 'T×2' }, { id: 'void' as Tool, label: 'Void', key: 'O' }, { id: 'door' as Tool, label: 'Pintu', key: 'D' }, { id: 'link' as Tool, label: 'Kabel', key: 'K' }]),
   ]
   const devs: { id: DeviceType; label: string }[] = [{ id: 'router', label: 'Router' }, { id: 'switch', label: 'Switch' }, { id: 'ap', label: 'AP' }, { id: 'server', label: 'Server' }]
 
