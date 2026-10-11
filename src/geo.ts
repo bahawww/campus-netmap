@@ -186,3 +186,68 @@ export function doorSeg(pt: Pt, a: Pt, b: Pt, widthM: number): [Pt, Pt] {
   const ux = ((dx / len) * widthM) / 2 / m.x, uy = ((dy / len) * widthM) / 2 / m.y
   return [[pt[0] - ux, pt[1] - uy], [pt[0] + ux, pt[1] + uy]]
 }
+
+// ---- Tangga: dua rel (kiri/kanan) → anak tangga = garis penghubung rel di pecahan panjang yang sama (di belokan jadi kipas) ----
+const polyLen = (l: Pt[]) => l.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - l[i][0], p[1] - l[i][1]), 0)
+function along(l: Pt[], f: number): Pt {
+  let t = f * polyLen(l)
+  for (let i = 1; i < l.length; i++) {
+    const s = Math.hypot(l[i][0] - l[i - 1][0], l[i][1] - l[i - 1][1])
+    if (t <= s || i === l.length - 1) { const k = s ? Math.min(t / s, 1) : 0; return [l[i - 1][0] + (l[i][0] - l[i - 1][0]) * k, l[i - 1][1] + (l[i][1] - l[i - 1][1]) * k] }
+    t -= s
+  }
+  return l[0]
+}
+// Cincin tangga → [rel kiri, rel kanan]. strip = jumlah titik rel kiri (tangga belok); tanpa strip = kotak, rel = dua sisi panjang
+export function stairRails(ring: Pt[], strip?: number): [Pt[], Pt[]] {
+  if (strip && strip >= 2 && ring.length - strip >= 2) return [ring.slice(0, strip), ring.slice(strip).reverse()]
+  const b = bbox(ring)
+  return b.maxX - b.minX >= b.maxY - b.minY
+    ? [[[b.minX, b.minY], [b.maxX, b.minY]], [[b.minX, b.maxY], [b.maxX, b.maxY]]]
+    : [[[b.minX, b.minY], [b.minX, b.maxY]], [[b.maxX, b.minY], [b.maxX, b.maxY]]]
+}
+// Jalur tengah (boleh berbelok) + lebar → cincin tangga (offset siku/miter dua sisi)
+export function stripRing(path: Pt[], widthM: number): { pts: Pt[]; strip: number } {
+  const m = mPerDeg(path[0][1])
+  const mp = path.map(([x, y]) => [x * m.x, y * m.y] as Pt)
+  const unit = (a: Pt, b: Pt): Pt => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l] }
+  const side = (sgn: number) => mp.map((p, i) => {
+    const d0 = unit(mp[Math.max(i - 1, 0)], p), d1 = unit(p, mp[Math.min(i + 1, mp.length - 1)])
+    const n0: Pt = [-d0[1], d0[0]], n1: Pt = [-d1[1], d1[0]]
+    const s: Pt = [n0[0] + n1[0], n0[1] + n1[1]], sl = Math.hypot(...s) || 1
+    const mit: Pt = [s[0] / sl, s[1] / sl]
+    const k = (sgn * widthM) / 2 / Math.max(mit[0] * n0[0] + mit[1] * n0[1], 0.35)
+    return [(p[0] + mit[0] * k) / m.x, (p[1] + mit[1] * k) / m.y] as Pt
+  })
+  const left = side(1)
+  return { pts: [...left, ...side(-1).reverse()], strip: left.length }
+}
+// Garis anak tangga (atau panah arah kalau ramp / landai)
+export function stairSteps(ring: Pt[], strip?: number, ramp?: boolean): Pt[][] {
+  const [l, r] = stairRails(ring, strip)
+  if (ramp) {
+    const mid = Array.from({ length: 9 }, (_, i) => { const a = along(l, i / 8), b = along(r, i / 8); return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] as Pt })
+    const tip = mid[8], p = mid[7], w = [along(l, 1), along(r, 1)], k = 0.35
+    return [mid, [[tip[0] + (w[0][0] - tip[0]) * k + (p[0] - tip[0]) * k, tip[1] + (w[0][1] - tip[1]) * k + (p[1] - tip[1]) * k], tip, [tip[0] + (w[1][0] - tip[0]) * k + (p[0] - tip[0]) * k, tip[1] + (w[1][1] - tip[1]) * k + (p[1] - tip[1]) * k]]]
+  }
+  const m = mPerDeg(l[0][1]), lenM = Math.max(polyLen(l.map(([x, y]) => [x * m.x, y * m.y] as Pt)), polyLen(r.map(([x, y]) => [x * m.x, y * m.y] as Pt)))
+  const n = Math.max(6, Math.round(lenM / 0.3))
+  return Array.from({ length: n - 1 }, (_, i) => [along(l, (i + 1) / n), along(r, (i + 1) / n)])
+}
+
+// ---- Pintu terbuka: daun pintu + busur ayun ke dalam/luar ruangan induk ----
+export function doorSwing(a: Pt, b: Pt, ring: Pt[], opts: { flip?: boolean; out?: boolean }): { leaf: Pt[]; arc: Pt[] } {
+  const m = mPerDeg(a[1])
+  const [h, t] = opts.flip ? [b, a] : [a, b]
+  const hx = h[0] * m.x, hy = h[1] * m.y
+  const dx = t[0] * m.x - hx, dy = t[1] * m.y - hy, w = Math.hypot(dx, dy) || 1
+  let nx = -dy / w, ny = dx / w
+  const mid: Pt = [(a[0] + b[0]) / 2 + (nx * 0.1) / m.x, (a[1] + b[1]) / 2 + (ny * 0.1) / m.y]
+  if (pointInRing(mid, ring) === !!opts.out) { nx = -nx; ny = -ny } // normal awal harus ke dalam ruangan (kecuali out)
+  const a0 = Math.atan2(dy, dx), a1 = Math.atan2(ny, nx)
+  let d = a1 - a0
+  while (d > Math.PI) d -= 2 * Math.PI
+  while (d < -Math.PI) d += 2 * Math.PI
+  const at = (th: number): Pt => [(hx + Math.cos(th) * w) / m.x, (hy + Math.sin(th) * w) / m.y]
+  return { leaf: [h, at(a1)], arc: [h, ...Array.from({ length: 13 }, (_, i) => at(a0 + (d * i) / 12))] }
+}

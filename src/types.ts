@@ -39,7 +39,10 @@ export interface RoomProps {
   color?: string // warna ruangan; kosong = warna bawaan sesuai jenis
   locked?: boolean // terkunci: tidak bisa digeser/diubah/dihapus
   level: number
-  kind: 'room' | 'corridor' | 'stair'
+  kind: 'room' | 'corridor' | 'stair' | 'void' // void = bukaan tanpa lantai (kotak ber-X)
+  pair?: string // tangga: id tangga pasangan di lantai tujuan (satu tangga, posisi bebas per lantai)
+  strip?: number // tangga belok: cincin = rel kiri (strip titik) + rel kanan terbalik
+  ramp?: boolean // landai (panah arah), bukan anak tangga
   toLevel?: number // khusus tangga: level lantai lain yang dihubungkan (tangga tampil di kedua lantai)
   name: string
 }
@@ -69,5 +72,8 @@ export interface DoorProps {
   level: number
   room: string
   width: number // meter
+  open?: boolean // digambar terbuka (daun + busur ayun)
+  flip?: boolean // engsel di ujung satunya
+  out?: boolean // ayun ke luar ruangan
 }
 export type Doors = FeatureCollection<LineString, DoorProps>

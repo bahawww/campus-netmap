@@ -1,4 +1,74 @@
 {
  "type": "FeatureCollection",
- "features": []
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "d-mv3oaupb0bd",
+    "building": "gedung-a",
+    "level": 0,
+    "room": "r-mv37250ssp17",
+    "width": 0.9
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      110.43472872198299,
+      -7.053632841122109
+     ],
+     [
+      110.43472872198299,
+      -7.0536247017765135
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "d-mv3ob8cw4h3",
+    "building": "gedung-a",
+    "level": 0,
+    "room": "r-mv372zudanvq",
+    "width": 0.9
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      110.43472872198299,
+      -7.053668341248908
+     ],
+     [
+      110.43472872198299,
+      -7.0536602019033126
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "d-mv3oghmjdod",
+    "building": "gedung-a",
+    "level": 0,
+    "room": "r-mv373c8ox2m2",
+    "width": 0.9
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      110.43466384212518,
+      -7.053657293095853
+     ],
+     [
+      110.43465569566884,
+      -7.053657293095853
+     ]
+    ]
+   }
+  }
+ ]
 }

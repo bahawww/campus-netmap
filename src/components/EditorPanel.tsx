@@ -3,7 +3,7 @@ import { useMapStore } from '../store'
 import { useDataStore } from '../dataStore'
 import { me, redo, setMyName, setPresence, undo, undoAll, useMe, usePeers, useSync, useUndo } from '../collab'
 import { mods, useEditor, type Arrange, type Tool } from '../editorStore'
-import type { DeviceType, LinkKind } from '../types'
+import type { DeviceType, LinkKind, RoomProps } from '../types'
 import { center, distM, linkPath, open, pathM, resizeToM, sizeM, translate, type Pt } from '../geo'
 
 const TOOLS: { id: Tool; label: string; hint: string }[] = [
@@ -49,7 +49,7 @@ const LINKS: { id: LinkKind; label: string }[] = [{ id: 'utp', label: 'UTP' }, {
 
 export default function EditorPanel() {
   const { buildingId, level, setLevel, setBuilding } = useMapStore()
-  const { data, renameBuilding, removeBuilding, addFloor, renameFloor, removeFloor, updateRoom, setPts, updateDevice, updateLink, routeLinks, importAll, updateBuilding, updateFloor, setDoorWidth } = useDataStore()
+  const { data, renameBuilding, removeBuilding, addFloor, renameFloor, removeFloor, updateRoom, setPts, updateDevice, updateLink, routeLinks, importAll, updateBuilding, updateFloor, setDoorWidth, updateDoor, pairStair } = useDataStore()
   const ed = useEditor()
   const { tool, setTool, selectedIds, select, setEditing, draft } = ed
   const past = useUndo((s) => s.canUndo)
@@ -73,7 +73,7 @@ export default function EditorPanel() {
       const k = e.key.toLowerCase()
       const step = e.shiftKey ? 5 : 0.5
       // Ketik ukuran saat menggambar (CAD dynamic input)
-      if (!mod && s.draft.length && ['rect', 'brect', 'stair', 'poly', 'bpoly', 'ruler'].includes(s.tool)) {
+      if (!mod && s.draft.length && ['rect', 'brect', 'stair', 'stairp', 'void', 'poly', 'bpoly', 'ruler'].includes(s.tool)) {
         if (/^[0-9.,xXa]$/.test(e.key) || (e.key === 'Backspace' && s.numInput)) { e.preventDefault(); s.typeKey(e.key); return }
         if (e.key === 'Enter' && s.numInput) { e.preventDefault(); s.commitTyped(); return }
       }
@@ -87,7 +87,8 @@ export default function EditorPanel() {
         if (k === 'p') { s.setTool(bm ? 'bpoly' : 'poly'); return }
         if (k === 'm') { s.setTool('ruler'); return }
         if (!bm && k === 'd') { s.setTool('door'); return }
-        if (!bm && k === 't') { s.setTool('stair'); return }
+        if (!bm && k === 'o') { s.setTool('void'); return }
+        if (!bm && k === 't') { s.setTool(s.tool === 'stair' ? 'stairp' : 'stair'); return } // T lagi = tangga belok
         if (k === 'x') { s.toggleFocus(); return }
         if (k === 'f') { s.requestFit(); return }
         if (k === 'l') { s.toggleLock(); return }
@@ -103,7 +104,7 @@ export default function EditorPanel() {
       else if (mod && k === 'd') { e.preventDefault(); s.duplicate() }
       else if (mod && k === 'a') { e.preventDefault(); s.selectAll() }
       else if (e.key === 'Escape') { if (s.draft.length) s.cancelDraft(); else if (s.tool !== 'select') s.setTool('select'); else s.select([]) }
-      else if (e.key === 'Enter' && s.tool === 'poly') s.finishPoly()
+      else if (e.key === 'Enter' && (s.tool === 'poly' || s.tool === 'stairp')) s.finishPoly()
       else if (e.key === 'Backspace' && s.draft.length) s.popDraft()
       else if ((e.key === 'Delete' || e.key === 'Backspace') && s.selectedIds.length) s.deleteSelected()
       else if (e.key.startsWith('Arrow') && s.selectedIds.length) {
@@ -238,6 +239,13 @@ export default function EditorPanel() {
         <div className="inspector">
           <h2>Pintu terpilih</h2>
           <label>Lebar (m) <input type="number" step="0.1" min="0.4" key={door.properties.width} defaultValue={door.properties.width} onBlur={(e) => setDoorWidth(door.properties.id, Number(e.target.value))} /></label>
+          <label className="chk"><input type="checkbox" checked={!!door.properties.open} onChange={(e) => updateDoor(door.properties.id, { open: e.target.checked })} /> Tampilkan terbuka</label>
+          {door.properties.open && (
+            <>
+              <label className="chk"><input type="checkbox" checked={!!door.properties.out} onChange={(e) => updateDoor(door.properties.id, { out: e.target.checked })} /> Ayun ke luar ruangan</label>
+              <label className="chk"><input type="checkbox" checked={!!door.properties.flip} onChange={(e) => updateDoor(door.properties.id, { flip: e.target.checked })} /> Engsel di sisi sebaliknya</label>
+            </>
+          )}
           <p className="hint">Seret tanda oranye di peta untuk menggeser di sepanjang sisi ruangan.</p>
           <button className="danger" onClick={ed.deleteSelected}>Hapus pintu</button>
         </div>
@@ -289,15 +297,26 @@ export default function EditorPanel() {
             <ColorPick value={room.properties.color} fallback={room.properties.kind === 'corridor' ? DEF.corridor : DEF.room} onChange={(c) => updateRoom(room.properties.id, { color: c })} /></div>
           <label className="chk"><input type="checkbox" checked={!!room.properties.locked} onChange={ed.toggleLock} /> Kunci (tidak bisa digeser/diubah/dihapus) · L</label>
           <label>Jenis
-            <select value={room.properties.kind} onChange={(e) => updateRoom(room.properties.id, { kind: e.target.value as 'room' | 'corridor' | 'stair', ...(e.target.value === 'stair' && room.properties.toLevel === undefined ? { toLevel: [level + 1, level - 1].find((l) => floors.some((f) => f.level === l)) } : {}) })}>
+            <select value={room.properties.kind} onChange={(e) => updateRoom(room.properties.id, { kind: e.target.value as RoomProps['kind'], ...(e.target.value === 'stair' && room.properties.toLevel === undefined ? { toLevel: [level + 1, level - 1].find((l) => floors.some((f) => f.level === l)) } : {}) })}>
               <option value="room">Ruang</option>
               <option value="corridor">Koridor</option>
+              <option value="void">Void (tanpa lantai)</option>
               <option value="stair">Tangga</option>
             </select>
           </label>
           {room.properties.kind === 'stair' && (
+            <label className="chk"><input type="checkbox" checked={!!room.properties.ramp} onChange={(e) => { updateRoom(room.properties.id, { ramp: e.target.checked || undefined }); if (room.properties.pair) updateRoom(room.properties.pair, { ramp: e.target.checked || undefined }) }} /> Landai (ramp), bukan anak tangga</label>
+          )}
+          {room.properties.kind === 'stair' && room.properties.toLevel !== undefined && (() => {
+            const twin = data.rooms.features.find((f) => f.properties.id === room.properties.pair)
+            const toName = floors.find((f) => f.level === room.properties.toLevel)?.name
+            return twin
+              ? <div className="row"><button onClick={() => { setLevel(twin.properties.level); select([twin.properties.id]) }}>Ke tangga di {toName} →</button></div>
+              : <div className="row"><button title="Buat tangga di lantai tujuan yang posisinya bisa dipindah sendiri" onClick={() => { const b = pairStair(room.properties.id); if (b) { setLevel(room.properties.toLevel!); select([b]) } }}>Pisahkan posisi per lantai</button></div>
+          })()}
+          {room.properties.kind === 'stair' && (
             <label>Menghubungkan ke lantai
-              <select value={room.properties.toLevel ?? ''} onChange={(e) => updateRoom(room.properties.id, { toLevel: e.target.value === '' ? undefined : Number(e.target.value) })}>
+              <select disabled={!!room.properties.pair} title={room.properties.pair ? 'Sudah berpasangan; hapus tangga untuk mengubah tujuan' : undefined} value={room.properties.toLevel ?? ''} onChange={(e) => updateRoom(room.properties.id, { toLevel: e.target.value === '' ? undefined : Number(e.target.value) })}>
                 <option value="">(belum dihubungkan)</option>
                 {floors.filter((f) => f.level !== level).map((f) => <option key={f.level} value={f.level}>{f.name}</option>)}
               </select>
@@ -357,8 +376,9 @@ export default function EditorPanel() {
           {tab === 'gambar' && <>
       <h2>Alat aktif</h2>
       <p className="hint">{TOOLS.find((t) => t.id === tool)?.hint}</p>
+      <label className="chk">Lebar tangga belok (m) <input type="number" step="0.1" min="0.6" style={{ width: 70 }} value={ed.stairWidth} onChange={(e) => ed.setStairWidth(Number(e.target.value) || 1.2)} /></label>
       <label className="chk">Lebar pintu baru (m) <input type="number" step="0.1" min="0.4" style={{ width: 70 }} value={ed.doorWidth} onChange={(e) => ed.setDoorWidth(Number(e.target.value) || 0.9)} /></label>
-      {tool === 'poly' && <div className="row"><button disabled={draft.length < 3} onClick={ed.finishPoly}>Selesai ({draft.length} titik)</button><button onClick={ed.cancelDraft}>Batal</button></div>}
+      {(tool === 'poly' || tool === 'stairp') && <div className="row"><button disabled={draft.length < (tool === 'stairp' ? 2 : 3)} onClick={ed.finishPoly}>Selesai ({draft.length} titik)</button><button onClick={ed.cancelDraft}>Batal</button></div>}
       <div className="row tools">
         <button className={tool === 'ruler' ? 'on' : ''} onClick={() => setTool('ruler')}>Penggaris</button>
         <label className="chk"><input type="checkbox" checked={showLinks} onChange={() => toggleView('showLinks')} /> Kabel</label>
@@ -446,7 +466,7 @@ export default function EditorPanel() {
             setTool('select')
             select(e.shiftKey ? [...selectedIds, f.properties.id] : [f.properties.id])
           }}>
-            {f.properties.locked ? '🔒 ' : ''}{f.properties.name || '(tanpa nama)'} <small className="inline">{f.properties.kind === 'corridor' ? 'koridor' : f.properties.kind === 'stair' ? 'tangga' : 'ruang'}</small>
+            {f.properties.locked ? '🔒 ' : ''}{f.properties.name || '(tanpa nama)'} <small className="inline">{f.properties.kind === 'corridor' ? 'koridor' : f.properties.kind === 'stair' ? 'tangga' : f.properties.kind === 'void' ? 'void' : 'ruang'}</small>
           </li>
         ))}
       </ul>
