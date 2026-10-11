@@ -1,0 +1,252 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "SW-1",
+    "name": "Switch Lantai 1",
+    "type": "switch",
+    "level": 0,
+    "ip": "10.0.1.2",
+    "status": "up",
+    "room": "R1.A1"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     106.8271,
+     -6.362925000000001
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "AP-1-1",
+    "name": "AP 1.1",
+    "type": "ap",
+    "level": 0,
+    "ip": "10.0.1.10",
+    "status": "up",
+    "room": "Koridor"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     106.82715999999999,
+     -6.362775
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "AP-1-2",
+    "name": "AP 1.2",
+    "type": "ap",
+    "level": 0,
+    "ip": "10.0.1.11",
+    "status": "up",
+    "room": "Koridor"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     106.8275,
+     -6.362775
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "AP-1-3",
+    "name": "AP 1.3",
+    "type": "ap",
+    "level": 0,
+    "ip": "10.0.1.12",
+    "status": "up",
+    "room": "Koridor"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     106.82784,
+     -6.362775
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "SW-2",
+    "name": "Switch Lantai 2",
+    "type": "switch",
+    "level": 1,
+    "ip": "10.0.2.2",
+    "status": "up",
+    "room": "R2.A1"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     106.8271,
+     -6.362925000000001
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "AP-2-1",
+    "name": "AP 2.1",
+    "type": "ap",
+    "level": 1,
+    "ip": "10.0.2.10",
+    "status": "up",
+    "room": "Koridor"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     106.82715999999999,
+     -6.362775
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "AP-2-2",
+    "name": "AP 2.2",
+    "type": "ap",
+    "level": 1,
+    "ip": "10.0.2.11",
+    "status": "up",
+    "room": "Koridor"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     106.8275,
+     -6.362775
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "AP-2-3",
+    "name": "AP 2.3",
+    "type": "ap",
+    "level": 1,
+    "ip": "10.0.2.12",
+    "status": "down",
+    "room": "Koridor"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     106.82784,
+     -6.362775
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "SW-3",
+    "name": "Switch Lantai 3",
+    "type": "switch",
+    "level": 2,
+    "ip": "10.0.3.2",
+    "status": "up",
+    "room": "R3.A1"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     106.8271,
+     -6.362925000000001
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "AP-3-1",
+    "name": "AP 3.1",
+    "type": "ap",
+    "level": 2,
+    "ip": "10.0.3.10",
+    "status": "up",
+    "room": "Koridor"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     106.82715999999999,
+     -6.362775
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "AP-3-2",
+    "name": "AP 3.2",
+    "type": "ap",
+    "level": 2,
+    "ip": "10.0.3.11",
+    "status": "up",
+    "room": "Koridor"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     106.8275,
+     -6.362775
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "AP-3-3",
+    "name": "AP 3.3",
+    "type": "ap",
+    "level": 2,
+    "ip": "10.0.3.12",
+    "status": "up",
+    "room": "Koridor"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     106.82784,
+     -6.362775
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "RT-1",
+    "name": "Router Utama",
+    "type": "router",
+    "level": 0,
+    "ip": "10.0.0.1",
+    "status": "up",
+    "room": "R1.B1"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     106.8271,
+     -6.362625
+    ]
+   }
+  }
+ ]
+}
