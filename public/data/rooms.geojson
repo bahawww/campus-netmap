@@ -229,6 +229,10 @@
       ],
       [
        110.43465116644691,
+       -7.053688049560303
+      ],
+      [
+       110.43465116644691,
        -7.053621178262214
       ]
      ]
@@ -1057,11 +1061,11 @@
        -7.053601305398885
       ],
       [
-       110.43418848622974,
+       110.43418959174255,
        -7.053601305398885
       ],
       [
-       110.43418848622974,
+       110.43418959174255,
        -7.053759594525985
       ],
       [
@@ -1455,7 +1459,7 @@
     "building": "r-mv3gehr6ul38",
     "level": 0,
     "kind": "room",
-    "name": "Ruang Dosen"
+    "name": "SB.I 06"
    },
    "geometry": {
     "type": "Polygon",
@@ -1492,7 +1496,7 @@
     "building": "r-mv3gehr6ul38",
     "level": 0,
     "kind": "room",
-    "name": "Ruang SB 07"
+    "name": "SB.I 08"
    },
    "geometry": {
     "type": "Polygon",
@@ -1529,7 +1533,7 @@
     "building": "r-mv3gehr6ul38",
     "level": 0,
     "kind": "room",
-    "name": "Ruang SB 08"
+    "name": "SB.I 07"
    },
    "geometry": {
     "type": "Polygon",
@@ -1566,7 +1570,7 @@
     "building": "r-mv3gehr6ul38",
     "level": 0,
     "kind": "room",
-    "name": "Ruang Dosen Informatika"
+    "name": "R. Dosen Informatika"
    },
    "geometry": {
     "type": "Polygon",
@@ -1640,14 +1644,14 @@
     "building": "r-mv3gehr6ul38",
     "level": 0,
     "kind": "room",
-    "name": "Ruang LAB"
+    "name": "SB.1 04 Ruang LAB Kimia"
    },
    "geometry": {
     "type": "Polygon",
     "coordinates": [
      [
       [
-       110.43457480826606,
+       110.43458574134405,
        -7.054001755491228
       ],
       [
@@ -1659,11 +1663,11 @@
        -7.054092325811311
       ],
       [
-       110.43457480826606,
+       110.43458574134405,
        -7.054092325811311
       ],
       [
-       110.43457480826606,
+       110.43458574134405,
        -7.054001755491228
       ]
      ]
@@ -1677,14 +1681,14 @@
     "building": "r-mv3gehr6ul38",
     "level": 0,
     "kind": "room",
-    "name": "Ruang Dosen Listrik"
+    "name": "SB.I 03"
    },
    "geometry": {
     "type": "Polygon",
     "coordinates": [
      [
       [
-       110.43464474989707,
+       110.43463898105165,
        -7.053838135453319
       ],
       [
@@ -1696,11 +1700,11 @@
        -7.0539287057734015
       ],
       [
-       110.43464474989707,
+       110.43463898105165,
        -7.0539287057734015
       ],
       [
-       110.43464474989707,
+       110.43463898105165,
        -7.053838135453319
       ]
      ]
@@ -1714,7 +1718,7 @@
     "building": "r-mv3gehr6ul38",
     "level": 0,
     "kind": "room",
-    "name": "Ruang SB 05"
+    "name": "SB.I 02"
    },
    "geometry": {
     "type": "Polygon",
@@ -1725,11 +1729,11 @@
        -7.053838135453319
       ],
       [
-       110.43464474989707,
+       110.43463898105165,
        -7.053838135453319
       ],
       [
-       110.43464474989707,
+       110.43463898105165,
        -7.0539287057734015
       ],
       [
@@ -1751,7 +1755,7 @@
     "building": "r-mv3gehr6ul38",
     "level": 0,
     "kind": "room",
-    "name": "Ruang SB 01"
+    "name": "SB.I 01"
    },
    "geometry": {
     "type": "Polygon",
@@ -1788,7 +1792,7 @@
     "building": "r-mv3gehr6ul38",
     "level": 0,
     "kind": "room",
-    "name": "Toilet & Gudang"
+    "name": "Gudang"
    },
    "geometry": {
     "type": "Polygon",
@@ -1825,7 +1829,7 @@
     "building": "r-mv3gehr6ul38",
     "level": 0,
     "kind": "room",
-    "name": "Toilet Mahasiswa"
+    "name": "Toilet"
    },
    "geometry": {
     "type": "Polygon",
@@ -1862,7 +1866,7 @@
     "building": "r-mv3gehr6ul38",
     "level": 0,
     "kind": "room",
-    "name": "Ruang SB 03"
+    "name": "SB.I 05"
    },
    "geometry": {
     "type": "Polygon",
@@ -1873,11 +1877,11 @@
        -7.054001755491228
       ],
       [
-       110.43457480826606,
+       110.43458574134405,
        -7.054001755491228
       ],
       [
-       110.43457480826606,
+       110.43458574134405,
        -7.054092325811311
       ],
       [

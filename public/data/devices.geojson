@@ -4,6 +4,106 @@
   {
    "type": "Feature",
    "properties": {
+    "id": "RT-1",
+    "building": "r-mv3gdnl9icy9",
+    "level": 0,
+    "type": "router",
+    "name": "Router 1",
+    "ip": "10.0.1.16",
+    "status": "up",
+    "room": "helper"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     110.43436798163918,
+     -7.053603566328218
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "SW-1",
+    "building": "r-mv3gdnl9icy9",
+    "level": 0,
+    "type": "switch",
+    "name": "Switch 1",
+    "ip": "10.0.1.10",
+    "status": "up",
+    "room": "LB.03"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     110.43449974515738,
+     -7.053603566328218
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "AP-1",
+    "building": "r-mv3gdnl9icy9",
+    "level": 0,
+    "type": "ap",
+    "name": "AP 1",
+    "ip": "10.0.1.11",
+    "status": "up",
+    "room": "LB.03"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     110.43450307968372,
+     -7.05368794256627
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "AP-2",
+    "building": "r-mv3gdnl9icy9",
+    "level": 0,
+    "type": "ap",
+    "name": "AP 2",
+    "ip": "10.0.1.12",
+    "status": "up",
+    "room": "R. Dosen"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     110.43441589288744,
+     -7.053707894995685
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "AP-3",
+    "building": "r-mv3gdnl9icy9",
+    "level": 0,
+    "type": "ap",
+    "name": "AP 3",
+    "ip": "10.0.1.13",
+    "status": "up",
+    "room": "LB.02"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     110.43426131440656,
+     -7.053692908158553
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
     "id": "SW-2",
     "building": "gedung-a",
     "level": 0,
@@ -118,6 +218,307 @@
     "coordinates": [
      110.43468346521178,
      -7.053794076985988
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "AP-9",
+    "building": "r-mv3gdnl9icy9",
+    "level": 0,
+    "type": "ap",
+    "name": "AP 9",
+    "ip": "10.0.1.14",
+    "status": "up",
+    "room": "R. Kaprodi",
+    "sim": true
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     110.43418732883781,
+     -7.053699507256525
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "AP-10",
+    "building": "r-mv3gehr6ul38",
+    "level": 1,
+    "type": "ap",
+    "name": "AP 10",
+    "ip": "10.0.2.15",
+    "status": "up",
+    "room": "Ruang 2.1"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     110.43428840574552,
+     -7.053921724141705
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "RT-2",
+    "building": "gedung-a",
+    "level": 1,
+    "type": "router",
+    "name": "Router 2",
+    "ip": "10.0.2.10",
+    "status": "up",
+    "room": "Ruang Helper"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     110.43465342935211,
+     -7.053791652089572
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "AP-12",
+    "building": "gedung-a",
+    "level": 1,
+    "type": "ap",
+    "name": "AP 12",
+    "ip": "10.0.2.12",
+    "status": "up",
+    "room": "LTT.II.01 "
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     110.43473823864832,
+     -7.053752659929059
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "AP-13",
+    "building": "gedung-a",
+    "level": 1,
+    "type": "ap",
+    "name": "AP 13",
+    "ip": "10.0.2.13",
+    "status": "up",
+    "room": "Ruang Inventory"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     110.43467655569899,
+     -7.053773742043759
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "RT-3",
+    "building": "r-mv3gehr6ul38",
+    "level": 1,
+    "type": "router",
+    "name": "Router 3",
+    "ip": "10.0.2.10",
+    "status": "up",
+    "room": "Ruang 2.1 (salin) (salin)"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     110.43451108283648,
+     -7.053840396382651
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "AP-15",
+    "building": "r-mv3gehr6ul38",
+    "level": 1,
+    "type": "ap",
+    "name": "AP 15",
+    "ip": "10.0.2.12",
+    "status": "up",
+    "room": "Ruang 2.12"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     110.43453934072215,
+     -7.05392624600037
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "AP-20",
+    "building": "r-mv3gehr6ul38",
+    "level": 1,
+    "type": "ap",
+    "name": "AP 20",
+    "ip": "10.0.2.17",
+    "status": "up",
+    "room": "Ruang 2.12"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     110.43441180475332,
+     -7.05400421526426
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "AP-22",
+    "building": "r-mv3gehr6ul38",
+    "level": 1,
+    "type": "ap",
+    "name": "AP 22",
+    "ip": "10.0.2.19",
+    "status": "up",
+    "room": "Ruang 2.12"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     110.43470693241045,
+     -7.05392624600037
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "SW-3",
+    "building": "r-mv3gehr6ul38",
+    "level": 0,
+    "type": "switch",
+    "name": "Switch 3",
+    "ip": "10.0.1.10",
+    "status": "up",
+    "room": "Ruang 1.13"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     110.43450260372954,
+     -7.053856154573381
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "AP-24",
+    "building": "r-mv3gehr6ul38",
+    "level": 0,
+    "type": "ap",
+    "name": "AP 24",
+    "ip": "10.0.1.11",
+    "status": "up",
+    "room": "Ruang 1.13"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     110.43464182540822,
+     -7.05396082246159
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "AP-25",
+    "building": "r-mv3gehr6ul38",
+    "level": 0,
+    "type": "ap",
+    "name": "AP 25",
+    "ip": "10.0.1.12",
+    "status": "up",
+    "room": "Ruang 1.13"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     110.43450260372923,
+     -7.053921919355659
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "AP-26",
+    "building": "r-mv3gehr6ul38",
+    "level": 0,
+    "type": "ap",
+    "name": "AP 26",
+    "ip": "10.0.1.13",
+    "status": "up",
+    "room": "Ruang 1.13"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     110.43431889363274,
+     -7.053962674988654
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "AP-28",
+    "building": "r-mv3gehr6ul38",
+    "level": 0,
+    "type": "ap",
+    "name": "AP 28",
+    "ip": "10.0.1.15",
+    "status": "up",
+    "room": "Ruang Dosen & Kaprodi"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     110.43473886625891,
+     -7.054090499459903
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "SW-4",
+    "building": "r-mv3gehr6ul38",
+    "level": 1,
+    "type": "switch",
+    "name": "Switch 4",
+    "ip": "10.0.2.15",
+    "status": "up",
+    "room": "Ruang 2.1 (salin) (salin)"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     110.43449170377238,
+     -7.053840396382651
     ]
    }
   }
