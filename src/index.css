@@ -1,0 +1,19 @@
+* { box-sizing: border-box; }
+html, body, #root { margin: 0; height: 100%; font-family: system-ui, sans-serif; }
+.app { display: flex; height: 100%; }
+.panel { width: 300px; padding: 12px; overflow-y: auto; border-right: 1px solid #ddd; background: #fff; }
+.panel h1 { font-size: 18px; margin: 0 0 8px; }
+.panel input[type='text'], .panel > input { width: 100%; padding: 8px; }
+.types { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; font-size: 13px; }
+.hint { color: #666; font-size: 12px; }
+.panel ul { list-style: none; padding: 0; margin: 0; }
+.panel li { padding: 8px; border-radius: 6px; cursor: pointer; }
+.panel li:hover, .panel li.sel { background: #edf2ff; }
+.panel small { display: block; color: #666; margin-left: 18px; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+.dot.router { background: #d9480f; } .dot.switch { background: #1971c2; } .dot.ap { background: #2f9e44; }
+main { flex: 1; position: relative; }
+.floors { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 4px; }
+.floors button { width: 40px; height: 40px; border: 1px solid #bbb; border-radius: 8px; background: #fff; cursor: pointer; font-weight: 600; }
+.floors button.active { background: #364fc7; color: #fff; border-color: #364fc7; }
+@media (max-width: 700px) { .app { flex-direction: column-reverse; } .panel { width: 100%; height: 40%; border-right: 0; border-top: 1px solid #ddd; } }

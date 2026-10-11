@@ -1,0 +1,23 @@
+{
+  "id": "gedung-a",
+  "name": "Gedung A (contoh)",
+  "center": [
+    106.8275,
+    -6.362775
+  ],
+  "zoom": 19,
+  "floors": [
+    {
+      "level": 0,
+      "name": "Lantai 1"
+    },
+    {
+      "level": 1,
+      "name": "Lantai 2"
+    },
+    {
+      "level": 2,
+      "name": "Lantai 3"
+    }
+  ]
+}
