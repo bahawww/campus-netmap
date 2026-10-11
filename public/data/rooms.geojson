@@ -1045,7 +1045,8 @@
     "building": "r-mv3gdnl9icy9",
     "level": 0,
     "kind": "room",
-    "name": "R. Kaprodi"
+    "name": "R. Kaprodi",
+    "color": "#ff8f8f"
    },
    "geometry": {
     "type": "Polygon",
@@ -1082,7 +1083,7 @@
     "building": "r-mv3gdnl9icy9",
     "level": 0,
     "kind": "room",
-    "name": "LB.1"
+    "name": "LB.01"
    },
    "geometry": {
     "type": "Polygon",
@@ -1093,11 +1094,11 @@
        -7.053601305398885
       ],
       [
-       110.43425451031868,
+       110.43425905150184,
        -7.053601305398885
       ],
       [
-       110.43425451031868,
+       110.43425905150184,
        -7.053695526937602
       ],
       [
@@ -1119,14 +1120,14 @@
     "building": "r-mv3gdnl9icy9",
     "level": 0,
     "kind": "room",
-    "name": "LB.2"
+    "name": "LB.02"
    },
    "geometry": {
     "type": "Polygon",
     "coordinates": [
      [
       [
-       110.43425451031868,
+       110.43425905150184,
        -7.053601305398885
       ],
       [
@@ -1138,11 +1139,11 @@
        -7.053695526937602
       ],
       [
-       110.43425451031868,
+       110.43425905150184,
        -7.053695526937602
       ],
       [
-       110.43425451031868,
+       110.43425905150184,
        -7.053601305398885
       ]
      ]
@@ -1156,7 +1157,7 @@
     "building": "r-mv3gdnl9icy9",
     "level": 0,
     "kind": "room",
-    "name": "Ruang komponen"
+    "name": "inventory"
    },
    "geometry": {
     "type": "Polygon",
@@ -1193,7 +1194,8 @@
     "building": "r-mv3gdnl9icy9",
     "level": 0,
     "kind": "room",
-    "name": "R. Dosen"
+    "name": "R. Dosen",
+    "color": "#ffa3a3"
    },
    "geometry": {
     "type": "Polygon",
@@ -1230,7 +1232,7 @@
     "building": "r-mv3gdnl9icy9",
     "level": 0,
     "kind": "room",
-    "name": "Lab. telkom"
+    "name": "LB.03"
    },
    "geometry": {
     "type": "Polygon",
@@ -1267,7 +1269,8 @@
     "building": "r-mv3gdnl9icy9",
     "level": 0,
     "kind": "room",
-    "name": "Bengkel telkom"
+    "name": "Bengkel telkom",
+    "color": "#fff0a3"
    },
    "geometry": {
     "type": "Polygon",
@@ -1311,7 +1314,7 @@
     "coordinates": [
      [
       [
-       110.43418848622974,
+       110.43418959174255,
        -7.053695526937602
       ],
       [
@@ -1323,11 +1326,11 @@
        -7.053759594525985
       ],
       [
-       110.43418848622974,
+       110.43418959174255,
        -7.053759594525985
       ],
       [
-       110.43418848622974,
+       110.43418959174255,
        -7.053695526937602
       ]
      ]
