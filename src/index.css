@@ -50,7 +50,6 @@ small.inline { display: inline; margin-left: 4px; }
 .h-dev { width: 22px; height: 22px; border-radius: 50%; border: 3px solid #e8590c; background: #e8590c33; cursor: move; }
 .chip.server { }
 .marquee { position: absolute; border: 1px dashed #364fc7; background: #364fc722; pointer-events: none; z-index: 5; }
-.home-btn { position: absolute; right: 12px; top: 12px; z-index: 2; padding: 8px 12px; border: 1px solid #bbb; border-radius: 8px; background: #fff; cursor: pointer; font-weight: 600; }
 
 /* CAD toolbar, HUD, bantuan */
 .toolbar { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); z-index: 3; display: flex; align-items: center; gap: 4px; padding: 6px; background: #fff; border: 1px solid #ccc; border-radius: 10px; box-shadow: 0 2px 8px #0002; flex-wrap: wrap; max-width: calc(100% - 330px); }
@@ -70,3 +69,40 @@ small.inline { display: inline; margin-left: 4px; }
 .help table { border-collapse: collapse; font-size: 13px; }
 .help td { padding: 3px 10px 3px 0; vertical-align: top; }
 .help kbd { background: #f1f3f5; border: 1px solid #ced4da; border-radius: 4px; padding: 1px 6px; font-size: 12px; white-space: nowrap; }
+.panel button.danger-outline { color: #c92a2a; border-color: #c92a2a; }
+.map-ctl { position: absolute; right: 12px; z-index: 2; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; padding: 0; border: 1px solid #bbb; border-radius: 8px; background: #fff; color: #343a40; cursor: pointer; box-shadow: 0 1px 4px #0002; }
+.map-ctl:hover { background: #f1f3f5; }
+.home-btn { top: 12px; }
+.north-btn { top: 58px; }
+
+/* Kolaborasi */
+.sync { font-size: 12px; padding: 4px 8px; border-radius: 12px; background: #f1f3f5; align-self: center; }
+.sync.online { color: #2b8a3e; background: #ebfbee; } .sync.offline { color: #c92a2a; background: #fff5f5; }
+.peers { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
+.peers span { color: #fff; font-size: 12px; padding: 2px 8px; border-radius: 10px; }
+.peer-cursor { display: flex; align-items: flex-start; gap: 2px; }
+.peer-cursor span { color: #fff; font-size: 11px; padding: 1px 6px; border-radius: 8px; white-space: nowrap; margin-top: 10px; }
+
+/* Panel: tab, warna, data */
+.tabs { display: flex; gap: 4px; margin: 10px 0 4px; }
+.tabs button { flex: 1; padding: 7px 4px; }
+.tabs button.on { background: #fff4e6; border-color: #e8590c; color: #d9480f; font-weight: 600; }
+.color { display: inline-flex; align-items: center; gap: 2px; }
+.color input[type=color] { width: 30px; height: 28px; padding: 0; border: 1px solid #bbb; border-radius: 4px; background: none; cursor: pointer; }
+.color button { padding: 2px 6px; }
+details.data { margin-top: 16px; border-top: 1px solid #ddd; padding-top: 8px; }
+details.data summary { cursor: pointer; font-size: 13px; color: #495057; }
+.floorlist .color { flex: none; }
+
+/* Mode fokus */
+.ruler-wrap { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
+.ruler-top { position: absolute; left: 0; top: 0; }
+.ruler-left { position: absolute; left: 0; top: 0; }
+.ruler-corner { position: absolute; left: 0; top: 0; width: 22px; height: 22px; background: #dee2e6; border-right: 1px solid #adb5bd; border-bottom: 1px solid #adb5bd; font-size: 10px; text-align: center; line-height: 22px; color: #495057; }
+.xhair-v { position: absolute; top: 22px; bottom: 0; width: 0; border-left: 1px dashed #e8590c99; }
+.xhair-h { position: absolute; left: 22px; right: 0; height: 0; border-top: 1px dashed #e8590c99; }
+.map-ctl.low { margin-top: 24px; }
+.toolbar.low { top: 34px; }
+.help h4 { margin: 12px 0 4px; font-size: 13px; color: #495057; text-transform: uppercase; letter-spacing: .04em; }
+.help dt { font-weight: 600; font-size: 13px; margin-top: 6px; } .help dd { margin: 0 0 0 0; font-size: 13px; color: #495057; }
+.help > div { max-width: 640px; }

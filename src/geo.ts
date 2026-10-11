@@ -164,3 +164,25 @@ export function polar(from: Pt, lenM: number, deg: number): Pt {
   const m = mPerDeg(from[1]), a = (deg * Math.PI) / 180
   return [from[0] + (Math.cos(a) * lenM) / m.x, from[1] + (Math.sin(a) * lenM) / m.y]
 }
+
+// Titik terdekat pada sisi-sisi ring (ring terbuka) dari p; d dalam derajat
+export function nearestOnRing(p: Pt, ring: Pt[]): { pt: Pt; a: Pt; b: Pt; d: number } {
+  let best = { pt: ring[0], a: ring[0], b: ring[1] ?? ring[0], d: Infinity }
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i], b = ring[(i + 1) % ring.length]
+    const dx = b[0] - a[0], dy = b[1] - a[1]
+    const t = dx || dy ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy))) : 0
+    const pt: Pt = [a[0] + t * dx, a[1] + t * dy]
+    const d = Math.hypot(p[0] - pt[0], p[1] - pt[1])
+    if (d < best.d) best = { pt, a, b, d }
+  }
+  return best
+}
+// Segmen pintu selebar widthM, berpusat di pt, searah sisi a-b
+export function doorSeg(pt: Pt, a: Pt, b: Pt, widthM: number): [Pt, Pt] {
+  const m = mPerDeg(pt[1])
+  const dx = (b[0] - a[0]) * m.x, dy = (b[1] - a[1]) * m.y
+  const len = Math.hypot(dx, dy) || 1
+  const ux = ((dx / len) * widthM) / 2 / m.x, uy = ((dy / len) * widthM) / 2 / m.y
+  return [[pt[0] - ux, pt[1] - uy], [pt[0] + ux, pt[1] + uy]]
+}

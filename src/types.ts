@@ -1,13 +1,15 @@
-import type { FeatureCollection, Point, Polygon } from 'geojson'
+import type { FeatureCollection, LineString, Point, Polygon } from 'geojson'
 
 export type DeviceType = 'router' | 'switch' | 'ap' | 'server'
 
 export interface Floor {
+  color?: string // warna lantai (pelat lantai saat lantai ini dibuka)
   level: number // mirip "layerIndex" di Steerpath: angka internal lantai
   name: string // label yang dilihat user
 }
 
 export interface Building {
+  color?: string // warna gedung di tampilan ringkasan/zoom jauh
   id: string
   name: string
   center: [number, number]
@@ -34,9 +36,11 @@ export interface DeviceProps {
 export interface RoomProps {
   id: string
   building: string
+  color?: string // warna ruangan; kosong = warna bawaan sesuai jenis
   locked?: boolean // terkunci: tidak bisa digeser/diubah/dihapus
   level: number
-  kind: 'room' | 'corridor'
+  kind: 'room' | 'corridor' | 'stair'
+  toLevel?: number // khusus tangga: level lantai lain yang dihubungkan (tangga tampil di kedua lantai)
   name: string
 }
 
@@ -57,3 +61,13 @@ export interface Link {
   portB?: string
   label?: string
 }
+
+// Pintu: garis pendek di sisi ruangan induk (room = id ruangan); ikut bergerak bersama ruangannya
+export interface DoorProps {
+  id: string
+  building: string
+  level: number
+  room: string
+  width: number // meter
+}
+export type Doors = FeatureCollection<LineString, DoorProps>
