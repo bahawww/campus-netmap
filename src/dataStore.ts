@@ -16,7 +16,7 @@ type Device = Devices['features'][number]
 export interface NewDevice { type: DeviceType; pt: Pt; name?: string; ip?: string; status?: DeviceProps['status']; room?: string }
 const PREFIX: Record<DeviceType, string> = { router: 'RT', switch: 'SW', ap: 'AP', server: 'SRV' }
 const LABEL: Record<DeviceType, string> = { router: 'Router', switch: 'Switch', ap: 'AP', server: 'Server' }
-export interface NewRoom { pts: Pt[]; kind?: RoomProps['kind']; name?: string; toLevel?: number; strip?: number; ramp?: boolean }
+export interface NewRoom { pts: Pt[]; kind?: RoomProps['kind']; name?: string; toLevel?: number; flat?: boolean; ramp?: boolean }
 
 interface DataState {
   data: Data | null
@@ -30,8 +30,10 @@ interface DataState {
   renameFloor: (bid: string, level: number, name: string) => void
   removeFloor: (bid: string, level: number) => void
   addRooms: (bid: string, level: number, items: NewRoom[]) => string[]
-  // Satu tangga = dua ruangan 'stair' berpasangan (pair) di lantai asal & tujuan; posisinya bebas diubah per lantai
-  addStairPair: (bid: string, level: number, to: number, item: Omit<NewRoom, 'kind' | 'toLevel'>) => string | null
+  // Tangga baru = dua ruangan 'stair' yang saling terhubung (links) di lantai asal & tujuan; posisinya bebas diubah per lantai
+  addStairPair: (bid: string, level: number, to: number, item: Pick<NewRoom, 'pts' | 'ramp'>) => string | null
+  linkStairs: (a: string, b: string) => void // hubungkan dua tangga/bordes secara logika (dua arah)
+  unlinkStairs: (a: string, b: string) => void
   pairStair: (id: string) => string | null // tangga lama (bayangan) → buat pasangan nyata di lantai tujuan
   updateRoom: (id: string, patch: Partial<RoomProps>) => void
   // carry: perangkat di dalam ruangan (sebelum diubah) ikut dipindah lewat fungsi ini
@@ -42,6 +44,7 @@ interface DataState {
   removeItems: (ids: string[]) => void
   addLink: (a: string, b: string, kind: LinkKind) => string | null
   updateLink: (id: string, patch: Partial<Link>) => void
+  straightenLink: (id: string) => void // titik belok yang nyaris lurus (<1,5 m) diluruskan ke sumbu
   routeLinks: (ids: string[], route: 'straight' | 'orth') => void
   updateBuilding: (id: string, patch: Partial<Building>) => void
   updateFloor: (bid: string, level: number, patch: Partial<Floor>) => void
@@ -256,7 +259,7 @@ export const useDataStore = create<DataState>()((set, get) => {
       if (!fitting.length) return []
       const added: Room[] = fitting.map((it, i) => ({
         type: 'Feature',
-        properties: { id: newId() + i, building: bid, level, kind: it.kind ?? 'room', name: it.name ?? `Ruang ${level + 1}.${n + i + 1}`, ...(it.toLevel !== undefined ? { toLevel: it.toLevel } : {}), ...(it.strip ? { strip: it.strip } : {}), ...(it.ramp ? { ramp: true } : {}) },
+        properties: { id: newId() + i, building: bid, level, kind: it.kind ?? 'room', name: it.name ?? `Ruang ${level + 1}.${n + i + 1}`, ...(it.toLevel !== undefined ? { toLevel: it.toLevel } : {}), ...(it.flat ? { flat: true } : {}), ...(it.ramp ? { ramp: true } : {}) },
         geometry: poly(it.pts),
       }))
       edit((d) => ({ ...d, rooms: { ...d.rooms, features: [...d.rooms.features, ...added] } }))
@@ -271,20 +274,31 @@ export const useDataStore = create<DataState>()((set, get) => {
       const a = newId(), b = newId()
       const mk = (id: string, lv: number, other: string, dest: number): Room => ({
         type: 'Feature',
-        properties: { id, building: bid, level: lv, kind: 'stair', toLevel: dest, pair: other, name: `Tangga ke ${toName(dest)}`, ...(item.strip ? { strip: item.strip } : {}), ...(item.ramp ? { ramp: true } : {}) },
+        properties: { id, building: bid, level: lv, kind: 'stair', toLevel: dest, links: [other], name: `Tangga ke ${toName(dest)}`, ...(item.ramp ? { ramp: true } : {}) },
         geometry: poly(item.pts),
       })
       edit((d) => ({ ...d, rooms: { ...d.rooms, features: [...d.rooms.features, mk(a, level, b, to), mk(b, to, a, level)] } }))
       return a
     },
 
+    linkStairs: (a, b) => {
+      if (a === b) return
+      const add = (f: Room, other: string): Room => (f.properties.links?.includes(other) ? f : { ...f, properties: { ...f.properties, links: [...(f.properties.links ?? []), other] } })
+      edit((d) => ({ ...d, rooms: { ...d.rooms, features: d.rooms.features.map((f) => (f.properties.id === a ? add(f, b) : f.properties.id === b ? add(f, a) : f)) } }))
+    },
+
+    unlinkStairs: (a, b) => {
+      const del = (f: Room, other: string): Room => ({ ...f, properties: { ...f.properties, links: f.properties.links?.filter((x) => x !== other) } })
+      edit((d) => ({ ...d, rooms: { ...d.rooms, features: d.rooms.features.map((f) => (f.properties.id === a ? del(f, b) : f.properties.id === b ? del(f, a) : f)) } }))
+    },
+
     pairStair: (id) => {
       const s = get().data?.rooms.features.find((f) => f.properties.id === id)
-      if (!s || s.properties.kind !== 'stair' || s.properties.toLevel === undefined || s.properties.pair) return null
+      if (!s || s.properties.kind !== 'stair' || s.properties.toLevel === undefined || s.properties.links?.length) return null
       const b = newId(), p = s.properties
       const toName = get().data?.buildings.find((x) => x.id === p.building)?.floors.find((f) => f.level === p.level)?.name
-      const twin: Room = { ...s, properties: { ...p, id: b, level: p.toLevel!, toLevel: p.level, pair: id, locked: undefined, name: `Tangga ke ${toName}` } }
-      edit((d) => ({ ...d, rooms: { ...d.rooms, features: [...d.rooms.features.map((f) => (f === s ? { ...f, properties: { ...f.properties, pair: b } } : f)), twin] } }))
+      const twin: Room = { ...s, properties: { ...p, id: b, level: p.toLevel!, toLevel: p.level, links: [id], locked: undefined, name: `Tangga ke ${toName}` } }
+      edit((d) => ({ ...d, rooms: { ...d.rooms, features: [...d.rooms.features.map((f) => (f === s ? { ...f, properties: { ...f.properties, links: [b] } } : f)), twin] } }))
       return b
     },
 
@@ -347,11 +361,10 @@ export const useDataStore = create<DataState>()((set, get) => {
     removeItems: (ids) =>
       edit((d) => {
         const gone = new Set(d.rooms.features.filter((f) => !f.properties.locked && ids.includes(f.properties.id)).map((f) => f.properties.id))
-        d.rooms.features.forEach((f) => { if (f.properties.pair && gone.has(f.properties.id)) gone.add(f.properties.pair) }) // hapus tangga = hapus pasangannya
         return prune({
           ...d,
           links: d.links.filter((l) => !ids.includes(l.id)),
-          rooms: { ...d.rooms, features: d.rooms.features.filter((f) => !gone.has(f.properties.id)) },
+          rooms: { ...d.rooms, features: d.rooms.features.filter((f) => !gone.has(f.properties.id)).map((f) => (f.properties.links?.some((x) => gone.has(x)) ? { ...f, properties: { ...f.properties, links: f.properties.links.filter((x) => !gone.has(x)) } } : f)) }, // tautan ke tangga yang dihapus dibuang
           devices: { ...d.devices, features: d.devices.features.filter((f) => !ids.includes(f.properties.id)) },
           doors: { ...d.doors, features: d.doors.features.filter((f) => !ids.includes(f.properties.id) && !gone.has(f.properties.room)) }, // pintu ikut hilang bersama ruangan induknya
         })
@@ -363,6 +376,23 @@ export const useDataStore = create<DataState>()((set, get) => {
       edit((d) => ({ ...d, links: [...d.links, { id, a, b, kind }] }))
       return id
     },
+
+    straightenLink: (id) => edit((d) => {
+      const l = d.links.find((x) => x.id === id)
+      const at = (i: string) => d.devices.features.find((f) => f.properties.id === i)?.geometry.coordinates as Pt | undefined
+      const a = at(l?.a ?? ''), b = at(l?.b ?? '')
+      if (!l || !a || !b || !l.via?.length) return d
+      const m = mPerDeg(a[1]), tol = 1.5
+      const via: Pt[] = []
+      let prev: Pt = a
+      for (const p of l.via) {
+        const q: Pt = [...p]
+        const dx = Math.abs(p[0] - prev[0]) * m.x, dy = Math.abs(p[1] - prev[1]) * m.y
+        if (dx < tol && dx <= dy) q[0] = prev[0]; else if (dy < tol) q[1] = prev[1]
+        via.push(q); prev = q
+      }
+      return { ...d, links: d.links.map((x) => (x.id === id ? { ...x, via } : x)) }
+    }),
 
     updateLink: (id, patch) => edit((d) => ({ ...d, links: d.links.map((l) => (l.id === id ? { ...l, ...patch } : l)) })),
 
