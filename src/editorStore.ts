@@ -1,10 +1,10 @@
 import { create } from 'zustand'
-import { angleDeg, bbox, center, flipPt, inRing, polar, mPerDeg, open, pointBox, rectRing, resizeToM, rotatePt, sizeM, snapBox, snapTol, translate, type Box, type Guide, type Pt } from './geo'
+import { angleDeg, bbox, center, flipPt, inRing, nearestOnRing, polar, mPerDeg, open, pointBox, rectRing, resizeToM, rotatePt, sizeM, snapBox, snapTol, translate, type Box, type Guide, type Pt } from './geo'
 import { useDataStore, type NewDevice, type NewRoom } from './dataStore'
 import { useMapStore } from './store'
 import type { DeviceType, LinkKind } from './types'
 
-export type Tool = 'select' | 'rect' | 'poly' | 'device' | 'link' | 'brect' | 'bpoly' | 'ruler' // brect/bpoly = gambar denah gedung baru
+export type Tool = 'select' | 'rect' | 'poly' | 'device' | 'link' | 'brect' | 'bpoly' | 'ruler' | 'door' | 'stair' // brect/bpoly = gambar denah gedung baru
 export type Mode = 'rooms' | 'building'
 export type Arrange = 'left' | 'cx' | 'right' | 'top' | 'cy' | 'bottom' | 'distH' | 'distV'
 
@@ -14,6 +14,10 @@ interface EditorState {
   notice: string
   tool: Tool
   deviceType: DeviceType // jenis perangkat yang ditaruh oleh alat 'device'
+  focus: boolean // mode fokus: peta dasar diganti kanvas gambar (grid + penggaris) untuk satu gedung
+  toggleFocus: () => void
+  doorWidth: number // lebar pintu baru (m)
+  setDoorWidth: (w: number) => void
   linkKind: LinkKind
   linkFrom: string | null // perangkat asal kabel yang sedang dibuat
   grid: number // ukuran grid dalam meter, 0 = mati
@@ -102,6 +106,16 @@ export const othersBoxes = (exclude: string[]): Box[] => {
 // Tombol pengubah yang sedang ditekan (diisi listener global di EditorPanel)
 export const mods = { alt: false, shift: false }
 const snapActive = () => useEditor.getState().snapOn && !mods.alt
+
+// Titik di sisi ruangan terdekat dari p (dalam jarak snap), untuk menaruh pintu
+export function doorTarget(p: Pt, zoom: number): { pt: Pt; room: string } | null {
+  let best: { pt: Pt; room: string; d: number } | null = null
+  for (const f of roomsHere()) {
+    const e = nearestOnRing(p, open(f.geometry.coordinates[0]))
+    if (!best || e.d < best.d) best = { pt: e.pt, room: f.properties.id, d: e.d }
+  }
+  return best && best.d <= snapTol(zoom) * 2 ? best : null
+}
 
 const gridV = (v: number, step: number) => Math.round(v / step) * step
 
@@ -192,6 +206,10 @@ export const useEditor = create<EditorState>((set, get) => {
     help: false,
     tool: 'select',
     deviceType: 'ap',
+    focus: false,
+    toggleFocus: () => set((s) => (s.editing ? { focus: !s.focus } : s)),
+    doorWidth: 0.9,
+    setDoorWidth: (doorWidth) => set({ doorWidth }),
     linkKind: 'utp',
     linkFrom: null,
     grid: 0,
@@ -240,7 +258,7 @@ export const useEditor = create<EditorState>((set, get) => {
     // Ketik ukuran saat menggambar: rect "5x3"; poligon/penggaris "4" (panjang) atau "4a90" (panjang + sudut)
     typeKey: (k) => {
       const { draft, tool, numInput } = get()
-      if (!draft.length || !['rect', 'brect', 'poly', 'bpoly', 'ruler'].includes(tool)) return
+      if (!draft.length || !['rect', 'brect', 'stair', 'poly', 'bpoly', 'ruler'].includes(tool)) return
       if (k === 'Backspace') return set({ numInput: numInput.slice(0, -1) })
       if (/^[0-9.xXa,]$/.test(k)) set({ numInput: numInput + k.toLowerCase().replace(',', 'x') })
     },
@@ -251,7 +269,7 @@ export const useEditor = create<EditorState>((set, get) => {
       const nums = numInput.split(/[xa]/).map((v) => parseFloat(v))
       const from = draft[draft.length - 1]
       let p: Pt | null = null
-      if (tool === 'rect' || tool === 'brect') {
+      if (tool === 'rect' || tool === 'brect' || tool === 'stair') {
         const w = nums[0], h = Number.isFinite(nums[1]) ? nums[1] : nums[0]
         if (w > 0 && h > 0) {
           const m = mPerDeg(from[1])
@@ -275,7 +293,7 @@ export const useEditor = create<EditorState>((set, get) => {
 
     setMode: (mode) => set({ mode, tool: 'select', selectedIds: [], draft: [], cursor: null, guides: [], linkFrom: null, notice: '' }),
 
-    setEditing: (editing) => set({ editing, mode: 'rooms', notice: '', tool: 'select', selectedIds: [], draft: [], cursor: null, guides: [], linkFrom: null }),
+    setEditing: (editing) => set({ editing, focus: false, mode: 'rooms', notice: '', tool: 'select', selectedIds: [], draft: [], cursor: null, guides: [], linkFrom: null }),
     setTool: (tool, deviceType) => set((s) => ({ tool, notice: '', numInput: '', snapMark: null, snapLabel: '', mode: tool === 'brect' || tool === 'bpoly' ? 'building' : s.mode, deviceType: deviceType ?? s.deviceType, draft: [], cursor: null, guides: [], selectedIds: [], linkFrom: null })),
     select: (selectedIds) => set({ selectedIds }),
     toggle: (id) => set((s) => ({ selectedIds: s.selectedIds.includes(id) ? s.selectedIds.filter((i) => i !== id) : [...s.selectedIds, id] })),
@@ -294,15 +312,28 @@ export const useEditor = create<EditorState>((set, get) => {
       const isBld = tool === 'brect' || tool === 'bpoly'
       if (tool === 'ruler') return set({ draft: draft.length === 1 ? [draft[0], p] : [p], notice: '' })
       if (!isBld && out && !inRing(p, out)) return set({ notice: OUT })
+      if (tool === 'door') {
+        const t = doorTarget(p, 30) // p sudah menempel di sisi (lihat aim di MapView); toleransi longgar
+        const id = t && data.addDoor(bid, level, t.room, t.pt, get().doorWidth)
+        return set({ selectedIds: id ? [id] : [], notice: id ? '' : 'Klik di dekat sisi ruangan untuk menaruh pintu' })
+      }
       if (tool === 'device') {
         const ids = data.addDevices(bid, level, [{ type: deviceType, pt: p }])
         set({ selectedIds: ids, notice: ids.length ? '' : OUT })
-      } else if (tool === 'rect' || tool === 'brect') {
+      } else if (tool === 'rect' || tool === 'brect' || tool === 'stair') {
         if (!draft.length) return set({ draft: [p], notice: '' })
         const [a] = draft
         if (Math.abs(p[0] - a[0]) < MIN_GAP || Math.abs(p[1] - a[1]) < MIN_GAP) return
         if (isBld) {
           return get().newBuilding(rectRing(a, p))
+        }
+        if (tool === 'stair') {
+          // Tangga menghubungkan lantai ini ke lantai di atasnya (atau di bawahnya kalau ini lantai teratas)
+          const floors = activeBuilding()?.floors ?? []
+          const to = [level + 1, level - 1].find((l) => floors.some((f) => f.level === l))
+          if (to === undefined) return set({ draft: [], cursor: null, guides: [], notice: 'Tambah lantai lain dulu supaya tangga punya tujuan' })
+          const [sid] = data.addRooms(bid, level, [{ pts: rectRing(a, p), kind: 'stair', toLevel: to, name: `Tangga ke ${floors.find((f) => f.level === to)?.name}` }])
+          return set({ draft: [], cursor: null, guides: [], tool: 'select', selectedIds: sid ? [sid] : [], notice: sid ? '' : OUT })
         }
         const [id] = data.addRooms(bid, level, [{ pts: rectRing(a, p) }])
         if (!id) return set({ draft: [], cursor: null, guides: [], notice: OUT })

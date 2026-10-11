@@ -26,24 +26,36 @@ export default function EditorLayer() {
   const devices = useDataStore((s) => s.data?.devices.features)
   const setPts = useDataStore((s) => s.setPts)
   const moveDevices = useDataStore((s) => s.moveDevices)
+  const doors = useDataStore((s) => s.data?.doors.features)
+  const moveDoor = useDataStore((s) => s.moveDoor)
   const { current: map } = useMap()
   const sel = (rooms ?? []).filter((f) => selectedIds.includes(f.properties.id))
+  const selDoors = bmode ? [] : (doors ?? []).filter((f) => selectedIds.includes(f.properties.id))
   const selDev = bmode ? [] : (devices ?? []).filter((f) => selectedIds.includes(f.properties.id))
   // item yang diedit: ruangan terpilih, atau denah gedung aktif (mode gedung)
   const lockedSel = !bmode && sel.some((f) => f.properties.locked) // ruangan terkunci: tanpa handle
   const items: { id: string; pts: Pt[] }[] = lockedSel ? [] : bmode ? (building ? [{ id: building.id, pts: building.outline as Pt[] }] : []) : sel.map((f) => ({ id: f.properties.id, pts: open(f.geometry.coordinates[0]) }))
-  if (!editing || tool !== 'select' || !(items.length || selDev.length) || !map) return null
+  if (!editing || tool !== 'select' || !(items.length || selDev.length || selDoors.length) || !map) return null
 
   const stop = (e: { originalEvent: { stopPropagation: () => void } }) => e.originalEvent.stopPropagation()
   const drag = { draggable: true, onClick: stop, onDragEnd: () => { markDragEnd(); setGuides([]); setSnap('', null) } }
 
+  // Pintu terpilih: seret tanda untuk menggeser di sepanjang sisi ruangan induknya
+  const doorMarkers = selDoors.map((f) => {
+    const [a, b] = f.geometry.coordinates
+    return (
+      <Marker key={f.properties.id} longitude={(a[0] + b[0]) / 2} latitude={(a[1] + b[1]) / 2} {...drag} onDrag={(e) => moveDoor(f.properties.id, [e.lngLat.lng, e.lngLat.lat])}>
+        <div className="h-dev" title="Seret: geser pintu di sepanjang sisi ruangan" />
+      </Marker>
+    )
+  })
   const devMarkers = selDev.map((f) => (
     <Marker key={f.properties.id} longitude={f.geometry.coordinates[0]} latitude={f.geometry.coordinates[1]} {...drag}
       onDrag={(e) => moveDevices([[f.properties.id, gridPt([e.lngLat.lng, e.lngLat.lat])]])}>
       <div className="h-dev" title={`Seret: pindah ${f.properties.name}`} />
     </Marker>
   ))
-  if (!items.length) return <>{devMarkers}</>
+  if (!items.length) return <>{devMarkers}{doorMarkers}</>
 
   const tol = () => snapTol(map.getZoom())
   const excl = bmode ? [building?.id ?? ''] : selectedIds
@@ -111,7 +123,7 @@ export default function EditorLayer() {
       <div className="h-resize" title="Seret: ubah ukuran" />
     </Marker>
   ))
-  if (items.length > 1) return <>{resizers}{mover}{devMarkers}</>
+  if (items.length > 1) return <>{resizers}{mover}{devMarkers}{doorMarkers}</>
 
   const id = items[0].id
   const pts = items[0].pts
@@ -141,6 +153,7 @@ export default function EditorLayer() {
       ))}
       {mover}
       {devMarkers}
+      {doorMarkers}
     </>
   )
 }
