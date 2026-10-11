@@ -14,9 +14,10 @@ import Ruler from './Ruler'
 import { setPresence } from '../collab'
 import { coverageCached } from '../coverage'
 import { useAnalysis } from '../analysis'
-import { effStatus, fmtAgo, useLiveDevices } from '../live'
+import { effStatus, fmtAgo, useLiveDevices, useLiveFull } from '../live'
 import { linkMeta } from '../links'
 import PortGrid from './PortGrid'
+import StatusSwitch from './StatusSwitch'
 
 // Cadangan kalau style vektor gagal dimuat: raster OSM tipis
 const fallbackStyle: StyleSpecification = {
@@ -64,6 +65,7 @@ const ids = (a: string[]): FilterSpecification => ['in', ['get', 'id'], ['litera
 export default function MapView({ buildings, rooms, devices, links, doors }: { buildings: Building[]; rooms: Rooms; devices: Devices; links: Link[]; doors: Doors }) {
   const { level, levels, buildingId, selectedId, types, select, setBuilding, showLinks, showLabels, showCoverage, wallDb } = useMapStore()
   const live = useLiveDevices()
+  const liveFull = useLiveFull() // RTT di popup
   const hl = useAnalysis((s) => s.hl)
   const building = buildings.find((b) => b.id === buildingId) ?? buildings[0]
   const overview = !buildingId // ringkasan: semua gedung disorot, belum ada yang dipilih
@@ -90,8 +92,8 @@ export default function MapView({ buildings, rooms, devices, links, doors }: { b
   }, [buildingId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Ringkasan: zoom dekat langsung "tembus" ke isi lantai dasar (level 0) semua gedung; zoom jauh kembali ke gedung
-  // Mode lihat: gedung lain tetap tampak isinya (lantai dasar) saat zoom dekat; gedung terpilih menampilkan lantai pilihan. Mode edit: hanya gedung terpilih.
-  const showOthers = overview || !editing
+  // Gedung lain tetap tampak isinya (lantai terakhir dilihat) saat zoom dekat, di mode lihat maupun edit; gedung terpilih menampilkan lantai pilihan. Mode fokus: hanya gedung terpilih.
+  const showOthers = overview || !focusOn
   // Gedung lain di mode lihat tampil di lantai terakhir yang kamu lihat di sana (kalau lantainya masih ada), selain itu lantai dasar
   const levelOf = (bid: string) => {
     if (overview) return 0
@@ -202,6 +204,8 @@ export default function MapView({ buildings, rooms, devices, links, doors }: { b
       return select(null)
     }
     if (justDragged()) return
+    const fb = f?.properties?.building as string | undefined
+    if (fb && fb !== building.id && tool === 'select') return setBuilding(fb) // klik isi gedung lain = pindah ke gedung itu (bukan memilih objeknya)
     if (id?.endsWith('~g')) return useMapStore.getState().setLevel(f?.properties?.ghostOf as number) // klik tangga di lantai tujuan = ke lantai asalnya
     if (bmode && tool === 'select') return bf && bf.properties?.id !== building.id ? setBuilding(bf.properties?.id as string) : undefined
     if (linking) return dev ? linkClick(dev.properties?.id as string) : undefined
@@ -218,7 +222,7 @@ export default function MapView({ buildings, rooms, devices, links, doors }: { b
     if (editing && Date.now() - lastPresence.current > 80) { lastPresence.current = Date.now(); setPresence({ cursor: [e.lngLat.lng, e.lngLat.lat] }) }
     if (editing && tool === 'select') {
       const feats = e.features ?? []
-      const h = feats.find((x) => x.layer.id === 'devices') ?? feats.find((x) => x.layer.id === 'rooms-fill')
+      const h = feats.find((x) => x.layer.id === 'devices' && x.properties?.building === building.id) ?? feats.find((x) => x.layer.id === 'rooms-fill' && x.properties?.building === building.id)
       setHover((h?.properties?.id as string | undefined) ?? null)
     } else if (hover) setHover(null)
     if (linking) return linkFrom ? setCursor([e.lngLat.lng, e.lngLat.lat]) : undefined
@@ -435,10 +439,11 @@ export default function MapView({ buildings, rooms, devices, links, doors }: { b
           <div>Jenis: {selected.properties.type}</div>
           <div>IP: {selected.properties.ip}</div>
           <div>Ruang: {selected.properties.room}</div>
-          {(() => { const l = live[selected.properties.id]; return <div>Status: {l ? <b style={{ color: l.status === 'up' ? '#2f9e44' : '#e03131' }}>{l.status.toUpperCase()}</b> : selected.properties.status}{l ? ` · ${l.status === 'up' && l.rtt !== undefined ? `${l.rtt} ms · ` : ''}sejak ${fmtAgo(l.since)}` : ''}</div> })()}
+          {(() => { const l = selected.properties.sim ? undefined : liveFull[selected.properties.id]; return <div>Status: {selected.properties.sim ? <b style={{ color: selected.properties.status === 'up' ? '#2f9e44' : '#e03131' }}>{selected.properties.status.toUpperCase()} (simulasi)</b> : l ? <b style={{ color: l.status === 'up' ? '#2f9e44' : '#e03131' }}>{l.status.toUpperCase()}</b> : selected.properties.status}{l ? ` · ${l.status === 'up' && l.rtt !== undefined ? `${l.rtt} ms · ` : ''}sejak ${fmtAgo(l.since)}` : ''}</div> })()}
           {selected.properties.model && <div>Model: {selected.properties.model}</div>}
           {selected.properties.mac && <div>MAC: {selected.properties.mac}</div>}
           {selected.properties.notes && <div>{selected.properties.notes}</div>}
+          <StatusSwitch dev={selected.properties} />
           <PortGrid dev={selected.properties} links={links} names={Object.fromEntries(devices.features.map((f) => [f.properties.id, f.properties.name]))} />
         </Popup>
       )}
