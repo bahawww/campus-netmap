@@ -8,6 +8,7 @@ import Toolbar from './components/Toolbar'
 import { useDataStore } from './dataStore'
 import { useEditor } from './editorStore'
 import { useMapStore } from './store'
+import { rectAround } from './geo'
 
 export default function App() {
   const { data, load } = useDataStore()
@@ -15,6 +16,8 @@ export default function App() {
   const buildingId = useMapStore((s) => s.buildingId)
   useEffect(() => { load() }, [load])
   if (!data) return <p style={{ padding: 16 }}>Memuat data...</p>
+  // Semua gedung terhapus (mis. dua orang menghapus bersamaan): beri satu gedung kosong supaya peta tetap bisa dipakai
+  if (!data.buildings.length) return <p style={{ padding: 16 }}>Belum ada gedung. <button onClick={() => useDataStore.getState().addBuilding('Gedung 1', rectAround([110.43417, -7.05281], 40, 30))}>Buat gedung</button></p>
   return (
     <div className="app">
       {editing ? <EditorPanel /> : <DevicePanel buildings={data.buildings} devices={data.devices} />}

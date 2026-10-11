@@ -373,6 +373,6 @@ export const useDataStore = create<DataState>()((set, get) => {
         }) },
       })),
 
-    importAll: (d) => edit(() => ({ ...d, links: d.links ?? [], doors: d.doors ?? { type: 'FeatureCollection', features: [] } })),
+    importAll: (d) => edit(() => normalize(d.buildings, d.rooms, d.devices, d.links ?? [], d.doors ?? { type: 'FeatureCollection', features: [] })), // lengkapi id/denah data lama
   }
 })
