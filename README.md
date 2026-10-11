@@ -23,5 +23,5 @@ npm run dev
 - `public/data/rooms.geojson` : poligon ruangan/koridor, properti `level`, `kind`, `name`
 - `public/data/devices.geojson` : titik perangkat, properti `id`, `name`, `type` (router/switch/ap), `level`, `ip`, `status`, `room`
 
-Data sekarang **dummy** (koordinat placeholder). Untuk membuat ulang: `node scripts/gen-sample-data.mjs`.
+Data sekarang input manual (koordinat placeholder). Untuk membuat ulang: `node scripts/gen-sample-data.mjs`.
 Untuk denah asli, gambar poligon ruangan di [geojson.io](https://geojson.io) atau QGIS di atas denah kampus, lalu tambahkan properti `level`.
