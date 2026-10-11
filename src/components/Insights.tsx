@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import type { Data } from '../dataStore'
 import { buildGraph, impactOf, shortestPath, useAnalysis } from '../analysis'
 import { coverageCached } from '../coverage'
-import { effStatus, fmtAgo, useLive, useLiveDevices } from '../live'
+import { effStatus, fmtAgo, useLive, useLiveFull } from '../live'
 import { linkMeta } from '../links'
 import { exportPdf, exportXlsx } from '../report'
 import { useMapStore } from '../store'
@@ -10,7 +10,7 @@ import { useMapStore } from '../store'
 // Bagian bawah panel kiri (mode lihat): status live, analisis jalur & dampak, coverage WiFi, laporan
 export default function Insights({ data }: { data: Data }) {
   const { devices, links, buildings } = data
-  const live = useLiveDevices()
+  const live = useLiveFull()
   const enabled = useLive((s) => s.enabled)
   const setEnabled = useLive((s) => s.setEnabled)
   const events = useLive((s) => s.events)

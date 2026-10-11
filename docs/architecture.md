@@ -45,7 +45,7 @@ flowchart LR
 | State UI | Zustand |
 | Kolaborasi | Yjs (CRDT) + `y-websocket` (sisi server dipasang manual di plugin Vite) |
 | Graf / analisis | `graphology`, `graphology-shortest-path` |
-| Diagram topologi | `@xyflow/react` + `@dagrejs/dagre` |
+| Diagram topologi | `@xyflow/react` untuk menggambar; tata letak ditulis sendiri di `src/topology/layout.ts` |
 | Laporan | `jspdf`, `jspdf-autotable`, `write-excel-file` (dimuat saat dibutuhkan) |
 
 Geometri (snap, offset, putar, titik-dalam-poligon, dsb.) ditulis sendiri di `src/geo.ts` tanpa library, karena skalanya kecil (satu gedung) dan memakai pendekatan meter-per-derajat lokal.
@@ -74,6 +74,7 @@ src/
   links.ts                   panjang & cakupan kabel (lantai / antar lantai / backbone)
   coverage.ts                perkiraan sinyal WiFi
   analysis.ts                graf jaringan, jalur terpendek, analisis dampak
+  topology/layout.ts         mesin tata letak topologi (murni, tanpa library)
   report.ts                  ekspor PDF dan Excel
   live.ts                    status ping (polling) + klien API versi
   collab.ts                  Y.Doc, WebSocket, undo, kehadiran, log
@@ -145,7 +146,7 @@ Snapshot otomatis (paling sering 1 per 5 menit saat ada perubahan, maks 100 snap
 | `useDataStore` (`dataStore.ts`) | Data domain + semua operasi ubah (`addRooms`, `setPts`, `addLink`, `linkStairs`, dst.) | Ya, lewat Yjs |
 | `useEditor` (`editorStore.ts`) | Mode edit, alat aktif, draft gambar, snap/ortho/grid, magnet tembok, clipboard, jenis tangga | Tidak |
 | `useMapStore` (`store.ts`) | Gedung/lantai aktif, **lantai terakhir per gedung**, perangkat terpilih, filter, tab Peta/Topologi, coverage | Tidak (hard refresh = bawaan) |
-| `useLive` (`live.ts`) | Hasil ping, kejadian, saklar "pakai status ping" | Saklar di `localStorage` |
+| `useLive` (`live.ts`) | `devices` (data lengkap tiap poll, termasuk RTT), `stable` (referensi yang hanya berganti bila status berubah; dipakai peta dan topologi), kejadian, saklar "pakai status ping" | Saklar di `localStorage` |
 | `useAnalysis` (`analysis.ts`) | Sorotan jalur / dampak yang sedang tampil | Tidak |
 | `useLog`, `useUndo`, `usePeers`, `useSync` (`collab.ts`) | Log, status undo/redo, pengguna online, status koneksi | Tidak |
 
@@ -161,7 +162,7 @@ Snapshot otomatis (paling sering 1 per 5 menit saat ada perubahan, maks 100 snap
 | `EditorPanel` | Properti objek terpilih (ruangan, tangga, pintu, perangkat, kabel), daftar, impor/ekspor, `HistoryPanel`. |
 | `DevicePanel`, `Insights` | Daftar perangkat, status live, backbone, analisis, coverage, laporan. |
 | `PortGrid` | Kotak port per perangkat; bisa diedit di mode edit. |
-| `Topology` | Diagram otomatis (dimuat malas lewat `React.lazy`). |
+| `Topology` | Menggambar diagram dari hasil `topology/layout.ts`: kartu perangkat, bingkai gedung dan ring, kabel ortogonal, hover/cari, arah, pengelompokan, lencana kesehatan ring. Anti-kedip: kanvas tersembunyi sampai fit selesai; hover/pencarian lewat konteks (array node/edge tidak berubah) dengan jeda niat 70/160 ms; status ping memakai referensi stabil `useLive.stable` (dimuat malas lewat `React.lazy`). |
 | `FloorSwitcher` | Tombol lantai. |
 
 ### Aturan tampil peta
@@ -176,6 +177,14 @@ Snap ke titik/sisi/garis bantu/grid, ortho 45°, ketik ukuran saat menggambar, m
 ## 9. Modul analisis dan laporan
 
 - **`analysis.ts`**: membangun graf (`graphology`) dari kabel, bobot = panjang dari `links.ts`. `shortestPath` memakai Dijkstra dua arah. `impactOf` menghitung perangkat yang terputus dari router (atau simpul berderajat tertinggi kalau tidak ada router) bila satu simpul dianggap mati.
+- **`topology/layout.ts`**: mesin tata letak diagram topologi, fungsi murni `layoutTopology(nodes, edges, groups, opts) → { nodes, groups, clusters, edges }`.
+  1. **Kedalaman** = jarak hop dari router (tanpa router: simpul berderajat tertinggi per komponen). Semua simpul sekedalaman berada di baris yang sama di seluruh diagram (core → distribusi → akses).
+  2. **Jalur** = satu gedung (bingkai). Urutan jalur dipilih agar total jarak kabel antar-gedung minimum (permutasi penuh sampai 7 gedung, selebihnya penyisipan rakus).
+  3. **Pohon rapi** per jalur: induk = tetangga satu tingkat di atas, berada di tengah anak-anaknya; anak diurutkan menurut arah kabel luarnya agar backbone tidak silang.
+  4. **Sisir**: tiga atau lebih daun berderajat 1 di bawah satu induk (umumnya AP) dikelompokkan menjadi dua kolom dengan tulang punggung tengah.
+  4b. **Ring**: siklus sederhana ≥ 3 simpul (dideteksi lewat blok biconnected pada graf router dan graf non-router, jadi uplink dari router tidak menggagalkan deteksi) dikontraksi saat menghitung kedalaman. Semua anggota satu baris, berurutan sesuai cincin dan berdampingan; kabel penutup cincin dirutekan di celah bawah baris. Bila anggotanya berdampingan dalam satu jalur, mesin mengeluarkan bingkai ring. `Topology.tsx` menambah kesehatan ring: Normal / Redundansi hilang (satu rangkaian UP tersisa) / Terpisah (dua atau lebih rangkaian) / Mati.
+  5. **Rute kabel ortogonal** lewat jalur (track) di celah antar baris; jalur dipilih dengan penjadwalan interval sehingga kabel tidak saling menumpuk. Kabel sebaris yang bersebelahan digambar lurus.
+  Arah RIGHT hanya memetakan koordinat abstrak (cross, layer) ke (y, x). Hasil tidak bergantung urutan masukan (diurutkan dulu menurut id), karena urutan iterasi Yjs bisa berbeda antar klien. `scripts/check-topology.mts` adalah uji properti: pada ribuan jaringan acak ia memeriksa tidak ada simpul tumpang tindih, bingkai hanya memuat isinya, semua kabel berujung di simpulnya dan tidak menembus simpul lain, serta determinisme (`npx tsx scripts/check-topology.mts`).
 - **`coverage.ts`**: model log-distance, RSSI = Tx − 40 − 30·log10(d) − (jumlah tembok × redaman). Tembok = sisi ruangan tanpa duplikat. Grid maksimal sekitar 3000 sel. Hasil di-cache per argumen. Ini perkiraan, bukan hasil ukur.
 - **`report.ts`**: PDF (denah vektor per lantai + tabel perangkat dan kabel) dan Excel (sheet Perangkat dan Kabel).
 
@@ -193,7 +202,7 @@ Snap ke titik/sisi/garis bantu/grid, ortho 45°, ketik ukuran saat menggambar, m
 - **Ping dari server.** Status live hanya benar bila server dapat menjangkau IP perangkat. Dari luar LAN kampus perangkat tampil DOWN; matikan saklar "Pakai status hasil ping" bila begitu. Status kabel hanya turunan dari status kedua ujungnya.
 - **Tanpa database.** File JSON cukup untuk skala satu kampus; riwayat dibatasi (log 500 baris, snapshot otomatis 100).
 - **Satu dokumen bersama.** Semua pengguna melihat dan mengedit data yang sama; belum ada peran atau izin per gedung.
-- **Belum ada tes otomatis.** Verifikasi dilakukan dengan `tsc -p tsconfig.app.json` dan `tsc -p tsconfig.node.json`, serta uji manual di browser. Catatan: `tsc --noEmit` di root tidak memeriksa kode aplikasi karena `tsconfig.json` hanya berisi references.
+- **Tes otomatis terbatas.** Hanya mesin tata letak topologi yang punya uji properti (`scripts/check-topology.mts`). Selebihnya verifikasi dilakukan dengan `tsc -p tsconfig.app.json` dan `tsc -p tsconfig.node.json`, serta uji manual di browser. Catatan: `tsc --noEmit` di root tidak memeriksa kode aplikasi karena `tsconfig.json` hanya berisi references.
 - **Basemap dari jaringan.** Tile dan style OpenFreeMap diambil dari internet; bila gagal, dipakai fallback raster OSM.
 
 ## 12. Perintah umum

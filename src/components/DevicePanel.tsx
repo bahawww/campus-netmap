@@ -8,7 +8,7 @@ const LABEL: Record<DeviceType, string> = { router: 'Router', switch: 'Switch', 
 
 export default function DevicePanel({ buildings, devices, data }: { buildings: Building[]; devices: Devices; data: Data }) {
   const live = useLiveDevices()
-  const isDown = (d: { id: string; status: 'up' | 'down' }) => effStatus(d, live) === 'down'
+  const isDown = (d: { id: string; status: 'up' | 'down'; sim?: boolean }) => effStatus(d, live) === 'down'
   const { level, buildingId, types, query, selectedId, toggleType, setQuery, select, setBuilding, showLinks, showLabels, toggleView } = useMapStore()
   const building = buildings.find((b) => b.id === buildingId) ?? buildings[0]
   const overview = !buildingId

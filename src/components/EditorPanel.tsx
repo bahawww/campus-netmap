@@ -7,6 +7,7 @@ import type { DeviceType, LinkKind, RoomProps } from '../types'
 import HistoryPanel from './HistoryPanel'
 import { linkMeta, linkScope } from '../links'
 import PortGrid from './PortGrid'
+import StatusSwitch from './StatusSwitch'
 import { center, distM, mPerDeg, open, resizeToM, sizeM, translate, type Pt } from '../geo'
 
 const TOOLS: { id: Tool; label: string; hint: string }[] = [
@@ -271,11 +272,7 @@ export default function EditorPanel() {
                 {DEVICES.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
               </select>
             </label>
-            <label>Status
-              <select value={dev.properties.status} onChange={(e) => updateDevice(dev.properties.id, { status: e.target.value as 'up' | 'down' })}>
-                <option value="up">up</option><option value="down">down</option>
-              </select>
-            </label>
+            <div>Status (simulasi)<br /><StatusSwitch dev={dev.properties} /></div>
           </div>
           <label>Preset model
             <select value="" onChange={(e) => { const pr = PRESETS[Number(e.target.value)]; if (pr) updateDevice(dev.properties.id, { type: pr.type, model: pr.model, ports: pr.ports, notes: pr.notes }) }}>
