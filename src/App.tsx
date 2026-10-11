@@ -1,17 +1,29 @@
+import { useEffect } from 'react'
 import DevicePanel from './components/DevicePanel'
+import EditorPanel from './components/EditorPanel'
 import FloorSwitcher from './components/FloorSwitcher'
+import Hud from './components/Hud'
 import MapView from './components/MapView'
-import { useData } from './useData'
+import Toolbar from './components/Toolbar'
+import { useDataStore } from './dataStore'
+import { useEditor } from './editorStore'
+import { useMapStore } from './store'
 
 export default function App() {
-  const data = useData()
+  const { data, load } = useDataStore()
+  const { editing, setEditing } = useEditor()
+  const buildingId = useMapStore((s) => s.buildingId)
+  useEffect(() => { load() }, [load])
   if (!data) return <p style={{ padding: 16 }}>Memuat data...</p>
   return (
     <div className="app">
-      <DevicePanel building={data.building} devices={data.devices} />
+      {editing ? <EditorPanel /> : <DevicePanel buildings={data.buildings} devices={data.devices} />}
       <main>
         <MapView {...data} />
-        <FloorSwitcher floors={data.building.floors} />
+        {editing && <Toolbar />}
+        {editing && <Hud />}
+        <FloorSwitcher floors={(data.buildings.find((b) => b.id === buildingId) ?? data.buildings[0]).floors} />
+        {!editing && <button className="edit-btn" onClick={() => setEditing(true)}>✎ Edit peta</button>}
       </main>
     </div>
   )
