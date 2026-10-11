@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import type { Building, Doors, Floor, Link, LinkKind, DeviceProps, DeviceType, Devices, Rooms, RoomProps } from './types'
 import { bbox, center, close, doorSeg, inRing, polysOverlap, mPerDeg, nearestOnRing, open, pointInRing, rectAround, rectRing, type Pt } from './geo'
 import { useMapStore } from './store'
-import { LOCAL, SEED, maps, undoManager, whenSynced, ydoc } from './collab'
+import { LOCAL, SEED, logArr, maps, me, undoManager, whenSynced, ydoc } from './collab'
 
 export interface Data {
   buildings: Building[]
@@ -79,15 +79,32 @@ const build = (): Data => ({
 })
 
 // Tulis selisih prev -> next ke dokumen bersama: hanya entitas yang berubah (referensi beda) yang dikirim
-function pushDiff<T>(m: (typeof maps)['rooms'], prev: T[], next: T[], key: (x: T) => string) {
+// kind/name dipakai untuk log perubahan ("ubah ruangan Lab 1"); changes dikumpulkan per edit lalu diringkas
+const changes: { op: 'tambah' | 'ubah' | 'hapus'; kind: string; name: string }[] = []
+function pushDiff<T>(m: (typeof maps)['rooms'], prev: T[], next: T[], key: (x: T) => string, kind: string, name: (x: T) => string) {
   const before = new Map(prev.map((x) => [key(x), x]))
   const seen = new Set<string>()
   for (const x of next) {
     const k = key(x)
     seen.add(k)
-    if (before.get(k) !== x) m.set(k, x)
+    const old = before.get(k)
+    if (old !== x) { m.set(k, x); changes.push({ op: old === undefined ? 'tambah' : 'ubah', kind, name: name(x) }) }
   }
-  before.forEach((_, k) => { if (!seen.has(k)) m.delete(k) })
+  before.forEach((x, k) => { if (!seen.has(k)) { m.delete(k); changes.push({ op: 'hapus', kind, name: name(x) }) } })
+}
+// Ringkas kumpulan perubahan jadi baris log: satu baris per (aksi, jenis); nama kalau cuma satu
+function logChanges() {
+  const groups = new Map<string, string[]>()
+  for (const c of changes) groups.set(`${c.op} ${c.kind}`, [...(groups.get(`${c.op} ${c.kind}`) ?? []), c.name])
+  changes.length = 0
+  const t = Date.now(), u = me.name
+  groups.forEach((names, k) => {
+    const x = names.length === 1 ? `${k} "${names[0]}"` : `${k} ${names.length} item`
+    const last = logArr.get(logArr.length - 1)
+    if (last && last.u === u && last.x === x && t - last.t < 30_000) logArr.delete(logArr.length - 1, 1) // seret/geser beruntun = satu baris
+    logArr.push([{ t, u, x }])
+  })
+  if (logArr.length > 500) logArr.delete(0, logArr.length - 400)
 }
 
 // Data lama belum punya id ruangan/gedung atau denah gedung: lengkapi sebelum disemai ke dokumen bersama
@@ -116,11 +133,12 @@ export const useDataStore = create<DataState>()((set, get) => {
     const n = fn(d)
     if (n === d) return
     ydoc.transact(() => {
-      pushDiff(maps.buildings, d.buildings, n.buildings, (x) => x.id)
-      pushDiff(maps.rooms, d.rooms.features, n.rooms.features, (x) => x.properties.id)
-      pushDiff(maps.devices, d.devices.features, n.devices.features, (x) => x.properties.id)
-      pushDiff(maps.links, d.links, n.links, (x) => x.id)
-      pushDiff(maps.doors, d.doors.features, n.doors.features, (x) => x.properties.id)
+      pushDiff(maps.buildings, d.buildings, n.buildings, (x) => x.id, 'gedung', (x) => x.name)
+      pushDiff(maps.rooms, d.rooms.features, n.rooms.features, (x) => x.properties.id, 'ruangan', (x) => x.properties.name)
+      pushDiff(maps.devices, d.devices.features, n.devices.features, (x) => x.properties.id, 'perangkat', (x) => x.properties.name)
+      pushDiff(maps.links, d.links, n.links, (x) => x.id, 'kabel', (x) => x.label || x.id)
+      pushDiff(maps.doors, d.doors.features, n.doors.features, (x) => x.properties.id, 'pintu', (x) => x.properties.id)
+      logChanges()
     }, LOCAL)
   }
   const bld = (d: Data, id: string, fn: (b: Building) => Building) => d.buildings.map((b) => (b.id === id ? fn(b) : b))

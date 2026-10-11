@@ -106,3 +106,41 @@ details.data summary { cursor: pointer; font-size: 13px; color: #495057; }
 .help h4 { margin: 12px 0 4px; font-size: 13px; color: #495057; text-transform: uppercase; letter-spacing: .04em; }
 .help dt { font-weight: 600; font-size: 13px; margin-top: 6px; } .help dd { margin: 0 0 0 0; font-size: 13px; color: #495057; }
 .help > div { max-width: 640px; }
+
+/* Panel port */
+.ports { margin: 8px 0; font-size: 12px; }
+.port-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(26px, 1fr)); gap: 3px; margin-top: 4px; }
+.port { position: relative; padding: 4px 0; border: 1px solid #bbb; border-radius: 4px; background: #f1f3f5; font-size: 11px; cursor: pointer; }
+.port.used { background: #b2f2bb; border-color: #2f9e44; }
+.port.bad { background: #ffa8a8; border-color: #e03131; }
+.port.sel { outline: 2px solid #364fc7; }
+.port i { display: block; font-size: 8px; font-style: normal; color: #495057; }
+.port-detail { margin-top: 6px; padding: 6px; border: 1px solid #dee2e6; border-radius: 6px; display: flex; flex-direction: column; gap: 4px; }
+.port-detail label { display: flex; gap: 6px; align-items: center; }
+.port-detail input { flex: 1; min-width: 0; padding: 3px 5px; }
+
+/* Wawasan (panel kiri) */
+.insights { margin-top: 12px; border-top: 1px solid #dee2e6; padding-top: 8px; font-size: 13px; }
+.insights details { margin-bottom: 6px; }
+.insights summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
+.insights label { display: flex; flex-direction: column; gap: 2px; margin: 4px 0; }
+.insights label.chk { flex-direction: row; align-items: center; gap: 6px; }
+.insights select, .insights button { padding: 4px 6px; }
+.insights .row { display: flex; gap: 6px; flex-wrap: wrap; }
+.events { list-style: none; margin: 0; padding: 0; }
+.events li { padding: 3px 0; cursor: pointer; }
+.st.up { color: #2f9e44; font-weight: 600; } .st.down { color: #e03131; font-weight: 600; }
+.legend { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; font-size: 11px; } .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 2px; }
+
+/* Diagram topologi */
+.topology { position: absolute; inset: 0; background: #fff; z-index: 5; }
+.topo-legend { position: absolute; left: 84px; bottom: 12px; display: flex; gap: 10px; align-items: center; background: #fffe; border: 1px solid #ced4da; border-radius: 8px; padding: 4px 10px; font-size: 12px; z-index: 6; }
+.topo-legend i { display: inline-block; width: 12px; height: 12px; border: 1px solid #868e96; border-radius: 3px; margin-right: 4px; vertical-align: -2px; }
+.view-tabs { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); display: flex; z-index: 8; border: 1px solid #bbb; border-radius: 8px; overflow: hidden; background: #fff; }
+.view-tabs button { padding: 8px 14px; border: 0; background: #fff; cursor: pointer; font-weight: 600; }
+.view-tabs button.on { background: #364fc7; color: #fff; }
+
+/* Riwayat & versi */
+.vers { list-style: none; margin: 4px 0 8px; padding: 0; font-size: 12px; max-height: 240px; overflow: auto; }
+.vers li { padding: 4px 0; border-bottom: 1px solid #f1f3f5; display: flex; flex-direction: column; gap: 2px; }
+.vers.log li { display: block; }
