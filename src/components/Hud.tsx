@@ -6,6 +6,8 @@ function hint(ed: ReturnType<typeof useEditor.getState>, nSel: number): string {
   const n = ed.draft.length
   switch (ed.tool) {
     case 'stair': return n ? 'Klik sudut seberang tangga · menghubungkan ke lantai di atasnya (atau bawahnya) · Esc batal' : 'Klik sudut pertama tangga'
+    case 'stairp': return n ? `Titik jalur ${n + 1}: klik tiap belokan · ${n >= 2 ? 'Enter/dobel klik = selesai · ' : ''}Backspace = undo titik · Esc batal` : 'Klik titik awal jalur tangga belok (lebar diatur di panel Gambar)'
+    case 'void': return n ? 'Klik sudut seberang void (bukaan tanpa lantai) · Esc batal' : 'Klik sudut pertama void (ruang kosong tanpa lantai)'
     case 'rect': case 'brect':
       return n ? 'Klik sudut seberang · ketik ukuran (mis. 5x3) lalu Enter · Shift = persegi · Esc batal' : `Klik sudut pertama ${ed.tool === 'brect' ? 'denah gedung' : 'ruangan'} · snap ke titik sudut/tengah/garis sejajar`
     case 'poly': case 'bpoly':
