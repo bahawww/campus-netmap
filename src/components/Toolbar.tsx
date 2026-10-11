@@ -3,7 +3,7 @@ import { useEditor, type Tool } from '../editorStore'
 import type { DeviceType } from '../types'
 
 const SHORTCUTS: [string, string][] = [
-  ['V', 'Pilih'], ['B', 'Kotak (di mode gedung: denah gedung baru)'], ['P', 'Poligon'], ['T', 'Tangga lurus (T lagi = tangga belok: klik tiap belokan, Enter selesai)'], ['O', 'Void: kotak ber-X = bukaan tanpa lantai'], ['D', 'Pintu (klik di sisi ruangan)'], ['M', 'Penggaris'], ['K', 'Kabel'], ['1-4', 'Router / Switch / AP / Server'],
+  ['V', 'Pilih'], ['B', 'Kotak (di mode gedung: denah gedung baru)'], ['P', 'Poligon'], ['T', 'Tangga lurus; T lagi = ganti ke bordes/flat (ruang istirahat)'], ['O', 'Void: kotak ber-X = bukaan tanpa lantai'], ['D', 'Pintu (klik di sisi ruangan)'], ['M', 'Penggaris'], ['K', 'Kabel'], ['1-4', 'Router / Switch / AP / Server'],
   ['X', 'Mode fokus (grid + penggaris, peta disembunyikan)'], ['F', 'Zoom ke pilihan / gedung'], ['L', 'Kunci / buka kunci ruangan'], ['R / Shift+R', 'Putar ±90°'],
   ['Ctrl+C / V / D', 'Salin / tempel / duplikat'], ['Ctrl+Z / Y', 'Undo / redo (hanya perubahanmu)'], ['Ctrl+A', 'Pilih semua'], ['Delete', 'Hapus pilihan'], ['Panah (Shift)', 'Geser 0,5 m (5 m)'],
   ['Shift+klik / Shift+seret', 'Tambah pilihan / kotak pilih'], ['Shift saat gambar', 'Ortho 45° (kotak: persegi)'], ['Alt (tahan)', 'Matikan snap sementara'], ['F3 / F8', 'Snap / ortho on-off'],
@@ -34,7 +34,7 @@ export default function Toolbar() {
     { id: bmode ? 'brect' : 'rect', label: 'Kotak', key: 'B' },
     { id: bmode ? 'bpoly' : 'poly', label: 'Poligon', key: 'P' },
     { id: 'ruler', label: 'Ukur', key: 'M' },
-    ...(bmode ? [] : [{ id: 'stair' as Tool, label: 'Tangga', key: 'T' }, { id: 'stairp' as Tool, label: 'Tangga belok', key: 'T×2' }, { id: 'void' as Tool, label: 'Void', key: 'O' }, { id: 'door' as Tool, label: 'Pintu', key: 'D' }, { id: 'link' as Tool, label: 'Kabel', key: 'K' }]),
+    ...(bmode ? [] : [{ id: 'stair' as Tool, label: 'Tangga', key: 'T' }, { id: 'void' as Tool, label: 'Void', key: 'O' }, { id: 'door' as Tool, label: 'Pintu', key: 'D' }, { id: 'link' as Tool, label: 'Kabel', key: 'K' }]),
   ]
   const devs: { id: DeviceType; label: string }[] = [{ id: 'router', label: 'Router' }, { id: 'switch', label: 'Switch' }, { id: 'ap', label: 'AP' }, { id: 'server', label: 'Server' }]
 
@@ -42,6 +42,11 @@ export default function Toolbar() {
     <>
       <div className={`toolbar${ed.focus ? ' low' : ''}`}>
         {tools.map((t) => <button key={t.id} className={ed.tool === t.id ? 'on' : ''} title={`${t.label} (${t.key})`} onClick={() => ed.setTool(t.id)}>{t.label}</button>)}
+        {ed.tool === 'stair' && (
+          <select title="Jenis (T = ganti)" value={ed.stairKind} onChange={(e) => ed.setStairKind(e.target.value as 'tangga' | 'flat')}>
+            <option value="tangga">Tangga</option><option value="flat">Bordes / flat (tanpa anak tangga)</option>
+          </select>
+        )}
         {!bmode && <span className="sep" />}
         {!bmode && devs.map((d, i) => <button key={d.id} className={ed.tool === 'device' && ed.deviceType === d.id ? 'on' : ''} title={`${d.label} (${i + 1})`} onClick={() => ed.setTool('device', d.id)}>{d.label}</button>)}
         <span className="sep" />
@@ -49,6 +54,7 @@ export default function Toolbar() {
         <button disabled={!future} title="Redo (Ctrl+Y)" onClick={() => redo()}>↷</button>
         <span className="sep" />
         <button className={ed.snapOn ? 'on' : ''} title="Snap ke sudut/tengah/garis bantu (F3). Tahan Alt = mati sementara" onClick={ed.toggleSnap}>Snap</button>
+        <button className={ed.wallMagnet ? 'on' : ''} title="Magnet tembok: perangkat dan titik belok kabel menempel ke tembok ruangan saat ditaruh/diseret" onClick={ed.toggleWallMagnet}>🧲 Tembok</button>
         <button className={ed.ortho ? 'on' : ''} title="Ortho 45° (F8). Shift = sementara" onClick={ed.toggleOrtho}>Ortho</button>
         <select title="Grid snap" value={ed.grid} onChange={(e) => ed.setGrid(Number(e.target.value))}>
           {[0, 0.5, 1, 2, 5].map((g) => <option key={g} value={g}>{g ? `Grid ${g} m` : 'Grid mati'}</option>)}

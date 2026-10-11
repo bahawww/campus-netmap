@@ -2,7 +2,7 @@ import { Marker, useMap } from 'react-map-gl/maplibre'
 import { bbox, center, mPerDeg, open, scaleAround, snapTol, translate, type Guide, type Pt } from '../geo'
 import { useDataStore } from '../dataStore'
 import { useMapStore } from '../store'
-import { gridPt, markDragEnd, othersBoxes, snapMove, snapPoint, useEditor } from '../editorStore'
+import { devicePt, markDragEnd, othersBoxes, snapMove, snapPoint, useEditor } from '../editorStore'
 
 const MIN_SCALE = 0.02
 // Sudut bbox: barat laut, timur laut, tenggara, barat daya. Offset piksel mendorong kotak resize keluar dari sudut.
@@ -51,7 +51,7 @@ export default function EditorLayer() {
   })
   const devMarkers = selDev.map((f) => (
     <Marker key={f.properties.id} longitude={f.geometry.coordinates[0]} latitude={f.geometry.coordinates[1]} {...drag}
-      onDrag={(e) => moveDevices([[f.properties.id, gridPt([e.lngLat.lng, e.lngLat.lat])]])}>
+      onDrag={(e) => { const s = devicePt([e.lngLat.lng, e.lngLat.lat], map.getZoom()); setGuides(s.guides); setSnap(s.label, null); moveDevices([[f.properties.id, s.p]]) }}>
       <div className="h-dev" title={`Seret: pindah ${f.properties.name}`} />
     </Marker>
   ))
@@ -115,7 +115,10 @@ export default function EditorLayer() {
     const sx = (p[0] - anchor[0]) / (cur[0] - anchor[0])
     const sy = (p[1] - anchor[1]) / (cur[1] - anchor[1])
     if (sx < MIN_SCALE || sy < MIN_SCALE) return
-    apply(items.map((i) => [i.id, scaleAround(i.pts, anchor, sx, sy)] as [string, Pt[]]), (q) => scaleAround([q], anchor, sx, sy)[0])
+    const entries = items.map((i) => [i.id, scaleAround(i.pts, anchor, sx, sy)] as [string, Pt[]])
+    // Ubah ukuran gedung: isi (ruangan, perangkat, pintu) TIDAK ikut diskala; ditolak kalau isi jadi keluar denah
+    if (bmode) { if (!setOutline(entries[0][0], entries[0][1])) useEditor.setState({ notice: 'Denah tidak boleh memotong isi gedung atau menimpa gedung lain' }) }
+    else apply(entries, (q) => scaleAround([q], anchor, sx, sy)[0])
   }
 
   const resizers = CORNERS.map((k, i) => (
