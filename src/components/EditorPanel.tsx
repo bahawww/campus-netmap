@@ -4,7 +4,10 @@ import { useDataStore } from '../dataStore'
 import { me, redo, setMyName, setPresence, undo, undoAll, useMe, usePeers, useSync, useUndo } from '../collab'
 import { mods, useEditor, wallSnap, type Arrange, type Tool } from '../editorStore'
 import type { DeviceType, LinkKind, RoomProps } from '../types'
-import { center, distM, linkPath, mPerDeg, open, pathM, resizeToM, sizeM, translate, type Pt } from '../geo'
+import HistoryPanel from './HistoryPanel'
+import { linkMeta, linkScope } from '../links'
+import PortGrid from './PortGrid'
+import { center, distM, mPerDeg, open, resizeToM, sizeM, translate, type Pt } from '../geo'
 
 const TOOLS: { id: Tool; label: string; hint: string }[] = [
   { id: 'select', label: 'Pilih', hint: 'Klik ruangan (Shift = tambah pilihan, Ctrl+A = semua). Shift+seret = kotak pilih. Seret titik bulat = bentuk, kotak biru = ukuran, lingkaran tengah = geser. Klik titik kecil di sisi = tambah titik; klik dua kali titik = hapus. Panah = geser 0,5 m (Shift 5 m).' },
@@ -49,7 +52,7 @@ const LINKS: { id: LinkKind; label: string }[] = [{ id: 'utp', label: 'UTP' }, {
 
 export default function EditorPanel() {
   const { buildingId, level, setLevel, setBuilding } = useMapStore()
-  const { data, renameBuilding, removeBuilding, addFloor, renameFloor, removeFloor, updateRoom, setPts, updateDevice, updateLink, straightenLink, routeLinks, importAll, updateBuilding, updateFloor, setDoorWidth, updateDoor, pairStair, linkStairs, unlinkStairs } = useDataStore()
+  const { data, renameBuilding, removeBuilding, addFloor, renameFloor, removeFloor, updateRoom, setPts, updateDevice, updateLink, addLink, straightenLink, routeLinks, importAll, updateBuilding, updateFloor, setDoorWidth, updateDoor, pairStair, linkStairs, unlinkStairs } = useDataStore()
   const ed = useEditor()
   const { tool, setTool, selectedIds, select, setEditing, draft } = ed
   const past = useUndo((s) => s.canUndo)
@@ -144,8 +147,12 @@ export default function EditorPanel() {
   const rooms = data.rooms.features.filter((f) => f.properties.building === building.id && f.properties.level === level)
   const sel = rooms.filter((f) => selectedIds.includes(f.properties.id))
   const devs = data.devices.features.filter((f) => f.properties.building === building.id && f.properties.level === level)
-  const devPos = (id: string) => data.devices.features.find((f) => f.properties.id === id)?.geometry.coordinates as Pt | undefined
-  const lenOf = (l: (typeof data.links)[number]) => { const a = devPos(l.a), b = devPos(l.b); return a && b ? pathM(linkPath(l, a, b)) : 0 }
+  const devF = (id: string) => data.devices.features.find((f) => f.properties.id === id)
+  const lenOf = (l: (typeof data.links)[number]) => { const a = devF(l.a), b = devF(l.b); return a && b ? linkMeta(l, a, b).meters : 0 }
+  const scopeOf = (l: (typeof data.links)[number]) => { const a = devF(l.a), b = devF(l.b); return a && b ? linkScope(a, b) : 'floor' }
+  const SCOPE = { floor: '', 'cross-floor': 'antar lantai', backbone: 'backbone antar gedung' } as const
+  const crossLinks = data.links.filter((l) => scopeOf(l) !== 'floor' && [l.a, l.b].some((i) => devF(i)?.properties.building === building.id))
+  const floorLabel = (f: { properties: { building: string; level: number } }) => { const b = data.buildings.find((x) => x.id === f.properties.building); return `${b?.name} · ${b?.floors.find((x) => x.level === f.properties.level)?.name.trim() ?? f.properties.level}` }
   const floorLinks = data.links.filter((l) => devs.some((d) => d.properties.id === l.a) && devs.some((d) => d.properties.id === l.b))
   const totals = data.links.reduce<Record<string, number>>((t, l) => ({ ...t, [l.kind]: (t[l.kind] ?? 0) + lenOf(l) }), {})
   const link = data.links.find((l) => selectedIds.length === 1 && l.id === selectedIds[0])
@@ -228,6 +235,7 @@ export default function EditorPanel() {
             <label>Port {devName(link.a)} <input value={link.portA ?? ''} placeholder="ether1" onChange={(e) => updateLink(link.id, { portA: e.target.value })} /></label>
             <label>Port {devName(link.b)} <input value={link.portB ?? ''} placeholder="ether2" onChange={(e) => updateLink(link.id, { portB: e.target.value })} /></label>
           </div>
+          {scopeOf(link) !== 'floor' && (() => { const a = devF(link.a), b = devF(link.b), m = a && b ? linkMeta(link, a, b) : null; return m && <p className="hint"><b>Kabel {SCOPE[scopeOf(link)]}</b>: {m.flat.toFixed(1)} m mendatar + {m.rise.toFixed(1)} m vertikal ({scopeOf(link) === 'backbone' ? 'turun ke lantai dasar di kedua ujung' : '3,5 m per lantai'}). {devF(link.a) && floorLabel(devF(link.a)!)} ↔ {devF(link.b) && floorLabel(devF(link.b)!)}</p> })()}
           <p className="hint">Panjang jalur: <b>{lenOf(link).toFixed(1)} m</b> ({(link.via?.length ?? 0)} belokan manual{link.route === 'orth' ? ', rute siku otomatis' : ''}). Seret titik di kabel untuk membelok.</p>
           <div className="row tools">
             <button onClick={() => routeLinks([link.id], 'straight')}>Lurus</button>
@@ -284,12 +292,31 @@ export default function EditorPanel() {
             const used = data.links.filter((l) => l.a === dev.properties.id || l.b === dev.properties.id).length
             return <p className={used > dev.properties.ports ? 'err' : 'hint'}>Port terpakai: {used} / {dev.properties.ports}{used > dev.properties.ports ? ' (kelebihan!)' : ''}</p>
           })()}
+          <PortGrid dev={dev.properties} links={data.links} names={Object.fromEntries(data.devices.features.map((f) => [f.properties.id, f.properties.name]))} editable />
+          {dev.properties.type === 'ap' && <label>Daya pancar (dBm) <input type="number" min="0" max="36" placeholder="20" value={dev.properties.txPower ?? ''} onChange={(e) => updateDevice(dev.properties.id, { txPower: e.target.value === '' ? undefined : Number(e.target.value) })} /></label>}
           <label>Catatan <input value={dev.properties.notes ?? ''} onChange={(e) => updateDevice(dev.properties.id, { notes: e.target.value })} /></label>
           <label>IP <input value={dev.properties.ip} onChange={(e) => updateDevice(dev.properties.id, { ip: e.target.value })} /></label>
           <label>Ruang (otomatis dari posisi) <input value={dev.properties.room} onChange={(e) => updateDevice(dev.properties.id, { room: e.target.value })} /></label>
           {data.links.filter((l) => l.a === dev.properties.id || l.b === dev.properties.id).map((l) => (
             <p key={l.id} className="hint">{l.kind}: {devName(l.a === dev.properties.id ? l.b : l.a)}{(l.a === dev.properties.id ? l.portA : l.portB) ? ` (${l.a === dev.properties.id ? l.portA : l.portB})` : ''} <button onClick={() => select([l.id])}>pilih</button></p>
           ))}
+          {(() => {
+            const linked = new Set(data.links.flatMap((l) => (l.a === dev.properties.id ? [l.b] : l.b === dev.properties.id ? [l.a] : [])))
+            const others = data.devices.features.filter((f) => f.properties.id !== dev.properties.id && !linked.has(f.properties.id))
+            const groups = new Map<string, typeof others>()
+            others.forEach((f) => groups.set(floorLabel(f), [...(groups.get(floorLabel(f)) ?? []), f]))
+            return (
+              <label>Sambung kabel ke perangkat (lantai / gedung lain)
+                <div className="row">
+                  <select value={ed.linkKind} onChange={(e) => ed.setLinkKind(e.target.value as LinkKind)}>{LINKS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}</select>
+                  <select value="" onChange={(e) => { if (!e.target.value) return; const lid = addLink(dev.properties.id, e.target.value, ed.linkKind); if (lid) select([lid]) }}>
+                    <option value="">(pilih tujuan)</option>
+                    {[...groups].map(([g, fs]) => <optgroup key={g} label={g}>{fs.map((f) => <option key={f.properties.id} value={f.properties.id}>{f.properties.name}</option>)}</optgroup>)}
+                  </select>
+                </div>
+              </label>
+            )
+          })()}
           <button className="danger" onClick={ed.deleteSelected}>Hapus perangkat</button>
         </div>
       )}
@@ -474,6 +501,18 @@ export default function EditorPanel() {
           <button title="Lurus semua, buang belokan manual" onClick={() => routeLinks(floorLinks.map((l) => l.id), 'straight')}>Luruskan semua</button>
         </div>
       )}
+      {crossLinks.length > 0 && (
+        <>
+          <h2>Kabel antar lantai / gedung ({crossLinks.length})</h2>
+          <ul>
+            {crossLinks.map((l) => (
+              <li key={l.id} className={selectedIds.includes(l.id) ? 'sel' : ''} onClick={() => { setTool('select'); select([l.id]) }}>
+                {devName(l.a)} ↔ {devName(l.b)} <small className="inline">{SCOPE[scopeOf(l)]} · {l.kind} · {lenOf(l).toFixed(1)} m{l.label ? ` · ${l.label}` : ''}</small>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
       <ul>
         {floorLinks.map((l) => (
           <li key={l.id} className={selectedIds.includes(l.id) ? 'sel' : ''} onClick={() => { setTool('select'); select([l.id]) }}>
@@ -542,6 +581,7 @@ export default function EditorPanel() {
       </div>
 
       </details>
+      <HistoryPanel />
     </aside>
   )
 }

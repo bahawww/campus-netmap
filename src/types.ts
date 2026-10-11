@@ -30,6 +30,8 @@ export interface DeviceProps {
   model?: string
   mac?: string
   ports?: number // jumlah port fisik
+  portInfo?: Record<string, { vlan?: string; note?: string }> // keterangan per nomor port ("1", "2", …)
+  txPower?: number // AP: daya pancar (dBm), bawaan 20
   notes?: string
 }
 
