@@ -2,8 +2,22 @@ import { linkPath, pathM, type Pt } from './geo'
 import type { DeviceProps, Link } from './types'
 
 // Kabel antar lantai / antar gedung. Panjang = jalur mendatar + kenaikan vertikal:
-// antar lantai satu gedung: tinggi lantai × selisih lantai; antar gedung (backbone): turun ke lantai dasar di kedua ujung (saluran bawah tanah).
-export const FLOOR_H = 3.5 // m per lantai
+// antar lantai satu gedung: jumlah tinggi lantai yang dilewati; antar gedung (backbone): turun ke lantai dasar di kedua ujung (saluran bawah tanah).
+export const FLOOR_H = 3.5 // m per lantai (bawaan bila lantai tidak punya tinggi sendiri)
+
+// Tinggi tiap lantai per gedung; diisi ulang dari data setiap kali data berubah (setFloorHeights)
+let heights = new Map<string, Map<number, number>>()
+export function setFloorHeights(buildings: { id: string; floors: { level: number; height?: number }[] }[]) {
+  heights = new Map(buildings.map((b) => [b.id, new Map(b.floors.map((f) => [f.level, f.height && f.height > 0 ? f.height : FLOOR_H]))]))
+}
+export const floorH = (bid: string, level: number) => heights.get(bid)?.get(level) ?? FLOOR_H
+// Ketinggian lantai `level` dari lantai dasar (jumlah tinggi lantai di bawahnya)
+export function elevation(bid: string, level: number) {
+  let z = 0
+  for (let l = 0; l < level; l++) z += floorH(bid, l)
+  return z
+}
+export const riseBetween = (bid: string, a: number, b: number) => Math.abs(elevation(bid, a) - elevation(bid, b))
 type Dev = { geometry: { coordinates: number[] }; properties: Pick<DeviceProps, 'building' | 'level'> }
 
 export type LinkScope = 'floor' | 'cross-floor' | 'backbone' // sama lantai / antar lantai / antar gedung
@@ -15,6 +29,6 @@ export function linkScope(a: Dev, b: Dev): LinkScope {
 export function linkMeta(l: Pick<Link, 'via' | 'route'>, a: Dev, b: Dev) {
   const scope = linkScope(a, b)
   const flat = pathM(linkPath(l, a.geometry.coordinates as Pt, b.geometry.coordinates as Pt))
-  const rise = scope === 'cross-floor' ? FLOOR_H * Math.abs(a.properties.level - b.properties.level) : scope === 'backbone' ? FLOOR_H * (a.properties.level + b.properties.level) : 0
+  const rise = scope === 'cross-floor' ? riseBetween(a.properties.building, a.properties.level, b.properties.level) : scope === 'backbone' ? elevation(a.properties.building, a.properties.level) + elevation(b.properties.building, b.properties.level) : 0
   return { scope, flat, rise, meters: flat + rise }
 }
