@@ -17,6 +17,7 @@ import { coverageCached } from '../coverage'
 import { useAnalysis } from '../analysis'
 import { effStatus, fmtAgo, useLiveDevices, useLiveFull } from '../live'
 import { linkMeta } from '../links'
+import { stairSpec } from '../stairs'
 import PortGrid from './PortGrid'
 import StatusSwitch from './StatusSwitch'
 
@@ -183,7 +184,9 @@ export default function MapView({ buildings, rooms, devices, links, doors }: { b
     })
     const ghosts = [...stairs.filter((f) => f.properties.toLevel !== undefined && !f.properties.links?.some((x) => ids.has(x))).map((f) => ({ ...f, properties: { ...f.properties, id: `${f.properties.id}~g`, level: f.properties.toLevel!, ghostOf: f.properties.level, name: `Tangga dari ${floorName(f, f.properties.level)}`, locked: true } })), ...flatGhosts]
     const xs: GeoJSON.Feature[] = rooms.features.filter((f) => f.properties.kind === 'void').flatMap((f) => { const r = open(f.geometry.coordinates[0]), b = bbox(r), p = { building: f.properties.building, level: f.properties.level, kind: 'void' }; return [[[b.minX, b.minY], [b.maxX, b.maxY]], [[b.minX, b.maxY], [b.maxX, b.minY]]].map((c) => ({ type: 'Feature' as const, properties: p, geometry: { type: 'LineString' as const, coordinates: c } })) }) // kotak ber-X
-    const steps: GeoJSON.Feature[] = [...xs, ...[...stairs, ...ghosts].flatMap((f) => stairSteps(open(f.geometry.coordinates[0]), f.properties.ramp, f.properties.flat).map((line) => ({ type: 'Feature' as const, properties: { building: f.properties.building, level: f.properties.level, dir: dirOf(f.properties) }, geometry: { type: 'LineString' as const, coordinates: line } })))]
+    // jumlah anak tangga dari tinggi lantai (bukan sekadar panjang lajur), lihat stairs.ts
+    const specOf = (f: (typeof ghosts)[number] | Rooms['features'][number]) => { const sp = stairSpec(rooms.features, f.properties, f.geometry.coordinates[0]); return sp && !f.properties.ramp ? sp.risers - 1 : undefined }
+    const steps: GeoJSON.Feature[] = [...xs, ...[...stairs, ...ghosts].flatMap((f) => stairSteps(open(f.geometry.coordinates[0]), { ...f.properties, dir: dirOf(f.properties), n: specOf(f) }).map((line) => ({ type: 'Feature' as const, properties: { building: f.properties.building, level: f.properties.level, dir: dirOf(f.properties) }, geometry: { type: 'LineString' as const, coordinates: line } })))]
     // Arah tangga dari lantai ini: naik (lantai tujuan di atas) / turun; bayangan (ghost) = kebalikan lantai asalnya
     const withDir = (f: Rooms['features'][number]) => (f.properties.kind === 'stair' && !f.properties.flat ? { ...f, properties: { ...f.properties, dir: dirOf(f.properties) } } : f)
     return { roomsData: { ...rooms, features: [...rooms.features.map(withDir), ...ghosts.map(withDir)] } as Rooms, stepsData: { type: 'FeatureCollection', features: steps } as GeoJSON.FeatureCollection }

@@ -190,30 +190,60 @@ export function doorSeg(pt: Pt, a: Pt, b: Pt, widthM: number): [Pt, Pt] {
 // ---- Tangga lurus: dua rel sepanjang sisi terpanjang; anak tangga = garis penghubung rel (ikut sudut putar) ----
 const polyLen = (l: Pt[]) => l.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - l[i][0], p[1] - l[i][1]), 0)
 const lerp = (a: Pt, b: Pt, f: number): Pt => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]
-export function stairRails(ring: Pt[]): [Pt[], Pt[]] {
-  if (ring.length === 4) {
-    const m = mPerDeg(ring[0][1])
-    const len = (a: Pt, b: Pt) => Math.hypot((b[0] - a[0]) * m.x, (b[1] - a[1]) * m.y)
-    return len(ring[0], ring[1]) >= len(ring[1], ring[2]) ? [[ring[0], ring[1]], [ring[3], ring[2]]] : [[ring[1], ring[2]], [ring[0], ring[3]]]
-  }
-  const b = bbox(ring)
-  return b.maxX - b.minX >= b.maxY - b.minY
-    ? [[[b.minX, b.minY], [b.maxX, b.minY]], [[b.minX, b.maxY], [b.maxX, b.maxY]]]
-    : [[[b.minX, b.minY], [b.minX, b.maxY]], [[b.maxX, b.minY], [b.maxX, b.maxY]]]
+// Poligon bukan kotak: kotak terorientasi searah sisi terpanjangnya (ikut sudut putar, bukan bbox lurus)
+function orientedBox(ring: Pt[]): Pt[] {
+  const m = mPerDeg(ring[0][1]), o = ring[0]
+  const M = (p: Pt): Pt => [(p[0] - o[0]) * m.x, (p[1] - o[1]) * m.y]
+  let th = 0, best = -1
+  ring.forEach((p, i) => { const a = M(p), b = M(ring[(i + 1) % ring.length]), l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l > best) { best = l; th = Math.atan2(b[1] - a[1], b[0] - a[0]) } })
+  const c = Math.cos(th), s = Math.sin(th)
+  const uv = ring.map((p) => { const q = M(p); return [q[0] * c + q[1] * s, -q[0] * s + q[1] * c] })
+  const [u0, u1, v0, v1] = [Math.min(...uv.map((x) => x[0])), Math.max(...uv.map((x) => x[0])), Math.min(...uv.map((x) => x[1])), Math.max(...uv.map((x) => x[1]))]
+  const back = (u: number, v: number): Pt => [o[0] + (u * c - v * s) / m.x, o[1] + (u * s + v * c) / m.y]
+  return [back(u0, v0), back(u1, v0), back(u1, v1), back(u0, v1)]
 }
-// Garis anak tangga (atau panah arah kalau ramp; kosong kalau flat = bordes/ruang istirahat)
-export function stairSteps(ring: Pt[], ramp?: boolean, flat?: boolean): Pt[][] {
-  if (flat) return []
-  const [[l0, l1], [r0, r1]] = stairRails(ring)
-  if (ramp) {
-    const a = lerp(l0, r0, 0.5), b = lerp(l1, r1, 0.5), k = 0.18
-    const back = lerp(b, a, k), wing = (q: Pt): Pt => lerp(back, q, 0.5)
-    return [[a, b], [wing(l1), b, wing(r1)]]
-  }
+// Rel kiri & kanan, masing-masing [ujung bawah, ujung atas]. Bawaan: sepanjang sisi terpanjang, ujung bawah di titik pertama.
+// axis = pakai pasangan sisi lainnya (anak tangga diputar 90°), rev = tukar ujung bawah/atas.
+export function stairRails(ring: Pt[], axis?: boolean, rev?: boolean): [Pt[], Pt[]] {
+  const r = ring.length === 4 ? ring : orientedBox(ring)
+  const m = mPerDeg(r[0][1])
+  const len = (a: Pt, b: Pt) => Math.hypot((b[0] - a[0]) * m.x, (b[1] - a[1]) * m.y)
+  const long = len(r[0], r[1]) >= len(r[1], r[2])
+  const [L, R]: [Pt[], Pt[]] = long !== !!axis ? [[r[0], r[1]], [r[3], r[2]]] : [[r[1], r[2]], [r[0], r[3]]]
+  return rev ? [[L[1], L[0]], [R[1], R[0]]] : [L, R]
+}
+// Arah lari tangga (bawah → atas) dalam meter: dipakai untuk memilih axis/rev saat tangga dibuat
+export function stairRun(ring: Pt[], axis?: boolean, rev?: boolean): { bottom: Pt; top: Pt; lenM: number } {
+  const [[l0, l1], [r0, r1]] = stairRails(ring, axis, rev)
+  const m = mPerDeg(l0[1])
+  return { bottom: lerp(l0, r0, 0.5), top: lerp(l1, r1, 0.5), lenM: Math.hypot((l1[0] - l0[0]) * m.x, (l1[1] - l0[1]) * m.y) }
+}
+// axis/rev supaya tangga lari sepanjang sumbu 'x'/'y' (null = sisi terpanjang) dengan ujung bawah paling dekat ke titik `bottomNear`
+export function orientStair(ring: Pt[], run: 'x' | 'y' | null, bottomNear: Pt): { axis?: true; rev?: true } {
+  const m = mPerDeg(ring[0][1])
+  let axis = false
+  if (run) { const { bottom, top } = stairRun(ring); const alongX = Math.abs((top[0] - bottom[0]) * m.x) >= Math.abs((top[1] - bottom[1]) * m.y); axis = alongX !== (run === 'x') }
+  const { bottom, top } = stairRun(ring, axis)
+  const d = (p: Pt) => Math.hypot((p[0] - bottomNear[0]) * m.x, (p[1] - bottomNear[1]) * m.y)
+  return { ...(axis ? { axis: true as const } : {}), ...(d(top) < d(bottom) ? { rev: true as const } : {}) }
+}
+// Garis anak tangga + panah arah jalan dari lantai ini (up = bawah→atas, down = atas→bawah). Ramp: panah saja. Bordes (flat): kosong.
+// n = jumlah antrede (anak tangga); kosong = kira-kira tiap 30 cm
+export function stairSteps(ring: Pt[], o: { ramp?: boolean; flat?: boolean; axis?: boolean; rev?: boolean; dir?: 'up' | 'down' | 'none'; n?: number } = {}): Pt[][] {
+  if (o.flat) return []
+  const [[l0, l1], [r0, r1]] = stairRails(ring, o.axis, o.rev)
+  const bottom = lerp(l0, r0, 0.5), top = lerp(l1, r1, 0.5)
+  const [from, to] = o.dir === 'down' ? [top, bottom] : [bottom, top]
+  const k = 0.15, a = lerp(from, to, k), b = lerp(from, to, 1 - k)
+  const back = lerp(b, a, 0.18)
+  const [w1, w2] = o.dir === 'down' ? [l0, r0] : [l1, r1]
+  const wing = (q: Pt): Pt => lerp(back, lerp(back, q, 0.5), 0.7)
+  const arrow = o.ramp || o.dir !== 'none' ? [[a, b], [wing(w1), b, wing(w2)]] : []
+  if (o.ramp) return arrow
   const m = mPerDeg(l0[1])
   const lenM = polyLen([[l0[0] * m.x, l0[1] * m.y], [l1[0] * m.x, l1[1] * m.y]])
-  const n = Math.max(6, Math.round(lenM / 0.3))
-  return Array.from({ length: n - 1 }, (_, i) => [lerp(l0, l1, (i + 1) / n), lerp(r0, r1, (i + 1) / n)])
+  const n = Math.max(2, o.n ?? Math.max(6, Math.round(lenM / 0.3)))
+  return [...Array.from({ length: n - 1 }, (_, i) => [lerp(l0, l1, (i + 1) / n), lerp(r0, r1, (i + 1) / n)]), ...arrow]
 }
 
 // ---- Pintu terbuka: daun pintu + busur ayun ke dalam/luar ruangan induk ----

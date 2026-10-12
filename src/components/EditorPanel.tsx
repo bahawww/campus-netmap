@@ -7,6 +7,7 @@ import type { DeviceType, LinkKind, RoomProps } from '../types'
 import HistoryPanel from './HistoryPanel'
 import Leaderboard from './Leaderboard' // TEMPORARY
 import { linkMeta, linkScope } from '../links'
+import { linkError, stairPartners, stairSpec } from '../stairs'
 import PortGrid from './PortGrid'
 import StatusSwitch from './StatusSwitch'
 import { center, distM, mPerDeg, open, resizeToM, sizeM, translate, type Pt } from '../geo'
@@ -54,7 +55,7 @@ const LINKS: { id: LinkKind; label: string }[] = [{ id: 'utp', label: 'UTP' }, {
 
 export default function EditorPanel() {
   const { buildingId, level, setLevel, setBuilding } = useMapStore()
-  const { data, renameBuilding, removeBuilding, addFloor, renameFloor, removeFloor, updateRoom, setPts, updateDevice, updateLink, addLink, straightenLink, routeLinks, importAll, updateBuilding, updateFloor, mergeFloors, mergeBuildings, removeHole, setDoorWidth, updateDoor, pairStair, linkStairs, unlinkStairs } = useDataStore()
+  const { data, renameBuilding, removeBuilding, addFloor, renameFloor, removeFloor, updateRoom, setPts, updateDevice, updateLink, addLink, straightenLink, routeLinks, importAll, updateBuilding, updateFloor, mergeFloors, mergeBuildings, removeHole, setDoorWidth, updateDoor, pairStair, linkStairs, unlinkStairs, setStairTo, flipStair } = useDataStore()
   const ed = useEditor()
   const { tool, setTool, selectedIds, select, setEditing, draft } = ed
   const past = useUndo((s) => s.canUndo)
@@ -97,7 +98,7 @@ export default function EditorPanel() {
         if (k === 'm') { s.setTool('ruler'); return }
         if (!bm && k === 'd') { s.setTool('door'); return }
         if (!bm && k === 'o') { s.setTool('void'); return }
-        if (!bm && k === 't') { if (s.tool === 'stair') s.setStairKind(s.stairKind === 'tangga' ? 'landing' : s.stairKind === 'landing' ? 'flat' : 'tangga'); else s.setTool('stair'); return } // T lagi = ganti bentuk
+        if (!bm && k === 't') { if (s.tool === 'stair') s.setStairKind(s.stairKind === 'tangga' ? 'landing' : s.stairKind === 'landing' ? 'u' : s.stairKind === 'u' ? 'flat' : 'tangga'); else s.setTool('stair'); return } // T lagi = ganti bentuk
         if (k === 'x') { s.toggleFocus(); return }
         if (k === 'f') { s.requestFit(); return }
         if (k === 'l') { s.toggleLock(); return }
@@ -372,13 +373,25 @@ export default function EditorPanel() {
             const rp = room.properties
             const stairs = data.rooms.features.filter((f) => f.properties.kind === 'stair' && f.properties.building === building.id && f.properties.id !== rp.id)
             const linked = (rp.links ?? []).map((id) => stairs.find((f) => f.properties.id === id)).filter((f): f is NonNullable<typeof f> => !!f)
-            const free = stairs.filter((f) => !rp.links?.includes(f.properties.id))
+            const free = stairs.filter((f) => !linkError(data.rooms.features, rp.id, f.properties.id)) // hanya pilihan yang sah
             const fname = (lv: number) => floors.find((f) => f.level === lv)?.name ?? lv
+            const paired = stairPartners(data.rooms.features, rp).length > 0
+            const spec = stairSpec(data.rooms.features, rp, room.geometry.coordinates[0])
+            const link = (id: string) => { const err = linkStairs(rp.id, id); useEditor.setState({ notice: err ?? '' }) }
             return (
               <>
                 <label className="chk"><input type="checkbox" checked={!!rp.flat} onChange={(e) => updateRoom(rp.id, { flat: e.target.checked || undefined, ...(e.target.checked ? { ramp: undefined } : {}) })} /> Bordes / flat (tanpa anak tangga, ruang istirahat)</label>
                 {!rp.flat && <label className="chk"><input type="checkbox" checked={!!rp.ramp} onChange={(e) => updateRoom(rp.id, { ramp: e.target.checked || undefined })} /> Landai (ramp), bukan anak tangga</label>}
-                {rp.toLevel !== undefined && !rp.flat && <p className="hint">{fname(level)} {rp.toLevel > level ? '↑' : '↓'} {fname(rp.toLevel)} · {rp.ramp ? 'landai' : 'tangga'}</p>}
+                {rp.toLevel !== undefined && !rp.flat && <p className="hint">{fname(rp.level)} {rp.toLevel > rp.level ? '↑' : '↓'} {fname(rp.toLevel)} · {rp.ramp ? 'landai' : 'tangga'}</p>}
+                {spec && <p className="hint">{rp.ramp ? `Naik ${spec.rise.toFixed(2)} m sepanjang ${spec.run.toFixed(1)} m (${((spec.rise / spec.run) * 100).toFixed(0)}%)` : `${spec.risers} optrede × ${(spec.riser * 100).toFixed(1)} cm · antrede ${(spec.tread * 100).toFixed(0)} cm · lajur ${spec.run.toFixed(1)} m`}{spec.warn && <><br /><b style={{ color: '#e03131' }}>⚠ {spec.warn}</b></>}</p>}
+                {!rp.flat && paired && <div className="row"><button title="Salin posisi, bentuk, dan arah dari pasangannya di lantai lain" onClick={() => {
+                  const o = stairPartners(data.rooms.features, rp)[0]
+                  setPts([[rp.id, open(o.geometry.coordinates[0])]]); updateRoom(rp.id, { axis: o.properties.axis, rev: o.properties.rev })
+                }}>≡ Samakan bentuk dengan pasangan</button></div>}
+                {!rp.flat && <div className="row">
+                  <button title="Tukar ujung bawah/atas (semua lajur tangga ini ikut)" onClick={() => flipStair(rp.id)}>⇅ Balik arah</button>
+                  <button title="Putar anak tangga 90° (lari sepanjang sisi lain)" onClick={() => updateRoom(rp.id, { axis: rp.axis ? undefined : true })}>⟲ Putar anak tangga</button>
+                </div>}
                 <h3>Terhubung ke</h3>
                 {linked.length === 0 && <p className="hint">Belum terhubung ke tangga/bordes lain.</p>}
                 {linked.map((f) => (
@@ -388,18 +401,18 @@ export default function EditorPanel() {
                   </div>
                 ))}
                 <label>Hubungkan ke…
-                  <select value="" onChange={(e) => { if (e.target.value) linkStairs(rp.id, e.target.value) }}>
-                    <option value="">(pilih tangga / bordes)</option>
+                  <select value="" disabled={!free.length} onChange={(e) => { if (e.target.value) link(e.target.value) }}>
+                    <option value="">{free.length ? '(pilih tangga / bordes)' : '(tidak ada yang cocok)'}</option>
                     {free.map((f) => <option key={f.properties.id} value={f.properties.id}>{fname(f.properties.level)} · {f.properties.name}{f.properties.flat ? ' (bordes)' : ''}</option>)}
                   </select>
                 </label>
-                {!linked.length && rp.toLevel !== undefined && <div className="row"><button title="Buat tangga di lantai tujuan yang posisinya bisa dipindah sendiri" onClick={() => { const b = pairStair(rp.id); if (b) { setLevel(rp.toLevel!); select([b]) } }}>Pisahkan posisi per lantai</button></div>}
-                <label>Menuju lantai
-                  <select value={rp.toLevel ?? ''} onChange={(e) => updateRoom(rp.id, { toLevel: e.target.value === '' ? undefined : Number(e.target.value) })}>
-                    <option value="">(tidak ada)</option>
-                    {floors.filter((f) => f.level !== level).map((f) => <option key={f.level} value={f.level}>{f.name}</option>)}
+                {!linked.length && rp.toLevel !== undefined && !rp.flat && <div className="row"><button title="Buat tangga di lantai tujuan yang posisinya bisa dipindah sendiri" onClick={() => { const b = pairStair(rp.id); if (b) { setLevel(rp.toLevel!); select([b]) } }}>Pisahkan posisi per lantai</button></div>}
+                {!rp.flat && <label>Menuju lantai
+                  <select value={rp.toLevel ?? ''} title={paired ? 'Pasangannya di lantai tujuan ikut pindah' : undefined} onChange={(e) => { if (e.target.value === '') updateRoom(rp.id, { toLevel: undefined }); else setStairTo(rp.id, Number(e.target.value)) }}>
+                    {!paired && <option value="">(tidak ada)</option>}
+                    {floors.filter((f) => f.level !== rp.level).map((f) => <option key={f.level} value={f.level}>{f.name}</option>)}
                   </select>
-                </label>
+                </label>}
               </>
             )
           })()}

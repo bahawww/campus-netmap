@@ -45,8 +45,8 @@ function StairOptions() {
   const flat = ed.stairKind === 'flat'
   return (
     <>
-      <select title="Jenis (T = ganti)" value={ed.stairKind} onChange={(e) => ed.setStairKind(e.target.value as 'tangga' | 'flat' | 'landing')}>
-        <option value="tangga">Tangga</option><option value="landing">Tangga + bordes</option><option value="flat">Bordes saja (ruang istirahat)</option>
+      <select title="Jenis (T = ganti)" value={ed.stairKind} onChange={(e) => ed.setStairKind(e.target.value as 'tangga' | 'flat' | 'landing' | 'u')}>
+        <option value="tangga">Tangga</option><option value="landing">Tangga + bordes</option><option value="u">Tangga U (putar balik, bisa menerus)</option><option value="flat">Bordes saja (ruang istirahat)</option>
       </select>
       {!flat && (
         <select title="Lantai tujuan tangga" value={ed.stairTo ?? ''} onChange={(e) => ed.setStairTo(e.target.value === '' ? null : Number(e.target.value))}>

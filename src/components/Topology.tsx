@@ -1,5 +1,5 @@
 import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { Background, BaseEdge, EdgeLabelRenderer, Handle, MiniMap, Position, ReactFlow, ReactFlowProvider, useReactFlow, type Edge, type EdgeProps, type Node, type NodeProps } from '@xyflow/react'
+import { Background, BaseEdge, EdgeLabelRenderer, Handle, MiniMap, Position, ReactFlow, ReactFlowProvider, useNodesInitialized, useReactFlow, type Edge, type EdgeProps, type Node, type NodeProps } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import type { Data } from '../dataStore'
 import { useAnalysis } from '../analysis'
@@ -122,12 +122,17 @@ const edgeTypes = { wire: WireEdge }
 // ---- fit-ke-layar sebelum kanvas ditampilkan: kanvas tersembunyi sampai kartu terukur & kamera pas, lalu memudar masuk (tanpa lompatan kamera terlihat)
 function AutoFit({ onDone }: { onDone: () => void }) {
   const rf = useReactFlow()
+  const measured = useNodesInitialized() // semua kartu sudah terukur: tidak perlu menebak dengan timer
   useEffect(() => {
-    const fit = () => rf.fitView({ padding: 0.12, maxZoom: 1.2, duration: 0 })
-    const t1 = setTimeout(fit, 80) // kartu sudah terukur
-    const t2 = setTimeout(() => { fit(); onDone() }, 220) // penyesuaian kedua untuk diagram besar, lalu tampilkan
-    return () => { clearTimeout(t1); clearTimeout(t2) }
-  }, [rf, onDone])
+    let raf2 = 0
+    const show = () => { rf.fitView({ padding: 0.12, maxZoom: 1.2, duration: 0 }); raf2 = requestAnimationFrame(onDone) }
+    // pengaman: bila ada kartu yang tak pernah terukur, kanvas tetap tampil (jangan biarkan layar putih)
+    const guard = setTimeout(show, 600)
+    if (!measured) return () => { clearTimeout(guard); cancelAnimationFrame(raf2) }
+    clearTimeout(guard)
+    const raf1 = requestAnimationFrame(show) // satu frame agar viewport terpasang
+    return () => { cancelAnimationFrame(raf1); cancelAnimationFrame(raf2) }
+  }, [measured, rf, onDone])
   return null
 }
 
@@ -254,7 +259,7 @@ function Canvas({ layout, devices, data, allLabels, showAp, query, ringHealth, r
     <div className={`tp-canvas${ready ? ' ready' : ''}`}>
       <FocusCtx.Provider value={focus}>
         <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} nodesDraggable={false} nodesConnectable={false} elementsSelectable={false}
-          minZoom={0.08} maxZoom={2} onlyRenderVisibleElements={nodes.length > 150} zoomOnDoubleClick={false}
+          minZoom={0.08} maxZoom={2} onlyRenderVisibleElements={ready && nodes.length > 150} zoomOnDoubleClick={false}
           onNodeClick={(_, n) => { if (n.type === 'device') goMap(n.id) }}
           onNodeMouseEnter={(_, n) => { if (n.type === 'device') hoverIn({ kind: 'node', id: n.id }) }} onNodeMouseLeave={hoverOut}
           onEdgeMouseEnter={(_, e) => hoverIn({ kind: 'edge', id: e.id })} onEdgeMouseLeave={hoverOut}>
