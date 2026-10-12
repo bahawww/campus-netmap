@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect, useState } from 'react'
 import { startLive } from './live'
+import { follow, useFollow, usePeers } from './collab'
 import DevicePanel from './components/DevicePanel'
 import EditorPanel from './components/EditorPanel'
 import FloorSwitcher from './components/FloorSwitcher'
@@ -44,6 +45,8 @@ export default function App() {
   const buildingId = useMapStore((s) => s.buildingId)
   const { view, setView } = useMapStore()
   const side = useSidebar()
+  const followId = useFollow((s) => s.id)
+  const followed = usePeers((s) => s.peers.find((p) => p.id === followId))
   useEffect(() => { load(); startLive() }, [load])
   useEffect(() => { if (editing && view !== 'peta') setView('peta') }, [editing, view, setView])
   if (!data) return <p style={{ padding: 16 }}>Memuat data...</p>
@@ -61,6 +64,7 @@ export default function App() {
         <MapView {...data} />
         {view === 'topologi' && !editing && <Suspense fallback={<p style={{ padding: 16 }}>Memuat diagram...</p>}><Topology data={data} /></Suspense>}
         {!editing && <div className="view-tabs"><button className={view === 'peta' ? 'on' : ''} onClick={() => setView('peta')}>Peta</button><button className={view === 'topologi' ? 'on' : ''} onClick={() => setView('topologi')}>Topologi</button></div>}
+        {followId !== null && followed && <div className="follow-bar">👁 Menonton <b style={{ color: followed.user.color }}>{followed.user.name}</b> <button onClick={() => follow(null)}>Berhenti</button></div>}
         {editing && <Toolbar />}
         {editing && <Hud />}
         {buildingId && <FloorSwitcher floors={(data.buildings.find((b) => b.id === buildingId) ?? data.buildings[0]).floors} />}

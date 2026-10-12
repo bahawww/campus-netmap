@@ -16,12 +16,12 @@ interface EditorState {
   deviceType: DeviceType // jenis perangkat yang ditaruh oleh alat 'device'
   focus: boolean // mode fokus: peta dasar diganti kanvas gambar (grid + penggaris) untuk satu gedung
   toggleFocus: () => void
-  stairKind: 'tangga' | 'flat' // tangga berundak, atau bordes/flat (ruang istirahat tanpa anak tangga)
+  stairKind: 'tangga' | 'flat' | 'landing' // tangga berundak, bordes/flat (ruang istirahat tanpa anak tangga), atau tangga + bordes sekaligus
   stairRamp: boolean // tangga baru berupa landai (ramp)
   setStairRamp: (v: boolean) => void
   stairTo: number | null // lantai tujuan tangga baru; null = otomatis (lantai atas, kalau tidak ada lantai bawah)
   setStairTo: (l: number | null) => void
-  setStairKind: (k: 'tangga' | 'flat') => void
+  setStairKind: (k: 'tangga' | 'flat' | 'landing') => void
   doorWidth: number // lebar pintu baru (m)
   setDoorWidth: (w: number) => void
   linkKind: LinkKind
@@ -75,6 +75,7 @@ interface EditorState {
   flip: (axis: 'h' | 'v') => void
   arrange: (k: Arrange) => void
   matchSize: (dim: 'w' | 'h') => void
+  mergeRooms: () => void
 }
 
 // Klik di peta sesudah drag handle jangan dianggap klik kosong (membatalkan pilihan)
@@ -413,6 +414,10 @@ export const useEditor = create<EditorState>((set, get) => {
           const want = get().stairTo
           const to = want !== null && want !== level && floors.some((f) => f.level === want) ? want : [level + 1, level - 1].find((l) => floors.some((f) => f.level === l))
           if (to === undefined && get().stairKind !== 'flat') return set({ draft: [], cursor: null, guides: [], notice: 'Tambah lantai lain dulu supaya tangga punya tujuan' })
+          if (get().stairKind === 'landing') {
+            const lid = data.addStairWithLanding(bid, level, to!, a, p, get().stairRamp)
+            return set({ draft: [], cursor: null, guides: [], tool: 'select', selectedIds: lid ? [lid] : [], notice: lid ? '' : OUT })
+          }
           const sid = get().stairKind === 'flat'
             ? data.addRooms(bid, level, [{ pts: rectRing(a, p), kind: 'stair', flat: true, name: 'Bordes' }])[0] // flat: satu ruangan, dihubungkan manual ke tangga
             : data.addStairPair(bid, level, to!, { pts: rectRing(a, p), ramp: get().stairRamp })
@@ -531,6 +536,14 @@ export const useEditor = create<EditorState>((set, get) => {
         }
       }
       useDataStore.getState().setPts(items.map((i) => [i.id, translate(i.pts, d[i.id][0], d[i.id][1])]), (p, id) => [p[0] + d[id][0], p[1] + d[id][1]])
+    },
+
+    // Gabungkan ruangan terpilih (satu lantai, harus bersentuhan/bertumpuk) jadi satu ruangan
+    mergeRooms: () => {
+      const sel = selRooms()
+      if (sel.length < 2) return set({ notice: 'Pilih minimal 2 ruangan untuk digabung' })
+      const id = useDataStore.getState().mergeRooms(sel.map((f) => f.properties.id))
+      set(id ? { selectedIds: [id], notice: '' } : { notice: 'Tidak bisa digabung: ruangan harus bersentuhan/bertumpuk dan tidak terkunci' })
     },
 
     // Samakan lebar/tinggi semua ruangan terpilih dengan yang pertama dipilih
