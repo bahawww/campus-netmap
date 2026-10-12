@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import Map, { Layer, Popup, Source, type MapLayerMouseEvent, type MapRef } from 'react-map-gl/maplibre'
+import Map, { Layer, Popup, Source, type MapLayerMouseEvent, type MapLayerTouchEvent, type MapRef } from 'react-map-gl/maplibre'
 import type { ExpressionSpecification, FilterSpecification, StyleSpecification } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { useMapStore } from '../store'
 import { useEditor, justDragged, markDragEnd, snapMove, cableSnap, gridPt, snapPoint, devicePt, doorTarget, view, usePointer, onFrame, flushFrame } from '../editorStore'
 import { useDataStore } from '../dataStore'
-import { angleDeg, bbox, close, doorSwing, mPerDeg, distM, linkPath, open, orthoPt, rectRing, sizeM, squarePt, stairSteps, type Guide, type Pt } from '../geo'
+import { angleDeg, areaM2, bbox, boxSizeM, close, doorSwing, mPerDeg, distM, linkPath, open, orthoPt, rectRing, sizeM, squarePt, stairSteps, type Guide, type Pt } from '../geo'
 import type { Building, Devices, Doors, Link, Rooms } from '../types'
 import EditorLayer from './EditorLayer'
 import Marquee from './Marquee'
@@ -71,7 +71,7 @@ export default function MapView({ buildings, rooms, devices, links, doors }: { b
   const hl = useAnalysis((s) => s.hl)
   const building = buildings.find((b) => b.id === buildingId) ?? buildings[0]
   const overview = !buildingId // ringkasan: semua gedung disorot, belum ada yang dipilih
-  const { editing, mode, tool, draft, cursor, selectedIds, guides, select: selectRooms, toggle, mapClick, setCursor, setGuides, finishPoly, linkFrom, linkClick, snapMark, fit, setSnap } = useEditor()
+  const { editing, mode, tool, draft, cursor, selectedIds, guides, select: selectRooms, toggle, mapClick, setCursor, setGuides, finishPoly, linkFrom, linkClick, snapMark, fit, setSnap, showDims } = useEditor()
   const [hover, setHover] = useState<string | null>(null)
   const [bearing, setBearing] = useState(0)
   const focus = useEditor((st) => st.focus)
@@ -187,7 +187,12 @@ export default function MapView({ buildings, rooms, devices, links, doors }: { b
       const sp = stairSpec(p, f.geometry.coordinates[0], it?.dest, !!it?.viaLanding) // jumlah anak tangga dari tinggi lantai, bukan sekadar panjang lajur
       return stairSteps(open(f.geometry.coordinates[0]), { ...p, dir, n: sp && !p.ramp ? sp.risers - 1 : undefined }).map((line) => ({ type: 'Feature' as const, properties: { building: p.building, level: p.level, dir }, geometry: { type: 'LineString' as const, coordinates: line } }))
     })]
-    const withDir = (f: Rooms['features'][number]) => (f.properties.kind === 'stair' && !f.properties.flat ? { ...f, properties: { ...f.properties, dir: dirOf(f.properties.id, f.properties.level) } } : f)
+    // label: kode + nama; dim: ukuran & luas (tampil saat mode edit dan zoom dekat)
+    const withDir = (f: Rooms['features'][number]) => {
+      const p = f.properties, r = open(f.geometry.coordinates[0]), z = boxSizeM(r)
+      const extra = { label: p.code ? `${p.code} · ${p.name}` : p.name, dim: p.kind === 'room' || p.kind === 'corridor' ? `${z.w.toFixed(1)} × ${z.h.toFixed(1)} m · ${areaM2(r).toFixed(0)} m²` : '' }
+      return { ...f, properties: { ...p, ...extra, ...(p.kind === 'stair' && !p.flat ? { dir: dirOf(p.id, p.level) } : {}) } }
+    }
     return { info, roomsData: { ...rooms, features: [...rooms.features.map(withDir), ...ghosts] } as Rooms, stepsData: { type: 'FeatureCollection', features: steps } as GeoJSON.FeatureCollection }
   }, [rooms, buildings])
   // Bayangan pembanding: lajur terpilih menampilkan segmen tangganya di lantai tujuan (ukuran & posisi asli) di belakangnya
@@ -271,8 +276,12 @@ export default function MapView({ buildings, rooms, devices, links, doors }: { b
     | { kind: 'link'; id: string; path: Pt[]; at: number; idx: number | null }
   )
   const grab = useRef<Grab | null>(null)
-  const onMouseDown = (e: MapLayerMouseEvent) => {
-    if (!editing || bmode || tool !== 'select' || e.originalEvent.button !== 0 || e.originalEvent.shiftKey) return
+  // Tekan di objek terpilih lalu seret = pindah. Mouse (tombol kiri tanpa Shift) dan satu jari di layar sentuh memakai jalur yang sama.
+  const onMouseDown = (e: MapLayerMouseEvent) => { if (e.originalEvent.button === 0 && !e.originalEvent.shiftKey) startGrab(e) }
+  const onTouchStart = (e: MapLayerTouchEvent) => { if (e.originalEvent.touches.length === 1) startGrab(e) }
+  const onTouchMove = (e: MapLayerTouchEvent) => { if (grab.current) dragGrab(e) }
+  const startGrab = (e: MapLayerMouseEvent | MapLayerTouchEvent) => {
+    if (!editing || bmode || tool !== 'select') return
     const feats = e.features ?? []
     const base = { x: e.point.x, y: e.point.y, moved: false, start: [e.lngLat.lng, e.lngLat.lat] as Pt }
     const d = feats.find((x) => isDev(x) && x.properties?.building === building.id && x.properties?.level === level)
@@ -307,7 +316,7 @@ export default function MapView({ buildings, rooms, devices, links, doors }: { b
     }
     mapRef.current?.getMap().dragPan.disable()
   }
-  const dragGrab = (e: MapLayerMouseEvent) => {
+  const dragGrab = (e: MapLayerMouseEvent | MapLayerTouchEvent) => {
     const g = grab.current!
     if (!g.moved && Math.hypot(e.point.x - g.x, e.point.y - g.y) < 4) return // masih klik biasa
     g.moved = true
@@ -354,7 +363,9 @@ export default function MapView({ buildings, rooms, devices, links, doors }: { b
       if (g.moved) { markDragEnd(); setGuides([]); setSnap('', null) }
     }
     window.addEventListener('mouseup', up)
-    return () => window.removeEventListener('mouseup', up)
+    window.addEventListener('touchend', up)
+    window.addEventListener('touchcancel', up)
+    return () => { window.removeEventListener('mouseup', up); window.removeEventListener('touchend', up); window.removeEventListener('touchcancel', up) }
   }, [setGuides, setSnap])
 
   const lastPresence = useRef(0)
@@ -474,6 +485,8 @@ export default function MapView({ buildings, rooms, devices, links, doors }: { b
       dragRotate={!focusOn}
       onClick={onClick}
       onMouseDown={onMouseDown}
+      onTouchStart={onTouchStart}
+      onTouchMove={onTouchMove}
       onMouseMove={onMouseMove}
       onMove={(e) => {
         view.center = [e.viewState.longitude, e.viewState.latitude]
@@ -530,7 +543,7 @@ export default function MapView({ buildings, rooms, devices, links, doors }: { b
         <Layer id="rooms-hover" type="line" minzoom={FLOOR_ZOOM} filter={ids(hover ? [hover] : [])} paint={{ 'line-color': '#e8590c', 'line-width': 2, 'line-opacity': 0.7 }} />
         <Layer id="rooms-sel" type="line" minzoom={FLOOR_ZOOM} filter={ids(editing ? selectedIds : [])} paint={{ 'line-color': '#e8590c', 'line-width': 3 }} />
         <Layer id="rooms-label" type="symbol" minzoom={FLOOR_ZOOM} filter={['all', here, ['match', ['get', 'kind'], ['room', 'stair'], true, false]]}
-          layout={{ 'text-field': ['get', 'name'], 'text-size': 11, 'text-font': ['Noto Sans Bold'], visibility: showLabels ? 'visible' : 'none' }} paint={{ 'text-color': '#0b4a8f' }} />
+          layout={{ 'text-field': editing && showDims ? ['step', ['zoom'], ['get', 'label'], 19.5, ['format', ['get', 'label'], {}, '\n', {}, ['get', 'dim'], { 'font-scale': 0.8 }]] : ['get', 'label'], 'text-size': 11, 'text-font': ['Noto Sans Bold'], visibility: showLabels ? 'visible' : 'none' }} paint={{ 'text-color': '#0b4a8f' }} />
       </Source>
 
       <Source id="stair-shadow-top" type="geojson" data={shadowData}>

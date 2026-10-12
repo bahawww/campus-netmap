@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useMapStore } from '../store'
 import { useDataStore } from '../dataStore'
 import { follow, me, redo, setMyName, setPresence, undo, undoAll, useFollow, useMe, usePeers, useSync, useUndo } from '../collab'
@@ -8,6 +8,8 @@ import HistoryPanel from './HistoryPanel'
 import Leaderboard from './Leaderboard' // TEMPORARY
 import { linkMeta, linkScope } from '../links'
 import { joinOrder, stairIndex, stairInfo, stairSpec } from '../stairs'
+import { findIssues, isIPv4, isMac } from '../checks'
+import { FLOOR_H } from '../links'
 import PortGrid from './PortGrid'
 import StatusSwitch from './StatusSwitch'
 import { center, distM, mPerDeg, open, resizeToM, sizeM, translate, type Pt } from '../geo'
@@ -60,13 +62,12 @@ function NumField({ label, value, digits = 2, step, min, onCommit }: { label: st
       onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.currentTarget.value = txt; e.currentTarget.blur() } }} /></label>
   )
 }
-const GRIDS = [0, 0.5, 1, 2, 5]
 const LINKS: { id: LinkKind; label: string }[] = [{ id: 'utp', label: 'UTP' }, { id: 'fiber', label: 'Fiber' }, { id: 'wireless', label: 'Wireless' }]
 
 
 export default function EditorPanel() {
   const { buildingId, level, setLevel, setBuilding } = useMapStore()
-  const { data, renameBuilding, removeBuilding, addFloor, renameFloor, removeFloor, updateRoom, setPts, updateDevice, updateLink, addLink, straightenLink, routeLinks, importAll, updateBuilding, updateFloor, mergeFloors, mergeBuildings, removeHole, setDoorWidth, updateDoor, joinStairs, detachStair, setStairTo, flipStair } = useDataStore()
+  const { data, renameBuilding, removeBuilding, addFloor, renameFloor, removeFloor, updateRoom, setPts, updateDevice, updateLink, addLink, straightenLink, routeLinks, importAll, updateBuilding, updateFloor, swapFloors, mergeFloors, mergeBuildings, removeHole, setDoorWidth, updateDoor, joinStairs, detachStair, setStairTo, flipStair } = useDataStore()
   const ed = useEditor()
   const { tool, setTool, selectedIds, select, setEditing, draft } = ed
   const past = useUndo((s) => s.canUndo)
@@ -82,10 +83,20 @@ export default function EditorPanel() {
   const [mergeMsg, setMergeMsg] = useState('')
   const [copyFloor, setCopyFloor] = useState(false)
   const [mergeMode, setMergeMode] = useState(false) // daftar lantai menampilkan kotak centang untuk digabung
-  const [tab, setTab] = useState<'struktur' | 'gambar' | 'daftar'>('struktur')
+  const [tab, setTab] = useState<'struktur' | 'alat' | 'daftar' | 'periksa'>('struktur')
+  const [query, setQuery] = useState('') // pencarian di tab Cari & daftar
+  const [insertAt, setInsertAt] = useState<'top' | 'below'>('top') // lantai baru: paling atas / di bawah lantai aktif
   const { showLinks, showLabels, toggleView } = useMapStore()
 
-  useEffect(() => select([]), [level, buildingId, select])
+  // Pindah gedung/lantai: buang pilihan yang tidak ada di lantai baru (pilihan yang dibuat bersamaan dengan pindah lantai tetap)
+  useEffect(() => {
+    const d = useDataStore.getState().data, ids = useEditor.getState().selectedIds
+    if (!d || !ids.length) return
+    const here = (f: { properties: { id: string; building: string; level: number } }) => ids.includes(f.properties.id) && f.properties.building === buildingId && f.properties.level === level
+    const keep = [...d.rooms.features.filter(here), ...d.devices.features.filter(here), ...d.doors.features.filter(here)].map((f) => f.properties.id)
+    if (keep.length !== ids.length) select(keep)
+  }, [level, buildingId, select])
+  const issues = useMemo(() => (data ? findIssues(data) : []), [data])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -186,6 +197,14 @@ export default function EditorPanel() {
   const size = pts && sizeM(pts)
   const c = pts && center(pts)
 
+  // Buka objek di gedung/lantainya, pilih, dan arahkan kamera ke sana
+  const goTo = (bid: string, lv: number, ids: string[]) => {
+    if (bid !== building.id) setBuilding(bid)
+    setLevel(lv)
+    setTool('select')
+    select(ids)
+    ed.requestFit()
+  }
   const rulerM = tool === 'ruler' && draft.length ? (draft.length >= 2 ? distM(draft[0], draft[1]) : ed.cursor ? distM(draft[0], ed.cursor) : 0) : 0
   const bsize = sizeM(building.outline as Pt[])
   const bmode = ed.mode === 'building'
@@ -275,13 +294,47 @@ export default function EditorPanel() {
       {ed.notice && <p className="err">{ed.notice}</p>}
       {ed.mode !== 'building' && (<>
       {!selectedIds.length && !draft.length && <p className="hint empty">Klik ruangan, tangga, pintu, kabel, atau perangkat di peta untuk mengubahnya. Gambar baru lewat toolbar di atas peta (B kotak, P poligon, T tangga · ? = bantuan).</p>}
-      {selectedIds.length > 1 && (
+      {selectedIds.length > 1 && (() => {
+        const nDev = selectedIds.filter((id) => devs.some((f) => f.properties.id === id)).length
+        const plain = sel.filter((r) => r.properties.kind !== 'stair')
+        const allLocked = sel.length > 0 && sel.every((r) => r.properties.locked)
+        return (
         <div className="inspector">
-          <h2>{selectedIds.length} item terpilih</h2>
-          {sel.length > 1 && <label className="chk">Warna semua ruangan terpilih <ColorPick value={undefined} fallback={DEF.room} onChange={(c) => sel.forEach((r) => updateRoom(r.properties.id, { color: c }))} /></label>}
-          <button className="danger" onClick={ed.deleteSelected}>Hapus semua terpilih</button>
+          <h2>{selectedIds.length} item terpilih <small className="inline">{[sel.length && `${sel.length} ruangan`, nDev && `${nDev} perangkat`].filter(Boolean).join(' · ')}</small></h2>
+          {sel.length > 1 && <>
+            <h3>Rata & sebar</h3>
+            <div className="row tools">{ARRANGE.map(([k, ic, t]) => <button key={k} title={t} disabled={k.startsWith('dist') && sel.length < 3} onClick={() => ed.arrange(k)}>{ic}</button>)}</div>
+            <div className="row tools">
+              <button title="Lebar semua = lebar ruangan pertama yang dipilih" onClick={() => ed.matchSize('w')}>Samakan lebar</button>
+              <button title="Panjang semua = panjang ruangan pertama yang dipilih" onClick={() => ed.matchSize('h')}>Samakan panjang</button>
+            </div>
+            <div className="row tools"><button title="Gabungkan ruangan terpilih jadi satu (Ctrl+J). Harus satu lantai dan bersentuhan/bertumpuk" onClick={ed.mergeRooms}>⊕ Gabungkan ruangan · Ctrl+J</button></div>
+          </>}
+          {sel.length > 0 && <>
+            <h3>Putar & balik</h3>
+            <div className="row tools">
+              <button title="Putar −90° (Shift+R)" onClick={() => ed.rotate(-90)}>↺ 90°</button>
+              <button title="Putar +90° (R)" onClick={() => ed.rotate(90)}>↻ 90°</button>
+              <button title="Putar −15° ( , )" onClick={() => ed.rotate(-15)}>↺ 15°</button>
+              <button title="Putar +15° ( . )" onClick={() => ed.rotate(15)}>↻ 15°</button>
+              <button title="Balik horizontal" onClick={() => ed.flip('h')}>⇋</button>
+              <button title="Balik vertikal" onClick={() => ed.flip('v')}>⇅</button>
+            </div>
+            <h3>Ubah semua ruangan terpilih</h3>
+            <label className="chk">Warna <ColorPick value={undefined} fallback={DEF.room} onChange={(c) => sel.forEach((r) => updateRoom(r.properties.id, { color: c }))} /></label>
+            {plain.length > 0 && <div className="seg wide" role="group" aria-label="Jenis semua ruangan terpilih (tangga tidak ikut)">
+              {KINDS.filter(([k]) => k !== 'stair').map(([k, ic, t]) => <button key={k} className={plain.every((r) => r.properties.kind === k) ? 'on' : ''} onClick={() => plain.forEach((r) => updateRoom(r.properties.id, { kind: k }))}>{ic} {t}</button>)}
+            </div>}
+            <label className="chk"><input type="checkbox" checked={allLocked} onChange={ed.toggleLock} /> Kunci semua · L</label>
+          </>}
+          <div className="row tools">
+            <button title="Ctrl+C" onClick={ed.copy}>Salin</button>
+            <button title="Ctrl+D" disabled={!sel.length && !nDev} onClick={ed.duplicate}>Duplikat</button>
+          </div>
+          <button className="danger" title="Delete" onClick={ed.deleteSelected}>Hapus semua terpilih</button>
         </div>
-      )}
+        )
+      })()}
       {link && (
         <div className="inspector">
           <h2>Kabel terpilih</h2>
@@ -304,13 +357,13 @@ export default function EditorPanel() {
             <button title="Tempelkan semua titik belok yang dekat (<1 m) ke tembok ruangan terdekat" onClick={() => { const m = mPerDeg(link.via?.[0]?.[1] ?? -7); updateLink(link.id, { via: link.via?.map((p) => wallSnap(p, 1 / m.x)?.pt ?? p), route: 'straight' }) }}>Tempel ke tembok</button>
             <button title="Titik belok yang nyaris lurus diluruskan ke horizontal/vertikal" onClick={() => straightenLink(link.id)}>Rapikan miring</button>
           </div>
-          <button className="danger" onClick={ed.deleteSelected}>Hapus kabel</button>
+          <button className="danger" title="Delete" onClick={ed.deleteSelected}>Hapus kabel</button>
         </div>
       )}
       {door && (
         <div className="inspector">
           <h2>Pintu terpilih</h2>
-          <label>Lebar (m) <input type="number" step="0.1" min="0.4" key={door.properties.width} defaultValue={door.properties.width} onBlur={(e) => setDoorWidth(door.properties.id, Number(e.target.value))} /></label>
+          <NumField label="Lebar (m)" value={door.properties.width} digits={2} step="0.1" min="0.4" onCommit={(v) => { if (v >= 0.4) setDoorWidth(door.properties.id, v) }} />
           <label className="chk"><input type="checkbox" checked={!!door.properties.open} onChange={(e) => updateDoor(door.properties.id, { open: e.target.checked })} /> Tampilkan terbuka</label>
           {door.properties.open && (
             <>
@@ -319,12 +372,12 @@ export default function EditorPanel() {
             </>
           )}
           <p className="hint">Seret tanda oranye di peta untuk menggeser di sepanjang sisi ruangan.</p>
-          <button className="danger" onClick={ed.deleteSelected}>Hapus pintu</button>
+          <button className="danger" title="Delete" onClick={ed.deleteSelected}>Hapus pintu</button>
         </div>
       )}
       {dev && (
         <div className="inspector">
-          <h2>Perangkat terpilih ({dev.properties.id})</h2>
+          <h2>{DEVICES.find((d) => d.id === dev.properties.type)?.label ?? 'Perangkat'} terpilih <small className="inline">· {dev.properties.room || 'di luar ruangan'}</small></h2>
           <label>Nama <input value={dev.properties.name} onChange={(e) => updateDevice(dev.properties.id, { name: e.target.value })} /></label>
           <div className="grid2">
             <label>Jenis
@@ -334,47 +387,69 @@ export default function EditorPanel() {
             </label>
             <div>Status (simulasi)<br /><StatusSwitch dev={dev.properties} /></div>
           </div>
-          <label>Preset model
-            <select value="" onChange={(e) => { const pr = PRESETS[Number(e.target.value)]; if (pr) updateDevice(dev.properties.id, { type: pr.type, model: pr.model, ports: pr.ports, notes: pr.notes }) }}>
-              <option value="">pilih untuk mengisi otomatis...</option>
-              {PRESETS.map((pr, i) => <option key={pr.label} value={i}>{pr.label}</option>)}
-            </select>
-          </label>
-          <label>Model <input value={dev.properties.model ?? ''} onChange={(e) => updateDevice(dev.properties.id, { model: e.target.value })} /></label>
-          <div className="grid2">
-            <label>MAC <input value={dev.properties.mac ?? ''} placeholder="AA:BB:CC:DD:EE:FF" onChange={(e) => updateDevice(dev.properties.id, { mac: e.target.value })} /></label>
-            <label>Jumlah port <input type="number" min="0" value={dev.properties.ports ?? ''} onChange={(e) => updateDevice(dev.properties.id, { ports: e.target.value === '' ? undefined : Number(e.target.value) })} /></label>
-          </div>
-          {dev.properties.ports !== undefined && (() => {
-            const used = data.links.filter((l) => l.a === dev.properties.id || l.b === dev.properties.id).length
-            return <p className={used > dev.properties.ports ? 'err' : 'hint'}>Port terpakai: {used} / {dev.properties.ports}{used > dev.properties.ports ? ' (kelebihan!)' : ''}</p>
-          })()}
-          <PortGrid dev={dev.properties} links={data.links} names={Object.fromEntries(data.devices.features.map((f) => [f.properties.id, f.properties.name]))} editable />
-          {dev.properties.type === 'ap' && <label>Daya pancar (dBm) <input type="number" min="0" max="36" placeholder="20" value={dev.properties.txPower ?? ''} onChange={(e) => updateDevice(dev.properties.id, { txPower: e.target.value === '' ? undefined : Number(e.target.value) })} /></label>}
-          <label>Catatan <input value={dev.properties.notes ?? ''} onChange={(e) => updateDevice(dev.properties.id, { notes: e.target.value })} /></label>
-          <label>IP <input value={dev.properties.ip} onChange={(e) => updateDevice(dev.properties.id, { ip: e.target.value })} /></label>
-          <label>Ruang (otomatis dari posisi) <input value={dev.properties.room} onChange={(e) => updateDevice(dev.properties.id, { room: e.target.value })} /></label>
-          {data.links.filter((l) => l.a === dev.properties.id || l.b === dev.properties.id).map((l) => (
-            <p key={l.id} className="hint">{l.kind}: {devName(l.a === dev.properties.id ? l.b : l.a)}{(l.a === dev.properties.id ? l.portA : l.portB) ? ` (${l.a === dev.properties.id ? l.portA : l.portB})` : ''} <button onClick={() => select([l.id])}>pilih</button></p>
-          ))}
           {(() => {
-            const linked = new Set(data.links.flatMap((l) => (l.a === dev.properties.id ? [l.b] : l.b === dev.properties.id ? [l.a] : [])))
+            const ip = dev.properties.ip?.trim() ?? '', mac = dev.properties.mac?.trim() ?? ''
+            const dup = ip ? data.devices.features.filter((f) => f.properties.id !== dev.properties.id && f.properties.ip?.trim() === ip) : []
+            return <>
+              <h3>Jaringan</h3>
+              <label>IP <input value={dev.properties.ip} placeholder="192.168.1.10" style={ip && !isIPv4(ip) || dup.length ? { borderColor: '#e03131' } : undefined} onChange={(e) => updateDevice(dev.properties.id, { ip: e.target.value })} /></label>
+              {ip && !isIPv4(ip) && <p className="err">Format IP tidak valid (contoh: 192.168.1.10)</p>}
+              {dup.length > 0 && <p className="err">IP sama dengan {dup.map((f) => f.properties.name).join(', ')}</p>}
+              <label>MAC <input value={dev.properties.mac ?? ''} placeholder="AA:BB:CC:DD:EE:FF" style={mac && !isMac(mac) ? { borderColor: '#e03131' } : undefined} onChange={(e) => updateDevice(dev.properties.id, { mac: e.target.value })} /></label>
+              {mac && !isMac(mac) && <p className="err">Format MAC: 6 pasang heksa, mis. AA:BB:CC:DD:EE:FF</p>}
+              {dev.properties.type === 'ap' && <label>Daya pancar (dBm) <input type="number" min="0" max="36" placeholder="20" value={dev.properties.txPower ?? ''} onChange={(e) => updateDevice(dev.properties.id, { txPower: e.target.value === '' ? undefined : Number(e.target.value) })} /></label>}
+            </>
+          })()}
+          <details>
+            <summary>Model & catatan{dev.properties.model ? ` · ${dev.properties.model}` : ''}</summary>
+            <label>Preset model
+              <select value="" onChange={(e) => { const pr = PRESETS[Number(e.target.value)]; if (pr) updateDevice(dev.properties.id, { type: pr.type, model: pr.model, ports: pr.ports, notes: pr.notes }) }}>
+                <option value="">pilih untuk mengisi otomatis...</option>
+                {PRESETS.map((pr, i) => <option key={pr.label} value={i}>{pr.label}</option>)}
+              </select>
+            </label>
+            <label>Model <input value={dev.properties.model ?? ''} onChange={(e) => updateDevice(dev.properties.id, { model: e.target.value })} /></label>
+            <label>Catatan <input value={dev.properties.notes ?? ''} onChange={(e) => updateDevice(dev.properties.id, { notes: e.target.value })} /></label>
+            <label>Ruang (otomatis dari posisi) <input value={dev.properties.room} onChange={(e) => updateDevice(dev.properties.id, { room: e.target.value })} /></label>
+          </details>
+          {(() => {
+            const mine = data.links.filter((l) => l.a === dev.properties.id || l.b === dev.properties.id)
+            const used = mine.length, over = dev.properties.ports !== undefined && used > dev.properties.ports
+            return (
+              <details open={over}>
+                <summary>Port{dev.properties.ports !== undefined ? ` · ${used}/${dev.properties.ports} terpakai` : ''}{over ? ' ⚠' : ''}</summary>
+                <label>Jumlah port <input type="number" min="0" value={dev.properties.ports ?? ''} onChange={(e) => updateDevice(dev.properties.id, { ports: e.target.value === '' ? undefined : Number(e.target.value) })} /></label>
+                {dev.properties.ports !== undefined && <p className={over ? 'err' : 'hint'}>Port terpakai: {used} / {dev.properties.ports}{over ? ' (kelebihan!)' : ''}</p>}
+                <PortGrid dev={dev.properties} links={data.links} names={Object.fromEntries(data.devices.features.map((f) => [f.properties.id, f.properties.name]))} editable />
+              </details>
+            )
+          })()}
+          {(() => {
+            const mine = data.links.filter((l) => l.a === dev.properties.id || l.b === dev.properties.id)
+            const linked = new Set(mine.flatMap((l) => (l.a === dev.properties.id ? [l.b] : [l.a])))
             const others = data.devices.features.filter((f) => f.properties.id !== dev.properties.id && !linked.has(f.properties.id))
             const groups = new Map<string, typeof others>()
             others.forEach((f) => groups.set(floorLabel(f), [...(groups.get(floorLabel(f)) ?? []), f]))
             return (
-              <label>Sambung kabel ke perangkat (lantai / gedung lain)
-                <div className="row">
-                  <select value={ed.linkKind} onChange={(e) => ed.setLinkKind(e.target.value as LinkKind)}>{LINKS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}</select>
-                  <select value="" onChange={(e) => { if (!e.target.value) return; const lid = addLink(dev.properties.id, e.target.value, ed.linkKind); if (lid) select([lid]) }}>
-                    <option value="">(pilih tujuan)</option>
-                    {[...groups].map(([g, fs]) => <optgroup key={g} label={g}>{fs.map((f) => <option key={f.properties.id} value={f.properties.id}>{f.properties.name}</option>)}</optgroup>)}
-                  </select>
-                </div>
-              </label>
+              <details>
+                <summary>Kabel · {mine.length} tersambung</summary>
+                {mine.map((l) => (
+                  <p key={l.id} className="hint">{l.kind}: {devName(l.a === dev.properties.id ? l.b : l.a)}{(l.a === dev.properties.id ? l.portA : l.portB) ? ` (${l.a === dev.properties.id ? l.portA : l.portB})` : ''} <button onClick={() => select([l.id])}>pilih</button></p>
+                ))}
+                <label>Sambung kabel ke perangkat (lantai / gedung lain)
+                  <div className="row">
+                    <select value={ed.linkKind} onChange={(e) => ed.setLinkKind(e.target.value as LinkKind)}>{LINKS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}</select>
+                    <select value="" onChange={(e) => { if (!e.target.value) return; const lid = addLink(dev.properties.id, e.target.value, ed.linkKind); if (lid) select([lid]) }}>
+                      <option value="">(pilih tujuan)</option>
+                      {[...groups].map(([g, fs]) => <optgroup key={g} label={g}>{fs.map((f) => <option key={f.properties.id} value={f.properties.id}>{f.properties.name}</option>)}</optgroup>)}
+                    </select>
+                  </div>
+                </label>
+                <p className="hint">Di lantai yang sama: alat Kabel (K) di toolbar, klik perangkat asal lalu tujuan.</p>
+              </details>
             )
           })()}
-          <button className="danger" onClick={ed.deleteSelected}>Hapus perangkat</button>
+          <button className="danger" title="Delete" onClick={ed.deleteSelected}>Hapus perangkat</button>
         </div>
       )}
       {room && pts && size && c && (() => {
@@ -435,7 +510,7 @@ export default function EditorPanel() {
                   <p className="hint">Urut dari bawah ke atas. Klik untuk membuka segmen di lantainya.</p>
                   {segs.map((f) => (
                     <div className="row" key={f.properties.id}>
-                      <button className={f.properties.id === rp.id ? 'on' : ''} title="Buka segmen ini" onClick={() => { setLevel(f.properties.level); select([f.properties.id]) }}>{f.properties.flat ? '▭' : '☰'} {fname(f.properties.level)} · {f.properties.name || '(tanpa nama)'}</button>
+                      <button className={f.properties.id === rp.id ? 'on' : ''} title="Buka segmen ini" onClick={() => goTo(f.properties.building, f.properties.level, [f.properties.id])}>{f.properties.flat ? '▭' : '☰'} {fname(f.properties.level)} · {f.properties.name || '(tanpa nama)'}</button>
                       {segs.length > 1 && <button title="Lepas dari tangga ini (jadi tangga sendiri)" onClick={() => detachStair(f.properties.id)}>✕</button>}
                     </div>
                   ))}
@@ -449,6 +524,15 @@ export default function EditorPanel() {
               </div>
             )
           })()}
+          {(rp.kind === 'room' || rp.kind === 'corridor') && <>
+            <h3>Info ruangan</h3>
+            <div className="grid2">
+              <label>Kode / nomor <input value={rp.code ?? ''} placeholder="mis. B.201" onChange={(e) => updateRoom(rp.id, { code: e.target.value || undefined })} /></label>
+              <label>Kapasitas (orang) <input type="number" min="0" value={rp.capacity ?? ''} onChange={(e) => updateRoom(rp.id, { capacity: e.target.value === '' ? undefined : Number(e.target.value) })} /></label>
+            </div>
+            <label>Fungsi <input list="room-uses" value={rp.use ?? ''} placeholder="pilih atau ketik" onChange={(e) => updateRoom(rp.id, { use: e.target.value || undefined })} /></label>
+            <datalist id="room-uses">{['Kelas', 'Laboratorium', 'Kantor', 'Ruang dosen', 'Ruang server', 'Ruang rapat', 'Aula', 'Perpustakaan', 'Gudang', 'Toilet', 'Mushola', 'Kantin'].map((u) => <option key={u} value={u} />)}</datalist>
+          </>}
           <h3>Ukuran</h3>
           <div className="grid2">
             <NumField label="Lebar (m)" value={size.w} step="0.5" min="0.5" onCommit={(v) => { if (v > 0) setPts([[rp.id, resizeToM(pts, v, size.h)]]) }} />
@@ -476,7 +560,7 @@ export default function EditorPanel() {
             </div>
           </details>
           <label className="chk"><input type="checkbox" checked={!!rp.locked} onChange={ed.toggleLock} /> Kunci (tidak bisa digeser/diubah/dihapus) · L</label>
-          <button className="danger" disabled={rp.locked} title={rp.locked ? 'Buka kunci dulu' : isStair && !rp.flat && segs.length > 1 ? 'Semua segmen tangga ini di semua lantai ikut terhapus (Ctrl+Z untuk batal)' : undefined} onClick={ed.deleteSelected}>
+          <button className="danger" disabled={rp.locked} title={rp.locked ? 'Buka kunci dulu (L)' : isStair && !rp.flat && segs.length > 1 ? 'Delete · semua segmen tangga ini di semua lantai ikut terhapus (Ctrl+Z untuk batal)' : 'Delete'} onClick={ed.deleteSelected}>
             {isStair && !rp.flat && segs.length > 1 ? `Hapus tangga (${segs.length} segmen, semua lantai)` : `Hapus ${kindLabel.toLowerCase()}`}
           </button>
         </div>
@@ -492,7 +576,7 @@ export default function EditorPanel() {
       ) : (
         <>
           <div className="tabs">
-            {([['struktur', 'Gedung & lantai'], ['gambar', 'Gambar'], ['daftar', 'Daftar']] as const).map(([id, label]) => <button key={id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>{label}</button>)}
+            {([['struktur', 'Gedung & lantai'], ['alat', 'Alat'], ['daftar', 'Cari'], ['periksa', `Periksa${issues.length ? ` (${issues.length})` : ''}`]] as const).map(([id, label]) => <button key={id} className={`${tab === id ? 'on' : ''}${id === 'periksa' && issues.some((x) => x.sev === 'err') ? ' alert' : ''}`} onClick={() => setTab(id)}>{label}</button>)}
           </div>
           {tab === 'struktur' && <>
             {bsec}
@@ -508,6 +592,8 @@ export default function EditorPanel() {
               <input value={f.name} onClick={(e) => e.stopPropagation()} onChange={(e) => renameFloor(building.id, f.level, e.target.value)} />
               <small className="inline" title={`${nr} ruangan, ${nd} perangkat`}>{nr} r · {nd} p</small>
               <ColorPick value={f.color} fallback={DEF.floor} onChange={(c) => updateFloor(building.id, f.level, { color: c })} />
+              <button title="Naikkan urutan (tukar dengan lantai di atasnya)" disabled={f.level === floors.length - 1} onClick={(e) => { e.stopPropagation(); swapFloors(building.id, f.level, f.level + 1); if (level === f.level) setLevel(f.level + 1); else if (level === f.level + 1) setLevel(f.level) }}>▲</button>
+              <button title="Turunkan urutan (tukar dengan lantai di bawahnya)" disabled={f.level === 0} onClick={(e) => { e.stopPropagation(); swapFloors(building.id, f.level, f.level - 1); if (level === f.level) setLevel(f.level - 1); else if (level === f.level - 1) setLevel(f.level) }}>▼</button>
               <button title={floors.length < 2 ? 'Lantai terakhir tidak bisa dihapus' : `Hapus ${f.name}`} disabled={floors.length < 2} onClick={(e) => {
                 e.stopPropagation()
                 if (confirm(`Hapus "${f.name}" beserta ${nr} ruangan dan ${nd} perangkatnya?`)) {
@@ -534,72 +620,90 @@ export default function EditorPanel() {
           </div>
         </>
       })() : <div className="row tools"><button onClick={() => setMergeMode(true)}>⊕ Gabung lantai…</button></div>)}
-      <form className="row" onSubmit={(e) => { e.preventDefault(); setLevel(addFloor(building.id, newFloor.trim() || `Lantai ${floors.length + 1}`, copyFloor ? level : undefined)); setNewFloor('') }}>
-        <input placeholder={`Lantai ${floors.length + 1}`} value={newFloor} onChange={(e) => setNewFloor(e.target.value)} />
-        <button>+ Tambah lantai</button>
-      </form>
+      {(() => {
+        const act = floors.find((f) => f.level === level)
+        return <>
+          <div className="grid2">
+            <NumField label={`Tinggi ${act?.name ?? 'lantai'} (m)`} value={act?.height ?? FLOOR_H} digits={2} step="0.1" min="2" onCommit={(v) => { if (v >= 2 && v <= 20) updateFloor(building.id, level, { height: v === FLOOR_H ? undefined : v }) }} />
+            <p className="hint" style={{ alignSelf: 'end' }}>Lantai ke lantai. Dipakai untuk panjang kabel antar lantai dan jumlah anak tangga.</p>
+          </div>
+          <form className="row" onSubmit={(e) => { e.preventDefault(); setLevel(addFloor(building.id, newFloor.trim() || `Lantai ${floors.length + 1}`, copyFloor ? level : undefined, insertAt === 'below' ? level : undefined)); setNewFloor('') }}>
+            <input placeholder={`Lantai ${floors.length + 1}`} value={newFloor} onChange={(e) => setNewFloor(e.target.value)} />
+            <select value={insertAt} title="Posisi lantai baru" style={{ flex: 'none', width: 'auto' }} onChange={(e) => setInsertAt(e.target.value as 'top' | 'below')}>
+              <option value="top">paling atas</option>
+              <option value="below">di bawah {act?.name ?? 'lantai aktif'}</option>
+            </select>
+            <button>+ Tambah</button>
+          </form>
+          {insertAt === 'below' && level === 0 && <p className="hint">Lantai baru jadi lantai paling bawah (mis. basement); lantai lain naik satu urutan.</p>}
+        </>
+      })()}
       <label className="chk"><input type="checkbox" checked={copyFloor} onChange={(e) => setCopyFloor(e.target.checked)} /> Salin denah dari {floors.find((f) => f.level === level)?.name ?? 'lantai aktif'}</label>
 
 
           </>}
-          {tab === 'gambar' && <>
-      <h2>Alat aktif</h2>
+          {tab === 'alat' && <>
+      <h2>Alat aktif: {TOOLS.find((t) => t.id === tool)?.label ?? tool}</h2>
       <p className="hint">{TOOLS.find((t) => t.id === tool)?.hint}</p>
-      <label className="chk">Lebar pintu baru (m) <input type="number" step="0.1" min="0.4" style={{ width: 70 }} value={ed.doorWidth} onChange={(e) => ed.setDoorWidth(Number(e.target.value) || 0.9)} /></label>
       {tool === 'poly' && <div className="row"><button disabled={draft.length < 3} onClick={ed.finishPoly}>Selesai ({draft.length} titik)</button><button onClick={ed.cancelDraft}>Batal</button></div>}
-      <div className="row tools">
-        <button className={tool === 'ruler' ? 'on' : ''} onClick={() => setTool('ruler')}>Penggaris</button>
-        <label className="chk"><input type="checkbox" checked={showLinks} onChange={() => toggleView('showLinks')} /> Kabel</label>
-        <label className="chk"><input type="checkbox" checked={showLabels} onChange={() => toggleView('showLabels')} /> Label</label>
-      </div>
       {tool === 'ruler' && <p className="hint">Klik dua titik untuk mengukur (snap ke dinding/ruangan). Jarak: <b>{rulerM.toFixed(2)} m</b></p>}
-      <label className="chk">Grid snap{' '}
-        <select value={ed.grid} onChange={(e) => ed.setGrid(Number(e.target.value))}>
-          {GRIDS.map((g) => <option key={g} value={g}>{g ? `${g} m` : 'mati'}</option>)}
-        </select>
-      </label>
-
-      <h2>Perangkat</h2>
-      <div className="row tools">
-        {DEVICES.map((d) => <button key={d.id} className={tool === 'device' && ed.deviceType === d.id ? 'on' : ''} onClick={() => setTool('device', d.id)}>{d.label}</button>)}
-      </div>
-      <div className="row tools">
-        <button className={tool === 'link' ? 'on' : ''} onClick={() => setTool('link')}>Kabel</button>
+      {tool === 'link' && <p className="hint">{ed.linkFrom ? `Dari ${devName(ed.linkFrom)}: klik perangkat tujuan (klik lagi perangkat yang sama = batal).` : 'Klik perangkat asal, lalu perangkat tujuan. Klik kabel di alat Pilih untuk mengubah atau menghapus.'}</p>}
+      {tool === 'device' && <p className="hint">Klik peta untuk menaruh {ed.deviceType}. Esc = selesai. Seret perangkat terpilih untuk memindah.</p>}
+      <p className="hint">Alat gambar, perangkat, snap, grid, dan mode fokus ada di toolbar di atas peta. Tekan ? untuk daftar pintasan.</p>
+      <h2>Opsi alat</h2>
+      <label className="chk">Lebar pintu baru (m) <input type="number" step="0.1" min="0.4" style={{ width: 70 }} value={ed.doorWidth} onChange={(e) => ed.setDoorWidth(Number(e.target.value) || 0.9)} /></label>
+      <label className="chk">Jenis kabel baru
         <select value={ed.linkKind} onChange={(e) => ed.setLinkKind(e.target.value as LinkKind)}>
           {LINKS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
         </select>
+      </label>
+      <h2>Tampilan</h2>
+      <div className="row tools">
+        <label className="chk"><input type="checkbox" checked={showLinks} onChange={() => toggleView('showLinks')} /> Kabel</label>
+        <label className="chk"><input type="checkbox" checked={showLabels} onChange={() => toggleView('showLabels')} /> Label</label>
+        <label className="chk" title="Ukuran & luas di bawah nama ruangan saat zoom dekat"><input type="checkbox" checked={ed.showDims} onChange={ed.toggleDims} /> Ukuran ruangan</label>
       </div>
-      {tool === 'link' && <p className="hint">{ed.linkFrom ? `Dari ${devName(ed.linkFrom)}: klik perangkat tujuan (klik lagi perangkat yang sama = batal).` : 'Klik perangkat asal, lalu perangkat tujuan. Klik kabel di alat Pilih untuk mengubah atau menghapus.'}</p>}
-      {tool === 'device' && <p className="hint">Klik peta untuk menaruh {ed.deviceType}. Esc = selesai. Seret perangkat terpilih untuk memindah.</p>}
+      <h2>Salin & tempel</h2>
       <div className="row tools">
         <button disabled={!sel.length && !dev} title="Ctrl+C" onClick={ed.copy}>Salin</button>
-        <button disabled={!clip} title="Ctrl+V: tempel di gedung + lantai aktif" onClick={ed.paste}>Tempel</button>
+        <button disabled={!clip} title="Ctrl+V: tempel di gedung + lantai aktif" onClick={ed.paste}>Tempel{clip ? ` (${clip})` : ''}</button>
         <button disabled={!sel.length} title="Ctrl+D" onClick={ed.duplicate}>Duplikat</button>
       </div>
-
-      {sel.length > 0 && (
-        <>
-          <div className="row tools">
-            <button title="Putar -90° (Shift+R)" onClick={() => ed.rotate(-90)}>↺ 90°</button>
-            <button title="Putar +90° (R)" onClick={() => ed.rotate(90)}>↻ 90°</button>
-            <button title="Putar -15°" onClick={() => ed.rotate(-15)}>↺ 15°</button>
-            <button title="Putar +15°" onClick={() => ed.rotate(15)}>↻ 15°</button>
-            <button title="Balik horizontal" onClick={() => ed.flip('h')}>⇋</button>
-            <button title="Balik vertikal" onClick={() => ed.flip('v')}>⇅</button>
-          </div>
-          {sel.length > 1 && (
-            <>
-              <div className="row tools">{ARRANGE.map(([k, ic, t]) => <button key={k} title={t} disabled={k.startsWith('dist') && sel.length < 3} onClick={() => ed.arrange(k)}>{ic}</button>)}</div>
-              <div className="row tools"><button title="Gabungkan ruangan terpilih jadi satu (Ctrl+J). Harus satu lantai dan bersentuhan/bertumpuk" onClick={ed.mergeRooms}>⊕ Gabungkan ruangan</button></div>
-              <div className="row tools"><button onClick={() => ed.matchSize('w')}>Samakan lebar</button><button onClick={() => ed.matchSize('h')}>Samakan tinggi</button></div>
-            </>
-          )}
-        </>
-      )}
-
-
+          </>}
+          {tab === 'periksa' && <>
+      <h2>Periksa denah ({issues.length})</h2>
+      {!issues.length ? <p className="hint">Tidak ada masalah ditemukan. 👍</p> : <p className="hint">Klik untuk membuka objeknya. Merah = sebaiknya diperbaiki, abu = saran.</p>}
+      <ul className="issues">
+        {issues.map((x) => {
+          const b = data.buildings.find((y) => y.id === x.bid)
+          return (
+            <li key={x.key} className={x.sev} onClick={() => goTo(x.bid, x.level, x.ids)}>
+              {x.sev === 'err' ? '⛔' : '⚠'} {x.text}
+              <small className="inline">{b?.name} · {b?.floors.find((f) => f.level === x.level)?.name ?? x.level}</small>
+            </li>
+          )
+        })}
+      </ul>
           </>}
           {tab === 'daftar' && <>
+      <input className="search" type="search" placeholder="Cari ruangan, kode, perangkat, IP, MAC… (semua gedung)" value={query} onChange={(e) => setQuery(e.target.value)} />
+      {query.trim() && (() => {
+        const q = query.trim().toLowerCase()
+        const hitR = data.rooms.features.filter((f) => [f.properties.name, f.properties.code, f.properties.use].some((v) => v?.toLowerCase().includes(q))).slice(0, 50)
+        const hitD = data.devices.features.filter((f) => [f.properties.name, f.properties.ip, f.properties.mac, f.properties.model, f.properties.room].some((v) => v?.toLowerCase().includes(q))).slice(0, 50)
+        return <>
+          {!hitR.length && !hitD.length && <p className="hint">Tidak ada yang cocok.</p>}
+          {hitR.length > 0 && <><h2>Ruangan ({hitR.length})</h2><ul>{hitR.map((f) => (
+            <li key={f.properties.id} onClick={() => goTo(f.properties.building, f.properties.level, [f.properties.id])}>
+              {f.properties.code ? <b>{f.properties.code} </b> : null}{f.properties.name || '(tanpa nama)'} <small className="inline">{floorLabel(f)}{f.properties.use ? ` · ${f.properties.use}` : ''}</small>
+            </li>))}</ul></>}
+          {hitD.length > 0 && <><h2>Perangkat ({hitD.length})</h2><ul>{hitD.map((f) => (
+            <li key={f.properties.id} onClick={() => goTo(f.properties.building, f.properties.level, [f.properties.id])}>
+              <span className={`dot ${f.properties.type}`} /> {f.properties.name} <small className="inline">{f.properties.ip} · {floorLabel(f)}</small>
+            </li>))}</ul></>}
+        </>
+      })()}
+      {!query.trim() && <>
       <h2>Perangkat di lantai ini ({devs.length})</h2>
       <ul>
         {devs.map((f) => (
@@ -647,7 +751,7 @@ export default function EditorPanel() {
             setTool('select')
             select(e.shiftKey ? [...selectedIds, f.properties.id] : [f.properties.id])
           }}>
-            {f.properties.locked ? '🔒 ' : ''}{f.properties.name || '(tanpa nama)'} <small className="inline">{f.properties.kind === 'corridor' ? 'koridor' : f.properties.kind === 'stair' ? 'tangga' : f.properties.kind === 'void' ? 'void' : 'ruang'}</small>
+            {f.properties.locked ? '🔒 ' : ''}{f.properties.code ? <b>{f.properties.code} </b> : null}{f.properties.name || '(tanpa nama)'} <small className="inline">{f.properties.kind === 'corridor' ? 'koridor' : f.properties.kind === 'stair' ? 'tangga' : f.properties.kind === 'void' ? 'void' : 'ruang'}</small>
           </li>
         ))}
       </ul>
@@ -660,6 +764,7 @@ export default function EditorPanel() {
           </li>
         ))}
       </ul>
+      </>}
 
           </>}
         </>
