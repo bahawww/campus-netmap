@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import type { Building, Doors, Floor, Link, LinkKind, DeviceProps, DeviceType, Devices, Rooms, RoomProps } from './types'
-import { bbox, center, close, distToRing, doorSeg, inRing, unionPolys, polysOverlap, mPerDeg, nearestOnRing, open, pointInRing, rectAround, rectRing, type Pt } from './geo'
+import { bbox, center, close, distToRing, doorSeg, fitsBuilding, inBuilding, inRing, unionPolys, polysOverlap, mPerDeg, nearestOnRing, open, pointInRing, rectAround, rectRing, type Pt } from './geo'
 import { useMapStore } from './store'
 import { LOCAL, SEED, logArr, maps, me, undoManager, whenSynced, ydoc } from './collab'
 
@@ -22,6 +22,8 @@ interface DataState {
   data: Data | null
   load: () => Promise<void>
   addBuilding: (name: string, outline: Pt[]) => string | null // null = menimpa gedung lain
+  addHole: (bid: string, ring: Pt[]) => boolean // halaman dalam (gedung donat); false = di luar denah / menimpa ruangan, perangkat, atau lubang lain
+  removeHole: (bid: string, index: number) => void
   setOutline: (bid: string, pts: Pt[], carry?: (p: Pt) => Pt) => boolean
   canPlace: (entries: [string, Pt[]][]) => boolean
   renameBuilding: (id: string, name: string) => void
@@ -199,7 +201,7 @@ export const useDataStore = create<DataState>()((set, get) => {
       return entries.every(([id, pts]) => {
         if (d.rooms.features.find((f) => f.properties.id === id)?.properties.locked) return false
         const b = d.buildings.find((x) => x.id === d.rooms.features.find((f) => f.properties.id === id)?.properties.building)
-        return !b || pts.every((p) => inRing(p, b.outline))
+        return !b || fitsBuilding(pts, b as { outline: Pt[]; holes?: Pt[][] })
       })
     },
 
@@ -210,19 +212,37 @@ export const useDataStore = create<DataState>()((set, get) => {
       if (d.buildings.some((b) => b.id !== bid && polysOverlap(b.outline as Pt[], pts))) return false
       const mine = (f: { properties: { building: string } }) => f.properties.building === bid
       if (!carry) {
+        const holes = (d.buildings.find((b) => b.id === bid)?.holes ?? []) as Pt[][]
         const fits = d.rooms.features.filter(mine).every((f) => open(f.geometry.coordinates[0]).every((p) => inRing(p, pts)))
           && d.devices.features.filter(mine).every((f) => inRing(f.geometry.coordinates as Pt, pts))
+          && holes.every((h) => h.every((p) => inRing(p, pts)))
         if (!fits) return false
       }
       edit((x) => ({
         ...x,
-        buildings: bld(x, bid, (b) => ({ ...b, outline: pts, center: center(pts) })),
+        buildings: bld(x, bid, (b) => ({ ...b, outline: pts, center: center(pts), ...(carry && b.holes ? { holes: b.holes.map((h) => h.map((p) => carry(p as Pt))) } : {}) })),
         rooms: carry ? { ...x.rooms, features: x.rooms.features.map((f) => (mine(f) ? { ...f, geometry: poly(open(f.geometry.coordinates[0]).map((p) => carry(p))) } : f)) } : x.rooms,
         devices: carry ? { ...x.devices, features: x.devices.features.map((f) => (mine(f) ? { ...f, geometry: { type: 'Point', coordinates: carry(f.geometry.coordinates as Pt) } } : f)) } : x.devices,
         doors: carry ? { ...x.doors, features: x.doors.features.map((f) => (mine(f) ? { ...f, geometry: { type: 'LineString', coordinates: (f.geometry.coordinates as Pt[]).map((p) => carry(p)) } } : f)) } : x.doors,
       }))
       return true
     },
+
+    addHole: (bid, ring) => {
+      const d = get().data
+      const b = d?.buildings.find((x) => x.id === bid)
+      if (!d || !b || ring.length < 3) return false
+      const holes = (b.holes ?? []) as Pt[][]
+      const inside = ring.every((p) => inRing(p, b.outline as Pt[]))
+      const clear = !holes.some((h) => polysOverlap(h, ring))
+        && !d.rooms.features.some((f) => f.properties.building === bid && polysOverlap(open(f.geometry.coordinates[0]), ring))
+        && !d.devices.features.some((f) => f.properties.building === bid && pointInRing(f.geometry.coordinates as Pt, ring))
+      if (!inside || !clear) return false
+      edit((x) => ({ ...x, buildings: bld(x, bid, (bb) => ({ ...bb, holes: [...(bb.holes ?? []), ring] })) }))
+      return true
+    },
+
+    removeHole: (bid, index) => edit((d) => ({ ...d, buildings: bld(d, bid, (b) => { const holes = (b.holes ?? []).filter((_, i) => i !== index); return { ...b, holes: holes.length ? holes : undefined } }) })),
 
     renameBuilding: (id, name) => edit((d) => ({ ...d, buildings: bld(d, id, (b) => ({ ...b, name })) })),
 
@@ -278,8 +298,8 @@ export const useDataStore = create<DataState>()((set, get) => {
 
     addRooms: (bid, level, items) => {
       const n = get().data?.rooms.features.filter((f) => f.properties.building === bid && f.properties.level === level).length ?? 0
-      const outline = get().data?.buildings.find((b) => b.id === bid)?.outline
-      const fitting = outline ? items.filter((it) => it.pts.every((p) => inRing(p, outline))) : items
+      const bd = get().data?.buildings.find((b) => b.id === bid) as { outline: Pt[]; holes?: Pt[][] } | undefined
+      const fitting = bd ? items.filter((it) => fitsBuilding(it.pts, bd)) : items
       if (!fitting.length) return []
       const added: Room[] = fitting.map((it, i) => ({
         type: 'Feature',
@@ -292,8 +312,8 @@ export const useDataStore = create<DataState>()((set, get) => {
 
     addStairPair: (bid, level, to, item) => {
       const d0 = get().data
-      const outline = d0?.buildings.find((b) => b.id === bid)?.outline
-      if (!d0 || (outline && !item.pts.every((p) => inRing(p, outline)))) return null
+      const bd = d0?.buildings.find((b) => b.id === bid) as { outline: Pt[]; holes?: Pt[][] } | undefined
+      if (!d0 || (bd && !fitsBuilding(item.pts, bd))) return null
       const toName = (l: number) => d0.buildings.find((b) => b.id === bid)?.floors.find((f) => f.level === l)?.name
       const a = newId(), b = newId()
       const mk = (id: string, lv: number, other: string, dest: number): Room => ({
@@ -307,7 +327,7 @@ export const useDataStore = create<DataState>()((set, get) => {
 
     addStairWithLanding: (bid, level, to, a, b, ramp) => {
       const d0 = get().data
-      const outline = d0?.buildings.find((x) => x.id === bid)?.outline
+      const bd = d0?.buildings.find((x) => x.id === bid) as { outline: Pt[]; holes?: Pt[][] } | undefined
       const bb = bbox([a, b])
       const m = mPerDeg((a[1] + b[1]) / 2)
       const alongX = (bb.maxX - bb.minX) * m.x >= (bb.maxY - bb.minY) * m.y
@@ -316,7 +336,7 @@ export const useDataStore = create<DataState>()((set, get) => {
       const at = (f: number) => (fwd ? lo + (hi - lo) * f : hi - (hi - lo) * f)
       const seg = (f0: number, f1: number): Pt[] => (alongX ? rectRing([at(f0), bb.minY], [at(f1), bb.maxY]) : rectRing([bb.minX, at(f0)], [bb.maxX, at(f1)]))
       const parts = [seg(0, 0.4), seg(0.4, 0.6), seg(0.6, 1)]
-      if (!d0 || (outline && !parts.every((r) => r.every((p) => inRing(p, outline))))) return null
+      if (!d0 || (bd && !parts.every((r) => fitsBuilding(r, bd)))) return null
       const toName = (l: number) => d0.buildings.find((x) => x.id === bid)?.floors.find((f) => f.level === l)?.name
       const [lower, landing, upper] = [newId(), newId(), newId()]
       const mk = (id: string, lv: number, pts: Pt[], links: string[], extra: Partial<Room['properties']>): Room => ({ type: 'Feature', properties: { id, building: bid, level: lv, kind: 'stair', links, ...extra, name: extra.name ?? '' }, geometry: poly(pts) })
@@ -392,13 +412,14 @@ export const useDataStore = create<DataState>()((set, get) => {
       if (!ring) return false
       if (d0.buildings.some((b) => b.id !== tid && !oids.includes(b.id) && polysOverlap(b.outline as Pt[], ring))) return false
       const gone = new Set(others.map((o) => o.id))
+      const holesAll = [t, ...others].flatMap((b) => (b.holes ?? []) as Pt[][]).filter((h) => h.every((p) => inRing(p, ring)))
       const floors = [...t.floors]
       for (const o of others) for (const f of o.floors) if (!floors.some((x) => x.level === f.level)) floors.push(f) // lantai selevel disatukan
       floors.sort((a, c) => a.level - c.level)
       const mv = <T extends { properties: { building: string } }>(f: T): T => (gone.has(f.properties.building) ? { ...f, properties: { ...f.properties, building: tid } } : f)
       edit((d) => ({
         ...d,
-        buildings: d.buildings.filter((b) => !gone.has(b.id)).map((b) => (b.id === tid ? { ...b, outline: ring, center: center(ring), floors } : b)),
+        buildings: d.buildings.filter((b) => !gone.has(b.id)).map((b) => (b.id === tid ? { ...b, outline: ring, center: center(ring), floors, ...(holesAll.length ? { holes: holesAll } : {}) } : b)),
         rooms: { ...d.rooms, features: d.rooms.features.map(mv) },
         devices: { ...d.devices, features: d.devices.features.map(mv) },
         doors: { ...d.doors, features: d.doors.features.map(mv) },
@@ -450,8 +471,8 @@ export const useDataStore = create<DataState>()((set, get) => {
       const used = new Set(get().data?.devices.features.map((f) => f.properties.id))
       const rooms = get().data?.rooms.features ?? []
       const base = (get().data?.devices.features.filter((f) => f.properties.building === bid && f.properties.level === level).length ?? 0) + 10
-      const outline = get().data?.buildings.find((b) => b.id === bid)?.outline
-      const fitting = outline ? items.filter((it) => inRing(it.pt, outline)) : items
+      const bd = get().data?.buildings.find((b) => b.id === bid) as { outline: Pt[]; holes?: Pt[][] } | undefined
+      const fitting = bd ? items.filter((it) => inBuilding(it.pt, bd)) : items
       const added: Device[] = fitting.map((it, i) => {
         let n = 1
         while (used.has(`${PREFIX[it.type]}-${n}`)) n++
@@ -477,8 +498,8 @@ export const useDataStore = create<DataState>()((set, get) => {
         ...d,
         devices: { ...d.devices, features: d.devices.features.map((f) => {
           const p = m.get(f.properties.id)
-          const out = d.buildings.find((b) => b.id === f.properties.building)?.outline
-          return p && (!out || inRing(p, out)) ? { ...f, geometry: { type: 'Point', coordinates: p }, properties: { ...f.properties, room: roomAt(d.rooms.features, f.properties.building, f.properties.level, p) } } : f
+          const bdg = d.buildings.find((b) => b.id === f.properties.building) as { outline: Pt[]; holes?: Pt[][] } | undefined
+          return p && (!bdg || inBuilding(p, bdg)) ? { ...f, geometry: { type: 'Point', coordinates: p }, properties: { ...f.properties, room: roomAt(d.rooms.features, f.properties.building, f.properties.level, p) } } : f
         }) },
       }))
     },

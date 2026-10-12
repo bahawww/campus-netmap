@@ -14,6 +14,7 @@ export interface Building {
   name: string
   center: [number, number]
   outline: [number, number][] // denah gedung (ring terbuka); semua lantai/ruangan harus di dalamnya
+  holes?: [number, number][][] // halaman dalam (gedung donat): ring terbuka, bukan bagian gedung; ruangan/perangkat tidak boleh di sini
   zoom: number
   floors: Floor[]
 }

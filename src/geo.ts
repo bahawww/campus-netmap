@@ -300,3 +300,8 @@ export function unionPolys(polys: Pt[][]): Pt[] | null {
   })
   return ring.length >= 3 ? ring.map((p): Pt => [p[0] / m.x, p[1] / m.y]) : null
 }
+
+// Gedung bisa berlubang (halaman dalam): titik/ruangan harus di dalam denah dan tidak di dalam lubang (menempel di tepi lubang boleh)
+type HoleyBuilding = { outline: Pt[]; holes?: Pt[][] }
+export const inBuilding = (p: Pt, b: HoleyBuilding) => inRing(p, b.outline) && !(b.holes ?? []).some((h) => pointInRing(p, h) && distToRing(p, h) > 2e-7)
+export const fitsBuilding = (pts: Pt[], b: HoleyBuilding) => pts.every((p) => inBuilding(p, b)) && !(b.holes ?? []).some((h) => polysOverlap(pts, h))
