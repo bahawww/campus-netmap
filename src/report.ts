@@ -1,5 +1,5 @@
 import { bbox, linkPath, mPerDeg, open, stairSteps, type Pt } from './geo'
-import { stairSpec } from './stairs'
+import { stairInfo, stairSpec } from './stairs'
 import { linkMeta } from './links'
 import type { Data } from './dataStore'
 
@@ -81,33 +81,27 @@ export async function exportPdf(d: Data, only?: { building: string }) {
       doc.setLineWidth(0.5); doc.setDrawColor(73, 80, 87); doc.setFillColor(255, 255, 255)
       poly(o, 'FD')
       const here = <T extends { properties: { building: string; level: number } }>(f: T) => f.properties.building === b.id && f.properties.level === fl.level
+      const info = stairInfo(d.rooms.features)
       // Ruangan
       doc.setLineWidth(0.25)
       for (const f of d.rooms.features.filter(here)) {
         const p = f.properties, r = open(f.geometry.coordinates[0])
-        const fill = p.color ?? (p.kind === 'corridor' ? '#f1f3f5' : p.kind === 'stair' ? (p.flat ? '#ffe8cc' : (p.toLevel ?? p.level) < p.level ? '#d0bfff' : '#ffd8a8') : p.kind === 'void' ? '#ffffff' : '#a5d8ff')
+        const fill = p.color ?? (p.kind === 'corridor' ? '#f1f3f5' : p.kind === 'stair' ? (p.flat ? '#ffe8cc' : (info.get(p.id)?.dest ?? p.level) < p.level ? '#d0bfff' : '#ffd8a8') : p.kind === 'void' ? '#ffffff' : '#a5d8ff')
         doc.setFillColor(...hex(fill)); doc.setDrawColor(...hex(p.kind === 'stair' ? '#d9480f' : '#1971c2'))
         poly(r, 'FD')
         const bb = bbox(r), cx = (X([bb.minX, 0]) + X([bb.maxX, 0])) / 2, cy = (Y([0, bb.minY]) + Y([0, bb.maxY])) / 2
         if (p.kind === 'void') { doc.setDrawColor(73, 80, 87); doc.line(X([bb.minX, 0]), Y([0, bb.maxY]), X([bb.maxX, 0]), Y([0, bb.minY])); doc.line(X([bb.minX, 0]), Y([0, bb.minY]), X([bb.maxX, 0]), Y([0, bb.maxY])) }
         else if (p.kind !== 'corridor' && p.name) { doc.setFontSize(6); doc.setTextColor(11, 74, 143); doc.text(p.name, cx, cy, { align: 'center', maxWidth: Math.abs(X([bb.maxX, 0]) - X([bb.minX, 0])) }) }
       }
-      // Anak tangga + panah arah (bordes tanpa garis; bayangan tangga dari lantai lain yang belum berpasangan ikut digambar)
-      const ids = new Set(d.rooms.features.map((f) => f.properties.id))
-      const stairsHere = d.rooms.features.flatMap((f) => {
-        const p = f.properties
-        if (p.kind !== 'stair' || p.building !== b.id) return []
-        if (p.level === fl.level) return [{ f, dir: p.toLevel === undefined ? 'none' as const : p.toLevel > p.level ? 'up' as const : 'down' as const, ghost: false }]
-        return p.toLevel === fl.level && !p.flat && !p.links?.some((x) => ids.has(x)) ? [{ f, dir: p.level > fl.level ? 'up' as const : 'down' as const, ghost: true }] : []
-      })
+      // Anak tangga + panah arah dari lantai ini (bordes tanpa garis)
       doc.setLineWidth(0.15)
-      for (const { f, dir, ghost } of stairsHere) {
-        const p = f.properties
-        const r = open(f.geometry.coordinates[0])
-        if (ghost) { doc.setFillColor(...hex(dir === 'down' ? '#d0bfff' : '#ffd8a8')); doc.setDrawColor(...hex('#d9480f')); doc.setLineDashPattern([1, 1], 0); poly(r, 'FD'); doc.setLineDashPattern([], 0) }
+      for (const f of d.rooms.features.filter(here)) {
+        const p = f.properties, it = info.get(p.id)
+        if (p.kind !== 'stair' || p.flat) continue
+        const dir = it?.dest === undefined ? 'none' as const : it.dest > p.level ? 'up' as const : 'down' as const
         doc.setDrawColor(...hex(dir === 'down' ? '#7048e8' : '#d9480f'))
-        const sp = stairSpec(d.rooms.features, { ...p, ...(ghost ? { ghostOf: p.level } : {}) }, f.geometry.coordinates[0])
-        for (const line of stairSteps(r, { ...p, dir, n: sp && !p.ramp ? sp.risers - 1 : undefined })) line.slice(1).forEach((q, i) => doc.line(X(line[i]), Y(line[i]), X(q), Y(q)))
+        const sp = stairSpec(p, f.geometry.coordinates[0], it?.dest, !!it?.viaLanding)
+        for (const line of stairSteps(open(f.geometry.coordinates[0]), { ...p, dir, n: sp && !p.ramp ? sp.risers - 1 : undefined })) line.slice(1).forEach((q, i) => doc.line(X(line[i]), Y(line[i]), X(q), Y(q)))
       }
       // Pintu
       doc.setDrawColor(141, 85, 36); doc.setLineWidth(0.7)
