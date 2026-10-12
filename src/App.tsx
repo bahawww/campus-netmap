@@ -12,7 +12,9 @@ import { useEditor } from './editorStore'
 import { useMapStore } from './store'
 import { rectAround } from './geo'
 
-const Topology = lazy(() => import('./components/Topology'))
+// Chunk topologi (React Flow) dimuat lebih awal: saat idle setelah data siap, dan saat kursor/jari menyentuh tab, jadi klik tidak menunggu unduhan
+const loadTopology = () => import('./components/Topology')
+const Topology = lazy(loadTopology)
 
 const SIDE_MIN = 240, SIDE_DEFAULT = 300
 const sideMax = () => Math.max(SIDE_MIN, Math.floor(window.innerWidth * 0.7))
@@ -48,6 +50,13 @@ export default function App() {
   const followId = useFollow((s) => s.id)
   const followed = usePeers((s) => s.peers.find((p) => p.id === followId))
   useEffect(() => { load(); startLive() }, [load])
+  const ready = !!data
+  useEffect(() => {
+    if (!ready) return
+    const idle = window.requestIdleCallback ?? ((f: () => void) => window.setTimeout(f, 800))
+    const id = idle(() => { void loadTopology() })
+    return () => { (window.cancelIdleCallback ?? window.clearTimeout)(id) }
+  }, [ready])
   useEffect(() => { if (editing && view !== 'peta') setView('peta') }, [editing, view, setView])
   if (!data) return <p style={{ padding: 16 }}>Memuat data...</p>
   // Semua gedung terhapus (mis. dua orang menghapus bersamaan): beri satu gedung kosong supaya peta tetap bisa dipakai
@@ -63,7 +72,7 @@ export default function App() {
         {side.hidden && <button className="side-open" title="Tampilkan sidebar" aria-label="Tampilkan sidebar" onClick={() => side.setHidden(false)}>»</button>}
         <MapView {...data} />
         {view === 'topologi' && !editing && <Suspense fallback={<p style={{ padding: 16 }}>Memuat diagram...</p>}><Topology data={data} /></Suspense>}
-        {!editing && <div className="view-tabs"><button className={view === 'peta' ? 'on' : ''} onClick={() => setView('peta')}>Peta</button><button className={view === 'topologi' ? 'on' : ''} onClick={() => setView('topologi')}>Topologi</button></div>}
+        {!editing && <div className="view-tabs"><button className={view === 'peta' ? 'on' : ''} onClick={() => setView('peta')}>Peta</button><button className={view === 'topologi' ? 'on' : ''} onPointerEnter={() => void loadTopology()} onFocus={() => void loadTopology()} onClick={() => setView('topologi')}>Topologi</button></div>}
         {followId !== null && followed && <div className="follow-bar">👁 Menonton <b style={{ color: followed.user.color }}>{followed.user.name}</b> <button onClick={() => follow(null)}>Berhenti</button></div>}
         {editing && <Toolbar />}
         {editing && <Hud />}

@@ -1,6 +1,7 @@
 import { create } from 'zustand'
-import { angleDeg, bbox, center, flipPt, inBuilding, inRing, nearestOnRing, pointInRing, polar, mPerDeg, open, pointBox, rectRing, resizeToM, rotatePt, sizeM, snapBox, snapTol, translate, type Box, type Guide, type Pt } from './geo'
+import { angleDeg, bbox, center, flipPt, inBuilding, inRing, nearestOnRing, orientStair, pointInRing, polar, mPerDeg, open, pointBox, rectRing, resizeToM, rotatePt, sizeM, snapBox, snapTol, translate, type Box, type Guide, type Pt } from './geo'
 import { useDataStore, type NewDevice, type NewRoom } from './dataStore'
+import { stairInfo } from './stairs'
 import { useMapStore } from './store'
 import type { DeviceType, LinkKind } from './types'
 
@@ -16,12 +17,12 @@ interface EditorState {
   deviceType: DeviceType // jenis perangkat yang ditaruh oleh alat 'device'
   focus: boolean // mode fokus: peta dasar diganti kanvas gambar (grid + penggaris) untuk satu gedung
   toggleFocus: () => void
-  stairKind: 'tangga' | 'flat' | 'landing' // tangga berundak, bordes/flat (ruang istirahat tanpa anak tangga), atau tangga + bordes sekaligus
+  stairKind: 'tangga' | 'flat' | 'landing' | 'u' // tangga berundak, bordes/flat (ruang istirahat tanpa anak tangga), atau tangga + bordes sekaligus
   stairRamp: boolean // tangga baru berupa landai (ramp)
   setStairRamp: (v: boolean) => void
   stairTo: number | null // lantai tujuan tangga baru; null = otomatis (lantai atas, kalau tidak ada lantai bawah)
   setStairTo: (l: number | null) => void
-  setStairKind: (k: 'tangga' | 'flat' | 'landing') => void
+  setStairKind: (k: 'tangga' | 'flat' | 'landing' | 'u') => void
   doorWidth: number // lebar pintu baru (m)
   setDoorWidth: (w: number) => void
   linkKind: LinkKind
@@ -31,7 +32,7 @@ interface EditorState {
   draft: Pt[] // titik yang sudah diklik saat menggambar
   cursor: Pt | null // posisi mouse untuk pratinjau
   guides: Guide[] // garis bantu (snap) yang sedang tampil
-  clipboard: { rooms: NewRoom[]; devices: NewDevice[]; from?: { bid: string; level: number } }
+  clipboard: { rooms: (NewRoom & { dir?: number })[]; devices: NewDevice[]; from?: { bid: string; level: number } } // dir: arah tangga (+1 naik / -1 turun)
   newBuilding: (outline: Pt[]) => void
   holeMode: boolean // gambar denah gedung berikutnya = halaman dalam (lubang) gedung aktif, bukan gedung baru
   startHole: (poly: boolean) => void
@@ -44,6 +45,8 @@ interface EditorState {
   snapMark: Pt | null
   fit: number
   help: boolean
+  showDims: boolean // label ukuran & luas ruangan di peta (mode edit, zoom dekat)
+  toggleDims: () => void
   toggleSnap: () => void
   toggleOrtho: () => void
   setSnap: (label: string, mark: Pt | null) => void
@@ -281,6 +284,8 @@ export const useEditor = create<EditorState>((set, get) => {
     snapMark: null,
     fit: 0,
     help: false,
+    showDims: true,
+    toggleDims: () => set((s) => ({ showDims: !s.showDims })),
     tool: 'select',
     deviceType: 'ap',
     focus: false,
@@ -424,13 +429,17 @@ export const useEditor = create<EditorState>((set, get) => {
           const want = get().stairTo
           const to = want !== null && want !== level && floors.some((f) => f.level === want) ? want : [level + 1, level - 1].find((l) => floors.some((f) => f.level === l))
           if (to === undefined && get().stairKind !== 'flat') return set({ draft: [], cursor: null, guides: [], notice: 'Tambah lantai lain dulu supaya tangga punya tujuan' })
+          if (get().stairKind === 'u') {
+            const lid = data.addStairShaft(bid, level, to!, a, p, get().stairRamp)
+            return set({ draft: [], cursor: null, guides: [], tool: 'select', selectedIds: lid ? [lid] : [], notice: lid ? '' : 'Tangga U tidak muat di denah, atau ada lantai yang hilang di antara asal dan tujuan' })
+          }
           if (get().stairKind === 'landing') {
             const lid = data.addStairWithLanding(bid, level, to!, a, p, get().stairRamp)
             return set({ draft: [], cursor: null, guides: [], tool: 'select', selectedIds: lid ? [lid] : [], notice: lid ? '' : OUT })
           }
           const sid = get().stairKind === 'flat'
             ? data.addRooms(bid, level, [{ pts: rectRing(a, p), kind: 'stair', flat: true, name: 'Bordes' }])[0] // flat: satu ruangan, dihubungkan manual ke tangga
-            : data.addStairPair(bid, level, to!, { pts: rectRing(a, p), ramp: get().stairRamp })
+            : data.addStairPair(bid, level, to!, { pts: rectRing(a, p), ramp: get().stairRamp, ...orientStair(rectRing(a, p), null, to! > level ? a : p) }) // panah jalan dari klik pertama ke seberang
           return set({ draft: [], cursor: null, guides: [], tool: 'select', selectedIds: sid ? [sid] : [], notice: sid ? '' : OUT })
         }
         const [id] = data.addRooms(bid, level, [{ pts: rectRing(a, p), ...(tool === 'void' ? { kind: 'void' as const, name: 'Void' } : {}) }])
@@ -462,7 +471,10 @@ export const useEditor = create<EditorState>((set, get) => {
       set({
         clipboard: {
           // Hanya jenis + ukuran/bentuk (+ flat/landai & arah naik/turun untuk tangga); hubungan logika (links) tidak ikut disalin
-          rooms: rooms.map((f) => ({ pts: ptsOf(f), kind: f.properties.kind, name: f.properties.name, ...(f.properties.kind === 'stair' ? { flat: f.properties.flat, ramp: f.properties.ramp, toLevel: f.properties.toLevel === undefined ? undefined : Math.sign(f.properties.toLevel - f.properties.level) } : {}) })),
+          rooms: (() => {
+            const info = stairInfo(useDataStore.getState().data?.rooms.features ?? [])
+            return rooms.map((f) => { const t = info.get(f.properties.id)?.dest; return { pts: ptsOf(f), kind: f.properties.kind, name: f.properties.name, ...(f.properties.kind === 'stair' ? { flat: f.properties.flat, ramp: f.properties.ramp, axis: f.properties.axis, rev: f.properties.rev, dir: t === undefined ? undefined : Math.sign(t - f.properties.level) } : {}) } })
+          })(),
           devices: devices.map((f) => ({ type: f.properties.type, pt: f.geometry.coordinates as Pt, name: f.properties.name, ip: f.properties.ip, status: f.properties.status })),
           from: { bid: activeBuilding()?.id ?? '', level: here().level },
         },
@@ -486,14 +498,16 @@ export const useEditor = create<EditorState>((set, get) => {
       const target: Pt = b ? (inRing(view.center, b.outline as Pt[]) ? view.center : center(b.outline as Pt[])) : view.center
       const dx = other ? target[0] - gc[0] + (k - 2) / m.x : k / m.x, dy = other ? target[1] - gc[1] - (k - 2) / m.y : -k / m.y
       const mv = (p: Pt) => translate([p], dx, dy)[0]
-      const stairName = (to: number | undefined, flat?: boolean) => (flat ? 'Bordes' : to === undefined ? 'Tangga' : `Tangga ke ${floors.find((f) => f.level === to)?.name}`)
+      // tangga: tiap lajur jadi tangga baru berpasangan dengan lantai tetangga searah (kalau tidak ada: arah sebaliknya); bordes jadi bordes lepas
+      const flights = clipboard.rooms.filter((c) => c.kind === 'stair' && !c.flat && c.dir)
       const ids = [
-        ...data.addRooms(bid, level, clipboard.rooms.map((c) => {
-          if (c.kind !== 'stair') return { ...c, pts: translate(c.pts, dx, dy), name: `${c.name} (salin)` }
-          // tangga: arah naik/turun dipertahankan ke lantai tetangga di sini (kalau ada); tanpa hubungan logika
-          const to = c.toLevel ? [level + c.toLevel].find((l) => floors.some((f) => f.level === l)) : undefined
-          return { pts: translate(c.pts, dx, dy), kind: 'stair' as const, flat: c.flat, ramp: c.ramp, toLevel: to, name: stairName(to, c.flat) }
-        })),
+        ...data.addRooms(bid, level, clipboard.rooms.filter((c) => !flights.includes(c)).map(({ dir: _d, ...c }) => ({ ...c, pts: translate(c.pts, dx, dy), name: c.kind === 'stair' ? (c.flat ? 'Bordes' : 'Tangga') : `${c.name} (salin)` }))),
+        ...flights.flatMap((c) => {
+          const to = [level + c.dir!, level - c.dir!].find((l) => floors.some((f) => f.level === l))
+          const pts = translate(c.pts, dx, dy)
+          const id = to === undefined ? data.addRooms(bid, level, [{ pts, kind: 'stair', name: 'Tangga', ramp: c.ramp, axis: c.axis, rev: c.rev }])[0] : data.addStairPair(bid, level, to, { pts, ramp: c.ramp, axis: c.axis, rev: c.rev })
+          return id ? [id] : []
+        }),
         ...data.addDevices(bid, level, clipboard.devices.map((c) => ({ ...c, pt: mv(c.pt), name: `${c.name} (salin)`, room: undefined }))),
       ]
       set({ tool: 'select', selectedIds: ids, notice: ids.length ? '' : 'Hasil tempel di luar denah gedung' })
@@ -503,8 +517,15 @@ export const useEditor = create<EditorState>((set, get) => {
 
     deleteSelected: () => {
       const locked = selRooms().filter((f) => f.properties.locked).map((f) => f.properties.id)
-      useDataStore.getState().removeItems(get().selectedIds)
-      set({ selectedIds: locked, notice: locked.length ? 'Ruangan terkunci tidak dihapus (tekan L untuk membuka kunci)' : '' })
+      // hapus tangga = hapus seluruh tangganya (pasangan di lantai lain + bordes); hapus bordes saja = hanya bordes itu
+      const rooms = useDataStore.getState().data?.rooms.features ?? []
+      const sel = get().selectedIds
+      const sids = new Set(sel.flatMap((id) => { const p = rooms.find((f) => f.properties.id === id)?.properties; return p?.kind === 'stair' && !p.flat && !p.locked && p.stair ? [p.stair] : [] }))
+      const whole = rooms.filter((f) => f.properties.kind === 'stair' && f.properties.stair && sids.has(f.properties.stair)).map((f) => f.properties.id)
+      const extra = [...whole].filter((id) => !sel.includes(id) && !rooms.find((f) => f.properties.id === id)?.properties.locked)
+      useDataStore.getState().removeItems([...sel, ...extra])
+      const msg = [locked.length ? 'Ruangan terkunci tidak dihapus (tekan L untuk membuka kunci)' : '', extra.length ? `${extra.length} bagian tangga di lantai lain / bordes ikut terhapus (undo: Ctrl+Z)` : ''].filter(Boolean).join(' · ')
+      set({ selectedIds: locked, notice: msg })
     },
 
     nudge: (dxM, dyM) => {

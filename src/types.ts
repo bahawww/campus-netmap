@@ -6,6 +6,7 @@ export interface Floor {
   color?: string // warna lantai (pelat lantai saat lantai ini dibuka)
   level: number // mirip "layerIndex" di Steerpath: angka internal lantai
   name: string // label yang dilihat user
+  height?: number // tinggi lantai ke lantai (m); kosong = 3,5 m. Dipakai untuk kabel antar lantai dan jumlah anak tangga
 }
 
 export interface Building {
@@ -44,10 +45,15 @@ export interface RoomProps {
   locked?: boolean // terkunci: tidak bisa digeser/diubah/dihapus
   level: number
   kind: 'room' | 'corridor' | 'stair' | 'void' // void = bukaan tanpa lantai (kotak ber-X)
-  links?: string[] // tangga: id tangga/bordes lain yang terhubung secara logika (posisi tiap lantai bebas)
+  stair?: string // tangga: id tangga (semua segmen satu tangga berbagi id ini; lihat src/stairs.ts)
+  seq?: number // tangga: urutan segmen di jalur jalan, dari bawah ke atas
   flat?: boolean // bordes / ruang istirahat tanpa anak tangga (penghubung di tengah tangga)
   ramp?: boolean // landai (panah arah), bukan anak tangga
-  toLevel?: number // khusus tangga: level lantai lain yang dihubungkan (tangga tampil di kedua lantai)
+  axis?: boolean // tangga: anak tangga diputar 90° (lari sepanjang sisi pendek)
+  rev?: boolean // tangga: ujung bawah/atas ditukar (panah naik berbalik)
+  code?: string // nomor/kode ruang, mis. "B.201"
+  use?: string // fungsi ruang, mis. Lab, Kelas, Ruang server
+  capacity?: number // kapasitas orang
   name: string
 }
 

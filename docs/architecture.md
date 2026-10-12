@@ -101,7 +101,7 @@ Semua entitas disimpan sebagai objek JSON dengan `id`. Tipe lengkap ada di `src/
 
 Aturan penting:
 
-- **Tangga** bukan satu objek: tiap lantai punya ruangan `stair` sendiri, dihubungkan lewat `links[]` (relasi logis, dua arah). Posisi tiap lantai bebas. Tangga tanpa tautan ditampilkan sebagai "bayangan" di lantai tujuan (`toLevel`).
+- **Tangga** = semua ruangan `stair` dengan `stair` (id tangga) yang sama, diurutkan `seq` dari bawah ke atas. Segmen = lajur (anak tangga/landai) atau bordes (`flat`); posisi tiap lantai bebas. Lantai tujuan tidak disimpan, tetapi diturunkan dari urutan (`stairDest` di `src/stairs.ts`). Data lama (`links[]` + `toLevel`) dimigrasi otomatis saat dimuat; migrasinya deterministik sehingga aman dijalankan beberapa klien sekaligus.
 - **Panjang kabel** (`src/links.ts`) = jalur mendatar + kenaikan vertikal: 3,5 m per lantai untuk kabel antar lantai; kabel antar gedung (backbone) dianggap turun ke lantai dasar di kedua ujung.
 - Relasi antar entitas hanya lewat id (`room` pada pintu, `building` dan `level` pada ruangan/perangkat). Tidak ada referensi objek.
 

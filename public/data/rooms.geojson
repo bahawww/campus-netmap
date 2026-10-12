@@ -3683,10 +3683,10 @@
     "building": "r-mv3gcq4lpdti",
     "level": 0,
     "kind": "stair",
-    "links": [],
     "flat": true,
     "name": "Bordes",
-    "toLevel": 1
+    "stair": "s-r-mv52yqunl1dr",
+    "seq": 0
    },
    "geometry": {
     "type": "Polygon",
@@ -4472,8 +4472,8 @@
     "level": 0,
     "kind": "stair",
     "name": "Tangga ke Lantai 2",
-    "toLevel": 1,
-    "links": []
+    "stair": "s-r-mv55387bk2kl0",
+    "seq": 0
    },
    "geometry": {
     "type": "Polygon",
@@ -4794,7 +4794,8 @@
     "kind": "stair",
     "name": "Bordes",
     "flat": true,
-    "toLevel": 1
+    "stair": "s-r-mv567y974opp0",
+    "seq": 0
    },
    "geometry": {
     "type": "Polygon",
@@ -4915,11 +4916,8 @@
     "kind": "stair",
     "name": "Bordes",
     "flat": true,
-    "links": [
-     "r-mv56id6gj2sh",
-     "r-mv56id6gf1uf"
-    ],
-    "toLevel": 1
+    "stair": "s-r-mv56f5g7jsdr0",
+    "seq": 0
    },
    "geometry": {
     "type": "Polygon",
@@ -4957,7 +4955,8 @@
     "level": 1,
     "kind": "stair",
     "name": "Tangga ke Lantai 3",
-    "toLevel": 2
+    "stair": "s-r-mv56gckdm9my0",
+    "seq": 0
    },
    "geometry": {
     "type": "Polygon",
@@ -4994,12 +4993,9 @@
     "building": "r-mv54sqegoh97",
     "level": 0,
     "kind": "stair",
-    "toLevel": 1,
-    "links": [
-     "r-mv56f5g7jsdr0",
-     "r-mv56id6gf1uf"
-    ],
-    "name": "Tangga ke Lantai 2"
+    "name": "Tangga ke Lantai 2",
+    "stair": "s-r-mv56f5g7jsdr0",
+    "seq": 1
    },
    "geometry": {
     "type": "Polygon",
@@ -5036,12 +5032,9 @@
     "building": "r-mv54sqegoh97",
     "level": 1,
     "kind": "stair",
-    "toLevel": 0,
-    "links": [
-     "r-mv56f5g7jsdr0",
-     "r-mv56id6gj2sh"
-    ],
-    "name": "Tangga ke Lantai 1"
+    "name": "Tangga ke Lantai 1",
+    "stair": "s-r-mv56f5g7jsdr0",
+    "seq": 2
    },
    "geometry": {
     "type": "Polygon",
@@ -5147,9 +5140,9 @@
     "building": "r-mv3gcq4lpdti",
     "level": 0,
     "kind": "stair",
-    "toLevel": 1,
-    "links": [],
-    "name": "Tangga ke Lantai 2"
+    "name": "Tangga ke Lantai 2",
+    "stair": "s-r-mv573cwk433k",
+    "seq": 0
    },
    "geometry": {
     "type": "Polygon",
@@ -5297,11 +5290,9 @@
     "building": "r-mv54sqegoh97",
     "level": 1,
     "kind": "stair",
-    "toLevel": 2,
-    "links": [
-     "r-mv576dok4383"
-    ],
-    "name": "Tangga ke Lantai 3"
+    "name": "Tangga ke Lantai 3",
+    "stair": "s-r-mv576dok4383",
+    "seq": 0
    },
    "geometry": {
     "type": "Polygon",
@@ -5338,11 +5329,9 @@
     "building": "r-mv54sqegoh97",
     "level": 2,
     "kind": "stair",
-    "toLevel": 1,
-    "links": [
-     "r-mv576doknwvs"
-    ],
-    "name": "Tangga ke Lantai 2"
+    "name": "Tangga ke Lantai 2",
+    "stair": "s-r-mv576dok4383",
+    "seq": 1
    },
    "geometry": {
     "type": "Polygon",
@@ -5491,7 +5480,9 @@
     "level": 2,
     "kind": "stair",
     "name": "Bordes",
-    "flat": true
+    "flat": true,
+    "stair": "s-r-mv577p28gtz10",
+    "seq": 0
    },
    "geometry": {
     "type": "Polygon",
@@ -5856,9 +5847,9 @@
     "building": "r-mv3gcq4lpdti",
     "level": 1,
     "kind": "stair",
-    "toLevel": 2,
-    "links": [],
-    "name": "Tangga ke Lantai 3"
+    "name": "Tangga ke Lantai 3",
+    "stair": "s-r-mv57iykg7peo",
+    "seq": 0
    },
    "geometry": {
     "type": "Polygon",
@@ -5895,9 +5886,9 @@
     "building": "r-mv3gcq4lpdti",
     "level": 2,
     "kind": "stair",
-    "toLevel": 1,
-    "links": [],
-    "name": "Tangga ke Lantai 2"
+    "name": "Tangga ke Lantai 2",
+    "stair": "s-r-mv57iykg7oks",
+    "seq": 1
    },
    "geometry": {
     "type": "Polygon",
@@ -6511,7 +6502,9 @@
     "level": 0,
     "kind": "stair",
     "name": "Bordes",
-    "flat": true
+    "flat": true,
+    "stair": "s-r-mv5bgcxrgtbc0",
+    "seq": 0
    },
    "geometry": {
     "type": "Polygon",
@@ -6549,7 +6542,9 @@
     "level": 0,
     "kind": "stair",
     "name": "Bordes",
-    "flat": true
+    "flat": true,
+    "stair": "s-r-mv5bglbl131x0",
+    "seq": 0
    },
    "geometry": {
     "type": "Polygon",
@@ -6648,6 +6643,201 @@
       [
        110.433975770492,
        -7.0513109968068335
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "r-mv55387bk2kl0-t",
+    "building": "r-mv3gcq4lpdti",
+    "level": 1,
+    "kind": "stair",
+    "name": "Tangga ke Lantai 1",
+    "stair": "s-r-mv55387bk2kl0",
+    "seq": 1
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       110.43470378944403,
+       -7.053146295865176
+      ],
+      [
+       110.43470378944403,
+       -7.0532485509061384
+      ],
+      [
+       110.43467644182033,
+       -7.0532485509061384
+      ],
+      [
+       110.43467644182033,
+       -7.053146295865176
+      ],
+      [
+       110.43470378944403,
+       -7.053146295865176
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "r-mv573cwk433k-t",
+    "building": "r-mv3gcq4lpdti",
+    "level": 1,
+    "kind": "stair",
+    "name": "Tangga ke Lantai 1",
+    "stair": "s-r-mv573cwk433k",
+    "seq": 1
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       110.43492582156841,
+       -7.053078352407852
+      ],
+      [
+       110.43496366725424,
+       -7.053078352407852
+      ],
+      [
+       110.43496366725424,
+       -7.053095887835613
+      ],
+      [
+       110.43492582156841,
+       -7.053095887835613
+      ],
+      [
+       110.43492582156841,
+       -7.053078352407852
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "r-mv56gckdm9my0-t",
+    "building": "r-mv3gcq4lpdti",
+    "level": 2,
+    "kind": "stair",
+    "name": "Tangga ke Lantai 2",
+    "stair": "s-r-mv56gckdm9my0",
+    "seq": 1
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       110.43467644182033,
+       -7.053146211978185
+      ],
+      [
+       110.43467644182033,
+       -7.053248467019148
+      ],
+      [
+       110.43464909419663,
+       -7.053248467019148
+      ],
+      [
+       110.43464909419663,
+       -7.053146211978185
+      ],
+      [
+       110.43467644182033,
+       -7.053146211978185
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "r-mv57iykg7peo-t",
+    "building": "r-mv3gcq4lpdti",
+    "level": 2,
+    "kind": "stair",
+    "name": "Tangga ke Lantai 2",
+    "stair": "s-r-mv57iykg7peo",
+    "seq": 1
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       110.43492559625639,
+       -7.053095613728708
+      ],
+      [
+       110.43496296627399,
+       -7.053095613728708
+      ],
+      [
+       110.43496296627399,
+       -7.053113045352781
+      ],
+      [
+       110.43492559625639,
+       -7.053113045352781
+      ],
+      [
+       110.43492559625639,
+       -7.053095613728708
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "r-mv57iykg7oks-t",
+    "building": "r-mv3gcq4lpdti",
+    "level": 1,
+    "kind": "stair",
+    "name": "Tangga ke Lantai 3",
+    "stair": "s-r-mv57iykg7oks",
+    "seq": 0
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       110.43492559625639,
+       -7.053096089359997
+      ],
+      [
+       110.43496296627399,
+       -7.053096089359997
+      ],
+      [
+       110.43496296627399,
+       -7.05311352098407
+      ],
+      [
+       110.43492559625639,
+       -7.05311352098407
+      ],
+      [
+       110.43492559625639,
+       -7.053096089359997
       ]
      ]
     ]
