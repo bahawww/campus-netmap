@@ -115,9 +115,21 @@ export default function EditorLayer() {
     if (mw) extra.push({ kind: 'size', line: [[mw.o.minX, mw.o.minY], [mw.o.maxX, mw.o.minY]] }, { kind: 'size', line: [[nb.minX, nb.minY], [nb.maxX, nb.minY]] })
     if (mh) extra.push({ kind: 'size', line: [[mh.o.minX, mh.o.minY], [mh.o.minX, mh.o.maxY]] }, { kind: 'size', line: [[nb.minX, nb.minY], [nb.minX, nb.maxY]] })
     setGuides([...guides, ...extra])
-    const sx = (p[0] - anchor[0]) / (cur[0] - anchor[0])
-    const sy = (p[1] - anchor[1]) / (cur[1] - anchor[1])
+    let sx = (p[0] - anchor[0]) / (cur[0] - anchor[0])
+    let sy = (p[1] - anchor[1]) / (cur[1] - anchor[1])
     if (sx < MIN_SCALE || sy < MIN_SCALE) return
+    const place = (x: number, y: number) => canPlace(items.map((i) => [i.id, scaleAround(i.pts, anchor, x, y)] as [string, Pt[]]))
+    // Ruangan: melewati dinding gedung (bentuk tidak kotak/miring) = mentok di dinding, bukan ditolak. Tiap sumbu dicari skala terbesar yang masih muat, jadi sudut bisa meluncur di sepanjang dinding.
+    if (!bmode && !place(sx, sy)) {
+      const fit = (t: (v: number) => boolean, goal: number) => { // goal tidak muat: cari terdekat ke goal yang muat, mulai dari 1 (kondisi sekarang)
+        let lo = 1, hi = goal
+        if (!t(1)) return 1
+        for (let k = 0; k < 16; k++) { const mid = (lo + hi) / 2; if (t(mid)) lo = mid; else hi = mid }
+        return lo
+      }
+      sx = Math.max(MIN_SCALE, fit((v) => place(v, 1), sx))
+      sy = Math.max(MIN_SCALE, fit((v) => place(sx, v), sy))
+    }
     const entries = items.map((i) => [i.id, scaleAround(i.pts, anchor, sx, sy)] as [string, Pt[]])
     // Ubah ukuran gedung: isi (ruangan, perangkat, pintu) TIDAK ikut diskala; ditolak kalau isi jadi keluar denah
     if (bmode) { if (!setOutline(entries[0][0], entries[0][1])) useEditor.setState({ notice: 'Denah tidak boleh memotong isi gedung atau menimpa gedung lain' }) }

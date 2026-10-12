@@ -5,6 +5,7 @@ import { follow, me, redo, setMyName, setPresence, undo, undoAll, useFollow, use
 import { mods, useEditor, wallSnap, type Arrange, type Tool } from '../editorStore'
 import type { DeviceType, LinkKind, RoomProps } from '../types'
 import HistoryPanel from './HistoryPanel'
+import Leaderboard from './Leaderboard' // TEMPORARY
 import { linkMeta, linkScope } from '../links'
 import PortGrid from './PortGrid'
 import StatusSwitch from './StatusSwitch'
@@ -53,7 +54,7 @@ const LINKS: { id: LinkKind; label: string }[] = [{ id: 'utp', label: 'UTP' }, {
 
 export default function EditorPanel() {
   const { buildingId, level, setLevel, setBuilding } = useMapStore()
-  const { data, renameBuilding, removeBuilding, addFloor, renameFloor, removeFloor, updateRoom, setPts, updateDevice, updateLink, addLink, straightenLink, routeLinks, importAll, updateBuilding, updateFloor, mergeFloors, mergeBuildings, setDoorWidth, updateDoor, pairStair, linkStairs, unlinkStairs } = useDataStore()
+  const { data, renameBuilding, removeBuilding, addFloor, renameFloor, removeFloor, updateRoom, setPts, updateDevice, updateLink, addLink, straightenLink, routeLinks, importAll, updateBuilding, updateFloor, mergeFloors, mergeBuildings, removeHole, setDoorWidth, updateDoor, pairStair, linkStairs, unlinkStairs } = useDataStore()
   const ed = useEditor()
   const { tool, setTool, selectedIds, select, setEditing, draft } = ed
   const past = useUndo((s) => s.canUndo)
@@ -151,7 +152,8 @@ export default function EditorPanel() {
   const building = data.buildings.find((b) => b.id === buildingId) ?? data.buildings[0]
   const floors = building.floors
   const rooms = data.rooms.features.filter((f) => f.properties.building === building.id && f.properties.level === level)
-  const sel = rooms.filter((f) => selectedIds.includes(f.properties.id))
+  // tangga/bordes dari lantai lain bisa terpilih (Ctrl+klik bayangannya) dan tetap diedit dari lantai ini
+  const sel = data.rooms.features.filter((f) => f.properties.building === building.id && selectedIds.includes(f.properties.id) && (f.properties.level === level || f.properties.kind === 'stair'))
   const devs = data.devices.features.filter((f) => f.properties.building === building.id && f.properties.level === level)
   const devF = (id: string) => data.devices.features.find((f) => f.properties.id === id)
   const lenOf = (l: (typeof data.links)[number]) => { const a = devF(l.a), b = devF(l.b); return a && b ? linkMeta(l, a, b).meters : 0 }
@@ -218,10 +220,20 @@ export default function EditorPanel() {
       )}
       <p className="hint">Denah gedung {bsize.w.toFixed(1)} × {bsize.h.toFixed(1)} m. Lantai, ruangan, dan perangkat tidak bisa keluar dari denah ini.</p>
       <div className="row tools">
-        <button className={tool === 'brect' ? 'on' : ''} onClick={() => setTool('brect')}>+ Gedung (kotak)</button>
-        <button className={tool === 'bpoly' ? 'on' : ''} onClick={() => setTool('bpoly')}>+ Gedung (poligon)</button>
+        <button className={tool === 'brect' && !ed.holeMode ? 'on' : ''} onClick={() => setTool('brect')}>+ Gedung (kotak)</button>
+        <button className={tool === 'bpoly' && !ed.holeMode ? 'on' : ''} onClick={() => setTool('bpoly')}>+ Gedung (poligon)</button>
       </div>
-      {(tool === 'brect' || tool === 'bpoly') && <p className="hint">{tool === 'brect' ? 'Klik dua sudut untuk denah gedung baru.' : 'Klik tiap sudut denah. Enter atau klik dua kali = selesai.'}</p>}
+      <div className="row tools">
+        <button className={tool === 'brect' && ed.holeMode ? 'on' : ''} title="Gedung donat: lubangi gedung ini dengan halaman dalam (kotak)" onClick={() => ed.startHole(false)}>🍩 Halaman dalam (kotak)</button>
+        <button className={tool === 'bpoly' && ed.holeMode ? 'on' : ''} title="Gedung donat: lubangi gedung ini dengan halaman dalam (poligon)" onClick={() => ed.startHole(true)}>🍩 Halaman dalam (poligon)</button>
+      </div>
+      {(building.holes?.length ?? 0) > 0 && (
+        <ul className="vers">
+          {building.holes!.map((h, i) => { const z = sizeM(h as Pt[]); return <li key={i}><div>Halaman dalam {i + 1} <small>{z.w.toFixed(1)} × {z.h.toFixed(1)} m</small> <button title="Hapus halaman dalam ini (area kembali jadi bagian gedung)" onClick={() => removeHole(building.id, i)}>×</button></div></li> })}
+        </ul>
+      )}
+      {(tool === 'brect' || tool === 'bpoly') && ed.holeMode && <p className="hint">Gambar halaman dalam (area terbuka di tengah gedung) di dalam denah gedung ini. Tidak boleh menimpa ruangan atau perangkat. {tool === 'brect' ? 'Klik dua sudut.' : 'Klik tiap sudut, Enter atau klik dua kali = selesai.'}</p>}
+      {(tool === 'brect' || tool === 'bpoly') && !ed.holeMode && <p className="hint">{tool === 'brect' ? 'Klik dua sudut untuk denah gedung baru.' : 'Klik tiap sudut denah. Enter atau klik dua kali = selesai.'}</p>}
       {tool === 'bpoly' && <div className="row"><button disabled={draft.length < 3} onClick={ed.finishPoly}>Selesai ({draft.length} titik)</button><button onClick={ed.cancelDraft}>Batal</button></div>}
     </>
   )
@@ -615,6 +627,7 @@ export default function EditorPanel() {
       </div>
 
       </details>
+      <Leaderboard /> {/* TEMPORARY */}
       <HistoryPanel />
     </aside>
   )

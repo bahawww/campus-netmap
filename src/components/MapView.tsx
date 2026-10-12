@@ -155,7 +155,7 @@ export default function MapView({ buildings, rooms, devices, links, doors }: { b
   const voidRings = (bid: string, lv: number) => rooms.features.filter((f) => f.properties.kind === 'void' && f.properties.building === bid && f.properties.level === lv).map((f) => [...f.geometry.coordinates[0]].reverse())
   const mkBuildings = (holes: boolean): GeoJSON.FeatureCollection => ({
     type: 'FeatureCollection',
-    features: buildings.map((b) => ({ type: 'Feature' as const, properties: { id: b.id, name: b.name, active: overview || b.id === building.id, sel: showOthers || b.id === building.id, focus: !overview && b.id === building.id, color: b.color ?? null, floorColor: b.floors.find((f) => f.level === levelOf(b.id))?.color ?? null }, geometry: { type: 'Polygon' as const, coordinates: [close(b.outline), ...(holes ? voidRings(b.id, levelOf(b.id)) : [])] } })),
+    features: buildings.map((b) => ({ type: 'Feature' as const, properties: { id: b.id, name: b.name, active: overview || b.id === building.id, sel: showOthers || b.id === building.id, focus: !overview && b.id === building.id, color: b.color ?? null, floorColor: b.floors.find((f) => f.level === levelOf(b.id))?.color ?? null }, geometry: { type: 'Polygon' as const, coordinates: [close(b.outline), ...(b.holes ?? []).map(close), ...(holes ? voidRings(b.id, levelOf(b.id)) : [])] } })),
   })
   // Void hanya melubangi pelat lantai (tampil saat zoom dekat); cangkang gedung di zoom jauh tetap utuh
   const buildingsData = useMemo(() => mkBuildings(false), [buildings, building.id, overview, level, showOthers, levels]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -251,6 +251,7 @@ export default function MapView({ buildings, rooms, devices, links, doors }: { b
     if (justDragged()) return
     const fb = f?.properties?.building as string | undefined
     if (fb && fb !== building.id && tool === 'select') return setBuilding(fb) // klik isi gedung lain = pindah ke gedung itu (bukan memilih objeknya)
+    if (id?.includes('~g') && (e.originalEvent.ctrlKey || e.originalEvent.metaKey)) return selectRooms([id.split('~g')[0]]) // Ctrl+klik tangga/bordes bayangan = pilih aslinya di lantai ini juga, tanpa pindah lantai
     if (id?.includes('~g')) return useMapStore.getState().setLevel(f?.properties?.ghostOf as number) // klik tangga di lantai tujuan = ke lantai asalnya
     if (bmode && tool === 'select') return bf && bf.properties?.id !== building.id ? setBuilding(bf.properties?.id as string) : undefined
     if (linking) return dev ? linkClick(dev.properties?.id as string) : undefined
@@ -427,7 +428,7 @@ export default function MapView({ buildings, rooms, devices, links, doors }: { b
     for (let x = Math.ceil(-margin / step) * step; x <= wM + margin; x += step) add([[b.minX + x / k.x, b.minY - margin / k.y], [b.minX + x / k.x, b.minY + (hM + margin) / k.y]], Math.abs(x % (step * 5)) < 1e-9)
     for (let y = Math.ceil(-margin / step) * step; y <= hM + margin; y += step) add([[b.minX - margin / k.x, b.minY + y / k.y], [b.minX + (wM + margin) / k.x, b.minY + y / k.y]], Math.abs(y % (step * 5)) < 1e-9)
     const big = 0.05
-    const mask: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [[[b.minX - big, b.minY - big], [b.maxX + big, b.minY - big], [b.maxX + big, b.maxY + big], [b.minX - big, b.maxY + big], [b.minX - big, b.minY - big]], close(o)] } }] }
+    const mask: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [[[b.minX - big, b.minY - big], [b.maxX + big, b.minY - big], [b.maxX + big, b.maxY + big], [b.minX - big, b.maxY + big], [b.minX - big, b.minY - big]], close(o)] } }, ...(building.holes ?? []).map((h) => ({ type: 'Feature' as const, properties: {}, geometry: { type: 'Polygon' as const, coordinates: [close(h)] } }))] }
     return { mask, grid: { type: 'FeatureCollection', features: lines } as GeoJSON.FeatureCollection }
   }, [focusOn, building])
 
