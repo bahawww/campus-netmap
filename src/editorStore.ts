@@ -45,6 +45,8 @@ interface EditorState {
   snapMark: Pt | null
   fit: number
   help: boolean
+  showDims: boolean // label ukuran & luas ruangan di peta (mode edit, zoom dekat)
+  toggleDims: () => void
   toggleSnap: () => void
   toggleOrtho: () => void
   setSnap: (label: string, mark: Pt | null) => void
@@ -282,6 +284,8 @@ export const useEditor = create<EditorState>((set, get) => {
     snapMark: null,
     fit: 0,
     help: false,
+    showDims: true,
+    toggleDims: () => set((s) => ({ showDims: !s.showDims })),
     tool: 'select',
     deviceType: 'ap',
     focus: false,

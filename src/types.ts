@@ -6,6 +6,7 @@ export interface Floor {
   color?: string // warna lantai (pelat lantai saat lantai ini dibuka)
   level: number // mirip "layerIndex" di Steerpath: angka internal lantai
   name: string // label yang dilihat user
+  height?: number // tinggi lantai ke lantai (m); kosong = 3,5 m. Dipakai untuk kabel antar lantai dan jumlah anak tangga
 }
 
 export interface Building {
@@ -50,6 +51,9 @@ export interface RoomProps {
   ramp?: boolean // landai (panah arah), bukan anak tangga
   axis?: boolean // tangga: anak tangga diputar 90° (lari sepanjang sisi pendek)
   rev?: boolean // tangga: ujung bawah/atas ditukar (panah naik berbalik)
+  code?: string // nomor/kode ruang, mis. "B.201"
+  use?: string // fungsi ruang, mis. Lab, Kelas, Ruang server
+  capacity?: number // kapasitas orang
   name: string
 }
 
