@@ -48,6 +48,8 @@ export interface RoomProps {
   flat?: boolean // bordes / ruang istirahat tanpa anak tangga (penghubung di tengah tangga)
   ramp?: boolean // landai (panah arah), bukan anak tangga
   toLevel?: number // khusus tangga: level lantai lain yang dihubungkan (tangga tampil di kedua lantai)
+  axis?: boolean // tangga: anak tangga diputar 90° (lari sepanjang sisi pendek)
+  rev?: boolean // tangga: ujung bawah/atas ditukar (panah naik berbalik)
   name: string
 }
 
