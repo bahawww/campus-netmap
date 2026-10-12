@@ -12,7 +12,7 @@ import Marquee from './Marquee'
 import LinkLayer from './LinkLayer'
 import Collaborators from './Collaborators'
 import Ruler from './Ruler'
-import { setPresence } from '../collab'
+import { follow, setPresence, useFollow, usePeers } from '../collab'
 import { coverageCached } from '../coverage'
 import { useAnalysis } from '../analysis'
 import { effStatus, fmtAgo, useLiveDevices, useLiveFull } from '../live'
@@ -81,6 +81,8 @@ export default function MapView({ buildings, rooms, devices, links, doors }: { b
   const placing = editing && tool === 'device'
   const linking = editing && tool === 'link'
   const mapRef = useRef<MapRef>(null)
+  const followId = useFollow((st) => st.id)
+  const followPeer = usePeers((st) => st.peers.find((p) => p.id === followId))
   const baseStyle = useBaseStyle()
 
   // Pindah gedung: terbang ke gedung itu
@@ -91,6 +93,17 @@ export default function MapView({ buildings, rooms, devices, links, doors }: { b
     if (skipFly.current) { skipFly.current = false; return }
     mapRef.current?.flyTo(overview ? { ...HOME, duration: 1200 } : { center: building.center, zoom: building.zoom })
   }, [buildingId]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Mode menonton: ikuti gedung, lantai, dan kamera orang yang dipilih. Orang itu pergi = berhenti.
+  useEffect(() => {
+    if (followId === null) return
+    if (!followPeer) return follow(null)
+    const ms = useMapStore.getState()
+    if (followPeer.bid !== ms.buildingId) { skipFly.current = true; ms.setBuilding(followPeer.bid) }
+    if (followPeer.bid && followPeer.level !== useMapStore.getState().level) ms.setLevel(followPeer.level)
+    const v = followPeer.view
+    if (v) mapRef.current?.easeTo({ center: v.c, zoom: v.z, bearing: v.b, duration: 150, essential: true })
+  }, [followId, followPeer]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Ringkasan: zoom dekat langsung "tembus" ke isi lantai dasar (level 0) semua gedung; zoom jauh kembali ke gedung
   // Gedung lain tetap tampak isinya (lantai terakhir dilihat) saat zoom dekat, di mode lihat maupun edit; gedung terpilih menampilkan lantai pilihan. Mode fokus: hanya gedung terpilih.
@@ -140,9 +153,21 @@ export default function MapView({ buildings, rooms, devices, links, doors }: { b
   }, [links, devices, visibleDevices, live, buildings])
   // Void = bukaan tanpa lantai: dilubangkan dari pelat lantai (cincin dalam, berlawanan arah)
   const voidRings = (bid: string, lv: number) => rooms.features.filter((f) => f.properties.kind === 'void' && f.properties.building === bid && f.properties.level === lv).map((f) => [...f.geometry.coordinates[0]].reverse())
-  const buildingsData = useMemo<GeoJSON.FeatureCollection>(() => ({
+  const mkBuildings = (holes: boolean): GeoJSON.FeatureCollection => ({
     type: 'FeatureCollection',
-    features: buildings.map((b) => ({ type: 'Feature' as const, properties: { id: b.id, name: b.name, active: overview || b.id === building.id, sel: showOthers || b.id === building.id, focus: !overview && b.id === building.id, color: b.color ?? null, floorColor: b.floors.find((f) => f.level === levelOf(b.id))?.color ?? null }, geometry: { type: 'Polygon' as const, coordinates: [close(b.outline), ...voidRings(b.id, levelOf(b.id))] } })),
+    features: buildings.map((b) => ({ type: 'Feature' as const, properties: { id: b.id, name: b.name, active: overview || b.id === building.id, sel: showOthers || b.id === building.id, focus: !overview && b.id === building.id, color: b.color ?? null, floorColor: b.floors.find((f) => f.level === levelOf(b.id))?.color ?? null }, geometry: { type: 'Polygon' as const, coordinates: [close(b.outline), ...(holes ? voidRings(b.id, levelOf(b.id)) : [])] } })),
+  })
+  // Void hanya melubangi pelat lantai (tampil saat zoom dekat); cangkang gedung di zoom jauh tetap utuh
+  const buildingsData = useMemo(() => mkBuildings(false), [buildings, building.id, overview, level, showOthers, levels]) // eslint-disable-line react-hooks/exhaustive-deps
+  const floorsData = useMemo(() => mkBuildings(true), [buildings, building.id, overview, level, rooms, showOthers, levels]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Void = bukaan di pelat lantai: yang tampak di bawahnya adalah isi lantai di bawahnya (dimmed), bukan peta dasar. Dasar abu-abu kalau tak ada lantai di bawah.
+  const belowData = useMemo<GeoJSON.FeatureCollection>(() => ({
+    type: 'FeatureCollection',
+    features: buildings.flatMap((b) => {
+      const lv = levelOf(b.id)
+      if (!rooms.features.some((f) => f.properties.kind === 'void' && f.properties.building === b.id && f.properties.level === lv)) return []
+      return rooms.features.filter((f) => f.properties.building === b.id && f.properties.level === lv - 1 && f.properties.kind !== 'void')
+    }),
   }), [buildings, building.id, overview, level, rooms, showOthers, levels]) // eslint-disable-line react-hooks/exhaustive-deps
   // Tangga tampil di kedua lantai: salinan "hantu" di lantai tujuan (klik = pindah ke lantai asal). Plus garis anak tangga.
   const dirOf = (p: { level: number; toLevel?: number; ghostOf?: number }) => ((p.ghostOf ?? p.toLevel) === undefined ? 'none' : (p.ghostOf ?? p.toLevel)! > p.level ? 'up' : 'down')
@@ -150,13 +175,31 @@ export default function MapView({ buildings, rooms, devices, links, doors }: { b
     const floorName = (f: Rooms['features'][number], lv: number) => buildings.find((b) => b.id === f.properties.building)?.floors.find((x) => x.level === lv)?.name ?? lv
     const stairs = rooms.features.filter((f) => f.properties.kind === 'stair')
     const ids = new Set(rooms.features.map((f) => f.properties.id))
-    const ghosts = stairs.filter((f) => f.properties.toLevel !== undefined && !f.properties.links?.some((x) => ids.has(x))).map((f) => ({ ...f, properties: { ...f.properties, id: `${f.properties.id}~g`, level: f.properties.toLevel!, ghostOf: f.properties.level, name: `Tangga dari ${floorName(f, f.properties.level)}`, locked: true } }))
+    const flatGhosts = stairs.filter((f) => f.properties.flat).flatMap((f) => { // bordes tampil pudar di lantai tangga yang terhubung dengannya
+      const lv = new Set<number>()
+      for (const x of f.properties.links ?? []) { const s = stairs.find((r) => r.properties.id === x); if (s) { lv.add(s.properties.level); if (s.properties.toLevel !== undefined) lv.add(s.properties.toLevel) } }
+      lv.delete(f.properties.level)
+      return [...lv].map((l) => ({ ...f, properties: { ...f.properties, id: `${f.properties.id}~g${l}`, level: l, ghostOf: f.properties.level, name: `Bordes dari ${floorName(f, f.properties.level)}`, locked: true } }))
+    })
+    const ghosts = [...stairs.filter((f) => f.properties.toLevel !== undefined && !f.properties.links?.some((x) => ids.has(x))).map((f) => ({ ...f, properties: { ...f.properties, id: `${f.properties.id}~g`, level: f.properties.toLevel!, ghostOf: f.properties.level, name: `Tangga dari ${floorName(f, f.properties.level)}`, locked: true } })), ...flatGhosts]
     const xs: GeoJSON.Feature[] = rooms.features.filter((f) => f.properties.kind === 'void').flatMap((f) => { const r = open(f.geometry.coordinates[0]), b = bbox(r), p = { building: f.properties.building, level: f.properties.level, kind: 'void' }; return [[[b.minX, b.minY], [b.maxX, b.maxY]], [[b.minX, b.maxY], [b.maxX, b.minY]]].map((c) => ({ type: 'Feature' as const, properties: p, geometry: { type: 'LineString' as const, coordinates: c } })) }) // kotak ber-X
     const steps: GeoJSON.Feature[] = [...xs, ...[...stairs, ...ghosts].flatMap((f) => stairSteps(open(f.geometry.coordinates[0]), f.properties.ramp, f.properties.flat).map((line) => ({ type: 'Feature' as const, properties: { building: f.properties.building, level: f.properties.level, dir: dirOf(f.properties) }, geometry: { type: 'LineString' as const, coordinates: line } })))]
     // Arah tangga dari lantai ini: naik (lantai tujuan di atas) / turun; bayangan (ghost) = kebalikan lantai asalnya
     const withDir = (f: Rooms['features'][number]) => (f.properties.kind === 'stair' && !f.properties.flat ? { ...f, properties: { ...f.properties, dir: dirOf(f.properties) } } : f)
     return { roomsData: { ...rooms, features: [...rooms.features.map(withDir), ...ghosts.map(withDir)] } as Rooms, stepsData: { type: 'FeatureCollection', features: steps } as GeoJSON.FeatureCollection }
   }, [rooms, buildings])
+  // Bayangan pembanding: tangga/bordes terpilih menampilkan pasangannya di lantai lain (ukuran & posisi asli) di belakangnya
+  const shadowData = useMemo<GeoJSON.FeatureCollection>(() => {
+    const feats: GeoJSON.Feature[] = []
+    if (editing) for (const f of rooms.features) {
+      if (f.properties.kind !== 'stair' || !selectedIds.includes(f.properties.id) || f.properties.building !== building.id || f.properties.level !== level) continue
+      for (const id of f.properties.links ?? []) {
+        const o = rooms.features.find((r) => r.properties.id === id)
+        if (o && o.properties.level !== level) feats.push({ type: 'Feature', properties: {}, geometry: o.geometry })
+      }
+    }
+    return { type: 'FeatureCollection', features: feats }
+  }, [editing, rooms, selectedIds, building.id, level])
   const doorsData = useMemo<Doors>(() => ({ ...doors, features: doors.features.filter((f) => onFloor(f.properties)) }), [doors, building.id, level, overview, showOthers, levels]) // eslint-disable-line react-hooks/exhaustive-deps
   // Pintu terbuka: daun + busur ayun (ke dalam ruangan induk, atau ke luar)
   const swingData = useMemo<GeoJSON.FeatureCollection>(() => ({
@@ -195,7 +238,7 @@ export default function MapView({ buildings, rooms, devices, links, doors }: { b
   const onClick = (e: MapLayerMouseEvent) => {
     const feats = e.features ?? []
     const dev = feats.find(isDev)
-    const bf = feats.find((x) => x.layer.id === 'bld-fill')
+    const bf = feats.find((x) => x.layer.id === 'bld-fill' || x.layer.id === 'bld-fill-near')
     const f = dev ?? feats.find((x) => x.layer.id === 'doors-hit') ?? feats.find((x) => x.layer.id === 'links-hit') ?? feats.find((x) => x.layer.id === 'rooms-fill')
     const id = f?.properties?.id as string | undefined
     const rs = feats.find((x) => x.layer.id === 'riser-dot')
@@ -208,7 +251,7 @@ export default function MapView({ buildings, rooms, devices, links, doors }: { b
     if (justDragged()) return
     const fb = f?.properties?.building as string | undefined
     if (fb && fb !== building.id && tool === 'select') return setBuilding(fb) // klik isi gedung lain = pindah ke gedung itu (bukan memilih objeknya)
-    if (id?.endsWith('~g')) return useMapStore.getState().setLevel(f?.properties?.ghostOf as number) // klik tangga di lantai tujuan = ke lantai asalnya
+    if (id?.includes('~g')) return useMapStore.getState().setLevel(f?.properties?.ghostOf as number) // klik tangga di lantai tujuan = ke lantai asalnya
     if (bmode && tool === 'select') return bf && bf.properties?.id !== building.id ? setBuilding(bf.properties?.id as string) : undefined
     if (linking) return dev ? linkClick(dev.properties?.id as string) : undefined
     if (tool === 'select') {
@@ -313,6 +356,7 @@ export default function MapView({ buildings, rooms, devices, links, doors }: { b
   }, [setGuides, setSnap])
 
   const lastPresence = useRef(0)
+  const lastView = useRef(0)
   const onMouseMove = (e: MapLayerMouseEvent) => {
     if (grab.current) { dragGrab(e); return }
     usePointer.setState({ p: [e.lngLat.lng, e.lngLat.lat] })
@@ -423,7 +467,7 @@ export default function MapView({ buildings, rooms, devices, links, doors }: { b
       minZoom={MIN_ZOOM}
       maxBounds={MAX_BOUNDS}
       maxZoom={22}
-      interactiveLayerIds={editing ? (bmode && tool === 'select' ? ['bld-fill'] : ['devices-hit', 'devices', 'riser-dot', 'doors-hit', 'links-hit', 'rooms-fill', 'bld-fill']) : ['devices', 'riser-dot', 'bld-fill']}
+      interactiveLayerIds={editing ? (bmode && tool === 'select' ? ['bld-fill', 'bld-fill-near'] : ['devices-hit', 'devices', 'riser-dot', 'doors-hit', 'links-hit', 'rooms-fill', 'bld-fill', 'bld-fill-near']) : ['devices', 'riser-dot', 'bld-fill', 'bld-fill-near']}
       boxZoom={false}
       dragRotate={!focusOn}
       onClick={onClick}
@@ -431,6 +475,8 @@ export default function MapView({ buildings, rooms, devices, links, doors }: { b
       onMouseMove={onMouseMove}
       onMove={(e) => {
         view.center = [e.viewState.longitude, e.viewState.latitude]
+        if (e.originalEvent && useFollow.getState().id !== null) follow(null) // geser/zoom manual = berhenti menonton
+        if (editing && Date.now() - lastView.current > 100) { lastView.current = Date.now(); setPresence({ view: { c: view.center, z: e.viewState.zoom, b: e.viewState.bearing } }) }
         setBearing(e.viewState.bearing)
         // Zoom out manual cukup jauh dari gedung terpilih = otomatis ke ringkasan (kecuali sedang edit)
         if (!editing && buildingId && e.originalEvent && e.viewState.zoom < AUTO_OVERVIEW_ZOOM) { skipFly.current = true; setBuilding('') }
@@ -452,21 +498,41 @@ export default function MapView({ buildings, rooms, devices, links, doors }: { b
         </>
       )}
       <Source id="buildings" type="geojson" data={buildingsData}>
-        <Layer id="bld-fill" type="fill" filter={focusOn ? ['==', ['get', 'sel'], true] : ['has', 'id']} paint={{ 'fill-color': ['coalesce', ['get', 'color'], '#adb5bd'], 'fill-opacity': overview ? 0.85 : ['interpolate', ['linear'], ['zoom'], 17, 0.9, 18.5, 0.4] }} />
-        <Layer id="floor-fill" type="fill" minzoom={FLOOR_ZOOM} filter={['==', ['get', 'sel'], true]} paint={{ 'fill-color': ['coalesce', ['get', 'floorColor'], '#ffec99'], 'fill-opacity': 0.95 }} />
+        <Layer id="bld-fill" type="fill" maxzoom={FLOOR_ZOOM} filter={focusOn ? ['==', ['get', 'sel'], true] : ['has', 'id']} paint={{ 'fill-color': ['coalesce', ['get', 'color'], '#adb5bd'], 'fill-opacity': overview ? 0.85 : ['interpolate', ['linear'], ['zoom'], 17, 0.9, 18.5, 0.4] }} />
+      </Source>
+      <Source id="void-base" type="geojson" data={buildingsData}>
+        <Layer id="void-base-fill" type="fill" minzoom={FLOOR_ZOOM} filter={['==', ['get', 'sel'], true]} paint={{ 'fill-color': '#adb5bd', 'fill-opacity': 1 }} />
+      </Source>
+      <Source id="below" type="geojson" data={belowData}>
+        <Layer id="below-fill" type="fill" minzoom={FLOOR_ZOOM} paint={{ 'fill-color': ['coalesce', ['get', 'color'], ['match', ['get', 'kind'], 'corridor', '#f1f3f5', 'stair', '#ffd8a8', '#a5d8ff']], 'fill-opacity': 0.55 }} />
+        <Layer id="below-line" type="line" minzoom={FLOOR_ZOOM} paint={{ 'line-color': '#495057', 'line-width': 1, 'line-opacity': 0.5 }} />
+      </Source>
+      <Source id="floors" type="geojson" data={floorsData}>
+        <Layer id="bld-fill-near" type="fill" minzoom={FLOOR_ZOOM} filter={focusOn ? ['==', ['get', 'sel'], true] : ['has', 'id']} paint={{ 'fill-color': ['coalesce', ['get', 'color'], '#adb5bd'], 'fill-opacity': overview ? 0.85 : ['interpolate', ['linear'], ['zoom'], 17, 0.9, 18.5, 0.4] }} />
+        <Layer id="floor-fill" type="fill" minzoom={FLOOR_ZOOM} filter={['==', ['get', 'sel'], true]} paint={{ 'fill-color': ['coalesce', ['get', 'floorColor'], '#ffec99'], 'fill-opacity': 1 }} />
+      </Source>
+      <Source id="buildings-top" type="geojson" data={buildingsData}>
         <Layer id="bld-line" type="line" filter={focusOn ? ['==', ['get', 'sel'], true] : ['has', 'id']} paint={{ 'line-color': ['case', ['get', 'focus'], '#e67700', '#495057'], 'line-width': ['case', ['get', 'active'], 2.5, 1.5], 'line-dasharray': [3, 2] }} />
         <Layer id="bld-label" type="symbol" filter={focusOn ? ['==', ['get', 'sel'], true] : ['has', 'id']} maxzoom={FLOOR_ZOOM} layout={{ 'text-field': ['get', 'name'], 'text-size': 14, 'text-font': ['Noto Sans Bold'] }} paint={{ 'text-color': '#212529', 'text-halo-color': '#fff', 'text-halo-width': 1.5 }} />
       </Source>
 
+      <Source id="stair-shadow" type="geojson" data={shadowData}>
+        <Layer id="stair-shadow-fill" type="fill" minzoom={FLOOR_ZOOM} paint={{ 'fill-color': '#495057', 'fill-opacity': 0.22 }} />
+      </Source>
+
       <Source id="rooms" type="geojson" data={roomsData}>
         <Layer id="rooms-fill" type="fill" minzoom={FLOOR_ZOOM} filter={here}
-          paint={{ 'fill-color': ['coalesce', ['get', 'color'], ['match', ['get', 'kind'], 'corridor', '#f1f3f5', 'stair', ['case', ['==', ['get', 'flat'], true], '#ffe8cc', ['==', ['get', 'dir'], 'down'], '#d0bfff', '#ffd8a8'], '#a5d8ff']], 'fill-opacity': ['case', ['==', ['get', 'kind'], 'void'], 0, ['has', 'ghostOf'], 0.55, 0.92] }} />
+          paint={{ 'fill-color': ['coalesce', ['get', 'color'], ['match', ['get', 'kind'], 'corridor', '#f1f3f5', 'void', '#212529', 'stair', ['case', ['==', ['get', 'flat'], true], '#ffe8cc', ['==', ['get', 'dir'], 'down'], '#d0bfff', '#ffd8a8'], '#a5d8ff']], 'fill-opacity': ['case', ['==', ['get', 'kind'], 'void'], 0.12, ['has', 'ghostOf'], 0.55, 0.92] }} />
         <Layer id="rooms-line" type="line" minzoom={FLOOR_ZOOM} filter={here} paint={{ 'line-color': ['match', ['get', 'kind'], 'corridor', '#868e96', 'stair', ['case', ['==', ['get', 'dir'], 'down'], '#7048e8', '#d9480f'], 'void', '#495057', '#1971c2'], 'line-width': 1.2 }} />
         <Layer id="rooms-lock" type="line" minzoom={FLOOR_ZOOM} filter={['all', here, ['==', ['get', 'locked'], true]]} paint={{ 'line-color': '#495057', 'line-width': 2.5, 'line-dasharray': [1, 1] }} />
         <Layer id="rooms-hover" type="line" minzoom={FLOOR_ZOOM} filter={ids(hover ? [hover] : [])} paint={{ 'line-color': '#e8590c', 'line-width': 2, 'line-opacity': 0.7 }} />
         <Layer id="rooms-sel" type="line" minzoom={FLOOR_ZOOM} filter={ids(editing ? selectedIds : [])} paint={{ 'line-color': '#e8590c', 'line-width': 3 }} />
         <Layer id="rooms-label" type="symbol" minzoom={FLOOR_ZOOM} filter={['all', here, ['match', ['get', 'kind'], ['room', 'stair'], true, false]]}
           layout={{ 'text-field': ['get', 'name'], 'text-size': 11, 'text-font': ['Noto Sans Bold'], visibility: showLabels ? 'visible' : 'none' }} paint={{ 'text-color': '#0b4a8f' }} />
+      </Source>
+
+      <Source id="stair-shadow-top" type="geojson" data={shadowData}>
+        <Layer id="stair-shadow-line" type="line" minzoom={FLOOR_ZOOM} paint={{ 'line-color': '#495057', 'line-width': 1.5, 'line-dasharray': [3, 2], 'line-opacity': 0.8 }} />
       </Source>
 
       {coverage && (
@@ -504,7 +570,7 @@ export default function MapView({ buildings, rooms, devices, links, doors }: { b
       </Source>
       <EditorLayer />
       <LinkLayer />
-      {editing && <Collaborators />}
+      {(editing || followId !== null) && <Collaborators />}
       <Marquee />
 
       <Source id="doors" type="geojson" data={doorsData}>

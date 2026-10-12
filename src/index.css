@@ -95,6 +95,10 @@ small.inline { display: inline; margin-left: 4px; }
 .sync.online { color: #2b8a3e; background: #ebfbee; } .sync.offline { color: #c92a2a; background: #fff5f5; }
 .peers { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
 .peers span { color: #fff; font-size: 12px; padding: 2px 8px; border-radius: 10px; }
+.panel .peers button.peer { color: #fff; font-size: 12px; padding: 2px 8px; border: 2px solid transparent; border-radius: 10px; cursor: pointer; }
+.panel .peers button.peer.on { border-color: #212529; box-shadow: 0 0 0 2px #fff, 0 0 0 4px #212529; }
+.follow-bar { position: absolute; left: 50%; bottom: 72px; transform: translateX(-50%); z-index: 6; display: flex; gap: 10px; align-items: center; padding: 6px 12px; background: #212529e6; color: #f1f3f5; border-radius: 20px; font-size: 13px; }
+.follow-bar button { padding: 3px 10px; border: 1px solid #adb5bd; border-radius: 12px; background: transparent; color: #f1f3f5; cursor: pointer; }
 .peer-cursor { display: flex; align-items: flex-start; gap: 2px; }
 .peer-cursor span { color: #fff; font-size: 11px; padding: 1px 6px; border-radius: 8px; white-space: nowrap; margin-top: 10px; }
 

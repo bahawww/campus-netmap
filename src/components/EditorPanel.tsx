@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useMapStore } from '../store'
 import { useDataStore } from '../dataStore'
-import { me, redo, setMyName, setPresence, undo, undoAll, useMe, usePeers, useSync, useUndo } from '../collab'
+import { follow, me, redo, setMyName, setPresence, undo, undoAll, useFollow, useMe, usePeers, useSync, useUndo } from '../collab'
 import { mods, useEditor, wallSnap, type Arrange, type Tool } from '../editorStore'
 import type { DeviceType, LinkKind, RoomProps } from '../types'
 import HistoryPanel from './HistoryPanel'
@@ -53,16 +53,20 @@ const LINKS: { id: LinkKind; label: string }[] = [{ id: 'utp', label: 'UTP' }, {
 
 export default function EditorPanel() {
   const { buildingId, level, setLevel, setBuilding } = useMapStore()
-  const { data, renameBuilding, removeBuilding, addFloor, renameFloor, removeFloor, updateRoom, setPts, updateDevice, updateLink, addLink, straightenLink, routeLinks, importAll, updateBuilding, updateFloor, setDoorWidth, updateDoor, pairStair, linkStairs, unlinkStairs } = useDataStore()
+  const { data, renameBuilding, removeBuilding, addFloor, renameFloor, removeFloor, updateRoom, setPts, updateDevice, updateLink, addLink, straightenLink, routeLinks, importAll, updateBuilding, updateFloor, mergeFloors, mergeBuildings, setDoorWidth, updateDoor, pairStair, linkStairs, unlinkStairs } = useDataStore()
   const ed = useEditor()
   const { tool, setTool, selectedIds, select, setEditing, draft } = ed
   const past = useUndo((s) => s.canUndo)
   const future = useUndo((s) => s.canRedo)
   const sync = useSync((s) => s.status)
   const peers = usePeers((s) => s.peers)
+  const following = useFollow((s) => s.id)
   const myName = useMe((s) => s.name)
   const clip = ed.clipboard.rooms.length + ed.clipboard.devices.length
   const [newFloor, setNewFloor] = useState('')
+  const [mergeFl, setMergeFl] = useState<number[]>([]) // lantai yang dicentang untuk digabung
+  const [mergeBl, setMergeBl] = useState<string[]>([]) // gedung lain yang dicentang untuk digabung ke gedung aktif
+  const [mergeMsg, setMergeMsg] = useState('')
   const [copyFloor, setCopyFloor] = useState(false)
   const [tab, setTab] = useState<'struktur' | 'gambar' | 'daftar'>('struktur')
   const { showLinks, showLabels, toggleView } = useMapStore()
@@ -92,7 +96,7 @@ export default function EditorPanel() {
         if (k === 'm') { s.setTool('ruler'); return }
         if (!bm && k === 'd') { s.setTool('door'); return }
         if (!bm && k === 'o') { s.setTool('void'); return }
-        if (!bm && k === 't') { if (s.tool === 'stair') s.setStairKind(s.stairKind === 'tangga' ? 'flat' : 'tangga'); else s.setTool('stair'); return } // T lagi = ganti bentuk
+        if (!bm && k === 't') { if (s.tool === 'stair') s.setStairKind(s.stairKind === 'tangga' ? 'landing' : s.stairKind === 'landing' ? 'flat' : 'tangga'); else s.setTool('stair'); return } // T lagi = ganti bentuk
         if (k === 'x') { s.toggleFocus(); return }
         if (k === 'f') { s.requestFit(); return }
         if (k === 'l') { s.toggleLock(); return }
@@ -108,6 +112,7 @@ export default function EditorPanel() {
       else if (mod && k === 'v') { e.preventDefault(); s.paste() }
       else if (mod && k === 'd') { e.preventDefault(); s.duplicate() }
       else if (mod && k === 'a') { e.preventDefault(); s.selectAll() }
+      else if (mod && k === 'j') { e.preventDefault(); s.mergeRooms() }
       else if (e.key === 'Escape') { if (s.draft.length) s.cancelDraft(); else if (s.tool !== 'select') s.setTool('select'); else s.select([]) }
       else if (e.key === 'Enter' && s.tool === 'poly') s.finishPoly()
       else if (e.key === 'Backspace' && s.draft.length) s.popDraft()
@@ -191,6 +196,26 @@ export default function EditorPanel() {
         <input value={building.name} onChange={(e) => renameBuilding(building.id, e.target.value)} />
         <ColorPick value={building.color} fallback={DEF.building} onChange={(c) => updateBuilding(building.id, { color: c })} />
       </div>
+      {data.buildings.length > 1 && (
+        <details className="data">
+          <summary>Gabungkan gedung ke "{building.name}"</summary>
+          {data.buildings.filter((b) => b.id !== building.id).map((b) => (
+            <label key={b.id} className="chk"><input type="checkbox" checked={mergeBl.includes(b.id)} onChange={(e) => setMergeBl(e.target.checked ? [...mergeBl, b.id] : mergeBl.filter((x) => x !== b.id))} /> {b.name}</label>
+          ))}
+          {(() => {
+            const ids = mergeBl.filter((id) => data.buildings.some((b) => b.id === id))
+            return <>
+              <div className="row"><button className="primary" disabled={!ids.length} title="Denah digabung, lantai selevel disatukan, gedung lain dihapus. Gedung harus bersentuhan." onClick={() => {
+                if (!confirm(`Gabungkan ${ids.length} gedung ke "${building.name}"? Denah disatukan, lantai selevel digabung, gedung lainnya dihapus.`)) return
+                const ok = mergeBuildings(building.id, ids)
+                setMergeMsg(ok ? '' : 'Gagal: denah harus bersentuhan/bertumpuk dan tidak menimpa gedung lain')
+                if (ok) setMergeBl([])
+              }}>⊕ Gabungkan {ids.length || ''} gedung</button></div>
+              {mergeMsg && <p className="err">{mergeMsg}</p>}
+            </>
+          })()}
+        </details>
+      )}
       <p className="hint">Denah gedung {bsize.w.toFixed(1)} × {bsize.h.toFixed(1)} m. Lantai, ruangan, dan perangkat tidak bisa keluar dari denah ini.</p>
       <div className="row tools">
         <button className={tool === 'brect' ? 'on' : ''} onClick={() => setTool('brect')}>+ Gedung (kotak)</button>
@@ -212,7 +237,7 @@ export default function EditorPanel() {
         }}>Batal edit</button>
       </div>
       <div className="row"><label className="chk">Namamu <input value={myName} style={{ borderColor: me.color }} onChange={(e) => setMyName(e.target.value)} /></label></div>
-      {peers.length > 0 && <div className="peers">{peers.map((p) => <span key={p.id} style={{ background: p.user.color }}>{p.user.name}</span>)}</div>}
+      {peers.length > 0 && <div className="peers">{peers.map((p) => <button key={p.id} className={`peer${following === p.id ? ' on' : ''}`} style={{ background: p.user.color }} title={following === p.id ? 'Berhenti menonton' : `Tonton ${p.user.name}: kamera mengikuti dia`} onClick={() => follow(following === p.id ? null : p.id)}>{following === p.id ? '👁 ' : ''}{p.user.name}</button>)}</div>}
       {ed.notice && <p className="err">{ed.notice}</p>}
       {ed.mode !== 'building' && (<>
       {selectedIds.length > 1 && (
@@ -402,6 +427,7 @@ export default function EditorPanel() {
       <ul className="floorlist">
         {[...floors].reverse().map((f) => (
           <li key={f.level} className={f.level === level ? 'sel' : ''} onClick={() => setLevel(f.level)}>
+            <input type="checkbox" style={{ flex: 'none', width: 'auto' }} title="Centang 2+ lantai untuk digabung" checked={mergeFl.includes(f.level)} onClick={(e) => e.stopPropagation()} onChange={(e) => setMergeFl(e.target.checked ? [...mergeFl, f.level] : mergeFl.filter((l) => l !== f.level))} />
             <input value={f.name} onClick={(e) => e.stopPropagation()} onChange={(e) => renameFloor(building.id, f.level, e.target.value)} />
             <ColorPick value={f.color} fallback={DEF.floor} onChange={(c) => updateFloor(building.id, f.level, { color: c })} />
             <button title="Hapus lantai" disabled={floors.length < 2} onClick={(e) => {
@@ -414,6 +440,15 @@ export default function EditorPanel() {
           </li>
         ))}
       </ul>
+      {mergeFl.filter((l) => floors.some((f) => f.level === l)).length >= 2 && (() => {
+        const ls = mergeFl.filter((l) => floors.some((f) => f.level === l)).sort((a, b) => a - b)
+        const tf = floors.find((f) => f.level === ls[0])
+        return <div className="row"><button className="primary" title="Isi lantai lain (ruangan, perangkat, pintu) pindah ke lantai terendah yang dicentang; lantai yang digabung dihapus" onClick={() => {
+          if (!confirm(`Gabungkan ${ls.length} lantai ke "${tf?.name}"? Ruangan, perangkat, dan pintu dipindah; lantai lainnya dihapus.`)) return
+          const t = mergeFloors(building.id, ls)
+          if (t !== null) { setLevel(t); setMergeFl([]) }
+        }}>⊕ Gabungkan {ls.length} lantai ke {tf?.name}</button></div>
+      })()}
       <form className="row" onSubmit={(e) => { e.preventDefault(); setLevel(addFloor(building.id, newFloor, copyFloor ? level : undefined)); setNewFloor('') }}>
         <input placeholder="Nama lantai baru" value={newFloor} onChange={(e) => setNewFloor(e.target.value)} />
         <button>Tambah</button>
@@ -470,6 +505,7 @@ export default function EditorPanel() {
           {sel.length > 1 && (
             <>
               <div className="row tools">{ARRANGE.map(([k, ic, t]) => <button key={k} title={t} disabled={k.startsWith('dist') && sel.length < 3} onClick={() => ed.arrange(k)}>{ic}</button>)}</div>
+              <div className="row tools"><button title="Gabungkan ruangan terpilih jadi satu (Ctrl+J). Harus satu lantai dan bersentuhan/bertumpuk" onClick={ed.mergeRooms}>⊕ Gabungkan ruangan</button></div>
               <div className="row tools"><button onClick={() => ed.matchSize('w')}>Samakan lebar</button><button onClick={() => ed.matchSize('h')}>Samakan tinggi</button></div>
             </>
           )}

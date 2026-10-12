@@ -232,3 +232,71 @@ export function doorSwing(a: Pt, b: Pt, ring: Pt[], opts: { flip?: boolean; out?
   const at = (th: number): Pt => [(hx + Math.cos(th) * w) / m.x, (hy + Math.sin(th) * w) / m.y]
   return { leaf: [h, at(a1)], arc: [h, ...Array.from({ length: 13 }, (_, i) => at(a0 + (d * i) / 12))] }
 }
+
+// ---- Gabung poligon (union). Hasil satu cincin luar, atau null kalau tidak bersambung (lubang diabaikan). ----
+// Cara: semua sisi dipecah di titik potong/sentuh, sisi yang berada di dalam poligon lain atau bersebelahan berlawanan arah dibuang, sisanya dirangkai jadi cincin.
+export function unionPolys(polys: Pt[][]): Pt[] | null {
+  if (polys.length < 2) return polys[0] ?? null
+  const lat = polys[0][0][1], m = mPerDeg(lat)
+  const Q = 1e4 // kunci simpul: 0,1 mm
+  const key = (p: Pt) => `${Math.round(p[0] * Q)},${Math.round(p[1] * Q)}`
+  const area2 = (r: Pt[]) => r.reduce((s, p, i) => { const q = r[(i + 1) % r.length]; return s + p[0] * q[1] - q[0] * p[1] }, 0)
+  const rings = polys.map((r) => { const q = r.map((p): Pt => [p[0] * m.x, p[1] * m.y]); return area2(q) < 0 ? q.reverse() : q }) // semua berlawanan arah jarum jam
+  const EPS = 1e-6
+  const inside = (p: Pt, r: Pt[]) => pointInRing(p, r)
+  const onSeg = (p: Pt, a: Pt, b: Pt) => {
+    const dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy
+    if (!L) return false
+    const t = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L
+    return t > EPS && t < 1 - EPS && Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy) < 1e-4
+  }
+  const hit = (a: Pt, b: Pt, c: Pt, d: Pt): Pt | null => {
+    const r = [b[0] - a[0], b[1] - a[1]], s = [d[0] - c[0], d[1] - c[1]]
+    const den = r[0] * s[1] - r[1] * s[0]
+    if (Math.abs(den) < 1e-12) return null
+    const t = ((c[0] - a[0]) * s[1] - (c[1] - a[1]) * s[0]) / den, u = ((c[0] - a[0]) * r[1] - (c[1] - a[1]) * r[0]) / den
+    return t > EPS && t < 1 - EPS && u > -EPS && u < 1 + EPS ? [a[0] + t * r[0], a[1] + t * r[1]] : null
+  }
+  // pecah tiap sisi
+  const segs: { a: Pt; b: Pt; own: number }[] = []
+  rings.forEach((r, i) => r.forEach((a, k) => {
+    const b = r[(k + 1) % r.length]
+    const cuts: Pt[] = []
+    rings.forEach((o, j) => { if (j !== i) o.forEach((c, n) => {
+      const d = o[(n + 1) % o.length]
+      const x = hit(a, b, c, d); if (x) cuts.push(x)
+      if (onSeg(c, a, b)) cuts.push(c)
+    }) })
+    const along = (p: Pt) => (p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1])
+    const pts = [a, ...cuts.sort((p, q) => along(p) - along(q)), b]
+    for (let n = 0; n < pts.length - 1; n++) if (key(pts[n]) !== key(pts[n + 1])) segs.push({ a: pts[n], b: pts[n + 1], own: i })
+  }))
+  // buang sisi di dalam poligon lain; sisi kembar searah dihitung satu, berlawanan arah (dinding bersama) dibuang kedua-duanya
+  type Seg = { a: Pt; b: Pt; used?: boolean }
+  const dir = new Map<string, Seg>()
+  const rev = new Set<string>()
+  for (const s of segs) {
+    const mid: Pt = [(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2]
+    if (rings.some((r, j) => j !== s.own && inside(mid, r) && !r.some((p, n) => onSeg(mid, p, r[(n + 1) % r.length])))) continue
+    dir.set(`${key(s.a)}>${key(s.b)}`, s)
+  }
+  for (const k of dir.keys()) { const [a, b] = k.split('>'); if (dir.has(`${b}>${a}`)) rev.add(k) }
+  const out = new Map<string, Seg[]>()
+  for (const [k, s] of dir) if (!rev.has(k)) out.set(key(s.a), [...(out.get(key(s.a)) ?? []), s])
+  // rangkai jadi cincin
+  const loops: Pt[][] = []
+  for (const list of [...out.values()]) for (const first of list) {
+    if (first.used) continue
+    const loop: Pt[] = []
+    let cur: Seg | undefined = first
+    while (cur && !cur.used) { cur.used = true; loop.push(cur.a); cur = (out.get(key(cur.b)) ?? []).find((x) => !x.used) }
+    if (loop.length >= 3) loops.push(loop)
+  }
+  const outers = loops.filter((l) => area2(l) > 0)
+  if (outers.length !== 1) return null
+  const ring = outers[0].filter((p, i, r) => { // buang titik lurus
+    const a = r[(i + r.length - 1) % r.length], b = r[(i + 1) % r.length]
+    return Math.abs((p[0] - a[0]) * (b[1] - p[1]) - (p[1] - a[1]) * (b[0] - p[0])) > 1e-6
+  })
+  return ring.length >= 3 ? ring.map((p): Pt => [p[0] / m.x, p[1] / m.y]) : null
+}
