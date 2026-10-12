@@ -17,7 +17,7 @@ import { coverageCached } from '../coverage'
 import { useAnalysis } from '../analysis'
 import { effStatus, fmtAgo, useLiveDevices, useLiveFull } from '../live'
 import { linkMeta } from '../links'
-import { stairSpec } from '../stairs'
+import { landingLevels, stairInfo, stairSpec } from '../stairs'
 import PortGrid from './PortGrid'
 import StatusSwitch from './StatusSwitch'
 
@@ -170,39 +170,37 @@ export default function MapView({ buildings, rooms, devices, links, doors }: { b
       return rooms.features.filter((f) => f.properties.building === b.id && f.properties.level === lv - 1 && f.properties.kind !== 'void')
     }),
   }), [buildings, building.id, overview, level, rooms, showOthers, levels]) // eslint-disable-line react-hooks/exhaustive-deps
-  // Tangga tampil di kedua lantai: salinan "hantu" di lantai tujuan (klik = pindah ke lantai asal). Plus garis anak tangga.
-  const dirOf = (p: { level: number; toLevel?: number; ghostOf?: number }) => ((p.ghostOf ?? p.toLevel) === undefined ? 'none' : (p.ghostOf ?? p.toLevel)! > p.level ? 'up' : 'down')
-  const { roomsData, stepsData } = useMemo(() => {
+  // Tangga: tiap lantai punya segmennya sendiri (lihat src/stairs.ts). Bordes tampil pudar ("hantu", klik = pindah ke lantainya) di lantai lajur sebelahnya.
+  // Arah dari lantai ini: naik bila tujuan di atas, turun bila di bawah. Garis anak tangga + panah.
+  const { roomsData, stepsData, info } = useMemo(() => {
     const floorName = (f: Rooms['features'][number], lv: number) => buildings.find((b) => b.id === f.properties.building)?.floors.find((x) => x.level === lv)?.name ?? lv
+    const info = stairInfo(rooms.features)
+    const dirOf = (id: string, level: number) => { const t = info.get(id)?.dest; return t === undefined ? 'none' as const : t > level ? 'up' as const : 'down' as const }
     const stairs = rooms.features.filter((f) => f.properties.kind === 'stair')
-    const ids = new Set(rooms.features.map((f) => f.properties.id))
-    const flatGhosts = stairs.filter((f) => f.properties.flat).flatMap((f) => { // bordes tampil pudar di lantai tangga yang terhubung dengannya
-      const lv = new Set<number>()
-      for (const x of f.properties.links ?? []) { const s = stairs.find((r) => r.properties.id === x); if (s) { lv.add(s.properties.level); if (s.properties.toLevel !== undefined) lv.add(s.properties.toLevel) } }
-      lv.delete(f.properties.level)
-      return [...lv].map((l) => ({ ...f, properties: { ...f.properties, id: `${f.properties.id}~g${l}`, level: l, ghostOf: f.properties.level, name: `Bordes dari ${floorName(f, f.properties.level)}`, locked: true } }))
+    const ghosts = stairs.filter((f) => f.properties.flat).flatMap((f) => {
+      const segs = info.get(f.properties.id)?.segs ?? []
+      return landingLevels(segs, f.properties.id).map((l) => ({ ...f, properties: { ...f.properties, id: `${f.properties.id}~g${l}`, level: l, ghostOf: f.properties.level, name: `Bordes dari ${floorName(f, f.properties.level)}`, locked: true } }))
     })
-    const ghosts = [...stairs.filter((f) => f.properties.toLevel !== undefined && !f.properties.links?.some((x) => ids.has(x))).map((f) => ({ ...f, properties: { ...f.properties, id: `${f.properties.id}~g`, level: f.properties.toLevel!, ghostOf: f.properties.level, name: `Tangga dari ${floorName(f, f.properties.level)}`, locked: true } })), ...flatGhosts]
     const xs: GeoJSON.Feature[] = rooms.features.filter((f) => f.properties.kind === 'void').flatMap((f) => { const r = open(f.geometry.coordinates[0]), b = bbox(r), p = { building: f.properties.building, level: f.properties.level, kind: 'void' }; return [[[b.minX, b.minY], [b.maxX, b.maxY]], [[b.minX, b.maxY], [b.maxX, b.minY]]].map((c) => ({ type: 'Feature' as const, properties: p, geometry: { type: 'LineString' as const, coordinates: c } })) }) // kotak ber-X
-    // jumlah anak tangga dari tinggi lantai (bukan sekadar panjang lajur), lihat stairs.ts
-    const specOf = (f: (typeof ghosts)[number] | Rooms['features'][number]) => { const sp = stairSpec(rooms.features, f.properties, f.geometry.coordinates[0]); return sp && !f.properties.ramp ? sp.risers - 1 : undefined }
-    const steps: GeoJSON.Feature[] = [...xs, ...[...stairs, ...ghosts].flatMap((f) => stairSteps(open(f.geometry.coordinates[0]), { ...f.properties, dir: dirOf(f.properties), n: specOf(f) }).map((line) => ({ type: 'Feature' as const, properties: { building: f.properties.building, level: f.properties.level, dir: dirOf(f.properties) }, geometry: { type: 'LineString' as const, coordinates: line } })))]
-    // Arah tangga dari lantai ini: naik (lantai tujuan di atas) / turun; bayangan (ghost) = kebalikan lantai asalnya
-    const withDir = (f: Rooms['features'][number]) => (f.properties.kind === 'stair' && !f.properties.flat ? { ...f, properties: { ...f.properties, dir: dirOf(f.properties) } } : f)
-    return { roomsData: { ...rooms, features: [...rooms.features.map(withDir), ...ghosts.map(withDir)] } as Rooms, stepsData: { type: 'FeatureCollection', features: steps } as GeoJSON.FeatureCollection }
+    const steps: GeoJSON.Feature[] = [...xs, ...stairs.flatMap((f) => {
+      const p = f.properties, dir = dirOf(p.id, p.level), it = info.get(p.id)
+      const sp = stairSpec(p, f.geometry.coordinates[0], it?.dest, !!it?.viaLanding) // jumlah anak tangga dari tinggi lantai, bukan sekadar panjang lajur
+      return stairSteps(open(f.geometry.coordinates[0]), { ...p, dir, n: sp && !p.ramp ? sp.risers - 1 : undefined }).map((line) => ({ type: 'Feature' as const, properties: { building: p.building, level: p.level, dir }, geometry: { type: 'LineString' as const, coordinates: line } }))
+    })]
+    const withDir = (f: Rooms['features'][number]) => (f.properties.kind === 'stair' && !f.properties.flat ? { ...f, properties: { ...f.properties, dir: dirOf(f.properties.id, f.properties.level) } } : f)
+    return { info, roomsData: { ...rooms, features: [...rooms.features.map(withDir), ...ghosts] } as Rooms, stepsData: { type: 'FeatureCollection', features: steps } as GeoJSON.FeatureCollection }
   }, [rooms, buildings])
-  // Bayangan pembanding: tangga/bordes terpilih menampilkan pasangannya di lantai lain (ukuran & posisi asli) di belakangnya
+  // Bayangan pembanding: lajur terpilih menampilkan segmen tangganya di lantai tujuan (ukuran & posisi asli) di belakangnya
   const shadowData = useMemo<GeoJSON.FeatureCollection>(() => {
     const feats: GeoJSON.Feature[] = []
     if (editing) for (const f of rooms.features) {
       if (f.properties.kind !== 'stair' || !selectedIds.includes(f.properties.id) || f.properties.building !== building.id || f.properties.level !== level) continue
-      for (const id of f.properties.links ?? []) {
-        const o = rooms.features.find((r) => r.properties.id === id)
-        if (o && o.properties.level !== level) feats.push({ type: 'Feature', properties: {}, geometry: o.geometry })
-      }
+      const it = info.get(f.properties.id)
+      const show = f.properties.flat ? landingLevels(it?.segs ?? [], f.properties.id) : it?.dest === undefined ? [] : [it.dest]
+      for (const o of it?.segs ?? []) if (o.properties.level !== level && show.includes(o.properties.level)) feats.push({ type: 'Feature', properties: {}, geometry: o.geometry })
     }
     return { type: 'FeatureCollection', features: feats }
-  }, [editing, rooms, selectedIds, building.id, level])
+  }, [editing, rooms, selectedIds, building.id, level, info])
   const doorsData = useMemo<Doors>(() => ({ ...doors, features: doors.features.filter((f) => onFloor(f.properties)) }), [doors, building.id, level, overview, showOthers, levels]) // eslint-disable-line react-hooks/exhaustive-deps
   // Pintu terbuka: daun + busur ayun (ke dalam ruangan induk, atau ke luar)
   const swingData = useMemo<GeoJSON.FeatureCollection>(() => ({
@@ -254,8 +252,8 @@ export default function MapView({ buildings, rooms, devices, links, doors }: { b
     if (justDragged()) return
     const fb = f?.properties?.building as string | undefined
     if (fb && fb !== building.id && tool === 'select') return setBuilding(fb) // klik isi gedung lain = pindah ke gedung itu (bukan memilih objeknya)
-    if (id?.includes('~g') && (e.originalEvent.ctrlKey || e.originalEvent.metaKey)) return selectRooms([id.split('~g')[0]]) // Ctrl+klik tangga/bordes bayangan = pilih aslinya di lantai ini juga, tanpa pindah lantai
-    if (id?.includes('~g')) return useMapStore.getState().setLevel(f?.properties?.ghostOf as number) // klik tangga di lantai tujuan = ke lantai asalnya
+    if (id?.includes('~g') && (e.originalEvent.ctrlKey || e.originalEvent.metaKey)) return selectRooms([id.split('~g')[0]]) // Ctrl+klik bordes bayangan = pilih aslinya di lantai ini juga, tanpa pindah lantai
+    if (id?.includes('~g')) return useMapStore.getState().setLevel(f?.properties?.ghostOf as number) // klik bordes bayangan = ke lantai asalnya
     if (bmode && tool === 'select') return bf && bf.properties?.id !== building.id ? setBuilding(bf.properties?.id as string) : undefined
     if (linking) return dev ? linkClick(dev.properties?.id as string) : undefined
     if (tool === 'select') {

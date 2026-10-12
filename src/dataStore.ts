@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import type { Building, Doors, Floor, Link, LinkKind, DeviceProps, DeviceType, Devices, Rooms, RoomProps } from './types'
 import { bbox, center, close, distToRing, doorSeg, fitsBuilding, inBuilding, inRing, unionPolys, polysOverlap, mPerDeg, nearestOnRing, open, orientStair, pointInRing, rectAround, rectRing, type Pt } from './geo'
-import { linkError, stairGroup } from './stairs'
+import { autoName, joinOrder, migrateStairs, needsStairMigration, newStairId, stairDest, stairSegs } from './stairs'
 import { useMapStore } from './store'
 import { LOCAL, SEED, logArr, maps, me, undoManager, whenSynced, ydoc } from './collab'
 
@@ -17,7 +17,7 @@ type Device = Devices['features'][number]
 export interface NewDevice { type: DeviceType; pt: Pt; name?: string; ip?: string; status?: DeviceProps['status']; room?: string }
 const PREFIX: Record<DeviceType, string> = { router: 'RT', switch: 'SW', ap: 'AP', server: 'SRV' }
 const LABEL: Record<DeviceType, string> = { router: 'Router', switch: 'Switch', ap: 'AP', server: 'Server' }
-export interface NewRoom { pts: Pt[]; kind?: RoomProps['kind']; name?: string; toLevel?: number; flat?: boolean; ramp?: boolean; axis?: boolean; rev?: boolean }
+export interface NewRoom { pts: Pt[]; kind?: RoomProps['kind']; name?: string; flat?: boolean; ramp?: boolean; axis?: boolean; rev?: boolean; stair?: string; seq?: number }
 
 interface DataState {
   data: Data | null
@@ -44,11 +44,11 @@ interface DataState {
   mergeRooms: (ids: string[]) => string | null
   mergeFloors: (bid: string, levels: number[]) => number | null
   mergeBuildings: (target: string, others: string[]) => boolean
-  linkStairs: (a: string, b: string) => string | null // hubungkan dua tangga/bordes (dua arah); toLevel keduanya disamakan. Hasil = alasan penolakan, null = berhasil
-  setStairTo: (id: string, to: number) => void // ganti lantai tujuan: pasangan di lantai tujuan lama ikut pindah (beserta pintunya)
+  joinStairs: (a: string, b: string) => string | null // gabung tangga ruangan b ke tangga ruangan a (urutan diatur otomatis). Hasil = alasan penolakan, null = berhasil
+  detachStair: (id: string) => void // lepas satu segmen jadi tangga sendiri
+  setStairTo: (id: string, to: number) => void // lajur tunggal: buat pasangannya di lantai `to`; tangga dua lantai: segmen di lantai seberang pindah ke `to` (beserta pintunya)
   flipStair: (id: string) => void // tukar ujung bawah/atas di semua lajur tangga yang sama
-  unlinkStairs: (a: string, b: string) => void
-  pairStair: (id: string) => string | null // tangga lama (bayangan) → buat pasangan nyata di lantai tujuan
+  renameStair: (stair: string) => void
   updateRoom: (id: string, patch: Partial<RoomProps>) => void
   // carry: perangkat di dalam ruangan (sebelum diubah) ikut dipindah lewat fungsi ini
   setPts: (entries: [string, Pt[]][], carry?: (p: Pt, roomId: string) => Pt) => void
@@ -79,11 +79,7 @@ const roomAt = (rooms: Room[], bid: string, level: number, p: Pt) => {
 // Buang kabel yang salah satu ujungnya sudah tidak ada
 const prune = (d: Data): Data => {
   const ids = new Set(d.devices.features.map((f) => f.properties.id))
-  const rids = new Set(d.rooms.features.map((f) => f.properties.id)) // tautan tangga ke ruangan yang sudah hilang juga dibuang
-  const rooms = d.rooms.features.some((f) => f.properties.links?.some((x) => !rids.has(x)))
-    ? { ...d.rooms, features: d.rooms.features.map((f) => (f.properties.links?.some((x) => !rids.has(x)) ? { ...f, properties: { ...f.properties, links: f.properties.links.filter((x) => rids.has(x)) } } : f)) }
-    : d.rooms
-  return { ...d, rooms, links: d.links.filter((l) => ids.has(l.a) && ids.has(l.b)) }
+  return { ...d, links: d.links.filter((l) => ids.has(l.a) && ids.has(l.b)) }
 }
 const poly = (pts: Pt[]) => ({ type: 'Polygon' as const, coordinates: [close(pts)] })
 
@@ -139,7 +135,17 @@ function normalize(b: unknown, rooms: Rooms, devices: Devices, links: Link[], do
     bl.outline = bb ? rectRing([bb.minX - 2 / m.x, bb.minY - 2 / m.y], [bb.maxX + 2 / m.x, bb.maxY + 2 / m.y]) : rectAround(bl.center, 40, 30)
     bl.center = center(bl.outline)
   }
-  return { buildings, rooms, devices, links, doors }
+  return { buildings, rooms: needsStairMigration(rooms.features) ? { ...rooms, features: migrateStairs(rooms.features, buildings) } : rooms, devices, links, doors }
+}
+
+// Dokumen bersama masih berisi tangga format lama (dokumen lama, atau versi lama dipulihkan): migrasi di tempat.
+// Asal SEED: tidak masuk undo pengguna. Hasil migrasi deterministik, jadi aman kalau beberapa klien menjalankannya bersamaan.
+function migrateDoc() {
+  const d = build()
+  if (!needsStairMigration(d.rooms.features)) return
+  const next = migrateStairs(d.rooms.features, d.buildings)
+  ydoc.transact(() => pushDiff(maps.rooms, d.rooms.features, next, (x) => x.properties.id, 'ruangan', (x) => x.properties.name), SEED)
+  changes.length = 0 // migrasi tidak dicatat di log perubahan
 }
 
 let started = false
@@ -181,9 +187,11 @@ export const useDataStore = create<DataState>()((set, get) => {
           d.doors.features.forEach((x) => maps.doors.set(x.properties.id, x))
         }, SEED)
       }
+      migrateDoc()
       // Setiap perubahan (lokal, orang lain, undo) lewat sini: dokumen bersama = sumber kebenaran
       ydoc.on('afterTransaction', (tr) => {
         if (!tr.changed.size) return
+        if (tr.origin !== SEED && tr.changed.has(maps.rooms as unknown as Parameters<typeof tr.changed.has>[0])) queueMicrotask(migrateDoc)
         const data = build()
         set({ data })
         // Gedung/lantai yang sedang dibuka dihapus orang lain: pindah ke yang masih ada
@@ -295,12 +303,8 @@ export const useDataStore = create<DataState>()((set, get) => {
         return prune({
           links: d.links,
           buildings: bld(d, bid, (b) => ({ ...b, floors: b.floors.filter((f) => f.level !== level).map((f) => (f.level > level ? { ...f, level: f.level - 1 } : f)) })),
-          // tangga yang menghubungkan ke lantai yang dihapus kehilangan tujuannya; level lain ikut turun
-          rooms: { ...d.rooms, features: d.rooms.features.filter(keep).map(down).map((f) => {
-            const t = f.properties.toLevel
-            if (!mine(f) || t === undefined) return f
-            return { ...f, properties: { ...f.properties, toLevel: t === level ? undefined : t > level ? t - 1 : t } }
-          }) },
+          // segmen tangga di lantai yang dihapus ikut hilang; tujuan tangga lain diturunkan dari urutan, jadi tidak perlu disesuaikan
+          rooms: { ...d.rooms, features: d.rooms.features.filter(keep).map(down) },
           devices: { ...d.devices, features: d.devices.features.filter(keep).map(down) },
           doors: { ...d.doors, features: d.doors.features.filter(keep).map(down) },
         })
@@ -313,7 +317,7 @@ export const useDataStore = create<DataState>()((set, get) => {
       if (!fitting.length) return []
       const added: Room[] = fitting.map((it, i) => ({
         type: 'Feature',
-        properties: { id: newId() + i, building: bid, level, kind: it.kind ?? 'room', name: it.name ?? `Ruang ${level + 1}.${n + i + 1}`, ...(it.toLevel !== undefined ? { toLevel: it.toLevel } : {}), ...(it.flat ? { flat: true } : {}), ...(it.ramp ? { ramp: true } : {}), ...(it.axis ? { axis: true } : {}), ...(it.rev ? { rev: true } : {}) },
+        properties: { id: newId() + i, building: bid, level, kind: it.kind ?? 'room', name: it.name ?? `Ruang ${level + 1}.${n + i + 1}`, ...((it.kind ?? 'room') === 'stair' ? { stair: it.stair ?? newStairId(), seq: it.seq ?? 0 } : {}), ...(it.flat ? { flat: true } : {}), ...(it.ramp ? { ramp: true } : {}), ...(it.axis ? { axis: true } : {}), ...(it.rev ? { rev: true } : {}) },
         geometry: poly(it.pts),
       }))
       edit((d) => ({ ...d, rooms: { ...d.rooms, features: [...d.rooms.features, ...added] } }))
@@ -325,13 +329,14 @@ export const useDataStore = create<DataState>()((set, get) => {
       const bd = d0?.buildings.find((b) => b.id === bid) as { outline: Pt[]; holes?: Pt[][] } | undefined
       if (!d0 || (bd && !fitsBuilding(item.pts, bd))) return null
       const toName = (l: number) => d0.buildings.find((b) => b.id === bid)?.floors.find((f) => f.level === l)?.name
-      const a = newId(), b = newId()
-      const mk = (id: string, lv: number, other: string, dest: number): Room => ({
+      const sid = newStairId(), a = newId(), b = newId()
+      // lajur yang sama di dua lantai: segmen lantai bawah dulu
+      const mk = (id: string, lv: number, dest: number): Room => ({
         type: 'Feature',
-        properties: { id, building: bid, level: lv, kind: 'stair', toLevel: dest, links: [other], name: `Tangga ke ${toName(dest)}`, ...(item.ramp ? { ramp: true } : {}), ...(item.axis ? { axis: true } : {}), ...(item.rev ? { rev: true } : {}) },
+        properties: { id, building: bid, level: lv, kind: 'stair', stair: sid, seq: lv < dest ? 0 : 1, name: `Tangga ke ${toName(dest)}`, ...(item.ramp ? { ramp: true } : {}), ...(item.axis ? { axis: true } : {}), ...(item.rev ? { rev: true } : {}) },
         geometry: poly(item.pts),
       })
-      edit((d) => ({ ...d, rooms: { ...d.rooms, features: [...d.rooms.features, mk(a, level, b, to), mk(b, to, a, level)] } }))
+      edit((d) => ({ ...d, rooms: { ...d.rooms, features: [...d.rooms.features, mk(a, level, to), mk(b, to, level)] } }))
       return a
     },
 
@@ -348,15 +353,18 @@ export const useDataStore = create<DataState>()((set, get) => {
       const parts = [seg(0, 0.4), seg(0.4, 0.6), seg(0.6, 1)]
       if (!d0 || (bd && !parts.every((r) => fitsBuilding(r, bd)))) return null
       const toName = (l: number) => d0.buildings.find((x) => x.id === bid)?.floors.find((f) => f.level === l)?.name
-      const [lower, landing, upper] = [newId(), newId(), newId()]
-      const mk = (id: string, lv: number, pts: Pt[], links: string[], extra: Partial<Room['properties']>): Room => ({ type: 'Feature', properties: { id, building: bid, level: lv, kind: 'stair', links, ...extra, name: extra.name ?? '' }, geometry: poly(pts) })
-      const orient = (pts: Pt[]) => orientStair(pts, alongX ? 'x' : 'y', to > level ? a : b)
-      edit((d) => ({ ...d, rooms: { ...d.rooms, features: [...d.rooms.features,
-        mk(lower, level, parts[0], [landing], { toLevel: to, name: `Tangga ke ${toName(to)}`, ...(ramp ? { ramp: true } : {}), ...orient(parts[0]) }),
-        mk(landing, level, parts[1], [lower, upper], { flat: true, name: 'Bordes' }),
-        mk(upper, to, parts[2], [landing], { toLevel: level, name: `Tangga ke ${toName(level)}`, ...(ramp ? { ramp: true } : {}), ...orient(parts[2]) }),
-      ] } }))
-      return lower
+      const sid = newStairId()
+      const up = to > level
+      const orient = (pts: Pt[]) => orientStair(pts, alongX ? 'x' : 'y', up ? a : b)
+      const mk = (lv: number, pts: Pt[], seq: number, extra: Partial<Room['properties']>): Room => ({ type: 'Feature', properties: { id: newId() + seq, building: bid, level: lv, kind: 'stair', stair: sid, seq, ...extra, name: extra.name ?? '' }, geometry: poly(pts) })
+      // urutan jalan bawah → atas: naik = lajur lantai ini, bordes, lajur lantai tujuan; turun = kebalikannya
+      const out = [
+        mk(level, parts[0], up ? 0 : 2, { name: `Tangga ke ${toName(to)}`, ...(ramp ? { ramp: true } : {}), ...orient(parts[0]) }),
+        mk(level, parts[1], 1, { flat: true, name: 'Bordes' }),
+        mk(to, parts[2], up ? 2 : 0, { name: `Tangga ke ${toName(level)}`, ...(ramp ? { ramp: true } : {}), ...orient(parts[2]) }),
+      ]
+      edit((d) => ({ ...d, rooms: { ...d.rooms, features: [...d.rooms.features, ...out] } }))
+      return out[0].properties.id
     },
 
     addStairShaft: (bid, level, to, a, b, ramp) => {
@@ -381,18 +389,23 @@ export const useDataStore = create<DataState>()((set, get) => {
       if (!d0 || (bd && ![laneA, laneB, land].every((r) => fitsBuilding(r, bd)))) return null
       const toName = (l: number) => floors.find((f) => f.level === l)?.name
       const run = alongX ? 'x' : 'y'
-      const mk = (lvl: number, pts: Pt[], links: string[], extra: Partial<Room['properties']>): Room => { const id = newId(); return { type: 'Feature', properties: { id, building: bid, level: lvl, kind: 'stair', links, ...extra, name: extra.name ?? '' }, geometry: poly(pts) } }
-      const out: Room[] = []
+      const sid = newStairId()
+      let n = 0
+      const mk = (lvl: number, pts: Pt[], extra: Partial<Room['properties']>): Room => ({ type: 'Feature', properties: { id: newId() + n++, building: bid, level: lvl, kind: 'stair', stair: sid, ...extra, name: extra.name ?? '' }, geometry: poly(pts) })
+      // urutan jalan dari lantai ini ke tujuan: tiap tingkat = lajur pergi, bordes, lajur datang
+      const path: Room[] = []
       for (let i = 0; i + 1 < lv.length; i++) {
         const [from, dest] = [lv[i], lv[i + 1]]
-        const landing = mk(from, land, [], { flat: true, name: 'Bordes' })
-        const lA = mk(from, laneA, [landing.properties.id], { toLevel: dest, name: `Tangga ke ${toName(dest)}`, ...(ramp ? { ramp: true } : {}), ...orientStair(laneA, run, up ? near : far) })
-        const lB = mk(dest, laneB, [landing.properties.id], { toLevel: from, name: `Tangga ke ${toName(from)}`, ...(ramp ? { ramp: true } : {}), ...orientStair(laneB, run, up ? far : near) })
-        landing.properties.links = [lA.properties.id, lB.properties.id]
-        out.push(lA, landing, lB)
+        path.push(
+          mk(from, laneA, { name: `Tangga ke ${toName(dest)}`, ...(ramp ? { ramp: true } : {}), ...orientStair(laneA, run, up ? near : far) }),
+          mk(from, land, { flat: true, name: 'Bordes' }),
+          mk(dest, laneB, { name: `Tangga ke ${toName(from)}`, ...(ramp ? { ramp: true } : {}), ...orientStair(laneB, run, up ? far : near) }),
+        )
       }
+      const ordered = up ? path : [...path].reverse() // seq selalu bawah → atas
+      const out = ordered.map((f, i) => ({ ...f, properties: { ...f.properties, seq: i } }))
       edit((d) => ({ ...d, rooms: { ...d.rooms, features: [...d.rooms.features, ...out] } }))
-      return out[0].properties.id
+      return path[0].properties.id
     },
 
     mergeRooms: (ids) => {
@@ -407,13 +420,10 @@ export const useDataStore = create<DataState>()((set, get) => {
       const keep = sel[0], keepId = keep.properties.id
       const gone = new Set(sel.slice(1).map((f) => f.properties.id))
       const names = new Set(sel.slice(1).map((f) => f.properties.name))
-      const links = [...new Set(sel.flatMap((f) => f.properties.links ?? []))].filter((x) => !ids.includes(x))
       edit((d) => ({
         ...d,
         rooms: { ...d.rooms, features: d.rooms.features.filter((f) => !gone.has(f.properties.id)).map((f) => {
-          if (f === keep) return { ...f, geometry: poly(ring), properties: { ...f.properties, links: links.length ? links : undefined } }
-          const l = f.properties.links
-          return l?.some((x) => gone.has(x)) ? { ...f, properties: { ...f.properties, links: [...new Set(l.map((x) => (gone.has(x) ? keepId : x)))].filter((x) => x !== f.properties.id) } } : f
+          return f === keep ? { ...f, geometry: poly(ring) } : f // segmen tangga yang tergabung hilang dari urutan dengan sendirinya
         }) },
         // pintu di dinding bersama (kini di dalam ruangan) dibuang; lainnya ikut ruangan hasil
         doors: { ...d.doors, features: d.doors.features.filter((f) => {
@@ -438,12 +448,7 @@ export const useDataStore = create<DataState>()((set, get) => {
       edit((d) => ({
         ...d,
         buildings: bld(d, bid, (b) => ({ ...b, floors: b.floors.filter((f) => !gone.has(f.level)).map((f) => ({ ...f, level: map(f.level) })) })),
-        rooms: { ...d.rooms, features: d.rooms.features.map(lv).map((f) => {
-          const t = f.properties.toLevel
-          if (!mine(f) || t === undefined) return f
-          const nt = map(t)
-          return { ...f, properties: { ...f.properties, toLevel: nt === f.properties.level ? undefined : nt } } // tangga antar lantai yang disatukan tak punya tujuan lagi
-        }) },
+        rooms: { ...d.rooms, features: d.rooms.features.map(lv) }, // tangga antar lantai yang disatukan tak punya tujuan lagi (diturunkan dari urutan)
         devices: { ...d.devices, features: d.devices.features.map(lv) },
         doors: { ...d.doors, features: d.doors.features.map(lv) },
       }))
@@ -474,72 +479,76 @@ export const useDataStore = create<DataState>()((set, get) => {
       return true
     },
 
-    linkStairs: (a, b) => {
+    joinStairs: (a, b) => {
       const d0 = get().data
-      if (!d0) return 'Data belum siap'
-      const err = linkError(d0.rooms.features, a, b)
-      if (err) return err
-      const pa = d0.rooms.features.find((f) => f.properties.id === a)!.properties, pb = d0.rooms.features.find((f) => f.properties.id === b)!.properties
-      const pair = !pa.flat && !pb.flat // dua tangga: tujuan masing-masing = lantai pasangannya
-      const add = (f: Room, other: string, to?: number): Room => ({ ...f, properties: { ...f.properties, links: [...(f.properties.links ?? []), other], ...(to !== undefined ? { toLevel: to } : {}) } })
-      edit((d) => ({ ...d, rooms: { ...d.rooms, features: d.rooms.features.map((f) => (f.properties.id === a ? add(f, b, pair ? pb.level : undefined) : f.properties.id === b ? add(f, a, pair ? pa.level : undefined) : f)) } }))
+      const ra = d0?.rooms.features.find((f) => f.properties.id === a)?.properties, rb = d0?.rooms.features.find((f) => f.properties.id === b)?.properties
+      if (!d0 || !ra?.stair || !rb?.stair) return 'Hanya tangga/bordes yang bisa dihubungkan'
+      const order = joinOrder(d0.rooms.features, ra.stair, rb.stair)
+      if (typeof order === 'string') return order
+      const seq = new Map(order.map((f, i) => [f.properties.id, i]))
+      edit((d) => ({ ...d, rooms: { ...d.rooms, features: d.rooms.features.map((f) => (seq.has(f.properties.id) ? { ...f, properties: { ...f.properties, stair: ra.stair, seq: seq.get(f.properties.id) } } : f)) } }))
+      get().renameStair(ra.stair)
       return null
     },
 
+    detachStair: (id) =>
+      edit((d) => ({ ...d, rooms: { ...d.rooms, features: d.rooms.features.map((f) => (f.properties.id === id ? { ...f, properties: { ...f.properties, stair: newStairId(), seq: 0 } } : f)) } })),
+
     setStairTo: (id, to) => {
       const d0 = get().data
-      const s = d0?.rooms.features.find((f) => f.properties.id === id)?.properties
-      if (!d0 || !s || s.kind !== 'stair' || s.flat || to === s.level || s.toLevel === to) return
-      const from = s.toLevel
-      const floorName = (l: number) => d0.buildings.find((b) => b.id === s.building)?.floors.find((f) => f.level === l)?.name
-      const auto = (n: string) => !n || /^Tangga( ke |$)/.test(n) // nama bawaan ikut diperbarui, nama buatan pengguna tidak
-      // anggota tangga yang sama di lantai tujuan lama pindah ke lantai tujuan baru
-      const moved = new Set(from === undefined ? [] : [...stairGroup(d0.rooms.features, [id])].filter((x) => x !== id && d0.rooms.features.find((f) => f.properties.id === x)?.properties.level === from))
-      edit((d) => ({
-        ...d,
-        rooms: { ...d.rooms, features: d.rooms.features.map((f) => {
-          const p = f.properties
-          if (p.id === id) return { ...f, properties: { ...p, toLevel: to, name: auto(p.name) ? `Tangga ke ${floorName(to)}` : p.name } }
-          if (moved.has(p.id)) return { ...f, properties: { ...p, level: to } }
-          return f
-        }) },
-        doors: { ...d.doors, features: d.doors.features.map((f) => (moved.has(f.properties.room) ? { ...f, properties: { ...f.properties, level: to } } : f)) },
-      }))
+      const s = d0?.rooms.features.find((f) => f.properties.id === id)
+      if (!d0 || !s || s.properties.kind !== 'stair' || s.properties.flat || to === s.properties.level) return
+      const p = s.properties
+      const segs = stairSegs(d0.rooms.features, p.stair)
+      const levels = new Set(segs.filter((f) => !f.properties.flat).map((f) => f.properties.level))
+      const from = stairDest(segs, id)
+      if (from === to || levels.size > 2) return // tangga menerus banyak lantai: ubah lewat gambar ulang
+      if (from === undefined) {
+        // lajur tunggal: buat pasangannya (bentuk & arah sama) di lantai tujuan
+        const twin: Room = { ...s, properties: { ...p, id: newId(), level: to, locked: undefined, name: '' } }
+        const order = to > p.level ? [...segs, twin] : [twin, ...segs]
+        const seq = new Map(order.map((f, i) => [f.properties.id, i]))
+        edit((d) => ({ ...d, rooms: { ...d.rooms, features: [...d.rooms.features, twin].map((f) => (seq.has(f.properties.id) ? { ...f, properties: { ...f.properties, seq: seq.get(f.properties.id) } } : f)) } }))
+      } else {
+        // dua lantai: segmen di lantai seberang pindah ke `to`; kalau arah naik/turun berbalik, urutan dibalik
+        const moved = new Set(segs.filter((f) => f.properties.level === from).map((f) => f.properties.id))
+        const flip = from > p.level !== to > p.level
+        const seq = new Map(segs.map((f, i) => [f.properties.id, flip ? segs.length - 1 - i : i]))
+        edit((d) => ({
+          ...d,
+          rooms: { ...d.rooms, features: d.rooms.features.map((f) => (seq.has(f.properties.id) ? { ...f, properties: { ...f.properties, seq: seq.get(f.properties.id), ...(moved.has(f.properties.id) ? { level: to } : {}) } } : f)) },
+          doors: { ...d.doors, features: d.doors.features.map((f) => (moved.has(f.properties.room) ? { ...f, properties: { ...f.properties, level: to } } : f)) },
+        }))
+      }
+      get().renameStair(p.stair!)
+    },
+
+    // Nama bawaan lajur ("Tangga ke …") mengikuti tujuan terbaru; nama buatan pengguna tidak disentuh
+    renameStair: (sid) => {
+      const d0 = get().data
+      if (!d0) return
+      const segs = stairSegs(d0.rooms.features, sid)
+      const fname = (bid: string, l: number) => d0.buildings.find((b) => b.id === bid)?.floors.find((f) => f.level === l)?.name
+      const names = new Map(segs.filter((f) => !f.properties.flat && autoName(f.properties.name)).map((f) => { const t = stairDest(segs, f.properties.id); return [f.properties.id, t === undefined ? 'Tangga' : `Tangga ke ${fname(f.properties.building, t)}`] }))
+      if ([...names].every(([id, n]) => segs.find((f) => f.properties.id === id)?.properties.name === n)) return
+      edit((d) => ({ ...d, rooms: { ...d.rooms, features: d.rooms.features.map((f) => (names.has(f.properties.id) && names.get(f.properties.id) !== f.properties.name ? { ...f, properties: { ...f.properties, name: names.get(f.properties.id)! } } : f)) } }))
     },
 
     flipStair: (id) => {
       const d0 = get().data
-      if (!d0) return
-      const g = stairGroup(d0.rooms.features, [id])
-      edit((d) => ({ ...d, rooms: { ...d.rooms, features: d.rooms.features.map((f) => (g.has(f.properties.id) && !f.properties.flat ? { ...f, properties: { ...f.properties, rev: f.properties.rev ? undefined : true } } : f)) } }))
-    },
-
-    unlinkStairs: (a, b) => {
-      const del = (f: Room, other: string): Room => ({ ...f, properties: { ...f.properties, links: f.properties.links?.filter((x) => x !== other) } })
-      edit((d) => ({ ...d, rooms: { ...d.rooms, features: d.rooms.features.map((f) => (f.properties.id === a ? del(f, b) : f.properties.id === b ? del(f, a) : f)) } }))
-    },
-
-    pairStair: (id) => {
-      const s = get().data?.rooms.features.find((f) => f.properties.id === id)
-      if (!s || s.properties.kind !== 'stair' || s.properties.toLevel === undefined || s.properties.links?.length) return null
-      const b = newId(), p = s.properties
-      const toName = get().data?.buildings.find((x) => x.id === p.building)?.floors.find((f) => f.level === p.level)?.name
-      const twin: Room = { ...s, properties: { ...p, id: b, level: p.toLevel!, toLevel: p.level, links: [id], locked: undefined, name: `Tangga ke ${toName}` } }
-      edit((d) => ({ ...d, rooms: { ...d.rooms, features: [...d.rooms.features.map((f) => (f === s ? { ...f, properties: { ...f.properties, links: [b] } } : f)), twin] } }))
-      return b
+      const sid = d0?.rooms.features.find((f) => f.properties.id === id)?.properties.stair
+      if (!d0 || !sid) return
+      edit((d) => ({ ...d, rooms: { ...d.rooms, features: d.rooms.features.map((f) => (f.properties.stair === sid && f.properties.kind === 'stair' && !f.properties.flat ? { ...f, properties: { ...f.properties, rev: f.properties.rev ? undefined : true } } : f)) } }))
     },
 
     updateRoom: (id, patch) =>
       edit((d) => {
         const cur = d.rooms.features.find((f) => f.properties.id === id)?.properties
-        // tangga → ruang/koridor/void: buang semua sifat tangga dan putuskan tautan dari kedua sisi
+        // tangga → ruang/koridor/void: buang semua sifat tangga (keluar dari urutan tangganya); ruang → tangga: jadi lajur tunggal tangga baru
         const unstair = cur?.kind === 'stair' && patch.kind !== undefined && patch.kind !== 'stair'
-        const clear = { links: undefined, toLevel: undefined, flat: undefined, ramp: undefined, axis: undefined, rev: undefined }
-        return { ...d, rooms: { ...d.rooms, features: d.rooms.features.map((f) => {
-          if (f.properties.id === id) return { ...f, properties: { ...f.properties, ...(unstair ? clear : {}), ...patch } }
-          if (unstair && f.properties.links?.includes(id)) return { ...f, properties: { ...f.properties, links: f.properties.links.filter((x) => x !== id) } }
-          return f
-        }) } }
+        const tostair = cur !== undefined && cur.kind !== 'stair' && patch.kind === 'stair'
+        const clear = { stair: undefined, seq: undefined, flat: undefined, ramp: undefined, axis: undefined, rev: undefined }
+        return { ...d, rooms: { ...d.rooms, features: d.rooms.features.map((f) => (f.properties.id === id ? { ...f, properties: { ...f.properties, ...(unstair ? clear : {}), ...(tostair ? { stair: newStairId(), seq: 0 } : {}), ...patch } } : f)) } }
       }),
 
     setPts: (entries, carry) =>
@@ -601,7 +610,7 @@ export const useDataStore = create<DataState>()((set, get) => {
         return prune({
           ...d,
           links: d.links.filter((l) => !ids.includes(l.id)),
-          rooms: { ...d.rooms, features: d.rooms.features.filter((f) => !gone.has(f.properties.id)).map((f) => (f.properties.links?.some((x) => gone.has(x)) ? { ...f, properties: { ...f.properties, links: f.properties.links.filter((x) => !gone.has(x)) } } : f)) }, // tautan ke tangga yang dihapus dibuang
+          rooms: { ...d.rooms, features: d.rooms.features.filter((f) => !gone.has(f.properties.id)) },
           devices: { ...d.devices, features: d.devices.features.filter((f) => !ids.includes(f.properties.id)) },
           doors: { ...d.doors, features: d.doors.features.filter((f) => !ids.includes(f.properties.id) && !gone.has(f.properties.room)) }, // pintu ikut hilang bersama ruangan induknya
         })
