@@ -195,7 +195,7 @@ details.data summary { cursor: pointer; font-size: 13px; color: #495057; }
 .tp-label.bb { border-color: #f08c00; color: #d9480f; } .tp-label.down { border-color: #e03131; color: #e03131; }
 .tp-hit { pointer-events: stroke; cursor: help; }
 .topology { display: flex; flex-direction: column; padding-top: 52px; box-sizing: border-box; }
-.tp-canvas { position: relative; flex: 1; min-height: 0; opacity: 0; transition: opacity .2s ease-out; }
+.tp-canvas { position: relative; flex: 1; min-height: 0; opacity: 0; transition: opacity .12s ease-out; }
 .tp-canvas.ready { opacity: 1; }
 .tp-bar { order: -1; align-self: center; margin: 4px 12px 0; z-index: 9; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: center; max-width: calc(100% - 24px); background: #fffe; border: 1px solid #ced4da; border-radius: 10px; padding: 6px 10px; font-size: 12px; box-shadow: 0 2px 8px #0002; }
 .tp-bar label { display: flex; gap: 4px; align-items: center; cursor: pointer; }

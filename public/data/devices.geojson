@@ -111,7 +111,8 @@
     "name": "Switch 2",
     "ip": "10.0.1.10",
     "status": "up",
-    "room": "LTT.I.02"
+    "room": "LTT.I.02",
+    "sim": true
    },
    "geometry": {
     "type": "Point",
@@ -251,7 +252,7 @@
     "type": "ap",
     "name": "AP 10",
     "ip": "10.0.2.15",
-    "status": "up",
+    "status": "down",
     "room": "Ruang 2.1"
    },
    "geometry": {
@@ -272,13 +273,34 @@
     "name": "Router 2",
     "ip": "10.0.2.10",
     "status": "up",
-    "room": "Ruang Helper"
+    "room": "Ruang Helper",
+    "sim": true
    },
    "geometry": {
     "type": "Point",
     "coordinates": [
      110.43465342935211,
      -7.053791652089572
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "AP-11",
+    "building": "gedung-a",
+    "level": 1,
+    "type": "ap",
+    "name": "AP 11",
+    "ip": "10.0.2.14",
+    "status": "up",
+    "room": "LTT.II.01 "
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     110.4347609800007,
+     -7.053648243519746
     ]
    }
   },
@@ -332,7 +354,8 @@
     "name": "Router 3",
     "ip": "10.0.2.10",
     "status": "up",
-    "room": "Ruang 2.1 (salin) (salin)"
+    "room": "Ruang 2.1 (salin) (salin)",
+    "sim": true
    },
    "geometry": {
     "type": "Point",
@@ -411,14 +434,15 @@
     "type": "switch",
     "name": "Switch 3",
     "ip": "10.0.1.10",
-    "status": "up",
-    "room": "Ruang 1.13"
+    "status": "down",
+    "room": "Ruang 1.13",
+    "sim": true
    },
    "geometry": {
     "type": "Point",
     "coordinates": [
-     110.43450260372954,
-     -7.053856154573381
+     110.43450258028936,
+     -7.053851028639727
     ]
    }
   },
@@ -437,8 +461,8 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
-     110.43464182540822,
-     -7.05396082246159
+     110.4346418188484,
+     -7.0539573166932
     ]
    }
   },
@@ -452,13 +476,14 @@
     "name": "AP 25",
     "ip": "10.0.1.12",
     "status": "up",
-    "room": "Ruang 1.13"
+    "room": "Ruang 1.13",
+    "sim": true
    },
    "geometry": {
     "type": "Point",
     "coordinates": [
-     110.43450260372923,
-     -7.053921919355659
+     110.43450484319484,
+     -7.053930966702734
     ]
    }
   },
@@ -477,8 +502,8 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
-     110.43431889363274,
-     -7.053962674988654
+     110.43431583255077,
+     -7.053963369786118
     ]
    }
   },
@@ -497,8 +522,8 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
-     110.43473886625891,
-     -7.054090499459903
+     110.43473886625928,
+     -7.054015182658006
     ]
    }
   },
@@ -519,6 +544,26 @@
     "coordinates": [
      110.43449170377238,
      -7.053840396382651
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "SW-5",
+    "building": "gedung-a",
+    "level": 1,
+    "type": "switch",
+    "name": "Switch 5",
+    "ip": "10.0.2.13",
+    "status": "up",
+    "room": "LTT.II.01 "
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     110.43468188181816,
+     -7.05367777061177
     ]
    }
   }
