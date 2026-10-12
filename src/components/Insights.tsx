@@ -54,7 +54,7 @@ export default function Insights({ data }: { data: Data }) {
 
   return (
     <div className="insights">
-      <details open>
+      <details>
         <summary>Status live {ok ? '' : '(server tidak merespons)'}</summary>
         <label className="chk"><input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} /> Pakai status hasil ping</label>
         <p className="hint">{up}/{list.length} UP{!enabled ? ' · status ping dimatikan (memakai status manual)' : monitored ? ` · ${monitored} dipantau ping tiap 15 dtk` : ' · belum ada perangkat dengan IP valid'}</p>
@@ -68,7 +68,7 @@ export default function Insights({ data }: { data: Data }) {
         </ul>
       </details>
 
-      <details open={bb.length > 0}>
+      <details>
         <summary>Backbone & antar lantai {bb.length ? `(${bb.length}${bbDown ? `, ${bbDown} terganggu` : ''})` : ''}</summary>
         {bb.length === 0 && <p className="hint">Belum ada kabel antar gedung / lantai. Di mode edit: pilih perangkat → "Sambung kabel ke perangkat (lantai / gedung lain)".</p>}
         <ul className="events">

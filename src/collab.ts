@@ -39,7 +39,11 @@ provider.on('sync', (synced: boolean) => useSync.setState({ synced }))
 
 // Kehadiran (awareness): siapa yang online, kursor, dan pilihan masing-masing
 const COLORS = ['#e8590c', '#1c7ed6', '#2f9e44', '#ae3ec9', '#d6336c', '#0c8599', '#f08c00', '#5f3dc4']
-export interface Peer { id: number; user: { name: string; color: string }; cursor: Pt | null; sel: string[]; bid: string; level: number }
+export interface PeerView { c: Pt; z: number; b: number } // pusat, zoom, arah peta orang itu
+export interface Peer { id: number; user: { name: string; color: string }; cursor: Pt | null; sel: string[]; bid: string; level: number; view: PeerView | null }
+// Mode menonton: kamera kita mengikuti orang yang sedang mengedit (id awareness-nya); null = tidak menonton
+export const useFollow = create<{ id: number | null }>(() => ({ id: null }))
+export const follow = (id: number | null) => useFollow.setState({ id })
 export const usePeers = create<{ peers: Peer[] }>(() => ({ peers: [] }))
 const saved = (() => { try { return localStorage.getItem('netmap-name') } catch { return null } })()
 export const me = { name: saved || `Tamu-${ydoc.clientID % 1000}`, color: COLORS[ydoc.clientID % COLORS.length] }
@@ -54,10 +58,10 @@ export function setMyName(name: string) {
 provider.awareness.setLocalStateField('user', { ...me })
 provider.awareness.on('change', () => {
   const peers: Peer[] = []
-  provider.awareness.getStates().forEach((s, id) => { if (id !== ydoc.clientID && s.user) peers.push({ id, user: s.user, cursor: s.cursor ?? null, sel: s.sel ?? [], bid: s.bid ?? '', level: s.level ?? 0 }) })
+  provider.awareness.getStates().forEach((s, id) => { if (id !== ydoc.clientID && s.user) peers.push({ id, user: s.user, cursor: s.cursor ?? null, sel: s.sel ?? [], bid: s.bid ?? '', level: s.level ?? 0, view: s.view ?? null }) })
   usePeers.setState({ peers })
 })
-export const setPresence = (patch: Partial<Pick<Peer, 'cursor' | 'sel' | 'bid' | 'level'>>) =>
+export const setPresence = (patch: Partial<Pick<Peer, 'cursor' | 'sel' | 'bid' | 'level' | 'view'>>) =>
   Object.entries(patch).forEach(([k, v]) => provider.awareness.setLocalStateField(k, v))
 
 // Promise: selesai saat sinkron pertama dengan server
