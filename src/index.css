@@ -16,7 +16,18 @@ main { flex: 1; position: relative; }
 .floors { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 6px; }
 .floors button { width: 52px; height: 52px; border: 1px solid #bbb; border-radius: 10px; background: #fff; cursor: pointer; font-weight: 600; font-size: 18px; }
 .floors button.active { background: #364fc7; color: #fff; border-color: #364fc7; }
-@media (max-width: 700px) { .app { flex-direction: column-reverse; } .panel { width: 100%; height: 40%; border-right: 0; border-top: 1px solid #ddd; } }
+@media (max-width: 700px) { .app { flex-direction: column-reverse; } .side { width: 100% !important; height: 40%; } .side.hidden { height: 0; } .side-grip { display: none; } .panel { border-right: 0; border-top: 1px solid #ddd; } }
+
+/* Sidebar: bisa diseret & disembunyikan */
+.side { position: relative; flex: none; width: var(--side-w, 300px); height: 100%; z-index: 4; }
+.side > .panel { width: 100%; height: 100%; }
+.side.hidden { display: none; }
+.side-grip { position: absolute; top: 0; right: -4px; bottom: 0; width: 8px; cursor: col-resize; z-index: 5; touch-action: none; }
+.side-grip:hover, .side-grip:active { background: #364fc755; }
+.side-close, .side-open { position: absolute; z-index: 6; width: 26px; height: 26px; padding: 0; border: 1px solid #bbb; border-radius: 6px; background: #fff; color: #343a40; cursor: pointer; font-size: 15px; line-height: 1; box-shadow: 0 1px 4px #0002; }
+.side-close { top: 8px; right: 10px; }
+.side-open { left: 12px; top: 60px; }
+.side-close:hover, .side-open:hover { background: #f1f3f5; }
 
 /* Editor */
 .edit-btn { position: absolute; left: 12px; top: 12px; padding: 8px 12px; border: 1px solid #bbb; border-radius: 8px; background: #fff; cursor: pointer; font-weight: 600; }
@@ -37,17 +48,21 @@ main { flex: 1; position: relative; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; }
 small.inline { display: inline; margin-left: 4px; }
 .h-vertex, .h-mid, .h-resize, .h-move { box-shadow: 0 0 0 1px #0006; }
-.h-vertex { width: 12px; height: 12px; border-radius: 50%; background: #fff; border: 2px solid #e8590c; cursor: grab; }
-.h-mid { width: 8px; height: 8px; border-radius: 50%; background: #ffd8a8; cursor: copy; }
-.h-resize { width: 12px; height: 12px; background: #364fc7; border: 2px solid #fff; cursor: nwse-resize; }
-.h-move { width: 20px; height: 20px; border-radius: 50%; background: #e8590c88; border: 2px solid #fff; cursor: move; }
+.h-vertex, .h-mid, .h-resize, .h-move, .h-rotate, .h-dev { position: relative; }
+.h-vertex::after, .h-mid::after, .h-resize::after, .h-move::after, .h-rotate::after, .h-dev::after { content: ''; position: absolute; inset: -8px; border-radius: 50%; }
+.h-vertex:hover, .h-resize:hover, .h-rotate:hover, .h-move:hover, .h-dev:hover { transform: scale(1.25); }
+.h-vertex { width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 2px solid #e8590c; cursor: grab; }
+.h-mid { width: 10px; height: 10px; border-radius: 50%; background: #ffd8a8; cursor: copy; }
+.h-resize { width: 14px; height: 14px; background: #364fc7; border: 2px solid #fff; cursor: nwse-resize; }
+.h-rotate { width: 18px; height: 18px; border-radius: 50%; background: #2f9e44; border: 2px solid #fff; cursor: grab; }
+.h-move { width: 24px; height: 24px; border-radius: 50%; background: #e8590c88; border: 2px solid #fff; cursor: move; }
 .panel select { padding: 6px; }
 .panel .row select { flex: 1; min-width: 0; }
 .bsel { width: 100%; font-size: 16px; font-weight: 600; margin-bottom: 8px; }
 .chk { display: block; font-size: 12px; color: #495057; margin: 2px 0 6px; }
 .panel .filebtn { flex: 1; text-align: center; padding: 6px 10px; border: 1px solid #bbb; border-radius: 6px; background: #fff; cursor: pointer; }
 .panel .tools { flex-wrap: wrap; }
-.h-dev { width: 22px; height: 22px; border-radius: 50%; border: 3px solid #e8590c; background: #e8590c33; cursor: move; }
+.h-dev { width: 26px; height: 26px; border-radius: 50%; border: 3px solid #e8590c; background: #e8590c33; cursor: move; }
 .chip.server { }
 .marquee { position: absolute; border: 1px dashed #364fc7; background: #364fc722; pointer-events: none; z-index: 5; }
 

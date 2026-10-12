@@ -17,6 +17,10 @@ interface EditorState {
   focus: boolean // mode fokus: peta dasar diganti kanvas gambar (grid + penggaris) untuk satu gedung
   toggleFocus: () => void
   stairKind: 'tangga' | 'flat' // tangga berundak, atau bordes/flat (ruang istirahat tanpa anak tangga)
+  stairRamp: boolean // tangga baru berupa landai (ramp)
+  setStairRamp: (v: boolean) => void
+  stairTo: number | null // lantai tujuan tangga baru; null = otomatis (lantai atas, kalau tidak ada lantai bawah)
+  setStairTo: (l: number | null) => void
   setStairKind: (k: 'tangga' | 'flat') => void
   doorWidth: number // lebar pintu baru (m)
   setDoorWidth: (w: number) => void
@@ -76,6 +80,17 @@ interface EditorState {
 // Klik di peta sesudah drag handle jangan dianggap klik kosong (membatalkan pilihan)
 let lastDragEnd = 0
 export const markDragEnd = () => { lastDragEnd = Date.now() }
+// Seret terlalu sering (tiap gerakan mouse) membebani dokumen bersama + render peta: gabungkan jadi satu pembaruan per frame
+let framePending: (() => void) | null = null
+let frameId = 0
+export const onFrame = (fn: () => void) => {
+  framePending = fn
+  if (!frameId) frameId = requestAnimationFrame(() => { frameId = 0; const f = framePending; framePending = null; f?.() })
+}
+export const flushFrame = () => {
+  if (frameId) { cancelAnimationFrame(frameId); frameId = 0 }
+  const f = framePending; framePending = null; f?.()
+}
 export const justDragged = () => Date.now() - lastDragEnd < 300
 
 // Titik tengah tampilan peta, dipakai sebagai lokasi gedung baru
@@ -268,6 +283,10 @@ export const useEditor = create<EditorState>((set, get) => {
     focus: false,
     toggleFocus: () => set((s) => (s.editing ? { focus: !s.focus } : s)),
     stairKind: 'tangga',
+    stairRamp: false,
+    setStairRamp: (stairRamp) => set({ stairRamp }),
+    stairTo: null,
+    setStairTo: (stairTo) => set({ stairTo }),
     setStairKind: (stairKind) => set({ stairKind }),
     doorWidth: 0.9,
     setDoorWidth: (doorWidth) => set({ doorWidth }),
@@ -391,11 +410,12 @@ export const useEditor = create<EditorState>((set, get) => {
         if (tool === 'stair') {
           // Tangga menghubungkan lantai ini ke lantai di atasnya (atau di bawahnya kalau ini lantai teratas)
           const floors = activeBuilding()?.floors ?? []
-          const to = [level + 1, level - 1].find((l) => floors.some((f) => f.level === l))
+          const want = get().stairTo
+          const to = want !== null && want !== level && floors.some((f) => f.level === want) ? want : [level + 1, level - 1].find((l) => floors.some((f) => f.level === l))
           if (to === undefined && get().stairKind !== 'flat') return set({ draft: [], cursor: null, guides: [], notice: 'Tambah lantai lain dulu supaya tangga punya tujuan' })
           const sid = get().stairKind === 'flat'
             ? data.addRooms(bid, level, [{ pts: rectRing(a, p), kind: 'stair', flat: true, name: 'Bordes' }])[0] // flat: satu ruangan, dihubungkan manual ke tangga
-            : data.addStairPair(bid, level, to!, { pts: rectRing(a, p) })
+            : data.addStairPair(bid, level, to!, { pts: rectRing(a, p), ramp: get().stairRamp })
           return set({ draft: [], cursor: null, guides: [], tool: 'select', selectedIds: sid ? [sid] : [], notice: sid ? '' : OUT })
         }
         const [id] = data.addRooms(bid, level, [{ pts: rectRing(a, p), ...(tool === 'void' ? { kind: 'void' as const, name: 'Void' } : {}) }])

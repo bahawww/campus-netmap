@@ -341,6 +341,7 @@ export default function EditorPanel() {
               <>
                 <label className="chk"><input type="checkbox" checked={!!rp.flat} onChange={(e) => updateRoom(rp.id, { flat: e.target.checked || undefined, ...(e.target.checked ? { ramp: undefined } : {}) })} /> Bordes / flat (tanpa anak tangga, ruang istirahat)</label>
                 {!rp.flat && <label className="chk"><input type="checkbox" checked={!!rp.ramp} onChange={(e) => updateRoom(rp.id, { ramp: e.target.checked || undefined })} /> Landai (ramp), bukan anak tangga</label>}
+                {rp.toLevel !== undefined && !rp.flat && <p className="hint">{fname(level)} {rp.toLevel > level ? '↑' : '↓'} {fname(rp.toLevel)} · {rp.ramp ? 'landai' : 'tangga'}</p>}
                 <h3>Terhubung ke</h3>
                 {linked.length === 0 && <p className="hint">Belum terhubung ke tangga/bordes lain.</p>}
                 {linked.map((f) => (

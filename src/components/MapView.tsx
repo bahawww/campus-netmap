@@ -3,7 +3,8 @@ import Map, { Layer, Popup, Source, type MapLayerMouseEvent, type MapRef } from 
 import type { ExpressionSpecification, FilterSpecification, StyleSpecification } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { useMapStore } from '../store'
-import { useEditor, justDragged, snapPoint, devicePt, doorTarget, view, usePointer } from '../editorStore'
+import { useEditor, justDragged, markDragEnd, snapMove, cableSnap, gridPt, snapPoint, devicePt, doorTarget, view, usePointer, onFrame, flushFrame } from '../editorStore'
+import { useDataStore } from '../dataStore'
 import { angleDeg, bbox, close, doorSwing, mPerDeg, distM, linkPath, open, orthoPt, rectRing, sizeM, squarePt, stairSteps, type Guide, type Pt } from '../geo'
 import type { Building, Devices, Doors, Link, Rooms } from '../types'
 import EditorLayer from './EditorLayer'
@@ -190,9 +191,10 @@ export default function MapView({ buildings, rooms, devices, links, doors }: { b
     return snapPoint(raw, e.target.getZoom())
   }
 
+  const isDev = (x: { layer: { id: string } }) => x.layer.id === 'devices' || x.layer.id === 'devices-hit'
   const onClick = (e: MapLayerMouseEvent) => {
     const feats = e.features ?? []
-    const dev = feats.find((x) => x.layer.id === 'devices')
+    const dev = feats.find(isDev)
     const bf = feats.find((x) => x.layer.id === 'bld-fill')
     const f = dev ?? feats.find((x) => x.layer.id === 'doors-hit') ?? feats.find((x) => x.layer.id === 'links-hit') ?? feats.find((x) => x.layer.id === 'rooms-fill')
     const id = f?.properties?.id as string | undefined
@@ -216,13 +218,108 @@ export default function MapView({ buildings, rooms, devices, links, doors }: { b
     } else mapClick(aim(e).p)
   }
 
+  // Seret langsung dari badan objek (tanpa handle): perangkat (dipilih otomatis), ruangan yang sudah terpilih, atau kabel terpilih (menambah belokan di titik tekan).
+  // Banyak perangkat/ruangan terpilih bergerak bersama. Gerakan < 4 px dianggap klik biasa.
+  type Grab = { x: number; y: number; moved: boolean; start: Pt } & (
+    | { kind: 'dev'; ids: string[]; orig: Record<string, Pt> }
+    | { kind: 'room'; ids: string[]; orig: Record<string, Pt[]>; last: Pt }
+    | { kind: 'link'; id: string; path: Pt[]; at: number; idx: number | null }
+  )
+  const grab = useRef<Grab | null>(null)
+  const onMouseDown = (e: MapLayerMouseEvent) => {
+    if (!editing || bmode || tool !== 'select' || e.originalEvent.button !== 0 || e.originalEvent.shiftKey) return
+    const feats = e.features ?? []
+    const base = { x: e.point.x, y: e.point.y, moved: false, start: [e.lngLat.lng, e.lngLat.lat] as Pt }
+    const d = feats.find((x) => isDev(x) && x.properties?.building === building.id && x.properties?.level === level)
+    const id = d?.properties?.id as string | undefined
+    if (id) {
+      const here = devices.features.filter((f) => f.properties.building === building.id && f.properties.level === level)
+      const ids = selectedIds.includes(id) ? here.filter((f) => selectedIds.includes(f.properties.id)).map((f) => f.properties.id) : [id]
+      if (!selectedIds.includes(id)) selectRooms([id])
+      grab.current = { ...base, kind: 'dev', ids, orig: Object.fromEntries(here.filter((f) => ids.includes(f.properties.id)).map((f) => [f.properties.id, f.geometry.coordinates as Pt])) }
+    } else if (selectedIds.length === 1 && feats.some((x) => x.layer.id === 'links-hit' && x.properties?.id === selectedIds[0])) {
+      const l = links.find((x) => x.id === selectedIds[0])
+      const at = (i: string) => devices.features.find((f) => f.properties.id === i)?.geometry.coordinates as Pt | undefined
+      const pa = l && at(l.a), pb = l && at(l.b)
+      if (!l || !pa || !pb) return
+      const path = linkPath(l, pa, pb)
+      const m = mPerDeg(base.start[1])
+      let best = 0, bd = Infinity
+      for (let i = 0; i < path.length - 1; i++) { // segmen terdekat dari titik tekan
+        const [p, q] = [path[i], path[i + 1]]
+        const dx = (q[0] - p[0]) * m.x, dy = (q[1] - p[1]) * m.y, L = dx * dx + dy * dy
+        const ux = (base.start[0] - p[0]) * m.x, uy = (base.start[1] - p[1]) * m.y
+        const t = L ? Math.max(0, Math.min(1, (ux * dx + uy * dy) / L)) : 0
+        const dist = Math.hypot(ux - t * dx, uy - t * dy)
+        if (dist < bd) { bd = dist; best = i }
+      }
+      grab.current = { ...base, kind: 'link', id: l.id, path, at: best, idx: null }
+    } else {
+      const sel = rooms.features.filter((f) => selectedIds.includes(f.properties.id) && f.properties.building === building.id && f.properties.level === level)
+      const hit = feats.find((x) => x.layer.id === 'rooms-fill' && selectedIds.includes(x.properties?.id as string))
+      if (!hit || !sel.length || sel.some((f) => f.properties.locked)) return
+      grab.current = { ...base, kind: 'room', ids: sel.map((f) => f.properties.id), orig: Object.fromEntries(sel.map((f) => [f.properties.id, open(f.geometry.coordinates[0])])), last: [0, 0] }
+    }
+    mapRef.current?.getMap().dragPan.disable()
+  }
+  const dragGrab = (e: MapLayerMouseEvent) => {
+    const g = grab.current!
+    if (!g.moved && Math.hypot(e.point.x - g.x, e.point.y - g.y) < 4) return // masih klik biasa
+    g.moved = true
+    const raw: Pt = [e.lngLat.lng, e.lngLat.lat], zoom = e.target.getZoom()
+    const ds = useDataStore.getState()
+    if (g.kind === 'dev') onFrame(() => {
+      const lead = g.orig[g.ids[0]]
+      const s = devicePt([lead[0] + raw[0] - g.start[0], lead[1] + raw[1] - g.start[1]], zoom)
+      const dx = s.p[0] - lead[0], dy = s.p[1] - lead[1]
+      setGuides(s.guides); setSnap(s.label, null)
+      ds.moveDevices(g.ids.map((id) => [id, [g.orig[id][0] + dx, g.orig[id][1] + dy]] as [string, Pt]))
+    })
+    else if (g.kind === 'room') onFrame(() => {
+      const b = bbox(g.ids.flatMap((i) => g.orig[i]))
+      let dx = raw[0] - g.start[0], dy = raw[1] - g.start[1]
+      const s = snapMove({ minX: b.minX + dx, maxX: b.maxX + dx, minY: b.minY + dy, maxY: b.maxY + dy }, g.ids, zoom)
+      dx += s.dx; dy += s.dy
+      for (const [mx, my] of [[dx, dy], [dx, 0], [0, dy]]) { // menabrak dinding gedung: coba geser sepanjang dinding
+        const entries = g.ids.map((i) => [i, g.orig[i].map((p) => [p[0] + mx, p[1] + my] as Pt)] as [string, Pt[]])
+        if (!ds.canPlace(entries)) continue
+        const [lx, ly] = g.last
+        ds.setPts(entries, (p) => [p[0] + mx - lx, p[1] + my - ly]) // perangkat/pintu ikut, relatif terhadap posisi terakhir
+        g.last = [mx, my]
+        break
+      }
+      setGuides(s.guides)
+    })
+    else onFrame(() => {
+      const s = cableSnap(raw, [g.path[g.at], g.path[g.at + 1]], zoom)
+      useEditor.setState({ guides: s.guides, snapLabel: s.label })
+      const via = g.path.slice(1, -1)
+      const pt = s.label ? s.p : gridPt(raw)
+      if (g.idx === null) { g.idx = g.at; via.splice(g.at, 0, pt) } else via[g.idx] = pt
+      ds.updateLink(g.id, { via, route: 'straight' })
+    })
+  }
+  useEffect(() => {
+    const up = () => {
+      const g = grab.current
+      if (!g) return
+      grab.current = null
+      mapRef.current?.getMap().dragPan.enable()
+      flushFrame()
+      if (g.moved) { markDragEnd(); setGuides([]); setSnap('', null) }
+    }
+    window.addEventListener('mouseup', up)
+    return () => window.removeEventListener('mouseup', up)
+  }, [setGuides, setSnap])
+
   const lastPresence = useRef(0)
   const onMouseMove = (e: MapLayerMouseEvent) => {
+    if (grab.current) { dragGrab(e); return }
     usePointer.setState({ p: [e.lngLat.lng, e.lngLat.lat] })
     if (editing && Date.now() - lastPresence.current > 80) { lastPresence.current = Date.now(); setPresence({ cursor: [e.lngLat.lng, e.lngLat.lat] }) }
     if (editing && tool === 'select') {
       const feats = e.features ?? []
-      const h = feats.find((x) => x.layer.id === 'devices' && x.properties?.building === building.id) ?? feats.find((x) => x.layer.id === 'rooms-fill' && x.properties?.building === building.id)
+      const h = feats.find((x) => isDev(x) && x.properties?.building === building.id) ?? feats.find((x) => x.layer.id === 'rooms-fill' && x.properties?.building === building.id)
       setHover((h?.properties?.id as string | undefined) ?? null)
     } else if (hover) setHover(null)
     if (linking) return linkFrom ? setCursor([e.lngLat.lng, e.lngLat.lat]) : undefined
@@ -326,10 +423,11 @@ export default function MapView({ buildings, rooms, devices, links, doors }: { b
       minZoom={MIN_ZOOM}
       maxBounds={MAX_BOUNDS}
       maxZoom={22}
-      interactiveLayerIds={editing ? (bmode && tool === 'select' ? ['bld-fill'] : ['devices', 'riser-dot', 'doors-hit', 'links-hit', 'rooms-fill', 'bld-fill']) : ['devices', 'riser-dot', 'bld-fill']}
+      interactiveLayerIds={editing ? (bmode && tool === 'select' ? ['bld-fill'] : ['devices-hit', 'devices', 'riser-dot', 'doors-hit', 'links-hit', 'rooms-fill', 'bld-fill']) : ['devices', 'riser-dot', 'bld-fill']}
       boxZoom={false}
       dragRotate={!focusOn}
       onClick={onClick}
+      onMouseDown={onMouseDown}
       onMouseMove={onMouseMove}
       onMove={(e) => {
         view.center = [e.viewState.longitude, e.viewState.latitude]
@@ -339,7 +437,7 @@ export default function MapView({ buildings, rooms, devices, links, doors }: { b
       }}
       onDblClick={drawing && poly ? (e) => { e.preventDefault(); finishPoly() } : undefined}
       doubleClickZoom={!(drawing && poly)}
-      cursor={drawing || placing || linking || (editing && tool === 'door') ? 'crosshair' : hover ? 'pointer' : undefined}
+      cursor={drawing || placing || linking || (editing && tool === 'door') ? 'crosshair' : hover ? 'grab' : undefined}
       style={{ width: '100%', height: '100%' }}
     >
       {focusData && (
@@ -391,7 +489,7 @@ export default function MapView({ buildings, rooms, devices, links, doors }: { b
         <Layer id="draft-pt" type="circle" filter={['==', ['get', 'k'], 'pt']} paint={{ 'circle-radius': 5, 'circle-color': '#e8590c', 'circle-stroke-width': 2, 'circle-stroke-color': '#fff' }} />
       </Source>
       <Source id="links" type="geojson" data={linksData}>
-        <Layer id="links-hit" type="line" paint={{ 'line-width': 14, 'line-opacity': 0 }} />
+        <Layer id="links-hit" type="line" paint={{ 'line-width': 22, 'line-opacity': 0 }} />
  <Layer id="links-hl" type="line" filter={hlIds(hl?.links)} paint={{ 'line-width': 9, 'line-color': hlColor, 'line-opacity': 0.55 }} />
         <Layer id="links-sel" type="line" filter={ids(editing ? selectedIds : [])} paint={{ 'line-width': 7, 'line-color': '#e8590c', 'line-opacity': 0.5 }} />
         <Layer id="links-bb-casing" type="line" minzoom={15} layout={{ visibility: showLinks ? 'visible' : 'none' }} filter={['==', ['get', 'bb'], true]} paint={{ 'line-width': 8, 'line-color': '#ffffff', 'line-opacity': 0.85 }} />
@@ -410,7 +508,7 @@ export default function MapView({ buildings, rooms, devices, links, doors }: { b
       <Marquee />
 
       <Source id="doors" type="geojson" data={doorsData}>
-        <Layer id="doors-hit" type="line" minzoom={FLOOR_ZOOM} paint={{ 'line-width': 16, 'line-opacity': 0 }} />
+        <Layer id="doors-hit" type="line" minzoom={FLOOR_ZOOM} paint={{ 'line-width': 22, 'line-opacity': 0 }} />
         <Layer id="doors-sel" type="line" minzoom={FLOOR_ZOOM} filter={ids(editing ? selectedIds : [])} paint={{ 'line-width': 10, 'line-color': '#e8590c', 'line-opacity': 0.5 }} />
         <Layer id="doors-line" type="line" minzoom={FLOOR_ZOOM} layout={{ 'line-cap': 'butt' }} paint={{ 'line-width': 5, 'line-color': '#8d5524' }} />
       </Source>
@@ -422,6 +520,7 @@ export default function MapView({ buildings, rooms, devices, links, doors }: { b
       </Source>
 
       <Source id="devices" type="geojson" data={visibleDevices}>
+        <Layer id="devices-hit" type="circle" minzoom={FLOOR_ZOOM} paint={{ 'circle-radius': 16, 'circle-opacity': 0 }} />
         <Layer id="devices" type="circle" minzoom={FLOOR_ZOOM} paint={{
           'circle-radius': ['case', ['==', ['get', 'id'], selectedId ?? ''], 10, 7],
           'circle-color': deviceColor as unknown as string,
