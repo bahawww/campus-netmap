@@ -1,7 +1,7 @@
 import { Marker, useMap } from 'react-map-gl/maplibre'
 import { linkPath, type Pt } from '../geo'
 import { useDataStore } from '../dataStore'
-import { cableSnap, gridPt, markDragEnd, useEditor } from '../editorStore'
+import { cableSnap, flushFrame, gridPt, markDragEnd, onFrame, useEditor } from '../editorStore'
 
 // Handle kabel terpilih: seret titik belok, klik titik kecil = tambah belokan, klik dua kali belokan = hapus.
 // Mengubah jalur secara manual mematikan rute otomatis kabel itu.
@@ -31,13 +31,15 @@ export default function LinkLayer() {
         )
       })}
       {path.slice(1, -1).map((p, i) => (
-        <Marker key={`lv${i}`} longitude={p[0]} latitude={p[1]} draggable onClick={stop} onDragEnd={() => { markDragEnd(); useEditor.setState({ guides: [], snapLabel: '' }) }}
+        <Marker key={`lv${i}`} longitude={p[0]} latitude={p[1]} draggable onClick={stop} onDragEnd={() => { flushFrame(); markDragEnd(); useEditor.setState({ guides: [], snapLabel: '' }) }}
           onDrag={(e) => {
             // Bantuan lurus: tempel ke sumbu/45° terhadap titik tetangga (Alt = matikan, F3 = snap on/off)
             const raw: Pt = [e.lngLat.lng, e.lngLat.lat]
-            const s = cableSnap(raw, [path[i], path[i + 2]], map?.getZoom() ?? 19)
-            useEditor.setState({ guides: s.guides, snapLabel: s.label })
-            set(path.slice(1, -1).map((q, j) => (j === i ? (s.label ? s.p : gridPt(raw)) : q)))
+            onFrame(() => {
+              const s = cableSnap(raw, [path[i], path[i + 2]], map?.getZoom() ?? 19)
+              useEditor.setState({ guides: s.guides, snapLabel: s.label })
+              set(path.slice(1, -1).map((q, j) => (j === i ? (s.label ? s.p : gridPt(raw)) : q)))
+            })
           }}>
           <div className="h-vertex" title="Seret: pindah belokan. Klik dua kali: hapus" onDoubleClick={(e) => { e.stopPropagation(); set(path.slice(1, -1).filter((_, j) => j !== i)) }} />
         </Marker>

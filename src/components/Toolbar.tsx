@@ -1,4 +1,6 @@
 import { redo, undo, useUndo } from '../collab'
+import { useDataStore } from '../dataStore'
+import { useMapStore } from '../store'
 import { useEditor, type Tool } from '../editorStore'
 import type { DeviceType } from '../types'
 
@@ -31,6 +33,29 @@ const FEATURES: [string, string][] = [
   ['Riwayat & versi', 'Log siapa mengubah apa, snapshot otomatis tiap ±5 menit, simpan versi bernama, dan kembalikan seluruh data ke versi lama (di panel editor).'],
 ]
 
+// Opsi tangga baru: jenis, arah/lantai tujuan, landai. Tujuan "Otomatis" = lantai di atas (atau di bawah kalau ini lantai teratas).
+const NO_FLOORS: { level: number; name: string }[] = []
+function StairOptions() {
+  const ed = useEditor()
+  const level = useMapStore((s) => s.level)
+  const floors = useDataStore((s) => s.data?.buildings.find((b) => b.id === useMapStore.getState().buildingId)?.floors ?? NO_FLOORS)
+  const flat = ed.stairKind === 'flat'
+  return (
+    <>
+      <select title="Jenis (T = ganti)" value={ed.stairKind} onChange={(e) => ed.setStairKind(e.target.value as 'tangga' | 'flat')}>
+        <option value="tangga">Tangga</option><option value="flat">Bordes / flat (ruang istirahat)</option>
+      </select>
+      {!flat && (
+        <select title="Lantai tujuan tangga" value={ed.stairTo ?? ''} onChange={(e) => ed.setStairTo(e.target.value === '' ? null : Number(e.target.value))}>
+          <option value="">Tujuan: otomatis</option>
+          {floors.filter((f) => f.level !== level).map((f) => <option key={f.level} value={f.level}>{f.level > level ? '↑ Naik ke' : '↓ Turun ke'} {f.name}</option>)}
+        </select>
+      )}
+      {!flat && <button className={ed.stairRamp ? 'on' : ''} title="Landai (ramp) alih-alih anak tangga" onClick={() => ed.setStairRamp(!ed.stairRamp)}>Landai</button>}
+    </>
+  )
+}
+
 // Toolbar melayang ala CAD di atas peta + lembar bantuan pintasan
 export default function Toolbar() {
   const ed = useEditor()
@@ -50,11 +75,7 @@ export default function Toolbar() {
     <>
       <div className={`toolbar${ed.focus ? ' low' : ''}`}>
         {tools.map((t) => <button key={t.id} className={ed.tool === t.id ? 'on' : ''} title={`${t.label} (${t.key})`} onClick={() => ed.setTool(t.id)}>{t.label}</button>)}
-        {ed.tool === 'stair' && (
-          <select title="Jenis (T = ganti)" value={ed.stairKind} onChange={(e) => ed.setStairKind(e.target.value as 'tangga' | 'flat')}>
-            <option value="tangga">Tangga</option><option value="flat">Bordes / flat (tanpa anak tangga)</option>
-          </select>
-        )}
+        {ed.tool === 'stair' && <StairOptions />}
         {!bmode && <span className="sep" />}
         {!bmode && devs.map((d, i) => <button key={d.id} className={ed.tool === 'device' && ed.deviceType === d.id ? 'on' : ''} title={`${d.label} (${i + 1})`} onClick={() => ed.setTool('device', d.id)}>{d.label}</button>)}
         <span className="sep" />

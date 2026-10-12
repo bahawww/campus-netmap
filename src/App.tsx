@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect } from 'react'
+import { Suspense, lazy, useEffect, useState } from 'react'
 import { startLive } from './live'
 import DevicePanel from './components/DevicePanel'
 import EditorPanel from './components/EditorPanel'
@@ -13,11 +13,37 @@ import { rectAround } from './geo'
 
 const Topology = lazy(() => import('./components/Topology'))
 
+const SIDE_MIN = 240, SIDE_DEFAULT = 300
+const sideMax = () => Math.max(SIDE_MIN, Math.floor(window.innerWidth * 0.7))
+const lsGet = (k: string) => { try { return localStorage.getItem(k) } catch { return null } }
+const lsSet = (k: string, v: string) => { try { localStorage.setItem(k, v) } catch { /* abaikan */ } }
+// Peta (MapLibre) perlu tahu kontainernya berubah ukuran
+const refitMap = () => window.dispatchEvent(new Event('resize'))
+
+// Sidebar: lebar bisa diseret (grip di tepi kanan), bisa disembunyikan; keduanya diingat di localStorage
+function useSidebar() {
+  const [width, setWidth] = useState(() => Math.min(sideMax(), Math.max(SIDE_MIN, Number(lsGet('side.w')) || SIDE_DEFAULT)))
+  const [hidden, setHidden] = useState(() => lsGet('side.hidden') === '1')
+  useEffect(() => { lsSet('side.w', String(width)) }, [width])
+  useEffect(() => { lsSet('side.hidden', hidden ? '1' : '0'); refitMap() }, [hidden])
+  const startDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault()
+    const el = e.currentTarget
+    el.setPointerCapture(e.pointerId)
+    const x0 = e.clientX, w0 = width
+    const move = (ev: PointerEvent) => { setWidth(Math.round(Math.min(sideMax(), Math.max(SIDE_MIN, w0 + ev.clientX - x0)))); refitMap() }
+    const up = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); refitMap() }
+    el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up)
+  }
+  return { width, hidden, setHidden, startDrag, reset: () => setWidth(SIDE_DEFAULT) }
+}
+
 export default function App() {
   const { data, load } = useDataStore()
   const { editing, setEditing } = useEditor()
   const buildingId = useMapStore((s) => s.buildingId)
   const { view, setView } = useMapStore()
+  const side = useSidebar()
   useEffect(() => { load(); startLive() }, [load])
   useEffect(() => { if (editing && view !== 'peta') setView('peta') }, [editing, view, setView])
   if (!data) return <p style={{ padding: 16 }}>Memuat data...</p>
@@ -25,8 +51,13 @@ export default function App() {
   if (!data.buildings.length) return <p style={{ padding: 16 }}>Belum ada gedung. <button onClick={() => useDataStore.getState().addBuilding('Gedung 1', rectAround([110.43417, -7.05281], 40, 30))}>Buat gedung</button></p>
   return (
     <div className="app">
-      {editing ? <EditorPanel /> : <DevicePanel buildings={data.buildings} devices={data.devices} data={data} />}
+      <div className={`side${side.hidden ? ' hidden' : ''}`} style={{ '--side-w': `${side.width}px` } as React.CSSProperties}>
+        {editing ? <EditorPanel /> : <DevicePanel buildings={data.buildings} devices={data.devices} data={data} />}
+        <button className="side-close" title="Sembunyikan sidebar" aria-label="Sembunyikan sidebar" onClick={() => side.setHidden(true)}>«</button>
+        <div className="side-grip" title="Seret: ubah lebar. Klik dua kali: lebar awal" onPointerDown={side.startDrag} onDoubleClick={side.reset} />
+      </div>
       <main>
+        {side.hidden && <button className="side-open" title="Tampilkan sidebar" aria-label="Tampilkan sidebar" onClick={() => side.setHidden(false)}>»</button>}
         <MapView {...data} />
         {view === 'topologi' && !editing && <Suspense fallback={<p style={{ padding: 16 }}>Memuat diagram...</p>}><Topology data={data} /></Suspense>}
         {!editing && <div className="view-tabs"><button className={view === 'peta' ? 'on' : ''} onClick={() => setView('peta')}>Peta</button><button className={view === 'topologi' ? 'on' : ''} onClick={() => setView('topologi')}>Topologi</button></div>}
