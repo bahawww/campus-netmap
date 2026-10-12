@@ -1,5 +1,5 @@
 import { open, stairRun } from './geo'
-import { FLOOR_H } from './links'
+import { riseBetween } from './links'
 import type { Building, Rooms, RoomProps } from './types'
 
 // Model tangga: satu tangga = semua ruangan 'stair' dengan `stair` (id tangga) yang sama, diurutkan `seq` = jalur jalan dari bawah ke atas.
@@ -85,9 +85,9 @@ export function joinOrder(rooms: Room[], a: string, b: string): Room[] | string 
 
 // Spesifikasi teknis satu lajur: tinggi naik dibagi dua kalau lewat bordes. Aturan nyaman: optrede ≤ 18 cm, antrede ≥ 25 cm, 2R+G 57–66 cm.
 export interface StairSpec { rise: number; run: number; risers: number; riser: number; tread: number; warn: string }
-export function stairSpec(p: Pick<RoomProps, 'flat' | 'ramp' | 'axis' | 'rev' | 'level'>, ring: number[][], dest: number | undefined, viaLanding: boolean): StairSpec | null {
+export function stairSpec(p: Pick<RoomProps, 'flat' | 'ramp' | 'axis' | 'rev' | 'level' | 'building'>, ring: number[][], dest: number | undefined, viaLanding: boolean): StairSpec | null {
   if (p.flat || dest === undefined) return null
-  const rise = (FLOOR_H * Math.abs(dest - p.level)) / (viaLanding ? 2 : 1)
+  const rise = riseBetween(p.building, dest, p.level) / (viaLanding ? 2 : 1)
   const run = stairRun(open(ring as [number, number][]), p.axis, p.rev).lenM
   if (p.ramp) {
     const slope = rise / run

@@ -236,3 +236,20 @@ details.data summary { cursor: pointer; font-size: 13px; color: #495057; }
 .stair-card .err { margin: 0 0 4px; }
 .hint.empty { padding: 8px 10px; border: 1px dashed #ced4da; border-radius: 8px; }
 .floorlist small.inline { flex: none; align-self: center; color: #868e96; }
+
+/* Layar sentuh: pegangan tidak ikut menggeser peta, area sentuh lebih besar */
+.h-vertex, .h-mid, .h-resize, .h-move, .h-rotate, .h-dev { touch-action: none; }
+@media (pointer: coarse) {
+  .h-vertex::after, .h-mid::after, .h-resize::after, .h-move::after, .h-rotate::after, .h-dev::after { inset: -16px; }
+  .panel button, .panel select, .panel input { min-height: 34px; }
+}
+
+/* Tab Periksa & Cari */
+.tabs button.alert:not(.on) { color: #c92a2a; border-color: #ffa8a8; }
+.issues { list-style: none; padding: 0; margin: 4px 0; font-size: 12px; }
+.issues li { padding: 6px 8px; border-radius: 6px; cursor: pointer; margin-bottom: 4px; border: 1px solid #e9ecef; }
+.issues li:hover { background: #f8f9fa; }
+.issues li.err { border-color: #ffc9c9; background: #fff5f5; }
+.issues li small.inline { display: block; color: #868e96; margin-top: 2px; }
+input.search { width: 100%; box-sizing: border-box; padding: 8px; margin: 8px 0 4px; border: 1px solid #bbb; border-radius: 6px; }
+.panel details > summary { cursor: pointer; }

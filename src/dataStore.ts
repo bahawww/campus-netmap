@@ -3,6 +3,7 @@ import type { Building, Doors, Floor, Link, LinkKind, DeviceProps, DeviceType, D
 import { bbox, center, close, distToRing, doorSeg, fitsBuilding, inBuilding, inRing, unionPolys, polysOverlap, mPerDeg, nearestOnRing, open, orientStair, pointInRing, rectAround, rectRing, type Pt } from './geo'
 import { autoName, joinOrder, migrateStairs, needsStairMigration, newStairId, stairDest, stairSegs } from './stairs'
 import { useMapStore } from './store'
+import { setFloorHeights } from './links'
 import { LOCAL, SEED, logArr, maps, me, undoManager, whenSynced, ydoc } from './collab'
 
 export interface Data {
@@ -29,7 +30,9 @@ interface DataState {
   canPlace: (entries: [string, Pt[]][]) => boolean
   renameBuilding: (id: string, name: string) => void
   removeBuilding: (id: string) => void
-  addFloor: (bid: string, name: string, copyLevel?: number) => number
+  // at = sisipkan di level ini (lantai di atasnya naik satu); kosong = paling atas. at = 0 → lantai paling bawah (mis. basement)
+  addFloor: (bid: string, name: string, copyLevel?: number, at?: number) => number
+  swapFloors: (bid: string, a: number, b: number) => void // tukar urutan dua lantai beserta isinya
   renameFloor: (bid: string, level: number, name: string) => void
   removeFloor: (bid: string, level: number) => void
   addRooms: (bid: string, level: number, items: NewRoom[]) => string[]
@@ -193,6 +196,7 @@ export const useDataStore = create<DataState>()((set, get) => {
         if (!tr.changed.size) return
         if (tr.origin !== SEED && tr.changed.has(maps.rooms as unknown as Parameters<typeof tr.changed.has>[0])) queueMicrotask(migrateDoc)
         const data = build()
+        setFloorHeights(data.buildings)
         set({ data })
         // Gedung/lantai yang sedang dibuka dihapus orang lain: pindah ke yang masih ada
         const ms = useMapStore.getState()
@@ -201,6 +205,7 @@ export const useDataStore = create<DataState>()((set, get) => {
         else if (cur && !cur.floors.some((f) => f.level === ms.level)) useMapStore.setState({ level: 0 })
       })
       const data = build()
+      setFloorHeights(data.buildings)
       set({ data })
       useMapStore.setState({ buildingId: '', level: 0 }) // mulai dari ringkasan semua gedung
       undoManager.clear()
@@ -274,20 +279,44 @@ export const useDataStore = create<DataState>()((set, get) => {
       })),
 
     // copyLevel: salin ruangan dari lantai itu ke lantai baru (perangkat tidak ikut)
-    addFloor: (bid, name, copyLevel) => {
+    addFloor: (bid, name, copyLevel, at) => {
       const floors = get().data?.buildings.find((b) => b.id === bid)?.floors ?? []
-      const level = floors.length ? Math.max(...floors.map((f) => f.level)) + 1 : 0
+      const top = floors.length ? Math.max(...floors.map((f) => f.level)) + 1 : 0
+      const level = at === undefined || at >= top ? top : Math.max(0, at)
+      const src = copyLevel === undefined ? undefined : copyLevel >= level ? copyLevel + 1 : copyLevel // lantai sumber ikut naik kalau di atas sisipan
+      const up = <T extends { properties: { building: string; level: number } }>(f: T): T => (f.properties.building === bid && f.properties.level >= level ? { ...f, properties: { ...f.properties, level: f.properties.level + 1 } } : f)
       edit((d) => {
-        const copies: Room[] = copyLevel === undefined ? [] : d.rooms.features
-          .filter((f) => f.properties.building === bid && f.properties.level === copyLevel)
-          .map((f) => ({ ...f, properties: { ...f.properties, id: newId(), level } }))
+        const rooms = d.rooms.features.map(up)
+        const sids = new Map<string, string>() // tangga yang ikut disalin jadi tangga baru (tidak menyambung ke tangga asal)
+        const copies: Room[] = src === undefined ? [] : rooms
+          .filter((f) => f.properties.building === bid && f.properties.level === src)
+          .map((f) => {
+            const sid = f.properties.stair
+            if (sid && !sids.has(sid)) sids.set(sid, newStairId())
+            return { ...f, properties: { ...f.properties, id: newId(), level, ...(sid ? { stair: sids.get(sid) } : {}) } }
+          })
         return {
           ...d,
-          buildings: bld(d, bid, (b) => ({ ...b, floors: [...b.floors, { level, name: name.trim() || `Lantai ${level + 1}` }] })),
-          rooms: { ...d.rooms, features: [...d.rooms.features, ...copies] },
+          buildings: bld(d, bid, (b) => ({ ...b, floors: [...b.floors.map((f) => (f.level >= level ? { ...f, level: f.level + 1 } : f)), { level, name: name.trim() || `Lantai ${floors.length + 1}` }].sort((x, y) => x.level - y.level) })),
+          rooms: { ...d.rooms, features: [...rooms, ...copies] },
+          devices: { ...d.devices, features: d.devices.features.map(up) },
+          doors: { ...d.doors, features: d.doors.features.map(up) },
         }
       })
       return level
+    },
+
+    swapFloors: (bid, a, b) => {
+      if (a === b) return
+      const sw = (l: number) => (l === a ? b : l === b ? a : l)
+      const mv = <T extends { properties: { building: string; level: number } }>(f: T): T => (f.properties.building === bid && (f.properties.level === a || f.properties.level === b) ? { ...f, properties: { ...f.properties, level: sw(f.properties.level) } } : f)
+      edit((d) => ({
+        ...d,
+        buildings: bld(d, bid, (x) => ({ ...x, floors: x.floors.map((f) => ({ ...f, level: sw(f.level) })).sort((p, q) => p.level - q.level) })),
+        rooms: { ...d.rooms, features: d.rooms.features.map(mv) },
+        devices: { ...d.devices, features: d.devices.features.map(mv) },
+        doors: { ...d.doors, features: d.doors.features.map(mv) },
+      }))
     },
 
     renameFloor: (bid, level, name) =>

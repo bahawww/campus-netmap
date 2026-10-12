@@ -29,6 +29,14 @@ export function sizeM(pts: Pt[]) {
 
 export const translate = (pts: Pt[], dx: number, dy: number): Pt[] => pts.map(([x, y]) => [x + dx, y + dy])
 
+// Luas poligon (m², rumus shoelace di koordinat meter lokal)
+export function areaM2(pts: Pt[]) {
+  const m = mPerDeg(pts[0][1])
+  let a = 0
+  for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length]; a += p[0] * m.x * q[1] * m.y - q[0] * m.x * p[1] * m.y }
+  return Math.abs(a) / 2
+}
+
 export function scaleAround(pts: Pt[], anchor: Pt, sx: number, sy: number): Pt[] {
   return pts.map(([x, y]) => [anchor[0] + (x - anchor[0]) * sx, anchor[1] + (y - anchor[1]) * sy])
 }
@@ -201,6 +209,13 @@ function orientedBox(ring: Pt[]): Pt[] {
   const [u0, u1, v0, v1] = [Math.min(...uv.map((x) => x[0])), Math.max(...uv.map((x) => x[0])), Math.min(...uv.map((x) => x[1])), Math.max(...uv.map((x) => x[1]))]
   const back = (u: number, v: number): Pt => [o[0] + (u * c - v * s) / m.x, o[1] + (u * s + v * c) / m.y]
   return [back(u0, v0), back(u1, v0), back(u1, v1), back(u0, v1)]
+}
+// Ukuran sisi (m) ikut sudut putar: kotak = panjang sisinya, poligon = kotak terorientasi
+export function boxSizeM(ring: Pt[]) {
+  const r = ring.length === 4 ? ring : orientedBox(ring)
+  const m = mPerDeg(r[0][1])
+  const len = (a: Pt, b: Pt) => Math.hypot((b[0] - a[0]) * m.x, (b[1] - a[1]) * m.y)
+  return { w: len(r[0], r[1]), h: len(r[1], r[2]) }
 }
 // Rel kiri & kanan, masing-masing [ujung bawah, ujung atas]. Bawaan: sepanjang sisi terpanjang, ujung bawah di titik pertama.
 // axis = pakai pasangan sisi lainnya (anak tangga diputar 90°), rev = tukar ujung bawah/atas.
