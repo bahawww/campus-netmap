@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { angleDeg, bbox, center, flipPt, inRing, nearestOnRing, pointInRing, polar, mPerDeg, open, pointBox, rectRing, resizeToM, rotatePt, sizeM, snapBox, snapTol, translate, type Box, type Guide, type Pt } from './geo'
+import { angleDeg, bbox, center, flipPt, inBuilding, inRing, nearestOnRing, pointInRing, polar, mPerDeg, open, pointBox, rectRing, resizeToM, rotatePt, sizeM, snapBox, snapTol, translate, type Box, type Guide, type Pt } from './geo'
 import { useDataStore, type NewDevice, type NewRoom } from './dataStore'
 import { useMapStore } from './store'
 import type { DeviceType, LinkKind } from './types'
@@ -33,6 +33,8 @@ interface EditorState {
   guides: Guide[] // garis bantu (snap) yang sedang tampil
   clipboard: { rooms: NewRoom[]; devices: NewDevice[]; from?: { bid: string; level: number } }
   newBuilding: (outline: Pt[]) => void
+  holeMode: boolean // gambar denah gedung berikutnya = halaman dalam (lubang) gedung aktif, bukan gedung baru
+  startHole: (poly: boolean) => void
   wallMagnet: boolean // magnet kabel: titik belok menempel ke tembok ruangan / denah gedung
   toggleWallMagnet: () => void
   snapOn: boolean // snap ke objek/garis bantu/grid (tahan Alt = mati sementara)
@@ -170,10 +172,10 @@ function osnapTargets(exclude: string[]) {
     const q = pts[(i + 1) % pts.length]
     out.push({ p, label: 'Titik sudut' }, { p: [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], label: 'Titik tengah' })
   })
-  if (mode === 'building' || tool === 'brect' || tool === 'bpoly') (data?.buildings ?? []).filter((b) => !exclude.includes(b.id)).forEach((b) => ring(b.outline as Pt[]))
+  if (mode === 'building' || tool === 'brect' || tool === 'bpoly') (data?.buildings ?? []).filter((b) => !exclude.includes(b.id)).forEach((b) => { ring(b.outline as Pt[]); b.holes?.forEach((h) => ring(h as Pt[])) })
   else {
     const b = activeBuilding()
-    if (b) ring(b.outline as Pt[])
+    if (b) { ring(b.outline as Pt[]); b.holes?.forEach((h) => ring(h as Pt[])) }
     roomsHere().filter((f) => !exclude.includes(f.properties.id)).forEach((f) => ring(open(f.geometry.coordinates[0])))
     devicesHere().filter((f) => !exclude.includes(f.properties.id)).forEach((f) => out.push({ p: f.geometry.coordinates as Pt, label: 'Perangkat' }))
   }
@@ -188,7 +190,7 @@ export function wallSnap(p: Pt, tolDeg: number, gapM = WALL_GAP): { pt: Pt; a: P
   const d = useDataStore.getState().data
   const bd = d?.buildings.find((b) => b.id === bid)
   if (!d || !bd) return null
-  const rings: Pt[][] = [bd.outline as Pt[], ...d.rooms.features.filter((f) => f.properties.building === bid && f.properties.level === level).map((f) => open(f.geometry.coordinates[0]))]
+  const rings: Pt[][] = [bd.outline as Pt[], ...((bd.holes ?? []) as Pt[][]), ...d.rooms.features.filter((f) => f.properties.building === bid && f.properties.level === level).map((f) => open(f.geometry.coordinates[0]))]
   let best: ReturnType<typeof nearestOnRing> | null = null
   for (const r of rings) { const n = nearestOnRing(p, r); if (n.d <= tolDeg && (!best || n.d < best.d)) best = n }
   if (!best) return null
@@ -365,17 +367,25 @@ export const useEditor = create<EditorState>((set, get) => {
       else set({ notice: 'Ukuran tidak valid' })
     },
 
+    holeMode: false,
+    startHole: (poly) => { get().setTool(poly ? 'bpoly' : 'brect'); set({ holeMode: true }) },
+
     newBuilding: (outline) => {
+      if (get().holeMode) {
+        const b = activeBuilding()
+        const ok = !!b && useDataStore.getState().addHole(b.id, outline)
+        return set(ok ? { draft: [], cursor: null, guides: [], tool: 'select', holeMode: false, selectedIds: [], notice: '' } : { draft: [], cursor: null, guides: [], notice: 'Halaman dalam harus di dalam denah gedung dan tidak menimpa ruangan, perangkat, atau halaman lain' })
+      }
       const id = useDataStore.getState().addBuilding('', outline)
       if (!id) return set({ draft: [], cursor: null, guides: [], notice: 'Denah gedung menimpa gedung lain' })
       useMapStore.getState().setBuilding(id)
       set({ draft: [], cursor: null, guides: [], tool: 'select', mode: 'rooms', selectedIds: [], notice: '' })
     },
 
-    setMode: (mode) => set({ mode, tool: 'select', selectedIds: [], draft: [], cursor: null, guides: [], linkFrom: null, notice: '' }),
+    setMode: (mode) => set({ holeMode: false, mode, tool: 'select', selectedIds: [], draft: [], cursor: null, guides: [], linkFrom: null, notice: '' }),
 
-    setEditing: (editing) => set({ editing, focus: false, mode: 'rooms', notice: '', tool: 'select', selectedIds: [], draft: [], cursor: null, guides: [], linkFrom: null }),
-    setTool: (tool, deviceType) => set((s) => ({ tool, notice: '', numInput: '', snapMark: null, snapLabel: '', mode: tool === 'brect' || tool === 'bpoly' ? 'building' : s.mode, deviceType: deviceType ?? s.deviceType, draft: [], cursor: null, guides: [], selectedIds: [], linkFrom: null })),
+    setEditing: (editing) => set({ holeMode: false, editing, focus: false, mode: 'rooms', notice: '', tool: 'select', selectedIds: [], draft: [], cursor: null, guides: [], linkFrom: null }),
+    setTool: (tool, deviceType) => set((s) => ({ holeMode: false, tool, notice: '', numInput: '', snapMark: null, snapLabel: '', mode: tool === 'brect' || tool === 'bpoly' ? 'building' : s.mode, deviceType: deviceType ?? s.deviceType, draft: [], cursor: null, guides: [], selectedIds: [], linkFrom: null })),
     select: (selectedIds) => set({ selectedIds }),
     toggle: (id) => set((s) => ({ selectedIds: s.selectedIds.includes(id) ? s.selectedIds.filter((i) => i !== id) : [...s.selectedIds, id] })),
     selectAll: () => set({ tool: 'select', selectedIds: [...roomsHere(), ...devicesHere()].map((f) => f.properties.id) }),
@@ -389,10 +399,10 @@ export const useEditor = create<EditorState>((set, get) => {
       const { tool, draft, deviceType } = get()
       const { bid, level } = here()
       const data = useDataStore.getState()
-      const out = activeBuilding()?.outline
+      const out = activeBuilding()
       const isBld = tool === 'brect' || tool === 'bpoly'
       if (tool === 'ruler') return set({ draft: draft.length === 1 ? [draft[0], p] : [p], notice: '' })
-      if (!isBld && out && !inRing(p, out)) return set({ notice: OUT })
+      if (!isBld && out && !inBuilding(p, out as { outline: Pt[]; holes?: Pt[][] })) return set({ notice: OUT })
       if (tool === 'door') {
         const t = doorTarget(p, 30) // p sudah menempel di sisi (lihat aim di MapView); toleransi longgar
         const id = t && data.addDoor(bid, level, t.room, t.pt, get().doorWidth)
