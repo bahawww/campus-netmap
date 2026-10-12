@@ -49,6 +49,17 @@ function ColorPick({ value, fallback, onChange }: { value?: string; fallback: st
   )
 }
 const DEF = { building: '#adb5bd', floor: '#ffec99', room: '#a5d8ff', corridor: '#f1f3f5' }
+const KINDS: [RoomProps['kind'], string, string][] = [['room', '▭', 'Ruang'], ['corridor', '┅', 'Koridor'], ['void', '⊠', 'Void'], ['stair', '☰', 'Tangga']]
+
+// Isian angka: disimpan saat Enter atau keluar dari kotak, Esc = kembalikan
+function NumField({ label, value, digits = 2, step, min, onCommit }: { label: string; value: number; digits?: number; step?: string; min?: string; onCommit: (v: number) => void }) {
+  const txt = value.toFixed(digits)
+  return (
+    <label>{label} <input type="number" step={step} min={min} key={txt} defaultValue={txt}
+      onBlur={(e) => { const v = e.target.value.trim() === '' ? NaN : Number(e.target.value); if (Number.isFinite(v) && v.toFixed(digits) !== txt) onCommit(v); else e.target.value = txt }}
+      onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.currentTarget.value = txt; e.currentTarget.blur() } }} /></label>
+  )
+}
 const GRIDS = [0, 0.5, 1, 2, 5]
 const LINKS: { id: LinkKind; label: string }[] = [{ id: 'utp', label: 'UTP' }, { id: 'fiber', label: 'Fiber' }, { id: 'wireless', label: 'Wireless' }]
 
@@ -70,6 +81,7 @@ export default function EditorPanel() {
   const [mergeBl, setMergeBl] = useState<string[]>([]) // gedung lain yang dicentang untuk digabung ke gedung aktif
   const [mergeMsg, setMergeMsg] = useState('')
   const [copyFloor, setCopyFloor] = useState(false)
+  const [mergeMode, setMergeMode] = useState(false) // daftar lantai menampilkan kotak centang untuk digabung
   const [tab, setTab] = useState<'struktur' | 'gambar' | 'daftar'>('struktur')
   const { showLinks, showLabels, toggleView } = useMapStore()
 
@@ -173,61 +185,41 @@ export default function EditorPanel() {
   const pts = room && open(room.geometry.coordinates[0])
   const size = pts && sizeM(pts)
   const c = pts && center(pts)
-  const num = (v: string) => (v.trim() === '' || Number.isNaN(Number(v)) ? null : Number(v))
 
   const rulerM = tool === 'ruler' && draft.length ? (draft.length >= 2 ? distM(draft[0], draft[1]) : ed.cursor ? distM(draft[0], ed.cursor) : 0) : 0
   const bsize = sizeM(building.outline as Pt[])
+  const bmode = ed.mode === 'building'
   const bsec = (
     <>
       <h2>Gedung</h2>
-      <div className="row tools">
-        <button className={ed.mode === 'rooms' ? 'on' : ''} onClick={() => ed.setMode('rooms')}>Edit lantai & ruangan</button>
-        <button className={ed.mode === 'building' ? 'on' : ''} onClick={() => ed.setMode('building')}>Edit denah gedung</button>
+      <div className="seg wide" role="group" aria-label="Yang diedit">
+        <button className={!bmode ? 'on' : ''} onClick={() => ed.setMode('rooms')} title="Gambar dan ubah ruangan, tangga, pintu, perangkat di lantai aktif">Lantai & ruangan</button>
+        <button className={bmode ? 'on' : ''} onClick={() => ed.setMode('building')} title="Ubah bentuk, ukuran, dan posisi denah gedung">Bentuk gedung</button>
       </div>
-      <div className="row">
+      <label className="chk">Gedung aktif
         <select value={building.id} onChange={(e) => setBuilding(e.target.value)}>
           {data.buildings.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
         </select>
-        <button title="Hapus gedung" disabled={data.buildings.length < 2} onClick={() => {
-          if (!confirm(`Hapus gedung "${building.name}" beserta semua lantai, ruangan, dan perangkatnya?`)) return
-          const next = data.buildings.find((b) => b.id !== building.id)!
-          removeBuilding(building.id)
-          setBuilding(next.id)
-        }}>×</button>
-      </div>
+      </label>
       <div className="row">
-        <input value={building.name} onChange={(e) => renameBuilding(building.id, e.target.value)} />
+        <input value={building.name} placeholder="Nama gedung" onChange={(e) => renameBuilding(building.id, e.target.value)} />
         <ColorPick value={building.color} fallback={DEF.building} onChange={(c) => updateBuilding(building.id, { color: c })} />
       </div>
-      {data.buildings.length > 1 && (
-        <details className="data">
-          <summary>Gabungkan gedung ke "{building.name}"</summary>
-          {data.buildings.filter((b) => b.id !== building.id).map((b) => (
-            <label key={b.id} className="chk"><input type="checkbox" checked={mergeBl.includes(b.id)} onChange={(e) => setMergeBl(e.target.checked ? [...mergeBl, b.id] : mergeBl.filter((x) => x !== b.id))} /> {b.name}</label>
-          ))}
-          {(() => {
-            const ids = mergeBl.filter((id) => data.buildings.some((b) => b.id === id))
-            return <>
-              <div className="row"><button className="primary" disabled={!ids.length} title="Denah digabung, lantai selevel disatukan, gedung lain dihapus. Gedung harus bersentuhan." onClick={() => {
-                if (!confirm(`Gabungkan ${ids.length} gedung ke "${building.name}"? Denah disatukan, lantai selevel digabung, gedung lainnya dihapus.`)) return
-                const ok = mergeBuildings(building.id, ids)
-                setMergeMsg(ok ? '' : 'Gagal: denah harus bersentuhan/bertumpuk dan tidak menimpa gedung lain')
-                if (ok) setMergeBl([])
-              }}>⊕ Gabungkan {ids.length || ''} gedung</button></div>
-              {mergeMsg && <p className="err">{mergeMsg}</p>}
-            </>
-          })()}
-        </details>
+      <p className="hint">Denah {bsize.w.toFixed(1)} × {bsize.h.toFixed(1)} m · {floors.length} lantai. Ruangan dan perangkat tidak bisa keluar dari denah ini.</p>
+      {bmode ? (
+        <>
+          <div className="row tools">
+            <button className={tool === 'brect' && !ed.holeMode ? 'on' : ''} onClick={() => setTool('brect')}>+ Gedung baru (kotak)</button>
+            <button className={tool === 'bpoly' && !ed.holeMode ? 'on' : ''} onClick={() => setTool('bpoly')}>+ Gedung baru (poligon)</button>
+          </div>
+          <div className="row tools">
+            <button className={tool === 'brect' && ed.holeMode ? 'on' : ''} title="Gedung donat: lubangi gedung ini dengan halaman dalam (kotak)" onClick={() => ed.startHole(false)}>🍩 Halaman dalam (kotak)</button>
+            <button className={tool === 'bpoly' && ed.holeMode ? 'on' : ''} title="Gedung donat: lubangi gedung ini dengan halaman dalam (poligon)" onClick={() => ed.startHole(true)}>🍩 Halaman dalam (poligon)</button>
+          </div>
+        </>
+      ) : (
+        <div className="row tools"><button title="Pindah ke mode Bentuk gedung lalu gambar denah gedung baru" onClick={() => { ed.setMode('building'); setTool('brect') }}>+ Gedung baru…</button></div>
       )}
-      <p className="hint">Denah gedung {bsize.w.toFixed(1)} × {bsize.h.toFixed(1)} m. Lantai, ruangan, dan perangkat tidak bisa keluar dari denah ini.</p>
-      <div className="row tools">
-        <button className={tool === 'brect' && !ed.holeMode ? 'on' : ''} onClick={() => setTool('brect')}>+ Gedung (kotak)</button>
-        <button className={tool === 'bpoly' && !ed.holeMode ? 'on' : ''} onClick={() => setTool('bpoly')}>+ Gedung (poligon)</button>
-      </div>
-      <div className="row tools">
-        <button className={tool === 'brect' && ed.holeMode ? 'on' : ''} title="Gedung donat: lubangi gedung ini dengan halaman dalam (kotak)" onClick={() => ed.startHole(false)}>🍩 Halaman dalam (kotak)</button>
-        <button className={tool === 'bpoly' && ed.holeMode ? 'on' : ''} title="Gedung donat: lubangi gedung ini dengan halaman dalam (poligon)" onClick={() => ed.startHole(true)}>🍩 Halaman dalam (poligon)</button>
-      </div>
       {(building.holes?.length ?? 0) > 0 && (
         <ul className="vers">
           {building.holes!.map((h, i) => { const z = sizeM(h as Pt[]); return <li key={i}><div>Halaman dalam {i + 1} <small>{z.w.toFixed(1)} × {z.h.toFixed(1)} m</small> <button title="Hapus halaman dalam ini (area kembali jadi bagian gedung)" onClick={() => removeHole(building.id, i)}>×</button></div></li> })}
@@ -236,6 +228,35 @@ export default function EditorPanel() {
       {(tool === 'brect' || tool === 'bpoly') && ed.holeMode && <p className="hint">Gambar halaman dalam (area terbuka di tengah gedung) di dalam denah gedung ini. Tidak boleh menimpa ruangan atau perangkat. {tool === 'brect' ? 'Klik dua sudut.' : 'Klik tiap sudut, Enter atau klik dua kali = selesai.'}</p>}
       {(tool === 'brect' || tool === 'bpoly') && !ed.holeMode && <p className="hint">{tool === 'brect' ? 'Klik dua sudut untuk denah gedung baru.' : 'Klik tiap sudut denah. Enter atau klik dua kali = selesai.'}</p>}
       {tool === 'bpoly' && <div className="row"><button disabled={draft.length < 3} onClick={ed.finishPoly}>Selesai ({draft.length} titik)</button><button onClick={ed.cancelDraft}>Batal</button></div>}
+      <details className="data">
+        <summary>Gabung atau hapus gedung</summary>
+        {data.buildings.length > 1 ? (
+          <>
+            <p className="hint">Centang gedung lain untuk digabung ke "{building.name}". Denah harus bersentuhan; lantai selevel disatukan.</p>
+            {data.buildings.filter((b) => b.id !== building.id).map((b) => (
+              <label key={b.id} className="chk"><input type="checkbox" checked={mergeBl.includes(b.id)} onChange={(e) => setMergeBl(e.target.checked ? [...mergeBl, b.id] : mergeBl.filter((x) => x !== b.id))} /> {b.name}</label>
+            ))}
+            {(() => {
+              const ids = mergeBl.filter((id) => data.buildings.some((b) => b.id === id))
+              return <>
+                <div className="row"><button className="primary" disabled={!ids.length} title="Denah digabung, lantai selevel disatukan, gedung lain dihapus. Gedung harus bersentuhan." onClick={() => {
+                  if (!confirm(`Gabungkan ${ids.length} gedung ke "${building.name}"? Denah disatukan, lantai selevel digabung, gedung lainnya dihapus.`)) return
+                  const ok = mergeBuildings(building.id, ids)
+                  setMergeMsg(ok ? '' : 'Gagal: denah harus bersentuhan/bertumpuk dan tidak menimpa gedung lain')
+                  if (ok) setMergeBl([])
+                }}>⊕ Gabungkan {ids.length || ''} gedung</button></div>
+                {mergeMsg && <p className="err">{mergeMsg}</p>}
+              </>
+            })()}
+          </>
+        ) : <p className="hint">Gabung butuh minimal 2 gedung.</p>}
+        <button className="danger" disabled={data.buildings.length < 2} title={data.buildings.length < 2 ? 'Gedung terakhir tidak bisa dihapus' : undefined} onClick={() => {
+          if (!confirm(`Hapus gedung "${building.name}" beserta semua lantai, ruangan, dan perangkatnya?`)) return
+          const next = data.buildings.find((b) => b.id !== building.id)!
+          removeBuilding(building.id)
+          setBuilding(next.id)
+        }}>Hapus gedung "{building.name}"</button>
+      </details>
     </>
   )
 
@@ -253,6 +274,7 @@ export default function EditorPanel() {
       {peers.length > 0 && <div className="peers">{peers.map((p) => <button key={p.id} className={`peer${following === p.id ? ' on' : ''}`} style={{ background: p.user.color }} title={following === p.id ? 'Berhenti menonton' : `Tonton ${p.user.name}: kamera mengikuti dia`} onClick={() => follow(following === p.id ? null : p.id)}>{following === p.id ? '👁 ' : ''}{p.user.name}</button>)}</div>}
       {ed.notice && <p className="err">{ed.notice}</p>}
       {ed.mode !== 'building' && (<>
+      {!selectedIds.length && !draft.length && <p className="hint empty">Klik ruangan, tangga, pintu, kabel, atau perangkat di peta untuk mengubahnya. Gambar baru lewat toolbar di atas peta (B kotak, P poligon, T tangga · ? = bantuan).</p>}
       {selectedIds.length > 1 && (
         <div className="inspector">
           <h2>{selectedIds.length} item terpilih</h2>
@@ -355,25 +377,22 @@ export default function EditorPanel() {
           <button className="danger" onClick={ed.deleteSelected}>Hapus perangkat</button>
         </div>
       )}
-      {room && pts && size && c && (
+      {room && pts && size && c && (() => {
+        const rp = room.properties
+        const isStair = rp.kind === 'stair'
+        const info = isStair ? stairInfo(data.rooms.features) : null
+        const it = info?.get(rp.id)
+        const segs = it?.segs ?? []
+        const kindLabel = isStair ? (rp.flat ? 'Bordes' : rp.ramp ? 'Landai' : 'Tangga') : KINDS.find((k) => k[0] === rp.kind)![2]
+        return (
         <div className="inspector">
-          <h2>Ruangan terpilih</h2>
-          <div className="row"><input value={room.properties.name} placeholder="Nama ruangan" onChange={(e) => updateRoom(room.properties.id, { name: e.target.value })} />
-            <ColorPick value={room.properties.color} fallback={room.properties.kind === 'corridor' ? DEF.corridor : DEF.room} onChange={(c) => updateRoom(room.properties.id, { color: c })} /></div>
-          <label className="chk"><input type="checkbox" checked={!!room.properties.locked} onChange={ed.toggleLock} /> Kunci (tidak bisa digeser/diubah/dihapus) · L</label>
-          <label>Jenis
-            <select value={room.properties.kind} onChange={(e) => updateRoom(room.properties.id, { kind: e.target.value as RoomProps['kind'] })}>
-              <option value="room">Ruang</option>
-              <option value="corridor">Koridor</option>
-              <option value="void">Void (tanpa lantai)</option>
-              <option value="stair">Tangga</option>
-            </select>
-          </label>
-          {room.properties.kind === 'stair' && (() => {
-            const rp = room.properties
-            const info = stairInfo(data.rooms.features)
-            const it = info.get(rp.id)
-            const segs = it?.segs ?? []
+          <h2>{kindLabel} terpilih <small className="inline">· {floors.find((f) => f.level === rp.level)?.name ?? rp.level}{rp.locked ? ' · 🔒 terkunci' : ''}</small></h2>
+          <div className="row"><input value={rp.name} placeholder={isStair ? 'Nama (kosong = otomatis)' : 'Nama ruangan'} onChange={(e) => updateRoom(rp.id, { name: e.target.value })} />
+            <ColorPick value={rp.color} fallback={rp.kind === 'corridor' ? DEF.corridor : DEF.room} onChange={(c) => updateRoom(rp.id, { color: c })} /></div>
+          <div className="seg wide" role="group" aria-label="Jenis">
+            {KINDS.map(([k, ic, t]) => <button key={k} className={rp.kind === k ? 'on' : ''} title={k === 'stair' && !isStair ? 'Jadikan tangga (lalu pilih lantai tujuan)' : t} onClick={() => { if (k !== rp.kind) updateRoom(rp.id, { kind: k }) }}>{ic} {t}</button>)}
+          </div>
+          {isStair && info && (() => {
             const dest = it?.dest
             const fname = (lv: number) => floors.find((f) => f.level === lv)?.name ?? lv
             const flightLevels = [...new Set(segs.filter((f) => !f.properties.flat).map((f) => f.properties.level))].sort((a, b) => a - b)
@@ -385,59 +404,84 @@ export default function EditorPanel() {
             const others = [...stairIndex(data.rooms.features)].filter(([sid, l]) => sid !== rp.stair && l[0].properties.building === building.id && typeof joinOrder(data.rooms.features, rp.stair!, sid) !== 'string')
             const label = (l: typeof segs) => { const lv = [...new Set(l.map((f) => f.properties.level))].sort((a, b) => a - b); return `${lv.map(fname).join(' ↔ ')} · ${l.find((f) => !f.properties.flat)?.properties.name ?? 'Bordes'}${l.every((f) => f.properties.flat) ? ' (bordes)' : ''}` }
             const join = (sid: string) => { const id = stairIndex(data.rooms.features).get(sid)?.[0]?.properties.id; const err = id ? joinStairs(rp.id, id) : 'Tangga tidak ditemukan'; useEditor.setState({ notice: err ?? '' }) }
+            const segKind = rp.flat ? 'flat' : rp.ramp ? 'ramp' : 'steps'
             return (
-              <>
-                <label className="chk"><input type="checkbox" checked={!!rp.flat} onChange={(e) => updateRoom(rp.id, { flat: e.target.checked || undefined, ...(e.target.checked ? { ramp: undefined } : {}) })} /> Bordes / flat (tanpa anak tangga, ruang istirahat)</label>
-                {!rp.flat && <label className="chk"><input type="checkbox" checked={!!rp.ramp} onChange={(e) => updateRoom(rp.id, { ramp: e.target.checked || undefined })} /> Landai (ramp), bukan anak tangga</label>}
-                {!rp.flat && <p className="hint">{dest === undefined ? <b style={{ color: '#e03131' }}>⚠ Belum punya lantai tujuan: pilih di "Menuju lantai" atau gabungkan dengan tangga lain.</b> : `${fname(rp.level)} ${dest > rp.level ? '↑' : '↓'} ${fname(dest)} · ${rp.ramp ? 'landai' : 'tangga'}`}</p>}
-                {spec && <p className="hint">{rp.ramp ? `Naik ${spec.rise.toFixed(2)} m sepanjang ${spec.run.toFixed(1)} m (${((spec.rise / spec.run) * 100).toFixed(0)}%)` : `${spec.risers} optrede × ${(spec.riser * 100).toFixed(1)} cm · antrede ${(spec.tread * 100).toFixed(0)} cm · lajur ${spec.run.toFixed(1)} m`}{spec.warn && <><br /><b style={{ color: '#e03131' }}>⚠ {spec.warn}</b></>}</p>}
-                {!rp.flat && <div className="row">
+              <div className="stair-card">
+                {!rp.flat && (dest === undefined
+                  ? <p className="err"><b>⚠ Belum punya lantai tujuan.</b> Pilih di "Menuju lantai" di bawah, atau gabungkan dengan tangga lain.</p>
+                  : <p className="big">{fname(rp.level)} {dest > rp.level ? '↑ naik ke' : '↓ turun ke'} {fname(dest)}</p>)}
+                {rp.flat && <p className="big">Bordes{flightLevels.length ? ` · ${flightLevels.map(fname).join(' ↔ ')}` : ''}</p>}
+                {spec && <p className="hint">{rp.ramp ? `Naik ${spec.rise.toFixed(2)} m sepanjang ${spec.run.toFixed(1)} m (${((spec.rise / spec.run) * 100).toFixed(0)}%)` : `${spec.risers} anak tangga · tinggi ${(spec.riser * 100).toFixed(1)} cm · injakan ${(spec.tread * 100).toFixed(0)} cm · lajur ${spec.run.toFixed(1)} m`}{spec.warn && <><br /><b style={{ color: '#e03131' }}>⚠ {spec.warn}</b></>}</p>}
+                <div className="seg wide" role="group" aria-label="Jenis segmen">
+                  <button className={segKind === 'steps' ? 'on' : ''} onClick={() => updateRoom(rp.id, { flat: undefined, ramp: undefined })}>Anak tangga</button>
+                  <button className={segKind === 'ramp' ? 'on' : ''} onClick={() => updateRoom(rp.id, { flat: undefined, ramp: true })}>Landai</button>
+                  <button className={segKind === 'flat' ? 'on' : ''} title="Bordes / ruang istirahat tanpa anak tangga" onClick={() => updateRoom(rp.id, { flat: true, ramp: undefined })}>Bordes</button>
+                </div>
+                {!rp.flat && (flightLevels.length > 2
+                  ? <p className="hint">Tangga menerus {fname(flightLevels[0])} → {fname(flightLevels[flightLevels.length - 1])}. Untuk mengubah lantainya, hapus lalu gambar ulang.</p>
+                  : <label>Menuju lantai
+                    <select value={dest ?? ''} title={dest !== undefined ? 'Segmen di lantai tujuan lama ikut pindah' : 'Segmen pasangannya dibuat di lantai yang dipilih'} onChange={(e) => { if (e.target.value !== '') setStairTo(rp.id, Number(e.target.value)) }}>
+                      {dest === undefined && <option value="">(pilih lantai)</option>}
+                      {floors.filter((f) => f.level !== rp.level).map((f) => <option key={f.level} value={f.level}>{f.level > rp.level ? '↑' : '↓'} {f.name}</option>)}
+                    </select>
+                  </label>)}
+                {!rp.flat && <div className="row tools">
                   <button title="Tukar ujung bawah/atas (semua lajur tangga ini ikut)" onClick={() => flipStair(rp.id)}>⇅ Balik arah</button>
                   <button title="Putar anak tangga 90° (lari sepanjang sisi lain)" onClick={() => updateRoom(rp.id, { axis: rp.axis ? undefined : true })}>⟲ Putar anak tangga</button>
                 </div>}
-                {twin && <div className="row"><button title={`Salin posisi, bentuk, dan arah dari segmennya di ${fname(twin.properties.level)}`} onClick={() => { setPts([[rp.id, open(twin.geometry.coordinates[0])]]); updateRoom(rp.id, { axis: twin.properties.axis, rev: twin.properties.rev }) }}>≡ Samakan bentuk dengan {fname(twin.properties.level)}</button></div>}
-                {!rp.flat && (flightLevels.length > 2
-                  ? <p className="hint">Tangga menerus {fname(flightLevels[0])} → {fname(flightLevels[flightLevels.length - 1])}. Untuk mengubah lantai, hapus lalu gambar ulang.</p>
-                  : <label>Menuju lantai
-                    <select value={dest ?? ''} title={dest !== undefined ? 'Segmen di lantai tujuan lama ikut pindah' : 'Segmen pasangan dibuat di lantai ini'} onChange={(e) => { if (e.target.value !== '') setStairTo(rp.id, Number(e.target.value)) }}>
-                      {dest === undefined && <option value="">(pilih lantai)</option>}
-                      {floors.filter((f) => f.level !== rp.level).map((f) => <option key={f.level} value={f.level}>{f.name}</option>)}
+                {twin && <div className="row tools"><button title={`Salin posisi, bentuk, dan arah dari segmennya di ${fname(twin.properties.level)}`} onClick={() => { setPts([[rp.id, open(twin.geometry.coordinates[0])]]); updateRoom(rp.id, { axis: twin.properties.axis, rev: twin.properties.rev }) }}>≡ Samakan bentuk dengan {fname(twin.properties.level)}</button></div>}
+                <details open={!rp.flat && dest === undefined}>
+                  <summary>Susunan tangga · {segs.length} segmen</summary>
+                  <p className="hint">Urut dari bawah ke atas. Klik untuk membuka segmen di lantainya.</p>
+                  {segs.map((f) => (
+                    <div className="row" key={f.properties.id}>
+                      <button className={f.properties.id === rp.id ? 'on' : ''} title="Buka segmen ini" onClick={() => { setLevel(f.properties.level); select([f.properties.id]) }}>{f.properties.flat ? '▭' : '☰'} {fname(f.properties.level)} · {f.properties.name || '(tanpa nama)'}</button>
+                      {segs.length > 1 && <button title="Lepas dari tangga ini (jadi tangga sendiri)" onClick={() => detachStair(f.properties.id)}>✕</button>}
+                    </div>
+                  ))}
+                  <label>Gabungkan dengan tangga lain
+                    <select value="" disabled={!others.length} onChange={(e) => { if (e.target.value) join(e.target.value) }}>
+                      <option value="">{others.length ? '(pilih tangga / bordes)' : '(tidak ada yang cocok)'}</option>
+                      {others.map(([sid, l]) => <option key={sid} value={sid}>{label(l)}</option>)}
                     </select>
-                  </label>)}
-                <h3>Segmen tangga ini <small className="inline">bawah → atas</small></h3>
-                {segs.map((f) => (
-                  <div className="row" key={f.properties.id}>
-                    <button className={f.properties.id === rp.id ? 'on' : ''} title="Pindah ke segmen ini" onClick={() => { setLevel(f.properties.level); select([f.properties.id]) }}>{f.properties.flat ? '▭' : '↗'} {fname(f.properties.level)} · {f.properties.name || '(tanpa nama)'}</button>
-                    {segs.length > 1 && <button title="Lepas dari tangga ini (jadi tangga sendiri)" onClick={() => detachStair(f.properties.id)}>✕</button>}
-                  </div>
-                ))}
-                <label>Gabungkan dengan tangga…
-                  <select value="" disabled={!others.length} onChange={(e) => { if (e.target.value) join(e.target.value) }}>
-                    <option value="">{others.length ? '(pilih tangga / bordes)' : '(tidak ada yang cocok)'}</option>
-                    {others.map(([sid, l]) => <option key={sid} value={sid}>{label(l)}</option>)}
-                  </select>
-                </label>
-              </>
+                  </label>
+                </details>
+              </div>
             )
           })()}
-          <div className="row" title="Putar ruangan terpilih mengelilingi titik tengahnya. Pintasan: R / Shift+R = ±90°, , / . = ±15°">
-            <span>Putar</span>
-            {[-90, -15, -1, 1, 15, 90].map((d) => <button key={d} onClick={() => ed.rotate(d)}>{d > 0 ? '+' : '−'}{Math.abs(d)}°</button>)}
-            <input type="number" step="5" placeholder="°" style={{ width: 56 }} onKeyDown={(e) => { if (e.key === 'Enter') { const v = Number(e.currentTarget.value); if (v) ed.rotate(v); e.currentTarget.value = '' } }} title="Ketik sudut lalu Enter" />
-          </div>
+          <h3>Ukuran</h3>
           <div className="grid2">
-            <label>Lebar (m) <input type="number" step="0.5" min="0.5" key={`w${size.w.toFixed(2)}`} defaultValue={size.w.toFixed(2)}
-              onBlur={(e) => { const v = num(e.target.value); if (v && v > 0) setPts([[room.properties.id, resizeToM(pts, v, size.h)]]) }} /></label>
-            <label>Tinggi (m) <input type="number" step="0.5" min="0.5" key={`h${size.h.toFixed(2)}`} defaultValue={size.h.toFixed(2)}
-              onBlur={(e) => { const v = num(e.target.value); if (v && v > 0) setPts([[room.properties.id, resizeToM(pts, size.w, v)]]) }} /></label>
-            <label>Bujur <input type="number" step="0.00001" key={`x${c[0].toFixed(7)}`} defaultValue={c[0].toFixed(7)}
-              onBlur={(e) => { const v = num(e.target.value); if (v !== null) setPts([[room.properties.id, translate(pts, v - c[0], 0)]]) }} /></label>
-            <label>Lintang <input type="number" step="0.00001" key={`y${c[1].toFixed(7)}`} defaultValue={c[1].toFixed(7)}
-              onBlur={(e) => { const v = num(e.target.value); if (v !== null) setPts([[room.properties.id, translate(pts, 0, v - c[1])]]) }} /></label>
+            <NumField label="Lebar (m)" value={size.w} step="0.5" min="0.5" onCommit={(v) => { if (v > 0) setPts([[rp.id, resizeToM(pts, v, size.h)]]) }} />
+            <NumField label="Panjang (m)" value={size.h} step="0.5" min="0.5" onCommit={(v) => { if (v > 0) setPts([[rp.id, resizeToM(pts, size.w, v)]]) }} />
           </div>
-          <button className="danger" onClick={ed.deleteSelected}>Hapus ruangan</button>
+          <p className="hint">Luas ±{(size.w * size.h).toFixed(1)} m². Enter = simpan, Esc = batal. Atau seret kotak biru di peta.</p>
+          <h3>Putar & balik</h3>
+          <div className="row tools" title="Putar mengelilingi titik tengah. Pintasan: R / Shift+R = ±90°, , / . = ±15°">
+            <button title="Putar −90° (Shift+R)" onClick={() => ed.rotate(-90)}>↺ 90°</button>
+            <button title="Putar +90° (R)" onClick={() => ed.rotate(90)}>↻ 90°</button>
+            <button title="Putar −15° ( , )" onClick={() => ed.rotate(-15)}>↺ 15°</button>
+            <button title="Putar +15° ( . )" onClick={() => ed.rotate(15)}>↻ 15°</button>
+            <button title="Balik horizontal" onClick={() => ed.flip('h')}>⇋</button>
+            <button title="Balik vertikal" onClick={() => ed.flip('v')}>⇅</button>
+          </div>
+          <details>
+            <summary>Lanjutan: putar presisi & koordinat</summary>
+            <div className="row" title="Putar sedikit demi sedikit">
+              <button onClick={() => ed.rotate(-1)}>−1°</button><button onClick={() => ed.rotate(1)}>+1°</button>
+              <input type="number" step="5" placeholder="sudut°" style={{ width: 80 }} onKeyDown={(e) => { if (e.key === 'Enter') { const v = Number(e.currentTarget.value); if (v) ed.rotate(v); e.currentTarget.value = '' } }} title="Ketik sudut lalu Enter" />
+            </div>
+            <div className="grid2">
+              <NumField label="Bujur (tengah)" value={c[0]} digits={7} step="0.00001" onCommit={(v) => setPts([[rp.id, translate(pts, v - c[0], 0)]])} />
+              <NumField label="Lintang (tengah)" value={c[1]} digits={7} step="0.00001" onCommit={(v) => setPts([[rp.id, translate(pts, 0, v - c[1])]])} />
+            </div>
+          </details>
+          <label className="chk"><input type="checkbox" checked={!!rp.locked} onChange={ed.toggleLock} /> Kunci (tidak bisa digeser/diubah/dihapus) · L</label>
+          <button className="danger" disabled={rp.locked} title={rp.locked ? 'Buka kunci dulu' : isStair && !rp.flat && segs.length > 1 ? 'Semua segmen tangga ini di semua lantai ikut terhapus (Ctrl+Z untuk batal)' : undefined} onClick={ed.deleteSelected}>
+            {isStair && !rp.flat && segs.length > 1 ? `Hapus tangga (${segs.length} segmen, semua lantai)` : `Hapus ${kindLabel.toLowerCase()}`}
+          </button>
         </div>
-      )}
+        )
+      })()}
 
       </>)}
       {ed.mode === 'building' ? (
@@ -452,37 +496,49 @@ export default function EditorPanel() {
           </div>
           {tab === 'struktur' && <>
             {bsec}
-      <h2>Lantai di {building.name}</h2>
+      <h2>Lantai ({floors.length})</h2>
+      <p className="hint">Klik lantai untuk membukanya. Nama bisa langsung diketik.</p>
       <ul className="floorlist">
-        {[...floors].reverse().map((f) => (
-          <li key={f.level} className={f.level === level ? 'sel' : ''} onClick={() => setLevel(f.level)}>
-            <input type="checkbox" style={{ flex: 'none', width: 'auto' }} title="Centang 2+ lantai untuk digabung" checked={mergeFl.includes(f.level)} onClick={(e) => e.stopPropagation()} onChange={(e) => setMergeFl(e.target.checked ? [...mergeFl, f.level] : mergeFl.filter((l) => l !== f.level))} />
-            <input value={f.name} onClick={(e) => e.stopPropagation()} onChange={(e) => renameFloor(building.id, f.level, e.target.value)} />
-            <ColorPick value={f.color} fallback={DEF.floor} onChange={(c) => updateFloor(building.id, f.level, { color: c })} />
-            <button title="Hapus lantai" disabled={floors.length < 2} onClick={(e) => {
-              e.stopPropagation()
-              if (confirm(`Hapus "${f.name}" beserta semua ruangan dan perangkatnya?`)) {
-                removeFloor(building.id, f.level)
-                setLevel(Math.max(0, f.level <= level ? level - 1 : level))
-              }
-            }}>×</button>
-          </li>
-        ))}
+        {[...floors].reverse().map((f) => {
+          const nr = data.rooms.features.filter((r) => r.properties.building === building.id && r.properties.level === f.level).length
+          const nd = data.devices.features.filter((d) => d.properties.building === building.id && d.properties.level === f.level).length
+          return (
+            <li key={f.level} className={f.level === level ? 'sel' : ''} onClick={() => setLevel(f.level)}>
+              {mergeMode && <input type="checkbox" style={{ flex: 'none', width: 'auto' }} title="Centang untuk digabung" checked={mergeFl.includes(f.level)} onClick={(e) => e.stopPropagation()} onChange={(e) => setMergeFl(e.target.checked ? [...mergeFl, f.level] : mergeFl.filter((l) => l !== f.level))} />}
+              <input value={f.name} onClick={(e) => e.stopPropagation()} onChange={(e) => renameFloor(building.id, f.level, e.target.value)} />
+              <small className="inline" title={`${nr} ruangan, ${nd} perangkat`}>{nr} r · {nd} p</small>
+              <ColorPick value={f.color} fallback={DEF.floor} onChange={(c) => updateFloor(building.id, f.level, { color: c })} />
+              <button title={floors.length < 2 ? 'Lantai terakhir tidak bisa dihapus' : `Hapus ${f.name}`} disabled={floors.length < 2} onClick={(e) => {
+                e.stopPropagation()
+                if (confirm(`Hapus "${f.name}" beserta ${nr} ruangan dan ${nd} perangkatnya?`)) {
+                  removeFloor(building.id, f.level)
+                  setLevel(Math.max(0, f.level <= level ? level - 1 : level))
+                }
+              }}>×</button>
+            </li>
+          )
+        })}
       </ul>
-      {mergeFl.filter((l) => floors.some((f) => f.level === l)).length >= 2 && (() => {
+      {floors.length > 1 && (mergeMode ? (() => {
         const ls = mergeFl.filter((l) => floors.some((f) => f.level === l)).sort((a, b) => a - b)
         const tf = floors.find((f) => f.level === ls[0])
-        return <div className="row"><button className="primary" title="Isi lantai lain (ruangan, perangkat, pintu) pindah ke lantai terendah yang dicentang; lantai yang digabung dihapus" onClick={() => {
-          if (!confirm(`Gabungkan ${ls.length} lantai ke "${tf?.name}"? Ruangan, perangkat, dan pintu dipindah; lantai lainnya dihapus.`)) return
-          const t = mergeFloors(building.id, ls)
-          if (t !== null) { setLevel(t); setMergeFl([]) }
-        }}>⊕ Gabungkan {ls.length} lantai ke {tf?.name}</button></div>
-      })()}
-      <form className="row" onSubmit={(e) => { e.preventDefault(); setLevel(addFloor(building.id, newFloor, copyFloor ? level : undefined)); setNewFloor('') }}>
-        <input placeholder="Nama lantai baru" value={newFloor} onChange={(e) => setNewFloor(e.target.value)} />
-        <button>Tambah</button>
+        return <>
+          <p className="hint">Centang 2 lantai atau lebih. Isinya pindah ke lantai terendah yang dicentang, lantai lainnya dihapus.</p>
+          <div className="row">
+            <button className="primary" disabled={ls.length < 2} title="Isi lantai lain (ruangan, perangkat, pintu) pindah ke lantai terendah yang dicentang; lantai yang digabung dihapus" onClick={() => {
+              if (!confirm(`Gabungkan ${ls.length} lantai ke "${tf?.name}"? Ruangan, perangkat, dan pintu dipindah; lantai lainnya dihapus.`)) return
+              const t = mergeFloors(building.id, ls)
+              if (t !== null) { setLevel(t); setMergeFl([]); setMergeMode(false) }
+            }}>⊕ {ls.length >= 2 ? `Gabungkan ${ls.length} lantai ke ${tf?.name}` : 'Gabungkan'}</button>
+            <button onClick={() => { setMergeMode(false); setMergeFl([]) }}>Batal</button>
+          </div>
+        </>
+      })() : <div className="row tools"><button onClick={() => setMergeMode(true)}>⊕ Gabung lantai…</button></div>)}
+      <form className="row" onSubmit={(e) => { e.preventDefault(); setLevel(addFloor(building.id, newFloor.trim() || `Lantai ${floors.length + 1}`, copyFloor ? level : undefined)); setNewFloor('') }}>
+        <input placeholder={`Lantai ${floors.length + 1}`} value={newFloor} onChange={(e) => setNewFloor(e.target.value)} />
+        <button>+ Tambah lantai</button>
       </form>
-      <label className="chk"><input type="checkbox" checked={copyFloor} onChange={(e) => setCopyFloor(e.target.checked)} /> Salin denah lantai yang aktif</label>
+      <label className="chk"><input type="checkbox" checked={copyFloor} onChange={(e) => setCopyFloor(e.target.checked)} /> Salin denah dari {floors.find((f) => f.level === level)?.name ?? 'lantai aktif'}</label>
 
 
           </>}

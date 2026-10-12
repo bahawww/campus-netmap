@@ -33,9 +33,9 @@ interface DataState {
   renameFloor: (bid: string, level: number, name: string) => void
   removeFloor: (bid: string, level: number) => void
   addRooms: (bid: string, level: number, items: NewRoom[]) => string[]
-  // Tangga baru = dua ruangan 'stair' yang saling terhubung (links) di lantai asal & tujuan; posisinya bebas diubah per lantai
+  // Tangga baru = satu tangga dengan dua segmen (lantai asal & tujuan, bentuk sama); posisi tiap lantai bebas diubah
   addStairPair: (bid: string, level: number, to: number, item: Pick<NewRoom, 'pts' | 'ramp' | 'axis' | 'rev'>) => string | null
-  // Tangga + bordes: satu kotak dibagi tiga di sumbu terpanjang (tangga bawah 40%, bordes 20%, tangga atas 40%); rantai bawah ↔ bordes ↔ atas saling terhubung
+  // Tangga + bordes: satu kotak dibagi tiga di sumbu terpanjang (lajur bawah 40%, bordes 20%, lajur atas 40%), satu tangga berurutan
   addStairWithLanding: (bid: string, level: number, to: number, a: Pt, b: Pt, ramp?: boolean) => string | null
   // Tangga U (putar balik) menerus ke lantai tujuan: tiap lantai dibagi dua lajur berdampingan + bordes di ujung jauh (80/20 di sumbu terpanjang).
   // Lantai tujuan bersebelahan = satu tangga U; tujuan beberapa lantai = satu bukaan menerus, tiap lantai antara punya lajur datang & lajur pergi.
