@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useLog } from '../collab'
 import { api, type VersionInfo } from '../live'
+import { btn, h3, hint, input, row, section, summary } from '../ui'
+
+const versList = 'my-1 mb-2 max-h-60 list-none divide-y divide-slate-100 overflow-auto p-0 text-xs'
 
 // Riwayat perubahan (siapa mengubah apa) + versi data (snapshot di server, bisa dikembalikan)
-const time = (t: number) => new Date(t).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+const FMT = new Intl.DateTimeFormat('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) // dibuat sekali (Intl mahal)
+const time = (t: number) => FMT.format(t)
 
 export default function HistoryPanel() {
   const log = useLog((s) => s.log)
@@ -15,21 +19,22 @@ export default function HistoryPanel() {
   useEffect(() => { if (open) reload() }, [open, reload])
 
   return (
-    <details className="data" onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
-      <summary>Riwayat & versi</summary>
-      <h3>Versi data</h3>
-      <div className="row">
-        <input value={label} placeholder="Nama versi (mis. sebelum bimbingan)" onChange={(e) => setLabel(e.target.value)} />
-        <button onClick={async () => { await api.save(label.trim() || 'Manual'); setLabel(''); setMsg('Versi disimpan'); reload() }}>Simpan versi</button>
+    <details className={section} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
+      <summary className={summary}>Riwayat & versi</summary>
+      {open && <>{/* isi hanya dirender saat dibuka */}
+      <h3 className={h3}>Versi data</h3>
+      <div className={row}>
+        <input className={input} value={label} placeholder="Nama versi (mis. sebelum bimbingan)" onChange={(e) => setLabel(e.target.value)} />
+        <button className={btn('primary')} onClick={async () => { await api.save(label.trim() || 'Manual'); setLabel(''); setMsg('Versi disimpan'); reload() }}>Simpan versi</button>
       </div>
-      {msg && <p className="hint">{msg}</p>}
-      <ul className="vers">
-        {vers.length === 0 && <li><small>Belum ada versi. Versi otomatis dibuat tiap ±5 menit ada perubahan.</small></li>}
+      {msg && <p className={hint}>{msg}</p>}
+      <ul className={versList}>
+        {vers.length === 0 && <li className="py-1.5 text-slate-500">Belum ada versi. Versi otomatis dibuat tiap ±5 menit ada perubahan.</li>}
         {vers.slice(0, 30).map((v) => (
-          <li key={v.id}>
-            <div><b>{v.label}</b>{v.auto ? ' ' : ' ★'} <small>{time(v.t)}</small></div>
-            <small>{v.counts.buildings} gedung · {v.counts.rooms} ruangan · {v.counts.devices} perangkat · {v.counts.links} kabel</small>
-            <button onClick={async () => {
+          <li key={v.id} className="flex flex-col items-start gap-1 py-2">
+            <div><b className="font-semibold text-slate-800">{v.label}</b>{v.auto ? ' ' : ' ★'} <small className="text-slate-400">{time(v.t)}</small></div>
+            <small className="text-slate-500">{v.counts.buildings} gedung · {v.counts.rooms} ruangan · {v.counts.devices} perangkat · {v.counts.links} kabel</small>
+            <button className={btn('default', 'sm')} onClick={async () => {
               if (!confirm(`Kembalikan seluruh data ke versi "${v.label}" (${time(v.t)})?\nKondisi sekarang disimpan dulu sebagai versi baru, dan semua editor yang online ikut berubah.`)) return
               const r = await api.restore(v.id)
               setMsg(r.ok ? 'Data dikembalikan' : 'Gagal mengembalikan'); reload()
@@ -37,11 +42,12 @@ export default function HistoryPanel() {
           </li>
         ))}
       </ul>
-      <h3>Log perubahan</h3>
-      <ul className="vers log">
-        {log.length === 0 && <li><small>Belum ada perubahan sejak log dinyalakan.</small></li>}
-        {log.slice(0, 60).map((l, i) => <li key={i}><small>{time(l.t)}</small> <b>{l.u}</b> {l.x}</li>)}
+      <h3 className={h3}>Log perubahan</h3>
+      <ul className={versList}>
+        {log.length === 0 && <li className="py-1.5 text-slate-500">Belum ada perubahan sejak log dinyalakan.</li>}
+        {log.slice(0, 60).map((l, i) => <li key={i} className="py-1.5"><small className="text-slate-400">{time(l.t)}</small> <b className="font-semibold">{l.u}</b> {l.x}</li>)}
       </ul>
+      </>}
     </details>
   )
 }
