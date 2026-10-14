@@ -1,0 +1,44 @@
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { randomBytes } from 'node:crypto'
+import { resolve } from 'node:path'
+import type { Plugin } from 'vite'
+
+// Denah latar (gambar impor per lantai): POST /api/plans (isi = gambar PNG/JPEG mentah) → { id }; GET /api/plans/<id> = gambarnya.
+// File di .netmap-data/plans/; yang tersimpan di dokumen bersama hanya id-nya. Isi dicek dari byte awal (bukan dari header), SVG tidak diterima.
+const MAX = 15 * 1024 * 1024
+const ID = /^[0-9a-f]{24}\.(png|jpg)$/
+
+export function plans(): Plugin {
+  return {
+    name: 'netmap-plans',
+    configureServer(server) {
+      const dir = resolve(server.config.root, '.netmap-data', 'plans')
+      mkdirSync(dir, { recursive: true })
+      server.middlewares.use('/api/plans', (req, res) => {
+        const url = (req.url ?? '/').split('?')[0]
+        const json = (code: number, v: unknown) => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(v)) }
+        if (req.method === 'GET') {
+          const id = url.slice(1)
+          if (!ID.test(id)) return json(404, { error: 'tidak ada' })
+          let buf: Buffer
+          try { buf = readFileSync(resolve(dir, id)) } catch { return json(404, { error: 'tidak ada' }) }
+          res.writeHead(200, { 'content-type': id.endsWith('.png') ? 'image/png' : 'image/jpeg', 'cache-control': 'private, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' })
+          return void res.end(buf)
+        }
+        if (req.method !== 'POST' || url !== '/') return json(405, { error: 'method' })
+        const chunks: Buffer[] = []
+        let size = 0
+        req.on('data', (c: Buffer) => { size += c.length; if (size > MAX) { json(413, { error: 'terlalu besar' }); req.destroy() } else chunks.push(c) })
+        req.on('end', () => {
+          if (size > MAX) return
+          const buf = Buffer.concat(chunks)
+          const ext = buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) ? 'png' : buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff ? 'jpg' : ''
+          if (!ext) return json(415, { error: 'bukan PNG/JPEG' })
+          const id = `${randomBytes(12).toString('hex')}.${ext}`
+          writeFileSync(resolve(dir, id), buf)
+          json(200, { id })
+        })
+      })
+    },
+  }
+}

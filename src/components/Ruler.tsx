@@ -42,21 +42,21 @@ export default function Ruler({ mapRef, outline }: { mapRef: RefObject<MapRef | 
   const cp = p ? m.project(p) : null
 
   return (
-    <div className="ruler-wrap">
-      <svg className="ruler-top" width={W} height={R}>
+    <div className="pointer-events-none absolute inset-0 z-1 overflow-hidden">
+      <svg className="absolute top-0 left-0" width={W} height={R}>
         <rect width={W} height={R} fill="#f1f3f5" /><line x1="0" y1={R} x2={W} y2={R} stroke="#adb5bd" />
         {xm.map((v) => <line key={`m${v}`} x1={px(v)} x2={px(v)} y1={R - 4} y2={R} stroke="#868e96" />)}
         {xs.map((v) => <g key={v}><line x1={px(v)} x2={px(v)} y1={R - 10} y2={R} stroke="#495057" /><text x={px(v) + 3} y={10} fontSize="10" fill="#343a40">{fmt(v)}</text></g>)}
         {cp && <line x1={cp.x} x2={cp.x} y1="0" y2={R} stroke="#e8590c" strokeWidth="2" />}
       </svg>
-      <svg className="ruler-left" width={R} height={H}>
+      <svg className="absolute top-0 left-0" width={R} height={H}>
         <rect width={R} height={H} fill="#f1f3f5" /><line x1={R} y1="0" x2={R} y2={H} stroke="#adb5bd" />
         {ym.map((v) => <line key={`m${v}`} y1={py(v)} y2={py(v)} x1={R - 4} x2={R} stroke="#868e96" />)}
         {ys.map((v) => <g key={v}><line y1={py(v)} y2={py(v)} x1={R - 10} x2={R} stroke="#495057" /><text transform={`translate(10 ${py(v) - 3}) rotate(-90)`} fontSize="10" fill="#343a40">{fmt(v)}</text></g>)}
         {cp && <line y1={cp.y} y2={cp.y} x1="0" x2={R} stroke="#e8590c" strokeWidth="2" />}
       </svg>
-      <div className="ruler-corner">m</div>
-      {cp && <><div className="xhair-v" style={{ left: cp.x }} /><div className="xhair-h" style={{ top: cp.y }} /></>}
+      <div className="absolute top-0 left-0 size-5.5 border-r border-b border-slate-400 bg-slate-200 text-center text-[10px] leading-5.5 text-slate-600">m</div>
+      {cp && <><div className="absolute top-5.5 bottom-0 w-0 border-l border-dashed border-orange-600/60" style={{ left: cp.x }} /><div className="absolute right-0 left-5.5 h-0 border-t border-dashed border-orange-600/60" style={{ top: cp.y }} /></>}
     </div>
   )
 }

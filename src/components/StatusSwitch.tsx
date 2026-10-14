@@ -1,5 +1,6 @@
 import { useDataStore } from '../dataStore'
 import type { DeviceProps } from '../types'
+import { seg, segBtn } from '../ui'
 
 // Sakelar status perangkat untuk data dummy / simulasi: Ping (ikut hasil ping server) · UP · DOWN (dipaksa, mengalahkan hasil ping)
 export default function StatusSwitch({ dev }: { dev: DeviceProps }) {
@@ -7,10 +8,10 @@ export default function StatusSwitch({ dev }: { dev: DeviceProps }) {
   const mode = dev.sim ? dev.status : 'ping'
   const set = (m: 'ping' | 'up' | 'down') => updateDevice(dev.id, m === 'ping' ? { sim: undefined } : { sim: true, status: m })
   return (
-    <div className="seg" role="group" aria-label="Status perangkat (simulasi)" title="Ping = ikut hasil ping server. UP / DOWN = dipaksa (simulasi untuk data dummy).">
-      <button className={mode === 'ping' ? 'on' : ''} onClick={() => set('ping')}>Ping</button>
-      <button className={mode === 'up' ? 'on up' : ''} onClick={() => set('up')}>UP</button>
-      <button className={mode === 'down' ? 'on down' : ''} onClick={() => set('down')}>DOWN</button>
+    <div className={`${seg} my-1`} role="group" aria-label="Status perangkat (simulasi)" title="Ping = ikut hasil ping server. UP / DOWN = dipaksa (simulasi untuk data dummy).">
+      <button className={segBtn(mode === 'ping')} onClick={() => set('ping')}>Ping</button>
+      <button className={segBtn(mode === 'up', 'up')} onClick={() => set('up')}>UP</button>
+      <button className={segBtn(mode === 'down', 'down')} onClick={() => set('down')}>DOWN</button>
     </div>
   )
 }
