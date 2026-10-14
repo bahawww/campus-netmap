@@ -1,12 +1,13 @@
 import { Marker, useMap } from 'react-map-gl/maplibre'
 import { linkPath, type Pt } from '../geo'
 import { useDataStore } from '../dataStore'
-import { cableSnap, flushFrame, gridPt, markDragEnd, onFrame, useEditor } from '../editorStore'
+import { handle } from '../ui'
+import { cableSnap, flushFrame, gridPt, markDragEnd, onFrame, useEditor, useEditorStable } from '../editorStore'
 
 // Handle kabel terpilih: seret titik belok, klik titik kecil = tambah belokan, klik dua kali belokan = hapus.
 // Mengubah jalur secara manual mematikan rute otomatis kabel itu.
 export default function LinkLayer() {
-  const { editing, tool, selectedIds } = useEditor()
+  const { editing, tool, selectedIds } = useEditorStable()
   const data = useDataStore((s) => s.data)
   const updateLink = useDataStore((s) => s.updateLink)
   const map = useMap().current
@@ -26,7 +27,7 @@ export default function LinkLayer() {
         const mid: Pt = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]
         return (
           <Marker key={`lm${i}/${path.length}`} longitude={mid[0]} latitude={mid[1]} onClick={(e) => { stop(e); set([...path.slice(1, i + 1), mid, ...path.slice(i + 1, -1)]) }}>
-            <div className="h-mid" title="Klik: tambah belokan" />
+            <div className={handle.mid} title="Klik: tambah belokan" />
           </Marker>
         )
       })}
@@ -41,7 +42,7 @@ export default function LinkLayer() {
               set(path.slice(1, -1).map((q, j) => (j === i ? (s.label ? s.p : gridPt(raw)) : q)))
             })
           }}>
-          <div className="h-vertex" title="Seret: pindah belokan. Klik dua kali: hapus" onDoubleClick={(e) => { e.stopPropagation(); set(path.slice(1, -1).filter((_, j) => j !== i)) }} />
+          <div className={handle.vertex} title="Seret: pindah belokan. Klik dua kali: hapus" onDoubleClick={(e) => { e.stopPropagation(); set(path.slice(1, -1).filter((_, j) => j !== i)) }} />
         </Marker>
       ))}
     </>

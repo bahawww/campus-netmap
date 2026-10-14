@@ -8,6 +8,9 @@ import { linkMeta } from '../links'
 import { useMapStore } from '../store'
 import type { DeviceProps, DeviceType, LinkKind } from '../types'
 import { NODE_W, NODE_H, layoutTopology, type Layout, type Ring, type Route, type TEdge, type TNode } from '../topology/layout'
+import { btn, check, cx, floating, input, seg, segBtn } from '../ui'
+
+const ln = 'h-[3px] w-4.5 rounded-sm align-[3px]!'
 
 // Diagram topologi otomatis. Tata letak: src/topology/layout.ts (baris = kedalaman jaringan dari router, jalur = gedung, AP berkelompok
 // sebagai sisir, ring dikenali & digambar sebagai satu kesatuan). Komponen ini hanya menggambar.
@@ -49,30 +52,30 @@ const DeviceNode = memo(({ id, data }: NodeProps<Node<DevData>>) => {
   const { p, down, where, apHidden, apDown, used, hl, selected, ring } = data
   const state = hl ? 'hl' : f.nodes ? (f.nodes.has(id) ? 'focus' : 'dim') : 'normal'
   return (
-    <div className={`tp-node ${state}${selected ? ' sel' : ''}${hl ? ` hl-${hl}` : ''}`} style={{ borderLeftColor: ACCENT[p.type], width: NODE_W, height: NODE_H }} title={`${p.name}\n${p.ip || 'tanpa IP'}\n${where}`}>
-      <Handle type="target" position={Position.Top} className="tp-h" />
-      <Handle type="source" position={Position.Bottom} className="tp-h" />
-      <div className="tp-row">
-        <span className={`tp-dot ${down ? 'down' : 'up'}`} />
-        <b className="tp-name">{p.name}</b>
-        {ring && <span className="tp-ringpill" title="Anggota ring">⟳</span>}
-        <span className="tp-tag" style={{ background: ACCENT[p.type] }}>{TYPE_LABEL[p.type]}</span>
+    <div className={cx('box-border cursor-pointer overflow-hidden rounded-lg border border-l-[5px] border-slate-300 bg-white px-2 py-1.5 text-[11px] leading-tight transition-[opacity,box-shadow] duration-150', state === 'dim' ? 'opacity-20' : '', selected ? 'shadow-[0_0_0_3px_#1a63f5]' : hl === 'impact' ? 'shadow-[0_0_0_3px_#e03131]' : hl ? 'shadow-[0_0_0_3px_#f59f00]' : state === 'focus' ? 'shadow-[0_0_0_2px_rgb(26_99_245/0.6)]' : 'shadow-sm hover:shadow-md')} style={{ borderLeftColor: ACCENT[p.type], width: NODE_W, height: NODE_H }} title={`${p.name}\n${p.ip || 'tanpa IP'}\n${where}`}>
+      <Handle type="target" position={Position.Top} className="pointer-events-none opacity-0" />
+      <Handle type="source" position={Position.Bottom} className="pointer-events-none opacity-0" />
+      <div className="flex items-center gap-1.5">
+        <span className={cx('size-2.5 flex-none rounded-full', down ? 'bg-red-600 shadow-[0_0_0_2px_rgb(224_49_49/0.2)]' : 'bg-emerald-600')} />
+        <b className="min-w-0 flex-1 truncate text-[13px] font-semibold text-slate-900">{p.name}</b>
+        {ring && <span className="flex-none font-bold text-violet-600" title="Anggota ring">⟳</span>}
+        <span className="flex-none rounded-full px-1.5 py-px text-[9px] font-semibold text-white" style={{ background: ACCENT[p.type] }}>{TYPE_LABEL[p.type]}</span>
       </div>
-      <div className="tp-sub">{p.ip || 'tanpa IP'}</div>
-      <div className="tp-sub">{where}</div>
-      <div className="tp-meta">
+      <div className="truncate text-slate-500">{p.ip || 'tanpa IP'}</div>
+      <div className="truncate text-slate-500">{where}</div>
+      <div className="flex gap-2 font-semibold text-primary-600">
         {p.ports ? <span title="Port terpakai / total">{used}/{p.ports} port</span> : null}
-        {apHidden > 0 && <span className={apDown ? 'bad' : ''} title="Access point tersembunyi di bawah perangkat ini">{apHidden} AP{apDown ? ` · ${apDown} DOWN` : ''}</span>}
+        {apHidden > 0 && <span className={apDown ? 'text-red-600' : ''} title="Access point tersembunyi di bawah perangkat ini">{apHidden} AP{apDown ? ` · ${apDown} DOWN` : ''}</span>}
       </div>
     </div>
   )
 })
-const FrameNode = memo(({ data }: NodeProps<Node<FrameData>>) => <div className="tp-frame"><b>{data.label}</b>{data.sub && <small>{data.sub}</small>}</div>)
-const CombNode = memo(({ data }: NodeProps<Node<FrameData>>) => <div className="tp-comb"><small>{data.label}</small></div>)
+const FrameNode = memo(({ data }: NodeProps<Node<FrameData>>) => <div className="pointer-events-none box-border flex size-full items-baseline gap-2 rounded-2xl border-[1.5px] border-slate-300 bg-slate-50 px-3.5 py-2.5"><b className="text-[15px] font-semibold text-slate-700">{data.label}</b>{data.sub && <small className="text-slate-400">{data.sub}</small>}</div>)
+const CombNode = memo(({ data }: NodeProps<Node<FrameData>>) => <div className="pointer-events-none box-border size-full rounded-xl border border-dashed border-slate-300 bg-slate-100 px-2.5 py-1 text-slate-400"><small>{data.label}</small></div>)
 const RingFrameNode = memo(({ data }: NodeProps<Node<RingFrameData>>) => (
-  <div className="tp-ringframe">
-    <span className="tp-ringchip" style={{ borderColor: HEALTH_COLOR[data.health] }} title={`Ring ${data.count} perangkat · ${HEALTH_TEXT[data.health]}${data.detail ? ` · ${data.detail}` : ''}`}>
-      ⟳ Ring · {data.count} <i style={{ background: HEALTH_COLOR[data.health] }} />
+  <div className="pointer-events-none relative box-border size-full rounded-2xl border-2 border-dashed border-violet-300 bg-violet-50/40">
+    <span className="pointer-events-auto absolute top-1.5 left-2.5 flex cursor-help items-center gap-1.5 rounded-full border-[1.5px] bg-white px-2 py-px text-[11px] font-bold whitespace-nowrap text-violet-800" style={{ borderColor: HEALTH_COLOR[data.health] }} title={`Ring ${data.count} perangkat · ${HEALTH_TEXT[data.health]}${data.detail ? ` · ${data.detail}` : ''}`}>
+      ⟳ Ring · {data.count} <i className="inline-block size-2.5 rounded-full" style={{ background: HEALTH_COLOR[data.health] }} />
     </span>
   </div>
 ))
@@ -105,11 +108,11 @@ const WireEdge = memo(({ id, data }: EdgeProps<Edge<WireData>>) => {
   return (
     <>
       {ring && state !== 'dim' && <path d={d} fill="none" stroke={RING_COLOR} strokeWidth={10} strokeOpacity={0.16} strokeLinecap="round" strokeLinejoin="round" />}
-      <path d={d} fill="none" stroke="transparent" strokeWidth={14} className="tp-hit"><title>{tip}</title></path>
+      <path d={d} fill="none" stroke="transparent" strokeWidth={14} className="cursor-help [pointer-events:stroke]"><title>{tip}</title></path>
       <BaseEdge id={id} path={d} style={{ stroke: color, strokeWidth: width, opacity: state === 'dim' ? 0.12 : 1, strokeDasharray: kind === 'wireless' ? '7 5' : undefined, strokeLinecap: 'round', strokeLinejoin: 'round', transition: 'opacity .15s' }} />
       {(showLabel || state === 'focus' || hl) && state !== 'dim' && (
         <EdgeLabelRenderer>
-          <div className={`tp-label${backbone ? ' bb' : ''}${down ? ' down' : ''}`} style={{ transform: `translate(-50%, -50%) translate(${labelPos.x}px, ${labelPos.y}px)` }}>{text}</div>
+          <div className={cx('pointer-events-none absolute z-5 rounded-full border bg-white px-2 py-px text-[10.5px] font-semibold whitespace-nowrap shadow-xs', down ? 'border-red-500 text-red-600' : backbone ? 'border-orange-400 text-orange-700' : 'border-slate-300 text-slate-700')} style={{ transform: `translate(-50%, -50%) translate(${labelPos.x}px, ${labelPos.y}px)` }}>{text}</div>
         </EdgeLabelRenderer>
       )}
     </>
@@ -256,7 +259,7 @@ function Canvas({ layout, devices, data, allLabels, showAp, query, ringHealth, r
   const goMap = (id: string) => { const p = data.devices.features.find((f) => f.properties.id === id)?.properties; if (p) { select(p.id, p.level, p.building); setView('peta') } }
 
   return (
-    <div className={`tp-canvas${ready ? ' ready' : ''}`}>
+    <div className={cx('relative min-h-0 flex-1 transition-opacity duration-100 ease-out', ready ? 'opacity-100' : 'opacity-0')}>
       <FocusCtx.Provider value={focus}>
         <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} nodesDraggable={false} nodesConnectable={false} elementsSelectable={false}
           minZoom={0.08} maxZoom={2} onlyRenderVisibleElements={ready && nodes.length > 150} zoomOnDoubleClick={false}
@@ -323,30 +326,30 @@ function Inner({ data }: { data: Data }) {
   const matches = useMemo(() => (q ? devices.filter((p) => `${p.name} ${p.ip} ${p.room} ${bName(p.building)}`.toLowerCase().includes(q)).map((p) => p.id) : []), [q, devices]) // eslint-disable-line react-hooks/exhaustive-deps
   const focusMatches = () => { if (matches.length) rf.fitView({ nodes: matches.map((id) => ({ id })), padding: 0.5, duration: 450, maxZoom: 1.3 }) }
 
-  if (!devices.length) return <div className="tp-empty">Belum ada perangkat untuk digambar.<br /><small>{showAp ? '' : 'Access point disembunyikan. '}Tambahkan perangkat di mode edit.</small></div>
+  if (!devices.length) return <div className="absolute inset-0 top-13 flex flex-col items-center justify-center text-center text-sm text-slate-600">Belum ada perangkat untuk digambar.<small className="text-slate-400">{showAp ? '' : 'Access point disembunyikan. '}Tambahkan perangkat di mode edit.</small></div>
 
   return (
     <>
-      <div className="tp-bar">
-        <input className="tp-search" placeholder="Cari perangkat, IP, ruang…" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') focusMatches(); if (e.key === 'Escape') setQuery('') }} />
-        {q && <small>{matches.length} cocok</small>}
-        <div className="seg" role="group" aria-label="Arah tata letak">
-          <button className={dir === 'DOWN' ? 'on' : ''} title="Atas → bawah" onClick={() => { setDir('DOWN'); save('netmap-topo-dir', 'DOWN') }}>↓ Atas-bawah</button>
-          <button className={dir === 'RIGHT' ? 'on' : ''} title="Kiri → kanan" onClick={() => { setDir('RIGHT'); save('netmap-topo-dir', 'RIGHT') }}>→ Kiri-kanan</button>
+      <div className={cx(floating, '-order-1 z-9 mx-3 mt-1 flex max-w-[calc(100%-24px)] flex-wrap items-center justify-center gap-2.5 self-center px-2.5 py-1.5 text-xs text-slate-700')}>
+        <input className={cx(input, 'w-48 py-1')} type="search" placeholder="Cari perangkat, IP, ruang…" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') focusMatches(); if (e.key === 'Escape') setQuery('') }} />
+        {q && <small className="text-slate-500">{matches.length} cocok</small>}
+        <div className={seg} role="group" aria-label="Arah tata letak">
+          <button className={segBtn(dir === 'DOWN')} title="Atas → bawah" onClick={() => { setDir('DOWN'); save('netmap-topo-dir', 'DOWN') }}>↓ Atas-bawah</button>
+          <button className={segBtn(dir === 'RIGHT')} title="Kiri → kanan" onClick={() => { setDir('RIGHT'); save('netmap-topo-dir', 'RIGHT') }}>→ Kiri-kanan</button>
         </div>
-        <label><input type="checkbox" checked={grouped} onChange={(e) => { setGrouped(e.target.checked); save('netmap-topo-group', e.target.checked ? '1' : '0') }} /> Per gedung</label>
-        <label><input type="checkbox" checked={showAp} onChange={(e) => setShowAp(e.target.checked)} /> Tampilkan AP</label>
-        <label><input type="checkbox" checked={allLabels} onChange={(e) => setAllLabels(e.target.checked)} /> Label kabel</label>
-        <button onClick={() => rf.fitView({ padding: 0.12, duration: 400, maxZoom: 1.2 })} title="Pas ke layar">⤢</button>
+        <label className="flex cursor-pointer items-center gap-1.5"><input type="checkbox" className={check} checked={grouped} onChange={(e) => { setGrouped(e.target.checked); save('netmap-topo-group', e.target.checked ? '1' : '0') }} /> Per gedung</label>
+        <label className="flex cursor-pointer items-center gap-1.5"><input type="checkbox" className={check} checked={showAp} onChange={(e) => setShowAp(e.target.checked)} /> Tampilkan AP</label>
+        <label className="flex cursor-pointer items-center gap-1.5"><input type="checkbox" className={check} checked={allLabels} onChange={(e) => setAllLabels(e.target.checked)} /> Label kabel</label>
+        <button className={btn('default', 'sm')} onClick={() => rf.fitView({ padding: 0.12, duration: 400, maxZoom: 1.2 })} title="Pas ke layar">⤢</button>
         {layout.rings.length > 0 && (
-          <div className="tp-rings" role="group" aria-label="Ring">
+          <div className="flex items-center gap-1.5" role="group" aria-label="Ring">
             {layout.rings.map((r, i) => {
               const h = ringHealth.get(r.id) ?? { health: 'ok' as Health, detail: '' }
               const names = r.members.map((m) => devices.find((p) => p.id === m)?.name ?? m)
               return (
-                <button key={r.id} className={ringHot === r.id ? 'on' : ''} style={{ borderColor: HEALTH_COLOR[h.health] }} onClick={() => setRingHot(ringHot === r.id ? null : r.id)}
+                <button key={r.id} className={cx('inline-flex cursor-pointer items-center gap-1.5 rounded-full border-[1.5px] px-2.5 py-0.5 text-xs font-semibold text-violet-800', ringHot === r.id ? 'bg-violet-50 shadow-[0_0_0_2px_#b197fc]' : 'bg-white hover:bg-violet-50')} style={{ borderColor: HEALTH_COLOR[h.health] }} onClick={() => setRingHot(ringHot === r.id ? null : r.id)}
                   title={`Ring ${i + 1}: ${names.join(' → ')} → ${names[0]}\n${HEALTH_TEXT[h.health]}${h.detail ? ` · ${h.detail}` : ''}\nKlik untuk menyorot dan memperbesar`}>
-                  ⟳ Ring {i + 1} <small>{r.members.length}</small> <i style={{ background: HEALTH_COLOR[h.health] }} />
+                  ⟳ Ring {i + 1} <small className="text-violet-500">{r.members.length}</small> <i className="inline-block size-2.5 rounded-full" style={{ background: HEALTH_COLOR[h.health] }} />
                 </button>
               )
             })}
@@ -354,10 +357,10 @@ function Inner({ data }: { data: Data }) {
         )}
       </div>
       <Canvas key={canvasKey} layout={layout} devices={devices} data={data} allLabels={allLabels} showAp={showAp} query={query} ringHealth={ringHealth} ringHot={ringHot} />
-      <div className="topo-legend">
-        {(Object.keys(ACCENT) as DeviceType[]).map((t) => <span key={t}><i style={{ background: ACCENT[t] }} />{TYPE_LABEL[t]}</span>)}
-        <span><i className="ln" style={{ background: KIND_COLOR.utp }} />UTP</span><span><i className="ln" style={{ background: KIND_COLOR.fiber }} />Fiber</span><span><i className="ln dash" />Wireless</span><span><i className="ln" style={{ background: '#e03131' }} />Ujung DOWN</span>
-        <span><i className="ln" style={{ background: RING_COLOR, opacity: 0.45, height: 8 }} />Ring</span>
+      <div className={cx(floating, 'absolute bottom-3 left-21 z-6 flex flex-wrap items-center gap-2.5 px-3 py-1.5 text-xs text-slate-600 [&_i]:mr-1 [&_i]:inline-block [&_i]:align-[-2px]')}>
+        {(Object.keys(ACCENT) as DeviceType[]).map((t) => <span key={t}><i className="size-3 rounded-sm border border-slate-400" style={{ background: ACCENT[t] }} />{TYPE_LABEL[t]}</span>)}
+        <span><i className={ln} style={{ background: KIND_COLOR.utp }} />UTP</span><span><i className={ln} style={{ background: KIND_COLOR.fiber }} />Fiber</span><span><i className={cx(ln, 'bg-[repeating-linear-gradient(90deg,#1c7ed6_0_6px,transparent_6px_10px)]')} />Wireless</span><span><i className={ln} style={{ background: '#e03131' }} />Ujung DOWN</span>
+        <span><i className={ln} style={{ background: RING_COLOR, opacity: 0.45, height: 8 }} />Ring</span>
         <span>Klik perangkat = buka di peta</span>
       </div>
     </>
@@ -365,5 +368,5 @@ function Inner({ data }: { data: Data }) {
 }
 
 export default function Topology({ data }: { data: Data }) {
-  return <div className="topology"><ReactFlowProvider><Inner data={data} /></ReactFlowProvider></div>
+  return <div className="absolute inset-0 z-5 box-border flex flex-col bg-white pt-13"><ReactFlowProvider><Inner data={data} /></ReactFlowProvider></div>
 }

@@ -7,6 +7,18 @@ export interface Floor {
   level: number // mirip "layerIndex" di Steerpath: angka internal lantai
   name: string // label yang dilihat user
   height?: number // tinggi lantai ke lantai (m); kosong = 3,5 m. Dipakai untuk kabel antar lantai dan jumlah anak tangga
+  plan?: FloorPlan // denah latar untuk dijiplak (hanya tampil di mode edit)
+}
+
+// Denah latar (gambar impor): file di server (/api/plans/<file>), posisi di peta
+export interface FloorPlan {
+  file: string
+  center: [number, number]
+  width: number // lebar gambar di peta (m); tinggi = width × ratio
+  ratio: number // tinggi / lebar gambar (piksel)
+  rot: number // derajat, searah jarum jam
+  opacity: number // 0..1
+  hidden?: boolean
 }
 
 export interface Building {
