@@ -6,6 +6,7 @@ import { effStatus, fmtAgo, useLive, useLiveFull } from '../live'
 import { linkMeta } from '../links'
 import { exportPdf, exportXlsx } from '../report'
 import { useMapStore } from '../store'
+import { btn, check, chk, cx, hint, label, list as listCls, range, section, select as selectCls, stDown, stUp, sub, summary } from '../ui'
 
 // Bagian bawah panel kiri (mode lihat): status live, analisis jalur & dampak, coverage WiFi, laporan
 export default function Insights({ data }: { data: Data }) {
@@ -53,70 +54,70 @@ export default function Insights({ data }: { data: Data }) {
   const run = async (k: string, fn: () => Promise<void>) => { setBusy(k); try { await fn() } finally { setBusy('') } }
 
   return (
-    <div className="insights">
-      <details>
-        <summary>Status live {ok ? '' : '(server tidak merespons)'}</summary>
-        <label className="chk"><input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} /> Pakai status hasil ping</label>
-        <p className="hint">{up}/{list.length} UP{!enabled ? ' · status ping dimatikan (memakai status manual)' : monitored ? ` · ${monitored} dipantau ping tiap 15 dtk` : ' · belum ada perangkat dengan IP valid'}</p>
-        <ul className="events">
-          {events.length === 0 && <li><small>Belum ada perubahan status.</small></li>}
+    <div className="mt-4 text-[13px]">
+      <details className={section}>
+        <summary className={summary}>Status live {ok ? '' : '(server tidak merespons)'}</summary>
+        <label className={chk}><input type="checkbox" className={check} checked={enabled} onChange={(e) => setEnabled(e.target.checked)} /> Pakai status hasil ping</label>
+        <p className={cx(hint, 'my-1.5')}>{up}/{list.length} UP{!enabled ? ' · status ping dimatikan (memakai status manual)' : monitored ? ` · ${monitored} dipantau ping tiap 15 dtk` : ' · belum ada perangkat dengan IP valid'}</p>
+        <ul className={cx(listCls, 'mt-1 divide-y divide-slate-100')}>
+          {events.length === 0 && <li className={cx(sub, 'py-1.5')}>Belum ada perubahan status.</li>}
           {[...events].reverse().slice(0, 8).map((e, i) => (
-            <li key={i} onClick={() => { const d = devices.features.find((f) => f.properties.id === e.id)?.properties; if (d) select(d.id, d.level, d.building) }}>
-              <span className={`st ${e.status}`}>{e.status === 'up' ? '▲ UP' : '▼ DOWN'}</span> {e.name} <small>{fmtAgo(e.t)} lalu</small>
+            <li key={i} className="-mx-1.5 cursor-pointer rounded-md px-1.5 py-1.5 hover:bg-slate-50" onClick={() => { const d = devices.features.find((f) => f.properties.id === e.id)?.properties; if (d) select(d.id, d.level, d.building) }}>
+              <span className={cx('text-xs', e.status === 'up' ? stUp : stDown)}>{e.status === 'up' ? '▲ UP' : '▼ DOWN'}</span> <span className="font-medium">{e.name}</span> <small className="text-xs text-slate-400">{fmtAgo(e.t)} lalu</small>
             </li>
           ))}
         </ul>
       </details>
 
-      <details>
-        <summary>Backbone & antar lantai {bb.length ? `(${bb.length}${bbDown ? `, ${bbDown} terganggu` : ''})` : ''}</summary>
-        {bb.length === 0 && <p className="hint">Belum ada kabel antar gedung / lantai. Di mode edit: pilih perangkat → "Sambung kabel ke perangkat (lantai / gedung lain)".</p>}
-        <ul className="events">
+      <details className={section}>
+        <summary className={summary}>Backbone & antar lantai {bb.length ? `(${bb.length}${bbDown ? `, ${bbDown} terganggu` : ''})` : ''}</summary>
+        {bb.length === 0 && <p className={cx(hint, 'my-1.5')}>Belum ada kabel antar gedung / lantai. Di mode edit: pilih perangkat → "Sambung kabel ke perangkat (lantai / gedung lain)".</p>}
+        <ul className={cx(listCls, 'mt-1 divide-y divide-slate-100')}>
           {bb.map((r) => (
-            <li key={r.l.id} onClick={() => select(r.x.properties.id, r.x.properties.level, r.x.properties.building)}>
-              <span className={`st ${r.down.length ? 'down' : 'up'}`}>{r.down.length ? '▼ TERGANGGU' : '▲ NORMAL'}</span> <b>{r.x.properties.name} ↔ {r.y.properties.name}</b>
-              <br /><small>{r.m.scope === 'backbone' ? 'Backbone' : 'Antar lantai'} · {r.l.kind} · {r.m.meters.toFixed(0)} m{r.rtt !== undefined ? ` · ~${r.rtt.toFixed(1)} ms` : ''} · {r.where}{r.down.length ? ` · ${r.down.join(', ')} DOWN` : ''}</small>
+            <li key={r.l.id} className="-mx-1.5 cursor-pointer rounded-md px-1.5 py-1.5 hover:bg-slate-50" onClick={() => select(r.x.properties.id, r.x.properties.level, r.x.properties.building)}>
+              <span className={cx('text-xs', r.down.length ? stDown : stUp)}>{r.down.length ? '▼ TERGANGGU' : '▲ NORMAL'}</span> <b>{r.x.properties.name} ↔ {r.y.properties.name}</b>
+              <small className={sub}>{r.m.scope === 'backbone' ? 'Backbone' : 'Antar lantai'} · {r.l.kind} · {r.m.meters.toFixed(0)} m{r.rtt !== undefined ? ` · ~${r.rtt.toFixed(1)} ms` : ''} · {r.where}{r.down.length ? ` · ${r.down.join(', ')} DOWN` : ''}</small>
             </li>
           ))}
         </ul>
       </details>
 
-      <details>
-        <summary>Analisis jaringan</summary>
-        <label>Jalur dari
-          <select value={a} onChange={(e) => setA(e.target.value)}><option value="">(pilih)</option>{list.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
+      <details className={section}>
+        <summary className={summary}>Analisis jaringan</summary>
+        <label className={label}>Jalur dari
+          <select className={selectCls} value={a} onChange={(e) => setA(e.target.value)}><option value="">(pilih)</option>{list.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
         </label>
-        <label>ke
-          <select value={b} onChange={(e) => setB(e.target.value)}><option value="">(pilih)</option>{list.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
+        <label className={label}>ke
+          <select className={selectCls} value={b} onChange={(e) => setB(e.target.value)}><option value="">(pilih)</option>{list.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
         </label>
         {a && b && a !== b && (path
-          ? <p className="hint"><b>{path.meters.toFixed(1)} m</b> · {path.links.length} kabel · {path.nodes.map(name).join(' → ')} <button onClick={runPath}>Sorot</button></p>
-          : <p className="hint">Tidak ada jalur kabel antara keduanya.</p>)}
-        <label>Dampak jika mati
-          <select value={imp} onChange={(e) => setImp(e.target.value)}><option value="">(pilih)</option>{list.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
+          ? <p className={cx(hint, 'my-1.5')}><b>{path.meters.toFixed(1)} m</b> · {path.links.length} kabel · {path.nodes.map(name).join(' → ')} <button className={cx(btn('default', 'sm'), 'ml-1')} onClick={runPath}>Sorot</button></p>
+          : <p className={cx(hint, 'my-1.5')}>Tidak ada jalur kabel antara keduanya.</p>)}
+        <label className={label}>Dampak jika mati
+          <select className={selectCls} value={imp} onChange={(e) => setImp(e.target.value)}><option value="">(pilih)</option>{list.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
         </label>
-        {impact && <p className="hint"><b>{impact.affected.length}</b> perangkat ikut terputus{impact.affected.length ? `: ${impact.affected.map(name).join(', ')}` : ''}. {impact.lostLinks.length} kabel hilang. <button onClick={runImpact}>Sorot</button></p>}
-        {hl && <button onClick={() => { setHl(null) }}>Hapus sorotan ({hl.kind === 'path' ? 'jalur' : 'dampak'})</button>}
+        {impact && <p className={cx(hint, 'my-1.5')}><b>{impact.affected.length}</b> perangkat ikut terputus{impact.affected.length ? `: ${impact.affected.map(name).join(', ')}` : ''}. {impact.lostLinks.length} kabel hilang. <button className={cx(btn('default', 'sm'), 'ml-1')} onClick={runImpact}>Sorot</button></p>}
+        {hl && <button className={cx(btn('ghost', 'sm'), 'mt-1')} onClick={() => { setHl(null) }}>Hapus sorotan ({hl.kind === 'path' ? 'jalur' : 'dampak'})</button>}
       </details>
 
-      <details>
-        <summary>Coverage WiFi</summary>
-        <label className="chk"><input type="checkbox" checked={showCoverage} onChange={(e) => setCoverage(e.target.checked)} /> Tampilkan sinyal AP lantai ini</label>
-        <label>Redaman tembok: {wallDb} dB <input type="range" min={0} max={12} value={wallDb} onChange={(e) => setWallDb(Number(e.target.value))} /></label>
-        {showCoverage && (!building ? <p className="hint">Pilih gedung dulu.</p> : cov
-          ? <p className="hint">{cov.apCount} AP di lantai ini · area tanpa sinyal layak (&lt; −75 dBm): <b>{cov.deadPct.toFixed(0)}%</b></p>
-          : <p className="hint">Tidak ada AP di lantai ini.</p>)}
-        {showCoverage && <div className="legend"><i style={{ background: '#2b8a3e' }} />≥−50 <i style={{ background: '#82c91e' }} />≥−60 <i style={{ background: '#fcc419' }} />≥−70 <i style={{ background: '#fd7e14' }} />≥−75 <i style={{ background: '#e03131' }} />lemah</div>}
-        {showCoverage && <p className="hint">Perkiraan model log-distance (bukan hasil ukur). Atur daya pancar AP di mode edit.</p>}
+      <details className={section}>
+        <summary className={summary}>Coverage WiFi</summary>
+        <label className={chk}><input type="checkbox" className={check} checked={showCoverage} onChange={(e) => setCoverage(e.target.checked)} /> Tampilkan sinyal AP lantai ini</label>
+        <label className={label}>Redaman tembok: {wallDb} dB <input type="range" className={range} min={0} max={12} value={wallDb} onChange={(e) => setWallDb(Number(e.target.value))} /></label>
+        {showCoverage && (!building ? <p className={cx(hint, 'my-1.5')}>Pilih gedung dulu.</p> : cov
+          ? <p className={cx(hint, 'my-1.5')}>{cov.apCount} AP di lantai ini · area tanpa sinyal layak (&lt; −75 dBm): <b>{cov.deadPct.toFixed(0)}%</b></p>
+          : <p className={cx(hint, 'my-1.5')}>Tidak ada AP di lantai ini.</p>)}
+        {showCoverage && <div className="my-1.5 flex flex-wrap items-center gap-1 text-[11px] text-slate-600 [&>i]:inline-block [&>i]:size-3 [&>i]:rounded-sm"><i style={{ background: '#2b8a3e' }} />≥−50 <i style={{ background: '#82c91e' }} />≥−60 <i style={{ background: '#fcc419' }} />≥−70 <i style={{ background: '#fd7e14' }} />≥−75 <i style={{ background: '#e03131' }} />lemah</div>}
+        {showCoverage && <p className={cx(hint, 'my-1.5')}>Perkiraan model log-distance (bukan hasil ukur). Atur daya pancar AP di mode edit.</p>}
       </details>
 
-      <details>
-        <summary>Laporan</summary>
-        <div className="row">
-          <button disabled={!!busy} onClick={() => run('pdf', () => exportPdf(data, buildingId ? { building: buildingId } : undefined))}>{busy === 'pdf' ? '…' : `PDF ${buildingId ? 'gedung ini' : 'semua gedung'}`}</button>
-          <button disabled={!!busy} onClick={() => run('xlsx', () => exportXlsx(data))}>{busy === 'xlsx' ? '…' : 'Excel inventaris'}</button>
+      <details className={section}>
+        <summary className={summary}>Laporan</summary>
+        <div className="my-2 flex flex-wrap gap-1.5">
+          <button className={btn()} disabled={!!busy} onClick={() => run('pdf', () => exportPdf(data, buildingId ? { building: buildingId } : undefined))}>{busy === 'pdf' ? '…' : `PDF ${buildingId ? 'gedung ini' : 'semua gedung'}`}</button>
+          <button className={btn()} disabled={!!busy} onClick={() => run('xlsx', () => exportXlsx(data))}>{busy === 'xlsx' ? '…' : 'Excel inventaris'}</button>
         </div>
-        <p className="hint">PDF: denah per lantai + tabel perangkat dan kabel. Excel: sheet Perangkat dan Kabel.</p>
+        <p className={cx(hint, 'my-1.5')}>PDF: denah per lantai + tabel perangkat dan kabel. Excel: sheet Perangkat dan Kabel.</p>
       </details>
     </div>
   )

@@ -1,8 +1,27 @@
 import { redo, undo, useUndo } from '../collab'
 import { useDataStore } from '../dataStore'
 import { useMapStore } from '../store'
-import { useEditor, type Tool } from '../editorStore'
+import { useEditorStable, type Tool } from '../editorStore'
 import type { DeviceType } from '../types'
+import { cx, floating, kbd } from '../ui'
+import { Cable, CircleHelp, CornerDownRight, Crosshair, DoorOpen, Focus, Footprints, Frame, Hexagon, Magnet, MousePointer2, Redo2, Router, Ruler, Server, Square, SquareDashed, Undo2, Waypoints, Wifi, type LucideIcon } from 'lucide-react'
+
+// Tombol toolbar: ikon, aktif = warna utama. Nama + pintasan muncul sebagai tooltip di bawah tombol.
+const tb = (on = false) => cx('group/tb relative flex h-9 min-w-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 text-[13px] font-medium whitespace-nowrap transition-colors disabled:cursor-default disabled:opacity-35', on ? 'bg-primary-600 text-white shadow-sm shadow-primary-600/30' : 'text-slate-600 enabled:hover:bg-slate-100 enabled:hover:text-slate-900')
+const tbSel = 'h-9 cursor-pointer rounded-lg border border-slate-200 bg-white px-2 text-[13px] text-slate-700 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-primary-500/20'
+const sep = <span className="mx-1 h-6 w-px flex-none bg-slate-200" />
+function Tip({ label, k }: { label: string; k?: string }) {
+  return <span className="pointer-events-none absolute top-full left-1/2 z-20 mt-2 hidden -translate-x-1/2 items-center gap-1.5 rounded-md bg-slate-900 px-2 py-1 text-xs font-medium whitespace-nowrap text-white shadow-lg group-hover/tb:flex">{label}{k && <kbd className="rounded bg-white/15 px-1 font-mono text-[10px]">{k}</kbd>}</span>
+}
+function TB({ icon: I, label, k, on, text, ...rest }: { icon: LucideIcon; label: string; k?: string; on?: boolean; text?: boolean } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
+  return <button className={tb(on)} aria-label={label} aria-pressed={on} {...rest}><I className="size-4.5" strokeWidth={2} />{text && <span>{label}</span>}<Tip label={label} k={k} /></button>
+}
+// Label kecil di atas kelompok tombol
+const Group = ({ title, children }: { title: string; children: React.ReactNode }) => (
+  <div className="flex flex-col items-start"><span className="px-1 text-[9px] font-semibold uppercase tracking-wider text-slate-400 max-[700px]:hidden">{title}</span><div className="flex items-center gap-0.5">{children}</div></div>
+)
+
+
 
 const SHORTCUTS: [string, string][] = [
   ['V', 'Pilih'], ['B', 'Kotak (di mode gedung: denah gedung baru)'], ['P', 'Poligon'], ['T', 'Tangga; T lagi = ganti jenis: lurus → lurus + bordes → U → bordes saja'], ['O', 'Void: kotak ber-X = bukaan tanpa lantai'], ['D', 'Pintu (klik di sisi ruangan)'], ['M', 'Penggaris'], ['K', 'Kabel'], ['1-4', 'Router / Switch / AP / Server'],
@@ -45,72 +64,96 @@ const FEATURES: [string, string][] = [
 // Opsi tangga baru: jenis, arah/lantai tujuan, landai. Tujuan "Otomatis" = lantai di atas (atau di bawah kalau ini lantai teratas).
 const NO_FLOORS: { level: number; name: string }[] = []
 function StairOptions() {
-  const ed = useEditor()
+  const ed = useEditorStable()
   const level = useMapStore((s) => s.level)
   const floors = useDataStore((s) => s.data?.buildings.find((b) => b.id === useMapStore.getState().buildingId)?.floors ?? NO_FLOORS)
   const flat = ed.stairKind === 'flat'
   const auto = [level + 1, level - 1].map((l) => floors.find((f) => f.level === l)).find(Boolean) // lantai yang dipakai bila tujuan otomatis
   return (
     <>
-      <select title="Jenis (T = ganti)" value={ed.stairKind} onChange={(e) => ed.setStairKind(e.target.value as 'tangga' | 'flat' | 'landing' | 'u')}>
+      <select className={tbSel} title="Jenis (T = ganti)" value={ed.stairKind} onChange={(e) => ed.setStairKind(e.target.value as 'tangga' | 'flat' | 'landing' | 'u')}>
         <option value="tangga">Tangga lurus</option><option value="landing">Tangga lurus + bordes</option><option value="u">Tangga U (putar balik, bisa menerus)</option><option value="flat">Bordes saja (ruang istirahat)</option>
       </select>
       {!flat && (
-        <select title="Lantai tujuan tangga" value={ed.stairTo ?? ''} onChange={(e) => ed.setStairTo(e.target.value === '' ? null : Number(e.target.value))}>
+        <select className={tbSel} title="Lantai tujuan tangga" value={ed.stairTo ?? ''} onChange={(e) => ed.setStairTo(e.target.value === '' ? null : Number(e.target.value))}>
           <option value="">Tujuan: {auto ? `${auto.level > level ? '↑' : '↓'} ${auto.name} (otomatis)` : 'otomatis'}</option>
           {floors.filter((f) => f.level !== level).map((f) => <option key={f.level} value={f.level}>{f.level > level ? '↑ Naik ke' : '↓ Turun ke'} {f.name}</option>)}
         </select>
       )}
-      {!flat && <button className={ed.stairRamp ? 'on' : ''} title="Landai (ramp) alih-alih anak tangga" onClick={() => ed.setStairRamp(!ed.stairRamp)}>Landai</button>}
+      {!flat && <button className={tb(ed.stairRamp)} title="Landai (ramp) alih-alih anak tangga" onClick={() => ed.setStairRamp(!ed.stairRamp)}>Landai</button>}
     </>
   )
 }
 
 // Toolbar melayang ala CAD di atas peta + lembar bantuan pintasan
 export default function Toolbar() {
-  const ed = useEditor()
+  const ed = useEditorStable()
   const past = useUndo((s) => s.canUndo)
   const future = useUndo((s) => s.canRedo)
   const bmode = ed.mode === 'building'
-  const tools: { id: Tool; label: string; key: string }[] = [
-    { id: 'select', label: 'Pilih', key: 'V' },
-    { id: bmode ? 'brect' : 'rect', label: 'Kotak', key: 'B' },
-    { id: bmode ? 'bpoly' : 'poly', label: 'Poligon', key: 'P' },
-    { id: 'ruler', label: 'Ukur', key: 'M' },
-    ...(bmode ? [] : [{ id: 'stair' as Tool, label: 'Tangga', key: 'T' }, { id: 'void' as Tool, label: 'Void', key: 'O' }, { id: 'door' as Tool, label: 'Pintu', key: 'D' }, { id: 'link' as Tool, label: 'Kabel', key: 'K' }]),
+  const draw: { id: Tool; label: string; key: string; icon: LucideIcon }[] = [
+    { id: bmode ? 'brect' : 'rect', label: bmode ? 'Gedung kotak' : 'Ruangan kotak', key: 'B', icon: Square },
+    { id: bmode ? 'bpoly' : 'poly', label: bmode ? 'Gedung poligon' : 'Ruangan poligon', key: 'P', icon: Hexagon },
+    ...(bmode ? [] : [{ id: 'stair' as Tool, label: 'Tangga', key: 'T', icon: Footprints }, { id: 'void' as Tool, label: 'Void (bukaan)', key: 'O', icon: SquareDashed }, { id: 'door' as Tool, label: 'Pintu', key: 'D', icon: DoorOpen }]),
   ]
-  const devs: { id: DeviceType; label: string }[] = [{ id: 'router', label: 'Router' }, { id: 'switch', label: 'Switch' }, { id: 'ap', label: 'AP' }, { id: 'server', label: 'Server' }]
+  const devs: { id: DeviceType; label: string; icon: LucideIcon }[] = [{ id: 'router', label: 'Router', icon: Router }, { id: 'switch', label: 'Switch', icon: Waypoints }, { id: 'ap', label: 'Access point', icon: Wifi }, { id: 'server', label: 'Server', icon: Server }]
 
   return (
     <>
-      <div className={`toolbar${ed.focus ? ' low' : ''}`}>
-        {tools.map((t) => <button key={t.id} className={ed.tool === t.id ? 'on' : ''} title={`${t.label} (${t.key})`} onClick={() => ed.setTool(t.id)}>{t.label}</button>)}
-        {ed.tool === 'stair' && <StairOptions />}
-        {!bmode && <span className="sep" />}
-        {!bmode && devs.map((d, i) => <button key={d.id} className={ed.tool === 'device' && ed.deviceType === d.id ? 'on' : ''} title={`${d.label} (${i + 1})`} onClick={() => ed.setTool('device', d.id)}>{d.label}</button>)}
-        <span className="sep" />
-        <button disabled={!past} title="Undo (Ctrl+Z)" onClick={() => undo()}>↶</button>
-        <button disabled={!future} title="Redo (Ctrl+Y)" onClick={() => redo()}>↷</button>
-        <span className="sep" />
-        <button className={ed.snapOn ? 'on' : ''} title="Snap ke sudut/tengah/garis bantu (F3). Tahan Alt = mati sementara" onClick={ed.toggleSnap}>Snap</button>
-        <button className={ed.wallMagnet ? 'on' : ''} title="Magnet tembok: perangkat dan titik belok kabel menempel ke tembok ruangan saat ditaruh/diseret" onClick={ed.toggleWallMagnet}>🧲 Tembok</button>
-        <button className={ed.ortho ? 'on' : ''} title="Ortho 45° (F8). Shift = sementara" onClick={ed.toggleOrtho}>Ortho</button>
-        <select title="Grid snap" value={ed.grid} onChange={(e) => ed.setGrid(Number(e.target.value))}>
-          {[0, 0.5, 1, 2, 5].map((g) => <option key={g} value={g}>{g ? `Grid ${g} m` : 'Grid mati'}</option>)}
-        </select>
-        <span className="sep" />
-        <button className={ed.focus ? 'on' : ''} disabled={bmode} title="Mode fokus (X): sembunyikan peta, tampilkan kanvas grid + penggaris untuk gedung ini" onClick={ed.toggleFocus}>Fokus</button>
-        <button title="Zoom ke pilihan / gedung (F)" onClick={ed.requestFit}>⤢</button>
-        <button title="Pintasan keyboard (?)" onClick={() => ed.setHelp(!ed.help)}>?</button>
+      <div className={cx(floating, 'absolute left-1/2 z-3 flex w-max max-w-[calc(100%-128px)] -translate-x-1/2 flex-wrap items-end justify-center gap-x-1 gap-y-1 px-2 pt-1 pb-1.5 max-[700px]:left-3 max-[700px]:max-w-[calc(100%-72px)] max-[700px]:translate-x-0 max-[700px]:flex-nowrap max-[700px]:items-center max-[700px]:justify-start max-[700px]:overflow-x-auto max-[700px]:py-1.5', ed.focus ? 'top-8.5' : 'top-3')}>
+        <Group title="Pilih">
+          <TB icon={MousePointer2} label="Pilih" k="V" on={ed.tool === 'select'} onClick={() => ed.setTool('select')} />
+          <TB icon={Ruler} label="Ukur" k="M" on={ed.tool === 'ruler'} onClick={() => ed.setTool('ruler')} />
+        </Group>
+        {sep}
+        <Group title={bmode ? 'Gedung' : 'Gambar'}>
+          {draw.map((t) => <TB key={t.id} icon={t.icon} label={t.label} k={t.key} on={ed.tool === t.id} onClick={() => ed.setTool(t.id)} />)}
+        </Group>
+        {!bmode && <>
+          {sep}
+          <Group title="Jaringan">
+            {devs.map((d, i) => <TB key={d.id} icon={d.icon} label={d.label} k={String(i + 1)} on={ed.tool === 'device' && ed.deviceType === d.id} onClick={() => ed.setTool('device', d.id)} />)}
+            <TB icon={Cable} label="Kabel" k="K" on={ed.tool === 'link'} onClick={() => ed.setTool('link')} />
+          </Group>
+        </>}
+        {sep}
+        <Group title="Bantu">
+          <TB icon={Crosshair} label="Snap (tahan Alt = mati sementara)" k="F3" on={ed.snapOn} onClick={ed.toggleSnap} />
+          <TB icon={CornerDownRight} label="Ortho 45°" k="F8" on={ed.ortho} onClick={ed.toggleOrtho} />
+          <TB icon={Magnet} label="Magnet tembok (perangkat & belokan kabel)" on={ed.wallMagnet} onClick={ed.toggleWallMagnet} />
+          <label className="group/tb relative flex items-center gap-1 text-slate-500" aria-label="Grid snap">
+            <select className={tbSel} value={ed.grid} onChange={(e) => ed.setGrid(Number(e.target.value))}>
+              {[0, 0.5, 1, 2, 5].map((g) => <option key={g} value={g}>{g ? `Grid ${g} m` : 'Grid mati'}</option>)}
+            </select>
+            <Tip label="Grid snap" />
+          </label>
+        </Group>
+        {sep}
+        <Group title="Tampilan">
+          <TB icon={Frame} label="Mode fokus: kanvas grid + penggaris" k="X" on={ed.focus} disabled={bmode} onClick={ed.toggleFocus} />
+          <TB icon={Focus} label="Zoom ke pilihan / gedung" k="F" onClick={ed.requestFit} />
+        </Group>
+        {sep}
+        <div className="flex items-center gap-0.5 self-center">
+          <TB icon={Undo2} label="Urungkan" k="Ctrl+Z" disabled={!past} onClick={() => undo()} />
+          <TB icon={Redo2} label="Ulangi" k="Ctrl+Y" disabled={!future} onClick={() => redo()} />
+          <TB icon={CircleHelp} label="Bantuan & pintasan" k="?" on={ed.help} onClick={() => ed.setHelp(!ed.help)} />
+        </div>
       </div>
+      {ed.tool === 'stair' && (
+        <div className={cx(floating, 'absolute left-1/2 z-3 flex w-max max-w-[calc(100%-24px)] -translate-x-1/2 flex-wrap items-center gap-1.5 p-1.5 max-[700px]:top-16', ed.focus ? 'top-[106px]' : 'top-[84px]')}>
+          <span className="px-1 text-xs font-semibold text-slate-500">Tangga</span>
+          <StairOptions />
+        </div>
+      )}
       {ed.help && (
-        <div className="help" onClick={() => ed.setHelp(false)}>
-          <div onClick={(e) => e.stopPropagation()}>
-            <h3>Bantuan <button onClick={() => ed.setHelp(false)}>×</button></h3>
-            <h4>Fitur penting</h4>
-            <dl>{FEATURES.map(([t, d]) => <div key={t}><dt>{t}</dt><dd>{d}</dd></div>)}</dl>
-            <h4>Pintasan keyboard</h4>
-            <table><tbody>{SHORTCUTS.map(([k, d]) => <tr key={k}><td><kbd>{k}</kbd></td><td>{d}</td></tr>)}</tbody></table>
+        <div className="absolute inset-0 z-10 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm" onClick={() => ed.setHelp(false)}>
+          <div className="max-h-[80%] w-full max-w-160 overflow-auto rounded-2xl bg-white p-6 shadow-2xl ring-1 ring-slate-200" onClick={(e) => e.stopPropagation()}>
+            <h3 className="mb-2 flex items-center justify-between text-lg font-semibold text-slate-900">Bantuan <button className="size-8 cursor-pointer rounded-lg text-xl text-slate-500 hover:bg-slate-100" onClick={() => ed.setHelp(false)}>×</button></h3>
+            <h4 className="mt-4 mb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Fitur penting</h4>
+            <dl className="space-y-2">{FEATURES.map(([t, d]) => <div key={t}><dt className="text-[13px] font-semibold text-slate-800">{t}</dt><dd className="text-[13px] text-slate-600">{d}</dd></div>)}</dl>
+            <h4 className="mt-5 mb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Pintasan keyboard</h4>
+            <table className="text-[13px]"><tbody>{SHORTCUTS.map(([k, d]) => <tr key={k}><td className="py-1 pr-3 align-top"><kbd className={kbd}>{k}</kbd></td><td className="py-1 text-slate-600">{d}</td></tr>)}</tbody></table>
           </div>
         </div>
       )}

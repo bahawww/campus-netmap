@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import * as Y from 'yjs'
 import { WebsocketProvider } from 'y-websocket'
 import { create } from 'zustand'
@@ -45,6 +46,11 @@ export interface Peer { id: number; user: { name: string; color: string }; curso
 export const useFollow = create<{ id: number | null }>(() => ({ id: null }))
 export const follow = (id: number | null) => useFollow.setState({ id })
 export const usePeers = create<{ peers: Peer[] }>(() => ({ peers: [] }))
+// Daftar orang online tanpa kursor/kamera: hanya berubah kalau ada yang datang, pergi, atau ganti nama/warna (untuk panel, bukan peta)
+export function usePeerList(): Pick<Peer, 'id' | 'user'>[] {
+  const key = usePeers((s) => s.peers.map((p) => `${p.id}\t${p.user.name}\t${p.user.color}`).join('\n'))
+  return useMemo(() => (key ? key.split('\n').map((l) => { const [id, name, color] = l.split('\t'); return { id: Number(id), user: { name, color } } }) : []), [key])
+}
 const saved = (() => { try { return localStorage.getItem('netmap-name') } catch { return null } })()
 export const me = { name: saved || `Tamu-${ydoc.clientID % 1000}`, color: COLORS[ydoc.clientID % COLORS.length] }
 export const useMe = create<{ name: string }>(() => ({ name: me.name }))
@@ -56,7 +62,9 @@ export function setMyName(name: string) {
   try { localStorage.setItem('netmap-name', me.name) } catch { /* abaikan */ }
 }
 provider.awareness.setLocalStateField('user', { ...me })
-provider.awareness.on('change', () => {
+provider.awareness.on('change', ({ added, updated, removed }: { added: number[]; updated: number[]; removed: number[] }) => {
+  // perubahan presence diri sendiri (kursor tiap 80 ms) tidak mengubah daftar orang lain: jangan picu render ulang
+  if ([...added, ...updated, ...removed].every((id) => id === ydoc.clientID)) return
   const peers: Peer[] = []
   provider.awareness.getStates().forEach((s, id) => { if (id !== ydoc.clientID && s.user) peers.push({ id, user: s.user, cursor: s.cursor ?? null, sel: s.sel ?? [], bid: s.bid ?? '', level: s.level ?? 0, view: s.view ?? null }) })
   usePeers.setState({ peers })

@@ -20,6 +20,8 @@ import { linkMeta } from '../links'
 import { landingLevels, stairInfo, stairSpec } from '../stairs'
 import PortGrid from './PortGrid'
 import StatusSwitch from './StatusSwitch'
+import { planCorners, planUrl, usePlan } from '../plan'
+import { cx, dot, mapBtn, stDown, stUp } from '../ui'
 
 // Cadangan kalau style vektor gagal dimuat: raster OSM tipis
 const fallbackStyle: StyleSpecification = {
@@ -85,6 +87,9 @@ export default function MapView({ buildings, rooms, devices, links, doors }: { b
   const followId = useFollow((st) => st.id)
   const followPeer = usePeers((st) => st.peers.find((p) => p.id === followId))
   const baseStyle = useBaseStyle()
+  // Denah latar lantai aktif (mode edit saja); planMove = seret di peta menggeser gambar denah
+  const plan = editing && !overview ? building.floors.find((f) => f.level === level)?.plan : undefined
+  const planMove = usePlan((st) => st.adjust) && !!plan && !plan.hidden
 
   // Pindah gedung: terbang ke gedung itu
   const first = useRef(true)
@@ -254,7 +259,7 @@ export default function MapView({ buildings, rooms, devices, links, doors }: { b
       if (bf && (overview || bf.properties?.id !== building.id)) return setBuilding(bf.properties?.id as string) // klik gedung (dari ringkasan, atau gedung lain) = pindah ke gedung itu
       return select(null)
     }
-    if (justDragged()) return
+    if (justDragged() || planMove) return
     const fb = f?.properties?.building as string | undefined
     if (fb && fb !== building.id && tool === 'select') return setBuilding(fb) // klik isi gedung lain = pindah ke gedung itu (bukan memilih objeknya)
     if (id?.includes('~g') && (e.originalEvent.ctrlKey || e.originalEvent.metaKey)) return selectRooms([id.split('~g')[0]]) // Ctrl+klik bordes bayangan = pilih aslinya di lantai ini juga, tanpa pindah lantai
@@ -274,6 +279,7 @@ export default function MapView({ buildings, rooms, devices, links, doors }: { b
     | { kind: 'dev'; ids: string[]; orig: Record<string, Pt> }
     | { kind: 'room'; ids: string[]; orig: Record<string, Pt[]>; last: Pt }
     | { kind: 'link'; id: string; path: Pt[]; at: number; idx: number | null }
+    | { kind: 'plan'; center: Pt }
   )
   const grab = useRef<Grab | null>(null)
   // Tekan di objek terpilih lalu seret = pindah. Mouse (tombol kiri tanpa Shift) dan satu jari di layar sentuh memakai jalur yang sama.
@@ -281,9 +287,13 @@ export default function MapView({ buildings, rooms, devices, links, doors }: { b
   const onTouchStart = (e: MapLayerTouchEvent) => { if (e.originalEvent.touches.length === 1) startGrab(e) }
   const onTouchMove = (e: MapLayerTouchEvent) => { if (grab.current) dragGrab(e) }
   const startGrab = (e: MapLayerMouseEvent | MapLayerTouchEvent) => {
+    const base = { x: e.point.x, y: e.point.y, moved: false, start: [e.lngLat.lng, e.lngLat.lat] as Pt }
+    if (planMove && plan) {
+      grab.current = { ...base, kind: 'plan', center: plan.center }
+      return void mapRef.current?.getMap().dragPan.disable()
+    }
     if (!editing || bmode || tool !== 'select') return
     const feats = e.features ?? []
-    const base = { x: e.point.x, y: e.point.y, moved: false, start: [e.lngLat.lng, e.lngLat.lat] as Pt }
     const d = feats.find((x) => isDev(x) && x.properties?.building === building.id && x.properties?.level === level)
     const id = d?.properties?.id as string | undefined
     if (id) {
@@ -322,7 +332,11 @@ export default function MapView({ buildings, rooms, devices, links, doors }: { b
     g.moved = true
     const raw: Pt = [e.lngLat.lng, e.lngLat.lat], zoom = e.target.getZoom()
     const ds = useDataStore.getState()
-    if (g.kind === 'dev') onFrame(() => {
+    if (g.kind === 'plan') onFrame(() => {
+      const cur = useDataStore.getState().data?.buildings.find((b) => b.id === building.id)?.floors.find((f) => f.level === level)?.plan
+      if (cur) ds.updateFloor(building.id, level, { plan: { ...cur, center: [g.center[0] + raw[0] - g.start[0], g.center[1] + raw[1] - g.start[1]] } })
+    })
+    else if (g.kind === 'dev') onFrame(() => {
       const lead = g.orig[g.ids[0]]
       const s = devicePt([lead[0] + raw[0] - g.start[0], lead[1] + raw[1] - g.start[1]], zoom)
       const dx = s.p[0] - lead[0], dy = s.p[1] - lead[1]
@@ -460,10 +474,10 @@ export default function MapView({ buildings, rooms, devices, links, doors }: { b
 
   return (
     <>
-    <button className={`map-ctl home-btn${focusOn ? " low" : ""}`} title="Kembali ke kampus Polines" aria-label="Kembali ke kampus Polines" onClick={() => { if (!editing && buildingId) { skipFly.current = true; setBuilding('') } mapRef.current?.flyTo({ ...HOME, duration: 1200 }) }}>
+    <button className={cx(mapBtn, 'absolute right-3 z-2 size-10', focusOn ? 'top-9' : 'top-3')} title="Kembali ke kampus Polines" aria-label="Kembali ke kampus Polines" onClick={() => { if (!editing && buildingId) { skipFly.current = true; setBuilding('') } mapRef.current?.flyTo({ ...HOME, duration: 1200 }) }}>
       <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 11.5 12 4l9 7.5" /><path d="M5.5 10v9.5h5v-6h3v6h5V10" /></svg>
     </button>
-    <button className={`map-ctl north-btn${focusOn ? " low" : ""}`} title="Putar peta ke utara" aria-label="Putar peta ke utara" onClick={() => mapRef.current?.easeTo({ bearing: 0, pitch: 0, duration: 500 })}>
+    <button className={cx(mapBtn, 'absolute right-3 z-2 size-10', focusOn ? 'top-[82px]' : 'top-14.5')} title="Putar peta ke utara" aria-label="Putar peta ke utara" onClick={() => mapRef.current?.easeTo({ bearing: 0, pitch: 0, duration: 500 })}>
       <svg viewBox="0 0 24 24" width="26" height="26" style={{ transform: `rotate(${-bearing}deg)`, transition: 'transform 0.1s' }}>
         <circle cx="12" cy="12" r="10.5" fill="none" stroke="currentColor" strokeWidth="1.2" opacity="0.35" />
         <path d="M12 3.5 15.2 12H8.8Z" fill="#e03131" />
@@ -498,7 +512,7 @@ export default function MapView({ buildings, rooms, devices, links, doors }: { b
       }}
       onDblClick={drawing && poly ? (e) => { e.preventDefault(); finishPoly() } : undefined}
       doubleClickZoom={!(drawing && poly)}
-      cursor={drawing || placing || linking || (editing && tool === 'door') ? 'crosshair' : hover ? 'grab' : undefined}
+      cursor={planMove ? 'move' : drawing || placing || linking || (editing && tool === 'door') ? 'crosshair' : hover ? 'grab' : undefined}
       style={{ width: '100%', height: '100%' }}
     >
       {focusData && (
@@ -545,6 +559,12 @@ export default function MapView({ buildings, rooms, devices, links, doors }: { b
         <Layer id="rooms-label" type="symbol" minzoom={FLOOR_ZOOM} filter={['all', here, ['match', ['get', 'kind'], ['room', 'stair'], true, false]]}
           layout={{ 'text-field': editing && showDims ? ['step', ['zoom'], ['get', 'label'], 19.5, ['format', ['get', 'label'], {}, '\n', {}, ['get', 'dim'], { 'font-scale': 0.8 }]] : ['get', 'label'], 'text-size': 11, 'text-font': ['Noto Sans Bold'], visibility: showLabels ? 'visible' : 'none' }} paint={{ 'text-color': '#0b4a8f' }} />
       </Source>
+
+      {plan && !plan.hidden && (
+        <Source id="plan" type="image" url={planUrl(plan)} coordinates={planCorners(plan)}>
+          <Layer id="plan-img" type="raster" beforeId="rooms-line" paint={{ 'raster-opacity': plan.opacity, 'raster-fade-duration': 0 }} />
+        </Source>
+      )}
 
       <Source id="stair-shadow-top" type="geojson" data={shadowData}>
         <Layer id="stair-shadow-line" type="line" minzoom={FLOOR_ZOOM} paint={{ 'line-color': '#495057', 'line-width': 1.5, 'line-dasharray': [3, 2], 'line-opacity': 0.8 }} />
@@ -614,15 +634,17 @@ export default function MapView({ buildings, rooms, devices, links, doors }: { b
       </Source>
 
       {selected && selected.properties.building === building.id && selected.properties.level === level && (
-        <Popup longitude={selected.geometry.coordinates[0]} latitude={selected.geometry.coordinates[1]} onClose={() => select(null)} closeOnClick={false}>
-          <b>{selected.properties.name}</b>
-          <div>Jenis: {selected.properties.type}</div>
-          <div>IP: {selected.properties.ip}</div>
-          <div>Ruang: {selected.properties.room}</div>
-          {(() => { const l = selected.properties.sim ? undefined : liveFull[selected.properties.id]; return <div>Status: {selected.properties.sim ? <b style={{ color: selected.properties.status === 'up' ? '#2f9e44' : '#e03131' }}>{selected.properties.status.toUpperCase()} (simulasi)</b> : l ? <b style={{ color: l.status === 'up' ? '#2f9e44' : '#e03131' }}>{l.status.toUpperCase()}</b> : selected.properties.status}{l ? ` · ${l.status === 'up' && l.rtt !== undefined ? `${l.rtt} ms · ` : ''}sejak ${fmtAgo(l.since)}` : ''}</div> })()}
-          {selected.properties.model && <div>Model: {selected.properties.model}</div>}
-          {selected.properties.mac && <div>MAC: {selected.properties.mac}</div>}
-          {selected.properties.notes && <div>{selected.properties.notes}</div>}
+        <Popup longitude={selected.geometry.coordinates[0]} latitude={selected.geometry.coordinates[1]} onClose={() => select(null)} closeOnClick={false} maxWidth="300px" className="font-sans text-[13px] text-slate-700 [&_.maplibregl-popup-close-button]:size-7 [&_.maplibregl-popup-close-button]:rounded-lg [&_.maplibregl-popup-close-button]:text-lg [&_.maplibregl-popup-close-button]:text-slate-400 [&_.maplibregl-popup-content]:rounded-xl [&_.maplibregl-popup-content]:px-4 [&_.maplibregl-popup-content]:py-3 [&_.maplibregl-popup-content]:shadow-xl [&_.maplibregl-popup-content]:ring-1 [&_.maplibregl-popup-content]:ring-slate-200">
+          <div className="mb-1.5 flex items-center gap-2 pr-6"><span className={dot(selected.properties.type)} /><b className="text-sm font-semibold text-slate-900">{selected.properties.name}</b></div>
+          <div className="space-y-0.5 [&_span]:text-slate-400">
+          <div><span>Jenis</span> {selected.properties.type}</div>
+          <div><span>IP</span> <code className="font-mono">{selected.properties.ip}</code></div>
+          <div><span>Ruang</span> {selected.properties.room}</div>
+          {(() => { const l = selected.properties.sim ? undefined : liveFull[selected.properties.id]; return <div><span>Status</span> {selected.properties.sim ? <b className={selected.properties.status === 'up' ? stUp : stDown}>{selected.properties.status.toUpperCase()} (simulasi)</b> : l ? <b className={l.status === 'up' ? stUp : stDown}>{l.status.toUpperCase()}</b> : selected.properties.status}{l ? ` · ${l.status === 'up' && l.rtt !== undefined ? `${l.rtt} ms · ` : ''}sejak ${fmtAgo(l.since)}` : ''}</div> })()}
+          {selected.properties.model && <div><span>Model</span> {selected.properties.model}</div>}
+          {selected.properties.mac && <div><span>MAC</span> {selected.properties.mac}</div>}
+          {selected.properties.notes && <div className="text-slate-600">{selected.properties.notes}</div>}
+          </div>
           <StatusSwitch dev={selected.properties} />
           <PortGrid dev={selected.properties} links={links} names={Object.fromEntries(devices.features.map((f) => [f.properties.id, f.properties.name]))} />
         </Popup>
