@@ -1,11 +1,14 @@
-import { writeFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
+import { gzipSync } from 'node:zlib'
 import { resolve } from 'node:path'
 import react from '@vitejs/plugin-react'
+import tailwindcss from '@tailwindcss/vite'
 import { getYDoc, setupWSConnection } from 'y-websocket/bin/utils'
 import { randomBytes, timingSafeEqual } from 'node:crypto'
 import type { IncomingMessage } from 'node:http'
 import { monitor } from './server/monitor.ts'
 import { versions } from './server/versions.ts'
+import { plans } from './server/plans.ts'
 import { defineConfig, loadEnv, type Plugin, type PreviewServer, type ViteDevServer } from 'vite'
 import { WebSocketServer } from 'ws'
 
@@ -29,6 +32,17 @@ function collab(): Plugin {
 
       const doc = getYDoc('netmap')
       const dir = () => resolve(server.config.publicDir, 'data')
+      // /data/* selalu dari public/data (file yang ditulis server), juga di mode produksi: salinan di dist/ hanya potret saat build
+      const names = new Set(Object.values(files))
+      server.middlewares.use('/data', (req, res, next) => {
+        const f = (req.url ?? '').split('?')[0].replace(/^\//, '')
+        if (req.method !== 'GET' || !names.has(f as (typeof files)[keyof typeof files])) return next()
+        readFile(resolve(dir(), f)).then((buf) => {
+          const gz = /\bgzip\b/.test(String(req.headers['accept-encoding'] ?? '')) && buf.length > 1024
+          res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store', vary: 'accept-encoding', ...(gz ? { 'content-encoding': 'gzip' } : {}) })
+          res.end(gz ? gzipSync(buf) : buf)
+        }, () => next())
+      })
       const vals = (k: keyof typeof files) => [...doc.getMap(k).values()]
       const persist = async () => {
         if (!doc.getMap('buildings').size) return // dokumen kosong jangan menimpa file
@@ -87,12 +101,37 @@ function auth(user: string, pass: string): Plugin {
   return { name: 'netmap-auth', configureServer: (s) => guard(s), configurePreviewServer: (s) => guard(s) }
 }
 
+// Mode produksi (vite preview): plugin server yang sama ikut jalan. Isi hook hanya memakai config, middlewares, dan httpServer,
+// yang juga dimiliki server preview.
+const alsoPreview = (p: Plugin): Plugin => ({ ...p, configurePreviewServer: p.configureServer as Plugin['configurePreviewServer'] })
+
+// Produksi: aset ber-hash dikompres gzip sekali lalu disimpan di memori, dan boleh di-cache browser selamanya
+function assets(): Plugin {
+  const cache = new Map<string, Buffer>()
+  return {
+    name: 'netmap-assets',
+    configurePreviewServer(server) {
+      const out = resolve(server.config.root, server.config.build.outDir)
+      server.middlewares.use('/assets', (req, res, next) => {
+        const f = (req.url ?? '').split('?')[0]
+        if (req.method !== 'GET' || !/^\/[\w.-]+\.(js|css|svg|woff2?)$/.test(f)) return next()
+        res.setHeader('cache-control', 'private, max-age=31536000, immutable')
+        if (!/\bgzip\b/.test(String(req.headers['accept-encoding'] ?? '')) || /\.woff2$/.test(f)) return next()
+        const send = (gz: Buffer) => { res.writeHead(200, { 'content-type': f.endsWith('.css') ? 'text/css' : f.endsWith('.svg') ? 'image/svg+xml' : f.endsWith('.js') ? 'text/javascript' : 'font/woff', 'content-encoding': 'gzip', vary: 'accept-encoding', 'cache-control': 'private, max-age=31536000, immutable' }); res.end(gz) }
+        const hit = cache.get(f)
+        if (hit) return send(hit)
+        readFile(resolve(out, 'assets', f.slice(1))).then((buf) => { const gz = gzipSync(buf, { level: 9 }); cache.set(f, gz); send(gz) }, () => next())
+      })
+    },
+  }
+}
+
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'NETMAP_')
   if (!env.NETMAP_USER || !env.NETMAP_PASS) throw new Error('Isi NETMAP_USER dan NETMAP_PASS di .env.local')
   return {
-  plugins: [auth(env.NETMAP_USER, env.NETMAP_PASS), react(), collab(), monitor(), versions()],
+  plugins: [auth(env.NETMAP_USER, env.NETMAP_PASS), react(), tailwindcss(), ...[collab(), monitor(), versions(), plans()].map(alsoPreview), assets()],
   // Dev server: pra-bundel paket yang hanya dimuat lazy. Tanpa ini Vite menemukannya saat klik "Topologi", lalu bundel ulang & reload (tunggu lama).
   optimizeDeps: { include: ['@xyflow/react', 'jspdf', 'jspdf-autotable', 'write-excel-file/browser'] },
   // Build produksi: pustaka besar dipisah supaya diunduh paralel & tetap ter-cache saat kode aplikasi berubah
@@ -106,5 +145,6 @@ export default defineConfig(({ mode }) => {
     watch: { ignored: ['**/public/data/**', '**/.netmap-data/**'] },
     allowedHosts: ['map.louvre.my.id'],
   },
+  preview: { allowedHosts: ['map.louvre.my.id'] },
   }
 })

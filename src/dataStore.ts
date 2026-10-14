@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import type { Building, Doors, Floor, Link, LinkKind, DeviceProps, DeviceType, Devices, Rooms, RoomProps } from './types'
 import { bbox, center, close, distToRing, doorSeg, fitsBuilding, inBuilding, inRing, unionPolys, polysOverlap, mPerDeg, nearestOnRing, open, orientStair, pointInRing, rectAround, rectRing, type Pt } from './geo'
-import { autoName, joinOrder, migrateStairs, needsStairMigration, newStairId, stairDest, stairSegs } from './stairs'
+import { autoName, joinOrder, migrateStairs, needsStairMigration, newStairId, stairDest, stairIndex, stairSegs } from './stairs'
 import { useMapStore } from './store'
 import { setFloorHeights } from './links'
 import { LOCAL, SEED, logArr, maps, me, undoManager, whenSynced, ydoc } from './collab'
@@ -72,6 +72,15 @@ interface DataState {
   importAll: (d: Data) => void
 }
 
+// Urutan tangga harus bawah → atas. Setelah lantai ditukar, tangga yang kini berurutan atas → bawah dibalik urutannya.
+function upright(rooms: Room[]): Room[] {
+  const flip = new Map<string, number>()
+  stairIndex(rooms).forEach((segs) => {
+    const fl = segs.filter((f) => !f.properties.flat)
+    if (fl.length > 1 && fl[0].properties.level > fl[fl.length - 1].properties.level) segs.forEach((f, i) => flip.set(f.properties.id, segs.length - 1 - i))
+  })
+  return flip.size ? rooms.map((f) => (flip.has(f.properties.id) ? { ...f, properties: { ...f.properties, seq: flip.get(f.properties.id) } } : f)) : rooms
+}
 const newId = () => `r-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
 const url = (f: string) => `${import.meta.env.BASE_URL}data/${f}`
 // Nama ruangan yang memuat titik p (ruang diutamakan daripada koridor)
@@ -86,14 +95,20 @@ const prune = (d: Data): Data => {
 }
 const poly = (pts: Pt[]) => ({ type: 'Polygon' as const, coordinates: [close(pts)] })
 
-// Susun Data dari dokumen bersama
-const build = (): Data => ({
-  buildings: [...maps.buildings.values()] as Building[],
-  rooms: { type: 'FeatureCollection', features: [...maps.rooms.values()] as Rooms['features'] },
-  devices: { type: 'FeatureCollection', features: [...maps.devices.values()] as Devices['features'] },
-  links: [...maps.links.values()] as Link[],
-  doors: { type: 'FeatureCollection', features: [...maps.doors.values()] as Doors['features'] },
-})
+// Susun Data dari dokumen bersama. Jenis yang tidak berubah di transaksi ini dipakai ulang (referensi sama),
+// jadi geser satu perangkat tidak membuat peta menghitung ulang ruangan, tangga, coverage, dan pemeriksaan denah.
+let built: Data | null = null
+const build = (changed?: { has: (t: never) => boolean }): Data => {
+  const ch = (m: unknown) => !built || !changed || changed.has(m as never)
+  built = {
+    buildings: ch(maps.buildings) ? [...maps.buildings.values()] as Building[] : built!.buildings,
+    rooms: ch(maps.rooms) ? { type: 'FeatureCollection', features: [...maps.rooms.values()] as Rooms['features'] } : built!.rooms,
+    devices: ch(maps.devices) ? { type: 'FeatureCollection', features: [...maps.devices.values()] as Devices['features'] } : built!.devices,
+    links: ch(maps.links) ? [...maps.links.values()] as Link[] : built!.links,
+    doors: ch(maps.doors) ? { type: 'FeatureCollection', features: [...maps.doors.values()] as Doors['features'] } : built!.doors,
+  }
+  return built
+}
 
 // Tulis selisih prev -> next ke dokumen bersama: hanya entitas yang berubah (referensi beda) yang dikirim
 // kind/name dipakai untuk log perubahan ("ubah ruangan Lab 1"); changes dikumpulkan per edit lalu diringkas
@@ -195,8 +210,10 @@ export const useDataStore = create<DataState>()((set, get) => {
       ydoc.on('afterTransaction', (tr) => {
         if (!tr.changed.size) return
         if (tr.origin !== SEED && tr.changed.has(maps.rooms as unknown as Parameters<typeof tr.changed.has>[0])) queueMicrotask(migrateDoc)
-        const data = build()
-        setFloorHeights(data.buildings)
+        if (![maps.buildings, maps.rooms, maps.devices, maps.links, maps.doors].some((m) => tr.changed.has(m as never))) return // mis. hanya log
+        const prev = built
+        const data = build(tr.changed)
+        if (data.buildings !== prev?.buildings) setFloorHeights(data.buildings)
         set({ data })
         // Gedung/lantai yang sedang dibuka dihapus orang lain: pindah ke yang masih ada
         const ms = useMapStore.getState()
@@ -313,7 +330,7 @@ export const useDataStore = create<DataState>()((set, get) => {
       edit((d) => ({
         ...d,
         buildings: bld(d, bid, (x) => ({ ...x, floors: x.floors.map((f) => ({ ...f, level: sw(f.level) })).sort((p, q) => p.level - q.level) })),
-        rooms: { ...d.rooms, features: d.rooms.features.map(mv) },
+        rooms: { ...d.rooms, features: upright(d.rooms.features.map(mv)) },
         devices: { ...d.devices, features: d.devices.features.map(mv) },
         doors: { ...d.doors, features: d.doors.features.map(mv) },
       }))

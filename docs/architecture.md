@@ -54,7 +54,9 @@ Geometri (snap, offset, putar, titik-dalam-poligon, dsb.) ditulis sendiri di `sr
 
 Aplikasi berjalan di container Docker `campus-netmap` (`node:22-alpine`, root) dengan bind mount `/opt/campus-netmap → /app`. Perintah awal container adalah `npm ci && npm run dev -- --host 0.0.0.0 --port 5173`. Artinya **dev server dipakai sebagai server produksi**; tidak ada langkah build. Host yang diizinkan diatur di `server.allowedHosts` pada `vite.config.ts`.
 
-Konsekuensi praktis:
+Mode produksi tersedia: `npm run serve` (= `vite build && vite preview`). Semua plugin server (auth, collab, monitor, versi, denah) ikut jalan di `vite preview`; `/data/*` tetap dibaca dari `public/data` (bukan salinan di `dist/`), dan aset ber-hash dikirim gzip dengan cache `immutable`. Hasil ukur di beta: memori server ±110 MB (dev ±1,5 GB), unduhan awal ±0,7 MB / 26 request (dev ±16,6 MB / 72 request). Container masih memakai `npm run dev` sampai perintah awalnya diganti.
+
+Konsekuensi praktis (mode dev):
 
 - `node_modules` dimiliki root. Menambah dependency dilakukan di dalam container: `docker exec -w /app campus-netmap npm i <paket>`, lalu `chown 1000:1000 package*.json`.
 - Perubahan `vite.config.ts` atau `server/*` me-restart server otomatis. Sesi login (di memori) hilang, dan sesi WebSocket tersambung ulang sendiri.

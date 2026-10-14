@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { useShallow } from 'zustand/react/shallow'
 import { angleDeg, bbox, center, flipPt, inBuilding, inRing, nearestOnRing, orientStair, pointInRing, polar, mPerDeg, open, pointBox, rectRing, resizeToM, rotatePt, sizeM, snapBox, snapTol, translate, type Box, type Guide, type Pt } from './geo'
 import { useDataStore, type NewDevice, type NewRoom } from './dataStore'
 import { stairInfo } from './stairs'
@@ -17,6 +18,7 @@ interface EditorState {
   deviceType: DeviceType // jenis perangkat yang ditaruh oleh alat 'device'
   focus: boolean // mode fokus: peta dasar diganti kanvas gambar (grid + penggaris) untuk satu gedung
   toggleFocus: () => void
+  gridAuto: boolean // grid dinyalakan otomatis oleh mode fokus (dimatikan lagi saat keluar)
   stairKind: 'tangga' | 'flat' | 'landing' | 'u' // tangga berundak, bordes/flat (ruang istirahat tanpa anak tangga), atau tangga + bordes sekaligus
   stairRamp: boolean // tangga baru berupa landai (ramp)
   setStairRamp: (v: boolean) => void
@@ -142,14 +144,23 @@ export function doorTarget(p: Pt, zoom: number): { pt: Pt; room: string } | null
   return best && best.d <= snapTol(zoom) * 2 ? best : null
 }
 
-const gridV = (v: number, step: number) => Math.round(v / step) * step
+// Grid berpangkal di pojok kiri-bawah gedung aktif (sama dengan garis grid & titik nol penggaris di mode fokus),
+// skala meter dari lintang tengah gedung, jadi titik snap tepat di garis grid dan tidak bergeser saat peta digeser
+function gridFrame() {
+  const bid = useMapStore.getState().buildingId
+  const o = useDataStore.getState().data?.buildings.find((b) => b.id === bid)?.outline as Pt[] | undefined
+  if (!o?.length) return { ox: 0, oy: 0, m: mPerDeg(view.center[1]) }
+  const b = bbox(o)
+  return { ox: b.minX, oy: b.minY, m: mPerDeg((b.minY + b.maxY) / 2) }
+}
+const gridV = (v: number, o: number, step: number) => o + Math.round((v - o) / step) * step
 
 // Titik ke grid (kalau grid aktif)
 export function gridPt(p: Pt): Pt {
   const g = useEditor.getState().grid
   if (!g || !snapActive()) return p
-  const m = mPerDeg(view.center[1])
-  return [gridV(p[0], g / m.x), gridV(p[1], g / m.y)]
+  const { ox, oy, m } = gridFrame()
+  return [gridV(p[0], ox, g / m.x), gridV(p[1], oy, g / m.y)]
 }
 
 // Snap kotak: garis bantu ke ruangan lain dulu; sumbu yang tidak kena garis bantu ikut grid (sudut kiri-bawah kotak)
@@ -159,9 +170,9 @@ export function snapMove(box: Box, exclude: string[], zoom: number) {
   let { dx, dy } = s
   const g = useEditor.getState().grid
   if (g) {
-    const m = mPerDeg(view.center[1])
-    if (!s.hitX) dx = gridV(box.minX, g / m.x) - box.minX
-    if (!s.hitY) dy = gridV(box.minY, g / m.y) - box.minY
+    const { ox, oy, m } = gridFrame()
+    if (!s.hitX) dx = gridV(box.minX, ox, g / m.x) - box.minX
+    if (!s.hitY) dy = gridV(box.minY, oy, g / m.y) - box.minY
   }
   return { dx, dy, guides: s.guides }
 }
@@ -289,7 +300,9 @@ export const useEditor = create<EditorState>((set, get) => {
     tool: 'select',
     deviceType: 'ap',
     focus: false,
-    toggleFocus: () => set((s) => (s.editing ? { focus: !s.focus } : s)),
+    gridAuto: false,
+    // Masuk mode fokus dengan grid mati = grid 1 m dinyalakan (sesuai garis grid yang tampil); keluar = dikembalikan
+    toggleFocus: () => set((s) => (!s.editing ? s : !s.focus ? { focus: true, ...(s.grid ? {} : { grid: 1, gridAuto: true }) } : { focus: false, gridAuto: false, ...(s.gridAuto && s.grid === 1 ? { grid: 0 } : {}) })),
     stairKind: 'tangga',
     stairRamp: false,
     setStairRamp: (stairRamp) => set({ stairRamp }),
@@ -307,7 +320,7 @@ export const useEditor = create<EditorState>((set, get) => {
     guides: [],
     clipboard: { rooms: [], devices: [] },
 
-    setGrid: (grid) => set({ grid }),
+    setGrid: (grid) => set({ grid, gridAuto: false }), // pilihan manual: tidak dikembalikan saat keluar mode fokus
     setLinkKind: (linkKind) => set({ linkKind }),
 
     // Klik perangkat pertama = asal, klik kedua = tujuan -> buat kabel
@@ -389,7 +402,7 @@ export const useEditor = create<EditorState>((set, get) => {
 
     setMode: (mode) => set({ holeMode: false, mode, tool: 'select', selectedIds: [], draft: [], cursor: null, guides: [], linkFrom: null, notice: '' }),
 
-    setEditing: (editing) => set({ holeMode: false, editing, focus: false, mode: 'rooms', notice: '', tool: 'select', selectedIds: [], draft: [], cursor: null, guides: [], linkFrom: null }),
+    setEditing: (editing) => set((s) => ({ ...(s.gridAuto && s.grid === 1 ? { grid: 0 } : {}), gridAuto: false, holeMode: false, editing, focus: false, mode: 'rooms', notice: '', tool: 'select', selectedIds: [], draft: [], cursor: null, guides: [], linkFrom: null })),
     setTool: (tool, deviceType) => set((s) => ({ holeMode: false, tool, notice: '', numInput: '', snapMark: null, snapLabel: '', mode: tool === 'brect' || tool === 'bpoly' ? 'building' : s.mode, deviceType: deviceType ?? s.deviceType, draft: [], cursor: null, guides: [], selectedIds: [], linkFrom: null })),
     select: (selectedIds) => set({ selectedIds }),
     toggle: (id) => set((s) => ({ selectedIds: s.selectedIds.includes(id) ? s.selectedIds.filter((i) => i !== id) : [...s.selectedIds, id] })),
@@ -592,3 +605,11 @@ export const useEditor = create<EditorState>((set, get) => {
 
 // Posisi pointer di peta, dipisah dari store editor supaya hanya HUD yang ikut render ulang
 export const usePointer = create<{ p: Pt | null }>(() => ({ p: null }))
+
+// Field yang berubah di setiap gerakan mouse. Panel & toolbar memakai useEditorStable supaya tidak ikut render ulang saat kursor bergerak.
+const VOLATILE = ['cursor', 'guides', 'snapLabel', 'snapMark'] as const
+type Stable = Omit<EditorState, (typeof VOLATILE)[number]>
+export const useEditorStable = () => useEditor(useShallow((s): Stable => {
+  const { cursor: _c, guides: _g, snapLabel: _l, snapMark: _m, ...rest } = s
+  return rest
+}))
