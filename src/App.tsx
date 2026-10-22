@@ -13,6 +13,9 @@ import { btn, cx, floating, mapBtn } from './ui'
 // Chunk topologi (React Flow) dimuat lebih awal: saat idle setelah data siap, dan saat kursor/jari menyentuh tab, jadi klik tidak menunggu unduhan
 const loadTopology = () => import('./components/Topology')
 const Topology = lazy(loadTopology)
+// Dashboard monitoring (NMS): chunk sendiri, dimuat saat tab dibuka
+const loadMonitoring = () => import('./components/Monitoring')
+const Monitoring = lazy(loadMonitoring)
 // Alat edit (panel, toolbar, HUD) satu chunk terpisah: pengguna mode lihat tidak mengunduhnya. Dimuat saat kursor/jari menyentuh tombol Edit.
 const loadEditor = () => Promise.all([import('./components/EditorPanel'), import('./components/Toolbar'), import('./components/Hud')])
 const EditorPanel = lazy(() => loadEditor().then(([m]) => m))
@@ -86,12 +89,13 @@ export default function App() {
       <main className="relative flex-1">
         {side.hidden && <button className={cx(mapBtn, 'absolute top-16 left-3 z-6 size-8 rounded-lg text-sm')} title="Tampilkan sidebar" aria-label="Tampilkan sidebar" onClick={() => side.setHidden(false)}>»</button>}
         <MapView {...data} />
+        {view === 'monitoring' && !editing && <Suspense fallback={<p className="absolute inset-0 z-5 bg-slate-50 p-4 pt-16 text-sm text-slate-500">Memuat dashboard...</p>}><Monitoring data={data} /></Suspense>}
         {view === 'topologi' && !editing && <Suspense fallback={<p className="absolute inset-0 z-5 bg-white p-4 text-sm text-slate-500">Memuat diagram...</p>}><Topology data={data} /></Suspense>}
-        {!editing && <div className={cx(floating, 'absolute top-3 left-1/2 z-8 flex -translate-x-1/2 gap-1 p-1')}><button className={tab(view === 'peta')} onClick={() => setView('peta')}>Peta</button><button className={tab(view === 'topologi')} onPointerEnter={() => void loadTopology()} onFocus={() => void loadTopology()} onClick={() => setView('topologi')}>Topologi</button></div>}
+        {!editing && <div className={cx(floating, 'absolute top-3 left-1/2 z-8 flex -translate-x-1/2 gap-1 p-1')}><button className={tab(view === 'peta')} onClick={() => setView('peta')}>Peta</button><button className={tab(view === 'topologi')} onPointerEnter={() => void loadTopology()} onFocus={() => void loadTopology()} onClick={() => setView('topologi')}>Topologi</button><button className={tab(view === 'monitoring')} onPointerEnter={() => void loadMonitoring()} onFocus={() => void loadMonitoring()} onClick={() => setView('monitoring')}>Monitoring</button></div>}
         {followId !== null && followed && <div className="absolute bottom-18 left-1/2 z-6 flex -translate-x-1/2 items-center gap-2.5 rounded-full bg-slate-900/90 px-4 py-1.5 text-[13px] text-slate-100 shadow-lg backdrop-blur">👁 Menonton <b style={{ color: followed.user.color }}>{followed.user.name}</b> <button className="cursor-pointer rounded-full border border-slate-500 px-2.5 py-0.5 text-xs hover:bg-white/10" onClick={() => follow(null)}>Berhenti</button></div>}
         {editing && <Suspense fallback={null}><Toolbar /><Hud /></Suspense>}
         {buildingId && <FloorSwitcher floors={(data.buildings.find((b) => b.id === buildingId) ?? data.buildings[0]).floors} />}
-        {!editing && <div className="absolute bottom-3 left-3 z-7 flex gap-1.5">
+        {!editing && view !== 'monitoring' && <div className="absolute bottom-3 left-3 z-7 flex gap-1.5">
           {view === 'peta' && <a href="/account" className={cx(mapBtn, 'px-3 py-1.5 text-[13px] font-medium')} title="Akun & kata sandi">{myName}</a>}
           {view === 'peta' && role === 'admin' && <a href="/admin" className={cx(mapBtn, 'px-3 py-1.5 text-[13px] font-medium')}>Pengguna</a>}
           <a href="/logout" className={cx(mapBtn, 'px-3 py-1.5 text-[13px] font-medium')}>Keluar</a>

@@ -48,6 +48,7 @@ export interface DeviceProps {
   portInfo?: Record<string, { vlan?: string; note?: string }> // keterangan per nomor port ("1", "2", …)
   txPower?: number // AP: daya pancar (dBm), bawaan 20
   notes?: string
+  librenms?: string // hostname atau device_id di LibreNMS bila tidak cocok otomatis lewat IP/nama
 }
 
 export interface RoomProps {
