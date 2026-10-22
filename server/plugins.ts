@@ -1,0 +1,11 @@
+import type { ServerPlugin } from './host.ts'
+import { auth } from './auth.ts'
+import { backup } from './backup.ts'
+import { collab } from './collab.ts'
+import { monitor } from './monitor.ts'
+import { plans } from './plans.ts'
+import { versions } from './versions.ts'
+
+// Plugin server, urutan penting: auth lebih dulu (gerbang + pengguna di req), collab sebelum yang lain (memuat dokumen dari SQLite).
+// Dipakai oleh vite.config.ts (dev) dan server/index.ts (produksi, tanpa Vite).
+export const serverPlugins = (env: { NETMAP_USER?: string; NETMAP_PASS?: string }): ServerPlugin[] => [auth(env), collab(), monitor(), versions(), plans(), backup()]

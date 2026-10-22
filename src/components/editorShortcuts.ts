@@ -1,0 +1,70 @@
+import { useEffect } from 'react'
+import { redo, undo } from '../collab'
+import { mods, useEditor } from '../editorStore'
+import type { DeviceType } from '../types'
+
+// Pintasan keyboard editor (gaya CAD): dipasang selama panel editor terbuka
+export function useEditorShortcuts() {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return
+      const s = useEditor.getState()
+      const mod = e.ctrlKey || e.metaKey
+      const k = e.key.toLowerCase()
+      const step = e.shiftKey ? 5 : 0.5
+      // Ketik ukuran saat menggambar (CAD dynamic input)
+      if (!mod && s.draft.length && ['rect', 'brect', 'stair', 'void', 'poly', 'bpoly', 'ruler'].includes(s.tool)) {
+        if (/^[0-9.,xXa]$/.test(e.key) || (e.key === 'Backspace' && s.numInput)) { e.preventDefault(); s.typeKey(e.key); return }
+        if (e.key === 'Enter' && s.numInput) { e.preventDefault(); s.commitTyped(); return }
+      }
+      const bm = s.mode === 'building'
+      if (e.key === 'F3') { e.preventDefault(); s.toggleSnap(); return }
+      if (e.key === 'F8') { e.preventDefault(); s.toggleOrtho(); return }
+      if (!mod && !e.altKey) {
+        const dev: Record<string, DeviceType> = { '1': 'router', '2': 'switch', '3': 'ap', '4': 'server' }
+        if (k === 'v') { s.setTool('select'); return }
+        if (k === 'b') { s.setTool(bm ? 'brect' : 'rect'); return }
+        if (k === 'p') { s.setTool(bm ? 'bpoly' : 'poly'); return }
+        if (k === 'm') { s.setTool('ruler'); return }
+        if (!bm && k === 'd') { s.setTool('door'); return }
+        if (!bm && k === 'o') { s.setTool('void'); return }
+        if (!bm && k === 't') { if (s.tool === 'stair') s.setStairKind(s.stairKind === 'tangga' ? 'landing' : s.stairKind === 'landing' ? 'u' : s.stairKind === 'u' ? 'flat' : 'tangga'); else s.setTool('stair'); return } // T lagi = ganti bentuk
+        if (k === 'x') { s.toggleFocus(); return }
+        if (k === 'f') { s.requestFit(); return }
+        if (k === 'l') { s.toggleLock(); return }
+        if (e.key === '?') { s.setHelp(!s.help); return }
+        if (!bm && k === 'k') { s.setTool('link'); return }
+        if (!bm && dev[k]) { s.setTool('device', dev[k]); return }
+      }
+      if (mod && k === 'z') { e.preventDefault(); (e.shiftKey ? redo : undo)() }
+      else if (mod && k === 'y') { e.preventDefault(); redo() }
+      else if (!mod && k === 'r' && s.selectedIds.length) s.rotate(e.shiftKey ? -90 : 90)
+      else if (!mod && (e.key === ',' || e.key === '.') && s.selectedIds.length) s.rotate(e.key === '.' ? 15 : -15)
+      else if (mod && k === 'c') s.copy()
+      else if (mod && k === 'v') { e.preventDefault(); s.paste() }
+      else if (mod && k === 'd') { e.preventDefault(); s.duplicate() }
+      else if (mod && k === 'a') { e.preventDefault(); s.selectAll() }
+      else if (mod && k === 'j') { e.preventDefault(); s.mergeRooms() }
+      else if (e.key === 'Escape') { if (s.draft.length) s.cancelDraft(); else if (s.tool !== 'select') s.setTool('select'); else s.select([]) }
+      else if (e.key === 'Enter' && s.tool === 'poly') s.finishPoly()
+      else if (e.key === 'Backspace' && s.draft.length) s.popDraft()
+      else if ((e.key === 'Delete' || e.key === 'Backspace') && s.selectedIds.length) s.deleteSelected()
+      else if (e.key.startsWith('Arrow') && s.selectedIds.length) {
+        e.preventDefault()
+        s.nudge(e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0, e.key === 'ArrowUp' ? step : e.key === 'ArrowDown' ? -step : 0)
+      }
+    }
+    const track = (e: KeyboardEvent) => { mods.alt = e.altKey; mods.shift = e.shiftKey }
+    const reset = () => { mods.alt = false; mods.shift = false }
+    window.addEventListener('keydown', onKey)
+    window.addEventListener('keydown', track)
+    window.addEventListener('keyup', track)
+    window.addEventListener('blur', reset)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('keydown', track)
+      window.removeEventListener('keyup', track)
+      window.removeEventListener('blur', reset)
+    }
+  }, [])
+}

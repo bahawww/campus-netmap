@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useLog } from '../collab'
+import { useLog, useMe } from '../collab'
 import { api, type VersionInfo } from '../live'
 import { btn, h3, hint, input, row, section, summary } from '../ui'
 
@@ -11,6 +11,7 @@ const time = (t: number) => FMT.format(t)
 
 export default function HistoryPanel() {
   const log = useLog((s) => s.log)
+  const isAdmin = useMe((s) => s.role === 'admin')
   const [vers, setVers] = useState<VersionInfo[]>([])
   const [label, setLabel] = useState('')
   const [msg, setMsg] = useState('')
@@ -34,11 +35,11 @@ export default function HistoryPanel() {
           <li key={v.id} className="flex flex-col items-start gap-1 py-2">
             <div><b className="font-semibold text-slate-800">{v.label}</b>{v.auto ? ' ' : ' ★'} <small className="text-slate-400">{time(v.t)}</small></div>
             <small className="text-slate-500">{v.counts.buildings} gedung · {v.counts.rooms} ruangan · {v.counts.devices} perangkat · {v.counts.links} kabel</small>
-            <button className={btn('default', 'sm')} onClick={async () => {
+            {isAdmin && <button className={btn('default', 'sm')} onClick={async () => {
               if (!confirm(`Kembalikan seluruh data ke versi "${v.label}" (${time(v.t)})?\nKondisi sekarang disimpan dulu sebagai versi baru, dan semua editor yang online ikut berubah.`)) return
               const r = await api.restore(v.id)
               setMsg(r.ok ? 'Data dikembalikan' : 'Gagal mengembalikan'); reload()
-            }}>Kembalikan</button>
+            }}>Kembalikan</button>}
           </li>
         ))}
       </ul>

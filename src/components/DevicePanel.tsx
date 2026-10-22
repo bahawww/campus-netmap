@@ -16,7 +16,7 @@ export default function DevicePanel({ buildings, devices, data }: { buildings: B
   const q = query.toLowerCase()
   const list = devices.features
     .map((f) => f.properties)
-    .filter((d) => types[d.type] && (q ? `${d.name} ${d.ip} ${d.room}`.toLowerCase().includes(q) : d.building === building.id && d.level === level))
+    .filter((d) => types[d.type] && (q ? `${d.name} ${d.ip} ${d.room} ${d.mac ?? ''} ${d.model ?? ''} ${d.notes ?? ''}`.toLowerCase().includes(q) : d.building === building.id && d.level === level))
   const floorName = (d: { building: string; level: number }) => {
     const b = buildings.find((x) => x.id === d.building)
     return `${buildings.length > 1 ? `${b?.name} · ` : ''}${b?.floors.find((f) => f.level === d.level)?.name ?? d.level}`
@@ -32,7 +32,7 @@ export default function DevicePanel({ buildings, devices, data }: { buildings: B
         <option value="">Semua gedung</option>
         {buildings.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
       </select>
-      <input className={cx(input, 'mt-2')} type="search" placeholder="Cari nama, IP, ruang..." value={query} onChange={(e) => setQuery(e.target.value)} />
+      <input className={cx(input, 'mt-2')} type="search" placeholder="Cari perangkat (nama, IP, MAC, model) atau ruangan..." value={query} onChange={(e) => setQuery(e.target.value)} />
       <div className="my-3 flex flex-wrap gap-1.5">
         {(Object.keys(LABEL) as DeviceType[]).map((t) => (
           <label key={t} className={chip}>
@@ -71,6 +71,20 @@ export default function DevicePanel({ buildings, devices, data }: { buildings: B
           </li>
         ))}
       </ul>
+      {q && (() => {
+        const rooms = data.rooms.features.map((f) => f.properties).filter((r) => r.kind !== 'stair' && `${r.name} ${r.code ?? ''} ${r.use ?? ''}`.toLowerCase().includes(q)).slice(0, 30)
+        return rooms.length > 0 && <>
+          <p className={cx(hint, 'mt-3 mb-2')}>Ruangan</p>
+          <ul className={cx(listCls, 'space-y-0.5')}>
+            {rooms.map((r) => (
+              <li key={r.id} className={item()} onClick={() => { setBuilding(r.building); useMapStore.getState().setLevel(r.level) }}>
+                <span className="font-medium">{r.code ? `${r.code} · ` : ''}{r.name || '(tanpa nama)'}</span>
+                <small className={cx(sub, 'ml-0')}>{floorName(r)}{r.use ? ` · ${r.use}` : ''}</small>
+              </li>
+            ))}
+          </ul>
+        </>
+      })()}
       </>
       )}
       <Insights data={data} />
