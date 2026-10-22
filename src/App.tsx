@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useState } from 'react'
 import { startLive } from './live'
-import { follow, useFollow, usePeerList } from './collab'
+import { canEdit, follow, useFollow, useMe, usePeerList } from './collab'
 import DevicePanel from './components/DevicePanel'
 import FloorSwitcher from './components/FloorSwitcher'
 import MapView from './components/MapView'
@@ -53,6 +53,7 @@ export default function App() {
   const { view, setView } = useMapStore()
   const side = useSidebar()
   const followId = useFollow((s) => s.id)
+  const role = useMe((s) => s.role), myName = useMe((s) => s.name)
   const followed = usePeerList().find((p) => p.id === followId)
   useEffect(() => { load(); startLive() }, [load])
   const ready = !!data
@@ -63,6 +64,15 @@ export default function App() {
     return () => { (window.cancelIdleCallback ?? window.clearTimeout)(id) }
   }, [ready])
   useEffect(() => { if (editing && view !== 'peta') setView('peta') }, [editing, view, setView])
+  // Tautan langsung ke perangkat (/d/<id>, mis. dari label QR): buka gedung/lantainya dan pilih perangkatnya
+  useEffect(() => {
+    if (!ready) return
+    const m = /^\/d\/([^/]+)$/.exec(location.pathname)
+    if (!m) return
+    const p = useDataStore.getState().data?.devices.features.find((f) => f.properties.id === decodeURIComponent(m[1]))?.properties
+    history.replaceState(null, '', '/')
+    if (p) useMapStore.getState().select(p.id, p.level, p.building)
+  }, [ready])
   if (!data) return <p className="p-4 text-sm text-slate-500">Memuat data...</p>
   // Semua gedung terhapus (mis. dua orang menghapus bersamaan): beri satu gedung kosong supaya peta tetap bisa dipakai
   if (!data.buildings.length) return <p className="flex items-center gap-2 p-4 text-sm text-slate-600">Belum ada gedung. <button className={btn('primary')} onClick={() => useDataStore.getState().addBuilding('Gedung 1', rectAround([110.43417, -7.05281], 40, 30))}>Buat gedung</button></p>
@@ -81,8 +91,12 @@ export default function App() {
         {followId !== null && followed && <div className="absolute bottom-18 left-1/2 z-6 flex -translate-x-1/2 items-center gap-2.5 rounded-full bg-slate-900/90 px-4 py-1.5 text-[13px] text-slate-100 shadow-lg backdrop-blur">👁 Menonton <b style={{ color: followed.user.color }}>{followed.user.name}</b> <button className="cursor-pointer rounded-full border border-slate-500 px-2.5 py-0.5 text-xs hover:bg-white/10" onClick={() => follow(null)}>Berhenti</button></div>}
         {editing && <Suspense fallback={null}><Toolbar /><Hud /></Suspense>}
         {buildingId && <FloorSwitcher floors={(data.buildings.find((b) => b.id === buildingId) ?? data.buildings[0]).floors} />}
-        {!editing && <a href="/logout" className={cx(mapBtn, 'absolute bottom-3 left-3 z-7 px-3 py-1.5 text-[13px] font-medium')}>Keluar</a>}
-        {!editing && <button className={cx(mapBtn, 'absolute top-3 left-3 z-3 gap-1.5 px-3.5 py-2 text-sm font-semibold')} onPointerEnter={() => void loadEditor()} onFocus={() => void loadEditor()} onClick={() => { if (!buildingId) useMapStore.getState().setBuilding(data.buildings[0].id); setEditing(true) }}>✎ Edit peta</button>}
+        {!editing && <div className="absolute bottom-3 left-3 z-7 flex gap-1.5">
+          {view === 'peta' && <a href="/account" className={cx(mapBtn, 'px-3 py-1.5 text-[13px] font-medium')} title="Akun & kata sandi">{myName}</a>}
+          {view === 'peta' && role === 'admin' && <a href="/admin" className={cx(mapBtn, 'px-3 py-1.5 text-[13px] font-medium')}>Pengguna</a>}
+          <a href="/logout" className={cx(mapBtn, 'px-3 py-1.5 text-[13px] font-medium')}>Keluar</a>
+        </div>}
+        {!editing && canEdit(role) && <button className={cx(mapBtn, 'absolute top-3 left-3 z-3 gap-1.5 px-3.5 py-2 text-sm font-semibold')} onPointerEnter={() => void loadEditor()} onFocus={() => void loadEditor()} onClick={() => { if (!buildingId) useMapStore.getState().setBuilding(data.buildings[0].id); setEditing(true) }}>✎ Edit peta</button>}
       </main>
     </div>
   )
