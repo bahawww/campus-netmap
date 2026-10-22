@@ -4,9 +4,9 @@ Dokumen ini menjelaskan bagaimana aplikasi tersusun: proses yang berjalan, alur 
 
 ## 1. Gambaran umum
 
-campus-netmap adalah peta indoor jaringan kampus: gedung → lantai → ruangan → perangkat → kabel. Aplikasi bisa diedit bersama-sama secara realtime, memantau status perangkat lewat ping, dan membuat laporan.
+campus-netmap adalah peta indoor jaringan kampus: gedung → lantai → ruangan → perangkat → kabel. Aplikasi bisa diedit bersama-sama secara realtime, memantau status perangkat, dan membuat laporan.
 
-Seluruh sistem berjalan dalam **satu proses Node**: Vite dev server yang, selain melayani front-end React, memuat plugin sisi server (auth, kolaborasi, pemantau, versi data). Tidak ada database terpisah; penyimpanan berupa file JSON.
+Produksi berjalan sebagai **satu proses Node mandiri** (`node server/index.ts`, tanpa Vite) di dalam image Docker. Proses itu menyajikan front-end hasil build (`dist/`) dan menjalankan plugin server: auth, kolaborasi, pemantau, versi, denah, backup. Semua data server ada di **satu file SQLite** (`netmap.db`). Saat pengembangan, plugin yang sama dipasang di Vite dev server.
 
 ```mermaid
 flowchart LR
@@ -17,23 +17,27 @@ flowchart LR
     UI <--> ST
     ST <--> YD
   end
-  subgraph "Node (Vite dev server, container campus-netmap)"
-    AU[auth<br/>cookie sesi]
+  subgraph "Node (container campus-netmap)"
+    AU[auth<br/>pengguna, peran, sesi]
     CO[collab<br/>WebSocket /collab]
-    MO[monitor<br/>ping + /api/status]
-    VE[versions<br/>/api/versions]
-    SY[(Y.Doc server<br/>'netmap')]
+    VA[validator]
+    MO[monitor<br/>probe / ping]
+    VE[versions]
+    SY[(Y.Doc 'netmap')]
     CO <--> SY
+    VA -- periksa & kembalikan --> SY
     MO -- baca IP --> SY
     VE -- snapshot / restore --> SY
   end
-  FS[(public/data/*<br/>.netmap-data/*)]
+  DB[(SQLite /data/netmap.db)]
+  PR[probe di LAN kampus]
   YD <-- WebSocket --> CO
   UI -- HTTP --> AU
-  SY -- tulis tertunda 0,8 dtk --> FS
-  MO --> FS
-  VE --> FS
-  FS -- seed saat dokumen kosong --> SY
+  SY -- tiap update --> DB
+  AU --> DB
+  MO --> DB
+  VE --> DB
+  PR -- POST /api/probe/report --> MO
 ```
 
 ## 2. Teknologi
@@ -43,49 +47,83 @@ flowchart LR
 | UI | React 19, TypeScript, Vite |
 | Peta | MapLibre GL JS via `react-map-gl/maplibre`, basemap vektor OpenFreeMap |
 | State UI | Zustand |
-| Kolaborasi | Yjs (CRDT) + `y-websocket` (sisi server dipasang manual di plugin Vite) |
+| Kolaborasi | Yjs (CRDT) + `y-websocket` (util server dipasang di `server/collab.ts`) |
+| Server | Node 22 `node:http` + `node:sqlite`, TypeScript dijalankan langsung (type stripping), tanpa framework |
+| Tes | `vitest` (unit, validator, integrasi server) + uji properti topologi |
 | Graf / analisis | `graphology`, `graphology-shortest-path` |
 | Diagram topologi | `@xyflow/react` untuk menggambar; tata letak ditulis sendiri di `src/topology/layout.ts` |
-| Laporan | `jspdf`, `jspdf-autotable`, `write-excel-file` (dimuat saat dibutuhkan) |
+| Laporan | `jspdf`, `jspdf-autotable`, `write-excel-file`, `uqr` untuk label QR (dimuat saat dibutuhkan) |
 
 Geometri (snap, offset, putar, titik-dalam-poligon, dsb.) ditulis sendiri di `src/geo.ts` tanpa library, karena skalanya kecil (satu gedung) dan memakai pendekatan meter-per-derajat lokal.
 
 ## 2a. Deployment
 
-Aplikasi berjalan di container Docker `campus-netmap` (`node:22-alpine`, root) dengan bind mount `/opt/campus-netmap → /app`. Perintah awal container adalah `npm ci && npm run dev -- --host 0.0.0.0 --port 5173`. Artinya **dev server dipakai sebagai server produksi**; tidak ada langkah build. Host yang diizinkan diatur di `server.allowedHosts` pada `vite.config.ts`.
+Image dibuat dari `Dockerfile` (multi-stage): stage build menjalankan `npm ci` + `npm run build`, stage run hanya berisi `dist/`, `server/`, `public/data/` (seed), dan dependency runtime (`yjs`, `y-websocket`, `ws`). Container berjalan sebagai user `node`, start tanpa internet, dan punya healthcheck `GET /healthz`. RAM terukur ±30–40 MB.
 
-Mode produksi tersedia: `npm run serve` (= `vite build && vite preview`). Semua plugin server (auth, collab, monitor, versi, denah) ikut jalan di `vite preview`; `/data/*` tetap dibaca dari `public/data` (bukan salinan di `dist/`), dan aset ber-hash dikirim gzip dengan cache `immutable`. Hasil ukur di beta: memori server ±110 MB (dev ±1,5 GB), unduhan awal ±0,7 MB / 26 request (dev ±16,6 MB / 72 request). Container masih memakai `npm run dev` sampai perintah awalnya diganti.
+```bash
+docker build -t campus-netmap:beta .
+docker run -d --name campus-netmap-beta --restart unless-stopped --memory 512m \
+  -p 5174:5174 -e PORT=5174 --env-file .env.local \
+  -v /opt/campus-netmap-beta/.netmap-data:/data campus-netmap:beta
+```
 
-Konsekuensi praktis (mode dev):
+Variabel lingkungan:
 
-- `node_modules` dimiliki root. Menambah dependency dilakukan di dalam container: `docker exec -w /app campus-netmap npm i <paket>`, lalu `chown 1000:1000 package*.json`.
-- Perubahan `vite.config.ts` atau `server/*` me-restart server otomatis. Sesi login (di memori) hilang, dan sesi WebSocket tersambung ulang sendiri.
+| Nama | Isi |
+|---|---|
+| `PORT`, `HOST` | Alamat dengar (bawaan `5173`, `0.0.0.0`) |
+| `NETMAP_DATA` | Folder data (di image: `/data`) |
+| `NETMAP_USER`, `NETMAP_PASS` | Admin pertama, hanya dipakai saat tabel pengguna kosong |
+| `NETMAP_PROBE_TOKEN` | Token probe (≥ 16 karakter). Diisi = mode probe |
+| `NETMAP_TELEGRAM_TOKEN`, `NETMAP_TELEGRAM_CHAT` | Notifikasi UP/DOWN (opsional) |
+
+Isi folder data: `netmap.db` (+ `-wal`, `-shm`), `plans/` (gambar denah), `backup/netmap-YYYYMMDD.db` (harian, 14 terakhir). File lama `versions/*.json` dan `status.json` diimpor sekali ke database lalu dibiarkan.
+
+Database kosong diisi dari `public/data/*` saat start pertama. Setelah itu server tidak menulis ke `public/data`.
+
+Pengembangan: `npm run dev` (Vite + plugin yang sama, data di `./.netmap-data`).
 
 ## 3. Struktur direktori
 
 ```
-server/            plugin sisi server (hanya jalan di Node)
-  monitor.ts       ping berkala + GET /api/status
-  versions.ts      snapshot data + GET/POST /api/versions
-vite.config.ts     plugin auth, collab, dan pemasangan monitor/versions
-public/data/       data awal sekaligus salinan data terbaru (ditulis balik server)
+server/            kode server (Node 22, TypeScript dijalankan langsung)
+  index.ts         server produksi mandiri (node:http + middleware ala connect)
+  host.ts          kontrak plugin ↔ host (ServerHost, ServerPlugin)
+  y.ts             satu-satunya pintu ke yjs / y-websocket + pengaman saat start
+  plugins.ts       daftar plugin server, dipakai index.ts dan vite.config.ts
+  db.ts            SQLite (node:sqlite), skema & migrasi
+  doc.ts           Y.Doc 'netmap' ↔ tabel ydoc_updates, seed, replaceAll
+  kinds.ts         jenis entitas & kunci id
+  auth.ts          pengguna, peran, sesi, login, /admin, /account, /api/me
+  collab.ts        WebSocket /collab, viewer read-only
+  validate.ts      validasi entitas per transaksi dari klien
+  monitor.ts       status perangkat (probe/ping), riwayat RTT, Telegram
+  versions.ts      snapshot data + /api/versions
+  plans.ts         gambar denah latar /api/plans
+  backup.ts        backup harian VACUUM INTO
+  assets.ts        aset gzip + file statis dist/
+  cli.ts           export / import / user / backup
+scripts/probe.mjs  probe untuk mesin di LAN kampus
+tests/             vitest: modul murni, validator, integrasi server
+public/data/       seed untuk database kosong (tidak ditulis server)
 src/
-  main.tsx, App.tsx          titik masuk, tab Peta/Topologi
+  main.tsx, App.tsx          titik masuk, tab Peta/Topologi, deep link /d/<id>
   types.ts                   tipe data domain
   geo.ts                     geometri murni (tanpa state)
   links.ts                   panjang & cakupan kabel (lantai / antar lantai / backbone)
   coverage.ts                perkiraan sinyal WiFi
   analysis.ts                graf jaringan, jalur terpendek, analisis dampak
   topology/layout.ts         mesin tata letak topologi (murni, tanpa library)
-  report.ts                  ekspor PDF dan Excel
-  live.ts                    status ping (polling) + klien API versi
-  collab.ts                  Y.Doc, WebSocket, undo, kehadiran, log
-  dataStore.ts               data domain + semua operasi ubah data
+  report.ts                  ekspor PDF, Excel, label QR
+  live.ts                    status live (polling), riwayat per jam, klien API versi
+  collab.ts                  Y.Doc, WebSocket, undo, kehadiran, log, pengguna dari /api/me
+  dataStore.ts               data domain + operasi ubah data
+  dataStairs.ts              operasi tangga (slice dataStore)
   editorStore.ts             state alat gambar (tool, draft, snap, clipboard)
   store.ts                   state tampilan (gedung/lantai aktif, filter, tab)
   components/                komponen UI (lihat bagian 8)
-.netmap-data/      data runtime server (status ping, snapshot versi); di-gitignore
-.env.local         kredensial login (NETMAP_USER / NETMAP_PASS); di-gitignore
+.netmap-data/      folder data saat dev (di-gitignore)
+.env.local         kredensial admin pertama dan token (di-gitignore)
 ```
 
 ## 4. Model data
@@ -116,30 +154,38 @@ Sumber kebenaran adalah satu `Y.Doc` bernama `netmap`:
 
 Alur baca/tulis di klien (`src/dataStore.ts`):
 
-1. `load()` menyambung WebSocket dan menunggu sinkron pertama. Kalau dokumen di server kosong, data disemai dari `public/data/*` (dinormalisasi bila format lama).
+1. `load()` menyambung WebSocket dan menunggu sinkron pertama. (Server sudah mengisi dokumen dari database; semai dari `/data/*` di klien hanya jalan bila dokumen kosong.)
 2. `useDataStore.data` adalah salinan datar yang disusun ulang dari `Y.Map` setiap ada perubahan (lokal maupun dari orang lain).
 3. Semua perubahan lewat fungsi `edit(fn)`. `fn` menerima data lama dan mengembalikan data baru (immutable). `pushDiff` membandingkan referensi per entitas dan hanya menulis yang berubah ke `Y.Map`. Dari diff yang sama dibentuk baris log ("ubah ruangan Lab 1", "tambah perangkat X"), baris beruntun yang sama dalam 30 detik digabung.
 4. Edit lokal memakai origin `LOCAL`; hanya origin ini yang bisa di-undo (`Y.UndoManager`), jadi undo tidak membatalkan perubahan orang lain.
 
-Konflik: dua orang mengubah entitas berbeda digabung otomatis; entitas yang sama, yang terakhir menang. Kehadiran (nama, warna, kursor, pilihan) memakai Yjs awareness.
+Konflik: dua orang mengubah entitas berbeda digabung otomatis; entitas yang sama, yang terakhir menang. Kehadiran (nama, warna, kursor, pilihan) memakai Yjs awareness. Nama diambil dari akun (`/api/me`).
 
-Persistensi: server menulis ulang `public/data/*` (tertunda 0,8 detik setelah perubahan terakhir) dan menolak menimpa file bila dokumen kosong.
+Persistensi (`server/doc.ts`): setiap update Yjs langsung ditambahkan ke tabel `ydoc_updates` (SQLite, WAL). Saat start dan setiap 2000 baris, semua baris dipadatkan menjadi satu state. `kill -9` tidak kehilangan perubahan yang sudah diterima server.
+
+Validasi (`server/validate.ts`): setiap transaksi yang datang dari koneksi WebSocket diperiksa per entitas (bentuk sesuai `types.ts`, batas ukuran, relasi ke gedung/perangkat/ruangan). Entitas tidak valid dikembalikan ke nilai sebelumnya dan dicatat di log sebagai baris dari `server`. Nama di setiap baris log baru diganti dengan nama akun pengirimnya.
 
 ## 6. Plugin sisi server
 
-Semua plugin dipasang di `vite.config.ts` pada `plugins`, dengan urutan `auth` lebih dulu.
+Urutan di `server/plugins.ts`: auth, collab, monitor, versions, plans, backup. Setiap plugin adalah `ServerPlugin` (`server/host.ts`): `install(host)` hanya memakai `middlewares`, `httpServer` (event `upgrade`, `close`), dan `config`. `server/index.ts` menyediakan host itu; `vite.config.ts` mengadaptasi server Vite dev/preview lewat `toVite`. Kode server tidak mengimpor apa pun dari `vite`, dan compiler memeriksa kedua host.
 
-### auth (`vite.config.ts`)
-Gerbang login untuk seluruh halaman, `/data/*`, `/api/*`, dan upgrade WebSocket `/collab`. Kredensial dari `.env.local`; server menolak start bila kosong. Sesi: token acak di memori server, cookie `HttpOnly; SameSite=Strict`, berlaku 7 hari. Login gagal ditunda 1 detik. Satu akun, tanpa peran.
+### Ketergantungan pada y-websocket (`server/y.ts`)
+Satu-satunya pintu ke `yjs` dan util server `y-websocket` 2.x (`bin/utils`; versi 3 tidak punya, karena itu `package.json` mengunci `^2`). Saat start server menolak jalan bila: `YPERSISTENCE` diisi (persistensi util menghancurkan dokumen saat klien terakhir putus), `GC=false`/`0`, util punya persistensi aktif, atau util memakai salinan `yjs` lain. Konstanta protokol untuk filter viewer diambil dari `y-protocols/sync`. Filter viewer menutup koneksi bila `setupWSConnection` tidak mendaftar listener lewat jalur yang dibungkus. Validator gagal tertutup: transaksi dengan origin selain koneksi yang dikenal atau `SERVER`/`RESTORE` diperlakukan sebagai viewer dan dikembalikan. `tests/hygiene.test.ts` menjaga batas impor (`vite` tidak dipakai server, `yjs`/`y-websocket` hanya lewat `y.ts`).
 
-### collab (`vite.config.ts`)
-WebSocket `/collab` ke `Y.Doc` `netmap`. Memeriksa `Origin == Host` dan mem-persist dokumen ke `public/data/*`.
+### auth (`server/auth.ts`)
+Gerbang login untuk semua halaman, `/data/*`, `/api/*`, dan upgrade WebSocket `/collab`. Pengecualian: `/healthz` dan `/api/probe/*` (token sendiri). Pengguna di tabel `users` (kata sandi scrypt), sesi di tabel `sessions` (cookie berisi token acak, database menyimpan sha256-nya, 7 hari, bertahan saat restart). Peran: `viewer` (lihat, laporan), `editor` (ubah peta, simpan versi, unggah denah), `admin` (+ `/admin` pengguna, kembalikan versi). Login gagal: jeda 1 detik, maksimal 10 per username dan 50 per IP per 15 menit. Permintaan non-GET dengan header `Origin` dari host lain ditolak. Halaman `/account` untuk ganti kata sandi sendiri.
+
+### collab (`server/collab.ts`)
+WebSocket `/collab` ke `Y.Doc` `netmap`. Memeriksa `Origin == Host` dan sesi. Koneksi viewer read-only: pesan sync step 2 / update dari viewer dibuang sebelum sampai ke Yjs. Memuat dokumen dari database dan memasang validator.
 
 ### monitor (`server/monitor.ts`)
-Tiap 15 detik me-`ping` IP semua perangkat di dokumen (maks 8 paralel, IP divalidasi, `execFile` tanpa shell). Perangkat dianggap DOWN setelah 2 kegagalan berturut-turut. Menyimpan keadaan dan riwayat naik/turun (maks 1000 kejadian) di `.netmap-data/status.json`. Dibaca klien lewat `GET /api/status`.
+Dua mode. **Mode probe** (`NETMAP_PROBE_TOKEN` diisi): `scripts/probe.mjs` di LAN kampus mengambil `GET /api/probe/targets` lalu mengirim hasil ping ke `POST /api/probe/report`. Bila probe tidak melapor lebih dari 60 detik, status live kosong dan klien menampilkan "status tidak diketahui" (bukan DOWN massal). **Mode server** (tanpa token): server ping sendiri tiap 15 detik. Keduanya: DOWN setelah 2 kegagalan berturut-turut, kejadian di `status_events` (5000 terakhir), agregat uptime/RTT per jam di `rtt_hourly` (30 hari, `GET /api/history/<id>`), notifikasi Telegram dikumpulkan per 30 detik.
 
 ### versions (`server/versions.ts`)
-Snapshot otomatis (paling sering 1 per 5 menit saat ada perubahan, maks 100 snapshot otomatis) dan snapshot manual di `.netmap-data/versions/`. `POST /api/versions/restore` menyimpan kondisi sekarang lebih dulu, lalu mengganti isi `Y.Map` dalam satu transaksi sehingga semua editor yang online ikut berubah.
+Snapshot otomatis (paling sering 1 per 5 menit saat ada perubahan, maks 100) dan manual di tabel `versions` (JSON gzip). `POST /api/versions/restore` (admin) menyimpan kondisi sekarang lebih dulu, lalu mengganti isi `Y.Map` dalam satu transaksi sehingga semua editor online ikut berubah.
+
+### plans, backup
+`plans.ts`: gambar denah PNG/JPEG di `<data>/plans/`, unggah hanya editor. `backup.ts`: satu salinan `VACUUM INTO` per hari.
 
 ## 7. State di klien
 
@@ -148,7 +194,7 @@ Snapshot otomatis (paling sering 1 per 5 menit saat ada perubahan, maks 100 snap
 | `useDataStore` (`dataStore.ts`) | Data domain + semua operasi ubah (`addRooms`, `setPts`, `addLink`, `linkStairs`, dst.) | Ya, lewat Yjs |
 | `useEditor` (`editorStore.ts`) | Mode edit, alat aktif, draft gambar, snap/ortho/grid, magnet tembok, clipboard, jenis tangga | Tidak |
 | `useMapStore` (`store.ts`) | Gedung/lantai aktif, **lantai terakhir per gedung**, perangkat terpilih, filter, tab Peta/Topologi, coverage | Tidak (hard refresh = bawaan) |
-| `useLive` (`live.ts`) | `devices` (data lengkap tiap poll, termasuk RTT), `stable` (referensi yang hanya berganti bila status berubah; dipakai peta dan topologi), kejadian, saklar "pakai status ping" | Saklar di `localStorage` |
+| `useLive` (`live.ts`) | `devices` (data lengkap tiap poll, termasuk RTT), `stable` (referensi yang hanya berganti bila status berubah; dipakai peta dan topologi), kejadian, saklar "pakai status ping", sumber (`probe`/`server`) dan `stale` | Saklar di `localStorage` |
 | `useAnalysis` (`analysis.ts`) | Sorotan jalur / dampak yang sedang tampil | Tidak |
 | `useLog`, `useUndo`, `usePeers`, `useSync` (`collab.ts`) | Log, status undo/redo, pengguna online, status koneksi | Tidak |
 
@@ -161,7 +207,7 @@ Snapshot otomatis (paling sering 1 per 5 menit saat ada perubahan, maks 100 snap
 | `MapView` | Satu-satunya pemilik peta MapLibre. Menurunkan semua sumber GeoJSON dari data (gedung, ruangan, tangga, pintu, kabel, perangkat, coverage, sorotan) dan mendaftarkan layer. Mengatur aturan tampil per zoom dan per lantai. |
 | `EditorLayer`, `LinkLayer`, `Marquee`, `Ruler`, `Collaborators` | Handle edit (geser, ubah ukuran, titik belok kabel), kotak pilih, penggaris, kursor orang lain. |
 | `Toolbar`, `Hud` | Toolbar CAD, bilah petunjuk dan status snap. |
-| `EditorPanel` | Properti objek terpilih (ruangan, tangga, pintu, perangkat, kabel), daftar, impor/ekspor, `HistoryPanel`. |
+| `EditorPanel` | Struktur gedung/lantai, properti ruangan & tangga, daftar, impor/ekspor, `HistoryPanel`, `Leaderboard`. Pintasan keyboard di `editorShortcuts.ts`; properti kabel, pintu, perangkat di `inspectors.tsx`. |
 | `DevicePanel`, `Insights` | Daftar perangkat, status live, backbone, analisis, coverage, laporan. |
 | `PortGrid` | Kotak port per perangkat; bisa diedit di mode edit. |
 | `Topology` | Menggambar diagram dari hasil `topology/layout.ts`: kartu perangkat, bingkai gedung dan ring, kabel ortogonal, hover/cari, arah, pengelompokan, lencana kesehatan ring. Anti-kedip: kanvas tersembunyi sampai fit selesai; hover/pencarian lewat konteks (array node/edge tidak berubah) dengan jeda niat 70/160 ms; status ping memakai referensi stabil `useLive.stable` (dimuat malas lewat `React.lazy`). |
@@ -187,32 +233,42 @@ Snap ke titik/sisi/garis bantu/grid, ortho 45°, ketik ukuran saat menggambar, m
   4b. **Ring**: siklus sederhana ≥ 3 simpul (dideteksi lewat blok biconnected pada graf router dan graf non-router, jadi uplink dari router tidak menggagalkan deteksi) dikontraksi saat menghitung kedalaman. Semua anggota satu baris, berurutan sesuai cincin dan berdampingan; kabel penutup cincin dirutekan di celah bawah baris. Bila anggotanya berdampingan dalam satu jalur, mesin mengeluarkan bingkai ring. `Topology.tsx` menambah kesehatan ring: Normal / Redundansi hilang (satu rangkaian UP tersisa) / Terpisah (dua atau lebih rangkaian) / Mati.
   5. **Rute kabel ortogonal** lewat jalur (track) di celah antar baris; jalur dipilih dengan penjadwalan interval sehingga kabel tidak saling menumpuk. Kabel sebaris yang bersebelahan digambar lurus.
   Arah RIGHT hanya memetakan koordinat abstrak (cross, layer) ke (y, x). Hasil tidak bergantung urutan masukan (diurutkan dulu menurut id), karena urutan iterasi Yjs bisa berbeda antar klien. `scripts/check-topology.mts` adalah uji properti: pada ribuan jaringan acak ia memeriksa tidak ada simpul tumpang tindih, bingkai hanya memuat isinya, semua kabel berujung di simpulnya dan tidak menembus simpul lain, serta determinisme (`npx tsx scripts/check-topology.mts`).
+- **`topology/classify.ts`**: deteksi pola topologi dari graf lengkap (termasuk AP), fungsi murni dan deterministik. Ring (dari `findRings`), mesh (blok biconnected ≥ 4 simpul yang bukan siklus; full bila semua pasangan tersambung), star (hub dengan ≥ 3 ujung berderajat 1), bus (rantai ≥ 4 router/switch/server yang simpul tengahnya hanya punya 2 tetangga jaringan; AP yang menggantung tidak memutus rantai), tree (komponen tanpa siklus dengan ≥ 2 hub), point-to-point (komponen 2 perangkat). Ringkasan: satu jenis = nama jenis itu, lebih dari satu = "Hybrid (…)"; star yang seluruhnya di dalam tree dianggap bagian tree. `patternHealth` generik: semua UP = Normal, semua DOWN = Mati, anggota UP masih tersambung lewat kabel pola = berkurang, terpecah = terpisah/terputus. Toolbar Topologi menampilkan satu chip per jenis (klik: semua → satu per satu → selesai) dan penanda peran di kartu perangkat. Uji: `tests/classify.test.ts`.
 - **`coverage.ts`**: model log-distance, RSSI = Tx − 40 − 30·log10(d) − (jumlah tembok × redaman). Tembok = sisi ruangan tanpa duplikat. Grid maksimal sekitar 3000 sel. Hasil di-cache per argumen. Ini perkiraan, bukan hasil ukur.
-- **`report.ts`**: PDF (denah vektor per lantai + tabel perangkat dan kabel) dan Excel (sheet Perangkat dan Kabel).
+- **`report.ts`**: PDF (denah vektor per lantai + tabel perangkat dan kabel), Excel (sheet Perangkat dan Kabel), dan label QR A4 (3 × 8) yang membuka `/d/<id>`.
 
 ## 10. Keamanan
 
-- Gerbang login di server untuk semua jalur, termasuk data dan WebSocket.
-- Kredensial dari `.env.local` (di-gitignore); tidak ada rahasia di repo.
-- Argumen `ping` divalidasi dan dijalankan tanpa shell.
-- WebSocket menolak koneksi tanpa sesi dan memeriksa `Origin`.
-- Batasan: satu akun, sesi di memori, HTTP polos kecuali dilindungi proxy HTTPS (flag `Secure` dipasang bila `x-forwarded-proto: https`).
+- Gerbang login di server untuk semua jalur, termasuk data dan WebSocket. Peran ditegakkan di server (WebSocket read-only untuk viewer, cek peran di API).
+- Data dari klien divalidasi di server sebelum disimpan permanen.
+- Kata sandi scrypt; token sesi hanya disimpan sebagai hash; batas percobaan login.
+- Token probe dibandingkan waktu-konstan; probe hanya bisa membaca daftar IP dan mengirim hasil ping.
+- Kredensial dan token di `.env.local` / env container, tidak di repo.
+- Argumen `ping` divalidasi dan dijalankan tanpa shell. Container berjalan sebagai user non-root.
+- Batasan: HTTP polos kecuali dilindungi proxy HTTPS (flag `Secure` dipasang bila `x-forwarded-proto: https`). Perubahan peran berlaku untuk koneksi WebSocket baru (tab yang terbuka perlu dimuat ulang).
 
 ## 11. Batasan dan keputusan yang disengaja
 
-- **Dev server sebagai produksi.** Sederhana, tetapi bukan setup yang disarankan untuk beban besar; satu proses, satu instance.
-- **Ping dari server.** Status live hanya benar bila server dapat menjangkau IP perangkat. Dari luar LAN kampus perangkat tampil DOWN; matikan saklar "Pakai status hasil ping" bila begitu. Status kabel hanya turunan dari status kedua ujungnya.
-- **Tanpa database.** File JSON cukup untuk skala satu kampus; riwayat dibatasi (log 500 baris, snapshot otomatis 100).
-- **Satu dokumen bersama.** Semua pengguna melihat dan mengedit data yang sama; belum ada peran atau izin per gedung.
-- **Tes otomatis terbatas.** Hanya mesin tata letak topologi yang punya uji properti (`scripts/check-topology.mts`). Selebihnya verifikasi dilakukan dengan `tsc -p tsconfig.app.json` dan `tsc -p tsconfig.node.json`, serta uji manual di browser. Catatan: `tsc --noEmit` di root tidak memeriksa kode aplikasi karena `tsconfig.json` hanya berisi references.
+- **Satu proses, satu instance.** Cukup untuk satu kampus.
+- **Status live bergantung jangkauan.** Mode server hanya benar bila server menjangkau IP perangkat. Untuk kampus, pasang probe di LAN. Status kabel hanya turunan dari status kedua ujungnya. SNMP/LLDP belum ada.
+- **SQLite, bukan server database.** Satu file, backup harian, tanpa layanan tambahan.
+- **Satu dokumen bersama.** Belum ada izin per gedung.
 - **Basemap dari jaringan.** Tile dan style OpenFreeMap diambil dari internet; bila gagal, dipakai fallback raster OSM.
 
 ## 12. Perintah umum
 
 ```bash
-npm run dev                                       # server pengembangan (di container: otomatis)
-npx tsc -p tsconfig.app.json --noEmit --incremental false   # cek tipe aplikasi
-npx tsc -p tsconfig.node.json --noEmit --incremental false  # cek tipe plugin server
-docker exec -w /app campus-netmap npm i <paket>   # tambah dependency
-docker logs --tail 50 campus-netmap               # log server
+npm run dev                         # pengembangan (Vite + plugin server)
+npm test                            # vitest (unit + integrasi server) + uji properti topologi
+npm run typecheck && npm run lint   # sama dengan CI (.github/workflows/ci.yml)
+docker build -t campus-netmap:beta .
+docker logs --tail 50 campus-netmap-beta
+
+# alat admin (di dalam container: docker exec -it campus-netmap-beta node server/cli.ts ...)
+node server/cli.ts export > peta.json          # cadangan isi peta
+node server/cli.ts import peta.json            # server harus mati; versi "Sebelum impor" disimpan
+echo 'sandi-baru' | node server/cli.ts user add nama editor "Nama Tampil"
+echo 'sandi-baru' | node server/cli.ts user passwd nama
+node server/cli.ts user list
+node server/cli.ts backup
 ```

@@ -8,6 +8,7 @@ import { linkMeta } from '../links'
 import { useMapStore } from '../store'
 import type { DeviceProps, DeviceType, LinkKind } from '../types'
 import { NODE_W, NODE_H, layoutTopology, type Layout, type Ring, type Route, type TEdge, type TNode } from '../topology/layout'
+import { KIND_NAME, classifyTopology, patternHealth, type Pattern, type PatternKind } from '../topology/classify'
 import { btn, check, cx, floating, input, seg, segBtn } from '../ui'
 
 const ln = 'h-[3px] w-4.5 rounded-sm align-[3px]!'
@@ -28,12 +29,24 @@ const KIND_LABEL: Record<LinkKind, string> = { utp: 'UTP', fiber: 'Fiber', wirel
 const RING_COLOR = '#7048e8'
 
 type Health = 'ok' | 'degraded' | 'split' | 'down'
+// Pola topologi: ikon & warna chip (lihat src/topology/classify.ts)
+const KIND_ICON: Record<PatternKind, string> = { ring: '⟳', mesh: '⧉', star: '✱', bus: '═', tree: '⋔', p2p: '↔' }
+const KIND_HINT: Record<PatternKind, string> = {
+  ring: 'Siklus: satu kabel putus, jalur lain masih ada',
+  mesh: 'Banyak jalur cadangan antar perangkat',
+  star: 'Satu hub dengan ≥ 3 cabang; hub mati = semua cabang putus',
+  bus: 'Rantai (daisy chain) ≥ 4 perangkat jaringan; satu titik putus memisah rantai',
+  tree: 'Star bertingkat (hierarki) tanpa jalur cadangan',
+  p2p: 'Dua perangkat yang hanya tersambung satu sama lain',
+}
+// Pola tanpa jalur cadangan (star, bus, tree, p2p): anggota DOWN = sebagian mati, bukan "redundansi hilang"
+const healthText = (kind: PatternKind, h: Health) => (h === 'degraded' && kind !== 'ring' && kind !== 'mesh' ? 'Sebagian DOWN' : h === 'split' && kind !== 'ring' && kind !== 'mesh' ? 'Terputus' : HEALTH_TEXT[h])
 const HEALTH_TEXT: Record<Health, string> = { ok: 'Normal', degraded: 'Redundansi hilang', split: 'Terpisah', down: 'Mati' }
 const HEALTH_COLOR: Record<Health, string> = { ok: '#2f9e44', degraded: '#f59f00', split: '#e03131', down: '#e03131' }
 
 interface DevData extends Record<string, unknown> {
   p: DeviceProps; down: boolean; where: string; apHidden: number; apDown: number; used: number
-  hl: 'path' | 'impact' | null; selected: boolean; ring: boolean
+  hl: 'path' | 'impact' | null; selected: boolean; ring: boolean; roles: string
 }
 interface FrameData extends Record<string, unknown> { label: string; sub: string }
 interface RingFrameData extends Record<string, unknown> { count: number; health: Health; detail: string }
@@ -49,7 +62,7 @@ const FocusCtx = createContext<Focus>({ nodes: null, edges: null })
 // ---- kartu perangkat
 const DeviceNode = memo(({ id, data }: NodeProps<Node<DevData>>) => {
   const f = useContext(FocusCtx)
-  const { p, down, where, apHidden, apDown, used, hl, selected, ring } = data
+  const { p, down, where, apHidden, apDown, used, hl, selected, ring, roles } = data
   const state = hl ? 'hl' : f.nodes ? (f.nodes.has(id) ? 'focus' : 'dim') : 'normal'
   return (
     <div className={cx('box-border cursor-pointer overflow-hidden rounded-lg border border-l-[5px] border-slate-300 bg-white px-2 py-1.5 text-[11px] leading-tight transition-[opacity,box-shadow] duration-150', state === 'dim' ? 'opacity-20' : '', selected ? 'shadow-[0_0_0_3px_#1a63f5]' : hl === 'impact' ? 'shadow-[0_0_0_3px_#e03131]' : hl ? 'shadow-[0_0_0_3px_#f59f00]' : state === 'focus' ? 'shadow-[0_0_0_2px_rgb(26_99_245/0.6)]' : 'shadow-sm hover:shadow-md')} style={{ borderLeftColor: ACCENT[p.type], width: NODE_W, height: NODE_H }} title={`${p.name}\n${p.ip || 'tanpa IP'}\n${where}`}>
@@ -58,7 +71,7 @@ const DeviceNode = memo(({ id, data }: NodeProps<Node<DevData>>) => {
       <div className="flex items-center gap-1.5">
         <span className={cx('size-2.5 flex-none rounded-full', down ? 'bg-red-600 shadow-[0_0_0_2px_rgb(224_49_49/0.2)]' : 'bg-emerald-600')} />
         <b className="min-w-0 flex-1 truncate text-[13px] font-semibold text-slate-900">{p.name}</b>
-        {ring && <span className="flex-none font-bold text-violet-600" title="Anggota ring">⟳</span>}
+        {(ring || roles) && <span className="flex-none font-bold text-violet-600" title={`Peran: ${roles || 'ring'}`}>{[ring ? '⟳' : '', ...roles.split(', ').filter((r) => r && r !== 'ring').map((r) => KIND_ICON[r as PatternKind] ?? '')].join('')}</span>}
         <span className="flex-none rounded-full px-1.5 py-px text-[9px] font-semibold text-white" style={{ background: ACCENT[p.type] }}>{TYPE_LABEL[p.type]}</span>
       </div>
       <div className="truncate text-slate-500">{p.ip || 'tanpa IP'}</div>
@@ -145,10 +158,10 @@ const save = (k: string, v: string) => { try { localStorage.setItem(k, v) } catc
 
 interface CanvasProps {
   layout: Layout; devices: DeviceProps[]; data: Data; allLabels: boolean; showAp: boolean; query: string
-  ringHealth: Map<string, { health: Health; detail: string }>; ringHot: string | null
+  ringHealth: Map<string, { health: Health; detail: string }>; hot: Pick<Pattern, 'members' | 'edges'> | null; roles: Map<string, string>
 }
 
-function Canvas({ layout, devices, data, allLabels, showAp, query, ringHealth, ringHot }: CanvasProps) {
+function Canvas({ layout, devices, data, allLabels, showAp, query, ringHealth, hot, roles }: CanvasProps) {
   const live = useLiveDevices()
   const hl = useAnalysis((s) => s.hl)
   const { select, setView, selectedId } = useMapStore()
@@ -197,11 +210,11 @@ function Canvas({ layout, devices, data, allLabels, showAp, query, ringHealth, r
       const lit = hl?.devices.includes(p.id)
       out.push({
         id: p.id, type: 'device', position: { x: b.x, y: b.y }, draggable: false, zIndex: 1,
-        data: { p, down: effStatus(p, live) === 'down', where: where(p), apHidden: apHidden.get(p.id)?.n ?? 0, apDown: apHidden.get(p.id)?.down ?? 0, used: usedPorts.get(p.id) ?? 0, hl: lit ? hl!.kind : null, selected: p.id === selectedId, ring: ringNode.has(p.id) } satisfies DevData,
+        data: { p, down: effStatus(p, live) === 'down', where: where(p), apHidden: apHidden.get(p.id)?.n ?? 0, apDown: apHidden.get(p.id)?.down ?? 0, used: usedPorts.get(p.id) ?? 0, hl: lit ? hl!.kind : null, selected: p.id === selectedId, ring: ringNode.has(p.id), roles: roles.get(p.id) ?? '' } satisfies DevData,
       })
     }
     return out
-  }, [layout, devices, live, hl, apHidden, usedPorts, selectedId, ringNode, ringHealth, bName, where])
+  }, [layout, devices, live, hl, apHidden, usedPorts, selectedId, ringNode, ringHealth, bName, where, roles])
 
   const edges: Edge[] = useMemo(() => {
     const route = new Map<string, Route>(layout.edges.map((r) => [r.id, r]))
@@ -222,7 +235,7 @@ function Canvas({ layout, devices, data, allLabels, showAp, query, ringHealth, r
     })
   }, [layout, links, data.devices, live, hl, allLabels, ringEdge])
 
-  // ---- sorotan: hover (dengan jeda niat) > ring terpilih > pencarian
+  // ---- sorotan: hover (dengan jeda niat) > pola terpilih > pencarian
   const [hover, setHover] = useState<{ kind: 'node' | 'edge'; id: string } | null>(null)
   const enterT = useRef<ReturnType<typeof setTimeout>>(undefined)
   const leaveT = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -241,20 +254,21 @@ function Canvas({ layout, devices, data, allLabels, showAp, query, ringHealth, r
       return { nodes: ns, edges: es }
     }
     if (hover?.kind === 'edge') { const l = links.find((x) => x.id === hover.id); return l ? { nodes: new Set([l.a, l.b]), edges: new Set([l.id]) } : { nodes: null, edges: null } }
-    if (ringHot) { const r = layout.rings.find((x) => x.id === ringHot); if (r) return { nodes: new Set(r.members), edges: new Set(r.edges) } }
+    if (hot) return { nodes: new Set(hot.members), edges: new Set(hot.edges) }
     if (q) {
       const m = new Set(devices.filter((p) => `${p.name} ${p.ip} ${p.room} ${bName(p.building)}`.toLowerCase().includes(q)).map((p) => p.id))
       return { nodes: m, edges: new Set(links.filter((l) => m.has(l.a) && m.has(l.b)).map((l) => l.id)) }
     }
     return { nodes: null, edges: null }
-  }, [hover, ringHot, q, links, layout, ringNode, devices, bName])
+  }, [hover, hot, q, links, ringNode, devices, bName])
 
-  // fokus ke ring terpilih dari toolbar
+  // fokus ke pola terpilih dari toolbar (anggota yang tersembunyi, mis. AP, dilewati)
   useEffect(() => {
-    if (!ready) return
-    const ids2 = ringHot ? layout.rings.find((r) => r.id === ringHot)?.members : undefined
-    if (ids2?.length) rf.fitView({ nodes: ids2.map((id) => ({ id })), padding: 0.45, duration: 450, maxZoom: 1.3 })
-  }, [ringHot, ready, rf, layout])
+    if (!ready || !hot) return
+    const shown = new Set(devices.map((p) => p.id))
+    const ids2 = hot.members.filter((m) => shown.has(m))
+    if (ids2.length) rf.fitView({ nodes: ids2.map((id) => ({ id })), padding: 0.45, duration: 450, maxZoom: 1.3 })
+  }, [hot, ready, rf, devices])
 
   const goMap = (id: string) => { const p = data.devices.features.find((f) => f.properties.id === id)?.properties; if (p) { select(p.id, p.level, p.building); setView('peta') } }
 
@@ -283,7 +297,7 @@ function Inner({ data }: { data: Data }) {
   const [grouped, setGrouped] = useState(store('netmap-topo-group', '1') === '1')
   const [allLabels, setAllLabels] = useState(false)
   const [query, setQuery] = useState('')
-  const [ringHot, setRingHot] = useState<string | null>(null)
+  const [hotSel, setHotSel] = useState<{ kind: PatternKind; idx: number } | null>(null) // idx -1 = semua pola jenis itu
 
   const { buildings } = data
   const bName = (id: string) => buildings.find((b) => b.id === id)?.name ?? id
@@ -318,9 +332,40 @@ function Inner({ data }: { data: Data }) {
     return out
   }, [layout, devices, live])
 
+  // pola topologi dari graf LENGKAP (termasuk AP yang disembunyikan): sifat jaringan, bukan tampilan
+  const fullKey = useMemo(() => JSON.stringify([data.devices.features.map((f) => [f.properties.id, f.properties.type]), data.links.map((l) => [l.id, l.a, l.b])]), [data.devices, data.links])
+  const cls = useMemo(() => {
+    const ids = new Set(data.devices.features.map((f) => f.properties.id))
+    return classifyTopology(data.devices.features.map((f) => ({ id: f.properties.id, name: f.properties.name, tier: TIER[f.properties.type] })), data.links.filter((l) => ids.has(l.a) && ids.has(l.b)).map((l) => ({ id: l.id, a: l.a, b: l.b })))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fullKey])
+  const byKind = useMemo(() => cls.kinds.map((k) => ({ kind: k, list: cls.patterns.filter((p) => p.kind === k) })), [cls])
+  const patHealth = useMemo(() => {
+    const st = new Map(data.devices.features.map((f) => [f.properties.id, f.properties]))
+    const te = data.links.map((l) => ({ id: l.id, a: l.a, b: l.b }))
+    return new Map(cls.patterns.map((p) => [p.id, patternHealth(p, te, (id) => { const d = st.get(id); return !!d && effStatus(d, live) === 'up' })]))
+  }, [cls, data.devices, data.links, live])
+  // peran per perangkat untuk penanda di kartu: hub star, anggota ring/mesh/bus
+  const roles = useMemo(() => {
+    const m = new Map<string, string[]>()
+    for (const p of cls.patterns) for (const id of p.kind === 'star' ? [p.hub!] : p.kind === 'tree' || p.kind === 'p2p' ? [] : p.members) m.set(id, [...(m.get(id) ?? []), p.kind])
+    return new Map([...m].map(([id, ks]) => [id, [...new Set(ks)].join(', ')]))
+  }, [cls])
+  const hot = useMemo(() => {
+    if (!hotSel) return null
+    const list = cls.patterns.filter((p) => p.kind === hotSel.kind)
+    const pick = hotSel.idx < 0 ? list : list.slice(hotSel.idx, hotSel.idx + 1)
+    return pick.length ? { members: pick.flatMap((p) => p.members), edges: pick.flatMap((p) => p.edges) } : null
+  }, [hotSel, cls])
+  const WORST = ['ok', 'degraded', 'split', 'down'] as const
+  const worst = (list: Pattern[]) => list.map((p) => patHealth.get(p.id)?.health ?? 'ok').reduce((a, b) => (WORST.indexOf(b) > WORST.indexOf(a) ? b : a), 'ok' as Health)
+  // klik chip: semua pola jenis itu → tiap pola satu per satu → mati
+  const clickKind = (kind: PatternKind, n: number) => setHotSel((cur) => (!cur || cur.kind !== kind ? { kind, idx: n > 1 ? -1 : 0 } : cur.idx + 1 < n ? { kind, idx: cur.idx + 1 } : null))
+  const nameOf = (id: string) => data.devices.features.find((f) => f.properties.id === id)?.properties.name ?? id
+  const describe = (p: Pattern) => p.kind === 'star' ? `hub ${nameOf(p.hub!)} · ${p.members.length - 1} cabang` : p.kind === 'ring' ? `${p.members.map(nameOf).join(' → ')} → ${nameOf(p.members[0])}` : p.kind === 'bus' ? p.members.map(nameOf).join(' — ') : p.kind === 'mesh' ? `${p.full ? 'full' : 'partial'} mesh · ${p.members.map(nameOf).join(', ')}` : `${p.members.length} perangkat · ${p.members.slice(0, 6).map(nameOf).join(', ')}${p.members.length > 6 ? ', …' : ''}`
+
   // kunci kanvas: berganti = kanvas baru (disembunyikan sampai fit selesai, lalu memudar masuk)
   const canvasKey = `${dir}|${grouped}|${showAp}`
-  useEffect(() => { setRingHot(null) }, [canvasKey])
 
   const q = query.trim().toLowerCase()
   const matches = useMemo(() => (q ? devices.filter((p) => `${p.name} ${p.ip} ${p.room} ${bName(p.building)}`.toLowerCase().includes(q)).map((p) => p.id) : []), [q, devices]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -341,22 +386,22 @@ function Inner({ data }: { data: Data }) {
         <label className="flex cursor-pointer items-center gap-1.5"><input type="checkbox" className={check} checked={showAp} onChange={(e) => setShowAp(e.target.checked)} /> Tampilkan AP</label>
         <label className="flex cursor-pointer items-center gap-1.5"><input type="checkbox" className={check} checked={allLabels} onChange={(e) => setAllLabels(e.target.checked)} /> Label kabel</label>
         <button className={btn('default', 'sm')} onClick={() => rf.fitView({ padding: 0.12, duration: 400, maxZoom: 1.2 })} title="Pas ke layar">⤢</button>
-        {layout.rings.length > 0 && (
-          <div className="flex items-center gap-1.5" role="group" aria-label="Ring">
-            {layout.rings.map((r, i) => {
-              const h = ringHealth.get(r.id) ?? { health: 'ok' as Health, detail: '' }
-              const names = r.members.map((m) => devices.find((p) => p.id === m)?.name ?? m)
+        {cls.patterns.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Pola topologi">
+            <span className="font-semibold text-slate-800" title={`Dideteksi otomatis dari semua perangkat dan kabel (termasuk AP).${cls.isolated.length ? `\n${cls.isolated.length} perangkat belum tersambung.` : ''}`}>Topologi: {cls.overall}</span>
+            {byKind.map(({ kind, list }) => {
+              const h = worst(list), on = hotSel?.kind === kind
+              const tip = [`${KIND_NAME[kind]}: ${KIND_HINT[kind]}`, ...list.map((p, i) => { const ph = patHealth.get(p.id); return `${i + 1}. ${describe(p)} · ${healthText(kind, ph?.health ?? 'ok')}${ph?.detail ? ` (${ph.detail})` : ''}` }), list.length > 1 ? 'Klik: semua → satu per satu → selesai' : 'Klik untuk menyorot']
               return (
-                <button key={r.id} className={cx('inline-flex cursor-pointer items-center gap-1.5 rounded-full border-[1.5px] px-2.5 py-0.5 text-xs font-semibold text-violet-800', ringHot === r.id ? 'bg-violet-50 shadow-[0_0_0_2px_#b197fc]' : 'bg-white hover:bg-violet-50')} style={{ borderColor: HEALTH_COLOR[h.health] }} onClick={() => setRingHot(ringHot === r.id ? null : r.id)}
-                  title={`Ring ${i + 1}: ${names.join(' → ')} → ${names[0]}\n${HEALTH_TEXT[h.health]}${h.detail ? ` · ${h.detail}` : ''}\nKlik untuk menyorot dan memperbesar`}>
-                  ⟳ Ring {i + 1} <small className="text-violet-500">{r.members.length}</small> <i className="inline-block size-2.5 rounded-full" style={{ background: HEALTH_COLOR[h.health] }} />
+                <button key={kind} className={cx('inline-flex cursor-pointer items-center gap-1.5 rounded-full border-[1.5px] px-2.5 py-0.5 text-xs font-semibold text-violet-800', on ? 'bg-violet-50 shadow-[0_0_0_2px_#b197fc]' : 'bg-white hover:bg-violet-50')} style={{ borderColor: HEALTH_COLOR[h] }} onClick={() => clickKind(kind, list.length)} title={tip.join('\n')}>
+                  {KIND_ICON[kind]} {KIND_NAME[kind]} <small className="text-violet-500">{on && hotSel.idx >= 0 ? `${hotSel.idx + 1}/${list.length}` : list.length}</small> <i className="inline-block size-2.5 rounded-full" style={{ background: HEALTH_COLOR[h] }} />
                 </button>
               )
             })}
           </div>
         )}
       </div>
-      <Canvas key={canvasKey} layout={layout} devices={devices} data={data} allLabels={allLabels} showAp={showAp} query={query} ringHealth={ringHealth} ringHot={ringHot} />
+      <Canvas key={canvasKey} layout={layout} devices={devices} data={data} allLabels={allLabels} showAp={showAp} query={query} ringHealth={ringHealth} hot={hot} roles={roles} />
       <div className={cx(floating, 'absolute bottom-3 left-21 z-6 flex flex-wrap items-center gap-2.5 px-3 py-1.5 text-xs text-slate-600 [&_i]:mr-1 [&_i]:inline-block [&_i]:align-[-2px]')}>
         {(Object.keys(ACCENT) as DeviceType[]).map((t) => <span key={t}><i className="size-3 rounded-sm border border-slate-400" style={{ background: ACCENT[t] }} />{TYPE_LABEL[t]}</span>)}
         <span><i className={ln} style={{ background: KIND_COLOR.utp }} />UTP</span><span><i className={ln} style={{ background: KIND_COLOR.fiber }} />Fiber</span><span><i className={cx(ln, 'bg-[repeating-linear-gradient(90deg,#1c7ed6_0_6px,transparent_6px_10px)]')} />Wireless</span><span><i className={ln} style={{ background: '#e03131' }} />Ujung DOWN</span>

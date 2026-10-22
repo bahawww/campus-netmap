@@ -8,8 +8,9 @@ export interface StatusEvent { t: number; id: string; name: string; status: 'up'
 const saved = (() => { try { return localStorage.getItem('netmap-live') !== '0' } catch { return true } })()
 // devices = data lengkap tiap poll (RTT berubah terus); stable = referensi yang hanya berganti bila status/waktu-mulai berubah, supaya
 // tampilan berat (peta, topologi) tidak dirender ulang tiap 10 detik tanpa alasan.
-export const useLive = create<{ devices: Record<string, LiveState>; stable: Record<string, LiveState>; events: StatusEvent[]; ok: boolean; enabled: boolean; setEnabled: (on: boolean) => void }>((set) => ({
-  devices: {}, stable: {}, events: [], ok: false, enabled: saved,
+// source: 'probe' = status dari probe di LAN kampus, 'server' = ping dari server. stale = probe tidak melapor (status tidak diketahui).
+export const useLive = create<{ devices: Record<string, LiveState>; stable: Record<string, LiveState>; events: StatusEvent[]; ok: boolean; enabled: boolean; source: 'probe' | 'server'; probeSeen?: number; stale: boolean; setEnabled: (on: boolean) => void }>((set) => ({
+  devices: {}, stable: {}, events: [], ok: false, enabled: saved, source: 'server', stale: false,
   setEnabled: (enabled) => { set({ enabled }); try { localStorage.setItem('netmap-live', enabled ? '1' : '0') } catch { /* abaikan */ } },
 }))
 const NONE: Record<string, LiveState> = {}
@@ -32,9 +33,9 @@ export function startLive() {
     try {
       const r = await fetch('/api/status')
       if (!r.ok) throw new Error(String(r.status))
-      const j = (await r.json()) as { devices: Record<string, LiveState>; events: StatusEvent[] }
+      const j = (await r.json()) as { devices: Record<string, LiveState>; events: StatusEvent[]; source?: 'probe' | 'server'; probeSeen?: number; stale?: boolean }
       const prev = useLive.getState()
-      useLive.setState({ devices: j.devices, stable: sameStatus(prev.stable, j.devices) ? prev.stable : j.devices, events: sameEvents(prev.events, j.events) ? prev.events : j.events, ok: prev.ok ? prev.ok : true })
+      useLive.setState({ devices: j.devices, stable: sameStatus(prev.stable, j.devices) ? prev.stable : j.devices, events: sameEvents(prev.events, j.events) ? prev.events : j.events, ok: prev.ok ? prev.ok : true, source: j.source ?? 'server', probeSeen: j.probeSeen || undefined, stale: !!j.stale })
     } catch { useLive.setState({ ok: false }) }
   }
   poll()
@@ -48,6 +49,10 @@ export const fmtAgo = (t: number) => {
   const s = Math.max(0, Math.round((Date.now() - t) / 1000))
   return s < 60 ? `${s} dtk` : s < 3600 ? `${Math.round(s / 60)} mnt` : s < 86400 ? `${Math.round(s / 3600)} jam` : `${Math.round(s / 86400)} hari`
 }
+
+// Riwayat per jam satu perangkat (uptime & RTT), dari agregat di server
+export interface HourStat { t: number; n: number; up: number; avg: number | null; min: number | null; max: number | null }
+export const history = async (id: string, hours = 168) => (await fetch(`/api/history/${encodeURIComponent(id)}?hours=${hours}`)).json() as Promise<HourStat[]>
 
 // Versi data (snapshot di server)
 export interface VersionInfo { id: string; t: number; label: string; auto: boolean; counts: Record<string, number> }

@@ -1,12 +1,24 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { Data } from '../dataStore'
 import { buildGraph, impactOf, shortestPath, useAnalysis } from '../analysis'
 import { coverageCached } from '../coverage'
-import { effStatus, fmtAgo, useLive, useLiveFull } from '../live'
+import { effStatus, fmtAgo, history, useLive, useLiveFull, type HourStat } from '../live'
 import { linkMeta } from '../links'
-import { exportPdf, exportXlsx } from '../report'
+import { exportLabels, exportPdf, exportXlsx } from '../report'
 import { useMapStore } from '../store'
 import { btn, check, chk, cx, hint, label, list as listCls, range, section, select as selectCls, stDown, stUp, sub, summary } from '../ui'
+
+// Uptime & RTT perangkat terpilih: 24 jam dan 7 hari terakhir (agregat per jam dari server)
+function DeviceHistory({ id, name }: { id: string; name: string }) {
+  const [res, setRes] = useState<{ id: string; rows: HourStat[] } | null>(null)
+  useEffect(() => { let on = true; history(id).then((rows) => { if (on) setRes({ id, rows }) }, () => { if (on) setRes({ id, rows: [] }) }); return () => { on = false } }, [id])
+  const rows = res?.id === id ? res.rows : null
+  if (!rows) return null
+  const since = (h: number) => rows.filter((r) => r.t > Date.now() - h * 3_600_000)
+  const pct = (rs: HourStat[]) => { const n = rs.reduce((s, r) => s + r.n, 0); return n ? `${((100 * rs.reduce((s, r) => s + r.up, 0)) / n).toFixed(1)}%` : '–' }
+  const avg = (rs: HourStat[]) => { const v = rs.filter((r) => r.avg !== null); return v.length ? `${(v.reduce((s, r) => s + r.avg!, 0) / v.length).toFixed(1)} ms` : '–' }
+  return <p className={cx(hint, 'my-1.5')}><b className="text-slate-700">{name}</b>: uptime 24 jam {pct(since(24))} · 7 hari {pct(rows)} · RTT rata-rata {avg(since(24))}</p>
+}
 
 // Bagian bawah panel kiri (mode lihat): status live, analisis jalur & dampak, coverage WiFi, laporan
 export default function Insights({ data }: { data: Data }) {
@@ -16,8 +28,9 @@ export default function Insights({ data }: { data: Data }) {
   const setEnabled = useLive((s) => s.setEnabled)
   const events = useLive((s) => s.events)
   const ok = useLive((s) => s.ok)
+  const { source, stale, probeSeen } = useLive()
   const { hl, set: setHl } = useAnalysis()
-  const { buildingId, level, showCoverage, wallDb, setCoverage, setWallDb, select } = useMapStore()
+  const { buildingId, level, showCoverage, wallDb, setCoverage, setWallDb, select, selectedId } = useMapStore()
   const [a, setA] = useState(''), [b, setB] = useState(''), [imp, setImp] = useState('')
   const [busy, setBusy] = useState('')
   const g = useMemo(() => buildGraph(devices, links), [devices, links])
@@ -58,7 +71,9 @@ export default function Insights({ data }: { data: Data }) {
       <details className={section}>
         <summary className={summary}>Status live {ok ? '' : '(server tidak merespons)'}</summary>
         <label className={chk}><input type="checkbox" className={check} checked={enabled} onChange={(e) => setEnabled(e.target.checked)} /> Pakai status hasil ping</label>
-        <p className={cx(hint, 'my-1.5')}>{up}/{list.length} UP{!enabled ? ' · status ping dimatikan (memakai status manual)' : monitored ? ` · ${monitored} dipantau ping tiap 15 dtk` : ' · belum ada perangkat dengan IP valid'}</p>
+        {enabled && stale && <p className="my-1.5 rounded-md bg-amber-50 px-2 py-1.5 text-xs text-amber-800">Probe kampus tidak melapor{probeSeen ? ` sejak ${fmtAgo(probeSeen)} lalu` : ''}. Status live tidak diketahui; yang tampil adalah status manual.</p>}
+        <p className={cx(hint, 'my-1.5')}>{up}/{list.length} UP{!enabled ? ' · status ping dimatikan (memakai status manual)' : monitored ? ` · ${monitored} dipantau ${source === 'probe' ? 'probe kampus' : 'ping server'} tiap 15 dtk` : stale ? '' : ' · belum ada perangkat dengan IP valid'}</p>
+        {enabled && selectedId && <DeviceHistory id={selectedId} name={name(selectedId)} />}
         <ul className={cx(listCls, 'mt-1 divide-y divide-slate-100')}>
           {events.length === 0 && <li className={cx(sub, 'py-1.5')}>Belum ada perubahan status.</li>}
           {[...events].reverse().slice(0, 8).map((e, i) => (
@@ -116,6 +131,7 @@ export default function Insights({ data }: { data: Data }) {
         <div className="my-2 flex flex-wrap gap-1.5">
           <button className={btn()} disabled={!!busy} onClick={() => run('pdf', () => exportPdf(data, buildingId ? { building: buildingId } : undefined))}>{busy === 'pdf' ? '…' : `PDF ${buildingId ? 'gedung ini' : 'semua gedung'}`}</button>
           <button className={btn()} disabled={!!busy} onClick={() => run('xlsx', () => exportXlsx(data))}>{busy === 'xlsx' ? '…' : 'Excel inventaris'}</button>
+          <button className={btn()} disabled={!!busy} title="Label tempel dengan QR: dipindai membuka peta di perangkat itu" onClick={() => run('qr', () => exportLabels(data, location.origin, buildingId ? { building: buildingId } : undefined))}>{busy === 'qr' ? '…' : `Label QR ${buildingId ? 'gedung ini' : 'semua'}`}</button>
         </div>
         <p className={cx(hint, 'my-1.5')}>PDF: denah per lantai + tabel perangkat dan kabel. Excel: sheet Perangkat dan Kabel.</p>
       </details>

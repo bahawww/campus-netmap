@@ -51,17 +51,19 @@ export function usePeerList(): Pick<Peer, 'id' | 'user'>[] {
   const key = usePeers((s) => s.peers.map((p) => `${p.id}\t${p.user.name}\t${p.user.color}`).join('\n'))
   return useMemo(() => (key ? key.split('\n').map((l) => { const [id, name, color] = l.split('\t'); return { id: Number(id), user: { name, color } } }) : []), [key])
 }
-const saved = (() => { try { return localStorage.getItem('netmap-name') } catch { return null } })()
-export const me = { name: saved || `Tamu-${ydoc.clientID % 1000}`, color: COLORS[ydoc.clientID % COLORS.length] }
-export const useMe = create<{ name: string }>(() => ({ name: me.name }))
+// Nama dan peran dari sesi login (server juga memaksa nama ini di log riwayat). viewer tidak bisa mengedit.
+export type Role = 'viewer' | 'editor' | 'admin'
+export const me = { name: '…', color: COLORS[ydoc.clientID % COLORS.length] }
+export const useMe = create<{ name: string; username: string; role: Role | null }>(() => ({ name: me.name, username: '', role: null }))
+export const canEdit = (role: Role | null) => role === 'editor' || role === 'admin'
 logArr.observe(() => useLog.setState({ log: logArr.toArray().slice(-300).reverse() }))
-export function setMyName(name: string) {
-  me.name = name.trim() || me.name
-  useMe.setState({ name: me.name })
-  provider.awareness.setLocalStateField('user', { ...me })
-  try { localStorage.setItem('netmap-name', me.name) } catch { /* abaikan */ }
-}
 provider.awareness.setLocalStateField('user', { ...me })
+fetch('/api/me').then((r) => (r.ok ? r.json() : null)).then((u: { name: string; username: string; role: Role } | null) => {
+  if (!u) return
+  me.name = u.name
+  useMe.setState({ name: u.name, username: u.username, role: u.role })
+  provider.awareness.setLocalStateField('user', { ...me })
+}).catch(() => undefined)
 provider.awareness.on('change', ({ added, updated, removed }: { added: number[]; updated: number[]; removed: number[] }) => {
   // perubahan presence diri sendiri (kursor tiap 80 ms) tidak mengubah daftar orang lain: jangan picu render ulang
   if ([...added, ...updated, ...removed].every((id) => id === ydoc.clientID)) return
