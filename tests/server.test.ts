@@ -127,6 +127,13 @@ describe('server mandiri', () => {
     expect(st.devices[t.targets[1].id].status).toBe('up')
     const h = await (await fetch(`${BASE}/api/history/${encodeURIComponent(t.targets[1].id)}`, { headers: cookieOf(viewer) })).json() as { up: number; avg: number }[]
     expect(h.at(-1)).toMatchObject({ up: 1, avg: 1.5 })
+    const n = await (await fetch(`${BASE}/api/nms`, { headers: cookieOf(viewer) })).json() as { hours: { n: number; up: number }[]; devices: Record<string, { up24: number; rtt24: number; series: unknown[] }> }
+    expect(n.hours).toHaveLength(24)
+    expect(n.hours.at(-1)!.n).toBe(results.length)
+    expect(n.hours.at(-1)!.up).toBe(results.length - 1)
+    expect(n.devices[t.targets[1].id]).toMatchObject({ up24: 1, rtt24: 1.5 })
+    expect(n.devices[t.targets[0].id].up24).toBe(0)
+    expect((await fetch(`${BASE}/api/nms`)).status).toBe(401)
   })
 
   it('login gagal berulang dibatasi', async () => {

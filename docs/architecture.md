@@ -76,6 +76,9 @@ Variabel lingkungan:
 | `NETMAP_USER`, `NETMAP_PASS` | Admin pertama, hanya dipakai saat tabel pengguna kosong |
 | `NETMAP_PROBE_TOKEN` | Token probe (≥ 16 karakter). Diisi = mode probe |
 | `NETMAP_TELEGRAM_TOKEN`, `NETMAP_TELEGRAM_CHAT` | Notifikasi UP/DOWN (opsional) |
+| `NETMAP_LIBRENMS_URL`, `NETMAP_LIBRENMS_TOKEN` | Sumber status dari LibreNMS (API v0). Diisi = mode LibreNMS, mengalahkan probe dan ping |
+| `NETMAP_LIBRENMS_PUBLIC_URL` | Alamat LibreNMS untuk tautan di browser (bawaan = `NETMAP_LIBRENMS_URL`) |
+| `NETMAP_LIBRENMS_INTERVAL` | Detik antar pengambilan data LibreNMS (bawaan 60) |
 
 Isi folder data: `netmap.db` (+ `-wal`, `-shm`), `plans/` (gambar denah), `backup/netmap-YYYYMMDD.db` (harian, 14 terakhir). File lama `versions/*.json` dan `status.json` diimpor sekali ke database lalu dibiarkan.
 
@@ -179,10 +182,14 @@ Gerbang login untuk semua halaman, `/data/*`, `/api/*`, dan upgrade WebSocket `/
 WebSocket `/collab` ke `Y.Doc` `netmap`. Memeriksa `Origin == Host` dan sesi. Koneksi viewer read-only: pesan sync step 2 / update dari viewer dibuang sebelum sampai ke Yjs. Memuat dokumen dari database dan memasang validator.
 
 ### monitor (`server/monitor.ts`)
-Dua mode. **Mode probe** (`NETMAP_PROBE_TOKEN` diisi): `scripts/probe.mjs` di LAN kampus mengambil `GET /api/probe/targets` lalu mengirim hasil ping ke `POST /api/probe/report`. Bila probe tidak melapor lebih dari 60 detik, status live kosong dan klien menampilkan "status tidak diketahui" (bukan DOWN massal). **Mode server** (tanpa token): server ping sendiri tiap 15 detik. Keduanya: DOWN setelah 2 kegagalan berturut-turut, kejadian di `status_events` (5000 terakhir), agregat uptime/RTT per jam di `rtt_hourly` (30 hari, `GET /api/history/<id>`), notifikasi Telegram dikumpulkan per 30 detik.
+**Mode LibreNMS** (`NETMAP_LIBRENMS_URL` + `NETMAP_LIBRENMS_TOKEN`): tiap 60 detik `server/librenms.ts` mengambil `/api/v0/devices`, `/api/v0/alerts?state=1`, dan `/api/v0/ports` (kolom terbatas). Perangkat peta dicocokkan ke LibreNMS lewat kolom `librenms` di perangkat (hostname atau device_id), lalu IP, lalu nama (sysName/hostname); tiap perangkat LibreNMS dipakai sekali. Status LibreNMS dipakai langsung (tanpa menunggu 2 kegagalan); perangkat yang tidak cocok atau disabled = tidak dipantau. API gagal lebih dari 3,5× interval = status tidak diketahui. `GET /api/librenms` memberi dashboard alert aktif, port (UP/total, port admin-up tapi oper-down, trafik), uptime, tautan per perangkat, dan daftar yang tidak cocok. Hanya field yang aman yang diteruskan: respons LibreNMS untuk token admin bisa memuat community/kata sandi SNMP, dan token tidak pernah dikirim ke browser.
+
+Tanpa LibreNMS, dua mode lain. **Mode probe** (`NETMAP_PROBE_TOKEN` diisi): `scripts/probe.mjs` di LAN kampus mengambil `GET /api/probe/targets` lalu mengirim hasil ping ke `POST /api/probe/report`. Bila probe tidak melapor lebih dari 60 detik, status live kosong dan klien menampilkan "status tidak diketahui" (bukan DOWN massal). **Mode server** (tanpa token): server ping sendiri tiap 15 detik. Keduanya: DOWN setelah 2 kegagalan berturut-turut, kejadian di `status_events` (5000 terakhir), agregat uptime/RTT per jam di `rtt_hourly` (30 hari, `GET /api/history/<id>`), notifikasi Telegram dikumpulkan per 30 detik.
 
 ### versions (`server/versions.ts`)
 Snapshot otomatis (paling sering 1 per 5 menit saat ada perubahan, maks 100) dan manual di tabel `versions` (JSON gzip). `POST /api/versions/restore` (admin) menyimpan kondisi sekarang lebih dulu, lalu mengganti isi `Y.Map` dalam satu transaksi sehingga semua editor online ikut berubah.
+
+GET `/api/nms` (semua pengguna login): satu query ke `rtt_hourly` 7 hari terakhir → per perangkat `up24`, `up7`, `rtt24`, deret per jam 24 jam; plus availability total per jam (24 titik).
 
 ### plans, backup
 `plans.ts`: gambar denah PNG/JPEG di `<data>/plans/`, unggah hanya editor. `backup.ts`: satu salinan `VACUUM INTO` per hari.
@@ -212,6 +219,7 @@ Snapshot otomatis (paling sering 1 per 5 menit saat ada perubahan, maks 100) dan
 | `PortGrid` | Kotak port per perangkat; bisa diedit di mode edit. |
 | `Topology` | Menggambar diagram dari hasil `topology/layout.ts`: kartu perangkat, bingkai gedung dan ring, kabel ortogonal, hover/cari, arah, pengelompokan, lencana kesehatan ring. Anti-kedip: kanvas tersembunyi sampai fit selesai; hover/pencarian lewat konteks (array node/edge tidak berubah) dengan jeda niat 70/160 ms; status ping memakai referensi stabil `useLive.stable` (dimuat malas lewat `React.lazy`). |
 | `FloorSwitcher` | Tombol lantai. |
+| `Monitoring` | Tab dashboard monitoring (NMS), dimuat lazy: KPI (perangkat, UP, alarm, availability & RTT 24 jam), alarm aktif diurutkan menurut dampak (`impactOf`), availability per jam, ringkasan per gedung, kesehatan pola topologi (`classify.ts`), tabel perangkat dengan sparkline RTT & uptime 24 jam/7 hari, log kejadian. Data dari `/api/status` (10 dtk) dan `/api/nms` (30 dtk). Klik perangkat = buka di peta. |
 
 ### Aturan tampil peta
 - **Ringkasan** (tanpa gedung terpilih): semua gedung, isi lantai dasar saat zoom ≥ 17,5.

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { Data } from '../dataStore'
 import { buildGraph, impactOf, shortestPath, useAnalysis } from '../analysis'
 import { coverageCached } from '../coverage'
-import { effStatus, fmtAgo, history, useLive, useLiveFull, type HourStat } from '../live'
+import { SOURCE_NAME, effStatus, fmtAgo, history, useLive, useLiveFull, type HourStat } from '../live'
 import { linkMeta } from '../links'
 import { exportLabels, exportPdf, exportXlsx } from '../report'
 import { useMapStore } from '../store'
@@ -28,7 +28,7 @@ export default function Insights({ data }: { data: Data }) {
   const setEnabled = useLive((s) => s.setEnabled)
   const events = useLive((s) => s.events)
   const ok = useLive((s) => s.ok)
-  const { source, stale, probeSeen } = useLive()
+  const { source, stale, seen } = useLive()
   const { hl, set: setHl } = useAnalysis()
   const { buildingId, level, showCoverage, wallDb, setCoverage, setWallDb, select, selectedId } = useMapStore()
   const [a, setA] = useState(''), [b, setB] = useState(''), [imp, setImp] = useState('')
@@ -71,8 +71,8 @@ export default function Insights({ data }: { data: Data }) {
       <details className={section}>
         <summary className={summary}>Status live {ok ? '' : '(server tidak merespons)'}</summary>
         <label className={chk}><input type="checkbox" className={check} checked={enabled} onChange={(e) => setEnabled(e.target.checked)} /> Pakai status hasil ping</label>
-        {enabled && stale && <p className="my-1.5 rounded-md bg-amber-50 px-2 py-1.5 text-xs text-amber-800">Probe kampus tidak melapor{probeSeen ? ` sejak ${fmtAgo(probeSeen)} lalu` : ''}. Status live tidak diketahui; yang tampil adalah status manual.</p>}
-        <p className={cx(hint, 'my-1.5')}>{up}/{list.length} UP{!enabled ? ' · status ping dimatikan (memakai status manual)' : monitored ? ` · ${monitored} dipantau ${source === 'probe' ? 'probe kampus' : 'ping server'} tiap 15 dtk` : stale ? '' : ' · belum ada perangkat dengan IP valid'}</p>
+        {enabled && stale && <p className="my-1.5 rounded-md bg-amber-50 px-2 py-1.5 text-xs text-amber-800">{source === 'librenms' ? 'LibreNMS tidak bisa diakses' : 'Probe kampus tidak melapor'}{seen ? ` sejak ${fmtAgo(seen)} lalu` : ''}. Status live tidak diketahui; yang tampil adalah status manual.</p>}
+        <p className={cx(hint, 'my-1.5')}>{up}/{list.length} UP{!enabled ? ' · status ping dimatikan (memakai status manual)' : monitored ? ` · ${monitored} dipantau ${SOURCE_NAME[source]} tiap ${source === 'librenms' ? '60' : '15'} dtk` : stale ? '' : ' · belum ada perangkat dengan IP valid'}</p>
         {enabled && selectedId && <DeviceHistory id={selectedId} name={name(selectedId)} />}
         <ul className={cx(listCls, 'mt-1 divide-y divide-slate-100')}>
           {events.length === 0 && <li className={cx(sub, 'py-1.5')}>Belum ada perubahan status.</li>}
