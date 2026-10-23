@@ -287,26 +287,6 @@
   {
    "type": "Feature",
    "properties": {
-    "id": "AP-11",
-    "building": "gedung-a",
-    "level": 1,
-    "type": "ap",
-    "name": "AP 11",
-    "ip": "10.0.2.14",
-    "status": "up",
-    "room": "LTT.II.01 "
-   },
-   "geometry": {
-    "type": "Point",
-    "coordinates": [
-     110.4347609800007,
-     -7.053648243519746
-    ]
-   }
-  },
-  {
-   "type": "Feature",
-   "properties": {
     "id": "AP-12",
     "building": "gedung-a",
     "level": 1,
@@ -482,8 +462,8 @@
    "geometry": {
     "type": "Point",
     "coordinates": [
-     110.43450258028922,
-     -7.053880556600159
+     110.43450484319484,
+     -7.053930966702734
     ]
    }
   },
@@ -544,26 +524,6 @@
     "coordinates": [
      110.43449170377238,
      -7.053840396382651
-    ]
-   }
-  },
-  {
-   "type": "Feature",
-   "properties": {
-    "id": "SW-5",
-    "building": "gedung-a",
-    "level": 1,
-    "type": "switch",
-    "name": "Switch 5",
-    "ip": "10.0.2.13",
-    "status": "up",
-    "room": "LTT.II.01 "
-   },
-   "geometry": {
-    "type": "Point",
-    "coordinates": [
-     110.43468188181816,
-     -7.05367777061177
     ]
    }
   }

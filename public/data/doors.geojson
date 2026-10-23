@@ -1947,11 +1947,11 @@
     "coordinates": [
      [
       110.43499851081958,
-      -7.05237631713301
+      -7.052373343673075
      ],
      [
       110.43499851081958,
-      -7.0523681777874145
+      -7.05236584260781
      ]
     ]
    }
@@ -1970,11 +1970,11 @@
     "coordinates": [
      [
       110.43499851081958,
-      -7.052367956383222
+      -7.05236563856594
      ],
      [
       110.43499851081958,
-      -7.052359817037626
+      -7.052358137500675
      ]
     ]
    }
@@ -2016,11 +2016,11 @@
     "coordinates": [
      [
       110.43491189127106,
-      -7.052440947269901
+      -7.052433068366088
      ],
      [
       110.43491189127106,
-      -7.052449086615496
+      -7.052440582352584
      ]
     ]
    }
@@ -2039,11 +2039,11 @@
     "coordinates": [
      [
       110.43494364669172,
-      -7.052454703744528
+      -7.052445583275386
      ],
      [
       110.43495179312688,
-      -7.052454703744528
+      -7.052445583275386
      ]
     ]
    }
@@ -2061,12 +2061,12 @@
     "type": "LineString",
     "coordinates": [
      [
-      110.4349608169326,
-      -7.052454703744528
+      110.43496084407082,
+      -7.052445383275996
      ],
      [
-      110.43496896336777,
-      -7.052454703744528
+      110.43496903860361,
+      -7.052445383275996
      ]
     ]
    }
@@ -2085,11 +2085,11 @@
     "coordinates": [
      [
       110.43502631403733,
-      -7.052475211592565
+      -7.052460515237399
      ],
      [
       110.43503446047286,
-      -7.052475211592565
+      -7.052460515237399
      ]
     ]
    }
@@ -2108,11 +2108,11 @@
     "coordinates": [
      [
       110.43503191506984,
-      -7.052475211592565
+      -7.052460515237399
      ],
      [
       110.43504006150538,
-      -7.052475211592565
+      -7.052460515237399
      ]
     ]
    }
@@ -2130,12 +2130,12 @@
     "type": "LineString",
     "coordinates": [
      [
-      110.43507135567161,
-      -7.052475211592565
+      110.43507485332617,
+      -7.052460515237399
      ],
      [
-      110.43507950210714,
-      -7.052475211592565
+      110.43508447640119,
+      -7.052460515237399
      ]
     ]
    }
@@ -2153,12 +2153,12 @@
     "type": "LineString",
     "coordinates": [
      [
-      110.43507602319842,
-      -7.052475211592565
+      110.43508036689839,
+      -7.052460515237399
      ],
      [
-      110.43508416963395,
-      -7.052475211592565
+      110.43508998997338,
+      -7.052460515237399
      ]
     ]
    }
@@ -2176,12 +2176,12 @@
     "type": "LineString",
     "coordinates": [
      [
-      110.43513050308394,
-      -7.052467665335399
+      110.43511531462865,
+      -7.052442311545914
      ],
      [
-      110.43513050308394,
-      -7.0524595259898035
+      110.43511531462865,
+      -7.05242896275892
      ]
     ]
    }
@@ -2245,12 +2245,12 @@
     "type": "LineString",
     "coordinates": [
      [
-      110.43490088259347,
-      -7.052260430996
+      110.43491189127106,
+      -7.0522603737127305
      ],
      [
-      110.43490088259347,
-      -7.052268570341596
+      110.43491189127106,
+      -7.052268531797296
      ]
     ]
    }
@@ -2268,12 +2268,12 @@
     "type": "LineString",
     "coordinates": [
      [
-      110.43490088259347,
-      -7.052266846106164
+      110.43491189127106,
+      -7.052266803592209
      ],
      [
-      110.43490088259347,
-      -7.05227498545176
+      110.43491189127106,
+      -7.052274961676775
      ]
     ]
    }
@@ -2291,11 +2291,11 @@
     "type": "LineString",
     "coordinates": [
      [
-      110.43496054520372,
+      110.43496910787982,
       -7.052247585060471
      ],
      [
-      110.4349523987722,
+      110.43496203919398,
       -7.052247585060471
      ]
     ]
@@ -2314,11 +2314,11 @@
     "type": "LineString",
     "coordinates": [
      [
-      110.4349692953488,
+      110.43497565349155,
       -7.052247585060471
      ],
      [
-      110.43496114891727,
+      110.43496858480573,
       -7.052247585060471
      ]
     ]
@@ -2337,11 +2337,11 @@
     "type": "LineString",
     "coordinates": [
      [
-      110.43500353504496,
+      110.43499817013813,
       -7.052247585060471
      ],
      [
-      110.43499538861343,
+      110.4349900237066,
       -7.052247585060471
      ]
     ]
@@ -2360,11 +2360,11 @@
     "type": "LineString",
     "coordinates": [
      [
-      110.4350130460725,
+      110.43500604897267,
       -7.052247585060471
      ],
      [
-      110.43500489964097,
+      110.43499790254114,
       -7.052247585060471
      ]
     ]
@@ -2383,12 +2383,12 @@
     "type": "LineString",
     "coordinates": [
      [
-      110.43510695308316,
-      -7.052247154184718
+      110.43510303902124,
+      -7.052242701643166
      ],
      [
-      110.43510626874584,
-      -7.05223904360869
+      110.43510303902124,
+      -7.052234562297571
      ]
     ]
    }
@@ -2412,6 +2412,788 @@
      [
       110.43507384965659,
       -7.05223121591672
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "d-mv580pmvz5n",
+    "building": "r-mv54sqegoh97",
+    "level": 1,
+    "room": "r-mv57qxpravlf0",
+    "width": 0.9
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      110.43503441388248,
+      -7.052198447186484
+     ],
+     [
+      110.43504256031315,
+      -7.052198447186484
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "d-mv580qsmf4z",
+    "building": "r-mv54sqegoh97",
+    "level": 1,
+    "room": "r-mv57qxpravlf0",
+    "width": 0.9
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      110.43504236841915,
+      -7.052198447186484
+     ],
+     [
+      110.43505051484982,
+      -7.052198447186484
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "d-mv58185448n",
+    "building": "r-mv54sqegoh97",
+    "level": 1,
+    "room": "r-mv57fgw5q8dl0",
+    "width": 0.9
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      110.4350765548511,
+      -7.0522501478773165
+     ],
+     [
+      110.43506840841951,
+      -7.0522501478773165
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "d-mv581b9gqxq",
+    "building": "r-mv54sqegoh97",
+    "level": 1,
+    "room": "r-mv57fgw5q8dl0",
+    "width": 0.9
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      110.43508125563272,
+      -7.0522501478773165
+     ],
+     [
+      110.43507310920114,
+      -7.0522501478773165
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "d-mv581e0xcz0",
+    "building": "r-mv54sqegoh97",
+    "level": 1,
+    "room": "r-mv5751a8ww0j0",
+    "width": 0.9
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      110.4351165114972,
+      -7.0522501478773165
+     ],
+     [
+      110.43510836506562,
+      -7.0522501478773165
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "d-mv581oni2we",
+    "building": "r-mv54sqegoh97",
+    "level": 1,
+    "room": "r-mv5763ifr51p0",
+    "width": 0.9
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      110.43511804264637,
+      -7.05234016409652
+     ],
+     [
+      110.43511804264637,
+      -7.052332024750925
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "d-mv581qt3ju1",
+    "building": "r-mv54sqegoh97",
+    "level": 1,
+    "room": "r-mv5763ifr51p0",
+    "width": 0.9
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      110.43511804264637,
+      -7.052332656615718
+     ],
+     [
+      110.43511804264637,
+      -7.052324517270122
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "d-mv581yt9zu4",
+    "building": "r-mv54sqegoh97",
+    "level": 1,
+    "room": "r-mv579rxc5p6o0",
+    "width": 0.9
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      110.4350664349898,
+      -7.05242129836239
+     ],
+     [
+      110.4350745814244,
+      -7.05242129836239
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "d-mv58204xy5c",
+    "building": "r-mv54sqegoh97",
+    "level": 1,
+    "room": "r-mv579rxc5p6o0",
+    "width": 0.9
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      110.43507333927872,
+      -7.05242129836239
+     ],
+     [
+      110.43508148571331,
+      -7.05242129836239
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "d-mv5825qydbc",
+    "building": "r-mv54sqegoh97",
+    "level": 1,
+    "room": "r-mv57h93rl7hz0",
+    "width": 0.9
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      110.43503874487763,
+      -7.05242129836239
+     ],
+     [
+      110.43503059844303,
+      -7.05242129836239
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "d-mv5827fykz3",
+    "building": "r-mv54sqegoh97",
+    "level": 1,
+    "room": "r-mv57h93rl7hz0",
+    "width": 0.9
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      110.43504499161489,
+      -7.05242129836239
+     ],
+     [
+      110.43503684518029,
+      -7.05242129836239
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "d-mv582ajwgkk",
+    "building": "r-mv54sqegoh97",
+    "level": 1,
+    "room": "r-mv57omifh79y0",
+    "width": 0.9
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      110.43493784719922,
+      -7.052472999053222
+     ],
+     [
+      110.43494599363473,
+      -7.052472999053222
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "d-mv582fnwqa7",
+    "building": "r-mv54sqegoh97",
+    "level": 1,
+    "room": "r-mv578c3hutxj0",
+    "width": 0.9
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      110.43491104648288,
+      -7.052472999053222
+     ],
+     [
+      110.43491919291839,
+      -7.052472999053222
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "d-mv582m2mj9k",
+    "building": "r-mv54sqegoh97",
+    "level": 1,
+    "room": "r-mv57955l4vqx0",
+    "width": 0.9
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      110.43490821254417,
+      -7.052444706713629
+     ],
+     [
+      110.43490821254417,
+      -7.052452846059225
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "d-mv582xhe5f4",
+    "building": "r-mv54sqegoh97",
+    "level": 1,
+    "room": "r-mv57qxpravlf0",
+    "width": 0.9
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      110.43490821254417,
+      -7.052393042859094
+     ],
+     [
+      110.43490821254417,
+      -7.052384903513499
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "d-mv582z9rwsx",
+    "building": "r-mv54sqegoh97",
+    "level": 1,
+    "room": "r-mv57qxpravlf0",
+    "width": 0.9
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      110.4348919691729,
+      -7.052375090190708
+     ],
+     [
+      110.4348919691729,
+      -7.052366950845112
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "d-mv5833qhujg",
+    "building": "r-mv54sqegoh97",
+    "level": 1,
+    "room": "r-mv577ezmgaby0",
+    "width": 0.9
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      110.43490821254417,
+      -7.052316024609695
+     ],
+     [
+      110.43490821254417,
+      -7.052324163955291
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "d-mv5835f9dfd",
+    "building": "r-mv54sqegoh97",
+    "level": 1,
+    "room": "r-mv577ezmgaby0",
+    "width": 0.9
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      110.43490821254417,
+      -7.052322552854008
+     ],
+     [
+      110.43490821254417,
+      -7.052330692199604
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "d-mv583cgv1tn",
+    "building": "r-mv54sqegoh97",
+    "level": 1,
+    "room": "r-mv576rp159k20",
+    "width": 0.9
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      110.43490821254417,
+      -7.0522807720900715
+     ],
+     [
+      110.43490821254417,
+      -7.052288911435667
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "d-mv583de88t9",
+    "building": "r-mv54sqegoh97",
+    "level": 1,
+    "room": "r-mv576rp159k20",
+    "width": 0.9
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      110.43490821254417,
+      -7.0522755494941975
+     ],
+     [
+      110.43490821254417,
+      -7.052283688839793
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "d-mv583ngatvj",
+    "building": "r-mv54sqegoh97",
+    "level": 1,
+    "room": "r-mv576izogge20",
+    "width": 0.9
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      110.43502035837304,
+      -7.05224845333241
+     ],
+     [
+      110.43502035837304,
+      -7.052256592678006
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "d-mv583olvah3",
+    "building": "r-mv54sqegoh97",
+    "level": 1,
+    "room": "r-mv576izogge20",
+    "width": 0.9
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      110.43502035837304,
+      -7.052241272262464
+     ],
+     [
+      110.43502035837304,
+      -7.052249411608059
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "d-mv584it6gpo",
+    "building": "r-mv54sqegoh97",
+    "level": 1,
+    "room": "r-mv57omifh79y0",
+    "width": 0.9
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      110.43493057032103,
+      -7.052472999053222
+     ],
+     [
+      110.43493871675653,
+      -7.052472999053222
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "d-mv58bhl8ia1",
+    "building": "r-mv54sqegoh97",
+    "level": 2,
+    "room": "r-mv54zgtprd2i0",
+    "width": 0.9
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      110.43491189127106,
+      -7.052425970812791
+     ],
+     [
+      110.43491189127106,
+      -7.052434110158387
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "d-mv58nqflpe9",
+    "building": "r-mv54sqegoh97",
+    "level": 1,
+    "room": "r-mv58faqgwjez0",
+    "width": 0.9
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      110.4349304709668,
+      -7.05242129836239
+     ],
+     [
+      110.4349386174014,
+      -7.05242129836239
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "d-mv58nsokxoq",
+    "building": "r-mv54sqegoh97",
+    "level": 1,
+    "room": "r-mv58faqgwjez0",
+    "width": 0.9
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      110.4349375124124,
+      -7.05242129836239
+     ],
+     [
+      110.434945658847,
+      -7.05242129836239
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "d-mv5e9b8hu6u",
+    "building": "r-mv58ixcl6kuz",
+    "level": 0,
+    "room": "r-mv5e8wyg9zw20",
+    "width": 0.9
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      110.43367068199382,
+      -7.0514452047460745
+     ],
+     [
+      110.4336736823619,
+      -7.0514452047460745
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "d-mv5e9egxcys",
+    "building": "r-mv58ixcl6kuz",
+    "level": 0,
+    "room": "r-mv5e8wyg9zw20",
+    "width": 0.9
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      110.4336740667004,
+      -7.0514452047460745
+     ],
+     [
+      110.43367706706846,
+      -7.0514452047460745
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "d-mv5eb78t7a6",
+    "building": "r-mv58ixcl6kuz",
+    "level": 0,
+    "room": "r-mv5eb0p9vwuo0",
+    "width": 0.9
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      110.43366873582022,
+      -7.05152965436804
+     ],
+     [
+      110.43366058940126,
+      -7.05152965436804
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "d-mv5eb8ixt6m",
+    "building": "r-mv58ixcl6kuz",
+    "level": 0,
+    "room": "r-mv5eb0p9vwuo0",
+    "width": 0.9
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      110.43367984527106,
+      -7.05152965436804
+     ],
+     [
+      110.4336716988521,
+      -7.05152965436804
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "d-mv5fdga23ib",
+    "building": "r-mv5fbyqi39pj",
+    "level": 0,
+    "room": "r-mv5fdda46cgs0",
+    "width": 0.9
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      110.43395953430417,
+      -7.051131904209754
+     ],
+     [
+      110.43395953430417,
+      -7.05114004355535
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "d-mv5fdi3a0kf",
+    "building": "r-mv5fbyqi39pj",
+    "level": 0,
+    "room": "r-mv5fdda46cgs0",
+    "width": 0.9
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      110.43395953430417,
+      -7.051141548062233
+     ],
+     [
+      110.43395953430417,
+      -7.051149687407829
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "d-mv5fe9isez1",
+    "building": "r-mv5fbyqi39pj",
+    "level": 0,
+    "room": "r-mv5fdpvikhh90",
+    "width": 0.9
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      110.43384598266226,
+      -7.051129364342529
+     ],
+     [
+      110.43384598266226,
+      -7.051137503688125
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "d-mv5feagacwx",
+    "building": "r-mv5fbyqi39pj",
+    "level": 0,
+    "room": "r-mv5fdpvikhh90",
+    "width": 0.9
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      110.43384598266226,
+      -7.051138539369106
+     ],
+     [
+      110.43384598266226,
+      -7.0511466787147015
      ]
     ]
    }
