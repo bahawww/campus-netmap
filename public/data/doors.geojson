@@ -3017,22 +3017,22 @@
   {
    "type": "Feature",
    "properties": {
-    "id": "d-mv5agaqyyxq",
-    "building": "r-mv3gatylbmp4",
+    "id": "d-mv5e9b8hu6u",
+    "building": "r-mv58ixcl6kuz",
     "level": 0,
-    "room": "r-mv5ag3qp2zgk0",
+    "room": "r-mv5e8wyg9zw20",
     "width": 0.9
    },
    "geometry": {
     "type": "LineString",
     "coordinates": [
      [
-      110.43395565845424,
-      -7.051090792870255
+      110.43367068199382,
+      -7.0514452047460745
      ],
      [
-      110.43395565845424,
-      -7.051098932215851
+      110.4336736823619,
+      -7.0514452047460745
      ]
     ]
    }
@@ -3040,22 +3040,22 @@
   {
    "type": "Feature",
    "properties": {
-    "id": "d-mv5agdj2otl",
-    "building": "r-mv3gatylbmp4",
+    "id": "d-mv5e9egxcys",
+    "building": "r-mv58ixcl6kuz",
     "level": 0,
-    "room": "r-mv5ag3qp2zgk0",
+    "room": "r-mv5e8wyg9zw20",
     "width": 0.9
    },
    "geometry": {
     "type": "LineString",
     "coordinates": [
      [
-      110.43395565845424,
-      -7.051101768623283
+      110.4336740667004,
+      -7.0514452047460745
      ],
      [
-      110.43395565845424,
-      -7.051109907968879
+      110.43367706706846,
+      -7.0514452047460745
      ]
     ]
    }
@@ -3063,22 +3063,22 @@
   {
    "type": "Feature",
    "properties": {
-    "id": "d-mv5agepzhwk",
-    "building": "r-mv3gatylbmp4",
+    "id": "d-mv5eb78t7a6",
+    "building": "r-mv58ixcl6kuz",
     "level": 0,
-    "room": "r-mv5ag3qp2zgk0",
+    "room": "r-mv5eb0p9vwuo0",
     "width": 0.9
    },
    "geometry": {
     "type": "LineString",
     "coordinates": [
      [
-      110.43383721973424,
-      -7.05109320573537
+      110.43366873582022,
+      -7.05152965436804
      ],
      [
-      110.43383721973424,
-      -7.051085066389774
+      110.43366058940126,
+      -7.05152965436804
      ]
     ]
    }
@@ -3086,22 +3086,114 @@
   {
    "type": "Feature",
    "properties": {
-    "id": "d-mv5agflcvn5",
-    "building": "r-mv3gatylbmp4",
+    "id": "d-mv5eb8ixt6m",
+    "building": "r-mv58ixcl6kuz",
     "level": 0,
-    "room": "r-mv5ag3qp2zgk0",
+    "room": "r-mv5eb0p9vwuo0",
     "width": 0.9
    },
    "geometry": {
     "type": "LineString",
     "coordinates": [
      [
-      110.43383721973424,
-      -7.051104181488569
+      110.43367984527106,
+      -7.05152965436804
      ],
      [
-      110.43383721973424,
-      -7.051096042142973
+      110.4336716988521,
+      -7.05152965436804
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "d-mv5fdga23ib",
+    "building": "r-mv5fbyqi39pj",
+    "level": 0,
+    "room": "r-mv5fdda46cgs0",
+    "width": 0.9
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      110.43395953430417,
+      -7.051131904209754
+     ],
+     [
+      110.43395953430417,
+      -7.05114004355535
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "d-mv5fdi3a0kf",
+    "building": "r-mv5fbyqi39pj",
+    "level": 0,
+    "room": "r-mv5fdda46cgs0",
+    "width": 0.9
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      110.43395953430417,
+      -7.051141548062233
+     ],
+     [
+      110.43395953430417,
+      -7.051149687407829
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "d-mv5fe9isez1",
+    "building": "r-mv5fbyqi39pj",
+    "level": 0,
+    "room": "r-mv5fdpvikhh90",
+    "width": 0.9
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      110.43384598266226,
+      -7.051129364342529
+     ],
+     [
+      110.43384598266226,
+      -7.051137503688125
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "d-mv5feagacwx",
+    "building": "r-mv5fbyqi39pj",
+    "level": 0,
+    "room": "r-mv5fdpvikhh90",
+    "width": 0.9
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      110.43384598266226,
+      -7.051138539369106
+     ],
+     [
+      110.43384598266226,
+      -7.0511466787147015
      ]
     ]
    }
