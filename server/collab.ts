@@ -3,7 +3,7 @@ import type { Duplex } from 'node:stream'
 import { resolve } from 'node:path'
 import type { ServerPlugin } from './host.ts'
 import { WebSocketServer, type WebSocket, type RawData } from 'ws'
-import { reqUser, type User } from './auth.ts'
+import { onRevoke, reqUser, type User } from './auth.ts'
 import { bindDoc, doc } from './doc.ts'
 import { attachValidator, makeWhoOf } from './validate.ts'
 import { MSG_SYNC, SYNC_WRITES, setupWSConnection } from './y.ts'
@@ -11,9 +11,26 @@ import { MSG_SYNC, SYNC_WRITES, setupWSConnection } from './y.ts'
 // Server kolaborasi: WebSocket /collab = dokumen Yjs bersama untuk semua editor, tersimpan di SQLite (lihat doc.ts).
 // Viewer hanya menerima: pesan sync yang membawa update (step 2 / update) dari viewer dibuang sebelum sampai ke Yjs.
 const conns = new WeakMap<object, User>()
+// Socket terbuka per pengguna: dutup saat akun dinonaktifkan, diturunkan peran, atau kata sandinya diganti
+const sockets = new Map<number, Set<WebSocket>>()
 
 // Pesan y-websocket: varUint jenis, lalu varUint subjenis sync (konstanta dari server/y.ts, semuanya < 128 = satu byte)
-const carriesUpdate = (m: Uint8Array) => m.length > 1 && m[0] === MSG_SYNC && SYNC_WRITES.has(m[1])
+// Dibaca seperti lib0 readVarUint (byte lanjutan 0x80 boleh berulang, termasuk bentuk tidak kanonik seperti 80 00), supaya filter dan Yjs membaca pesan yang sama.
+function varUint(m: Uint8Array, at: number): [number, number] | null {
+  let n = 0, mul = 1
+  for (let i = at; i < m.length && i < at + 8; i++) {
+    n += (m[i] & 0x7f) * mul
+    if (m[i] < 0x80) return [n, i + 1]
+    mul *= 128
+  }
+  return null
+}
+const carriesUpdate = (m: Uint8Array) => {
+  const kind = varUint(m, 0)
+  if (!kind) return true // tidak terbaca: buang saja
+  const sub = kind[0] === MSG_SYNC ? varUint(m, kind[1]) : null
+  return kind[0] === MSG_SYNC && (!sub || SYNC_WRITES.has(sub[0]))
+}
 const bytes = (d: RawData) => (d instanceof ArrayBuffer ? new Uint8Array(d) : Array.isArray(d) ? new Uint8Array(Buffer.concat(d)) : new Uint8Array(d))
 
 // Bungkus pendaftaran listener 'message' supaya pesan tulis dari viewer dibuang. Hasil = sudahkah listener terbungkus;
@@ -36,6 +53,7 @@ export function collab(): ServerPlugin {
       const log = (s: string) => server.config.logger.info(s)
       bindDoc(resolve(server.config.publicDir || resolve(server.config.root, 'public'), 'data'), log)
       attachValidator(doc, makeWhoOf(conns), (s) => server.config.logger.warn(s))
+      onRevoke((id) => { for (const ws of sockets.get(id) ?? []) ws.close(4401, 'sesi dicabut') })
       const wss = new WebSocketServer({ noServer: true, maxPayload: 32 * 1024 * 1024 })
       server.httpServer?.on('upgrade', (req: IncomingMessage, socket: Duplex, head: Buffer) => {
         if (!req.url?.startsWith('/collab')) return // sisanya (HMR Vite) bukan urusan kita
@@ -46,6 +64,10 @@ export function collab(): ServerPlugin {
         if (!host || host !== req.headers.host || !user) return void socket.destroy()
         wss.handleUpgrade(req, socket, head, (ws) => {
           conns.set(ws, user)
+          const mine = sockets.get(user.id) ?? new Set<WebSocket>()
+          mine.add(ws)
+          sockets.set(user.id, mine)
+          ws.on('close', () => { mine.delete(ws); if (!mine.size && sockets.get(user.id) === mine) sockets.delete(user.id) })
           const guard = user.role === 'viewer' ? readOnly(ws) : null
           setupWSConnection(ws, req, { docName: 'netmap' })
           if (guard && !guard.wrapped) { server.config.logger.error('netmap: filter viewer tidak terpasang (y-websocket berubah?); koneksi ditutup'); ws.close(1011) }
