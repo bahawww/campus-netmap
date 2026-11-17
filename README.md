@@ -8,14 +8,29 @@ Pendekatannya meniru peta indoor Changi Airport (lihat [docs/ANALISIS-CHANGI.md]
 - React + TypeScript + Vite
 - MapLibre GL JS lewat `react-map-gl/maplibre` (render peta WebGL)
 - Zustand (state: lantai aktif, perangkat terpilih, filter)
-- Data GeoJSON statis di `public/data/` (bisa diganti API nanti)
+- Yjs (kolaborasi realtime), server Node mandiri dengan SQLite (`node:sqlite`)
+- `public/data/` hanya seed untuk database kosong
+
+Arsitektur lengkap: [docs/architecture.md](docs/architecture.md). Rencana upgrade: [docs/UPGRADE-PLAN.md](docs/UPGRADE-PLAN.md).
 
 ## Menjalankan
+
+Pengembangan (butuh Node 22.18+ dan `.env.local` berisi `NETMAP_USER`/`NETMAP_PASS` untuk admin pertama):
 
 ```bash
 npm install
 npm run dev
+npm test
 ```
+
+Produksi (Docker):
+
+```bash
+docker build -t campus-netmap .
+docker run -d -p 5173:5173 --env-file .env.local -v /path/data:/data campus-netmap
+```
+
+Data monitoring dari LibreNMS: isi `NETMAP_LIBRENMS_URL` dan `NETMAP_LIBRENMS_TOKEN` (token user read-only) di env server. Tanpa itu, status perangkat dari dalam LAN kampus: jalankan `scripts/probe.mjs` di mesin kampus (lihat komentar di file itu) dan isi `NETMAP_PROBE_TOKEN` di server.
 
 ## Struktur data
 

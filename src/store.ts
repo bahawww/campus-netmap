@@ -2,8 +2,8 @@ import { create } from 'zustand'
 import type { DeviceType } from './types'
 
 interface MapState {
-  view: 'peta' | 'topologi'
-  setView: (v: 'peta' | 'topologi') => void
+  view: 'peta' | 'topologi' | 'monitoring'
+  setView: (v: 'peta' | 'topologi' | 'monitoring') => void
   showCoverage: boolean // heatmap sinyal WiFi dari AP di lantai aktif
   wallDb: number // redaman per tembok (dB)
   setCoverage: (on: boolean) => void

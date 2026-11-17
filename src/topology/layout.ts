@@ -83,12 +83,15 @@ export function findRings(nodes: TNode[], edges: TEdge[]): { id: string; members
   return all.sort((a, b) => b.members.length - a.members.length || a.members[0].localeCompare(b.members[0])).filter((r) => !r.members.some((m) => used.has(m)) && r.members.every((m) => used.add(m)))
 }
 
-function ringsIn(nodes: TNode[], edges: TEdge[]): { id: string; members: string[]; edges: string[] }[] {
-  const key = (a: string, b: string) => (a < b ? a + '|' + b : b + '|' + a)
+export const pairKey = (a: string, b: string) => (a < b ? a + '|' + b : b + '|' + a)
+
+// Blok biconnected (Tarjan) dari graf sederhana: kabel ganda antara dua simpul = satu pasangan. Simpul tanpa id di `ids` diabaikan.
+export function biconnected(ids: string[], edges: TEdge[]) {
   const pairEdges = new Map<string, string[]>()
-  const adj = new Map<string, string[]>(nodes.map((n) => [n.id, []]))
+  const adj = new Map<string, string[]>(ids.map((id) => [id, []]))
   for (const e of edges) {
-    const k = key(e.a, e.b)
+    if (e.a === e.b || !adj.has(e.a) || !adj.has(e.b)) continue
+    const k = pairKey(e.a, e.b)
     if (!pairEdges.has(k)) { pairEdges.set(k, []); adj.get(e.a)!.push(e.b); adj.get(e.b)!.push(e.a) }
     pairEdges.get(k)!.push(e.id)
   }
@@ -108,7 +111,13 @@ function ringsIn(nodes: TNode[], edges: TEdge[]): { id: string; members: string[
       } else if (disc.get(v)! < disc.get(u)!) { stack.push([u, v]); low.set(u, Math.min(low.get(u)!, disc.get(v)!)) }
     }
   }
-  for (const n of nodes) if (!disc.has(n.id)) dfs(n.id, null)
+  for (const id of ids) if (!disc.has(id)) dfs(id, null)
+  return { blocks, pairEdges, adj }
+}
+
+function ringsIn(nodes: TNode[], edges: TEdge[]): { id: string; members: string[]; edges: string[] }[] {
+  const key = pairKey
+  const { blocks, pairEdges } = biconnected(nodes.map((n) => n.id), edges)
   const cycles: string[][] = []
   for (const blk of blocks) {
     const vs = new Set(blk.flat())
