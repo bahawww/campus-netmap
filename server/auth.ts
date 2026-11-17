@@ -47,6 +47,7 @@ export const users = {
   setPass: (id: number, pass: string) => { db.prepare('UPDATE users SET hash = ? WHERE id = ?').run(hashPass(pass), id); db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id); revoke(id) },
   setRole: (id: number, role: Role) => { db.prepare('UPDATE users SET role = ? WHERE id = ?').run(role, id); revoke(id) },
   setDisabled: (id: number, off: boolean) => { db.prepare('UPDATE users SET disabled = ? WHERE id = ?').run(off ? 1 : 0, id); if (off) { db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id); revoke(id) } },
+  remove: (id: number) => { db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id); db.prepare('DELETE FROM users WHERE id = ?').run(id); revoke(id) },
   byName: (username: string) => db.prepare('SELECT * FROM users WHERE username = ?').get(username) as (User & { hash: string; disabled: number }) | undefined,
   admins: () => Number((db.prepare("SELECT COUNT(*) AS n FROM users WHERE role = 'admin' AND disabled = 0").get() as { n: number }).n),
 }
@@ -95,17 +96,18 @@ ${msg ? `<p class="${ok ? 'ok' : 'err'}">${esc(msg)}</p>` : ''}<form method="pos
 <p class="muted">Setelah diganti, semua sesi akun ini keluar.</p></main>`)
 }
 
-// Halaman admin: daftar pengguna, tambah, ubah peran, reset sandi, nonaktifkan
+// Halaman admin: daftar pengguna, tambah, ubah peran, reset sandi, nonaktifkan, hapus
 function adminPage(me: User, msg = '', ok = false) {
   const opts = (r: string) => ROLES.map((x) => `<option${x === r ? ' selected' : ''}>${x}</option>`).join('')
   const rows = users.list().map((u) => `<tr><td><b>${esc(u.username)}</b><br><span class="muted">${esc(u.name)}</span></td>
 <td><form method="post" action="/admin"><input type="hidden" name="op" value="role"><input type="hidden" name="id" value="${u.id}"><select name="role">${opts(u.role)}</select><button>Simpan</button></form></td>
 <td><form method="post" action="/admin"><input type="hidden" name="op" value="pass"><input type="hidden" name="id" value="${u.id}"><input name="pass" type="password" placeholder="Sandi baru" autocomplete="new-password" size="10" required><button>Reset</button></form></td>
-<td><form method="post" action="/admin"><input type="hidden" name="op" value="${u.disabled ? 'enable' : 'disable'}"><input type="hidden" name="id" value="${u.id}"><button${u.id === me.id ? ' disabled' : ''}>${u.disabled ? 'Aktifkan' : 'Nonaktifkan'}</button></form></td></tr>`).join('')
+<td><form method="post" action="/admin"><input type="hidden" name="op" value="${u.disabled ? 'enable' : 'disable'}"><input type="hidden" name="id" value="${u.id}"><button${u.id === me.id ? ' disabled' : ''}>${u.disabled ? 'Aktifkan' : 'Nonaktifkan'}</button></form></td>
+<td><form method="post" action="/admin" onsubmit="return confirm('Hapus pengguna ${esc(u.username)}? Tidak bisa dibatalkan.')"><input type="hidden" name="op" value="delete"><input type="hidden" name="id" value="${u.id}"><button${u.id === me.id ? ' disabled' : ''}>Hapus</button></form></td></tr>`).join('')
   return page('Pengguna', `<main><p><a href="/">← Peta</a></p><h2>Pengguna</h2>${msg ? `<p class="${ok ? 'ok' : 'err'}">${esc(msg)}</p>` : ''}
 <form method="post" action="/admin" class="row"><input type="hidden" name="op" value="add"><input name="username" placeholder="username" required><input name="name" placeholder="Nama tampil" required><select name="role">${opts('editor')}</select><input name="pass" type="password" placeholder="Sandi (min. 8)" autocomplete="new-password" required><button>Tambah</button></form>
 <p class="muted">viewer: lihat & laporan · editor: ubah peta, simpan versi · admin: + pengguna, kembalikan versi</p>
-<table><tr><th>Pengguna</th><th>Peran</th><th>Kata sandi</th><th>Status</th></tr>${rows}</table></main>`)
+<table><tr><th>Pengguna</th><th>Peran</th><th>Kata sandi</th><th>Status</th><th>Hapus</th></tr>${rows}</table></main>`)
 }
 
 function adminAction(f: URLSearchParams, me: User): [string, boolean] {
@@ -136,6 +138,11 @@ function adminAction(f: URLSearchParams, me: User): [string, boolean] {
   if (op === 'disable' || op === 'enable') {
     if (op === 'disable' && (id === me.id || lastAdmin)) return ['Tidak bisa menonaktifkan akun ini', false]
     users.setDisabled(id, op === 'disable'); return [`${target.username} ${op === 'disable' ? 'dinonaktifkan' : 'diaktifkan'}`, true]
+  }
+  if (op === 'delete') {
+    if (id === me.id) return ['Tidak bisa menghapus akun sendiri', false]
+    if (lastAdmin) return ['Harus ada minimal satu admin aktif', false]
+    users.remove(id); return [`Pengguna ${target.username} dihapus`, true]
   }
   return ['Aksi tidak dikenal', false]
 }
