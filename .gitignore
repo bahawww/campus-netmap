@@ -23,3 +23,6 @@ dist-ssr
 *.sln
 *.sw?
 .netmap-data
+
+# output graphify (graph lokal)
+graphify-out

@@ -1,83 +1,101 @@
-import { mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { getYDoc } from 'y-websocket/bin/utils'
-import type { Plugin } from 'vite'
+import { gunzipSync, gzipSync } from 'node:zlib'
+import type { IncomingMessage, ServerResponse } from 'node:http'
+import type { ServerPlugin } from './host.ts'
+import { dataDir, db, meta, tx } from './db.ts'
+import { capture, counts, doc, replaceAll, type MapData } from './doc.ts'
+import { RESTORE } from './kinds.ts'
+import { can, reqUser } from './auth.ts'
 
 // Versi data: snapshot otomatis (tiap ada perubahan, paling sering 1 per 5 menit) + simpan manual + kembalikan.
-// File di .netmap-data/versions/<waktu>.json; maksimum 100 snapshot otomatis disimpan.
-const KINDS = ['buildings', 'rooms', 'devices', 'links', 'doors'] as const
+// Disimpan di tabel versions (JSON terkompresi gzip); maksimum 100 snapshot otomatis.
 const AUTO_EVERY = 5 * 60_000
 const MAX_AUTO = 100
 
-interface Snap { id: string; t: number; label: string; auto: boolean; data: Record<(typeof KINDS)[number], unknown[]> }
+interface Row { id: string; t: number; label: string; auto: number; counts: string }
 
-export function versions(): Plugin {
+export function saveVersion(label: string, auto: boolean, data: MapData = capture()) {
+  let t = Date.now()
+  while (db.prepare('SELECT 1 FROM versions WHERE id = ?').get(String(t))) t++ // dua simpan dalam milidetik yang sama
+  const id = String(t)
+  tx(() => {
+    db.prepare('INSERT INTO versions (id, t, label, auto, counts, data) VALUES (?, ?, ?, ?, ?, ?)').run(id, t, label, auto ? 1 : 0, JSON.stringify(counts(data)), gzipSync(JSON.stringify(data)))
+    db.prepare('DELETE FROM versions WHERE auto = 1 AND id NOT IN (SELECT id FROM versions WHERE auto = 1 ORDER BY t DESC LIMIT ?)').run(MAX_AUTO)
+  })
+  return id
+}
+export const readVersion = (id: string): MapData | null => {
+  const r = db.prepare('SELECT data FROM versions WHERE id = ?').get(id) as { data: Uint8Array } | undefined
+  return r ? JSON.parse(gunzipSync(r.data).toString('utf8')) as MapData : null
+}
+
+// Sekali saja: pindahkan snapshot lama (.netmap-data/versions/*.json) ke database. Berkas lama dibiarkan.
+function importLegacy(log: (s: string) => void) {
+  const dir = resolve(dataDir, 'versions')
+  if (meta.get('legacy_versions') || !existsSync(dir)) return
+  let n = 0
+  tx(() => {
+    for (const f of readdirSync(dir).filter((x) => /^\d+\.json$/.test(x))) {
+      try {
+        const s = JSON.parse(readFileSync(resolve(dir, f), 'utf8')) as { id: string; t: number; label: string; auto: boolean; data: MapData }
+        db.prepare('INSERT OR IGNORE INTO versions (id, t, label, auto, counts, data) VALUES (?, ?, ?, ?, ?, ?)').run(String(s.id), s.t, s.label, s.auto ? 1 : 0, JSON.stringify(counts(s.data)), gzipSync(JSON.stringify(s.data)))
+        n++
+      } catch { /* berkas rusak dilewati */ }
+    }
+    meta.set('legacy_versions', String(Date.now()))
+  })
+  log(`netmap: ${n} versi lama diimpor dari ${dir}`)
+}
+
+const body = (req: IncomingMessage) => new Promise<Record<string, unknown>>((done) => {
+  let b = ''
+  req.on('data', (c) => { b += c; if (b.length > 10_000) req.destroy() })
+  req.on('end', () => { try { done(JSON.parse(b || '{}')) } catch { done({}) } })
+})
+const json = (res: ServerResponse, code: number, v: unknown) => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(v)) }
+
+export function versions(): ServerPlugin {
   return {
     name: 'netmap-versions',
-    configureServer(server) {
-      const dir = resolve(server.config.root, '.netmap-data', 'versions')
-      mkdirSync(dir, { recursive: true })
-      const doc = getYDoc('netmap')
-      const capture = () => Object.fromEntries(KINDS.map((k) => [k, [...doc.getMap(k).values()]])) as Snap['data']
-      const read = (id: string): Snap | null => { try { return JSON.parse(readFileSync(resolve(dir, `${id}.json`), 'utf8')) as Snap } catch { return null } }
-      const list = () => readdirSync(dir).filter((f) => f.endsWith('.json')).sort().reverse()
-      const counts = (s: Snap) => Object.fromEntries(KINDS.map((k) => [k, s.data[k].length]))
-      const save = (label: string, auto: boolean) => {
-        const t = Date.now(), id = `${t}`
-        writeFileSync(resolve(dir, `${id}.json`), JSON.stringify({ id, t, label, auto, data: capture() } satisfies Snap))
-        const autos = list().map((f) => f.replace('.json', '')).filter((i) => read(i)?.auto)
-        autos.slice(MAX_AUTO).forEach((i) => unlinkSync(resolve(dir, `${i}.json`)))
-        return id
-      }
-
+    install(server) {
+      importLegacy((s) => server.config.logger.info(s))
       let last = '', timer: ReturnType<typeof setTimeout> | undefined, lastAt = 0
       doc.on('update', () => {
         clearTimeout(timer)
         timer = setTimeout(() => {
           if (!doc.getMap('buildings').size || Date.now() - lastAt < AUTO_EVERY) return
-          const sig = JSON.stringify(capture())
+          const data = capture(), sig = JSON.stringify(data)
           if (sig === last) return
-          last = sig; lastAt = Date.now(); save('Otomatis', true)
+          last = sig; lastAt = Date.now(); saveVersion('Otomatis', true, data)
         }, 20_000)
       })
-
-      const body = (req: import('node:http').IncomingMessage) => new Promise<Record<string, unknown>>((done) => {
-        let b = ''
-        req.on('data', (c) => { b += c; if (b.length > 10_000) req.destroy() })
-        req.on('end', () => { try { done(JSON.parse(b || '{}')) } catch { done({}) } })
-      })
-      const json = (res: import('node:http').ServerResponse, code: number, v: unknown) => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(v)) }
+      server.httpServer?.on('close', () => clearTimeout(timer))
 
       server.middlewares.use('/api/versions', async (req, res) => {
         const url = (req.url ?? '/').split('?')[0]
+        const user = reqUser(req)
         if (req.method === 'GET' && url === '/') {
-          return json(res, 200, list().slice(0, 150).flatMap((f) => { const s = read(f.replace('.json', '')); return s ? [{ id: s.id, t: s.t, label: s.label, auto: s.auto, counts: counts(s) }] : [] }))
+          const rows = db.prepare('SELECT id, t, label, auto, counts FROM versions ORDER BY t DESC LIMIT 150').all() as unknown as Row[]
+          return json(res, 200, rows.map((r) => ({ id: r.id, t: r.t, label: r.label, auto: !!r.auto, counts: JSON.parse(r.counts) })))
         }
         if (req.method !== 'POST') return json(res, 405, { error: 'method' })
-        const b = await body(req)
-        if (url === '/') return json(res, 200, { id: save(String(b.label ?? 'Manual').slice(0, 80) || 'Manual', false) })
+        if (url === '/') {
+          if (!can(user, 'editor')) return json(res, 403, { error: 'Hanya editor' })
+          const b = await body(req)
+          return json(res, 200, { id: saveVersion(String(b.label ?? 'Manual').slice(0, 80) || 'Manual', false) })
+        }
         if (url === '/restore') {
-          const s = typeof b.id === 'string' && /^\d+$/.test(b.id) ? read(b.id) : null
+          if (!can(user, 'admin')) return json(res, 403, { error: 'Hanya admin' })
+          const b = await body(req)
+          const s = typeof b.id === 'string' && /^\d+$/.test(b.id) ? readVersion(b.id) : null
           if (!s) return json(res, 404, { error: 'tidak ada' })
-          save('Sebelum dikembalikan', false) // pengaman: kondisi sekarang disimpan dulu
-          doc.transact(() => {
-            for (const k of KINDS) {
-              const m = doc.getMap(k)
-              const keep = new Map(s.data[k].map((v) => [idOf(k, v), v]))
-              for (const key of [...m.keys()]) if (!keep.has(key)) m.delete(key)
-              keep.forEach((v, key) => m.set(key, v))
-            }
-          }, 'restore')
+          saveVersion('Sebelum dikembalikan', false) // pengaman: kondisi sekarang disimpan dulu
+          replaceAll(s, RESTORE)
           return json(res, 200, { ok: true })
         }
         json(res, 404, { error: 'url' })
       })
     },
   }
-}
-
-// Kunci entitas di Y.Map = id (rooms/devices/doors di properties.id)
-const idOf = (kind: (typeof KINDS)[number], v: unknown): string => {
-  const o = v as { id?: string; properties?: { id: string } }
-  return kind === 'buildings' || kind === 'links' ? String(o.id) : String(o.properties?.id)
 }

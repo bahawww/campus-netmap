@@ -1,0 +1,144 @@
+import { spawn, type ChildProcess } from 'node:child_process'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import WebSocket from 'ws'
+import * as Y from 'yjs'
+import { WebsocketProvider } from 'y-websocket'
+
+// Uji integrasi server mandiri: jalankan node server/index.ts dengan database sementara (diisi dari public/data).
+const PORT = 5300 + Math.floor(Math.random() * 500)
+const BASE = `http://127.0.0.1:${PORT}`
+const dir = mkdtempSync(join(tmpdir(), 'netmap-test-'))
+let proc: ChildProcess
+
+const start = () => new Promise<void>((ok, bad) => {
+  proc = spawn(process.execPath, ['server/index.ts'], { env: { ...process.env, NETMAP_DATA: dir, PORT: String(PORT), HOST: '127.0.0.1', NETMAP_USER: 'admin', NETMAP_PASS: 'adminpass123', NETMAP_PROBE_TOKEN: 'probe-token-0123456789' }, stdio: ['ignore', 'pipe', 'pipe'] })
+  const t = setTimeout(() => bad(new Error('server tidak start')), 15_000)
+  proc.stdout!.on('data', (d) => { if (String(d).includes('netmap: http')) { clearTimeout(t); ok() } })
+  proc.stderr!.on('data', (d) => { if (!/ExperimentalWarning|trace-warnings|tolak/.test(String(d))) process.stderr.write(d) })
+})
+const stop = (signal: NodeJS.Signals = 'SIGTERM') => new Promise<void>((ok) => { proc.once('exit', () => ok()); proc.kill(signal) })
+
+const H = { origin: BASE }
+async function login(user: string, pass: string) {
+  const r = await fetch(`${BASE}/login`, { method: 'POST', headers: { ...H, 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ user, pass }), redirect: 'manual' })
+  return /netmap_sid=([0-9a-f]+)/.exec(r.headers.get('set-cookie') ?? '')?.[1]
+}
+const cookieOf = (sid: string) => ({ cookie: `netmap_sid=${sid}` })
+
+function connect(sid: string) {
+  const doc = new Y.Doc()
+  class WS extends WebSocket { constructor(url: string) { super(url, { headers: cookieOf(sid), origin: BASE }) } }
+  const provider = new WebsocketProvider(`ws://127.0.0.1:${PORT}`, 'collab', doc, { WebSocketPolyfill: WS as never, disableBc: true })
+  const synced = new Promise<void>((ok) => provider.on('sync', (s: boolean) => { if (s) ok() }))
+  return { doc, provider, synced }
+}
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
+const exportNow = async (sid: string) => { const c = connect(sid); await c.synced; const d = c.doc.getMap('devices').toJSON(); const log = c.doc.getArray('log').toArray(); c.provider.destroy(); return { devices: d as Record<string, { properties: Record<string, unknown> }>, log: log as { u: string; x: string }[] } }
+
+let admin = '', editor = '', viewer = ''
+
+beforeAll(async () => {
+  await start()
+  admin = (await login('admin', 'adminpass123'))!
+  for (const [u, role] of [['ed', 'editor'], ['vi', 'viewer']]) {
+    const r = await fetch(`${BASE}/admin`, { method: 'POST', headers: { ...H, ...cookieOf(admin), 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ op: 'add', username: u, name: `Nama ${u}`, role, pass: 'password123' }) })
+    expect(r.status).toBe(200)
+  }
+  editor = (await login('ed', 'password123'))!
+  viewer = (await login('vi', 'password123'))!
+}, 30_000)
+afterAll(async () => { if (proc.exitCode === null) await stop(); rmSync(dir, { recursive: true, force: true }) })
+
+describe('server mandiri', () => {
+  it('auth: tanpa sesi ditolak, /api/me sesuai peran', async () => {
+    expect((await fetch(`${BASE}/api/status`)).status).toBe(401)
+    expect(await (await fetch(`${BASE}/api/me`, { headers: cookieOf(viewer) })).json()).toMatchObject({ username: 'vi', role: 'viewer' })
+    expect(await login('ed', 'salah-salah')).toBeUndefined()
+    expect((await fetch(`${BASE}/healthz`)).status).toBe(200)
+  })
+
+  it('POST dari origin lain ditolak', async () => {
+    const r = await fetch(`${BASE}/api/versions`, { method: 'POST', headers: { origin: 'http://evil.example', ...cookieOf(admin) }, body: '{}' })
+    expect(r.status).toBe(403)
+  })
+
+  it('izin API per peran', async () => {
+    const post = (sid: string, path: string, body: unknown) => fetch(`${BASE}${path}`, { method: 'POST', headers: { ...H, ...cookieOf(sid) }, body: JSON.stringify(body) })
+    expect((await post(viewer, '/api/versions', { label: 'x' })).status).toBe(403)
+    expect((await post(editor, '/api/versions', { label: 'x' })).status).toBe(200)
+    expect((await post(editor, '/api/versions/restore', { id: '1' })).status).toBe(403)
+    expect((await fetch(`${BASE}/admin`, { headers: cookieOf(editor) })).status).toBe(403)
+  })
+
+  it('editor: edit valid tersimpan, edit rusak dikembalikan, nama log dari sesi', async () => {
+    const c = connect(editor)
+    await c.synced
+    const devs = c.doc.getMap<{ properties: Record<string, unknown> }>('devices')
+    const [id, d] = [...devs.entries()][0]
+    c.doc.transact(() => {
+      devs.set(id, { ...d, properties: { ...d.properties, name: 'Diubah editor' } })
+      devs.set('rusak', { type: 'Feature', geometry: { type: 'Point', coordinates: [0, 0] }, properties: { id: 'rusak', building: 'tidak-ada', level: 0, type: 'toaster' } })
+      c.doc.getArray('log').push([{ t: Date.now(), u: 'Orang Lain', x: 'palsu' }])
+    })
+    await wait(500)
+    c.provider.destroy()
+    const s = await exportNow(admin)
+    expect(s.devices[id].properties.name).toBe('Diubah editor')
+    expect(s.devices.rusak).toBeUndefined()
+    expect(s.log.find((l) => l.x === 'palsu')?.u).toBe('Nama ed')
+    expect(s.log.some((l) => l.u === 'server' && l.x.includes('menolak'))).toBe(true)
+  })
+
+  it('viewer: perubahan tidak sampai ke server', async () => {
+    const c = connect(viewer)
+    await c.synced
+    const devs = c.doc.getMap<{ properties: Record<string, unknown> }>('devices')
+    const [id, d] = [...devs.entries()][0]
+    devs.set(id, { ...d, properties: { ...d.properties, name: 'Diubah viewer' } })
+    devs.delete([...devs.keys()][1])
+    await wait(500)
+    c.provider.destroy()
+    const s = await exportNow(admin)
+    expect(s.devices[id].properties.name).not.toBe('Diubah viewer')
+    expect(Object.keys(s.devices).length).toBe(Object.keys(devs.toJSON()).length + 1)
+  })
+
+  it('kill -9 lalu start ulang: data dan sesi tetap', async () => {
+    const before = await exportNow(admin)
+    await stop('SIGKILL')
+    await start()
+    const after = await exportNow(admin) // sesi lama masih berlaku
+    expect(after.devices).toEqual(before.devices)
+  }, 30_000)
+
+  it('probe: token wajib, laporan dipakai', async () => {
+    expect((await fetch(`${BASE}/api/probe/targets`)).status).toBe(401)
+    const auth = { authorization: 'Bearer probe-token-0123456789' }
+    const t = await (await fetch(`${BASE}/api/probe/targets`, { headers: auth })).json() as { targets: { id: string }[] }
+    expect(t.targets.length).toBeGreaterThan(0)
+    const results = t.targets.map((x, i) => ({ id: x.id, ok: i > 0, rtt: 1.5 }))
+    expect((await fetch(`${BASE}/api/probe/report`, { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ results }) })).status).toBe(200)
+    const st = await (await fetch(`${BASE}/api/status`, { headers: cookieOf(viewer) })).json() as { source: string; stale: boolean; devices: Record<string, { status: string }> }
+    expect(st.source).toBe('probe')
+    expect(st.stale).toBe(false)
+    expect(st.devices[t.targets[1].id].status).toBe('up')
+    const h = await (await fetch(`${BASE}/api/history/${encodeURIComponent(t.targets[1].id)}`, { headers: cookieOf(viewer) })).json() as { up: number; avg: number }[]
+    expect(h.at(-1)).toMatchObject({ up: 1, avg: 1.5 })
+    const n = await (await fetch(`${BASE}/api/nms`, { headers: cookieOf(viewer) })).json() as { hours: { n: number; up: number }[]; devices: Record<string, { up24: number; rtt24: number; series: unknown[] }> }
+    expect(n.hours).toHaveLength(24)
+    expect(n.hours.at(-1)!.n).toBe(results.length)
+    expect(n.hours.at(-1)!.up).toBe(results.length - 1)
+    expect(n.devices[t.targets[1].id]).toMatchObject({ up24: 1, rtt24: 1.5 })
+    expect(n.devices[t.targets[0].id].up24).toBe(0)
+    expect((await fetch(`${BASE}/api/nms`)).status).toBe(401)
+  })
+
+  it('login gagal berulang dibatasi', async () => {
+    const codes = await Promise.all(Array.from({ length: 11 }, () => fetch(`${BASE}/login`, { method: 'POST', headers: { ...H, 'content-type': 'application/x-www-form-urlencoded' }, body: 'user=vi&pass=salah', redirect: 'manual' }).then((r) => r.status)))
+    expect(codes.filter((c) => c === 401).length).toBe(10)
+    expect(await login('vi', 'password123')).toBeUndefined() // username terkunci 15 menit
+  }, 20_000)
+})

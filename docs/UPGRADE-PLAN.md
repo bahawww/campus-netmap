@@ -142,3 +142,17 @@ Total ±4–5 minggu kerja satu orang. Rilis v1.0 setelah fase 0–4. Fase 5 dan
 - Data peta keluar dari git. Riwayat tetap ada di tabel versi dan backup harian.
 - Lokasi probe di kampus dan siapa yang memegangnya.
 - Kanal notifikasi: Telegram atau yang lain.
+
+## 7. Status pelaksanaan (2026-10-22, beta)
+
+Semua fase dikerjakan di worktree `development` (`/opt/campus-netmap-beta`) dan berjalan di container `campus-netmap-beta` (`:5174`). Prod belum disentuh.
+
+| Fase | Status | Catatan / penyimpangan dari rencana |
+|---|---|---|
+| 0 | Selesai | Backup prod+beta di `~/backups/campus-netmap/20261022-1445/`. vitest, CI GitHub Actions, dokumen diperbarui. |
+| 1 | Selesai | Plugin tetap memakai antarmuka plugin Vite; `server/index.ts` menyediakan host pengganti (lebih sedikit perubahan daripada refaktor `install()`). Image 274 MB, RAM ±30 MB. |
+| 2 | Selesai | Versi disimpan sebagai JSON gzip (bukan state Yjs) supaya logika restore tetap sama. `public/data` tetap di git sebagai seed beku; server tidak lagi menulis ke sana. |
+| 3 | Selesai | Pengguna/peran/sesi SQLite, `/admin`, `/account`, batas login, admin pertama dari `.env.local`. |
+| 4 | Selesai | Viewer read-only di level WebSocket; validator mengembalikan entitas rusak. Pesan penolakan muncul sebagai baris log dari `server`. |
+| 5 | Sebagian | Probe, status "tidak diketahui", riwayat uptime/RTT, Telegram: selesai di kode. SNMP/LLDP belum. Belum aktif: perlu mesin di LAN kampus + `NETMAP_PROBE_TOKEN`, dan bot Telegram. |
+| 6 | Sebagian | EditorPanel 863→666 baris, dataStore 732→588, label QR + `/d/<id>`, cari MAC/model/ruangan, leaderboard permanen. Mode ponsel khusus tidak dibuat; akun viewer sudah tanpa alat edit dan tata letak <700 px sudah ada. |
