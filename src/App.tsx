@@ -1,14 +1,16 @@
-import { Suspense, lazy, useEffect, useState } from 'react'
-import { startLive } from './live'
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
+import { ChevronDown, ChevronUp, PencilRuler } from 'lucide-react'
+import { effStatus, startLive, useLiveDevices } from './live'
 import { canEdit, follow, useFollow, useMe, usePeerList } from './collab'
 import DevicePanel from './components/DevicePanel'
 import FloorSwitcher from './components/FloorSwitcher'
 import MapView from './components/MapView'
+import SidebarRail from './components/SidebarRail'
 import { useDataStore } from './dataStore'
 import { useEditor } from './editorStore'
-import { useMapStore } from './store'
+import { useMapStore, type SideTab } from './store'
 import { rectAround } from './geo'
-import { btn, cx, floating, mapBtn } from './ui'
+import { btn, cx, floating } from './ui'
 
 // Chunk topologi (React Flow) dimuat lebih awal: saat idle setelah data siap, dan saat kursor/jari menyentuh tab, jadi klik tidak menunggu unduhan
 const loadTopology = () => import('./components/Topology')
@@ -22,19 +24,29 @@ const EditorPanel = lazy(() => loadEditor().then(([m]) => m))
 const Toolbar = lazy(() => loadEditor().then(([, m]) => m))
 const Hud = lazy(() => loadEditor().then(([, , m]) => m))
 
-const SIDE_MIN = 240, SIDE_DEFAULT = 300
+const SIDE_MIN = 256, SIDE_DEFAULT = 312
 const sideMax = () => Math.max(SIDE_MIN, Math.floor(window.innerWidth * 0.7))
 const lsGet = (k: string) => { try { return localStorage.getItem(k) } catch { return null } }
 const lsSet = (k: string, v: string) => { try { localStorage.setItem(k, v) } catch { /* abaikan */ } }
 // Peta (MapLibre) perlu tahu kontainernya berubah ukuran
 const refitMap = () => window.dispatchEvent(new Event('resize'))
 
-// Sidebar: lebar bisa diseret (grip di tepi kanan), bisa disembunyikan; keduanya diingat di localStorage
+type SheetSnap = 'peek' | 'half' | 'full'
+const NEXT_SHEET: Record<SheetSnap, SheetSnap> = { peek: 'half', half: 'full', full: 'peek' }
+
+// Sidebar: lebar bisa diseret (grip di tepi kanan), bisa disembunyikan menjadi rail; di ponsel menjadi bottom sheet 3-snap
 function useSidebar() {
   const [width, setWidth] = useState(() => Math.min(sideMax(), Math.max(SIDE_MIN, Number(lsGet('side.w')) || SIDE_DEFAULT)))
   const [hidden, setHidden] = useState(() => lsGet('side.hidden') === '1')
+  const [sheet, setSheet] = useState<SheetSnap>('half')
+  const [dragH, setDragH] = useState<number | null>(null)
   useEffect(() => { lsSet('side.w', String(width)) }, [width])
   useEffect(() => { lsSet('side.hidden', hidden ? '1' : '0'); refitMap() }, [hidden])
+
+  const cycleSheet = useCallback(() => {
+    setSheet((s) => NEXT_SHEET[s])
+  }, [])
+
   const startDrag = (e: React.PointerEvent<HTMLDivElement>) => {
     e.preventDefault()
     const el = e.currentTarget
@@ -44,7 +56,43 @@ function useSidebar() {
     const up = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); refitMap() }
     el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up)
   }
-  return { width, hidden, setHidden, startDrag, reset: () => setWidth(SIDE_DEFAULT) }
+
+  const startSheetDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    if ((e.target as HTMLElement).closest('button, a')) return
+    e.preventDefault()
+    const el = e.currentTarget
+    el.setPointerCapture(e.pointerId)
+    const y0 = e.clientY
+    const h0 = el.parentElement?.getBoundingClientRect().height ?? Math.round(window.innerHeight * 0.45)
+    let moved = false
+    let latestH = h0
+    const clamp = (h: number) => Math.round(Math.min(window.innerHeight * 0.9, Math.max(56, h)))
+    const move = (ev: PointerEvent) => {
+      const dy = y0 - ev.clientY
+      if (!moved && Math.abs(dy) <= 6) return
+      moved = true
+      latestH = clamp(h0 + dy)
+      setDragH(latestH)
+    }
+    const up = () => {
+      el.removeEventListener('pointermove', move)
+      el.removeEventListener('pointerup', up)
+      el.removeEventListener('pointercancel', up)
+      if (!moved) cycleSheet()
+      else {
+        const vh = window.innerHeight || 800
+        setSheet(latestH <= 0.22 * vh ? 'peek' : latestH <= 0.65 * vh ? 'half' : 'full')
+      }
+      setDragH(null)
+      refitMap()
+    }
+    el.addEventListener('pointermove', move)
+    el.addEventListener('pointerup', up)
+    el.addEventListener('pointercancel', up)
+  }
+
+  const sheetHeightCss = dragH !== null ? `${dragH}px` : sheet === 'peek' ? '56px' : sheet === 'half' ? '45%' : '85%'
+  return { width, hidden, setHidden, sheet, setSheet, cycleSheet, sheetHeightCss, startDrag, startSheetDrag, reset: () => setWidth(SIDE_DEFAULT) }
 }
 
 const tab = (on: boolean) => cx('cursor-pointer rounded-lg px-4 py-1.5 text-sm font-semibold transition-colors', on ? 'bg-primary-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100')
@@ -53,11 +101,16 @@ export default function App() {
   const { data, load } = useDataStore()
   const editing = useEditor((s) => s.editing), setEditing = useEditor((s) => s.setEditing)
   const buildingId = useMapStore((s) => s.buildingId)
-  const { view, setView } = useMapStore()
+  const level = useMapStore((s) => s.level)
+  const inspecting = useMapStore((s) => s.inspecting)
+  const { view, setView, setSideTab, focusSearch, openInspector } = useMapStore()
   const side = useSidebar()
+  const live = useLiveDevices()
   const followId = useFollow((s) => s.id)
-  const role = useMe((s) => s.role), myName = useMe((s) => s.name)
+  const role = useMe((s) => s.role)
   const followed = usePeerList().find((p) => p.id === followId)
+  const hideForView = !editing && view === 'monitoring'
+
   useEffect(() => { load(); startLive() }, [load])
   const ready = !!data
   useEffect(() => {
@@ -67,6 +120,42 @@ export default function App() {
     return () => { (window.cancelIdleCallback ?? window.clearTimeout)(id) }
   }, [ready])
   useEffect(() => { if (editing && view !== 'peta') setView('peta') }, [editing, view, setView])
+  useEffect(() => {
+    const id = requestAnimationFrame(refitMap)
+    return () => cancelAnimationFrame(id)
+  }, [hideForView, side.hidden, side.sheet, editing])
+
+  const { setHidden, setSheet } = side
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target
+      if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement || (t instanceof HTMLElement && t.isContentEditable)) return
+      if (hideForView) return
+      const mod = e.ctrlKey || e.metaKey
+      if (mod && !e.altKey && e.key === '\\') {
+        e.preventDefault()
+        setHidden((h) => !h)
+        return
+      }
+      if (!mod && !e.altKey && !editing) {
+        if (e.key === '[') {
+          e.preventDefault()
+          setHidden((h) => !h)
+          return
+        }
+        if (e.key === '/') {
+          e.preventDefault()
+          setHidden(false)
+          setSheet((s) => (s === 'peek' ? 'half' : s))
+          focusSearch()
+        }
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [editing, hideForView, focusSearch, setHidden, setSheet])
+
   // Tautan langsung ke perangkat (/d/<id>, mis. dari label QR): buka gedung/lantainya dan pilih perangkatnya
   useEffect(() => {
     if (!ready) return
@@ -76,31 +165,150 @@ export default function App() {
     history.replaceState(null, '', '/')
     if (p) useMapStore.getState().select(p.id, p.level, p.building)
   }, [ready])
+
   if (!data) return <p className="p-4 text-sm text-slate-500">Memuat data...</p>
   // Semua gedung terhapus (mis. dua orang menghapus bersamaan): beri satu gedung kosong supaya peta tetap bisa dipakai
   if (!data.buildings.length) return <p className="flex items-center gap-2 p-4 text-sm text-slate-600">Belum ada gedung. <button className={btn('primary')} onClick={() => useDataStore.getState().addBuilding('Gedung 1', rectAround([110.43417, -7.05281], 40, 30))}>Buat gedung</button></p>
+
+  const enterEdit = () => {
+    if (!buildingId) useMapStore.getState().setBuilding(data.buildings[0].id)
+    side.setHidden(false)
+    side.setSheet((s) => (s === 'peek' ? 'half' : s))
+    setEditing(true)
+  }
+
+  const enterEditDevice = (deviceId: string) => {
+    const f = data.devices.features.find((x) => x.properties.id === deviceId)
+    if (f) {
+      const ms = useMapStore.getState()
+      if (ms.buildingId !== f.properties.building) ms.setBuilding(f.properties.building)
+      if (useMapStore.getState().level !== f.properties.level) ms.setLevel(f.properties.level)
+    }
+    const ed = useEditor.getState()
+    ed.setMode('rooms')
+    ed.setTool('select')
+    ed.select([deviceId])
+    side.setHidden(false)
+    side.setSheet((s) => (s === 'peek' ? 'half' : s))
+    setEditing(true)
+  }
+
+  const openDetailFromMap = () => {
+    side.setHidden(false)
+    side.setSheet((s) => (s === 'peek' ? 'half' : s))
+    openInspector()
+  }
+
+  const detailCta: 'always' | 'desktop' | 'mobile' | 'none' = !inspecting
+    ? 'always'
+    : side.hidden && side.sheet === 'peek'
+      ? 'always'
+      : side.hidden
+        ? 'desktop'
+        : side.sheet === 'peek'
+          ? 'mobile'
+          : 'none'
+
+  const openRailTab = (t: SideTab) => {
+    setSideTab(t)
+    side.setHidden(false)
+  }
+
+  const openRailSearch = () => {
+    side.setHidden(false)
+    focusSearch()
+  }
+
+  const activeBuilding = buildingId ? data.buildings.find((b) => b.id === buildingId) : undefined
+  const activeFloor = activeBuilding?.floors.find((f) => f.level === level)
+  const downCount = data.devices.features.filter((f) => effStatus(f.properties, live) === 'down').length
+  const peekLabel = editing
+    ? `Editor peta · ${activeBuilding?.name ?? data.buildings[0].name}`
+    : activeBuilding
+      ? `${activeBuilding.name}${activeFloor ? ` · ${activeFloor.name.trim()}` : ''}`
+      : 'Semua gedung'
+
   return (
     <div className="flex h-full max-[700px]:flex-col-reverse">
-      <div className={cx('relative z-4 h-full w-(--side-w) flex-none max-[700px]:h-2/5 max-[700px]:w-full', side.hidden && 'hidden')} style={{ '--side-w': `${side.width}px` } as React.CSSProperties}>
-        {editing ? <Suspense fallback={<p className="p-4 text-sm text-slate-500">Memuat editor...</p>}><EditorPanel /></Suspense> : <DevicePanel buildings={data.buildings} devices={data.devices} data={data} />}
-        <button className={cx(mapBtn, 'absolute top-2.5 right-2.5 z-6 size-7 rounded-lg text-sm shadow-sm')} title="Sembunyikan sidebar" aria-label="Sembunyikan sidebar" onClick={() => side.setHidden(true)}>«</button>
-        <div className="absolute inset-y-0 -right-1 z-5 w-2 cursor-col-resize touch-none transition-colors hover:bg-primary-500/30 active:bg-primary-500/40 max-[700px]:hidden" title="Seret: ubah lebar. Klik dua kali: lebar awal" onPointerDown={side.startDrag} onDoubleClick={side.reset} />
-      </div>
-      <main className="relative flex-1">
-        {side.hidden && <button className={cx(mapBtn, 'absolute top-16 left-3 z-6 size-8 rounded-lg text-sm')} title="Tampilkan sidebar" aria-label="Tampilkan sidebar" onClick={() => side.setHidden(false)}>»</button>}
-        <MapView {...data} />
+      {!hideForView && (
+        <>
+          {side.hidden && (
+            <SidebarRail
+              devices={data.devices}
+              editing={editing}
+              onExpand={() => side.setHidden(false)}
+              onOpenTab={openRailTab}
+              onFocusSearch={openRailSearch}
+              onEnterEdit={enterEdit}
+              onPreloadEditor={() => void loadEditor()}
+            />
+          )}
+          <div
+            className={cx('relative z-4 flex h-full w-(--side-w) flex-none flex-col bg-white max-[700px]:h-(--sheet-h) max-[700px]:w-full max-[700px]:border-t max-[700px]:border-slate-200', side.hidden && 'min-[701px]:hidden')}
+            style={{ '--side-w': `${side.width}px`, '--sheet-h': side.sheetHeightCss } as React.CSSProperties}
+          >
+            <div
+              className={cx('hidden touch-none flex-col bg-white px-3.5 select-none max-[700px]:flex', side.sheet === 'peek' ? 'h-14 justify-center gap-1' : 'h-7 items-center justify-center border-b border-slate-100')}
+              onPointerDown={side.startSheetDrag}
+            >
+              <span className="mx-auto h-1 w-10 rounded-full bg-slate-300" />
+              {side.sheet === 'peek' && (
+                <div className="flex w-full items-center gap-2 text-xs">
+                  <span className="min-w-0 flex-1 truncate font-semibold text-slate-800">{peekLabel}</span>
+                  {downCount > 0 && <span className="shrink-0 rounded-full bg-red-600 px-1.5 py-0.5 text-[10px] font-bold text-white tabular-nums">{downCount} DOWN</span>}
+                  {!editing && canEdit(role) && (
+                    <button
+                      type="button"
+                      className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                      title="Edit peta"
+                      aria-label="Edit peta"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onPointerEnter={() => void loadEditor()}
+                      onClick={enterEdit}
+                    >
+                      <PencilRuler className="size-3.5" />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100"
+                    title="Perluas panel"
+                    aria-label="Perluas panel"
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={side.cycleSheet}
+                  >
+                    <ChevronUp className="size-4" />
+                  </button>
+                </div>
+              )}
+              {side.sheet !== 'peek' && (
+                <button
+                  type="button"
+                  className="sr-only"
+                  aria-label="Ubah tinggi panel"
+                  onClick={side.cycleSheet}
+                >
+                  {side.sheet === 'full' ? <ChevronDown className="size-4" /> : <ChevronUp className="size-4" />}
+                </button>
+              )}
+            </div>
+            <div className={cx('flex min-h-0 flex-1 flex-col', side.sheet === 'peek' && 'max-[700px]:hidden')}>
+              {editing
+                ? <Suspense fallback={<p className="p-4 text-sm text-slate-500">Memuat editor...</p>}><EditorPanel onCollapse={() => side.setHidden(true)} /></Suspense>
+                : <DevicePanel buildings={data.buildings} devices={data.devices} data={data} onCollapse={() => side.setHidden(true)} onEnterEdit={enterEdit} onEditDevice={enterEditDevice} onPreloadEditor={() => void loadEditor()} />}
+            </div>
+            <div className="absolute inset-y-0 -right-1 z-5 w-2 cursor-col-resize touch-none transition-colors hover:bg-primary-500/30 active:bg-primary-500/40 max-[700px]:hidden" title="Seret: ubah lebar. Klik dua kali: lebar awal" onPointerDown={side.startDrag} onDoubleClick={side.reset} />
+          </div>
+        </>
+      )}
+      <main className="relative min-w-0 flex-1">
+        <MapView {...data} detailCta={detailCta} onOpenDetail={openDetailFromMap} />
         {view === 'monitoring' && !editing && <Suspense fallback={<p className="absolute inset-0 z-5 bg-slate-50 p-4 pt-16 text-sm text-slate-500">Memuat dashboard...</p>}><Monitoring data={data} /></Suspense>}
         {view === 'topologi' && !editing && <Suspense fallback={<p className="absolute inset-0 z-5 bg-white p-4 text-sm text-slate-500">Memuat diagram...</p>}><Topology data={data} /></Suspense>}
         {!editing && <div className={cx(floating, 'absolute top-3 left-1/2 z-8 flex -translate-x-1/2 gap-1 p-1')}><button className={tab(view === 'peta')} onClick={() => setView('peta')}>Peta</button><button className={tab(view === 'topologi')} onPointerEnter={() => void loadTopology()} onFocus={() => void loadTopology()} onClick={() => setView('topologi')}>Topologi</button><button className={tab(view === 'monitoring')} onPointerEnter={() => void loadMonitoring()} onFocus={() => void loadMonitoring()} onClick={() => setView('monitoring')}>Monitoring</button></div>}
         {followId !== null && followed && <div className="absolute bottom-18 left-1/2 z-6 flex -translate-x-1/2 items-center gap-2.5 rounded-full bg-slate-900/90 px-4 py-1.5 text-[13px] text-slate-100 shadow-lg backdrop-blur">👁 Menonton <b style={{ color: followed.user.color }}>{followed.user.name}</b> <button className="cursor-pointer rounded-full border border-slate-500 px-2.5 py-0.5 text-xs hover:bg-white/10" onClick={() => follow(null)}>Berhenti</button></div>}
         {editing && <Suspense fallback={null}><Toolbar /><Hud /></Suspense>}
         {buildingId && <FloorSwitcher floors={(data.buildings.find((b) => b.id === buildingId) ?? data.buildings[0]).floors} />}
-        {!editing && view !== 'monitoring' && <div className="absolute bottom-3 left-3 z-7 flex gap-1.5">
-          {view === 'peta' && <a href="/account" className={cx(mapBtn, 'px-3 py-1.5 text-[13px] font-medium')} title="Akun & kata sandi">{myName}</a>}
-          {view === 'peta' && role === 'admin' && <a href="/admin" className={cx(mapBtn, 'px-3 py-1.5 text-[13px] font-medium')}>Pengguna</a>}
-          <a href="/logout" className={cx(mapBtn, 'px-3 py-1.5 text-[13px] font-medium')}>Keluar</a>
-        </div>}
-        {!editing && canEdit(role) && <button className={cx(mapBtn, 'absolute top-3 left-3 z-3 gap-1.5 px-3.5 py-2 text-sm font-semibold')} onPointerEnter={() => void loadEditor()} onFocus={() => void loadEditor()} onClick={() => { if (!buildingId) useMapStore.getState().setBuilding(data.buildings[0].id); setEditing(true) }}>✎ Edit peta</button>}
       </main>
     </div>
   )

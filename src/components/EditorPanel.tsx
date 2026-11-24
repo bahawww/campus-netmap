@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useMapStore } from '../store'
 import { useDataStore } from '../dataStore'
-import { follow, me, redo, setPresence, undo, undoAll, useFollow, useMe, usePeerList, useSync, useUndo } from '../collab'
+import { follow, me, setPresence, undoAll, useFollow, useMe, usePeerList, useSync, useUndo } from '../collab'
 import { useEditor, useEditorStable, type Arrange, type Tool } from '../editorStore'
 import type { DeviceType, LinkKind, RoomProps } from '../types'
 import HistoryPanel from './HistoryPanel'
@@ -12,8 +12,8 @@ import { joinOrder, stairIndex, stairInfo, stairSpec } from '../stairs'
 import { findIssues, type Issue } from '../checks'
 import { FLOOR_H } from '../links'
 import { center, distM, mPerDeg, open, pointInRing, resizeToM, sizeM, translate, type Pt } from '../geo'
-import { btn, check, chk, cx, dot, err, grid2, h2, h3, hint, input, item, label as labelCls, list as listCls, panel, row, section, seg, segBtn, select as selectCls, sub, summary, tools } from '../ui'
-import { Check, CircleAlert, DoorOpen, FlipHorizontal2, FlipVertical2, Footprints, MoveHorizontal, RotateCw, Square, SquareX, Layers, PencilRuler, RotateCcw, Router as RouterIcon, Search, Server, ShieldCheck, SlidersHorizontal, TriangleAlert, Waypoints, Wifi, type LucideIcon } from 'lucide-react'
+import { btn, check, chk, cx, dot, err, grid2, h2, h3, hint, input, item, label as labelCls, list as listCls, row, section, seg, segBtn, select as selectCls, sub, summary, tools } from '../ui'
+import { ArrowLeft, Check, CircleAlert, Database, DoorOpen, FlipHorizontal2, FlipVertical2, Footprints, Layers, MoveHorizontal, PanelLeftClose, PencilRuler, RotateCcw, RotateCw, Router as RouterIcon, Search, Server, ShieldCheck, SlidersHorizontal, Square, SquareX, TriangleAlert, Waypoints, Wifi, X, type LucideIcon } from 'lucide-react'
 import { useEditorShortcuts } from './editorShortcuts'
 import { DeviceInspector, DoorInspector, LinkInspector, NumField } from './inspectors'
 import { LINKS } from './editorConsts'
@@ -64,13 +64,12 @@ const KINDS: [RoomProps['kind'], LucideIcon, string][] = [['room', Square, 'Ruan
 
 
 
-export default function EditorPanel() {
+export default function EditorPanel({ onCollapse }: { onCollapse?: () => void }) {
   const { buildingId, level, setLevel, setBuilding } = useMapStore()
   const { data, renameBuilding, removeBuilding, addFloor, renameFloor, removeFloor, updateRoom, setPts, routeLinks, importAll, updateBuilding, updateFloor, swapFloors, mergeFloors, mergeBuildings, removeHole, joinStairs, detachStair, setStairTo, flipStair } = useDataStore()
   const ed = useEditorStable()
   const { tool, setTool, selectedIds, select, setEditing, draft } = ed
   const past = useUndo((s) => s.canUndo)
-  const future = useUndo((s) => s.canRedo)
   const sync = useSync((s) => s.status)
   const peers = usePeerList()
   const following = useFollow((s) => s.id)
@@ -83,6 +82,8 @@ export default function EditorPanel() {
   const [copyFloor, setCopyFloor] = useState(false)
   const [mergeMode, setMergeMode] = useState(false) // daftar lantai menampilkan kotak centang untuk digabung
   const [tab, setTab] = useState<'struktur' | 'alat' | 'daftar' | 'periksa'>('struktur')
+  const [dismissedSelKey, setDismissedSelKey] = useState('')
+  const [showData, setShowData] = useState(false)
   const [query, setQuery] = useState('') // pencarian di tab Cari & daftar
   const [insertAt, setInsertAt] = useState<'top' | 'below'>('top') // lantai baru: paling atas / di bawah lantai aktif
   const { showLinks, showLabels, toggleView } = useMapStore()
@@ -136,6 +137,20 @@ export default function EditorPanel() {
   const pts = room && open(room.geometry.coordinates[0])
   const size = pts && sizeM(pts)
   const c = pts && center(pts)
+  const hasSelection = ed.mode !== 'building' && (selectedIds.length > 1 || Boolean(link || door || dev || room))
+  const selKey = selectedIds.join(',')
+  const showInspector = hasSelection && dismissedSelKey !== selKey && !showData
+  const selSummary = selectedIds.length > 1
+    ? `${selectedIds.length} item`
+    : link
+      ? `${devName(link.a)} ↔ ${devName(link.b)}`
+      : door
+        ? `Pintu ${door.properties.width} m`
+        : dev
+          ? dev.properties.name
+          : room
+            ? room.properties.name || (room.properties.kind === 'stair' ? (room.properties.flat ? 'Bordes' : room.properties.ramp ? 'Landai' : 'Tangga') : KINDS.find((k) => k[0] === room.properties.kind)![2])
+            : ''
 
   // Buka objek di gedung/lantainya, pilih, dan arahkan kamera ke sana
   const goTo = (bid: string, lv: number, ids: string[]) => {
@@ -218,16 +233,23 @@ export default function EditorPanel() {
     </>
   )
 
+  const tabActive = !showInspector && !showData
+
   return (
-    <aside className={panel}>
-      <div className="sticky -top-3.5 z-5 -mx-4 -mt-3.5 mb-3 border-b border-slate-200 bg-white/95 px-4 pt-3.5 pb-3 backdrop-blur">
-        <div className="mb-2.5 flex items-center gap-2 pr-9">
+    <aside className="flex min-h-0 flex-1 flex-col border-r border-slate-200 bg-white text-slate-800 max-[700px]:border-r-0">
+      <div className="flex-none border-b border-slate-200 px-3.5 pt-3 pb-2.5">
+        <div className="mb-2.5 flex items-center gap-2">
           <span className="flex size-7 items-center justify-center rounded-lg bg-primary-600 text-white shadow-sm shadow-primary-600/30"><PencilRuler className="size-4" /></span>
           <h1 className="text-base font-semibold tracking-tight text-slate-900">Editor peta</h1>
           <span className={cx('ml-auto flex items-center gap-1.5 text-xs font-medium whitespace-nowrap', sync === 'online' ? 'text-emerald-700' : sync === 'connecting' ? 'text-slate-500' : 'text-red-600')} title={sync === 'online' ? 'Perubahan langsung dikirim ke semua orang yang membuka peta ini dan disimpan otomatis di server' : sync === 'connecting' ? 'Menyambung ke server…' : 'Offline: perubahan tersimpan di browser dan dikirim saat tersambung lagi'}>
             <span className={cx('size-2 rounded-full', sync === 'online' ? 'bg-emerald-500 shadow-[0_0_0_3px_rgb(16_185_129/0.2)]' : sync === 'connecting' ? 'animate-pulse bg-slate-400' : 'bg-red-500')} />
             {sync === 'online' ? 'Tersimpan' : sync === 'connecting' ? 'Menyambung' : 'Offline'}
           </span>
+          {onCollapse && (
+            <button type="button" className={cx(btn('ghost', 'sm'), 'size-7 flex-none px-0 max-[700px]:hidden')} title="Sembunyikan sidebar (Ctrl+\)" aria-label="Sembunyikan sidebar" onClick={onCollapse}>
+              <PanelLeftClose className="size-4" />
+            </button>
+          )}
         </div>
         <div className="flex gap-1.5">
           <button className={cx(btn('primary'), 'flex-1')} onClick={() => setEditing(false)}><Check className="size-4" /> Selesai</button>
@@ -235,15 +257,87 @@ export default function EditorPanel() {
             if (confirm('Urungkan SEMUA perubahan yang kamu buat sejak membuka peta ini? Perubahan orang lain tidak ikut.')) { undoAll(); setEditing(false) }
           }}><RotateCcw className="size-4" /> Batal edit</button>
         </div>
+        {peers.length > 0 && <div className="mt-2 flex flex-wrap gap-1">{peers.map((p) => <button key={p.id} className={cx('cursor-pointer rounded-full border-2 px-2.5 py-0.5 text-xs font-medium text-white', following === p.id ? 'border-slate-900 shadow-[0_0_0_2px_#fff,0_0_0_4px_#0f172a]' : 'border-transparent')} style={{ background: p.user.color }} title={following === p.id ? 'Berhenti menonton' : `Tonton ${p.user.name}: kamera mengikuti dia`} onClick={() => follow(following === p.id ? null : p.id)}>{following === p.id ? '👁 ' : ''}{p.user.name}</button>)}</div>}
+        {ed.notice && <p className={cx(err, 'mt-2')}>{ed.notice}</p>}
+        {ed.mode !== 'building' && (
+          <div className="mt-2.5 grid grid-cols-4 gap-1 rounded-xl bg-slate-100 p-1" role="tablist">
+            {([['struktur', 'Struktur', Layers], ['alat', 'Alat', SlidersHorizontal], ['daftar', 'Cari', Search], ['periksa', 'Periksa', ShieldCheck]] as const).map(([id, text, Icon]) => {
+              const bad = issues.some((x) => x.sev === 'err')
+              const on = tabActive && tab === id
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={on}
+                  className={cx('relative flex cursor-pointer flex-col items-center gap-0.5 rounded-lg px-1 py-1.5 text-[11px] font-semibold transition-colors', on ? 'bg-white text-primary-700 shadow-xs' : 'text-slate-500 hover:bg-white/60 hover:text-slate-800')}
+                  onClick={() => { setTab(id); setShowData(false); if (hasSelection) setDismissedSelKey(selKey) }}
+                >
+                  <Icon className="size-4" />{text}
+                  {id === 'periksa' && issues.length > 0 && <span className={cx('absolute top-0.5 right-1 min-w-4 rounded-full px-1 text-[9px] leading-4 font-bold text-white tabular-nums', bad ? 'bg-red-500' : 'bg-amber-500')}>{issues.length}</span>}
+                </button>
+              )
+            })}
+          </div>
+        )}
       </div>
-      <div className="flex items-center gap-2 text-xs font-medium text-slate-600" title="Nama akunmu: terlihat oleh editor lain dan tercatat di riwayat">
-        <span className="flex size-7 flex-none items-center justify-center rounded-full text-xs font-bold text-white shadow-sm" style={{ background: me.color }}>{(myName.trim()[0] ?? '?').toUpperCase()}</span>
-        <span className="text-sm text-slate-800">{myName}</span>
-      </div>
-      {peers.length > 0 && <div className="my-1 flex flex-wrap gap-1">{peers.map((p) => <button key={p.id} className={cx('cursor-pointer rounded-full border-2 px-2.5 py-0.5 text-xs font-medium text-white', following === p.id ? 'border-slate-900 shadow-[0_0_0_2px_#fff,0_0_0_4px_#0f172a]' : 'border-transparent')} style={{ background: p.user.color }} title={following === p.id ? 'Berhenti menonton' : `Tonton ${p.user.name}: kamera mengikuti dia`} onClick={() => follow(following === p.id ? null : p.id)}>{following === p.id ? '👁 ' : ''}{p.user.name}</button>)}</div>}
-      {ed.notice && <p className={err}>{ed.notice}</p>}
-      {ed.mode !== 'building' && (<>
-      {!selectedIds.length && !draft.length && <p className={cx(hint, 'mt-3 rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-2.5')}>Klik ruangan, tangga, pintu, kabel, atau perangkat di peta untuk mengubahnya. Gambar baru lewat toolbar di atas peta (B kotak, P poligon, T tangga · ? = bantuan).</p>}
+
+      <div className="min-h-0 flex-1 overflow-y-auto px-3.5 py-3">
+      {showData ? (
+        <div>
+          <div className="mb-3 flex items-center justify-between gap-2 border-b border-slate-200 pb-2">
+            <button type="button" className={cx(btn('ghost', 'sm'), '-ml-1.5 px-2 text-slate-700')} onClick={() => setShowData(false)}>
+              <ArrowLeft className="size-3.5" /> Kembali
+            </button>
+            <span className="text-xs font-semibold text-slate-700">Data &amp; riwayat</span>
+          </div>
+          <h2 className={cx(h2, 'mt-0')}>Ekspor &amp; impor</h2>
+          <div className={tools}>
+            <button type="button" className={btn()} onClick={() => {
+              const a = document.createElement('a')
+              a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }))
+              a.download = 'netmap-export.json'
+              a.click()
+            }}>Ekspor JSON</button>
+            <button type="button" className={btn()} onClick={() => {
+              const bn = (id: string) => data.buildings.find((b) => b.id === id)
+              const fl = (id: string, lv: number) => bn(id)?.floors.find((f) => f.level === lv)?.name ?? lv
+              download('netmap-perangkat.csv', csv([['id', 'nama', 'jenis', 'model', 'ip', 'mac', 'port', 'status', 'gedung', 'lantai', 'ruang', 'catatan'],
+                ...data.devices.features.map((f) => { const p = f.properties; return [p.id, p.name, p.type, p.model ?? '', p.ip, p.mac ?? '', p.ports ?? '', p.status, bn(p.building)?.name ?? '', fl(p.building, p.level), p.room, p.notes ?? ''] })]), 'text/csv')
+              download('netmap-kabel.csv', csv([['id', 'dari', 'port_dari', 'ke', 'port_ke', 'jenis', 'label', 'panjang_m'],
+                ...data.links.map((l) => [l.id, devName(l.a), l.portA ?? '', devName(l.b), l.portB ?? '', l.kind, l.label ?? '', lenOf(l).toFixed(1)])]), 'text/csv')
+            }}>Ekspor CSV</button>
+            <label className={cx(btn(), 'flex-1')}>Impor JSON
+              <input type="file" accept="application/json" hidden onChange={async (e) => {
+                const f = e.target.files?.[0]
+                e.target.value = ''
+                if (!f) return
+                try {
+                  const d = JSON.parse(await f.text())
+                  if (!Array.isArray(d.buildings) || !d.buildings.length || !d.rooms?.features || !d.devices?.features) throw new Error('format salah')
+                  if (confirm('Ganti semua data peta dengan isi file? (bisa di-undo)')) { importAll(d); setBuilding(d.buildings[0].id) }
+                } catch (err) { alert(`Impor gagal: ${err instanceof Error ? err.message : err}`) }
+              }} />
+            </label>
+          </div>
+          <HistoryPanel />
+          <Leaderboard />
+        </div>
+      ) : ed.mode === 'building' ? (
+        <>
+          {bsec}
+          <p className={hint}>Mode gedung: seret titik bulat = bentuk, kotak biru = ukuran, lingkaran tengah = geser (seluruh lantai ikut). Klik gedung lain untuk memilihnya. Ukuran/bentuk tidak boleh lebih kecil dari isi gedung. Zoom jauh menampilkan gedung, zoom dekat menampilkan lantai.</p>
+        </>
+      ) : showInspector ? (
+        <>
+          <div className="mb-2 flex items-center justify-between gap-2 border-b border-slate-200 pb-2">
+            <button type="button" className={cx(btn('ghost', 'sm'), '-ml-1.5 px-2 text-slate-700')} onClick={() => setDismissedSelKey(selKey)}>
+              <ArrowLeft className="size-3.5" /> Tab
+            </button>
+            <button type="button" className={cx(btn('ghost', 'sm'), 'px-2 text-slate-500')} title="Lepas pilihan (Esc)" onClick={() => select([])}>
+              <X className="size-3.5" /> Lepas
+            </button>
+          </div>
       {selectedIds.length > 1 && (() => {
         const nDev = selectedIds.filter((id) => devs.some((f) => f.properties.id === id)).length
         const plain = sel.filter((r) => r.properties.kind !== 'stair')
@@ -414,23 +508,20 @@ export default function EditorPanel() {
         )
       })()}
 
-      </>)}
-      {ed.mode === 'building' ? (
-        <>
-          {bsec}
-        <p className={hint}>Mode gedung: seret titik bulat = bentuk, kotak biru = ukuran, lingkaran tengah = geser (seluruh lantai ikut). Klik gedung lain untuk memilihnya. Ukuran/bentuk tidak boleh lebih kecil dari isi gedung. Zoom jauh menampilkan gedung, zoom dekat menampilkan lantai.</p>
         </>
       ) : (
         <>
-          <div className="my-3 grid grid-cols-4 gap-1 rounded-xl bg-slate-100 p-1" role="tablist">
-            {([['struktur', 'Struktur', Layers], ['alat', 'Alat', SlidersHorizontal], ['daftar', 'Cari', Search], ['periksa', 'Periksa', ShieldCheck]] as const).map(([id, text, Icon]) => {
-              const bad = issues.some((x) => x.sev === 'err')
-              return <button key={id} role="tab" aria-selected={tab === id} className={cx('relative flex cursor-pointer flex-col items-center gap-0.5 rounded-lg px-1 py-1.5 text-[11px] font-semibold transition-colors', tab === id ? 'bg-white text-primary-700 shadow-sm' : 'text-slate-500 hover:bg-white/60 hover:text-slate-800')} onClick={() => setTab(id)}>
-                <Icon className="size-4" />{text}
-                {id === 'periksa' && issues.length > 0 && <span className={cx('absolute top-0.5 right-1 min-w-4 rounded-full px-1 text-[9px] leading-4 font-bold text-white', bad ? 'bg-red-500' : 'bg-amber-500')}>{issues.length}</span>}
+          {hasSelection && (
+            <div className="mb-2.5 flex items-center justify-between gap-2 rounded-lg border border-primary-200 bg-primary-50/70 px-2.5 py-1.5 text-xs text-primary-900">
+              <span className="min-w-0 truncate">Terpilih: <b>{selSummary}</b></span>
+              <button type="button" className={cx(btn('ghost', 'sm'), 'h-auto shrink-0 px-1.5 py-0.5 font-semibold text-primary-700 hover:bg-primary-100')} onClick={() => setDismissedSelKey('')}>
+                Properti →
               </button>
-            })}
-          </div>
+            </div>
+          )}
+          {!hasSelection && !draft.length && tab === 'struktur' && (
+            <p className={cx(hint, 'mb-3 rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-2.5')}>Klik ruangan, tangga, pintu, kabel, atau perangkat di peta untuk mengubahnya. Gambar baru lewat toolbar di atas peta (B kotak, P poligon, T tangga · ? = bantuan).</p>
+          )}
           {tab === 'struktur' && <>
             {bsec}
       <h2 className={h2}>Lantai ({floors.length})</h2>
@@ -527,18 +618,18 @@ export default function EditorPanel() {
           {tab === 'periksa' && <>
       <h2 className={h2}>Periksa denah ({issues.length})</h2>
       {!issues.length ? <p className={hint}>Tidak ada masalah ditemukan. 👍</p> : <p className={hint}>Klik untuk membuka objeknya. Merah = sebaiknya diperbaiki, kuning = saran.</p>}
-      <ul className={cx(listCls, 'my-1 space-y-1 text-xs')}>
+      <div className="my-1 space-y-1 text-xs">
         {issues.map((x) => {
           const b = data.buildings.find((y) => y.id === x.bid)
           return (
-            <li key={x.key} className={cx('flex cursor-pointer gap-2 rounded-lg border border-l-[3px] border-slate-200 bg-white px-2.5 py-2 shadow-xs transition-colors hover:bg-slate-50', x.sev === 'err' ? 'border-l-red-500' : 'border-l-amber-400')} onClick={() => goTo(x.bid, x.level, x.ids)}>
+            <button key={x.key} type="button" className={cx('flex w-full cursor-pointer gap-2 rounded-lg border border-l-[3px] border-slate-200 bg-white px-2.5 py-2 text-left shadow-xs transition-colors hover:bg-slate-50', x.sev === 'err' ? 'border-l-red-500' : 'border-l-amber-400')} onClick={() => goTo(x.bid, x.level, x.ids)}>
               {x.sev === 'err' ? <CircleAlert className="mt-px size-4 flex-none text-red-500" /> : <TriangleAlert className="mt-px size-4 flex-none text-amber-500" />}
               <span className="min-w-0"><span className="text-slate-800">{x.text}</span>
               <small className="mt-0.5 block text-[11px] text-slate-400">{b?.name} · {b?.floors.find((f) => f.level === x.level)?.name ?? x.level}</small></span>
-            </li>
+            </button>
           )
         })}
-      </ul>
+      </div>
           </>}
           {tab === 'daftar' && <>
       <input className={cx(input, 'mt-2 mb-1')} type="search" placeholder="Cari ruangan, kode, perangkat, IP, MAC… (semua gedung)" value={query} onChange={(e) => setQuery(e.target.value)} />
@@ -548,28 +639,28 @@ export default function EditorPanel() {
         const hitD = data.devices.features.filter((f) => [f.properties.name, f.properties.ip, f.properties.mac, f.properties.model, f.properties.room].some((v) => v?.toLowerCase().includes(q))).slice(0, 50)
         return <>
           {!hitR.length && !hitD.length && <p className={hint}>Tidak ada yang cocok.</p>}
-          {hitR.length > 0 && <><h2 className={h2}>Ruangan ({hitR.length})</h2><ul className={cx(listCls, 'space-y-0.5')}>{hitR.map((f) => (
-            <li key={f.properties.id} className={item()} onClick={() => goTo(f.properties.building, f.properties.level, [f.properties.id])}>
+          {hitR.length > 0 && <><h2 className={h2}>Ruangan ({hitR.length})</h2><div className="space-y-0.5">{hitR.map((f) => (
+            <button key={f.properties.id} type="button" className={cx(item(), 'block w-full text-left')} onClick={() => goTo(f.properties.building, f.properties.level, [f.properties.id])}>
               {f.properties.code ? <b>{f.properties.code} </b> : null}{f.properties.name || '(tanpa nama)'} <small className="ml-1 text-xs text-slate-400">{floorLabel(f)}{f.properties.use ? ` · ${f.properties.use}` : ''}</small>
-            </li>))}</ul></>}
-          {hitD.length > 0 && <><h2 className={h2}>Perangkat ({hitD.length})</h2><ul className={cx(listCls, 'space-y-0.5')}>{hitD.map((f) => (
-            <li key={f.properties.id} className={item()} onClick={() => goTo(f.properties.building, f.properties.level, [f.properties.id])}>
+            </button>))}</div></>}
+          {hitD.length > 0 && <><h2 className={h2}>Perangkat ({hitD.length})</h2><div className="space-y-0.5">{hitD.map((f) => (
+            <button key={f.properties.id} type="button" className={cx(item(), 'block w-full text-left')} onClick={() => goTo(f.properties.building, f.properties.level, [f.properties.id])}>
               <span className={cx(dot(f.properties.type), 'mr-1.5')} /> {f.properties.name} <small className="ml-1 text-xs text-slate-400">{f.properties.ip} · {floorLabel(f)}</small>
-            </li>))}</ul></>}
+            </button>))}</div></>}
         </>
       })()}
       {!query.trim() && <>
       <h2 className={h2}>Perangkat di lantai ini ({devs.length})</h2>
-      <ul className={cx(listCls, 'space-y-0.5')}>
+      <div className="space-y-0.5">
         {devs.map((f) => (
-          <li key={f.properties.id} className={item(selectedIds.includes(f.properties.id))} onClick={(e) => {
+          <button key={f.properties.id} type="button" className={cx(item(selectedIds.includes(f.properties.id)), 'block w-full text-left')} onClick={(e) => {
             setTool('select')
             select(e.shiftKey ? [...selectedIds, f.properties.id] : [f.properties.id])
           }}>
             <span className={cx(dot(f.properties.type), 'mr-1.5')} /> {f.properties.name} <small className="ml-1 text-xs text-slate-400">{f.properties.ip}{f.properties.status === 'down' ? ' · DOWN' : ''}</small>
-          </li>
+          </button>
         ))}
-      </ul>
+      </div>
 
       <h2 className={h2}>Kabel di lantai ini ({floorLinks.length})</h2>
       <p className={hint}>Total semua gedung: {Object.entries(totals).map(([k, v]) => `${k} ${v.toFixed(0)} m`).join(' · ') || 'belum ada'}</p>
@@ -582,86 +673,59 @@ export default function EditorPanel() {
       {crossLinks.length > 0 && (
         <>
           <h2 className={h2}>Kabel antar lantai / gedung ({crossLinks.length})</h2>
-          <ul className={cx(listCls, 'space-y-0.5')}>
+          <div className="space-y-0.5">
             {crossLinks.map((l) => (
-              <li key={l.id} className={item(selectedIds.includes(l.id))} onClick={() => { setTool('select'); select([l.id]) }}>
+              <button key={l.id} type="button" className={cx(item(selectedIds.includes(l.id)), 'block w-full text-left')} onClick={() => { setTool('select'); select([l.id]) }}>
                 {devName(l.a)} ↔ {devName(l.b)} <small className="ml-1 text-xs text-slate-400">{SCOPE[scopeOf(l)]} · {l.kind} · {lenOf(l).toFixed(1)} m{l.label ? ` · ${l.label}` : ''}</small>
-              </li>
+              </button>
             ))}
-          </ul>
+          </div>
         </>
       )}
-      <ul className={cx(listCls, 'space-y-0.5')}>
+      <div className="space-y-0.5">
         {floorLinks.map((l) => (
-          <li key={l.id} className={item(selectedIds.includes(l.id))} onClick={() => { setTool('select'); select([l.id]) }}>
+          <button key={l.id} type="button" className={cx(item(selectedIds.includes(l.id)), 'block w-full text-left')} onClick={() => { setTool('select'); select([l.id]) }}>
             {devName(l.a)} ↔ {devName(l.b)} <small className="ml-1 text-xs text-slate-400">{l.kind} · {lenOf(l).toFixed(1)} m{l.label ? ` · ${l.label}` : ''}</small>
-          </li>
+          </button>
         ))}
-      </ul>
+      </div>
 
       <h2 className={h2}>Ruangan di lantai ini ({rooms.length})</h2>
-      <ul className={cx(listCls, 'space-y-0.5')}>
+      <div className="space-y-0.5">
         {rooms.map((f) => (
-          <li key={f.properties.id} className={item(selectedIds.includes(f.properties.id))} onClick={(e) => {
+          <button key={f.properties.id} type="button" className={cx(item(selectedIds.includes(f.properties.id)), 'block w-full text-left')} onClick={(e) => {
             setTool('select')
             select(e.shiftKey ? [...selectedIds, f.properties.id] : [f.properties.id])
           }}>
             {f.properties.locked ? '🔒 ' : ''}{f.properties.code ? <b>{f.properties.code} </b> : null}{f.properties.name || '(tanpa nama)'} <small className="ml-1 text-xs text-slate-400">{f.properties.kind === 'corridor' ? 'koridor' : f.properties.kind === 'stair' ? 'tangga' : f.properties.kind === 'void' ? 'void' : 'ruang'}</small>
-          </li>
+          </button>
         ))}
-      </ul>
+      </div>
 
       <h2 className={h2}>Pintu di lantai ini ({floorDoors.length})</h2>
-      <ul className={cx(listCls, 'space-y-0.5')}>
+      <div className="space-y-0.5">
         {floorDoors.map((f) => (
-          <li key={f.properties.id} className={item(selectedIds.includes(f.properties.id))} onClick={() => { setTool('select'); select([f.properties.id]) }}>
+          <button key={f.properties.id} type="button" className={cx(item(selectedIds.includes(f.properties.id)), 'block w-full text-left')} onClick={() => { setTool('select'); select([f.properties.id]) }}>
             Pintu {f.properties.width} m <small className="ml-1 text-xs text-slate-400">{data.rooms.features.find((r) => r.properties.id === f.properties.room)?.properties.name ?? ''}</small>
-          </li>
+          </button>
         ))}
-      </ul>
+      </div>
       </>}
 
           </>}
         </>
       )}
-      <details className={section}>
-        <summary className={summary}>Data: ekspor, impor, undo</summary>
-      <div className={tools}>
-        <button className={btn()} onClick={() => {
-          const a = document.createElement('a')
-          a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }))
-          a.download = 'netmap-export.json'
-          a.click()
-        }}>Ekspor JSON</button>
-        <button className={btn()} onClick={() => {
-          const bn = (id: string) => data.buildings.find((b) => b.id === id)
-          const fl = (id: string, lv: number) => bn(id)?.floors.find((f) => f.level === lv)?.name ?? lv
-          download('netmap-perangkat.csv', csv([['id', 'nama', 'jenis', 'model', 'ip', 'mac', 'port', 'status', 'gedung', 'lantai', 'ruang', 'catatan'],
-            ...data.devices.features.map((f) => { const p = f.properties; return [p.id, p.name, p.type, p.model ?? '', p.ip, p.mac ?? '', p.ports ?? '', p.status, bn(p.building)?.name ?? '', fl(p.building, p.level), p.room, p.notes ?? ''] })]), 'text/csv')
-          download('netmap-kabel.csv', csv([['id', 'dari', 'port_dari', 'ke', 'port_ke', 'jenis', 'label', 'panjang_m'],
-            ...data.links.map((l) => [l.id, devName(l.a), l.portA ?? '', devName(l.b), l.portB ?? '', l.kind, l.label ?? '', lenOf(l).toFixed(1)])]), 'text/csv')
-        }}>Ekspor CSV</button>
-        <label className={cx(btn(), 'flex-1')}>Impor JSON
-          <input type="file" accept="application/json" hidden onChange={async (e) => {
-            const f = e.target.files?.[0]
-            e.target.value = ''
-            if (!f) return
-            try {
-              const d = JSON.parse(await f.text())
-              if (!Array.isArray(d.buildings) || !d.buildings.length || !d.rooms?.features || !d.devices?.features) throw new Error('format salah')
-              if (confirm('Ganti semua data peta dengan isi file? (bisa di-undo)')) { importAll(d); setBuilding(d.buildings[0].id) }
-            } catch (err) { alert(`Impor gagal: ${err instanceof Error ? err.message : err}`) }
-          }} />
-        </label>
-      </div>
-      <div className={tools}>
-        <button className={btn()} disabled={!past} title="Ctrl+Z" onClick={() => undo()}>↶ Undo</button>
-        <button className={btn()} disabled={!future} title="Ctrl+Y" onClick={() => redo()}>↷ Redo</button>
       </div>
 
-      </details>
-      <Leaderboard />
-      <HistoryPanel />
+      <div className="flex-none border-t border-slate-200 bg-slate-50/80 px-3.5 py-2">
+        <div className="flex items-center gap-2" title="Nama akunmu: terlihat oleh editor lain dan tercatat di riwayat">
+          <span className="flex size-6 flex-none items-center justify-center rounded-full text-[11px] font-bold text-white shadow-xs" style={{ background: me.color }}>{(myName.trim()[0] ?? '?').toUpperCase()}</span>
+          <span className="min-w-0 flex-1 truncate text-xs font-medium text-slate-700">{myName}</span>
+          <button type="button" className={btn(showData ? 'on' : 'default', 'sm')} onClick={() => setShowData((v) => !v)}>
+            <Database className="size-3.5" /> Data &amp; riwayat
+          </button>
+        </div>
+      </div>
     </aside>
   )
 }
