@@ -567,17 +567,15 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
       {(() => {
         const act = floors.find((f) => f.level === level)
         return <>
-          <div className={grid2}>
-            <NumField label={`Tinggi ${act?.name ?? 'lantai'} (m)`} value={act?.height ?? FLOOR_H} digits={2} step="0.1" min="2" onCommit={(v) => { if (v >= 2 && v <= 20) updateFloor(building.id, level, { height: v === FLOOR_H ? undefined : v }) }} />
-            <p className={hint} style={{ alignSelf: 'end' }}>Lantai ke lantai. Dipakai untuk panjang kabel antar lantai dan jumlah anak tangga.</p>
-          </div>
-          <form className={row} onSubmit={(e) => { e.preventDefault(); setLevel(addFloor(building.id, newFloor.trim() || `Lantai ${floors.length + 1}`, copyFloor ? level : undefined, insertAt === 'below' ? level : undefined)); setNewFloor('') }}>
+          <NumField label={`Tinggi ${act?.name ?? 'lantai'} (m)`} value={act?.height ?? FLOOR_H} digits={2} step="0.1" min="2" onCommit={(v) => { if (v >= 2 && v <= 20) updateFloor(building.id, level, { height: v === FLOOR_H ? undefined : v }) }} />
+          <p className={cx(hint, 'mt-1')}>Jarak lantai ke lantai. Dipakai untuk panjang kabel antar lantai dan jumlah anak tangga.</p>
+          <form className={cx(row, 'mt-4 flex-wrap')} onSubmit={(e) => { e.preventDefault(); setLevel(addFloor(building.id, newFloor.trim() || `Lantai ${floors.length + 1}`, copyFloor ? level : undefined, insertAt === 'below' ? level : undefined)); setNewFloor('') }}>
             <input className={input} placeholder={`Lantai ${floors.length + 1}`} value={newFloor} onChange={(e) => setNewFloor(e.target.value)} />
             <select className={selectCls} value={insertAt} title="Posisi lantai baru" style={{ flex: 'none', width: 'auto' }} onChange={(e) => setInsertAt(e.target.value as 'top' | 'below')}>
               <option value="top">paling atas</option>
               <option value="below">di bawah {act?.name ?? 'lantai aktif'}</option>
             </select>
-            <button className={btn()}>+ Tambah</button>
+            <button className={cx(btn(), 'ml-auto')}>+ Tambah lantai</button>
           </form>
           {insertAt === 'below' && level === 0 && <p className={hint}>Lantai baru jadi lantai paling bawah (mis. basement); lantai lain naik satu urutan.</p>}
         </>

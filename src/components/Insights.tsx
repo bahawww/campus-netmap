@@ -125,7 +125,7 @@ export function LiveTab({ data }: { data: Data }) {
             {bb.map((r) => (
               <button key={r.l.id} type="button" className="flex w-full cursor-pointer flex-col items-start rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-slate-100" onClick={() => select(r.x.properties.id, r.x.properties.level, r.x.properties.building)}>
                 <div className="flex w-full items-center gap-1.5">
-                  <span className={cx('shrink-0 text-xs', r.down.length ? stDown : stUp)}>{r.down.length ? '▼ TERGANGGU' : '▲ NORMAL'}</span>
+                  {r.down.length ? <span className="shrink-0 rounded-md bg-red-50 px-1.5 py-px text-[11px] font-semibold text-red-700">Terganggu</span> : <span className="size-2 shrink-0 rounded-full bg-emerald-500" role="img" aria-label="Normal" />}
                   <span className="min-w-0 flex-1 truncate font-semibold text-slate-800">{r.x.properties.name} ↔ {r.y.properties.name}</span>
                 </div>
                 <small className={cx(sub, 'tabular-nums')}>{r.m.scope === 'backbone' ? 'Backbone' : 'Antar lantai'} · {r.l.kind} · {r.m.meters.toFixed(0)} m{r.rtt !== undefined ? ` · ~${r.rtt.toFixed(1)} ms` : ''} · {r.where}{r.down.length ? ` · ${r.down.join(', ')} DOWN` : ''}</small>
