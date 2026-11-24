@@ -1,9 +1,21 @@
 import { create } from 'zustand'
 import type { DeviceType } from './types'
 
+export type SideTab = 'jelajah' | 'live' | 'alat'
+export type StatusFilter = 'all' | 'down'
+
 interface MapState {
   view: 'peta' | 'topologi' | 'monitoring'
   setView: (v: 'peta' | 'topologi' | 'monitoring') => void
+  sideTab: SideTab
+  setSideTab: (sideTab: SideTab) => void
+  inspecting: boolean
+  openInspector: () => void
+  statusFilter: StatusFilter
+  setStatusFilter: (statusFilter: StatusFilter) => void
+  toggleDownOnly: () => void
+  searchFocusTick: number
+  focusSearch: () => void
   showCoverage: boolean // heatmap sinyal WiFi dari AP di lantai aktif
   wallDb: number // redaman per tembok (dB)
   setCoverage: (on: boolean) => void
@@ -27,6 +39,15 @@ interface MapState {
 export const useMapStore = create<MapState>((set) => ({
   view: 'peta',
   setView: (view) => set({ view }),
+  sideTab: 'jelajah',
+  setSideTab: (sideTab) => set({ sideTab, inspecting: false }),
+  inspecting: false,
+  openInspector: () => set({ inspecting: true }),
+  statusFilter: 'all',
+  setStatusFilter: (statusFilter) => set({ statusFilter }),
+  toggleDownOnly: () => set((s) => ({ statusFilter: s.statusFilter === 'down' ? 'all' : 'down' })),
+  searchFocusTick: 0,
+  focusSearch: () => set((s) => ({ sideTab: 'jelajah', inspecting: false, searchFocusTick: s.searchFocusTick + 1 })),
   showCoverage: false,
   wallDb: 5,
   setCoverage: (showCoverage) => set({ showCoverage }),
@@ -40,12 +61,12 @@ export const useMapStore = create<MapState>((set) => ({
   selectedId: null,
   types: { router: true, switch: true, ap: true, server: true },
   query: '',
-  setBuilding: (buildingId) => set((s) => ({ buildingId, level: s.levels[buildingId] ?? 0, selectedId: null })),
-  setLevel: (level) => set((s) => ({ level, selectedId: null, levels: s.buildingId ? { ...s.levels, [s.buildingId]: level } : s.levels })),
+  setBuilding: (buildingId) => set((s) => ({ buildingId, level: s.levels[buildingId] ?? 0, selectedId: null, inspecting: false })),
+  setLevel: (level) => set((s) => ({ level, selectedId: null, inspecting: false, levels: s.buildingId ? { ...s.levels, [s.buildingId]: level } : s.levels })),
   // Memilih perangkat dari lantai lain ikut pindah lantai (seperti klik POI di peta bandara)
   select: (selectedId, level, buildingId) => set((s) => {
     const b = buildingId ?? s.buildingId, lv = level ?? (buildingId && buildingId !== s.buildingId ? s.levels[b] ?? 0 : s.level)
-    return { selectedId, level: lv, buildingId: b, levels: b ? { ...s.levels, [b]: lv } : s.levels }
+    return { selectedId, inspecting: selectedId !== null, level: lv, buildingId: b, levels: b ? { ...s.levels, [b]: lv } : s.levels }
   }),
   toggleType: (t) => set((s) => ({ types: { ...s.types, [t]: !s.types[t] } })),
   setQuery: (query) => set({ query }),

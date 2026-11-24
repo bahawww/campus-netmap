@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { Data } from '../dataStore'
 import { buildGraph, impactOf } from '../analysis'
 import { SOURCE_NAME, fmtAgo, librenms as fetchLnms, nms as fetchNms, useLive, type HourPoint, type Lnms, type Nms } from '../live'
+import { useMe } from '../collab'
 import { useMapStore } from '../store'
 import { KIND_NAME, classifyTopology, patternHealth, type Health, type Pattern } from '../topology/classify'
 import type { DeviceProps, DeviceType } from '../types'
@@ -82,6 +83,7 @@ function Spark({ series, now }: { series: HourPoint[] | undefined; now: number }
 
 export default function Monitoring({ data }: { data: Data }) {
   const live = useLive((s) => s.devices)
+  const isAdmin = useMe((s) => s.role === 'admin')
   const { events, source, stale, seen, ok } = useLive()
   const { select, setView } = useMapStore()
   const [stats, setStats] = useState<Nms | null>(null)
@@ -158,6 +160,7 @@ export default function Monitoring({ data }: { data: Data }) {
           <div className="flex items-center gap-3 text-xs">
             {(!ok || err) && <span className="rounded-md bg-red-50 px-2 py-1 font-medium text-red-800">▼ Server pemantau tidak merespons</span>}
             <a href="/account" className="font-medium text-primary-700 hover:underline">Akun</a>
+            {isAdmin && <a href="/admin" className="font-medium text-primary-700 hover:underline">Pengguna</a>}
             <a href="/logout" className="font-medium text-primary-700 hover:underline">Keluar</a>
           </div>
         </header>
