@@ -213,7 +213,8 @@ function Canvas({ layout, devices, data, allLabels, showAp, query, ringHealth, h
         data: { p, down: effStatus(p, live) === 'down', where: where(p), apHidden: apHidden.get(p.id)?.n ?? 0, apDown: apHidden.get(p.id)?.down ?? 0, used: usedPorts.get(p.id) ?? 0, hl: lit ? hl!.kind : null, selected: p.id === selectedId, ring: ringNode.has(p.id), roles: roles.get(p.id) ?? '' } satisfies DevData,
       })
     }
-    return out
+    // width/height eksplisit: tanpa ini MiniMap tidak tahu ukuran node (node tidak dikendalikan lewat onNodesChange) dan tampil kosong
+    return out.map((n) => (typeof n.style?.width === 'number' ? { ...n, width: n.style.width as number, height: n.style.height as number } : { ...n, width: NODE_W, height: NODE_H }))
   }, [layout, devices, live, hl, apHidden, usedPorts, selectedId, ringNode, ringHealth, bName, where, roles])
 
   const edges: Edge[] = useMemo(() => {
@@ -282,7 +283,7 @@ function Canvas({ layout, devices, data, allLabels, showAp, query, ringHealth, h
           onEdgeMouseEnter={(_, e) => hoverIn({ kind: 'edge', id: e.id })} onEdgeMouseLeave={hoverOut}>
           <AutoFit onDone={onDone} />
           <Background gap={24} />
-          <MiniMap pannable zoomable nodeColor={(n) => (n.type === 'device' ? ACCENT[(n.data as DevData).p.type] : n.type === 'ring' ? '#d0bfff' : '#e9ecef')} maskColor="#f1f3f566" />
+          <MiniMap pannable zoomable nodeColor={(n) => (n.type === 'device' ? ACCENT[(n.data as DevData).p.type] : n.type === 'ring' ? '#d0bfff' : '#cfe0fb')} nodeStrokeColor="#9db8ea" nodeStrokeWidth={1} maskColor="#e8f0ff99" className="overflow-hidden rounded-lg !bg-white shadow-md" />
         </ReactFlow>
       </FocusCtx.Provider>
     </div>
