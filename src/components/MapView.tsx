@@ -16,6 +16,7 @@ import { follow, setPresence, useFollow, usePeers } from '../collab'
 import { coverageCached } from '../coverage'
 import { useAnalysis } from '../analysis'
 import { effStatus, useLiveDevices } from '../live'
+import { muteStyleLayer } from '../basemap'
 import { linkMeta } from '../links'
 import { landingLevels, stairInfo, stairSpec } from '../stairs'
 import { planCorners, planUrl, usePlan } from '../plan'
@@ -47,7 +48,7 @@ function useBaseStyle() {
         ...st,
         layers: st.layers
           .filter((l) => l.type !== 'fill-extrusion' && (l.type !== 'symbol' || KEEP_LABELS.includes(l.id)))
-          .map((l) => (l.id === 'building' ? ({ ...l, maxzoom: 24, paint: { ...l.paint, 'fill-outline-color': 'hsl(35,6%,79%)' } } as typeof l) : l)),
+          .map((l) => muteStyleLayer(l.id === 'building' ? ({ ...l, maxzoom: 24, paint: { ...l.paint, 'fill-outline-color': 'hsl(35,6%,79%)' } } as typeof l) : l)),
       }))
       .catch(() => setStyle(fallbackStyle))
   }, [])
@@ -166,13 +167,19 @@ export default function MapView({
   }, [links, devices, visibleDevices, live, buildings])
   // Void = bukaan tanpa lantai: dilubangkan dari pelat lantai (cincin dalam, berlawanan arah)
   const voidRings = (bid: string, lv: number) => rooms.features.filter((f) => f.properties.kind === 'void' && f.properties.building === bid && f.properties.level === lv).map((f) => [...f.geometry.coordinates[0]].reverse())
+  // Kesehatan gedung untuk pewarnaan: none (tanpa perangkat), up, warn (sebagian DOWN), down (semua DOWN)
+  const healthOf = (bid: string) => {
+    const ds = devices.features.filter((f) => f.properties.building === bid)
+    const down = ds.filter((f) => effStatus(f.properties, live) === 'down').length
+    return !ds.length ? 'none' : !down ? 'up' : down === ds.length ? 'down' : 'warn'
+  }
   const mkBuildings = (holes: boolean): GeoJSON.FeatureCollection => ({
     type: 'FeatureCollection',
-    features: buildings.map((b) => ({ type: 'Feature' as const, properties: { id: b.id, name: b.name, active: overview || b.id === building.id, sel: showOthers || b.id === building.id, focus: !overview && b.id === building.id, color: b.color ?? null, floorColor: b.floors.find((f) => f.level === levelOf(b.id))?.color ?? null }, geometry: { type: 'Polygon' as const, coordinates: [close(b.outline), ...(b.holes ?? []).map(close), ...(holes ? voidRings(b.id, levelOf(b.id)) : [])] } })),
+    features: buildings.map((b) => ({ type: 'Feature' as const, properties: { id: b.id, name: b.name, health: healthOf(b.id), active: overview || b.id === building.id, sel: showOthers || b.id === building.id, focus: !overview && b.id === building.id, color: b.color ?? null, floorColor: b.floors.find((f) => f.level === levelOf(b.id))?.color ?? null }, geometry: { type: 'Polygon' as const, coordinates: [close(b.outline), ...(b.holes ?? []).map(close), ...(holes ? voidRings(b.id, levelOf(b.id)) : [])] } })),
   })
   // Void hanya melubangi pelat lantai (tampil saat zoom dekat); cangkang gedung di zoom jauh tetap utuh
-  const buildingsData = useMemo(() => mkBuildings(false), [buildings, building.id, overview, level, showOthers, levels]) // eslint-disable-line react-hooks/exhaustive-deps
-  const floorsData = useMemo(() => mkBuildings(true), [buildings, building.id, overview, level, rooms, showOthers, levels]) // eslint-disable-line react-hooks/exhaustive-deps
+  const buildingsData = useMemo(() => mkBuildings(false), [buildings, building.id, overview, level, showOthers, levels, devices, live]) // eslint-disable-line react-hooks/exhaustive-deps
+  const floorsData = useMemo(() => mkBuildings(true), [buildings, building.id, overview, level, rooms, showOthers, levels, devices, live]) // eslint-disable-line react-hooks/exhaustive-deps
   // Void = bukaan di pelat lantai: yang tampak di bawahnya adalah isi lantai di bawahnya (dimmed), bukan peta dasar. Dasar abu-abu kalau tak ada lantai di bawah.
   const belowData = useMemo<GeoJSON.FeatureCollection>(() => ({
     type: 'FeatureCollection',
@@ -181,7 +188,7 @@ export default function MapView({
       if (!rooms.features.some((f) => f.properties.kind === 'void' && f.properties.building === b.id && f.properties.level === lv)) return []
       return rooms.features.filter((f) => f.properties.building === b.id && f.properties.level === lv - 1 && f.properties.kind !== 'void')
     }),
-  }), [buildings, building.id, overview, level, rooms, showOthers, levels]) // eslint-disable-line react-hooks/exhaustive-deps
+  }), [buildings, building.id, overview, level, rooms, showOthers, levels, devices, live]) // eslint-disable-line react-hooks/exhaustive-deps
   // Tangga: tiap lantai punya segmennya sendiri (lihat src/stairs.ts). Bordes tampil pudar ("hantu", klik = pindah ke lantainya) di lantai lajur sebelahnya.
   // Arah dari lantai ini: naik bila tujuan di atas, turun bila di bawah. Garis anak tangga + panah.
   const { roomsData, stepsData, info } = useMemo(() => {
@@ -534,7 +541,7 @@ export default function MapView({
         </>
       )}
       <Source id="buildings" type="geojson" data={buildingsData}>
-        <Layer id="bld-fill" type="fill" maxzoom={FLOOR_ZOOM} filter={focusOn ? ['==', ['get', 'sel'], true] : ['has', 'id']} paint={{ 'fill-color': ['coalesce', ['get', 'color'], '#adb5bd'], 'fill-opacity': overview ? 0.85 : ['interpolate', ['linear'], ['zoom'], 17, 0.9, 18.5, 0.4] }} />
+        <Layer id="bld-fill" type="fill" maxzoom={FLOOR_ZOOM} filter={focusOn ? ['==', ['get', 'sel'], true] : ['has', 'id']} paint={{ 'fill-color': ['coalesce', ['get', 'color'], ['match', ['get', 'health'], 'up', '#c9ecd6', 'warn', '#fde3b0', 'down', '#f6bcbc', '#e4e8ee']], 'fill-opacity': overview ? 0.85 : ['interpolate', ['linear'], ['zoom'], 17, 0.9, 18.5, 0.4] }} />
       </Source>
       <Source id="void-base" type="geojson" data={buildingsData}>
         <Layer id="void-base-fill" type="fill" minzoom={FLOOR_ZOOM} filter={['==', ['get', 'sel'], true]} paint={{ 'fill-color': '#adb5bd', 'fill-opacity': 1 }} />
@@ -544,12 +551,12 @@ export default function MapView({
         <Layer id="below-line" type="line" minzoom={FLOOR_ZOOM} paint={{ 'line-color': '#495057', 'line-width': 1, 'line-opacity': 0.5 }} />
       </Source>
       <Source id="floors" type="geojson" data={floorsData}>
-        <Layer id="bld-fill-near" type="fill" minzoom={FLOOR_ZOOM} filter={focusOn ? ['==', ['get', 'sel'], true] : ['has', 'id']} paint={{ 'fill-color': ['coalesce', ['get', 'color'], '#adb5bd'], 'fill-opacity': overview ? 0.85 : ['interpolate', ['linear'], ['zoom'], 17, 0.9, 18.5, 0.4] }} />
+        <Layer id="bld-fill-near" type="fill" minzoom={FLOOR_ZOOM} filter={focusOn ? ['==', ['get', 'sel'], true] : ['has', 'id']} paint={{ 'fill-color': ['coalesce', ['get', 'color'], ['match', ['get', 'health'], 'up', '#c9ecd6', 'warn', '#fde3b0', 'down', '#f6bcbc', '#e4e8ee']], 'fill-opacity': overview ? 0.85 : ['interpolate', ['linear'], ['zoom'], 17, 0.9, 18.5, 0.4] }} />
         <Layer id="floor-fill" type="fill" minzoom={FLOOR_ZOOM} filter={['==', ['get', 'sel'], true]} paint={{ 'fill-color': ['coalesce', ['get', 'floorColor'], '#ffec99'], 'fill-opacity': 1 }} />
       </Source>
       <Source id="buildings-top" type="geojson" data={buildingsData}>
-        <Layer id="bld-line" type="line" filter={focusOn ? ['==', ['get', 'sel'], true] : ['has', 'id']} paint={{ 'line-color': ['case', ['get', 'focus'], '#e67700', '#495057'], 'line-width': ['case', ['get', 'active'], 2.5, 1.5], 'line-dasharray': [3, 2] }} />
-        <Layer id="bld-label" type="symbol" filter={focusOn ? ['==', ['get', 'sel'], true] : ['has', 'id']} maxzoom={FLOOR_ZOOM} layout={{ 'text-field': ['get', 'name'], 'text-size': 14, 'text-font': ['Noto Sans Bold'] }} paint={{ 'text-color': '#212529', 'text-halo-color': '#fff', 'text-halo-width': 1.5 }} />
+        <Layer id="bld-line" type="line" filter={focusOn ? ['==', ['get', 'sel'], true] : ['has', 'id']} paint={{ 'line-color': ['case', ['get', 'focus'], '#1f5eff', ['match', ['get', 'health'], 'up', '#3f9b66', 'warn', '#c98a14', 'down', '#c93b3b', '#8b95a5']], 'line-width': ['case', ['get', 'active'], 2, 1.25] }} />
+        <Layer id="bld-label" type="symbol" filter={focusOn ? ['==', ['get', 'sel'], true] : ['has', 'id']} maxzoom={FLOOR_ZOOM} layout={{ 'text-field': ['get', 'name'], 'text-size': 14, 'text-font': ['Noto Sans Bold'] }} paint={{ 'text-color': '#1c2330', 'text-halo-color': '#fff', 'text-halo-width': 1.5 }} />
       </Source>
 
       <Source id="stair-shadow" type="geojson" data={shadowData}>

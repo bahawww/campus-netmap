@@ -31,7 +31,7 @@ const h2 = 'mb-3 text-sm font-semibold text-slate-900'
 
 function Tile({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: 'bad' | 'warn' }) {
   return (
-    <div className={card}>
+    <div className="min-w-0 bg-white p-4">
       <div className="text-xs font-medium text-slate-500">{label}</div>
       <div className={cx('mt-1 text-2xl font-semibold tabular-nums', tone === 'bad' ? 'text-red-700' : tone === 'warn' ? 'text-amber-700' : 'text-slate-900')}>{value}</div>
       {sub && <div className="mt-0.5 text-xs text-slate-500">{sub}</div>}
@@ -63,7 +63,7 @@ function AvailabilityChart({ hours }: { hours: HourPoint[] }) {
       </svg>
       {h && hot !== null && (
         <div className="pointer-events-none absolute top-0 rounded-md border border-slate-200 bg-white px-2 py-1 text-xs whitespace-nowrap shadow-md" style={(L + hot * bw) / W > 0.5 ? { right: `${100 - ((L + hot * bw) / W) * 100}%` } : { left: `${((L + (hot + 1) * bw) / W) * 100}%` }}>
-          <b className="text-slate-900">{HOUR.format(h.t)}</b> · {h.n ? `${pct(h.up / h.n)} UP` : 'tanpa data'}{h.avg !== null ? ` · RTT ${ms(h.avg)}` : ''}
+          <span className="font-semibold text-slate-900">{HOUR.format(h.t)}</span> · {h.n ? `${pct(h.up / h.n)} UP` : 'tanpa data'}{h.avg !== null ? ` · RTT ${ms(h.avg)}` : ''}
         </div>
       )}
       {!hours.some((p) => p.n) && <p className="absolute inset-0 flex items-center justify-center text-xs text-slate-500">Belum ada data pemantauan 24 jam terakhir.</p>}
@@ -167,31 +167,57 @@ export default function Monitoring({ data }: { data: Data }) {
         {stale && <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">⚠ {source === 'librenms' ? 'LibreNMS tidak bisa diakses' : 'Probe kampus tidak melapor'}{seen ? ` sejak ${fmtAgo(seen)} lalu` : ''}. Status live tidak diketahui; yang tampil adalah status manual.</p>}
         {L?.error && <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900">▼ Gagal mengambil data LibreNMS: {L.error}</p>}
 
-        <section className={cx('grid grid-cols-2 gap-3 md:grid-cols-3', L ? 'xl:grid-cols-7' : 'xl:grid-cols-6')} aria-label="Ringkasan">
-          <Tile label="Perangkat" value={String(devs.length)} sub={`${devs.length - none} dipantau`} />
-          <Tile label="UP" value={String(up.length)} sub={devs.length ? pct(up.length / devs.length) : undefined} />
-          <Tile label="Alarm (DOWN)" value={String(down.length)} tone={down.length ? 'bad' : undefined} sub={down.length ? `${impact.all} perangkat ikut terputus` : 'tidak ada'} />
-          <Tile label="Availability 24 jam" value={pct(tot.n ? tot.up / tot.n : null)} tone={!tot.n ? undefined : tot.up / tot.n < 0.9 ? 'bad' : tot.up / tot.n < 0.99 ? 'warn' : undefined} sub="semua hasil ping" />
-          <Tile label="RTT rata-rata 24 jam" value={ms(avgRtt)} />
-          <Tile label="Tidak dipantau" value={String(none)} sub={L ? 'tidak cocok dengan LibreNMS' : 'tanpa IP valid / belum di-ping'} />
-          {L && <Tile label="Alert LibreNMS" value={String(lAlerts.length)} tone={lAlerts.some((a) => a.severity === 'critical') ? 'bad' : lAlerts.length ? 'warn' : undefined} sub={`${lAlerts.filter((a) => a.severity === 'critical').length} critical`} />}
+        <section className="grid gap-4 lg:grid-cols-3" aria-label="Ringkasan">
+          <div className={cx(card, 'flex flex-col justify-between gap-4 p-5')}>
+            <div>
+              <div className="text-xs font-medium text-slate-500">Kondisi jaringan</div>
+              <div className="mt-2 flex items-baseline gap-2">
+                <span className={cx('text-5xl leading-none font-semibold tabular-nums', down.length ? 'text-red-600' : 'text-emerald-600')}>{down.length || up.length}</span>
+                <span className="text-sm text-slate-600">{down.length ? 'alarm aktif' : 'perangkat UP, tidak ada alarm'}</span>
+              </div>
+              {down.length > 0 && <p className="mt-1.5 text-xs text-slate-500">{impact.all} perangkat lain ikut terputus</p>}
+            </div>
+            <div>
+              <div className="flex h-2 overflow-hidden rounded-full bg-slate-200" role="img" aria-label={`${up.length} UP, ${down.length} DOWN, ${none} tidak dipantau dari ${devs.length} perangkat`}>
+                <span className="bg-emerald-500" style={{ width: `${devs.length ? (up.length / devs.length) * 100 : 0}%` }} />
+                <span className="bg-red-500" style={{ width: `${devs.length ? (down.length / devs.length) * 100 : 0}%` }} />
+              </div>
+              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600 tabular-nums">
+                <span><span className="mr-1.5 inline-block size-2 rounded-full bg-emerald-500" />{up.length} UP{devs.length ? ` (${pct(up.length / devs.length)})` : ''}</span>
+                <span><span className="mr-1.5 inline-block size-2 rounded-full bg-red-500" />{down.length} DOWN</span>
+                {none > 0 && <span><span className="mr-1.5 inline-block size-2 rounded-full bg-slate-300" />{none} tidak dipantau</span>}
+              </div>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-slate-200 shadow-xs ring-1 ring-slate-200 lg:col-span-2 [&>:last-child:nth-child(odd)]:col-span-2">
+            <Tile label="Perangkat" value={String(devs.length)} sub={`${devs.length - none} dipantau`} />
+            <Tile label="Availability 24 jam" value={pct(tot.n ? tot.up / tot.n : null)} tone={!tot.n ? undefined : tot.up / tot.n < 0.9 ? 'bad' : tot.up / tot.n < 0.99 ? 'warn' : undefined} sub="semua hasil ping" />
+            <Tile label="RTT rata-rata 24 jam" value={ms(avgRtt)} />
+            <Tile label="Tidak dipantau" value={String(none)} sub={L ? 'tidak cocok dengan LibreNMS' : 'tanpa IP valid / belum di-ping'} />
+            {L && <Tile label="Alert LibreNMS" value={String(lAlerts.length)} tone={lAlerts.some((a) => a.severity === 'critical') ? 'bad' : lAlerts.length ? 'warn' : undefined} sub={`${lAlerts.filter((a) => a.severity === 'critical').length} critical`} />}
+          </div>
         </section>
 
         <div className="grid items-start gap-4 lg:grid-cols-5">
           <section className={cx(card, 'lg:col-span-3')} aria-label="Alarm aktif">
             <h2 className={h2}>Alarm aktif ({alarms.length})</h2>
             {!alarms.length && <p className="text-sm text-slate-500">▲ Semua perangkat yang dipantau UP.</p>}
-            <ul className="divide-y divide-slate-100">
-              {alarms.slice(0, 12).map((d) => (
-                <li key={d.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
-                  <span className="text-xs font-semibold text-red-700">▼ DOWN</span>
-                  <span className="min-w-0 flex-1"><b className="font-semibold text-slate-900">{d.name}</b> <span className="text-xs text-slate-500">{TYPE_LABEL[d.type]} · {d.ip || 'tanpa IP'} · {where(d)}</span></span>
-                  <span className="text-xs text-slate-600">{live[d.id] ? `sejak ${fmtAgo(live[d.id].since)}` : 'status manual'}</span>
-                  {(impact.each.get(d.id) ?? 0) > 0 && <span className="rounded-md bg-red-50 px-1.5 py-0.5 text-xs font-medium text-red-800">memutus {impact.each.get(d.id)} perangkat</span>}
-                  <button className="cursor-pointer text-xs font-medium text-primary-700 hover:underline" onClick={() => open(d)}>Lihat di peta</button>
-                </li>
-              ))}
-            </ul>
+            {alarms.length > 0 && (
+              <div className="overflow-x-auto"><table className="w-full min-w-[520px] text-sm">
+                <thead><tr className="text-left text-xs text-slate-500"><th className="pb-2 font-medium">Perangkat</th><th className="pb-2 font-medium">Lokasi</th><th className="pb-2 text-right font-medium">Dampak</th><th className="pb-2 text-right font-medium">Sejak</th><th className="pb-2"><span className="sr-only">Aksi</span></th></tr></thead>
+                <tbody className="divide-y divide-slate-100">
+                  {alarms.slice(0, 12).map((d) => (
+                    <tr key={d.id} className="hover:bg-slate-50">
+                      <td className="py-2 pr-3"><span className="flex items-center gap-2"><span className="size-2 flex-none rounded-full bg-red-500" aria-hidden="true" /><span className="font-semibold text-slate-900">{d.name}</span><span className="text-xs text-slate-500">{TYPE_LABEL[d.type]}</span></span><span className="ml-4 block font-mono text-xs text-slate-500">{d.ip || 'tanpa IP'}</span></td>
+                      <td className="py-2 pr-3 text-xs text-slate-600">{where(d)}</td>
+                      <td className="py-2 pr-3 text-right">{(impact.each.get(d.id) ?? 0) > 0 ? <span className="rounded-md bg-red-50 px-1.5 py-0.5 text-xs font-medium text-red-700 tabular-nums">{impact.each.get(d.id)} perangkat</span> : <span className="text-xs text-slate-400">–</span>}</td>
+                      <td className="py-2 pr-3 text-right text-xs whitespace-nowrap text-slate-600 tabular-nums">{live[d.id] ? fmtAgo(live[d.id].since) : 'manual'}</td>
+                      <td className="py-2 text-right"><button className="cursor-pointer text-xs font-medium text-primary-700 hover:underline" onClick={() => open(d)}>Lihat di peta</button></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table></div>
+            )}
             {alarms.length > 12 && <p className="mt-1 text-xs text-slate-500">+{alarms.length - 12} lainnya di tabel perangkat.</p>}
           </section>
           <section className={cx(card, 'lg:col-span-2')} aria-label="Availability 24 jam">

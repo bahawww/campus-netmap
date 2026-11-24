@@ -78,9 +78,15 @@ export const clientIp = (req: IncomingMessage) => String(req.headers['x-forwarde
 
 // ---- HTML kecil untuk halaman server (login, akun, admin)
 export const esc = (s: unknown) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
-const page = (title: string, body: string) => `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>
-<style>body{font-family:system-ui,sans-serif;margin:0;background:#f1f3f5;color:#212529}main{max-width:760px;margin:0 auto;padding:24px 16px}form.box{display:flex;flex-direction:column;gap:10px;width:260px;margin:12vh auto}input,select,button{padding:8px;font-size:14px;border:1px solid #bbb;border-radius:6px;background:#fff}button{cursor:pointer;font-weight:600}.err{color:#c92a2a}.ok{color:#2b8a3e}table{width:100%;border-collapse:collapse;background:#fff;border-radius:8px;overflow:hidden}td,th{padding:8px;border-bottom:1px solid #e9ecef;text-align:left;font-size:14px;vertical-align:middle}td form{display:inline-flex;gap:4px;margin:2px 0}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}a{color:#1c7ed6}.muted{color:#868e96}</style></head><body>${body}</body></html>`
-const loginPage = (err: string) => page('Masuk', `<form class="box" method="post" action="/login"><h3 style="margin:0">Peta Jaringan Kampus</h3>${err ? `<p class="err" style="margin:0">${esc(err)}</p>` : ''}<input name="user" placeholder="User" autocomplete="username" autofocus required><input name="pass" type="password" placeholder="Password" autocomplete="current-password" required><button>Masuk</button></form>`)
+const ICONS = ['/favicon.svg', '/favicon.ico', '/apple-touch-icon.png']
+const page = (title: string, body: string) => `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} · Campus Netmap</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<style>:root{--bg:oklch(.984 .004 255);--card:#fff;--fg:oklch(.21 .018 255);--muted:oklch(.5 .016 255);--line:oklch(.924 .008 255);--line2:oklch(.868 .011 255);--acc:oklch(.54 .2 262);--acc2:oklch(.47 .19 262);--err:oklch(.5 .19 26);--ok:oklch(.46 .14 152)}
+*{box-sizing:border-box}body{font:14px/1.5 Inter,system-ui,sans-serif;margin:0;background:var(--bg);color:var(--fg);-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}main{max-width:960px;margin:0 auto;padding:32px 16px}h2{font-size:20px;line-height:1.3;margin:12px 0 16px}
+form.box{width:min(360px,calc(100% - 32px));margin:14vh auto 0;padding:28px 24px;background:var(--card);border-radius:14px;box-shadow:0 1px 2px oklch(.21 .018 255/.06),0 0 0 1px var(--line)}form.box img{width:40px;height:40px;display:block}form.box h1{font-size:20px;line-height:1.3;margin:14px 0 2px}form.box p{margin:0 0 16px}form.box label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-top:12px}form.box input{margin-top:4px}form.box button{width:100%;margin-top:20px}
+input,select,button{font:inherit;font-size:14px;min-height:36px;padding:6px 10px;border:1px solid var(--line2);border-radius:8px;background:#fff;color:var(--fg)}form.box input{width:100%}input::placeholder{color:oklch(.62 .014 255)}input:focus,select:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px oklch(.54 .2 262/.18)}button:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button{cursor:pointer;font-weight:600;transition:background-color .15s,border-color .15s,transform .15s}button:hover:not(:disabled){background:oklch(.966 .006 255)}button:active:not(:disabled){transform:scale(.98)}button:disabled{opacity:.5;cursor:default}form.box button,form.row>button:last-child{background:var(--acc);border-color:var(--acc);color:#fff}form.box button:hover:not(:disabled),form.row>button:last-child:hover:not(:disabled){background:var(--acc2);border-color:var(--acc2)}
+.err{color:var(--err);font-weight:500}.ok{color:var(--ok);font-weight:500}table{width:100%;border-collapse:collapse;background:var(--card);border-radius:12px;overflow:hidden;box-shadow:0 0 0 1px var(--line)}th{font-size:12px;font-weight:600;color:var(--muted)}td,th{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}tr:last-child td{border-bottom:0}td form{display:inline-flex;gap:6px;margin:2px 0}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}.row>input{flex:1 1 140px;min-width:0}a{color:var(--acc2);text-decoration-color:oklch(.54 .2 262/.35);text-underline-offset:3px}.muted{color:var(--muted);font-size:13px}.w{font-weight:600}@media(max-width:640px){main{overflow-x:auto}table{min-width:640px}}@media(prefers-reduced-motion:reduce){*{transition:none!important}}</style></head><body>${body}</body></html>`
+const loginPage = (err: string) => page('Masuk', `<form class="box" method="post" action="/login"><img src="/favicon.svg" alt=""><h1>Campus Netmap</h1><p class="muted">Masuk untuk membuka peta jaringan kampus.</p>${err ? `<p class="err" role="alert">${esc(err)}</p>` : ''}<label>User<input name="user" autocomplete="username" autofocus required></label><label>Password<input name="pass" type="password" autocomplete="current-password" required></label><button>Masuk</button></form>`)
 const html = (res: ServerResponse, code: number, body: string) => { res.writeHead(code, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY' }); res.end(body) }
 const redirect = (res: ServerResponse, to: string, cookie?: string) => { res.writeHead(303, { location: to, ...(cookie ? { 'set-cookie': cookie } : {}) }); res.end() }
 const form = (req: IncomingMessage) => new Promise<URLSearchParams>((done) => {
@@ -91,7 +97,7 @@ const form = (req: IncomingMessage) => new Promise<URLSearchParams>((done) => {
 
 // Halaman akun (semua pengguna): ganti kata sandi sendiri
 function accountPage(u: User, msg = '', ok = false) {
-  return page('Akun', `<main><p><a href="/">← Peta</a></p><h2>Akun</h2><p>${esc(u.name)} (<b>${esc(u.username)}</b>), peran <b>${u.role}</b></p>
+  return page('Akun', `<main><p><a href="/">← Peta</a></p><h2>Akun</h2><p>${esc(u.name)} (<span class="w">${esc(u.username)}</span>), peran <span class="w">${u.role}</span></p>
 ${msg ? `<p class="${ok ? 'ok' : 'err'}">${esc(msg)}</p>` : ''}<form method="post" action="/account" class="row"><input name="old" type="password" placeholder="Kata sandi sekarang" autocomplete="current-password" required><input name="pass" type="password" placeholder="Kata sandi baru (min. 8)" autocomplete="new-password" required><button>Ganti kata sandi</button></form>
 <p class="muted">Setelah diganti, semua sesi akun ini keluar.</p></main>`)
 }
@@ -99,7 +105,7 @@ ${msg ? `<p class="${ok ? 'ok' : 'err'}">${esc(msg)}</p>` : ''}<form method="pos
 // Halaman admin: daftar pengguna, tambah, ubah peran, reset sandi, nonaktifkan, hapus
 function adminPage(me: User, msg = '', ok = false) {
   const opts = (r: string) => ROLES.map((x) => `<option${x === r ? ' selected' : ''}>${x}</option>`).join('')
-  const rows = users.list().map((u) => `<tr><td><b>${esc(u.username)}</b><br><span class="muted">${esc(u.name)}</span></td>
+  const rows = users.list().map((u) => `<tr><td><span class="w">${esc(u.username)}</span><br><span class="muted">${esc(u.name)}</span></td>
 <td><form method="post" action="/admin"><input type="hidden" name="op" value="role"><input type="hidden" name="id" value="${u.id}"><select name="role">${opts(u.role)}</select><button>Simpan</button></form></td>
 <td><form method="post" action="/admin"><input type="hidden" name="op" value="pass"><input type="hidden" name="id" value="${u.id}"><input name="pass" type="password" placeholder="Sandi baru" autocomplete="new-password" size="10" required><button>Reset</button></form></td>
 <td><form method="post" action="/admin"><input type="hidden" name="op" value="${u.disabled ? 'enable' : 'disable'}"><input type="hidden" name="id" value="${u.id}"><button${u.id === me.id ? ' disabled' : ''}>${u.disabled ? 'Aktifkan' : 'Nonaktifkan'}</button></form></td>
@@ -158,6 +164,7 @@ export function auth(env: { NETMAP_USER?: string; NETMAP_PASS?: string }): Serve
       const path = (req.url ?? '/').split('?')[0]
       if (path === '/healthz') { res.writeHead(200, { 'content-type': 'text/plain' }); return void res.end('ok') }
       if (path.startsWith('/api/probe/')) return next()
+      if (ICONS.includes(path)) return next() // ikon situs boleh diambil sebelum login
       // Permintaan yang mengubah sesuatu harus dari situs ini sendiri (cookie SameSite=Strict + cek Origin)
       if (req.method !== 'GET' && req.method !== 'HEAD' && req.headers.origin) {
         let host = ''

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Activity, Building2, Compass, LogOut, PanelLeftClose, PencilRuler, Search, SlidersHorizontal, Users, X } from 'lucide-react'
+import { Activity, Building2, LogOut, PanelLeftClose, PencilRuler, Search, SlidersHorizontal, Users, X } from 'lucide-react'
 import type { Data } from '../dataStore'
 import { canEdit, me, useMe } from '../collab'
 import { effStatus, SOURCE_NAME, useLive, useLiveDevices } from '../live'
@@ -7,7 +7,7 @@ import { useAnalysis } from '../analysis'
 import { useMapStore } from '../store'
 import DeviceDetail from './DeviceDetail'
 import { LiveTab, ToolsTab } from './Insights'
-import { btn, chip, cx, dot, hint, input, item, kbd, select as selectCls, stDown, sub } from '../ui'
+import { btn, chip, cx, dot, h2, hint, input, item, kbd, select as selectCls, stDown, sub } from '../ui'
 import type { Building, DeviceProps, DeviceType, Devices, RoomProps } from '../types'
 
 const LABEL: Record<DeviceType, string> = { router: 'Router', switch: 'Switch', ap: 'Access Point', server: 'Server' }
@@ -201,10 +201,8 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
     <aside className="flex min-h-0 flex-1 flex-col border-r border-slate-200 bg-white text-slate-800 max-[700px]:border-r-0">
       <div className="flex-none border-b border-slate-200 px-3.5 pt-3 pb-2.5">
         <div className="flex items-center gap-2">
-          <span className="flex size-7 flex-none items-center justify-center rounded-lg bg-primary-600 text-white shadow-xs">
-            <Compass className="size-4" />
-          </span>
-          <span className="min-w-0 flex-1 truncate text-sm font-semibold tracking-tight text-slate-900">Peta Jaringan Kampus</span>
+          <img src="/favicon.svg" alt="" className="size-7 flex-none" />
+          <span className="min-w-0 flex-1 truncate text-sm font-semibold tracking-tight text-slate-900">Campus Netmap</span>
           {onCollapse && (
             <button type="button" className={cx(btn('ghost', 'sm'), 'size-7 flex-none px-0 max-[700px]:hidden')} title="Sembunyikan sidebar (Ctrl+\)" aria-label="Sembunyikan sidebar" onClick={onCollapse}>
               <PanelLeftClose className="size-4" />
@@ -415,20 +413,22 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                 </>
               ) : (
                 <>
-                  <select className={cx(selectCls, 'text-[14px] font-semibold')} value={buildingId} onChange={(e) => setBuilding(e.target.value)} aria-label="Pilih gedung">
-                    <option value="">Semua gedung</option>
-                    {buildings.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-                  </select>
+                  {!overview && (
+                    <select className={cx(selectCls, 'text-[14px] font-semibold')} value={buildingId} onChange={(e) => setBuilding(e.target.value)} aria-label="Pilih gedung">
+                      <option value="">Semua gedung</option>
+                      {buildings.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+                    </select>
+                  )}
 
                   {overview ? (
                     <>
                       <div className="mt-2.5 grid grid-cols-3 divide-x divide-slate-200 rounded-xl border border-slate-200 bg-slate-50/70 py-2 text-center tabular-nums">
                         <div>
-                          <div className="text-[10px] font-medium uppercase tracking-wider text-slate-500">Gedung</div>
+                          <div className="text-[11px] font-medium text-slate-500">Gedung</div>
                           <div className="text-sm font-semibold text-slate-900">{buildings.length}</div>
                         </div>
                         <div>
-                          <div className="text-[10px] font-medium uppercase tracking-wider text-slate-500">Perangkat</div>
+                          <div className="text-[11px] font-medium text-slate-500">Perangkat</div>
                           <div className="text-sm font-semibold text-slate-900">{devices.features.length}</div>
                         </div>
                         <button
@@ -437,7 +437,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                           title={statusFilter === 'down' ? 'Tampilkan semua gedung' : 'Tampilkan hanya perangkat DOWN'}
                           onClick={toggleDownOnly}
                         >
-                          <div className="text-[10px] font-medium uppercase tracking-wider text-slate-500">DOWN</div>
+                          <div className="text-[11px] font-medium text-slate-500">DOWN</div>
                           <div className={cx('text-sm font-semibold', downCount > 0 ? 'text-red-600' : 'text-slate-900')}>{downCount}</div>
                         </button>
                       </div>
@@ -475,19 +475,29 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                         </>
                       ) : (
                         <>
-                          <p className={cx(hint, 'my-2')}>Pilih gedung di daftar atau klik di peta.</p>
-                          <div className="space-y-0.5">
+                          <h2 className={cx(h2, 'mt-4')}>Gedung</h2>
+                          <ul className="m-0 list-none space-y-1.5 p-0">
                             {buildings.map((b) => {
                               const ds = devices.features.filter((f) => f.properties.building === b.id)
                               const down = ds.filter((f) => isDown(f.properties)).length
+                              const upPct = ds.length ? ((ds.length - down) / ds.length) * 100 : 0
                               return (
-                                <button key={b.id} type="button" className={cx(item(), 'block w-full text-left')} onClick={() => setBuilding(b.id)}>
-                                  <b className="block truncate font-semibold text-slate-900">{b.name}</b>
-                                  <small className={cx(sub, 'tabular-nums')}>{b.floors.length} lantai · {ds.length} perangkat{down ? <> · <span className={stDown}>{down} DOWN</span></> : ''}</small>
-                                </button>
+                                <li key={b.id}>
+                                  <button type="button" className="block w-full cursor-pointer rounded-lg bg-white px-3 py-2.5 text-left shadow-xs ring-1 ring-slate-200 transition-[box-shadow,background-color] duration-150 hover:bg-slate-50 hover:ring-slate-300" onClick={() => setBuilding(b.id)}>
+                                    <span className="flex items-baseline gap-2">
+                                      <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900">{b.name}</span>
+                                      {down > 0 && <span className="shrink-0 rounded-md bg-red-50 px-1.5 py-px text-[11px] font-semibold text-red-700 tabular-nums">{down} DOWN</span>}
+                                    </span>
+                                    <span className="mt-0.5 block text-xs text-slate-500 tabular-nums">{b.floors.length} lantai, {ds.length} perangkat</span>
+                                    <span className="mt-2 flex h-1 overflow-hidden rounded-full bg-slate-200" role="img" aria-label={ds.length ? `${ds.length - down} dari ${ds.length} perangkat UP` : 'Belum ada perangkat'}>
+                                      <span className="h-full bg-emerald-500" style={{ width: `${upPct}%` }} />
+                                      <span className="h-full bg-red-500" style={{ width: `${ds.length ? 100 - upPct : 0}%` }} />
+                                    </span>
+                                  </button>
+                                </li>
                               )
                             })}
-                          </div>
+                          </ul>
                         </>
                       )}
                     </>

@@ -1,4 +1,4 @@
-# Peta Jaringan Kampus (campus-netmap)
+# Campus Netmap
 
 Aplikasi web peta indoor untuk memetakan router, switch, dan access point di gedung kampus.
 Pendekatannya meniru peta indoor Changi Airport (lihat [docs/ANALISIS-CHANGI.md](docs/ANALISIS-CHANGI.md)).
