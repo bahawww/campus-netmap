@@ -6,6 +6,7 @@ import { effStatus, SOURCE_NAME, useLive, useLiveDevices } from '../live'
 import { useAnalysis } from '../analysis'
 import { useMapStore } from '../store'
 import DeviceDetail from './DeviceDetail'
+import ThemeToggle from './ThemeToggle'
 import { LiveTab, ToolsTab } from './Insights'
 import { btn, chip, cx, dot, h2, hint, input, item, kbd, select as selectCls, stDown, sub } from '../ui'
 import type { Building, DeviceProps, DeviceType, Devices, RoomProps } from '../types'
@@ -574,6 +575,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
               <Users className="size-3.5" /><span>Pengguna</span>
             </a>
           )}
+          <ThemeToggle className="inline-flex cursor-pointer items-center justify-center rounded-md p-1 text-slate-500 hover:bg-slate-200/70 hover:text-slate-900" iconClass="size-3.5" />
           <a href="/logout" className="inline-flex items-center justify-center rounded-md p-1 text-slate-500 hover:bg-red-50 hover:text-red-700" title="Keluar" aria-label="Keluar">
             <LogOut className="size-3.5" />
           </a>
