@@ -11,7 +11,7 @@ const tb = (on = false, toggle = false) => cx('group/tb relative flex h-9 min-w-
 const tbSel = 'h-9 cursor-pointer rounded-lg border border-slate-200 bg-white px-2 text-[13px] text-slate-700 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-primary-500/20'
 const sep = <span className="mx-1 h-6 w-px flex-none bg-slate-200" />
 function Tip({ label, k }: { label: string; k?: string }) {
-  return <span className="pointer-events-none absolute top-full left-1/2 z-20 mt-2 hidden -translate-x-1/2 items-center gap-1.5 rounded-md bg-slate-900 px-2 py-1 text-xs font-medium whitespace-nowrap text-white shadow-lg group-hover/tb:flex">{label}{k && <kbd className="rounded bg-white/15 px-1 font-mono text-[10px]">{k}</kbd>}</span>
+  return <span className="pointer-events-none absolute top-full left-1/2 z-20 mt-2 hidden -translate-x-1/2 items-center gap-1.5 on-ink rounded-md bg-ink px-2 py-1 text-xs font-medium whitespace-nowrap text-white shadow-lg group-hover/tb:flex">{label}{k && <kbd className="rounded bg-white/15 px-1 font-mono text-[10px]">{k}</kbd>}</span>
 }
 function TB({ icon: I, label, k, on, text, toggle, ...rest }: { icon: LucideIcon; label: string; k?: string; on?: boolean; text?: boolean; toggle?: boolean } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
   return <button className={tb(on, toggle)} aria-label={label} aria-pressed={on} {...rest}><I className="size-4.5" strokeWidth={2} />{text && <span>{label}</span>}<Tip label={label} k={k} /></button>
@@ -147,7 +147,7 @@ export default function Toolbar() {
         </div>
       )}
       {ed.help && (
-        <div className="absolute inset-0 z-10 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm" onClick={() => ed.setHelp(false)}>
+        <div className="absolute inset-0 z-10 flex items-center justify-center bg-ink/50 p-4 backdrop-blur-sm" onClick={() => ed.setHelp(false)}>
           <div className="max-h-[80%] w-full max-w-160 overflow-auto rounded-2xl bg-white p-6 shadow-2xl ring-1 ring-slate-200" onClick={(e) => e.stopPropagation()}>
             <h3 className="mb-2 flex items-center justify-between text-lg font-semibold text-slate-900">Bantuan <button className="size-8 cursor-pointer rounded-lg text-xl text-slate-500 hover:bg-slate-100" onClick={() => ed.setHelp(false)}>×</button></h3>
             <h4 className="mt-4 mb-1 text-[11px] font-medium text-slate-500">Fitur penting</h4>

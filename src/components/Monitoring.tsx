@@ -6,6 +6,7 @@ import { SOURCE_NAME, fmtAgo, librenms as fetchLnms, nms as fetchNms, useLive, t
 import { useMe } from '../collab'
 import { exportXlsx } from '../report'
 import { useMapStore } from '../store'
+import ThemeToggle from './ThemeToggle'
 import { KIND_NAME, classifyTopology, patternHealth, type Health, type Pattern } from '../topology/classify'
 import type { DeviceProps, DeviceType } from '../types'
 import { cx } from '../ui'
@@ -201,6 +202,7 @@ export default function Monitoring({ data }: { data: Data }) {
           <button type="button" className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-dash-fg px-3 text-[13px] leading-5 font-semibold text-dash-bg transition-opacity hover:opacity-90 disabled:opacity-50" disabled={busy} onClick={() => { setBusy(true); exportXlsx(data).catch(() => undefined).finally(() => setBusy(false)) }}>
             <Download className="size-4" aria-hidden="true" />{busy ? 'Menyiapkan…' : 'Ekspor Excel'}
           </button>
+          <ThemeToggle className="flex size-8 cursor-pointer items-center justify-center rounded-lg border border-dash-border text-dash-fg hover:bg-dash-surface" />
           <details className="relative">
             <summary className="flex size-8 cursor-pointer list-none items-center justify-center rounded-lg border border-dash-border text-dash-fg hover:bg-dash-surface [&::-webkit-details-marker]:hidden" aria-label="Menu lainnya"><Ellipsis className="size-4" /></summary>
             <div className="absolute right-0 z-10 mt-1.5 flex w-44 flex-col rounded-[10px] border border-dash-border bg-dash-bg p-1 shadow-lg">
