@@ -4,21 +4,46 @@
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
 
-  /* Warna utama (biru vibrant). Pakai primary-* di kelas, bukan nama warna langsung, supaya palet cukup diganti di sini */
-  --color-primary-50: #eef6ff;
-  --color-primary-100: #d9eaff;
-  --color-primary-200: #bcdbff;
-  --color-primary-300: #8ec5ff;
-  --color-primary-400: #59a4ff;
-  --color-primary-500: #3381ff;
-  --color-primary-600: #1a63f5;
-  --color-primary-700: #134fe1;
-  --color-primary-800: #1641b6;
-  --color-primary-900: #183b8f;
-  --color-primary-950: #142557;
+  /* Netral bertinta biru (hue 255), menggantikan slate bawaan. Teks sekunder tetap >= 4.5:1 di atas putih */
+  --color-slate-50: oklch(0.984 0.004 255);
+  --color-slate-100: oklch(0.966 0.006 255);
+  --color-slate-200: oklch(0.924 0.008 255);
+  --color-slate-300: oklch(0.868 0.011 255);
+  --color-slate-400: oklch(0.62 0.014 255);
+  --color-slate-500: oklch(0.5 0.016 255);
+  --color-slate-600: oklch(0.42 0.017 255);
+  --color-slate-700: oklch(0.35 0.018 255);
+  --color-slate-800: oklch(0.275 0.018 255);
+  --color-slate-900: oklch(0.21 0.018 255);
+  --color-slate-950: oklch(0.15 0.016 255);
+
+  /* Aksen tunggal (hue 262). Pakai primary-* di kelas, bukan nama warna langsung, supaya palet cukup diganti di sini */
+  --color-primary-50: oklch(0.975 0.014 262);
+  --color-primary-100: oklch(0.948 0.03 262);
+  --color-primary-200: oklch(0.9 0.06 262);
+  --color-primary-300: oklch(0.82 0.105 262);
+  --color-primary-400: oklch(0.72 0.15 262);
+  --color-primary-500: oklch(0.62 0.19 262);
+  --color-primary-600: oklch(0.54 0.2 262);
+  --color-primary-700: oklch(0.47 0.19 262);
+  --color-primary-800: oklch(0.41 0.16 262);
+  --color-primary-900: oklch(0.36 0.12 262);
+  --color-primary-950: oklch(0.27 0.09 262);
+
+  /* Bayangan hanya untuk yang melayang; kartu diam memakai garis tipis */
+  --shadow-xs: 0 1px 0 0 oklch(0.21 0.018 255 / 0.04);
+  --shadow-sm: 0 1px 2px 0 oklch(0.21 0.018 255 / 0.06), 0 0 0 1px oklch(0.21 0.018 255 / 0.04);
+  --shadow-md: 0 4px 12px -2px oklch(0.21 0.018 255 / 0.1), 0 0 0 1px oklch(0.21 0.018 255 / 0.05);
+  --shadow-lg: 0 10px 24px -6px oklch(0.21 0.018 255 / 0.14), 0 0 0 1px oklch(0.21 0.018 255 / 0.06);
 }
 
 @layer base {
   html, body, #root { height: 100%; }
-  body { @apply bg-slate-50 font-sans text-slate-800 antialiased; }
+  body { @apply bg-slate-50 font-sans text-slate-800 antialiased; font-variant-numeric: tabular-nums; text-wrap: pretty; }
+  :focus-visible { outline: 2px solid var(--color-primary-500); outline-offset: 2px; }
+  ::selection { background: var(--color-primary-200); color: var(--color-slate-950); }
+  h1, h2, h3, h4 { text-wrap: balance; }
+  @media (prefers-reduced-motion: reduce) {
+    *, ::before, ::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+  }
 }

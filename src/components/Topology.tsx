@@ -65,7 +65,7 @@ const DeviceNode = memo(({ id, data }: NodeProps<Node<DevData>>) => {
   const { p, down, where, apHidden, apDown, used, hl, selected, ring, roles } = data
   const state = hl ? 'hl' : f.nodes ? (f.nodes.has(id) ? 'focus' : 'dim') : 'normal'
   return (
-    <div className={cx('box-border cursor-pointer overflow-hidden rounded-lg border border-l-[5px] border-slate-300 bg-white px-2 py-1.5 text-[11px] leading-tight transition-[opacity,box-shadow] duration-150', state === 'dim' ? 'opacity-20' : '', selected ? 'shadow-[0_0_0_3px_#1a63f5]' : hl === 'impact' ? 'shadow-[0_0_0_3px_#e03131]' : hl ? 'shadow-[0_0_0_3px_#f59f00]' : state === 'focus' ? 'shadow-[0_0_0_2px_rgb(26_99_245/0.6)]' : 'shadow-sm hover:shadow-md')} style={{ borderLeftColor: ACCENT[p.type], width: NODE_W, height: NODE_H }} title={`${p.name}\n${p.ip || 'tanpa IP'}\n${where}`}>
+    <div className={cx('box-border cursor-pointer overflow-hidden rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px] leading-tight transition-[opacity,box-shadow] duration-150', state === 'dim' ? 'opacity-20' : '', selected ? 'shadow-[0_0_0_3px_#1a63f5]' : hl === 'impact' ? 'shadow-[0_0_0_3px_#e03131]' : hl ? 'shadow-[0_0_0_3px_#f59f00]' : state === 'focus' ? 'shadow-[0_0_0_2px_rgb(26_99_245/0.6)]' : 'shadow-sm hover:shadow-md')} style={{ width: NODE_W, height: NODE_H }} title={`${p.name}\n${p.ip || 'tanpa IP'}\n${where}`}>
       <Handle type="target" position={Position.Top} className="pointer-events-none opacity-0" />
       <Handle type="source" position={Position.Bottom} className="pointer-events-none opacity-0" />
       <div className="flex items-center gap-1.5">
@@ -117,7 +117,7 @@ const WireEdge = memo(({ id, data }: EdgeProps<Edge<WireData>>) => {
   const { d, labelPos, kind, down, backbone, ring, text, tip, hl, showLabel } = data
   const state = f.edges ? (f.edges.has(id) ? 'focus' : 'dim') : 'normal'
   const color = hl ? (hl === 'impact' ? '#e03131' : '#f59f00') : down ? '#e03131' : KIND_COLOR[kind]
-  const width = hl ? 4.5 : backbone ? 4 : state === 'focus' ? 3.5 : ring ? 3 : 2.2
+  const width = hl ? 3.5 : backbone ? 2.5 : state === 'focus' ? 2.5 : ring ? 2 : 1.5
   return (
     <>
       {ring && state !== 'dim' && <path d={d} fill="none" stroke={RING_COLOR} strokeWidth={10} strokeOpacity={0.16} strokeLinecap="round" strokeLinejoin="round" />}
