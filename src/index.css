@@ -4,6 +4,24 @@
 @theme {
   --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, sans-serif;
 
+  /* Token halaman Monitoring, diambil dari variabel Figma "Formwork Dashboard" */
+  --font-dash: "Plus Jakarta Sans Variable", "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --color-dash-bg: #f9fafc;
+  --color-dash-surface: #f3f4f7;
+  --color-dash-surface2: #e8eaef;
+  --color-dash-border: #d7d9dd;
+  --color-dash-border-strong: #bcbfc5;
+  --color-dash-fg: #15171b;
+  --color-dash-muted: #585b5f;
+  --color-dash-subtle: #6a6c70;
+  --color-dash-neutral: #898c92;
+  --color-dash-accent: #4766ca;
+  --color-dash-success: #00863f;
+  --color-dash-warning: #ad7300;
+  --color-dash-error: #c92f30;
+  --color-dash-chart2: #008986;
+
   /* Netral bertinta biru (hue 255), menggantikan slate bawaan. Teks sekunder tetap >= 4.5:1 di atas putih */
   --color-slate-50: oklch(0.978 0.012 250);
   --color-slate-100: oklch(0.958 0.018 250);
