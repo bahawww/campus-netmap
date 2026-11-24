@@ -1,7 +1,9 @@
 // Meredam peta dasar supaya data (gedung, status) yang menonjol: warna dikurangi saturasinya dan dicerahkan.
 // Hanya string warna literal (#hex, rgb(), hsl()) yang disentuh, termasuk di dalam ekspresi dan stop.
-const SAT = 0.3 // sisa saturasi
-const LIGHT = 0.35 // porsi menuju putih
+const SAT = 0.8 // sisa saturasi
+const LIGHT = 0.12 // porsi menuju putih
+const TINT = 0.2 // porsi menuju biru dingin, supaya peta tidak krem/abu
+const COOL = [214, 228, 255]
 
 const hsl2rgb = (h: number, s: number, l: number): [number, number, number] => {
   const a = s * Math.min(l, 1 - l)
@@ -26,7 +28,7 @@ const mute = (s: string) => {
   if (!c) return s
   const [r, g, b, a] = c
   const y = 0.299 * r + 0.587 * g + 0.114 * b
-  const out = [r, g, b].map((v) => Math.round((y + (v - y) * SAT) * (1 - LIGHT) + 255 * LIGHT))
+  const out = [r, g, b].map((v, i) => Math.round(((y + (v - y) * SAT) * (1 - LIGHT) + 255 * LIGHT) * (1 - TINT) + COOL[i] * TINT))
   return `rgba(${out[0]},${out[1]},${out[2]},${a})`
 }
 const walk = (v: unknown): unknown =>

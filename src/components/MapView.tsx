@@ -541,7 +541,7 @@ export default function MapView({
         </>
       )}
       <Source id="buildings" type="geojson" data={buildingsData}>
-        <Layer id="bld-fill" type="fill" maxzoom={FLOOR_ZOOM} filter={focusOn ? ['==', ['get', 'sel'], true] : ['has', 'id']} paint={{ 'fill-color': ['coalesce', ['get', 'color'], ['match', ['get', 'health'], 'up', '#c9ecd6', 'warn', '#fde3b0', 'down', '#f6bcbc', '#e4e8ee']], 'fill-opacity': overview ? 0.85 : ['interpolate', ['linear'], ['zoom'], 17, 0.9, 18.5, 0.4] }} />
+        <Layer id="bld-fill" type="fill" maxzoom={FLOOR_ZOOM} filter={focusOn ? ['==', ['get', 'sel'], true] : ['has', 'id']} paint={{ 'fill-color': ['coalesce', ['get', 'color'], ['match', ['get', 'health'], 'up', '#b7e8c9', 'warn', '#fcd98f', 'down', '#f6bcbc', '#cfe0fb']], 'fill-opacity': overview ? 0.85 : ['interpolate', ['linear'], ['zoom'], 17, 0.9, 18.5, 0.4] }} />
       </Source>
       <Source id="void-base" type="geojson" data={buildingsData}>
         <Layer id="void-base-fill" type="fill" minzoom={FLOOR_ZOOM} filter={['==', ['get', 'sel'], true]} paint={{ 'fill-color': '#adb5bd', 'fill-opacity': 1 }} />
@@ -551,11 +551,11 @@ export default function MapView({
         <Layer id="below-line" type="line" minzoom={FLOOR_ZOOM} paint={{ 'line-color': '#495057', 'line-width': 1, 'line-opacity': 0.5 }} />
       </Source>
       <Source id="floors" type="geojson" data={floorsData}>
-        <Layer id="bld-fill-near" type="fill" minzoom={FLOOR_ZOOM} filter={focusOn ? ['==', ['get', 'sel'], true] : ['has', 'id']} paint={{ 'fill-color': ['coalesce', ['get', 'color'], ['match', ['get', 'health'], 'up', '#c9ecd6', 'warn', '#fde3b0', 'down', '#f6bcbc', '#e4e8ee']], 'fill-opacity': overview ? 0.85 : ['interpolate', ['linear'], ['zoom'], 17, 0.9, 18.5, 0.4] }} />
+        <Layer id="bld-fill-near" type="fill" minzoom={FLOOR_ZOOM} filter={focusOn ? ['==', ['get', 'sel'], true] : ['has', 'id']} paint={{ 'fill-color': ['coalesce', ['get', 'color'], ['match', ['get', 'health'], 'up', '#b7e8c9', 'warn', '#fcd98f', 'down', '#f6bcbc', '#cfe0fb']], 'fill-opacity': overview ? 0.85 : ['interpolate', ['linear'], ['zoom'], 17, 0.9, 18.5, 0.4] }} />
         <Layer id="floor-fill" type="fill" minzoom={FLOOR_ZOOM} filter={['==', ['get', 'sel'], true]} paint={{ 'fill-color': ['coalesce', ['get', 'floorColor'], '#ffec99'], 'fill-opacity': 1 }} />
       </Source>
       <Source id="buildings-top" type="geojson" data={buildingsData}>
-        <Layer id="bld-line" type="line" filter={focusOn ? ['==', ['get', 'sel'], true] : ['has', 'id']} paint={{ 'line-color': ['case', ['get', 'focus'], '#1f5eff', ['match', ['get', 'health'], 'up', '#3f9b66', 'warn', '#c98a14', 'down', '#c93b3b', '#8b95a5']], 'line-width': ['case', ['get', 'active'], 2, 1.25] }} />
+        <Layer id="bld-line" type="line" filter={focusOn ? ['==', ['get', 'sel'], true] : ['has', 'id']} paint={{ 'line-color': ['case', ['get', 'focus'], '#1f5eff', ['match', ['get', 'health'], 'up', '#3f9b66', 'warn', '#c98a14', 'down', '#c93b3b', '#6f9ae6']], 'line-width': ['case', ['get', 'active'], 2, 1.25] }} />
         <Layer id="bld-label" type="symbol" filter={focusOn ? ['==', ['get', 'sel'], true] : ['has', 'id']} maxzoom={FLOOR_ZOOM} layout={{ 'text-field': ['get', 'name'], 'text-size': 14, 'text-font': ['Noto Sans Bold'] }} paint={{ 'text-color': '#1c2330', 'text-halo-color': '#fff', 'text-halo-width': 1.5 }} />
       </Source>
 
