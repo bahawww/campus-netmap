@@ -52,4 +52,25 @@ export function impactOf(g: Graph, devices: Devices, dead: string[]): Impact {
 
 // Sorotan di peta & diagram topologi (jalur terpendek atau dampak)
 export interface Highlight { kind: 'path' | 'impact'; devices: string[]; links: string[]; source?: string }
-export const useAnalysis = create<{ hl: Highlight | null; set: (h: Highlight | null) => void }>((set) => ({ hl: null, set: (hl) => set({ hl }) }))
+
+interface AnalysisState {
+  hl: Highlight | null
+  set: (h: Highlight | null) => void
+  pathFrom: string
+  pathTo: string
+  impactId: string
+  setPathFrom: (id: string) => void
+  setPathTo: (id: string) => void
+  setImpactId: (id: string) => void
+}
+
+export const useAnalysis = create<AnalysisState>((set) => ({
+  hl: null,
+  set: (hl) => set({ hl }),
+  pathFrom: '',
+  pathTo: '',
+  impactId: '',
+  setPathFrom: (pathFrom) => set({ pathFrom }),
+  setPathTo: (pathTo) => set({ pathTo }),
+  setImpactId: (impactId) => set({ impactId }),
+}))

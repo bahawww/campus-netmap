@@ -7,18 +7,18 @@ import { cx, floating, kbd } from '../ui'
 import { Cable, CircleHelp, CornerDownRight, Crosshair, DoorOpen, Focus, Footprints, Frame, Hexagon, Magnet, MousePointer2, Redo2, Router, Ruler, Server, Square, SquareDashed, Undo2, Waypoints, Wifi, type LucideIcon } from 'lucide-react'
 
 // Tombol toolbar: ikon, aktif = warna utama. Nama + pintasan muncul sebagai tooltip di bawah tombol.
-const tb = (on = false) => cx('group/tb relative flex h-9 min-w-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 text-[13px] font-medium whitespace-nowrap transition-colors disabled:cursor-default disabled:opacity-35', on ? 'bg-primary-600 text-white shadow-sm shadow-primary-600/30' : 'text-slate-600 enabled:hover:bg-slate-100 enabled:hover:text-slate-900')
+const tb = (on = false, toggle = false) => cx('group/tb relative flex h-9 min-w-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 text-[13px] font-medium whitespace-nowrap transition-colors disabled:cursor-default disabled:opacity-35', on ? (toggle ? 'bg-primary-100 text-primary-700 ring-1 ring-primary-300 ring-inset' : 'bg-primary-600 text-white shadow-sm shadow-primary-600/30') : 'text-slate-600 enabled:hover:bg-slate-100 enabled:hover:text-slate-900')
 const tbSel = 'h-9 cursor-pointer rounded-lg border border-slate-200 bg-white px-2 text-[13px] text-slate-700 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-primary-500/20'
 const sep = <span className="mx-1 h-6 w-px flex-none bg-slate-200" />
 function Tip({ label, k }: { label: string; k?: string }) {
   return <span className="pointer-events-none absolute top-full left-1/2 z-20 mt-2 hidden -translate-x-1/2 items-center gap-1.5 rounded-md bg-slate-900 px-2 py-1 text-xs font-medium whitespace-nowrap text-white shadow-lg group-hover/tb:flex">{label}{k && <kbd className="rounded bg-white/15 px-1 font-mono text-[10px]">{k}</kbd>}</span>
 }
-function TB({ icon: I, label, k, on, text, ...rest }: { icon: LucideIcon; label: string; k?: string; on?: boolean; text?: boolean } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
-  return <button className={tb(on)} aria-label={label} aria-pressed={on} {...rest}><I className="size-4.5" strokeWidth={2} />{text && <span>{label}</span>}<Tip label={label} k={k} /></button>
+function TB({ icon: I, label, k, on, text, toggle, ...rest }: { icon: LucideIcon; label: string; k?: string; on?: boolean; text?: boolean; toggle?: boolean } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
+  return <button className={tb(on, toggle)} aria-label={label} aria-pressed={on} {...rest}><I className="size-4.5" strokeWidth={2} />{text && <span>{label}</span>}<Tip label={label} k={k} /></button>
 }
 // Label kecil di atas kelompok tombol
 const Group = ({ title, children }: { title: string; children: React.ReactNode }) => (
-  <div className="flex flex-col items-start"><span className="px-1 text-[9px] font-semibold uppercase tracking-wider text-slate-400 max-[700px]:hidden">{title}</span><div className="flex items-center gap-0.5">{children}</div></div>
+  <div className="flex flex-col items-start"><span className="px-1 text-[11px] font-medium text-slate-500 max-[700px]:hidden">{title}</span><div className="flex items-center gap-0.5">{children}</div></div>
 )
 
 
@@ -118,9 +118,9 @@ export default function Toolbar() {
         </>}
         {sep}
         <Group title="Bantu">
-          <TB icon={Crosshair} label="Snap (tahan Alt = mati sementara)" k="F3" on={ed.snapOn} onClick={ed.toggleSnap} />
-          <TB icon={CornerDownRight} label="Ortho 45°" k="F8" on={ed.ortho} onClick={ed.toggleOrtho} />
-          <TB icon={Magnet} label="Magnet tembok (perangkat & belokan kabel)" on={ed.wallMagnet} onClick={ed.toggleWallMagnet} />
+          <TB icon={Crosshair} label="Snap (tahan Alt = mati sementara)" toggle k="F3" on={ed.snapOn} onClick={ed.toggleSnap} />
+          <TB icon={CornerDownRight} label="Ortho 45°" toggle k="F8" on={ed.ortho} onClick={ed.toggleOrtho} />
+          <TB icon={Magnet} label="Magnet tembok (perangkat & belokan kabel)" toggle on={ed.wallMagnet} onClick={ed.toggleWallMagnet} />
           <label className="group/tb relative flex items-center gap-1 text-slate-500" aria-label="Grid snap">
             <select className={tbSel} value={ed.grid} onChange={(e) => ed.setGrid(Number(e.target.value))}>
               {[0, 0.5, 1, 2, 5].map((g) => <option key={g} value={g}>{g ? `Grid ${g} m` : 'Grid mati'}</option>)}
@@ -130,14 +130,14 @@ export default function Toolbar() {
         </Group>
         {sep}
         <Group title="Tampilan">
-          <TB icon={Frame} label="Mode fokus: kanvas grid + penggaris" k="X" on={ed.focus} disabled={bmode} onClick={ed.toggleFocus} />
+          <TB icon={Frame} label="Mode fokus: kanvas grid + penggaris" toggle k="X" on={ed.focus} disabled={bmode} onClick={ed.toggleFocus} />
           <TB icon={Focus} label="Zoom ke pilihan / gedung" k="F" onClick={ed.requestFit} />
         </Group>
         {sep}
         <div className="flex items-center gap-0.5 self-center">
           <TB icon={Undo2} label="Urungkan" k="Ctrl+Z" disabled={!past} onClick={() => undo()} />
           <TB icon={Redo2} label="Ulangi" k="Ctrl+Y" disabled={!future} onClick={() => redo()} />
-          <TB icon={CircleHelp} label="Bantuan & pintasan" k="?" on={ed.help} onClick={() => ed.setHelp(!ed.help)} />
+          <TB icon={CircleHelp} label="Bantuan & pintasan" toggle k="?" on={ed.help} onClick={() => ed.setHelp(!ed.help)} />
         </div>
       </div>
       {ed.tool === 'stair' && (
@@ -150,9 +150,9 @@ export default function Toolbar() {
         <div className="absolute inset-0 z-10 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm" onClick={() => ed.setHelp(false)}>
           <div className="max-h-[80%] w-full max-w-160 overflow-auto rounded-2xl bg-white p-6 shadow-2xl ring-1 ring-slate-200" onClick={(e) => e.stopPropagation()}>
             <h3 className="mb-2 flex items-center justify-between text-lg font-semibold text-slate-900">Bantuan <button className="size-8 cursor-pointer rounded-lg text-xl text-slate-500 hover:bg-slate-100" onClick={() => ed.setHelp(false)}>×</button></h3>
-            <h4 className="mt-4 mb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Fitur penting</h4>
+            <h4 className="mt-4 mb-1 text-[11px] font-medium text-slate-500">Fitur penting</h4>
             <dl className="space-y-2">{FEATURES.map(([t, d]) => <div key={t}><dt className="text-[13px] font-semibold text-slate-800">{t}</dt><dd className="text-[13px] text-slate-600">{d}</dd></div>)}</dl>
-            <h4 className="mt-5 mb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Pintasan keyboard</h4>
+            <h4 className="mt-5 mb-1 text-[11px] font-medium text-slate-500">Pintasan keyboard</h4>
             <table className="text-[13px]"><tbody>{SHORTCUTS.map(([k, d]) => <tr key={k}><td className="py-1 pr-3 align-top"><kbd className={kbd}>{k}</kbd></td><td className="py-1 text-slate-600">{d}</td></tr>)}</tbody></table>
           </div>
         </div>
