@@ -586,20 +586,25 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
 
           </>}
           {tab === 'alat' && <>
-      <h2 className={h2}>Alat aktif: {TOOLS.find((t) => t.id === tool)?.label ?? tool}</h2>
-      <p className={hint}>{TOOLS.find((t) => t.id === tool)?.hint}</p>
+      <div className="mt-4 rounded-lg bg-slate-50 p-3 ring-1 ring-slate-200">
+        <div className="text-xs font-medium text-slate-500">Alat aktif</div>
+        <div className="text-sm font-semibold text-slate-900">{TOOLS.find((t) => t.id === tool)?.label ?? tool}</div>
+        <p className={cx(hint, 'mt-1.5')}>{TOOLS.find((t) => t.id === tool)?.hint}</p>
+      </div>
       {tool === 'poly' && <div className={row}><button className={btn()} disabled={draft.length < 3} onClick={ed.finishPoly}>Selesai ({draft.length} titik)</button><button className={btn()} onClick={ed.cancelDraft}>Batal</button></div>}
       {tool === 'ruler' && <p className={hint}>Klik dua titik untuk mengukur (snap ke dinding/ruangan). Jarak: <b><RulerM /> m</b></p>}
       {tool === 'link' && <p className={hint}>{ed.linkFrom ? `Dari ${devName(ed.linkFrom)}: klik perangkat tujuan (klik lagi perangkat yang sama = batal).` : 'Klik perangkat asal, lalu perangkat tujuan. Klik kabel di alat Pilih untuk mengubah atau menghapus.'}</p>}
       {tool === 'device' && <p className={hint}>Klik peta untuk menaruh {ed.deviceType}. Esc = selesai. Seret perangkat terpilih untuk memindah.</p>}
-      <p className={hint}>Alat gambar, perangkat, snap, grid, dan mode fokus ada di toolbar di atas peta. Tekan ? untuk daftar pintasan.</p>
+      <p className={cx(hint, 'mt-3')}>Alat gambar, perangkat, snap, grid, dan mode fokus ada di toolbar di atas peta. Tekan ? untuk daftar pintasan.</p>
       <h2 className={h2}>Opsi alat</h2>
-      <label className={chk}>Lebar pintu baru (m) <input className={input} type="number" step="0.1" min="0.4" style={{ width: 70 }} value={ed.doorWidth} onChange={(e) => ed.setDoorWidth(Number(e.target.value) || 0.9)} /></label>
-      <label className={chk}>Jenis kabel baru
-        <select className={selectCls} value={ed.linkKind} onChange={(e) => ed.setLinkKind(e.target.value as LinkKind)}>
-          {LINKS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
-        </select>
-      </label>
+      <div className={grid2}>
+        <label className={labelCls}>Lebar pintu baru (m) <input className={input} type="number" step="0.1" min="0.4" value={ed.doorWidth} onChange={(e) => ed.setDoorWidth(Number(e.target.value) || 0.9)} /></label>
+        <label className={labelCls}>Jenis kabel baru
+          <select className={selectCls} value={ed.linkKind} onChange={(e) => ed.setLinkKind(e.target.value as LinkKind)}>
+            {LINKS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
+          </select>
+        </label>
+      </div>
       <h2 className={h2}>Tampilan</h2>
       <div className={tools}>
         <label className={chk}><input type="checkbox" className={check} checked={showLinks} onChange={() => toggleView('showLinks')} /> Kabel</label>
@@ -615,19 +620,30 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
           </>}
           {tab === 'periksa' && <>
       <h2 className={h2}>Periksa denah ({issues.length})</h2>
-      {!issues.length ? <p className={hint}>Tidak ada masalah ditemukan. 👍</p> : <p className={hint}>Klik untuk membuka objeknya. Merah = sebaiknya diperbaiki, kuning = saran.</p>}
-      <div className="my-1 space-y-1 text-xs">
-        {issues.map((x) => {
-          const b = data.buildings.find((y) => y.id === x.bid)
-          return (
-            <button key={x.key} type="button" className={cx('flex w-full cursor-pointer gap-2 rounded-lg border border-l-[3px] border-slate-200 bg-white px-2.5 py-2 text-left shadow-xs transition-colors hover:bg-slate-50', x.sev === 'err' ? 'border-l-red-500' : 'border-l-amber-400')} onClick={() => goTo(x.bid, x.level, x.ids)}>
-              {x.sev === 'err' ? <CircleAlert className="mt-px size-4 flex-none text-red-500" /> : <TriangleAlert className="mt-px size-4 flex-none text-amber-500" />}
-              <span className="min-w-0"><span className="text-slate-800">{x.text}</span>
-              <small className="mt-0.5 block text-[11px] text-slate-400">{b?.name} · {b?.floors.find((f) => f.level === x.level)?.name ?? x.level}</small></span>
-            </button>
-          )
-        })}
-      </div>
+      {!issues.length ? <p className={hint}>Tidak ada masalah ditemukan. 👍</p> : <p className={hint}>Klik untuk membuka objeknya.</p>}
+      {[{ sev: 'err', title: 'Perlu diperbaiki' }, { sev: 'warn', title: 'Saran' }].map(({ sev, title }) => {
+        const list = issues.filter((x) => x.sev === sev)
+        if (!list.length) return null
+        return (
+          <section key={sev}>
+            <h3 className={cx(h3, 'mt-4')}>{title} ({list.length})</h3>
+            <ul className="m-0 list-none divide-y divide-slate-100 overflow-hidden rounded-lg bg-white p-0 text-xs shadow-xs ring-1 ring-slate-200">
+              {list.map((x) => {
+                const b = data.buildings.find((y) => y.id === x.bid)
+                return (
+                  <li key={x.key}>
+                    <button type="button" className="flex w-full cursor-pointer gap-2 px-2.5 py-2 text-left transition-colors hover:bg-slate-50" onClick={() => goTo(x.bid, x.level, x.ids)}>
+                      {x.sev === 'err' ? <CircleAlert className="mt-px size-4 flex-none text-red-600" aria-label="Perlu diperbaiki" /> : <TriangleAlert className="mt-px size-4 flex-none text-amber-600" aria-label="Saran" />}
+                      <span className="min-w-0"><span className="text-slate-800">{x.text}</span>
+                      <small className="mt-0.5 block text-[11px] text-slate-500">{b?.name}, {b?.floors.find((f) => f.level === x.level)?.name ?? x.level}</small></span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+        )
+      })}
           </>}
           {tab === 'daftar' && <>
       <input className={cx(input, 'mt-2 mb-1')} type="search" placeholder="Cari ruangan, kode, perangkat, IP, MAC… (semua gedung)" value={query} onChange={(e) => setQuery(e.target.value)} />
