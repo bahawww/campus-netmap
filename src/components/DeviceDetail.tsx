@@ -216,7 +216,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
       <PortGrid dev={device} links={data.links} names={names} />
 
       <section className="border-t border-slate-200 pt-3">
-        <h3 className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500 tabular-nums">Tersambung ({neighbors.length})</h3>
+        <h3 className="mb-1.5 text-[11px] font-medium text-slate-500 tabular-nums">Tersambung ({neighbors.length})</h3>
         {neighbors.length === 0 ? (
           <p className={hint}>Belum tersambung ke perangkat lain.</p>
         ) : (

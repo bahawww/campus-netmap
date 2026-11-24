@@ -18,7 +18,7 @@ function TB({ icon: I, label, k, on, text, ...rest }: { icon: LucideIcon; label:
 }
 // Label kecil di atas kelompok tombol
 const Group = ({ title, children }: { title: string; children: React.ReactNode }) => (
-  <div className="flex flex-col items-start"><span className="px-1 text-[9px] font-semibold uppercase tracking-wider text-slate-400 max-[700px]:hidden">{title}</span><div className="flex items-center gap-0.5">{children}</div></div>
+  <div className="flex flex-col items-start"><span className="px-1 text-[11px] font-medium text-slate-500 max-[700px]:hidden">{title}</span><div className="flex items-center gap-0.5">{children}</div></div>
 )
 
 
@@ -150,9 +150,9 @@ export default function Toolbar() {
         <div className="absolute inset-0 z-10 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm" onClick={() => ed.setHelp(false)}>
           <div className="max-h-[80%] w-full max-w-160 overflow-auto rounded-2xl bg-white p-6 shadow-2xl ring-1 ring-slate-200" onClick={(e) => e.stopPropagation()}>
             <h3 className="mb-2 flex items-center justify-between text-lg font-semibold text-slate-900">Bantuan <button className="size-8 cursor-pointer rounded-lg text-xl text-slate-500 hover:bg-slate-100" onClick={() => ed.setHelp(false)}>×</button></h3>
-            <h4 className="mt-4 mb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Fitur penting</h4>
+            <h4 className="mt-4 mb-1 text-[11px] font-medium text-slate-500">Fitur penting</h4>
             <dl className="space-y-2">{FEATURES.map(([t, d]) => <div key={t}><dt className="text-[13px] font-semibold text-slate-800">{t}</dt><dd className="text-[13px] text-slate-600">{d}</dd></div>)}</dl>
-            <h4 className="mt-5 mb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Pintasan keyboard</h4>
+            <h4 className="mt-5 mb-1 text-[11px] font-medium text-slate-500">Pintasan keyboard</h4>
             <table className="text-[13px]"><tbody>{SHORTCUTS.map(([k, d]) => <tr key={k}><td className="py-1 pr-3 align-top"><kbd className={kbd}>{k}</kbd></td><td className="py-1 text-slate-600">{d}</td></tr>)}</tbody></table>
           </div>
         </div>

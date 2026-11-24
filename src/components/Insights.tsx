@@ -8,7 +8,7 @@ import { exportLabels, exportPdf, exportXlsx } from '../report'
 import { useMapStore } from '../store'
 import { btn, check, chip, chk, cx, hint, label, range, select as selectCls, stDown, stUp, sub } from '../ui'
 
-const secHead = 'mb-2 flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500'
+const secHead = 'mb-2 flex items-center justify-between gap-2 text-[11px] font-medium text-slate-500'
 
 // Uptime & RTT perangkat terpilih: 24 jam dan 7 hari terakhir (agregat per jam dari server)
 export function DeviceHistory({ id, name, layout = 'inline' }: { id: string; name: string; layout?: 'inline' | 'grid' }) {
@@ -24,15 +24,15 @@ export function DeviceHistory({ id, name, layout = 'inline' }: { id: string; nam
     return (
       <div className="mt-2.5 grid grid-cols-3 divide-x divide-slate-200 rounded-lg border border-slate-200 bg-white py-1.5 text-center tabular-nums">
         <div>
-          <div className="text-[10px] font-medium uppercase tracking-wider text-slate-500">Uptime 24j</div>
+          <div className="text-[11px] font-medium text-slate-500">Uptime 24j</div>
           <div className="text-xs font-semibold text-slate-900">{pct(h24)}</div>
         </div>
         <div>
-          <div className="text-[10px] font-medium uppercase tracking-wider text-slate-500">Uptime 7h</div>
+          <div className="text-[11px] font-medium text-slate-500">Uptime 7h</div>
           <div className="text-xs font-semibold text-slate-900">{pct(rows)}</div>
         </div>
         <div>
-          <div className="text-[10px] font-medium uppercase tracking-wider text-slate-500">RTT 24j</div>
+          <div className="text-[11px] font-medium text-slate-500">RTT 24j</div>
           <div className="text-xs font-semibold text-slate-900">{avg(h24)}</div>
         </div>
       </div>
