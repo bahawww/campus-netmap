@@ -402,7 +402,7 @@ function Inner({ data }: { data: Data }) {
         )}
       </div>
       <Canvas key={canvasKey} layout={layout} devices={devices} data={data} allLabels={allLabels} showAp={showAp} query={query} ringHealth={ringHealth} hot={hot} roles={roles} />
-      <div className={cx(floating, 'absolute bottom-3 left-21 z-6 flex flex-wrap items-center gap-2.5 px-3 py-1.5 text-xs text-slate-600 [&_i]:mr-1 [&_i]:inline-block [&_i]:align-[-2px]')}>
+      <div className={cx(floating, 'absolute bottom-3 left-3 z-6 flex flex-wrap items-center gap-2.5 px-3 py-1.5 text-xs text-slate-600 [&_i]:mr-1 [&_i]:inline-block [&_i]:align-[-2px]')}>
         {(Object.keys(ACCENT) as DeviceType[]).map((t) => <span key={t}><i className="size-3 rounded-sm border border-slate-400" style={{ background: ACCENT[t] }} />{TYPE_LABEL[t]}</span>)}
         <span><i className={ln} style={{ background: KIND_COLOR.utp }} />UTP</span><span><i className={ln} style={{ background: KIND_COLOR.fiber }} />Fiber</span><span><i className={cx(ln, 'bg-[repeating-linear-gradient(90deg,#1c7ed6_0_6px,transparent_6px_10px)]')} />Wireless</span><span><i className={ln} style={{ background: '#e03131' }} />Ujung DOWN</span>
         <span><i className={ln} style={{ background: RING_COLOR, opacity: 0.45, height: 8 }} />Ring</span>

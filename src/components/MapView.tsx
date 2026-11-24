@@ -15,11 +15,9 @@ import Ruler from './Ruler'
 import { follow, setPresence, useFollow, usePeers } from '../collab'
 import { coverageCached } from '../coverage'
 import { useAnalysis } from '../analysis'
-import { effStatus, fmtAgo, useLiveDevices, useLiveFull } from '../live'
+import { effStatus, useLiveDevices } from '../live'
 import { linkMeta } from '../links'
 import { landingLevels, stairInfo, stairSpec } from '../stairs'
-import PortGrid from './PortGrid'
-import StatusSwitch from './StatusSwitch'
 import { planCorners, planUrl, usePlan } from '../plan'
 import { cx, dot, mapBtn, stDown, stUp } from '../ui'
 
@@ -66,10 +64,14 @@ const AUTO_OVERVIEW_ZOOM = 17.2 // zoom out di bawah ini (oleh pengguna, bukan s
 const HOME = { center: [110.43417, -7.05281] as [number, number], zoom: 17 } // tampilan awal: kampus Polines
 const ids = (a: string[]): FilterSpecification => ['in', ['get', 'id'], ['literal', a]]
 
-export default function MapView({ buildings, rooms, devices, links, doors }: { buildings: Building[]; rooms: Rooms; devices: Devices; links: Link[]; doors: Doors }) {
-  const { level, levels, buildingId, selectedId, types, select, setBuilding, showLinks, showLabels, showCoverage, wallDb } = useMapStore()
+export default function MapView({
+  buildings, rooms, devices, links, doors, detailCta = 'none', onOpenDetail,
+}: {
+  buildings: Building[]; rooms: Rooms; devices: Devices; links: Link[]; doors: Doors
+  detailCta?: 'always' | 'desktop' | 'mobile' | 'none'; onOpenDetail?: () => void
+}) {
+  const { level, levels, buildingId, selectedId, types, statusFilter, select, setBuilding, showLinks, showLabels, showCoverage, wallDb } = useMapStore()
   const live = useLiveDevices()
-  const liveFull = useLiveFull() // RTT di popup
   const hl = useAnalysis((s) => s.hl)
   const building = buildings.find((b) => b.id === buildingId) ?? buildings[0]
   const overview = !buildingId // ringkasan: semua gedung disorot, belum ada yang dipilih
@@ -126,10 +128,15 @@ export default function MapView({ buildings, rooms, devices, links, doors }: { b
     : ['all', ['==', ['get', 'building'], building.id], ['==', ['get', 'level'], level]]
   const onFloor = (p: { building: string; level: number }) => p.level === levelOf(p.building) && (overview || showOthers || p.building === building.id)
 
-  // Filter sisi klien per gedung + lantai + jenis, sama seperti peta indoor yang hanya menampilkan 1 lantai aktif
+  // Filter sisi klien per gedung + lantai + jenis + status, sama seperti peta indoor yang hanya menampilkan 1 lantai aktif
   const visibleDevices = useMemo<Devices>(
-    () => ({ ...devices, features: devices.features.map((f) => (live[f.properties.id] ? { ...f, properties: { ...f.properties, status: effStatus(f.properties, live) } } : f)).filter((f) => onFloor(f.properties) && (editing || types[f.properties.type])) }),
-    [devices, building.id, level, types, editing, overview, live, showOthers, levels], // eslint-disable-line react-hooks/exhaustive-deps
+    () => ({
+      ...devices,
+      features: devices.features
+        .map((f) => (live[f.properties.id] ? { ...f, properties: { ...f.properties, status: effStatus(f.properties, live) } } : f))
+        .filter((f) => onFloor(f.properties) && (editing || (types[f.properties.type] && (statusFilter === 'all' || f.properties.status === 'down')))),
+    }),
+    [devices, building.id, level, types, statusFilter, editing, overview, live, showOthers, levels], // eslint-disable-line react-hooks/exhaustive-deps
   )
   // Kabel: garis antar dua perangkat yang tampil. Kabel antar gedung (backbone) tetap digambar sampai ke gedung lain walau ujung satunya tak tampil;
   // kabel antar lantai (satu gedung) diwakili penanda "riser" di perangkat yang tampil (klik = lompat ke ujung lainnya).
@@ -633,22 +640,28 @@ export default function MapView({ buildings, rooms, devices, links, doors }: { b
         <Layer id="devices-label" type="symbol" minzoom={18.5} layout={{ 'text-field': ['get', 'name'], 'text-size': 10, 'text-offset': [0, 1.4], 'text-font': ['Noto Sans Bold'], visibility: showLabels ? 'visible' : 'none' }} paint={{ 'text-color': '#343a40', 'text-halo-color': '#fff', 'text-halo-width': 1.5 }} />
       </Source>
 
-      {selected && selected.properties.building === building.id && selected.properties.level === level && (
-        <Popup longitude={selected.geometry.coordinates[0]} latitude={selected.geometry.coordinates[1]} onClose={() => select(null)} closeOnClick={false} maxWidth="300px" className="font-sans text-[13px] text-slate-700 [&_.maplibregl-popup-close-button]:size-7 [&_.maplibregl-popup-close-button]:rounded-lg [&_.maplibregl-popup-close-button]:text-lg [&_.maplibregl-popup-close-button]:text-slate-400 [&_.maplibregl-popup-content]:rounded-xl [&_.maplibregl-popup-content]:px-4 [&_.maplibregl-popup-content]:py-3 [&_.maplibregl-popup-content]:shadow-xl [&_.maplibregl-popup-content]:ring-1 [&_.maplibregl-popup-content]:ring-slate-200">
-          <div className="mb-1.5 flex items-center gap-2 pr-6"><span className={dot(selected.properties.type)} /><b className="text-sm font-semibold text-slate-900">{selected.properties.name}</b></div>
-          <div className="space-y-0.5 [&_span]:text-slate-400">
-          <div><span>Jenis</span> {selected.properties.type}</div>
-          <div><span>IP</span> <code className="font-mono">{selected.properties.ip}</code></div>
-          <div><span>Ruang</span> {selected.properties.room}</div>
-          {(() => { const l = selected.properties.sim ? undefined : liveFull[selected.properties.id]; return <div><span>Status</span> {selected.properties.sim ? <b className={selected.properties.status === 'up' ? stUp : stDown}>{selected.properties.status.toUpperCase()} (simulasi)</b> : l ? <b className={l.status === 'up' ? stUp : stDown}>{l.status.toUpperCase()}</b> : selected.properties.status}{l ? ` · ${l.status === 'up' && l.rtt !== undefined ? `${l.rtt} ms · ` : ''}sejak ${fmtAgo(l.since)}` : ''}</div> })()}
-          {selected.properties.model && <div><span>Model</span> {selected.properties.model}</div>}
-          {selected.properties.mac && <div><span>MAC</span> {selected.properties.mac}</div>}
-          {selected.properties.notes && <div className="text-slate-600">{selected.properties.notes}</div>}
-          </div>
-          <StatusSwitch dev={selected.properties} />
-          <PortGrid dev={selected.properties} links={links} names={Object.fromEntries(devices.features.map((f) => [f.properties.id, f.properties.name]))} />
-        </Popup>
-      )}
+      {selected && selected.properties.building === building.id && selected.properties.level === level && (() => {
+        const st = effStatus(selected.properties, live)
+        const ctaCls = detailCta === 'desktop' ? 'inline-flex max-[700px]:hidden' : detailCta === 'mobile' ? 'hidden max-[700px]:inline-flex' : 'inline-flex'
+        return (
+          <Popup longitude={selected.geometry.coordinates[0]} latitude={selected.geometry.coordinates[1]} onClose={() => select(null)} closeOnClick={false} maxWidth="230px" className="font-sans text-xs text-slate-700 [&_.maplibregl-popup-close-button]:size-6 [&_.maplibregl-popup-close-button]:rounded-lg [&_.maplibregl-popup-close-button]:text-base [&_.maplibregl-popup-close-button]:text-slate-400 [&_.maplibregl-popup-content]:rounded-xl [&_.maplibregl-popup-content]:px-3 [&_.maplibregl-popup-content]:py-2.5 [&_.maplibregl-popup-content]:shadow-lg [&_.maplibregl-popup-content]:ring-1 [&_.maplibregl-popup-content]:ring-slate-200">
+            <div className="mb-1 flex items-center gap-1.5 pr-5">
+              <span className={dot(selected.properties.type)} />
+              <b className="min-w-0 truncate text-xs font-semibold text-slate-900">{selected.properties.name}</b>
+            </div>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]">
+              <span className={st === 'up' ? stUp : stDown}>{st === 'up' ? '▲ UP' : '▼ DOWN'}</span>
+              {selected.properties.sim ? <span className="text-slate-400">(sim)</span> : !live[selected.properties.id] ? <span className="text-slate-400">(manual)</span> : null}
+              {selected.properties.ip && <code className="font-mono text-slate-600">{selected.properties.ip}</code>}
+            </div>
+            {onOpenDetail && detailCta !== 'none' && (
+              <button type="button" className={cx(ctaCls, 'mt-1.5 cursor-pointer items-center gap-1 text-[11px] font-semibold text-primary-700 hover:underline')} onClick={onOpenDetail}>
+                Lihat detail →
+              </button>
+            )}
+          </Popup>
+        )
+      })()}
     </Map>
     </>
   )
