@@ -1,6 +1,7 @@
 import './maplibreWorker'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import '@fontsource-variable/inter' // Inter di-host sendiri: server berjalan tanpa internet
 import './index.css'
 import App from './App.tsx'
 
