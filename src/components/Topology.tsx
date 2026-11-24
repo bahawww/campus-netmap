@@ -9,6 +9,7 @@ import { useMapStore } from '../store'
 import type { DeviceProps, DeviceType, LinkKind } from '../types'
 import { NODE_W, NODE_H, layoutTopology, type Layout, type Ring, type Route, type TEdge, type TNode } from '../topology/layout'
 import { KIND_NAME, classifyTopology, patternHealth, type Pattern, type PatternKind } from '../topology/classify'
+import { useTheme } from '../theme'
 import { btn, check, cx, floating, input, seg, segBtn } from '../ui'
 
 const ln = 'h-[3px] w-4.5 rounded-sm align-[3px]!'
@@ -162,6 +163,7 @@ interface CanvasProps {
 }
 
 function Canvas({ layout, devices, data, allLabels, showAp, query, ringHealth, hot, roles }: CanvasProps) {
+  const dark = useTheme((s) => s.dark)
   const live = useLiveDevices()
   const hl = useAnalysis((s) => s.hl)
   const { select, setView, selectedId } = useMapStore()
@@ -283,7 +285,7 @@ function Canvas({ layout, devices, data, allLabels, showAp, query, ringHealth, h
           onEdgeMouseEnter={(_, e) => hoverIn({ kind: 'edge', id: e.id })} onEdgeMouseLeave={hoverOut}>
           <AutoFit onDone={onDone} />
           <Background gap={24} />
-          <MiniMap pannable zoomable nodeColor={(n) => (n.type === 'device' ? ACCENT[(n.data as DevData).p.type] : n.type === 'ring' ? '#d0bfff' : '#cfe0fb')} nodeStrokeColor="#9db8ea" nodeStrokeWidth={1} maskColor="#e8f0ff99" className="overflow-hidden rounded-lg !bg-white shadow-md" />
+          <MiniMap pannable zoomable nodeColor={(n) => (n.type === 'device' ? ACCENT[(n.data as DevData).p.type] : n.type === 'ring' ?  '#d0bfff' : dark ? '#243556' : '#cfe0fb')} nodeStrokeColor={dark ? '#3a4f7a' : '#9db8ea'} nodeStrokeWidth={1} maskColor={dark ? '#090a0d99' : '#e8f0ff99'} className="overflow-hidden rounded-lg !bg-white shadow-md" />
         </ReactFlow>
       </FocusCtx.Provider>
     </div>

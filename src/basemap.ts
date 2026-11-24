@@ -23,6 +23,27 @@ function parse(s: string): [number, number, number, number] | null {
   if (m) return [...hsl2rgb(+m[1], +m[2] / 100, +m[3] / 100), m[4] === undefined ? 1 : +m[4]]
   return null
 }
+// Mode gelap ala peta malam: daratan paling gelap, bangunan/taman/air sedikit lebih terang (terbalik dari mode terang),
+// jalan lebih terang lagi dengan casing gelap. Hue hangat (krem/cokelat) dan abu digeser ke biru dingin.
+function rgb2hsl(r: number, g: number, b: number): [number, number, number] {
+  r /= 255; g /= 255; b /= 255
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2
+  if (mx === mn) return [0, 0, l]
+  const d = mx - mn, sat = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn)
+  const h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4
+  return [h * 60, sat, l]
+}
+const darken = (s: string) => {
+  const c = parse(s)
+  if (!c) return s
+  const [h, sat, l] = rgb2hsl(c[0], c[1], c[2])
+  const cool = sat < 0.12 || (h >= 15 && h <= 75)
+  const [r, g, b] = hsl2rgb(cool ? 222 : h, cool ? 0.14 : Math.min(sat, 0.5) * 0.5, 0.055 + (1 - l) * 0.4)
+  return `rgba(${Math.round(r)},${Math.round(g)},${Math.round(b)},${c[3]})`
+}
+const ROAD = /road|highway|motorway|trunk|primary|secondary|tertiary|street|bridge|tunnel|service|path|link|ferry|aeroway/
+const roadColor = (id: string) => (/casing/.test(id) ? '#151820' : /motorway|trunk|primary/.test(id) ? '#3b4352' : '#2b313c')
+let conv = (s: string) => mute(s)
 const mute = (s: string) => {
   const c = parse(s)
   if (!c) return s
@@ -32,10 +53,14 @@ const mute = (s: string) => {
   return `rgba(${out[0]},${out[1]},${out[2]},${a})`
 }
 const walk = (v: unknown): unknown =>
-  typeof v === 'string' ? mute(v) : Array.isArray(v) ? v.map(walk) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)])) : v
+  typeof v === 'string' ? conv(v) : Array.isArray(v) ? v.map(walk) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)])) : v
 
-export function muteStyleLayer<T extends { paint?: Record<string, unknown> }>(l: T): T {
+export function muteStyleLayer<T extends { paint?: Record<string, unknown> }>(l: T, dark = false): T {
   if (!l.paint) return l
-  const paint = Object.fromEntries(Object.entries(l.paint).map(([k, v]) => [k, /color$/.test(k) ? walk(v) : v]))
+  conv = dark ? darken : mute
+  const { id, type } = l as unknown as { id?: string; type?: string }
+  // jalan (garis): warna tetap menurut kelasnya, bukan hasil konversi, supaya selalu lebih terang dari daratan
+  const road = dark && type === 'line' && !!id && ROAD.test(id) && !/rail|boundary|oneway|arrow|label/.test(id)
+  const paint = Object.fromEntries(Object.entries(l.paint).map(([k, v]) => [k, road && k === 'line-color' ? roadColor(id!) : /color$/.test(k) ? walk(v) : v]))
   return { ...l, paint }
 }
