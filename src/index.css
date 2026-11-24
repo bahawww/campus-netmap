@@ -2,10 +2,10 @@
 
 /* Kelas hanya dirangkai di src/ui.ts dan komponen; Tailwind memindai src/ otomatis */
 @theme {
-  --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
 
   /* Token halaman Monitoring, diambil dari variabel Figma "Formwork Dashboard" */
-  --font-dash: "Plus Jakarta Sans Variable", "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-dash: var(--font-sans);
   --font-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
   --color-dash-bg: #f9fafc;
   --color-dash-surface: #f3f4f7;
@@ -57,7 +57,7 @@
 
 @layer base {
   html, body, #root { height: 100%; }
-  body { @apply bg-slate-50 font-sans text-slate-800 antialiased; font-variant-numeric: tabular-nums; text-wrap: pretty; }
+  body { @apply bg-slate-50 font-sans text-slate-800 antialiased; text-wrap: pretty; }
   :focus-visible { outline: 2px solid var(--color-primary-500); outline-offset: 2px; }
   ::selection { background: var(--color-primary-200); color: var(--color-slate-950); }
   h1, h2, h3, h4 { text-wrap: balance; }
