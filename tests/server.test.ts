@@ -67,7 +67,7 @@ describe('server mandiri', () => {
 
   it('admin: hapus pengguna, sesinya ikut hilang; akun sendiri tidak bisa dihapus', async () => {
     const adminPost = (body: Record<string, string>) => fetch(`${BASE}/admin`, { method: 'POST', headers: { ...H, ...cookieOf(admin), 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(body) })
-    const idOf = async (username: string) => Number(new RegExp(`<b>${username}</b>[\\s\\S]*?name="id" value="(\\d+)"`).exec(await (await fetch(`${BASE}/admin`, { headers: cookieOf(admin) })).text())?.[1])
+    const idOf = async (username: string) => Number(new RegExp(`class="w">${username}</span>[\\s\\S]*?name="id" value="(\\d+)"`).exec(await (await fetch(`${BASE}/admin`, { headers: cookieOf(admin) })).text())?.[1])
     expect((await adminPost({ op: 'add', username: 'tmp', name: 'Tmp', role: 'editor', pass: 'password123' })).status).toBe(200)
     const tmp = (await login('tmp', 'password123'))!
     expect((await fetch(`${BASE}/api/status`, { headers: cookieOf(tmp) })).status).toBe(200)
