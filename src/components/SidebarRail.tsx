@@ -1,3 +1,4 @@
+import ThemeToggle from './ThemeToggle'
 import { useMemo } from 'react'
 import { Activity, LogOut, PanelLeftOpen, PencilRuler, Search, SlidersHorizontal, Users } from 'lucide-react'
 import { canEdit, me, useMe } from '../collab'
@@ -78,6 +79,7 @@ export default function SidebarRail({ devices, editing, onExpand, onOpenTab, onF
             <Users className="size-4" />
           </a>
         )}
+        <ThemeToggle className={cx(railBtn, 'size-8')} />
         <a href="/logout" className={cx(railBtn, 'size-8 hover:bg-red-50 hover:text-red-700')} title="Keluar" aria-label="Keluar">
           <LogOut className="size-4" />
         </a>

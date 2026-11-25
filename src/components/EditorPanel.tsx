@@ -17,6 +17,8 @@ import { ArrowLeft, Check, CircleAlert, Database, DoorOpen, FlipHorizontal2, Fli
 import { useEditorShortcuts } from './editorShortcuts'
 import { DeviceInspector, DoorInspector, LinkInspector, NumField } from './inspectors'
 import { LINKS } from './editorConsts'
+import { webmcpFormProps, webmcpParamProps } from '../webmcp'
+import { toast } from './ui/Toast'
 
 const TOOLS: { id: Tool; label: string; hint: string }[] = [
   { id: 'select', label: 'Pilih', hint: 'Klik ruangan (Shift = tambah pilihan, Ctrl+A = semua). Shift+seret = kotak pilih. Seret titik bulat = bentuk, kotak biru = ukuran, lingkaran tengah = geser. Klik titik kecil di sisi = tambah titik; klik dua kali titik = hapus. Panah = geser 0,5 m (Shift 5 m).' },
@@ -175,7 +177,7 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
         </select>
       </label>
       <div className={row}>
-        <input className={input} value={building.name} placeholder="Nama gedung" onChange={(e) => renameBuilding(building.id, e.target.value)} />
+        <input className={input} aria-label="Nama gedung" value={building.name} placeholder="Nama gedung" onChange={(e) => renameBuilding(building.id, e.target.value)} />
         <ColorPick value={building.color} fallback={DEF.building} onChange={(c) => updateBuilding(building.id, { color: c })} />
       </div>
       <p className={hint}>Denah {bsize.w.toFixed(1)} × {bsize.h.toFixed(1)} m · {floors.length} lantai. Ruangan dan perangkat tidak bisa keluar dari denah ini.</p>
@@ -240,7 +242,7 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
       <div className="flex-none border-b border-slate-200 px-3.5 pt-3 pb-2.5">
         <div className="mb-2.5 flex items-center gap-2">
           <span className="flex size-7 items-center justify-center rounded-lg bg-primary-600 text-white shadow-sm shadow-primary-600/30"><PencilRuler className="size-4" /></span>
-          <h1 className="text-base font-semibold tracking-tight text-slate-900">Editor peta</h1>
+          <h1 className="whitespace-nowrap text-base font-semibold tracking-tight text-slate-900">Editor peta</h1>
           <span className={cx('ml-auto flex items-center gap-1.5 text-xs font-medium whitespace-nowrap', sync === 'online' ? 'text-emerald-700' : sync === 'connecting' ? 'text-slate-500' : 'text-red-600')} title={sync === 'online' ? 'Perubahan langsung dikirim ke semua orang yang membuka peta ini dan disimpan otomatis di server' : sync === 'connecting' ? 'Menyambung ke server…' : 'Offline: perubahan tersimpan di browser dan dikirim saat tersambung lagi'}>
             <span className={cx('size-2 rounded-full', sync === 'online' ? 'bg-emerald-500 shadow-[0_0_0_3px_rgb(16_185_129/0.2)]' : sync === 'connecting' ? 'animate-pulse bg-slate-400' : 'bg-red-500')} />
             {sync === 'online' ? 'Tersimpan' : sync === 'connecting' ? 'Menyambung' : 'Offline'}
@@ -531,14 +533,14 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
           const nr = data.rooms.features.filter((r) => r.properties.building === building.id && r.properties.level === f.level).length
           const nd = data.devices.features.filter((d) => d.properties.building === building.id && d.properties.level === f.level).length
           return (
-            <li key={f.level} className={cx('group/fl flex cursor-pointer items-center gap-1.5 rounded-lg p-1 transition-colors', f.level === level ? 'bg-primary-50 ring-1 ring-primary-200' : 'hover:bg-slate-100')} onClick={() => setLevel(f.level)}>
-              {mergeMode && <input type="checkbox" className={check} style={{ flex: 'none', width: 'auto' }} title="Centang untuk digabung" checked={mergeFl.includes(f.level)} onClick={(e) => e.stopPropagation()} onChange={(e) => setMergeFl(e.target.checked ? [...mergeFl, f.level] : mergeFl.filter((l) => l !== f.level))} />}
-              <input className={cx('min-w-0 flex-1 rounded-md border px-1.5 py-1 text-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20', f.level === level ? 'border-slate-300 bg-white font-medium' : 'border-transparent bg-transparent')} value={f.name} onClick={(e) => e.stopPropagation()} onChange={(e) => renameFloor(building.id, f.level, e.target.value)} />
-              <small className="flex-none text-xs whitespace-nowrap text-slate-400" title={`${nr} ruangan, ${nd} perangkat`}>{nr} r · {nd} p</small>
+            <li key={f.level} className={cx('group/fl flex flex-wrap cursor-pointer items-center gap-1 rounded-lg p-1 transition-colors', f.level === level ? 'bg-primary-50 ring-1 ring-primary-200' : 'hover:bg-slate-100')} onClick={() => setLevel(f.level)}>
+              {mergeMode && <input type="checkbox" aria-label={`Pilih ${f.name} untuk digabung`} className={check} style={{ flex: 'none', width: 'auto' }} title="Centang untuk digabung" checked={mergeFl.includes(f.level)} onClick={(e) => e.stopPropagation()} onChange={(e) => setMergeFl(e.target.checked ? [...mergeFl, f.level] : mergeFl.filter((l) => l !== f.level))} />}
+              <input aria-label={`Nama ${f.name}`} className={cx('min-w-20 flex-1 rounded-md border px-1.5 py-1 text-sm focus:border-primary-500 focus-visible:outline-2 focus-visible:outline-primary-500', f.level === level ? 'border-slate-300 bg-white font-medium' : 'border-transparent bg-transparent')} value={f.name} onClick={(e) => e.stopPropagation()} onChange={(e) => renameFloor(building.id, f.level, e.target.value)} />
+              <small className="flex-none text-xs whitespace-nowrap text-slate-400" title={`${nr} ruangan, ${nd} perangkat`}>{nr}r·{nd}p</small>
               <ColorPick value={f.color} fallback={DEF.floor} onChange={(c) => updateFloor(building.id, f.level, { color: c })} />
-              <button className={cx(btn('ghost', 'sm'), 'size-7 flex-none px-0')} title="Naikkan urutan (tukar dengan lantai di atasnya)" disabled={f.level === floors.length - 1} onClick={(e) => { e.stopPropagation(); swapFloors(building.id, f.level, f.level + 1); if (level === f.level) setLevel(f.level + 1); else if (level === f.level + 1) setLevel(f.level) }}>▲</button>
-              <button className={cx(btn('ghost', 'sm'), 'size-7 flex-none px-0')} title="Turunkan urutan (tukar dengan lantai di bawahnya)" disabled={f.level === 0} onClick={(e) => { e.stopPropagation(); swapFloors(building.id, f.level, f.level - 1); if (level === f.level) setLevel(f.level - 1); else if (level === f.level - 1) setLevel(f.level) }}>▼</button>
-              <button className={cx(btn('ghost', 'sm'), 'size-7 flex-none px-0')} title={floors.length < 2 ? 'Lantai terakhir tidak bisa dihapus' : `Hapus ${f.name}`} disabled={floors.length < 2} onClick={(e) => {
+              <button type="button" aria-label={`Naikkan ${f.name}`} className={cx(btn('ghost', 'sm'), 'size-7 flex-none px-0')} title="Naikkan urutan (tukar dengan lantai di atasnya)" disabled={f.level === floors.length - 1} onClick={(e) => { e.stopPropagation(); swapFloors(building.id, f.level, f.level + 1); if (level === f.level) setLevel(f.level + 1); else if (level === f.level + 1) setLevel(f.level) }}>▲</button>
+              <button type="button" aria-label={`Turunkan ${f.name}`} className={cx(btn('ghost', 'sm'), 'size-7 flex-none px-0')} title="Turunkan urutan (tukar dengan lantai di bawahnya)" disabled={f.level === 0} onClick={(e) => { e.stopPropagation(); swapFloors(building.id, f.level, f.level - 1); if (level === f.level) setLevel(f.level - 1); else if (level === f.level - 1) setLevel(f.level) }}>▼</button>
+              <button type="button" aria-label={`Hapus ${f.name}`} className={cx(btn('ghost', 'sm'), 'size-7 flex-none px-0')} title={floors.length < 2 ? 'Lantai terakhir tidak bisa dihapus' : `Hapus ${f.name}`} disabled={floors.length < 2} onClick={(e) => {
                 e.stopPropagation()
                 if (confirm(`Hapus "${f.name}" beserta ${nr} ruangan dan ${nd} perangkatnya?`)) {
                   removeFloor(building.id, f.level)
@@ -567,17 +569,31 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
       {(() => {
         const act = floors.find((f) => f.level === level)
         return <>
-          <div className={grid2}>
-            <NumField label={`Tinggi ${act?.name ?? 'lantai'} (m)`} value={act?.height ?? FLOOR_H} digits={2} step="0.1" min="2" onCommit={(v) => { if (v >= 2 && v <= 20) updateFloor(building.id, level, { height: v === FLOOR_H ? undefined : v }) }} />
-            <p className={hint} style={{ alignSelf: 'end' }}>Lantai ke lantai. Dipakai untuk panjang kabel antar lantai dan jumlah anak tangga.</p>
-          </div>
-          <form className={row} onSubmit={(e) => { e.preventDefault(); setLevel(addFloor(building.id, newFloor.trim() || `Lantai ${floors.length + 1}`, copyFloor ? level : undefined, insertAt === 'below' ? level : undefined)); setNewFloor('') }}>
-            <input className={input} placeholder={`Lantai ${floors.length + 1}`} value={newFloor} onChange={(e) => setNewFloor(e.target.value)} />
-            <select className={selectCls} value={insertAt} title="Posisi lantai baru" style={{ flex: 'none', width: 'auto' }} onChange={(e) => setInsertAt(e.target.value as 'top' | 'below')}>
+          <NumField label={`Tinggi ${act?.name ?? 'lantai'} (m)`} value={act?.height ?? FLOOR_H} digits={2} step="0.1" min="2" onCommit={(v) => { if (v >= 2 && v <= 20) updateFloor(building.id, level, { height: v === FLOOR_H ? undefined : v }) }} />
+          <p className={cx(hint, 'mt-1')}>Jarak lantai ke lantai. Dipakai untuk panjang kabel antar lantai dan jumlah anak tangga.</p>
+          <form
+            className={cx(row, 'mt-4 flex-wrap')}
+            onSubmit={(e) => {
+              e.preventDefault()
+              const fd = new FormData(e.currentTarget)
+              const fname = String(fd.get('name') ?? newFloor).trim() || `Lantai ${floors.length + 1}`
+              const pos = String(fd.get('position') ?? insertAt)
+              setLevel(addFloor(building.id, fname, copyFloor ? level : undefined, pos === 'below' ? level : undefined))
+              setNewFloor('')
+              toast.success(`Lantai "${fname}" ditambahkan.`)
+            }}
+            {...webmcpFormProps({
+              name: 'add_floor',
+              description: 'Add a new floor to the currently active building.',
+              autoSubmit: false,
+            })}
+          >
+            <input name="name" aria-label="Nama lantai baru" {...webmcpParamProps('Name for the new floor (e.g. Lantai 3).')} className={input} placeholder={`Lantai ${floors.length + 1}`} value={newFloor} onChange={(e) => setNewFloor(e.target.value)} />
+            <select name="position" aria-label="Posisi lantai baru" {...webmcpParamProps('Insert position: top or below current floor.')} className={selectCls} value={insertAt} title="Posisi lantai baru" style={{ flex: 'none', width: 'auto' }} onChange={(e) => setInsertAt(e.target.value as 'top' | 'below')}>
               <option value="top">paling atas</option>
               <option value="below">di bawah {act?.name ?? 'lantai aktif'}</option>
             </select>
-            <button className={btn()}>+ Tambah</button>
+            <button type="submit" className={cx(btn(), 'ml-auto')}>+ Tambah lantai</button>
           </form>
           {insertAt === 'below' && level === 0 && <p className={hint}>Lantai baru jadi lantai paling bawah (mis. basement); lantai lain naik satu urutan.</p>}
         </>
@@ -588,20 +604,72 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
 
           </>}
           {tab === 'alat' && <>
-      <h2 className={h2}>Alat aktif: {TOOLS.find((t) => t.id === tool)?.label ?? tool}</h2>
-      <p className={hint}>{TOOLS.find((t) => t.id === tool)?.hint}</p>
+      <details className={section} open>
+        <summary className={summary}>Tambah perangkat cepat</summary>
+        <form
+          className="mt-2 space-y-2"
+          onSubmit={(e) => {
+            e.preventDefault()
+            const fd = new FormData(e.currentTarget)
+            const devType = (String(fd.get('type') ?? 'switch') as DeviceType)
+            const devName = String(fd.get('name') ?? '').trim() || `${devType.toUpperCase()}-Baru`
+            const devIp = String(fd.get('ip') ?? '').trim()
+            const devMac = String(fd.get('mac') ?? '').trim()
+            const pt = center(building.outline as Pt[])
+            const [id] = useDataStore.getState().addDevices(building.id, level, [{
+              pt,
+              type: devType,
+              name: devName,
+              ...(devIp ? { ip: devIp } : {}),
+            }])
+            if (id) {
+              if (devMac) useDataStore.getState().updateDevice(id, { mac: devMac })
+              select([id])
+            }
+            e.currentTarget.reset()
+            toast.success(`Perangkat "${devName}" ditambahkan.`)
+          }}
+          {...webmcpFormProps({
+            name: 'add_device',
+            description: 'Add a new network device (router, switch, ap, or server) to the active building and floor.',
+            autoSubmit: false,
+          })}
+        >
+          <label className={labelCls}>Nama perangkat <input name="name" required placeholder="SW-L1-01" className={input} {...webmcpParamProps('Device hostname or label.')} /></label>
+          <div className={grid2}>
+            <label className={labelCls}>Jenis
+              <select name="type" defaultValue="switch" className={selectCls} {...webmcpParamProps('Device type: router, switch, ap, or server.')}>
+                <option value="router">Router</option>
+                <option value="switch">Switch</option>
+                <option value="ap">Access Point</option>
+                <option value="server">Server</option>
+              </select>
+            </label>
+            <label className={labelCls}>IP <input name="ip" placeholder="192.168.1.10" className={input} {...webmcpParamProps('Optional IPv4 address.')} /></label>
+          </div>
+          <label className={labelCls}>MAC <input name="mac" placeholder="AA:BB:CC:DD:EE:FF" className={input} {...webmcpParamProps('Optional MAC address.')} /></label>
+          <button type="submit" className={cx(btn('primary', 'sm'), 'w-full')}>+ Tambah perangkat</button>
+        </form>
+      </details>
+      <div className="mt-4 rounded-lg bg-slate-50 p-3 ring-1 ring-slate-200">
+        <div className="text-xs font-medium text-slate-500">Alat aktif</div>
+        <div className="text-sm font-semibold text-slate-900">{TOOLS.find((t) => t.id === tool)?.label ?? tool}</div>
+        <p className={cx(hint, 'mt-1.5')}>{TOOLS.find((t) => t.id === tool)?.hint}</p>
+      </div>
       {tool === 'poly' && <div className={row}><button className={btn()} disabled={draft.length < 3} onClick={ed.finishPoly}>Selesai ({draft.length} titik)</button><button className={btn()} onClick={ed.cancelDraft}>Batal</button></div>}
       {tool === 'ruler' && <p className={hint}>Klik dua titik untuk mengukur (snap ke dinding/ruangan). Jarak: <b><RulerM /> m</b></p>}
       {tool === 'link' && <p className={hint}>{ed.linkFrom ? `Dari ${devName(ed.linkFrom)}: klik perangkat tujuan (klik lagi perangkat yang sama = batal).` : 'Klik perangkat asal, lalu perangkat tujuan. Klik kabel di alat Pilih untuk mengubah atau menghapus.'}</p>}
       {tool === 'device' && <p className={hint}>Klik peta untuk menaruh {ed.deviceType}. Esc = selesai. Seret perangkat terpilih untuk memindah.</p>}
-      <p className={hint}>Alat gambar, perangkat, snap, grid, dan mode fokus ada di toolbar di atas peta. Tekan ? untuk daftar pintasan.</p>
+      <p className={cx(hint, 'mt-3')}>Alat gambar, perangkat, snap, grid, dan mode fokus ada di toolbar di atas peta. Tekan ? untuk daftar pintasan.</p>
       <h2 className={h2}>Opsi alat</h2>
-      <label className={chk}>Lebar pintu baru (m) <input className={input} type="number" step="0.1" min="0.4" style={{ width: 70 }} value={ed.doorWidth} onChange={(e) => ed.setDoorWidth(Number(e.target.value) || 0.9)} /></label>
-      <label className={chk}>Jenis kabel baru
-        <select className={selectCls} value={ed.linkKind} onChange={(e) => ed.setLinkKind(e.target.value as LinkKind)}>
-          {LINKS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
-        </select>
-      </label>
+      <div className={grid2}>
+        <label className={labelCls}>Lebar pintu baru (m) <input className={input} type="number" step="0.1" min="0.4" value={ed.doorWidth} onChange={(e) => ed.setDoorWidth(Number(e.target.value) || 0.9)} /></label>
+        <label className={labelCls}>Jenis kabel baru
+          <select className={selectCls} value={ed.linkKind} onChange={(e) => ed.setLinkKind(e.target.value as LinkKind)}>
+            {LINKS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
+          </select>
+        </label>
+      </div>
       <h2 className={h2}>Tampilan</h2>
       <div className={tools}>
         <label className={chk}><input type="checkbox" className={check} checked={showLinks} onChange={() => toggleView('showLinks')} /> Kabel</label>
@@ -617,19 +685,30 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
           </>}
           {tab === 'periksa' && <>
       <h2 className={h2}>Periksa denah ({issues.length})</h2>
-      {!issues.length ? <p className={hint}>Tidak ada masalah ditemukan. 👍</p> : <p className={hint}>Klik untuk membuka objeknya. Merah = sebaiknya diperbaiki, kuning = saran.</p>}
-      <div className="my-1 space-y-1 text-xs">
-        {issues.map((x) => {
-          const b = data.buildings.find((y) => y.id === x.bid)
-          return (
-            <button key={x.key} type="button" className={cx('flex w-full cursor-pointer gap-2 rounded-lg border border-l-[3px] border-slate-200 bg-white px-2.5 py-2 text-left shadow-xs transition-colors hover:bg-slate-50', x.sev === 'err' ? 'border-l-red-500' : 'border-l-amber-400')} onClick={() => goTo(x.bid, x.level, x.ids)}>
-              {x.sev === 'err' ? <CircleAlert className="mt-px size-4 flex-none text-red-500" /> : <TriangleAlert className="mt-px size-4 flex-none text-amber-500" />}
-              <span className="min-w-0"><span className="text-slate-800">{x.text}</span>
-              <small className="mt-0.5 block text-[11px] text-slate-400">{b?.name} · {b?.floors.find((f) => f.level === x.level)?.name ?? x.level}</small></span>
-            </button>
-          )
-        })}
-      </div>
+      {!issues.length ? <p className={hint}>Tidak ada masalah ditemukan. 👍</p> : <p className={hint}>Klik untuk membuka objeknya.</p>}
+      {[{ sev: 'err', title: 'Perlu diperbaiki' }, { sev: 'warn', title: 'Saran' }].map(({ sev, title }) => {
+        const list = issues.filter((x) => x.sev === sev)
+        if (!list.length) return null
+        return (
+          <section key={sev}>
+            <h3 className={cx(h3, 'mt-4')}>{title} ({list.length})</h3>
+            <ul className="m-0 list-none divide-y divide-slate-100 overflow-hidden rounded-lg bg-white p-0 text-xs shadow-xs ring-1 ring-slate-200">
+              {list.map((x) => {
+                const b = data.buildings.find((y) => y.id === x.bid)
+                return (
+                  <li key={x.key}>
+                    <button type="button" className="flex w-full cursor-pointer gap-2 px-2.5 py-2 text-left transition-colors hover:bg-slate-50" onClick={() => goTo(x.bid, x.level, x.ids)}>
+                      {x.sev === 'err' ? <CircleAlert className="mt-px size-4 flex-none text-red-600" aria-label="Perlu diperbaiki" /> : <TriangleAlert className="mt-px size-4 flex-none text-amber-600" aria-label="Saran" />}
+                      <span className="min-w-0"><span className="text-slate-800">{x.text}</span>
+                      <small className="mt-0.5 block text-[11px] text-slate-500">{b?.name}, {b?.floors.find((f) => f.level === x.level)?.name ?? x.level}</small></span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+        )
+      })}
           </>}
           {tab === 'daftar' && <>
       <input className={cx(input, 'mt-2 mb-1')} type="search" placeholder="Cari ruangan, kode, perangkat, IP, MAC… (semua gedung)" value={query} onChange={(e) => setQuery(e.target.value)} />

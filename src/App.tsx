@@ -11,6 +11,8 @@ import { useEditor } from './editorStore'
 import { useMapStore, type SideTab } from './store'
 import { rectAround } from './geo'
 import { btn, cx, floating } from './ui'
+import { Toaster } from './components/ui/Toast'
+import { MonitoringSkeleton, PanelSkeleton } from './components/ui/Skeleton'
 
 // Chunk topologi (React Flow) dimuat lebih awal: saat idle setelah data siap, dan saat kursor/jari menyentuh tab, jadi klik tidak menunggu unduhan
 const loadTopology = () => import('./components/Topology')
@@ -40,7 +42,7 @@ function useSidebar() {
   const [hidden, setHidden] = useState(() => lsGet('side.hidden') === '1')
   const [sheet, setSheet] = useState<SheetSnap>('half')
   const [dragH, setDragH] = useState<number | null>(null)
-  useEffect(() => { lsSet('side.w', String(width)) }, [width])
+  useEffect(() => { if (window.innerWidth > 700) lsSet('side.w', String(width)) }, [width])
   useEffect(() => { lsSet('side.hidden', hidden ? '1' : '0'); refitMap() }, [hidden])
 
   const cycleSheet = useCallback(() => {
@@ -91,7 +93,7 @@ function useSidebar() {
     el.addEventListener('pointercancel', up)
   }
 
-  const sheetHeightCss = dragH !== null ? `${dragH}px` : sheet === 'peek' ? '56px' : sheet === 'half' ? '45%' : '85%'
+  const sheetHeightCss = dragH !== null ? `${dragH}px` : sheet === 'peek' ? '56px' : sheet === 'half' ? '56%' : '85%'
   return { width, hidden, setHidden, sheet, setSheet, cycleSheet, sheetHeightCss, startDrag, startSheetDrag, reset: () => setWidth(SIDE_DEFAULT) }
 }
 
@@ -139,6 +141,14 @@ export default function App() {
         return
       }
       if (!mod && !e.altKey && !editing) {
+        if (e.key === 'Escape') {
+          const st = useMapStore.getState()
+          if (st.inspecting || st.selectedId) {
+            e.preventDefault()
+            st.select(null)
+          }
+          return
+        }
         if (e.key === '[') {
           e.preventDefault()
           setHidden((h) => !h)
@@ -166,7 +176,7 @@ export default function App() {
     if (p) useMapStore.getState().select(p.id, p.level, p.building)
   }, [ready])
 
-  if (!data) return <p className="p-4 text-sm text-slate-500">Memuat data...</p>
+  if (!data) return <div className="flex h-full"><div className="w-80 border-r border-slate-200 bg-white max-[700px]:hidden"><PanelSkeleton /></div><div className="flex-1 bg-slate-50" /></div>
   // Semua gedung terhapus (mis. dua orang menghapus bersamaan): beri satu gedung kosong supaya peta tetap bisa dipakai
   if (!data.buildings.length) return <p className="flex items-center gap-2 p-4 text-sm text-slate-600">Belum ada gedung. <button className={btn('primary')} onClick={() => useDataStore.getState().addBuilding('Gedung 1', rectAround([110.43417, -7.05281], 40, 30))}>Buat gedung</button></p>
 
@@ -294,7 +304,7 @@ export default function App() {
             </div>
             <div className={cx('flex min-h-0 flex-1 flex-col', side.sheet === 'peek' && 'max-[700px]:hidden')}>
               {editing
-                ? <Suspense fallback={<p className="p-4 text-sm text-slate-500">Memuat editor...</p>}><EditorPanel onCollapse={() => side.setHidden(true)} /></Suspense>
+                ? <Suspense fallback={<PanelSkeleton label="Memuat editor…" />}><EditorPanel onCollapse={() => side.setHidden(true)} /></Suspense>
                 : <DevicePanel buildings={data.buildings} devices={data.devices} data={data} onCollapse={() => side.setHidden(true)} onEnterEdit={enterEdit} onEditDevice={enterEditDevice} onPreloadEditor={() => void loadEditor()} />}
             </div>
             <div className="absolute inset-y-0 -right-1 z-5 w-2 cursor-col-resize touch-none transition-colors hover:bg-primary-500/30 active:bg-primary-500/40 max-[700px]:hidden" title="Seret: ubah lebar. Klik dua kali: lebar awal" onPointerDown={side.startDrag} onDoubleClick={side.reset} />
@@ -303,13 +313,20 @@ export default function App() {
       )}
       <main className="relative min-w-0 flex-1">
         <MapView {...data} detailCta={detailCta} onOpenDetail={openDetailFromMap} />
-        {view === 'monitoring' && !editing && <Suspense fallback={<p className="absolute inset-0 z-5 bg-slate-50 p-4 pt-16 text-sm text-slate-500">Memuat dashboard...</p>}><Monitoring data={data} /></Suspense>}
-        {view === 'topologi' && !editing && <Suspense fallback={<p className="absolute inset-0 z-5 bg-white p-4 text-sm text-slate-500">Memuat diagram...</p>}><Topology data={data} /></Suspense>}
-        {!editing && <div className={cx(floating, 'absolute top-3 left-1/2 z-8 flex -translate-x-1/2 gap-1 p-1')}><button className={tab(view === 'peta')} onClick={() => setView('peta')}>Peta</button><button className={tab(view === 'topologi')} onPointerEnter={() => void loadTopology()} onFocus={() => void loadTopology()} onClick={() => setView('topologi')}>Topologi</button><button className={tab(view === 'monitoring')} onPointerEnter={() => void loadMonitoring()} onFocus={() => void loadMonitoring()} onClick={() => setView('monitoring')}>Monitoring</button></div>}
-        {followId !== null && followed && <div className="absolute bottom-18 left-1/2 z-6 flex -translate-x-1/2 items-center gap-2.5 rounded-full bg-slate-900/90 px-4 py-1.5 text-[13px] text-slate-100 shadow-lg backdrop-blur">👁 Menonton <b style={{ color: followed.user.color }}>{followed.user.name}</b> <button className="cursor-pointer rounded-full border border-slate-500 px-2.5 py-0.5 text-xs hover:bg-white/10" onClick={() => follow(null)}>Berhenti</button></div>}
+        {view === 'monitoring' && !editing && <Suspense fallback={<div className="absolute inset-0 z-5 bg-dash-bg"><MonitoringSkeleton /></div>}><Monitoring data={data} /></Suspense>}
+        {view === 'topologi' && !editing && <Suspense fallback={<div className="absolute inset-0 z-5 bg-white p-6 pt-16"><PanelSkeleton label="Memuat diagram topologi…" /></div>}><Topology data={data} /></Suspense>}
+        {!editing && (
+          <nav aria-label="Tampilan utama" className={cx(floating, 'absolute top-3 z-8 flex gap-1 p-1 max-[640px]:left-3 min-[641px]:left-1/2 min-[641px]:-translate-x-1/2')}>
+            <button type="button" aria-current={view === 'peta' ? 'page' : undefined} className={tab(view === 'peta')} onClick={() => setView('peta')}>Peta</button>
+            <button type="button" aria-current={view === 'topologi' ? 'page' : undefined} className={tab(view === 'topologi')} onPointerEnter={() => void loadTopology()} onFocus={() => void loadTopology()} onClick={() => setView('topologi')}>Topologi</button>
+            <button type="button" aria-current={view === 'monitoring' ? 'page' : undefined} className={tab(view === 'monitoring')} onPointerEnter={() => void loadMonitoring()} onFocus={() => void loadMonitoring()} onClick={() => setView('monitoring')}>Monitoring</button>
+          </nav>
+        )}
+        {followId !== null && followed && <div className="absolute bottom-18 left-1/2 z-6 flex -translate-x-1/2 items-center gap-2.5 on-ink rounded-full bg-ink/90 px-4 py-1.5 text-[13px] text-slate-100 shadow-lg backdrop-blur">👁 Menonton <b style={{ color: followed.user.color }}>{followed.user.name}</b> <button className="cursor-pointer rounded-full border border-slate-500 px-2.5 py-0.5 text-xs hover:bg-white/10" onClick={() => follow(null)}>Berhenti</button></div>}
         {editing && <Suspense fallback={null}><Toolbar /><Hud /></Suspense>}
         {buildingId && <FloorSwitcher floors={(data.buildings.find((b) => b.id === buildingId) ?? data.buildings[0]).floors} />}
       </main>
+      <Toaster />
     </div>
   )
 }
