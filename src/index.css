@@ -19,18 +19,18 @@
   --color-dash-subtle: #6a6c70;
   --color-dash-neutral: #898c92;
   --color-dash-accent: #4766ca;
-  --color-dash-success: #00863f;
-  --color-dash-warning: #ad7300;
+  --color-dash-success: #007a38;
+  --color-dash-warning: #945e00;
   --color-dash-error: #c92f30;
-  --color-dash-chart2: #008986;
+  --color-dash-chart2: #007d7a;
 
   /* Netral bertinta biru (hue 255), menggantikan slate bawaan. Teks sekunder tetap >= 4.5:1 di atas putih */
   --color-slate-50: oklch(0.978 0.012 250);
   --color-slate-100: oklch(0.958 0.018 250);
   --color-slate-200: oklch(0.915 0.024 250);
   --color-slate-300: oklch(0.855 0.03 250);
-  --color-slate-400: oklch(0.62 0.03 252);
-  --color-slate-500: oklch(0.5 0.034 254);
+  --color-slate-400: oklch(0.53 0.03 252);
+  --color-slate-500: oklch(0.46 0.034 254);
   --color-slate-600: oklch(0.42 0.036 255);
   --color-slate-700: oklch(0.35 0.038 256);
   --color-slate-800: oklch(0.275 0.038 258);
@@ -61,6 +61,35 @@
 }
 
 @layer base {
+  :root {
+    color-scheme: light;
+    --space-1: 0.25rem;
+    --space-2: 0.5rem;
+    --space-3: 0.75rem;
+    --space-4: 1rem;
+    --space-6: 1.5rem;
+    --space-8: 2rem;
+    --radius-sm: 0.375rem;
+    --radius-md: 0.625rem;
+    --radius-lg: 0.875rem;
+    --radius-full: 9999px;
+    --surface-canvas: #f8fafc;
+    --surface-panel: #ffffff;
+    --surface-elevated: #ffffff;
+    --status-up-bg: #ecfdf5;
+    --status-up-fg: #046c4e;
+    --status-up-border: #a7f3d0;
+    --status-down-bg: #fef2f2;
+    --status-down-fg: #b91c1c;
+    --status-down-border: #fecaca;
+    --status-down-ring: rgb(220 38 38 / 0.28);
+    --status-warn-bg: #fffbeb;
+    --status-warn-fg: #92400e;
+    --status-warn-border: #fde68a;
+    --status-unknown-bg: #f1f5f9;
+    --status-unknown-fg: #475569;
+    --status-unknown-border: #cbd5e1;
+  }
   html, body, #root { height: 100%; }
   body { @apply bg-slate-50 font-sans text-slate-800 antialiased; text-wrap: pretty; }
   :focus-visible { outline: 2px solid var(--color-primary-500); outline-offset: 2px; }
@@ -105,7 +134,7 @@
   --color-red-300: oklch(0.52 0.120 25);
   --color-red-400: oklch(0.62 0.200 25);
   --color-red-500: oklch(0.66 0.200 25);
-  --color-red-600: oklch(0.64 0.200 25);
+  --color-red-600: oklch(0.55 0.210 25);
   --color-red-700: oklch(0.78 0.200 25);
   --color-red-800: oklch(0.84 0.200 25);
   --color-red-900: oklch(0.9 0.200 25);
@@ -115,7 +144,7 @@
   --color-emerald-300: oklch(0.52 0.090 155);
   --color-emerald-400: oklch(0.62 0.150 155);
   --color-emerald-500: oklch(0.66 0.150 155);
-  --color-emerald-600: oklch(0.64 0.150 155);
+  --color-emerald-600: oklch(0.52 0.160 155);
   --color-emerald-700: oklch(0.78 0.150 155);
   --color-emerald-800: oklch(0.84 0.150 155);
   --color-emerald-900: oklch(0.9 0.150 155);
@@ -177,6 +206,22 @@
     --shadow-sm: 0 1px 2px 0 oklch(0 0 0 / 0.4), 0 0 0 1px oklch(1 0 0 / 0.09);
     --shadow-md: 0 4px 12px -2px oklch(0 0 0 / 0.5), 0 0 0 1px oklch(1 0 0 / 0.18);
     --shadow-lg: 0 10px 24px -6px oklch(0 0 0 / 0.6), 0 0 0 1px oklch(1 0 0 / 0.2);
+    --surface-canvas: #090a0d;
+    --surface-panel: #111316;
+    --surface-elevated: #1c1e22;
+    --status-up-bg: oklch(0.27 0.052 155);
+    --status-up-fg: #6ee7b7;
+    --status-up-border: oklch(0.4 0.09 155);
+    --status-down-bg: oklch(0.27 0.07 25);
+    --status-down-fg: #fca5a5;
+    --status-down-border: oklch(0.45 0.14 25);
+    --status-down-ring: rgb(248 113 113 / 0.35);
+    --status-warn-bg: oklch(0.27 0.052 80);
+    --status-warn-fg: #fcd34d;
+    --status-warn-border: oklch(0.45 0.11 80);
+    --status-unknown-bg: #1c1e22;
+    --status-unknown-fg: #cbd5e1;
+    --status-unknown-border: #3d4045;
   }
 }
 
@@ -201,3 +246,16 @@
 .dark .maplibregl-ctrl-attrib { background: rgb(17 19 22 / 0.8); color: #a2a5aa; }
 .dark .maplibregl-ctrl-attrib a { color: #a2a5aa; }
 .dark .maplibregl-ctrl-attrib-button { filter: invert(1); }
+
+/* WebMCP declarative form active states */
+form:tool-form-active {
+  outline: 2px solid var(--color-primary-500);
+  outline-offset: 2px;
+  border-radius: var(--radius-md);
+  background-color: color-mix(in oklch, var(--color-primary-500) 8%, transparent);
+}
+:tool-submit-active {
+  outline: 2px solid var(--color-primary-600);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px color-mix(in oklch, var(--color-primary-500) 25%, transparent);
+}

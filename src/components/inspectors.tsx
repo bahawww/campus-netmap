@@ -8,6 +8,8 @@ import PortGrid from './PortGrid'
 import StatusSwitch from './StatusSwitch'
 import { mPerDeg } from '../geo'
 import { btn, check, chk, cx, err, grid2, h2, h3, hint, input, label as labelCls, row, select as selectCls, summary, tools } from '../ui'
+import { webmcpFormProps, webmcpParamProps } from '../webmcp'
+import { toast } from './ui/Toast'
 
 import type { Doors, Devices, Link } from '../types'
 import type { Data } from '../dataStore'
@@ -96,10 +98,31 @@ export function DeviceInspector({ dev }: { dev: Devices['features'][number] }) {
   return (
     <div>
       <h2 className={h2}>{DEVICES.find((d) => d.id === dev.properties.type)?.label ?? 'Perangkat'} terpilih <small className="ml-1 text-xs text-slate-400">· {dev.properties.room || 'di luar ruangan'}</small></h2>
-      <label className={labelCls}>Nama <input className={input} value={dev.properties.name} onChange={(e) => updateDevice(dev.properties.id, { name: e.target.value })} /></label>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          const fd = new FormData(e.currentTarget)
+          updateDevice(dev.properties.id, {
+            name: String(fd.get('name') ?? dev.properties.name),
+            type: (String(fd.get('type') ?? dev.properties.type) as DeviceType),
+            ip: String(fd.get('ip') ?? dev.properties.ip),
+            mac: String(fd.get('mac') ?? dev.properties.mac ?? '') || undefined,
+            model: String(fd.get('model') ?? dev.properties.model ?? '') || undefined,
+            notes: String(fd.get('notes') ?? dev.properties.notes ?? '') || undefined,
+            room: String(fd.get('room') ?? dev.properties.room),
+          })
+          toast.success('Perangkat diperbarui.')
+        }}
+        {...webmcpFormProps({
+          name: 'edit_device',
+          description: 'Update properties of the currently selected network device (name, type, IP, MAC, model, notes, room).',
+          autoSubmit: false,
+        })}
+      >
+      <label className={labelCls}>Nama <input name="name" {...webmcpParamProps('Device hostname or label.')} className={input} value={dev.properties.name} onChange={(e) => updateDevice(dev.properties.id, { name: e.target.value })} /></label>
       <div className={grid2}>
         <label className={labelCls}>Jenis
-          <select className={selectCls} value={dev.properties.type} onChange={(e) => updateDevice(dev.properties.id, { type: e.target.value as DeviceType })}>
+          <select name="type" {...webmcpParamProps('Device type: router, switch, ap, or server.')} className={selectCls} value={dev.properties.type} onChange={(e) => updateDevice(dev.properties.id, { type: e.target.value as DeviceType })}>
             {DEVICES.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
           </select>
         </label>
@@ -110,10 +133,10 @@ export function DeviceInspector({ dev }: { dev: Devices['features'][number] }) {
         const dup = ip ? data.devices.features.filter((f) => f.properties.id !== dev.properties.id && f.properties.ip?.trim() === ip) : []
         return <>
           <h3 className={h3}>Jaringan</h3>
-          <label className={labelCls}>IP <input className={input} value={dev.properties.ip} placeholder="192.168.1.10" style={ip && !isIPv4(ip) || dup.length ? { borderColor: '#e03131' } : undefined} onChange={(e) => updateDevice(dev.properties.id, { ip: e.target.value })} /></label>
+          <label className={labelCls}>IP <input name="ip" {...webmcpParamProps('IPv4 address (e.g. 192.168.1.10).')} className={input} value={dev.properties.ip} placeholder="192.168.1.10" style={ip && !isIPv4(ip) || dup.length ? { borderColor: '#e03131' } : undefined} onChange={(e) => updateDevice(dev.properties.id, { ip: e.target.value })} /></label>
           {ip && !isIPv4(ip) && <p className={err}>Format IP tidak valid (contoh: 192.168.1.10)</p>}
           {dup.length > 0 && <p className={err}>IP sama dengan {dup.map((f) => f.properties.name).join(', ')}</p>}
-          <label className={labelCls}>MAC <input className={input} value={dev.properties.mac ?? ''} placeholder="AA:BB:CC:DD:EE:FF" style={mac && !isMac(mac) ? { borderColor: '#e03131' } : undefined} onChange={(e) => updateDevice(dev.properties.id, { mac: e.target.value })} /></label>
+          <label className={labelCls}>MAC <input name="mac" {...webmcpParamProps('MAC address (AA:BB:CC:DD:EE:FF).')} className={input} value={dev.properties.mac ?? ''} placeholder="AA:BB:CC:DD:EE:FF" style={mac && !isMac(mac) ? { borderColor: '#e03131' } : undefined} onChange={(e) => updateDevice(dev.properties.id, { mac: e.target.value })} /></label>
           {mac && !isMac(mac) && <p className={err}>Format MAC: 6 pasang heksa, mis. AA:BB:CC:DD:EE:FF</p>}
           {dev.properties.type === 'ap' && <label className={labelCls}>Daya pancar (dBm) <input className={input} type="number" min="0" max="36" placeholder="20" value={dev.properties.txPower ?? ''} onChange={(e) => updateDevice(dev.properties.id, { txPower: e.target.value === '' ? undefined : Number(e.target.value) })} /></label>}
         </>
@@ -126,11 +149,13 @@ export function DeviceInspector({ dev }: { dev: Devices['features'][number] }) {
             {PRESETS.map((pr, i) => <option key={pr.label} value={i}>{pr.label}</option>)}
           </select>
         </label>
-        <label className={labelCls}>Model <input className={input} value={dev.properties.model ?? ''} onChange={(e) => updateDevice(dev.properties.id, { model: e.target.value })} /></label>
-        <label className={labelCls}>Catatan <input className={input} value={dev.properties.notes ?? ''} onChange={(e) => updateDevice(dev.properties.id, { notes: e.target.value })} /></label>
+        <label className={labelCls}>Model <input name="model" className={input} value={dev.properties.model ?? ''} onChange={(e) => updateDevice(dev.properties.id, { model: e.target.value })} /></label>
+        <label className={labelCls}>Catatan <input name="notes" className={input} value={dev.properties.notes ?? ''} onChange={(e) => updateDevice(dev.properties.id, { notes: e.target.value })} /></label>
             <label className={labelCls} title="Kosong = dicocokkan otomatis lewat IP, lalu nama (sysName/hostname)">LibreNMS (hostname / device ID) <input className={input} value={dev.properties.librenms ?? ''} placeholder="otomatis dari IP / nama" onChange={(e) => updateDevice(dev.properties.id, { librenms: e.target.value || undefined })} /></label>
-        <label className={labelCls}>Ruang (otomatis dari posisi) <input className={input} value={dev.properties.room} onChange={(e) => updateDevice(dev.properties.id, { room: e.target.value })} /></label>
+        <label className={labelCls}>Ruang (otomatis dari posisi) <input name="room" className={input} value={dev.properties.room} onChange={(e) => updateDevice(dev.properties.id, { room: e.target.value })} /></label>
       </details>
+      <button type="submit" className={cx(btn('primary', 'sm'), 'mt-2 w-full')}>Simpan perubahan</button>
+      </form>
       {(() => {
         const mine = data.links.filter((l) => l.a === dev.properties.id || l.b === dev.properties.id)
         const used = mine.length, over = dev.properties.ports !== undefined && used > dev.properties.ports

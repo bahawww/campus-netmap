@@ -11,6 +11,8 @@ import { DeviceHistory } from './Insights'
 import PortGrid from './PortGrid'
 import StatusSwitch from './StatusSwitch'
 import { btn, cx, dot, hint, item, stDown, sub } from '../ui'
+import { StatusBadge } from './ui/StatusBadge'
+import { toast } from './ui/Toast'
 
 const TYPE_LABEL: Record<DeviceType, string> = { router: 'Router', switch: 'Switch', ap: 'Access Point', server: 'Server' }
 
@@ -40,6 +42,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
   const copyText = (kind: 'ip' | 'mac' | 'qr', text: string) => {
     void navigator.clipboard?.writeText(text)
     setCopied(kind)
+    toast.success(`${kind.toUpperCase()} disalin ke clipboard.`)
     clearTimeout(copyTimer.current)
     copyTimer.current = setTimeout(() => setCopied((cur) => (cur === kind ? null : cur)), 1500)
   }
@@ -132,9 +135,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
         </div>
 
         <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs tabular-nums">
-          <span className={cx('inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold', st === 'up' ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800')}>
-            {st === 'up' ? '▲ UP' : '▼ DOWN'}
-          </span>
+          <StatusBadge status={st === 'up' ? 'up' : 'down'} />
           <span className="text-slate-600">
             {device.sim
               ? '(simulasi)'
@@ -161,8 +162,8 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
             <dd className="flex min-w-0 items-center gap-1">
               <code className="truncate font-mono text-slate-800">{device.ip || '–'}</code>
               {device.ip && (
-                <button type="button" className="cursor-pointer rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700" title="Salin IP" aria-label="Salin IP" onClick={() => copyText('ip', device.ip)}>
-                  {copied === 'ip' ? <Check className="size-3 text-emerald-600" /> : <Copy className="size-3" />}
+                <button type="button" className="inline-flex size-7 cursor-pointer items-center justify-center rounded text-slate-500 hover:bg-slate-100 hover:text-slate-700 pointer-coarse:size-11" title="Salin IP" aria-label="Salin IP" onClick={() => copyText('ip', device.ip)}>
+                  {copied === 'ip' ? <Check className="size-3.5 text-emerald-600" /> : <Copy className="size-3.5" />}
                 </button>
               )}
             </dd>
@@ -172,8 +173,8 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
               <dt className="text-slate-400">MAC</dt>
               <dd className="flex min-w-0 items-center gap-1">
                 <code className="truncate font-mono text-slate-800">{device.mac}</code>
-                <button type="button" className="cursor-pointer rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700" title="Salin MAC" aria-label="Salin MAC" onClick={() => copyText('mac', device.mac!)}>
-                  {copied === 'mac' ? <Check className="size-3 text-emerald-600" /> : <Copy className="size-3" />}
+                <button type="button" className="inline-flex size-7 cursor-pointer items-center justify-center rounded text-slate-500 hover:bg-slate-100 hover:text-slate-700 pointer-coarse:size-11" title="Salin MAC" aria-label="Salin MAC" onClick={() => copyText('mac', device.mac!)}>
+                  {copied === 'mac' ? <Check className="size-3.5 text-emerald-600" /> : <Copy className="size-3.5" />}
                 </button>
               </dd>
             </div>

@@ -34,7 +34,7 @@ export default function Hud() {
   const outline = useDataStore((s) => s.data?.buildings.find((b) => b.id === useMapStore.getState().buildingId)?.outline) as Pt[] | undefined
   const local = ed.focus && p && outline?.length ? (() => { const b = bbox(outline), m = mPerDeg((b.minY + b.maxY) / 2); return [(p[0] - b.minX) * m.x, (p[1] - b.minY) * m.y] })() : null
   return (
-    <div className="pointer-events-none absolute right-3 bottom-7 left-3 z-3 flex flex-wrap items-center gap-x-3.5 gap-y-1.5 on-ink rounded-xl bg-ink/90 px-3.5 py-2 text-xs text-slate-100 shadow-lg backdrop-blur">
+    <div className="pointer-events-none absolute right-3 bottom-7 left-3 z-3 flex flex-wrap items-center gap-x-3.5 gap-y-1.5 on-ink rounded-xl bg-ink/90 px-3.5 py-2 text-xs text-slate-100 shadow-lg backdrop-blur max-[700px]:bottom-12">
       <span className="flex-[1_1_320px]">{hint(ed, nSel)}</span>
       {ed.numInput && <span className="rounded-md bg-primary-500 px-2 py-0.5 text-[13px] font-bold">⌨ {ed.numInput}</span>}
       {ed.snapLabel && <span className="font-semibold text-emerald-300">◇ {ed.snapLabel}</span>}
