@@ -8,8 +8,11 @@ import { useMapStore } from '../store'
 import DeviceDetail from './DeviceDetail'
 import ThemeToggle from './ThemeToggle'
 import { LiveTab, ToolsTab } from './Insights'
-import { btn, chip, cx, dot, h2, hint, input, item, kbd, select as selectCls, stDown, sub } from '../ui'
+import { btn, chip, cx, dot, h2, hint, input, item, kbd, select as selectCls, sub } from '../ui'
 import type { Building, DeviceProps, DeviceType, Devices, RoomProps } from '../types'
+import { webmcpFormProps, webmcpParamProps } from '../webmcp'
+import { EmptyState } from './ui/EmptyState'
+import { StatusBadge } from './ui/StatusBadge'
 
 const LABEL: Record<DeviceType, string> = { router: 'Router', switch: 'Switch', ap: 'Access Point', server: 'Server' }
 const TYPES = Object.keys(LABEL) as DeviceType[]
@@ -68,6 +71,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
 
   const searchRef = useRef<HTMLInputElement>(null)
   const [activeIdx, setActiveIdx] = useState(0)
+  const [showAll, setShowAll] = useState(false)
 
   useEffect(() => {
     if (searchFocusTick > 0) requestAnimationFrame(() => { searchRef.current?.focus(); searchRef.current?.select() })
@@ -203,7 +207,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
       <div className="flex-none border-b border-slate-200 px-3.5 pt-3 pb-2.5">
         <div className="flex items-center gap-2">
           <img src="/favicon.svg" alt="" className="size-7 flex-none" />
-          <span className="min-w-0 flex-1 truncate text-sm font-semibold tracking-tight text-slate-900">Campus Netmap</span>
+          <h1 className="min-w-0 flex-1 truncate text-sm font-semibold tracking-tight text-slate-900">Campus Netmap</h1>
           {onCollapse && (
             <button type="button" className={cx(btn('ghost', 'sm'), 'size-7 flex-none px-0 max-[700px]:hidden')} title="Sembunyikan sidebar (Ctrl+\)" aria-label="Sembunyikan sidebar" onClick={onCollapse}>
               <PanelLeftClose className="size-4" />
@@ -211,10 +215,28 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
           )}
         </div>
 
-        <div className="relative mt-2">
-          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-slate-400" />
+        <form
+          className="relative mt-2"
+          onSubmit={(e) => {
+            e.preventDefault()
+            const fd = new FormData(e.currentTarget)
+            const v = String(fd.get('query') ?? '')
+            setQuery(v)
+            setActiveIdx(0)
+            if (inspecting || (v.trim() && sideTab !== 'jelajah')) setSideTab('jelajah')
+          }}
+          {...webmcpFormProps({
+            name: 'search_device',
+            description: 'Search campus network devices by name, IP address, MAC address, or room.',
+            autoSubmit: true,
+          })}
+        >
+          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
           <input
             ref={searchRef}
+            name="query"
+            aria-label="Cari perangkat, IP, MAC, atau ruangan"
+            {...webmcpParamProps('Search query matching device name, IP, MAC address, or room name.')}
             className={cx(input, 'pr-8 pl-8 [&::-webkit-search-cancel-button]:appearance-none')}
             type="search"
             placeholder="Cari perangkat, IP, MAC, ruangan…"
@@ -256,13 +278,75 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
             }}
           />
           {query ? (
-            <button type="button" className="absolute top-1/2 right-1.5 flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700" title="Bersihkan pencarian" aria-label="Bersihkan pencarian" onClick={() => { setQuery(''); setActiveIdx(0); if (inspecting) setSideTab('jelajah') }}>
+            <button type="button" className="absolute top-1/2 right-1.5 flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-700" title="Bersihkan pencarian" aria-label="Bersihkan pencarian" onClick={() => { setQuery(''); setActiveIdx(0); if (inspecting) setSideTab('jelajah') }}>
               <X className="size-3.5" />
             </button>
           ) : (
             <kbd className={cx(kbd, 'pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 text-[10px]')}>/</kbd>
           )}
-        </div>
+        </form>
+
+        {/* Declarative WebMCP forms for status filter & device detail lookup (sr-only, synced with UI state) */}
+        <form
+          className="sr-only"
+          onSubmit={(e) => {
+            e.preventDefault()
+            const st = String(new FormData(e.currentTarget).get('status') ?? 'all')
+            setStatusFilter(st === 'down' ? 'down' : 'all')
+            setSideTab('jelajah')
+          }}
+          {...webmcpFormProps({
+            name: 'filter_devices_by_status',
+            description: 'Filter the campus device list and map by operational status (all or down).',
+            autoSubmit: true,
+          })}
+        >
+          <select
+            name="status"
+            aria-label="Filter status perangkat"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value === 'down' ? 'down' : 'all')}
+            {...webmcpParamProps('Status filter: "down" to show only DOWN devices, or "all" to show all devices.')}
+          >
+            <option value="all">Semua status</option>
+            <option value="down">DOWN saja</option>
+          </select>
+          <button type="submit">Terapkan filter status</button>
+        </form>
+
+        <form
+          className="sr-only"
+          onSubmit={(e) => {
+            e.preventDefault()
+            const id = String(new FormData(e.currentTarget).get('deviceId') ?? '')
+            const feat = devices.features.find((f) => f.properties.id === id)
+            if (feat) select(feat.properties.id, feat.properties.level, feat.properties.building)
+          }}
+          {...webmcpFormProps({
+            name: 'get_device_detail',
+            description: 'Open the detail panel for a specific network device and focus it on the map.',
+            autoSubmit: true,
+          })}
+        >
+          <select
+            name="deviceId"
+            aria-label="Pilih perangkat untuk detail"
+            value={selectedId ?? ''}
+            onChange={(e) => {
+              const feat = devices.features.find((f) => f.properties.id === e.target.value)
+              if (feat) select(feat.properties.id, feat.properties.level, feat.properties.building)
+            }}
+            {...webmcpParamProps('Device ID to inspect.')}
+          >
+            <option value="">Pilih perangkat…</option>
+            {devices.features.map((f) => (
+              <option key={f.properties.id} value={f.properties.id}>
+                {f.properties.name} ({f.properties.ip || 'no IP'})
+              </option>
+            ))}
+          </select>
+          <button type="submit">Buka detail perangkat</button>
+        </form>
 
         <div className="mt-2.5 grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1" role="tablist" aria-label="Panel navigasi">
           <button type="button" role="tab" aria-selected={!inspecting && sideTab === 'jelajah'} className={cx('flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors', !inspecting && sideTab === 'jelajah' ? 'bg-white text-primary-700 shadow-xs' : 'text-slate-600 hover:bg-white/60 hover:text-slate-900')} onClick={() => setSideTab('jelajah')}>
@@ -342,20 +426,22 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                   </div>
 
                   {!list.length && !rooms.length ? (
-                    <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 p-3 text-center">
-                      <p className={hint}>Tidak ada perangkat atau ruangan yang cocok.</p>
-                      <div className="mt-2 flex flex-wrap justify-center gap-1.5">
-                        {statusFilter === 'down' && <button type="button" className={btn('default', 'sm')} onClick={() => setStatusFilter('all')}>Tampilkan semua status</button>}
-                        <button type="button" className={btn('default', 'sm')} onClick={() => { setQuery(''); setActiveIdx(0) }}>Reset pencarian</button>
-                      </div>
-                    </div>
+                    <EmptyState
+                      title="Tidak ada perangkat atau ruangan yang cocok"
+                      description="Coba ubah kata kunci pencarian atau reset filter status."
+                      actionLabel={statusFilter === 'down' ? 'Tampilkan semua status' : 'Reset pencarian'}
+                      onAction={() => {
+                        if (statusFilter === 'down') setStatusFilter('all')
+                        else { setQuery(''); setActiveIdx(0) }
+                      }}
+                    />
                   ) : (
                     <>
                       {list.length > 0 && (
                         <>
                           <p className={cx(hint, 'mb-1.5 tabular-nums')}>Perangkat ({list.length})</p>
                           <div className="space-y-0.5">
-                            {list.map((d, i) => {
+                            {(showAll ? list : list.slice(0, 100)).map((d, i) => {
                               const extra = extraMatch(d, q)
                               const kbdActive = i === clampedIdx
                               return (
@@ -369,7 +455,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                                   <span className="flex items-center gap-2 font-medium">
                                     <span className={dot(d.type)} />
                                     <span className="min-w-0 flex-1 truncate">{highlightText(d.name, q)}</span>
-                                    {isDown(d) && <span className={cx(stDown, 'shrink-0 text-[11px]')}>DOWN</span>}
+                                    {isDown(d) && <StatusBadge status="down" compact />}
                                   </span>
                                   <small className={cx(sub, 'ml-4.5 truncate font-mono')}>{d.ip ? highlightText(d.ip, q) : '–'} · {floorName(d)}</small>
                                   {extra && (
@@ -381,6 +467,11 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                               )
                             })}
                           </div>
+                          {!showAll && list.length > 100 && (
+                            <button type="button" className={cx(btn('default', 'sm'), 'mt-2 w-full')} onClick={() => setShowAll(true)}>
+                              Tampilkan semua ({list.length})
+                            </button>
+                          )}
                         </>
                       )}
                       {rooms.length > 0 && (
@@ -414,12 +505,31 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                 </>
               ) : (
                 <>
-                  {!overview && (
-                    <select className={cx(selectCls, 'text-[14px] font-semibold')} value={buildingId} onChange={(e) => setBuilding(e.target.value)} aria-label="Pilih gedung">
+                  <form
+                    className={overview ? 'sr-only' : undefined}
+                    onSubmit={(e) => {
+                      e.preventDefault()
+                      const bId = String(new FormData(e.currentTarget).get('buildingId') ?? '')
+                      setBuilding(bId)
+                    }}
+                    {...webmcpFormProps({
+                      name: 'filter_by_building',
+                      description: 'Filter the campus map and device list to a specific building, or empty for all buildings.',
+                      autoSubmit: true,
+                    })}
+                  >
+                    <select
+                      name="buildingId"
+                      className={cx(selectCls, 'text-[14px] font-semibold')}
+                      value={buildingId}
+                      onChange={(e) => setBuilding(e.target.value)}
+                      aria-label="Pilih gedung"
+                      {...webmcpParamProps('Building ID to focus on, or empty string for all buildings.')}
+                    >
                       <option value="">Semua gedung</option>
                       {buildings.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
                     </select>
-                  )}
+                  </form>
 
                   {overview ? (
                     <>
@@ -466,7 +576,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                                   <span className="flex items-center gap-2 font-medium">
                                     <span className={dot(d.type)} />
                                     <span className="min-w-0 flex-1 truncate">{d.name}</span>
-                                    <span className={cx(stDown, 'shrink-0 text-[11px]')}>DOWN</span>
+                                    <StatusBadge status="down" compact />
                                   </span>
                                   <small className={cx(sub, 'ml-4.5 truncate font-mono')}>{d.ip || '–'} · {floorName(d)}</small>
                                 </button>
@@ -535,16 +645,21 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                         </div>
                       ) : (
                         <div className="space-y-0.5">
-                          {list.map((d) => (
+                          {(showAll ? list : list.slice(0, 100)).map((d) => (
                             <button key={d.id} type="button" className={cx(item(d.id === selectedId), 'block w-full text-left')} onClick={() => select(d.id, d.level, d.building)}>
                               <span className="flex items-center gap-2 font-medium">
                                 <span className={dot(d.type)} />
                                 <span className="min-w-0 flex-1 truncate">{d.name}</span>
-                                {isDown(d) && <span className={cx(stDown, 'shrink-0 text-[11px]')}>DOWN</span>}
+                                {isDown(d) && <StatusBadge status="down" compact />}
                               </span>
                               <small className={cx(sub, 'ml-4.5 truncate font-mono')}>{d.ip || '–'}{d.room ? ` · ${d.room}` : ''}</small>
                             </button>
                           ))}
+                          {!showAll && list.length > 100 && (
+                            <button type="button" className={cx(btn('default', 'sm'), 'mt-2 w-full')} onClick={() => setShowAll(true)}>
+                              Tampilkan semua ({list.length})
+                            </button>
+                          )}
                         </div>
                       )}
                     </>
@@ -575,8 +690,8 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
               <Users className="size-3.5" /><span>Pengguna</span>
             </a>
           )}
-          <ThemeToggle className="inline-flex cursor-pointer items-center justify-center rounded-md p-1 text-slate-500 hover:bg-slate-200/70 hover:text-slate-900" iconClass="size-3.5" />
-          <a href="/logout" className="inline-flex items-center justify-center rounded-md p-1 text-slate-500 hover:bg-red-50 hover:text-red-700" title="Keluar" aria-label="Keluar">
+          <ThemeToggle className="inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-slate-500 hover:bg-slate-200/70 hover:text-slate-900 pointer-coarse:size-11" iconClass="size-3.5" />
+          <a href="/logout" className="inline-flex size-7 items-center justify-center rounded-md text-slate-500 hover:bg-red-50 hover:text-red-700 pointer-coarse:size-11" title="Keluar" aria-label="Keluar">
             <LogOut className="size-3.5" />
           </a>
         </div>

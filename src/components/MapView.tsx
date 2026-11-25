@@ -24,36 +24,40 @@ import { planCorners, planUrl, usePlan } from '../plan'
 import { cx, dot, mapBtn, stDown, stUp } from '../ui'
 
 // Cadangan kalau style vektor gagal dimuat: raster OSM tipis
-const fallbackStyle: StyleSpecification = {
+const makeFallbackStyle = (dark: boolean): StyleSpecification => ({
   version: 8,
   glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
   sources: {
     osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 19, attribution: '© OpenStreetMap' },
   },
   layers: [
-    { id: 'bg', type: 'background', paint: { 'background-color': '#eef1f5' } },
-    { id: 'osm', type: 'raster', source: 'osm', paint: { 'raster-opacity': 0.35 } },
+    { id: 'bg', type: 'background', paint: { 'background-color': dark ? '#090a0d' : '#eef1f5' } },
+    { id: 'osm', type: 'raster', source: 'osm', paint: { 'raster-opacity': dark ? 0.2 : 0.35 } },
   ],
-}
+})
 
 // Basemap vektor OpenFreeMap: semua label dibuang (nama jalan, nama bangunan, POI, ikon, label lain) dan bangunan 3D dibuang
 const STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty'
 const KEEP_LABELS: string[] = [] // semua nama jalan disembunyikan; isi id layer (mis. 'highway-name-major') untuk menampilkan lagi
 function useBaseStyle(dark: boolean) {
   const [raw, setRaw] = useState<StyleSpecification | null>(null)
+  const [failed, setFailed] = useState(false)
   useEffect(() => {
     fetch(STYLE_URL)
       .then((r) => r.json() as Promise<StyleSpecification>)
       .then(setRaw)
-      .catch(() => setRaw(fallbackStyle))
+      .catch(() => setFailed(true))
   }, [])
   // Bangunan 3D (fill-extrusion) dibuang; bangunan 2D dipertahankan di semua zoom (aslinya hanya sampai zoom 14)
-  return useMemo(() => raw && ({
-    ...raw,
-    layers: raw.layers
-      .filter((l) => l.type !== 'fill-extrusion' && (l.type !== 'symbol' || KEEP_LABELS.includes(l.id)))
-      .map((l) => muteStyleLayer(l.id === 'building' ? ({ ...l, maxzoom: 24, paint: { ...l.paint, 'fill-outline-color': 'hsl(35,6%,79%)' } } as typeof l) : l, dark)),
-  } as StyleSpecification), [raw, dark])
+  return useMemo(() => {
+    if (failed) return makeFallbackStyle(dark)
+    return raw && ({
+      ...raw,
+      layers: raw.layers
+        .filter((l) => l.type !== 'fill-extrusion' && (l.type !== 'symbol' || KEEP_LABELS.includes(l.id)))
+        .map((l) => muteStyleLayer(l.id === 'building' ? ({ ...l, maxzoom: 24, paint: { ...l.paint, 'fill-outline-color': 'hsl(35,6%,79%)' } } as typeof l) : l, dark)),
+    } as StyleSpecification)
+  }, [raw, failed, dark])
 }
 
 const deviceColor = ['match', ['get', 'type'], 'router', '#d9480f', 'switch', '#1971c2', 'ap', '#2f9e44', 'server', '#7048e8', '#868e96'] as const
@@ -72,7 +76,18 @@ export default function MapView({
   buildings: Building[]; rooms: Rooms; devices: Devices; links: Link[]; doors: Doors
   detailCta?: 'always' | 'desktop' | 'mobile' | 'none'; onOpenDetail?: () => void
 }) {
-  const { level, levels, buildingId, selectedId, types, statusFilter, select, setBuilding, showLinks, showLabels, showCoverage, wallDb } = useMapStore()
+  const level = useMapStore((s) => s.level)
+  const levels = useMapStore((s) => s.levels)
+  const buildingId = useMapStore((s) => s.buildingId)
+  const selectedId = useMapStore((s) => s.selectedId)
+  const types = useMapStore((s) => s.types)
+  const statusFilter = useMapStore((s) => s.statusFilter)
+  const select = useMapStore((s) => s.select)
+  const setBuilding = useMapStore((s) => s.setBuilding)
+  const showLinks = useMapStore((s) => s.showLinks)
+  const showLabels = useMapStore((s) => s.showLabels)
+  const showCoverage = useMapStore((s) => s.showCoverage)
+  const wallDb = useMapStore((s) => s.wallDb)
   const live = useLiveDevices()
   const hl = useAnalysis((s) => s.hl)
   const building = buildings.find((b) => b.id === buildingId) ?? buildings[0]
@@ -530,7 +545,7 @@ export default function MapView({
         view.center = [e.viewState.longitude, e.viewState.latitude]
         if (e.originalEvent && useFollow.getState().id !== null) follow(null) // geser/zoom manual = berhenti menonton
         if (editing && Date.now() - lastView.current > 100) { lastView.current = Date.now(); setPresence({ view: { c: view.center, z: e.viewState.zoom, b: e.viewState.bearing } }) }
-        setBearing(e.viewState.bearing)
+        if (Math.round(e.viewState.bearing) !== Math.round(bearing)) setBearing(e.viewState.bearing)
         // Zoom out manual cukup jauh dari gedung terpilih = otomatis ke ringkasan (kecuali sedang edit)
         if (!editing && buildingId && e.originalEvent && e.viewState.zoom < AUTO_OVERVIEW_ZOOM) { skipFly.current = true; setBuilding('') }
       }}
@@ -646,11 +661,18 @@ export default function MapView({
 
       <Source id="devices" type="geojson" data={visibleDevices}>
         <Layer id="devices-hit" type="circle" minzoom={FLOOR_ZOOM} paint={{ 'circle-radius': 16, 'circle-opacity': 0 }} />
-        <Layer id="devices" type="circle" minzoom={FLOOR_ZOOM} paint={{
-          'circle-radius': ['case', ['==', ['get', 'id'], selectedId ?? ''], 10, 7],
-          'circle-color': deviceColor as unknown as string,
+        <Layer id="devices-down-halo" type="circle" minzoom={FLOOR_ZOOM} filter={['==', ['get', 'status'], 'down']} paint={{
+          'circle-radius': 15,
+          'circle-color': '#dc2626',
+          'circle-opacity': 0.24,
           'circle-stroke-width': 2,
-          'circle-stroke-color': ['case', ['==', ['get', 'status'], 'down'], '#e03131', '#ffffff'],
+          'circle-stroke-color': '#ef4444',
+        }} />
+        <Layer id="devices" type="circle" minzoom={FLOOR_ZOOM} paint={{
+          'circle-radius': ['case', ['==', ['get', 'id'], selectedId ?? ''], 10, ['==', ['get', 'status'], 'down'], 8.5, 7],
+          'circle-color': deviceColor as unknown as string,
+          'circle-stroke-width': ['case', ['==', ['get', 'status'], 'down'], 3, 2],
+          'circle-stroke-color': ['case', ['==', ['get', 'status'], 'down'], '#dc2626', '#ffffff'],
         }} />
  <Layer id="devices-hl" type="circle" filter={hlIds(hl?.devices)} paint={{ 'circle-radius': 15, 'circle-color': hlColor, 'circle-opacity': 0.35, 'circle-stroke-width': 2, 'circle-stroke-color': hlColor }} />
         <Layer id="devices-sel" type="circle" filter={ids(editing ? selectedIds : [])} paint={{ 'circle-radius': 13, 'circle-color': '#ffffff', 'circle-opacity': 0, 'circle-stroke-width': 3, 'circle-stroke-color': '#e8590c' }} />

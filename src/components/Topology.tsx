@@ -25,7 +25,7 @@ const ln = 'h-[3px] w-4.5 rounded-sm align-[3px]!'
 const TIER: Record<DeviceType, number> = { router: 0, switch: 1, server: 1, ap: 2 }
 const ACCENT: Record<DeviceType, string> = { router: '#d9480f', switch: '#1971c2', server: '#7048e8', ap: '#2f9e44' }
 const TYPE_LABEL: Record<DeviceType, string> = { router: 'Router', switch: 'Switch', server: 'Server', ap: 'AP' }
-const KIND_COLOR: Record<LinkKind, string> = { utp: '#495057', fiber: '#f08c00', wireless: '#1c7ed6' }
+const KIND_COLOR: Record<LinkKind, string> = { utp: '#64748b', fiber: '#d97706', wireless: '#1c7ed6' }
 const KIND_LABEL: Record<LinkKind, string> = { utp: 'UTP', fiber: 'Fiber', wireless: 'Wireless' }
 const RING_COLOR = '#7048e8'
 
@@ -43,7 +43,7 @@ const KIND_HINT: Record<PatternKind, string> = {
 // Pola tanpa jalur cadangan (star, bus, tree, p2p): anggota DOWN = sebagian mati, bukan "redundansi hilang"
 const healthText = (kind: PatternKind, h: Health) => (h === 'degraded' && kind !== 'ring' && kind !== 'mesh' ? 'Sebagian DOWN' : h === 'split' && kind !== 'ring' && kind !== 'mesh' ? 'Terputus' : HEALTH_TEXT[h])
 const HEALTH_TEXT: Record<Health, string> = { ok: 'Normal', degraded: 'Redundansi hilang', split: 'Terpisah', down: 'Mati' }
-const HEALTH_COLOR: Record<Health, string> = { ok: '#2f9e44', degraded: '#f59f00', split: '#e03131', down: '#e03131' }
+const HEALTH_COLOR: Record<Health, string> = { ok: '#15803d', degraded: '#d97706', split: '#dc2626', down: '#dc2626' }
 
 interface DevData extends Record<string, unknown> {
   p: DeviceProps; down: boolean; where: string; apHidden: number; apDown: number; used: number
@@ -70,8 +70,9 @@ const DeviceNode = memo(({ id, data }: NodeProps<Node<DevData>>) => {
       <Handle type="target" position={Position.Top} className="pointer-events-none opacity-0" />
       <Handle type="source" position={Position.Bottom} className="pointer-events-none opacity-0" />
       <div className="flex items-center gap-1.5">
-        <span className={cx('size-2.5 flex-none rounded-full', down ? 'bg-red-600 shadow-[0_0_0_2px_rgb(224_49_49/0.2)]' : 'bg-emerald-600')} />
+        <span className={cx('size-2.5 flex-none rounded-full', down ? 'bg-red-600 shadow-[0_0_0_3px_rgb(220_38_38/0.25)]' : 'bg-emerald-600')} />
         <b className="min-w-0 flex-1 truncate text-[13px] font-semibold text-slate-900">{p.name}</b>
+        {down && <span className="flex-none rounded bg-red-600 px-1 py-px text-[9px] font-bold text-white">DOWN</span>}
         {(ring || roles) && <span className="flex-none font-bold text-violet-600" title={`Peran: ${roles || 'ring'}`}>{[ring ? '⟳' : '', ...roles.split(', ').filter((r) => r && r !== 'ring').map((r) => KIND_ICON[r as PatternKind] ?? '')].join('')}</span>}
         <span className="flex-none rounded-full px-1.5 py-px text-[9px] font-semibold text-white" style={{ background: ACCENT[p.type] }}>{TYPE_LABEL[p.type]}</span>
       </div>
@@ -379,7 +380,12 @@ function Inner({ data }: { data: Data }) {
   return (
     <>
       <div className={cx(floating, '-order-1 z-9 mx-3 mt-1 flex max-w-[calc(100%-24px)] flex-wrap items-center justify-center gap-2.5 self-center px-2.5 py-1.5 text-xs text-slate-700')}>
-        <input className={cx(input, 'w-48 py-1')} type="search" placeholder="Cari perangkat, IP, ruang…" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') focusMatches(); if (e.key === 'Escape') setQuery('') }} />
+        <form
+          onSubmit={(e) => { e.preventDefault(); focusMatches() }}
+          className="inline-flex items-center gap-1.5"
+        >
+          <input className={cx(input, 'w-48 py-1')} name="query" aria-label="Cari perangkat di topologi" type="search" placeholder="Cari perangkat, IP, ruang…" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setQuery('') }} />
+        </form>
         {q && <small className="text-slate-500">{matches.length} cocok</small>}
         <div className={seg} role="group" aria-label="Arah tata letak">
           <button className={segBtn(dir === 'DOWN')} title="Atas → bawah" onClick={() => { setDir('DOWN'); save('netmap-topo-dir', 'DOWN') }}>↓ Atas-bawah</button>
