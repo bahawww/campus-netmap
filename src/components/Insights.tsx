@@ -7,6 +7,8 @@ import { linkMeta } from '../links'
 import { exportLabels, exportPdf, exportXlsx } from '../report'
 import { useMapStore } from '../store'
 import { btn, check, chip, chk, cx, hint, label, range, select as selectCls, stDown, stUp, sub } from '../ui'
+import { DeviceHistorySkeleton } from './ui/Skeleton'
+import { StatusBadge } from './ui/StatusBadge'
 
 const secHead = 'mb-2 flex items-center justify-between gap-2 text-[11px] font-medium text-slate-500'
 
@@ -15,7 +17,7 @@ export function DeviceHistory({ id, name, layout = 'inline' }: { id: string; nam
   const [res, setRes] = useState<{ id: string; rows: HourStat[]; now: number } | null>(null)
   useEffect(() => { let on = true; history(id).then((rows) => { if (on) setRes({ id, rows, now: Date.now() }) }, () => { if (on) setRes({ id, rows: [], now: Date.now() }) }); return () => { on = false } }, [id])
   const rows = res?.id === id ? res.rows : null
-  if (!rows || !res) return null
+  if (!rows || !res) return <DeviceHistorySkeleton />
   const since = (h: number) => rows.filter((r) => r.t > res.now - h * 3_600_000)
   const pct = (rs: HourStat[]) => { const n = rs.reduce((s, r) => s + r.n, 0); return n ? `${((100 * rs.reduce((s, r) => s + r.up, 0)) / n).toFixed(1)}%` : '–' }
   const avg = (rs: HourStat[]) => { const v = rs.filter((r) => r.avg !== null); return v.length ? `${(v.reduce((s, r) => s + r.avg!, 0) / v.length).toFixed(1)} ms` : '–' }
@@ -61,8 +63,9 @@ export function LiveTab({ data }: { data: Data }) {
 
   const list = useMemo(() => [...devices.features].map((f) => f.properties).sort((x, y) => x.name.localeCompare(y.name)), [devices])
   const name = (id: string) => devices.features.find((f) => f.properties.id === id)?.properties.name ?? id
-  const up = list.filter((d) => effStatus(d, live) === 'up').length
-  const down = list.length - up
+  const downList = useMemo(() => list.filter((d) => effStatus(d, live) === 'down'), [list, live])
+  const up = list.length - downList.length
+  const down = downList.length
   const monitored = Object.keys(live).length
 
   // Backbone & riser: kabel antar gedung / antar lantai. Status = status kedua ujung (ping); salah satu DOWN = terganggu.
@@ -109,6 +112,33 @@ export function LiveTab({ data }: { data: Data }) {
         </label>
         {enabled && selectedId && <DeviceHistory id={selectedId} name={name(selectedId)} />}
       </section>
+
+      {downList.length > 0 && (
+        <section>
+          <div className={secHead}>
+            <span>Perangkat DOWN</span>
+            <span className="tabular-nums text-red-700 dark:text-red-300">{downList.length}</span>
+          </div>
+          <div className="divide-y divide-slate-100">
+            {downList.slice(0, 50).map((d) => {
+              const b = buildings.find((q) => q.id === d.building)
+              const fl = b?.floors.find((q) => q.level === d.level)?.name.trim() ?? `L${d.level + 1}`
+              return (
+                <button
+                  key={d.id}
+                  type="button"
+                  className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-slate-100"
+                  onClick={() => select(d.id, d.level, d.building)}
+                >
+                  <StatusBadge status="down" compact />
+                  <span className="min-w-0 flex-1 truncate font-medium text-slate-900">{d.name}</span>
+                  <small className="shrink-0 font-mono text-xs text-slate-500">{b?.name ?? ''} · {fl}</small>
+                </button>
+              )
+            })}
+          </div>
+        </section>
+      )}
 
       <section>
         <div className={secHead}>

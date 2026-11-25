@@ -100,7 +100,7 @@ export default function Toolbar() {
 
   return (
     <>
-      <div className={cx(floating, 'absolute left-1/2 z-3 flex w-max max-w-[calc(100%-128px)] -translate-x-1/2 flex-wrap items-end justify-center gap-x-1 gap-y-1 px-2 pt-1 pb-1.5 max-[700px]:left-3 max-[700px]:max-w-[calc(100%-72px)] max-[700px]:translate-x-0 max-[700px]:flex-nowrap max-[700px]:items-center max-[700px]:justify-start max-[700px]:overflow-x-auto max-[700px]:py-1.5', ed.focus ? 'top-8.5' : 'top-3')}>
+      <div className={cx(floating, 'absolute left-1/2 z-3 flex w-max max-w-[calc(100%-128px)] -translate-x-1/2 flex-wrap items-end justify-center gap-x-1 gap-y-1 px-2 pt-1 pb-1.5 max-[900px]:left-3 max-[900px]:max-w-[calc(100%-72px)] max-[900px]:translate-x-0 max-[900px]:flex-nowrap max-[900px]:items-center max-[900px]:justify-start max-[900px]:overflow-x-auto max-[900px]:py-1.5', ed.focus ? 'top-8.5' : 'top-3')}>
         <Group title="Pilih">
           <TB icon={MousePointer2} label="Pilih" k="V" on={ed.tool === 'select'} onClick={() => ed.setTool('select')} />
           <TB icon={Ruler} label="Ukur" k="M" on={ed.tool === 'ruler'} onClick={() => ed.setTool('ruler')} />
@@ -148,8 +148,8 @@ export default function Toolbar() {
       )}
       {ed.help && (
         <div className="absolute inset-0 z-10 flex items-center justify-center bg-ink/50 p-4 backdrop-blur-sm" onClick={() => ed.setHelp(false)}>
-          <div className="max-h-[80%] w-full max-w-160 overflow-auto rounded-2xl bg-white p-6 shadow-2xl ring-1 ring-slate-200" onClick={(e) => e.stopPropagation()}>
-            <h3 className="mb-2 flex items-center justify-between text-lg font-semibold text-slate-900">Bantuan <button className="size-8 cursor-pointer rounded-lg text-xl text-slate-500 hover:bg-slate-100" onClick={() => ed.setHelp(false)}>×</button></h3>
+          <div role="dialog" aria-modal="true" aria-label="Bantuan & pintasan editor" className="max-h-[80%] w-full max-w-160 overflow-auto rounded-2xl bg-white p-6 shadow-2xl ring-1 ring-slate-200" onClick={(e) => e.stopPropagation()}>
+            <h3 className="mb-2 flex items-center justify-between text-lg font-semibold text-slate-900">Bantuan <button type="button" aria-label="Tutup bantuan" className="size-8 cursor-pointer rounded-lg text-xl text-slate-500 hover:bg-slate-100" onClick={() => ed.setHelp(false)}>×</button></h3>
             <h4 className="mt-4 mb-1 text-[11px] font-medium text-slate-500">Fitur penting</h4>
             <dl className="space-y-2">{FEATURES.map(([t, d]) => <div key={t}><dt className="text-[13px] font-semibold text-slate-800">{t}</dt><dd className="text-[13px] text-slate-600">{d}</dd></div>)}</dl>
             <h4 className="mt-5 mb-1 text-[11px] font-medium text-slate-500">Pintasan keyboard</h4>

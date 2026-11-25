@@ -2,11 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronRight, Download, Ellipsis, Search } from 'lucide-react'
 import type { Data } from '../dataStore'
 import { buildGraph, impactOf } from '../analysis'
-import { SOURCE_NAME, fmtAgo, librenms as fetchLnms, nms as fetchNms, useLive, type HourPoint, type Lnms, type Nms } from '../live'
+import { SOURCE_NAME, fmtAgo, librenms as fetchLnms, nms as fetchNms, useLive, useLiveDevices, type HourPoint, type Lnms, type Nms } from '../live'
 import { useMe } from '../collab'
 import { exportXlsx } from '../report'
 import { useMapStore } from '../store'
 import ThemeToggle from './ThemeToggle'
+import { toast } from './ui/Toast'
 import { KIND_NAME, classifyTopology, patternHealth, type Health, type Pattern } from '../topology/classify'
 import type { DeviceProps, DeviceType } from '../types'
 import { cx } from '../ui'
@@ -115,10 +116,16 @@ function HourChart({ hours, mode }: { hours: HourPoint[]; mode: 'avail' | 'rtt' 
 }
 
 export default function Monitoring({ data }: { data: Data }) {
-  const live = useLive((s) => s.devices)
+  const live = useLiveDevices()
   const isAdmin = useMe((s) => s.role === 'admin')
-  const { events, source, stale, seen, ok } = useLive()
-  const { select, setView, setBuilding } = useMapStore()
+  const events = useLive((s) => s.events)
+  const source = useLive((s) => s.source)
+  const stale = useLive((s) => s.stale)
+  const seen = useLive((s) => s.seen)
+  const ok = useLive((s) => s.ok)
+  const select = useMapStore((s) => s.select)
+  const setView = useMapStore((s) => s.setView)
+  const setBuilding = useMapStore((s) => s.setBuilding)
   const [stats, setStats] = useState<Nms | null>(null)
   const [lnms, setLnms] = useState<Lnms | null>(null)
   const [err, setErr] = useState(false)
@@ -148,14 +155,18 @@ export default function Monitoring({ data }: { data: Data }) {
   const where = (d: DeviceProps) => { const b = data.buildings.find((x) => x.id === d.building); return `${b?.name ?? '?'}, ${b?.floors.find((f) => f.level === d.level)?.name.trim() ?? d.level + 1}${d.room ? `, ${d.room}` : ''}` }
   const open = (d: DeviceProps) => { select(d.id, d.level, d.building); setView('peta') }
 
-  const down = devs.filter((d) => stOf(d) === 'down')
-  const up = devs.filter((d) => stOf(d) === 'up')
-  const none = devs.length - up.length - down.length
   const g = useMemo(() => buildGraph(devFc, links), [devFc, links])
-  // dampak tiap alarm (perangkat yang ikut terputus bila perangkat ini mati) dan dampak gabungan semua alarm; murah (BFS per alarm)
-  const ids = down.map((d) => d.id)
-  const impact = { each: new Map(ids.map((id) => [id, impactOf(g, devFc, [id]).affected.length])), all: ids.length ? impactOf(g, devFc, ids).affected.filter((x) => !ids.includes(x)).length : 0 }
-  const alarms = [...down].sort((a, b) => (impact.each.get(b.id) ?? 0) - (impact.each.get(a.id) ?? 0) || (live[a.id]?.since ?? 0) - (live[b.id]?.since ?? 0))
+  const { down, up, none, impact, alarms } = useMemo(() => {
+    const downList = devs.filter((d) => (d.sim ? d.status : live[d.id]?.status ?? 'none') === 'down')
+    const upList = devs.filter((d) => (d.sim ? d.status : live[d.id]?.status ?? 'none') === 'up')
+    const ids = downList.map((d) => d.id)
+    const imp = {
+      each: new Map(ids.map((id) => [id, impactOf(g, devFc, [id]).affected.length])),
+      all: ids.length ? impactOf(g, devFc, ids).affected.filter((x) => !ids.includes(x)).length : 0,
+    }
+    const sortedAlarms = [...downList].sort((a, b) => (imp.each.get(b.id) ?? 0) - (imp.each.get(a.id) ?? 0) || (live[a.id]?.since ?? 0) - (live[b.id]?.since ?? 0))
+    return { down: downList, up: upList, none: devs.length - upList.length - downList.length, impact: imp, alarms: sortedAlarms }
+  }, [devs, live, g, devFc])
 
   const hours = stats?.hours ?? []
   const tot = hours.reduce((s, h) => ({ n: s.n + h.n, up: s.up + h.up }), { n: 0, up: 0 })
@@ -192,14 +203,14 @@ export default function Monitoring({ data }: { data: Data }) {
   const showDown = () => { setFSt('down'); setPage(0); tableRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }
 
   return (
-    <div className="absolute inset-0 z-5 overflow-y-auto bg-dash-bg pt-16 font-dash text-[13px] leading-5 font-medium text-dash-fg lg:pt-0">
+    <div className="absolute inset-0 z-5 overflow-y-auto bg-dash-bg pt-16 font-dash text-[13px] leading-5 font-medium text-dash-fg lg:pt-12">
       <header className="flex min-h-14 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-dash-border px-6 py-2">
         <nav aria-label="Lokasi halaman" className="flex items-center gap-2 text-dash-muted">
           <span>Jaringan kampus</span><ChevronRight className="size-3.5" aria-hidden="true" /><span className="font-semibold text-dash-fg">Ringkasan</span>
         </nav>
         <div className="flex items-center gap-2">
           <span className={cx('inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs leading-4 font-semibold', live_.c)} role="status"><span className={cx('size-1.5 rounded-full', live_.d)} />{live_.t}</span>
-          <button type="button" className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-dash-fg px-3 text-[13px] leading-5 font-semibold text-dash-bg transition-opacity hover:opacity-90 disabled:opacity-50" disabled={busy} onClick={() => { setBusy(true); exportXlsx(data).catch(() => undefined).finally(() => setBusy(false)) }}>
+          <button type="button" className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-dash-fg px-3 text-[13px] leading-5 font-semibold text-dash-bg transition-opacity hover:opacity-90 disabled:opacity-50" disabled={busy} onClick={() => { setBusy(true); exportXlsx(data).then(() => toast.success('Laporan Excel berhasil diunduh.')).catch(() => toast.error('Gagal mengekspor laporan Excel.')).finally(() => setBusy(false)) }}>
             <Download className="size-4" aria-hidden="true" />{busy ? 'Menyiapkan…' : 'Ekspor Excel'}
           </button>
           <ThemeToggle className="flex size-8 cursor-pointer items-center justify-center rounded-lg border border-dash-border text-dash-fg hover:bg-dash-surface" />
@@ -278,7 +289,7 @@ export default function Monitoring({ data }: { data: Data }) {
                 <select className="h-9 cursor-pointer rounded-lg border border-dash-border bg-dash-bg px-2.5 text-[13px] text-dash-fg" value={fSt} onChange={(e) => { setFSt(e.target.value as 'all' | St); setPage(0) }} aria-label="Filter status">
                   <option value="all">Semua status</option><option value="down">Down</option><option value="up">Online</option><option value="none">Tidak dipantau</option>
                 </select>
-                <label className="flex h-9 w-56 items-center gap-2 rounded-lg border border-dash-border bg-dash-bg px-2.5 text-dash-subtle focus-within:border-dash-accent">
+                <label className="flex h-9 w-56 items-center gap-2 rounded-lg border border-dash-border bg-dash-bg px-2.5 text-dash-subtle focus-within:border-dash-accent focus-within:ring-2 focus-within:ring-primary-500/30">
                   <Search className="size-4 flex-none" aria-hidden="true" />
                   <input type="search" className="min-w-0 flex-1 bg-transparent text-[13px] text-dash-fg outline-none placeholder:text-dash-subtle" placeholder="Cari hostname atau IP" value={q} onChange={(e) => { setQ(e.target.value); setPage(0) }} aria-label="Cari perangkat" />
                 </label>
@@ -302,7 +313,7 @@ export default function Monitoring({ data }: { data: Data }) {
                         <td className="py-3 pr-3 text-right tabular-nums">{st === 'up' ? ms(l?.rtt) : st === 'down' ? 'timeout' : '–'}</td>
                         <td className={cx('py-3 pr-3 text-right tabular-nums', s?.up24 !== null && s?.up24 !== undefined && s.up24 < 0.99 && 'text-dash-warning')}>{pct(s?.up24)}</td>
                         {L && <td className={cx('py-3 pr-3 text-right tabular-nums', pt?.down && 'text-dash-error')} title={pt?.down ? `Port down: ${pt.downNames.join(', ')}` : x ? `Uptime ${dur(x.uptime)}${pt ? `, masuk ${bps(pt.inBps)}, keluar ${bps(pt.outBps)}` : ''}` : undefined}>{pt ? `${pt.up}/${pt.total}` : '–'}</td>}
-                        <td className="py-3 text-right"><button type="button" className="h-6 cursor-pointer rounded-md border border-dash-border px-2 text-xs leading-4 font-semibold hover:bg-dash-surface" onClick={() => open(d)}>Detail</button></td>
+                        <td className="py-3 text-right"><button type="button" className="min-h-7 cursor-pointer rounded-md border border-dash-border px-2.5 text-xs leading-4 font-semibold hover:bg-dash-surface" onClick={() => open(d)}>Detail</button></td>
                       </tr>
                     )
                   })}
