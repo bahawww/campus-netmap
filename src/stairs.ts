@@ -113,11 +113,13 @@ interface V1 { seq?: number; flat?: boolean }
 const needsV2 = (rooms: Room[]) => rooms.some((f) => f.properties.kind === 'stair' && ((f.properties as V1).seq !== undefined || (f.properties as V1).flat !== undefined))
 const bboxArea = (b: ReturnType<typeof bbox>) => Math.max(0, b.maxX - b.minX) * Math.max(0, b.maxY - b.minY)
 const RANK: Record<StairShape, number> = { straight: 0, landing: 1, u: 2 }
+// irisan ≥ 50% dari kotak yang lebih kecil
+const overlap = (a: ReturnType<typeof bbox>, b: ReturnType<typeof bbox>) =>
+  bboxArea({ minX: Math.max(a.minX, b.minX), minY: Math.max(a.minY, b.minY), maxX: Math.min(a.maxX, b.maxX), maxY: Math.min(a.maxY, b.maxY) }) >= 0.5 * Math.min(bboxArea(a), bboxArea(b))
 
 function migrateV2(rooms: Room[], buildings: Building[]): Room[] {
   const P = (f: Room) => f.properties as RoomProps & V1
   const ringOf = (f: Room) => open(f.geometry.coordinates[0])
-  const key = (b: ReturnType<typeof bbox>) => [b.minX, b.minY, b.maxX, b.maxY].map((v) => v.toFixed(7)).join()
   const corridors = new Map<string, Room>()
   type S = { sid: string; bid: string; levels: Set<number>; fp: Pt[]; box: ReturnType<typeof bbox>; shape: StairShape; base: Room; members: Room[] }
   const stairs: S[] = []
@@ -126,7 +128,8 @@ function migrateV2(rooms: Room[], buildings: Building[]): Room[] {
     if (!flights.length) { for (const f of segs) { const { stair: _s, seq: _q, flat: _f, ramp: _r, axis: _a, rev: _v, ...p } = P(f); corridors.set(f.properties.id, { ...f, properties: { ...p, kind: 'corridor' } }) } continue }
     const low = [...flights].sort((a, b) => a.properties.level - b.properties.level || (P(a).seq ?? 0) - (P(b).seq ?? 0))[0]
     const box = bbox(segs.flatMap(ringOf))
-    const same = new Set(segs.map((f) => key(bbox(ringOf(f))))).size === 1
+    // lajur bertumpuk (selisih kecil antar lantai) = tangga lurus yang sama; lajur berdampingan = U
+    const lb = bbox(ringOf(low)), same = flights.every((f) => overlap(bbox(ringOf(f)), lb))
     let shape: StairShape = 'straight', fp = ringOf(low), orient: { axis?: boolean; rev?: boolean } = { axis: low.properties.axis, rev: low.properties.rev }
     if (!same || flats.length) {
       fp = rectRing([box.minX, box.minY], [box.maxX, box.maxY])
@@ -147,9 +150,7 @@ function migrateV2(rooms: Room[], buildings: Building[]): Room[] {
   // gabung yang bertumpuk: urut id, yang lebih awal menyerap yang kemudian
   for (let i = 0; i < stairs.length; i++) for (let j = stairs.length - 1; j > i; j--) {
     const a = stairs[i], b = stairs[j]
-    const ov = bboxArea({ minX: Math.max(a.box.minX, b.box.minX), minY: Math.max(a.box.minY, b.box.minY), maxX: Math.min(a.box.maxX, b.box.maxX), maxY: Math.min(a.box.maxY, b.box.maxY) })
-    const touch = [...a.levels].some((l) => b.levels.has(l))
-    if (a.bid !== b.bid || !touch || ov < 0.5 * Math.min(bboxArea(a.box), bboxArea(b.box))) continue
+    if (a.bid !== b.bid || ![...a.levels].some((l) => b.levels.has(l)) || !overlap(a.box, b.box)) continue
     const win = RANK[b.shape] > RANK[a.shape] || (RANK[b.shape] === RANK[a.shape] && bboxArea(b.box) > bboxArea(a.box)) ? b : a
     stairs[i] = { ...a, levels: new Set([...a.levels, ...b.levels]), fp: win.fp, box: win.box, shape: win.shape, base: win.base, members: [...a.members, ...b.members] }
     stairs.splice(j, 1)
