@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronRight, Download, Ellipsis, Search } from 'lucide-react'
-import type { Data } from '../dataStore'
+import { Download, Search } from 'lucide-react'
+import { useDataStore, type Data } from '../dataStore'
 import { buildGraph, impactOf } from '../analysis'
 import { SOURCE_NAME, effStatus, fmtAgo, librenms as fetchLnms, nms as fetchNms, useLive, useLiveDevices, useLiveFull, type HourPoint, type Lnms, type Nms, type St } from '../live'
-import { useMe } from '../collab'
 import { exportEventsCsv, exportXlsx } from '../report'
-import { useMapStore } from '../store'
-import ThemeToggle from './ThemeToggle'
-import { toast } from './ui/Toast'
+import { toast } from '../components/ui/Toast'
+import { PanelSkeleton } from '../components/ui/Skeleton'
+import { ErrorState } from '../components/ui/ErrorState'
+import Shell from '../shell/Shell'
+import { navigate } from '../router'
 import { KIND_NAME, classifyTopology, patternHealth, type Health, type Pattern } from '../topology/classify'
 import type { DeviceProps, DeviceType } from '../types'
 import { cx } from '../ui'
@@ -118,19 +119,15 @@ function HourChart({ hours, mode }: { hours: HourPoint[]; mode: 'avail' | 'rtt' 
   )
 }
 
-export default function Monitoring({ data }: { data: Data }) {
+function Monitoring({ data }: { data: Data }) {
   const live = useLiveDevices()
   const liveFull = useLiveFull() // RTT berubah tiap poll; `live` (stable) hanya berganti saat status berubah
   const enabled = useLive((s) => s.enabled)
-  const isAdmin = useMe((s) => s.role === 'admin')
   const events = useLive((s) => s.events)
   const source = useLive((s) => s.source)
   const stale = useLive((s) => s.stale)
   const seen = useLive((s) => s.seen)
   const ok = useLive((s) => s.ok)
-  const select = useMapStore((s) => s.select)
-  const setView = useMapStore((s) => s.setView)
-  const setBuilding = useMapStore((s) => s.setBuilding)
   const [stats, setStats] = useState<Nms | null>(null)
   const [lnms, setLnms] = useState<Lnms | null>(null)
   const [err, setErr] = useState(false)
@@ -159,7 +156,7 @@ export default function Monitoring({ data }: { data: Data }) {
   const stOf = (d: DeviceProps) => effStatus(d, live)
   const bName = (id: string) => data.buildings.find((b) => b.id === id)?.name ?? id
   const where = (d: DeviceProps) => { const b = data.buildings.find((x) => x.id === d.building); return `${b?.name ?? '?'}, ${floorName(b, d.level)}${d.room ? `, ${d.room}` : ''}` }
-  const open = (d: DeviceProps) => { select(d.id, d.level, d.building); setView('peta') }
+  const open = (d: DeviceProps) => navigate(`/digital-twin?node=${encodeURIComponent(d.id)}`)
 
   const g = useMemo(() => buildGraph(devFc, links), [devFc, links])
   const { down, up, none, impact, alarms } = useMemo(() => {
@@ -208,32 +205,20 @@ export default function Monitoring({ data }: { data: Data }) {
   const shown = rows.slice(cur * PAGE, cur * PAGE + PAGE)
 
   const live_ = !enabled ? { t: 'Ping dimatikan', c: 'bg-dash-neutral/10 text-dash-neutral', d: 'bg-dash-neutral' } : !ok || err ? { t: 'Terputus', c: 'bg-dash-error/10 text-dash-error', d: 'bg-dash-error' } : stale ? { t: 'Data lama', c: 'bg-dash-warning/10 text-dash-warning', d: 'bg-dash-warning' } : { t: 'Live', c: 'bg-dash-success/10 text-dash-success', d: 'bg-dash-success' }
+  const exportBtn = (
+    <>
+      {live_.t !== 'Live' && <span className={cx('inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs leading-4 font-semibold max-sm:hidden', live_.c)} role="status" title="Status pemantau ping">{live_.t}</span>}
+      <button type="button" className={btnOutline} disabled={busy} onClick={() => { setBusy(true); exportXlsx(data, live).then(() => toast.success('Laporan Excel berhasil diunduh.')).catch(() => toast.error('Gagal mengekspor laporan Excel.')).finally(() => setBusy(false)) }}>
+        <Download className="size-4" aria-hidden="true" /><span className="max-sm:sr-only">{busy ? 'Menyiapkan…' : 'Ekspor Excel'}</span>
+      </button>
+    </>
+  )
   const showDown = () => { setFSt('down'); setPage(0); tableRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }
 
   return (
-    <div className="absolute inset-0 z-5 overflow-y-auto bg-dash-bg pt-16 font-dash text-[13px] leading-5 font-medium text-dash-fg lg:pt-12">
-      <header className="flex min-h-14 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-dash-border px-6 py-2">
-        <nav aria-label="Lokasi halaman" className="flex items-center gap-2 text-dash-muted">
-          <span>Jaringan kampus</span><ChevronRight className="size-3.5" aria-hidden="true" /><span className="font-semibold text-dash-fg">Ringkasan</span>
-        </nav>
-        <div className="flex items-center gap-2">
-          <span className={cx('inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs leading-4 font-semibold', live_.c)} role="status"><span className={cx('size-1.5 rounded-full', live_.d)} />{live_.t}</span>
-          <button type="button" className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-dash-fg px-3 text-[13px] leading-5 font-semibold text-dash-bg transition-opacity hover:opacity-90 disabled:opacity-50" disabled={busy} onClick={() => { setBusy(true); exportXlsx(data, live).then(() => toast.success('Laporan Excel berhasil diunduh.')).catch(() => toast.error('Gagal mengekspor laporan Excel.')).finally(() => setBusy(false)) }}>
-            <Download className="size-4" aria-hidden="true" />{busy ? 'Menyiapkan…' : 'Ekspor Excel'}
-          </button>
-          <ThemeToggle className="flex size-8 cursor-pointer items-center justify-center rounded-lg border border-dash-border text-dash-fg hover:bg-dash-surface" />
-          <details className="relative">
-            <summary className="flex size-8 cursor-pointer list-none items-center justify-center rounded-lg border border-dash-border text-dash-fg hover:bg-dash-surface [&::-webkit-details-marker]:hidden" aria-label="Menu lainnya"><Ellipsis className="size-4" /></summary>
-            <div className="absolute right-0 z-10 mt-1.5 flex w-44 flex-col rounded-[10px] border border-dash-border bg-dash-bg p-1 shadow-lg">
-              <a href="/account" className="rounded-md px-2.5 py-1.5 hover:bg-dash-surface">Akun</a>
-              {isAdmin && <a href="/admin" className="rounded-md px-2.5 py-1.5 hover:bg-dash-surface">Pengguna</a>}
-              <a href="/logout" className="rounded-md px-2.5 py-1.5 hover:bg-dash-surface">Keluar</a>
-            </div>
-          </details>
-        </div>
-      </header>
+    <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Pemantauan' }]} actions={exportBtn} mobileActions={exportBtn}>
 
-      <div className="flex flex-col gap-4 p-6">
+      <div className="mx-auto flex max-w-[1280px] flex-col gap-4 text-body text-(--color-fg)">
         {(stale || L?.error || L?.stale || lErr) && (
           <p className="rounded-[10px] border border-dash-warning/30 bg-dash-warning/10 px-3 py-2 text-dash-warning" role="alert">
             {L?.error ? `Gagal mengambil data LibreNMS: ${L.error}` : stale ? `${source === 'librenms' ? 'LibreNMS tidak bisa diakses' : 'Probe kampus tidak melapor'}${seen ? ` sejak ${fmtAgo(seen)} lalu` : ''}. Status live tidak diketahui; yang tampil adalah status manual.` : lErr ? 'Gagal memuat data LibreNMS dari server; yang tampil bisa sudah lama.' : 'Data LibreNMS sudah lama (server gagal menyegarkan).'}
@@ -344,7 +329,7 @@ export default function Monitoring({ data }: { data: Data }) {
               <ul className="m-0 list-none divide-y divide-dash-border p-0">
                 {perBuilding.map((r) => (
                   <li key={r.b.id}>
-                    <button type="button" className="flex w-full cursor-pointer items-center justify-between gap-3 py-2.5 text-left hover:bg-dash-surface/60" onClick={() => { setBuilding(r.b.id); setView('peta') }} title="Buka di peta">
+                    <button type="button" className="flex w-full cursor-pointer items-center justify-between gap-3 py-2.5 text-left hover:bg-dash-surface/60" onClick={() => navigate(`/digital-twin?b=${encodeURIComponent(r.b.id)}`)} title="Buka di peta">
                       <span className="flex min-w-0 items-center gap-2.5"><span className={cx('size-2 flex-none', r.down === 0 ? 'bg-dash-success' : r.down === r.n ? 'bg-dash-error' : 'bg-dash-warning')} aria-hidden="true" /><span className="truncate">{r.b.name}</span></span>
                       <span className="flex-none tabular-nums text-dash-muted">{r.up}/{r.n} online</span>
                     </button>
@@ -429,6 +414,17 @@ export default function Monitoring({ data }: { data: Data }) {
           {L && <> <a href={L.url} target="_blank" rel="noreferrer" className="font-semibold text-dash-accent hover:underline">Buka LibreNMS ↗</a></>}
         </p>
       </div>
-    </div>
+    </Shell>
+  )
+}
+
+// Halaman /pemantauan: dashboard pemantauan (dulu tab Monitoring di dalam peta)
+export default function MonitoringPage() {
+  const data = useDataStore((s) => s.data), error = useDataStore((s) => s.error), load = useDataStore((s) => s.load)
+  if (data) return <Monitoring data={data} />
+  return (
+    <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Pemantauan' }]}>
+      {error ? <ErrorState className="mx-auto max-w-md" title="Gagal memuat data perangkat" description={error} retryLabel="Coba lagi" onRetry={() => void load()} /> : <PanelSkeleton />}
+    </Shell>
   )
 }
