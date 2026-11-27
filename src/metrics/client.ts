@@ -1,0 +1,54 @@
+import { useEffect, useState } from 'react'
+import { create } from 'zustand'
+import { authed } from '../live'
+import type { Anomaly, DeviceMetric, LinkMetric, MetricEvent, Range, Summary, Throughput } from './types'
+
+// Klien /api/metrics: satu-satunya jalur frontend ke metrik (tidak tahu sumbernya dummy atau SNMP).
+// Polling tiap 30 detik selama tab terlihat.
+export const POLL_MS = 30_000
+
+interface MetricsState {
+  summary?: Summary; devices?: DeviceMetric[]; links?: LinkMetric[]; events?: MetricEvent[]; anomalies?: Anomaly[]
+  throughput: Partial<Record<Range, Throughput>>
+  range: Range
+  at?: number // sinkron terakhir yang berhasil (jam browser)
+  error?: string
+  setRange: (r: Range) => void
+}
+export const useMetrics = create<MetricsState>((set) => ({ throughput: {}, range: '24h', setRange: (range) => { set({ range }); void loadThroughput(range) } }))
+
+const get = async <T,>(path: string): Promise<T> => {
+  const r = authed(await fetch(`/api/metrics/${path}`))
+  if (!r.ok) throw new Error(`${path}: ${r.status}`)
+  return r.json() as Promise<T>
+}
+
+async function loadThroughput(range: Range) {
+  try { const t = await get<Throughput>(`throughput?range=${range}`); useMetrics.setState((s) => ({ throughput: { ...s.throughput, [range]: t } })) } catch { /* poll berikut mencoba lagi */ }
+}
+
+export async function refreshMetrics() {
+  try {
+    const [summary, devices, links, events, anomalies] = await Promise.all([get<Summary>('summary'), get<DeviceMetric[]>('devices'), get<LinkMetric[]>('links'), get<MetricEvent[]>('events'), get<Anomaly[]>('anomalies')])
+    useMetrics.setState({ summary, devices, links, events, anomalies, at: Date.now(), error: undefined })
+    await loadThroughput(useMetrics.getState().range)
+  } catch (e) { useMetrics.setState({ error: e instanceof Error ? e.message : String(e) }) }
+}
+
+let timer: ReturnType<typeof setInterval> | undefined
+export function startMetrics() {
+  if (timer) return
+  void refreshMetrics()
+  timer = setInterval(() => { if (!document.hidden) void refreshMetrics() }, POLL_MS)
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - (useMetrics.getState().at ?? 0) > POLL_MS) void refreshMetrics() })
+}
+
+// Detik sejak sinkron terakhir, diperbarui tiap detik
+export function useSyncAge() {
+  const at = useMetrics((s) => s.at)
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => { const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id) }, [])
+  return at ? Math.max(0, Math.round((now - at) / 1000)) : null
+}
+
+export const fmtAge = (s: number) => (s < 60 ? `${s} dtk` : s < 3600 ? `${Math.floor(s / 60)} mnt` : `${Math.floor(s / 3600)} jam`)

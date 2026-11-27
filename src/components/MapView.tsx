@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Map, { Layer, Marker, Popup, Source, type MapLayerMouseEvent, type MapLayerTouchEvent, type MapRef } from 'react-map-gl/maplibre'
+import { ChevronRight } from 'lucide-react'
 import type { ExpressionSpecification, FilterSpecification, StyleSpecification } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { useMapStore } from '../store'
@@ -72,10 +73,13 @@ const HOME = { center: [110.43417, -7.05281] as [number, number], zoom: 17 } // 
 const ids = (a: string[]): FilterSpecification => ['in', ['get', 'id'], ['literal', a]]
 
 export default function MapView({
-  buildings, rooms, devices, links, doors, detailCta = 'none', onOpenDetail,
+  buildings, rooms, devices, links, doors, detailCta = 'none', onOpenDetail, initialCamera, onDeviceDetail, preview,
 }: {
   buildings: Building[]; rooms: Rooms; devices: Devices; links: Link[]; doors: Doors
   detailCta?: 'always' | 'desktop' | 'mobile' | 'none'; onOpenDetail?: () => void
+  initialCamera?: { center: [number, number]; zoom?: number } // kamera awal dari URL (/digital-twin?lat=&lng=&z=)
+  onDeviceDetail?: (id: string) => void // tautan "Buka detail perangkat" di popup
+  preview?: boolean // panel peta di dashboard: kontrol kamera disediakan kartu pembungkus (useMap id "netmap")
 }) {
   const level = useMapStore((s) => s.level)
   const levels = useMapStore((s) => s.levels)
@@ -123,8 +127,13 @@ export default function MapView({
   // Pindah gedung: terbang ke gedung itu
   const first = useRef(true)
   const skipFly = useRef(false) // perpindahan ke ringkasan karena zoom out manual: jangan terbangkan peta lagi
+  // Kamera dari URL menang atas terbang-ke-gedung saat gedung/perangkat dari URL diterapkan sesudah mount.
+  // shortcut: jendela 1,5 dtk setelah mount, bukan penanda per-aksi; cukup karena penerapan URL terjadi sekali saat data siap.
+  const camOnce = useRef(!!initialCamera)
+  useEffect(() => { const t = setTimeout(() => { camOnce.current = false }, 1500); return () => clearTimeout(t) }, [])
   useEffect(() => {
-    if (first.current) { first.current = false; view.center = building.center; return }
+    if (first.current) { first.current = false; view.center = initialCamera?.center ?? building.center; return }
+    if (camOnce.current) { camOnce.current = false; return }
     if (skipFly.current) { skipFly.current = false; return }
     mapRef.current?.flyTo(overview ? { ...HOME, duration: 1200 } : { center: building.center, zoom: building.zoom })
   }, [buildingId]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -513,6 +522,7 @@ export default function MapView({
 
   return (
     <>
+    {!preview && <>
     <button className={cx(mapBtn, 'absolute right-3 z-2 size-10', focusOn ? 'top-9' : 'top-3')} title="Kembali ke kampus Polines" aria-label="Kembali ke kampus Polines" onClick={() => { if (!editing && buildingId) { skipFly.current = true; setBuilding('') } mapRef.current?.flyTo({ ...HOME, duration: 1200 }) }}>
       <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 11.5 12 4l9 7.5" /><path d="M5.5 10v9.5h5v-6h3v6h5V10" /></svg>
     </button>
@@ -525,10 +535,12 @@ export default function MapView({
         <text x="12" y="2.9" textAnchor="middle" fontSize="5" fontWeight="700" fill="currentColor" stroke="#fff" strokeWidth="0.8" paintOrder="stroke">N</text>
       </svg>
     </button>
+    </>}
     {focusOn && <Ruler mapRef={mapRef} outline={building.outline as Pt[]} />}
     <Map
       ref={mapRef}
-      initialViewState={overview ? { longitude: HOME.center[0], latitude: HOME.center[1], zoom: HOME.zoom } : { longitude: building.center[0], latitude: building.center[1], zoom: building.zoom }}
+      id="netmap"
+      initialViewState={initialCamera ? { longitude: initialCamera.center[0], latitude: initialCamera.center[1], zoom: initialCamera.zoom ?? building.zoom } : overview ? { longitude: HOME.center[0], latitude: HOME.center[1], zoom: HOME.zoom } : { longitude: building.center[0], latitude: building.center[1], zoom: building.zoom }}
       mapStyle={baseStyle}
       minZoom={MIN_ZOOM}
       maxBounds={MAX_BOUNDS}
@@ -543,6 +555,7 @@ export default function MapView({
       onMouseMove={onMouseMove}
       onMove={(e) => {
         view.center = [e.viewState.longitude, e.viewState.latitude]
+        view.zoom = e.viewState.zoom
         if (e.originalEvent && useFollow.getState().id !== null) follow(null) // geser/zoom manual = berhenti menonton
         if (editing && Date.now() - lastView.current > 100) { lastView.current = Date.now(); setPresence({ view: { c: view.center, z: e.viewState.zoom, b: e.viewState.bearing } }) }
         if (Math.round(e.viewState.bearing) !== Math.round(bearing)) setBearing(e.viewState.bearing)
@@ -709,6 +722,11 @@ export default function MapView({
               <button type="button" className={cx(ctaCls, 'mt-1.5 cursor-pointer items-center gap-1 text-[11px] font-semibold text-primary-700 hover:underline')} onClick={onOpenDetail}>
                 Lihat detail →
               </button>
+            )}
+            {onDeviceDetail && (
+              <a href={`/perangkat/${encodeURIComponent(selected.properties.id)}`} onClick={(e) => { if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); onDeviceDetail(selected.properties.id) }} className="mt-1.5 flex cursor-pointer items-center gap-1 text-[11px] font-semibold text-primary-700 hover:underline">
+                Buka detail perangkat <ChevronRight aria-hidden className="size-3" />
+              </a>
             )}
           </Popup>
         )
