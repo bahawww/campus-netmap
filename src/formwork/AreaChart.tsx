@@ -39,6 +39,7 @@ export function AreaChart({ title, labels, series, height = 200, unit = '', mark
   const at = hover ?? labels.length - 1
 
   return (
+    <figure className="m-0">
     <svg ref={ref} viewBox={`0 0 ${width} ${height}`} width="100%" height={height} role="img" aria-labelledby={tid} className="block overflow-visible text-micro">
       <title id={tid}>{`${title}: ${series.map((s) => `${s.name} ${fmt(s.values[at] ?? 0)}${unit} pada ${labels[at]}`).join(', ')}`}</title>
       <defs>
@@ -73,12 +74,7 @@ export function AreaChart({ title, labels, series, height = 200, unit = '', mark
           </g>
         )
       })}
-      {hover !== null && (
-        <g>
-          <line x1={x(hover)} x2={x(hover)} y1={padT} y2={padT + ch} stroke="var(--color-border-strong)" strokeDasharray="3 3" />
-          <text x={Math.min(x(hover), width - padR - 60)} y={padT + 10} fill="var(--color-fg)" className="tabular-nums">{series.map((s) => `${s.name} ${fmt(s.values[hover] ?? 0)}${unit}`).join('  ')}</text>
-        </g>
-      )}
+      {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={padT} y2={padT + ch} stroke="var(--color-border-strong)" strokeDasharray="3 3" />}
       {labels.map((l, i) => (
         <g key={i} tabIndex={0} role="button" aria-label={`Periksa ${l}`} className="cursor-crosshair outline-none"
           onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} onFocus={() => setHover(i)} onBlur={() => setHover(null)}>
@@ -87,5 +83,8 @@ export function AreaChart({ title, labels, series, height = 200, unit = '', mark
         </g>
       ))}
     </svg>
+    {/* Nilai titik yang diperiksa (hover/fokus), di luar grafik supaya tidak menimpa label */}
+    <figcaption aria-live="polite" className="h-4 text-caption text-(--color-muted) tabular-nums">{hover !== null && `${labels[hover]}: ${series.map((s) => `${s.name} ${fmt(s.values[hover] ?? 0)}${unit}`).join(', ')}`}</figcaption>
+    </figure>
   )
 }

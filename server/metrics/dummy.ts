@@ -165,11 +165,11 @@ function device(i: MetricsInput, id: string): DeviceDetail | null {
   }
   const portRow = (k: number): DeviceDetail['ports']['rows'][number] => {
     const pr = rng(`port:${id}:${k}`)
-    if (m.health === 'down') return { name: k === 0 ? 'Te1/1/1 uplink' : `Gi1/0/${1 + Math.floor(pr() * portTotal)}`, vlan: k === 0 ? 'trunk' : String([10, 20, 30][k % 3]), status: 'down', utilPct: 0, errors: '0' }
+    if (m.health === 'down') return { name: k === 0 ? 'Te1/1/1 uplink' : `Gi1/0/${k}`, vlan: k === 0 ? 'trunk' : String([10, 20, 30][k % 3]), status: 'down', utilPct: 0, errors: '0' }
     if (k === 0) return { name: 'Te1/1/1 uplink', vlan: 'trunk', status: a ? 'warning' : 'up', utilPct: Math.round(between(pr, 30, 80)), errors: '0' }
     if (k === 1 && a) return { name: 'Gi1/0/12', vlan: '20', status: 'anomaly', utilPct: Math.round(between(pr, 55, 70)), errors: '0' }
     if (k === 4) return { name: `Gi1/0/${Math.min(portTotal, 24)}`, vlan: '30', status: 'down', utilPct: 0, errors: `${Math.round(between(pr, 40, 400))} CRC` }
-    return { name: `Gi1/0/${[3, 7, 12, 18][k - 1] ?? k}`, vlan: String([10, 20, 30][k % 3]), status: 'up', utilPct: Math.round(between(pr, 2, 30)), errors: '0' }
+    return { name: `Gi1/0/${[3, 7, 18][k - 1] ?? k}`, vlan: String([10, 20, 30][k % 3]), status: 'up', utilPct: Math.round(between(pr, 2, 30)), errors: '0' }
   }
   const rows = Array.from({ length: Math.min(5, portTotal) }, (_, k) => portRow(k))
   const recommendations = a ? [
