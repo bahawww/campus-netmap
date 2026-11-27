@@ -3,6 +3,7 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Activity, ChevronRight, LayoutGrid, Map as MapIcon, Menu, PanelLeft, Server, Users, X } from 'lucide-react'
 import ThemeToggle from '../components/ThemeToggle'
+import { useLive } from '../live'
 import { fmtAge, useMetrics, useSyncAge } from '../metrics/client'
 import { onLinkClick, useRoute } from '../router'
 import { cx } from '../ui'
@@ -93,6 +94,9 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
   const [collapsed, setCollapsed] = useState(() => lsGet('fw.rail') === '1')
   const [drawer, setDrawer] = useState(false)
   const dummy = useMetrics((s) => s.summary?.source === 'dummy')
+  // Live = metrik terakhir berhasil dan pemantau status server menjawab; selain itu Offline (data di layar bisa basi)
+  const metricsOk = useMetrics((s) => !s.error), liveOk = useLive((s) => s.ok || !s.enabled)
+  const online = metricsOk && liveOk
   useEffect(() => { lsSet('fw.rail', collapsed ? '1' : '0'); const id = requestAnimationFrame(refitMap); return () => cancelAnimationFrame(id) }, [collapsed])
   const page = crumbs[crumbs.length - 1]?.label
 
@@ -131,7 +135,7 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
           </div>
           <div className="flex shrink-0 items-center gap-2">
             {dummy && <span title="METRICS_SOURCE=dummy: angka metrik bukan hasil polling perangkat" className="rounded-chip border border-dashed border-(--color-border-strong) px-2 py-0.5 text-micro text-(--color-muted)">Data dummy</span>}
-            <BadgeDot tone="success">Live</BadgeDot>
+            <BadgeDot tone={online ? 'success' : 'error'}>{online ? 'Live' : 'Offline'}</BadgeDot>
             <span className="hidden items-center gap-2 lg:flex">{actions}</span>
             <span className="flex items-center gap-2 lg:hidden">{mobileActions}</span>
             <ThemeToggle className={iconBtn} />
