@@ -59,7 +59,7 @@ export interface DataState {
   setPts: (entries: [string, Pt[]][], carry?: (p: Pt, roomId: string) => Pt) => void
   addDevices: (bid: string, level: number, items: NewDevice[]) => string[]
   updateDevice: (id: string, patch: Partial<DeviceProps>) => void
-  moveDevices: (entries: [string, Pt][]) => void
+  moveDevices: (entries: [string, Pt][]) => boolean
   removeItems: (ids: string[]) => void
   addLink: (a: string, b: string, kind: LinkKind) => string | null
   updateLink: (id: string, patch: Partial<Link>) => void
@@ -442,7 +442,9 @@ export const useDataStore = create<DataState>()((set, get) => {
       return true
     },
 
-    updateRoom: (id, patch) =>
+    updateRoom: (id, patch) => {
+      // ruangan terkunci tidak bisa diubah; hanya `locked` itu sendiri yang boleh diganti
+      if (get().data?.rooms.features.find((f) => f.properties.id === id)?.properties.locked && Object.keys(patch).some((k) => k !== 'locked')) return
       edit((d) => {
         const cur = d.rooms.features.find((f) => f.properties.id === id)?.properties
         // tangga → ruang/koridor/void: buang semua sifat tangga (keluar dari urutan tangganya); ruang → tangga: jadi lajur tunggal tangga baru
@@ -450,7 +452,8 @@ export const useDataStore = create<DataState>()((set, get) => {
         const tostair = cur !== undefined && cur.kind !== 'stair' && patch.kind === 'stair'
         const clear = { stair: undefined, seq: undefined, flat: undefined, ramp: undefined, axis: undefined, rev: undefined }
         return { ...d, rooms: { ...d.rooms, features: d.rooms.features.map((f) => (f.properties.id === id ? { ...f, properties: { ...f.properties, ...(unstair ? clear : {}), ...(tostair ? { stair: newStairId(), seq: 0 } : {}), ...patch } } : f)) } }
-      }),
+      })
+    },
 
     setPts: (entries, carry) =>
       get().canPlace(entries) && edit((d) => {
@@ -493,16 +496,19 @@ export const useDataStore = create<DataState>()((set, get) => {
       edit((d) => ({ ...d, devices: { ...d.devices, features: d.devices.features.map((f) => (f.properties.id === id ? { ...f, properties: { ...f.properties, ...patch } } : f)) } })),
 
     // Pindah perangkat; nama ruang ikut diperbarui sesuai ruangan yang ditempati
+    // Semua atau tidak sama sekali: kalau satu perangkat keluar gedung, seluruh gerakan ditolak (grup tidak boleh berubah bentuk)
     moveDevices: (entries) => {
       const m = new Map(entries)
+      const d0 = get().data
+      if (!d0 || entries.some(([id, p]) => { const f = d0.devices.features.find((x) => x.properties.id === id); const bdg = f && d0.buildings.find((b) => b.id === f.properties.building); return bdg && !inBuilding(p, bdg as { outline: Pt[]; holes?: Pt[][] }) })) return false
       edit((d) => ({
         ...d,
         devices: { ...d.devices, features: d.devices.features.map((f) => {
           const p = m.get(f.properties.id)
-          const bdg = d.buildings.find((b) => b.id === f.properties.building) as { outline: Pt[]; holes?: Pt[][] } | undefined
-          return p && (!bdg || inBuilding(p, bdg)) ? { ...f, geometry: { type: 'Point', coordinates: p }, properties: { ...f.properties, room: roomAt(d.rooms.features, f.properties.building, f.properties.level, p) } } : f
+          return p ? { ...f, geometry: { type: 'Point', coordinates: p }, properties: { ...f.properties, room: roomAt(d.rooms.features, f.properties.building, f.properties.level, p) } } : f
         }) },
       }))
+      return true
     },
 
     removeItems: (ids) =>

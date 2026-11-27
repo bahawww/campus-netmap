@@ -350,3 +350,17 @@ export function unionPolys(polys: Pt[][]): Pt[] | null {
 type HoleyBuilding = { outline: Pt[]; holes?: Pt[][] }
 export const inBuilding = (p: Pt, b: HoleyBuilding) => inRing(p, b.outline) && !(b.holes ?? []).some((h) => pointInRing(p, h) && distToRing(p, h) > 2e-7)
 export const fitsBuilding = (pts: Pt[], b: HoleyBuilding) => pts.every((p) => inBuilding(p, b)) && !(b.holes ?? []).some((h) => polysOverlap(pts, h))
+
+// Titik yang pasti di dalam gedung (bukan halaman dalam): pusat denah kalau cocok, kalau tidak titik grid 24x24 terdekat dari pusat
+export function pointInBuilding(b: HoleyBuilding): Pt | null {
+  const c = center(b.outline)
+  if (inBuilding(c, b)) return c
+  const { minX, maxX, minY, maxY } = bbox(b.outline)
+  let best: Pt | null = null, bd = Infinity
+  for (let i = 0; i < 24; i++) for (let j = 0; j < 24; j++) {
+    const p: Pt = [minX + ((i + 0.5) / 24) * (maxX - minX), minY + ((j + 0.5) / 24) * (maxY - minY)]
+    const d = Math.hypot(p[0] - c[0], p[1] - c[1])
+    if (d < bd && inBuilding(p, b)) { bd = d; best = p }
+  }
+  return best
+}

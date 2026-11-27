@@ -267,7 +267,13 @@ export const useEditor = create<EditorState>((set, get) => {
   const selRooms = () => roomsHere().filter((f) => get().selectedIds.includes(f.properties.id))
   const selDevices = () => devicesHere().filter((f) => get().selectedIds.includes(f.properties.id))
   const ptsOf = (f: ReturnType<typeof selRooms>[number]) => open(f.geometry.coordinates[0])
-  const groupCenter = () => center(selRooms().flatMap(ptsOf))
+
+  // Ruangan terpilih yang boleh bergerak; yang terkunci dilewati dan dicatat di notice
+  const movable = () => {
+    const all = selRooms(), ok = all.filter((f) => !f.properties.locked)
+    if (ok.length < all.length) set({ notice: `${all.length - ok.length} ruangan terkunci dilewati (tekan L untuk membuka kunci)` })
+    return ok
+  }
 
   // Terapkan transformasi titik ke ruangan terpilih; perangkat di dalamnya ikut
   const transform = (fn: (p: Pt, c: Pt) => Pt) => {
@@ -276,9 +282,9 @@ export const useEditor = create<EditorState>((set, get) => {
       const c = center(b.outline)
       return useDataStore.getState().setOutline(b.id, b.outline.map((p) => fn(p, c)), (p) => fn(p, c))
     }
-    const sel = selRooms()
+    const sel = movable()
     if (!sel.length) return
-    const c = groupCenter()
+    const c = center(sel.flatMap(ptsOf))
     useDataStore.getState().setPts(sel.map((f) => [f.properties.id, ptsOf(f).map((p) => fn(p, c))]), (p) => fn(p, c))
   }
 
@@ -547,11 +553,11 @@ export const useEditor = create<EditorState>((set, get) => {
       const data = useDataStore.getState()
       const b = activeBuilding()
       if (get().mode === 'building' && b) return data.setOutline(b.id, translate(b.outline, dx, dy), (p) => [p[0] + dx, p[1] + dy])
-      const rooms = selRooms()
+      const rooms = movable()
       // perangkat terpilih yang tidak ikut ruangan terpilih (yang di dalamnya sudah ikut lewat setPts)
       const dev = selDevices().filter((f) => !rooms.some((r) => pointInRing(f.geometry.coordinates as Pt, ptsOf(r))))
       if (rooms.length) data.setPts(rooms.map((f) => [f.properties.id, translate(ptsOf(f), dx, dy)]), (p) => [p[0] + dx, p[1] + dy])
-      if (dev.length) data.moveDevices(dev.map((f) => [f.properties.id, translate([f.geometry.coordinates as Pt], dx, dy)[0]]))
+      if (dev.length && !data.moveDevices(dev.map((f) => [f.properties.id, translate([f.geometry.coordinates as Pt], dx, dy)[0]]))) set({ notice: 'Perangkat tidak bisa keluar dari denah gedung' })
     },
 
     rotate: (deg) => transform((p, c) => rotatePt(p, c, deg)),
