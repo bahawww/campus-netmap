@@ -103,7 +103,7 @@ export const flushFrame = () => {
 export const justDragged = () => Date.now() - lastDragEnd < 300
 
 // Titik tengah tampilan peta, dipakai sebagai lokasi gedung baru
-export const view = { center: [0, 0] as Pt }
+export const view = { center: [0, 0] as Pt, zoom: 0 } // kamera terakhir (presence, tautan peta penuh)
 
 const MIN_GAP = 1e-6 // ~10 cm: klik ganda tidak menambah titik kembar
 const pasteN = new Map<string, number>() // jumlah tempel per lantai tujuan sejak salin terakhir
