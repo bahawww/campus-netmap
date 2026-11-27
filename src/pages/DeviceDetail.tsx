@@ -13,8 +13,9 @@ import Shell from '../shell/Shell'
 import { useMapStore } from '../store'
 import { cx } from '../ui'
 import { AreaChart } from '../formwork/AreaChart'
-import { BadgeDot, Card, Dot, EmptyState, InfoRow, Meter, StatStrip, linkCls, outlineBtn, type Tone } from '../formwork/ui'
-import { HEALTH } from './Overview'
+import { BadgeDot, Card, Dot, EmptyState, InfoRow, Meter, StatStrip } from '../formwork/ui'
+import { linkCls, outlineBtn, type Tone } from '../formwork/styles'
+import { HEALTH } from '../metrics/health'
 
 const PORT: Record<Detail['ports']['rows'][number]['status'], { tone: Tone; label: string }> = { up: { tone: 'success', label: 'Up' }, down: { tone: 'error', label: 'Down' }, warning: { tone: 'warning', label: 'Peringatan' }, anomaly: { tone: 'warning', label: 'Anomali' } }
 const sign = (v: number, unit = '') => `${v > 0 ? '+' : ''}${v}${unit}`

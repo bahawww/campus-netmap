@@ -120,7 +120,7 @@ function useMobile() {
 const tab = (on: boolean) => cx('cursor-pointer rounded-lg px-4 py-1.5 text-sm font-semibold transition-colors', on ? 'bg-primary-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100')
 
 // Kamera dari query (?lat=&lng=&z=), divalidasi; tidak lengkap = kamera bawaan gedung
-export function cameraFrom(search: string) {
+function cameraFrom(search: string) {
   const q = new URLSearchParams(search)
   const lat = Number(q.get('lat')), lng = Number(q.get('lng')), z = Number(q.get('z'))
   return q.get('lat') && q.get('lng') && Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180

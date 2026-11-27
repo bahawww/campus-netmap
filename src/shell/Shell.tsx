@@ -6,9 +6,10 @@ import ThemeToggle from '../components/ThemeToggle'
 import { fmtAge, useMetrics, useSyncAge } from '../metrics/client'
 import { onLinkClick, useRoute } from '../router'
 import { cx } from '../ui'
-import { BadgeDot, iconBtn } from '../formwork/ui'
+import { BadgeDot } from '../formwork/ui'
+import { iconBtn } from '../formwork/styles'
 
-export const NAV = [
+const NAV = [
   { href: '/', label: 'Ringkasan', icon: LayoutGrid },
   { href: '/digital-twin', label: 'Digital twin', icon: MapIcon },
   { href: '/perangkat', label: 'Perangkat', icon: Server },
