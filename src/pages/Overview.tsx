@@ -5,17 +5,16 @@ import { ChevronRight, Download, Search } from 'lucide-react'
 import { useDataStore } from '../dataStore'
 import { useLive } from '../live'
 import { useMetrics } from '../metrics/client'
-import type { Health, Range } from '../metrics/types'
+import type { Range } from '../metrics/types'
 import { devicePath, onLinkClick } from '../router'
 import Shell from '../shell/Shell'
 import { cx } from '../ui'
 import { AreaChart } from '../formwork/AreaChart'
-import { Card, Dot, Meter, Segmented, StatStrip, TONE_TEXT, linkCls, outlineBtn, smallBtn, solidBtn, type Stat, type Tone } from '../formwork/ui'
+import { Card, Dot, Meter, Segmented, StatStrip, type Stat } from '../formwork/ui'
+import { TONE_TEXT, linkCls, outlineBtn, smallBtn, solidBtn, type Tone } from '../formwork/styles'
 import MapPanel from './MapPanel'
+import { HEALTH } from '../metrics/health'
 
-export const HEALTH: Record<Health, { tone: Tone; label: string }> = {
-  online: { tone: 'success', label: 'Online' }, warning: { tone: 'warning', label: 'Peringatan' }, down: { tone: 'error', label: 'Down' }, unknown: { tone: 'neutral', label: 'Tidak dipantau' },
-}
 const RANGE_OPTS: { value: Range; label: string }[] = [{ value: '1h', label: '1 jam' }, { value: '24h', label: '24 jam' }, { value: '7d', label: '7 hari' }]
 const RANGE_SUB: Record<Range, string> = { '1h': 'Gbps per 5 menit, 1 jam terakhir', '24h': 'Gbps per 2 jam, 24 jam terakhir', '7d': 'Gbps puncak harian, 7 hari terakhir' }
 const sign = (v: number, unit = '') => `${v > 0 ? '+' : ''}${v}${unit}`

@@ -10,7 +10,8 @@ import { useMapStore } from '../store'
 import { useMetrics } from '../metrics/client'
 import { devicePath, navigate } from '../router'
 import { cx, dot } from '../ui'
-import { Card, Segmented, iconBtn } from '../formwork/ui'
+import { Card, Segmented } from '../formwork/ui'
+import { iconBtn } from '../formwork/styles'
 
 const Topology = lazy(() => import('../components/Topology'))
 
@@ -18,7 +19,7 @@ const ctl = 'flex size-8 cursor-pointer items-center justify-center text-(--colo
 const floatBox = 'rounded-ctl border border-(--color-border) bg-(--color-bg) shadow-sm'
 
 // URL peta penuh dari keadaan sekarang: gedung, lantai, perangkat terpilih, dan kamera terakhir
-export function twinHref() {
+function twinHref() {
   const s = useMapStore.getState()
   const q = new URLSearchParams()
   if (s.buildingId) { q.set('b', s.buildingId); q.set('floor', String(s.level)) }
