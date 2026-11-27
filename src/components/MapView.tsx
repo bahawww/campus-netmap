@@ -73,12 +73,13 @@ const HOME = { center: [110.43417, -7.05281] as [number, number], zoom: 17 } // 
 const ids = (a: string[]): FilterSpecification => ['in', ['get', 'id'], ['literal', a]]
 
 export default function MapView({
-  buildings, rooms, devices, links, doors, detailCta = 'none', onOpenDetail, initialCamera, onDeviceDetail, preview,
+  buildings, rooms, devices, links, doors, detailCta = 'none', onOpenDetail, initialCamera, onDeviceDetail, preview, padLeft = 0,
 }: {
   buildings: Building[]; rooms: Rooms; devices: Devices; links: Link[]; doors: Doors
   detailCta?: 'always' | 'desktop' | 'mobile' | 'none'; onOpenDetail?: () => void
   initialCamera?: { center: [number, number]; zoom?: number } // kamera awal dari URL (/digital-twin?lat=&lng=&z=)
   onDeviceDetail?: (id: string) => void // tautan "Buka detail perangkat" di popup
+  padLeft?: number // lebar panel melayang di kiri (px): pusat kamera digeser ke area peta yang terlihat
   preview?: boolean // panel peta di dashboard: kontrol kamera disediakan kartu pembungkus (useMap id "netmap")
 }) {
   const level = useMapStore((s) => s.level)
@@ -131,6 +132,7 @@ export default function MapView({
   // shortcut: jendela 1,5 dtk setelah mount, bukan penanda per-aksi; cukup karena penerapan URL terjadi sekali saat data siap.
   const camOnce = useRef(!!initialCamera)
   useEffect(() => { const t = setTimeout(() => { camOnce.current = false }, 1500); return () => clearTimeout(t) }, [])
+  useEffect(() => { mapRef.current?.easeTo({ padding: { left: padLeft, top: 0, right: 0, bottom: 0 }, duration: 0 }) }, [padLeft])
   useEffect(() => {
     if (first.current) { first.current = false; view.center = initialCamera?.center ?? building.center; return }
     if (camOnce.current) { camOnce.current = false; return }
@@ -540,7 +542,7 @@ export default function MapView({
     <Map
       ref={mapRef}
       id="netmap"
-      initialViewState={initialCamera ? { longitude: initialCamera.center[0], latitude: initialCamera.center[1], zoom: initialCamera.zoom ?? building.zoom } : overview ? { longitude: HOME.center[0], latitude: HOME.center[1], zoom: HOME.zoom } : { longitude: building.center[0], latitude: building.center[1], zoom: building.zoom }}
+      initialViewState={{ padding: { left: padLeft, top: 0, right: 0, bottom: 0 }, ...(initialCamera ? { longitude: initialCamera.center[0], latitude: initialCamera.center[1], zoom: initialCamera.zoom ?? building.zoom } : overview ? { longitude: HOME.center[0], latitude: HOME.center[1], zoom: HOME.zoom } : { longitude: building.center[0], latitude: building.center[1], zoom: building.zoom }) }}
       mapStyle={baseStyle}
       minZoom={MIN_ZOOM}
       maxBounds={MAX_BOUNDS}

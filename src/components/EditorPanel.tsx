@@ -20,7 +20,7 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
   const tabActive = !showInspector && !showData
 
   return (
-    <aside className="flex min-h-0 flex-1 flex-col border-r border-slate-200 bg-white text-slate-800 max-[700px]:border-r-0">
+    <aside className="flex min-h-0 flex-1 flex-col bg-white text-slate-800">
       <div className="flex-none border-b border-slate-200 px-3.5 pt-3 pb-2.5">
         <div className="mb-2.5 flex items-center gap-2">
           <span className="flex size-7 items-center justify-center rounded-lg bg-primary-600 text-white shadow-sm shadow-primary-600/30"><PencilRuler className="size-4" /></span>
@@ -30,7 +30,7 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
             {sync === 'online' ? 'Tersimpan' : sync === 'connecting' ? 'Menyambung' : 'Offline'}
           </span>
           {onCollapse && (
-            <button type="button" className={cx(btn('ghost', 'sm'), 'size-7 flex-none px-0 max-[700px]:hidden')} title="Sembunyikan sidebar (Ctrl+\)" aria-label="Sembunyikan sidebar" onClick={onCollapse}>
+            <button type="button" className={cx(btn('ghost', 'sm'), 'size-7 flex-none px-0 max-[700px]:hidden')} title="Sembunyikan panel (Ctrl+\)" aria-label="Sembunyikan panel" onClick={onCollapse}>
               <PanelLeftClose className="size-4" />
             </button>
           )}
