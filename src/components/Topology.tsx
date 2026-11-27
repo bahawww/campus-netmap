@@ -1,4 +1,5 @@
 import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import { Background, BaseEdge, EdgeLabelRenderer, Handle, MiniMap, Position, ReactFlow, ReactFlowProvider, useNodesInitialized, useReactFlow, type Edge, type EdgeProps, type Node, type NodeProps } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import type { Data } from '../dataStore'
@@ -11,6 +12,7 @@ import { NODE_W, NODE_H, layoutTopology, type Layout, type Ring, type Route, typ
 import { KIND_NAME, classifyTopology, patternHealth, type Health, type Pattern, type PatternKind } from '../topology/classify'
 import { useTheme } from '../theme'
 import { btn, check, cx, floating, input, seg, segBtn } from '../ui'
+import { floorName } from '../dataUtil'
 
 const ln = 'h-[3px] w-4.5 rounded-sm align-[3px]!'
 
@@ -167,7 +169,7 @@ function Canvas({ layout, devices, data, allLabels, showAp, query, ringHealth, h
   const dark = useTheme((s) => s.dark)
   const live = useLiveDevices()
   const hl = useAnalysis((s) => s.hl)
-  const { select, setView, selectedId } = useMapStore()
+  const { select, setView, selectedId } = useMapStore(useShallow((s) => ({ select: s.select, setView: s.setView, selectedId: s.selectedId })))
   const setHl = useAnalysis((s) => s.set)
   const setPathFrom = useAnalysis((s) => s.setPathFrom)
   const setPathTo = useAnalysis((s) => s.setPathTo)
@@ -184,7 +186,7 @@ function Canvas({ layout, devices, data, allLabels, showAp, query, ringHealth, h
   const onDone = useCallback(() => setReady(true), [])
   const { buildings } = data
   const bName = useCallback((id: string) => buildings.find((b) => b.id === id)?.name ?? id, [buildings])
-  const where = useCallback((p: DeviceProps) => { const b = buildings.find((x) => x.id === p.building); return `${b?.name ?? '?'} · ${b?.floors.find((f) => f.level === p.level)?.name.trim() ?? p.level + 1}` }, [buildings])
+  const where = useCallback((p: DeviceProps) => { const b = buildings.find((x) => x.id === p.building); return `${b?.name ?? '?'} · ${floorName(b, p.level)}` }, [buildings])
 
   const ids = useMemo(() => new Set(devices.map((p) => p.id)), [devices])
   const links = useMemo(() => data.links.filter((l) => ids.has(l.a) && ids.has(l.b)), [data.links, ids])

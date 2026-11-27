@@ -11,6 +11,7 @@ import { toast } from './ui/Toast'
 import { KIND_NAME, classifyTopology, patternHealth, type Health, type Pattern } from '../topology/classify'
 import type { DeviceProps, DeviceType } from '../types'
 import { cx } from '../ui'
+import { floorName } from '../dataUtil'
 
 // Dashboard monitoring (NMS), mengikuti desain Figma "Formwork Dashboard" (NetTwin / Desktop 1440 / Light).
 // Semua angka berasal dari /api/status (status terkini, kejadian) dan /api/nms (agregat per jam di SQLite).
@@ -157,7 +158,7 @@ export default function Monitoring({ data }: { data: Data }) {
   const devs = useMemo(() => devFc.features.map((f) => f.properties), [devFc])
   const stOf = (d: DeviceProps) => effStatus(d, live)
   const bName = (id: string) => data.buildings.find((b) => b.id === id)?.name ?? id
-  const where = (d: DeviceProps) => { const b = data.buildings.find((x) => x.id === d.building); return `${b?.name ?? '?'}, ${b?.floors.find((f) => f.level === d.level)?.name.trim() ?? d.level + 1}${d.room ? `, ${d.room}` : ''}` }
+  const where = (d: DeviceProps) => { const b = data.buildings.find((x) => x.id === d.building); return `${b?.name ?? '?'}, ${floorName(b, d.level)}${d.room ? `, ${d.room}` : ''}` }
   const open = (d: DeviceProps) => { select(d.id, d.level, d.building); setView('peta') }
 
   const g = useMemo(() => buildGraph(devFc, links), [devFc, links])
