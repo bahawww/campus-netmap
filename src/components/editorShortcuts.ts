@@ -46,7 +46,7 @@ export function useEditorShortcuts() {
       else if (mod && k === 'a') { e.preventDefault(); s.selectAll() }
       else if (mod && k === 'j') { e.preventDefault(); s.mergeRooms() }
       else if (e.key === 'Escape') { if (s.help) s.setHelp(false); else if (s.draft.length) s.cancelDraft(); else if (s.tool !== 'select') s.setTool('select'); else s.select([]) }
-      else if (e.key === 'Enter' && s.tool === 'poly') s.finishPoly()
+      else if (e.key === 'Enter' && (s.tool === 'poly' || s.tool === 'bpoly')) s.finishPoly()
       else if (e.key === 'Backspace' && s.draft.length) s.popDraft()
       else if ((e.key === 'Delete' || e.key === 'Backspace') && s.selectedIds.length) s.deleteSelected()
       else if (e.key.startsWith('Arrow') && s.selectedIds.length) {

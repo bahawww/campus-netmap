@@ -381,7 +381,7 @@ export default function MapView({
       const s = devicePt([lead[0] + raw[0] - g.start[0], lead[1] + raw[1] - g.start[1]], zoom)
       const dx = s.p[0] - lead[0], dy = s.p[1] - lead[1]
       setGuides(s.guides); setSnap(s.label, null)
-      ds.moveDevices(g.ids.map((id) => [id, [g.orig[id][0] + dx, g.orig[id][1] + dy]] as [string, Pt]))
+      if (!ds.moveDevices(g.ids.map((id) => [id, [g.orig[id][0] + dx, g.orig[id][1] + dy]] as [string, Pt]))) useEditor.setState({ notice: 'Perangkat tidak bisa keluar dari denah gedung' }) // semua atau tidak sama sekali
     })
     else if (g.kind === 'room') onFrame(() => {
       const b = bbox(g.ids.flatMap((i) => g.orig[i]))
@@ -416,10 +416,22 @@ export default function MapView({
       flushFrame()
       if (g.moved) { markDragEnd(); setGuides([]); setSnap('', null) }
     }
+    // Esc saat menyeret perangkat/ruangan = kembalikan ke posisi awal dan akhiri seretan
+    const esc = (e: KeyboardEvent) => {
+      const g = grab.current
+      if (e.key !== 'Escape' || !g?.moved || (g.kind !== 'dev' && g.kind !== 'room')) return
+      e.stopImmediatePropagation() // jangan ikut membatalkan pilihan
+      flushFrame()
+      const ds = useDataStore.getState()
+      if (g.kind === 'dev') ds.moveDevices(g.ids.map((id) => [id, g.orig[id]] as [string, Pt]))
+      else ds.setPts(g.ids.map((id) => [id, g.orig[id]] as [string, Pt[]]), (p) => [p[0] - g.last[0], p[1] - g.last[1]])
+      up()
+    }
     window.addEventListener('mouseup', up)
     window.addEventListener('touchend', up)
     window.addEventListener('touchcancel', up)
-    return () => { window.removeEventListener('mouseup', up); window.removeEventListener('touchend', up); window.removeEventListener('touchcancel', up) }
+    window.addEventListener('keydown', esc, true)
+    return () => { window.removeEventListener('mouseup', up); window.removeEventListener('touchend', up); window.removeEventListener('touchcancel', up); window.removeEventListener('keydown', esc, true) }
   }, [setGuides, setSnap])
 
   const lastPresence = useRef(0)

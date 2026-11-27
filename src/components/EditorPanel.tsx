@@ -11,7 +11,7 @@ import { linkMeta, linkScope } from '../links'
 import { joinOrder, stairIndex, stairInfo, stairSpec } from '../stairs'
 import { findIssues, type Issue } from '../checks'
 import { FLOOR_H } from '../links'
-import { center, distM, mPerDeg, open, pointInRing, resizeToM, sizeM, translate, type Pt } from '../geo'
+import { center, distM, pointInBuilding, mPerDeg, open, pointInRing, resizeToM, sizeM, translate, type Pt } from '../geo'
 import { btn, check, chk, cx, dot, err, grid2, h2, h3, hint, input, item, label as labelCls, list as listCls, row, section, seg, segBtn, select as selectCls, sub, summary, tools } from '../ui'
 import { ArrowLeft, Check, CircleAlert, Database, DoorOpen, FlipHorizontal2, FlipVertical2, Footprints, Layers, MoveHorizontal, PanelLeftClose, PencilRuler, RotateCcw, RotateCw, Router as RouterIcon, Search, Server, ShieldCheck, SlidersHorizontal, Square, SquareX, TriangleAlert, Waypoints, Wifi, X, type LucideIcon } from 'lucide-react'
 import { useEditorShortcuts } from './editorShortcuts'
@@ -19,6 +19,7 @@ import { DeviceInspector, DoorInspector, LinkInspector, NumField } from './inspe
 import { LINKS } from './editorConsts'
 import { webmcpFormProps, webmcpParamProps } from '../webmcp'
 import { toast } from './ui/Toast'
+import { csvCell } from '../report'
 
 const TOOLS: { id: Tool; label: string; hint: string }[] = [
   { id: 'select', label: 'Pilih', hint: 'Klik ruangan (Shift = tambah pilihan, Ctrl+A = semua). Shift+seret = kotak pilih. Seret titik bulat = bentuk, kotak biru = ukuran, lingkaran tengah = geser. Klik titik kecil di sisi = tambah titik; klik dua kali titik = hapus. Panah = geser 0,5 m (Shift 5 m).' },
@@ -27,12 +28,27 @@ const TOOLS: { id: Tool; label: string; hint: string }[] = [
 ]
 
 const ARRANGE: [Arrange, string, string][] = [['left', '⇤', 'Rata kiri'], ['cx', '↔', 'Tengah horizontal'], ['right', '⇥', 'Rata kanan'], ['top', '⤒', 'Rata atas'], ['cy', '↕', 'Tengah vertikal'], ['bottom', '⤓', 'Rata bawah'], ['distH', '⇹', 'Sebar horizontal (min 3)'], ['distV', '⥮', 'Sebar vertikal (min 3)']]
-const csv = (rows: (string | number)[][]) => rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n')
+const csv = (rows: (string | number)[][]) => rows.map((r) => r.map(csvCell).join(',')).join('\n') // csvCell: netralkan = + - @ (rumus Excel)
 const download = (name: string, text: string, type: string) => {
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob([text], { type }))
   a.download = name
   a.click()
+}
+
+// Tombol putar & balik untuk pilihan aktif (ruangan terpilih, atau denah gedung di mode gedung)
+function RotateFlip({ title }: { title?: string }) {
+  const ed = useEditorStable()
+  return (
+    <div className={tools} title={title}>
+      <button className={btn()} title="Putar −90° (Shift+R)" onClick={() => ed.rotate(-90)}><RotateCcw className="size-3.5" />90°</button>
+      <button className={btn()} title="Putar +90° (R)" onClick={() => ed.rotate(90)}><RotateCw className="size-3.5" />90°</button>
+      <button className={btn()} title="Putar −15° ( , )" onClick={() => ed.rotate(-15)}><RotateCcw className="size-3.5" />15°</button>
+      <button className={btn()} title="Putar +15° ( . )" onClick={() => ed.rotate(15)}><RotateCw className="size-3.5" />15°</button>
+      <button className={btn()} title="Balik horizontal" onClick={() => ed.flip('h')}><FlipHorizontal2 className="size-4" /></button>
+      <button className={btn()} title="Balik vertikal" onClick={() => ed.flip('v')}><FlipVertical2 className="size-4" /></button>
+    </div>
+  )
 }
 
 // Pemilih warna dengan tombol reset ke warna bawaan
@@ -328,6 +344,8 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
       ) : ed.mode === 'building' ? (
         <>
           {bsec}
+          <h3 className={h3}>Putar & balik</h3>
+          <RotateFlip title="Putar denah gedung (seluruh lantai ikut) mengelilingi titik tengah" />
           <p className={hint}>Mode gedung: seret titik bulat = bentuk, kotak biru = ukuran, lingkaran tengah = geser (seluruh lantai ikut). Klik gedung lain untuk memilihnya. Ukuran/bentuk tidak boleh lebih kecil dari isi gedung. Zoom jauh menampilkan gedung, zoom dekat menampilkan lantai.</p>
         </>
       ) : showInspector ? (
@@ -358,14 +376,7 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
           </>}
           {sel.length > 0 && <>
             <h3 className={h3}>Putar & balik</h3>
-            <div className={tools}>
-              <button className={btn()} title="Putar −90° (Shift+R)" onClick={() => ed.rotate(-90)}><RotateCcw className="size-3.5" />90°</button>
-              <button className={btn()} title="Putar +90° (R)" onClick={() => ed.rotate(90)}><RotateCw className="size-3.5" />90°</button>
-              <button className={btn()} title="Putar −15° ( , )" onClick={() => ed.rotate(-15)}><RotateCcw className="size-3.5" />15°</button>
-              <button className={btn()} title="Putar +15° ( . )" onClick={() => ed.rotate(15)}><RotateCw className="size-3.5" />15°</button>
-              <button className={btn()} title="Balik horizontal" onClick={() => ed.flip('h')}><FlipHorizontal2 className="size-4" /></button>
-              <button className={btn()} title="Balik vertikal" onClick={() => ed.flip('v')}><FlipVertical2 className="size-4" /></button>
-            </div>
+            <RotateFlip />
             <h3 className={h3}>Ubah semua ruangan terpilih</h3>
             <label className={chk}>Warna <ColorPick value={undefined} fallback={DEF.room} onChange={(c) => sel.forEach((r) => updateRoom(r.properties.id, { color: c }))} /></label>
             {plain.length > 0 && <div className={cx(seg, 'my-1 flex w-full')} role="group" aria-label="Jenis semua ruangan terpilih (tangga tidak ikut)">
@@ -394,6 +405,7 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
         return (
         <div>
           <h2 className={h2}>{kindLabel} terpilih <small className="ml-1 text-xs text-slate-400">· {floors.find((f) => f.level === rp.level)?.name ?? rp.level}{rp.locked ? ' · 🔒 terkunci' : ''}</small></h2>
+          <fieldset disabled={!!rp.locked} className="m-0 min-w-0 border-0 p-0" title={rp.locked ? 'Ruangan terkunci: buka kunci dulu (L)' : undefined}>
           <div className={row}><input className={input} value={rp.name} placeholder={isStair ? 'Nama (kosong = otomatis)' : 'Nama ruangan'} onChange={(e) => updateRoom(rp.id, { name: e.target.value })} />
             <ColorPick value={rp.color} fallback={rp.kind === 'corridor' ? DEF.corridor : DEF.room} onChange={(c) => updateRoom(rp.id, { color: c })} /></div>
           <div className={cx(seg, 'my-1 flex w-full')} role="group" aria-label="Jenis">
@@ -483,14 +495,7 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
           </div>
           <p className={hint}>Luas ±{(size.w * size.h).toFixed(1)} m². Enter = simpan, Esc = batal. Atau seret kotak biru di peta.</p>
           <h3 className={h3}>Putar & balik</h3>
-          <div className={tools} title="Putar mengelilingi titik tengah. Pintasan: R / Shift+R = ±90°, , / . = ±15°">
-            <button className={btn()} title="Putar −90° (Shift+R)" onClick={() => ed.rotate(-90)}><RotateCcw className="size-3.5" />90°</button>
-            <button className={btn()} title="Putar +90° (R)" onClick={() => ed.rotate(90)}><RotateCw className="size-3.5" />90°</button>
-            <button className={btn()} title="Putar −15° ( , )" onClick={() => ed.rotate(-15)}><RotateCcw className="size-3.5" />15°</button>
-            <button className={btn()} title="Putar +15° ( . )" onClick={() => ed.rotate(15)}><RotateCw className="size-3.5" />15°</button>
-            <button className={btn()} title="Balik horizontal" onClick={() => ed.flip('h')}><FlipHorizontal2 className="size-4" /></button>
-            <button className={btn()} title="Balik vertikal" onClick={() => ed.flip('v')}><FlipVertical2 className="size-4" /></button>
-          </div>
+          <RotateFlip title="Putar mengelilingi titik tengah. Pintasan: R / Shift+R = ±90°, , / . = ±15°" />
           <details className="group mt-2 text-xs">
             <summary className={summary}>Lanjutan: putar presisi & koordinat</summary>
             <div className={row} title="Putar sedikit demi sedikit">
@@ -502,6 +507,7 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
               <NumField label="Lintang (tengah)" value={c[1]} digits={7} step="0.00001" onCommit={(v) => setPts([[rp.id, translate(pts, 0, v - c[1])]])} />
             </div>
           </details>
+          </fieldset>
           <label className={chk}><input type="checkbox" className={check} checked={!!rp.locked} onChange={ed.toggleLock} /> Kunci (tidak bisa digeser/diubah/dihapus) · L</label>
           <button className={cx(btn('danger'), 'mt-2')} disabled={rp.locked} title={rp.locked ? 'Buka kunci dulu (L)' : isStair && !rp.flat && segs.length > 1 ? 'Delete · semua segmen tangga ini di semua lantai ikut terhapus (Ctrl+Z untuk batal)' : 'Delete'} onClick={ed.deleteSelected}>
             {isStair && !rp.flat && segs.length > 1 ? `Hapus tangga (${segs.length} segmen, semua lantai)` : `Hapus ${kindLabel.toLowerCase()}`}
@@ -615,17 +621,17 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
             const devName = String(fd.get('name') ?? '').trim() || `${devType.toUpperCase()}-Baru`
             const devIp = String(fd.get('ip') ?? '').trim()
             const devMac = String(fd.get('mac') ?? '').trim()
-            const pt = center(building.outline as Pt[])
+            const pt = pointInBuilding(building as { outline: Pt[]; holes?: Pt[][] })
+            if (!pt) return toast.error('Tidak ada titik kosong di dalam denah gedung. Tambah perangkat lewat toolbar di peta.')
             const [id] = useDataStore.getState().addDevices(building.id, level, [{
               pt,
               type: devType,
               name: devName,
               ...(devIp ? { ip: devIp } : {}),
             }])
-            if (id) {
-              if (devMac) useDataStore.getState().updateDevice(id, { mac: devMac })
-              select([id])
-            }
+            if (!id) return toast.error('Perangkat tidak ditambahkan: titik di luar denah gedung.')
+            if (devMac) useDataStore.getState().updateDevice(id, { mac: devMac })
+            select([id])
             e.currentTarget.reset()
             toast.success(`Perangkat "${devName}" ditambahkan.`)
           }}
@@ -663,7 +669,7 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
       <p className={cx(hint, 'mt-3')}>Alat gambar, perangkat, snap, grid, dan mode fokus ada di toolbar di atas peta. Tekan ? untuk daftar pintasan.</p>
       <h2 className={h2}>Opsi alat</h2>
       <div className={grid2}>
-        <label className={labelCls}>Lebar pintu baru (m) <input className={input} type="number" step="0.1" min="0.4" value={ed.doorWidth} onChange={(e) => ed.setDoorWidth(Number(e.target.value) || 0.9)} /></label>
+        <NumField label="Lebar pintu baru (m)" value={ed.doorWidth} step="0.1" min="0.4" onCommit={(v) => { if (v >= 0.4) ed.setDoorWidth(v) }} />
         <label className={labelCls}>Jenis kabel baru
           <select className={selectCls} value={ed.linkKind} onChange={(e) => ed.setLinkKind(e.target.value as LinkKind)}>
             {LINKS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
