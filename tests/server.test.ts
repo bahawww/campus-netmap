@@ -60,6 +60,18 @@ describe('server mandiri', () => {
     expect((await fetch(`${BASE}/healthz`)).status).toBe(200)
   })
 
+  it('logout menutup socket /collab yang sedang terbuka dan mencabut sesi', async () => {
+    const sid = (await login('ed', 'password123'))!
+    const c = connect(sid)
+    await c.synced
+    const closed = new Promise<void>((ok) => c.provider.on('connection-close', (e: { code?: number } | null) => { if (e?.code === 4401) ok() }))
+    const r = await fetch(`${BASE}/logout`, { method: 'POST', headers: { ...H, ...cookieOf(sid) }, redirect: 'manual' })
+    expect(r.status).toBe(303)
+    await Promise.race([closed, wait(3000).then(() => { throw new Error('socket tidak ditutup') })])
+    c.provider.destroy()
+    expect((await fetch(`${BASE}/api/status`, { headers: cookieOf(sid) })).status).toBe(401)
+  })
+
   it('POST dari origin lain ditolak', async () => {
     const r = await fetch(`${BASE}/api/versions`, { method: 'POST', headers: { origin: 'http://evil.example', ...cookieOf(admin) }, body: '{}' })
     expect(r.status).toBe(403)
@@ -107,6 +119,19 @@ describe('server mandiri', () => {
     expect(s.devices.rusak).toBeUndefined()
     expect(s.log.find((l) => l.x === 'palsu')?.u).toBe('Nama ed')
     expect(s.log.some((l) => l.u === 'server' && l.x.includes('menolak'))).toBe(true)
+  })
+
+  it('editor: hapus perangkat berkabel dan hapus log dikembalikan', async () => {
+    const c = connect(editor)
+    await c.synced
+    const l = [...c.doc.getMap<{ a: string }>('links').values()][0]
+    const logLen = c.doc.getArray('log').length
+    c.doc.transact(() => { c.doc.getMap('devices').delete(l.a); c.doc.getArray('log').delete(0, 1) })
+    await wait(500)
+    c.provider.destroy()
+    const s = await exportNow(admin)
+    expect(s.devices[l.a]).toBeDefined()
+    expect(s.log.length).toBeGreaterThanOrEqual(logLen)
   })
 
   it('viewer: perubahan tidak sampai ke server', async () => {

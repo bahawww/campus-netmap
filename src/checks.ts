@@ -14,10 +14,10 @@ export function findIssues(d: Data): Issue[] {
   const info = stairInfo(d.rooms.features)
   for (const f of d.rooms.features) {
     const p = f.properties
-    if (p.kind === 'stair' && !p.flat) {
+    if (p.kind === 'stair') {
       const it = info.get(p.id)
-      if (it?.dest === undefined) add('err', `Tangga "${p.name || 'tanpa nama'}" belum punya lantai tujuan`, f, [p.id], `st-${p.id}`)
-      else { const sp = stairSpec(p, f.geometry.coordinates[0], it.dest, it.viaLanding); if (sp?.warn) add('warn', `Tangga "${p.name || 'tanpa nama'}": ${sp.warn}`, f, [p.id], `sp-${p.id}`) }
+      if (it?.above === undefined && it?.below === undefined) add('err', `Tangga "${p.name || 'tanpa nama'}" hanya di satu lantai`, f, [p.id], `st-${p.id}`)
+      else { const sp = stairSpec(p, f.geometry.coordinates[0], it); if (sp?.warn) add('warn', `Tangga "${p.name || 'tanpa nama'}": ${sp.warn}`, f, [p.id], `sp-${p.id}`) }
     }
     if (p.kind === 'room' && !p.name.trim()) add('warn', 'Ruangan tanpa nama', f, [p.id], `nm-${p.id}`)
   }

@@ -8,7 +8,7 @@ import { useMapStore } from '../store'
 function hint(ed: ReturnType<typeof useEditor.getState>, nSel: number): string {
   const n = ed.draft.length
   switch (ed.tool) {
-    case 'stair': return n ? `Klik sudut seberang ${ed.stairKind === 'flat' ? 'bordes' : ed.stairKind === 'u' ? 'tangga U (dua lajur berdampingan + bordes di ujung jauh; tujuan beberapa lantai = menerus)' : ed.stairKind === 'landing' ? 'tangga + bordes (dibagi 3 di sisi terpanjang: tangga bawah, bordes, tangga atas)' : 'tangga (pasangannya di lantai tujuan dibuat otomatis)'} · ketik ukuran mis. 1.2x3 · Shift = persegi · Esc batal` : 'Klik sudut pertama · lantai tujuan, landai, dan jenis dipilih di toolbar · T lagi = ganti tangga/bordes'
+    case 'stair': return n ? `Klik sudut seberang ${ed.stairKind === 'u' ? 'tangga U (dua lajur + bordes di ujung jauh)' : ed.stairKind === 'landing' ? 'tangga + bordes di tengah' : 'tangga'} (salinan di lantai tujuan dan lantai antara dibuat otomatis) · ketik ukuran mis. 1.2x3 · Shift = persegi · Esc batal` : 'Klik sudut pertama (ujung bawah tangga) · bentuk, lantai tujuan, landai dipilih di toolbar · T lagi = ganti bentuk'
     case 'void': return n ? 'Klik sudut seberang void (bukaan tanpa lantai) · Esc batal' : 'Klik sudut pertama void (ruang kosong tanpa lantai)'
     case 'rect': case 'brect':
       return n ? 'Klik sudut seberang · ketik ukuran (mis. 5x3) lalu Enter · Shift = persegi · Esc batal' : `Klik sudut pertama ${ed.tool === 'brect' ? 'denah gedung' : 'ruangan'} · snap ke titik sudut/tengah/garis sejajar`
@@ -31,10 +31,11 @@ export default function Hud() {
   const sync = useSync((s) => s.status)
   const nSel = ed.selectedIds.length
   // Mode fokus: posisi kursor dalam meter dari pojok kiri-bawah gedung (titik nol penggaris), bukan lintang/bujur
-  const outline = useDataStore((s) => s.data?.buildings.find((b) => b.id === useMapStore.getState().buildingId)?.outline) as Pt[] | undefined
+  const buildingId = useMapStore((s) => s.buildingId)
+  const outline = useDataStore((s) => s.data?.buildings.find((b) => b.id === buildingId)?.outline) as Pt[] | undefined
   const local = ed.focus && p && outline?.length ? (() => { const b = bbox(outline), m = mPerDeg((b.minY + b.maxY) / 2); return [(p[0] - b.minX) * m.x, (p[1] - b.minY) * m.y] })() : null
   return (
-    <div className="pointer-events-none absolute right-3 bottom-7 left-3 z-3 flex flex-wrap items-center gap-x-3.5 gap-y-1.5 on-ink rounded-xl bg-ink/90 px-3.5 py-2 text-xs text-slate-100 shadow-lg backdrop-blur">
+    <div className="pointer-events-none absolute right-3 bottom-7 left-3 z-3 flex flex-wrap items-center gap-x-3.5 gap-y-1.5 on-ink rounded-xl bg-ink/90 px-3.5 py-2 text-xs text-slate-100 shadow-lg backdrop-blur max-[700px]:bottom-12">
       <span className="flex-[1_1_320px]">{hint(ed, nSel)}</span>
       {ed.numInput && <span className="rounded-md bg-primary-500 px-2 py-0.5 text-[13px] font-bold">⌨ {ed.numInput}</span>}
       {ed.snapLabel && <span className="font-semibold text-emerald-300">◇ {ed.snapLabel}</span>}

@@ -11,6 +11,9 @@ import { DeviceHistory } from './Insights'
 import PortGrid from './PortGrid'
 import StatusSwitch from './StatusSwitch'
 import { btn, cx, dot, hint, item, stDown, sub } from '../ui'
+import { StatusBadge } from './ui/StatusBadge'
+import { toast } from './ui/Toast'
+import { floorLabel as floorLabelOf, floorName } from '../dataUtil'
 
 const TYPE_LABEL: Record<DeviceType, string> = { router: 'Router', switch: 'Switch', ap: 'Access Point', server: 'Server' }
 
@@ -37,16 +40,24 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
   const copyTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => () => clearTimeout(copyTimer.current), [])
 
-  const copyText = (kind: 'ip' | 'mac' | 'qr', text: string) => {
-    void navigator.clipboard?.writeText(text)
+  // writeText hanya ada di konteks aman (https/localhost); di http biasa pakai textarea tersembunyi + execCommand
+  const writeClip = async (text: string) => {
+    try { await navigator.clipboard.writeText(text); return true } catch { /* coba cadangan */ }
+    const ta = document.createElement('textarea')
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0'
+    document.body.appendChild(ta); ta.select()
+    try { return document.execCommand('copy') } catch { return false } finally { ta.remove() }
+  }
+  const copyText = async (kind: 'ip' | 'mac' | 'qr', text: string) => {
+    if (!(await writeClip(text))) { toast.error('Gagal menyalin ke clipboard.'); return }
     setCopied(kind)
+    toast.success(`${kind.toUpperCase()} disalin ke clipboard.`)
     clearTimeout(copyTimer.current)
     copyTimer.current = setTimeout(() => setCopied((cur) => (cur === kind ? null : cur)), 1500)
   }
 
   const building = data.buildings.find((b) => b.id === device.building)
-  const floor = building?.floors.find((f) => f.level === device.level)
-  const locationText = `${building?.name ?? device.building} · ${floor?.name.trim() ?? device.level}${device.room ? ` · ${device.room}` : ''}`
+  const locationText = `${building?.name ?? device.building} · ${floorName(building, device.level)}${device.room ? ` · ${device.room}` : ''}`
 
   const st = effStatus(device, live)
   const liveEntry = device.sim ? undefined : live[device.id]
@@ -54,10 +65,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
 
   const devMap = useMemo(() => new Map(data.devices.features.map((f) => [f.properties.id, f])), [data.devices])
   const devFeature = devMap.get(device.id)
-  const floorLabel = (p: { building: string; level: number }) => {
-    const b = data.buildings.find((x) => x.id === p.building)
-    return `${data.buildings.length > 1 ? `${b?.name} · ` : ''}${b?.floors.find((f) => f.level === p.level)?.name.trim() ?? p.level}`
-  }
+  const floorLabel = (p: { building: string; level: number }) => floorLabelOf(data.buildings, p, true)
 
   const neighbors = useMemo(() => {
     return data.links.flatMap((l) => {
@@ -123,7 +131,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
               <h2 className="min-w-0 truncate text-sm font-semibold text-slate-900">{device.name}</h2>
-              <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-600">
+              <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-600">
                 {TYPE_LABEL[device.type]}
               </span>
             </div>
@@ -132,15 +140,13 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
         </div>
 
         <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs tabular-nums">
-          <span className={cx('inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold', st === 'up' ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800')}>
-            {st === 'up' ? '▲ UP' : '▼ DOWN'}
-          </span>
+          {st === 'none' ? <span className="text-slate-500">Tidak dipantau</span> : <StatusBadge status={st} />}
           <span className="text-slate-600">
             {device.sim
               ? '(simulasi)'
               : liveEntry
                 ? `${liveEntry.status === 'up' && liveEntry.rtt !== undefined ? `${liveEntry.rtt} ms · ` : ''}sejak ${fmtAgo(liveEntry.since)}`
-                : 'status manual'}
+                : 'belum ada hasil ping'}
           </span>
         </div>
 
@@ -161,8 +167,8 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
             <dd className="flex min-w-0 items-center gap-1">
               <code className="truncate font-mono text-slate-800">{device.ip || '–'}</code>
               {device.ip && (
-                <button type="button" className="cursor-pointer rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700" title="Salin IP" aria-label="Salin IP" onClick={() => copyText('ip', device.ip)}>
-                  {copied === 'ip' ? <Check className="size-3 text-emerald-600" /> : <Copy className="size-3" />}
+                <button type="button" className="inline-flex size-7 cursor-pointer items-center justify-center rounded text-slate-500 hover:bg-slate-100 hover:text-slate-700 pointer-coarse:size-11" title="Salin IP" aria-label="Salin IP" onClick={() => copyText('ip', device.ip)}>
+                  {copied === 'ip' ? <Check className="size-3.5 text-emerald-600" /> : <Copy className="size-3.5" />}
                 </button>
               )}
             </dd>
@@ -172,8 +178,8 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
               <dt className="text-slate-400">MAC</dt>
               <dd className="flex min-w-0 items-center gap-1">
                 <code className="truncate font-mono text-slate-800">{device.mac}</code>
-                <button type="button" className="cursor-pointer rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700" title="Salin MAC" aria-label="Salin MAC" onClick={() => copyText('mac', device.mac!)}>
-                  {copied === 'mac' ? <Check className="size-3 text-emerald-600" /> : <Copy className="size-3" />}
+                <button type="button" className="inline-flex size-7 cursor-pointer items-center justify-center rounded text-slate-500 hover:bg-slate-100 hover:text-slate-700 pointer-coarse:size-11" title="Salin MAC" aria-label="Salin MAC" onClick={() => copyText('mac', device.mac!)}>
+                  {copied === 'mac' ? <Check className="size-3.5 text-emerald-600" /> : <Copy className="size-3.5" />}
                 </button>
               </dd>
             </div>

@@ -45,16 +45,18 @@ function compact() {
 }
 
 // Muat dokumen dari database (sekali per proses). Database kosong: isi dari seedDir.
-export function bindDoc(seedDir: string, log: (s: string) => void = console.log) {
+// readOnly: hanya memuat (tanpa seed, tanpa compact, tanpa menulis) — aman dipakai saat server lain masih jalan (cli export).
+export function bindDoc(seedDir: string, log: (s: string) => void = console.log, readOnly = false) {
   const g = globalThis as { netmapBound?: boolean }
   if (g.netmapBound) return
   g.netmapBound = true
   const stored = (db.prepare('SELECT data FROM ydoc_updates ORDER BY id').all() as { data: Uint8Array }[]).map((r) => r.data)
   if (stored.length) Y.applyUpdate(doc, Y.mergeUpdates(stored), SERVER)
-  else {
+  else if (!readOnly) {
     const seed = readSeed(seedDir)
     if (seed) { replaceAll(seed); log(`netmap: database kosong, diisi dari ${seedDir} (${JSON.stringify(counts(seed))})`) }
   }
+  if (readOnly) return
   compact()
   const ins = db.prepare('INSERT INTO ydoc_updates (data) VALUES (?)')
   doc.on('update', (u: Uint8Array) => { ins.run(u); if (++rows >= COMPACT_AT) compact() })

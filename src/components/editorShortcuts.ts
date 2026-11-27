@@ -7,7 +7,7 @@ import type { DeviceType } from '../types'
 export function useEditorShortcuts() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return
       const s = useEditor.getState()
       const mod = e.ctrlKey || e.metaKey
       const k = e.key.toLowerCase()
@@ -28,7 +28,7 @@ export function useEditorShortcuts() {
         if (k === 'm') { s.setTool('ruler'); return }
         if (!bm && k === 'd') { s.setTool('door'); return }
         if (!bm && k === 'o') { s.setTool('void'); return }
-        if (!bm && k === 't') { if (s.tool === 'stair') s.setStairKind(s.stairKind === 'tangga' ? 'landing' : s.stairKind === 'landing' ? 'u' : s.stairKind === 'u' ? 'flat' : 'tangga'); else s.setTool('stair'); return } // T lagi = ganti bentuk
+        if (!bm && k === 't') { if (s.tool === 'stair') s.setStairKind(s.stairKind === 'straight' ? 'landing' : s.stairKind === 'landing' ? 'u' : 'straight'); else s.setTool('stair'); return } // T lagi = ganti bentuk
         if (k === 'x') { s.toggleFocus(); return }
         if (k === 'f') { s.requestFit(); return }
         if (k === 'l') { s.toggleLock(); return }
@@ -45,8 +45,10 @@ export function useEditorShortcuts() {
       else if (mod && k === 'd') { e.preventDefault(); s.duplicate() }
       else if (mod && k === 'a') { e.preventDefault(); s.selectAll() }
       else if (mod && k === 'j') { e.preventDefault(); s.mergeRooms() }
-      else if (e.key === 'Escape') { if (s.draft.length) s.cancelDraft(); else if (s.tool !== 'select') s.setTool('select'); else s.select([]) }
-      else if (e.key === 'Enter' && s.tool === 'poly') s.finishPoly()
+      // Tab hanya diambil alih saat fokus di peta/halaman; di panel tetap pindah fokus seperti biasa
+      else if (e.key === 'Tab' && !mod && !bm && (e.target === document.body || (e.target instanceof HTMLElement && e.target.classList.contains('maplibregl-canvas')))) { e.preventDefault(); s.selectNext(e.shiftKey ? -1 : 1) }
+      else if (e.key === 'Escape') { if (s.help) s.setHelp(false); else if (s.draft.length) s.cancelDraft(); else if (s.tool !== 'select') s.setTool('select'); else s.select([]) }
+      else if (e.key === 'Enter' && (s.tool === 'poly' || s.tool === 'bpoly')) s.finishPoly()
       else if (e.key === 'Backspace' && s.draft.length) s.popDraft()
       else if ((e.key === 'Delete' || e.key === 'Backspace') && s.selectedIds.length) s.deleteSelected()
       else if (e.key.startsWith('Arrow') && s.selectedIds.length) {

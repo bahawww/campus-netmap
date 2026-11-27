@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useDataStore } from '../dataStore'
+import { confirmDialog } from './ui/ConfirmDialog'
 import { fitPlan, uploadPlan, usePlan } from '../plan'
 import type { Pt } from '../geo'
 import type { Building, FloorPlan } from '../types'
@@ -72,7 +73,7 @@ export default function PlanPanel({ building, level }: { building: Building; lev
         </div>
         <div className={tools}>
           {fileBtn('Ganti gambar…')}
-          <button className={btn('danger')} onClick={() => { if (confirm(`Hapus denah latar ${floor?.name ?? ''}? Ruangan yang sudah digambar tidak terhapus.`)) updateFloor(building.id, level, { plan: undefined }) }}>Hapus denah</button>
+          <button className={btn('danger')} onClick={async () => { if (await confirmDialog({ title: `Hapus denah latar ${floor?.name ?? ''}?`, body: 'Ruangan yang sudah digambar tidak terhapus.', danger: true, confirmText: 'Hapus' })) updateFloor(building.id, level, { plan: undefined }) }}>Hapus denah</button>
         </div>
       </>}
       <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = '' }} />

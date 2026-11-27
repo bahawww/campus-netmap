@@ -157,6 +157,7 @@ export default function EditorLayer() {
   const rotator = (
     <Marker longitude={c[0]} latitude={b.maxY} offset={[0, -34]} draggable onClick={stop}
       onDrag={(e) => { const q: Pt = [e.lngLat.lng, e.lngLat.lat], sh = mods.shift; onFrame(() => rotate(q, sh)) }}
+      onDragStart={() => { rot = null }}
       onDragEnd={() => { flushFrame(); rot = null; markDragEnd() }}>
       <div className={handle.rotate} title="Seret: putar bebas (tahan Shift: kelipatan 15°)" />
     </Marker>
