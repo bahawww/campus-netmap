@@ -72,4 +72,38 @@ describe('editor store', () => {
     expect(x('r2')).toBeGreaterThan(x2)
     expect(useEditor.getState().notice).toMatch(/terkunci dilewati/)
   })
+
+  it('tempel ke lantai lain: posisi asal, IP baru, ruangan ikut', () => {
+    seed()
+    useDataStore.getState().updateBuilding('b1', { floors: [{ level: 0, name: 'L1' }, { level: 1, name: 'L2' }] })
+    useMapStore.setState({ buildingId: 'b1', level: 0 })
+    const [d3] = useDataStore.getState().addDevices('b1', 0, [{ type: 'ap', pt: [0.0002, 0.0002] }])
+    useEditor.setState({ editing: true, mode: 'rooms', selectedIds: ['r2', 'd1', d3] })
+    useEditor.getState().copy()
+    useMapStore.setState({ level: 1 })
+    useEditor.getState().paste()
+    const ids = useEditor.getState().selectedIds
+    const r = D().rooms.features.find((f) => ids.includes(f.properties.id))!
+    const d = D().devices.features.find((f) => ids.includes(f.properties.id) && f.properties.type === 'switch')!
+    expect(r.properties.level).toBe(1)
+    expect(r.geometry.coordinates).toEqual(room('r2').geometry.coordinates)
+    expect(d.geometry.coordinates).toEqual([0.0018, 0.0018])
+    expect(d.properties.ip).not.toBe('10.0.0.1')
+    const ap = D().devices.features.find((f) => ids.includes(f.properties.id) && f.properties.type === 'ap')!
+    expect(ap.properties.room).toBe(r.properties.name) // room = nama ruangan, dihitung ulang dari posisi
+    // tempel kedua di lantai yang sama baru bergeser
+    useEditor.getState().paste()
+    const r2 = D().rooms.features.find((f) => useEditor.getState().selectedIds.includes(f.properties.id))!
+    expect(r2.geometry.coordinates).not.toEqual(room('r2').geometry.coordinates)
+  })
+
+  it('selectNext memutar pilihan di lantai ini', () => {
+    seed()
+    useMapStore.setState({ buildingId: 'b1', level: 0 })
+    useEditor.setState({ selectedIds: [] })
+    const next = (d: 1 | -1) => { useEditor.getState().selectNext(d); return useEditor.getState().selectedIds }
+    expect(next(1)).toEqual(['r1'])
+    expect(next(-1)).toEqual(['d2'])
+    expect(next(1)).toEqual(['r1'])
+  })
 })
