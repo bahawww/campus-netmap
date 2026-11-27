@@ -1,13 +1,4 @@
-// Declarative WebMCP helpers with graceful feature detection.
-// Safe no-op in browsers without WebMCP support.
-
-export function isWebMCPSupported(): boolean {
-  if (typeof window === 'undefined') return false
-  return (
-    (typeof navigator !== 'undefined' && 'modelContext' in navigator) ||
-    (typeof document !== 'undefined' && 'modelContext' in document)
-  )
-}
+// Declarative WebMCP helpers: cuma atribut HTML, jadi aman (tidak berefek) di browser tanpa WebMCP.
 
 export interface WebMCPFormOptions {
   name: string

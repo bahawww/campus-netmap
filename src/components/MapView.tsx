@@ -22,6 +22,7 @@ import { linkMeta } from '../links'
 import { landingLevels, stairInfo, stairSpec } from '../stairs'
 import { planCorners, planUrl, usePlan } from '../plan'
 import { cx, dot, mapBtn, stDown, stUp } from '../ui'
+import { floorLabel } from '../dataUtil'
 
 // Cadangan kalau style vektor gagal dimuat: raster OSM tipis
 const makeFallbackStyle = (dark: boolean): StyleSpecification => ({
@@ -169,7 +170,7 @@ export default function MapView({
   const { linksData, risersData } = useMemo(() => {
     const all: Record<string, (typeof devices.features)[number]> = Object.fromEntries(devices.features.map((f) => [f.properties.id, f]))
     const vis = new Set(visibleDevices.features.map((f) => f.properties.id))
-    const floorName = (d: (typeof devices.features)[number]) => { const b = buildings.find((x) => x.id === d.properties.building); return `${buildings.length > 1 ? `${b?.name} · ` : ''}${b?.floors.find((x) => x.level === d.properties.level)?.name.trim() ?? d.properties.level}` }
+    const floorName = (d: (typeof devices.features)[number]) => floorLabel(buildings, d.properties, true)
     const lines: GeoJSON.Feature[] = [], risers: GeoJSON.Feature[] = []
     for (const l of links) {
       const a = all[l.a], b = all[l.b]

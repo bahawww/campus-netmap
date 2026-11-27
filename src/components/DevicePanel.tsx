@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import { Activity, Building2, LogOut, PanelLeftClose, PencilRuler, Search, SlidersHorizontal, Users, X } from 'lucide-react'
 import type { Data } from '../dataStore'
 import { canEdit, me, useMe } from '../collab'
@@ -13,6 +14,7 @@ import type { Building, DeviceProps, DeviceType, Devices, RoomProps } from '../t
 import { webmcpFormProps, webmcpParamProps } from '../webmcp'
 import { EmptyState } from './ui/EmptyState'
 import { StatusBadge } from './ui/StatusBadge'
+import { floorLabel, floorName as floorNameOf } from '../dataUtil'
 
 const LABEL: Record<DeviceType, string> = { router: 'Router', switch: 'Switch', ap: 'Access Point', server: 'Server' }
 const TYPES = Object.keys(LABEL) as DeviceType[]
@@ -52,6 +54,21 @@ interface DevicePanelProps {
   onPreloadEditor?: () => void
 }
 
+// Baris perangkat di daftar pencarian, daftar lantai, dan ringkasan "down". id/kbdActive hanya dipakai hasil pencarian (navigasi keyboard).
+function DeviceRow({ d, id, selected, kbdActive, down, name, line2, extra, onSelect }: { d: DeviceProps; id?: string; selected: boolean; kbdActive?: boolean; down: boolean; name: ReactNode; line2: ReactNode; extra?: ReactNode; onSelect: () => void }) {
+  return (
+    <button id={id} type="button" className={cx(item(selected), 'block w-full text-left', kbdActive && 'bg-primary-50/70 ring-1 ring-primary-400')} onClick={onSelect}>
+      <span className="flex items-center gap-2 font-medium">
+        <span className={dot(d.type)} />
+        <span className="min-w-0 flex-1 truncate">{name}</span>
+        {down && <StatusBadge status="down" compact />}
+      </span>
+      <small className={cx(sub, 'ml-4.5 truncate font-mono')}>{line2}</small>
+      {extra}
+    </button>
+  )
+}
+
 export default function DevicePanel({ buildings, devices, data, onCollapse, onEnterEdit, onEditDevice, onPreloadEditor }: DevicePanelProps) {
   const live = useLiveDevices()
   const ok = useLive((s) => s.ok)
@@ -62,12 +79,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
   const setHl = useAnalysis((s) => s.set)
   const role = useMe((s) => s.role)
   const myName = useMe((s) => s.name)
-  const {
-    view, setView, sideTab, setSideTab, inspecting, searchFocusTick,
-    level, buildingId, types, statusFilter, setStatusFilter, toggleDownOnly, query, selectedId,
-    toggleType, setQuery, select, setBuilding, setLevel,
-    showCoverage, wallDb, setCoverage,
-  } = useMapStore()
+  const { view, setView, sideTab, setSideTab, inspecting, searchFocusTick, level, buildingId, types, statusFilter, setStatusFilter, toggleDownOnly, query, selectedId, toggleType, setQuery, select, setBuilding, setLevel, showCoverage, wallDb, setCoverage } = useMapStore(useShallow((s) => ({ view: s.view, setView: s.setView, sideTab: s.sideTab, setSideTab: s.setSideTab, inspecting: s.inspecting, searchFocusTick: s.searchFocusTick, level: s.level, buildingId: s.buildingId, types: s.types, statusFilter: s.statusFilter, setStatusFilter: s.setStatusFilter, toggleDownOnly: s.toggleDownOnly, query: s.query, selectedId: s.selectedId, toggleType: s.toggleType, setQuery: s.setQuery, select: s.select, setBuilding: s.setBuilding, setLevel: s.setLevel, showCoverage: s.showCoverage, wallDb: s.wallDb, setCoverage: s.setCoverage })))
 
   const searchRef = useRef<HTMLInputElement>(null)
   const [activeIdx, setActiveIdx] = useState(0)
@@ -130,10 +142,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
     return base.filter((d) => types[d.type] && (statusFilter === 'all' || effStatus(d, live) === 'down'))
   }, [q, searchMatchedAll, floorDevicesAll, types, statusFilter, live])
 
-  const floorName = (d: { building: string; level: number }) => {
-    const b = buildings.find((x) => x.id === d.building)
-    return `${buildings.length > 1 ? `${b?.name} · ` : ''}${b?.floors.find((f) => f.level === d.level)?.name.trim() ?? d.level}`
-  }
+  const floorName = (d: { building: string; level: number }) => floorLabel(buildings, d, true)
 
   const floorDown = useMemo(() => {
     const set = new Set<number>()
@@ -171,7 +180,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
   }
 
   const orderedFloors = useMemo(() => [...building.floors].sort((a, b) => a.level - b.level), [building.floors])
-  const activeFloorLabel = building.floors.find((f) => f.level === level)?.name.trim() ?? String(level)
+  const activeFloorLabel = floorNameOf(building, level)
 
   const liveDotCls = !ok || downCount > 0 ? 'bg-red-500' : enabled && stale ? 'bg-amber-500' : enabled ? 'bg-emerald-500' : 'bg-slate-400'
   const liveDotTitle = !ok
@@ -445,25 +454,22 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                               const extra = extraMatch(d, q)
                               const kbdActive = i === clampedIdx
                               return (
-                                <button
+                                <DeviceRow
                                   key={d.id}
+                                  d={d}
                                   id={`search-hit-${i}`}
-                                  type="button"
-                                  className={cx(item(d.id === selectedId), 'block w-full text-left', kbdActive && 'bg-primary-50/70 ring-1 ring-primary-400')}
-                                  onClick={() => select(d.id, d.level, d.building)}
-                                >
-                                  <span className="flex items-center gap-2 font-medium">
-                                    <span className={dot(d.type)} />
-                                    <span className="min-w-0 flex-1 truncate">{highlightText(d.name, q)}</span>
-                                    {isDown(d) && <StatusBadge status="down" compact />}
-                                  </span>
-                                  <small className={cx(sub, 'ml-4.5 truncate font-mono')}>{d.ip ? highlightText(d.ip, q) : '–'} · {floorName(d)}</small>
-                                  {extra && (
+                                  selected={d.id === selectedId}
+                                  kbdActive={kbdActive}
+                                  down={isDown(d)}
+                                  name={highlightText(d.name, q)}
+                                  line2={<>{d.ip ? highlightText(d.ip, q) : '–'} · {floorName(d)}</>}
+                                  extra={extra && (
                                     <small className={cx(sub, 'ml-4.5 truncate text-slate-600')}>
                                       {extra.field}: {highlightText(extra.value, q)}
                                     </small>
                                   )}
-                                </button>
+                                  onSelect={() => select(d.id, d.level, d.building)}
+                                />
                               )
                             })}
                           </div>
@@ -572,14 +578,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                           ) : (
                             <div className="space-y-0.5">
                               {overviewDownList.map((d) => (
-                                <button key={d.id} type="button" className={cx(item(d.id === selectedId), 'block w-full text-left')} onClick={() => select(d.id, d.level, d.building)}>
-                                  <span className="flex items-center gap-2 font-medium">
-                                    <span className={dot(d.type)} />
-                                    <span className="min-w-0 flex-1 truncate">{d.name}</span>
-                                    <StatusBadge status="down" compact />
-                                  </span>
-                                  <small className={cx(sub, 'ml-4.5 truncate font-mono')}>{d.ip || '–'} · {floorName(d)}</small>
-                                </button>
+                                <DeviceRow key={d.id} d={d} selected={d.id === selectedId} down name={d.name} line2={<>{d.ip || '–'} · {floorName(d)}</>} onSelect={() => select(d.id, d.level, d.building)} />
                               ))}
                             </div>
                           )}
@@ -648,14 +647,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                       ) : (
                         <div className="space-y-0.5">
                           {(showAll ? list : list.slice(0, 100)).map((d) => (
-                            <button key={d.id} type="button" className={cx(item(d.id === selectedId), 'block w-full text-left')} onClick={() => select(d.id, d.level, d.building)}>
-                              <span className="flex items-center gap-2 font-medium">
-                                <span className={dot(d.type)} />
-                                <span className="min-w-0 flex-1 truncate">{d.name}</span>
-                                {isDown(d) && <StatusBadge status="down" compact />}
-                              </span>
-                              <small className={cx(sub, 'ml-4.5 truncate font-mono')}>{d.ip || '–'}{d.room ? ` · ${d.room}` : ''}</small>
-                            </button>
+                            <DeviceRow key={d.id} d={d} selected={d.id === selectedId} down={isDown(d)} name={d.name} line2={<>{d.ip || '–'}{d.room ? ` · ${d.room}` : ''}</>} onSelect={() => select(d.id, d.level, d.building)} />
                           ))}
                           {!showAll && list.length > 100 && (
                             <button type="button" className={cx(btn('default', 'sm'), 'mt-2 w-full')} onClick={() => setShowAll(true)}>

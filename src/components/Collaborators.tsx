@@ -6,7 +6,8 @@ import { textOn } from '../ui'
 // Kursor orang lain yang sedang mengedit gedung + lantai yang sama
 export default function Collaborators() {
   const peers = usePeers((s) => s.peers)
-  const { buildingId, level } = useMapStore()
+  const buildingId = useMapStore((s) => s.buildingId)
+  const level = useMapStore((s) => s.level)
   return (
     <>
       {peers.filter((p) => p.cursor && p.bid === buildingId && p.level === level).map((p) => (

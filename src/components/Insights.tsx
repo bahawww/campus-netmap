@@ -9,6 +9,7 @@ import { useMapStore } from '../store'
 import { btn, check, chip, chk, cx, hint, label, range, select as selectCls, stDown, stUp, sub } from '../ui'
 import { DeviceHistorySkeleton } from './ui/Skeleton'
 import { StatusBadge } from './ui/StatusBadge'
+import { floorLabel } from '../dataUtil'
 
 const secHead = 'mb-2 flex items-center justify-between gap-2 text-[11px] font-medium text-slate-500'
 
@@ -78,8 +79,7 @@ export function LiveTab({ data }: { data: Data }) {
       if (!x || !y) return []
       const m = linkMeta(l, x, y)
       if (m.scope === 'floor') return []
-      const bn = (f: typeof x) => buildings.find((q) => q.id === f.properties.building)
-      const fl = (f: typeof x) => `${bn(f)?.name} · ${bn(f)?.floors.find((q) => q.level === f.properties.level)?.name.trim() ?? f.properties.level}`
+      const fl = (f: typeof x) => floorLabel(buildings, f.properties)
       const downDevs = [x, y].filter((f) => effStatus(f.properties, live) === 'down').map((f) => f.properties.name)
       return [{ l, m, x, y, down: downDevs, where: `${fl(x)} ↔ ${fl(y)}` }]
     }).sort((p, q) => Number(q.m.scope === 'backbone') - Number(p.m.scope === 'backbone') || q.down.length - p.down.length)

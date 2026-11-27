@@ -14,6 +14,7 @@ import { toast } from './ui/Toast'
 
 import type { Doors, Devices, Link } from '../types'
 import type { Data } from '../dataStore'
+import { floorLabel } from '../dataUtil'
 
 // Panel properti objek terpilih di editor: kabel, pintu, perangkat. Ruangan/tangga ada di EditorPanel.
 // Isian angka: disimpan saat Enter atau keluar dari kotak, Esc = kembalikan
@@ -49,12 +50,12 @@ function helpers(data: Data) {
     devName: (id: string) => devF(id)?.properties.name ?? id,
     lenOf: (l: Link) => { const a = devF(l.a), b = devF(l.b); return a && b ? linkMeta(l, a, b).meters : 0 },
     scopeOf: (l: Link) => { const a = devF(l.a), b = devF(l.b); return a && b ? linkScope(a, b) : 'floor' },
-    floorLabel: (f: { properties: { building: string; level: number } }) => { const b = data.buildings.find((x) => x.id === f.properties.building); return `${b?.name} · ${b?.floors.find((x) => x.level === f.properties.level)?.name.trim() ?? f.properties.level}` },
+    floorLabel: (f: { properties: { building: string; level: number } }) => floorLabel(data.buildings, f.properties),
   }
 }
 
 export function LinkInspector({ link }: { link: Link }) {
-  const { data, updateLink, routeLinks, straightenLink } = useDataStore()
+  const data = useDataStore((s) => s.data), updateLink = useDataStore((s) => s.updateLink), routeLinks = useDataStore((s) => s.routeLinks), straightenLink = useDataStore((s) => s.straightenLink)
   const ed = useEditorStable()
   if (!data) return null
   const { devF, devName, lenOf, scopeOf, floorLabel } = helpers(data)
@@ -86,7 +87,7 @@ export function LinkInspector({ link }: { link: Link }) {
 }
 
 export function DoorInspector({ door }: { door: Doors['features'][number] }) {
-  const { setDoorWidth, updateDoor } = useDataStore()
+  const setDoorWidth = useDataStore((s) => s.setDoorWidth), updateDoor = useDataStore((s) => s.updateDoor)
   const ed = useEditorStable()
   return (
     <div>
@@ -106,7 +107,7 @@ export function DoorInspector({ door }: { door: Doors['features'][number] }) {
 }
 
 export function DeviceInspector({ dev }: { dev: Devices['features'][number] }) {
-  const { data, updateDevice, addLink } = useDataStore()
+  const data = useDataStore((s) => s.data), updateDevice = useDataStore((s) => s.updateDevice), addLink = useDataStore((s) => s.addLink)
   const ed = useEditorStable()
   const { select } = ed
   if (!data) return null

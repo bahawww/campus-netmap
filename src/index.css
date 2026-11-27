@@ -63,19 +63,7 @@
 @layer base {
   :root {
     color-scheme: light;
-    --space-1: 0.25rem;
-    --space-2: 0.5rem;
-    --space-3: 0.75rem;
-    --space-4: 1rem;
-    --space-6: 1.5rem;
-    --space-8: 2rem;
-    --radius-sm: 0.375rem;
     --radius-md: 0.625rem;
-    --radius-lg: 0.875rem;
-    --radius-full: 9999px;
-    --surface-canvas: #f8fafc;
-    --surface-panel: #ffffff;
-    --surface-elevated: #ffffff;
     --status-up-bg: #ecfdf5;
     --status-up-fg: #046c4e;
     --status-up-border: #a7f3d0;
@@ -206,9 +194,6 @@
     --shadow-sm: 0 1px 2px 0 oklch(0 0 0 / 0.4), 0 0 0 1px oklch(1 0 0 / 0.09);
     --shadow-md: 0 4px 12px -2px oklch(0 0 0 / 0.5), 0 0 0 1px oklch(1 0 0 / 0.18);
     --shadow-lg: 0 10px 24px -6px oklch(0 0 0 / 0.6), 0 0 0 1px oklch(1 0 0 / 0.2);
-    --surface-canvas: #090a0d;
-    --surface-panel: #111316;
-    --surface-elevated: #1c1e22;
     --status-up-bg: oklch(0.27 0.052 155);
     --status-up-fg: #6ee7b7;
     --status-up-border: oklch(0.4 0.09 155);

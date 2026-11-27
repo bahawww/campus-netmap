@@ -13,6 +13,7 @@ import StatusSwitch from './StatusSwitch'
 import { btn, cx, dot, hint, item, stDown, sub } from '../ui'
 import { StatusBadge } from './ui/StatusBadge'
 import { toast } from './ui/Toast'
+import { floorLabel as floorLabelOf, floorName } from '../dataUtil'
 
 const TYPE_LABEL: Record<DeviceType, string> = { router: 'Router', switch: 'Switch', ap: 'Access Point', server: 'Server' }
 
@@ -56,8 +57,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
   }
 
   const building = data.buildings.find((b) => b.id === device.building)
-  const floor = building?.floors.find((f) => f.level === device.level)
-  const locationText = `${building?.name ?? device.building} · ${floor?.name.trim() ?? device.level}${device.room ? ` · ${device.room}` : ''}`
+  const locationText = `${building?.name ?? device.building} · ${floorName(building, device.level)}${device.room ? ` · ${device.room}` : ''}`
 
   const st = effStatus(device, live)
   const liveEntry = device.sim ? undefined : live[device.id]
@@ -65,10 +65,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
 
   const devMap = useMemo(() => new Map(data.devices.features.map((f) => [f.properties.id, f])), [data.devices])
   const devFeature = devMap.get(device.id)
-  const floorLabel = (p: { building: string; level: number }) => {
-    const b = data.buildings.find((x) => x.id === p.building)
-    return `${data.buildings.length > 1 ? `${b?.name} · ` : ''}${b?.floors.find((f) => f.level === p.level)?.name.trim() ?? p.level}`
-  }
+  const floorLabel = (p: { building: string; level: number }) => floorLabelOf(data.buildings, p, true)
 
   const neighbors = useMemo(() => {
     return data.links.flatMap((l) => {

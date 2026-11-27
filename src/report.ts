@@ -3,6 +3,7 @@ import { stairInfo, stairSpec } from './stairs'
 import { linkMeta } from './links'
 import type { Data } from './dataStore'
 import { effStatus, type LiveState } from './live'
+import { floorName } from './dataUtil'
 
 // Laporan: Excel (inventaris perangkat + daftar kabel) dan PDF (denah per lantai + tabel). Library dimuat saat dibutuhkan.
 const TYPE: Record<string, string> = { router: 'Router', switch: 'Switch', ap: 'Access Point', server: 'Server' }
@@ -11,7 +12,7 @@ const KIND: Record<string, string> = { utp: 'UTP', fiber: 'Fiber', wireless: 'Wi
 // Tiap baris membawa id gedung sumbernya (b) supaya filter per gedung tidak bergantung pada teks tabel.
 function rows(d: Data, live: Record<string, LiveState> = {}) {
   const bName = (id: string) => d.buildings.find((b) => b.id === id)?.name ?? id
-  const fName = (id: string, lv: number) => d.buildings.find((b) => b.id === id)?.floors.find((f) => f.level === lv)?.name?.trim() ?? String(lv + 1)
+  const fName = (id: string, lv: number) => floorName(d.buildings.find((b) => b.id === id), lv)
   const dev = new Map(d.devices.features.map((f) => [f.properties.id, f]))
   const ST: Record<string, string> = { up: 'UP', down: 'DOWN', none: 'Tidak dipantau' }
   const devices = d.devices.features.map((f) => {
@@ -165,7 +166,7 @@ export async function exportLabels(d: Data, origin: string, only?: { building: s
   const doc = new jsPDF({ unit: 'mm', format: 'a4' })
   const COLS = 3, ROWS = 8, LW = 70, LH = 37.125, Q = 28
   const bName = (id: string) => d.buildings.find((b) => b.id === id)?.name ?? id
-  const fName = (id: string, lv: number) => d.buildings.find((b) => b.id === id)?.floors.find((f) => f.level === lv)?.name?.trim() ?? String(lv + 1)
+  const fName = (id: string, lv: number) => floorName(d.buildings.find((b) => b.id === id), lv)
   const devs = d.devices.features.map((f) => f.properties).filter((p) => !only || p.building === only.building)
     .sort((a, b) => bName(a.building).localeCompare(bName(b.building)) || a.level - b.level || a.name.localeCompare(b.name))
   devs.forEach((p, i) => {

@@ -1,5 +1,6 @@
-import { Fragment, Suspense, lazy, useCallback, useEffect, useState } from 'react'
+import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
 import { ChevronDown, ChevronUp, PencilRuler } from 'lucide-react'
+import { useShallow } from 'zustand/react/shallow'
 import { effStatus, startLive, useLiveDevices } from './live'
 import { canEdit, follow, useFollow, useMe, usePeerList } from './collab'
 import DevicePanel from './components/DevicePanel'
@@ -117,19 +118,20 @@ function useMobile() {
 const tab = (on: boolean) => cx('cursor-pointer rounded-lg px-4 py-1.5 text-sm font-semibold transition-colors', on ? 'bg-primary-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100')
 
 export default function App() {
-  const { data, load, error } = useDataStore()
+  const data = useDataStore((s) => s.data), load = useDataStore((s) => s.load), error = useDataStore((s) => s.error)
   const mobile = useMobile()
   const editing = useEditor((s) => s.editing), setEditing = useEditor((s) => s.setEditing)
   const buildingId = useMapStore((s) => s.buildingId)
   const level = useMapStore((s) => s.level)
   const inspecting = useMapStore((s) => s.inspecting)
-  const { view, setView, setSideTab, focusSearch, openInspector } = useMapStore()
+  const { view, setView, setSideTab, focusSearch, openInspector } = useMapStore(useShallow((s) => ({ view: s.view, setView: s.setView, setSideTab: s.setSideTab, focusSearch: s.focusSearch, openInspector: s.openInspector })))
   const side = useSidebar()
   const live = useLiveDevices()
   const followId = useFollow((s) => s.id)
   const role = useMe((s) => s.role)
   const followed = usePeerList().find((p) => p.id === followId)
   const hideForView = !editing && view === 'monitoring'
+  const downCount = useMemo(() => data ? data.devices.features.filter((f) => effStatus(f.properties, live) === 'down').length : 0, [data, live])
 
   useEffect(() => { load(); startLive() }, [load])
   const ready = !!data
@@ -250,7 +252,6 @@ export default function App() {
 
   const activeBuilding = buildingId ? data.buildings.find((b) => b.id === buildingId) : undefined
   const activeFloor = activeBuilding?.floors.find((f) => f.level === level)
-  const downCount = data.devices.features.filter((f) => effStatus(f.properties, live) === 'down').length
   const peekLabel = editing
     ? `Editor peta · ${activeBuilding?.name ?? data.buildings[0].name}`
     : activeBuilding
