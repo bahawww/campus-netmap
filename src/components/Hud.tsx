@@ -31,7 +31,8 @@ export default function Hud() {
   const sync = useSync((s) => s.status)
   const nSel = ed.selectedIds.length
   // Mode fokus: posisi kursor dalam meter dari pojok kiri-bawah gedung (titik nol penggaris), bukan lintang/bujur
-  const outline = useDataStore((s) => s.data?.buildings.find((b) => b.id === useMapStore.getState().buildingId)?.outline) as Pt[] | undefined
+  const buildingId = useMapStore((s) => s.buildingId)
+  const outline = useDataStore((s) => s.data?.buildings.find((b) => b.id === buildingId)?.outline) as Pt[] | undefined
   const local = ed.focus && p && outline?.length ? (() => { const b = bbox(outline), m = mPerDeg((b.minY + b.maxY) / 2); return [(p[0] - b.minX) * m.x, (p[1] - b.minY) * m.y] })() : null
   return (
     <div className="pointer-events-none absolute right-3 bottom-7 left-3 z-3 flex flex-wrap items-center gap-x-3.5 gap-y-1.5 on-ink rounded-xl bg-ink/90 px-3.5 py-2 text-xs text-slate-100 shadow-lg backdrop-blur max-[700px]:bottom-12">

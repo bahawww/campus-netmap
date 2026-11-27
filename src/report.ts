@@ -2,23 +2,28 @@ import { bbox, linkPath, mPerDeg, open, stairSteps, type Pt } from './geo'
 import { stairInfo, stairSpec } from './stairs'
 import { linkMeta } from './links'
 import type { Data } from './dataStore'
+import { effStatus, type LiveState } from './live'
 
 // Laporan: Excel (inventaris perangkat + daftar kabel) dan PDF (denah per lantai + tabel). Library dimuat saat dibutuhkan.
 const TYPE: Record<string, string> = { router: 'Router', switch: 'Switch', ap: 'Access Point', server: 'Server' }
 const KIND: Record<string, string> = { utp: 'UTP', fiber: 'Fiber', wireless: 'Wireless' }
 
-function rows(d: Data) {
+// Tiap baris membawa id gedung sumbernya (b) supaya filter per gedung tidak bergantung pada teks tabel.
+function rows(d: Data, live: Record<string, LiveState> = {}) {
   const bName = (id: string) => d.buildings.find((b) => b.id === id)?.name ?? id
   const fName = (id: string, lv: number) => d.buildings.find((b) => b.id === id)?.floors.find((f) => f.level === lv)?.name?.trim() ?? String(lv + 1)
   const dev = new Map(d.devices.features.map((f) => [f.properties.id, f]))
+  const ST: Record<string, string> = { up: 'UP', down: 'DOWN', none: 'Tidak dipantau' }
   const devices = d.devices.features.map((f) => {
     const p = f.properties
-    return [p.name, TYPE[p.type] ?? p.type, bName(p.building), fName(p.building, p.level), p.room || '', p.ip || '', p.mac || '', p.model || '', p.ports ?? '', p.status === 'down' ? 'DOWN' : 'UP', p.notes || '']
+    const row = [p.name, TYPE[p.type] ?? p.type, bName(p.building), fName(p.building, p.level), p.room || '', p.ip || '', p.mac || '', p.model || '', p.ports ?? '', ST[effStatus(p, live)], p.notes || '']
+    return { row, b: [p.building] }
   })
   const cables = d.links.map((l) => {
     const a = dev.get(l.a), b = dev.get(l.b)
     const len = a && b ? linkMeta(l, a, b).meters : 0
-    return [l.label || l.id, KIND[l.kind] ?? l.kind, a?.properties.name ?? l.a, l.portA || '', b?.properties.name ?? l.b, l.portB || '', Number(len.toFixed(1)), a ? `${bName(a.properties.building)} / ${fName(a.properties.building, a.properties.level)}` : '', b ? `${bName(b.properties.building)} / ${fName(b.properties.building, b.properties.level)}` : '']
+    const row = [l.label || l.id, KIND[l.kind] ?? l.kind, a?.properties.name ?? l.a, l.portA || '', b?.properties.name ?? l.b, l.portB || '', Number(len.toFixed(1)), a ? `${bName(a.properties.building)} / ${fName(a.properties.building, a.properties.level)}` : '', b ? `${bName(b.properties.building)} / ${fName(b.properties.building, b.properties.level)}` : '']
+    return { row, b: [a?.properties.building, b?.properties.building] }
   })
   return { devices, cables }
 }
@@ -34,9 +39,10 @@ const download = (blob: Blob, name: string) => {
 }
 const stamp = () => new Date().toISOString().slice(0, 10)
 
-export async function exportXlsx(d: Data) {
+export async function exportXlsx(d: Data, live: Record<string, LiveState> = {}) {
   const { default: writeXlsxFile } = await import('write-excel-file/browser')
-  const { devices, cables } = rows(d)
+  const { devices: dv, cables: cb } = rows(d, live)
+  const devices = dv.map((x) => x.row), cables = cb.map((x) => x.row)
   const head = (h: string[]) => h.map((value) => ({ value, fontWeight: 'bold' as const, backgroundColor: '#dee2e6' }))
   const cell = (r: (string | number)[]) => r.map((v) => (v === '' ? null : { value: v }))
   const blob = await writeXlsxFile([
@@ -46,10 +52,17 @@ export async function exportXlsx(d: Data) {
   download(blob, `netmap-inventaris-${stamp()}.xlsx`)
 }
 
+// CSV kejadian status (daftar di memori server/klien). Sel berawalan = + - @ dinetralkan agar tidak dibaca sebagai rumus oleh Excel.
+export const csvCell = (v: string | number) => { let t = String(v); if (/^[=+\-@\t\r]/.test(t)) t = `'${t}`; return /[",\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t }
+export function exportEventsCsv(events: { t: number; id: string; name: string; status: string }[]) {
+  const body = events.map((e) => [new Date(e.t).toISOString(), e.name, e.id, e.status.toUpperCase()].map(csvCell).join(','))
+  download(new Blob(['\ufeff' + ['Waktu,Perangkat,ID,Status', ...body].join('\r\n')], { type: 'text/csv;charset=utf-8' }), `netmap-kejadian-${stamp()}.csv`)
+}
+
 const hex = (h: string): [number, number, number] => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]
 const DEV_COLOR: Record<string, string> = { router: '#d9480f', switch: '#1971c2', ap: '#2f9e44', server: '#7048e8' }
 
-export async function exportPdf(d: Data, only?: { building: string }) {
+export async function exportPdf(d: Data, only?: { building: string }, live: Record<string, LiveState> = {}) {
   const { jsPDF } = await import('jspdf')
   const { default: autoTable } = await import('jspdf-autotable')
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
@@ -132,14 +145,15 @@ export async function exportPdf(d: Data, only?: { building: string }) {
     }
   }
 
-  const { devices, cables } = rows(d)
-  const keep = (r: (string | number)[]) => !only || String(r[2]) === d.buildings.find((x) => x.id === only.building)?.name || String(r[7]).startsWith(d.buildings.find((x) => x.id === only.building)?.name ?? '\0')
+  const { devices, cables } = rows(d, live)
+  // Perangkat: gedungnya sendiri; kabel: dipertahankan bila salah satu ujung ada di gedung ini
+  const keep = (r: { b: (string | undefined)[] }) => !only || r.b.includes(only.building)
   doc.addPage()
   doc.setFontSize(13); doc.setTextColor(33); doc.text('Inventaris perangkat', M, M + 4)
-  autoTable(doc, { head: [DEVICE_HEAD], body: devices.filter(keep).map((r) => r.map(String)), startY: M + 8, styles: { fontSize: 7 }, headStyles: { fillColor: [54, 79, 199] }, margin: { left: M, right: M } })
+  autoTable(doc, { head: [DEVICE_HEAD], body: devices.filter(keep).map((x) => x.row.map(String)), startY: M + 8, styles: { fontSize: 7 }, headStyles: { fillColor: [54, 79, 199] }, margin: { left: M, right: M } })
   doc.addPage()
   doc.setFontSize(13); doc.text('Daftar kabel', M, M + 4)
-  autoTable(doc, { head: [CABLE_HEAD], body: cables.filter(keep).map((r) => r.map(String)), startY: M + 8, styles: { fontSize: 7 }, headStyles: { fillColor: [54, 79, 199] }, margin: { left: M, right: M } })
+  autoTable(doc, { head: [CABLE_HEAD], body: cables.filter(keep).map((x) => x.row.map(String)), startY: M + 8, styles: { fontSize: 7 }, headStyles: { fillColor: [54, 79, 199] }, margin: { left: M, right: M } })
 
   download(doc.output('blob'), `netmap-denah-${stamp()}.pdf`)
 }
