@@ -1,4 +1,6 @@
-import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
+import { createHash, randomBytes, scrypt, scryptSync, timingSafeEqual } from 'node:crypto'
+import { isIPv4 } from 'node:net'
+import { promisify } from 'node:util'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { ServerHost, ServerPlugin } from './host.ts'
 import { db } from './db.ts'
@@ -19,10 +21,12 @@ export function hashPass(pass: string) {
   const salt = randomBytes(16)
   return `scrypt$${salt.toString('hex')}$${scryptSync(pass, salt, 32).toString('hex')}`
 }
-function checkPass(pass: string, stored: string) {
+// hashPass tetap sinkron: hanya dipakai CLI/seed dan users.add/setPass (jarang, bukan jalur login); jalur login/akun memakai versi async
+const scryptAsync = promisify(scrypt) as (pass: string, salt: Buffer, len: number) => Promise<Buffer>
+async function checkPass(pass: string, stored: string) {
   const [alg, salt, hash] = stored.split('$')
   if (alg !== 'scrypt' || !salt || !hash) return false
-  const a = scryptSync(pass, Buffer.from(salt, 'hex'), 32), b = Buffer.from(hash, 'hex')
+  const a = await scryptAsync(pass, Buffer.from(salt, 'hex'), 32), b = Buffer.from(hash, 'hex')
   return a.length === b.length && timingSafeEqual(a, b)
 }
 const DUMMY = hashPass(randomBytes(8).toString('hex')) // pengguna tak dikenal tetap dihitung scrypt: waktu respons sama
@@ -74,7 +78,18 @@ const WINDOW = 15 * 60_000
 const fails = new Map<string, { n: number; until: number }>()
 const blocked = (k: string) => { const f = fails.get(k); return !!f && f.until > Date.now() && f.n >= (k.startsWith('ip:') ? 50 : 10) }
 const fail = (k: string) => { const f = fails.get(k), now = Date.now(); fails.set(k, f && f.until > now ? { n: f.n + 1, until: f.until } : { n: 1, until: now + WINDOW }) }
-export const clientIp = (req: IncomingMessage) => String(req.headers['x-forwarded-for'] ?? '').split(',')[0].trim() || req.socket.remoteAddress || '?'
+// Alamat loopback/privat (127/8, ::1, 10/8, 172.16/12, 192.168/16, fc00::/7), termasuk bentuk ::ffff:a.b.c.d
+export function isPrivateAddr(addr: string) {
+  const a = addr.toLowerCase().replace(/^::ffff:/, '')
+  if (isIPv4(a)) { const [x, y] = a.split('.').map(Number); return x === 127 || x === 10 || (x === 172 && y >= 16 && y <= 31) || (x === 192 && y === 168) }
+  return a === '::1' || /^f[cd][0-9a-f]{2}:/.test(a)
+}
+// x-forwarded-for hanya dipercaya bila peer soket adalah proxy lokal/privat; NETMAP_TRUST_PROXY=1 selalu percaya, =0 tidak pernah (kalau tidak, header palsu melewati batas 50/IP)
+export function clientIp(req: Pick<IncomingMessage, 'headers' | 'socket'>) {
+  const peer = req.socket.remoteAddress ?? '', mode = process.env.NETMAP_TRUST_PROXY
+  const trust = mode === '1' || (mode !== '0' && isPrivateAddr(peer))
+  return (trust && String(req.headers['x-forwarded-for'] ?? '').split(',')[0].trim()) || peer || '?'
+}
 
 // ---- HTML kecil untuk halaman server (login, akun, admin)
 export const esc = (s: unknown) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
@@ -92,11 +107,13 @@ button{cursor:pointer;font-weight:600;transition:background-color .15s,border-co
 details.more{position:relative}details.more summary{cursor:pointer;list-style:none;display:inline-block;padding:6px 10px;border:1px solid var(--line2);border-radius:8px;font-weight:600;background:var(--field)}details.more summary::-webkit-details-marker{display:none}details.more[open] summary{background:var(--hover)}details.more .pop{position:absolute;right:0;z-index:5;margin-top:6px;width:260px;padding:12px;background:var(--pop);border-radius:12px;box-shadow:0 10px 24px -6px oklch(.21 .018 255/.18),0 0 0 1px var(--line);display:flex;flex-direction:column;gap:10px}details.more .pop form{display:flex;gap:6px;margin:0}details.more .pop input{flex:1;min-width:0}button.danger{color:var(--err);border-color:var(--err)}@media(prefers-reduced-motion:reduce){*{transition:none!important}}</style></head><body>${body}</body></html>`
 const loginPage = (err: string) => page('Masuk', `<main><form class="box" method="post" action="/login" toolname="login" tooldescription="Sign in to Campus Netmap with username and password."><img src="/favicon.svg" alt=""><h1>Campus Netmap</h1><p class="muted">Masuk untuk membuka peta jaringan kampus.</p>${err ? `<p class="err" role="alert">${esc(err)}</p>` : ''}<label>User<input name="user" autocomplete="username" autofocus required></label><label>Password<input name="pass" type="password" autocomplete="current-password" required></label><button>Masuk</button></form></main>`)
 const html = (res: ServerResponse, code: number, body: string) => { res.writeHead(code, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY' }); res.end(body) }
+const fail500 = (res: ServerResponse, e: unknown) => { console.error('netmap: auth', e); if (!res.headersSent) { res.writeHead(500, { 'content-type': 'text/plain' }) } res.end('Kesalahan server') }
 const redirect = (res: ServerResponse, to: string, cookie?: string) => { res.writeHead(303, { location: to, ...(cookie ? { 'set-cookie': cookie } : {}) }); res.end() }
 const form = (req: IncomingMessage) => new Promise<URLSearchParams>((done) => {
   let b = ''
   req.on('data', (c) => { b += c; if (b.length > 4000) req.destroy() })
   req.on('end', () => done(new URLSearchParams(b)))
+  req.on('close', () => done(new URLSearchParams())) // dibuang di tengah jalan (terlalu besar): tetap selesai, tidak menggantung
 })
 
 // Halaman akun (semua pengguna): ganti kata sandi sendiri
@@ -187,21 +204,27 @@ export function auth(env: { NETMAP_USER?: string; NETMAP_PASS?: string }): Serve
         if (host !== req.headers.host) { res.writeHead(403); return void res.end('Origin ditolak') }
       }
       if (path === '/logout') {
-        const sid = sidOf(req); if (sid) db.prepare('DELETE FROM sessions WHERE sid = ?').run(sha(sid))
+        const sid = sidOf(req), who = userOf(req)
+        if (sid) db.prepare('DELETE FROM sessions WHERE sid = ?').run(sha(sid))
+        if (who) revoke(who.id) // socket /collab yang sudah terbuka ikut ditutup
         return redirect(res, '/login', `${COOKIE}=; Path=/; Max-Age=0`)
       }
       if (path === '/login' && req.method === 'POST') {
-        void form(req).then((f) => setTimeout(() => { // jeda 1 detik = pelan untuk tebak-tebakan
+        void form(req).then((f) => setTimeout(async () => { // jeda 1 detik = pelan untuk tebak-tebakan
+         try {
           const name = (f.get('user') ?? '').slice(0, 64), ip = clientIp(req)
           if (blocked(`ip:${ip}`) || blocked(`u:${name.toLowerCase()}`)) return html(res, 429, loginPage('Terlalu banyak percobaan. Coba lagi 15 menit lagi.'))
           const u = users.byName(name)
-          const good = checkPass(f.get('pass') ?? '', u?.hash ?? DUMMY) && !!u && !u.disabled
-          if (!good) { fail(`ip:${ip}`); fail(`u:${name.toLowerCase()}`); return html(res, 401, loginPage('User atau password salah')) }
+          fail(`ip:${ip}`); fail(`u:${name.toLowerCase()}`) // dihitung sebelum await: tebakan paralel tak lolos cek blocked bersamaan
+          const good = (await checkPass(f.get('pass') ?? '', u?.hash ?? DUMMY)) && !!u && !u.disabled
+          if (!good) return html(res, 401, loginPage('User atau password salah'))
+          const f2 = fails.get(`ip:${ip}`); if (f2 && --f2.n <= 0) fails.delete(`ip:${ip}`) // berhasil: hitungan IP dikembalikan
           const sid = randomBytes(24).toString('hex'), now = Date.now()
           db.prepare('INSERT INTO sessions (sid, user_id, created, expires) VALUES (?, ?, ?, ?)').run(sha(sid), u.id, now, now + SESSION_MS)
           fails.delete(`u:${name.toLowerCase()}`)
           const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : ''
           redirect(res, '/', `${COOKIE}=${sid}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${SESSION_MS / 1000}${secure}`)
+         } catch (e) { fail500(res, e) }
         }, 1000))
         return
       }
@@ -212,19 +235,19 @@ export function auth(env: { NETMAP_USER?: string; NETMAP_PASS?: string }): Serve
         if (path === '/api/me') { res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }); return void res.end(JSON.stringify(user)) }
         if (path === '/account') {
           if (req.method !== 'POST') return html(res, 200, accountPage(user))
-          return void form(req).then((f) => {
+          return void form(req).then(async (f) => {
             const full = users.byName(user.username)!
-            if (!checkPass(f.get('old') ?? '', full.hash)) return html(res, 400, accountPage(user, 'Kata sandi sekarang salah'))
+            if (!(await checkPass(f.get('old') ?? '', full.hash))) return html(res, 400, accountPage(user, 'Kata sandi sekarang salah'))
             const pass = f.get('pass') ?? ''
             if (pass.length < 8) return html(res, 400, accountPage(user, 'Kata sandi minimal 8 karakter'))
             users.setPass(user.id, pass)
             redirect(res, '/login', `${COOKIE}=; Path=/; Max-Age=0`)
-          })
+          }).catch((e) => fail500(res, e))
         }
         if (path === '/admin') {
           if (!can(user, 'admin')) return html(res, 403, page('Ditolak', '<main><p>Hanya admin. <a href="/">Kembali</a></p></main>'))
           if (req.method !== 'POST') return html(res, 200, adminPage(user))
-          return void form(req).then((f) => { const [msg, ok] = adminAction(f, user); html(res, ok ? 200 : 400, adminPage(user, msg, ok)) })
+          return void form(req).then((f) => { const [msg, ok] = adminAction(f, user); html(res, ok ? 200 : 400, adminPage(user, msg, ok)) }).catch((e) => fail500(res, e))
         }
         return next()
       }

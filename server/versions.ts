@@ -48,10 +48,12 @@ function importLegacy(log: (s: string) => void) {
   log(`netmap: ${n} versi lama diimpor dari ${dir}`)
 }
 
-const body = (req: IncomingMessage) => new Promise<Record<string, unknown>>((done) => {
+// Badan > 10KB: selesai dengan null (dijawab 413), tidak menggantung
+const body = (req: IncomingMessage) => new Promise<Record<string, unknown> | null>((done) => {
   let b = ''
-  req.on('data', (c) => { b += c; if (b.length > 10_000) req.destroy() })
+  req.on('data', (c) => { if (b.length <= 10_000) b += c; if (b.length > 10_000) { b = ''; done(null) } })
   req.on('end', () => { try { done(JSON.parse(b || '{}')) } catch { done({}) } })
+  req.on('close', () => done({}))
 })
 const json = (res: ServerResponse, code: number, v: unknown) => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(v)) }
 
@@ -83,11 +85,13 @@ export function versions(): ServerPlugin {
         if (url === '/') {
           if (!can(user, 'editor')) return json(res, 403, { error: 'Hanya editor' })
           const b = await body(req)
+          if (!b) return json(res, 413, { error: 'terlalu besar' })
           return json(res, 200, { id: saveVersion(String(b.label ?? 'Manual').slice(0, 80) || 'Manual', false) })
         }
         if (url === '/restore') {
           if (!can(user, 'admin')) return json(res, 403, { error: 'Hanya admin' })
           const b = await body(req)
+          if (!b) return json(res, 413, { error: 'terlalu besar' })
           const s = typeof b.id === 'string' && /^\d+$/.test(b.id) ? readVersion(b.id) : null
           if (!s) return json(res, 404, { error: 'tidak ada' })
           saveVersion('Sebelum dikembalikan', false) // pengaman: kondisi sekarang disimpan dulu
