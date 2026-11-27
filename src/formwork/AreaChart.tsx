@@ -1,6 +1,6 @@
 // Grafik garis/area, diadaptasi dari formwork-ui charts/AreaTrendSvg.tsx: sumbu Y mulai dari 0 (lie factor 1),
 // garis rambut 1px, seri dibedakan warna + pola garis, label langsung di ujung kanan, titik bisa diperiksa dengan keyboard.
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 
 export interface Series { name: string; values: readonly number[]; label?: string; tone?: 'accent' | 'chart-2' | 'neutral' | 'error' }
 const STROKE = { accent: 'var(--color-chart-1)', 'chart-2': 'var(--color-chart-2)', neutral: 'var(--color-neutral)', error: 'var(--color-error)' }
@@ -19,17 +19,27 @@ export function AreaChart({ title, labels, series, height = 200, unit = '', mark
 }) {
   const tid = useId(), gid = useId()
   const [hover, setHover] = useState<number | null>(null)
-  const width = 680, padL = 30, padR = 104, padT = 10, padB = 24
+  // viewBox selebar kontainer: teks sumbu tetap 11px di ponsel maupun desktop (tidak ikut diskalakan)
+  const ref = useRef<SVGSVGElement>(null)
+  const [width, setWidth] = useState(680)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const ro = new ResizeObserver(([e]) => setWidth(Math.max(280, Math.round(e.contentRect.width))))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  const padL = 30, padR = width < 480 ? 84 : 104, padT = 10, padB = 24
   const cw = width - padL - padR, ch = height - padT - padB
   const max = niceMax(Math.max(0, ...series.flatMap((s) => s.values)))
   const ticks = [0, 1, 2, 3].map((i) => (max * i) / 3)
   const x = (i: number) => padL + (labels.length <= 1 ? 0 : (i / (labels.length - 1)) * cw)
   const y = (v: number) => padT + ch - (v / max) * ch
-  const stride = Math.max(1, Math.ceil(labels.length / 12))
+  const stride = Math.max(1, Math.ceil(labels.length / Math.max(4, Math.floor(cw / 48))))
   const at = hover ?? labels.length - 1
 
   return (
-    <svg viewBox={`0 0 ${width} ${height}`} width="100%" role="img" aria-labelledby={tid} className="block h-auto overflow-visible text-micro">
+    <svg ref={ref} viewBox={`0 0 ${width} ${height}`} width="100%" height={height} role="img" aria-labelledby={tid} className="block overflow-visible text-micro">
       <title id={tid}>{`${title}: ${series.map((s) => `${s.name} ${fmt(s.values[at] ?? 0)}${unit} pada ${labels[at]}`).join(', ')}`}</title>
       <defs>
         <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">

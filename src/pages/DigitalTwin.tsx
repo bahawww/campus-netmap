@@ -368,7 +368,7 @@ function TwinBody() {
         </Fragment>
   )
   const mainEl = (
-      <main key="main" className="relative min-w-0 flex-1">
+      <main key="main" className="relative min-w-0 flex-1" style={{ viewTransitionName: 'netmap-map' }}>
         <ConnectionStatus />
         <MapView {...data} detailCta={detailCta} onOpenDetail={openDetailFromMap} initialCamera={camera} onDeviceDetail={(id) => navigate(devicePath(id))} />
         {view === 'monitoring' && !editing && <Suspense fallback={<div className="absolute inset-0 z-5 bg-dash-bg"><MonitoringSkeleton /></div>}><Monitoring data={data} /></Suspense>}
