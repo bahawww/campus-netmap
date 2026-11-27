@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { migrateStairs, needsStairMigration, stairIndex, stairInfo, stairParts, syncStairs } from '../src/stairs'
+import { migrateStairs, needsStairMigration, stairIndex, stairInfo, stairLines, stairParts, syncStairs } from '../src/stairs'
 import { rectRing, type Pt } from '../src/geo'
 import type { Building, Rooms } from '../src/types'
 
@@ -81,6 +81,13 @@ describe('model tangga', () => {
     const out = syncStairs(t, [t[0], moved, t[2]])
     expect(out.every((f) => f.geometry === moved.geometry && f.properties.shape === 'u')).toBe(true)
     expect(out.map((f) => f.properties.level)).toEqual([0, 1, 2])
+  })
+
+  it('balik arah (rev) membalik panah tangga lurus', () => {
+    const tip = (rev?: boolean) => { const f = room('r', 0, { stair: 'q', rev }), g = room('g', 1, { stair: 'q', rev }), ls = stairLines(f, stairInfo([f, g]).get('r')); return ls[ls.length - 2][1] } // ujung panah
+    const [a, b] = [tip(), tip(true)]
+    expect(a).not.toEqual(b)
+    expect(a[0] + b[0]).toBeCloseTo(0.001) // simetris terhadap tengah kotak
   })
 
   it('bagian jejak per bentuk', () => {
