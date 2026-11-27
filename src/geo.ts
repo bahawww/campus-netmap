@@ -364,3 +364,14 @@ export function pointInBuilding(b: HoleyBuilding): Pt | null {
   }
   return best
 }
+
+// Titik di dalam ruangan dekat titik tengah; perangkat ke-n digeser 1 m ke kanan (bergantian kiri) supaya tidak bertumpuk
+export function insideNear(ring: Pt[], c: Pt, n: number): Pt {
+  const m = mPerDeg(c[1])
+  for (const k of [n, n + 1, n + 2, 0]) {
+    const dx = (k % 2 ? -1 : 1) * Math.ceil(k / 2)
+    const p: Pt = [c[0] + dx / m.x, c[1]]
+    if (pointInRing(p, ring)) return p
+  }
+  return pointInRing(c, ring) ? c : ring[0]
+}

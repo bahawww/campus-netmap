@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import Map, { Layer, Popup, Source, type MapLayerMouseEvent, type MapLayerTouchEvent, type MapRef } from 'react-map-gl/maplibre'
+import Map, { Layer, Marker, Popup, Source, type MapLayerMouseEvent, type MapLayerTouchEvent, type MapRef } from 'react-map-gl/maplibre'
 import type { ExpressionSpecification, FilterSpecification, StyleSpecification } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { useMapStore } from '../store'
@@ -692,6 +692,26 @@ export default function MapView({
         <Layer id="devices-sel" type="circle" filter={ids(editing ? selectedIds : [])} paint={{ 'circle-radius': 13, 'circle-color': '#ffffff', 'circle-opacity': 0, 'circle-stroke-width': 3, 'circle-stroke-color': '#e8590c' }} />
         <Layer id="devices-label" type="symbol" minzoom={18.5} layout={{ 'text-field': ['get', 'name'], 'text-size': 10, 'text-offset': [0, 1.4], 'text-font': ['Noto Sans Bold'], visibility: showLabels ? 'visible' : 'none' }} paint={{ 'text-color': T.text, 'text-halo-color': T.halo, 'text-halo-width': 1.5 }} />
       </Source>
+
+      {editing && !overview && (
+        // Gedung yang sedang diedit: gedung lain diredupkan, gedung aktif diberi bingkai tebal + label nama & lantai
+        <Source id="edit-focus" type="geojson" data={buildingsData}>
+          <Layer id="edit-dim" type="fill" filter={['!=', ['get', 'focus'], true]} paint={{ 'fill-color': T.focusMask, 'fill-opacity': 0.6 }} />
+          <Layer id="edit-ring-glow" type="line" filter={['==', ['get', 'focus'], true]} paint={{ 'line-color': T.focusLine, 'line-width': 10, 'line-opacity': 0.25 }} />
+          <Layer id="edit-ring" type="line" filter={['==', ['get', 'focus'], true]} paint={{ 'line-color': T.focusLine, 'line-width': 3 }} />
+        </Source>
+      )}
+      {editing && !overview && (() => {
+        const ob = bbox(building.outline as Pt[])
+        const fl = building.floors.find((f) => f.level === level)
+        return (
+          <Marker longitude={(ob.minX + ob.maxX) / 2} latitude={ob.maxY} anchor="bottom" offset={[0, -8]} style={{ pointerEvents: 'none' }}>
+            <div className="rounded-full bg-primary-600 px-3 py-1 text-xs font-semibold whitespace-nowrap text-white shadow-md ring-2 ring-white">
+              Mengedit: {building.name}{fl ? ` · ${fl.name.trim()}` : ''}
+            </div>
+          </Marker>
+        )
+      })()}
 
       {selected && selected.properties.building === building.id && selected.properties.level === level && (() => {
         const st = effStatus(selected.properties, live)
