@@ -3,7 +3,8 @@ import { redo, undo, useUndo } from '../collab'
 import { useDataStore } from '../dataStore'
 import { useMapStore } from '../store'
 import { useEditorStable, type Tool } from '../editorStore'
-import type { DeviceType } from '../types'
+import type { DeviceType, StairShape } from '../types'
+import { SHAPES } from '../stairs'
 import { cx, floating, kbd } from '../ui'
 import { Cable, CircleHelp, CornerDownRight, Crosshair, DoorOpen, Focus, Footprints, Frame, Hexagon, Magnet, MousePointer2, Redo2, Router, Ruler, Server, Square, SquareDashed, Undo2, Waypoints, Wifi, type LucideIcon } from 'lucide-react'
 
@@ -25,9 +26,9 @@ const Group = ({ title, children }: { title: string; children: React.ReactNode }
 
 
 const SHORTCUTS: [string, string][] = [
-  ['V', 'Pilih'], ['B', 'Kotak (di mode gedung: denah gedung baru)'], ['P', 'Poligon'], ['T', 'Tangga; T lagi = ganti jenis: lurus → lurus + bordes → U → bordes saja'], ['O', 'Void: kotak ber-X = bukaan tanpa lantai'], ['D', 'Pintu (klik di sisi ruangan)'], ['M', 'Penggaris'], ['K', 'Kabel'], ['1-4', 'Router / Switch / AP / Server'],
+  ['V', 'Pilih'], ['B', 'Kotak (di mode gedung: denah gedung baru)'], ['P', 'Poligon'], ['T', 'Tangga; T lagi = ganti bentuk: lurus → bordes tengah → U'], ['O', 'Void: kotak ber-X = bukaan tanpa lantai'], ['D', 'Pintu (klik di sisi ruangan)'], ['M', 'Penggaris'], ['K', 'Kabel'], ['1-4', 'Router / Switch / AP / Server'],
   ['X', 'Mode fokus (grid + penggaris, peta disembunyikan)'], ['F', 'Zoom ke pilihan / gedung'], ['L', 'Kunci / buka kunci ruangan'], ['R / Shift+R', 'Putar ±90°'],
-  ['Ctrl+C / V / D', 'Salin / tempel / duplikat'], ['Ctrl+J', 'Gabungkan ruangan terpilih jadi satu'], ['Ctrl+klik tangga/bordes pudar', 'Pilih tangga aslinya dari lantai ini (tanpa pindah lantai); klik biasa = pindah ke lantai asal'], ['Ctrl+Z / Y', 'Undo / redo (hanya perubahanmu)'], ['Ctrl+A', 'Pilih semua'], ['Tab / Shift+Tab (fokus di peta)', 'Pilih objek berikutnya / sebelumnya di lantai ini'], ['Delete', 'Hapus pilihan'], ['Panah (Shift)', 'Geser 0,5 m (5 m)'],
+  ['Ctrl+C / V / D', 'Salin / tempel / duplikat'], ['Ctrl+J', 'Gabungkan ruangan terpilih jadi satu'], ['Ctrl+Z / Y', 'Undo / redo (hanya perubahanmu)'], ['Ctrl+A', 'Pilih semua'], ['Tab / Shift+Tab (fokus di peta)', 'Pilih objek berikutnya / sebelumnya di lantai ini'], ['Delete', 'Hapus pilihan'], ['Panah (Shift)', 'Geser 0,5 m (5 m)'],
   ['Shift+klik / Shift+seret', 'Tambah pilihan / kotak pilih'], ['Shift saat gambar', 'Ortho 45° (kotak: persegi)'], ['Alt (tahan)', 'Matikan snap sementara'], ['F3 / F8', 'Snap / ortho on-off'],
   ['Ketik angka saat gambar', '5x3 + Enter (kotak), 4 atau 4a90 + Enter (poligon/ukur)'], ['Enter / Esc', 'Selesai poligon / batal'], ['?', 'Buka lembar ini'],
 ]
@@ -36,7 +37,7 @@ const FEATURES: [string, string][] = [
   ['Gedung > lantai > ruangan', 'Tiga level dengan warna berbeda. Ruangan, perangkat, dan pintu tidak bisa keluar dari denah gedung; gedung tidak boleh saling menimpa.'],
   ['Overview', 'Awal: semua gedung tersorot. Zoom dekat = langsung terlihat isi lantai dasar semua gedung. Klik gedung (di peta atau daftar) untuk masuk; zoom out manual = kembali ke overview.'],
   ['Mode fokus', 'Peta dasar diganti kanvas putih berisi grid per meter dan penggaris (titik nol di pojok kiri-bawah gedung). Di luar denah gedung abu-abu. Garis bidik mengikuti kursor.'],
-  ['Tangga', 'Pilih jenis (lurus, lurus + bordes, U, bordes saja) dan lantai tujuan di toolbar, lalu gambar kotaknya: segmen di lantai tujuan dibuat otomatis. Tujuan beberapa lantai dengan tangga U = tangga menerus. Klik tangga untuk melihat arah, jumlah anak tangga, dan peringatan kenyamanan; ubah tujuan, balik arah, atau susunan segmennya di panel kiri. Bordes tampil pudar di lantai sebelahnya (klik = pindah ke lantainya).'],
+  ['Tangga', 'Pilih bentuk (lurus, bordes tengah, U) dan lantai tujuan di toolbar, lalu gambar kotaknya mulai dari ujung bawah: tangga tampil di semua lantai dari asal sampai tujuan dengan jejak yang sama. Geser, ubah ukuran, atau ganti bentuk di satu lantai = semua lantai ikut. Klik tangga untuk melihat jumlah anak tangga dan peringatan kenyamanan; ubah rentang lantai (Dari / Sampai), bentuk, atau arah di panel kiri.'],
   ['Pintu', 'Menempel di sisi ruangan, bisa digeser sepanjang sisi, lebar bisa diatur. Ikut bergerak/terhapus bersama ruangannya.'],
   ['Perangkat & kabel', 'Router/switch/AP/server dengan model, MAC, port, preset. Kabel UTP/fiber/wireless, rute siku otomatis, belokan manual, panjang otomatis, peringatan port kelebihan.'],
   ['Snap ala CAD', 'Titik sudut/tengah sisi/perangkat, garis bantu sejajar, ukuran sama, grid. Ketik ukuran pasti. Dimensi tampil langsung.'],
@@ -62,26 +63,23 @@ const FEATURES: [string, string][] = [
   ['Gabung gedung', 'Di bagian "Gabungkan gedung ke …", centang gedung lain lalu klik tombol gabung. Denah disatukan dan lantai selevel digabung (nama dan warna lantai gedung aktif yang dipakai); level yang hanya ada di gedung lain ditambahkan. Isi gedung lain pindah ke gedung aktif, lalu gedung itu dihapus. Gagal kalau denah tidak bersentuhan, atau hasil gabungan menimpa gedung lain.'],
 ]
 
-// Opsi tangga baru: jenis, arah/lantai tujuan, landai. Tujuan "Otomatis" = lantai di atas (atau di bawah kalau ini lantai teratas).
+// Opsi tangga baru: bentuk, lantai tujuan (lantai di antaranya ikut), landai. Tujuan "Otomatis" = lantai di atas (atau di bawah kalau ini lantai teratas).
 const NO_FLOORS: { level: number; name: string }[] = []
 function StairOptions() {
   const ed = useEditorStable()
   const level = useMapStore((s) => s.level)
   const floors = useDataStore((s) => s.data?.buildings.find((b) => b.id === useMapStore.getState().buildingId)?.floors ?? NO_FLOORS)
-  const flat = ed.stairKind === 'flat'
   const auto = [level + 1, level - 1].map((l) => floors.find((f) => f.level === l)).find(Boolean) // lantai yang dipakai bila tujuan otomatis
   return (
     <>
-      <select className={tbSel} title="Jenis (T = ganti)" value={ed.stairKind} onChange={(e) => ed.setStairKind(e.target.value as 'tangga' | 'flat' | 'landing' | 'u')}>
-        <option value="tangga">Tangga lurus</option><option value="landing">Tangga lurus + bordes</option><option value="u">Tangga U (putar balik, bisa menerus)</option><option value="flat">Bordes saja (ruang istirahat)</option>
+      <select className={tbSel} title="Bentuk (T = ganti)" value={ed.stairKind} onChange={(e) => ed.setStairKind(e.target.value as StairShape)}>
+        {SHAPES.map(([k, t]) => <option key={k} value={k}>Tangga {t.toLowerCase()}</option>)}
       </select>
-      {!flat && (
-        <select className={tbSel} title="Lantai tujuan tangga" value={ed.stairTo ?? ''} onChange={(e) => ed.setStairTo(e.target.value === '' ? null : Number(e.target.value))}>
-          <option value="">Tujuan: {auto ? `${auto.level > level ? '↑' : '↓'} ${auto.name} (otomatis)` : 'otomatis'}</option>
-          {floors.filter((f) => f.level !== level).map((f) => <option key={f.level} value={f.level}>{f.level > level ? '↑ Naik ke' : '↓ Turun ke'} {f.name}</option>)}
-        </select>
-      )}
-      {!flat && <button className={tb(ed.stairRamp)} title="Landai (ramp) alih-alih anak tangga" onClick={() => ed.setStairRamp(!ed.stairRamp)}>Landai</button>}
+      <select className={tbSel} title="Lantai tujuan tangga" value={ed.stairTo ?? ''} onChange={(e) => ed.setStairTo(e.target.value === '' ? null : Number(e.target.value))}>
+        <option value="">Tujuan: {auto ? `${auto.level > level ? '↑' : '↓'} ${auto.name} (otomatis)` : 'otomatis'}</option>
+        {floors.filter((f) => f.level !== level).map((f) => <option key={f.level} value={f.level}>{f.level > level ? '↑ Naik ke' : '↓ Turun ke'} {f.name}</option>)}
+      </select>
+      <button className={tb(ed.stairRamp)} title="Landai (ramp) alih-alih anak tangga" onClick={() => ed.setStairRamp(!ed.stairRamp)}>Landai</button>
     </>
   )
 }

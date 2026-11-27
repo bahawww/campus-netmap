@@ -5,7 +5,7 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import { useMapStore } from '../store'
 import { useEditor, justDragged, markDragEnd, snapMove, cableSnap, gridPt, snapPoint, devicePt, doorTarget, view, usePointer, onFrame, flushFrame } from '../editorStore'
 import { useDataStore } from '../dataStore'
-import { angleDeg, areaM2, bbox, boxSizeM, close, doorSwing, mPerDeg, distM, linkPath, open, orthoPt, rectRing, sizeM, squarePt, stairSteps, type Guide, type Pt } from '../geo'
+import { angleDeg, areaM2, bbox, boxSizeM, close, doorSwing, mPerDeg, distM, linkPath, open, orthoPt, rectRing, sizeM, squarePt, type Guide, type Pt } from '../geo'
 import type { Building, Devices, Doors, Link, Rooms } from '../types'
 import EditorLayer from './EditorLayer'
 import Marquee from './Marquee'
@@ -19,7 +19,7 @@ import { effStatus, useLiveDevices } from '../live'
 import { muteStyleLayer } from '../basemap'
 import { useTheme } from '../theme'
 import { linkMeta } from '../links'
-import { landingLevels, stairInfo, stairSpec } from '../stairs'
+import { stairDir, stairInfo, stairLines, stairParts } from '../stairs'
 import { planCorners, planUrl, usePlan } from '../plan'
 import { cx, dot, mapBtn, stDown, stUp } from '../ui'
 import { floorLabel } from '../dataUtil'
@@ -216,42 +216,25 @@ export default function MapView({
       return rooms.features.filter((f) => f.properties.building === b.id && f.properties.level === lv - 1 && f.properties.kind !== 'void')
     }),
   }), [buildings, building.id, overview, level, rooms, showOthers, levels, devices, live]) // eslint-disable-line react-hooks/exhaustive-deps
-  // Tangga: tiap lantai punya segmennya sendiri (lihat src/stairs.ts). Bordes tampil pudar ("hantu", klik = pindah ke lantainya) di lantai lajur sebelahnya.
-  // Arah dari lantai ini: naik bila tujuan di atas, turun bila di bawah. Garis anak tangga + panah.
-  const { roomsData, stepsData, info } = useMemo(() => {
-    const floorName = (f: Rooms['features'][number], lv: number) => buildings.find((b) => b.id === f.properties.building)?.floors.find((x) => x.level === lv)?.name ?? lv
+  // Tangga: tiap lantai menyimpan salinan jejak tangganya (lihat src/stairs.ts). Isi jejak (lajur, bordes) dan arah dari lantai ini
+  // (naik kalau masih ada lantai di atas, turun di ujung atas) digambar sebagai garis anak tangga + panah + kotak bordes.
+  const { roomsData, stepsData } = useMemo(() => {
     const info = stairInfo(rooms.features)
-    const dirOf = (id: string, level: number) => { const t = info.get(id)?.dest; return t === undefined ? 'none' as const : t > level ? 'up' as const : 'down' as const }
     const stairs = rooms.features.filter((f) => f.properties.kind === 'stair')
-    const ghosts = stairs.filter((f) => f.properties.flat).flatMap((f) => {
-      const segs = info.get(f.properties.id)?.segs ?? []
-      return landingLevels(segs, f.properties.id).map((l) => ({ ...f, properties: { ...f.properties, id: `${f.properties.id}~g${l}`, level: l, ghostOf: f.properties.level, name: `Bordes dari ${floorName(f, f.properties.level)}`, locked: true } }))
-    })
     const xs: GeoJSON.Feature[] = rooms.features.filter((f) => f.properties.kind === 'void').flatMap((f) => { const r = open(f.geometry.coordinates[0]), b = bbox(r), p = { building: f.properties.building, level: f.properties.level, kind: 'void' }; return [[[b.minX, b.minY], [b.maxX, b.maxY]], [[b.minX, b.maxY], [b.maxX, b.minY]]].map((c) => ({ type: 'Feature' as const, properties: p, geometry: { type: 'LineString' as const, coordinates: c } })) }) // kotak ber-X
     const steps: GeoJSON.Feature[] = [...xs, ...stairs.flatMap((f) => {
-      const p = f.properties, dir = dirOf(p.id, p.level), it = info.get(p.id)
-      const sp = stairSpec(p, f.geometry.coordinates[0], it?.dest, !!it?.viaLanding) // jumlah anak tangga dari tinggi lantai, bukan sekadar panjang lajur
-      return stairSteps(open(f.geometry.coordinates[0]), { ...p, dir, n: sp && !p.ramp ? sp.risers - 1 : undefined }).map((line) => ({ type: 'Feature' as const, properties: { building: p.building, level: p.level, dir }, geometry: { type: 'LineString' as const, coordinates: line } }))
+      const p = f.properties, it = info.get(p.id), dir = stairDir(it)
+      const landings = stairParts(open(f.geometry.coordinates[0]), p).filter((q) => q.flat).map((q) => close(q.pts))
+      return [...stairLines(f, it), ...landings].map((line) => ({ type: 'Feature' as const, properties: { building: p.building, level: p.level, dir }, geometry: { type: 'LineString' as const, coordinates: line } }))
     })]
     // label: kode + nama; dim: ukuran & luas (tampil saat mode edit dan zoom dekat)
     const withDir = (f: Rooms['features'][number]) => {
       const p = f.properties, r = open(f.geometry.coordinates[0]), z = boxSizeM(r)
       const extra = { label: p.code ? `${p.code} · ${p.name}` : p.name, dim: p.kind === 'room' || p.kind === 'corridor' ? `${z.w.toFixed(1)} × ${z.h.toFixed(1)} m · ${areaM2(r).toFixed(0)} m²` : '' }
-      return { ...f, properties: { ...p, ...extra, ...(p.kind === 'stair' && !p.flat ? { dir: dirOf(p.id, p.level) } : {}) } }
+      return { ...f, properties: { ...p, ...extra, ...(p.kind === 'stair' ? { dir: stairDir(info.get(p.id)) } : {}) } }
     }
-    return { info, roomsData: { ...rooms, features: [...rooms.features.map(withDir), ...ghosts] } as Rooms, stepsData: { type: 'FeatureCollection', features: steps } as GeoJSON.FeatureCollection }
-  }, [rooms, buildings])
-  // Bayangan pembanding: lajur terpilih menampilkan segmen tangganya di lantai tujuan (ukuran & posisi asli) di belakangnya
-  const shadowData = useMemo<GeoJSON.FeatureCollection>(() => {
-    const feats: GeoJSON.Feature[] = []
-    if (editing) for (const f of rooms.features) {
-      if (f.properties.kind !== 'stair' || !selectedIds.includes(f.properties.id) || f.properties.building !== building.id || f.properties.level !== level) continue
-      const it = info.get(f.properties.id)
-      const show = f.properties.flat ? landingLevels(it?.segs ?? [], f.properties.id) : it?.dest === undefined ? [] : [it.dest]
-      for (const o of it?.segs ?? []) if (o.properties.level !== level && show.includes(o.properties.level)) feats.push({ type: 'Feature', properties: {}, geometry: o.geometry })
-    }
-    return { type: 'FeatureCollection', features: feats }
-  }, [editing, rooms, selectedIds, building.id, level, info])
+    return { roomsData: { ...rooms, features: rooms.features.map(withDir) } as Rooms, stepsData: { type: 'FeatureCollection', features: steps } as GeoJSON.FeatureCollection }
+  }, [rooms])
   const doorsData = useMemo<Doors>(() => ({ ...doors, features: doors.features.filter((f) => onFloor(f.properties)) }), [doors, building.id, level, overview, showOthers, levels]) // eslint-disable-line react-hooks/exhaustive-deps
   // Pintu terbuka: daun + busur ayun (ke dalam ruangan induk, atau ke luar)
   const swingData = useMemo<GeoJSON.FeatureCollection>(() => ({
@@ -303,8 +286,6 @@ export default function MapView({
     if (justDragged() || planMove) return
     const fb = f?.properties?.building as string | undefined
     if (fb && fb !== building.id && tool === 'select') return setBuilding(fb) // klik isi gedung lain = pindah ke gedung itu (bukan memilih objeknya)
-    if (id?.includes('~g') && (e.originalEvent.ctrlKey || e.originalEvent.metaKey)) return selectRooms([id.split('~g')[0]]) // Ctrl+klik bordes bayangan = pilih aslinya di lantai ini juga, tanpa pindah lantai
-    if (id?.includes('~g')) return useMapStore.getState().setLevel(f?.properties?.ghostOf as number) // klik bordes bayangan = ke lantai asalnya
     if (bmode && tool === 'select') return bf && bf.properties?.id !== building.id ? setBuilding(bf.properties?.id as string) : undefined
     if (linking) return dev ? linkClick(dev.properties?.id as string) : undefined
     if (tool === 'select') {
@@ -603,13 +584,9 @@ export default function MapView({
         <Layer id="bld-label" type="symbol" filter={focusOn ? ['==', ['get', 'sel'], true] : ['has', 'id']} maxzoom={FLOOR_ZOOM} layout={{ 'text-field': ['get', 'name'], 'text-size': 14, 'text-font': ['Noto Sans Bold'] }} paint={{ 'text-color': T.text, 'text-halo-color': T.halo, 'text-halo-width': 1.5 }} />
       </Source>
 
-      <Source id="stair-shadow" type="geojson" data={shadowData}>
-        <Layer id="stair-shadow-fill" type="fill" minzoom={FLOOR_ZOOM} paint={{ 'fill-color': T.outline, 'fill-opacity': 0.22 }} />
-      </Source>
-
       <Source id="rooms" type="geojson" data={roomsData}>
         <Layer id="rooms-fill" type="fill" minzoom={FLOOR_ZOOM} filter={here}
-          paint={{ 'fill-color': D(['coalesce', ['get', 'color'], ['match', ['get', 'kind'], 'corridor', '#f1f3f5', 'void', '#212529', 'stair', ['case', ['==', ['get', 'flat'], true], '#ffe8cc', ['==', ['get', 'dir'], 'down'], '#d0bfff', '#ffd8a8'], '#a5d8ff']]), 'fill-opacity': ['case', ['==', ['get', 'kind'], 'void'], 0.12, ['has', 'ghostOf'], 0.55, 0.92] }} />
+          paint={{ 'fill-color': D(['coalesce', ['get', 'color'], ['match', ['get', 'kind'], 'corridor', '#f1f3f5', 'void', '#212529', 'stair', ['case', ['==', ['get', 'dir'], 'down'], '#d0bfff', '#ffd8a8'], '#a5d8ff']]), 'fill-opacity': ['case', ['==', ['get', 'kind'], 'void'], 0.12, ['has', 'ghostOf'], 0.55, 0.92] }} />
         <Layer id="rooms-line" type="line" minzoom={FLOOR_ZOOM} filter={here} paint={{ 'line-color': ['match', ['get', 'kind'], 'corridor', '#868e96', 'stair', ['case', ['==', ['get', 'dir'], 'down'], '#7048e8', '#d9480f'], 'void', T.outline, '#1971c2'], 'line-width': 1.2 }} />
         <Layer id="rooms-lock" type="line" minzoom={FLOOR_ZOOM} filter={['all', here, ['==', ['get', 'locked'], true]]} paint={{ 'line-color': T.outline, 'line-width': 2.5, 'line-dasharray': [1, 1] }} />
         <Layer id="rooms-hover" type="line" minzoom={FLOOR_ZOOM} filter={ids(hover ? [hover] : [])} paint={{ 'line-color': '#e8590c', 'line-width': 2, 'line-opacity': 0.7 }} />
@@ -623,10 +600,6 @@ export default function MapView({
           <Layer id="plan-img" type="raster" beforeId="rooms-line" paint={{ 'raster-opacity': plan.opacity, 'raster-fade-duration': 0 }} />
         </Source>
       )}
-
-      <Source id="stair-shadow-top" type="geojson" data={shadowData}>
-        <Layer id="stair-shadow-line" type="line" minzoom={FLOOR_ZOOM} paint={{ 'line-color': T.outline, 'line-width': 1.5, 'line-dasharray': [3, 2], 'line-opacity': 0.8 }} />
-      </Source>
 
       {coverage && (
         <Source id="coverage" type="geojson" data={coverage.cells}>
