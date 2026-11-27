@@ -2,7 +2,7 @@ import { useDataStore } from '../../dataStore'
 import { useEditor, type Arrange } from '../../editorStore'
 import { type DeviceType } from '../../types'
 import { joinOrder, stairIndex, stairInfo, stairSpec } from '../../stairs'
-import { mPerDeg, open, pointInRing, resizeToM, translate, type Pt } from '../../geo'
+import { insideNear, open, pointInRing, resizeToM, translate, type Pt } from '../../geo'
 import { btn, check, chk, cx, err, grid2, h2, h3, hint, input, label as labelCls, row, seg, segBtn, select as selectCls, summary, tools } from '../../ui'
 import { DoorOpen, Router as RouterIcon, Server, Waypoints, Wifi, type LucideIcon } from 'lucide-react'
 import { DeviceInspector, DoorInspector, LinkInspector, NumField } from '../inspectors'
@@ -13,16 +13,6 @@ import { DEF, KINDS } from './consts'
 const ARRANGE: [Arrange, string, string][] = [['left', '⇤', 'Rata kiri'], ['cx', '↔', 'Tengah horizontal'], ['right', '⇥', 'Rata kanan'], ['top', '⤒', 'Rata atas'], ['cy', '↕', 'Tengah vertikal'], ['bottom', '⤓', 'Rata bawah'], ['distH', '⇹', 'Sebar horizontal (min 3)'], ['distV', '⥮', 'Sebar vertikal (min 3)']]
 // Tambah cepat dari panel ruangan: perangkat ditaruh di dalam ruangan, pintu lewat alat Pintu
 const QUICK: ['door' | DeviceType, LucideIcon, string][] = [['door', DoorOpen, 'Pintu'], ['ap', Wifi, 'AP'], ['switch', Waypoints, 'Switch'], ['router', RouterIcon, 'Router'], ['server', Server, 'Server']]
-// Titik di dalam ruangan dekat titik tengah; perangkat ke-n digeser 1 m ke kanan (bergantian kiri) supaya tidak bertumpuk
-function insideNear(ring: Pt[], c: Pt, n: number): Pt {
-  const m = mPerDeg(c[1])
-  for (const k of [n, n + 1, n + 2, 0]) {
-    const dx = (k % 2 ? -1 : 1) * Math.ceil(k / 2)
-    const p: Pt = [c[0] + dx / m.x, c[1]]
-    if (pointInRing(p, ring)) return p
-  }
-  return pointInRing(c, ring) ? c : ring[0]
-}
 export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
   const { data, updateRoom, setPts, joinStairs, detachStair, setStairTo, flipStair, ed, selectedIds, building, floors, sel, devs, link, dev, door, room, pts, size, c, goTo } = ctx
   return (
