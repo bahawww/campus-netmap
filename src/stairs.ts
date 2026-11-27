@@ -64,13 +64,13 @@ const lerp = (a: Pt, b: Pt, f: number): Pt => [a[0] + (b[0] - a[0]) * f, a[1] + 
 export interface StairPart { pts: Pt[]; axis?: boolean; flat?: boolean }
 export function stairParts(ring: Pt[], p: Pick<RoomProps, 'shape' | 'axis' | 'rev'>): StairPart[] {
   const shape = shapeOf(p)
-  if (shape === 'straight') return [{ pts: ring, axis: p.axis }]
   const [[l0, l1], [r0, r1]] = stairRails(ring, p.axis, p.rev)
   const P = (t: number, w: number) => lerp(lerp(l0, l1, t), lerp(r0, r1, t), w)
   const m = mPerDeg(l0[1])
   const len = (a: Pt, b: Pt) => Math.hypot((b[0] - a[0]) * m.x, (b[1] - a[1]) * m.y)
   const part = (pts: Pt[], flat?: boolean): StairPart => ({ pts, axis: len(pts[0], pts[1]) < len(pts[1], pts[2]), flat })
   const box = (t0: number, t1: number, w0: number, w1: number) => [P(t0, w0), P(t1, w0), P(t1, w1), P(t0, w1)]
+  if (shape === 'straight') return [part(box(0, 1, 0, 1))] // urutan cincin membawa arah (rev), sama seperti bentuk lain
   return shape === 'landing'
     ? [part(box(0, 0.4, 0, 1)), part(box(0.4, 0.6, 0, 1), true), part(box(0.6, 1, 0, 1))]
     : [part(box(0, 0.8, 0, 0.5)), part(box(0.8, 1, 0, 1), true), part(box(0.8, 0, 0.5, 1))]
