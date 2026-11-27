@@ -121,6 +121,19 @@ describe('server mandiri', () => {
     expect(s.log.some((l) => l.u === 'server' && l.x.includes('menolak'))).toBe(true)
   })
 
+  it('editor: hapus perangkat berkabel dan hapus log dikembalikan', async () => {
+    const c = connect(editor)
+    await c.synced
+    const l = [...c.doc.getMap<{ a: string }>('links').values()][0]
+    const logLen = c.doc.getArray('log').length
+    c.doc.transact(() => { c.doc.getMap('devices').delete(l.a); c.doc.getArray('log').delete(0, 1) })
+    await wait(500)
+    c.provider.destroy()
+    const s = await exportNow(admin)
+    expect(s.devices[l.a]).toBeDefined()
+    expect(s.log.length).toBeGreaterThanOrEqual(logLen)
+  })
+
   it('viewer: perubahan tidak sampai ke server', async () => {
     const c = connect(viewer)
     await c.synced
