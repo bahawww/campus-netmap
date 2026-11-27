@@ -106,4 +106,24 @@ describe('editor store', () => {
     expect(next(-1)).toEqual(['d2'])
     expect(next(1)).toEqual(['r1'])
   })
+
+  it('tangga: buat 3 lantai, geser satu lantai = semua ikut, ubah rentang, hapus semua', () => {
+    seed()
+    const ds = useDataStore.getState()
+    ds.updateBuilding('b1', { floors: [{ level: 0, name: 'L1' }, { level: 1, name: 'L2' }, { level: 2, name: 'L3' }] })
+    const pts = rectRing([0.0016, 0.0002], [0.0019, 0.0004])
+    const id = ds.addStair('b1', 0, 2, { pts, shape: 'u' })!
+    const copies = () => D().rooms.features.filter((f) => f.properties.kind === 'stair')
+    expect(copies().map((f) => [f.properties.level, f.properties.shape, f.properties.name])).toEqual([[0, 'u', 'Tangga L1 – L3'], [1, 'u', 'Tangga L1 – L3'], [2, 'u', 'Tangga L1 – L3']])
+    useDataStore.getState().setPts([[id, pts.map(([x, y]) => [x - 0.0001, y] as Pt)]])
+    expect(new Set(copies().map((f) => JSON.stringify(f.geometry))).size).toBe(1)
+    expect(copies()[2].geometry.coordinates[0][0][0]).toBeCloseTo(0.0015)
+    const sid = copies()[0].properties.stair!
+    useDataStore.getState().setStairRange(sid, 0, 1)
+    expect(copies().map((f) => [f.properties.level, f.properties.name])).toEqual([[0, 'Tangga L1 – L2'], [1, 'Tangga L1 – L2']])
+    useMapStore.setState({ buildingId: 'b1', level: 0 })
+    useEditor.setState({ selectedIds: [id] })
+    useEditor.getState().deleteSelected()
+    expect(copies()).toEqual([])
+  })
 })

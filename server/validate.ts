@@ -39,7 +39,7 @@ const CHECKS: Record<Kind, Check> = {
     const p = props(v), g = v.geometry as Record<string, V> | undefined
     return first(feature(v, 'Polygon'), placed(p),
       need(Array.isArray(g?.coordinates) && (g.coordinates as V[]).length >= 1 && (g.coordinates as V[]).length <= 100 && (g.coordinates as V[]).every((r) => pts(r, 4)), 'poligon tidak valid'),
-      need(oneOf('room', 'corridor', 'stair', 'void')(p.kind) && str(p.name) && opt(p.stair, id) && opt(p.seq, int) && opt(p.code, (x) => str(x, 40)) && opt(p.use, (x) => str(x, 100)) && opt(p.capacity, num) && opt(p.color, color), 'properti ruangan tidak valid'))
+      need(oneOf('room', 'corridor', 'stair', 'void')(p.kind) && str(p.name) && opt(p.stair, id) && opt(p.seq, int) && opt(p.shape, oneOf('straight', 'landing', 'u')) && opt(p.code, (x) => str(x, 40)) && opt(p.use, (x) => str(x, 100)) && opt(p.capacity, num) && opt(p.color, color), 'properti ruangan tidak valid'))
   },
   devices: (v) => {
     const p = props(v), g = v.geometry as Record<string, V> | undefined

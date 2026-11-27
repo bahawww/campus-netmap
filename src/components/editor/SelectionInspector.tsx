@@ -1,8 +1,8 @@
 import { useDataStore } from '../../dataStore'
-import { useEditor, type Arrange } from '../../editorStore'
+import { type Arrange } from '../../editorStore'
 import { type DeviceType } from '../../types'
-import { joinOrder, stairIndex, stairInfo, stairSpec } from '../../stairs'
-import { insideNear, open, pointInRing, resizeToM, translate, type Pt } from '../../geo'
+import { SHAPES, shapeOf, stairInfo, stairSpec } from '../../stairs'
+import { insideNear, pointInRing, resizeToM, translate, type Pt } from '../../geo'
 import { btn, check, chk, cx, err, grid2, h2, h3, hint, input, label as labelCls, row, seg, segBtn, select as selectCls, summary, tools } from '../../ui'
 import { DoorOpen, Router as RouterIcon, Server, Waypoints, Wifi, type LucideIcon } from 'lucide-react'
 import { DeviceInspector, DoorInspector, LinkInspector, NumField } from '../inspectors'
@@ -14,7 +14,7 @@ const ARRANGE: [Arrange, string, string][] = [['left', '⇤', 'Rata kiri'], ['cx
 // Tambah cepat dari panel ruangan: perangkat ditaruh di dalam ruangan, pintu lewat alat Pintu
 const QUICK: ['door' | DeviceType, LucideIcon, string][] = [['door', DoorOpen, 'Pintu'], ['ap', Wifi, 'AP'], ['switch', Waypoints, 'Switch'], ['router', RouterIcon, 'Router'], ['server', Server, 'Server']]
 export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
-  const { data, updateRoom, setPts, joinStairs, detachStair, setStairTo, flipStair, ed, selectedIds, building, floors, sel, devs, link, dev, door, room, pts, size, c, goTo } = ctx
+  const { data, updateRoom, setPts, setStairRange, ed, selectedIds, floors, sel, devs, link, dev, door, room, pts, size, c } = ctx
   return (
     <>
       {selectedIds.length > 1 && (() => {
@@ -60,7 +60,7 @@ export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
         const info = isStair ? stairInfo(data.rooms.features) : null
         const it = info?.get(rp.id)
         const segs = it?.segs ?? []
-        const kindLabel = isStair ? (rp.flat ? 'Bordes' : rp.ramp ? 'Landai' : 'Tangga') : KINDS.find((k) => k[0] === rp.kind)![2]
+        const kindLabel = isStair ? (rp.ramp ? 'Landai' : 'Tangga') : KINDS.find((k) => k[0] === rp.kind)![2]
         return (
         <div>
           <h2 className={h2}>{kindLabel} terpilih <small className="ml-1 text-xs text-slate-400">· {floors.find((f) => f.level === rp.level)?.name ?? rp.level}{rp.locked ? ' · 🔒 terkunci' : ''}</small></h2>
@@ -70,60 +70,41 @@ export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
           <div className={cx(seg, 'my-1 flex w-full')} role="group" aria-label="Jenis">
             {KINDS.map(([k, Ic, t]) => <button key={k} className={cx(segBtn(rp.kind === k), 'flex-1 py-1.5')} title={k === 'stair' && !isStair ? 'Jadikan tangga (lalu pilih lantai tujuan)' : t} onClick={() => { if (k !== rp.kind) updateRoom(rp.id, { kind: k }) }}><Ic className="mr-1 inline size-3.5 align-[-2px]" />{t}</button>)}
           </div>
-          {isStair && info && (() => {
-            const dest = it?.dest
-            const fname = (lv: number) => floors.find((f) => f.level === lv)?.name ?? lv
-            const flightLevels = [...new Set(segs.filter((f) => !f.properties.flat).map((f) => f.properties.level))].sort((a, b) => a - b)
-            const spec = stairSpec(rp, room.geometry.coordinates[0], dest, !!it?.viaLanding)
-            // segmen lajur yang sama di lantai tujuan (terdekat di urutan)
-            const me = segs.findIndex((f) => f.properties.id === rp.id)
-            const twin = dest === undefined ? undefined : segs.filter((f) => !f.properties.flat && f.properties.level === dest).sort((a, b) => Math.abs(segs.indexOf(a) - me) - Math.abs(segs.indexOf(b) - me))[0]
-            // tangga lain di gedung ini yang sah digabung (satu pilihan per tangga)
-            const others = [...stairIndex(data.rooms.features)].filter(([sid, l]) => sid !== rp.stair && l[0].properties.building === building.id && typeof joinOrder(data.rooms.features, rp.stair!, sid) !== 'string')
-            const label = (l: typeof segs) => { const lv = [...new Set(l.map((f) => f.properties.level))].sort((a, b) => a - b); return `${lv.map(fname).join(' ↔ ')} · ${l.find((f) => !f.properties.flat)?.properties.name ?? 'Bordes'}${l.every((f) => f.properties.flat) ? ' (bordes)' : ''}` }
-            const join = (sid: string) => { const id = stairIndex(data.rooms.features).get(sid)?.[0]?.properties.id; const err = id ? joinStairs(rp.id, id) : 'Tangga tidak ditemukan'; useEditor.setState({ notice: err ?? '' }) }
-            const segKind = rp.flat ? 'flat' : rp.ramp ? 'ramp' : 'steps'
+          {isStair && it && (() => {
+            const fname = (lv: number) => floors.find((f) => f.level === lv)?.name ?? String(lv + 1)
+            const lv = it.levels, lo = lv[0], hi = lv[lv.length - 1]
+            const spec = stairSpec(rp, room.geometry.coordinates[0], it)
+            const range = (a: number, b: number) => { if (a <= b) setStairRange(rp.stair!, a, b) }
             return (
               <div className="mt-2 rounded-lg border border-orange-200 bg-orange-50/60 px-3 py-2">
-                {!rp.flat && (dest === undefined
-                  ? <p className={err}><b>⚠ Belum punya lantai tujuan.</b> Pilih di "Menuju lantai" di bawah, atau gabungkan dengan tangga lain.</p>
-                  : <p className="mb-1 text-sm font-semibold text-orange-700">{fname(rp.level)} {dest > rp.level ? '↑ naik ke' : '↓ turun ke'} {fname(dest)}</p>)}
-                {rp.flat && <p className="mb-1 text-sm font-semibold text-orange-700">Bordes{flightLevels.length ? ` · ${flightLevels.map(fname).join(' ↔ ')}` : ''}</p>}
-                {spec && <p className={hint}>{rp.ramp ? `Naik ${spec.rise.toFixed(2)} m sepanjang ${spec.run.toFixed(1)} m (${((spec.rise / spec.run) * 100).toFixed(0)}%)` : `${spec.risers} anak tangga · tinggi ${(spec.riser * 100).toFixed(1)} cm · injakan ${(spec.tread * 100).toFixed(0)} cm · lajur ${spec.run.toFixed(1)} m`}{spec.warn && <><br /><b style={{ color: '#e03131' }}>⚠ {spec.warn}</b></>}</p>}
-                <div className={cx(seg, 'my-1 flex w-full')} role="group" aria-label="Jenis segmen">
-                  <button className={cx(segBtn(segKind === 'steps'), 'flex-1 py-1.5')} onClick={() => updateRoom(rp.id, { flat: undefined, ramp: undefined })}>Anak tangga</button>
-                  <button className={cx(segBtn(segKind === 'ramp'), 'flex-1 py-1.5')} onClick={() => updateRoom(rp.id, { flat: undefined, ramp: true })}>Landai</button>
-                  <button className={cx(segBtn(segKind === 'flat'), 'flex-1 py-1.5')} title="Bordes / ruang istirahat tanpa anak tangga" onClick={() => updateRoom(rp.id, { flat: true, ramp: undefined })}>Bordes</button>
+                {lv.length < 2
+                  ? <p className={err}><b>⚠ Hanya di satu lantai.</b> Atur "Sampai lantai" di bawah.</p>
+                  : <p className="mb-1 text-sm font-semibold text-orange-700">{fname(lo)} – {fname(hi)}{lv.length > 2 ? ` · ${lv.length} lantai` : ''}</p>}
+                {spec && <p className={hint}>{rp.ramp ? `Naik ${spec.rise.toFixed(2)} m sepanjang ${spec.run.toFixed(1)} m (${((spec.rise / spec.run) * 100).toFixed(0)}%)` : `${spec.risers} anak tangga per lajur · tinggi ${(spec.riser * 100).toFixed(1)} cm · injakan ${(spec.tread * 100).toFixed(0)} cm · lajur ${spec.run.toFixed(1)} m`}{spec.warn && <><br /><b style={{ color: '#e03131' }}>⚠ {spec.warn}</b></>}</p>}
+                <div className={cx(seg, 'my-1 flex w-full')} role="group" aria-label="Bentuk tangga">
+                  {SHAPES.map(([k, t]) => <button key={k} className={cx(segBtn(shapeOf(rp) === k), 'flex-1 py-1.5')} onClick={() => updateRoom(rp.id, { shape: k === 'straight' ? undefined : k })}>{t}</button>)}
                 </div>
-                {!rp.flat && (flightLevels.length > 2
-                  ? <p className={hint}>Tangga menerus {fname(flightLevels[0])} → {fname(flightLevels[flightLevels.length - 1])}. Untuk mengubah lantainya, hapus lalu gambar ulang.</p>
-                  : <label className={labelCls}>Menuju lantai
-                    <select className={selectCls} value={dest ?? ''} title={dest !== undefined ? 'Segmen di lantai tujuan lama ikut pindah' : 'Segmen pasangannya dibuat di lantai yang dipilih'} onChange={(e) => { if (e.target.value !== '') setStairTo(rp.id, Number(e.target.value)) }}>
-                      {dest === undefined && <option value="">(pilih lantai)</option>}
-                      {floors.filter((f) => f.level !== rp.level).map((f) => <option key={f.level} value={f.level}>{f.level > rp.level ? '↑' : '↓'} {f.name}</option>)}
-                    </select>
-                  </label>)}
-                {!rp.flat && <div className={tools}>
-                  <button className={btn()} title="Tukar ujung bawah/atas (semua lajur tangga ini ikut)" onClick={() => flipStair(rp.id)}>⇅ Balik arah</button>
-                  <button className={btn()} title="Putar anak tangga 90° (lari sepanjang sisi lain)" onClick={() => updateRoom(rp.id, { axis: rp.axis ? undefined : true })}>⟲ Putar anak tangga</button>
-                </div>}
-                {twin && <div className={tools}><button className={btn()} title={`Salin posisi, bentuk, dan arah dari segmennya di ${fname(twin.properties.level)}`} onClick={() => { setPts([[rp.id, open(twin.geometry.coordinates[0])]]); updateRoom(rp.id, { axis: twin.properties.axis, rev: twin.properties.rev }) }}>≡ Samakan bentuk dengan {fname(twin.properties.level)}</button></div>}
-                <details className="group mt-2 text-xs" open={!rp.flat && dest === undefined}>
-                  <summary className={summary}>Susunan tangga · {segs.length} segmen</summary>
-                  <p className={hint}>Urut dari bawah ke atas. Klik untuk membuka segmen di lantainya.</p>
-                  {segs.map((f) => (
-                    <div className={row} key={f.properties.id}>
-                      <button className={btn(f.properties.id === rp.id ? 'on' : 'default')} title="Buka segmen ini" onClick={() => goTo(f.properties.building, f.properties.level, [f.properties.id])}>{f.properties.flat ? '▭' : '☰'} {fname(f.properties.level)} · {f.properties.name || '(tanpa nama)'}</button>
-                      {segs.length > 1 && <button className={btn()} title="Lepas dari tangga ini (jadi tangga sendiri)" onClick={() => detachStair(f.properties.id)}>✕</button>}
-                    </div>
-                  ))}
-                  <label className={labelCls}>Gabungkan dengan tangga lain
-                    <select className={selectCls} value="" disabled={!others.length} onChange={(e) => { if (e.target.value) join(e.target.value) }}>
-                      <option value="">{others.length ? '(pilih tangga / bordes)' : '(tidak ada yang cocok)'}</option>
-                      {others.map(([sid, l]) => <option key={sid} value={sid}>{label(l)}</option>)}
+                <div className={cx(seg, 'my-1 flex w-full')} role="group" aria-label="Anak tangga atau landai">
+                  <button className={cx(segBtn(!rp.ramp), 'flex-1 py-1.5')} onClick={() => updateRoom(rp.id, { ramp: undefined })}>Anak tangga</button>
+                  <button className={cx(segBtn(!!rp.ramp), 'flex-1 py-1.5')} onClick={() => updateRoom(rp.id, { ramp: true })}>Landai</button>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <label className={labelCls}>Dari lantai
+                    <select className={selectCls} value={lo} onChange={(e) => range(Number(e.target.value), hi)}>
+                      {floors.filter((f) => f.level <= hi).map((f) => <option key={f.level} value={f.level}>{f.name}</option>)}
                     </select>
                   </label>
-                </details>
+                  <label className={labelCls}>Sampai lantai
+                    <select className={selectCls} value={hi} onChange={(e) => range(lo, Number(e.target.value))}>
+                      {floors.filter((f) => f.level >= lo).map((f) => <option key={f.level} value={f.level}>{f.name}</option>)}
+                    </select>
+                  </label>
+                </div>
+                <div className={tools}>
+                  <button className={btn()} title="Tukar ujung bawah/atas" onClick={() => updateRoom(rp.id, { rev: rp.rev ? undefined : true })}>⇅ Balik arah</button>
+                  <button className={btn()} title="Putar anak tangga 90° (lari sepanjang sisi lain)" onClick={() => updateRoom(rp.id, { axis: rp.axis ? undefined : true })}>⟲ Putar anak tangga</button>
+                </div>
+                <p className={hint}>Jejak sama di semua lantainya: geser, ubah ukuran, atau ganti bentuk di satu lantai, lantai lain ikut.</p>
               </div>
             )
           })()}
@@ -168,8 +149,8 @@ export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
           </details>
           </fieldset>
           <label className={chk}><input type="checkbox" className={check} checked={!!rp.locked} onChange={ed.toggleLock} /> Kunci (tidak bisa digeser/diubah/dihapus) · L</label>
-          <button className={cx(btn('danger'), 'mt-2')} disabled={rp.locked} title={rp.locked ? 'Buka kunci dulu (L)' : isStair && !rp.flat && segs.length > 1 ? 'Delete · semua segmen tangga ini di semua lantai ikut terhapus (Ctrl+Z untuk batal)' : 'Delete'} onClick={ed.deleteSelected}>
-            {isStair && !rp.flat && segs.length > 1 ? `Hapus tangga (${segs.length} segmen, semua lantai)` : `Hapus ${kindLabel.toLowerCase()}`}
+          <button className={cx(btn('danger'), 'mt-2')} disabled={rp.locked} title={rp.locked ? 'Buka kunci dulu (L)' : isStair && segs.length > 1 ? 'Delete · salinan tangga ini di semua lantai ikut terhapus (Ctrl+Z untuk batal)' : 'Delete'} onClick={ed.deleteSelected}>
+            {isStair && segs.length > 1 ? `Hapus tangga (${segs.length} lantai)` : `Hapus ${kindLabel.toLowerCase()}`}
           </button>
         </div>
         )

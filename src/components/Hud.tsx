@@ -8,7 +8,7 @@ import { useMapStore } from '../store'
 function hint(ed: ReturnType<typeof useEditor.getState>, nSel: number): string {
   const n = ed.draft.length
   switch (ed.tool) {
-    case 'stair': return n ? `Klik sudut seberang ${ed.stairKind === 'flat' ? 'bordes' : ed.stairKind === 'u' ? 'tangga U (dua lajur berdampingan + bordes di ujung jauh; tujuan beberapa lantai = menerus)' : ed.stairKind === 'landing' ? 'tangga + bordes (dibagi 3 di sisi terpanjang: tangga bawah, bordes, tangga atas)' : 'tangga (pasangannya di lantai tujuan dibuat otomatis)'} · ketik ukuran mis. 1.2x3 · Shift = persegi · Esc batal` : 'Klik sudut pertama · lantai tujuan, landai, dan jenis dipilih di toolbar · T lagi = ganti tangga/bordes'
+    case 'stair': return n ? `Klik sudut seberang ${ed.stairKind === 'u' ? 'tangga U (dua lajur + bordes di ujung jauh)' : ed.stairKind === 'landing' ? 'tangga + bordes di tengah' : 'tangga'} (salinan di lantai tujuan dan lantai antara dibuat otomatis) · ketik ukuran mis. 1.2x3 · Shift = persegi · Esc batal` : 'Klik sudut pertama (ujung bawah tangga) · bentuk, lantai tujuan, landai dipilih di toolbar · T lagi = ganti bentuk'
     case 'void': return n ? 'Klik sudut seberang void (bukaan tanpa lantai) · Esc batal' : 'Klik sudut pertama void (ruang kosong tanpa lantai)'
     case 'rect': case 'brect':
       return n ? 'Klik sudut seberang · ketik ukuran (mis. 5x3) lalu Enter · Shift = persegi · Esc batal' : `Klik sudut pertama ${ed.tool === 'brect' ? 'denah gedung' : 'ruangan'} · snap ke titik sudut/tengah/garis sejajar`

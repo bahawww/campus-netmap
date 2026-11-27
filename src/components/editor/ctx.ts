@@ -14,7 +14,7 @@ import { KINDS } from './consts'
 // Semua state, store, dan turunan data yang dipakai bersama oleh shell EditorPanel dan tab-tabnya.
 export function useEditorCtx() {
   const { buildingId, level, setLevel, setBuilding } = useMapStore(useShallow((s) => ({ buildingId: s.buildingId, level: s.level, setLevel: s.setLevel, setBuilding: s.setBuilding })))
-  const { data, renameBuilding, removeBuilding, addFloor, renameFloor, removeFloor, updateRoom, setPts, routeLinks, importAll, updateBuilding, updateFloor, swapFloors, mergeFloors, mergeBuildings, removeHole, joinStairs, detachStair, setStairTo, flipStair } = useDataStore(useShallow((s) => ({ data: s.data, renameBuilding: s.renameBuilding, removeBuilding: s.removeBuilding, addFloor: s.addFloor, renameFloor: s.renameFloor, removeFloor: s.removeFloor, updateRoom: s.updateRoom, setPts: s.setPts, routeLinks: s.routeLinks, importAll: s.importAll, updateBuilding: s.updateBuilding, updateFloor: s.updateFloor, swapFloors: s.swapFloors, mergeFloors: s.mergeFloors, mergeBuildings: s.mergeBuildings, removeHole: s.removeHole, joinStairs: s.joinStairs, detachStair: s.detachStair, setStairTo: s.setStairTo, flipStair: s.flipStair })))
+  const { data, renameBuilding, removeBuilding, addFloor, renameFloor, removeFloor, updateRoom, setPts, routeLinks, importAll, updateBuilding, updateFloor, swapFloors, mergeFloors, mergeBuildings, removeHole, setStairRange } = useDataStore(useShallow((s) => ({ data: s.data, renameBuilding: s.renameBuilding, removeBuilding: s.removeBuilding, addFloor: s.addFloor, renameFloor: s.renameFloor, removeFloor: s.removeFloor, updateRoom: s.updateRoom, setPts: s.setPts, routeLinks: s.routeLinks, importAll: s.importAll, updateBuilding: s.updateBuilding, updateFloor: s.updateFloor, swapFloors: s.swapFloors, mergeFloors: s.mergeFloors, mergeBuildings: s.mergeBuildings, removeHole: s.removeHole, setStairRange: s.setStairRange })))
   const ed = useEditorStable()
   const { tool, setTool, selectedIds, select, setEditing, draft } = ed
   const past = useUndo((s) => s.canUndo)
@@ -65,8 +65,7 @@ export function useEditorCtx() {
   const building = data.buildings.find((b) => b.id === buildingId) ?? data.buildings[0]
   const floors = building.floors
   const rooms = data.rooms.features.filter((f) => f.properties.building === building.id && f.properties.level === level)
-  // tangga/bordes dari lantai lain bisa terpilih (Ctrl+klik bayangannya) dan tetap diedit dari lantai ini
-  const sel = data.rooms.features.filter((f) => f.properties.building === building.id && selectedIds.includes(f.properties.id) && (f.properties.level === level || f.properties.kind === 'stair'))
+  const sel = data.rooms.features.filter((f) => f.properties.building === building.id && selectedIds.includes(f.properties.id) && f.properties.level === level)
   const devs = data.devices.features.filter((f) => f.properties.building === building.id && f.properties.level === level)
   const devF = (id: string) => data.devices.features.find((f) => f.properties.id === id)
   const lenOf = (l: (typeof data.links)[number]) => { const a = devF(l.a), b = devF(l.b); return a && b ? linkMeta(l, a, b).meters : 0 }
@@ -97,7 +96,7 @@ export function useEditorCtx() {
         : dev
           ? dev.properties.name
           : room
-            ? room.properties.name || (room.properties.kind === 'stair' ? (room.properties.flat ? 'Bordes' : room.properties.ramp ? 'Landai' : 'Tangga') : KINDS.find((k) => k[0] === room.properties.kind)![2])
+            ? room.properties.name || (room.properties.kind === 'stair' ? (room.properties.ramp ? 'Landai' : 'Tangga') : KINDS.find((k) => k[0] === room.properties.kind)![2])
             : ''
 
   // Buka objek di gedung/lantainya, pilih, dan arahkan kamera ke sana
@@ -110,6 +109,6 @@ export function useEditorCtx() {
   }
   const bsize = sizeM(building.outline as Pt[])
   const bmode = ed.mode === 'building'
-  return { buildingId, level, setLevel, setBuilding, data, renameBuilding, removeBuilding, addFloor, renameFloor, removeFloor, updateRoom, setPts, routeLinks, importAll, updateBuilding, updateFloor, swapFloors, mergeFloors, mergeBuildings, removeHole, joinStairs, detachStair, setStairTo, flipStair, ed, tool, setTool, selectedIds, select, setEditing, draft, past, sync, peers, following, myName, clip, newFloor, setNewFloor, mergeFl, setMergeFl, mergeBl, setMergeBl, mergeMsg, setMergeMsg, copyFloor, setCopyFloor, mergeMode, setMergeMode, tab, setTab, dismissedSelKey, setDismissedSelKey, showData, setShowData, query, setQuery, insertAt, setInsertAt, showLinks, showLabels, toggleView, issues, setIssues, building, floors, rooms, sel, devs, devF, lenOf, scopeOf, SCOPE, crossLinks, floorLabel, floorLinks, totals, link, devName, dev, floorDoors, door, room, pts, size, c, hasSelection, selKey, showInspector, selSummary, goTo, bsize, bmode }
+  return { buildingId, level, setLevel, setBuilding, data, renameBuilding, removeBuilding, addFloor, renameFloor, removeFloor, updateRoom, setPts, routeLinks, importAll, updateBuilding, updateFloor, swapFloors, mergeFloors, mergeBuildings, removeHole, setStairRange, ed, tool, setTool, selectedIds, select, setEditing, draft, past, sync, peers, following, myName, clip, newFloor, setNewFloor, mergeFl, setMergeFl, mergeBl, setMergeBl, mergeMsg, setMergeMsg, copyFloor, setCopyFloor, mergeMode, setMergeMode, tab, setTab, dismissedSelKey, setDismissedSelKey, showData, setShowData, query, setQuery, insertAt, setInsertAt, showLinks, showLabels, toggleView, issues, setIssues, building, floors, rooms, sel, devs, devF, lenOf, scopeOf, SCOPE, crossLinks, floorLabel, floorLinks, totals, link, devName, dev, floorDoors, door, room, pts, size, c, hasSelection, selKey, showInspector, selSummary, goTo, bsize, bmode }
 }
 export type EditorCtx = NonNullable<ReturnType<typeof useEditorCtx>>
