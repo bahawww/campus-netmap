@@ -1,5 +1,5 @@
 import type { ServerResponse } from 'node:http'
-import type { ServerPlugin } from '../host.ts'
+import type { Handler, ServerPlugin } from '../host.ts'
 import { db } from '../db.ts'
 import { capture } from '../doc.ts'
 import type { Range } from '../../src/metrics/types.ts'
@@ -48,7 +48,9 @@ export function metrics(source = process.env.METRICS_SOURCE || 'dummy'): ServerP
     install(host) {
       const provider = PROVIDERS[source]
       if (!provider) host.config.logger.warn(`netmap: METRICS_SOURCE=${source} belum tersedia, /api/metrics membalas 503`)
-      host.middlewares.use('/api/metrics', (req, res, next) => {
+      // Jalur utama /api/twin: ad-blocker (EasyPrivacy) memblokir URL berisi /metrics sebagai pelacak, fetch gagal di browser.
+      // /api/metrics tetap dilayani sebagai alias.
+      const handler: Handler = (req, res, next) => {
         if (req.method !== 'GET') return next()
         if (!provider) return json(res, 503, { error: `Sumber metrik "${source}" belum tersedia` })
         const url = new URL(req.url ?? '/', 'http://x')
@@ -73,7 +75,9 @@ export function metrics(source = process.env.METRICS_SOURCE || 'dummy'): ServerP
           return d ? json(res, 200, d) : json(res, 404, { error: 'Perangkat tidak ditemukan' })
         }
         next()
-      })
+      }
+      host.middlewares.use('/api/twin', handler)
+      host.middlewares.use('/api/metrics', handler)
     },
   }
 }

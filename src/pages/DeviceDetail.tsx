@@ -25,7 +25,7 @@ function useDetail(id: string) {
   const [state, setState] = useState<{ id: string; d?: Detail; missing?: boolean; error?: string }>({ id })
   useEffect(() => {
     let live = true
-    fetch(`/api/metrics/devices/${encodeURIComponent(id)}`).then(authed).then(async (r) => {
+    fetch(`/api/twin/devices/${encodeURIComponent(id)}`).then(authed).then(async (r) => {
       if (!live) return
       if (r.status === 404) return setState({ id, missing: true })
       if (!r.ok) throw new Error(String(r.status))
