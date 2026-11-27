@@ -10,6 +10,7 @@ import { btn, check, chip, chk, cx, hint, label, range, select as selectCls, stD
 import { DeviceHistorySkeleton } from './ui/Skeleton'
 import { StatusBadge } from './ui/StatusBadge'
 import { floorLabel } from '../dataUtil'
+import { onLinkClick } from '../router'
 
 const secHead = 'mb-2 flex items-center justify-between gap-2 text-[11px] font-medium text-slate-500'
 
@@ -61,7 +62,6 @@ export function LiveTab({ data }: { data: Data }) {
   const seen = useLive((s) => s.seen)
   const select = useMapStore((s) => s.select)
   const selectedId = useMapStore((s) => s.selectedId)
-  const setView = useMapStore((s) => s.setView)
 
   const list = useMemo(() => [...devices.features].map((f) => f.properties).sort((x, y) => x.name.localeCompare(y.name)), [devices])
   const name = (id: string) => devices.features.find((f) => f.properties.id === id)?.properties.name ?? id
@@ -182,10 +182,10 @@ export function LiveTab({ data }: { data: Data }) {
             ))}
           </div>
         )}
-        <button type="button" className={cx(btn('ghost', 'sm'), 'mt-2 w-full justify-between text-primary-700')} onClick={() => setView('monitoring')}>
-          <span>Buka dashboard Monitoring</span>
+        <a href="/pemantauan" className={cx(btn('ghost', 'sm'), 'mt-2 w-full justify-between text-primary-700')} onClick={(e) => onLinkClick(e)}>
+          <span>Buka pemantauan perangkat</span>
           <span>→</span>
-        </button>
+        </a>
       </section>
     </div>
   )
