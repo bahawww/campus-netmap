@@ -162,7 +162,7 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
             <ThemeToggle className={iconBtn} />
           </div>
         </header>
-        <main className={cx('min-h-0 flex-1', bleed ? 'relative overflow-hidden' : 'overflow-y-auto p-4 sm:p-6')}>{children}</main>
+        <main className={cx('relative min-h-0 flex-1', bleed ? 'overflow-hidden' : 'overflow-y-auto p-4 sm:p-6')}>{children}</main>
       </div>
       <Drawer open={drawer} onClose={() => setDrawer(false)} />
     </div>
