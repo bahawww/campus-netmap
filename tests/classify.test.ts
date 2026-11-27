@@ -20,6 +20,13 @@ describe('deteksi pola topologi', () => {
     expect(c.patterns[0].members).toHaveLength(4)
   })
 
+  it('ring: siklus yang memuat router tetap dilaporkan ring', () => {
+    expect(kinds(N('r1', 's1', 's2'), E('r1-s1', 's1-s2', 's2-r1'))).toEqual(['ring'])
+    const c = classifyTopology(N('r1', 's1', 's2', 's3'), E('r1-s1', 's1-s2', 's2-s3', 's3-r1'))
+    expect(c.patterns).toMatchObject([{ kind: 'ring', members: ['r1', 's1', 's2', 's3'] }])
+    expect(c.patterns[0].edges).toHaveLength(4)
+  })
+
   it('bus: daisy chain switch dengan AP menggantung tetap satu rantai', () => {
     const c = classifyTopology(N('r1', 's1', 's2', 's3', 'a1', 'a2'), E('r1-s1', 's1-s2', 's2-s3', 's1-a1', 's2-a2'))
     const bus = c.patterns.find((p) => p.kind === 'bus')!
