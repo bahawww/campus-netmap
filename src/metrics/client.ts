@@ -6,6 +6,8 @@ import type { Anomaly, DeviceMetric, LinkMetric, MetricEvent, Range, Summary, Th
 // Klien /api/metrics: satu-satunya jalur frontend ke metrik (tidak tahu sumbernya dummy atau SNMP).
 // Polling tiap 30 detik selama tab terlihat.
 export const POLL_MS = 30_000
+const RETRY_MS = 5_000
+let retry: ReturnType<typeof setTimeout> | undefined
 
 interface MetricsState {
   summary?: Summary; devices?: DeviceMetric[]; links?: LinkMetric[]; events?: MetricEvent[]; anomalies?: Anomaly[]
@@ -32,7 +34,11 @@ export async function refreshMetrics() {
     const [summary, devices, links, events, anomalies] = await Promise.all([get<Summary>('summary'), get<DeviceMetric[]>('devices'), get<LinkMetric[]>('links'), get<MetricEvent[]>('events'), get<Anomaly[]>('anomalies')])
     useMetrics.setState({ summary, devices, links, events, anomalies, at: Date.now(), error: undefined })
     await loadThroughput(useMetrics.getState().range)
-  } catch (e) { useMetrics.setState({ error: e instanceof Error ? e.message : String(e) }) }
+  } catch (e) {
+    useMetrics.setState({ error: e instanceof Error ? e.message : String(e) })
+    // Gagal (server restart, jaringan putus): coba lagi cepat, jangan tunggu poll 30 dtk berikutnya
+    if (!retry) retry = setTimeout(() => { retry = undefined; void refreshMetrics() }, RETRY_MS)
+  }
 }
 
 let timer: ReturnType<typeof setInterval> | undefined
