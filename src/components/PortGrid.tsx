@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { useDataStore } from '../dataStore'
 import type { DeviceProps, Link } from '../types'
+import { portConflict } from '../links'
 import { cx, inputSm, select } from '../ui'
 
 // Panel port: kotak per port (hijau = terpakai, merah = bentrok/lebih dari satu kabel, abu = kosong). Klik port untuk lihat/ubah VLAN, catatan, dan memasang kabel.
 const num = (s?: string) => { const m = /(\d+)\s*$/.exec(s ?? ''); return m ? Number(m[1]) : null }
-
 export default function PortGrid({ dev, links, names, editable }: { dev: DeviceProps; links: Link[]; names: Record<string, string>; editable?: boolean }) {
   const updateDevice = useDataStore((s) => s.updateDevice)
   const updateLink = useDataStore((s) => s.updateLink)
@@ -20,6 +20,7 @@ export default function PortGrid({ dev, links, names, editable }: { dev: DeviceP
   const prefix = /^(.*?)\d*\s*$/.exec(side(mine.find((l) => side(l).port) ?? mine[0] ?? ({} as Link)).port ?? '')?.[1] || 'ether'
   const used = [...byPort.values()].filter((v) => v.length).length
   const over = !!dev.ports && [...byPort.keys()].some((n) => n > dev.ports!)
+  const clash = (ls: Link[]) => portConflict(ls.map((l) => side(l).port))
   const cur = sel !== null ? byPort.get(sel) ?? [] : []
   const info = sel !== null ? dev.portInfo?.[String(sel)] : undefined
   const setInfo = (patch: { vlan?: string; note?: string }) => updateDevice(dev.id, { portInfo: { ...dev.portInfo, [String(sel)]: { ...info, ...patch } } })
@@ -30,7 +31,7 @@ export default function PortGrid({ dev, links, names, editable }: { dev: DeviceP
       <div className="mt-1 grid grid-cols-[repeat(auto-fill,minmax(28px,1fr))] gap-1">
         {Array.from({ length: total }, (_, i) => i + 1).map((n) => {
           const ls = byPort.get(n) ?? []
-          const cls = ls.length > 1 ? 'border-red-500 bg-red-200 text-red-900' : ls.length ? 'border-emerald-500 bg-emerald-100 text-emerald-900' : 'border-slate-300 bg-slate-50 text-slate-600'
+          const cls = clash(ls) ? 'border-red-500 bg-red-200 text-red-900' : ls.length ? 'border-emerald-500 bg-emerald-100 text-emerald-900' : 'border-slate-300 bg-slate-50 text-slate-600'
           const v = dev.portInfo?.[String(n)]?.vlan
           return (
             <button key={n} className={cx('relative cursor-pointer rounded-md border py-1 text-[11px] font-medium transition-colors hover:brightness-95', cls, sel === n && 'outline-2 outline-primary-600')} onClick={() => setSel(sel === n ? null : n)}

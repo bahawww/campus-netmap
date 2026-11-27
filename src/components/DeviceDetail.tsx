@@ -39,8 +39,16 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
   const copyTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => () => clearTimeout(copyTimer.current), [])
 
-  const copyText = (kind: 'ip' | 'mac' | 'qr', text: string) => {
-    void navigator.clipboard?.writeText(text)
+  // writeText hanya ada di konteks aman (https/localhost); di http biasa pakai textarea tersembunyi + execCommand
+  const writeClip = async (text: string) => {
+    try { await navigator.clipboard.writeText(text); return true } catch { /* coba cadangan */ }
+    const ta = document.createElement('textarea')
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0'
+    document.body.appendChild(ta); ta.select()
+    try { return document.execCommand('copy') } catch { return false } finally { ta.remove() }
+  }
+  const copyText = async (kind: 'ip' | 'mac' | 'qr', text: string) => {
+    if (!(await writeClip(text))) { toast.error('Gagal menyalin ke clipboard.'); return }
     setCopied(kind)
     toast.success(`${kind.toUpperCase()} disalin ke clipboard.`)
     clearTimeout(copyTimer.current)

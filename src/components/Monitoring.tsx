@@ -2,9 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronRight, Download, Ellipsis, Search } from 'lucide-react'
 import type { Data } from '../dataStore'
 import { buildGraph, impactOf } from '../analysis'
-import { SOURCE_NAME, effStatus, fmtAgo, librenms as fetchLnms, nms as fetchNms, useLive, useLiveDevices, type HourPoint, type Lnms, type Nms, type St } from '../live'
+import { SOURCE_NAME, effStatus, fmtAgo, librenms as fetchLnms, nms as fetchNms, useLive, useLiveDevices, useLiveFull, type HourPoint, type Lnms, type Nms, type St } from '../live'
 import { useMe } from '../collab'
-import { exportXlsx } from '../report'
+import { exportEventsCsv, exportXlsx } from '../report'
 import { useMapStore } from '../store'
 import ThemeToggle from './ThemeToggle'
 import { toast } from './ui/Toast'
@@ -21,6 +21,9 @@ const ST_DOT: Record<St, string> = { up: 'bg-dash-success', down: 'bg-dash-error
 const HEALTH_TEXT: Record<Health, string> = { ok: 'Normal', degraded: 'Sebagian down', split: 'Terputus', down: 'Mati', unknown: 'Tidak dipantau' }
 const HEALTH_CLS: Record<Health, string> = { ok: 'bg-dash-success/10 text-dash-success', degraded: 'bg-dash-warning/10 text-dash-warning', split: 'bg-dash-error/10 text-dash-error', down: 'bg-dash-error/15 text-dash-error', unknown: 'bg-dash-neutral/10 text-dash-neutral' }
 const SEV_CLS: Record<string, string> = { critical: 'bg-dash-error/10 text-dash-error', warning: 'bg-dash-warning/10 text-dash-warning', ok: 'bg-dash-success/10 text-dash-success' }
+// Severity di luar daftar ini (mis. 'info') diurutkan paling akhir dan bergaya netral, bukan dianggap critical
+const SEV_RANK = (s: string) => { const i = ['critical', 'warning', 'ok'].indexOf(s); return i < 0 ? 3 : i }
+const SEV_NEUTRAL = 'bg-dash-neutral/10 text-dash-neutral'
 const pct = (v: number | null | undefined) => (v === null || v === undefined ? '–' : `${(v * 100).toFixed(v >= 0.9995 ? 0 : 1).replace('.', ',')}%`)
 const ms = (v: number | null | undefined) => (v === null || v === undefined ? '–' : `${(v < 10 ? v.toFixed(1) : String(Math.round(v))).replace('.', ',')} ms`)
 const hhmm = (t: number) => { const d = new Date(t); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` }
@@ -116,6 +119,8 @@ function HourChart({ hours, mode }: { hours: HourPoint[]; mode: 'avail' | 'rtt' 
 
 export default function Monitoring({ data }: { data: Data }) {
   const live = useLiveDevices()
+  const liveFull = useLiveFull() // RTT berubah tiap poll; `live` (stable) hanya berganti saat status berubah
+  const enabled = useLive((s) => s.enabled)
   const isAdmin = useMe((s) => s.role === 'admin')
   const events = useLive((s) => s.events)
   const source = useLive((s) => s.source)
@@ -128,6 +133,7 @@ export default function Monitoring({ data }: { data: Data }) {
   const [stats, setStats] = useState<Nms | null>(null)
   const [lnms, setLnms] = useState<Lnms | null>(null)
   const [err, setErr] = useState(false)
+  const [lErr, setLErr] = useState(false)
   const [q, setQ] = useState('')
   const [fSt, setFSt] = useState<'all' | St>('all')
   const [page, setPage] = useState(0)
@@ -140,7 +146,7 @@ export default function Monitoring({ data }: { data: Data }) {
     const load = () => {
       if (document.hidden) return
       fetchNms().then((s) => { if (on) { setStats(s); setErr(false) } }, () => { if (on) setErr(true) })
-      fetchLnms().then((x) => { if (on) setLnms(x) }, () => undefined)
+      fetchLnms().then((x) => { if (on) { setLnms(x); setLErr(false) } }, () => { if (on) setLErr(true) })
     }
     load()
     const t = setInterval(load, 30_000)
@@ -169,8 +175,10 @@ export default function Monitoring({ data }: { data: Data }) {
 
   const hours = stats?.hours ?? []
   const tot = hours.reduce((s, h) => ({ n: s.n + h.n, up: s.up + h.up }), { n: 0, up: 0 })
-  const rtts = hours.filter((h) => h.avg !== null)
-  const avgRtt = rtts.length ? rtts.reduce((s, h) => s + h.avg!, 0) / rtts.length : null
+  // rata-rata berbobot jumlah sampel (n) per jam
+  const rtts = hours.filter((h) => h.avg !== null && h.n > 0)
+  const rttN = rtts.reduce((s, h) => s + h.n, 0)
+  const avgRtt = rttN ? rtts.reduce((s, h) => s + h.avg! * h.n, 0) / rttN : null
   const availSeries = hours.map((h) => (h.n ? h.up / h.n : null))
   const downSeries = hours.map((h) => (h.n ? (h.n - h.up) / h.n : null))
   const worst = hours.reduce<HourPoint | null>((a, h) => (h.n && (!a || h.up / h.n < a.up / a.n) ? h : a), null)
@@ -189,7 +197,7 @@ export default function Monitoring({ data }: { data: Data }) {
 
   // LibreNMS (bila dikonfigurasi di server): alert aktif, port, uptime, tautan, dan pencocokan perangkat
   const L = lnms?.enabled ? lnms : null
-  const lAlerts = L ? [...L.alerts].sort((a, b) => ['critical', 'warning', 'ok'].indexOf(a.severity) - ['critical', 'warning', 'ok'].indexOf(b.severity) || b.timestamp.localeCompare(a.timestamp)) : []
+  const lAlerts = L ? [...L.alerts].sort((a, b) => SEV_RANK(a.severity) - SEV_RANK(b.severity) || b.timestamp.localeCompare(a.timestamp)) : []
   const lMatched = L ? Object.keys(L.devices).length : 0
 
   const ql = q.trim().toLowerCase()
@@ -198,7 +206,7 @@ export default function Monitoring({ data }: { data: Data }) {
   const pages = Math.max(1, Math.ceil(rows.length / PAGE)), cur = Math.min(page, pages - 1)
   const shown = rows.slice(cur * PAGE, cur * PAGE + PAGE)
 
-  const live_ = !ok || err ? { t: 'Terputus', c: 'bg-dash-error/10 text-dash-error', d: 'bg-dash-error' } : stale ? { t: 'Data lama', c: 'bg-dash-warning/10 text-dash-warning', d: 'bg-dash-warning' } : { t: 'Live', c: 'bg-dash-success/10 text-dash-success', d: 'bg-dash-success' }
+  const live_ = !enabled ? { t: 'Ping dimatikan', c: 'bg-dash-neutral/10 text-dash-neutral', d: 'bg-dash-neutral' } : !ok || err ? { t: 'Terputus', c: 'bg-dash-error/10 text-dash-error', d: 'bg-dash-error' } : stale ? { t: 'Data lama', c: 'bg-dash-warning/10 text-dash-warning', d: 'bg-dash-warning' } : { t: 'Live', c: 'bg-dash-success/10 text-dash-success', d: 'bg-dash-success' }
   const showDown = () => { setFSt('down'); setPage(0); tableRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }
 
   return (
@@ -209,7 +217,7 @@ export default function Monitoring({ data }: { data: Data }) {
         </nav>
         <div className="flex items-center gap-2">
           <span className={cx('inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs leading-4 font-semibold', live_.c)} role="status"><span className={cx('size-1.5 rounded-full', live_.d)} />{live_.t}</span>
-          <button type="button" className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-dash-fg px-3 text-[13px] leading-5 font-semibold text-dash-bg transition-opacity hover:opacity-90 disabled:opacity-50" disabled={busy} onClick={() => { setBusy(true); exportXlsx(data).then(() => toast.success('Laporan Excel berhasil diunduh.')).catch(() => toast.error('Gagal mengekspor laporan Excel.')).finally(() => setBusy(false)) }}>
+          <button type="button" className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-dash-fg px-3 text-[13px] leading-5 font-semibold text-dash-bg transition-opacity hover:opacity-90 disabled:opacity-50" disabled={busy} onClick={() => { setBusy(true); exportXlsx(data, live).then(() => toast.success('Laporan Excel berhasil diunduh.')).catch(() => toast.error('Gagal mengekspor laporan Excel.')).finally(() => setBusy(false)) }}>
             <Download className="size-4" aria-hidden="true" />{busy ? 'Menyiapkan…' : 'Ekspor Excel'}
           </button>
           <ThemeToggle className="flex size-8 cursor-pointer items-center justify-center rounded-lg border border-dash-border text-dash-fg hover:bg-dash-surface" />
@@ -225,9 +233,9 @@ export default function Monitoring({ data }: { data: Data }) {
       </header>
 
       <div className="flex flex-col gap-4 p-6">
-        {(stale || L?.error) && (
+        {(stale || L?.error || L?.stale || lErr) && (
           <p className="rounded-[10px] border border-dash-warning/30 bg-dash-warning/10 px-3 py-2 text-dash-warning" role="alert">
-            {L?.error ? `Gagal mengambil data LibreNMS: ${L.error}` : `${source === 'librenms' ? 'LibreNMS tidak bisa diakses' : 'Probe kampus tidak melapor'}${seen ? ` sejak ${fmtAgo(seen)} lalu` : ''}. Status live tidak diketahui; yang tampil adalah status manual.`}
+            {L?.error ? `Gagal mengambil data LibreNMS: ${L.error}` : stale ? `${source === 'librenms' ? 'LibreNMS tidak bisa diakses' : 'Probe kampus tidak melapor'}${seen ? ` sejak ${fmtAgo(seen)} lalu` : ''}. Status live tidak diketahui; yang tampil adalah status manual.` : lErr ? 'Gagal memuat data LibreNMS dari server; yang tampil bisa sudah lama.' : 'Data LibreNMS sudah lama (server gagal menyegarkan).'}
           </p>
         )}
 
@@ -303,7 +311,7 @@ export default function Monitoring({ data }: { data: Data }) {
                 </tr></thead>
                 <tbody>
                   {shown.map((d) => {
-                    const st = stOf(d), l = live[d.id], s = stats?.devices[d.id], x = L?.devices[d.id], pt = x?.ports
+                    const st = stOf(d), l = liveFull[d.id], s = stats?.devices[d.id], x = L?.devices[d.id], pt = x?.ports
                     return (
                       <tr key={d.id} className="border-b border-dash-border last:border-b-0">
                         <td className="py-3 pr-3"><span>{d.name}</span> <span className="text-xs text-dash-subtle">{TYPE_LABEL[d.type]}</span></td>
@@ -346,7 +354,7 @@ export default function Monitoring({ data }: { data: Data }) {
             </section>
 
             <section className={cx(card, 'flex flex-col gap-3')} aria-label="Kejadian terbaru">
-              <CardHead heading="Kejadian terbaru" meta="Hari ini" />
+              <CardHead heading="Kejadian terbaru" meta={<>{events.length > 0 && <button type="button" className={btnOutline} onClick={() => exportEventsCsv(events)}>CSV</button>}</>} note="Sesi server ini, maks. 30 kejadian" />
               {!events.length ? <p className="text-dash-subtle">Belum ada perubahan status.</p> : (
                 <ul className="m-0 flex max-h-96 list-none flex-col gap-3.5 overflow-y-auto p-0">
                   {[...events].reverse().slice(0, 30).map((e, i) => {
@@ -390,7 +398,7 @@ export default function Monitoring({ data }: { data: Data }) {
                     const d = a.netmap ? devs.find((x) => x.id === a.netmap) : undefined
                     return (
                       <li key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
-                        <span className={cx('rounded-md px-1.5 py-0.5 text-xs leading-4 font-semibold', SEV_CLS[a.severity] ?? SEV_CLS.critical)}>{a.severity}</span>
+                        <span className={cx('rounded-md px-1.5 py-0.5 text-xs leading-4 font-semibold', SEV_CLS[a.severity] ?? SEV_NEUTRAL)}>{a.severity}</span>
                         <span className="min-w-0 flex-1"><span className="block">{a.name}</span><span className="block text-xs leading-4 text-dash-subtle">{d?.name ?? a.hostname}{d ? '' : ' (tidak ada di peta)'}, {a.timestamp}</span></span>
                         {d && <button type="button" className="h-6 cursor-pointer rounded-md border border-dash-border px-2 text-xs leading-4 font-semibold hover:bg-dash-surface" onClick={() => open(d)}>Peta</button>}
                       </li>

@@ -20,7 +20,8 @@ export function DeviceHistory({ id, name, layout = 'inline' }: { id: string; nam
   if (!rows || !res) return <DeviceHistorySkeleton />
   const since = (h: number) => rows.filter((r) => r.t > res.now - h * 3_600_000)
   const pct = (rs: HourStat[]) => { const n = rs.reduce((s, r) => s + r.n, 0); return n ? `${((100 * rs.reduce((s, r) => s + r.up, 0)) / n).toFixed(1)}%` : '–' }
-  const avg = (rs: HourStat[]) => { const v = rs.filter((r) => r.avg !== null); return v.length ? `${(v.reduce((s, r) => s + r.avg!, 0) / v.length).toFixed(1)} ms` : '–' }
+  // rata-rata berbobot jumlah sampel (n) per jam, bukan rata-rata dari rata-rata
+  const avg = (rs: HourStat[]) => { const v = rs.filter((r) => r.avg !== null && r.n > 0); const n = v.reduce((s, r) => s + r.n, 0); return n ? `${(v.reduce((s, r) => s + r.avg! * r.n, 0) / n).toFixed(1)} ms` : '–' }
   if (layout === 'grid') {
     const h24 = since(24)
     return (
@@ -80,8 +81,7 @@ export function LiveTab({ data }: { data: Data }) {
       const bn = (f: typeof x) => buildings.find((q) => q.id === f.properties.building)
       const fl = (f: typeof x) => `${bn(f)?.name} · ${bn(f)?.floors.find((q) => q.level === f.properties.level)?.name.trim() ?? f.properties.level}`
       const downDevs = [x, y].filter((f) => effStatus(f.properties, live) === 'down').map((f) => f.properties.name)
-      const rtts = [x, y].map((f) => live[f.properties.id]?.rtt).filter((v): v is number => v !== undefined)
-      return [{ l, m, x, y, down: downDevs, where: `${fl(x)} ↔ ${fl(y)}`, rtt: rtts.length ? rtts.reduce((s, v) => s + v, 0) / rtts.length : undefined }]
+      return [{ l, m, x, y, down: downDevs, where: `${fl(x)} ↔ ${fl(y)}` }]
     }).sort((p, q) => Number(q.m.scope === 'backbone') - Number(p.m.scope === 'backbone') || q.down.length - p.down.length)
   }, [links, devices, buildings, live])
   const bbDown = bb.filter((r) => r.down.length).length
@@ -160,7 +160,7 @@ export function LiveTab({ data }: { data: Data }) {
                   {r.down.length ? <span className="shrink-0 rounded-md bg-red-50 px-1.5 py-px text-[11px] font-semibold text-red-700">Terganggu</span> : <span className="size-2 shrink-0 rounded-full bg-emerald-500" role="img" aria-label="Normal" />}
                   <span className="min-w-0 flex-1 truncate font-semibold text-slate-800">{r.x.properties.name} ↔ {r.y.properties.name}</span>
                 </div>
-                <small className={cx(sub, 'tabular-nums')}>{r.m.scope === 'backbone' ? 'Backbone' : 'Antar lantai'} · {r.l.kind} · {r.m.meters.toFixed(0)} m{r.rtt !== undefined ? ` · ~${r.rtt.toFixed(1)} ms` : ''} · {r.where}{r.down.length ? ` · ${r.down.join(', ')} DOWN` : ''}</small>
+                <small className={cx(sub, 'tabular-nums')}>{r.m.scope === 'backbone' ? 'Backbone' : 'Antar lantai'} · {r.l.kind} · {r.m.meters.toFixed(0)} m · {r.where}{r.down.length ? ` · ${r.down.join(', ')} DOWN` : ''}</small>
               </button>
             ))}
           </div>
@@ -192,6 +192,7 @@ export function LiveTab({ data }: { data: Data }) {
 }
 
 export function ToolsTab({ data }: { data: Data }) {
+  const live = useLiveFull()
   const { devices, links, buildings } = data
   const view = useMapStore((s) => s.view)
   const buildingId = useMapStore((s) => s.buildingId)
@@ -284,8 +285,8 @@ export function ToolsTab({ data }: { data: Data }) {
       <section className="border-t border-slate-200 pt-3">
         <div className={secHead}><span>Laporan &amp; ekspor</span></div>
         <div className="my-2 flex flex-wrap gap-1.5">
-          <button type="button" className={btn()} disabled={!!busy} onClick={() => run('pdf', () => exportPdf(data, buildingId ? { building: buildingId } : undefined))}>{busy === 'pdf' ? '…' : `PDF ${buildingId ? 'gedung ini' : 'semua gedung'}`}</button>
-          <button type="button" className={btn()} disabled={!!busy} onClick={() => run('xlsx', () => exportXlsx(data))}>{busy === 'xlsx' ? '…' : 'Excel inventaris'}</button>
+          <button type="button" className={btn()} disabled={!!busy} onClick={() => run('pdf', () => exportPdf(data, buildingId ? { building: buildingId } : undefined, live))}>{busy === 'pdf' ? '…' : `PDF ${buildingId ? 'gedung ini' : 'semua gedung'}`}</button>
+          <button type="button" className={btn()} disabled={!!busy} onClick={() => run('xlsx', () => exportXlsx(data, live))}>{busy === 'xlsx' ? '…' : 'Excel inventaris'}</button>
           <button type="button" className={btn()} disabled={!!busy} title="Label tempel dengan QR: dipindai membuka peta di perangkat itu" onClick={() => run('qr', () => exportLabels(data, location.origin, buildingId ? { building: buildingId } : undefined))}>{busy === 'qr' ? '…' : `Label QR ${buildingId ? 'gedung ini' : 'semua'}`}</button>
         </div>
         <p className={hint}>PDF: denah per lantai + tabel perangkat dan kabel. Excel: sheet Perangkat dan Kabel.</p>
