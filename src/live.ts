@@ -31,12 +31,15 @@ const sameEvents = (a: StatusEvent[], b: StatusEvent[]) => a.length === b.length
 // Sesi habis: API membalas 401 (bukan JSON). Kembali ke halaman masuk, jangan biarkan tampilan diam dengan data basi.
 export const authed = (r: Response) => { if (r.status === 401) location.assign('/login'); return r }
 
+// Sumber metrik dummy (showcase): status peta diisi dari /api/metrics (src/metrics/client.ts), poll /api/status berhenti
+export const liveOverride = { on: false }
+
 let timer: ReturnType<typeof setInterval> | undefined
 let seq = 0, applied = 0 // nomor urut poll: respons lebih lama yang tiba belakangan tidak boleh menimpa yang lebih baru
 export function startLive() {
   if (timer) return
   const poll = async () => {
-    if (document.hidden) return
+    if (document.hidden || liveOverride.on) return
     const mine = ++seq
     try {
       const r = authed(await fetch('/api/status'))
