@@ -60,6 +60,18 @@ describe('server mandiri', () => {
     expect((await fetch(`${BASE}/healthz`)).status).toBe(200)
   })
 
+  it('metrik: butuh login, sumber dummy, range divalidasi, ID dari peta', async () => {
+    expect((await fetch(`${BASE}/api/metrics/summary`)).status).toBe(401)
+    const s = await (await fetch(`${BASE}/api/metrics/summary`, { headers: cookieOf(viewer) })).json() as { source: string; total: number }
+    expect(s.source).toBe('dummy')
+    expect(s.total).toBeGreaterThan(0)
+    expect((await fetch(`${BASE}/api/metrics/throughput?range=1y`, { headers: cookieOf(viewer) })).status).toBe(400)
+    const devs = await (await fetch(`${BASE}/api/metrics/devices`, { headers: cookieOf(viewer) })).json() as { id: string }[]
+    expect(devs).toHaveLength(s.total)
+    expect((await fetch(`${BASE}/api/metrics/devices/${encodeURIComponent(devs[0].id)}`, { headers: cookieOf(viewer) })).status).toBe(200)
+    expect((await fetch(`${BASE}/api/metrics/devices/tidak-ada`, { headers: cookieOf(viewer) })).status).toBe(404)
+  })
+
   it('logout menutup socket /collab yang sedang terbuka dan mencabut sesi', async () => {
     const sid = (await login('ed', 'password123'))!
     const c = connect(sid)
