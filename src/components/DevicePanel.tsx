@@ -183,6 +183,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
   const activeFloorLabel = floorNameOf(building, level)
 
   const liveDotCls = !ok || downCount > 0 ? 'bg-red-500' : enabled && stale ? 'bg-amber-500' : enabled ? 'bg-emerald-500' : 'bg-slate-400'
+  const liveText = !ok ? 'Pemantau mati' : downCount > 0 ? `${downCount} DOWN` : enabled && stale ? 'Tidak melapor' : enabled ? 'Live' : 'Ping mati' // label teks: warna saja tidak cukup (a11y)
   const liveDotTitle = !ok
     ? 'Server pemantau tidak merespons'
     : downCount > 0
@@ -674,11 +675,13 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
           </button>
         )}
         <div className="flex items-center gap-2 text-xs">
-          <span className={cx('size-2 flex-none rounded-full', liveDotCls)} title={liveDotTitle} />
           <span className="flex size-6 flex-none items-center justify-center rounded-full text-[11px] font-bold text-white shadow-xs" style={{ background: me.color }}>
             {(myName.trim()[0] ?? '?').toUpperCase()}
           </span>
           <a href="/account" className="min-w-0 flex-1 truncate font-medium text-slate-700 hover:text-primary-700 hover:underline" title="Akun & kata sandi">{myName}</a>
+          <span className="inline-flex flex-none items-center gap-1 text-slate-500" title={liveDotTitle} role="status">
+            <span className={cx('size-2 rounded-full', liveDotCls)} aria-hidden />{liveText}
+          </span>
           {role === 'admin' && (
             <a href="/admin" className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-slate-600 hover:bg-slate-200/70 hover:text-slate-900" title="Kelola pengguna">
               <Users className="size-3.5" /><span>Pengguna</span>

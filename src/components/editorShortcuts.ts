@@ -45,6 +45,8 @@ export function useEditorShortcuts() {
       else if (mod && k === 'd') { e.preventDefault(); s.duplicate() }
       else if (mod && k === 'a') { e.preventDefault(); s.selectAll() }
       else if (mod && k === 'j') { e.preventDefault(); s.mergeRooms() }
+      // Tab hanya diambil alih saat fokus di peta/halaman; di panel tetap pindah fokus seperti biasa
+      else if (e.key === 'Tab' && !mod && !bm && (e.target === document.body || (e.target instanceof HTMLElement && e.target.classList.contains('maplibregl-canvas')))) { e.preventDefault(); s.selectNext(e.shiftKey ? -1 : 1) }
       else if (e.key === 'Escape') { if (s.help) s.setHelp(false); else if (s.draft.length) s.cancelDraft(); else if (s.tool !== 'select') s.setTool('select'); else s.select([]) }
       else if (e.key === 'Enter' && (s.tool === 'poly' || s.tool === 'bpoly')) s.finishPoly()
       else if (e.key === 'Backspace' && s.draft.length) s.popDraft()

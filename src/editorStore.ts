@@ -67,6 +67,7 @@ interface EditorState {
   select: (ids: string[]) => void
   toggle: (id: string) => void
   selectAll: () => void
+  selectNext: (dir: 1 | -1) => void // Tab / Shift+Tab: pilih objek berikutnya di lantai ini (tanpa mouse)
   setCursor: (p: Pt | null) => void
   setGuides: (g: Guide[]) => void
   mapClick: (p: Pt, exact?: boolean) => void
@@ -105,7 +106,7 @@ export const justDragged = () => Date.now() - lastDragEnd < 300
 export const view = { center: [0, 0] as Pt }
 
 const MIN_GAP = 1e-6 // ~10 cm: klik ganda tidak menambah titik kembar
-let pasteN = 0
+const pasteN = new Map<string, number>() // jumlah tempel per lantai tujuan sejak salin terakhir
 
 const here = () => {
   const { buildingId, level } = useMapStore.getState()
@@ -413,6 +414,12 @@ export const useEditor = create<EditorState>((set, get) => {
     select: (selectedIds) => set({ selectedIds }),
     toggle: (id) => set((s) => ({ selectedIds: s.selectedIds.includes(id) ? s.selectedIds.filter((i) => i !== id) : [...s.selectedIds, id] })),
     selectAll: () => set({ tool: 'select', selectedIds: [...roomsHere(), ...devicesHere()].map((f) => f.properties.id) }),
+    selectNext: (dir) => {
+      const ids = [...roomsHere(), ...devicesHere()].map((f) => f.properties.id)
+      if (!ids.length) return
+      const i = ids.indexOf(get().selectedIds[0])
+      set({ tool: 'select', selectedIds: [ids[i < 0 ? (dir > 0 ? 0 : ids.length - 1) : (i + dir + ids.length) % ids.length]] })
+    },
     setCursor: (cursor) => set({ cursor }),
     setGuides: (guides) => set({ guides }),
     popDraft: () => set((s) => ({ draft: s.draft.slice(0, -1) })),
@@ -486,7 +493,7 @@ export const useEditor = create<EditorState>((set, get) => {
     copy: () => {
       const rooms = selRooms(), devices = selDevices()
       if (!rooms.length && !devices.length) return
-      pasteN = 0
+      pasteN.clear()
       set({
         clipboard: {
           // Hanya jenis + ukuran/bentuk (+ flat/landai & arah naik/turun untuk tangga); hubungan logika (links) tidak ikut disalin
@@ -506,16 +513,19 @@ export const useEditor = create<EditorState>((set, get) => {
       if (!clipboard.rooms.length && !clipboard.devices.length) return
       const { bid, level } = here()
       const m = mPerDeg(view.center[1])
-      const k = ++pasteN * 2
+      const key = `${bid}:${level}`, n = (pasteN.get(key) ?? 0) + 1
+      pasteN.set(key, n)
+      const sameFloor = !clipboard.from || (clipboard.from.bid === bid && clipboard.from.level === level)
+      const k = (sameFloor ? n : n - 1) * 2 // meter; lantai/gedung lain: tempel pertama tepat di posisi asal
       const data = useDataStore.getState()
       const b = activeBuilding()
       const floors = b?.floors ?? []
-      // Gedung lain: pindahkan kelompok ke tengah tampilan (kalau di dalam denah) atau tengah gedung; gedung sama: geser 2 m tiap tempel
+      // Gedung lain: pindahkan kelompok ke tengah tampilan (kalau di dalam denah) atau tengah gedung; gedung sama: geser k meter
       const all = [...clipboard.rooms.flatMap((c) => c.pts), ...clipboard.devices.map((c) => c.pt)]
       const gc = center(all)
       const other = clipboard.from && clipboard.from.bid !== bid
       const target: Pt = b ? (inRing(view.center, b.outline as Pt[]) ? view.center : center(b.outline as Pt[])) : view.center
-      const dx = other ? target[0] - gc[0] + (k - 2) / m.x : k / m.x, dy = other ? target[1] - gc[1] - (k - 2) / m.y : -k / m.y
+      const dx = other ? target[0] - gc[0] + k / m.x : k / m.x, dy = other ? target[1] - gc[1] - k / m.y : -k / m.y
       const mv = (p: Pt) => translate([p], dx, dy)[0]
       // tangga: tiap lajur jadi tangga baru berpasangan dengan lantai tetangga searah (kalau tidak ada: arah sebaliknya); bordes jadi bordes lepas
       const flights = clipboard.rooms.filter((c) => c.kind === 'stair' && !c.flat && c.dir)
@@ -527,7 +537,7 @@ export const useEditor = create<EditorState>((set, get) => {
           const id = to === undefined ? data.addRooms(bid, level, [{ pts, kind: 'stair', name: 'Tangga', ramp: c.ramp, axis: c.axis, rev: c.rev }])[0] : data.addStairPair(bid, level, to, { pts, ramp: c.ramp, axis: c.axis, rev: c.rev })
           return id ? [id] : []
         }),
-        ...data.addDevices(bid, level, clipboard.devices.map((c) => ({ ...c, pt: mv(c.pt), name: `${c.name} (salin)`, room: undefined }))),
+        ...data.addDevices(bid, level, clipboard.devices.map((c) => ({ ...c, pt: mv(c.pt), name: `${c.name} (salin)`, ip: undefined, room: undefined }))), // IP baru: salinan tidak boleh bentrok dengan aslinya
       ]
       set({ tool: 'select', selectedIds: ids, notice: ids.length ? '' : 'Hasil tempel di luar denah gedung' })
     },

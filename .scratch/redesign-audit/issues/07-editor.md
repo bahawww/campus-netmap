@@ -29,3 +29,11 @@ Status: resolved
   12. `RotateFlip` component used in room, multi-select and building tab.
 - Not a bug (item 9): marquee only starts with Shift held, and Shift = add-to-selection everywhere else, so additive is consistent. Left as is.
 - Skipped: keyboard selection of map objects; EditorPanel split (issue 09). Link/plan drag Esc cancel.
+
+## Follow-up (2026-11-27)
+
+- Paste: per-destination counter. Another floor or building: the first paste lands at the source position, later pastes shift 2 m each. Before this, pastes on another floor of the same building were shifted 2 m. Pasted devices get a fresh IP (the copied IP collided with the original). Tested.
+- Not a bug: pasted devices get `room` = name of the room at their new position (`roomAt`), copied rooms included. Tested.
+- Esc now also cancels link-bend and floor-plan drags (MapView.tsx esc handler).
+- Keyboard selection: Tab / Shift+Tab cycles rooms+devices on the current floor when focus is on the map canvas or body; panel Tab focus is untouched. Listed in the shortcut help. Tested (`selectNext`).
+- DevicePanel footer live dot now has a text label (`Live` / `N DOWN` / `Tidak melapor` / `Ping mati` / `Pemantau mati`) and sits after the user name, so it no longer reads as user status.

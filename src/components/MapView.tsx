@@ -319,8 +319,8 @@ export default function MapView({
   type Grab = { x: number; y: number; moved: boolean; start: Pt } & (
     | { kind: 'dev'; ids: string[]; orig: Record<string, Pt> }
     | { kind: 'room'; ids: string[]; orig: Record<string, Pt[]>; last: Pt }
-    | { kind: 'link'; id: string; path: Pt[]; at: number; idx: number | null }
-    | { kind: 'plan'; center: Pt }
+    | { kind: 'link'; id: string; path: Pt[]; at: number; idx: number | null; orig: Pick<Link, 'via' | 'route'> }
+    | { kind: 'plan'; center: Pt; bid: string; level: number }
   )
   const grab = useRef<Grab | null>(null)
   // Tekan di objek terpilih lalu seret = pindah. Mouse (tombol kiri tanpa Shift) dan satu jari di layar sentuh memakai jalur yang sama.
@@ -330,7 +330,7 @@ export default function MapView({
   const startGrab = (e: MapLayerMouseEvent | MapLayerTouchEvent) => {
     const base = { x: e.point.x, y: e.point.y, moved: false, start: [e.lngLat.lng, e.lngLat.lat] as Pt }
     if (planMove && plan) {
-      grab.current = { ...base, kind: 'plan', center: plan.center }
+      grab.current = { ...base, kind: 'plan', center: plan.center, bid: building.id, level }
       return void mapRef.current?.getMap().dragPan.disable()
     }
     if (!editing || bmode || tool !== 'select') return
@@ -358,7 +358,7 @@ export default function MapView({
         const dist = Math.hypot(ux - t * dx, uy - t * dy)
         if (dist < bd) { bd = dist; best = i }
       }
-      grab.current = { ...base, kind: 'link', id: l.id, path, at: best, idx: null }
+      grab.current = { ...base, kind: 'link', id: l.id, path, at: best, idx: null, orig: { via: l.via, route: l.route } }
     } else {
       const sel = rooms.features.filter((f) => selectedIds.includes(f.properties.id) && f.properties.building === building.id && f.properties.level === level)
       const hit = feats.find((x) => x.layer.id === 'rooms-fill' && selectedIds.includes(x.properties?.id as string))
@@ -417,14 +417,19 @@ export default function MapView({
       flushFrame()
       if (g.moved) { markDragEnd(); setGuides([]); setSnap('', null) }
     }
-    // Esc saat menyeret perangkat/ruangan = kembalikan ke posisi awal dan akhiri seretan
+    // Esc saat menyeret = kembalikan ke posisi awal dan akhiri seretan
     const esc = (e: KeyboardEvent) => {
       const g = grab.current
-      if (e.key !== 'Escape' || !g?.moved || (g.kind !== 'dev' && g.kind !== 'room')) return
+      if (e.key !== 'Escape' || !g?.moved) return
       e.stopImmediatePropagation() // jangan ikut membatalkan pilihan
       flushFrame()
       const ds = useDataStore.getState()
       if (g.kind === 'dev') ds.moveDevices(g.ids.map((id) => [id, g.orig[id]] as [string, Pt]))
+      else if (g.kind === 'link') ds.updateLink(g.id, g.orig)
+      else if (g.kind === 'plan') {
+        const cur = useDataStore.getState().data?.buildings.find((b) => b.id === g.bid)?.floors.find((f) => f.level === g.level)?.plan
+        if (cur) ds.updateFloor(g.bid, g.level, { plan: { ...cur, center: g.center } })
+      }
       else ds.setPts(g.ids.map((id) => [id, g.orig[id]] as [string, Pt[]]), (p) => [p[0] - g.last[0], p[1] - g.last[1]])
       up()
     }
