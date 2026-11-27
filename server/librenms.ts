@@ -34,7 +34,8 @@ export async function fetchLnms(cfg: LnmsConfig): Promise<LnmsRaw> {
     get(cfg, '/api/v0/alerts?state=1').then((x) => x, () => ({ alerts: [] })), // alert & port opsional: perangkat tetap jalan bila gagal
     get(cfg, '/api/v0/ports?columns=port_id,device_id,ifName,ifAdminStatus,ifOperStatus,ifInOctets_rate,ifOutOctets_rate').then((x) => x, () => ({ ports: [] })),
   ])
-  const devices = ((d.devices as Json[] | undefined) ?? []).map((x): LnmsDevice => ({
+  if (!Array.isArray(d.devices)) throw new Error('LibreNMS /api/v0/devices: respons tanpa daftar perangkat') // jangan jadi daftar kosong: apply(exclusive) akan membuang semua status
+  const devices = (d.devices as Json[]).map((x): LnmsDevice => ({
     device_id: Number(x.device_id), hostname: String(x.hostname ?? ''), sysName: str(x.sysName), ip: str(x.overwrite_ip) || str(x.ip),
     up: Number(x.status) === 1, disabled: Number(x.disabled) === 1 || Number(x.ignore) === 1, status_reason: String(x.status_reason ?? ''),
     uptime: num(x.uptime), last_polled: str(x.last_polled), rtt: num(x.last_ping_timetaken), os: str(x.os), hardware: str(x.hardware),
