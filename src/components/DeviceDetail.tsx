@@ -135,13 +135,13 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
         </div>
 
         <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs tabular-nums">
-          <StatusBadge status={st === 'up' ? 'up' : 'down'} />
+          {st === 'none' ? <span className="text-slate-500">Tidak dipantau</span> : <StatusBadge status={st} />}
           <span className="text-slate-600">
             {device.sim
               ? '(simulasi)'
               : liveEntry
                 ? `${liveEntry.status === 'up' && liveEntry.rtt !== undefined ? `${liveEntry.rtt} ms · ` : ''}sejak ${fmtAgo(liveEntry.since)}`
-                : 'status manual'}
+                : 'belum ada hasil ping'}
           </span>
         </div>
 

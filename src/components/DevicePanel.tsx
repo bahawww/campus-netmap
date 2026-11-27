@@ -182,7 +182,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
         ? `${SOURCE_NAME[source]} tidak melapor`
         : enabled
           ? `Live aktif (${SOURCE_NAME[source]})`
-          : 'Status manual (ping dimatikan)'
+          : 'Ping dimatikan (perangkat tidak dipantau)'
 
   const downPill = (count: number) => (
     <button
@@ -566,7 +566,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                           </div>
                           {overviewDownList.length === 0 ? (
                             <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 p-3 text-center">
-                              <p className={hint}>{downCount === 0 ? 'Semua perangkat UP.' : 'Tidak ada perangkat DOWN untuk filter ini.'}</p>
+                              <p className={hint}>{downCount === 0 ? 'Tidak ada perangkat DOWN.' : 'Tidak ada perangkat DOWN untuk filter ini.'}</p>
                               <button type="button" className={cx(btn('default', 'sm'), 'mt-2')} onClick={() => setStatusFilter('all')}>Tampilkan semua</button>
                             </div>
                           ) : (
@@ -591,7 +591,9 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                             {buildings.map((b) => {
                               const ds = devices.features.filter((f) => f.properties.building === b.id)
                               const down = ds.filter((f) => isDown(f.properties)).length
-                              const upPct = ds.length ? ((ds.length - down) / ds.length) * 100 : 0
+                              const up = ds.filter((f) => effStatus(f.properties, live) === 'up').length
+                              const none = ds.length - up - down
+                              const upPct = ds.length ? (up / ds.length) * 100 : 0
                               return (
                                 <li key={b.id}>
                                   <button type="button" className="block w-full cursor-pointer rounded-lg bg-white px-3 py-2.5 text-left shadow-xs ring-1 ring-slate-200 transition-[box-shadow,background-color] duration-150 hover:bg-slate-50 hover:ring-slate-300" onClick={() => setBuilding(b.id)}>
@@ -599,10 +601,10 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                                       <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900">{b.name}</span>
                                       {down > 0 && <span className="shrink-0 rounded-md bg-red-50 px-1.5 py-px text-[11px] font-semibold text-red-700 tabular-nums">{down} DOWN</span>}
                                     </span>
-                                    <span className="mt-0.5 block text-xs text-slate-500 tabular-nums">{b.floors.length} lantai, {ds.length} perangkat</span>
-                                    <span className="mt-2 flex h-1 overflow-hidden rounded-full bg-slate-200" role="img" aria-label={ds.length ? `${ds.length - down} dari ${ds.length} perangkat UP` : 'Belum ada perangkat'}>
+                                    <span className="mt-0.5 block text-xs text-slate-500 tabular-nums">{b.floors.length} lantai, {ds.length} perangkat{none > 0 ? `, ${none} tidak dipantau` : ''}</span>
+                                    <span className="mt-2 flex h-1 overflow-hidden rounded-full bg-slate-200" role="img" aria-label={ds.length ? `${up} UP, ${down} DOWN, ${none} tidak dipantau dari ${ds.length} perangkat` : 'Belum ada perangkat'}>
                                       <span className="h-full bg-emerald-500" style={{ width: `${upPct}%` }} />
-                                      <span className="h-full bg-red-500" style={{ width: `${ds.length ? 100 - upPct : 0}%` }} />
+                                      <span className="h-full bg-red-500" style={{ width: `${ds.length ? (down / ds.length) * 100 : 0}%` }} />
                                     </span>
                                   </button>
                                 </li>
