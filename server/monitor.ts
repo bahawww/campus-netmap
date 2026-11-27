@@ -57,10 +57,13 @@ function notify(line: string, log: (s: string) => void) {
 
 const same = (a: string, b: string) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y) }
 const json = (res: ServerResponse, code: number, v: unknown) => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(v)) }
+const TOO_BIG = Symbol('too big')
+// Badan melebihi batas: berhenti mengumpulkan dan selesai dengan TOO_BIG (dulu req.destroy() membuat promise menggantung)
 const body = (req: IncomingMessage, max: number) => new Promise<unknown>((done) => {
   let b = ''
-  req.on('data', (c) => { b += c; if (b.length > max) req.destroy() })
+  req.on('data', (c) => { if (b.length <= max) b += c; if (b.length > max) { b = ''; done(TOO_BIG) } })
   req.on('end', () => { try { done(JSON.parse(b)) } catch { done(null) } })
+  req.on('close', () => done(null))
 })
 
 export function monitor(): ServerPlugin {
@@ -235,7 +238,9 @@ export function monitor(): ServerPlugin {
         const url = (req.url ?? '/').split('?')[0]
         if (req.method === 'GET' && url === '/targets') return json(res, 200, { interval: INTERVAL, targets: targets().map((d) => ({ id: d.id, ip: d.ip })) })
         if (req.method === 'POST' && url === '/report') {
-          const b = await body(req, 2_000_000) as { results?: unknown } | null
+          const raw = await body(req, 2_000_000)
+          if (raw === TOO_BIG) return json(res, 413, { error: 'terlalu besar' })
+          const b = raw as { results?: unknown } | null
           const results = Array.isArray(b?.results) ? (b.results as Result[]).filter((r) => r && typeof r.id === 'string' && typeof r.ok === 'boolean').slice(0, 50_000) : null
           if (!results) return json(res, 400, { error: 'results' })
           probeSeen = Date.now(); meta.set('probe_seen', String(probeSeen))

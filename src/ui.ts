@@ -1,6 +1,14 @@
 // Kelas Tailwind bersama: satu tempat untuk gaya tombol, isian, panel, dan teks.
 // Varian dipilih lewat fungsi (bukan menumpuk kelas), karena dua utility untuk properti yang sama tidak bisa diandalkan urutannya.
 
+// Warna teks yang terbaca di atas warna latar bebas (warna pengguna): hitam atau putih, mana yang kontrasnya lebih tinggi (luminans relatif WCAG)
+export const textOn = (hex: string) => {
+  const m = /^#([0-9a-f]{6})$/i.exec(hex)
+  if (!m) return '#fff'
+  const [r, g, b] = [0, 2, 4].map((i) => { const c = parseInt(m[1].slice(i, i + 2), 16) / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? '#000' : '#fff'
+}
+
 export const cx = (...a: (string | false | null | undefined | 0)[]) => a.filter(Boolean).join(' ')
 
 type BtnVariant = 'default' | 'primary' | 'danger' | 'on' | 'ghost'
@@ -19,7 +27,7 @@ export const btn = (v: BtnVariant = 'default', size: keyof typeof BTN_SIZE = 'md
 export const mapBtn = 'flex items-center justify-center rounded-xl bg-white/95 text-slate-700 shadow-md backdrop-blur cursor-pointer transition-colors duration-150 hover:bg-white hover:text-slate-900 active:scale-[0.97]'
 export const floating = 'rounded-xl bg-white/95 shadow-lg backdrop-blur'
 
-const FIELD = 'min-w-0 rounded-lg border border-slate-300 bg-white text-slate-800 shadow-xs placeholder:text-slate-400 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20 disabled:bg-slate-50 disabled:text-slate-400 pointer-coarse:min-h-11'
+const FIELD = 'min-w-0 rounded-lg border border-slate-300 bg-white text-slate-800 shadow-xs placeholder:text-slate-400 focus:border-primary-500 focus-visible:outline-2 focus-visible:outline-primary-500 focus-visible:outline-offset-1 disabled:bg-slate-50 disabled:text-slate-400 pointer-coarse:min-h-11'
 export const input = cx(FIELD, 'w-full px-2.5 py-1.5 text-sm')
 export const inputSm = cx(FIELD, 'w-full px-2 py-1 text-xs')
 export const select = cx(FIELD, 'w-full px-2 py-1.5 text-sm cursor-pointer')
@@ -61,13 +69,13 @@ export const DEV_DOT: Record<string, string> = { router: 'bg-orange-600', switch
 export const dot = (type: string) => cx('inline-block size-2.5 shrink-0 rounded-full', DEV_DOT[type] ?? 'bg-slate-400')
 
 // Status UP / DOWN
-export const stUp = 'font-semibold text-emerald-600'
-export const stDown = 'font-semibold text-red-600'
+export const stUp = 'font-semibold text-emerald-700 dark:text-emerald-300'
+export const stDown = 'font-semibold text-red-700 dark:text-red-300'
 
 // Tombol segmen (beberapa pilihan dalam satu bingkai)
 export const seg = 'inline-flex overflow-hidden rounded-lg border border-slate-300 bg-white shadow-xs divide-x divide-slate-200'
 export const segBtn = (on: boolean, tone: 'primary' | 'up' | 'down' = 'primary') =>
-  cx('px-3 py-1 text-xs font-semibold cursor-pointer transition-colors', on ? (tone === 'up' ? 'bg-emerald-600 text-white' : tone === 'down' ? 'bg-red-600 text-white' : 'bg-primary-600 text-white') : 'bg-white text-slate-600 hover:bg-slate-50')
+  cx('px-3 py-1 text-xs font-semibold cursor-pointer transition-colors min-h-7', on ? (tone === 'up' ? 'bg-emerald-700 text-white dark:bg-emerald-600' : tone === 'down' ? 'bg-red-600 text-white' : 'bg-primary-600 text-white') : 'bg-white text-slate-700 hover:bg-slate-50')
 
 // Pegangan edit di atas peta (Marker): area sentuh diperbesar lewat ::after, layar sentuh lebih besar lagi
 const H = 'relative touch-none after:absolute after:-inset-2 after:rounded-full after:content-[""] pointer-coarse:after:-inset-4'

@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useDataStore } from '../dataStore'
 import { useEditorStable, wallSnap } from '../editorStore'
 import type { DeviceType, LinkKind } from '../types'
@@ -8,9 +9,12 @@ import PortGrid from './PortGrid'
 import StatusSwitch from './StatusSwitch'
 import { mPerDeg } from '../geo'
 import { btn, check, chk, cx, err, grid2, h2, h3, hint, input, label as labelCls, row, select as selectCls, summary, tools } from '../ui'
+import { webmcpFormProps, webmcpParamProps } from '../webmcp'
+import { toast } from './ui/Toast'
 
 import type { Doors, Devices, Link } from '../types'
 import type { Data } from '../dataStore'
+import { floorLabel } from '../dataUtil'
 
 // Panel properti objek terpilih di editor: kabel, pintu, perangkat. Ruangan/tangga ada di EditorPanel.
 // Isian angka: disimpan saat Enter atau keluar dari kotak, Esc = kembalikan
@@ -23,6 +27,21 @@ export function NumField({ label, value, digits = 2, step, min, onCommit }: { la
   )
 }
 
+// Isian teks yang hanya menyimpan nilai valid (autosimpan per ketukan, kolaboratif lewat Yjs). Nilai salah tetap di kotak + pesan galat, data tidak berubah.
+function CheckedField({ label, name, param, placeholder, value, valid, msg, onCommit }: { label: string; name: string; param: Record<string, string>; placeholder?: string; value: string; valid: (v: string) => boolean; msg: string; onCommit: (v: string) => void }) {
+  const [txt, setTxt] = useState(value)
+  const [seen, setSeen] = useState(value)
+  if (value !== seen) { setSeen(value); setTxt(value) } // nilai berubah dari luar (undo, kolaborator): ikuti
+  const bad = !valid(txt)
+  return <>
+    <label className={labelCls}>{label} <input name={name} {...param} placeholder={placeholder} className={input} value={txt} style={bad ? { borderColor: '#e03131' } : undefined} onChange={(e) => { setTxt(e.target.value); if (valid(e.target.value)) onCommit(e.target.value) }} /></label>
+    {bad && <p className={err}>{msg}</p>}
+  </>
+}
+
+const okIp = (v: string) => !v.trim() || isIPv4(v)
+const okMac = (v: string) => !v.trim() || isMac(v)
+
 const SCOPE = { floor: '', 'cross-floor': 'antar lantai', backbone: 'backbone antar gedung' } as const
 function helpers(data: Data) {
   const devF = (id: string) => data.devices.features.find((f) => f.properties.id === id)
@@ -31,12 +50,12 @@ function helpers(data: Data) {
     devName: (id: string) => devF(id)?.properties.name ?? id,
     lenOf: (l: Link) => { const a = devF(l.a), b = devF(l.b); return a && b ? linkMeta(l, a, b).meters : 0 },
     scopeOf: (l: Link) => { const a = devF(l.a), b = devF(l.b); return a && b ? linkScope(a, b) : 'floor' },
-    floorLabel: (f: { properties: { building: string; level: number } }) => { const b = data.buildings.find((x) => x.id === f.properties.building); return `${b?.name} · ${b?.floors.find((x) => x.level === f.properties.level)?.name.trim() ?? f.properties.level}` },
+    floorLabel: (f: { properties: { building: string; level: number } }) => floorLabel(data.buildings, f.properties),
   }
 }
 
 export function LinkInspector({ link }: { link: Link }) {
-  const { data, updateLink, routeLinks, straightenLink } = useDataStore()
+  const data = useDataStore((s) => s.data), updateLink = useDataStore((s) => s.updateLink), routeLinks = useDataStore((s) => s.routeLinks), straightenLink = useDataStore((s) => s.straightenLink)
   const ed = useEditorStable()
   if (!data) return null
   const { devF, devName, lenOf, scopeOf, floorLabel } = helpers(data)
@@ -68,7 +87,7 @@ export function LinkInspector({ link }: { link: Link }) {
 }
 
 export function DoorInspector({ door }: { door: Doors['features'][number] }) {
-  const { setDoorWidth, updateDoor } = useDataStore()
+  const setDoorWidth = useDataStore((s) => s.setDoorWidth), updateDoor = useDataStore((s) => s.updateDoor)
   const ed = useEditorStable()
   return (
     <div>
@@ -88,7 +107,7 @@ export function DoorInspector({ door }: { door: Doors['features'][number] }) {
 }
 
 export function DeviceInspector({ dev }: { dev: Devices['features'][number] }) {
-  const { data, updateDevice, addLink } = useDataStore()
+  const data = useDataStore((s) => s.data), updateDevice = useDataStore((s) => s.updateDevice), addLink = useDataStore((s) => s.addLink)
   const ed = useEditorStable()
   const { select } = ed
   if (!data) return null
@@ -96,25 +115,46 @@ export function DeviceInspector({ dev }: { dev: Devices['features'][number] }) {
   return (
     <div>
       <h2 className={h2}>{DEVICES.find((d) => d.id === dev.properties.type)?.label ?? 'Perangkat'} terpilih <small className="ml-1 text-xs text-slate-400">· {dev.properties.room || 'di luar ruangan'}</small></h2>
-      <label className={labelCls}>Nama <input className={input} value={dev.properties.name} onChange={(e) => updateDevice(dev.properties.id, { name: e.target.value })} /></label>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          const fd = new FormData(e.currentTarget)
+          // jalur WebMCP / Enter: nilai tak valid ditolak, sama seperti isian per ketukan
+          if (!String(fd.get('name') ?? '').trim() || !okIp(String(fd.get('ip') ?? '')) || !okMac(String(fd.get('mac') ?? ''))) return void toast.error('Nama, IP, atau MAC tidak valid.')
+          updateDevice(dev.properties.id, {
+            name: String(fd.get('name') ?? dev.properties.name),
+            type: (String(fd.get('type') ?? dev.properties.type) as DeviceType),
+            ip: String(fd.get('ip') ?? dev.properties.ip),
+            mac: String(fd.get('mac') ?? dev.properties.mac ?? '') || undefined,
+            model: String(fd.get('model') ?? dev.properties.model ?? '') || undefined,
+            notes: String(fd.get('notes') ?? dev.properties.notes ?? '') || undefined,
+            room: String(fd.get('room') ?? dev.properties.room),
+          })
+          toast.success('Perangkat diperbarui.')
+        }}
+        {...webmcpFormProps({
+          name: 'edit_device',
+          description: 'Update properties of the currently selected network device (name, type, IP, MAC, model, notes, room).',
+          autoSubmit: false,
+        })}
+      >
+      <CheckedField key={`n-${dev.properties.id}`} label="Nama" name="name" param={webmcpParamProps('Device hostname or label.')} value={dev.properties.name} valid={(v) => v.trim() !== ''} msg="Nama tidak boleh kosong" onCommit={(v) => updateDevice(dev.properties.id, { name: v })} />
       <div className={grid2}>
         <label className={labelCls}>Jenis
-          <select className={selectCls} value={dev.properties.type} onChange={(e) => updateDevice(dev.properties.id, { type: e.target.value as DeviceType })}>
+          <select name="type" {...webmcpParamProps('Device type: router, switch, ap, or server.')} className={selectCls} value={dev.properties.type} onChange={(e) => updateDevice(dev.properties.id, { type: e.target.value as DeviceType })}>
             {DEVICES.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
           </select>
         </label>
         <div>Status (simulasi)<br /><StatusSwitch dev={dev.properties} /></div>
       </div>
       {(() => {
-        const ip = dev.properties.ip?.trim() ?? '', mac = dev.properties.mac?.trim() ?? ''
+        const ip = dev.properties.ip?.trim() ?? ''
         const dup = ip ? data.devices.features.filter((f) => f.properties.id !== dev.properties.id && f.properties.ip?.trim() === ip) : []
         return <>
           <h3 className={h3}>Jaringan</h3>
-          <label className={labelCls}>IP <input className={input} value={dev.properties.ip} placeholder="192.168.1.10" style={ip && !isIPv4(ip) || dup.length ? { borderColor: '#e03131' } : undefined} onChange={(e) => updateDevice(dev.properties.id, { ip: e.target.value })} /></label>
-          {ip && !isIPv4(ip) && <p className={err}>Format IP tidak valid (contoh: 192.168.1.10)</p>}
+          <CheckedField key={`ip-${dev.properties.id}`} label="IP" name="ip" param={webmcpParamProps('IPv4 address (e.g. 192.168.1.10).')} value={dev.properties.ip} placeholder="192.168.1.10" valid={okIp} msg="Format IP tidak valid (contoh: 192.168.1.10)" onCommit={(v) => updateDevice(dev.properties.id, { ip: v })} />
           {dup.length > 0 && <p className={err}>IP sama dengan {dup.map((f) => f.properties.name).join(', ')}</p>}
-          <label className={labelCls}>MAC <input className={input} value={dev.properties.mac ?? ''} placeholder="AA:BB:CC:DD:EE:FF" style={mac && !isMac(mac) ? { borderColor: '#e03131' } : undefined} onChange={(e) => updateDevice(dev.properties.id, { mac: e.target.value })} /></label>
-          {mac && !isMac(mac) && <p className={err}>Format MAC: 6 pasang heksa, mis. AA:BB:CC:DD:EE:FF</p>}
+          <CheckedField key={`mac-${dev.properties.id}`} label="MAC" name="mac" param={webmcpParamProps('MAC address (AA:BB:CC:DD:EE:FF).')} value={dev.properties.mac ?? ''} placeholder="AA:BB:CC:DD:EE:FF" valid={okMac} msg="Format MAC: 6 pasang heksa, mis. AA:BB:CC:DD:EE:FF" onCommit={(v) => updateDevice(dev.properties.id, { mac: v.trim() || undefined })} />
           {dev.properties.type === 'ap' && <label className={labelCls}>Daya pancar (dBm) <input className={input} type="number" min="0" max="36" placeholder="20" value={dev.properties.txPower ?? ''} onChange={(e) => updateDevice(dev.properties.id, { txPower: e.target.value === '' ? undefined : Number(e.target.value) })} /></label>}
         </>
       })()}
@@ -126,11 +166,12 @@ export function DeviceInspector({ dev }: { dev: Devices['features'][number] }) {
             {PRESETS.map((pr, i) => <option key={pr.label} value={i}>{pr.label}</option>)}
           </select>
         </label>
-        <label className={labelCls}>Model <input className={input} value={dev.properties.model ?? ''} onChange={(e) => updateDevice(dev.properties.id, { model: e.target.value })} /></label>
-        <label className={labelCls}>Catatan <input className={input} value={dev.properties.notes ?? ''} onChange={(e) => updateDevice(dev.properties.id, { notes: e.target.value })} /></label>
+        <label className={labelCls}>Model <input name="model" className={input} value={dev.properties.model ?? ''} onChange={(e) => updateDevice(dev.properties.id, { model: e.target.value })} /></label>
+        <label className={labelCls}>Catatan <input name="notes" className={input} value={dev.properties.notes ?? ''} onChange={(e) => updateDevice(dev.properties.id, { notes: e.target.value })} /></label>
             <label className={labelCls} title="Kosong = dicocokkan otomatis lewat IP, lalu nama (sysName/hostname)">LibreNMS (hostname / device ID) <input className={input} value={dev.properties.librenms ?? ''} placeholder="otomatis dari IP / nama" onChange={(e) => updateDevice(dev.properties.id, { librenms: e.target.value || undefined })} /></label>
-        <label className={labelCls}>Ruang (otomatis dari posisi) <input className={input} value={dev.properties.room} onChange={(e) => updateDevice(dev.properties.id, { room: e.target.value })} /></label>
+        <label className={labelCls}>Ruang (otomatis dari posisi) <input name="room" className={input} value={dev.properties.room} onChange={(e) => updateDevice(dev.properties.id, { room: e.target.value })} /></label>
       </details>
+      </form>
       {(() => {
         const mine = data.links.filter((l) => l.a === dev.properties.id || l.b === dev.properties.id)
         const used = mine.length, over = dev.properties.ports !== undefined && used > dev.properties.ports

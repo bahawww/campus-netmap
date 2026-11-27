@@ -3,6 +3,7 @@ import * as Y from 'yjs'
 import { WebsocketProvider } from 'y-websocket'
 import { create } from 'zustand'
 import type { Pt } from './geo'
+import { authed } from './live'
 
 // Dokumen bersama (CRDT Yjs): satu Y.Map per jenis data, isinya objek JSON per entitas (id -> objek).
 // Dua orang mengedit entitas yang berbeda = digabung otomatis; entitas yang sama = yang terakhir menang.
@@ -58,7 +59,7 @@ export const useMe = create<{ name: string; username: string; role: Role | null 
 export const canEdit = (role: Role | null) => role === 'editor' || role === 'admin'
 logArr.observe(() => useLog.setState({ log: logArr.toArray().slice(-300).reverse() }))
 provider.awareness.setLocalStateField('user', { ...me })
-fetch('/api/me').then((r) => (r.ok ? r.json() : null)).then((u: { name: string; username: string; role: Role } | null) => {
+fetch('/api/me').then(authed).then((r) => (r.ok ? r.json() : null)).then((u: { name: string; username: string; role: Role } | null) => {
   if (!u) return
   me.name = u.name
   useMe.setState({ name: u.name, username: u.username, role: u.role })

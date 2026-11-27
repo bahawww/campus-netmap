@@ -7,6 +7,9 @@ import { linkMeta } from '../links'
 import { exportLabels, exportPdf, exportXlsx } from '../report'
 import { useMapStore } from '../store'
 import { btn, check, chip, chk, cx, hint, label, range, select as selectCls, stDown, stUp, sub } from '../ui'
+import { DeviceHistorySkeleton } from './ui/Skeleton'
+import { StatusBadge } from './ui/StatusBadge'
+import { floorLabel } from '../dataUtil'
 
 const secHead = 'mb-2 flex items-center justify-between gap-2 text-[11px] font-medium text-slate-500'
 
@@ -15,10 +18,11 @@ export function DeviceHistory({ id, name, layout = 'inline' }: { id: string; nam
   const [res, setRes] = useState<{ id: string; rows: HourStat[]; now: number } | null>(null)
   useEffect(() => { let on = true; history(id).then((rows) => { if (on) setRes({ id, rows, now: Date.now() }) }, () => { if (on) setRes({ id, rows: [], now: Date.now() }) }); return () => { on = false } }, [id])
   const rows = res?.id === id ? res.rows : null
-  if (!rows || !res) return null
+  if (!rows || !res) return <DeviceHistorySkeleton />
   const since = (h: number) => rows.filter((r) => r.t > res.now - h * 3_600_000)
   const pct = (rs: HourStat[]) => { const n = rs.reduce((s, r) => s + r.n, 0); return n ? `${((100 * rs.reduce((s, r) => s + r.up, 0)) / n).toFixed(1)}%` : '–' }
-  const avg = (rs: HourStat[]) => { const v = rs.filter((r) => r.avg !== null); return v.length ? `${(v.reduce((s, r) => s + r.avg!, 0) / v.length).toFixed(1)} ms` : '–' }
+  // rata-rata berbobot jumlah sampel (n) per jam, bukan rata-rata dari rata-rata
+  const avg = (rs: HourStat[]) => { const v = rs.filter((r) => r.avg !== null && r.n > 0); const n = v.reduce((s, r) => s + r.n, 0); return n ? `${(v.reduce((s, r) => s + r.avg! * r.n, 0) / n).toFixed(1)} ms` : '–' }
   if (layout === 'grid') {
     const h24 = since(24)
     return (
@@ -61,8 +65,10 @@ export function LiveTab({ data }: { data: Data }) {
 
   const list = useMemo(() => [...devices.features].map((f) => f.properties).sort((x, y) => x.name.localeCompare(y.name)), [devices])
   const name = (id: string) => devices.features.find((f) => f.properties.id === id)?.properties.name ?? id
+  const downList = useMemo(() => list.filter((d) => effStatus(d, live) === 'down'), [list, live])
+  const down = downList.length
   const up = list.filter((d) => effStatus(d, live) === 'up').length
-  const down = list.length - up
+  const none = list.length - up - down // tidak dipantau: bukan UP, bukan DOWN
   const monitored = Object.keys(live).length
 
   // Backbone & riser: kabel antar gedung / antar lantai. Status = status kedua ujung (ping); salah satu DOWN = terganggu.
@@ -73,11 +79,9 @@ export function LiveTab({ data }: { data: Data }) {
       if (!x || !y) return []
       const m = linkMeta(l, x, y)
       if (m.scope === 'floor') return []
-      const bn = (f: typeof x) => buildings.find((q) => q.id === f.properties.building)
-      const fl = (f: typeof x) => `${bn(f)?.name} · ${bn(f)?.floors.find((q) => q.level === f.properties.level)?.name.trim() ?? f.properties.level}`
+      const fl = (f: typeof x) => floorLabel(buildings, f.properties)
       const downDevs = [x, y].filter((f) => effStatus(f.properties, live) === 'down').map((f) => f.properties.name)
-      const rtts = [x, y].map((f) => live[f.properties.id]?.rtt).filter((v): v is number => v !== undefined)
-      return [{ l, m, x, y, down: downDevs, where: `${fl(x)} ↔ ${fl(y)}`, rtt: rtts.length ? rtts.reduce((s, v) => s + v, 0) / rtts.length : undefined }]
+      return [{ l, m, x, y, down: downDevs, where: `${fl(x)} ↔ ${fl(y)}` }]
     }).sort((p, q) => Number(q.m.scope === 'backbone') - Number(p.m.scope === 'backbone') || q.down.length - p.down.length)
   }, [links, devices, buildings, live])
   const bbDown = bb.filter((r) => r.down.length).length
@@ -89,9 +93,10 @@ export function LiveTab({ data }: { data: Data }) {
           <div className="flex items-baseline gap-2">
             <span className="text-sm font-semibold text-slate-900">{up}/{list.length} UP</span>
             {down > 0 && <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700">{down} DOWN</span>}
+            {none > 0 && <span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-600">{none} tidak dipantau</span>}
           </div>
           <span className="text-xs text-slate-500">
-            {!enabled ? 'Status manual' : monitored ? `${monitored} · ${SOURCE_NAME[source]} (${source === 'librenms' ? '60' : '15'} dtk)` : stale ? SOURCE_NAME[source] : 'belum ada IP valid'}
+            {!enabled ? 'Ping dimatikan' : monitored ? `${monitored} · ${SOURCE_NAME[source]} (${source === 'librenms' ? '60' : '15'} dtk)` : stale ? SOURCE_NAME[source] : 'belum ada IP valid'}
           </span>
         </div>
         {!ok && (
@@ -101,7 +106,7 @@ export function LiveTab({ data }: { data: Data }) {
         )}
         {enabled && stale && (
           <p className="mt-2 rounded-md bg-amber-50 px-2 py-1.5 text-xs text-amber-800">
-            {source === 'librenms' ? 'LibreNMS tidak bisa diakses' : 'Probe kampus tidak melapor'}{seen ? ` sejak ${fmtAgo(seen)} lalu` : ''}. Status live tidak diketahui; yang tampil adalah status manual.
+            {source === 'librenms' ? 'LibreNMS tidak bisa diakses' : 'Probe kampus tidak melapor'}{seen ? ` sejak ${fmtAgo(seen)} lalu` : ''}. Status live tidak diketahui; yang tampil adalah status terakhir yang diterima.
           </p>
         )}
         <label className={cx(chk, 'mb-0 mt-2')}>
@@ -110,11 +115,38 @@ export function LiveTab({ data }: { data: Data }) {
         {enabled && selectedId && <DeviceHistory id={selectedId} name={name(selectedId)} />}
       </section>
 
+      {downList.length > 0 && (
+        <section>
+          <div className={secHead}>
+            <span>Perangkat DOWN</span>
+            <span className="tabular-nums text-red-700 dark:text-red-300">{downList.length}</span>
+          </div>
+          <div className="divide-y divide-slate-100">
+            {downList.slice(0, 50).map((d) => {
+              const b = buildings.find((q) => q.id === d.building)
+              const fl = b?.floors.find((q) => q.level === d.level)?.name.trim() ?? `L${d.level + 1}`
+              return (
+                <button
+                  key={d.id}
+                  type="button"
+                  className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-slate-100"
+                  onClick={() => select(d.id, d.level, d.building)}
+                >
+                  <StatusBadge status="down" compact />
+                  <span className="min-w-0 flex-1 truncate font-medium text-slate-900">{d.name}</span>
+                  <small className="shrink-0 font-mono text-xs text-slate-500">{b?.name ?? ''} · {fl}</small>
+                </button>
+              )
+            })}
+          </div>
+        </section>
+      )}
+
       <section>
         <div className={secHead}>
           <span>Backbone &amp; antar lantai</span>
           <span className="flex items-center gap-1.5 tabular-nums">
-            {bbDown > 0 && <span className="rounded-full bg-red-100 px-1.5 py-0.5 text-[10px] font-semibold normal-case text-red-700">{bbDown} terganggu</span>}
+            {bbDown > 0 && <span className="rounded-full bg-red-100 px-1.5 py-0.5 text-[11px] font-semibold normal-case text-red-700">{bbDown} terganggu</span>}
             {bb.length > 0 && <span className="text-slate-400">({bb.length})</span>}
           </span>
         </div>
@@ -128,7 +160,7 @@ export function LiveTab({ data }: { data: Data }) {
                   {r.down.length ? <span className="shrink-0 rounded-md bg-red-50 px-1.5 py-px text-[11px] font-semibold text-red-700">Terganggu</span> : <span className="size-2 shrink-0 rounded-full bg-emerald-500" role="img" aria-label="Normal" />}
                   <span className="min-w-0 flex-1 truncate font-semibold text-slate-800">{r.x.properties.name} ↔ {r.y.properties.name}</span>
                 </div>
-                <small className={cx(sub, 'tabular-nums')}>{r.m.scope === 'backbone' ? 'Backbone' : 'Antar lantai'} · {r.l.kind} · {r.m.meters.toFixed(0)} m{r.rtt !== undefined ? ` · ~${r.rtt.toFixed(1)} ms` : ''} · {r.where}{r.down.length ? ` · ${r.down.join(', ')} DOWN` : ''}</small>
+                <small className={cx(sub, 'tabular-nums')}>{r.m.scope === 'backbone' ? 'Backbone' : 'Antar lantai'} · {r.l.kind} · {r.m.meters.toFixed(0)} m · {r.where}{r.down.length ? ` · ${r.down.join(', ')} DOWN` : ''}</small>
               </button>
             ))}
           </div>
@@ -160,6 +192,7 @@ export function LiveTab({ data }: { data: Data }) {
 }
 
 export function ToolsTab({ data }: { data: Data }) {
+  const live = useLiveFull()
   const { devices, links, buildings } = data
   const view = useMapStore((s) => s.view)
   const buildingId = useMapStore((s) => s.buildingId)
@@ -252,8 +285,8 @@ export function ToolsTab({ data }: { data: Data }) {
       <section className="border-t border-slate-200 pt-3">
         <div className={secHead}><span>Laporan &amp; ekspor</span></div>
         <div className="my-2 flex flex-wrap gap-1.5">
-          <button type="button" className={btn()} disabled={!!busy} onClick={() => run('pdf', () => exportPdf(data, buildingId ? { building: buildingId } : undefined))}>{busy === 'pdf' ? '…' : `PDF ${buildingId ? 'gedung ini' : 'semua gedung'}`}</button>
-          <button type="button" className={btn()} disabled={!!busy} onClick={() => run('xlsx', () => exportXlsx(data))}>{busy === 'xlsx' ? '…' : 'Excel inventaris'}</button>
+          <button type="button" className={btn()} disabled={!!busy} onClick={() => run('pdf', () => exportPdf(data, buildingId ? { building: buildingId } : undefined, live))}>{busy === 'pdf' ? '…' : `PDF ${buildingId ? 'gedung ini' : 'semua gedung'}`}</button>
+          <button type="button" className={btn()} disabled={!!busy} onClick={() => run('xlsx', () => exportXlsx(data, live))}>{busy === 'xlsx' ? '…' : 'Excel inventaris'}</button>
           <button type="button" className={btn()} disabled={!!busy} title="Label tempel dengan QR: dipindai membuka peta di perangkat itu" onClick={() => run('qr', () => exportLabels(data, location.origin, buildingId ? { building: buildingId } : undefined))}>{busy === 'qr' ? '…' : `Label QR ${buildingId ? 'gedung ini' : 'semua'}`}</button>
         </div>
         <p className={hint}>PDF: denah per lantai + tabel perangkat dan kabel. Excel: sheet Perangkat dan Kabel.</p>

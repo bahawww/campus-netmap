@@ -54,7 +54,8 @@ export function collab(): ServerPlugin {
       bindDoc(resolve(server.config.publicDir || resolve(server.config.root, 'public'), 'data'), log)
       attachValidator(doc, makeWhoOf(conns), (s) => server.config.logger.warn(s))
       onRevoke((id) => { for (const ws of sockets.get(id) ?? []) ws.close(4401, 'sesi dicabut') })
-      const wss = new WebSocketServer({ noServer: true, maxPayload: 32 * 1024 * 1024 })
+      // 8MB: dokumen asli ~200KB, batas entitas di validate.ts memuat sync penuh jauh di bawah ini; 32MB hanya memperbesar celah memori
+      const wss = new WebSocketServer({ noServer: true, maxPayload: 8 * 1024 * 1024 })
       server.httpServer?.on('upgrade', (req: IncomingMessage, socket: Duplex, head: Buffer) => {
         if (!req.url?.startsWith('/collab')) return // sisanya (HMR Vite) bukan urusan kita
         // Hanya dari halaman situs ini sendiri (Origin = Host)

@@ -32,3 +32,8 @@ export function linkMeta(l: Pick<Link, 'via' | 'route'>, a: Dev, b: Dev) {
   const rise = scope === 'cross-floor' ? riseBetween(a.properties.building, a.properties.level, b.properties.level) : scope === 'backbone' ? elevation(a.properties.building, a.properties.level) + elevation(b.properties.building, b.properties.level) : 0
   return { scope, flat, rise, meters: flat + rise }
 }
+
+// Kunci label port utuh (trim, huruf kecil, spasi dilipat): Gi1/0/1 dan Gi2/0/1 sama-sama kotak 1 tetapi port berbeda
+export const portKey = (s?: string) => (s ?? '').trim().toLowerCase().replace(/\s+/g, ' ')
+// Bentrok hanya bila dua kabel menunjuk label port yang sama persis
+export const portConflict = (labels: (string | undefined)[]) => { const k = labels.map(portKey); return new Set(k).size < k.length }
