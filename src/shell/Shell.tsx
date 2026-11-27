@@ -1,12 +1,13 @@
 // DashboardShell NetTwin: rail kiri 224px (bisa diciutkan ke 60px) + header glass-bar dengan breadcrumb.
 // Diadaptasi dari formwork-ui patterns/dashboard/DashboardShell.tsx; di bawah lg rail menjadi drawer.
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Activity, ChevronRight, LayoutGrid, Map as MapIcon, Menu, PanelLeft, Server, Users, X } from 'lucide-react'
+import { Activity, ChevronRight, Gauge, LayoutGrid, LogOut, Map as MapIcon, Menu, PanelLeft, Server, UserCog, Users, X } from 'lucide-react'
 import ThemeToggle from '../components/ThemeToggle'
+import { me, useMe } from '../collab'
 import { useLive } from '../live'
 import { fmtAge, useMetrics, useSyncAge } from '../metrics/client'
 import { onLinkClick, useRoute } from '../router'
-import { cx } from '../ui'
+import { cx, textOn } from '../ui'
 import { BadgeDot } from '../formwork/ui'
 import { iconBtn } from '../formwork/styles'
 
@@ -14,6 +15,7 @@ const NAV = [
   { href: '/', label: 'Ringkasan', icon: LayoutGrid },
   { href: '/digital-twin', label: 'Digital twin', icon: MapIcon },
   { href: '/perangkat', label: 'Perangkat', icon: Server },
+  { href: '/pemantauan', label: 'Pemantauan', icon: Gauge },
   { href: '/anomali', label: 'Anomali AI', icon: Activity },
   { href: '/akses', label: 'Akses', icon: Users },
 ] as const
@@ -66,6 +68,23 @@ function Brand({ sub }: { sub?: string }) {
   )
 }
 
+// Akun di kaki rail. /account, /admin, /logout halaman server (bukan rute SPA), jadi <a> biasa tanpa onLinkClick.
+function UserBlock({ collapsed }: { collapsed: boolean }) {
+  const name = useMe((s) => s.name), role = useMe((s) => s.role)
+  const link = 'flex size-8 shrink-0 items-center justify-center rounded-ctl text-(--color-muted) transition-colors hover:bg-(--color-surface-2) hover:text-(--color-fg) pointer-coarse:size-11'
+  const avatar = (
+    <a href="/account" title={`${name}: akun dan kata sandi`} aria-label={collapsed ? `Akun ${name}` : undefined} className="flex min-w-0 items-center gap-2 rounded-ctl">
+      <span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-full text-caption font-bold" style={{ background: me.color, color: textOn(me.color) }}>{(name.trim()[0] ?? '?').toUpperCase()}</span>
+      {!collapsed && <span className="truncate text-body text-(--color-fg)">{name}</span>}
+    </a>
+  )
+  const admin = role === 'admin' && <a href="/admin" className={link} title="Kelola pengguna" aria-label="Kelola pengguna"><UserCog aria-hidden className="size-4" /></a>
+  const out = <a href="/logout" className={cx(link, 'hover:text-(--color-error)')} title="Keluar" aria-label="Keluar"><LogOut aria-hidden className="size-4" /></a>
+  return collapsed
+    ? <div className="flex flex-col items-center gap-1">{avatar}{admin}{out}</div>
+    : <div className="flex items-center gap-1 px-1"><span className="min-w-0 flex-1">{avatar}</span>{admin}{out}</div>
+}
+
 // Dialog drawer (ponsel/tablet): fokus terkurung sederhana, Esc menutup, fokus kembali ke tombol pembuka
 function Drawer({ open, onClose }: { open: boolean; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -80,7 +99,7 @@ function Drawer({ open, onClose }: { open: boolean; onClose: () => void }) {
         <div className="flex items-center justify-between px-1"><Brand /><button type="button" className={iconBtn} aria-label="Tutup menu" onClick={onClose}><X aria-hidden className="size-4" /></button></div>
         <Nav collapsed={false} onPicked={onClose} />
       </div>
-      <SyncNote />
+      <div className="flex flex-col gap-3"><SyncNote /><UserBlock collapsed={false} /></div>
     </dialog>
   )
 }
@@ -91,13 +110,15 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
   crumbs: Crumb[]; actions?: ReactNode; mobileActions?: ReactNode; children: ReactNode
   bleed?: boolean // isi memenuhi area tanpa padding dan tanpa gulir halaman (peta penuh)
 }) {
-  const [collapsed, setCollapsed] = useState(() => lsGet('fw.rail') === '1')
+  // Halaman peta penuh punya pilihan sendiri, bawaan ikon saja: lebar layar untuk peta dan panelnya
+  const railKey = bleed ? 'fw.rail.map' : 'fw.rail'
+  const [collapsed, setCollapsed] = useState(() => (lsGet(railKey) ?? (bleed ? '1' : '0')) === '1')
   const [drawer, setDrawer] = useState(false)
   const dummy = useMetrics((s) => s.summary?.source === 'dummy')
   // Live = metrik terakhir berhasil dan pemantau status server menjawab; selain itu Offline (data di layar bisa basi)
   const metricsOk = useMetrics((s) => !s.error), liveOk = useLive((s) => s.ok || !s.enabled)
   const online = metricsOk && liveOk
-  useEffect(() => { lsSet('fw.rail', collapsed ? '1' : '0'); const id = requestAnimationFrame(refitMap); return () => cancelAnimationFrame(id) }, [collapsed])
+  useEffect(() => { lsSet(railKey, collapsed ? '1' : '0'); const id = requestAnimationFrame(refitMap); return () => cancelAnimationFrame(id) }, [collapsed, railKey])
   const page = crumbs[crumbs.length - 1]?.label
 
   return (
@@ -110,7 +131,7 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
           </div>
           <Nav collapsed={collapsed} />
         </div>
-        {!collapsed && <SyncNote />}
+        <div className="flex flex-col gap-3">{!collapsed && <SyncNote />}<UserBlock collapsed={collapsed} /></div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -134,7 +155,7 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
             </nav>
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            {dummy && <span title="METRICS_SOURCE=dummy: angka metrik bukan hasil polling perangkat" className="rounded-chip border border-dashed border-(--color-border-strong) px-2 py-0.5 text-micro text-(--color-muted)">Data dummy</span>}
+            {dummy && <span title="METRICS_SOURCE=dummy: angka metrik bukan hasil polling perangkat" className="rounded-chip border border-dashed border-(--color-border-strong) px-2 py-0.5 text-micro text-(--color-muted) max-sm:hidden">Data dummy</span>}
             <BadgeDot tone={online ? 'success' : 'error'}>{online ? 'Live' : 'Offline'}</BadgeDot>
             <span className="hidden items-center gap-2 lg:flex">{actions}</span>
             <span className="flex items-center gap-2 lg:hidden">{mobileActions}</span>

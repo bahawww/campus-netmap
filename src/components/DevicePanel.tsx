@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { Activity, Building2, LogOut, PanelLeftClose, PencilRuler, Search, SlidersHorizontal, Users, X } from 'lucide-react'
+import { Activity, Building2, PanelLeftClose, PencilRuler, Search, SlidersHorizontal, X } from 'lucide-react'
 import type { Data } from '../dataStore'
-import { canEdit, me, useMe } from '../collab'
-import { effStatus, SOURCE_NAME, useLive, useLiveDevices } from '../live'
+import { canEdit, useMe } from '../collab'
+import { effStatus, useLive, useLiveDevices } from '../live'
 import { useAnalysis } from '../analysis'
 import { useMapStore } from '../store'
 import DeviceDetail from './DeviceDetail'
-import ThemeToggle from './ThemeToggle'
 import { LiveTab, ToolsTab } from './Insights'
 import { btn, chip, cx, dot, h2, hint, input, item, kbd, select as selectCls, sub } from '../ui'
 import type { Building, DeviceProps, DeviceType, Devices, RoomProps } from '../types'
@@ -74,11 +73,9 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
   const ok = useLive((s) => s.ok)
   const enabled = useLive((s) => s.enabled)
   const stale = useLive((s) => s.stale)
-  const source = useLive((s) => s.source)
   const hl = useAnalysis((s) => s.hl)
   const setHl = useAnalysis((s) => s.set)
   const role = useMe((s) => s.role)
-  const myName = useMe((s) => s.name)
   const { view, setView, sideTab, setSideTab, inspecting, searchFocusTick, level, buildingId, types, statusFilter, setStatusFilter, toggleDownOnly, query, selectedId, toggleType, setQuery, select, setBuilding, setLevel, showCoverage, wallDb, setCoverage } = useMapStore(useShallow((s) => ({ view: s.view, setView: s.setView, sideTab: s.sideTab, setSideTab: s.setSideTab, inspecting: s.inspecting, searchFocusTick: s.searchFocusTick, level: s.level, buildingId: s.buildingId, types: s.types, statusFilter: s.statusFilter, setStatusFilter: s.setStatusFilter, toggleDownOnly: s.toggleDownOnly, query: s.query, selectedId: s.selectedId, toggleType: s.toggleType, setQuery: s.setQuery, select: s.select, setBuilding: s.setBuilding, setLevel: s.setLevel, showCoverage: s.showCoverage, wallDb: s.wallDb, setCoverage: s.setCoverage })))
 
   const searchRef = useRef<HTMLInputElement>(null)
@@ -182,18 +179,6 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
   const orderedFloors = useMemo(() => [...building.floors].sort((a, b) => a.level - b.level), [building.floors])
   const activeFloorLabel = floorNameOf(building, level)
 
-  const liveDotCls = !ok || downCount > 0 ? 'bg-red-500' : enabled && stale ? 'bg-amber-500' : enabled ? 'bg-emerald-500' : 'bg-slate-400'
-  const liveText = !ok ? 'Pemantau mati' : downCount > 0 ? `${downCount} DOWN` : enabled && stale ? 'Tidak melapor' : enabled ? 'Live' : 'Ping mati' // label teks: warna saja tidak cukup (a11y)
-  const liveDotTitle = !ok
-    ? 'Server pemantau tidak merespons'
-    : downCount > 0
-      ? `${downCount} perangkat DOWN (${SOURCE_NAME[source]})`
-      : enabled && stale
-        ? `${SOURCE_NAME[source]} tidak melapor`
-        : enabled
-          ? `Live aktif (${SOURCE_NAME[source]})`
-          : 'Ping dimatikan (perangkat tidak dipantau)'
-
   const downPill = (count: number) => (
     <button
       type="button"
@@ -213,20 +198,12 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
   )
 
   return (
-    <aside className="flex min-h-0 flex-1 flex-col border-r border-slate-200 bg-white text-slate-800 max-[700px]:border-r-0">
+    <aside className="flex min-h-0 flex-1 flex-col bg-white text-slate-800">
+      <h1 className="sr-only">Digital twin jaringan kampus</h1>
       <div className="flex-none border-b border-slate-200 px-3.5 pt-3 pb-2.5">
-        <div className="flex items-center gap-2">
-          <img src="/favicon.svg" alt="" className="size-7 flex-none" />
-          <h1 className="min-w-0 flex-1 truncate text-sm font-semibold tracking-tight text-slate-900">Campus Netmap</h1>
-          {onCollapse && (
-            <button type="button" className={cx(btn('ghost', 'sm'), 'size-7 flex-none px-0 max-[700px]:hidden')} title="Sembunyikan sidebar (Ctrl+\)" aria-label="Sembunyikan sidebar" onClick={onCollapse}>
-              <PanelLeftClose className="size-4" />
-            </button>
-          )}
-        </div>
-
+        <div className="flex items-center gap-1.5">
         <form
-          className="relative mt-2"
+          className="relative min-w-0 flex-1"
           onSubmit={(e) => {
             e.preventDefault()
             const fd = new FormData(e.currentTarget)
@@ -295,6 +272,12 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
             <kbd className={cx(kbd, 'pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 text-[10px]')}>/</kbd>
           )}
         </form>
+          {onCollapse && (
+            <button type="button" className={cx(btn('ghost', 'sm'), 'size-8 flex-none px-0 max-[700px]:hidden')} title="Sembunyikan panel (Ctrl+\\)" aria-label="Sembunyikan panel" onClick={onCollapse}>
+              <PanelLeftClose className="size-4" />
+            </button>
+          )}
+        </div>
 
         {/* Declarative WebMCP forms for status filter & device detail lookup (sr-only, synced with UI state) */}
         <form
@@ -668,31 +651,13 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
         )}
       </div>
 
-      <div className="flex-none border-t border-slate-200 bg-slate-50/80 px-3.5 py-2.5">
-        {canEdit(role) && onEnterEdit && (
-          <button type="button" className={cx(btn('default', 'sm'), 'mb-2 w-full py-1.5 font-semibold')} onPointerEnter={onPreloadEditor} onFocus={onPreloadEditor} onClick={onEnterEdit}>
+      {canEdit(role) && onEnterEdit && (
+        <div className="flex-none border-t border-slate-200 px-3.5 py-2.5">
+          <button type="button" className={cx(btn('default', 'sm'), 'w-full py-1.5 font-semibold')} onPointerEnter={onPreloadEditor} onFocus={onPreloadEditor} onClick={onEnterEdit}>
             <PencilRuler className="size-3.5" /> Edit peta
           </button>
-        )}
-        <div className="flex items-center gap-2 text-xs">
-          <span className="flex size-6 flex-none items-center justify-center rounded-full text-[11px] font-bold text-white shadow-xs" style={{ background: me.color }}>
-            {(myName.trim()[0] ?? '?').toUpperCase()}
-          </span>
-          <a href="/account" className="min-w-0 flex-1 truncate font-medium text-slate-700 hover:text-primary-700 hover:underline" title="Akun & kata sandi">{myName}</a>
-          <span className="inline-flex flex-none items-center gap-1 text-slate-500" title={liveDotTitle} role="status">
-            <span className={cx('size-2 rounded-full', liveDotCls)} aria-hidden />{liveText}
-          </span>
-          {role === 'admin' && (
-            <a href="/admin" className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-slate-600 hover:bg-slate-200/70 hover:text-slate-900" title="Kelola pengguna">
-              <Users className="size-3.5" /><span>Pengguna</span>
-            </a>
-          )}
-          <ThemeToggle className="inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-slate-500 hover:bg-slate-200/70 hover:text-slate-900 pointer-coarse:size-11" iconClass="size-3.5" />
-          <a href="/logout" className="inline-flex size-7 items-center justify-center rounded-md text-slate-500 hover:bg-red-50 hover:text-red-700 pointer-coarse:size-11" title="Keluar" aria-label="Keluar">
-            <LogOut className="size-3.5" />
-          </a>
         </div>
-      </div>
+      )}
     </aside>
   )
 }
