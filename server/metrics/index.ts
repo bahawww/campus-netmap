@@ -52,13 +52,16 @@ export function metrics(source = process.env.METRICS_SOURCE || 'dummy'): ServerP
         if (req.method !== 'GET') return next()
         if (!provider) return json(res, 503, { error: `Sumber metrik "${source}" belum tersedia` })
         const url = new URL(req.url ?? '/', 'http://x')
-        const input: MetricsInput = { topo: readTopo(), live: readLive(), now: Date.now() }
+        // Status live server hanya dipakai bila METRICS_USE_LIVE=1; bawaan: status ikut sumber metrik (dummy untuk showcase)
+        const input: MetricsInput = { topo: readTopo(), live: process.env.METRICS_USE_LIVE === '1' ? readLive() : {}, now: Date.now() }
         const path = url.pathname.replace(/\/$/, '')
         if (path === '/summary') return json(res, 200, provider.summary(input))
         if (path === '/devices') return json(res, 200, provider.devices(input))
         if (path === '/links') return json(res, 200, provider.links(input))
         if (path === '/events') return json(res, 200, provider.events(input))
         if (path === '/anomalies') return json(res, 200, provider.anomalies(input))
+        if (path === '/anomalies/history') return json(res, 200, provider.anomalyHistory(input))
+        if (path === '/access') return json(res, 200, provider.access(input))
         if (path === '/throughput') {
           const range = url.searchParams.get('range') ?? '24h'
           if (!RANGES.includes(range as Range)) return json(res, 400, { error: 'range harus 1h, 24h, atau 7d' })

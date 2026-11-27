@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { create } from 'zustand'
-import { authed } from '../live'
+import { authed, liveOverride, useLive, type LiveState } from '../live'
 import type { Anomaly, DeviceMetric, LinkMetric, MetricEvent, Range, Summary, Throughput } from './types'
 
 // Klien /api/metrics: satu-satunya jalur frontend ke metrik (tidak tahu sumbernya dummy atau SNMP).
@@ -33,12 +33,23 @@ export async function refreshMetrics() {
   try {
     const [summary, devices, links, events, anomalies] = await Promise.all([get<Summary>('summary'), get<DeviceMetric[]>('devices'), get<LinkMetric[]>('links'), get<MetricEvent[]>('events'), get<Anomaly[]>('anomalies')])
     useMetrics.setState({ summary, devices, links, events, anomalies, at: Date.now(), error: undefined })
+    if (summary.source === 'dummy') mirrorToMap(devices)
     await loadThroughput(useMetrics.getState().range)
   } catch (e) {
     useMetrics.setState({ error: e instanceof Error ? e.message : String(e) })
     // Gagal (server restart, jaringan putus): coba lagi cepat, jangan tunggu poll 30 dtk berikutnya
     if (!retry) retry = setTimeout(() => { retry = undefined; void refreshMetrics() }, RETRY_MS)
   }
+}
+
+// Data dummy: warna status di peta harus sama dengan angka dashboard, jadi status peta diambil dari metrik yang sama
+const since = Date.now() - 3_600_000
+function mirrorToMap(devices: DeviceMetric[]) {
+  liveOverride.on = true
+  const next: Record<string, LiveState> = Object.fromEntries(devices.filter((d) => d.health !== 'unknown').map((d) => [d.id, { status: d.health === 'down' ? 'down' : 'up', rtt: d.latencyMs ?? undefined, since, last: Date.now() }]))
+  const prev = useLive.getState().stable
+  const same = Object.keys(next).length === Object.keys(prev).length && Object.keys(next).every((k) => prev[k]?.status === next[k].status)
+  useLive.setState({ devices: next, stable: same ? prev : next, ok: true, stale: false })
 }
 
 let timer: ReturnType<typeof setInterval> | undefined
@@ -58,3 +69,15 @@ export function useSyncAge() {
 }
 
 export const fmtAge = (s: number) => (s < 60 ? `${s} dtk` : s < 3600 ? `${Math.floor(s / 60)} mnt` : `${Math.floor(s / 3600)} jam`)
+
+// Endpoint tambahan (riwayat anomali, akses): diambil saat halaman dibuka dan tiap sinkron
+export function useMetricsGet<T>(path: string) {
+  const at = useMetrics((s) => s.at)
+  const [data, setData] = useState<{ path: string; v: T } | null>(null)
+  useEffect(() => {
+    let live = true
+    get<T>(path).then((v) => { if (live) setData({ path, v }) }, () => { /* sinkron berikut mencoba lagi */ })
+    return () => { live = false }
+  }, [path, at])
+  return data?.path === path ? data.v : undefined
+}
