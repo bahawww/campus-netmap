@@ -134,7 +134,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
               <h2 className="min-w-0 truncate text-sm font-semibold text-slate-900">{device.name}</h2>
-              <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-600">
+              <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-600">
                 {TYPE_LABEL[device.type]}
               </span>
             </div>

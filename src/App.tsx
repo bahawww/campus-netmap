@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
+import { Fragment, Suspense, lazy, useCallback, useEffect, useState } from 'react'
 import { ChevronDown, ChevronUp, PencilRuler } from 'lucide-react'
 import { effStatus, startLive, useLiveDevices } from './live'
 import { canEdit, follow, useFollow, useMe, usePeerList } from './collab'
@@ -12,6 +12,9 @@ import { useMapStore, type SideTab } from './store'
 import { rectAround } from './geo'
 import { btn, cx, floating } from './ui'
 import { Toaster } from './components/ui/Toast'
+import { ConfirmHost } from './components/ui/ConfirmDialog'
+import { ConnectionStatus } from './components/ui/ConnectionStatus'
+import { ErrorState } from './components/ui/ErrorState'
 import { MonitoringSkeleton, PanelSkeleton } from './components/ui/Skeleton'
 
 // Chunk topologi (React Flow) dimuat lebih awal: saat idle setelah data siap, dan saat kursor/jari menyentuh tab, jadi klik tidak menunggu unduhan
@@ -94,13 +97,28 @@ function useSidebar() {
   }
 
   const sheetHeightCss = dragH !== null ? `${dragH}px` : sheet === 'peek' ? '56px' : sheet === 'half' ? '56%' : '85%'
-  return { width, hidden, setHidden, sheet, setSheet, cycleSheet, sheetHeightCss, startDrag, startSheetDrag, reset: () => setWidth(SIDE_DEFAULT) }
+  // Grip bisa dipakai dari keyboard: panah kiri/kanan mengubah lebar 16 px
+  const resizeBy = (d: number) => { setWidth((w) => Math.min(sideMax(), Math.max(SIDE_MIN, w + d))); requestAnimationFrame(refitMap) }
+  return { width, hidden, setHidden, sheet, setSheet, cycleSheet, sheetHeightCss, startDrag, startSheetDrag, resizeBy, reset: () => setWidth(SIDE_DEFAULT) }
+}
+
+// Ponsel (<= 700px): peta di atas, panel jadi bottom sheet di bawah. Urutan DOM mengikuti urutan visual supaya Tab tidak melompat.
+function useMobile() {
+  const [m, setM] = useState(() => window.matchMedia('(max-width: 700px)').matches)
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 700px)')
+    const on = () => setM(mq.matches)
+    mq.addEventListener('change', on)
+    return () => mq.removeEventListener('change', on)
+  }, [])
+  return m
 }
 
 const tab = (on: boolean) => cx('cursor-pointer rounded-lg px-4 py-1.5 text-sm font-semibold transition-colors', on ? 'bg-primary-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100')
 
 export default function App() {
-  const { data, load } = useDataStore()
+  const { data, load, error } = useDataStore()
+  const mobile = useMobile()
   const editing = useEditor((s) => s.editing), setEditing = useEditor((s) => s.setEditing)
   const buildingId = useMapStore((s) => s.buildingId)
   const level = useMapStore((s) => s.level)
@@ -176,6 +194,7 @@ export default function App() {
     if (p) useMapStore.getState().select(p.id, p.level, p.building)
   }, [ready])
 
+  if (!data && error) return <div className="flex h-full items-center justify-center p-4"><ErrorState className="w-full max-w-md" title="Gagal memuat data peta" description={error} retryLabel="Coba lagi" onRetry={() => void load()} /></div>
   if (!data) return <div className="flex h-full"><div className="w-80 border-r border-slate-200 bg-white max-[700px]:hidden"><PanelSkeleton /></div><div className="flex-1 bg-slate-50" /></div>
   // Semua gedung terhapus (mis. dua orang menghapus bersamaan): beri satu gedung kosong supaya peta tetap bisa dipakai
   if (!data.buildings.length) return <p className="flex items-center gap-2 p-4 text-sm text-slate-600">Belum ada gedung. <button className={btn('primary')} onClick={() => useDataStore.getState().addBuilding('Gedung 1', rectAround([110.43417, -7.05281], 40, 30))}>Buat gedung</button></p>
@@ -238,10 +257,8 @@ export default function App() {
       ? `${activeBuilding.name}${activeFloor ? ` · ${activeFloor.name.trim()}` : ''}`
       : 'Semua gedung'
 
-  return (
-    <div className="flex h-full max-[700px]:flex-col-reverse">
-      {!hideForView && (
-        <>
+  const sideEl = hideForView ? null : (
+      <Fragment key="side">
           {side.hidden && (
             <SidebarRail
               devices={data.devices}
@@ -265,7 +282,7 @@ export default function App() {
               {side.sheet === 'peek' && (
                 <div className="flex w-full items-center gap-2 text-xs">
                   <span className="min-w-0 flex-1 truncate font-semibold text-slate-800">{peekLabel}</span>
-                  {downCount > 0 && <span className="shrink-0 rounded-full bg-red-600 px-1.5 py-0.5 text-[10px] font-bold text-white tabular-nums">{downCount} DOWN</span>}
+                  {downCount > 0 && <span className="shrink-0 rounded-full bg-red-600 px-1.5 py-0.5 text-[11px] font-bold text-white tabular-nums">{downCount} DOWN</span>}
                   {!editing && canEdit(role) && (
                     <button
                       type="button"
@@ -294,7 +311,7 @@ export default function App() {
               {side.sheet !== 'peek' && (
                 <button
                   type="button"
-                  className="sr-only"
+                  className="sr-only focus:not-sr-only focus:flex focus:size-6 focus:items-center focus:justify-center focus:rounded-md focus:bg-slate-100 focus-visible:outline-2 focus-visible:outline-primary-500"
                   aria-label="Ubah tinggi panel"
                   onClick={side.cycleSheet}
                 >
@@ -307,11 +324,26 @@ export default function App() {
                 ? <Suspense fallback={<PanelSkeleton label="Memuat editor…" />}><EditorPanel onCollapse={() => side.setHidden(true)} /></Suspense>
                 : <DevicePanel buildings={data.buildings} devices={data.devices} data={data} onCollapse={() => side.setHidden(true)} onEnterEdit={enterEdit} onEditDevice={enterEditDevice} onPreloadEditor={() => void loadEditor()} />}
             </div>
-            <div className="absolute inset-y-0 -right-1 z-5 w-2 cursor-col-resize touch-none transition-colors hover:bg-primary-500/30 active:bg-primary-500/40 max-[700px]:hidden" title="Seret: ubah lebar. Klik dua kali: lebar awal" onPointerDown={side.startDrag} onDoubleClick={side.reset} />
+            <div
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Ubah lebar sidebar"
+              aria-valuenow={side.width}
+              aria-valuemin={SIDE_MIN}
+              aria-valuemax={sideMax()}
+              tabIndex={0}
+              className="absolute inset-y-0 -right-1 z-5 w-2 cursor-col-resize touch-none transition-colors hover:bg-primary-500/30 focus-visible:bg-primary-500/40 focus-visible:outline-2 focus-visible:outline-primary-500 active:bg-primary-500/40 max-[700px]:hidden"
+              title="Seret atau tekan panah kiri/kanan: ubah lebar. Klik dua kali: lebar awal"
+              onPointerDown={side.startDrag}
+              onDoubleClick={side.reset}
+              onKeyDown={(e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); side.resizeBy(e.key === 'ArrowLeft' ? -16 : 16) } }}
+            />
           </div>
-        </>
-      )}
-      <main className="relative min-w-0 flex-1">
+        </Fragment>
+  )
+  const mainEl = (
+      <main key="main" className="relative min-w-0 flex-1">
+        <ConnectionStatus />
         <MapView {...data} detailCta={detailCta} onOpenDetail={openDetailFromMap} />
         {view === 'monitoring' && !editing && <Suspense fallback={<div className="absolute inset-0 z-5 bg-dash-bg"><MonitoringSkeleton /></div>}><Monitoring data={data} /></Suspense>}
         {view === 'topologi' && !editing && <Suspense fallback={<div className="absolute inset-0 z-5 bg-white p-6 pt-16"><PanelSkeleton label="Memuat diagram topologi…" /></div>}><Topology data={data} /></Suspense>}
@@ -326,6 +358,12 @@ export default function App() {
         {editing && <Suspense fallback={null}><Toolbar /><Hud /></Suspense>}
         {buildingId && <FloorSwitcher floors={(data.buildings.find((b) => b.id === buildingId) ?? data.buildings[0]).floors} />}
       </main>
+  )
+
+  return (
+    <div className="flex h-full max-[700px]:flex-col">
+      {mobile ? [mainEl, sideEl] : [sideEl, mainEl]}
+      <ConfirmHost />
       <Toaster />
     </div>
   )

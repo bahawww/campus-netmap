@@ -2,10 +2,10 @@ import ThemeToggle from './ThemeToggle'
 import { useMemo } from 'react'
 import { Activity, LogOut, PanelLeftOpen, PencilRuler, Search, SlidersHorizontal, Users } from 'lucide-react'
 import { canEdit, me, useMe } from '../collab'
-import { effStatus, useLive, useLiveDevices } from '../live'
+import { effStatus, useLiveDevices } from '../live'
 import { useAnalysis } from '../analysis'
 import { useMapStore, type SideTab } from '../store'
-import { cx } from '../ui'
+import { cx, textOn } from '../ui'
 import type { Devices } from '../types'
 
 interface SidebarRailProps {
@@ -22,9 +22,6 @@ const railBtn = 'relative flex size-9 cursor-pointer items-center justify-center
 
 export default function SidebarRail({ devices, editing, onExpand, onOpenTab, onFocusSearch, onEnterEdit, onPreloadEditor }: SidebarRailProps) {
   const live = useLiveDevices()
-  const ok = useLive((s) => s.ok)
-  const enabled = useLive((s) => s.enabled)
-  const stale = useLive((s) => s.stale)
   const view = useMapStore((s) => s.view)
   const showCoverage = useMapStore((s) => s.showCoverage)
   const hl = useAnalysis((s) => s.hl)
@@ -32,7 +29,6 @@ export default function SidebarRail({ devices, editing, onExpand, onOpenTab, onF
   const myName = useMe((s) => s.name)
 
   const downCount = useMemo(() => devices.features.filter((f) => effStatus(f.properties, live) === 'down').length, [devices, live])
-  const liveWarn = !ok || (enabled && stale)
   const toolsActive = (view === 'peta' && showCoverage) || !!hl
 
   return (
@@ -49,9 +45,7 @@ export default function SidebarRail({ devices, editing, onExpand, onOpenTab, onF
           <button type="button" className={railBtn} title="Status live" aria-label="Status live" onClick={() => onOpenTab('live')}>
             <Activity className="size-4.5" />
             {downCount > 0 ? (
-              <span className="absolute -top-0.5 -right-0.5 min-w-4 rounded-full bg-red-600 px-1 text-center text-[9px] leading-4 font-bold text-white tabular-nums">{downCount}</span>
-            ) : liveWarn ? (
-              <span className="absolute top-1 right-1 size-2 rounded-full bg-amber-500" />
+              <span className="absolute -top-0.5 -right-0.5 min-w-4 rounded-full bg-red-600 px-1 text-center text-[11px] leading-4 font-bold text-white tabular-nums">{downCount}</span>
             ) : null}
           </button>
           <button type="button" className={railBtn} title="Lapisan, analisis & laporan" aria-label="Lapisan, analisis, dan laporan" onClick={() => onOpenTab('alat')}>
@@ -71,7 +65,7 @@ export default function SidebarRail({ devices, editing, onExpand, onOpenTab, onF
             <PencilRuler className="size-4.5" />
           </button>
         )}
-        <a href="/account" className="flex size-8 items-center justify-center rounded-full text-xs font-bold text-white shadow-xs transition-transform hover:scale-105" style={{ background: me.color }} title={`${myName} — Akun`}>
+        <a href="/account" className="flex size-8 items-center justify-center rounded-full text-xs font-bold shadow-xs transition-transform hover:scale-105" style={{ background: me.color, color: textOn(me.color) }} title={`${myName} — Akun`}>
           {(myName.trim()[0] ?? '?').toUpperCase()}
         </a>
         {role === 'admin' && (

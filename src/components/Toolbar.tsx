@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { redo, undo, useUndo } from '../collab'
 import { useDataStore } from '../dataStore'
 import { useMapStore } from '../store'
@@ -7,11 +8,11 @@ import { cx, floating, kbd } from '../ui'
 import { Cable, CircleHelp, CornerDownRight, Crosshair, DoorOpen, Focus, Footprints, Frame, Hexagon, Magnet, MousePointer2, Redo2, Router, Ruler, Server, Square, SquareDashed, Undo2, Waypoints, Wifi, type LucideIcon } from 'lucide-react'
 
 // Tombol toolbar: ikon, aktif = warna utama. Nama + pintasan muncul sebagai tooltip di bawah tombol.
-const tb = (on = false, toggle = false) => cx('group/tb relative flex h-9 min-w-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 text-[13px] font-medium whitespace-nowrap transition-colors disabled:cursor-default disabled:opacity-35', on ? (toggle ? 'bg-primary-100 text-primary-700 ring-1 ring-primary-300 ring-inset' : 'bg-primary-600 text-white shadow-sm shadow-primary-600/30') : 'text-slate-600 enabled:hover:bg-slate-100 enabled:hover:text-slate-900')
-const tbSel = 'h-9 cursor-pointer rounded-lg border border-slate-200 bg-white px-2 text-[13px] text-slate-700 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-primary-500/20'
+const tb = (on = false, toggle = false) => cx('group/tb relative flex h-9 min-w-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary-500 disabled:cursor-default disabled:opacity-35', on ? (toggle ? 'bg-primary-100 text-primary-700 ring-1 ring-primary-300 ring-inset' : 'bg-primary-600 text-white shadow-sm shadow-primary-600/30') : 'text-slate-600 enabled:hover:bg-slate-100 enabled:hover:text-slate-900')
+const tbSel = 'h-9 cursor-pointer rounded-lg border border-slate-200 bg-white px-2 text-[13px] text-slate-700 hover:border-slate-300 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary-500'
 const sep = <span className="mx-1 h-6 w-px flex-none bg-slate-200" />
 function Tip({ label, k }: { label: string; k?: string }) {
-  return <span className="pointer-events-none absolute top-full left-1/2 z-20 mt-2 hidden -translate-x-1/2 items-center gap-1.5 on-ink rounded-md bg-ink px-2 py-1 text-xs font-medium whitespace-nowrap text-white shadow-lg group-hover/tb:flex">{label}{k && <kbd className="rounded bg-white/15 px-1 font-mono text-[10px]">{k}</kbd>}</span>
+  return <span className="pointer-events-none absolute top-full left-1/2 z-20 mt-2 hidden -translate-x-1/2 items-center gap-1.5 on-ink rounded-md bg-ink px-2 py-1 text-xs font-medium whitespace-nowrap text-white shadow-lg group-hover/tb:flex group-focus-visible/tb:flex">{label}{k && <kbd className="rounded bg-white/15 px-1 font-mono text-[10px]">{k}</kbd>}</span>
 }
 function TB({ icon: I, label, k, on, text, toggle, ...rest }: { icon: LucideIcon; label: string; k?: string; on?: boolean; text?: boolean; toggle?: boolean } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
   return <button className={tb(on, toggle)} aria-label={label} aria-pressed={on} {...rest}><I className="size-4.5" strokeWidth={2} />{text && <span>{label}</span>}<Tip label={label} k={k} /></button>
@@ -91,6 +92,13 @@ export default function Toolbar() {
   const past = useUndo((s) => s.canUndo)
   const future = useUndo((s) => s.canRedo)
   const bmode = ed.mode === 'building'
+  const helpRef = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const d = helpRef.current
+    if (!d) return
+    if (ed.help && !d.open) d.showModal()
+    else if (!ed.help && d.open) d.close()
+  }, [ed.help])
   const draw: { id: Tool; label: string; key: string; icon: LucideIcon }[] = [
     { id: bmode ? 'brect' : 'rect', label: bmode ? 'Gedung kotak' : 'Ruangan kotak', key: 'B', icon: Square },
     { id: bmode ? 'bpoly' : 'poly', label: bmode ? 'Gedung poligon' : 'Ruangan poligon', key: 'P', icon: Hexagon },
@@ -146,17 +154,16 @@ export default function Toolbar() {
           <StairOptions />
         </div>
       )}
-      {ed.help && (
-        <div className="absolute inset-0 z-10 flex items-center justify-center bg-ink/50 p-4 backdrop-blur-sm" onClick={() => ed.setHelp(false)}>
-          <div role="dialog" aria-modal="true" aria-label="Bantuan & pintasan editor" className="max-h-[80%] w-full max-w-160 overflow-auto rounded-2xl bg-white p-6 shadow-2xl ring-1 ring-slate-200" onClick={(e) => e.stopPropagation()}>
-            <h3 className="mb-2 flex items-center justify-between text-lg font-semibold text-slate-900">Bantuan <button type="button" aria-label="Tutup bantuan" className="size-8 cursor-pointer rounded-lg text-xl text-slate-500 hover:bg-slate-100" onClick={() => ed.setHelp(false)}>×</button></h3>
-            <h4 className="mt-4 mb-1 text-[11px] font-medium text-slate-500">Fitur penting</h4>
-            <dl className="space-y-2">{FEATURES.map(([t, d]) => <div key={t}><dt className="text-[13px] font-semibold text-slate-800">{t}</dt><dd className="text-[13px] text-slate-600">{d}</dd></div>)}</dl>
-            <h4 className="mt-5 mb-1 text-[11px] font-medium text-slate-500">Pintasan keyboard</h4>
-            <table className="text-[13px]"><tbody>{SHORTCUTS.map(([k, d]) => <tr key={k}><td className="py-1 pr-3 align-top"><kbd className={kbd}>{k}</kbd></td><td className="py-1 text-slate-600">{d}</td></tr>)}</tbody></table>
-          </div>
-        </div>
-      )}
+      {/* <dialog> modal: fokus pindah ke dalam dan terkunci, Esc menutup, fokus kembali ke tombol bantuan. Tetap terpasang agar penutupan lewat tombol "?" juga memulihkan fokus. */}
+      <dialog ref={helpRef} aria-label="Bantuan & pintasan editor" className="m-auto max-h-[80%] w-[min(40rem,calc(100%-2rem))] overflow-auto rounded-2xl bg-white p-6 shadow-2xl ring-1 ring-slate-200 backdrop:bg-ink/50 backdrop:backdrop-blur-sm" onClose={() => ed.setHelp(false)} onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close() }}>
+        {ed.help && <>
+          <h3 className="mb-2 flex items-center justify-between text-lg font-semibold text-slate-900">Bantuan <button type="button" aria-label="Tutup bantuan" className="size-8 cursor-pointer rounded-lg text-xl text-slate-500 hover:bg-slate-100" onClick={() => ed.setHelp(false)}>×</button></h3>
+          <h4 className="mt-4 mb-1 text-[11px] font-medium text-slate-500">Fitur penting</h4>
+          <dl className="space-y-2">{FEATURES.map(([t, d]) => <div key={t}><dt className="text-[13px] font-semibold text-slate-800">{t}</dt><dd className="text-[13px] text-slate-600">{d}</dd></div>)}</dl>
+          <h4 className="mt-5 mb-1 text-[11px] font-medium text-slate-500">Pintasan keyboard</h4>
+          <table className="text-[13px]"><tbody>{SHORTCUTS.map(([k, d]) => <tr key={k}><td className="py-1 pr-3 align-top"><kbd className={kbd}>{k}</kbd></td><td className="py-1 text-slate-600">{d}</td></tr>)}</tbody></table>
+        </>}
+      </dialog>
     </>
   )
 }

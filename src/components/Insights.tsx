@@ -146,7 +146,7 @@ export function LiveTab({ data }: { data: Data }) {
         <div className={secHead}>
           <span>Backbone &amp; antar lantai</span>
           <span className="flex items-center gap-1.5 tabular-nums">
-            {bbDown > 0 && <span className="rounded-full bg-red-100 px-1.5 py-0.5 text-[10px] font-semibold normal-case text-red-700">{bbDown} terganggu</span>}
+            {bbDown > 0 && <span className="rounded-full bg-red-100 px-1.5 py-0.5 text-[11px] font-semibold normal-case text-red-700">{bbDown} terganggu</span>}
             {bb.length > 0 && <span className="text-slate-400">({bb.length})</span>}
           </span>
         </div>
