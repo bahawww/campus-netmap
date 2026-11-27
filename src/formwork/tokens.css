@@ -1,0 +1,129 @@
+/* Token Formwork (github.com/bahawww/formwork-ui, skills/anti-slop-formwork/assets/tokens.css), disesuaikan:
+   - nilai warna dari variabel Figma "NetTwin Kampus" (frame 12:21 terang, 24:894 gelap)
+   - radius dan bayangan Formwork tidak dipasang ke rounded-sm/md/lg dan shadow-* bawaan Tailwind,
+     karena kode peta lama memakai skala bawaan; dipakai lewat nama sendiri (rounded-card, rounded-ctl, ...)
+   Mode gelap memakai kelas .dark yang sama dengan aplikasi (src/theme.ts). */
+
+@theme {
+  --font-weight-body: 500;
+  --font-weight-title: 600;
+  --font-weight-figure: 700;
+
+  --text-micro: 11px;
+  --text-micro--line-height: 14px;
+  --text-caption: 12px;
+  --text-caption--line-height: 16px;
+  --text-body: 13px;
+  --text-body--line-height: 20px;
+  --text-title: 15px;
+  --text-title--line-height: 22px;
+  --text-value: 26px;
+  --text-value--line-height: 32px;
+
+  --radius-chip: 6px;
+  --radius-ctl: 8px;
+  --radius-note: 10px;
+  --radius-card: 14px;
+  --radius-frame: 20px;
+}
+
+@theme inline {
+  --color-bg: var(--fw-bg);
+  --color-surface: var(--fw-surface);
+  --color-surface-2: var(--fw-surface-2);
+  --color-glass: var(--fw-glass);
+  --color-fg: var(--fw-fg);
+  --color-muted: var(--fw-muted);
+  --color-subtle: var(--fw-subtle);
+  --color-neutral: var(--fw-neutral);
+  --color-border: var(--fw-border);
+  --color-border-strong: var(--fw-border-strong);
+  --color-accent: var(--fw-accent);
+  --color-success: var(--fw-success);
+  --color-warning: var(--fw-warning);
+  --color-error: var(--fw-error);
+  --color-surface-accent: var(--fw-surface-accent);
+  --color-surface-success: var(--fw-surface-success);
+  --color-surface-warning: var(--fw-surface-warning);
+  --color-surface-error: var(--fw-surface-error);
+  --color-chart-1: var(--fw-accent);
+  --color-chart-2: var(--fw-chart-2);
+  --color-chart-neutral: var(--fw-neutral);
+}
+
+:root {
+  --fw-bg: #f9fafc;
+  --fw-surface: #f3f4f7;
+  --fw-surface-2: #e8eaef;
+  --fw-glass: #f9fafcc7;
+  --fw-fg: #15171b;
+  --fw-muted: #585b5f;
+  --fw-subtle: #6a6c70;
+  --fw-neutral: #898c92;
+  --fw-border: #d7d9dd;
+  --fw-border-strong: #bcbfc5;
+  --fw-accent: #4766ca;
+  --fw-success: #00863f;
+  --fw-warning: #ad7300;
+  --fw-error: #c92f30;
+  --fw-chart-2: #008986;
+  --fw-surface-accent: #4766ca1c;
+  --fw-surface-success: #00863f1c;
+  --fw-surface-warning: #ad73001f;
+  --fw-surface-error: #c92f301c;
+
+  --motion-dur-fast: 120ms;
+  --motion-dur-base: 200ms;
+  --motion-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --blur-md: 16px;
+}
+
+.dark {
+  --fw-bg: #090a0d;
+  --fw-surface: #111316;
+  --fw-surface-2: #1c1e22;
+  --fw-glass: #090a0dc2;
+  --fw-fg: #eff0f3;
+  --fw-muted: #a2a5aa;
+  --fw-subtle: #8a8c91;
+  --fw-neutral: #66696e;
+  --fw-border: #282a2e;
+  --fw-border-strong: #3d4045;
+  --fw-accent: #82a0f6;
+  --fw-success: #5dc47e;
+  --fw-warning: #ddab46;
+  --fw-error: #f97772;
+  --fw-chart-2: #28c2be;
+  --fw-surface-accent: #82a0f624;
+  --fw-surface-success: #5dc47e24;
+  --fw-surface-warning: #ddab4624;
+  --fw-surface-error: #f9777224;
+}
+
+.glass-bar {
+  background-color: var(--color-glass);
+  -webkit-backdrop-filter: blur(var(--blur-md)) saturate(160%);
+  backdrop-filter: blur(var(--blur-md)) saturate(160%);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass-bar {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background-color: var(--color-bg);
+  }
+}
+
+/* Panel peta membesar ke halaman penuh (View Transitions API). Tanpa dukungan: navigasi biasa. */
+::view-transition-group(netmap-map) {
+  animation-duration: var(--motion-dur-base);
+  animation-timing-function: var(--motion-ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none;
+  }
+}
