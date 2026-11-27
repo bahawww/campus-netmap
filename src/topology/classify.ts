@@ -33,8 +33,13 @@ export function classifyTopology(nodes: TNode[], edges: TEdge[]): Classification
     const vs = [...new Set(blk.flat())].sort()
     if (vs.length < 3) continue
     vs.forEach((v) => cyclic.add(v))
-    if (vs.length < 4 || blk.length === vs.length) continue // siklus sederhana = ring (sudah dari findRings)
     const set = new Set(vs)
+    if (blk.length === vs.length) {
+      // siklus sederhana = ring. findRings memisah router/non-router (demi layout), jadi siklus yang memuat router belum tercatat: laporkan di sini
+      if (!rings.some((r) => r.members.every((m) => set.has(m)))) patterns.push({ id: 'ring:' + vs[0], kind: 'ring', members: vs, edges: blk.flatMap(([a, b]) => es(a, b)) })
+      continue
+    }
+    if (vs.length < 4) continue
     if (rings.some((r) => r.members.every((m) => set.has(m)))) continue // ring dengan uplink ganda: tetap disebut ring
     patterns.push({ id: 'mesh:' + vs[0], kind: 'mesh', members: vs, edges: blk.flatMap(([a, b]) => es(a, b)), full: blk.length === (vs.length * (vs.length - 1)) / 2 })
   }

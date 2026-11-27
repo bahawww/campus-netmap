@@ -2,7 +2,7 @@ import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRe
 import { Background, BaseEdge, EdgeLabelRenderer, Handle, MiniMap, Position, ReactFlow, ReactFlowProvider, useNodesInitialized, useReactFlow, type Edge, type EdgeProps, type Node, type NodeProps } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import type { Data } from '../dataStore'
-import { useAnalysis } from '../analysis'
+import { buildGraph, impactOf, shortestPath, useAnalysis } from '../analysis'
 import { effStatus, useLiveDevices } from '../live'
 import { linkMeta } from '../links'
 import { useMapStore } from '../store'
@@ -26,6 +26,7 @@ const TIER: Record<DeviceType, number> = { router: 0, switch: 1, server: 1, ap: 
 const ACCENT: Record<DeviceType, string> = { router: '#d9480f', switch: '#1971c2', server: '#7048e8', ap: '#2f9e44' }
 const TYPE_LABEL: Record<DeviceType, string> = { router: 'Router', switch: 'Switch', server: 'Server', ap: 'AP' }
 const KIND_COLOR: Record<LinkKind, string> = { utp: '#64748b', fiber: '#d97706', wireless: '#1c7ed6' }
+const STATUS_TEXT = { up: 'UP', down: 'DOWN', none: 'Tidak dipantau' } as const
 const KIND_LABEL: Record<LinkKind, string> = { utp: 'UTP', fiber: 'Fiber', wireless: 'Wireless' }
 const RING_COLOR = '#7048e8'
 
@@ -167,6 +168,17 @@ function Canvas({ layout, devices, data, allLabels, showAp, query, ringHealth, h
   const live = useLiveDevices()
   const hl = useAnalysis((s) => s.hl)
   const { select, setView, selectedId } = useMapStore()
+  const setHl = useAnalysis((s) => s.set)
+  const setPathFrom = useAnalysis((s) => s.setPathFrom)
+  const setPathTo = useAnalysis((s) => s.setPathTo)
+  const setImpactId = useAnalysis((s) => s.setImpactId)
+  const [sel, setSel] = useState<string | null>(null) // perangkat yang dipilih untuk kartu info (sentuh tidak punya hover)
+  useEffect(() => {
+    if (!sel) return
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setSel(null) }
+    window.addEventListener('keydown', k)
+    return () => window.removeEventListener('keydown', k)
+  }, [sel])
   const rf = useReactFlow()
   const [ready, setReady] = useState(false)
   const onDone = useCallback(() => setReady(true), [])
@@ -212,12 +224,13 @@ function Canvas({ layout, devices, data, allLabels, showAp, query, ringHealth, h
       const lit = hl?.devices.includes(p.id)
       out.push({
         id: p.id, type: 'device', position: { x: b.x, y: b.y }, draggable: false, zIndex: 1,
-        data: { p, down: effStatus(p, live) === 'down', none: effStatus(p, live) === 'none', where: where(p), apHidden: apHidden.get(p.id)?.n ?? 0, apDown: apHidden.get(p.id)?.down ?? 0, used: usedPorts.get(p.id) ?? 0, hl: lit ? hl!.kind : null, selected: p.id === selectedId, ring: ringNode.has(p.id), roles: roles.get(p.id) ?? '' } satisfies DevData,
+        ariaLabel: `${p.name}, ${TYPE_LABEL[p.type]}, ${p.ip || 'tanpa IP'}, ${STATUS_TEXT[effStatus(p, live)]}`,
+        data: { p, down: effStatus(p, live) === 'down', none: effStatus(p, live) === 'none', where: where(p), apHidden: apHidden.get(p.id)?.n ?? 0, apDown: apHidden.get(p.id)?.down ?? 0, used: usedPorts.get(p.id) ?? 0, hl: lit ? hl!.kind : null, selected: p.id === selectedId || p.id === sel, ring: ringNode.has(p.id), roles: roles.get(p.id) ?? '' } satisfies DevData,
       })
     }
     // width/height eksplisit: tanpa ini MiniMap tidak tahu ukuran node (node tidak dikendalikan lewat onNodesChange) dan tampil kosong
     return out.map((n) => (typeof n.style?.width === 'number' ? { ...n, width: n.style.width as number, height: n.style.height as number } : { ...n, width: NODE_W, height: NODE_H }))
-  }, [layout, devices, live, hl, apHidden, usedPorts, selectedId, ringNode, ringHealth, bName, where, roles])
+  }, [layout, devices, live, hl, apHidden, usedPorts, selectedId, sel, ringNode, ringHealth, bName, where, roles])
 
   const edges: Edge[] = useMemo(() => {
     const route = new Map<string, Route>(layout.edges.map((r) => [r.id, r]))
@@ -236,7 +249,8 @@ function Canvas({ layout, devices, data, allLabels, showAp, query, ringHealth, h
         data: { d: rounded(r.points), labelPos: midOfLongest(r.points), kind: l.kind, down, backbone, ring: ringEdge.has(l.id), text, tip, hl: lit ? hl!.kind : null, showLabel: allLabels } satisfies WireData,
       }]
     })
-  }, [layout, links, data.devices, live, hl, allLabels, ringEdge])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [layout, links, data.devices, data.buildings, live, hl, allLabels, ringEdge]) // data.buildings: tinggi lantai (links.ts) memengaruhi panjang kabel
 
   // ---- sorotan: hover (dengan jeda niat) > pola terpilih > pencarian
   const [hover, setHover] = useState<{ kind: 'node' | 'edge'; id: string } | null>(null)
@@ -266,12 +280,42 @@ function Canvas({ layout, devices, data, allLabels, showAp, query, ringHealth, h
   }, [hover, hot, q, links, ringNode, devices, bName])
 
   // fokus ke pola terpilih dari toolbar (anggota yang tersembunyi, mis. AP, dilewati)
+  // devices lewat ref: suntingan jarak jauh tidak boleh menggeser kamera (hanya pilihan pola yang boleh)
+  const devicesRef = useRef(devices)
+  devicesRef.current = devices
+  const hotKey = hot ? hot.members.join(',') : ''
   useEffect(() => {
     if (!ready || !hot) return
-    const shown = new Set(devices.map((p) => p.id))
+    const shown = new Set(devicesRef.current.map((p) => p.id))
     const ids2 = hot.members.filter((m) => shown.has(m))
     if (ids2.length) rf.fitView({ nodes: ids2.map((id) => ({ id })), padding: 0.45, duration: 450, maxZoom: 1.3 })
-  }, [hot, ready, rf, devices])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hotKey, ready, rf])
+
+  const selDev = useMemo(() => (sel ? devices.find((p) => p.id === sel) : undefined), [sel, devices])
+  // sama dengan DeviceDetail/Insights: tulis sorotan ke useAnalysis. Jejak = jalur terpendek ke router terdekat.
+  const runImpact = (id: string) => {
+    const g = buildGraph(data.devices, data.links)
+    const imp = impactOf(g, data.devices, [id])
+    setImpactId(id)
+    setHl({ kind: 'impact', devices: [id, ...imp.affected], links: imp.lostLinks, source: id })
+  }
+  const nearestRouter = useMemo(() => {
+    if (!sel) return null
+    const g = buildGraph(data.devices, data.links)
+    let best: { to: string; r: NonNullable<ReturnType<typeof shortestPath>> } | null = null
+    for (const f of data.devices.features) {
+      if (f.properties.type !== 'router') continue
+      const r = shortestPath(g, sel, f.properties.id)
+      if (r && (!best || r.meters < best.r.meters)) best = { to: f.properties.id, r }
+    }
+    return best
+  }, [sel, data.devices, data.links])
+  const runPath = () => {
+    if (!sel || !nearestRouter) return
+    setPathFrom(sel); setPathTo(nearestRouter.to)
+    setHl({ kind: 'path', devices: nearestRouter.r.nodes, links: nearestRouter.r.links })
+  }
 
   const goMap = (id: string) => { const p = data.devices.features.find((f) => f.properties.id === id)?.properties; if (p) { select(p.id, p.level, p.building); setView('peta') } }
 
@@ -280,7 +324,7 @@ function Canvas({ layout, devices, data, allLabels, showAp, query, ringHealth, h
       <FocusCtx.Provider value={focus}>
         <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} nodesDraggable={false} nodesConnectable={false} elementsSelectable={false}
           minZoom={0.08} maxZoom={2} onlyRenderVisibleElements={ready && nodes.length > 150} zoomOnDoubleClick={false}
-          onNodeClick={(_, n) => { if (n.type === 'device') goMap(n.id) }}
+          onNodeClick={(_, n) => { if (n.type === 'device') setSel((c) => (c === n.id ? null : n.id)) }} onNodeDoubleClick={(_, n) => { if (n.type === 'device') goMap(n.id) }} onPaneClick={() => setSel(null)}
           onNodeMouseEnter={(_, n) => { if (n.type === 'device') hoverIn({ kind: 'node', id: n.id }) }} onNodeMouseLeave={hoverOut}
           onEdgeMouseEnter={(_, e) => hoverIn({ kind: 'edge', id: e.id })} onEdgeMouseLeave={hoverOut}>
           <AutoFit onDone={onDone} />
@@ -288,6 +332,22 @@ function Canvas({ layout, devices, data, allLabels, showAp, query, ringHealth, h
           <MiniMap pannable zoomable nodeColor={(n) => (n.type === 'device' ? ACCENT[(n.data as DevData).p.type] : n.type === 'ring' ?  '#d0bfff' : dark ? '#243556' : '#cfe0fb')} nodeStrokeColor={dark ? '#3a4f7a' : '#9db8ea'} nodeStrokeWidth={1} maskColor={dark ? '#090a0d99' : '#e8f0ff99'} className="overflow-hidden rounded-lg !bg-white shadow-md" />
         </ReactFlow>
       </FocusCtx.Provider>
+      {selDev && (
+        <div className={cx(floating, 'absolute bottom-14 left-3 z-10 w-[min(20rem,calc(100%-24px))] p-3 text-xs text-slate-700')} role="dialog" aria-label={`Info ${selDev.name}`}>
+          <div className="flex items-start gap-2">
+            <b className="min-w-0 flex-1 truncate text-[13px] text-slate-900">{selDev.name}</b>
+            <span className="flex-none rounded-full px-1.5 py-px text-[9px] font-semibold text-white" style={{ background: ACCENT[selDev.type] }}>{TYPE_LABEL[selDev.type]}</span>
+            <button type="button" className={btn('ghost', 'sm')} aria-label="Tutup" onClick={() => setSel(null)}>✕</button>
+          </div>
+          <div>{selDev.ip || 'tanpa IP'} · {STATUS_TEXT[effStatus(selDev, live)]}</div>
+          <div className="truncate">{where(selDev)} · {usedPorts.get(selDev.id) ?? 0} kabel</div>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            <button type="button" className={btn('primary', 'sm')} onClick={() => goMap(selDev.id)}>Buka di peta</button>
+            <button type="button" className={btn('default', 'sm')} disabled={!nearestRouter} title={nearestRouter ? 'Jalur terpendek ke router terdekat' : 'Tidak ada jalur ke router'} onClick={runPath}>Jejak jalur</button>
+            <button type="button" className={btn('default', 'sm')} onClick={() => runImpact(selDev.id)}>Dampak jika mati</button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
@@ -300,6 +360,7 @@ function Inner({ data }: { data: Data }) {
   const [grouped, setGrouped] = useState(store('netmap-topo-group', '1') === '1')
   const [allLabels, setAllLabels] = useState(false)
   const [query, setQuery] = useState('')
+  const [legendOpen, setLegendOpen] = useState(false) // legenda diciutkan di layar sempit
   const [hotSel, setHotSel] = useState<{ kind: PatternKind; idx: number } | null>(null) // idx -1 = semua pola jenis itu
 
   const { buildings } = data
@@ -390,8 +451,8 @@ function Inner({ data }: { data: Data }) {
         </form>
         {q && <small className="text-slate-500">{matches.length} cocok</small>}
         <div className={seg} role="group" aria-label="Arah tata letak">
-          <button className={segBtn(dir === 'DOWN')} title="Atas → bawah" onClick={() => { setDir('DOWN'); save('netmap-topo-dir', 'DOWN') }}>↓ Atas-bawah</button>
-          <button className={segBtn(dir === 'RIGHT')} title="Kiri → kanan" onClick={() => { setDir('RIGHT'); save('netmap-topo-dir', 'RIGHT') }}>→ Kiri-kanan</button>
+          <button className={segBtn(dir === 'DOWN')} aria-pressed={dir === 'DOWN'} title="Atas → bawah" onClick={() => { setDir('DOWN'); save('netmap-topo-dir', 'DOWN') }}>↓ Atas-bawah</button>
+          <button className={segBtn(dir === 'RIGHT')} aria-pressed={dir === 'RIGHT'} title="Kiri → kanan" onClick={() => { setDir('RIGHT'); save('netmap-topo-dir', 'RIGHT') }}>→ Kiri-kanan</button>
         </div>
         <label className="flex cursor-pointer items-center gap-1.5"><input type="checkbox" className={check} checked={grouped} onChange={(e) => { setGrouped(e.target.checked); save('netmap-topo-group', e.target.checked ? '1' : '0') }} /> Per gedung</label>
         <label className="flex cursor-pointer items-center gap-1.5"><input type="checkbox" className={check} checked={showAp} onChange={(e) => setShowAp(e.target.checked)} /> Tampilkan AP</label>
@@ -404,20 +465,24 @@ function Inner({ data }: { data: Data }) {
               const h = worst(list), on = hotSel?.kind === kind
               const tip = [`${KIND_NAME[kind]}: ${KIND_HINT[kind]}`, ...list.map((p, i) => { const ph = patHealth.get(p.id); return `${i + 1}. ${describe(p)} · ${healthText(kind, ph?.health ?? 'ok')}${ph?.detail ? ` (${ph.detail})` : ''}` }), list.length > 1 ? 'Klik: semua → satu per satu → selesai' : 'Klik untuk menyorot']
               return (
-                <button key={kind} className={cx('inline-flex cursor-pointer items-center gap-1.5 rounded-full border-[1.5px] px-2.5 py-0.5 text-xs font-semibold text-violet-800', on ? 'bg-violet-50 shadow-[0_0_0_2px_#b197fc]' : 'bg-white hover:bg-violet-50')} style={{ borderColor: HEALTH_COLOR[h] }} onClick={() => clickKind(kind, list.length)} title={tip.join('\n')}>
+                <button key={kind} className={cx('inline-flex cursor-pointer items-center gap-1.5 rounded-full border-[1.5px] px-2.5 py-0.5 text-xs font-semibold text-violet-800', on ? 'bg-violet-50 shadow-[0_0_0_2px_#b197fc]' : 'bg-white hover:bg-violet-50')} style={{ borderColor: HEALTH_COLOR[h] }} aria-pressed={on} onClick={() => clickKind(kind, list.length)} title={tip.join('\n')}>
                   {KIND_ICON[kind]} {KIND_NAME[kind]} <small className="text-violet-500">{on && hotSel.idx >= 0 ? `${hotSel.idx + 1}/${list.length}` : list.length}</small> <i className="inline-block size-2.5 rounded-full" style={{ background: HEALTH_COLOR[h] }} />
                 </button>
               )
             })}
+            {hotSel && <small className="max-w-full text-violet-700">{cls.patterns.filter((p) => p.kind === hotSel.kind).filter((_, i) => hotSel.idx < 0 || i === hotSel.idx).map(describe).join(' · ')}</small>}
           </div>
         )}
       </div>
       <Canvas key={canvasKey} layout={layout} devices={devices} data={data} allLabels={allLabels} showAp={showAp} query={query} ringHealth={ringHealth} hot={hot} roles={roles} />
-      <div className={cx(floating, 'absolute bottom-3 left-3 z-6 flex flex-wrap items-center gap-2.5 px-3 py-1.5 text-xs text-slate-600 [&_i]:mr-1 [&_i]:inline-block [&_i]:align-[-2px]')}>
+      <div className={cx(floating, 'absolute bottom-3 left-3 z-6 max-w-[calc(100%-24px)] px-3 py-1.5 text-xs text-slate-600 [&_i]:mr-1 [&_i]:inline-block [&_i]:align-[-2px]')}>
+        <button type="button" className="font-semibold sm:hidden" aria-expanded={legendOpen} onClick={() => setLegendOpen((o) => !o)}>Legenda {legendOpen ? '▾' : '▸'}</button>
+        <div className={cx('flex-wrap items-center gap-2.5 sm:flex', legendOpen ? 'mt-1 flex' : 'hidden')}>
         {(Object.keys(ACCENT) as DeviceType[]).map((t) => <span key={t}><i className="size-3 rounded-sm border border-slate-400" style={{ background: ACCENT[t] }} />{TYPE_LABEL[t]}</span>)}
         <span><i className={ln} style={{ background: KIND_COLOR.utp }} />UTP</span><span><i className={ln} style={{ background: KIND_COLOR.fiber }} />Fiber</span><span><i className={cx(ln, 'bg-[repeating-linear-gradient(90deg,#1c7ed6_0_6px,transparent_6px_10px)]')} />Wireless</span><span><i className={ln} style={{ background: '#e03131' }} />Ujung DOWN</span>
         <span><i className={ln} style={{ background: RING_COLOR, opacity: 0.45, height: 8 }} />Ring</span>
-        <span>Klik perangkat = buka di peta</span>
+        <span>Klik perangkat = info · klik 2× = buka di peta</span>
+        </div>
       </div>
     </>
   )
