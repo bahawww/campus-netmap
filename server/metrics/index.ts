@@ -2,13 +2,15 @@ import type { ServerResponse } from 'node:http'
 import type { ServerPlugin } from '../host.ts'
 import { db } from '../db.ts'
 import { capture } from '../doc.ts'
-import { RANGES, type Range } from '../../src/metrics/types.ts'
+import type { Range } from '../../src/metrics/types.ts'
 import { dummyProvider } from './dummy.ts'
 import { snmpProvider } from './snmp.ts'
 import type { LiveStatus, MetricsInput, MetricsProvider, Topo } from './provider.ts'
 
 // /api/metrics/*: metrik dashboard dari satu MetricsProvider. Sumber dipilih lewat env METRICS_SOURCE (bawaan: dummy).
 // Gerbang login (server/auth.ts) sudah melindungi semua /api sebelum plugin ini.
+// Hanya import type dari src/: image produksi tidak menyalin src/ (Node membuang import type saat jalan)
+const RANGES: readonly Range[] = ['1h', '24h', '7d']
 const PROVIDERS: Record<string, MetricsProvider | null> = { dummy: dummyProvider, snmp: snmpProvider }
 
 type Feature = { properties: { id: string; name?: string; type?: string; ip?: string; building?: string; level?: number; room?: string; sim?: boolean; status?: 'up' | 'down' } }

@@ -2,7 +2,6 @@
 // hanya membaca `source` untuk menandai "Data dummy".
 
 export type Range = '1h' | '24h' | '7d'
-export const RANGES: readonly Range[] = ['1h', '24h', '7d']
 export type Health = 'online' | 'warning' | 'down' | 'unknown'
 export type Severity = 'critical' | 'warning'
 
