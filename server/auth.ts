@@ -194,7 +194,9 @@ export function auth(env: { NETMAP_USER?: string; NETMAP_PASS?: string }): Serve
     db.prepare('DELETE FROM sessions WHERE expires < ?').run(Date.now())
     server.middlewares.use((req, res, next) => {
       const path = (req.url ?? '/').split('?')[0]
-      if (path === '/healthz') { res.writeHead(200, { 'content-type': 'text/plain' }); return void res.end('ok') }
+      if (path === '/healthz') {
+        try { db.prepare('SELECT 1').get(); res.writeHead(200, { 'content-type': 'text/plain' }); return void res.end('ok') } catch { res.writeHead(503, { 'content-type': 'text/plain' }); return void res.end('db error') }
+      }
       if (path.startsWith('/api/probe/')) return next()
       if (ICONS.includes(path)) return next() // ikon situs boleh diambil sebelum login
       // Permintaan yang mengubah sesuatu harus dari situs ini sendiri (cookie SameSite=Strict + cek Origin)

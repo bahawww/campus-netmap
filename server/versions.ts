@@ -63,15 +63,15 @@ export function versions(): ServerPlugin {
     install(server) {
       importLegacy((s) => server.config.logger.info(s))
       let last = '', timer: ReturnType<typeof setTimeout> | undefined, lastAt = 0
-      doc.on('update', () => {
-        clearTimeout(timer)
-        timer = setTimeout(() => {
-          if (!doc.getMap('buildings').size || Date.now() - lastAt < AUTO_EVERY) return
-          const data = capture(), sig = JSON.stringify(data)
-          if (sig === last) return
-          last = sig; lastAt = Date.now(); saveVersion('Otomatis', true, data)
-        }, 20_000)
-      })
+      const snap = () => {
+        if (!doc.getMap('buildings').size) return
+        const wait = lastAt + AUTO_EVERY - Date.now()
+        if (wait > 0) { timer = setTimeout(snap, wait); return } // masih dalam jendela: jadwalkan ulang, jangan buang suntingan terakhir
+        const data = capture(), sig = JSON.stringify(data)
+        if (sig === last) return
+        last = sig; lastAt = Date.now(); saveVersion('Otomatis', true, data)
+      }
+      doc.on('update', () => { clearTimeout(timer); timer = setTimeout(snap, 20_000) })
       server.httpServer?.on('close', () => clearTimeout(timer))
 
       server.middlewares.use('/api/versions', async (req, res) => {

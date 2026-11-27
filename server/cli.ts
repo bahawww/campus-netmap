@@ -17,7 +17,7 @@ const die = (s: string): never => { console.error(s); process.exit(1) }
 const stdin = () => readFileSync(0, 'utf8').split('\n')[0].trim()
 
 if (cmd === 'export') {
-  bindDoc('/nonexistent')
+  bindDoc('/nonexistent', console.log, true) // baca saja: compact() akan menghapus baris yang ditulis server yang sedang jalan
   process.stdout.write(JSON.stringify(capture()) + '\n')
 } else if (cmd === 'import') {
   const src = args[0] ?? die('import <file.json|dir>')
