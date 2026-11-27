@@ -1,6 +1,237 @@
+// Ringkasan (Figma 12:21 desktop, 13:188 ponsel): StatStrip 4 KPI, bento 8/4 peta + anomali & status gedung,
+// throughput core + utilisasi link, tabel perangkat + kejadian terbaru. Semua angka dari /api/metrics.
+import { useMemo, useState } from 'react'
+import { ChevronRight, Download, Search } from 'lucide-react'
+import { useDataStore } from '../dataStore'
+import { useLive } from '../live'
+import { useMetrics } from '../metrics/client'
+import type { Health, Range } from '../metrics/types'
+import { devicePath, onLinkClick } from '../router'
 import Shell from '../shell/Shell'
-import { EmptyState } from '../formwork/ui'
+import { cx } from '../ui'
+import { AreaChart } from '../formwork/AreaChart'
+import { Card, Dot, Meter, Segmented, StatStrip, TONE_TEXT, linkCls, outlineBtn, smallBtn, solidBtn, type Stat, type Tone } from '../formwork/ui'
+import MapPanel from './MapPanel'
 
-export default function Overview(_: { id?: string }) {
-  return <Shell crumbs={[{ label: 'Jaringan kampus' }]}><EmptyState title="Segera" description="Halaman sedang dibangun." /></Shell>
+export const HEALTH: Record<Health, { tone: Tone; label: string }> = {
+  online: { tone: 'success', label: 'Online' }, warning: { tone: 'warning', label: 'Peringatan' }, down: { tone: 'error', label: 'Down' }, unknown: { tone: 'neutral', label: 'Tidak dipantau' },
+}
+const RANGE_OPTS: { value: Range; label: string }[] = [{ value: '1h', label: '1 jam' }, { value: '24h', label: '24 jam' }, { value: '7d', label: '7 hari' }]
+const RANGE_SUB: Record<Range, string> = { '1h': 'Gbps per 5 menit, 1 jam terakhir', '24h': 'Gbps per 2 jam, 24 jam terakhir', '7d': 'Gbps puncak harian, 7 hari terakhir' }
+const sign = (v: number, unit = '') => `${v > 0 ? '+' : ''}${v}${unit}`
+const ago = (t: number) => { const m = Math.max(0, Math.round((Date.now() - t) / 60_000)); return m < 1 ? 'baru saja' : m < 60 ? `${m} mnt lalu` : `${Math.round(m / 60)} jam lalu` }
+const clock = (t: number) => new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false }).format(t)
+const ms = (v: number | null) => (v === null ? 'timeout' : `${v} ms`)
+
+export function RangeControl() {
+  const range = useMetrics((s) => s.range), setRange = useMetrics((s) => s.setRange)
+  return <Segmented label="Rentang waktu" value={range} onChange={setRange} options={RANGE_OPTS} />
+}
+
+function ExportButton() {
+  const [busy, setBusy] = useState(false)
+  const run = async () => {
+    const d = useDataStore.getState().data
+    if (!d) return
+    setBusy(true)
+    try { const { exportPdf } = await import('../report'); await exportPdf(d, undefined, useLive.getState().devices) } finally { setBusy(false) }
+  }
+  return <button type="button" className={solidBtn} disabled={busy} onClick={() => void run()}><Download aria-hidden className="size-4" />{busy ? 'Menyiapkan' : 'Ekspor laporan'}</button>
+}
+
+function Kpis() {
+  const s = useMetrics((st) => st.summary)
+  if (!s) return <div className="h-[118px] animate-pulse border-y border-(--color-border)" aria-busy="true" aria-label="Memuat KPI" />
+  const onlineDelta = Math.round(s.onlineSpark[s.onlineSpark.length - 1] - s.onlineSpark[0])
+  const items: Stat[] = [
+    { id: 'online', label: 'Perangkat online', value: `${s.online}/${s.total}`, delta: sign(onlineDelta), tone: onlineDelta >= 0 ? 'positive' : 'negative', note: `${s.offline} perangkat offline`, spark: s.onlineSpark },
+    { id: 'lat', label: 'Rata-rata latensi', value: `${s.latencyMs} ms`, delta: sign(s.latencyDelta, ' ms'), tone: s.latencyDelta <= 0 ? 'positive' : 'negative', note: `target di bawah ${s.latencyTarget} ms`, spark: s.latencySpark },
+    { id: 'tp', label: 'Throughput puncak', value: `${s.peakGbps.toFixed(2)} Gbps`, delta: sign(s.peakDeltaPct, '%'), tone: 'neutral', note: `pukul ${s.peakAt} di core`, spark: s.throughputSpark },
+    { id: 'an', label: 'Anomali AI', value: String(s.anomalies), delta: sign(s.anomalyDelta), tone: s.anomalyDelta > 0 ? 'negative' : 'positive', note: `${s.critical} kritis, ${s.warnings} peringatan`, spark: s.anomalySpark },
+  ]
+  return <StatStrip label="Ringkasan jaringan" items={items} />
+}
+
+function Anomalies() {
+  const list = useMetrics((s) => s.anomalies)
+  return (
+    <Card title="Deteksi anomali AI" subtitle="Skor model 0 sampai 1, ambang 0.80" meta={list && <span className="tabular-nums">{list.length} aktif</span>}>
+      <ul className="flex flex-col">
+        {(list ?? []).map((a) => {
+          const tone: Tone = a.severity === 'critical' ? 'error' : 'warning'
+          return (
+            <li key={a.id} className="border-b border-(--color-border) last:border-b-0">
+              <a href={devicePath(a.device)} onClick={(e) => onLinkClick(e)} className="flex items-start gap-3 py-3 hover:bg-(--color-surface)/60">
+                <span className="pt-1.5"><Dot tone={tone} /></span>
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate text-body text-(--color-fg)">{a.title}</span>
+                  <span className="truncate text-caption text-(--color-muted)">{a.deviceName}, {ago(a.t)}</span>
+                </span>
+                <span className="flex shrink-0 flex-col items-end">
+                  <span className={cx('text-body tabular-nums', TONE_TEXT[tone])}>{a.score.toFixed(2)}</span>
+                  <span className="text-micro text-(--color-muted)">{a.severity === 'critical' ? 'Kritis' : 'Peringatan'}</span>
+                </span>
+              </a>
+            </li>
+          )
+        })}
+        {list && !list.length && <li className="py-3 text-body text-(--color-muted)">Tidak ada anomali di atas ambang.</li>}
+      </ul>
+      <a href="/anomali" onClick={(e) => onLinkClick(e)} className={cx(outlineBtn, 'w-full')}>Lihat semua anomali</a>
+    </Card>
+  )
+}
+
+function Buildings() {
+  const b = useMetrics((s) => s.summary?.buildings)
+  return (
+    <Card title="Status per gedung" meta={b && <span className="tabular-nums">{b.length} gedung</span>}>
+      <ul className="flex flex-col">
+        {(b ?? []).map((x) => (
+          <li key={x.id} className="flex items-center gap-2.5 border-b border-(--color-border) py-2.5 last:border-b-0">
+            <Dot tone={HEALTH[x.health].tone} square />
+            <span className="min-w-0 flex-1 truncate text-body text-(--color-fg)">{x.name}</span>
+            <span className="text-caption text-(--color-muted) tabular-nums">{x.total ? `${x.online}/${x.total} online` : 'tanpa perangkat'}</span>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  )
+}
+
+function ThroughputCard({ className }: { className?: string }) {
+  const range = useMetrics((s) => s.range)
+  const t = useMetrics((s) => s.throughput[range])
+  const [hide, setHide] = useState<Record<string, boolean>>({})
+  const legend = (k: 'In' | 'Out', label: string, dashed: boolean) => (
+    <button type="button" aria-pressed={!hide[k]} onClick={() => setHide((h) => ({ ...h, [k]: !h[k] }))} className={cx(outlineBtn, 'h-7 gap-2 text-caption', hide[k] && 'opacity-50')}>
+      <span aria-hidden className={cx('inline-block w-3.5 border-t-2', dashed ? 'border-dashed border-(--color-chart-2)' : 'border-(--color-chart-1)')} />{label}
+    </button>
+  )
+  const series = t ? [{ name: 'In', values: t.inbound, tone: 'accent' as const }, { name: 'Out', values: t.outbound, tone: 'chart-2' as const }].filter((s) => !hide[s.name]) : []
+  return (
+    <Card className={className} title="Throughput router core" subtitle={RANGE_SUB[range]} meta={<>{legend('In', 'Inbound', false)}{legend('Out', 'Outbound', true)}</>}
+      footer={t && <><span>Puncak {t.peak.value} Gbps {range === '7d' ? `hari ${t.peak.at}` : `pukul ${t.peak.at}`}</span><span>Sumbu Y mulai dari 0</span></>}>
+      {t ? <AreaChart title="Throughput router core" labels={t.labels} series={series} unit=" Gbps" height={220} fmt={(v) => (Math.round(v * 10) / 10).toString()} /> : <div className="h-[220px] animate-pulse rounded-chip bg-(--color-surface)" />}
+    </Card>
+  )
+}
+
+function Links({ className }: { className?: string }) {
+  const links = useMetrics((s) => s.links)
+  const top = (links ?? []).filter((l) => l.backbone).slice(0, 4)
+  return (
+    <Card className={className} title="Utilisasi link backbone" subtitle="Persen kapasitas 1 Gbps, mulai dari 0">
+      <ul className="flex flex-col gap-4">
+        {top.map((l) => (
+          <li key={l.id} className="flex flex-col gap-2">
+            <div className="flex items-center justify-between gap-3 text-body">
+              <span className="min-w-0 truncate text-(--color-fg)">{l.name}</span>
+              <span className={cx('tabular-nums', l.utilPct > 85 ? 'text-(--color-warning)' : 'text-(--color-fg)')}>{l.utilPct}%</span>
+            </div>
+            <Meter value={l.utilPct} tone={l.utilPct > 85 ? 'warning' : 'neutral'} label={`Utilisasi ${l.name}`} />
+            <span className="text-caption text-(--color-muted)">{l.note}</span>
+          </li>
+        ))}
+        {links && !top.length && <li className="text-body text-(--color-muted)">Belum ada link ke router core.</li>}
+      </ul>
+    </Card>
+  )
+}
+
+const PAGE = 5
+function Devices({ className }: { className?: string }) {
+  const devs = useMetrics((s) => s.devices)
+  const [q, setQ] = useState(''), [page, setPage] = useState(0)
+  const rows = useMemo(() => {
+    const k = q.trim().toLowerCase()
+    return (devs ?? []).filter((d) => !k || d.name.toLowerCase().includes(k) || d.ip.includes(k) || d.id.toLowerCase().includes(k))
+  }, [devs, q])
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE)), p = Math.min(page, pages - 1)
+  const shown = rows.slice(p * PAGE, p * PAGE + PAGE)
+  const th = 'py-2 text-left text-caption font-body text-(--color-muted)'
+  return (
+    <Card className={className} title="Perangkat jaringan"
+      meta={<label className="flex h-8 w-60 items-center gap-2 rounded-ctl border border-(--color-border) bg-(--color-bg) px-2.5 focus-within:outline-2 focus-within:outline-(--color-accent) max-sm:w-40">
+        <Search aria-hidden className="size-3.5 shrink-0 text-(--color-muted)" />
+        <input type="search" value={q} onChange={(e) => { setQ(e.target.value); setPage(0) }} placeholder="Cari hostname atau IP" aria-label="Cari hostname atau IP" className="min-w-0 flex-1 bg-transparent text-body text-(--color-fg) outline-none placeholder:text-(--color-muted)" />
+      </label>}
+      footer={<>
+        <span className="tabular-nums">{rows.length ? `Menampilkan ${p * PAGE + 1}-${p * PAGE + shown.length} dari ${rows.length} perangkat` : 'Tidak ada perangkat yang cocok'}</span>
+        <span className="flex gap-2">
+          <button type="button" className={outlineBtn} disabled={p === 0} onClick={() => setPage(p - 1)}>Sebelumnya</button>
+          <button type="button" className={outlineBtn} disabled={p >= pages - 1} onClick={() => setPage(p + 1)}>Berikutnya</button>
+        </span>
+      </>}>
+      <table className="w-full border-collapse text-body max-sm:hidden">
+        <thead><tr className="border-b border-(--color-border)"><th scope="col" className={th}>Hostname</th><th scope="col" className={th}>IP</th><th scope="col" className={th}>Status</th><th scope="col" className={cx(th, 'text-right')}>Latensi</th><th scope="col" className={cx(th, 'text-right')}>Loss</th><th scope="col" className={th}><span className="sr-only">Aksi</span></th></tr></thead>
+        <tbody>
+          {shown.map((d) => (
+            <tr key={d.id} className="border-b border-(--color-border) last:border-b-0">
+              <td className="py-2.5 pr-3 text-(--color-fg)">{d.name}</td>
+              <td className="py-2.5 pr-3 font-mono text-caption text-(--color-muted)">{d.ip || 'tanpa IP'}</td>
+              <td className="py-2.5 pr-3"><span className="inline-flex items-center gap-2 text-(--color-fg)"><Dot tone={HEALTH[d.health].tone} />{HEALTH[d.health].label}</span></td>
+              <td className={cx('py-2.5 pr-3 text-right tabular-nums', d.latencyMs === null ? 'text-(--color-error)' : 'text-(--color-fg)')}>{ms(d.latencyMs)}</td>
+              <td className="py-2.5 pr-3 text-right tabular-nums text-(--color-fg)">{d.lossPct === null ? '-' : `${d.lossPct.toFixed(2)}%`}</td>
+              <td className="py-2.5 text-right"><a href={devicePath(d.id)} onClick={(e) => onLinkClick(e)} className={smallBtn} aria-label={`Detail ${d.name}`}>Detail</a></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <ul className="flex flex-col sm:hidden">
+        {shown.map((d) => (
+          <li key={d.id} className="border-b border-(--color-border) last:border-b-0">
+            <a href={devicePath(d.id)} onClick={(e) => onLinkClick(e)} className="flex min-h-11 items-center gap-3 py-2.5">
+              <Dot tone={HEALTH[d.health].tone} />
+              <span className="flex min-w-0 flex-1 flex-col"><span className="truncate text-body text-(--color-fg)">{d.name}</span><span className="font-mono text-caption text-(--color-muted)">{d.ip || 'tanpa IP'}</span></span>
+              <span className={cx('text-body tabular-nums', d.latencyMs === null ? 'text-(--color-error)' : 'text-(--color-fg)')}>{ms(d.latencyMs)}</span>
+              <ChevronRight aria-hidden className="size-4 text-(--color-muted)" />
+            </a>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  )
+}
+
+const EV_TONE = { error: 'error', warning: 'warning', neutral: 'neutral', success: 'success' } as const
+function Events({ className }: { className?: string }) {
+  const ev = useMetrics((s) => s.events)
+  return (
+    <Card className={className} title="Kejadian terbaru" meta="Hari ini">
+      <ol className="flex flex-col gap-4">
+        {(ev ?? []).map((e) => (
+          <li key={e.id} className="flex items-start gap-3">
+            <time dateTime={new Date(e.t).toISOString()} className="w-10 shrink-0 pt-0.5 font-mono text-caption text-(--color-muted)">{clock(e.t)}</time>
+            <span className="pt-1.5"><Dot tone={EV_TONE[e.tone]} /></span>
+            <span className="flex min-w-0 flex-col">
+              {e.device ? <a href={devicePath(e.device)} onClick={(x) => onLinkClick(x)} className="text-body text-(--color-fg) hover:underline">{e.title}</a> : <span className="text-body text-(--color-fg)">{e.title}</span>}
+              <span className="text-caption text-(--color-muted)">{e.detail}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+    </Card>
+  )
+}
+
+export default function Overview() {
+  const err = useMetrics((s) => s.error), has = useMetrics((s) => !!s.summary)
+  return (
+    <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Ringkasan' }]} actions={<><RangeControl /><ExportButton /></>}>
+      <div className="mx-auto flex max-w-[1280px] flex-col gap-4">
+        <div className="lg:hidden [&>div]:flex [&>div]:w-full [&>div>button]:flex-1"><RangeControl /></div>
+        {err && !has && <p role="alert" className="rounded-card border border-(--color-error) bg-(--color-surface-error) p-4 text-body text-(--color-fg)">Metrik gagal dimuat ({err}). Mencoba lagi tiap 30 detik. <a href="/" className={linkCls}>Muat ulang</a></p>}
+        <Kpis />
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+          <MapPanel className="lg:col-span-8" />
+          <div className="flex min-w-0 flex-col gap-4 lg:col-span-4"><Anomalies /><Buildings /></div>
+          <ThroughputCard className="lg:col-span-8" />
+          <Links className="lg:col-span-4" />
+          <Devices className="lg:col-span-8" />
+          <Events className="lg:col-span-4" />
+        </div>
+      </div>
+    </Shell>
+  )
 }

@@ -95,7 +95,7 @@ function events(i: MetricsInput): MetricEvent[] {
   const now = Math.floor(i.now / MIN) * MIN
   const devs = deviceMetrics(i), out: MetricEvent[] = []
   devs.filter((d) => d.health === 'down').slice(0, 2).forEach((d, k) => out.push({ id: `ev-down-${d.id}`, t: now - (4 + k * 9) * MIN, tone: 'error', title: `${d.name} tidak merespons`, detail: 'Ping timeout 3 kali', device: d.id }))
-  pickAnomalies(i).slice(0, 2).forEach((a) => out.push({ id: `ev-${a.id}`, t: a.t, tone: a.severity === 'critical' ? 'error' : 'warning', title: `Anomali: ${a.title.toLowerCase()}`, detail: `${a.deviceName}, skor ${a.score.toFixed(2)}`, device: a.device }))
+  pickAnomalies(i).slice(0, 2).forEach((a) => out.push({ id: `ev-${a.id}`, t: a.t, tone: a.severity === 'critical' ? 'error' : 'warning', title: `Anomali: ${a.title}`, detail: `${a.deviceName}, skor ${a.score.toFixed(2)}`, device: a.device }))
   links(i).filter((l) => l.utilPct > 85).slice(0, 1).forEach((l) => out.push({ id: `ev-link-${l.id}`, t: now - 18 * MIN, tone: 'warning', title: 'Utilisasi link di atas 85%', detail: l.name }))
   out.push({ id: 'ev-vlan', t: now - 47 * MIN, tone: 'neutral', title: 'Konfigurasi VLAN 30 diperbarui', detail: 'oleh admin-noc' })
   const back = devs.find((d) => d.health === 'online')

@@ -20,8 +20,8 @@ export function Card({ title, subtitle, meta, children, footer, className, id }:
   const hid = useId()
   return (
     <section id={id} aria-labelledby={hid} className={cx('flex min-w-0 flex-col gap-3 rounded-card border border-(--color-border) bg-(--color-bg) p-5', className)}>
-      <div className="flex min-w-0 items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-1">
+      <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-1 basis-48 flex-col gap-1">
           <h2 id={hid} className="truncate text-title font-title text-(--color-fg)">{title}</h2>
           {subtitle && <p className="text-body text-(--color-muted)">{subtitle}</p>}
         </div>
