@@ -62,7 +62,7 @@ describe('server mandiri', () => {
 
   it('metrik: butuh login, sumber dummy, range divalidasi, ID dari peta', async () => {
     expect((await fetch(`${BASE}/api/metrics/summary`)).status).toBe(401)
-    const s = await (await fetch(`${BASE}/api/metrics/summary`, { headers: cookieOf(viewer) })).json() as { source: string; total: number }
+    const s = await (await fetch(`${BASE}/api/twin/summary`, { headers: cookieOf(viewer) })).json() as { source: string; total: number }
     expect(s.source).toBe('dummy')
     expect(s.total).toBeGreaterThan(0)
     expect((await fetch(`${BASE}/api/metrics/throughput?range=1y`, { headers: cookieOf(viewer) })).status).toBe(400)

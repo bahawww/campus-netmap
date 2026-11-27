@@ -20,7 +20,7 @@ interface MetricsState {
 export const useMetrics = create<MetricsState>((set) => ({ throughput: {}, range: '24h', setRange: (range) => { set({ range }); void loadThroughput(range) } }))
 
 const get = async <T,>(path: string): Promise<T> => {
-  const r = authed(await fetch(`/api/metrics/${path}`))
+  const r = authed(await fetch(`/api/twin/${path}`))
   if (!r.ok) throw new Error(`${path}: ${r.status}`)
   return r.json() as Promise<T>
 }
