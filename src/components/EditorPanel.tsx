@@ -12,13 +12,14 @@ import { joinOrder, stairIndex, stairInfo, stairSpec } from '../stairs'
 import { findIssues, type Issue } from '../checks'
 import { FLOOR_H } from '../links'
 import { center, distM, pointInBuilding, mPerDeg, open, pointInRing, resizeToM, sizeM, translate, type Pt } from '../geo'
-import { btn, check, chk, cx, dot, err, grid2, h2, h3, hint, input, item, label as labelCls, list as listCls, row, section, seg, segBtn, select as selectCls, sub, summary, tools } from '../ui'
+import { btn, textOn, check, chk, cx, dot, err, grid2, h2, h3, hint, input, item, label as labelCls, list as listCls, row, section, seg, segBtn, select as selectCls, sub, summary, tools } from '../ui'
 import { ArrowLeft, Check, CircleAlert, Database, DoorOpen, FlipHorizontal2, FlipVertical2, Footprints, Layers, MoveHorizontal, PanelLeftClose, PencilRuler, RotateCcw, RotateCw, Router as RouterIcon, Search, Server, ShieldCheck, SlidersHorizontal, Square, SquareX, TriangleAlert, Waypoints, Wifi, X, type LucideIcon } from 'lucide-react'
 import { useEditorShortcuts } from './editorShortcuts'
 import { DeviceInspector, DoorInspector, LinkInspector, NumField } from './inspectors'
 import { LINKS } from './editorConsts'
 import { webmcpFormProps, webmcpParamProps } from '../webmcp'
 import { toast } from './ui/Toast'
+import { confirmDialog } from './ui/ConfirmDialog'
 import { csvCell } from '../report'
 
 const TOOLS: { id: Tool; label: string; hint: string }[] = [
@@ -230,8 +231,8 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
             {(() => {
               const ids = mergeBl.filter((id) => data.buildings.some((b) => b.id === id))
               return <>
-                <div className={row}><button className={btn('primary')} disabled={!ids.length} title="Denah digabung, lantai selevel disatukan, gedung lain dihapus. Gedung harus bersentuhan." onClick={() => {
-                  if (!confirm(`Gabungkan ${ids.length} gedung ke "${building.name}"? Denah disatukan, lantai selevel digabung, gedung lainnya dihapus.`)) return
+                <div className={row}><button className={btn('primary')} disabled={!ids.length} title="Denah digabung, lantai selevel disatukan, gedung lain dihapus. Gedung harus bersentuhan." onClick={async () => {
+                  if (!(await confirmDialog({ title: `Gabungkan ${ids.length} gedung ke "${building.name}"?`, body: 'Denah disatukan, lantai selevel digabung, gedung lainnya dihapus.', danger: true, confirmText: 'Gabungkan' }))) return
                   const ok = mergeBuildings(building.id, ids)
                   setMergeMsg(ok ? '' : 'Gagal: denah harus bersentuhan/bertumpuk dan tidak menimpa gedung lain')
                   if (ok) setMergeBl([])
@@ -241,8 +242,8 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
             })()}
           </>
         ) : <p className={hint}>Gabung butuh minimal 2 gedung.</p>}
-        <button className={cx(btn('danger'), 'mt-2')} disabled={data.buildings.length < 2} title={data.buildings.length < 2 ? 'Gedung terakhir tidak bisa dihapus' : undefined} onClick={() => {
-          if (!confirm(`Hapus gedung "${building.name}" beserta semua lantai, ruangan, dan perangkatnya?`)) return
+        <button className={cx(btn('danger'), 'mt-2')} disabled={data.buildings.length < 2} title={data.buildings.length < 2 ? 'Gedung terakhir tidak bisa dihapus' : undefined} onClick={async () => {
+          if (!(await confirmDialog({ title: `Hapus gedung "${building.name}"?`, body: 'Beserta semua lantai, ruangan, dan perangkatnya.', danger: true, confirmText: 'Hapus' }))) return
           const next = data.buildings.find((b) => b.id !== building.id)!
           removeBuilding(building.id)
           setBuilding(next.id)
@@ -271,11 +272,11 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
         </div>
         <div className="flex gap-1.5">
           <button className={cx(btn('primary'), 'flex-1')} onClick={() => setEditing(false)}><Check className="size-4" /> Selesai</button>
-          <button className={btn('danger')} disabled={!past} title="Urungkan semua perubahan yang kamu buat di sesi ini (perubahan orang lain tetap)" onClick={() => {
-            if (confirm('Urungkan SEMUA perubahan yang kamu buat sejak membuka peta ini? Perubahan orang lain tidak ikut.')) { undoAll(); setEditing(false) }
+          <button className={btn('danger')} disabled={!past} title="Urungkan semua perubahan yang kamu buat di sesi ini (perubahan orang lain tetap)" onClick={async () => {
+            if (await confirmDialog({ title: 'Urungkan semua perubahanmu?', body: 'Semua perubahan yang kamu buat sejak membuka peta ini diurungkan. Perubahan orang lain tidak ikut.', danger: true, confirmText: 'Urungkan semua' })) { undoAll(); setEditing(false) }
           }}><RotateCcw className="size-4" /> Batal edit</button>
         </div>
-        {peers.length > 0 && <div className="mt-2 flex flex-wrap gap-1">{peers.map((p) => <button key={p.id} className={cx('cursor-pointer rounded-full border-2 px-2.5 py-0.5 text-xs font-medium text-white', following === p.id ? 'border-slate-900 shadow-[0_0_0_2px_#fff,0_0_0_4px_#0f172a]' : 'border-transparent')} style={{ background: p.user.color }} title={following === p.id ? 'Berhenti menonton' : `Tonton ${p.user.name}: kamera mengikuti dia`} onClick={() => follow(following === p.id ? null : p.id)}>{following === p.id ? '👁 ' : ''}{p.user.name}</button>)}</div>}
+        {peers.length > 0 && <div className="mt-2 flex flex-wrap gap-1">{peers.map((p) => <button key={p.id} className={cx('cursor-pointer rounded-full border-2 px-2.5 py-0.5 text-xs font-medium', following === p.id ? 'border-slate-900 shadow-[0_0_0_2px_#fff,0_0_0_4px_#0f172a]' : 'border-transparent')} style={{ background: p.user.color, color: textOn(p.user.color) }} title={following === p.id ? 'Berhenti menonton' : `Tonton ${p.user.name}: kamera mengikuti dia`} onClick={() => follow(following === p.id ? null : p.id)}>{following === p.id ? '👁 ' : ''}{p.user.name}</button>)}</div>}
         {ed.notice && <p className={cx(err, 'mt-2')}>{ed.notice}</p>}
         {ed.mode !== 'building' && (
           <div className="mt-2.5 grid grid-cols-4 gap-1 rounded-xl bg-slate-100 p-1" role="tablist">
@@ -333,8 +334,8 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
                 try {
                   const d = JSON.parse(await f.text())
                   if (!Array.isArray(d.buildings) || !d.buildings.length || !d.rooms?.features || !d.devices?.features) throw new Error('format salah')
-                  if (confirm('Ganti semua data peta dengan isi file? (bisa di-undo)')) { importAll(d); setBuilding(d.buildings[0].id) }
-                } catch (err) { alert(`Impor gagal: ${err instanceof Error ? err.message : err}`) }
+                  if (await confirmDialog({ title: 'Ganti semua data peta?', body: 'Seluruh data peta diganti dengan isi file. Bisa di-undo.', danger: true, confirmText: 'Ganti' })) { importAll(d); setBuilding(d.buildings[0].id) }
+                } catch (err) { toast.error(`Impor gagal: ${err instanceof Error ? err.message : err}`) }
               }} />
             </label>
           </div>
@@ -546,9 +547,9 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
               <ColorPick value={f.color} fallback={DEF.floor} onChange={(c) => updateFloor(building.id, f.level, { color: c })} />
               <button type="button" aria-label={`Naikkan ${f.name}`} className={cx(btn('ghost', 'sm'), 'size-7 flex-none px-0')} title="Naikkan urutan (tukar dengan lantai di atasnya)" disabled={f.level === floors.length - 1} onClick={(e) => { e.stopPropagation(); swapFloors(building.id, f.level, f.level + 1); if (level === f.level) setLevel(f.level + 1); else if (level === f.level + 1) setLevel(f.level) }}>▲</button>
               <button type="button" aria-label={`Turunkan ${f.name}`} className={cx(btn('ghost', 'sm'), 'size-7 flex-none px-0')} title="Turunkan urutan (tukar dengan lantai di bawahnya)" disabled={f.level === 0} onClick={(e) => { e.stopPropagation(); swapFloors(building.id, f.level, f.level - 1); if (level === f.level) setLevel(f.level - 1); else if (level === f.level - 1) setLevel(f.level) }}>▼</button>
-              <button type="button" aria-label={`Hapus ${f.name}`} className={cx(btn('ghost', 'sm'), 'size-7 flex-none px-0')} title={floors.length < 2 ? 'Lantai terakhir tidak bisa dihapus' : `Hapus ${f.name}`} disabled={floors.length < 2} onClick={(e) => {
+              <button type="button" aria-label={`Hapus ${f.name}`} className={cx(btn('ghost', 'sm'), 'size-7 flex-none px-0')} title={floors.length < 2 ? 'Lantai terakhir tidak bisa dihapus' : `Hapus ${f.name}`} disabled={floors.length < 2} onClick={async (e) => {
                 e.stopPropagation()
-                if (confirm(`Hapus "${f.name}" beserta ${nr} ruangan dan ${nd} perangkatnya?`)) {
+                if (await confirmDialog({ title: `Hapus "${f.name}"?`, body: `Beserta ${nr} ruangan dan ${nd} perangkatnya.`, danger: true, confirmText: 'Hapus' })) {
                   removeFloor(building.id, f.level)
                   setLevel(Math.max(0, f.level <= level ? level - 1 : level))
                 }
@@ -563,8 +564,8 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
         return <>
           <p className={hint}>Centang 2 lantai atau lebih. Isinya pindah ke lantai terendah yang dicentang, lantai lainnya dihapus.</p>
           <div className={row}>
-            <button className={btn('primary')} disabled={ls.length < 2} title="Isi lantai lain (ruangan, perangkat, pintu) pindah ke lantai terendah yang dicentang; lantai yang digabung dihapus" onClick={() => {
-              if (!confirm(`Gabungkan ${ls.length} lantai ke "${tf?.name}"? Ruangan, perangkat, dan pintu dipindah; lantai lainnya dihapus.`)) return
+            <button className={btn('primary')} disabled={ls.length < 2} title="Isi lantai lain (ruangan, perangkat, pintu) pindah ke lantai terendah yang dicentang; lantai yang digabung dihapus" onClick={async () => {
+              if (!(await confirmDialog({ title: `Gabungkan ${ls.length} lantai ke "${tf?.name}"?`, body: 'Ruangan, perangkat, dan pintu dipindah; lantai lainnya dihapus.', danger: true, confirmText: 'Gabungkan' }))) return
               const t = mergeFloors(building.id, ls)
               if (t !== null) { setLevel(t); setMergeFl([]); setMergeMode(false) }
             }}>⊕ {ls.length >= 2 ? `Gabungkan ${ls.length} lantai ke ${tf?.name}` : 'Gabungkan'}</button>

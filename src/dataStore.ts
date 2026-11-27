@@ -6,6 +6,7 @@ import { useMapStore } from './store'
 import { setFloorHeights } from './links'
 import { deviceId, freeIp, newId, poly } from './dataUtil'
 import { stairOps } from './dataStairs'
+import { authed } from './live'
 import { LOCAL, SEED, logArr, maps, me, undoManager, whenSynced, ydoc } from './collab'
 
 export interface Data {
@@ -24,6 +25,7 @@ export interface NewRoom { pts: Pt[]; kind?: RoomProps['kind']; name?: string; f
 
 export interface DataState {
   data: Data | null
+  error: string | null // gagal memuat (server tak merespons / berkas awal rusak); load() bisa dipanggil lagi
   load: () => Promise<void>
   addBuilding: (name: string, outline: Pt[]) => string | null // null = menimpa gedung lain
   addHole: (bid: string, ring: Pt[]) => boolean // halaman dalam (gedung donat); false = di luar denah / menimpa ruangan, perangkat, atau lubang lain
@@ -186,14 +188,19 @@ export const useDataStore = create<DataState>()((set, get) => {
 
   return {
     data: null,
+    error: null,
 
     // Sambung ke server, tunggu sinkron pertama. Dokumen kosong (server baru hidup) = disemai dari file di public/data.
     load: async () => {
       if (started) return
       started = true
-      await whenSynced()
+      set({ error: null })
+      try {
+      // whenSynced menggantung kalau server mati: beri batas waktu supaya layar tidak menunggu selamanya
+      let t: ReturnType<typeof setTimeout> | undefined
+      await Promise.race([whenSynced(), new Promise<never>((_, rej) => { t = setTimeout(() => rej(new Error('Server tidak merespons')), 20_000) })]).finally(() => clearTimeout(t))
       if (!maps.buildings.size) {
-        const get1 = (f: string) => fetch(url(f)).then((r) => r.json())
+        const get1 = (f: string) => fetch(url(f)).then((r) => { if (!authed(r).ok) throw new Error(`${f}: ${r.status}`); return r.json() })
         const [b, rooms, devices, links, doors] = await Promise.all([get1('building.json'), get1('rooms.geojson'), get1('devices.geojson'), fetch(url('links.json')).then((r) => (r.ok ? r.json() : [])).catch(() => []), fetch(url('doors.geojson')).then((r) => (r.ok ? r.json() : { type: 'FeatureCollection', features: [] })).catch(() => ({ type: 'FeatureCollection', features: [] }))])
         const d = normalize(b, rooms, devices, links, doors)
         if (!maps.buildings.size) ydoc.transact(() => {
@@ -203,6 +210,11 @@ export const useDataStore = create<DataState>()((set, get) => {
           d.links.forEach((x) => maps.links.set(x.id, x))
           d.doors.features.forEach((x) => maps.doors.set(x.properties.id, x))
         }, SEED)
+      }
+      } catch (e) {
+        started = false // izinkan coba lagi
+        set({ error: e instanceof Error ? e.message : String(e) })
+        return
       }
       migrateDoc()
       // Setiap perubahan (lokal, orang lain, undo) lewat sini: dokumen bersama = sumber kebenaran
@@ -222,7 +234,7 @@ export const useDataStore = create<DataState>()((set, get) => {
       })
       const data = build()
       setFloorHeights(data.buildings)
-      set({ data })
+      set({ data, error: null })
       useMapStore.setState({ buildingId: '', level: 0 }) // mulai dari ringkasan semua gedung
       undoManager.clear()
     },

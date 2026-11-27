@@ -127,7 +127,7 @@ const WireEdge = memo(({ id, data }: EdgeProps<Edge<WireData>>) => {
       <BaseEdge id={id} path={d} style={{ stroke: color, strokeWidth: width, opacity: state === 'dim' ? 0.12 : 1, strokeDasharray: kind === 'wireless' ? '7 5' : undefined, strokeLinecap: 'round', strokeLinejoin: 'round', transition: 'opacity .15s' }} />
       {(showLabel || state === 'focus' || hl) && state !== 'dim' && (
         <EdgeLabelRenderer>
-          <div className={cx('pointer-events-none absolute z-5 rounded-full border bg-white px-2 py-px text-[10.5px] font-semibold whitespace-nowrap shadow-xs', down ? 'border-red-500 text-red-600' : backbone ? 'border-orange-400 text-orange-700' : 'border-slate-300 text-slate-700')} style={{ transform: `translate(-50%, -50%) translate(${labelPos.x}px, ${labelPos.y}px)` }}>{text}</div>
+          <div className={cx('pointer-events-none absolute z-5 rounded-full border bg-white px-2 py-px text-[11px] font-semibold whitespace-nowrap shadow-xs', down ? 'border-red-500 text-red-600' : backbone ? 'border-orange-400 text-orange-700' : 'border-slate-300 text-slate-700')} style={{ transform: `translate(-50%, -50%) translate(${labelPos.x}px, ${labelPos.y}px)` }}>{text}</div>
         </EdgeLabelRenderer>
       )}
     </>

@@ -28,6 +28,9 @@ const sameStatus = (a: Record<string, LiveState>, b: Record<string, LiveState>) 
 
 const sameEvents = (a: StatusEvent[], b: StatusEvent[]) => a.length === b.length && (a.length === 0 || (a[a.length - 1].t === b[b.length - 1].t && a[0].t === b[0].t))
 
+// Sesi habis: API membalas 401 (bukan JSON). Kembali ke halaman masuk, jangan biarkan tampilan diam dengan data basi.
+export const authed = (r: Response) => { if (r.status === 401) location.assign('/login'); return r }
+
 let timer: ReturnType<typeof setInterval> | undefined
 let seq = 0, applied = 0 // nomor urut poll: respons lebih lama yang tiba belakangan tidak boleh menimpa yang lebih baru
 export function startLive() {
@@ -36,7 +39,7 @@ export function startLive() {
     if (document.hidden) return
     const mine = ++seq
     try {
-      const r = await fetch('/api/status')
+      const r = authed(await fetch('/api/status'))
       if (!r.ok) throw new Error(String(r.status))
       const j = (await r.json()) as { devices: Record<string, LiveState>; events: StatusEvent[]; source?: Source; seen?: number; stale?: boolean }
       if (mine < applied) return
@@ -62,25 +65,25 @@ export const fmtAgo = (t: number) => {
 
 // Riwayat per jam satu perangkat (uptime & RTT), dari agregat di server
 export interface HourStat { t: number; n: number; up: number; avg: number | null; min: number | null; max: number | null }
-export const history = async (id: string, hours = 168) => (await fetch(`/api/history/${encodeURIComponent(id)}?hours=${hours}`)).json() as Promise<HourStat[]>
+export const history = async (id: string, hours = 168) => authed(await fetch(`/api/history/${encodeURIComponent(id)}?hours=${hours}`)).json() as Promise<HourStat[]>
 
 // Ringkasan dashboard monitoring (/api/nms): per perangkat uptime 24 jam / 7 hari, RTT rata-rata, deret per jam; availability total per jam
 export interface HourPoint { t: number; n: number; up: number; avg: number | null }
 export interface NmsDevice { up24: number | null; up7: number | null; rtt24: number | null; series: HourPoint[] }
 export interface Nms { now: number; devices: Record<string, NmsDevice>; hours: HourPoint[] }
-export const nms = async () => { const r = await fetch('/api/nms'); if (!r.ok) throw new Error(String(r.status)); return (await r.json()) as Nms }
+export const nms = async () => { const r = authed(await fetch('/api/nms')); if (!r.ok) throw new Error(String(r.status)); return (await r.json()) as Nms }
 
 // Data LibreNMS untuk dashboard (/api/librenms). Hanya field aman; token & kredensial SNMP tetap di server.
 export interface LnmsPorts { total: number; up: number; down: number; inBps: number; outBps: number; downNames: string[] }
 export interface LnmsDevice { device_id: number; hostname: string; sysName: string | null; ip: string | null; up: boolean; disabled: boolean; status_reason: string; uptime: number | null; last_polled: string | null; rtt: number | null; os: string | null; hardware: string | null; url: string; ports?: LnmsPorts }
 export interface LnmsAlert { id: number; device_id: number; hostname: string; name: string; severity: string; state: number; timestamp: string; netmap?: string }
 export type Lnms = { enabled: false } | { enabled: true; url: string; at: number; error: string; stale: boolean; devices: Record<string, LnmsDevice>; alerts: LnmsAlert[]; unmatchedNet: string[]; unmatchedLnms: Omit<LnmsDevice, 'url' | 'ports'>[] }
-export const librenms = async () => { const r = await fetch('/api/librenms'); if (!r.ok) throw new Error(String(r.status)); return (await r.json()) as Lnms }
+export const librenms = async () => { const r = authed(await fetch('/api/librenms')); if (!r.ok) throw new Error(String(r.status)); return (await r.json()) as Lnms }
 
 // Versi data (snapshot di server)
 export interface VersionInfo { id: string; t: number; label: string; auto: boolean; counts: Record<string, number> }
 export const api = {
-  versions: async () => (await fetch('/api/versions')).json() as Promise<VersionInfo[]>,
-  save: async (label: string) => fetch('/api/versions', { method: 'POST', body: JSON.stringify({ label }) }),
-  restore: async (id: string) => fetch('/api/versions/restore', { method: 'POST', body: JSON.stringify({ id }) }),
+  versions: async () => authed(await fetch('/api/versions')).json() as Promise<VersionInfo[]>,
+  save: async (label: string) => authed(await fetch('/api/versions', { method: 'POST', body: JSON.stringify({ label }) })),
+  restore: async (id: string) => authed(await fetch('/api/versions/restore', { method: 'POST', body: JSON.stringify({ id }) })),
 }

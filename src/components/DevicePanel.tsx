@@ -357,9 +357,9 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
             <Activity className="size-3.5 flex-none" />
             <span>Live</span>
             {downCount > 0 ? (
-              <span className="min-w-4 rounded-full bg-red-600 px-1 text-center text-[10px] leading-4 font-bold text-white tabular-nums">{downCount}</span>
+              <span className="min-w-4 rounded-full bg-red-600 px-1 text-center text-[11px] leading-4 font-bold text-white tabular-nums">{downCount}</span>
             ) : liveWarn ? (
-              <span className="flex size-4 items-center justify-center rounded-full bg-amber-500 text-[10px] font-bold text-white" title="Sumber status live bermasalah">!</span>
+              <span className="flex size-4 items-center justify-center rounded-full bg-amber-500 text-[11px] font-bold text-white" title="Sumber status live bermasalah">!</span>
             ) : enabled ? (
               <span className="size-1.5 rounded-full bg-emerald-500" />
             ) : null}
