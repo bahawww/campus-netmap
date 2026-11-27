@@ -96,18 +96,23 @@ export function classifyTopology(nodes: TNode[], edges: TEdge[]): Classification
 }
 
 // Kesehatan satu pola dari status perangkat: anggota UP tersambung lewat kabel pola itu?
-export type Health = 'ok' | 'degraded' | 'split' | 'down'
-export function patternHealth(p: Pattern, edges: TEdge[], isUp: (id: string) => boolean): { health: Health; detail: string } {
-  const up = p.members.filter(isUp)
-  const downN = p.members.length - up.length
-  if (!downN) return { health: 'ok', detail: '' }
-  if (!up.length) return { health: 'down', detail: '' }
-  const own = new Set(p.edges), upSet = new Set(up)
-  const adj = new Map(up.map((m) => [m, [] as string[]]))
+// Anggota 'none' (tidak dipantau) tidak diketahui: bukan UP, bukan DOWN. Dianggap masih tersambung (tanpa bukti putus);
+// tanpa satu pun anggota terpantau = 'unknown', tidak pernah 'ok'.
+export type Health = 'ok' | 'degraded' | 'split' | 'down' | 'unknown'
+export function patternHealth(p: Pattern, edges: TEdge[], statusOf: (id: string) => 'up' | 'down' | 'none'): { health: Health; detail: string } {
+  const up = p.members.filter((m) => statusOf(m) === 'up')
+  const downN = p.members.filter((m) => statusOf(m) === 'down').length
+  const alive = p.members.filter((m) => statusOf(m) !== 'down')
+  const noneN = alive.length - up.length
+  if (!up.length && !downN) return { health: 'unknown', detail: '' }
+  if (!downN) return { health: 'ok', detail: noneN ? `${noneN} tidak dipantau` : '' }
+  if (!alive.length) return { health: 'down', detail: '' }
+  const own = new Set(p.edges), upSet = new Set(alive)
+  const adj = new Map(alive.map((m) => [m, [] as string[]]))
   for (const e of edges) if (own.has(e.id) && upSet.has(e.a) && upSet.has(e.b)) { adj.get(e.a)!.push(e.b); adj.get(e.b)!.push(e.a) }
   let parts = 0
   const seen = new Set<string>()
-  for (const s of up) {
+  for (const s of alive) {
     if (seen.has(s)) continue
     parts++
     const q = [s]; seen.add(s)

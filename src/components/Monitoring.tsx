@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronRight, Download, Ellipsis, Search } from 'lucide-react'
 import type { Data } from '../dataStore'
 import { buildGraph, impactOf } from '../analysis'
-import { SOURCE_NAME, fmtAgo, librenms as fetchLnms, nms as fetchNms, useLive, useLiveDevices, type HourPoint, type Lnms, type Nms } from '../live'
+import { SOURCE_NAME, effStatus, fmtAgo, librenms as fetchLnms, nms as fetchNms, useLive, useLiveDevices, type HourPoint, type Lnms, type Nms, type St } from '../live'
 import { useMe } from '../collab'
 import { exportXlsx } from '../report'
 import { useMapStore } from '../store'
@@ -16,11 +16,10 @@ import { cx } from '../ui'
 // Semua angka berasal dari /api/status (status terkini, kejadian) dan /api/nms (agregat per jam di SQLite).
 const TYPE_LABEL: Record<DeviceType, string> = { router: 'Router', switch: 'Switch', ap: 'AP', server: 'Server' }
 const TIER: Record<DeviceType, number> = { router: 0, switch: 1, server: 1, ap: 2 }
-type St = 'up' | 'down' | 'none' // none = tidak dipantau (tanpa IP valid / belum ada hasil ping)
 const ST_TEXT: Record<St, string> = { up: 'Online', down: 'Down', none: 'Tidak dipantau' }
 const ST_DOT: Record<St, string> = { up: 'bg-dash-success', down: 'bg-dash-error', none: 'bg-dash-neutral' }
-const HEALTH_TEXT: Record<Health, string> = { ok: 'Normal', degraded: 'Sebagian down', split: 'Terputus', down: 'Mati' }
-const HEALTH_CLS: Record<Health, string> = { ok: 'bg-dash-success/10 text-dash-success', degraded: 'bg-dash-warning/10 text-dash-warning', split: 'bg-dash-error/10 text-dash-error', down: 'bg-dash-error/15 text-dash-error' }
+const HEALTH_TEXT: Record<Health, string> = { ok: 'Normal', degraded: 'Sebagian down', split: 'Terputus', down: 'Mati', unknown: 'Tidak dipantau' }
+const HEALTH_CLS: Record<Health, string> = { ok: 'bg-dash-success/10 text-dash-success', degraded: 'bg-dash-warning/10 text-dash-warning', split: 'bg-dash-error/10 text-dash-error', down: 'bg-dash-error/15 text-dash-error', unknown: 'bg-dash-neutral/10 text-dash-neutral' }
 const SEV_CLS: Record<string, string> = { critical: 'bg-dash-error/10 text-dash-error', warning: 'bg-dash-warning/10 text-dash-warning', ok: 'bg-dash-success/10 text-dash-success' }
 const pct = (v: number | null | undefined) => (v === null || v === undefined ? '–' : `${(v * 100).toFixed(v >= 0.9995 ? 0 : 1).replace('.', ',')}%`)
 const ms = (v: number | null | undefined) => (v === null || v === undefined ? '–' : `${(v < 10 ? v.toFixed(1) : String(Math.round(v))).replace('.', ',')} ms`)
@@ -150,15 +149,15 @@ export default function Monitoring({ data }: { data: Data }) {
 
   const { devices: devFc, links } = data
   const devs = useMemo(() => devFc.features.map((f) => f.properties), [devFc])
-  const stOf = (d: DeviceProps): St => (d.sim ? d.status : live[d.id]?.status ?? 'none')
+  const stOf = (d: DeviceProps) => effStatus(d, live)
   const bName = (id: string) => data.buildings.find((b) => b.id === id)?.name ?? id
   const where = (d: DeviceProps) => { const b = data.buildings.find((x) => x.id === d.building); return `${b?.name ?? '?'}, ${b?.floors.find((f) => f.level === d.level)?.name.trim() ?? d.level + 1}${d.room ? `, ${d.room}` : ''}` }
   const open = (d: DeviceProps) => { select(d.id, d.level, d.building); setView('peta') }
 
   const g = useMemo(() => buildGraph(devFc, links), [devFc, links])
   const { down, up, none, impact, alarms } = useMemo(() => {
-    const downList = devs.filter((d) => (d.sim ? d.status : live[d.id]?.status ?? 'none') === 'down')
-    const upList = devs.filter((d) => (d.sim ? d.status : live[d.id]?.status ?? 'none') === 'up')
+    const downList = devs.filter((d) => effStatus(d, live) === 'down')
+    const upList = devs.filter((d) => effStatus(d, live) === 'up')
     const ids = downList.map((d) => d.id)
     const imp = {
       each: new Map(ids.map((id) => [id, impactOf(g, devFc, [id]).affected.length])),
@@ -184,8 +183,8 @@ export default function Monitoring({ data }: { data: Data }) {
 
   const cls = useMemo(() => classifyTopology(devs.map((d) => ({ id: d.id, name: d.name, tier: TIER[d.type] })), links.map((l) => ({ id: l.id, a: l.a, b: l.b }))), [devs, links])
   const nameOf = (id: string) => devs.find((d) => d.id === id)?.name ?? id
-  const patterns = cls.patterns.map((p) => ({ p, h: patternHealth(p, data.links, (id) => { const d = devs.find((x) => x.id === id); return !!d && stOf(d) === 'up' }) }))
-    .sort((a, b) => ['down', 'split', 'degraded', 'ok'].indexOf(a.h.health) - ['down', 'split', 'degraded', 'ok'].indexOf(b.h.health))
+  const patterns = cls.patterns.map((p) => ({ p, h: patternHealth(p, data.links, (id) => { const d = devs.find((x) => x.id === id); return d ? stOf(d) : 'none' }) }))
+    .sort((a, b) => ['down', 'split', 'degraded', 'unknown', 'ok'].indexOf(a.h.health) - ['down', 'split', 'degraded', 'unknown', 'ok'].indexOf(b.h.health))
   const describe = (p: Pattern) => (p.kind === 'star' ? `hub ${nameOf(p.hub!)}, ${p.members.length - 1} cabang` : `${p.members.length} perangkat: ${p.members.slice(0, 4).map(nameOf).join(', ')}${p.members.length > 4 ? ', …' : ''}`)
 
   // LibreNMS (bila dikonfigurasi di server): alert aktif, port, uptime, tautan, dan pencocokan perangkat

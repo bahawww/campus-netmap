@@ -29,24 +29,31 @@ const sameStatus = (a: Record<string, LiveState>, b: Record<string, LiveState>) 
 const sameEvents = (a: StatusEvent[], b: StatusEvent[]) => a.length === b.length && (a.length === 0 || (a[a.length - 1].t === b[b.length - 1].t && a[0].t === b[0].t))
 
 let timer: ReturnType<typeof setInterval> | undefined
+let seq = 0, applied = 0 // nomor urut poll: respons lebih lama yang tiba belakangan tidak boleh menimpa yang lebih baru
 export function startLive() {
   if (timer) return
   const poll = async () => {
     if (document.hidden) return
+    const mine = ++seq
     try {
       const r = await fetch('/api/status')
       if (!r.ok) throw new Error(String(r.status))
       const j = (await r.json()) as { devices: Record<string, LiveState>; events: StatusEvent[]; source?: Source; seen?: number; stale?: boolean }
+      if (mine < applied) return
+      applied = mine
       const prev = useLive.getState()
       useLive.setState({ devices: j.devices, stable: sameStatus(prev.stable, j.devices) ? prev.stable : j.devices, events: sameEvents(prev.events, j.events) ? prev.events : j.events, ok: prev.ok ? prev.ok : true, source: j.source ?? 'server', seen: j.seen || undefined, stale: !!j.stale })
-    } catch { useLive.setState({ ok: false }) }
+    } catch { if (mine > applied) useLive.setState({ ok: false }) }
   }
   poll()
   timer = setInterval(poll, 10_000)
 }
 
-// Status efektif: hasil ping kalau ada, kalau tidak status manual di data
-export const effStatus = (d: Pick<DeviceProps, 'id' | 'status' | 'sim'>, live: Record<string, LiveState>): 'up' | 'down' => (d.sim ? d.status : live[d.id]?.status ?? d.status)
+// Satu model status untuk semua tampilan: up | down | none (tidak dipantau: tanpa IP valid, belum ada hasil ping, atau ping dimatikan).
+// Perangkat `sim` memakai status manualnya. Status basi (stale / server tak merespons) tetap status terakhir yang diketahui;
+// penandanya `stale` / `ok` di useLive, bukan status ke-4.
+export type St = 'up' | 'down' | 'none'
+export const effStatus = (d: Pick<DeviceProps, 'id' | 'status' | 'sim'>, live: Record<string, LiveState>): St => (d.sim ? d.status : live[d.id]?.status ?? 'none')
 
 export const fmtAgo = (t: number) => {
   const s = Math.max(0, Math.round((Date.now() - t) / 1000))

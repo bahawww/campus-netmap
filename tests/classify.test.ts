@@ -59,17 +59,21 @@ describe('deteksi pola topologi', () => {
   it('kesehatan: hub star mati = terpisah, satu AP mati = berkurang', () => {
     const e = E('s1-a1', 's1-a2', 's1-a3')
     const p = classifyTopology(N('s1', 'a1', 'a2', 'a3'), e).patterns[0]
-    expect(patternHealth(p, e, (id) => id !== 's1').health).toBe('split')
-    expect(patternHealth(p, e, (id) => id !== 'a1')).toEqual({ health: 'degraded', detail: '1 DOWN' })
-    expect(patternHealth(p, e, () => false).health).toBe('down')
-    expect(patternHealth(p, e, () => true).health).toBe('ok')
+    expect(patternHealth(p, e, (id) => (id !== 's1' ? 'up' : 'down')).health).toBe('split')
+    expect(patternHealth(p, e, (id) => (id !== 'a1' ? 'up' : 'down'))).toEqual({ health: 'degraded', detail: '1 DOWN' })
+    expect(patternHealth(p, e, () => 'down').health).toBe('down')
+    expect(patternHealth(p, e, () => 'up').health).toBe('ok')
+    // tidak dipantau = tidak diketahui: bukan ok, bukan down
+    expect(patternHealth(p, e, () => 'none')).toEqual({ health: 'unknown', detail: '' })
+    expect(patternHealth(p, e, (id) => (id === 'a1' ? 'none' : 'up'))).toEqual({ health: 'ok', detail: '1 tidak dipantau' })
+    expect(patternHealth(p, e, (id) => (id === 'a1' ? 'down' : 'none')).health).toBe('degraded')
   })
 
   it('kesehatan ring: dua anggota tak bersebelahan mati = terpisah', () => {
     const e = E('s1-s2', 's2-s3', 's3-s4', 's4-s1')
     const p = classifyTopology(N('s1', 's2', 's3', 's4'), e).patterns[0]
-    expect(patternHealth(p, e, (id) => id !== 's1' && id !== 's3').health).toBe('split')
-    expect(patternHealth(p, e, (id) => id !== 's1' && id !== 's2').health).toBe('degraded')
+    expect(patternHealth(p, e, (id) => (id !== 's1' && id !== 's3' ? 'up' : 'down')).health).toBe('split')
+    expect(patternHealth(p, e, (id) => (id !== 's1' && id !== 's2' ? 'up' : 'down')).health).toBe('degraded')
   })
 })
 

@@ -159,7 +159,7 @@ export default function MapView({
     () => ({
       ...devices,
       features: devices.features
-        .map((f) => (live[f.properties.id] ? { ...f, properties: { ...f.properties, status: effStatus(f.properties, live) } } : f))
+        .map((f) => ({ ...f, properties: { ...f.properties, status: effStatus(f.properties, live) as 'up' | 'down' } })) // 'none' ikut ke layer peta (bukan 'down' = tanpa halo merah)
         .filter((f) => onFloor(f.properties) && (editing || (types[f.properties.type] && (statusFilter === 'all' || f.properties.status === 'down')))),
     }),
     [devices, building.id, level, types, statusFilter, editing, overview, live, showOthers, levels], // eslint-disable-line react-hooks/exhaustive-deps
@@ -195,8 +195,9 @@ export default function MapView({
   // Kesehatan gedung untuk pewarnaan: none (tanpa perangkat), up, warn (sebagian DOWN), down (semua DOWN)
   const healthOf = (bid: string) => {
     const ds = devices.features.filter((f) => f.properties.building === bid)
-    const down = ds.filter((f) => effStatus(f.properties, live) === 'down').length
-    return !ds.length ? 'none' : !down ? 'up' : down === ds.length ? 'down' : 'warn'
+    const sts = ds.map((f) => effStatus(f.properties, live)).filter((s) => s !== 'none') // tidak dipantau tidak dihitung
+    const down = sts.filter((s) => s === 'down').length
+    return !sts.length ? 'none' : !down ? 'up' : down === sts.length ? 'down' : 'warn'
   }
   const mkBuildings = (holes: boolean): GeoJSON.FeatureCollection => ({
     type: 'FeatureCollection',
@@ -689,8 +690,8 @@ export default function MapView({
               <b className="min-w-0 truncate text-xs font-semibold text-slate-900">{selected.properties.name}</b>
             </div>
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]">
-              <span className={st === 'up' ? stUp : stDown}>{st === 'up' ? '▲ UP' : '▼ DOWN'}</span>
-              {selected.properties.sim ? <span className="text-slate-400">(sim)</span> : !live[selected.properties.id] ? <span className="text-slate-400">(manual)</span> : null}
+              <span className={st === 'up' ? stUp : st === 'down' ? stDown : 'text-slate-500'}>{st === 'up' ? '▲ UP' : st === 'down' ? '▼ DOWN' : '● Tidak dipantau'}</span>
+              {selected.properties.sim ? <span className="text-slate-400">(sim)</span> : null}
               {selected.properties.ip && <code className="font-mono text-slate-600">{selected.properties.ip}</code>}
             </div>
             {onOpenDetail && detailCta !== 'none' && (

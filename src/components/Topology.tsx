@@ -8,7 +8,7 @@ import { linkMeta } from '../links'
 import { useMapStore } from '../store'
 import type { DeviceProps, DeviceType, LinkKind } from '../types'
 import { NODE_W, NODE_H, layoutTopology, type Layout, type Ring, type Route, type TEdge, type TNode } from '../topology/layout'
-import { KIND_NAME, classifyTopology, patternHealth, type Pattern, type PatternKind } from '../topology/classify'
+import { KIND_NAME, classifyTopology, patternHealth, type Health, type Pattern, type PatternKind } from '../topology/classify'
 import { useTheme } from '../theme'
 import { btn, check, cx, floating, input, seg, segBtn } from '../ui'
 
@@ -29,7 +29,6 @@ const KIND_COLOR: Record<LinkKind, string> = { utp: '#64748b', fiber: '#d97706',
 const KIND_LABEL: Record<LinkKind, string> = { utp: 'UTP', fiber: 'Fiber', wireless: 'Wireless' }
 const RING_COLOR = '#7048e8'
 
-type Health = 'ok' | 'degraded' | 'split' | 'down'
 // Pola topologi: ikon & warna chip (lihat src/topology/classify.ts)
 const KIND_ICON: Record<PatternKind, string> = { ring: '⟳', mesh: '⧉', star: '✱', bus: '═', tree: '⋔', p2p: '↔' }
 const KIND_HINT: Record<PatternKind, string> = {
@@ -42,11 +41,11 @@ const KIND_HINT: Record<PatternKind, string> = {
 }
 // Pola tanpa jalur cadangan (star, bus, tree, p2p): anggota DOWN = sebagian mati, bukan "redundansi hilang"
 const healthText = (kind: PatternKind, h: Health) => (h === 'degraded' && kind !== 'ring' && kind !== 'mesh' ? 'Sebagian DOWN' : h === 'split' && kind !== 'ring' && kind !== 'mesh' ? 'Terputus' : HEALTH_TEXT[h])
-const HEALTH_TEXT: Record<Health, string> = { ok: 'Normal', degraded: 'Redundansi hilang', split: 'Terpisah', down: 'Mati' }
-const HEALTH_COLOR: Record<Health, string> = { ok: '#15803d', degraded: '#d97706', split: '#dc2626', down: '#dc2626' }
+const HEALTH_TEXT: Record<Health, string> = { ok: 'Normal', degraded: 'Redundansi hilang', split: 'Terpisah', down: 'Mati', unknown: 'Tidak dipantau' }
+const HEALTH_COLOR: Record<Health, string> = { ok: '#15803d', degraded: '#d97706', split: '#dc2626', down: '#dc2626', unknown: '#868e96' }
 
 interface DevData extends Record<string, unknown> {
-  p: DeviceProps; down: boolean; where: string; apHidden: number; apDown: number; used: number
+  p: DeviceProps; down: boolean; none: boolean; where: string; apHidden: number; apDown: number; used: number
   hl: 'path' | 'impact' | null; selected: boolean; ring: boolean; roles: string
 }
 interface FrameData extends Record<string, unknown> { label: string; sub: string }
@@ -63,14 +62,14 @@ const FocusCtx = createContext<Focus>({ nodes: null, edges: null })
 // ---- kartu perangkat
 const DeviceNode = memo(({ id, data }: NodeProps<Node<DevData>>) => {
   const f = useContext(FocusCtx)
-  const { p, down, where, apHidden, apDown, used, hl, selected, ring, roles } = data
+  const { p, down, none, where, apHidden, apDown, used, hl, selected, ring, roles } = data
   const state = hl ? 'hl' : f.nodes ? (f.nodes.has(id) ? 'focus' : 'dim') : 'normal'
   return (
     <div className={cx('box-border cursor-pointer overflow-hidden rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px] leading-tight transition-[opacity,box-shadow] duration-150', state === 'dim' ? 'opacity-20' : '', selected ? 'shadow-[0_0_0_3px_#1a63f5]' : hl === 'impact' ? 'shadow-[0_0_0_3px_#e03131]' : hl ? 'shadow-[0_0_0_3px_#f59f00]' : state === 'focus' ? 'shadow-[0_0_0_2px_rgb(26_99_245/0.6)]' : 'shadow-sm hover:shadow-md')} style={{ width: NODE_W, height: NODE_H }} title={`${p.name}\n${p.ip || 'tanpa IP'}\n${where}`}>
       <Handle type="target" position={Position.Top} className="pointer-events-none opacity-0" />
       <Handle type="source" position={Position.Bottom} className="pointer-events-none opacity-0" />
       <div className="flex items-center gap-1.5">
-        <span className={cx('size-2.5 flex-none rounded-full', down ? 'bg-red-600 shadow-[0_0_0_3px_rgb(220_38_38/0.25)]' : 'bg-emerald-600')} />
+        <span className={cx('size-2.5 flex-none rounded-full', down ? 'bg-red-600 shadow-[0_0_0_3px_rgb(220_38_38/0.25)]' : none ? 'bg-slate-400' : 'bg-emerald-600')} title={none ? 'Tidak dipantau' : undefined} />
         <b className="min-w-0 flex-1 truncate text-[13px] font-semibold text-slate-900">{p.name}</b>
         {down && <span className="flex-none rounded bg-red-600 px-1 py-px text-[9px] font-bold text-white">DOWN</span>}
         {(ring || roles) && <span className="flex-none font-bold text-violet-600" title={`Peran: ${roles || 'ring'}`}>{[ring ? '⟳' : '', ...roles.split(', ').filter((r) => r && r !== 'ring').map((r) => KIND_ICON[r as PatternKind] ?? '')].join('')}</span>}
@@ -213,7 +212,7 @@ function Canvas({ layout, devices, data, allLabels, showAp, query, ringHealth, h
       const lit = hl?.devices.includes(p.id)
       out.push({
         id: p.id, type: 'device', position: { x: b.x, y: b.y }, draggable: false, zIndex: 1,
-        data: { p, down: effStatus(p, live) === 'down', where: where(p), apHidden: apHidden.get(p.id)?.n ?? 0, apDown: apHidden.get(p.id)?.down ?? 0, used: usedPorts.get(p.id) ?? 0, hl: lit ? hl!.kind : null, selected: p.id === selectedId, ring: ringNode.has(p.id), roles: roles.get(p.id) ?? '' } satisfies DevData,
+        data: { p, down: effStatus(p, live) === 'down', none: effStatus(p, live) === 'none', where: where(p), apHidden: apHidden.get(p.id)?.n ?? 0, apDown: apHidden.get(p.id)?.down ?? 0, used: usedPorts.get(p.id) ?? 0, hl: lit ? hl!.kind : null, selected: p.id === selectedId, ring: ringNode.has(p.id), roles: roles.get(p.id) ?? '' } satisfies DevData,
       })
     }
     // width/height eksplisit: tanpa ini MiniMap tidak tahu ukuran node (node tidak dikendalikan lewat onNodesChange) dan tampil kosong
@@ -324,8 +323,11 @@ function Inner({ data }: { data: Data }) {
     const byId = new Map(devices.map((p) => [p.id, p]))
     const out = new Map<string, { health: Health; detail: string }>()
     for (const r of layout.rings) {
-      const up = r.members.map((m) => { const p = byId.get(m); return p ? effStatus(p, live) === 'up' : false })
-      const downN = up.filter((u) => !u).length
+      // anggota tidak dipantau = tidak diketahui: dihitung bukan DOWN; tanpa anggota terpantau = unknown
+      const sts = r.members.map((m) => { const p = byId.get(m); return p ? effStatus(p, live) : 'none' })
+      const up = sts.map((s) => s !== 'down')
+      const downN = sts.filter((s) => s === 'down').length
+      if (sts.every((s) => s === 'none')) { out.set(r.id, { health: 'unknown', detail: '' }); continue }
       if (downN === 0) { out.set(r.id, { health: 'ok', detail: '' }); continue }
       if (downN === up.length) { out.set(r.id, { health: 'down', detail: '' }); continue }
       // jumlah rangkaian UP melingkar = jumlah transisi DOWN→UP
@@ -347,7 +349,7 @@ function Inner({ data }: { data: Data }) {
   const patHealth = useMemo(() => {
     const st = new Map(data.devices.features.map((f) => [f.properties.id, f.properties]))
     const te = data.links.map((l) => ({ id: l.id, a: l.a, b: l.b }))
-    return new Map(cls.patterns.map((p) => [p.id, patternHealth(p, te, (id) => { const d = st.get(id); return !!d && effStatus(d, live) === 'up' })]))
+    return new Map(cls.patterns.map((p) => [p.id, patternHealth(p, te, (id) => { const d = st.get(id); return d ? effStatus(d, live) : 'none' })]))
   }, [cls, data.devices, data.links, live])
   // peran per perangkat untuk penanda di kartu: hub star, anggota ring/mesh/bus
   const roles = useMemo(() => {
@@ -361,7 +363,7 @@ function Inner({ data }: { data: Data }) {
     const pick = hotSel.idx < 0 ? list : list.slice(hotSel.idx, hotSel.idx + 1)
     return pick.length ? { members: pick.flatMap((p) => p.members), edges: pick.flatMap((p) => p.edges) } : null
   }, [hotSel, cls])
-  const WORST = ['ok', 'degraded', 'split', 'down'] as const
+  const WORST = ['ok', 'unknown', 'degraded', 'split', 'down'] as const
   const worst = (list: Pattern[]) => list.map((p) => patHealth.get(p.id)?.health ?? 'ok').reduce((a, b) => (WORST.indexOf(b) > WORST.indexOf(a) ? b : a), 'ok' as Health)
   // klik chip: semua pola jenis itu → tiap pola satu per satu → mati
   const clickKind = (kind: PatternKind, n: number) => setHotSel((cur) => (!cur || cur.kind !== kind ? { kind, idx: n > 1 ? -1 : 0 } : cur.idx + 1 < n ? { kind, idx: cur.idx + 1 } : null))

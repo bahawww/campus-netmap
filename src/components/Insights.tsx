@@ -64,8 +64,9 @@ export function LiveTab({ data }: { data: Data }) {
   const list = useMemo(() => [...devices.features].map((f) => f.properties).sort((x, y) => x.name.localeCompare(y.name)), [devices])
   const name = (id: string) => devices.features.find((f) => f.properties.id === id)?.properties.name ?? id
   const downList = useMemo(() => list.filter((d) => effStatus(d, live) === 'down'), [list, live])
-  const up = list.length - downList.length
   const down = downList.length
+  const up = list.filter((d) => effStatus(d, live) === 'up').length
+  const none = list.length - up - down // tidak dipantau: bukan UP, bukan DOWN
   const monitored = Object.keys(live).length
 
   // Backbone & riser: kabel antar gedung / antar lantai. Status = status kedua ujung (ping); salah satu DOWN = terganggu.
@@ -92,9 +93,10 @@ export function LiveTab({ data }: { data: Data }) {
           <div className="flex items-baseline gap-2">
             <span className="text-sm font-semibold text-slate-900">{up}/{list.length} UP</span>
             {down > 0 && <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700">{down} DOWN</span>}
+            {none > 0 && <span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-600">{none} tidak dipantau</span>}
           </div>
           <span className="text-xs text-slate-500">
-            {!enabled ? 'Status manual' : monitored ? `${monitored} · ${SOURCE_NAME[source]} (${source === 'librenms' ? '60' : '15'} dtk)` : stale ? SOURCE_NAME[source] : 'belum ada IP valid'}
+            {!enabled ? 'Ping dimatikan' : monitored ? `${monitored} · ${SOURCE_NAME[source]} (${source === 'librenms' ? '60' : '15'} dtk)` : stale ? SOURCE_NAME[source] : 'belum ada IP valid'}
           </span>
         </div>
         {!ok && (
@@ -104,7 +106,7 @@ export function LiveTab({ data }: { data: Data }) {
         )}
         {enabled && stale && (
           <p className="mt-2 rounded-md bg-amber-50 px-2 py-1.5 text-xs text-amber-800">
-            {source === 'librenms' ? 'LibreNMS tidak bisa diakses' : 'Probe kampus tidak melapor'}{seen ? ` sejak ${fmtAgo(seen)} lalu` : ''}. Status live tidak diketahui; yang tampil adalah status manual.
+            {source === 'librenms' ? 'LibreNMS tidak bisa diakses' : 'Probe kampus tidak melapor'}{seen ? ` sejak ${fmtAgo(seen)} lalu` : ''}. Status live tidak diketahui; yang tampil adalah status terakhir yang diterima.
           </p>
         )}
         <label className={cx(chk, 'mb-0 mt-2')}>
