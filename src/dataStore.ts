@@ -4,7 +4,7 @@ import { bbox, center, distToRing, doorSeg, fitsBuilding, inBuilding, inRing, un
 import { migrateStairs, needsStairMigration, newStairId, stairIndex } from './stairs'
 import { useMapStore } from './store'
 import { setFloorHeights } from './links'
-import { newId, poly } from './dataUtil'
+import { deviceId, freeIp, newId, poly } from './dataUtil'
 import { stairOps } from './dataStairs'
 import { LOCAL, SEED, logArr, maps, me, undoManager, whenSynced, ydoc } from './collab'
 
@@ -133,10 +133,9 @@ function logChanges() {
   groups.forEach((names, k) => {
     const x = names.length === 1 ? `${k} "${names[0]}"` : `${k} ${names.length} item`
     const last = logArr.get(logArr.length - 1)
-    if (last && last.u === u && last.x === x && t - last.t < 30_000) logArr.delete(logArr.length - 1, 1) // seret/geser beruntun = satu baris
+    if (last && last.u === u && last.x === x && t - last.t < 30_000) return // seret/geser beruntun = satu baris (log hanya bisa ditambah; server yang memangkas)
     logArr.push([{ t, u, x }])
   })
-  if (logArr.length > 500) logArr.delete(0, logArr.length - 400)
 }
 
 // Data lama belum punya id ruangan/gedung atau denah gedung: lengkapi sebelum disemai ke dokumen bersama
@@ -472,17 +471,17 @@ export const useDataStore = create<DataState>()((set, get) => {
     addDevices: (bid, level, items) => {
       const used = new Set(get().data?.devices.features.map((f) => f.properties.id))
       const rooms = get().data?.rooms.features ?? []
-      const base = (get().data?.devices.features.filter((f) => f.properties.building === bid && f.properties.level === level).length ?? 0) + 10
+      const ips = new Set(get().data?.devices.features.map((f) => f.properties.ip))
       const bd = get().data?.buildings.find((b) => b.id === bid) as { outline: Pt[]; holes?: Pt[][] } | undefined
       const fitting = bd ? items.filter((it) => inBuilding(it.pt, bd)) : items
-      const added: Device[] = fitting.map((it, i) => {
+      const added: Device[] = fitting.map((it) => {
         let n = 1
-        while (used.has(`${PREFIX[it.type]}-${n}`)) n++
-        const id = `${PREFIX[it.type]}-${n}`
+        while ([...used].some((u) => u === `${PREFIX[it.type]}-${n}` || u.startsWith(`${PREFIX[it.type]}-${n}-`))) n++
+        const id = deviceId(PREFIX[it.type], n)
         used.add(id)
         return {
           type: 'Feature',
-          properties: { id, building: bid, level, type: it.type, name: it.name ?? `${LABEL[it.type]} ${n}`, ip: it.ip ?? `10.0.${level + 1}.${base + i}`, status: it.status ?? 'up', room: it.room ?? roomAt(rooms, bid, level, it.pt) },
+          properties: { id, building: bid, level, type: it.type, name: it.name ?? `${LABEL[it.type]} ${n}`, ip: it.ip ?? freeIp(ips, level), status: it.status ?? 'up', room: it.room ?? roomAt(rooms, bid, level, it.pt) },
           geometry: { type: 'Point', coordinates: it.pt },
         }
       })
