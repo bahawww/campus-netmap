@@ -34,7 +34,7 @@ function CheckedField({ label, name, param, placeholder, value, valid, msg, onCo
   if (value !== seen) { setSeen(value); setTxt(value) } // nilai berubah dari luar (undo, kolaborator): ikuti
   const bad = !valid(txt)
   return <>
-    <label className={labelCls}>{label} <input name={name} {...param} placeholder={placeholder} className={input} value={txt} style={bad ? { borderColor: '#e03131' } : undefined} onChange={(e) => { setTxt(e.target.value); if (valid(e.target.value)) onCommit(e.target.value) }} /></label>
+    <label className={labelCls}>{label} <input name={name} {...param} placeholder={placeholder} className={cx(input, bad && 'border-(--color-error)')} value={txt} onChange={(e) => { setTxt(e.target.value); if (valid(e.target.value)) onCommit(e.target.value) }} /></label>
     {bad && <p className={err}>{msg}</p>}
   </>
 }

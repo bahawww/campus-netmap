@@ -10,7 +10,8 @@ import type { DeviceProps, DeviceType } from '../types'
 import { DeviceHistory } from './Insights'
 import PortGrid from './PortGrid'
 import StatusSwitch from './StatusSwitch'
-import { btn, cx, dot, hint, item, stDown, sub } from '../ui'
+import { btn, cx, hint, item, stDown, sub } from '../ui'
+import DeviceIcon from './DeviceIcon'
 import { StatusBadge } from './ui/StatusBadge'
 import { toast } from './ui/Toast'
 import { floorLabel as floorLabelOf, floorName } from '../dataUtil'
@@ -127,7 +128,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
 
       <section className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
         <div className="flex items-start gap-2">
-          <span className={cx(dot(device.type), 'mt-1.5')} />
+          <DeviceIcon type={device.type} className="mt-1 size-3.5" />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
               <h2 className="min-w-0 truncate text-sm font-semibold text-slate-900">{device.name}</h2>
@@ -232,7 +233,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
               return (
                 <button key={link.id} type="button" className={cx(item(), 'block w-full text-left')} onClick={() => select(peer.id, peer.level, peer.building)}>
                   <span className="flex items-center gap-2 font-medium">
-                    <span className={dot(peer.type)} />
+                    <DeviceIcon type={peer.type} />
                     <span className="min-w-0 flex-1 truncate">{peer.name}</span>
                     {peerDown && <span className={cx(stDown, 'shrink-0 text-[11px]')}>DOWN</span>}
                   </span>

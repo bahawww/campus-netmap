@@ -9,7 +9,8 @@ import { useEditor, view } from '../editorStore'
 import { useMapStore } from '../store'
 import { useMetrics } from '../metrics/client'
 import { devicePath, navigate } from '../router'
-import { cx, dot } from '../ui'
+import { cx } from '../ui'
+import DeviceIcon from '../components/DeviceIcon'
 import { Card, Segmented } from '../formwork/ui'
 import { iconBtn } from '../formwork/styles'
 
@@ -93,7 +94,7 @@ export default function MapPanel({ className }: { className?: string }) {
             </div>
             {mode === 'fisik' && (
               <ul aria-label="Legenda" className={cx(floatBox, 'absolute bottom-3 left-3 z-2 flex flex-col gap-1 p-2.5 text-caption text-(--color-fg) max-sm:hidden')}>
-                {LEGEND.map(([t, l]) => <li key={t} className="flex items-center gap-2"><span className={dot(t)} />{l}</li>)}
+                {LEGEND.map(([t, l]) => <li key={t} className="flex items-center gap-2"><DeviceIcon type={t} label={false} />{l}</li>)}
                 <li className="flex items-center gap-2"><span aria-hidden className="inline-block size-2.5 rounded-full border-2 border-(--color-error)" />Down</li>
                 <li className="flex items-center gap-2"><span aria-hidden className="inline-block h-0.5 w-3 bg-(--color-muted)" />Kabel</li>
               </ul>

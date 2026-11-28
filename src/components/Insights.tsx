@@ -11,6 +11,8 @@ import { DeviceHistorySkeleton } from './ui/Skeleton'
 import { StatusBadge } from './ui/StatusBadge'
 import { floorLabel } from '../dataUtil'
 import { onLinkClick } from '../router'
+import { MAP } from '../mapPalette'
+import { useTheme } from '../theme'
 
 const secHead = 'mb-2 flex items-center justify-between gap-2 text-[11px] font-medium text-slate-500'
 
@@ -272,6 +274,8 @@ export function ToolsTab({ data }: { data: Data }) {
   const impact = imp ? impactOf(g, devices, [imp]) : null
   const runImpact = () => { if (impact) setHl({ kind: 'impact', devices: [imp, ...impact.affected], links: impact.lostLinks, source: imp }) }
 
+  const dark = useTheme((s) => s.dark)
+  const rssi = (dark ? MAP.dark : MAP.light).rssi
   const building = buildings.find((x) => x.id === buildingId)
   const cov = useMemo(() => (showCoverage && building ? coverageCached(building, level, data.rooms, devices, wallDb) : null), [showCoverage, building, level, data.rooms, devices, wallDb])
   const run = async (k: string, fn: () => Promise<void>) => { setBusy(k); try { await fn() } finally { setBusy('') } }
@@ -303,7 +307,7 @@ export function ToolsTab({ data }: { data: Data }) {
                   <p className={cx(hint, 'my-1.5')}>Tidak ada AP di lantai ini.</p>
                 )}
                 <div className="my-1.5 flex flex-wrap items-center gap-1 text-[11px] text-slate-600 [&>i]:inline-block [&>i]:size-3 [&>i]:rounded-sm">
-                  <i style={{ background: '#2b8a3e' }} />≥−50 <i style={{ background: '#82c91e' }} />≥−60 <i style={{ background: '#fcc419' }} />≥−70 <i style={{ background: '#fd7e14' }} />≥−75 <i style={{ background: '#e03131' }} />lemah
+                  <i style={{ background: rssi[0] }} />≥−50 <i style={{ background: rssi[1] }} />≥−60 <i style={{ background: rssi[2] }} />≥−70 <i style={{ background: rssi[3] }} />≥−75 <i style={{ background: rssi[4] }} />lemah
                 </div>
                 <p className={hint}>Perkiraan model log-distance (bukan hasil ukur). Atur daya pancar AP di mode edit.</p>
               </div>
