@@ -132,7 +132,7 @@ function WallClock({ now }: { now: number }) {
         </span>
       )}
       <div className="flex flex-col items-start sm:items-end">
-        <span className="text-3xl font-figure text-(--color-fg) tabular-nums sm:text-[2.5rem] sm:leading-[1.1]">
+        <span className="text-3xl font-figure text-(--color-fg) tabular-nums sm:text-wall">
           {jam(now)}
         </span>
         <span className={cx('text-caption tabular-nums sm:text-body', basi ? 'text-(--color-error)' : 'text-(--color-muted)')}>
@@ -541,7 +541,7 @@ export default function Kiosk() {
                           <StatusBadge status={b.status} label={b.statusLabel} compact />
                         </div>
                         <div className="flex items-baseline gap-2 tabular-nums">
-                          <span className="text-3xl font-figure text-(--color-fg) sm:text-[2.5rem] sm:leading-[1.1]">
+                          <span className="text-3xl font-figure text-(--color-fg) sm:text-wall">
                             {b.c.monitored ? `${b.c.up}/${b.c.monitored}` : '-'}
                           </span>
                           <span className="text-caption text-(--color-muted) sm:text-body">online</span>
@@ -563,25 +563,25 @@ export default function Kiosk() {
                 <div className="grid shrink-0 grid-cols-2 gap-3 sm:grid-cols-4">
                   <div className="flex flex-col gap-1 rounded-card border border-(--color-border) bg-(--color-bg) p-3.5">
                     <span className="text-caption text-(--color-muted) sm:text-body">Perangkat online</span>
-                    <span className="text-3xl font-figure text-(--color-fg) tabular-nums sm:text-[2.5rem] sm:leading-[1.1]">
+                    <span className="text-3xl font-figure text-(--color-fg) tabular-nums sm:text-wall">
                       {totalCounts.up}/{totalCounts.monitored}
                     </span>
                   </div>
                   <div className="flex flex-col gap-1 rounded-card border border-(--color-border) bg-(--color-bg) p-3.5">
                     <span className="text-caption text-(--color-muted) sm:text-body">Perangkat mati</span>
-                    <span className={cx('text-3xl font-figure tabular-nums sm:text-[2.5rem] sm:leading-[1.1]', totalCounts.down > 0 ? 'text-(--color-error)' : 'text-(--color-fg)')}>
+                    <span className={cx('text-3xl font-figure tabular-nums sm:text-wall', totalCounts.down > 0 ? 'text-(--color-error)' : 'text-(--color-fg)')}>
                       {totalCounts.down}
                     </span>
                   </div>
                   <div className="flex flex-col gap-1 rounded-card border border-(--color-border) bg-(--color-bg) p-3.5">
                     <span className="text-caption text-(--color-muted) sm:text-body">Gedung normal</span>
-                    <span className="text-3xl font-figure text-(--color-fg) tabular-nums sm:text-[2.5rem] sm:leading-[1.1]">
+                    <span className="text-3xl font-figure text-(--color-fg) tabular-nums sm:text-wall">
                       {healthyBuildings}/{buildingRows.length}
                     </span>
                   </div>
                   <div className="flex flex-col gap-1 rounded-card border border-(--color-border) bg-(--color-bg) p-3.5">
                     <span className="text-caption text-(--color-muted) sm:text-body">Alarm terbuka</span>
-                    <span className={cx('text-3xl font-figure tabular-nums sm:text-[2.5rem] sm:leading-[1.1]', openCount > 0 ? 'text-(--color-error)' : 'text-(--color-fg)')}>
+                    <span className={cx('text-3xl font-figure tabular-nums sm:text-wall', openCount > 0 ? 'text-(--color-error)' : 'text-(--color-fg)')}>
                       {openCount}
                     </span>
                   </div>

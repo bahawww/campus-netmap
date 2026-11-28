@@ -1,4 +1,5 @@
 import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { ChevronDown, ChevronRight, Maximize2 } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
 import { Background, BaseEdge, EdgeLabelRenderer, Handle, MiniMap, Position, ReactFlow, ReactFlowProvider, useNodesInitialized, useReactFlow, type Edge, type EdgeProps, type Node, type NodeProps } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
@@ -30,7 +31,7 @@ const ln = 'h-[3px] w-4.5 rounded-sm align-[3px]!'
 const TIER: Record<DeviceType, number> = { router: 0, switch: 1, server: 1, ap: 2 }
 const TYPE_KEYS: DeviceType[] = ['router', 'switch', 'server', 'ap']
 const TYPE_LABEL: Record<DeviceType, string> = { router: 'Router', switch: 'Switch', server: 'Server', ap: 'AP' }
-const STATUS_TEXT = { up: 'UP', down: 'DOWN', none: 'Tidak dipantau' } as const
+const STATUS_TEXT = { up: 'Normal', down: 'Mati', none: 'Tak diketahui' } as const
 const KIND_LABEL: Record<LinkKind, string> = { utp: 'UTP', fiber: 'Fiber', wireless: 'Wireless' }
 
 // Pola topologi: ikon & warna chip (lihat src/topology/classify.ts)
@@ -43,8 +44,8 @@ const KIND_HINT: Record<PatternKind, string> = {
   tree: 'Star bertingkat (hierarki) tanpa jalur cadangan',
   p2p: 'Dua perangkat yang hanya tersambung satu sama lain',
 }
-// Pola tanpa jalur cadangan (star, bus, tree, p2p): anggota DOWN = sebagian mati, bukan "redundansi hilang"
-const healthText = (kind: PatternKind, h: Health) => (h === 'degraded' && kind !== 'ring' && kind !== 'mesh' ? 'Sebagian DOWN' : h === 'split' && kind !== 'ring' && kind !== 'mesh' ? 'Terputus' : HEALTH_TEXT[h])
+// Pola tanpa jalur cadangan (star, bus, tree, p2p): anggota mati = sebagian mati, bukan "redundansi hilang"
+const healthText = (kind: PatternKind, h: Health) => (h === 'degraded' && kind !== 'ring' && kind !== 'mesh' ? 'Sebagian mati' : h === 'split' && kind !== 'ring' && kind !== 'mesh' ? 'Terputus' : HEALTH_TEXT[h])
 const HEALTH_TEXT: Record<Health, string> = { ok: 'Normal', degraded: 'Redundansi hilang', split: 'Terpisah', down: 'Mati', unknown: 'Tidak dipantau' }
 const HEALTH_DOT: Record<Health, string> = {
   ok: 'bg-(--color-sig-normal)',
@@ -88,7 +89,7 @@ const DeviceNode = memo(({ id, data }: NodeProps<Node<DevData>>) => {
       <div className="flex items-center gap-1.5">
         <span className={cx('size-2 flex-none rounded-full', down ? 'bg-(--color-error-fill) shadow-[0_0_0_3px_var(--fw-surface-error)]' : none ? 'bg-(--color-neutral)' : 'bg-(--color-sig-normal)')} title={none ? 'Tidak dipantau' : undefined} />
         <b className="min-w-0 flex-1 truncate text-body font-semibold text-(--color-fg)">{p.name}</b>
-        {down && <span className="flex-none rounded-chip bg-(--color-error-fill) px-1 py-px text-micro font-bold text-(--color-on-fill)">DOWN</span>}
+        {down && <span className="flex-none rounded-chip bg-(--color-error-fill) px-1 py-px text-micro font-figure text-(--color-on-fill)">Mati</span>}
         {(ring || roles) && <span className="flex-none font-bold text-(--color-accent)" title={`Peran: ${roles || 'ring'}`}>{[ring ? '⟳' : '', ...roles.split(', ').filter((r) => r && r !== 'ring').map((r) => KIND_ICON[r as PatternKind] ?? '')].join('')}</span>}
         <span title={TYPE_LABEL[p.type]} className="flex flex-none items-center"><DeviceIcon type={p.type} className="size-3.5 text-(--color-muted)" /></span>
       </div>
@@ -96,7 +97,7 @@ const DeviceNode = memo(({ id, data }: NodeProps<Node<DevData>>) => {
       <div className="truncate text-(--color-subtle)">{where}</div>
       <div className="flex gap-2 font-semibold text-(--color-accent)">
         {p.ports ? <span title="Port terpakai / total">{used}/{p.ports} port</span> : null}
-        {apHidden > 0 && <span className={apDown ? 'text-(--color-error)' : ''} title="Access point tersembunyi di bawah perangkat ini">{apHidden} AP{apDown ? ` · ${apDown} DOWN` : ''}</span>}
+        {apHidden > 0 && <span className={apDown ? 'text-(--color-error)' : ''} title="Access point tersembunyi di bawah perangkat ini">{apHidden} AP{apDown ? ` · ${apDown} mati` : ''}</span>}
       </div>
     </div>
   )
@@ -488,7 +489,7 @@ function Inner({ data }: { data: Data }) {
         <label className="flex cursor-pointer items-center gap-1.5"><input type="checkbox" className={check} checked={grouped} onChange={(e) => { setGrouped(e.target.checked); save('netmap-topo-group', e.target.checked ? '1' : '0') }} /> Per gedung</label>
         <label className="flex cursor-pointer items-center gap-1.5"><input type="checkbox" className={check} checked={showAp} onChange={(e) => setShowAp(e.target.checked)} /> Tampilkan AP</label>
         <label className="flex cursor-pointer items-center gap-1.5"><input type="checkbox" className={check} checked={allLabels} onChange={(e) => setAllLabels(e.target.checked)} /> Label kabel</label>
-        <button className={btn('default', 'sm')} onClick={() => rf.fitView({ padding: 0.12, duration: 400, maxZoom: 1.2 })} title="Pas ke layar">⤢</button>
+        <button type="button" className={btn('default', 'sm')} onClick={() => rf.fitView({ padding: 0.12, duration: 400, maxZoom: 1.2 })} title="Pas ke layar" aria-label="Pas ke layar"><Maximize2 aria-hidden="true" className="size-3.5" /></button>
         {cls.patterns.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Pola topologi">
             <span className="font-title text-(--color-fg)" title={`Dideteksi otomatis dari semua perangkat dan kabel (termasuk AP).${cls.isolated.length ? `\n${cls.isolated.length} perangkat belum tersambung.` : ''}`}>Topologi: {cls.overall}</span>
@@ -507,13 +508,16 @@ function Inner({ data }: { data: Data }) {
       </div>
       <Canvas key={canvasKey} layout={layout} devices={devices} data={data} allLabels={allLabels} showAp={showAp} query={query} ringHealth={ringHealth} hot={hot} roles={roles} />
       <div className={cx(floating, 'absolute bottom-3 left-3 z-6 max-w-[calc(100%-24px)] px-3 py-1.5 text-caption text-(--color-muted) [&_i]:mr-1 [&_i]:inline-block [&_i]:align-[-2px]')}>
-        <button type="button" className="font-semibold sm:hidden" aria-expanded={legendOpen} onClick={() => setLegendOpen((o) => !o)}>Legenda {legendOpen ? '▾' : '▸'}</button>
+        <button type="button" className="inline-flex items-center gap-1 font-title sm:hidden" aria-expanded={legendOpen} onClick={() => setLegendOpen((o) => !o)}>
+          <span>Legenda</span>
+          {legendOpen ? <ChevronDown aria-hidden="true" className="size-3.5" /> : <ChevronRight aria-hidden="true" className="size-3.5" />}
+        </button>
         <div className={cx('flex-wrap items-center gap-2.5 sm:flex', legendOpen ? 'mt-1 flex' : 'hidden')}>
         {TYPE_KEYS.map((t) => <span key={t} className="inline-flex items-center gap-1"><DeviceIcon type={t} label={false} />{TYPE_LABEL[t]}</span>)}
         <span><i className="h-[2px] w-4.5 align-[3px]!" style={{ background: pal.link.utp }} />UTP</span>
         <span><i className="h-[4px] w-4.5 border-y align-[3px]!" style={{ borderColor: pal.link.fiber }} />Fiber</span>
         <span><i className="h-[2px] w-4.5 border-t-2 border-dashed align-[3px]!" style={{ borderColor: pal.link.wireless }} />Wireless</span>
-        <span><i className={ln} style={{ background: pal.sig.down }} />Ujung DOWN</span>
+        <span><i className={ln} style={{ background: pal.sig.down }} />Ujung mati</span>
         <span><i className={ln} style={{ background: pal.sig.select, opacity: 0.35, height: 8 }} />Ring</span>
         <span>Klik perangkat = info · klik 2× = buka di peta</span>
         </div>

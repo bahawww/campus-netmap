@@ -68,9 +68,9 @@ describe('pagar Fase 8: satu sumber warna & anti-slop', () => {
     expect(hits).toEqual([])
   })
 
-  it('nol kelas slop, var(--status-*), dan text-[Npx] di seluruh src/', () => {
+  it('nol kelas slop, var(--status-*), glif slop, dan text-[Npx/rem] di seluruh src/', () => {
     const hits: string[] = []
-    const re = /var\(--status-|\b(?:backdrop-blur|rounded-2xl|shadow-2xl|shadow-xs|transition-all)\b|text-\[[0-9]+px\]/g
+    const re = /var\(--status-|\b(?:backdrop-blur|rounded-2xl|shadow-2xl|shadow-xs|transition-all)\b|text-\[[0-9.]+(?:px|rem|em)\]|[▾▸👁]/gu
     for (const file of ALL_FILES) {
       const rel = relative(ROOT, file)
       const lines = readFileSync(file, 'utf8').split('\n')
