@@ -10,22 +10,35 @@ import Shell from '../shell/Shell'
 import { cx, dot } from '../ui'
 import { Card, Dot, Meter, Segmented, StatStrip } from '../formwork/ui'
 import { smallBtn } from '../formwork/styles'
+import { nearlyFull, portUsage, type PortUse } from '../ports'
 
 const TYPE: Record<string, string> = { router: 'Router', switch: 'Switch', ap: 'Access point', server: 'Server' }
 type HF = 'all' | Health
 type TF = 'all' | 'router' | 'switch' | 'ap' | 'server'
 
+// Port terpakai/total dari data peta (kabel), bukan dari metrik
+function PortCell({ u, name }: { u?: PortUse; name: string }) {
+  if (!u?.total) return <span className="text-(--color-muted)">-</span>
+  return (
+    <span className="flex w-16 flex-col gap-1" title={u.over ? 'Kabel lebih banyak dari jumlah port' : undefined}>
+      <span className={cx('tabular-nums', u.over ? 'text-(--color-error)' : 'text-(--color-fg)')}>{u.used}/{u.total}{u.over ? ' ⚠' : ''}</span>
+      <Meter value={u.pct!} tone={u.over ? 'error' : nearlyFull(u) ? 'warning' : 'neutral'} label={`Port terpakai ${name}`} />
+    </span>
+  )
+}
+
 export default function Devices() {
   const devs = useMetrics((s) => s.devices)
   const data = useDataStore((s) => s.data)
-  const [q, setQ] = useState(''), [hf, setHf] = useState<HF>('all'), [tf, setTf] = useState<TF>('all')
+  const [q, setQ] = useState(''), [hf, setHf] = useState<HF>('all'), [tf, setTf] = useState<TF>('all'), [pf, setPf] = useState<'all' | 'full'>('all')
   const where = useMemo(() => {
     const m = new Map<string, string>()
     for (const b of data?.buildings ?? []) for (const f of b.floors) m.set(`${b.id}:${f.level}`, `${b.name.trim()} ${f.name.trim()}`)
     return m
   }, [data])
+  const ports = useMemo(() => new Map((data?.devices.features ?? []).map((f) => [f.properties.id, portUsage(f.properties, data!.links)])), [data])
   const all = devs ?? []
-  const rows = all.filter((d) => (hf === 'all' || d.health === hf) && (tf === 'all' || d.type === tf) && (!q.trim() || `${d.name} ${d.ip} ${d.id}`.toLowerCase().includes(q.trim().toLowerCase())))
+  const rows = all.filter((d) => (hf === 'all' || d.health === hf) && (tf === 'all' || d.type === tf) && (pf === 'all' || (ports.has(d.id) && nearlyFull(ports.get(d.id)!))) && (!q.trim() || `${d.name} ${d.ip} ${d.id}`.toLowerCase().includes(q.trim().toLowerCase())))
   const n = (h: Health) => all.filter((d) => d.health === h).length
   const byType = Object.keys(TYPE).map((t) => ({ t, total: all.filter((d) => d.type === t).length, up: all.filter((d) => d.type === t && d.health !== 'down').length })).filter((x) => x.total)
   const byBuilding = (data?.buildings ?? []).map((b) => ({ id: b.id, name: b.name.trim(), total: all.filter((d) => d.building === b.id).length, down: all.filter((d) => d.building === b.id && d.health === 'down').length })).filter((x) => x.total).sort((a, b) => b.total - a.total)
@@ -47,14 +60,15 @@ export default function Devices() {
             <div className="flex flex-wrap items-center gap-2">
               <Segmented label="Filter status" value={hf} onChange={setHf} options={[{ value: 'all', label: 'Semua' }, { value: 'online', label: 'Online' }, { value: 'warning', label: 'Peringatan' }, { value: 'down', label: 'Down' }]} />
               <Segmented label="Filter jenis" value={tf} onChange={setTf} options={[{ value: 'all', label: 'Semua jenis' }, { value: 'router', label: 'Router' }, { value: 'switch', label: 'Switch' }, { value: 'ap', label: 'AP' }]} />
+              <Segmented label="Filter port" value={pf} onChange={setPf} options={[{ value: 'all', label: 'Semua port' }, { value: 'full', label: 'Hampir penuh' }]} />
               <label className="ml-auto flex h-8 w-56 items-center gap-2 rounded-ctl border border-(--color-border) bg-(--color-bg) px-2.5 focus-within:outline-2 focus-within:outline-(--color-accent) max-sm:ml-0 max-sm:w-full">
                 <Search aria-hidden className="size-3.5 shrink-0 text-(--color-muted)" />
                 <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari hostname atau IP" aria-label="Cari hostname atau IP" className="min-w-0 flex-1 bg-transparent text-body text-(--color-fg) outline-none placeholder:text-(--color-muted)" />
               </label>
             </div>
             <div className="overflow-x-auto max-sm:hidden">
-              <table className="w-full min-w-[720px] border-collapse text-body">
-                <thead><tr className="border-b border-(--color-border)"><th scope="col" className={th}>Hostname</th><th scope="col" className={th}>Lokasi</th><th scope="col" className={th}>IP</th><th scope="col" className={th}>Status</th><th scope="col" className={cx(th, 'text-right')}>Latensi</th><th scope="col" className={cx(th, 'text-right')}>Loss</th><th scope="col" className={cx(th, 'text-right')}>Skor AI</th><th scope="col" className={th}><span className="sr-only">Aksi</span></th></tr></thead>
+              <table className="w-full min-w-[780px] border-collapse text-body">
+                <thead><tr className="border-b border-(--color-border)"><th scope="col" className={th}>Hostname</th><th scope="col" className={th}>Lokasi</th><th scope="col" className={th}>IP</th><th scope="col" className={th}>Status</th><th scope="col" className={cx(th, 'text-right')}>Latensi</th><th scope="col" className={cx(th, 'text-right')}>Loss</th><th scope="col" className={cx(th, 'text-right')}>Skor AI</th><th scope="col" className={th}>Port</th><th scope="col" className={th}><span className="sr-only">Aksi</span></th></tr></thead>
                 <tbody>
                   {rows.map((d) => (
                     <tr key={d.id} className="border-b border-(--color-border) last:border-b-0">
@@ -65,6 +79,7 @@ export default function Devices() {
                       <td className={cx('py-2.5 pr-3 text-right tabular-nums', d.latencyMs === null ? 'text-(--color-error)' : 'text-(--color-fg)')}>{d.latencyMs === null ? 'timeout' : `${d.latencyMs} ms`}</td>
                       <td className="py-2.5 pr-3 text-right tabular-nums text-(--color-fg)">{d.lossPct === null ? '-' : `${d.lossPct.toFixed(2)}%`}</td>
                       <td className={cx('py-2.5 pr-3 text-right tabular-nums', d.score ? (d.score >= 0.9 ? 'text-(--color-error)' : 'text-(--color-warning)') : 'text-(--color-muted)')}>{d.score ? d.score.toFixed(2) : '-'}</td>
+                      <td className="py-2.5 pr-3"><PortCell u={ports.get(d.id)} name={d.name} /></td>
                       <td className="py-2.5 text-right"><a href={devicePath(d.id)} onClick={(e) => onLinkClick(e)} className={smallBtn} aria-label={`Detail ${d.name}`}>Detail</a></td>
                     </tr>
                   ))}
@@ -77,6 +92,7 @@ export default function Devices() {
                   <a href={devicePath(d.id)} onClick={(e) => onLinkClick(e)} className="flex min-h-11 items-center gap-3 py-2.5">
                     <Dot tone={HEALTH[d.health].tone} />
                     <span className="flex min-w-0 flex-1 flex-col"><span className="truncate text-body text-(--color-fg)">{d.name}</span><span className="truncate text-caption text-(--color-muted)">{where.get(`${d.building}:${d.level}`) ?? d.ip}</span></span>
+                    {ports.get(d.id)?.total ? <span className="text-caption tabular-nums text-(--color-muted)">{ports.get(d.id)!.used}/{ports.get(d.id)!.total} port</span> : null}
                     <span className="text-body tabular-nums text-(--color-fg)">{d.latencyMs === null ? 'timeout' : `${d.latencyMs} ms`}</span>
                     <ChevronRight aria-hidden className="size-4 text-(--color-muted)" />
                   </a>
