@@ -215,6 +215,31 @@ describe('server mandiri', () => {
     expect((await list('state=open,ack')).some((x) => x.device === id)).toBe(false)
   })
 
+  it('audit: login gagal tanpa sandi, aksi tercatat, hanya admin yang boleh baca', async () => {
+    expect(await login('ed', 'RahasiaSalah-xyz')).toBeUndefined()
+    expect(await login('RahasiaSalah xyz!', 'apa saja')).toBeUndefined() // bukan bentuk username: tidak disimpan apa adanya
+    type E = { seq: number; user: string | null; action: string; target: string | null; detail: string | null }
+    const get = (sid: string, q = '') => fetch(`${BASE}/api/audit${q}`, { headers: cookieOf(sid) })
+    expect((await get(viewer)).status).toBe(403)
+    expect((await get(editor)).status).toBe(403)
+    expect((await get(viewer, '/users')).status).toBe(403)
+    expect((await get(admin, '?limit=0')).status).toBe(400)
+    expect((await get(admin, '?before=x')).status).toBe(400)
+    const log = await (await get(admin, '?limit=500')).json() as E[]
+    expect(JSON.stringify(log)).not.toContain('RahasiaSalah')
+    expect(log).toContainEqual(expect.objectContaining({ user: 'ed', action: 'login.gagal' }))
+    expect(log).toContainEqual(expect.objectContaining({ user: '(tidak valid)', action: 'login.gagal' }))
+    expect(log).toContainEqual(expect.objectContaining({ user: 'admin', action: 'pengguna.tambah', target: 'vi', detail: 'viewer' }))
+    expect(log).toContainEqual(expect.objectContaining({ user: 'ed', action: 'alarm.ack' }))
+    expect(log).toContainEqual(expect.objectContaining({ user: 'ed', action: 'logout' }))
+    expect(log.some((e) => e.action === 'peta.edit' && /perubahan/.test(e.detail ?? ''))).toBe(true)
+    const page = await (await get(admin, `?limit=2&before=${log[0].seq}`)).json() as E[]
+    expect(page.map((e) => e.seq)).toEqual(log.slice(1, 3).map((e) => e.seq))
+    const u = await (await get(admin, '/users')).json() as { users: { username: string; last: number | null }[]; failed: number }
+    expect(u.users.map((x) => x.username).sort()).toEqual(['admin', 'ed', 'vi'])
+    expect(u.failed).toBeGreaterThanOrEqual(2)
+  })
+
   it('login gagal berulang dibatasi', async () => {
     const codes = await Promise.all(Array.from({ length: 11 }, () => fetch(`${BASE}/login`, { method: 'POST', headers: { ...H, 'content-type': 'application/x-www-form-urlencoded' }, body: 'user=vi&pass=salah', redirect: 'manual' }).then((r) => r.status)))
     expect(codes.filter((c) => c === 401).length).toBe(10)

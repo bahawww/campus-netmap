@@ -1,5 +1,6 @@
 import type { ServerPlugin } from './host.ts'
 import { can, reqUser } from './auth.ts'
+import { audit } from './audit.ts'
 import { db } from './db.ts'
 import { body, json, onStatus, type Alarm } from './alarms.ts'
 import { readTopo } from './metrics/index.ts'
@@ -72,8 +73,10 @@ export function maintenance(): ServerPlugin {
         const user = reqUser(req)
         if (!can(user, 'editor')) return json(res, 403, { error: 'Hanya editor' })
         if (m) {
-          const r = db.prepare('DELETE FROM maintenance WHERE id = ?').run(Number(m[1]))
-          return r.changes ? json(res, 200, { ok: true }) : json(res, 404, { error: 'tidak ada' })
+          const r = db.prepare('DELETE FROM maintenance WHERE id = ? RETURNING title').get(Number(m[1])) as { title: string } | undefined
+          if (!r) return json(res, 404, { error: 'tidak ada' })
+          audit(user, 'maintenance.hapus', `#${m[1]} ${r.title}`)
+          return json(res, 200, { ok: true })
         }
         const b = await body(req)
         if (!b) return json(res, 413, { error: 'terlalu besar' })
@@ -81,6 +84,7 @@ export function maintenance(): ServerPlugin {
         if (typeof w === 'string') return json(res, 400, { error: w })
         const r = db.prepare('INSERT INTO maintenance (title, start, "end", scope, target, created_by, created) VALUES (?, ?, ?, ?, ?, ?, ?)')
           .run(w.title, w.start, w.end, w.scope, w.target, user!.name, now)
+        audit(user, 'maintenance.buat', `#${r.lastInsertRowid} ${w.title}`, `${w.scope}${w.target ? ` ${w.target}` : ''}, ${new Date(w.start).toISOString()} – ${new Date(w.end).toISOString()}`)
         json(res, 200, db.prepare('SELECT * FROM maintenance WHERE id = ?').get(Number(r.lastInsertRowid)))
       })
     },
