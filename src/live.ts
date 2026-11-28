@@ -32,8 +32,17 @@ const sameStatus = (a: Record<string, LiveState>, b: Record<string, LiveState>) 
 
 const sameEvents = (a: StatusEvent[], b: StatusEvent[]) => a.length === b.length && (a.length === 0 || (a[a.length - 1].t === b[b.length - 1].t && a[0].t === b[0].t))
 
-// Sesi habis: API membalas 401 (bukan JSON). Kembali ke halaman masuk, jangan biarkan tampilan diam dengan data basi.
-export const authed = (r: Response) => { if (r.status === 401) location.assign('/login'); return r }
+// Sesi habis: API membalas 401 (bukan JSON). Kembali ke halaman masuk dengan returnTo relatif lokal, jangan biarkan tampilan diam dengan data basi.
+export const authed = (r: Response) => {
+  if (r.status === 401 && typeof location !== 'undefined') {
+    const cur = `${location.pathname}${location.search}`
+    const to = cur && cur !== '/' && !cur.startsWith('/login') && !cur.startsWith('/logout')
+      ? `/login?returnTo=${encodeURIComponent(cur)}`
+      : '/login'
+    location.assign(to)
+  }
+  return r
+}
 
 // Sumber metrik dummy (showcase): status peta diisi dari /api/metrics (src/metrics/client.ts), poll /api/status berhenti
 export const liveOverride = { on: false }
@@ -41,23 +50,23 @@ export const liveOverride = { on: false }
 export const LIVE_POLL_MS = 10_000
 let timer: ReturnType<typeof setInterval> | undefined
 let seq = 0, applied = 0 // nomor urut poll: respons lebih lama yang tiba belakangan tidak boleh menimpa yang lebih baru
+export async function refreshLive(force = false) {
+  if ((!force && document.hidden) || liveOverride.on) return
+  const mine = ++seq
+  try {
+    const r = authed(await fetch('/api/status'))
+    if (!r.ok) throw new Error(String(r.status))
+    const j = (await r.json()) as { devices: Record<string, LiveState>; events: StatusEvent[]; source?: Source; seen?: number; stale?: boolean }
+    if (mine < applied) return
+    applied = mine
+    const prev = useLive.getState()
+    useLive.setState({ devices: j.devices, stable: sameStatus(prev.stable, j.devices) ? prev.stable : j.devices, events: sameEvents(prev.events, j.events) ? prev.events : j.events, ok: prev.ok ? prev.ok : true, source: j.source ?? 'server', seen: j.seen || undefined, stale: !!j.stale, at: Date.now() })
+  } catch { if (mine > applied) useLive.setState({ ok: false }) }
+}
 export function startLive() {
   if (timer) return
-  const poll = async () => {
-    if (document.hidden || liveOverride.on) return
-    const mine = ++seq
-    try {
-      const r = authed(await fetch('/api/status'))
-      if (!r.ok) throw new Error(String(r.status))
-      const j = (await r.json()) as { devices: Record<string, LiveState>; events: StatusEvent[]; source?: Source; seen?: number; stale?: boolean }
-      if (mine < applied) return
-      applied = mine
-      const prev = useLive.getState()
-      useLive.setState({ devices: j.devices, stable: sameStatus(prev.stable, j.devices) ? prev.stable : j.devices, events: sameEvents(prev.events, j.events) ? prev.events : j.events, ok: prev.ok ? prev.ok : true, source: j.source ?? 'server', seen: j.seen || undefined, stale: !!j.stale, at: Date.now() })
-    } catch { if (mine > applied) useLive.setState({ ok: false }) }
-  }
-  poll()
-  timer = setInterval(poll, LIVE_POLL_MS)
+  void refreshLive()
+  timer = setInterval(() => void refreshLive(), LIVE_POLL_MS)
 }
 
 // Satu model status untuk semua tampilan: up | down | none (tidak dipantau: tanpa IP valid, belum ada hasil ping, atau ping dimatikan).

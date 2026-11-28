@@ -143,6 +143,7 @@
     --status-unknown-border: var(--fw-border);
   }
   html, body, #root { height: 100%; }
+  html, body { overflow-x: clip; }
   body { background-color: var(--fw-bg); color: var(--fw-fg); @apply font-sans antialiased; text-wrap: pretty; }
   :focus-visible { outline: 2px solid var(--fw-accent); outline-offset: 2px; }
   ::selection { background: var(--fw-surface-accent); color: var(--fw-fg); }

@@ -3,15 +3,49 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 
-// clientIp murni: db.ts ikut terimpor, jadi arahkan ke direktori sementara dulu
+// clientIp & safeReturnTo murni: db.ts ikut terimpor, jadi arahkan ke direktori sementara dulu
 let clientIp: typeof import('../server/auth.ts').clientIp
+let safeReturnTo: typeof import('../server/auth.ts').safeReturnTo
 beforeAll(async () => {
   process.env.NETMAP_DATA = mkdtempSync(join(tmpdir(), 'netmap-auth-'))
-  ;({ clientIp } = await import('../server/auth.ts'))
+  ;({ clientIp, safeReturnTo } = await import('../server/auth.ts'))
 })
 afterEach(() => { delete process.env.NETMAP_TRUST_PROXY })
 
 const req = (peer: string, xff?: string) => ({ headers: xff ? { 'x-forwarded-for': xff } : {}, socket: { remoteAddress: peer } }) as never
+
+describe('safeReturnTo', () => {
+  it('menerima path relatif lokal beserta query string', () => {
+    expect(safeReturnTo('/digital-twin?node=sw-1&view=topologi')).toBe('/digital-twin?node=sw-1&view=topologi')
+    expect(safeReturnTo('/laporan?hari=30')).toBe('/laporan?hari=30')
+    expect(safeReturnTo('/perangkat/sw-core')).toBe('/perangkat/sw-core')
+  })
+
+  it('menolak URL eksternal, protocol-relative, backslash, CRLF, dan loop login/logout', () => {
+    for (const bad of [
+      '',
+      null,
+      undefined,
+      'https://evil.example/x',
+      'http://evil.example',
+      '//evil.example/x',
+      '/.//evil.example',
+      '/..//evil.example',
+      '/a/../..//evil.example',
+      '/\\evil.example',
+      '/login',
+      '/login/',
+      '/login?returnTo=/alarm',
+      '/logout',
+      '/logout/',
+      '/alarm\r\nSet-Cookie: a=1',
+      '/alarm\tfoo',
+      'javascript:alert(1)',
+    ]) {
+      expect(safeReturnTo(bad)).toBe('/')
+    }
+  })
+})
 
 describe('clientIp', () => {
   it('peer privat/loopback: x-forwarded-for dipercaya', () => {

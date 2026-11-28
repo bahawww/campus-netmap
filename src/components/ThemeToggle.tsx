@@ -11,7 +11,7 @@ export default function ThemeToggle({ className, iconClass = 'size-4' }: { class
   const I = ICON[mode]
   return (
     <button type="button" className={className} onClick={cycle} title={`Tema: ${NAME[mode]} (klik untuk ganti)`} aria-label={`Tema: ${NAME[mode]}. Klik untuk ganti`}>
-      <I className={iconClass} />
+      <I aria-hidden="true" className={iconClass} />
     </button>
   )
 }

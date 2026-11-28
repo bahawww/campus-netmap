@@ -199,7 +199,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
   )
 
   return (
-    <aside className="flex min-h-0 flex-1 flex-col bg-white text-slate-800">
+    <aside aria-label="Panel perangkat dan eksplorasi" className="flex min-h-0 flex-1 flex-col bg-white text-slate-800">
       <h1 className="sr-only">Digital twin jaringan kampus</h1>
       <div className="flex-none border-b border-slate-200 px-3.5 pt-3 pb-2.5">
         <div className="flex items-center gap-1.5">

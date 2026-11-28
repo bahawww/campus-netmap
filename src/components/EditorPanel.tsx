@@ -21,7 +21,7 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
   const tabActive = !showInspector && !showData
 
   return (
-    <aside className="flex min-h-0 flex-1 flex-col bg-white text-slate-800">
+    <aside aria-label="Panel editor peta" className="flex min-h-0 flex-1 flex-col bg-white text-slate-800">
       <div className="flex-none border-b border-slate-200 px-3.5 pt-3 pb-2.5">
         <div className="mb-2.5 flex items-center gap-2">
           <span className="flex size-7 items-center justify-center rounded-lg bg-(--color-surface-2) text-(--color-fg)"><PencilRuler className="size-4" /></span>
