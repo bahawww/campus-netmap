@@ -1,10 +1,11 @@
 import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
-import { ChevronDown, ChevronUp, FlaskConical, PanelLeftOpen, PencilRuler } from 'lucide-react'
+import { ChevronDown, ChevronUp, FlaskConical, History, PanelLeftOpen, PencilRuler } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
 import { buildGraph, impactOf, useAnalysis } from '../analysis'
-import { effStatus, useLiveDevices } from '../live'
+import { effStatus, useLiveDevices, useReplay } from '../live'
 import { canEdit, follow, useFollow, useMe, usePeerList } from '../collab'
 import DevicePanel from '../components/DevicePanel'
+import ReplayBar from '../components/ReplayBar'
 import FloorSwitcher from '../components/FloorSwitcher'
 import MapView from '../components/MapView'
 import { useDataStore } from '../dataStore'
@@ -135,8 +136,21 @@ function SimSwitch() {
   const editing = useEditor((s) => s.editing)
   if (editing) return null
   return (
-    <button type="button" aria-pressed={sim} title="Klik perangkat atau kabel untuk menganggapnya mati; tidak mengubah data peta" className={cx(outlineBtn, 'h-7', sim && 'border-amber-500 bg-amber-50 text-amber-900 hover:bg-amber-100')} onClick={() => setSim(!sim)}>
+    <button type="button" aria-pressed={sim} title="Klik perangkat atau kabel untuk menganggapnya mati; tidak mengubah data peta" className={cx(outlineBtn, 'h-7', sim && 'border-amber-500 bg-amber-50 text-amber-900 hover:bg-amber-100')} onClick={() => { if (!sim) exitReplay(); setSim(!sim) }}>
       <FlaskConical aria-hidden className="size-4" />Simulasi
+    </button>
+  )
+}
+
+// Tombol mode "Putar ulang" di header: slider waktu status historis (components/ReplayBar). Disembunyikan saat mengedit.
+const exitReplay = () => useReplay.setState({ on: false, t: null, devices: {} })
+function ReplaySwitch() {
+  const on = useReplay((s) => s.on)
+  const editing = useEditor((s) => s.editing)
+  if (editing) return null
+  return (
+    <button type="button" aria-pressed={on} title="Lihat status perangkat pada waktu lampau" className={cx(outlineBtn, 'h-7', on && 'border-sky-600 bg-sky-50 text-sky-900 hover:bg-sky-100')} onClick={() => { if (on) exitReplay(); else { useAnalysis.getState().setSim(false); useReplay.setState({ on: true }) } }}>
+      <History aria-hidden className="size-4" />Putar ulang
     </button>
   )
 }
@@ -177,7 +191,7 @@ function cameraFrom(search: string) {
 
 export default function DigitalTwin() {
   return (
-    <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Digital twin' }]} actions={<><SimSwitch /><ViewSwitch /></>} mobileActions={<><SimSwitch /><ViewSwitch /></>} bleed>
+    <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Digital twin' }]} actions={<><ReplaySwitch /><SimSwitch /><ViewSwitch /></>} mobileActions={<><ReplaySwitch /><SimSwitch /><ViewSwitch /></>} bleed>
       <TwinBody />
     </Shell>
   )
@@ -209,6 +223,9 @@ function TwinBody() {
   const sim = useAnalysis((s) => s.sim)
   useEffect(() => { if (editing && useAnalysis.getState().sim) useAnalysis.getState().setSim(false) }, [editing])
   useEffect(() => () => { if (useAnalysis.getState().sim) useAnalysis.getState().setSim(false) }, [])
+  const replay = useReplay((s) => s.on)
+  useEffect(() => { if (editing) exitReplay() }, [editing])
+  useEffect(() => exitReplay, [])
   useEffect(() => {
     const id = requestAnimationFrame(refitMap)
     return () => cancelAnimationFrame(id)
@@ -409,6 +426,7 @@ function TwinBody() {
           </button>
         )}
         {sim && !editing && <SimPanel data={data} />}
+        {replay && !editing && <ReplayBar />}
         {followId !== null && followed && <div className="absolute bottom-18 left-1/2 z-6 flex -translate-x-1/2 items-center gap-2.5 on-ink rounded-full bg-ink/90 px-4 py-1.5 text-[13px] text-slate-100 shadow-lg backdrop-blur">👁 Menonton <b style={{ color: followed.user.color }}>{followed.user.name}</b> <button className="cursor-pointer rounded-full border border-slate-500 px-2.5 py-0.5 text-xs hover:bg-white/10" onClick={() => follow(null)}>Berhenti</button></div>}
         {editing && <Suspense fallback={null}><Toolbar /><Hud /></Suspense>}
         {buildingId && <FloorSwitcher floors={(data.buildings.find((b) => b.id === buildingId) ?? data.buildings[0]).floors} />}

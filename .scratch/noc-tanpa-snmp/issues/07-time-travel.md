@@ -1,6 +1,6 @@
 # 07 Time travel status peta
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: -
 
 ## Prompt
@@ -17,3 +17,24 @@ Klien:
 - Debounce request saat slider digeser.
 
 Tes: rekonstruksi (event sebelum/sesudah t, perangkat tanpa event), validasi t.
+
+## Comments
+Ringkasan:
+- Server `server/timetravel.ts` (plugin `timeTravel()`, didaftarkan sebelum `monitor()` di `server/plugins.ts` karena prefiks `/api/status`):
+  - `GET /api/status/at?t=<ms>`: status semua perangkat peta pada t, event terakhir <= t per id (urut `t DESC, seq DESC`), tanpa event = `unknown`.
+    400 bila t bukan bilangan bulat ms, di masa depan, lebih tua dari event tertua, atau belum ada riwayat; respons 400 menyertakan `{ oldest, newest }`.
+  - `GET /api/status/range`: `{ oldest, newest, now, marks }` (`marks` = maks 2000 event terbaru `{t, status}` untuk penanda slider).
+- Retensi `status_events` (`server/monitor.ts`, hanya housekeeping): 5000 event (bisa < 7 hari) diganti pemangkasan umur 30 hari (`KEEP_HOURS`)
+  + pengaman jumlah `MAX_EVENTS = 500_000`. Tanpa migrasi dan tanpa indeks `status_events(t)` (scan penuh masih murah di skala ini; tambahkan indeks lewat migrasi bila tabel besar).
+- Klien: tombol "Putar ulang" di header Digital twin + `src/components/ReplayBar.tsx` (slider waktu dengan penanda event merah/hijau, play 1x/10x/60x,
+  label "Menampilkan <tanggal jam>", "Kembali ke live", request di-debounce 250 ms, respons lama dibuang). Status historis disimpan di `useReplay`
+  (`src/live.ts`); `useLiveDevices`/`useLiveFull` mengembalikannya selama mode aktif, jadi poll live tidak menimpa tampilan. Mode keluar saat edit,
+  saat Simulasi diaktifkan (dan sebaliknya), dan saat meninggalkan halaman.
+
+File: server/timetravel.ts (baru), server/plugins.ts, server/monitor.ts, src/live.ts, src/components/ReplayBar.tsx (baru), src/pages/DigitalTwin.tsx, tests/timetravel.test.ts (baru).
+
+Verifikasi: `npm run typecheck && npm run lint && npm test` lulus (147 tes, tanpa warning lint baru). Browser (dev server, data uji 26 perangkat, event seed):
+API 400 untuk t masa depan / terlalu tua / bukan angka; mode putar ulang di t-3 jam menampilkan 10 DOWN, di "sekarang" 1 DOWN, warna gedung ikut;
+"Kembali ke live" menutup bar.
+
+Belum dicek: tampilan ponsel (bar di atas bottom sheet), Topologi saat putar ulang, performa dengan ratusan ribu event.

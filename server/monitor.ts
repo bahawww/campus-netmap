@@ -23,7 +23,7 @@ const INTERVAL = 15_000
 const PROBE_STALE = 3 * INTERVAL + 15_000
 const LNMS_INTERVAL = Math.max(1, Number(process.env.NETMAP_LIBRENMS_INTERVAL) || 60) * 1000 // detik; LibreNMS sendiri polling tiap 5 menit
 const LNMS_STALE = 3.5 * LNMS_INTERVAL
-const MAX_EVENTS = 5000
+const MAX_EVENTS = 500_000 // pengaman jumlah; retensi utama status_events berbasis umur (KEEP_HOURS) untuk putar ulang peta
 const KEEP_HOURS = 30 * 24
 const IP_OK = /^[0-9A-Za-z][0-9A-Za-z.:-]{0,100}$/ // bukan opsi (tidak diawali "-"), tanpa spasi/shell; execFile tanpa shell
 
@@ -194,6 +194,7 @@ export function monitor(): ServerPlugin {
       const housekeeping = () => {
         const cut = Math.floor(Date.now() / 3_600_000) - KEEP_HOURS
         db.prepare('DELETE FROM rtt_hourly WHERE hour < ?').run(cut)
+        db.prepare('DELETE FROM status_events WHERE t < ?').run(cut * 3_600_000)
         db.prepare('DELETE FROM status_events WHERE seq <= (SELECT MAX(seq) FROM status_events) - ?').run(MAX_EVENTS)
       }
       const timer = setInterval(() => tick().catch((e) => log(String(e))), mode === 'librenms' ? LNMS_INTERVAL : INTERVAL)
