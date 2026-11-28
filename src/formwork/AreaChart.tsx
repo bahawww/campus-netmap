@@ -369,9 +369,9 @@ export function AreaChart({
               onKeyDown={(e) => onPointKeyDown(e, i)}
             >
               <rect
-                x={Math.max(padL, x(i) - slotW / 2)}
+                x={i === 0 ? padL : x(i) - slotW / 2}
                 y={padT}
-                width={slotW}
+                width={labels.length > 1 && (i === 0 || i === labels.length - 1) ? slotW / 2 : slotW}
                 height={ch + padB}
                 fill="transparent"
               />
@@ -399,7 +399,10 @@ export function AreaChart({
 
       <figcaption
         aria-live="polite"
-        className={cx('min-h-4 text-caption text-(--color-muted) tabular-nums', activeIndex === null && !compactLabels && 'sr-only')}
+        className={cx(
+          'min-h-4 text-caption text-(--color-muted) tabular-nums transition-opacity duration-(--motion-dur-fast) motion-reduce:transition-none',
+          activeIndex === null && !compactLabels && 'opacity-0',
+        )}
       >
         {activeIndex !== null
           ? formatReadout(activeIndex)
