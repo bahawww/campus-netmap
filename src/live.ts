@@ -12,7 +12,7 @@ const saved = (() => { try { return localStorage.getItem('netmap-live') !== '0' 
 // seen = terakhir sumber itu berhasil memberi data; stale = sumber diam terlalu lama (status tidak diketahui).
 export type Source = 'librenms' | 'probe' | 'server'
 export const SOURCE_NAME: Record<Source, string> = { librenms: 'LibreNMS', probe: 'probe kampus', server: 'ping server' }
-export const useLive = create<{ devices: Record<string, LiveState>; stable: Record<string, LiveState>; events: StatusEvent[]; ok: boolean; enabled: boolean; source: Source; seen?: number; stale: boolean; setEnabled: (on: boolean) => void }>((set) => ({
+export const useLive = create<{ devices: Record<string, LiveState>; stable: Record<string, LiveState>; events: StatusEvent[]; ok: boolean; enabled: boolean; source: Source; seen?: number; stale: boolean; at?: number; setEnabled: (on: boolean) => void }>((set) => ({
   devices: {}, stable: {}, events: [], ok: false, enabled: saved, source: 'server', stale: false,
   setEnabled: (enabled) => { set({ enabled }); try { localStorage.setItem('netmap-live', enabled ? '1' : '0') } catch { /* abaikan */ } },
 }))
@@ -34,6 +34,7 @@ export const authed = (r: Response) => { if (r.status === 401) location.assign('
 // Sumber metrik dummy (showcase): status peta diisi dari /api/metrics (src/metrics/client.ts), poll /api/status berhenti
 export const liveOverride = { on: false }
 
+export const LIVE_POLL_MS = 10_000
 let timer: ReturnType<typeof setInterval> | undefined
 let seq = 0, applied = 0 // nomor urut poll: respons lebih lama yang tiba belakangan tidak boleh menimpa yang lebih baru
 export function startLive() {
@@ -48,11 +49,11 @@ export function startLive() {
       if (mine < applied) return
       applied = mine
       const prev = useLive.getState()
-      useLive.setState({ devices: j.devices, stable: sameStatus(prev.stable, j.devices) ? prev.stable : j.devices, events: sameEvents(prev.events, j.events) ? prev.events : j.events, ok: prev.ok ? prev.ok : true, source: j.source ?? 'server', seen: j.seen || undefined, stale: !!j.stale })
+      useLive.setState({ devices: j.devices, stable: sameStatus(prev.stable, j.devices) ? prev.stable : j.devices, events: sameEvents(prev.events, j.events) ? prev.events : j.events, ok: prev.ok ? prev.ok : true, source: j.source ?? 'server', seen: j.seen || undefined, stale: !!j.stale, at: Date.now() })
     } catch { if (mine > applied) useLive.setState({ ok: false }) }
   }
   poll()
-  timer = setInterval(poll, 10_000)
+  timer = setInterval(poll, LIVE_POLL_MS)
 }
 
 // Satu model status untuk semua tampilan: up | down | none (tidak dipantau: tanpa IP valid, belum ada hasil ping, atau ping dimatikan).
