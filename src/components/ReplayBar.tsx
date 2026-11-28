@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Pause, Play } from 'lucide-react'
 import { authed, useReplay, type LiveState } from '../live'
 import { Segmented } from '../formwork/ui'
-import { outlineBtn } from '../formwork/styles'
+import { Button, IconButton } from './ui/Button'
 import { cx } from '../ui'
 
 // Putar ulang status peta dari /api/status/at (status_events di server). Status historis ditaruh di useReplay (src/live.ts)
@@ -64,25 +64,30 @@ export default function ReplayBar() {
   const shown = useReplay((s) => s.t)
 
   return (
-    <div role="region" aria-label="Putar ulang status" className="absolute bottom-18 left-1/2 z-6 flex w-[min(720px,calc(100%-24px))] -translate-x-1/2 flex-col gap-1.5 rounded-ctl border-2 border-sky-600 bg-sky-50 px-3 py-2 text-caption text-sky-950 shadow-lg">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <b className="tracking-wide">PUTAR ULANG</b>
-        <span aria-live="polite" className="tabular-nums">{shown !== null ? <>Menampilkan <b>{fmt(shown)}</b></> : range && !range.oldest ? 'Belum ada riwayat status.' : 'Memuat riwayat…'}</span>
-        <span className="ml-auto flex items-center gap-1.5">
-          <button type="button" className={cx(outlineBtn, 'h-6 px-2')} disabled={!range?.oldest} aria-label={active ? 'Jeda' : 'Putar'} onClick={() => { if (t >= max) { setT(min); setPlaying(true) } else setPlaying(!active) }}>
-            {active ? <Pause aria-hidden className="size-3.5" /> : <Play aria-hidden className="size-3.5" />}
-          </button>
+    <div role="region" aria-label="Putar ulang status" className="pointer-events-auto flex w-[min(720px,100%)] flex-col gap-1.5 rounded-card border border-(--color-accent)/40 bg-(--color-surface-accent) px-3 py-2 text-caption text-(--color-fg) shadow-float">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <span className="font-title text-(--color-accent)">Putar ulang</span>
+        <span aria-live="polite" className="tabular-nums">{shown !== null ? <>Menampilkan <strong className="font-title">{fmt(shown)}</strong></> : range && !range.oldest ? 'Belum ada riwayat status.' : 'Memuat riwayat…'}</span>
+        <span className="ml-auto flex flex-wrap items-center gap-1.5">
+          <IconButton
+            variant="secondary"
+            size="sm"
+            disabled={!range?.oldest}
+            label={active ? 'Jeda' : 'Putar'}
+            icon={active ? <Pause aria-hidden="true" className="size-3.5" /> : <Play aria-hidden="true" className="size-3.5" />}
+            onClick={() => { if (t >= max) { setT(min); setPlaying(true) } else setPlaying(!active) }}
+          />
           <Segmented label="Kecepatan" size="sm" value={speed} onChange={setSpeed} options={[{ value: '1', label: '1x' }, { value: '10', label: '10x' }, { value: '60', label: '60x' }]} />
-          <button type="button" className={cx(outlineBtn, 'h-6 px-2')} onClick={exit}>Kembali ke live</button>
+          <Button variant="secondary" size="sm" onClick={exit}>Kembali ke live</Button>
         </span>
       </div>
       {range?.oldest ? (
         <div className="relative pb-2">
-          <input type="range" aria-label="Waktu" aria-valuetext={fmt(t)} className="w-full accent-sky-700" min={min} max={max} step={1000} value={t} onChange={(e) => { setPlaying(false); setT(Number(e.target.value)) }} />
-          <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-1.5">
-            {range.marks.map((m, i) => <span key={i} className={cx('absolute h-full w-px', m.status === 'down' ? 'bg-red-600' : 'bg-emerald-600')} style={{ left: `${((m.t - min) / span) * 100}%` }} />)}
+          <input type="range" aria-label="Waktu" aria-valuetext={fmt(t)} className="w-full cursor-pointer accent-(--color-accent)" min={min} max={max} step={1000} value={t} onChange={(e) => { setPlaying(false); setT(Number(e.target.value)) }} />
+          <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-1.5">
+            {range.marks.map((m, i) => <span key={i} className={cx('absolute h-full w-px', m.status === 'down' ? 'bg-(--color-error-fill)' : 'bg-(--color-success-fill)')} style={{ left: `${((m.t - min) / span) * 100}%` }} />)}
           </div>
-          <div className="flex justify-between text-micro text-sky-900/70 tabular-nums"><span>{fmt(min)}</span><span>{fmt(max)}</span></div>
+          <div className="flex justify-between text-micro text-(--color-muted) tabular-nums"><span>{fmt(min)}</span><span>{fmt(max)}</span></div>
         </div>
       ) : null}
       {error && <span role="alert" className="text-(--color-error)">{error}</span>}

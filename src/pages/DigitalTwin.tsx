@@ -12,8 +12,8 @@ import { useDataStore } from '../dataStore'
 import { useEditor } from '../editorStore'
 import { useMapStore } from '../store'
 import { rectAround } from '../geo'
-import { btn, cx } from '../ui'
-import { Button } from '../components/ui/Button'
+import { cx } from '../ui'
+import { Button, IconButton } from '../components/ui/Button'
 import { ConnectionStatus } from '../components/ui/ConnectionStatus'
 import { ErrorState } from '../components/ui/ErrorState'
 import { PanelSkeleton } from '../components/ui/Skeleton'
@@ -323,7 +323,7 @@ function MapActionsMenu() {
   )
 }
 
-// Hasil simulasi: sorotan dampak + panel kecil. State hanya di useAnalysis (lokal), bukan dokumen Yjs.
+// Hasil simulasi: sorotan dampak + panel kecil di dock status bawah. State hanya di useAnalysis (lokal), bukan dokumen Yjs.
 function SimPanel({ data }: { data: Data }) {
   const { simDevices, simLinks, resetSim, setSim, setHl } = useAnalysis(useShallow((s) => ({ simDevices: s.simDevices, simLinks: s.simLinks, resetSim: s.resetSim, setSim: s.setSim, setHl: s.set })))
   const g = useMemo(() => buildGraph(data.devices, data.links), [data.devices, data.links])
@@ -335,12 +335,12 @@ function SimPanel({ data }: { data: Data }) {
     return new Set([...simDevices, ...imp.affected].map((id) => b.get(id))).size
   }, [imp, simDevices, data.devices])
   return (
-    <div role="status" className="absolute bottom-18 left-1/2 z-6 flex max-w-[calc(100%-24px)] -translate-x-1/2 flex-wrap items-center gap-x-3 gap-y-1 rounded-ctl border border-(--color-warning) bg-(--color-surface-warning) px-3 py-1.5 text-caption text-(--color-fg) shadow-float">
+    <div role="status" className="pointer-events-auto flex max-w-full flex-wrap items-center gap-x-3 gap-y-1.5 rounded-card border border-(--color-warning)/45 bg-(--color-surface-warning) px-3 py-2 text-caption text-(--color-fg) shadow-float">
       <span className="font-title text-(--color-warning)">Mode simulasi</span>
       {imp ? (
         <span className="tabular-nums">{simDevices.length} mati, {simLinks.length} kabel putus, <span className="font-title">{imp.affected.length}</span> perangkat terdampak, {buildings} gedung, {imp.lostLinks.length} kabel hilang</span>
       ) : <span>Klik perangkat atau kabel untuk menganggapnya mati. Bukan insiden nyata.</span>}
-      <span className="flex gap-1.5">
+      <span className="ml-auto flex gap-1.5">
         <Button size="sm" variant="secondary" disabled={!imp} onClick={resetSim}>Reset</Button>
         <Button size="sm" variant="secondary" onClick={() => setSim(false)}>Keluar</Button>
       </span>
@@ -480,10 +480,33 @@ function TwinBody() {
     }
   }, [ready, search, navSeq])
 
-  if (!data && error) return <div className="flex h-full items-center justify-center p-4"><ErrorState className="w-full max-w-md" title="Gagal memuat data peta" description={error} retryLabel="Coba lagi" onRetry={() => void load()} /></div>
-  if (!data) return <div className="flex h-full"><div className="w-80 border-r border-slate-200 bg-white max-[700px]:hidden"><PanelSkeleton /></div><div className="flex-1 bg-slate-50" /></div>
+  if (!data && error) {
+    return (
+      <div className="flex h-full items-center justify-center p-4">
+        <h1 className="sr-only">Digital twin jaringan kampus</h1>
+        <ErrorState className="w-full max-w-md" title="Gagal memuat data peta" description={error} retryLabel="Coba lagi" onRetry={() => void load()} />
+      </div>
+    )
+  }
+  if (!data) {
+    return (
+      <div className="flex h-full">
+        <h1 className="sr-only">Digital twin jaringan kampus</h1>
+        <div className="w-80 border-r border-(--color-border) bg-(--color-bg) max-[700px]:hidden"><PanelSkeleton /></div>
+        <div className="flex-1 bg-(--color-surface)" />
+      </div>
+    )
+  }
   // Semua gedung terhapus (mis. dua orang menghapus bersamaan): beri satu gedung kosong supaya peta tetap bisa dipakai
-  if (!data.buildings.length) return <p className="flex items-center gap-2 p-4 text-sm text-slate-600">Belum ada gedung. <button className={btn('primary')} onClick={() => useDataStore.getState().addBuilding('Gedung 1', rectAround([110.43417, -7.05281], 40, 30))}>Buat gedung</button></p>
+  if (!data.buildings.length) {
+    return (
+      <div className="flex items-center gap-2 p-4 text-body text-(--color-muted)">
+        <h1 className="sr-only">Digital twin jaringan kampus</h1>
+        <span>Belum ada gedung.</span>
+        <Button variant="primary" onClick={() => useDataStore.getState().addBuilding('Gedung 1', rectAround([110.43417, -7.05281], 40, 30))}>Buat gedung</Button>
+      </div>
+    )
+  }
 
   const enterEdit = () => {
     if (!buildingId) useMapStore.getState().setBuilding(data.buildings[0].id)
@@ -534,103 +557,133 @@ function TwinBody() {
 
   // Desktop: panel melayang di atas peta (bagian dari halaman, bukan sidebar kedua). Ponsel: bottom sheet di bawah peta.
   const sideEl = (
-      <Fragment key="side">
-          <div
-            className={cx('relative z-6 flex flex-none flex-col bg-white max-[700px]:h-(--sheet-h) max-[700px]:w-full max-[700px]:max-w-full max-[700px]:min-w-0 max-[700px]:overflow-hidden max-[700px]:border-t max-[700px]:border-slate-200 min-[701px]:absolute min-[701px]:inset-y-3 min-[701px]:left-3 min-[701px]:w-(--side-w) min-[701px]:rounded-card min-[701px]:border min-[701px]:border-(--color-border) min-[701px]:shadow-lg', side.hidden && 'min-[701px]:hidden')}
-            style={{ '--side-w': `${side.width}px`, '--sheet-h': side.sheetHeightCss } as React.CSSProperties}
-          >
-            <div
-              className={cx('hidden touch-none flex-col bg-white px-3.5 select-none max-[700px]:flex', side.sheet === 'peek' ? 'h-14 justify-center gap-1' : 'h-7 items-center justify-center border-b border-slate-100')}
-              onPointerDown={side.startSheetDrag}
+    <Fragment key="side">
+      <div
+        className={cx('relative z-6 flex flex-none flex-col bg-(--color-bg) max-[700px]:h-(--sheet-h) max-[700px]:w-full max-[700px]:max-w-full max-[700px]:min-w-0 max-[700px]:overflow-hidden max-[700px]:border-t max-[700px]:border-(--color-border) min-[701px]:absolute min-[701px]:inset-y-3 min-[701px]:left-3 min-[701px]:w-(--side-w) min-[701px]:rounded-card min-[701px]:border min-[701px]:border-(--color-border) min-[701px]:shadow-float', side.hidden && 'min-[701px]:hidden')}
+        style={{ '--side-w': `${side.width}px`, '--sheet-h': side.sheetHeightCss } as React.CSSProperties}
+      >
+        <div
+          className={cx('hidden touch-none flex-col bg-(--color-bg) px-3.5 select-none max-[700px]:flex', side.sheet === 'peek' ? 'h-14 justify-center gap-1' : 'h-7 items-center justify-center border-b border-(--color-border)')}
+          onPointerDown={side.startSheetDrag}
+        >
+          <span className="mx-auto h-1 w-10 rounded-full bg-(--color-border-strong)" />
+          {side.sheet === 'peek' && (
+            <div className="flex w-full items-center gap-2 text-caption">
+              <span className="min-w-0 flex-1 truncate font-title text-(--color-fg)">{peekLabel}</span>
+              {downCount > 0 && <span className="shrink-0 rounded-full bg-(--color-error-fill) px-1.5 py-0.5 text-micro font-figure text-(--color-on-fill) tabular-nums">{downCount} Mati</span>}
+              {!editing && canEdit(role) && (
+                <IconButton
+                  label="Edit peta"
+                  variant="secondary"
+                  size="sm"
+                  icon={<PencilRuler aria-hidden="true" className="size-3.5" />}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onPointerEnter={() => void loadEditor()}
+                  onClick={enterEdit}
+                />
+              )}
+              <IconButton
+                label="Perluas panel"
+                variant="ghost"
+                size="sm"
+                icon={<ChevronUp aria-hidden="true" className="size-4" />}
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={side.cycleSheet}
+              />
+            </div>
+          )}
+          {side.sheet !== 'peek' && (
+            <button
+              type="button"
+              className="sr-only focus:not-sr-only focus:flex focus:size-6 focus:items-center focus:justify-center focus:rounded-ctl focus:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-(--color-accent)"
+              aria-label="Ubah tinggi panel"
+              onClick={side.cycleSheet}
             >
-              <span className="mx-auto h-1 w-10 rounded-full bg-slate-300" />
-              {side.sheet === 'peek' && (
-                <div className="flex w-full items-center gap-2 text-xs">
-                  <span className="min-w-0 flex-1 truncate font-semibold text-slate-800">{peekLabel}</span>
-                  {downCount > 0 && <span className="shrink-0 rounded-full bg-(--color-error-fill) px-1.5 py-0.5 text-[11px] font-bold text-(--color-on-fill) tabular-nums">{downCount} DOWN</span>}
-                  {!editing && canEdit(role) && (
-                    <button
-                      type="button"
-                      className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
-                      title="Edit peta"
-                      aria-label="Edit peta"
-                      onPointerDown={(e) => e.stopPropagation()}
-                      onPointerEnter={() => void loadEditor()}
-                      onClick={enterEdit}
-                    >
-                      <PencilRuler className="size-3.5" />
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100"
-                    title="Perluas panel"
-                    aria-label="Perluas panel"
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onClick={side.cycleSheet}
-                  >
-                    <ChevronUp className="size-4" />
-                  </button>
-                </div>
-              )}
-              {side.sheet !== 'peek' && (
-                <button
-                  type="button"
-                  className="sr-only focus:not-sr-only focus:flex focus:size-6 focus:items-center focus:justify-center focus:rounded-md focus:bg-slate-100 focus-visible:outline-2 focus-visible:outline-primary-500"
-                  aria-label="Ubah tinggi panel"
-                  onClick={side.cycleSheet}
-                >
-                  {side.sheet === 'full' ? <ChevronDown className="size-4" /> : <ChevronUp className="size-4" />}
-                </button>
-              )}
-            </div>
-            <div className={cx('flex min-h-0 flex-1 flex-col min-[701px]:overflow-hidden min-[701px]:rounded-card', side.sheet === 'peek' && 'max-[700px]:hidden')}>
-              {editing
-                ? <Suspense fallback={<PanelSkeleton label="Memuat editor…" />}><EditorPanel onCollapse={() => side.setHidden(true)} /></Suspense>
-                : <DevicePanel buildings={data.buildings} devices={data.devices} data={data} onCollapse={() => side.setHidden(true)} onEnterEdit={enterEdit} onEditDevice={enterEditDevice} onPreloadEditor={() => void loadEditor()} />}
-            </div>
-            <div
-              role="separator"
-              aria-orientation="vertical"
-              aria-label="Ubah lebar sidebar"
-              aria-valuenow={side.width}
-              aria-valuemin={SIDE_MIN}
-              aria-valuemax={sideMax()}
-              tabIndex={0}
-              className="absolute inset-y-0 -right-1 z-5 w-2 cursor-col-resize touch-none transition-colors hover:bg-primary-500/30 focus-visible:bg-primary-500/40 focus-visible:outline-2 focus-visible:outline-primary-500 active:bg-primary-500/40 max-[700px]:hidden"
-              title="Seret atau tekan panah kiri/kanan: ubah lebar. Klik dua kali: lebar awal"
-              onPointerDown={side.startDrag}
-              onDoubleClick={side.reset}
-              onKeyDown={(e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); side.resizeBy(e.key === 'ArrowLeft' ? -16 : 16) } }}
-            />
-          </div>
-        </Fragment>
-  )
-  // Kamera dan diagram topologi memberi ruang untuk panel melayang, jadi pusat peta = pusat area yang terlihat
-  const padLeft = !mobile && !side.hidden ? side.width + 12 : 0
-  const mainEl = (
-      <div key="main" className="relative min-h-0 min-w-0 flex-1 overflow-hidden" style={{ viewTransitionName: 'netmap-map' }}>
-        <ConnectionStatus />
-        <MapView {...data} padLeft={padLeft} detailCta={detailCta} onOpenDetail={openDetailFromMap} initialCamera={camera} onDeviceDetail={(id) => navigate(devicePath(id))} />
-        {view === 'topologi' && !editing && <div className="absolute inset-y-0 right-0 z-5" style={{ left: padLeft }}><Suspense fallback={<div className="absolute inset-0 bg-(--color-bg) p-6 pt-16"><PanelSkeleton label="Memuat diagram topologi…" /></div>}><Topology data={data} /></Suspense></div>}
-        {side.hidden && !mobile && (
-          <button type="button" className="absolute top-3 left-3 z-6 inline-flex h-9 cursor-pointer items-center gap-2 rounded-ctl border border-(--color-border) bg-(--color-bg) px-3 text-body text-(--color-fg) shadow-float hover:bg-(--color-surface)" title="Tampilkan panel (Ctrl+\\)" onClick={() => side.setHidden(false)}>
-            <PanelLeftOpen aria-hidden="true" className="size-4" />{editing ? 'Panel editor' : 'Panel'}
-            {downCount > 0 && <span className="rounded-chip bg-(--color-error-fill) px-1.5 text-micro font-figure text-(--color-on-fill) tabular-nums">{downCount} DOWN</span>}
-          </button>
-        )}
-        {sim && !editing && <SimPanel data={data} />}
-        {replay && !editing && <ReplayBar />}
-        {followId !== null && followed && (
-          <div className="on-ink absolute bottom-18 left-1/2 z-6 flex max-w-[calc(100%-24px)] -translate-x-1/2 items-center gap-2.5 rounded-ctl border border-(--color-border) bg-(--color-ink) px-3.5 py-1.5 text-body text-(--color-on-ink) shadow-float">
-            <Eye aria-hidden="true" className="size-3.5 shrink-0" />
-            <span className="truncate">Menonton <span className="font-title" style={{ color: followed.user.color }}>{followed.user.name}</span></span>
-            <button type="button" className="cursor-pointer rounded-chip border border-(--color-border-strong) px-2.5 py-0.5 text-caption text-(--color-on-ink) hover:bg-(--color-surface)/15" onClick={() => follow(null)}>Berhenti</button>
-          </div>
-        )}
-        {editing && <Suspense fallback={null}><Toolbar /><Hud /></Suspense>}
-        {buildingId && <FloorSwitcher floors={(data.buildings.find((b) => b.id === buildingId) ?? data.buildings[0]).floors} />}
+              {side.sheet === 'full' ? <ChevronDown aria-hidden="true" className="size-4" /> : <ChevronUp aria-hidden="true" className="size-4" />}
+            </button>
+          )}
+        </div>
+        <div className={cx('flex min-h-0 flex-1 flex-col min-[701px]:overflow-hidden min-[701px]:rounded-card', side.sheet === 'peek' && 'max-[700px]:hidden')}>
+          {editing
+            ? <Suspense fallback={<PanelSkeleton label="Memuat editor…" />}><EditorPanel onCollapse={() => side.setHidden(true)} /></Suspense>
+            : <DevicePanel buildings={data.buildings} devices={data.devices} data={data} onCollapse={() => side.setHidden(true)} onEnterEdit={enterEdit} onEditDevice={enterEditDevice} onPreloadEditor={() => void loadEditor()} />}
+        </div>
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Ubah lebar sidebar"
+          aria-valuenow={side.width}
+          aria-valuemin={SIDE_MIN}
+          aria-valuemax={sideMax()}
+          tabIndex={0}
+          className="absolute inset-y-0 -right-1 z-5 w-2 cursor-col-resize touch-none transition-colors hover:bg-(--color-accent)/30 focus-visible:bg-(--color-accent)/40 focus-visible:outline-2 focus-visible:outline-(--color-accent) active:bg-(--color-accent)/40 max-[700px]:hidden"
+          title="Seret atau tekan panah kiri/kanan: ubah lebar. Klik dua kali: lebar awal"
+          onPointerDown={side.startDrag}
+          onDoubleClick={side.reset}
+          onKeyDown={(e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); side.resizeBy(e.key === 'ArrowLeft' ? -16 : 16) } }}
+        />
       </div>
+    </Fragment>
+  )
+
+  // Kamera, overlay, dan diagram topologi memberi ruang untuk panel melayang, jadi pusat peta = pusat area yang terlihat
+  const padLeft = !mobile && !side.hidden ? side.width + 12 : 0
+  const showFollow = followId !== null && !!followed
+  const showBottomDock = showFollow || (sim && !editing) || (replay && !editing)
+
+  const mainEl = (
+    <div key="main" className="relative min-h-0 min-w-0 flex-1 overflow-hidden" style={{ viewTransitionName: 'netmap-map' }}>
+      <ConnectionStatus />
+      <MapView {...data} padLeft={padLeft} detailCta={detailCta} onOpenDetail={openDetailFromMap} initialCamera={camera} onDeviceDetail={(id) => navigate(devicePath(id))} />
+      {view === 'topologi' && !editing && (
+        <div className="absolute inset-y-0 right-0 z-5" style={{ left: padLeft }}>
+          <Suspense fallback={<div className="absolute inset-0 bg-(--color-bg) p-6 pt-16"><PanelSkeleton label="Memuat diagram topologi…" /></div>}>
+            <Topology data={data} />
+          </Suspense>
+        </div>
+      )}
+      {side.hidden && !mobile && (
+        <Button
+          variant="secondary"
+          size="md"
+          title="Tampilkan panel (Ctrl+\)"
+          icon={<PanelLeftOpen aria-hidden="true" className="size-4" />}
+          className="absolute top-3 left-3 z-6 shadow-float"
+          onClick={() => side.setHidden(false)}
+        >
+          <span>{editing ? 'Panel editor' : 'Panel'}</span>
+          {downCount > 0 && <span className="rounded-chip bg-(--color-error-fill) px-1.5 py-0.5 text-micro font-figure text-(--color-on-fill) tabular-nums">{downCount} Mati</span>}
+        </Button>
+      )}
+      {showBottomDock && (
+        <div
+          className="pointer-events-none absolute right-0 bottom-3 z-6 flex flex-col items-center gap-2 px-3"
+          style={{ left: padLeft }}
+        >
+          {showFollow && (
+            <div className="on-ink pointer-events-auto flex max-w-full flex-wrap items-center gap-2.5 rounded-card border border-(--color-border) bg-(--color-ink) px-3.5 py-1.5 text-body text-(--color-on-ink) shadow-float">
+              <Eye aria-hidden="true" className="size-3.5 shrink-0" />
+              <span className="inline-flex min-w-0 items-center gap-1.5 truncate">
+                <span>Menonton</span>
+                <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: followed.user.color }} />
+                <span className="truncate font-title text-(--color-on-ink)">{followed.user.name}</span>
+              </span>
+              <button
+                type="button"
+                className="inline-flex min-h-7 cursor-pointer items-center rounded-chip border border-(--color-on-ink)/35 px-2.5 py-0.5 text-caption font-title text-(--color-on-ink) transition-colors duration-(--motion-dur-fast) hover:bg-(--color-on-ink)/15 focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11"
+                onClick={() => follow(null)}
+              >
+                Berhenti
+              </button>
+            </div>
+          )}
+          {sim && !editing && <SimPanel data={data} />}
+          {replay && !editing && <ReplayBar />}
+        </div>
+      )}
+      {editing && <Suspense fallback={null}><Toolbar padLeft={padLeft} /><Hud padLeft={padLeft} /></Suspense>}
+      {buildingId && <FloorSwitcher floors={(data.buildings.find((b) => b.id === buildingId) ?? data.buildings[0]).floors} />}
+    </div>
   )
 
   return (
