@@ -57,7 +57,7 @@ export function StatStrip({ items, label }: { items: readonly Stat[]; label: str
       {items.map((s, i) => {
         const tone = s.tone ?? 'neutral'
         return (
-          <div key={s.id} className={cx('flex min-w-0 items-end justify-between gap-3 border-(--color-border) p-4', i % 2 === 0 && 'border-r', i < 2 && 'max-lg:border-b', i === 1 && 'lg:border-r', i === 3 && 'lg:border-r-0')}>
+          <div key={s.id} className={cx('flex min-w-0 items-start justify-between gap-3 border-(--color-border) p-4', i % 2 === 0 && 'border-r', i < 2 && 'max-lg:border-b', i === 1 && 'lg:border-r', i === 3 && 'lg:border-r-0')}>
             <div className="flex min-w-0 flex-col gap-1">
               <div className="truncate text-caption text-(--color-muted)">{s.label}</div>
               <div className="text-value font-figure text-(--color-fg) tabular-nums">{s.value}</div>
@@ -69,7 +69,7 @@ export function StatStrip({ items, label }: { items: readonly Stat[]; label: str
               )}
               {s.note && <div className="truncate text-caption text-(--color-subtle)">{s.note}</div>}
             </div>
-            {s.spark && <span className="max-sm:hidden"><Sparkline values={s.spark} label={`Tren ${s.label}`} /></span>}
+            {s.spark && <span className="self-end max-sm:hidden"><Sparkline values={s.spark} label={`Tren ${s.label}`} /></span>}
           </div>
         )
       })}

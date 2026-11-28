@@ -23,9 +23,9 @@ export default function Anomalies() {
     <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Anomali AI' }]}>
       <div className="mx-auto flex max-w-[1280px] flex-col gap-4">
         <StatStrip label="Ringkasan anomali" items={[
-          { id: 'act', label: 'Anomali aktif', value: String(active.length), tone: active.length ? 'negative' : 'positive', delta: active.length ? `${active.filter((a) => a.severity === 'critical').length} kritis` : 'aman', note: 'ambang skor 0.80' },
+          { id: 'act', label: 'Anomali aktif', value: String(active.length), note: active.length ? `${active.filter((a) => a.severity === 'critical').length} kritis, ambang 0.80` : 'tidak ada di atas ambang 0.80' },
           { id: 'week', label: 'Terdeteksi 7 hari', value: String(week), note: `${crit} kritis, ${week - crit} peringatan` },
-          { id: 'mttr', label: 'Rata-rata penanganan', value: h ? dur(h.mttrMin) : '-', tone: 'positive', delta: '-8 mnt', note: 'dari terdeteksi sampai ditutup' },
+          { id: 'mttr', label: 'Rata-rata penanganan', value: h ? dur(h.mttrMin) : '-', note: 'dari terdeteksi sampai ditutup' },
           { id: 'fp', label: 'Positif palsu', value: h ? `${h.falsePositivePct}%` : '-', note: 'ditandai admin sebagai bukan masalah' },
         ]} />
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
@@ -51,7 +51,7 @@ export default function Anomalies() {
             </ul>
           </Card>
           <Card className="lg:col-span-12" title="Riwayat anomali" subtitle="Semua deteksi 7 hari terakhir dan siapa yang menanganinya" meta={<span className="tabular-nums">{items.length} kejadian</span>}>
-            <div className="overflow-x-auto">
+            <div tabIndex={0} role="region" aria-label="Tabel riwayat anomali" className="overflow-x-auto">
               <table className="w-full min-w-[760px] border-collapse text-body">
                 <thead><tr className="border-b border-(--color-border)"><th scope="col" className={th}>Waktu</th><th scope="col" className={th}>Perangkat</th><th scope="col" className={th}>Jenis anomali</th><th scope="col" className={cx(th, 'text-right')}>Skor</th><th scope="col" className={th}>Status</th><th scope="col" className={th}>Penanganan</th><th scope="col" className={cx(th, 'text-right')}>Durasi</th></tr></thead>
                 <tbody>

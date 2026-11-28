@@ -40,7 +40,8 @@ export function AreaChart({ title, labels, series, height = 200, unit = '', mark
 
   return (
     <figure className="m-0">
-    <svg ref={ref} viewBox={`0 0 ${width} ${height}`} width="100%" height={height} role="img" aria-labelledby={tid} className="block overflow-visible text-micro">
+    {/* role="group" (bukan "img"): di dalamnya ada titik interaktif role="button" untuk inspeksi keyboard */}
+    <svg ref={ref} viewBox={`0 0 ${width} ${height}`} width="100%" height={height} role="group" aria-labelledby={tid} className="block overflow-visible text-micro">
       <title id={tid}>{`${title}: ${series.map((s) => `${s.name} ${fmt(s.values[at] ?? 0)}${unit} pada ${labels[at]}`).join(', ')}`}</title>
       <defs>
         <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">

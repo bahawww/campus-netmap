@@ -73,6 +73,12 @@ const AUTO_OVERVIEW_ZOOM = 17.2 // zoom out di bawah ini (oleh pengguna, bukan s
 const HOME = { center: [110.43417, -7.05281] as [number, number], zoom: 17 } // tampilan awal: kampus Polines
 const ids = (a: string[]): FilterSpecification => ['in', ['get', 'id'], ['literal', a]]
 
+const GESTURE_ID = {
+  'CooperativeGesturesHandler.WindowsHelpText': 'Tahan Ctrl sambil scroll untuk memperbesar peta',
+  'CooperativeGesturesHandler.MacHelpText': 'Tahan ⌘ sambil scroll untuk memperbesar peta',
+  'CooperativeGesturesHandler.MobileHelpText': 'Pakai dua jari untuk menggeser peta',
+}
+
 export default function MapView({
   buildings, rooms, devices, links, doors, detailCta = 'none', onOpenDetail, initialCamera, onDeviceDetail, preview, padLeft = 0,
 }: {
@@ -559,6 +565,9 @@ export default function MapView({
       maxZoom={22}
       interactiveLayerIds={editing ? (bmode && tool === 'select' ? ['bld-fill', 'bld-fill-near'] : ['devices-hit', 'devices', 'riser-dot', 'doors-hit', 'links-hit', 'rooms-fill', 'bld-fill', 'bld-fill-near']) : (sim ? ['devices', 'links-hit'] : ['devices', 'riser-dot', 'bld-fill', 'bld-fill-near'])}
       boxZoom={false}
+      // Pratinjau di dalam halaman yang di-scroll: roda/1 jari menggulir halaman, Ctrl+roda/2 jari menggeser peta
+      cooperativeGestures={preview}
+      locale={preview ? GESTURE_ID : undefined}
       dragRotate={!focusOn}
       onClick={onClick}
       onMouseDown={onMouseDown}

@@ -60,13 +60,12 @@ function PortSummary({ id, name }: { id: string; name: string }) {
   const data = useDataStore((s) => s.data)
   const p = data?.devices.features.find((x) => x.properties.id === id)?.properties
   const u = p && data ? portUsage(p, data.links) : undefined
+  // Satu <div> langsung membungkus <dt>/<dd> supaya struktur <dl> tetap valid menurut HTML & axe
   return (
-    <div className="flex flex-col gap-1.5 border-b border-(--color-border) py-2 last:border-b-0">
-      <div className="flex items-center justify-between gap-3 text-body">
-        <dt className="text-(--color-muted)">Port terpakai</dt>
-        <dd className={cx('tabular-nums', u?.over ? 'text-(--color-error)' : 'text-(--color-fg)')}>{u?.total ? `${u.used}/${u.total}, sisa ${u.free}${u.over ? ' (kabel melebihi port)' : ''}` : u?.used ? `${u.used} kabel, data port belum diisi` : '-'}</dd>
-      </div>
-      {u?.total ? <Meter value={u.pct!} tone={u.over ? 'error' : nearlyFull(u) ? 'warning' : 'neutral'} label={`Port terpakai ${name}`} /> : null}
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b border-(--color-border) py-2 text-body last:border-b-0">
+      <dt className="text-(--color-muted)">Port terpakai</dt>
+      <dd className={cx('tabular-nums', u?.over ? 'text-(--color-error)' : 'text-(--color-fg)')}>{u?.total ? `${u.used}/${u.total}, sisa ${u.free}${u.over ? ' (kabel melebihi port)' : ''}` : u?.used ? `${u.used} kabel, data port belum diisi` : '-'}</dd>
+      {u?.total ? <dd className="w-full"><Meter value={u.pct!} tone={u.over ? 'error' : nearlyFull(u) ? 'warning' : 'neutral'} label={`Port terpakai ${name}`} /></dd> : null}
     </div>
   )
 }
@@ -101,7 +100,7 @@ function Ports({ d, className }: { d: Detail; className?: string }) {
   const th = 'py-2 text-left text-caption font-body text-(--color-muted)'
   return (
     <Card className={className} title="Port dan interface" meta={<span className="tabular-nums">{d.ports.total} port, {d.ports.rows.length} ditampilkan</span>}>
-      <div className="overflow-x-auto">
+      <div tabIndex={0} role="region" aria-label="Tabel port dan interface" className="overflow-x-auto">
         <table className="w-full min-w-[520px] border-collapse text-body">
           <thead><tr className="border-b border-(--color-border)"><th scope="col" className={th}>Port</th><th scope="col" className={th}>VLAN</th><th scope="col" className={th}>Status</th><th scope="col" className={cx(th, 'text-right')}>Utilisasi</th><th scope="col" className={cx(th, 'text-right')}>Error</th></tr></thead>
           <tbody>

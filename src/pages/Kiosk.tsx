@@ -5,7 +5,7 @@ import { Maximize, Minimize } from 'lucide-react'
 import MapView from '../components/MapView'
 import { useDataStore } from '../dataStore'
 import { useEditor } from '../editorStore'
-import { LIVE_POLL_MS, effStatus, fmtAgo, liveOverride, useLive, useLiveDevices } from '../live'
+import { LIVE_POLL_MS, buildingHealth, countStatus, effStatus, fmtAgo, liveOverride, useLive, useLiveDevices } from '../live'
 import { POLL_MS } from '../metrics/client'
 import { useRoute } from '../router'
 import { useTheme } from '../theme'
@@ -41,12 +41,12 @@ function Buildings() {
     const devs = data.devices.features.map((f) => f.properties)
     return data.buildings.map((b) => {
       const ds = devs.filter((d) => d.building === b.id)
-      const st = ds.map((d) => effStatus(d, live))
-      const up = st.filter((s) => s === 'up').length, down = st.filter((s) => s === 'down').length
-      const tone: Tone = down && !up ? 'error' : down ? 'warning' : up ? 'success' : 'neutral'
-      const label = down && !up ? 'Mati' : down ? 'Sebagian down' : up ? 'Normal' : 'Tidak dipantau'
-      return { id: b.id, name: b.name, n: ds.length, up, down, tone, label }
-    }).filter((r) => r.n).sort((a, b) => b.down - a.down || a.name.localeCompare(b.name))
+      const c = countStatus(ds, live)
+      const h = buildingHealth(c)
+      const tone: Tone = h === 'down' ? 'error' : h === 'warning' ? 'warning' : h === 'online' ? 'success' : 'neutral'
+      const label = h === 'down' ? 'Mati' : h === 'warning' ? 'Sebagian down' : h === 'online' ? 'Normal' : 'Tidak dipantau'
+      return { id: b.id, name: b.name, c, tone, label }
+    }).filter((r) => r.c.total).sort((a, b) => b.c.down - a.c.down || a.name.localeCompare(b.name))
   }, [data, live])
   if (!rows.length) return <p className="text-3xl text-(--color-muted)">Belum ada perangkat.</p>
   return (
@@ -55,7 +55,7 @@ function Buildings() {
         <li key={r.id} className="flex flex-col gap-3 rounded-2xl border border-(--color-border) bg-(--color-surface) p-6">
           <span className="flex items-center gap-3 text-3xl font-bold"><span aria-hidden className={cx('size-5 shrink-0 rounded-full', TONE_BG[r.tone])} /><span className="truncate">{r.name}</span></span>
           <span className={cx('text-2xl', TONE_TEXT[r.tone])}>{r.label}</span>
-          <span className="text-xl text-(--color-muted) tabular-nums">{r.up} online, {r.down} down, dari {r.n} perangkat</span>
+          <span className="text-xl text-(--color-muted) tabular-nums">{r.c.monitored ? `${r.c.up}/${r.c.monitored} online, ${r.c.down} down${r.c.none ? `, ${r.c.none} tanpa data` : ''}` : `${r.c.none} tanpa data`}</span>
         </li>
       ))}
     </ul>

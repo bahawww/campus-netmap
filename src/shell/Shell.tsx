@@ -165,7 +165,7 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
             </nav>
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            {dummy && <span title="METRICS_SOURCE=dummy: angka metrik bukan hasil polling perangkat" className="rounded-chip border border-dashed border-(--color-border-strong) px-2 py-0.5 text-micro text-(--color-muted) max-sm:hidden">Data dummy</span>}
+            {dummy && <span title="METRICS_SOURCE=dummy: angka metrik bukan hasil polling perangkat" className="rounded-chip border border-dashed border-(--color-border-strong) px-2 py-0.5 text-micro text-(--color-muted) max-sm:hidden">Data contoh</span>}
             <BadgeDot tone={online ? 'success' : 'error'}>{online ? 'Live' : 'Offline'}</BadgeDot>
             <span className="hidden items-center gap-2 lg:flex">{actions}</span>
             <span className="flex items-center gap-2 lg:hidden">{mobileActions}</span>

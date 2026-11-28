@@ -3,7 +3,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { Activity, Building2, PanelLeftClose, PencilRuler, Search, SlidersHorizontal, X } from 'lucide-react'
 import type { Data } from '../dataStore'
 import { canEdit, useMe } from '../collab'
-import { effStatus, useLive, useLiveDevices } from '../live'
+import { countStatus, effStatus, useLive, useLiveDevices } from '../live'
 import { useAnalysis } from '../analysis'
 import { useMapStore } from '../store'
 import DeviceDetail from './DeviceDetail'
@@ -86,8 +86,9 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
     if (searchFocusTick > 0) requestAnimationFrame(() => { searchRef.current?.focus(); searchRef.current?.select() })
   }, [searchFocusTick])
 
+  const allProps = useMemo(() => devices.features.map((f) => f.properties), [devices])
   const isDown = (d: { id: string; status: 'up' | 'down'; sim?: boolean }) => effStatus(d, live) === 'down'
-  const downCount = useMemo(() => devices.features.filter((f) => effStatus(f.properties, live) === 'down').length, [devices, live])
+  const downCount = useMemo(() => countStatus(allProps, live).down, [allProps, live])
   const liveWarn = !ok || (enabled && stale)
   const toolsActive = (view === 'peta' && showCoverage) || !!hl
   const stripActive = toolsActive || statusFilter === 'down'
@@ -96,8 +97,6 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
   const overview = !buildingId
   const q = query.trim().toLowerCase()
   const selectedDevice = selectedId ? devices.features.find((f) => f.properties.id === selectedId)?.properties : undefined
-
-  const allProps = useMemo(() => devices.features.map((f) => f.properties), [devices])
 
   const searchMatchedAll = useMemo(() => {
     if (!q) return []
@@ -572,11 +571,9 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                           <h2 className={cx(h2, 'mt-4')}>Gedung</h2>
                           <ul className="m-0 list-none space-y-1.5 p-0">
                             {buildings.map((b) => {
-                              const ds = devices.features.filter((f) => f.properties.building === b.id)
-                              const down = ds.filter((f) => isDown(f.properties)).length
-                              const up = ds.filter((f) => effStatus(f.properties, live) === 'up').length
-                              const none = ds.length - up - down
-                              const upPct = ds.length ? (up / ds.length) * 100 : 0
+                              const ds = allProps.filter((d) => d.building === b.id)
+                              const { up, down, none, total } = countStatus(ds, live)
+                              const upPct = total ? (up / total) * 100 : 0
                               return (
                                 <li key={b.id}>
                                   <button type="button" className="block w-full cursor-pointer rounded-lg bg-white px-3 py-2.5 text-left shadow-xs ring-1 ring-slate-200 transition-[box-shadow,background-color] duration-150 hover:bg-slate-50 hover:ring-slate-300" onClick={() => setBuilding(b.id)}>
@@ -584,10 +581,10 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                                       <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900">{b.name}</span>
                                       {down > 0 && <span className="shrink-0 rounded-md bg-red-50 px-1.5 py-px text-[11px] font-semibold text-red-700 tabular-nums">{down} DOWN</span>}
                                     </span>
-                                    <span className="mt-0.5 block text-xs text-slate-500 tabular-nums">{b.floors.length} lantai, {ds.length} perangkat{none > 0 ? `, ${none} tidak dipantau` : ''}</span>
-                                    <span className="mt-2 flex h-1 overflow-hidden rounded-full bg-slate-200" role="img" aria-label={ds.length ? `${up} UP, ${down} DOWN, ${none} tidak dipantau dari ${ds.length} perangkat` : 'Belum ada perangkat'}>
+                                    <span className="mt-0.5 block text-xs text-slate-500 tabular-nums">{b.floors.length} lantai, {total} perangkat{none > 0 ? `, ${none} tidak dipantau` : ''}</span>
+                                    <span className="mt-2 flex h-1 overflow-hidden rounded-full bg-slate-200" role="img" aria-label={total ? `${up} UP, ${down} DOWN, ${none} tidak dipantau dari ${total} perangkat` : 'Belum ada perangkat'}>
                                       <span className="h-full bg-emerald-500" style={{ width: `${upPct}%` }} />
-                                      <span className="h-full bg-red-500" style={{ width: `${ds.length ? (down / ds.length) * 100 : 0}%` }} />
+                                      <span className="h-full bg-red-500" style={{ width: `${total ? (down / total) * 100 : 0}%` }} />
                                     </span>
                                   </button>
                                 </li>

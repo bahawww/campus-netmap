@@ -1,26 +1,25 @@
-import { useRef } from 'react'
 import { create } from 'zustand'
 import { btn } from '../../ui'
 
 export interface ConfirmOptions { title: string; body?: string; danger?: boolean; confirmText?: string; cancelText?: string }
-interface Req extends ConfirmOptions { resolve: (ok: boolean) => void }
+interface Req extends ConfirmOptions { id: number; resolve: (ok: boolean) => void }
 const useConfirm = create<{ req: Req | null }>(() => ({ req: null }))
+let nextId = 0
 
 // Pengganti confirm(): `if (!(await confirmDialog({ title, body, danger }))) return`. Pasang <ConfirmHost /> sekali di App.
 export const confirmDialog = (o: ConfirmOptions) => new Promise<boolean>((resolve) => {
   useConfirm.getState().req?.resolve(false) // dialog lama yang masih terbuka dianggap batal
-  useConfirm.setState({ req: { ...o, resolve } })
+  useConfirm.setState({ req: { ...o, id: ++nextId, resolve } })
 })
 
 export function ConfirmHost() {
   const req = useConfirm((s) => s.req)
-  const ref = useRef<HTMLDialogElement | null>(null)
   if (!req) return null
   // <dialog> modal: fokus terkunci di dalam, Esc menutup (returnValue kosong = batal), fokus kembali ke pemicu
   return (
     <dialog
-      key={req.title}
-      ref={(d) => { if (d && !d.open) d.showModal(); ref.current = d }}
+      key={req.id}
+      ref={(d) => { if (d && !d.open) d.showModal() }}
       aria-labelledby="confirm-title"
       className="m-auto w-[min(26rem,calc(100%-2rem))] rounded-2xl bg-white p-5 text-slate-800 shadow-2xl ring-1 ring-slate-200 backdrop:bg-ink/50"
       onClose={(e) => { useConfirm.setState({ req: null }); req.resolve(e.currentTarget.returnValue === 'ok') }}
