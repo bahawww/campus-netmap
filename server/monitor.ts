@@ -7,6 +7,7 @@ import type { ServerPlugin } from './host.ts'
 import { dataDir, db, meta, tx } from './db.ts'
 import { doc } from './doc.ts'
 import { onStatus } from './alarms.ts'
+import { releaseSuppressed, statusChange } from './maintenance.ts'
 import { fetchLnms, matchDevices, type LnmsAlert, type LnmsDevice, type LnmsPorts } from './librenms.ts'
 
 // Pemantau status perangkat. Tiga sumber (dipilih otomatis, yang pertama tersedia):
@@ -29,7 +30,7 @@ const IP_OK = /^[0-9A-Za-z][0-9A-Za-z.:-]{0,100}$/ // bukan opsi (tidak diawali 
 export interface LiveState { status: 'up' | 'down'; rtt?: number; since: number; last: number; fails: number }
 export interface StatusEvent { t: number; id: string; name: string; status: 'up' | 'down' }
 interface Result { id: string; ok: boolean; rtt?: number }
-type Dev = { id: string; name: string; ip: string }
+type Dev = { id: string; name: string; ip: string; building?: string }
 
 const ping = (ip: string) => new Promise<{ ok: boolean; rtt?: number }>((done) => {
   execFile('ping', ['-c', '1', '-W', '2', ip], { timeout: 5000 }, (err, out) => {
@@ -124,18 +125,19 @@ export function monitor(): ServerPlugin {
             const rtt = r.ok && typeof r.rtt === 'number' && Number.isFinite(r.rtt) ? r.rtt : undefined
             putRtt.run(r.id, hour, r.ok ? 1 : 0, rtt === undefined ? 0 : 1, rtt ?? 0, rtt ?? null, rtt ?? null)
             const cur = state.get(r.id)
-            if (!cur) { const s: LiveState = { status: r.ok ? 'up' : 'down', rtt, since: now, last: now, fails: r.ok ? 0 : 2 }; state.set(r.id, s); putState.run(r.id, JSON.stringify(s)); onStatus(r.id, d.name, s.status, now); continue }
+            if (!cur) { const s: LiveState = { status: r.ok ? 'up' : 'down', rtt, since: now, last: now, fails: r.ok ? 0 : 2 }; state.set(r.id, s); putState.run(r.id, JSON.stringify(s)); statusChange(r.id, d.building ?? '', d.name, s.status, now); continue }
             cur.last = now
             if (r.ok) { cur.rtt = rtt; cur.fails = 0 } else cur.fails++
             const next = r.ok ? 'up' : immediate || cur.fails >= 2 ? 'down' : cur.status
             if (next !== cur.status) {
               cur.status = next; cur.since = now
               putEvent.run(now, r.id, d.name, next)
-              onStatus(r.id, d.name, next, now)
-              notify(`${next === 'up' ? '🟢 UP' : '🔴 DOWN'}  ${d.name} (${d.ip})`, log)
+              if (statusChange(r.id, d.building ?? '', d.name, next, now)) notify(`${next === 'up' ? '🟢 UP' : '🔴 DOWN'}  ${d.name} (${d.ip})`, log)
             }
             putState.run(r.id, JSON.stringify(cur))
           }
+          // Window maintenance lewat/dihapus saat perangkat masih DOWN: alarmnya jadi biasa dan dinotifikasi sekali
+          for (const a of releaseSuppressed((id) => devs.get(id)?.building ?? '', now)) notify(`🔴 DOWN  ${a.name || a.device} (maintenance selesai)`, log)
         })
       }
 

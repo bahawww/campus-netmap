@@ -6,13 +6,13 @@ import { db } from './db.ts'
 // Alarm dari transisi status perangkat: DOWN membuka alarm (kind 'down'), UP menutupnya otomatis.
 // Satu alarm aktif (open/ack) per perangkat. Dipanggil monitor di dalam transaksinya, jadi tanpa tx() sendiri.
 export type AlarmState = 'open' | 'ack' | 'resolved'
-export interface Alarm { id: number; device: string; name: string; kind: string; opened: number; state: AlarmState; ack_by: string | null; ack_at: number | null; resolved_at: number | null; note: string | null }
+export interface Alarm { id: number; device: string; name: string; kind: string; opened: number; state: AlarmState; ack_by: string | null; ack_at: number | null; resolved_at: number | null; note: string | null; suppressed: number }
 const STATES: AlarmState[] = ['open', 'ack', 'resolved']
 
-/** Status 'unknown' (sumber basi) dan nilai lain diabaikan: hanya up/down yang mengubah alarm. */
-export function onStatus(device: string, name: string, status: string, now = Date.now()) {
-  if (status === 'down') db.prepare(`INSERT INTO alarms (device, name, kind, opened, state) SELECT ?, ?, 'down', ?, 'open'
-    WHERE NOT EXISTS (SELECT 1 FROM alarms WHERE device = ? AND state IN ('open','ack'))`).run(device, name, now, device)
+/** Status 'unknown' (sumber basi) dan nilai lain diabaikan: hanya up/down yang mengubah alarm. suppressed: dibuka saat maintenance (server/maintenance.ts). */
+export function onStatus(device: string, name: string, status: string, now = Date.now(), suppressed = false) {
+  if (status === 'down') db.prepare(`INSERT INTO alarms (device, name, kind, opened, state, suppressed) SELECT ?, ?, 'down', ?, 'open', ?
+    WHERE NOT EXISTS (SELECT 1 FROM alarms WHERE device = ? AND state IN ('open','ack'))`).run(device, name, now, suppressed ? 1 : 0, device)
   else if (status === 'up') db.prepare("UPDATE alarms SET state = 'resolved', resolved_at = ? WHERE device = ? AND state IN ('open','ack')").run(now, device)
 }
 
@@ -20,13 +20,13 @@ export const listAlarms = (states: AlarmState[], limit: number) =>
   db.prepare(`SELECT * FROM alarms WHERE state IN (${states.map(() => '?').join(',')}) ORDER BY opened DESC, id DESC LIMIT ?`).all(...states, limit) as unknown as Alarm[]
 
 // Badan > 10KB: selesai dengan null (dijawab 413), tidak menggantung
-const body = (req: IncomingMessage) => new Promise<Record<string, unknown> | null>((done) => {
+export const body = (req: IncomingMessage) => new Promise<Record<string, unknown> | null>((done) => {
   let b = ''
   req.on('data', (c) => { if (b.length <= 10_000) b += c; if (b.length > 10_000) { b = ''; done(null) } })
   req.on('end', () => { try { done(JSON.parse(b || '{}')) } catch { done({}) } })
   req.on('close', () => done({}))
 })
-const json = (res: ServerResponse, code: number, v: unknown) => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(v)) }
+export const json = (res: ServerResponse, code: number, v: unknown) => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(v)) }
 
 // GET /api/alarms?state=open,ack&limit=100 (viewer) · POST /api/alarms/<id>/ack · POST /api/alarms/<id>/note {note} (editor)
 export function alarms(): ServerPlugin {
