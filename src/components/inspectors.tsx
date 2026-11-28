@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { AlertTriangle } from 'lucide-react'
 import { useDataStore } from '../dataStore'
 import { useEditorStable, wallSnap } from '../editorStore'
 import type { DeviceType, LinkKind } from '../types'
@@ -8,15 +9,16 @@ import { isIPv4, isMac } from '../checks'
 import PortGrid from './PortGrid'
 import StatusSwitch from './StatusSwitch'
 import { mPerDeg } from '../geo'
-import { btn, check, chk, cx, err, grid2, h2, h3, hint, input, label as labelCls, row, select as selectCls, summary, tools } from '../ui'
+import { check, chk, cx, err, grid2, h2, h3, hint, input, label as labelCls, row, select as selectCls, summary, tools } from '../ui'
 import { webmcpFormProps, webmcpParamProps } from '../webmcp'
+import { Button } from './ui/Button'
 import { toast } from './ui/Toast'
 
 import type { Doors, Devices, Link } from '../types'
 import type { Data } from '../dataStore'
 import { floorLabel } from '../dataUtil'
 
-// Panel properti objek terpilih di editor: kabel, pintu, perangkat. Ruangan/tangga ada di EditorPanel.
+// Panel properti objek terpilih di editor: kabel, pintu, perangkat. Ruangan/tangga ada di SelectionInspector.
 // Isian angka: disimpan saat Enter atau keluar dari kotak, Esc = kembalikan
 export function NumField({ label, value, digits = 2, step, min, onCommit }: { label: string; value: number; digits?: number; step?: string; min?: string; onCommit: (v: number) => void }) {
   const txt = value.toFixed(digits)
@@ -76,12 +78,12 @@ export function LinkInspector({ link }: { link: Link }) {
       {scopeOf(link) !== 'floor' && (() => { const a = devF(link.a), b = devF(link.b), m = a && b ? linkMeta(link, a, b) : null; return m && <p className={hint}><b>Kabel {SCOPE[scopeOf(link)]}</b>: {m.flat.toFixed(1)} m mendatar + {m.rise.toFixed(1)} m vertikal ({scopeOf(link) === 'backbone' ? 'turun ke lantai dasar di kedua ujung' : '3,5 m per lantai'}). {devF(link.a) && floorLabel(devF(link.a)!)} ↔ {devF(link.b) && floorLabel(devF(link.b)!)}</p> })()}
       <p className={hint}>Panjang jalur: <b>{lenOf(link).toFixed(1)} m</b> ({(link.via?.length ?? 0)} belokan manual{link.route === 'orth' ? ', rute siku otomatis' : ''}). Seret titik di kabel untuk membelok.</p>
       <div className={tools}>
-        <button className={btn()} onClick={() => routeLinks([link.id], 'straight')}>Lurus</button>
-        <button className={btn()} onClick={() => routeLinks([link.id], 'orth')}>Siku otomatis</button>
-        <button className={btn()} title="Tempelkan semua titik belok yang dekat (<1 m) ke tembok ruangan terdekat" onClick={() => { const m = mPerDeg(link.via?.[0]?.[1] ?? -7); updateLink(link.id, { via: link.via?.map((p) => wallSnap(p, 1 / m.x)?.pt ?? p), route: 'straight' }) }}>Tempel ke tembok</button>
-        <button className={btn()} title="Titik belok yang nyaris lurus diluruskan ke horizontal/vertikal" onClick={() => straightenLink(link.id)}>Rapikan miring</button>
+        <Button variant="secondary" size="md" onClick={() => routeLinks([link.id], 'straight')}>Lurus</Button>
+        <Button variant="secondary" size="md" onClick={() => routeLinks([link.id], 'orth')}>Siku otomatis</Button>
+        <Button variant="secondary" size="md" title="Tempelkan semua titik belok yang dekat (<1 m) ke tembok ruangan terdekat" onClick={() => { const m = mPerDeg(link.via?.[0]?.[1] ?? -7); updateLink(link.id, { via: link.via?.map((p) => wallSnap(p, 1 / m.x)?.pt ?? p), route: 'straight' }) }}>Tempel ke tembok</Button>
+        <Button variant="secondary" size="md" title="Titik belok yang nyaris lurus diluruskan ke horizontal/vertikal" onClick={() => straightenLink(link.id)}>Rapikan miring</Button>
       </div>
-      <button className={cx(btn('danger'), 'mt-2')} title="Delete" onClick={ed.deleteSelected}>Hapus kabel</button>
+      <Button variant="danger" size="md" className="mt-2" title="Delete" onClick={ed.deleteSelected}>Hapus kabel</Button>
     </div>
   )
 }
@@ -100,8 +102,8 @@ export function DoorInspector({ door }: { door: Doors['features'][number] }) {
           <label className={chk}><input type="checkbox" className={check} checked={!!door.properties.flip} onChange={(e) => updateDoor(door.properties.id, { flip: e.target.checked })} /> Engsel di sisi sebaliknya</label>
         </>
       )}
-      <p className={hint}>Seret tanda oranye di peta untuk menggeser di sepanjang sisi ruangan.</p>
-      <button className={cx(btn('danger'), 'mt-2')} title="Delete" onClick={ed.deleteSelected}>Hapus pintu</button>
+      <p className={hint}>Seret pegangan pintu di peta untuk menggeser di sepanjang sisi ruangan.</p>
+      <Button variant="danger" size="md" className="mt-2" title="Delete" onClick={ed.deleteSelected}>Hapus pintu</Button>
     </div>
   )
 }
@@ -114,7 +116,7 @@ export function DeviceInspector({ dev }: { dev: Devices['features'][number] }) {
   const { devName, floorLabel } = helpers(data)
   return (
     <div>
-      <h2 className={h2}>{DEVICES.find((d) => d.id === dev.properties.type)?.label ?? 'Perangkat'} terpilih <small className="ml-1 text-xs text-slate-400">· {dev.properties.room || 'di luar ruangan'}</small></h2>
+      <h2 className={h2}>{DEVICES.find((d) => d.id === dev.properties.type)?.label ?? 'Perangkat'} terpilih <small className="ml-1 text-caption text-(--color-muted)">· {dev.properties.room || 'di luar ruangan'}</small></h2>
       <form
         onSubmit={(e) => {
           e.preventDefault()
@@ -138,48 +140,51 @@ export function DeviceInspector({ dev }: { dev: Devices['features'][number] }) {
           autoSubmit: false,
         })}
       >
-      <CheckedField key={`n-${dev.properties.id}`} label="Nama" name="name" param={webmcpParamProps('Device hostname or label.')} value={dev.properties.name} valid={(v) => v.trim() !== ''} msg="Nama tidak boleh kosong" onCommit={(v) => updateDevice(dev.properties.id, { name: v })} />
-      <div className={grid2}>
-        <label className={labelCls}>Jenis
-          <select name="type" {...webmcpParamProps('Device type: router, switch, ap, or server.')} className={selectCls} value={dev.properties.type} onChange={(e) => updateDevice(dev.properties.id, { type: e.target.value as DeviceType })}>
-            {DEVICES.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
-          </select>
-        </label>
-        <div>Status (simulasi)<br /><StatusSwitch dev={dev.properties} /></div>
-      </div>
-      {(() => {
-        const ip = dev.properties.ip?.trim() ?? ''
-        const dup = ip ? data.devices.features.filter((f) => f.properties.id !== dev.properties.id && f.properties.ip?.trim() === ip) : []
-        return <>
-          <h3 className={h3}>Jaringan</h3>
-          <CheckedField key={`ip-${dev.properties.id}`} label="IP" name="ip" param={webmcpParamProps('IPv4 address (e.g. 192.168.1.10).')} value={dev.properties.ip} placeholder="192.168.1.10" valid={okIp} msg="Format IP tidak valid (contoh: 192.168.1.10)" onCommit={(v) => updateDevice(dev.properties.id, { ip: v })} />
-          {dup.length > 0 && <p className={err}>IP sama dengan {dup.map((f) => f.properties.name).join(', ')}</p>}
-          <CheckedField key={`mac-${dev.properties.id}`} label="MAC" name="mac" param={webmcpParamProps('MAC address (AA:BB:CC:DD:EE:FF).')} value={dev.properties.mac ?? ''} placeholder="AA:BB:CC:DD:EE:FF" valid={okMac} msg="Format MAC: 6 pasang heksa, mis. AA:BB:CC:DD:EE:FF" onCommit={(v) => updateDevice(dev.properties.id, { mac: v.trim() || undefined })} />
-          {dev.properties.type === 'ap' && <label className={labelCls}>Daya pancar (dBm) <input className={input} type="number" min="0" max="36" placeholder="20" value={dev.properties.txPower ?? ''} onChange={(e) => updateDevice(dev.properties.id, { txPower: e.target.value === '' ? undefined : Number(e.target.value) })} /></label>}
-        </>
-      })()}
-      <details className="group mt-2 text-xs">
-        <summary className={summary}>Model & catatan{dev.properties.model ? ` · ${dev.properties.model}` : ''}</summary>
-        <label className={labelCls}>Preset model
-          <select className={selectCls} value="" onChange={(e) => { const pr = PRESETS[Number(e.target.value)]; if (pr) updateDevice(dev.properties.id, { type: pr.type, model: pr.model, ports: pr.ports, notes: pr.notes }) }}>
-            <option value="">pilih untuk mengisi otomatis...</option>
-            {PRESETS.map((pr, i) => <option key={pr.label} value={i}>{pr.label}</option>)}
-          </select>
-        </label>
-        <label className={labelCls}>Model <input name="model" className={input} value={dev.properties.model ?? ''} onChange={(e) => updateDevice(dev.properties.id, { model: e.target.value })} /></label>
-        <label className={labelCls}>Catatan <input name="notes" className={input} value={dev.properties.notes ?? ''} onChange={(e) => updateDevice(dev.properties.id, { notes: e.target.value })} /></label>
-            <label className={labelCls} title="Kosong = dicocokkan otomatis lewat IP, lalu nama (sysName/hostname)">LibreNMS (hostname / device ID) <input className={input} value={dev.properties.librenms ?? ''} placeholder="otomatis dari IP / nama" onChange={(e) => updateDevice(dev.properties.id, { librenms: e.target.value || undefined })} /></label>
-        <label className={labelCls}>Ruang (otomatis dari posisi) <input name="room" className={input} value={dev.properties.room} onChange={(e) => updateDevice(dev.properties.id, { room: e.target.value })} /></label>
-      </details>
+        <CheckedField key={`n-${dev.properties.id}`} label="Nama" name="name" param={webmcpParamProps('Device hostname or label.')} value={dev.properties.name} valid={(v) => v.trim() !== ''} msg="Nama tidak boleh kosong" onCommit={(v) => updateDevice(dev.properties.id, { name: v })} />
+        <div className={grid2}>
+          <label className={labelCls}>Jenis
+            <select name="type" {...webmcpParamProps('Device type: router, switch, ap, or server.')} className={selectCls} value={dev.properties.type} onChange={(e) => updateDevice(dev.properties.id, { type: e.target.value as DeviceType })}>
+              {DEVICES.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
+            </select>
+          </label>
+          <div className="mt-2 text-caption font-title text-(--color-muted)">Status (simulasi)<StatusSwitch dev={dev.properties} /></div>
+        </div>
+        {(() => {
+          const ip = dev.properties.ip?.trim() ?? ''
+          const dup = ip ? data.devices.features.filter((f) => f.properties.id !== dev.properties.id && f.properties.ip?.trim() === ip) : []
+          return <>
+            <h3 className={h3}>Jaringan</h3>
+            <CheckedField key={`ip-${dev.properties.id}`} label="IP" name="ip" param={webmcpParamProps('IPv4 address (e.g. 192.168.1.10).')} value={dev.properties.ip} placeholder="192.168.1.10" valid={okIp} msg="Format IP tidak valid (contoh: 192.168.1.10)" onCommit={(v) => updateDevice(dev.properties.id, { ip: v })} />
+            {dup.length > 0 && <p className={err}>IP sama dengan {dup.map((f) => f.properties.name).join(', ')}</p>}
+            <CheckedField key={`mac-${dev.properties.id}`} label="MAC" name="mac" param={webmcpParamProps('MAC address (AA:BB:CC:DD:EE:FF).')} value={dev.properties.mac ?? ''} placeholder="AA:BB:CC:DD:EE:FF" valid={okMac} msg="Format MAC: 6 pasang heksa, mis. AA:BB:CC:DD:EE:FF" onCommit={(v) => updateDevice(dev.properties.id, { mac: v.trim() || undefined })} />
+            {dev.properties.type === 'ap' && <label className={labelCls}>Daya pancar (dBm) <input className={input} type="number" min="0" max="36" placeholder="20" value={dev.properties.txPower ?? ''} onChange={(e) => updateDevice(dev.properties.id, { txPower: e.target.value === '' ? undefined : Number(e.target.value) })} /></label>}
+          </>
+        })()}
+        <details className="group mt-2 text-caption">
+          <summary className={summary}>Model &amp; catatan{dev.properties.model ? ` · ${dev.properties.model}` : ''}</summary>
+          <label className={labelCls}>Preset model
+            <select className={selectCls} value="" onChange={(e) => { const pr = PRESETS[Number(e.target.value)]; if (pr) updateDevice(dev.properties.id, { type: pr.type, model: pr.model, ports: pr.ports, notes: pr.notes }) }}>
+              <option value="">pilih untuk mengisi otomatis...</option>
+              {PRESETS.map((pr, i) => <option key={pr.label} value={i}>{pr.label}</option>)}
+            </select>
+          </label>
+          <label className={labelCls}>Model <input name="model" className={input} value={dev.properties.model ?? ''} onChange={(e) => updateDevice(dev.properties.id, { model: e.target.value })} /></label>
+          <label className={labelCls}>Catatan <input name="notes" className={input} value={dev.properties.notes ?? ''} onChange={(e) => updateDevice(dev.properties.id, { notes: e.target.value })} /></label>
+          <label className={labelCls} title="Kosong = dicocokkan otomatis lewat IP, lalu nama (sysName/hostname)">LibreNMS (hostname / device ID) <input className={input} value={dev.properties.librenms ?? ''} placeholder="otomatis dari IP / nama" onChange={(e) => updateDevice(dev.properties.id, { librenms: e.target.value || undefined })} /></label>
+          <label className={labelCls}>Ruang (otomatis dari posisi) <input name="room" className={input} value={dev.properties.room} onChange={(e) => updateDevice(dev.properties.id, { room: e.target.value })} /></label>
+        </details>
       </form>
       {(() => {
         const mine = data.links.filter((l) => l.a === dev.properties.id || l.b === dev.properties.id)
         const used = mine.length, over = dev.properties.ports !== undefined && used > dev.properties.ports
         return (
-          <details className="group mt-2 text-xs" open={over}>
-            <summary className={summary}>Port{dev.properties.ports !== undefined ? ` · ${used}/${dev.properties.ports} terpakai` : ''}{over ? ' ⚠' : ''}</summary>
+          <details className="group mt-2 text-caption" open={over}>
+            <summary className={summary}>
+              <span>Port{dev.properties.ports !== undefined ? ` · ${used}/${dev.properties.ports} terpakai` : ''}</span>
+              {over && <AlertTriangle aria-hidden="true" className="ml-1 size-3.5 text-(--color-error)" />}
+            </summary>
             <label className={labelCls}>Jumlah port <input className={input} type="number" min="0" value={dev.properties.ports ?? ''} onChange={(e) => updateDevice(dev.properties.id, { ports: e.target.value === '' ? undefined : Number(e.target.value) })} /></label>
-            {dev.properties.ports !== undefined && <p className={over ? err : hint}>Port terpakai: {used} / {dev.properties.ports}{over ? ' (kelebihan!)' : ''}</p>}
+            {dev.properties.ports !== undefined && <p className={over ? err : hint}>Port terpakai: {used} / {dev.properties.ports}{over ? ' (kelebihan)' : ''}</p>}
             <PortGrid dev={dev.properties} links={data.links} names={Object.fromEntries(data.devices.features.map((f) => [f.properties.id, f.properties.name]))} editable />
           </details>
         )
@@ -191,10 +196,10 @@ export function DeviceInspector({ dev }: { dev: Devices['features'][number] }) {
         const groups = new Map<string, typeof others>()
         others.forEach((f) => groups.set(floorLabel(f), [...(groups.get(floorLabel(f)) ?? []), f]))
         return (
-          <details className="group mt-2 text-xs">
+          <details className="group mt-2 text-caption">
             <summary className={summary}>Kabel · {mine.length} tersambung</summary>
             {mine.map((l) => (
-              <p key={l.id} className={hint}>{l.kind}: {devName(l.a === dev.properties.id ? l.b : l.a)}{(l.a === dev.properties.id ? l.portA : l.portB) ? ` (${l.a === dev.properties.id ? l.portA : l.portB})` : ''} <button className={btn()} onClick={() => select([l.id])}>pilih</button></p>
+              <p key={l.id} className={hint}>{l.kind}: {devName(l.a === dev.properties.id ? l.b : l.a)}{(l.a === dev.properties.id ? l.portA : l.portB) ? ` (${l.a === dev.properties.id ? l.portA : l.portB})` : ''} <Button variant="secondary" size="sm" onClick={() => select([l.id])}>pilih</Button></p>
             ))}
             <label className={labelCls}>Sambung kabel ke perangkat (lantai / gedung lain)
               <div className={row}>
@@ -209,7 +214,7 @@ export function DeviceInspector({ dev }: { dev: Devices['features'][number] }) {
           </details>
         )
       })()}
-      <button className={cx(btn('danger'), 'mt-2')} title="Delete" onClick={ed.deleteSelected}>Hapus perangkat</button>
+      <Button variant="danger" size="md" className="mt-2" title="Delete" onClick={ed.deleteSelected}>Hapus perangkat</Button>
     </div>
   )
 }
