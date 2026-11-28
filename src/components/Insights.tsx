@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { Data } from '../dataStore'
-import { buildGraph, impactOf, shortestPath, useAnalysis } from '../analysis'
+import { buildGraph, impactOf, shortestPath, spofRisks, useAnalysis } from '../analysis'
 import { coverageCached } from '../coverage'
 import { SOURCE_NAME, effStatus, fmtAgo, history, useLive, useLiveFull, type HourStat } from '../live'
 import { linkMeta } from '../links'
@@ -191,6 +191,54 @@ export function LiveTab({ data }: { data: Data }) {
   )
 }
 
+// Risiko redundansi: perangkat/kabel titik tunggal (SPOF), dampak terbesar dulu. Klik = sorot dampaknya di peta.
+function spofLines(data: Data, g: ReturnType<typeof buildGraph>) {
+  const dev = new Map(data.devices.features.map((f) => [f.properties.id, f]))
+  const bName = (id?: string) => data.buildings.find((b) => b.id === id)?.name.trim() ?? '?'
+  const lk = new Map(data.links.map((l) => [l.id, l]))
+  return spofRisks(g, data.devices).map((r) => {
+    const n = r.impact.affected.length
+    if (r.kind === 'device') {
+      return { ...r, text: `${dev.get(r.id)?.properties.name ?? r.id} titik tunggal: ${n} perangkat`, hl: { kind: 'impact' as const, devices: [r.id, ...r.impact.affected], links: r.impact.lostLinks, source: r.id } }
+    }
+    const l = lk.get(r.id), x = l && dev.get(l.a), y = l && dev.get(l.b)
+    const cab = l?.label?.trim() || (x && y ? `${x.properties.name} ↔ ${y.properties.name}` : r.id)
+    const cutB = dev.get(r.impact.affected[0])?.properties.building
+    const text = x && y && l && linkMeta(l, x, y).scope === 'backbone' && cutB
+      ? `Gedung ${bName(cutB)} hanya punya 1 uplink (kabel ${cab}): ${n} perangkat`
+      : `Kabel ${cab} tanpa cadangan: ${n} perangkat`
+    return { ...r, text, hl: { kind: 'impact' as const, devices: r.impact.affected, links: r.impact.lostLinks } }
+  })
+}
+
+function SpofSection({ data, g }: { data: Data; g: ReturnType<typeof buildGraph> }) {
+  const setHl = useAnalysis((s) => s.set)
+  const [all, setAll] = useState(false)
+  const rows = useMemo(() => spofLines(data, g), [data, g])
+  const shown = all ? rows : rows.slice(0, 15)
+  return (
+    <section className="border-t border-slate-200 pt-3">
+      <div className={secHead}>
+        <span>Risiko redundansi</span>
+        {rows.length > 0 && <span className="tabular-nums text-amber-700">{rows.length} SPOF</span>}
+      </div>
+      {rows.length === 0 ? (
+        <p className={hint}>Tidak ada titik tunggal: setiap perangkat inti dan kabel punya jalur cadangan.</p>
+      ) : (
+        <div className="divide-y divide-slate-100">
+          {shown.map((r) => (
+            <button key={r.id} type="button" className="flex w-full cursor-pointer items-start gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-slate-100" onClick={() => setHl(r.hl)}>
+              <span className="shrink-0 rounded-md bg-amber-50 px-1.5 py-px text-[11px] font-semibold text-amber-800">{r.kind === 'device' ? 'Perangkat' : 'Kabel'}</span>
+              <span className="min-w-0 flex-1 text-slate-800">{r.text}</span>
+            </button>
+          ))}
+          {rows.length > shown.length && <button type="button" className={cx(btn('ghost', 'sm'), 'mt-1 w-full')} onClick={() => setAll(true)}>Tampilkan {rows.length - shown.length} lainnya</button>}
+        </div>
+      )}
+    </section>
+  )
+}
+
 export function ToolsTab({ data }: { data: Data }) {
   const live = useLiveFull()
   const { devices, links, buildings } = data
@@ -281,6 +329,8 @@ export function ToolsTab({ data }: { data: Data }) {
         {impact && <p className={cx(hint, 'my-1.5 tabular-nums')}><b>{impact.affected.length}</b> perangkat ikut terputus{impact.affected.length ? `: ${impact.affected.map(name).join(', ')}` : ''}. {impact.lostLinks.length} kabel hilang. <button type="button" className={cx(btn('default', 'sm'), 'ml-1')} onClick={runImpact}>Sorot</button></p>}
         {hl && <button type="button" className={cx(btn('ghost', 'sm'), 'mt-1')} onClick={() => setHl(null)}>Hapus sorotan ({hl.kind === 'path' ? 'jalur' : 'dampak'})</button>}
       </section>
+
+      <SpofSection data={data} g={g} />
 
       <section className="border-t border-slate-200 pt-3">
         <div className={secHead}><span>Laporan &amp; ekspor</span></div>
