@@ -16,6 +16,7 @@ import { AreaChart } from '../formwork/AreaChart'
 import { BadgeDot, Card, Dot, EmptyState, InfoRow, Meter, StatStrip } from '../formwork/ui'
 import { linkCls, outlineBtn, type Tone } from '../formwork/styles'
 import { HEALTH } from '../metrics/health'
+import { nearlyFull, portUsage } from '../ports'
 
 const PORT: Record<Detail['ports']['rows'][number]['status'], { tone: Tone; label: string }> = { up: { tone: 'success', label: 'Up' }, down: { tone: 'error', label: 'Down' }, warning: { tone: 'warning', label: 'Peringatan' }, anomaly: { tone: 'warning', label: 'Anomali' } }
 const sign = (v: number, unit = '') => `${v > 0 ? '+' : ''}${v}${unit}`
@@ -51,6 +52,22 @@ function Location({ id, d }: { id: string; d: Detail }) {
         ) : <p className="p-4 text-body text-(--color-muted)">{data ? 'Perangkat belum punya posisi di peta.' : 'Memuat peta'}</p>}
       </div>
     </Card>
+  )
+}
+
+// Kapasitas port dari data peta (kabel tersambung), bukan dari metrik dummy di kartu "Port dan interface"
+function PortSummary({ id, name }: { id: string; name: string }) {
+  const data = useDataStore((s) => s.data)
+  const p = data?.devices.features.find((x) => x.properties.id === id)?.properties
+  const u = p && data ? portUsage(p, data.links) : undefined
+  return (
+    <div className="flex flex-col gap-1.5 border-b border-(--color-border) py-2 last:border-b-0">
+      <div className="flex items-center justify-between gap-3 text-body">
+        <dt className="text-(--color-muted)">Port terpakai</dt>
+        <dd className={cx('tabular-nums', u?.over ? 'text-(--color-error)' : 'text-(--color-fg)')}>{u?.total ? `${u.used}/${u.total}, sisa ${u.free}${u.over ? ' (kabel melebihi port)' : ''}` : u?.used ? `${u.used} kabel, data port belum diisi` : '-'}</dd>
+      </div>
+      {u?.total ? <Meter value={u.pct!} tone={u.over ? 'error' : nearlyFull(u) ? 'warning' : 'neutral'} label={`Port terpakai ${name}`} /> : null}
+    </div>
   )
 }
 
@@ -154,6 +171,7 @@ export default function DeviceDetail({ id }: { id: string }) {
               <dl className="flex flex-col">
                 <InfoRow k="Peran" v={d.info.role} /><InfoRow k="Model" v={d.info.model} /><InfoRow k="Firmware" v={d.info.firmware} />
                 <InfoRow k="VLAN" v={d.info.vlans} mono /><InfoRow k="Uplink" v={d.info.uplink} mono /><InfoRow k="Polling" v={d.info.polling} />
+                <PortSummary id={id} name={d.device.name} />
               </dl>
             </Card>
           </div>
