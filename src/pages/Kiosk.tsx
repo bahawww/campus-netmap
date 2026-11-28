@@ -286,9 +286,14 @@ export default function Kiosk() {
 
   const paneCls = (i: number) =>
     cx(
-      'absolute inset-0 flex flex-col overflow-y-auto transition-opacity duration-(--motion-dur-base)',
+      'absolute inset-0 flex flex-col overflow-y-auto transition-opacity duration-(--motion-dur-base) motion-reduce:transition-none',
       pane !== i && 'pointer-events-none opacity-0',
     )
+
+  const selectSlide = (next: number) => {
+    setPane(next)
+    document.getElementById(`kiosk-tab-${SLIDES[next].id}`)?.focus()
+  }
 
   return (
     <div className={cx('flex min-h-dvh flex-col gap-4 overflow-x-clip bg-(--color-bg) p-4 text-(--color-fg) sm:p-6 lg:h-dvh lg:overflow-hidden lg:p-7', idle && 'lg:cursor-none')}>
@@ -477,13 +482,14 @@ export default function Kiosk() {
                     type="button"
                     role="tab"
                     aria-selected={active}
+                    aria-controls={`kiosk-panel-${s.id}`}
                     tabIndex={active ? 0 : -1}
                     onClick={() => setPane(i)}
                     onKeyDown={(e) => {
-                      if (e.key === 'ArrowRight') { e.preventDefault(); setPane((i + 1) % SLIDES.length) }
-                      else if (e.key === 'ArrowLeft') { e.preventDefault(); setPane((i - 1 + SLIDES.length) % SLIDES.length) }
-                      else if (e.key === 'Home') { e.preventDefault(); setPane(0) }
-                      else if (e.key === 'End') { e.preventDefault(); setPane(SLIDES.length - 1) }
+                      if (e.key === 'ArrowRight') { e.preventDefault(); selectSlide((i + 1) % SLIDES.length) }
+                      else if (e.key === 'ArrowLeft') { e.preventDefault(); selectSlide((i - 1 + SLIDES.length) % SLIDES.length) }
+                      else if (e.key === 'Home') { e.preventDefault(); selectSlide(0) }
+                      else if (e.key === 'End') { e.preventDefault(); selectSlide(SLIDES.length - 1) }
                     }}
                     className={cx(
                       'inline-flex h-8 cursor-pointer items-center gap-2 rounded-ctl border px-3 text-caption font-title transition-colors duration-(--motion-dur-fast) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11',
@@ -516,7 +522,7 @@ export default function Kiosk() {
           ) : (
             <div className="relative min-h-[420px] flex-1 lg:min-h-0">
               {/* Slide 0: Status gedung */}
-              <div role="tabpanel" aria-label="Status gedung" inert={pane !== 0} className={paneCls(0)}>
+              <div id={`kiosk-panel-${SLIDES[0].id}`} role="tabpanel" aria-labelledby={`kiosk-tab-${SLIDES[0].id}`} inert={pane !== 0} className={paneCls(0)}>
                 {buildingRows.length ? (
                   <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
                     {buildingRows.map((b) => (
@@ -553,7 +559,7 @@ export default function Kiosk() {
               </div>
 
               {/* Slide 1: Ringkasan jaringan + Peta digital twin */}
-              <div role="tabpanel" aria-label="Ringkasan jaringan" inert={pane !== 1} className={cx(paneCls(1), 'gap-3 overflow-hidden')}>
+              <div id={`kiosk-panel-${SLIDES[1].id}`} role="tabpanel" aria-labelledby={`kiosk-tab-${SLIDES[1].id}`} inert={pane !== 1} className={cx(paneCls(1), 'gap-3 overflow-hidden')}>
                 <div className="grid shrink-0 grid-cols-2 gap-3 sm:grid-cols-4">
                   <div className="flex flex-col gap-1 rounded-card border border-(--color-border) bg-(--color-bg) p-3.5">
                     <span className="text-caption text-(--color-muted) sm:text-body">Perangkat online</span>
@@ -586,7 +592,7 @@ export default function Kiosk() {
               </div>
 
               {/* Slide 2: Perangkat bermasalah & Kejadian terbaru */}
-              <div role="tabpanel" aria-label="Perangkat bermasalah" inert={pane !== 2} className={paneCls(2)}>
+              <div id={`kiosk-panel-${SLIDES[2].id}`} role="tabpanel" aria-labelledby={`kiosk-tab-${SLIDES[2].id}`} inert={pane !== 2} className={paneCls(2)}>
                 <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
                   <div className="flex flex-col gap-3 rounded-card border border-(--color-border) bg-(--color-bg) p-4">
                     <div className="flex items-center justify-between gap-2">
