@@ -2,11 +2,13 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { ServerPlugin } from './host.ts'
 import { can, reqUser } from './auth.ts'
 import { db } from './db.ts'
+import { buildGraph, rootCause } from './graph.ts'
+import { readTopo } from './metrics/index.ts'
 
 // Alarm dari transisi status perangkat: DOWN membuka alarm (kind 'down'), UP menutupnya otomatis.
 // Satu alarm aktif (open/ack) per perangkat. Dipanggil monitor di dalam transaksinya, jadi tanpa tx() sendiri.
 export type AlarmState = 'open' | 'ack' | 'resolved'
-export interface Alarm { id: number; device: string; name: string; kind: string; opened: number; state: AlarmState; ack_by: string | null; ack_at: number | null; resolved_at: number | null; note: string | null; suppressed: number }
+export interface Alarm { id: number; device: string; name: string; kind: string; opened: number; state: AlarmState; ack_by: string | null; ack_at: number | null; resolved_at: number | null; note: string | null; suppressed: number; parent: number | null }
 const STATES: AlarmState[] = ['open', 'ack', 'resolved']
 
 /** Status 'unknown' (sumber basi) dan nilai lain diabaikan: hanya up/down yang mengubah alarm. suppressed: dibuka saat maintenance (server/maintenance.ts). */
@@ -14,6 +16,23 @@ export function onStatus(device: string, name: string, status: string, now = Dat
   if (status === 'down') db.prepare(`INSERT INTO alarms (device, name, kind, opened, state, suppressed) SELECT ?, ?, 'down', ?, 'open', ?
     WHERE NOT EXISTS (SELECT 1 FROM alarms WHERE device = ? AND state IN ('open','ack'))`).run(device, name, now, suppressed ? 1 : 0, device)
   else if (status === 'up') db.prepare("UPDATE alarms SET state = 'resolved', resolved_at = ? WHERE device = ? AND state IN ('open','ack')").run(now, device)
+}
+
+/** Korelasi root cause atas alarm aktif (perangkat DOWN): alarm anak diberi parent = id alarm akarnya, akar/alarm sendiri parent NULL.
+ *  Dijalankan ulang tiap putaran, jadi anak jadi akar lagi bila akarnya pulih. Hasil: perangkat anak → perangkat akar, dan topologi. */
+export function correlate() {
+  const active = db.prepare("SELECT id, device, parent FROM alarms WHERE state IN ('open','ack')").all() as { id: number; device: string; parent: number | null }[]
+  const topo = readTopo()
+  if (!active.length) return { parent: new Map<string, string>(), topo }
+  const devices = { features: topo.devices.map((p) => ({ properties: p })) }
+  const { parent } = rootCause(buildGraph(devices, topo.links), devices, active.map((a) => a.device))
+  const idOf = new Map(active.map((a) => [a.device, a.id]))
+  const set = db.prepare('UPDATE alarms SET parent = ? WHERE id = ?')
+  for (const a of active) {
+    const p = idOf.get(parent.get(a.device) ?? '') ?? null
+    if (p !== a.parent) set.run(p, a.id)
+  }
+  return { parent, topo }
 }
 
 export const listAlarms = (states: AlarmState[], limit: number) =>

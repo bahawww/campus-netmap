@@ -3,8 +3,9 @@
 import { useEffect, useState } from 'react'
 import { alarmAction, fetchAlarms, isOpen, maintAction, refreshAlarms, useAlarms, type Alarm, type AlarmState, type MaintWindow } from '../alarms'
 import { useDataStore } from '../dataStore'
+import { buildGraph, impactOf, useAnalysis } from '../analysis'
 import { canEdit, useMe } from '../collab'
-import { devicePath, onLinkClick } from '../router'
+import { devicePath, navigate, onLinkClick } from '../router'
 import Shell from '../shell/Shell'
 import { BadgeDot, Card, EmptyState, Segmented } from '../formwork/ui'
 import { smallBtn, solidBtn, type Tone } from '../formwork/styles'
@@ -17,7 +18,23 @@ const th = 'py-2 pr-3 text-left text-caption font-body text-(--color-muted)'
 
 function Table({ rows, edit, now, onDone }: { rows: Alarm[]; edit: boolean; now: number; onDone: () => void }) {
   const [noting, setNoting] = useState<number | null>(null), [draft, setDraft] = useState(''), [err, setErr] = useState('')
+  const [open, setOpen] = useState<Set<number>>(new Set())
+  const data = useDataStore((s) => s.data)
   const run = async (p: Promise<string | null>) => { const e = await p; setErr(e ?? ''); if (!e) { setNoting(null); onDone() } }
+  // Root cause: alarm anak (parent ada di tabel ini) dilipat di bawah akarnya
+  const ids = new Set(rows.map((a) => a.id))
+  const kids = new Map<number, Alarm[]>()
+  for (const a of rows) if (a.parent && ids.has(a.parent)) kids.set(a.parent, [...(kids.get(a.parent) ?? []), a])
+  const top = rows.filter((a) => !a.parent || !ids.has(a.parent))
+  const toggle = (id: number) => setOpen((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })
+  // Sama dengan "Dampak" di detail perangkat: sorot di peta Digital Twin
+  const highlight = (device: string) => {
+    if (!data) return
+    const imp = impactOf(buildGraph(data.devices, data.links), data.devices, [device])
+    useAnalysis.getState().setImpactId(device)
+    useAnalysis.getState().set({ kind: 'impact', devices: [device, ...imp.affected], links: imp.lostLinks, source: device })
+    navigate('/digital-twin')
+  }
   return (
     <div className="overflow-x-auto">
       {err && <p role="alert" className="mb-2 text-caption text-(--color-error)">{err}</p>}
@@ -26,9 +43,18 @@ function Table({ rows, edit, now, onDone }: { rows: Alarm[]; edit: boolean; now:
           <th scope="col" className={th}>Perangkat</th><th scope="col" className={th}>Mulai</th><th scope="col" className={th}>Durasi</th><th scope="col" className={th}>State</th><th scope="col" className={th}>Oleh</th><th scope="col" className={th}>Catatan</th>{edit && <th scope="col" className={th}><span className="sr-only">Aksi</span></th>}
         </tr></thead>
         <tbody>
-          {rows.map((a) => (
-            <tr key={a.id} className={cx('border-b border-(--color-border) align-top last:border-b-0', a.suppressed ? 'text-(--color-muted) opacity-70' : '')}>
-              <td className="py-2.5 pr-3"><a href={devicePath(a.device)} onClick={(e) => onLinkClick(e)} className="text-(--color-fg) hover:underline">{a.name || a.device}</a></td>
+          {top.flatMap((r) => [r, ...(open.has(r.id) ? kids.get(r.id) ?? [] : [])]).map((a) => (
+            <tr key={a.id} className={cx('border-b border-(--color-border) align-top last:border-b-0', a.suppressed ? 'text-(--color-muted) opacity-70' : '', a.parent && ids.has(a.parent) ? 'bg-(--color-surface-2)' : '')}>
+              <td className="py-2.5 pr-3">
+                {a.parent && ids.has(a.parent) && <span aria-hidden className="mr-1.5 pl-3 text-(--color-muted)">└</span>}
+                <a href={devicePath(a.device)} onClick={(e) => onLinkClick(e)} className="text-(--color-fg) hover:underline">{a.name || a.device}</a>
+                {kids.has(a.id) && (
+                  <span className="mt-1 flex flex-wrap gap-1.5">
+                    <button type="button" aria-expanded={open.has(a.id)} className={smallBtn} onClick={() => toggle(a.id)}>{open.has(a.id) ? '▾' : '▸'} +{kids.get(a.id)!.length} terdampak</button>
+                    {a.state !== 'resolved' && <button type="button" className={smallBtn} onClick={() => highlight(a.device)}>Sorot dampak</button>}
+                  </span>
+                )}
+              </td>
               <td className="py-2.5 pr-3 text-caption tabular-nums text-(--color-muted)"><time dateTime={new Date(a.opened).toISOString()}>{FMT.format(a.opened)}</time></td>
               <td className="py-2.5 pr-3 tabular-nums">{dur((a.resolved_at ?? now) - a.opened)}</td>
               <td className="py-2.5 pr-3">{a.suppressed && a.state !== 'resolved' ? <BadgeDot tone="neutral">maintenance</BadgeDot> : <BadgeDot tone={STATE[a.state].tone}>{STATE[a.state].label}</BadgeDot>}</td>
@@ -148,13 +174,13 @@ export default function Alarms() {
   const loadDone = () => fetchAlarms('state=resolved&limit=100').then(setDone, () => undefined)
   useEffect(() => { void refreshAlarms(); void loadDone() }, [])
   const [tab, setTab] = useState<'alarm' | 'maintenance'>('alarm')
-  const open = active.filter(isOpen).length, muted = active.filter((a) => a.suppressed).length
+  const open = active.filter(isOpen).length, muted = active.filter((a) => a.suppressed).length, child = active.filter((a) => a.parent && !a.suppressed).length
   return (
     <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Alarm' }]}>
       <div className="mx-auto flex max-w-[1280px] flex-col gap-4">
         <div><Segmented label="Tampilan" value={tab} onChange={setTab} options={[{ value: 'alarm', label: 'Alarm' }, { value: 'maintenance', label: 'Maintenance' }]} /></div>
         {tab === 'maintenance' ? <Maintenance edit={edit} now={now} /> : <>
-        <Card title="Alarm aktif" subtitle="Dibuka otomatis saat perangkat DOWN, ditutup otomatis saat UP lagi" meta={<span className="tabular-nums">{open} terbuka, {active.length - open - muted} ditangani{muted ? `, ${muted} maintenance` : ''}</span>}>
+        <Card title="Alarm aktif" subtitle="Dibuka otomatis saat perangkat DOWN, ditutup otomatis saat UP lagi" meta={<span className="tabular-nums">{open} terbuka, {active.length - open - muted - child} ditangani{child ? `, ${child} terdampak` : ''}{muted ? `, ${muted} maintenance` : ''}</span>}>
           {active.length ? <Table rows={active} edit={edit} now={now} onDone={() => void loadDone()} />
             : <EmptyState title={ok ? 'Tidak ada alarm aktif' : 'Memuat alarm'} description={ok ? 'Semua perangkat yang dipantau sedang UP.' : 'Mengambil data dari server.'} />}
         </Card>

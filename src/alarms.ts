@@ -3,12 +3,12 @@ import { authed } from './live'
 
 // Alarm aktif (open + ack) dari /api/alarms, dipoll sendiri (bukan lewat /api/status: poll itu berhenti saat sumber metrik dummy)
 export type AlarmState = 'open' | 'ack' | 'resolved'
-export interface Alarm { id: number; device: string; name: string; kind: string; opened: number; state: AlarmState; ack_by: string | null; ack_at: number | null; resolved_at: number | null; note: string | null; suppressed: number }
+export interface Alarm { id: number; device: string; name: string; kind: string; opened: number; state: AlarmState; ack_by: string | null; ack_at: number | null; resolved_at: number | null; note: string | null; suppressed: number; parent: number | null }
 // Window maintenance (server/maintenance.ts): aktif + terjadwal, dan id perangkat yang sedang maintenance (peta tidak memerahkannya)
 export interface MaintWindow { id: number; title: string; start: number; end: number; scope: 'device' | 'building' | 'all'; target: string | null; created_by: string | null; created: number }
 export const useAlarms = create<{ active: Alarm[]; ok: boolean; at: number; windows: MaintWindow[]; maint: string[] }>(() => ({ active: [], ok: false, at: 0, windows: [], maint: [] }))
-/** Badge dan hitungan: alarm yang diredam maintenance tidak dihitung */
-export const isOpen = (a: Alarm) => a.state === 'open' && !a.suppressed
+/** Badge dan hitungan: alarm yang diredam maintenance dan alarm anak (terdampak akar, parent terisi) tidak dihitung */
+export const isOpen = (a: Alarm) => a.state === 'open' && !a.suppressed && !a.parent
 // at = waktu poll terakhir; dipakai sebagai "sekarang" untuk durasi (render tidak memanggil Date.now)
 
 export const fetchAlarms = async (q: string) => {

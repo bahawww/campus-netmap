@@ -6,7 +6,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { ServerPlugin } from './host.ts'
 import { dataDir, db, meta, tx } from './db.ts'
 import { doc } from './doc.ts'
-import { onStatus } from './alarms.ts'
+import { correlate, onStatus } from './alarms.ts'
 import { releaseSuppressed, statusChange } from './maintenance.ts'
 import { fetchLnms, matchDevices, type LnmsAlert, type LnmsDevice, type LnmsPorts } from './librenms.ts'
 
@@ -116,6 +116,7 @@ export function monitor(): ServerPlugin {
         const devs = new Map((mode === 'librenms' ? allDevs() : targets()).map((d) => [d.id, d]))
         const inRes = new Set(results.map((r) => r.id))
         const now = Date.now(), hour = Math.floor(now / 3_600_000)
+        const fresh: Dev[] = [] // baru DOWN dan perlu notifikasi: dikirim setelah korelasi, satu baris per akar
         tx(() => {
           // Tidak dipantau lagi (dihapus dari peta / tidak cocok di LibreNMS): alarmnya ikut ditutup, jangan menggantung selamanya
           for (const k of [...state.keys()]) if (!devs.has(k) || (exclusive && !inRes.has(k))) { state.delete(k); db.prepare('DELETE FROM device_status WHERE id = ?').run(k); onStatus(k, '', 'up', now) }
@@ -132,12 +133,21 @@ export function monitor(): ServerPlugin {
             if (next !== cur.status) {
               cur.status = next; cur.since = now
               putEvent.run(now, r.id, d.name, next)
-              if (statusChange(r.id, d.building ?? '', d.name, next, now)) notify(`${next === 'up' ? '🟢 UP' : '🔴 DOWN'}  ${d.name} (${d.ip})`, log)
+              if (statusChange(r.id, d.building ?? '', d.name, next, now)) { if (next === 'down') fresh.push(d); else notify(`🟢 UP  ${d.name} (${d.ip})`, log) }
             }
             putState.run(r.id, JSON.stringify(cur))
           }
           // Window maintenance lewat/dihapus saat perangkat masih DOWN: alarmnya jadi biasa dan dinotifikasi sekali
           for (const a of releaseSuppressed((id) => devs.get(id)?.building ?? '', now)) notify(`🔴 DOWN  ${a.name || a.device} (maintenance selesai)`, log)
+          // Root cause: perangkat yang terputus oleh akar tidak dinotifikasi sendiri, dihitung di baris akarnya
+          const { parent, topo } = correlate()
+          const bName = new Map(topo.buildings.map((b) => [b.id, b.name]))
+          for (const d of fresh) {
+            if (parent.has(d.id)) continue
+            const kids = [...parent].filter(([, root]) => root === d.id).map(([id]) => devs.get(id)?.building ?? '')
+            const where = [...new Set(kids.map((b) => bName.get(b) ?? b).filter(Boolean))].join(', ')
+            notify(`🔴 DOWN  ${d.name} (${d.ip})${kids.length ? ` (+${kids.length} perangkat terdampak${where ? ` di ${where}` : ''})` : ''}`, log)
+          }
         })
       }
 
