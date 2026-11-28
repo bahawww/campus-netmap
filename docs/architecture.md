@@ -76,6 +76,8 @@ Variabel lingkungan:
 | `NETMAP_USER`, `NETMAP_PASS` | Admin pertama, hanya dipakai saat tabel pengguna kosong |
 | `NETMAP_PROBE_TOKEN` | Token probe (≥ 16 karakter). Diisi = mode probe |
 | `NETMAP_TELEGRAM_TOKEN`, `NETMAP_TELEGRAM_CHAT` | Notifikasi UP/DOWN (opsional) |
+| `NETMAP_ESCALATE_MIN` | Alarm open yang belum di-ack dikirim ulang tiap N menit, maks 3 kali (bawaan 15, 0 = mati) |
+| `NETMAP_TELEGRAM_ESCALATE_CHAT` | Chat Telegram khusus eskalasi (opsional; kosong = chat biasa) |
 | `NETMAP_LIBRENMS_URL`, `NETMAP_LIBRENMS_TOKEN` | Sumber status dari LibreNMS (API v0). Diisi = mode LibreNMS, mengalahkan probe dan ping |
 | `NETMAP_LIBRENMS_PUBLIC_URL` | Alamat LibreNMS untuk tautan di browser (bawaan = `NETMAP_LIBRENMS_URL`) |
 | `NETMAP_LIBRENMS_INTERVAL` | Detik antar pengambilan data LibreNMS (bawaan 60) |

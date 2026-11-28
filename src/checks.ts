@@ -1,6 +1,7 @@
 import { areaM2, open, pointInRing, polysOverlap, unionPolys, type Pt } from './geo'
 import { stairInfo, stairSpec } from './stairs'
 import type { Data } from './dataStore'
+import { portUsage } from './ports'
 
 // Pemeriksaan denah: daftar masalah yang bisa diklik (pindah ke gedung/lantai lalu memilih objeknya)
 export interface Issue { key: string; sev: 'err' | 'warn'; text: string; bid: string; level: number; ids: string[] }
@@ -14,10 +15,10 @@ export function findIssues(d: Data): Issue[] {
   const info = stairInfo(d.rooms.features)
   for (const f of d.rooms.features) {
     const p = f.properties
-    if (p.kind === 'stair' && !p.flat) {
+    if (p.kind === 'stair') {
       const it = info.get(p.id)
-      if (it?.dest === undefined) add('err', `Tangga "${p.name || 'tanpa nama'}" belum punya lantai tujuan`, f, [p.id], `st-${p.id}`)
-      else { const sp = stairSpec(p, f.geometry.coordinates[0], it.dest, it.viaLanding); if (sp?.warn) add('warn', `Tangga "${p.name || 'tanpa nama'}": ${sp.warn}`, f, [p.id], `sp-${p.id}`) }
+      if (it?.above === undefined && it?.below === undefined) add('err', `Tangga "${p.name || 'tanpa nama'}" hanya di satu lantai`, f, [p.id], `st-${p.id}`)
+      else { const sp = stairSpec(p, f.geometry.coordinates[0], it); if (sp?.warn) add('warn', `Tangga "${p.name || 'tanpa nama'}": ${sp.warn}`, f, [p.id], `sp-${p.id}`) }
     }
     if (p.kind === 'room' && !p.name.trim()) add('warn', 'Ruangan tanpa nama', f, [p.id], `nm-${p.id}`)
   }
@@ -37,8 +38,6 @@ export function findIssues(d: Data): Issue[] {
   })
   // perangkat
   const byIp = new Map<string, typeof d.devices.features>()
-  const used = new Map<string, number>()
-  for (const l of d.links) { used.set(l.a, (used.get(l.a) ?? 0) + 1); used.set(l.b, (used.get(l.b) ?? 0) + 1) }
   for (const f of d.devices.features) {
     const p = f.properties, pt = f.geometry.coordinates as Pt
     const inside = d.rooms.features.some((r) => r.properties.building === p.building && r.properties.level === p.level && r.properties.kind !== 'void' && pointInRing(pt, open(r.geometry.coordinates[0])))
@@ -47,7 +46,9 @@ export function findIssues(d: Data): Issue[] {
     else if (!isIPv4(p.ip)) add('err', `${p.name}: IP "${p.ip}" tidak valid`, f, [p.id], `badip-${p.id}`)
     else byIp.set(p.ip.trim(), [...(byIp.get(p.ip.trim()) ?? []), f])
     if (p.mac && !isMac(p.mac)) add('warn', `${p.name}: MAC "${p.mac}" tidak valid`, f, [p.id], `mac-${p.id}`)
-    if (p.ports !== undefined && (used.get(p.id) ?? 0) > p.ports) add('err', `${p.name}: ${used.get(p.id)} kabel untuk ${p.ports} port`, f, [p.id], `port-${p.id}`)
+    const u = portUsage(p, d.links)
+    if (u.over) add('err', `${p.name}: ${u.used} port terpakai kabel, padahal hanya ${u.total} port`, f, [p.id], `port-${p.id}`)
+    else if (p.type === 'switch' && u.total === null) add('warn', `${p.name}: data port belum diisi`, f, [p.id], `noport-${p.id}`)
   }
   byIp.forEach((fs, ip) => { if (fs.length > 1) add('err', `IP ${ip} dipakai ${fs.length} perangkat: ${fs.map((f) => f.properties.name).join(', ')}`, fs[0], fs.map((f) => f.properties.id), `dup-${ip}`) })
   return out.sort((a, b) => (a.sev === b.sev ? 0 : a.sev === 'err' ? -1 : 1))

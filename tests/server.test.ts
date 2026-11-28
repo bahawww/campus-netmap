@@ -60,6 +60,30 @@ describe('server mandiri', () => {
     expect((await fetch(`${BASE}/healthz`)).status).toBe(200)
   })
 
+  it('metrik: butuh login, sumber dummy, range divalidasi, ID dari peta', async () => {
+    expect((await fetch(`${BASE}/api/metrics/summary`)).status).toBe(401)
+    const s = await (await fetch(`${BASE}/api/twin/summary`, { headers: cookieOf(viewer) })).json() as { source: string; total: number }
+    expect(s.source).toBe('dummy')
+    expect(s.total).toBeGreaterThan(0)
+    expect((await fetch(`${BASE}/api/metrics/throughput?range=1y`, { headers: cookieOf(viewer) })).status).toBe(400)
+    const devs = await (await fetch(`${BASE}/api/metrics/devices`, { headers: cookieOf(viewer) })).json() as { id: string }[]
+    expect(devs).toHaveLength(s.total)
+    expect((await fetch(`${BASE}/api/metrics/devices/${encodeURIComponent(devs[0].id)}`, { headers: cookieOf(viewer) })).status).toBe(200)
+    expect((await fetch(`${BASE}/api/metrics/devices/tidak-ada`, { headers: cookieOf(viewer) })).status).toBe(404)
+  })
+
+  it('logout menutup socket /collab yang sedang terbuka dan mencabut sesi', async () => {
+    const sid = (await login('ed', 'password123'))!
+    const c = connect(sid)
+    await c.synced
+    const closed = new Promise<void>((ok) => c.provider.on('connection-close', (e: { code?: number } | null) => { if (e?.code === 4401) ok() }))
+    const r = await fetch(`${BASE}/logout`, { method: 'POST', headers: { ...H, ...cookieOf(sid) }, redirect: 'manual' })
+    expect(r.status).toBe(303)
+    await Promise.race([closed, wait(3000).then(() => { throw new Error('socket tidak ditutup') })])
+    c.provider.destroy()
+    expect((await fetch(`${BASE}/api/status`, { headers: cookieOf(sid) })).status).toBe(401)
+  })
+
   it('POST dari origin lain ditolak', async () => {
     const r = await fetch(`${BASE}/api/versions`, { method: 'POST', headers: { origin: 'http://evil.example', ...cookieOf(admin) }, body: '{}' })
     expect(r.status).toBe(403)
@@ -109,6 +133,19 @@ describe('server mandiri', () => {
     expect(s.log.some((l) => l.u === 'server' && l.x.includes('menolak'))).toBe(true)
   })
 
+  it('editor: hapus perangkat berkabel dan hapus log dikembalikan', async () => {
+    const c = connect(editor)
+    await c.synced
+    const l = [...c.doc.getMap<{ a: string }>('links').values()][0]
+    const logLen = c.doc.getArray('log').length
+    c.doc.transact(() => { c.doc.getMap('devices').delete(l.a); c.doc.getArray('log').delete(0, 1) })
+    await wait(500)
+    c.provider.destroy()
+    const s = await exportNow(admin)
+    expect(s.devices[l.a]).toBeDefined()
+    expect(s.log.length).toBeGreaterThanOrEqual(logLen)
+  })
+
   it('viewer: perubahan tidak sampai ke server', async () => {
     const c = connect(viewer)
     await c.synced
@@ -151,6 +188,56 @@ describe('server mandiri', () => {
     expect(n.devices[t.targets[1].id]).toMatchObject({ up24: 1, rtt24: 1.5 })
     expect(n.devices[t.targets[0].id].up24).toBe(0)
     expect((await fetch(`${BASE}/api/nms`)).status).toBe(401)
+  })
+
+  it('alarm: probe DOWN membuka, viewer ditolak ack, editor ack dari sesi, UP menutup', async () => {
+    const auth = { authorization: 'Bearer probe-token-0123456789', 'content-type': 'application/json' }
+    const t = await (await fetch(`${BASE}/api/probe/targets`, { headers: auth })).json() as { targets: { id: string }[] }
+    const id = t.targets[1].id
+    const report = (ok: boolean) => fetch(`${BASE}/api/probe/report`, { method: 'POST', headers: auth, body: JSON.stringify({ results: [{ id, ok }] }) })
+    await report(false); await report(false) // probe: DOWN setelah 2 kali gagal
+    type A = { id: number; device: string; state: string; ack_by: string | null; note: string | null }
+    const list = async (q: string) => await (await fetch(`${BASE}/api/alarms?${q}`, { headers: cookieOf(viewer) })).json() as A[]
+    const a = (await list('state=open')).find((x) => x.device === id)!
+    expect(a).toBeDefined()
+    expect((await fetch(`${BASE}/api/alarms?state=x`, { headers: cookieOf(viewer) })).status).toBe(400)
+    expect((await fetch(`${BASE}/api/alarms?limit=0`, { headers: cookieOf(viewer) })).status).toBe(400)
+    const post = (sid: string, path: string, b: unknown) => fetch(`${BASE}/api/alarms/${path}`, { method: 'POST', headers: { ...H, ...cookieOf(sid) }, body: JSON.stringify(b) })
+    expect((await post(viewer, `${a.id}/ack`, {})).status).toBe(403)
+    expect((await post(viewer, `${a.id}/note`, { note: 'x' })).status).toBe(403)
+    expect((await post(editor, '999999/ack', {})).status).toBe(404)
+    expect(await (await post(editor, `${a.id}/ack`, { ack_by: 'palsu' })).json()).toMatchObject({ state: 'ack', ack_by: 'Nama ed' })
+    expect((await post(editor, `${a.id}/ack`, {})).status).toBe(409)
+    expect((await post(editor, `${a.id}/note`, { note: 'x'.repeat(501) })).status).toBe(400)
+    expect(await (await post(editor, `${a.id}/note`, { note: 'kabel uplink dicek' })).json()).toMatchObject({ note: 'kabel uplink dicek' })
+    await report(true)
+    expect((await list('state=resolved')).find((x) => x.id === a.id)).toMatchObject({ state: 'resolved' })
+    expect((await list('state=open,ack')).some((x) => x.device === id)).toBe(false)
+  })
+
+  it('audit: login gagal tanpa sandi, aksi tercatat, hanya admin yang boleh baca', async () => {
+    expect(await login('ed', 'RahasiaSalah-xyz')).toBeUndefined()
+    expect(await login('RahasiaSalah xyz!', 'apa saja')).toBeUndefined() // bukan bentuk username: tidak disimpan apa adanya
+    type E = { seq: number; user: string | null; action: string; target: string | null; detail: string | null }
+    const get = (sid: string, q = '') => fetch(`${BASE}/api/audit${q}`, { headers: cookieOf(sid) })
+    expect((await get(viewer)).status).toBe(403)
+    expect((await get(editor)).status).toBe(403)
+    expect((await get(viewer, '/users')).status).toBe(403)
+    expect((await get(admin, '?limit=0')).status).toBe(400)
+    expect((await get(admin, '?before=x')).status).toBe(400)
+    const log = await (await get(admin, '?limit=500')).json() as E[]
+    expect(JSON.stringify(log)).not.toContain('RahasiaSalah')
+    expect(log).toContainEqual(expect.objectContaining({ user: 'ed', action: 'login.gagal' }))
+    expect(log).toContainEqual(expect.objectContaining({ user: '(tidak valid)', action: 'login.gagal' }))
+    expect(log).toContainEqual(expect.objectContaining({ user: 'admin', action: 'pengguna.tambah', target: 'vi', detail: 'viewer' }))
+    expect(log).toContainEqual(expect.objectContaining({ user: 'ed', action: 'alarm.ack' }))
+    expect(log).toContainEqual(expect.objectContaining({ user: 'ed', action: 'logout' }))
+    expect(log.some((e) => e.action === 'peta.edit' && /perubahan/.test(e.detail ?? ''))).toBe(true)
+    const page = await (await get(admin, `?limit=2&before=${log[0].seq}`)).json() as E[]
+    expect(page.map((e) => e.seq)).toEqual(log.slice(1, 3).map((e) => e.seq))
+    const u = await (await get(admin, '/users')).json() as { users: { username: string; last: number | null }[]; failed: number }
+    expect(u.users.map((x) => x.username).sort()).toEqual(['admin', 'ed', 'vi'])
+    expect(u.failed).toBeGreaterThanOrEqual(2)
   })
 
   it('login gagal berulang dibatasi', async () => {

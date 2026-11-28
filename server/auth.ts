@@ -1,6 +1,9 @@
-import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
+import { createHash, randomBytes, scrypt, scryptSync, timingSafeEqual } from 'node:crypto'
+import { isIPv4 } from 'node:net'
+import { promisify } from 'node:util'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { ServerHost, ServerPlugin } from './host.ts'
+import { audit } from './audit.ts'
 import { db } from './db.ts'
 
 // Login + peran. Pengguna dan sesi di SQLite (sesi bertahan saat server restart).
@@ -19,10 +22,12 @@ export function hashPass(pass: string) {
   const salt = randomBytes(16)
   return `scrypt$${salt.toString('hex')}$${scryptSync(pass, salt, 32).toString('hex')}`
 }
-function checkPass(pass: string, stored: string) {
+// hashPass tetap sinkron: hanya dipakai CLI/seed dan users.add/setPass (jarang, bukan jalur login); jalur login/akun memakai versi async
+const scryptAsync = promisify(scrypt) as (pass: string, salt: Buffer, len: number) => Promise<Buffer>
+async function checkPass(pass: string, stored: string) {
   const [alg, salt, hash] = stored.split('$')
   if (alg !== 'scrypt' || !salt || !hash) return false
-  const a = scryptSync(pass, Buffer.from(salt, 'hex'), 32), b = Buffer.from(hash, 'hex')
+  const a = await scryptAsync(pass, Buffer.from(salt, 'hex'), 32), b = Buffer.from(hash, 'hex')
   return a.length === b.length && timingSafeEqual(a, b)
 }
 const DUMMY = hashPass(randomBytes(8).toString('hex')) // pengguna tak dikenal tetap dihitung scrypt: waktu respons sama
@@ -74,29 +79,62 @@ const WINDOW = 15 * 60_000
 const fails = new Map<string, { n: number; until: number }>()
 const blocked = (k: string) => { const f = fails.get(k); return !!f && f.until > Date.now() && f.n >= (k.startsWith('ip:') ? 50 : 10) }
 const fail = (k: string) => { const f = fails.get(k), now = Date.now(); fails.set(k, f && f.until > now ? { n: f.n + 1, until: f.until } : { n: 1, until: now + WINDOW }) }
-export const clientIp = (req: IncomingMessage) => String(req.headers['x-forwarded-for'] ?? '').split(',')[0].trim() || req.socket.remoteAddress || '?'
+// Alamat loopback/privat (127/8, ::1, 10/8, 172.16/12, 192.168/16, fc00::/7), termasuk bentuk ::ffff:a.b.c.d
+export function isPrivateAddr(addr: string) {
+  const a = addr.toLowerCase().replace(/^::ffff:/, '')
+  if (isIPv4(a)) { const [x, y] = a.split('.').map(Number); return x === 127 || x === 10 || (x === 172 && y >= 16 && y <= 31) || (x === 192 && y === 168) }
+  return a === '::1' || /^f[cd][0-9a-f]{2}:/.test(a)
+}
+// x-forwarded-for hanya dipercaya bila peer soket adalah proxy lokal/privat; NETMAP_TRUST_PROXY=1 selalu percaya, =0 tidak pernah (kalau tidak, header palsu melewati batas 50/IP)
+export function clientIp(req: Pick<IncomingMessage, 'headers' | 'socket'>) {
+  const peer = req.socket.remoteAddress ?? '', mode = process.env.NETMAP_TRUST_PROXY
+  const trust = mode === '1' || (mode !== '0' && isPrivateAddr(peer))
+  return (trust && String(req.headers['x-forwarded-for'] ?? '').split(',')[0].trim()) || peer || '?'
+}
+
+// ---- Validasi returnTo: hanya path relatif lokal, mempertahankan query string, bebas open-redirect dan loop login
+export function safeReturnTo(raw: string | null | undefined): string {
+  if (!raw) return '/'
+  const s = raw.trim()
+  if (!s || s.length > 512 || !s.startsWith('/') || s.startsWith('//') || /[\x00-\x1f\x7f\\]/.test(s)) return '/'
+  try {
+    const u = new URL(s, 'http://local.invalid')
+    if (u.origin !== 'http://local.invalid') return '/'
+    if (!u.pathname.startsWith('/') || u.pathname.startsWith('//')) return '/'
+    if (/^\/(login|logout)(\/|$)/.test(u.pathname)) return '/'
+    return `${u.pathname}${u.search}`
+  } catch {
+    return '/'
+  }
+}
 
 // ---- HTML kecil untuk halaman server (login, akun, admin)
 export const esc = (s: unknown) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 const ICONS = ['/favicon.svg', '/favicon.ico', '/apple-touch-icon.png', '/fonts/plus-jakarta-sans.woff2'] // aset publik: boleh diambil sebelum login
-const page = (title: string, body: string) => `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>${esc(title)} · Campus Netmap</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
+const page = (title: string, body: string) => `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="theme-color" content="#0D5C75"><title>${esc(title)} · NetTwin Kampus</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <script>try{var t=localStorage.getItem('netmap-theme');if(t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark')}catch(e){}</script>
-<style>@font-face{font-family:'Plus Jakarta Sans';src:url(/fonts/plus-jakarta-sans.woff2) format('woff2');font-weight:200 800;font-display:swap}:root{--bg:oklch(.984 .004 255);--card:#fff;--fg:oklch(.21 .018 255);--muted:oklch(.5 .016 255);--line:oklch(.924 .008 255);--line2:oklch(.868 .011 255);--acc:oklch(.54 .2 262);--acc2:oklch(.47 .19 262);--err:oklch(.5 .19 26);--ok:oklch(.46 .14 152);--field:#fff;--hover:oklch(.966 .006 255);--ph:oklch(.62 .014 255);--chip:oklch(.966 .006 255);--chipadm:oklch(.95 .03 262);--chipon:oklch(.95 .05 152);--chipoff:oklch(.96 .02 26);--avbg:oklch(.95 .03 262);--pop:#fff;--ring:oklch(.54 .2 262/.18);color-scheme:light}
-.dark{--bg:#090a0d;--card:#111316;--fg:#eff0f3;--muted:#a2a5aa;--line:#282a2e;--line2:#3d4045;--acc:#4766ca;--acc2:#82a0f6;--err:#f97772;--ok:#5dc47e;--field:#1c1e22;--hover:#1c1e22;--ph:#8a8c91;--chip:#1c1e22;--chipadm:#82a0f624;--chipon:#5dc47e24;--chipoff:#f9777224;--avbg:#82a0f624;--pop:#1c1e22;--ring:#82a0f640;color-scheme:dark}
-*{box-sizing:border-box}body{font:14px/1.5 'Plus Jakarta Sans Variable','Plus Jakarta Sans',system-ui,sans-serif;margin:0;background:var(--bg);color:var(--fg);-webkit-font-smoothing:antialiased}main{max-width:960px;margin:0 auto;padding:32px 16px}h2{font-size:20px;line-height:1.3;margin:12px 0 16px}
-form.box{width:min(360px,calc(100% - 32px));margin:14vh auto 0;padding:28px 24px;background:var(--card);border-radius:14px;box-shadow:0 1px 2px oklch(.21 .018 255/.06),0 0 0 1px var(--line)}form.box img{width:40px;height:40px;display:block}form.box h1{font-size:20px;line-height:1.3;margin:14px 0 2px}form.box p{margin:0 0 16px}form.box label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-top:12px}form.box input{margin-top:4px}form.box button{width:100%;margin-top:20px}
+<style>@font-face{font-family:'Plus Jakarta Sans';src:url(/fonts/plus-jakarta-sans.woff2) format('woff2');font-weight:200 800;font-display:swap}:root{--bg:#F7F6F2;--card:#F7F6F2;--fg:#181A18;--muted:#4F534D;--line:#D6D2C7;--line2:#8A8679;--acc:#0D5C75;--acc2:#0D5C75;--err:#B4232C;--ok:#0E6B4C;--field:#F7F6F2;--hover:#EFEDE6;--ph:#5E625B;--chip:#EFEDE6;--chipadm:#E0E9EA;--chipon:#E1EBE4;--chipoff:#F4E3E0;--avbg:#E0E9EA;--pop:#F7F6F2;--ring:rgb(13 92 117/.22);color-scheme:light}
+.dark{--bg:#111312;--card:#181B19;--fg:#ECEDE8;--muted:#A7ABA3;--line:#2C302C;--line2:#6A6E66;--acc:#1D6A82;--acc2:#5BB8D4;--err:#F2736B;--ok:#45C28E;--field:#111312;--hover:#222623;--ph:#8C9088;--chip:#222623;--chipadm:#18292E;--chipon:#172A21;--chipoff:#34201E;--avbg:#18292E;--pop:#181B19;--ring:rgb(91 184 212/.28);color-scheme:dark}
+*{box-sizing:border-box}html,body{overflow-x:clip}body{font:14px/1.5 'Plus Jakarta Sans Variable','Plus Jakarta Sans',system-ui,sans-serif;margin:0;background:var(--bg);color:var(--fg);-webkit-font-smoothing:antialiased}main{max-width:960px;margin:0 auto;padding:32px 16px}h2{font-size:20px;line-height:1.3;margin:12px 0 16px}
+form.box{width:min(360px,calc(100% - 32px));margin:14vh auto 0;padding:28px 24px;background:var(--card);border-radius:14px;border:1px solid var(--line)}form.box img{width:40px;height:40px;display:block}form.box h1{font-size:20px;line-height:1.3;margin:14px 0 2px}form.box p{margin:0 0 16px}form.box label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-top:12px}form.box input{margin-top:4px}form.box button{width:100%;margin-top:20px}
 input,select,button{font:inherit;font-size:14px;min-height:36px;padding:6px 10px;border:1px solid var(--line2);border-radius:8px;background:var(--field);color:var(--fg)}form.box input{width:100%}input::placeholder{color:var(--ph)}input:focus,select:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px var(--ring)}button:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-button{cursor:pointer;font-weight:600;transition:background-color .15s,border-color .15s,transform .15s}button:hover:not(:disabled){background:var(--hover)}button:active:not(:disabled){transform:scale(.98)}button:disabled{opacity:.5;cursor:default}form.box button,form.row>button:last-child,.add button{background:var(--acc);border-color:var(--acc);color:#fff}form.box button:hover:not(:disabled),form.row>button:last-child:hover:not(:disabled),.add button:hover:not(:disabled){background:var(--acc2);border-color:var(--acc2)}
-.err{color:var(--err);font-weight:500}.ok{color:var(--ok);font-weight:500}table{width:100%;border-collapse:collapse;background:var(--card);border-radius:12px;overflow:hidden;box-shadow:0 0 0 1px var(--line)}th{font-size:12px;font-weight:600;color:var(--muted)}td,th{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}tr:last-child td{border-bottom:0}td form{display:inline-flex;gap:6px;margin:2px 0}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}.row>input{flex:1 1 140px;min-width:0}a{color:var(--acc2);text-decoration-color:var(--line2);text-underline-offset:3px}.muted{color:var(--muted);font-size:13px}.w{font-weight:600}@media(max-width:640px){.card.flush{overflow-x:auto}table{min-width:560px}details.more .pop{right:0}}.card{background:var(--card);border-radius:12px;box-shadow:0 0 0 1px var(--line);padding:16px;margin-bottom:16px}.card h3{font-size:13px;margin:0 0 12px}.card.flush{padding:0}.card.flush table{overflow:visible;box-shadow:none}.top{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:4px}.top h2{margin:0}.add{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;align-items:end}.add label{font-size:12px;font-weight:600;color:var(--muted)}.add input,.add select{width:100%;margin-top:4px}
-.who{display:flex;align-items:center;gap:10px}.av{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:50%;background:var(--avbg);color:var(--acc2);font-weight:600;font-size:13px;text-transform:uppercase}.chip{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600;background:var(--chip);color:var(--muted)}.chip.admin{background:var(--chipadm);color:var(--acc2)}.chip.on{background:var(--chipon);color:var(--ok)}.chip.off{background:var(--chipoff);color:var(--err)}
-details.more{position:relative}details.more summary{cursor:pointer;list-style:none;display:inline-block;padding:6px 10px;border:1px solid var(--line2);border-radius:8px;font-weight:600;background:var(--field)}details.more summary::-webkit-details-marker{display:none}details.more[open] summary{background:var(--hover)}details.more .pop{position:absolute;right:0;z-index:5;margin-top:6px;width:260px;padding:12px;background:var(--pop);border-radius:12px;box-shadow:0 10px 24px -6px oklch(.21 .018 255/.18),0 0 0 1px var(--line);display:flex;flex-direction:column;gap:10px}details.more .pop form{display:flex;gap:6px;margin:0}details.more .pop input{flex:1;min-width:0}button.danger{color:var(--err);border-color:var(--err)}@media(prefers-reduced-motion:reduce){*{transition:none!important}}</style></head><body>${body}</body></html>`
-const loginPage = (err: string) => page('Masuk', `<main><form class="box" method="post" action="/login" toolname="login" tooldescription="Sign in to Campus Netmap with username and password."><img src="/favicon.svg" alt=""><h1>Campus Netmap</h1><p class="muted">Masuk untuk membuka peta jaringan kampus.</p>${err ? `<p class="err" role="alert">${esc(err)}</p>` : ''}<label>User<input name="user" autocomplete="username" autofocus required></label><label>Password<input name="pass" type="password" autocomplete="current-password" required></label><button>Masuk</button></form></main>`)
+button{cursor:pointer;font-weight:600;transition:background-color .15s,border-color .15s,transform .15s}button:hover:not(:disabled){background:var(--hover)}button:active:not(:disabled){transform:scale(.98)}button:disabled{opacity:.5;cursor:default}form.box button,form.row>button:last-child,.add button{background:var(--fg);border-color:var(--fg);color:var(--bg)}form.box button:hover:not(:disabled),form.row>button:last-child:hover:not(:disabled),.add button:hover:not(:disabled){opacity:.9;background:var(--fg);border-color:var(--fg)}
+.err{color:var(--err);font-weight:500}.ok{color:var(--ok);font-weight:500}table{width:100%;border-collapse:collapse;background:var(--card);border-radius:12px;overflow:hidden;border:1px solid var(--line)}th{font-size:12px;font-weight:600;color:var(--muted)}td,th{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}tr:last-child td{border-bottom:0}td form{display:inline-flex;gap:6px;margin:2px 0}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}.row>input{flex:1 1 140px;min-width:0}a{color:var(--acc2);text-decoration-color:var(--line2);text-underline-offset:3px}.muted{color:var(--muted);font-size:13px}.w{font-weight:600}@media(max-width:640px){.card.flush{overflow-x:auto}table{min-width:560px}details.more .pop{right:0}}.card{background:var(--card);border-radius:12px;border:1px solid var(--line);padding:16px;margin-bottom:16px}.card h3{font-size:13px;margin:0 0 12px}.card.flush{padding:0}.card.flush table{overflow:visible;border:0}.top{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:4px}.top h2{margin:0}.add{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;align-items:end}.add label{font-size:12px;font-weight:600;color:var(--muted)}.add input,.add select{width:100%;margin-top:4px}
+.who{display:flex;align-items:center;gap:10px}.av{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:50%;background:var(--avbg);color:var(--acc2);font-weight:600;font-size:13px;text-transform:uppercase}.chip{display:inline-block;padding:1px 8px;border-radius:6px;font-size:12px;font-weight:600;background:var(--chip);color:var(--muted)}.chip.admin{background:var(--chipadm);color:var(--acc2)}.chip.on{background:var(--chipon);color:var(--ok)}.chip.off{background:var(--chipoff);color:var(--err)}
+details.more{position:relative}details.more summary{cursor:pointer;list-style:none;display:inline-block;padding:6px 10px;border:1px solid var(--line2);border-radius:8px;font-weight:600;background:var(--field)}details.more summary::-webkit-details-marker{display:none}details.more[open] summary{background:var(--hover)}details.more .pop{position:absolute;right:0;z-index:5;margin-top:6px;width:260px;padding:12px;background:var(--pop);border-radius:12px;border:1px solid var(--line);display:flex;flex-direction:column;gap:10px}details.more .pop form{display:flex;gap:6px;margin:0}details.more .pop input{flex:1;min-width:0}button.danger{color:var(--err);border-color:var(--err)}@media(prefers-reduced-motion:reduce){*{transition:none!important}}</style></head><body>${body}</body></html>`
+const loginPage = (err: string, returnTo = '/') => {
+  const safe = safeReturnTo(returnTo)
+  const hidden = safe !== '/' ? `<input type="hidden" name="returnTo" value="${esc(safe)}">` : ''
+  return page('Masuk', `<main><form class="box" method="post" action="/login" toolname="login" tooldescription="Sign in to NetTwin Kampus with username and password.">${hidden}<img src="/favicon.svg" alt=""><h1>NetTwin Kampus</h1><p class="muted">Masuk untuk membuka pemantauan jaringan kampus.</p>${err ? `<p class="err" role="alert">${esc(err)}</p>` : ''}<label>User<input name="user" autocomplete="username" autofocus required></label><label>Password<input name="pass" type="password" autocomplete="current-password" required></label><button>Masuk</button></form></main>`)
+}
 const html = (res: ServerResponse, code: number, body: string) => { res.writeHead(code, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY' }); res.end(body) }
+const fail500 = (res: ServerResponse, e: unknown) => { console.error('netmap: auth', e); if (!res.headersSent) { res.writeHead(500, { 'content-type': 'text/plain' }) } res.end('Kesalahan server') }
 const redirect = (res: ServerResponse, to: string, cookie?: string) => { res.writeHead(303, { location: to, ...(cookie ? { 'set-cookie': cookie } : {}) }); res.end() }
 const form = (req: IncomingMessage) => new Promise<URLSearchParams>((done) => {
   let b = ''
   req.on('data', (c) => { b += c; if (b.length > 4000) req.destroy() })
   req.on('end', () => done(new URLSearchParams(b)))
+  req.on('close', () => done(new URLSearchParams())) // dibuang di tengah jalan (terlalu besar): tetap selesai, tidak menggantung
 })
 
 // Halaman akun (semua pengguna): ganti kata sandi sendiri
@@ -140,6 +178,7 @@ function adminAction(f: URLSearchParams, me: User): [string, boolean] {
     if (err) return [err, false]
     if (users.byName(username)) return ['Username sudah dipakai', false]
     users.add(username, name, role as Role, pass)
+    audit(me, 'pengguna.tambah', username, role)
     return [`Pengguna ${username} ditambahkan`, true]
   }
   if (!target) return ['Pengguna tidak ada', false]
@@ -149,21 +188,21 @@ function adminAction(f: URLSearchParams, me: User): [string, boolean] {
     const role = f.get('role') as Role
     if (!ROLES.includes(role)) return ['Peran tidak dikenal', false]
     if (lastAdmin && role !== 'admin') return ['Harus ada minimal satu admin aktif', false]
-    users.setRole(id, role); return [`Peran ${target.username} = ${role}`, true]
+    users.setRole(id, role); audit(me, 'pengguna.peran', target.username, `${target.role} → ${role}`); return [`Peran ${target.username} = ${role}`, true]
   }
   if (op === 'pass') {
     const pass = f.get('pass') ?? ''
     if (pass.length < 8) return ['Kata sandi minimal 8 karakter', false]
-    users.setPass(id, pass); return [`Kata sandi ${target.username} diganti`, true]
+    users.setPass(id, pass); audit(me, 'pengguna.sandi', target.username); return [`Kata sandi ${target.username} diganti`, true]
   }
   if (op === 'disable' || op === 'enable') {
     if (op === 'disable' && (id === me.id || lastAdmin)) return ['Tidak bisa menonaktifkan akun ini', false]
-    users.setDisabled(id, op === 'disable'); return [`${target.username} ${op === 'disable' ? 'dinonaktifkan' : 'diaktifkan'}`, true]
+    users.setDisabled(id, op === 'disable'); audit(me, op === 'disable' ? 'pengguna.nonaktif' : 'pengguna.aktif', target.username); return [`${target.username} ${op === 'disable' ? 'dinonaktifkan' : 'diaktifkan'}`, true]
   }
   if (op === 'delete') {
     if (id === me.id) return ['Tidak bisa menghapus akun sendiri', false]
     if (lastAdmin) return ['Harus ada minimal satu admin aktif', false]
-    users.remove(id); return [`Pengguna ${target.username} dihapus`, true]
+    users.remove(id); audit(me, 'pengguna.hapus', target.username); return [`Pengguna ${target.username} dihapus`, true]
   }
   return ['Aksi tidak dikenal', false]
 }
@@ -177,7 +216,9 @@ export function auth(env: { NETMAP_USER?: string; NETMAP_PASS?: string }): Serve
     db.prepare('DELETE FROM sessions WHERE expires < ?').run(Date.now())
     server.middlewares.use((req, res, next) => {
       const path = (req.url ?? '/').split('?')[0]
-      if (path === '/healthz') { res.writeHead(200, { 'content-type': 'text/plain' }); return void res.end('ok') }
+      if (path === '/healthz') {
+        try { db.prepare('SELECT 1').get(); res.writeHead(200, { 'content-type': 'text/plain' }); return void res.end('ok') } catch { res.writeHead(503, { 'content-type': 'text/plain' }); return void res.end('db error') }
+      }
       if (path.startsWith('/api/probe/')) return next()
       if (ICONS.includes(path)) return next() // ikon situs boleh diambil sebelum login
       // Permintaan yang mengubah sesuatu harus dari situs ini sendiri (cookie SameSite=Strict + cek Origin)
@@ -187,49 +228,68 @@ export function auth(env: { NETMAP_USER?: string; NETMAP_PASS?: string }): Serve
         if (host !== req.headers.host) { res.writeHead(403); return void res.end('Origin ditolak') }
       }
       if (path === '/logout') {
-        const sid = sidOf(req); if (sid) db.prepare('DELETE FROM sessions WHERE sid = ?').run(sha(sid))
+        const sid = sidOf(req), who = userOf(req)
+        if (sid) db.prepare('DELETE FROM sessions WHERE sid = ?').run(sha(sid))
+        if (who) { revoke(who.id); audit(who, 'logout') } // socket /collab yang sudah terbuka ikut ditutup
         return redirect(res, '/login', `${COOKIE}=; Path=/; Max-Age=0`)
       }
       if (path === '/login' && req.method === 'POST') {
-        void form(req).then((f) => setTimeout(() => { // jeda 1 detik = pelan untuk tebak-tebakan
+        void form(req).then((f) => setTimeout(async () => { // jeda 1 detik = pelan untuk tebak-tebakan
+         try {
           const name = (f.get('user') ?? '').slice(0, 64), ip = clientIp(req)
-          if (blocked(`ip:${ip}`) || blocked(`u:${name.toLowerCase()}`)) return html(res, 429, loginPage('Terlalu banyak percobaan. Coba lagi 15 menit lagi.'))
+          const returnTo = safeReturnTo(f.get('returnTo'))
+          if (blocked(`ip:${ip}`) || blocked(`u:${name.toLowerCase()}`)) return html(res, 429, loginPage('Terlalu banyak percobaan. Coba lagi 15 menit lagi.', returnTo))
           const u = users.byName(name)
-          const good = checkPass(f.get('pass') ?? '', u?.hash ?? DUMMY) && !!u && !u.disabled
-          if (!good) { fail(`ip:${ip}`); fail(`u:${name.toLowerCase()}`); return html(res, 401, loginPage('User atau password salah')) }
+          fail(`ip:${ip}`); fail(`u:${name.toLowerCase()}`) // dihitung sebelum await: tebakan paralel tak lolos cek blocked bersamaan
+          const good = (await checkPass(f.get('pass') ?? '', u?.hash ?? DUMMY)) && !!u && !u.disabled
+          // Hanya username (yang berbentuk username sah, supaya sandi yang salah ketik di kolom user tidak tersimpan), tidak pernah sandi
+          if (!good) { audit(USERNAME.test(name) ? name : '(tidak valid)', 'login.gagal', null, ip); return html(res, 401, loginPage('User atau password salah', returnTo)) }
+          const f2 = fails.get(`ip:${ip}`); if (f2 && --f2.n <= 0) fails.delete(`ip:${ip}`) // berhasil: hitungan IP dikembalikan
           const sid = randomBytes(24).toString('hex'), now = Date.now()
           db.prepare('INSERT INTO sessions (sid, user_id, created, expires) VALUES (?, ?, ?, ?)').run(sha(sid), u.id, now, now + SESSION_MS)
           fails.delete(`u:${name.toLowerCase()}`)
+          audit(u, 'login', null, ip)
           const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : ''
-          redirect(res, '/', `${COOKIE}=${sid}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${SESSION_MS / 1000}${secure}`)
+          redirect(res, returnTo, `${COOKIE}=${sid}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${SESSION_MS / 1000}${secure}`)
+         } catch (e) { fail500(res, e) }
         }, 1000))
         return
       }
       const user = userOf(req)
       ;(req as IncomingMessage & { user?: User | null }).user = user
       if (user) {
-        if (path === '/login') return redirect(res, '/')
+        if (path === '/login') {
+          const rt = safeReturnTo(new URL(req.url ?? '/login', 'http://local.invalid').searchParams.get('returnTo'))
+          return redirect(res, rt)
+        }
         if (path === '/api/me') { res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }); return void res.end(JSON.stringify(user)) }
         if (path === '/account') {
           if (req.method !== 'POST') return html(res, 200, accountPage(user))
-          return void form(req).then((f) => {
+          return void form(req).then(async (f) => {
             const full = users.byName(user.username)!
-            if (!checkPass(f.get('old') ?? '', full.hash)) return html(res, 400, accountPage(user, 'Kata sandi sekarang salah'))
+            if (!(await checkPass(f.get('old') ?? '', full.hash))) return html(res, 400, accountPage(user, 'Kata sandi sekarang salah'))
             const pass = f.get('pass') ?? ''
             if (pass.length < 8) return html(res, 400, accountPage(user, 'Kata sandi minimal 8 karakter'))
             users.setPass(user.id, pass)
+            audit(user, 'sandi.ganti')
             redirect(res, '/login', `${COOKIE}=; Path=/; Max-Age=0`)
-          })
+          }).catch((e) => fail500(res, e))
         }
         if (path === '/admin') {
           if (!can(user, 'admin')) return html(res, 403, page('Ditolak', '<main><p>Hanya admin. <a href="/">Kembali</a></p></main>'))
           if (req.method !== 'POST') return html(res, 200, adminPage(user))
-          return void form(req).then((f) => { const [msg, ok] = adminAction(f, user); html(res, ok ? 200 : 400, adminPage(user, msg, ok)) })
+          return void form(req).then((f) => { const [msg, ok] = adminAction(f, user); html(res, ok ? 200 : 400, adminPage(user, msg, ok)) }).catch((e) => fail500(res, e))
         }
         return next()
       }
-      if (path === '/login') return html(res, 200, loginPage(''))
-      if (req.method === 'GET' && req.headers.accept?.includes('text/html')) return redirect(res, '/login')
+      if (path === '/login') {
+        const rt = safeReturnTo(new URL(req.url ?? '/login', 'http://local.invalid').searchParams.get('returnTo'))
+        return html(res, 200, loginPage('', rt))
+      }
+      if (req.method === 'GET' && req.headers.accept?.includes('text/html')) {
+        const rt = safeReturnTo(req.url)
+        return redirect(res, rt === '/' ? '/login' : `/login?returnTo=${encodeURIComponent(rt)}`)
+      }
       res.writeHead(401); res.end('Unauthorized')
     })
     // WebSocket kolaborasi: tolak tanpa sesi (didaftarkan lebih dulu dari handler collab), simpan pengguna di req

@@ -58,9 +58,8 @@ export interface RoomProps {
   locked?: boolean // terkunci: tidak bisa digeser/diubah/dihapus
   level: number
   kind: 'room' | 'corridor' | 'stair' | 'void' // void = bukaan tanpa lantai (kotak ber-X)
-  stair?: string // tangga: id tangga (semua segmen satu tangga berbagi id ini; lihat src/stairs.ts)
-  seq?: number // tangga: urutan segmen di jalur jalan, dari bawah ke atas
-  flat?: boolean // bordes / ruang istirahat tanpa anak tangga (penghubung di tengah tangga)
+  stair?: string // tangga: id tangga; tiap lantai yang dilalui menyimpan satu salinan dengan jejak sama (lihat src/stairs.ts)
+  shape?: StairShape // tangga: bentuk isi jejak; kosong = lurus
   ramp?: boolean // landai (panah arah), bukan anak tangga
   axis?: boolean // tangga: anak tangga diputar 90° (lari sepanjang sisi pendek)
   rev?: boolean // tangga: ujung bawah/atas ditukar (panah naik berbalik)
@@ -69,6 +68,8 @@ export interface RoomProps {
   capacity?: number // kapasitas orang
   name: string
 }
+
+export type StairShape = 'straight' | 'landing' | 'u' // lurus, lurus + bordes di tengah, U (dua lajur + bordes di ujung)
 
 export type Devices = FeatureCollection<Point, DeviceProps>
 export type Rooms = FeatureCollection<Polygon, RoomProps>

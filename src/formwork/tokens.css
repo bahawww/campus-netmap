@@ -1,0 +1,185 @@
+/* Token Formwork — palet "Batu & Petrol" (PLAN.md §3, Fase 2).
+   Semua nilai --fw-* di :root (terang) dan .dark (gelap) adalah hex padat 6 digit
+   dan diverifikasi oleh tests/palette.test.ts (WCAG 2.x AA + simulasi deuteranopia).
+   Mode gelap memakai kelas .dark yang sama dengan aplikasi (src/theme.ts). */
+
+@theme {
+  --font-weight-body: 500;
+  --font-weight-title: 600;
+  --font-weight-figure: 700;
+
+  --text-micro: 11px;
+  --text-micro--line-height: 14px;
+  --text-caption: 12px;
+  --text-caption--line-height: 16px;
+  --text-body: 13px;
+  --text-body--line-height: 20px;
+  --text-body-lg: 14px;
+  --text-body-lg--line-height: 20px;
+  --text-title: 16px;
+  --text-title--line-height: 22px;
+  --text-page: 20px;
+  --text-page--line-height: 28px;
+  --text-value: 28px;
+  --text-value--line-height: 32px;
+  --text-wall: 40px;
+  --text-wall--line-height: 44px;
+
+  --radius-chip: 4px;
+  --radius-ctl: 6px;
+  --radius-card: 8px;
+  --radius-frame: 12px;
+}
+
+@theme inline {
+  --color-bg: var(--fw-bg);
+  --color-surface: var(--fw-surface);
+  --color-surface-2: var(--fw-surface-2);
+  --color-fg: var(--fw-fg);
+  --color-muted: var(--fw-muted);
+  --color-subtle: var(--fw-subtle);
+  --color-neutral: var(--fw-neutral);
+  --color-border: var(--fw-border);
+  --color-border-strong: var(--fw-border-strong);
+  --color-accent: var(--fw-accent);
+  --color-success: var(--fw-success);
+  --color-warning: var(--fw-warning);
+  --color-error: var(--fw-error);
+  --color-surface-accent: var(--fw-surface-accent);
+  --color-surface-success: var(--fw-surface-success);
+  --color-surface-warning: var(--fw-surface-warning);
+  --color-surface-error: var(--fw-surface-error);
+  --color-accent-fill: var(--fw-accent-fill);
+  --color-error-fill: var(--fw-error-fill);
+  --color-success-fill: var(--fw-success-fill);
+  --color-warning-fill: var(--fw-warning-fill);
+  --color-on-fill: var(--fw-on-fill);
+  --color-ink: var(--fw-ink);
+  --color-on-ink: var(--fw-on-ink);
+  --color-chart-1: var(--fw-chart-1);
+  --color-chart-2: var(--fw-chart-2);
+  --color-chart-3: var(--fw-chart-3);
+  --color-chart-4: var(--fw-chart-4);
+  --color-chart-5: var(--fw-chart-5);
+  --color-chart-neutral: var(--fw-neutral);
+  --color-map-ground: var(--map-ground);
+  --color-sig-normal: var(--sig-normal);
+  --color-sig-unknown: var(--sig-unknown);
+  --color-sig-maint: var(--sig-maint);
+  --color-sig-warn: var(--sig-warn);
+  --color-sig-down: var(--sig-down);
+  --color-sig-select: var(--sig-select);
+  --shadow-float: var(--elev-float);
+  --shadow-modal: var(--elev-modal);
+}
+
+:root {
+  --fw-bg: #F7F6F2;
+  --fw-surface: #EFEDE6;
+  --fw-surface-2: #E4E1D8;
+  --fw-fg: #181A18;
+  --fw-muted: #4F534D;
+  --fw-subtle: #5E625B;
+  --fw-neutral: #858980;
+  --fw-border: #D6D2C7;
+  --fw-border-strong: #8A8679;
+  --fw-accent: #0D5C75;
+  --fw-success: #0E6B4C;
+  --fw-warning: #8C5200;
+  --fw-error: #B4232C;
+  --fw-surface-accent: #E0E9EA;
+  --fw-surface-success: #E1EBE4;
+  --fw-surface-warning: #F1E8D8;
+  --fw-surface-error: #F4E3E0;
+  --fw-accent-fill: #0D5C75;
+  --fw-error-fill: #B4232C;
+  --fw-success-fill: #0E6B4C;
+  --fw-warning-fill: #8C5200;
+  --fw-on-fill: #FFFFFF;
+  --fw-ink: #181A18;
+  --fw-on-ink: #F7F6F2;
+  --fw-chart-1: #0D5C75;
+  --fw-chart-2: #A8461C;
+  --fw-chart-3: #5C615A;
+  --fw-chart-4: #4F6B2A;
+  --fw-chart-5: #4A5D78;
+
+  --map-ground: #ECEAE3;
+  --sig-normal: #3E423D;
+  --sig-unknown: #7A7E76;
+  --sig-maint: #56657A;
+  --sig-warn: #A66800;
+  --sig-down: #C42B33;
+  --sig-select: #0D5C75;
+
+  --elev-float: 0 1px 2px rgb(24 26 24 / 0.06), 0 8px 24px -8px rgb(24 26 24 / 0.16);
+  --elev-modal: 0 24px 48px -12px rgb(24 26 24 / 0.24);
+
+  --motion-dur-fast: 120ms;
+  --motion-dur-base: 200ms;
+  --motion-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --z-map-overlay: 10;
+  --z-dock: 20;
+  --z-panel: 30;
+  --z-popover: 40;
+  --z-modal: 50;
+  --z-toast: 60;
+}
+
+.dark {
+  --fw-bg: #111312;
+  --fw-surface: #181B19;
+  --fw-surface-2: #222623;
+  --fw-fg: #ECEDE8;
+  --fw-muted: #A7ABA3;
+  --fw-subtle: #8C9088;
+  --fw-neutral: #6B6F68;
+  --fw-border: #2C302C;
+  --fw-border-strong: #6A6E66;
+  --fw-accent: #5BB8D4;
+  --fw-success: #45C28E;
+  --fw-warning: #E4AA45;
+  --fw-error: #F2736B;
+  --fw-surface-accent: #18292E;
+  --fw-surface-success: #172A21;
+  --fw-surface-warning: #2E2615;
+  --fw-surface-error: #34201E;
+  --fw-accent-fill: #1D6A82;
+  --fw-error-fill: #B5373D;
+  --fw-success-fill: #1F7350;
+  --fw-warning-fill: #94590A;
+  --fw-on-fill: #FFFFFF;
+  --fw-ink: #262A27;
+  --fw-on-ink: #ECEDE8;
+  --fw-chart-1: #5BB8D4;
+  --fw-chart-2: #E8875C;
+  --fw-chart-3: #A0A59D;
+  --fw-chart-4: #9CC062;
+  --fw-chart-5: #9DB0CC;
+
+  --map-ground: #141715;
+  --sig-normal: #C5C9C1;
+  --sig-unknown: #6E7269;
+  --sig-maint: #8C9BB0;
+  --sig-warn: #E4AA45;
+  --sig-down: #FF6E66;
+  --sig-select: #5BB8D4;
+
+  --elev-float: 0 8px 24px -8px rgb(0 0 0 / 0.6);
+  --elev-modal: 0 24px 48px -12px rgb(0 0 0 / 0.7);
+}
+
+/* Panel peta membesar ke halaman penuh (View Transitions API). Tanpa dukungan: navigasi biasa. */
+::view-transition-group(netmap-map) {
+  animation-duration: var(--motion-dur-base);
+  animation-timing-function: var(--motion-ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none;
+  }
+}

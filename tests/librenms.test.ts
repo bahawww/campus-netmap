@@ -14,13 +14,14 @@ const dev = (id: number, hostname: string, ip: string, status: number, extra: Re
   status, status_reason: status ? '' : 'icmp', disabled: 0, ignore: 0, uptime: 90061, last_polled: '2026-10-22 09:00:00', last_ping_timetaken: 1.25,
   os: 'routeros', hardware: 'RB941', ...extra,
 })
-let fail = false
+let fail = false, noList = false
 const seenAuth: string[] = []
 const mock: Server = createServer((req, res) => {
   seenAuth.push(String(req.headers.authorization))
   if (req.headers.authorization !== `Bearer ${TOKEN}` || fail) { res.writeHead(fail ? 500 : 401); return void res.end('{}') }
   const url = new URL(req.url!, 'http://x')
   const send = (o: unknown) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ status: 'ok', message: '', ...(o as object) })) }
+  if (url.pathname === '/api/v0/devices' && noList) return send({})
   if (url.pathname === '/api/v0/devices') return send({ count: 4, devices: [dev(1, '10.0.1.16', '10.0.1.16', 1), dev(2, 'sw-ltb', '10.0.1.10', 0), dev(3, 'ap-lain', '10.9.9.9', 1), dev(4, 'mati', '10.9.9.8', 0, { disabled: 1 })] })
   if (url.pathname === '/api/v0/alerts') return send({ count: 1, alerts: [{ id: 7, device_id: 2, rule_id: 3, hostname: 'sw-ltb', state: 1, severity: 'critical', name: 'Devices up/down', timestamp: '2026-10-22 08:59:00' }] })
   if (url.pathname === '/api/v0/ports') return send({ ports: [
@@ -46,6 +47,10 @@ describe('adapter LibreNMS', () => {
   })
   it('token salah = error jelas', async () => {
     await expect(fetchLnms({ url: MOCK, token: 'salah', publicUrl: '' })).rejects.toThrow(/HTTP 401/)
+  })
+  it('respons tanpa daftar perangkat = error, bukan daftar kosong', async () => {
+    noList = true
+    try { await expect(fetchLnms({ url: MOCK, token: TOKEN, publicUrl: '' })).rejects.toThrow(/tanpa daftar perangkat/) } finally { noList = false }
   })
   it('pencocokan: kolom librenms > IP > nama; satu perangkat LibreNMS hanya dipakai sekali', () => {
     const L = (id: number, hostname: string, ip: string | null, sysName: string | null = null) => ({ device_id: id, hostname, ip, sysName, up: true, disabled: false } as LnmsDevice)
