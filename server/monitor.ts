@@ -6,7 +6,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { ServerPlugin } from './host.ts'
 import { dataDir, db, meta, tx } from './db.ts'
 import { doc } from './doc.ts'
-import { correlate, onStatus } from './alarms.ts'
+import { correlate, escalate, MAX_ESCALATIONS, onStatus } from './alarms.ts'
 import { releaseSuppressed, statusChange } from './maintenance.ts'
 import { fetchLnms, matchDevices, type LnmsAlert, type LnmsDevice, type LnmsPorts } from './librenms.ts'
 
@@ -42,17 +42,22 @@ const ping = (ip: string) => new Promise<{ ok: boolean; rtt?: number }>((done) =
 const allDevs = (): (Dev & { librenms?: string })[] => [...doc.getMap('devices').values()].map((v) => (v as { properties: Dev & { librenms?: string } }).properties).filter((p) => p?.id)
 const targets = (): Dev[] => [...doc.getMap('devices').values()].map((v) => (v as { properties: Dev }).properties).filter((p) => p && IP_OK.test(p.ip ?? ''))
 
-// ---- Notifikasi Telegram (opsional): kejadian dikumpulkan 30 detik lalu dikirim sebagai satu pesan
+// ---- Notifikasi Telegram (opsional): kejadian dikumpulkan 30 detik per chat lalu dikirim sebagai satu pesan
+// NETMAP_TELEGRAM_ESCALATE_CHAT (opsional): chat khusus eskalasi; kosong = chat biasa
 const TG_TOKEN = process.env.NETMAP_TELEGRAM_TOKEN, TG_CHAT = process.env.NETMAP_TELEGRAM_CHAT
-let outbox: string[] = [], outTimer: ReturnType<typeof setTimeout> | undefined
-function notify(line: string, log: (s: string) => void) {
-  if (!TG_TOKEN || !TG_CHAT) return
-  outbox.push(line)
-  outTimer ??= setTimeout(() => {
-    const lines = outbox
-    outbox = []; outTimer = undefined
+const TG_ESCALATE = process.env.NETMAP_TELEGRAM_ESCALATE_CHAT || TG_CHAT
+const ESCALATE_MIN = process.env.NETMAP_ESCALATE_MIN ? Number(process.env.NETMAP_ESCALATE_MIN) : 15 // menit; kosong = 15, 0 = mati
+const outbox = new Map<string, string[]>()
+function notify(line: string, log: (s: string) => void, chat = TG_CHAT) {
+  if (!TG_TOKEN || !chat) return
+  const box = outbox.get(chat)
+  if (box) { box.push(line); return }
+  outbox.set(chat, [line])
+  setTimeout(() => {
+    const lines = outbox.get(chat)!
+    outbox.delete(chat)
     const text = (lines.length > 30 ? [...lines.slice(0, 30), `… dan ${lines.length - 30} lainnya`] : lines).join('\n')
-    fetch(`https://api.telegram.org/bot${TG_TOKEN}/sendMessage`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id: TG_CHAT, text: `Campus Netmap\n${text}` }) })
+    fetch(`https://api.telegram.org/bot${TG_TOKEN}/sendMessage`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id: chat, text: `Campus Netmap\n${text}` }) })
       .then((r) => { if (!r.ok) log(`netmap: Telegram ${r.status}`) }, (e) => log(`netmap: Telegram gagal: ${e}`))
   }, 30_000)
 }
@@ -173,7 +178,13 @@ export function monitor(): ServerPlugin {
           lnms = { ...lnms, error: msg }
         }
       }
+      // Eskalasi alarm yang belum di-ack, ikut tick monitor (semua mode)
+      const escalateTick = () => {
+        const now = Date.now()
+        for (const a of escalate(ESCALATE_MIN, now)) notify(`⏫ Belum ditangani ${Math.round((now - a.opened) / 60_000)} mnt  ${a.name || a.device} (eskalasi ${a.escalations}/${MAX_ESCALATIONS})`, log, TG_ESCALATE)
+      }
       const tick = async () => {
+        try { escalateTick() } catch (e) { log(`netmap: eskalasi gagal: ${e}`) }
         if (mode !== 'server') {
           if (mode === 'librenms' && !running) { running = true; try { await pollLnms() } finally { running = false } }
           const stale = isStale()
