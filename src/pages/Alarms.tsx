@@ -5,7 +5,7 @@ import { alarmAction, fetchAlarms, isOpen, maintAction, refreshAlarms, useAlarms
 import { useDataStore } from '../dataStore'
 import { buildGraph, impactOf, useAnalysis } from '../analysis'
 import { canEdit, useMe } from '../collab'
-import { useMetricsGet } from '../metrics/client'
+import { refreshMetrics, useMetrics, useMetricsGet } from '../metrics/client'
 import type { AnomalyHistory, AnomalyRecord } from '../metrics/types'
 import { devicePath, navigate, onLinkClick, useQueryState } from '../router'
 import Shell from '../shell/Shell'
@@ -66,9 +66,7 @@ function toLocal(t: number) {
   return d.toISOString().slice(0, 16)
 }
 
-function buildAlarmTree(rows: Alarm[], allRows?: Alarm[]) {
-  const source = allRows ?? rows
-  const allIds = new Set(source.map((a) => a.id))
+function buildAlarmTree(rows: Alarm[]) {
   const rowIds = new Set(rows.map((a) => a.id))
   const kids = new Map<number, Alarm[]>()
   for (const a of rows) {
@@ -87,19 +85,17 @@ function buildAlarmTree(rows: Alarm[], allRows?: Alarm[]) {
   const top = rows
     .filter((a) => !a.parent || !rowIds.has(a.parent))
     .sort((a, b) => rank(a) - rank(b) || b.opened - a.opened)
-  return { top, kids, allIds }
+  return { top, kids }
 }
 
 function AlarmLedger({
   rows,
-  allRows,
   edit,
   now,
   onDone,
   caption,
 }: {
   rows: Alarm[]
-  allRows?: Alarm[]
   edit: boolean
   now: number
   onDone: () => void
@@ -133,7 +129,7 @@ function AlarmLedger({
     }
   }
 
-  const { top, kids } = useMemo(() => buildAlarmTree(rows, allRows), [rows, allRows])
+  const { top, kids } = useMemo(() => buildAlarmTree(rows), [rows])
 
   const toggle = (id: number) =>
     setExpanded((s) => {
@@ -355,7 +351,7 @@ function AlarmLedger({
                     type="button"
                     aria-expanded={isExpanded}
                     onClick={() => toggle(a.id)}
-                    className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-ctl border border-(--color-border) bg-(--color-surface) px-2.5 text-caption font-title text-(--color-fg)"
+                    className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-ctl border border-(--color-border) bg-(--color-surface) px-3 text-caption font-title text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
                   >
                     <ChevronRight aria-hidden="true" className={cx('size-3.5 transition-transform duration-(--motion-dur-fast)', isExpanded && 'rotate-90')} />
                     {children.length} perangkat terdampak
@@ -790,6 +786,7 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
 
 function AnomaliesTab() {
   const history = useMetricsGet<AnomalyHistory>('anomalies/history')
+  const metricsError = useMetrics((s) => s.error)
   const items = useMemo(() => history?.items ?? [], [history?.items])
   const active = useMemo(() => items.filter((a) => a.state === 'aktif'), [items])
 
@@ -853,7 +850,14 @@ function AnomaliesTab() {
         </a>
       }
     >
-      {!history ? (
+      {metricsError && !history ? (
+        <ErrorState
+          title="Gagal memuat data anomali"
+          description={metricsError}
+          retryLabel="Coba lagi"
+          onRetry={() => void refreshMetrics()}
+        />
+      ) : !history ? (
         <TableSkeleton rows={4} cols={6} label="Memuat data anomali AI…" />
       ) : (
         <DataTable
@@ -1086,7 +1090,6 @@ export default function Alarms() {
             ) : filteredActive.length > 0 ? (
               <AlarmLedger
                 rows={filteredActive}
-                allRows={active}
                 edit={edit}
                 now={now}
                 onDone={() => void loadDone()}

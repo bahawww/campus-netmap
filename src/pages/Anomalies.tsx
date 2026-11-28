@@ -169,15 +169,15 @@ export default function Anomalies() {
           )}
         </div>
 
-        {metricsError && !h && (
+        {metricsError && !h ? (
           <ErrorState
             title="Gagal memuat riwayat anomali"
             description={metricsError}
             retryLabel="Coba lagi"
             onRetry={() => void refreshMetrics()}
           />
-        )}
-
+        ) : (
+        <>
         {!h ? (
           <div className="grid grid-cols-2 gap-3 border-y border-(--color-border) py-4 lg:grid-cols-4" aria-busy="true" aria-label="Memuat ringkasan anomali">
             <Skeleton className="h-16" />
@@ -416,6 +416,8 @@ export default function Anomalies() {
             )}
           </Card>
         </div>
+        </>
+        )}
       </div>
     </Shell>
   )
