@@ -2,6 +2,7 @@
 // throughput core + utilisasi link, tabel perangkat + kejadian terbaru. Semua angka dari /api/metrics.
 import { useMemo, useState } from 'react'
 import { ChevronRight, Download, Search } from 'lucide-react'
+import { buildGraph, spofRisks } from '../analysis'
 import { useDataStore } from '../dataStore'
 import { useLive } from '../live'
 import { useMetrics } from '../metrics/client'
@@ -192,6 +193,23 @@ function Devices({ className }: { className?: string }) {
     </Card>
   )
 }
+// Jumlah SPOF dari data peta asli (graf kabel), bukan metrik dummy
+function Redundancy() {
+  const data = useDataStore((s) => s.data)
+  const r = useMemo(() => (data ? spofRisks(buildGraph(data.devices, data.links), data.devices) : null), [data])
+  const dev = r?.filter((x) => x.kind === 'device').length ?? 0
+  return (
+    <Card title="Risiko redundansi" subtitle="Perangkat atau kabel tanpa jalur cadangan" meta={r && <span className="tabular-nums">{r.length} SPOF</span>}>
+      {r ? (
+        <p className="text-body text-(--color-fg) tabular-nums">
+          <span className={cx('text-value font-figure', r.length ? 'text-(--color-warning)' : 'text-(--color-success)')}>{r.length}</span>
+          <span className="ml-2 text-(--color-muted)">{r.length ? `${dev} perangkat, ${r.length - dev} kabel titik tunggal` : 'tidak ada titik tunggal'}</span>
+        </p>
+      ) : <div className="h-8 animate-pulse rounded bg-(--color-surface)" aria-busy="true" />}
+      <a href="/digital-twin" onClick={(e) => onLinkClick(e)} className={cx(outlineBtn, 'w-full')}>Lihat di digital twin</a>
+    </Card>
+  )
+}
 
 const EV_TONE = { error: 'error', warning: 'warning', neutral: 'neutral', success: 'success' } as const
 function Events({ className }: { className?: string }) {
@@ -224,7 +242,7 @@ export default function Overview() {
         <Kpis />
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
           <MapPanel className="lg:col-span-8" />
-          <div className="flex min-w-0 flex-col gap-4 lg:col-span-4"><Anomalies /><Buildings /></div>
+          <div className="flex min-w-0 flex-col gap-4 lg:col-span-4"><Anomalies /><Buildings /><Redundancy /></div>
           <ThroughputCard className="lg:col-span-8" />
           <Links className="lg:col-span-4" />
           <Devices className="lg:col-span-8" />

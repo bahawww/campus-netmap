@@ -1,6 +1,7 @@
 import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
-import { ChevronDown, ChevronUp, PanelLeftOpen, PencilRuler } from 'lucide-react'
+import { ChevronDown, ChevronUp, FlaskConical, PanelLeftOpen, PencilRuler } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
+import { buildGraph, impactOf, useAnalysis } from '../analysis'
 import { effStatus, useLiveDevices } from '../live'
 import { canEdit, follow, useFollow, useMe, usePeerList } from '../collab'
 import DevicePanel from '../components/DevicePanel'
@@ -17,6 +18,8 @@ import { ConnectionStatus } from '../components/ui/ConnectionStatus'
 import { ErrorState } from '../components/ui/ErrorState'
 import { PanelSkeleton } from '../components/ui/Skeleton'
 import { Segmented } from '../formwork/ui'
+import { outlineBtn } from '../formwork/styles'
+import type { Data } from '../dataStore'
 import Shell from '../shell/Shell'
 import { devicePath, navigate, useRoute } from '../router'
 
@@ -126,6 +129,43 @@ function ViewSwitch() {
   )
 }
 
+// Tombol mode simulasi "bagaimana jika" di header, di samping Peta/Topologi. Disembunyikan saat mengedit.
+function SimSwitch() {
+  const sim = useAnalysis((s) => s.sim), setSim = useAnalysis((s) => s.setSim)
+  const editing = useEditor((s) => s.editing)
+  if (editing) return null
+  return (
+    <button type="button" aria-pressed={sim} title="Klik perangkat atau kabel untuk menganggapnya mati; tidak mengubah data peta" className={cx(outlineBtn, 'h-7', sim && 'border-amber-500 bg-amber-50 text-amber-900 hover:bg-amber-100')} onClick={() => setSim(!sim)}>
+      <FlaskConical aria-hidden className="size-4" />Simulasi
+    </button>
+  )
+}
+
+// Hasil simulasi: sorotan dampak + panel kecil. State hanya di useAnalysis (lokal), bukan dokumen Yjs.
+function SimPanel({ data }: { data: Data }) {
+  const { simDevices, simLinks, resetSim, setSim, setHl } = useAnalysis(useShallow((s) => ({ simDevices: s.simDevices, simLinks: s.simLinks, resetSim: s.resetSim, setSim: s.setSim, setHl: s.set })))
+  const g = useMemo(() => buildGraph(data.devices, data.links), [data.devices, data.links])
+  const imp = useMemo(() => (simDevices.length || simLinks.length ? impactOf(g, data.devices, simDevices, simLinks) : null), [g, data.devices, simDevices, simLinks])
+  useEffect(() => { setHl(imp ? { kind: 'impact', devices: [...simDevices, ...imp.affected], links: imp.lostLinks } : null) }, [imp, simDevices, setHl])
+  const buildings = useMemo(() => {
+    if (!imp) return 0
+    const b = new Map(data.devices.features.map((f) => [f.properties.id, f.properties.building]))
+    return new Set([...simDevices, ...imp.affected].map((id) => b.get(id))).size
+  }, [imp, simDevices, data.devices])
+  return (
+    <div role="status" className="absolute bottom-18 left-1/2 z-6 flex max-w-[calc(100%-24px)] -translate-x-1/2 flex-wrap items-center gap-x-3 gap-y-1 rounded-ctl border-2 border-amber-500 bg-amber-50 px-3 py-1.5 text-caption text-amber-950 shadow-lg">
+      <b className="tracking-wide">MODE SIMULASI</b>
+      {imp ? (
+        <span className="tabular-nums">{simDevices.length} mati, {simLinks.length} kabel putus · <b>{imp.affected.length}</b> perangkat terdampak · {buildings} gedung · {imp.lostLinks.length} kabel hilang</span>
+      ) : <span>Klik perangkat atau kabel untuk menganggapnya mati. Bukan insiden nyata.</span>}
+      <span className="flex gap-1.5">
+        <button type="button" className={cx(outlineBtn, 'h-6 px-2')} disabled={!imp} onClick={resetSim}>Reset</button>
+        <button type="button" className={cx(outlineBtn, 'h-6 px-2')} onClick={() => setSim(false)}>Keluar</button>
+      </span>
+    </div>
+  )
+}
+
 // Kamera dari query (?lat=&lng=&z=), divalidasi; tidak lengkap = kamera bawaan gedung
 function cameraFrom(search: string) {
   const q = new URLSearchParams(search)
@@ -137,7 +177,7 @@ function cameraFrom(search: string) {
 
 export default function DigitalTwin() {
   return (
-    <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Digital twin' }]} actions={<ViewSwitch />} mobileActions={<ViewSwitch />} bleed>
+    <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Digital twin' }]} actions={<><SimSwitch /><ViewSwitch /></>} mobileActions={<><SimSwitch /><ViewSwitch /></>} bleed>
       <TwinBody />
     </Shell>
   )
@@ -166,6 +206,9 @@ function TwinBody() {
     return () => { (window.cancelIdleCallback ?? window.clearTimeout)(id) }
   }, [ready])
   useEffect(() => { if (editing && view !== 'peta') setView('peta') }, [editing, view, setView])
+  const sim = useAnalysis((s) => s.sim)
+  useEffect(() => { if (editing && useAnalysis.getState().sim) useAnalysis.getState().setSim(false) }, [editing])
+  useEffect(() => () => { if (useAnalysis.getState().sim) useAnalysis.getState().setSim(false) }, [])
   useEffect(() => {
     const id = requestAnimationFrame(refitMap)
     return () => cancelAnimationFrame(id)
@@ -365,6 +408,7 @@ function TwinBody() {
             {downCount > 0 && <span className="rounded-full bg-red-600 px-1.5 text-micro font-bold text-white tabular-nums">{downCount} DOWN</span>}
           </button>
         )}
+        {sim && !editing && <SimPanel data={data} />}
         {followId !== null && followed && <div className="absolute bottom-18 left-1/2 z-6 flex -translate-x-1/2 items-center gap-2.5 on-ink rounded-full bg-ink/90 px-4 py-1.5 text-[13px] text-slate-100 shadow-lg backdrop-blur">👁 Menonton <b style={{ color: followed.user.color }}>{followed.user.name}</b> <button className="cursor-pointer rounded-full border border-slate-500 px-2.5 py-0.5 text-xs hover:bg-white/10" onClick={() => follow(null)}>Berhenti</button></div>}
         {editing && <Suspense fallback={null}><Toolbar /><Hud /></Suspense>}
         {buildingId && <FloorSwitcher floors={(data.buildings.find((b) => b.id === buildingId) ?? data.buildings[0]).floors} />}
