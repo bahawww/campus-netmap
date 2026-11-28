@@ -1,6 +1,6 @@
 // DashboardShell NetTwin: rail kiri 224px (bisa diciutkan ke 60px) + header padat dengan breadcrumb.
 // Diadaptasi dari formwork-ui patterns/dashboard/DashboardShell.tsx; di bawah lg rail menjadi drawer.
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useState, type ReactNode } from 'react'
 import { Activity, ChevronRight, FileText, Gauge, LayoutGrid, LogOut, Map as MapIcon, Menu, PanelLeft, Server, TriangleAlert, UserCog, Users, X } from 'lucide-react'
 import ThemeToggle from '../components/ThemeToggle'
 import { me, useMe } from '../collab'
@@ -9,6 +9,7 @@ import { useLive } from '../live'
 import { fmtAge, useMetrics, useSyncAge } from '../metrics/client'
 import { onLinkClick, useRoute } from '../router'
 import { cx, textOn } from '../ui'
+import { Drawer } from '../components/ui/Dialog'
 import { BadgeDot } from '../formwork/ui'
 import { iconBtn } from '../formwork/styles'
 
@@ -95,25 +96,6 @@ function UserBlock({ collapsed }: { collapsed: boolean }) {
     : <div className="flex items-center gap-1 px-1"><span className="min-w-0 flex-1">{avatar}</span>{admin}{out}</div>
 }
 
-// Dialog drawer (ponsel/tablet): fokus terkurung sederhana, Esc menutup, fokus kembali ke tombol pembuka
-function Drawer({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => { const d = ref.current; if (!d) return; if (open && !d.open) d.showModal(); if (!open && d.open) d.close() }, [open])
-  return (
-    <dialog
-      ref={ref} aria-label="Menu" onClose={onClose} onCancel={onClose}
-      onClick={(e) => { if (e.target === e.currentTarget) onClose() }}
-      className="m-0 h-full max-h-none w-64 max-w-[80vw] border-r border-(--color-border) bg-(--color-surface) p-3 text-(--color-fg) backdrop:bg-black/30 open:flex open:flex-col open:justify-between"
-    >
-      <div className="flex flex-col gap-4">
-        <div className="flex items-center justify-between px-1"><Brand /><button type="button" className={iconBtn} aria-label="Tutup menu" onClick={onClose}><X aria-hidden className="size-4" /></button></div>
-        <Nav collapsed={false} onPicked={onClose} />
-      </div>
-      <div className="flex flex-col gap-3"><SyncNote /><UserBlock collapsed={false} /></div>
-    </dialog>
-  )
-}
-
 export interface Crumb { label: string; href?: string }
 
 export default function Shell({ crumbs, actions, mobileActions, children, bleed }: {
@@ -174,7 +156,18 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
         </header>
         <main className={cx('relative min-h-0 flex-1', bleed ? 'overflow-hidden' : 'overflow-y-auto p-4 sm:p-6 print:overflow-visible print:p-0')}>{children}</main>
       </div>
-      <Drawer open={drawer} onClose={() => setDrawer(false)} />
+      <Drawer open={drawer} onClose={() => setDrawer(false)} side="left" label="Menu">
+        <div className="flex min-h-full flex-col justify-between gap-4 p-3">
+          <div className="flex flex-col gap-4">
+            <div className="flex items-center justify-between px-1">
+              <Brand />
+              <button type="button" className={iconBtn} aria-label="Tutup menu" onClick={() => setDrawer(false)}><X aria-hidden className="size-4" /></button>
+            </div>
+            <Nav collapsed={false} onPicked={() => setDrawer(false)} />
+          </div>
+          <div className="flex flex-col gap-3"><SyncNote /><UserBlock collapsed={false} /></div>
+        </div>
+      </Drawer>
     </div>
   )
 }

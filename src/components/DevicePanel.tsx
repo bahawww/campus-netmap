@@ -14,6 +14,7 @@ import type { Building, DeviceProps, DeviceType, Devices, RoomProps } from '../t
 import { webmcpFormProps, webmcpParamProps } from '../webmcp'
 import { EmptyState } from './ui/EmptyState'
 import { StatusBadge } from './ui/StatusBadge'
+import { Tabs, TabPanel } from './ui/Tabs'
 import { floorLabel, floorName as floorNameOf } from '../dataUtil'
 
 const LABEL: Record<DeviceType, string> = { router: 'Router', switch: 'Switch', ap: 'Access Point', server: 'Server' }
@@ -341,28 +342,35 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
           <button type="submit">Buka detail perangkat</button>
         </form>
 
-        <div className="mt-2.5 grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1" role="tablist" aria-label="Panel navigasi">
-          <button type="button" role="tab" aria-selected={!inspecting && sideTab === 'jelajah'} className={cx('flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors', !inspecting && sideTab === 'jelajah' ? 'bg-white text-(--color-accent) shadow-xs' : 'text-slate-600 hover:bg-white/60 hover:text-slate-900')} onClick={() => setSideTab('jelajah')}>
-            <Building2 className="size-3.5 flex-none" />
-            <span>Jelajah</span>
-          </button>
-          <button type="button" role="tab" aria-selected={!inspecting && sideTab === 'live'} className={cx('flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors', !inspecting && sideTab === 'live' ? 'bg-white text-(--color-accent) shadow-xs' : 'text-slate-600 hover:bg-white/60 hover:text-slate-900')} onClick={() => setSideTab('live')}>
-            <Activity className="size-3.5 flex-none" />
-            <span>Live</span>
-            {downCount > 0 ? (
-              <span className="min-w-4 rounded-full bg-(--color-error-fill) px-1 text-center text-[11px] leading-4 font-bold text-(--color-on-fill) tabular-nums">{downCount}</span>
-            ) : liveWarn ? (
-              <span className="flex size-4 items-center justify-center rounded-full bg-(--color-warning-fill) text-[11px] font-bold text-(--color-on-fill)" title="Sumber status live bermasalah">!</span>
-            ) : enabled ? (
-              <span className="size-1.5 rounded-full bg-emerald-500" />
-            ) : null}
-          </button>
-          <button type="button" role="tab" aria-selected={!inspecting && sideTab === 'alat'} className={cx('flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors', !inspecting && sideTab === 'alat' ? 'bg-white text-(--color-accent) shadow-xs' : 'text-slate-600 hover:bg-white/60 hover:text-slate-900')} onClick={() => setSideTab('alat')}>
-            <SlidersHorizontal className="size-3.5 flex-none" />
-            <span>Alat</span>
-            {toolsActive && <span className="size-1.5 rounded-full bg-primary-600" />}
-          </button>
-        </div>
+        <Tabs
+          idPrefix="device-panel"
+          variant="track"
+          label="Panel navigasi"
+          value={inspecting ? null : sideTab}
+          onChange={setSideTab}
+          className="mt-2.5"
+          items={[
+            { id: 'jelajah', label: 'Jelajah', icon: <Building2 className="size-3.5 flex-none" aria-hidden="true" /> },
+            {
+              id: 'live',
+              label: 'Live',
+              icon: <Activity className="size-3.5 flex-none" aria-hidden="true" />,
+              badge: downCount > 0 ? (
+                <span className="min-w-4 rounded-full bg-(--color-error-fill) px-1 text-center text-micro leading-4 font-figure text-(--color-on-fill) tabular-nums">{downCount}</span>
+              ) : liveWarn ? (
+                <span className="flex size-4 items-center justify-center rounded-full bg-(--color-warning-fill) text-micro font-figure text-(--color-on-fill)" title="Sumber status live bermasalah">!</span>
+              ) : enabled ? (
+                <span className="size-1.5 rounded-full bg-(--color-success)" />
+              ) : undefined,
+            },
+            {
+              id: 'alat',
+              label: 'Alat',
+              icon: <SlidersHorizontal className="size-3.5 flex-none" aria-hidden="true" />,
+              badge: toolsActive ? <span className="size-1.5 rounded-full bg-(--color-accent)" /> : undefined,
+            },
+          ]}
+        />
       </div>
 
       {stripActive && (
@@ -405,8 +413,8 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
           />
         ) : (
           <>
-            {sideTab === 'jelajah' && (
-              q ? (
+            <TabPanel id="jelajah" value={sideTab} idPrefix="device-panel">
+              {q ? (
                 <>
                   <div className="mb-3 flex flex-wrap gap-1.5">
                     {downPill(searchDownCount)}
@@ -420,6 +428,8 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
 
                   {!list.length && !rooms.length ? (
                     <EmptyState
+                      align="center"
+                      compact
                       title="Tidak ada perangkat atau ruangan yang cocok"
                       description="Coba ubah kata kunci pencarian atau reset filter status."
                       actionLabel={statusFilter === 'down' ? 'Tampilkan semua status' : 'Reset pencarian'}
@@ -641,10 +651,10 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                     </>
                   )}
                 </>
-              )
-            )}
-            {sideTab === 'live' && <LiveTab data={data} />}
-            {sideTab === 'alat' && <ToolsTab data={data} />}
+              )}
+            </TabPanel>
+            <TabPanel id="live" value={sideTab} idPrefix="device-panel"><LiveTab data={data} /></TabPanel>
+            <TabPanel id="alat" value={sideTab} idPrefix="device-panel"><ToolsTab data={data} /></TabPanel>
           </>
         )}
       </div>

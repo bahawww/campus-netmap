@@ -116,6 +116,8 @@ export default function MapView({
   const sim = useAnalysis((s) => s.sim) && !editing
   const [hover, setHover] = useState<string | null>(null)
   const [bearing, setBearing] = useState(0)
+  const initZoom = initialCamera ? (initialCamera.zoom ?? building.zoom) : (overview ? HOME.zoom : building.zoom)
+  const [nearZoom, setNearZoom] = useState(initZoom >= FLOOR_ZOOM)
   const focus = useEditor((st) => st.focus)
   const focusOn = editing && focus && !overview
   const drawing = editing && (tool === 'rect' || tool === 'void' || tool === 'stair' || tool === 'poly' || tool === 'brect' || tool === 'bpoly' || tool === 'ruler')
@@ -553,6 +555,7 @@ export default function MapView({
       if (focusOn) { const b = bbox(building.outline as Pt[]); m.fitBounds([[b.minX, b.minY], [b.maxX, b.maxY]], { padding: { top: 70, left: 90, right: 70, bottom: 80 }, bearing: 0, pitch: 0, maxZoom: 21, duration: 600 }) }
     }
     if (m.isStyleLoaded()) apply(); else m.once('idle', apply)
+    return () => { m.off('idle', apply) }
   }, [focusOn, baseStyle, dark]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!baseStyle) return <p style={{ padding: 16 }}>Memuat peta...</p>
@@ -582,13 +585,13 @@ export default function MapView({
       minZoom={MIN_ZOOM}
       maxBounds={MAX_BOUNDS}
       maxZoom={22}
-      interactiveLayerIds={editing ? (bmode && tool === 'select' ? ['bld-fill', 'bld-fill-near'] : ['devices-hit', 'devices', 'riser-dot', 'doors-hit', 'links-hit', 'rooms-fill', 'bld-fill', 'bld-fill-near']) : (sim ? ['devices', 'links-hit'] : ['devices', 'riser-dot', 'bld-fill', 'bld-fill-near'])}
+      interactiveLayerIds={editing ? (bmode && tool === 'select' ? ['bld-fill', 'bld-fill-near'] : ['devices-hit', 'devices', 'riser-dot', 'doors-hit', 'links-hit', 'rooms-fill', 'bld-fill', 'bld-fill-near']) : (sim ? ['devices-hit', 'devices', 'links-hit'] : ['devices-hit', 'devices', 'riser-dot', 'bld-fill', 'bld-fill-near'])}
       boxZoom={false}
       // Pratinjau di dalam halaman yang di-scroll: roda/1 jari menggulir halaman, Ctrl+roda/2 jari menggeser peta
       cooperativeGestures={preview}
       locale={preview ? GESTURE_ID : undefined}
       dragRotate={!focusOn}
-      onLoad={(e) => ensureMapImages(e.target, pal)}
+      onLoad={(e) => { ensureMapImages(e.target, pal); setNearZoom(e.target.getZoom() >= FLOOR_ZOOM) }}
       onStyleData={(e) => { if (!e.target.hasImage('dev-router')) ensureMapImages(e.target, pal) }}
       onClick={onClick}
       onMouseDown={onMouseDown}
@@ -598,6 +601,8 @@ export default function MapView({
       onMove={(e) => {
         view.center = [e.viewState.longitude, e.viewState.latitude]
         view.zoom = e.viewState.zoom
+        const near = e.viewState.zoom >= FLOOR_ZOOM
+        if (near !== nearZoom) setNearZoom(near)
         if (e.originalEvent && useFollow.getState().id !== null) follow(null) // geser/zoom manual = berhenti menonton
         if (editing && Date.now() - lastView.current > 100) { lastView.current = Date.now(); setPresence({ view: { c: view.center, z: e.viewState.zoom, b: e.viewState.bearing } }) }
         if (Math.round(e.viewState.bearing) !== Math.round(bearing)) setBearing(e.viewState.bearing)
@@ -740,7 +745,7 @@ export default function MapView({
         <Layer id="devices-label" type="symbol" minzoom={18.5} layout={{ 'text-field': ['get', 'name'], 'text-size': 11, 'text-offset': [0, 1.4], 'text-font': ['Noto Sans Bold'], visibility: showLabels ? 'visible' : 'none' }} paint={{ 'text-color': pal.surface.fg, 'text-halo-color': pal.room.halo, 'text-halo-width': 1.5 }} />
       </Source>
 
-      {visibleDevices.features.filter((f) => maint.includes(f.properties.id)).map((f) => (
+      {nearZoom && visibleDevices.features.filter((f) => maint.includes(f.properties.id)).map((f) => (
         <Marker key={`maint-${f.properties.id}`} longitude={f.geometry.coordinates[0]} latitude={f.geometry.coordinates[1]} anchor="bottom-left" offset={[4, -4]} style={{ pointerEvents: 'none' }}>
           <span title={`${f.properties.name}: maintenance`} className="flex size-5 items-center justify-center rounded-full bg-(--color-ink) text-(--color-on-ink) shadow ring-2 ring-(--color-bg)"><Wrench aria-hidden="true" className="size-3" /><span className="sr-only">{f.properties.name} dalam maintenance</span></span>
         </Marker>

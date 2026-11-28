@@ -95,9 +95,9 @@ export async function exportPdf(d: Data, only?: { building: string }, live: Reco
     for (const fl of [...b.floors].sort((x, y) => x.level - y.level)) {
       if (!first) doc.addPage()
       first = false
-      doc.setFontSize(14); doc.setTextColor(33)
+      doc.setFontSize(14); doc.setTextColor(...hex(PDF_PAL.surface.fg))
       doc.text(`${b.name} — ${fl.name.trim()}`, M, M + 4)
-      doc.setFontSize(8); doc.setTextColor(120)
+      doc.setFontSize(8); doc.setTextColor(...hex(PDF_PAL.surface.muted))
       doc.text(`Peta jaringan kampus · ${new Date().toLocaleDateString('id-ID')}`, W - M, M + 4, { align: 'right' })
 
       const o = b.outline as Pt[], box = bbox(o), mp = mPerDeg((box.minY + box.maxY) / 2)
@@ -173,7 +173,7 @@ export async function exportPdf(d: Data, only?: { building: string }, live: Reco
   doc.setFontSize(13); doc.setTextColor(...hex(PDF_PAL.surface.fg)); doc.text('Inventaris perangkat', M, M + 4)
   autoTable(doc, { head: [DEVICE_HEAD], body: devices.filter(keep).map((x) => x.row.map(String)), startY: M + 8, styles: { fontSize: 7 }, headStyles: { fillColor: hex(PDF_PAL.surface.accentFill) }, margin: { left: M, right: M } })
   doc.addPage()
-  doc.setFontSize(13); doc.text('Daftar kabel', M, M + 4)
+  doc.setFontSize(13); doc.setTextColor(...hex(PDF_PAL.surface.fg)); doc.text('Daftar kabel', M, M + 4)
   autoTable(doc, { head: [CABLE_HEAD], body: cables.filter(keep).map((x) => x.row.map(String)), startY: M + 8, styles: { fontSize: 7 }, headStyles: { fillColor: hex(PDF_PAL.surface.accentFill) }, margin: { left: M, right: M } })
 
   download(doc.output('blob'), `netmap-denah-${stamp()}.pdf`)

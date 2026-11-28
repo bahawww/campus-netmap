@@ -47,7 +47,6 @@ const roadColor = (id: string, dark: boolean) => {
   const bm = (dark ? MAP.dark : MAP.light).basemap
   return /casing/.test(id) ? bm.roadMinorCasing : /motorway|trunk|primary/.test(id) ? bm.roadMajor : bm.roadMinor
 }
-let conv = (s: string) => mute(s)
 const mute = (s: string) => {
   const c = parse(s)
   if (!c) return s
@@ -56,12 +55,12 @@ const mute = (s: string) => {
   const out = [r, g, b].map((v, i) => Math.round(((y + (v - y) * SAT) * (1 - LIGHT) + 255 * LIGHT) * (1 - TINT) + WARM[i] * TINT))
   return `rgba(${out[0]},${out[1]},${out[2]},${a})`
 }
-const walk = (v: unknown): unknown =>
-  typeof v === 'string' ? conv(v) : Array.isArray(v) ? v.map(walk) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)])) : v
+const walk = (v: unknown, conv: (s: string) => string): unknown =>
+  typeof v === 'string' ? conv(v) : Array.isArray(v) ? v.map((x) => walk(x, conv)) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x, conv)])) : v
 
 export function muteStyleLayer<T extends { paint?: Record<string, unknown> }>(l: T, dark = false): T {
   if (!l.paint) return l
-  conv = dark ? darken : mute
+  const conv = dark ? darken : mute
   const { id, type } = l as unknown as { id?: string; type?: string }
   const bm = (dark ? MAP.dark : MAP.light).basemap
   if (id === 'background') return { ...l, paint: { ...l.paint, 'background-color': bm.land } }
@@ -69,6 +68,6 @@ export function muteStyleLayer<T extends { paint?: Record<string, unknown> }>(l:
     return { ...l, paint: { ...l.paint, 'fill-color': bm.building, 'fill-outline-color': bm.buildingOutline } }
   }
   const road = dark && type === 'line' && !!id && ROAD.test(id) && !/rail|boundary|oneway|arrow|label/.test(id)
-  const paint = Object.fromEntries(Object.entries(l.paint).map(([k, v]) => [k, road && k === 'line-color' ? roadColor(id!, dark) : /color$/.test(k) ? walk(v) : v]))
+  const paint = Object.fromEntries(Object.entries(l.paint).map(([k, v]) => [k, road && k === 'line-color' ? roadColor(id!, dark) : /color$/.test(k) ? walk(v, conv) : v]))
   return { ...l, paint }
 }

@@ -1,5 +1,6 @@
 import { sizeM, type Pt } from '../../geo'
-import { btn, check, chk, cx, err, h2, hint, input, list as listCls, row, section, seg, segBtn, select as selectCls, sub, summary, tools } from '../../ui'
+import { btn, check, chk, cx, err, h2, hint, input, list as listCls, row, section, select as selectCls, sub, summary, tools } from '../../ui'
+import { Segmented } from '../ui/Segmented'
 import { confirmDialog } from '../ui/ConfirmDialog'
 import { type EditorCtx } from './ctx'
 import { ColorPick } from './shared'
@@ -11,10 +12,18 @@ export default function BuildingSection({ ctx }: { ctx: EditorCtx }) {
   return (
     <>
       <h2 className={h2}>Gedung</h2>
-      <div className={cx(seg, 'my-1 flex w-full')} role="group" aria-label="Yang diedit">
-        <button className={cx(segBtn(!bmode), 'flex-1 py-1.5')} onClick={() => ed.setMode('rooms')} title="Gambar dan ubah ruangan, tangga, pintu, perangkat di lantai aktif">Lantai & ruangan</button>
-        <button className={cx(segBtn(bmode), 'flex-1 py-1.5')} onClick={() => ed.setMode('building')} title="Ubah bentuk, ukuran, dan posisi denah gedung">Bentuk gedung</button>
-      </div>
+      <Segmented
+        label="Yang diedit"
+        value={bmode ? 'building' : 'rooms'}
+        onChange={(m) => ed.setMode(m)}
+        size="sm"
+        block
+        className="my-1"
+        options={[
+          { value: 'rooms', label: 'Lantai & ruangan', title: 'Gambar dan ubah ruangan, tangga, pintu, perangkat di lantai aktif' },
+          { value: 'building', label: 'Bentuk gedung', title: 'Ubah bentuk, ukuran, dan posisi denah gedung' },
+        ]}
+      />
       <label className={chk}>Gedung aktif
         <select className={selectCls} value={building.id} onChange={(e) => setBuilding(e.target.value)}>
           {data.buildings.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
