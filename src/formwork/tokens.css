@@ -14,16 +14,21 @@
   --text-caption--line-height: 16px;
   --text-body: 13px;
   --text-body--line-height: 20px;
-  --text-title: 15px;
+  --text-body-lg: 14px;
+  --text-body-lg--line-height: 20px;
+  --text-title: 16px;
   --text-title--line-height: 22px;
-  --text-value: 26px;
+  --text-page: 20px;
+  --text-page--line-height: 28px;
+  --text-value: 28px;
   --text-value--line-height: 32px;
+  --text-wall: 40px;
+  --text-wall--line-height: 44px;
 
-  --radius-chip: 6px;
-  --radius-ctl: 8px;
-  --radius-note: 10px;
-  --radius-card: 14px;
-  --radius-frame: 20px;
+  --radius-chip: 4px;
+  --radius-ctl: 6px;
+  --radius-card: 8px;
+  --radius-frame: 12px;
 }
 
 @theme inline {
@@ -113,6 +118,13 @@
   --motion-dur-fast: 120ms;
   --motion-dur-base: 200ms;
   --motion-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --z-map-overlay: 10;
+  --z-dock: 20;
+  --z-panel: 30;
+  --z-popover: 40;
+  --z-modal: 50;
+  --z-toast: 60;
 }
 
 .dark {

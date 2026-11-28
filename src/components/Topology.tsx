@@ -463,18 +463,18 @@ function Inner({ data }: { data: Data }) {
   const matches = useMemo(() => (q ? devices.filter((p) => `${p.name} ${p.ip} ${p.room} ${bName(p.building)}`.toLowerCase().includes(q)).map((p) => p.id) : []), [q, devices]) // eslint-disable-line react-hooks/exhaustive-deps
   const focusMatches = () => { if (matches.length) rf.fitView({ nodes: matches.map((id) => ({ id })), padding: 0.5, duration: 450, maxZoom: 1.3 }) }
 
-  if (!devices.length) return <div className="absolute inset-0 top-13 flex flex-col items-center justify-center text-center text-sm text-slate-600">Belum ada perangkat untuk digambar.<small className="text-slate-400">{showAp ? '' : 'Access point disembunyikan. '}Tambahkan perangkat di mode edit.</small></div>
+  if (!devices.length) return <div className="absolute inset-0 top-13 flex flex-col items-center justify-center text-center text-body text-(--color-muted)">Belum ada perangkat untuk digambar.<small className="text-(--color-subtle)">{showAp ? '' : 'Access point disembunyikan. '}Tambahkan perangkat di mode edit.</small></div>
 
   return (
     <>
-      <div className={cx(floating, '-order-1 z-9 mx-3 mt-1 flex max-w-[calc(100%-24px)] flex-wrap items-center justify-center gap-2.5 self-center px-2.5 py-1.5 text-xs text-slate-700')}>
+      <div className={cx(floating, '-order-1 z-9 mx-3 mt-1 flex max-w-[calc(100%-24px)] flex-wrap items-center justify-center gap-2.5 self-center px-2.5 py-1.5 text-caption text-(--color-fg)')}>
         <form
           onSubmit={(e) => { e.preventDefault(); focusMatches() }}
           className="inline-flex items-center gap-1.5"
         >
           <input className={cx(input, 'w-48 py-1')} name="query" aria-label="Cari perangkat di topologi" type="search" placeholder="Cari perangkat, IP, ruang…" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setQuery('') }} />
         </form>
-        {q && <small className="text-slate-500">{matches.length} cocok</small>}
+        {q && <small className="text-(--color-muted) tabular-nums">{matches.length} cocok</small>}
         <Segmented
           label="Arah tata letak"
           value={dir}
@@ -491,7 +491,7 @@ function Inner({ data }: { data: Data }) {
         <button className={btn('default', 'sm')} onClick={() => rf.fitView({ padding: 0.12, duration: 400, maxZoom: 1.2 })} title="Pas ke layar">⤢</button>
         {cls.patterns.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Pola topologi">
-            <span className="font-semibold text-slate-800" title={`Dideteksi otomatis dari semua perangkat dan kabel (termasuk AP).${cls.isolated.length ? `\n${cls.isolated.length} perangkat belum tersambung.` : ''}`}>Topologi: {cls.overall}</span>
+            <span className="font-title text-(--color-fg)" title={`Dideteksi otomatis dari semua perangkat dan kabel (termasuk AP).${cls.isolated.length ? `\n${cls.isolated.length} perangkat belum tersambung.` : ''}`}>Topologi: {cls.overall}</span>
             {byKind.map(({ kind, list }) => {
               const h = worst(list), on = hotSel?.kind === kind
               const tip = [`${KIND_NAME[kind]}: ${KIND_HINT[kind]}`, ...list.map((p, i) => { const ph = patHealth.get(p.id); return `${i + 1}. ${describe(p)} · ${healthText(kind, ph?.health ?? 'ok')}${ph?.detail ? ` (${ph.detail})` : ''}` }), list.length > 1 ? 'Klik: semua → satu per satu → selesai' : 'Klik untuk menyorot']

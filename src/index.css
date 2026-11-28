@@ -3,144 +3,16 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Kelas hanya dirangkai di src/ui.ts dan komponen; Tailwind memindai src/ otomatis.
-   Fase 2 (shim): semua sistem warna lama diarahkan ke token --fw-* (terang & gelap otomatis mengikuti tokens.css).
-   Shim akan dihapus pada Fase 8 setelah seluruh call site dimigrasi. */
+/* Semua warna dan elevasi berasal dari src/formwork/tokens.css (palet "Batu & Petrol"). */
 @theme {
   --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-dash: var(--font-sans);
   --font-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
-
-  /* Bayangan legacy (dipertahankan sampai Fase 8; elemen melayang baru memakai shadow-float / shadow-modal) */
-  --shadow-xs: 0 1px 0 0 oklch(0.21 0.018 255 / 0.04);
-  --shadow-sm: 0 1px 2px 0 oklch(0.21 0.018 255 / 0.06), 0 0 0 1px oklch(0.21 0.018 255 / 0.04);
-  --shadow-md: 0 4px 12px -2px oklch(0.21 0.018 255 / 0.1), 0 0 0 1px oklch(0.21 0.018 255 / 0.05);
-  --shadow-lg: 0 10px 24px -6px oklch(0.21 0.018 255 / 0.14), 0 0 0 1px oklch(0.21 0.018 255 / 0.06);
-}
-
-@theme inline {
-  /* Alias --color-dash-* (Monitoring.tsx) -> --fw-* */
-  --color-dash-bg: var(--fw-bg);
-  --color-dash-surface: var(--fw-surface);
-  --color-dash-surface2: var(--fw-surface-2);
-  --color-dash-border: var(--fw-border);
-  --color-dash-border-strong: var(--fw-border-strong);
-  --color-dash-fg: var(--fw-fg);
-  --color-dash-muted: var(--fw-muted);
-  --color-dash-subtle: var(--fw-subtle);
-  --color-dash-neutral: var(--fw-neutral);
-  --color-dash-accent: var(--fw-accent);
-  --color-dash-success: var(--fw-success);
-  --color-dash-warning: var(--fw-warning);
-  --color-dash-error: var(--fw-error);
-  --color-dash-chart2: var(--fw-chart-2);
-
-  /* Alias slate ramp -> permukaan & teks netral (kontras teks >= 4.5:1 di kedua mode) */
-  --color-slate-50: var(--fw-bg);
-  --color-slate-100: var(--fw-surface);
-  --color-slate-200: var(--fw-border);
-  --color-slate-300: var(--fw-border-strong);
-  --color-slate-400: var(--fw-subtle);
-  --color-slate-500: var(--fw-muted);
-  --color-slate-600: var(--fw-muted);
-  --color-slate-700: var(--fw-fg);
-  --color-slate-800: var(--fw-fg);
-  --color-slate-900: var(--fw-fg);
-  --color-slate-950: var(--fw-fg);
-
-  /* Alias primary ramp -> petrol accent (500-600 memakai fill agar aman di bawah text-white; 700-950 memakai token teks) */
-  --color-primary-50: var(--fw-surface-accent);
-  --color-primary-100: color-mix(in srgb, var(--fw-accent) 8%, var(--fw-surface-accent));
-  --color-primary-200: color-mix(in srgb, var(--fw-accent) 24%, var(--fw-bg));
-  --color-primary-300: color-mix(in srgb, var(--fw-accent) 42%, var(--fw-bg));
-  --color-primary-400: var(--fw-accent);
-  --color-primary-500: var(--fw-accent-fill);
-  --color-primary-600: var(--fw-accent-fill);
-  --color-primary-700: var(--fw-accent);
-  --color-primary-800: var(--fw-accent);
-  --color-primary-900: var(--fw-accent);
-  --color-primary-950: var(--fw-accent);
-
-  /* Alias red -> error */
-  --color-red-50: var(--fw-surface-error);
-  --color-red-100: color-mix(in srgb, var(--fw-error) 8%, var(--fw-surface-error));
-  --color-red-200: color-mix(in srgb, var(--fw-error) 28%, var(--fw-bg));
-  --color-red-300: color-mix(in srgb, var(--fw-error) 45%, var(--fw-bg));
-  --color-red-400: var(--fw-error);
-  --color-red-500: var(--fw-error-fill);
-  --color-red-600: var(--fw-error-fill);
-  --color-red-700: var(--fw-error);
-  --color-red-800: var(--fw-error);
-  --color-red-900: var(--fw-error);
-
-  /* Alias emerald -> success */
-  --color-emerald-50: var(--fw-surface-success);
-  --color-emerald-100: color-mix(in srgb, var(--fw-success) 8%, var(--fw-surface-success));
-  --color-emerald-200: color-mix(in srgb, var(--fw-success) 28%, var(--fw-bg));
-  --color-emerald-300: var(--fw-success);
-  --color-emerald-400: var(--fw-success);
-  --color-emerald-500: var(--fw-success-fill);
-  --color-emerald-600: var(--fw-success-fill);
-  --color-emerald-700: var(--fw-success);
-  --color-emerald-800: var(--fw-success);
-  --color-emerald-900: var(--fw-success);
-
-  /* Alias amber (termasuk mode Simulasi) -> warning (ikut mode gelap otomatis) */
-  --color-amber-50: var(--fw-surface-warning);
-  --color-amber-100: color-mix(in srgb, var(--fw-warning) 8%, var(--fw-surface-warning));
-  --color-amber-200: color-mix(in srgb, var(--fw-warning) 28%, var(--fw-bg));
-  --color-amber-300: color-mix(in srgb, var(--fw-warning) 45%, var(--fw-bg));
-  --color-amber-400: var(--fw-warning);
-  --color-amber-500: var(--fw-warning-fill);
-  --color-amber-600: var(--fw-warning-fill);
-  --color-amber-700: var(--fw-warning);
-  --color-amber-800: var(--fw-warning);
-  --color-amber-900: var(--fw-warning);
-  --color-amber-950: var(--fw-warning);
-
-  /* Alias sky (mode Putar ulang / ReplayBar) -> accent (ikut mode gelap otomatis) */
-  --color-sky-50: var(--fw-surface-accent);
-  --color-sky-100: color-mix(in srgb, var(--fw-accent) 8%, var(--fw-surface-accent));
-  --color-sky-600: var(--fw-accent-fill);
-  --color-sky-700: var(--fw-accent);
-  --color-sky-900: var(--fw-accent);
-  --color-sky-950: var(--fw-accent);
-
-  /* Alias orange / violet / blue legacy -> seri chart & netral (tanpa ungu/violet) */
-  --color-orange-50: var(--fw-surface-2);
-  --color-orange-200: color-mix(in srgb, var(--fw-chart-2) 28%, var(--fw-bg));
-  --color-orange-400: var(--fw-chart-2);
-  --color-orange-500: var(--fw-chart-2);
-  --color-orange-600: var(--fw-chart-2);
-  --color-orange-700: var(--fw-chart-2);
-
-  --color-violet-50: var(--fw-surface-2);
-  --color-violet-300: var(--fw-border-strong);
-  --color-violet-500: var(--fw-muted);
-  --color-violet-600: var(--fw-muted);
-  --color-violet-700: var(--fw-muted);
-  --color-violet-800: var(--fw-fg);
-
-  --color-blue-600: var(--fw-chart-5);
 }
 
 @layer base {
   :root {
     color-scheme: light;
-    --radius-md: 0.625rem;
-    --status-up-bg: var(--fw-surface-success);
-    --status-up-fg: var(--fw-success);
-    --status-up-border: var(--fw-border);
-    --status-down-bg: var(--fw-surface-error);
-    --status-down-fg: var(--fw-error);
-    --status-down-border: var(--fw-border);
-    --status-down-ring: color-mix(in srgb, var(--fw-error) 30%, transparent);
-    --status-warn-bg: var(--fw-surface-warning);
-    --status-warn-fg: var(--fw-warning);
-    --status-warn-border: var(--fw-border);
-    --status-unknown-bg: var(--fw-surface-2);
-    --status-unknown-fg: var(--fw-muted);
-    --status-unknown-border: var(--fw-border);
+    --radius-md: 0.5rem;
   }
   html, body, #root { height: 100%; }
   html, body { overflow-x: clip; }
@@ -156,29 +28,12 @@
 @layer base {
   .dark {
     color-scheme: dark;
-    /* Shim legacy: kelas bg-white yang tersisa mengikuti kanvas gelap sampai Fase 8 */
-    --color-white: var(--fw-bg);
-    --shadow-xs: 0 1px 0 0 oklch(0 0 0 / 0.3);
-    --shadow-sm: 0 1px 2px 0 oklch(0 0 0 / 0.4), 0 0 0 1px oklch(1 0 0 / 0.09);
-    --shadow-md: 0 4px 12px -2px oklch(0 0 0 / 0.5), 0 0 0 1px oklch(1 0 0 / 0.18);
-    --shadow-lg: 0 10px 24px -6px oklch(0 0 0 / 0.6), 0 0 0 1px oklch(1 0 0 / 0.2);
   }
 }
-
-/* Di luar @layer: mengalahkan utility Tailwind dan CSS bawaan MapLibre */
-/* text-white dipakai di atas warna solid (tombol, chip aktif): tetap --fw-on-fill, bukan ikut --color-white */
-.dark .text-white, .dark .hover\:text-white:hover { color: var(--fw-on-fill); }
 
 /* Permukaan terbalik (.on-ink): teks di atas --fw-ink selalu memakai --fw-on-ink di kedua mode */
 .on-ink {
   color: var(--fw-on-ink);
-  --color-white: var(--fw-on-ink);
-  --color-slate-100: var(--fw-on-ink);
-  --color-slate-300: color-mix(in srgb, var(--fw-on-ink) 82%, transparent);
-  --color-slate-400: color-mix(in srgb, var(--fw-on-ink) 70%, transparent);
-  --color-slate-500: color-mix(in srgb, var(--fw-on-ink) 50%, transparent);
-  --color-emerald-300: color-mix(in srgb, var(--fw-success) 45%, var(--fw-on-ink));
-  --color-red-300: color-mix(in srgb, var(--fw-error) 45%, var(--fw-on-ink));
 }
 
 /* MapLibre: popup, kontrol, dan atribusi mengikuti token di kedua mode */
