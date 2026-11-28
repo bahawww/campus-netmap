@@ -59,8 +59,8 @@ export function Toaster() {
                   : undefined
             }
             className={cx(
-              'pointer-events-auto flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-xs font-medium shadow-lg backdrop-blur',
-              t.tone === 'info' && 'border-slate-200 bg-white/95 text-slate-800',
+              'pointer-events-auto flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-xs font-medium shadow-float',
+              t.tone === 'info' && 'border-(--color-border) bg-(--color-bg) text-(--color-fg)',
             )}
           >
             <Icon className="size-4 shrink-0" aria-hidden="true" />

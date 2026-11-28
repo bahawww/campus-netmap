@@ -707,7 +707,7 @@ export default function MapView({
 
       {!editing && visibleDevices.features.filter((f) => maint.includes(f.properties.id)).map((f) => (
         <Marker key={`maint-${f.properties.id}`} longitude={f.geometry.coordinates[0]} latitude={f.geometry.coordinates[1]} anchor="bottom-left" offset={[4, -4]} style={{ pointerEvents: 'none' }}>
-          <span title={`${f.properties.name}: maintenance`} className="flex size-5 items-center justify-center rounded-full bg-slate-700 text-white shadow ring-2 ring-white"><Wrench aria-hidden="true" className="size-3" /><span className="sr-only">{f.properties.name} dalam maintenance</span></span>
+          <span title={`${f.properties.name}: maintenance`} className="flex size-5 items-center justify-center rounded-full bg-(--color-ink) text-(--color-on-ink) shadow ring-2 ring-white"><Wrench aria-hidden="true" className="size-3" /><span className="sr-only">{f.properties.name} dalam maintenance</span></span>
         </Marker>
       ))}
 
@@ -746,12 +746,12 @@ export default function MapView({
               {selected.properties.ip && <code className="font-mono text-slate-600">{selected.properties.ip}</code>}
             </div>
             {onOpenDetail && detailCta !== 'none' && (
-              <button type="button" className={cx(ctaCls, 'mt-1.5 cursor-pointer items-center gap-1 text-[11px] font-semibold text-primary-700 hover:underline')} onClick={onOpenDetail}>
+              <button type="button" className={cx(ctaCls, 'mt-1.5 cursor-pointer items-center gap-1 text-[11px] font-semibold text-(--color-accent) hover:underline')} onClick={onOpenDetail}>
                 Lihat detail →
               </button>
             )}
             {onDeviceDetail && (
-              <a href={`/perangkat/${encodeURIComponent(selected.properties.id)}`} onClick={(e) => { if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); onDeviceDetail(selected.properties.id) }} className="mt-1.5 flex cursor-pointer items-center gap-1 text-[11px] font-semibold text-primary-700 hover:underline">
+              <a href={`/perangkat/${encodeURIComponent(selected.properties.id)}`} onClick={(e) => { if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); onDeviceDetail(selected.properties.id) }} className="mt-1.5 flex cursor-pointer items-center gap-1 text-[11px] font-semibold text-(--color-accent) hover:underline">
                 Buka detail perangkat <ChevronRight aria-hidden className="size-3" />
               </a>
             )}

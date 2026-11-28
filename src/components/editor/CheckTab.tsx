@@ -20,7 +20,7 @@ export default function CheckTab({ ctx }: { ctx: EditorCtx }) {
                 return (
                   <li key={x.key}>
                     <button type="button" className="flex w-full cursor-pointer gap-2 px-2.5 py-2 text-left transition-colors hover:bg-slate-50" onClick={() => goTo(x.bid, x.level, x.ids)}>
-                      {x.sev === 'err' ? <CircleAlert className="mt-px size-4 flex-none text-red-600" aria-label="Perlu diperbaiki" /> : <TriangleAlert className="mt-px size-4 flex-none text-amber-600" aria-label="Saran" />}
+                      {x.sev === 'err' ? <CircleAlert className="mt-px size-4 flex-none text-(--color-error)" aria-label="Perlu diperbaiki" /> : <TriangleAlert className="mt-px size-4 flex-none text-(--color-warning)" aria-label="Saran" />}
                       <span className="min-w-0"><span className="text-slate-800">{x.text}</span>
                       <small className="mt-0.5 block text-[11px] text-slate-500">{b?.name}, {b?.floors.find((f) => f.level === x.level)?.name ?? x.level}</small></span>
                     </button>

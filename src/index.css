@@ -3,245 +3,207 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Kelas hanya dirangkai di src/ui.ts dan komponen; Tailwind memindai src/ otomatis */
+/* Kelas hanya dirangkai di src/ui.ts dan komponen; Tailwind memindai src/ otomatis.
+   Fase 2 (shim): semua sistem warna lama diarahkan ke token --fw-* (terang & gelap otomatis mengikuti tokens.css).
+   Shim akan dihapus pada Fase 8 setelah seluruh call site dimigrasi. */
 @theme {
   --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
-
-  /* Token halaman Monitoring, diambil dari variabel Figma "Formwork Dashboard" */
   --font-dash: var(--font-sans);
   --font-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
-  --color-dash-bg: #f9fafc;
-  --color-dash-surface: #f3f4f7;
-  --color-dash-surface2: #e8eaef;
-  --color-dash-border: #d7d9dd;
-  --color-dash-border-strong: #bcbfc5;
-  --color-dash-fg: #15171b;
-  --color-dash-muted: #585b5f;
-  --color-dash-subtle: #6a6c70;
-  --color-dash-neutral: #898c92;
-  --color-dash-accent: #4766ca;
-  --color-dash-success: #007a38;
-  --color-dash-warning: #945e00;
-  --color-dash-error: #c92f30;
-  --color-dash-chart2: #007d7a;
 
-  /* Netral bertinta biru (hue 255), menggantikan slate bawaan. Teks sekunder tetap >= 4.5:1 di atas putih */
-  --color-slate-50: oklch(0.978 0.012 250);
-  --color-slate-100: oklch(0.958 0.018 250);
-  --color-slate-200: oklch(0.915 0.024 250);
-  --color-slate-300: oklch(0.855 0.03 250);
-  --color-slate-400: oklch(0.53 0.03 252);
-  --color-slate-500: oklch(0.46 0.034 254);
-  --color-slate-600: oklch(0.42 0.036 255);
-  --color-slate-700: oklch(0.35 0.038 256);
-  --color-slate-800: oklch(0.275 0.038 258);
-  --color-slate-900: oklch(0.21 0.04 259);
-  --color-slate-950: oklch(0.15 0.035 260);
-
-  /* Aksen tunggal (hue 262). Pakai primary-* di kelas, bukan nama warna langsung, supaya palet cukup diganti di sini */
-  --color-primary-50: oklch(0.975 0.014 262);
-  --color-primary-100: oklch(0.948 0.03 262);
-  --color-primary-200: oklch(0.9 0.06 262);
-  --color-primary-300: oklch(0.82 0.105 262);
-  --color-primary-400: oklch(0.72 0.15 262);
-  --color-primary-500: oklch(0.62 0.19 262);
-  --color-primary-600: oklch(0.54 0.2 262);
-  --color-primary-700: oklch(0.47 0.19 262);
-  --color-primary-800: oklch(0.41 0.16 262);
-  --color-primary-900: oklch(0.36 0.12 262);
-  --color-primary-950: oklch(0.27 0.09 262);
-
-  /* Permukaan terbalik (tooltip, HUD, pil): gelap di mode terang maupun gelap, teksnya putih */
-  --color-ink: #15171b;
-
-  /* Bayangan hanya untuk yang melayang; kartu diam memakai garis tipis */
+  /* Bayangan legacy (dipertahankan sampai Fase 8; elemen melayang baru memakai shadow-float / shadow-modal) */
   --shadow-xs: 0 1px 0 0 oklch(0.21 0.018 255 / 0.04);
   --shadow-sm: 0 1px 2px 0 oklch(0.21 0.018 255 / 0.06), 0 0 0 1px oklch(0.21 0.018 255 / 0.04);
   --shadow-md: 0 4px 12px -2px oklch(0.21 0.018 255 / 0.1), 0 0 0 1px oklch(0.21 0.018 255 / 0.05);
   --shadow-lg: 0 10px 24px -6px oklch(0.21 0.018 255 / 0.14), 0 0 0 1px oklch(0.21 0.018 255 / 0.06);
 }
 
+@theme inline {
+  /* Alias --color-dash-* (Monitoring.tsx) -> --fw-* */
+  --color-dash-bg: var(--fw-bg);
+  --color-dash-surface: var(--fw-surface);
+  --color-dash-surface2: var(--fw-surface-2);
+  --color-dash-border: var(--fw-border);
+  --color-dash-border-strong: var(--fw-border-strong);
+  --color-dash-fg: var(--fw-fg);
+  --color-dash-muted: var(--fw-muted);
+  --color-dash-subtle: var(--fw-subtle);
+  --color-dash-neutral: var(--fw-neutral);
+  --color-dash-accent: var(--fw-accent);
+  --color-dash-success: var(--fw-success);
+  --color-dash-warning: var(--fw-warning);
+  --color-dash-error: var(--fw-error);
+  --color-dash-chart2: var(--fw-chart-2);
+
+  /* Alias slate ramp -> permukaan & teks netral (kontras teks >= 4.5:1 di kedua mode) */
+  --color-slate-50: var(--fw-bg);
+  --color-slate-100: var(--fw-surface);
+  --color-slate-200: var(--fw-border);
+  --color-slate-300: var(--fw-border-strong);
+  --color-slate-400: var(--fw-subtle);
+  --color-slate-500: var(--fw-muted);
+  --color-slate-600: var(--fw-muted);
+  --color-slate-700: var(--fw-fg);
+  --color-slate-800: var(--fw-fg);
+  --color-slate-900: var(--fw-fg);
+  --color-slate-950: var(--fw-fg);
+
+  /* Alias primary ramp -> petrol accent (500-600 memakai fill agar aman di bawah text-white; 700-950 memakai token teks) */
+  --color-primary-50: var(--fw-surface-accent);
+  --color-primary-100: color-mix(in srgb, var(--fw-accent) 8%, var(--fw-surface-accent));
+  --color-primary-200: color-mix(in srgb, var(--fw-accent) 24%, var(--fw-bg));
+  --color-primary-300: color-mix(in srgb, var(--fw-accent) 42%, var(--fw-bg));
+  --color-primary-400: var(--fw-accent);
+  --color-primary-500: var(--fw-accent-fill);
+  --color-primary-600: var(--fw-accent-fill);
+  --color-primary-700: var(--fw-accent);
+  --color-primary-800: var(--fw-accent);
+  --color-primary-900: var(--fw-accent);
+  --color-primary-950: var(--fw-accent);
+
+  /* Alias red -> error */
+  --color-red-50: var(--fw-surface-error);
+  --color-red-100: color-mix(in srgb, var(--fw-error) 8%, var(--fw-surface-error));
+  --color-red-200: color-mix(in srgb, var(--fw-error) 28%, var(--fw-bg));
+  --color-red-300: color-mix(in srgb, var(--fw-error) 45%, var(--fw-bg));
+  --color-red-400: var(--fw-error);
+  --color-red-500: var(--fw-error-fill);
+  --color-red-600: var(--fw-error-fill);
+  --color-red-700: var(--fw-error);
+  --color-red-800: var(--fw-error);
+  --color-red-900: var(--fw-error);
+
+  /* Alias emerald -> success */
+  --color-emerald-50: var(--fw-surface-success);
+  --color-emerald-100: color-mix(in srgb, var(--fw-success) 8%, var(--fw-surface-success));
+  --color-emerald-200: color-mix(in srgb, var(--fw-success) 28%, var(--fw-bg));
+  --color-emerald-300: var(--fw-success);
+  --color-emerald-400: var(--fw-success);
+  --color-emerald-500: var(--fw-success-fill);
+  --color-emerald-600: var(--fw-success-fill);
+  --color-emerald-700: var(--fw-success);
+  --color-emerald-800: var(--fw-success);
+  --color-emerald-900: var(--fw-success);
+
+  /* Alias amber (termasuk mode Simulasi) -> warning (ikut mode gelap otomatis) */
+  --color-amber-50: var(--fw-surface-warning);
+  --color-amber-100: color-mix(in srgb, var(--fw-warning) 8%, var(--fw-surface-warning));
+  --color-amber-200: color-mix(in srgb, var(--fw-warning) 28%, var(--fw-bg));
+  --color-amber-300: color-mix(in srgb, var(--fw-warning) 45%, var(--fw-bg));
+  --color-amber-400: var(--fw-warning);
+  --color-amber-500: var(--fw-warning-fill);
+  --color-amber-600: var(--fw-warning-fill);
+  --color-amber-700: var(--fw-warning);
+  --color-amber-800: var(--fw-warning);
+  --color-amber-900: var(--fw-warning);
+  --color-amber-950: var(--fw-warning);
+
+  /* Alias sky (mode Putar ulang / ReplayBar) -> accent (ikut mode gelap otomatis) */
+  --color-sky-50: var(--fw-surface-accent);
+  --color-sky-100: color-mix(in srgb, var(--fw-accent) 8%, var(--fw-surface-accent));
+  --color-sky-600: var(--fw-accent-fill);
+  --color-sky-700: var(--fw-accent);
+  --color-sky-900: var(--fw-accent);
+  --color-sky-950: var(--fw-accent);
+
+  /* Alias orange / violet / blue legacy -> seri chart & netral (tanpa ungu/violet) */
+  --color-orange-50: var(--fw-surface-2);
+  --color-orange-200: color-mix(in srgb, var(--fw-chart-2) 28%, var(--fw-bg));
+  --color-orange-400: var(--fw-chart-2);
+  --color-orange-500: var(--fw-chart-2);
+  --color-orange-600: var(--fw-chart-2);
+  --color-orange-700: var(--fw-chart-2);
+
+  --color-violet-50: var(--fw-surface-2);
+  --color-violet-300: var(--fw-border-strong);
+  --color-violet-500: var(--fw-muted);
+  --color-violet-600: var(--fw-muted);
+  --color-violet-700: var(--fw-muted);
+  --color-violet-800: var(--fw-fg);
+
+  --color-blue-600: var(--fw-chart-5);
+}
+
 @layer base {
   :root {
     color-scheme: light;
     --radius-md: 0.625rem;
-    --status-up-bg: #ecfdf5;
-    --status-up-fg: #046c4e;
-    --status-up-border: #a7f3d0;
-    --status-down-bg: #fef2f2;
-    --status-down-fg: #b91c1c;
-    --status-down-border: #fecaca;
-    --status-down-ring: rgb(220 38 38 / 0.28);
-    --status-warn-bg: #fffbeb;
-    --status-warn-fg: #92400e;
-    --status-warn-border: #fde68a;
-    --status-unknown-bg: #f1f5f9;
-    --status-unknown-fg: #475569;
-    --status-unknown-border: #cbd5e1;
+    --status-up-bg: var(--fw-surface-success);
+    --status-up-fg: var(--fw-success);
+    --status-up-border: var(--fw-border);
+    --status-down-bg: var(--fw-surface-error);
+    --status-down-fg: var(--fw-error);
+    --status-down-border: var(--fw-border);
+    --status-down-ring: color-mix(in srgb, var(--fw-error) 30%, transparent);
+    --status-warn-bg: var(--fw-surface-warning);
+    --status-warn-fg: var(--fw-warning);
+    --status-warn-border: var(--fw-border);
+    --status-unknown-bg: var(--fw-surface-2);
+    --status-unknown-fg: var(--fw-muted);
+    --status-unknown-border: var(--fw-border);
   }
   html, body, #root { height: 100%; }
-  body { @apply bg-slate-50 font-sans text-slate-800 antialiased; text-wrap: pretty; }
-  :focus-visible { outline: 2px solid var(--color-primary-500); outline-offset: 2px; }
-  ::selection { background: var(--color-primary-200); color: var(--color-slate-950); }
+  body { background-color: var(--fw-bg); color: var(--fw-fg); @apply font-sans antialiased; text-wrap: pretty; }
+  :focus-visible { outline: 2px solid var(--fw-accent); outline-offset: 2px; }
+  ::selection { background: var(--fw-surface-accent); color: var(--fw-fg); }
   h1, h2, h3, h4 { text-wrap: balance; }
   @media (prefers-reduced-motion: reduce) {
     *, ::before, ::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
   }
 }
 
-/* Mode gelap: skala warna dibalik lewat variabel, jadi semua kelas slate-*, primary-*, dan status ikut tanpa diedit.
-   Token dash-* mengikuti variabel Figma "Formwork Dashboard" (frame Dark). */
 @layer base {
   .dark {
     color-scheme: dark;
-    --color-white: #111316;
-  --color-slate-50: oklch(.19 .008 258);
-  --color-slate-100: oklch(.23 .008 258);
-  --color-slate-200: oklch(.285 .008 258);
-  --color-slate-300: oklch(.37 .008 258);
-  --color-slate-400: oklch(.62 .008 258);
-  --color-slate-500: oklch(.72 .008 258);
-  --color-slate-600: oklch(.8 .006 258);
-  --color-slate-700: oklch(.87 .005 258);
-  --color-slate-800: oklch(.92 .004 258);
-  --color-slate-900: oklch(.955 .003 258);
-  --color-slate-950: oklch(.98 .002 258);
-  --color-primary-50: oklch(.26 .06 262);
-  --color-primary-100: oklch(.31 .08 262);
-  --color-primary-200: oklch(.37 .1 262);
-  --color-primary-300: oklch(.47 .13 262);
-  --color-primary-400: oklch(.62 .15 262);
-  --color-primary-500: oklch(.66 .14 262);
-  --color-primary-600: oklch(.56 .15 262);
-  --color-primary-700: oklch(.8 .11 262);
-  --color-primary-800: oklch(.85 .08 262);
-  --color-primary-900: oklch(.9 .05 262);
-  --color-primary-950: oklch(.95 .03 262);
-  --color-red-50: oklch(0.27 0.070 25);
-  --color-red-100: oklch(0.32 0.070 25);
-  --color-red-200: oklch(0.4 0.120 25);
-  --color-red-300: oklch(0.52 0.120 25);
-  --color-red-400: oklch(0.62 0.200 25);
-  --color-red-500: oklch(0.66 0.200 25);
-  --color-red-600: oklch(0.55 0.210 25);
-  --color-red-700: oklch(0.78 0.200 25);
-  --color-red-800: oklch(0.84 0.200 25);
-  --color-red-900: oklch(0.9 0.200 25);
-  --color-emerald-50: oklch(0.27 0.052 155);
-  --color-emerald-100: oklch(0.32 0.052 155);
-  --color-emerald-200: oklch(0.4 0.090 155);
-  --color-emerald-300: oklch(0.52 0.090 155);
-  --color-emerald-400: oklch(0.62 0.150 155);
-  --color-emerald-500: oklch(0.66 0.150 155);
-  --color-emerald-600: oklch(0.52 0.160 155);
-  --color-emerald-700: oklch(0.78 0.150 155);
-  --color-emerald-800: oklch(0.84 0.150 155);
-  --color-emerald-900: oklch(0.9 0.150 155);
-  --color-amber-50: oklch(0.27 0.052 80);
-  --color-amber-100: oklch(0.32 0.052 80);
-  --color-amber-200: oklch(0.4 0.090 80);
-  --color-amber-300: oklch(0.52 0.090 80);
-  --color-amber-400: oklch(0.62 0.150 80);
-  --color-amber-500: oklch(0.66 0.150 80);
-  --color-amber-600: oklch(0.64 0.150 80);
-  --color-amber-700: oklch(0.78 0.150 80);
-  --color-amber-800: oklch(0.84 0.150 80);
-  --color-amber-900: oklch(0.9 0.150 80);
-  --color-orange-50: oklch(0.27 0.059 50);
-  --color-orange-100: oklch(0.32 0.059 50);
-  --color-orange-200: oklch(0.4 0.102 50);
-  --color-orange-300: oklch(0.52 0.102 50);
-  --color-orange-400: oklch(0.62 0.170 50);
-  --color-orange-500: oklch(0.66 0.170 50);
-  --color-orange-600: oklch(0.64 0.170 50);
-  --color-orange-700: oklch(0.78 0.170 50);
-  --color-orange-800: oklch(0.84 0.170 50);
-  --color-orange-900: oklch(0.9 0.170 50);
-  --color-violet-50: oklch(0.27 0.059 295);
-  --color-violet-100: oklch(0.32 0.059 295);
-  --color-violet-200: oklch(0.4 0.102 295);
-  --color-violet-300: oklch(0.52 0.102 295);
-  --color-violet-400: oklch(0.62 0.170 295);
-  --color-violet-500: oklch(0.66 0.170 295);
-  --color-violet-600: oklch(0.64 0.170 295);
-  --color-violet-700: oklch(0.78 0.170 295);
-  --color-violet-800: oklch(0.84 0.170 295);
-  --color-violet-900: oklch(0.9 0.170 295);
-  --color-blue-50: oklch(0.27 0.059 255);
-  --color-blue-100: oklch(0.32 0.059 255);
-  --color-blue-200: oklch(0.4 0.102 255);
-  --color-blue-300: oklch(0.52 0.102 255);
-  --color-blue-400: oklch(0.62 0.170 255);
-  --color-blue-500: oklch(0.66 0.170 255);
-  --color-blue-600: oklch(0.64 0.170 255);
-  --color-blue-700: oklch(0.78 0.170 255);
-  --color-blue-800: oklch(0.84 0.170 255);
-  --color-blue-900: oklch(0.9 0.170 255);
-  --color-dash-bg: #090a0d;
-  --color-dash-surface: #111316;
-  --color-dash-surface2: #1c1e22;
-  --color-dash-border: #282a2e;
-  --color-dash-border-strong: #3d4045;
-  --color-dash-fg: #eff0f3;
-  --color-dash-muted: #a2a5aa;
-  --color-dash-subtle: #8a8c91;
-  --color-dash-neutral: #66696e;
-  --color-dash-accent: #82a0f6;
-  --color-dash-success: #5dc47e;
-  --color-dash-warning: #ddab46;
-  --color-dash-error: #f97772;
-  --color-dash-chart2: #28c2be;
+    /* Shim legacy: kelas bg-white yang tersisa mengikuti kanvas gelap sampai Fase 8 */
+    --color-white: var(--fw-bg);
     --shadow-xs: 0 1px 0 0 oklch(0 0 0 / 0.3);
     --shadow-sm: 0 1px 2px 0 oklch(0 0 0 / 0.4), 0 0 0 1px oklch(1 0 0 / 0.09);
     --shadow-md: 0 4px 12px -2px oklch(0 0 0 / 0.5), 0 0 0 1px oklch(1 0 0 / 0.18);
     --shadow-lg: 0 10px 24px -6px oklch(0 0 0 / 0.6), 0 0 0 1px oklch(1 0 0 / 0.2);
-    --status-up-bg: oklch(0.27 0.052 155);
-    --status-up-fg: #6ee7b7;
-    --status-up-border: oklch(0.4 0.09 155);
-    --status-down-bg: oklch(0.27 0.07 25);
-    --status-down-fg: #fca5a5;
-    --status-down-border: oklch(0.45 0.14 25);
-    --status-down-ring: rgb(248 113 113 / 0.35);
-    --status-warn-bg: oklch(0.27 0.052 80);
-    --status-warn-fg: #fcd34d;
-    --status-warn-border: oklch(0.45 0.11 80);
-    --status-unknown-bg: #1c1e22;
-    --status-unknown-fg: #cbd5e1;
-    --status-unknown-border: #3d4045;
   }
 }
 
-/* Di luar @layer: harus mengalahkan utility Tailwind dan CSS bawaan MapLibre (keduanya lebih tinggi dari layer base) */
-.dark body { background-color: #090a0d; }
-/* text-white dipakai di atas warna solid (tombol utama, chip aktif): tetap putih, bukan ikut --color-white */
-.dark .text-white, .dark .hover\:text-white:hover { color: #fff; }
-.dark ::selection { background: oklch(0.42 0.12 262); color: #fff; }
-/* Permukaan terbalik (.on-ink): kembalikan warna terang bawaan supaya teks di atas ink tetap terbaca */
-.dark .on-ink {
-  --color-white: #fff;
-  --color-slate-100: #f1f5f9; --color-slate-300: #cbd5e1; --color-slate-400: #94a3b8; --color-slate-500: #64748b;
-  --color-emerald-300: #6ee7b7; --color-red-300: #fca5a5; --color-primary-500: #3b6cf6;
+/* Di luar @layer: mengalahkan utility Tailwind dan CSS bawaan MapLibre */
+/* text-white dipakai di atas warna solid (tombol, chip aktif): tetap --fw-on-fill, bukan ikut --color-white */
+.dark .text-white, .dark .hover\:text-white:hover { color: var(--fw-on-fill); }
+
+/* Permukaan terbalik (.on-ink): teks di atas --fw-ink selalu memakai --fw-on-ink di kedua mode */
+.on-ink {
+  color: var(--fw-on-ink);
+  --color-white: var(--fw-on-ink);
+  --color-slate-100: var(--fw-on-ink);
+  --color-slate-300: color-mix(in srgb, var(--fw-on-ink) 82%, transparent);
+  --color-slate-400: color-mix(in srgb, var(--fw-on-ink) 70%, transparent);
+  --color-slate-500: color-mix(in srgb, var(--fw-on-ink) 50%, transparent);
+  --color-emerald-300: color-mix(in srgb, var(--fw-success) 45%, var(--fw-on-ink));
+  --color-red-300: color-mix(in srgb, var(--fw-error) 45%, var(--fw-on-ink));
 }
-/* MapLibre: popup, kontrol, dan atribusi */
-.dark .maplibregl-popup-content { background: #111316; color: #eff0f3; box-shadow: 0 10px 24px -6px rgb(0 0 0 / 0.6), 0 0 0 1px #282a2e; }
-.dark [class*="maplibregl-popup-anchor-bottom"] .maplibregl-popup-tip { border-top-color: #111316; }
-.dark [class*="maplibregl-popup-anchor-top"] .maplibregl-popup-tip { border-bottom-color: #111316; }
-.dark .maplibregl-popup-anchor-left .maplibregl-popup-tip { border-right-color: #111316; }
-.dark .maplibregl-popup-anchor-right .maplibregl-popup-tip { border-left-color: #111316; }
-.dark .maplibregl-popup-close-button { color: #a2a5aa; }
-.dark .maplibregl-ctrl-attrib { background: rgb(17 19 22 / 0.8); color: #a2a5aa; }
-.dark .maplibregl-ctrl-attrib a { color: #a2a5aa; }
-.dark .maplibregl-ctrl-attrib-button { filter: invert(1); }
+
+/* MapLibre: popup, kontrol, dan atribusi mengikuti token di kedua mode */
+.maplibregl-popup-content { background: var(--fw-surface); color: var(--fw-fg); box-shadow: var(--elev-float); border: 1px solid var(--fw-border); }
+[class*="maplibregl-popup-anchor-bottom"] .maplibregl-popup-tip { border-top-color: var(--fw-surface); }
+[class*="maplibregl-popup-anchor-top"] .maplibregl-popup-tip { border-bottom-color: var(--fw-surface); }
+.maplibregl-popup-anchor-left .maplibregl-popup-tip { border-right-color: var(--fw-surface); }
+.maplibregl-popup-anchor-right .maplibregl-popup-tip { border-left-color: var(--fw-surface); }
+.maplibregl-popup-close-button { color: var(--fw-muted); }
+.maplibregl-map .maplibregl-ctrl.maplibregl-ctrl-attrib,
+.maplibregl-map .maplibregl-ctrl-attrib.maplibregl-compact,
+.maplibregl-map .maplibregl-ctrl-attrib.maplibregl-compact-show { background-color: var(--fw-bg); color: var(--fw-muted); }
+.maplibregl-map .maplibregl-ctrl-attrib a { color: var(--fw-fg); }
+.maplibregl-map .maplibregl-ctrl-attrib a:hover { color: var(--fw-accent); }
+.maplibregl-map .maplibregl-ctrl-attrib-button { background-color: transparent; }
+.dark .maplibregl-map .maplibregl-ctrl-attrib-button { filter: invert(1); }
 
 /* WebMCP declarative form active states */
 form:tool-form-active {
-  outline: 2px solid var(--color-primary-500);
+  outline: 2px solid var(--fw-accent);
   outline-offset: 2px;
   border-radius: var(--radius-md);
-  background-color: color-mix(in oklch, var(--color-primary-500) 8%, transparent);
+  background-color: color-mix(in oklch, var(--fw-accent) 8%, transparent);
 }
 :tool-submit-active {
-  outline: 2px solid var(--color-primary-600);
+  outline: 2px solid var(--fw-accent);
   outline-offset: 2px;
-  box-shadow: 0 0 0 4px color-mix(in oklch, var(--color-primary-500) 25%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in oklch, var(--fw-accent) 25%, transparent);
 }

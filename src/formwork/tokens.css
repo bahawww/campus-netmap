@@ -1,7 +1,6 @@
-/* Token Formwork (github.com/bahawww/formwork-ui, skills/anti-slop-formwork/assets/tokens.css), disesuaikan:
-   - nilai warna dari variabel Figma "NetTwin Kampus" (frame 12:21 terang, 24:894 gelap)
-   - radius dan bayangan Formwork tidak dipasang ke rounded-sm/md/lg dan shadow-* bawaan Tailwind,
-     karena kode peta lama memakai skala bawaan; dipakai lewat nama sendiri (rounded-card, rounded-ctl, ...)
+/* Token Formwork — palet "Batu & Petrol" (PLAN.md §3, Fase 2).
+   Semua nilai --fw-* di :root (terang) dan .dark (gelap) adalah hex padat 6 digit
+   dan diverifikasi oleh tests/palette.test.ts (WCAG 2.x AA + simulasi deuteranopia).
    Mode gelap memakai kelas .dark yang sama dengan aplikasi (src/theme.ts). */
 
 @theme {
@@ -31,7 +30,6 @@
   --color-bg: var(--fw-bg);
   --color-surface: var(--fw-surface);
   --color-surface-2: var(--fw-surface-2);
-  --color-glass: var(--fw-glass);
   --color-fg: var(--fw-fg);
   --color-muted: var(--fw-muted);
   --color-subtle: var(--fw-subtle);
@@ -46,72 +44,95 @@
   --color-surface-success: var(--fw-surface-success);
   --color-surface-warning: var(--fw-surface-warning);
   --color-surface-error: var(--fw-surface-error);
-  --color-chart-1: var(--fw-accent);
+  --color-accent-fill: var(--fw-accent-fill);
+  --color-error-fill: var(--fw-error-fill);
+  --color-success-fill: var(--fw-success-fill);
+  --color-warning-fill: var(--fw-warning-fill);
+  --color-on-fill: var(--fw-on-fill);
+  --color-ink: var(--fw-ink);
+  --color-on-ink: var(--fw-on-ink);
+  --color-chart-1: var(--fw-chart-1);
   --color-chart-2: var(--fw-chart-2);
+  --color-chart-3: var(--fw-chart-3);
+  --color-chart-4: var(--fw-chart-4);
+  --color-chart-5: var(--fw-chart-5);
   --color-chart-neutral: var(--fw-neutral);
+  --shadow-float: var(--elev-float);
+  --shadow-modal: var(--elev-modal);
 }
 
 :root {
-  --fw-bg: #f9fafc;
-  --fw-surface: #f3f4f7;
-  --fw-surface-2: #e8eaef;
-  --fw-glass: #f9fafcc7;
-  --fw-fg: #15171b;
-  --fw-muted: #585b5f;
-  --fw-subtle: #6a6c70;
-  --fw-neutral: #898c92;
-  --fw-border: #d7d9dd;
-  --fw-border-strong: #bcbfc5;
-  --fw-accent: #4766ca;
-  --fw-success: #00863f;
-  --fw-warning: #ad7300;
-  --fw-error: #c92f30;
-  --fw-chart-2: #008986;
-  --fw-surface-accent: #4766ca1c;
-  --fw-surface-success: #00863f1c;
-  --fw-surface-warning: #ad73001f;
-  --fw-surface-error: #c92f301c;
+  --fw-bg: #F7F6F2;
+  --fw-surface: #EFEDE6;
+  --fw-surface-2: #E4E1D8;
+  --fw-fg: #181A18;
+  --fw-muted: #4F534D;
+  --fw-subtle: #5E625B;
+  --fw-neutral: #858980;
+  --fw-border: #D6D2C7;
+  --fw-border-strong: #8A8679;
+  --fw-accent: #0D5C75;
+  --fw-success: #0E6B4C;
+  --fw-warning: #8C5200;
+  --fw-error: #B4232C;
+  --fw-surface-accent: #E0E9EA;
+  --fw-surface-success: #E1EBE4;
+  --fw-surface-warning: #F1E8D8;
+  --fw-surface-error: #F4E3E0;
+  --fw-accent-fill: #0D5C75;
+  --fw-error-fill: #B4232C;
+  --fw-success-fill: #0E6B4C;
+  --fw-warning-fill: #8C5200;
+  --fw-on-fill: #FFFFFF;
+  --fw-ink: #181A18;
+  --fw-on-ink: #F7F6F2;
+  --fw-chart-1: #0D5C75;
+  --fw-chart-2: #A8461C;
+  --fw-chart-3: #5C615A;
+  --fw-chart-4: #4F6B2A;
+  --fw-chart-5: #4A5D78;
+
+  --elev-float: 0 1px 2px rgb(24 26 24 / 0.06), 0 8px 24px -8px rgb(24 26 24 / 0.16);
+  --elev-modal: 0 24px 48px -12px rgb(24 26 24 / 0.24);
 
   --motion-dur-fast: 120ms;
   --motion-dur-base: 200ms;
   --motion-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --blur-md: 16px;
 }
 
 .dark {
-  --fw-bg: #090a0d;
-  --fw-surface: #111316;
-  --fw-surface-2: #1c1e22;
-  --fw-glass: #090a0dc2;
-  --fw-fg: #eff0f3;
-  --fw-muted: #a2a5aa;
-  --fw-subtle: #8a8c91;
-  --fw-neutral: #66696e;
-  --fw-border: #282a2e;
-  --fw-border-strong: #3d4045;
-  --fw-accent: #82a0f6;
-  --fw-success: #5dc47e;
-  --fw-warning: #ddab46;
-  --fw-error: #f97772;
-  --fw-chart-2: #28c2be;
-  --fw-surface-accent: #82a0f624;
-  --fw-surface-success: #5dc47e24;
-  --fw-surface-warning: #ddab4624;
-  --fw-surface-error: #f9777224;
-}
+  --fw-bg: #111312;
+  --fw-surface: #181B19;
+  --fw-surface-2: #222623;
+  --fw-fg: #ECEDE8;
+  --fw-muted: #A7ABA3;
+  --fw-subtle: #8C9088;
+  --fw-neutral: #6B6F68;
+  --fw-border: #2C302C;
+  --fw-border-strong: #6A6E66;
+  --fw-accent: #5BB8D4;
+  --fw-success: #45C28E;
+  --fw-warning: #E4AA45;
+  --fw-error: #F2736B;
+  --fw-surface-accent: #18292E;
+  --fw-surface-success: #172A21;
+  --fw-surface-warning: #2E2615;
+  --fw-surface-error: #34201E;
+  --fw-accent-fill: #1D6A82;
+  --fw-error-fill: #B5373D;
+  --fw-success-fill: #1F7350;
+  --fw-warning-fill: #94590A;
+  --fw-on-fill: #FFFFFF;
+  --fw-ink: #262A27;
+  --fw-on-ink: #ECEDE8;
+  --fw-chart-1: #5BB8D4;
+  --fw-chart-2: #E8875C;
+  --fw-chart-3: #A0A59D;
+  --fw-chart-4: #9CC062;
+  --fw-chart-5: #9DB0CC;
 
-.glass-bar {
-  background-color: var(--color-glass);
-  -webkit-backdrop-filter: blur(var(--blur-md)) saturate(160%);
-  backdrop-filter: blur(var(--blur-md)) saturate(160%);
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  .glass-bar {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    background-color: var(--color-bg);
-  }
+  --elev-float: 0 8px 24px -8px rgb(0 0 0 / 0.6);
+  --elev-modal: 0 24px 48px -12px rgb(0 0 0 / 0.7);
 }
 
 /* Panel peta membesar ke halaman penuh (View Transitions API). Tanpa dukungan: navigasi biasa. */

@@ -24,7 +24,7 @@ function Clock() {
   const basi = !ok || stale || dataBasi(at, now, liveOverride.on ? POLL_MS : LIVE_POLL_MS)
   return (
     <div className="flex items-center gap-6">
-      {basi && <span role="alert" className="rounded-lg bg-(--color-error) px-5 py-2 text-3xl font-bold text-white">DATA BASI</span>}
+      {basi && <span role="alert" className="rounded-lg bg-(--color-error-fill) px-5 py-2 text-3xl font-bold text-(--color-on-fill)">DATA BASI</span>}
       <div className="flex flex-col items-end">
         <span className="text-5xl font-bold tabular-nums">{jam(now)}</span>
         <span className={cx('text-xl tabular-nums', basi ? 'text-(--color-error)' : 'text-(--color-muted)')}>{at ? `Terakhir diperbarui ${jam(at)} (${fmtAgo(at)} lalu)` : 'Belum ada data'}</span>

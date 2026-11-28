@@ -184,15 +184,15 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
       className={cx(
         'inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium shadow-xs transition-colors tabular-nums',
         statusFilter === 'down'
-          ? 'border-red-300 bg-red-50 font-semibold text-red-700 ring-1 ring-red-200'
-          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50',
+          ? 'border-red-300 bg-red-50 font-semibold text-(--color-error) ring-1 ring-red-200'
+          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100',
       )}
       aria-pressed={statusFilter === 'down'}
       onClick={toggleDownOnly}
     >
-      <span className={cx('size-2 rounded-full', count > 0 ? 'bg-red-600' : 'bg-slate-300')} />
+      <span className={cx('size-2 rounded-full', count > 0 ? 'bg-(--color-error-fill)' : 'bg-slate-300')} />
       <span>DOWN</span>
-      <span className={statusFilter === 'down' ? 'text-red-600' : 'text-slate-400'}>{count}</span>
+      <span className={statusFilter === 'down' ? 'text-(--color-error)' : 'text-slate-400'}>{count}</span>
     </button>
   )
 
@@ -341,22 +341,22 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
         </form>
 
         <div className="mt-2.5 grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1" role="tablist" aria-label="Panel navigasi">
-          <button type="button" role="tab" aria-selected={!inspecting && sideTab === 'jelajah'} className={cx('flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors', !inspecting && sideTab === 'jelajah' ? 'bg-white text-primary-700 shadow-xs' : 'text-slate-600 hover:bg-white/60 hover:text-slate-900')} onClick={() => setSideTab('jelajah')}>
+          <button type="button" role="tab" aria-selected={!inspecting && sideTab === 'jelajah'} className={cx('flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors', !inspecting && sideTab === 'jelajah' ? 'bg-white text-(--color-accent) shadow-xs' : 'text-slate-600 hover:bg-white/60 hover:text-slate-900')} onClick={() => setSideTab('jelajah')}>
             <Building2 className="size-3.5 flex-none" />
             <span>Jelajah</span>
           </button>
-          <button type="button" role="tab" aria-selected={!inspecting && sideTab === 'live'} className={cx('flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors', !inspecting && sideTab === 'live' ? 'bg-white text-primary-700 shadow-xs' : 'text-slate-600 hover:bg-white/60 hover:text-slate-900')} onClick={() => setSideTab('live')}>
+          <button type="button" role="tab" aria-selected={!inspecting && sideTab === 'live'} className={cx('flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors', !inspecting && sideTab === 'live' ? 'bg-white text-(--color-accent) shadow-xs' : 'text-slate-600 hover:bg-white/60 hover:text-slate-900')} onClick={() => setSideTab('live')}>
             <Activity className="size-3.5 flex-none" />
             <span>Live</span>
             {downCount > 0 ? (
-              <span className="min-w-4 rounded-full bg-red-600 px-1 text-center text-[11px] leading-4 font-bold text-white tabular-nums">{downCount}</span>
+              <span className="min-w-4 rounded-full bg-(--color-error-fill) px-1 text-center text-[11px] leading-4 font-bold text-(--color-on-fill) tabular-nums">{downCount}</span>
             ) : liveWarn ? (
-              <span className="flex size-4 items-center justify-center rounded-full bg-amber-500 text-[11px] font-bold text-white" title="Sumber status live bermasalah">!</span>
+              <span className="flex size-4 items-center justify-center rounded-full bg-(--color-warning-fill) text-[11px] font-bold text-(--color-on-fill)" title="Sumber status live bermasalah">!</span>
             ) : enabled ? (
               <span className="size-1.5 rounded-full bg-emerald-500" />
             ) : null}
           </button>
-          <button type="button" role="tab" aria-selected={!inspecting && sideTab === 'alat'} className={cx('flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors', !inspecting && sideTab === 'alat' ? 'bg-white text-primary-700 shadow-xs' : 'text-slate-600 hover:bg-white/60 hover:text-slate-900')} onClick={() => setSideTab('alat')}>
+          <button type="button" role="tab" aria-selected={!inspecting && sideTab === 'alat'} className={cx('flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors', !inspecting && sideTab === 'alat' ? 'bg-white text-(--color-accent) shadow-xs' : 'text-slate-600 hover:bg-white/60 hover:text-slate-900')} onClick={() => setSideTab('alat')}>
             <SlidersHorizontal className="size-3.5 flex-none" />
             <span>Alat</span>
             {toolsActive && <span className="size-1.5 rounded-full bg-primary-600" />}
@@ -369,7 +369,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
           {statusFilter === 'down' && (
             <span className="inline-flex items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2 py-0.5 font-medium text-red-800 shadow-xs">
               <span>Hanya DOWN</span>
-              <button type="button" className="cursor-pointer rounded-full p-0.5 text-red-600 hover:bg-red-100" title="Tampilkan semua status" aria-label="Tampilkan semua status" onClick={() => setStatusFilter('all')}>
+              <button type="button" className="cursor-pointer rounded-full p-0.5 text-(--color-error) hover:bg-red-100" title="Tampilkan semua status" aria-label="Tampilkan semua status" onClick={() => setStatusFilter('all')}>
                 <X className="size-3" />
               </button>
             </span>
@@ -377,7 +377,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
           {view === 'peta' && showCoverage && (
             <span className="inline-flex items-center gap-1 rounded-full border border-primary-200 bg-white px-2 py-0.5 font-medium text-primary-800 shadow-xs tabular-nums">
               <span>Coverage WiFi · {wallDb} dB</span>
-              <button type="button" className="cursor-pointer rounded-full p-0.5 text-primary-600 hover:bg-primary-100" title="Tutup coverage WiFi" aria-label="Tutup coverage WiFi" onClick={() => setCoverage(false)}>
+              <button type="button" className="cursor-pointer rounded-full p-0.5 text-(--color-accent) hover:bg-primary-100" title="Tutup coverage WiFi" aria-label="Tutup coverage WiFi" onClick={() => setCoverage(false)}>
                 <X className="size-3" />
               </button>
             </span>
@@ -385,7 +385,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
           {hl && (
             <span className="inline-flex items-center gap-1 rounded-full border border-primary-200 bg-white px-2 py-0.5 font-medium text-primary-800 shadow-xs tabular-nums">
               <span>{hl.kind === 'path' ? 'Jalur' : 'Dampak'} ({hl.devices.length})</span>
-              <button type="button" className="cursor-pointer rounded-full p-0.5 text-primary-600 hover:bg-primary-100" title="Hapus sorotan" aria-label="Hapus sorotan" onClick={() => setHl(null)}>
+              <button type="button" className="cursor-pointer rounded-full p-0.5 text-(--color-accent) hover:bg-primary-100" title="Hapus sorotan" aria-label="Hapus sorotan" onClick={() => setHl(null)}>
                 <X className="size-3" />
               </button>
             </span>
@@ -538,7 +538,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                           onClick={toggleDownOnly}
                         >
                           <div className="text-[11px] font-medium text-slate-500">DOWN</div>
-                          <div className={cx('text-sm font-semibold', downCount > 0 ? 'text-red-600' : 'text-slate-900')}>{downCount}</div>
+                          <div className={cx('text-sm font-semibold', downCount > 0 ? 'text-(--color-error)' : 'text-slate-900')}>{downCount}</div>
                         </button>
                       </div>
 
@@ -576,10 +576,10 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                               const upPct = total ? (up / total) * 100 : 0
                               return (
                                 <li key={b.id}>
-                                  <button type="button" className="block w-full cursor-pointer rounded-lg bg-white px-3 py-2.5 text-left shadow-xs ring-1 ring-slate-200 transition-[box-shadow,background-color] duration-150 hover:bg-slate-50 hover:ring-slate-300" onClick={() => setBuilding(b.id)}>
+                                  <button type="button" className="block w-full cursor-pointer rounded-lg bg-white px-3 py-2.5 text-left shadow-xs ring-1 ring-slate-200 transition-[box-shadow,background-color] duration-150 hover:bg-slate-100 hover:ring-slate-300" onClick={() => setBuilding(b.id)}>
                                     <span className="flex items-baseline gap-2">
                                       <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900">{b.name}</span>
-                                      {down > 0 && <span className="shrink-0 rounded-md bg-red-50 px-1.5 py-px text-[11px] font-semibold text-red-700 tabular-nums">{down} DOWN</span>}
+                                      {down > 0 && <span className="shrink-0 rounded-md bg-red-50 px-1.5 py-px text-[11px] font-semibold text-(--color-error) tabular-nums">{down} DOWN</span>}
                                     </span>
                                     <span className="mt-0.5 block text-xs text-slate-500 tabular-nums">{b.floors.length} lantai, {total} perangkat{none > 0 ? `, ${none} tidak dipantau` : ''}</span>
                                     <span className="mt-2 flex h-1 overflow-hidden rounded-full bg-slate-200" role="img" aria-label={total ? `${up} UP, ${down} DOWN, ${none} tidak dipantau dari ${total} perangkat` : 'Belum ada perangkat'}>
@@ -601,7 +601,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                           const on = f.level === level
                           const hasDown = floorDown.has(f.level)
                           return (
-                            <button key={f.level} type="button" className={cx('inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors', on ? 'border-primary-600 bg-primary-600 text-white shadow-xs' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50')} onClick={() => setLevel(f.level)}>
+                            <button key={f.level} type="button" className={cx('inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors', on ? 'border-primary-600 bg-primary-600 text-white shadow-xs' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100')} onClick={() => setLevel(f.level)}>
                               <span>{f.name.trim()}</span>
                               {hasDown && <span className={cx('size-1.5 rounded-full', on ? 'bg-white' : 'bg-red-500')} title="Ada perangkat DOWN di lantai ini" />}
                             </button>

@@ -109,12 +109,14 @@ const TARGET_MAP: Record<'light' | 'dark', Mode> = {
 
 const HEX_6_OR_8 = /^#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?$/
 
-// Token warna wajib di :root dan .dark.
-// Fase 2: tambahkan accent-fill, error-fill, success-fill, warning-fill, on-fill, ink, on-ink ke daftar wajib.
+// Token warna wajib di :root dan .dark (PLAN §3.1 + §3.3).
 const REQUIRED_TOKENS = [
   'bg', 'surface', 'surface-2', 'fg', 'muted', 'subtle', 'neutral', 'border', 'border-strong',
   'accent', 'success', 'warning', 'error',
   'surface-accent', 'surface-success', 'surface-warning', 'surface-error',
+  'accent-fill', 'error-fill', 'success-fill', 'warning-fill', 'on-fill',
+  'ink', 'on-ink',
+  'chart-1', 'chart-2', 'chart-3', 'chart-4', 'chart-5',
 ] as const
 
 /** Ambil semua deklarasi `--fw-*` mentah dari blok :root dan .dark di tokens.css. */
@@ -138,15 +140,10 @@ export function parseTokens(css: string): Record<'light' | 'dark', Mode> {
   return { light: onlyHex(raw.light), dark: onlyHex(raw.dark) }
 }
 
-// Pasangan yang gagal di tokens.css sebelum fase 2 (ratchet). Hanya boleh berkurang; fase 2 harus mengosongkannya.
+// Semua pasangan harus lolos sejak fase 2 (KNOWN kosong).
 const KNOWN: Record<'light' | 'dark', string[]> = {
-  light: [
-    'subtle/surface-2', 'accent/surface-2', 'success/bg', 'success/surface', 'success/surface-2',
-    'warning/bg', 'warning/surface', 'warning/surface-2', 'error/surface-2',
-    'accent/surface-accent', 'success/surface-success', 'warning/surface-warning', 'error/surface-error',
-    'border-strong/bg', 'border-strong/surface',
-  ],
-  dark: ['border-strong/bg', 'border-strong/surface'],
+  light: [],
+  dark: [],
 }
 
 describe('palet target Batu & Petrol (PLAN §3)', () => {

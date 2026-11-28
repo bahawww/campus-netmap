@@ -92,7 +92,7 @@ export function LiveTab({ data }: { data: Data }) {
         <div className="flex flex-wrap items-baseline justify-between gap-2 tabular-nums">
           <div className="flex items-baseline gap-2">
             <span className="text-sm font-semibold text-slate-900">{up}/{list.length} UP</span>
-            {down > 0 && <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700">{down} DOWN</span>}
+            {down > 0 && <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-(--color-error)">{down} DOWN</span>}
             {none > 0 && <span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-600">{none} tidak dipantau</span>}
           </div>
           <span className="text-xs text-slate-500">
@@ -119,7 +119,7 @@ export function LiveTab({ data }: { data: Data }) {
         <section>
           <div className={secHead}>
             <span>Perangkat DOWN</span>
-            <span className="tabular-nums text-red-700 dark:text-red-300">{downList.length}</span>
+            <span className="tabular-nums text-(--color-error)">{downList.length}</span>
           </div>
           <div className="divide-y divide-slate-100">
             {downList.slice(0, 50).map((d) => {
@@ -146,7 +146,7 @@ export function LiveTab({ data }: { data: Data }) {
         <div className={secHead}>
           <span>Backbone &amp; antar lantai</span>
           <span className="flex items-center gap-1.5 tabular-nums">
-            {bbDown > 0 && <span className="rounded-full bg-red-100 px-1.5 py-0.5 text-[11px] font-semibold normal-case text-red-700">{bbDown} terganggu</span>}
+            {bbDown > 0 && <span className="rounded-full bg-red-100 px-1.5 py-0.5 text-[11px] font-semibold normal-case text-(--color-error)">{bbDown} terganggu</span>}
             {bb.length > 0 && <span className="text-slate-400">({bb.length})</span>}
           </span>
         </div>
@@ -157,7 +157,7 @@ export function LiveTab({ data }: { data: Data }) {
             {bb.map((r) => (
               <button key={r.l.id} type="button" className="flex w-full cursor-pointer flex-col items-start rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-slate-100" onClick={() => select(r.x.properties.id, r.x.properties.level, r.x.properties.building)}>
                 <div className="flex w-full items-center gap-1.5">
-                  {r.down.length ? <span className="shrink-0 rounded-md bg-red-50 px-1.5 py-px text-[11px] font-semibold text-red-700">Terganggu</span> : <span className="size-2 shrink-0 rounded-full bg-emerald-500" role="img" aria-label="Normal" />}
+                  {r.down.length ? <span className="shrink-0 rounded-md bg-red-50 px-1.5 py-px text-[11px] font-semibold text-(--color-error)">Terganggu</span> : <span className="size-2 shrink-0 rounded-full bg-emerald-500" role="img" aria-label="Normal" />}
                   <span className="min-w-0 flex-1 truncate font-semibold text-slate-800">{r.x.properties.name} ↔ {r.y.properties.name}</span>
                 </div>
                 <small className={cx(sub, 'tabular-nums')}>{r.m.scope === 'backbone' ? 'Backbone' : 'Antar lantai'} · {r.l.kind} · {r.m.meters.toFixed(0)} m · {r.where}{r.down.length ? ` · ${r.down.join(', ')} DOWN` : ''}</small>
@@ -182,7 +182,7 @@ export function LiveTab({ data }: { data: Data }) {
             ))}
           </div>
         )}
-        <a href="/pemantauan" className={cx(btn('ghost', 'sm'), 'mt-2 w-full justify-between text-primary-700')} onClick={(e) => onLinkClick(e)}>
+        <a href="/pemantauan" className={cx(btn('ghost', 'sm'), 'mt-2 w-full justify-between text-(--color-accent)')} onClick={(e) => onLinkClick(e)}>
           <span>Buka pemantauan perangkat</span>
           <span>→</span>
         </a>
@@ -220,7 +220,7 @@ function SpofSection({ data, g }: { data: Data; g: ReturnType<typeof buildGraph>
     <section className="border-t border-slate-200 pt-3">
       <div className={secHead}>
         <span>Risiko redundansi</span>
-        {rows.length > 0 && <span className="tabular-nums text-amber-700">{rows.length} SPOF</span>}
+        {rows.length > 0 && <span className="tabular-nums text-(--color-warning)">{rows.length} SPOF</span>}
       </div>
       {rows.length === 0 ? (
         <p className={hint}>Tidak ada titik tunggal: setiap perangkat inti dan kabel punya jalur cadangan.</p>

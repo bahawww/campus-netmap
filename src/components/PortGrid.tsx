@@ -31,7 +31,7 @@ export default function PortGrid({ dev, links, names, editable }: { dev: DeviceP
       <div className="mt-1 grid grid-cols-[repeat(auto-fill,minmax(28px,1fr))] gap-1">
         {Array.from({ length: total }, (_, i) => i + 1).map((n) => {
           const ls = byPort.get(n) ?? []
-          const cls = clash(ls) ? 'border-red-500 bg-red-200 text-red-900' : ls.length ? 'border-emerald-500 bg-emerald-100 text-emerald-900' : 'border-slate-300 bg-slate-50 text-slate-600'
+          const cls = clash(ls) ? 'border-red-500 bg-(--color-surface-error) text-red-900' : ls.length ? 'border-emerald-500 bg-emerald-100 text-emerald-900' : 'border-slate-300 bg-slate-50 text-slate-600'
           const v = dev.portInfo?.[String(n)]?.vlan
           return (
             <button key={n} className={cx('relative cursor-pointer rounded-md border py-1 text-[11px] font-medium transition-colors hover:brightness-95', cls, sel === n && 'outline-2 outline-primary-600')} onClick={() => setSel(sel === n ? null : n)}

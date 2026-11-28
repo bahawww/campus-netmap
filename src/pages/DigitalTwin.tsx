@@ -351,11 +351,11 @@ function TwinBody() {
               {side.sheet === 'peek' && (
                 <div className="flex w-full items-center gap-2 text-xs">
                   <span className="min-w-0 flex-1 truncate font-semibold text-slate-800">{peekLabel}</span>
-                  {downCount > 0 && <span className="shrink-0 rounded-full bg-red-600 px-1.5 py-0.5 text-[11px] font-bold text-white tabular-nums">{downCount} DOWN</span>}
+                  {downCount > 0 && <span className="shrink-0 rounded-full bg-(--color-error-fill) px-1.5 py-0.5 text-[11px] font-bold text-(--color-on-fill) tabular-nums">{downCount} DOWN</span>}
                   {!editing && canEdit(role) && (
                     <button
                       type="button"
-                      className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                      className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
                       title="Edit peta"
                       aria-label="Edit peta"
                       onPointerDown={(e) => e.stopPropagation()}
@@ -420,12 +420,12 @@ function TwinBody() {
         {side.hidden && !mobile && (
           <button type="button" className="absolute top-3 left-3 z-6 inline-flex h-9 cursor-pointer items-center gap-2 rounded-ctl border border-(--color-border) bg-(--color-bg) px-3 text-body text-(--color-fg) shadow-sm hover:bg-(--color-surface)" title="Tampilkan panel (Ctrl+\\)" onClick={() => side.setHidden(false)}>
             <PanelLeftOpen aria-hidden className="size-4" />{editing ? 'Panel editor' : 'Panel'}
-            {downCount > 0 && <span className="rounded-full bg-red-600 px-1.5 text-micro font-bold text-white tabular-nums">{downCount} DOWN</span>}
+            {downCount > 0 && <span className="rounded-full bg-(--color-error-fill) px-1.5 text-micro font-bold text-(--color-on-fill) tabular-nums">{downCount} DOWN</span>}
           </button>
         )}
         {sim && !editing && <SimPanel data={data} />}
         {replay && !editing && <ReplayBar />}
-        {followId !== null && followed && <div className="absolute bottom-18 left-1/2 z-6 flex -translate-x-1/2 items-center gap-2.5 on-ink rounded-full bg-ink/90 px-4 py-1.5 text-[13px] text-slate-100 shadow-lg backdrop-blur">👁 Menonton <b style={{ color: followed.user.color }}>{followed.user.name}</b> <button className="cursor-pointer rounded-full border border-slate-500 px-2.5 py-0.5 text-xs hover:bg-white/10" onClick={() => follow(null)}>Berhenti</button></div>}
+        {followId !== null && followed && <div className="absolute bottom-18 left-1/2 z-6 flex -translate-x-1/2 items-center gap-2.5 on-ink rounded-full border border-(--color-border) bg-(--color-ink) px-4 py-1.5 text-[13px] text-(--color-on-ink) shadow-float">👁 Menonton <b style={{ color: followed.user.color }}>{followed.user.name}</b> <button className="cursor-pointer rounded-full border border-slate-500 px-2.5 py-0.5 text-xs hover:bg-white/10" onClick={() => follow(null)}>Berhenti</button></div>}
         {editing && <Suspense fallback={null}><Toolbar /><Hud /></Suspense>}
         {buildingId && <FloorSwitcher floors={(data.buildings.find((b) => b.id === buildingId) ?? data.buildings[0]).floors} />}
       </main>
