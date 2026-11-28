@@ -18,6 +18,10 @@ const MIGRATIONS = [
    CREATE TABLE status_events (seq INTEGER PRIMARY KEY AUTOINCREMENT, t INTEGER NOT NULL, id TEXT NOT NULL, name TEXT NOT NULL, status TEXT NOT NULL);
    CREATE TABLE rtt_hourly (id TEXT NOT NULL, hour INTEGER NOT NULL, n INTEGER NOT NULL, up INTEGER NOT NULL, rtt_n INTEGER NOT NULL, rtt_sum REAL NOT NULL,
      rtt_min REAL, rtt_max REAL, PRIMARY KEY (id, hour));`,
+  `CREATE TABLE alarms (id INTEGER PRIMARY KEY, device TEXT NOT NULL, name TEXT NOT NULL, kind TEXT NOT NULL, opened INTEGER NOT NULL,
+     state TEXT NOT NULL CHECK (state IN ('open','ack','resolved')), ack_by TEXT, ack_at INTEGER, resolved_at INTEGER, note TEXT);
+   CREATE INDEX alarms_state ON alarms (state);
+   CREATE INDEX alarms_device_state ON alarms (device, state);`,
 ]
 
 // Satu koneksi per proses, juga saat Vite me-restart server (modul config dimuat ulang, globalThis tetap)

@@ -1,6 +1,6 @@
 # 01 Alarm inti: buka, acknowledge, tutup
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: -
 
 ## Prompt
@@ -19,3 +19,46 @@ Klien:
 - Badge jumlah alarm open di item menu.
 
 Tes: buka/tutup otomatis, tidak ada duplikat alarm open, `unknown` tidak membuka alarm, viewer ditolak saat ack (403).
+
+## Comments
+
+**2026-11-28: selesai (Sonnet 5.5)**
+
+Ringkasan:
+- Migrasi #2 (`MIGRATIONS[1]`, `user_version` 2): tabel `alarms` + indeks `alarms_state (state)` dan `alarms_device_state (device, state)`.
+- `server/alarms.ts`: `onStatus(device, name, status, now)` dipanggil monitor di dalam transaksinya. `down` membuka alarm `kind='down'` bila tidak ada alarm aktif (open/ack) untuk perangkat itu. `up` menutup open/ack (`resolved_at`). Status lain (`unknown`) diabaikan. Plugin `alarms()` (didaftarkan di `server/plugins.ts`) melayani:
+  - `GET /api/alarms?state=open,ack&limit=` (viewer). `state` bisa satu nilai atau daftar dipisah koma, bawaan semua state. `limit` 1–500, bawaan 100. Nilai salah dijawab 400.
+  - `POST /api/alarms/:id/ack` (editor, hanya dari `open`, selain itu 409). `ack_by` = nama pengguna dari sesi.
+  - `POST /api/alarms/:id/note` `{note}` (editor, teks maks 500 karakter, selain itu 400). Id tidak ada dijawab 404.
+- `server/monitor.ts`: tiga panggilan `onStatus`.
+  - Transisi status.
+  - Perangkat pertama kali terlihat (pertama kali dilihat sudah DOWN tetap membuka alarm).
+  - Perangkat berhenti dipantau (dihapus dari peta / tidak cocok di LibreNMS). Alarmnya ditutup supaya tidak menggantung.
+- Klien:
+  - `src/alarms.ts`: store + poll sendiri tiap 20 dtk, dimulai sekali dari `App`. Poll `/api/status` berhenti saat metrik dummy, jadi tidak bisa dipakai.
+  - Halaman `/alarm` (`src/pages/Alarms.tsx`): tabel aktif di atas, riwayat 100 resolved di bawah. Kolom: perangkat (link `devicePath`), mulai, durasi, state, oleh, catatan. Tombol Ack/Catatan hanya untuk editor+.
+  - Menu `Alarm` (ikon `TriangleAlert`) dengan badge jumlah open. Saat rail diciutkan, badge jadi titik.
+
+File: `server/db.ts`, `server/alarms.ts` (baru), `server/monitor.ts`, `server/plugins.ts`, `src/alarms.ts` (baru), `src/pages/Alarms.tsx` (baru), `src/App.tsx`, `src/shell/Shell.tsx`, `tests/alarms.test.ts` (baru), `tests/server.test.ts`.
+
+Verifikasi:
+- `npm run typecheck && npm run lint && npm test` lulus. Lint tanpa error. Warning yang tersisa semuanya di file lain yang sudah ada sebelumnya.
+- Tes unit (`tests/alarms.test.ts`) mencakup:
+  - Buka/tutup otomatis.
+  - Tanpa duplikat, termasuk saat state ack.
+  - DOWN lagi setelah pulih membuka alarm baru.
+  - `unknown` tidak membuka dan tidak menutup.
+- Tes integrasi (`tests/server.test.ts`) memakai probe: 2 kali gagal membuka alarm, lalu memeriksa:
+  - Viewer ack/note dijawab 403.
+  - Ack mengambil `ack_by` dari sesi, bukan dari body.
+  - Ack kedua dijawab 409, catatan 501 karakter dijawab 400.
+  - Probe UP menutup alarm.
+- Browser (Vite dev, salinan data `data-01`, alarm contoh diisi manual karena semua perangkat UP):
+  - Admin melihat tabel dan badge 2. Setelah Ack, badge menjadi 1 dan catatan tersimpan.
+  - Viewer tidak melihat tombol, dan POST ack dari konsol dijawab 403.
+  - Tampilan 390px: tabel tergulir horizontal di dalam kartu.
+
+Belum dicek:
+- Mode LibreNMS dan probe stale di server nyata.
+- Notifikasi Telegram tidak diubah dan tidak diuji.
+- Belum ada pemangkasan/retensi tabel `alarms`. Bisa ditambahkan di tiket 10 atau housekeeping bila tabel membesar.

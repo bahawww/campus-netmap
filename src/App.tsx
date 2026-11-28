@@ -1,4 +1,5 @@
 import { Suspense, lazy, useEffect } from 'react'
+import { startAlarms } from './alarms'
 import { startLive } from './live'
 import { useDataStore } from './dataStore'
 import { startMetrics } from './metrics/client'
@@ -14,10 +15,11 @@ const Devices = lazy(() => import('./pages/Devices'))
 const Anomalies = lazy(() => import('./pages/Anomalies'))
 const Access = lazy(() => import('./pages/Access'))
 const Monitoring = lazy(() => import('./pages/Monitoring'))
+const Alarms = lazy(() => import('./pages/Alarms'))
 
 export default function App() {
   const path = useRoute((s) => s.path)
-  useEffect(() => { void useDataStore.getState().load(); startLive(); startMetrics() }, [])
+  useEffect(() => { void useDataStore.getState().load(); startLive(); startMetrics(); startAlarms() }, [])
   // Tautan lama /d/<id> (label QR yang sudah tercetak): buka perangkat itu di peta penuh
   const legacy = /^\/d\/([^/]+)$/.exec(path)
   useEffect(() => { if (legacy) navigate(`/digital-twin?node=${legacy[1]}`, { replace: true }) }, [legacy?.[1]]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -34,6 +36,7 @@ export default function App() {
         : path === '/anomali' ? <Anomalies />
         : path === '/akses' ? <Access />
         : path === '/pemantauan' ? <Monitoring />
+        : path === '/alarm' ? <Alarms />
         : (
           <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Tidak ditemukan' }]}>
             <div className="mx-auto max-w-[1280px]"><EmptyState title="Halaman tidak ditemukan" description={`Tidak ada halaman di ${path}.`} action={<a href="/" onClick={(e) => { e.preventDefault(); navigate('/') }} className="text-body text-(--color-accent) hover:underline">Kembali ke Ringkasan</a>} /></div>
