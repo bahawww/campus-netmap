@@ -9,7 +9,7 @@ import { cx, floating, kbd } from '../ui'
 import { Cable, CircleHelp, CornerDownRight, Crosshair, DoorOpen, Focus, Footprints, Frame, Hexagon, Magnet, MousePointer2, Redo2, Router, Ruler, Server, Square, SquareDashed, Undo2, Waypoints, Wifi, type LucideIcon } from 'lucide-react'
 
 // Tombol toolbar: ikon, aktif = warna utama. Nama + pintasan muncul sebagai tooltip di bawah tombol.
-const tb = (on = false, toggle = false) => cx('group/tb relative flex h-9 min-w-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary-500 disabled:cursor-default disabled:opacity-35', on ? (toggle ? 'bg-primary-100 text-primary-700 ring-1 ring-primary-300 ring-inset' : 'bg-primary-600 text-white shadow-sm shadow-primary-600/30') : 'text-slate-600 enabled:hover:bg-slate-100 enabled:hover:text-slate-900')
+const tb = (on = false, toggle = false) => cx('group/tb relative flex h-9 min-w-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary-500 disabled:cursor-default disabled:opacity-35', on ? (toggle ? 'bg-primary-100 text-(--color-accent) ring-1 ring-primary-300 ring-inset' : 'bg-(--color-accent-fill) text-(--color-on-fill)') : 'text-slate-600 enabled:hover:bg-slate-100 enabled:hover:text-slate-900')
 const tbSel = 'h-9 cursor-pointer rounded-lg border border-slate-200 bg-white px-2 text-[13px] text-slate-700 hover:border-slate-300 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary-500'
 const sep = <span className="mx-1 h-6 w-px flex-none bg-slate-200" />
 function Tip({ label, k }: { label: string; k?: string }) {
@@ -153,7 +153,7 @@ export default function Toolbar() {
         </div>
       )}
       {/* <dialog> modal: fokus pindah ke dalam dan terkunci, Esc menutup, fokus kembali ke tombol bantuan. Tetap terpasang agar penutupan lewat tombol "?" juga memulihkan fokus. */}
-      <dialog ref={helpRef} aria-label="Bantuan & pintasan editor" className="m-auto max-h-[80%] w-[min(40rem,calc(100%-2rem))] overflow-auto rounded-2xl bg-white p-6 shadow-2xl ring-1 ring-slate-200 backdrop:bg-ink/50 backdrop:backdrop-blur-sm" onClose={() => ed.setHelp(false)} onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close() }}>
+      <dialog ref={helpRef} aria-label="Bantuan & pintasan editor" className="m-auto max-h-[80%] w-[min(40rem,calc(100%-2rem))] overflow-auto rounded-2xl border border-(--color-border) bg-(--color-bg) p-6 shadow-modal backdrop:bg-(--color-ink)/40" onClose={() => ed.setHelp(false)} onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close() }}>
         {ed.help && <>
           <h3 className="mb-2 flex items-center justify-between text-lg font-semibold text-slate-900">Bantuan <button type="button" aria-label="Tutup bantuan" className="size-8 cursor-pointer rounded-lg text-xl text-slate-500 hover:bg-slate-100" onClick={() => ed.setHelp(false)}>×</button></h3>
           <h4 className="mt-4 mb-1 text-[11px] font-medium text-slate-500">Fitur penting</h4>

@@ -85,7 +85,7 @@ export default function ReplayBar() {
           <div className="flex justify-between text-micro text-sky-900/70 tabular-nums"><span>{fmt(min)}</span><span>{fmt(max)}</span></div>
         </div>
       ) : null}
-      {error && <span role="alert" className="text-red-700">{error}</span>}
+      {error && <span role="alert" className="text-(--color-error)">{error}</span>}
     </div>
   )
 }

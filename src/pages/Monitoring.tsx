@@ -22,11 +22,11 @@ const TIER: Record<DeviceType, number> = { router: 0, switch: 1, server: 1, ap: 
 const ST_TEXT: Record<St, string> = { up: 'Online', down: 'Down', none: 'Tidak dipantau' }
 const ST_DOT: Record<St, string> = { up: 'bg-dash-success', down: 'bg-dash-error', none: 'bg-dash-neutral' }
 const HEALTH_TEXT: Record<Health, string> = { ok: 'Normal', degraded: 'Sebagian down', split: 'Terputus', down: 'Mati', unknown: 'Tidak dipantau' }
-const HEALTH_CLS: Record<Health, string> = { ok: 'bg-dash-success/10 text-dash-success', degraded: 'bg-dash-warning/10 text-dash-warning', split: 'bg-dash-error/10 text-dash-error', down: 'bg-dash-error/15 text-dash-error', unknown: 'bg-dash-neutral/10 text-dash-neutral' }
+const HEALTH_CLS: Record<Health, string> = { ok: 'bg-dash-success/10 text-dash-success', degraded: 'bg-dash-warning/10 text-dash-warning', split: 'bg-dash-error/10 text-dash-error', down: 'bg-dash-error/15 text-dash-error', unknown: 'bg-dash-neutral/10 text-dash-muted' }
 const SEV_CLS: Record<string, string> = { critical: 'bg-dash-error/10 text-dash-error', warning: 'bg-dash-warning/10 text-dash-warning', ok: 'bg-dash-success/10 text-dash-success' }
 // Severity di luar daftar ini (mis. 'info') diurutkan paling akhir dan bergaya netral, bukan dianggap critical
 const SEV_RANK = (s: string) => { const i = ['critical', 'warning', 'ok'].indexOf(s); return i < 0 ? 3 : i }
-const SEV_NEUTRAL = 'bg-dash-neutral/10 text-dash-neutral'
+const SEV_NEUTRAL = 'bg-dash-neutral/10 text-dash-muted'
 const pct = (v: number | null | undefined) => (v === null || v === undefined ? '–' : `${(v * 100).toFixed(v >= 0.9995 ? 0 : 1).replace('.', ',')}%`)
 const ms = (v: number | null | undefined) => (v === null || v === undefined ? '–' : `${(v < 10 ? v.toFixed(1) : String(Math.round(v))).replace('.', ',')} ms`)
 const hhmm = (t: number) => { const d = new Date(t); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` }
@@ -206,7 +206,7 @@ function Monitoring({ data }: { data: Data }) {
   const pages = Math.max(1, Math.ceil(rows.length / PAGE)), cur = Math.min(page, pages - 1)
   const shown = rows.slice(cur * PAGE, cur * PAGE + PAGE)
 
-  const live_ = !enabled ? { t: 'Ping dimatikan', c: 'bg-dash-neutral/10 text-dash-neutral', d: 'bg-dash-neutral' } : !ok || err ? { t: 'Terputus', c: 'bg-dash-error/10 text-dash-error', d: 'bg-dash-error' } : stale ? { t: 'Data lama', c: 'bg-dash-warning/10 text-dash-warning', d: 'bg-dash-warning' } : { t: 'Live', c: 'bg-dash-success/10 text-dash-success', d: 'bg-dash-success' }
+  const live_ = !enabled ? { t: 'Ping dimatikan', c: 'bg-dash-neutral/10 text-dash-muted', d: 'bg-dash-neutral' } : !ok || err ? { t: 'Terputus', c: 'bg-dash-error/10 text-dash-error', d: 'bg-dash-error' } : stale ? { t: 'Data lama', c: 'bg-dash-warning/10 text-dash-warning', d: 'bg-dash-warning' } : { t: 'Live', c: 'bg-dash-success/10 text-dash-success', d: 'bg-dash-success' }
   const exportBtn = (
     <>
       {live_.t !== 'Live' && <span className={cx('inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs leading-4 font-semibold max-sm:hidden', live_.c)} role="status" title="Status pemantau ping">{live_.t}</span>}

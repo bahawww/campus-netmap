@@ -23,9 +23,9 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
     <aside className="flex min-h-0 flex-1 flex-col bg-white text-slate-800">
       <div className="flex-none border-b border-slate-200 px-3.5 pt-3 pb-2.5">
         <div className="mb-2.5 flex items-center gap-2">
-          <span className="flex size-7 items-center justify-center rounded-lg bg-primary-600 text-white shadow-sm shadow-primary-600/30"><PencilRuler className="size-4" /></span>
+          <span className="flex size-7 items-center justify-center rounded-lg bg-(--color-surface-2) text-(--color-fg)"><PencilRuler className="size-4" /></span>
           <h1 className="whitespace-nowrap text-base font-semibold tracking-tight text-slate-900">Editor peta</h1>
-          <span className={cx('ml-auto flex items-center gap-1.5 text-xs font-medium whitespace-nowrap', sync === 'online' ? 'text-emerald-700' : sync === 'connecting' ? 'text-slate-500' : 'text-red-600')} title={sync === 'online' ? 'Perubahan langsung dikirim ke semua orang yang membuka peta ini dan disimpan otomatis di server' : sync === 'connecting' ? 'Menyambung ke server…' : 'Offline: perubahan tersimpan di browser dan dikirim saat tersambung lagi'}>
+          <span className={cx('ml-auto flex items-center gap-1.5 text-xs font-medium whitespace-nowrap', sync === 'online' ? 'text-(--color-success)' : sync === 'connecting' ? 'text-slate-500' : 'text-(--color-error)')} title={sync === 'online' ? 'Perubahan langsung dikirim ke semua orang yang membuka peta ini dan disimpan otomatis di server' : sync === 'connecting' ? 'Menyambung ke server…' : 'Offline: perubahan tersimpan di browser dan dikirim saat tersambung lagi'}>
             <span className={cx('size-2 rounded-full', sync === 'online' ? 'bg-emerald-500 shadow-[0_0_0_3px_rgb(16_185_129/0.2)]' : sync === 'connecting' ? 'animate-pulse bg-slate-400' : 'bg-red-500')} />
             {sync === 'online' ? 'Tersimpan' : sync === 'connecting' ? 'Menyambung' : 'Offline'}
           </span>
@@ -54,11 +54,11 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
                   type="button"
                   role="tab"
                   aria-selected={on}
-                  className={cx('relative flex cursor-pointer flex-col items-center gap-0.5 rounded-lg px-1 py-1.5 text-[11px] font-semibold transition-colors', on ? 'bg-white text-primary-700 shadow-xs' : 'text-slate-500 hover:bg-white/60 hover:text-slate-800')}
+                  className={cx('relative flex cursor-pointer flex-col items-center gap-0.5 rounded-lg px-1 py-1.5 text-[11px] font-semibold transition-colors', on ? 'bg-white text-(--color-accent) shadow-xs' : 'text-slate-500 hover:bg-white/60 hover:text-slate-800')}
                   onClick={() => { setTab(id); setShowData(false); if (hasSelection) setDismissedSelKey(selKey) }}
                 >
                   <Icon className="size-4" />{text}
-                  {id === 'periksa' && issues.length > 0 && <span className={cx('absolute top-0.5 right-1 min-w-4 rounded-full px-1 text-[9px] leading-4 font-bold text-white tabular-nums', bad ? 'bg-red-500' : 'bg-amber-500')}>{issues.length}</span>}
+                  {id === 'periksa' && issues.length > 0 && <span className={cx('absolute top-0.5 right-1 min-w-4 rounded-full px-1 text-[9px] leading-4 font-bold text-(--color-on-fill) tabular-nums', bad ? 'bg-(--color-error-fill)' : 'bg-(--color-warning-fill)')}>{issues.length}</span>}
                 </button>
               )
             })}
@@ -94,7 +94,7 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
           {hasSelection && (
             <div className="mb-2.5 flex items-center justify-between gap-2 rounded-lg border border-primary-200 bg-primary-50/70 px-2.5 py-1.5 text-xs text-primary-900">
               <span className="min-w-0 truncate">Terpilih: <b>{selSummary}</b></span>
-              <button type="button" className={cx(btn('ghost', 'sm'), 'h-auto shrink-0 px-1.5 py-0.5 font-semibold text-primary-700 hover:bg-primary-100')} onClick={() => setDismissedSelKey('')}>
+              <button type="button" className={cx(btn('ghost', 'sm'), 'h-auto shrink-0 px-1.5 py-0.5 font-semibold text-(--color-accent) hover:bg-primary-100')} onClick={() => setDismissedSelKey('')}>
                 Properti →
               </button>
             </div>

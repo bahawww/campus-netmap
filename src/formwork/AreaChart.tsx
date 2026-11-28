@@ -17,7 +17,7 @@ export function AreaChart({ title, labels, series, height = 200, unit = '', mark
   marker?: { index: number; label: string } // garis vertikal (mis. "Terdeteksi 12:39")
   fmt?: (v: number) => string
 }) {
-  const tid = useId(), gid = useId()
+  const tid = useId()
   const [hover, setHover] = useState<number | null>(null)
   // viewBox selebar kontainer: teks sumbu tetap 11px di ponsel maupun desktop (tidak ikut diskalakan)
   const ref = useRef<SVGSVGElement>(null)
@@ -43,12 +43,6 @@ export function AreaChart({ title, labels, series, height = 200, unit = '', mark
     {/* role="group" (bukan "img"): di dalamnya ada titik interaktif role="button" untuk inspeksi keyboard */}
     <svg ref={ref} viewBox={`0 0 ${width} ${height}`} width="100%" height={height} role="group" aria-labelledby={tid} className="block overflow-visible text-micro">
       <title id={tid}>{`${title}: ${series.map((s) => `${s.name} ${fmt(s.values[at] ?? 0)}${unit} pada ${labels[at]}`).join(', ')}`}</title>
-      <defs>
-        <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="var(--color-chart-1)" stopOpacity={0.16} />
-          <stop offset="100%" stopColor="var(--color-chart-1)" stopOpacity={0.04} />
-        </linearGradient>
-      </defs>
       {ticks.map((t, i) => (
         <g key={i}>
           <line x1={padL} x2={width - padR} y1={y(t)} y2={y(t)} stroke="var(--color-border)" strokeWidth="1" />
@@ -67,7 +61,7 @@ export function AreaChart({ title, labels, series, height = 200, unit = '', mark
         const last = s.values.length - 1
         return (
           <g key={s.name}>
-            {si === 0 && pts.length > 1 && <path d={`M ${x(0)},${y(0)} L ${pts.join(' L ')} L ${x(last)},${y(0)} Z`} fill={`url(#${gid})`} />}
+            {si === 0 && pts.length > 1 && <path d={`M ${x(0)},${y(0)} L ${pts.join(' L ')} L ${x(last)},${y(0)} Z`} fill="var(--color-chart-1)" fillOpacity={0.08} />}
             <polyline fill="none" stroke={color} strokeWidth="1.5" strokeDasharray={DASH[si % DASH.length]} strokeLinejoin="round" strokeLinecap="round" points={pts.join(' ')} />
             <circle cx={x(last)} cy={y(s.values[last] ?? 0)} r="3" fill="var(--color-bg)" stroke={color} strokeWidth="1.2" />
             <text x={x(last) + 8} y={y(s.values[last] ?? 0) + 4 + (si && Math.abs(y(s.values[last] ?? 0) - y(series[0].values[last] ?? 0)) < 14 ? 14 : 0)} fill="var(--color-fg)" className="tabular-nums">{s.label ?? `${s.name} ${fmt(s.values[last] ?? 0)}${unit}`}</text>

@@ -1,4 +1,4 @@
-// DashboardShell NetTwin: rail kiri 224px (bisa diciutkan ke 60px) + header glass-bar dengan breadcrumb.
+// DashboardShell NetTwin: rail kiri 224px (bisa diciutkan ke 60px) + header padat dengan breadcrumb.
 // Diadaptasi dari formwork-ui patterns/dashboard/DashboardShell.tsx; di bawah lg rail menjadi drawer.
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Activity, ChevronRight, FileText, Gauge, LayoutGrid, LogOut, Map as MapIcon, Menu, PanelLeft, Server, TriangleAlert, UserCog, Users, X } from 'lucide-react'
@@ -49,7 +49,7 @@ function Nav({ collapsed, onPicked }: { collapsed: boolean; onPicked?: () => voi
               {n > 0 && collapsed && <span aria-hidden className="absolute -top-1 -right-1 size-2 rounded-full bg-(--color-error)" />}
             </span>
             {!collapsed && <span className="truncate">{label}</span>}
-            {n > 0 && !collapsed && <span aria-hidden className="ml-auto rounded-chip bg-(--color-error) px-1.5 text-micro tabular-nums text-white">{n > 99 ? '99+' : n}</span>}
+            {n > 0 && !collapsed && <span aria-hidden className="ml-auto rounded-chip bg-(--color-error-fill) px-1.5 text-micro tabular-nums text-(--color-on-fill)">{n > 99 ? '99+' : n}</span>}
           </a>
         )
       })}
@@ -145,7 +145,7 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="glass-bar sticky print:hidden top-0 z-20 flex min-h-14 items-center justify-between gap-3 border-b border-(--color-border) px-4 py-3">
+        <header className="sticky print:hidden top-0 z-20 flex min-h-14 items-center justify-between gap-3 border-b border-(--color-border) bg-(--color-bg) px-4 py-3">
           <div className="flex min-w-0 items-center gap-2.5">
             <button type="button" className={cx(iconBtn, 'border-transparent lg:hidden')} aria-label="Buka menu" onClick={() => setDrawer(true)}><Menu aria-hidden className="size-4" /></button>
             <span className="min-w-0 lg:hidden"><Brand sub={page} /></span>

@@ -21,13 +21,13 @@ export function ConfirmHost() {
       key={req.id}
       ref={(d) => { if (d && !d.open) d.showModal() }}
       aria-labelledby="confirm-title"
-      className="m-auto w-[min(26rem,calc(100%-2rem))] rounded-2xl bg-white p-5 text-slate-800 shadow-2xl ring-1 ring-slate-200 backdrop:bg-ink/50"
+      className="m-auto w-[min(26rem,calc(100%-2rem))] rounded-card border border-(--color-border) bg-(--color-bg) p-5 text-(--color-fg) shadow-modal backdrop:bg-(--color-ink)/40"
       onClose={(e) => { useConfirm.setState({ req: null }); req.resolve(e.currentTarget.returnValue === 'ok') }}
       onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close() }}
     >
       <form method="dialog">
-        <h3 id="confirm-title" className="text-base font-semibold text-slate-900">{req.title}</h3>
-        {req.body && <p className="mt-2 text-sm whitespace-pre-line text-slate-600">{req.body}</p>}
+        <h3 id="confirm-title" className="text-base font-semibold text-(--color-fg)">{req.title}</h3>
+        {req.body && <p className="mt-2 text-sm whitespace-pre-line text-(--color-muted)">{req.body}</p>}
         <div className="mt-4 flex justify-end gap-2">
           <button type="submit" value="cancel" autoFocus={!!req.danger} className={btn('default')}>{req.cancelText ?? 'Batal'}</button>
           <button type="submit" value="ok" autoFocus={!req.danger} className={req.danger ? btn('danger') : btn('primary')}>{req.confirmText ?? 'Ya'}</button>

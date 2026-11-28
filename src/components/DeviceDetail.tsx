@@ -108,7 +108,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
             aria-label="Salin tautan QR perangkat"
             onClick={() => copyText('qr', qrUrl)}
           >
-            {copied === 'qr' ? <Check className="size-3.5 text-emerald-600" /> : <QrCode className="size-3.5" />}
+            {copied === 'qr' ? <Check className="size-3.5 text-(--color-success)" /> : <QrCode className="size-3.5" />}
             <span>{copied === 'qr' ? 'Tersalin' : 'QR'}</span>
           </button>
           {canEdit(role) && onEdit && (
@@ -168,7 +168,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
               <code className="truncate font-mono text-slate-800">{device.ip || '–'}</code>
               {device.ip && (
                 <button type="button" className="inline-flex size-7 cursor-pointer items-center justify-center rounded text-slate-500 hover:bg-slate-100 hover:text-slate-700 pointer-coarse:size-11" title="Salin IP" aria-label="Salin IP" onClick={() => copyText('ip', device.ip)}>
-                  {copied === 'ip' ? <Check className="size-3.5 text-emerald-600" /> : <Copy className="size-3.5" />}
+                  {copied === 'ip' ? <Check className="size-3.5 text-(--color-success)" /> : <Copy className="size-3.5" />}
                 </button>
               )}
             </dd>
@@ -179,7 +179,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
               <dd className="flex min-w-0 items-center gap-1">
                 <code className="truncate font-mono text-slate-800">{device.mac}</code>
                 <button type="button" className="inline-flex size-7 cursor-pointer items-center justify-center rounded text-slate-500 hover:bg-slate-100 hover:text-slate-700 pointer-coarse:size-11" title="Salin MAC" aria-label="Salin MAC" onClick={() => copyText('mac', device.mac!)}>
-                  {copied === 'mac' ? <Check className="size-3.5 text-emerald-600" /> : <Copy className="size-3.5" />}
+                  {copied === 'mac' ? <Check className="size-3.5 text-(--color-success)" /> : <Copy className="size-3.5" />}
                 </button>
               </dd>
             </div>
@@ -214,7 +214,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
         {hl?.kind === 'impact' && hl.source === device.id && (
           <div className="flex items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs text-red-800 tabular-nums">
             <span>Memutus {Math.max(0, hl.devices.length - 1)} perangkat · {hl.links.length} kabel</span>
-            <button type="button" className={cx(btn('ghost', 'sm'), 'h-auto px-1.5 py-0.5 text-red-700 hover:bg-red-100')} onClick={() => setHl(null)}>Hapus</button>
+            <button type="button" className={cx(btn('ghost', 'sm'), 'h-auto px-1.5 py-0.5 text-(--color-error) hover:bg-red-100')} onClick={() => setHl(null)}>Hapus</button>
           </div>
         )}
       </section>

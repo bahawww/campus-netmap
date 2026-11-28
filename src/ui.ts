@@ -14,18 +14,18 @@ export const cx = (...a: (string | false | null | undefined | 0)[]) => a.filter(
 type BtnVariant = 'default' | 'primary' | 'danger' | 'on' | 'ghost'
 const BTN_BASE = 'inline-flex items-center justify-center gap-1.5 rounded-lg border font-medium whitespace-nowrap transition-[background-color,border-color,color,transform] duration-150 cursor-pointer select-none active:scale-[0.98] disabled:cursor-default disabled:opacity-50 pointer-coarse:min-h-11'
 const BTN_VAR: Record<BtnVariant, string> = {
-  default: 'border-slate-300 bg-white text-slate-700 shadow-xs enabled:hover:bg-slate-50 enabled:hover:border-slate-400',
-  primary: 'border-primary-600 bg-primary-600 text-white shadow-xs enabled:hover:bg-primary-700 enabled:hover:border-primary-700',
-  danger: 'border-red-300 bg-white text-red-700 shadow-xs enabled:hover:bg-red-50 enabled:hover:border-red-400',
-  on: 'border-primary-300 bg-primary-50 text-primary-700 font-semibold',
+  default: 'border-slate-300 bg-white text-slate-700 shadow-xs enabled:hover:bg-slate-100 enabled:hover:border-slate-400',
+  primary: 'border-(--color-fg) bg-(--color-fg) text-(--color-bg) enabled:hover:opacity-90',
+  danger: 'border-red-300 bg-white text-(--color-error) shadow-xs enabled:hover:bg-red-50 enabled:hover:border-red-400',
+  on: 'border-primary-300 bg-primary-50 text-(--color-accent) font-semibold',
   ghost: 'border-transparent bg-transparent text-slate-600 enabled:hover:bg-slate-100 enabled:hover:text-slate-900',
 }
 const BTN_SIZE = { sm: 'px-2 py-1 text-xs', md: 'px-3 py-1.5 text-sm', lg: 'px-4 py-2 text-sm' }
 export const btn = (v: BtnVariant = 'default', size: keyof typeof BTN_SIZE = 'md') => cx(BTN_BASE, BTN_VAR[v], BTN_SIZE[size])
 
 // Kontrol bundar/kotak mengambang di atas peta
-export const mapBtn = 'flex items-center justify-center rounded-xl bg-white/95 text-slate-700 shadow-md backdrop-blur cursor-pointer transition-colors duration-150 hover:bg-white hover:text-slate-900 active:scale-[0.97]'
-export const floating = 'rounded-xl bg-white/95 shadow-lg backdrop-blur'
+export const mapBtn = 'flex items-center justify-center rounded-xl border border-(--color-border) bg-(--color-bg) text-(--color-fg) shadow-float cursor-pointer transition-colors duration-150 hover:bg-(--color-surface) active:scale-[0.97]'
+export const floating = 'rounded-xl border border-(--color-border) bg-(--color-bg) shadow-float'
 
 const FIELD = 'min-w-0 rounded-lg border border-slate-300 bg-white text-slate-800 shadow-xs placeholder:text-slate-400 focus:border-primary-500 focus-visible:outline-2 focus-visible:outline-primary-500 focus-visible:outline-offset-1 disabled:bg-slate-50 disabled:text-slate-400 pointer-coarse:min-h-11'
 export const input = cx(FIELD, 'w-full px-2.5 py-1.5 text-sm')
@@ -39,7 +39,7 @@ export const panel = 'h-full w-full overflow-y-auto border-r border-slate-200 bg
 
 // Teks
 export const hint = 'text-xs leading-relaxed text-slate-500'
-export const err = 'text-xs font-medium text-red-600'
+export const err = 'text-xs font-medium text-(--color-error)'
 export const h2 = 'mt-5 mb-2 text-xs font-semibold text-slate-900'
 export const h3 = 'mt-3 mb-1 text-xs font-medium text-slate-500'
 export const label = 'mt-2 block text-xs font-medium text-slate-600 [&>input]:mt-1 [&>select]:mt-1 [&>textarea]:mt-1'
@@ -58,24 +58,24 @@ export const sub = 'mt-0.5 block text-xs text-slate-500'
 
 // Bagian lipat (details)
 export const section = 'group mt-4 border-t border-slate-200 pt-3'
-export const summary = 'flex cursor-pointer list-none items-center gap-1.5 text-[13px] font-semibold text-slate-700 select-none hover:text-slate-900 [&::-webkit-details-marker]:hidden before:inline-block before:text-[10px] before:text-slate-400 before:transition-transform before:content-["▶"] group-open:before:rotate-90'
+export const summary = 'flex cursor-pointer list-none items-center gap-1.5 text-[13px] font-semibold text-slate-600 select-none hover:text-slate-900 [&::-webkit-details-marker]:hidden before:inline-block before:text-[10px] before:text-slate-400 before:transition-transform before:content-["▶"] group-open:before:rotate-90'
 export const sectionBody = 'mt-2'
 
 // Chip filter (checkbox berlabel)
-export const chip = 'inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 shadow-xs transition-colors hover:bg-slate-50 has-checked:border-primary-200 has-checked:bg-primary-50 has-checked:text-primary-800'
+export const chip = 'inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 shadow-xs transition-colors hover:bg-slate-100 has-checked:border-primary-200 has-checked:bg-primary-50 has-checked:text-primary-800'
 
 // Warna jenis perangkat
 export const DEV_DOT: Record<string, string> = { router: 'bg-orange-600', switch: 'bg-blue-600', ap: 'bg-emerald-600', server: 'bg-violet-600' }
 export const dot = (type: string) => cx('inline-block size-2.5 shrink-0 rounded-full', DEV_DOT[type] ?? 'bg-slate-400')
 
 // Status UP / DOWN
-export const stUp = 'font-semibold text-emerald-700 dark:text-emerald-300'
-export const stDown = 'font-semibold text-red-700 dark:text-red-300'
+export const stUp = 'font-semibold text-(--color-success)'
+export const stDown = 'font-semibold text-(--color-error)'
 
 // Tombol segmen (beberapa pilihan dalam satu bingkai)
 export const seg = 'inline-flex overflow-hidden rounded-lg border border-slate-300 bg-white shadow-xs divide-x divide-slate-200'
 export const segBtn = (on: boolean, tone: 'primary' | 'up' | 'down' = 'primary') =>
-  cx('px-3 py-1 text-xs font-semibold cursor-pointer transition-colors min-h-7', on ? (tone === 'up' ? 'bg-emerald-700 text-white dark:bg-emerald-600' : tone === 'down' ? 'bg-red-600 text-white' : 'bg-primary-600 text-white') : 'bg-white text-slate-700 hover:bg-slate-50')
+  cx('px-3 py-1 text-xs font-semibold cursor-pointer transition-colors min-h-7', on ? (tone === 'up' ? 'bg-(--color-success-fill) text-(--color-on-fill)' : tone === 'down' ? 'bg-(--color-error-fill) text-(--color-on-fill)' : 'bg-(--color-accent-fill) text-(--color-on-fill)') : 'bg-white text-slate-700 hover:bg-slate-100')
 
 // Pegangan edit di atas peta (Marker): area sentuh diperbesar lewat ::after, layar sentuh lebih besar lagi
 const H = 'relative touch-none after:absolute after:-inset-2 after:rounded-full after:content-[""] pointer-coarse:after:-inset-4'
