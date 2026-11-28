@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Map, { Layer, Marker, Popup, Source, type MapLayerMouseEvent, type MapLayerTouchEvent, type MapRef } from 'react-map-gl/maplibre'
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, Wrench } from 'lucide-react'
 import type { ExpressionSpecification, FilterSpecification, StyleSpecification } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { useMapStore } from '../store'
@@ -17,6 +17,7 @@ import { follow, setPresence, useFollow, usePeers } from '../collab'
 import { coverageCached } from '../coverage'
 import { useAnalysis } from '../analysis'
 import { effStatus, useLiveDevices } from '../live'
+import { useAlarms } from '../alarms'
 import { muteStyleLayer } from '../basemap'
 import { useTheme } from '../theme'
 import { linkMeta } from '../links'
@@ -94,7 +95,9 @@ export default function MapView({
   const showLabels = useMapStore((s) => s.showLabels)
   const showCoverage = useMapStore((s) => s.showCoverage)
   const wallDb = useMapStore((s) => s.wallDb)
-  const live = useLiveDevices()
+  const rawLive = useLiveDevices(), maint = useAlarms((s) => s.maint)
+  // Perangkat dalam window maintenance: status live-nya disembunyikan (tidak merah: halo, kabel, warna gedung), diberi penanda obeng
+  const live = useMemo(() => (maint.length ? Object.fromEntries(Object.entries(rawLive).filter(([k]) => !maint.includes(k))) : rawLive), [rawLive, maint])
   const hl = useAnalysis((s) => s.hl)
   const building = buildings.find((b) => b.id === buildingId) ?? buildings[0]
   const overview = !buildingId // ringkasan: semua gedung disorot, belum ada yang dipilih
@@ -692,6 +695,12 @@ export default function MapView({
         <Layer id="devices-sel" type="circle" filter={ids(editing ? selectedIds : [])} paint={{ 'circle-radius': 13, 'circle-color': '#ffffff', 'circle-opacity': 0, 'circle-stroke-width': 3, 'circle-stroke-color': '#e8590c' }} />
         <Layer id="devices-label" type="symbol" minzoom={18.5} layout={{ 'text-field': ['get', 'name'], 'text-size': 10, 'text-offset': [0, 1.4], 'text-font': ['Noto Sans Bold'], visibility: showLabels ? 'visible' : 'none' }} paint={{ 'text-color': T.text, 'text-halo-color': T.halo, 'text-halo-width': 1.5 }} />
       </Source>
+
+      {!editing && visibleDevices.features.filter((f) => maint.includes(f.properties.id)).map((f) => (
+        <Marker key={`maint-${f.properties.id}`} longitude={f.geometry.coordinates[0]} latitude={f.geometry.coordinates[1]} anchor="bottom-left" offset={[4, -4]} style={{ pointerEvents: 'none' }}>
+          <span title={`${f.properties.name}: maintenance`} className="flex size-5 items-center justify-center rounded-full bg-slate-700 text-white shadow ring-2 ring-white"><Wrench aria-hidden="true" className="size-3" /><span className="sr-only">{f.properties.name} dalam maintenance</span></span>
+        </Marker>
+      ))}
 
       {editing && !overview && (
         // Gedung yang sedang diedit: gedung lain diredupkan, gedung aktif diberi bingkai tebal + label nama & lantai

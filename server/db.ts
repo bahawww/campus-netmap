@@ -22,6 +22,10 @@ const MIGRATIONS = [
      state TEXT NOT NULL CHECK (state IN ('open','ack','resolved')), ack_by TEXT, ack_at INTEGER, resolved_at INTEGER, note TEXT);
    CREATE INDEX alarms_state ON alarms (state);
    CREATE INDEX alarms_device_state ON alarms (device, state);`,
+  `CREATE TABLE maintenance (id INTEGER PRIMARY KEY, title TEXT NOT NULL, start INTEGER NOT NULL, "end" INTEGER NOT NULL,
+     scope TEXT NOT NULL CHECK (scope IN ('device','building','all')), target TEXT, created_by TEXT, created INTEGER NOT NULL);
+   CREATE INDEX maintenance_end ON maintenance ("end");
+   ALTER TABLE alarms ADD COLUMN suppressed INTEGER NOT NULL DEFAULT 0;`,
 ]
 
 // Satu koneksi per proses, juga saat Vite me-restart server (modul config dimuat ulang, globalThis tetap)

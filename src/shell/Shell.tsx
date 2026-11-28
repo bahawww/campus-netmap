@@ -4,7 +4,7 @@ import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Activity, ChevronRight, Gauge, LayoutGrid, LogOut, Map as MapIcon, Menu, PanelLeft, Server, TriangleAlert, UserCog, Users, X } from 'lucide-react'
 import ThemeToggle from '../components/ThemeToggle'
 import { me, useMe } from '../collab'
-import { useAlarms } from '../alarms'
+import { isOpen, useAlarms } from '../alarms'
 import { useLive } from '../live'
 import { fmtAge, useMetrics, useSyncAge } from '../metrics/client'
 import { onLinkClick, useRoute } from '../router'
@@ -30,7 +30,7 @@ const isActive = (path: string, href: string) => (href === '/' ? path === '/' : 
 
 function Nav({ collapsed, onPicked }: { collapsed: boolean; onPicked?: () => void }) {
   const path = useRoute((s) => s.path)
-  const open = useAlarms((s) => s.active.filter((a) => a.state === 'open').length)
+  const open = useAlarms((s) => s.active.filter(isOpen).length)
   return (
     <nav aria-label="Menu utama" className="flex flex-col gap-1">
       {NAV.map(({ href, label, icon: I }) => {
