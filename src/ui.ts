@@ -25,7 +25,7 @@ export const btn = (v: BtnVariant = 'default', size: 'sm' | 'md' | 'lg' = 'md') 
 export const mapBtn = iconButtonCls({ variant: 'map', size: 'lg' })
 export const floating = 'rounded-card border border-(--color-border) bg-(--color-bg) shadow-float'
 
-// Isian form (dibangun di atas fieldCls, tanpa slate-* atau shadow-xs)
+// Isian form (dibangun di atas fieldCls, hanya memakai token peran)
 export const input = fieldCls({ size: 'md' })
 export const inputSm = fieldCls({ size: 'sm' })
 export const select = cx(fieldCls({ size: 'md' }), 'cursor-pointer')
@@ -78,7 +78,7 @@ export const segBtn = (on: boolean, tone: 'primary' | 'up' | 'down' = 'primary')
 
 // Pegangan edit di atas peta (Marker): area sentuh diperbesar lewat ::after, layar sentuh lebih besar lagi
 const H = 'relative touch-none after:absolute after:-inset-2 after:rounded-full after:content-[""] pointer-coarse:after:-inset-4'
-const RING = 'shadow-[0_0_0_1px_rgb(0_0_0/0.4)]'
+const RING = 'ring-1 ring-(--color-border-strong)'
 export const handle = {
   vertex: cx(H, RING, 'size-3.5 cursor-grab rounded-full border-2 border-(--color-sig-select) bg-(--color-bg) hover:scale-125'),
   mid: cx(H, RING, 'size-2.5 cursor-copy rounded-full bg-(--color-sig-select)/35'),

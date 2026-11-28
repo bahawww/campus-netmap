@@ -30,9 +30,11 @@ skipped+=(statis)
 fi
 
 step 'warna mentah (§9.3)'
+# Allowlist: tokens.css (sumber token), mapPalette.ts (sumber peta), plan.ts (warna ruangan DB),
+# basemap.ts (konversi style JSON), deviceIcons.ts (mask putih SDF), ui.ts (helper kontras textOn).
 hex=$({ grep -rnE '#[0-9a-fA-F]{3,8}\b|rgba?\(|hsl\(' src --include='*.ts' --include='*.tsx' --include='*.css' || true; } \
-  | { grep -vE '^src/(formwork/tokens\.css|mapPalette\.ts|plan\.ts):' || true; } | wc -l)
-named=$({ grep -rnE '\b(slate|violet|purple|indigo|sky|amber|emerald|red)-[0-9]{2,3}\b|dash-' src \
+  | { grep -vE '^src/(formwork/tokens\.css|mapPalette\.ts|plan\.ts|basemap\.ts|deviceIcons\.ts|ui\.ts):' || true; } | wc -l)
+named=$({ grep -rnE '\b(slate|violet|purple|indigo|sky|amber|emerald|red|orange|blue|primary)-[0-9]{2,3}\b|dash-' src \
   --include='*.ts' --include='*.tsx' --include='*.css' || true; } | wc -l)
 read -r base_hex base_named < scripts/ui-gate.colors
 echo "hex/rgb/hsl: $hex (batas $base_hex) · kelas warna bernama/dash-: $named (batas $base_named)"

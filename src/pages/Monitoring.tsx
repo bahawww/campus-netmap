@@ -241,7 +241,7 @@ function Monitoring({ data }: { data: Data }) {
       <div className="mx-auto flex max-w-[1440px] flex-col gap-4 text-body text-(--color-fg)">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="text-[20px] leading-7 font-title text-(--color-fg)">Pemantauan telemetri</h1>
+            <h1 className="text-page font-title text-(--color-fg)">Pemantauan telemetri</h1>
             <p className="text-body text-(--color-muted)">
               Telemetri ping/RTT per jam, pola kesehatan topologi, dan sinkronisasi NMS.
             </p>

@@ -157,7 +157,7 @@ export default function Anomalies() {
       <div className="mx-auto flex max-w-[1440px] flex-col gap-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="text-[20px] leading-7 font-title text-(--color-fg)">Anomali AI</h1>
+            <h1 className="text-page font-title text-(--color-fg)">Anomali AI</h1>
             <p className="text-body text-(--color-muted)">
               Deteksi perilaku menyimpang per perangkat berbasis model isolation forest (ambang skor 0.80).
             </p>

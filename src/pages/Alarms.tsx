@@ -1011,7 +1011,7 @@ export default function Alarms() {
       <div className="mx-auto flex max-w-[1440px] flex-col gap-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="text-[20px] leading-7 font-title text-(--color-fg)">Alarm & pemeliharaan</h1>
+            <h1 className="text-page font-title text-(--color-fg)">Alarm & pemeliharaan</h1>
             <p className="text-body text-(--color-muted)">
               Buku besar insiden root-cause: alarm terbuka otomatis saat perangkat mati dan ditutup saat kembali normal.
             </p>

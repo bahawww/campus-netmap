@@ -763,7 +763,7 @@ export default function MapView({
         const fl = building.floors.find((f) => f.level === level)
         return (
           <Marker longitude={(ob.minX + ob.maxX) / 2} latitude={ob.maxY} anchor="bottom" offset={[0, -8]} style={{ pointerEvents: 'none' }}>
-            <div className="rounded-full bg-(--color-accent-fill) px-3 py-1 text-xs font-semibold whitespace-nowrap text-(--color-on-fill) shadow-md ring-2 ring-(--color-bg)">
+            <div className="rounded-full bg-(--color-accent-fill) px-3 py-1 text-caption font-title whitespace-nowrap text-(--color-on-fill) shadow-float ring-2 ring-(--color-bg)">
               Mengedit: {building.name}{fl ? ` · ${fl.name.trim()}` : ''}
             </div>
           </Marker>
@@ -774,23 +774,23 @@ export default function MapView({
         const st = effStatus(selected.properties, live)
         const ctaCls = detailCta === 'desktop' ? 'inline-flex max-[700px]:hidden' : detailCta === 'mobile' ? 'hidden max-[700px]:inline-flex' : 'inline-flex'
         return (
-          <Popup longitude={selected.geometry.coordinates[0]} latitude={selected.geometry.coordinates[1]} onClose={() => select(null)} closeOnClick={false} focusAfterOpen={false} maxWidth="230px" className="font-sans text-xs text-(--color-fg) [&_.maplibregl-popup-close-button]:size-6 [&_.maplibregl-popup-close-button]:rounded-lg [&_.maplibregl-popup-close-button]:text-base [&_.maplibregl-popup-close-button]:text-(--color-muted) [&_.maplibregl-popup-content]:rounded-xl [&_.maplibregl-popup-content]:px-3 [&_.maplibregl-popup-content]:py-2.5 [&_.maplibregl-popup-content]:shadow-lg">
+          <Popup longitude={selected.geometry.coordinates[0]} latitude={selected.geometry.coordinates[1]} onClose={() => select(null)} closeOnClick={false} focusAfterOpen={false} maxWidth="230px" className="font-sans text-caption text-(--color-fg) [&_.maplibregl-popup-close-button]:size-6 [&_.maplibregl-popup-close-button]:rounded-ctl [&_.maplibregl-popup-close-button]:text-base [&_.maplibregl-popup-close-button]:text-(--color-muted) [&_.maplibregl-popup-content]:rounded-card [&_.maplibregl-popup-content]:px-3 [&_.maplibregl-popup-content]:py-2.5 [&_.maplibregl-popup-content]:shadow-float">
             <div className="mb-1 flex items-center gap-1.5 pr-5">
               <DeviceIcon type={selected.properties.type} />
-              <b className="min-w-0 truncate text-xs font-semibold text-(--color-fg)">{selected.properties.name}</b>
+              <b className="min-w-0 truncate text-caption font-title text-(--color-fg)">{selected.properties.name}</b>
             </div>
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]">
-              <span className={st === 'up' ? stUp : st === 'down' ? stDown : 'text-slate-500'}>{st === 'up' ? '▲ UP' : st === 'down' ? '▼ DOWN' : '● Tidak dipantau'}</span>
-              {selected.properties.sim ? <span className="text-slate-400">(sim)</span> : null}
-              {selected.properties.ip && <code className="font-mono text-slate-600">{selected.properties.ip}</code>}
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-micro">
+              <span className={st === 'up' ? stUp : st === 'down' ? stDown : 'text-(--color-muted)'}>{st === 'up' ? 'Normal' : st === 'down' ? 'Mati' : 'Tak diketahui'}</span>
+              {selected.properties.sim ? <span className="text-(--color-subtle)">(sim)</span> : null}
+              {selected.properties.ip && <code className="font-mono text-(--color-muted) tabular-nums">{selected.properties.ip}</code>}
             </div>
             {onOpenDetail && detailCta !== 'none' && (
-              <button type="button" className={cx(ctaCls, 'mt-1.5 cursor-pointer items-center gap-1 text-[11px] font-semibold text-(--color-accent) hover:underline')} onClick={onOpenDetail}>
+              <button type="button" className={cx(ctaCls, 'mt-1.5 cursor-pointer items-center gap-1 text-micro font-title text-(--color-accent) hover:underline')} onClick={onOpenDetail}>
                 Lihat detail →
               </button>
             )}
             {onDeviceDetail && (
-              <a href={`/perangkat/${encodeURIComponent(selected.properties.id)}`} onClick={(e) => { if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); onDeviceDetail(selected.properties.id) }} className="mt-1.5 flex cursor-pointer items-center gap-1 text-[11px] font-semibold text-(--color-accent) hover:underline">
+              <a href={`/perangkat/${encodeURIComponent(selected.properties.id)}`} onClick={(e) => { if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); onDeviceDetail(selected.properties.id) }} className="mt-1.5 flex cursor-pointer items-center gap-1 text-micro font-title text-(--color-accent) hover:underline">
                 Buka detail perangkat <ChevronRight aria-hidden className="size-3" />
               </a>
             )}
