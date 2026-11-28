@@ -49,7 +49,7 @@ function mirrorToMap(devices: DeviceMetric[]) {
   const next: Record<string, LiveState> = Object.fromEntries(devices.filter((d) => d.health !== 'unknown').map((d) => [d.id, { status: d.health === 'down' ? 'down' : 'up', rtt: d.latencyMs ?? undefined, since, last: Date.now() }]))
   const prev = useLive.getState().stable
   const same = Object.keys(next).length === Object.keys(prev).length && Object.keys(next).every((k) => prev[k]?.status === next[k].status)
-  useLive.setState({ devices: next, stable: same ? prev : next, ok: true, stale: false })
+  useLive.setState({ devices: next, stable: same ? prev : next, ok: true, stale: false, at: Date.now() })
 }
 
 let timer: ReturnType<typeof setInterval> | undefined
