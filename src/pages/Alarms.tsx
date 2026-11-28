@@ -40,7 +40,7 @@ function Table({ rows, edit, now, onDone }: { rows: Alarm[]; edit: boolean; now:
       {err && <p role="alert" className="mb-2 text-caption text-(--color-error)">{err}</p>}
       <table className="w-full min-w-[760px] border-collapse text-body">
         <thead><tr className="border-b border-(--color-border)">
-          <th scope="col" className={th}>Perangkat</th><th scope="col" className={th}>Mulai</th><th scope="col" className={th}>Durasi</th><th scope="col" className={th}>State</th><th scope="col" className={th}>Oleh</th><th scope="col" className={th}>Catatan</th>{edit && <th scope="col" className={th}><span className="sr-only">Aksi</span></th>}
+          <th scope="col" className={th}>Perangkat</th><th scope="col" className={th}>Mulai</th><th scope="col" className={th}>Durasi</th><th scope="col" className={th}>State</th><th scope="col" className={th}>Eskalasi</th><th scope="col" className={th}>Oleh</th><th scope="col" className={th}>Catatan</th>{edit && <th scope="col" className={th}><span className="sr-only">Aksi</span></th>}
         </tr></thead>
         <tbody>
           {top.flatMap((r) => [r, ...(open.has(r.id) ? kids.get(r.id) ?? [] : [])]).map((a) => (
@@ -58,6 +58,7 @@ function Table({ rows, edit, now, onDone }: { rows: Alarm[]; edit: boolean; now:
               <td className="py-2.5 pr-3 text-caption tabular-nums text-(--color-muted)"><time dateTime={new Date(a.opened).toISOString()}>{FMT.format(a.opened)}</time></td>
               <td className="py-2.5 pr-3 tabular-nums">{dur((a.resolved_at ?? now) - a.opened)}</td>
               <td className="py-2.5 pr-3">{a.suppressed && a.state !== 'resolved' ? <BadgeDot tone="neutral">maintenance</BadgeDot> : <BadgeDot tone={STATE[a.state].tone}>{STATE[a.state].label}</BadgeDot>}</td>
+              <td className="py-2.5 pr-3 tabular-nums">{a.escalations ? <span title="Dikirim ulang ke Telegram karena belum di-ack">{a.escalations}×</span> : <span className="text-(--color-muted)">–</span>}</td>
               <td className="py-2.5 pr-3 text-(--color-muted)">{a.ack_by ?? '–'}</td>
               <td className="max-w-72 py-2.5 pr-3">
                 {noting === a.id

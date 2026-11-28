@@ -28,6 +28,9 @@ const MIGRATIONS = [
    ALTER TABLE alarms ADD COLUMN suppressed INTEGER NOT NULL DEFAULT 0;`,
   // parent: id alarm akar (korelasi root cause, server/alarms.ts correlate); NULL = akar atau alarm sendiri
   `ALTER TABLE alarms ADD COLUMN parent INTEGER;`,
+  // Eskalasi alarm open yang belum di-ack (server/alarms.ts escalate): jumlah kirim ulang dan waktu terakhir
+  `ALTER TABLE alarms ADD COLUMN escalations INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE alarms ADD COLUMN last_escalated INTEGER;`,
 ]
 
 // Satu koneksi per proses, juga saat Vite me-restart server (modul config dimuat ulang, globalThis tetap)

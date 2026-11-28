@@ -8,7 +8,7 @@ import { readTopo } from './metrics/index.ts'
 // Alarm dari transisi status perangkat: DOWN membuka alarm (kind 'down'), UP menutupnya otomatis.
 // Satu alarm aktif (open/ack) per perangkat. Dipanggil monitor di dalam transaksinya, jadi tanpa tx() sendiri.
 export type AlarmState = 'open' | 'ack' | 'resolved'
-export interface Alarm { id: number; device: string; name: string; kind: string; opened: number; state: AlarmState; ack_by: string | null; ack_at: number | null; resolved_at: number | null; note: string | null; suppressed: number; parent: number | null }
+export interface Alarm { id: number; device: string; name: string; kind: string; opened: number; state: AlarmState; ack_by: string | null; ack_at: number | null; resolved_at: number | null; note: string | null; suppressed: number; parent: number | null; escalations: number; last_escalated: number | null }
 const STATES: AlarmState[] = ['open', 'ack', 'resolved']
 
 /** Status 'unknown' (sumber basi) dan nilai lain diabaikan: hanya up/down yang mengubah alarm. suppressed: dibuka saat maintenance (server/maintenance.ts). */
@@ -33,6 +33,19 @@ export function correlate() {
     if (p !== a.parent) set.run(p, a.id)
   }
   return { parent, topo }
+}
+
+/** Eskalasi: alarm open (bukan ack), tidak suppressed, bukan anak (parent NULL), sudah lebih dari min menit sejak dibuka
+ *  dan sejak eskalasi terakhir, maksimal 3 kali. Menaikkan escalations dan mengembalikan alarm yang perlu dikirim ulang. min <= 0: mati. */
+export const MAX_ESCALATIONS = 3
+export function escalate(min: number, now = Date.now()) {
+  if (!(min > 0)) return []
+  const cut = now - min * 60_000
+  const rows = db.prepare(`SELECT * FROM alarms WHERE state = 'open' AND suppressed = 0 AND parent IS NULL AND escalations < ?
+    AND opened <= ? AND (last_escalated IS NULL OR last_escalated <= ?)`).all(MAX_ESCALATIONS, cut, cut) as unknown as Alarm[]
+  const set = db.prepare('UPDATE alarms SET escalations = escalations + 1, last_escalated = ? WHERE id = ?')
+  for (const a of rows) { set.run(now, a.id); a.escalations++; a.last_escalated = now }
+  return rows
 }
 
 export const listAlarms = (states: AlarmState[], limit: number) =>

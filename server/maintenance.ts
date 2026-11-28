@@ -27,7 +27,7 @@ export function statusChange(device: string, building: string, name: string, sta
 export function releaseSuppressed(buildingOf: (device: string) => string, now = Date.now()) {
   const rows = db.prepare("SELECT * FROM alarms WHERE suppressed = 1 AND state IN ('open','ack')").all() as unknown as Alarm[]
   const out = rows.filter((a) => !inMaintenance(a.device, buildingOf(a.device), now))
-  for (const a of out) db.prepare('UPDATE alarms SET suppressed = 0 WHERE id = ?').run(a.id)
+  for (const a of out) db.prepare('UPDATE alarms SET suppressed = 0, last_escalated = ? WHERE id = ?').run(now, a.id) // eskalasi dihitung dari selesai maintenance
   return out
 }
 
