@@ -1,6 +1,6 @@
 # 11 Kapasitas port per switch
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: -
 
 ## Prompt
@@ -13,3 +13,17 @@ Baca `.scratch/noc-tanpa-snmp/spec.md` dulu. Hanya klien.
 - Kabel lebih banyak dari `ports` = peringatan data (bukan crash).
 
 Tes: hitung terpakai (dengan dan tanpa nomor port), kelebihan kabel, ports kosong.
+
+## Comments
+Ringkasan:
+- `src/ports.ts` (baru): `portUsage` menghitung port terpakai dari kabel di data peta. Kabel berlabel port dihitung per label unik (`portKey`, jadi Gi1/0/1 dan Gi2/0/1 berbeda), kabel tanpa label dihitung satu port per kabel, link `wireless` tidak dihitung. `ports` kosong atau 0 = data port belum diisi (`total: null`). Kelebihan kabel = `over`, sisa dijepit ke 0. `capacity` merangkum switch sisa <= 2, port bebas per gedung, dan switch/router tanpa data port.
+- `/perangkat`: kolom "Port" (terpakai/total + Meter, merah dengan tanda peringatan bila kabel melebihi port, "-" bila tanpa data), filter "Hampir penuh" (>= 80%), ringkasan port juga di daftar ponsel.
+- Detail perangkat: baris "Port terpakai" di kartu Info perangkat (dari data peta, bukan kartu "Port dan interface" yang dummy).
+- Ringkasan: kartu "Kapasitas port" (switch hampir penuh, port bebas per gedung, daftar "Data port belum diisi").
+- `src/checks.ts`: cek kelebihan kabel memakai `portUsage` (wireless tidak dihitung lagi, label duplikat dihitung sekali); peringatan baru "data port belum diisi" hanya untuk switch, agar AP/server tidak membanjiri daftar masalah editor.
+
+File: src/ports.ts, tests/ports.test.ts, src/checks.ts, src/pages/Devices.tsx, src/pages/DeviceDetail.tsx, src/pages/Overview.tsx.
+
+Verifikasi: typecheck, lint (hanya warning lama), test 17 file / 107 tes lulus. Cek browser (vite 5211, data scratch data-11, `ports` diisi lewat updateDevice): kolom Port, filter Hampir penuh (2 baris), kartu Kapasitas port, dan detail Switch 2 (9/10, sisa 1) tampil benar.
+
+Belum dicek: tampilan ponsel; asal beberapa respons 403 di konsol saat cek browser (tidak diselidiki). Hitungan `PortGrid` (per nomor kotak, tanpa kabel tanpa label) bisa berbeda dari hitungan baru ini untuk perangkat yang sama.
