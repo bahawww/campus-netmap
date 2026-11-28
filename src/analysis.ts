@@ -1,21 +1,13 @@
-import Graph from 'graphology'
+import type Graph from 'graphology'
 import { dijkstra, edgePathFromNodePath } from 'graphology-shortest-path'
 import { create } from 'zustand'
+import { buildGraph as baseGraph, impactOf, type Impact } from '../server/graph.ts'
 import { linkMeta } from './links'
 import type { Devices, Link } from './types'
 
-// Graf jaringan dari kabel: simpul = perangkat, sisi = kabel (bobot = panjang jalur dalam meter). Memakai graphology.
-export function buildGraph(devices: Devices, links: Link[]) {
-  const g = new Graph({ type: 'undirected', multi: true })
-  const pos = new Map(devices.features.map((f) => [f.properties.id, f]))
-  devices.features.forEach((f) => g.addNode(f.properties.id))
-  for (const l of links) {
-    const a = pos.get(l.a), b = pos.get(l.b)
-    if (!a || !b || l.a === l.b) continue
-    g.addEdgeWithKey(l.id, l.a, l.b, { weight: Math.max(linkMeta(l, a, b).meters, 0.1), kind: l.kind })
-  }
-  return g
-}
+export { impactOf, type Impact }
+// Graf jaringan dari kabel (server/graph.ts, satu implementasi dengan server); bobot sisi = panjang jalur kabel dalam meter
+export const buildGraph = (devices: Devices, links: Link[]) => baseGraph(devices, links, (l, a, b) => Math.max(linkMeta(l, a, b).meters, 0.1))
 
 export interface PathResult { nodes: string[]; links: string[]; meters: number }
 // Jalur terpendek (meter) antara dua perangkat; null = tidak terhubung
@@ -25,34 +17,6 @@ export function shortestPath(g: Graph, a: string, b: string): PathResult | null 
   if (!nodes) return null
   const links = edgePathFromNodePath(g, nodes)
   return { nodes, links, meters: links.reduce((s, k) => s + (g.getEdgeAttribute(k, 'weight') as number), 0) }
-}
-
-export interface Impact { affected: string[]; lostLinks: string[]; roots: number }
-// Dampak jika perangkat mati (dead) dan/atau kabel putus (deadLinks): perangkat yang tadinya terhubung ke router dan sekarang tidak lagi
-export function impactOf(g: Graph, devices: Devices, dead: string[], deadLinks: string[] = []): Impact {
-  const type = new Map(devices.features.map((f) => [f.properties.id, f.properties.type]))
-  let roots = devices.features.filter((f) => f.properties.type === 'router').map((f) => f.properties.id)
-  if (!roots.length) { // tanpa router di data: simpul dengan kabel terbanyak dianggap pusat
-    const top = [...g.nodes()].sort((x, y) => g.degree(y) - g.degree(x))[0]
-    roots = top ? [top] : []
-  }
-  const cut = new Set(deadLinks)
-  // per kabel (bukan per tetangga): putus satu dari dua kabel paralel tidak memutus jalur
-  const reach = (skip: Set<string>, cutLinks: Set<string>) => {
-    const seen = new Set<string>()
-    const stack = roots.filter((r) => !skip.has(r) && g.hasNode(r))
-    stack.forEach((r) => seen.add(r))
-    while (stack.length) g.forEachEdge(stack.pop()!, (k, _a, s, t) => {
-      if (cutLinks.has(k)) return
-      for (const n of [s, t]) if (!skip.has(n) && !seen.has(n)) { seen.add(n); stack.push(n) }
-    })
-    return seen
-  }
-  const before = reach(new Set(), new Set()), skip = new Set(dead), after = reach(skip, cut)
-  const affected = [...before].filter((id) => !after.has(id) && !skip.has(id) && type.has(id))
-  const lostLinks: string[] = []
-  g.forEachEdge((k, _a, s, t) => { if (cut.has(k) || skip.has(s) || skip.has(t)) lostLinks.push(k) })
-  return { affected, lostLinks, roots: roots.length }
 }
 
 // Titik tunggal (SPOF): articulation point (perangkat) dan bridge (kabel), Tarjan iteratif.

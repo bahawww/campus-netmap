@@ -26,6 +26,8 @@ const MIGRATIONS = [
      scope TEXT NOT NULL CHECK (scope IN ('device','building','all')), target TEXT, created_by TEXT, created INTEGER NOT NULL);
    CREATE INDEX maintenance_end ON maintenance ("end");
    ALTER TABLE alarms ADD COLUMN suppressed INTEGER NOT NULL DEFAULT 0;`,
+  // parent: id alarm akar (korelasi root cause, server/alarms.ts correlate); NULL = akar atau alarm sendiri
+  `ALTER TABLE alarms ADD COLUMN parent INTEGER;`,
 ]
 
 // Satu koneksi per proses, juga saat Vite me-restart server (modul config dimuat ulang, globalThis tetap)
