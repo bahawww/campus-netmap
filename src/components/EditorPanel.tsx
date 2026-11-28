@@ -148,6 +148,7 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
               <button
                 key={p.id}
                 type="button"
+                aria-pressed={following === p.id}
                 className={cx(
                   'inline-flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-0.5 text-caption font-title transition-opacity duration-(--motion-dur-fast) focus-visible:outline-2 focus-visible:outline-(--color-accent) pointer-coarse:min-h-11',
                   following === p.id

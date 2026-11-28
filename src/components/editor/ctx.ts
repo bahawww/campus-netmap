@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useMapStore } from '../../store'
 import { useDataStore } from '../../dataStore'
-import { LOCAL, setPresence, useFollow, useMe, usePeerList, useSync, useUndo, ydoc } from '../../collab'
+import { LOCAL, setPresence, undoManager, useFollow, useMe, usePeerList, useSync, useUndo, ydoc } from '../../collab'
 import { useEditor, useEditorStable } from '../../editorStore'
 import { linkMeta, linkScope } from '../../links'
 import { findIssues, type Issue } from '../../checks'
@@ -59,7 +59,7 @@ export function useEditorCtx() {
       if (st.status === 'online' && st.synced) hasUnsynced = false
     }
     const onUpdate = (_u: Uint8Array, origin: unknown) => {
-      if (origin === LOCAL) {
+      if (origin === LOCAL || origin === undoManager) {
         const st = useSync.getState()
         if (st.status !== 'online' || !st.synced) hasUnsynced = true
       }

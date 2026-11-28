@@ -53,6 +53,7 @@ export default function PortGrid({ dev, links, names, editable }: { dev: DeviceP
             <button
               key={n}
               type="button"
+              aria-pressed={sel === n}
               className={cx(
                 'relative min-h-7 cursor-pointer rounded-chip border py-1 text-micro font-title transition-colors duration-(--motion-dur-fast) hover:brightness-95 focus-visible:outline-2 focus-visible:outline-(--color-accent) pointer-coarse:min-h-11',
                 cls,

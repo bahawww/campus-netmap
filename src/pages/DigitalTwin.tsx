@@ -253,11 +253,10 @@ function MapActionsMenu() {
       <button
         ref={triggerRef}
         type="button"
-        aria-label="Aksi peta lainnya"
+        aria-label={sim || replayOn ? 'Aksi peta lainnya (aktif)' : 'Aksi peta lainnya'}
         title="Aksi peta lainnya"
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-pressed={sim || replayOn}
         onClick={() => setOpen((v) => !v)}
         className={cx(
           'inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-ctl border transition-[background-color,border-color,color] duration-(--motion-dur-fast) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:size-11',
@@ -628,12 +627,13 @@ function TwinBody() {
 
   // Kamera, overlay, dan diagram topologi memberi ruang untuk panel melayang, jadi pusat peta = pusat area yang terlihat
   const padLeft = !mobile && !side.hidden ? side.width + 12 : 0
+  const toolbarPadLeft = side.hidden && !mobile ? 156 : padLeft
   const showFollow = followId !== null && !!followed
-  const showBottomDock = showFollow || (sim && !editing) || (replay && !editing)
+  const showBottomDock = showFollow || editing || (sim && !editing) || (replay && !editing)
 
   const mainEl = (
     <div key="main" className="relative min-h-0 min-w-0 flex-1 overflow-hidden" style={{ viewTransitionName: 'netmap-map' }}>
-      <ConnectionStatus />
+      {!editing && <ConnectionStatus />}
       <MapView {...data} padLeft={padLeft} detailCta={detailCta} onOpenDetail={openDetailFromMap} initialCamera={camera} onDeviceDetail={(id) => navigate(devicePath(id))} />
       {view === 'topologi' && !editing && (
         <div className="absolute inset-y-0 right-0 z-5" style={{ left: padLeft }}>
@@ -655,9 +655,10 @@ function TwinBody() {
           {downCount > 0 && <span className="rounded-chip bg-(--color-error-fill) px-1.5 py-0.5 text-micro font-figure text-(--color-on-fill) tabular-nums">{downCount} Mati</span>}
         </Button>
       )}
+      {editing && <Suspense fallback={null}><Toolbar padLeft={toolbarPadLeft} /></Suspense>}
       {showBottomDock && (
         <div
-          className="pointer-events-none absolute right-0 bottom-3 z-6 flex flex-col items-center gap-2 px-3"
+          className="pointer-events-none absolute right-0 bottom-3 z-6 flex flex-col items-center gap-2 px-3 max-[700px]:bottom-8"
           style={{ left: padLeft }}
         >
           {showFollow && (
@@ -677,11 +678,11 @@ function TwinBody() {
               </button>
             </div>
           )}
+          {editing && <Suspense fallback={null}><Hud /></Suspense>}
           {sim && !editing && <SimPanel data={data} />}
           {replay && !editing && <ReplayBar />}
         </div>
       )}
-      {editing && <Suspense fallback={null}><Toolbar padLeft={padLeft} /><Hud padLeft={padLeft} /></Suspense>}
       {buildingId && <FloorSwitcher floors={(data.buildings.find((b) => b.id === buildingId) ?? data.buildings[0]).floors} />}
     </div>
   )
