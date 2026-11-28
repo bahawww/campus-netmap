@@ -28,26 +28,79 @@ export function shortestPath(g: Graph, a: string, b: string): PathResult | null 
 }
 
 export interface Impact { affected: string[]; lostLinks: string[]; roots: number }
-// Dampak jika satu perangkat mati: perangkat yang tadinya terhubung ke router dan sekarang tidak lagi (down = tambahan simpul mati)
-export function impactOf(g: Graph, devices: Devices, dead: string[]): Impact {
+// Dampak jika perangkat mati (dead) dan/atau kabel putus (deadLinks): perangkat yang tadinya terhubung ke router dan sekarang tidak lagi
+export function impactOf(g: Graph, devices: Devices, dead: string[], deadLinks: string[] = []): Impact {
   const type = new Map(devices.features.map((f) => [f.properties.id, f.properties.type]))
   let roots = devices.features.filter((f) => f.properties.type === 'router').map((f) => f.properties.id)
   if (!roots.length) { // tanpa router di data: simpul dengan kabel terbanyak dianggap pusat
     const top = [...g.nodes()].sort((x, y) => g.degree(y) - g.degree(x))[0]
     roots = top ? [top] : []
   }
-  const reach = (skip: Set<string>) => {
+  const cut = new Set(deadLinks)
+  // per kabel (bukan per tetangga): putus satu dari dua kabel paralel tidak memutus jalur
+  const reach = (skip: Set<string>, cutLinks: Set<string>) => {
     const seen = new Set<string>()
-    const stack = roots.filter((r) => !skip.has(r))
+    const stack = roots.filter((r) => !skip.has(r) && g.hasNode(r))
     stack.forEach((r) => seen.add(r))
-    while (stack.length) g.forEachNeighbor(stack.pop()!, (n) => { if (!skip.has(n) && !seen.has(n)) { seen.add(n); stack.push(n) } })
+    while (stack.length) g.forEachEdge(stack.pop()!, (k, _a, s, t) => {
+      if (cutLinks.has(k)) return
+      for (const n of [s, t]) if (!skip.has(n) && !seen.has(n)) { seen.add(n); stack.push(n) }
+    })
     return seen
   }
-  const before = reach(new Set()), skip = new Set(dead), after = reach(skip)
+  const before = reach(new Set(), new Set()), skip = new Set(dead), after = reach(skip, cut)
   const affected = [...before].filter((id) => !after.has(id) && !skip.has(id) && type.has(id))
   const lostLinks: string[] = []
-  g.forEachEdge((k, _a, s, t) => { if (skip.has(s) || skip.has(t)) lostLinks.push(k) })
+  g.forEachEdge((k, _a, s, t) => { if (cut.has(k) || skip.has(s) || skip.has(t)) lostLinks.push(k) })
   return { affected, lostLinks, roots: roots.length }
+}
+
+// Titik tunggal (SPOF): articulation point (perangkat) dan bridge (kabel), Tarjan iteratif.
+// Melewati kunci kabel induk (bukan simpul induk), jadi dua kabel paralel antara dua perangkat bukan bridge.
+export function findSpof(g: Graph): { devices: string[]; links: string[] } {
+  const adj = new Map<string, [string, string][]>()
+  g.forEachNode((n) => adj.set(n, []))
+  g.forEachEdge((k, _a, s, t) => { adj.get(s)!.push([t, k]); adj.get(t)!.push([s, k]) })
+  const disc = new Map<string, number>(), low = new Map<string, number>()
+  const cut = new Set<string>(), bridges: string[] = []
+  let time = 0
+  for (const root of adj.keys()) {
+    if (disc.has(root)) continue
+    disc.set(root, time); low.set(root, time++)
+    let rootKids = 0
+    const stack: { u: string; via: string | null; i: number }[] = [{ u: root, via: null, i: 0 }]
+    while (stack.length) {
+      const fr = stack[stack.length - 1], nb = adj.get(fr.u)!
+      if (fr.i < nb.length) {
+        const [v, k] = nb[fr.i++]
+        if (k === fr.via) continue
+        if (disc.has(v)) { low.set(fr.u, Math.min(low.get(fr.u)!, disc.get(v)!)); continue }
+        disc.set(v, time); low.set(v, time++)
+        if (fr.u === root) rootKids++
+        stack.push({ u: v, via: k, i: 0 })
+        continue
+      }
+      stack.pop()
+      const p = stack[stack.length - 1]
+      if (!p) continue
+      low.set(p.u, Math.min(low.get(p.u)!, low.get(fr.u)!))
+      if (low.get(fr.u)! > disc.get(p.u)!) bridges.push(fr.via!)
+      if (p.u !== root && low.get(fr.u)! >= disc.get(p.u)!) cut.add(p.u)
+    }
+    if (rootKids > 1) cut.add(root)
+  }
+  return { devices: [...cut], links: bridges }
+}
+
+export interface SpofRisk { kind: 'device' | 'link'; id: string; impact: Impact }
+// SPOF + dampaknya, dampak terbesar dulu. Kabel ke perangkat ujung (derajat 1) dilewati: perangkat ujung memang satu kabel.
+export function spofRisks(g: Graph, devices: Devices): SpofRisk[] {
+  const { devices: cut, links } = findSpof(g)
+  const out: SpofRisk[] = [
+    ...cut.map((id) => ({ kind: 'device' as const, id, impact: impactOf(g, devices, [id]) })),
+    ...links.filter((k) => g.degree(g.source(k)) > 1 && g.degree(g.target(k)) > 1).map((id) => ({ kind: 'link' as const, id, impact: impactOf(g, devices, [], [id]) })),
+  ]
+  return out.sort((x, y) => y.impact.affected.length - x.impact.affected.length || x.id.localeCompare(y.id))
 }
 
 // Sorotan di peta & diagram topologi (jalur terpendek atau dampak)
