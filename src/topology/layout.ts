@@ -51,7 +51,7 @@ export function computeDepth(nodes: TNode[], edges: TEdge[], rep?: Map<string, s
   }
   const adj = new Map<string, string[]>([...reps.keys()].map((k) => [k, []]))
   for (const e of edges) { const a = R(e.a), b = R(e.b); if (a !== b) { adj.get(a)?.push(b); adj.get(b)?.push(a) } }
-  const deg = (id: string) => adj.get(id)!.length
+  const deg = (id: string) => new Set(adj.get(id)!).size // kabel ganda = satu tetangga (sama dengan classify)
   const rank = (a: TNode, b: TNode) => a.tier - b.tier || deg(b.id) - deg(a.id) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id)
   const rd: Record<string, number> = {}
   const seen = new Set<string>()
@@ -182,7 +182,7 @@ export function layoutTopology(nodesIn: TNode[], edgesIn: TEdge[], groupsIn: TGr
   const adj = new Map<string, TEdge[]>(nodes.map((n) => [n.id, []]))
   es.forEach((e) => { adj.get(e.a)!.push(e); adj.get(e.b)!.push(e) })
   const other = (e: TEdge, id: string) => (e.a === id ? e.b : e.a)
-  const deg = (id: string) => adj.get(id)!.length
+  const deg = (id: string) => new Set(adj.get(id)!.map((e) => other(e, id))).size // kabel ganda = satu tetangga (sama dengan classify)
 
   // ---- jalur (lane)
   const grouped = opts.grouped && groups.length > 0

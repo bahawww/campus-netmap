@@ -12,15 +12,19 @@ const saved = (() => { try { return localStorage.getItem('netmap-live') !== '0' 
 // seen = terakhir sumber itu berhasil memberi data; stale = sumber diam terlalu lama (status tidak diketahui).
 export type Source = 'librenms' | 'probe' | 'server'
 export const SOURCE_NAME: Record<Source, string> = { librenms: 'LibreNMS', probe: 'probe kampus', server: 'ping server' }
-export const useLive = create<{ devices: Record<string, LiveState>; stable: Record<string, LiveState>; events: StatusEvent[]; ok: boolean; enabled: boolean; source: Source; seen?: number; stale: boolean; setEnabled: (on: boolean) => void }>((set) => ({
+export const useLive = create<{ devices: Record<string, LiveState>; stable: Record<string, LiveState>; events: StatusEvent[]; ok: boolean; enabled: boolean; source: Source; seen?: number; stale: boolean; at?: number; setEnabled: (on: boolean) => void }>((set) => ({
   devices: {}, stable: {}, events: [], ok: false, enabled: saved, source: 'server', stale: false,
   setEnabled: (enabled) => { set({ enabled }); try { localStorage.setItem('netmap-live', enabled ? '1' : '0') } catch { /* abaikan */ } },
 }))
 const NONE: Record<string, LiveState> = {}
+// Putar ulang (Digital twin, components/ReplayBar): selama on dan status historis sudah dimuat, status itu menggantikan status live
+// di semua tampilan; poll live tetap berjalan tapi tidak menimpa tampilan.
+export const useReplay = create<{ on: boolean; t: number | null; devices: Record<string, LiveState> }>(() => ({ on: false, t: null, devices: {} }))
+const usePast = () => useReplay((s) => (s.on && s.t !== null ? s.devices : null))
 // Status live yang dipakai tampilan: kosong kalau saklar "pakai status ping" dimatikan (server mungkin tak bisa menjangkau jaringan kampus)
-export const useLiveDevices = () => useLive((s) => (s.enabled ? s.stable : NONE))
+export const useLiveDevices = () => { const past = usePast(), live = useLive((s) => (s.enabled ? s.stable : NONE)); return past ?? live }
 // Data lengkap termasuk RTT (untuk popup / panel yang memang menampilkan RTT)
-export const useLiveFull = () => useLive((s) => (s.enabled ? s.devices : NONE))
+export const useLiveFull = () => { const past = usePast(), live = useLive((s) => (s.enabled ? s.devices : NONE)); return past ?? live }
 const sameStatus = (a: Record<string, LiveState>, b: Record<string, LiveState>) => {
   const ka = Object.keys(a)
   return ka.length === Object.keys(b).length && ka.every((k) => b[k] && a[k].status === b[k].status && a[k].since === b[k].since)
@@ -28,25 +32,60 @@ const sameStatus = (a: Record<string, LiveState>, b: Record<string, LiveState>) 
 
 const sameEvents = (a: StatusEvent[], b: StatusEvent[]) => a.length === b.length && (a.length === 0 || (a[a.length - 1].t === b[b.length - 1].t && a[0].t === b[0].t))
 
-let timer: ReturnType<typeof setInterval> | undefined
-export function startLive() {
-  if (timer) return
-  const poll = async () => {
-    if (document.hidden) return
-    try {
-      const r = await fetch('/api/status')
-      if (!r.ok) throw new Error(String(r.status))
-      const j = (await r.json()) as { devices: Record<string, LiveState>; events: StatusEvent[]; source?: Source; seen?: number; stale?: boolean }
-      const prev = useLive.getState()
-      useLive.setState({ devices: j.devices, stable: sameStatus(prev.stable, j.devices) ? prev.stable : j.devices, events: sameEvents(prev.events, j.events) ? prev.events : j.events, ok: prev.ok ? prev.ok : true, source: j.source ?? 'server', seen: j.seen || undefined, stale: !!j.stale })
-    } catch { useLive.setState({ ok: false }) }
+// Sesi habis: API membalas 401 (bukan JSON). Kembali ke halaman masuk dengan returnTo relatif lokal, jangan biarkan tampilan diam dengan data basi.
+export const authed = (r: Response) => {
+  if (r.status === 401 && typeof location !== 'undefined') {
+    const cur = `${location.pathname}${location.search}`
+    const to = cur && cur !== '/' && !cur.startsWith('/login') && !cur.startsWith('/logout')
+      ? `/login?returnTo=${encodeURIComponent(cur)}`
+      : '/login'
+    location.assign(to)
   }
-  poll()
-  timer = setInterval(poll, 10_000)
+  return r
 }
 
-// Status efektif: hasil ping kalau ada, kalau tidak status manual di data
-export const effStatus = (d: Pick<DeviceProps, 'id' | 'status' | 'sim'>, live: Record<string, LiveState>): 'up' | 'down' => (d.sim ? d.status : live[d.id]?.status ?? d.status)
+// Sumber metrik dummy (showcase): status peta diisi dari /api/metrics (src/metrics/client.ts), poll /api/status berhenti
+export const liveOverride = { on: false }
+
+export const LIVE_POLL_MS = 10_000
+let timer: ReturnType<typeof setInterval> | undefined
+let seq = 0, applied = 0 // nomor urut poll: respons lebih lama yang tiba belakangan tidak boleh menimpa yang lebih baru
+export async function refreshLive(force = false) {
+  if ((!force && document.hidden) || liveOverride.on) return
+  const mine = ++seq
+  try {
+    const r = authed(await fetch('/api/status'))
+    if (!r.ok) throw new Error(String(r.status))
+    const j = (await r.json()) as { devices: Record<string, LiveState>; events: StatusEvent[]; source?: Source; seen?: number; stale?: boolean }
+    if (mine < applied) return
+    applied = mine
+    const prev = useLive.getState()
+    useLive.setState({ devices: j.devices, stable: sameStatus(prev.stable, j.devices) ? prev.stable : j.devices, events: sameEvents(prev.events, j.events) ? prev.events : j.events, ok: prev.ok ? prev.ok : true, source: j.source ?? 'server', seen: j.seen || undefined, stale: !!j.stale, at: Date.now() })
+  } catch { if (mine > applied) useLive.setState({ ok: false }) }
+}
+export function startLive() {
+  if (timer) return
+  void refreshLive()
+  timer = setInterval(() => void refreshLive(), LIVE_POLL_MS)
+}
+
+// Satu model status untuk semua tampilan: up | down | none (tidak dipantau: tanpa IP valid, belum ada hasil ping, atau ping dimatikan).
+// Perangkat `sim` memakai status manualnya. Status basi (stale / server tak merespons) tetap status terakhir yang diketahui;
+// penandanya `stale` / `ok` di useLive, bukan status ke-4.
+export type St = 'up' | 'down' | 'none'
+export const effStatus = (d: Pick<DeviceProps, 'id' | 'status' | 'sim'>, live: Record<string, LiveState>): St => (d.sim ? d.status : live[d.id]?.status ?? 'none')
+
+// Satu definisi hitungan untuk semua halaman (Ringkasan, Pemantauan, Kiosk, peta). "Online x/y": y = yang dipantau
+// (up + down); perangkat tanpa data dihitung terpisah, bukan dianggap offline.
+export interface StatusCount { up: number; down: number; none: number; total: number; monitored: number }
+export function countStatus(devs: Pick<DeviceProps, 'id' | 'status' | 'sim'>[], live: Record<string, LiveState>): StatusCount {
+  const c = { up: 0, down: 0, none: 0 }
+  for (const d of devs) c[effStatus(d, live)]++
+  return { ...c, total: devs.length, monitored: c.up + c.down }
+}
+/** Kesehatan gedung dari hitungan: semua down = 'down', sebagian = 'warning', tanpa data = 'unknown'. */
+export const buildingHealth = (c: StatusCount): 'online' | 'warning' | 'down' | 'unknown' =>
+  !c.monitored ? 'unknown' : c.down && !c.up ? 'down' : c.down ? 'warning' : 'online'
 
 export const fmtAgo = (t: number) => {
   const s = Math.max(0, Math.round((Date.now() - t) / 1000))
@@ -55,25 +94,25 @@ export const fmtAgo = (t: number) => {
 
 // Riwayat per jam satu perangkat (uptime & RTT), dari agregat di server
 export interface HourStat { t: number; n: number; up: number; avg: number | null; min: number | null; max: number | null }
-export const history = async (id: string, hours = 168) => (await fetch(`/api/history/${encodeURIComponent(id)}?hours=${hours}`)).json() as Promise<HourStat[]>
+export const history = async (id: string, hours = 168) => authed(await fetch(`/api/history/${encodeURIComponent(id)}?hours=${hours}`)).json() as Promise<HourStat[]>
 
 // Ringkasan dashboard monitoring (/api/nms): per perangkat uptime 24 jam / 7 hari, RTT rata-rata, deret per jam; availability total per jam
 export interface HourPoint { t: number; n: number; up: number; avg: number | null }
 export interface NmsDevice { up24: number | null; up7: number | null; rtt24: number | null; series: HourPoint[] }
 export interface Nms { now: number; devices: Record<string, NmsDevice>; hours: HourPoint[] }
-export const nms = async () => { const r = await fetch('/api/nms'); if (!r.ok) throw new Error(String(r.status)); return (await r.json()) as Nms }
+export const nms = async () => { const r = authed(await fetch('/api/nms')); if (!r.ok) throw new Error(String(r.status)); return (await r.json()) as Nms }
 
 // Data LibreNMS untuk dashboard (/api/librenms). Hanya field aman; token & kredensial SNMP tetap di server.
 export interface LnmsPorts { total: number; up: number; down: number; inBps: number; outBps: number; downNames: string[] }
 export interface LnmsDevice { device_id: number; hostname: string; sysName: string | null; ip: string | null; up: boolean; disabled: boolean; status_reason: string; uptime: number | null; last_polled: string | null; rtt: number | null; os: string | null; hardware: string | null; url: string; ports?: LnmsPorts }
 export interface LnmsAlert { id: number; device_id: number; hostname: string; name: string; severity: string; state: number; timestamp: string; netmap?: string }
 export type Lnms = { enabled: false } | { enabled: true; url: string; at: number; error: string; stale: boolean; devices: Record<string, LnmsDevice>; alerts: LnmsAlert[]; unmatchedNet: string[]; unmatchedLnms: Omit<LnmsDevice, 'url' | 'ports'>[] }
-export const librenms = async () => { const r = await fetch('/api/librenms'); if (!r.ok) throw new Error(String(r.status)); return (await r.json()) as Lnms }
+export const librenms = async () => { const r = authed(await fetch('/api/librenms')); if (!r.ok) throw new Error(String(r.status)); return (await r.json()) as Lnms }
 
 // Versi data (snapshot di server)
 export interface VersionInfo { id: string; t: number; label: string; auto: boolean; counts: Record<string, number> }
 export const api = {
-  versions: async () => (await fetch('/api/versions')).json() as Promise<VersionInfo[]>,
-  save: async (label: string) => fetch('/api/versions', { method: 'POST', body: JSON.stringify({ label }) }),
-  restore: async (id: string) => fetch('/api/versions/restore', { method: 'POST', body: JSON.stringify({ id }) }),
+  versions: async () => authed(await fetch('/api/versions')).json() as Promise<VersionInfo[]>,
+  save: async (label: string) => authed(await fetch('/api/versions', { method: 'POST', body: JSON.stringify({ label }) })),
+  restore: async (id: string) => authed(await fetch('/api/versions/restore', { method: 'POST', body: JSON.stringify({ id }) })),
 }

@@ -1,4 +1,4 @@
-import type { Doc, YMapEvent, YArrayEvent } from 'yjs'
+import type { Doc, Transaction, YMapEvent, YArrayEvent } from 'yjs'
 import { KINDS, RESTORE, SERVER, idOf, type Kind } from './kinds.ts'
 
 // Validasi di server: setiap perubahan dari koneksi WebSocket diperiksa per entitas.
@@ -39,7 +39,7 @@ const CHECKS: Record<Kind, Check> = {
     const p = props(v), g = v.geometry as Record<string, V> | undefined
     return first(feature(v, 'Polygon'), placed(p),
       need(Array.isArray(g?.coordinates) && (g.coordinates as V[]).length >= 1 && (g.coordinates as V[]).length <= 100 && (g.coordinates as V[]).every((r) => pts(r, 4)), 'poligon tidak valid'),
-      need(oneOf('room', 'corridor', 'stair', 'void')(p.kind) && str(p.name) && opt(p.stair, id) && opt(p.seq, int) && opt(p.code, (x) => str(x, 40)) && opt(p.use, (x) => str(x, 100)) && opt(p.capacity, num) && opt(p.color, color), 'properti ruangan tidak valid'))
+      need(oneOf('room', 'corridor', 'stair', 'void')(p.kind) && str(p.name) && opt(p.stair, id) && opt(p.seq, int) && opt(p.shape, oneOf('straight', 'landing', 'u')) && opt(p.code, (x) => str(x, 40)) && opt(p.use, (x) => str(x, 100)) && opt(p.capacity, num) && opt(p.color, color), 'properti ruangan tidak valid'))
   },
   devices: (v) => {
     const p = props(v), g = v.geometry as Record<string, V> | undefined
@@ -63,6 +63,17 @@ function relation(doc: Doc, kind: Kind, v: Record<string, V>): string | null {
   if (kind === 'buildings') return null
   const p = props(v)
   return first(need(has('buildings', p.building), 'gedung tidak ada'), kind === 'doors' ? need(has('rooms', p.room), 'ruangan pintu tidak ada') : null)
+}
+
+// Kunci `gone` (sudah terhapus dari kind) yang masih dirujuk entitas lain di isi dokumen sekarang.
+// Dipanggil setelah transaksi selesai, jadi hapus berantai yang sah (gedung + ruangan + perangkat + kabelnya dalam satu transaksi) tidak ditolak.
+function stillReferenced(doc: Doc, kind: Kind, gone: Set<string>): Set<string> {
+  const hit = new Set<string>()
+  const scan = (k: Kind, refs: (v: Record<string, V>) => V[]) => doc.getMap(k).forEach((v) => { if (isObj(v)) for (const r of refs(v)) if (gone.has(String(r))) hit.add(String(r)) })
+  if (kind === 'buildings') for (const k of ['rooms', 'devices', 'doors'] as const) scan(k, (v) => [props(v).building])
+  if (kind === 'rooms') scan('doors', (v) => [props(v).room])
+  if (kind === 'devices') scan('links', (v) => [v.a, v.b])
+  return hit
 }
 
 export function checkEntity(doc: Doc, kind: Kind, key: string, v: V): string | null {
@@ -90,15 +101,23 @@ export function attachValidator(doc: Doc, whoOf: (origin: unknown) => Who | null
   g.netmapValidator = true
   type Fix = { kind: Kind; key: string; old: V; why: string; who: string }
   let fixes: Fix[] = []
-  const logArr = doc.getArray<{ t: number; u: string; x: string }>('log')
+  type Entry = { t: number; u: string; x: string }
+  const logArr = doc.getArray<Entry>('log')
   let logFix: { idx: number; who: string }[] = []
+  // Log hanya boleh ditambah di ujung. shadow = isi log sebelum transaksi klien yang sedang diperiksa; dipakai untuk memulihkan.
+  let shadow: Entry[] = logArr.toArray()
+  let logBad: string | null = null // pengirim yang menghapus / menyisipkan di tengah log
+  let logTrim = false
+  const MAX_LOG = 500, KEEP_LOG = 400 // dipangkas di sini (bukan oleh klien) supaya penghapusan dari klien bisa ditolak
   const flush = () => {
-    const fx = fixes, lf = logFix
-    fixes = []; logFix = []
-    if (!fx.length && !lf.length) return
+    const fx = fixes, lf = logFix, bad = logBad, trim = logTrim
+    fixes = []; logFix = []; logBad = null; logTrim = false
+    if (!fx.length && !lf.length && !bad && !trim) return
     doc.transact(() => {
+      if (bad) { logArr.delete(0, logArr.length); logArr.insert(0, shadow); logArr.push([{ t: Date.now(), u: 'server', x: `menolak perubahan log (hanya boleh ditambah) dari ${bad}` }]) }
+      else if (trim && logArr.length > MAX_LOG) logArr.delete(0, logArr.length - KEEP_LOG)
       // log: nama pengguna diambil dari sesi, bukan dari klien (indeks dari belakang supaya tidak bergeser)
-      for (const { idx, who } of lf.sort((a, b) => b.idx - a.idx)) {
+      for (const { idx, who } of bad ? [] : lf.sort((a, b) => b.idx - a.idx)) {
         const e = logArr.get(idx)
         if (e && e.u !== who) { logArr.delete(idx, 1); logArr.insert(idx, [{ ...e, u: who }]) }
       }
@@ -118,22 +137,47 @@ export function attachValidator(doc: Doc, whoOf: (origin: unknown) => Who | null
     m.observe((ev: YMapEvent<unknown>) => {
       const who = whoOf(ev.transaction.origin)
       if (!who) return // transaksi server sendiri (seed, impor, restore, validator)
+      const gone = new Map<string, unknown>()
       ev.changes.keys.forEach((ch, key) => {
-        if (ch.action === 'delete' && who.role !== 'viewer') return
+        if (ch.action === 'delete' && who.role !== 'viewer') { gone.set(key, ch.oldValue); return } // diperiksa di bawah terhadap isi akhir transaksi
         const why = who.role === 'viewer' ? 'peran viewer' : m.size > MAX_ENTITIES[kind] && ch.action === 'add' ? 'jumlah maksimum' : checkEntity(doc, kind, key, m.get(key))
         if (why) fixes.push({ kind, key, old: ch.oldValue, why, who: who.name })
       })
+      // Hapus yang meninggalkan rujukan menggantung (klien sah menghapus berantai dalam satu transaksi) dikembalikan
+      if (gone.size) stillReferenced(doc, kind, new Set(gone.keys())).forEach((key) => fixes.push({ kind, key, old: gone.get(key), why: 'masih dirujuk entitas lain', who: who.name }))
       if (fixes.length) queueMicrotask(flush)
     })
   }
-  logArr.observe((ev: YArrayEvent<{ t: number; u: string; x: string }>) => {
+  logArr.observe((ev: YArrayEvent<Entry>) => {
     const who = whoOf(ev.transaction.origin)
-    if (!who) return
+    if (!who) { if (!logBad) shadow = logArr.toArray(); return }
+    const delta = ev.changes.delta
     let i = 0
-    for (const d of ev.changes.delta) {
+    for (const d of delta) {
       if (d.retain) i += d.retain
       else if (d.insert) for (const e of d.insert as { u: string }[]) { if (e?.u !== who.name) logFix.push({ idx: i, who: who.name }); i++ }
     }
-    if (logFix.length) queueMicrotask(flush)
+    // sah = satu sisipan yang berakhir di ujung log, tanpa penghapusan (delta tidak memuat retain penutup, jadi bandingkan dengan panjang log)
+    if (delta.some((d) => d.delete) || delta.filter((d) => d.insert).length > 1 || (delta.length && i !== logArr.length)) logBad ??= who.name
+    if (!logBad) { shadow = logArr.toArray(); if (logArr.length > MAX_LOG) logTrim = true }
+    if (logFix.length || logBad || logTrim) queueMicrotask(flush)
+  })
+  // Root Yjs di luar KINDS + log tidak dikenal aplikasi tapi tetap tersimpan dan disebar: dikosongkan dan dicatat
+  doc.on('afterTransaction', (tr: Transaction) => {
+    const who = whoOf(tr.origin)
+    if (!who) return
+    const stray = [...tr.changed.keys()].map((t) => [...doc.share].find(([, v]) => v === t)?.[0]).filter((n): n is string => n !== undefined && n !== 'log' && !(KINDS as readonly string[]).includes(n))
+    if (!stray.length) return
+    queueMicrotask(() => doc.transact((t) => {
+      // tipe root tidak punya bentuk (Map/Array) yang pasti, jadi hapus item-nya langsung (_map = kunci, _start = daftar)
+      type It = { deleted: boolean; right: It | null; delete: (t: Transaction) => void }
+      for (const n of stray) {
+        const r = doc.share.get(n) as unknown as { _start: It | null; _map: Map<string, It> }
+        for (let it = r._start; it; it = it.right) if (!it.deleted) it.delete(t)
+        r._map.forEach((it) => { if (!it.deleted) it.delete(t) })
+      }
+      logArr.push([{ t: Date.now(), u: 'server', x: `menolak tipe tak dikenal ${stray.join(', ')} dari ${who.name}` }])
+    }, SERVER))
+    log(`netmap: tolak tipe tak dikenal ${stray.join(', ')} dari ${who.name}`)
   })
 }

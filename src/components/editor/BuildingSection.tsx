@@ -1,0 +1,156 @@
+import { Merge, SquareDashed, X } from 'lucide-react'
+import { sizeM, type Pt } from '../../geo'
+import { check, chk, cx, err, h2, hint, input, list as listCls, row, section, select as selectCls, sub, summary, tools } from '../../ui'
+import { Button, IconButton } from '../ui/Button'
+import { Segmented } from '../ui/Segmented'
+import { confirmDialog } from '../ui/ConfirmDialog'
+import { type EditorCtx } from './ctx'
+import { ColorPick } from './shared'
+import { DEF } from './consts'
+import { resolveStoredColor } from '../../mapPalette'
+
+export default function BuildingSection({ ctx }: { ctx: EditorCtx }) {
+  const { setBuilding, data, renameBuilding, removeBuilding, updateBuilding, mergeBuildings, removeHole, ed, tool, setTool, draft, mergeBl, setMergeBl, mergeMsg, setMergeMsg, building, floors, bsize, bmode } = ctx
+  return (
+    <>
+      <h2 className={h2}>Gedung</h2>
+      <Segmented
+        label="Yang diedit"
+        value={bmode ? 'building' : 'rooms'}
+        onChange={(m) => ed.setMode(m)}
+        size="sm"
+        block
+        className="my-1"
+        options={[
+          { value: 'rooms', label: 'Lantai & ruangan', title: 'Gambar dan ubah ruangan, tangga, pintu, perangkat di lantai aktif' },
+          { value: 'building', label: 'Bentuk gedung', title: 'Ubah bentuk, ukuran, dan posisi denah gedung' },
+        ]}
+      />
+      <label className={chk}>Gedung aktif
+        <select className={selectCls} value={building.id} onChange={(e) => setBuilding(e.target.value)}>
+          {data.buildings.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+        </select>
+      </label>
+      <div className={row}>
+        <input className={input} aria-label="Nama gedung" value={building.name} placeholder="Nama gedung" onChange={(e) => renameBuilding(building.id, e.target.value)} />
+        <ColorPick value={resolveStoredColor(building.color) ?? undefined} fallback={DEF.building} onChange={(c) => updateBuilding(building.id, { color: c })} />
+      </div>
+      <p className={hint}>Denah {bsize.w.toFixed(1)} × {bsize.h.toFixed(1)} m · {floors.length} lantai. Ruangan dan perangkat tidak bisa keluar dari denah ini.</p>
+      {bmode ? (
+        <>
+          <div className={tools}>
+            <Button variant="secondary" size="md" pressed={tool === 'brect' && !ed.holeMode} onClick={() => setTool('brect')}>+ Gedung baru (kotak)</Button>
+            <Button variant="secondary" size="md" pressed={tool === 'bpoly' && !ed.holeMode} onClick={() => setTool('bpoly')}>+ Gedung baru (poligon)</Button>
+          </div>
+          <div className={tools}>
+            <Button
+              variant="secondary"
+              size="md"
+              pressed={tool === 'brect' && ed.holeMode}
+              icon={<SquareDashed aria-hidden="true" className="size-4 shrink-0" />}
+              title="Gedung berhalaman dalam: lubangi gedung ini dengan halaman dalam (kotak)"
+              onClick={() => ed.startHole(false)}
+            >
+              Halaman dalam (kotak)
+            </Button>
+            <Button
+              variant="secondary"
+              size="md"
+              pressed={tool === 'bpoly' && ed.holeMode}
+              icon={<SquareDashed aria-hidden="true" className="size-4 shrink-0" />}
+              title="Gedung berhalaman dalam: lubangi gedung ini dengan halaman dalam (poligon)"
+              onClick={() => ed.startHole(true)}
+            >
+              Halaman dalam (poligon)
+            </Button>
+          </div>
+        </>
+      ) : (
+        <div className={tools}>
+          <Button variant="secondary" size="md" title="Pindah ke mode Bentuk gedung lalu gambar denah gedung baru" onClick={() => { ed.setMode('building'); setTool('brect') }}>
+            + Gedung baru…
+          </Button>
+        </div>
+      )}
+      {(building.holes?.length ?? 0) > 0 && (
+        <ul className={cx(listCls, 'my-1 divide-y divide-(--color-border) text-caption')}>
+          {building.holes!.map((h, i) => {
+            const z = sizeM(h as Pt[])
+            return (
+              <li key={i} className="flex items-center justify-between gap-2 py-1">
+                <span>
+                  Halaman dalam {i + 1} <small className={sub}>{z.w.toFixed(1)} × {z.h.toFixed(1)} m</small>
+                </span>
+                <IconButton
+                  label={`Hapus halaman dalam ${i + 1}`}
+                  title="Hapus halaman dalam ini (area kembali jadi bagian gedung)"
+                  variant="ghost"
+                  size="sm"
+                  icon={<X aria-hidden="true" className="size-3.5" />}
+                  onClick={() => removeHole(building.id, i)}
+                />
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      {(tool === 'brect' || tool === 'bpoly') && ed.holeMode && <p className={hint}>Gambar halaman dalam (area terbuka di tengah gedung) di dalam denah gedung ini. Tidak boleh menimpa ruangan atau perangkat. {tool === 'brect' ? 'Klik dua sudut.' : 'Klik tiap sudut, Enter atau klik dua kali = selesai.'}</p>}
+      {(tool === 'brect' || tool === 'bpoly') && !ed.holeMode && <p className={hint}>{tool === 'brect' ? 'Klik dua sudut untuk denah gedung baru.' : 'Klik tiap sudut denah. Enter atau klik dua kali = selesai.'}</p>}
+      {tool === 'bpoly' && (
+        <div className={row}>
+          <Button variant="secondary" size="md" disabled={draft.length < 3} onClick={ed.finishPoly}>Selesai ({draft.length} titik)</Button>
+          <Button variant="secondary" size="md" onClick={ed.cancelDraft}>Batal</Button>
+        </div>
+      )}
+      <details className={section}>
+        <summary className={summary}>Gabung atau hapus gedung</summary>
+        {data.buildings.length > 1 ? (
+          <>
+            <p className={hint}>Centang gedung lain untuk digabung ke &ldquo;{building.name}&rdquo;. Denah harus bersentuhan; lantai selevel disatukan.</p>
+            {data.buildings.filter((b) => b.id !== building.id).map((b) => (
+              <label key={b.id} className={chk}><input type="checkbox" className={check} checked={mergeBl.includes(b.id)} onChange={(e) => setMergeBl(e.target.checked ? [...mergeBl, b.id] : mergeBl.filter((x) => x !== b.id))} /> {b.name}</label>
+            ))}
+            {(() => {
+              const ids = mergeBl.filter((id) => data.buildings.some((b) => b.id === id))
+              return <>
+                <div className={row}>
+                  <Button
+                    variant="primary"
+                    size="md"
+                    disabled={!ids.length}
+                    icon={<Merge aria-hidden="true" className="size-3.5 shrink-0" />}
+                    title="Denah digabung, lantai selevel disatukan, gedung lain dihapus. Gedung harus bersentuhan."
+                    onClick={async () => {
+                      if (!(await confirmDialog({ title: `Gabungkan ${ids.length} gedung ke "${building.name}"?`, body: 'Denah disatukan, lantai selevel digabung, gedung lainnya dihapus.', danger: true, confirmText: 'Gabungkan' }))) return
+                      const ok = mergeBuildings(building.id, ids)
+                      setMergeMsg(ok ? '' : 'Gagal: denah harus bersentuhan/bertumpuk dan tidak menimpa gedung lain')
+                      if (ok) setMergeBl([])
+                    }}
+                  >
+                    Gabungkan {ids.length || ''} gedung
+                  </Button>
+                </div>
+                {mergeMsg && <p className={err}>{mergeMsg}</p>}
+              </>
+            })()}
+          </>
+        ) : <p className={hint}>Gabung butuh minimal 2 gedung.</p>}
+        <Button
+          variant="danger"
+          size="md"
+          className="mt-2"
+          disabled={data.buildings.length < 2}
+          title={data.buildings.length < 2 ? 'Gedung terakhir tidak bisa dihapus' : undefined}
+          onClick={async () => {
+            if (!(await confirmDialog({ title: `Hapus gedung "${building.name}"?`, body: 'Beserta semua lantai, ruangan, dan perangkatnya.', danger: true, confirmText: 'Hapus' }))) return
+            const next = data.buildings.find((b) => b.id !== building.id)!
+            removeBuilding(building.id)
+            setBuilding(next.id)
+          }}
+        >
+          Hapus gedung &ldquo;{building.name}&rdquo;
+        </Button>
+      </details>
+    </>
+  )
+}
