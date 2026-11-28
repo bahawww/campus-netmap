@@ -394,7 +394,11 @@ export default function Kiosk() {
               <Skeleton className="h-20 w-full" />
             </div>
           ) : alarmRows.length > 0 ? (
-            <ul className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto">
+            <ul
+              tabIndex={0}
+              aria-label="Daftar alarm aktif"
+              className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto rounded-card focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
+            >
               {alarmRows.slice(0, 8).map((a) => (
                 <li
                   key={a.key}
@@ -522,7 +526,7 @@ export default function Kiosk() {
           ) : (
             <div className="relative min-h-[420px] flex-1 lg:min-h-0">
               {/* Slide 0: Status gedung */}
-              <div id={`kiosk-panel-${SLIDES[0].id}`} role="tabpanel" aria-labelledby={`kiosk-tab-${SLIDES[0].id}`} inert={pane !== 0} className={paneCls(0)}>
+              <div id={`kiosk-panel-${SLIDES[0].id}`} role="tabpanel" aria-labelledby={`kiosk-tab-${SLIDES[0].id}`} tabIndex={pane === 0 ? 0 : -1} inert={pane !== 0} className={paneCls(0)}>
                 {buildingRows.length ? (
                   <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
                     {buildingRows.map((b) => (
@@ -592,7 +596,7 @@ export default function Kiosk() {
               </div>
 
               {/* Slide 2: Perangkat bermasalah & Kejadian terbaru */}
-              <div id={`kiosk-panel-${SLIDES[2].id}`} role="tabpanel" aria-labelledby={`kiosk-tab-${SLIDES[2].id}`} inert={pane !== 2} className={paneCls(2)}>
+              <div id={`kiosk-panel-${SLIDES[2].id}`} role="tabpanel" aria-labelledby={`kiosk-tab-${SLIDES[2].id}`} tabIndex={pane === 2 ? 0 : -1} inert={pane !== 2} className={paneCls(2)}>
                 <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
                   <div className="flex flex-col gap-3 rounded-card border border-(--color-border) bg-(--color-bg) p-4">
                     <div className="flex items-center justify-between gap-2">
