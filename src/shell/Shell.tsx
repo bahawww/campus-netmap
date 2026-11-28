@@ -1,7 +1,7 @@
 // DashboardShell NetTwin: rail kiri 224px (bisa diciutkan ke 60px) + header glass-bar dengan breadcrumb.
 // Diadaptasi dari formwork-ui patterns/dashboard/DashboardShell.tsx; di bawah lg rail menjadi drawer.
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Activity, ChevronRight, Gauge, LayoutGrid, LogOut, Map as MapIcon, Menu, PanelLeft, Server, TriangleAlert, UserCog, Users, X } from 'lucide-react'
+import { Activity, ChevronRight, FileText, Gauge, LayoutGrid, LogOut, Map as MapIcon, Menu, PanelLeft, Server, TriangleAlert, UserCog, Users, X } from 'lucide-react'
 import ThemeToggle from '../components/ThemeToggle'
 import { me, useMe } from '../collab'
 import { useAlarms } from '../alarms'
@@ -18,6 +18,7 @@ const NAV = [
   { href: '/perangkat', label: 'Perangkat', icon: Server },
   { href: '/pemantauan', label: 'Pemantauan', icon: Gauge },
   { href: '/alarm', label: 'Alarm', icon: TriangleAlert },
+  { href: '/laporan', label: 'Laporan', icon: FileText },
   { href: '/anomali', label: 'Anomali AI', icon: Activity },
   { href: '/akses', label: 'Akses', icon: Users },
 ] as const
@@ -131,8 +132,8 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
   const page = crumbs[crumbs.length - 1]?.label
 
   return (
-    <div className="flex h-full bg-(--color-bg) font-body text-(--color-fg)">
-      <aside aria-label="Navigasi" className={cx('hidden shrink-0 flex-col justify-between border-r border-(--color-border) bg-(--color-surface) p-3 lg:flex', collapsed ? 'w-15' : 'w-56')}>
+    <div className="flex h-full bg-(--color-bg) font-body text-(--color-fg) print:h-auto">
+      <aside aria-label="Navigasi" className={cx('hidden shrink-0 print:hidden flex-col justify-between border-r border-(--color-border) bg-(--color-surface) p-3 lg:flex', collapsed ? 'w-15' : 'w-56')}>
         <div className="flex flex-col gap-4">
           <div className={cx('flex items-center px-1', collapsed ? 'justify-center' : 'justify-between gap-2')}>
             {!collapsed && <Brand />}
@@ -144,7 +145,7 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="glass-bar sticky top-0 z-20 flex min-h-14 items-center justify-between gap-3 border-b border-(--color-border) px-4 py-3">
+        <header className="glass-bar sticky print:hidden top-0 z-20 flex min-h-14 items-center justify-between gap-3 border-b border-(--color-border) px-4 py-3">
           <div className="flex min-w-0 items-center gap-2.5">
             <button type="button" className={cx(iconBtn, 'border-transparent lg:hidden')} aria-label="Buka menu" onClick={() => setDrawer(true)}><Menu aria-hidden className="size-4" /></button>
             <span className="min-w-0 lg:hidden"><Brand sub={page} /></span>
@@ -171,7 +172,7 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
             <ThemeToggle className={iconBtn} />
           </div>
         </header>
-        <main className={cx('relative min-h-0 flex-1', bleed ? 'overflow-hidden' : 'overflow-y-auto p-4 sm:p-6')}>{children}</main>
+        <main className={cx('relative min-h-0 flex-1', bleed ? 'overflow-hidden' : 'overflow-y-auto p-4 sm:p-6 print:overflow-visible print:p-0')}>{children}</main>
       </div>
       <Drawer open={drawer} onClose={() => setDrawer(false)} />
     </div>
