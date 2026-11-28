@@ -8,7 +8,8 @@ import { useAnalysis } from '../analysis'
 import { useMapStore } from '../store'
 import DeviceDetail from './DeviceDetail'
 import { LiveTab, ToolsTab } from './Insights'
-import { btn, chip, cx, dot, h2, hint, input, item, kbd, select as selectCls, sub } from '../ui'
+import { btn, chip, cx, h2, hint, input, item, kbd, select as selectCls, sub } from '../ui'
+import DeviceIcon from './DeviceIcon'
 import type { Building, DeviceProps, DeviceType, Devices, RoomProps } from '../types'
 import { webmcpFormProps, webmcpParamProps } from '../webmcp'
 import { EmptyState } from './ui/EmptyState'
@@ -58,7 +59,7 @@ function DeviceRow({ d, id, selected, kbdActive, down, name, line2, extra, onSel
   return (
     <button id={id} type="button" className={cx(item(selected), 'block w-full text-left', kbdActive && 'bg-primary-50/70 ring-1 ring-primary-400')} onClick={onSelect}>
       <span className="flex items-center gap-2 font-medium">
-        <span className={dot(d.type)} />
+        <DeviceIcon type={d.type} />
         <span className="min-w-0 flex-1 truncate">{name}</span>
         {down && <StatusBadge status="down" compact />}
       </span>
@@ -412,7 +413,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                     {TYPES.map((t) => (
                       <label key={t} className={cx(chip, 'tabular-nums')}>
                         <input type="checkbox" className="sr-only" checked={types[t]} onChange={() => toggleType(t)} />
-                        <span className={cx(dot(t), !types[t] && 'opacity-30')} /> {LABEL[t]} <span className="text-slate-400">{searchTypeCounts[t]}</span>
+                        <DeviceIcon type={t} label={false} className={!types[t] ? 'opacity-30' : undefined} /> {LABEL[t]} <span className="text-slate-400">{searchTypeCounts[t]}</span>
                       </label>
                     ))}
                   </div>
@@ -549,7 +550,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                             {TYPES.map((t) => (
                               <label key={t} className={chip}>
                                 <input type="checkbox" className="sr-only" checked={types[t]} onChange={() => toggleType(t)} />
-                                <span className={cx(dot(t), !types[t] && 'opacity-30')} /> {LABEL[t]}
+                                <DeviceIcon type={t} label={false} className={!types[t] ? 'opacity-30' : undefined} /> {LABEL[t]}
                               </label>
                             ))}
                           </div>
@@ -614,7 +615,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                         {TYPES.map((t) => (
                           <label key={t} className={cx(chip, 'tabular-nums')}>
                             <input type="checkbox" className="sr-only" checked={types[t]} onChange={() => toggleType(t)} />
-                            <span className={cx(dot(t), !types[t] && 'opacity-30')} /> {LABEL[t]} <span className="text-slate-400">{floorCounts[t]}</span>
+                            <DeviceIcon type={t} label={false} className={!types[t] ? 'opacity-30' : undefined} /> {LABEL[t]} <span className="text-slate-400">{floorCounts[t]}</span>
                           </label>
                         ))}
                       </div>

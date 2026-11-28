@@ -57,6 +57,13 @@
   --color-chart-4: var(--fw-chart-4);
   --color-chart-5: var(--fw-chart-5);
   --color-chart-neutral: var(--fw-neutral);
+  --color-map-ground: var(--map-ground);
+  --color-sig-normal: var(--sig-normal);
+  --color-sig-unknown: var(--sig-unknown);
+  --color-sig-maint: var(--sig-maint);
+  --color-sig-warn: var(--sig-warn);
+  --color-sig-down: var(--sig-down);
+  --color-sig-select: var(--sig-select);
   --shadow-float: var(--elev-float);
   --shadow-modal: var(--elev-modal);
 }
@@ -91,6 +98,14 @@
   --fw-chart-3: #5C615A;
   --fw-chart-4: #4F6B2A;
   --fw-chart-5: #4A5D78;
+
+  --map-ground: #ECEAE3;
+  --sig-normal: #3E423D;
+  --sig-unknown: #7A7E76;
+  --sig-maint: #56657A;
+  --sig-warn: #A66800;
+  --sig-down: #C42B33;
+  --sig-select: #0D5C75;
 
   --elev-float: 0 1px 2px rgb(24 26 24 / 0.06), 0 8px 24px -8px rgb(24 26 24 / 0.16);
   --elev-modal: 0 24px 48px -12px rgb(24 26 24 / 0.24);
@@ -130,6 +145,14 @@
   --fw-chart-3: #A0A59D;
   --fw-chart-4: #9CC062;
   --fw-chart-5: #9DB0CC;
+
+  --map-ground: #141715;
+  --sig-normal: #C5C9C1;
+  --sig-unknown: #6E7269;
+  --sig-maint: #8C9BB0;
+  --sig-warn: #E4AA45;
+  --sig-down: #FF6E66;
+  --sig-select: #5BB8D4;
 
   --elev-float: 0 8px 24px -8px rgb(0 0 0 / 0.6);
   --elev-modal: 0 24px 48px -12px rgb(0 0 0 / 0.7);

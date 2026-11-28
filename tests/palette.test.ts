@@ -5,6 +5,7 @@
 // hanya boleh berkurang. Fase 2 harus mengosongkan KNOWN.
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { MAP } from '../src/mapPalette'
 
 type Hex = string
 type Mode = Record<string, Hex>
@@ -119,17 +120,22 @@ const REQUIRED_TOKENS = [
   'chart-1', 'chart-2', 'chart-3', 'chart-4', 'chart-5',
 ] as const
 
-/** Ambil semua deklarasi `--fw-*` mentah dari blok :root dan .dark di tokens.css. */
-function parseRawTokens(css: string): Record<'light' | 'dark', Record<string, string>> {
+/** Ambil semua deklarasi dengan prefiks tertentu dari blok :root dan .dark di tokens.css. */
+function parsePrefixed(css: string, prefix: RegExp): Record<'light' | 'dark', Record<string, string>> {
   const clean = css.replace(/\/\*[\s\S]*?\*\//g, '')
   const block = (sel: RegExp) => {
     const m = clean.match(sel)
     const mode: Record<string, string> = {}
     if (!m) return mode
-    for (const [, k, v] of m[1].matchAll(/--fw-([\w-]+):\s*([^;]+?)\s*;/g)) mode[k] = v
+    for (const [, k, v] of m[1].matchAll(prefix)) mode[k] = v
     return mode
   }
   return { light: block(/:root\s*\{([^}]*)\}/), dark: block(/(?:^|\n)\.dark\s*\{([^}]*)\}/) }
+}
+
+/** Ambil semua deklarasi `--fw-*` mentah dari blok :root dan .dark di tokens.css. */
+function parseRawTokens(css: string): Record<'light' | 'dark', Record<string, string>> {
+  return parsePrefixed(css, /--fw-([\w-]+):\s*([^;]+?)\s*;/g)
 }
 
 /** Ambil `--fw-*` (hex 6/8 digit) dari blok :root dan .dark di tokens.css. */
@@ -184,5 +190,50 @@ describe('tokens.css nyata', () => {
       expect(KNOWN[mode].filter((v) => !got.includes(v)), 'sudah lolos: hapus dari KNOWN').toEqual([])
     })
   }
-  it.todo('fase 3: src/mapPalette.ts == tokens.css (--map-*, --sig-*)')
+  it('src/mapPalette.ts == tokens.css (--map-*, --sig-*, --fw-*) dan lolos aturan sinyal peta', () => {
+    const mapCss = parsePrefixed(css, /--(map-ground|sig-[\w-]+):\s*([^;]+?)\s*;/g)
+    const surfaceKeys = [
+      ['bg', 'bg'],
+      ['surface', 'surface'],
+      ['surface2', 'surface-2'],
+      ['fg', 'fg'],
+      ['muted', 'muted'],
+      ['subtle', 'subtle'],
+      ['border', 'border'],
+      ['borderStrong', 'border-strong'],
+      ['ink', 'ink'],
+      ['onInk', 'on-ink'],
+      ['surfaceWarn', 'surface-warning'],
+      ['surfaceError', 'surface-error'],
+      ['accentFill', 'accent-fill'],
+      ['errorFill', 'error-fill'],
+      ['onFill', 'on-fill'],
+    ] as const
+    for (const mode of ['light', 'dark'] as const) {
+      const pal = MAP[mode]
+      const cssMap = mapCss[mode]
+      expect(cssMap['map-ground']?.toUpperCase()).toBe(pal.ground.toUpperCase())
+      for (const k of ['normal', 'unknown', 'maint', 'warn', 'down', 'select'] as const) {
+        expect(cssMap[`sig-${k}`]?.toUpperCase(), `${mode} --sig-${k}`).toBe(pal.sig[k].toUpperCase())
+      }
+      for (const [surfKey, fwKey] of surfaceKeys) {
+        expect(tokens[mode][fwKey]?.toUpperCase(), `${mode} --fw-${fwKey}`).toBe(pal.surface[surfKey].toUpperCase())
+      }
+      expect(mapViolations({ ground: pal.ground, ...pal.sig })).toEqual([])
+      expect(contrast(pal.sig.select, pal.ground)).toBeGreaterThanOrEqual(3)
+    }
+  })
+  it('warna kolaborator (peer) terpisah ≥ ΔE76 15 di deuteranopia dan ≥ 20 dari sig-down/sig-warn', () => {
+    for (const mode of ['light', 'dark'] as const) {
+      const { peer, sig } = MAP[mode]
+      expect(peer.length).toBe(8)
+      for (let i = 0; i < peer.length; i++) {
+        for (let j = i + 1; j < peer.length; j++) {
+          expect(deutanDE(peer[i], peer[j]), `${mode} peer ${peer[i]} vs ${peer[j]}`).toBeGreaterThanOrEqual(15)
+        }
+        expect(deutanDE(peer[i], sig.down), `${mode} peer ${peer[i]} vs sig.down`).toBeGreaterThanOrEqual(20)
+        expect(deutanDE(peer[i], sig.warn), `${mode} peer ${peer[i]} vs sig.warn`).toBeGreaterThanOrEqual(20)
+      }
+    }
+  })
 })

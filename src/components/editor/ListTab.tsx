@@ -1,4 +1,5 @@
-import { btn, cx, dot, h2, hint, input, item, tools } from '../../ui'
+import { btn, cx, h2, hint, input, item, tools } from '../../ui'
+import DeviceIcon from '../DeviceIcon'
 import { type EditorCtx } from './ctx'
 
 export default function ListTab({ ctx }: { ctx: EditorCtx }) {
@@ -18,7 +19,7 @@ export default function ListTab({ ctx }: { ctx: EditorCtx }) {
             </button>))}</div></>}
           {hitD.length > 0 && <><h2 className={h2}>Perangkat ({hitD.length})</h2><div className="space-y-0.5">{hitD.map((f) => (
             <button key={f.properties.id} type="button" className={cx(item(), 'block w-full text-left')} onClick={() => goTo(f.properties.building, f.properties.level, [f.properties.id])}>
-              <span className={cx(dot(f.properties.type), 'mr-1.5')} /> {f.properties.name} <small className="ml-1 text-xs text-slate-400">{f.properties.ip} · {floorLabel(f)}</small>
+              <DeviceIcon type={f.properties.type} className="mr-1.5" /> {f.properties.name} <small className="ml-1 text-xs text-slate-400">{f.properties.ip} · {floorLabel(f)}</small>
             </button>))}</div></>}
         </>
       })()}
@@ -30,7 +31,7 @@ export default function ListTab({ ctx }: { ctx: EditorCtx }) {
             setTool('select')
             select(e.shiftKey ? [...selectedIds, f.properties.id] : [f.properties.id])
           }}>
-            <span className={cx(dot(f.properties.type), 'mr-1.5')} /> {f.properties.name} <small className="ml-1 text-xs text-slate-400">{f.properties.ip}{f.properties.status === 'down' ? ' · DOWN' : ''}</small>
+            <DeviceIcon type={f.properties.type} className="mr-1.5" /> {f.properties.name} <small className="ml-1 text-xs text-slate-400">{f.properties.ip}{f.properties.status === 'down' ? ' · DOWN' : ''}</small>
           </button>
         ))}
       </div>

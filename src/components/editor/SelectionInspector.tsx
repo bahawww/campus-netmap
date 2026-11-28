@@ -9,6 +9,7 @@ import { DeviceInspector, DoorInspector, LinkInspector, NumField } from '../insp
 import { type EditorCtx } from './ctx'
 import { RotateFlip, ColorPick } from './shared'
 import { DEF, KINDS } from './consts'
+import { resolveStoredColor } from '../../mapPalette'
 
 const ARRANGE: [Arrange, string, string][] = [['left', '⇤', 'Rata kiri'], ['cx', '↔', 'Tengah horizontal'], ['right', '⇥', 'Rata kanan'], ['top', '⤒', 'Rata atas'], ['cy', '↕', 'Tengah vertikal'], ['bottom', '⤓', 'Rata bawah'], ['distH', '⇹', 'Sebar horizontal (min 3)'], ['distV', '⥮', 'Sebar vertikal (min 3)']]
 // Tambah cepat dari panel ruangan: perangkat ditaruh di dalam ruangan, pintu lewat alat Pintu
@@ -66,7 +67,7 @@ export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
           <h2 className={h2}>{kindLabel} terpilih <small className="ml-1 text-xs text-slate-400">· {floors.find((f) => f.level === rp.level)?.name ?? rp.level}{rp.locked ? ' · 🔒 terkunci' : ''}</small></h2>
           <fieldset disabled={!!rp.locked} className="m-0 min-w-0 border-0 p-0" title={rp.locked ? 'Ruangan terkunci: buka kunci dulu (L)' : undefined}>
           <div className={row}><input className={input} value={rp.name} placeholder={isStair ? 'Nama (kosong = otomatis)' : 'Nama ruangan'} onChange={(e) => updateRoom(rp.id, { name: e.target.value })} />
-            <ColorPick value={rp.color} fallback={rp.kind === 'corridor' ? DEF.corridor : DEF.room} onChange={(c) => updateRoom(rp.id, { color: c })} /></div>
+            <ColorPick value={resolveStoredColor(rp.color) ?? undefined} fallback={rp.kind === 'corridor' ? DEF.corridor : DEF.room} onChange={(c) => updateRoom(rp.id, { color: c })} /></div>
           <div className={cx(seg, 'my-1 flex w-full')} role="group" aria-label="Jenis">
             {KINDS.map(([k, Ic, t]) => <button key={k} className={cx(segBtn(rp.kind === k), 'flex-1 py-1.5')} title={k === 'stair' && !isStair ? 'Jadikan tangga (lalu pilih lantai tujuan)' : t} onClick={() => { if (k !== rp.kind) updateRoom(rp.id, { kind: k }) }}><Ic className="mr-1 inline size-3.5 align-[-2px]" />{t}</button>)}
           </div>
@@ -80,7 +81,7 @@ export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
                 {lv.length < 2
                   ? <p className={err}><b>⚠ Hanya di satu lantai.</b> Atur "Sampai lantai" di bawah.</p>
                   : <p className="mb-1 text-sm font-semibold text-orange-700">{fname(lo)} – {fname(hi)}{lv.length > 2 ? ` · ${lv.length} lantai` : ''}</p>}
-                {spec && <p className={hint}>{rp.ramp ? `Naik ${spec.rise.toFixed(2)} m sepanjang ${spec.run.toFixed(1)} m (${((spec.rise / spec.run) * 100).toFixed(0)}%)` : `${spec.risers} anak tangga per lajur · tinggi ${(spec.riser * 100).toFixed(1)} cm · injakan ${(spec.tread * 100).toFixed(0)} cm · lajur ${spec.run.toFixed(1)} m`}{spec.warn && <><br /><b style={{ color: '#e03131' }}>⚠ {spec.warn}</b></>}</p>}
+                {spec && <p className={hint}>{rp.ramp ? `Naik ${spec.rise.toFixed(2)} m sepanjang ${spec.run.toFixed(1)} m (${((spec.rise / spec.run) * 100).toFixed(0)}%)` : `${spec.risers} anak tangga per lajur · tinggi ${(spec.riser * 100).toFixed(1)} cm · injakan ${(spec.tread * 100).toFixed(0)} cm · lajur ${spec.run.toFixed(1)} m`}{spec.warn && <><br /><b className="text-(--color-error)">⚠ {spec.warn}</b></>}</p>}
                 <div className={cx(seg, 'my-1 flex w-full')} role="group" aria-label="Bentuk tangga">
                   {SHAPES.map(([k, t]) => <button key={k} className={cx(segBtn(shapeOf(rp) === k), 'flex-1 py-1.5')} onClick={() => updateRoom(rp.id, { shape: k === 'straight' ? undefined : k })}>{t}</button>)}
                 </div>

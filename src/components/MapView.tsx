@@ -23,21 +23,27 @@ import { useTheme } from '../theme'
 import { linkMeta } from '../links'
 import { stairDir, stairInfo, stairLines, stairParts } from '../stairs'
 import { planCorners, planUrl, usePlan } from '../plan'
-import { cx, dot, mapBtn, stDown, stUp } from '../ui'
+import { cx, mapBtn, stDown, stUp } from '../ui'
 import { floorLabel } from '../dataUtil'
+import { MAP, resolveStoredColor } from '../mapPalette'
+import { ensureMapImages } from '../deviceIcons'
+import DeviceIcon from './DeviceIcon'
 
 // Cadangan kalau style vektor gagal dimuat: raster OSM tipis
-const makeFallbackStyle = (dark: boolean): StyleSpecification => ({
-  version: 8,
-  glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
-  sources: {
-    osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 19, attribution: '© OpenStreetMap' },
-  },
-  layers: [
-    { id: 'bg', type: 'background', paint: { 'background-color': dark ? '#090a0d' : '#eef1f5' } },
-    { id: 'osm', type: 'raster', source: 'osm', paint: { 'raster-opacity': dark ? 0.2 : 0.35 } },
-  ],
-})
+const makeFallbackStyle = (dark: boolean): StyleSpecification => {
+  const pal = dark ? MAP.dark : MAP.light
+  return {
+    version: 8,
+    glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+    sources: {
+      osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 19, attribution: '© OpenStreetMap' },
+    },
+    layers: [
+      { id: 'bg', type: 'background', paint: { 'background-color': pal.ground } },
+      { id: 'osm', type: 'raster', source: 'osm', paint: { 'raster-opacity': pal.basemap.rasterOpacity } },
+    ],
+  }
+}
 
 // Basemap vektor OpenFreeMap: semua label dibuang (nama jalan, nama bangunan, POI, ikon, label lain) dan bangunan 3D dibuang
 const STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty'
@@ -54,16 +60,15 @@ function useBaseStyle(dark: boolean) {
   // Bangunan 3D (fill-extrusion) dibuang; bangunan 2D dipertahankan di semua zoom (aslinya hanya sampai zoom 14)
   return useMemo(() => {
     if (failed) return makeFallbackStyle(dark)
+    const bm = (dark ? MAP.dark : MAP.light).basemap
     return raw && ({
       ...raw,
       layers: raw.layers
         .filter((l) => l.type !== 'fill-extrusion' && (l.type !== 'symbol' || KEEP_LABELS.includes(l.id)))
-        .map((l) => muteStyleLayer(l.id === 'building' ? ({ ...l, maxzoom: 24, paint: { ...l.paint, 'fill-outline-color': 'hsl(35,6%,79%)' } } as typeof l) : l, dark)),
+        .map((l) => muteStyleLayer(l.id === 'building' ? ({ ...l, maxzoom: 24, paint: { ...l.paint, 'fill-outline-color': bm.buildingOutline } } as typeof l) : l, dark)),
     } as StyleSpecification)
   }, [raw, failed, dark])
 }
-
-const deviceColor = ['match', ['get', 'type'], 'router', '#d9480f', 'switch', '#1971c2', 'ap', '#2f9e44', 'server', '#7048e8', '#868e96'] as const
 // Di bawah zoom ini yang tampil gedung; makin dekat, lantai/ruangan/perangkat muncul
 const FLOOR_ZOOM = 17.5
 // Peta dikunci dalam radius 800 m dari Politeknik Negeri Semarang (110.43417, -7.05281); batas ini juga membatasi zoom out
@@ -122,15 +127,13 @@ export default function MapView({
   const followId = useFollow((st) => st.id)
   const followPeer = usePeers((st) => st.peers.find((p) => p.id === followId))
   const dark = useTheme((s) => s.dark)
+  const pal = dark ? MAP.dark : MAP.light
   const baseStyle = useBaseStyle(dark)
-  // Warna data (ruangan, lantai, gedung) diredupkan di mode gelap: 30% warna asli dicampur dasar gelap, supaya pastel tidak menyilaukan
+  // Warna data kustom pengguna diredupkan di mode gelap: 30% warna asli dicampur --map-ground gelap.
+  // Nilai default pal.* sudah gelap sehingga tidak dilewatkan ke D().
   const D = (e: ExpressionSpecification | string): ExpressionSpecification | string => dark
-    ? ['let', 'c', ['to-rgba', ['to-color', e]], ['rgb', ...[18, 21, 27].map((b, i) => ['+', ['*', ['at', i, ['var', 'c']], 0.3], b])]] as unknown as ExpressionSpecification
+    ? ['let', 'c', ['to-rgba', ['to-color', e]], ['rgb', ...pal.groundRgb.map((b, i) => ['+', ['*', ['at', i, ['var', 'c']], 0.3], b])]] as unknown as ExpressionSpecification
     : e
-  // Warna overlay yang bergantung tema: label (teks + halo) dan isi gedung menurut kesehatan
-  const T = dark
-    ? { text: '#e6e9ef', halo: '#0b0d11', link: '#b4b9c4', hot: '#ff9a62', fill: ['match', ['get', 'health'], 'up', '#1d4a35', 'warn', '#5a4716', 'down', '#5e2b2b', '#243556'] as ExpressionSpecification, line: ['match', ['get', 'health'], 'up', '#56c785', 'warn', '#e0b03c', 'down', '#f97772', '#7b9fe8'] as ExpressionSpecification, focusLine: '#82a0f6', outline: '#9aa3b2', focusMask: '#161a1f', voidBase: '#252a31', gridMinor: '#2b3038', gridMajor: '#3a414b', casing: '#111316', door: '#c9a27a', roomText: '#dbe4f3' }
-    : { text: '#1c2330', halo: '#fff', link: '#495057', hot: '#d9480f', fill: ['match', ['get', 'health'], 'up', '#b7e8c9', 'warn', '#fcd98f', 'down', '#f6bcbc', '#cfe0fb'] as ExpressionSpecification, line: ['match', ['get', 'health'], 'up', '#3f9b66', 'warn', '#c98a14', 'down', '#c93b3b', '#6f9ae6'] as ExpressionSpecification, focusLine: '#1f5eff', outline: '#495057', focusMask: '#dee2e6', voidBase: '#adb5bd', gridMinor: '#adb5bd', gridMajor: '#6c757d', casing: '#ffffff', door: '#8d5524', roomText: '#0b4a8f' }
   // Denah latar lantai aktif (mode edit saja); planMove = seret di peta menggeser gambar denah
   const plan = editing && !overview ? building.floors.find((f) => f.level === level)?.plan : undefined
   const planMove = usePlan((st) => st.adjust) && !!plan && !plan.hidden
@@ -214,29 +217,44 @@ export default function MapView({
   }, [links, devices, visibleDevices, live, buildings])
   // Void = bukaan tanpa lantai: dilubangkan dari pelat lantai (cincin dalam, berlawanan arah)
   const voidRings = (bid: string, lv: number) => rooms.features.filter((f) => f.properties.kind === 'void' && f.properties.building === bid && f.properties.level === lv).map((f) => [...f.geometry.coordinates[0]].reverse())
-  // Kesehatan gedung untuk pewarnaan: none (tanpa perangkat), up, warn (sebagian DOWN), down (semua DOWN)
+  // Kesehatan gedung untuk pewarnaan: empty (tanpa perangkat = netral polos), unknown (punya perangkat tapi tanpa data), up, warn (sebagian DOWN), down (semua DOWN)
   const healthOf = (bid: string) => {
     const ds = devices.features.filter((f) => f.properties.building === bid)
+    if (!ds.length) return { health: 'empty', down: 0 }
     const sts = ds.map((f) => effStatus(f.properties, live)).filter((s) => s !== 'none') // tidak dipantau tidak dihitung
     const down = sts.filter((s) => s === 'down').length
-    return !sts.length ? 'none' : !down ? 'up' : down === sts.length ? 'down' : 'warn'
+    return { health: !sts.length ? 'unknown' : !down ? 'up' : down === sts.length ? 'down' : 'warn', down }
   }
   const mkBuildings = (holes: boolean): GeoJSON.FeatureCollection => ({
     type: 'FeatureCollection',
-    features: buildings.map((b) => ({ type: 'Feature' as const, properties: { id: b.id, name: b.name, health: healthOf(b.id), active: overview || b.id === building.id, sel: showOthers || b.id === building.id, focus: !overview && b.id === building.id, color: b.color ?? null, floorColor: b.floors.find((f) => f.level === levelOf(b.id))?.color ?? null }, geometry: { type: 'Polygon' as const, coordinates: [close(b.outline), ...(b.holes ?? []).map(close), ...(holes ? voidRings(b.id, levelOf(b.id)) : [])] } })),
+    features: buildings.map((b) => {
+      const h = healthOf(b.id)
+      return { type: 'Feature' as const, properties: { id: b.id, name: b.name, health: h.health, downCount: h.down, active: overview || b.id === building.id, sel: showOthers || b.id === building.id, focus: !overview && b.id === building.id, color: editing ? resolveStoredColor(b.color) : null, floorColor: editing ? resolveStoredColor(b.floors.find((f) => f.level === levelOf(b.id))?.color) : null }, geometry: { type: 'Polygon' as const, coordinates: [close(b.outline), ...(b.holes ?? []).map(close), ...(holes ? voidRings(b.id, levelOf(b.id)) : [])] } }
+    }),
   })
   // Void hanya melubangi pelat lantai (tampil saat zoom dekat); cangkang gedung di zoom jauh tetap utuh
-  const buildingsData = useMemo(() => mkBuildings(false), [buildings, building.id, overview, level, showOthers, levels, devices, live]) // eslint-disable-line react-hooks/exhaustive-deps
-  const floorsData = useMemo(() => mkBuildings(true), [buildings, building.id, overview, level, rooms, showOthers, levels, devices, live]) // eslint-disable-line react-hooks/exhaustive-deps
+  const buildingsData = useMemo(() => mkBuildings(false), [buildings, building.id, overview, level, showOthers, levels, devices, live, editing]) // eslint-disable-line react-hooks/exhaustive-deps
+  const floorsData = useMemo(() => mkBuildings(true), [buildings, building.id, overview, level, rooms, showOthers, levels, devices, live, editing]) // eslint-disable-line react-hooks/exhaustive-deps
+  const downCentroids = useMemo<GeoJSON.FeatureCollection>(() => ({
+    type: 'FeatureCollection',
+    features: buildings.flatMap((b) => {
+      const h = healthOf(b.id)
+      if (h.health !== 'down' || !h.down) return []
+      const ob = bbox(b.outline as Pt[])
+      return [{ type: 'Feature' as const, properties: { id: b.id, count: h.down }, geometry: { type: 'Point' as const, coordinates: [(ob.minX + ob.maxX) / 2, (ob.minY + ob.maxY) / 2] } }]
+    }),
+  }), [buildings, devices, live]) // eslint-disable-line react-hooks/exhaustive-deps
   // Void = bukaan di pelat lantai: yang tampak di bawahnya adalah isi lantai di bawahnya (dimmed), bukan peta dasar. Dasar abu-abu kalau tak ada lantai di bawah.
   const belowData = useMemo<GeoJSON.FeatureCollection>(() => ({
     type: 'FeatureCollection',
     features: buildings.flatMap((b) => {
       const lv = levelOf(b.id)
       if (!rooms.features.some((f) => f.properties.kind === 'void' && f.properties.building === b.id && f.properties.level === lv)) return []
-      return rooms.features.filter((f) => f.properties.building === b.id && f.properties.level === lv - 1 && f.properties.kind !== 'void')
+      return rooms.features
+        .filter((f) => f.properties.building === b.id && f.properties.level === lv - 1 && f.properties.kind !== 'void')
+        .map((f) => ({ ...f, properties: { ...f.properties, color: editing ? resolveStoredColor(f.properties.color) : null } }))
     }),
-  }), [buildings, building.id, overview, level, rooms, showOthers, levels, devices, live]) // eslint-disable-line react-hooks/exhaustive-deps
+  }), [buildings, building.id, overview, level, rooms, showOthers, levels, devices, live, editing]) // eslint-disable-line react-hooks/exhaustive-deps
   // Tangga: tiap lantai menyimpan salinan jejak tangganya (lihat src/stairs.ts). Isi jejak (lajur, bordes) dan arah dari lantai ini
   // (naik kalau masih ada lantai di atas, turun di ujung atas) digambar sebagai garis anak tangga + panah + kotak bordes.
   const { roomsData, stepsData } = useMemo(() => {
@@ -251,11 +269,11 @@ export default function MapView({
     // label: kode + nama; dim: ukuran & luas (tampil saat mode edit dan zoom dekat)
     const withDir = (f: Rooms['features'][number]) => {
       const p = f.properties, r = open(f.geometry.coordinates[0]), z = boxSizeM(r)
-      const extra = { label: p.code ? `${p.code} · ${p.name}` : p.name, dim: p.kind === 'room' || p.kind === 'corridor' ? `${z.w.toFixed(1)} × ${z.h.toFixed(1)} m · ${areaM2(r).toFixed(0)} m²` : '' }
+      const extra = { color: editing ? resolveStoredColor(p.color) : null, label: p.code ? `${p.code} · ${p.name}` : p.name, dim: p.kind === 'room' || p.kind === 'corridor' ? `${z.w.toFixed(1)} × ${z.h.toFixed(1)} m · ${areaM2(r).toFixed(0)} m²` : '' }
       return { ...f, properties: { ...p, ...extra, ...(p.kind === 'stair' ? { dir: stairDir(info.get(p.id)) } : {}) } }
     }
     return { roomsData: { ...rooms, features: rooms.features.map(withDir) } as Rooms, stepsData: { type: 'FeatureCollection', features: steps } as GeoJSON.FeatureCollection }
-  }, [rooms])
+  }, [rooms, editing])
   const doorsData = useMemo<Doors>(() => ({ ...doors, features: doors.features.filter((f) => onFloor(f.properties)) }), [doors, building.id, level, overview, showOthers, levels]) // eslint-disable-line react-hooks/exhaustive-deps
   // Pintu terbuka: daun + busur ayun (ke dalam ruangan induk, atau ke luar)
   const swingData = useMemo<GeoJSON.FeatureCollection>(() => ({
@@ -273,7 +291,7 @@ export default function MapView({
   }), [doorsData, rooms])
   const coverage = useMemo(() => (showCoverage && !overview && !focusOn ? coverageCached(building, level, rooms, devices, wallDb) : null), [showCoverage, overview, focusOn, building, level, rooms, devices, wallDb])
   const hlIds = (a: string[] | undefined): FilterSpecification => ids(a ?? [])
-  const hlColor = hl?.kind === 'impact' ? '#e03131' : '#fab005'
+  const hlColor = hl?.kind === 'impact' ? pal.sig.down : pal.sig.select
   const selected = devices.features.find((f) => f.properties.id === selectedId)
 
   // Titik bidik kursor: OSNAP/garis bantu/grid, atau dikunci ortho (Shift/F8) dan persegi (Shift saat kotak)
@@ -529,12 +547,13 @@ export default function MapView({
     if (!m || !baseStyle) return
     const bg = baseStyle.layers.find((l) => l.type === 'background')
     const apply = () => {
+      ensureMapImages(m, pal)
       baseStyle.layers.forEach((l) => { if (l.type !== 'background' && m.getLayer(l.id)) m.setLayoutProperty(l.id, 'visibility', focusOn ? 'none' : 'visible') })
-      if (bg && m.getLayer(bg.id)) m.setPaintProperty(bg.id, 'background-color', focusOn ? '#ffffff' : ((bg.paint as Record<string, string> | undefined)?.['background-color'] ?? '#f8f4f0'))
+      if (bg && m.getLayer(bg.id)) m.setPaintProperty(bg.id, 'background-color', focusOn ? pal.focusGround : ((bg.paint as Record<string, string> | undefined)?.['background-color'] ?? pal.ground))
       if (focusOn) { const b = bbox(building.outline as Pt[]); m.fitBounds([[b.minX, b.minY], [b.maxX, b.maxY]], { padding: { top: 70, left: 90, right: 70, bottom: 80 }, bearing: 0, pitch: 0, maxZoom: 21, duration: 600 }) }
     }
     if (m.isStyleLoaded()) apply(); else m.once('idle', apply)
-  }, [focusOn, baseStyle]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [focusOn, baseStyle, dark]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!baseStyle) return <p style={{ padding: 16 }}>Memuat peta...</p>
 
@@ -547,10 +566,10 @@ export default function MapView({
     <button className={cx(mapBtn, 'absolute right-3 z-2 size-10', focusOn ? 'top-[82px]' : 'top-14.5')} title="Putar peta ke utara" aria-label="Putar peta ke utara" onClick={() => mapRef.current?.easeTo({ bearing: 0, pitch: 0, duration: 500 })}>
       <svg viewBox="0 0 24 24" width="26" height="26" style={{ transform: `rotate(${-bearing}deg)`, transition: 'transform 0.1s' }}>
         <circle cx="12" cy="12" r="10.5" fill="none" stroke="currentColor" strokeWidth="1.2" opacity="0.35" />
-        <path d="M12 3.5 15.2 12H8.8Z" fill="#e03131" />
-        <path d="M12 20.5 8.8 12h6.4Z" fill="#868e96" />
-        <circle cx="12" cy="12" r="1.2" fill="#fff" />
-        <text x="12" y="2.9" textAnchor="middle" fontSize="5" fontWeight="700" fill="currentColor" stroke="#fff" strokeWidth="0.8" paintOrder="stroke">N</text>
+        <path d="M12 3.5 15.2 12H8.8Z" fill={pal.sig.down} />
+        <path d="M12 20.5 8.8 12h6.4Z" fill={pal.sig.unknown} />
+        <circle cx="12" cy="12" r="1.2" fill={pal.surface.bg} />
+        <text x="12" y="2.9" textAnchor="middle" fontSize="5" fontWeight="700" fill="currentColor" stroke={pal.surface.bg} strokeWidth="0.8" paintOrder="stroke">N</text>
       </svg>
     </button>
     </>}
@@ -569,6 +588,8 @@ export default function MapView({
       cooperativeGestures={preview}
       locale={preview ? GESTURE_ID : undefined}
       dragRotate={!focusOn}
+      onLoad={(e) => ensureMapImages(e.target, pal)}
+      onStyleData={(e) => { if (!e.target.hasImage('dev-router')) ensureMapImages(e.target, pal) }}
       onClick={onClick}
       onMouseDown={onMouseDown}
       onTouchStart={onTouchStart}
@@ -591,42 +612,48 @@ export default function MapView({
       {focusData && (
         <>
           <Source id="focus-mask" type="geojson" data={focusData.mask}>
-            <Layer id="focus-mask-fill" type="fill" beforeId="bld-fill" paint={{ 'fill-color': T.focusMask, 'fill-opacity': 1 }} />
+            <Layer id="focus-mask-fill" type="fill" beforeId="bld-fill" paint={{ 'fill-color': pal.focusMask, 'fill-opacity': 1 }} />
           </Source>
           <Source id="focus-grid" type="geojson" data={focusData.grid}>
-            <Layer id="focus-grid-minor" type="line" beforeId="bld-fill" minzoom={18} filter={['==', ['get', 'major'], false]} paint={{ 'line-color': T.gridMinor, 'line-width': 0.6, 'line-opacity': 0.7 }} />
-            <Layer id="focus-grid-major" type="line" beforeId="bld-fill" filter={['==', ['get', 'major'], true]} paint={{ 'line-color': T.gridMajor, 'line-width': 1, 'line-opacity': 0.8 }} />
+            <Layer id="focus-grid-minor" type="line" beforeId="bld-fill" minzoom={18} filter={['==', ['get', 'major'], false]} paint={{ 'line-color': pal.grid.minor, 'line-width': 0.6, 'line-opacity': 0.7 }} />
+            <Layer id="focus-grid-major" type="line" beforeId="bld-fill" filter={['==', ['get', 'major'], true]} paint={{ 'line-color': pal.grid.major, 'line-width': 1, 'line-opacity': 0.8 }} />
           </Source>
         </>
       )}
       <Source id="buildings" type="geojson" data={buildingsData}>
-        <Layer id="bld-fill" type="fill" maxzoom={FLOOR_ZOOM} filter={focusOn ? ['==', ['get', 'sel'], true] : ['has', 'id']} paint={{ 'fill-color': ['case', ['to-boolean', ['get', 'color']], D(['to-color', ['get', 'color']]), T.fill], 'fill-opacity': overview ? 0.85 : ['interpolate', ['linear'], ['zoom'], 17, 0.9, 18.5, 0.4] }} />
+        <Layer id="bld-fill" type="fill" maxzoom={FLOOR_ZOOM} filter={focusOn ? ['==', ['get', 'sel'], true] : ['has', 'id']} paint={{ 'fill-color': ['case', ['to-boolean', ['get', 'color']], D(['to-color', ['get', 'color']]), ['match', ['get', 'health'], 'warn', pal.bld.fillWarn, 'down', pal.bld.fillDown, 'unknown', pal.bld.fillUnknown, pal.bld.fill]], 'fill-opacity': overview ? 0.85 : ['interpolate', ['linear'], ['zoom'], 17, 0.9, 18.5, 0.4] }} />
+        <Layer id="bld-fill-hatch" type="fill" maxzoom={FLOOR_ZOOM} filter={focusOn ? ['all', ['==', ['get', 'sel'], true], ['in', ['get', 'health'], ['literal', ['down', 'unknown']]]] : ['in', ['get', 'health'], ['literal', ['down', 'unknown']]]} paint={{ 'fill-pattern': ['match', ['get', 'health'], 'down', 'hatch-down', 'hatch-unknown'] }} />
       </Source>
       <Source id="void-base" type="geojson" data={buildingsData}>
-        <Layer id="void-base-fill" type="fill" minzoom={FLOOR_ZOOM} filter={['==', ['get', 'sel'], true]} paint={{ 'fill-color': T.voidBase, 'fill-opacity': 1 }} />
+        <Layer id="void-base-fill" type="fill" minzoom={FLOOR_ZOOM} filter={['==', ['get', 'sel'], true]} paint={{ 'fill-color': pal.room.voidBase, 'fill-opacity': 1 }} />
       </Source>
       <Source id="below" type="geojson" data={belowData}>
-        <Layer id="below-fill" type="fill" minzoom={FLOOR_ZOOM} paint={{ 'fill-color': D(['coalesce', ['get', 'color'], ['match', ['get', 'kind'], 'corridor', '#f1f3f5', 'stair', '#ffd8a8', '#a5d8ff']]), 'fill-opacity': 0.55 }} />
-        <Layer id="below-line" type="line" minzoom={FLOOR_ZOOM} paint={{ 'line-color': T.outline, 'line-width': 1, 'line-opacity': 0.5 }} />
+        <Layer id="below-fill" type="fill" minzoom={FLOOR_ZOOM} paint={{ 'fill-color': ['case', ['to-boolean', ['get', 'color']], D(['to-color', ['get', 'color']]), ['match', ['get', 'kind'], 'corridor', pal.room.corridorFill, 'stair', pal.room.stairFill, pal.room.belowFill]], 'fill-opacity': 0.55 }} />
+        <Layer id="below-line" type="line" minzoom={FLOOR_ZOOM} paint={{ 'line-color': pal.room.corridorLine, 'line-width': 1, 'line-opacity': 0.5 }} />
       </Source>
       <Source id="floors" type="geojson" data={floorsData}>
-        <Layer id="bld-fill-near" type="fill" minzoom={FLOOR_ZOOM} filter={focusOn ? ['==', ['get', 'sel'], true] : ['has', 'id']} paint={{ 'fill-color': ['case', ['to-boolean', ['get', 'color']], D(['to-color', ['get', 'color']]), T.fill], 'fill-opacity': overview ? 0.85 : ['interpolate', ['linear'], ['zoom'], 17, 0.9, 18.5, 0.4] }} />
-        <Layer id="floor-fill" type="fill" minzoom={FLOOR_ZOOM} filter={['==', ['get', 'sel'], true]} paint={{ 'fill-color': D(['coalesce', ['get', 'floorColor'], '#ffec99']), 'fill-opacity': 1 }} />
+        <Layer id="bld-fill-near" type="fill" minzoom={FLOOR_ZOOM} filter={focusOn ? ['==', ['get', 'sel'], true] : ['has', 'id']} paint={{ 'fill-color': ['case', ['to-boolean', ['get', 'color']], D(['to-color', ['get', 'color']]), ['match', ['get', 'health'], 'warn', pal.bld.fillWarn, 'down', pal.bld.fillDown, 'unknown', pal.bld.fillUnknown, pal.bld.fill]], 'fill-opacity': overview ? 0.85 : ['interpolate', ['linear'], ['zoom'], 17, 0.9, 18.5, 0.4] }} />
+        <Layer id="bld-fill-near-hatch" type="fill" minzoom={FLOOR_ZOOM} filter={focusOn ? ['all', ['==', ['get', 'sel'], true], ['==', ['get', 'health'], 'down']] : ['==', ['get', 'health'], 'down']} paint={{ 'fill-pattern': 'hatch-down' }} />
+        <Layer id="floor-fill" type="fill" minzoom={FLOOR_ZOOM} filter={['==', ['get', 'sel'], true]} paint={{ 'fill-color': ['case', ['to-boolean', ['get', 'floorColor']], D(['to-color', ['get', 'floorColor']]), pal.floor.fill], 'fill-opacity': 1 }} />
       </Source>
       <Source id="buildings-top" type="geojson" data={buildingsData}>
-        <Layer id="bld-line" type="line" filter={focusOn ? ['==', ['get', 'sel'], true] : ['has', 'id']} paint={{ 'line-color': ['case', ['get', 'focus'], T.focusLine, T.line], 'line-width': ['case', ['get', 'active'], 2, 1.25] }} />
-        <Layer id="bld-label" type="symbol" filter={focusOn ? ['==', ['get', 'sel'], true] : ['has', 'id']} maxzoom={FLOOR_ZOOM} layout={{ 'text-field': ['get', 'name'], 'text-size': 14, 'text-font': ['Noto Sans Bold'] }} paint={{ 'text-color': T.text, 'text-halo-color': T.halo, 'text-halo-width': 1.5 }} />
+        <Layer id="bld-line" type="line" filter={focusOn ? ['all', ['==', ['get', 'sel'], true], ['any', ['get', 'focus'], ['!=', ['get', 'health'], 'warn']]] : ['any', ['get', 'focus'], ['!=', ['get', 'health'], 'warn']]} paint={{ 'line-color': ['case', ['get', 'focus'], pal.sig.select, ['match', ['get', 'health'], 'down', pal.bld.outlineDown, 'unknown', pal.bld.outlineUnknown, pal.bld.outline]], 'line-width': ['case', ['get', 'focus'], 3, ['==', ['get', 'health'], 'down'], 3, 1.25] }} />
+        <Layer id="bld-line-warn" type="line" filter={focusOn ? ['all', ['==', ['get', 'sel'], true], ['!', ['get', 'focus']], ['==', ['get', 'health'], 'warn']] : ['all', ['!', ['get', 'focus']], ['==', ['get', 'health'], 'warn']]} paint={{ 'line-color': pal.bld.outlineWarn, 'line-width': 2, 'line-dasharray': [4, 2] }} />
+        <Layer id="bld-label" type="symbol" filter={focusOn ? ['==', ['get', 'sel'], true] : ['has', 'id']} maxzoom={FLOOR_ZOOM} layout={{ 'text-field': ['get', 'name'], 'text-size': 14, 'text-font': ['Noto Sans Bold'] }} paint={{ 'text-color': pal.room.text, 'text-halo-color': pal.room.halo, 'text-halo-width': 1.5 }} />
+      </Source>
+      <Source id="bld-centroids" type="geojson" data={downCentroids}>
+        <Layer id="bld-down-chip" type="symbol" maxzoom={FLOOR_ZOOM} layout={{ 'text-field': ['concat', '! ', ['to-string', ['get', 'count']]], 'text-size': 11, 'text-offset': [0, 1.4], 'text-font': ['Noto Sans Bold'], 'text-allow-overlap': true }} paint={{ 'text-color': pal.surface.onFill, 'text-halo-color': pal.surface.errorFill, 'text-halo-width': 2.5 }} />
       </Source>
 
       <Source id="rooms" type="geojson" data={roomsData}>
         <Layer id="rooms-fill" type="fill" minzoom={FLOOR_ZOOM} filter={here}
-          paint={{ 'fill-color': D(['coalesce', ['get', 'color'], ['match', ['get', 'kind'], 'corridor', '#f1f3f5', 'void', '#212529', 'stair', ['case', ['==', ['get', 'dir'], 'down'], '#d0bfff', '#ffd8a8'], '#a5d8ff']]), 'fill-opacity': ['case', ['==', ['get', 'kind'], 'void'], 0.12, ['has', 'ghostOf'], 0.55, 0.92] }} />
-        <Layer id="rooms-line" type="line" minzoom={FLOOR_ZOOM} filter={here} paint={{ 'line-color': ['match', ['get', 'kind'], 'corridor', '#868e96', 'stair', ['case', ['==', ['get', 'dir'], 'down'], '#7048e8', '#d9480f'], 'void', T.outline, '#1971c2'], 'line-width': 1.2 }} />
-        <Layer id="rooms-lock" type="line" minzoom={FLOOR_ZOOM} filter={['all', here, ['==', ['get', 'locked'], true]]} paint={{ 'line-color': T.outline, 'line-width': 2.5, 'line-dasharray': [1, 1] }} />
-        <Layer id="rooms-hover" type="line" minzoom={FLOOR_ZOOM} filter={ids(hover ? [hover] : [])} paint={{ 'line-color': '#e8590c', 'line-width': 2, 'line-opacity': 0.7 }} />
-        <Layer id="rooms-sel" type="line" minzoom={FLOOR_ZOOM} filter={ids(editing ? selectedIds : [])} paint={{ 'line-color': '#e8590c', 'line-width': 3 }} />
+          paint={{ 'fill-color': ['case', ['to-boolean', ['get', 'color']], D(['to-color', ['get', 'color']]), ['match', ['get', 'kind'], 'corridor', pal.room.corridorFill, 'void', pal.room.voidFill, 'stair', pal.room.stairFill, pal.room.roomFill]], 'fill-opacity': ['case', ['==', ['get', 'kind'], 'void'], 0.12, ['has', 'ghostOf'], 0.55, 0.92] }} />
+        <Layer id="rooms-line" type="line" minzoom={FLOOR_ZOOM} filter={here} paint={{ 'line-color': ['match', ['get', 'kind'], 'corridor', pal.room.corridorLine, 'stair', pal.room.stairLine, 'void', pal.room.voidHatch, pal.room.roomLine], 'line-width': 1.2 }} />
+        <Layer id="rooms-lock" type="line" minzoom={FLOOR_ZOOM} filter={['all', here, ['==', ['get', 'locked'], true]]} paint={{ 'line-color': pal.room.lock, 'line-width': 2.5, 'line-dasharray': [1, 1] }} />
+        <Layer id="rooms-hover" type="line" minzoom={FLOOR_ZOOM} filter={ids(hover ? [hover] : [])} paint={{ 'line-color': pal.sig.select, 'line-width': 2, 'line-opacity': 0.7 }} />
+        <Layer id="rooms-sel" type="line" minzoom={FLOOR_ZOOM} filter={ids(editing ? selectedIds : [])} paint={{ 'line-color': pal.sig.select, 'line-width': 3 }} />
         <Layer id="rooms-label" type="symbol" minzoom={FLOOR_ZOOM} filter={['all', here, ['match', ['get', 'kind'], ['room', 'stair'], true, false]]}
-          layout={{ 'text-field': editing && showDims ? ['step', ['zoom'], ['get', 'label'], 19.5, ['format', ['get', 'label'], {}, '\n', {}, ['get', 'dim'], { 'font-scale': 0.8 }]] : ['get', 'label'], 'text-size': 11, 'text-font': ['Noto Sans Bold'], visibility: showLabels ? 'visible' : 'none' }} paint={{ 'text-color': T.roomText }} />
+          layout={{ 'text-field': editing && showDims ? ['step', ['zoom'], ['get', 'label'], 19.5, ['format', ['get', 'label'], {}, '\n', {}, ['get', 'dim'], { 'font-scale': 0.8 }]] : ['get', 'label'], 'text-size': 11, 'text-font': ['Noto Sans Bold'], visibility: showLabels ? 'visible' : 'none' }} paint={{ 'text-color': pal.room.text, 'text-halo-color': pal.room.halo, 'text-halo-width': 1.5 }} />
       </Source>
 
       {plan && !plan.hidden && (
@@ -637,36 +664,37 @@ export default function MapView({
 
       {coverage && (
         <Source id="coverage" type="geojson" data={coverage.cells}>
-          <Layer id="coverage-fill" type="fill" minzoom={FLOOR_ZOOM} paint={{ 'fill-antialias': false, 'fill-opacity': 0.5, 'fill-color': ['step', ['get', 'rssi'], '#e03131', -75, '#fd7e14', -70, '#fcc419', -60, '#82c91e', -50, '#2b8a3e'] }} />
+          <Layer id="coverage-fill" type="fill" minzoom={FLOOR_ZOOM} paint={{ 'fill-antialias': false, 'fill-opacity': 0.5, 'fill-color': ['step', ['get', 'rssi'], pal.rssi[4], -75, pal.rssi[3], -70, pal.rssi[2], -60, pal.rssi[1], -50, pal.rssi[0]] }} />
         </Source>
       )}
 
       <Source id="steps" type="geojson" data={stepsData}>
-        <Layer id="stairs-steps" type="line" minzoom={FLOOR_ZOOM} filter={['all', here, ['!=', ['get', 'kind'], 'void']]} paint={{ 'line-color': ['case', ['==', ['get', 'dir'], 'down'], '#7048e8', '#d9480f'], 'line-width': 1.2 }} />
-        <Layer id="void-x" type="line" minzoom={FLOOR_ZOOM} filter={['all', here, ['==', ['get', 'kind'], 'void']]} paint={{ 'line-color': T.outline, 'line-width': 1.2 }} />
+        <Layer id="stairs-steps" type="line" minzoom={FLOOR_ZOOM} filter={['all', here, ['!=', ['get', 'kind'], 'void']]} paint={{ 'line-color': pal.room.stairLine, 'line-width': 1.2 }} />
+        <Layer id="void-x" type="line" minzoom={FLOOR_ZOOM} filter={['all', here, ['==', ['get', 'kind'], 'void']]} paint={{ 'line-color': pal.room.voidHatch, 'line-width': 1.2 }} />
       </Source>
 
       <Source id="draft" type="geojson" data={draftData}>
-        <Layer id="draft-line" type="line" filter={['==', ['get', 'k'], 'draft']} paint={{ 'line-color': '#e8590c', 'line-width': 2, 'line-dasharray': [2, 2] }} />
-        <Layer id="guide-align" type="line" filter={['==', ['get', 'k'], 'align']} paint={{ 'line-color': '#e8590c', 'line-width': 1, 'line-dasharray': [4, 3] }} />
-        <Layer id="guide-size" type="line" filter={['==', ['get', 'k'], 'size']} paint={{ 'line-color': '#ae3ec9', 'line-width': 3 }} />
-        <Layer id="snap-mark" type="circle" filter={['==', ['get', 'k'], 'snap']} paint={{ 'circle-radius': 8, 'circle-color': '#12b886', 'circle-opacity': 0.15, 'circle-stroke-width': 2, 'circle-stroke-color': '#12b886' }} />
-        <Layer id="draft-dim" type="symbol" filter={['==', ['get', 'k'], 'dim']} layout={{ 'text-field': ['get', 'text'], 'text-size': 12, 'text-font': ['Noto Sans Bold'], 'text-offset': [0.8, -1], 'text-anchor': 'left', 'text-allow-overlap': true }} paint={{ 'text-color': T.hot, 'text-halo-color': T.halo, 'text-halo-width': 2 }} />
-        <Layer id="draft-pt" type="circle" filter={['==', ['get', 'k'], 'pt']} paint={{ 'circle-radius': 5, 'circle-color': '#e8590c', 'circle-stroke-width': 2, 'circle-stroke-color': '#fff' }} />
+        <Layer id="draft-line" type="line" filter={['==', ['get', 'k'], 'draft']} paint={{ 'line-color': pal.sig.select, 'line-width': 2, 'line-dasharray': [2, 2] }} />
+        <Layer id="guide-align" type="line" filter={['==', ['get', 'k'], 'align']} paint={{ 'line-color': pal.sig.select, 'line-width': 1, 'line-dasharray': [4, 3] }} />
+        <Layer id="guide-size" type="line" filter={['==', ['get', 'k'], 'size']} paint={{ 'line-color': pal.sig.select, 'line-width': 3 }} />
+        <Layer id="snap-mark" type="circle" filter={['==', ['get', 'k'], 'snap']} paint={{ 'circle-radius': 8, 'circle-color': pal.sig.select, 'circle-opacity': 0.15, 'circle-stroke-width': 2, 'circle-stroke-color': pal.sig.select }} />
+        <Layer id="draft-dim" type="symbol" filter={['==', ['get', 'k'], 'dim']} layout={{ 'text-field': ['get', 'text'], 'text-size': 12, 'text-font': ['Noto Sans Bold'], 'text-offset': [0.8, -1], 'text-anchor': 'left', 'text-allow-overlap': true }} paint={{ 'text-color': pal.sig.select, 'text-halo-color': pal.room.halo, 'text-halo-width': 2 }} />
+        <Layer id="draft-pt" type="circle" filter={['==', ['get', 'k'], 'pt']} paint={{ 'circle-radius': 5, 'circle-color': pal.sig.select, 'circle-stroke-width': 2, 'circle-stroke-color': pal.surface.bg }} />
       </Source>
       <Source id="links" type="geojson" data={linksData}>
         <Layer id="links-hit" type="line" paint={{ 'line-width': 22, 'line-opacity': 0 }} />
- <Layer id="links-hl" type="line" filter={hlIds(hl?.links)} paint={{ 'line-width': 9, 'line-color': hlColor, 'line-opacity': 0.55 }} />
-        <Layer id="links-sel" type="line" filter={ids(editing ? selectedIds : [])} paint={{ 'line-width': 7, 'line-color': '#e8590c', 'line-opacity': 0.5 }} />
-        <Layer id="links-bb-casing" type="line" minzoom={15} layout={{ visibility: showLinks ? 'visible' : 'none' }} filter={['==', ['get', 'bb'], true]} paint={{ 'line-width': 8, 'line-color': T.casing, 'line-opacity': 0.85 }} />
-        <Layer id="links-bb" type="line" minzoom={15} layout={{ visibility: showLinks ? 'visible' : 'none' }} filter={['==', ['get', 'bb'], true]} paint={{ 'line-width': 4.5, 'line-color': ['case', ['get', 'down'], '#e03131', ['match', ['get', 'kind'], 'fiber', '#f08c00', 'wireless', '#1c7ed6', T.outline]] }} />
-        <Layer id="links-wired" type="line" minzoom={FLOOR_ZOOM} layout={{ visibility: showLinks ? 'visible' : 'none' }} filter={['all', ['!=', ['get', 'kind'], 'wireless'], ['!=', ['get', 'bb'], true]]} paint={{ 'line-width': 2.5, 'line-color': ['case', ['get', 'down'], '#e03131', ['match', ['get', 'kind'], 'fiber', '#f08c00', T.outline]] }} />
-        <Layer id="links-wireless" type="line" minzoom={FLOOR_ZOOM} layout={{ visibility: showLinks ? 'visible' : 'none' }} filter={['all', ['==', ['get', 'kind'], 'wireless'], ['!=', ['get', 'bb'], true]]} paint={{ 'line-width': 2.5, 'line-color': ['case', ['get', 'down'], '#e03131', '#1c7ed6'], 'line-dasharray': [2, 2] }} />
-        <Layer id="links-label" type="symbol" minzoom={18.5} layout={{ 'symbol-placement': 'line', 'text-field': ['get', 'text'], 'text-size': 10, 'text-offset': [0, -0.9], 'text-padding': 4, 'text-font': ['Noto Sans Bold'], visibility: showLabels && showLinks ? 'visible' : 'none' }} paint={{ 'text-color': T.link, 'text-halo-color': T.halo, 'text-halo-width': 2.5 }} />
+        <Layer id="links-hl" type="line" filter={hlIds(hl?.links)} paint={{ 'line-width': 9, 'line-color': hlColor, 'line-opacity': 0.55 }} />
+        <Layer id="links-sel" type="line" filter={ids(editing ? selectedIds : [])} paint={{ 'line-width': 7, 'line-color': pal.sig.select, 'line-opacity': 0.5 }} />
+        <Layer id="links-bb-casing" type="line" minzoom={15} layout={{ visibility: showLinks ? 'visible' : 'none' }} filter={['==', ['get', 'bb'], true]} paint={{ 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 4.5, FLOOR_ZOOM, 8], 'line-color': ['case', ['get', 'down'], pal.link.downCasing, pal.link.casing], 'line-opacity': 0.85 }} />
+        <Layer id="links-bb" type="line" minzoom={15} layout={{ visibility: showLinks ? 'visible' : 'none' }} filter={['==', ['get', 'bb'], true]} paint={{ 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 2.5, FLOOR_ZOOM, 4.5], 'line-color': ['case', ['get', 'down'], pal.sig.down, pal.link.backbone] }} />
+        <Layer id="links-wired" type="line" minzoom={FLOOR_ZOOM} layout={{ visibility: showLinks ? 'visible' : 'none' }} filter={['all', ['!', ['in', ['get', 'kind'], ['literal', ['fiber', 'wireless']]]], ['!=', ['get', 'bb'], true]]} paint={{ 'line-width': 2, 'line-color': ['case', ['get', 'down'], pal.sig.down, pal.link.utp] }} />
+        <Layer id="links-fiber" type="line" minzoom={FLOOR_ZOOM} layout={{ visibility: showLinks ? 'visible' : 'none' }} filter={['all', ['==', ['get', 'kind'], 'fiber'], ['!=', ['get', 'bb'], true]]} paint={{ 'line-width': 1.2, 'line-gap-width': 1.5, 'line-color': ['case', ['get', 'down'], pal.sig.down, pal.link.fiber] }} />
+        <Layer id="links-wireless" type="line" minzoom={FLOOR_ZOOM} layout={{ visibility: showLinks ? 'visible' : 'none' }} filter={['all', ['==', ['get', 'kind'], 'wireless'], ['!=', ['get', 'bb'], true]]} paint={{ 'line-width': 2, 'line-color': ['case', ['get', 'down'], pal.sig.down, pal.link.wireless], 'line-dasharray': [2, 2] }} />
+        <Layer id="links-label" type="symbol" minzoom={18.5} layout={{ 'symbol-placement': 'line', 'text-field': ['get', 'text'], 'text-size': 10, 'text-offset': [0, -0.9], 'text-padding': 4, 'text-font': ['Noto Sans Bold'], visibility: showLabels && showLinks ? 'visible' : 'none' }} paint={{ 'text-color': pal.surface.muted, 'text-halo-color': pal.room.halo, 'text-halo-width': 2.5 }} />
       </Source>
       <Source id="risers" type="geojson" data={risersData}>
-        <Layer id="riser-dot" type="circle" minzoom={FLOOR_ZOOM} layout={{ visibility: showLinks ? 'visible' : 'none' }} paint={{ 'circle-radius': 12, 'circle-color': '#ffffff', 'circle-opacity': 0, 'circle-stroke-width': 2.5, 'circle-stroke-color': ['case', ['get', 'down'], '#e03131', '#f08c00'] }} />
-        <Layer id="riser-label" type="symbol" minzoom={18.5} layout={{ 'text-field': ['get', 'text'], 'text-size': 10, 'text-anchor': 'left', 'text-offset': [1.4, 0], 'text-font': ['Noto Sans Bold'], 'text-padding': 3, visibility: showLabels && showLinks ? 'visible' : 'none' }} paint={{ 'text-color': T.hot, 'text-halo-color': T.halo, 'text-halo-width': 2 }} />
+        <Layer id="riser-dot" type="circle" minzoom={FLOOR_ZOOM} layout={{ visibility: showLinks ? 'visible' : 'none' }} paint={{ 'circle-radius': 10, 'circle-color': pal.link.riserFill, 'circle-opacity': 0.9, 'circle-stroke-width': 2.5, 'circle-stroke-color': ['case', ['get', 'down'], pal.sig.down, pal.link.fiber] }} />
+        <Layer id="riser-label" type="symbol" minzoom={18.5} layout={{ 'text-field': ['get', 'text'], 'text-size': 10, 'text-anchor': 'left', 'text-offset': [1.4, 0], 'text-font': ['Noto Sans Bold'], 'text-padding': 3, visibility: showLabels && showLinks ? 'visible' : 'none' }} paint={{ 'text-color': pal.surface.fg, 'text-halo-color': pal.room.halo, 'text-halo-width': 2 }} />
       </Source>
       <EditorLayer />
       <LinkLayer />
@@ -675,48 +703,54 @@ export default function MapView({
 
       <Source id="doors" type="geojson" data={doorsData}>
         <Layer id="doors-hit" type="line" minzoom={FLOOR_ZOOM} paint={{ 'line-width': 22, 'line-opacity': 0 }} />
-        <Layer id="doors-sel" type="line" minzoom={FLOOR_ZOOM} filter={ids(editing ? selectedIds : [])} paint={{ 'line-width': 10, 'line-color': '#e8590c', 'line-opacity': 0.5 }} />
-        <Layer id="doors-line" type="line" minzoom={FLOOR_ZOOM} layout={{ 'line-cap': 'butt' }} paint={{ 'line-width': 5, 'line-color': T.door }} />
+        <Layer id="doors-sel" type="line" minzoom={FLOOR_ZOOM} filter={ids(editing ? selectedIds : [])} paint={{ 'line-width': 10, 'line-color': pal.sig.select, 'line-opacity': 0.5 }} />
+        <Layer id="doors-line" type="line" minzoom={FLOOR_ZOOM} layout={{ 'line-cap': 'butt' }} paint={{ 'line-width': 5, 'line-color': pal.room.door }} />
       </Source>
 
       <Source id="door-swing" type="geojson" data={swingData}>
-        <Layer id="door-arc" type="fill" minzoom={FLOOR_ZOOM} filter={['==', ['get', 'k'], 'arc']} paint={{ 'fill-color': T.door, 'fill-opacity': 0.12 }} />
-        <Layer id="door-arc-line" type="line" minzoom={FLOOR_ZOOM} filter={['==', ['get', 'k'], 'arc']} paint={{ 'line-color': T.door, 'line-width': 0.8, 'line-dasharray': [2, 2] }} />
-        <Layer id="door-leaf" type="line" minzoom={FLOOR_ZOOM} filter={['==', ['get', 'k'], 'leaf']} layout={{ 'line-cap': 'butt' }} paint={{ 'line-color': T.door, 'line-width': 3 }} />
+        <Layer id="door-arc" type="fill" minzoom={FLOOR_ZOOM} filter={['==', ['get', 'k'], 'arc']} paint={{ 'fill-color': pal.room.door, 'fill-opacity': 0.14 }} />
+        <Layer id="door-arc-line" type="line" minzoom={FLOOR_ZOOM} filter={['==', ['get', 'k'], 'arc']} paint={{ 'line-color': pal.room.door, 'line-width': 0.8, 'line-dasharray': [2, 2] }} />
+        <Layer id="door-leaf" type="line" minzoom={FLOOR_ZOOM} filter={['==', ['get', 'k'], 'leaf']} layout={{ 'line-cap': 'butt' }} paint={{ 'line-color': pal.room.door, 'line-width': 3 }} />
       </Source>
 
       <Source id="devices" type="geojson" data={visibleDevices}>
         <Layer id="devices-hit" type="circle" minzoom={FLOOR_ZOOM} paint={{ 'circle-radius': 16, 'circle-opacity': 0 }} />
-        <Layer id="devices-down-halo" type="circle" minzoom={FLOOR_ZOOM} filter={['==', ['get', 'status'], 'down']} paint={{
-          'circle-radius': 15,
-          'circle-color': '#dc2626',
-          'circle-opacity': 0.24,
+        <Layer id="devices-down-ring" type="circle" minzoom={FLOOR_ZOOM} filter={['==', ['get', 'status'], 'down']} paint={{
+          'circle-radius': 13,
+          'circle-color': pal.sig.down,
+          'circle-opacity': 0.18,
           'circle-stroke-width': 2,
-          'circle-stroke-color': '#ef4444',
+          'circle-stroke-color': pal.sig.down,
         }} />
-        <Layer id="devices" type="circle" minzoom={FLOOR_ZOOM} paint={{
-          'circle-radius': ['case', ['==', ['get', 'id'], selectedId ?? ''], 10, ['==', ['get', 'status'], 'down'], 8.5, 7],
-          'circle-color': deviceColor as unknown as string,
-          'circle-stroke-width': ['case', ['==', ['get', 'status'], 'down'], 3, 2],
-          'circle-stroke-color': ['case', ['==', ['get', 'status'], 'down'], '#dc2626', '#ffffff'],
-        }} />
- <Layer id="devices-hl" type="circle" filter={hlIds(hl?.devices)} paint={{ 'circle-radius': 15, 'circle-color': hlColor, 'circle-opacity': 0.35, 'circle-stroke-width': 2, 'circle-stroke-color': hlColor }} />
-        <Layer id="devices-sel" type="circle" filter={ids(editing ? selectedIds : [])} paint={{ 'circle-radius': 13, 'circle-color': '#ffffff', 'circle-opacity': 0, 'circle-stroke-width': 3, 'circle-stroke-color': '#e8590c' }} />
-        <Layer id="devices-label" type="symbol" minzoom={18.5} layout={{ 'text-field': ['get', 'name'], 'text-size': 10, 'text-offset': [0, 1.4], 'text-font': ['Noto Sans Bold'], visibility: showLabels ? 'visible' : 'none' }} paint={{ 'text-color': T.text, 'text-halo-color': T.halo, 'text-halo-width': 1.5 }} />
+        <Layer id="devices-hl" type="circle" filter={hlIds(hl?.devices)} paint={{ 'circle-radius': 16, 'circle-color': hlColor, 'circle-opacity': 0.35, 'circle-stroke-width': 2, 'circle-stroke-color': hlColor }} />
+        <Layer id="devices-sel" type="circle" filter={ids(editing ? selectedIds : selectedId ? [selectedId] : [])} paint={{ 'circle-radius': ['case', ['==', ['get', 'status'], 'down'], 14, ['==', ['get', 'status'], 'warn'], 13, 12], 'circle-opacity': 0, 'circle-stroke-width': 3, 'circle-stroke-color': pal.sig.select }} />
+        <Layer id="devices" type="symbol" minzoom={FLOOR_ZOOM}
+          layout={{
+            // shortcut: belum ada sumber warn per perangkat, aktif saat ada metrik loss/latensi nyata
+            'icon-image': ['concat', 'dev-', ['match', ['get', 'type'], ['router', 'switch', 'ap', 'server'], ['get', 'type'], 'other'], ['case', ['in', ['get', 'id'], ['literal', maint]], '', ['match', ['get', 'status'], 'none', '-hollow', 'warn', '-notch', '']]],
+            'icon-size': ['*', ['case', ['==', ['get', 'status'], 'down'], 0.804, ['==', ['get', 'status'], 'warn'], 0.714, 0.625], ['case', ['==', ['get', 'type'], 'ap'], 1.15, 1]],
+            'icon-allow-overlap': true,
+            'icon-ignore-placement': true,
+          }}
+          paint={{
+            'icon-color': ['case', ['in', ['get', 'id'], ['literal', maint]], pal.sig.maint, ['match', ['get', 'status'], 'down', pal.sig.down, 'warn', pal.sig.warn, 'none', pal.sig.unknown, pal.sig.normal]],
+            'icon-halo-color': pal.room.halo,
+            'icon-halo-width': 1.5,
+          }} />
+        <Layer id="devices-label" type="symbol" minzoom={18.5} layout={{ 'text-field': ['get', 'name'], 'text-size': 11, 'text-offset': [0, 1.4], 'text-font': ['Noto Sans Bold'], visibility: showLabels ? 'visible' : 'none' }} paint={{ 'text-color': pal.surface.fg, 'text-halo-color': pal.room.halo, 'text-halo-width': 1.5 }} />
       </Source>
 
-      {!editing && visibleDevices.features.filter((f) => maint.includes(f.properties.id)).map((f) => (
+      {visibleDevices.features.filter((f) => maint.includes(f.properties.id)).map((f) => (
         <Marker key={`maint-${f.properties.id}`} longitude={f.geometry.coordinates[0]} latitude={f.geometry.coordinates[1]} anchor="bottom-left" offset={[4, -4]} style={{ pointerEvents: 'none' }}>
-          <span title={`${f.properties.name}: maintenance`} className="flex size-5 items-center justify-center rounded-full bg-(--color-ink) text-(--color-on-ink) shadow ring-2 ring-white"><Wrench aria-hidden="true" className="size-3" /><span className="sr-only">{f.properties.name} dalam maintenance</span></span>
+          <span title={`${f.properties.name}: maintenance`} className="flex size-5 items-center justify-center rounded-full bg-(--color-ink) text-(--color-on-ink) shadow ring-2 ring-(--color-bg)"><Wrench aria-hidden="true" className="size-3" /><span className="sr-only">{f.properties.name} dalam maintenance</span></span>
         </Marker>
       ))}
 
       {editing && !overview && (
         // Gedung yang sedang diedit: gedung lain diredupkan, gedung aktif diberi bingkai tebal + label nama & lantai
         <Source id="edit-focus" type="geojson" data={buildingsData}>
-          <Layer id="edit-dim" type="fill" filter={['!=', ['get', 'focus'], true]} paint={{ 'fill-color': T.focusMask, 'fill-opacity': 0.6 }} />
-          <Layer id="edit-ring-glow" type="line" filter={['==', ['get', 'focus'], true]} paint={{ 'line-color': T.focusLine, 'line-width': 10, 'line-opacity': 0.25 }} />
-          <Layer id="edit-ring" type="line" filter={['==', ['get', 'focus'], true]} paint={{ 'line-color': T.focusLine, 'line-width': 3 }} />
+          <Layer id="edit-dim" type="fill" filter={['!=', ['get', 'focus'], true]} paint={{ 'fill-color': pal.focusMask, 'fill-opacity': 0.6 }} />
+          <Layer id="edit-ring" type="line" filter={['==', ['get', 'focus'], true]} paint={{ 'line-color': pal.sig.select, 'line-width': 3 }} />
         </Source>
       )}
       {editing && !overview && (() => {
@@ -724,7 +758,7 @@ export default function MapView({
         const fl = building.floors.find((f) => f.level === level)
         return (
           <Marker longitude={(ob.minX + ob.maxX) / 2} latitude={ob.maxY} anchor="bottom" offset={[0, -8]} style={{ pointerEvents: 'none' }}>
-            <div className="rounded-full bg-primary-600 px-3 py-1 text-xs font-semibold whitespace-nowrap text-white shadow-md ring-2 ring-white">
+            <div className="rounded-full bg-(--color-accent-fill) px-3 py-1 text-xs font-semibold whitespace-nowrap text-(--color-on-fill) shadow-md ring-2 ring-(--color-bg)">
               Mengedit: {building.name}{fl ? ` · ${fl.name.trim()}` : ''}
             </div>
           </Marker>
@@ -735,10 +769,10 @@ export default function MapView({
         const st = effStatus(selected.properties, live)
         const ctaCls = detailCta === 'desktop' ? 'inline-flex max-[700px]:hidden' : detailCta === 'mobile' ? 'hidden max-[700px]:inline-flex' : 'inline-flex'
         return (
-          <Popup longitude={selected.geometry.coordinates[0]} latitude={selected.geometry.coordinates[1]} onClose={() => select(null)} closeOnClick={false} focusAfterOpen={false} maxWidth="230px" className="font-sans text-xs text-slate-700 [&_.maplibregl-popup-close-button]:size-6 [&_.maplibregl-popup-close-button]:rounded-lg [&_.maplibregl-popup-close-button]:text-base [&_.maplibregl-popup-close-button]:text-slate-400 [&_.maplibregl-popup-content]:rounded-xl [&_.maplibregl-popup-content]:px-3 [&_.maplibregl-popup-content]:py-2.5 [&_.maplibregl-popup-content]:shadow-lg [&_.maplibregl-popup-content]:ring-1 [&_.maplibregl-popup-content]:ring-slate-200">
+          <Popup longitude={selected.geometry.coordinates[0]} latitude={selected.geometry.coordinates[1]} onClose={() => select(null)} closeOnClick={false} focusAfterOpen={false} maxWidth="230px" className="font-sans text-xs text-(--color-fg) [&_.maplibregl-popup-close-button]:size-6 [&_.maplibregl-popup-close-button]:rounded-lg [&_.maplibregl-popup-close-button]:text-base [&_.maplibregl-popup-close-button]:text-(--color-muted) [&_.maplibregl-popup-content]:rounded-xl [&_.maplibregl-popup-content]:px-3 [&_.maplibregl-popup-content]:py-2.5 [&_.maplibregl-popup-content]:shadow-lg">
             <div className="mb-1 flex items-center gap-1.5 pr-5">
-              <span className={dot(selected.properties.type)} />
-              <b className="min-w-0 truncate text-xs font-semibold text-slate-900">{selected.properties.name}</b>
+              <DeviceIcon type={selected.properties.type} />
+              <b className="min-w-0 truncate text-xs font-semibold text-(--color-fg)">{selected.properties.name}</b>
             </div>
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]">
               <span className={st === 'up' ? stUp : st === 'down' ? stDown : 'text-slate-500'}>{st === 'up' ? '▲ UP' : st === 'down' ? '▼ DOWN' : '● Tidak dipantau'}</span>

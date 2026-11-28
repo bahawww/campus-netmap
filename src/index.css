@@ -194,6 +194,8 @@
 .maplibregl-map .maplibregl-ctrl-attrib a:hover { color: var(--fw-accent); }
 .maplibregl-map .maplibregl-ctrl-attrib-button { background-color: transparent; }
 .dark .maplibregl-map .maplibregl-ctrl-attrib-button { filter: invert(1); }
+.react-flow__attribution { background: var(--fw-surface) !important; color: var(--fw-muted); }
+.react-flow__attribution a { color: var(--fw-muted); }
 
 /* WebMCP declarative form active states */
 form:tool-form-active {

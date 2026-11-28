@@ -8,7 +8,8 @@ import { HEALTH } from '../metrics/health'
 import type { Health } from '../metrics/types'
 import { devicePath, onLinkClick } from '../router'
 import Shell from '../shell/Shell'
-import { cx, dot } from '../ui'
+import { cx } from '../ui'
+import DeviceIcon from '../components/DeviceIcon'
 import { Card, Dot, Meter, Segmented, StatStrip } from '../formwork/ui'
 import { smallBtn } from '../formwork/styles'
 import { nearlyFull, portUsage, type PortUse } from '../ports'
@@ -83,7 +84,7 @@ export default function Devices() {
                 <tbody>
                   {rows.map((d) => (
                     <tr key={d.id} className="border-b border-(--color-border) last:border-b-0">
-                      <td className="py-2.5 pr-3"><span className="flex items-center gap-2 text-(--color-fg)"><span className={dot(d.type)} />{d.name}</span></td>
+                      <td className="py-2.5 pr-3"><span className="flex items-center gap-2 text-(--color-fg)"><DeviceIcon type={d.type} />{d.name}</span></td>
                       <td className="py-2.5 pr-3 text-caption text-(--color-muted)">{where.get(`${d.building}:${d.level}`) ?? '-'}</td>
                       <td className="py-2.5 pr-3 font-mono text-caption text-(--color-muted)">{d.ip || 'tanpa IP'}</td>
                       <td className="py-2.5 pr-3"><span className="inline-flex items-center gap-2 text-(--color-fg)"><Dot tone={HEALTH[d.health].tone} />{HEALTH[d.health].label}</span></td>
@@ -117,7 +118,7 @@ export default function Devices() {
               <ul className="flex flex-col gap-4">
                 {byType.map((x) => (
                   <li key={x.t} className="flex flex-col gap-2">
-                    <div className="flex items-center justify-between text-body"><span className="flex items-center gap-2 text-(--color-fg)"><span className={dot(x.t)} />{TYPE[x.t]}</span><span className="tabular-nums text-(--color-muted)">{x.up}/{x.total}</span></div>
+                    <div className="flex items-center justify-between text-body"><span className="flex items-center gap-2 text-(--color-fg)"><DeviceIcon type={x.t} label={false} />{TYPE[x.t]}</span><span className="tabular-nums text-(--color-muted)">{x.up}/{x.total}</span></div>
                     <Meter value={(x.up / x.total) * 100} tone={x.up === x.total ? 'success' : 'neutral'} label={`${TYPE[x.t]} online`} />
                   </li>
                 ))}

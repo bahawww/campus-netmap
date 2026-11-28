@@ -64,10 +64,6 @@ export const sectionBody = 'mt-2'
 // Chip filter (checkbox berlabel)
 export const chip = 'inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 shadow-xs transition-colors hover:bg-slate-100 has-checked:border-primary-200 has-checked:bg-primary-50 has-checked:text-primary-800'
 
-// Warna jenis perangkat
-export const DEV_DOT: Record<string, string> = { router: 'bg-orange-600', switch: 'bg-blue-600', ap: 'bg-emerald-600', server: 'bg-violet-600' }
-export const dot = (type: string) => cx('inline-block size-2.5 shrink-0 rounded-full', DEV_DOT[type] ?? 'bg-slate-400')
-
 // Status UP / DOWN
 export const stUp = 'font-semibold text-(--color-success)'
 export const stDown = 'font-semibold text-(--color-error)'
@@ -81,10 +77,10 @@ export const segBtn = (on: boolean, tone: 'primary' | 'up' | 'down' = 'primary')
 const H = 'relative touch-none after:absolute after:-inset-2 after:rounded-full after:content-[""] pointer-coarse:after:-inset-4'
 const RING = 'shadow-[0_0_0_1px_rgb(0_0_0/0.4)]'
 export const handle = {
-  vertex: cx(H, RING, 'size-3.5 cursor-grab rounded-full border-2 border-orange-600 bg-white hover:scale-125'),
-  mid: cx(H, RING, 'size-2.5 cursor-copy rounded-full bg-orange-200'),
-  resize: cx(H, RING, 'size-3.5 cursor-nwse-resize border-2 border-white bg-primary-600 hover:scale-125'),
-  rotate: cx(H, 'size-4.5 cursor-grab rounded-full border-2 border-white bg-emerald-600 hover:scale-125'),
-  move: cx(H, RING, 'size-6 cursor-move rounded-full border-2 border-white bg-orange-600/55 hover:scale-125'),
-  dev: cx(H, 'size-6.5 cursor-move rounded-full border-3 border-orange-600 bg-orange-600/20 hover:scale-125'),
+  vertex: cx(H, RING, 'size-3.5 cursor-grab rounded-full border-2 border-(--color-sig-select) bg-(--color-bg) hover:scale-125'),
+  mid: cx(H, RING, 'size-2.5 cursor-copy rounded-full bg-(--color-sig-select)/35'),
+  resize: cx(H, RING, 'size-3.5 cursor-nwse-resize border-2 border-(--color-bg) bg-(--color-sig-select) hover:scale-125'),
+  rotate: cx(H, 'size-4.5 cursor-grab rounded-full border-2 border-(--color-bg) bg-(--color-fg) hover:scale-125'),
+  move: cx(H, RING, 'size-6 cursor-move rounded-full border-2 border-(--color-bg) bg-(--color-sig-select)/60 hover:scale-125'),
+  dev: cx(H, 'size-6.5 cursor-move rounded-full border-3 border-(--color-sig-select) bg-(--color-sig-select)/20 hover:scale-125'),
 }

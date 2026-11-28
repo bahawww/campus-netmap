@@ -1,9 +1,10 @@
 import { bbox, linkPath, mPerDeg, open, type Pt } from './geo'
-import { stairDir, stairInfo, stairLines } from './stairs'
+import { stairInfo, stairLines } from './stairs'
 import { linkMeta } from './links'
 import type { Data } from './dataStore'
 import { effStatus, type LiveState } from './live'
 import { floorName } from './dataUtil'
+import { MAP, resolveStoredColor } from './mapPalette'
 
 // Laporan: Excel (inventaris perangkat + daftar kabel) dan PDF (denah per lantai + tabel). Library dimuat saat dibutuhkan.
 const TYPE: Record<string, string> = { router: 'Router', switch: 'Switch', ap: 'Access Point', server: 'Server' }
@@ -44,7 +45,7 @@ export async function exportXlsx(d: Data, live: Record<string, LiveState> = {}) 
   const { default: writeXlsxFile } = await import('write-excel-file/browser')
   const { devices: dv, cables: cb } = rows(d, live)
   const devices = dv.map((x) => x.row), cables = cb.map((x) => x.row)
-  const head = (h: string[]) => h.map((value) => ({ value, fontWeight: 'bold' as const, backgroundColor: '#dee2e6' }))
+  const head = (h: string[]) => h.map((value) => ({ value, fontWeight: 'bold' as const, backgroundColor: MAP.light.surface.surface2 }))
   const cell = (r: (string | number)[]) => r.map((v) => (v === '' ? null : { value: v }))
   const blob = await writeXlsxFile([
     { sheet: 'Perangkat', data: [head(DEVICE_HEAD), ...devices.map(cell)], stickyRowsCount: 1, columns: DEVICE_HEAD.map(() => ({ width: 18 })) },
@@ -71,7 +72,16 @@ export function exportSlaCsv(rows: SlaCsvRow[], days: number, target: number) {
 }
 
 const hex = (h: string): [number, number, number] => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]
-const DEV_COLOR: Record<string, string> = { router: '#d9480f', switch: '#1971c2', ap: '#2f9e44', server: '#7048e8' }
+const PDF_PAL = MAP.light
+const DEV_TYPES = ['router', 'switch', 'ap', 'server'] as const
+
+function drawPdfShape(doc: { circle: (x: number, y: number, r: number, s: string) => void; rect: (x: number, y: number, w: number, h: number, s: string) => void; triangle: (x1: number, y1: number, x2: number, y2: number, x3: number, y3: number, s: string) => void; lines: (l: [number, number][], x: number, y: number, s: [number, number], st: string, c: boolean) => void }, type: string, x: number, y: number, r: number) {
+  if (type === 'router') doc.circle(x, y, r, 'FD')
+  else if (type === 'switch') doc.rect(x - r, y - r, r * 2, r * 2, 'FD')
+  else if (type === 'ap') doc.triangle(x, y - r * 1.1, x + r * 1.1, y + r * 0.9, x - r * 1.1, y + r * 0.9, 'FD')
+  else if (type === 'server') doc.rect(x - r * 0.7, y - r * 1.15, r * 1.4, r * 2.3, 'FD')
+  else doc.lines([[r, r], [-r, r], [-r, -r]], x, y - r, [1, 1], 'FD', true)
+}
 
 export async function exportPdf(d: Data, only?: { building: string }, live: Record<string, LiveState> = {}) {
   const { jsPDF } = await import('jspdf')
@@ -102,7 +112,7 @@ export async function exportPdf(d: Data, only?: { building: string }, live: Reco
         doc.lines(xy.slice(1).map((p, i) => [p[0] - xy[i][0], p[1] - xy[i][1]] as [number, number]), xy[0][0], xy[0][1], [1, 1], style, true)
       }
 
-      doc.setLineWidth(0.5); doc.setDrawColor(73, 80, 87); doc.setFillColor(255, 255, 255)
+      doc.setLineWidth(0.5); doc.setDrawColor(...hex(PDF_PAL.bld.outline)); doc.setFillColor(...hex(PDF_PAL.floor.fill))
       poly(o, 'FD')
       const here = <T extends { properties: { building: string; level: number } }>(f: T) => f.properties.building === b.id && f.properties.level === fl.level
       const info = stairInfo(d.rooms.features)
@@ -110,23 +120,24 @@ export async function exportPdf(d: Data, only?: { building: string }, live: Reco
       doc.setLineWidth(0.25)
       for (const f of d.rooms.features.filter(here)) {
         const p = f.properties, r = open(f.geometry.coordinates[0])
-        const fill = p.color ?? (p.kind === 'corridor' ? '#f1f3f5' : p.kind === 'stair' ? (stairDir(info.get(p.id)) === 'down' ? '#d0bfff' : '#ffd8a8') : p.kind === 'void' ? '#ffffff' : '#a5d8ff')
-        doc.setFillColor(...hex(fill)); doc.setDrawColor(...hex(p.kind === 'stair' ? '#d9480f' : '#1971c2'))
+        const fill = resolveStoredColor(p.color) ?? (p.kind === 'corridor' ? PDF_PAL.room.corridorFill : p.kind === 'stair' ? PDF_PAL.room.stairFill : p.kind === 'void' ? PDF_PAL.surface.bg : PDF_PAL.room.roomFill)
+        const stroke = p.kind === 'corridor' ? PDF_PAL.room.corridorLine : p.kind === 'stair' ? PDF_PAL.room.stairLine : PDF_PAL.room.roomLine
+        doc.setFillColor(...hex(fill)); doc.setDrawColor(...hex(stroke))
         poly(r, 'FD')
         const bb = bbox(r), cx = (X([bb.minX, 0]) + X([bb.maxX, 0])) / 2, cy = (Y([0, bb.minY]) + Y([0, bb.maxY])) / 2
-        if (p.kind === 'void') { doc.setDrawColor(73, 80, 87); doc.line(X([bb.minX, 0]), Y([0, bb.maxY]), X([bb.maxX, 0]), Y([0, bb.minY])); doc.line(X([bb.minX, 0]), Y([0, bb.minY]), X([bb.maxX, 0]), Y([0, bb.maxY])) }
-        else if (p.kind !== 'corridor' && p.name) { doc.setFontSize(6); doc.setTextColor(11, 74, 143); doc.text(p.name, cx, cy, { align: 'center', maxWidth: Math.abs(X([bb.maxX, 0]) - X([bb.minX, 0])) }) }
+        if (p.kind === 'void') { doc.setDrawColor(...hex(PDF_PAL.room.voidHatch)); doc.line(X([bb.minX, 0]), Y([0, bb.maxY]), X([bb.maxX, 0]), Y([0, bb.minY])); doc.line(X([bb.minX, 0]), Y([0, bb.minY]), X([bb.maxX, 0]), Y([0, bb.maxY])) }
+        else if (p.kind !== 'corridor' && p.name) { doc.setFontSize(6); doc.setTextColor(...hex(PDF_PAL.room.text)); doc.text(p.name, cx, cy, { align: 'center', maxWidth: Math.abs(X([bb.maxX, 0]) - X([bb.minX, 0])) }) }
       }
       // Anak tangga + panah arah dari lantai ini (bagian bordes tanpa garis)
       doc.setLineWidth(0.15)
       for (const f of d.rooms.features.filter(here)) {
         const p = f.properties, it = info.get(p.id)
         if (p.kind !== 'stair') continue
-        doc.setDrawColor(...hex(stairDir(it) === 'down' ? '#7048e8' : '#d9480f'))
+        doc.setDrawColor(...hex(PDF_PAL.room.stairLine))
         for (const line of stairLines(f, it)) line.slice(1).forEach((q, i) => doc.line(X(line[i]), Y(line[i]), X(q), Y(q)))
       }
       // Pintu
-      doc.setDrawColor(141, 85, 36); doc.setLineWidth(0.7)
+      doc.setDrawColor(...hex(PDF_PAL.room.door)); doc.setLineWidth(0.7)
       for (const f of d.doors.features.filter(here)) { const [a, c] = f.geometry.coordinates as Pt[]; doc.line(X(a), Y(a), X(c), Y(c)) }
       // Kabel
       const dev = new Map(d.devices.features.map((f) => [f.properties.id, f]))
@@ -134,23 +145,24 @@ export async function exportPdf(d: Data, only?: { building: string }, live: Reco
         const a = dev.get(l.a), c = dev.get(l.b)
         if (!a || !c || !here(a) || !here(c)) continue
         const path = linkPath(l, a.geometry.coordinates as Pt, c.geometry.coordinates as Pt)
-        doc.setDrawColor(...hex(l.kind === 'fiber' ? '#f08c00' : l.kind === 'wireless' ? '#1c7ed6' : '#495057')); doc.setLineWidth(0.4)
+        doc.setDrawColor(...hex(l.kind === 'fiber' ? PDF_PAL.link.fiber : l.kind === 'wireless' ? PDF_PAL.link.wireless : PDF_PAL.link.utp))
+        doc.setLineWidth(l.kind === 'fiber' ? 0.6 : 0.4)
         doc.setLineDashPattern(l.kind === 'wireless' ? [1.2, 1.2] : [], 0)
         path.slice(1).forEach((p, i) => doc.line(X(path[i]), Y(path[i]), X(p), Y(p)))
         doc.setLineDashPattern([], 0)
       }
-      // Perangkat
+      // Perangkat (bentuk sesuai jenis, satu warna grafit)
       for (const f of d.devices.features.filter(here)) {
         const p = f.geometry.coordinates as Pt
-        doc.setFillColor(...hex(DEV_COLOR[f.properties.type] ?? '#868e96')); doc.setDrawColor(255, 255, 255); doc.setLineWidth(0.3)
-        doc.circle(X(p), Y(p), 1.4, 'FD')
-        doc.setFontSize(6); doc.setTextColor(33); doc.text(f.properties.name, X(p), Y(p) + 3.6, { align: 'center' })
+        doc.setFillColor(...hex(PDF_PAL.sig.normal)); doc.setDrawColor(...hex(PDF_PAL.room.halo)); doc.setLineWidth(0.3)
+        drawPdfShape(doc, f.properties.type, X(p), Y(p), 1.4)
+        doc.setFontSize(6); doc.setTextColor(...hex(PDF_PAL.surface.fg)); doc.text(f.properties.name, X(p), Y(p) + 3.6, { align: 'center' })
       }
       // Legenda
       let lx = M
       doc.setFontSize(7)
-      for (const [t, c] of Object.entries(DEV_COLOR)) { doc.setFillColor(...hex(c)); doc.circle(lx + 1, H - M + 2, 1.2, 'F'); doc.setTextColor(60); doc.text(TYPE[t], lx + 3.5, H - M + 3); lx += 28 }
-      doc.setTextColor(60); doc.text(`Skala ± 1 : ${Math.round(1000 / s)}`, W - M, H - M + 3, { align: 'right' })
+      for (const t of DEV_TYPES) { doc.setFillColor(...hex(PDF_PAL.sig.normal)); doc.setDrawColor(...hex(PDF_PAL.room.halo)); doc.setLineWidth(0.2); drawPdfShape(doc, t, lx + 1.2, H - M + 2, 1.1); doc.setTextColor(...hex(PDF_PAL.surface.muted)); doc.text(TYPE[t], lx + 3.8, H - M + 3); lx += 28 }
+      doc.setTextColor(...hex(PDF_PAL.surface.muted)); doc.text(`Skala ± 1 : ${Math.round(1000 / s)}`, W - M, H - M + 3, { align: 'right' })
     }
   }
 
@@ -158,11 +170,11 @@ export async function exportPdf(d: Data, only?: { building: string }, live: Reco
   // Perangkat: gedungnya sendiri; kabel: dipertahankan bila salah satu ujung ada di gedung ini
   const keep = (r: { b: (string | undefined)[] }) => !only || r.b.includes(only.building)
   doc.addPage()
-  doc.setFontSize(13); doc.setTextColor(33); doc.text('Inventaris perangkat', M, M + 4)
-  autoTable(doc, { head: [DEVICE_HEAD], body: devices.filter(keep).map((x) => x.row.map(String)), startY: M + 8, styles: { fontSize: 7 }, headStyles: { fillColor: [54, 79, 199] }, margin: { left: M, right: M } })
+  doc.setFontSize(13); doc.setTextColor(...hex(PDF_PAL.surface.fg)); doc.text('Inventaris perangkat', M, M + 4)
+  autoTable(doc, { head: [DEVICE_HEAD], body: devices.filter(keep).map((x) => x.row.map(String)), startY: M + 8, styles: { fontSize: 7 }, headStyles: { fillColor: hex(PDF_PAL.surface.accentFill) }, margin: { left: M, right: M } })
   doc.addPage()
   doc.setFontSize(13); doc.text('Daftar kabel', M, M + 4)
-  autoTable(doc, { head: [CABLE_HEAD], body: cables.filter(keep).map((x) => x.row.map(String)), startY: M + 8, styles: { fontSize: 7 }, headStyles: { fillColor: [54, 79, 199] }, margin: { left: M, right: M } })
+  autoTable(doc, { head: [CABLE_HEAD], body: cables.filter(keep).map((x) => x.row.map(String)), startY: M + 8, styles: { fontSize: 7 }, headStyles: { fillColor: hex(PDF_PAL.surface.accentFill) }, margin: { left: M, right: M } })
 
   download(doc.output('blob'), `netmap-denah-${stamp()}.pdf`)
 }

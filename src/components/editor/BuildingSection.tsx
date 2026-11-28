@@ -4,6 +4,7 @@ import { confirmDialog } from '../ui/ConfirmDialog'
 import { type EditorCtx } from './ctx'
 import { ColorPick } from './shared'
 import { DEF } from './consts'
+import { resolveStoredColor } from '../../mapPalette'
 
 export default function BuildingSection({ ctx }: { ctx: EditorCtx }) {
   const { setBuilding, data, renameBuilding, removeBuilding, updateBuilding, mergeBuildings, removeHole, ed, tool, setTool, draft, mergeBl, setMergeBl, mergeMsg, setMergeMsg, building, floors, bsize, bmode } = ctx
@@ -21,7 +22,7 @@ export default function BuildingSection({ ctx }: { ctx: EditorCtx }) {
       </label>
       <div className={row}>
         <input className={input} aria-label="Nama gedung" value={building.name} placeholder="Nama gedung" onChange={(e) => renameBuilding(building.id, e.target.value)} />
-        <ColorPick value={building.color} fallback={DEF.building} onChange={(c) => updateBuilding(building.id, { color: c })} />
+        <ColorPick value={resolveStoredColor(building.color) ?? undefined} fallback={DEF.building} onChange={(c) => updateBuilding(building.id, { color: c })} />
       </div>
       <p className={hint}>Denah {bsize.w.toFixed(1)} × {bsize.h.toFixed(1)} m · {floors.length} lantai. Ruangan dan perangkat tidak bisa keluar dari denah ini.</p>
       {bmode ? (
