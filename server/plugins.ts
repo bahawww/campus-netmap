@@ -7,9 +7,11 @@ import { maintenance } from './maintenance.ts'
 import { monitor } from './monitor.ts'
 import { plans } from './plans.ts'
 import { sla } from './sla.ts'
+import { timeTravel } from './timetravel.ts'
 import { versions } from './versions.ts'
 import { metrics } from './metrics/index.ts'
 
 // Plugin server, urutan penting: auth lebih dulu (gerbang + pengguna di req), collab sebelum yang lain (memuat dokumen dari SQLite).
+// timeTravel sebelum monitor: /api/status/at harus ditangani sebelum prefiks /api/status milik monitor.
 // Dipakai oleh vite.config.ts (dev) dan server/index.ts (produksi, tanpa Vite).
-export const serverPlugins = (env: { NETMAP_USER?: string; NETMAP_PASS?: string }): ServerPlugin[] => [auth(env), collab(), monitor(), alarms(), maintenance(), sla(), metrics(), versions(), plans(), backup()]
+export const serverPlugins = (env: { NETMAP_USER?: string; NETMAP_PASS?: string }): ServerPlugin[] => [auth(env), collab(), timeTravel(), monitor(), alarms(), maintenance(), sla(), metrics(), versions(), plans(), backup()]
