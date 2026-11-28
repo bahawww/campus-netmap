@@ -99,6 +99,7 @@ export default function MapView({
   const building = buildings.find((b) => b.id === buildingId) ?? buildings[0]
   const overview = !buildingId // ringkasan: semua gedung disorot, belum ada yang dipilih
   const { editing, mode, tool, draft, cursor, selectedIds, guides, select: selectRooms, toggle, mapClick, setCursor, setGuides, finishPoly, linkFrom, linkClick, snapMark, fit, setSnap, showDims } = useEditor()
+  const sim = useAnalysis((s) => s.sim) && !editing
   const [hover, setHover] = useState<string | null>(null)
   const [bearing, setBearing] = useState(0)
   const focus = useEditor((st) => st.focus)
@@ -287,6 +288,12 @@ export default function MapView({
     const bf = feats.find((x) => x.layer.id === 'bld-fill' || x.layer.id === 'bld-fill-near')
     const f = dev ?? feats.find((x) => x.layer.id === 'doors-hit') ?? feats.find((x) => x.layer.id === 'links-hit') ?? feats.find((x) => x.layer.id === 'rooms-fill')
     const id = f?.properties?.id as string | undefined
+    if (sim) { // simulasi: klik perangkat/kabel = toggle "mati", tanpa memilih atau pindah gedung
+      const lk = feats.find((x) => x.layer.id === 'links-hit')
+      if (dev && id) useAnalysis.getState().toggleSimDevice(id)
+      else if (lk) useAnalysis.getState().toggleSimLink(lk.properties?.id as string)
+      return
+    }
     const rs = feats.find((x) => x.layer.id === 'riser-dot')
     if (rs && !dev && (!editing || tool === 'select')) return select((rs.properties?.other as string) ?? null, rs.properties?.otherLevel as number, rs.properties?.otherBuilding as string) // klik penanda riser = lompat ke ujung kabel di lantai/gedung lain
     if (!editing) {
@@ -547,7 +554,7 @@ export default function MapView({
       minZoom={MIN_ZOOM}
       maxBounds={MAX_BOUNDS}
       maxZoom={22}
-      interactiveLayerIds={editing ? (bmode && tool === 'select' ? ['bld-fill', 'bld-fill-near'] : ['devices-hit', 'devices', 'riser-dot', 'doors-hit', 'links-hit', 'rooms-fill', 'bld-fill', 'bld-fill-near']) : ['devices', 'riser-dot', 'bld-fill', 'bld-fill-near']}
+      interactiveLayerIds={editing ? (bmode && tool === 'select' ? ['bld-fill', 'bld-fill-near'] : ['devices-hit', 'devices', 'riser-dot', 'doors-hit', 'links-hit', 'rooms-fill', 'bld-fill', 'bld-fill-near']) : (sim ? ['devices', 'links-hit'] : ['devices', 'riser-dot', 'bld-fill', 'bld-fill-near'])}
       boxZoom={false}
       dragRotate={!focusOn}
       onClick={onClick}
