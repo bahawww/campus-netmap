@@ -3,6 +3,7 @@ import type { Duplex } from 'node:stream'
 import { resolve } from 'node:path'
 import type { ServerPlugin } from './host.ts'
 import { WebSocketServer, type WebSocket, type RawData } from 'ws'
+import { audit } from './audit.ts'
 import { onRevoke, reqUser, type User } from './auth.ts'
 import { bindDoc, doc } from './doc.ts'
 import { attachValidator, makeWhoOf } from './validate.ts'
@@ -68,7 +69,15 @@ export function collab(): ServerPlugin {
           const mine = sockets.get(user.id) ?? new Set<WebSocket>()
           mine.add(ws)
           sockets.set(user.id, mine)
-          ws.on('close', () => { mine.delete(ws); if (!mine.size && sockets.get(user.id) === mine) sockets.delete(user.id) })
+          // Audit ringkas per sesi: hitung update Yjs dari socket ini (origin = ws), catat sekali saat ditutup bila ada perubahan
+          let edits = 0
+          const t0 = Date.now(), onUpdate = (_u: Uint8Array, origin: unknown) => { if (origin === ws) edits++ }
+          doc.on('update', onUpdate)
+          ws.on('close', () => {
+            doc.off('update', onUpdate)
+            if (edits) audit(user, 'peta.edit', null, `${edits} perubahan, ${Math.max(1, Math.round((Date.now() - t0) / 60_000))} menit`)
+            mine.delete(ws); if (!mine.size && sockets.get(user.id) === mine) sockets.delete(user.id)
+          })
           const guard = user.role === 'viewer' ? readOnly(ws) : null
           setupWSConnection(ws, req, { docName: 'netmap' })
           if (guard && !guard.wrapped) { server.config.logger.error('netmap: filter viewer tidak terpasang (y-websocket berubah?); koneksi ditutup'); ws.close(1011) }

@@ -31,6 +31,9 @@ const MIGRATIONS = [
   // Eskalasi alarm open yang belum di-ack (server/alarms.ts escalate): jumlah kirim ulang dan waktu terakhir
   `ALTER TABLE alarms ADD COLUMN escalations INTEGER NOT NULL DEFAULT 0;
    ALTER TABLE alarms ADD COLUMN last_escalated INTEGER;`,
+  // Log audit (server/audit.ts): user = username pelaku, NULL bila tidak dikenal; dipangkas 180 hari di housekeeping monitor
+  `CREATE TABLE audit (seq INTEGER PRIMARY KEY AUTOINCREMENT, t INTEGER NOT NULL, user TEXT, action TEXT NOT NULL, target TEXT, detail TEXT);
+   CREATE INDEX audit_t ON audit (t);`,
 ]
 
 // Satu koneksi per proses, juga saat Vite me-restart server (modul config dimuat ulang, globalThis tetap)

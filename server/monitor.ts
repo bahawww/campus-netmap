@@ -6,6 +6,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { ServerPlugin } from './host.ts'
 import { dataDir, db, meta, tx } from './db.ts'
 import { doc } from './doc.ts'
+import { pruneAudit } from './audit.ts'
 import { correlate, escalate, MAX_ESCALATIONS, onStatus } from './alarms.ts'
 import { releaseSuppressed, statusChange } from './maintenance.ts'
 import { fetchLnms, matchDevices, type LnmsAlert, type LnmsDevice, type LnmsPorts } from './librenms.ts'
@@ -207,6 +208,7 @@ export function monitor(): ServerPlugin {
         db.prepare('DELETE FROM rtt_hourly WHERE hour < ?').run(cut)
         db.prepare('DELETE FROM status_events WHERE t < ?').run(cut * 3_600_000)
         db.prepare('DELETE FROM status_events WHERE seq <= (SELECT MAX(seq) FROM status_events) - ?').run(MAX_EVENTS)
+        pruneAudit()
       }
       const timer = setInterval(() => tick().catch((e) => log(String(e))), mode === 'librenms' ? LNMS_INTERVAL : INTERVAL)
       const hk = setInterval(housekeeping, 3_600_000)

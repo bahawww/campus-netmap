@@ -3,6 +3,7 @@ import { isIPv4 } from 'node:net'
 import { promisify } from 'node:util'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { ServerHost, ServerPlugin } from './host.ts'
+import { audit } from './audit.ts'
 import { db } from './db.ts'
 
 // Login + peran. Pengguna dan sesi di SQLite (sesi bertahan saat server restart).
@@ -157,6 +158,7 @@ function adminAction(f: URLSearchParams, me: User): [string, boolean] {
     if (err) return [err, false]
     if (users.byName(username)) return ['Username sudah dipakai', false]
     users.add(username, name, role as Role, pass)
+    audit(me, 'pengguna.tambah', username, role)
     return [`Pengguna ${username} ditambahkan`, true]
   }
   if (!target) return ['Pengguna tidak ada', false]
@@ -166,21 +168,21 @@ function adminAction(f: URLSearchParams, me: User): [string, boolean] {
     const role = f.get('role') as Role
     if (!ROLES.includes(role)) return ['Peran tidak dikenal', false]
     if (lastAdmin && role !== 'admin') return ['Harus ada minimal satu admin aktif', false]
-    users.setRole(id, role); return [`Peran ${target.username} = ${role}`, true]
+    users.setRole(id, role); audit(me, 'pengguna.peran', target.username, `${target.role} → ${role}`); return [`Peran ${target.username} = ${role}`, true]
   }
   if (op === 'pass') {
     const pass = f.get('pass') ?? ''
     if (pass.length < 8) return ['Kata sandi minimal 8 karakter', false]
-    users.setPass(id, pass); return [`Kata sandi ${target.username} diganti`, true]
+    users.setPass(id, pass); audit(me, 'pengguna.sandi', target.username); return [`Kata sandi ${target.username} diganti`, true]
   }
   if (op === 'disable' || op === 'enable') {
     if (op === 'disable' && (id === me.id || lastAdmin)) return ['Tidak bisa menonaktifkan akun ini', false]
-    users.setDisabled(id, op === 'disable'); return [`${target.username} ${op === 'disable' ? 'dinonaktifkan' : 'diaktifkan'}`, true]
+    users.setDisabled(id, op === 'disable'); audit(me, op === 'disable' ? 'pengguna.nonaktif' : 'pengguna.aktif', target.username); return [`${target.username} ${op === 'disable' ? 'dinonaktifkan' : 'diaktifkan'}`, true]
   }
   if (op === 'delete') {
     if (id === me.id) return ['Tidak bisa menghapus akun sendiri', false]
     if (lastAdmin) return ['Harus ada minimal satu admin aktif', false]
-    users.remove(id); return [`Pengguna ${target.username} dihapus`, true]
+    users.remove(id); audit(me, 'pengguna.hapus', target.username); return [`Pengguna ${target.username} dihapus`, true]
   }
   return ['Aksi tidak dikenal', false]
 }
@@ -208,7 +210,7 @@ export function auth(env: { NETMAP_USER?: string; NETMAP_PASS?: string }): Serve
       if (path === '/logout') {
         const sid = sidOf(req), who = userOf(req)
         if (sid) db.prepare('DELETE FROM sessions WHERE sid = ?').run(sha(sid))
-        if (who) revoke(who.id) // socket /collab yang sudah terbuka ikut ditutup
+        if (who) { revoke(who.id); audit(who, 'logout') } // socket /collab yang sudah terbuka ikut ditutup
         return redirect(res, '/login', `${COOKIE}=; Path=/; Max-Age=0`)
       }
       if (path === '/login' && req.method === 'POST') {
@@ -219,11 +221,13 @@ export function auth(env: { NETMAP_USER?: string; NETMAP_PASS?: string }): Serve
           const u = users.byName(name)
           fail(`ip:${ip}`); fail(`u:${name.toLowerCase()}`) // dihitung sebelum await: tebakan paralel tak lolos cek blocked bersamaan
           const good = (await checkPass(f.get('pass') ?? '', u?.hash ?? DUMMY)) && !!u && !u.disabled
-          if (!good) return html(res, 401, loginPage('User atau password salah'))
+          // Hanya username (yang berbentuk username sah, supaya sandi yang salah ketik di kolom user tidak tersimpan), tidak pernah sandi
+          if (!good) { audit(USERNAME.test(name) ? name : '(tidak valid)', 'login.gagal', null, ip); return html(res, 401, loginPage('User atau password salah')) }
           const f2 = fails.get(`ip:${ip}`); if (f2 && --f2.n <= 0) fails.delete(`ip:${ip}`) // berhasil: hitungan IP dikembalikan
           const sid = randomBytes(24).toString('hex'), now = Date.now()
           db.prepare('INSERT INTO sessions (sid, user_id, created, expires) VALUES (?, ?, ?, ?)').run(sha(sid), u.id, now, now + SESSION_MS)
           fails.delete(`u:${name.toLowerCase()}`)
+          audit(u, 'login', null, ip)
           const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : ''
           redirect(res, '/', `${COOKIE}=${sid}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${SESSION_MS / 1000}${secure}`)
          } catch (e) { fail500(res, e) }
@@ -243,6 +247,7 @@ export function auth(env: { NETMAP_USER?: string; NETMAP_PASS?: string }): Serve
             const pass = f.get('pass') ?? ''
             if (pass.length < 8) return html(res, 400, accountPage(user, 'Kata sandi minimal 8 karakter'))
             users.setPass(user.id, pass)
+            audit(user, 'sandi.ganti')
             redirect(res, '/login', `${COOKIE}=; Path=/; Max-Age=0`)
           }).catch((e) => fail500(res, e))
         }
