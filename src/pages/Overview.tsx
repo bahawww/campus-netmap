@@ -14,6 +14,7 @@ import { Card, Dot, Meter, Segmented, StatStrip, type Stat } from '../formwork/u
 import { TONE_TEXT, linkCls, outlineBtn, smallBtn, solidBtn, type Tone } from '../formwork/styles'
 import MapPanel from './MapPanel'
 import { HEALTH } from '../metrics/health'
+import { capacity } from '../ports'
 
 const RANGE_OPTS: { value: Range; label: string }[] = [{ value: '1h', label: '1 jam' }, { value: '24h', label: '24 jam' }, { value: '7d', label: '7 hari' }]
 const RANGE_SUB: Record<Range, string> = { '1h': 'Gbps per 5 menit, 1 jam terakhir', '24h': 'Gbps per 2 jam, 24 jam terakhir', '7d': 'Gbps puncak harian, 7 hari terakhir' }
@@ -138,6 +139,40 @@ function Links({ className }: { className?: string }) {
   )
 }
 
+// Kapasitas port dari data peta (kabel tersambung ke perangkat ber-`ports`), bukan dari metrik
+function Capacity({ className }: { className?: string }) {
+  const data = useDataStore((s) => s.data)
+  const c = useMemo(() => (data ? capacity(data) : null), [data])
+  if (!c) return null
+  return (
+    <Card className={className} title="Kapasitas port" subtitle="Dihitung dari kabel di peta" meta={<span className="tabular-nums">{c.tight.length} switch hampir penuh</span>}>
+      <ul className="flex flex-col">
+        {c.tight.map(({ dev, use }) => (
+          <li key={dev.id} className="border-b border-(--color-border) last:border-b-0">
+            <a href={devicePath(dev.id)} onClick={(e) => onLinkClick(e)} className="flex items-center gap-2.5 py-2.5 hover:bg-(--color-surface)/60">
+              <Dot tone={use.over ? 'error' : 'warning'} />
+              <span className="min-w-0 flex-1 truncate text-body text-(--color-fg)">{dev.name}</span>
+              <span className={cx('text-caption tabular-nums', use.over ? 'text-(--color-error)' : 'text-(--color-muted)')}>{use.over ? `${use.used}/${use.total}, kabel melebihi port` : `sisa ${use.free} dari ${use.total}`}</span>
+            </a>
+          </li>
+        ))}
+        {!c.tight.length && <li className="py-2.5 text-body text-(--color-muted)">Semua switch masih punya lebih dari 2 port bebas.</li>}
+      </ul>
+      {c.buildings.length > 0 && (
+        <div className="flex flex-col gap-1 border-t border-(--color-border) pt-3">
+          <span className="text-caption text-(--color-muted)">Port bebas per gedung</span>
+          <dl className="flex flex-col">
+            {c.buildings.map((b) => <div key={b.id} className="flex items-center justify-between gap-3 py-1 text-body"><dt className="min-w-0 truncate text-(--color-fg)">{b.name}</dt><dd className="tabular-nums text-(--color-muted)">{b.free}/{b.total}</dd></div>)}
+          </dl>
+        </div>
+      )}
+      {c.missing.length > 0 && (
+        <p className="border-t border-(--color-border) pt-3 text-caption text-(--color-muted)">Data port belum diisi: {c.missing.map((p) => p.name).join(', ')}</p>
+      )}
+    </Card>
+  )
+}
+
 const PAGE = 5
 function Devices({ className }: { className?: string }) {
   const devs = useMetrics((s) => s.devices)
@@ -229,6 +264,7 @@ export default function Overview() {
           <Links className="lg:col-span-4" />
           <Devices className="lg:col-span-8" />
           <Events className="lg:col-span-4" />
+          <Capacity className="lg:col-span-4" />
         </div>
       </div>
     </Shell>
