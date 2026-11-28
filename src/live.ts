@@ -66,6 +66,18 @@ export function startLive() {
 export type St = 'up' | 'down' | 'none'
 export const effStatus = (d: Pick<DeviceProps, 'id' | 'status' | 'sim'>, live: Record<string, LiveState>): St => (d.sim ? d.status : live[d.id]?.status ?? 'none')
 
+// Satu definisi hitungan untuk semua halaman (Ringkasan, Pemantauan, Kiosk, peta). "Online x/y": y = yang dipantau
+// (up + down); perangkat tanpa data dihitung terpisah, bukan dianggap offline.
+export interface StatusCount { up: number; down: number; none: number; total: number; monitored: number }
+export function countStatus(devs: Pick<DeviceProps, 'id' | 'status' | 'sim'>[], live: Record<string, LiveState>): StatusCount {
+  const c = { up: 0, down: 0, none: 0 }
+  for (const d of devs) c[effStatus(d, live)]++
+  return { ...c, total: devs.length, monitored: c.up + c.down }
+}
+/** Kesehatan gedung dari hitungan: semua down = 'down', sebagian = 'warning', tanpa data = 'unknown'. */
+export const buildingHealth = (c: StatusCount): 'online' | 'warning' | 'down' | 'unknown' =>
+  !c.monitored ? 'unknown' : c.down && !c.up ? 'down' : c.down ? 'warning' : 'online'
+
 export const fmtAgo = (t: number) => {
   const s = Math.max(0, Math.round((Date.now() - t) / 1000))
   return s < 60 ? `${s} dtk` : s < 3600 ? `${Math.round(s / 60)} mnt` : s < 86400 ? `${Math.round(s / 3600)} jam` : `${Math.round(s / 86400)} hari`

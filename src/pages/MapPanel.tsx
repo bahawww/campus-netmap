@@ -79,7 +79,7 @@ export default function MapPanel({ className }: { className?: string }) {
         {data && <span className="tabular-nums max-sm:hidden">{data.devices.features.length} node, {data.links.length} link</span>}
         <a href={twinHref()} className={iconBtn} aria-label="Buka peta penuh" title="Buka peta penuh" onClick={(e) => { if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); open() }}><MapIcon aria-hidden className="size-4" /></a>
       </>}
-      footer={<><span>Klik node untuk detail, scroll untuk zoom</span>{dummy && <span>Metrik dummy untuk prototipe</span>}</>}
+      footer={<><span>Klik node untuk detail, Ctrl/⌘ + scroll untuk zoom</span>{dummy && <span>Metrik dummy untuk prototipe</span>}</>}
     >
       <div className="relative min-h-[510px] flex-1 overflow-hidden rounded-chip bg-(--color-surface) max-sm:min-h-[360px]" style={{ viewTransitionName: 'netmap-map' }}>
         {!data ? <div className="flex h-full items-center justify-center text-body text-(--color-muted)">Memuat peta</div> : (

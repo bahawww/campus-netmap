@@ -54,11 +54,11 @@ export default function Access() {
             { id: 'u', label: 'Pengguna', value: String(users.length), note: `${users.filter((u) => u.disabled).length} dinonaktifkan` },
             { id: 'adm', label: 'Admin', value: String(users.filter((u) => u.role === 'admin' && !u.disabled).length), note: 'boleh kelola pengguna' },
             { id: 'day', label: 'Aktif 24 jam', value: String(users.filter((u) => u.last && d.at - u.last < 86_400_000).length), note: 'tercatat di log audit' },
-            { id: 'fail', label: 'Login gagal 24 jam', value: String(d.failed), tone: d.failed ? 'negative' : 'positive', note: 'percobaan dengan sandi salah' },
+            { id: 'fail', label: 'Login gagal 24 jam', value: String(d.failed), note: 'percobaan dengan sandi salah' },
           ]} />
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
             <Card className="lg:col-span-8" title="Pengguna" subtitle="Akun login. Kelola di halaman Pengguna (/admin)." meta={<span className="tabular-nums">{users.length} akun</span>}>
-              <div className="overflow-x-auto">
+              <div tabIndex={0} role="region" aria-label="Tabel pengguna" className="overflow-x-auto">
                 <table className="w-full min-w-[520px] border-collapse text-body">
                   <thead><tr className="border-b border-(--color-border)"><th scope="col" className={th}>Nama</th><th scope="col" className={th}>Peran</th><th scope="col" className={th}>Status</th><th scope="col" className={cx(th, 'text-right')}>Terakhir aktif</th></tr></thead>
                   <tbody>
@@ -92,17 +92,19 @@ export default function Access() {
               </Card>
               <Card title="Log audit" meta={`${d.log.length} terbaru`}>
                 {d.log.length ? (
-                  <ol className="flex max-h-[560px] flex-col gap-3.5 overflow-y-auto">
-                    {d.log.map((x) => (
-                      <li key={x.seq} className="flex items-start gap-3">
-                        <time dateTime={new Date(x.t).toISOString()} className="w-20 shrink-0 pt-0.5 font-mono text-caption text-(--color-muted)">{fmt(x.t)}</time>
-                        <span className="min-w-0 break-words text-body text-(--color-fg)">
-                          <span className="font-mono text-caption">{x.user ?? '?'}</span> {ACTION[x.action] ?? x.action}{x.target && <> <span className="text-(--color-muted)">{x.target}</span></>}
-                          {x.detail && <span className="block text-caption text-(--color-muted)">{x.detail}</span>}
-                        </span>
-                      </li>
-                    ))}
-                  </ol>
+                  <div tabIndex={0} role="region" aria-label="Daftar log audit" className="max-h-[560px] overflow-y-auto">
+                    <ol className="flex flex-col gap-3.5">
+                      {d.log.map((x) => (
+                        <li key={x.seq} className="flex items-start gap-3">
+                          <time dateTime={new Date(x.t).toISOString()} className="w-20 shrink-0 pt-0.5 font-mono text-caption text-(--color-muted)">{fmt(x.t)}</time>
+                          <span className="min-w-0 break-words text-body text-(--color-fg)">
+                            <span className="font-mono text-caption">{x.user ?? '?'}</span> {ACTION[x.action] ?? x.action}{x.target && <> <span className="text-(--color-muted)">{x.target}</span></>}
+                            {x.detail && <span className="block text-caption text-(--color-muted)">{x.detail}</span>}
+                          </span>
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
                 ) : <p className="text-body text-(--color-muted)">Belum ada aktivitas tercatat.</p>}
               </Card>
             </div>

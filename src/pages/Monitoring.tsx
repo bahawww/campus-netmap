@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Download, Search } from 'lucide-react'
 import { useDataStore, type Data } from '../dataStore'
 import { buildGraph, impactOf } from '../analysis'
-import { SOURCE_NAME, effStatus, fmtAgo, librenms as fetchLnms, nms as fetchNms, useLive, useLiveDevices, useLiveFull, type HourPoint, type Lnms, type Nms, type St } from '../live'
+import { SOURCE_NAME, buildingHealth, countStatus, effStatus, fmtAgo, librenms as fetchLnms, nms as fetchNms, useLive, useLiveDevices, useLiveFull, type HourPoint, type Lnms, type Nms, type St } from '../live'
+import { isOpen, useAlarms } from '../alarms'
 import { exportEventsCsv, exportXlsx } from '../report'
 import { toast } from '../components/ui/Toast'
 import { PanelSkeleton } from '../components/ui/Skeleton'
@@ -158,17 +159,18 @@ function Monitoring({ data }: { data: Data }) {
   const where = (d: DeviceProps) => { const b = data.buildings.find((x) => x.id === d.building); return `${b?.name ?? '?'}, ${floorName(b, d.level)}${d.room ? `, ${d.room}` : ''}` }
   const open = (d: DeviceProps) => navigate(`/digital-twin?node=${encodeURIComponent(d.id)}`)
 
+  const openAlarms = useAlarms((s) => s.active.filter(isOpen).length)
   const g = useMemo(() => buildGraph(devFc, links), [devFc, links])
-  const { down, up, none, impact, alarms } = useMemo(() => {
+  const { counts, impact, downDevices } = useMemo(() => {
+    const c = countStatus(devs, live)
     const downList = devs.filter((d) => effStatus(d, live) === 'down')
-    const upList = devs.filter((d) => effStatus(d, live) === 'up')
     const ids = downList.map((d) => d.id)
     const imp = {
       each: new Map(ids.map((id) => [id, impactOf(g, devFc, [id]).affected.length])),
       all: ids.length ? impactOf(g, devFc, ids).affected.filter((x) => !ids.includes(x)).length : 0,
     }
-    const sortedAlarms = [...downList].sort((a, b) => (imp.each.get(b.id) ?? 0) - (imp.each.get(a.id) ?? 0) || (live[a.id]?.since ?? 0) - (live[b.id]?.since ?? 0))
-    return { down: downList, up: upList, none: devs.length - upList.length - downList.length, impact: imp, alarms: sortedAlarms }
+    const sortedDown = [...downList].sort((a, b) => (imp.each.get(b.id) ?? 0) - (imp.each.get(a.id) ?? 0) || (live[a.id]?.since ?? 0) - (live[b.id]?.since ?? 0))
+    return { counts: c, impact: imp, downDevices: sortedDown }
   }, [devs, live, g, devFc])
 
   const hours = stats?.hours ?? []
@@ -183,9 +185,9 @@ function Monitoring({ data }: { data: Data }) {
   const peakRtt = hours.reduce<HourPoint | null>((a, h) => (h.avg !== null && (!a || h.avg > a.avg!) ? h : a), null)
 
   const perBuilding = data.buildings.map((b) => {
-    const ds = devs.filter((d) => d.building === b.id)
-    return { b, n: ds.length, up: ds.filter((d) => stOf(d) === 'up').length, down: ds.filter((d) => stOf(d) === 'down').length }
-  }).filter((r) => r.n).sort((a, b) => b.down - a.down || a.b.name.localeCompare(b.b.name))
+    const c = countStatus(devs.filter((d) => d.building === b.id), live)
+    return { b, c, health: buildingHealth(c) }
+  }).filter((r) => r.c.total).sort((a, b) => b.c.down - a.c.down || a.b.name.localeCompare(b.b.name))
 
   const cls = useMemo(() => classifyTopology(devs.map((d) => ({ id: d.id, name: d.name, tier: TIER[d.type] })), links.map((l) => ({ id: l.id, a: l.a, b: l.b }))), [devs, links])
   const nameOf = (id: string) => devs.find((d) => d.id === id)?.name ?? id
@@ -226,10 +228,10 @@ function Monitoring({ data }: { data: Data }) {
         )}
 
         <section aria-label="Ringkasan" className={cx('grid grid-cols-2 border-y border-dash-border bg-dash-bg', L ? 'lg:grid-cols-5' : 'lg:grid-cols-4')}>
-          <Stat label="Perangkat online" value={`${up.length}/${devs.length - none}`} note={down.length ? `${down.length} perangkat offline` : 'tidak ada yang offline'} noteCls={down.length ? 'text-dash-error' : 'text-dash-success'} spark={<Spark values={availSeries} color="var(--color-dash-success)" />} />
+          <Stat label="Perangkat online" value={`${counts.up}/${counts.monitored}`} note={`${counts.down ? `${counts.down} perangkat offline` : 'tidak ada yang offline'}${counts.none ? `, ${counts.none} tanpa data` : ''}`} noteCls={counts.down ? 'text-dash-error' : 'text-dash-success'} spark={<Spark values={availSeries} color="var(--color-dash-success)" />} />
           <Stat label="Availability 24 jam" value={pct(tot.n ? tot.up / tot.n : null)} note="semua hasil ping" tone={tot.n && tot.up / tot.n < 0.9 ? 'bad' : undefined} spark={<Spark values={availSeries} />} />
           <Stat label="Rata-rata latensi" value={ms(avgRtt)} note={peakRtt ? `puncak ${ms(peakRtt.avg)} pukul ${hhmm(peakRtt.t)}` : 'belum ada data'} spark={<Spark values={hours.map((h) => h.avg)} color="var(--color-dash-chart2)" />} />
-          <Stat label="Alarm aktif" value={String(down.length)} note={down.length ? `${impact.all} perangkat ikut terputus` : 'tidak ada alarm'} tone={down.length ? 'bad' : undefined} spark={<Spark values={downSeries} color="var(--color-dash-error)" />} />
+          <Stat label="Alarm aktif" value={String(openAlarms)} note={openAlarms ? `${counts.down} perangkat down` : 'tidak ada alarm terbuka'} tone={openAlarms ? 'bad' : undefined} spark={<Spark values={downSeries} color="var(--color-dash-error)" />} />
           {L && <Stat label="Alert LibreNMS" value={String(lAlerts.length)} note={`${lAlerts.filter((a) => a.severity === 'critical').length} critical`} tone={lAlerts.some((a) => a.severity === 'critical') ? 'bad' : undefined} />}
         </section>
 
@@ -253,11 +255,11 @@ function Monitoring({ data }: { data: Data }) {
             </div>
           </section>
 
-          <section className={cx(card, 'flex flex-col gap-3')} aria-label="Alarm aktif">
-            <CardHead heading="Alarm aktif" note="Diurutkan menurut dampak" meta={`${alarms.length} aktif`} />
-            {!alarms.length ? <p className="py-6 text-center text-dash-success">Semua perangkat yang dipantau online.</p> : (
+          <section className={cx(card, 'flex flex-col gap-3')} aria-label="Perangkat down">
+            <CardHead heading="Perangkat down" note="Diurutkan menurut dampak" meta={`${downDevices.length} down`} />
+            {!downDevices.length ? <p className="py-6 text-center text-dash-success">Semua perangkat yang dipantau online.</p> : (
               <ul className="m-0 list-none divide-y divide-dash-border p-0">
-                {alarms.slice(0, 5).map((d) => (
+                {downDevices.slice(0, 5).map((d) => (
                   <li key={d.id}>
                     <button type="button" className="flex w-full cursor-pointer items-start justify-between gap-3 py-2.5 text-left hover:bg-dash-surface/60" onClick={() => open(d)} title="Lihat di peta">
                       <span className="flex min-w-0 items-start gap-2.5">
@@ -270,7 +272,7 @@ function Monitoring({ data }: { data: Data }) {
                 ))}
               </ul>
             )}
-            {alarms.length > 0 && <button type="button" className={cx(btnOutline, 'h-9 w-full')} onClick={showDown}>Lihat semua alarm{alarms.length > 5 ? ` (${alarms.length})` : ''}</button>}
+            {downDevices.length > 0 && <button type="button" className={cx(btnOutline, 'h-9 w-full')} onClick={showDown}>Lihat semua perangkat down{downDevices.length > 5 ? ` (${downDevices.length})` : ''}</button>}
           </section>
         </div>
 
@@ -288,7 +290,7 @@ function Monitoring({ data }: { data: Data }) {
                 </label>
               </div>
             </div>
-            <div className="overflow-x-auto">
+            <div tabIndex={0} role="region" aria-label="Tabel perangkat jaringan" className="overflow-x-auto">
               <table className={cx('w-full text-left', L ? 'min-w-[820px]' : 'min-w-[620px]')}>
                 <thead><tr className="border-b border-dash-border text-dash-muted">
                   <th className="py-2.5 pr-3 font-medium">Hostname</th><th className="py-2.5 pr-3 font-medium">IP</th><th className="py-2.5 pr-3 font-medium">Status</th>
@@ -330,8 +332,8 @@ function Monitoring({ data }: { data: Data }) {
                 {perBuilding.map((r) => (
                   <li key={r.b.id}>
                     <button type="button" className="flex w-full cursor-pointer items-center justify-between gap-3 py-2.5 text-left hover:bg-dash-surface/60" onClick={() => navigate(`/digital-twin?b=${encodeURIComponent(r.b.id)}`)} title="Buka di peta">
-                      <span className="flex min-w-0 items-center gap-2.5"><span className={cx('size-2 flex-none', r.down === 0 ? 'bg-dash-success' : r.down === r.n ? 'bg-dash-error' : 'bg-dash-warning')} aria-hidden="true" /><span className="truncate">{r.b.name}</span></span>
-                      <span className="flex-none tabular-nums text-dash-muted">{r.up}/{r.n} online</span>
+                      <span className="flex min-w-0 items-center gap-2.5"><span className={cx('size-2 flex-none', r.health === 'online' ? 'bg-dash-success' : r.health === 'down' ? 'bg-dash-error' : r.health === 'warning' ? 'bg-dash-warning' : 'bg-dash-neutral')} aria-hidden="true" /><span className="truncate">{r.b.name}</span></span>
+                      <span className="flex-none tabular-nums text-dash-muted">{r.c.monitored ? `${r.c.up}/${r.c.monitored} online${r.c.none ? `, ${r.c.none} tanpa data` : ''}` : 'tanpa data'}</span>
                     </button>
                   </li>
                 ))}
@@ -342,18 +344,20 @@ function Monitoring({ data }: { data: Data }) {
             <section className={cx(card, 'flex flex-col gap-3')} aria-label="Kejadian terbaru">
               <CardHead heading="Kejadian terbaru" meta={<>{events.length > 0 && <button type="button" className={btnOutline} onClick={() => exportEventsCsv(events)}>CSV</button>}</>} note="Sesi server ini, maks. 30 kejadian" />
               {!events.length ? <p className="text-dash-subtle">Belum ada perubahan status.</p> : (
-                <ul className="m-0 flex max-h-96 list-none flex-col gap-3.5 overflow-y-auto p-0">
-                  {[...events].reverse().slice(0, 30).map((e, i) => {
-                    const d = devs.find((x) => x.id === e.id)
-                    return (
-                      <li key={`${e.t}-${e.id}-${i}`} className="flex items-start gap-3">
-                        <span className="w-10 flex-none pt-px font-mono text-xs leading-4 text-dash-subtle">{hhmm(e.t)}</span>
-                        <span className={cx('mt-[7px] size-1.5 flex-none rounded-full', e.status === 'up' ? 'bg-dash-success' : 'bg-dash-error')} aria-hidden="true" />
-                        <span className="min-w-0"><span className="block">{e.name} {e.status === 'up' ? 'kembali online' : 'tidak merespons'}</span>{d && <span className="block text-xs leading-4 text-dash-subtle">{bName(d.building)}</span>}</span>
-                      </li>
-                    )
-                  })}
-                </ul>
+                <div tabIndex={0} role="region" aria-label="Daftar kejadian terbaru" className="max-h-96 overflow-y-auto">
+                  <ul className="m-0 flex list-none flex-col gap-3.5 p-0">
+                    {[...events].reverse().slice(0, 30).map((e, i) => {
+                      const d = devs.find((x) => x.id === e.id)
+                      return (
+                        <li key={`${e.t}-${e.id}-${i}`} className="flex items-start gap-3">
+                          <span className="w-10 flex-none pt-px font-mono text-xs leading-4 text-dash-subtle">{hhmm(e.t)}</span>
+                          <span className={cx('mt-[7px] size-1.5 flex-none rounded-full', e.status === 'up' ? 'bg-dash-success' : 'bg-dash-error')} aria-hidden="true" />
+                          <span className="min-w-0"><span className="block">{e.name} {e.status === 'up' ? 'kembali online' : 'tidak merespons'}</span>{d && <span className="block text-xs leading-4 text-dash-subtle">{bName(d.building)}</span>}</span>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </div>
               )}
             </section>
           </div>
@@ -379,29 +383,37 @@ function Monitoring({ data }: { data: Data }) {
               <section className={cx(card, 'flex flex-col gap-3')} aria-label="Alert LibreNMS">
                 <CardHead heading="Alert LibreNMS" meta={<a href={`${L.url}/alerts`} target="_blank" rel="noreferrer" className="font-semibold text-dash-accent hover:underline">semua ↗</a>} note={`${lAlerts.length} aktif`} />
                 {!lAlerts.length && <p className="text-dash-success">Tidak ada alert aktif.</p>}
-                <ul className="m-0 max-h-80 list-none divide-y divide-dash-border overflow-y-auto p-0">
-                  {lAlerts.map((a) => {
-                    const d = a.netmap ? devs.find((x) => x.id === a.netmap) : undefined
-                    return (
-                      <li key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
-                        <span className={cx('rounded-md px-1.5 py-0.5 text-xs leading-4 font-semibold', SEV_CLS[a.severity] ?? SEV_NEUTRAL)}>{a.severity}</span>
-                        <span className="min-w-0 flex-1"><span className="block">{a.name}</span><span className="block text-xs leading-4 text-dash-subtle">{d?.name ?? a.hostname}{d ? '' : ' (tidak ada di peta)'}, {a.timestamp}</span></span>
-                        {d && <button type="button" className="h-6 cursor-pointer rounded-md border border-dash-border px-2 text-xs leading-4 font-semibold hover:bg-dash-surface" onClick={() => open(d)}>Peta</button>}
-                      </li>
-                    )
-                  })}
-                </ul>
+                {lAlerts.length > 0 && (
+                  <div tabIndex={0} role="region" aria-label="Daftar alert LibreNMS" className="max-h-80 overflow-y-auto">
+                    <ul className="m-0 list-none divide-y divide-dash-border p-0">
+                      {lAlerts.map((a) => {
+                        const d = a.netmap ? devs.find((x) => x.id === a.netmap) : undefined
+                        return (
+                          <li key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
+                            <span className={cx('rounded-md px-1.5 py-0.5 text-xs leading-4 font-semibold', SEV_CLS[a.severity] ?? SEV_NEUTRAL)}>{a.severity}</span>
+                            <span className="min-w-0 flex-1"><span className="block">{a.name}</span><span className="block text-xs leading-4 text-dash-subtle">{d?.name ?? a.hostname}{d ? '' : ' (tidak ada di peta)'}, {a.timestamp}</span></span>
+                            {d && <button type="button" className="h-6 cursor-pointer rounded-md border border-dash-border px-2 text-xs leading-4 font-semibold hover:bg-dash-surface" onClick={() => open(d)}>Peta</button>}
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  </div>
+                )}
               </section>
               <section className={cx(card, 'flex flex-col gap-3')} aria-label="Pencocokan LibreNMS">
                 <CardHead heading="Pencocokan LibreNMS" note={`${lMatched} dari ${devs.length} perangkat peta`} />
                 <p className="text-xs leading-4 text-dash-subtle">Dicocokkan lewat kolom "LibreNMS" di editor perangkat, lalu IP, lalu nama (sysName/hostname).</p>
                 {L.unmatchedLnms.length > 0 && <>
                   <h3 className="text-[13px] leading-5 font-semibold">Ada di LibreNMS, belum ada di peta ({L.unmatchedLnms.length})</h3>
-                  <ul className="m-0 max-h-36 list-none divide-y divide-dash-border overflow-y-auto p-0 text-xs leading-4">{L.unmatchedLnms.map((d) => <li key={d.device_id} className="flex gap-2 py-1.5"><span className={cx('mt-1 size-1.5 flex-none rounded-full', d.up ? 'bg-dash-success' : 'bg-dash-error')} aria-hidden="true" /><span>{d.sysName || d.hostname}</span><span className="font-mono text-dash-subtle">{d.ip}</span></li>)}</ul>
+                  <div tabIndex={0} role="region" aria-label="Perangkat LibreNMS belum di peta" className="max-h-36 overflow-y-auto">
+                    <ul className="m-0 list-none divide-y divide-dash-border p-0 text-xs leading-4">{L.unmatchedLnms.map((d) => <li key={d.device_id} className="flex gap-2 py-1.5"><span className={cx('mt-1 size-1.5 flex-none rounded-full', d.up ? 'bg-dash-success' : 'bg-dash-error')} aria-hidden="true" /><span>{d.sysName || d.hostname}</span><span className="font-mono text-dash-subtle">{d.ip}</span></li>)}</ul>
+                  </div>
                 </>}
                 {L.unmatchedNet.length > 0 && <>
                   <h3 className="text-[13px] leading-5 font-semibold">Ada di peta, tidak ditemukan di LibreNMS ({L.unmatchedNet.length})</h3>
-                  <ul className="m-0 max-h-36 list-none divide-y divide-dash-border overflow-y-auto p-0 text-xs leading-4">{L.unmatchedNet.map((id) => { const d = devs.find((x) => x.id === id); return d ? <li key={id} className="flex gap-2 py-1.5"><span>{d.name}</span><span className="font-mono text-dash-subtle">{d.ip || 'tanpa IP'}</span></li> : null })}</ul>
+                  <div tabIndex={0} role="region" aria-label="Perangkat peta tidak ditemukan di LibreNMS" className="max-h-36 overflow-y-auto">
+                    <ul className="m-0 list-none divide-y divide-dash-border p-0 text-xs leading-4">{L.unmatchedNet.map((id) => { const d = devs.find((x) => x.id === id); return d ? <li key={id} className="flex gap-2 py-1.5"><span>{d.name}</span><span className="font-mono text-dash-subtle">{d.ip || 'tanpa IP'}</span></li> : null })}</ul>
+                  </div>
                 </>}
                 {!L.unmatchedLnms.length && !L.unmatchedNet.length && <p className="text-dash-success">Semua perangkat cocok.</p>}
               </section>

@@ -2,7 +2,7 @@ import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useState } f
 import { ChevronDown, ChevronUp, FlaskConical, History, PanelLeftOpen, PencilRuler } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
 import { buildGraph, impactOf, useAnalysis } from '../analysis'
-import { effStatus, useLiveDevices, useReplay } from '../live'
+import { countStatus, useLiveDevices, useReplay } from '../live'
 import { canEdit, follow, useFollow, useMe, usePeerList } from '../collab'
 import DevicePanel from '../components/DevicePanel'
 import ReplayBar from '../components/ReplayBar'
@@ -13,8 +13,6 @@ import { useEditor } from '../editorStore'
 import { useMapStore } from '../store'
 import { rectAround } from '../geo'
 import { btn, cx } from '../ui'
-import { Toaster } from '../components/ui/Toast'
-import { ConfirmHost } from '../components/ui/ConfirmDialog'
 import { ConnectionStatus } from '../components/ui/ConnectionStatus'
 import { ErrorState } from '../components/ui/ErrorState'
 import { PanelSkeleton } from '../components/ui/Skeleton'
@@ -210,7 +208,7 @@ function TwinBody() {
   const followId = useFollow((s) => s.id)
   const role = useMe((s) => s.role)
   const followed = usePeerList().find((p) => p.id === followId)
-  const downCount = useMemo(() => data ? data.devices.features.filter((f) => effStatus(f.properties, live) === 'down').length : 0, [data, live])
+  const downCount = useMemo(() => data ? countStatus(data.devices.features.map((f) => f.properties), live).down : 0, [data, live])
 
   const ready = !!data
   useEffect(() => {
@@ -436,8 +434,6 @@ function TwinBody() {
   return (
     <div className="relative flex h-full max-[700px]:flex-col">
       {mobile ? [mainEl, sideEl] : [sideEl, mainEl]}
-      <ConfirmHost />
-      <Toaster />
     </div>
   )
 }

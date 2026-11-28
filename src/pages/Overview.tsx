@@ -4,9 +4,9 @@ import { useMemo, useState } from 'react'
 import { ChevronRight, Download, Search } from 'lucide-react'
 import { buildGraph, spofRisks } from '../analysis'
 import { useDataStore } from '../dataStore'
-import { useLive } from '../live'
+import { buildingHealth, countStatus, effStatus, useLive, useLiveDevices, type St } from '../live'
 import { useMetrics } from '../metrics/client'
-import type { Range } from '../metrics/types'
+import type { Health, Range } from '../metrics/types'
 import { devicePath, onLinkClick } from '../router'
 import Shell from '../shell/Shell'
 import { cx } from '../ui'
@@ -22,7 +22,8 @@ const RANGE_SUB: Record<Range, string> = { '1h': 'Gbps per 5 menit, 1 jam terakh
 const sign = (v: number, unit = '') => `${v > 0 ? '+' : ''}${v}${unit}`
 const ago = (t: number) => { const m = Math.max(0, Math.round((Date.now() - t) / 60_000)); return m < 1 ? 'baru saja' : m < 60 ? `${m} mnt lalu` : `${Math.round(m / 60)} jam lalu` }
 const clock = (t: number) => new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false }).format(t)
-const ms = (v: number | null) => (v === null ? 'timeout' : `${v} ms`)
+const ms = (v: number | null | undefined) => (v === null ? 'timeout' : v === undefined ? '–' : `${v} ms`)
+const ST_HEALTH: Record<St, Health> = { up: 'online', down: 'down', none: 'unknown' }
 
 export function RangeControl() {
   const range = useMetrics((s) => s.range), setRange = useMetrics((s) => s.setRange)
@@ -40,15 +41,30 @@ function ExportButton() {
   return <button type="button" className={solidBtn} disabled={busy} onClick={() => void run()}><Download aria-hidden className="size-4" />{busy ? 'Menyiapkan' : 'Ekspor laporan'}</button>
 }
 
+// Hitungan perangkat dari status live (sama dengan Pemantauan, Kiosk, peta), bukan dari /api/metrics
+function useCounts() {
+  const data = useDataStore((st) => st.data), live = useLiveDevices()
+  return useMemo(() => {
+    const devs = data?.devices.features.map((f) => f.properties) ?? []
+    return data ? { all: countStatus(devs, live), buildings: data.buildings.map((b) => ({ id: b.id, name: b.name, c: countStatus(devs.filter((d) => d.building === b.id), live) })) } : null
+  }, [data, live])
+}
+
 function Kpis() {
   const s = useMetrics((st) => st.summary)
-  if (!s) return <div className="h-[118px] animate-pulse border-y border-(--color-border)" aria-busy="true" aria-label="Memuat KPI" />
-  const onlineDelta = Math.round(s.onlineSpark[s.onlineSpark.length - 1] - s.onlineSpark[0])
+  const c = useCounts()?.all
+  if (!c) return <div className="h-[118px] animate-pulse border-y border-(--color-border)" aria-busy="true" aria-label="Memuat KPI" />
   const items: Stat[] = [
-    { id: 'online', label: 'Perangkat online', value: `${s.online}/${s.total}`, delta: sign(onlineDelta), tone: onlineDelta >= 0 ? 'positive' : 'negative', note: `${s.offline} perangkat offline`, spark: s.onlineSpark },
-    { id: 'lat', label: 'Rata-rata latensi', value: `${s.latencyMs} ms`, delta: sign(s.latencyDelta, ' ms'), tone: s.latencyDelta <= 0 ? 'positive' : 'negative', note: `target di bawah ${s.latencyTarget} ms`, spark: s.latencySpark },
-    { id: 'tp', label: 'Throughput puncak', value: `${s.peakGbps.toFixed(2)} Gbps`, delta: sign(s.peakDeltaPct, '%'), tone: 'neutral', note: `pukul ${s.peakAt} di core`, spark: s.throughputSpark },
-    { id: 'an', label: 'Anomali AI', value: String(s.anomalies), delta: sign(s.anomalyDelta), tone: s.anomalyDelta > 0 ? 'negative' : 'positive', note: `${s.critical} kritis, ${s.warnings} peringatan`, spark: s.anomalySpark },
+    { id: 'online', label: 'Perangkat online', value: `${c.up}/${c.monitored}`, note: `${c.down} perangkat offline${c.none ? `, ${c.none} tanpa data` : ''}` },
+    s
+      ? { id: 'lat', label: 'Rata-rata latensi', value: `${s.latencyMs} ms`, delta: sign(s.latencyDelta, ' ms'), tone: s.latencyDelta <= 0 ? 'positive' : 'negative', note: `target di bawah ${s.latencyTarget} ms`, spark: s.latencySpark }
+      : { id: 'lat', label: 'Rata-rata latensi', value: '–' },
+    s
+      ? { id: 'tp', label: 'Throughput puncak', value: `${s.peakGbps.toFixed(2)} Gbps`, delta: sign(s.peakDeltaPct, '%'), tone: 'neutral', note: `pukul ${s.peakAt} di core`, spark: s.throughputSpark }
+      : { id: 'tp', label: 'Throughput puncak', value: '–' },
+    s
+      ? { id: 'an', label: 'Anomali AI', value: String(s.anomalies), delta: sign(s.anomalyDelta), tone: s.anomalyDelta > 0 ? 'negative' : 'positive', note: `${s.critical} kritis, ${s.warnings} peringatan`, spark: s.anomalySpark }
+      : { id: 'an', label: 'Anomali AI', value: '–' },
   ]
   return <StatStrip label="Ringkasan jaringan" items={items} />
 }
@@ -84,7 +100,7 @@ function Anomalies() {
 }
 
 function Buildings() {
-  const b = useMetrics((s) => s.summary?.buildings)
+  const b = useCounts()?.buildings.map((x) => ({ ...x, health: buildingHealth(x.c) }))
   return (
     <Card title="Status per gedung" meta={b && <span className="tabular-nums">{b.length} gedung</span>}>
       <ul className="flex flex-col">
@@ -92,7 +108,7 @@ function Buildings() {
           <li key={x.id} className="flex items-center gap-2.5 border-b border-(--color-border) py-2.5 last:border-b-0">
             <Dot tone={HEALTH[x.health].tone} square />
             <span className="min-w-0 flex-1 truncate text-body text-(--color-fg)">{x.name}</span>
-            <span className="text-caption text-(--color-muted) tabular-nums">{x.total ? `${x.online}/${x.total} online` : 'tanpa perangkat'}</span>
+            <span className="text-caption text-(--color-muted) tabular-nums">{!x.c.total ? 'tanpa perangkat' : x.c.monitored ? `${x.c.up}/${x.c.monitored} online` : 'tanpa data'}</span>
           </li>
         ))}
       </ul>
@@ -176,12 +192,17 @@ function Capacity({ className }: { className?: string }) {
 
 const PAGE = 5
 function Devices({ className }: { className?: string }) {
-  const devs = useMetrics((s) => s.devices)
+  const data = useDataStore((s) => s.data), live = useLiveDevices(), metrics = useMetrics((s) => s.devices)
   const [q, setQ] = useState(''), [page, setPage] = useState(0)
+  const byId = useMemo(() => new Map((metrics ?? []).map((m) => [m.id, m])), [metrics])
+  const all = useMemo(() => (data?.devices.features ?? []).map((f) => {
+    const p = f.properties, st = effStatus(p, live), m = byId.get(p.id)
+    return { id: p.id, name: p.name, ip: p.ip, st, health: ST_HEALTH[st], latencyMs: st === 'down' ? null : (m?.latencyMs ?? undefined), lossPct: m?.lossPct ?? null }
+  }), [data, live, byId])
   const rows = useMemo(() => {
     const k = q.trim().toLowerCase()
-    return (devs ?? []).filter((d) => !k || d.name.toLowerCase().includes(k) || d.ip.includes(k) || d.id.toLowerCase().includes(k))
-  }, [devs, q])
+    return all.filter((d) => !k || d.name.toLowerCase().includes(k) || d.ip.includes(k) || d.id.toLowerCase().includes(k))
+  }, [all, q])
   const pages = Math.max(1, Math.ceil(rows.length / PAGE)), p = Math.min(page, pages - 1)
   const shown = rows.slice(p * PAGE, p * PAGE + PAGE)
   const th = 'py-2 text-left text-caption font-body text-(--color-muted)'
@@ -206,8 +227,8 @@ function Devices({ className }: { className?: string }) {
               <td className="py-2.5 pr-3 text-(--color-fg)">{d.name}</td>
               <td className="py-2.5 pr-3 font-mono text-caption text-(--color-muted)">{d.ip || 'tanpa IP'}</td>
               <td className="py-2.5 pr-3"><span className="inline-flex items-center gap-2 text-(--color-fg)"><Dot tone={HEALTH[d.health].tone} />{HEALTH[d.health].label}</span></td>
-              <td className={cx('py-2.5 pr-3 text-right tabular-nums', d.latencyMs === null ? 'text-(--color-error)' : 'text-(--color-fg)')}>{ms(d.latencyMs)}</td>
-              <td className="py-2.5 pr-3 text-right tabular-nums text-(--color-fg)">{d.lossPct === null ? '-' : `${d.lossPct.toFixed(2)}%`}</td>
+              <td className={cx('py-2.5 pr-3 text-right tabular-nums', d.st === 'down' ? 'text-(--color-error)' : 'text-(--color-fg)')}>{ms(d.latencyMs)}</td>
+              <td className="py-2.5 pr-3 text-right tabular-nums text-(--color-fg)">{d.lossPct === null ? '–' : `${d.lossPct.toFixed(2)}%`}</td>
               <td className="py-2.5 text-right"><a href={devicePath(d.id)} onClick={(e) => onLinkClick(e)} className={smallBtn} aria-label={`Detail ${d.name}`}>Detail</a></td>
             </tr>
           ))}
@@ -219,7 +240,7 @@ function Devices({ className }: { className?: string }) {
             <a href={devicePath(d.id)} onClick={(e) => onLinkClick(e)} className="flex min-h-11 items-center gap-3 py-2.5">
               <Dot tone={HEALTH[d.health].tone} />
               <span className="flex min-w-0 flex-1 flex-col"><span className="truncate text-body text-(--color-fg)">{d.name}</span><span className="font-mono text-caption text-(--color-muted)">{d.ip || 'tanpa IP'}</span></span>
-              <span className={cx('text-body tabular-nums', d.latencyMs === null ? 'text-(--color-error)' : 'text-(--color-fg)')}>{ms(d.latencyMs)}</span>
+              <span className={cx('text-body tabular-nums', d.st === 'down' ? 'text-(--color-error)' : 'text-(--color-fg)')}>{ms(d.latencyMs)}</span>
               <ChevronRight aria-hidden className="size-4 text-(--color-muted)" />
             </a>
           </li>
