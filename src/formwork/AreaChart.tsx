@@ -1,85 +1,412 @@
-// Grafik garis/area, diadaptasi dari formwork-ui charts/AreaTrendSvg.tsx: sumbu Y mulai dari 0 (lie factor 1),
-// garis rambut 1px, seri dibedakan warna + pola garis, label langsung di ujung kanan, titik bisa diperiksa dengan keyboard.
-import { useEffect, useId, useRef, useState } from 'react'
+// Grafik garis/area bersama: sumbu Y mulai dari 0 (lie factor 1), mendukung celah null,
+// 5 seri dengan warna token + pola garis wajib untuk seri >= 2, tanpa gradien area,
+// serta inspeksi keyboard, sentuh, dan pembaca layar.
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { cx } from '../components/ui/cx'
 
-export interface Series { name: string; values: readonly number[]; label?: string; tone?: 'accent' | 'chart-2' | 'neutral' | 'error' }
-const STROKE = { accent: 'var(--color-chart-1)', 'chart-2': 'var(--color-chart-2)', neutral: 'var(--color-neutral)', error: 'var(--color-error)' }
-const DASH = [undefined, '4 3', '2 3']
+export type SeriesTone = 'accent' | 'chart-1' | 'chart-2' | 'chart-3' | 'chart-4' | 'chart-5' | 'neutral' | 'error'
+
+export interface Series {
+  name: string
+  values: readonly (number | null)[]
+  label?: string
+  tone?: SeriesTone
+}
+
+const TONE_VAR: Record<SeriesTone, string> = {
+  accent: 'var(--color-chart-1)',
+  'chart-1': 'var(--color-chart-1)',
+  'chart-2': 'var(--color-chart-2)',
+  'chart-3': 'var(--color-chart-3)',
+  'chart-4': 'var(--color-chart-4)',
+  'chart-5': 'var(--color-chart-5)',
+  neutral: 'var(--color-neutral)',
+  error: 'var(--color-error)',
+}
+
+const SERIES_VAR = [
+  'var(--color-chart-1)',
+  'var(--color-chart-2)',
+  'var(--color-chart-3)',
+  'var(--color-chart-4)',
+  'var(--color-chart-5)',
+] as const
+
+// Pola garis wajib untuk seri >= 2 agar tetap terbaca pada deuteranopia (PLAN.md §3.3)
+const EXTRA_DASH = ['4 2', '1 2', '6 2 2 2', '2 4'] as const
 
 const niceMax = (v: number) => {
   if (v <= 0) return 1
-  const p = 10 ** Math.floor(Math.log10(v)), n = v / p
+  const p = 10 ** Math.floor(Math.log10(v))
+  const n = v / p
   return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 3 ? 3 : n <= 5 ? 5 : 10) * p
 }
 
-export function AreaChart({ title, labels, series, height = 200, unit = '', marker, fmt = (v) => String(Math.round(v * 10) / 10) }: {
-  title: string; labels: readonly string[]; series: readonly Series[]; height?: number; unit?: string
-  marker?: { index: number; label: string } // garis vertikal (mis. "Terdeteksi 12:39")
+const seriesColor = (tone: SeriesTone | undefined, index: number) =>
+  tone ? TONE_VAR[tone] : SERIES_VAR[index % SERIES_VAR.length]
+
+const seriesDash = (index: number) =>
+  index === 0 ? undefined : EXTRA_DASH[(index - 1) % EXTRA_DASH.length]
+
+function splitSegments(values: readonly (number | null)[]): Array<Array<{ i: number; v: number }>> {
+  const segs: Array<Array<{ i: number; v: number }>> = []
+  let cur: Array<{ i: number; v: number }> = []
+  for (let i = 0; i < values.length; i++) {
+    const v = values[i]
+    if (v === null || Number.isNaN(v)) {
+      if (cur.length) {
+        segs.push(cur)
+        cur = []
+      }
+    } else {
+      cur.push({ i, v })
+    }
+  }
+  if (cur.length) segs.push(cur)
+  return segs
+}
+
+function lastNonNullIndex(values: readonly (number | null)[]): number {
+  for (let i = values.length - 1; i >= 0; i--) {
+    if (values[i] !== null && !Number.isNaN(values[i])) return i
+  }
+  return -1
+}
+
+export function AreaChart({
+  title,
+  labels,
+  series,
+  height = 200,
+  unit = '',
+  domain,
+  marker,
+  emptyText = 'Belum ada data.',
+  fmt = (v) => String(Math.round(v * 10) / 10),
+}: {
+  title: string
+  labels: readonly string[]
+  series: readonly Series[]
+  height?: number
+  unit?: string
+  domain?: readonly [number, number]
+  marker?: { index: number; label: string }
+  emptyText?: string
   fmt?: (v: number) => string
 }) {
   const tid = useId()
   const [hover, setHover] = useState<number | null>(null)
-  // viewBox selebar kontainer: teks sumbu tetap 11px di ponsel maupun desktop (tidak ikut diskalakan)
-  const ref = useRef<SVGSVGElement>(null)
+  const [focused, setFocused] = useState<number | null>(null)
+  const pointRefs = useRef<(SVGGElement | null)[]>([])
+  const svgRef = useRef<SVGSVGElement>(null)
   const [width, setWidth] = useState(680)
+
   useEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const ro = new ResizeObserver(([e]) => setWidth(Math.max(280, Math.round(e.contentRect.width))))
+    const el = svgRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(([entry]) => {
+      if (entry) setWidth(Math.max(280, Math.round(entry.contentRect.width)))
+    })
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
-  const padL = 30, padR = width < 480 ? 84 : 104, padT = 10, padB = 24
-  const cw = width - padL - padR, ch = height - padT - padB
-  const max = niceMax(Math.max(0, ...series.flatMap((s) => s.values)))
-  const ticks = [0, 1, 2, 3].map((i) => (max * i) / 3)
-  const x = (i: number) => padL + (labels.length <= 1 ? 0 : (i / (labels.length - 1)) * cw)
-  const y = (v: number) => padT + ch - (v / max) * ch
-  const stride = Math.max(1, Math.ceil(labels.length / Math.max(4, Math.floor(cw / 48))))
-  const at = hover ?? labels.length - 1
+
+  const nonNullVals = useMemo(
+    () => series.flatMap((s) => s.values.filter((v): v is number => v !== null && !Number.isNaN(v))),
+    [series],
+  )
+  const hasData = labels.length > 0 && nonNullVals.length > 0
+
+  const [minY, maxY] = useMemo(() => {
+    if (domain) return [domain[0], Math.max(domain[0] + 1e-6, domain[1])] as const
+    const top = nonNullVals.length ? niceMax(Math.max(0, ...nonNullVals)) : 1
+    return [0, top] as const
+  }, [domain, nonNullVals])
+
+  const ticks = useMemo(() => {
+    if (minY === 0 && maxY === 100) return [0, 25, 50, 75, 100]
+    return [0, 1, 2, 3].map((i) => minY + ((maxY - minY) * i) / 3)
+  }, [minY, maxY])
+
+  const compactLabels = width < 520
+
+  const endEntries = useMemo(() => {
+    return series
+      .map((s, si) => {
+        const idx = lastNonNullIndex(s.values)
+        if (idx < 0) return null
+        const v = s.values[idx]!
+        const text = s.label ?? `${s.name} ${fmt(v)}${unit}`
+        return { si, idx, v, text }
+      })
+      .filter((e): e is { si: number; idx: number; v: number; text: string } => e !== null)
+  }, [series, fmt, unit])
+
+  const maxTickChars = Math.max(2, ...ticks.map((t) => fmt(t).length))
+  const padL = Math.max(36, maxTickChars * 7 + 12)
+  const maxEndChars = endEntries.length ? Math.max(...endEntries.map((e) => e.text.length)) : 0
+  const padR = compactLabels ? 12 : Math.min(144, Math.max(84, maxEndChars * 6.5 + 18))
+  const padT = 12
+  const padB = 24
+  const cw = Math.max(80, width - padL - padR)
+  const ch = Math.max(60, height - padT - padB)
+
+  const x = (i: number) => padL + (labels.length <= 1 ? cw / 2 : (i / (labels.length - 1)) * cw)
+  const y = (v: number) => {
+    const ratio = (v - minY) / Math.max(1e-6, maxY - minY)
+    return padT + ch - Math.max(0, Math.min(1, ratio)) * ch
+  }
+  const stride = Math.max(1, Math.ceil(labels.length / Math.max(4, Math.floor(cw / 52))))
+
+  // Hindari tabrakan label ujung kanan untuk seluruh N seri (PLAN.md §3.3 / §5)
+  const endYMap = useMemo(() => {
+    const spanY = Math.max(1e-6, maxY - minY)
+    const sorted = [...endEntries]
+      .map((e) => {
+        const ratio = (e.v - minY) / spanY
+        const rawY = padT + ch - Math.max(0, Math.min(1, ratio)) * ch + 4
+        return { si: e.si, rawY }
+      })
+      .sort((a, b) => a.rawY - b.rawY)
+    const out = new Map<number, number>()
+    let prev = padT + 6
+    for (const item of sorted) {
+      const placed = Math.max(prev, Math.min(padT + ch, item.rawY))
+      out.set(item.si, placed)
+      prev = placed + 14
+    }
+    return out
+  }, [endEntries, ch, minY, maxY])
+
+  const activeIndex = focused ?? hover
+  const fallbackIndex = Math.max(0, labels.length - 1)
+  const summaryAt = activeIndex ?? fallbackIndex
+
+  const formatReadout = (idx: number) => {
+    if (!labels.length) return emptyText
+    const parts = series.map((s) => {
+      const v = s.values[idx]
+      return v === null || v === undefined || Number.isNaN(v) ? `${s.name} tanpa data` : `${s.name} ${fmt(v)}${unit}`
+    })
+    return `${labels[idx]}: ${parts.join(', ')}`
+  }
+
+  const onSvgPointerMove = (e: PointerEvent<SVGSVGElement>) => {
+    if (!labels.length) return
+    const rect = e.currentTarget.getBoundingClientRect()
+    if (!rect.width) return
+    const svgX = ((e.clientX - rect.left) / rect.width) * width
+    if (svgX < padL || svgX > padL + cw) {
+      setHover(null)
+      return
+    }
+    const idx = labels.length <= 1 ? 0 : Math.round(((svgX - padL) / cw) * (labels.length - 1))
+    setHover(Math.max(0, Math.min(labels.length - 1, idx)))
+  }
+
+  const onPointKeyDown = (e: KeyboardEvent<SVGGElement>, i: number) => {
+    let next = -1
+    if (e.key === 'ArrowRight') next = Math.min(labels.length - 1, i + 1)
+    else if (e.key === 'ArrowLeft') next = Math.max(0, i - 1)
+    else if (e.key === 'Home') next = 0
+    else if (e.key === 'End') next = labels.length - 1
+    if (next < 0) return
+    e.preventDefault()
+    setFocused(next)
+    pointRefs.current[next]?.focus()
+  }
+
+  const slotW = labels.length <= 1 ? cw : cw / (labels.length - 1)
+  const markerInBounds = marker && marker.index >= 0 && marker.index < labels.length
+  const markerLeftSide = markerInBounds ? x(marker.index) < padL + 96 : false
 
   return (
-    <figure className="m-0">
-    {/* role="group" (bukan "img"): di dalamnya ada titik interaktif role="button" untuk inspeksi keyboard */}
-    <svg ref={ref} viewBox={`0 0 ${width} ${height}`} width="100%" height={height} role="group" aria-labelledby={tid} className="block overflow-visible text-micro">
-      <title id={tid}>{`${title}: ${series.map((s) => `${s.name} ${fmt(s.values[at] ?? 0)}${unit} pada ${labels[at]}`).join(', ')}`}</title>
-      {ticks.map((t, i) => (
-        <g key={i}>
-          <line x1={padL} x2={width - padR} y1={y(t)} y2={y(t)} stroke="var(--color-border)" strokeWidth="1" />
-          <text x={padL - 8} y={y(t) + 4} textAnchor="end" fill="var(--color-subtle)" className="tabular-nums">{fmt(t)}</text>
-        </g>
-      ))}
-      {marker && (
-        <g>
-          <line x1={x(marker.index)} x2={x(marker.index)} y1={padT} y2={padT + ch} stroke="var(--color-error)" strokeDasharray="2 2" strokeWidth="1" />
-          <text x={x(marker.index) - 4} y={padT + 8} textAnchor="end" fill="var(--color-error)">{marker.label}</text>
-        </g>
-      )}
-      {series.map((s, si) => {
-        const color = STROKE[s.tone ?? (si === 0 ? 'accent' : 'chart-2')]
-        const pts = s.values.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`)
-        const last = s.values.length - 1
-        return (
-          <g key={s.name}>
-            {si === 0 && pts.length > 1 && <path d={`M ${x(0)},${y(0)} L ${pts.join(' L ')} L ${x(last)},${y(0)} Z`} fill="var(--color-chart-1)" fillOpacity={0.08} />}
-            <polyline fill="none" stroke={color} strokeWidth="1.5" strokeDasharray={DASH[si % DASH.length]} strokeLinejoin="round" strokeLinecap="round" points={pts.join(' ')} />
-            <circle cx={x(last)} cy={y(s.values[last] ?? 0)} r="3" fill="var(--color-bg)" stroke={color} strokeWidth="1.2" />
-            <text x={x(last) + 8} y={y(s.values[last] ?? 0) + 4 + (si && Math.abs(y(s.values[last] ?? 0) - y(series[0].values[last] ?? 0)) < 14 ? 14 : 0)} fill="var(--color-fg)" className="tabular-nums">{s.label ?? `${s.name} ${fmt(s.values[last] ?? 0)}${unit}`}</text>
-            {hover !== null && <circle cx={x(hover)} cy={y(s.values[hover] ?? 0)} r="3" fill={color} />}
-          </g>
-        )
-      })}
-      {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={padT} y2={padT + ch} stroke="var(--color-border-strong)" strokeDasharray="3 3" />}
-      {labels.map((l, i) => (
-        <g key={i} tabIndex={0} role="button" aria-label={`Periksa ${l}`} className="cursor-crosshair outline-none"
-          onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} onFocus={() => setHover(i)} onBlur={() => setHover(null)}>
-          <rect x={x(i) - cw / Math.max(1, labels.length - 1) / 2} y={padT} width={cw / Math.max(1, labels.length - 1)} height={ch + padB} fill="transparent" />
-          {(i % stride === 0 || i === labels.length - 1) && <text x={x(i)} y={height - 6} textAnchor="middle" fill={i === hover ? 'var(--color-fg)' : 'var(--color-muted)'} className="tabular-nums">{l}</text>}
-        </g>
-      ))}
-    </svg>
-    {/* Nilai titik yang diperiksa (hover/fokus), di luar grafik supaya tidak menimpa label */}
-    <figcaption aria-live="polite" className="h-4 text-caption text-(--color-muted) tabular-nums">{hover !== null && `${labels[hover]}: ${series.map((s) => `${s.name} ${fmt(s.values[hover] ?? 0)}${unit}`).join(', ')}`}</figcaption>
+    <figure className="m-0 flex flex-col gap-1.5">
+      <div className="relative">
+        <svg
+          ref={svgRef}
+          viewBox={`0 0 ${width} ${height}`}
+          width="100%"
+          height={height}
+          role="group"
+          aria-labelledby={tid}
+          className="block touch-pan-y overflow-visible text-micro select-none"
+          onPointerMove={onSvgPointerMove}
+          onPointerLeave={() => setHover(null)}
+        >
+          <title id={tid}>{`${title}. ${formatReadout(summaryAt)}`}</title>
+
+          {ticks.map((t, i) => (
+            <g key={i}>
+              <line x1={padL} x2={width - padR} y1={y(t)} y2={y(t)} stroke="var(--color-border)" strokeWidth="1" />
+              <text x={padL - 8} y={y(t) + 4} textAnchor="end" fill="var(--color-subtle)" className="tabular-nums">
+                {fmt(t)}
+              </text>
+            </g>
+          ))}
+
+          {markerInBounds && marker && (
+            <g>
+              <line
+                x1={x(marker.index)}
+                x2={x(marker.index)}
+                y1={padT}
+                y2={padT + ch}
+                stroke="var(--color-error)"
+                strokeDasharray="2 2"
+                strokeWidth="1"
+              />
+              <text
+                x={markerLeftSide ? x(marker.index) + 4 : x(marker.index) - 4}
+                y={padT + 9}
+                textAnchor={markerLeftSide ? 'start' : 'end'}
+                fill="var(--color-error)"
+              >
+                {marker.label}
+              </text>
+            </g>
+          )}
+
+          {series.map((s, si) => {
+            const color = seriesColor(s.tone, si)
+            const dash = seriesDash(si)
+            const segs = splitSegments(s.values)
+            const lastIdx = lastNonNullIndex(s.values)
+            const endText = s.label ?? (lastIdx >= 0 ? `${s.name} ${fmt(s.values[lastIdx]!)}${unit}` : '')
+            const endY = endYMap.get(si)
+            const inspectVal = activeIndex !== null ? s.values[activeIndex] : null
+
+            return (
+              <g key={s.name}>
+                {segs.map((seg, k) => {
+                  const pts = seg.map((p) => `${x(p.i).toFixed(1)},${y(p.v).toFixed(1)}`)
+                  if (seg.length === 1) {
+                    return <circle key={k} cx={x(seg[0].i)} cy={y(seg[0].v)} r="2.2" fill={color} />
+                  }
+                  const baseLineY = y(minY)
+                  return (
+                    <g key={k}>
+                      {si === 0 && (
+                        <path
+                          d={`M ${x(seg[0].i).toFixed(1)},${baseLineY.toFixed(1)} L ${pts.join(' L ')} L ${x(seg[seg.length - 1].i).toFixed(1)},${baseLineY.toFixed(1)} Z`}
+                          fill={color}
+                          fillOpacity={0.08}
+                        />
+                      )}
+                      <polyline
+                        fill="none"
+                        stroke={color}
+                        strokeWidth={si === 0 ? 1.75 : 1.5}
+                        strokeDasharray={dash}
+                        strokeLinejoin="round"
+                        strokeLinecap="round"
+                        points={pts.join(' ')}
+                      />
+                    </g>
+                  )
+                })}
+
+                {lastIdx >= 0 && (
+                  <>
+                    <circle
+                      cx={x(lastIdx)}
+                      cy={y(s.values[lastIdx]!)}
+                      r="3"
+                      fill="var(--color-bg)"
+                      stroke={color}
+                      strokeWidth="1.5"
+                    />
+                    {!compactLabels && endY !== undefined && endText && (
+                      <text x={x(lastIdx) + 8} y={endY} fill="var(--color-fg)" className="tabular-nums">
+                        {endText}
+                      </text>
+                    )}
+                  </>
+                )}
+
+                {activeIndex !== null && inspectVal !== null && inspectVal !== undefined && !Number.isNaN(inspectVal) && (
+                  <g>
+                    {focused === activeIndex && (
+                      <circle
+                        cx={x(activeIndex)}
+                        cy={y(inspectVal)}
+                        r="5.5"
+                        fill="none"
+                        stroke="var(--color-accent)"
+                        strokeWidth="1.5"
+                      />
+                    )}
+                    <circle cx={x(activeIndex)} cy={y(inspectVal)} r="3.2" fill={color} />
+                  </g>
+                )}
+              </g>
+            )
+          })}
+
+          {activeIndex !== null && (
+            <line
+              x1={x(activeIndex)}
+              x2={x(activeIndex)}
+              y1={padT}
+              y2={padT + ch}
+              stroke="var(--color-border-strong)"
+              strokeDasharray="3 3"
+            />
+          )}
+
+          {labels.map((l, i) => (
+            <g
+              key={i}
+              ref={(el) => { pointRefs.current[i] = el }}
+              tabIndex={i === (focused ?? 0) ? 0 : -1}
+              role="button"
+              aria-label={`Periksa ${formatReadout(i)}`}
+              className="cursor-crosshair focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
+              onMouseEnter={() => setHover(i)}
+              onMouseLeave={() => setHover(null)}
+              onFocus={() => setFocused(i)}
+              onBlur={() => setFocused(null)}
+              onKeyDown={(e) => onPointKeyDown(e, i)}
+            >
+              <rect
+                x={Math.max(padL, x(i) - slotW / 2)}
+                y={padT}
+                width={slotW}
+                height={ch + padB}
+                fill="transparent"
+              />
+              {(i % stride === 0 || i === labels.length - 1) && (
+                <text
+                  x={x(i)}
+                  y={height - 6}
+                  textAnchor="middle"
+                  fill={i === activeIndex ? 'var(--color-fg)' : 'var(--color-muted)'}
+                  className="tabular-nums"
+                >
+                  {l}
+                </text>
+              )}
+            </g>
+          ))}
+        </svg>
+
+        {!hasData && (
+          <p className="pointer-events-none absolute inset-0 flex items-center justify-center text-caption text-(--color-subtle)">
+            {emptyText}
+          </p>
+        )}
+      </div>
+
+      <figcaption
+        aria-live="polite"
+        className={cx('min-h-4 text-caption text-(--color-muted) tabular-nums', activeIndex === null && !compactLabels && 'sr-only')}
+      >
+        {activeIndex !== null
+          ? formatReadout(activeIndex)
+          : hasData
+            ? formatReadout(fallbackIndex)
+            : emptyText}
+      </figcaption>
     </figure>
   )
 }
