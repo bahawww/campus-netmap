@@ -16,6 +16,7 @@ const Anomalies = lazy(() => import('./pages/Anomalies'))
 const Access = lazy(() => import('./pages/Access'))
 const Monitoring = lazy(() => import('./pages/Monitoring'))
 const Alarms = lazy(() => import('./pages/Alarms'))
+const Laporan = lazy(() => import('./pages/Laporan'))
 const Kiosk = lazy(() => import('./pages/Kiosk'))
 
 export default function App() {
@@ -39,6 +40,7 @@ export default function App() {
         : path === '/akses' ? <Access />
         : path === '/pemantauan' ? <Monitoring />
         : path === '/alarm' ? <Alarms />
+        : path === '/laporan' ? <Laporan />
         : path === '/dinding' ? <Kiosk />
         : (
           <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Tidak ditemukan' }]}>

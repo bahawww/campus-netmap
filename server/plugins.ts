@@ -5,9 +5,10 @@ import { backup } from './backup.ts'
 import { collab } from './collab.ts'
 import { monitor } from './monitor.ts'
 import { plans } from './plans.ts'
+import { sla } from './sla.ts'
 import { versions } from './versions.ts'
 import { metrics } from './metrics/index.ts'
 
 // Plugin server, urutan penting: auth lebih dulu (gerbang + pengguna di req), collab sebelum yang lain (memuat dokumen dari SQLite).
 // Dipakai oleh vite.config.ts (dev) dan server/index.ts (produksi, tanpa Vite).
-export const serverPlugins = (env: { NETMAP_USER?: string; NETMAP_PASS?: string }): ServerPlugin[] => [auth(env), collab(), monitor(), alarms(), metrics(), versions(), plans(), backup()]
+export const serverPlugins = (env: { NETMAP_USER?: string; NETMAP_PASS?: string }): ServerPlugin[] => [auth(env), collab(), monitor(), alarms(), sla(), metrics(), versions(), plans(), backup()]
