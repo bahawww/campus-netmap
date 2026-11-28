@@ -1,9 +1,10 @@
 // DashboardShell NetTwin: rail kiri 224px (bisa diciutkan ke 60px) + header glass-bar dengan breadcrumb.
 // Diadaptasi dari formwork-ui patterns/dashboard/DashboardShell.tsx; di bawah lg rail menjadi drawer.
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Activity, ChevronRight, Gauge, LayoutGrid, LogOut, Map as MapIcon, Menu, PanelLeft, Server, UserCog, Users, X } from 'lucide-react'
+import { Activity, ChevronRight, Gauge, LayoutGrid, LogOut, Map as MapIcon, Menu, PanelLeft, Server, TriangleAlert, UserCog, Users, X } from 'lucide-react'
 import ThemeToggle from '../components/ThemeToggle'
 import { me, useMe } from '../collab'
+import { useAlarms } from '../alarms'
 import { useLive } from '../live'
 import { fmtAge, useMetrics, useSyncAge } from '../metrics/client'
 import { onLinkClick, useRoute } from '../router'
@@ -16,6 +17,7 @@ const NAV = [
   { href: '/digital-twin', label: 'Digital twin', icon: MapIcon },
   { href: '/perangkat', label: 'Perangkat', icon: Server },
   { href: '/pemantauan', label: 'Pemantauan', icon: Gauge },
+  { href: '/alarm', label: 'Alarm', icon: TriangleAlert },
   { href: '/anomali', label: 'Anomali AI', icon: Activity },
   { href: '/akses', label: 'Akses', icon: Users },
 ] as const
@@ -28,18 +30,25 @@ const isActive = (path: string, href: string) => (href === '/' ? path === '/' : 
 
 function Nav({ collapsed, onPicked }: { collapsed: boolean; onPicked?: () => void }) {
   const path = useRoute((s) => s.path)
+  const open = useAlarms((s) => s.active.filter((a) => a.state === 'open').length)
   return (
     <nav aria-label="Menu utama" className="flex flex-col gap-1">
       {NAV.map(({ href, label, icon: I }) => {
         const on = isActive(path, href)
+        const n = href === '/alarm' ? open : 0
+        const full = n ? `${label}, ${n} terbuka` : label
         return (
           <a
-            key={href} href={href} aria-current={on ? 'page' : undefined} aria-label={collapsed ? label : undefined} title={collapsed ? label : undefined}
+            key={href} href={href} aria-current={on ? 'page' : undefined} aria-label={collapsed || n ? full : undefined} title={collapsed ? full : undefined}
             onClick={(e) => { onLinkClick(e); onPicked?.() }}
             className={cx('flex min-h-10 items-center gap-2.5 rounded-ctl px-2.5 py-2 text-body transition-colors duration-(--motion-dur-fast)', collapsed && 'justify-center px-0', on ? 'bg-(--color-surface-2) text-(--color-fg)' : 'text-(--color-muted) hover:bg-(--color-surface-2)/60 hover:text-(--color-fg)')}
           >
-            <I aria-hidden className={cx('size-4 shrink-0', on && 'text-(--color-accent)')} />
+            <span className="relative flex shrink-0">
+              <I aria-hidden className={cx('size-4', on && 'text-(--color-accent)')} />
+              {n > 0 && collapsed && <span aria-hidden className="absolute -top-1 -right-1 size-2 rounded-full bg-(--color-error)" />}
+            </span>
             {!collapsed && <span className="truncate">{label}</span>}
+            {n > 0 && !collapsed && <span aria-hidden className="ml-auto rounded-chip bg-(--color-error) px-1.5 text-micro tabular-nums text-white">{n > 99 ? '99+' : n}</span>}
           </a>
         )
       })}

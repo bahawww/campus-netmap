@@ -190,6 +190,31 @@ describe('server mandiri', () => {
     expect((await fetch(`${BASE}/api/nms`)).status).toBe(401)
   })
 
+  it('alarm: probe DOWN membuka, viewer ditolak ack, editor ack dari sesi, UP menutup', async () => {
+    const auth = { authorization: 'Bearer probe-token-0123456789', 'content-type': 'application/json' }
+    const t = await (await fetch(`${BASE}/api/probe/targets`, { headers: auth })).json() as { targets: { id: string }[] }
+    const id = t.targets[1].id
+    const report = (ok: boolean) => fetch(`${BASE}/api/probe/report`, { method: 'POST', headers: auth, body: JSON.stringify({ results: [{ id, ok }] }) })
+    await report(false); await report(false) // probe: DOWN setelah 2 kali gagal
+    type A = { id: number; device: string; state: string; ack_by: string | null; note: string | null }
+    const list = async (q: string) => await (await fetch(`${BASE}/api/alarms?${q}`, { headers: cookieOf(viewer) })).json() as A[]
+    const a = (await list('state=open')).find((x) => x.device === id)!
+    expect(a).toBeDefined()
+    expect((await fetch(`${BASE}/api/alarms?state=x`, { headers: cookieOf(viewer) })).status).toBe(400)
+    expect((await fetch(`${BASE}/api/alarms?limit=0`, { headers: cookieOf(viewer) })).status).toBe(400)
+    const post = (sid: string, path: string, b: unknown) => fetch(`${BASE}/api/alarms/${path}`, { method: 'POST', headers: { ...H, ...cookieOf(sid) }, body: JSON.stringify(b) })
+    expect((await post(viewer, `${a.id}/ack`, {})).status).toBe(403)
+    expect((await post(viewer, `${a.id}/note`, { note: 'x' })).status).toBe(403)
+    expect((await post(editor, '999999/ack', {})).status).toBe(404)
+    expect(await (await post(editor, `${a.id}/ack`, { ack_by: 'palsu' })).json()).toMatchObject({ state: 'ack', ack_by: 'Nama ed' })
+    expect((await post(editor, `${a.id}/ack`, {})).status).toBe(409)
+    expect((await post(editor, `${a.id}/note`, { note: 'x'.repeat(501) })).status).toBe(400)
+    expect(await (await post(editor, `${a.id}/note`, { note: 'kabel uplink dicek' })).json()).toMatchObject({ note: 'kabel uplink dicek' })
+    await report(true)
+    expect((await list('state=resolved')).find((x) => x.id === a.id)).toMatchObject({ state: 'resolved' })
+    expect((await list('state=open,ack')).some((x) => x.device === id)).toBe(false)
+  })
+
   it('login gagal berulang dibatasi', async () => {
     const codes = await Promise.all(Array.from({ length: 11 }, () => fetch(`${BASE}/login`, { method: 'POST', headers: { ...H, 'content-type': 'application/x-www-form-urlencoded' }, body: 'user=vi&pass=salah', redirect: 'manual' }).then((r) => r.status)))
     expect(codes.filter((c) => c === 401).length).toBe(10)
