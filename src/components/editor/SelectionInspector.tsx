@@ -232,7 +232,7 @@ export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
                   key={t}
                   variant="secondary"
                   size="sm"
-                  className="h-auto flex-col gap-0.5 py-1.5 text-micro"
+                  className="h-auto! flex-col gap-0.5 py-1.5 text-micro"
                   title={t === 'door' ? 'Klik sisi ruangan di peta untuk menaruh pintu' : `Taruh ${text} di tengah ${rp.name || 'ruangan'} (bisa digeser sesudahnya)`}
                   onClick={() => {
                     if (t === 'door') return ed.setTool('door')

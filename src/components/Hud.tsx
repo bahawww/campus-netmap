@@ -26,7 +26,7 @@ function hint(ed: ReturnType<typeof useEditor.getState>, nSel: number): string {
 }
 
 // Bar status bawah di area aman peta: panduan langkah, snap aktif, ukuran yang diketik, koordinat kursor
-export default function Hud({ padLeft = 0 }: { padLeft?: number }) {
+export default function Hud() {
   const ed = useEditor()
   const p = usePointer((s) => s.p)
   const sync = useSync((s) => s.status)
@@ -37,8 +37,7 @@ export default function Hud({ padLeft = 0 }: { padLeft?: number }) {
   const local = ed.focus && p && outline?.length ? (() => { const b = bbox(outline), m = mPerDeg((b.minY + b.maxY) / 2); return [(p[0] - b.minX) * m.x, (p[1] - b.minY) * m.y] })() : null
   return (
     <div
-      className="on-ink pointer-events-none absolute right-3 bottom-7 z-3 flex flex-wrap items-center gap-x-3.5 gap-y-1.5 rounded-card border border-(--color-border) bg-(--color-ink) px-3.5 py-2 text-caption text-(--color-on-ink) shadow-float max-[700px]:bottom-8"
-      style={{ left: padLeft + 12 }}
+      className="on-ink pointer-events-none flex w-full flex-wrap items-center gap-x-3.5 gap-y-1.5 rounded-card border border-(--color-border) bg-(--color-ink) px-3.5 py-2 text-caption text-(--color-on-ink) shadow-float"
     >
       <span className="flex-[1_1_320px]">{hint(ed, nSel)}</span>
       {ed.numInput && (

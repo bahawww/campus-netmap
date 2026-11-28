@@ -631,6 +631,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                             <button
                               key={f.level}
                               type="button"
+                              aria-pressed={on}
                               className={cx(
                                 'inline-flex cursor-pointer items-center gap-1.5 rounded-ctl border px-2.5 py-1 text-caption font-title transition-colors duration-(--motion-dur-fast) pointer-coarse:min-h-11',
                                 on ? 'border-(--color-accent) bg-(--color-accent-fill) text-(--color-on-fill)' : 'border-(--color-border) bg-(--color-bg) text-(--color-fg) hover:bg-(--color-surface)',
