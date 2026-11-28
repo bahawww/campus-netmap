@@ -115,7 +115,17 @@ interface AnalysisState {
   setPathFrom: (id: string) => void
   setPathTo: (id: string) => void
   setImpactId: (id: string) => void
+  // Mode simulasi "bagaimana jika": hanya state lokal ini, tidak masuk dokumen Yjs dan tidak tersinkron
+  sim: boolean
+  simDevices: string[]
+  simLinks: string[]
+  setSim: (on: boolean) => void
+  toggleSimDevice: (id: string) => void
+  toggleSimLink: (id: string) => void
+  resetSim: () => void
 }
+
+const toggle = (xs: string[], id: string) => (xs.includes(id) ? xs.filter((x) => x !== id) : [...xs, id])
 
 export const useAnalysis = create<AnalysisState>((set) => ({
   hl: null,
@@ -126,4 +136,12 @@ export const useAnalysis = create<AnalysisState>((set) => ({
   setPathFrom: (pathFrom) => set({ pathFrom }),
   setPathTo: (pathTo) => set({ pathTo }),
   setImpactId: (impactId) => set({ impactId }),
+  sim: false,
+  simDevices: [],
+  simLinks: [],
+  // masuk/keluar simulasi = mulai bersih dan hapus sorotan
+  setSim: (sim) => set({ sim, simDevices: [], simLinks: [], hl: null }),
+  toggleSimDevice: (id) => set((s) => ({ simDevices: toggle(s.simDevices, id) })),
+  toggleSimLink: (id) => set((s) => ({ simLinks: toggle(s.simLinks, id) })),
+  resetSim: () => set({ simDevices: [], simLinks: [], hl: null }),
 }))

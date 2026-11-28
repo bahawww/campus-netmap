@@ -174,6 +174,9 @@ function Canvas({ layout, devices, data, allLabels, showAp, query, ringHealth, h
   const setPathFrom = useAnalysis((s) => s.setPathFrom)
   const setPathTo = useAnalysis((s) => s.setPathTo)
   const setImpactId = useAnalysis((s) => s.setImpactId)
+  const sim = useAnalysis((s) => s.sim)
+  const toggleSimDevice = useAnalysis((s) => s.toggleSimDevice)
+  const toggleSimLink = useAnalysis((s) => s.toggleSimLink)
   const [sel, setSel] = useState<string | null>(null) // perangkat yang dipilih untuk kartu info (sentuh tidak punya hover)
   useEffect(() => {
     if (!sel) return
@@ -326,7 +329,7 @@ function Canvas({ layout, devices, data, allLabels, showAp, query, ringHealth, h
       <FocusCtx.Provider value={focus}>
         <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} nodesDraggable={false} nodesConnectable={false} elementsSelectable={false}
           minZoom={0.08} maxZoom={2} onlyRenderVisibleElements={ready && nodes.length > 150} zoomOnDoubleClick={false}
-          onNodeClick={(_, n) => { if (n.type === 'device') setSel((c) => (c === n.id ? null : n.id)) }} onNodeDoubleClick={(_, n) => { if (n.type === 'device') goMap(n.id) }} onPaneClick={() => setSel(null)}
+          onNodeClick={(_, n) => { if (n.type !== 'device') return; if (sim) toggleSimDevice(n.id); else setSel((c) => (c === n.id ? null : n.id)) }} onEdgeClick={(_, e) => { if (sim) toggleSimLink(e.id) }} onNodeDoubleClick={(_, n) => { if (n.type === 'device') goMap(n.id) }} onPaneClick={() => setSel(null)}
           onNodeMouseEnter={(_, n) => { if (n.type === 'device') hoverIn({ kind: 'node', id: n.id }) }} onNodeMouseLeave={hoverOut}
           onEdgeMouseEnter={(_, e) => hoverIn({ kind: 'edge', id: e.id })} onEdgeMouseLeave={hoverOut}>
           <AutoFit onDone={onDone} />

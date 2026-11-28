@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildGraph, findSpof, spofRisks } from '../src/analysis'
+import { buildGraph, findSpof, impactOf, spofRisks, useAnalysis } from '../src/analysis'
 import type { Devices, Link } from '../src/types'
 
 const devs = (ids: string[], router = ids[0]) => ({
@@ -43,5 +43,29 @@ describe('spofRisks', () => {
     expect(r[0].impact.affected.length).toBe(5)
     expect(r.map((x) => x.id)).not.toContain('sw1-ap1')
     expect(r.find((x) => x.id === 'core-sw1')?.impact.affected.sort()).toEqual(['ap1', 'ap2', 'sw1'])
+  })
+})
+
+describe('impactOf dengan kabel putus (simulasi)', () => {
+  const d = devs(['r', 'a', 'b'], 'r')
+  it('putus satu dari dua kabel paralel: tanpa dampak', () => {
+    const g = buildGraph(d, [cable('r', 'a', 'l1'), cable('r', 'a', 'l2'), cable('a', 'b', 'l3')])
+    expect(impactOf(g, d, [], ['l1'])).toMatchObject({ affected: [], lostLinks: ['l1'] })
+  })
+  it('putus bridge: perangkat di baliknya terdampak', () => {
+    const g = buildGraph(d, [cable('r', 'a', 'l1'), cable('a', 'b', 'l3')])
+    expect(impactOf(g, d, [], ['l1']).affected.sort()).toEqual(['a', 'b'])
+  })
+  it('pemanggil lama (tanpa deadLinks) tetap jalan', () => {
+    const g = buildGraph(d, [cable('r', 'a', 'l1'), cable('a', 'b', 'l3')])
+    expect(impactOf(g, d, ['a'])).toMatchObject({ affected: ['b'], lostLinks: ['l1', 'l3'] })
+  })
+  it('state simulasi: toggle, reset, keluar membersihkan sorotan', () => {
+    const s = useAnalysis.getState()
+    s.setSim(true); s.toggleSimDevice('a'); s.toggleSimLink('l1'); s.toggleSimLink('l1')
+    expect(useAnalysis.getState()).toMatchObject({ sim: true, simDevices: ['a'], simLinks: [] })
+    s.set({ kind: 'impact', devices: ['a'], links: [] })
+    s.setSim(false)
+    expect(useAnalysis.getState()).toMatchObject({ sim: false, simDevices: [], simLinks: [], hl: null })
   })
 })
