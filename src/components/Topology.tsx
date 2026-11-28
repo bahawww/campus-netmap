@@ -11,7 +11,8 @@ import type { DeviceProps, DeviceType, LinkKind } from '../types'
 import { NODE_W, NODE_H, layoutTopology, type Layout, type Ring, type Route, type TEdge, type TNode } from '../topology/layout'
 import { KIND_NAME, classifyTopology, patternHealth, type Health, type Pattern, type PatternKind } from '../topology/classify'
 import { useTheme } from '../theme'
-import { btn, check, cx, floating, input, seg, segBtn } from '../ui'
+import { btn, check, cx, floating, input } from '../ui'
+import { Segmented } from './ui/Segmented'
 import { floorName } from '../dataUtil'
 import { MAP } from '../mapPalette'
 import DeviceIcon from './DeviceIcon'
@@ -474,10 +475,16 @@ function Inner({ data }: { data: Data }) {
           <input className={cx(input, 'w-48 py-1')} name="query" aria-label="Cari perangkat di topologi" type="search" placeholder="Cari perangkat, IP, ruang…" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setQuery('') }} />
         </form>
         {q && <small className="text-slate-500">{matches.length} cocok</small>}
-        <div className={seg} role="group" aria-label="Arah tata letak">
-          <button className={segBtn(dir === 'DOWN')} aria-pressed={dir === 'DOWN'} title="Atas → bawah" onClick={() => { setDir('DOWN'); save('netmap-topo-dir', 'DOWN') }}>↓ Atas-bawah</button>
-          <button className={segBtn(dir === 'RIGHT')} aria-pressed={dir === 'RIGHT'} title="Kiri → kanan" onClick={() => { setDir('RIGHT'); save('netmap-topo-dir', 'RIGHT') }}>→ Kiri-kanan</button>
-        </div>
+        <Segmented
+          label="Arah tata letak"
+          value={dir}
+          onChange={(v) => { setDir(v); save('netmap-topo-dir', v) }}
+          size="sm"
+          options={[
+            { value: 'DOWN', label: '↓ Atas-bawah', title: 'Atas → bawah' },
+            { value: 'RIGHT', label: '→ Kiri-kanan', title: 'Kiri → kanan' },
+          ]}
+        />
         <label className="flex cursor-pointer items-center gap-1.5"><input type="checkbox" className={check} checked={grouped} onChange={(e) => { setGrouped(e.target.checked); save('netmap-topo-group', e.target.checked ? '1' : '0') }} /> Per gedung</label>
         <label className="flex cursor-pointer items-center gap-1.5"><input type="checkbox" className={check} checked={showAp} onChange={(e) => setShowAp(e.target.checked)} /> Tampilkan AP</label>
         <label className="flex cursor-pointer items-center gap-1.5"><input type="checkbox" className={check} checked={allLabels} onChange={(e) => setAllLabels(e.target.checked)} /> Label kabel</label>

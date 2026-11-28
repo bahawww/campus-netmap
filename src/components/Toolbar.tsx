@@ -1,4 +1,3 @@
-import { useEffect, useRef } from 'react'
 import { redo, undo, useUndo } from '../collab'
 import { useDataStore } from '../dataStore'
 import { useMapStore } from '../store'
@@ -6,6 +5,7 @@ import { useEditorStable, type Tool } from '../editorStore'
 import type { DeviceType, StairShape } from '../types'
 import { SHAPES } from '../stairs'
 import { cx, floating, kbd } from '../ui'
+import { Dialog } from './ui/Dialog'
 import { Cable, CircleHelp, CornerDownRight, Crosshair, DoorOpen, Focus, Footprints, Frame, Hexagon, Magnet, MousePointer2, Redo2, Router, Ruler, Server, Square, SquareDashed, Undo2, Waypoints, Wifi, type LucideIcon } from 'lucide-react'
 
 // Tombol toolbar: ikon, aktif = warna utama. Nama + pintasan muncul sebagai tooltip di bawah tombol.
@@ -90,13 +90,6 @@ export default function Toolbar() {
   const past = useUndo((s) => s.canUndo)
   const future = useUndo((s) => s.canRedo)
   const bmode = ed.mode === 'building'
-  const helpRef = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    const d = helpRef.current
-    if (!d) return
-    if (ed.help && !d.open) d.showModal()
-    else if (!ed.help && d.open) d.close()
-  }, [ed.help])
   const draw: { id: Tool; label: string; key: string; icon: LucideIcon }[] = [
     { id: bmode ? 'brect' : 'rect', label: bmode ? 'Gedung kotak' : 'Ruangan kotak', key: 'B', icon: Square },
     { id: bmode ? 'bpoly' : 'poly', label: bmode ? 'Gedung poligon' : 'Ruangan poligon', key: 'P', icon: Hexagon },
@@ -152,16 +145,12 @@ export default function Toolbar() {
           <StairOptions />
         </div>
       )}
-      {/* <dialog> modal: fokus pindah ke dalam dan terkunci, Esc menutup, fokus kembali ke tombol bantuan. Tetap terpasang agar penutupan lewat tombol "?" juga memulihkan fokus. */}
-      <dialog ref={helpRef} aria-label="Bantuan & pintasan editor" className="m-auto max-h-[80%] w-[min(40rem,calc(100%-2rem))] overflow-auto rounded-2xl border border-(--color-border) bg-(--color-bg) p-6 shadow-modal backdrop:bg-(--color-ink)/40" onClose={() => ed.setHelp(false)} onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close() }}>
-        {ed.help && <>
-          <h3 className="mb-2 flex items-center justify-between text-lg font-semibold text-slate-900">Bantuan <button type="button" aria-label="Tutup bantuan" className="size-8 cursor-pointer rounded-lg text-xl text-slate-500 hover:bg-slate-100" onClick={() => ed.setHelp(false)}>×</button></h3>
-          <h4 className="mt-4 mb-1 text-[11px] font-medium text-slate-500">Fitur penting</h4>
-          <dl className="space-y-2">{FEATURES.map(([t, d]) => <div key={t}><dt className="text-[13px] font-semibold text-slate-800">{t}</dt><dd className="text-[13px] text-slate-600">{d}</dd></div>)}</dl>
-          <h4 className="mt-5 mb-1 text-[11px] font-medium text-slate-500">Pintasan keyboard</h4>
-          <table className="text-[13px]"><tbody>{SHORTCUTS.map(([k, d]) => <tr key={k}><td className="py-1 pr-3 align-top"><kbd className={kbd}>{k}</kbd></td><td className="py-1 text-slate-600">{d}</td></tr>)}</tbody></table>
-        </>}
-      </dialog>
+      <Dialog open={ed.help} onClose={() => ed.setHelp(false)} title="Bantuan & pintasan editor" size="lg">
+        <h3 className="mb-1 text-micro font-title text-(--color-muted)">Fitur penting</h3>
+        <dl className="space-y-2">{FEATURES.map(([t, d]) => <div key={t}><dt className="text-body font-title text-(--color-fg)">{t}</dt><dd className="text-body text-(--color-muted)">{d}</dd></div>)}</dl>
+        <h3 className="mt-5 mb-1 text-micro font-title text-(--color-muted)">Pintasan keyboard</h3>
+        <table className="text-body"><tbody>{SHORTCUTS.map(([k, d]) => <tr key={k}><td className="py-1 pr-3 align-top"><kbd className={kbd}>{k}</kbd></td><td className="py-1 text-(--color-muted)">{d}</td></tr>)}</tbody></table>
+      </Dialog>
     </>
   )
 }

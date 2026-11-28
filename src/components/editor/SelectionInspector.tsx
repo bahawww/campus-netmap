@@ -3,7 +3,8 @@ import { type Arrange } from '../../editorStore'
 import { type DeviceType } from '../../types'
 import { SHAPES, shapeOf, stairInfo, stairSpec } from '../../stairs'
 import { insideNear, pointInRing, resizeToM, translate, type Pt } from '../../geo'
-import { btn, check, chk, cx, err, grid2, h2, h3, hint, input, label as labelCls, row, seg, segBtn, select as selectCls, summary, tools } from '../../ui'
+import { btn, check, chk, cx, err, grid2, h2, h3, hint, input, label as labelCls, row, select as selectCls, summary, tools } from '../../ui'
+import { Segmented } from '../ui/Segmented'
 import { DoorOpen, Router as RouterIcon, Server, Waypoints, Wifi, type LucideIcon } from 'lucide-react'
 import { DeviceInspector, DoorInspector, LinkInspector, NumField } from '../inspectors'
 import { type EditorCtx } from './ctx'
@@ -39,9 +40,20 @@ export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
             <RotateFlip />
             <h3 className={h3}>Ubah semua ruangan terpilih</h3>
             <label className={chk}>Warna <ColorPick value={undefined} fallback={DEF.room} onChange={(c) => sel.forEach((r) => updateRoom(r.properties.id, { color: c }))} /></label>
-            {plain.length > 0 && <div className={cx(seg, 'my-1 flex w-full')} role="group" aria-label="Jenis semua ruangan terpilih (tangga tidak ikut)">
-              {KINDS.filter(([k]) => k !== 'stair').map(([k, Ic, t]) => <button key={k} className={cx(segBtn(plain.every((r) => r.properties.kind === k)), 'flex-1 py-1.5')} onClick={() => plain.forEach((r) => updateRoom(r.properties.id, { kind: k }))}><Ic className="mr-1 inline size-3.5 align-[-2px]" />{t}</button>)}
-            </div>}
+            {plain.length > 0 && (
+              <Segmented
+                label="Jenis semua ruangan terpilih (tangga tidak ikut)"
+                value={KINDS.filter(([k]) => k !== 'stair').find(([k]) => plain.every((r) => r.properties.kind === k))?.[0] ?? null}
+                onChange={(k) => plain.forEach((r) => updateRoom(r.properties.id, { kind: k }))}
+                size="sm"
+                block
+                className="my-1"
+                options={KINDS.filter(([k]) => k !== 'stair').map(([k, Ic, t]) => ({
+                  value: k,
+                  label: <><Ic aria-hidden="true" className="size-3.5" />{t}</>,
+                }))}
+              />
+            )}
             <label className={chk}><input type="checkbox" className={check} checked={allLocked} onChange={ed.toggleLock} /> Kunci semua · L</label>
           </>}
           <div className={tools}>
@@ -68,9 +80,19 @@ export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
           <fieldset disabled={!!rp.locked} className="m-0 min-w-0 border-0 p-0" title={rp.locked ? 'Ruangan terkunci: buka kunci dulu (L)' : undefined}>
           <div className={row}><input className={input} value={rp.name} placeholder={isStair ? 'Nama (kosong = otomatis)' : 'Nama ruangan'} onChange={(e) => updateRoom(rp.id, { name: e.target.value })} />
             <ColorPick value={resolveStoredColor(rp.color) ?? undefined} fallback={rp.kind === 'corridor' ? DEF.corridor : DEF.room} onChange={(c) => updateRoom(rp.id, { color: c })} /></div>
-          <div className={cx(seg, 'my-1 flex w-full')} role="group" aria-label="Jenis">
-            {KINDS.map(([k, Ic, t]) => <button key={k} className={cx(segBtn(rp.kind === k), 'flex-1 py-1.5')} title={k === 'stair' && !isStair ? 'Jadikan tangga (lalu pilih lantai tujuan)' : t} onClick={() => { if (k !== rp.kind) updateRoom(rp.id, { kind: k }) }}><Ic className="mr-1 inline size-3.5 align-[-2px]" />{t}</button>)}
-          </div>
+          <Segmented
+            label="Jenis"
+            value={rp.kind}
+            onChange={(k) => { if (k !== rp.kind) updateRoom(rp.id, { kind: k }) }}
+            size="sm"
+            block
+            className="my-1"
+            options={KINDS.map(([k, Ic, t]) => ({
+              value: k,
+              label: <><Ic aria-hidden="true" className="size-3.5" />{t}</>,
+              title: k === 'stair' && !isStair ? 'Jadikan tangga (lalu pilih lantai tujuan)' : t,
+            }))}
+          />
           {isStair && it && (() => {
             const fname = (lv: number) => floors.find((f) => f.level === lv)?.name ?? String(lv + 1)
             const lv = it.levels, lo = lv[0], hi = lv[lv.length - 1]
@@ -82,13 +104,27 @@ export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
                   ? <p className={err}><b>⚠ Hanya di satu lantai.</b> Atur "Sampai lantai" di bawah.</p>
                   : <p className="mb-1 text-sm font-semibold text-orange-700">{fname(lo)} – {fname(hi)}{lv.length > 2 ? ` · ${lv.length} lantai` : ''}</p>}
                 {spec && <p className={hint}>{rp.ramp ? `Naik ${spec.rise.toFixed(2)} m sepanjang ${spec.run.toFixed(1)} m (${((spec.rise / spec.run) * 100).toFixed(0)}%)` : `${spec.risers} anak tangga per lajur · tinggi ${(spec.riser * 100).toFixed(1)} cm · injakan ${(spec.tread * 100).toFixed(0)} cm · lajur ${spec.run.toFixed(1)} m`}{spec.warn && <><br /><b className="text-(--color-error)">⚠ {spec.warn}</b></>}</p>}
-                <div className={cx(seg, 'my-1 flex w-full')} role="group" aria-label="Bentuk tangga">
-                  {SHAPES.map(([k, t]) => <button key={k} className={cx(segBtn(shapeOf(rp) === k), 'flex-1 py-1.5')} onClick={() => updateRoom(rp.id, { shape: k === 'straight' ? undefined : k })}>{t}</button>)}
-                </div>
-                <div className={cx(seg, 'my-1 flex w-full')} role="group" aria-label="Anak tangga atau landai">
-                  <button className={cx(segBtn(!rp.ramp), 'flex-1 py-1.5')} onClick={() => updateRoom(rp.id, { ramp: undefined })}>Anak tangga</button>
-                  <button className={cx(segBtn(!!rp.ramp), 'flex-1 py-1.5')} onClick={() => updateRoom(rp.id, { ramp: true })}>Landai</button>
-                </div>
+                <Segmented
+                  label="Bentuk tangga"
+                  value={shapeOf(rp)}
+                  onChange={(k) => updateRoom(rp.id, { shape: k === 'straight' ? undefined : k })}
+                  size="sm"
+                  block
+                  className="my-1"
+                  options={SHAPES.map(([k, t]) => ({ value: k, label: t }))}
+                />
+                <Segmented
+                  label="Anak tangga atau landai"
+                  value={rp.ramp ? 'ramp' : 'steps'}
+                  onChange={(k) => updateRoom(rp.id, { ramp: k === 'ramp' ? true : undefined })}
+                  size="sm"
+                  block
+                  className="my-1"
+                  options={[
+                    { value: 'steps', label: 'Anak tangga' },
+                    { value: 'ramp', label: 'Landai' },
+                  ]}
+                />
                 <div className="grid grid-cols-2 gap-2">
                   <label className={labelCls}>Dari lantai
                     <select className={selectCls} value={lo} onChange={(e) => range(Number(e.target.value), hi)}>

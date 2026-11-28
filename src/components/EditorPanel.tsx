@@ -2,6 +2,7 @@ import { follow, me, undoAll } from '../collab'
 import { btn, textOn, cx, err, h3, hint } from '../ui'
 import { ArrowLeft, Check, Database, Layers, PanelLeftClose, PencilRuler, RotateCcw, Search, ShieldCheck, SlidersHorizontal, X } from 'lucide-react'
 import { confirmDialog } from './ui/ConfirmDialog'
+import { Tabs, TabPanel } from './ui/Tabs'
 import { useEditorCtx } from './editor/ctx'
 import BuildingSection from './editor/BuildingSection'
 import DataPanel from './editor/DataPanel'
@@ -44,25 +45,30 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
         {peers.length > 0 && <div className="mt-2 flex flex-wrap gap-1">{peers.map((p) => <button key={p.id} className={cx('cursor-pointer rounded-full border-2 px-2.5 py-0.5 text-xs font-medium', following === p.id ? 'border-slate-900 shadow-[0_0_0_2px_#fff,0_0_0_4px_#0f172a]' : 'border-transparent')} style={{ background: p.user.color, color: textOn(p.user.color) }} title={following === p.id ? 'Berhenti menonton' : `Tonton ${p.user.name}: kamera mengikuti dia`} onClick={() => follow(following === p.id ? null : p.id)}>{following === p.id ? '👁 ' : ''}{p.user.name}</button>)}</div>}
         {ed.notice && <p className={cx(err, 'mt-2')}>{ed.notice}</p>}
         {ed.mode !== 'building' && (
-          <div className="mt-2.5 grid grid-cols-4 gap-1 rounded-xl bg-slate-100 p-1" role="tablist">
-            {([['struktur', 'Struktur', Layers], ['alat', 'Alat', SlidersHorizontal], ['daftar', 'Cari', Search], ['periksa', 'Periksa', ShieldCheck]] as const).map(([id, text, Icon]) => {
-              const bad = issues.some((x) => x.sev === 'err')
-              const on = tabActive && tab === id
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  aria-selected={on}
-                  className={cx('relative flex cursor-pointer flex-col items-center gap-0.5 rounded-lg px-1 py-1.5 text-[11px] font-semibold transition-colors', on ? 'bg-white text-(--color-accent) shadow-xs' : 'text-slate-500 hover:bg-white/60 hover:text-slate-800')}
-                  onClick={() => { setTab(id); setShowData(false); if (hasSelection) setDismissedSelKey(selKey) }}
-                >
-                  <Icon className="size-4" />{text}
-                  {id === 'periksa' && issues.length > 0 && <span className={cx('absolute top-0.5 right-1 min-w-4 rounded-full px-1 text-[9px] leading-4 font-bold text-(--color-on-fill) tabular-nums', bad ? 'bg-(--color-error-fill)' : 'bg-(--color-warning-fill)')}>{issues.length}</span>}
-                </button>
-              )
-            })}
-          </div>
+          <Tabs
+            idPrefix="editor-panel"
+            variant="track"
+            layout="stack"
+            label="Tab editor"
+            value={tabActive ? tab : null}
+            onChange={(id) => { setTab(id); setShowData(false); if (hasSelection) setDismissedSelKey(selKey) }}
+            className="mt-2.5"
+            items={[
+              { id: 'struktur', label: 'Struktur', icon: <Layers className="size-4" aria-hidden="true" /> },
+              { id: 'alat', label: 'Alat', icon: <SlidersHorizontal className="size-4" aria-hidden="true" /> },
+              { id: 'daftar', label: 'Cari', icon: <Search className="size-4" aria-hidden="true" /> },
+              {
+                id: 'periksa',
+                label: 'Periksa',
+                icon: <ShieldCheck className="size-4" aria-hidden="true" />,
+                badge: issues.length > 0 ? (
+                  <span className={cx('absolute top-0.5 right-1 min-w-4 rounded-full px-1 text-center text-micro leading-4 font-figure text-(--color-on-fill) tabular-nums', issues.some((x) => x.sev === 'err') ? 'bg-(--color-error-fill)' : 'bg-(--color-warning-fill)')}>
+                    {issues.length}
+                  </span>
+                ) : undefined,
+              },
+            ]}
+          />
         )}
       </div>
 
@@ -102,10 +108,10 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
           {!hasSelection && !draft.length && tab === 'struktur' && (
             <p className={cx(hint, 'mb-3 rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-2.5')}>Klik ruangan, tangga, pintu, kabel, atau perangkat di peta untuk mengubahnya. Gambar baru lewat toolbar di atas peta (B kotak, P poligon, T tangga · ? = bantuan).</p>
           )}
-          {tab === 'struktur' && <StructureTab ctx={ctx} />}
-          {tab === 'alat' && <ToolsTab ctx={ctx} />}
-          {tab === 'periksa' && <CheckTab ctx={ctx} />}
-          {tab === 'daftar' && <ListTab ctx={ctx} />}
+          <TabPanel id="struktur" value={tab} idPrefix="editor-panel"><StructureTab ctx={ctx} /></TabPanel>
+          <TabPanel id="alat" value={tab} idPrefix="editor-panel"><ToolsTab ctx={ctx} /></TabPanel>
+          <TabPanel id="periksa" value={tab} idPrefix="editor-panel"><CheckTab ctx={ctx} /></TabPanel>
+          <TabPanel id="daftar" value={tab} idPrefix="editor-panel"><ListTab ctx={ctx} /></TabPanel>
         </>
       )}
       </div>

@@ -1,35 +1,42 @@
-// Komponen Formwork yang dipakai dashboard NetTwin. Diadaptasi dari github.com/bahawww/formwork-ui
-// (src/components/ui: StatStrip, Badge, SegmentedControl, ProgressBar, EmptyState; charts/Sparkline) tanpa dependensi
-// motion/cva/clsx: gerak memakai transisi CSS (transform/opacity/warna saja), kelas dirangkai dengan cx dari src/ui.ts.
-import { useId, useRef, type KeyboardEvent, type ReactNode } from 'react'
+// Komponen Formwork yang dipakai dashboard NetTwin.
+// Primitif umum (Segmented, EmptyState, Badge) disatukan di src/components/ui/ dan diekspor ulang dari sini agar tidak ada implementasi ganda.
+import { useId, type ReactNode } from 'react'
 import { TrendingDown, TrendingUp } from 'lucide-react'
-import { cx } from '../ui'
-import { TONE_BG, TONE_SURFACE, TONE_TEXT, type Tone } from './styles'
+import { cx } from '../components/ui/cx'
+import { Badge } from '../components/ui/Badge'
+import { TONE_BG, type Tone } from './styles'
 
-// ---- Kartu bento: kepala (judul, subjudul, meta), isi, kaki opsional
+export { Segmented } from '../components/ui/Segmented'
+export { EmptyState } from '../components/ui/EmptyState'
+
+// ---- Kartu bento: kepala opsional (judul, subjudul, meta), isi, kaki opsional
 export function Card({ title, subtitle, meta, children, footer, className, id }: {
-  title: ReactNode; subtitle?: ReactNode; meta?: ReactNode; children: ReactNode; footer?: ReactNode; className?: string; id?: string
+  title?: ReactNode; subtitle?: ReactNode; meta?: ReactNode; children: ReactNode; footer?: ReactNode; className?: string; id?: string
 }) {
   const hid = useId()
   return (
-    <section id={id} aria-labelledby={hid} className={cx('flex min-w-0 flex-col gap-3 rounded-card border border-(--color-border) bg-(--color-bg) p-5', className)}>
-      <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-1 basis-48 flex-col gap-1">
-          <h2 id={hid} className="truncate text-title font-title text-(--color-fg)">{title}</h2>
-          {subtitle && <p className="text-body text-(--color-muted)">{subtitle}</p>}
+    <section id={id} aria-labelledby={title ? hid : undefined} className={cx('flex min-w-0 flex-col gap-3 rounded-card border border-(--color-border) bg-(--color-bg) p-5', className)}>
+      {(title || subtitle || meta) && (
+        <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
+          {(title || subtitle) && (
+            <div className="flex min-w-0 flex-1 basis-48 flex-col gap-1">
+              {title && <h2 id={hid} className="truncate text-title font-title text-(--color-fg)">{title}</h2>}
+              {subtitle && <p className="text-body text-(--color-muted)">{subtitle}</p>}
+            </div>
+          )}
+          {meta && <div className="flex shrink-0 items-center gap-2 text-caption text-(--color-muted)">{meta}</div>}
         </div>
-        {meta && <div className="flex shrink-0 items-center gap-2 text-caption text-(--color-muted)">{meta}</div>}
-      </div>
+      )}
       {children}
       {footer && <div className="mt-auto flex items-center justify-between gap-3 border-t border-(--color-border) pt-2.5 text-caption text-(--color-muted)">{footer}</div>}
     </section>
   )
 }
 
-// ---- Titik status + label (Badge/Dot)
+// ---- Titik status + lencana (BadgeDot memakai primitif Badge)
 export const Dot = ({ tone, square }: { tone: Tone; square?: boolean }) => <span aria-hidden="true" className={cx('inline-block size-2 shrink-0', square ? 'rounded-[2px]' : 'rounded-full', TONE_BG[tone])} />
 export function BadgeDot({ tone, children, className }: { tone: Tone; children: ReactNode; className?: string }) {
-  return <span className={cx('inline-flex items-center gap-1.5 rounded-chip px-2 py-0.5 text-caption', TONE_SURFACE[tone], TONE_TEXT[tone], className)}><Dot tone={tone} />{children}</span>
+  return <Badge tone={tone} dot className={className}>{children}</Badge>
 }
 
 // ---- Sparkline (charts/Sparkline.tsx)
@@ -77,51 +84,12 @@ export function StatStrip({ items, label }: { items: readonly Stat[]; label: str
   )
 }
 
-// ---- Segmented (ui/SegmentedControl.tsx): radiogroup, panah kiri/kanan berpindah
-export function Segmented<T extends string>({ value, options, onChange, label, size = 'md' }: { value: T; options: readonly { value: T; label: ReactNode }[]; onChange: (v: T) => void; label: string; size?: 'sm' | 'md' }) {
-  const refs = useRef<(HTMLButtonElement | null)[]>([])
-  const onKey = (e: KeyboardEvent, i: number) => {
-    const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
-    if (!d) return
-    e.preventDefault()
-    const n = (i + d + options.length) % options.length
-    onChange(options[n].value)
-    refs.current[n]?.focus()
-  }
-  return (
-    <div role="radiogroup" aria-label={label} className="inline-flex shrink-0 gap-0.5 rounded-ctl bg-(--color-surface-2) p-0.5">
-      {options.map((o, i) => {
-        const on = o.value === value
-        return (
-          <button
-            key={o.value} ref={(el) => { refs.current[i] = el }} type="button" role="radio" aria-checked={on} tabIndex={on ? 0 : -1}
-            onClick={() => onChange(o.value)} onKeyDown={(e) => onKey(e, i)}
-            className={cx('flex min-w-10 cursor-pointer items-center justify-center rounded-chip border px-3 text-caption whitespace-nowrap transition-colors duration-(--motion-dur-fast) pointer-coarse:min-h-11', size === 'sm' ? 'h-7' : 'h-6.5', on ? 'border-(--color-border) bg-(--color-bg) text-(--color-fg)' : 'border-transparent text-(--color-muted) hover:text-(--color-fg)')}
-          >{o.label}</button>
-        )
-      })}
-    </div>
-  )
-}
-
 // ---- ProgressBar (ui/ProgressBar.tsx): skala selalu dari 0; isi digeser dengan transform, bukan width
 export function Meter({ value, tone = 'neutral', label }: { value: number; tone?: Tone; label: string }) {
   const v = Math.max(0, Math.min(100, value))
   return (
     <div role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(v)} className="h-1.5 w-full overflow-hidden rounded-full bg-(--color-surface-2)">
       <div className={cx('h-full w-full origin-left rounded-full transition-transform duration-(--motion-dur-base)', tone === 'neutral' ? 'bg-(--color-neutral)' : TONE_BG[tone])} style={{ transform: `scaleX(${v / 100})` }} />
-    </div>
-  )
-}
-
-// ---- EmptyState (ui/EmptyState.tsx)
-export function EmptyState({ title, description, icon, action }: { title: string; description: string; icon?: ReactNode; action?: ReactNode }) {
-  return (
-    <div role="status" className="flex flex-col items-start gap-2.5 rounded-card border border-(--color-border) bg-(--color-surface) p-5">
-      {icon && <span aria-hidden="true" className="inline-flex text-(--color-muted)">{icon}</span>}
-      <div className="text-title font-title text-(--color-fg)">{title}</div>
-      <p className="max-w-[56ch] text-body text-(--color-muted)">{description}</p>
-      {action}
     </div>
   )
 }
