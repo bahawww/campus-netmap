@@ -1,23 +1,22 @@
-// Panel "Digital twin jaringan kampus" di Ringkasan (Figma 12:189): MapView yang sama dengan /digital-twin dalam mode preview.
-// Tombol pojok kanan atas (12:192) membuka peta penuh di posisi, lantai, dan node yang sama.
+// Panel "Digital twin jaringan kampus" di Ringkasan: MapView yang sama dengan /digital-twin dalam mode preview.
+// Kontrol Fisik|Logis diletakkan di kepala kartu agar tidak pernah tumpang tindih dengan toolbar Topologi di mode Logis.
 import { Suspense, lazy, useEffect, useState } from 'react'
 import { MapProvider, useMap } from 'react-map-gl/maplibre'
 import { Compass, Layers, Map as MapIcon, Minus, Plus } from 'lucide-react'
 import MapView from '../components/MapView'
+import DeviceIcon from '../components/DeviceIcon'
+import { Badge, IconButton, Segmented, Select, Skeleton, iconButtonCls } from '../components/ui'
 import { useDataStore, type Data } from '../dataStore'
 import { useEditor, view } from '../editorStore'
-import { useMapStore } from '../store'
+import { Card } from '../formwork/ui'
 import { useMetrics } from '../metrics/client'
 import { devicePath, navigate } from '../router'
+import { useMapStore } from '../store'
 import { cx } from '../ui'
-import DeviceIcon from '../components/DeviceIcon'
-import { Card, Segmented } from '../formwork/ui'
-import { iconBtn } from '../formwork/styles'
 
 const Topology = lazy(() => import('../components/Topology'))
 
-const ctl = 'flex size-8 cursor-pointer items-center justify-center text-(--color-fg) transition-colors duration-(--motion-dur-fast) hover:bg-(--color-surface) pointer-coarse:size-11'
-const floatBox = 'rounded-ctl border border-(--color-border) bg-(--color-bg) shadow-sm'
+const floatBox = 'rounded-ctl border border-(--color-border) bg-(--color-bg) shadow-float'
 
 // URL peta penuh dari keadaan sekarang: gedung, lantai, perangkat terpilih, dan kamera terakhir
 function twinHref() {
@@ -33,36 +32,79 @@ function twinHref() {
 function Zoom() {
   const { netmap } = useMap()
   return (
-    <div className={cx(floatBox, 'flex flex-col divide-y divide-(--color-border) overflow-hidden')}>
-      <button type="button" className={ctl} aria-label="Perbesar" onClick={() => netmap?.zoomIn()}><Plus aria-hidden className="size-4" /></button>
-      <button type="button" className={ctl} aria-label="Perkecil" onClick={() => netmap?.zoomOut()}><Minus aria-hidden className="size-4" /></button>
-      <button type="button" className={ctl} aria-label="Hadap utara" onClick={() => netmap?.resetNorthPitch()}><Compass aria-hidden className="size-4" /></button>
+    <div role="group" aria-label="Kontrol zoom peta" className={cx(floatBox, 'flex flex-col divide-y divide-(--color-border) overflow-hidden')}>
+      <IconButton
+        label="Perbesar peta"
+        variant="ghost"
+        size="md"
+        className="rounded-none border-0"
+        icon={<Plus aria-hidden="true" className="size-4" />}
+        onClick={() => netmap?.zoomIn()}
+      />
+      <IconButton
+        label="Perkecil peta"
+        variant="ghost"
+        size="md"
+        className="rounded-none border-0"
+        icon={<Minus aria-hidden="true" className="size-4" />}
+        onClick={() => netmap?.zoomOut()}
+      />
+      <IconButton
+        label="Hadap utara"
+        variant="ghost"
+        size="md"
+        className="rounded-none border-0"
+        icon={<Compass aria-hidden="true" className="size-4" />}
+        onClick={() => netmap?.resetNorthPitch()}
+      />
     </div>
   )
 }
 
 function FloorPick({ data }: { data: Data }) {
-  const buildingId = useMapStore((s) => s.buildingId), level = useMapStore((s) => s.level)
+  const buildingId = useMapStore((s) => s.buildingId)
+  const level = useMapStore((s) => s.level)
   const b = data.buildings.find((x) => x.id === buildingId)
-  const sel = 'h-8 cursor-pointer appearance-none bg-transparent pr-2 pl-0 text-caption text-(--color-fg) outline-none'
   return (
     <label className={cx(floatBox, 'flex h-8 items-center gap-1.5 pl-2.5')}>
-      <Layers aria-hidden className="size-3.5 text-(--color-muted)" />
+      <Layers aria-hidden="true" className="size-3.5 shrink-0 text-(--color-muted)" />
       {b ? (
-        <select aria-label="Lantai" className={sel} value={level} onChange={(e) => useMapStore.getState().setLevel(Number(e.target.value))}>
+        <Select
+          size="sm"
+          aria-label="Pilih lantai"
+          className="h-7 border-0 bg-transparent pr-2 pl-0 text-caption"
+          value={String(level)}
+          onChange={(e) => useMapStore.getState().setLevel(Number(e.target.value))}
+        >
           {b.floors.map((f) => <option key={f.level} value={f.level}>{f.name.trim()}</option>)}
-        </select>
+        </Select>
       ) : (
-        <select aria-label="Gedung" className={sel} value="" onChange={(e) => useMapStore.getState().setBuilding(e.target.value)}>
+        <Select
+          size="sm"
+          aria-label="Pilih gedung"
+          className="h-7 border-0 bg-transparent pr-2 pl-0 text-caption"
+          value=""
+          onChange={(e) => useMapStore.getState().setBuilding(e.target.value)}
+        >
           <option value="" disabled>Pilih gedung</option>
           {data.buildings.map((x) => <option key={x.id} value={x.id}>{x.name.trim()}</option>)}
-        </select>
+        </Select>
       )}
     </label>
   )
 }
 
-const LEGEND = [['router', 'Router'], ['switch', 'Switch'], ['ap', 'Access point'], ['server', 'Server']] as const
+const LEGEND = [
+  ['router', 'Router'],
+  ['switch', 'Switch'],
+  ['ap', 'Access point'],
+  ['server', 'Server'],
+] as const
+
+const MODE_OPTS = [
+  { value: 'fisik', label: 'Fisik' },
+  { value: 'logis', label: 'Logis' },
+] as const
 
 export default function MapPanel({ className }: { className?: string }) {
   const data = useDataStore((s) => s.data)
@@ -75,29 +117,93 @@ export default function MapPanel({ className }: { className?: string }) {
     <Card
       className={className}
       title="Digital twin jaringan kampus"
-      subtitle="Topologi fisik di atas peta MapLibre, warna gedung mengikuti status live"
-      meta={<>
-        {data && <span className="tabular-nums max-sm:hidden">{data.devices.features.length} node, {data.links.length} link</span>}
-        <a href={twinHref()} className={iconBtn} aria-label="Buka peta penuh" title="Buka peta penuh" onClick={(e) => { if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); open() }}><MapIcon aria-hidden className="size-4" /></a>
-      </>}
-      footer={<><span>Klik node untuk detail, Ctrl/⌘ + scroll untuk zoom</span>{dummy && <span>Metrik dummy untuk prototipe</span>}</>}
+      subtitle={mode === 'fisik' ? 'Denah fisik MapLibre, warna gedung mengikuti status live' : 'Topologi logis antar perangkat dari data kabel aktif'}
+      meta={
+        <div className="flex flex-wrap items-center gap-2">
+          {data && (
+            <span className="tabular-nums text-caption text-(--color-muted) max-sm:hidden">
+              {data.devices.features.length} node, {data.links.length} link
+            </span>
+          )}
+          <Segmented
+            label="Tampilan peta"
+            size="sm"
+            value={mode}
+            onChange={setMode}
+            options={MODE_OPTS}
+          />
+          <a
+            href={twinHref()}
+            className={iconButtonCls({ variant: 'secondary', size: 'md' })}
+            aria-label="Buka peta penuh"
+            title="Buka peta penuh"
+            onClick={(e) => {
+              if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return
+              e.preventDefault()
+              open()
+            }}
+          >
+            <MapIcon aria-hidden="true" className="size-4" />
+          </a>
+        </div>
+      }
+      footer={
+        <>
+          <span>{mode === 'fisik' ? 'Klik node untuk detail, Ctrl/Cmd + gulir untuk zoom' : 'Klik node untuk info, klik ganda untuk buka di peta'}</span>
+          {dummy && <Badge tone="neutral" size="sm">Data contoh</Badge>}
+        </>
+      }
     >
-      <div className="relative min-h-[510px] flex-1 overflow-hidden rounded-chip bg-(--color-surface) max-sm:min-h-[360px]" style={{ viewTransitionName: 'netmap-map' }}>
-        {!data ? <div className="flex h-full items-center justify-center text-body text-(--color-muted)">Memuat peta</div> : (
+      <div
+        className="relative min-h-[480px] flex-1 overflow-hidden rounded-chip border border-(--color-border) bg-(--color-surface) max-sm:min-h-[340px]"
+        style={{ viewTransitionName: 'netmap-map' }}
+      >
+        {!data ? (
+          <div role="status" aria-label="Memuat peta jaringan" className="h-full min-h-[480px] max-sm:min-h-[340px]">
+            <Skeleton className="h-full w-full rounded-chip" />
+            <span className="sr-only">Memuat peta jaringan…</span>
+          </div>
+        ) : (
           <MapProvider>
             <MapView {...data} preview onDeviceDetail={(id) => navigate(devicePath(id))} />
-            {mode === 'logis' && <Suspense fallback={<div className="absolute inset-0 z-5 bg-(--color-surface)" />}><Topology data={data} /></Suspense>}
-            <div className="absolute top-3 right-3 z-8 flex items-start gap-2">
-              <span className="rounded-ctl border border-(--color-border) bg-(--color-bg) shadow-sm"><Segmented label="Tampilan peta" value={mode} onChange={setMode} options={[{ value: 'fisik', label: 'Fisik' }, { value: 'logis', label: 'Logis' }]} /></span>
-              {mode === 'fisik' && <span className="max-sm:hidden"><FloorPick data={data} /></span>}
-              {mode === 'fisik' && <Zoom />}
-            </div>
+            {mode === 'logis' && (
+              <Suspense
+                fallback={
+                  <div role="status" aria-label="Memuat topologi logis" className="absolute inset-0 z-5 bg-(--color-surface) p-4">
+                    <Skeleton className="h-full w-full rounded-chip" />
+                    <span className="sr-only">Memuat topologi logis…</span>
+                  </div>
+                }
+              >
+                <Topology data={data} />
+              </Suspense>
+            )}
             {mode === 'fisik' && (
-              <ul aria-label="Legenda" className={cx(floatBox, 'absolute bottom-3 left-3 z-2 flex flex-col gap-1 p-2.5 text-caption text-(--color-fg) max-sm:hidden')}>
-                {LEGEND.map(([t, l]) => <li key={t} className="flex items-center gap-2"><DeviceIcon type={t} label={false} />{l}</li>)}
-                <li className="flex items-center gap-2"><span aria-hidden className="inline-block size-2.5 rounded-full border-2 border-(--color-error)" />Down</li>
-                <li className="flex items-center gap-2"><span aria-hidden className="inline-block h-0.5 w-3 bg-(--color-muted)" />Kabel</li>
-              </ul>
+              <>
+                <div className="absolute top-3 right-3 z-8 flex items-start gap-2">
+                  <span className="max-sm:hidden"><FloorPick data={data} /></span>
+                  <Zoom />
+                </div>
+                <ul
+                  aria-label="Legenda peta"
+                  className={cx(floatBox, 'absolute bottom-3 left-3 z-2 flex flex-col gap-1 p-2.5 text-caption text-(--color-fg) max-sm:hidden')}
+                >
+                  {LEGEND.map(([t, l]) => (
+                    <li key={t} className="flex items-center gap-2">
+                      <DeviceIcon type={t} label={false} />
+                      <span>{l}</span>
+                    </li>
+                  ))}
+                  <li className="flex items-center gap-2">
+                    <span aria-hidden="true" className="inline-block size-2.5 rounded-full border-2 border-(--color-sig-down)" />
+                    <span>Mati</span>
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <span aria-hidden="true" className="inline-block h-0.5 w-3 bg-(--color-sig-normal)" />
+                    <span>Kabel</span>
+                  </li>
+                </ul>
+              </>
             )}
           </MapProvider>
         )}
