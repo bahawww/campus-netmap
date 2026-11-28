@@ -1,11 +1,16 @@
+import { useCallback } from 'react'
 import { flushSync } from 'react-dom'
 import { create } from 'zustand'
 
 // Router kecil di atas History API: rute aplikasi sedikit dan datar, jadi tanpa dependensi router.
 // Server sudah menyajikan index.html untuk semua jalur tanpa ekstensi (server/assets.ts, vite preview).
-const here = () => ({ path: location.pathname.replace(/\/+$/, '') || '/', search: location.search })
-export const useRoute = create<{ path: string; search: string }>(() => here())
-addEventListener('popstate', () => useRoute.setState(here()))
+const here = () =>
+  typeof location === 'undefined'
+    ? { path: '/', search: '' }
+    : { path: location.pathname.replace(/\/+$/, '') || '/', search: location.search }
+
+export const useRoute = create<{ path: string; search: string; navSeq: number }>(() => ({ ...here(), navSeq: 0 }))
+if (typeof addEventListener === 'function') addEventListener('popstate', () => useRoute.setState((s) => ({ ...here(), navSeq: s.navSeq + 1 })))
 
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -13,7 +18,7 @@ const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-r
 export function navigate(to: string, opts: { replace?: boolean; transition?: boolean } = {}) {
   const go = () => {
     history[opts.replace ? 'replaceState' : 'pushState'](null, '', to)
-    useRoute.setState(here())
+    useRoute.setState((s) => ({ ...here(), navSeq: s.navSeq + 1 }))
     scrollTo(0, 0)
   }
   const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown }
@@ -29,3 +34,49 @@ export const onLinkClick = (e: React.MouseEvent<HTMLAnchorElement>, opts?: { tra
 }
 
 export const devicePath = (id: string) => `/perangkat/${encodeURIComponent(id)}`
+
+// ---- Utilitas murni query string & hook useQueryState (PLAN.md §6)
+export function readQueryParam<T extends string>(
+  search: string,
+  key: string,
+  defaultValue: T,
+  allowed?: readonly T[],
+): T {
+  const raw = new URLSearchParams(search).get(key)
+  if (raw === null || raw === '') return defaultValue
+  if (allowed && !allowed.includes(raw as T)) return defaultValue
+  return raw as T
+}
+
+export function writeQueryParam(search: string, key: string, value: string, defaultValue: string): string {
+  const params = new URLSearchParams(search)
+  if (!value || value === defaultValue) params.delete(key)
+  else params.set(key, value)
+  const qs = params.toString()
+  return qs ? `?${qs}` : ''
+}
+
+// State halaman yang tersinkron ke URL via replaceState (tidak mengotori riwayat Back, dihapus saat bernilai default)
+export function useQueryState<T extends string>(
+  key: string,
+  defaultValue: T,
+  allowed?: readonly T[],
+): [T, (next: T) => void] {
+  const search = useRoute((s) => s.search)
+  const value = readQueryParam(search, key, defaultValue, allowed)
+  const setValue = useCallback(
+    (next: T) => {
+      const curSearch = typeof location === 'undefined' ? useRoute.getState().search : location.search
+      const nextSearch = writeQueryParam(curSearch, key, next, defaultValue)
+      if (nextSearch === curSearch) return
+      if (typeof history !== 'undefined' && typeof location !== 'undefined') {
+        history.replaceState(null, '', `${location.pathname}${nextSearch}${location.hash}`)
+        useRoute.setState(here())
+      } else {
+        useRoute.setState((s) => ({ ...s, search: nextSearch }))
+      }
+    },
+    [key, defaultValue],
+  )
+  return [value, setValue]
+}
