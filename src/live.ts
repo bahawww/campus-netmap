@@ -17,10 +17,14 @@ export const useLive = create<{ devices: Record<string, LiveState>; stable: Reco
   setEnabled: (enabled) => { set({ enabled }); try { localStorage.setItem('netmap-live', enabled ? '1' : '0') } catch { /* abaikan */ } },
 }))
 const NONE: Record<string, LiveState> = {}
+// Putar ulang (Digital twin, components/ReplayBar): selama on dan status historis sudah dimuat, status itu menggantikan status live
+// di semua tampilan; poll live tetap berjalan tapi tidak menimpa tampilan.
+export const useReplay = create<{ on: boolean; t: number | null; devices: Record<string, LiveState> }>(() => ({ on: false, t: null, devices: {} }))
+const usePast = () => useReplay((s) => (s.on && s.t !== null ? s.devices : null))
 // Status live yang dipakai tampilan: kosong kalau saklar "pakai status ping" dimatikan (server mungkin tak bisa menjangkau jaringan kampus)
-export const useLiveDevices = () => useLive((s) => (s.enabled ? s.stable : NONE))
+export const useLiveDevices = () => { const past = usePast(), live = useLive((s) => (s.enabled ? s.stable : NONE)); return past ?? live }
 // Data lengkap termasuk RTT (untuk popup / panel yang memang menampilkan RTT)
-export const useLiveFull = () => useLive((s) => (s.enabled ? s.devices : NONE))
+export const useLiveFull = () => { const past = usePast(), live = useLive((s) => (s.enabled ? s.devices : NONE)); return past ?? live }
 const sameStatus = (a: Record<string, LiveState>, b: Record<string, LiveState>) => {
   const ka = Object.keys(a)
   return ka.length === Object.keys(b).length && ka.every((k) => b[k] && a[k].status === b[k].status && a[k].since === b[k].since)
