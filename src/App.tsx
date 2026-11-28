@@ -14,6 +14,7 @@ const Devices = lazy(() => import('./pages/Devices'))
 const Anomalies = lazy(() => import('./pages/Anomalies'))
 const Access = lazy(() => import('./pages/Access'))
 const Monitoring = lazy(() => import('./pages/Monitoring'))
+const Kiosk = lazy(() => import('./pages/Kiosk'))
 
 export default function App() {
   const path = useRoute((s) => s.path)
@@ -24,7 +25,8 @@ export default function App() {
   if (legacy) return null
 
   const detail = /^\/perangkat\/([^/]+)$/.exec(path)
-  const fallback = <Shell crumbs={[{ label: 'Jaringan kampus' }]}><PanelSkeleton /></Shell>
+  // Layar dinding tanpa Shell, termasuk saat chunk-nya dimuat
+  const fallback = path === '/dinding' ? null : <Shell crumbs={[{ label: 'Jaringan kampus' }]}><PanelSkeleton /></Shell>
   return (
     <Suspense fallback={fallback}>
       {path === '/' ? <Overview />
@@ -34,6 +36,7 @@ export default function App() {
         : path === '/anomali' ? <Anomalies />
         : path === '/akses' ? <Access />
         : path === '/pemantauan' ? <Monitoring />
+        : path === '/dinding' ? <Kiosk />
         : (
           <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Tidak ditemukan' }]}>
             <div className="mx-auto max-w-[1280px]"><EmptyState title="Halaman tidak ditemukan" description={`Tidak ada halaman di ${path}.`} action={<a href="/" onClick={(e) => { e.preventDefault(); navigate('/') }} className="text-body text-(--color-accent) hover:underline">Kembali ke Ringkasan</a>} /></div>
