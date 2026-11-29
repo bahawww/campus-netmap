@@ -28,7 +28,7 @@ describe('kontrak buttonCls & iconButtonCls', () => {
     const cls = buttonCls({ variant: 'primary' })
     expect(cls).toContain('bg-(--color-accent-fill)')
     expect(cls).toContain('text-(--color-on-fill)')
-    expect(cls).toContain('rounded-ctl')
+    expect(cls).toContain('rounded-full') // tombol teks = pil (arah Apple)
     expect(cls).toContain('focus-visible:outline-2')
     expect(cls).toContain('pointer-coarse:min-h-11')
   })
