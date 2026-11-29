@@ -83,10 +83,32 @@ function drawPdfShape(doc: { circle: (x: number, y: number, r: number, s: string
   else doc.lines([[r, r], [-r, r], [-r, -r]], x, y - r, [1, 1], 'FD', true)
 }
 
+// Plus Jakarta Sans di PDF: TTF statis di public/fonts (di-instance dari font variabel fontsource).
+// Gagal dimuat (offline/404): PDF tetap jadi dengan Helvetica.
+type Pdf = InstanceType<typeof import('jspdf').jsPDF>
+async function embedFont(doc: Pdf): Promise<string> {
+  try {
+    for (const [style, file] of [['normal', 'Regular'], ['bold', 'Bold']] as const) {
+      const res = await fetch(`/fonts/PlusJakartaSans-${file}.ttf`)
+      if (!res.ok) throw new Error(`font ${res.status}`)
+      const buf = new Uint8Array(await res.arrayBuffer())
+      let bin = ''
+      for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000))
+      doc.addFileToVFS(`PlusJakartaSans-${file}.ttf`, btoa(bin))
+      doc.addFont(`PlusJakartaSans-${file}.ttf`, 'PlusJakartaSans', style)
+    }
+    doc.setFont('PlusJakartaSans', 'normal')
+    return 'PlusJakartaSans'
+  } catch {
+    return 'helvetica'
+  }
+}
+
 export async function exportPdf(d: Data, only?: { building: string }, live: Record<string, LiveState> = {}) {
   const { jsPDF } = await import('jspdf')
   const { default: autoTable } = await import('jspdf-autotable')
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
+  const font = await embedFont(doc)
   const W = 297, H = 210, M = 12
   let first = true
   const buildings = d.buildings.filter((b) => !only || b.id === only.building)
@@ -171,10 +193,10 @@ export async function exportPdf(d: Data, only?: { building: string }, live: Reco
   const keep = (r: { b: (string | undefined)[] }) => !only || r.b.includes(only.building)
   doc.addPage()
   doc.setFontSize(13); doc.setTextColor(...hex(PDF_PAL.surface.fg)); doc.text('Inventaris perangkat', M, M + 4)
-  autoTable(doc, { head: [DEVICE_HEAD], body: devices.filter(keep).map((x) => x.row.map(String)), startY: M + 8, styles: { fontSize: 7 }, headStyles: { fillColor: hex(PDF_PAL.surface.accentFill) }, margin: { left: M, right: M } })
+  autoTable(doc, { head: [DEVICE_HEAD], body: devices.filter(keep).map((x) => x.row.map(String)), startY: M + 8, styles: { font, fontSize: 7 }, headStyles: { fillColor: hex(PDF_PAL.surface.accentFill) }, margin: { left: M, right: M } })
   doc.addPage()
   doc.setFontSize(13); doc.setTextColor(...hex(PDF_PAL.surface.fg)); doc.text('Daftar kabel', M, M + 4)
-  autoTable(doc, { head: [CABLE_HEAD], body: cables.filter(keep).map((x) => x.row.map(String)), startY: M + 8, styles: { fontSize: 7 }, headStyles: { fillColor: hex(PDF_PAL.surface.accentFill) }, margin: { left: M, right: M } })
+  autoTable(doc, { head: [CABLE_HEAD], body: cables.filter(keep).map((x) => x.row.map(String)), startY: M + 8, styles: { font, fontSize: 7 }, headStyles: { fillColor: hex(PDF_PAL.surface.accentFill) }, margin: { left: M, right: M } })
 
   download(doc.output('blob'), `netmap-denah-${stamp()}.pdf`)
 }
@@ -184,6 +206,7 @@ export async function exportPdf(d: Data, only?: { building: string }, live: Reco
 export async function exportLabels(d: Data, origin: string, only?: { building: string }) {
   const [{ jsPDF }, { encode }] = await Promise.all([import('jspdf'), import('uqr')])
   const doc = new jsPDF({ unit: 'mm', format: 'a4' })
+  const font = await embedFont(doc)
   const COLS = 3, ROWS = 8, LW = 70, LH = 37.125, Q = 28
   const bName = (id: string) => d.buildings.find((b) => b.id === id)?.name ?? id
   const fName = (id: string, lv: number) => floorName(d.buildings.find((b) => b.id === id), lv)
@@ -198,9 +221,9 @@ export async function exportLabels(d: Data, origin: string, only?: { building: s
     doc.setFillColor(0, 0, 0)
     qr.data.forEach((row, r) => row.forEach((on, c) => { if (on) doc.rect(qx + c * s, qy + r * s, s + 0.01, s + 0.01, 'F') }))
     const tx = qx + Q + 3, tw = LW - (tx - x) - 3
-    doc.setTextColor(20); doc.setFontSize(10); doc.setFont('helvetica', 'bold')
+    doc.setTextColor(20); doc.setFontSize(10); doc.setFont(font, 'bold')
     doc.text(doc.splitTextToSize(p.name, tw).slice(0, 2), tx, qy + 4)
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(70)
+    doc.setFont(font, 'normal'); doc.setFontSize(7.5); doc.setTextColor(70)
     doc.text([TYPE[p.type] ?? p.type, p.ip || '–', ...doc.splitTextToSize(`${bName(p.building)} · ${fName(p.building, p.level)}${p.room ? ` · ${p.room}` : ''}`, tw).slice(0, 2)], tx, qy + 13)
   })
   if (!devs.length) doc.text('Belum ada perangkat.', 10, 10)

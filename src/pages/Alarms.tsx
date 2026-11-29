@@ -351,7 +351,7 @@ function AlarmLedger({
                     type="button"
                     aria-expanded={isExpanded}
                     onClick={() => toggle(a.id)}
-                    className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-ctl border border-(--color-border) bg-(--color-surface) px-3 text-caption font-title text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
+                    className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border border-(--color-border) bg-(--color-surface) px-3 text-caption font-title text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
                   >
                     <ChevronRight aria-hidden="true" className={cx('size-3.5 transition-transform duration-(--motion-dur-fast)', isExpanded && 'rotate-90')} />
                     {children.length} perangkat terdampak
@@ -1028,7 +1028,7 @@ export default function Alarms() {
           items={tabItems}
           variant="underline"
           idPrefix="alarm-tabs"
-          className="overflow-x-auto"
+          className="scroll-fade-x"
         />
 
         <TabPanel id="aktif" value={tab} idPrefix="alarm-tabs" className="flex flex-col gap-4">
@@ -1061,7 +1061,7 @@ export default function Alarms() {
                 label="Filter status alarm"
                 value={statusFilter}
                 onChange={setStatusFilter}
-                className="max-w-full overflow-x-auto"
+                className="max-w-full scroll-fade-x"
                 options={[
                   { value: 'semua', label: `Semua (${active.length})` },
                   { value: 'open', label: `Terbuka (${active.filter((a) => a.state === 'open' && !a.suppressed).length})`, tone: 'error' },

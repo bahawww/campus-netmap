@@ -21,9 +21,9 @@ export const btn = (v: BtnVariant = 'default', size: 'sm' | 'md' | 'lg' = 'md') 
     pressed: v === 'on',
   })
 
-// Kontrol bundar/kotak mengambang di atas peta (padat, tanpa blur)
+// Kontrol bundar/kotak mengambang di atas peta (kaca: utilitas glass di tokens.css)
 export const mapBtn = iconButtonCls({ variant: 'map', size: 'lg' })
-export const floating = 'rounded-card border border-(--color-border) bg-(--color-bg) shadow-float'
+export const floating = 'glass rounded-card'
 
 // Isian form (dibangun di atas fieldCls, hanya memakai token peran)
 export const input = fieldCls({ size: 'md' })
@@ -60,17 +60,17 @@ export const summary = 'flex cursor-pointer list-none items-center gap-1.5 text-
 export const sectionBody = 'mt-2'
 
 // Chip filter (checkbox berlabel)
-export const chip = 'inline-flex cursor-pointer items-center gap-1.5 rounded-chip border border-(--color-border) bg-(--color-bg) px-2.5 py-1 text-caption font-title text-(--color-fg) transition-colors duration-(--motion-dur-fast) hover:bg-(--color-surface) has-checked:border-(--color-accent)/40 has-checked:bg-(--color-surface-accent) has-checked:text-(--color-accent)'
+export const chip = 'inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-(--color-border) bg-(--color-bg) px-2.5 py-1 text-caption font-title text-(--color-fg) transition-colors duration-(--motion-dur-fast) hover:bg-(--color-surface) has-checked:border-(--color-accent)/40 has-checked:bg-(--color-surface-accent) has-checked:text-(--color-accent)'
 
 // Status UP / DOWN
 export const stUp = 'font-title text-(--color-success)'
 export const stDown = 'font-title text-(--color-error)'
 
 // Tombol segmen (legacy helper; pemanggil utama memakai primitif <Segmented>)
-export const seg = 'inline-flex gap-0.5 rounded-ctl bg-(--color-surface-2) p-0.5'
+export const seg = 'inline-flex gap-0.5 rounded-full bg-(--color-surface-2) p-0.5'
 export const segBtn = (on: boolean, tone: 'primary' | 'up' | 'down' = 'primary') =>
   cx(
-    'flex min-h-7 cursor-pointer items-center justify-center rounded-chip border px-2.5 text-caption font-title transition-colors duration-(--motion-dur-fast)',
+    'flex min-h-7 cursor-pointer items-center justify-center rounded-full border px-2.5 text-caption font-title transition-colors duration-(--motion-dur-fast)',
     on
       ? (tone === 'up' ? 'border-(--color-border) bg-(--color-surface-success) text-(--color-success)' : tone === 'down' ? 'border-(--color-border) bg-(--color-surface-error) text-(--color-error)' : 'border-(--color-border) bg-(--color-bg) text-(--color-fg)')
       : 'border-transparent text-(--color-muted) hover:text-(--color-fg)',

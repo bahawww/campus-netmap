@@ -422,7 +422,7 @@ export default function Devices() {
         >
           <div className="flex flex-col gap-2.5">
             <div className="flex flex-wrap items-center gap-2">
-              <div className="max-w-full overflow-x-auto">
+              <div className="max-w-full scroll-fade-x">
                 <Segmented<StatusFilter>
                   label="Filter status"
                   value={statusFilter}
@@ -435,7 +435,7 @@ export default function Devices() {
                   ]}
                 />
               </div>
-              <div className="max-w-full overflow-x-auto">
+              <div className="max-w-full scroll-fade-x">
                 <Segmented<TypeFilter>
                   label="Filter jenis"
                   value={typeFilter}
@@ -449,7 +449,7 @@ export default function Devices() {
                   ]}
                 />
               </div>
-              <div className="max-w-full overflow-x-auto">
+              <div className="max-w-full scroll-fade-x">
                 <Segmented<PortFilter>
                   label="Filter port"
                   value={portFilter}

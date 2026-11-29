@@ -319,7 +319,7 @@ export default function Anomalies() {
                 label="Filter keparahan"
                 value={sev}
                 onChange={setSev}
-                className="max-w-full overflow-x-auto"
+                className="max-w-full scroll-fade-x"
                 options={[
                   { value: 'semua', label: 'Semua keparahan' },
                   { value: 'critical', label: 'Kritis', tone: 'error' },
@@ -330,7 +330,7 @@ export default function Anomalies() {
                 label="Filter status anomali"
                 value={stateFilter}
                 onChange={setStateFilter}
-                className="max-w-full overflow-x-auto"
+                className="max-w-full scroll-fade-x"
                 options={[
                   { value: 'semua', label: 'Semua status' },
                   { value: 'aktif', label: 'Aktif', tone: 'error' },

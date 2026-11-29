@@ -639,7 +639,7 @@ export default function Access() {
                 title="Peran dan izin"
                 subtitle="Ringkasan hak akses tiap peran."
               >
-                <div className="overflow-x-auto">
+                <div className="scroll-fade-x">
                   <table className="w-full border-collapse text-caption">
                     <thead>
                       <tr className="border-b border-(--color-border)">

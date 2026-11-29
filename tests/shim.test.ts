@@ -81,4 +81,11 @@ describe('pagar Fase 8: satu sumber warna & anti-slop', () => {
     }
     expect(hits).toEqual([])
   })
+
+  it('blur hanya lewat utilitas glass di src/formwork/tokens.css (tanpa backdrop-filter di file lain)', () => {
+    const re = /backdrop-filter|backdropFilter/
+    const hits = ALL_FILES.map((f) => relative(ROOT, f))
+      .filter((rel) => rel !== join('src', 'formwork', 'tokens.css') && re.test(readFileSync(join(ROOT, rel), 'utf8')))
+    expect(hits).toEqual([])
+  })
 })
