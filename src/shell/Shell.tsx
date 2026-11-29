@@ -374,6 +374,18 @@ function StatusPill() {
 
 export interface Crumb { label: string; href?: string }
 
+function EdgeBlur({ edge }: { edge: 'top' | 'bottom' }) {
+  return (
+    <div className={`p-blur p-blur--${edge}`} aria-hidden="true">
+      <div className="l1" />
+      <div className="l2" />
+      <div className="l3" />
+      <div className="l4" />
+      <div className="scrim" />
+    </div>
+  )
+}
+
 export default function Shell({ crumbs, actions, mobileActions, children, bleed }: {
   crumbs: Crumb[]; actions?: ReactNode; mobileActions?: ReactNode; children: ReactNode
   bleed?: boolean // isi memenuhi area tanpa padding dan tanpa gulir halaman (peta penuh)
@@ -440,8 +452,16 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
         <RailFooter collapsed={collapsed} />
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-13 shrink-0 items-center justify-between gap-2 border-b border-(--color-border) bg-(--color-bg) px-3 sm:px-4 print:hidden">
+      <div className="relative flex min-w-0 flex-1 flex-col">
+        {/* Halaman gulir: konten lewat di bawah header -> progressive blur tepi (spec zona 1). Peta (bleed): header padat. */}
+        {!bleed && <EdgeBlur edge="top" />}
+        {!bleed && <EdgeBlur edge="bottom" />}
+        <header
+          className={cx(
+            'z-50 flex h-13 shrink-0 items-center justify-between gap-2 border-b border-(--color-border) px-3 sm:px-4 print:hidden',
+            bleed ? 'sticky top-0 bg-(--color-bg)' : 'absolute inset-x-0 top-0',
+          )}
+        >
           <div className="flex min-w-0 items-center gap-2">
             <IconButton
               label="Buka menu"
@@ -492,7 +512,9 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
           tabIndex={-1}
           className={cx(
             'relative min-h-0 min-w-0 flex-1 focus:outline-none',
-            bleed ? 'overflow-hidden' : 'overflow-y-auto p-4 sm:p-6 print:overflow-visible print:p-0',
+            bleed
+              ? 'overflow-hidden'
+              : 'scroll-pt-17 scroll-pb-19 overflow-y-auto px-4 pt-17 pb-23 sm:px-6 sm:pt-19 sm:pb-25 print:overflow-visible print:p-0',
           )}
         >
           {children}

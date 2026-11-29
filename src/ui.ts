@@ -21,9 +21,9 @@ export const btn = (v: BtnVariant = 'default', size: 'sm' | 'md' | 'lg' = 'md') 
     pressed: v === 'on',
   })
 
-// Kontrol bundar/kotak mengambang di atas peta (padat, tanpa blur)
+// Kontrol bundar/kotak mengambang di atas peta (kaca: utilitas glass di tokens.css)
 export const mapBtn = iconButtonCls({ variant: 'map', size: 'lg' })
-export const floating = 'rounded-card border border-(--color-border) bg-(--color-bg) shadow-float'
+export const floating = 'glass rounded-card'
 
 // Isian form (dibangun di atas fieldCls, hanya memakai token peran)
 export const input = fieldCls({ size: 'md' })

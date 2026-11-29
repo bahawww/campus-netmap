@@ -23,10 +23,11 @@ const ALL_PRIMITIVE_FILES = [
 ]
 
 describe('kontrak buttonCls & iconButtonCls', () => {
-  it('primary memakai isi gelap --color-fg + teks --color-bg (PLAN §10 Q6)', () => {
+  it('primary = biru solid --color-accent-fill + teks --color-on-fill; cta = lime lewat utilitas cta-solid (spec)', () => {
+    expect(buttonCls({ variant: 'cta' }).split(' ')).toContain('cta-solid')
     const cls = buttonCls({ variant: 'primary' })
-    expect(cls).toContain('bg-(--color-fg)')
-    expect(cls).toContain('text-(--color-bg)')
+    expect(cls).toContain('bg-(--color-accent-fill)')
+    expect(cls).toContain('text-(--color-on-fill)')
     expect(cls).toContain('rounded-ctl')
     expect(cls).toContain('focus-visible:outline-2')
     expect(cls).toContain('pointer-coarse:min-h-11')
@@ -55,10 +56,10 @@ describe('kontrak buttonCls & iconButtonCls', () => {
     expect(buttonCls({ size: 'lg' })).toContain('h-10')
   })
 
-  it('iconButtonCls mendukung secondary/ghost/map tanpa backdrop-blur dan ukuran size-7/8/10', () => {
+  it('iconButtonCls mendukung secondary/ghost/map (map = kaca lewat utilitas glass) dan ukuran size-7/8/10', () => {
     const mapCls = iconButtonCls({ variant: 'map', size: 'lg' })
-    expect(mapCls).toContain('shadow-float')
-    expect(mapCls).toContain('bg-(--color-bg)')
+    expect(mapCls).not.toContain('shadow-float') // rim + bayangan dimiliki utilitas glass
+    expect(mapCls.split(' ')).toContain('glass')
     expect(mapCls).toContain('size-10')
     expect(mapCls).toContain('pointer-coarse:size-11')
     expect(mapCls).not.toContain('backdrop-blur')

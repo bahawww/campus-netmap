@@ -273,7 +273,7 @@ function MapActionsMenu() {
           role="menu"
           aria-label="Aksi peta lainnya"
           onKeyDown={onMenuKey}
-          className="absolute top-full right-0 z-40 mt-1.5 flex w-48 flex-col gap-0.5 rounded-card border border-(--color-border) bg-(--color-bg) p-1.5 shadow-float"
+          className="glass absolute top-full right-0 z-40 mt-1.5 flex w-48 flex-col gap-0.5 rounded-card p-1.5"
         >
           <button
             type="button"

@@ -29,7 +29,7 @@ export function Table({
         aria-label={caption}
         tabIndex={0}
         className={cx(
-          'overflow-x-auto focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 print:overflow-visible',
+          'scroll-fade-x focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 print:overflow-visible',
           wrapperClassName,
         )}
       >
