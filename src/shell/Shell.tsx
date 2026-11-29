@@ -1,4 +1,4 @@
-// DashboardShell NetTwin: rail kiri 216px (ciut 56px) dengan 2 grup halus + header 52px + Command Palette + satu pill status terpadu.
+// DashboardShell NetTwin: rail kiri 240px (ciut 56px) dengan 2 grup halus + header 52px + Command Palette + satu pill status terpadu.
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   Activity,
@@ -90,22 +90,22 @@ function NavLink({
       title={collapsed ? full : undefined}
       onClick={(e) => { onLinkClick(e); onPicked?.() }}
       className={cx(
-        'flex min-h-9 items-center gap-2.5 rounded-ctl px-2.5 py-1.5 text-body transition-colors duration-(--motion-dur-fast) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11',
+        'flex min-h-9 items-center gap-2.5 rounded-full px-2.5 py-1.5 text-body transition-colors duration-(--motion-dur-fast) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11',
         collapsed && 'justify-center px-0',
         active
-          ? 'bg-(--color-surface-2) font-title text-(--color-fg)'
-          : 'text-(--color-muted) hover:bg-(--color-surface-2)/60 hover:text-(--color-fg)',
+          ? 'bg-(--color-surface-accent) font-title text-(--color-accent)'
+          : 'text-(--color-muted) hover:bg-(--color-surface) hover:text-(--color-fg)',
       )}
     >
       <span className="relative flex shrink-0">
-        <Icon aria-hidden="true" className={cx('size-4', active && 'text-(--color-accent)')} />
+        <Icon aria-hidden="true" className="size-4" />
         {n > 0 && collapsed && (
           <span aria-hidden="true" className="absolute -top-1 -right-1 size-2 rounded-full bg-(--color-error-fill)" />
         )}
       </span>
       {!collapsed && <span className="truncate">{label}</span>}
       {n > 0 && !collapsed && (
-        <span aria-hidden="true" className="ml-auto rounded-chip bg-(--color-error-fill) px-1.5 py-0.5 text-micro font-figure tabular-nums text-(--color-on-fill)">
+        <span aria-hidden="true" className="ml-auto rounded-full bg-(--color-error-fill) px-1.5 py-0.5 text-micro font-figure tabular-nums text-(--color-on-fill)">
           {n > 99 ? '99+' : n}
         </span>
       )}
@@ -117,10 +117,10 @@ function Nav({ collapsed, onPicked }: { collapsed: boolean; onPicked?: () => voi
   const path = useRoute((s) => s.path)
   const openAlarms = useAlarms((s) => s.active.filter(isOpen).length)
   return (
-    <nav aria-label="Menu utama" className="flex flex-col gap-3">
+    <nav aria-label="Menu utama" className="flex flex-col gap-4">
       {NAV_GROUPS.map((group, idx) => (
-        <div key={group.label} className={cx('flex flex-col gap-0.5', idx > 0 && 'border-t border-(--color-border) pt-3')}>
-          {!collapsed && <span className="px-2.5 pb-1 text-caption text-(--color-subtle)">{group.label}</span>}
+        <div key={group.label} className={cx('flex flex-col gap-0.5', collapsed && idx > 0 && 'border-t border-(--color-border) pt-3')}>
+          {!collapsed && <span className="px-2.5 pb-1.5 text-micro font-title tracking-[0.06em] text-(--color-subtle) uppercase">{group.label}</span>}
           {group.items.map((item) => (
             <NavLink
               key={item.href}
@@ -143,7 +143,7 @@ function RailFooter({ collapsed, onPicked }: { collapsed: boolean; onPicked?: ()
   const path = useRoute((s) => s.path)
   const role = useMe((s) => s.role)
   return (
-    <div className="flex flex-col gap-2 border-t border-(--color-border) pt-2.5">
+    <div className="flex flex-col gap-2">
       <div className="flex flex-col gap-0.5">
         {role === 'admin' && (
           <NavLink
@@ -164,18 +164,34 @@ function RailFooter({ collapsed, onPicked }: { collapsed: boolean; onPicked?: ()
           onPicked={onPicked}
         />
       </div>
-      <div className="border-t border-(--color-border) pt-2">
+      <div className="rounded-card bg-(--color-surface) p-1">
         <UserBlock collapsed={collapsed} />
       </div>
     </div>
   )
 }
 
+// Logo NetTwin: kubus yang satu sisinya larut jadi titik (fisik -> data). Potongan kecil (2x2 titik) sama dengan public/favicon.svg.
+function LogoMark({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 256 256" aria-hidden="true" className={className} fill="currentColor">
+      <path d="M131.7 19.5L221.8 71.5L131.7 123.5L41.6 71.5ZM36.4 80.5L126.5 132.5L126.5 236.5L36.4 184.5Z" />
+      <circle cx="159.4" cy="145.5" r="22" />
+      <circle cx="159.4" cy="197.5" r="22" />
+      <circle cx="201.7" cy="121.1" r="14" />
+      <circle cx="201.7" cy="173.1" r="14" />
+    </svg>
+  )
+}
+
 function Brand({ sub }: { sub?: string }) {
   return (
-    <div className="flex min-w-0 flex-col">
-      <span className="truncate text-body font-title text-(--color-fg)">NetTwin Kampus</span>
-      <span className="truncate text-caption text-(--color-muted)">{sub ?? 'Pemantauan jaringan'}</span>
+    <div className="flex min-w-0 items-center gap-2.5">
+      <LogoMark className="size-8 shrink-0 text-(--color-accent)" />
+      <span className="flex min-w-0 flex-col">
+        <span className="truncate text-body font-title text-(--color-fg)">NetTwin Kampus</span>
+        <span className="truncate text-caption text-(--color-subtle)">{sub ?? 'Pemantauan jaringan'}</span>
+      </span>
     </div>
   )
 }
@@ -192,7 +208,7 @@ function UserBlock({ collapsed }: { collapsed: boolean }) {
       href="/account"
       title={`${name}: akun dan kata sandi`}
       aria-label={collapsed ? `Akun ${name}` : undefined}
-      className="flex min-h-9 min-w-0 items-center gap-2 rounded-ctl px-1 py-1 transition-colors duration-(--motion-dur-fast) hover:bg-(--color-surface-2)/60 focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11"
+      className="flex min-h-9 min-w-0 items-center gap-2 rounded-full px-1 py-1 transition-colors duration-(--motion-dur-fast) hover:bg-(--color-surface-2)/60 focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11"
     >
       <span
         aria-hidden="true"
@@ -201,7 +217,7 @@ function UserBlock({ collapsed }: { collapsed: boolean }) {
       >
         {(name.trim()[0] ?? '?').toUpperCase()}
       </span>
-      {!collapsed && <span className="truncate text-body text-(--color-fg)">{name}</span>}
+      {!collapsed && <span className="truncate text-body font-title text-(--color-fg)">{name}</span>}
     </a>
   )
   const out = (
@@ -317,10 +333,9 @@ function StatusPill() {
         title={`Status: ${label}`}
         onClick={() => setOpen((v) => !v)}
         className={cx(
-          'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-ctl border border-(--color-border) px-2 text-caption font-title whitespace-nowrap transition-colors duration-(--motion-dur-fast) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11 max-sm:justify-center',
+          'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-(--color-border) px-3 text-caption font-title whitespace-nowrap transition-colors duration-(--motion-dur-fast) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11 max-sm:justify-center',
           TONE_SURFACE[tone],
           TONE_TEXT[tone],
-          dummy && !offline && !stale && 'border-dashed border-(--color-border-strong)',
         )}
       >
         <span aria-hidden="true" className={cx('size-2 shrink-0 rounded-full', TONE_BG[tone])} />
@@ -335,7 +350,7 @@ function StatusPill() {
         >
           <div className="mb-2.5 flex items-center justify-between gap-2 border-b border-(--color-border) pb-2">
             <span className="font-title text-(--color-fg)">Status koneksi</span>
-            <span className={cx('inline-flex items-center gap-1.5 rounded-chip px-2 py-0.5 text-micro font-title', TONE_SURFACE[tone], TONE_TEXT[tone])}>
+            <span className={cx('inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-micro font-title', TONE_SURFACE[tone], TONE_TEXT[tone])}>
               <span aria-hidden="true" className={cx('size-1.5 rounded-full', TONE_BG[tone])} />
               {label}
             </span>
@@ -373,6 +388,18 @@ function StatusPill() {
 }
 
 export interface Crumb { label: string; href?: string }
+
+function EdgeBlur() {
+  return (
+    <div className="p-blur p-blur--top" aria-hidden="true">
+      <div className="l1" />
+      <div className="l2" />
+      <div className="l3" />
+      <div className="l4" />
+      <div className="scrim" />
+    </div>
+  )
+}
 
 export default function Shell({ crumbs, actions, mobileActions, children, bleed }: {
   crumbs: Crumb[]; actions?: ReactNode; mobileActions?: ReactNode; children: ReactNode
@@ -419,8 +446,8 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
       <aside
         aria-label="Navigasi"
         className={cx(
-          'hidden shrink-0 flex-col justify-between border-r border-(--color-border) bg-(--color-surface) p-2.5 lg:flex print:hidden',
-          collapsed ? 'w-14' : 'w-54',
+          'hidden shrink-0 flex-col justify-between border-r border-(--color-border) bg-(--color-bg) p-2.5 lg:flex print:hidden',
+          collapsed ? 'w-14' : 'w-60',
         )}
       >
         <div className="flex flex-col gap-4">
@@ -440,8 +467,15 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
         <RailFooter collapsed={collapsed} />
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-13 shrink-0 items-center justify-between gap-2 border-b border-(--color-border) bg-(--color-bg) px-3 sm:px-4 print:hidden">
+      <div className="relative flex min-w-0 flex-1 flex-col">
+        {/* Halaman gulir: konten lewat di bawah header -> progressive blur tepi atas (spec zona 1). Peta (bleed): header padat. */}
+        {!bleed && <EdgeBlur />}
+        <header
+          className={cx(
+            'z-50 flex h-13 shrink-0 items-center justify-between gap-2 border-b border-(--color-border) px-3 sm:px-4 print:hidden',
+            bleed ? 'sticky top-0 bg-(--color-bg)' : 'absolute inset-x-0 top-0',
+          )}
+        >
           <div className="flex min-w-0 items-center gap-2">
             <IconButton
               label="Buka menu"
@@ -474,11 +508,11 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
               aria-label="Cari cepat (Ctrl+K)"
               title="Cari perangkat, gedung, halaman (Ctrl+K)"
               onClick={() => setPaletteOpen(true)}
-              className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-ctl border border-(--color-border) bg-(--color-surface) px-2 text-caption text-(--color-muted) transition-colors duration-(--motion-dur-fast) hover:border-(--color-border-strong) hover:text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11 max-md:size-8 max-md:justify-center max-md:px-0"
+              className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-full border border-(--color-border) bg-(--color-surface) pr-1.5 pl-3 text-caption text-(--color-muted) transition-colors duration-(--motion-dur-fast) hover:border-(--color-border-strong) hover:text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11 max-md:size-8 max-md:justify-center max-md:px-0"
             >
               <Search aria-hidden="true" className="size-3.5 shrink-0" />
               <span className="max-md:hidden">Cari</span>
-              <kbd className="rounded-chip border border-(--color-border) bg-(--color-bg) px-1.5 py-0.5 font-mono text-micro text-(--color-subtle) max-md:hidden">Ctrl K</kbd>
+              <kbd className="rounded-full border border-(--color-border) bg-(--color-bg) px-1.5 py-0.5 font-mono text-micro text-(--color-subtle) max-md:hidden">Ctrl K</kbd>
             </button>
             <StatusPill />
             {actions && <span className="hidden items-center gap-2 lg:flex">{actions}</span>}
@@ -492,7 +526,9 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
           tabIndex={-1}
           className={cx(
             'relative min-h-0 min-w-0 flex-1 focus:outline-none',
-            bleed ? 'overflow-hidden' : 'overflow-y-auto p-4 sm:p-6 print:overflow-visible print:p-0',
+            bleed
+              ? 'overflow-hidden'
+              : 'scroll-pt-20 overflow-y-auto px-4 pt-20 pb-4 sm:px-6 sm:pt-22 sm:pb-6 print:overflow-visible print:p-0',
           )}
         >
           {children}

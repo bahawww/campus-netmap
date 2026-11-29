@@ -70,9 +70,9 @@ describe('kontrak Fase 7: layar peta & editor', () => {
     expect(twin).toContain('MapActionsMenu')
   })
 
-  it('semua file peta & editor bebas dari backdrop-blur, bg-white hardcoded, kelas slop, emoji mata, dan glyph panah', () => {
+  it('semua file peta & editor bebas dari backdrop-blur mentah (blur hanya lewat glass), bg-white hardcoded, kelas slop, emoji mata, dan glyph panah', () => {
     const forbidden: ReadonlyArray<[string, RegExp]> = [
-      ['backdrop-blur', /\bbackdrop-blur\b/],
+      ['backdrop-blur mentah', /\bbackdrop-blur\b/],
       ['bg-white', /\bbg-white\b/],
       ['rounded-2xl / shadow-2xl / transition-all', /\b(?:rounded-2xl|shadow-2xl|transition-all)\b/],
       ['emoji mata', /👁/],

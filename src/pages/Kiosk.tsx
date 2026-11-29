@@ -496,7 +496,7 @@ export default function Kiosk() {
                       else if (e.key === 'End') { e.preventDefault(); selectSlide(SLIDES.length - 1) }
                     }}
                     className={cx(
-                      'inline-flex h-8 cursor-pointer items-center gap-2 rounded-ctl border px-3 text-caption font-title transition-colors duration-(--motion-dur-fast) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11',
+                      'inline-flex h-8 cursor-pointer items-center gap-2 rounded-full border px-3 text-caption font-title transition-colors duration-(--motion-dur-fast) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11',
                       active
                         ? 'border-(--color-accent) bg-(--color-surface-accent) text-(--color-accent)'
                         : 'border-(--color-border) bg-(--color-bg) text-(--color-muted) hover:text-(--color-fg)',
