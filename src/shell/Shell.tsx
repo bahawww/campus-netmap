@@ -1,4 +1,4 @@
-// DashboardShell NetTwin: rail kiri 216px (ciut 56px) dengan 2 grup halus + header 52px + Command Palette + satu pill status terpadu.
+// DashboardShell NetTwin: rail kiri 240px (ciut 56px) dengan 2 grup halus + header 52px + Command Palette + satu pill status terpadu.
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   Activity,
@@ -10,6 +10,7 @@ import {
   Map as MapIcon,
   Menu,
   MonitorPlay,
+  Network,
   PanelLeft,
   RefreshCw,
   Search,
@@ -90,15 +91,15 @@ function NavLink({
       title={collapsed ? full : undefined}
       onClick={(e) => { onLinkClick(e); onPicked?.() }}
       className={cx(
-        'flex min-h-9 items-center gap-2.5 rounded-ctl px-2.5 py-1.5 text-body transition-colors duration-(--motion-dur-fast) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11',
+        'flex min-h-9 items-center gap-2.5 rounded-full px-2.5 py-1.5 text-body transition-colors duration-(--motion-dur-fast) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11',
         collapsed && 'justify-center px-0',
         active
-          ? 'bg-(--color-surface-2) font-title text-(--color-fg)'
-          : 'text-(--color-muted) hover:bg-(--color-surface-2)/60 hover:text-(--color-fg)',
+          ? 'bg-(--color-surface-accent) font-title text-(--color-accent)'
+          : 'text-(--color-muted) hover:bg-(--color-surface) hover:text-(--color-fg)',
       )}
     >
       <span className="relative flex shrink-0">
-        <Icon aria-hidden="true" className={cx('size-4', active && 'text-(--color-accent)')} />
+        <Icon aria-hidden="true" className="size-4" />
         {n > 0 && collapsed && (
           <span aria-hidden="true" className="absolute -top-1 -right-1 size-2 rounded-full bg-(--color-error-fill)" />
         )}
@@ -117,10 +118,10 @@ function Nav({ collapsed, onPicked }: { collapsed: boolean; onPicked?: () => voi
   const path = useRoute((s) => s.path)
   const openAlarms = useAlarms((s) => s.active.filter(isOpen).length)
   return (
-    <nav aria-label="Menu utama" className="flex flex-col gap-3">
+    <nav aria-label="Menu utama" className="flex flex-col gap-4">
       {NAV_GROUPS.map((group, idx) => (
-        <div key={group.label} className={cx('flex flex-col gap-0.5', idx > 0 && 'border-t border-(--color-border) pt-3')}>
-          {!collapsed && <span className="px-2.5 pb-1 text-caption text-(--color-subtle)">{group.label}</span>}
+        <div key={group.label} className={cx('flex flex-col gap-0.5', collapsed && idx > 0 && 'border-t border-(--color-border) pt-3')}>
+          {!collapsed && <span className="px-2.5 pb-1.5 text-micro font-title tracking-[0.06em] text-(--color-subtle) uppercase">{group.label}</span>}
           {group.items.map((item) => (
             <NavLink
               key={item.href}
@@ -143,7 +144,7 @@ function RailFooter({ collapsed, onPicked }: { collapsed: boolean; onPicked?: ()
   const path = useRoute((s) => s.path)
   const role = useMe((s) => s.role)
   return (
-    <div className="flex flex-col gap-2 border-t border-(--color-border) pt-2.5">
+    <div className="flex flex-col gap-2">
       <div className="flex flex-col gap-0.5">
         {role === 'admin' && (
           <NavLink
@@ -164,7 +165,7 @@ function RailFooter({ collapsed, onPicked }: { collapsed: boolean; onPicked?: ()
           onPicked={onPicked}
         />
       </div>
-      <div className="border-t border-(--color-border) pt-2">
+      <div className="rounded-card bg-(--color-surface) p-1">
         <UserBlock collapsed={collapsed} />
       </div>
     </div>
@@ -173,9 +174,14 @@ function RailFooter({ collapsed, onPicked }: { collapsed: boolean; onPicked?: ()
 
 function Brand({ sub }: { sub?: string }) {
   return (
-    <div className="flex min-w-0 flex-col">
-      <span className="truncate text-body font-title text-(--color-fg)">NetTwin Kampus</span>
-      <span className="truncate text-caption text-(--color-muted)">{sub ?? 'Pemantauan jaringan'}</span>
+    <div className="flex min-w-0 items-center gap-2.5">
+      <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-ctl bg-(--color-accent-fill) text-(--color-on-fill)">
+        <Network className="size-4.5" />
+      </span>
+      <span className="flex min-w-0 flex-col">
+        <span className="truncate text-body font-title text-(--color-fg)">NetTwin Kampus</span>
+        <span className="truncate text-caption text-(--color-subtle)">{sub ?? 'Pemantauan jaringan'}</span>
+      </span>
     </div>
   )
 }
@@ -192,7 +198,7 @@ function UserBlock({ collapsed }: { collapsed: boolean }) {
       href="/account"
       title={`${name}: akun dan kata sandi`}
       aria-label={collapsed ? `Akun ${name}` : undefined}
-      className="flex min-h-9 min-w-0 items-center gap-2 rounded-ctl px-1 py-1 transition-colors duration-(--motion-dur-fast) hover:bg-(--color-surface-2)/60 focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11"
+      className="flex min-h-9 min-w-0 items-center gap-2 rounded-full px-1 py-1 transition-colors duration-(--motion-dur-fast) hover:bg-(--color-surface-2)/60 focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11"
     >
       <span
         aria-hidden="true"
@@ -201,7 +207,7 @@ function UserBlock({ collapsed }: { collapsed: boolean }) {
       >
         {(name.trim()[0] ?? '?').toUpperCase()}
       </span>
-      {!collapsed && <span className="truncate text-body text-(--color-fg)">{name}</span>}
+      {!collapsed && <span className="truncate text-body font-title text-(--color-fg)">{name}</span>}
     </a>
   )
   const out = (
@@ -430,8 +436,8 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
       <aside
         aria-label="Navigasi"
         className={cx(
-          'hidden shrink-0 flex-col justify-between border-r border-(--color-border) bg-(--color-surface) p-2.5 lg:flex print:hidden',
-          collapsed ? 'w-14' : 'w-54',
+          'hidden shrink-0 flex-col justify-between border-r border-(--color-border) bg-(--color-bg) p-2.5 lg:flex print:hidden',
+          collapsed ? 'w-14' : 'w-60',
         )}
       >
         <div className="flex flex-col gap-4">
