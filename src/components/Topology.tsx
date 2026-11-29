@@ -89,7 +89,7 @@ const DeviceNode = memo(({ id, data }: NodeProps<Node<DevData>>) => {
       <div className="flex items-center gap-1.5">
         <span className={cx('size-2 flex-none rounded-full', down ? 'bg-(--color-error-fill) shadow-[0_0_0_3px_var(--fw-surface-error)]' : none ? 'bg-(--color-neutral)' : 'bg-(--color-sig-normal)')} title={none ? 'Tidak dipantau' : undefined} />
         <b className="min-w-0 flex-1 truncate text-body font-semibold text-(--color-fg)">{p.name}</b>
-        {down && <span className="flex-none rounded-chip bg-(--color-error-fill) px-1 py-px text-micro font-figure text-(--color-on-fill)">Mati</span>}
+        {down && <span className="flex-none rounded-full bg-(--color-error-fill) px-1 py-px text-micro font-figure text-(--color-on-fill)">Mati</span>}
         {(ring || roles) && <span className="flex-none font-bold text-(--color-accent)" title={`Peran: ${roles || 'ring'}`}>{[ring ? '⟳' : '', ...roles.split(', ').filter((r) => r && r !== 'ring').map((r) => KIND_ICON[r as PatternKind] ?? '')].join('')}</span>}
         <span title={TYPE_LABEL[p.type]} className="flex flex-none items-center"><DeviceIcon type={p.type} className="size-3.5 text-(--color-muted)" /></span>
       </div>
@@ -360,7 +360,7 @@ function Canvas({ layout, devices, data, allLabels, showAp, query, ringHealth, h
           <div className="flex items-start gap-2">
             <DeviceIcon type={selDev.type} className="mt-0.5 size-3.5" />
             <b className="min-w-0 flex-1 truncate text-body font-semibold text-(--color-fg)">{selDev.name}</b>
-            <span className="flex-none rounded-chip border border-(--color-border) bg-(--color-surface) px-1.5 py-px text-micro font-medium text-(--color-muted)">{TYPE_LABEL[selDev.type]}</span>
+            <span className="flex-none rounded-full border border-(--color-border) bg-(--color-surface) px-1.5 py-px text-micro font-medium text-(--color-muted)">{TYPE_LABEL[selDev.type]}</span>
             <button type="button" className={btn('ghost', 'sm')} aria-label="Tutup" onClick={() => setSel(null)}>✕</button>
           </div>
           <div>{selDev.ip || 'tanpa IP'} · {STATUS_TEXT[effStatus(selDev, live)]}</div>
@@ -497,7 +497,7 @@ function Inner({ data }: { data: Data }) {
               const h = worst(list), on = hotSel?.kind === kind
               const tip = [`${KIND_NAME[kind]}: ${KIND_HINT[kind]}`, ...list.map((p, i) => { const ph = patHealth.get(p.id); return `${i + 1}. ${describe(p)} · ${healthText(kind, ph?.health ?? 'ok')}${ph?.detail ? ` (${ph.detail})` : ''}` }), list.length > 1 ? 'Klik: semua → satu per satu → selesai' : 'Klik untuk menyorot']
               return (
-                <button key={kind} className={cx('inline-flex cursor-pointer items-center gap-1.5 rounded-chip border px-2.5 py-0.5 text-caption font-semibold text-(--color-fg)', on ? 'border-(--color-accent) bg-(--color-surface-accent)' : 'border-(--color-border) bg-(--color-bg) hover:bg-(--color-surface)')} aria-pressed={on} onClick={() => clickKind(kind, list.length)} title={tip.join('\n')}>
+                <button key={kind} className={cx('inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-caption font-semibold text-(--color-fg)', on ? 'border-(--color-accent) bg-(--color-surface-accent)' : 'border-(--color-border) bg-(--color-bg) hover:bg-(--color-surface)')} aria-pressed={on} onClick={() => clickKind(kind, list.length)} title={tip.join('\n')}>
                   {KIND_ICON[kind]} {KIND_NAME[kind]} <small className="text-(--color-muted)">{on && hotSel.idx >= 0 ? `${hotSel.idx + 1}/${list.length}` : list.length}</small> <i className={cx('inline-block size-2 rounded-full', HEALTH_DOT[h])} />
                 </button>
               )

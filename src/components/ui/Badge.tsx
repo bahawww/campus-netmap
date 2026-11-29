@@ -37,7 +37,7 @@ export function Badge({
   return (
     <span
       className={cx(
-        'inline-flex shrink-0 items-center gap-1.5 rounded-chip font-title whitespace-nowrap',
+        'inline-flex shrink-0 items-center gap-1.5 rounded-full font-title whitespace-nowrap',
         size === 'sm' ? 'px-1.5 py-0.5 text-micro' : 'px-2 py-0.5 text-caption',
         toneCls,
         className,
