@@ -1,6 +1,6 @@
 import { cx } from './cx'
 
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'danger-solid'
+export type ButtonVariant = 'primary' | 'cta' | 'secondary' | 'ghost' | 'danger' | 'danger-solid'
 export type ButtonSize = 'sm' | 'md' | 'lg'
 export type IconButtonVariant = 'secondary' | 'ghost' | 'map'
 
@@ -8,7 +8,9 @@ const BASE =
   'inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-ctl border font-title whitespace-nowrap select-none transition-[background-color,border-color,color,opacity,transform] duration-(--motion-dur-fast) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 disabled:cursor-default disabled:opacity-50 pointer-coarse:min-h-11'
 
 const VARIANT: Record<ButtonVariant, string> = {
-  primary: 'border-(--color-fg) bg-(--color-fg) text-(--color-bg) enabled:hover:opacity-90',
+  primary: 'border-(--color-accent-fill) bg-(--color-accent-fill) text-(--color-on-fill) enabled:hover:opacity-90',
+  // Lime: maksimal satu per tampilan (aksi terpenting). Padat, tanpa glow/blur, teks gelap.
+  cta: 'cta-solid',
   secondary: 'border-(--color-border-strong) bg-(--color-bg) text-(--color-fg) enabled:hover:bg-(--color-surface)',
   ghost: 'border-transparent bg-transparent text-(--color-muted) enabled:hover:bg-(--color-surface) enabled:hover:text-(--color-fg)',
   danger: 'border-(--color-error)/45 bg-(--color-bg) text-(--color-error) enabled:hover:bg-(--color-surface-error) enabled:hover:border-(--color-error)',
@@ -39,7 +41,7 @@ export function buttonCls({
 const ICON_VARIANT: Record<IconButtonVariant, string> = {
   secondary: 'border-(--color-border) bg-(--color-bg) text-(--color-fg) enabled:hover:bg-(--color-surface)',
   ghost: 'border-transparent bg-transparent text-(--color-muted) enabled:hover:bg-(--color-surface) enabled:hover:text-(--color-fg)',
-  map: 'border-(--color-border) bg-(--color-bg) text-(--color-fg) shadow-float enabled:hover:bg-(--color-surface) active:scale-[0.97]',
+  map: 'glass text-(--color-fg) enabled:hover:bg-(--color-surface) active:scale-[0.97]',
 }
 
 const ICON_SIZE: Record<ButtonSize, string> = {

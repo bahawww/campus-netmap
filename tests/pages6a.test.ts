@@ -79,7 +79,7 @@ describe('Fase 6a — kontrak fungsional Ringkasan, Perangkat, Detail, dan MapPa
   it('MapPanel menjaga preview (cooperativeGestures) dan memisahkan kontrol Fisik|Logis dari overlay mode Logis', () => {
     const src = byName['src/pages/MapPanel.tsx']
     expect(src).toContain('<MapView {...data} preview')
-    expect(src).toContain('shadow-float')
+    expect(src).toContain("'glass rounded-ctl'") // kontrol melayang = kaca (rim + bayangan di utilitas glass)
     expect(src).toContain('label="Tampilan peta"')
     expect(src).toContain("mode === 'fisik'")
     expect(src).toContain("mode === 'logis'")

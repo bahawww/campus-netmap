@@ -1028,7 +1028,7 @@ export default function Alarms() {
           items={tabItems}
           variant="underline"
           idPrefix="alarm-tabs"
-          className="overflow-x-auto"
+          className="scroll-fade-x"
         />
 
         <TabPanel id="aktif" value={tab} idPrefix="alarm-tabs" className="flex flex-col gap-4">
@@ -1061,7 +1061,7 @@ export default function Alarms() {
                 label="Filter status alarm"
                 value={statusFilter}
                 onChange={setStatusFilter}
-                className="max-w-full overflow-x-auto"
+                className="max-w-full scroll-fade-x"
                 options={[
                   { value: 'semua', label: `Semua (${active.length})` },
                   { value: 'open', label: `Terbuka (${active.filter((a) => a.state === 'open' && !a.suppressed).length})`, tone: 'error' },

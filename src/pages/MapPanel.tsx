@@ -16,7 +16,7 @@ import { cx } from '../ui'
 
 const Topology = lazy(() => import('../components/Topology'))
 
-const floatBox = 'rounded-ctl border border-(--color-border) bg-(--color-bg) shadow-float'
+const floatBox = 'glass rounded-ctl'
 
 // URL peta penuh dari keadaan sekarang: gedung, lantai, perangkat terpilih, dan kamera terakhir
 function twinHref() {
