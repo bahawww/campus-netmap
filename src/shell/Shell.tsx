@@ -105,7 +105,7 @@ function NavLink({
       </span>
       {!collapsed && <span className="truncate">{label}</span>}
       {n > 0 && !collapsed && (
-        <span aria-hidden="true" className="ml-auto rounded-chip bg-(--color-error-fill) px-1.5 py-0.5 text-micro font-figure tabular-nums text-(--color-on-fill)">
+        <span aria-hidden="true" className="ml-auto rounded-full bg-(--color-error-fill) px-1.5 py-0.5 text-micro font-figure tabular-nums text-(--color-on-fill)">
           {n > 99 ? '99+' : n}
         </span>
       )}
@@ -317,10 +317,9 @@ function StatusPill() {
         title={`Status: ${label}`}
         onClick={() => setOpen((v) => !v)}
         className={cx(
-          'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-ctl border border-(--color-border) px-2 text-caption font-title whitespace-nowrap transition-colors duration-(--motion-dur-fast) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11 max-sm:justify-center',
+          'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-(--color-border) px-3 text-caption font-title whitespace-nowrap transition-colors duration-(--motion-dur-fast) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11 max-sm:justify-center',
           TONE_SURFACE[tone],
           TONE_TEXT[tone],
-          dummy && !offline && !stale && 'border-dashed border-(--color-border-strong)',
         )}
       >
         <span aria-hidden="true" className={cx('size-2 shrink-0 rounded-full', TONE_BG[tone])} />
@@ -335,7 +334,7 @@ function StatusPill() {
         >
           <div className="mb-2.5 flex items-center justify-between gap-2 border-b border-(--color-border) pb-2">
             <span className="font-title text-(--color-fg)">Status koneksi</span>
-            <span className={cx('inline-flex items-center gap-1.5 rounded-chip px-2 py-0.5 text-micro font-title', TONE_SURFACE[tone], TONE_TEXT[tone])}>
+            <span className={cx('inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-micro font-title', TONE_SURFACE[tone], TONE_TEXT[tone])}>
               <span aria-hidden="true" className={cx('size-1.5 rounded-full', TONE_BG[tone])} />
               {label}
             </span>
@@ -493,11 +492,11 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
               aria-label="Cari cepat (Ctrl+K)"
               title="Cari perangkat, gedung, halaman (Ctrl+K)"
               onClick={() => setPaletteOpen(true)}
-              className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-ctl border border-(--color-border) bg-(--color-surface) px-2 text-caption text-(--color-muted) transition-colors duration-(--motion-dur-fast) hover:border-(--color-border-strong) hover:text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11 max-md:size-8 max-md:justify-center max-md:px-0"
+              className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-full border border-(--color-border) bg-(--color-surface) pr-1.5 pl-3 text-caption text-(--color-muted) transition-colors duration-(--motion-dur-fast) hover:border-(--color-border-strong) hover:text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11 max-md:size-8 max-md:justify-center max-md:px-0"
             >
               <Search aria-hidden="true" className="size-3.5 shrink-0" />
               <span className="max-md:hidden">Cari</span>
-              <kbd className="rounded-chip border border-(--color-border) bg-(--color-bg) px-1.5 py-0.5 font-mono text-micro text-(--color-subtle) max-md:hidden">Ctrl K</kbd>
+              <kbd className="rounded-full border border-(--color-border) bg-(--color-bg) px-1.5 py-0.5 font-mono text-micro text-(--color-subtle) max-md:hidden">Ctrl K</kbd>
             </button>
             <StatusPill />
             {actions && <span className="hidden items-center gap-2 lg:flex">{actions}</span>}

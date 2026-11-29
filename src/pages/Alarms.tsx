@@ -351,7 +351,7 @@ function AlarmLedger({
                     type="button"
                     aria-expanded={isExpanded}
                     onClick={() => toggle(a.id)}
-                    className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-ctl border border-(--color-border) bg-(--color-surface) px-3 text-caption font-title text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
+                    className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border border-(--color-border) bg-(--color-surface) px-3 text-caption font-title text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
                   >
                     <ChevronRight aria-hidden="true" className={cx('size-3.5 transition-transform duration-(--motion-dur-fast)', isExpanded && 'rotate-90')} />
                     {children.length} perangkat terdampak

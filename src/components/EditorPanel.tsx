@@ -113,7 +113,7 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
               aria-haspopup="menu"
               aria-expanded={menuOpen}
               onClick={() => setMenuOpen((v) => !v)}
-              className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-ctl border border-(--color-border-strong) bg-(--color-bg) text-(--color-fg) transition-colors duration-(--motion-dur-fast) hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:size-11"
+              className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-(--color-border-strong) bg-(--color-bg) text-(--color-fg) transition-colors duration-(--motion-dur-fast) hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:size-11"
             >
               <MoreVertical aria-hidden="true" className="size-4" />
             </button>

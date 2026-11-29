@@ -269,7 +269,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
             {query ? (
               <button
                 type="button"
-                className="absolute top-1/2 right-1.5 flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-chip text-(--color-muted) hover:bg-(--color-surface) hover:text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent)"
+                className="absolute top-1/2 right-1.5 flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-(--color-muted) hover:bg-(--color-surface) hover:text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent)"
                 title="Bersihkan pencarian"
                 aria-label="Bersihkan pencarian"
                 onClick={() => { setQuery(''); setActiveIdx(0); if (inspecting) setSideTab('jelajah') }}
@@ -633,7 +633,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                               type="button"
                               aria-pressed={on}
                               className={cx(
-                                'inline-flex cursor-pointer items-center gap-1.5 rounded-ctl border px-2.5 py-1 text-caption font-title transition-colors duration-(--motion-dur-fast) pointer-coarse:min-h-11',
+                                'inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-caption font-title transition-colors duration-(--motion-dur-fast) pointer-coarse:min-h-11',
                                 on ? 'border-(--color-accent) bg-(--color-accent-fill) text-(--color-on-fill)' : 'border-(--color-border) bg-(--color-bg) text-(--color-fg) hover:bg-(--color-surface)',
                               )}
                               onClick={() => setLevel(f.level)}

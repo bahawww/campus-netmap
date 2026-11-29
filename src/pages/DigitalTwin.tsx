@@ -259,7 +259,7 @@ function MapActionsMenu() {
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
         className={cx(
-          'inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-ctl border transition-[background-color,border-color,color] duration-(--motion-dur-fast) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:size-11',
+          'inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-[background-color,border-color,color] duration-(--motion-dur-fast) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:size-11',
           sim || replayOn
             ? 'border-(--color-accent) bg-(--color-surface-accent) text-(--color-accent)'
             : 'border-(--color-border) bg-(--color-bg) text-(--color-fg) hover:bg-(--color-surface)',
@@ -652,7 +652,7 @@ function TwinBody() {
           onClick={() => side.setHidden(false)}
         >
           <span>{editing ? 'Panel editor' : 'Panel'}</span>
-          {downCount > 0 && <span className="rounded-chip bg-(--color-error-fill) px-1.5 py-0.5 text-micro font-figure text-(--color-on-fill) tabular-nums">{downCount} Mati</span>}
+          {downCount > 0 && <span className="rounded-full bg-(--color-error-fill) px-1.5 py-0.5 text-micro font-figure text-(--color-on-fill) tabular-nums">{downCount} Mati</span>}
         </Button>
       )}
       {editing && <Suspense fallback={null}><Toolbar padLeft={toolbarPadLeft} /></Suspense>}
@@ -671,7 +671,7 @@ function TwinBody() {
               </span>
               <button
                 type="button"
-                className="inline-flex min-h-7 cursor-pointer items-center rounded-chip border border-(--color-on-ink)/35 px-2.5 py-0.5 text-caption font-title text-(--color-on-ink) transition-colors duration-(--motion-dur-fast) hover:bg-(--color-on-ink)/15 focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11"
+                className="inline-flex min-h-7 cursor-pointer items-center rounded-full border border-(--color-on-ink)/35 px-2.5 py-0.5 text-caption font-title text-(--color-on-ink) transition-colors duration-(--motion-dur-fast) hover:bg-(--color-on-ink)/15 focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11"
                 onClick={() => follow(null)}
               >
                 Berhenti

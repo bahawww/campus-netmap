@@ -48,7 +48,7 @@ export default function StructureTab({ ctx }: { ctx: EditorCtx }) {
               <input
                 aria-label={`Nama ${f.name}`}
                 className={cx(
-                  'min-w-20 flex-1 rounded-chip border px-1.5 py-1 text-body text-(--color-fg) focus:border-(--color-accent) focus-visible:outline-2 focus-visible:outline-(--color-accent)',
+                  'min-w-20 flex-1 rounded-full border px-1.5 py-1 text-body text-(--color-fg) focus:border-(--color-accent) focus-visible:outline-2 focus-visible:outline-(--color-accent)',
                   f.level === level ? 'border-(--color-border-strong) bg-(--color-bg) font-title' : 'border-transparent bg-transparent',
                 )}
                 value={f.name}
