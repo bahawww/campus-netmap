@@ -10,7 +10,6 @@ import {
   Map as MapIcon,
   Menu,
   MonitorPlay,
-  Network,
   PanelLeft,
   RefreshCw,
   Search,
@@ -172,12 +171,23 @@ function RailFooter({ collapsed, onPicked }: { collapsed: boolean; onPicked?: ()
   )
 }
 
+// Logo NetTwin: kubus yang satu sisinya larut jadi titik (fisik -> data). Potongan kecil (2x2 titik) sama dengan public/favicon.svg.
+function LogoMark({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 256 256" aria-hidden="true" className={className} fill="currentColor">
+      <path d="M131.7 19.5L221.8 71.5L131.7 123.5L41.6 71.5ZM36.4 80.5L126.5 132.5L126.5 236.5L36.4 184.5Z" />
+      <circle cx="159.4" cy="145.5" r="22" />
+      <circle cx="159.4" cy="197.5" r="22" />
+      <circle cx="201.7" cy="121.1" r="14" />
+      <circle cx="201.7" cy="173.1" r="14" />
+    </svg>
+  )
+}
+
 function Brand({ sub }: { sub?: string }) {
   return (
     <div className="flex min-w-0 items-center gap-2.5">
-      <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-ctl bg-(--color-accent-fill) text-(--color-on-fill)">
-        <Network className="size-4.5" />
-      </span>
+      <LogoMark className="size-8 shrink-0 text-(--color-accent)" />
       <span className="flex min-w-0 flex-col">
         <span className="truncate text-body font-title text-(--color-fg)">NetTwin Kampus</span>
         <span className="truncate text-caption text-(--color-subtle)">{sub ?? 'Pemantauan jaringan'}</span>
