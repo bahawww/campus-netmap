@@ -513,7 +513,7 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
             'relative min-h-0 min-w-0 flex-1 focus:outline-none',
             bleed
               ? 'overflow-hidden'
-              : 'scroll-pt-17 overflow-y-auto px-4 pt-17 pb-4 sm:px-6 sm:pt-19 sm:pb-6 print:overflow-visible print:p-0',
+              : 'scroll-pt-20 overflow-y-auto px-4 pt-20 pb-4 sm:px-6 sm:pt-22 sm:pb-6 print:overflow-visible print:p-0',
           )}
         >
           {children}

@@ -156,7 +156,7 @@
   --scrim-surface-rgb: 245 245 247;
   --scrim-top-alpha: 0.84;
   --scrim-mid-alpha: 0.36;
-  --edge-top: 96px;
+  --edge-top: 64px; /* header 52px + pudar 12px; konten mulai di bawahnya (pt main) agar tidak kabur saat diam */
 }
 
 /* ---- Blur: satu-satunya file yang boleh memakai backdrop-filter (tests/shim.test.ts). ----
