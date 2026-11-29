@@ -374,9 +374,9 @@ function StatusPill() {
 
 export interface Crumb { label: string; href?: string }
 
-function EdgeBlur({ edge }: { edge: 'top' | 'bottom' }) {
+function EdgeBlur() {
   return (
-    <div className={`p-blur p-blur--${edge}`} aria-hidden="true">
+    <div className="p-blur p-blur--top" aria-hidden="true">
       <div className="l1" />
       <div className="l2" />
       <div className="l3" />
@@ -453,9 +453,8 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
       </aside>
 
       <div className="relative flex min-w-0 flex-1 flex-col">
-        {/* Halaman gulir: konten lewat di bawah header -> progressive blur tepi (spec zona 1). Peta (bleed): header padat. */}
-        {!bleed && <EdgeBlur edge="top" />}
-        {!bleed && <EdgeBlur edge="bottom" />}
+        {/* Halaman gulir: konten lewat di bawah header -> progressive blur tepi atas (spec zona 1). Peta (bleed): header padat. */}
+        {!bleed && <EdgeBlur />}
         <header
           className={cx(
             'z-50 flex h-13 shrink-0 items-center justify-between gap-2 border-b border-(--color-border) px-3 sm:px-4 print:hidden',
@@ -514,7 +513,7 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
             'relative min-h-0 min-w-0 flex-1 focus:outline-none',
             bleed
               ? 'overflow-hidden'
-              : 'scroll-pt-17 scroll-pb-19 overflow-y-auto px-4 pt-17 pb-23 sm:px-6 sm:pt-19 sm:pb-25 print:overflow-visible print:p-0',
+              : 'scroll-pt-17 overflow-y-auto px-4 pt-17 pb-4 sm:px-6 sm:pt-19 sm:pb-6 print:overflow-visible print:p-0',
           )}
         >
           {children}

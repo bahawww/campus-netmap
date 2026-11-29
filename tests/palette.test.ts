@@ -85,30 +85,30 @@ function mapViolations(p: Mode): string[] {
   return out
 }
 
-// Palet target: spec "Cool-Tinted Monochrome Blue + Acid Lime" (PALETTE-REVAMP.md), disetel agar lolos AA.
+// Palet target: arah Apple (PALETTE-REVAMP.md), disetel agar lolos AA.
 const TARGET: Record<'light' | 'dark', Mode> = {
   light: {
-    bg: '#FFFFFF', surface: '#F4F7FC', 'surface-2': '#E8EFFA', fg: '#0B1324', muted: '#4B5875', subtle: '#56627D',
-    neutral: '#7A86A0', border: '#DCE4F2', 'border-strong': '#7783A0', accent: '#1E49A8', success: '#0B7550',
-    warning: '#8A5300', error: '#B8283A', 'surface-accent': '#E3EBFA', 'surface-success': '#E2F2EB',
-    'surface-warning': '#FBEEDA', 'surface-error': '#FBE6E9', 'accent-fill': '#2558C8', 'error-fill': '#B8283A',
-    'success-fill': '#0B7550', 'warning-fill': '#8A5300', 'on-fill': '#FFFFFF', ink: '#0B1324', 'on-ink': '#F1F5FC',
-    'chart-1': '#2558C8', 'chart-2': '#0F7D8A', 'chart-3': '#56627D', 'chart-4': '#4F6B2A', 'chart-5': '#8A4F7D',
-    cta: '#E4F74E', 'cta-hover': '#D4E83B', 'on-cta': '#0B1324',
+    bg: '#FFFFFF', surface: '#F5F5F7', 'surface-2': '#E8E8ED', fg: '#1D1D1F', muted: '#5E5E63', subtle: '#636368',
+    neutral: '#86868B', border: '#D2D2D7', 'border-strong': '#86868B', accent: '#0066CC', success: '#0B7550',
+    warning: '#8A5300', error: '#B8283A', 'surface-accent': '#E8F1FC', 'surface-success': '#E2F2EB',
+    'surface-warning': '#FBEEDA', 'surface-error': '#FBE6E9', 'accent-fill': '#0071E3', 'error-fill': '#B8283A',
+    'success-fill': '#0B7550', 'warning-fill': '#8A5300', 'on-fill': '#FFFFFF', ink: '#1D1D1F', 'on-ink': '#F5F5F7',
+    'chart-1': '#0071E3', 'chart-2': '#0F7D8A', 'chart-3': '#636368', 'chart-4': '#4F6B2A', 'chart-5': '#8A4F7D',
+    cta: '#0071E3', 'cta-hover': '#006EDB', 'on-cta': '#FFFFFF',
   },
   dark: {
-    bg: '#070D19', surface: '#0F182B', 'surface-2': '#17243F', fg: '#F1F5FC', muted: '#95A5C6', subtle: '#8394B6',
-    neutral: '#5E6E90', border: '#223254', 'border-strong': '#5E6E90', accent: '#6FA0FF', success: '#34D399',
-    warning: '#F0913A', error: '#F87171', 'surface-accent': '#14244A', 'surface-success': '#0E2A24',
-    'surface-warning': '#2A1C10', 'surface-error': '#2E1520', 'accent-fill': '#3B6FE0', 'error-fill': '#B8283A',
-    'success-fill': '#11744F', 'warning-fill': '#8A5300', 'on-fill': '#FFFFFF', ink: '#17243F', 'on-ink': '#F1F5FC',
-    'chart-1': '#6FA0FF', 'chart-2': '#4CC3CF', 'chart-3': '#95A5C6', 'chart-4': '#9CC062', 'chart-5': '#D99BD0',
-    cta: '#D9EE46', 'cta-hover': '#E4F75C', 'on-cta': '#070D19',
+    bg: '#0A0A0C', surface: '#161617', 'surface-2': '#1D1D1F', fg: '#F5F5F7', muted: '#A1A1A6', subtle: '#8E8E93',
+    neutral: '#6E6E73', border: '#2C2C2E', 'border-strong': '#6E6E73', accent: '#2997FF', success: '#34D399',
+    warning: '#F0913A', error: '#F87171', 'surface-accent': '#0D2340', 'surface-success': '#0E2A24',
+    'surface-warning': '#2A1C10', 'surface-error': '#2E1520', 'accent-fill': '#0071E3', 'error-fill': '#B8283A',
+    'success-fill': '#11744F', 'warning-fill': '#8A5300', 'on-fill': '#FFFFFF', ink: '#2C2C2E', 'on-ink': '#F5F5F7',
+    'chart-1': '#2997FF', 'chart-2': '#4CC3CF', 'chart-3': '#A1A1A6', 'chart-4': '#9CC062', 'chart-5': '#D99BD0',
+    cta: '#0071E3', 'cta-hover': '#006EDB', 'on-cta': '#FFFFFF',
   },
 }
 const TARGET_MAP: Record<'light' | 'dark', Mode> = {
-  light: { ground: '#EEF2F8', normal: '#2E3A52', unknown: '#7A86A0', maint: '#8A5F86', warn: '#A66800', down: '#C42B3B' },
-  dark: { ground: '#0B1322', normal: '#B4C2DD', unknown: '#5E6E90', maint: '#C08DBA', warn: '#F0913A', down: '#FF6B6B' },
+  light: { ground: '#F2F2F5', normal: '#3A3A3F', unknown: '#86868B', maint: '#8A6A8C', warn: '#A66800', down: '#C42B3B' },
+  dark: { ground: '#111113', normal: '#C7C7CC', unknown: '#6E6E73', maint: '#C08DBA', warn: '#F0913A', down: '#FF6B6B' },
 }
 
 const HEX_6_OR_8 = /^#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?$/
@@ -166,10 +166,10 @@ describe('palet target Batu & Petrol (PLAN §3)', () => {
     })
   }
   it('angka kunci sama dengan PLAN §3 (cek port tidak menyimpang dari palette-check.py)', () => {
-    expect(contrast(TARGET.light.fg, TARGET.light.bg)).toBeCloseTo(18.54, 1)
-    expect(contrast(TARGET.dark.warning, TARGET.dark.bg)).toBeCloseTo(8.16, 1)
-    expect(deutanDE(TARGET_MAP.light.normal, TARGET_MAP.light.down)).toBeCloseTo(57.8, 0)
-    expect(deutanDE(TARGET_MAP.dark.normal, TARGET_MAP.dark.down)).toBeCloseTo(51.3, 0)
+    expect(contrast(TARGET.light.fg, TARGET.light.bg)).toBeCloseTo(16.83, 1)
+    expect(contrast(TARGET.dark.warning, TARGET.dark.bg)).toBeCloseTo(8.3, 1)
+    expect(deutanDE(TARGET_MAP.light.normal, TARGET_MAP.light.down)).toBeCloseTo(45.3, 0)
+    expect(deutanDE(TARGET_MAP.dark.normal, TARGET_MAP.dark.down)).toBeCloseTo(39.2, 0)
   })
 })
 
@@ -247,7 +247,7 @@ describe('tokens.css nyata', () => {
       .filter((h) => h !== 'FFFFFF' && h.slice(0, 2) === h.slice(2, 4) && h.slice(2, 4) === h.slice(4, 6))
     expect(gray).toEqual([])
   })
-  it('spec: lime CTA tidak terbaca sebagai peringatan (deuteranopia ΔE ≥ 15 dari warning, warning-fill, sig-warn)', () => {
+  it('tombol CTA tidak terbaca sebagai peringatan (deuteranopia ΔE ≥ 15 dari warning, warning-fill, sig-warn)', () => {
     const sigWarn = parsePrefixed(css, /--(sig-warn):\s*([^;]+?)\s*;/g)
     for (const mode of ['light', 'dark'] as const) {
       const p = tokens[mode]
