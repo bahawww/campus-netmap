@@ -4,7 +4,7 @@ import { gzipSync } from 'node:zlib'
 import type { ServerPlugin } from './host.ts'
 
 // Produksi: aset ber-hash dikompres gzip sekali lalu disimpan di memori, dan boleh di-cache browser selamanya
-const TYPES: Record<string, string> = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff': 'font/woff', '.woff2': 'font/woff2', '.html': 'text/html; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain' }
+const TYPES: Record<string, string> = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff': 'font/woff', '.woff2': 'font/woff2', '.html': 'text/html; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain', '.pbf': 'application/x-protobuf', '.ttf': 'font/ttf' }
 export function assets(): ServerPlugin {
   const cache = new Map<string, Buffer>()
   return {
