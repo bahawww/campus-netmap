@@ -1,0 +1,348 @@
+{
+  "base": "http://127.0.0.1:5175",
+  "at": "2026-11-28T08:55:06.293Z",
+  "routes": {
+    "ringkasan": {
+      "route": "/",
+      "axe": {
+        "light.1440": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "nodes": 4,
+            "sample": ".bg-\\(--color-surface-success\\)"
+          },
+          {
+            "id": "nested-interactive",
+            "impact": "serious",
+            "nodes": 1,
+            "sample": ".block"
+          }
+        ],
+        "light.390": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "nodes": 4,
+            "sample": ".bg-\\(--color-surface-success\\)"
+          },
+          {
+            "id": "nested-interactive",
+            "impact": "serious",
+            "nodes": 1,
+            "sample": ".block"
+          }
+        ],
+        "dark.1440": [
+          {
+            "id": "nested-interactive",
+            "impact": "serious",
+            "nodes": 1,
+            "sample": ".block"
+          }
+        ],
+        "dark.390": [
+          {
+            "id": "nested-interactive",
+            "impact": "serious",
+            "nodes": 1,
+            "sample": ".block"
+          }
+        ]
+      },
+      "errors": []
+    },
+    "perangkat": {
+      "route": "/perangkat",
+      "axe": {
+        "light.1440": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "nodes": 4,
+            "sample": ".bg-\\(--color-surface-success\\)"
+          }
+        ],
+        "light.390": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "nodes": 2,
+            "sample": ".bg-\\(--color-surface-success\\)"
+          }
+        ],
+        "dark.1440": [],
+        "dark.390": []
+      },
+      "errors": []
+    },
+    "perangkat-detail": {
+      "route": "/perangkat/AP-11",
+      "axe": {
+        "light.1440": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "nodes": 2,
+            "sample": ".gap-2.shrink-0.items-center > .bg-\\(--color-surface-success\\).text-\\(--color-success\\).px-2"
+          },
+          {
+            "id": "definition-list",
+            "impact": "serious",
+            "nodes": 1,
+            "sample": "dl"
+          },
+          {
+            "id": "dlitem",
+            "impact": "serious",
+            "nodes": 2,
+            "sample": ".justify-between.gap-3.text-body > dt"
+          }
+        ],
+        "light.390": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "nodes": 2,
+            "sample": ".gap-2.shrink-0.items-center > .bg-\\(--color-surface-success\\).text-\\(--color-success\\).px-2"
+          },
+          {
+            "id": "definition-list",
+            "impact": "serious",
+            "nodes": 1,
+            "sample": "dl"
+          },
+          {
+            "id": "dlitem",
+            "impact": "serious",
+            "nodes": 2,
+            "sample": ".justify-between.gap-3.text-body > dt"
+          },
+          {
+            "id": "scrollable-region-focusable",
+            "impact": "serious",
+            "nodes": 1,
+            "sample": ".overflow-x-auto"
+          }
+        ],
+        "dark.1440": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "nodes": 1,
+            "sample": ".text-emerald-700"
+          },
+          {
+            "id": "definition-list",
+            "impact": "serious",
+            "nodes": 1,
+            "sample": "dl"
+          },
+          {
+            "id": "dlitem",
+            "impact": "serious",
+            "nodes": 2,
+            "sample": ".justify-between.gap-3.text-body > dt"
+          }
+        ],
+        "dark.390": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "nodes": 1,
+            "sample": ".text-emerald-700"
+          },
+          {
+            "id": "definition-list",
+            "impact": "serious",
+            "nodes": 1,
+            "sample": "dl"
+          },
+          {
+            "id": "dlitem",
+            "impact": "serious",
+            "nodes": 2,
+            "sample": ".justify-between.gap-3.text-body > dt"
+          },
+          {
+            "id": "scrollable-region-focusable",
+            "impact": "serious",
+            "nodes": 1,
+            "sample": ".overflow-x-auto"
+          }
+        ]
+      },
+      "errors": []
+    },
+    "alarm": {
+      "route": "/alarm",
+      "axe": {
+        "light.1440": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "nodes": 1,
+            "sample": ".bg-\\(--color-surface-success\\)"
+          }
+        ],
+        "light.390": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "nodes": 1,
+            "sample": ".bg-\\(--color-surface-success\\)"
+          }
+        ],
+        "dark.1440": [],
+        "dark.390": []
+      },
+      "errors": []
+    },
+    "anomali": {
+      "route": "/anomali",
+      "axe": {
+        "light.1440": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "nodes": 23,
+            "sample": ".bg-\\(--color-surface-success\\)"
+          }
+        ],
+        "light.390": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "nodes": 4,
+            "sample": ".bg-\\(--color-surface-success\\)"
+          }
+        ],
+        "dark.1440": [],
+        "dark.390": []
+      },
+      "errors": []
+    },
+    "pemantauan": {
+      "route": "/pemantauan",
+      "axe": {
+        "light.1440": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "nodes": 3,
+            "sample": ".bg-\\(--color-surface-success\\)"
+          }
+        ],
+        "light.390": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "nodes": 3,
+            "sample": ".bg-\\(--color-surface-success\\)"
+          }
+        ],
+        "dark.1440": [],
+        "dark.390": []
+      },
+      "errors": []
+    },
+    "laporan": {
+      "route": "/laporan",
+      "axe": {
+        "light.1440": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "nodes": 4,
+            "sample": ".bg-\\(--color-surface-success\\)"
+          }
+        ],
+        "light.390": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "nodes": 4,
+            "sample": ".bg-\\(--color-surface-success\\)"
+          }
+        ],
+        "dark.1440": [],
+        "dark.390": []
+      },
+      "errors": []
+    },
+    "akses": {
+      "route": "/akses",
+      "axe": {
+        "light.1440": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "nodes": 4,
+            "sample": ".gap-2.shrink-0 > .bg-\\(--color-surface-success\\).text-\\(--color-success\\).rounded-chip"
+          }
+        ],
+        "light.390": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "nodes": 4,
+            "sample": ".gap-2.shrink-0 > .bg-\\(--color-surface-success\\).text-\\(--color-success\\).rounded-chip"
+          },
+          {
+            "id": "scrollable-region-focusable",
+            "impact": "serious",
+            "nodes": 2,
+            "sample": "main"
+          }
+        ],
+        "dark.1440": [],
+        "dark.390": [
+          {
+            "id": "scrollable-region-focusable",
+            "impact": "serious",
+            "nodes": 2,
+            "sample": "main"
+          }
+        ]
+      },
+      "errors": []
+    },
+    "digital-twin": {
+      "route": "/digital-twin",
+      "axe": {
+        "light.1440": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "nodes": 1,
+            "sample": ".bg-\\(--color-surface-success\\)"
+          }
+        ],
+        "light.390": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "nodes": 1,
+            "sample": ".bg-\\(--color-surface-success\\)"
+          }
+        ],
+        "dark.1440": [],
+        "dark.390": []
+      },
+      "errors": [
+        "light/390: scroll horizontal",
+        "dark/390: scroll horizontal"
+      ]
+    },
+    "dinding": {
+      "route": "/dinding",
+      "axe": {
+        "light.1440": [],
+        "light.390": [],
+        "dark.1440": [],
+        "dark.390": []
+      },
+      "errors": []
+    }
+  }
+}

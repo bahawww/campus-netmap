@@ -1,0 +1,106 @@
+{
+  "base": "http://127.0.0.1:5195",
+  "at": "2026-11-28T12:06:14.189Z",
+  "routes": {
+    "ringkasan": {
+      "route": "/",
+      "axe": {
+        "light.1440": [],
+        "light.390": [],
+        "dark.1440": [],
+        "dark.390": []
+      },
+      "errors": []
+    },
+    "perangkat": {
+      "route": "/perangkat",
+      "axe": {
+        "light.1440": [],
+        "light.390": [],
+        "dark.1440": [],
+        "dark.390": []
+      },
+      "errors": []
+    },
+    "perangkat-detail": {
+      "route": "/perangkat/AP-11",
+      "axe": {
+        "light.1440": [],
+        "light.390": [],
+        "dark.1440": [],
+        "dark.390": []
+      },
+      "errors": []
+    },
+    "alarm": {
+      "route": "/alarm",
+      "axe": {
+        "light.1440": [],
+        "light.390": [],
+        "dark.1440": [],
+        "dark.390": []
+      },
+      "errors": []
+    },
+    "anomali": {
+      "route": "/anomali",
+      "axe": {
+        "light.1440": [],
+        "light.390": [],
+        "dark.1440": [],
+        "dark.390": []
+      },
+      "errors": []
+    },
+    "pemantauan": {
+      "route": "/pemantauan",
+      "axe": {
+        "light.1440": [],
+        "light.390": [],
+        "dark.1440": [],
+        "dark.390": []
+      },
+      "errors": []
+    },
+    "laporan": {
+      "route": "/laporan",
+      "axe": {
+        "light.1440": [],
+        "light.390": [],
+        "dark.1440": [],
+        "dark.390": []
+      },
+      "errors": []
+    },
+    "akses": {
+      "route": "/akses",
+      "axe": {
+        "light.1440": [],
+        "light.390": [],
+        "dark.1440": [],
+        "dark.390": []
+      },
+      "errors": []
+    },
+    "digital-twin": {
+      "route": "/digital-twin",
+      "axe": {
+        "light.1440": [],
+        "light.390": [],
+        "dark.1440": [],
+        "dark.390": []
+      },
+      "errors": []
+    },
+    "dinding": {
+      "route": "/dinding",
+      "axe": {
+        "light.1440": [],
+        "light.390": [],
+        "dark.1440": [],
+        "dark.390": []
+      },
+      "errors": []
+    }
+  }
+}
