@@ -4,6 +4,7 @@ import { WebsocketProvider } from 'y-websocket'
 import { create } from 'zustand'
 import type { Pt } from './geo'
 import { authed } from './live'
+import { MAP } from './mapPalette'
 
 // Dokumen bersama (CRDT Yjs): satu Y.Map per jenis data, isinya objek JSON per entitas (id -> objek).
 // Dua orang mengedit entitas yang berbeda = digabung otomatis; entitas yang sama = yang terakhir menang.
@@ -40,7 +41,7 @@ provider.on('status', (e: { status: string }) => useSync.setState({ status: e.st
 provider.on('sync', (synced: boolean) => useSync.setState({ synced }))
 
 // Kehadiran (awareness): siapa yang online, kursor, dan pilihan masing-masing
-const COLORS = ['#e8590c', '#1c7ed6', '#2f9e44', '#ae3ec9', '#d6336c', '#0c8599', '#f08c00', '#5f3dc4']
+const COLORS = MAP.light.peer
 export interface PeerView { c: Pt; z: number; b: number } // pusat, zoom, arah peta orang itu
 export interface Peer { id: number; user: { name: string; color: string }; cursor: Pt | null; sel: string[]; bid: string; level: number; view: PeerView | null }
 // Mode menonton: kamera kita mengikuti orang yang sedang mengedit (id awareness-nya); null = tidak menonton
