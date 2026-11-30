@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700&family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=Inter+Tight:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+.board{display:flex;flex-direction:column;gap:20px}
+.head{display:flex;align-items:baseline;gap:10px;margin-bottom:8px}
+.head b{font:600 15px var(--font-sans)}
+.head span{font:12px var(--font-sans);color:var(--muted-foreground)}
+.row{display:grid;grid-template-columns:260px 1fr;gap:10px}
+@media(max-width:620px){.row{grid-template-columns:1fr}}
+.frame{border-radius:10px;overflow:hidden;position:relative;min-height:300px}
+.cap{position:absolute;top:8px;left:10px;font:600 9px/1 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;opacity:.55}
+.login{display:flex;align-items:center;justify-content:center;padding:28px 18px}
+.dash{display:flex}
+.side{width:44px;flex:none;display:flex;flex-direction:column;align-items:center;gap:10px;padding-top:30px}
+.side i{width:18px;height:18px;border-radius:5px;display:block}
+.main{flex:1;padding:28px 14px 14px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.kpis{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:8px}
+.kpi{padding:10px;min-width:0}
+.kpi .l{font-size:10px;opacity:.7}
+.kpi .v{font-weight:700;line-height:1.05;margin-top:4px}
+.chart{height:70px}
+.tbl{display:flex;flex-direction:column}
+.tr{display:flex;align-items:center;justify-content:space-between;padding:6px 8px;font-size:11px;gap:6px}
+.tr .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.foot{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{font-size:11px;font-weight:600;padding:6px 12px;border:0;cursor:default}
+.toast{font-size:10px;padding:6px 10px;display:flex;gap:6px;align-items:center}
+.btn.ghost{width:auto}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+@keyframes draw{from{stroke-dashoffset:600}to{stroke-dashoffset:0}}
+@keyframes blink{0%,100%{opacity:.25}50%{opacity:1}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+
+/* ---------- 0 Apple dipoles ---------- */
+.a0{font-family:'Plus Jakarta Sans',sans-serif;color:#1D1D1F}
+.a0 .login{background:#F5F5F7;display:grid;grid-template-columns:1fr;gap:0}
+.a0 .card{background:#fff;border-radius:18px;padding:18px;width:100%;box-shadow:0 8px 24px -8px rgb(29 29 31/.12)}
+.a0 .card h3{font-size:16px;letter-spacing:-.01em}
+.a0 .card p{font-size:11px;color:#5E5E63;margin:3px 0 12px}
+.a0 .in{height:30px;border-radius:9px;background:#F5F5F7;margin-bottom:7px;font-size:10px;color:#86868B;padding:8px 10px}
+.a0 .btn{background:#0071E3;color:#fff;border-radius:999px;width:100%;padding:8px}
+.a0 .dash{background:#fff}
+.a0 .side{background:#fff;border-right:1px solid #E8E8ED}
+.a0 .side i{background:#E8E8ED;border-radius:999px}.a0 .side i:first-child{background:#E8F1FC;outline:2px solid #0071E3}
+.a0 .kpi{background:#F5F5F7;border-radius:12px}
+.a0 .kpi .v{font-family:'Geist Mono',monospace;font-size:22px;letter-spacing:-.02em}
+.a0 .kpi:first-child .v{font-size:30px}
+.a0 .tr{border-bottom:1px solid #F0F0F3}
+.a0 .b{font-size:9px;font-weight:600;padding:2px 8px;border-radius:999px}
+.a0 .up{background:#E2F2EB;color:#0B7550}.a0 .dn{background:#FBE6E9;color:#B8283A}.a0 .wr{background:#FBEEDA;color:#8A5300}
+.a0 .toast{background:#1D1D1F;color:#F5F5F7;border-radius:999px}
+.a0 .ghost{background:#F5F5F7;color:#1D1D1F;border-radius:999px}
+
+/* ---------- 1 Mission Control ---------- */
+.a1{font-family:'Geist',sans-serif;color:#E6EDF3}
+.a1 .login{background:radial-gradient(circle at 50% 40%,#132233,#0B0F14 70%)}
+.a1 .net{position:absolute;inset:0;width:100%;height:100%}
+.a1 .net line{stroke:#1E3A52;stroke-width:1}
+.a1 .net circle{fill:#38BDF8;animation:blink 2.4s infinite}
+.a1 .card{position:relative;background:rgb(18 24 33/.82);border:1px solid #243044;border-radius:8px;padding:16px;width:100%;backdrop-filter:blur(8px)}
+.a1 .card h3{font-size:13px;letter-spacing:.08em;text-transform:uppercase}
+.a1 .card p{font:10px 'Geist Mono',monospace;color:#8B98A9;margin:4px 0 12px}
+.a1 .in{height:28px;border:1px solid #243044;background:#0B0F14;border-radius:4px;margin-bottom:7px;font:10px 'Geist Mono',monospace;color:#5B6878;padding:8px}
+.a1 .btn{background:#0369A1;color:#fff;border-radius:4px;width:100%;padding:8px;letter-spacing:.06em;text-transform:uppercase}
+.a1 .dash{background:#0B0F14}
+.a1 .side{background:#0E141C;border-right:1px solid #1A2230}
+.a1 .side i{background:#1A2230}.a1 .side i:first-child{background:#38BDF8}
+.a1 .topbar{display:flex;justify-content:space-between;font:10px 'Geist Mono',monospace;color:#8B98A9}
+.a1 .live{color:#38BDF8}.a1 .live::before{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;background:#38BDF8;margin-right:5px;animation:pulse 1.4s infinite}
+.a1 .kpi{background:#121821;border:1px solid #1A2230;border-left:2px solid #3FB950;border-radius:4px}
+.a1 .kpi.w{border-left-color:#D29922}.a1 .kpi.d{border-left-color:#F85149}
+.a1 .kpi .l{font:9px 'Geist Mono',monospace;text-transform:uppercase;letter-spacing:.08em;color:#8B98A9;opacity:1}
+.a1 .kpi .v{font-family:'Geist Mono',monospace;font-size:22px;font-variant-numeric:tabular-nums}
+.a1 .tr{border-bottom:1px solid #1A2230;font-family:'Geist Mono',monospace;font-size:10px}
+.a1 .b{font-size:9px;padding:2px 7px;border-radius:999px;border:1px solid;display:flex;align-items:center;gap:4px}
+.a1 .b::before{content:'';width:5px;height:5px;border-radius:50%;background:currentColor}
+.a1 .up{color:#3FB950}.a1 .dn{color:#F85149}.a1 .dn::before{animation:pulse 1s infinite}.a1 .wr{color:#D29922}
+.a1 .toast{background:#121821;border:1px solid #243044;border-left:2px solid #F85149;border-radius:4px;font-family:'Geist Mono',monospace}
+.a1 .ghost{background:transparent;border:1px solid #243044;color:#E6EDF3;border-radius:4px}
+
+/* ---------- 2 Editorial ---------- */
+.a2{font-family:'Inter Tight',sans-serif;color:#111}
+.a2 .login{background:#FAFAF7;justify-content:flex-start;align-items:flex-end;padding:22px}
+.a2 .card{width:100%}
+.a2 .card h3{font-size:30px;line-height:.95;letter-spacing:-.04em;font-weight:700}
+.a2 .card p{font-size:11px;color:#5C5C57;margin:8px 0 14px;max-width:200px}
+.a2 .in{border-bottom:1.5px solid #111;height:26px;font-size:10px;color:#8A8A84;padding-top:10px;margin-bottom:10px}
+.a2 .btn{background:#111;color:#FAFAF7;border-radius:2px;padding:8px 16px;margin-top:4px}
+.a2 .dash{background:#FAFAF7}
+.a2 .side{border-right:1px solid #E4E3DC;align-items:flex-start;padding-left:10px}
+.a2 .side i{width:22px;height:2px;border-radius:0;background:#C9C8C0}.a2 .side i:first-child{background:#111;height:3px}
+.a2 .hero{font-size:44px;font-weight:700;letter-spacing:-.045em;line-height:.9}
+.a2 .hero small{font-size:12px;font-weight:500;letter-spacing:0;color:#5C5C57;display:block;margin-top:6px}
+.a2 .kpis{border-top:1px solid #111;border-bottom:1px solid #E4E3DC;grid-template-columns:repeat(3,1fr)}
+.a2 .kpi{padding:8px 0}.a2 .kpi+.kpi{border-left:1px solid #E4E3DC;padding-left:10px}
+.a2 .kpi .v{font-size:18px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.a2 .tr{border-bottom:1px solid #E4E3DC;padding:5px 0}
+.a2 .b{font-size:10px;display:flex;align-items:center;gap:5px}
+.a2 .b::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
+.a2 .up{color:#0B7550}.a2 .dn{color:#B8283A}.a2 .wr{color:#8A5300}
+.a2 .toast{background:#111;color:#FAFAF7;border-radius:2px}
+.a2 .ghost{background:transparent;color:#111;text-decoration:underline;padding-left:0}
+
+/* ---------- 3 Blueprint ---------- */
+.a3{font-family:'IBM Plex Sans',sans-serif;color:#DCE6F2}
+.a3 .grid{background-color:#0A1A2F;background-image:linear-gradient(#132A47 1px,transparent 1px),linear-gradient(90deg,#132A47 1px,transparent 1px);background-size:20px 20px}
+.a3 .plan{position:absolute;inset:0;width:100%;height:100%}
+.a3 .plan path,.a3 .plan rect{fill:none;stroke:#3D6BB3;stroke-width:1.2;stroke-dasharray:600;animation:draw 2.4s ease-out both}
+.a3 .crop{position:relative;background:rgb(10 26 47/.9);border:1px solid #23446E;padding:16px;width:100%}
+.a3 .crop::before,.a3 .crop::after,.a3 .crop>.c1,.a3 .crop>.c2{content:'';position:absolute;width:8px;height:8px;border-color:#7FA8FF;border-style:solid}
+.a3 .crop::before{top:-4px;left:-4px;border-width:1px 0 0 1px}.a3 .crop::after{bottom:-4px;right:-4px;border-width:0 1px 1px 0}
+.a3 .crop>.c1{top:-4px;right:-4px;border-width:1px 1px 0 0}.a3 .crop>.c2{bottom:-4px;left:-4px;border-width:0 0 1px 1px}
+.a3 .card h3{font-size:15px;font-weight:600}
+.a3 .tag{font:9px 'IBM Plex Mono',monospace;color:#7FA8FF;letter-spacing:.06em}
+.a3 .card p{font-size:10px;color:#8FA4BF;margin:3px 0 12px}
+.a3 .in{height:28px;border:1px solid #23446E;font:10px 'IBM Plex Mono',monospace;color:#5D7896;padding:8px;margin-bottom:7px}
+.a3 .btn{background:#7FA8FF;color:#0A1A2F;border-radius:0;width:100%;padding:8px}
+.a3 .side{border-right:1px solid #23446E;background:rgb(10 26 47/.7)}
+.a3 .side i{background:transparent;border:1px solid #23446E;border-radius:0}.a3 .side i:first-child{border-color:#7FA8FF;background:rgb(127 168 255/.15)}
+.a3 .kpi{border:1px dashed #23446E;background:rgb(10 26 47/.7);position:relative}
+.a3 .kpi .l{font:9px 'IBM Plex Mono',monospace;letter-spacing:.06em;color:#7FA8FF;opacity:1}
+.a3 .kpi .v{font-family:'IBM Plex Mono',monospace;font-size:21px;font-weight:500}
+.a3 .tr{border-bottom:1px solid #132A47;font-size:10px;background:rgb(10 26 47/.6)}
+.a3 .tr .n{font-family:'IBM Plex Mono',monospace}
+.a3 .b{font:9px 'IBM Plex Mono',monospace;padding:1px 6px;border:1px solid}
+.a3 .up{color:#5BD49A}.a3 .dn{color:#FF7A85}.a3 .wr{color:#F2B35E}
+.a3 .toast{border:1px solid #23446E;background:#0A1A2F;font-family:'IBM Plex Mono',monospace}
+.a3 .ghost{background:transparent;border:1px solid #23446E;color:#DCE6F2;border-radius:0}
+</style></head><body>
+<div class="board">
+
+<!-- 0 -->
+<section>
+  <div class="head"><b>0 · Apple dipoles</b><span>Plus Jakarta Sans + Geist Mono · pil biru · ±3 hari</span></div>
+  <div class="row a0">
+    <div class="frame login"><span class="cap">/login</span>
+      <div class="card"><h3>NetTwin Kampus</h3><p>Masuk untuk membuka pemantauan jaringan.</p>
+        <div class="in">Username</div><div class="in">Password</div><button class="btn">Masuk</button></div>
+    </div>
+    <div class="frame dash"><span class="cap">Ringkasan</span>
+      <div class="side"><i></i><i></i><i></i><i></i></div>
+      <div class="main">
+        <div class="kpis"><div class="kpi"><div class="l">Perangkat aktif</div><div class="v">27/28</div></div><div class="kpi"><div class="l">Alarm</div><div class="v">3</div></div><div class="kpi"><div class="l">Latensi</div><div class="v">4ms</div></div></div>
+        <svg class="chart" viewBox="0 0 300 70" preserveAspectRatio="none"><defs><linearGradient id="g0" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0071E3" stop-opacity=".25"/><stop offset="1" stop-color="#0071E3" stop-opacity="0"/></linearGradient></defs><path d="M0 50 L30 44 60 48 90 30 120 36 150 22 180 28 210 18 240 26 270 14 300 20 V70 H0Z" fill="url(#g0)"/><path d="M0 50 L30 44 60 48 90 30 120 36 150 22 180 28 210 18 240 26 270 14 300 20" fill="none" stroke="#0071E3" stroke-width="2"/></svg>
+        <div class="tbl"><div class="tr"><span class="n">sw-core-gedA</span><span class="b up">UP</span></div><div class="tr"><span class="n">ap-lt2-r204</span><span class="b wr">LAMBAT</span></div><div class="tr"><span class="n">ap-perpus-01</span><span class="b dn">DOWN</span></div></div>
+        <div class="foot"><button class="btn ghost">Lihat peta</button><div class="toast">✓ Data diperbarui</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 1 -->
+<section>
+  <div class="head"><b>1 · Mission Control</b><span>Geist + Geist Mono · gelap, sian, strip status · ±7 hari</span></div>
+  <div class="row a1">
+    <div class="frame login"><span class="cap" style="color:#8B98A9">/login</span>
+      <svg class="net" viewBox="0 0 260 300"><g><line x1="30" y1="40" x2="110" y2="70"/><line x1="110" y1="70" x2="220" y2="45"/><line x1="110" y1="70" x2="60" y2="250"/><line x1="220" y1="45" x2="200" y2="260"/><line x1="60" y1="250" x2="200" y2="260"/><line x1="30" y1="40" x2="60" y2="250"/></g>
+        <circle cx="30" cy="40" r="2.5"/><circle cx="110" cy="70" r="3" style="animation-delay:.6s"/><circle cx="220" cy="45" r="2.5" style="animation-delay:1.2s"/><circle cx="60" cy="250" r="2.5" style="animation-delay:.3s"/><circle cx="200" cy="260" r="3" style="animation-delay:1.8s"/></svg>
+      <div class="card"><h3>NetTwin · NOC</h3><p>SESSION // AUTH REQUIRED</p>
+        <div class="in">user_</div><div class="in">••••••••</div><button class="btn">Masuk</button></div>
+    </div>
+    <div class="frame dash"><span class="cap" style="color:#8B98A9">Ringkasan</span>
+      <div class="side"><i></i><i></i><i></i><i></i></div>
+      <div class="main">
+        <div class="topbar"><span class="live">LIVE</span><span>16:54:07 WIB</span></div>
+        <div class="kpis"><div class="kpi"><div class="l">Online</div><div class="v">27/28</div></div><div class="kpi w"><div class="l">Alarm</div><div class="v">03</div></div><div class="kpi d"><div class="l">Down</div><div class="v">01</div></div></div>
+        <svg class="chart" viewBox="0 0 300 70" preserveAspectRatio="none"><g stroke="#1A2230"><line x1="0" y1="17" x2="300" y2="17"/><line x1="0" y1="35" x2="300" y2="35"/><line x1="0" y1="53" x2="300" y2="53"/></g><path d="M0 50 L30 44 60 48 90 30 120 36 150 22 180 28 210 18 240 26 270 14 300 20" fill="none" stroke="#38BDF8" stroke-width="1.5" style="filter:drop-shadow(0 0 4px #38BDF8)"/><line x1="210" y1="0" x2="210" y2="70" stroke="#8B98A9" stroke-dasharray="2 3"/></svg>
+        <div class="tbl"><div class="tr"><span class="n">10.80.1.2 sw-core</span><span class="b up">UP</span></div><div class="tr"><span class="n">10.80.2.14 ap-r204</span><span class="b wr">WARN</span></div><div class="tr"><span class="n">10.80.3.9 ap-perpus</span><span class="b dn">DOWN</span></div></div>
+        <div class="foot"><button class="btn ghost">PETA</button><div class="toast">16:53:41 ap-perpus DOWN</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 2 -->
+<section>
+  <div class="head"><b>2 · Editorial / Swiss</b><span>Inter Tight · kertas, tombol tinta, angka raksasa · ±5 hari</span></div>
+  <div class="row a2">
+    <div class="frame login"><span class="cap">/login</span>
+      <div class="card"><h3>NetTwin<br>Kampus.</h3><p>Pemantauan jaringan kampus, satu halaman.</p>
+        <div class="in">Username</div><div class="in">Password</div><button class="btn">Masuk →</button></div>
+    </div>
+    <div class="frame dash"><span class="cap">Ringkasan</span>
+      <div class="side"><i></i><i></i><i></i><i></i></div>
+      <div class="main">
+        <div class="hero">27 dari 28<small>perangkat aktif. Satu access point perpustakaan mati sejak 16:53.</small></div>
+        <div class="kpis"><div class="kpi"><div class="l">Alarm</div><div class="v">3</div></div><div class="kpi"><div class="l">Latensi</div><div class="v">4 ms</div></div><div class="kpi"><div class="l">SLA 30 hr</div><div class="v">99,2%</div></div></div>
+        <svg class="chart" viewBox="0 0 300 70" preserveAspectRatio="none"><path d="M0 50 L30 44 60 48 90 30 120 36 150 22 180 28 210 18 240 26 270 14" fill="none" stroke="#111" stroke-width="1.5"/><circle cx="270" cy="14" r="2.5" fill="#111"/><text x="276" y="17" font-size="9" font-family="Inter Tight" fill="#111">4 ms</text><line x1="0" y1="69.5" x2="300" y2="69.5" stroke="#E4E3DC"/></svg>
+        <div class="tbl"><div class="tr"><span class="n">sw-core-gedA</span><span class="b up">Aktif</span></div><div class="tr"><span class="n">ap-lt2-r204</span><span class="b wr">Lambat</span></div><div class="tr"><span class="n">ap-perpus-01</span><span class="b dn">Mati</span></div></div>
+        <div class="foot"><button class="btn ghost">Lihat peta</button><div class="toast">Data diperbarui</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 3 -->
+<section>
+  <div class="head"><b>3 · Blueprint</b><span>IBM Plex Sans + Mono · grid, tanda sudut, denah tergambar · ±8 hari</span></div>
+  <div class="row a3">
+    <div class="frame login grid"><span class="cap" style="color:#7FA8FF">/login</span>
+      <svg class="plan" viewBox="0 0 260 300"><rect x="20" y="30" width="90" height="60"/><rect x="130" y="30" width="110" height="40"/><path d="M20 210 h80 v60 h-80z M150 200 h90 v70 h-90z M65 90 V210 M185 70 V200"/></svg>
+      <div class="crop card"><span class="c1"></span><span class="c2"></span><div class="tag">GED-A · LT2 · SHEET 01</div><h3>NetTwin Kampus</h3><p>Masuk ke digital twin jaringan.</p>
+        <div class="in">username</div><div class="in">password</div><button class="btn">Masuk</button></div>
+    </div>
+    <div class="frame dash grid"><span class="cap" style="color:#7FA8FF">Ringkasan</span>
+      <div class="side"><i></i><i></i><i></i><i></i></div>
+      <div class="main">
+        <div class="kpis"><div class="kpi"><div class="l">AKTIF</div><div class="v">27/28</div></div><div class="kpi"><div class="l">ALARM</div><div class="v">03</div></div><div class="kpi"><div class="l">LAT</div><div class="v">4ms</div></div></div>
+        <svg class="chart" viewBox="0 0 300 70" preserveAspectRatio="none"><path d="M0 50 L30 44 60 48 90 30 120 36 150 22 180 28 210 18 240 26 270 14 300 20" fill="none" stroke="#7FA8FF" stroke-width="1.2"/><g stroke="#7FA8FF" stroke-width=".6"><line x1="0" y1="64" x2="300" y2="64"/><line x1="0" y1="60" x2="0" y2="68"/><line x1="300" y1="60" x2="300" y2="68"/></g><text x="150" y="61" text-anchor="middle" font-size="7" font-family="IBM Plex Mono" fill="#7FA8FF">24 JAM</text></svg>
+        <div class="tbl"><div class="tr"><span class="n">GED-A/R.101 sw-core</span><span class="b up">UP</span></div><div class="tr"><span class="n">GED-A/R.204 ap</span><span class="b wr">WARN</span></div><div class="tr"><span class="n">PERPUS/R.01 ap</span><span class="b dn">DOWN</span></div></div>
+        <div class="foot"><button class="btn ghost">Buka denah</button><div class="toast">REV 142 · disimpan</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+</div>
+</body></html>

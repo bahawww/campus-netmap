@@ -1,17 +1,24 @@
 import { useEffect, useMemo, useState } from 'react'
+import { ArrowRight } from '../icons'
 import type { Data } from '../dataStore'
-import { buildGraph, impactOf, shortestPath, useAnalysis } from '../analysis'
+import { buildGraph, impactOf, shortestPath, spofRisks, useAnalysis } from '../analysis'
 import { coverageCached } from '../coverage'
 import { SOURCE_NAME, effStatus, fmtAgo, history, useLive, useLiveFull, type HourStat } from '../live'
 import { linkMeta } from '../links'
 import { exportLabels, exportPdf, exportXlsx } from '../report'
 import { useMapStore } from '../store'
-import { btn, check, chip, chk, cx, hint, label, range, select as selectCls, stDown, stUp, sub } from '../ui'
+import { check, chip, chk, cx, hint, label, range, select as selectCls, sub } from '../ui'
+import { Badge } from './ui/Badge'
+import { Button } from './ui/Button'
+import { buttonCls } from './ui/buttonStyles'
 import { DeviceHistorySkeleton } from './ui/Skeleton'
 import { StatusBadge } from './ui/StatusBadge'
 import { floorLabel } from '../dataUtil'
+import { onLinkClick } from '../router'
+import { MAP } from '../mapPalette'
+import { useTheme } from '../theme'
 
-const secHead = 'mb-2 flex items-center justify-between gap-2 text-[11px] font-medium text-slate-500'
+const secHead = 'mb-2 flex items-center justify-between gap-2 text-micro font-title text-(--color-muted)'
 
 // Uptime & RTT perangkat terpilih: 24 jam dan 7 hari terakhir (agregat per jam dari server)
 export function DeviceHistory({ id, name, layout = 'inline' }: { id: string; name: string; layout?: 'inline' | 'grid' }) {
@@ -26,25 +33,25 @@ export function DeviceHistory({ id, name, layout = 'inline' }: { id: string; nam
   if (layout === 'grid') {
     const h24 = since(24)
     return (
-      <div className="mt-2.5 grid grid-cols-3 divide-x divide-slate-200 rounded-lg border border-slate-200 bg-white py-1.5 text-center tabular-nums">
+      <div className="mt-2.5 grid grid-cols-3 divide-x divide-(--color-border) rounded-ctl border border-(--color-border) bg-(--color-bg) py-1.5 text-center tabular-nums">
         <div>
-          <div className="text-[11px] font-medium text-slate-500">Uptime 24j</div>
-          <div className="text-xs font-semibold text-slate-900">{pct(h24)}</div>
+          <div className="text-micro font-title text-(--color-muted)">Uptime 24j</div>
+          <div className="text-caption font-title text-(--color-fg)">{pct(h24)}</div>
         </div>
         <div>
-          <div className="text-[11px] font-medium text-slate-500">Uptime 7h</div>
-          <div className="text-xs font-semibold text-slate-900">{pct(rows)}</div>
+          <div className="text-micro font-title text-(--color-muted)">Uptime 7h</div>
+          <div className="text-caption font-title text-(--color-fg)">{pct(rows)}</div>
         </div>
         <div>
-          <div className="text-[11px] font-medium text-slate-500">RTT 24j</div>
-          <div className="text-xs font-semibold text-slate-900">{avg(h24)}</div>
+          <div className="text-micro font-title text-(--color-muted)">RTT 24j</div>
+          <div className="text-caption font-title text-(--color-fg)">{avg(h24)}</div>
         </div>
       </div>
     )
   }
   return (
-    <p className="mt-2 border-t border-slate-200/80 pt-2 text-xs leading-relaxed text-slate-600 tabular-nums">
-      <span className="font-semibold text-slate-800">{name}</span>: uptime 24 jam {pct(since(24))} · 7 hari {pct(rows)} · RTT {avg(since(24))}
+    <p className="mt-2 border-t border-(--color-border) pt-2 text-caption leading-relaxed text-(--color-muted) tabular-nums">
+      <span className="font-title text-(--color-fg)">{name}</span>: uptime 24 jam {pct(since(24))} · 7 hari {pct(rows)} · RTT {avg(since(24))}
     </p>
   )
 }
@@ -61,7 +68,6 @@ export function LiveTab({ data }: { data: Data }) {
   const seen = useLive((s) => s.seen)
   const select = useMapStore((s) => s.select)
   const selectedId = useMapStore((s) => s.selectedId)
-  const setView = useMapStore((s) => s.setView)
 
   const list = useMemo(() => [...devices.features].map((f) => f.properties).sort((x, y) => x.name.localeCompare(y.name)), [devices])
   const name = (id: string) => devices.features.find((f) => f.properties.id === id)?.properties.name ?? id
@@ -87,29 +93,29 @@ export function LiveTab({ data }: { data: Data }) {
   const bbDown = bb.filter((r) => r.down.length).length
 
   return (
-    <div className="space-y-4 text-[13px]">
-      <section className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+    <div className="space-y-4 text-body">
+      <section className="rounded-ctl border border-(--color-border) bg-(--color-surface) p-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2 tabular-nums">
-          <div className="flex items-baseline gap-2">
-            <span className="text-sm font-semibold text-slate-900">{up}/{list.length} UP</span>
-            {down > 0 && <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700">{down} DOWN</span>}
-            {none > 0 && <span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-600">{none} tidak dipantau</span>}
+          <div className="flex flex-wrap items-baseline gap-2">
+            <span className="text-body font-title text-(--color-fg)">{up}/{list.length} Normal</span>
+            {down > 0 && <StatusBadge status="down" label={`${down} mati`} compact />}
+            {none > 0 && <Badge size="sm" tone="neutral">{none} tidak dipantau</Badge>}
           </div>
-          <span className="text-xs text-slate-500">
+          <span className="text-caption text-(--color-muted)">
             {!enabled ? 'Ping dimatikan' : monitored ? `${monitored} · ${SOURCE_NAME[source]} (${source === 'librenms' ? '60' : '15'} dtk)` : stale ? SOURCE_NAME[source] : 'belum ada IP valid'}
           </span>
         </div>
         {!ok && (
-          <p className="mt-2 rounded-md bg-red-50 px-2 py-1.5 text-xs text-red-800">
+          <p className="mt-2 rounded-ctl border border-(--color-error)/40 bg-(--color-surface-error) px-2.5 py-1.5 text-caption text-(--color-error)">
             Server pemantau tidak merespons.
           </p>
         )}
         {enabled && stale && (
-          <p className="mt-2 rounded-md bg-amber-50 px-2 py-1.5 text-xs text-amber-800">
+          <p className="mt-2 rounded-ctl border border-(--color-warning)/40 bg-(--color-surface-warning) px-2.5 py-1.5 text-caption text-(--color-warning)">
             {source === 'librenms' ? 'LibreNMS tidak bisa diakses' : 'Probe kampus tidak melapor'}{seen ? ` sejak ${fmtAgo(seen)} lalu` : ''}. Status live tidak diketahui; yang tampil adalah status terakhir yang diterima.
           </p>
         )}
-        <label className={cx(chk, 'mb-0 mt-2')}>
+        <label className={cx(chk, 'mt-2 mb-0')}>
           <input type="checkbox" className={check} checked={enabled} onChange={(e) => setEnabled(e.target.checked)} /> Pakai status hasil ping
         </label>
         {enabled && selectedId && <DeviceHistory id={selectedId} name={name(selectedId)} />}
@@ -118,10 +124,10 @@ export function LiveTab({ data }: { data: Data }) {
       {downList.length > 0 && (
         <section>
           <div className={secHead}>
-            <span>Perangkat DOWN</span>
-            <span className="tabular-nums text-red-700 dark:text-red-300">{downList.length}</span>
+            <span>Perangkat mati</span>
+            <span className="text-(--color-error) tabular-nums">{downList.length}</span>
           </div>
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-(--color-border)">
             {downList.slice(0, 50).map((d) => {
               const b = buildings.find((q) => q.id === d.building)
               const fl = b?.floors.find((q) => q.level === d.level)?.name.trim() ?? `L${d.level + 1}`
@@ -129,12 +135,12 @@ export function LiveTab({ data }: { data: Data }) {
                 <button
                   key={d.id}
                   type="button"
-                  className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-slate-100"
+                  className="flex w-full cursor-pointer items-center gap-2 rounded-ctl px-2 py-1.5 text-left transition-colors duration-(--motion-dur-fast) hover:bg-(--color-surface)"
                   onClick={() => select(d.id, d.level, d.building)}
                 >
                   <StatusBadge status="down" compact />
-                  <span className="min-w-0 flex-1 truncate font-medium text-slate-900">{d.name}</span>
-                  <small className="shrink-0 font-mono text-xs text-slate-500">{b?.name ?? ''} · {fl}</small>
+                  <span className="min-w-0 flex-1 truncate font-title text-(--color-fg)">{d.name}</span>
+                  <small className="shrink-0 font-mono text-caption text-(--color-muted)">{b?.name ?? ''} · {fl}</small>
                 </button>
               )
             })}
@@ -146,48 +152,96 @@ export function LiveTab({ data }: { data: Data }) {
         <div className={secHead}>
           <span>Backbone &amp; antar lantai</span>
           <span className="flex items-center gap-1.5 tabular-nums">
-            {bbDown > 0 && <span className="rounded-full bg-red-100 px-1.5 py-0.5 text-[11px] font-semibold normal-case text-red-700">{bbDown} terganggu</span>}
-            {bb.length > 0 && <span className="text-slate-400">({bb.length})</span>}
+            {bbDown > 0 && <Badge size="sm" tone="error">{bbDown} terganggu</Badge>}
+            {bb.length > 0 && <span className="text-(--color-muted)">({bb.length})</span>}
           </span>
         </div>
         {bb.length === 0 ? (
-          <p className={hint}>Belum ada kabel antar gedung / lantai. Di mode edit: pilih perangkat → "Sambung kabel ke perangkat (lantai / gedung lain)".</p>
+          <p className={hint}>Belum ada kabel antar gedung / lantai. Di mode edit: pilih perangkat, lalu sambung kabel antar lantai / gedung.</p>
         ) : (
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-(--color-border)">
             {bb.map((r) => (
-              <button key={r.l.id} type="button" className="flex w-full cursor-pointer flex-col items-start rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-slate-100" onClick={() => select(r.x.properties.id, r.x.properties.level, r.x.properties.building)}>
+              <button key={r.l.id} type="button" className="flex w-full cursor-pointer flex-col items-start rounded-ctl px-2 py-1.5 text-left transition-colors duration-(--motion-dur-fast) hover:bg-(--color-surface)" onClick={() => select(r.x.properties.id, r.x.properties.level, r.x.properties.building)}>
                 <div className="flex w-full items-center gap-1.5">
-                  {r.down.length ? <span className="shrink-0 rounded-md bg-red-50 px-1.5 py-px text-[11px] font-semibold text-red-700">Terganggu</span> : <span className="size-2 shrink-0 rounded-full bg-emerald-500" role="img" aria-label="Normal" />}
-                  <span className="min-w-0 flex-1 truncate font-semibold text-slate-800">{r.x.properties.name} ↔ {r.y.properties.name}</span>
+                  {r.down.length ? <Badge size="sm" tone="error">Terganggu</Badge> : <span className="size-2 shrink-0 rounded-full bg-(--color-success)" role="img" aria-label="Normal" />}
+                  <span className="min-w-0 flex-1 truncate font-title text-(--color-fg)">{r.x.properties.name} ↔ {r.y.properties.name}</span>
                 </div>
-                <small className={cx(sub, 'tabular-nums')}>{r.m.scope === 'backbone' ? 'Backbone' : 'Antar lantai'} · {r.l.kind} · {r.m.meters.toFixed(0)} m · {r.where}{r.down.length ? ` · ${r.down.join(', ')} DOWN` : ''}</small>
+                <small className={cx(sub, 'tabular-nums')}>{r.m.scope === 'backbone' ? 'Backbone' : 'Antar lantai'} · {r.l.kind} · {r.m.meters.toFixed(0)} m · {r.where}{r.down.length ? ` · ${r.down.join(', ')} mati` : ''}</small>
               </button>
             ))}
           </div>
         )}
       </section>
 
-      <section className="border-t border-slate-200 pt-3">
+      <section className="border-t border-(--color-border) pt-3">
         <div className={secHead}><span>Kejadian terbaru</span></div>
         {events.length === 0 ? (
           <p className={hint}>Belum ada perubahan status.</p>
         ) : (
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-(--color-border)">
             {[...events].reverse().slice(0, 10).map((e, i) => (
-              <button key={`${e.t}-${e.id}-${i}`} type="button" className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-slate-100" onClick={() => { const d = devices.features.find((f) => f.properties.id === e.id)?.properties; if (d) select(d.id, d.level, d.building) }}>
-                <span className={cx('shrink-0 text-xs', e.status === 'up' ? stUp : stDown)}>{e.status === 'up' ? '▲ UP' : '▼ DOWN'}</span>
-                <span className="min-w-0 flex-1 truncate font-medium text-slate-800">{e.name}</span>
-                <small className="shrink-0 text-xs text-slate-400 tabular-nums">{fmtAgo(e.t)} lalu</small>
+              <button key={`${e.t}-${e.id}-${i}`} type="button" className="flex w-full cursor-pointer items-center gap-2 rounded-ctl px-2 py-1.5 text-left transition-colors duration-(--motion-dur-fast) hover:bg-(--color-surface)" onClick={() => { const d = devices.features.find((f) => f.properties.id === e.id)?.properties; if (d) select(d.id, d.level, d.building) }}>
+                <StatusBadge status={e.status === 'up' ? 'up' : 'down'} compact />
+                <span className="min-w-0 flex-1 truncate font-title text-(--color-fg)">{e.name}</span>
+                <small className="shrink-0 text-caption text-(--color-muted) tabular-nums">{fmtAgo(e.t)} lalu</small>
               </button>
             ))}
           </div>
         )}
-        <button type="button" className={cx(btn('ghost', 'sm'), 'mt-2 w-full justify-between text-primary-700')} onClick={() => setView('monitoring')}>
-          <span>Buka dashboard Monitoring</span>
-          <span>→</span>
-        </button>
+        <a href="/pemantauan" className={cx(buttonCls({ variant: 'ghost', size: 'sm' }), 'mt-2 w-full justify-between text-(--color-accent)')} onClick={(e) => onLinkClick(e)}>
+          <span>Buka pemantauan perangkat</span>
+          <ArrowRight aria-hidden="true" className="size-3.5" />
+        </a>
       </section>
     </div>
+  )
+}
+
+// Risiko redundansi: perangkat/kabel titik tunggal (SPOF), dampak terbesar dulu. Klik = sorot dampaknya di peta.
+function spofLines(data: Data, g: ReturnType<typeof buildGraph>) {
+  const dev = new Map(data.devices.features.map((f) => [f.properties.id, f]))
+  const bName = (id?: string) => data.buildings.find((b) => b.id === id)?.name.trim() ?? '?'
+  const lk = new Map(data.links.map((l) => [l.id, l]))
+  return spofRisks(g, data.devices).map((r) => {
+    const n = r.impact.affected.length
+    if (r.kind === 'device') {
+      return { ...r, text: `${dev.get(r.id)?.properties.name ?? r.id} titik tunggal: ${n} perangkat`, hl: { kind: 'impact' as const, devices: [r.id, ...r.impact.affected], links: r.impact.lostLinks, source: r.id } }
+    }
+    const l = lk.get(r.id), x = l && dev.get(l.a), y = l && dev.get(l.b)
+    const cab = l?.label?.trim() || (x && y ? `${x.properties.name} ↔ ${y.properties.name}` : r.id)
+    const cutB = dev.get(r.impact.affected[0])?.properties.building
+    const text = x && y && l && linkMeta(l, x, y).scope === 'backbone' && cutB
+      ? `Gedung ${bName(cutB)} hanya punya 1 uplink (kabel ${cab}): ${n} perangkat`
+      : `Kabel ${cab} tanpa cadangan: ${n} perangkat`
+    return { ...r, text, hl: { kind: 'impact' as const, devices: r.impact.affected, links: r.impact.lostLinks } }
+  })
+}
+
+function SpofSection({ data, g }: { data: Data; g: ReturnType<typeof buildGraph> }) {
+  const setHl = useAnalysis((s) => s.set)
+  const [all, setAll] = useState(false)
+  const rows = useMemo(() => spofLines(data, g), [data, g])
+  const shown = all ? rows : rows.slice(0, 15)
+  return (
+    <section className="border-t border-(--color-border) pt-3">
+      <div className={secHead}>
+        <span>Risiko redundansi</span>
+        {rows.length > 0 && <span className="text-(--color-warning) tabular-nums">{rows.length} SPOF</span>}
+      </div>
+      {rows.length === 0 ? (
+        <p className={hint}>Tidak ada titik tunggal: setiap perangkat inti dan kabel punya jalur cadangan.</p>
+      ) : (
+        <div className="divide-y divide-(--color-border)">
+          {shown.map((r) => (
+            <button key={r.id} type="button" className="flex w-full cursor-pointer items-start gap-2 rounded-ctl px-2 py-1.5 text-left transition-colors duration-(--motion-dur-fast) hover:bg-(--color-surface)" onClick={() => setHl(r.hl)}>
+              <Badge size="sm" tone="warning">{r.kind === 'device' ? 'Perangkat' : 'Kabel'}</Badge>
+              <span className="min-w-0 flex-1 text-(--color-fg)">{r.text}</span>
+            </button>
+          ))}
+          {rows.length > shown.length && <Button variant="ghost" size="sm" className="mt-1 w-full" onClick={() => setAll(true)}>Tampilkan {rows.length - shown.length} lainnya</Button>}
+        </div>
+      )}
+    </section>
   )
 }
 
@@ -224,12 +278,14 @@ export function ToolsTab({ data }: { data: Data }) {
   const impact = imp ? impactOf(g, devices, [imp]) : null
   const runImpact = () => { if (impact) setHl({ kind: 'impact', devices: [imp, ...impact.affected], links: impact.lostLinks, source: imp }) }
 
+  const dark = useTheme((s) => s.dark)
+  const rssi = (dark ? MAP.dark : MAP.light).rssi
   const building = buildings.find((x) => x.id === buildingId)
   const cov = useMemo(() => (showCoverage && building ? coverageCached(building, level, data.rooms, devices, wallDb) : null), [showCoverage, building, level, data.rooms, devices, wallDb])
   const run = async (k: string, fn: () => Promise<void>) => { setBusy(k); try { await fn() } finally { setBusy('') } }
 
   return (
-    <div className="space-y-4 text-[13px]">
+    <div className="space-y-4 text-body">
       <section>
         <div className={secHead}><span>Lapisan peta</span></div>
         {view !== 'peta' ? (
@@ -242,7 +298,7 @@ export function ToolsTab({ data }: { data: Data }) {
               <label className={chip}><input type="checkbox" className={cx(check, 'size-3.5')} checked={showCoverage} onChange={(e) => setCoverage(e.target.checked)} /> Coverage WiFi</label>
             </div>
             {showCoverage && (
-              <div className="mt-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-2.5">
+              <div className="mt-2.5 rounded-ctl border border-(--color-border) bg-(--color-surface) p-2.5">
                 <label className={cx(label, 'mt-0')}>
                   Redaman tembok: <span className="tabular-nums">{wallDb} dB</span>
                   <input type="range" className={range} min={0} max={12} value={wallDb} onChange={(e) => setWallDb(Number(e.target.value))} />
@@ -250,12 +306,12 @@ export function ToolsTab({ data }: { data: Data }) {
                 {!building ? (
                   <p className={cx(hint, 'my-1.5')}>Pilih gedung dulu.</p>
                 ) : cov ? (
-                  <p className={cx(hint, 'my-1.5 tabular-nums')}>{cov.apCount} AP di lantai ini · area tanpa sinyal layak (&lt; −75 dBm): <b>{cov.deadPct.toFixed(0)}%</b></p>
+                  <p className={cx(hint, 'my-1.5 tabular-nums')}>{cov.apCount} AP di lantai ini · area tanpa sinyal layak (&lt; −75 dBm): <strong className="font-title text-(--color-fg)">{cov.deadPct.toFixed(0)}%</strong></p>
                 ) : (
                   <p className={cx(hint, 'my-1.5')}>Tidak ada AP di lantai ini.</p>
                 )}
-                <div className="my-1.5 flex flex-wrap items-center gap-1 text-[11px] text-slate-600 [&>i]:inline-block [&>i]:size-3 [&>i]:rounded-sm">
-                  <i style={{ background: '#2b8a3e' }} />≥−50 <i style={{ background: '#82c91e' }} />≥−60 <i style={{ background: '#fcc419' }} />≥−70 <i style={{ background: '#fd7e14' }} />≥−75 <i style={{ background: '#e03131' }} />lemah
+                <div className="my-1.5 flex flex-wrap items-center gap-1 text-micro text-(--color-muted) [&>i]:inline-block [&>i]:size-3 [&>i]:rounded-chip">
+                  <i style={{ background: rssi[0] }} />≥−50 <i style={{ background: rssi[1] }} />≥−60 <i style={{ background: rssi[2] }} />≥−70 <i style={{ background: rssi[3] }} />≥−75 <i style={{ background: rssi[4] }} />lemah
                 </div>
                 <p className={hint}>Perkiraan model log-distance (bukan hasil ukur). Atur daya pancar AP di mode edit.</p>
               </div>
@@ -264,7 +320,7 @@ export function ToolsTab({ data }: { data: Data }) {
         )}
       </section>
 
-      <section className="border-t border-slate-200 pt-3">
+      <section className="border-t border-(--color-border) pt-3">
         <div className={secHead}><span>Analisis jaringan</span></div>
         <label className={cx(label, 'mt-0')}>Jalur dari
           <select className={selectCls} value={a} onChange={(e) => setA(e.target.value)}><option value="">(pilih)</option>{list.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
@@ -273,21 +329,29 @@ export function ToolsTab({ data }: { data: Data }) {
           <select className={selectCls} value={b} onChange={(e) => setB(e.target.value)}><option value="">(pilih)</option>{list.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
         </label>
         {a && b && a !== b && (path
-          ? <p className={cx(hint, 'my-1.5 tabular-nums')}><b>{path.meters.toFixed(1)} m</b> · {path.links.length} kabel · {path.nodes.map(name).join(' → ')} <button type="button" className={cx(btn('default', 'sm'), 'ml-1')} onClick={runPath}>Sorot</button></p>
+          ? <p className={cx(hint, 'my-1.5 tabular-nums')}><strong className="font-title text-(--color-fg)">{path.meters.toFixed(1)} m</strong> · {path.links.length} kabel · {path.nodes.map(name).join(' → ')} <Button variant="secondary" size="sm" className="ml-1" onClick={runPath}>Sorot</Button></p>
           : <p className={cx(hint, 'my-1.5')}>Tidak ada jalur kabel antara keduanya.</p>)}
         <label className={label}>Dampak jika mati
           <select className={selectCls} value={imp} onChange={(e) => setImp(e.target.value)}><option value="">(pilih)</option>{list.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
         </label>
-        {impact && <p className={cx(hint, 'my-1.5 tabular-nums')}><b>{impact.affected.length}</b> perangkat ikut terputus{impact.affected.length ? `: ${impact.affected.map(name).join(', ')}` : ''}. {impact.lostLinks.length} kabel hilang. <button type="button" className={cx(btn('default', 'sm'), 'ml-1')} onClick={runImpact}>Sorot</button></p>}
-        {hl && <button type="button" className={cx(btn('ghost', 'sm'), 'mt-1')} onClick={() => setHl(null)}>Hapus sorotan ({hl.kind === 'path' ? 'jalur' : 'dampak'})</button>}
+        {impact && <p className={cx(hint, 'my-1.5 tabular-nums')}><strong className="font-title text-(--color-fg)">{impact.affected.length}</strong> perangkat ikut terputus{impact.affected.length ? `: ${impact.affected.map(name).join(', ')}` : ''}. {impact.lostLinks.length} kabel hilang. <Button variant="secondary" size="sm" className="ml-1" onClick={runImpact}>Sorot</Button></p>}
+        {hl && <Button variant="ghost" size="sm" className="mt-1" onClick={() => setHl(null)}>Hapus sorotan ({hl.kind === 'path' ? 'jalur' : 'dampak'})</Button>}
       </section>
 
-      <section className="border-t border-slate-200 pt-3">
+      <SpofSection data={data} g={g} />
+
+      <section className="border-t border-(--color-border) pt-3">
         <div className={secHead}><span>Laporan &amp; ekspor</span></div>
         <div className="my-2 flex flex-wrap gap-1.5">
-          <button type="button" className={btn()} disabled={!!busy} onClick={() => run('pdf', () => exportPdf(data, buildingId ? { building: buildingId } : undefined, live))}>{busy === 'pdf' ? '…' : `PDF ${buildingId ? 'gedung ini' : 'semua gedung'}`}</button>
-          <button type="button" className={btn()} disabled={!!busy} onClick={() => run('xlsx', () => exportXlsx(data, live))}>{busy === 'xlsx' ? '…' : 'Excel inventaris'}</button>
-          <button type="button" className={btn()} disabled={!!busy} title="Label tempel dengan QR: dipindai membuka peta di perangkat itu" onClick={() => run('qr', () => exportLabels(data, location.origin, buildingId ? { building: buildingId } : undefined))}>{busy === 'qr' ? '…' : `Label QR ${buildingId ? 'gedung ini' : 'semua'}`}</button>
+          <Button variant="secondary" size="sm" loading={busy === 'pdf'} disabled={!!busy} onClick={() => run('pdf', () => exportPdf(data, buildingId ? { building: buildingId } : undefined, live))}>
+            {`PDF ${buildingId ? 'gedung ini' : 'semua gedung'}`}
+          </Button>
+          <Button variant="secondary" size="sm" loading={busy === 'xlsx'} disabled={!!busy} onClick={() => run('xlsx', () => exportXlsx(data, live))}>
+            Excel inventaris
+          </Button>
+          <Button variant="secondary" size="sm" loading={busy === 'qr'} disabled={!!busy} title="Label tempel dengan QR: dipindai membuka peta di perangkat itu" onClick={() => run('qr', () => exportLabels(data, location.origin, buildingId ? { building: buildingId } : undefined))}>
+            {`Label QR ${buildingId ? 'gedung ini' : 'semua'}`}
+          </Button>
         </div>
         <p className={hint}>PDF: denah per lantai + tabel perangkat dan kabel. Excel: sheet Perangkat dan Kabel.</p>
       </section>
