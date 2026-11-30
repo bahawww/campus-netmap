@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useMapStore } from '../../store'
 import { useDataStore } from '../../dataStore'
-import { setPresence, useFollow, useMe, usePeerList, useSync, useUndo } from '../../collab'
+import { LOCAL, setPresence, undoManager, useFollow, useMe, usePeerList, useSync, useUndo, ydoc } from '../../collab'
 import { useEditor, useEditorStable } from '../../editorStore'
 import { linkMeta, linkScope } from '../../links'
 import { findIssues, type Issue } from '../../checks'
@@ -19,6 +19,7 @@ export function useEditorCtx() {
   const { tool, setTool, selectedIds, select, setEditing, draft } = ed
   const past = useUndo((s) => s.canUndo)
   const sync = useSync((s) => s.status)
+  const synced = useSync((s) => s.synced)
   const peers = usePeerList()
   const following = useFollow((s) => s.id)
   const myName = useMe((s) => s.name)
@@ -51,10 +52,30 @@ export function useEditorCtx() {
   useEditorShortcuts()
 
   useEffect(() => {
-    // Offline dengan perubahan yang belum terkirim: tahan penutupan tab
-    const warn = (e: BeforeUnloadEvent) => { if (useSync.getState().status !== 'online' && useUndo.getState().canUndo) e.preventDefault() }
+    // Tahan penutupan tab hanya bila ada perubahan lokal yang belum tersinkron ke server (bukan sekadar canUndo saat online & tersinkron)
+    let hasUnsynced = false
+    const clearWhenSynced = () => {
+      const st = useSync.getState()
+      if (st.status === 'online' && st.synced) hasUnsynced = false
+    }
+    const onUpdate = (_u: Uint8Array, origin: unknown) => {
+      if (origin === LOCAL || origin === undoManager) {
+        const st = useSync.getState()
+        if (st.status !== 'online' || !st.synced) hasUnsynced = true
+      }
+    }
+    const unsub = useSync.subscribe(clearWhenSynced)
+    ydoc.on('update', onUpdate)
+    const warn = (e: BeforeUnloadEvent) => {
+      const st = useSync.getState()
+      if (hasUnsynced && (st.status !== 'online' || !st.synced)) e.preventDefault()
+    }
     window.addEventListener('beforeunload', warn)
-    return () => window.removeEventListener('beforeunload', warn)
+    return () => {
+      unsub()
+      ydoc.off('update', onUpdate)
+      window.removeEventListener('beforeunload', warn)
+    }
   }, [])
 
   // Kabari kolaborator: gedung/lantai yang sedang dibuka dan item yang dipilih
@@ -109,6 +130,6 @@ export function useEditorCtx() {
   }
   const bsize = sizeM(building.outline as Pt[])
   const bmode = ed.mode === 'building'
-  return { buildingId, level, setLevel, setBuilding, data, renameBuilding, removeBuilding, addFloor, renameFloor, removeFloor, updateRoom, setPts, routeLinks, importAll, updateBuilding, updateFloor, swapFloors, mergeFloors, mergeBuildings, removeHole, setStairRange, ed, tool, setTool, selectedIds, select, setEditing, draft, past, sync, peers, following, myName, clip, newFloor, setNewFloor, mergeFl, setMergeFl, mergeBl, setMergeBl, mergeMsg, setMergeMsg, copyFloor, setCopyFloor, mergeMode, setMergeMode, tab, setTab, dismissedSelKey, setDismissedSelKey, showData, setShowData, query, setQuery, insertAt, setInsertAt, showLinks, showLabels, toggleView, issues, setIssues, building, floors, rooms, sel, devs, devF, lenOf, scopeOf, SCOPE, crossLinks, floorLabel, floorLinks, totals, link, devName, dev, floorDoors, door, room, pts, size, c, hasSelection, selKey, showInspector, selSummary, goTo, bsize, bmode }
+  return { buildingId, level, setLevel, setBuilding, data, renameBuilding, removeBuilding, addFloor, renameFloor, removeFloor, updateRoom, setPts, routeLinks, importAll, updateBuilding, updateFloor, swapFloors, mergeFloors, mergeBuildings, removeHole, setStairRange, ed, tool, setTool, selectedIds, select, setEditing, draft, past, sync, synced, peers, following, myName, clip, newFloor, setNewFloor, mergeFl, setMergeFl, mergeBl, setMergeBl, mergeMsg, setMergeMsg, copyFloor, setCopyFloor, mergeMode, setMergeMode, tab, setTab, dismissedSelKey, setDismissedSelKey, showData, setShowData, query, setQuery, insertAt, setInsertAt, showLinks, showLabels, toggleView, issues, setIssues, building, floors, rooms, sel, devs, devF, lenOf, scopeOf, SCOPE, crossLinks, floorLabel, floorLinks, totals, link, devName, dev, floorDoors, door, room, pts, size, c, hasSelection, selKey, showInspector, selSummary, goTo, bsize, bmode }
 }
 export type EditorCtx = NonNullable<ReturnType<typeof useEditorCtx>>
