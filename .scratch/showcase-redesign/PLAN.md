@@ -177,6 +177,14 @@ Rekomendasi: **Opsi 3 Blueprint** paling khas dan paling menyambung ke identitas
 | Q12 | Kartu polos (`variant="plain"`) di **semua halaman** demo |
 | Q13 | Sparkline tetap 96×24px, garis `--color-chart-1` (#0071E3) |
 | Q14 | Kiosk: semua kartu/zona **12px** (`rounded-frame`), pengecualian dari Q9 |
+| Q15 | Halaman server `/admin` & `/account` ditolak ("terasa tumpang tindih"). Kelola pengguna = **tab "Pengguna" di Akses** |
+| Q16 | Akun sendiri (ganti sandi, keluar) = **panel inline di kaki sidebar** |
+| Q17 | Semua dialog konfirmasi → **konfirmasi inline** di tempat |
+| Q18 | Bantuan editor → **panel di editor**; command palette Ctrl+K tetap |
+| Q19 | Tombol Keluar **hanya di panel akun** (ikon di baris akun dihapus) |
+| Q20 | Kartu "Tambah pengguna" tetap di **kolom kanan** |
+| Q21 | Semua kartu di Akses **polos** |
+| Q22 | Ponsel: daftar pengguna jadi **kartu**, Kelola membuka di dalam kartu |
 
 ## 9. Pembagian kerja (T3 Code delegate)
 
@@ -189,3 +197,11 @@ Satu worktree (`/opt/campus-netmap`, cabang `feat/frontend-update`), kepemilikan
 | 1 | W3 Kiosk TV/proyektor | T3 `antigravity` (Agy Bahar) `gemini-4-neon` high | `src/pages/Kiosk.tsx`, `src/kiosk.ts`, `tests/kiosk.test.ts` |
 | 2 | W4 Halaman jalur demo + Shell | claude `claude-sonnet-5-5` medium | `src/pages/{Overview,Monitoring,Alarms,Anomalies,DeviceDetail,Devices,Laporan}.tsx`, `src/shell/Shell.tsx` |
 | 3 | R Review + gerbang | claude `claude-opus-5-5` medium | baca saja; laporan temuan |
+
+## 10. Gelombang integrasi (tanpa overlay / halaman terpisah)
+
+| Worker | Agent / model | Lingkup |
+|---|---|---|
+| W6 Pengguna & akun di dalam app | claude `claude-sonnet-5-5` medium | `server/auth.ts` JSON API, `Access.tsx` tab Pengguna, `Shell.tsx` panel akun |
+| W7 Konfirmasi inline & bantuan editor | T3 `antigravity_nadhif` `gemini-4-neon` high | `InlineConfirm`, 9 `confirmDialog`, bantuan editor |
+| R2 Review | claude `claude-opus-5-5` medium | baca saja |
