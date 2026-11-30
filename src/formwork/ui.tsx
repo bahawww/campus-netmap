@@ -1,5 +1,6 @@
 // Komponen Formwork yang dipakai dashboard NetTwin.
 // Primitif umum (Segmented, EmptyState, Badge) disatukan di src/components/ui/ dan diekspor ulang dari sini agar tidak ada implementasi ganda.
+import { Line, LineChart, YAxis } from 'recharts'
 import { useId, type CSSProperties, type ReactNode } from 'react'
 import { TrendingDown, TrendingUp } from '../icons'
 import { cx } from '../components/ui/cx'
@@ -47,18 +48,17 @@ export function BadgeDot({ tone, children, className }: { tone: Tone; children: 
 
 // ---- Sparkline (charts/Sparkline.tsx)
 export function Sparkline({ values, label, tone = 'neutral', width = 72, height = 28 }: { values: readonly number[]; label: string; tone?: Tone | 'chart-1'; width?: number; height?: number }) {
-  const tid = useId()
   if (values.length < 2) return null
-  const pad = 3, min = Math.min(...values), span = Math.max(1e-6, Math.max(...values) - min)
-  const pts = values.map((v, i) => [pad + (i / (values.length - 1)) * (width - pad * 2), pad + (1 - (v - min) / span) * (height - pad * 2)] as const)
   const stroke = tone === 'neutral' ? 'var(--color-fg)' : `var(--color-${tone})`
-  const last = pts[pts.length - 1]
+  const last = values.length - 1
   return (
-    <svg viewBox={`0 0 ${width} ${height}`} width={width} height={height} role="img" aria-labelledby={tid} className="shrink-0 overflow-visible">
-      <title id={tid}>{label}</title>
-      <polyline fill="none" stroke={stroke} strokeOpacity={0.7} strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" points={pts.map((p) => p.join(',')).join(' ')} />
-      <circle cx={last[0]} cy={last[1]} r="2" fill={stroke} />
-    </svg>
+    <span role="img" aria-label={label} className="inline-block shrink-0" style={{ width, height }}>
+      <LineChart width={width} height={height} data={values.map((v) => ({ v }))} margin={{ top: 3, right: 3, bottom: 3, left: 3 }}>
+        <YAxis hide domain={['dataMin', 'dataMax']} />
+        <Line dataKey="v" type="linear" stroke={stroke} strokeOpacity={0.7} strokeWidth={1.2} isAnimationActive={false}
+          dot={(p: { index?: number; cx?: number; cy?: number }) => <circle key={p.index} cx={p.cx} cy={p.cy} r={p.index === last ? 2 : 0} fill={stroke} />} />
+      </LineChart>
+    </span>
   )
 }
 
