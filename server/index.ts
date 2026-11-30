@@ -49,10 +49,6 @@ function handle(req: IncomingMessage, res: ServerResponse) {
 }
 
 const httpServer = createServer(handle)
-// Keep-alive bawaan Node 5 dtk: browser jauh (Tailscale/proxy) sering memakai ulang soket tepat saat server menutupnya,
-// hasilnya RST dan fetch gagal ("Failed to fetch"). Tahan soket diam lebih lama dari klien/proxy umumnya.
-httpServer.keepAliveTimeout = 65_000
-httpServer.headersTimeout = 66_000
 const host: ServerHost = {
   middlewares, httpServer,
   config: { root, publicDir: resolve(root, 'public'), build: { outDir: 'dist' }, logger: { info: (s: string) => console.log(s), warn: (s: string) => console.warn(s), error: (s: string) => console.error(s) } },

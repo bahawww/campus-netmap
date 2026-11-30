@@ -27,8 +27,6 @@ async function login(user: string, pass: string) {
   return /netmap_sid=([0-9a-f]+)/.exec(r.headers.get('set-cookie') ?? '')?.[1]
 }
 const cookieOf = (sid: string) => ({ cookie: `netmap_sid=${sid}` })
-const usersPost = (sid: string, body: unknown) => fetch(`${BASE}/api/users`, { method: 'POST', headers: { ...H, ...cookieOf(sid), 'content-type': 'application/json' }, body: JSON.stringify(body) })
-const idOf = async (username: string) => ((await (await fetch(`${BASE}/api/users`, { headers: cookieOf(admin) })).json()) as { id: number; username: string }[]).find((u) => u.username === username)?.id ?? NaN
 
 function connect(sid: string) {
   const doc = new Y.Doc()
@@ -46,7 +44,7 @@ beforeAll(async () => {
   await start()
   admin = (await login('admin', 'adminpass123'))!
   for (const [u, role] of [['ed', 'editor'], ['vi', 'viewer']]) {
-    const r = await usersPost(admin, { op: 'add', username: u, name: `Nama ${u}`, role, pass: 'password123' })
+    const r = await fetch(`${BASE}/admin`, { method: 'POST', headers: { ...H, ...cookieOf(admin), 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ op: 'add', username: u, name: `Nama ${u}`, role, pass: 'password123' }) })
     expect(r.status).toBe(200)
   }
   editor = (await login('ed', 'password123'))!
@@ -60,18 +58,6 @@ describe('server mandiri', () => {
     expect(await (await fetch(`${BASE}/api/me`, { headers: cookieOf(viewer) })).json()).toMatchObject({ username: 'vi', role: 'viewer' })
     expect(await login('ed', 'salah-salah')).toBeUndefined()
     expect((await fetch(`${BASE}/healthz`)).status).toBe(200)
-  })
-
-  it('metrik: butuh login, sumber dummy, range divalidasi, ID dari peta', async () => {
-    expect((await fetch(`${BASE}/api/metrics/summary`)).status).toBe(401)
-    const s = await (await fetch(`${BASE}/api/twin/summary`, { headers: cookieOf(viewer) })).json() as { source: string; total: number }
-    expect(s.source).toBe('dummy')
-    expect(s.total).toBeGreaterThan(0)
-    expect((await fetch(`${BASE}/api/metrics/throughput?range=1y`, { headers: cookieOf(viewer) })).status).toBe(400)
-    const devs = await (await fetch(`${BASE}/api/metrics/devices`, { headers: cookieOf(viewer) })).json() as { id: string }[]
-    expect(devs).toHaveLength(s.total)
-    expect((await fetch(`${BASE}/api/metrics/devices/${encodeURIComponent(devs[0].id)}`, { headers: cookieOf(viewer) })).status).toBe(200)
-    expect((await fetch(`${BASE}/api/metrics/devices/tidak-ada`, { headers: cookieOf(viewer) })).status).toBe(404)
   })
 
   it('logout menutup socket /collab yang sedang terbuka dan mencabut sesi', async () => {
@@ -92,72 +78,20 @@ describe('server mandiri', () => {
   })
 
   it('admin: hapus pengguna, sesinya ikut hilang; akun sendiri tidak bisa dihapus', async () => {
-    expect((await usersPost(admin, { op: 'add', username: 'tmp', name: 'Tmp', role: 'editor', pass: 'password123' })).status).toBe(200)
+    const adminPost = (body: Record<string, string>) => fetch(`${BASE}/admin`, { method: 'POST', headers: { ...H, ...cookieOf(admin), 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(body) })
+    const idOf = async (username: string) => Number(new RegExp(`class="w">${username}</span>[\\s\\S]*?name="id" value="(\\d+)"`).exec(await (await fetch(`${BASE}/admin`, { headers: cookieOf(admin) })).text())?.[1])
+    expect((await adminPost({ op: 'add', username: 'tmp', name: 'Tmp', role: 'editor', pass: 'password123' })).status).toBe(200)
     const tmp = (await login('tmp', 'password123'))!
     expect((await fetch(`${BASE}/api/status`, { headers: cookieOf(tmp) })).status).toBe(200)
 
-    const self = await usersPost(admin, { op: 'delete', id: await idOf('admin') })
+    const self = await adminPost({ op: 'delete', id: String(await idOf('admin')) })
     expect(self.status).toBe(400)
-    expect(await self.json()).toEqual({ ok: false, message: 'Tidak bisa menghapus akun sendiri' })
+    expect(await self.text()).toContain('Tidak bisa menghapus akun sendiri')
 
-    expect((await usersPost(admin, { op: 'delete', id: await idOf('tmp') })).status).toBe(200)
+    expect((await adminPost({ op: 'delete', id: String(await idOf('tmp')) })).status).toBe(200)
     expect((await fetch(`${BASE}/api/status`, { headers: cookieOf(tmp) })).status).toBe(401)
     expect(await login('tmp', 'password123')).toBeUndefined()
     expect(await idOf('tmp')).toBeNaN()
-  })
-
-  it('/api/users: hanya admin, daftar tanpa hash, semua op lewat adminAction, aturan lastAdmin tetap', async () => {
-    expect((await fetch(`${BASE}/api/users`, { headers: cookieOf(editor) })).status).toBe(403)
-    expect((await usersPost(viewer, { op: 'add', username: 'x1', name: 'X', role: 'viewer', pass: 'password123' })).status).toBe(403)
-    const list = await (await fetch(`${BASE}/api/users`, { headers: cookieOf(admin) })).json() as Record<string, unknown>[]
-    expect(list.map((u) => u.username)).toContain('admin')
-    expect(list.every((u) => !('hash' in u))).toBe(true)
-
-    // Validasi lama tetap berlaku
-    expect(await (await usersPost(admin, { op: 'add', username: 'a b', name: 'X', role: 'viewer', pass: 'password123' })).json()).toMatchObject({ ok: false })
-    expect((await usersPost(admin, { op: 'add', username: 'pendek', name: 'X', role: 'viewer', pass: 'pendek' })).status).toBe(400)
-    expect((await usersPost(admin, ['bukan', 'objek'])).status).toBe(400)
-    expect((await fetch(`${BASE}/api/users`, { method: 'POST', headers: { ...H, ...cookieOf(admin), 'content-type': 'application/json' }, body: '{rusak' })).status).toBe(400)
-
-    expect(await (await usersPost(admin, { op: 'add', username: 'w6', name: 'Uji W6', role: 'viewer', pass: 'password123' })).json()).toEqual({ ok: true, message: 'Pengguna w6 ditambahkan' })
-    const id = await idOf('w6')
-    expect((await usersPost(admin, { op: 'role', id, role: 'editor' })).status).toBe(200)
-    expect((await usersPost(admin, { op: 'pass', id, pass: 'sandibaru123' })).status).toBe(200)
-    expect(await login('w6', 'sandibaru123')).toBeDefined()
-    expect((await usersPost(admin, { op: 'disable', id })).status).toBe(200)
-    expect(await login('w6', 'sandibaru123')).toBeUndefined()
-    expect((await usersPost(admin, { op: 'enable', id })).status).toBe(200)
-    expect((await usersPost(admin, { op: 'delete', id })).status).toBe(200)
-    expect(await idOf('w6')).toBeNaN()
-
-    // admin satu-satunya: tidak bisa diturunkan, dinonaktifkan, atau dihapus
-    const adminId = await idOf('admin')
-    expect(await (await usersPost(admin, { op: 'role', id: adminId, role: 'viewer' })).json()).toEqual({ ok: false, message: 'Harus ada minimal satu admin aktif' })
-    expect((await usersPost(admin, { op: 'disable', id: adminId })).status).toBe(400)
-    expect((await usersPost(admin, { op: 'delete', id: adminId })).status).toBe(400)
-  })
-
-  it('/api/account/password: sandi lama salah 400, sukses mencabut sesi; /admin & /account diarahkan ke SPA', async () => {
-    expect(await (await usersPost(admin, { op: 'add', username: 'w6pw', name: 'Uji Sandi', role: 'viewer', pass: 'password123' })).json()).toMatchObject({ ok: true })
-    const sid = (await login('w6pw', 'password123'))!
-    const change = (body: unknown) => fetch(`${BASE}/api/account/password`, { method: 'POST', headers: { ...H, ...cookieOf(sid), 'content-type': 'application/json' }, body: JSON.stringify(body) })
-    const bad = await change({ old: 'salah-salah', pass: 'sandibaru123' })
-    expect(bad.status).toBe(400)
-    expect(await bad.json()).toEqual({ ok: false, message: 'Kata sandi sekarang salah' })
-    expect((await change({ old: 'password123', pass: 'pendek' })).status).toBe(400)
-    const ok = await change({ old: 'password123', pass: 'sandibaru123' })
-    expect(ok.status).toBe(200)
-    expect(ok.headers.get('set-cookie')).toContain('netmap_sid=; Path=/; Max-Age=0')
-    expect((await fetch(`${BASE}/api/status`, { headers: cookieOf(sid) })).status).toBe(401)
-    expect(await login('w6pw', 'sandibaru123')).toBeDefined()
-    expect((await fetch(`${BASE}/api/account/password`, { method: 'POST', headers: { origin: 'http://evil.example', ...cookieOf(admin), 'content-type': 'application/json' }, body: '{}' })).status).toBe(403)
-
-    for (const [from, to] of [['/admin', '/akses?tab=pengguna'], ['/account', '/akun']]) {
-      const r = await fetch(`${BASE}${from}`, { headers: cookieOf(admin), redirect: 'manual' })
-      expect(r.status).toBe(302)
-      expect(r.headers.get('location')).toBe(to)
-    }
-    expect((await usersPost(admin, { op: 'delete', id: await idOf('w6pw') })).status).toBe(200)
   })
 
   it('izin API per peran', async () => {
@@ -165,7 +99,7 @@ describe('server mandiri', () => {
     expect((await post(viewer, '/api/versions', { label: 'x' })).status).toBe(403)
     expect((await post(editor, '/api/versions', { label: 'x' })).status).toBe(200)
     expect((await post(editor, '/api/versions/restore', { id: '1' })).status).toBe(403)
-    expect((await fetch(`${BASE}/api/users`, { headers: cookieOf(editor) })).status).toBe(403)
+    expect((await fetch(`${BASE}/admin`, { headers: cookieOf(editor) })).status).toBe(403)
   })
 
   it('editor: edit valid tersimpan, edit rusak dikembalikan, nama log dari sesi', async () => {
@@ -242,56 +176,6 @@ describe('server mandiri', () => {
     expect(n.devices[t.targets[1].id]).toMatchObject({ up24: 1, rtt24: 1.5 })
     expect(n.devices[t.targets[0].id].up24).toBe(0)
     expect((await fetch(`${BASE}/api/nms`)).status).toBe(401)
-  })
-
-  it('alarm: probe DOWN membuka, viewer ditolak ack, editor ack dari sesi, UP menutup', async () => {
-    const auth = { authorization: 'Bearer probe-token-0123456789', 'content-type': 'application/json' }
-    const t = await (await fetch(`${BASE}/api/probe/targets`, { headers: auth })).json() as { targets: { id: string }[] }
-    const id = t.targets[1].id
-    const report = (ok: boolean) => fetch(`${BASE}/api/probe/report`, { method: 'POST', headers: auth, body: JSON.stringify({ results: [{ id, ok }] }) })
-    await report(false); await report(false) // probe: DOWN setelah 2 kali gagal
-    type A = { id: number; device: string; state: string; ack_by: string | null; note: string | null }
-    const list = async (q: string) => await (await fetch(`${BASE}/api/alarms?${q}`, { headers: cookieOf(viewer) })).json() as A[]
-    const a = (await list('state=open')).find((x) => x.device === id)!
-    expect(a).toBeDefined()
-    expect((await fetch(`${BASE}/api/alarms?state=x`, { headers: cookieOf(viewer) })).status).toBe(400)
-    expect((await fetch(`${BASE}/api/alarms?limit=0`, { headers: cookieOf(viewer) })).status).toBe(400)
-    const post = (sid: string, path: string, b: unknown) => fetch(`${BASE}/api/alarms/${path}`, { method: 'POST', headers: { ...H, ...cookieOf(sid) }, body: JSON.stringify(b) })
-    expect((await post(viewer, `${a.id}/ack`, {})).status).toBe(403)
-    expect((await post(viewer, `${a.id}/note`, { note: 'x' })).status).toBe(403)
-    expect((await post(editor, '999999/ack', {})).status).toBe(404)
-    expect(await (await post(editor, `${a.id}/ack`, { ack_by: 'palsu' })).json()).toMatchObject({ state: 'ack', ack_by: 'Nama ed' })
-    expect((await post(editor, `${a.id}/ack`, {})).status).toBe(409)
-    expect((await post(editor, `${a.id}/note`, { note: 'x'.repeat(501) })).status).toBe(400)
-    expect(await (await post(editor, `${a.id}/note`, { note: 'kabel uplink dicek' })).json()).toMatchObject({ note: 'kabel uplink dicek' })
-    await report(true)
-    expect((await list('state=resolved')).find((x) => x.id === a.id)).toMatchObject({ state: 'resolved' })
-    expect((await list('state=open,ack')).some((x) => x.device === id)).toBe(false)
-  })
-
-  it('audit: login gagal tanpa sandi, aksi tercatat, hanya admin yang boleh baca', async () => {
-    expect(await login('ed', 'RahasiaSalah-xyz')).toBeUndefined()
-    expect(await login('RahasiaSalah xyz!', 'apa saja')).toBeUndefined() // bukan bentuk username: tidak disimpan apa adanya
-    type E = { seq: number; user: string | null; action: string; target: string | null; detail: string | null }
-    const get = (sid: string, q = '') => fetch(`${BASE}/api/audit${q}`, { headers: cookieOf(sid) })
-    expect((await get(viewer)).status).toBe(403)
-    expect((await get(editor)).status).toBe(403)
-    expect((await get(viewer, '/users')).status).toBe(403)
-    expect((await get(admin, '?limit=0')).status).toBe(400)
-    expect((await get(admin, '?before=x')).status).toBe(400)
-    const log = await (await get(admin, '?limit=500')).json() as E[]
-    expect(JSON.stringify(log)).not.toContain('RahasiaSalah')
-    expect(log).toContainEqual(expect.objectContaining({ user: 'ed', action: 'login.gagal' }))
-    expect(log).toContainEqual(expect.objectContaining({ user: '(tidak valid)', action: 'login.gagal' }))
-    expect(log).toContainEqual(expect.objectContaining({ user: 'admin', action: 'pengguna.tambah', target: 'vi', detail: 'viewer' }))
-    expect(log).toContainEqual(expect.objectContaining({ user: 'ed', action: 'alarm.ack' }))
-    expect(log).toContainEqual(expect.objectContaining({ user: 'ed', action: 'logout' }))
-    expect(log.some((e) => e.action === 'peta.edit' && /perubahan/.test(e.detail ?? ''))).toBe(true)
-    const page = await (await get(admin, `?limit=2&before=${log[0].seq}`)).json() as E[]
-    expect(page.map((e) => e.seq)).toEqual(log.slice(1, 3).map((e) => e.seq))
-    const u = await (await get(admin, '/users')).json() as { users: { username: string; last: number | null }[]; failed: number }
-    expect(u.users.map((x) => x.username).sort()).toEqual(['admin', 'ed', 'vi'])
-    expect(u.failed).toBeGreaterThanOrEqual(2)
   })
 
   it('login gagal berulang dibatasi', async () => {

@@ -1,11 +1,10 @@
-import { AlertTriangle } from '../../icons'
-import { cx } from './cx'
-import { Button } from './Button'
+import { AlertTriangle } from 'lucide-react'
+import { btn, cx } from '../../ui'
 
 export function ErrorState({
   title,
   description,
-  retryLabel = 'Coba lagi',
+  retryLabel,
   onRetry,
   className,
 }: {
@@ -18,20 +17,22 @@ export function ErrorState({
   return (
     <div
       role="alert"
-      className={cx(
-        'flex items-start gap-2.5 rounded-card border border-(--color-error)/40 bg-(--color-surface-error) px-3.5 py-3 text-caption text-(--color-error)',
-        className,
-      )}
+      style={{
+        backgroundColor: 'var(--status-down-bg)',
+        borderColor: 'var(--status-down-border)',
+        color: 'var(--status-down-fg)',
+      }}
+      className={cx('flex items-start gap-2.5 rounded-xl border px-3 py-2.5 text-xs', className)}
     >
       <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
       <div className="min-w-0 flex-1">
-        <p className="font-title">{title}</p>
-        {description && <p className="mt-0.5 text-(--color-fg)/85">{description}</p>}
+        <p className="font-semibold">{title}</p>
+        {description && <p className="mt-0.5 opacity-90">{description}</p>}
       </div>
-      {onRetry && (
-        <Button size="sm" variant="secondary" onClick={onRetry}>
+      {retryLabel && onRetry && (
+        <button type="button" className={btn('default', 'sm')} onClick={onRetry}>
           {retryLabel}
-        </Button>
+        </button>
       )}
     </div>
   )
