@@ -1,5 +1,5 @@
 import { cloneElement, isValidElement, useId, type InputHTMLAttributes, type ReactElement, type Ref, type ReactNode, type SelectHTMLAttributes } from 'react'
-import { Search, X } from 'lucide-react'
+import { Search, X } from '../../icons'
 import { cx } from './cx'
 import { fieldCls, type FieldSize } from './fieldStyles'
 

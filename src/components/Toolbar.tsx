@@ -5,7 +5,7 @@ import { useEditorStable, type Tool } from '../editorStore'
 import type { DeviceType, StairShape } from '../types'
 import { SHAPES } from '../stairs'
 import { cx, floating } from '../ui'
-import { Cable, CircleHelp, CornerDownRight, Crosshair, DoorOpen, Focus, Footprints, Frame, Hexagon, Magnet, MousePointer2, Redo2, Router, Ruler, Server, Square, SquareDashed, Undo2, Waypoints, Wifi, type LucideIcon } from 'lucide-react'
+import { Cable, CircleHelp, CornerDownRight, Crosshair, DoorOpen, Focus, Footprints, Frame, Hexagon, Magnet, MousePointer2, Redo2, Router, Ruler, Server, Square, SquareDashed, Undo2, Waypoints, Wifi, type Icon } from '../icons'
 
 // Tombol toolbar: ikon, aktif = aksen. Nama + pintasan muncul sebagai tooltip di bawah tombol.
 const tb = (on = false, toggle = false) => cx(
@@ -26,8 +26,8 @@ function Tip({ label, k }: { label: string; k?: string }) {
     </span>
   )
 }
-function TB({ icon: I, label, k, on, text, toggle, ...rest }: { icon: LucideIcon; label: string; k?: string; on?: boolean; text?: boolean; toggle?: boolean } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
-  return <button type="button" className={tb(on, toggle)} aria-label={label} aria-pressed={on} {...rest}><I aria-hidden="true" className="size-4.5" strokeWidth={2} />{text && <span>{label}</span>}<Tip label={label} k={k} /></button>
+function TB({ icon: I, label, k, on, text, toggle, ...rest }: { icon: Icon; label: string; k?: string; on?: boolean; text?: boolean; toggle?: boolean } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
+  return <button type="button" className={tb(on, toggle)} aria-label={label} aria-pressed={on} {...rest}><I aria-hidden="true" className="size-4.5" />{text && <span>{label}</span>}<Tip label={label} k={k} /></button>
 }
 // Label kecil di atas kelompok tombol
 const Group = ({ title, children }: { title: string; children: React.ReactNode }) => (
@@ -61,12 +61,12 @@ export default function Toolbar({ padLeft = 0 }: { padLeft?: number }) {
   const past = useUndo((s) => s.canUndo)
   const future = useUndo((s) => s.canRedo)
   const bmode = ed.mode === 'building'
-  const draw: { id: Tool; label: string; key: string; icon: LucideIcon }[] = [
+  const draw: { id: Tool; label: string; key: string; icon: Icon }[] = [
     { id: bmode ? 'brect' : 'rect', label: bmode ? 'Gedung kotak' : 'Ruangan kotak', key: 'B', icon: Square },
     { id: bmode ? 'bpoly' : 'poly', label: bmode ? 'Gedung poligon' : 'Ruangan poligon', key: 'P', icon: Hexagon },
     ...(bmode ? [] : [{ id: 'stair' as Tool, label: 'Tangga', key: 'T', icon: Footprints }, { id: 'void' as Tool, label: 'Void (bukaan)', key: 'O', icon: SquareDashed }, { id: 'door' as Tool, label: 'Pintu', key: 'D', icon: DoorOpen }]),
   ]
-  const devs: { id: DeviceType; label: string; icon: LucideIcon }[] = [{ id: 'router', label: 'Router', icon: Router }, { id: 'switch', label: 'Switch', icon: Waypoints }, { id: 'ap', label: 'Access point', icon: Wifi }, { id: 'server', label: 'Server', icon: Server }]
+  const devs: { id: DeviceType; label: string; icon: Icon }[] = [{ id: 'router', label: 'Router', icon: Router }, { id: 'switch', label: 'Switch', icon: Waypoints }, { id: 'ap', label: 'Access point', icon: Wifi }, { id: 'server', label: 'Server', icon: Server }]
 
   return (
     <>

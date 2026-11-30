@@ -1,5 +1,5 @@
 import { createContext, useContext, type ReactNode } from 'react'
-import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown } from '../../icons'
 import { cx } from './cx'
 
 export type TableDensity = 'compact' | 'default'

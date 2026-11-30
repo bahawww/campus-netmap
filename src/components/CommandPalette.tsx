@@ -17,7 +17,7 @@ import {
   TriangleAlert,
   Users,
   X,
-} from 'lucide-react'
+} from '../icons'
 import { isOpen, useAlarms } from '../alarms'
 import { useMe } from '../collab'
 import { useDataStore } from '../dataStore'

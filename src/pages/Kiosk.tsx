@@ -1,19 +1,18 @@
 // Layar dinding NOC (/dinding): dua zona tetap (zona alarm aktif selalu terlihat + zona rotasi) untuk TV 1920x1080 & proyektor.
 // Mengikuti tema sistem (terang/gelap, toggle tetap di header) dengan token peran WCAG AA dan bahasa Opsi 0.
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import {
-  AlertOctagon,
-  AlertTriangle,
-  ArrowLeft,
-  CheckCircle2,
-  HelpCircle,
-  Maximize,
-  Minimize,
-  Pause,
-  Play,
-  Wrench,
-  XCircle,
-} from 'lucide-react'
+// Layar dinding dibaca dari jauh: ikon Solar gaya Bold, bukan Linear seperti bagian app lain.
+import { DangerIcon as AlertOctagon } from '@solar-icons/react/bold/danger'
+import { DangerTriangleIcon as AlertTriangle } from '@solar-icons/react/bold/danger-triangle'
+import { ArrowLeftIcon as ArrowLeft } from '@solar-icons/react/bold/arrow-left'
+import { CheckCircleIcon as CheckCircle2 } from '@solar-icons/react/bold/check-circle'
+import { QuestionCircleIcon as HelpCircle } from '@solar-icons/react/bold/question-circle'
+import { FullScreenIcon as Maximize } from '@solar-icons/react/bold/full-screen'
+import { QuitFullScreenIcon as Minimize } from '@solar-icons/react/bold/quit-full-screen'
+import { PauseIcon as Pause } from '@solar-icons/react/bold/pause'
+import { PlayIcon as Play } from '@solar-icons/react/bold/play'
+import { WrenchIcon as Wrench } from '@solar-icons/react/bold/wrench'
+import { CloseCircleIcon as XCircle } from '@solar-icons/react/bold/close-circle'
 import MapView from '../components/MapView'
 import ThemeToggle from '../components/ThemeToggle'
 import { Skeleton } from '../components/ui/Skeleton'
@@ -159,13 +158,13 @@ function buildAlarmRows(
 function ToneIcon({ tone, className = 'size-5 shrink-0' }: { tone: KioskTone; className?: string }) {
   switch (tone) {
     case 'success':
-      return <CheckCircle2 aria-hidden="true" strokeWidth={2.5} className={className} />
+      return <CheckCircle2 aria-hidden="true" className={className} />
     case 'warning':
-      return <AlertTriangle aria-hidden="true" strokeWidth={2.5} className={className} />
+      return <AlertTriangle aria-hidden="true" className={className} />
     case 'error':
-      return <XCircle aria-hidden="true" strokeWidth={2.5} className={className} />
+      return <XCircle aria-hidden="true" className={className} />
     case 'neutral':
-      return <HelpCircle aria-hidden="true" strokeWidth={2.5} className={className} />
+      return <HelpCircle aria-hidden="true" className={className} />
     default: {
       const _exhaustive: never = tone
       return _exhaustive
@@ -206,7 +205,7 @@ function WallClock({ now }: { now: number }) {
       {basi && (
         <span role="alert">
           <KioskPill tone="error">
-            <AlertTriangle aria-hidden="true" strokeWidth={2.5} className="size-5 shrink-0" />
+            <AlertTriangle aria-hidden="true" className="size-5 shrink-0" />
             <span>Data basi</span>
           </KioskPill>
         </span>
@@ -417,21 +416,21 @@ export default function Kiosk() {
           </h1>
           {hasCritical ? (
             <KioskPill tone="error">
-              <AlertOctagon aria-hidden="true" strokeWidth={2.5} className="size-5 shrink-0" />
+              <AlertOctagon aria-hidden="true" className="size-5 shrink-0" />
               <span className="font-mono tabular-nums">
                 {openCount > 0 ? `${openCount} alarm terbuka` : `${totalCounts.down} perangkat mati`}
               </span>
             </KioskPill>
           ) : hasMonitored ? (
             <KioskPill tone="success">
-              <CheckCircle2 aria-hidden="true" strokeWidth={2.5} className="size-5 shrink-0" />
+              <CheckCircle2 aria-hidden="true" className="size-5 shrink-0" />
               <span className="tabular-nums">
                 Semua normal ({totalCounts.up}/{totalCounts.monitored})
               </span>
             </KioskPill>
           ) : (
             <KioskPill tone="neutral">
-              <HelpCircle aria-hidden="true" strokeWidth={2.5} className="size-5 shrink-0" />
+              <HelpCircle aria-hidden="true" className="size-5 shrink-0" />
               <span>Menunggu data</span>
             </KioskPill>
           )}
@@ -447,9 +446,9 @@ export default function Kiosk() {
               className={cx(CTRL_BASE, 'px-4 xl:px-5', paused ? CTRL_PRESSED : CTRL_SECONDARY)}
             >
               {paused ? (
-                <Play aria-hidden="true" strokeWidth={2.5} className="size-5 shrink-0" />
+                <Play aria-hidden="true" className="size-5 shrink-0" />
               ) : (
-                <Pause aria-hidden="true" strokeWidth={2.5} className="size-5 shrink-0" />
+                <Pause aria-hidden="true" className="size-5 shrink-0" />
               )}
               <span>{paused ? 'Lanjut' : 'Jeda'}</span>
             </button>
@@ -465,9 +464,9 @@ export default function Kiosk() {
               className={cx(CTRL_BASE, CTRL_SECONDARY, 'size-11 p-0 xl:size-12')}
             >
               {full ? (
-                <Minimize aria-hidden="true" strokeWidth={2.25} className="size-6 shrink-0" />
+                <Minimize aria-hidden="true" className="size-6 shrink-0" />
               ) : (
-                <Maximize aria-hidden="true" strokeWidth={2.25} className="size-6 shrink-0" />
+                <Maximize aria-hidden="true" className="size-6 shrink-0" />
               )}
             </button>
             <a
@@ -476,7 +475,7 @@ export default function Kiosk() {
               title="Keluar ke Ringkasan"
               className={cx(CTRL_BASE, CTRL_GHOST, 'px-3.5 xl:px-4')}
             >
-              <ArrowLeft aria-hidden="true" strokeWidth={2.5} className="size-5 shrink-0" />
+              <ArrowLeft aria-hidden="true" className="size-5 shrink-0" />
               <span className="max-sm:sr-only">Keluar</span>
             </a>
           </div>
@@ -509,7 +508,7 @@ export default function Kiosk() {
 
           {activeMaint.length > 0 && (
             <div className="flex items-start gap-3 rounded-card border-2 border-(--color-border-strong)/45 bg-(--color-surface-2) px-4 py-3 text-body-lg text-(--color-muted) xl:text-base">
-              <Wrench aria-hidden="true" strokeWidth={2.5} className="mt-0.5 size-5 shrink-0 text-(--color-fg)" />
+              <Wrench aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-(--color-fg)" />
               <span className="min-w-0">
                 Pemeliharaan aktif:{' '}
                 <span className="font-title text-(--color-fg)">{activeMaint[0].title}</span>
@@ -551,7 +550,7 @@ export default function Kiosk() {
                         )}
                       >
                         {a.state === 'suppressed' ? (
-                          <Wrench aria-hidden="true" strokeWidth={2.5} className="size-5 shrink-0" />
+                          <Wrench aria-hidden="true" className="size-5 shrink-0" />
                         ) : (
                           <ToneIcon tone={meta.tone} />
                         )}
@@ -818,7 +817,7 @@ export default function Kiosk() {
                       </ul>
                     ) : (
                       <div className={cx('flex items-center gap-3 rounded-card border-2 p-4', CARD_TONE.success)}>
-                        <CheckCircle2 aria-hidden="true" strokeWidth={2.5} className="size-6 shrink-0 text-(--color-success)" />
+                        <CheckCircle2 aria-hidden="true" className="size-6 shrink-0 text-(--color-success)" />
                         <p className="text-base font-title text-(--color-success) xl:text-lg">
                           Tidak ada perangkat mati saat ini.
                         </p>

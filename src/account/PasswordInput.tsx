@@ -1,5 +1,5 @@
 import { useRef, useState, type InputHTMLAttributes } from 'react'
-import { Eye, EyeOff, Sparkles } from 'lucide-react'
+import { Eye, EyeOff, Sparkles } from '../icons'
 import { Button } from '../components/ui/Button'
 import { Input } from '../components/ui/Field'
 import { toast } from '../components/ui/Toast'

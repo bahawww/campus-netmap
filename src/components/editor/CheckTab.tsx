@@ -1,4 +1,4 @@
-import { CheckCircle2, CircleAlert, TriangleAlert } from 'lucide-react'
+import { CheckCircle2, CircleAlert, TriangleAlert } from '../../icons'
 import { cx, h2, h3, hint } from '../../ui'
 import { type EditorCtx } from './ctx'
 

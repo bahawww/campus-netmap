@@ -1,7 +1,7 @@
 // Ringkasan jaringan kampus (/): baris hero (1 KPI besar + 3 kecil), banner insiden/pemeliharaan, panggung peta 8/4 + panel triase,
 // baris 7/5 throughput core + tekanan infrastruktur (Link | Port | SPOF), dan tabel perangkat bermasalah 12-kolom.
 import { useEffect, useMemo, useState } from 'react'
-import { ChevronRight, Download } from 'lucide-react'
+import { ChevronRight, Download } from '../icons'
 import { buildGraph, spofRisks } from '../analysis'
 import { isOpen, useAlarms } from '../alarms'
 import DeviceIcon from '../components/DeviceIcon'
