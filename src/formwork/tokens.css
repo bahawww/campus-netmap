@@ -70,6 +70,8 @@
   --color-chart-4: var(--fw-chart-4);
   --color-chart-5: var(--fw-chart-5);
   --color-chart-neutral: var(--fw-neutral);
+  --color-chart-critical: var(--fw-chart-critical);
+  --color-chart-warning: var(--fw-chart-warning);
   --color-map-ground: var(--map-ground);
   --color-sig-normal: var(--sig-normal);
   --color-sig-unknown: var(--sig-unknown);
@@ -114,6 +116,9 @@
   --fw-chart-3: #636368;
   --fw-chart-4: #4F6B2A;
   --fw-chart-5: #8A4F7D;
+  /* isi batang keparahan; lolos validator dataviz (CVD dan beda lightness) di permukaan #F5F5F7 */
+  --fw-chart-critical: #D93F4F;
+  --fw-chart-warning: #F0A33A;
 
   --map-ground: #F2F2F5;
   --sig-normal: #3A3A3F;
@@ -299,6 +304,8 @@ dialog::backdrop {
   --fw-chart-3: #A1A1A6;
   --fw-chart-4: #9CC062;
   --fw-chart-5: #D99BD0;
+  --fw-chart-critical: #E5484D;
+  --fw-chart-warning: #CC8A2E;
 
   --map-ground: #111113;
   --sig-normal: #C7C7CC;
