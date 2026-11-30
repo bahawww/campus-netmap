@@ -95,7 +95,8 @@ describe('pagar kebersihan Fase 6b (Alarm, Anomali, Pemantauan, AreaChart)', () 
     for (const pat of ["'4 2'", "'1 2'", "'6 2 2 2'", "'2 4'"]) {
       expect(src).toContain(pat)
     }
-    expect(src).toContain('gradientUnits="userSpaceOnUse"')
+    expect(src).toContain("from 'recharts'")
+    expect(src).toContain('linearGradient') // satu path Area bercelah, jadi gradien bounding box tetap seragam
     expect(src).not.toContain('outline-none')
   })
 })
