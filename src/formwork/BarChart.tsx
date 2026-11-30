@@ -1,4 +1,4 @@
-// Batang bertumpuk sederhana (Formwork graphs: sumbu Y dari 0, garis rambut, label langsung). Dua seri: kritis dan peringatan.
+// Batang bertumpuk sederhana (Formwork graphs: sumbu Y dari 0, garis rambut (hanya garis dasar tegas), label langsung). Dua seri: kritis dan peringatan.
 import { useId } from 'react'
 
 export function StackedBars({ title, labels, a, b, aName, bName, height = 180 }: { title: string; labels: string[]; a: number[]; b: number[]; aName: string; bName: string; height?: number }) {
@@ -13,7 +13,7 @@ export function StackedBars({ title, labels, a, b, aName, bName, height = 180 }:
       <title id={tid}>{`${title}: ${labels.map((l, i) => `${l} ${aName} ${a[i]}, ${bName} ${b[i]}`).join('; ')}`}</title>
       {[0, top / 2, top].map((t) => (
         <g key={t}>
-          <line x1={padL} x2={w - 8} y1={y(t)} y2={y(t)} stroke="var(--color-border)" />
+          <line x1={padL} x2={w - 8} y1={y(t)} y2={y(t)} stroke={t === 0 ? 'var(--color-border)' : 'var(--color-surface-2)'} />
           <text x={padL - 6} y={y(t) + 4} textAnchor="end" fill="var(--color-subtle)" className="tabular-nums">{t}</text>
         </g>
       ))}

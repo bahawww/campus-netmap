@@ -50,6 +50,11 @@ describe('Fase 6a — kontrak fungsional Ringkasan, Perangkat, Detail, dan MapPa
     expect(src).toContain("useQueryState<Range>('rentang', '24h'")
     expect(src).toContain('/laporan#ekspor')
     expect(src).not.toContain("import('../report')")
+    // Showcase Opsi 0: baris hero 1 KpiTile besar + 3 kecil, kartu tanpa garis, animasi masuk bertahap
+    expect(src).toContain('variant="hero"')
+    expect(src).toContain('variant="plain"')
+    expect(src).toContain('enterDelay(')
+    expect(src).not.toContain('<StatStrip')
     for (const sym of ['StatusBadge', 'DataTable', 'Button', 'EmptyState', 'ErrorState', 'Skeleton', 'TableSkeleton']) {
       expect(src).toContain(sym)
     }
@@ -83,5 +88,24 @@ describe('Fase 6a — kontrak fungsional Ringkasan, Perangkat, Detail, dan MapPa
     expect(src).toContain('label="Tampilan peta"')
     expect(src).toContain("mode === 'fisik'")
     expect(src).toContain("mode === 'logis'")
+  })
+})
+
+describe('Showcase Opsi 0 — kartu polos dan sparkline KPI (keputusan owner 2026-11-30)', () => {
+  it('semua Card di halaman showcase memakai variant="plain"', () => {
+    for (const f of ['Overview', 'MapPanel', 'Monitoring', 'Alarms', 'Anomalies', 'DeviceDetail', 'Devices', 'Laporan']) {
+      const src = readFileSync(new URL(`../src/pages/${f}.tsx`, import.meta.url), 'utf8')
+      const cards = src.match(/<Card(?=[\s>])[^>]*/g) ?? []
+      expect(cards.length, f).toBeGreaterThan(0)
+      for (const c of cards) expect(c, f).toContain('variant="plain"')
+    }
+  })
+
+  it('KPI latensi & throughput di Ringkasan memakai Sparkline beraksen lewat slot spark; hero tanpa spark', () => {
+    const src = byName['src/pages/Overview.tsx']
+    expect(src).toContain('spark={s && <Sparkline values={s.latencySpark}')
+    expect(src).toContain('spark={s && <Sparkline values={s.throughputSpark}')
+    expect(src.match(/spark=\{/g)).toHaveLength(2)
+    expect(src).toContain('tone="chart-1"')
   })
 })

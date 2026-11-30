@@ -1,4 +1,4 @@
-// Ringkasan jaringan kampus (/): ribbon telemetri 1-baris, banner insiden/pemeliharaan, panggung peta 8/4 + panel triase,
+// Ringkasan jaringan kampus (/): baris hero (1 KPI besar + 3 kecil), banner insiden/pemeliharaan, panggung peta 8/4 + panel triase,
 // baris 7/5 throughput core + tekanan infrastruktur (Link | Port | SPOF), dan tabel perangkat bermasalah 12-kolom.
 import { useEffect, useMemo, useState } from 'react'
 import { ChevronRight, Download } from 'lucide-react'
@@ -24,8 +24,8 @@ import {
 } from '../components/ui'
 import { useDataStore } from '../dataStore'
 import { AreaChart } from '../formwork/AreaChart'
-import { TONE_TEXT, type Tone } from '../formwork/styles'
-import { Card, Dot, Meter, StatStrip, type Stat } from '../formwork/ui'
+import { TONE_TEXT, enterCls, enterDelay, type Tone } from '../formwork/styles'
+import { Card, Dot, KpiTile, Meter, Sparkline } from '../formwork/ui'
 import { buildingHealth, countStatus, effStatus, useLive, useLiveDevices, type St } from '../live'
 import { refreshMetrics, useMetrics } from '../metrics/client'
 import type { Health, Range } from '../metrics/types'
@@ -99,6 +99,10 @@ function useCounts() {
   }, [data, live])
 }
 
+// Baris hero: 1 angka besar + 3 KPI kecil. Ubin kecil 3 kolom mulai sm, hero sejajar baru di xl agar "12.34 Gbps" tidak meluap.
+const HERO_GRID = 'grid grid-cols-1 gap-4 sm:grid-cols-3 xl:grid-cols-[minmax(0,1.5fr)_repeat(3,minmax(0,1fr))]'
+const Unit = ({ children }: { children: string }) => <span className="ml-1 text-body text-(--color-muted)">{children}</span>
+
 function TelemetryRibbon() {
   const s = useMetrics((st) => st.summary)
   const c = useCounts()?.all
@@ -110,20 +114,11 @@ function TelemetryRibbon() {
 
   if (!c) {
     return (
-      <section aria-label="Memuat ringkasan jaringan" role="status" className="grid grid-cols-2 border-y border-(--color-border) bg-(--color-bg) lg:grid-cols-4">
+      <section aria-label="Memuat ringkasan jaringan" role="status" className={HERO_GRID}>
         {[0, 1, 2, 3].map((i) => (
-          <div
-            key={i}
-            className={cx(
-              'flex min-w-0 flex-col gap-2 border-(--color-border) p-4',
-              i % 2 === 0 && 'border-r',
-              i < 2 && 'max-lg:border-b',
-              i === 1 && 'lg:border-r',
-              i === 3 && 'lg:border-r-0',
-            )}
-          >
+          <div key={i} className={cx('flex min-w-0 flex-col gap-2 rounded-frame bg-(--color-surface)', i === 0 ? 'p-5 sm:col-span-3 xl:col-span-1' : 'p-4')}>
             <Skeleton className="h-3.5 w-24" />
-            <Skeleton className="h-7 w-20" />
+            <Skeleton className={i === 0 ? 'h-11 w-32' : 'h-8 w-20'} />
             <Skeleton className="h-3.5 w-32" />
           </div>
         ))}
@@ -146,52 +141,53 @@ function TelemetryRibbon() {
         ? `${c.total} perangkat belum dipantau`
         : 'Belum ada perangkat'
 
-  const items: Stat[] = [
-    {
-      id: 'online',
-      label: 'Perangkat online',
-      value: onlineValue,
-      tone: c.down > 0 ? 'negative' : 'positive',
-      note: onlineNote,
-    },
-    {
-      id: 'alarms',
-      label: 'Alarm terbuka',
-      value: alarmsOk ? String(openAlarms.length) : '-',
-      tone: openAlarms.length > 0 ? 'negative' : 'positive',
-      note: !alarmsOk
-        ? 'Menyinkronkan alarm'
-        : openAlarms.length > 0
-          ? (affectedCount > 0 ? `${affectedCount} perangkat ikut terdampak` : 'Perlu triase di halaman Alarm')
-          : activeMaint.length > 0
-            ? `${activeMaint.length} jendela pemeliharaan aktif`
-            : 'Tidak ada insiden terbuka',
-    },
-    s
-      ? {
-          id: 'lat',
-          label: 'Rata-rata latensi',
-          value: `${s.latencyMs} ms`,
-          delta: sign(s.latencyDelta, ' ms'),
-          tone: s.latencyDelta <= 0 ? 'positive' : 'negative',
-          note: `target di bawah ${s.latencyTarget} ms`,
-          spark: s.latencySpark,
-        }
-      : { id: 'lat', label: 'Rata-rata latensi', value: '-', note: 'Memuat telemetri' },
-    s
-      ? {
-          id: 'tp',
-          label: 'Throughput puncak',
-          value: `${s.peakGbps.toFixed(2)} Gbps`,
-          delta: sign(s.peakDeltaPct, '%'),
-          tone: 'neutral',
-          note: `pukul ${s.peakAt}, ${s.anomalies} anomali AI`,
-          spark: s.throughputSpark,
-        }
-      : { id: 'tp', label: 'Throughput puncak', value: '-', note: 'Memuat telemetri' },
-  ]
+  const alarmNote = !alarmsOk
+    ? 'Menyinkronkan alarm'
+    : openAlarms.length > 0
+      ? (affectedCount > 0 ? `${affectedCount} perangkat ikut terdampak` : 'Perlu triase di halaman Alarm')
+      : activeMaint.length > 0
+        ? `${activeMaint.length} jendela pemeliharaan aktif`
+        : 'Tidak ada insiden terbuka'
 
-  return <StatStrip label="Ringkasan jaringan" items={items} />
+  return (
+    <section aria-label="Ringkasan jaringan" className={HERO_GRID}>
+      <KpiTile
+        variant="hero"
+        label="Perangkat online"
+        value={onlineValue}
+        sub={<span className={c.down > 0 ? 'text-(--color-error)' : undefined}>{onlineNote}</span>}
+        className={cx(enterCls, 'sm:col-span-3 xl:col-span-1')}
+        style={enterDelay(0)}
+      />
+      <KpiTile
+        label="Alarm terbuka"
+        value={alarmsOk ? String(openAlarms.length) : '-'}
+        sub={alarmNote}
+        className={enterCls}
+        style={enterDelay(1)}
+      />
+      <KpiTile
+        label="Rata-rata latensi"
+        value={s ? <>{s.latencyMs}<Unit>ms</Unit></> : '-'}
+        delta={s ? sign(s.latencyDelta, ' ms') : undefined}
+        deltaTone={s && s.latencyDelta <= 0 ? 'positive' : 'negative'}
+        sub={s ? `target di bawah ${s.latencyTarget} ms` : 'Memuat telemetri'}
+        spark={s && <Sparkline values={s.latencySpark} label="Tren rata-rata latensi" tone="chart-1" width={96} height={24} />}
+        className={enterCls}
+        style={enterDelay(2)}
+      />
+      <KpiTile
+        label="Throughput puncak"
+        value={s ? <>{s.peakGbps.toFixed(2)}<Unit>Gbps</Unit></> : '-'}
+        delta={s ? sign(s.peakDeltaPct, '%') : undefined}
+        deltaTone="neutral"
+        sub={s ? `pukul ${s.peakAt}, ${s.anomalies} anomali AI` : 'Memuat telemetri'}
+        spark={s && <Sparkline values={s.throughputSpark} label="Tren throughput puncak" tone="chart-1" width={96} height={24} />}
+        className={enterCls}
+        style={enterDelay(3)}
+      />
+    </section>
+  )
 }
 
 function IncidentBanner() {
@@ -242,7 +238,7 @@ function IncidentBanner() {
       <div
         role="region"
         aria-label="Pemeliharaan aktif"
-        className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-(--color-border) bg-(--color-surface) px-4 py-2.5"
+        className="flex flex-wrap items-center justify-between gap-3 rounded-card bg-(--color-surface) px-4 py-2.5"
       >
         <div className="flex min-w-0 flex-wrap items-center gap-2.5">
           <StatusBadge status="maintenance" label="Pemeliharaan aktif" />
@@ -302,6 +298,7 @@ function TriagePanel({ className }: { className?: string }) {
 
   return (
     <Card
+      variant="plain"
       className={className}
       title="Panel triase"
       subtitle="Alarm terbuka, anomali AI, dan status gedung"
@@ -355,7 +352,7 @@ function TriagePanel({ className }: { className?: string }) {
                 <a
                   href={devicePath(alarm.device)}
                   onClick={(e) => onLinkClick(e)}
-                  className="flex items-start justify-between gap-2.5 rounded-chip px-1 py-0.5 hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
+                  className="flex items-start justify-between gap-2.5 rounded-chip px-1 py-0.5 hover:bg-(--color-surface-2) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
                 >
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span className="truncate text-body font-title text-(--color-fg)">{alarm.name}</span>
@@ -374,7 +371,7 @@ function TriagePanel({ className }: { className?: string }) {
                   <a
                     href={devicePath(a.device)}
                     onClick={(e) => onLinkClick(e)}
-                    className="flex items-start justify-between gap-2.5 rounded-chip px-1 py-0.5 hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
+                    className="flex items-start justify-between gap-2.5 rounded-chip px-1 py-0.5 hover:bg-(--color-surface-2) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
                   >
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <span className="truncate text-body text-(--color-fg)">{a.title}</span>
@@ -498,6 +495,7 @@ function ThroughputCard({ className }: { className?: string }) {
 
   return (
     <Card
+      variant="plain"
       className={className}
       title="Throughput router core"
       subtitle={RANGE_SUB[range]}
@@ -559,6 +557,7 @@ function InfraPressureCard({ className }: { className?: string }) {
 
   return (
     <Card
+      variant="plain"
       className={className}
       title="Tekanan infrastruktur"
       subtitle="Utilisasi backbone, kapasitas port, dan titik tunggal"
@@ -634,7 +633,7 @@ function InfraPressureCard({ className }: { className?: string }) {
                     <a
                       href={devicePath(dev.id)}
                       onClick={(e) => onLinkClick(e)}
-                      className="flex items-center justify-between gap-2.5 rounded-chip py-0.5 hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
+                      className="flex items-center justify-between gap-2.5 rounded-chip py-0.5 hover:bg-(--color-surface-2) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
                     >
                       <span className="min-w-0 flex-1 truncate text-body text-(--color-fg)">{dev.name}</span>
                       <span className={cx('shrink-0 text-caption tabular-nums', use.over ? 'text-(--color-error)' : 'text-(--color-muted)')}>
@@ -844,6 +843,7 @@ function AttentionDevices({ className }: { className?: string }) {
 
   return (
     <Card
+      variant="plain"
       className={className}
       title="Perangkat bermasalah"
       subtitle="Hanya menampilkan perangkat mati, beranomali AI, atau kelebihan port"
@@ -979,7 +979,7 @@ export default function Overview() {
 
         {dataErr && (
           <ErrorState
-            title="Data peta gagal dimuat"
+            title="Gagal memuat data peta"
             description={dataErr}
             retryLabel="Muat ulang"
             onRetry={() => void useDataStore.getState().load()}
@@ -988,7 +988,7 @@ export default function Overview() {
 
         {err && !has && (
           <ErrorState
-            title="Metrik jaringan gagal dimuat"
+            title="Gagal memuat metrik jaringan"
             description={`Server tidak menjawab (${err}). Sinkronisasi dicoba lagi tiap 30 detik.`}
             retryLabel="Coba lagi"
             onRetry={() => void refreshMetrics()}
@@ -999,13 +999,14 @@ export default function Overview() {
         <IncidentBanner />
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+          {/* Tanpa enter: MapPanel memuat viewTransitionName netmap-map; animasi masuk akan menyembunyikan target morf peta. */}
           <MapPanel className="lg:col-span-8" />
-          <TriagePanel className="lg:col-span-4" />
+          <TriagePanel className={cx(enterCls, '[--i:5] lg:col-span-4')} />
 
-          <ThroughputCard className="lg:col-span-7" />
-          <InfraPressureCard className="lg:col-span-5" />
+          <ThroughputCard className={cx(enterCls, '[--i:6] lg:col-span-7')} />
+          <InfraPressureCard className={cx(enterCls, '[--i:7] lg:col-span-5')} />
 
-          <AttentionDevices className="lg:col-span-12" />
+          <AttentionDevices className={cx(enterCls, '[--i:8] lg:col-span-12')} />
         </div>
       </div>
     </Shell>

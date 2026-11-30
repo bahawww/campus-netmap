@@ -1,0 +1,8 @@
+## Konteks bersama (wajib dibaca)
+- Repo `/opt/campus-netmap`, cabang `feat/frontend-update`. Rencana: `.scratch/showcase-redesign/PLAN.md` (baca §3 Batasan, §4 Opsi 0, §8 Keputusan, §9 Pembagian kerja). Papan visual: `.scratch/showcase-redesign/board.html` (baris "0 · Apple dipoles" = target).
+- Arah terpilih: **Opsi 0 Apple dipoles**. Palet hex di `src/formwork/tokens.css` TIDAK diubah. Font tetap Plus Jakarta Sans; angka/metrik pakai Geist Mono `tabular-nums` (sudah terpasang, `--font-mono`). Tema ikut sistem. Layar target: laptop, proyektor, TV dinding.
+- Worktree ini DIBAGI dengan worker lain. Ubah HANYA file yang diizinkan di spec-mu. File lain read-only. Jangan `git commit`, `git stash`, `git checkout`, atau reset apa pun; koordinator yang commit.
+- Pakai skill yang tersedia: pstack (`principle-prove-it-works`, `principle-subtract-before-you-add`, `principle-minimize-reader-load`), `anti-slop-formwork`/`ui-no-slop` untuk keputusan visual, `accessibility-engineering` untuk a11y. Aturan: tanpa warna hex mentah baru di `src/` (pakai token `--color-*`/`--fw-*`), `backdrop-filter` hanya di `tokens.css`, hormati `prefers-reduced-motion`, axe 0 serious/critical, teks UI Bahasa Indonesia.
+- Pertanyaan SELERA (bentuk, ukuran, warna, copy yang mengubah kesan): BERHENTI dan ajukan pertanyaan ke parent (owner yang memutuskan), jangan menebak. Pertanyaan teknis: putuskan sendiri, catat di laporan.
+- Tanpa trailer AI (Co-Authored-By dll) di mana pun.
+- Bukti selesai minimal: `npm run typecheck`, `npm run lint`, `npx vitest run <tes-relevan>` lulus (exit ≠ 0 = Task gagal, laporkan output). Lapor: file diubah, ringkasan diff, output perintah, keputusan yang diambil, pertanyaan terbuka.

@@ -312,7 +312,7 @@ function Monitoring({ data }: { data: Data }) {
 
         {/* Baris 1: Grafik telemetri 8 col + Perangkat down berdampak 4 col */}
         <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
-          <Card
+          <Card variant="plain"
             className="lg:col-span-8"
             title={mode === 'avail' ? 'Availability jaringan' : 'Latensi jaringan'}
             subtitle={mode === 'avail' ? 'Persen hasil ping normal per jam, 24 jam terakhir' : 'Rata-rata RTT (ms) per jam, 24 jam terakhir'}
@@ -364,7 +364,7 @@ function Monitoring({ data }: { data: Data }) {
             )}
           </Card>
 
-          <Card
+          <Card variant="plain"
             className="lg:col-span-4"
             title="Perangkat tidak merespons"
             subtitle="Diurutkan menurut jumlah perangkat terdampak"
@@ -426,7 +426,7 @@ function Monitoring({ data }: { data: Data }) {
 
         {/* Baris 2: Pola topologi 6 col + Kejadian terbaru 6 col (selalu seimbang tanpa sel yatim) */}
         <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
-          <Card className="lg:col-span-6" title="Pola topologi" subtitle={cls.overall} meta={<span className="tabular-nums">{patterns.length} pola</span>}>
+          <Card variant="plain" className="lg:col-span-6" title="Pola topologi" subtitle={cls.overall} meta={<span className="tabular-nums">{patterns.length} pola</span>}>
             {!patterns.length ? (
               <EmptyState
                 compact
@@ -458,7 +458,7 @@ function Monitoring({ data }: { data: Data }) {
             )}
           </Card>
 
-          <Card
+          <Card variant="plain"
             className="lg:col-span-6"
             title="Kejadian status terbaru"
             subtitle="Sesi server ini, maksimal 30 kejadian"
@@ -520,7 +520,7 @@ function Monitoring({ data }: { data: Data }) {
         {/* Baris 3 (kondisional LibreNMS): Alert 7 col + Pencocokan 5 col */}
         {L && (
           <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
-            <Card
+            <Card variant="plain"
               className="lg:col-span-7"
               title="Alert LibreNMS"
               subtitle={`${lAlerts.length} alert aktif dari server LibreNMS`}
@@ -568,7 +568,7 @@ function Monitoring({ data }: { data: Data }) {
               )}
             </Card>
 
-            <Card
+            <Card variant="plain"
               className="lg:col-span-5"
               title="Pencocokan LibreNMS"
               subtitle="Dicocokkan lewat kolom LibreNMS, IP, atau sysName/hostname"
@@ -618,7 +618,7 @@ function Monitoring({ data }: { data: Data }) {
         )}
 
         {/* Baris bawah penuh: Ringkasan per gedung (tanpa sel bento yatim) */}
-        <Card
+        <Card variant="plain"
           title="Status per gedung"
           subtitle="Klik gedung untuk membuka fokus area pada peta Digital Twin"
           meta={
@@ -639,7 +639,7 @@ function Monitoring({ data }: { data: Data }) {
                     <button
                       type="button"
                       onClick={() => navigate(`/digital-twin?b=${encodeURIComponent(r.b.id)}`)}
-                      className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-ctl border border-(--color-border) bg-(--color-bg) px-3 py-2 text-left transition-colors duration-(--motion-dur-fast) hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
+                      className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-ctl border border-(--color-border) bg-(--color-bg) px-3 py-2 text-left transition-colors duration-(--motion-dur-fast) hover:bg-(--color-surface-2) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
                     >
                       <div className="min-w-0 flex-1">
                         <div className="truncate font-title text-(--color-fg)">{r.b.name}</div>

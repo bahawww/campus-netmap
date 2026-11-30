@@ -74,7 +74,7 @@ export function TableRow({
             ? 'bg-(--color-surface-error)'
             : tone === 'warning'
               ? 'bg-(--color-surface-warning)'
-              : 'hover:bg-(--color-surface)/60',
+              : 'hover:bg-(--color-surface-2)/60',
         className,
       )}
     >
@@ -150,7 +150,7 @@ export function TableTd({
   const cls = cx(
     density === 'compact' ? 'py-2' : 'py-2.5',
     'pr-3 last:pr-0',
-    numeric && 'tabular-nums',
+    numeric && 'font-mono tabular-nums',
     resolvedAlign === 'right' ? 'text-right' : 'text-left',
     muted ? 'text-(--color-muted)' : 'text-(--color-fg)',
     mono && 'font-mono text-caption',

@@ -8,7 +8,6 @@ import Shell from './shell/Shell'
 import { EmptyState } from './formwork/ui'
 import { PanelSkeleton } from './components/ui/Skeleton'
 import { Toaster } from './components/ui/Toast'
-import { ConfirmHost } from './components/ui/ConfirmDialog'
 
 const DigitalTwin = lazy(() => import('./pages/DigitalTwin'))
 const Overview = lazy(() => import('./pages/Overview'))
@@ -32,7 +31,7 @@ export default function App() {
   const detail = /^\/perangkat\/([^/]+)$/.exec(path)
   // Layar dinding tanpa Shell, termasuk saat chunk-nya dimuat
   const fallback = path === '/dinding' ? null : <Shell crumbs={[{ label: 'Jaringan kampus' }]}><PanelSkeleton /></Shell>
-  // Toast & dialog konfirmasi sekali untuk semua halaman, di luar Suspense supaya tetap ada saat chunk dimuat
+  // Toast sekali untuk semua halaman, di luar Suspense supaya tetap ada saat chunk dimuat
   return (
     <>
     <Suspense fallback={fallback}>
@@ -52,7 +51,6 @@ export default function App() {
           </Shell>
         )}
     </Suspense>
-    <ConfirmHost />
     <Toaster />
     </>
   )
