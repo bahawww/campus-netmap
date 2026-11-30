@@ -1,11 +1,13 @@
+import { useState } from 'react'
 import HistoryPanel from '../HistoryPanel'
 import Leaderboard from '../Leaderboard'
+import type { Data } from '../../dataStore'
 import { cx, h2, tools } from '../../ui'
 import { ArrowLeft } from 'lucide-react'
 import { Button } from '../ui/Button'
 import { buttonCls } from '../ui/buttonStyles'
+import { InlineConfirm } from '../ui/InlineConfirm'
 import { toast } from '../ui/Toast'
-import { confirmDialog } from '../ui/ConfirmDialog'
 import { csvCell } from '../../report'
 import { type EditorCtx } from './ctx'
 
@@ -18,6 +20,7 @@ const download = (name: string, text: string, type: string) => {
 }
 export default function DataPanel({ ctx }: { ctx: EditorCtx }) {
   const { setBuilding, data, importAll, setShowData, lenOf, devName } = ctx
+  const [pendingImport, setPendingImport] = useState<Data | null>(null)
   return (
     <div>
       <div className="mb-3 flex items-center justify-between gap-2 border-b border-(--color-border) pb-2">
@@ -50,11 +53,26 @@ export default function DataPanel({ ctx }: { ctx: EditorCtx }) {
             try {
               const d = JSON.parse(await f.text())
               if (!Array.isArray(d.buildings) || !d.buildings.length || !d.rooms?.features || !d.devices?.features) throw new Error('format salah')
-              if (await confirmDialog({ title: 'Ganti semua data peta?', body: 'Seluruh data peta diganti dengan isi file. Bisa di-undo.', danger: true, confirmText: 'Ganti' })) { importAll(d); setBuilding(d.buildings[0].id) }
+              setPendingImport(d)
             } catch (err) { toast.error(`Impor gagal: ${err instanceof Error ? err.message : err}`) }
           }} />
         </label>
       </div>
+      <InlineConfirm
+        open={pendingImport !== null}
+        onOpenChange={(o) => { if (!o) setPendingImport(null) }}
+        question="Ganti semua data peta?"
+        body="Seluruh data peta diganti dengan isi file. Bisa di-undo."
+        confirmText="Ganti"
+        danger
+        className="my-2"
+        onConfirm={() => {
+          if (!pendingImport) return
+          importAll(pendingImport)
+          setBuilding(pendingImport.buildings[0].id)
+          setPendingImport(null)
+        }}
+      />
       <HistoryPanel />
       <Leaderboard />
     </div>

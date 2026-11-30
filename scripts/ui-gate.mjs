@@ -15,7 +15,7 @@ const SIZES = [{ width: 1440, height: 900 }, { width: 390, height: 844 }]
 const settle = (page) => page.waitForTimeout(2500) // polling + WebSocket: networkidle tidak pernah tercapai
 
 const browser = await chromium.launch()
-const loginCtx = await browser.newContext({ viewport: SIZES[0] })
+const loginCtx = await browser.newContext({ viewport: SIZES[0], reducedMotion: 'reduce' })
 const loginPage = await loginCtx.newPage()
 await loginPage.goto(BASE_URL + '/login')
 await loginPage.fill('input[name=user]', GATE_USER)
@@ -39,7 +39,7 @@ await loginCtx.close()
 // Satu context per tema agar addInitScript tidak menumpuk di loop.
 const themePages = {}
 for (const theme of ['light', 'dark']) {
-  const ctx = await browser.newContext({ viewport: SIZES[0], storageState })
+  const ctx = await browser.newContext({ viewport: SIZES[0], storageState, reducedMotion: 'reduce' })
   await ctx.addInitScript((t) => localStorage.setItem('netmap-theme', t), theme)
   themePages[theme] = await ctx.newPage()
 }
@@ -74,8 +74,7 @@ for (const r0 of ROUTES) {
         continue
       }
       const isDark = await page.evaluate(() => document.documentElement.classList.contains('dark'))
-      // Kiosk.tsx memaksa mode gelap di /dinding, jadi kedua pass tema selalu mengharapkan dark.
-      const expectDark = route === '/dinding' || theme === 'dark'
+      const expectDark = theme === 'dark'
       if (isDark !== expectDark) {
         entry.errors.push(`${theme}/${s.width}: tema tidak cocok (dark=${isDark})`)
         failed = true

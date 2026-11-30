@@ -1,4 +1,4 @@
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
@@ -6,9 +6,10 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 // clientIp & safeReturnTo murni: db.ts ikut terimpor, jadi arahkan ke direktori sementara dulu
 let clientIp: typeof import('../server/auth.ts').clientIp
 let safeReturnTo: typeof import('../server/auth.ts').safeReturnTo
+let loginPage: typeof import('../server/auth.ts').loginPage
 beforeAll(async () => {
   process.env.NETMAP_DATA = mkdtempSync(join(tmpdir(), 'netmap-auth-'))
-  ;({ clientIp, safeReturnTo } = await import('../server/auth.ts'))
+  ;({ clientIp, safeReturnTo, loginPage } = await import('../server/auth.ts'))
 })
 afterEach(() => { delete process.env.NETMAP_TRUST_PROXY })
 
@@ -62,5 +63,48 @@ describe('clientIp', () => {
     expect(clientIp(req('203.0.113.9', '1.2.3.4'))).toBe('1.2.3.4')
     process.env.NETMAP_TRUST_PROXY = '0'
     expect(clientIp(req('127.0.0.1', '1.2.3.4'))).toBe('127.0.0.1')
+  })
+})
+
+describe('halaman server (login)', () => {
+  it('loginPage: split 2 kolom, SVG inline denah + 3 titik status, logo di atas judul, responsif & reduced-motion', () => {
+    const html = loginPage('User atau password salah', '/alarm?state=open')
+    expect(html).toContain('sinkron dengan tokens.css')
+    expect(html).toContain('class="login-split"')
+    expect(html).toContain('class="login-pane"')
+    expect(html).toContain('class="login-art"')
+    expect(html).toContain('<svg class="campus-svg"')
+    expect(html).toContain('pulse-ring pulse-ok')
+    expect(html).toContain('pulse-ring pulse-warn')
+    expect(html).toContain('pulse-ring pulse-err')
+    expect(html).toMatch(/src="\/favicon\.svg"[^>]*>\s*<h1>NetTwin Kampus<\/h1>/)
+    expect(html).toContain('border-radius:18px')
+    expect(html).toContain('--field:#F5F5F7')
+    expect(html).toContain('--cta:#0071E3')
+    expect(html).toContain('border-radius:980px')
+    expect(html).toContain('@media(prefers-color-scheme:dark)')
+    expect(html).toContain('@media(max-width:719.98px)')
+    expect(html).toContain('.login-art{display:none}')
+    expect(html).toContain('@media(prefers-reduced-motion:reduce)')
+    expect(html).toContain('animation:none!important')
+    expect(html).not.toContain('backdrop-filter')
+    // Atribut form & alert wajib tetap persis
+    expect(html).toContain('toolname="login"')
+    expect(html).toContain('tooldescription="Sign in to NetTwin Kampus with username and password."')
+    expect(html).toContain('name="user" autocomplete="username" autofocus required')
+    expect(html).toContain('name="pass" type="password" autocomplete="current-password" required')
+    expect(html).toContain('role="alert"')
+    expect(html).toContain('name="returnTo" value="/alarm?state=open"')
+  })
+
+  it('semua hex CSS di halaman server sinkron dengan src/formwork/tokens.css', () => {
+    const tokens = readFileSync(new URL('../src/formwork/tokens.css', import.meta.url), 'utf8')
+    const tokenHexes = new Set([...tokens.matchAll(/#[0-9a-fA-F]{6}\b/g)].map((m) => m[0].toUpperCase()))
+    const html = loginPage('')
+    const style = /<style>([\s\S]*?)<\/style>/.exec(html)?.[1] ?? ''
+    const used = [...style.matchAll(/#[0-9a-fA-F]{3,8}\b/g)].map((m) => m[0].toUpperCase())
+    expect(used.length).toBeGreaterThan(0)
+    const stray = used.filter((h) => !tokenHexes.has(h))
+    expect(stray).toEqual([])
   })
 })

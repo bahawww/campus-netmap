@@ -3,7 +3,7 @@ import { useLog, useMe } from '../collab'
 import { api, type VersionInfo } from '../live'
 import { Badge } from './ui/Badge'
 import { Button } from './ui/Button'
-import { confirmDialog } from './ui/ConfirmDialog'
+import { InlineConfirm } from './ui/InlineConfirm'
 import { toast } from './ui/Toast'
 import { Skeleton } from './ui/Skeleton'
 import { h3, hint, input, row, section, summary } from '../ui'
@@ -51,13 +51,23 @@ export default function HistoryPanel() {
               <small className="text-(--color-subtle) tabular-nums">{time(v.t)}</small>
             </div>
             <small className="text-(--color-muted) tabular-nums">{v.counts.buildings} gedung · {v.counts.rooms} ruangan · {v.counts.devices} perangkat · {v.counts.links} kabel</small>
-            {isAdmin && <Button variant="secondary" size="sm" onClick={async () => {
-              if (!(await confirmDialog({ title: `Kembalikan data ke versi "${v.label}"?`, body: `Versi ${time(v.t)}.\nKondisi sekarang disimpan dulu sebagai versi baru, dan semua editor yang online ikut berubah.`, danger: true, confirmText: 'Kembalikan' }))) return
-              try {
-                const r = await api.restore(v.id)
-                setMsg(r.ok ? 'Data dikembalikan' : 'Gagal mengembalikan'); reload()
-              } catch { toast.error('Gagal mengembalikan versi') }
-            }}>Kembalikan</Button>}
+            {isAdmin && (
+              <InlineConfirm
+                variant="secondary"
+                size="sm"
+                label="Kembalikan"
+                question={`Kembalikan data ke versi "${v.label}"?`}
+                body={`Versi ${time(v.t)}.\nKondisi sekarang disimpan dulu sebagai versi baru, dan semua editor yang online ikut berubah.`}
+                confirmText="Kembalikan"
+                danger
+                onConfirm={async () => {
+                  try {
+                    const r = await api.restore(v.id)
+                    setMsg(r.ok ? 'Data dikembalikan' : 'Gagal mengembalikan'); reload()
+                  } catch { toast.error('Gagal mengembalikan versi') }
+                }}
+              />
+            )}
           </li>
         ))}
       </ul>

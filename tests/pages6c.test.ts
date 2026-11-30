@@ -42,6 +42,57 @@ describe('Fase 6c: pagar kebersihan token & anti-slop', () => {
   })
 })
 
+describe('W6: pengguna & akun di dalam SPA', () => {
+  const shellSrc = readFileSync(new URL('../src/shell/Shell.tsx', import.meta.url), 'utf8')
+  const accessSrc = PAGES[1][1]
+
+  it('tool WebMCP dari halaman server lama pindah ke form SPA dengan nama & deskripsi yang sama', () => {
+    expect(shellSrc).toContain(`webmcpFormProps({ name: 'change_password', description: "Change the current user's password." })`)
+    for (const [name, desc] of [
+      ['admin_add_user', 'Create a new user account with username, display name, role, and password.'],
+      ['admin_set_user_role', "Change a user's role (viewer, editor, admin)."],
+      ['admin_reset_user_password', "Reset a user's password."],
+      ['admin_toggle_user_status', 'Enable or disable a user account.'],
+      ['admin_delete_user', 'Permanently delete a user account.'],
+    ]) {
+      expect(accessSrc).toMatch(new RegExp(`webmcpFormProps\\(\\{ name: '${name}', description: ["']${desc.replace(/[()]/g, '\\$&')}["'] \\}\\)`))
+    }
+  })
+
+  it('panel akun di kaki sidebar: tanpa tautan /account, ganti sandi lewat /api/account/password, /logout tetap', () => {
+    expect(shellSrc).not.toContain('href="/account"')
+    expect(shellSrc).toContain("'/api/account/password'")
+    expect(shellSrc).toContain('href="/logout"')
+    expect(shellSrc).toContain('aria-expanded={showPanel}')
+  })
+
+  it('W8: Keluar hanya di panel akun, bukan ikon di baris akun', () => {
+    const code = stripComments(shellSrc)
+    expect(code).not.toContain('aria-label="Keluar"')
+    expect(code.match(/href="\/logout"/g)).toHaveLength(1)
+    const panel = code.slice(code.indexOf('id={panelId}'), code.indexOf('</section>'))
+    expect(panel).toContain('href="/logout"')
+    expect(panel).toContain('Keluar')
+  })
+
+  it('W8: semua Card di Akses polos', () => {
+    const cards = [...stripComments(accessSrc).matchAll(/<Card\b[^>]*>/g)].map((m) => m[0])
+    expect(cards.length).toBeGreaterThan(0)
+    for (const c of cards) expect(c).toContain('variant="plain"')
+  })
+
+  it('W8: < md daftar pengguna jadi kartu dengan Kelola, detail satu komponen dan satu tampilan di DOM', () => {
+    const code = stripComments(accessSrc)
+    const list = code.slice(code.indexOf('<ul aria-label="Daftar pengguna"'), code.indexOf('</ul>', code.indexOf('<ul aria-label="Daftar pengguna"')))
+    expect(list).toContain('manageButton(u)')
+    expect(list).toContain('<UserManage')
+    expect(code).toContain("'(min-width: 768px)'")
+    expect(code).toContain('filteredUsers.length && !wide ?')
+    expect(code.match(/<UserManage\b/g)).toHaveLength(2)
+    expect(code.match(/name: 'admin_delete_user'/g)).toHaveLength(1)
+  })
+})
+
 describe('Fase 6c: kontrak halaman Laporan, Access, dan Kiosk', () => {
   const laporanSrc = PAGES[0][1]
   const accessSrc = PAGES[1][1]
@@ -77,8 +128,10 @@ describe('Fase 6c: kontrak halaman Laporan, Access, dan Kiosk', () => {
     expect(accessSrc).toContain('onRetry={retryUsers}')
     expect(accessSrc).toContain('onRetry={retryLog}')
     expect(accessSrc).toContain('<TableSkeleton')
-    expect(accessSrc).toContain('href="/admin"')
-    expect(accessSrc).toContain('Kelola akun di Admin')
+    // Kelola pengguna di dalam app (tab ?tab=pengguna|log), bukan lagi tautan ke halaman server /admin
+    expect(accessSrc).not.toContain('href="/admin"')
+    expect(accessSrc).toContain("useQueryState<AccessTab>('tab', 'pengguna', TABS)")
+    expect(accessSrc).toContain("'/api/users'")
     expect(accessSrc).toContain('<EmptyState')
     expect(accessSrc).not.toContain('opacity-60')
   })
@@ -96,8 +149,8 @@ describe('Fase 6c: kontrak halaman Laporan, Access, dan Kiosk', () => {
     expect(kioskSrc).not.toContain('DATA BASI')
     expect(kioskSrc).toContain('motion-reduce:animate-none')
     expect(kioskSrc).not.toContain('minmax(22rem')
-    // Tetap memaksa .dark untuk default layar dinding (kontrak ui-gate.mjs)
-    expect(kioskSrc).toContain("document.documentElement.classList.add('dark')")
+    // Kiosk ikut tema sistem (keputusan owner 2026-11-30, PLAN showcase §8 Q2)
+    expect(kioskSrc).not.toContain("document.documentElement.classList.add('dark')")
   })
 
   it('render SSR Laporan & Kiosk menghasilkan landmark <h1> dan state awal tanpa error', async () => {
@@ -133,8 +186,10 @@ describe('Fase 6c: kontrak halaman Laporan, Access, dan Kiosk', () => {
     expect(accessHtml).toContain('<h1')
     expect(accessHtml).toContain('Akses')
     expect(accessHtml).toContain('Memuat daftar pengguna')
-    expect(accessHtml).toContain('Memuat tabel log audit')
-    expect(accessHtml).toContain('Ekspor CSV log audit')
+    // Tab bawaan = Pengguna; log aktivitas baru dirender saat tabnya dipilih
+    expect(accessHtml).toContain('role="tablist"')
+    expect(accessHtml).toContain('Log aktivitas')
+    expect(accessHtml).not.toContain('Memuat tabel log audit')
 
     const { default: Kiosk } = await import('../src/pages/Kiosk')
     const kioskHtml = renderToStaticMarkup(createElement(Kiosk))

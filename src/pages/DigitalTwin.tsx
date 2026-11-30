@@ -379,6 +379,10 @@ function TwinBody() {
   const { view, setView, focusSearch, openInspector } = useMapStore(useShallow((s) => ({ view: s.view, setView: s.setView, focusSearch: s.focusSearch, openInspector: s.openInspector })))
   const [viewParam, setViewParam] = useQueryState<'peta' | 'topologi'>('view', 'peta', VIEW_OPTS)
   const side = useSidebar()
+  const help = useEditor((s) => s.help)
+  const { setHidden: setSideHidden, setSheet: setSideSheet } = side
+  // Bantuan editor tampil di panel samping: buka panel/sheet bila sedang tersembunyi
+  useEffect(() => { if (!help) return; setSideHidden(false); setSideSheet((s) => (s === 'peek' ? 'half' : s)) }, [help, setSideHidden, setSideSheet])
   const live = useLiveDevices()
   const followId = useFollow((s) => s.id)
   const role = useMe((s) => s.role)

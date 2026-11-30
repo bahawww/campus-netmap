@@ -6,7 +6,7 @@ import { Button, IconButton } from '../ui/Button'
 import { NumField } from '../inspectors'
 import { webmcpFormProps, webmcpParamProps } from '../../webmcp'
 import { toast } from '../ui/Toast'
-import { confirmDialog } from '../ui/ConfirmDialog'
+import { InlineConfirm } from '../ui/InlineConfirm'
 import { type EditorCtx } from './ctx'
 import { ColorPick } from './shared'
 import { DEF } from './consts'
@@ -75,19 +75,22 @@ export default function StructureTab({ ctx }: { ctx: EditorCtx }) {
                 icon={<ChevronDown aria-hidden="true" className="size-3.5" />}
                 onClick={(e) => { e.stopPropagation(); swapFloors(building.id, f.level, f.level - 1); if (level === f.level) setLevel(f.level - 1); else if (level === f.level - 1) setLevel(f.level) }}
               />
-              <IconButton
+              <InlineConfirm
+                iconOnly
+                iconVariant="ghost"
+                size="sm"
                 label={`Hapus ${f.name}`}
                 title={floors.length < 2 ? 'Lantai terakhir tidak bisa dihapus' : `Hapus ${f.name}`}
-                variant="ghost"
-                size="sm"
                 disabled={floors.length < 2}
                 icon={<X aria-hidden="true" className="size-3.5" />}
-                onClick={async (e) => {
-                  e.stopPropagation()
-                  if (await confirmDialog({ title: `Hapus "${f.name}"?`, body: `Beserta ${nr} ruangan dan ${nd} perangkatnya.`, danger: true, confirmText: 'Hapus' })) {
-                    removeFloor(building.id, f.level)
-                    setLevel(Math.max(0, f.level <= level ? level - 1 : level))
-                  }
+                question={`Hapus "${f.name}"?`}
+                body={`Beserta ${nr} ruangan dan ${nd} perangkatnya.`}
+                confirmText="Hapus"
+                danger
+                stopPropagation
+                onConfirm={() => {
+                  removeFloor(building.id, f.level)
+                  setLevel(Math.max(0, f.level <= level ? level - 1 : level))
                 }}
               />
             </li>
@@ -99,21 +102,23 @@ export default function StructureTab({ ctx }: { ctx: EditorCtx }) {
         const tf = floors.find((f) => f.level === ls[0])
         return <>
           <p className={hint}>Centang 2 lantai atau lebih. Isinya pindah ke lantai terendah yang dicentang, lantai lainnya dihapus.</p>
-          <div className={row}>
-            <Button
+          <div className={cx(row, 'flex-wrap')}>
+            <InlineConfirm
               variant="primary"
               size="md"
               disabled={ls.length < 2}
               icon={<Merge aria-hidden="true" className="size-3.5 shrink-0" />}
               title="Isi lantai lain (ruangan, perangkat, pintu) pindah ke lantai terendah yang dicentang; lantai yang digabung dihapus"
-              onClick={async () => {
-                if (!(await confirmDialog({ title: `Gabungkan ${ls.length} lantai ke "${tf?.name}"?`, body: 'Ruangan, perangkat, dan pintu dipindah; lantai lainnya dihapus.', danger: true, confirmText: 'Gabungkan' }))) return
+              label={ls.length >= 2 ? `Gabungkan ${ls.length} lantai ke ${tf?.name}` : 'Gabungkan'}
+              question={`Gabungkan ${ls.length} lantai ke "${tf?.name}"?`}
+              body="Ruangan, perangkat, dan pintu dipindah; lantai lainnya dihapus."
+              confirmText="Gabungkan"
+              danger
+              onConfirm={() => {
                 const t = mergeFloors(building.id, ls)
                 if (t !== null) { setLevel(t); setMergeFl([]); setMergeMode(false) }
               }}
-            >
-              {ls.length >= 2 ? `Gabungkan ${ls.length} lantai ke ${tf?.name}` : 'Gabungkan'}
-            </Button>
+            />
             <Button variant="secondary" size="md" onClick={() => { setMergeMode(false); setMergeFl([]) }}>Batal</Button>
           </div>
         </>
