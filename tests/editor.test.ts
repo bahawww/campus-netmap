@@ -1,6 +1,3 @@
-import { readFileSync } from 'node:fs'
-import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { pointInBuilding, inBuilding, rectRing, type Pt } from '../src/geo'
 
@@ -128,38 +125,5 @@ describe('editor store', () => {
     useEditor.setState({ selectedIds: [id] })
     useEditor.getState().deleteSelected()
     expect(copies()).toEqual([])
-  })
-
-  it('bantuan editor tampil di dalam panel editor (tanpa Dialog di Toolbar)', async () => {
-    const toolbarSrc = readFileSync(new URL('../src/components/Toolbar.tsx', import.meta.url), 'utf8')
-    expect(toolbarSrc).not.toContain('<Dialog')
-    expect(toolbarSrc).not.toContain("from './ui/Dialog'")
-    expect(toolbarSrc).toContain('ed.setHelp(!ed.help)')
-
-    const panelSrc = readFileSync(new URL('../src/components/EditorPanel.tsx', import.meta.url), 'utf8')
-    expect(panelSrc).toContain('ed.help ?')
-    expect(panelSrc).toContain('<HelpPanel')
-
-    const shortcutsSrc = readFileSync(new URL('../src/components/editorShortcuts.ts', import.meta.url), 'utf8')
-    expect(shortcutsSrc).toContain("e.key === '?'")
-    expect(shortcutsSrc).toContain('s.setHelp(!s.help)')
-    expect(shortcutsSrc).toContain('if (s.help) s.setHelp(false)')
-
-    useEditor.setState({ editing: true, help: false })
-    useEditor.getState().setHelp(true)
-    expect(useEditor.getState().help).toBe(true)
-
-    const { default: HelpPanel } = await import('../src/components/editor/HelpPanel')
-    const helpHtml = renderToStaticMarkup(createElement(HelpPanel, { onClose: () => useEditor.getState().setHelp(false) }))
-    expect(helpHtml).toContain('Bantuan &amp; pintasan editor')
-    expect(helpHtml).toContain('Fitur penting')
-    expect(helpHtml).toContain('Pintasan keyboard')
-    expect(helpHtml).toContain('Kembali')
-    expect(helpHtml).toContain('Buka lembar ini')
-    expect(helpHtml).not.toContain('<dialog')
-
-    // Keluar mode edit mereset state bantuan
-    useEditor.getState().setEditing(false)
-    expect(useEditor.getState().help).toBe(false)
   })
 })

@@ -1,33 +1,21 @@
-import { AlertTriangle, CheckCircle2, HelpCircle, Wrench, XCircle } from '../../icons'
-import { cx } from './cx'
+import { AlertTriangle, CheckCircle2, HelpCircle, XCircle } from 'lucide-react'
+import { cx } from '../../ui'
 
-export type DeviceStatusTone = 'up' | 'down' | 'warning' | 'unknown' | 'maintenance'
+export type DeviceStatusTone = 'up' | 'down' | 'warning' | 'unknown'
 
-// Label status bahasa Indonesia (PLAN.md §4, §10 Q5)
 const LABELS: Record<DeviceStatusTone, string> = {
-  up: 'Normal',
-  down: 'Mati',
-  warning: 'Peringatan',
-  unknown: 'Tak diketahui',
-  maintenance: 'Pemeliharaan',
+  up: 'UP',
+  down: 'DOWN',
+  warning: 'WARN',
+  unknown: 'N/A',
 }
 
-// Semua status memakai pil tint (permukaan status + teks status), termasuk down (showcase Opsi 0, papan baris "0 · Apple dipoles").
-const TONE_CLS: Record<DeviceStatusTone, string> = {
-  up: 'bg-(--color-surface-success) text-(--color-success)',
-  down: 'bg-(--color-surface-error) text-(--color-error)',
-  warning: 'bg-(--color-surface-warning) text-(--color-warning)',
-  unknown: 'bg-(--color-surface-2) text-(--color-muted)',
-  maintenance: 'bg-(--color-surface-2) text-(--color-muted)',
+const STYLES: Record<DeviceStatusTone, React.CSSProperties> = {
+  up: { backgroundColor: 'var(--status-up-bg)', color: 'var(--status-up-fg)', borderColor: 'var(--status-up-border)' },
+  down: { backgroundColor: 'var(--status-down-bg)', color: 'var(--status-down-fg)', borderColor: 'var(--status-down-border)' },
+  warning: { backgroundColor: 'var(--status-warn-bg)', color: 'var(--status-warn-fg)', borderColor: 'var(--status-warn-border)' },
+  unknown: { backgroundColor: 'var(--status-unknown-bg)', color: 'var(--status-unknown-fg)', borderColor: 'var(--status-unknown-border)' },
 }
-
-const ICONS = {
-  up: CheckCircle2,
-  down: XCircle,
-  warning: AlertTriangle,
-  unknown: HelpCircle,
-  maintenance: Wrench,
-} as const
 
 export function StatusBadge({
   status,
@@ -40,13 +28,14 @@ export function StatusBadge({
   compact?: boolean
   className?: string
 }) {
-  const Icon = ICONS[status]
+  const Icon = status === 'down' ? XCircle : status === 'warning' ? AlertTriangle : status === 'up' ? CheckCircle2 : HelpCircle
   return (
     <span
+      style={STYLES[status]}
       className={cx(
-        'inline-flex shrink-0 items-center gap-1 rounded-full font-title whitespace-nowrap',
-        compact ? 'px-1.5 py-0.5 text-micro' : 'px-2 py-0.5 text-caption',
-        TONE_CLS[status],
+        'inline-flex shrink-0 items-center gap-1 rounded-full border font-semibold tracking-wide',
+        compact ? 'px-1.5 py-0.5 text-[11px] leading-none' : 'px-2 py-0.5 text-xs leading-tight',
+        status === 'down' && 'ring-1 ring-[var(--status-down-ring)]',
         className,
       )}
     >

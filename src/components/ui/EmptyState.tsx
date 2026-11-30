@@ -1,44 +1,34 @@
 import type { ReactNode } from 'react'
-import { cx } from './cx'
-import { Button } from './Button'
+import { Inbox } from 'lucide-react'
+import { btn, cx } from '../../ui'
 
-// Satu EmptyState kanonis untuk halaman penuh maupun panel samping (PLAN.md §4). Tanpa garis tepi; ikon digambar garis tipis 1,5.
 export function EmptyState({
   title,
   description,
   icon,
-  action,
   actionLabel,
   onAction,
-  align = 'start',
-  compact = false,
   className,
 }: {
   title: string
   description?: string
   icon?: ReactNode
-  action?: ReactNode
   actionLabel?: string
   onAction?: () => void
-  align?: 'start' | 'center'
-  compact?: boolean
   className?: string
 }) {
-  const cta = action ?? (actionLabel && onAction ? <Button size="sm" onClick={onAction}>{actionLabel}</Button> : null)
   return (
-    <div
-      role="status"
-      className={cx(
-        'flex flex-col rounded-card bg-(--color-surface)',
-        compact ? 'gap-2 p-4' : 'gap-2.5 p-5',
-        align === 'center' ? 'items-center text-center' : 'items-start text-left',
-        className,
+    <div className={cx('flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-4 py-6 text-center', className)}>
+      <div className="mb-2 flex size-9 items-center justify-center rounded-full bg-slate-100 text-slate-500">
+        {icon ?? <Inbox className="size-4" aria-hidden="true" />}
+      </div>
+      <p className="text-sm font-medium text-slate-800">{title}</p>
+      {description && <p className="mt-1 max-w-xs text-xs text-slate-500">{description}</p>}
+      {actionLabel && onAction && (
+        <button type="button" className={cx(btn('default', 'sm'), 'mt-3')} onClick={onAction}>
+          {actionLabel}
+        </button>
       )}
-    >
-      {icon && <span aria-hidden="true" className="inline-flex text-(--color-muted) [&_svg]:[stroke-width:1.5]">{icon}</span>}
-      <div className={cx('font-title text-(--color-fg)', compact ? 'text-body' : 'text-title')}>{title}</div>
-      {description && <p className={cx('max-w-[56ch] text-(--color-muted)', compact ? 'text-caption' : 'text-body')}>{description}</p>}
-      {cta && <div className="mt-0.5">{cta}</div>}
     </div>
   )
 }

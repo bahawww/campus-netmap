@@ -1,8 +1,7 @@
 import { mkdirSync, readdirSync, unlinkSync, existsSync, renameSync, rmSync, cpSync } from 'node:fs'
-import { basename, resolve } from 'node:path'
+import { resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import type { ServerPlugin } from './host.ts'
-import { audit } from './audit.ts'
 import { dataDir, db } from './db.ts'
 
 // Backup harian: VACUUM INTO menyalin database utuh (konsisten walau sedang dipakai) ke <data>/backup/netmap-YYYYMMDD.db; simpan 14 terakhir.
@@ -37,9 +36,7 @@ export function backup(): ServerPlugin {
   return {
     name: 'netmap-backup',
     install(server) {
-      const run = () => {
-        try { const f = backupNow(); if (f) { server.config.logger.info(`netmap: backup ${f}`); audit(null, 'backup', basename(f)) } } catch (e) { server.config.logger.error(`netmap: backup gagal: ${e}`); audit(null, 'backup.gagal', null, String(e)) }
-      }
+      const run = () => { try { const f = backupNow(); if (f) server.config.logger.info(`netmap: backup ${f}`) } catch (e) { server.config.logger.error(`netmap: backup gagal: ${e}`) } }
       const first = setTimeout(run, 10_000)
       const timer = setInterval(run, 3_600_000) // dicek tiap jam, dibuat sekali per hari
       server.httpServer?.on('close', () => { clearTimeout(first); clearInterval(timer) })

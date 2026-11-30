@@ -5,8 +5,8 @@ export type SideTab = 'jelajah' | 'live' | 'alat'
 export type StatusFilter = 'all' | 'down'
 
 interface MapState {
-  view: 'peta' | 'topologi'
-  setView: (v: 'peta' | 'topologi') => void
+  view: 'peta' | 'topologi' | 'monitoring'
+  setView: (v: 'peta' | 'topologi' | 'monitoring') => void
   sideTab: SideTab
   setSideTab: (sideTab: SideTab) => void
   inspecting: boolean
