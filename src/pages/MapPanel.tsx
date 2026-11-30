@@ -2,7 +2,7 @@
 // Kontrol Fisik|Logis diletakkan di kepala kartu agar tidak pernah tumpang tindih dengan toolbar Topologi di mode Logis.
 import { Suspense, lazy, useEffect, useState } from 'react'
 import { MapProvider, useMap } from 'react-map-gl/maplibre'
-import { Compass, Layers, Map as MapIcon, Minus, Plus } from 'lucide-react'
+import { Compass, Layers, Map as MapIcon, Minus, Plus } from '../icons'
 import MapView from '../components/MapView'
 import DeviceIcon from '../components/DeviceIcon'
 import { Badge, IconButton, Segmented, Select, Skeleton, iconButtonCls } from '../components/ui'

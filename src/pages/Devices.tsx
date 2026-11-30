@@ -1,7 +1,7 @@
 // Inventaris perangkat (/perangkat): tabel kanonis 12-kolom dengan faset tersinkron URL (status, jenis termasuk Server,
 // gedung, port, pencarian, dan urutan kolom). Status live dari useDataStore + useLiveDevices; metrik dari /api/metrics.
 import { useMemo } from 'react'
-import { AlertTriangle, RotateCcw } from 'lucide-react'
+import { AlertTriangle, RotateCcw } from '../icons'
 import { useAlarms } from '../alarms'
 import DeviceIcon from '../components/DeviceIcon'
 import {

@@ -1,4 +1,4 @@
-import { Lock } from 'lucide-react'
+import { Lock } from '../../icons'
 import { cx, h2, hint, input, item, tools } from '../../ui'
 import { Button } from '../ui/Button'
 import DeviceIcon from '../DeviceIcon'

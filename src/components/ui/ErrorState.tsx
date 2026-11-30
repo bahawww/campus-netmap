@@ -1,4 +1,4 @@
-import { AlertTriangle } from 'lucide-react'
+import { AlertTriangle } from '../../icons'
 import { cx } from './cx'
 import { Button } from './Button'
 

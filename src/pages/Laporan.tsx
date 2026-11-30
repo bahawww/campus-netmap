@@ -1,6 +1,6 @@
 // Laporan SLA dan uptime per gedung (diperluas per perangkat) dari /api/sla + Pusat ekspor terpadu (CSV, cetak, Excel, PDF denah, Label QR).
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
-import { AlertTriangle, ChevronRight, Download, FileSpreadsheet, FileText, Printer, QrCode } from 'lucide-react'
+import { AlertTriangle, ChevronRight, Download, FileSpreadsheet, FileText, Printer, QrCode } from '../icons'
 import { useDataStore } from '../dataStore'
 import { authed, useLive } from '../live'
 import { devicePath, onLinkClick, useQueryState } from '../router'

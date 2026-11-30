@@ -1,5 +1,5 @@
 import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronDown, ChevronRight, Maximize2 } from 'lucide-react'
+import { ChevronDown, ChevronRight, Maximize2 } from '../icons'
 import { useShallow } from 'zustand/react/shallow'
 import { Background, BaseEdge, EdgeLabelRenderer, Handle, MiniMap, Position, ReactFlow, ReactFlowProvider, useNodesInitialized, useReactFlow, type Edge, type EdgeProps, type Node, type NodeProps } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'

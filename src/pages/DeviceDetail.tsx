@@ -2,7 +2,7 @@
 // lokasi di digital twin (tanpa membocorkan seleksi global ke /digital-twin), info perangkat, port SNMP, dan rekomendasi.
 import { useCallback, useEffect, useState } from 'react'
 import { MapProvider } from 'react-map-gl/maplibre'
-import { Check, ChevronRight, Copy, Map as MapIcon } from 'lucide-react'
+import { Check, ChevronRight, Copy, Map as MapIcon } from '../icons'
 import { alarmAction, isOpen, useAlarms } from '../alarms'
 import { canEdit, useMe } from '../collab'
 import DeviceIcon from '../components/DeviceIcon'

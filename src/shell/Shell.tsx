@@ -16,7 +16,7 @@ import {
   TriangleAlert,
   Users,
   X,
-} from 'lucide-react'
+} from '../icons'
 import CommandPalette from '../components/CommandPalette'
 import ThemeToggle from '../components/ThemeToggle'
 import { isOpen, refreshAlarms, useAlarms } from '../alarms'

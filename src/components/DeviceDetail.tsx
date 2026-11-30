@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, ArrowUpRight, Check, Copy, PencilRuler, QrCode, Route, ZapOff } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, Check, Copy, PencilRuler, QrCode, Route, ZapOff } from '../icons'
 import type { Data } from '../dataStore'
 import { buildGraph, impactOf, useAnalysis } from '../analysis'
 import { canEdit, useMe } from '../collab'

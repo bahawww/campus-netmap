@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AlertTriangle } from 'lucide-react'
+import { AlertTriangle } from '../icons'
 import { useDataStore } from '../dataStore'
 import { useEditorStable, wallSnap } from '../editorStore'
 import type { DeviceType, LinkKind } from '../types'

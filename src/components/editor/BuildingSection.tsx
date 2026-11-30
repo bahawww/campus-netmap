@@ -1,4 +1,4 @@
-import { Merge, SquareDashed, X } from 'lucide-react'
+import { Merge, SquareDashed, X } from '../../icons'
 import { sizeM, type Pt } from '../../geo'
 import { check, chk, cx, err, h2, hint, input, list as listCls, row, section, select as selectCls, sub, summary, tools } from '../../ui'
 import { Button, IconButton } from '../ui/Button'

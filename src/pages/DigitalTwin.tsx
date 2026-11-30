@@ -1,5 +1,5 @@
 import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronDown, ChevronUp, Eye, FlaskConical, History, MoreHorizontal, PanelLeftOpen, PencilRuler } from 'lucide-react'
+import { ChevronDown, ChevronUp, Eye, FlaskConical, History, MoreHorizontal, PanelLeftOpen, PencilRuler } from '../icons'
 import { useShallow } from 'zustand/react/shallow'
 import { buildGraph, impactOf, useAnalysis } from '../analysis'
 import { countStatus, useLiveDevices, useReplay } from '../live'

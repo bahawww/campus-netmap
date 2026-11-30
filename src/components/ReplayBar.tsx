@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Pause, Play } from 'lucide-react'
+import { Pause, Play } from '../icons'
 import { authed, useReplay, type LiveState } from '../live'
 import { Segmented } from '../formwork/ui'
 import { Button, IconButton } from './ui/Button'

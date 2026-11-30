@@ -1,4 +1,4 @@
-import { Monitor, Moon, Sun } from 'lucide-react'
+import { Monitor, Moon, Sun } from '../icons'
 import { useTheme, type ThemeMode } from '../theme'
 
 const ICON = { system: Monitor, light: Sun, dark: Moon } as const

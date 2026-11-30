@@ -1,4 +1,4 @@
-import { Trophy } from 'lucide-react'
+import { Trophy } from '../icons'
 import { logArr, useLog, useMe } from '../collab'
 import { cx, hint, section, summary } from '../ui'
 

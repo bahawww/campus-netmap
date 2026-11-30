@@ -1,4 +1,4 @@
-import { Crosshair, Keyboard } from 'lucide-react'
+import { Crosshair, Keyboard } from '../icons'
 import { useSync } from '../collab'
 import { useEditor, usePointer } from '../editorStore'
 import { useDataStore } from '../dataStore'

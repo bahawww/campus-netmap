@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AlertTriangle } from 'lucide-react'
+import { AlertTriangle } from '../icons'
 import { useDataStore } from '../dataStore'
 import type { DeviceProps, Link } from '../types'
 import { portConflict } from '../links'

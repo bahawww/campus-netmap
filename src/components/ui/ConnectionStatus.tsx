@@ -1,4 +1,4 @@
-import { Loader2, WifiOff } from 'lucide-react'
+import { Loader2, WifiOff } from '../../icons'
 import { useSync } from '../../collab'
 import { useLive } from '../../live'
 import { cx } from './cx'
