@@ -54,7 +54,7 @@ beforeAll(async () => {
 }, 30_000)
 afterAll(async () => { if (proc.exitCode === null) await stop(); rmSync(dir, { recursive: true, force: true }) })
 
-describe('server mandiri', () => {
+describe('server mandiri', { timeout: 20_000 }, () => { // scrypt login + server nyata: >5 dtk saat suite paralel
   it('auth: tanpa sesi ditolak, /api/me sesuai peran', async () => {
     expect((await fetch(`${BASE}/api/status`)).status).toBe(401)
     expect(await (await fetch(`${BASE}/api/me`, { headers: cookieOf(viewer) })).json()).toMatchObject({ username: 'vi', role: 'viewer' })
