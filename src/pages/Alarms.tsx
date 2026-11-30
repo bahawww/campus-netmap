@@ -18,6 +18,7 @@ import {
   EmptyState,
   ErrorState,
   Field,
+  InlineConfirm,
   Input,
   SearchInput,
   Segmented,
@@ -33,7 +34,6 @@ import {
   TableTh,
   Tabs,
   buttonCls,
-  confirmDialog,
   toast,
   type DataColumn,
   type DeviceStatusTone,
@@ -636,13 +636,6 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
 
   const remove = async (w: MaintWindow) => {
     if (busyRef.current.has(w.id)) return
-    const ok = await confirmDialog({
-      title: `Hapus window "${w.title}"?`,
-      body: 'Alarm perangkat yang tercakup tidak lagi diredam dan notifikasi Telegram aktif kembali.',
-      danger: true,
-      confirmText: 'Hapus',
-    })
-    if (!ok || busyRef.current.has(w.id)) return
     busyRef.current.add(w.id)
     setBusy(new Set(busyRef.current))
     try {
@@ -703,14 +696,18 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
             header: <span className="sr-only">Aksi</span>,
             align: 'right' as const,
             cell: (w: MaintWindow) => (
-              <Button
+              <InlineConfirm
                 size="sm"
                 variant="danger"
                 loading={busy.has(w.id)}
-                onClick={() => void remove(w)}
-              >
-                Hapus
-              </Button>
+                label="Hapus"
+                question={`Hapus window "${w.title}"?`}
+                body="Alarm perangkat yang tercakup tidak lagi diredam dan notifikasi Telegram aktif kembali."
+                confirmText="Hapus"
+                danger
+                className="ml-auto max-w-xs"
+                onConfirm={() => void remove(w)}
+              />
             ),
           },
         ]
@@ -760,14 +757,17 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
               </div>
               {edit && (
                 <div className="pt-1">
-                  <Button
+                  <InlineConfirm
                     variant="danger"
                     loading={busy.has(w.id)}
-                    className="min-h-11 w-full"
-                    onClick={() => void remove(w)}
-                  >
-                    Hapus window
-                  </Button>
+                    triggerClassName="min-h-11 w-full"
+                    label="Hapus window"
+                    question={`Hapus window "${w.title}"?`}
+                    body="Alarm perangkat yang tercakup tidak lagi diredam dan notifikasi Telegram aktif kembali."
+                    confirmText="Hapus"
+                    danger
+                    onConfirm={() => void remove(w)}
+                  />
                 </div>
               )}
             </div>

@@ -108,7 +108,7 @@ export function safeReturnTo(raw: string | null | undefined): string {
   }
 }
 
-// ---- HTML kecil untuk halaman server (login, akun, admin)
+// ---- HTML kecil untuk halaman server (login)
 export const esc = (s: unknown) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 const ICONS = ['/favicon.svg', '/favicon.ico', '/apple-touch-icon.png', '/fonts/plus-jakarta-sans.woff2'] // aset publik: boleh diambil sebelum login
 const page = (title: string, body: string) => {
@@ -219,47 +219,23 @@ export const loginPage = (err: string, returnTo = '/') => {
 const html = (res: ServerResponse, code: number, body: string) => { res.writeHead(code, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY' }); res.end(body) }
 const fail500 = (res: ServerResponse, e: unknown) => { console.error('netmap: auth', e); if (!res.headersSent) { res.writeHead(500, { 'content-type': 'text/plain' }) } res.end('Kesalahan server') }
 const redirect = (res: ServerResponse, to: string, cookie?: string) => { res.writeHead(303, { location: to, ...(cookie ? { 'set-cookie': cookie } : {}) }); res.end() }
-const form = (req: IncomingMessage) => new Promise<URLSearchParams>((done) => {
+const body = (req: IncomingMessage) => new Promise<string>((done) => {
   let b = ''
   req.on('data', (c) => { b += c; if (b.length > 4000) req.destroy() })
-  req.on('end', () => done(new URLSearchParams(b)))
-  req.on('close', () => done(new URLSearchParams())) // dibuang di tengah jalan (terlalu besar): tetap selesai, tidak menggantung
+  req.on('end', () => done(b))
+  req.on('close', () => done('')) // dibuang di tengah jalan (terlalu besar): tetap selesai, tidak menggantung
 })
-
-// Halaman akun (semua pengguna): ganti kata sandi sendiri
-export function accountPage(u: User, msg = '', ok = false) {
-  return page('Akun', `<main class="srv-narrow"><div class="nav-top"><a class="back" href="/">← Peta</a></div>
-<div class="top"><h1>Akun</h1></div>
-<section class="card"><div class="who profile-head"><span class="av av-lg" aria-hidden="true">${esc(u.username.slice(0, 1))}</span><div><p class="profile-name">${esc(u.name)} <span class="chip${u.role === 'admin' ? ' admin' : ''}">${esc(u.role)}</span></p><p class="muted"><span class="w">${esc(u.username)}</span></p></div></div>
-${msg ? `<p class="banner ${ok ? 'ok' : 'err'}" role="${ok ? 'status' : 'alert'}">${esc(msg)}</p>` : ''}<h2>Ganti kata sandi</h2>
-<form method="post" action="/account" class="row" toolname="change_password" tooldescription="Change the current user's password."><input name="old" type="password" aria-label="Kata sandi sekarang" placeholder="Kata sandi sekarang" autocomplete="current-password" required><input name="pass" type="password" aria-label="Kata sandi baru (minimal 8 karakter)" placeholder="Kata sandi baru (min. 8)" autocomplete="new-password" required><button>Ganti kata sandi</button></form>
-<p class="muted note">Setelah diganti, semua sesi akun ini keluar.</p></section></main>`)
-}
-
-// Halaman admin: daftar pengguna, tambah, ubah peran, reset sandi, nonaktifkan, hapus
-export function adminPage(me: User, msg = '', ok = false) {
-  const opts = (r: string) => ROLES.map((x) => `<option${x === r ? ' selected' : ''}>${x}</option>`).join('')
-  const list = users.list()
-  const rows = list.map((u) => {
-    const self = u.id === me.id
-    const hid = (op: string) => `<input type="hidden" name="op" value="${op}"><input type="hidden" name="id" value="${u.id}">`
-    return `<tr><td><div class="who"><span class="av" aria-hidden="true">${esc(u.username.slice(0, 1))}</span><div><span class="w">${esc(u.username)}</span>${self ? ' <span class="chip">Anda</span>' : ''}<br><span class="muted">${esc(u.name)}</span></div></div></td>
-<td><form method="post" action="/admin" class="role-form" toolname="admin_set_user_role" tooldescription="Change a user's role (viewer, editor, admin).">${hid('role')}<select name="role" aria-label="Peran ${esc(u.username)}">${opts(u.role)}</select><button>Simpan</button></form></td>
-<td><span class="chip ${u.disabled ? 'off' : 'on'}">${u.disabled ? 'Nonaktif' : 'Aktif'}</span></td>
-<td class="act-col"><details class="more"><summary>Kelola</summary><div class="pop">
-<form method="post" action="/admin" toolname="admin_reset_user_password" tooldescription="Reset a user's password.">${hid('pass')}<input name="pass" type="password" placeholder="Sandi baru (min. 8)" autocomplete="new-password" aria-label="Sandi baru ${esc(u.username)}" required><button>Reset</button></form>
-<form method="post" action="/admin" toolname="admin_toggle_user_status" tooldescription="Enable or disable a user account.">${hid(u.disabled ? 'enable' : 'disable')}<button${self ? ' disabled' : ''} style="flex:1">${u.disabled ? 'Aktifkan akun' : 'Nonaktifkan akun'}</button></form>
-<form method="post" action="/admin" toolname="admin_delete_user" tooldescription="Permanently delete a user account." onsubmit="return confirm('Hapus pengguna ${esc(u.username)}? Tidak bisa dibatalkan.')">${hid('delete')}<button class="danger"${self ? ' disabled' : ''} style="flex:1">Hapus pengguna</button></form>
-</div></details></td></tr>`
-  }).join('')
-  return page('Pengguna', `<main><div class="nav-top"><a class="back" href="/">← Kembali ke peta</a></div>
-<div class="top"><h1>Pengguna</h1><span class="chip">${list.length} akun</span></div>
-${msg ? `<p class="banner ${ok ? 'ok' : 'err'}" role="status">${esc(msg)}</p>` : ''}
-<form method="post" action="/admin" class="card" toolname="admin_add_user" tooldescription="Create a new user account with username, display name, role, and password."><h2>Tambah pengguna</h2><input type="hidden" name="op" value="add"><div class="add">
-<label>Username<input name="username" autocomplete="off" required></label><label>Nama tampil<input name="name" required></label><label>Peran<select name="role">${opts('editor')}</select></label><label>Sandi (min. 8)<input name="pass" type="password" autocomplete="new-password" required></label><button>Tambah</button></div>
-<p class="muted note">viewer: lihat dan laporan. editor: ubah peta, simpan versi. admin: ditambah kelola pengguna dan kembalikan versi.</p></form>
-<div class="card flush"><table><thead><tr><th scope="col">Pengguna</th><th scope="col">Peran</th><th scope="col">Status</th><th scope="col" class="act-col">Aksi</th></tr></thead><tbody>${rows}</tbody></table></div></main>`)
-}
+const form = (req: IncomingMessage) => body(req).then((b) => new URLSearchParams(b))
+// Body JSON objek datar → URLSearchParams, supaya adminAction tetap satu jalur validasi untuk form maupun JSON; selain objek = null
+const jsonFields = (req: IncomingMessage) => body(req).then((b) => {
+  let o: unknown
+  try { o = JSON.parse(b) } catch { return null }
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return null
+  const f = new URLSearchParams()
+  for (const [k, v] of Object.entries(o)) if (typeof v === 'string' || typeof v === 'number') f.set(k, String(v))
+  return f
+})
+const json = (res: ServerResponse, code: number, data: unknown, cookie?: string) => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store', ...(cookie ? { 'set-cookie': cookie } : {}) }); res.end(JSON.stringify(data)) }
 
 function adminAction(f: URLSearchParams, me: User): [string, boolean] {
   const id = Number(f.get('id')), op = f.get('op')
@@ -355,22 +331,30 @@ export function auth(env: { NETMAP_USER?: string; NETMAP_PASS?: string }): Serve
           return redirect(res, rt)
         }
         if (path === '/api/me') { res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }); return void res.end(JSON.stringify(user)) }
-        if (path === '/account') {
-          if (req.method !== 'POST') return html(res, 200, accountPage(user))
-          return void form(req).then(async (f) => {
-            const full = users.byName(user.username)!
-            if (!(await checkPass(f.get('old') ?? '', full.hash))) return html(res, 400, accountPage(user, 'Kata sandi sekarang salah'))
-            const pass = f.get('pass') ?? ''
-            if (pass.length < 8) return html(res, 400, accountPage(user, 'Kata sandi minimal 8 karakter'))
-            users.setPass(user.id, pass)
-            audit(user, 'sandi.ganti')
-            redirect(res, '/login', `${COOKIE}=; Path=/; Max-Age=0`)
+        // Kelola pengguna & akun sendiri kini di SPA (Akses → Pengguna, panel akun di sidebar); tautan lama diarahkan ke sana
+        if (path === '/admin' || path === '/account') { res.writeHead(302, { location: path === '/admin' ? '/akses?tab=pengguna' : '/' }); return void res.end() }
+        if (path === '/api/users') {
+          if (!can(user, 'admin')) return json(res, 403, { ok: false, message: 'Hanya admin' })
+          if (req.method === 'GET') return json(res, 200, users.list())
+          if (req.method !== 'POST') return json(res, 405, { ok: false, message: 'Metode tidak didukung' })
+          return void jsonFields(req).then((f) => {
+            if (!f) return json(res, 400, { ok: false, message: 'Body JSON tidak valid' })
+            const [message, ok] = adminAction(f, user)
+            json(res, ok ? 200 : 400, { ok, message })
           }).catch((e) => fail500(res, e))
         }
-        if (path === '/admin') {
-          if (!can(user, 'admin')) return html(res, 403, page('Ditolak', '<main><p>Hanya admin. <a href="/">Kembali</a></p></main>'))
-          if (req.method !== 'POST') return html(res, 200, adminPage(user))
-          return void form(req).then((f) => { const [msg, ok] = adminAction(f, user); html(res, ok ? 200 : 400, adminPage(user, msg, ok)) }).catch((e) => fail500(res, e))
+        if (path === '/api/account/password') {
+          if (req.method !== 'POST') return json(res, 405, { ok: false, message: 'Metode tidak didukung' })
+          return void jsonFields(req).then(async (f) => {
+            if (!f) return json(res, 400, { ok: false, message: 'Body JSON tidak valid' })
+            const full = users.byName(user.username)!
+            if (!(await checkPass(f.get('old') ?? '', full.hash))) return json(res, 400, { ok: false, message: 'Kata sandi sekarang salah' })
+            const pass = f.get('pass') ?? ''
+            if (pass.length < 8) return json(res, 400, { ok: false, message: 'Kata sandi minimal 8 karakter' })
+            users.setPass(user.id, pass)
+            audit(user, 'sandi.ganti')
+            json(res, 200, { ok: true, message: 'Kata sandi diganti. Silakan masuk lagi.' }, `${COOKIE}=; Path=/; Max-Age=0`)
+          }).catch((e) => fail500(res, e))
         }
         return next()
       }

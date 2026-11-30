@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Check, Move, Upload } from 'lucide-react'
 import { useDataStore } from '../dataStore'
 import { Button } from './ui/Button'
-import { confirmDialog } from './ui/ConfirmDialog'
+import { InlineConfirm } from './ui/InlineConfirm'
 import { NumField } from './inspectors'
 import { fitPlan, uploadPlan, usePlan } from '../plan'
 import type { Pt } from '../geo'
@@ -84,7 +84,16 @@ export default function PlanPanel({ building, level }: { building: Building; lev
         </div>
         <div className={tools}>
           {fileBtn('Ganti gambar…')}
-          <Button variant="danger" size="md" onClick={async () => { if (await confirmDialog({ title: `Hapus denah latar ${floor?.name ?? ''}?`, body: 'Ruangan yang sudah digambar tidak terhapus.', danger: true, confirmText: 'Hapus' })) updateFloor(building.id, level, { plan: undefined }) }}>Hapus denah</Button>
+          <InlineConfirm
+            variant="danger"
+            size="md"
+            label="Hapus denah"
+            question={`Hapus denah latar ${floor?.name ?? ''}?`}
+            body="Ruangan yang sudah digambar tidak terhapus."
+            confirmText="Hapus"
+            danger
+            onConfirm={() => updateFloor(building.id, level, { plan: undefined })}
+          />
         </div>
       </>}
       <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = '' }} />

@@ -41,7 +41,7 @@ describe('pagar kebersihan Fase 6b (Alarm, Anomali, Pemantauan, AreaChart)', () 
     }
   })
 
-  it('Alarms.tsx memakai Tabs/TabPanel, Field/Input/Select, confirmDialog, dan tombol ponsel min-h-11', () => {
+  it('Alarms.tsx memakai Tabs/TabPanel, Field/Input/Select, InlineConfirm, dan tombol ponsel min-h-11', () => {
     const src = read('src/pages/Alarms.tsx')
     expect(src).toContain('<Tabs')
     expect(src).toContain('<TabPanel')
@@ -49,7 +49,8 @@ describe('pagar kebersihan Fase 6b (Alarm, Anomali, Pemantauan, AreaChart)', () 
     expect(src).toContain('<Field ')
     expect(src).toContain('<Input')
     expect(src).toContain('<Select')
-    expect(src).toContain('confirmDialog(')
+    expect(src).toContain('<InlineConfirm')
+    expect(src).not.toContain('confirmDialog(')
     expect(src).not.toMatch(/\bwindow\.confirm\s*\(|\bconfirm\s*\(/)
     expect(src).toContain('min-h-11')
     expect(src).toContain('<StatusBadge')

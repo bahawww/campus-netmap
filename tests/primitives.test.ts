@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { Card, KpiTile } from '../src/formwork/ui'
 import { durations } from '../src/formwork/motionTokens'
 import { buttonCls, iconButtonCls } from '../src/components/ui/buttonStyles'
+import { InlineConfirm } from '../src/components/ui/InlineConfirm'
 import { cx } from '../src/components/ui/cx'
 import { fieldCls } from '../src/components/ui/fieldStyles'
 import * as formworkStyles from '../src/formwork/styles'
@@ -147,7 +148,7 @@ describe('pagar kebersihan primitif (anti-slop & satu sumber token)', () => {
       'Segmented', 'Tabs', 'TabPanel',
       'Badge', 'StatusBadge',
       'Field', 'Input', 'SearchInput', 'Select', 'Checkbox', 'fieldCls',
-      'Dialog', 'Drawer', 'ConfirmHost', 'confirmDialog',
+      'Dialog', 'Drawer', 'InlineConfirm',
       'EmptyState', 'ErrorState',
       'Toaster', 'toast', 'Skeleton', 'ConnectionStatus',
       'Table', 'TableHead', 'TableBody', 'TableRow', 'TableTh', 'TableTd', 'DataTable',
@@ -229,5 +230,46 @@ describe('primitif showcase Opsi 0: KpiTile, Card, Toast, motion', () => {
     expect(empty).toContain('[&_svg]:[stroke-width:1.5]')
     const skel = readFileSync(new URL('../src/components/ui/Skeleton.tsx', import.meta.url), 'utf8')
     expect(skel).toContain('bg-(--color-surface-2)')
+  })
+
+  it('InlineConfirm merender tombol pil saat diam dan konfirmasi inline dengan aria-live="polite" saat terbuka', () => {
+    const idle = html(createElement(InlineConfirm, {
+      label: 'Hapus denah',
+      question: 'Hapus denah latar?',
+      body: 'Ruangan tetap aman.',
+      confirmText: 'Hapus',
+      danger: true,
+      onConfirm: () => {},
+    }))
+    expect(idle).toContain('rounded-full')
+    expect(idle).toContain('>Hapus denah<')
+    expect(idle).not.toContain('Hapus denah latar?')
+
+    const openDanger = html(createElement(InlineConfirm, {
+      open: true,
+      question: 'Hapus denah latar?',
+      body: 'Ruangan tetap aman.',
+      confirmText: 'Hapus',
+      danger: true,
+      onConfirm: () => {},
+    }))
+    expect(openDanger).toContain('aria-live="polite"')
+    expect(openDanger).toContain('Hapus denah latar?')
+    expect(openDanger).toContain('Ruangan tetap aman.')
+    expect(openDanger).toContain('bg-(--color-surface-error)')
+    expect(openDanger).toContain('bg-(--color-error-fill)')
+    expect(openDanger).toContain('>Hapus<')
+    expect(openDanger).toContain('>Batal<')
+
+    const openNormal = html(createElement(InlineConfirm, {
+      open: true,
+      question: 'Terapkan perubahan?',
+      confirmText: 'Terapkan',
+      onConfirm: () => {},
+    }))
+    expect(openNormal).toContain('bg-(--color-surface)')
+    expect(openNormal).toContain('bg-(--color-accent-fill)')
+    expect(openNormal).toContain('>Terapkan<')
+    expect(openNormal).toContain('>Batal<')
   })
 })
