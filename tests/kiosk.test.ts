@@ -90,7 +90,7 @@ describe('kontrak keterbacaan Kiosk TV/proyektor (Opsi 0)', () => {
     expect(code).toContain('border-2')
     expect(code).toContain('border-b-2')
     expect(code).toContain('divide-y-2')
-    expect(code).toContain('strokeWidth={2.5}')
+    expect(code).toContain("from '@solar-icons/react/bold/") // ikon tebal untuk dibaca dari jauh
     expect(code).toContain('bg-(--color-surface-success)')
     expect(code).toContain('bg-(--color-surface-warning)')
     expect(code).toContain('bg-(--color-surface-error)')

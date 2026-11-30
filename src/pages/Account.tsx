@@ -1,6 +1,6 @@
 // Akun saya: profil, izin peran, ganti kata sandi (WebMCP change_password), dan keluar. Satu-satunya tempat tombol Keluar.
 import { useState, type FormEvent } from 'react'
-import { Check, LogOut, Minus } from 'lucide-react'
+import { Check, LogOut, Minus } from '../icons'
 import { useMe } from '../collab'
 import { authed } from '../live'
 import Shell from '../shell/Shell'

@@ -1,6 +1,6 @@
 // Alarm, Riwayat, Maintenance & Anomali: root-cause tree, triase cepat desktop/mobile, dan validasi form maintenance.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronRight, MapPin, MessageSquare, Wrench } from 'lucide-react'
+import { ChevronRight, MapPin, MessageSquare, Wrench } from '../icons'
 import { alarmAction, fetchAlarms, isOpen, maintAction, refreshAlarms, useAlarms, type Alarm, type MaintWindow } from '../alarms'
 import { useDataStore } from '../dataStore'
 import { buildGraph, impactOf, useAnalysis } from '../analysis'

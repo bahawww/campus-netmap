@@ -16,7 +16,7 @@ import {
   UserPlus,
   Users,
   Wrench,
-} from 'lucide-react'
+} from '../icons'
 import { useMe } from '../collab'
 import { authed } from '../live'
 import { csvCell } from '../report'

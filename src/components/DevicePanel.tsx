@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { Activity, Building2, PanelLeftClose, PencilRuler, Search, SlidersHorizontal, X } from 'lucide-react'
+import { Activity, Building2, PanelLeftClose, PencilRuler, Search, SlidersHorizontal, X } from '../icons'
 import type { Data } from '../dataStore'
 import { canEdit, useMe } from '../collab'
 import { countStatus, effStatus, useLive, useLiveDevices } from '../live'

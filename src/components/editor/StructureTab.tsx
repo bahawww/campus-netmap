@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp, Merge, X } from 'lucide-react'
+import { ChevronDown, ChevronUp, Merge, X } from '../../icons'
 import PlanPanel from '../PlanPanel'
 import { FLOOR_H } from '../../links'
 import { check, chk, cx, h2, hint, input, list as listCls, row, select as selectCls, tools } from '../../ui'
