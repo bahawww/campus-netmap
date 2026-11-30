@@ -26,6 +26,4 @@ dist-ssr
 
 # output graphify (graph lokal)
 graphify-out
-
-# Log/snapshot alat Playwright MCP (bisa memuat data sesi)
 .playwright-mcp/

@@ -18,22 +18,6 @@ const MIGRATIONS = [
    CREATE TABLE status_events (seq INTEGER PRIMARY KEY AUTOINCREMENT, t INTEGER NOT NULL, id TEXT NOT NULL, name TEXT NOT NULL, status TEXT NOT NULL);
    CREATE TABLE rtt_hourly (id TEXT NOT NULL, hour INTEGER NOT NULL, n INTEGER NOT NULL, up INTEGER NOT NULL, rtt_n INTEGER NOT NULL, rtt_sum REAL NOT NULL,
      rtt_min REAL, rtt_max REAL, PRIMARY KEY (id, hour));`,
-  `CREATE TABLE alarms (id INTEGER PRIMARY KEY, device TEXT NOT NULL, name TEXT NOT NULL, kind TEXT NOT NULL, opened INTEGER NOT NULL,
-     state TEXT NOT NULL CHECK (state IN ('open','ack','resolved')), ack_by TEXT, ack_at INTEGER, resolved_at INTEGER, note TEXT);
-   CREATE INDEX alarms_state ON alarms (state);
-   CREATE INDEX alarms_device_state ON alarms (device, state);`,
-  `CREATE TABLE maintenance (id INTEGER PRIMARY KEY, title TEXT NOT NULL, start INTEGER NOT NULL, "end" INTEGER NOT NULL,
-     scope TEXT NOT NULL CHECK (scope IN ('device','building','all')), target TEXT, created_by TEXT, created INTEGER NOT NULL);
-   CREATE INDEX maintenance_end ON maintenance ("end");
-   ALTER TABLE alarms ADD COLUMN suppressed INTEGER NOT NULL DEFAULT 0;`,
-  // parent: id alarm akar (korelasi root cause, server/alarms.ts correlate); NULL = akar atau alarm sendiri
-  `ALTER TABLE alarms ADD COLUMN parent INTEGER;`,
-  // Eskalasi alarm open yang belum di-ack (server/alarms.ts escalate): jumlah kirim ulang dan waktu terakhir
-  `ALTER TABLE alarms ADD COLUMN escalations INTEGER NOT NULL DEFAULT 0;
-   ALTER TABLE alarms ADD COLUMN last_escalated INTEGER;`,
-  // Log audit (server/audit.ts): user = username pelaku, NULL bila tidak dikenal; dipangkas 180 hari di housekeeping monitor
-  `CREATE TABLE audit (seq INTEGER PRIMARY KEY AUTOINCREMENT, t INTEGER NOT NULL, user TEXT, action TEXT NOT NULL, target TEXT, detail TEXT);
-   CREATE INDEX audit_t ON audit (t);`,
 ]
 
 // Satu koneksi per proses, juga saat Vite me-restart server (modul config dimuat ulang, globalThis tetap)

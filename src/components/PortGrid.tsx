@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { AlertTriangle } from '../icons'
 import { useDataStore } from '../dataStore'
 import type { DeviceProps, Link } from '../types'
 import { portConflict } from '../links'
@@ -27,50 +26,25 @@ export default function PortGrid({ dev, links, names, editable }: { dev: DeviceP
   const setInfo = (patch: { vlan?: string; note?: string }) => updateDevice(dev.id, { portInfo: { ...dev.portInfo, [String(sel)]: { ...info, ...patch } } })
 
   return (
-    <div className="my-2 text-caption">
-      <div className="flex flex-wrap items-center gap-1">
-        <strong className="font-title text-(--color-fg)">Port</strong>
-        <small className="text-(--color-muted) tabular-nums">
-          {used}/{total || '?'} terpakai{loose.length ? ` · ${loose.length} kabel tanpa nomor port` : ''}
-        </small>
-        {over && (
-          <small className="inline-flex items-center gap-1 text-(--color-error)">
-            <AlertTriangle aria-hidden="true" className="size-3.5 shrink-0" />
-            melebihi jumlah port
-          </small>
-        )}
-      </div>
+    <div className="my-2 text-xs">
+      <div><b className="font-semibold">Port</b> <small className="text-slate-500">{used}/{total || '?'} terpakai{loose.length ? ` · ${loose.length} kabel tanpa nomor port` : ''}{over ? ' · ⚠ melebihi jumlah port' : ''}</small></div>
       <div className="mt-1 grid grid-cols-[repeat(auto-fill,minmax(28px,1fr))] gap-1">
         {Array.from({ length: total }, (_, i) => i + 1).map((n) => {
           const ls = byPort.get(n) ?? []
-          const cls = clash(ls)
-            ? 'border-(--color-error) bg-(--color-surface-error) text-(--color-error)'
-            : ls.length
-              ? 'border-(--color-success)/50 bg-(--color-surface-success) text-(--color-success)'
-              : 'border-(--color-border) bg-(--color-surface) text-(--color-muted)'
+          const cls = clash(ls) ? 'border-red-500 bg-red-200 text-red-900' : ls.length ? 'border-emerald-500 bg-emerald-100 text-emerald-900' : 'border-slate-300 bg-slate-50 text-slate-600'
           const v = dev.portInfo?.[String(n)]?.vlan
           return (
-            <button
-              key={n}
-              type="button"
-              aria-pressed={sel === n}
-              className={cx(
-                'relative min-h-7 cursor-pointer rounded-chip border py-1 text-micro font-title transition-colors duration-(--motion-dur-fast) hover:brightness-95 focus-visible:outline-2 focus-visible:outline-(--color-accent) pointer-coarse:min-h-11',
-                cls,
-                sel === n && 'outline-2 outline-(--color-accent)',
-              )}
-              onClick={() => setSel(sel === n ? null : n)}
-              title={ls.length ? ls.map((l) => `→ ${names[side(l).peer] ?? side(l).peer} (${(l.a === dev.id ? l.portB : l.portA) || '?'})`).join('\n') : 'kosong'}
-            >
-              {n}{v ? <i className="block text-micro leading-none text-(--color-muted) not-italic">{v}</i> : null}
+            <button key={n} className={cx('relative cursor-pointer rounded-md border py-1 text-[11px] font-medium transition-colors hover:brightness-95', cls, sel === n && 'outline-2 outline-primary-600')} onClick={() => setSel(sel === n ? null : n)}
+              title={ls.length ? ls.map((l) => `→ ${names[side(l).peer] ?? side(l).peer} (${(l.a === dev.id ? l.portB : l.portA) || '?'})`).join('\n') : 'kosong'}>
+              {n}{v ? <i className="block text-[8px] not-italic text-slate-500">{v}</i> : null}
             </button>
           )
         })}
       </div>
       {sel !== null && (
-        <div className="mt-2 flex flex-col gap-1.5 rounded-ctl border border-(--color-border) bg-(--color-surface) p-2">
-          <div><strong className="font-title text-(--color-fg)">Port {sel}</strong> {cur.length === 0 && <small className="text-(--color-muted)">kosong</small>}</div>
-          {cur.map((l) => <div key={l.id}>→ {names[side(l).peer] ?? side(l).peer} <small className="text-(--color-muted)">port {(l.a === dev.id ? l.portB : l.portA) || '?'} · {l.kind}{cur.length > 1 ? ' · BENTROK' : ''}</small></div>)}
+        <div className="mt-2 flex flex-col gap-1.5 rounded-lg border border-slate-200 bg-slate-50 p-2">
+          <div><b className="font-semibold">Port {sel}</b> {cur.length === 0 && <small className="text-slate-500">kosong</small>}</div>
+          {cur.map((l) => <div key={l.id}>→ {names[side(l).peer] ?? side(l).peer} <small className="text-slate-500">port {(l.a === dev.id ? l.portB : l.portA) || '?'} · {l.kind}{cur.length > 1 ? ' · BENTROK' : ''}</small></div>)}
           {editable ? (
             <>
               <label className="flex items-center gap-1.5">VLAN <input className={inputSm} value={info?.vlan ?? ''} placeholder="mis. 10" onChange={(e) => setInfo({ vlan: e.target.value })} /></label>
@@ -82,7 +56,7 @@ export default function PortGrid({ dev, links, names, editable }: { dev: DeviceP
                 </select>
               )}
             </>
-          ) : (info?.vlan || info?.note) && <div><small className="text-(--color-muted)">{info.vlan ? `VLAN ${info.vlan}` : ''}{info.vlan && info.note ? ' · ' : ''}{info.note ?? ''}</small></div>}
+          ) : (info?.vlan || info?.note) && <div><small className="text-slate-500">{info.vlan ? `VLAN ${info.vlan}` : ''}{info.vlan && info.note ? ' · ' : ''}{info.note ?? ''}</small></div>}
         </div>
       )}
     </div>

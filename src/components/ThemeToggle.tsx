@@ -1,4 +1,4 @@
-import { Monitor, Moon, Sun } from '../icons'
+import { Monitor, Moon, Sun } from 'lucide-react'
 import { useTheme, type ThemeMode } from '../theme'
 
 const ICON = { system: Monitor, light: Sun, dark: Moon } as const
@@ -11,7 +11,7 @@ export default function ThemeToggle({ className, iconClass = 'size-4' }: { class
   const I = ICON[mode]
   return (
     <button type="button" className={className} onClick={cycle} title={`Tema: ${NAME[mode]} (klik untuk ganti)`} aria-label={`Tema: ${NAME[mode]}. Klik untuk ganti`}>
-      <I aria-hidden="true" className={iconClass} />
+      <I className={iconClass} />
     </button>
   )
 }

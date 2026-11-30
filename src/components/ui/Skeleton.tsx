@@ -1,31 +1,7 @@
-import { cx } from './cx'
+import { cx } from '../../ui'
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div aria-hidden="true" className={cx('animate-pulse rounded-ctl bg-(--color-surface-2) motion-reduce:animate-none', className)} />
-}
-
-export function SkeletonText({ lines = 3, className }: { lines?: number; className?: string }) {
-  return (
-    <div aria-hidden="true" className={cx('flex flex-col gap-2', className)}>
-      {Array.from({ length: lines }, (_, i) => (
-        <Skeleton key={i} className={cx('h-3.5', i === lines - 1 ? 'w-2/3' : 'w-full')} />
-      ))}
-    </div>
-  )
-}
-
-export function TableSkeleton({ rows = 5, cols = 4, label = 'Memuat tabel…' }: { rows?: number; cols?: number; label?: string }) {
-  return (
-    <div role="status" aria-label={label} className="flex flex-col gap-2">
-      <Skeleton className="h-8 w-full" />
-      {Array.from({ length: rows }, (_, r) => (
-        <div key={r} className="grid gap-2" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
-          {Array.from({ length: cols }, (_, c) => <Skeleton key={c} className="h-9" />)}
-        </div>
-      ))}
-      <span className="sr-only">{label}</span>
-    </div>
-  )
+  return <div aria-hidden="true" className={cx('animate-pulse rounded-lg bg-slate-200/80', className)} />
 }
 
 export function PanelSkeleton({ label = 'Memuat data…' }: { label?: string }) {
@@ -52,7 +28,7 @@ export function PanelSkeleton({ label = 'Memuat data…' }: { label?: string }) 
 
 export function DeviceHistorySkeleton() {
   return (
-    <div role="status" aria-label="Memuat riwayat perangkat" className="mt-4 space-y-2 border-t border-(--color-border) pt-3">
+    <div role="status" aria-label="Memuat riwayat perangkat" className="mt-4 space-y-2 border-t border-slate-200 pt-3">
       <div className="flex items-center justify-between">
         <Skeleton className="h-4 w-28" />
         <Skeleton className="h-4 w-16" />

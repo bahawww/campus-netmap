@@ -6,9 +6,6 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { ServerPlugin } from './host.ts'
 import { dataDir, db, meta, tx } from './db.ts'
 import { doc } from './doc.ts'
-import { pruneAudit } from './audit.ts'
-import { correlate, escalate, MAX_ESCALATIONS, onStatus } from './alarms.ts'
-import { releaseSuppressed, statusChange } from './maintenance.ts'
 import { fetchLnms, matchDevices, type LnmsAlert, type LnmsDevice, type LnmsPorts } from './librenms.ts'
 
 // Pemantau status perangkat. Tiga sumber (dipilih otomatis, yang pertama tersedia):
@@ -24,14 +21,14 @@ const INTERVAL = 15_000
 const PROBE_STALE = 3 * INTERVAL + 15_000
 const LNMS_INTERVAL = Math.max(1, Number(process.env.NETMAP_LIBRENMS_INTERVAL) || 60) * 1000 // detik; LibreNMS sendiri polling tiap 5 menit
 const LNMS_STALE = 3.5 * LNMS_INTERVAL
-const MAX_EVENTS = 500_000 // pengaman jumlah; retensi utama status_events berbasis umur (KEEP_HOURS) untuk putar ulang peta
+const MAX_EVENTS = 5000
 const KEEP_HOURS = 30 * 24
 const IP_OK = /^[0-9A-Za-z][0-9A-Za-z.:-]{0,100}$/ // bukan opsi (tidak diawali "-"), tanpa spasi/shell; execFile tanpa shell
 
 export interface LiveState { status: 'up' | 'down'; rtt?: number; since: number; last: number; fails: number }
 export interface StatusEvent { t: number; id: string; name: string; status: 'up' | 'down' }
 interface Result { id: string; ok: boolean; rtt?: number }
-type Dev = { id: string; name: string; ip: string; building?: string }
+type Dev = { id: string; name: string; ip: string }
 
 const ping = (ip: string) => new Promise<{ ok: boolean; rtt?: number }>((done) => {
   execFile('ping', ['-c', '1', '-W', '2', ip], { timeout: 5000 }, (err, out) => {
@@ -43,22 +40,17 @@ const ping = (ip: string) => new Promise<{ ok: boolean; rtt?: number }>((done) =
 const allDevs = (): (Dev & { librenms?: string })[] => [...doc.getMap('devices').values()].map((v) => (v as { properties: Dev & { librenms?: string } }).properties).filter((p) => p?.id)
 const targets = (): Dev[] => [...doc.getMap('devices').values()].map((v) => (v as { properties: Dev }).properties).filter((p) => p && IP_OK.test(p.ip ?? ''))
 
-// ---- Notifikasi Telegram (opsional): kejadian dikumpulkan 30 detik per chat lalu dikirim sebagai satu pesan
-// NETMAP_TELEGRAM_ESCALATE_CHAT (opsional): chat khusus eskalasi; kosong = chat biasa
+// ---- Notifikasi Telegram (opsional): kejadian dikumpulkan 30 detik lalu dikirim sebagai satu pesan
 const TG_TOKEN = process.env.NETMAP_TELEGRAM_TOKEN, TG_CHAT = process.env.NETMAP_TELEGRAM_CHAT
-const TG_ESCALATE = process.env.NETMAP_TELEGRAM_ESCALATE_CHAT || TG_CHAT
-const ESCALATE_MIN = process.env.NETMAP_ESCALATE_MIN ? Number(process.env.NETMAP_ESCALATE_MIN) : 15 // menit; kosong = 15, 0 = mati
-const outbox = new Map<string, string[]>()
-function notify(line: string, log: (s: string) => void, chat = TG_CHAT) {
-  if (!TG_TOKEN || !chat) return
-  const box = outbox.get(chat)
-  if (box) { box.push(line); return }
-  outbox.set(chat, [line])
-  setTimeout(() => {
-    const lines = outbox.get(chat)!
-    outbox.delete(chat)
+let outbox: string[] = [], outTimer: ReturnType<typeof setTimeout> | undefined
+function notify(line: string, log: (s: string) => void) {
+  if (!TG_TOKEN || !TG_CHAT) return
+  outbox.push(line)
+  outTimer ??= setTimeout(() => {
+    const lines = outbox
+    outbox = []; outTimer = undefined
     const text = (lines.length > 30 ? [...lines.slice(0, 30), `… dan ${lines.length - 30} lainnya`] : lines).join('\n')
-    fetch(`https://api.telegram.org/bot${TG_TOKEN}/sendMessage`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id: chat, text: `Campus Netmap\n${text}` }) })
+    fetch(`https://api.telegram.org/bot${TG_TOKEN}/sendMessage`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id: TG_CHAT, text: `Campus Netmap\n${text}` }) })
       .then((r) => { if (!r.ok) log(`netmap: Telegram ${r.status}`) }, (e) => log(`netmap: Telegram gagal: ${e}`))
   }, 30_000)
 }
@@ -122,37 +114,24 @@ export function monitor(): ServerPlugin {
         const devs = new Map((mode === 'librenms' ? allDevs() : targets()).map((d) => [d.id, d]))
         const inRes = new Set(results.map((r) => r.id))
         const now = Date.now(), hour = Math.floor(now / 3_600_000)
-        const fresh: Dev[] = [] // baru DOWN dan perlu notifikasi: dikirim setelah korelasi, satu baris per akar
         tx(() => {
-          // Tidak dipantau lagi (dihapus dari peta / tidak cocok di LibreNMS): alarmnya ikut ditutup, jangan menggantung selamanya
-          for (const k of [...state.keys()]) if (!devs.has(k) || (exclusive && !inRes.has(k))) { state.delete(k); db.prepare('DELETE FROM device_status WHERE id = ?').run(k); onStatus(k, '', 'up', now) }
+          for (const k of [...state.keys()]) if (!devs.has(k) || (exclusive && !inRes.has(k))) { state.delete(k); db.prepare('DELETE FROM device_status WHERE id = ?').run(k) }
           for (const r of results) {
             const d = devs.get(r.id)
             if (!d) continue
             const rtt = r.ok && typeof r.rtt === 'number' && Number.isFinite(r.rtt) ? r.rtt : undefined
             putRtt.run(r.id, hour, r.ok ? 1 : 0, rtt === undefined ? 0 : 1, rtt ?? 0, rtt ?? null, rtt ?? null)
             const cur = state.get(r.id)
-            if (!cur) { const s: LiveState = { status: r.ok ? 'up' : 'down', rtt, since: now, last: now, fails: r.ok ? 0 : 2 }; state.set(r.id, s); putState.run(r.id, JSON.stringify(s)); statusChange(r.id, d.building ?? '', d.name, s.status, now); continue }
+            if (!cur) { const s: LiveState = { status: r.ok ? 'up' : 'down', rtt, since: now, last: now, fails: r.ok ? 0 : 2 }; state.set(r.id, s); putState.run(r.id, JSON.stringify(s)); continue }
             cur.last = now
             if (r.ok) { cur.rtt = rtt; cur.fails = 0 } else cur.fails++
             const next = r.ok ? 'up' : immediate || cur.fails >= 2 ? 'down' : cur.status
             if (next !== cur.status) {
               cur.status = next; cur.since = now
               putEvent.run(now, r.id, d.name, next)
-              if (statusChange(r.id, d.building ?? '', d.name, next, now)) { if (next === 'down') fresh.push(d); else notify(`🟢 UP  ${d.name} (${d.ip})`, log) }
+              notify(`${next === 'up' ? '🟢 UP' : '🔴 DOWN'}  ${d.name} (${d.ip})`, log)
             }
             putState.run(r.id, JSON.stringify(cur))
-          }
-          // Window maintenance lewat/dihapus saat perangkat masih DOWN: alarmnya jadi biasa dan dinotifikasi sekali
-          for (const a of releaseSuppressed((id) => devs.get(id)?.building ?? '', now)) notify(`🔴 DOWN  ${a.name || a.device} (maintenance selesai)`, log)
-          // Root cause: perangkat yang terputus oleh akar tidak dinotifikasi sendiri, dihitung di baris akarnya
-          const { parent, topo } = correlate()
-          const bName = new Map(topo.buildings.map((b) => [b.id, b.name]))
-          for (const d of fresh) {
-            if (parent.has(d.id)) continue
-            const kids = [...parent].filter(([, root]) => root === d.id).map(([id]) => devs.get(id)?.building ?? '')
-            const where = [...new Set(kids.map((b) => bName.get(b) ?? b).filter(Boolean))].join(', ')
-            notify(`🔴 DOWN  ${d.name} (${d.ip})${kids.length ? ` (+${kids.length} perangkat terdampak${where ? ` di ${where}` : ''})` : ''}`, log)
           }
         })
       }
@@ -179,13 +158,7 @@ export function monitor(): ServerPlugin {
           lnms = { ...lnms, error: msg }
         }
       }
-      // Eskalasi alarm yang belum di-ack, ikut tick monitor (semua mode)
-      const escalateTick = () => {
-        const now = Date.now()
-        for (const a of escalate(ESCALATE_MIN, now)) notify(`⏫ Belum ditangani ${Math.round((now - a.opened) / 60_000)} mnt  ${a.name || a.device} (eskalasi ${a.escalations}/${MAX_ESCALATIONS})`, log, TG_ESCALATE)
-      }
       const tick = async () => {
-        try { escalateTick() } catch (e) { log(`netmap: eskalasi gagal: ${e}`) }
         if (mode !== 'server') {
           if (mode === 'librenms' && !running) { running = true; try { await pollLnms() } finally { running = false } }
           const stale = isStale()
@@ -206,9 +179,7 @@ export function monitor(): ServerPlugin {
       const housekeeping = () => {
         const cut = Math.floor(Date.now() / 3_600_000) - KEEP_HOURS
         db.prepare('DELETE FROM rtt_hourly WHERE hour < ?').run(cut)
-        db.prepare('DELETE FROM status_events WHERE t < ?').run(cut * 3_600_000)
         db.prepare('DELETE FROM status_events WHERE seq <= (SELECT MAX(seq) FROM status_events) - ?').run(MAX_EVENTS)
-        pruneAudit()
       }
       const timer = setInterval(() => tick().catch((e) => log(String(e))), mode === 'librenms' ? LNMS_INTERVAL : INTERVAL)
       const hk = setInterval(housekeeping, 3_600_000)
