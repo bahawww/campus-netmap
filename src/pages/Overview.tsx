@@ -892,7 +892,6 @@ function AttentionDevices({ className }: { className?: string }) {
           columns={columns}
           rows={shown}
           rowKey={(d) => d.id}
-          rowTone={(d) => (d.st === 'down' ? 'error' : 'warning')}
           mobileCard={(d) => (
             <div className="flex flex-col gap-2">
               <div className="flex items-start justify-between gap-2">

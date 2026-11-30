@@ -986,7 +986,6 @@ export default function Access() {
                     rows={filteredLog}
                     rowKey={(x) => String(x.seq)}
                     minWidth="min-w-[680px]"
-                    rowTone={(x) => (x.action === 'login.gagal' || x.action === 'backup.gagal' ? 'error' : undefined)}
                     empty={
                       <EmptyState
                         compact

@@ -484,10 +484,9 @@ export default function Laporan() {
                 <TableBody>
                   {sortedRows.map((b) => {
                     const on = open.has(b.id)
-                    const low = b.uptime !== null && b.uptime < rep.target
                     return (
                       <Fragment key={b.id}>
-                        <TableRow tone={low ? 'warning' : undefined} className="break-inside-avoid">
+                        <TableRow className="break-inside-avoid">
                           <TableTd as="th" scope="row" className="font-title">
                             <button
                               type="button"
@@ -511,7 +510,6 @@ export default function Laporan() {
                           b.devices?.map((d) => (
                             <TableRow
                               key={d.id}
-                              tone={d.uptime !== null && d.uptime < rep.target ? 'warning' : undefined}
                               className="break-inside-avoid"
                             >
                               <TableTd className="pl-7">

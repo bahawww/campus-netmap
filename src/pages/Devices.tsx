@@ -514,7 +514,6 @@ export default function Devices() {
               sortBy={sortBy}
               sortDir={sortDir as SortDir}
               onSort={onSort}
-              rowTone={(d) => (d.st === 'down' ? 'error' : d.score !== null && d.score >= 0.8 ? 'warning' : undefined)}
               empty={
                 <EmptyState
                   compact
