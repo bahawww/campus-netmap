@@ -15,6 +15,7 @@ const DeviceDetail = lazy(() => import('./pages/DeviceDetail'))
 const Devices = lazy(() => import('./pages/Devices'))
 const Anomalies = lazy(() => import('./pages/Anomalies'))
 const Access = lazy(() => import('./pages/Access'))
+const Account = lazy(() => import('./pages/Account'))
 const Monitoring = lazy(() => import('./pages/Monitoring'))
 const Alarms = lazy(() => import('./pages/Alarms'))
 const Laporan = lazy(() => import('./pages/Laporan'))
@@ -41,6 +42,7 @@ export default function App() {
         : path === '/perangkat' ? <Devices />
         : path === '/anomali' ? <Anomalies />
         : path === '/akses' ? <Access />
+        : path === '/akun' ? <Account />
         : path === '/pemantauan' ? <Monitoring />
         : path === '/alarm' ? <Alarms />
         : path === '/laporan' ? <Laporan />

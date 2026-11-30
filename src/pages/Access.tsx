@@ -1,5 +1,5 @@
 // Akses: tab Pengguna (daftar /api/audit/users + kelola lewat /api/users) dan tab Log aktivitas (/api/audit), loading/error terpisah, filter URL, dan ekspor CSV.
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import {
   AlertOctagon,
   AlertTriangle,
@@ -12,6 +12,8 @@ import {
   Minus,
   RotateCcw,
   ShieldAlert,
+  ShieldCheck,
+  UserPlus,
   Users,
   Wrench,
 } from 'lucide-react'
@@ -24,19 +26,25 @@ import { cx } from '../ui'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
 import { buttonCls } from '../components/ui/buttonStyles'
-import { DataTable, Table, TableBody, TableHead, TableRow, TableTd, TableTh, type DataColumn } from '../components/ui/DataTable'
+import { DataTable, type DataColumn } from '../components/ui/DataTable'
 import { EmptyState } from '../components/ui/EmptyState'
 import { ErrorState } from '../components/ui/ErrorState'
 import { InlineConfirm } from '../components/ui/InlineConfirm'
 import { Field, Input, SearchInput, Select } from '../components/ui/Field'
-import { Skeleton, TableSkeleton } from '../components/ui/Skeleton'
+import { TableSkeleton } from '../components/ui/Skeleton'
+import { Segmented } from '../components/ui/Segmented'
 import { TabPanel, Tabs } from '../components/ui/Tabs'
 import { toast } from '../components/ui/Toast'
 import { Card } from '../formwork/ui'
 import type { Tone } from '../formwork/styles'
 import { webmcpFormProps } from '../webmcp'
+import { Avatar } from '../account/Avatar'
+import { PasswordInput } from '../account/PasswordInput'
+import { RolePicker } from '../account/RolePicker'
+import { PERMS, ROLE, ROLES, usernameFrom, type Role } from '../account/roles'
+import { SettingRow } from '../account/SettingRow'
+import { enterCls, enterDelay } from '../formwork/styles'
 
-type Role = 'admin' | 'editor' | 'viewer'
 interface AuditUser {
   id: number
   username: string
@@ -69,22 +77,8 @@ type LogState =
 
 const PAGE_LIMIT = 200
 
-type AccessTab = 'pengguna' | 'log'
-const TABS: readonly AccessTab[] = ['pengguna', 'log']
-
-const ROLE: Record<Role, { tone: Tone; label: string }> = {
-  admin: { tone: 'accent', label: 'Admin' },
-  editor: { tone: 'success', label: 'Editor' },
-  viewer: { tone: 'neutral', label: 'Viewer' },
-}
-
-const PERM_MATRIX: readonly { label: string; admin: boolean; editor: boolean; viewer: boolean }[] = [
-  { label: 'Lihat peta, dashboard, laporan', admin: true, editor: true, viewer: true },
-  { label: 'Ack alarm & atur pemeliharaan', admin: true, editor: true, viewer: false },
-  { label: 'Edit peta & simpan versi', admin: true, editor: true, viewer: false },
-  { label: 'Pulihkan versi & kelola akun', admin: true, editor: false, viewer: false },
-  { label: 'Baca log audit keamanan', admin: true, editor: false, viewer: false },
-]
+type AccessTab = 'pengguna' | 'peran' | 'log'
+const TABS: readonly AccessTab[] = ['pengguna', 'peran', 'log']
 
 const ACTION: Record<string, string> = {
   login: 'Masuk',
@@ -129,11 +123,6 @@ function fmtAuditTime(t: number, refDateStr: string) {
 function fmtRelative(t: number, now: number) {
   const m = Math.max(1, Math.round((now - t) / 60_000))
   return m < 60 ? `${m} mnt lalu` : m < 1440 ? `${Math.round(m / 60)} jam lalu` : `${Math.round(m / 1440)} hari lalu`
-}
-
-function initials(name: string) {
-  const parts = name.trim().split(/\s+/).filter(Boolean)
-  return parts.map((p) => p[0]).slice(0, 2).join('').toUpperCase() || '?'
 }
 
 function actionMeta(action: string): { tone: Tone; icon: typeof LogIn; label: string; isFail: boolean } {
@@ -203,8 +192,8 @@ function submitUserForm(e: FormEvent<HTMLFormElement>, onDone: () => void) {
   })
 }
 
-// Satu komponen detail kelola untuk baris tabel (>= md) dan kartu ponsel (< md); hanya satu tampilan yang dirender, jadi form WebMCP tidak ganda.
-function UserManage({ u, self, id, onDone, className }: { u: AuditUser; self: boolean; id: string; onDone: () => void; className?: string }) {
+// Detail kelola satu pengguna, terbuka inline di bawah barisnya (satu-satunya render, jadi tiap form WebMCP ada sekali di DOM).
+function UserManage({ u, self, id, onDone }: { u: AuditUser; self: boolean; id: string; onDone: () => void }) {
   const deleteRef = useRef<HTMLFormElement>(null)
   const submit = (e: FormEvent<HTMLFormElement>) => submitUserForm(e, onDone)
   const hidden = (op: string) => (
@@ -214,60 +203,103 @@ function UserManage({ u, self, id, onDone, className }: { u: AuditUser; self: bo
     </>
   )
   return (
-    <div id={id} className={cx('flex flex-wrap items-end gap-x-6 gap-y-3', className)}>
-      <form key={u.role} onSubmit={submit} className="flex items-end gap-2" {...webmcpFormProps({ name: 'admin_set_user_role', description: "Change a user's role (viewer, editor, admin)." })}>
-        {hidden('role')}
-        <Field label="Peran">
-          <Select size="sm" name="role" defaultValue={u.role} className="w-28">
-            <option value="viewer">Viewer</option>
-            <option value="editor">Editor</option>
-            <option value="admin">Admin</option>
-          </Select>
-        </Field>
-        <Button type="submit" size="sm">Simpan</Button>
-      </form>
-      <form onSubmit={submit} className="flex items-end gap-2" {...webmcpFormProps({ name: 'admin_reset_user_password', description: "Reset a user's password." })}>
-        {hidden('pass')}
-        <Field label="Sandi baru">
-          <Input size="sm" name="pass" type="password" placeholder="Min. 8 karakter" autoComplete="new-password" minLength={8} required className="w-40" />
-        </Field>
-        <Button type="submit" size="sm">Reset sandi</Button>
-      </form>
-      <form onSubmit={submit} {...webmcpFormProps({ name: 'admin_toggle_user_status', description: 'Enable or disable a user account.' })}>
-        {hidden(u.disabled ? 'enable' : 'disable')}
-        <Button type="submit" size="sm" disabled={self}>{u.disabled ? 'Aktifkan akun' : 'Nonaktifkan akun'}</Button>
-      </form>
-      <form ref={deleteRef} onSubmit={submit} {...webmcpFormProps({ name: 'admin_delete_user', description: 'Permanently delete a user account.' })}>
-        {hidden('delete')}
-        <InlineConfirm
-          label="Hapus pengguna"
-          question={`Hapus pengguna ${u.username}?`}
-          body="Tidak bisa dibatalkan. Sesi pengguna ini ikut berakhir."
-          confirmText="Ya, hapus"
-          danger
-          size="sm"
-          disabled={self}
-          onConfirm={() => deleteRef.current?.requestSubmit()}
-        />
-      </form>
-      {self && <p className="basis-full text-caption text-(--color-subtle)">Akun Anda sendiri tidak bisa dinonaktifkan atau dihapus.</p>}
+    <div id={id} className="flex flex-col divide-y divide-(--color-border) border-t border-(--color-border) bg-(--color-surface) px-4 py-5 md:px-6">
+      <SettingRow title="Peran" desc="Menentukan apa yang boleh dilakukan akun ini. Sesi aktifnya dimuat ulang dengan izin baru.">
+        <form key={u.role} onSubmit={submit} className="flex flex-col gap-3" {...webmcpFormProps({ name: 'admin_set_user_role', description: "Change a user's role (viewer, editor, admin)." })}>
+          {hidden('role')}
+          <RolePicker defaultValue={u.role} label={`Peran ${u.username}`} />
+          <Button type="submit" size="sm" variant="primary" className="self-start">Simpan peran</Button>
+        </form>
+      </SettingRow>
+      <SettingRow title="Kata sandi" desc="Atur sandi baru lalu berikan ke pemilik akun. Semua sesinya langsung berakhir.">
+        <form onSubmit={submit} className="flex max-w-md flex-col gap-3" {...webmcpFormProps({ name: 'admin_reset_user_password', description: "Reset a user's password." })}>
+          {hidden('pass')}
+          <Field label="Sandi baru" hint="Minimal 8 karakter.">
+            <PasswordInput name="pass" generate autoComplete="new-password" required />
+          </Field>
+          <Button type="submit" size="sm" className="self-start">Reset sandi</Button>
+        </form>
+      </SettingRow>
+      <SettingRow
+        title="Status akun"
+        desc={u.disabled ? 'Akun ini tidak bisa masuk. Riwayat dan log auditnya tetap tersimpan.' : 'Nonaktifkan untuk memblokir login tanpa menghapus akun dan riwayatnya.'}
+      >
+        <form onSubmit={submit} className="flex flex-wrap items-center gap-3" {...webmcpFormProps({ name: 'admin_toggle_user_status', description: 'Enable or disable a user account.' })}>
+          {hidden(u.disabled ? 'enable' : 'disable')}
+          {u.disabled ? <Badge tone="neutral" dot>Nonaktif</Badge> : <Badge tone="success" dot>Aktif</Badge>}
+          <Button type="submit" size="sm" disabled={self}>{u.disabled ? 'Aktifkan akun' : 'Nonaktifkan akun'}</Button>
+        </form>
+      </SettingRow>
+      <SettingRow title="Hapus pengguna" danger desc="Menghapus akun secara permanen. Tidak bisa dibatalkan.">
+        <form ref={deleteRef} onSubmit={submit} {...webmcpFormProps({ name: 'admin_delete_user', description: 'Permanently delete a user account.' })}>
+          {hidden('delete')}
+          <InlineConfirm
+            label="Hapus pengguna"
+            question={`Hapus pengguna ${u.username}?`}
+            body="Tidak bisa dibatalkan. Sesi pengguna ini ikut berakhir."
+            confirmText="Ya, hapus"
+            danger
+            size="sm"
+            disabled={self}
+            onConfirm={() => deleteRef.current?.requestSubmit()}
+          />
+        </form>
+        {self && <p className="mt-2 text-caption text-(--color-subtle)">Akun Anda sendiri tidak bisa dinonaktifkan atau dihapus.</p>}
+      </SettingRow>
     </div>
   )
 }
 
-const WIDE_QUERY = '(min-width: 768px)' // sama dengan breakpoint md Tailwind
-
-// Tabel (>= md) atau kartu (< md) dipilih lewat JS, bukan kelas CSS, agar form kelola tidak ada dua kali di DOM.
-function useWide() {
-  const [wide, setWide] = useState(() => typeof matchMedia !== 'function' || matchMedia(WIDE_QUERY).matches)
-  useEffect(() => {
-    if (typeof matchMedia !== 'function') return
-    const mq = matchMedia(WIDE_QUERY)
-    const on = () => setWide(mq.matches)
-    mq.addEventListener('change', on)
-    return () => mq.removeEventListener('change', on)
-  }, [])
-  return wide
+// Form tambah pengguna yang terbuka inline di atas daftar (bukan dialog). Username diisi otomatis dari nama sampai diubah manual.
+function AddUser({ onDone, onCancel }: { onDone: () => void; onCancel: () => void }) {
+  const userRef = useRef<HTMLInputElement>(null)
+  const nameRef = useRef<HTMLInputElement>(null)
+  const touched = useRef(false)
+  useEffect(() => nameRef.current?.focus(), [])
+  return (
+    <section
+      aria-labelledby="tambah-pengguna-judul"
+      onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onCancel() } }}
+      className="enter rounded-card border border-(--color-border) bg-(--color-surface) p-4 md:p-6"
+    >
+      <div className="mb-5 flex flex-col gap-1">
+        <h2 id="tambah-pengguna-judul" className="text-body font-title text-(--color-fg)">Tambah pengguna</h2>
+        <p className="text-caption text-(--color-muted)">Akun langsung bisa masuk. Berikan username dan sandi awal lewat jalur yang aman.</p>
+      </div>
+      <form
+        onSubmit={(e) => submitUserForm(e, onDone)}
+        className="grid gap-4 md:grid-cols-2"
+        {...webmcpFormProps({ name: 'admin_add_user', description: 'Create a new user account with username, display name, role, and password.' })}
+      >
+        <input type="hidden" name="op" value="add" />
+        <Field label="Nama tampil">
+          <Input
+            ref={nameRef}
+            size="sm"
+            name="name"
+            maxLength={60}
+            required
+            placeholder="mis. Rina Prasetyo"
+            onChange={(e) => { if (!touched.current && userRef.current) userRef.current.value = usernameFrom(e.target.value) }}
+          />
+        </Field>
+        <Field label="Username" hint="Huruf, angka, titik, garis bawah, atau minus. 2 sampai 32 karakter.">
+          <Input ref={userRef} size="sm" name="username" autoComplete="off" spellCheck={false} required pattern="[A-Za-z0-9._\-]{2,32}" className="font-mono" onChange={() => { touched.current = true }} />
+        </Field>
+        <div className="flex flex-col gap-1 md:col-span-2">
+          <span className="text-caption font-title text-(--color-muted)">Peran</span>
+          <RolePicker defaultValue="editor" label="Peran pengguna baru" />
+        </div>
+        <Field label="Sandi awal" hint="Minimal 8 karakter. Buat acak menyalin sandi ke clipboard." className="md:col-span-2 md:max-w-md">
+          <PasswordInput name="pass" generate autoComplete="new-password" required />
+        </Field>
+        <div className="flex flex-wrap justify-end gap-2 border-t border-(--color-border) pt-4 md:col-span-2">
+          <Button type="button" variant="ghost" size="sm" onClick={onCancel}>Batal</Button>
+          <Button type="submit" variant="primary" size="sm">Tambah pengguna</Button>
+        </div>
+      </form>
+    </section>
+  )
 }
 
 function exportAuditCsv(rows: readonly AuditEntry[]) {
@@ -297,7 +329,7 @@ export default function Access() {
   const myUsername = useMe((s) => s.username)
   const [tab, setTab] = useQueryState<AccessTab>('tab', 'pengguna', TABS)
   const [managing, setManaging] = useState<number | null>(null)
-  const wide = useWide()
+  const [adding, setAdding] = useState(false)
   const [usersState, setUsersState] = useState<UsersState>({ status: 'loading' })
   const [logState, setLogState] = useState<LogState>({ status: 'loading' })
   const [usersTick, setUsersTick] = useState(0)
@@ -456,57 +488,6 @@ export default function Access() {
     </Button>
   )
 
-  const userColumns: readonly DataColumn<AuditUser>[] = [
-    {
-      key: 'name',
-      header: 'Pengguna',
-      cell: (u) => (
-        <span className="flex items-center gap-3">
-          <span
-            aria-hidden="true"
-            className="flex size-8 shrink-0 items-center justify-center rounded-full bg-(--color-surface-2) text-caption font-title text-(--color-fg)"
-          >
-            {initials(u.name)}
-          </span>
-          <span className="flex min-w-0 flex-col">
-            <span className={cx('truncate font-title', u.disabled ? 'text-(--color-muted)' : 'text-(--color-fg)')}>
-              {u.name}
-            </span>
-            <span className="font-mono text-caption text-(--color-muted)">{u.username}</span>
-          </span>
-        </span>
-      ),
-    },
-    {
-      key: 'role',
-      header: 'Peran',
-      cell: (u) => <Badge tone={ROLE[u.role].tone} dot>{ROLE[u.role].label}</Badge>,
-    },
-    {
-      key: 'status',
-      header: 'Status',
-      cell: (u) =>
-        u.disabled ? (
-          <Badge tone="neutral" dot>Nonaktif</Badge>
-        ) : (
-          <Badge tone="success" dot>Aktif</Badge>
-        ),
-    },
-    {
-      key: 'last',
-      header: 'Terakhir aktif',
-      numeric: true,
-      muted: true,
-      cell: (u) => (u.last ? fmtRelative(u.last, usersAt) : 'Belum tercatat'),
-    },
-    {
-      key: 'manage',
-      header: <span className="sr-only">Aksi</span>,
-      align: 'right',
-      cell: (u) => manageButton(u),
-    },
-  ]
-
   const auditColumns = useMemo<readonly DataColumn<AuditEntry>[]>(
     () => [
       {
@@ -561,10 +542,24 @@ export default function Access() {
 
   return (
     <Shell crumbs={[{ label: 'NetTwin Kampus', href: '/' }, { label: 'Akses' }]}>
-      <div className="mx-auto flex max-w-[1440px] flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-xl font-title text-(--color-fg)">Akses</h1>
-        </div>
+      <div className="mx-auto flex max-w-[1200px] flex-col gap-6">
+        <header className="flex flex-wrap items-end justify-between gap-4">
+          <div className="flex min-w-0 flex-col gap-1">
+            <h1 className="text-xl font-title text-(--color-fg)">Akses</h1>
+            <p className="text-body text-(--color-muted)">Kelola siapa yang bisa masuk ke NetTwin dan apa yang boleh mereka ubah.</p>
+          </div>
+          {usersState.status === 'ready' && (
+            <Button
+              variant="primary"
+              size="sm"
+              icon={<UserPlus aria-hidden="true" className="size-3.5" />}
+              aria-expanded={adding}
+              onClick={() => { setTab('pengguna'); setAdding((v) => !v) }}
+            >
+              Tambah pengguna
+            </Button>
+          )}
+        </header>
 
         {bothDenied ? (
           <EmptyState
@@ -583,6 +578,16 @@ export default function Access() {
           />
         ) : (
           <>
+            {failed24h > 0 && (
+              <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-(--color-error)/30 bg-(--color-surface-error) px-4 py-3">
+                <span className="flex items-center gap-2.5 text-body text-(--color-fg)">
+                  <ShieldAlert aria-hidden="true" className="size-4 shrink-0 text-(--color-error)" />
+                  <span><span className="font-title tabular-nums">{failed24h}</span> percobaan masuk gagal dalam 24 jam terakhir.</span>
+                </span>
+                <Button size="sm" variant="secondary" onClick={() => { setAksi('gagal'); setTab('log') }}>Lihat di log</Button>
+              </div>
+            )}
+
             <Tabs
               value={tab}
               onChange={setTab}
@@ -590,294 +595,143 @@ export default function Access() {
               variant="underline"
               idPrefix="akses"
               items={[
-                { id: 'pengguna', label: 'Pengguna', icon: <Users aria-hidden="true" className="size-3.5" /> },
+                { id: 'pengguna', label: 'Pengguna', icon: <Users aria-hidden="true" className="size-3.5" />, badge: usersState.status === 'ready' ? users.length : undefined },
+                { id: 'peran', label: 'Peran', icon: <ShieldCheck aria-hidden="true" className="size-3.5" /> },
                 { id: 'log', label: 'Log aktivitas', icon: <History aria-hidden="true" className="size-3.5" /> },
               ]}
             />
 
             <TabPanel id="pengguna" value={tab} idPrefix="akses" className="flex flex-col gap-4">
-            {/* Ringkasan pengguna & keamanan */}
-            {usersState.status === 'loading' ? (
-              <section aria-label="Memuat ringkasan akses" className="grid grid-cols-2 gap-px overflow-hidden rounded-card border border-(--color-border) bg-(--color-border) sm:grid-cols-4">
-                {Array.from({ length: 4 }, (_, i) => (
-                  <div key={i} className="flex flex-col gap-2 bg-(--color-bg) p-4">
-                    <Skeleton className="h-3.5 w-24" />
-                    <Skeleton className="h-7 w-14" />
-                    <Skeleton className="h-3 w-28" />
-                  </div>
-                ))}
-              </section>
-            ) : usersState.status === 'ready' ? (
-              <section aria-label="Ringkasan akses" className="grid grid-cols-2 gap-px overflow-hidden rounded-card border border-(--color-border) bg-(--color-border) sm:grid-cols-4">
-                <div className="flex min-w-0 flex-col gap-1 bg-(--color-bg) p-4">
-                  <span className="truncate text-caption text-(--color-muted)">Pengguna</span>
-                  <span className="text-value font-figure text-(--color-fg) tabular-nums">{users.length}</span>
-                  <span className="truncate text-caption text-(--color-subtle)">
-                    {users.filter((u) => u.disabled).length} dinonaktifkan
-                  </span>
-                </div>
-                <div className="flex min-w-0 flex-col gap-1 bg-(--color-bg) p-4">
-                  <span className="truncate text-caption text-(--color-muted)">Admin aktif</span>
-                  <span className="text-value font-figure text-(--color-fg) tabular-nums">
-                    {users.filter((u) => u.role === 'admin' && !u.disabled).length}
-                  </span>
-                  <span className="truncate text-caption text-(--color-subtle)">Dapat kelola akun</span>
-                </div>
-                <div className="flex min-w-0 flex-col gap-1 bg-(--color-bg) p-4">
-                  <span className="truncate text-caption text-(--color-muted)">Aktif 24 jam</span>
-                  <span className="text-value font-figure text-(--color-fg) tabular-nums">
-                    {users.filter((u) => u.last && usersAt - u.last < 86_400_000).length}
-                  </span>
-                  <span className="truncate text-caption text-(--color-subtle)">Tercatat di log audit</span>
-                </div>
-                <div className="flex min-w-0 flex-col gap-1 bg-(--color-bg) p-4">
-                  <span className="truncate text-caption text-(--color-muted)">Login gagal 24 jam</span>
-                  <span className={cx('text-value font-figure tabular-nums', failed24h > 0 ? 'text-(--color-error)' : 'text-(--color-fg)')}>
-                    {failed24h}
-                  </span>
-                  {failed24h > 0 ? (
-                    <button
-                      type="button"
-                      onClick={() => { setAksi('gagal'); setTab('log') }}
-                      className="w-fit cursor-pointer rounded-chip text-left text-caption font-title text-(--color-accent) hover:underline focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
-                    >
-                      Saring di log audit
-                    </button>
-                  ) : (
-                    <span className="truncate text-caption text-(--color-subtle)">Tidak ada percobaan gagal</span>
-                  )}
-                </div>
-              </section>
-            ) : null}
-
-            {/* Baris atas: Pengguna (8) + Matriks peran & izin (4) */}
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-              <Card
-                variant="plain"
-                className="lg:col-span-8"
-                title="Pengguna"
-                subtitle="Daftar akun terdaftar beserta peran dan aktivitas terakhir."
-                meta={
-                  usersState.status === 'ready' ? (
-                    <span className="tabular-nums">{filteredUsers.length} dari {users.length} akun</span>
-                  ) : undefined
-                }
-              >
-                {usersState.status === 'loading' ? (
-                  <TableSkeleton rows={5} cols={4} label="Memuat daftar pengguna…" />
-                ) : usersState.status === 'denied' ? (
-                  <EmptyState
-                    compact
-                    icon={<ShieldAlert className="size-5" />}
-                    title="Daftar pengguna khusus admin"
-                    description="Akun Anda tidak memiliki izin untuk membaca daftar pengguna."
-                  />
-                ) : usersState.status === 'error' ? (
-                  <ErrorState
-                    title="Gagal memuat daftar pengguna"
-                    description="Server tidak merespons /api/audit/users. Log audit di bawah tetap dapat digunakan."
-                    onRetry={retryUsers}
-                  />
-                ) : (
-                  <div className="flex flex-col gap-3">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <SearchInput
-                        size="sm"
-                        aria-label="Cari pengguna"
-                        placeholder="Cari nama atau username…"
-                        value={userSearch}
-                        onChange={(e) => setUserSearch(e.target.value)}
-                        onClear={() => setUserSearch('')}
-                        className="min-w-44 flex-1"
-                      />
-                      <Select
-                        size="sm"
-                        aria-label="Filter peran pengguna"
-                        value={userRole}
-                        onChange={(e) => setUserRole(e.target.value as 'semua' | Role)}
-                        className="w-full sm:w-36"
-                      >
-                        <option value="semua">Semua peran</option>
-                        <option value="admin">Admin</option>
-                        <option value="editor">Editor</option>
-                        <option value="viewer">Viewer</option>
-                      </Select>
-                    </div>
-
-                    {/* Tabel primitif (bukan DataTable): "Kelola" membuka baris detail inline tepat di bawah barisnya; < md jadi kartu per pengguna */}
-                    {filteredUsers.length && !wide ? (
-                      <ul aria-label="Daftar pengguna" className="flex flex-col gap-2">
-                        {filteredUsers.map((u) => (
-                          <li key={u.id} className="flex flex-col gap-2 rounded-card border border-(--color-border) bg-(--color-bg) p-3">
-                            <div className="flex items-start justify-between gap-2">
-                              <span className="flex min-w-0 items-center gap-2.5">
-                                <span
-                                  aria-hidden="true"
-                                  className="flex size-8 shrink-0 items-center justify-center rounded-full bg-(--color-surface-2) text-caption font-title text-(--color-fg)"
-                                >
-                                  {initials(u.name)}
-                                </span>
-                                <span className="flex min-w-0 flex-col">
-                                  <span className={cx('truncate font-title text-body', u.disabled ? 'text-(--color-muted)' : 'text-(--color-fg)')}>
-                                    {u.name}
-                                  </span>
-                                  <span className="font-mono text-caption text-(--color-muted)">{u.username}</span>
-                                </span>
-                              </span>
-                              <Badge tone={ROLE[u.role].tone} dot>{ROLE[u.role].label}</Badge>
-                            </div>
-                            <div className="flex items-center justify-between gap-2 border-t border-(--color-border) pt-2 text-caption">
-                              {u.disabled ? (
-                                <Badge tone="neutral" dot size="sm">Nonaktif</Badge>
-                              ) : (
-                                <Badge tone="success" dot size="sm">Aktif</Badge>
-                              )}
-                              <span className="tabular-nums text-(--color-muted)">
-                                {u.last ? `Aktif ${fmtRelative(u.last, usersAt)}` : 'Belum tercatat'}
-                              </span>
-                              {manageButton(u)}
-                            </div>
-                            {managing === u.id && (
-                              <UserManage
-                                u={u}
-                                self={u.username === myUsername}
-                                id={`kelola-${u.id}`}
-                                onDone={retryUsers}
-                                className="border-t border-(--color-border) pt-3"
-                              />
-                            )}
-                          </li>
-                        ))}
-                      </ul>
-                    ) : filteredUsers.length ? (
-                      <Table caption="Tabel daftar pengguna" minWidth="min-w-[620px]">
-                        <TableHead>
-                          {userColumns.map((c) => (
-                            <TableTh key={c.key} align={c.align ?? (c.numeric ? 'right' : 'left')}>{c.header}</TableTh>
-                          ))}
-                        </TableHead>
-                        <TableBody>
-                          {filteredUsers.map((u) => (
-                            <Fragment key={u.id}>
-                              <TableRow>
-                                {userColumns.map((c) => (
-                                  <TableTd key={c.key} align={c.align ?? (c.numeric ? 'right' : 'left')} numeric={c.numeric} muted={c.muted}>
-                                    {c.cell(u)}
-                                  </TableTd>
-                                ))}
-                              </TableRow>
-                              {managing === u.id && (
-                                <TableRow className="bg-(--color-surface-2)">
-                                  <td colSpan={userColumns.length} className="p-0">
-                                    <UserManage
-                                      u={u}
-                                      self={u.username === myUsername}
-                                      id={`kelola-${u.id}`}
-                                      onDone={retryUsers}
-                                      className="px-3 py-3"
-                                    />
-                                  </td>
-                                </TableRow>
-                              )}
-                            </Fragment>
-                          ))}
-                        </TableBody>
-                      </Table>
-                    ) : (
-                      <EmptyState
-                        compact
-                        title={users.length ? 'Pengguna tidak ditemukan' : 'Belum ada pengguna'}
-                        description={users.length ? 'Ubah kata kunci pencarian atau filter peran.' : 'Tambahkan akun lewat formulir Tambah pengguna.'}
-                        actionLabel={users.length ? 'Reset filter' : undefined}
-                        onAction={users.length ? () => { setUserSearch(''); setUserRole('semua') } : undefined}
-                      />
-                    )}
-                  </div>
-                )}
-              </Card>
-
-              <div className="flex flex-col gap-4 lg:col-span-4">
-              {usersState.status === 'ready' && (
-                <Card variant="plain" title="Tambah pengguna" subtitle="Akun baru langsung bisa masuk dengan sandi ini.">
-                  <form
-                    onSubmit={(e) => submitUserForm(e, retryUsers)}
-                    className="flex flex-col gap-3"
-                    {...webmcpFormProps({ name: 'admin_add_user', description: 'Create a new user account with username, display name, role, and password.' })}
-                  >
-                    <input type="hidden" name="op" value="add" />
-                    <Field label="Username">
-                      <Input size="sm" name="username" autoComplete="off" required />
-                    </Field>
-                    <Field label="Nama tampil">
-                      <Input size="sm" name="name" maxLength={60} required />
-                    </Field>
-                    <Field label="Peran">
-                      <Select size="sm" name="role" defaultValue="editor">
-                        <option value="viewer">Viewer</option>
-                        <option value="editor">Editor</option>
-                        <option value="admin">Admin</option>
-                      </Select>
-                    </Field>
-                    <Field label="Sandi (min. 8)">
-                      <Input size="sm" name="pass" type="password" autoComplete="new-password" minLength={8} required />
-                    </Field>
-                    <Button type="submit" variant="primary" size="sm" className="self-start">Tambah pengguna</Button>
-                  </form>
-                </Card>
+              {adding && usersState.status === 'ready' && (
+                <AddUser onDone={() => { setAdding(false); retryUsers() }} onCancel={() => setAdding(false)} />
               )}
-              <Card
-                variant="plain"
-                title="Peran dan izin"
-                subtitle="Ringkasan hak akses tiap peran."
-              >
-                <div className="scroll-fade-x">
-                  <table className="w-full border-collapse text-caption">
-                    <thead>
-                      <tr className="border-b border-(--color-border)">
-                        <th scope="col" className="py-2 pr-2 text-left font-body text-(--color-muted)">Izin</th>
-                        <th scope="col" className="px-1.5 py-2 text-center font-title text-(--color-accent)">Admin</th>
-                        <th scope="col" className="px-1.5 py-2 text-center font-title text-(--color-success)">Editor</th>
-                        <th scope="col" className="py-2 pl-1.5 text-center font-title text-(--color-muted)">Viewer</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {PERM_MATRIX.map((row) => (
-                        <tr key={row.label} className="border-b border-(--color-border) last:border-b-0">
-                          <th scope="row" className="py-2 pr-2 text-left font-body text-(--color-fg)">{row.label}</th>
-                          {([row.admin, row.editor, row.viewer] as const).map((allowed, idx) => (
-                            <td key={idx} className="px-1.5 py-2 text-center">
-                              {allowed ? (
-                                <>
-                                  <Check aria-hidden="true" className="mx-auto size-3.5 text-(--color-success)" />
-                                  <span className="sr-only">Diizinkan</span>
-                                </>
-                              ) : (
-                                <>
-                                  <Minus aria-hidden="true" className="mx-auto size-3.5 text-(--color-subtle)" />
-                                  <span className="sr-only">Tidak diizinkan</span>
-                                </>
-                              )}
-                            </td>
-                          ))}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                {usersState.status === 'ready' && (
-                  <div className="mt-auto flex flex-wrap gap-2 border-t border-(--color-border) pt-3">
-                    {(['admin', 'editor', 'viewer'] as const).map((r) => (
-                      <Badge key={r} tone={ROLE[r].tone} dot size="sm">
-                        {ROLE[r].label}: {users.filter((u) => u.role === r).length}
-                      </Badge>
-                    ))}
+              {usersState.status === 'loading' ? (
+                <TableSkeleton rows={4} cols={4} label="Memuat daftar pengguna…" />
+              ) : usersState.status === 'denied' ? (
+                <EmptyState
+                  compact
+                  icon={<ShieldAlert className="size-5" />}
+                  title="Daftar pengguna khusus admin"
+                  description="Akun Anda tidak memiliki izin untuk membaca daftar pengguna."
+                />
+              ) : usersState.status === 'error' ? (
+                <ErrorState
+                  title="Gagal memuat daftar pengguna"
+                  description="Server tidak merespons /api/audit/users. Log aktivitas tetap dapat dibuka."
+                  onRetry={retryUsers}
+                />
+              ) : (
+                <>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <SearchInput
+                      size="sm"
+                      aria-label="Cari pengguna"
+                      placeholder="Cari nama atau username…"
+                      value={userSearch}
+                      onChange={(e) => setUserSearch(e.target.value)}
+                      onClear={() => setUserSearch('')}
+                      className="min-w-48 flex-1"
+                    />
+                    <Segmented
+                      size="sm"
+                      label="Filter peran pengguna"
+                      value={userRole}
+                      onChange={setUserRole}
+                      options={[
+                        { value: 'semua', label: <span>Semua <span className="tabular-nums opacity-70">{users.length}</span></span> },
+                        ...[...ROLES].reverse().map((r) => ({
+                          value: r,
+                          label: <span>{ROLE[r].label} <span className="tabular-nums opacity-70">{users.filter((u) => u.role === r).length}</span></span>,
+                        })),
+                      ]}
+                    />
                   </div>
-                )}
-              </Card>
-              </div>
-            </div>
+
+                  {filteredUsers.length ? (
+                    <ul aria-label="Daftar pengguna" className="divide-y divide-(--color-border) overflow-hidden rounded-card border border-(--color-border)">
+                      {filteredUsers.map((u, i) => {
+                        const self = u.username === myUsername
+                        return (
+                          <li key={u.id} className={enterCls} style={enterDelay(Math.min(i, 8))}>
+                            <div className={cx('flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 transition-colors duration-(--motion-dur-fast) motion-reduce:transition-none', managing === u.id ? 'bg-(--color-surface)' : 'hover:bg-(--color-surface-2)/40')}>
+                              <div className="flex min-w-0 flex-[1_1_15rem] items-center gap-3">
+                                <Avatar name={u.name} seed={u.username} />
+                                <div className="flex min-w-0 flex-col">
+                                  <span className="flex min-w-0 items-center gap-2">
+                                    <span className={cx('truncate text-body font-title', u.disabled ? 'text-(--color-muted)' : 'text-(--color-fg)')}>{u.name}</span>
+                                    {self && <Badge size="sm">Anda</Badge>}
+                                  </span>
+                                  <span className="truncate font-mono text-caption text-(--color-muted)">@{u.username}</span>
+                                </div>
+                              </div>
+                              <div className="md:w-20">
+                                <Badge tone={ROLE[u.role].tone} size="sm">{ROLE[u.role].label}</Badge>
+                              </div>
+                              <div className="text-caption md:w-36">
+                                {u.disabled ? (
+                                  <Badge tone="neutral" size="sm" dot>Nonaktif</Badge>
+                                ) : (
+                                  <span className="text-(--color-muted)">{u.last ? `Aktif ${fmtRelative(u.last, usersAt)}` : 'Belum tercatat'}</span>
+                                )}
+                              </div>
+                              <div className="ml-auto">{manageButton(u)}</div>
+                            </div>
+                            {managing === u.id && <UserManage u={u} self={self} id={`kelola-${u.id}`} onDone={retryUsers} />}
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  ) : (
+                    <EmptyState
+                      compact
+                      title={users.length ? 'Pengguna tidak ditemukan' : 'Belum ada pengguna'}
+                      description={users.length ? 'Ubah kata kunci pencarian atau filter peran.' : 'Tambahkan akun lewat tombol Tambah pengguna.'}
+                      actionLabel={users.length ? 'Reset filter' : undefined}
+                      onAction={users.length ? () => { setUserSearch(''); setUserRole('semua') } : undefined}
+                    />
+                  )}
+                  <p className="text-caption text-(--color-subtle) tabular-nums">
+                    {filteredUsers.length} dari {users.length} akun · {users.filter((u) => u.role === 'admin' && !u.disabled).length} admin aktif · {users.filter((u) => u.disabled).length} nonaktif
+                  </p>
+                </>
+              )}
             </TabPanel>
 
+            <TabPanel id="peran" value={tab} idPrefix="akses" className="grid gap-4 md:grid-cols-3">
+              {ROLES.map((r) => {
+                const members = users.filter((u) => u.role === r)
+                return (
+                  <section key={r} aria-labelledby={`peran-${r}`} className="flex flex-col gap-4 rounded-card border border-(--color-border) p-5">
+                    <div className="flex items-center justify-between gap-2">
+                      <h2 id={`peran-${r}`} className="flex items-center gap-2 text-body font-title text-(--color-fg)">
+                        <Badge tone={ROLE[r].tone} size="sm">{ROLE[r].label}</Badge>
+                      </h2>
+                      {usersState.status === 'ready' && <span className="text-caption text-(--color-muted) tabular-nums">{members.length} akun</span>}
+                    </div>
+                    <p className="text-caption text-(--color-muted)">{ROLE[r].desc}</p>
+                    <ul className="flex flex-col gap-2 border-t border-(--color-border) pt-4">
+                      {PERMS.map((p) => {
+                        const ok = p.roles.includes(r)
+                        return (
+                          <li key={p.label} className={cx('flex items-start gap-2 text-caption', ok ? 'text-(--color-fg)' : 'text-(--color-subtle)')}>
+                            {ok ? <Check aria-hidden="true" className="mt-px size-3.5 shrink-0 text-(--color-success)" /> : <Minus aria-hidden="true" className="mt-px size-3.5 shrink-0" />}
+                            <span>{p.label}<span className="sr-only">{ok ? ' (diizinkan)' : ' (tidak diizinkan)'}</span></span>
+                          </li>
+                        )
+                      })}
+                    </ul>
+                    {members.length > 0 && (
+                      <div className="mt-auto flex items-center gap-2 border-t border-(--color-border) pt-4">
+                        <div className="flex -space-x-2">
+                          {members.slice(0, 5).map((u) => <Avatar key={u.id} name={u.name} seed={u.username} size="sm" className="ring-2 ring-(--color-bg)" />)}
+                        </div>
+                        <span className="truncate text-caption text-(--color-muted)">{members.slice(0, 2).map((u) => u.name).join(', ')}{members.length > 2 ? ` +${members.length - 2}` : ''}</span>
+                      </div>
+                    )}
+                  </section>
+                )
+              })}
+            </TabPanel>
             <TabPanel id="log" value={tab} idPrefix="akses" className="flex flex-col gap-4">
             <Card
               variant="plain"

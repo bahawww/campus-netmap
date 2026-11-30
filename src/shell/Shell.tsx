@@ -1,12 +1,11 @@
 // DashboardShell NetTwin: rail kiri 240px (ciut 56px) dengan 2 grup halus + header 52px + Command Palette + satu pill status terpadu.
-import { Fragment, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   Activity,
   ChevronRight,
   FileText,
   Gauge,
   LayoutGrid,
-  LogOut,
   Map as MapIcon,
   Menu,
   MonitorPlay,
@@ -21,16 +20,15 @@ import {
 import CommandPalette from '../components/CommandPalette'
 import ThemeToggle from '../components/ThemeToggle'
 import { isOpen, refreshAlarms, useAlarms } from '../alarms'
-import { me, useMe, useSync } from '../collab'
-import { authed, fmtAgo, refreshLive, SOURCE_NAME, useLive } from '../live'
+import { useMe, useSync } from '../collab'
+import { fmtAgo, refreshLive, SOURCE_NAME, useLive } from '../live'
 import { fmtAge, refreshMetrics, useMetrics, useSyncAge } from '../metrics/client'
 import { onLinkClick, useRoute } from '../router'
-import { cx, textOn } from '../ui'
+import { cx } from '../ui'
 import { Button, IconButton } from '../components/ui/Button'
-import { buttonCls, iconButtonCls } from '../components/ui/buttonStyles'
-import { Badge } from '../components/ui/Badge'
-import { Input } from '../components/ui/Field'
-import { webmcpFormProps } from '../webmcp'
+import { iconButtonCls } from '../components/ui/buttonStyles'
+import { Avatar } from '../account/Avatar'
+import { ROLE } from '../account/roles'
 import { Drawer } from '../components/ui/Dialog'
 import { TONE_BG, TONE_SURFACE, TONE_TEXT, type Tone } from '../formwork/styles'
 
@@ -142,7 +140,7 @@ function Nav({ collapsed, onPicked }: { collapsed: boolean; onPicked?: () => voi
   )
 }
 
-function RailFooter({ collapsed, onPicked, onExpand }: { collapsed: boolean; onPicked?: () => void; onExpand?: () => void }) {
+function RailFooter({ collapsed, onPicked }: { collapsed: boolean; onPicked?: () => void }) {
   const path = useRoute((s) => s.path)
   const role = useMe((s) => s.role)
   return (
@@ -167,8 +165,8 @@ function RailFooter({ collapsed, onPicked, onExpand }: { collapsed: boolean; onP
           onPicked={onPicked}
         />
       </div>
-      <div className="rounded-card bg-(--color-surface) p-1">
-        <UserBlock collapsed={collapsed} onExpand={onExpand} />
+      <div className="border-t border-(--color-border) pt-2">
+        <UserBlock collapsed={collapsed} onPicked={onPicked} />
       </div>
     </div>
   )
@@ -199,101 +197,34 @@ function Brand({ sub }: { sub?: string }) {
   )
 }
 
-// Sama dengan peta peran di halaman Akses
-const ROLE_BADGE = { admin: { tone: 'accent', label: 'Admin' }, editor: { tone: 'success', label: 'Editor' }, viewer: { tone: 'neutral', label: 'Viewer' } } as const
-
-// Akun ringkas di kaki rail. Klik nama membuka panel akun di tempat (mendorong isi rail, bukan popover):
-// info akun, ganti kata sandi (WebMCP change_password), keluar (satu-satunya tombol Keluar). /logout tetap halaman server: <a> biasa.
-function UserBlock({ collapsed, onExpand }: { collapsed: boolean; onExpand?: () => void }) {
+// Akun ringkas di kaki rail: tautan ke halaman Akun saya (profil, kata sandi, keluar) di dalam app.
+function UserBlock({ collapsed, onPicked }: { collapsed: boolean; onPicked?: () => void }) {
   const { name, username, role } = useMe()
-  const [open, setOpen] = useState(false)
-  const [err, setErr] = useState('')
-  const [busy, setBusy] = useState(false)
-  const triggerRef = useRef<HTMLButtonElement>(null)
-  const panelId = useId()
-  const showPanel = open && !collapsed
-  const toggle = () => {
-    if (collapsed) { onExpand?.(); setOpen(true) } else setOpen((v) => !v)
-    setErr('')
-  }
-  const close = () => { setOpen(false); triggerRef.current?.focus() }
-  // Panel baru terbuka (juga setelah rail dilebarkan): fokus ke isian pertama agar Esc & keyboard langsung bekerja di panel
-  useEffect(() => { if (open) document.getElementById(panelId)?.querySelector('input')?.focus() }, [open, panelId])
-  const changePassword = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault()
-    const f = new FormData(e.currentTarget)
-    setBusy(true)
-    setErr('')
-    try {
-      const r = authed(await fetch('/api/account/password', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ old: f.get('old'), pass: f.get('pass') }) }))
-      const res = r.headers.get('content-type')?.includes('json') ? ((await r.json()) as { ok: boolean; message: string }) : { ok: false, message: `Gagal mengganti sandi (${r.status})` }
-      if (res.ok) return location.assign('/login') // semua sesi akun ini sudah dicabut server
-      setErr(res.message)
-    } catch {
-      setErr('Gagal menghubungi server')
-    } finally {
-      setBusy(false)
-    }
-  }
-  const avatar = (
-    <button
-      ref={triggerRef}
-      type="button"
-      onClick={toggle}
-      aria-expanded={showPanel}
-      aria-controls={showPanel ? panelId : undefined}
-      title={`${name}: akun dan kata sandi`}
-      aria-label={collapsed ? `Akun ${name}` : undefined}
-      className="flex min-h-9 w-full min-w-0 cursor-pointer items-center gap-2 rounded-full px-1 py-1 text-left transition-colors duration-(--motion-dur-fast) hover:bg-(--color-surface-2)/60 focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11"
-    >
-      <span
-        aria-hidden="true"
-        className="flex size-7 shrink-0 items-center justify-center rounded-full text-caption font-title"
-        style={{ background: me.color, color: textOn(me.color) }}
-      >
-        {(name.trim()[0] ?? '?').toUpperCase()}
-      </span>
-      {!collapsed && <span className="truncate text-body font-title text-(--color-fg)">{name}</span>}
-    </button>
-  )
-  // Keluar hanya di panel akun; rail terlipat: klik avatar melebarkan rail lalu membuka panel.
-  if (collapsed) return <div className="flex flex-col items-center">{avatar}</div>
+  const active = useRoute((s) => isActive(s.path, '/akun'))
   return (
-    <div className="flex flex-col gap-1">
-      {showPanel && (
-        <section
-          id={panelId}
-          aria-label="Akun"
-          onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close() } }}
-          className="flex flex-col gap-3 border-b border-(--color-border) p-2 pb-3"
-        >
-          <div className="flex min-w-0 flex-col gap-1">
-            <span className="truncate text-body font-title text-(--color-fg)">{name}</span>
-            <span className="flex min-w-0 items-center gap-2">
-              <span className="truncate font-mono text-caption text-(--color-muted)">{username}</span>
-              {role && <Badge tone={ROLE_BADGE[role].tone} size="sm">{ROLE_BADGE[role].label}</Badge>}
-            </span>
-          </div>
-          <form
-            onSubmit={(e) => void changePassword(e)}
-            className="flex flex-col gap-2"
-            {...webmcpFormProps({ name: 'change_password', description: "Change the current user's password." })}
-          >
-            <span className="text-caption font-title text-(--color-muted)">Ganti kata sandi</span>
-            <Input size="sm" name="old" type="password" aria-label="Kata sandi sekarang" placeholder="Kata sandi sekarang" autoComplete="current-password" required />
-            <Input size="sm" name="pass" type="password" aria-label="Kata sandi baru (minimal 8 karakter)" placeholder="Sandi baru (min. 8)" autoComplete="new-password" minLength={8} required />
-            {err && <p role="alert" className="text-caption font-title text-(--color-error)">{err}</p>}
-            <Button type="submit" variant="primary" size="sm" loading={busy}>Ganti kata sandi</Button>
-            <p className="text-caption text-(--color-subtle)">Setelah diganti, semua sesi akun ini keluar.</p>
-          </form>
-          <a href="/logout" className={cx(buttonCls({ variant: 'danger', size: 'sm' }), 'w-full')}>
-            <LogOut aria-hidden="true" className="size-3.5" />
-            Keluar
-          </a>
-        </section>
+    <a
+      href="/akun"
+      aria-current={active ? 'page' : undefined}
+      aria-label={collapsed ? `Akun saya: ${name}` : undefined}
+      title={collapsed ? `Akun saya: ${name}` : undefined}
+      onClick={(e) => { onLinkClick(e); onPicked?.() }}
+      className={cx(
+        'group flex min-h-11 min-w-0 items-center gap-2.5 rounded-full p-1 pr-2.5 transition-colors duration-(--motion-dur-fast) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2',
+        collapsed && 'justify-center pr-1',
+        active ? 'bg-(--color-surface-accent)' : 'hover:bg-(--color-surface-2)/60',
       )}
-      {avatar}
-    </div>
+    >
+      <Avatar name={name} seed={username || name} size="sm" />
+      {!collapsed && (
+        <>
+          <span className="flex min-w-0 flex-1 flex-col leading-tight">
+            <span className={cx('truncate text-body font-title', active ? 'text-(--color-accent)' : 'text-(--color-fg)')}>{name}</span>
+            <span className="truncate text-caption text-(--color-muted)">{role ? ROLE[role].label : 'Akun saya'}</span>
+          </span>
+          <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-(--color-subtle) transition-transform duration-(--motion-dur-fast) group-hover:translate-x-0.5 motion-reduce:transition-none" />
+        </>
+      )}
+    </a>
   )
 }
 
@@ -531,7 +462,7 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
           </div>
           <Nav collapsed={collapsed} />
         </div>
-        <RailFooter collapsed={collapsed} onExpand={() => setCollapsed(false)} />
+        <RailFooter collapsed={collapsed} />
       </aside>
 
       <div className="relative flex min-w-0 flex-1 flex-col">
