@@ -192,7 +192,7 @@ function AlarmLedger({
             const isNoting = noting === a.id
             return (
               <FragmentRow key={a.id}>
-                <TableRow tone={a.state === 'open' && !a.suppressed ? 'error' : undefined} className={cx(rowRule(a), isChild && 'bg-(--color-surface-2)')}>
+                <TableRow className={cx(rowRule(a), isChild && 'bg-(--color-surface-2)')}>
                   <TableTd className="align-top">
                     <div className={cx('flex flex-col gap-1', isChild && 'border-l-2 border-(--color-border-strong) pl-3')}>
                       <div className="flex flex-wrap items-center gap-1.5">
@@ -865,7 +865,6 @@ function AnomaliesTab() {
           columns={columns}
           rows={active.length ? active : items.slice(0, 10)}
           rowKey={(a) => a.id}
-          rowTone={(a) => (a.state === 'aktif' && a.severity === 'critical' ? 'error' : undefined)}
           empty={
             <EmptyState
               compact

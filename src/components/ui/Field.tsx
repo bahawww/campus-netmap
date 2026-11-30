@@ -1,4 +1,4 @@
-import { cloneElement, isValidElement, useId, type InputHTMLAttributes, type ReactElement, type ReactNode, type SelectHTMLAttributes } from 'react'
+import { cloneElement, isValidElement, useId, type InputHTMLAttributes, type ReactElement, type Ref, type ReactNode, type SelectHTMLAttributes } from 'react'
 import { Search, X } from 'lucide-react'
 import { cx } from './cx'
 import { fieldCls, type FieldSize } from './fieldStyles'
@@ -65,6 +65,7 @@ export function Field({
 }
 
 export interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'size'> {
+  ref?: Ref<HTMLInputElement>
   size?: FieldSize
   invalid?: boolean
 }

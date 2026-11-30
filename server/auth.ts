@@ -331,8 +331,8 @@ export function auth(env: { NETMAP_USER?: string; NETMAP_PASS?: string }): Serve
           return redirect(res, rt)
         }
         if (path === '/api/me') { res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }); return void res.end(JSON.stringify(user)) }
-        // Kelola pengguna & akun sendiri kini di SPA (Akses → Pengguna, panel akun di sidebar); tautan lama diarahkan ke sana
-        if (path === '/admin' || path === '/account') { res.writeHead(302, { location: path === '/admin' ? '/akses?tab=pengguna' : '/' }); return void res.end() }
+        // Kelola pengguna & akun sendiri kini di SPA (Akses → Pengguna, Akun saya); tautan lama diarahkan ke sana
+        if (path === '/admin' || path === '/account') { res.writeHead(302, { location: path === '/admin' ? '/akses?tab=pengguna' : '/akun' }); return void res.end() }
         if (path === '/api/users') {
           if (!can(user, 'admin')) return json(res, 403, { ok: false, message: 'Hanya admin' })
           if (req.method === 'GET') return json(res, 200, users.list())

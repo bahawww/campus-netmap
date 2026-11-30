@@ -345,7 +345,6 @@ function Ports({ d, className }: { d: Detail; className?: string }) {
         columns={columns}
         rows={rows}
         rowKey={(p) => p.name}
-        rowTone={(p) => (p.status === 'down' ? 'error' : p.status !== 'up' ? 'warning' : undefined)}
         empty={
           <EmptyState
             compact

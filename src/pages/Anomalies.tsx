@@ -360,7 +360,6 @@ export default function Anomalies() {
                 sortBy={sortBy}
                 sortDir={sortDir}
                 onSort={toggleSort}
-                rowTone={(x) => (x.state === 'aktif' && x.severity === 'critical' ? 'error' : undefined)}
                 empty={
                   items.length > 0 ? (
                     <EmptyState
