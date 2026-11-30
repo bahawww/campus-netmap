@@ -55,12 +55,10 @@ export function TableBody({ children }: { children: ReactNode }) {
 
 export function TableRow({
   selected = false,
-  tone,
   className,
   children,
 }: {
   selected?: boolean
-  tone?: 'warning' | 'error'
   className?: string
   children: ReactNode
 }) {
@@ -68,13 +66,7 @@ export function TableRow({
     <tr
       className={cx(
         'border-b border-(--color-border) last:border-b-0',
-        selected
-          ? 'bg-(--color-surface-accent)'
-          : tone === 'error'
-            ? 'bg-(--color-surface-error)'
-            : tone === 'warning'
-              ? 'bg-(--color-surface-warning)'
-              : 'hover:bg-(--color-surface-2)/60',
+        selected ? 'bg-(--color-surface-accent)' : 'hover:bg-(--color-surface-2)/60',
         className,
       )}
     >
@@ -182,7 +174,6 @@ export function DataTable<T>({
   sortBy,
   sortDir,
   onSort,
-  rowTone,
   mobileCard,
   empty,
 }: {
@@ -195,7 +186,6 @@ export function DataTable<T>({
   sortBy?: string | null
   sortDir?: SortDir
   onSort?: (key: string) => void
-  rowTone?: (row: T) => 'warning' | 'error' | undefined
   mobileCard?: (row: T) => ReactNode
   empty?: ReactNode
 }) {
@@ -217,7 +207,7 @@ export function DataTable<T>({
         </TableHead>
         <TableBody>
           {rows.map((r) => (
-            <TableRow key={rowKey(r)} tone={rowTone?.(r)}>
+            <TableRow key={rowKey(r)}>
               {columns.map((c) => (
                 <TableTd
                   key={c.key}
