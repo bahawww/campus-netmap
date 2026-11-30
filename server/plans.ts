@@ -2,7 +2,6 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { randomBytes } from 'node:crypto'
 import { resolve } from 'node:path'
 import type { ServerPlugin } from './host.ts'
-import { audit } from './audit.ts'
 import { can, reqUser } from './auth.ts'
 import { dataDir } from './db.ts'
 
@@ -40,7 +39,6 @@ export function plans(): ServerPlugin {
           if (!ext) return json(415, { error: 'bukan PNG/JPEG' })
           const id = `${randomBytes(12).toString('hex')}.${ext}`
           writeFileSync(resolve(dir, id), buf)
-          audit(req, 'denah.unggah', id)
           json(200, { id })
         })
       })

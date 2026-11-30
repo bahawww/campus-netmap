@@ -1,8 +1,8 @@
-import { Trophy } from '../icons'
 import { logArr, useLog, useMe } from '../collab'
 import { cx, hint, section, summary } from '../ui'
 
 // Skor = jumlah item yang diubah per orang, dihitung dari log perubahan (maks. ±500 entri terakhir, "N item" dihitung N; seret beruntun sudah digabung jadi satu baris).
+const MEDAL = ['🥇', '🥈', '🥉']
 const items = (x: string) => Number(/ (\d+) item$/.exec(x)?.[1] ?? 1)
 
 export default function Leaderboard() {
@@ -21,21 +21,13 @@ export default function Leaderboard() {
   const top = rows[0]?.score || 1
   return (
     <details className={section}>
-      <summary className={summary}>
-        <Trophy aria-hidden="true" className="size-3.5 shrink-0 text-(--color-muted)" />
-        <span>Leaderboard kontributor</span>
-      </summary>
+      <summary className={summary}>🏆 Leaderboard kontributor</summary>
       {rows.length === 0 && <p className={cx(hint, 'my-1.5')}>Belum ada perubahan tercatat.</p>}
-      <ol className="my-2 list-none space-y-1.5 p-0 text-body">
+      <ol className="my-2 list-none space-y-1.5 p-0 text-[13px]">
         {rows.map((r, i) => (
           <li key={r.name}>
-            <div className="flex justify-between gap-2">
-              <span className="tabular-nums">{i + 1}. <b className="font-title">{r.name}</b>{r.name === me ? ' (kamu)' : ''}</span>
-              <span className="text-caption whitespace-nowrap text-(--color-muted) tabular-nums">{r.score} item · {r.edits} edit</span>
-            </div>
-            <div className="mt-1 h-1.5 rounded-full bg-(--color-surface-2)">
-              <i className={cx('block h-full rounded-full', r.name === me ? 'bg-(--color-accent-fill)' : 'bg-(--color-chart-2)')} style={{ width: `${(r.score / top) * 100}%` }} />
-            </div>
+            <div className="flex justify-between gap-2"><span>{MEDAL[i] ?? `${i + 1}.`} <b>{r.name}</b>{r.name === me ? ' (kamu)' : ''}</span><span className="text-xs whitespace-nowrap text-slate-500">{r.score} item · {r.edits} edit</span></div>
+            <div className="mt-1 h-1.5 rounded-full bg-slate-100"><i className={cx('block h-full rounded-full', r.name === me ? 'bg-primary-600' : 'bg-orange-500')} style={{ width: `${(r.score / top) * 100}%` }} /></div>
           </li>
         ))}
       </ol>

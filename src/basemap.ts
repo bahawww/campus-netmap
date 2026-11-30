@@ -1,11 +1,9 @@
-import { MAP } from './mapPalette'
-
-// Meredam peta dasar supaya data (gedung, status) yang menonjol: warna dikurangi saturasinya dan dicondongkan ke batu hangat netral (--map-ground).
+// Meredam peta dasar supaya data (gedung, status) yang menonjol: warna dikurangi saturasinya dan dicerahkan.
 // Hanya string warna literal (#hex, rgb(), hsl()) yang disentuh, termasuk di dalam ekspresi dan stop.
-const SAT = 0.35 // sisa saturasi (rendah agar basemap grafit/batu hangat netral)
-const LIGHT = 0.14
-const TINT = 0.25
-const WARM = MAP.light.groundRgb
+const SAT = 0.8 // sisa saturasi
+const LIGHT = 0.12 // porsi menuju putih
+const TINT = 0.2 // porsi menuju biru dingin, supaya peta tidak krem/abu
+const COOL = [214, 228, 255]
 
 const hsl2rgb = (h: number, s: number, l: number): [number, number, number] => {
   const a = s * Math.min(l, 1 - l)
@@ -25,6 +23,8 @@ function parse(s: string): [number, number, number, number] | null {
   if (m) return [...hsl2rgb(+m[1], +m[2] / 100, +m[3] / 100), m[4] === undefined ? 1 : +m[4]]
   return null
 }
+// Mode gelap ala peta malam: daratan paling gelap, bangunan/taman/air sedikit lebih terang (terbalik dari mode terang),
+// jalan lebih terang lagi dengan casing gelap. Hue hangat (krem/cokelat) dan abu digeser ke biru dingin.
 function rgb2hsl(r: number, g: number, b: number): [number, number, number] {
   r /= 255; g /= 255; b /= 255
   const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2
@@ -33,41 +33,34 @@ function rgb2hsl(r: number, g: number, b: number): [number, number, number] {
   const h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4
   return [h * 60, sat, l]
 }
-// Mode gelap grafit hangat (selaras --map-ground #141715): daratan paling gelap, bangunan sedikit lebih terang, jalan grafit pucat
 const darken = (s: string) => {
   const c = parse(s)
   if (!c) return s
   const [h, sat, l] = rgb2hsl(c[0], c[1], c[2])
-  const neutral = sat < 0.15 || (h >= 15 && h <= 75)
-  const [r, g, b] = hsl2rgb(neutral ? 120 : h, neutral ? 0.04 : Math.min(sat, 0.35) * 0.3, 0.075 + (1 - l) * 0.28)
+  const cool = sat < 0.12 || (h >= 15 && h <= 75)
+  const [r, g, b] = hsl2rgb(cool ? 222 : h, cool ? 0.14 : Math.min(sat, 0.5) * 0.5, 0.055 + (1 - l) * 0.4)
   return `rgba(${Math.round(r)},${Math.round(g)},${Math.round(b)},${c[3]})`
 }
 const ROAD = /road|highway|motorway|trunk|primary|secondary|tertiary|street|bridge|tunnel|service|path|link|ferry|aeroway/
-const roadColor = (id: string, dark: boolean) => {
-  const bm = (dark ? MAP.dark : MAP.light).basemap
-  return /casing/.test(id) ? bm.roadMinorCasing : /motorway|trunk|primary/.test(id) ? bm.roadMajor : bm.roadMinor
-}
+const roadColor = (id: string) => (/casing/.test(id) ? '#151820' : /motorway|trunk|primary/.test(id) ? '#3b4352' : '#2b313c')
+let conv = (s: string) => mute(s)
 const mute = (s: string) => {
   const c = parse(s)
   if (!c) return s
   const [r, g, b, a] = c
   const y = 0.299 * r + 0.587 * g + 0.114 * b
-  const out = [r, g, b].map((v, i) => Math.round(((y + (v - y) * SAT) * (1 - LIGHT) + 255 * LIGHT) * (1 - TINT) + WARM[i] * TINT))
+  const out = [r, g, b].map((v, i) => Math.round(((y + (v - y) * SAT) * (1 - LIGHT) + 255 * LIGHT) * (1 - TINT) + COOL[i] * TINT))
   return `rgba(${out[0]},${out[1]},${out[2]},${a})`
 }
-const walk = (v: unknown, conv: (s: string) => string): unknown =>
-  typeof v === 'string' ? conv(v) : Array.isArray(v) ? v.map((x) => walk(x, conv)) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x, conv)])) : v
+const walk = (v: unknown): unknown =>
+  typeof v === 'string' ? conv(v) : Array.isArray(v) ? v.map(walk) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)])) : v
 
 export function muteStyleLayer<T extends { paint?: Record<string, unknown> }>(l: T, dark = false): T {
   if (!l.paint) return l
-  const conv = dark ? darken : mute
+  conv = dark ? darken : mute
   const { id, type } = l as unknown as { id?: string; type?: string }
-  const bm = (dark ? MAP.dark : MAP.light).basemap
-  if (id === 'background') return { ...l, paint: { ...l.paint, 'background-color': bm.land } }
-  if (id === 'building' && type === 'fill') {
-    return { ...l, paint: { ...l.paint, 'fill-color': bm.building, 'fill-outline-color': bm.buildingOutline } }
-  }
+  // jalan (garis): warna tetap menurut kelasnya, bukan hasil konversi, supaya selalu lebih terang dari daratan
   const road = dark && type === 'line' && !!id && ROAD.test(id) && !/rail|boundary|oneway|arrow|label/.test(id)
-  const paint = Object.fromEntries(Object.entries(l.paint).map(([k, v]) => [k, road && k === 'line-color' ? roadColor(id!, dark) : /color$/.test(k) ? walk(v, conv) : v]))
+  const paint = Object.fromEntries(Object.entries(l.paint).map(([k, v]) => [k, road && k === 'line-color' ? roadColor(id!) : /color$/.test(k) ? walk(v) : v]))
   return { ...l, paint }
 }
