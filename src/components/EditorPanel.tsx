@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { follow, me, undoAll } from '../collab'
 import { textOn, cx, h3, hint } from '../ui'
-import { ArrowLeft, ArrowRight, Check, CircleHelp, Database, Eye, Layers, MoreVertical, PanelLeftClose, PencilRuler, RotateCcw, Search, ShieldCheck, SlidersHorizontal, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, CircleHelp, Database, Eye, Layers, MoreVertical, PanelLeftClose, PencilRuler, RotateCcw, Search, ShieldCheck, SlidersHorizontal, X } from '../icons'
 import { Button, IconButton } from './ui/Button'
 import { InlineConfirm } from './ui/InlineConfirm'
 import { Tabs, TabPanel } from './ui/Tabs'

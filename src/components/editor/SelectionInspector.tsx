@@ -25,15 +25,15 @@ import {
   Server,
   Waypoints,
   Wifi,
-  type LucideIcon,
-} from 'lucide-react'
+  type Icon,
+} from '../../icons'
 import { DeviceInspector, DoorInspector, LinkInspector, NumField } from '../inspectors'
 import { type EditorCtx } from './ctx'
 import { RotateFlip, ColorPick } from './shared'
 import { DEF, KINDS } from './consts'
 import { resolveStoredColor } from '../../mapPalette'
 
-const ARRANGE: [Arrange, LucideIcon, string][] = [
+const ARRANGE: [Arrange, Icon, string][] = [
   ['left', AlignStartVertical, 'Rata kiri'],
   ['cx', AlignCenterVertical, 'Tengah horizontal'],
   ['right', AlignEndVertical, 'Rata kanan'],
@@ -44,7 +44,7 @@ const ARRANGE: [Arrange, LucideIcon, string][] = [
   ['distV', AlignVerticalSpaceAround, 'Sebar vertikal (min 3)'],
 ]
 // Tambah cepat dari panel ruangan: perangkat ditaruh di dalam ruangan, pintu lewat alat Pintu
-const QUICK: ['door' | DeviceType, LucideIcon, string][] = [['door', DoorOpen, 'Pintu'], ['ap', Wifi, 'AP'], ['switch', Waypoints, 'Switch'], ['router', RouterIcon, 'Router'], ['server', Server, 'Server']]
+const QUICK: ['door' | DeviceType, Icon, string][] = [['door', DoorOpen, 'Pintu'], ['ap', Wifi, 'AP'], ['switch', Waypoints, 'Switch'], ['router', RouterIcon, 'Router'], ['server', Server, 'Server']]
 export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
   const { data, updateRoom, setPts, setStairRange, ed, selectedIds, floors, sel, devs, link, dev, door, room, pts, size, c } = ctx
   return (

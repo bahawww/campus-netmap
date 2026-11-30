@@ -1,7 +1,7 @@
 // Komponen Formwork yang dipakai dashboard NetTwin.
 // Primitif umum (Segmented, EmptyState, Badge) disatukan di src/components/ui/ dan diekspor ulang dari sini agar tidak ada implementasi ganda.
 import { useId, type CSSProperties, type ReactNode } from 'react'
-import { TrendingDown, TrendingUp } from 'lucide-react'
+import { TrendingDown, TrendingUp } from '../icons'
 import { cx } from '../components/ui/cx'
 import { Badge } from '../components/ui/Badge'
 import { TONE_BG, type Tone } from './styles'

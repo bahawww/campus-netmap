@@ -1,7 +1,7 @@
 // Halaman /pemantauan: telemetri ping/RTT, dampak perangkat down, pola topologi, kejadian, dan integrasi LibreNMS.
 // Dibangun di atas primitif bersama dan token peran --color-* (PLAN.md §6, §10 Q3).
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ArrowRight, Download, ExternalLink, MapPin } from 'lucide-react'
+import { ArrowRight, Download, ExternalLink, MapPin } from '../icons'
 import { useDataStore, type Data } from '../dataStore'
 import { buildGraph, impactOf } from '../analysis'
 import {

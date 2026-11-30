@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight } from '../icons'
 import type { Data } from '../dataStore'
 import { buildGraph, impactOf, shortestPath, spofRisks, useAnalysis } from '../analysis'
 import { coverageCached } from '../coverage'

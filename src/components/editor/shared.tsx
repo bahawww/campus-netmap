@@ -1,7 +1,7 @@
 import { useEditorStable } from '../../editorStore'
 import { tools } from '../../ui'
 import { Button, IconButton } from '../ui/Button'
-import { FlipHorizontal2, FlipVertical2, RotateCcw, RotateCw } from 'lucide-react'
+import { FlipHorizontal2, FlipVertical2, RotateCcw, RotateCw } from '../../icons'
 
 // Tombol putar & balik untuk pilihan aktif (ruangan terpilih, atau denah gedung di mode gedung)
 export function RotateFlip({ title }: { title?: string }) {

@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, HelpCircle, Wrench, XCircle } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, HelpCircle, Wrench, XCircle } from '../../icons'
 import { cx } from './cx'
 
 export type DeviceStatusTone = 'up' | 'down' | 'warning' | 'unknown' | 'maintenance'

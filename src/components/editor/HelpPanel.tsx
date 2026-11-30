@@ -1,4 +1,4 @@
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft } from '../../icons'
 import { cx, kbd } from '../../ui'
 import { Button } from '../ui/Button'
 

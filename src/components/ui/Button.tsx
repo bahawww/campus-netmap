@@ -1,5 +1,5 @@
 import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react'
-import { Loader2 } from 'lucide-react'
+import { Loader2 } from '../../icons'
 import { cx } from './cx'
 import { buttonCls, iconButtonCls, type ButtonSize, type ButtonVariant, type IconButtonVariant } from './buttonStyles'
 

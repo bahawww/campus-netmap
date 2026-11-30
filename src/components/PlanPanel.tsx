@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Check, Move, Upload } from 'lucide-react'
+import { Check, Move, Upload } from '../icons'
 import { useDataStore } from '../dataStore'
 import { Button } from './ui/Button'
 import { InlineConfirm } from './ui/InlineConfirm'
