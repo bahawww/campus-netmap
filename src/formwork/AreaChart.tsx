@@ -1,6 +1,6 @@
 // Grafik garis/area bersama: sumbu Y mulai dari 0 (lie factor 1), mendukung celah null,
-// 5 seri dengan warna token + pola garis wajib untuk seri >= 2, tanpa gradien area,
-// serta inspeksi keyboard, sentuh, dan pembaca layar.
+// 5 seri dengan warna token + pola garis wajib untuk seri >= 2, seri utama bergaris 2px dengan gradien
+// area halus (hanya seri pertama), grid tipis, serta inspeksi keyboard, sentuh, dan pembaca layar.
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { cx } from '../components/ui/cx'
 
@@ -95,6 +95,7 @@ export function AreaChart({
   fmt?: (v: number) => string
 }) {
   const tid = useId()
+  const gradId = `fw-area-${tid.replace(/\W/g, '')}`
   const [hover, setHover] = useState<number | null>(null)
   const [focused, setFocused] = useState<number | null>(null)
   const pointRefs = useRef<(SVGGElement | null)[]>([])
@@ -235,10 +236,17 @@ export function AreaChart({
           onPointerLeave={() => setHover(null)}
         >
           <title id={tid}>{`${title}. ${formatReadout(summaryAt)}`}</title>
+          {/* Satu gradien sebidang plot (userSpaceOnUse) agar tiap segmen bercelah memudar sama, bukan penuh per segmen. */}
+          <defs>
+            <linearGradient id={gradId} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1={padT} y2={padT + ch}>
+              <stop offset="0" stopColor={seriesColor(series[0]?.tone, 0)} stopOpacity={0.22} />
+              <stop offset="1" stopColor={seriesColor(series[0]?.tone, 0)} stopOpacity={0} />
+            </linearGradient>
+          </defs>
 
           {ticks.map((t, i) => (
             <g key={i}>
-              <line x1={padL} x2={width - padR} y1={y(t)} y2={y(t)} stroke="var(--color-border)" strokeWidth="1" />
+              <line x1={padL} x2={width - padR} y1={y(t)} y2={y(t)} stroke={i === 0 ? 'var(--color-border)' : 'var(--color-surface-2)'} strokeWidth="1" />
               <text x={padL - 8} y={y(t) + 4} textAnchor="end" fill="var(--color-subtle)" className="tabular-nums">
                 {fmt(t)}
               </text>
@@ -289,14 +297,13 @@ export function AreaChart({
                       {si === 0 && (
                         <path
                           d={`M ${x(seg[0].i).toFixed(1)},${baseLineY.toFixed(1)} L ${pts.join(' L ')} L ${x(seg[seg.length - 1].i).toFixed(1)},${baseLineY.toFixed(1)} Z`}
-                          fill={color}
-                          fillOpacity={0.08}
+                          fill={`url(#${gradId})`}
                         />
                       )}
                       <polyline
                         fill="none"
                         stroke={color}
-                        strokeWidth={si === 0 ? 1.75 : 1.5}
+                        strokeWidth={si === 0 ? 2 : 1.5}
                         strokeDasharray={dash}
                         strokeLinejoin="round"
                         strokeLinecap="round"

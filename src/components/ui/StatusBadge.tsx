@@ -12,10 +12,10 @@ const LABELS: Record<DeviceStatusTone, string> = {
   maintenance: 'Pemeliharaan',
 }
 
-// Hanya status down yang terisi solid (--fw-error-fill); lainnya memakai permukaan tint padat (PLAN.md §4).
+// Semua status memakai pil tint (permukaan status + teks status), termasuk down (showcase Opsi 0, papan baris "0 · Apple dipoles").
 const TONE_CLS: Record<DeviceStatusTone, string> = {
   up: 'bg-(--color-surface-success) text-(--color-success)',
-  down: 'bg-(--color-error-fill) text-(--color-on-fill)',
+  down: 'bg-(--color-surface-error) text-(--color-error)',
   warning: 'bg-(--color-surface-warning) text-(--color-warning)',
   unknown: 'bg-(--color-surface-2) text-(--color-muted)',
   maintenance: 'bg-(--color-surface-2) text-(--color-muted)',

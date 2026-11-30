@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { create } from 'zustand'
 import { AlertCircle, AlertTriangle, CheckCircle2, Info, X } from 'lucide-react'
 import { cx } from './cx'
-import { Button, IconButton } from './Button'
 
 export type ToastTone = 'success' | 'error' | 'warning' | 'info'
 
@@ -50,19 +49,8 @@ export const toast = {
   info: (message: string, opts?: ToastOptions) => useToastStore.getState().push('info', message, opts),
 }
 
-const RULE: Record<ToastTone, string> = {
-  success: 'border-l-(--color-success)',
-  error: 'border-l-(--color-error)',
-  warning: 'border-l-(--color-warning)',
-  info: 'border-l-(--color-accent)',
-}
-
-const ICON_CLS: Record<ToastTone, string> = {
-  success: 'text-(--color-success)',
-  error: 'text-(--color-error)',
-  warning: 'text-(--color-warning)',
-  info: 'text-(--color-accent)',
-}
+// Tombol di atas pil tinta: tombol ghost biasa memakai teks muted dan hover terang, keduanya tak terbaca di atas tinta.
+const ON_INK_BTN = 'inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full text-(--color-on-ink) hover:bg-(--color-on-ink)/15 focus-visible:outline-2 focus-visible:outline-(--color-on-ink) focus-visible:outline-offset-1 pointer-coarse:min-h-11 pointer-coarse:min-w-11'
 
 const ICONS = {
   success: CheckCircle2,
@@ -88,29 +76,23 @@ function ToastCard({ item, onDismiss }: { item: ToastItem; onDismiss: (id: numbe
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
-      className={cx(
-        'pointer-events-auto flex items-center gap-2.5 rounded-card border border-(--color-border) border-l-3 bg-(--color-bg) px-3 py-2.5 text-caption font-title text-(--color-fg) shadow-float',
-        RULE[item.tone],
-      )}
+      className="pointer-events-auto flex items-center gap-2 rounded-full bg-(--color-ink) py-1.5 pr-1.5 pl-3.5 text-caption font-title text-(--color-on-ink) shadow-float"
     >
-      <Icon className={cx('size-4 shrink-0', ICON_CLS[item.tone])} aria-hidden="true" />
-      <span className="min-w-0 flex-1">{item.message}</span>
+      {/* Ikon ikut warna teks: warna status terang tidak cukup kontras di atas tinta; bentuk ikon + role membawa nadanya. */}
+      <Icon className="size-3.5 shrink-0" aria-hidden="true" />
+      <span className="min-w-0 flex-1 py-0.5">{item.message}</span>
       {item.action && (
-        <Button
-          size="sm"
-          variant="ghost"
+        <button
+          type="button"
+          className={cx(ON_INK_BTN, 'h-6 px-2.5 underline-offset-2 hover:underline')}
           onClick={() => { item.action?.onClick(); onDismiss(item.id) }}
         >
           {item.action.label}
-        </Button>
+        </button>
       )}
-      <IconButton
-        label="Tutup notifikasi"
-        variant="ghost"
-        size="sm"
-        icon={<X className="size-3.5" aria-hidden="true" />}
-        onClick={() => onDismiss(item.id)}
-      />
+      <button type="button" aria-label="Tutup notifikasi" className={cx(ON_INK_BTN, 'size-6')} onClick={() => onDismiss(item.id)}>
+        <X className="size-3.5" aria-hidden="true" />
+      </button>
     </div>
   )
 }

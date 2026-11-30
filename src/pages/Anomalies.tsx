@@ -93,7 +93,7 @@ export default function Anomalies() {
       header: 'Waktu',
       sortable: true,
       muted: true,
-      cell: (x) => <time dateTime={new Date(x.t).toISOString()} className="text-caption whitespace-nowrap tabular-nums">{when(x.t)}</time>,
+      cell: (x) => <time dateTime={new Date(x.t).toISOString()} className="text-caption whitespace-nowrap font-mono tabular-nums">{when(x.t)}</time>,
     },
     {
       key: 'perangkat',
@@ -218,7 +218,7 @@ export default function Anomalies() {
         )}
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-          <Card
+          <Card variant="plain"
             className="lg:col-span-8"
             title="Anomali per hari"
             subtitle="7 hari terakhir berdasarkan tingkat keparahan"
@@ -256,7 +256,7 @@ export default function Anomalies() {
             )}
           </Card>
 
-          <Card
+          <Card variant="plain"
             className="lg:col-span-4"
             title="Sedang aktif"
             meta={h ? <span className="tabular-nums">{active.length} aktif</span> : undefined}
@@ -274,7 +274,7 @@ export default function Anomalies() {
                     <a
                       href={devicePath(a.device)}
                       onClick={(e) => onLinkClick(e)}
-                      className="flex items-start gap-3 rounded-chip py-2.5 transition-colors duration-(--motion-dur-fast) hover:bg-(--color-surface)/60"
+                      className="flex items-start gap-3 rounded-chip py-2.5 transition-colors duration-(--motion-dur-fast) hover:bg-(--color-surface-2)/60"
                     >
                       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                         <span className="truncate text-body font-title text-(--color-fg)">{a.title}</span>
@@ -285,7 +285,7 @@ export default function Anomalies() {
                       <span className="flex shrink-0 flex-col items-end gap-0.5">
                         <span
                           className={cx(
-                            'text-body font-figure tabular-nums',
+                            'text-body font-figure font-mono tabular-nums',
                             a.severity === 'critical' ? 'text-(--color-error)' : 'text-(--color-warning)',
                           )}
                         >
@@ -308,7 +308,7 @@ export default function Anomalies() {
             )}
           </Card>
 
-          <Card
+          <Card variant="plain"
             className="lg:col-span-12"
             title="Riwayat anomali"
             subtitle="Semua deteksi 7 hari terakhir dan status penanganannya"
@@ -391,7 +391,7 @@ export default function Anomalies() {
                         </div>
                         <span
                           className={cx(
-                            'shrink-0 text-body font-figure tabular-nums',
+                            'shrink-0 text-body font-figure font-mono tabular-nums',
                             x.severity === 'critical' ? 'text-(--color-error)' : 'text-(--color-warning)',
                           )}
                         >
@@ -405,7 +405,7 @@ export default function Anomalies() {
                             {x.severity === 'critical' ? 'Kritis' : 'Peringatan'}
                           </Badge>
                         </div>
-                        <span className="text-caption tabular-nums text-(--color-muted)">
+                        <span className="text-caption font-mono tabular-nums text-(--color-muted)">
                           {when(x.t)} ({dur(x.durationMin)})
                         </span>
                       </div>

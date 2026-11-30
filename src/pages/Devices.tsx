@@ -77,7 +77,7 @@ function PortCell({ u, name }: { u?: PortUse; name: string }) {
   if (!u?.total) return <span className="text-(--color-subtle)">-</span>
   return (
     <span className="flex w-20 flex-col gap-1" title={u.over ? 'Kabel lebih banyak dari jumlah port' : undefined}>
-      <span className={cx('inline-flex items-center gap-1 tabular-nums text-caption', u.over ? 'text-(--color-error)' : 'text-(--color-fg)')}>
+      <span className={cx('inline-flex items-center gap-1 font-mono tabular-nums text-caption', u.over ? 'text-(--color-error)' : 'text-(--color-fg)')}>
         <span>{u.used}/{u.total}</span>
         {u.over && (
           <>
@@ -349,7 +349,7 @@ export default function Devices() {
 
         {dataErr && (
           <ErrorState
-            title="Data perangkat gagal dimuat"
+            title="Gagal memuat data perangkat"
             description={dataErr}
             retryLabel="Muat ulang"
             onRetry={() => void useDataStore.getState().load()}
@@ -404,7 +404,7 @@ export default function Devices() {
           />
         )}
 
-        <Card
+        <Card variant="plain"
           title="Daftar perangkat"
           subtitle="Semua perangkat yang tercatat pada peta digital twin"
           meta={

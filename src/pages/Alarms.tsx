@@ -192,7 +192,7 @@ function AlarmLedger({
             const isNoting = noting === a.id
             return (
               <FragmentRow key={a.id}>
-                <TableRow tone={a.state === 'open' && !a.suppressed ? 'error' : undefined} className={cx(rowRule(a), isChild && 'bg-(--color-surface)')}>
+                <TableRow tone={a.state === 'open' && !a.suppressed ? 'error' : undefined} className={cx(rowRule(a), isChild && 'bg-(--color-surface-2)')}>
                   <TableTd className="align-top">
                     <div className={cx('flex flex-col gap-1', isChild && 'border-l-2 border-(--color-border-strong) pl-3')}>
                       <div className="flex flex-wrap items-center gap-1.5">
@@ -226,7 +226,7 @@ function AlarmLedger({
                       )}
                     </div>
                   </TableTd>
-                  <TableTd muted className="align-top text-caption whitespace-nowrap tabular-nums">
+                  <TableTd muted className="align-top text-caption whitespace-nowrap font-mono tabular-nums">
                     <time dateTime={new Date(a.opened).toISOString()}>{FMT.format(a.opened)}</time>
                   </TableTd>
                   <TableTd numeric className="align-top whitespace-nowrap">
@@ -272,7 +272,7 @@ function AlarmLedger({
                   )}
                 </TableRow>
                 {edit && isNoting && (
-                  <TableRow className="bg-(--color-surface)">
+                  <TableRow className="bg-(--color-surface-2)">
                     <TableTd className="py-2.5" >
                       <span className="sr-only">Form catatan</span>
                     </TableTd>
@@ -332,8 +332,8 @@ function AlarmLedger({
                   </div>
                 </div>
                 <div className="shrink-0 text-right">
-                  <div className="text-body font-title tabular-nums text-(--color-fg)">{dur((a.resolved_at ?? now) - a.opened)}</div>
-                  <time dateTime={new Date(a.opened).toISOString()} className="text-caption tabular-nums text-(--color-muted)">
+                  <div className="text-body font-title font-mono tabular-nums text-(--color-fg)">{dur((a.resolved_at ?? now) - a.opened)}</div>
+                  <time dateTime={new Date(a.opened).toISOString()} className="text-caption font-mono tabular-nums text-(--color-muted)">
                     {FMT.format(a.opened)}
                   </time>
                 </div>
@@ -679,13 +679,13 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
       key: 'start',
       header: 'Mulai',
       muted: true,
-      cell: (w) => <time dateTime={new Date(w.start).toISOString()} className="text-caption tabular-nums">{FMT.format(w.start)}</time>,
+      cell: (w) => <time dateTime={new Date(w.start).toISOString()} className="text-caption font-mono tabular-nums">{FMT.format(w.start)}</time>,
     },
     {
       key: 'end',
       header: 'Selesai',
       muted: true,
-      cell: (w) => <time dateTime={new Date(w.end).toISOString()} className="text-caption tabular-nums">{FMT.format(w.end)}</time>,
+      cell: (w) => <time dateTime={new Date(w.end).toISOString()} className="text-caption font-mono tabular-nums">{FMT.format(w.end)}</time>,
     },
     {
       key: 'status',
@@ -722,7 +722,7 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <Card
+      <Card variant="plain"
         title="Jadwal maintenance"
         subtitle="Selama window aktif, alarm perangkat yang tercakup diredam dan notifikasi Telegram tidak dikirim"
         meta={<span className="tabular-nums">{activeCount} aktif, {scheduledCount} terjadwal</span>}
@@ -776,7 +776,7 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
       </Card>
 
       {edit && (
-        <Card title="Buat window" subtitle="Durasi maksimal 7 hari">
+        <Card variant="plain" title="Buat window" subtitle="Durasi maksimal 7 hari">
           <MaintForm />
         </Card>
       )}
@@ -841,7 +841,7 @@ function AnomaliesTab() {
   ]
 
   return (
-    <Card
+    <Card variant="plain"
       title="Anomali AI terkait"
       subtitle="Deteksi anomali model isolation forest di atas ambang skor 0.80"
       meta={
@@ -889,7 +889,7 @@ function AnomaliesTab() {
                   <Badge tone="neutral" size="sm">{a.durationMin} mnt</Badge>
                 </div>
               </div>
-              <span className={cx('text-body font-figure tabular-nums', a.severity === 'critical' ? 'text-(--color-error)' : 'text-(--color-warning)')}>
+              <span className={cx('text-body font-figure font-mono tabular-nums', a.severity === 'critical' ? 'text-(--color-error)' : 'text-(--color-warning)')}>
                 {a.score.toFixed(2)}
               </span>
             </div>
@@ -1051,7 +1051,7 @@ export default function Alarms() {
             </div>
           )}
 
-          <Card
+          <Card variant="plain"
             title="Alarm aktif"
             subtitle="Alarm anak otomatis dilipat di bawah perangkat akar penyebabnya"
             meta={<span className="tabular-nums">{filteredActive.length} dari {active.length}</span>}
@@ -1114,7 +1114,7 @@ export default function Alarms() {
         </TabPanel>
 
         <TabPanel id="riwayat" value={tab} idPrefix="alarm-tabs" className="flex flex-col gap-4">
-          <Card
+          <Card variant="plain"
             title="Riwayat alarm"
             subtitle="100 alarm terakhir yang sudah selesai"
             meta={

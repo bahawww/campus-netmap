@@ -472,8 +472,9 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
         {!bleed && <EdgeBlur />}
         <header
           className={cx(
-            'z-50 flex h-13 shrink-0 items-center justify-between gap-2 border-b border-(--color-border) px-3 sm:px-4 print:hidden',
-            bleed ? 'sticky top-0 bg-(--color-bg)' : 'absolute inset-x-0 top-0',
+            'z-50 flex h-13 shrink-0 items-center justify-between gap-2 px-3 sm:px-4 print:hidden',
+            // Halaman gulir dipisah oleh pita blur (EdgeBlur), bukan garis; peta (bleed) tetap bergaris karena tanpa blur.
+            bleed ? 'sticky top-0 border-b border-(--color-border) bg-(--color-bg)' : 'absolute inset-x-0 top-0',
           )}
         >
           <div className="flex min-w-0 items-center gap-2">

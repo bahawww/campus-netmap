@@ -390,14 +390,14 @@ export default function Laporan() {
           <section aria-label="Ringkasan SLA kampus" className="grid grid-cols-2 gap-px overflow-hidden rounded-card border border-(--color-border) bg-(--color-border) sm:grid-cols-4">
             <div className="flex min-w-0 flex-col gap-1 bg-(--color-bg) p-4">
               <span className="truncate text-caption text-(--color-muted)">Uptime rata-rata</span>
-              <span className={cx('text-value font-figure tabular-nums', summary.avgUptime !== null && summary.avgUptime < rep.target ? 'text-(--color-warning)' : 'text-(--color-fg)')}>
+              <span className={cx('text-value font-figure font-mono tabular-nums', summary.avgUptime !== null && summary.avgUptime < rep.target ? 'text-(--color-warning)' : 'text-(--color-fg)')}>
                 {pct(summary.avgUptime, 2)}
               </span>
               <span className="truncate text-caption text-(--color-subtle) tabular-nums">Target {rep.target}%</span>
             </div>
             <div className="flex min-w-0 flex-col gap-1 bg-(--color-bg) p-4">
               <span className="truncate text-caption text-(--color-muted)">Memenuhi target</span>
-              <span className="text-value font-figure text-(--color-fg) tabular-nums">
+              <span className="text-value font-figure text-(--color-fg) font-mono tabular-nums">
                 {summary.met}/{summary.monitored}
               </span>
               <span className="truncate text-caption text-(--color-subtle)">
@@ -406,12 +406,12 @@ export default function Laporan() {
             </div>
             <div className="flex min-w-0 flex-col gap-1 bg-(--color-bg) p-4">
               <span className="truncate text-caption text-(--color-muted)">Total insiden</span>
-              <span className="text-value font-figure text-(--color-fg) tabular-nums">{summary.totalIncidents}</span>
+              <span className="text-value font-figure text-(--color-fg) font-mono tabular-nums">{summary.totalIncidents}</span>
               <span className="truncate text-caption text-(--color-subtle)">Dalam {days} hari terakhir</span>
             </div>
             <div className="flex min-w-0 flex-col gap-1 bg-(--color-bg) p-4">
               <span className="truncate text-caption text-(--color-muted)">Cakupan data</span>
-              <span className={cx('text-value font-figure tabular-nums', summary.avgCoverage < 80 ? 'text-(--color-warning)' : 'text-(--color-fg)')}>
+              <span className={cx('text-value font-figure font-mono tabular-nums', summary.avgCoverage < 80 ? 'text-(--color-warning)' : 'text-(--color-fg)')}>
                 {pct(summary.avgCoverage, 1)}
               </span>
               <span className="truncate text-caption text-(--color-subtle)">
@@ -421,7 +421,7 @@ export default function Laporan() {
           </section>
         ) : null}
 
-        <Card
+        <Card variant="plain"
           title={`SLA dan uptime, ${days} hari terakhir`}
           subtitle={
             rep && !loading
@@ -559,7 +559,7 @@ export default function Laporan() {
                           </span>
                         </span>
                         <span className="flex shrink-0 flex-col items-end gap-1">
-                          <span className={cx('text-body font-figure tabular-nums', low ? 'text-(--color-warning)' : 'text-(--color-fg)')}>
+                          <span className={cx('text-body font-figure font-mono tabular-nums', low ? 'text-(--color-warning)' : 'text-(--color-fg)')}>
                             {pct(b.uptime, 3)}
                           </span>
                           {low && <StatusBadge status="warning" label="Di bawah target" compact />}
@@ -569,19 +569,19 @@ export default function Laporan() {
                       <dl className="grid grid-cols-2 gap-2 border-t border-(--color-border) pt-2.5 text-caption">
                         <div className="flex justify-between gap-2">
                           <dt className="text-(--color-muted)">RTT</dt>
-                          <dd className="tabular-nums text-(--color-fg)">{b.rtt === null ? '-' : `${b.rtt.toFixed(1)} ms`}</dd>
+                          <dd className="font-mono tabular-nums text-(--color-fg)">{b.rtt === null ? '-' : `${b.rtt.toFixed(1)} ms`}</dd>
                         </div>
                         <div className="flex justify-between gap-2">
                           <dt className="text-(--color-muted)">Insiden</dt>
-                          <dd className="tabular-nums text-(--color-fg)">{b.incidents}</dd>
+                          <dd className="font-mono tabular-nums text-(--color-fg)">{b.incidents}</dd>
                         </div>
                         <div className="flex justify-between gap-2">
                           <dt className="text-(--color-muted)">Down terlama</dt>
-                          <dd className="tabular-nums text-(--color-fg)">{dur(b.longestDown)}</dd>
+                          <dd className="font-mono tabular-nums text-(--color-fg)">{dur(b.longestDown)}</dd>
                         </div>
                         <div className="flex justify-between gap-2">
                           <dt className="text-(--color-muted)">Cakupan</dt>
-                          <dd className={cx('tabular-nums', lowCoverage ? 'text-(--color-warning)' : 'text-(--color-fg)')}>
+                          <dd className={cx('font-mono tabular-nums', lowCoverage ? 'text-(--color-warning)' : 'text-(--color-fg)')}>
                             {pct(b.coverage, 1)}
                           </dd>
                         </div>
@@ -600,7 +600,7 @@ export default function Laporan() {
                                 >
                                   {d.name}
                                 </a>
-                                <span className="flex shrink-0 items-center gap-2 text-caption tabular-nums">
+                                <span className="flex shrink-0 items-center gap-2 text-caption font-mono tabular-nums">
                                   <span className={cx(dLow ? 'font-title text-(--color-warning)' : 'text-(--color-fg)')}>
                                     {pct(d.uptime, 3)}
                                   </span>
@@ -623,7 +623,7 @@ export default function Laporan() {
           )}
         </Card>
 
-        <Card
+        <Card variant="plain"
           id="ekspor"
           className="print:hidden"
           title="Pusat ekspor"

@@ -1,6 +1,6 @@
 // Komponen Formwork yang dipakai dashboard NetTwin.
 // Primitif umum (Segmented, EmptyState, Badge) disatukan di src/components/ui/ dan diekspor ulang dari sini agar tidak ada implementasi ganda.
-import { useId, type ReactNode } from 'react'
+import { useId, type CSSProperties, type ReactNode } from 'react'
 import { TrendingDown, TrendingUp } from 'lucide-react'
 import { cx } from '../components/ui/cx'
 import { Badge } from '../components/ui/Badge'
@@ -10,12 +10,18 @@ export { Segmented } from '../components/ui/Segmented'
 export { EmptyState } from '../components/ui/EmptyState'
 
 // ---- Kartu bento: kepala opsional (judul, subjudul, meta), isi, kaki opsional
-export function Card({ title, subtitle, meta, children, footer, className, id }: {
-  title?: ReactNode; subtitle?: ReactNode; meta?: ReactNode; children: ReactNode; footer?: ReactNode; className?: string; id?: string
+// outline = bergaris (bawaan); plain = permukaan abu tanpa garis, dipisah ruang; float = melayang di atas konten (bayangan, tanpa garis).
+const CARD_VARIANT = {
+  outline: 'border border-(--color-border) bg-(--color-bg)',
+  plain: 'bg-(--color-surface)',
+  float: 'bg-(--color-bg) shadow-float',
+} as const
+export function Card({ title, subtitle, meta, children, footer, className, id, variant = 'outline' }: {
+  title?: ReactNode; subtitle?: ReactNode; meta?: ReactNode; children: ReactNode; footer?: ReactNode; className?: string; id?: string; variant?: keyof typeof CARD_VARIANT
 }) {
   const hid = useId()
   return (
-    <section id={id} aria-labelledby={title ? hid : undefined} className={cx('flex min-w-0 flex-col gap-3 rounded-card border border-(--color-border) bg-(--color-bg) p-5', className)}>
+    <section id={id} aria-labelledby={title ? hid : undefined} className={cx('flex min-w-0 flex-col gap-3 rounded-card p-5', CARD_VARIANT[variant], className)}>
       {(title || subtitle || meta) && (
         <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
           {(title || subtitle) && (
@@ -40,7 +46,7 @@ export function BadgeDot({ tone, children, className }: { tone: Tone; children: 
 }
 
 // ---- Sparkline (charts/Sparkline.tsx)
-export function Sparkline({ values, label, tone = 'neutral', width = 72, height = 28 }: { values: readonly number[]; label: string; tone?: Tone; width?: number; height?: number }) {
+export function Sparkline({ values, label, tone = 'neutral', width = 72, height = 28 }: { values: readonly number[]; label: string; tone?: Tone | 'chart-1'; width?: number; height?: number }) {
   const tid = useId()
   if (values.length < 2) return null
   const pad = 3, min = Math.min(...values), span = Math.max(1e-6, Math.max(...values) - min)
@@ -56,24 +62,46 @@ export function Sparkline({ values, label, tone = 'neutral', width = 72, height 
   )
 }
 
+// ---- Delta KPI: panah + teks bernada (positif hijau, negatif merah)
+type DeltaTone = 'positive' | 'negative' | 'neutral'
+function Delta({ tone = 'neutral', children }: { tone?: DeltaTone; children: ReactNode }) {
+  return (
+    <div className={cx('inline-flex items-center gap-1 text-caption tabular-nums', tone === 'positive' ? 'text-(--color-success)' : tone === 'negative' ? 'text-(--color-error)' : 'text-(--color-muted)')}>
+      {tone === 'positive' ? <TrendingUp aria-hidden className="size-3" /> : tone === 'negative' ? <TrendingDown aria-hidden className="size-3" /> : null}
+      {children}
+    </div>
+  )
+}
+
+// ---- KpiTile: label kecil + angka Geist Mono; hero = angka dinding (--text-wall), bawaan = --text-value
+// spark = garis tren dekoratif di bawah angka (aria-hidden: angkanya sudah ada sebagai teks)
+export function KpiTile({ label, value, variant = 'default', delta, deltaTone, sub, spark, className, style }: {
+  label: ReactNode; value: ReactNode; variant?: 'default' | 'hero'; delta?: ReactNode; deltaTone?: DeltaTone; sub?: ReactNode; spark?: ReactNode; className?: string; style?: CSSProperties
+}) {
+  const hero = variant === 'hero'
+  return (
+    <div style={style} className={cx('flex min-w-0 flex-col gap-1 rounded-frame bg-(--color-surface)', hero ? 'p-5' : 'p-4', className)}>
+      <div className="truncate text-caption text-(--color-muted)">{label}</div>
+      <div className={cx('font-mono font-figure text-(--color-fg) tabular-nums', hero ? 'text-wall' : 'text-value')}>{value}</div>
+      {spark && <div aria-hidden="true">{spark}</div>}
+      {delta && <Delta tone={deltaTone}>{delta}</Delta>}
+      {sub && <div className="truncate text-caption text-(--color-subtle)">{sub}</div>}
+    </div>
+  )
+}
+
 // ---- StatStrip: KPI tanpa kartu, dipisah garis tipis (ui/StatStrip.tsx)
-export interface Stat { id: string; label: string; value: string; delta?: string; tone?: 'positive' | 'negative' | 'neutral'; note?: string; spark?: readonly number[] }
+export interface Stat { id: string; label: string; value: string; delta?: string; tone?: DeltaTone; note?: string; spark?: readonly number[] }
 export function StatStrip({ items, label }: { items: readonly Stat[]; label: string }) {
   return (
     <section aria-label={label} className="grid grid-cols-2 border-y border-(--color-border) bg-(--color-bg) lg:grid-cols-4">
       {items.map((s, i) => {
-        const tone = s.tone ?? 'neutral'
         return (
           <div key={s.id} className={cx('flex min-w-0 items-start justify-between gap-3 border-(--color-border) p-4', i % 2 === 0 && 'border-r', i < 2 && 'max-lg:border-b', i === 1 && 'lg:border-r', i === 3 && 'lg:border-r-0')}>
             <div className="flex min-w-0 flex-col gap-1">
               <div className="truncate text-caption text-(--color-muted)">{s.label}</div>
-              <div className="text-value font-figure text-(--color-fg) tabular-nums">{s.value}</div>
-              {s.delta && (
-                <div className={cx('inline-flex items-center gap-1 text-caption tabular-nums', tone === 'positive' ? 'text-(--color-success)' : tone === 'negative' ? 'text-(--color-error)' : 'text-(--color-muted)')}>
-                  {tone === 'positive' ? <TrendingUp aria-hidden className="size-3" /> : tone === 'negative' ? <TrendingDown aria-hidden className="size-3" /> : null}
-                  {s.delta}
-                </div>
-              )}
+              <div className="font-mono text-value font-figure text-(--color-fg) tabular-nums">{s.value}</div>
+              {s.delta && <Delta tone={s.tone}>{s.delta}</Delta>}
               {s.note && <div className="truncate text-caption text-(--color-subtle)">{s.note}</div>}
             </div>
             {s.spark && <span className="self-end max-sm:hidden"><Sparkline values={s.spark} label={`Tren ${s.label}`} /></span>}

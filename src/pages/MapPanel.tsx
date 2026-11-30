@@ -114,7 +114,7 @@ export default function MapPanel({ className }: { className?: string }) {
 
   const open = () => navigate(twinHref(), { transition: true })
   return (
-    <Card
+    <Card variant="plain"
       className={className}
       title="Digital twin jaringan kampus"
       subtitle={mode === 'fisik' ? 'Denah fisik MapLibre, warna gedung mengikuti status live' : 'Topologi logis antar perangkat dari data kabel aktif'}

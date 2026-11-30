@@ -1,5 +1,9 @@
 import { readFileSync, readdirSync } from 'node:fs'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
+import { Card, KpiTile } from '../src/formwork/ui'
+import { durations } from '../src/formwork/motionTokens'
 import { buttonCls, iconButtonCls } from '../src/components/ui/buttonStyles'
 import { cx } from '../src/components/ui/cx'
 import { fieldCls } from '../src/components/ui/fieldStyles'
@@ -126,14 +130,14 @@ describe('pagar kebersihan primitif (anti-slop & satu sumber token)', () => {
     expect(hits).toEqual([])
   })
 
-  it('StatusBadge memakai label Indonesia dan hanya down yang terisi solid (PLAN §4, §10 Q5)', () => {
+  it('StatusBadge memakai label Indonesia dan semua status berupa pil tint, termasuk down (showcase Opsi 0)', () => {
     const src = readFileSync(new URL('../src/components/ui/StatusBadge.tsx', import.meta.url), 'utf8')
     for (const label of ['Normal', 'Mati', 'Peringatan', 'Tak diketahui', 'Pemeliharaan']) {
       expect(src).toContain(`'${label}'`)
     }
-    expect(src).toMatch(/down:\s*'[^']*bg-\(--color-error-fill\)[^']*text-\(--color-on-fill\)/)
-    const bgFillMatches = [...src.matchAll(/bg-\(--color-[\w-]+-fill\)/g)].map((m) => m[0])
-    expect(bgFillMatches).toEqual(['bg-(--color-error-fill)'])
+    expect(src).toMatch(/down:\s*'bg-\(--color-surface-error\) text-\(--color-error\)'/)
+    expect(src).toContain('rounded-full')
+    expect(src).not.toMatch(/-fill\)/)
   })
 
   it('src/components/ui/index.ts mengekspor seluruh primitif inti Fase 4', () => {
@@ -150,5 +154,80 @@ describe('pagar kebersihan primitif (anti-slop & satu sumber token)', () => {
     ]) {
       expect(indexSrc).toContain(sym)
     }
+  })
+})
+
+describe('primitif showcase Opsi 0: KpiTile, Card, Toast, motion', () => {
+  const html = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el)
+
+  it('KpiTile bawaan: angka Geist Mono tabular --text-value di permukaan abu tanpa garis', () => {
+    const out = html(createElement(KpiTile, { label: 'Alarm', value: '3' }))
+    expect(out).toContain('font-mono')
+    expect(out).toContain('tabular-nums')
+    expect(out).toContain('text-value')
+    expect(out).not.toContain('text-wall')
+    expect(out).toContain('bg-(--color-surface)')
+    expect(out).toContain('rounded-frame') // 12px, keputusan owner 2026-11-30
+    expect(out).not.toMatch(/\bborder\b/)
+    expect(out).toContain('>Alarm<')
+    expect(out).toContain('>3<')
+  })
+
+  it('KpiTile hero memakai --text-wall; delta dan sublabel hanya muncul bila diberikan', () => {
+    const hero = html(createElement(KpiTile, { label: 'Perangkat aktif', value: '27/28', variant: 'hero', delta: '+1', deltaTone: 'positive', sub: 'UP dari total' }))
+    expect(hero).toContain('text-wall')
+    expect(hero).not.toContain('text-value')
+    expect(hero).toContain('+1')
+    expect(hero).toContain('text-(--color-success)')
+    expect(hero).toContain('UP dari total')
+    const bare = html(createElement(KpiTile, { label: 'Latensi', value: '4ms' }))
+    expect(bare).not.toContain('text-(--color-success)')
+    expect(bare).not.toContain('text-(--color-subtle)')
+  })
+
+  it('KpiTile spark: slot opsional di bawah angka, dibungkus aria-hidden; tanpa spark tidak ada svg', () => {
+    const withSpark = html(createElement(KpiTile, { label: 'Latensi', value: '4', spark: createElement('svg', { 'data-t': 'spark' }) }))
+    expect(withSpark).toMatch(/<div aria-hidden="true"><svg data-t="spark"><\/svg><\/div>/)
+    expect(withSpark.indexOf('>4<')).toBeLessThan(withSpark.indexOf('data-t="spark"'))
+    expect(html(createElement(KpiTile, { label: 'Latensi', value: '4' }))).not.toContain('<svg')
+  })
+
+  it('Card: bawaan tetap bergaris; plain tanpa garis di permukaan abu; float memakai shadow-float', () => {
+    const outline = html(createElement(Card, { title: 'A' }, 'x'))
+    expect(outline).toContain('border-(--color-border)')
+    const plain = html(createElement(Card, { title: 'A', variant: 'plain' }, 'x'))
+    expect(plain).not.toMatch(/\bborder\b/)
+    expect(plain).toContain('bg-(--color-surface)')
+    expect(plain).not.toContain('shadow-float')
+    const float = html(createElement(Card, { title: 'A', variant: 'float' }, 'x'))
+    expect(float).not.toMatch(/\bborder\b/)
+    expect(float).toContain('shadow-float')
+  })
+
+  it('Toast berupa pil tinta dengan tombol on-ink (bukan tombol ghost yang tak terbaca di atas tinta)', () => {
+    const src = readFileSync(new URL('../src/components/ui/Toast.tsx', import.meta.url), 'utf8')
+    expect(src).toContain('rounded-full bg-(--color-ink)')
+    expect(src).toContain('text-(--color-on-ink)')
+    expect(src).toContain('aria-label="Tutup notifikasi"')
+    expect(src).not.toMatch(/\bIconButton\b|\bButton\b/)
+  })
+
+  it('token stagger 40ms sama di motionTokens.ts dan tokens.css; utilitas enter mati di reduced-motion', () => {
+    const css = readFileSync(new URL('../src/formwork/tokens.css', import.meta.url), 'utf8')
+    expect(durations.stagger).toBe('40ms')
+    expect(css).toContain(`--motion-stagger: ${durations.stagger};`)
+    const util = css.slice(css.indexOf('@utility enter'))
+    expect(util).toMatch(/animation-delay: calc\(min\(var\(--i, 0\), 8\) \* var\(--motion-stagger\)\)/)
+    expect(util.slice(0, util.indexOf('\n}'))).toMatch(/prefers-reduced-motion: reduce\) \{ animation: none; \}/)
+    expect(formworkStyles.enterDelay(3)).toEqual({ '--i': 3 })
+    expect(formworkStyles.enterCls).toBe('enter')
+  })
+
+  it('EmptyState tanpa garis tepi dengan ikon garis tipis; Skeleton memakai surface-2', () => {
+    const empty = readFileSync(new URL('../src/components/ui/EmptyState.tsx', import.meta.url), 'utf8')
+    expect(empty).not.toMatch(/\bborder\b/)
+    expect(empty).toContain('[&_svg]:[stroke-width:1.5]')
+    const skel = readFileSync(new URL('../src/components/ui/Skeleton.tsx', import.meta.url), 'utf8')
+    expect(skel).toContain('bg-(--color-surface-2)')
   })
 })
