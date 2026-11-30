@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { follow, me, undoAll } from '../collab'
 import { textOn, cx, h3, hint } from '../ui'
-import { ArrowLeft, ArrowRight, Check, Database, Eye, Layers, MoreVertical, PanelLeftClose, PencilRuler, RotateCcw, Search, ShieldCheck, SlidersHorizontal, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, CircleHelp, Database, Eye, Layers, MoreVertical, PanelLeftClose, PencilRuler, RotateCcw, Search, ShieldCheck, SlidersHorizontal, X } from 'lucide-react'
 import { Button, IconButton } from './ui/Button'
-import { confirmDialog } from './ui/ConfirmDialog'
+import { InlineConfirm } from './ui/InlineConfirm'
 import { Tabs, TabPanel } from './ui/Tabs'
 import { useEditorCtx } from './editor/ctx'
 import BuildingSection from './editor/BuildingSection'
 import DataPanel from './editor/DataPanel'
+import HelpPanel from './editor/HelpPanel'
 import SelectionInspector from './editor/SelectionInspector'
 import StructureTab from './editor/StructureTab'
 import ToolsTab from './editor/ToolsTab'
@@ -19,6 +20,7 @@ import { RotateFlip } from './editor/shared'
 export default function EditorPanel({ onCollapse }: { onCollapse?: () => void }) {
   const ctx = useEditorCtx()
   const [menuOpen, setMenuOpen] = useState(false)
+  const [confirmUndoAll, setConfirmUndoAll] = useState(false)
   const menuWrapRef = useRef<HTMLDivElement>(null)
   const menuBtnRef = useRef<HTMLButtonElement>(null)
 
@@ -43,9 +45,13 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
     }
   }, [menuOpen])
 
+  // Konfirmasi "Urungkan semua" batal sendiri bila riwayat sesi habis, agar tidak muncul lagi tanpa diminta
+  const hasPast = !!ctx?.past
+  useEffect(() => { if (!hasPast) setConfirmUndoAll(false) }, [hasPast])
+
   if (!ctx) return null
   const { ed, select, setEditing, draft, past, sync, synced, peers, following, myName, tab, setTab, setDismissedSelKey, showData, setShowData, issues, hasSelection, selKey, showInspector, selSummary } = ctx
-  const tabActive = !showInspector && !showData
+  const tabActive = !showInspector && !showData && !ed.help
 
   const syncState = sync === 'offline'
     ? { label: 'Offline', textCls: 'text-(--color-error)', dotCls: 'bg-(--color-error)', title: 'Offline: perubahan tersimpan di browser dan dikirim saat tersambung lagi' }
@@ -53,17 +59,9 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
       ? { label: 'Tersimpan', textCls: 'text-(--color-success)', dotCls: 'bg-(--color-success)', title: 'Perubahan langsung dikirim ke semua orang yang membuka peta ini dan disimpan otomatis di server' }
       : { label: 'Menyambung', textCls: 'text-(--color-muted)', dotCls: 'animate-pulse bg-(--color-muted) motion-reduce:animate-none', title: 'Menyambung dan menyinkronkan ke server…' }
 
-  const handleUndoAll = async () => {
+  const startUndoAll = () => {
     setMenuOpen(false)
-    if (await confirmDialog({
-      title: 'Urungkan semua perubahanmu?',
-      body: 'Semua perubahan yang kamu buat di sesi ini akan dikembalikan. Perubahan kolaborator lain tidak ikut terhapus.',
-      danger: true,
-      confirmText: 'Urungkan semua',
-    })) {
-      undoAll()
-      setEditing(false)
-    }
+    setConfirmUndoAll(true)
   }
 
   return (
@@ -127,7 +125,7 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
                   type="button"
                   role="menuitem"
                   disabled={!past}
-                  onClick={() => void handleUndoAll()}
+                  onClick={startUndoAll}
                   className="flex w-full cursor-pointer items-start gap-2 rounded-ctl px-2.5 py-2 text-left text-caption text-(--color-error) transition-colors duration-(--motion-dur-fast) hover:bg-(--color-surface-error) focus-visible:outline-2 focus-visible:outline-(--color-accent) disabled:cursor-default disabled:opacity-45 pointer-coarse:min-h-11"
                 >
                   <RotateCcw aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
@@ -142,6 +140,21 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
             )}
           </div>
         </div>
+        <InlineConfirm
+          open={confirmUndoAll && past}
+          onOpenChange={setConfirmUndoAll}
+          question="Urungkan semua perubahanmu?"
+          body="Semua perubahan yang kamu buat di sesi ini akan dikembalikan. Perubahan kolaborator lain tidak ikut terhapus."
+          confirmText="Urungkan semua"
+          danger
+          size="sm"
+          className="mt-2"
+          onConfirm={() => {
+            undoAll()
+            setEditing(false)
+          }}
+          onCancel={() => menuBtnRef.current?.focus()}
+        />
         {peers.length > 0 && (
           <div className="mt-2 flex flex-wrap gap-1.5">
             {peers.map((p) => (
@@ -172,7 +185,7 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
             layout="stack"
             label="Tab editor"
             value={tabActive ? tab : null}
-            onChange={(id) => { setTab(id); setShowData(false); if (hasSelection) setDismissedSelKey(selKey) }}
+            onChange={(id) => { setTab(id); setShowData(false); ed.setHelp(false); if (hasSelection) setDismissedSelKey(selKey) }}
             className="mt-2.5"
             items={[
               { id: 'struktur', label: 'Struktur', icon: <Layers className="size-4" aria-hidden="true" /> },
@@ -194,7 +207,9 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-3.5 py-3">
-        {showData ? (
+        {ed.help ? (
+          <HelpPanel onClose={() => ed.setHelp(false)} />
+        ) : showData ? (
           <DataPanel ctx={ctx} />
         ) : ed.mode === 'building' ? (
           <>
@@ -255,12 +270,27 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
           <Button
             variant="secondary"
             size="sm"
-            pressed={showData}
+            pressed={showData && !ed.help}
             icon={<Database aria-hidden="true" className="size-3.5" />}
-            onClick={() => setShowData((v) => !v)}
+            onClick={() => {
+              if (ed.help) { ed.setHelp(false); setShowData(true) }
+              else setShowData((v) => !v)
+            }}
           >
             Data &amp; riwayat
           </Button>
+          <IconButton
+            label="Bantuan & pintasan"
+            title="Bantuan & pintasan (?)"
+            variant="secondary"
+            size="sm"
+            pressed={ed.help}
+            icon={<CircleHelp aria-hidden="true" className="size-3.5" />}
+            onClick={() => {
+              if (!ed.help) setShowData(false)
+              ed.setHelp(!ed.help)
+            }}
+          />
         </div>
       </div>
     </aside>

@@ -3,7 +3,7 @@ import { sizeM, type Pt } from '../../geo'
 import { check, chk, cx, err, h2, hint, input, list as listCls, row, section, select as selectCls, sub, summary, tools } from '../../ui'
 import { Button, IconButton } from '../ui/Button'
 import { Segmented } from '../ui/Segmented'
-import { confirmDialog } from '../ui/ConfirmDialog'
+import { InlineConfirm } from '../ui/InlineConfirm'
 import { type EditorCtx } from './ctx'
 import { ColorPick } from './shared'
 import { DEF } from './consts'
@@ -113,43 +113,47 @@ export default function BuildingSection({ ctx }: { ctx: EditorCtx }) {
             {(() => {
               const ids = mergeBl.filter((id) => data.buildings.some((b) => b.id === id))
               return <>
-                <div className={row}>
-                  <Button
+                <div className={cx(row, 'flex-wrap')}>
+                  <InlineConfirm
                     variant="primary"
                     size="md"
                     disabled={!ids.length}
                     icon={<Merge aria-hidden="true" className="size-3.5 shrink-0" />}
                     title="Denah digabung, lantai selevel disatukan, gedung lain dihapus. Gedung harus bersentuhan."
-                    onClick={async () => {
-                      if (!(await confirmDialog({ title: `Gabungkan ${ids.length} gedung ke "${building.name}"?`, body: 'Denah disatukan, lantai selevel digabung, gedung lainnya dihapus.', danger: true, confirmText: 'Gabungkan' }))) return
+                    label={`Gabungkan ${ids.length || ''} gedung`}
+                    question={`Gabungkan ${ids.length} gedung ke "${building.name}"?`}
+                    body="Denah disatukan, lantai selevel digabung, gedung lainnya dihapus."
+                    confirmText="Gabungkan"
+                    danger
+                    onConfirm={() => {
                       const ok = mergeBuildings(building.id, ids)
                       setMergeMsg(ok ? '' : 'Gagal: denah harus bersentuhan/bertumpuk dan tidak menimpa gedung lain')
                       if (ok) setMergeBl([])
                     }}
-                  >
-                    Gabungkan {ids.length || ''} gedung
-                  </Button>
+                  />
                 </div>
                 {mergeMsg && <p className={err}>{mergeMsg}</p>}
               </>
             })()}
           </>
         ) : <p className={hint}>Gabung butuh minimal 2 gedung.</p>}
-        <Button
+        <InlineConfirm
           variant="danger"
           size="md"
           className="mt-2"
           disabled={data.buildings.length < 2}
           title={data.buildings.length < 2 ? 'Gedung terakhir tidak bisa dihapus' : undefined}
-          onClick={async () => {
-            if (!(await confirmDialog({ title: `Hapus gedung "${building.name}"?`, body: 'Beserta semua lantai, ruangan, dan perangkatnya.', danger: true, confirmText: 'Hapus' }))) return
+          label={`Hapus gedung “${building.name}”`}
+          question={`Hapus gedung "${building.name}"?`}
+          body="Beserta semua lantai, ruangan, dan perangkatnya."
+          confirmText="Hapus"
+          danger
+          onConfirm={() => {
             const next = data.buildings.find((b) => b.id !== building.id)!
             removeBuilding(building.id)
             setBuilding(next.id)
           }}
-        >
-          Hapus gedung &ldquo;{building.name}&rdquo;
-        </Button>
+        />
       </details>
     </>
   )

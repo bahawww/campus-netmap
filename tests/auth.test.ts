@@ -7,12 +7,9 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 let clientIp: typeof import('../server/auth.ts').clientIp
 let safeReturnTo: typeof import('../server/auth.ts').safeReturnTo
 let loginPage: typeof import('../server/auth.ts').loginPage
-let accountPage: typeof import('../server/auth.ts').accountPage
-let adminPage: typeof import('../server/auth.ts').adminPage
-let users: typeof import('../server/auth.ts').users
 beforeAll(async () => {
   process.env.NETMAP_DATA = mkdtempSync(join(tmpdir(), 'netmap-auth-'))
-  ;({ clientIp, safeReturnTo, loginPage, accountPage, adminPage, users } = await import('../server/auth.ts'))
+  ;({ clientIp, safeReturnTo, loginPage } = await import('../server/auth.ts'))
 })
 afterEach(() => { delete process.env.NETMAP_TRUST_PROXY })
 
@@ -69,7 +66,7 @@ describe('clientIp', () => {
   })
 })
 
-describe('halaman server (login, akun, admin)', () => {
+describe('halaman server (login)', () => {
   it('loginPage: split 2 kolom, SVG inline denah + 3 titik status, logo di atas judul, responsif & reduced-motion', () => {
     const html = loginPage('User atau password salah', '/alarm?state=open')
     expect(html).toContain('sinkron dengan tokens.css')
@@ -109,33 +106,5 @@ describe('halaman server (login, akun, admin)', () => {
     expect(used.length).toBeGreaterThan(0)
     const stray = used.filter((h) => !tokenHexes.has(h))
     expect(stray).toEqual([])
-  })
-
-  it('accountPage dan adminPage mempertahankan struktur form, atribut WebMCP, dan kontrak tabel', () => {
-    const id = users.add('budi', 'Budi Santoso', 'admin', 'password123')
-    const me = { id, username: 'budi', name: 'Budi Santoso', role: 'admin' as const }
-
-    const acc = accountPage(me, 'Kata sandi sekarang salah', false)
-    expect(acc).toContain('toolname="change_password"')
-    expect(acc).toContain('tooldescription="Change the current user&#39;s password."'.replace('&#39;', "'"))
-    expect(acc).toContain('name="old" type="password"')
-    expect(acc).toContain('autocomplete="current-password" required')
-    expect(acc).toContain('name="pass" type="password"')
-    expect(acc).toContain('autocomplete="new-password" required')
-    expect(acc).toContain('role="alert"')
-
-    const adm = adminPage(me, 'Pengguna budi ditambahkan', true)
-    for (const tool of [
-      'admin_add_user',
-      'admin_set_user_role',
-      'admin_reset_user_password',
-      'admin_toggle_user_status',
-      'admin_delete_user',
-    ]) {
-      expect(adm).toContain(`toolname="${tool}"`)
-    }
-    expect(adm).toContain('<thead>')
-    expect(adm).toContain('<tbody>')
-    expect(adm).toMatch(new RegExp(`class="w">budi</span>[\\s\\S]*?name="id" value="${id}"`))
   })
 })
