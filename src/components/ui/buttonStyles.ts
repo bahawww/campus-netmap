@@ -13,7 +13,7 @@ const VARIANT: Record<ButtonVariant, string> = {
   // Aksi terpenting: maksimal satu per tampilan. Padat, tanpa glow/blur.
   cta: 'cta-solid',
   secondary: 'border-(--color-border-strong) bg-(--color-bg) text-(--color-fg) enabled:hover:bg-(--color-surface)',
-  ghost: 'border-transparent bg-transparent text-(--color-muted) enabled:hover:bg-(--color-surface) enabled:hover:text-(--color-fg)',
+  ghost: 'border-transparent bg-transparent text-(--color-muted) enabled:hover:bg-(--color-surface-2) enabled:hover:text-(--color-fg)',
   danger: 'border-(--color-error)/45 bg-(--color-bg) text-(--color-error) enabled:hover:bg-(--color-surface-error) enabled:hover:border-(--color-error)',
   'danger-solid': 'border-(--color-error-fill) bg-(--color-error-fill) text-(--color-on-fill) enabled:hover:opacity-90',
 }
@@ -41,7 +41,7 @@ export function buttonCls({
 
 const ICON_VARIANT: Record<IconButtonVariant, string> = {
   secondary: 'border-(--color-border) bg-(--color-bg) text-(--color-fg) enabled:hover:bg-(--color-surface)',
-  ghost: 'border-transparent bg-transparent text-(--color-muted) enabled:hover:bg-(--color-surface) enabled:hover:text-(--color-fg)',
+  ghost: 'border-transparent bg-transparent text-(--color-muted) enabled:hover:bg-(--color-surface-2) enabled:hover:text-(--color-fg)',
   map: 'glass text-(--color-fg) enabled:hover:bg-(--color-surface) active:scale-[0.97]',
 }
 

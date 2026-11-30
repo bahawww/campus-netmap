@@ -96,8 +96,8 @@ describe('Fase 6c: kontrak halaman Laporan, Access, dan Kiosk', () => {
     expect(kioskSrc).not.toContain('DATA BASI')
     expect(kioskSrc).toContain('motion-reduce:animate-none')
     expect(kioskSrc).not.toContain('minmax(22rem')
-    // Tetap memaksa .dark untuk default layar dinding (kontrak ui-gate.mjs)
-    expect(kioskSrc).toContain("document.documentElement.classList.add('dark')")
+    // Kiosk ikut tema sistem (keputusan owner 2026-11-30, PLAN showcase §8 Q2)
+    expect(kioskSrc).not.toContain("document.documentElement.classList.add('dark')")
   })
 
   it('render SSR Laporan & Kiosk menghasilkan landmark <h1> dan state awal tanpa error', async () => {

@@ -118,7 +118,7 @@ function Location({ id, d }: { id: string; d: Detail }) {
   }`
 
   return (
-    <Card
+    <Card variant="plain"
       title="Lokasi di digital twin"
       subtitle={`${d.device.buildingName} ${d.device.floorName}${d.device.room ? `, ${d.device.room}` : ''}`}
       footer={
@@ -159,7 +159,7 @@ function PortSummary({ id, name }: { id: string; name: string }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b border-(--color-border) py-2 text-body last:border-b-0">
       <dt className="text-(--color-muted)">Port fisik di peta</dt>
-      <dd className={cx('tabular-nums', u?.over ? 'text-(--color-error)' : 'text-(--color-fg)')}>
+      <dd className={cx('font-mono tabular-nums', u?.over ? 'text-(--color-error)' : 'text-(--color-fg)')}>
         {u?.total
           ? `${u.used}/${u.total}, sisa ${u.free}${u.over ? ' (kabel melebihi port)' : ''}`
           : u?.used
@@ -241,12 +241,12 @@ function Why({ d }: { d: Detail }) {
   const tone: Tone = a.severity === 'critical' ? 'error' : 'warning'
   const max = Math.max(...a.features.map((f) => f.value), 0.5)
   return (
-    <Card
+    <Card variant="plain"
       title="Kenapa AI menandai perangkat ini?"
       subtitle={a.detail}
       meta={
         <span className="flex flex-col items-end">
-          <span className={cx('text-value font-figure tabular-nums', tone === 'error' ? 'text-(--color-error)' : 'text-(--color-warning)')}>
+          <span className={cx('text-value font-figure font-mono tabular-nums', tone === 'error' ? 'text-(--color-error)' : 'text-(--color-warning)')}>
             {a.score.toFixed(2)}
           </span>
           <span className="text-caption">skor anomali, ambang {a.threshold.toFixed(2)}</span>
@@ -278,7 +278,7 @@ function Why({ d }: { d: Detail }) {
               <span className="max-sm:order-3 max-sm:col-span-2">
                 <Meter value={(f.value / (max <= 0.5 ? 0.5 : max)) * 100} tone={i === 0 ? 'accent' : 'neutral'} label={`Kontribusi ${f.name}`} />
               </span>
-              <span className={cx('text-right tabular-nums', i === 0 ? 'text-(--color-accent)' : 'text-(--color-fg)')}>
+              <span className={cx('text-right font-mono tabular-nums', i === 0 ? 'text-(--color-accent)' : 'text-(--color-fg)')}>
                 {f.value.toFixed(2)}
               </span>
             </li>
@@ -314,7 +314,7 @@ function Ports({ d, className }: { d: Detail; className?: string }) {
   ]
 
   return (
-    <Card
+    <Card variant="plain"
       className={className}
       title="Antarmuka dan port"
       subtitle="Data utilisasi dan error per antarmuka perangkat"
@@ -373,7 +373,7 @@ function Ports({ d, className }: { d: Detail; className?: string }) {
 
 function Recommendations({ d, className }: { d: Detail; className?: string }) {
   return (
-    <Card
+    <Card variant="plain"
       className={className}
       title="Rekomendasi tindakan"
       subtitle={d.recommendations.length ? 'Saran sistem, perlu konfirmasi admin' : 'Tidak ada tindakan yang disarankan saat ini.'}
@@ -384,7 +384,7 @@ function Recommendations({ d, className }: { d: Detail; className?: string }) {
             <li key={r.title} className="flex items-start gap-3">
               <span
                 aria-hidden="true"
-                className="flex size-6 shrink-0 items-center justify-center rounded-chip border border-(--color-border) text-caption tabular-nums text-(--color-fg)"
+                className="flex size-6 shrink-0 items-center justify-center rounded-chip border border-(--color-border) text-caption font-mono tabular-nums text-(--color-fg)"
               >
                 {i + 1}
               </span>
@@ -484,7 +484,7 @@ export default function DeviceDetail({ id }: { id: string }) {
           <h1 className="sr-only">Detail perangkat {id}</h1>
           {error ? (
             <ErrorState
-              title="Detail perangkat gagal dimuat"
+              title="Gagal memuat detail perangkat"
               description={`Server tidak merespons (${error}).`}
               retryLabel="Coba lagi"
               onRetry={retry}
@@ -514,7 +514,7 @@ export default function DeviceDetail({ id }: { id: string }) {
   }
 
   const infoCard = (
-    <Card title="Info perangkat">
+    <Card variant="plain" title="Info perangkat">
       <dl className="flex flex-col">
         <InfoRow k="Peran" v={d.info.role} />
         <InfoRow k="Model" v={d.info.model} />

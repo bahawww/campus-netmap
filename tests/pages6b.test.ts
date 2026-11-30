@@ -83,7 +83,7 @@ describe('pagar kebersihan Fase 6b (Alarm, Anomali, Pemantauan, AreaChart)', () 
     expect(src).toContain('href="/alarm"')
   })
 
-  it('AreaChart.tsx mendukung celah null, 5 seri dengan pola garis wajib, dan tanpa gradien area', () => {
+  it('AreaChart.tsx mendukung celah null, 5 seri dengan pola garis wajib, dan gradien area seragam', () => {
     const src = read('src/formwork/AreaChart.tsx')
     expect(src).toContain('number | null')
     expect(src).toContain('var(--color-chart-1)')
@@ -94,7 +94,7 @@ describe('pagar kebersihan Fase 6b (Alarm, Anomali, Pemantauan, AreaChart)', () 
     for (const pat of ["'4 2'", "'1 2'", "'6 2 2 2'", "'2 4'"]) {
       expect(src).toContain(pat)
     }
-    expect(src).not.toContain('linearGradient')
+    expect(src).toContain('gradientUnits="userSpaceOnUse"')
     expect(src).not.toContain('outline-none')
   })
 })

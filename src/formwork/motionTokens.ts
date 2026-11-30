@@ -4,6 +4,7 @@ export const durations = {
   fast: '120ms',
   base: '200ms',
   slow: '320ms',
+  stagger: '40ms',
 } as const;
 
 export const easings = {
