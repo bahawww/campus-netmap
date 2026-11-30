@@ -152,7 +152,7 @@ describe('server mandiri', () => {
     expect(await login('w6pw', 'sandibaru123')).toBeDefined()
     expect((await fetch(`${BASE}/api/account/password`, { method: 'POST', headers: { origin: 'http://evil.example', ...cookieOf(admin), 'content-type': 'application/json' }, body: '{}' })).status).toBe(403)
 
-    for (const [from, to] of [['/admin', '/akses?tab=pengguna'], ['/account', '/']]) {
+    for (const [from, to] of [['/admin', '/akses?tab=pengguna'], ['/account', '/akun']]) {
       const r = await fetch(`${BASE}${from}`, { headers: cookieOf(admin), redirect: 'manual' })
       expect(r.status).toBe(302)
       expect(r.headers.get('location')).toBe(to)

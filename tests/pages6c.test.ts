@@ -44,10 +44,12 @@ describe('Fase 6c: pagar kebersihan token & anti-slop', () => {
 
 describe('W6: pengguna & akun di dalam SPA', () => {
   const shellSrc = readFileSync(new URL('../src/shell/Shell.tsx', import.meta.url), 'utf8')
+  const accountSrc = readFileSync(new URL('../src/pages/Account.tsx', import.meta.url), 'utf8')
+  const appSrc = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8')
   const accessSrc = PAGES[1][1]
 
-  it('tool WebMCP dari halaman server lama pindah ke form SPA dengan nama & deskripsi yang sama', () => {
-    expect(shellSrc).toContain(`webmcpFormProps({ name: 'change_password', description: "Change the current user's password." })`)
+  it('tool WebMCP dari halaman server lama pindah ke form SPA dengan nama & deskripsi yang sama, masing-masing sekali', () => {
+    expect(accountSrc).toContain(`webmcpFormProps({ name: 'change_password', description: "Change the current user's password." })`)
     for (const [name, desc] of [
       ['admin_add_user', 'Create a new user account with username, display name, role, and password.'],
       ['admin_set_user_role', "Change a user's role (viewer, editor, admin)."],
@@ -56,40 +58,39 @@ describe('W6: pengguna & akun di dalam SPA', () => {
       ['admin_delete_user', 'Permanently delete a user account.'],
     ]) {
       expect(accessSrc).toMatch(new RegExp(`webmcpFormProps\\(\\{ name: '${name}', description: ["']${desc.replace(/[()]/g, '\\$&')}["'] \\}\\)`))
+      expect(accessSrc.match(new RegExp(`name: '${name}'`, 'g'))).toHaveLength(1)
     }
   })
 
-  it('panel akun di kaki sidebar: tanpa tautan /account, ganti sandi lewat /api/account/password, /logout tetap', () => {
-    expect(shellSrc).not.toContain('href="/account"')
-    expect(shellSrc).toContain("'/api/account/password'")
-    expect(shellSrc).toContain('href="/logout"')
-    expect(shellSrc).toContain('aria-expanded={showPanel}')
+  it('Akun saya = rute /akun di dalam Shell: ganti sandi lewat /api/account/password, satu-satunya /logout', () => {
+    expect(appSrc).toContain("path === '/akun' ? <Account />")
+    expect(accountSrc).toContain('<Shell')
+    expect(accountSrc).toContain("'/api/account/password'")
+    expect(stripComments(accountSrc).match(/href="\/logout"/g)).toHaveLength(1)
   })
 
-  it('W8: Keluar hanya di panel akun, bukan ikon di baris akun', () => {
+  it('kaki sidebar hanya tautan ke /akun: tanpa form, tanpa Keluar, tanpa /account', () => {
     const code = stripComments(shellSrc)
-    expect(code).not.toContain('aria-label="Keluar"')
-    expect(code.match(/href="\/logout"/g)).toHaveLength(1)
-    const panel = code.slice(code.indexOf('id={panelId}'), code.indexOf('</section>'))
-    expect(panel).toContain('href="/logout"')
-    expect(panel).toContain('Keluar')
+    expect(code).toContain('href="/akun"')
+    expect(code).not.toContain('href="/account"')
+    expect(code).not.toContain('/logout')
+    expect(code).not.toContain('<form')
   })
 
-  it('W8: semua Card di Akses polos', () => {
+  it('semua Card di Akses polos', () => {
     const cards = [...stripComments(accessSrc).matchAll(/<Card\b[^>]*>/g)].map((m) => m[0])
     expect(cards.length).toBeGreaterThan(0)
     for (const c of cards) expect(c).toContain('variant="plain"')
   })
 
-  it('W8: < md daftar pengguna jadi kartu dengan Kelola, detail satu komponen dan satu tampilan di DOM', () => {
+  it('daftar pengguna satu tampilan responsif (tanpa tabel/kartu ganda), detail kelola dirender sekali per baris', () => {
     const code = stripComments(accessSrc)
-    const list = code.slice(code.indexOf('<ul aria-label="Daftar pengguna"'), code.indexOf('</ul>', code.indexOf('<ul aria-label="Daftar pengguna"')))
-    expect(list).toContain('manageButton(u)')
-    expect(list).toContain('<UserManage')
-    expect(code).toContain("'(min-width: 768px)'")
-    expect(code).toContain('filteredUsers.length && !wide ?')
-    expect(code.match(/<UserManage\b/g)).toHaveLength(2)
-    expect(code.match(/name: 'admin_delete_user'/g)).toHaveLength(1)
+    expect(code).toContain('<ul aria-label="Daftar pengguna"')
+    expect(code).not.toContain('useWide')
+    expect(code.match(/<UserManage\b/g)).toHaveLength(1)
+    expect(code).toContain('manageButton(u)')
+    // peran dipilih lewat kartu radio name="role", tetap terbaca FormData
+    expect(readFileSync(new URL('../src/account/RolePicker.tsx', import.meta.url), 'utf8')).toContain('type="radio" name="role"')
   })
 })
 
