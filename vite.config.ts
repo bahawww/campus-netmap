@@ -26,6 +26,7 @@ export default defineConfig(async ({ mode, command }) => {
   build: { rolldownOptions: { output: { codeSplitting: { groups: [
     { name: 'maplibre', test: /node_modules[\\/](maplibre-gl|react-map-gl)/, priority: 30 },
     { name: 'collab', test: /node_modules[\\/](yjs|y-websocket|lib0|y-protocols)/, priority: 20 },
+    { name: 'charts', test: /node_modules[\\/](recharts|react-redux|d3-[a-z-]+|victory-vendor|@reduxjs|reselect|immer|es-toolkit|decimal.js-light|eventemitter3)[\\/]/, priority: 25 },
     { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler|zustand)[\\/]/, priority: 10 },
   ] } } } },
   // Simpan dari server tidak boleh memicu reload halaman

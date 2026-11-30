@@ -76,6 +76,8 @@ Variabel lingkungan:
 | `NETMAP_USER`, `NETMAP_PASS` | Admin pertama, hanya dipakai saat tabel pengguna kosong |
 | `NETMAP_PROBE_TOKEN` | Token probe (≥ 16 karakter). Diisi = mode probe |
 | `NETMAP_TELEGRAM_TOKEN`, `NETMAP_TELEGRAM_CHAT` | Notifikasi UP/DOWN (opsional) |
+| `NETMAP_ESCALATE_MIN` | Alarm open yang belum di-ack dikirim ulang tiap N menit, maks 3 kali (bawaan 15, 0 = mati) |
+| `NETMAP_TELEGRAM_ESCALATE_CHAT` | Chat Telegram khusus eskalasi (opsional; kosong = chat biasa) |
 | `NETMAP_LIBRENMS_URL`, `NETMAP_LIBRENMS_TOKEN` | Sumber status dari LibreNMS (API v0). Diisi = mode LibreNMS, mengalahkan probe dan ping |
 | `NETMAP_LIBRENMS_PUBLIC_URL` | Alamat LibreNMS untuk tautan di browser (bawaan = `NETMAP_LIBRENMS_URL`) |
 | `NETMAP_LIBRENMS_INTERVAL` | Detik antar pengambilan data LibreNMS (bawaan 60) |
@@ -97,7 +99,7 @@ server/            kode server (Node 22, TypeScript dijalankan langsung)
   db.ts            SQLite (node:sqlite), skema & migrasi
   doc.ts           Y.Doc 'netmap' ↔ tabel ydoc_updates, seed, replaceAll
   kinds.ts         jenis entitas & kunci id
-  auth.ts          pengguna, peran, sesi, login, /admin, /account, /api/me
+  auth.ts          pengguna, peran, sesi, login, /api/me, /api/users, /api/account/password
   collab.ts        WebSocket /collab, viewer read-only
   validate.ts      validasi entitas per transaksi dari klien
   monitor.ts       status perangkat (probe/ping), riwayat RTT, Telegram
@@ -176,7 +178,7 @@ Urutan di `server/plugins.ts`: auth, collab, monitor, versions, plans, backup. S
 Satu-satunya pintu ke `yjs` dan util server `y-websocket` 2.x (`bin/utils`; versi 3 tidak punya, karena itu `package.json` mengunci `^2`). Saat start server menolak jalan bila: `YPERSISTENCE` diisi (persistensi util menghancurkan dokumen saat klien terakhir putus), `GC=false`/`0`, util punya persistensi aktif, atau util memakai salinan `yjs` lain. Konstanta protokol untuk filter viewer diambil dari `y-protocols/sync`. Filter viewer menutup koneksi bila `setupWSConnection` tidak mendaftar listener lewat jalur yang dibungkus. Validator gagal tertutup: transaksi dengan origin selain koneksi yang dikenal atau `SERVER`/`RESTORE` diperlakukan sebagai viewer dan dikembalikan. `tests/hygiene.test.ts` menjaga batas impor (`vite` tidak dipakai server, `yjs`/`y-websocket` hanya lewat `y.ts`).
 
 ### auth (`server/auth.ts`)
-Gerbang login untuk semua halaman, `/data/*`, `/api/*`, dan upgrade WebSocket `/collab`. Pengecualian: `/healthz` dan `/api/probe/*` (token sendiri). Pengguna di tabel `users` (kata sandi scrypt), sesi di tabel `sessions` (cookie berisi token acak, database menyimpan sha256-nya, 7 hari, bertahan saat restart). Peran: `viewer` (lihat, laporan), `editor` (ubah peta, simpan versi, unggah denah), `admin` (+ `/admin` pengguna, kembalikan versi). Login gagal: jeda 1 detik, maksimal 10 per username dan 50 per IP per 15 menit. Permintaan non-GET dengan header `Origin` dari host lain ditolak. Halaman `/account` untuk ganti kata sandi sendiri.
+Gerbang login untuk semua halaman, `/data/*`, `/api/*`, dan upgrade WebSocket `/collab`. Pengecualian: `/healthz` dan `/api/probe/*` (token sendiri). Pengguna di tabel `users` (kata sandi scrypt), sesi di tabel `sessions` (cookie berisi token acak, database menyimpan sha256-nya, 7 hari, bertahan saat restart). Peran: `viewer` (lihat, laporan), `editor` (ubah peta, simpan versi, unggah denah), `admin` (+ kelola pengguna, kembalikan versi). Login gagal: jeda 1 detik, maksimal 10 per username dan 50 per IP per 15 menit. Permintaan non-GET dengan header `Origin` dari host lain ditolak. Kelola pengguna ada di tab "Pengguna" halaman Akses (SPA, lewat `GET/POST /api/users` yang memakai `adminAction`); ganti kata sandi sendiri lewat panel akun di kaki sidebar (`POST /api/account/password`). `/admin` dan `/account` lama hanya redirect ke tempat baru.
 
 ### collab (`server/collab.ts`)
 WebSocket `/collab` ke `Y.Doc` `netmap`. Memeriksa `Origin == Host` dan sesi. Koneksi viewer read-only: pesan sync step 2 / update dari viewer dibuang sebelum sampai ke Yjs. Memuat dokumen dari database dan memasang validator.
