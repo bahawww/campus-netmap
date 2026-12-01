@@ -8,6 +8,7 @@ import { fitPlan, uploadPlan, usePlan } from '../plan'
 import type { Pt } from '../geo'
 import type { Building, FloorPlan } from '../types'
 import { check, chk, cx, err as errCls, grid2, hint, input as inputCls, label, range, section, summary, tools } from '../ui'
+import { num } from '../format'
 
 // Denah latar per lantai: impor gambar denah, atur posisi/skala/putaran/transparansi, lalu jiplak ruangan di atasnya
 export default function PlanPanel({ building, level }: { building: Building; level: number }) {
@@ -80,7 +81,7 @@ export default function PlanPanel({ building, level }: { building: Building; lev
           <label className={label}>Sebenarnya (m) <input className={inputCls} type="number" step="0.01" value={real} onChange={(e) => setReal(e.target.value)} /></label>
         </div>
         <div className={tools}>
-          <Button variant="secondary" size="md" disabled={!scaleOk} onClick={() => { set({ width: plan.width * (r / m) }); setMeasured(''); setReal('') }}>Terapkan skala{scaleOk ? ` (×${(r / m).toFixed(3)})` : ''}</Button>
+          <Button variant="secondary" size="md" disabled={!scaleOk} onClick={() => { set({ width: plan.width * (r / m) }); setMeasured(''); setReal('') }}>Terapkan skala{scaleOk ? ` (×${num((r / m), 3)})` : ''}</Button>
         </div>
         <div className={tools}>
           {fileBtn('Ganti gambar…')}

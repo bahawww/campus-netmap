@@ -8,6 +8,7 @@ import { type EditorCtx } from './ctx'
 import { ColorPick } from './shared'
 import { DEF } from './consts'
 import { resolveStoredColor } from '../../mapPalette'
+import { num, unit } from '../../format'
 
 export default function BuildingSection({ ctx }: { ctx: EditorCtx }) {
   const { setBuilding, data, renameBuilding, removeBuilding, updateBuilding, mergeBuildings, removeHole, ed, tool, setTool, draft, mergeBl, setMergeBl, mergeMsg, setMergeMsg, building, floors, bsize, bmode } = ctx
@@ -35,7 +36,7 @@ export default function BuildingSection({ ctx }: { ctx: EditorCtx }) {
         <input className={input} aria-label="Nama gedung" value={building.name} placeholder="Nama gedung" onChange={(e) => renameBuilding(building.id, e.target.value)} />
         <ColorPick value={resolveStoredColor(building.color) ?? undefined} fallback={DEF.building} onChange={(c) => updateBuilding(building.id, { color: c })} />
       </div>
-      <p className={hint}>Denah {bsize.w.toFixed(1)} × {bsize.h.toFixed(1)} m · {floors.length} lantai. Ruangan dan perangkat tidak bisa keluar dari denah ini.</p>
+      <p className={hint}>Denah {num(bsize.w, 1)} × {unit(bsize.h, 'm', 1)} · {floors.length} lantai. Ruangan dan perangkat tidak bisa keluar dari denah ini.</p>
       {bmode ? (
         <>
           <div className={tools}>
@@ -79,7 +80,7 @@ export default function BuildingSection({ ctx }: { ctx: EditorCtx }) {
             return (
               <li key={i} className="flex items-center justify-between gap-2 py-1">
                 <span>
-                  Halaman dalam {i + 1} <small className={sub}>{z.w.toFixed(1)} × {z.h.toFixed(1)} m</small>
+                  Halaman dalam {i + 1} <small className={sub}>{num(z.w, 1)} × {unit(z.h, 'm', 1)}</small>
                 </span>
                 <IconButton
                   label={`Hapus halaman dalam ${i + 1}`}

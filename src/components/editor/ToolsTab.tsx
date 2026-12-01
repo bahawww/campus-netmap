@@ -10,6 +10,7 @@ import { LINKS } from '../editorConsts'
 import { webmcpFormProps, webmcpParamProps } from '../../webmcp'
 import { toast } from '../ui/Toast'
 import { type EditorCtx } from './ctx'
+import { num } from '../../format'
 
 const TOOLS: { id: Tool; label: string; hint: string }[] = [
   { id: 'select', label: 'Pilih', hint: 'Klik ruangan (Shift = tambah pilihan, Ctrl+A = semua). Shift+seret = kotak pilih. Seret titik bulat = bentuk, kotak = ukuran, lingkaran tengah = geser. Klik titik kecil di sisi = tambah titik; klik dua kali titik = hapus. Panah = geser 0,5 m (Shift 5 m).' },
@@ -20,7 +21,7 @@ const TOOLS: { id: Tool; label: string; hint: string }[] = [
 // Jarak penggaris saat ini: komponen kecil sendiri karena ikut berubah di setiap gerakan kursor
 function RulerM() {
   const m = useEditor((s) => (s.draft.length >= 2 ? distM(s.draft[0], s.draft[1]) : s.draft.length && s.cursor ? distM(s.draft[0], s.cursor) : 0))
-  return <>{m.toFixed(2)}</>
+  return <>{num(m, 2)}</>
 }
 export default function ToolsTab({ ctx }: { ctx: EditorCtx }) {
   const { level, ed, tool, draft, clip, showLinks, showLabels, toggleView, building, sel, devName, dev, data, goTo } = ctx

@@ -7,12 +7,12 @@ import { InlineConfirm } from './ui/InlineConfirm'
 import { toast } from './ui/Toast'
 import { Skeleton } from './ui/Skeleton'
 import { h3, hint, input, row, section, summary } from '../ui'
+import { dateTime } from '../format'
 
 const versList = 'my-1 mb-2 max-h-60 list-none divide-y divide-(--color-border) overflow-auto p-0 text-caption'
 
 // Riwayat perubahan (siapa mengubah apa) + versi data (snapshot di server, bisa dikembalikan)
-const FMT = new Intl.DateTimeFormat('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) // dibuat sekali (Intl mahal)
-const time = (t: number) => FMT.format(t)
+const time = (t: number) => dateTime(t, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
 
 export default function HistoryPanel() {
   const log = useLog((s) => s.log)
