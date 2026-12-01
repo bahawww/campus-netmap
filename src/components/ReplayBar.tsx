@@ -3,7 +3,7 @@ import { Pause, Play } from '../icons'
 import { authed, useReplay, type LiveState } from '../live'
 import { Segmented } from '../formwork/ui'
 import { Button, IconButton } from './ui/Button'
-import { cx } from '../ui'
+import { cx, floating } from '../ui'
 
 // Putar ulang status peta dari /api/status/at (status_events di server). Status historis ditaruh di useReplay (src/live.ts)
 // sehingga warna peta mengikuti waktu yang dipilih; status live tidak menimpa selama mode ini aktif.
@@ -64,7 +64,7 @@ export default function ReplayBar() {
   const shown = useReplay((s) => s.t)
 
   return (
-    <div role="region" aria-label="Putar ulang status" className="pointer-events-auto flex w-[min(720px,100%)] flex-col gap-1.5 rounded-card border border-(--color-accent)/40 bg-(--color-surface-accent) px-3 py-2 text-caption text-(--color-fg) shadow-float">
+    <div role="region" aria-label="Putar ulang status" className={cx(floating, 'pointer-events-auto flex w-[min(720px,100%)] flex-col gap-1.5 px-3 py-2 text-caption text-(--color-fg)')}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         <span className="font-title text-(--color-accent)">Putar ulang</span>
         <span aria-live="polite" className="tabular-nums">{shown !== null ? <>Menampilkan <strong className="font-title">{fmt(shown)}</strong></> : range && !range.oldest ? 'Belum ada riwayat status.' : 'Memuat riwayat…'}</span>

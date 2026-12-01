@@ -779,7 +779,7 @@ export default function MapView({
         const st = effStatus(selected.properties, live)
         const ctaCls = detailCta === 'desktop' ? 'inline-flex max-[700px]:hidden' : detailCta === 'mobile' ? 'hidden max-[700px]:inline-flex' : 'inline-flex'
         return (
-          <Popup longitude={selected.geometry.coordinates[0]} latitude={selected.geometry.coordinates[1]} onClose={() => select(null)} closeOnClick={false} focusAfterOpen={false} maxWidth="230px" className="font-sans text-caption text-(--color-fg) [&_.maplibregl-popup-close-button]:size-6 [&_.maplibregl-popup-close-button]:rounded-ctl [&_.maplibregl-popup-close-button]:text-base [&_.maplibregl-popup-close-button]:text-(--color-muted) [&_.maplibregl-popup-content]:rounded-card [&_.maplibregl-popup-content]:px-3 [&_.maplibregl-popup-content]:py-2.5 [&_.maplibregl-popup-content]:shadow-float">
+          <Popup longitude={selected.geometry.coordinates[0]} latitude={selected.geometry.coordinates[1]} onClose={() => select(null)} closeOnClick={false} focusAfterOpen={false} maxWidth="230px" className="font-sans text-caption text-(--color-fg) [&_.maplibregl-popup-close-button]:size-6 [&_.maplibregl-popup-close-button]:rounded-ctl [&_.maplibregl-popup-close-button]:text-base [&_.maplibregl-popup-close-button]:text-(--color-muted) [&_.maplibregl-popup-content]:px-3 [&_.maplibregl-popup-content]:py-2.5">
             <div className="mb-1 flex items-center gap-1.5 pr-5">
               <DeviceIcon type={selected.properties.type} />
               <b className="min-w-0 truncate text-caption font-title text-(--color-fg)">{selected.properties.name}</b>

@@ -31,17 +31,23 @@
   }
 }
 
+/* Panel melayang di atas peta: kaca (blur structural) + radius card + bayangan float. Satu sumber untuk panel dan popup MapLibre. */
+@utility map-float {
+  @apply glass rounded-card;
+  box-shadow: inset 0 1px 0 0 var(--glass-rim), var(--elev-float);
+}
+
 /* Permukaan terbalik (.on-ink): teks di atas --fw-ink selalu memakai --fw-on-ink di kedua mode */
 .on-ink {
   color: var(--fw-on-ink);
 }
 
 /* MapLibre: popup, kontrol, dan atribusi mengikuti token di kedua mode */
-.maplibregl-popup-content { background: var(--fw-surface); color: var(--fw-fg); box-shadow: var(--elev-float); border: 1px solid var(--fw-border); }
-[class*="maplibregl-popup-anchor-bottom"] .maplibregl-popup-tip { border-top-color: var(--fw-surface); }
-[class*="maplibregl-popup-anchor-top"] .maplibregl-popup-tip { border-bottom-color: var(--fw-surface); }
-.maplibregl-popup-anchor-left .maplibregl-popup-tip { border-right-color: var(--fw-surface); }
-.maplibregl-popup-anchor-right .maplibregl-popup-tip { border-left-color: var(--fw-surface); }
+.maplibregl-popup-content { @apply map-float; color: var(--fw-fg); }
+[class*="maplibregl-popup-anchor-bottom"] .maplibregl-popup-tip { border-top-color: var(--fw-bg); }
+[class*="maplibregl-popup-anchor-top"] .maplibregl-popup-tip { border-bottom-color: var(--fw-bg); }
+.maplibregl-popup-anchor-left .maplibregl-popup-tip { border-right-color: var(--fw-bg); }
+.maplibregl-popup-anchor-right .maplibregl-popup-tip { border-left-color: var(--fw-bg); }
 .maplibregl-popup-close-button { color: var(--fw-muted); }
 .maplibregl-map .maplibregl-ctrl.maplibregl-ctrl-attrib,
 .maplibregl-map .maplibregl-ctrl-attrib.maplibregl-compact,
