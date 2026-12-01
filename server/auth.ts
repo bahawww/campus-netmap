@@ -134,27 +134,10 @@ button:hover:not(:disabled){background:var(--hover)}button:active:not(:disabled)
 form.box button,form.row>button:last-child,.add button{background:var(--cta);border-color:transparent;color:var(--oncta);box-shadow:none}
 form.box button:hover:not(:disabled),form.row>button:last-child:hover:not(:disabled),.add button:hover:not(:disabled){background:var(--ctah);border-color:transparent}
 button.danger{color:var(--err);border-color:var(--err);background:var(--card)}button.danger:hover:not(:disabled){background:var(--chipoff)}
-main.login-split{display:grid;grid-template-columns:minmax(360px,1fr) minmax(360px,1.1fr);max-width:none;min-height:100dvh;margin:0;padding:0;background:var(--bg)}
-.login-pane{display:grid;place-items:center;padding:40px 32px;background:var(--bg)}
-.login-art{display:grid;place-items:center;padding:48px 40px;background:var(--surface);border-left:1px solid var(--line);overflow:hidden}
-.art-wrap{width:min(520px,100%);display:flex;flex-direction:column;align-items:center;gap:20px}
-.campus-svg{width:100%;height:auto;display:block}
-.campus-svg .site{fill:var(--mapground);stroke:var(--line);stroke-width:1}
-.campus-svg .axis{fill:none;stroke:var(--line);stroke-width:1;stroke-dasharray:4 6}
-.campus-svg .plaza{fill:none;stroke:var(--line);stroke-width:1}
-.campus-svg .bldg{fill:var(--card);stroke:var(--line2);stroke-opacity:.55;stroke-width:1.2}
-.campus-svg .room{fill:none;stroke:var(--line);stroke-width:.9}
-.campus-svg .link{fill:none;stroke:var(--acc2);stroke-opacity:.38;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
-.campus-svg .hub{fill:var(--card);stroke:var(--acc2);stroke-width:1.6}
-.campus-svg .node-idle{fill:var(--line2)}
-.campus-svg .lbl{fill:var(--muted);font-size:10px;font-weight:600;letter-spacing:.01em}
-@keyframes status-pulse{0%{transform:scale(.55);opacity:.5}70%{transform:scale(1.5);opacity:0}100%{transform:scale(1.5);opacity:0}}
-.pulse-ring{fill:none;stroke-width:2;transform-box:fill-box;transform-origin:center;animation:status-pulse 2.6s cubic-bezier(.22,1,.36,1) infinite}
-.pulse-ok{stroke:var(--ok);animation-delay:0s}.pulse-warn{stroke:var(--warn);animation-delay:.85s}.pulse-err{stroke:var(--err);animation-delay:1.7s}
-.pulse-dot{stroke:var(--card);stroke-width:2.5}.dot-ok{fill:var(--ok)}.dot-warn{fill:var(--warn)}.dot-err{fill:var(--err)}
-.art-legend{display:flex;flex-wrap:wrap;justify-content:center;gap:18px;font-size:12px;font-weight:500;color:var(--muted)}
-.art-legend span{display:inline-flex;align-items:center;gap:7px}.leg-dot{width:8px;height:8px;border-radius:50%;display:inline-block}
-.leg-ok{background:var(--ok)}.leg-warn{background:var(--warn)}.leg-err{background:var(--err)}
+main.login{display:grid;place-items:center;max-width:none;min-height:100dvh;margin:0;padding:40px 20px;background:var(--hero)}
+form.box .field-err{margin:8px 0 0;font-size:13px;font-weight:600;color:var(--err)}
+form.box input[aria-invalid=true]{border-color:var(--err)}
+form.box button[disabled]{opacity:.7;cursor:progress}
 form.box{width:min(392px,100%);margin:0;padding:36px 32px;background:var(--card);border-radius:18px;border:1px solid var(--line);box-shadow:var(--elev)}
 form.box .brand-logo{width:44px;height:44px;display:block}
 form.box h1{margin:18px 0 6px}form.box>p.muted{margin:0 0 22px;font-size:14px}
@@ -191,30 +174,14 @@ details.more summary{cursor:pointer;list-style:none;display:inline-flex;align-it
 details.more summary::-webkit-details-marker{display:none}details.more summary:hover,details.more[open] summary{background:var(--hover)}
 details.more .pop{position:absolute;right:0;z-index:5;margin-top:8px;width:276px;padding:14px;background:var(--pop);border-radius:14px;border:1px solid var(--line);box-shadow:var(--elev);display:flex;flex-direction:column;gap:10px;text-align:left}
 details.more .pop form{display:flex;gap:8px;margin:0}details.more .pop input{flex:1;min-width:0}
-@media(max-width:719.98px){main{padding:24px 16px 40px}main.login-split{grid-template-columns:1fr;background:var(--hero)}.login-pane{padding:24px 16px;background:var(--hero)}.login-art{display:none}form.box{max-width:400px;padding:28px 22px}.card{padding:20px 16px}.card.flush{overflow-x:auto}table{min-width:560px}details.more .pop{right:0}}
+@media(max-width:719.98px){main{padding:24px 16px 40px}main.login{padding:24px 16px 40px}form.box{max-width:400px;padding:28px 22px}.card{padding:20px 16px}.card.flush{overflow-x:auto}table{min-width:560px}details.more .pop{right:0}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.pulse-ring{opacity:.28;transform:none}}</style></head><body>${body}</body></html>`
 }
 export const loginPage = (err: string, returnTo = '/') => {
   const safe = safeReturnTo(returnTo)
   const hidden = safe !== '/' ? `<input type="hidden" name="returnTo" value="${esc(safe)}">` : ''
-  const illustration = `<svg class="campus-svg" viewBox="0 0 520 440" xmlns="http://www.w3.org/2000/svg" focusable="false">
-<rect class="site" x="20" y="20" width="480" height="400" rx="18"/>
-<path class="axis" d="M20 220H500M248 20V420"/>
-<circle class="plaza" cx="248" cy="220" r="34"/>
-<g><rect class="bldg" x="52" y="52" width="148" height="108" rx="10"/><path class="room" d="M116 52V160M52 106H116"/><text class="lbl" x="64" y="74">Rektorat</text></g>
-<g><rect class="bldg" x="296" y="52" width="172" height="96" rx="10"/><path class="room" d="M352 52V148M410 52V148M296 102H468"/><text class="lbl" x="308" y="74">Lab Jaringan</text></g>
-<g><rect class="bldg" x="324" y="178" width="144" height="84" rx="10"/><path class="room" d="M376 178V262M324 220H376"/><text class="lbl" x="336" y="200">Perpustakaan</text></g>
-<g><rect class="bldg" x="52" y="188" width="132" height="76" rx="10"/><path class="room" d="M100 188V264M142 188V264"/><text class="lbl" x="64" y="210">Gedung A</text></g>
-<g><rect class="bldg" x="52" y="294" width="160" height="92" rx="10"/><path class="room" d="M106 294V386M158 294V386M52 340H212"/><text class="lbl" x="64" y="316">Pusat Data</text></g>
-<g><rect class="bldg" x="296" y="290" width="172" height="96" rx="10"/><path class="room" d="M366 290V386M296 338H366"/><rect class="room" x="382" y="306" width="70" height="64" rx="6"/><text class="lbl" x="308" y="312">Gedung B</text></g>
-<path class="link" d="M248 220V114H154M248 220V102H382M248 220H398M248 220H184V232H122M248 220V340H134M248 220V338H382"/>
-<circle class="hub" cx="248" cy="220" r="4.5"/>
-<circle class="node-idle" cx="122" cy="232" r="3"/><circle class="node-idle" cx="134" cy="340" r="3"/><circle class="node-idle" cx="382" cy="338" r="3"/>
-<circle class="pulse-ring pulse-ok" cx="154" cy="114" r="14"/><circle class="pulse-dot dot-ok" cx="154" cy="114" r="5.5"/>
-<circle class="pulse-ring pulse-warn" cx="382" cy="102" r="14"/><circle class="pulse-dot dot-warn" cx="382" cy="102" r="5.5"/>
-<circle class="pulse-ring pulse-err" cx="398" cy="220" r="14"/><circle class="pulse-dot dot-err" cx="398" cy="220" r="5.5"/>
-</svg>`
-  return page('Masuk', `<main class="login-split"><section class="login-pane"><form class="box" method="post" action="/login" toolname="login" tooldescription="Sign in to NetTwin Kampus with username and password.">${hidden}<img class="brand-logo" src="/favicon.svg" alt="" width="44" height="44"><h1>NetTwin Kampus</h1><p class="muted">Masuk untuk membuka pemantauan jaringan kampus.</p>${err ? `<p class="banner err" role="alert">${esc(err)}</p>` : ''}<label>User<input name="user" autocomplete="username" autofocus required></label><label>Password<input name="pass" type="password" autocomplete="current-password" required></label><button>Masuk</button></form></section><aside class="login-art" aria-hidden="true"><div class="art-wrap">${illustration}<div class="art-legend"><span><i class="leg-dot leg-ok"></i>Normal</span><span><i class="leg-dot leg-warn"></i>Peringatan</span><span><i class="leg-dot leg-err"></i>Gangguan</span></div></div></aside></main>`)
+  const bad = err ? ' aria-invalid="true" aria-describedby="login-err"' : ''
+  return page('Masuk', `<main class="login"><form class="box" method="post" action="/login" toolname="login" tooldescription="Sign in to NetTwin Kampus with username and password." onsubmit="var b=this.querySelector('button');b.disabled=true;b.textContent='Memeriksa…'">${hidden}<img class="brand-logo" src="/favicon.svg" alt="" width="44" height="44"><h1>NetTwin Kampus</h1><p class="muted">Masuk untuk membuka pemantauan jaringan kampus.</p><label>User<input name="user" autocomplete="username" autofocus required${bad}></label><label>Password<input name="pass" type="password" autocomplete="current-password" required${bad}></label>${err ? `<p id="login-err" class="field-err" role="alert">${esc(err)}</p>` : ''}<button>Masuk</button></form></main>`)
 }
 const html = (res: ServerResponse, code: number, body: string) => { res.writeHead(code, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY' }); res.end(body) }
 const fail500 = (res: ServerResponse, e: unknown) => { console.error('netmap: auth', e); if (!res.headersSent) { res.writeHead(500, { 'content-type': 'text/plain' }) } res.end('Kesalahan server') }
