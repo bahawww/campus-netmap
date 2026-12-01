@@ -7,6 +7,7 @@ import Shell from '../shell/Shell'
 import { StackedBars } from '../formwork/BarChart'
 import { Card, StatStrip } from '../formwork/ui'
 import { cx } from '../components/ui/cx'
+import { PageHeader } from '../components/ui/PageHeader'
 import {
   Badge,
   DataTable,
@@ -155,19 +156,15 @@ export default function Anomalies() {
   return (
     <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Anomali AI' }]}>
       <div className="mx-auto flex max-w-[1440px] flex-col gap-4">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h1 className="text-page font-title text-(--color-fg)">Anomali AI</h1>
-            <p className="text-body text-(--color-muted)">
-              Deteksi perilaku menyimpang per perangkat berbasis model isolation forest (ambang skor 0.80).
-            </p>
-          </div>
-          {h && (
+        <PageHeader
+          title="Anomali AI"
+          subtitle="Deteksi perilaku menyimpang per perangkat berbasis model isolation forest (ambang skor 0.80)."
+          actions={h && (
             <span className="text-caption tabular-nums text-(--color-muted)">
               {active.length} aktif, {items.length} kejadian dalam 7 hari
             </span>
           )}
-        </div>
+        />
 
         {metricsError && !h ? (
           <ErrorState

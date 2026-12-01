@@ -32,6 +32,7 @@ import { ErrorState } from '../components/ui/ErrorState'
 import { InlineConfirm } from '../components/ui/InlineConfirm'
 import { Field, Input, SearchInput, Select } from '../components/ui/Field'
 import { TableSkeleton } from '../components/ui/Skeleton'
+import { PageHeader } from '../components/ui/PageHeader'
 import { Segmented } from '../components/ui/Segmented'
 import { TabPanel, Tabs } from '../components/ui/Tabs'
 import { toast } from '../components/ui/Toast'
@@ -543,12 +544,10 @@ export default function Access() {
   return (
     <Shell crumbs={[{ label: 'NetTwin Kampus', href: '/' }, { label: 'Akses' }]}>
       <div className="mx-auto flex max-w-[1200px] flex-col gap-6">
-        <header className="flex flex-wrap items-end justify-between gap-4">
-          <div className="flex min-w-0 flex-col gap-1">
-            <h1 className="text-xl font-title text-(--color-fg)">Akses</h1>
-            <p className="text-body text-(--color-muted)">Kelola siapa yang bisa masuk ke NetTwin dan apa yang boleh mereka ubah.</p>
-          </div>
-          {usersState.status === 'ready' && (
+        <PageHeader
+          title="Akses"
+          subtitle="Kelola siapa yang bisa masuk ke NetTwin dan apa yang boleh mereka ubah."
+          actions={usersState.status === 'ready' && (
             <Button
               variant="primary"
               size="sm"
@@ -559,7 +558,7 @@ export default function Access() {
               Tambah pengguna
             </Button>
           )}
-        </header>
+        />
 
         {bothDenied ? (
           <EmptyState
