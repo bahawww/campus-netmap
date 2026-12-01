@@ -9,6 +9,7 @@
     "start": "node server/index.ts",
     "lint": "oxlint",
     "test": "vitest run && node scripts/check-topology.mts",
+    "e2e:editor": "node scripts/e2e-editor.mjs",
     "typecheck": "tsc -p tsconfig.app.json --noEmit --incremental false && tsc -p tsconfig.node.json --noEmit --incremental false",
     "preview": "vite preview",
     "serve": "vite build && vite preview"
