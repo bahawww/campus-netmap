@@ -1,14 +1,15 @@
 import { useState } from 'react'
 import HistoryPanel from '../HistoryPanel'
 import Leaderboard from '../Leaderboard'
-import type { Data } from '../../dataStore'
-import { cx, h2, tools } from '../../ui'
+import { useDataStore, type Data } from '../../dataStore'
+import { cx, h2, hint, tools } from '../../ui'
 import { ArrowLeft } from '../../icons'
 import { Button } from '../ui/Button'
 import { buttonCls } from '../ui/buttonStyles'
 import { InlineConfirm } from '../ui/InlineConfirm'
 import { toast } from '../ui/Toast'
 import { csvCell } from '../../report'
+import { MAX_GEOJSON_BYTES, parseRoomsGeoJSON } from '../../importRooms'
 import { type EditorCtx } from './ctx'
 
 const csv = (rows: (string | number)[][]) => rows.map((r) => r.map(csvCell).join(',')).join('\n') // csvCell: netralkan = + - @ (rumus Excel)
@@ -19,8 +20,10 @@ const download = (name: string, text: string, type: string) => {
   a.click()
 }
 export default function DataPanel({ ctx }: { ctx: EditorCtx }) {
-  const { setBuilding, data, importAll, setShowData, lenOf, devName } = ctx
+  const { setBuilding, data, importAll, setShowData, lenOf, devName, building, level } = ctx
+  const addRooms = useDataStore((s) => s.addRooms)
   const [pendingImport, setPendingImport] = useState<Data | null>(null)
+  const [importMsg, setImportMsg] = useState<string | null>(null)
   return (
     <div>
       <div className="mb-3 flex items-center justify-between gap-2 border-b border-(--color-border) pb-2">
@@ -57,7 +60,25 @@ export default function DataPanel({ ctx }: { ctx: EditorCtx }) {
             } catch (err) { toast.error(`Impor gagal: ${err instanceof Error ? err.message : err}`) }
           }} />
         </label>
+        <label className={cx(buttonCls({ variant: 'secondary', size: 'md' }), 'w-full')}>Impor ruangan (GeoJSON)
+          <input type="file" accept=".geojson,.json,application/geo+json,application/json" hidden onChange={async (e) => {
+            const f = e.target.files?.[0]
+            e.target.value = ''
+            if (!f) return
+            try {
+              if (f.size > MAX_GEOJSON_BYTES) throw new Error('File terlalu besar (maks. 2 MB)')
+              const parsed = parseRoomsGeoJSON(await f.text())
+              const added = addRooms(building.id, level, parsed.rooms)
+              const skipped = parsed.skipped + (parsed.rooms.length - added.length)
+              setImportMsg(`${added.length} ruangan ditambah, ${skipped} dilewati`)
+            } catch (err) {
+              setImportMsg(null)
+              toast.error(`Impor ruangan gagal: ${err instanceof Error ? err.message : err}`)
+            }
+          }} />
+        </label>
       </div>
+      {importMsg && <p className={cx(hint, 'my-1.5')} role="status">{importMsg}</p>}
       <InlineConfirm
         open={pendingImport !== null}
         onOpenChange={(o) => { if (!o) setPendingImport(null) }}
