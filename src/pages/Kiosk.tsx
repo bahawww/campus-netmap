@@ -71,7 +71,7 @@ const PILL_TONE: Record<KioskTone, string> = {
 }
 
 const CTRL_BASE =
-  'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full border-2 text-body-lg font-title whitespace-nowrap select-none transition-[background-color,border-color,color,transform] duration-(--motion-dur-fast) active:scale-[0.98] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 xl:h-12 xl:text-base'
+  'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-ctl border-2 text-body-lg font-title whitespace-nowrap select-none transition-[background-color,border-color,color,transform] duration-(--motion-dur-fast) active:scale-[0.98] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 xl:h-12 xl:text-base'
 
 const CTRL_SECONDARY =
   'border-(--color-border-strong) bg-(--color-bg) text-(--color-fg) hover:bg-(--color-surface)'
@@ -535,7 +535,7 @@ export default function Kiosk() {
                   <li
                     key={a.key}
                     className={cx(
-                      'flex flex-col gap-2 rounded-frame border-2 p-4 xl:p-5',
+                      'flex flex-col gap-2 rounded-card border-2 p-4 xl:p-5',
                       CARD_TONE[meta.tone],
                     )}
                   >
@@ -588,7 +588,7 @@ export default function Kiosk() {
           ) : (
             <div
               className={cx(
-                'flex flex-1 flex-col items-start justify-center gap-3 rounded-frame border-2 p-6 xl:p-8',
+                'flex flex-1 flex-col items-start justify-center gap-3 rounded-card border-2 p-6 xl:p-8',
                 CARD_TONE[hasMonitored ? 'success' : 'neutral'],
               )}
             >
@@ -648,7 +648,7 @@ export default function Kiosk() {
                       else if (e.key === 'End') { e.preventDefault(); selectSlide(SLIDES.length - 1) }
                     }}
                     className={cx(
-                      'inline-flex min-h-11 cursor-pointer items-center gap-2.5 rounded-full border-2 px-4 text-body-lg font-title transition-colors duration-(--motion-dur-fast) motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 xl:px-5 xl:text-base',
+                      'inline-flex min-h-11 cursor-pointer items-center gap-2.5 rounded-ctl border-2 px-4 text-body-lg font-title transition-colors duration-(--motion-dur-fast) motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 xl:px-5 xl:text-base',
                       active
                         ? 'border-(--color-accent) bg-(--color-surface-accent) text-(--color-accent)'
                         : 'border-(--color-border) bg-(--color-bg) text-(--color-muted) hover:border-(--color-border-strong) hover:text-(--color-fg)',
@@ -692,7 +692,7 @@ export default function Kiosk() {
                       <li
                         key={b.id}
                         className={cx(
-                          'flex flex-col gap-3 rounded-frame border-2 p-4 xl:p-5',
+                          'flex flex-col gap-3 rounded-card border-2 p-4 xl:p-5',
                           CARD_TONE[b.tone],
                         )}
                       >
@@ -748,7 +748,7 @@ export default function Kiosk() {
                     <div
                       key={k.id}
                       className={cx(
-                        'flex min-w-0 flex-col gap-2 rounded-frame border-2 p-4 xl:p-5',
+                        'flex min-w-0 flex-col gap-2 rounded-card border-2 p-4 xl:p-5',
                         CARD_TONE[k.tone],
                       )}
                     >
@@ -766,7 +766,7 @@ export default function Kiosk() {
                     </div>
                   ))}
                 </div>
-                <div className="min-h-[240px] flex-1 overflow-hidden rounded-frame bg-(--color-bg)">
+                <div className="min-h-[240px] flex-1 overflow-hidden rounded-card bg-(--color-bg)">
                   <MapView {...data} preview />
                 </div>
               </div>
@@ -781,7 +781,7 @@ export default function Kiosk() {
                 className={paneCls(2)}
               >
                 <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-                  <div className="flex flex-col gap-4 rounded-frame p-5">
+                  <div className="flex flex-col gap-4 rounded-card p-5">
                     <div className="flex items-center justify-between gap-3">
                       <h3 className="text-lg font-title text-(--color-fg) xl:text-xl 2xl:text-2xl">
                         Perangkat mati sekarang
@@ -796,7 +796,7 @@ export default function Kiosk() {
                           <li
                             key={d.id}
                             className={cx(
-                              'flex items-center justify-between gap-3 rounded-card border-2 px-4 py-3',
+                              'flex items-center justify-between gap-3 rounded-ctl border-2 px-4 py-3',
                               CARD_TONE.error,
                             )}
                           >
@@ -816,7 +816,7 @@ export default function Kiosk() {
                         ))}
                       </ul>
                     ) : (
-                      <div className={cx('flex items-center gap-3 rounded-card border-2 p-4', CARD_TONE.success)}>
+                      <div className={cx('flex items-center gap-3 rounded-ctl border-2 p-4', CARD_TONE.success)}>
                         <CheckCircle2 aria-hidden="true" className="size-6 shrink-0 text-(--color-success)" />
                         <p className="text-base font-title text-(--color-success) xl:text-lg">
                           Tidak ada perangkat mati saat ini.
@@ -825,7 +825,7 @@ export default function Kiosk() {
                     )}
                   </div>
 
-                  <div className="flex flex-col gap-4 rounded-frame p-5">
+                  <div className="flex flex-col gap-4 rounded-card p-5">
                     <h3 className="text-lg font-title text-(--color-fg) xl:text-xl 2xl:text-2xl">
                       Kejadian terbaru
                     </h3>
