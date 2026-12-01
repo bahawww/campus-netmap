@@ -264,6 +264,39 @@ export default function MapView({
   }), [show3d, buildings, devices, live, overview, building.id, level]) // eslint-disable-line react-hooks/exhaustive-deps
   const was3d = useRef(false)
   useEffect(() => { if (was3d.current !== show3d) mapRef.current?.easeTo({ pitch: show3d ? 55 : 0, duration: 600 }); was3d.current = show3d }, [show3d])
+  const cables3dRef = useRef<{ layer: import('./cables3d').Cables3dLayer; build: typeof import('./cables3d').buildCables3d } | null>(null)
+  const cablesDataRef = useRef({ showLinks, links, devices, live, pal })
+  cablesDataRef.current = { showLinks, links, devices, live, pal }
+  // Kabel 3D memakai three.js; dimuat lazy hanya saat mode 3D aktif
+  useEffect(() => {
+    const m = mapRef.current?.getMap()
+    if (!show3d || !m || !baseStyle) return
+    let dead = false, id = '', onIdle: (() => void) | null = null
+    void import('./cables3d').then((mod) => {
+      if (dead) return
+      const layer = mod.createCables3dLayer()
+      id = layer.id
+      cables3dRef.current = { layer, build: mod.buildCables3d }
+      const add = () => {
+        if (dead || m.getLayer(id)) return
+        m.addLayer(layer)
+        const d = cablesDataRef.current
+        layer.update(d.showLinks ? mod.buildCables3d(d.links, d.devices, d.live, d.pal) : [])
+      }
+      if (m.isStyleLoaded()) add()
+      else { onIdle = add; m.once('idle', add) }
+    })
+    return () => {
+      dead = true
+      cables3dRef.current = null
+      if (onIdle) m.off('idle', onIdle)
+      if (id && m.getLayer(id)) m.removeLayer(id)
+    }
+  }, [show3d, baseStyle])
+  useEffect(() => {
+    const c = cables3dRef.current
+    if (show3d && c) c.layer.update(showLinks ? c.build(links, devices, live, pal) : [])
+  }, [show3d, showLinks, links, devices, live, pal])
   // Void = bukaan di pelat lantai: yang tampak di bawahnya adalah isi lantai di bawahnya (dimmed), bukan peta dasar. Dasar abu-abu kalau tak ada lantai di bawah.
   const belowData = useMemo<GeoJSON.FeatureCollection>(() => ({
     type: 'FeatureCollection',
@@ -709,18 +742,18 @@ export default function MapView({
       </Source>
       <Source id="links" type="geojson" data={linksData}>
         <Layer id="links-hit" type="line" paint={{ 'line-width': 22, 'line-opacity': 0 }} />
-        <Layer id="links-hl" type="line" filter={hlIds(hl?.links)} paint={{ 'line-width': 9, 'line-color': hlColor, 'line-opacity': 0.55 }} />
+        <Layer id="links-hl" type="line" layout={{ visibility: show3d ? 'none' : 'visible' }} filter={hlIds(hl?.links)} paint={{ 'line-width': 9, 'line-color': hlColor, 'line-opacity': 0.55 }} />
         <Layer id="links-sel" type="line" filter={ids(editing ? selectedIds : [])} paint={{ 'line-width': 7, 'line-color': pal.sig.select, 'line-opacity': 0.5 }} />
-        <Layer id="links-bb-casing" type="line" minzoom={15} layout={{ visibility: showLinks ? 'visible' : 'none' }} filter={['==', ['get', 'bb'], true]} paint={{ 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 4.5, FLOOR_ZOOM, 8], 'line-color': ['case', ['get', 'down'], pal.link.downCasing, pal.link.casing], 'line-opacity': 0.85 }} />
-        <Layer id="links-bb" type="line" minzoom={15} layout={{ visibility: showLinks ? 'visible' : 'none' }} filter={['==', ['get', 'bb'], true]} paint={{ 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 2.5, FLOOR_ZOOM, 4.5], 'line-color': ['case', ['get', 'down'], pal.sig.down, pal.link.backbone] }} />
-        <Layer id="links-wired" type="line" minzoom={FLOOR_ZOOM} layout={{ visibility: showLinks ? 'visible' : 'none' }} filter={['all', ['!', ['in', ['get', 'kind'], ['literal', ['fiber', 'wireless']]]], ['!=', ['get', 'bb'], true]]} paint={{ 'line-width': 2, 'line-color': ['case', ['get', 'down'], pal.sig.down, pal.link.utp] }} />
-        <Layer id="links-fiber" type="line" minzoom={FLOOR_ZOOM} layout={{ visibility: showLinks ? 'visible' : 'none' }} filter={['all', ['==', ['get', 'kind'], 'fiber'], ['!=', ['get', 'bb'], true]]} paint={{ 'line-width': 1.2, 'line-gap-width': 1.5, 'line-color': ['case', ['get', 'down'], pal.sig.down, pal.link.fiber] }} />
-        <Layer id="links-wireless" type="line" minzoom={FLOOR_ZOOM} layout={{ visibility: showLinks ? 'visible' : 'none' }} filter={['all', ['==', ['get', 'kind'], 'wireless'], ['!=', ['get', 'bb'], true]]} paint={{ 'line-width': 2, 'line-color': ['case', ['get', 'down'], pal.sig.down, pal.link.wireless], 'line-dasharray': [2, 2] }} />
-        <Layer id="links-label" type="symbol" minzoom={18.5} layout={{ 'symbol-placement': 'line', 'text-field': ['get', 'text'], 'text-size': 10, 'text-offset': [0, -0.9], 'text-padding': 4, 'text-font': ['PlusJakartaSans-Bold'], visibility: showLabels && showLinks ? 'visible' : 'none' }} paint={{ 'text-color': pal.surface.muted, 'text-halo-color': pal.room.halo, 'text-halo-width': 2.5 }} />
+        <Layer id="links-bb-casing" type="line" minzoom={15} layout={{ visibility: showLinks && !show3d ? 'visible' : 'none' }} filter={['==', ['get', 'bb'], true]} paint={{ 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 4.5, FLOOR_ZOOM, 8], 'line-color': ['case', ['get', 'down'], pal.link.downCasing, pal.link.casing], 'line-opacity': 0.85 }} />
+        <Layer id="links-bb" type="line" minzoom={15} layout={{ visibility: showLinks && !show3d ? 'visible' : 'none' }} filter={['==', ['get', 'bb'], true]} paint={{ 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 2.5, FLOOR_ZOOM, 4.5], 'line-color': ['case', ['get', 'down'], pal.sig.down, pal.link.backbone] }} />
+        <Layer id="links-wired" type="line" minzoom={FLOOR_ZOOM} layout={{ visibility: showLinks && !show3d ? 'visible' : 'none' }} filter={['all', ['!', ['in', ['get', 'kind'], ['literal', ['fiber', 'wireless']]]], ['!=', ['get', 'bb'], true]]} paint={{ 'line-width': 2, 'line-color': ['case', ['get', 'down'], pal.sig.down, pal.link.utp] }} />
+        <Layer id="links-fiber" type="line" minzoom={FLOOR_ZOOM} layout={{ visibility: showLinks && !show3d ? 'visible' : 'none' }} filter={['all', ['==', ['get', 'kind'], 'fiber'], ['!=', ['get', 'bb'], true]]} paint={{ 'line-width': 1.2, 'line-gap-width': 1.5, 'line-color': ['case', ['get', 'down'], pal.sig.down, pal.link.fiber] }} />
+        <Layer id="links-wireless" type="line" minzoom={FLOOR_ZOOM} layout={{ visibility: showLinks && !show3d ? 'visible' : 'none' }} filter={['all', ['==', ['get', 'kind'], 'wireless'], ['!=', ['get', 'bb'], true]]} paint={{ 'line-width': 2, 'line-color': ['case', ['get', 'down'], pal.sig.down, pal.link.wireless], 'line-dasharray': [2, 2] }} />
+        <Layer id="links-label" type="symbol" minzoom={18.5} layout={{ 'symbol-placement': 'line', 'text-field': ['get', 'text'], 'text-size': 10, 'text-offset': [0, -0.9], 'text-padding': 4, 'text-font': ['PlusJakartaSans-Bold'], visibility: showLabels && showLinks && !show3d ? 'visible' : 'none' }} paint={{ 'text-color': pal.surface.muted, 'text-halo-color': pal.room.halo, 'text-halo-width': 2.5 }} />
       </Source>
       <Source id="risers" type="geojson" data={risersData}>
-        <Layer id="riser-dot" type="circle" minzoom={FLOOR_ZOOM} layout={{ visibility: showLinks ? 'visible' : 'none' }} paint={{ 'circle-radius': 10, 'circle-color': pal.link.riserFill, 'circle-opacity': 0.9, 'circle-stroke-width': 2.5, 'circle-stroke-color': ['case', ['get', 'down'], pal.sig.down, pal.link.fiber] }} />
-        <Layer id="riser-label" type="symbol" minzoom={18.5} layout={{ 'text-field': ['get', 'text'], 'text-size': 10, 'text-anchor': 'left', 'text-offset': [1.4, 0], 'text-font': ['PlusJakartaSans-Bold'], 'text-padding': 3, visibility: showLabels && showLinks ? 'visible' : 'none' }} paint={{ 'text-color': pal.surface.fg, 'text-halo-color': pal.room.halo, 'text-halo-width': 2 }} />
+        <Layer id="riser-dot" type="circle" minzoom={FLOOR_ZOOM} layout={{ visibility: showLinks && !show3d ? 'visible' : 'none' }} paint={{ 'circle-radius': 10, 'circle-color': pal.link.riserFill, 'circle-opacity': 0.9, 'circle-stroke-width': 2.5, 'circle-stroke-color': ['case', ['get', 'down'], pal.sig.down, pal.link.fiber] }} />
+        <Layer id="riser-label" type="symbol" minzoom={18.5} layout={{ 'text-field': ['get', 'text'], 'text-size': 10, 'text-anchor': 'left', 'text-offset': [1.4, 0], 'text-font': ['PlusJakartaSans-Bold'], 'text-padding': 3, visibility: showLabels && showLinks && !show3d ? 'visible' : 'none' }} paint={{ 'text-color': pal.surface.fg, 'text-halo-color': pal.room.halo, 'text-halo-width': 2 }} />
       </Source>
       <EditorLayer />
       <LinkLayer />
