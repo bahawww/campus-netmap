@@ -111,7 +111,7 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
               aria-haspopup="menu"
               aria-expanded={menuOpen}
               onClick={() => setMenuOpen((v) => !v)}
-              className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-(--color-border-strong) bg-(--color-bg) text-(--color-fg) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:size-11"
+              className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-ctl border border-(--color-border-strong) bg-(--color-bg) text-(--color-fg) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:size-11"
             >
               <MoreVertical aria-hidden="true" className="size-4 shrink-0" />
             </button>
@@ -233,7 +233,7 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
         ) : (
           <>
             {hasSelection && (
-              <div className="mb-3 flex items-center justify-between gap-2 rounded-ctl border border-(--color-accent)/35 bg-(--color-surface-accent) px-3 py-2 text-caption text-(--color-fg)">
+              <div className="mb-3 flex items-center justify-between gap-2 rounded-card border border-(--color-accent)/35 bg-(--color-surface-accent) px-3 py-2 text-caption text-(--color-fg)">
                 <span className="min-w-0 truncate">Terpilih: <strong className="font-title">{selSummary}</strong></span>
                 <Button
                   variant="ghost"
@@ -247,7 +247,7 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
               </div>
             )}
             {!hasSelection && !draft.length && tab === 'struktur' && (
-              <p className={cx(hint, 'mb-3 rounded-ctl border border-dashed border-(--color-border-strong) bg-(--color-surface) px-3 py-3')}>Klik ruangan, tangga, pintu, kabel, atau perangkat di peta untuk mengubahnya. Gambar baru lewat toolbar di atas peta (B kotak, P poligon, T tangga · ? = bantuan).</p>
+              <p className={cx(hint, 'mb-3 rounded-card border border-dashed border-(--color-border-strong) bg-(--color-surface) px-3 py-3')}>Klik ruangan, tangga, pintu, kabel, atau perangkat di peta untuk mengubahnya. Gambar baru lewat toolbar di atas peta (B kotak, P poligon, T tangga · ? = bantuan).</p>
             )}
             <TabPanel id="struktur" value={tab} idPrefix="editor-panel"><StructureTab ctx={ctx} /></TabPanel>
             <TabPanel id="alat" value={tab} idPrefix="editor-panel"><ToolsTab ctx={ctx} /></TabPanel>
