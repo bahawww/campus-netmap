@@ -259,7 +259,7 @@ function MapActionsMenu() {
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
         className={cx(
-          'inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-[background-color,border-color,color] duration-(--motion-dur-fast) ease-(--motion-ease-out) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:size-11',
+          'inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-ctl border transition-[background-color,border-color,color] duration-(--motion-dur-fast) ease-(--motion-ease-out) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:size-11',
           sim || replayOn
             ? 'border-(--color-accent) bg-(--color-surface-accent) text-(--color-accent)'
             : 'border-(--color-border) bg-(--color-bg) text-(--color-fg) hover:bg-(--color-surface)',
@@ -598,7 +598,7 @@ function TwinBody() {
           {side.sheet !== 'peek' && (
             <button
               type="button"
-              className="sr-only focus:not-sr-only focus:flex focus:size-6 focus:items-center focus:justify-center focus:rounded-ctl focus:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-(--color-accent)"
+              className="sr-only focus:not-sr-only focus:flex focus:size-6 focus:items-center focus:justify-center focus:rounded-chip focus:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-(--color-accent)"
               aria-label="Ubah tinggi panel"
               onClick={side.cycleSheet}
             >
