@@ -71,7 +71,7 @@ const PILL_TONE: Record<KioskTone, string> = {
 }
 
 const CTRL_BASE =
-  'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-ctl border-2 text-body-lg font-title whitespace-nowrap select-none transition-[background-color,border-color,color,transform] duration-(--motion-dur-fast) active:scale-[0.98] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 xl:h-12 xl:text-base'
+  'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-ctl border-2 text-body-lg font-title whitespace-nowrap select-none transition-[background-color,border-color,color,transform] duration-(--motion-dur-fast) ease-(--motion-ease-out) active:scale-[0.98] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 xl:h-12 xl:text-base'
 
 const CTRL_SECONDARY =
   'border-(--color-border-strong) bg-(--color-bg) text-(--color-fg) hover:bg-(--color-surface)'
@@ -184,7 +184,7 @@ function KioskPill({
   return (
     <span
       className={cx(
-        'inline-flex shrink-0 items-center gap-2 rounded-full border-2 px-3.5 py-1.5 text-body-lg font-title whitespace-nowrap xl:text-base',
+        'inline-flex shrink-0 items-center gap-2 rounded-full border-2 px-4 py-2 text-body-lg font-title whitespace-nowrap xl:text-base',
         PILL_TONE[tone],
         className,
       )}
@@ -392,7 +392,7 @@ export default function Kiosk() {
 
   const paneCls = (i: number) =>
     cx(
-      'absolute inset-0 flex flex-col overflow-y-auto transition-opacity duration-(--motion-dur-base) motion-reduce:transition-none',
+      'absolute inset-0 flex flex-col overflow-y-auto transition-opacity duration-(--motion-dur-base) ease-(--motion-ease-out) motion-reduce:transition-none',
       pane !== i && 'pointer-events-none opacity-0',
     )
 
@@ -438,7 +438,7 @@ export default function Kiosk() {
 
         <div className="flex flex-wrap items-center gap-3 sm:gap-5">
           <WallClock now={now} />
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-3">
             <button
               type="button"
               aria-pressed={paused}
@@ -473,7 +473,7 @@ export default function Kiosk() {
               href="/"
               onClick={(e) => onLinkClick(e)}
               title="Keluar ke Ringkasan"
-              className={cx(CTRL_BASE, CTRL_GHOST, 'px-3.5 xl:px-4')}
+              className={cx(CTRL_BASE, CTRL_GHOST, 'px-4')}
             >
               <ArrowLeft aria-hidden="true" className="size-5 shrink-0" />
               <span className="max-sm:sr-only">Keluar</span>
@@ -489,7 +489,7 @@ export default function Kiosk() {
           aria-labelledby="kiosk-alarm-heading"
           className="flex min-h-0 flex-col gap-4 rounded-frame bg-(--color-surface) p-4 sm:p-5 xl:p-6 lg:col-span-4"
         >
-          <div className="flex items-center justify-between gap-3 border-b-2 border-(--color-border) pb-3.5">
+          <div className="flex items-center justify-between gap-3 border-b-2 border-(--color-border) pb-4">
             <div className="flex min-w-0 items-center gap-3">
               {openCount > 0 && (
                 <span aria-hidden="true" className="relative flex size-3.5 shrink-0">
@@ -545,7 +545,7 @@ export default function Kiosk() {
                       </span>
                       <span
                         className={cx(
-                          'inline-flex shrink-0 items-center gap-1.5 text-body-lg font-title whitespace-nowrap xl:text-base',
+                          'inline-flex shrink-0 items-center gap-2 text-body-lg font-title whitespace-nowrap xl:text-base',
                           STATUS_TEXT[meta.tone],
                         )}
                       >
@@ -618,7 +618,7 @@ export default function Kiosk() {
           aria-labelledby="kiosk-stage-heading"
           className="flex min-h-0 flex-col gap-4 rounded-frame bg-(--color-surface) p-4 sm:p-5 xl:p-6 lg:col-span-8"
         >
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-(--color-border) pb-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-(--color-border) pb-4">
             <div className="flex min-w-0 flex-wrap items-center gap-3">
               <h2 id="kiosk-stage-heading" className="truncate text-xl font-title tracking-tight text-(--color-fg) sm:text-2xl 2xl:text-3xl">
                 {SLIDES[pane].label}
@@ -648,7 +648,7 @@ export default function Kiosk() {
                       else if (e.key === 'End') { e.preventDefault(); selectSlide(SLIDES.length - 1) }
                     }}
                     className={cx(
-                      'inline-flex min-h-11 cursor-pointer items-center gap-2.5 rounded-ctl border-2 px-4 text-body-lg font-title transition-colors duration-(--motion-dur-fast) motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 xl:px-5 xl:text-base',
+                      'inline-flex min-h-11 cursor-pointer items-center gap-3 rounded-ctl border-2 px-4 text-body-lg font-title transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 xl:px-5 xl:text-base',
                       active
                         ? 'border-(--color-accent) bg-(--color-surface-accent) text-(--color-accent)'
                         : 'border-(--color-border) bg-(--color-bg) text-(--color-muted) hover:border-(--color-border-strong) hover:text-(--color-fg)',
@@ -696,13 +696,13 @@ export default function Kiosk() {
                           CARD_TONE[b.tone],
                         )}
                       >
-                        <div className="flex items-start justify-between gap-2.5">
+                        <div className="flex items-start justify-between gap-3">
                           <span className="min-w-0 truncate text-lg font-title text-(--color-fg) xl:text-xl 2xl:text-2xl">
                             {b.name}
                           </span>
                           <span
                             className={cx(
-                              'inline-flex shrink-0 items-center gap-1.5 text-body-lg font-title whitespace-nowrap xl:text-base',
+                              'inline-flex shrink-0 items-center gap-2 text-body-lg font-title whitespace-nowrap xl:text-base',
                               STATUS_TEXT[b.tone],
                             )}
                           >
@@ -710,7 +710,7 @@ export default function Kiosk() {
                             <span>{b.statusLabel}</span>
                           </span>
                         </div>
-                        <div className="flex items-baseline gap-2.5">
+                        <div className="flex items-baseline gap-3">
                           <span
                             className={cx(
                               'text-wall font-figure leading-none tracking-tight tabular-nums 2xl:text-5xl',
@@ -791,7 +791,7 @@ export default function Kiosk() {
                       </KioskPill>
                     </div>
                     {downDevices.length ? (
-                      <ul className="flex flex-col gap-2.5">
+                      <ul className="flex flex-col gap-3">
                         {downDevices.slice(0, 10).map((d) => (
                           <li
                             key={d.id}

@@ -116,7 +116,7 @@ function TelemetryRibbon() {
     return (
       <section aria-label="Memuat ringkasan jaringan" role="status" className={HERO_GRID}>
         {[0, 1, 2, 3].map((i) => (
-          <div key={i} className={cx('flex min-w-0 flex-col gap-2 rounded-frame bg-(--color-surface)', i === 0 ? 'p-5 sm:col-span-3 xl:col-span-1' : 'p-4')}>
+          <div key={i} className={cx('flex min-w-0 flex-col gap-2 rounded-frame bg-(--color-surface)', i === 0 ? 'p-6 sm:col-span-3 xl:col-span-1' : 'p-5')}>
             <Skeleton className="h-3.5 w-24" />
             <Skeleton className={i === 0 ? 'h-11 w-32' : 'h-8 w-20'} />
             <Skeleton className="h-3.5 w-32" />
@@ -216,9 +216,9 @@ function IncidentBanner() {
       <div
         role="region"
         aria-label="Ringkasan insiden aktif"
-        className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-(--color-error)/40 bg-(--color-surface-error) px-4 py-2.5"
+        className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-(--color-error)/40 bg-(--color-surface-error) px-4 py-3"
       >
-        <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-3">
           <StatusBadge status="down" label={`${openAlarms.length} alarm terbuka`} />
           <p className="min-w-0 text-body text-(--color-fg)">
             Prioritas: <a href={devicePath(top.alarm.device)} onClick={(e) => onLinkClick(e)} className="font-title hover:underline">{top.alarm.name}</a>
@@ -238,9 +238,9 @@ function IncidentBanner() {
       <div
         role="region"
         aria-label="Pemeliharaan aktif"
-        className="flex flex-wrap items-center justify-between gap-3 rounded-card bg-(--color-surface) px-4 py-2.5"
+        className="flex flex-wrap items-center justify-between gap-3 rounded-card bg-(--color-surface) px-4 py-3"
       >
-        <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-3">
           <StatusBadge status="maintenance" label="Pemeliharaan aktif" />
           <p className="min-w-0 truncate text-body text-(--color-fg)">
             {activeMaint[0].title}
@@ -335,7 +335,7 @@ function TriagePanel({ className }: { className?: string }) {
 
       <TabPanel id="antrean" value={tab} idPrefix="overview-triage" className="flex flex-1 flex-col gap-2">
         {!alarmsOk && !anomalies ? (
-          <div role="status" aria-label="Memuat antrean triase" className="flex flex-col gap-2.5 py-2">
+          <div role="status" aria-label="Memuat antrean triase" className="flex flex-col gap-3 py-2">
             {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-12 w-full" />)}
             <span className="sr-only">Memuat antrean triase…</span>
           </div>
@@ -348,11 +348,11 @@ function TriagePanel({ className }: { className?: string }) {
         ) : (
           <ul className="flex flex-col divide-y divide-(--color-border)">
             {openAlarms.slice(0, 4).map(({ alarm, kids }) => (
-              <li key={`alarm-${alarm.id}`} className="py-2.5 first:pt-1">
+              <li key={`alarm-${alarm.id}`} className="py-3 first:pt-1">
                 <a
                   href={devicePath(alarm.device)}
                   onClick={(e) => onLinkClick(e)}
-                  className="flex items-start justify-between gap-2.5 rounded-chip px-1 py-0.5 hover:bg-(--color-surface-2) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
+                  className="flex items-start justify-between gap-3 rounded-chip px-1 py-0.5 transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface-2) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
                 >
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span className="truncate text-body font-title text-(--color-fg)">{alarm.name}</span>
@@ -367,11 +367,11 @@ function TriagePanel({ className }: { className?: string }) {
             {sortedAnomalies.slice(0, Math.max(2, 6 - Math.min(4, openAlarms.length))).map((a) => {
               const tone: Tone = a.severity === 'critical' ? 'error' : 'warning'
               return (
-                <li key={`anom-${a.id}`} className="py-2.5 first:pt-1">
+                <li key={`anom-${a.id}`} className="py-3 first:pt-1">
                   <a
                     href={devicePath(a.device)}
                     onClick={(e) => onLinkClick(e)}
-                    className="flex items-start justify-between gap-2.5 rounded-chip px-1 py-0.5 hover:bg-(--color-surface-2) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
+                    className="flex items-start justify-between gap-3 rounded-chip px-1 py-0.5 transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface-2) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
                   >
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <span className="truncate text-body text-(--color-fg)">{a.title}</span>
@@ -400,7 +400,7 @@ function TriagePanel({ className }: { className?: string }) {
         ) : (
           <ul className="flex flex-col divide-y divide-(--color-border)">
             {buildings.map((x) => (
-              <li key={x.id} className="flex items-center justify-between gap-2.5 py-2.5 first:pt-1">
+              <li key={x.id} className="flex items-center justify-between gap-3 py-3 first:pt-1">
                 <a
                   href={`/perangkat?gedung=${encodeURIComponent(x.id)}`}
                   onClick={(e) => onLinkClick(e)}
@@ -420,7 +420,7 @@ function TriagePanel({ className }: { className?: string }) {
 
       <TabPanel id="kejadian" value={tab} idPrefix="overview-triage" className="flex flex-1 flex-col">
         {!events ? (
-          <div role="status" aria-label="Memuat kejadian terbaru" className="flex flex-col gap-2.5 py-2">
+          <div role="status" aria-label="Memuat kejadian terbaru" className="flex flex-col gap-3 py-2">
             {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-11 w-full" />)}
             <span className="sr-only">Memuat kejadian terbaru…</span>
           </div>
@@ -429,11 +429,11 @@ function TriagePanel({ className }: { className?: string }) {
         ) : (
           <ol className="flex flex-col gap-3 py-1">
             {events.slice(0, 7).map((e) => (
-              <li key={e.id} className="flex items-start gap-2.5">
+              <li key={e.id} className="flex items-start gap-3">
                 <time dateTime={new Date(e.t).toISOString()} className="w-10 shrink-0 pt-0.5 text-caption tabular-nums text-(--color-muted)">
                   {clock(e.t)}
                 </time>
-                <span className="pt-1.5"><Dot tone={EV_TONE[e.tone]} /></span>
+                <span className="pt-2"><Dot tone={EV_TONE[e.tone]} /></span>
                 <span className="flex min-w-0 flex-col">
                   {e.device ? (
                     <a href={devicePath(e.device)} onClick={(x) => onLinkClick(x)} className="text-body text-(--color-fg) hover:underline">
@@ -601,9 +601,9 @@ function InfraPressureCard({ className }: { className?: string }) {
         ) : !topLinks.length ? (
           <EmptyState compact title="Belum ada link backbone" description="Tambahkan koneksi ke router core pada peta." />
         ) : (
-          <ul className="flex flex-col gap-3.5 py-1">
+          <ul className="flex flex-col gap-4 py-1">
             {topLinks.map((l) => (
-              <li key={l.id} className="flex flex-col gap-1.5">
+              <li key={l.id} className="flex flex-col gap-2">
                 <div className="flex items-center justify-between gap-3 text-body">
                   <span className="min-w-0 truncate text-(--color-fg)">{l.name}</span>
                   <span className={cx('tabular-nums font-title', l.utilPct > 85 ? 'text-(--color-warning)' : 'text-(--color-fg)')}>
@@ -620,7 +620,7 @@ function InfraPressureCard({ className }: { className?: string }) {
 
       <TabPanel id="port" value={tab} idPrefix="overview-infra" className="flex flex-1 flex-col gap-3">
         {!cap ? (
-          <div role="status" aria-label="Memuat kapasitas port" className="flex flex-col gap-2.5 py-2">
+          <div role="status" aria-label="Memuat kapasitas port" className="flex flex-col gap-3 py-2">
             {[0, 1, 2].map((i) => <Skeleton key={i} className="h-10 w-full" />)}
             <span className="sr-only">Memuat kapasitas port…</span>
           </div>
@@ -633,7 +633,7 @@ function InfraPressureCard({ className }: { className?: string }) {
                     <a
                       href={devicePath(dev.id)}
                       onClick={(e) => onLinkClick(e)}
-                      className="flex items-center justify-between gap-2.5 rounded-chip py-0.5 hover:bg-(--color-surface-2) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
+                      className="flex items-center justify-between gap-3 rounded-chip py-0.5 transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface-2) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
                     >
                       <span className="min-w-0 flex-1 truncate text-body text-(--color-fg)">{dev.name}</span>
                       <span className={cx('shrink-0 text-caption tabular-nums', use.over ? 'text-(--color-error)' : 'text-(--color-muted)')}>
@@ -649,7 +649,7 @@ function InfraPressureCard({ className }: { className?: string }) {
             )}
 
             {cap.buildings.length > 0 && (
-              <div className="flex flex-col gap-1 border-t border-(--color-border) pt-2.5">
+              <div className="flex flex-col gap-1 border-t border-(--color-border) pt-3">
                 <span className="text-caption text-(--color-muted)">Port bebas per gedung</span>
                 <dl className="flex flex-col">
                   {cap.buildings.slice(0, 4).map((b) => (
@@ -663,7 +663,7 @@ function InfraPressureCard({ className }: { className?: string }) {
             )}
 
             {cap.missing.length > 0 && (
-              <p className="border-t border-(--color-border) pt-2.5 text-caption text-(--color-muted)">
+              <p className="border-t border-(--color-border) pt-3 text-caption text-(--color-muted)">
                 Belum diisi kapasitas port: {cap.missing.slice(0, 3).map((p) => p.name).join(', ')}
                 {cap.missing.length > 3 ? ` (+${cap.missing.length - 3} lainnya)` : ''}
               </p>
@@ -674,7 +674,7 @@ function InfraPressureCard({ className }: { className?: string }) {
 
       <TabPanel id="spof" value={tab} idPrefix="overview-infra" className="flex flex-1 flex-col gap-3">
         {!risks ? (
-          <div role="status" aria-label="Memuat analisis SPOF" className="flex flex-col gap-2.5 py-2">
+          <div role="status" aria-label="Memuat analisis SPOF" className="flex flex-col gap-3 py-2">
             <Skeleton className="h-9 w-36" />
             <Skeleton className="h-10 w-full" />
             <span className="sr-only">Memuat analisis SPOF…</span>
@@ -687,7 +687,7 @@ function InfraPressureCard({ className }: { className?: string }) {
           />
         ) : (
           <>
-            <div className="flex items-baseline gap-2.5">
+            <div className="flex items-baseline gap-3">
               <span className="text-value font-figure tabular-nums text-(--color-warning)">{risks.length}</span>
               <span className="text-body text-(--color-muted)">
                 {spofDevs} perangkat, {risks.length - spofDevs} kabel tanpa jalur cadangan
@@ -695,7 +695,7 @@ function InfraPressureCard({ className }: { className?: string }) {
             </div>
             <ul className="flex flex-col divide-y divide-(--color-border)">
               {risks.slice(0, 4).map((r) => (
-                <li key={`${r.kind}-${r.id}`} className="flex items-center justify-between gap-2.5 py-2 text-body">
+                <li key={`${r.kind}-${r.id}`} className="flex items-center justify-between gap-3 py-2 text-body">
                   {r.kind === 'device' ? (
                     <a href={devicePath(r.id)} onClick={(e) => onLinkClick(e)} className="min-w-0 truncate text-(--color-fg) hover:underline">
                       {r.label}
@@ -964,7 +964,7 @@ export default function Overview() {
       actions={<><RangeControl />{exportLink}</>}
       mobileActions={mobileExportLink}
     >
-      <div className="mx-auto flex max-w-[1280px] flex-col gap-4">
+      <div className="mx-auto flex max-w-[1280px] flex-col gap-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h1 className="text-title font-title text-(--color-fg)">Ringkasan jaringan</h1>
           <span className="hidden text-caption text-(--color-muted) sm:inline">

@@ -6,7 +6,7 @@ export type IconButtonVariant = 'secondary' | 'ghost' | 'map'
 
 // Tombol teks & peta memakai rounded-ctl (konsentris di dalam kartu); tombol ikon bulat tetap rounded-full.
 const BASE =
-  'inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-ctl border font-title whitespace-nowrap select-none transition-[background-color,border-color,color,opacity,transform] duration-(--motion-dur-fast) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 disabled:cursor-default disabled:opacity-50 pointer-coarse:min-h-11'
+  'inline-flex cursor-pointer items-center justify-center gap-2 rounded-ctl border font-title whitespace-nowrap select-none transition-[background-color,border-color,color,opacity,transform] duration-(--motion-dur-fast) ease-(--motion-ease-out) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 disabled:cursor-default disabled:opacity-50 pointer-coarse:min-h-11'
 
 const VARIANT: Record<ButtonVariant, string> = {
   primary: 'border-(--color-accent-fill) bg-(--color-accent-fill) text-(--color-on-fill) enabled:hover:opacity-90',
@@ -61,7 +61,7 @@ export function iconButtonCls({
   pressed?: boolean
 } = {}) {
   return cx(
-    'inline-flex shrink-0 cursor-pointer items-center justify-center border transition-[background-color,border-color,color,transform] duration-(--motion-dur-fast) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 disabled:cursor-default disabled:opacity-50 pointer-coarse:size-11',
+    'inline-flex shrink-0 cursor-pointer items-center justify-center border transition-[background-color,border-color,color,transform] duration-(--motion-dur-fast) ease-(--motion-ease-out) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 disabled:cursor-default disabled:opacity-50 pointer-coarse:size-11',
     variant === 'map' ? 'rounded-ctl' : 'rounded-full',
     pressed ? PRESSED : ICON_VARIANT[variant],
     ICON_SIZE[size],

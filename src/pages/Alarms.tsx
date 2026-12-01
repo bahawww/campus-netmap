@@ -195,19 +195,19 @@ function AlarmLedger({
                 <TableRow className={cx(rowRule(a), isChild && 'bg-(--color-surface-2)')}>
                   <TableTd className="align-top">
                     <div className={cx('flex flex-col gap-1', isChild && 'border-l-2 border-(--color-border-strong) pl-3')}>
-                      <div className="flex flex-wrap items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
                         <a href={devicePath(a.device)} onClick={(e) => onLinkClick(e)} className={cx('text-(--color-fg) hover:underline', a.state === 'open' && !a.suppressed && !isChild && 'font-title')}>
                           {a.name || a.device}
                         </a>
                         {isChild && <Badge tone="neutral" size="sm">Terdampak</Badge>}
                       </div>
                       {children && (
-                        <div className="flex flex-wrap items-center gap-1.5">
+                        <div className="flex flex-wrap items-center gap-2">
                           <Button
                             size="sm"
                             variant="secondary"
                             aria-expanded={isExpanded}
-                            icon={<ChevronRight aria-hidden="true" className={cx('size-3.5 transition-transform duration-(--motion-dur-fast)', isExpanded && 'rotate-90')} />}
+                            icon={<ChevronRight aria-hidden="true" className={cx('size-3.5 transition-transform duration-(--motion-dur-fast) ease-(--motion-ease-out)', isExpanded && 'rotate-90')} />}
                             onClick={() => toggle(a.id)}
                           >
                             {children.length} terdampak
@@ -246,7 +246,7 @@ function AlarmLedger({
                   </TableTd>
                   {edit && (
                     <TableTd align="right" className="align-top whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1.5">
+                      <div className="inline-flex items-center gap-2">
                         {a.state === 'open' && (
                           <Button
                             size="sm"
@@ -311,7 +311,7 @@ function AlarmLedger({
       </Table>
 
       {/* Kartu triase ponsel (< md) dengan tombol sentuh min-h-11 (44px) */}
-      <ul aria-label={caption} className="hidden flex-col gap-2.5 max-md:flex">
+      <ul aria-label={caption} className="hidden flex-col gap-3 max-md:flex">
         {top.map((a) => {
           const st = alarmStatusTone(a)
           const children = kids.get(a.id) ?? []
@@ -325,7 +325,7 @@ function AlarmLedger({
                   <a href={devicePath(a.device)} onClick={(e) => onLinkClick(e)} className="block truncate text-body font-title text-(--color-fg) hover:underline">
                     {a.name || a.device}
                   </a>
-                  <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                  <div className="mt-1 flex flex-wrap items-center gap-2">
                     <StatusBadge status={st.status} label={st.label} compact />
                     {a.escalations > 0 && <Badge tone="error" size="sm">{a.escalations}x Telegram</Badge>}
                     {a.ack_by && <Badge tone="neutral" size="sm">Oleh {a.ack_by}</Badge>}
@@ -340,24 +340,24 @@ function AlarmLedger({
               </div>
 
               {a.note && !isNoting && (
-                <p className="mt-2 rounded-ctl bg-(--color-surface) px-2.5 py-1.5 text-caption break-words text-(--color-fg)">
+                <p className="mt-2 rounded-ctl bg-(--color-surface) px-3 py-2 text-caption break-words text-(--color-fg)">
                   {a.note}
                 </p>
               )}
 
               {children.length > 0 && (
-                <div className="mt-2.5">
+                <div className="mt-3">
                   <button
                     type="button"
                     aria-expanded={isExpanded}
                     onClick={() => toggle(a.id)}
-                    className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-ctl border border-(--color-border) bg-(--color-surface) px-3 text-caption font-title text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
+                    className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-ctl border border-(--color-border) bg-(--color-surface) px-3 text-caption font-title text-(--color-fg) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
                   >
-                    <ChevronRight aria-hidden="true" className={cx('size-3.5 transition-transform duration-(--motion-dur-fast)', isExpanded && 'rotate-90')} />
+                    <ChevronRight aria-hidden="true" className={cx('size-3.5 transition-transform duration-(--motion-dur-fast) ease-(--motion-ease-out)', isExpanded && 'rotate-90')} />
                     {children.length} perangkat terdampak
                   </button>
                   {isExpanded && (
-                    <ul className="mt-2 flex flex-col gap-1.5 border-l-2 border-(--color-border-strong) pl-3">
+                    <ul className="mt-2 flex flex-col gap-2 border-l-2 border-(--color-border-strong) pl-3">
                       {children.map((c) => {
                         const cst = alarmStatusTone(c)
                         return (
@@ -879,7 +879,7 @@ function AnomaliesTab() {
                   {a.deviceName}
                 </a>
                 <p className="truncate text-caption text-(--color-muted)">{a.title}</p>
-                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                <div className="mt-2 flex flex-wrap items-center gap-2">
                   <StatusBadge
                     status={a.severity === 'critical' ? 'down' : 'warning'}
                     label={a.severity === 'critical' ? 'Kritis' : 'Peringatan'}
@@ -1007,7 +1007,7 @@ export default function Alarms() {
 
   return (
     <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Alarm' }]}>
-      <div className="mx-auto flex max-w-[1440px] flex-col gap-4">
+      <div className="mx-auto flex max-w-[1440px] flex-col gap-6">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="text-page font-title text-(--color-fg)">Alarm & pemeliharaan</h1>
@@ -1034,7 +1034,7 @@ export default function Alarms() {
           {activeMaintWindows.length > 0 && (
             <div
               role="status"
-              className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-(--color-warning)/40 bg-(--color-surface-warning) px-3.5 py-2.5 text-caption text-(--color-fg)"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-(--color-warning)/40 bg-(--color-surface-warning) px-4 py-3 text-caption text-(--color-fg)"
             >
               <div className="flex min-w-0 items-center gap-2">
                 <Wrench aria-hidden="true" className="size-4 shrink-0 text-(--color-warning)" />
@@ -1055,7 +1055,7 @@ export default function Alarms() {
             subtitle="Alarm anak otomatis dilipat di bawah perangkat akar penyebabnya"
             meta={<span className="tabular-nums">{filteredActive.length} dari {active.length}</span>}
           >
-            <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <Segmented
                 label="Filter status alarm"
                 value={statusFilter}
