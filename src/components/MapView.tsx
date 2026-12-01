@@ -786,7 +786,7 @@ export default function MapView({
             </div>
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-micro">
               <span className={st === 'up' ? stUp : st === 'down' ? stDown : 'text-(--color-muted)'}>{st === 'up' ? 'Normal' : st === 'down' ? 'Mati' : 'Tak diketahui'}</span>
-              {selected.properties.sim ? <span className="text-(--color-subtle)">(sim)</span> : null}
+              {selected.properties.sim ? <span className="text-(--color-muted)">(sim)</span> : null}
               {selected.properties.ip && <code className="font-mono text-(--color-muted) tabular-nums">{selected.properties.ip}</code>}
             </div>
             {onOpenDetail && detailCta !== 'none' && (
