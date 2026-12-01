@@ -250,7 +250,7 @@ function AlarmLedger({
                         {a.state === 'open' && (
                           <Button
                             size="sm"
-                            variant="primary"
+                            variant="secondary"
                             loading={isBusy}
                             onClick={() => void run(a.id, () => alarmAction(a.id, 'ack'), `Alarm ${a.name || a.device} ditangani.`)}
                           >
@@ -406,7 +406,7 @@ function AlarmLedger({
                 <div className="mt-3 flex flex-wrap gap-2">
                   {edit && a.state === 'open' && (
                     <Button
-                      variant="primary"
+                      variant="secondary"
                       loading={isBusy}
                       className="min-h-11 flex-1"
                       onClick={() => void run(a.id, () => alarmAction(a.id, 'ack'), `Alarm ${a.name || a.device} ditangani.`)}
@@ -833,10 +833,10 @@ function AnomaliesTab() {
       header: 'Status',
       cell: (a) =>
         a.state === 'aktif'
-          ? <Badge tone="error" size="sm">Aktif</Badge>
+          ? <Badge tone="error" dot size="sm">Aktif</Badge>
           : a.state === 'ditangani'
-            ? <Badge tone="accent" size="sm">Ditangani</Badge>
-            : <Badge tone="neutral" size="sm">Ditutup</Badge>,
+            ? <Badge tone="accent" dot size="sm">Ditangani</Badge>
+            : <Badge tone="neutral" dot size="sm">Ditutup</Badge>,
     },
   ]
 

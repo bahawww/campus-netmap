@@ -12,9 +12,9 @@ export interface SegmentedOption<T extends string> {
 }
 
 const ACTIVE_TONE: Record<SegmentedTone, string> = {
-  accent: 'border-(--color-border) bg-(--color-surface-accent) text-(--color-accent)',
-  success: 'border-(--color-border) bg-(--color-surface-success) text-(--color-success)',
-  error: 'border-(--color-border) bg-(--color-surface-error) text-(--color-error)',
+  accent: 'border-(--color-border) bg-(--color-bg) text-(--color-accent)',
+  success: 'border-(--color-border) bg-(--color-bg) text-(--color-success)',
+  error: 'border-(--color-border) bg-(--color-bg) text-(--color-error)',
 }
 
 // Satu kontrol segmen dengan radiogroup + roving tabindex + panah/Home/End (PLAN.md §4).

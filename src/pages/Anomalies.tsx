@@ -113,7 +113,7 @@ export default function Anomalies() {
       key: 'keparahan',
       header: 'Keparahan',
       cell: (x) => (
-        <Badge tone={x.severity === 'critical' ? 'error' : 'warning'} size="sm">
+        <Badge tone={x.severity === 'critical' ? 'error' : 'warning'} dot size="sm">
           {x.severity === 'critical' ? 'Kritis' : 'Peringatan'}
         </Badge>
       ),
@@ -291,7 +291,7 @@ export default function Anomalies() {
                         >
                           {a.score.toFixed(2)}
                         </span>
-                        <Badge tone={a.severity === 'critical' ? 'error' : 'warning'} size="sm">
+                        <Badge tone={a.severity === 'critical' ? 'error' : 'warning'} dot size="sm">
                           {a.severity === 'critical' ? 'Kritis' : 'Peringatan'}
                         </Badge>
                       </span>
@@ -400,7 +400,7 @@ export default function Anomalies() {
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <StatusBadge status={st.status} label={st.label} compact />
-                          <Badge tone={x.severity === 'critical' ? 'error' : 'warning'} size="sm">
+                          <Badge tone={x.severity === 'critical' ? 'error' : 'warning'} dot size="sm">
                             {x.severity === 'critical' ? 'Kritis' : 'Peringatan'}
                           </Badge>
                         </div>

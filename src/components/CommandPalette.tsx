@@ -171,8 +171,8 @@ function CommandPaletteBody({ onClose }: { onClose: () => void }) {
         meta: a.kind,
         icon: <TriangleAlert aria-hidden="true" className="size-4 shrink-0 text-(--color-error)" />,
         badge: openState
-          ? <Badge tone="error" variant="solid" size="sm">Terbuka</Badge>
-          : <Badge tone="warning" size="sm">{a.state === 'ack' ? 'Diakui' : 'Terdampak'}</Badge>,
+          ? <Badge tone="error" dot size="sm">Terbuka</Badge>
+          : <Badge tone="warning" dot size="sm">{a.state === 'ack' ? 'Diakui' : 'Terdampak'}</Badge>,
         run: () => {
           onClose()
           navigate('/alarm')
