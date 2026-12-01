@@ -66,15 +66,15 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
 
   return (
     <aside aria-label="Panel editor peta" className="flex min-h-0 flex-1 flex-col bg-(--color-bg) text-(--color-fg)">
-      <div className="flex-none border-b border-(--color-border) px-3.5 pt-3 pb-2.5">
-        <div className="mb-2.5 flex items-center gap-2">
+      <div className="flex-none border-b border-(--color-border) px-4 pt-4 pb-3">
+        <div className="mb-3 flex items-center gap-2">
           <span className="flex size-7 items-center justify-center rounded-ctl bg-(--color-surface-2) text-(--color-fg)">
             <PencilRuler aria-hidden="true" className="size-4" />
           </span>
           <h1 className="text-title font-title whitespace-nowrap text-(--color-fg)">Editor peta</h1>
           <span
             role="status"
-            className={cx('ml-auto flex items-center gap-1.5 text-caption font-title whitespace-nowrap', syncState.textCls)}
+            className={cx('ml-auto flex items-center gap-2 text-caption font-title whitespace-nowrap', syncState.textCls)}
             title={syncState.title}
           >
             <span aria-hidden="true" className={cx('size-2 rounded-full', syncState.dotCls)} />
@@ -92,7 +92,7 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
             />
           )}
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2">
           <Button
             variant="primary"
             size="md"
@@ -111,7 +111,7 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
               aria-haspopup="menu"
               aria-expanded={menuOpen}
               onClick={() => setMenuOpen((v) => !v)}
-              className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-(--color-border-strong) bg-(--color-bg) text-(--color-fg) transition-colors duration-(--motion-dur-fast) hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:size-11"
+              className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-(--color-border-strong) bg-(--color-bg) text-(--color-fg) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:size-11"
             >
               <MoreVertical aria-hidden="true" className="size-4" />
             </button>
@@ -119,14 +119,14 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
               <div
                 role="menu"
                 aria-label="Opsi sesi edit"
-                className="absolute top-full right-0 z-30 mt-1.5 w-60 rounded-card border border-(--color-border) bg-(--color-bg) p-1.5 shadow-float"
+                className="enter absolute top-full right-0 z-30 mt-2 w-60 rounded-card border border-(--color-border) bg-(--color-bg) p-2 shadow-float"
               >
                 <button
                   type="button"
                   role="menuitem"
                   disabled={!past}
                   onClick={startUndoAll}
-                  className="flex w-full cursor-pointer items-start gap-2 rounded-chip px-2.5 py-2 text-left text-caption text-(--color-error) transition-colors duration-(--motion-dur-fast) hover:bg-(--color-surface-error) focus-visible:outline-2 focus-visible:outline-(--color-accent) disabled:cursor-default disabled:opacity-45 pointer-coarse:min-h-11"
+                  className="flex w-full cursor-pointer items-start gap-2 rounded-chip px-3 py-2 text-left text-caption text-(--color-error) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface-error) focus-visible:outline-2 focus-visible:outline-(--color-accent) disabled:cursor-default disabled:opacity-45 pointer-coarse:min-h-11"
                 >
                   <RotateCcw aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
                   <span className="min-w-0 flex-1">
@@ -156,14 +156,14 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
           onCancel={() => menuBtnRef.current?.focus()}
         />
         {peers.length > 0 && (
-          <div className="mt-2 flex flex-wrap gap-1.5">
+          <div className="mt-2 flex flex-wrap gap-2">
             {peers.map((p) => (
               <button
                 key={p.id}
                 type="button"
                 aria-pressed={following === p.id}
                 className={cx(
-                  'inline-flex cursor-pointer items-center gap-1 rounded-ctl border px-2.5 py-0.5 text-caption font-title transition-opacity duration-(--motion-dur-fast) focus-visible:outline-2 focus-visible:outline-(--color-accent) pointer-coarse:min-h-11',
+                  'inline-flex cursor-pointer items-center gap-1 rounded-ctl border px-3 py-0.5 text-caption font-title transition-opacity duration-(--motion-dur-fast) ease-(--motion-ease-out) focus-visible:outline-2 focus-visible:outline-(--color-accent) pointer-coarse:min-h-11',
                   following === p.id
                     ? 'border-(--color-accent) ring-2 ring-(--color-accent) ring-offset-2 ring-offset-(--color-bg)'
                     : 'border-transparent opacity-90 hover:opacity-100',
@@ -186,7 +186,7 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
             label="Tab editor"
             value={tabActive ? tab : null}
             onChange={(id) => { setTab(id); setShowData(false); ed.setHelp(false); if (hasSelection) setDismissedSelKey(selKey) }}
-            className="mt-2.5"
+            className="mt-3"
             items={[
               { id: 'struktur', label: 'Struktur', icon: <Layers className="size-4" aria-hidden="true" /> },
               { id: 'alat', label: 'Alat', icon: <SlidersHorizontal className="size-4" aria-hidden="true" /> },
@@ -206,7 +206,7 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
         )}
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-3.5 py-3">
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
         {ed.help ? (
           <HelpPanel onClose={() => ed.setHelp(false)} />
         ) : showData ? (
@@ -233,7 +233,7 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
         ) : (
           <>
             {hasSelection && (
-              <div className="mb-2.5 flex items-center justify-between gap-2 rounded-ctl border border-(--color-accent)/35 bg-(--color-surface-accent) px-2.5 py-1.5 text-caption text-(--color-fg)">
+              <div className="mb-3 flex items-center justify-between gap-2 rounded-ctl border border-(--color-accent)/35 bg-(--color-surface-accent) px-3 py-2 text-caption text-(--color-fg)">
                 <span className="min-w-0 truncate">Terpilih: <strong className="font-title">{selSummary}</strong></span>
                 <Button
                   variant="ghost"
@@ -247,7 +247,7 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
               </div>
             )}
             {!hasSelection && !draft.length && tab === 'struktur' && (
-              <p className={cx(hint, 'mb-3 rounded-ctl border border-dashed border-(--color-border-strong) bg-(--color-surface) px-3 py-2.5')}>Klik ruangan, tangga, pintu, kabel, atau perangkat di peta untuk mengubahnya. Gambar baru lewat toolbar di atas peta (B kotak, P poligon, T tangga · ? = bantuan).</p>
+              <p className={cx(hint, 'mb-3 rounded-ctl border border-dashed border-(--color-border-strong) bg-(--color-surface) px-3 py-3')}>Klik ruangan, tangga, pintu, kabel, atau perangkat di peta untuk mengubahnya. Gambar baru lewat toolbar di atas peta (B kotak, P poligon, T tangga · ? = bantuan).</p>
             )}
             <TabPanel id="struktur" value={tab} idPrefix="editor-panel"><StructureTab ctx={ctx} /></TabPanel>
             <TabPanel id="alat" value={tab} idPrefix="editor-panel"><ToolsTab ctx={ctx} /></TabPanel>
@@ -257,7 +257,7 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
         )}
       </div>
 
-      <div className="flex-none border-t border-(--color-border) bg-(--color-surface) px-3.5 py-2">
+      <div className="flex-none border-t border-(--color-border) bg-(--color-surface) px-4 py-3">
         <div className="flex items-center gap-2" title="Nama akunmu: terlihat oleh editor lain dan tercatat di riwayat">
           <span
             aria-hidden="true"

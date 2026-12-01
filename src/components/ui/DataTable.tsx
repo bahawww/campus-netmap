@@ -65,7 +65,7 @@ export function TableRow({
   return (
     <tr
       className={cx(
-        'border-b border-(--color-border) last:border-b-0',
+        'border-b border-(--color-border) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) last:border-b-0',
         selected ? 'bg-(--color-surface-accent)' : 'hover:bg-(--color-surface-2)/60',
         className,
       )}
@@ -104,7 +104,7 @@ export function TableTh({
           type="button"
           onClick={onSort}
           className={cx(
-            'inline-flex cursor-pointer items-center gap-1 rounded-chip hover:text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2',
+            'inline-flex cursor-pointer items-center gap-1 rounded-chip transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2',
             align === 'right' && 'flex-row-reverse',
           )}
         >

@@ -64,7 +64,7 @@ export default function Account() {
               {PERMS.map((p) => {
                 const ok = !!role && p.roles.includes(role)
                 return (
-                  <li key={p.label} className={cx('flex items-center gap-2.5 text-body', ok ? 'text-(--color-fg)' : 'text-(--color-subtle)')}>
+                  <li key={p.label} className={cx('flex items-center gap-3 text-body', ok ? 'text-(--color-fg)' : 'text-(--color-subtle)')}>
                     {ok ? <Check aria-hidden="true" className="size-4 shrink-0 text-(--color-success)" /> : <Minus aria-hidden="true" className="size-4 shrink-0" />}
                     {p.label}
                     <span className="sr-only">{ok ? '(diizinkan)' : '(tidak diizinkan)'}</span>

@@ -481,7 +481,7 @@ export default function Access() {
       variant="ghost"
       aria-expanded={managing === u.id}
       aria-controls={managing === u.id ? `kelola-${u.id}` : undefined}
-      iconEnd={<ChevronDown aria-hidden="true" className={cx('size-3.5 transition-transform duration-(--motion-dur-fast) motion-reduce:transition-none', managing === u.id && 'rotate-180')} />}
+      iconEnd={<ChevronDown aria-hidden="true" className={cx('size-3.5 transition-transform duration-(--motion-dur-fast) ease-(--motion-ease-out) motion-reduce:transition-none', managing === u.id && 'rotate-180')} />}
       onClick={() => setManaging((m) => (m === u.id ? null : u.id))}
     >
       Kelola<span className="sr-only"> {u.username}</span>
@@ -579,7 +579,7 @@ export default function Access() {
           <>
             {failed24h > 0 && (
               <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-(--color-error)/30 bg-(--color-surface-error) px-4 py-3">
-                <span className="flex items-center gap-2.5 text-body text-(--color-fg)">
+                <span className="flex items-center gap-3 text-body text-(--color-fg)">
                   <ShieldAlert aria-hidden="true" className="size-4 shrink-0 text-(--color-error)" />
                   <span><span className="font-title tabular-nums">{failed24h}</span> percobaan masuk gagal dalam 24 jam terakhir.</span>
                 </span>
@@ -652,7 +652,7 @@ export default function Access() {
                         const self = u.username === myUsername
                         return (
                           <li key={u.id} className={enterCls} style={enterDelay(Math.min(i, 8))}>
-                            <div className={cx('flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 transition-colors duration-(--motion-dur-fast) motion-reduce:transition-none', managing === u.id ? 'bg-(--color-surface)' : 'hover:bg-(--color-surface-2)/40')}>
+                            <div className={cx('flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) motion-reduce:transition-none', managing === u.id ? 'bg-(--color-surface)' : 'hover:bg-(--color-surface-2)/40')}>
                               <div className="flex min-w-0 flex-[1_1_15rem] items-center gap-3">
                                 <Avatar name={u.name} seed={u.username} />
                                 <div className="flex min-w-0 flex-col">

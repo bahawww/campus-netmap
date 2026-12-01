@@ -33,7 +33,7 @@ export const check = 'size-4 shrink-0 cursor-pointer accent-(--color-accent)'
 export const range = 'w-full cursor-pointer accent-(--color-accent)'
 
 // Panel kiri (sidebar)
-export const panel = 'h-full w-full overflow-y-auto border-r border-(--color-border) bg-(--color-bg) px-4 pt-3.5 pb-8 text-(--color-fg) max-[700px]:border-t max-[700px]:border-r-0'
+export const panel = 'h-full w-full overflow-y-auto border-r border-(--color-border) bg-(--color-bg) px-5 pt-4 pb-8 text-(--color-fg) max-[700px]:border-t max-[700px]:border-r-0'
 
 // Teks
 export const hint = 'text-caption leading-relaxed text-(--color-muted)'
@@ -41,26 +41,26 @@ export const err = 'text-caption font-title text-(--color-error)'
 export const h2 = 'mt-5 mb-2 text-caption font-title text-(--color-fg)'
 export const h3 = 'mt-3 mb-1 text-caption font-title text-(--color-muted)'
 export const label = 'mt-2 block text-caption text-(--color-muted) [&>input]:mt-1 [&>select]:mt-1 [&>textarea]:mt-1'
-export const chk = 'my-1.5 flex items-center gap-2 text-caption text-(--color-muted) cursor-pointer'
-export const kbd = 'rounded-chip border border-(--color-border) bg-(--color-surface) px-1.5 py-px font-mono text-micro whitespace-nowrap text-(--color-fg)'
+export const chk = 'my-2 flex items-center gap-2 text-caption text-(--color-muted) cursor-pointer'
+export const kbd = 'rounded-chip border border-(--color-border) bg-(--color-surface) px-2 py-px font-mono text-micro whitespace-nowrap text-(--color-fg)'
 
 // Tata letak
-export const row = 'my-2 flex items-center gap-1.5'
-export const tools = 'my-2 flex flex-wrap gap-1.5 [&>button]:flex-1'
+export const row = 'my-2 flex items-center gap-2'
+export const tools = 'my-2 flex flex-wrap gap-2 [&>button]:flex-1'
 export const grid2 = 'grid grid-cols-2 gap-x-2'
 
 // Daftar yang bisa diklik
 export const list = 'm-0 list-none p-0'
-export const item = (sel = false) => cx('cursor-pointer rounded-ctl px-2.5 py-2 text-body transition-colors duration-(--motion-dur-fast)', sel ? 'bg-(--color-surface-accent) text-(--color-accent) ring-1 ring-(--color-accent)/30' : 'text-(--color-fg) hover:bg-(--color-surface)')
+export const item = (sel = false) => cx('cursor-pointer rounded-ctl px-3 py-2 text-body transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out)', sel ? 'bg-(--color-surface-accent) text-(--color-accent) ring-1 ring-(--color-accent)/30' : 'text-(--color-fg) hover:bg-(--color-surface)')
 export const sub = 'mt-0.5 block text-caption text-(--color-muted)'
 
 // Bagian lipat (details)
 export const section = 'group mt-4 border-t border-(--color-border) pt-3'
-export const summary = 'flex cursor-pointer list-none items-center gap-1.5 text-body font-title text-(--color-muted) select-none hover:text-(--color-fg) [&::-webkit-details-marker]:hidden before:inline-block before:text-micro before:text-(--color-subtle) before:transition-transform before:content-["▶"] group-open:before:rotate-90'
+export const summary = 'flex cursor-pointer list-none items-center gap-2 text-body font-title text-(--color-muted) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) select-none hover:text-(--color-fg) [&::-webkit-details-marker]:hidden before:inline-block before:text-micro before:text-(--color-subtle) before:transition-transform before:duration-(--motion-dur-fast) before:ease-(--motion-ease-out) before:content-["▶"] group-open:before:rotate-90'
 export const sectionBody = 'mt-2'
 
 // Chip filter (checkbox berlabel)
-export const chip = 'inline-flex cursor-pointer items-center gap-1.5 rounded-ctl border border-(--color-border) bg-(--color-bg) px-2.5 py-1 text-caption font-title text-(--color-fg) transition-colors duration-(--motion-dur-fast) hover:bg-(--color-surface) has-checked:border-(--color-accent)/40 has-checked:bg-(--color-surface-accent) has-checked:text-(--color-accent)'
+export const chip = 'inline-flex cursor-pointer items-center gap-2 rounded-ctl border border-(--color-border) bg-(--color-bg) px-3 py-1 text-caption font-title text-(--color-fg) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface) has-checked:border-(--color-accent)/40 has-checked:bg-(--color-surface-accent) has-checked:text-(--color-accent)'
 
 // Status UP / DOWN
 export const stUp = 'font-title text-(--color-success)'
@@ -70,7 +70,7 @@ export const stDown = 'font-title text-(--color-error)'
 export const seg = 'inline-flex gap-0.5 rounded-ctl bg-(--color-surface-2) p-0.5'
 export const segBtn = (on: boolean, tone: 'primary' | 'up' | 'down' = 'primary') =>
   cx(
-    'flex min-h-7 cursor-pointer items-center justify-center rounded-chip border px-2.5 text-caption font-title transition-colors duration-(--motion-dur-fast)',
+    'flex min-h-7 cursor-pointer items-center justify-center rounded-chip border px-3 text-caption font-title transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out)',
     on
       ? (tone === 'up' ? 'border-(--color-border) bg-(--color-surface-success) text-(--color-success)' : tone === 'down' ? 'border-(--color-border) bg-(--color-surface-error) text-(--color-error)' : 'border-(--color-border) bg-(--color-bg) text-(--color-fg)')
       : 'border-transparent text-(--color-muted) hover:text-(--color-fg)',

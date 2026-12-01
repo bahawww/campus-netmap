@@ -37,7 +37,7 @@ export default function Hud() {
   const local = ed.focus && p && outline?.length ? (() => { const b = bbox(outline), m = mPerDeg((b.minY + b.maxY) / 2); return [(p[0] - b.minX) * m.x, (p[1] - b.minY) * m.y] })() : null
   return (
     <div
-      className="on-ink pointer-events-none flex w-full flex-wrap items-center gap-x-3.5 gap-y-1.5 rounded-card bg-(--color-ink) px-3.5 py-2 text-caption text-(--color-on-ink) shadow-float"
+      className="on-ink enter pointer-events-none flex w-full flex-wrap items-center gap-x-4 gap-y-2 rounded-card bg-(--color-ink) px-4 py-2 text-caption text-(--color-on-ink) shadow-float"
     >
       <span className="flex-[1_1_320px]">{hint(ed, nSel)}</span>
       {ed.numInput && (
@@ -47,13 +47,13 @@ export default function Hud() {
         </span>
       )}
       {ed.snapLabel && (
-        <span className="inline-flex items-center gap-1 rounded-full bg-(--color-surface-success) px-1.5 py-0.5 font-title text-(--color-success)">
+        <span className="inline-flex items-center gap-1 rounded-full bg-(--color-surface-success) px-2 py-0.5 font-title text-(--color-success)">
           <Crosshair aria-hidden="true" className="size-3 shrink-0" />
           {ed.snapLabel}
         </span>
       )}
       {ed.notice && (
-        <span role="status" className="rounded-full bg-(--color-surface-error) px-1.5 py-0.5 font-title text-(--color-error)">
+        <span role="status" className="rounded-full bg-(--color-surface-error) px-2 py-0.5 font-title text-(--color-error)">
           {ed.notice}
         </span>
       )}

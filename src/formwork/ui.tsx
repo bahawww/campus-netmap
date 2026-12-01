@@ -22,7 +22,7 @@ export function Card({ title, subtitle, meta, children, footer, className, id, v
 }) {
   const hid = useId()
   return (
-    <section id={id} aria-labelledby={title ? hid : undefined} className={cx('flex min-w-0 flex-col gap-3 rounded-card p-5', CARD_VARIANT[variant], className)}>
+    <section id={id} aria-labelledby={title ? hid : undefined} className={cx('flex min-w-0 flex-col gap-4 rounded-card p-5 sm:p-6', CARD_VARIANT[variant], className)}>
       {(title || subtitle || meta) && (
         <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
           {(title || subtitle) && (
@@ -35,7 +35,7 @@ export function Card({ title, subtitle, meta, children, footer, className, id, v
         </div>
       )}
       {children}
-      {footer && <div className="mt-auto flex items-center justify-between gap-3 border-t border-(--color-border) pt-2.5 text-caption text-(--color-muted)">{footer}</div>}
+      {footer && <div className="mt-auto flex items-center justify-between gap-3 border-t border-(--color-border) pt-3 text-caption text-(--color-muted)">{footer}</div>}
     </section>
   )
 }
@@ -78,7 +78,7 @@ export function KpiTile({ label, value, variant = 'default', delta, deltaTone, s
 }) {
   const hero = variant === 'hero'
   return (
-    <div style={style} className={cx('flex min-w-0 flex-col gap-1 rounded-frame bg-(--color-surface)', hero ? 'p-5' : 'p-4', className)}>
+    <div style={style} className={cx('flex min-w-0 flex-col gap-1 rounded-frame bg-(--color-surface)', hero ? 'p-6' : 'p-5', className)}>
       <div className="truncate text-caption text-(--color-muted)">{label}</div>
       <div className={cx('font-figure text-(--color-fg) tabular-nums', hero ? 'text-wall' : 'text-value')}>{value}</div>
       {spark && <div aria-hidden="true">{spark}</div>}
@@ -95,7 +95,7 @@ export function StatStrip({ items, label }: { items: readonly Stat[]; label: str
     <section aria-label={label} className="grid grid-cols-2 border-y border-(--color-border) bg-(--color-bg) lg:grid-cols-4">
       {items.map((s, i) => {
         return (
-          <div key={s.id} className={cx('flex min-w-0 items-start justify-between gap-3 border-(--color-border) p-4', i % 2 === 0 && 'border-r', i < 2 && 'max-lg:border-b', i === 1 && 'lg:border-r', i === 3 && 'lg:border-r-0')}>
+          <div key={s.id} className={cx('flex min-w-0 items-start justify-between gap-3 border-(--color-border) p-5', i % 2 === 0 && 'border-r', i < 2 && 'max-lg:border-b', i === 1 && 'lg:border-r', i === 3 && 'lg:border-r-0')}>
             <div className="flex min-w-0 flex-col gap-1">
               <div className="truncate text-caption text-(--color-muted)">{s.label}</div>
               <div className="text-value font-figure text-(--color-fg) tabular-nums">{s.value}</div>
@@ -115,7 +115,7 @@ export function Meter({ value, tone = 'neutral', label }: { value: number; tone?
   const v = Math.max(0, Math.min(100, value))
   return (
     <div role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(v)} className="h-1.5 w-full overflow-hidden rounded-full bg-(--color-surface-2)">
-      <div className={cx('h-full w-full origin-left rounded-full transition-transform duration-(--motion-dur-base)', tone === 'neutral' ? 'bg-(--color-neutral)' : TONE_BG[tone])} style={{ transform: `scaleX(${v / 100})` }} />
+      <div className={cx('h-full w-full origin-left rounded-full transition-transform duration-(--motion-dur-base) ease-(--motion-ease-out)', tone === 'neutral' ? 'bg-(--color-neutral)' : TONE_BG[tone])} style={{ transform: `scaleX(${v / 100})` }} />
     </div>
   )
 }

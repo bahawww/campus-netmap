@@ -95,7 +95,7 @@ export function SearchInput({ size = 'md', invalid = false, value, onClear, clas
           type="button"
           aria-label="Bersihkan pencarian"
           onClick={onClear}
-          className="absolute right-1.5 inline-flex size-6 cursor-pointer items-center justify-center rounded-full text-(--color-muted) hover:bg-(--color-surface) hover:text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
+          className="absolute right-1.5 inline-flex size-6 cursor-pointer items-center justify-center rounded-full text-(--color-muted) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface) hover:text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
         >
           <X aria-hidden="true" className="size-3.5" />
         </button>

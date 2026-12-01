@@ -157,7 +157,7 @@ function PortSummary({ id, name }: { id: string; name: string }) {
   const p = data?.devices.features.find((x) => x.properties.id === id)?.properties
   const u = p && data ? portUsage(p, data.links) : undefined
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b border-(--color-border) py-2 text-body last:border-b-0">
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-(--color-border) py-2 text-body last:border-b-0">
       <dt className="text-(--color-muted)">Port fisik di peta</dt>
       <dd className={cx('tabular-nums', u?.over ? 'text-(--color-error)' : 'text-(--color-fg)')}>
         {u?.total
@@ -205,11 +205,11 @@ function ActiveAlarmBanner({ id }: { id: string }) {
       role="region"
       aria-label="Status alarm perangkat"
       className={cx(
-        'flex flex-wrap items-center justify-between gap-3 rounded-card border px-4 py-2.5',
+        'flex flex-wrap items-center justify-between gap-3 rounded-card border px-4 py-3',
         open ? 'border-(--color-error)/40 bg-(--color-surface-error)' : 'border-(--color-border) bg-(--color-surface-accent)',
       )}
     >
-      <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+      <div className="flex min-w-0 flex-wrap items-center gap-3">
         {open ? (
           <StatusBadge status="down" label="Alarm terbuka" />
         ) : alarm.suppressed ? (
@@ -403,7 +403,7 @@ function Recommendations({ d, className }: { d: Detail; className?: string }) {
 
 function DetailSkeleton() {
   return (
-    <div role="status" aria-label="Memuat detail perangkat" className="mx-auto flex max-w-[1280px] flex-col gap-4">
+    <div role="status" aria-label="Memuat detail perangkat" className="mx-auto flex max-w-[1280px] flex-col gap-6">
       <div className="flex flex-col gap-2">
         <Skeleton className="h-8 w-56" />
         <Skeleton className="h-4 w-72" />
@@ -460,7 +460,7 @@ export default function DeviceDetail({ id }: { id: string }) {
   if (missing) {
     return (
       <Shell crumbs={crumbs}>
-        <div className="mx-auto flex max-w-[1280px] flex-col gap-4">
+        <div className="mx-auto flex max-w-[1280px] flex-col gap-6">
           <h1 className="sr-only">Perangkat tidak ditemukan</h1>
           <EmptyState
             title="Perangkat tidak ditemukan"
@@ -479,7 +479,7 @@ export default function DeviceDetail({ id }: { id: string }) {
   if (!d) {
     return (
       <Shell crumbs={crumbs}>
-        <div className="mx-auto flex max-w-[1280px] flex-col gap-4">
+        <div className="mx-auto flex max-w-[1280px] flex-col gap-6">
           <h1 className="sr-only">Detail perangkat {id}</h1>
           {error ? (
             <ErrorState
@@ -528,7 +528,7 @@ export default function DeviceDetail({ id }: { id: string }) {
 
   return (
     <Shell crumbs={crumbs} actions={toMap} mobileActions={toMapMobile}>
-      <div className="mx-auto flex max-w-[1280px] flex-col gap-4">
+      <div className="mx-auto flex max-w-[1280px] flex-col gap-6">
         {error && (
           <ErrorState
             title="Sinkronisasi terbaru gagal"
@@ -539,8 +539,8 @@ export default function DeviceDetail({ id }: { id: string }) {
         )}
 
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex min-w-0 flex-col gap-1.5">
-            <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex min-w-0 flex-col gap-2">
+            <div className="flex flex-wrap items-center gap-3">
               <DeviceIcon type={d.device.type} className="size-4" />
               <h1 className="text-value font-figure text-(--color-fg)">{d.device.name}</h1>
               <StatusBadge status={statusTone} />
@@ -622,9 +622,9 @@ export default function DeviceDetail({ id }: { id: string }) {
           <>
             <div
               role="status"
-              className="flex flex-wrap items-center justify-between gap-2 rounded-card bg-(--color-surface) px-4 py-2.5 text-body"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-card bg-(--color-surface) px-4 py-3 text-body"
             >
-              <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-3">
                 <StatusBadge status="up" label="AI Normal" compact />
                 <span className="text-(--color-fg)">Tidak ada anomali di atas ambang 0.80 untuk perangkat ini.</span>
               </div>
