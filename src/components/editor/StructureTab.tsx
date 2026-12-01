@@ -63,7 +63,7 @@ export default function StructureTab({ ctx }: { ctx: EditorCtx }) {
                 variant="ghost"
                 size="sm"
                 disabled={f.level === floors.length - 1}
-                icon={<ChevronUp aria-hidden="true" className="size-3.5" />}
+                icon={<ChevronUp aria-hidden="true" className="size-4 shrink-0" />}
                 onClick={(e) => { e.stopPropagation(); swapFloors(building.id, f.level, f.level + 1); if (level === f.level) setLevel(f.level + 1); else if (level === f.level + 1) setLevel(f.level) }}
               />
               <IconButton
@@ -72,7 +72,7 @@ export default function StructureTab({ ctx }: { ctx: EditorCtx }) {
                 variant="ghost"
                 size="sm"
                 disabled={f.level === 0}
-                icon={<ChevronDown aria-hidden="true" className="size-3.5" />}
+                icon={<ChevronDown aria-hidden="true" className="size-4 shrink-0" />}
                 onClick={(e) => { e.stopPropagation(); swapFloors(building.id, f.level, f.level - 1); if (level === f.level) setLevel(f.level - 1); else if (level === f.level - 1) setLevel(f.level) }}
               />
               <InlineConfirm
@@ -82,7 +82,7 @@ export default function StructureTab({ ctx }: { ctx: EditorCtx }) {
                 label={`Hapus ${f.name}`}
                 title={floors.length < 2 ? 'Lantai terakhir tidak bisa dihapus' : `Hapus ${f.name}`}
                 disabled={floors.length < 2}
-                icon={<X aria-hidden="true" className="size-3.5" />}
+                icon={<X aria-hidden="true" className="size-4 shrink-0" />}
                 question={`Hapus "${f.name}"?`}
                 body={`Beserta ${nr} ruangan dan ${nd} perangkatnya.`}
                 confirmText="Hapus"
@@ -107,7 +107,7 @@ export default function StructureTab({ ctx }: { ctx: EditorCtx }) {
               variant="primary"
               size="md"
               disabled={ls.length < 2}
-              icon={<Merge aria-hidden="true" className="size-3.5 shrink-0" />}
+              icon={<Merge aria-hidden="true" className="size-4 shrink-0" />}
               title="Isi lantai lain (ruangan, perangkat, pintu) pindah ke lantai terendah yang dicentang; lantai yang digabung dihapus"
               label={ls.length >= 2 ? `Gabungkan ${ls.length} lantai ke ${tf?.name}` : 'Gabungkan'}
               question={`Gabungkan ${ls.length} lantai ke "${tf?.name}"?`}
@@ -124,7 +124,7 @@ export default function StructureTab({ ctx }: { ctx: EditorCtx }) {
         </>
       })() : (
         <div className={tools}>
-          <Button variant="secondary" size="md" icon={<Merge aria-hidden="true" className="size-3.5 shrink-0" />} onClick={() => setMergeMode(true)}>
+          <Button variant="secondary" size="md" icon={<Merge aria-hidden="true" className="size-4 shrink-0" />} onClick={() => setMergeMode(true)}>
             Gabung lantai…
           </Button>
         </div>

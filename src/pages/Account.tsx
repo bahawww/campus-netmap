@@ -96,7 +96,7 @@ export default function Account() {
 
           <SettingRow title="Sesi" desc="Keluar dari NetTwin di perangkat ini.">
             <a href="/logout" className={buttonCls({ variant: 'secondary', size: 'sm' })}>
-              <LogOut aria-hidden="true" className="size-3.5" />
+              <LogOut aria-hidden="true" className="size-4 shrink-0" />
               Keluar
             </a>
           </SettingRow>

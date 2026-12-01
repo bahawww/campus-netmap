@@ -146,7 +146,7 @@ function SimSwitch() {
       variant="secondary"
       pressed={sim}
       title="Klik perangkat atau kabel untuk menganggapnya mati; tidak mengubah data peta"
-      icon={<FlaskConical aria-hidden="true" className="size-3.5" />}
+      icon={<FlaskConical aria-hidden="true" className="size-4 shrink-0" />}
       className={cx(sim && 'border-(--color-warning) bg-(--color-surface-warning) text-(--color-warning)')}
       onClick={() => { if (!sim) exitReplay(); setSim(!sim) }}
     >
@@ -167,7 +167,7 @@ function ReplaySwitch() {
       variant="secondary"
       pressed={on}
       title="Lihat status perangkat pada waktu lampau"
-      icon={<History aria-hidden="true" className="size-3.5" />}
+      icon={<History aria-hidden="true" className="size-4 shrink-0" />}
       onClick={() => { if (on) exitReplay(); else { useAnalysis.getState().setSim(false); useReplay.setState({ on: true }) } }}
     >
       Putar ulang
@@ -265,7 +265,7 @@ function MapActionsMenu() {
             : 'border-(--color-border) bg-(--color-bg) text-(--color-fg) hover:bg-(--color-surface)',
         )}
       >
-        <MoreHorizontal aria-hidden="true" className="size-4" />
+        <MoreHorizontal aria-hidden="true" className="size-4 shrink-0" />
       </button>
       {open && (
         <div
@@ -579,7 +579,7 @@ function TwinBody() {
                   label="Edit peta"
                   variant="secondary"
                   size="sm"
-                  icon={<PencilRuler aria-hidden="true" className="size-3.5" />}
+                  icon={<PencilRuler aria-hidden="true" className="size-4 shrink-0" />}
                   onPointerDown={(e) => e.stopPropagation()}
                   onPointerEnter={() => void loadEditor()}
                   onClick={enterEdit}
@@ -589,7 +589,7 @@ function TwinBody() {
                 label="Perluas panel"
                 variant="ghost"
                 size="sm"
-                icon={<ChevronUp aria-hidden="true" className="size-4" />}
+                icon={<ChevronUp aria-hidden="true" className="size-4 shrink-0" />}
                 onPointerDown={(e) => e.stopPropagation()}
                 onClick={side.cycleSheet}
               />
@@ -602,7 +602,7 @@ function TwinBody() {
               aria-label="Ubah tinggi panel"
               onClick={side.cycleSheet}
             >
-              {side.sheet === 'full' ? <ChevronDown aria-hidden="true" className="size-4" /> : <ChevronUp aria-hidden="true" className="size-4" />}
+              {side.sheet === 'full' ? <ChevronDown aria-hidden="true" className="size-4 shrink-0" /> : <ChevronUp aria-hidden="true" className="size-4" />}
             </button>
           )}
         </div>
@@ -651,7 +651,7 @@ function TwinBody() {
           variant="secondary"
           size="md"
           title="Tampilkan panel (Ctrl+\)"
-          icon={<PanelLeftOpen aria-hidden="true" className="size-4" />}
+          icon={<PanelLeftOpen aria-hidden="true" className="size-4 shrink-0" />}
           className="absolute top-3 left-3 z-6 shadow-float"
           onClick={() => side.setHidden(false)}
         >
@@ -667,7 +667,7 @@ function TwinBody() {
         >
           {showFollow && (
             <div className="on-ink pointer-events-auto flex max-w-full flex-wrap items-center gap-2.5 rounded-card border border-(--color-border) bg-(--color-ink) px-3.5 py-1.5 text-body text-(--color-on-ink) shadow-float">
-              <Eye aria-hidden="true" className="size-3.5 shrink-0" />
+              <Eye aria-hidden="true" className="size-4 shrink-0" />
               <span className="inline-flex min-w-0 items-center gap-1.5 truncate">
                 <span>Menonton</span>
                 <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: followed.user.color }} />

@@ -207,7 +207,7 @@ function AlarmLedger({
                             size="sm"
                             variant="secondary"
                             aria-expanded={isExpanded}
-                            icon={<ChevronRight aria-hidden="true" className={cx('size-3.5 transition-transform duration-(--motion-dur-fast)', isExpanded && 'rotate-90')} />}
+                            icon={<ChevronRight aria-hidden="true" className={cx('size-4 shrink-0 transition-transform duration-(--motion-dur-fast)', isExpanded && 'rotate-90')} />}
                             onClick={() => toggle(a.id)}
                           >
                             {children.length} terdampak
@@ -216,7 +216,7 @@ function AlarmLedger({
                             <Button
                               size="sm"
                               variant="ghost"
-                              icon={<MapPin aria-hidden="true" className="size-3.5" />}
+                              icon={<MapPin aria-hidden="true" className="size-4 shrink-0" />}
                               onClick={() => highlight(a.device)}
                             >
                               Sorot dampak
@@ -353,7 +353,7 @@ function AlarmLedger({
                     onClick={() => toggle(a.id)}
                     className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border border-(--color-border) bg-(--color-surface) px-3 text-caption font-title text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
                   >
-                    <ChevronRight aria-hidden="true" className={cx('size-3.5 transition-transform duration-(--motion-dur-fast)', isExpanded && 'rotate-90')} />
+                    <ChevronRight aria-hidden="true" className={cx('size-4 shrink-0 transition-transform duration-(--motion-dur-fast)', isExpanded && 'rotate-90')} />
                     {children.length} perangkat terdampak
                   </button>
                   {isExpanded && (
@@ -418,7 +418,7 @@ function AlarmLedger({
                     <Button
                       variant="secondary"
                       disabled={isBusy}
-                      icon={<MessageSquare aria-hidden="true" className="size-3.5" />}
+                      icon={<MessageSquare aria-hidden="true" className="size-4 shrink-0" />}
                       className="min-h-11 flex-1"
                       onClick={() => { setNoting(a.id); setDraft(a.note ?? ''); setErr('') }}
                     >
@@ -428,7 +428,7 @@ function AlarmLedger({
                   {children.length > 0 && a.state !== 'resolved' && (
                     <Button
                       variant="secondary"
-                      icon={<MapPin aria-hidden="true" className="size-3.5" />}
+                      icon={<MapPin aria-hidden="true" className="size-4 shrink-0" />}
                       className="min-h-11 flex-1"
                       onClick={() => highlight(a.device)}
                     >
@@ -733,7 +733,7 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
           empty={
             <EmptyState
               compact
-              icon={<Wrench aria-hidden="true" className="size-4" />}
+              icon={<Wrench aria-hidden="true" className="size-4 shrink-0" />}
               title="Tidak ada maintenance"
               description="Window aktif dan terjadwal muncul di sini."
             />

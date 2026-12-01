@@ -69,7 +69,7 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
       <div className="flex-none border-b border-(--color-border) px-3.5 pt-3 pb-2.5">
         <div className="mb-2.5 flex items-center gap-2">
           <span className="flex size-7 items-center justify-center rounded-ctl bg-(--color-surface-2) text-(--color-fg)">
-            <PencilRuler aria-hidden="true" className="size-4" />
+            <PencilRuler aria-hidden="true" className="size-4 shrink-0" />
           </span>
           <h1 className="text-title font-title whitespace-nowrap text-(--color-fg)">Editor peta</h1>
           <span
@@ -87,7 +87,7 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
               variant="ghost"
               size="sm"
               className="max-[700px]:hidden"
-              icon={<PanelLeftClose aria-hidden="true" className="size-4" />}
+              icon={<PanelLeftClose aria-hidden="true" className="size-4 shrink-0" />}
               onClick={onCollapse}
             />
           )}
@@ -97,7 +97,7 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
             variant="primary"
             size="md"
             className="flex-1"
-            icon={<Check aria-hidden="true" className="size-4" />}
+            icon={<Check aria-hidden="true" className="size-4 shrink-0" />}
             onClick={() => setEditing(false)}
           >
             Selesai
@@ -113,7 +113,7 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
               onClick={() => setMenuOpen((v) => !v)}
               className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-(--color-border-strong) bg-(--color-bg) text-(--color-fg) transition-colors duration-(--motion-dur-fast) hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:size-11"
             >
-              <MoreVertical aria-hidden="true" className="size-4" />
+              <MoreVertical aria-hidden="true" className="size-4 shrink-0" />
             </button>
             {menuOpen && (
               <div
@@ -128,7 +128,7 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
                   onClick={startUndoAll}
                   className="flex w-full cursor-pointer items-start gap-2 rounded-ctl px-2.5 py-2 text-left text-caption text-(--color-error) transition-colors duration-(--motion-dur-fast) hover:bg-(--color-surface-error) focus-visible:outline-2 focus-visible:outline-(--color-accent) disabled:cursor-default disabled:opacity-45 pointer-coarse:min-h-11"
                 >
-                  <RotateCcw aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+                  <RotateCcw aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
                   <span className="min-w-0 flex-1">
                     <span className="block font-title">Urungkan semua</span>
                     <span className="block text-micro text-(--color-muted)">
@@ -172,7 +172,7 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
                 title={following === p.id ? 'Berhenti menonton' : `Tonton ${p.user.name}: kamera mengikuti dia`}
                 onClick={() => follow(following === p.id ? null : p.id)}
               >
-                {following === p.id && <Eye aria-hidden="true" className="size-3.5 shrink-0" />}
+                {following === p.id && <Eye aria-hidden="true" className="size-4 shrink-0" />}
                 <span>{p.user.name}</span>
               </button>
             ))}
@@ -188,13 +188,13 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
             onChange={(id) => { setTab(id); setShowData(false); ed.setHelp(false); if (hasSelection) setDismissedSelKey(selKey) }}
             className="mt-2.5"
             items={[
-              { id: 'struktur', label: 'Struktur', icon: <Layers className="size-4" aria-hidden="true" /> },
-              { id: 'alat', label: 'Alat', icon: <SlidersHorizontal className="size-4" aria-hidden="true" /> },
-              { id: 'daftar', label: 'Cari', icon: <Search className="size-4" aria-hidden="true" /> },
+              { id: 'struktur', label: 'Struktur', icon: <Layers className="size-4 shrink-0" aria-hidden="true" /> },
+              { id: 'alat', label: 'Alat', icon: <SlidersHorizontal className="size-4 shrink-0" aria-hidden="true" /> },
+              { id: 'daftar', label: 'Cari', icon: <Search className="size-4 shrink-0" aria-hidden="true" /> },
               {
                 id: 'periksa',
                 label: 'Periksa',
-                icon: <ShieldCheck className="size-4" aria-hidden="true" />,
+                icon: <ShieldCheck className="size-4 shrink-0" aria-hidden="true" />,
                 badge: issues.length > 0 ? (
                   <span className={cx('absolute top-0.5 right-1 min-w-4 rounded-full px-1 text-center text-micro leading-4 font-figure text-(--color-on-fill) tabular-nums', issues.some((x) => x.sev === 'err') ? 'bg-(--color-error-fill)' : 'bg-(--color-warning-fill)')}>
                     {issues.length}
@@ -221,10 +221,10 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
         ) : showInspector ? (
           <>
             <div className="mb-2 flex items-center justify-between gap-2 border-b border-(--color-border) pb-2">
-              <Button variant="ghost" size="sm" className="-ml-1.5" icon={<ArrowLeft aria-hidden="true" className="size-3.5" />} onClick={() => setDismissedSelKey(selKey)}>
+              <Button variant="ghost" size="sm" className="-ml-1.5" icon={<ArrowLeft aria-hidden="true" className="size-4 shrink-0" />} onClick={() => setDismissedSelKey(selKey)}>
                 Tab
               </Button>
-              <Button variant="ghost" size="sm" title="Lepas pilihan (Esc)" icon={<X aria-hidden="true" className="size-3.5" />} onClick={() => select([])}>
+              <Button variant="ghost" size="sm" title="Lepas pilihan (Esc)" icon={<X aria-hidden="true" className="size-4 shrink-0" />} onClick={() => select([])}>
                 Lepas
               </Button>
             </div>
@@ -239,7 +239,7 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
                   variant="ghost"
                   size="sm"
                   className="shrink-0 text-(--color-accent)"
-                  iconEnd={<ArrowRight aria-hidden="true" className="size-3.5" />}
+                  iconEnd={<ArrowRight aria-hidden="true" className="size-4 shrink-0" />}
                   onClick={() => setDismissedSelKey('')}
                 >
                   Properti
@@ -271,7 +271,7 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
             variant="secondary"
             size="sm"
             pressed={showData && !ed.help}
-            icon={<Database aria-hidden="true" className="size-3.5" />}
+            icon={<Database aria-hidden="true" className="size-4 shrink-0" />}
             onClick={() => {
               if (ed.help) { ed.setHelp(false); setShowData(true) }
               else setShowData((v) => !v)
@@ -285,7 +285,7 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
             variant="secondary"
             size="sm"
             pressed={ed.help}
-            icon={<CircleHelp aria-hidden="true" className="size-3.5" />}
+            icon={<CircleHelp aria-hidden="true" className="size-4 shrink-0" />}
             onClick={() => {
               if (!ed.help) setShowData(false)
               ed.setHelp(!ed.help)

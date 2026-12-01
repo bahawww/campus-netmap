@@ -99,7 +99,7 @@ function NavLink({
       )}
     >
       <span className="relative flex shrink-0">
-        <Icon aria-hidden="true" className="size-4" />
+        <Icon aria-hidden="true" className="size-5 shrink-0" />
         {n > 0 && collapsed && (
           <span aria-hidden="true" className="absolute -top-1 -right-1 size-2 rounded-full bg-(--color-error-fill)" />
         )}
@@ -372,7 +372,7 @@ function StatusPill() {
               variant="secondary"
               size="sm"
               loading={reloading}
-              icon={<RefreshCw aria-hidden="true" className="size-3.5" />}
+              icon={<RefreshCw aria-hidden="true" className="size-4 shrink-0" />}
               className="w-full"
               onClick={() => void handleReload()}
             >
@@ -456,7 +456,7 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
               variant="ghost"
               size="md"
               aria-expanded={!collapsed}
-              icon={<PanelLeft aria-hidden="true" className="size-4" />}
+              icon={<PanelLeft aria-hidden="true" className="size-4 shrink-0" />}
               onClick={() => setCollapsed((c) => !c)}
             />
           </div>
@@ -481,7 +481,7 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
               variant="ghost"
               size="md"
               className="lg:hidden"
-              icon={<Menu aria-hidden="true" className="size-4" />}
+              icon={<Menu aria-hidden="true" className="size-4 shrink-0" />}
               onClick={() => setDrawer(true)}
             />
             <span className="min-w-0 truncate text-body font-title text-(--color-fg) lg:hidden">{page ?? 'NetTwin Kampus'}</span>
@@ -489,7 +489,7 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
               <ol className="flex items-center gap-1.5 text-body">
                 {normalizedCrumbs.map((c, i) => (
                   <Fragment key={i}>
-                    {i > 0 && <li aria-hidden="true" className="text-(--color-subtle)"><ChevronRight className="size-3.5" /></li>}
+                    {i > 0 && <li aria-hidden="true" className="text-(--color-subtle)"><ChevronRight className="size-4 shrink-0" /></li>}
                     <li className="min-w-0 truncate">
                       {c.href && i < normalizedCrumbs.length - 1
                         ? <a href={c.href} onClick={(e) => onLinkClick(e)} className="text-(--color-muted) hover:text-(--color-fg)">{c.label}</a>
@@ -509,7 +509,7 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
               onClick={() => setPaletteOpen(true)}
               className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-full border border-(--color-border) bg-(--color-surface) pr-1.5 pl-3 text-caption text-(--color-muted) transition-colors duration-(--motion-dur-fast) hover:border-(--color-border-strong) hover:text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11 max-md:size-8 max-md:justify-center max-md:px-0"
             >
-              <Search aria-hidden="true" className="size-3.5 shrink-0" />
+              <Search aria-hidden="true" className="size-4 shrink-0" />
               <span className="max-md:hidden">Cari</span>
               <kbd className="rounded-full border border-(--color-border) bg-(--color-bg) px-1.5 py-0.5 font-mono text-micro text-(--color-subtle) max-md:hidden">Ctrl K</kbd>
             </button>
@@ -543,7 +543,7 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
                 label="Tutup menu"
                 variant="ghost"
                 size="md"
-                icon={<X aria-hidden="true" className="size-4" />}
+                icon={<X aria-hidden="true" className="size-4 shrink-0" />}
                 onClick={() => setDrawer(false)}
               />
             </div>

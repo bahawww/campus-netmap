@@ -190,7 +190,7 @@ export function LiveTab({ data }: { data: Data }) {
         )}
         <a href="/pemantauan" className={cx(buttonCls({ variant: 'ghost', size: 'sm' }), 'mt-2 w-full justify-between text-(--color-accent)')} onClick={(e) => onLinkClick(e)}>
           <span>Buka pemantauan perangkat</span>
-          <ArrowRight aria-hidden="true" className="size-3.5" />
+          <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
         </a>
       </section>
     </div>
