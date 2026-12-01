@@ -3,6 +3,7 @@ import { dijkstra, edgePathFromNodePath } from 'graphology-shortest-path'
 import { create } from 'zustand'
 import { buildGraph as baseGraph, impactOf, type Impact } from '../server/graph.ts'
 import { linkMeta } from './links'
+import { useReplay } from './live'
 import type { Devices, Link } from './types'
 
 export { impactOf, type Impact }
@@ -109,3 +110,27 @@ export const useAnalysis = create<AnalysisState>((set) => ({
   toggleSimLink: (id) => set((s) => ({ simLinks: toggle(s.simLinks, id) })),
   resetSim: () => set({ simDevices: [], simLinks: [], hl: null }),
 }))
+
+export type TwinMode = 'live' | 'sim' | 'replay'
+
+const hasReplayState = () => {
+  const r = useReplay.getState()
+  return r.on || r.t !== null || Object.keys(r.devices).length > 0
+}
+
+// Satu pengatur mode digital twin: simulasi dan putar ulang saling eksklusif, dan keduanya keluar saat kembali ke live (edit/unmount).
+export function setTwinMode(mode: TwinMode) {
+  const analysis = useAnalysis.getState()
+  if (mode === 'sim') {
+    if (hasReplayState()) useReplay.setState({ on: false, t: null, devices: {} })
+    if (!analysis.sim) analysis.setSim(true)
+    return
+  }
+  if (mode === 'replay') {
+    if (analysis.sim) analysis.setSim(false)
+    if (!useReplay.getState().on) useReplay.setState({ on: true })
+    return
+  }
+  if (analysis.sim) analysis.setSim(false)
+  if (hasReplayState()) useReplay.setState({ on: false, t: null, devices: {} })
+}

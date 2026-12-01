@@ -1,7 +1,7 @@
 import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronDown, ChevronUp, Eye, FlaskConical, History, MoreHorizontal, PanelLeftOpen, PencilRuler } from '../icons'
 import { useShallow } from 'zustand/react/shallow'
-import { buildGraph, impactOf, useAnalysis } from '../analysis'
+import { buildGraph, findSpof, impactOf, setTwinMode, useAnalysis } from '../analysis'
 import { countStatus, useLiveDevices, useReplay } from '../live'
 import { canEdit, follow, useFollow, useMe, usePeerList } from '../collab'
 import DevicePanel from '../components/DevicePanel'
@@ -16,6 +16,7 @@ import { cx } from '../ui'
 import { Button, IconButton } from '../components/ui/Button'
 import { ConnectionStatus } from '../components/ui/ConnectionStatus'
 import { ErrorState } from '../components/ui/ErrorState'
+import { Menu, MenuItem } from '../components/ui/Menu'
 import { PanelSkeleton } from '../components/ui/Skeleton'
 import { Segmented } from '../formwork/ui'
 import type { Data } from '../dataStore'
@@ -137,7 +138,7 @@ function ViewSwitch() {
 
 // Tombol mode simulasi "bagaimana jika" di header, di samping Peta/Topologi. Disembunyikan saat mengedit.
 function SimSwitch() {
-  const sim = useAnalysis((s) => s.sim), setSim = useAnalysis((s) => s.setSim)
+  const sim = useAnalysis((s) => s.sim)
   const editing = useEditor((s) => s.editing)
   if (editing) return null
   return (
@@ -148,7 +149,7 @@ function SimSwitch() {
       title="Klik perangkat atau kabel untuk menganggapnya mati; tidak mengubah data peta"
       icon={<FlaskConical aria-hidden="true" className="size-3.5" />}
       className={cx(sim && 'border-(--color-warning) bg-(--color-surface-warning) text-(--color-warning)')}
-      onClick={() => { if (!sim) exitReplay(); setSim(!sim) }}
+      onClick={() => setTwinMode(sim ? 'live' : 'sim')}
     >
       Simulasi
     </Button>
@@ -156,7 +157,6 @@ function SimSwitch() {
 }
 
 // Tombol mode "Putar ulang" di header: slider waktu status historis (components/ReplayBar). Disembunyikan saat mengedit.
-const exitReplay = () => useReplay.setState({ on: false, t: null, devices: {} })
 function ReplaySwitch() {
   const on = useReplay((s) => s.on)
   const editing = useEditor((s) => s.editing)
@@ -168,7 +168,7 @@ function ReplaySwitch() {
       pressed={on}
       title="Lihat status perangkat pada waktu lampau"
       icon={<History aria-hidden="true" className="size-3.5" />}
-      onClick={() => { if (on) exitReplay(); else { useAnalysis.getState().setSim(false); useReplay.setState({ on: true }) } }}
+      onClick={() => setTwinMode(on ? 'live' : 'replay')}
     >
       Putar ulang
     </Button>
@@ -177,109 +177,40 @@ function ReplaySwitch() {
 
 // Menu overflow mobile (< lg): pindahkan Putar ulang & Simulasi (dan ganti tampilan di < sm) ke popover agar header 390px lega tanpa scroll horizontal.
 function MapActionsMenu() {
-  const [open, setOpen] = useState(false)
-  const wrapRef = useRef<HTMLDivElement>(null)
-  const triggerRef = useRef<HTMLButtonElement>(null)
-  const menuRef = useRef<HTMLDivElement>(null)
-  const sim = useAnalysis((s) => s.sim), setSim = useAnalysis((s) => s.setSim)
+  const sim = useAnalysis((s) => s.sim)
   const replayOn = useReplay((s) => s.on)
   const editing = useEditor((s) => s.editing)
   const [viewParam, setViewParam] = useQueryState<'peta' | 'topologi'>('view', 'peta', VIEW_OPTS)
   const setView = useMapStore((s) => s.setView)
 
-  useEffect(() => {
-    if (!open) return
-    const onDown = (e: MouseEvent) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false)
-    }
-    const onKey = (e: KeyboardEvent) => {
-      if (document.querySelector('dialog[open]')) return
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        e.stopPropagation()
-        setOpen(false)
-        triggerRef.current?.focus()
-      }
-    }
-    document.addEventListener('mousedown', onDown)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('mousedown', onDown)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [open])
-
   if (editing) return null
-
-  const toggleReplay = () => {
-    if (replayOn) exitReplay()
-    else { useAnalysis.getState().setSim(false); useReplay.setState({ on: true }) }
-    setOpen(false)
-    triggerRef.current?.focus()
-  }
-
-  const toggleSim = () => {
-    if (!sim) exitReplay()
-    setSim(!sim)
-    setOpen(false)
-    triggerRef.current?.focus()
-  }
 
   const toggleView = () => {
     const next = viewParam === 'peta' ? 'topologi' : 'peta'
     if (next === 'topologi') void loadTopology()
     setViewParam(next)
     setView(next)
-    setOpen(false)
-    triggerRef.current?.focus()
-  }
-
-  const onMenuKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Home' && e.key !== 'End') return
-    const items = [...(menuRef.current?.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]') ?? [])]
-      .filter((el) => el.offsetParent !== null)
-    if (!items.length) return
-    e.preventDefault()
-    const cur = items.indexOf(document.activeElement as HTMLButtonElement)
-    const next = e.key === 'Home' ? 0
-      : e.key === 'End' ? items.length - 1
-        : e.key === 'ArrowDown' ? (cur + 1 + items.length) % items.length
-          : (cur <= 0 ? items.length - 1 : cur - 1)
-    items[next]?.focus()
   }
 
   return (
-    <div ref={wrapRef} className="relative">
-      <button
-        ref={triggerRef}
-        type="button"
-        aria-label={sim || replayOn ? 'Aksi peta lainnya (aktif)' : 'Aksi peta lainnya'}
-        title="Aksi peta lainnya"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-        className={cx(
-          'inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-[background-color,border-color,color] duration-(--motion-dur-fast) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:size-11',
-          sim || replayOn
-            ? 'border-(--color-accent) bg-(--color-surface-accent) text-(--color-accent)'
-            : 'border-(--color-border) bg-(--color-bg) text-(--color-fg) hover:bg-(--color-surface)',
-        )}
-      >
-        <MoreHorizontal aria-hidden="true" className="size-4" />
-      </button>
-      {open && (
-        <div
-          ref={menuRef}
-          role="menu"
-          aria-label="Aksi peta lainnya"
-          onKeyDown={onMenuKey}
-          className="glass absolute top-full right-0 z-40 mt-1.5 flex w-48 flex-col gap-0.5 rounded-card p-1.5"
-        >
-          <button
-            type="button"
+    <Menu
+      label="Aksi peta lainnya"
+      triggerLabel={sim || replayOn ? 'Aksi peta lainnya (aktif)' : 'Aksi peta lainnya'}
+      trigger={<MoreHorizontal aria-hidden="true" className="size-4" />}
+      triggerClassName={cx(
+        'inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-[background-color,border-color,color] duration-(--motion-dur-fast) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:size-11',
+        sim || replayOn
+          ? 'border-(--color-accent) bg-(--color-surface-accent) text-(--color-accent)'
+          : 'border-(--color-border) bg-(--color-bg) text-(--color-fg) hover:bg-(--color-surface)',
+      )}
+      menuClassName="glass absolute top-full right-0 z-40 mt-1.5 flex w-48 flex-col gap-0.5 rounded-card p-1.5"
+    >
+      {(close) => (
+        <>
+          <MenuItem
             role="menuitemcheckbox"
-            aria-checked={viewParam === 'topologi'}
-            onClick={toggleView}
+            checked={viewParam === 'topologi'}
+            onClick={() => { toggleView(); close() }}
             className={cx(
               'flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-ctl px-2.5 py-1.5 text-left text-body transition-colors duration-(--motion-dur-fast) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11 sm:hidden',
               viewParam === 'topologi' ? 'bg-(--color-surface-accent) font-title text-(--color-accent)' : 'text-(--color-fg) hover:bg-(--color-surface)',
@@ -287,12 +218,11 @@ function MapActionsMenu() {
           >
             <span className="flex-1">Tampilan Topologi</span>
             {viewParam === 'topologi' && <span className="text-micro">Aktif</span>}
-          </button>
-          <button
-            type="button"
+          </MenuItem>
+          <MenuItem
             role="menuitemcheckbox"
-            aria-checked={replayOn}
-            onClick={toggleReplay}
+            checked={replayOn}
+            onClick={() => { setTwinMode(replayOn ? 'live' : 'replay'); close() }}
             className={cx(
               'flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-ctl px-2.5 py-1.5 text-left text-body transition-colors duration-(--motion-dur-fast) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11',
               replayOn ? 'bg-(--color-surface-accent) font-title text-(--color-accent)' : 'text-(--color-fg) hover:bg-(--color-surface)',
@@ -301,12 +231,11 @@ function MapActionsMenu() {
             <History aria-hidden="true" className="size-4 shrink-0" />
             <span className="flex-1">Putar ulang</span>
             {replayOn && <span className="text-micro">Aktif</span>}
-          </button>
-          <button
-            type="button"
+          </MenuItem>
+          <MenuItem
             role="menuitemcheckbox"
-            aria-checked={sim}
-            onClick={toggleSim}
+            checked={sim}
+            onClick={() => { setTwinMode(sim ? 'live' : 'sim'); close() }}
             className={cx(
               'flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-ctl px-2.5 py-1.5 text-left text-body transition-colors duration-(--motion-dur-fast) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11',
               sim ? 'bg-(--color-surface-warning) font-title text-(--color-warning)' : 'text-(--color-fg) hover:bg-(--color-surface)',
@@ -315,19 +244,31 @@ function MapActionsMenu() {
             <FlaskConical aria-hidden="true" className="size-4 shrink-0" />
             <span className="flex-1">Simulasi</span>
             {sim && <span className="text-micro">Aktif</span>}
-          </button>
-        </div>
+          </MenuItem>
+        </>
       )}
-    </div>
+    </Menu>
   )
 }
 
 // Hasil simulasi: sorotan dampak + panel kecil di dock status bawah. State hanya di useAnalysis (lokal), bukan dokumen Yjs.
 function SimPanel({ data }: { data: Data }) {
-  const { simDevices, simLinks, resetSim, setSim, setHl } = useAnalysis(useShallow((s) => ({ simDevices: s.simDevices, simLinks: s.simLinks, resetSim: s.resetSim, setSim: s.setSim, setHl: s.set })))
+  const { simDevices, simLinks, resetSim, setHl } = useAnalysis(useShallow((s) => ({ simDevices: s.simDevices, simLinks: s.simLinks, resetSim: s.resetSim, setHl: s.set })))
   const g = useMemo(() => buildGraph(data.devices, data.links), [data.devices, data.links])
+  const spofDevices = useMemo(() => findSpof(g).devices, [g])
   const imp = useMemo(() => (simDevices.length || simLinks.length ? impactOf(g, data.devices, simDevices, simLinks) : null), [g, data.devices, simDevices, simLinks])
-  useEffect(() => { setHl(imp ? { kind: 'impact', devices: [...simDevices, ...imp.affected], links: imp.lostLinks } : null) }, [imp, simDevices, setHl])
+  const simKey = `${simDevices.join(',')}|${simLinks.join(',')}`
+  const [spofAt, setSpofAt] = useState<string | null>(null)
+  const showSpof = spofAt === simKey && spofDevices.length > 0
+  useEffect(() => {
+    setHl(
+      showSpof
+        ? { kind: 'impact', devices: spofDevices, links: [] }
+        : imp
+          ? { kind: 'impact', devices: [...simDevices, ...imp.affected], links: imp.lostLinks }
+          : null,
+    )
+  }, [showSpof, spofDevices, imp, simDevices, setHl])
   const buildings = useMemo(() => {
     if (!imp) return 0
     const b = new Map(data.devices.features.map((f) => [f.properties.id, f.properties.building]))
@@ -336,12 +277,24 @@ function SimPanel({ data }: { data: Data }) {
   return (
     <div role="status" className="pointer-events-auto flex max-w-full flex-wrap items-center gap-x-3 gap-y-1.5 rounded-card border border-(--color-warning)/45 bg-(--color-surface-warning) px-3 py-2 text-caption text-(--color-fg) shadow-float">
       <span className="font-title text-(--color-warning)">Mode simulasi</span>
-      {imp ? (
+      {showSpof ? (
+        <span className="tabular-nums"><span className="font-title">{spofDevices.length}</span> perangkat titik tunggal (SPOF) ditandai.</span>
+      ) : imp ? (
         <span className="tabular-nums">{simDevices.length} mati, {simLinks.length} kabel putus, <span className="font-title">{imp.affected.length}</span> perangkat terdampak, {buildings} gedung, {imp.lostLinks.length} kabel hilang</span>
       ) : <span>Klik perangkat atau kabel untuk menganggapnya mati. Bukan insiden nyata.</span>}
       <span className="ml-auto flex gap-1.5">
-        <Button size="sm" variant="secondary" disabled={!imp} onClick={resetSim}>Reset</Button>
-        <Button size="sm" variant="secondary" onClick={() => setSim(false)}>Keluar</Button>
+        <Button
+          size="sm"
+          variant="secondary"
+          pressed={showSpof}
+          disabled={spofDevices.length === 0}
+          title={spofDevices.length ? `Sorot ${spofDevices.length} perangkat titik tunggal (SPOF) di peta` : 'Tidak ada perangkat titik tunggal'}
+          onClick={() => setSpofAt(showSpof ? null : simKey)}
+        >
+          Tandai SPOF
+        </Button>
+        <Button size="sm" variant="secondary" disabled={!imp && !showSpof} onClick={() => { setSpofAt(null); resetSim() }}>Reset</Button>
+        <Button size="sm" variant="secondary" onClick={() => setTwinMode('live')}>Keluar</Button>
       </span>
     </div>
   )
@@ -413,11 +366,9 @@ function TwinBody() {
     }
   }, [editing, setView, setViewParam, view, viewParam])
   const sim = useAnalysis((s) => s.sim)
-  useEffect(() => { if (editing && useAnalysis.getState().sim) useAnalysis.getState().setSim(false) }, [editing])
-  useEffect(() => () => { if (useAnalysis.getState().sim) useAnalysis.getState().setSim(false) }, [])
   const replay = useReplay((s) => s.on)
-  useEffect(() => { if (editing) exitReplay() }, [editing])
-  useEffect(() => exitReplay, [])
+  useEffect(() => { if (editing) setTwinMode('live') }, [editing])
+  useEffect(() => () => setTwinMode('live'), [])
   useEffect(() => {
     const id = requestAnimationFrame(refitMap)
     return () => cancelAnimationFrame(id)

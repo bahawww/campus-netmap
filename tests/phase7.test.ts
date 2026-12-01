@@ -28,10 +28,12 @@ const PHASE7_FILES = [
 describe('kontrak Fase 7: layar peta & editor', () => {
   it('EditorPanel memisahkan tombol "Selesai" dari "Urungkan semua" dan tidak memakai label "Batal edit"', () => {
     const src = read('src/components/EditorPanel.tsx')
+    const menu = read('src/components/ui/Menu.tsx')
     expect(src).toMatch(/>\s*Selesai\s*</)
     expect(src).toContain('Urungkan semua')
     expect(src).not.toContain('Batal edit')
-    expect(src).toContain('aria-haspopup="menu"')
+    expect(src).toContain('<Menu')
+    expect(menu).toContain('aria-haspopup="menu"')
   })
 
   it('EditorPanel memiliki status sinkron tiga keadaan (Offline, Tersimpan, Menyambung)', () => {
