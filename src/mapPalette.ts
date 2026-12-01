@@ -29,6 +29,7 @@ export interface MapPalette {
     surfaceError: string
     accentFill: string
     errorFill: string
+    warnFill: string
     onFill: string
   }
   basemap: {
@@ -86,6 +87,8 @@ export interface MapPalette {
     casing: string
     downCasing: string
     riserFill: string
+    utilWarn: string
+    utilCrit: string
   }
   // Ramp satu hue biru untuk coverage RSSI: [>= -50, >= -60, >= -70, >= -75, < -75]
   rssi: readonly [string, string, string, string, string]
@@ -122,6 +125,7 @@ export const MAP: Record<'light' | 'dark', MapPalette> = {
       surfaceError: '#FBE6E9',
       accentFill: '#0071E3',
       errorFill: '#B8283A',
+      warnFill: '#8A5300',
       onFill: '#FFFFFF',
     },
     basemap: {
@@ -179,6 +183,8 @@ export const MAP: Record<'light' | 'dark', MapPalette> = {
       casing: '#FFFFFF',
       downCasing: '#FBE6E9',
       riserFill: '#FFFFFF',
+      utilWarn: '#A66800',
+      utilCrit: '#C42B3B',
     },
     rssi: ['#0071E3', '#3D8FE8', '#7FB4F0', '#BCD7F7', '#E8E8ED'],
     peer: ['#0E6251', '#48C9B0', '#B84A78', '#B8D8BA', '#5A4A8C', '#C08BD6', '#1F2A44', '#1E5E2E'],
@@ -211,6 +217,7 @@ export const MAP: Record<'light' | 'dark', MapPalette> = {
       surfaceError: '#2E1520',
       accentFill: '#0071E3',
       errorFill: '#B8283A',
+      warnFill: '#8A5300',
       onFill: '#FFFFFF',
     },
     basemap: {
@@ -268,6 +275,8 @@ export const MAP: Record<'light' | 'dark', MapPalette> = {
       casing: '#111113',
       downCasing: '#2E1520',
       riserFill: '#161617',
+      utilWarn: '#F0913A',
+      utilCrit: '#FF6B6B',
     },
     rssi: ['#2997FF', '#1F7AD6', '#1A5DA3', '#14406F', '#1D1D1F'],
     peer: ['#0E6251', '#48C9B0', '#B84A78', '#B8D8BA', '#5A4A8C', '#C08BD6', '#1F2A44', '#1E5E2E'],
@@ -279,3 +288,9 @@ const LEGACY_DEF = new Set(['#adb5bd', '#ffec99', '#a5d8ff', '#f1f3f5', '#ffd8a8
 
 export const resolveStoredColor = (c: string | null | undefined): string | null =>
   c && !LEGACY_DEF.has(c.toLowerCase()) ? c : null
+
+export type UtilBucket = 'none' | 'normal' | 'warn' | 'crit'
+
+// Pemetaan persentase utilisasi link ke tingkat visual peta: normal < 60%, warn 60–85%, crit > 85%
+export const utilBucket = (pct: number | null | undefined): UtilBucket =>
+  pct == null || !Number.isFinite(pct) || pct < 0 ? 'none' : pct > 85 ? 'crit' : pct >= 60 ? 'warn' : 'normal'
