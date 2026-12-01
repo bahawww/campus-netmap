@@ -94,7 +94,7 @@ export default function ToolsTab({ ctx }: { ctx: EditorCtx }) {
               <select name="type" defaultValue="switch" className={selectCls} {...webmcpParamProps('Device type: router, switch, ap, or server.')}>
                 <option value="router">Router</option>
                 <option value="switch">Switch</option>
-                <option value="ap">Access Point</option>
+                <option value="ap">Access point</option>
                 <option value="server">Server</option>
               </select>
             </label>

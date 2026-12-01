@@ -3,7 +3,7 @@ import { cx } from '../ui'
 const TYPE_LABEL: Record<string, string> = {
   router: 'Router',
   switch: 'Switch',
-  ap: 'Access Point',
+  ap: 'Access point',
   server: 'Server',
   other: 'Lainnya',
 }
