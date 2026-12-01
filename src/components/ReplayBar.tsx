@@ -74,7 +74,7 @@ export default function ReplayBar() {
             size="sm"
             disabled={!range?.oldest}
             label={active ? 'Jeda' : 'Putar'}
-            icon={active ? <Pause aria-hidden="true" className="size-3.5" /> : <Play aria-hidden="true" className="size-3.5" />}
+            icon={active ? <Pause aria-hidden="true" className="size-4 shrink-0" /> : <Play aria-hidden="true" className="size-4" />}
             onClick={() => { if (t >= max) { setT(min); setPlaying(true) } else setPlaying(!active) }}
           />
           <Segmented label="Kecepatan" size="sm" value={speed} onChange={setSpeed} options={[{ value: '1', label: '1x' }, { value: '10', label: '10x' }, { value: '60', label: '60x' }]} />

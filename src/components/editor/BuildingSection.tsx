@@ -86,7 +86,7 @@ export default function BuildingSection({ ctx }: { ctx: EditorCtx }) {
                   title="Hapus halaman dalam ini (area kembali jadi bagian gedung)"
                   variant="ghost"
                   size="sm"
-                  icon={<X aria-hidden="true" className="size-3.5" />}
+                  icon={<X aria-hidden="true" className="size-4 shrink-0" />}
                   onClick={() => removeHole(building.id, i)}
                 />
               </li>
@@ -118,7 +118,7 @@ export default function BuildingSection({ ctx }: { ctx: EditorCtx }) {
                     variant="primary"
                     size="md"
                     disabled={!ids.length}
-                    icon={<Merge aria-hidden="true" className="size-3.5 shrink-0" />}
+                    icon={<Merge aria-hidden="true" className="size-4 shrink-0" />}
                     title="Denah digabung, lantai selevel disatukan, gedung lain dihapus. Gedung harus bersentuhan."
                     label={`Gabungkan ${ids.length || ''} gedung`}
                     question={`Gabungkan ${ids.length} gedung ke "${building.name}"?`}

@@ -482,7 +482,7 @@ export default function Access() {
       variant="ghost"
       aria-expanded={managing === u.id}
       aria-controls={managing === u.id ? `kelola-${u.id}` : undefined}
-      iconEnd={<ChevronDown aria-hidden="true" className={cx('size-3.5 transition-transform duration-(--motion-dur-fast) motion-reduce:transition-none', managing === u.id && 'rotate-180')} />}
+      iconEnd={<ChevronDown aria-hidden="true" className={cx('size-4 shrink-0 transition-transform duration-(--motion-dur-fast) motion-reduce:transition-none', managing === u.id && 'rotate-180')} />}
       onClick={() => setManaging((m) => (m === u.id ? null : u.id))}
     >
       Kelola<span className="sr-only"> {u.username}</span>
@@ -519,7 +519,7 @@ export default function Access() {
           const Icon = meta.icon
           return (
             <Badge tone={meta.tone} variant={meta.isFail ? 'solid' : 'soft'}>
-              <Icon aria-hidden="true" className="size-3 shrink-0" />
+              <Icon aria-hidden="true" className="size-4 shrink-0" />
               <span>{meta.label}</span>
             </Badge>
           )
@@ -551,7 +551,7 @@ export default function Access() {
             <Button
               variant="primary"
               size="sm"
-              icon={<UserPlus aria-hidden="true" className="size-3.5" />}
+              icon={<UserPlus aria-hidden="true" className="size-4 shrink-0" />}
               aria-expanded={adding}
               onClick={() => { setTab('pengguna'); setAdding((v) => !v) }}
             >
@@ -594,9 +594,9 @@ export default function Access() {
               variant="underline"
               idPrefix="akses"
               items={[
-                { id: 'pengguna', label: 'Pengguna', icon: <Users aria-hidden="true" className="size-3.5" />, badge: usersState.status === 'ready' ? users.length : undefined },
-                { id: 'peran', label: 'Peran', icon: <ShieldCheck aria-hidden="true" className="size-3.5" /> },
-                { id: 'log', label: 'Log aktivitas', icon: <History aria-hidden="true" className="size-3.5" /> },
+                { id: 'pengguna', label: 'Pengguna', icon: <Users aria-hidden="true" className="size-4 shrink-0" />, badge: usersState.status === 'ready' ? users.length : undefined },
+                { id: 'peran', label: 'Peran', icon: <ShieldCheck aria-hidden="true" className="size-4 shrink-0" /> },
+                { id: 'log', label: 'Log aktivitas', icon: <History aria-hidden="true" className="size-4 shrink-0" /> },
               ]}
             />
 
@@ -713,7 +713,7 @@ export default function Access() {
                         const ok = p.roles.includes(r)
                         return (
                           <li key={p.label} className={cx('flex items-start gap-2 text-caption', ok ? 'text-(--color-fg)' : 'text-(--color-subtle)')}>
-                            {ok ? <Check aria-hidden="true" className="mt-px size-3.5 shrink-0 text-(--color-success)" /> : <Minus aria-hidden="true" className="mt-px size-3.5 shrink-0" />}
+                            {ok ? <Check aria-hidden="true" className="mt-px size-4 shrink-0 text-(--color-success)" /> : <Minus aria-hidden="true" className="mt-px size-4 shrink-0" />}
                             <span>{p.label}<span className="sr-only">{ok ? ' (diizinkan)' : ' (tidak diizinkan)'}</span></span>
                           </li>
                         )
@@ -746,7 +746,7 @@ export default function Access() {
                   <Button
                     variant="secondary"
                     size="sm"
-                    icon={<Download aria-hidden="true" className="size-3.5" />}
+                    icon={<Download aria-hidden="true" className="size-4 shrink-0" />}
                     loading={exporting}
                     disabled={logState.status !== 'ready' || !filteredLog.length}
                     onClick={() => void handleExportCsv()}
@@ -823,7 +823,7 @@ export default function Access() {
                         <Button
                           variant="ghost"
                           size="sm"
-                          icon={<RotateCcw aria-hidden="true" className="size-3.5" />}
+                          icon={<RotateCcw aria-hidden="true" className="size-4 shrink-0" />}
                           onClick={resetAuditFilters}
                         >
                           Reset
@@ -860,7 +860,7 @@ export default function Access() {
                         <div className="flex flex-col gap-2">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <Badge tone={meta.tone} variant={meta.isFail ? 'solid' : 'soft'} size="sm">
-                              <Icon aria-hidden="true" className="size-3 shrink-0" />
+                              <Icon aria-hidden="true" className="size-4 shrink-0" />
                               <span>{meta.label}</span>
                             </Badge>
                             <time dateTime={iso} title={iso} className="font-mono text-caption text-(--color-muted) tabular-nums">

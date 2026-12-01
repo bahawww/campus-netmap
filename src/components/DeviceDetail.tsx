@@ -102,7 +102,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
   return (
     <div className="space-y-3 text-body">
       <div className="flex items-center justify-between gap-2">
-        <Button variant="ghost" size="sm" className="-ml-1.5" icon={<ArrowLeft aria-hidden="true" className="size-3.5" />} onClick={onBack}>
+        <Button variant="ghost" size="sm" className="-ml-1.5" icon={<ArrowLeft aria-hidden="true" className="size-4 shrink-0" />} onClick={onBack}>
           Kembali
         </Button>
         <div className="flex items-center gap-1">
@@ -111,7 +111,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
             size="sm"
             title="Salin tautan QR perangkat"
             aria-label="Salin tautan QR perangkat"
-            icon={copied === 'qr' ? <Check aria-hidden="true" className="size-3.5 text-(--color-success)" /> : <QrCode aria-hidden="true" className="size-3.5" />}
+            icon={copied === 'qr' ? <Check aria-hidden="true" className="size-4 shrink-0 text-(--color-success)" /> : <QrCode aria-hidden="true" className="size-4" />}
             onClick={() => copyText('qr', qrUrl)}
           >
             {copied === 'qr' ? 'Tersalin' : 'QR'}
@@ -120,7 +120,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
             <Button
               variant="secondary"
               size="sm"
-              icon={<PencilRuler aria-hidden="true" className="size-3.5" />}
+              icon={<PencilRuler aria-hidden="true" className="size-4 shrink-0" />}
               onPointerEnter={onPreloadEditor}
               onFocus={onPreloadEditor}
               onClick={() => onEdit(device.id)}
@@ -133,7 +133,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
 
       <section className="rounded-ctl bg-(--color-surface) p-3">
         <div className="flex items-start gap-2">
-          <DeviceIcon type={device.type} className="mt-1 size-3.5" />
+          <DeviceIcon type={device.type} className="mt-1 size-4 shrink-0" />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
               <h2 className="min-w-0 truncate text-title font-title text-(--color-fg)">{device.name}</h2>
@@ -172,7 +172,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
         className={cx(buttonCls({ variant: 'primary', size: 'sm' }), 'w-full justify-between')}
       >
         <span>Buka halaman perangkat</span>
-        <ArrowUpRight aria-hidden="true" className="size-3.5" />
+        <ArrowUpRight aria-hidden="true" className="size-4 shrink-0" />
       </a>
 
       <section className="border-t border-(--color-border) pt-3 text-caption">
@@ -186,7 +186,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
                   label="Salin IP"
                   variant="ghost"
                   size="sm"
-                  icon={copied === 'ip' ? <Check aria-hidden="true" className="size-3.5 text-(--color-success)" /> : <Copy aria-hidden="true" className="size-3.5" />}
+                  icon={copied === 'ip' ? <Check aria-hidden="true" className="size-4 shrink-0 text-(--color-success)" /> : <Copy aria-hidden="true" className="size-4" />}
                   onClick={() => copyText('ip', device.ip)}
                 />
               )}
@@ -201,7 +201,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
                   label="Salin MAC"
                   variant="ghost"
                   size="sm"
-                  icon={copied === 'mac' ? <Check aria-hidden="true" className="size-3.5 text-(--color-success)" /> : <Copy aria-hidden="true" className="size-3.5" />}
+                  icon={copied === 'mac' ? <Check aria-hidden="true" className="size-4 shrink-0 text-(--color-success)" /> : <Copy aria-hidden="true" className="size-4" />}
                   onClick={() => copyText('mac', device.mac!)}
                 />
               </dd>
@@ -227,10 +227,10 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
 
       <section className="space-y-1.5 border-t border-(--color-border) pt-3">
         <div className="grid grid-cols-2 gap-1.5">
-          <Button variant="secondary" size="sm" icon={<Route aria-hidden="true" className="size-3.5" />} onClick={runPathFromHere}>
+          <Button variant="secondary" size="sm" icon={<Route aria-hidden="true" className="size-4 shrink-0" />} onClick={runPathFromHere}>
             Jalur dari sini
           </Button>
-          <Button variant="secondary" size="sm" icon={<ZapOff aria-hidden="true" className="size-3.5" />} onClick={runImpact}>
+          <Button variant="secondary" size="sm" icon={<ZapOff aria-hidden="true" className="size-4 shrink-0" />} onClick={runImpact}>
             Cek dampak mati
           </Button>
         </div>

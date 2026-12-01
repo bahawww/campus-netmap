@@ -74,7 +74,7 @@ export function Dialog({
                 label="Tutup dialog"
                 variant="ghost"
                 size="sm"
-                icon={<X aria-hidden="true" className="size-4" />}
+                icon={<X aria-hidden="true" className="size-4 shrink-0" />}
                 onClick={onClose}
               />
             )}

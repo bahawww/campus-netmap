@@ -38,7 +38,7 @@ function Zoom() {
         variant="ghost"
         size="md"
         className="rounded-none border-0"
-        icon={<Plus aria-hidden="true" className="size-4" />}
+        icon={<Plus aria-hidden="true" className="size-4 shrink-0" />}
         onClick={() => netmap?.zoomIn()}
       />
       <IconButton
@@ -46,7 +46,7 @@ function Zoom() {
         variant="ghost"
         size="md"
         className="rounded-none border-0"
-        icon={<Minus aria-hidden="true" className="size-4" />}
+        icon={<Minus aria-hidden="true" className="size-4 shrink-0" />}
         onClick={() => netmap?.zoomOut()}
       />
       <IconButton
@@ -54,7 +54,7 @@ function Zoom() {
         variant="ghost"
         size="md"
         className="rounded-none border-0"
-        icon={<Compass aria-hidden="true" className="size-4" />}
+        icon={<Compass aria-hidden="true" className="size-4 shrink-0" />}
         onClick={() => netmap?.resetNorthPitch()}
       />
     </div>
@@ -67,7 +67,7 @@ function FloorPick({ data }: { data: Data }) {
   const b = data.buildings.find((x) => x.id === buildingId)
   return (
     <label className={cx(floatBox, 'flex h-8 items-center gap-1.5 pl-2.5')}>
-      <Layers aria-hidden="true" className="size-3.5 shrink-0 text-(--color-muted)" />
+      <Layers aria-hidden="true" className="size-4 shrink-0 text-(--color-muted)" />
       {b ? (
         <Select
           size="sm"

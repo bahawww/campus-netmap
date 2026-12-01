@@ -27,7 +27,7 @@ function Tip({ label, k }: { label: string; k?: string }) {
   )
 }
 function TB({ icon: I, label, k, on, text, toggle, ...rest }: { icon: Icon; label: string; k?: string; on?: boolean; text?: boolean; toggle?: boolean } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
-  return <button type="button" className={tb(on, toggle)} aria-label={label} aria-pressed={on} {...rest}><I aria-hidden="true" className="size-4.5" />{text && <span>{label}</span>}<Tip label={label} k={k} /></button>
+  return <button type="button" className={tb(on, toggle)} aria-label={label} aria-pressed={on} {...rest}><I aria-hidden="true" className="size-5 shrink-0" />{text && <span>{label}</span>}<Tip label={label} k={k} /></button>
 }
 // Label kecil di atas kelompok tombol
 const Group = ({ title, children }: { title: string; children: React.ReactNode }) => (

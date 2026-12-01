@@ -181,7 +181,7 @@ export function DeviceInspector({ dev }: { dev: Devices['features'][number] }) {
           <details className="group mt-2 text-caption" open={over}>
             <summary className={summary}>
               <span>Port{dev.properties.ports !== undefined ? ` · ${used}/${dev.properties.ports} terpakai` : ''}</span>
-              {over && <AlertTriangle aria-hidden="true" className="ml-1 size-3.5 text-(--color-error)" />}
+              {over && <AlertTriangle aria-hidden="true" className="ml-1 size-4 shrink-0 text-(--color-error)" />}
             </summary>
             <label className={labelCls}>Jumlah port <input className={input} type="number" min="0" value={dev.properties.ports ?? ''} onChange={(e) => updateDevice(dev.properties.id, { ports: e.target.value === '' ? undefined : Number(e.target.value) })} /></label>
             {dev.properties.ports !== undefined && <p className={over ? err : hint}>Port terpakai: {used} / {dev.properties.ports}{over ? ' (kelebihan)' : ''}</p>}

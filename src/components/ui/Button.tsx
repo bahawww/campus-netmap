@@ -37,7 +37,7 @@ export function Button({
       className={cx(buttonCls({ variant, size, pressed: !!pressed }), className)}
       {...rest}
     >
-      {loading ? <Loader2 aria-hidden="true" className="size-3.5 shrink-0 animate-spin motion-reduce:animate-none" /> : icon}
+      {loading ? <Loader2 aria-hidden="true" className="size-4 shrink-0 animate-spin motion-reduce:animate-none" /> : icon}
       {children}
       {iconEnd}
     </button>

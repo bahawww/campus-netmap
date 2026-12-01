@@ -67,7 +67,7 @@ type DeltaTone = 'positive' | 'negative' | 'neutral'
 function Delta({ tone = 'neutral', children }: { tone?: DeltaTone; children: ReactNode }) {
   return (
     <div className={cx('inline-flex items-center gap-1 text-caption tabular-nums', tone === 'positive' ? 'text-(--color-success)' : tone === 'negative' ? 'text-(--color-error)' : 'text-(--color-muted)')}>
-      {tone === 'positive' ? <TrendingUp aria-hidden className="size-3" /> : tone === 'negative' ? <TrendingDown aria-hidden className="size-3" /> : null}
+      {tone === 'positive' ? <TrendingUp aria-hidden className="size-4 shrink-0" /> : tone === 'negative' ? <TrendingDown aria-hidden className="size-4" /> : null}
       {children}
     </div>
   )

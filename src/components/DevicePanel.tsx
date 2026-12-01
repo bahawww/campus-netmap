@@ -220,7 +220,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
               autoSubmit: true,
             })}
           >
-            <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-(--color-subtle)" aria-hidden="true" />
+            <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-(--color-subtle)" aria-hidden="true" />
             <input
               ref={searchRef}
               name="query"
@@ -274,7 +274,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                 aria-label="Bersihkan pencarian"
                 onClick={() => { setQuery(''); setActiveIdx(0); if (inspecting) setSideTab('jelajah') }}
               >
-                <X aria-hidden="true" className="size-3.5" />
+                <X aria-hidden="true" className="size-4 shrink-0" />
               </button>
             ) : (
               <kbd className={cx(kbd, 'pointer-events-none absolute top-1/2 right-2 -translate-y-1/2')}>/</kbd>
@@ -287,7 +287,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
               variant="ghost"
               size="sm"
               className="max-[700px]:hidden"
-              icon={<PanelLeftClose aria-hidden="true" className="size-4" />}
+              icon={<PanelLeftClose aria-hidden="true" className="size-4 shrink-0" />}
               onClick={onCollapse}
             />
           )}
@@ -363,11 +363,11 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
           onChange={setSideTab}
           className="mt-2.5"
           items={[
-            { id: 'jelajah', label: 'Jelajah', icon: <Building2 className="size-3.5 flex-none" aria-hidden="true" /> },
+            { id: 'jelajah', label: 'Jelajah', icon: <Building2 className="size-4 flex-none" aria-hidden="true" /> },
             {
               id: 'live',
               label: 'Live',
-              icon: <Activity className="size-3.5 flex-none" aria-hidden="true" />,
+              icon: <Activity className="size-4 flex-none" aria-hidden="true" />,
               badge: downCount > 0 ? (
                 <span className="min-w-4 rounded-full bg-(--color-error-fill) px-1 text-center text-micro leading-4 font-figure text-(--color-on-fill) tabular-nums">{downCount}</span>
               ) : liveWarn ? (
@@ -379,7 +379,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
             {
               id: 'alat',
               label: 'Alat',
-              icon: <SlidersHorizontal className="size-3.5 flex-none" aria-hidden="true" />,
+              icon: <SlidersHorizontal className="size-4 flex-none" aria-hidden="true" />,
               badge: toolsActive ? <span className="size-1.5 rounded-full bg-(--color-accent)" /> : undefined,
             },
           ]}
@@ -392,7 +392,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
             <span className="inline-flex items-center gap-1 rounded-full border border-(--color-error)/40 bg-(--color-surface-error) px-2 py-0.5 font-title text-(--color-error)">
               <span>Hanya Mati</span>
               <button type="button" className="cursor-pointer rounded-full p-0.5 text-(--color-error) hover:bg-(--color-error)/15" title="Tampilkan semua status" aria-label="Tampilkan semua status" onClick={() => setStatusFilter('all')}>
-                <X aria-hidden="true" className="size-3" />
+                <X aria-hidden="true" className="size-4 shrink-0" />
               </button>
             </span>
           )}
@@ -400,7 +400,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
             <span className="inline-flex items-center gap-1 rounded-full border border-(--color-border) bg-(--color-bg) px-2 py-0.5 font-title text-(--color-fg) tabular-nums">
               <span>Coverage WiFi · {wallDb} dB</span>
               <button type="button" className="cursor-pointer rounded-full p-0.5 text-(--color-accent) hover:bg-(--color-surface-accent)" title="Tutup coverage WiFi" aria-label="Tutup coverage WiFi" onClick={() => setCoverage(false)}>
-                <X aria-hidden="true" className="size-3" />
+                <X aria-hidden="true" className="size-4 shrink-0" />
               </button>
             </span>
           )}
@@ -408,7 +408,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
             <span className="inline-flex items-center gap-1 rounded-full border border-(--color-border) bg-(--color-bg) px-2 py-0.5 font-title text-(--color-fg) tabular-nums">
               <span>{hl.kind === 'path' ? 'Jalur' : 'Dampak'} ({hl.devices.length})</span>
               <button type="button" className="cursor-pointer rounded-full p-0.5 text-(--color-accent) hover:bg-(--color-surface-accent)" title="Hapus sorotan" aria-label="Hapus sorotan" onClick={() => setHl(null)}>
-                <X aria-hidden="true" className="size-3" />
+                <X aria-hidden="true" className="size-4 shrink-0" />
               </button>
             </span>
           )}
@@ -690,7 +690,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
             variant="secondary"
             size="sm"
             className="w-full"
-            icon={<PencilRuler aria-hidden="true" className="size-3.5" />}
+            icon={<PencilRuler aria-hidden="true" className="size-4 shrink-0" />}
             onPointerEnter={onPreloadEditor}
             onFocus={onPreloadEditor}
             onClick={onEnterEdit}

@@ -82,7 +82,7 @@ export function SearchInput({ size = 'md', invalid = false, value, onClear, clas
   const hasVal = typeof value === 'string' ? value.length > 0 : false
   return (
     <div className={cx('relative flex min-w-0 items-center', className)}>
-      <Search aria-hidden="true" className="pointer-events-none absolute left-2.5 size-3.5 text-(--color-subtle)" />
+      <Search aria-hidden="true" className="pointer-events-none absolute left-2.5 size-4 text-(--color-subtle)" />
       <input
         type="search"
         value={value}
@@ -97,7 +97,7 @@ export function SearchInput({ size = 'md', invalid = false, value, onClear, clas
           onClick={onClear}
           className="absolute right-1.5 inline-flex size-6 cursor-pointer items-center justify-center rounded-full text-(--color-muted) hover:bg-(--color-surface) hover:text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
         >
-          <X aria-hidden="true" className="size-3.5" />
+          <X aria-hidden="true" className="size-4 shrink-0" />
         </button>
       )}
     </div>

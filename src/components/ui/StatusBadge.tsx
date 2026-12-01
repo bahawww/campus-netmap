@@ -50,7 +50,7 @@ export function StatusBadge({
         className,
       )}
     >
-      <Icon className={compact ? 'size-3 shrink-0' : 'size-3.5 shrink-0'} aria-hidden="true" />
+      <Icon className={compact ? 'size-4 shrink-0' : 'size-4 shrink-0'} aria-hidden="true" />
       <span>{label ?? LABELS[status]}</span>
     </span>
   )

@@ -209,7 +209,7 @@ function Monitoring({ data }: { data: Data }) {
       variant="secondary"
       size="md"
       loading={busy}
-      icon={<Download aria-hidden="true" className="size-4" />}
+      icon={<Download aria-hidden="true" className="size-4 shrink-0" />}
       onClick={() => {
         setBusy(true)
         exportXlsx(data, live)
@@ -242,11 +242,11 @@ function Monitoring({ data }: { data: Data }) {
             <>
               <a href="/alarm" onClick={(e) => onLinkClick(e)} className={buttonCls({ variant: 'secondary', size: 'sm' })}>
                 Buka alarm
-                <ArrowRight aria-hidden="true" className="size-3.5" />
+                <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
               </a>
               <a href="/perangkat" onClick={(e) => onLinkClick(e)} className={buttonCls({ variant: 'secondary', size: 'sm' })}>
                 Semua perangkat
-                <ArrowRight aria-hidden="true" className="size-3.5" />
+                <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
               </a>
             </>
           }
@@ -404,7 +404,7 @@ function Monitoring({ data }: { data: Data }) {
                         <Button
                           size="sm"
                           variant="secondary"
-                          icon={<MapPin aria-hidden="true" className="size-3.5" />}
+                          icon={<MapPin aria-hidden="true" className="size-4 shrink-0" />}
                           onClick={() => openMap(d)}
                         >
                           Peta
@@ -524,7 +524,7 @@ function Monitoring({ data }: { data: Data }) {
                   className={buttonCls({ variant: 'secondary', size: 'sm' })}
                 >
                   Buka LibreNMS
-                  <ExternalLink aria-hidden="true" className="size-3.5" />
+                  <ExternalLink aria-hidden="true" className="size-4 shrink-0" />
                 </a>
               }
             >
@@ -616,7 +616,7 @@ function Monitoring({ data }: { data: Data }) {
           meta={
             <a href="/perangkat" onClick={(e) => onLinkClick(e)} className={buttonCls({ variant: 'secondary', size: 'sm' })}>
               Tabel perangkat
-              <ArrowRight aria-hidden="true" className="size-3.5" />
+              <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
             </a>
           }
         >
@@ -661,7 +661,7 @@ function Monitoring({ data }: { data: Data }) {
               className="inline-flex items-center gap-1 font-title text-(--color-accent) hover:underline"
             >
               Buka dashboard LibreNMS
-              <ExternalLink aria-hidden="true" className="size-3.5" />
+              <ExternalLink aria-hidden="true" className="size-4 shrink-0" />
             </a>
           )}
         </p>

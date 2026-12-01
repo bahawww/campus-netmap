@@ -91,7 +91,7 @@ const DeviceNode = memo(({ id, data }: NodeProps<Node<DevData>>) => {
         <b className="min-w-0 flex-1 truncate text-body font-semibold text-(--color-fg)">{p.name}</b>
         {down && <span className="flex-none rounded-full bg-(--color-error-fill) px-1 py-px text-micro font-figure text-(--color-on-fill)">Mati</span>}
         {(ring || roles) && <span className="flex-none font-bold text-(--color-accent)" title={`Peran: ${roles || 'ring'}`}>{[ring ? '⟳' : '', ...roles.split(', ').filter((r) => r && r !== 'ring').map((r) => KIND_ICON[r as PatternKind] ?? '')].join('')}</span>}
-        <span title={TYPE_LABEL[p.type]} className="flex flex-none items-center"><DeviceIcon type={p.type} className="size-3.5 text-(--color-muted)" /></span>
+        <span title={TYPE_LABEL[p.type]} className="flex flex-none items-center"><DeviceIcon type={p.type} className="size-4 shrink-0 text-(--color-muted)" /></span>
       </div>
       <div className="truncate text-(--color-muted)">{p.ip || 'tanpa IP'}</div>
       <div className="truncate text-(--color-subtle)">{where}</div>
@@ -358,7 +358,7 @@ function Canvas({ layout, devices, data, allLabels, showAp, query, ringHealth, h
       {selDev && (
         <div className={cx(floating, 'absolute bottom-14 left-3 z-10 w-[min(20rem,calc(100%-24px))] p-3 text-caption text-(--color-muted)')} role="dialog" aria-label={`Info ${selDev.name}`}>
           <div className="flex items-start gap-2">
-            <DeviceIcon type={selDev.type} className="mt-0.5 size-3.5" />
+            <DeviceIcon type={selDev.type} className="mt-0.5 size-4 shrink-0" />
             <b className="min-w-0 flex-1 truncate text-body font-semibold text-(--color-fg)">{selDev.name}</b>
             <span className="flex-none rounded-full border border-(--color-border) bg-(--color-surface) px-1.5 py-px text-micro font-medium text-(--color-muted)">{TYPE_LABEL[selDev.type]}</span>
             <button type="button" className={btn('ghost', 'sm')} aria-label="Tutup" onClick={() => setSel(null)}>✕</button>
@@ -489,7 +489,7 @@ function Inner({ data }: { data: Data }) {
         <label className="flex cursor-pointer items-center gap-1.5"><input type="checkbox" className={check} checked={grouped} onChange={(e) => { setGrouped(e.target.checked); save('netmap-topo-group', e.target.checked ? '1' : '0') }} /> Per gedung</label>
         <label className="flex cursor-pointer items-center gap-1.5"><input type="checkbox" className={check} checked={showAp} onChange={(e) => setShowAp(e.target.checked)} /> Tampilkan AP</label>
         <label className="flex cursor-pointer items-center gap-1.5"><input type="checkbox" className={check} checked={allLabels} onChange={(e) => setAllLabels(e.target.checked)} /> Label kabel</label>
-        <button type="button" className={btn('default', 'sm')} onClick={() => rf.fitView({ padding: 0.12, duration: 400, maxZoom: 1.2 })} title="Pas ke layar" aria-label="Pas ke layar"><Maximize2 aria-hidden="true" className="size-3.5" /></button>
+        <button type="button" className={btn('default', 'sm')} onClick={() => rf.fitView({ padding: 0.12, duration: 400, maxZoom: 1.2 })} title="Pas ke layar" aria-label="Pas ke layar"><Maximize2 aria-hidden="true" className="size-4 shrink-0" /></button>
         {cls.patterns.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Pola topologi">
             <span className="font-title text-(--color-fg)" title={`Dideteksi otomatis dari semua perangkat dan kabel (termasuk AP).${cls.isolated.length ? `\n${cls.isolated.length} perangkat belum tersambung.` : ''}`}>Topologi: {cls.overall}</span>
@@ -510,7 +510,7 @@ function Inner({ data }: { data: Data }) {
       <div className={cx(floating, 'absolute bottom-3 left-3 z-6 max-w-[calc(100%-24px)] px-3 py-1.5 text-caption text-(--color-muted) [&_i]:mr-1 [&_i]:inline-block [&_i]:align-[-2px]')}>
         <button type="button" className="inline-flex items-center gap-1 font-title sm:hidden" aria-expanded={legendOpen} onClick={() => setLegendOpen((o) => !o)}>
           <span>Legenda</span>
-          {legendOpen ? <ChevronDown aria-hidden="true" className="size-3.5" /> : <ChevronRight aria-hidden="true" className="size-3.5" />}
+          {legendOpen ? <ChevronDown aria-hidden="true" className="size-4 shrink-0" /> : <ChevronRight aria-hidden="true" className="size-4" />}
         </button>
         <div className={cx('flex-wrap items-center gap-2.5 sm:flex', legendOpen ? 'mt-1 flex' : 'hidden')}>
         {TYPE_KEYS.map((t) => <span key={t} className="inline-flex items-center gap-1"><DeviceIcon type={t} label={false} />{TYPE_LABEL[t]}</span>)}
