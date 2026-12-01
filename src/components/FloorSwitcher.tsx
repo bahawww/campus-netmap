@@ -43,7 +43,7 @@ export default function FloorSwitcher({ floors }: { floors: Floor[] }) {
           aria-label={`Lantai ${f.level + 1}: ${f.name}`}
           aria-pressed={f.level === level}
           className={cx(
-            'size-9 shrink-0 cursor-pointer rounded-full text-body font-title tabular-nums transition-colors duration-(--motion-dur-fast) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:size-11',
+            'size-9 shrink-0 cursor-pointer rounded-ctl text-body font-title tabular-nums transition-colors duration-(--motion-dur-fast) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:size-11',
             f.level === level
               ? 'bg-(--color-accent-fill) text-(--color-on-fill)'
               : 'text-(--color-muted) hover:bg-(--color-surface) hover:text-(--color-fg)',

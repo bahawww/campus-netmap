@@ -185,7 +185,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
     <button
       type="button"
       className={cx(
-        'inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-caption font-title transition-colors duration-(--motion-dur-fast) tabular-nums focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11',
+        'inline-flex cursor-pointer items-center gap-1.5 rounded-ctl border px-2.5 py-1 text-caption font-title transition-colors duration-(--motion-dur-fast) tabular-nums focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11',
         statusFilter === 'down'
           ? 'border-(--color-error)/45 bg-(--color-surface-error) text-(--color-error)'
           : 'border-(--color-border) bg-(--color-bg) text-(--color-fg) hover:bg-(--color-surface)',
@@ -633,7 +633,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                               type="button"
                               aria-pressed={on}
                               className={cx(
-                                'inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-caption font-title transition-colors duration-(--motion-dur-fast) pointer-coarse:min-h-11',
+                                'inline-flex cursor-pointer items-center gap-1.5 rounded-ctl border px-2.5 py-1 text-caption font-title transition-colors duration-(--motion-dur-fast) pointer-coarse:min-h-11',
                                 on ? 'border-(--color-accent) bg-(--color-accent-fill) text-(--color-on-fill)' : 'border-(--color-border) bg-(--color-bg) text-(--color-fg) hover:bg-(--color-surface)',
                               )}
                               onClick={() => setLevel(f.level)}

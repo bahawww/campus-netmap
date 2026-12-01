@@ -129,12 +129,12 @@ function Location({ id, d }: { id: string; d: Detail }) {
       }
     >
       <div
-        className="relative h-[220px] overflow-hidden rounded-chip border border-(--color-border) bg-(--color-surface)"
+        className="relative h-[220px] overflow-hidden rounded-ctl border border-(--color-border) bg-(--color-surface)"
         style={{ viewTransitionName: 'netmap-map' }}
       >
         {!data ? (
           <div role="status" aria-label="Memuat lokasi peta" className="h-full w-full">
-            <Skeleton className="h-full w-full rounded-chip" />
+            <Skeleton className="h-full w-full rounded-ctl" />
             <span className="sr-only">Memuat lokasi peta…</span>
           </div>
         ) : f ? (

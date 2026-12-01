@@ -307,7 +307,7 @@ function CommandPaletteBody({ onClose }: { onClose: () => void }) {
             onChange={(e) => { setQuery(e.target.value); setActiveIdx(0) }}
             onKeyDown={onKeyDown}
             placeholder="Cari perangkat, IP, gedung, ruang, alarm, halaman..."
-            className="h-10 w-full rounded-full border border-(--color-border-strong) bg-(--color-bg) pr-9 pl-9 text-body text-(--color-fg) placeholder:text-(--color-subtle) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11"
+            className="h-10 w-full rounded-ctl border border-(--color-border-strong) bg-(--color-bg) pr-9 pl-9 text-body text-(--color-fg) placeholder:text-(--color-subtle) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11"
           />
           {query && (
             <IconButton
