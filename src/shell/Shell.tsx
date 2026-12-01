@@ -396,6 +396,10 @@ function EdgeBlur() {
   )
 }
 
+// Kunci pintasan sesuai OS: ⌘K di Mac/iOS, Ctrl K di lainnya
+const IS_APPLE = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent)
+const SHORTCUT = IS_APPLE ? '⌘K' : 'Ctrl K'
+
 export default function Shell({ crumbs, actions, mobileActions, children, bleed }: {
   crumbs: Crumb[]; actions?: ReactNode; mobileActions?: ReactNode; children: ReactNode
   bleed?: boolean // isi memenuhi area tanpa padding dan tanpa gulir halaman (peta penuh)
@@ -428,6 +432,10 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
     i === 0 && c.label === 'Jaringan kampus' ? { ...c, label: 'NetTwin Kampus' } : c,
   )
   const page = normalizedCrumbs[normalizedCrumbs.length - 1]?.label
+  // Judul tab mengikuti halaman aktif; Shell dirender di setiap halaman, jadi cukup di sini
+  useEffect(() => {
+    document.title = page ? `${page} · Campus Netmap` : 'Campus Netmap'
+  }, [page])
 
   return (
     <div className="flex h-full w-full min-w-0 bg-(--color-bg) font-body text-(--color-fg) print:h-auto">
@@ -501,14 +509,14 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
           <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             <button
               type="button"
-              aria-label="Cari cepat (Ctrl+K)"
-              title="Cari perangkat, gedung, halaman (Ctrl+K)"
+              aria-label={`Cari cepat (${SHORTCUT})`}
+              title={`Cari perangkat, gedung, halaman (${SHORTCUT})`}
               onClick={() => setPaletteOpen(true)}
               className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-ctl border border-(--color-border) bg-(--color-surface) pr-2 pl-3 text-caption text-(--color-muted) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:border-(--color-border-strong) hover:text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11 max-md:size-8 max-md:justify-center max-md:px-0"
             >
               <Search aria-hidden="true" className="size-4 shrink-0" />
-              <span className="max-md:hidden">Cari</span>
-              <kbd className="rounded-chip border border-(--color-border) bg-(--color-bg) px-2 py-0.5 font-mono text-micro text-(--color-subtle) max-md:hidden">Ctrl K</kbd>
+              <span className="max-md:hidden">Cari…</span>
+              <kbd className="rounded-chip border border-(--color-border) bg-(--color-bg) px-2 py-0.5 font-mono text-micro text-(--color-subtle) max-md:hidden">{SHORTCUT}</kbd>
             </button>
             <StatusPill />
             {actions && <span className="hidden items-center gap-2 lg:flex">{actions}</span>}
