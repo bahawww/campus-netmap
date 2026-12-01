@@ -70,7 +70,7 @@ export const stDown = 'font-title text-(--color-error)'
 export const seg = 'inline-flex gap-0.5 rounded-ctl bg-(--color-surface-2) p-0.5'
 export const segBtn = (on: boolean, tone: 'primary' | 'up' | 'down' = 'primary') =>
   cx(
-    'flex min-h-7 cursor-pointer items-center justify-center rounded-chip border px-3 text-caption font-title transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out)',
+    'flex min-h-7 cursor-pointer items-center justify-center rounded-inset border px-3 text-caption font-title transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out)',
     on
       ? (tone === 'up' ? 'border-(--color-border) bg-(--color-surface-success) text-(--color-success)' : tone === 'down' ? 'border-(--color-border) bg-(--color-surface-error) text-(--color-error)' : 'border-(--color-border) bg-(--color-bg) text-(--color-fg)')
       : 'border-transparent text-(--color-muted) hover:text-(--color-fg)',

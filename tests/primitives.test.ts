@@ -170,7 +170,7 @@ describe('primitif showcase Opsi 0: KpiTile, Card, Toast, motion', () => {
     expect(out).toContain('text-value')
     expect(out).not.toContain('text-wall')
     expect(out).toContain('bg-(--color-surface)')
-    expect(out).toContain('rounded-frame') // 12px, keputusan owner 2026-11-30
+    expect(out).toContain('rounded-card') // 12px, keputusan owner 2026-11-30
     expect(out).not.toMatch(/\bborder\b/)
     expect(out).toContain('>Alarm<')
     expect(out).toContain('>3<')

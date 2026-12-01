@@ -93,7 +93,7 @@ export function Tabs<T extends string>({
               'relative flex cursor-pointer items-center justify-center font-title transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 disabled:cursor-default disabled:opacity-50 pointer-coarse:min-h-11',
               layout === 'stack' ? 'flex-col gap-0.5 px-1 py-2 text-micro' : 'gap-2 px-3 py-2 text-caption',
               variant === 'track'
-                ? cx('rounded-chip', on ? 'bg-(--color-bg) text-(--color-accent)' : 'text-(--color-muted) hover:text-(--color-fg)')
+                ? cx('rounded-inset', on ? 'bg-(--color-bg) text-(--color-accent)' : 'text-(--color-muted) hover:text-(--color-fg)')
                 : cx('-mb-px border-b-2 pb-2', on ? 'border-(--color-accent) text-(--color-fg)' : 'border-transparent text-(--color-muted) hover:text-(--color-fg)'),
             )}
           >

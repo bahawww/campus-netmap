@@ -82,7 +82,7 @@ export function AreaChart({
   const Tip = ({ active, label, payload }: TooltipContentProps<ValueType, NameType>) => {
     if (!active || !payload?.length) return null
     return (
-      <div className="rounded-ctl border border-(--color-border) bg-(--color-bg) px-3 py-2 text-caption text-(--color-fg) shadow-float">
+      <div className="rounded-card border border-(--color-border) bg-(--color-bg) px-3 py-2 text-caption text-(--color-fg) shadow-float">
         <div className="mb-1 font-title tabular-nums">{label}</div>
         {series.map((s, si) => {
           const v = payload.find((p) => p.dataKey === `s${si}`)?.value

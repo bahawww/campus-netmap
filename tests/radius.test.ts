@@ -1,0 +1,62 @@
+import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+
+// Penjaga aturan sudut (docs/ui-radius.md): hanya skala token, tanpa arbitrer dan tanpa bawaan Tailwind
+const SCALE = ['none', 'chip', 'inset', 'ctl', 'card', 'frame', 'full']
+// Berkas di luar slice radius yang belum dibereskan worker lain; integrator mengosongkannya setelah merge
+// DevicePanel: input clear/× di size-6 perlu rounded-chip (bukan kapsul); Anomalies: rounded-[2px] jadi rounded-none
+const PENDING_OTHER_SLICES: string[] = ['src/components/DevicePanel.tsx', 'src/pages/Anomalies.tsx']
+// Pengecualian rounded-full di tombol (aturan 5): tombol di atas pil tinta ikut kapsul
+const FULL_BUTTON_ALLOW = [/ON_INK_BTN/, /aria-label="(Tampilkan semua status|Tutup coverage WiFi|Hapus sorotan)"/]
+
+const walk = (dir: string): string[] => readdirSync(dir).flatMap((f) => {
+  const p = join(dir, f)
+  return statSync(p).isDirectory() ? walk(p) : /\.(ts|tsx|css)$/.test(f) ? [p] : []
+})
+const SRC = walk('src').map((p) => [p, readFileSync(p, 'utf8')] as const)
+const TOKEN = /(?<![\w-])rounded(?:-[\w[\]./%-]*)?(?!\w)/g
+const isComment = (line: string) => /^\s*(\/\/|\/\*|\*)/.test(line)
+const INTERACTIVE = /<(button|a|input|select)[\s>]|\b(buttonCls|iconButtonCls)\b/
+
+// Daftar pelanggaran "file:baris kelas" untuk berkas yang diperiksa
+function violations(kind: 'scale' | 'full', skipPending = true): string[] {
+  return SRC.filter(([f]) => !skipPending || !PENDING_OTHER_SLICES.includes(f)).flatMap(([f, src]) => {
+    const lines = src.split('\n')
+    return lines.flatMap((line, i) => {
+      if (isComment(line)) return []
+      return [...line.matchAll(TOKEN)].flatMap(({ 0: cls, index = 0 }) => {
+        // `rounded` tanpa sufiks dipakai sebagai nama fungsi/variabel (mis. const rounded = ...), bukan kelas
+        if (cls === 'rounded' && /^\s*[=(:]/.test(line.slice(index + cls.length))) return []
+        if (kind === 'scale') return cls.startsWith('rounded-') && SCALE.includes(cls.slice(8)) ? [] : [`${f}:${i + 1} ${cls}`]
+        // Elemen non-interaktif (span/i/small/div) di baris yang sama bukan tombol meski ada <button> di atasnya
+        if (cls !== 'rounded-full' || FULL_BUTTON_ALLOW.some((r) => r.test(line))) return []
+        if (/<(i|span|small|div|img)[\s>]/.test(line) && !/<(button|a|input|select)[\s>]/.test(line)) return []
+        const ctx = lines.slice(Math.max(0, i - 3), i + 1).join('\n')
+        return INTERACTIVE.test(ctx) ? [`${f}:${i + 1} ${cls}`] : []
+      })
+    })
+  })
+}
+
+describe('aturan sudut (docs/ui-radius.md)', () => {
+  it('token radius di tokens.css tepat chip 4, inset 6, ctl 8, card 12, frame 16', () => {
+    const css = readFileSync('src/formwork/tokens.css', 'utf8')
+    const defs = Object.fromEntries([...css.matchAll(/--radius-([a-z0-9]+):\s*([\d.]+px)/g)].map((m) => [m[1], m[2]]))
+    expect(defs).toEqual({ chip: '4px', inset: '6px', ctl: '8px', card: '12px', frame: '16px' })
+  })
+
+  it('tidak ada rounded-[...] arbitrer, bawaan Tailwind (rounded, sm..3xl), atau varian sisi/sudut', () => {
+    expect(violations('scale')).toEqual([])
+  })
+
+  it('rounded-full tidak dipakai di button/a/input/select atau buttonCls/iconButtonCls (kecuali pengecualian)', () => {
+    expect(violations('full')).toEqual([])
+  })
+
+  it('PENDING_OTHER_SLICES tidak basi: setiap entri masih punya pelanggaran', () => {
+    const all = [...violations('scale', false), ...violations('full', false)]
+    const stale = PENDING_OTHER_SLICES.filter((f) => !all.some((v) => v.startsWith(`${f}:`)))
+    expect(stale).toEqual([])
+  })
+})
