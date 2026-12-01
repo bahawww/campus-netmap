@@ -21,7 +21,8 @@ import {
   type SortDir,
 } from '../components/ui'
 import { useDataStore } from '../dataStore'
-import { Card, Meter, StatStrip } from '../formwork/ui'
+import { Card, Meter } from '../formwork/ui'
+import { StatStrip } from '../formwork/Sparkline'
 import { countStatus, effStatus, useLiveDevices, type St } from '../live'
 import { refreshMetrics, useMetrics } from '../metrics/client'
 import { nearlyFull, portUsage, type PortUse } from '../ports'

@@ -1,6 +1,5 @@
 // Komponen Formwork yang dipakai dashboard NetTwin.
 // Primitif umum (Segmented, EmptyState, Badge) disatukan di src/components/ui/ dan diekspor ulang dari sini agar tidak ada implementasi ganda.
-import { Line, LineChart, YAxis } from 'recharts'
 import { useId, type CSSProperties, type ReactNode } from 'react'
 import { TrendingDown, TrendingUp } from '../icons'
 import { cx } from '../components/ui/cx'
@@ -46,25 +45,9 @@ export function BadgeDot({ tone, children, className }: { tone: Tone; children: 
   return <Badge tone={tone} dot className={className}>{children}</Badge>
 }
 
-// ---- Sparkline (charts/Sparkline.tsx)
-export function Sparkline({ values, label, tone = 'neutral', width = 72, height = 28 }: { values: readonly number[]; label: string; tone?: Tone | 'chart-1'; width?: number; height?: number }) {
-  if (values.length < 2) return null
-  const stroke = tone === 'neutral' ? 'var(--color-fg)' : `var(--color-${tone})`
-  const last = values.length - 1
-  return (
-    <span role="img" aria-label={label} className="inline-block shrink-0" style={{ width, height }}>
-      <LineChart width={width} height={height} data={values.map((v) => ({ v }))} margin={{ top: 3, right: 3, bottom: 3, left: 3 }}>
-        <YAxis hide domain={['dataMin', 'dataMax']} />
-        <Line dataKey="v" type="linear" stroke={stroke} strokeOpacity={0.7} strokeWidth={1.2} isAnimationActive={false}
-          dot={(p: { index?: number; cx?: number; cy?: number }) => <circle key={p.index} cx={p.cx} cy={p.cy} r={p.index === last ? 2 : 0} fill={stroke} />} />
-      </LineChart>
-    </span>
-  )
-}
-
 // ---- Delta KPI: panah + teks bernada (positif hijau, negatif merah)
-type DeltaTone = 'positive' | 'negative' | 'neutral'
-function Delta({ tone = 'neutral', children }: { tone?: DeltaTone; children: ReactNode }) {
+export type DeltaTone = 'positive' | 'negative' | 'neutral'
+export function Delta({ tone = 'neutral', children }: { tone?: DeltaTone; children: ReactNode }) {
   return (
     <div className={cx('inline-flex items-center gap-1 text-caption tabular-nums', tone === 'positive' ? 'text-(--color-success)' : tone === 'negative' ? 'text-(--color-error)' : 'text-(--color-muted)')}>
       {tone === 'positive' ? <TrendingUp aria-hidden className="size-3" /> : tone === 'negative' ? <TrendingDown aria-hidden className="size-3" /> : null}
@@ -87,28 +70,6 @@ export function KpiTile({ label, value, variant = 'default', delta, deltaTone, s
       {delta && <Delta tone={deltaTone}>{delta}</Delta>}
       {sub && <div className="truncate text-caption text-(--color-subtle)">{sub}</div>}
     </div>
-  )
-}
-
-// ---- StatStrip: KPI tanpa kartu, dipisah garis tipis (ui/StatStrip.tsx)
-export interface Stat { id: string; label: string; value: string; delta?: string; tone?: DeltaTone; note?: string; spark?: readonly number[] }
-export function StatStrip({ items, label }: { items: readonly Stat[]; label: string }) {
-  return (
-    <section aria-label={label} className="grid grid-cols-2 border-y border-(--color-border) bg-(--color-bg) lg:grid-cols-4">
-      {items.map((s, i) => {
-        return (
-          <div key={s.id} className={cx('flex min-w-0 items-start justify-between gap-3 border-(--color-border) p-4', i % 2 === 0 && 'border-r', i < 2 && 'max-lg:border-b', i === 1 && 'lg:border-r', i === 3 && 'lg:border-r-0')}>
-            <div className="flex min-w-0 flex-col gap-1">
-              <div className="truncate text-caption text-(--color-muted)">{s.label}</div>
-              <div className="font-mono text-value font-figure text-(--color-fg) tabular-nums">{s.value}</div>
-              {s.delta && <Delta tone={s.tone}>{s.delta}</Delta>}
-              {s.note && <div className="truncate text-caption text-(--color-subtle)">{s.note}</div>}
-            </div>
-            {s.spark && <span className="self-end max-sm:hidden"><Sparkline values={s.spark} label={`Tren ${s.label}`} /></span>}
-          </div>
-        )
-      })}
-    </section>
   )
 }
 

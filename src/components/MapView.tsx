@@ -1,3 +1,4 @@
+import '../maplibreWorker' // setWorkerUrl sebelum <Map> dibuat; di sini supaya maplibre tidak masuk bundel awal
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Map, { Layer, Marker, Popup, Source, type MapLayerMouseEvent, type MapLayerTouchEvent, type MapRef } from 'react-map-gl/maplibre'
 import { ChevronRight, Wrench } from '../icons'

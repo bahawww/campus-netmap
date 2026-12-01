@@ -5,7 +5,7 @@ import { useDataStore } from './dataStore'
 import { startMetrics } from './metrics/client'
 import { navigate, useRoute } from './router'
 import Shell from './shell/Shell'
-import { EmptyState } from './formwork/ui'
+import { EmptyState } from './components/ui/EmptyState' // bukan formwork/ui: itu menyeret recharts ke bundel awal
 import { PanelSkeleton } from './components/ui/Skeleton'
 import { Toaster } from './components/ui/Toast'
 
