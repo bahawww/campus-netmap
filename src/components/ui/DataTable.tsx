@@ -203,7 +203,7 @@ export function DataTable<T>({
   if (!rows.length && empty) return <>{empty}</>
   return (
     <>
-      <Table caption={caption} density={density} minWidth={minWidth} stickyHeader={stickyHeader} wrapperClassName={mobileCard ? 'max-md:hidden' : undefined}>
+      <Table caption={caption} density={density} minWidth={minWidth} stickyHeader={stickyHeader} wrapperClassName="max-sm:hidden">
         <TableHead sticky={stickyHeader}>
           {columns.map((c) => (
             <TableTh
@@ -239,15 +239,40 @@ export function DataTable<T>({
           ))}
         </TableBody>
       </Table>
-      {mobileCard && (
-        <ul aria-label={caption} className="hidden flex-col gap-2 max-md:flex">
+      {/* < sm: kartu bertumpuk (label: nilai). Sort lewat select karena header tabel tersembunyi. */}
+      <div className="hidden flex-col gap-2 max-sm:flex">
+        {onSort && columns.some((c) => c.sortable) && (
+          <label className="flex items-center gap-2 text-caption text-(--color-muted)">
+            <span>Urutkan</span>
+            <select
+              value={sortBy ?? ''}
+              onChange={(e) => onSort(e.target.value)}
+              className="min-w-0 flex-1 cursor-pointer rounded-ctl border border-(--color-border) bg-(--color-bg) px-2 py-1 text-caption text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent)"
+            >
+              <option value="" disabled>Pilih kolom</option>
+              {columns.filter((c) => c.sortable).map((c) => (
+                <option key={c.key} value={c.key}>{typeof c.header === 'string' ? c.header : c.key}</option>
+              ))}
+            </select>
+          </label>
+        )}
+        <ul aria-label={caption} className="flex flex-col gap-2">
           {rows.map((r) => (
             <li key={rowKey(r)} className="rounded-card bg-(--color-bg) p-3">
-              {mobileCard(r)}
+              {mobileCard ? mobileCard(r) : (
+                <dl className="flex flex-col gap-1.5 text-body">
+                  {columns.map((c) => (
+                    <div key={c.key} className="flex min-w-0 items-baseline justify-between gap-3">
+                      <dt className="shrink-0 text-caption text-(--color-muted)">{c.header}</dt>
+                      <dd className={cx('min-w-0 text-right break-words', c.mono && 'font-mono text-caption', c.numeric && 'tabular-nums')}>{c.cell(r)}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
             </li>
           ))}
         </ul>
-      )}
+      </div>
     </>
   )
 }
