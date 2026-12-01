@@ -50,13 +50,11 @@ export function BadgeDot({ tone, children, className }: { tone: Tone; children: 
 export function Sparkline({ values, label, tone = 'neutral', width = 72, height = 28 }: { values: readonly number[]; label: string; tone?: Tone | 'chart-1'; width?: number; height?: number }) {
   if (values.length < 2) return null
   const stroke = tone === 'neutral' ? 'var(--color-fg)' : `var(--color-${tone})`
-  const last = values.length - 1
   return (
     <span role="img" aria-label={label} className="inline-block shrink-0" style={{ width, height }}>
       <LineChart width={width} height={height} data={values.map((v) => ({ v }))} margin={{ top: 3, right: 3, bottom: 3, left: 3 }}>
         <YAxis hide domain={['dataMin', 'dataMax']} />
-        <Line dataKey="v" type="linear" stroke={stroke} strokeOpacity={0.7} strokeWidth={1.2} isAnimationActive={false}
-          dot={(p: { index?: number; cx?: number; cy?: number }) => <circle key={p.index} cx={p.cx} cy={p.cy} r={p.index === last ? 2 : 0} fill={stroke} />} />
+        <Line dataKey="v" type="linear" stroke={stroke} strokeOpacity={0.75} strokeWidth={1.5} dot={false} isAnimationActive={false} />
       </LineChart>
     </span>
   )

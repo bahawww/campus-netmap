@@ -1,5 +1,5 @@
 // Grafik garis/area bersama pakai Recharts: sumbu Y mulai dari 0 (lie factor 1), mendukung celah null,
-// 5 seri dengan warna token + pola garis wajib untuk seri >= 2, seri utama bergaris 2px dengan gradien
+// 5 seri dengan warna token + pola garis wajib untuk seri >= 2, seri utama bergaris 1.5px dengan gradien
 // area halus (hanya seri pertama), grid tipis, tooltip hover dan navigasi keyboard (accessibilityLayer).
 import { useId } from 'react'
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis, type TooltipContentProps } from 'recharts'
@@ -48,6 +48,7 @@ const seriesDash = (index: number) => (index === 0 ? undefined : EXTRA_DASH[(ind
 const isNum = (v: number | null | undefined): v is number => v !== null && v !== undefined && !Number.isNaN(v)
 const lastNum = (values: readonly (number | null)[]) => [...values].reverse().find(isNum)
 const tick = { fill: 'var(--color-muted)', fontSize: 12 }
+const activeDot = { r: 3, strokeWidth: 1.5, stroke: 'var(--color-bg)' }
 
 export function AreaChart({
   title,
@@ -75,14 +76,14 @@ export function AreaChart({
   const all = series.flatMap((s) => s.values.filter(isNum))
   const hasData = labels.length > 0 && all.length > 0
   const yDomain: [number, number] = domain ? [domain[0], Math.max(domain[0] + 1e-6, domain[1])] : [0, niceMax(Math.max(0, ...all))]
-  const ticks = yDomain[0] === 0 && yDomain[1] === 100 ? [0, 25, 50, 75, 100] : [0, 1, 2, 3].map((i) => yDomain[0] + ((yDomain[1] - yDomain[0]) * i) / 3)
+  const ticks = yDomain[0] === 0 && yDomain[1] === 100 ? [0, 50, 100] : [0, 1, 2].map((i) => yDomain[0] + ((yDomain[1] - yDomain[0]) * i) / 2)
   const readout = (i: number) => `${labels[i]}: ${series.map((s) => (isNum(s.values[i]) ? `${s.name} ${fmt(s.values[i]!)}${unit}` : `${s.name} tanpa data`)).join(', ')}`
 
   const Tip = ({ active, label, payload }: TooltipContentProps<ValueType, NameType>) => {
     if (!active || !payload?.length) return null
     return (
-      <div className="rounded-lg border border-(--color-border) bg-(--color-bg) px-3 py-2 text-caption text-(--color-fg) shadow-sm">
-        <div className="mb-1 font-title">{label}</div>
+      <div className="rounded-card border border-(--color-border) bg-(--color-bg) px-3 py-2 text-caption text-(--color-fg) shadow-float">
+        <div className="mb-1 font-title tabular-nums">{label}</div>
         {series.map((s, si) => {
           const v = payload.find((p) => p.dataKey === `s${si}`)?.value
           return (
@@ -109,7 +110,7 @@ export function AreaChart({
             return (
               <span key={s.name} className="inline-flex items-center gap-1.5 tabular-nums">
                 <svg aria-hidden="true" width="14" height="4" className="shrink-0">
-                  <line x1="1" x2="13" y1="2" y2="2" stroke={seriesColor(s.tone, si)} strokeWidth="2" strokeDasharray={seriesDash(si)} strokeLinecap="round" />
+                  <line x1="1" x2="13" y1="2" y2="2" stroke={seriesColor(s.tone, si)} strokeWidth="1.5" strokeDasharray={seriesDash(si)} strokeLinecap="round" />
                 </svg>
                 {s.label ?? (v === undefined ? s.name : `${s.name} ${fmt(v)}${unit}`)}
               </span>
@@ -122,22 +123,22 @@ export function AreaChart({
           <ComposedChart data={data} margin={{ top: 12, right: 8, left: 0, bottom: 0 }} accessibilityLayer>
             <defs>
               <linearGradient id={gradId} x1="0" x2="0" y1="0" y2="1">
-                <stop offset="0" stopColor={seriesColor(series[0]?.tone, 0)} stopOpacity={0.22} />
+                <stop offset="0" stopColor={seriesColor(series[0]?.tone, 0)} stopOpacity={0.14} />
                 <stop offset="1" stopColor={seriesColor(series[0]?.tone, 0)} stopOpacity={0} />
               </linearGradient>
             </defs>
-            <CartesianGrid vertical={false} stroke="var(--color-border)" strokeDasharray="2 4" />
-            <XAxis dataKey="label" tickLine={false} axisLine={false} tick={tick} minTickGap={16} />
-            <YAxis tickLine={false} axisLine={false} tick={tick} domain={yDomain} ticks={ticks} tickFormatter={(v: number) => fmt(v)} width={44} allowDataOverflow />
-            {hasData && <Tooltip content={Tip} cursor={{ stroke: 'var(--color-border-strong)', strokeDasharray: '3 3' }} />}
+            <CartesianGrid vertical={false} stroke="var(--color-border)" strokeOpacity={0.45} />
+            <XAxis dataKey="label" tickLine={false} axisLine={false} tick={tick} tickMargin={6} minTickGap={32} />
+            <YAxis tickLine={false} axisLine={false} tick={tick} tickMargin={4} domain={yDomain} ticks={ticks} tickFormatter={(v: number) => fmt(v)} width={44} allowDataOverflow />
+            {hasData && <Tooltip content={Tip} cursor={{ stroke: 'var(--color-border-strong)', strokeWidth: 1, strokeOpacity: 0.6 }} />}
             {marker && marker.index >= 0 && marker.index < labels.length && (
               <ReferenceLine x={labels[marker.index]} stroke="var(--color-error)" strokeDasharray="2 2" label={{ value: marker.label, position: 'insideTopRight', fill: 'var(--color-error)', fontSize: 12 }} />
             )}
             {series.map((s, si) =>
               si === 0 ? (
-                <Area key={s.name} dataKey="s0" name={s.name} type="linear" stroke={seriesColor(s.tone, 0)} strokeWidth={2} fill={`url(#${gradId})`} activeDot={{ r: 3.5 }} isAnimationActive={false} />
+                <Area key={s.name} dataKey="s0" name={s.name} type="linear" stroke={seriesColor(s.tone, 0)} strokeWidth={1.5} fill={`url(#${gradId})`} dot={false} activeDot={activeDot} isAnimationActive={false} />
               ) : (
-                <Line key={s.name} dataKey={`s${si}`} name={s.name} type="linear" stroke={seriesColor(s.tone, si)} strokeWidth={1.5} strokeDasharray={seriesDash(si)} dot={false} activeDot={{ r: 3.5 }} isAnimationActive={false} />
+                <Line key={s.name} dataKey={`s${si}`} name={s.name} type="linear" stroke={seriesColor(s.tone, si)} strokeWidth={1.5} strokeDasharray={seriesDash(si)} dot={false} activeDot={activeDot} isAnimationActive={false} />
               ),
             )}
           </ComposedChart>
