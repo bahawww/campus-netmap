@@ -5,7 +5,7 @@
    Mode gelap memakai kelas .dark yang sama dengan aplikasi (src/theme.ts). */
 
 @theme {
-  --font-weight-body: 500;
+  --font-weight-body: 400;
   --font-weight-title: 600;
   --font-weight-figure: 700;
 
@@ -30,10 +30,11 @@
   --text-wall--line-height: 44px;
   --text-wall--letter-spacing: -0.025em;
 
+  /* Skala radius konsentris: chip (4) <= ctl (8) - p-0.5 (2); ctl (8) <= card (12) - p-1 (4); card (12) <= frame (16) - p-1 (4). */
   --radius-chip: 4px;
-  --radius-ctl: 6px;
-  --radius-card: 8px;
-  --radius-frame: 12px;
+  --radius-ctl: 8px;
+  --radius-card: 12px;
+  --radius-frame: 16px;
 }
 
 @theme inline {
@@ -91,7 +92,7 @@
   --fw-muted: #5E5E63;
   --fw-subtle: #636368;
   --fw-neutral: #86868B;
-  --fw-border: #D2D2D7;
+  --fw-border: #E5E5EA;
   --fw-border-strong: #86868B;
   --fw-accent: #0066CC;
   --fw-success: #0B7550;

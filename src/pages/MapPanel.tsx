@@ -66,7 +66,7 @@ function FloorPick({ data }: { data: Data }) {
   const level = useMapStore((s) => s.level)
   const b = data.buildings.find((x) => x.id === buildingId)
   return (
-    <label className={cx(floatBox, 'flex h-8 items-center gap-1.5 pl-2.5')}>
+    <label className={cx(floatBox, 'flex h-8 items-center gap-2 pl-3')}>
       <Layers aria-hidden="true" className="size-4 shrink-0 text-(--color-muted)" />
       {b ? (
         <Select
@@ -157,7 +157,7 @@ export default function MapPanel({ className }: { className?: string }) {
       }
     >
       <div
-        className="relative min-h-[480px] flex-1 overflow-hidden rounded-chip border border-(--color-border) bg-(--color-surface) max-sm:min-h-[340px]"
+        className="relative min-h-[480px] flex-1 overflow-hidden rounded-ctl border border-(--color-border) bg-(--color-surface) max-sm:min-h-[340px]"
         style={{ viewTransitionName: 'netmap-map' }}
       >
         {!data && dataError ? (
@@ -166,7 +166,7 @@ export default function MapPanel({ className }: { className?: string }) {
           </div>
         ) : !data ? (
           <div role="status" aria-label="Memuat peta jaringan" className="h-full min-h-[480px] max-sm:min-h-[340px]">
-            <Skeleton className="h-full w-full rounded-chip" />
+            <Skeleton className="h-full w-full rounded-ctl" />
             <span className="sr-only">Memuat peta jaringan…</span>
           </div>
         ) : (
@@ -176,7 +176,7 @@ export default function MapPanel({ className }: { className?: string }) {
               <Suspense
                 fallback={
                   <div role="status" aria-label="Memuat topologi logis" className="absolute inset-0 z-5 bg-(--color-surface) p-4">
-                    <Skeleton className="h-full w-full rounded-chip" />
+                    <Skeleton className="h-full w-full rounded-ctl" />
                     <span className="sr-only">Memuat topologi logis…</span>
                   </div>
                 }
@@ -192,7 +192,7 @@ export default function MapPanel({ className }: { className?: string }) {
                 </div>
                 <ul
                   aria-label="Legenda peta"
-                  className={cx(floatBox, 'absolute bottom-3 left-3 z-2 flex flex-col gap-1 p-2.5 text-caption text-(--color-fg) max-sm:hidden')}
+                  className={cx(floatBox, 'absolute bottom-3 left-3 z-2 flex flex-col gap-1 p-3 text-caption text-(--color-fg) max-sm:hidden')}
                 >
                   {LEGEND.map(([t, l]) => (
                     <li key={t} className="flex items-center gap-2">

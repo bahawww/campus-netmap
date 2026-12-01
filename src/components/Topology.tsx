@@ -18,7 +18,7 @@ import { floorName } from '../dataUtil'
 import { MAP } from '../mapPalette'
 import DeviceIcon from './DeviceIcon'
 
-const ln = 'h-[3px] w-4.5 rounded-sm align-[3px]!'
+const ln = 'h-[3px] w-4.5 rounded-full align-[3px]!'
 
 // Diagram topologi otomatis. Tata letak: src/topology/layout.ts (baris = kedalaman jaringan dari router, jalur = gedung, AP berkelompok
 // sebagai sisir, ring dikenali & digambar sebagai satu kesatuan). Komponen ini hanya menggambar.
@@ -83,30 +83,30 @@ const DeviceNode = memo(({ id, data }: NodeProps<Node<DevData>>) => {
   const { p, down, none, where, apHidden, apDown, used, hl, selected, ring, roles } = data
   const state = hl ? 'hl' : f.nodes ? (f.nodes.has(id) ? 'focus' : 'dim') : 'normal'
   return (
-    <div className={cx('box-border cursor-pointer overflow-hidden rounded-ctl border border-(--color-border) bg-(--color-bg) px-2 py-1.5 text-micro leading-tight transition-[opacity,box-shadow] duration-150', state === 'dim' ? 'opacity-20' : '', selected ? 'shadow-[0_0_0_3px_var(--sig-select)]' : hl === 'impact' ? 'shadow-[0_0_0_3px_var(--sig-down)]' : hl ? 'shadow-[0_0_0_3px_var(--sig-select)]' : state === 'focus' ? 'shadow-[0_0_0_2px_var(--sig-select)]' : 'hover:border-(--color-border-strong)')} style={{ width: NODE_W, height: NODE_H }} title={`${p.name}\n${p.ip || 'tanpa IP'}\n${where}`}>
+    <div className={cx('box-border cursor-pointer overflow-hidden rounded-ctl border border-(--color-border) bg-(--color-bg) px-2 py-2 text-micro leading-tight transition-[opacity,box-shadow] duration-(--motion-dur-fast) ease-(--motion-ease-out)', state === 'dim' ? 'opacity-20' : '', selected ? 'ring-3 ring-(--color-sig-select)' : hl === 'impact' ? 'ring-3 ring-(--color-sig-down)' : hl ? 'ring-3 ring-(--color-sig-select)' : state === 'focus' ? 'ring-2 ring-(--color-sig-select)' : 'hover:border-(--color-border-strong)')} style={{ width: NODE_W, height: NODE_H }} title={`${p.name}\n${p.ip || 'tanpa IP'}\n${where}`}>
       <Handle type="target" position={Position.Top} className="pointer-events-none opacity-0" />
       <Handle type="source" position={Position.Bottom} className="pointer-events-none opacity-0" />
       <div className="flex items-center gap-1.5">
-        <span className={cx('size-2 flex-none rounded-full', down ? 'bg-(--color-error-fill) shadow-[0_0_0_3px_var(--fw-surface-error)]' : none ? 'bg-(--color-neutral)' : 'bg-(--color-sig-normal)')} title={none ? 'Tidak dipantau' : undefined} />
-        <b className="min-w-0 flex-1 truncate text-body font-semibold text-(--color-fg)">{p.name}</b>
+        <span className={cx('size-2 flex-none rounded-full', down ? 'bg-(--color-error-fill) ring-3 ring-(--color-surface-error)' : none ? 'bg-(--color-neutral)' : 'bg-(--color-sig-normal)')} title={none ? 'Tidak dipantau' : undefined} />
+        <b className="min-w-0 flex-1 truncate text-body font-title text-(--color-fg)">{p.name}</b>
         {down && <span className="flex-none rounded-full bg-(--color-error-fill) px-1 py-px text-micro font-figure text-(--color-on-fill)">Mati</span>}
         {(ring || roles) && <span className="flex-none font-bold text-(--color-accent)" title={`Peran: ${roles || 'ring'}`}>{[ring ? '⟳' : '', ...roles.split(', ').filter((r) => r && r !== 'ring').map((r) => KIND_ICON[r as PatternKind] ?? '')].join('')}</span>}
         <span title={TYPE_LABEL[p.type]} className="flex flex-none items-center"><DeviceIcon type={p.type} className="size-4 shrink-0 text-(--color-muted)" /></span>
       </div>
       <div className="truncate text-(--color-muted)">{p.ip || 'tanpa IP'}</div>
       <div className="truncate text-(--color-subtle)">{where}</div>
-      <div className="flex gap-2 font-semibold text-(--color-accent)">
+      <div className="flex gap-2 text-(--color-accent) tabular-nums">
         {p.ports ? <span title="Port terpakai / total">{used}/{p.ports} port</span> : null}
         {apHidden > 0 && <span className={apDown ? 'text-(--color-error)' : ''} title="Access point tersembunyi di bawah perangkat ini">{apHidden} AP{apDown ? ` · ${apDown} mati` : ''}</span>}
       </div>
     </div>
   )
 })
-const FrameNode = memo(({ data }: NodeProps<Node<FrameData>>) => <div className="pointer-events-none box-border flex size-full items-baseline gap-2 rounded-frame border border-(--color-border) bg-(--color-surface) px-3.5 py-2.5"><b className="text-title font-semibold text-(--color-fg)">{data.label}</b>{data.sub && <small className="text-(--color-muted)">{data.sub}</small>}</div>)
+const FrameNode = memo(({ data }: NodeProps<Node<FrameData>>) => <div className="pointer-events-none box-border flex size-full items-baseline gap-2 rounded-frame border border-(--color-border) bg-(--color-surface) px-3.5 py-2.5"><b className="text-title font-title text-(--color-fg)">{data.label}</b>{data.sub && <small className="text-(--color-muted)">{data.sub}</small>}</div>)
 const CombNode = memo(({ data }: NodeProps<Node<FrameData>>) => <div className="pointer-events-none box-border size-full rounded-card border border-dashed border-(--color-border) bg-(--color-surface-2) px-2.5 py-1 text-(--color-muted)"><small>{data.label}</small></div>)
 const RingFrameNode = memo(({ data }: NodeProps<Node<RingFrameData>>) => (
   <div className={cx('pointer-events-none relative box-border size-full rounded-frame', RING_FRAME_CLS[data.health])}>
-    <span className="pointer-events-auto absolute top-1.5 left-2.5 flex cursor-help items-center gap-1.5 rounded-chip border border-(--color-border) bg-(--color-bg) px-2 py-px text-micro font-semibold whitespace-nowrap text-(--color-fg)" title={`Ring ${data.count} perangkat · ${HEALTH_TEXT[data.health]}${data.detail ? ` · ${data.detail}` : ''}`}>
+    <span className="pointer-events-auto absolute top-1.5 left-2.5 flex cursor-help items-center gap-1.5 rounded-chip border border-(--color-border) bg-(--color-bg) px-2 py-px text-micro whitespace-nowrap text-(--color-fg) tabular-nums" title={`Ring ${data.count} perangkat · ${HEALTH_TEXT[data.health]}${data.detail ? ` · ${data.detail}` : ''}`}>
       ⟳ Ring · {data.count} <i className={cx('inline-block size-2 rounded-full', HEALTH_DOT[data.health])} />
     </span>
   </div>
@@ -147,7 +147,7 @@ const WireEdge = memo(({ id, data }: EdgeProps<Edge<WireData>>) => {
       {kind === 'fiber' && <path d={d} fill="none" stroke={pal.surface.bg} strokeWidth={Math.max(1, width - 1)} opacity={state === 'dim' ? 0.12 : 1} strokeLinecap="round" strokeLinejoin="round" className="pointer-events-none" />}
       {(showLabel || state === 'focus' || hl) && state !== 'dim' && (
         <EdgeLabelRenderer>
-          <div className={cx('pointer-events-none absolute z-5 rounded-chip border bg-(--color-bg) px-2 py-px text-micro font-semibold whitespace-nowrap', down ? 'border-(--color-sig-down) text-(--color-error)' : backbone ? 'border-(--color-border-strong) text-(--color-fg)' : 'border-(--color-border) text-(--color-muted)')} style={{ transform: `translate(-50%, -50%) translate(${labelPos.x}px, ${labelPos.y}px)` }}>{text}</div>
+          <div className={cx('pointer-events-none absolute z-5 rounded-chip border bg-(--color-bg) px-2 py-px text-micro whitespace-nowrap', down ? 'border-(--color-sig-down) text-(--color-error)' : backbone ? 'border-(--color-border-strong) text-(--color-fg)' : 'border-(--color-border) text-(--color-muted)')} style={{ transform: `translate(-50%, -50%) translate(${labelPos.x}px, ${labelPos.y}px)` }}>{text}</div>
         </EdgeLabelRenderer>
       )}
     </>
@@ -359,12 +359,12 @@ function Canvas({ layout, devices, data, allLabels, showAp, query, ringHealth, h
         <div className={cx(floating, 'absolute bottom-14 left-3 z-10 w-[min(20rem,calc(100%-24px))] p-3 text-caption text-(--color-muted)')} role="dialog" aria-label={`Info ${selDev.name}`}>
           <div className="flex items-start gap-2">
             <DeviceIcon type={selDev.type} className="mt-0.5 size-4 shrink-0" />
-            <b className="min-w-0 flex-1 truncate text-body font-semibold text-(--color-fg)">{selDev.name}</b>
-            <span className="flex-none rounded-full border border-(--color-border) bg-(--color-surface) px-1.5 py-px text-micro font-medium text-(--color-muted)">{TYPE_LABEL[selDev.type]}</span>
+            <b className="min-w-0 flex-1 truncate text-body font-title text-(--color-fg)">{selDev.name}</b>
+            <span className="flex-none rounded-full border border-(--color-border) bg-(--color-surface) px-1.5 py-px text-micro text-(--color-muted)">{TYPE_LABEL[selDev.type]}</span>
             <button type="button" className={btn('ghost', 'sm')} aria-label="Tutup" onClick={() => setSel(null)}>✕</button>
           </div>
           <div>{selDev.ip || 'tanpa IP'} · {STATUS_TEXT[effStatus(selDev, live)]}</div>
-          <div className="truncate">{where(selDev)} · {usedPorts.get(selDev.id) ?? 0} kabel</div>
+          <div className="truncate tabular-nums">{where(selDev)} · {usedPorts.get(selDev.id) ?? 0} kabel</div>
           <div className="mt-2 flex flex-wrap gap-1.5">
             <button type="button" className={btn('primary', 'sm')} onClick={() => goMap(selDev.id)}>Buka di peta</button>
             <button type="button" className={btn('default', 'sm')} disabled={!nearestRouter} title={nearestRouter ? 'Jalur terpendek ke router terdekat' : 'Tidak ada jalur ke router'} onClick={runPath}>Jejak jalur</button>
@@ -497,8 +497,8 @@ function Inner({ data }: { data: Data }) {
               const h = worst(list), on = hotSel?.kind === kind
               const tip = [`${KIND_NAME[kind]}: ${KIND_HINT[kind]}`, ...list.map((p, i) => { const ph = patHealth.get(p.id); return `${i + 1}. ${describe(p)} · ${healthText(kind, ph?.health ?? 'ok')}${ph?.detail ? ` (${ph.detail})` : ''}` }), list.length > 1 ? 'Klik: semua → satu per satu → selesai' : 'Klik untuk menyorot']
               return (
-                <button key={kind} className={cx('inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-caption font-semibold text-(--color-fg)', on ? 'border-(--color-accent) bg-(--color-surface-accent)' : 'border-(--color-border) bg-(--color-bg) hover:bg-(--color-surface)')} aria-pressed={on} onClick={() => clickKind(kind, list.length)} title={tip.join('\n')}>
-                  {KIND_ICON[kind]} {KIND_NAME[kind]} <small className="text-(--color-muted)">{on && hotSel.idx >= 0 ? `${hotSel.idx + 1}/${list.length}` : list.length}</small> <i className={cx('inline-block size-2 rounded-full', HEALTH_DOT[h])} />
+                <button key={kind} className={cx('inline-flex cursor-pointer items-center gap-1.5 rounded-ctl border px-2.5 py-0.5 text-caption font-title text-(--color-fg)', on ? 'border-(--color-accent) bg-(--color-surface-accent)' : 'border-(--color-border) bg-(--color-bg) hover:bg-(--color-surface)')} aria-pressed={on} onClick={() => clickKind(kind, list.length)} title={tip.join('\n')}>
+                  {KIND_ICON[kind]} {KIND_NAME[kind]} <small className="text-(--color-muted) tabular-nums">{on && hotSel.idx >= 0 ? `${hotSel.idx + 1}/${list.length}` : list.length}</small> <i className={cx('inline-block size-2 rounded-full', HEALTH_DOT[h])} />
                 </button>
               )
             })}

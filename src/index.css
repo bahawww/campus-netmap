@@ -12,7 +12,6 @@
 @layer base {
   :root {
     color-scheme: light;
-    --radius-md: 0.5rem;
   }
   html, body, #root { height: 100%; }
   html, body { overflow-x: clip; }
@@ -63,7 +62,7 @@
 form:tool-form-active {
   outline: 2px solid var(--fw-accent);
   outline-offset: 2px;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-ctl);
   background-color: color-mix(in oklch, var(--fw-accent) 8%, transparent);
 }
 :tool-submit-active {

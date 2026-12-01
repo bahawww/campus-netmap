@@ -20,7 +20,7 @@ export function ConnectionStatus() {
       {msg && (
         <span
           className={cx(
-            'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-caption font-title shadow-float',
+            'enter inline-flex items-center gap-2 rounded-full border px-3 py-1 text-caption font-title shadow-float',
             bad
               ? 'border-(--color-error)/40 bg-(--color-surface-error) text-(--color-error)'
               : 'border-(--color-warning)/40 bg-(--color-surface-warning) text-(--color-warning)',

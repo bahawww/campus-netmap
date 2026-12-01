@@ -48,7 +48,7 @@ export default function StructureTab({ ctx }: { ctx: EditorCtx }) {
               <input
                 aria-label={`Nama ${f.name}`}
                 className={cx(
-                  'min-w-20 flex-1 rounded-full border px-1.5 py-1 text-body text-(--color-fg) focus:border-(--color-accent) focus-visible:outline-2 focus-visible:outline-(--color-accent)',
+                  'min-w-20 flex-1 rounded-ctl border px-1.5 py-1 text-body text-(--color-fg) focus:border-(--color-accent) focus-visible:outline-2 focus-visible:outline-(--color-accent)',
                   f.level === level ? 'border-(--color-border-strong) bg-(--color-bg) font-title' : 'border-transparent bg-transparent',
                 )}
                 value={f.name}
@@ -104,7 +104,7 @@ export default function StructureTab({ ctx }: { ctx: EditorCtx }) {
           <p className={hint}>Centang 2 lantai atau lebih. Isinya pindah ke lantai terendah yang dicentang, lantai lainnya dihapus.</p>
           <div className={cx(row, 'flex-wrap')}>
             <InlineConfirm
-              variant="primary"
+              variant="secondary"
               size="md"
               disabled={ls.length < 2}
               icon={<Merge aria-hidden="true" className="size-4 shrink-0" />}

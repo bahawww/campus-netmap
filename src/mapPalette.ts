@@ -114,7 +114,7 @@ export const MAP: Record<'light' | 'dark', MapPalette> = {
       fg: '#1D1D1F',
       muted: '#5E5E63',
       subtle: '#636368',
-      border: '#D2D2D7',
+      border: '#E5E5EA',
       borderStrong: '#86868B',
       ink: '#1D1D1F',
       onInk: '#F5F5F7',

@@ -234,7 +234,7 @@ function Monitoring({ data }: { data: Data }) {
 
   return (
     <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Pemantauan' }]} actions={exportBtn} mobileActions={exportBtn}>
-      <div className="mx-auto flex max-w-[1440px] flex-col gap-4 text-body text-(--color-fg)">
+      <div className="mx-auto flex max-w-[1440px] flex-col gap-6 text-body text-(--color-fg)">
         <PageHeader
           title="Pemantauan telemetri"
           subtitle="Telemetri ping/RTT per jam, pola kesehatan topologi, dan sinkronisasi NMS."
@@ -255,7 +255,7 @@ function Monitoring({ data }: { data: Data }) {
         {staleMsg && (
           <div
             role="alert"
-            className="rounded-card border border-(--color-warning)/40 bg-(--color-surface-warning) px-3.5 py-2.5 text-caption text-(--color-warning)"
+            className="rounded-card border border-(--color-warning)/40 bg-(--color-surface-warning) px-4 py-3 text-caption text-(--color-warning)"
           >
             {staleMsg}
           </div>
@@ -385,7 +385,7 @@ function Monitoring({ data }: { data: Data }) {
                 {downDevices.slice(0, 5).map((d) => {
                   const aff = impactEach.get(d.id) ?? 0
                   return (
-                    <li key={d.id} className="flex items-center justify-between gap-2.5 py-2.5 first:pt-0 last:pb-0">
+                    <li key={d.id} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
                           <StatusBadge status="down" compact />
@@ -488,8 +488,8 @@ function Monitoring({ data }: { data: Data }) {
                     const d = devs.find((x) => x.id === e.id)
                     return (
                       <li key={`${e.t}-${e.id}-${i}`} className="flex items-start justify-between gap-3 py-2 first:pt-0 last:pb-0">
-                        <div className="flex min-w-0 items-start gap-2.5">
-                          <time dateTime={new Date(e.t).toISOString()} className="w-11 shrink-0 pt-0.5 font-mono text-caption tabular-nums text-(--color-subtle)">
+                        <div className="flex min-w-0 items-start gap-3">
+                          <time dateTime={new Date(e.t).toISOString()} className="w-11 shrink-0 pt-0.5 text-caption tabular-nums text-(--color-subtle)">
                             {hhmm(e.t)}
                           </time>
                           <div className="min-w-0">
@@ -537,9 +537,9 @@ function Monitoring({ data }: { data: Data }) {
                       const d = a.netmap ? devs.find((x) => x.id === a.netmap) : undefined
                       const sevTone = a.severity === 'critical' ? 'error' : a.severity === 'warning' ? 'warning' : a.severity === 'ok' ? 'success' : 'neutral'
                       return (
-                        <li key={a.id} className="flex flex-wrap items-center justify-between gap-2.5 py-2.5 first:pt-0 last:pb-0">
-                          <div className="flex min-w-0 flex-1 items-start gap-2.5">
-                            <Badge tone={sevTone} size="sm">{a.severity}</Badge>
+                        <li key={a.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                          <div className="flex min-w-0 flex-1 items-start gap-3">
+                            <Badge tone={sevTone} dot size="sm">{a.severity}</Badge>
                             <div className="min-w-0 flex-1">
                               <div className="truncate font-title text-(--color-fg)">{a.name}</div>
                               <div className="truncate text-caption text-(--color-muted)">
@@ -572,12 +572,12 @@ function Monitoring({ data }: { data: Data }) {
                 <div className="flex flex-col gap-3">
                   {L.unmatchedLnms.length > 0 && (
                     <div>
-                      <h3 className="mb-1.5 text-caption font-title text-(--color-fg)">
+                      <h3 className="mb-2 text-caption font-title text-(--color-fg)">
                         Di LibreNMS, belum di peta ({L.unmatchedLnms.length})
                       </h3>
                       <ul className="max-h-36 divide-y divide-(--color-border) overflow-y-auto text-caption">
                         {L.unmatchedLnms.map((d) => (
-                          <li key={d.device_id} className="flex items-center justify-between gap-2 py-1.5">
+                          <li key={d.device_id} className="flex items-center justify-between gap-2 py-2">
                             <span className="truncate text-(--color-fg)">{d.sysName || d.hostname}</span>
                             <span className="shrink-0 font-mono text-(--color-muted)">{d.ip ?? '-'}</span>
                           </li>
@@ -587,14 +587,14 @@ function Monitoring({ data }: { data: Data }) {
                   )}
                   {L.unmatchedNet.length > 0 && (
                     <div>
-                      <h3 className="mb-1.5 text-caption font-title text-(--color-fg)">
+                      <h3 className="mb-2 text-caption font-title text-(--color-fg)">
                         Di peta, belum ada di LibreNMS ({L.unmatchedNet.length})
                       </h3>
                       <ul className="max-h-36 divide-y divide-(--color-border) overflow-y-auto text-caption">
                         {L.unmatchedNet.map((id) => {
                           const d = devs.find((x) => x.id === id)
                           return d ? (
-                            <li key={id} className="flex items-center justify-between gap-2 py-1.5">
+                            <li key={id} className="flex items-center justify-between gap-2 py-2">
                               <span className="truncate text-(--color-fg)">{d.name}</span>
                               <span className="shrink-0 font-mono text-(--color-muted)">{d.ip || 'tanpa IP'}</span>
                             </li>
@@ -631,7 +631,7 @@ function Monitoring({ data }: { data: Data }) {
                     <button
                       type="button"
                       onClick={() => navigate(`/digital-twin?b=${encodeURIComponent(r.b.id)}`)}
-                      className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-ctl border border-(--color-border) bg-(--color-bg) px-3 py-2 text-left transition-colors duration-(--motion-dur-fast) hover:bg-(--color-surface-2) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
+                      className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-ctl bg-(--color-bg) px-3 py-2 text-left transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface-2) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
                     >
                       <div className="min-w-0 flex-1">
                         <div className="truncate font-title text-(--color-fg)">{r.b.name}</div>

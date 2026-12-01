@@ -78,7 +78,7 @@ function PortCell({ u, name }: { u?: PortUse; name: string }) {
   if (!u?.total) return <span className="text-(--color-subtle)">-</span>
   return (
     <span className="flex w-20 flex-col gap-1" title={u.over ? 'Kabel lebih banyak dari jumlah port' : undefined}>
-      <span className={cx('inline-flex items-center gap-1 font-mono tabular-nums text-caption', u.over ? 'text-(--color-error)' : 'text-(--color-fg)')}>
+      <span className={cx('inline-flex items-center gap-1 tabular-nums text-caption', u.over ? 'text-(--color-error)' : 'text-(--color-fg)')}>
         <span>{u.used}/{u.total}</span>
         {u.over && (
           <>
@@ -338,7 +338,7 @@ export default function Devices() {
 
   return (
     <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Perangkat' }]}>
-      <div className="mx-auto flex max-w-[1440px] flex-col gap-4">
+      <div className="mx-auto flex max-w-[1440px] flex-col gap-6">
         <PageHeader
           title="Inventaris perangkat"
           actions={data && (
@@ -421,7 +421,7 @@ export default function Devices() {
             ) : undefined
           }
         >
-          <div className="flex flex-col gap-2.5">
+          <div className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center gap-2">
               <div className="max-w-full scroll-fade-x">
                 <Segmented<StatusFilter>
