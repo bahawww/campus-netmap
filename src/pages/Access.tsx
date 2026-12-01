@@ -493,7 +493,6 @@ export default function Access() {
       {
         key: 'time',
         header: 'Waktu',
-        mono: true,
         muted: true,
         cell: (x) => {
           const iso = new Date(x.t).toISOString()
@@ -864,7 +863,7 @@ export default function Access() {
                               <Icon aria-hidden="true" className="size-3 shrink-0" />
                               <span>{meta.label}</span>
                             </Badge>
-                            <time dateTime={iso} title={iso} className="font-mono text-caption text-(--color-muted) tabular-nums">
+                            <time dateTime={iso} title={iso} className="text-caption text-(--color-muted) tabular-nums">
                               {fmtAuditTime(x.t, logRefDate)}
                             </time>
                           </div>

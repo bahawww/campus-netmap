@@ -5,7 +5,7 @@
    Mode gelap memakai kelas .dark yang sama dengan aplikasi (src/theme.ts). */
 
 @theme {
-  --font-weight-body: 500;
+  --font-weight-body: 400;
   --font-weight-title: 600;
   --font-weight-figure: 700;
 

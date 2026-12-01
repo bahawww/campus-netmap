@@ -140,7 +140,7 @@ export function LiveTab({ data }: { data: Data }) {
                 >
                   <StatusBadge status="down" compact />
                   <span className="min-w-0 flex-1 truncate font-title text-(--color-fg)">{d.name}</span>
-                  <small className="shrink-0 font-mono text-caption text-(--color-muted)">{b?.name ?? ''} · {fl}</small>
+                  <small className="shrink-0 text-caption text-(--color-muted)">{b?.name ?? ''} · {fl}</small>
                 </button>
               )
             })}
