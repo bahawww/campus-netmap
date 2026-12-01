@@ -119,14 +119,14 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
               <div
                 role="menu"
                 aria-label="Opsi sesi edit"
-                className="enter absolute top-full right-0 z-30 mt-2 w-60 rounded-card border border-(--color-border) bg-(--color-bg) p-2 shadow-float"
+                className="enter absolute top-full right-0 z-30 mt-2 w-60 rounded-card border border-(--color-border) bg-(--color-bg) p-1 shadow-float"
               >
                 <button
                   type="button"
                   role="menuitem"
                   disabled={!past}
                   onClick={startUndoAll}
-                  className="flex w-full cursor-pointer items-start gap-2 rounded-chip px-3 py-2 text-left text-caption text-(--color-error) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface-error) focus-visible:outline-2 focus-visible:outline-(--color-accent) disabled:cursor-default disabled:opacity-45 pointer-coarse:min-h-11"
+                  className="flex w-full cursor-pointer items-start gap-2 rounded-ctl px-3 py-2 text-left text-caption text-(--color-error) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface-error) focus-visible:outline-2 focus-visible:outline-(--color-accent) disabled:cursor-default disabled:opacity-45 pointer-coarse:min-h-11"
                 >
                   <RotateCcw aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
                   <span className="min-w-0 flex-1">

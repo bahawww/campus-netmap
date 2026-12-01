@@ -1,12 +1,12 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { buttonCls, iconButtonCls } from '../src/components/ui/buttonStyles'
 
 // Penjaga aturan sudut (docs/ui-radius.md): hanya skala token, tanpa arbitrer dan tanpa bawaan Tailwind
 const SCALE = ['none', 'chip', 'inset', 'ctl', 'card', 'frame', 'full']
-// Berkas di luar slice radius yang belum dibereskan worker lain; integrator mengosongkannya setelah merge
-// DevicePanel: input clear/× di size-6 perlu rounded-chip (bukan kapsul); Anomalies: rounded-[2px] jadi rounded-none
-const PENDING_OTHER_SLICES: string[] = ['src/components/DevicePanel.tsx', 'src/pages/Anomalies.tsx']
+// Berkas yang sementara dikecualikan; harus kosong kecuali ada perbaikan yang sedang berjalan
+const PENDING_OTHER_SLICES: string[] = []
 // Pengecualian rounded-full di tombol (aturan 5): tombol di atas pil tinta ikut kapsul
 const FULL_BUTTON_ALLOW = [/ON_INK_BTN/, /aria-label="(Tampilkan semua status|Tutup coverage WiFi|Hapus sorotan)"/]
 
@@ -58,5 +58,18 @@ describe('aturan sudut (docs/ui-radius.md)', () => {
     const all = [...violations('scale', false), ...violations('full', false)]
     const stale = PENDING_OTHER_SLICES.filter((f) => !all.some((v) => v.startsWith(`${f}:`)))
     expect(stale).toEqual([])
+  })
+  // Kelas bisa terpisah baris dari nama fungsinya, jadi cek keluaran fungsi tombol langsung (aturan 5)
+  it('semua varian dan ukuran tombol memakai rounded-ctl, bukan kapsul', () => {
+    const sizes = ['sm', 'md', 'lg'] as const
+    const outs = [
+      ...(['primary', 'cta', 'secondary', 'ghost', 'danger', 'danger-solid'] as const).flatMap((variant) => sizes.map((size) => buttonCls({ variant, size }))),
+      ...(['secondary', 'ghost', 'map'] as const).flatMap((variant) => sizes.map((size) => iconButtonCls({ variant, size }))),
+      buttonCls({ pressed: true }), iconButtonCls({ pressed: true }),
+    ]
+    for (const c of outs) {
+      expect(c).toMatch(/\brounded-ctl\b/)
+      expect(c).not.toMatch(/\brounded-full\b/)
+    }
   })
 })

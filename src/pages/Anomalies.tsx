@@ -223,11 +223,11 @@ export default function Anomalies() {
             meta={
               <div className="flex items-center gap-3 text-caption text-(--color-muted)">
                 <span className="inline-flex items-center gap-2">
-                  <span aria-hidden="true" className="inline-block size-2 rounded-chip bg-(--color-chart-critical)" />
+                  <span aria-hidden="true" className="inline-block size-2 rounded-none bg-(--color-chart-critical)" />
                   Kritis (0.90+)
                 </span>
                 <span className="inline-flex items-center gap-2">
-                  <span aria-hidden="true" className="inline-block size-2 rounded-chip bg-(--color-chart-warning)" />
+                  <span aria-hidden="true" className="inline-block size-2 rounded-none bg-(--color-chart-warning)" />
                   Peringatan
                 </span>
               </div>
