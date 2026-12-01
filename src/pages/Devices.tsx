@@ -294,7 +294,7 @@ export default function Devices() {
     },
     {
       key: 'loss',
-      header: 'Loss',
+      header: 'Packet loss',
       numeric: true,
       sortable: true,
       cell: (d) => (d.lossPct === null ? <span className="text-(--color-subtle)">-</span> : `${d.lossPct.toFixed(2)}%`),
