@@ -35,7 +35,7 @@ export default function PortGrid({ dev, links, names, editable }: { dev: DeviceP
         </small>
         {over && (
           <small className="inline-flex items-center gap-1 text-(--color-error)">
-            <AlertTriangle aria-hidden="true" className="size-3.5 shrink-0" />
+            <AlertTriangle aria-hidden="true" className="size-4 shrink-0" />
             melebihi jumlah port
           </small>
         )}

@@ -315,7 +315,7 @@ function CommandPaletteBody({ onClose }: { onClose: () => void }) {
               variant="ghost"
               size="sm"
               className="absolute right-1.5"
-              icon={<X aria-hidden="true" className="size-3.5" />}
+              icon={<X aria-hidden="true" className="size-4 shrink-0" />}
               onClick={() => { setQuery(''); setActiveIdx(0); inputRef.current?.focus() }}
             />
           )}

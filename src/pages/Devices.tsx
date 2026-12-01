@@ -82,7 +82,7 @@ function PortCell({ u, name }: { u?: PortUse; name: string }) {
         <span>{u.used}/{u.total}</span>
         {u.over && (
           <>
-            <AlertTriangle aria-hidden="true" className="size-3 shrink-0" />
+            <AlertTriangle aria-hidden="true" className="size-4 shrink-0" />
             <span className="sr-only">Kabel melebihi jumlah port</span>
           </>
         )}
@@ -413,7 +413,7 @@ export default function Devices() {
               <Button
                 size="sm"
                 variant="ghost"
-                icon={<RotateCcw aria-hidden="true" className="size-3.5" />}
+                icon={<RotateCcw aria-hidden="true" className="size-4 shrink-0" />}
                 onClick={resetFilters}
               >
                 Reset filter

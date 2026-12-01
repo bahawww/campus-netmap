@@ -80,7 +80,7 @@ export default function ListTab({ ctx }: { ctx: EditorCtx }) {
             setTool('select')
             select(e.shiftKey ? [...selectedIds, f.properties.id] : [f.properties.id])
           }}>
-            {f.properties.locked && <Lock aria-label="Terkunci" className="mr-1 inline-block size-3.5 shrink-0 text-(--color-muted)" />}
+            {f.properties.locked && <Lock aria-label="Terkunci" className="mr-1 inline-block size-4 shrink-0 text-(--color-muted)" />}
             {f.properties.code ? <b>{f.properties.code} </b> : null}
             {f.properties.name || '(tanpa nama)'}{' '}
             <small className="ml-1 text-caption text-(--color-muted)">{f.properties.kind === 'corridor' ? 'koridor' : f.properties.kind === 'stair' ? 'tangga' : f.properties.kind === 'void' ? 'void' : 'ruang'}</small>
