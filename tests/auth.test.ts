@@ -4,12 +4,13 @@ import { join } from 'node:path'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 
 // clientIp & safeReturnTo murni: db.ts ikut terimpor, jadi arahkan ke direktori sementara dulu
+let auth: typeof import('../server/auth.ts').auth
 let clientIp: typeof import('../server/auth.ts').clientIp
 let safeReturnTo: typeof import('../server/auth.ts').safeReturnTo
 let loginPage: typeof import('../server/auth.ts').loginPage
 beforeAll(async () => {
   process.env.NETMAP_DATA = mkdtempSync(join(tmpdir(), 'netmap-auth-'))
-  ;({ clientIp, safeReturnTo, loginPage } = await import('../server/auth.ts'))
+  ;({ auth, clientIp, safeReturnTo, loginPage } = await import('../server/auth.ts'))
 })
 afterEach(() => { delete process.env.NETMAP_TRUST_PROXY })
 
@@ -106,5 +107,27 @@ describe('halaman server (login)', () => {
     expect(used.length).toBeGreaterThan(0)
     const stray = used.filter((h) => !tokenHexes.has(h))
     expect(stray).toEqual([])
+  })
+})
+
+describe('/healthz', () => {
+  const runHealthz = (checkDb?: () => unknown) => {
+    let mw: ((req: unknown, res: unknown, next: () => void) => unknown) | undefined
+    auth({ NETMAP_USER: 'admin', NETMAP_PASS: 'sandi-tes-123' }, checkDb).install({
+      middlewares: { use: (a: unknown, b?: unknown) => { if (typeof a === 'function') mw = a as typeof mw; else if (typeof b === 'function') mw = b as typeof mw } },
+      httpServer: null,
+      config: { root: '.', publicDir: '.', build: { outDir: 'dist' }, logger: { info: () => undefined, warn: () => undefined, error: () => undefined } },
+    })
+    let status = 0, body = ''
+    mw!({ url: '/healthz', method: 'GET', headers: {} }, { writeHead: (code: number) => { status = code }, end: (s = '') => { body = String(s) } }, () => undefined)
+    return { status, body }
+  }
+
+  it('mengembalikan 200 ok saat DB sehat', () => {
+    expect(runHealthz()).toEqual({ status: 200, body: 'ok' })
+  })
+
+  it('mengembalikan 503 saat query DB gagal', () => {
+    expect(runHealthz(() => { throw new Error('db rusak') })).toEqual({ status: 503, body: 'db error' })
   })
 })

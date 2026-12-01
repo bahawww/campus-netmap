@@ -76,6 +76,25 @@ function stillReferenced(doc: Doc, kind: Kind, gone: Set<string>): Set<string> {
   return hit
 }
 
+// Lantai yang dihapus dari floors[] gedung namun masih dipakai ruangan/perangkat/pintu di level tersebut.
+function removedFloorInUse(doc: Doc, bid: string, oldVal: V, curVal: V): boolean {
+  if (!isObj(oldVal) || !Array.isArray(oldVal.floors) || !isObj(curVal) || !Array.isArray(curVal.floors)) return false
+  const cur = new Set(curVal.floors.filter(isObj).map((f) => f.level))
+  const gone = new Set(oldVal.floors.filter(isObj).map((f) => f.level).filter((l) => !cur.has(l)))
+  if (!gone.size) return false
+  for (const k of ['rooms', 'devices', 'doors'] as const) {
+    let hit = false
+    doc.getMap(k).forEach((v) => {
+      if (!hit && isObj(v)) {
+        const p = props(v)
+        if (String(p.building) === bid && gone.has(p.level)) hit = true
+      }
+    })
+    if (hit) return true
+  }
+  return false
+}
+
 export function checkEntity(doc: Doc, kind: Kind, key: string, v: V): string | null {
   if (!isObj(v)) return 'bukan objek'
   if (idOf(kind, v) !== key) return 'kunci tidak sama dengan id'
@@ -140,7 +159,13 @@ export function attachValidator(doc: Doc, whoOf: (origin: unknown) => Who | null
       const gone = new Map<string, unknown>()
       ev.changes.keys.forEach((ch, key) => {
         if (ch.action === 'delete' && who.role !== 'viewer') { gone.set(key, ch.oldValue); return } // diperiksa di bawah terhadap isi akhir transaksi
-        const why = who.role === 'viewer' ? 'peran viewer' : m.size > MAX_ENTITIES[kind] && ch.action === 'add' ? 'jumlah maksimum' : checkEntity(doc, kind, key, m.get(key))
+        const cur = m.get(key)
+        const why = who.role === 'viewer'
+          ? 'peran viewer'
+          : m.size > MAX_ENTITIES[kind] && ch.action === 'add'
+            ? 'jumlah maksimum'
+            : checkEntity(doc, kind, key, cur)
+              ?? (kind === 'buildings' && ch.action === 'update' && removedFloorInUse(doc, key, ch.oldValue, cur) ? 'lantai masih dirujuk entitas lain' : null)
         if (why) fixes.push({ kind, key, old: ch.oldValue, why, who: who.name })
       })
       // Hapus yang meninggalkan rujukan menggantung (klien sah menghapus berantai dalam satu transaksi) dikembalikan

@@ -278,14 +278,14 @@ function adminAction(f: URLSearchParams, me: User): [string, boolean] {
 
 // Gerbang: semua halaman, data, API, dan WebSocket /collab hanya untuk yang login.
 // Pengecualian: /healthz, dan /api/probe/* yang memakai token probe sendiri (lihat monitor.ts).
-export function auth(env: { NETMAP_USER?: string; NETMAP_PASS?: string }): ServerPlugin {
+export function auth(env: { NETMAP_USER?: string; NETMAP_PASS?: string }, checkDb: () => unknown = () => db.prepare('SELECT 1').get()): ServerPlugin {
   const guard = (server: ServerHost) => {
     bootstrapAdmin(env.NETMAP_USER, env.NETMAP_PASS)
     db.prepare('DELETE FROM sessions WHERE expires < ?').run(Date.now())
     server.middlewares.use((req, res, next) => {
       const path = (req.url ?? '/').split('?')[0]
       if (path === '/healthz') {
-        try { db.prepare('SELECT 1').get(); res.writeHead(200, { 'content-type': 'text/plain' }); return void res.end('ok') } catch { res.writeHead(503, { 'content-type': 'text/plain' }); return void res.end('db error') }
+        try { checkDb(); res.writeHead(200, { 'content-type': 'text/plain' }); return void res.end('ok') } catch { res.writeHead(503, { 'content-type': 'text/plain' }); return void res.end('db error') }
       }
       if (path.startsWith('/api/probe/')) return next()
       if (ICONS.includes(path)) return next() // ikon situs boleh diambil sebelum login

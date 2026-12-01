@@ -2,15 +2,16 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import * as Y from 'yjs'
 
 // Backup menyertakan denah, dicek integritasnya, rotasi; cli export tidak menulis ke database.
 const dir = mkdtempSync(join(tmpdir(), 'netmap-bk-'))
 process.env.NETMAP_DATA = dir
+let backup: typeof import('../server/backup.ts').backup
 let backupNow: typeof import('../server/backup.ts').backupNow
 let db: typeof import('../server/db.ts').db
-beforeAll(async () => { ({ backupNow } = await import('../server/backup.ts')); ({ db } = await import('../server/db.ts')) })
+beforeAll(async () => { ({ backup, backupNow } = await import('../server/backup.ts')); ({ db } = await import('../server/db.ts')) })
 afterAll(() => rmSync(dir, { recursive: true, force: true }))
 
 describe('backup', () => {
@@ -36,5 +37,30 @@ describe('backup', () => {
     const r = spawnSync(process.execPath, ['server/cli.ts', 'export'], { env: { ...process.env, NETMAP_DATA: dir }, encoding: 'utf8' })
     expect(r.status).toBe(0)
     expect(n()).toBe(2)
+  })
+  it('integrity_check gagal: .tmp dihapus, tidak direname, error dicatat', () => {
+    const file = join(dir, 'backup', 'netmap-20260201.db')
+    expect(() => backupNow('20260201', () => 'corrupt')).toThrow(/integrity_check gagal \(corrupt\)/)
+    expect(existsSync(`${file}.tmp`)).toBe(false)
+    expect(existsSync(file)).toBe(false)
+
+    vi.useFakeTimers()
+    try {
+      const errors: string[] = []
+      const onClose: (() => void)[] = []
+      const file2 = join(dir, 'backup', 'netmap-20260202.db')
+      backup(() => backupNow('20260202', () => 'corrupt')).install({
+        middlewares: { use: () => undefined },
+        httpServer: { on: (ev, fn) => { if (ev === 'close') onClose.push(fn as () => void) }, prependListener: () => undefined },
+        config: { root: dir, publicDir: dir, build: { outDir: 'dist' }, logger: { info: () => undefined, warn: () => undefined, error: (s) => errors.push(s) } },
+      })
+      vi.advanceTimersByTime(10_000)
+      expect(existsSync(`${file2}.tmp`)).toBe(false)
+      expect(existsSync(file2)).toBe(false)
+      expect(errors.some((e) => e.includes('backup gagal') && e.includes('integrity_check gagal (corrupt)'))).toBe(true)
+      onClose.forEach((fn) => fn())
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
