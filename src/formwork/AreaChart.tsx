@@ -144,7 +144,7 @@ export function AreaChart({
           </ComposedChart>
         </ResponsiveContainer>
         {!hasData && (
-          <p className="pointer-events-none absolute inset-0 flex items-center justify-center text-caption text-(--color-subtle)">{emptyText}</p>
+          <p className="pointer-events-none absolute inset-0 flex items-center justify-center text-caption text-(--color-muted)">{emptyText}</p>
         )}
       </div>
       <figcaption className="sr-only">{hasData ? readout(labels.length - 1) : emptyText}</figcaption>

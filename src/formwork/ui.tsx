@@ -52,7 +52,7 @@ export function Sparkline({ values, label, tone = 'neutral', width = 72, height 
   const stroke = tone === 'neutral' ? 'var(--color-fg)' : `var(--color-${tone})`
   return (
     <span role="img" aria-label={label} className="inline-block shrink-0" style={{ width, height }}>
-      <LineChart width={width} height={height} data={values.map((v) => ({ v }))} margin={{ top: 3, right: 3, bottom: 3, left: 3 }}>
+      <LineChart accessibilityLayer={false} width={width} height={height} data={values.map((v) => ({ v }))} margin={{ top: 3, right: 3, bottom: 3, left: 3 }}>
         <YAxis hide domain={['dataMin', 'dataMax']} />
         <Line dataKey="v" type="linear" stroke={stroke} strokeOpacity={0.75} strokeWidth={1.5} dot={false} isAnimationActive={false} />
       </LineChart>
@@ -100,7 +100,7 @@ export function StatStrip({ items, label }: { items: readonly Stat[]; label: str
               <div className="truncate text-caption text-(--color-muted)">{s.label}</div>
               <div className="text-value font-figure text-(--color-fg) tabular-nums">{s.value}</div>
               {s.delta && <Delta tone={s.tone}>{s.delta}</Delta>}
-              {s.note && <div className="truncate text-caption text-(--color-subtle)">{s.note}</div>}
+              {s.note && <div className="truncate text-caption text-(--color-muted)">{s.note}</div>}
             </div>
             {s.spark && <span className="self-end max-sm:hidden"><Sparkline values={s.spark} label={`Tren ${s.label}`} /></span>}
           </div>
