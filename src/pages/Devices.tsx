@@ -29,6 +29,7 @@ import { nearlyFull, portUsage, type PortUse } from '../ports'
 import { devicePath, onLinkClick, useQueryState } from '../router'
 import Shell from '../shell/Shell'
 import { cx } from '../ui'
+import { num, pct } from '../format'
 
 const TYPE_LABEL: Record<string, string> = {
   router: 'Router',
@@ -297,7 +298,7 @@ export default function Devices() {
       header: 'Packet loss',
       numeric: true,
       sortable: true,
-      cell: (d) => (d.lossPct === null ? <span className="text-(--color-subtle)">-</span> : `${d.lossPct.toFixed(2)}%`),
+      cell: (d) => (d.lossPct === null ? <span className="text-(--color-subtle)">-</span> : `${pct(d.lossPct, 2)}`),
     },
     {
       key: 'score',
@@ -307,7 +308,7 @@ export default function Devices() {
       cell: (d) =>
         d.score !== null ? (
           <span className={d.score >= 0.9 ? 'text-(--color-error)' : d.score >= 0.8 ? 'text-(--color-warning)' : 'text-(--color-muted)'}>
-            {d.score.toFixed(2)}
+            {num(d.score, 2)}
           </span>
         ) : (
           <span className="text-(--color-subtle)">-</span>
@@ -556,7 +557,7 @@ export default function Devices() {
                       ) : null}
                       {d.score !== null ? (
                         <span className={d.score >= 0.9 ? 'text-(--color-error)' : d.score >= 0.8 ? 'text-(--color-warning)' : 'text-(--color-muted)'}>
-                          AI {d.score.toFixed(2)}
+                          AI {num(d.score, 2)}
                         </span>
                       ) : null}
                     </div>

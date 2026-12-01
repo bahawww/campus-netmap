@@ -4,13 +4,14 @@ import { authed, useReplay, type LiveState } from '../live'
 import { Segmented } from '../formwork/ui'
 import { Button, IconButton } from './ui/Button'
 import { cx, floating } from '../ui'
+import { dateTime } from '../format'
 
 // Putar ulang status peta dari /api/status/at (status_events di server). Status historis ditaruh di useReplay (src/live.ts)
 // sehingga warna peta mengikuti waktu yang dipilih; status live tidak menimpa selama mode ini aktif.
 type Range = { oldest: number | null; now: number; marks: { t: number; status: 'up' | 'down' }[] }
 type Speed = '1' | '10' | '60'
 const DEBOUNCE_MS = 250, STEP_MS = 1000
-const fmt = (t: number) => new Date(t).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'medium' })
+const fmt = (t: number) => dateTime(t, { dateStyle: 'medium', timeStyle: 'medium' })
 
 export default function ReplayBar() {
   const [range, setRange] = useState<Range | null>(null)
