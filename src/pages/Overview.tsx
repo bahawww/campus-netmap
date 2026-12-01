@@ -117,7 +117,7 @@ function TelemetryRibbon() {
     return (
       <section aria-label="Memuat ringkasan jaringan" role="status" className={HERO_GRID}>
         {[0, 1, 2, 3].map((i) => (
-          <div key={i} className={cx('flex min-w-0 flex-col gap-2 rounded-frame bg-(--color-surface)', i === 0 ? 'p-6 sm:col-span-3 xl:col-span-1' : 'p-5')}>
+          <div key={i} className={cx('flex min-w-0 flex-col gap-2 rounded-card bg-(--color-surface)', i === 0 ? 'p-6 sm:col-span-3 xl:col-span-1' : 'p-5')}>
             <Skeleton className="h-3.5 w-24" />
             <Skeleton className={i === 0 ? 'h-11 w-32' : 'h-8 w-20'} />
             <Skeleton className="h-3.5 w-32" />
@@ -353,7 +353,7 @@ function TriagePanel({ className }: { className?: string }) {
                 <a
                   href={devicePath(alarm.device)}
                   onClick={(e) => onLinkClick(e)}
-                  className="flex items-start justify-between gap-3 rounded-chip px-1 py-0.5 transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface-2) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
+                  className="flex items-start justify-between gap-3 rounded-ctl px-1 py-0.5 transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface-2) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
                 >
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span className="truncate text-body font-title text-(--color-fg)">{alarm.name}</span>
@@ -372,7 +372,7 @@ function TriagePanel({ className }: { className?: string }) {
                   <a
                     href={devicePath(a.device)}
                     onClick={(e) => onLinkClick(e)}
-                    className="flex items-start justify-between gap-3 rounded-chip px-1 py-0.5 transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface-2) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
+                    className="flex items-start justify-between gap-3 rounded-ctl px-1 py-0.5 transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface-2) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
                   >
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <span className="truncate text-body text-(--color-fg)">{a.title}</span>
@@ -521,7 +521,7 @@ function ThroughputCard({ className }: { className?: string }) {
         />
       ) : (
         <div role="status" aria-label="Memuat grafik throughput">
-          <Skeleton className="h-[220px] w-full rounded-chip" />
+          <Skeleton className="h-[220px] w-full rounded-ctl" />
           <span className="sr-only">Memuat grafik throughput…</span>
         </div>
       )}
@@ -634,7 +634,7 @@ function InfraPressureCard({ className }: { className?: string }) {
                     <a
                       href={devicePath(dev.id)}
                       onClick={(e) => onLinkClick(e)}
-                      className="flex items-center justify-between gap-3 rounded-chip py-0.5 transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface-2) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
+                      className="flex items-center justify-between gap-3 rounded-ctl py-0.5 transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface-2) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
                     >
                       <span className="min-w-0 flex-1 truncate text-body text-(--color-fg)">{dev.name}</span>
                       <span className={cx('shrink-0 text-caption tabular-nums', use.over ? 'text-(--color-error)' : 'text-(--color-muted)')}>

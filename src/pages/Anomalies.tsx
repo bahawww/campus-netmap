@@ -223,11 +223,11 @@ export default function Anomalies() {
             meta={
               <div className="flex items-center gap-3 text-caption text-(--color-muted)">
                 <span className="inline-flex items-center gap-2">
-                  <span aria-hidden="true" className="inline-block size-2 rounded-[2px] bg-(--color-chart-critical)" />
+                  <span aria-hidden="true" className="inline-block size-2 rounded-chip bg-(--color-chart-critical)" />
                   Kritis (0.90+)
                 </span>
                 <span className="inline-flex items-center gap-2">
-                  <span aria-hidden="true" className="inline-block size-2 rounded-[2px] bg-(--color-chart-warning)" />
+                  <span aria-hidden="true" className="inline-block size-2 rounded-chip bg-(--color-chart-warning)" />
                   Peringatan
                 </span>
               </div>
@@ -272,7 +272,7 @@ export default function Anomalies() {
                     <a
                       href={devicePath(a.device)}
                       onClick={(e) => onLinkClick(e)}
-                      className="flex items-start gap-3 rounded-chip py-3 transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface-2)/60"
+                      className="flex items-start gap-3 rounded-ctl py-3 transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface-2)/60"
                     >
                       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                         <span className="truncate text-body font-title text-(--color-fg)">{a.title}</span>
