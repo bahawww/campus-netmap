@@ -260,7 +260,7 @@ function AddUser({ onDone, onCancel }: { onDone: () => void; onCancel: () => voi
     <section
       aria-labelledby="tambah-pengguna-judul"
       onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onCancel() } }}
-      className="enter rounded-card border border-(--color-border) bg-(--color-surface) p-4 md:p-6"
+      className="enter rounded-card bg-(--color-surface) p-4 md:p-6"
     >
       <div className="mb-5 flex flex-col gap-1">
         <h2 id="tambah-pengguna-judul" className="text-body font-title text-(--color-fg)">Tambah pengguna</h2>

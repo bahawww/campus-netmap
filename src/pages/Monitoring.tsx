@@ -639,7 +639,7 @@ function Monitoring({ data }: { data: Data }) {
                     <button
                       type="button"
                       onClick={() => navigate(`/digital-twin?b=${encodeURIComponent(r.b.id)}`)}
-                      className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-ctl border border-(--color-border) bg-(--color-bg) px-3 py-2 text-left transition-colors duration-(--motion-dur-fast) hover:bg-(--color-surface-2) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
+                      className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-ctl bg-(--color-bg) px-3 py-2 text-left transition-colors duration-(--motion-dur-fast) hover:bg-(--color-surface-2) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
                     >
                       <div className="min-w-0 flex-1">
                         <div className="truncate font-title text-(--color-fg)">{r.b.name}</div>

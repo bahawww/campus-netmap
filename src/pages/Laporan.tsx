@@ -536,7 +536,7 @@ export default function Laporan() {
                     <li
                       key={b.id}
                       className={cx(
-                        'flex flex-col gap-2.5 rounded-card border border-(--color-border) p-3.5',
+                        'flex flex-col gap-2.5 rounded-card p-3.5',
                         low ? 'bg-(--color-surface-warning)' : 'bg-(--color-bg)',
                       )}
                     >
