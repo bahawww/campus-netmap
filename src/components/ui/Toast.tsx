@@ -79,7 +79,7 @@ function ToastCard({ item, onDismiss }: { item: ToastItem; onDismiss: (id: numbe
       className="pointer-events-auto flex items-center gap-2 rounded-full bg-(--color-ink) py-1.5 pr-1.5 pl-3.5 text-caption font-title text-(--color-on-ink) shadow-float"
     >
       {/* Ikon ikut warna teks: warna status terang tidak cukup kontras di atas tinta; bentuk ikon + role membawa nadanya. */}
-      <Icon className="size-3.5 shrink-0" aria-hidden="true" />
+      <Icon className="size-4 shrink-0" aria-hidden="true" />
       <span className="min-w-0 flex-1 py-0.5">{item.message}</span>
       {item.action && (
         <button
@@ -91,7 +91,7 @@ function ToastCard({ item, onDismiss }: { item: ToastItem; onDismiss: (id: numbe
         </button>
       )}
       <button type="button" aria-label="Tutup notifikasi" className={cx(ON_INK_BTN, 'size-6')} onClick={() => onDismiss(item.id)}>
-        <X className="size-3.5" aria-hidden="true" />
+        <X className="size-4 shrink-0" aria-hidden="true" />
       </button>
     </div>
   )

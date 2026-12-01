@@ -38,7 +38,7 @@ export default function PlanPanel({ building, level }: { building: Building; lev
       variant="secondary"
       size="md"
       loading={busy}
-      icon={withIcon ? <Upload aria-hidden="true" className="size-3.5" /> : undefined}
+      icon={withIcon ? <Upload aria-hidden="true" className="size-4 shrink-0" /> : undefined}
       onClick={() => input.current?.click()}
     >
       {busy ? 'Mengunggah…' : text}
@@ -62,7 +62,7 @@ export default function PlanPanel({ building, level }: { building: Building; lev
             variant={adjust ? 'primary' : 'secondary'}
             size="md"
             disabled={plan.hidden}
-            icon={adjust ? <Check aria-hidden="true" className="size-3.5" /> : <Move aria-hidden="true" className="size-3.5" />}
+            icon={adjust ? <Check aria-hidden="true" className="size-4 shrink-0" /> : <Move aria-hidden="true" className="size-4" />}
             onClick={() => setAdjust(!adjust)}
           >
             {adjust ? 'Selesai geser' : 'Geser denah'}

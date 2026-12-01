@@ -26,7 +26,7 @@ export function ConnectionStatus() {
               : 'border-(--color-warning)/40 bg-(--color-surface-warning) text-(--color-warning)',
           )}
         >
-          {sync === 'connecting' ? <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <WifiOff className="size-3.5" aria-hidden="true" />}
+          {sync === 'connecting' ? <Loader2 className="size-4 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <WifiOff className="size-4" aria-hidden="true" />}
           {msg}
         </span>
       )}

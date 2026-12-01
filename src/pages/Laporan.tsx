@@ -93,7 +93,7 @@ function Cells({ r, target }: { r: Row; target: number }) {
           <span>{pct(r.uptime, 3)}</span>
           {low && (
             <>
-              <AlertTriangle aria-hidden="true" className="size-3.5 shrink-0 text-(--color-warning)" />
+              <AlertTriangle aria-hidden="true" className="size-4 shrink-0 text-(--color-warning)" />
               <span className="sr-only"> (di bawah target)</span>
             </>
           )}
@@ -104,7 +104,7 @@ function Cells({ r, target }: { r: Row; target: number }) {
       <TableTd numeric>{dur(r.longestDown)}</TableTd>
       <TableTd numeric muted={!lowCoverage} className={cx(lowCoverage && 'text-(--color-warning)')}>
         <span className="inline-flex items-center justify-end gap-1" title={lowCoverage ? 'Cakupan sampel di bawah 80%; angka uptime mungkin kurang mewakili' : undefined}>
-          {lowCoverage && <AlertTriangle aria-hidden="true" className="size-3.5 shrink-0" />}
+          {lowCoverage && <AlertTriangle aria-hidden="true" className="size-4 shrink-0" />}
           <span>{pct(r.coverage, 1)}</span>
           {lowCoverage && <span className="sr-only"> (cakupan sampel rendah)</span>}
         </span>
@@ -357,7 +357,7 @@ export default function Laporan() {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Button
-              icon={<Download aria-hidden="true" className="size-4" />}
+              icon={<Download aria-hidden="true" className="size-4 shrink-0" />}
               disabled={!rep || loading || (busy !== null && busy !== 'sla-csv')}
               loading={busy === 'sla-csv'}
               onClick={doSlaCsv}
@@ -365,7 +365,7 @@ export default function Laporan() {
               Ekspor CSV
             </Button>
             <Button
-              icon={<Printer aria-hidden="true" className="size-4" />}
+              icon={<Printer aria-hidden="true" className="size-4 shrink-0" />}
               disabled={!rep || loading || (busy !== null && busy !== 'print')}
               loading={busy === 'print'}
               onClick={doPrint}

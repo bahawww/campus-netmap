@@ -124,7 +124,7 @@ function Location({ id, d }: { id: string; d: Detail }) {
       footer={
         <a href={href} onClick={(e) => onLinkClick(e, { transition: true })} className={linkCls}>
           Buka di peta penuh
-          <ChevronRight aria-hidden="true" className="size-3.5" />
+          <ChevronRight aria-hidden="true" className="size-4 shrink-0" />
         </a>
       }
     >
@@ -541,7 +541,7 @@ export default function DeviceDetail({ id }: { id: string }) {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 flex-col gap-1.5">
             <div className="flex flex-wrap items-center gap-2.5">
-              <DeviceIcon type={d.device.type} className="size-4" />
+              <DeviceIcon type={d.device.type} className="size-4 shrink-0" />
               <h1 className="text-value font-figure text-(--color-fg)">{d.device.name}</h1>
               <StatusBadge status={statusTone} />
             </div>
@@ -555,7 +555,7 @@ export default function DeviceDetail({ id }: { id: string }) {
                     aria-label={`Salin IP ${d.device.ip}`}
                     className="h-5 px-1"
                     onClick={() => void copyIp()}
-                    icon={copied ? <Check aria-hidden="true" className="size-3 text-(--color-success)" /> : <Copy aria-hidden="true" className="size-3" />}
+                    icon={copied ? <Check aria-hidden="true" className="size-4 shrink-0 text-(--color-success)" /> : <Copy aria-hidden="true" className="size-4" />}
                   />
                 </span>
               ) : (

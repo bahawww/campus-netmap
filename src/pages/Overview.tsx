@@ -227,7 +227,7 @@ function IncidentBanner() {
         </div>
         <a href="/alarm" onClick={(e) => onLinkClick(e)} className={buttonCls({ variant: 'secondary', size: 'sm' })}>
           Buka alarm
-          <ChevronRight aria-hidden="true" className="size-3.5" />
+          <ChevronRight aria-hidden="true" className="size-4 shrink-0" />
         </a>
       </div>
     )
@@ -852,7 +852,7 @@ function AttentionDevices({ className }: { className?: string }) {
           {data && <span className="tabular-nums text-caption text-(--color-muted)">{rows.length} dari {totalDevices}</span>}
           <a href="/perangkat" onClick={(e) => onLinkClick(e)} className={buttonCls({ variant: 'secondary', size: 'sm' })}>
             Semua perangkat
-            <ChevronRight aria-hidden="true" className="size-3.5" />
+            <ChevronRight aria-hidden="true" className="size-4 shrink-0" />
           </a>
         </div>
       }
@@ -941,7 +941,7 @@ export default function Overview() {
       onClick={(e) => onLinkClick(e)}
       className={buttonCls({ variant: 'primary', size: 'md' })}
     >
-      <Download aria-hidden="true" className="size-4" />
+      <Download aria-hidden="true" className="size-4 shrink-0" />
       Ekspor laporan
     </a>
   )
@@ -954,7 +954,7 @@ export default function Overview() {
       aria-label="Ekspor laporan"
       title="Ekspor laporan"
     >
-      <Download aria-hidden="true" className="size-4" />
+      <Download aria-hidden="true" className="size-4 shrink-0" />
     </a>
   )
 

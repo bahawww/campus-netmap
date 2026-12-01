@@ -752,7 +752,7 @@ export default function MapView({
 
       {nearZoom && visibleDevices.features.filter((f) => maint.includes(f.properties.id)).map((f) => (
         <Marker key={`maint-${f.properties.id}`} longitude={f.geometry.coordinates[0]} latitude={f.geometry.coordinates[1]} anchor="bottom-left" offset={[4, -4]} style={{ pointerEvents: 'none' }}>
-          <span title={`${f.properties.name}: maintenance`} className="flex size-5 items-center justify-center rounded-full bg-(--color-ink) text-(--color-on-ink) shadow ring-2 ring-(--color-bg)"><Wrench aria-hidden="true" className="size-3" /><span className="sr-only">{f.properties.name} dalam maintenance</span></span>
+          <span title={`${f.properties.name}: maintenance`} className="flex size-5 items-center justify-center rounded-full bg-(--color-ink) text-(--color-on-ink) shadow ring-2 ring-(--color-bg)"><Wrench aria-hidden="true" className="size-4 shrink-0" /><span className="sr-only">{f.properties.name} dalam maintenance</span></span>
         </Marker>
       ))}
 
@@ -796,7 +796,7 @@ export default function MapView({
             )}
             {onDeviceDetail && (
               <a href={`/perangkat/${encodeURIComponent(selected.properties.id)}`} onClick={(e) => { if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); onDeviceDetail(selected.properties.id) }} className="mt-1.5 flex cursor-pointer items-center gap-1 text-micro font-title text-(--color-accent) hover:underline">
-                Buka detail perangkat <ChevronRight aria-hidden className="size-3" />
+                Buka detail perangkat <ChevronRight aria-hidden className="size-4 shrink-0" />
               </a>
             )}
           </Popup>

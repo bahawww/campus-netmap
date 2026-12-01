@@ -22,7 +22,7 @@ export default function Leaderboard() {
   return (
     <details className={section}>
       <summary className={summary}>
-        <Trophy aria-hidden="true" className="size-3.5 shrink-0 text-(--color-muted)" />
+        <Trophy aria-hidden="true" className="size-4 shrink-0 text-(--color-muted)" />
         <span>Leaderboard kontributor</span>
       </summary>
       {rows.length === 0 && <p className={cx(hint, 'my-1.5')}>Belum ada perubahan tercatat.</p>}
