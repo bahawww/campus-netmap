@@ -226,7 +226,7 @@ function AlarmLedger({
                       )}
                     </div>
                   </TableTd>
-                  <TableTd muted className="align-top text-caption whitespace-nowrap font-mono tabular-nums">
+                  <TableTd muted className="align-top text-caption whitespace-nowrap tabular-nums">
                     <time dateTime={new Date(a.opened).toISOString()}>{FMT.format(a.opened)}</time>
                   </TableTd>
                   <TableTd numeric className="align-top whitespace-nowrap">
@@ -332,8 +332,8 @@ function AlarmLedger({
                   </div>
                 </div>
                 <div className="shrink-0 text-right">
-                  <div className="text-body font-title font-mono tabular-nums text-(--color-fg)">{dur((a.resolved_at ?? now) - a.opened)}</div>
-                  <time dateTime={new Date(a.opened).toISOString()} className="text-caption font-mono tabular-nums text-(--color-muted)">
+                  <div className="text-body font-title tabular-nums text-(--color-fg)">{dur((a.resolved_at ?? now) - a.opened)}</div>
+                  <time dateTime={new Date(a.opened).toISOString()} className="text-caption tabular-nums text-(--color-muted)">
                     {FMT.format(a.opened)}
                   </time>
                 </div>
@@ -672,13 +672,13 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
       key: 'start',
       header: 'Mulai',
       muted: true,
-      cell: (w) => <time dateTime={new Date(w.start).toISOString()} className="text-caption font-mono tabular-nums">{FMT.format(w.start)}</time>,
+      cell: (w) => <time dateTime={new Date(w.start).toISOString()} className="text-caption tabular-nums">{FMT.format(w.start)}</time>,
     },
     {
       key: 'end',
       header: 'Selesai',
       muted: true,
-      cell: (w) => <time dateTime={new Date(w.end).toISOString()} className="text-caption font-mono tabular-nums">{FMT.format(w.end)}</time>,
+      cell: (w) => <time dateTime={new Date(w.end).toISOString()} className="text-caption tabular-nums">{FMT.format(w.end)}</time>,
     },
     {
       key: 'status',
@@ -888,7 +888,7 @@ function AnomaliesTab() {
                   <Badge tone="neutral" size="sm">{a.durationMin} mnt</Badge>
                 </div>
               </div>
-              <span className={cx('text-body font-figure font-mono tabular-nums', a.severity === 'critical' ? 'text-(--color-error)' : 'text-(--color-warning)')}>
+              <span className={cx('text-body font-figure tabular-nums', a.severity === 'critical' ? 'text-(--color-error)' : 'text-(--color-warning)')}>
                 {a.score.toFixed(2)}
               </span>
             </div>
