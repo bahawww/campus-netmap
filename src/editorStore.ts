@@ -2,6 +2,8 @@ import { create } from 'zustand'
 import { useShallow } from 'zustand/react/shallow'
 import { angleDeg, bbox, center, flipPt, inBuilding, inRing, nearestOnRing, orientStair, pointInRing, polar, mPerDeg, open, pointBox, rectRing, resizeToM, rotatePt, sizeM, snapBox, snapTol, translate, type Box, type Guide, type Pt } from './geo'
 import { useDataStore, type NewDevice, type NewRoom } from './dataStore'
+import { undo, undoManager } from './collab'
+import { toast } from './components/ui/Toast'
 import { stairInfo } from './stairs'
 import { useMapStore } from './store'
 import type { DeviceType, LinkKind, StairShape } from './types'
@@ -548,7 +550,17 @@ export const useEditor = create<EditorState>((set, get) => {
       const sids = new Set(sel.flatMap((id) => { const p = rooms.find((f) => f.properties.id === id)?.properties; return p?.kind === 'stair' && !p.locked && p.stair ? [p.stair] : [] }))
       const whole = rooms.filter((f) => f.properties.kind === 'stair' && f.properties.stair && sids.has(f.properties.stair)).map((f) => f.properties.id)
       const extra = [...whole].filter((id) => !sel.includes(id) && !rooms.find((f) => f.properties.id === id)?.properties.locked)
+      undoManager.stopCapturing()
       useDataStore.getState().removeItems([...sel, ...extra])
+      undoManager.stopCapturing()
+      const top = undoManager.undoStack.at(-1)
+      // Hapus lewat editor = edit lokal di Yjs (LOCAL), jadi Ctrl+Z / undo aman; yang terkunci tidak ikut terhapus
+      const gone = [...sel, ...extra].filter((id) => !locked.includes(id))
+      if (gone.length) toast.info(`${gone.length} item dihapus`, { action: { label: 'Urungkan', onClick: () => {
+        // hanya urungkan kalau hapus ini masih di puncak stack; kalau sudah ada edit lain, jangan batalkan edit itu
+        if (top && undoManager.undoStack.at(-1) === top) undo()
+        else toast.info('Tidak bisa diurungkan: sudah ada perubahan setelahnya')
+      } } })
       const msg = [locked.length ? 'Ruangan terkunci tidak dihapus (tekan L untuk membuka kunci)' : '', extra.length ? `${extra.length} salinan tangga di lantai lain ikut terhapus (undo: Ctrl+Z)` : ''].filter(Boolean).join(' · ')
       set({ selectedIds: locked, notice: msg })
     },
