@@ -12,9 +12,9 @@ export interface SegmentedOption<T extends string> {
 }
 
 const ACTIVE_TONE: Record<SegmentedTone, string> = {
-  accent: 'border-(--color-border) bg-(--color-bg) text-(--color-accent)',
-  success: 'border-(--color-border) bg-(--color-bg) text-(--color-success)',
-  error: 'border-(--color-border) bg-(--color-bg) text-(--color-error)',
+  accent: 'bg-(--color-bg) text-(--color-accent)',
+  success: 'bg-(--color-bg) text-(--color-success)',
+  error: 'bg-(--color-bg) text-(--color-error)',
 }
 
 // Satu kontrol segmen dengan radiogroup + roving tabindex + panah/Home/End (PLAN.md §4).
@@ -79,12 +79,12 @@ export function Segmented<T extends string>({
             onClick={() => onChange(o.value)}
             onKeyDown={(e) => onKey(e, i)}
             className={cx(
-              'flex min-w-10 cursor-pointer items-center justify-center gap-1 rounded-full border px-2.5 text-caption font-title whitespace-nowrap transition-colors duration-(--motion-dur-fast) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11',
+              'flex min-w-10 cursor-pointer items-center justify-center gap-1 rounded-full px-2.5 text-caption font-title whitespace-nowrap transition-colors duration-(--motion-dur-fast) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11',
               block && 'flex-1',
               size === 'sm' ? 'h-6.5' : 'h-7',
               on
-                ? (o.tone ? ACTIVE_TONE[o.tone] : 'border-(--color-border) bg-(--color-bg) text-(--color-fg)')
-                : 'border-transparent text-(--color-muted) hover:text-(--color-fg)',
+                ? (o.tone ? ACTIVE_TONE[o.tone] : 'bg-(--color-bg) text-(--color-fg)')
+                : 'text-(--color-muted) hover:text-(--color-fg)',
             )}
           >
             {o.label}

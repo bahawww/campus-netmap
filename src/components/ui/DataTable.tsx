@@ -226,7 +226,7 @@ export function DataTable<T>({
       {mobileCard && (
         <ul aria-label={caption} className="hidden flex-col gap-2 max-md:flex">
           {rows.map((r) => (
-            <li key={rowKey(r)} className="rounded-card border border-(--color-border) bg-(--color-bg) p-3">
+            <li key={rowKey(r)} className="rounded-card bg-(--color-bg) p-3">
               {mobileCard(r)}
             </li>
           ))}

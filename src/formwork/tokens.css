@@ -91,7 +91,7 @@
   --fw-muted: #5E5E63;
   --fw-subtle: #636368;
   --fw-neutral: #86868B;
-  --fw-border: #D2D2D7;
+  --fw-border: #E5E5EA;
   --fw-border-strong: #86868B;
   --fw-accent: #0066CC;
   --fw-success: #0B7550;
@@ -279,7 +279,7 @@ dialog::backdrop {
   --fw-muted: #A1A1A6;
   --fw-subtle: #8E8E93;
   --fw-neutral: #6E6E73;
-  --fw-border: #2C2C2E;
+  --fw-border: #232326;
   --fw-border-strong: #6E6E73;
   --fw-accent: #2997FF;
   --fw-success: #34D399;

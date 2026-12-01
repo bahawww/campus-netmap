@@ -83,11 +83,11 @@ const DeviceNode = memo(({ id, data }: NodeProps<Node<DevData>>) => {
   const { p, down, none, where, apHidden, apDown, used, hl, selected, ring, roles } = data
   const state = hl ? 'hl' : f.nodes ? (f.nodes.has(id) ? 'focus' : 'dim') : 'normal'
   return (
-    <div className={cx('box-border cursor-pointer overflow-hidden rounded-ctl border border-(--color-border) bg-(--color-bg) px-2 py-1.5 text-micro leading-tight transition-[opacity,box-shadow] duration-150', state === 'dim' ? 'opacity-20' : '', selected ? 'shadow-[0_0_0_3px_var(--sig-select)]' : hl === 'impact' ? 'shadow-[0_0_0_3px_var(--sig-down)]' : hl ? 'shadow-[0_0_0_3px_var(--sig-select)]' : state === 'focus' ? 'shadow-[0_0_0_2px_var(--sig-select)]' : 'hover:border-(--color-border-strong)')} style={{ width: NODE_W, height: NODE_H }} title={`${p.name}\n${p.ip || 'tanpa IP'}\n${where}`}>
+    <div className={cx('box-border cursor-pointer overflow-hidden rounded-ctl border border-(--color-border) bg-(--color-bg) px-2 py-1.5 text-micro leading-tight transition-[opacity,box-shadow] duration-150', state === 'dim' ? 'opacity-20' : '', selected ? 'ring-3 ring-(--color-sig-select)' : hl === 'impact' ? 'ring-3 ring-(--color-sig-down)' : hl ? 'ring-3 ring-(--color-sig-select)' : state === 'focus' ? 'ring-2 ring-(--color-sig-select)' : 'hover:border-(--color-border-strong)')} style={{ width: NODE_W, height: NODE_H }} title={`${p.name}\n${p.ip || 'tanpa IP'}\n${where}`}>
       <Handle type="target" position={Position.Top} className="pointer-events-none opacity-0" />
       <Handle type="source" position={Position.Bottom} className="pointer-events-none opacity-0" />
       <div className="flex items-center gap-1.5">
-        <span className={cx('size-2 flex-none rounded-full', down ? 'bg-(--color-error-fill) shadow-[0_0_0_3px_var(--fw-surface-error)]' : none ? 'bg-(--color-neutral)' : 'bg-(--color-sig-normal)')} title={none ? 'Tidak dipantau' : undefined} />
+        <span className={cx('size-2 flex-none rounded-full', down ? 'bg-(--color-error-fill) ring-3 ring-(--color-surface-error)' : none ? 'bg-(--color-neutral)' : 'bg-(--color-sig-normal)')} title={none ? 'Tidak dipantau' : undefined} />
         <b className="min-w-0 flex-1 truncate text-body font-title text-(--color-fg)">{p.name}</b>
         {down && <span className="flex-none rounded-full bg-(--color-error-fill) px-1 py-px text-micro font-figure text-(--color-on-fill)">Mati</span>}
         {(ring || roles) && <span className="flex-none font-bold text-(--color-accent)" title={`Peran: ${roles || 'ring'}`}>{[ring ? '⟳' : '', ...roles.split(', ').filter((r) => r && r !== 'ring').map((r) => KIND_ICON[r as PatternKind] ?? '')].join('')}</span>}
