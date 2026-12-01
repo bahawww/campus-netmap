@@ -548,7 +548,7 @@ export default function Laporan() {
                         type="button"
                         aria-expanded={on}
                         onClick={() => toggle(b.id)}
-                        className="flex min-h-11 w-full cursor-pointer items-start justify-between gap-2 rounded-chip text-left focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
+                        className="flex min-h-11 w-full cursor-pointer items-start justify-between gap-2 rounded-ctl text-left focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
                       >
                         <span className="flex min-w-0 items-start gap-2">
                           <ChevronRight
