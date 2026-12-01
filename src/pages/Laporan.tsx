@@ -333,7 +333,7 @@ export default function Laporan() {
 
   return (
     <Shell crumbs={[{ label: 'NetTwin Kampus', href: '/' }, { label: 'Laporan' }]}>
-      <div className="mx-auto flex max-w-[1440px] flex-col gap-4">
+      <div className="mx-auto flex max-w-[1440px] flex-col gap-6">
         {/* Kop laporan khusus mode cetak */}
         <div className="hidden border-b border-(--color-border-strong) pb-3 print:block">
           <p className="text-xl font-title text-(--color-fg)">Laporan SLA dan uptime NetTwin Kampus</p>
@@ -492,11 +492,11 @@ export default function Laporan() {
                               type="button"
                               aria-expanded={on}
                               onClick={() => toggle(b.id)}
-                              className="inline-flex cursor-pointer items-center gap-1.5 rounded-chip text-(--color-fg) hover:underline focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
+                              className="inline-flex cursor-pointer items-center gap-2 rounded-chip text-(--color-fg) hover:underline focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
                             >
                               <ChevronRight
                                 aria-hidden="true"
-                                className={cx('size-4 transition-transform duration-(--motion-dur-fast) print:hidden', on && 'rotate-90')}
+                                className={cx('size-4 transition-transform duration-(--motion-dur-fast) ease-(--motion-ease-out) print:hidden', on && 'rotate-90')}
                               />
                               <span>{b.name}</span>
                               <span className="font-body text-caption text-(--color-muted)">
@@ -527,7 +527,7 @@ export default function Laporan() {
               </Table>
 
               {/* Daftar akordeon ponsel (< md) agar bebas gulir horizontal di 390px */}
-              <ul aria-label={`Daftar SLA ${days} hari terakhir`} className="flex flex-col gap-2.5 md:hidden print:hidden">
+              <ul aria-label={`Daftar SLA ${days} hari terakhir`} className="flex flex-col gap-3 md:hidden print:hidden">
                 {sortedRows.map((b) => {
                   const on = open.has(b.id)
                   const low = b.uptime !== null && b.uptime < rep.target
@@ -536,7 +536,7 @@ export default function Laporan() {
                     <li
                       key={b.id}
                       className={cx(
-                        'flex flex-col gap-2.5 rounded-card border border-(--color-border) p-3.5',
+                        'flex flex-col gap-3 rounded-card border border-(--color-border) p-4',
                         low ? 'bg-(--color-surface-warning)' : 'bg-(--color-bg)',
                       )}
                     >
@@ -549,7 +549,7 @@ export default function Laporan() {
                         <span className="flex min-w-0 items-start gap-2">
                           <ChevronRight
                             aria-hidden="true"
-                            className={cx('mt-0.5 size-4 shrink-0 text-(--color-muted) transition-transform duration-(--motion-dur-fast)', on && 'rotate-90')}
+                            className={cx('mt-0.5 size-4 shrink-0 text-(--color-muted) transition-transform duration-(--motion-dur-fast) ease-(--motion-ease-out)', on && 'rotate-90')}
                           />
                           <span className="flex min-w-0 flex-col">
                             <span className="truncate text-body font-title text-(--color-fg)">{b.name}</span>
@@ -564,7 +564,7 @@ export default function Laporan() {
                         </span>
                       </button>
 
-                      <dl className="grid grid-cols-2 gap-2 border-t border-(--color-border) pt-2.5 text-caption">
+                      <dl className="grid grid-cols-2 gap-2 border-t border-(--color-border) pt-3 text-caption">
                         <div className="flex justify-between gap-2">
                           <dt className="text-(--color-muted)">RTT</dt>
                           <dd className="font-mono tabular-nums text-(--color-fg)">{b.rtt === null ? '-' : `${b.rtt.toFixed(1)} ms`}</dd>
@@ -651,7 +651,7 @@ export default function Laporan() {
               const isBusy = busy === item.key
               return (
                 <li key={item.key} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-1 last:pb-1">
-                  <div className="flex min-w-0 flex-1 basis-56 items-start gap-2.5">
+                  <div className="flex min-w-0 flex-1 basis-56 items-start gap-3">
                     <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-(--color-muted)" />
                     <div className="flex min-w-0 flex-col gap-0.5">
                       <span className="text-body font-title text-(--color-fg)">{item.title}</span>

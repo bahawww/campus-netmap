@@ -79,7 +79,7 @@ export function Segmented<T extends string>({
             onClick={() => onChange(o.value)}
             onKeyDown={(e) => onKey(e, i)}
             className={cx(
-              'flex min-w-10 cursor-pointer items-center justify-center gap-1 rounded-full border px-2.5 text-caption font-title whitespace-nowrap transition-colors duration-(--motion-dur-fast) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11',
+              'flex min-w-10 cursor-pointer items-center justify-center gap-1 rounded-full border px-3 text-caption font-title whitespace-nowrap transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11',
               block && 'flex-1',
               size === 'sm' ? 'h-6.5' : 'h-7',
               on

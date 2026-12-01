@@ -50,7 +50,7 @@ export const toast = {
 }
 
 // Tombol di atas pil tinta: tombol ghost biasa memakai teks muted dan hover terang, keduanya tak terbaca di atas tinta.
-const ON_INK_BTN = 'inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full text-(--color-on-ink) hover:bg-(--color-on-ink)/15 focus-visible:outline-2 focus-visible:outline-(--color-on-ink) focus-visible:outline-offset-1 pointer-coarse:min-h-11 pointer-coarse:min-w-11'
+const ON_INK_BTN = 'inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full text-(--color-on-ink) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-on-ink)/15 focus-visible:outline-2 focus-visible:outline-(--color-on-ink) focus-visible:outline-offset-1 pointer-coarse:min-h-11 pointer-coarse:min-w-11'
 
 const ICONS = {
   success: CheckCircle2,
@@ -76,7 +76,7 @@ function ToastCard({ item, onDismiss }: { item: ToastItem; onDismiss: (id: numbe
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
-      className="pointer-events-auto flex items-center gap-2 rounded-full bg-(--color-ink) py-1.5 pr-1.5 pl-3.5 text-caption font-title text-(--color-on-ink) shadow-float"
+      className="enter pointer-events-auto flex items-center gap-2 rounded-full bg-(--color-ink) py-2 pr-2 pl-4 text-caption font-title text-(--color-on-ink) shadow-float"
     >
       {/* Ikon ikut warna teks: warna status terang tidak cukup kontras di atas tinta; bentuk ikon + role membawa nadanya. */}
       <Icon className="size-3.5 shrink-0" aria-hidden="true" />
@@ -84,7 +84,7 @@ function ToastCard({ item, onDismiss }: { item: ToastItem; onDismiss: (id: numbe
       {item.action && (
         <button
           type="button"
-          className={cx(ON_INK_BTN, 'h-6 px-2.5 underline-offset-2 hover:underline')}
+          className={cx(ON_INK_BTN, 'h-6 px-3 underline-offset-2 hover:underline')}
           onClick={() => { item.action?.onClick(); onDismiss(item.id) }}
         >
           {item.action.label}

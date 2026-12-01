@@ -337,7 +337,7 @@ export default function Devices() {
 
   return (
     <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Perangkat' }]}>
-      <div className="mx-auto flex max-w-[1440px] flex-col gap-4">
+      <div className="mx-auto flex max-w-[1440px] flex-col gap-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h1 className="text-title font-title text-(--color-fg)">Inventaris perangkat</h1>
           {data && (
@@ -420,7 +420,7 @@ export default function Devices() {
             ) : undefined
           }
         >
-          <div className="flex flex-col gap-2.5">
+          <div className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center gap-2">
               <div className="max-w-full scroll-fade-x">
                 <Segmented<StatusFilter>

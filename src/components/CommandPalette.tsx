@@ -326,9 +326,9 @@ function CommandPaletteBody({ onClose }: { onClose: () => void }) {
             <p className="px-3 py-8 text-center text-body text-(--color-muted)">Tidak ada hasil untuk &ldquo;{query}&rdquo;.</p>
           ) : (
             grouped.map((g, gi) => (
-              <div key={g.name} className={cx(gi > 0 && 'mt-1.5 border-t border-(--color-border) pt-1.5')}>
-                <div className="px-2.5 py-1 text-caption text-(--color-subtle)">{g.name}</div>
-                <div className="flex flex-col gap-0.5">
+              <div key={g.name} className={cx(gi > 0 && 'mt-2 border-t border-(--color-border) pt-2')}>
+                <div className="px-3 py-1 text-caption text-(--color-subtle)">{g.name}</div>
+                <div className="flex flex-col gap-1">
                   {g.entries.map(({ item, index }) => {
                     const active = index === safeIdx
                     return (
@@ -343,7 +343,7 @@ function CommandPaletteBody({ onClose }: { onClose: () => void }) {
                         onMouseEnter={() => setActiveIdx(index)}
                         onClick={(e) => item.run(e.shiftKey)}
                         className={cx(
-                          'flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-ctl px-2.5 py-2 text-left transition-colors duration-(--motion-dur-fast) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11',
+                          'flex min-h-10 w-full cursor-pointer items-center gap-3 rounded-ctl px-3 py-2 text-left transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11',
                           active ? 'bg-(--color-surface-accent) text-(--color-fg)' : 'text-(--color-fg) hover:bg-(--color-surface)',
                         )}
                       >

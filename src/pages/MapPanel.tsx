@@ -66,7 +66,7 @@ function FloorPick({ data }: { data: Data }) {
   const level = useMapStore((s) => s.level)
   const b = data.buildings.find((x) => x.id === buildingId)
   return (
-    <label className={cx(floatBox, 'flex h-8 items-center gap-1.5 pl-2.5')}>
+    <label className={cx(floatBox, 'flex h-8 items-center gap-2 pl-3')}>
       <Layers aria-hidden="true" className="size-3.5 shrink-0 text-(--color-muted)" />
       {b ? (
         <Select
@@ -186,7 +186,7 @@ export default function MapPanel({ className }: { className?: string }) {
                 </div>
                 <ul
                   aria-label="Legenda peta"
-                  className={cx(floatBox, 'absolute bottom-3 left-3 z-2 flex flex-col gap-1 p-2.5 text-caption text-(--color-fg) max-sm:hidden')}
+                  className={cx(floatBox, 'absolute bottom-3 left-3 z-2 flex flex-col gap-1 p-3 text-caption text-(--color-fg) max-sm:hidden')}
                 >
                   {LEGEND.map(([t, l]) => (
                     <li key={t} className="flex items-center gap-2">
