@@ -1,9 +1,16 @@
 import { CheckCircle2, CircleAlert, TriangleAlert } from '../../icons'
+import { applyIssueFix, type IssueFix } from '../../checks'
+import { useDataStore } from '../../dataStore'
 import { cx, h2, h3, hint } from '../../ui'
+import { Button } from '../ui/Button'
 import { type EditorCtx } from './ctx'
 
 export default function CheckTab({ ctx }: { ctx: EditorCtx }) {
   const { data, issues, goTo } = ctx
+  const onFix = (fix: IssueFix) => {
+    const st = useDataStore.getState()
+    applyIssueFix(fix, st.data ?? data, st.updateDevice)
+  }
   return (
     <>
       <h2 className={h2}>Periksa denah ({issues.length})</h2>
@@ -25,10 +32,10 @@ export default function CheckTab({ ctx }: { ctx: EditorCtx }) {
               {list.map((x) => {
                 const b = data.buildings.find((y) => y.id === x.bid)
                 return (
-                  <li key={x.key}>
+                  <li key={x.key} className="flex items-center gap-1.5 transition-colors duration-(--motion-dur-fast) hover:bg-(--color-surface)">
                     <button
                       type="button"
-                      className="flex w-full cursor-pointer gap-2 px-2.5 py-2 text-left transition-colors duration-(--motion-dur-fast) hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-(--color-accent)"
+                      className="flex min-w-0 flex-1 cursor-pointer gap-2 px-2.5 py-2 text-left focus-visible:outline-2 focus-visible:outline-(--color-accent)"
                       onClick={() => goTo(x.bid, x.level, x.ids)}
                     >
                       {x.sev === 'err'
@@ -39,6 +46,11 @@ export default function CheckTab({ ctx }: { ctx: EditorCtx }) {
                         <small className="mt-0.5 block text-micro text-(--color-muted)">{b?.name}, {b?.floors.find((f) => f.level === x.level)?.name ?? x.level}</small>
                       </span>
                     </button>
+                    {x.fix && (
+                      <Button size="sm" variant="secondary" className="mr-2 shrink-0" onClick={() => onFix(x.fix!)}>
+                        Perbaiki
+                      </Button>
+                    )}
                   </li>
                 )
               })}
