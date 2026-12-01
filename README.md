@@ -32,6 +32,21 @@ docker run -d -p 5173:5173 --env-file .env.local -v /path/data:/data campus-netm
 
 Data monitoring dari LibreNMS: isi `NETMAP_LIBRENMS_URL` dan `NETMAP_LIBRENMS_TOKEN` (token user read-only) di env server. Tanpa itu, status perangkat dari dalam LAN kampus: jalankan `scripts/probe.mjs` di mesin kampus (lihat komentar di file itu) dan isi `NETMAP_PROBE_TOKEN` di server.
 
+### Metrik SNMP (opsional)
+
+Secara bawaan `/api/twin` dan `/api/metrics` memakai sumber `dummy` (`METRICS_SOURCE=dummy`). Untuk mengaktifkan polling SNMP di latar belakang, setel `METRICS_SOURCE=snmp` dan kredensial lewat env server (jangan disimpan di kode atau dikirim ke frontend):
+
+- `METRICS_SOURCE` : `dummy` (bawaan) atau `snmp`
+- `SNMP_COMMUNITY` : community string untuk SNMP v2c (dipakai jika `SNMP_V3_USER` kosong)
+- `SNMP_V3_USER` : username SNMP v3 (memprioritaskan v3 di atas v2c)
+- `SNMP_V3_AUTH` : password autentikasi SNMP v3 (opsional; tanpa ini memakai `noAuthNoPriv`)
+- `SNMP_V3_PRIV` : password enkripsi SNMP v3 (opsional; bersama `SNMP_V3_AUTH` memakai `authPriv`)
+- `SNMP_V3_AUTH_PROTO` : protokol auth v3 (`sha` bawaan, `md5`, `sha256`, `sha512`)
+- `SNMP_V3_PRIV_PROTO` : protokol priv v3 (`aes` bawaan, `des`, `aes256b`, `aes256r`)
+- `SNMP_POLL_SEC` : interval polling latar belakang dalam detik (bawaan `30`, min `5`)
+- `SNMP_TIMEOUT_MS` : timeout per permintaan SNMP dalam ms (bawaan `3000`, min `500`)
+- `SNMP_PORT` : port UDP SNMP (bawaan `161`)
+
 ## Struktur data
 
 - `public/data/building.json` : info gedung, titik tengah, daftar lantai `{ level, name }`

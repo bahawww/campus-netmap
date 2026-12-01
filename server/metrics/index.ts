@@ -11,18 +11,18 @@ import type { LiveStatus, MetricsInput, MetricsProvider, Topo } from './provider
 // Gerbang login (server/auth.ts) sudah melindungi semua /api sebelum plugin ini.
 // Hanya import type dari src/: image produksi tidak menyalin src/ (Node membuang import type saat jalan)
 const RANGES: readonly Range[] = ['1h', '24h', '7d']
-const PROVIDERS: Record<string, MetricsProvider | null> = { dummy: dummyProvider, snmp: snmpProvider }
+export const PROVIDERS: Record<string, MetricsProvider | null> = { dummy: dummyProvider, snmp: snmpProvider }
 
 type Feature = { properties: { id: string; name?: string; type?: string; ip?: string; building?: string; level?: number; room?: string; sim?: boolean; status?: 'up' | 'down' } }
 type Bld = { id: string; name?: string; floors?: { level: number; name: string }[] }
-type Lnk = { id: string; a: string; b: string; kind?: string }
+type Lnk = { id: string; a: string; b: string; kind?: string; portA?: string; portB?: string }
 
 export function readTopo(): Topo {
   const d = capture()
   return {
     buildings: (d.buildings as Bld[]).map((b) => ({ id: b.id, name: b.name ?? b.id, floors: b.floors ?? [] })),
     devices: (d.devices as Feature[]).map(({ properties: p }) => ({ id: p.id, name: p.name ?? p.id, type: p.type ?? 'switch', ip: p.ip ?? '', building: p.building ?? '', level: p.level ?? 0, room: p.room ?? '', sim: p.sim, status: p.status })),
-    links: (d.links as Lnk[]).map((l) => ({ id: l.id, a: l.a, b: l.b, kind: l.kind })),
+    links: (d.links as Lnk[]).map((l) => ({ id: l.id, a: l.a, b: l.b, kind: l.kind, portA: l.portA, portB: l.portB })),
   }
 }
 
@@ -48,6 +48,8 @@ export function metrics(source = process.env.METRICS_SOURCE || 'dummy'): ServerP
     install(host) {
       const provider = PROVIDERS[source]
       if (!provider) host.config.logger.warn(`netmap: METRICS_SOURCE=${source} belum tersedia, /api/metrics membalas 503`)
+      const stop = provider?.start?.({ getTopo: readTopo, logger: host.config.logger })
+      if (stop) host.httpServer?.on('close', stop)
       // Jalur utama /api/twin: ad-blocker (EasyPrivacy) memblokir URL berisi /metrics sebagai pelacak, fetch gagal di browser.
       // /api/metrics tetap dilayani sebagai alias.
       const handler: Handler = (req, res, next) => {
