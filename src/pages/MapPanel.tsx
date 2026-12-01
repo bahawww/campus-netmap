@@ -5,7 +5,7 @@ import { MapProvider, useMap } from 'react-map-gl/maplibre'
 import { Compass, Layers, Map as MapIcon, Minus, Plus } from '../icons'
 import MapView from '../components/MapView'
 import DeviceIcon from '../components/DeviceIcon'
-import { Badge, IconButton, Segmented, Select, Skeleton, iconButtonCls } from '../components/ui'
+import { Badge, ErrorState, IconButton, Segmented, Select, Skeleton, iconButtonCls } from '../components/ui'
 import { useDataStore, type Data } from '../dataStore'
 import { useEditor, view } from '../editorStore'
 import { Card } from '../formwork/ui'
@@ -108,6 +108,8 @@ const MODE_OPTS = [
 
 export default function MapPanel({ className }: { className?: string }) {
   const data = useDataStore((s) => s.data)
+  const dataError = useDataStore((s) => s.error)
+  const loadData = useDataStore((s) => s.load)
   const [mode, setMode] = useState<'fisik' | 'logis'>('fisik')
   const dummy = useMetrics((s) => s.summary?.source === 'dummy')
   useEffect(() => { useEditor.getState().setEditing(false) }, []) // preview tidak pernah dalam mode edit
@@ -158,7 +160,11 @@ export default function MapPanel({ className }: { className?: string }) {
         className="relative min-h-[480px] flex-1 overflow-hidden rounded-chip border border-(--color-border) bg-(--color-surface) max-sm:min-h-[340px]"
         style={{ viewTransitionName: 'netmap-map' }}
       >
-        {!data ? (
+        {!data && dataError ? (
+          <div className="flex h-full min-h-[480px] items-center justify-center p-4 max-sm:min-h-[340px]">
+            <ErrorState className="w-full max-w-md" title="Gagal memuat peta jaringan" description={dataError} onRetry={() => void loadData()} />
+          </div>
+        ) : !data ? (
           <div role="status" aria-label="Memuat peta jaringan" className="h-full min-h-[480px] max-sm:min-h-[340px]">
             <Skeleton className="h-full w-full rounded-chip" />
             <span className="sr-only">Memuat peta jaringan…</span>
