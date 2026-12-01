@@ -1,0 +1,158 @@
+{
+  "base": "http://127.0.0.1:5180",
+  "at": "2026-12-01T13:41:03.498Z",
+  "routes": {
+    "ringkasan": {
+      "route": "/",
+      "axe": {
+        "light.1440": [
+          {
+            "id": "aria-hidden-focus",
+            "impact": "serious",
+            "nodes": 2,
+            "sample": ".p-4.rounded-frame.enter:nth-child(3) > div[aria-hidden=\"true\"]"
+          }
+        ],
+        "light.375": [
+          {
+            "id": "aria-hidden-focus",
+            "impact": "serious",
+            "nodes": 2,
+            "sample": ".p-4.rounded-frame.enter:nth-child(3) > div[aria-hidden=\"true\"]"
+          }
+        ],
+        "dark.1440": [
+          {
+            "id": "aria-hidden-focus",
+            "impact": "serious",
+            "nodes": 2,
+            "sample": ".p-4.rounded-frame.enter:nth-child(3) > div[aria-hidden=\"true\"]"
+          }
+        ],
+        "dark.375": [
+          {
+            "id": "aria-hidden-focus",
+            "impact": "serious",
+            "nodes": 2,
+            "sample": ".p-4.rounded-frame.enter:nth-child(3) > div[aria-hidden=\"true\"]"
+          }
+        ]
+      },
+      "errors": []
+    },
+    "perangkat": {
+      "route": "/perangkat",
+      "axe": {
+        "light.1440": [],
+        "light.375": [],
+        "dark.1440": [],
+        "dark.375": []
+      },
+      "errors": []
+    },
+    "perangkat-detail": {
+      "route": "/perangkat/AP-1",
+      "axe": {
+        "light.1440": [],
+        "light.375": [],
+        "dark.1440": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "nodes": 3,
+            "sample": "b"
+          }
+        ],
+        "dark.375": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "nodes": 3,
+            "sample": "b"
+          }
+        ]
+      },
+      "errors": []
+    },
+    "alarm": {
+      "route": "/alarm",
+      "axe": {
+        "light.1440": [],
+        "light.375": [],
+        "dark.1440": [],
+        "dark.375": []
+      },
+      "errors": []
+    },
+    "anomali": {
+      "route": "/anomali",
+      "axe": {
+        "light.1440": [],
+        "light.375": [],
+        "dark.1440": [],
+        "dark.375": []
+      },
+      "errors": []
+    },
+    "pemantauan": {
+      "route": "/pemantauan",
+      "axe": {
+        "light.1440": [],
+        "light.375": [],
+        "dark.1440": [],
+        "dark.375": []
+      },
+      "errors": []
+    },
+    "laporan": {
+      "route": "/laporan",
+      "axe": {
+        "light.1440": [],
+        "light.375": [],
+        "dark.1440": [],
+        "dark.375": []
+      },
+      "errors": []
+    },
+    "akses": {
+      "route": "/akses",
+      "axe": {
+        "light.1440": [],
+        "light.375": [],
+        "dark.1440": [],
+        "dark.375": []
+      },
+      "errors": []
+    },
+    "akun": {
+      "route": "/akun",
+      "axe": {
+        "light.1440": [],
+        "light.375": [],
+        "dark.1440": [],
+        "dark.375": []
+      },
+      "errors": []
+    },
+    "digital-twin": {
+      "route": "/digital-twin",
+      "axe": {
+        "light.1440": [],
+        "light.375": [],
+        "dark.1440": [],
+        "dark.375": []
+      },
+      "errors": []
+    },
+    "dinding": {
+      "route": "/dinding",
+      "axe": {
+        "light.1440": [],
+        "light.375": [],
+        "dark.1440": [],
+        "dark.375": []
+      },
+      "errors": []
+    }
+  }
+}
