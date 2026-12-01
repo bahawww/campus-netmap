@@ -28,6 +28,7 @@ import { floorLabel } from '../dataUtil'
 import { MAP, resolveStoredColor } from '../mapPalette'
 import { ensureMapImages } from '../deviceIcons'
 import DeviceIcon from './DeviceIcon'
+import { num, unit } from '../format'
 
 // Glyph SDF Plus Jakarta Sans Bold di-host sendiri (public/fonts/glyphs, dibuat dari font fontsource dengan build_pbf_glyphs).
 // Absolut karena MapLibre me-resolve URL glyph di worker.
@@ -212,12 +213,12 @@ export default function MapView({
         for (const [me, other] of [[a, b], [b, a]] as const) {
           if (!vis.has(me.properties.id)) continue
           const up = other.properties.level > me.properties.level
-          risers.push({ type: 'Feature', properties: { id: l.id, down, other: other.properties.id, otherLevel: other.properties.level, otherBuilding: other.properties.building, text: `${up ? '↑' : '↓'} ${other.properties.name} · ${floorName(other)} · ${m.meters.toFixed(1)} m` }, geometry: { type: 'Point', coordinates: me.geometry.coordinates } })
+          risers.push({ type: 'Feature', properties: { id: l.id, down, other: other.properties.id, otherLevel: other.properties.level, otherBuilding: other.properties.building, text: `${up ? '↑' : '↓'} ${other.properties.name} · ${floorName(other)} · ${unit(m.meters, 'm', 1)}` }, geometry: { type: 'Point', coordinates: me.geometry.coordinates } })
         }
         continue
       }
       const path = linkPath(l, a.geometry.coordinates as Pt, b.geometry.coordinates as Pt)
-      const text = `${l.label ? `${l.label} · ` : ''}${m.scope === 'backbone' ? 'Backbone · ' : ''}${m.meters.toFixed(1)} m`
+      const text = `${l.label ? `${l.label} · ` : ''}${m.scope === 'backbone' ? 'Backbone · ' : ''}${unit(m.meters, 'm', 1)}`
       lines.push({ type: 'Feature', properties: { id: l.id, kind: l.kind, text, bb: m.scope === 'backbone', down }, geometry: { type: 'LineString', coordinates: path } })
     }
     return { linksData: { type: 'FeatureCollection', features: lines } as GeoJSON.FeatureCollection, risersData: { type: 'FeatureCollection', features: risers } as GeoJSON.FeatureCollection }
@@ -276,7 +277,7 @@ export default function MapView({
     // label: kode + nama; dim: ukuran & luas (tampil saat mode edit dan zoom dekat)
     const withDir = (f: Rooms['features'][number]) => {
       const p = f.properties, r = open(f.geometry.coordinates[0]), z = boxSizeM(r)
-      const extra = { color: editing ? resolveStoredColor(p.color) : null, label: p.code ? `${p.code} · ${p.name}` : p.name, dim: p.kind === 'room' || p.kind === 'corridor' ? `${z.w.toFixed(1)} × ${z.h.toFixed(1)} m · ${areaM2(r).toFixed(0)} m²` : '' }
+      const extra = { color: editing ? resolveStoredColor(p.color) : null, label: p.code ? `${p.code} · ${p.name}` : p.name, dim: p.kind === 'room' || p.kind === 'corridor' ? `${num(z.w, 1)} × ${unit(z.h, 'm', 1)} · ${unit(areaM2(r), 'm', 0)}²` : '' }
       return { ...f, properties: { ...p, ...extra, ...(p.kind === 'stair' ? { dir: stairDir(info.get(p.id)) } : {}) } }
     }
     return { roomsData: { ...rooms, features: rooms.features.map(withDir) } as Rooms, stepsData: { type: 'FeatureCollection', features: steps } as GeoJSON.FeatureCollection }
@@ -509,16 +510,16 @@ export default function MapView({
     const dims = []
     if (drawing && draft.length) {
       const last = draft[draft.length - 1]
-      if (tool === 'ruler' && draft.length >= 2) dims.push(dim(draft[1], `${distM(draft[0], draft[1]).toFixed(2)} m`))
-      else if (cursor && (tool === 'rect' || tool === 'brect' || tool === 'stair' || tool === 'void')) dims.push(dim(cursor, `${distM(draft[0], [cursor[0], draft[0][1]]).toFixed(2)} × ${distM(draft[0], [draft[0][0], cursor[1]]).toFixed(2)} m`))
-      else if (cursor) dims.push(dim(cursor, `${distM(last, cursor).toFixed(2)} m  ∠${((angleDeg(last, cursor) + 360) % 360).toFixed(0)}°`))
+      if (tool === 'ruler' && draft.length >= 2) dims.push(dim(draft[1], `${unit(distM(draft[0], draft[1]), 'm', 2)}`))
+      else if (cursor && (tool === 'rect' || tool === 'brect' || tool === 'stair' || tool === 'void')) dims.push(dim(cursor, `${num(distM(draft[0], [cursor[0], draft[0][1]]), 2)} × ${unit(distM(draft[0], [draft[0][0], cursor[1]]), 'm', 2)}`))
+      else if (cursor) dims.push(dim(cursor, `${unit(distM(last, cursor), 'm', 2)}  ∠${num(((angleDeg(last, cursor) + 360) % 360), 0)}°`))
     }
     // Ukuran ruangan/gedung terpilih
     if (editing && tool === 'select') {
       const pts: Pt[] = bmode ? (building.outline as Pt[]) : selectedIds.length === 1 ? (rooms.features.find((f) => f.properties.id === selectedIds[0]) ? open(rooms.features.find((f) => f.properties.id === selectedIds[0])!.geometry.coordinates[0]) : []) : []
       if (pts.length) {
         const b = bbox(pts), sz = sizeM(pts)
-        dims.push(dim([(b.minX + b.maxX) / 2, b.maxY], `${sz.w.toFixed(2)} m`), dim([b.maxX, (b.minY + b.maxY) / 2], `${sz.h.toFixed(2)} m`))
+        dims.push(dim([(b.minX + b.maxX) / 2, b.maxY], `${unit(sz.w, 'm', 2)}`), dim([b.maxX, (b.minY + b.maxY) / 2], `${unit(sz.h, 'm', 2)}`))
       }
     }
     return {

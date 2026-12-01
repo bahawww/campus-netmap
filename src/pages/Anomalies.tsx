@@ -22,6 +22,7 @@ import {
   type DeviceStatusTone,
   type SortDir,
 } from '../components/ui'
+import { num, dateTime } from '../format'
 
 type SevFilter = 'semua' | 'critical' | 'warning'
 type StateFilter = 'semua' | 'aktif' | 'ditangani' | 'ditutup'
@@ -30,7 +31,7 @@ const SEV_FILTERS: readonly SevFilter[] = ['semua', 'critical', 'warning']
 const STATE_FILTERS: readonly StateFilter[] = ['semua', 'aktif', 'ditangani', 'ditutup']
 
 const when = (t: number) =>
-  new Intl.DateTimeFormat('id-ID', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).format(t)
+  dateTime(t, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })
 
 const dur = (m: number) => (m < 60 ? `${m} mnt` : `${Math.floor(m / 60)} j ${m % 60} mnt`)
 
@@ -126,7 +127,7 @@ export default function Anomalies() {
       sortable: true,
       cell: (x) => (
         <span className={cx('font-title', x.severity === 'critical' ? 'text-(--color-error)' : 'text-(--color-warning)')}>
-          {x.score.toFixed(2)}
+          {num(x.score, 2)}
         </span>
       ),
     },
@@ -286,7 +287,7 @@ export default function Anomalies() {
                             a.severity === 'critical' ? 'text-(--color-error)' : 'text-(--color-warning)',
                           )}
                         >
-                          {a.score.toFixed(2)}
+                          {num(a.score, 2)}
                         </span>
                         <Badge tone={a.severity === 'critical' ? 'error' : 'warning'} dot size="sm">
                           {a.severity === 'critical' ? 'Kritis' : 'Peringatan'}
@@ -391,7 +392,7 @@ export default function Anomalies() {
                             x.severity === 'critical' ? 'text-(--color-error)' : 'text-(--color-warning)',
                           )}
                         >
-                          {x.score.toFixed(2)}
+                          {num(x.score, 2)}
                         </span>
                       </div>
                       <div className="flex flex-wrap items-center justify-between gap-2">

@@ -45,6 +45,7 @@ import { RolePicker } from '../account/RolePicker'
 import { PERMS, ROLE, ROLES, usernameFrom, type Role } from '../account/roles'
 import { SettingRow } from '../account/SettingRow'
 import { enterCls, enterDelay } from '../formwork/styles'
+import { relTime, time, dateTime } from '../format'
 
 interface AuditUser {
   id: number
@@ -114,16 +115,13 @@ const ACTION_GROUPS = [
   { value: 'backup', label: 'Backup' },
 ] as const
 
-const FMT_TIME = new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false })
-const FMT_DATE_TIME = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })
 
 function fmtAuditTime(t: number, refDateStr: string) {
-  return new Date(t).toDateString() === refDateStr ? FMT_TIME.format(t) : FMT_DATE_TIME.format(t)
+  return new Date(t).toDateString() === refDateStr ? time(t) : dateTime(t)
 }
 
 function fmtRelative(t: number, now: number) {
-  const m = Math.max(1, Math.round((now - t) / 60_000))
-  return m < 60 ? `${m} mnt lalu` : m < 1440 ? `${Math.round(m / 60)} jam lalu` : `${Math.round(m / 1440)} hari lalu`
+  return relTime(t, now)
 }
 
 function actionMeta(action: string): { tone: Tone; icon: typeof LogIn; label: string; isFail: boolean } {

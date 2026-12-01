@@ -17,6 +17,7 @@ import { Segmented } from './ui/Segmented'
 import { floorName } from '../dataUtil'
 import { MAP } from '../mapPalette'
 import DeviceIcon from './DeviceIcon'
+import { unit } from '../format'
 
 const ln = 'h-[3px] w-4.5 rounded-full align-[3px]!'
 
@@ -265,7 +266,7 @@ function Canvas({ layout, devices, data, allLabels, showAp, query, ringHealth, h
       const down = effStatus(a.properties, live) === 'down' || effStatus(b.properties, live) === 'down'
       const lit = hl?.links.includes(l.id)
       const backbone = m.scope === 'backbone'
-      const text = `${ringEdge.has(l.id) ? 'Ring · ' : ''}${backbone ? 'Backbone · ' : m.scope === 'cross-floor' ? 'Antar lantai · ' : ''}${KIND_LABEL[l.kind]} · ${m.meters.toFixed(0)} m${l.portA || l.portB ? ` · ${l.portA ?? '?'} ↔ ${l.portB ?? '?'}` : ''}`
+      const text = `${ringEdge.has(l.id) ? 'Ring · ' : ''}${backbone ? 'Backbone · ' : m.scope === 'cross-floor' ? 'Antar lantai · ' : ''}${KIND_LABEL[l.kind]} · ${unit(m.meters, 'm', 0)}${l.portA || l.portB ? ` · ${l.portA ?? '?'} ↔ ${l.portB ?? '?'}` : ''}`
       const tip = `${a.properties.name} ↔ ${b.properties.name}\n${text}${l.label ? `\n${l.label}` : ''}${down ? '\nSalah satu ujung DOWN' : ''}`
       return [{
         id: l.id, source: l.a, target: l.b, type: 'wire', selectable: false, focusable: false, zIndex: lit ? 3 : 0,

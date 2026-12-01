@@ -19,6 +19,7 @@ import { Segmented } from '../components/ui/Segmented'
 import { Skeleton, TableSkeleton } from '../components/ui/Skeleton'
 import { toast } from '../components/ui/Toast'
 import { Card } from '../formwork/ui'
+import { pct, unit, dateTime } from '../format'
 
 // Salinan bentuk SlaRow di server/sla.ts (klien tidak meng-import dari server/)
 interface Row {
@@ -45,8 +46,9 @@ type ExportKey = 'sla-csv' | 'print' | 'xlsx' | 'pdf' | 'labels'
 type SortKey = 'name' | 'uptime' | 'rtt' | 'incidents' | 'longestDown' | 'coverage'
 
 const DAY_OPTS = ['7', '30'] as const
-const FMT = new Intl.DateTimeFormat('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
-const pct = (v: number | null, d = 2) => (v === null ? '-' : `${v.toFixed(d)}%`)
+const FMT_OPTS = { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' } as const
+const fmtDate = (t: number | Date) => dateTime(t, FMT_OPTS)
+const pctOf = (v: number | null, d = 2) => (v === null ? '-' : pct(v, d))
 const dur = (ms: number) => {
   if (!ms) return '-'
   const m = Math.round(ms / 60_000)
@@ -91,7 +93,7 @@ function Cells({ r, target }: { r: Row; target: number }) {
       <TableTd numeric className={cx(low && 'font-title text-(--color-warning)')}>
         <span className="inline-flex items-center justify-end gap-2">
           <UptimeBar uptime={r.uptime} target={target} />
-          <span>{pct(r.uptime, 3)}</span>
+          <span>{pctOf(r.uptime, 3)}</span>
           {low && (
             <>
               <AlertTriangle aria-hidden="true" className="size-4 shrink-0 text-(--color-warning)" />
@@ -100,13 +102,13 @@ function Cells({ r, target }: { r: Row; target: number }) {
           )}
         </span>
       </TableTd>
-      <TableTd numeric>{r.rtt === null ? '-' : `${r.rtt.toFixed(1)} ms`}</TableTd>
+      <TableTd numeric>{r.rtt === null ? '-' : `${unit(r.rtt, 'ms', 1)}`}</TableTd>
       <TableTd numeric>{r.incidents}</TableTd>
       <TableTd numeric>{dur(r.longestDown)}</TableTd>
       <TableTd numeric muted={!lowCoverage} className={cx(lowCoverage && 'text-(--color-warning)')}>
         <span className="inline-flex items-center justify-end gap-1" title={lowCoverage ? 'Cakupan sampel di bawah 80%; angka uptime mungkin kurang mewakili' : undefined}>
           {lowCoverage && <AlertTriangle aria-hidden="true" className="size-4 shrink-0" />}
-          <span>{pct(r.coverage, 1)}</span>
+          <span>{pctOf(r.coverage, 1)}</span>
           {lowCoverage && <span className="sr-only"> (cakupan sampel rendah)</span>}
         </span>
       </TableTd>
@@ -161,7 +163,7 @@ export default function Laporan() {
           setRep(r)
           setErr(false)
           setLoading(false)
-          setPrintedAt(FMT.format(r.to))
+          setPrintedAt(fmtDate(r.to))
         },
         () => {
           if (!live) return
@@ -240,7 +242,7 @@ export default function Laporan() {
   }
 
   const doPrint = () => {
-    setPrintedAt(FMT.format(new Date()))
+    setPrintedAt(fmtDate(new Date()))
     void runExport('print', 'Dialog cetak SLA dibuka', () => {
       window.print()
     })
@@ -340,7 +342,7 @@ export default function Laporan() {
           <p className="text-xl font-title text-(--color-fg)">Laporan SLA dan uptime NetTwin Kampus</p>
           <p className="mt-1 text-caption text-(--color-muted) tabular-nums">
             Periode {days} hari
-            {rep ? ` (${FMT.format(rep.from)} s.d. ${FMT.format(rep.to)})` : ''}
+            {rep ? ` (${fmtDate(rep.from)} s.d. ${fmtDate(rep.to)})` : ''}
             {rep ? `, target SLA ${rep.target}%` : ''}
             {printedAt ? `, dicetak ${printedAt}` : ''}
           </p>
@@ -393,7 +395,7 @@ export default function Laporan() {
             <div className="flex min-w-0 flex-col gap-1 bg-(--color-bg) p-4">
               <span className="truncate text-caption text-(--color-muted)">Uptime rata-rata</span>
               <span className={cx('text-value font-figure tabular-nums', summary.avgUptime !== null && summary.avgUptime < rep.target ? 'text-(--color-warning)' : 'text-(--color-fg)')}>
-                {pct(summary.avgUptime, 2)}
+                {pctOf(summary.avgUptime, 2)}
               </span>
               <span className="truncate text-caption text-(--color-subtle) tabular-nums">Target {rep.target}%</span>
             </div>
@@ -414,7 +416,7 @@ export default function Laporan() {
             <div className="flex min-w-0 flex-col gap-1 bg-(--color-bg) p-4">
               <span className="truncate text-caption text-(--color-muted)">Cakupan data</span>
               <span className={cx('text-value font-figure tabular-nums', summary.avgCoverage < 80 ? 'text-(--color-warning)' : 'text-(--color-fg)')}>
-                {pct(summary.avgCoverage, 1)}
+                {pctOf(summary.avgCoverage, 1)}
               </span>
               <span className="truncate text-caption text-(--color-subtle)">
                 {summary.avgCoverage < 80 ? 'Sampel pemantauan sebagian' : 'Rata-rata sampel tersedia'}
@@ -427,7 +429,7 @@ export default function Laporan() {
           title={`SLA dan uptime, ${days} hari terakhir`}
           subtitle={
             rep && !loading
-              ? `${FMT.format(rep.from)} s.d. ${FMT.format(rep.to)}. Uptime dihitung dari sampel pemantauan; jam tanpa sampel tidak dihitung sebagai down.`
+              ? `${fmtDate(rep.from)} s.d. ${fmtDate(rep.to)}. Uptime dihitung dari sampel pemantauan; jam tanpa sampel tidak dihitung sebagai down.`
               : 'Uptime dihitung dari sampel pemantauan; jam tanpa sampel tidak dihitung sebagai down.'
           }
           meta={
@@ -560,7 +562,7 @@ export default function Laporan() {
                         </span>
                         <span className="flex shrink-0 flex-col items-end gap-1">
                           <span className={cx('text-body font-figure tabular-nums', low ? 'text-(--color-warning)' : 'text-(--color-fg)')}>
-                            {pct(b.uptime, 3)}
+                            {pctOf(b.uptime, 3)}
                           </span>
                           {low && <StatusBadge status="warning" label="Di bawah target" compact />}
                         </span>
@@ -569,7 +571,7 @@ export default function Laporan() {
                       <dl className="grid grid-cols-2 gap-2 border-t border-(--color-border) pt-3 text-caption">
                         <div className="flex justify-between gap-2">
                           <dt className="text-(--color-muted)">RTT</dt>
-                          <dd className="tabular-nums text-(--color-fg)">{b.rtt === null ? '-' : `${b.rtt.toFixed(1)} ms`}</dd>
+                          <dd className="tabular-nums text-(--color-fg)">{b.rtt === null ? '-' : `${unit(b.rtt, 'ms', 1)}`}</dd>
                         </div>
                         <div className="flex justify-between gap-2">
                           <dt className="text-(--color-muted)">Insiden</dt>
@@ -582,7 +584,7 @@ export default function Laporan() {
                         <div className="flex justify-between gap-2">
                           <dt className="text-(--color-muted)">Cakupan</dt>
                           <dd className={cx('tabular-nums', lowCoverage ? 'text-(--color-warning)' : 'text-(--color-fg)')}>
-                            {pct(b.coverage, 1)}
+                            {pctOf(b.coverage, 1)}
                           </dd>
                         </div>
                       </dl>
@@ -602,7 +604,7 @@ export default function Laporan() {
                                 </a>
                                 <span className="flex shrink-0 items-center gap-2 text-caption tabular-nums">
                                   <span className={cx(dLow ? 'font-title text-(--color-warning)' : 'text-(--color-fg)')}>
-                                    {pct(d.uptime, 3)}
+                                    {pctOf(d.uptime, 3)}
                                   </span>
                                   {d.incidents > 0 && (
                                     <Badge tone={dLow ? 'warning' : 'neutral'} size="sm">

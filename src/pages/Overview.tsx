@@ -35,6 +35,7 @@ import Shell from '../shell/Shell'
 import { cx } from '../ui'
 import { PageHeader } from '../components/ui/PageHeader'
 import MapPanel from './MapPanel'
+import { num, relTime, time } from '../format'
 
 const RANGE_VALUES = ['1h', '24h', '7d'] as const
 const RANGE_OPTS: { value: Range; label: string }[] = [
@@ -57,11 +58,10 @@ const EV_TONE: Record<'error' | 'warning' | 'neutral' | 'success', Tone> = {
 }
 
 const sign = (v: number, unit = '') => `${v > 0 ? '+' : ''}${v}${unit}`
-const clock = (t: number) => new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false }).format(t)
+const clock = (t: number) => time(t)
 const fmtAgoAt = (t: number, now: number) => {
   if (!now) return clock(t)
-  const m = Math.max(0, Math.round((now - t) / 60_000))
-  return m < 1 ? 'baru saja' : m < 60 ? `${m} mnt lalu` : `${Math.round(m / 60)} jam lalu`
+  return relTime(t, now)
 }
 const ms = (v: number | null | undefined) => (v === null ? 'timeout' : v === undefined ? '-' : `${v} ms`)
 
@@ -179,7 +179,7 @@ function TelemetryRibbon() {
       />
       <KpiTile
         label="Throughput puncak"
-        value={s ? <>{s.peakGbps.toFixed(2)}<Unit>Gbps</Unit></> : '-'}
+        value={s ? <>{num(s.peakGbps, 2)}<Unit>Gbps</Unit></> : '-'}
         delta={s ? sign(s.peakDeltaPct, '%') : undefined}
         deltaTone="neutral"
         sub={s ? `pukul ${s.peakAt}, ${s.anomalies} anomali AI` : 'Memuat telemetri'}
@@ -379,7 +379,7 @@ function TriagePanel({ className }: { className?: string }) {
                       <span className="truncate text-caption text-(--color-muted)">{a.deviceName}, {fmtAgoAt(a.t, now)}</span>
                     </span>
                     <span className="flex shrink-0 flex-col items-end gap-0.5">
-                      <span className={cx('text-body font-title tabular-nums', TONE_TEXT[tone])}>{a.score.toFixed(2)}</span>
+                      <span className={cx('text-body font-title tabular-nums', TONE_TEXT[tone])}>{num(a.score, 2)}</span>
                       <span className="text-micro text-(--color-muted)">{a.severity === 'critical' ? 'Kritis' : 'Peringatan'}</span>
                     </span>
                   </a>
@@ -767,7 +767,7 @@ function AttentionDevices({ className }: { className?: string }) {
 
       const reasons: string[] = []
       if (st === 'down') reasons.push('Tidak merespons ping')
-      if (highScore) reasons.push(`Anomali AI ${score.toFixed(2)}`)
+      if (highScore) reasons.push(`Anomali AI ${num(score, 2)}`)
       if (u.over) reasons.push(`Port ${u.used}/${u.total}`)
 
       list.push({

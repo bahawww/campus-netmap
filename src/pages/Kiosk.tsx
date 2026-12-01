@@ -42,6 +42,7 @@ import {
   type KioskTone,
 } from '../kiosk'
 import { cx } from '../ui'
+import { dateTime } from '../format'
 
 const SLIDES = [
   { id: 'gedung', label: 'Status gedung' },
@@ -84,7 +85,7 @@ const CTRL_GHOST =
   'border-transparent bg-transparent text-(--color-muted) hover:bg-(--color-surface) hover:text-(--color-fg)'
 
 const jam = (t: number) =>
-  new Date(t).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })
+  dateTime(t, { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })
 
 function fmtDur(ms: number) {
   const s = Math.max(0, Math.round(ms / 1000))

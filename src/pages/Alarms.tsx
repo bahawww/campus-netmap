@@ -39,6 +39,7 @@ import {
   type DataColumn,
   type DeviceStatusTone,
 } from '../components/ui'
+import { num, dateTime } from '../format'
 
 type AlarmTab = 'aktif' | 'riwayat' | 'maintenance' | 'anomali'
 type TriageFilter = 'semua' | 'open' | 'ack' | 'suppressed'
@@ -47,7 +48,7 @@ const TABS: readonly AlarmTab[] = ['aktif', 'riwayat', 'maintenance', 'anomali']
 const TRIAGE_FILTERS: readonly TriageFilter[] = ['semua', 'open', 'ack', 'suppressed']
 const MAX_MAINT_MS = 7 * 24 * 3_600_000
 
-const FMT = new Intl.DateTimeFormat('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })
+const FMT = (t: number) => dateTime(t, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })
 const dur = (ms: number) => {
   const m = Math.max(0, Math.round(ms / 60_000))
   return m < 60 ? `${m} mnt` : m < 1440 ? `${Math.floor(m / 60)} j ${m % 60} mnt` : `${Math.floor(m / 1440)} hari ${Math.floor((m % 1440) / 60)} j`
@@ -228,7 +229,7 @@ function AlarmLedger({
                     </div>
                   </TableTd>
                   <TableTd muted className="align-top text-caption whitespace-nowrap tabular-nums">
-                    <time dateTime={new Date(a.opened).toISOString()}>{FMT.format(a.opened)}</time>
+                    <time dateTime={new Date(a.opened).toISOString()}>{FMT(a.opened)}</time>
                   </TableTd>
                   <TableTd numeric className="align-top whitespace-nowrap">
                     {dur((a.resolved_at ?? now) - a.opened)}
@@ -335,7 +336,7 @@ function AlarmLedger({
                 <div className="shrink-0 text-right">
                   <div className="text-body font-title tabular-nums text-(--color-fg)">{dur((a.resolved_at ?? now) - a.opened)}</div>
                   <time dateTime={new Date(a.opened).toISOString()} className="text-caption tabular-nums text-(--color-muted)">
-                    {FMT.format(a.opened)}
+                    {FMT(a.opened)}
                   </time>
                 </div>
               </div>
@@ -673,13 +674,13 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
       key: 'start',
       header: 'Mulai',
       muted: true,
-      cell: (w) => <time dateTime={new Date(w.start).toISOString()} className="text-caption tabular-nums">{FMT.format(w.start)}</time>,
+      cell: (w) => <time dateTime={new Date(w.start).toISOString()} className="text-caption tabular-nums">{FMT(w.start)}</time>,
     },
     {
       key: 'end',
       header: 'Selesai',
       muted: true,
-      cell: (w) => <time dateTime={new Date(w.end).toISOString()} className="text-caption tabular-nums">{FMT.format(w.end)}</time>,
+      cell: (w) => <time dateTime={new Date(w.end).toISOString()} className="text-caption tabular-nums">{FMT(w.end)}</time>,
     },
     {
       key: 'status',
@@ -753,8 +754,8 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
                   : <Badge tone="neutral" size="sm">Terjadwal</Badge>}
               </div>
               <div className="flex flex-wrap justify-between gap-2 text-caption tabular-nums text-(--color-muted)">
-                <span>Mulai: {FMT.format(w.start)}</span>
-                <span>Selesai: {FMT.format(w.end)}</span>
+                <span>Mulai: {FMT(w.start)}</span>
+                <span>Selesai: {FMT(w.end)}</span>
               </div>
               {edit && (
                 <div className="pt-1">
@@ -819,7 +820,7 @@ function AnomaliesTab() {
       numeric: true,
       cell: (a) => (
         <span className={a.severity === 'critical' ? 'text-(--color-error)' : 'text-(--color-warning)'}>
-          {a.score.toFixed(2)}
+          {num(a.score, 2)}
         </span>
       ),
     },
@@ -890,7 +891,7 @@ function AnomaliesTab() {
                 </div>
               </div>
               <span className={cx('text-body font-figure tabular-nums', a.severity === 'critical' ? 'text-(--color-error)' : 'text-(--color-warning)')}>
-                {a.score.toFixed(2)}
+                {num(a.score, 2)}
               </span>
             </div>
           )}
@@ -1039,7 +1040,7 @@ export default function Alarms() {
                 <Wrench aria-hidden="true" className="size-4 shrink-0 text-(--color-warning)" />
                 <span className="min-w-0">
                   <span className="font-title">Window maintenance aktif: </span>
-                  {activeMaintWindows.map((w) => `${w.title} (s.d. ${FMT.format(w.end)})`).join(', ')}
+                  {activeMaintWindows.map((w) => `${w.title} (s.d. ${FMT(w.end)})`).join(', ')}
                   {mutedCount > 0 ? `, ${mutedCount} alarm diredam` : ''}
                 </span>
               </div>

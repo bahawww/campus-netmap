@@ -35,6 +35,7 @@ import { navigate, onLinkClick } from '../router'
 import Shell from '../shell/Shell'
 import { useMapStore } from '../store'
 import { cx } from '../ui'
+import { num } from '../format'
 
 const HEALTH_TONE: Record<Health, DeviceStatusTone> = {
   online: 'up',
@@ -247,9 +248,9 @@ function Why({ d }: { d: Detail }) {
       meta={
         <span className="flex flex-col items-end">
           <span className={cx('text-value font-figure tabular-nums', tone === 'error' ? 'text-(--color-error)' : 'text-(--color-warning)')}>
-            {a.score.toFixed(2)}
+            {num(a.score, 2)}
           </span>
-          <span className="text-caption tabular-nums">skor anomali, ambang {a.threshold.toFixed(2)}</span>
+          <span className="text-caption tabular-nums">skor anomali, ambang {num(a.threshold, 2)}</span>
         </span>
       }
     >
@@ -268,7 +269,7 @@ function Why({ d }: { d: Detail }) {
         <div className="flex items-center justify-between gap-3 text-body">
           <span className="text-(--color-fg)">Kontribusi fitur ke skor</span>
           <span className="text-caption tabular-nums text-(--color-muted)">
-            Total {a.score.toFixed(2)}, skala 0 sampai {max <= 0.5 ? '0.5' : max.toFixed(2)}
+            Total {num(a.score, 2)}, skala 0 sampai {max <= 0.5 ? '0.5' : num(max, 2)}
           </span>
         </div>
         <ul className="flex flex-col gap-3">
@@ -279,7 +280,7 @@ function Why({ d }: { d: Detail }) {
                 <Meter value={(f.value / (max <= 0.5 ? 0.5 : max)) * 100} tone={i === 0 ? 'accent' : 'neutral'} label={`Kontribusi ${f.name}`} />
               </span>
               <span className={cx('text-right tabular-nums', i === 0 ? 'text-(--color-accent)' : 'text-(--color-fg)')}>
-                {f.value.toFixed(2)}
+                {num(f.value, 2)}
               </span>
             </li>
           ))}
