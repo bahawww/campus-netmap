@@ -33,6 +33,7 @@ import { capacity, portUsage } from '../ports'
 import { devicePath, onLinkClick, useQueryState } from '../router'
 import Shell from '../shell/Shell'
 import { cx } from '../ui'
+import { PageHeader } from '../components/ui/PageHeader'
 import MapPanel from './MapPanel'
 
 const RANGE_VALUES = ['1h', '24h', '7d'] as const
@@ -965,12 +966,14 @@ export default function Overview() {
       mobileActions={mobileExportLink}
     >
       <div className="mx-auto flex max-w-[1280px] flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="text-title font-title text-(--color-fg)">Ringkasan jaringan</h1>
-          <span className="hidden text-caption text-(--color-muted) sm:inline">
-            Status live dari pemantau ping dan alarm, kapasitas dari denah peta
-          </span>
-        </div>
+        <PageHeader
+          title="Ringkasan jaringan"
+          actions={
+            <span className="hidden text-caption text-(--color-muted) sm:inline">
+              Status live dari pemantau ping dan alarm, kapasitas dari denah peta
+            </span>
+          }
+        />
 
         <div className="lg:hidden">
           <RangeControl block />
