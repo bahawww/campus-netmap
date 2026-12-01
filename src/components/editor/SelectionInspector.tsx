@@ -164,7 +164,7 @@ export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
             const spec = stairSpec(rp, room.geometry.coordinates[0], it)
             const range = (a: number, b: number) => { if (a <= b) setStairRange(rp.stair!, a, b) }
             return (
-              <div className="mt-2 rounded-ctl border border-(--color-warning)/35 bg-(--color-surface-warning) px-3 py-2">
+              <div className="mt-2 rounded-card border border-(--color-warning)/35 bg-(--color-surface-warning) px-3 py-2">
                 {lv.length < 2
                   ? <p className={cx(err, 'flex items-center gap-1')}><AlertTriangle aria-hidden="true" className="size-4 shrink-0" /><span><strong>Hanya di satu lantai.</strong> Atur &ldquo;Sampai lantai&rdquo; di bawah.</span></p>
                   : <p className="mb-1 text-body font-title text-(--color-warning)">{fname(lo)} – {fname(hi)}{lv.length > 2 ? ` · ${lv.length} lantai` : ''}</p>}
