@@ -30,8 +30,9 @@
   --text-wall--line-height: 44px;
   --text-wall--letter-spacing: -0.025em;
 
-  /* Skala radius konsentris: chip (4) <= ctl (8) - p-0.5 (2); ctl (8) <= card (12) - p-1 (4); card (12) <= frame (16) - p-1 (4). */
+  /* Skala radius (aturan lengkap: docs/ui-radius.md). Konsentris: isi = wadah - jarak; inset (6) = ctl (8) - p-0.5 (2). */
   --radius-chip: 4px;
+  --radius-inset: 6px;
   --radius-ctl: 8px;
   --radius-card: 12px;
   --radius-frame: 16px;
