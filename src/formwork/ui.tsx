@@ -71,7 +71,7 @@ function Delta({ tone = 'neutral', children }: { tone?: DeltaTone; children: Rea
   )
 }
 
-// ---- KpiTile: label kecil + angka Geist Mono; hero = angka dinding (--text-wall), bawaan = --text-value
+// ---- KpiTile: label kecil + angka tabular; hero = angka dinding (--text-wall), bawaan = --text-value
 // spark = garis tren dekoratif di bawah angka (aria-hidden: angkanya sudah ada sebagai teks)
 export function KpiTile({ label, value, variant = 'default', delta, deltaTone, sub, spark, className, style }: {
   label: ReactNode; value: ReactNode; variant?: 'default' | 'hero'; delta?: ReactNode; deltaTone?: DeltaTone; sub?: ReactNode; spark?: ReactNode; className?: string; style?: CSSProperties
@@ -80,7 +80,7 @@ export function KpiTile({ label, value, variant = 'default', delta, deltaTone, s
   return (
     <div style={style} className={cx('flex min-w-0 flex-col gap-1 rounded-frame bg-(--color-surface)', hero ? 'p-5' : 'p-4', className)}>
       <div className="truncate text-caption text-(--color-muted)">{label}</div>
-      <div className={cx('font-mono font-figure text-(--color-fg) tabular-nums', hero ? 'text-wall' : 'text-value')}>{value}</div>
+      <div className={cx('font-figure text-(--color-fg) tabular-nums', hero ? 'text-wall' : 'text-value')}>{value}</div>
       {spark && <div aria-hidden="true">{spark}</div>}
       {delta && <Delta tone={deltaTone}>{delta}</Delta>}
       {sub && <div className="truncate text-caption text-(--color-subtle)">{sub}</div>}
@@ -98,7 +98,7 @@ export function StatStrip({ items, label }: { items: readonly Stat[]; label: str
           <div key={s.id} className={cx('flex min-w-0 items-start justify-between gap-3 border-(--color-border) p-4', i % 2 === 0 && 'border-r', i < 2 && 'max-lg:border-b', i === 1 && 'lg:border-r', i === 3 && 'lg:border-r-0')}>
             <div className="flex min-w-0 flex-col gap-1">
               <div className="truncate text-caption text-(--color-muted)">{s.label}</div>
-              <div className="font-mono text-value font-figure text-(--color-fg) tabular-nums">{s.value}</div>
+              <div className="text-value font-figure text-(--color-fg) tabular-nums">{s.value}</div>
               {s.delta && <Delta tone={s.tone}>{s.delta}</Delta>}
               {s.note && <div className="truncate text-caption text-(--color-subtle)">{s.note}</div>}
             </div>

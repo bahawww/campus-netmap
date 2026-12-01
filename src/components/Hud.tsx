@@ -60,8 +60,8 @@ export default function Hud() {
       <span className="text-(--color-on-ink)/75 tabular-nums">
         {ed.focus ? 'Fokus · ' : ''}{ed.snapOn ? 'Snap' : 'Snap mati'} · {ed.ortho ? 'Ortho' : 'Ortho mati'}{ed.grid ? ` · Grid ${ed.grid} m` : ''}{sync !== 'online' ? ' · Offline' : ''}
       </span>
-      {local ? <span className="font-mono text-(--color-on-ink) tabular-nums">x {local[0].toFixed(2)} m · y {local[1].toFixed(2)} m</span>
-        : p && <span className="font-mono text-(--color-on-ink)/75 tabular-nums">{p[1].toFixed(6)}, {p[0].toFixed(6)}</span>}
+      {local ? <span className="text-(--color-on-ink) tabular-nums">x {local[0].toFixed(2)} m · y {local[1].toFixed(2)} m</span>
+        : p && <span className="text-(--color-on-ink)/75 tabular-nums">{p[1].toFixed(6)}, {p[0].toFixed(6)}</span>}
     </div>
   )
 }

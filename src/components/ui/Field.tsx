@@ -50,7 +50,7 @@ export function Field({
 
   return (
     <div className={cx('flex min-w-0 flex-col gap-1', className)}>
-      <label htmlFor={controlId} className="text-caption font-title text-(--color-muted)">
+      <label htmlFor={controlId} className="text-caption text-(--color-muted)">
         {label}
         {required && <span aria-hidden="true" className="ml-0.5 text-(--color-error)">*</span>}
       </label>

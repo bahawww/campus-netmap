@@ -142,7 +142,7 @@ export function TableTd({
   const cls = cx(
     density === 'compact' ? 'py-2' : 'py-2.5',
     'pr-3 last:pr-0',
-    numeric && 'font-mono tabular-nums',
+    numeric && 'tabular-nums',
     resolvedAlign === 'right' ? 'text-right' : 'text-left',
     muted ? 'text-(--color-muted)' : 'text-(--color-fg)',
     mono && 'font-mono text-caption',

@@ -430,7 +430,7 @@ function TriagePanel({ className }: { className?: string }) {
           <ol className="flex flex-col gap-3 py-1">
             {events.slice(0, 7).map((e) => (
               <li key={e.id} className="flex items-start gap-2.5">
-                <time dateTime={new Date(e.t).toISOString()} className="w-10 shrink-0 pt-0.5 font-mono text-caption tabular-nums text-(--color-muted)">
+                <time dateTime={new Date(e.t).toISOString()} className="w-10 shrink-0 pt-0.5 text-caption tabular-nums text-(--color-muted)">
                   {clock(e.t)}
                 </time>
                 <span className="pt-1.5"><Dot tone={EV_TONE[e.tone]} /></span>

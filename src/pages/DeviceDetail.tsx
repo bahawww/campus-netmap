@@ -159,7 +159,7 @@ function PortSummary({ id, name }: { id: string; name: string }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b border-(--color-border) py-2 text-body last:border-b-0">
       <dt className="text-(--color-muted)">Port fisik di peta</dt>
-      <dd className={cx('font-mono tabular-nums', u?.over ? 'text-(--color-error)' : 'text-(--color-fg)')}>
+      <dd className={cx('tabular-nums', u?.over ? 'text-(--color-error)' : 'text-(--color-fg)')}>
         {u?.total
           ? `${u.used}/${u.total}, sisa ${u.free}${u.over ? ' (kabel melebihi port)' : ''}`
           : u?.used
@@ -246,10 +246,10 @@ function Why({ d }: { d: Detail }) {
       subtitle={a.detail}
       meta={
         <span className="flex flex-col items-end">
-          <span className={cx('text-value font-figure font-mono tabular-nums', tone === 'error' ? 'text-(--color-error)' : 'text-(--color-warning)')}>
+          <span className={cx('text-value font-figure tabular-nums', tone === 'error' ? 'text-(--color-error)' : 'text-(--color-warning)')}>
             {a.score.toFixed(2)}
           </span>
-          <span className="text-caption">skor anomali, ambang {a.threshold.toFixed(2)}</span>
+          <span className="text-caption tabular-nums">skor anomali, ambang {a.threshold.toFixed(2)}</span>
         </span>
       }
     >
@@ -278,7 +278,7 @@ function Why({ d }: { d: Detail }) {
               <span className="max-sm:order-3 max-sm:col-span-2">
                 <Meter value={(f.value / (max <= 0.5 ? 0.5 : max)) * 100} tone={i === 0 ? 'accent' : 'neutral'} label={`Kontribusi ${f.name}`} />
               </span>
-              <span className={cx('text-right font-mono tabular-nums', i === 0 ? 'text-(--color-accent)' : 'text-(--color-fg)')}>
+              <span className={cx('text-right tabular-nums', i === 0 ? 'text-(--color-accent)' : 'text-(--color-fg)')}>
                 {f.value.toFixed(2)}
               </span>
             </li>
@@ -383,7 +383,7 @@ function Recommendations({ d, className }: { d: Detail; className?: string }) {
             <li key={r.title} className="flex items-start gap-3">
               <span
                 aria-hidden="true"
-                className="flex size-6 shrink-0 items-center justify-center rounded-chip border border-(--color-border) text-caption font-mono tabular-nums text-(--color-fg)"
+                className="flex size-6 shrink-0 items-center justify-center rounded-chip border border-(--color-border) text-caption tabular-nums text-(--color-fg)"
               >
                 {i + 1}
               </span>
@@ -559,7 +559,7 @@ export default function DeviceDetail({ id }: { id: string }) {
                   />
                 </span>
               ) : (
-                <span className="font-mono">tanpa IP</span>
+                <span>tanpa IP</span>
               )}
               <span>{[d.info.role, `${d.device.buildingName} ${d.device.floorName}`, d.device.room].filter(Boolean).join(', ')}</span>
             </div>

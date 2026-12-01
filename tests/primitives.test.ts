@@ -161,9 +161,9 @@ describe('pagar kebersihan primitif (anti-slop & satu sumber token)', () => {
 describe('primitif showcase Opsi 0: KpiTile, Card, Toast, motion', () => {
   const html = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el)
 
-  it('KpiTile bawaan: angka Geist Mono tabular --text-value di permukaan abu tanpa garis', () => {
+  it('KpiTile bawaan: angka sans tabular --text-value di permukaan abu tanpa garis', () => {
     const out = html(createElement(KpiTile, { label: 'Alarm', value: '3' }))
-    expect(out).toContain('font-mono')
+    expect(out).not.toContain('font-mono')
     expect(out).toContain('tabular-nums')
     expect(out).toContain('text-value')
     expect(out).not.toContain('text-wall')
