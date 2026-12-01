@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useSyncExternalStore } from 'react'
 import * as Y from 'yjs'
 import { WebsocketProvider } from 'y-websocket'
 import { create } from 'zustand'
@@ -44,14 +44,56 @@ provider.on('sync', (synced: boolean) => useSync.setState({ synced }))
 const COLORS = MAP.light.peer
 export interface PeerView { c: Pt; z: number; b: number } // pusat, zoom, arah peta orang itu
 export interface Peer { id: number; user: { name: string; color: string }; cursor: Pt | null; sel: string[]; bid: string; level: number; view: PeerView | null }
+export type PeerInfo = Pick<Peer, 'id' | 'user'>
 // Mode menonton: kamera kita mengikuti orang yang sedang mengedit (id awareness-nya); null = tidak menonton
 export const useFollow = create<{ id: number | null }>(() => ({ id: null }))
 export const follow = (id: number | null) => useFollow.setState({ id })
 export const usePeers = create<{ peers: Peer[] }>(() => ({ peers: [] }))
 // Daftar orang online tanpa kursor/kamera: hanya berubah kalau ada yang datang, pergi, atau ganti nama/warna (untuk panel, bukan peta)
-export function usePeerList(): Pick<Peer, 'id' | 'user'>[] {
+export function usePeerList(): PeerInfo[] {
   const key = usePeers((s) => s.peers.map((p) => `${p.id}\t${p.user.name}\t${p.user.color}`).join('\n'))
   return useMemo(() => (key ? key.split('\n').map((l) => { const [id, name, color] = l.split('\t'); return { id: Number(id), user: { name, color } } }) : []), [key])
+}
+// Peta id entitas -> daftar rekan lain yang sedang memilihnya (fungsi murni dari awareness states)
+export function peerSelectionsFromStates(
+  states: ReadonlyMap<number, Record<string, unknown>>,
+  selfId: number,
+): Map<string, PeerInfo[]> {
+  const out = new Map<string, PeerInfo[]>()
+  states.forEach((s, id) => {
+    if (id === selfId || !s || typeof s !== 'object') return
+    const u = s.user as { name?: unknown; color?: unknown } | undefined
+    if (!u || typeof u.name !== 'string' || typeof u.color !== 'string') return
+    if (!Array.isArray(s.sel) || !s.sel.length) return
+    const peer: PeerInfo = { id, user: { name: u.name, color: u.color } }
+    const seen = new Set<string>()
+    for (const item of s.sel) {
+      if (typeof item !== 'string' || !item || seen.has(item)) continue
+      seen.add(item)
+      const list = out.get(item)
+      if (list) list.push(peer)
+      else out.set(item, [peer])
+    }
+  })
+  return out
+}
+const selectPeerSelKey = () =>
+  JSON.stringify(
+    usePeers
+      .getState()
+      .peers.filter((p) => p.sel.length > 0)
+      .map((p) => [p.id, p.user.name, p.user.color, p.sel] as const),
+  )
+
+// Peta id entitas -> rekan lain yang sedang memilihnya; hanya berubah saat pilihan/nama/warna rekan berubah (bukan kursor/kamera)
+export function usePeerSelections(): Map<string, PeerInfo[]> {
+  const key = useSyncExternalStore(usePeers.subscribe, selectPeerSelKey, selectPeerSelKey)
+  return useMemo(() => {
+    const entries = JSON.parse(key) as [number, string, string, string[]][]
+    const states = new Map<number, Record<string, unknown>>()
+    for (const [id, name, color, sel] of entries) states.set(id, { user: { name, color }, sel })
+    return peerSelectionsFromStates(states, ydoc.clientID)
+  }, [key])
 }
 // Nama dan peran dari sesi login (server juga memaksa nama ini di log riwayat). viewer tidak bisa mengedit.
 export type Role = 'viewer' | 'editor' | 'admin'
@@ -70,11 +112,21 @@ provider.awareness.on('change', ({ added, updated, removed }: { added: number[];
   // perubahan presence diri sendiri (kursor tiap 80 ms) tidak mengubah daftar orang lain: jangan picu render ulang
   if ([...added, ...updated, ...removed].every((id) => id === ydoc.clientID)) return
   const peers: Peer[] = []
-  provider.awareness.getStates().forEach((s, id) => { if (id !== ydoc.clientID && s.user) peers.push({ id, user: s.user, cursor: s.cursor ?? null, sel: s.sel ?? [], bid: s.bid ?? '', level: s.level ?? 0, view: s.view ?? null }) })
+  provider.awareness.getStates().forEach((s, id) => { if (id !== ydoc.clientID && s.user) peers.push({ id, user: s.user, cursor: s.cursor ?? null, sel: Array.isArray(s.sel) ? s.sel : [], bid: s.bid ?? '', level: s.level ?? 0, view: s.view ?? null }) })
   usePeers.setState({ peers })
 })
-export const setPresence = (patch: Partial<Pick<Peer, 'cursor' | 'sel' | 'bid' | 'level' | 'view'>>) =>
-  Object.entries(patch).forEach(([k, v]) => provider.awareness.setLocalStateField(k, v))
+const sameIds = (a: unknown, b: unknown) => {
+  const x = Array.isArray(a) ? a : []
+  const y = Array.isArray(b) ? b : []
+  return x.length === y.length && x.every((v, i) => v === y[i])
+}
+export const setPresence = (patch: Partial<Pick<Peer, 'cursor' | 'sel' | 'bid' | 'level' | 'view'>>) => {
+  const local = provider.awareness.getLocalState()
+  for (const [k, v] of Object.entries(patch)) {
+    if (k === 'sel' && sameIds(local?.sel, v)) continue
+    provider.awareness.setLocalStateField(k, v)
+  }
+}
 
 // Promise: selesai saat sinkron pertama dengan server
 export const whenSynced = () => new Promise<void>((resolve) => {

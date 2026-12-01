@@ -1,3 +1,5 @@
+import { useMemo } from 'react'
+import { usePeerSelections, type PeerInfo } from '../../collab'
 import { useDataStore } from '../../dataStore'
 import { type Arrange } from '../../editorStore'
 import { type DeviceType } from '../../types'
@@ -47,8 +49,35 @@ const ARRANGE: [Arrange, Icon, string][] = [
 const QUICK: ['door' | DeviceType, Icon, string][] = [['door', DoorOpen, 'Pintu'], ['ap', Wifi, 'AP'], ['switch', Waypoints, 'Switch'], ['router', RouterIcon, 'Router'], ['server', Server, 'Server']]
 export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
   const { data, updateRoom, setPts, setStairRange, ed, selectedIds, floors, sel, devs, link, dev, door, room, pts, size, c } = ctx
+  const peerSelections = usePeerSelections()
+  // Gabungkan rekan lain yang memilih salah satu id terpilih kita (unik per peer)
+  const conflictPeers = useMemo(() => {
+    const byId = new Map<number, PeerInfo>()
+    for (const id of selectedIds) {
+      for (const p of peerSelections.get(id) ?? []) byId.set(p.id, p)
+    }
+    return [...byId.values()]
+  }, [selectedIds, peerSelections])
   return (
     <>
+      {conflictPeers.length > 0 && (
+        <div
+          role="status"
+          className="mb-2 flex flex-wrap items-center gap-1.5 rounded-ctl border border-(--color-warning)/40 bg-(--color-surface-warning) px-2.5 py-1.5 text-caption text-(--color-fg)"
+        >
+          <span>Sedang diedit juga oleh</span>
+          {conflictPeers.map((p, i) => (
+            <span key={p.id} className="inline-flex items-center gap-1 font-title">
+              <span
+                aria-hidden="true"
+                className="inline-block size-2 shrink-0 rounded-full"
+                style={{ backgroundColor: p.user.color }}
+              />
+              <span>{p.user.name}{i < conflictPeers.length - 1 ? ',' : ''}</span>
+            </span>
+          ))}
+        </div>
+      )}
       {selectedIds.length > 1 && (() => {
         const nDev = selectedIds.filter((id) => devs.some((f) => f.properties.id === id)).length
         const plain = sel.filter((r) => r.properties.kind !== 'stair')
