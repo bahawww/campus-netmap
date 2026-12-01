@@ -104,7 +104,7 @@ export default function ToolsTab({ ctx }: { ctx: EditorCtx }) {
           <Button type="submit" variant="secondary" size="sm" className="w-full">+ Tambah perangkat</Button>
         </form>
       </details>
-      <div className="mt-4 rounded-ctl border border-(--color-border) bg-(--color-surface) p-3">
+      <div className="mt-4 rounded-ctl bg-(--color-surface) p-3">
         <div className="text-caption font-title text-(--color-muted)">Alat aktif</div>
         <div className="text-body font-title text-(--color-fg)">{TOOLS.find((t) => t.id === tool)?.label ?? tool}</div>
         <p className={cx(hint, 'mt-1.5')}>{TOOLS.find((t) => t.id === tool)?.hint}</p>

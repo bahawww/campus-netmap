@@ -319,7 +319,7 @@ function AlarmLedger({
           const isBusy = busy.has(a.id)
           const isNoting = noting === a.id
           return (
-            <li key={a.id} className={cx('rounded-card border border-(--color-border) bg-(--color-bg) p-3', rowRule(a))}>
+            <li key={a.id} className={cx('rounded-card bg-(--color-bg) p-3', rowRule(a))}>
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0 flex-1">
                   <a href={devicePath(a.device)} onClick={(e) => onLinkClick(e)} className="block truncate text-body font-title text-(--color-fg) hover:underline">

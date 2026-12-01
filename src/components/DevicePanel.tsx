@@ -546,7 +546,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
 
                   {overview ? (
                     <>
-                      <div className="mt-2.5 grid grid-cols-3 divide-x divide-(--color-border) rounded-ctl border border-(--color-border) bg-(--color-surface) py-2 text-center tabular-nums">
+                      <div className="mt-2.5 grid grid-cols-3 divide-x divide-(--color-border) rounded-ctl bg-(--color-surface) py-2 text-center tabular-nums">
                         <div>
                           <div className="text-micro font-title text-(--color-muted)">Gedung</div>
                           <div className="text-body font-title text-(--color-fg)">{buildings.length}</div>

@@ -666,7 +666,7 @@ function TwinBody() {
           style={{ left: padLeft }}
         >
           {showFollow && (
-            <div className="on-ink pointer-events-auto flex max-w-full flex-wrap items-center gap-2.5 rounded-card border border-(--color-border) bg-(--color-ink) px-3.5 py-1.5 text-body text-(--color-on-ink) shadow-float">
+            <div className="on-ink pointer-events-auto flex max-w-full flex-wrap items-center gap-2.5 rounded-card bg-(--color-ink) px-3.5 py-1.5 text-body text-(--color-on-ink) shadow-float">
               <Eye aria-hidden="true" className="size-3.5 shrink-0" />
               <span className="inline-flex min-w-0 items-center gap-1.5 truncate">
                 <span>Menonton</span>
