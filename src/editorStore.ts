@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { useShallow } from 'zustand/react/shallow'
 import { angleDeg, bbox, center, flipPt, inBuilding, inRing, nearestOnRing, orientStair, pointInRing, polar, mPerDeg, open, pointBox, rectRing, resizeToM, rotatePt, sizeM, snapBox, snapTol, translate, type Box, type Guide, type Pt } from './geo'
 import { useDataStore, type NewDevice, type NewRoom } from './dataStore'
+import { setPresence } from './collab'
 import { stairInfo } from './stairs'
 import { useMapStore } from './store'
 import type { DeviceType, LinkKind, StairShape } from './types'
@@ -625,3 +626,12 @@ export const useEditorStable = () => useEditor(useShallow((s): Stable => {
   const { cursor: _c, guides: _g, snapLabel: _l, snapMark: _m, ...rest } = s
   return rest
 }))
+
+// Publikasikan pilihan aktif ke awareness Yjs hanya saat berubah; kosongkan saat keluar mode edit
+let lastPublishedSel: string[] = []
+useEditor.subscribe((s) => {
+  const next = s.editing ? s.selectedIds : []
+  if (next.length === lastPublishedSel.length && next.every((v, i) => v === lastPublishedSel[i])) return
+  lastPublishedSel = [...next]
+  setPresence({ sel: lastPublishedSel })
+})
