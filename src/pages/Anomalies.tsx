@@ -5,7 +5,8 @@ import type { AnomalyHistory, AnomalyRecord } from '../metrics/types'
 import { devicePath, onLinkClick, useQueryState } from '../router'
 import Shell from '../shell/Shell'
 import { StackedBars } from '../formwork/BarChart'
-import { Card, StatStrip } from '../formwork/ui'
+import { Card } from '../formwork/ui'
+import { StatStrip } from '../formwork/Sparkline'
 import { cx } from '../components/ui/cx'
 import {
   Badge,

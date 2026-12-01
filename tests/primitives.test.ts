@@ -19,6 +19,7 @@ const uiFiles = readdirSync(uiDir)
 const bridgeFiles = [
   ['src/formwork/styles.ts', readFileSync(new URL('../src/formwork/styles.ts', import.meta.url), 'utf8')],
   ['src/formwork/ui.tsx', readFileSync(new URL('../src/formwork/ui.tsx', import.meta.url), 'utf8')],
+  ['src/formwork/Sparkline.tsx', readFileSync(new URL('../src/formwork/Sparkline.tsx', import.meta.url), 'utf8')],
   ['src/ui.ts', readFileSync(new URL('../src/ui.ts', import.meta.url), 'utf8')],
 ] as const
 

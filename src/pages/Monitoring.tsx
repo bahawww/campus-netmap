@@ -25,7 +25,8 @@ import { KIND_NAME, classifyTopology, patternHealth, type Health, type Pattern }
 import type { DeviceProps, DeviceType } from '../types'
 import { floorName } from '../dataUtil'
 import { AreaChart } from '../formwork/AreaChart'
-import { Card, StatStrip } from '../formwork/ui'
+import { Card } from '../formwork/ui'
+import { StatStrip } from '../formwork/Sparkline'
 import {
   Badge,
   Button,
