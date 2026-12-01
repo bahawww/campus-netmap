@@ -115,7 +115,7 @@ export default function Toolbar({ padLeft = 0 }: { padLeft?: number }) {
           </div>
         </div>
         {ed.tool === 'stair' && (
-          <div className={cx(floating, 'pointer-events-auto flex w-max max-w-full flex-wrap items-center gap-1.5 p-1.5')}>
+          <div className={cx(floating, 'pointer-events-auto flex w-max max-w-full flex-wrap items-center gap-1.5 p-1')}>
             <span className="px-1 text-caption font-title text-(--color-muted)">Tangga</span>
             <StairOptions />
           </div>
