@@ -63,11 +63,11 @@ export function Dialog({
       )}
     >
       {open && (
-        <div className="p-5">
+        <div className="enter p-6">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
               <h2 id={titleId} className="text-title font-title text-(--color-fg)">{title}</h2>
-              {description && <p id={descId} className="mt-1.5 text-body whitespace-pre-line text-(--color-muted)">{description}</p>}
+              {description && <p id={descId} className="mt-2 text-body whitespace-pre-line text-(--color-muted)">{description}</p>}
             </div>
             {showClose && (
               <IconButton
@@ -79,8 +79,8 @@ export function Dialog({
               />
             )}
           </div>
-          {children && <div className="mt-3">{children}</div>}
-          {footer && <div className="mt-5 flex justify-end gap-2">{footer}</div>}
+          {children && <div className="mt-4">{children}</div>}
+          {footer && <div className="mt-6 flex justify-end gap-2">{footer}</div>}
         </div>
       )}
     </dialog>
@@ -129,7 +129,7 @@ export function Drawer({
         className,
       )}
     >
-      {open && children}
+      {open && <div className="enter min-h-full">{children}</div>}
     </dialog>
   )
 }

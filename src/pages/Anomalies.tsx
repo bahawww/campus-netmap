@@ -154,7 +154,7 @@ export default function Anomalies() {
 
   return (
     <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Anomali AI' }]}>
-      <div className="mx-auto flex max-w-[1440px] flex-col gap-4">
+      <div className="mx-auto flex max-w-[1440px] flex-col gap-6">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="text-page font-title text-(--color-fg)">Anomali AI</h1>
@@ -224,11 +224,11 @@ export default function Anomalies() {
             subtitle="7 hari terakhir berdasarkan tingkat keparahan"
             meta={
               <div className="flex items-center gap-3 text-caption text-(--color-muted)">
-                <span className="inline-flex items-center gap-1.5">
+                <span className="inline-flex items-center gap-2">
                   <span aria-hidden="true" className="inline-block size-2 rounded-[2px] bg-(--color-chart-critical)" />
                   Kritis (0.90+)
                 </span>
-                <span className="inline-flex items-center gap-1.5">
+                <span className="inline-flex items-center gap-2">
                   <span aria-hidden="true" className="inline-block size-2 rounded-[2px] bg-(--color-chart-warning)" />
                   Peringatan
                 </span>
@@ -274,7 +274,7 @@ export default function Anomalies() {
                     <a
                       href={devicePath(a.device)}
                       onClick={(e) => onLinkClick(e)}
-                      className="flex items-start gap-3 rounded-chip py-2.5 transition-colors duration-(--motion-dur-fast) hover:bg-(--color-surface-2)/60"
+                      className="flex items-start gap-3 rounded-chip py-3 transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface-2)/60"
                     >
                       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                         <span className="truncate text-body font-title text-(--color-fg)">{a.title}</span>
@@ -314,7 +314,7 @@ export default function Anomalies() {
             subtitle="Semua deteksi 7 hari terakhir dan status penanganannya"
             meta={h ? <span className="tabular-nums">{filtered.length} dari {items.length} kejadian</span> : undefined}
           >
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-3">
               <Segmented
                 label="Filter keparahan"
                 value={sev}
@@ -398,7 +398,7 @@ export default function Anomalies() {
                         </span>
                       </div>
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-1.5">
+                        <div className="flex flex-wrap items-center gap-2">
                           <StatusBadge status={st.status} label={st.label} compact />
                           <Badge tone={x.severity === 'critical' ? 'error' : 'warning'} size="sm">
                             {x.severity === 'critical' ? 'Kritis' : 'Peringatan'}
