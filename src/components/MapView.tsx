@@ -17,7 +17,8 @@ import { follow, setPresence, useFollow, usePeers } from '../collab'
 import { coverageCached } from '../coverage'
 import { useAnalysis } from '../analysis'
 import { effStatus, useLiveDevices } from '../live'
-import { useAlarms } from '../alarms'
+import { isOpen, useAlarms } from '../alarms'
+import { useMetrics } from '../metrics/client'
 import { muteStyleLayer } from '../basemap'
 import { useTheme } from '../theme'
 import { linkMeta } from '../links'
@@ -25,7 +26,7 @@ import { stairDir, stairInfo, stairLines, stairParts } from '../stairs'
 import { planCorners, planUrl, usePlan } from '../plan'
 import { cx, mapBtn, stDown, stUp } from '../ui'
 import { floorLabel } from '../dataUtil'
-import { MAP, resolveStoredColor } from '../mapPalette'
+import { MAP, resolveStoredColor, utilBucket } from '../mapPalette'
 import { ensureMapImages } from '../deviceIcons'
 import DeviceIcon from './DeviceIcon'
 
@@ -111,7 +112,8 @@ export default function MapView({
   const showLabels = useMapStore((s) => s.showLabels)
   const showCoverage = useMapStore((s) => s.showCoverage)
   const wallDb = useMapStore((s) => s.wallDb)
-  const rawLive = useLiveDevices(), maint = useAlarms((s) => s.maint)
+  const rawLive = useLiveDevices(), maint = useAlarms((s) => s.maint), alarms = useAlarms((s) => s.active)
+  const linkMetrics = useMetrics((s) => s.links)
   // Perangkat dalam window maintenance: status live-nya disembunyikan (tidak merah: halo, kabel, warna gedung), diberi penanda obeng
   const live = useMemo(() => (maint.length ? Object.fromEntries(Object.entries(rawLive).filter(([k]) => !maint.includes(k))) : rawLive), [rawLive, maint])
   const hl = useAnalysis((s) => s.hl)
@@ -202,6 +204,8 @@ export default function MapView({
     const all: Record<string, (typeof devices.features)[number]> = Object.fromEntries(devices.features.map((f) => [f.properties.id, f]))
     const vis = new Set(visibleDevices.features.map((f) => f.properties.id))
     const floorName = (d: (typeof devices.features)[number]) => floorLabel(buildings, d.properties, true)
+    // Utilisasi hanya dipakai saat mode lihat dan metrik tersedia
+    const utilById: Record<string, number> | null = !editing && linkMetrics ? Object.fromEntries(linkMetrics.map((x) => [x.id, x.utilPct])) : null
     const lines: GeoJSON.Feature[] = [], risers: GeoJSON.Feature[] = []
     for (const l of links) {
       const a = all[l.a], b = all[l.b]
@@ -217,13 +221,26 @@ export default function MapView({
         continue
       }
       const path = linkPath(l, a.geometry.coordinates as Pt, b.geometry.coordinates as Pt)
-      const text = `${l.label ? `${l.label} · ` : ''}${m.scope === 'backbone' ? 'Backbone · ' : ''}${m.meters.toFixed(1)} m`
-      lines.push({ type: 'Feature', properties: { id: l.id, kind: l.kind, text, bb: m.scope === 'backbone', down }, geometry: { type: 'LineString', coordinates: path } })
+      const utilPct = utilById?.[l.id]
+      const util = utilBucket(utilPct)
+      const text = `${l.label ? `${l.label} · ` : ''}${m.scope === 'backbone' ? 'Backbone · ' : ''}${m.meters.toFixed(1)} m${utilPct !== undefined ? ` · ${utilPct}%` : ''}`
+      lines.push({ type: 'Feature', properties: { id: l.id, kind: l.kind, text, bb: m.scope === 'backbone', down, util }, geometry: { type: 'LineString', coordinates: path } })
     }
     return { linksData: { type: 'FeatureCollection', features: lines } as GeoJSON.FeatureCollection, risersData: { type: 'FeatureCollection', features: risers } as GeoJSON.FeatureCollection }
-  }, [links, devices, visibleDevices, live, buildings])
+  }, [links, devices, visibleDevices, live, buildings, editing, linkMetrics])
   // Void = bukaan tanpa lantai: dilubangkan dari pelat lantai (cincin dalam, berlawanan arah)
   const voidRings = (bid: string, lv: number) => rooms.features.filter((f) => f.properties.kind === 'void' && f.properties.building === bid && f.properties.level === lv).map((f) => [...f.geometry.coordinates[0]].reverse())
+  // Alarm aktif terbuka (bukan diredam/anak) per gedung untuk lencana di ringkasan peta
+  const alarmCountByBld = useMemo(() => {
+    const devBld: Record<string, string> = Object.fromEntries(devices.features.map((f) => [f.properties.id, f.properties.building]))
+    const counts: Record<string, number> = {}
+    for (const a of alarms) {
+      if (!isOpen(a)) continue
+      const bid = devBld[a.device]
+      if (bid) counts[bid] = (counts[bid] ?? 0) + 1
+    }
+    return counts
+  }, [alarms, devices])
   // Kesehatan gedung untuk pewarnaan: empty (tanpa perangkat = netral polos), unknown (punya perangkat tapi tanpa data), up, warn (sebagian DOWN), down (semua DOWN)
   const healthOf = (bid: string) => {
     const ds = devices.features.filter((f) => f.properties.building === bid)
@@ -236,21 +253,24 @@ export default function MapView({
     type: 'FeatureCollection',
     features: buildings.map((b) => {
       const h = healthOf(b.id)
-      return { type: 'Feature' as const, properties: { id: b.id, name: b.name, health: h.health, downCount: h.down, active: overview || b.id === building.id, sel: showOthers || b.id === building.id, focus: !overview && b.id === building.id, color: editing ? resolveStoredColor(b.color) : null, floorColor: editing ? resolveStoredColor(b.floors.find((f) => f.level === levelOf(b.id))?.color) : null }, geometry: { type: 'Polygon' as const, coordinates: [close(b.outline), ...(b.holes ?? []).map(close), ...(holes ? voidRings(b.id, levelOf(b.id)) : [])] } }
+      const alarmCount = alarmCountByBld[b.id] ?? 0
+      return { type: 'Feature' as const, properties: { id: b.id, name: b.name, health: h.health, downCount: h.down, alarmCount, active: overview || b.id === building.id, sel: showOthers || b.id === building.id, focus: !overview && b.id === building.id, color: editing ? resolveStoredColor(b.color) : null, floorColor: editing ? resolveStoredColor(b.floors.find((f) => f.level === levelOf(b.id))?.color) : null }, geometry: { type: 'Polygon' as const, coordinates: [close(b.outline), ...(b.holes ?? []).map(close), ...(holes ? voidRings(b.id, levelOf(b.id)) : [])] } }
     }),
   })
   // Void hanya melubangi pelat lantai (tampil saat zoom dekat); cangkang gedung di zoom jauh tetap utuh
-  const buildingsData = useMemo(() => mkBuildings(false), [buildings, building.id, overview, level, showOthers, levels, devices, live, editing]) // eslint-disable-line react-hooks/exhaustive-deps
-  const floorsData = useMemo(() => mkBuildings(true), [buildings, building.id, overview, level, rooms, showOthers, levels, devices, live, editing]) // eslint-disable-line react-hooks/exhaustive-deps
-  const downCentroids = useMemo<GeoJSON.FeatureCollection>(() => ({
+  const buildingsData = useMemo(() => mkBuildings(false), [buildings, building.id, overview, level, showOthers, levels, devices, live, editing, alarmCountByBld]) // eslint-disable-line react-hooks/exhaustive-deps
+  const floorsData = useMemo(() => mkBuildings(true), [buildings, building.id, overview, level, rooms, showOthers, levels, devices, live, editing, alarmCountByBld]) // eslint-disable-line react-hooks/exhaustive-deps
+  const bldCentroids = useMemo<GeoJSON.FeatureCollection>(() => ({
     type: 'FeatureCollection',
     features: buildings.flatMap((b) => {
       const h = healthOf(b.id)
-      if (h.health !== 'down' || !h.down) return []
+      const count = h.health === 'down' ? h.down : 0
+      const alarmCount = alarmCountByBld[b.id] ?? 0
+      if (!count && !alarmCount) return []
       const ob = bbox(b.outline as Pt[])
-      return [{ type: 'Feature' as const, properties: { id: b.id, count: h.down }, geometry: { type: 'Point' as const, coordinates: [(ob.minX + ob.maxX) / 2, (ob.minY + ob.maxY) / 2] } }]
+      return [{ type: 'Feature' as const, properties: { id: b.id, count, alarmCount }, geometry: { type: 'Point' as const, coordinates: [(ob.minX + ob.maxX) / 2, (ob.minY + ob.maxY) / 2] } }]
     }),
-  }), [buildings, devices, live]) // eslint-disable-line react-hooks/exhaustive-deps
+  }), [buildings, devices, live, alarmCountByBld]) // eslint-disable-line react-hooks/exhaustive-deps
   // Void = bukaan di pelat lantai: yang tampak di bawahnya adalah isi lantai di bawahnya (dimmed), bukan peta dasar. Dasar abu-abu kalau tak ada lantai di bawah.
   const belowData = useMemo<GeoJSON.FeatureCollection>(() => ({
     type: 'FeatureCollection',
@@ -651,8 +671,9 @@ export default function MapView({
         <Layer id="bld-line-warn" type="line" filter={focusOn ? ['all', ['==', ['get', 'sel'], true], ['!', ['get', 'focus']], ['==', ['get', 'health'], 'warn']] : ['all', ['!', ['get', 'focus']], ['==', ['get', 'health'], 'warn']]} paint={{ 'line-color': pal.bld.outlineWarn, 'line-width': 2, 'line-dasharray': [4, 2] }} />
         <Layer id="bld-label" type="symbol" filter={focusOn ? ['==', ['get', 'sel'], true] : ['has', 'id']} maxzoom={FLOOR_ZOOM} layout={{ 'text-field': ['get', 'name'], 'text-size': 14, 'text-font': ['PlusJakartaSans-Bold'] }} paint={{ 'text-color': pal.room.text, 'text-halo-color': pal.room.halo, 'text-halo-width': 1.5 }} />
       </Source>
-      <Source id="bld-centroids" type="geojson" data={downCentroids}>
-        <Layer id="bld-down-chip" type="symbol" maxzoom={FLOOR_ZOOM} layout={{ 'text-field': ['concat', '! ', ['to-string', ['get', 'count']]], 'text-size': 11, 'text-offset': [0, 1.4], 'text-font': ['PlusJakartaSans-Bold'], 'text-allow-overlap': true }} paint={{ 'text-color': pal.surface.onFill, 'text-halo-color': pal.surface.errorFill, 'text-halo-width': 2.5 }} />
+      <Source id="bld-centroids" type="geojson" data={bldCentroids}>
+        <Layer id="bld-down-chip" type="symbol" maxzoom={FLOOR_ZOOM} filter={['>', ['get', 'count'], 0]} layout={{ 'text-field': ['concat', '! ', ['to-string', ['get', 'count']]], 'text-size': 11, 'text-offset': [0, 1.4], 'text-font': ['PlusJakartaSans-Bold'], 'text-allow-overlap': true }} paint={{ 'text-color': pal.surface.onFill, 'text-halo-color': pal.surface.errorFill, 'text-halo-width': 2.5 }} />
+        <Layer id="bld-alarm-chip" type="symbol" maxzoom={FLOOR_ZOOM} filter={['>', ['get', 'alarmCount'], 0]} layout={{ 'text-field': ['concat', ['to-string', ['get', 'alarmCount']], ' alarm'], 'text-size': 11, 'text-offset': ['case', ['>', ['get', 'count'], 0], ['literal', [0, 2.7]], ['literal', [0, 1.4]]], 'text-font': ['PlusJakartaSans-Bold'], 'text-allow-overlap': true }} paint={{ 'text-color': pal.surface.onFill, 'text-halo-color': pal.surface.warnFill, 'text-halo-width': 2.5 }} />
       </Source>
 
       <Source id="rooms" type="geojson" data={roomsData}>
@@ -695,11 +716,11 @@ export default function MapView({
         <Layer id="links-hit" type="line" paint={{ 'line-width': 22, 'line-opacity': 0 }} />
         <Layer id="links-hl" type="line" filter={hlIds(hl?.links)} paint={{ 'line-width': 9, 'line-color': hlColor, 'line-opacity': 0.55 }} />
         <Layer id="links-sel" type="line" filter={ids(editing ? selectedIds : [])} paint={{ 'line-width': 7, 'line-color': pal.sig.select, 'line-opacity': 0.5 }} />
-        <Layer id="links-bb-casing" type="line" minzoom={15} layout={{ visibility: showLinks ? 'visible' : 'none' }} filter={['==', ['get', 'bb'], true]} paint={{ 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 4.5, FLOOR_ZOOM, 8], 'line-color': ['case', ['get', 'down'], pal.link.downCasing, pal.link.casing], 'line-opacity': 0.85 }} />
-        <Layer id="links-bb" type="line" minzoom={15} layout={{ visibility: showLinks ? 'visible' : 'none' }} filter={['==', ['get', 'bb'], true]} paint={{ 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 2.5, FLOOR_ZOOM, 4.5], 'line-color': ['case', ['get', 'down'], pal.sig.down, pal.link.backbone] }} />
-        <Layer id="links-wired" type="line" minzoom={FLOOR_ZOOM} layout={{ visibility: showLinks ? 'visible' : 'none' }} filter={['all', ['!', ['in', ['get', 'kind'], ['literal', ['fiber', 'wireless']]]], ['!=', ['get', 'bb'], true]]} paint={{ 'line-width': 2, 'line-color': ['case', ['get', 'down'], pal.sig.down, pal.link.utp] }} />
-        <Layer id="links-fiber" type="line" minzoom={FLOOR_ZOOM} layout={{ visibility: showLinks ? 'visible' : 'none' }} filter={['all', ['==', ['get', 'kind'], 'fiber'], ['!=', ['get', 'bb'], true]]} paint={{ 'line-width': 1.2, 'line-gap-width': 1.5, 'line-color': ['case', ['get', 'down'], pal.sig.down, pal.link.fiber] }} />
-        <Layer id="links-wireless" type="line" minzoom={FLOOR_ZOOM} layout={{ visibility: showLinks ? 'visible' : 'none' }} filter={['all', ['==', ['get', 'kind'], 'wireless'], ['!=', ['get', 'bb'], true]]} paint={{ 'line-width': 2, 'line-color': ['case', ['get', 'down'], pal.sig.down, pal.link.wireless], 'line-dasharray': [2, 2] }} />
+        <Layer id="links-bb-casing" type="line" minzoom={15} layout={{ visibility: showLinks ? 'visible' : 'none' }} filter={['==', ['get', 'bb'], true]} paint={{ 'line-width': ['interpolate', ['linear'], ['zoom'], 15, ['match', ['get', 'util'], 'crit', 6, 'warn', 5.2, 4.5], FLOOR_ZOOM, ['match', ['get', 'util'], 'crit', 10, 'warn', 9, 8]], 'line-color': ['case', ['get', 'down'], pal.link.downCasing, pal.link.casing], 'line-opacity': 0.85 }} />
+        <Layer id="links-bb" type="line" minzoom={15} layout={{ visibility: showLinks ? 'visible' : 'none' }} filter={['==', ['get', 'bb'], true]} paint={{ 'line-width': ['interpolate', ['linear'], ['zoom'], 15, ['match', ['get', 'util'], 'crit', 4, 'warn', 3.2, 2.5], FLOOR_ZOOM, ['match', ['get', 'util'], 'crit', 6.5, 'warn', 5.5, 4.5]], 'line-color': ['case', ['get', 'down'], pal.sig.down, ['match', ['get', 'util'], 'crit', pal.link.utilCrit, 'warn', pal.link.utilWarn, pal.link.backbone]] }} />
+        <Layer id="links-wired" type="line" minzoom={FLOOR_ZOOM} layout={{ visibility: showLinks ? 'visible' : 'none' }} filter={['all', ['!', ['in', ['get', 'kind'], ['literal', ['fiber', 'wireless']]]], ['!=', ['get', 'bb'], true]]} paint={{ 'line-width': ['match', ['get', 'util'], 'crit', 3.5, 'warn', 2.8, 2], 'line-color': ['case', ['get', 'down'], pal.sig.down, ['match', ['get', 'util'], 'crit', pal.link.utilCrit, 'warn', pal.link.utilWarn, pal.link.utp]] }} />
+        <Layer id="links-fiber" type="line" minzoom={FLOOR_ZOOM} layout={{ visibility: showLinks ? 'visible' : 'none' }} filter={['all', ['==', ['get', 'kind'], 'fiber'], ['!=', ['get', 'bb'], true]]} paint={{ 'line-width': ['match', ['get', 'util'], 'crit', 2, 'warn', 1.6, 1.2], 'line-gap-width': 1.5, 'line-color': ['case', ['get', 'down'], pal.sig.down, ['match', ['get', 'util'], 'crit', pal.link.utilCrit, 'warn', pal.link.utilWarn, pal.link.fiber]] }} />
+        <Layer id="links-wireless" type="line" minzoom={FLOOR_ZOOM} layout={{ visibility: showLinks ? 'visible' : 'none' }} filter={['all', ['==', ['get', 'kind'], 'wireless'], ['!=', ['get', 'bb'], true]]} paint={{ 'line-width': ['match', ['get', 'util'], 'crit', 3.5, 'warn', 2.8, 2], 'line-color': ['case', ['get', 'down'], pal.sig.down, ['match', ['get', 'util'], 'crit', pal.link.utilCrit, 'warn', pal.link.utilWarn, pal.link.wireless]], 'line-dasharray': [2, 2] }} />
         <Layer id="links-label" type="symbol" minzoom={18.5} layout={{ 'symbol-placement': 'line', 'text-field': ['get', 'text'], 'text-size': 10, 'text-offset': [0, -0.9], 'text-padding': 4, 'text-font': ['PlusJakartaSans-Bold'], visibility: showLabels && showLinks ? 'visible' : 'none' }} paint={{ 'text-color': pal.surface.muted, 'text-halo-color': pal.room.halo, 'text-halo-width': 2.5 }} />
       </Source>
       <Source id="risers" type="geojson" data={risersData}>

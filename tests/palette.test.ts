@@ -211,6 +211,7 @@ describe('tokens.css nyata', () => {
       ['surfaceError', 'surface-error'],
       ['accentFill', 'accent-fill'],
       ['errorFill', 'error-fill'],
+      ['warnFill', 'warning-fill'],
       ['onFill', 'on-fill'],
     ] as const
     for (const mode of ['light', 'dark'] as const) {
@@ -225,6 +226,8 @@ describe('tokens.css nyata', () => {
       }
       expect(mapViolations({ ground: pal.ground, ...pal.sig })).toEqual([])
       expect(contrast(pal.sig.select, pal.ground)).toBeGreaterThanOrEqual(3)
+      expect(contrast(pal.link.utilWarn, pal.ground), `${mode} utilWarn/ground`).toBeGreaterThanOrEqual(3)
+      expect(contrast(pal.link.utilCrit, pal.ground), `${mode} utilCrit/ground`).toBeGreaterThanOrEqual(3)
     }
   })
   it('kaca (--glass-alpha): teks tetap ≥ 4,5:1 di atas latar terburuk hitam/putih', () => {
