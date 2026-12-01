@@ -10,6 +10,7 @@ import { LINKS } from '../editorConsts'
 import { webmcpFormProps, webmcpParamProps } from '../../webmcp'
 import { toast } from '../ui/Toast'
 import { type EditorCtx } from './ctx'
+import { num } from '../../format'
 
 const TOOLS: { id: Tool; label: string; hint: string }[] = [
   { id: 'select', label: 'Pilih', hint: 'Klik ruangan (Shift = tambah pilihan, Ctrl+A = semua). Shift+seret = kotak pilih. Seret titik bulat = bentuk, kotak = ukuran, lingkaran tengah = geser. Klik titik kecil di sisi = tambah titik; klik dua kali titik = hapus. Panah = geser 0,5 m (Shift 5 m).' },
@@ -20,7 +21,7 @@ const TOOLS: { id: Tool; label: string; hint: string }[] = [
 // Jarak penggaris saat ini: komponen kecil sendiri karena ikut berubah di setiap gerakan kursor
 function RulerM() {
   const m = useEditor((s) => (s.draft.length >= 2 ? distM(s.draft[0], s.draft[1]) : s.draft.length && s.cursor ? distM(s.draft[0], s.cursor) : 0))
-  return <>{m.toFixed(2)}</>
+  return <>{num(m, 2)}</>
 }
 export default function ToolsTab({ ctx }: { ctx: EditorCtx }) {
   const { level, ed, tool, draft, clip, showLinks, showLabels, toggleView, building, sel, devName, dev, data, goTo } = ctx
@@ -94,17 +95,17 @@ export default function ToolsTab({ ctx }: { ctx: EditorCtx }) {
               <select name="type" defaultValue="switch" className={selectCls} {...webmcpParamProps('Device type: router, switch, ap, or server.')}>
                 <option value="router">Router</option>
                 <option value="switch">Switch</option>
-                <option value="ap">Access Point</option>
+                <option value="ap">Access point</option>
                 <option value="server">Server</option>
               </select>
             </label>
             <label className={labelCls}>IP <input name="ip" placeholder="192.168.1.10" className={input} {...webmcpParamProps('Optional IPv4 address.')} /></label>
           </div>
           <label className={labelCls}>MAC <input name="mac" placeholder="AA:BB:CC:DD:EE:FF" className={input} {...webmcpParamProps('Optional MAC address.')} /></label>
-          <Button type="submit" variant="primary" size="sm" className="w-full">+ Tambah perangkat</Button>
+          <Button type="submit" variant="secondary" size="sm" className="w-full">+ Tambah perangkat</Button>
         </form>
       </details>
-      <div className="mt-4 rounded-ctl border border-(--color-border) bg-(--color-surface) p-3">
+      <div className="mt-4 rounded-ctl bg-(--color-surface) p-3">
         <div className="text-caption font-title text-(--color-muted)">Alat aktif</div>
         <div className="text-body font-title text-(--color-fg)">{TOOLS.find((t) => t.id === tool)?.label ?? tool}</div>
         <p className={cx(hint, 'mt-1.5')}>{TOOLS.find((t) => t.id === tool)?.hint}</p>

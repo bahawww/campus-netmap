@@ -20,13 +20,13 @@ export function ConnectionStatus() {
       {msg && (
         <span
           className={cx(
-            'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-caption font-title shadow-float',
+            'enter inline-flex items-center gap-2 rounded-full border px-3 py-1 text-caption font-title shadow-float',
             bad
               ? 'border-(--color-error)/40 bg-(--color-surface-error) text-(--color-error)'
               : 'border-(--color-warning)/40 bg-(--color-surface-warning) text-(--color-warning)',
           )}
         >
-          {sync === 'connecting' ? <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <WifiOff className="size-3.5" aria-hidden="true" />}
+          {sync === 'connecting' ? <Loader2 className="size-4 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <WifiOff className="size-4" aria-hidden="true" />}
           {msg}
         </span>
       )}

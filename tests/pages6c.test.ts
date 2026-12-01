@@ -36,7 +36,7 @@ describe('Fase 6c: pagar kebersihan token & anti-slop', () => {
 
   it('setiap halaman Fase 6c memiliki satu <h1> yang jelas', () => {
     for (const [file, src] of PAGES) {
-      const h1s = [...stripComments(src).matchAll(/<h1\b/g)]
+      const h1s = [...stripComments(src).matchAll(/<h1\b|<PageHeader\b/g)]
       expect(h1s.length, `${file} wajib memiliki tepat 1 <h1>`).toBe(1)
     }
   })

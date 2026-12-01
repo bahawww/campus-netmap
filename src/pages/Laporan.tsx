@@ -12,12 +12,14 @@ import { Badge } from '../components/ui/Badge'
 import { StatusBadge } from '../components/ui/StatusBadge'
 import { Table, TableBody, TableHead, TableRow, TableTd, TableTh, type SortDir } from '../components/ui/DataTable'
 import { EmptyState } from '../components/ui/EmptyState'
+import { PageHeader } from '../components/ui/PageHeader'
 import { ErrorState } from '../components/ui/ErrorState'
 import { Select } from '../components/ui/Field'
 import { Segmented } from '../components/ui/Segmented'
 import { Skeleton, TableSkeleton } from '../components/ui/Skeleton'
 import { toast } from '../components/ui/Toast'
 import { Card } from '../formwork/ui'
+import { pct, unit, dateTime } from '../format'
 
 // Salinan bentuk SlaRow di server/sla.ts (klien tidak meng-import dari server/)
 interface Row {
@@ -44,8 +46,9 @@ type ExportKey = 'sla-csv' | 'print' | 'xlsx' | 'pdf' | 'labels'
 type SortKey = 'name' | 'uptime' | 'rtt' | 'incidents' | 'longestDown' | 'coverage'
 
 const DAY_OPTS = ['7', '30'] as const
-const FMT = new Intl.DateTimeFormat('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
-const pct = (v: number | null, d = 2) => (v === null ? '-' : `${v.toFixed(d)}%`)
+const FMT_OPTS = { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' } as const
+const fmtDate = (t: number | Date) => dateTime(t, FMT_OPTS)
+const pctOf = (v: number | null, d = 2) => (v === null ? '-' : pct(v, d))
 const dur = (ms: number) => {
   if (!ms) return '-'
   const m = Math.round(ms / 60_000)
@@ -90,22 +93,22 @@ function Cells({ r, target }: { r: Row; target: number }) {
       <TableTd numeric className={cx(low && 'font-title text-(--color-warning)')}>
         <span className="inline-flex items-center justify-end gap-2">
           <UptimeBar uptime={r.uptime} target={target} />
-          <span>{pct(r.uptime, 3)}</span>
+          <span>{pctOf(r.uptime, 3)}</span>
           {low && (
             <>
-              <AlertTriangle aria-hidden="true" className="size-3.5 shrink-0 text-(--color-warning)" />
+              <AlertTriangle aria-hidden="true" className="size-4 shrink-0 text-(--color-warning)" />
               <span className="sr-only"> (di bawah target)</span>
             </>
           )}
         </span>
       </TableTd>
-      <TableTd numeric>{r.rtt === null ? '-' : `${r.rtt.toFixed(1)} ms`}</TableTd>
+      <TableTd numeric>{r.rtt === null ? '-' : `${unit(r.rtt, 'ms', 1)}`}</TableTd>
       <TableTd numeric>{r.incidents}</TableTd>
       <TableTd numeric>{dur(r.longestDown)}</TableTd>
       <TableTd numeric muted={!lowCoverage} className={cx(lowCoverage && 'text-(--color-warning)')}>
         <span className="inline-flex items-center justify-end gap-1" title={lowCoverage ? 'Cakupan sampel di bawah 80%; angka uptime mungkin kurang mewakili' : undefined}>
-          {lowCoverage && <AlertTriangle aria-hidden="true" className="size-3.5 shrink-0" />}
-          <span>{pct(r.coverage, 1)}</span>
+          {lowCoverage && <AlertTriangle aria-hidden="true" className="size-4 shrink-0" />}
+          <span>{pctOf(r.coverage, 1)}</span>
           {lowCoverage && <span className="sr-only"> (cakupan sampel rendah)</span>}
         </span>
       </TableTd>
@@ -160,7 +163,7 @@ export default function Laporan() {
           setRep(r)
           setErr(false)
           setLoading(false)
-          setPrintedAt(FMT.format(r.to))
+          setPrintedAt(fmtDate(r.to))
         },
         () => {
           if (!live) return
@@ -239,7 +242,7 @@ export default function Laporan() {
   }
 
   const doPrint = () => {
-    setPrintedAt(FMT.format(new Date()))
+    setPrintedAt(fmtDate(new Date()))
     void runExport('print', 'Dialog cetak SLA dibuka', () => {
       window.print()
     })
@@ -333,47 +336,48 @@ export default function Laporan() {
 
   return (
     <Shell crumbs={[{ label: 'NetTwin Kampus', href: '/' }, { label: 'Laporan' }]}>
-      <div className="mx-auto flex max-w-[1440px] flex-col gap-4">
+      <div className="mx-auto flex max-w-[1440px] flex-col gap-6">
         {/* Kop laporan khusus mode cetak */}
         <div className="hidden border-b border-(--color-border-strong) pb-3 print:block">
           <p className="text-xl font-title text-(--color-fg)">Laporan SLA dan uptime NetTwin Kampus</p>
           <p className="mt-1 text-caption text-(--color-muted) tabular-nums">
             Periode {days} hari
-            {rep ? ` (${FMT.format(rep.from)} s.d. ${FMT.format(rep.to)})` : ''}
+            {rep ? ` (${fmtDate(rep.from)} s.d. ${fmtDate(rep.to)})` : ''}
             {rep ? `, target SLA ${rep.target}%` : ''}
             {printedAt ? `, dicetak ${printedAt}` : ''}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-xl font-title text-(--color-fg)">Laporan</h1>
-            <Segmented
-              label="Periode laporan"
-              value={days}
-              onChange={setDays}
-              options={[{ value: '7', label: '7 hari' }, { value: '30', label: '30 hari' }]}
-            />
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              icon={<Download aria-hidden="true" className="size-4" />}
-              disabled={!rep || loading || (busy !== null && busy !== 'sla-csv')}
-              loading={busy === 'sla-csv'}
-              onClick={doSlaCsv}
-            >
-              Ekspor CSV
-            </Button>
-            <Button
-              icon={<Printer aria-hidden="true" className="size-4" />}
-              disabled={!rep || loading || (busy !== null && busy !== 'print')}
-              loading={busy === 'print'}
-              onClick={doPrint}
-            >
-              Cetak
-            </Button>
-          </div>
-        </div>
+        <PageHeader
+          className="print:hidden"
+          title="Laporan"
+          actions={
+            <>
+              <Segmented
+                label="Periode laporan"
+                value={days}
+                onChange={setDays}
+                options={[{ value: '7', label: '7 hari' }, { value: '30', label: '30 hari' }]}
+              />
+              <Button
+                icon={<Download aria-hidden="true" className="size-4 shrink-0" />}
+                disabled={!rep || loading || (busy !== null && busy !== 'sla-csv')}
+                loading={busy === 'sla-csv'}
+                onClick={doSlaCsv}
+              >
+                Ekspor CSV
+              </Button>
+              <Button
+                icon={<Printer aria-hidden="true" className="size-4 shrink-0" />}
+                disabled={!rep || loading || (busy !== null && busy !== 'print')}
+                loading={busy === 'print'}
+                onClick={doPrint}
+              >
+                Cetak
+              </Button>
+            </>
+          }
+        />
 
         {/* Strip ringkasan SLA kampus */}
         {loading ? (
@@ -390,14 +394,14 @@ export default function Laporan() {
           <section aria-label="Ringkasan SLA kampus" className="grid grid-cols-2 gap-px overflow-hidden rounded-card border border-(--color-border) bg-(--color-border) sm:grid-cols-4">
             <div className="flex min-w-0 flex-col gap-1 bg-(--color-bg) p-4">
               <span className="truncate text-caption text-(--color-muted)">Uptime rata-rata</span>
-              <span className={cx('text-value font-figure font-mono tabular-nums', summary.avgUptime !== null && summary.avgUptime < rep.target ? 'text-(--color-warning)' : 'text-(--color-fg)')}>
-                {pct(summary.avgUptime, 2)}
+              <span className={cx('text-value font-figure tabular-nums', summary.avgUptime !== null && summary.avgUptime < rep.target ? 'text-(--color-warning)' : 'text-(--color-fg)')}>
+                {pctOf(summary.avgUptime, 2)}
               </span>
               <span className="truncate text-caption text-(--color-subtle) tabular-nums">Target {rep.target}%</span>
             </div>
             <div className="flex min-w-0 flex-col gap-1 bg-(--color-bg) p-4">
               <span className="truncate text-caption text-(--color-muted)">Memenuhi target</span>
-              <span className="text-value font-figure text-(--color-fg) font-mono tabular-nums">
+              <span className="text-value font-figure text-(--color-fg) tabular-nums">
                 {summary.met}/{summary.monitored}
               </span>
               <span className="truncate text-caption text-(--color-subtle)">
@@ -406,13 +410,13 @@ export default function Laporan() {
             </div>
             <div className="flex min-w-0 flex-col gap-1 bg-(--color-bg) p-4">
               <span className="truncate text-caption text-(--color-muted)">Total insiden</span>
-              <span className="text-value font-figure text-(--color-fg) font-mono tabular-nums">{summary.totalIncidents}</span>
+              <span className="text-value font-figure text-(--color-fg) tabular-nums">{summary.totalIncidents}</span>
               <span className="truncate text-caption text-(--color-subtle)">Dalam {days} hari terakhir</span>
             </div>
             <div className="flex min-w-0 flex-col gap-1 bg-(--color-bg) p-4">
               <span className="truncate text-caption text-(--color-muted)">Cakupan data</span>
-              <span className={cx('text-value font-figure font-mono tabular-nums', summary.avgCoverage < 80 ? 'text-(--color-warning)' : 'text-(--color-fg)')}>
-                {pct(summary.avgCoverage, 1)}
+              <span className={cx('text-value font-figure tabular-nums', summary.avgCoverage < 80 ? 'text-(--color-warning)' : 'text-(--color-fg)')}>
+                {pctOf(summary.avgCoverage, 1)}
               </span>
               <span className="truncate text-caption text-(--color-subtle)">
                 {summary.avgCoverage < 80 ? 'Sampel pemantauan sebagian' : 'Rata-rata sampel tersedia'}
@@ -425,7 +429,7 @@ export default function Laporan() {
           title={`SLA dan uptime, ${days} hari terakhir`}
           subtitle={
             rep && !loading
-              ? `${FMT.format(rep.from)} s.d. ${FMT.format(rep.to)}. Uptime dihitung dari sampel pemantauan; jam tanpa sampel tidak dihitung sebagai down.`
+              ? `${fmtDate(rep.from)} s.d. ${fmtDate(rep.to)}. Uptime dihitung dari sampel pemantauan; jam tanpa sampel tidak dihitung sebagai down.`
               : 'Uptime dihitung dari sampel pemantauan; jam tanpa sampel tidak dihitung sebagai down.'
           }
           meta={
@@ -492,11 +496,11 @@ export default function Laporan() {
                               type="button"
                               aria-expanded={on}
                               onClick={() => toggle(b.id)}
-                              className="inline-flex cursor-pointer items-center gap-1.5 rounded-chip text-(--color-fg) hover:underline focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
+                              className="inline-flex cursor-pointer items-center gap-2 rounded-chip text-(--color-fg) hover:underline focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
                             >
                               <ChevronRight
                                 aria-hidden="true"
-                                className={cx('size-4 transition-transform duration-(--motion-dur-fast) print:hidden', on && 'rotate-90')}
+                                className={cx('size-4 transition-transform duration-(--motion-dur-fast) ease-(--motion-ease-out) print:hidden', on && 'rotate-90')}
                               />
                               <span>{b.name}</span>
                               <span className="font-body text-caption text-(--color-muted)">
@@ -527,7 +531,7 @@ export default function Laporan() {
               </Table>
 
               {/* Daftar akordeon ponsel (< md) agar bebas gulir horizontal di 390px */}
-              <ul aria-label={`Daftar SLA ${days} hari terakhir`} className="flex flex-col gap-2.5 md:hidden print:hidden">
+              <ul aria-label={`Daftar SLA ${days} hari terakhir`} className="flex flex-col gap-3 md:hidden print:hidden">
                 {sortedRows.map((b) => {
                   const on = open.has(b.id)
                   const low = b.uptime !== null && b.uptime < rep.target
@@ -536,7 +540,7 @@ export default function Laporan() {
                     <li
                       key={b.id}
                       className={cx(
-                        'flex flex-col gap-2.5 rounded-card border border-(--color-border) p-3.5',
+                        'flex flex-col gap-3 rounded-card p-4',
                         low ? 'bg-(--color-surface-warning)' : 'bg-(--color-bg)',
                       )}
                     >
@@ -549,7 +553,7 @@ export default function Laporan() {
                         <span className="flex min-w-0 items-start gap-2">
                           <ChevronRight
                             aria-hidden="true"
-                            className={cx('mt-0.5 size-4 shrink-0 text-(--color-muted) transition-transform duration-(--motion-dur-fast)', on && 'rotate-90')}
+                            className={cx('mt-0.5 size-4 shrink-0 text-(--color-muted) transition-transform duration-(--motion-dur-fast) ease-(--motion-ease-out)', on && 'rotate-90')}
                           />
                           <span className="flex min-w-0 flex-col">
                             <span className="truncate text-body font-title text-(--color-fg)">{b.name}</span>
@@ -557,30 +561,30 @@ export default function Laporan() {
                           </span>
                         </span>
                         <span className="flex shrink-0 flex-col items-end gap-1">
-                          <span className={cx('text-body font-figure font-mono tabular-nums', low ? 'text-(--color-warning)' : 'text-(--color-fg)')}>
-                            {pct(b.uptime, 3)}
+                          <span className={cx('text-body font-figure tabular-nums', low ? 'text-(--color-warning)' : 'text-(--color-fg)')}>
+                            {pctOf(b.uptime, 3)}
                           </span>
                           {low && <StatusBadge status="warning" label="Di bawah target" compact />}
                         </span>
                       </button>
 
-                      <dl className="grid grid-cols-2 gap-2 border-t border-(--color-border) pt-2.5 text-caption">
+                      <dl className="grid grid-cols-2 gap-2 border-t border-(--color-border) pt-3 text-caption">
                         <div className="flex justify-between gap-2">
                           <dt className="text-(--color-muted)">RTT</dt>
-                          <dd className="font-mono tabular-nums text-(--color-fg)">{b.rtt === null ? '-' : `${b.rtt.toFixed(1)} ms`}</dd>
+                          <dd className="tabular-nums text-(--color-fg)">{b.rtt === null ? '-' : `${unit(b.rtt, 'ms', 1)}`}</dd>
                         </div>
                         <div className="flex justify-between gap-2">
                           <dt className="text-(--color-muted)">Insiden</dt>
-                          <dd className="font-mono tabular-nums text-(--color-fg)">{b.incidents}</dd>
+                          <dd className="tabular-nums text-(--color-fg)">{b.incidents}</dd>
                         </div>
                         <div className="flex justify-between gap-2">
                           <dt className="text-(--color-muted)">Down terlama</dt>
-                          <dd className="font-mono tabular-nums text-(--color-fg)">{dur(b.longestDown)}</dd>
+                          <dd className="tabular-nums text-(--color-fg)">{dur(b.longestDown)}</dd>
                         </div>
                         <div className="flex justify-between gap-2">
                           <dt className="text-(--color-muted)">Cakupan</dt>
-                          <dd className={cx('font-mono tabular-nums', lowCoverage ? 'text-(--color-warning)' : 'text-(--color-fg)')}>
-                            {pct(b.coverage, 1)}
+                          <dd className={cx('tabular-nums', lowCoverage ? 'text-(--color-warning)' : 'text-(--color-fg)')}>
+                            {pctOf(b.coverage, 1)}
                           </dd>
                         </div>
                       </dl>
@@ -598,9 +602,9 @@ export default function Laporan() {
                                 >
                                   {d.name}
                                 </a>
-                                <span className="flex shrink-0 items-center gap-2 text-caption font-mono tabular-nums">
+                                <span className="flex shrink-0 items-center gap-2 text-caption tabular-nums">
                                   <span className={cx(dLow ? 'font-title text-(--color-warning)' : 'text-(--color-fg)')}>
-                                    {pct(d.uptime, 3)}
+                                    {pctOf(d.uptime, 3)}
                                   </span>
                                   {d.incidents > 0 && (
                                     <Badge tone={dLow ? 'warning' : 'neutral'} size="sm">
@@ -651,7 +655,7 @@ export default function Laporan() {
               const isBusy = busy === item.key
               return (
                 <li key={item.key} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-1 last:pb-1">
-                  <div className="flex min-w-0 flex-1 basis-56 items-start gap-2.5">
+                  <div className="flex min-w-0 flex-1 basis-56 items-start gap-3">
                     <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-(--color-muted)" />
                     <div className="flex min-w-0 flex-col gap-0.5">
                       <span className="text-body font-title text-(--color-fg)">{item.title}</span>

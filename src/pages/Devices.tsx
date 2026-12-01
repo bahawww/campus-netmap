@@ -20,6 +20,7 @@ import {
   type DeviceStatusTone,
   type SortDir,
 } from '../components/ui'
+import { PageHeader } from '../components/ui/PageHeader'
 import { useDataStore } from '../dataStore'
 import { Card, Meter, StatStrip } from '../formwork/ui'
 import { countStatus, effStatus, useLiveDevices, type St } from '../live'
@@ -28,6 +29,7 @@ import { nearlyFull, portUsage, type PortUse } from '../ports'
 import { devicePath, onLinkClick, useQueryState } from '../router'
 import Shell from '../shell/Shell'
 import { cx } from '../ui'
+import { num, pct } from '../format'
 
 const TYPE_LABEL: Record<string, string> = {
   router: 'Router',
@@ -77,11 +79,11 @@ function PortCell({ u, name }: { u?: PortUse; name: string }) {
   if (!u?.total) return <span className="text-(--color-subtle)">-</span>
   return (
     <span className="flex w-20 flex-col gap-1" title={u.over ? 'Kabel lebih banyak dari jumlah port' : undefined}>
-      <span className={cx('inline-flex items-center gap-1 font-mono tabular-nums text-caption', u.over ? 'text-(--color-error)' : 'text-(--color-fg)')}>
+      <span className={cx('inline-flex items-center gap-1 tabular-nums text-caption', u.over ? 'text-(--color-error)' : 'text-(--color-fg)')}>
         <span>{u.used}/{u.total}</span>
         {u.over && (
           <>
-            <AlertTriangle aria-hidden="true" className="size-3 shrink-0" />
+            <AlertTriangle aria-hidden="true" className="size-4 shrink-0" />
             <span className="sr-only">Kabel melebihi jumlah port</span>
           </>
         )}
@@ -272,7 +274,7 @@ export default function Devices() {
         </span>
       ),
     },
-    { key: 'location', header: 'Lokasi', muted: true, cell: (d) => d.location },
+    { key: 'location', header: 'Lokasi', muted: true, truncate: true, cell: (d) => d.location },
     { key: 'ip', header: 'IP', mono: true, muted: true, cell: (d) => d.ip || 'tanpa IP' },
     {
       key: 'status',
@@ -293,10 +295,10 @@ export default function Devices() {
     },
     {
       key: 'loss',
-      header: 'Loss',
+      header: 'Packet loss',
       numeric: true,
       sortable: true,
-      cell: (d) => (d.lossPct === null ? <span className="text-(--color-subtle)">-</span> : `${d.lossPct.toFixed(2)}%`),
+      cell: (d) => (d.lossPct === null ? <span className="text-(--color-subtle)">-</span> : `${pct(d.lossPct, 2)}`),
     },
     {
       key: 'score',
@@ -306,7 +308,7 @@ export default function Devices() {
       cell: (d) =>
         d.score !== null ? (
           <span className={d.score >= 0.9 ? 'text-(--color-error)' : d.score >= 0.8 ? 'text-(--color-warning)' : 'text-(--color-muted)'}>
-            {d.score.toFixed(2)}
+            {num(d.score, 2)}
           </span>
         ) : (
           <span className="text-(--color-subtle)">-</span>
@@ -337,15 +339,15 @@ export default function Devices() {
 
   return (
     <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Perangkat' }]}>
-      <div className="mx-auto flex max-w-[1440px] flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="text-title font-title text-(--color-fg)">Inventaris perangkat</h1>
-          {data && (
+      <div className="mx-auto flex max-w-[1440px] flex-col gap-6">
+        <PageHeader
+          title="Inventaris perangkat"
+          actions={data && (
             <span className="tabular-nums text-caption text-(--color-muted)">
               {rows.length} dari {all.length} perangkat ditampilkan
             </span>
           )}
-        </div>
+        />
 
         {dataErr && (
           <ErrorState
@@ -412,7 +414,7 @@ export default function Devices() {
               <Button
                 size="sm"
                 variant="ghost"
-                icon={<RotateCcw aria-hidden="true" className="size-3.5" />}
+                icon={<RotateCcw aria-hidden="true" className="size-4 shrink-0" />}
                 onClick={resetFilters}
               >
                 Reset filter
@@ -420,7 +422,7 @@ export default function Devices() {
             ) : undefined
           }
         >
-          <div className="flex flex-col gap-2.5">
+          <div className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center gap-2">
               <div className="max-w-full scroll-fade-x">
                 <Segmented<StatusFilter>
@@ -508,6 +510,7 @@ export default function Devices() {
               caption="Tabel inventaris perangkat"
               density="compact"
               minWidth="min-w-[820px]"
+              stickyHeader
               columns={columns}
               rows={rows}
               rowKey={(d) => d.id}
@@ -554,7 +557,7 @@ export default function Devices() {
                       ) : null}
                       {d.score !== null ? (
                         <span className={d.score >= 0.9 ? 'text-(--color-error)' : d.score >= 0.8 ? 'text-(--color-warning)' : 'text-(--color-muted)'}>
-                          AI {d.score.toFixed(2)}
+                          AI {num(d.score, 2)}
                         </span>
                       ) : null}
                     </div>

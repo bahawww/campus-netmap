@@ -17,6 +17,7 @@ import { floorLabel } from '../dataUtil'
 import { onLinkClick } from '../router'
 import { MAP } from '../mapPalette'
 import { useTheme } from '../theme'
+import { pct, unit } from '../format'
 
 const secHead = 'mb-2 flex items-center justify-between gap-2 text-micro font-title text-(--color-muted)'
 
@@ -27,20 +28,20 @@ export function DeviceHistory({ id, name, layout = 'inline' }: { id: string; nam
   const rows = res?.id === id ? res.rows : null
   if (!rows || !res) return <DeviceHistorySkeleton />
   const since = (h: number) => rows.filter((r) => r.t > res.now - h * 3_600_000)
-  const pct = (rs: HourStat[]) => { const n = rs.reduce((s, r) => s + r.n, 0); return n ? `${((100 * rs.reduce((s, r) => s + r.up, 0)) / n).toFixed(1)}%` : '–' }
+  const uptimePct = (rs: HourStat[]) => { const n = rs.reduce((s, r) => s + r.n, 0); return n ? `${pct((100 * rs.reduce((s, r) => s + r.up, 0)) / n, 1)}` : '–' }
   // rata-rata berbobot jumlah sampel (n) per jam, bukan rata-rata dari rata-rata
-  const avg = (rs: HourStat[]) => { const v = rs.filter((r) => r.avg !== null && r.n > 0); const n = v.reduce((s, r) => s + r.n, 0); return n ? `${(v.reduce((s, r) => s + r.avg! * r.n, 0) / n).toFixed(1)} ms` : '–' }
+  const avg = (rs: HourStat[]) => { const v = rs.filter((r) => r.avg !== null && r.n > 0); const n = v.reduce((s, r) => s + r.n, 0); return n ? `${unit((v.reduce((s, r) => s + r.avg! * r.n, 0) / n), 'ms', 1)}` : '–' }
   if (layout === 'grid') {
     const h24 = since(24)
     return (
       <div className="mt-2.5 grid grid-cols-3 divide-x divide-(--color-border) rounded-ctl border border-(--color-border) bg-(--color-bg) py-1.5 text-center tabular-nums">
         <div>
           <div className="text-micro font-title text-(--color-muted)">Uptime 24j</div>
-          <div className="text-caption font-title text-(--color-fg)">{pct(h24)}</div>
+          <div className="text-caption font-title text-(--color-fg)">{uptimePct(h24)}</div>
         </div>
         <div>
           <div className="text-micro font-title text-(--color-muted)">Uptime 7h</div>
-          <div className="text-caption font-title text-(--color-fg)">{pct(rows)}</div>
+          <div className="text-caption font-title text-(--color-fg)">{uptimePct(rows)}</div>
         </div>
         <div>
           <div className="text-micro font-title text-(--color-muted)">RTT 24j</div>
@@ -51,7 +52,7 @@ export function DeviceHistory({ id, name, layout = 'inline' }: { id: string; nam
   }
   return (
     <p className="mt-2 border-t border-(--color-border) pt-2 text-caption leading-relaxed text-(--color-muted) tabular-nums">
-      <span className="font-title text-(--color-fg)">{name}</span>: uptime 24 jam {pct(since(24))} · 7 hari {pct(rows)} · RTT {avg(since(24))}
+      <span className="font-title text-(--color-fg)">{name}</span>: uptime 24 jam {uptimePct(since(24))} · 7 hari {uptimePct(rows)} · RTT {avg(since(24))}
     </p>
   )
 }
@@ -94,7 +95,7 @@ export function LiveTab({ data }: { data: Data }) {
 
   return (
     <div className="space-y-4 text-body">
-      <section className="rounded-ctl border border-(--color-border) bg-(--color-surface) p-3">
+      <section className="rounded-ctl bg-(--color-surface) p-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2 tabular-nums">
           <div className="flex flex-wrap items-baseline gap-2">
             <span className="text-body font-title text-(--color-fg)">{up}/{list.length} Normal</span>
@@ -140,7 +141,7 @@ export function LiveTab({ data }: { data: Data }) {
                 >
                   <StatusBadge status="down" compact />
                   <span className="min-w-0 flex-1 truncate font-title text-(--color-fg)">{d.name}</span>
-                  <small className="shrink-0 font-mono text-caption text-(--color-muted)">{b?.name ?? ''} · {fl}</small>
+                  <small className="shrink-0 text-caption text-(--color-muted)">{b?.name ?? ''} · {fl}</small>
                 </button>
               )
             })}
@@ -163,10 +164,10 @@ export function LiveTab({ data }: { data: Data }) {
             {bb.map((r) => (
               <button key={r.l.id} type="button" className="flex w-full cursor-pointer flex-col items-start rounded-ctl px-2 py-1.5 text-left transition-colors duration-(--motion-dur-fast) hover:bg-(--color-surface)" onClick={() => select(r.x.properties.id, r.x.properties.level, r.x.properties.building)}>
                 <div className="flex w-full items-center gap-1.5">
-                  {r.down.length ? <Badge size="sm" tone="error">Terganggu</Badge> : <span className="size-2 shrink-0 rounded-full bg-(--color-success)" role="img" aria-label="Normal" />}
+                  {r.down.length ? <Badge size="sm" tone="error" dot>Terganggu</Badge> : <span className="size-2 shrink-0 rounded-full bg-(--color-success)" role="img" aria-label="Normal" />}
                   <span className="min-w-0 flex-1 truncate font-title text-(--color-fg)">{r.x.properties.name} ↔ {r.y.properties.name}</span>
                 </div>
-                <small className={cx(sub, 'tabular-nums')}>{r.m.scope === 'backbone' ? 'Backbone' : 'Antar lantai'} · {r.l.kind} · {r.m.meters.toFixed(0)} m · {r.where}{r.down.length ? ` · ${r.down.join(', ')} mati` : ''}</small>
+                <small className={cx(sub, 'tabular-nums')}>{r.m.scope === 'backbone' ? 'Backbone' : 'Antar lantai'} · {r.l.kind} · {unit(r.m.meters, 'm', 0)} · {r.where}{r.down.length ? ` · ${r.down.join(', ')} mati` : ''}</small>
               </button>
             ))}
           </div>
@@ -190,7 +191,7 @@ export function LiveTab({ data }: { data: Data }) {
         )}
         <a href="/pemantauan" className={cx(buttonCls({ variant: 'ghost', size: 'sm' }), 'mt-2 w-full justify-between text-(--color-accent)')} onClick={(e) => onLinkClick(e)}>
           <span>Buka pemantauan perangkat</span>
-          <ArrowRight aria-hidden="true" className="size-3.5" />
+          <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
         </a>
       </section>
     </div>
@@ -298,7 +299,7 @@ export function ToolsTab({ data }: { data: Data }) {
               <label className={chip}><input type="checkbox" className={cx(check, 'size-3.5')} checked={showCoverage} onChange={(e) => setCoverage(e.target.checked)} /> Coverage WiFi</label>
             </div>
             {showCoverage && (
-              <div className="mt-2.5 rounded-ctl border border-(--color-border) bg-(--color-surface) p-2.5">
+              <div className="mt-2.5 rounded-ctl bg-(--color-surface) p-2.5">
                 <label className={cx(label, 'mt-0')}>
                   Redaman tembok: <span className="tabular-nums">{wallDb} dB</span>
                   <input type="range" className={range} min={0} max={12} value={wallDb} onChange={(e) => setWallDb(Number(e.target.value))} />
@@ -306,7 +307,7 @@ export function ToolsTab({ data }: { data: Data }) {
                 {!building ? (
                   <p className={cx(hint, 'my-1.5')}>Pilih gedung dulu.</p>
                 ) : cov ? (
-                  <p className={cx(hint, 'my-1.5 tabular-nums')}>{cov.apCount} AP di lantai ini · area tanpa sinyal layak (&lt; −75 dBm): <strong className="font-title text-(--color-fg)">{cov.deadPct.toFixed(0)}%</strong></p>
+                  <p className={cx(hint, 'my-1.5 tabular-nums')}>{cov.apCount} AP di lantai ini · area tanpa sinyal layak (&lt; −75 dBm): <strong className="font-title text-(--color-fg)">{pct(cov.deadPct, 0)}</strong></p>
                 ) : (
                   <p className={cx(hint, 'my-1.5')}>Tidak ada AP di lantai ini.</p>
                 )}
@@ -329,7 +330,7 @@ export function ToolsTab({ data }: { data: Data }) {
           <select className={selectCls} value={b} onChange={(e) => setB(e.target.value)}><option value="">(pilih)</option>{list.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
         </label>
         {a && b && a !== b && (path
-          ? <p className={cx(hint, 'my-1.5 tabular-nums')}><strong className="font-title text-(--color-fg)">{path.meters.toFixed(1)} m</strong> · {path.links.length} kabel · {path.nodes.map(name).join(' → ')} <Button variant="secondary" size="sm" className="ml-1" onClick={runPath}>Sorot</Button></p>
+          ? <p className={cx(hint, 'my-1.5 tabular-nums')}><strong className="font-title text-(--color-fg)">{unit(path.meters, 'm', 1)}</strong> · {path.links.length} kabel · {path.nodes.map(name).join(' → ')} <Button variant="secondary" size="sm" className="ml-1" onClick={runPath}>Sorot</Button></p>
           : <p className={cx(hint, 'my-1.5')}>Tidak ada jalur kabel antara keduanya.</p>)}
         <label className={label}>Dampak jika mati
           <select className={selectCls} value={imp} onChange={(e) => setImp(e.target.value)}><option value="">(pilih)</option>{list.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>

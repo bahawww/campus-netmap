@@ -30,7 +30,8 @@ import { iconButtonCls } from '../components/ui/buttonStyles'
 import { Avatar } from '../account/Avatar'
 import { ROLE } from '../account/roles'
 import { Drawer } from '../components/ui/Dialog'
-import { TONE_BG, TONE_SURFACE, TONE_TEXT, type Tone } from '../formwork/styles'
+import { BadgeDot, Dot } from '../formwork/ui'
+import type { Tone } from '../formwork/styles'
 
 interface NavItem {
   href: string
@@ -91,7 +92,7 @@ function NavLink({
       title={collapsed ? full : undefined}
       onClick={(e) => { onLinkClick(e); onPicked?.() }}
       className={cx(
-        'flex min-h-9 items-center gap-2.5 rounded-full px-2.5 py-1.5 text-body transition-colors duration-(--motion-dur-fast) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11',
+        'flex min-h-9 items-center gap-3 rounded-ctl px-3 py-2 text-body transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11',
         collapsed && 'justify-center px-0',
         active
           ? 'bg-(--color-surface-accent) font-title text-(--color-accent)'
@@ -99,14 +100,14 @@ function NavLink({
       )}
     >
       <span className="relative flex shrink-0">
-        <Icon aria-hidden="true" className="size-4" />
+        <Icon aria-hidden="true" className="size-5 shrink-0" />
         {n > 0 && collapsed && (
           <span aria-hidden="true" className="absolute -top-1 -right-1 size-2 rounded-full bg-(--color-error-fill)" />
         )}
       </span>
       {!collapsed && <span className="truncate">{label}</span>}
       {n > 0 && !collapsed && (
-        <span aria-hidden="true" className="ml-auto rounded-full bg-(--color-error-fill) px-1.5 py-0.5 text-micro font-figure tabular-nums text-(--color-on-fill)">
+        <span aria-hidden="true" className="ml-auto rounded-full bg-(--color-error-fill) px-2 py-0.5 text-micro font-figure tabular-nums text-(--color-on-fill)">
           {n > 99 ? '99+' : n}
         </span>
       )}
@@ -120,8 +121,8 @@ function Nav({ collapsed, onPicked }: { collapsed: boolean; onPicked?: () => voi
   return (
     <nav aria-label="Menu utama" className="flex flex-col gap-4">
       {NAV_GROUPS.map((group, idx) => (
-        <div key={group.label} className={cx('flex flex-col gap-0.5', collapsed && idx > 0 && 'border-t border-(--color-border) pt-3')}>
-          {!collapsed && <span className="px-2.5 pb-1.5 text-micro font-title tracking-[0.06em] text-(--color-subtle) uppercase">{group.label}</span>}
+        <div key={group.label} className={cx('flex flex-col gap-1', collapsed && idx > 0 && 'border-t border-(--color-border) pt-3')}>
+          {!collapsed && <span className="px-3 pb-2 text-micro font-title tracking-[0.06em] text-(--color-subtle) uppercase">{group.label}</span>}
           {group.items.map((item) => (
             <NavLink
               key={item.href}
@@ -145,7 +146,7 @@ function RailFooter({ collapsed, onPicked }: { collapsed: boolean; onPicked?: ()
   const role = useMe((s) => s.role)
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex flex-col gap-0.5">
+      <div className="flex flex-col gap-1">
         {role === 'admin' && (
           <NavLink
             href="/akses"
@@ -187,7 +188,7 @@ function LogoMark({ className }: { className?: string }) {
 
 function Brand({ sub }: { sub?: string }) {
   return (
-    <div className="flex min-w-0 items-center gap-2.5">
+    <div className="flex min-w-0 items-center gap-3">
       <LogoMark className="size-8 shrink-0 text-(--color-accent)" />
       <span className="flex min-w-0 flex-col">
         <span className="truncate text-body font-title text-(--color-fg)">NetTwin Kampus</span>
@@ -209,7 +210,7 @@ function UserBlock({ collapsed, onPicked }: { collapsed: boolean; onPicked?: () 
       title={collapsed ? `Akun saya: ${name}` : undefined}
       onClick={(e) => { onLinkClick(e); onPicked?.() }}
       className={cx(
-        'group flex min-h-11 min-w-0 items-center gap-2.5 rounded-full p-1 pr-2.5 transition-colors duration-(--motion-dur-fast) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2',
+        'group flex min-h-11 min-w-0 items-center gap-3 rounded-ctl p-1 pr-3 transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2',
         collapsed && 'justify-center pr-1',
         active ? 'bg-(--color-surface-accent)' : 'hover:bg-(--color-surface-2)/60',
       )}
@@ -221,7 +222,7 @@ function UserBlock({ collapsed, onPicked }: { collapsed: boolean; onPicked?: () 
             <span className={cx('truncate text-body font-title', active ? 'text-(--color-accent)' : 'text-(--color-fg)')}>{name}</span>
             <span className="truncate text-caption text-(--color-muted)">{role ? ROLE[role].label : 'Akun saya'}</span>
           </span>
-          <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-(--color-subtle) transition-transform duration-(--motion-dur-fast) group-hover:translate-x-0.5 motion-reduce:transition-none" />
+          <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-(--color-subtle) transition-transform duration-(--motion-dur-fast) ease-(--motion-ease-out) group-hover:translate-x-0.5 motion-reduce:transition-none" />
         </>
       )}
     </a>
@@ -331,12 +332,11 @@ function StatusPill() {
         title={`Status: ${label}`}
         onClick={() => setOpen((v) => !v)}
         className={cx(
-          'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-(--color-border) px-3 text-caption font-title whitespace-nowrap transition-colors duration-(--motion-dur-fast) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11 max-sm:justify-center',
-          TONE_SURFACE[tone],
-          TONE_TEXT[tone],
+          'inline-flex h-8 cursor-pointer items-center gap-2 rounded-full border border-(--color-border) bg-(--color-bg) px-3 text-caption font-title whitespace-nowrap transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11 max-sm:justify-center',
+          tone === 'error' ? 'text-(--color-error)' : 'text-(--color-fg)',
         )}
       >
-        <span aria-hidden="true" className={cx('size-2 shrink-0 rounded-full', TONE_BG[tone])} />
+        <Dot tone={tone} />
         <span className="max-sm:sr-only">{label}</span>
       </button>
 
@@ -344,14 +344,11 @@ function StatusPill() {
         <div
           role="dialog"
           aria-label="Rincian status koneksi"
-          className="absolute top-full right-0 z-40 mt-2 w-72 max-w-[calc(100vw-24px)] rounded-card border border-(--color-border) bg-(--color-bg) p-3.5 text-body text-(--color-fg) shadow-float"
+          className="enter absolute top-full right-0 z-40 mt-2 w-72 max-w-[calc(100vw-24px)] rounded-card border border-(--color-border) bg-(--color-bg) p-4 text-body text-(--color-fg) shadow-float"
         >
-          <div className="mb-2.5 flex items-center justify-between gap-2 border-b border-(--color-border) pb-2">
+          <div className="mb-3 flex items-center justify-between gap-2 border-b border-(--color-border) pb-2">
             <span className="font-title text-(--color-fg)">Status koneksi</span>
-            <span className={cx('inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-micro font-title', TONE_SURFACE[tone], TONE_TEXT[tone])}>
-              <span aria-hidden="true" className={cx('size-1.5 rounded-full', TONE_BG[tone])} />
-              {label}
-            </span>
+            <BadgeDot tone={tone}>{label}</BadgeDot>
           </div>
           <dl className="flex flex-col gap-2 text-caption">
             <div className="flex items-start justify-between gap-3">
@@ -367,12 +364,12 @@ function StatusPill() {
               <dd className={cx('min-w-0 text-right', collabStatus === 'offline' ? 'text-(--color-error)' : 'text-(--color-fg)')}>{collabDetail}</dd>
             </div>
           </dl>
-          <div className="mt-3 border-t border-(--color-border) pt-2.5">
+          <div className="mt-3 border-t border-(--color-border) pt-3">
             <Button
               variant="secondary"
               size="sm"
               loading={reloading}
-              icon={<RefreshCw aria-hidden="true" className="size-3.5" />}
+              icon={<RefreshCw aria-hidden="true" className="size-4 shrink-0" />}
               className="w-full"
               onClick={() => void handleReload()}
             >
@@ -398,6 +395,10 @@ function EdgeBlur() {
     </div>
   )
 }
+
+// Kunci pintasan sesuai OS: ⌘K di Mac/iOS, Ctrl K di lainnya
+const IS_APPLE = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent)
+const SHORTCUT = IS_APPLE ? '⌘K' : 'Ctrl K'
 
 export default function Shell({ crumbs, actions, mobileActions, children, bleed }: {
   crumbs: Crumb[]; actions?: ReactNode; mobileActions?: ReactNode; children: ReactNode
@@ -431,6 +432,10 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
     i === 0 && c.label === 'Jaringan kampus' ? { ...c, label: 'NetTwin Kampus' } : c,
   )
   const page = normalizedCrumbs[normalizedCrumbs.length - 1]?.label
+  // Judul tab mengikuti halaman aktif; Shell dirender di setiap halaman, jadi cukup di sini
+  useEffect(() => {
+    document.title = page ? `${page} · Campus Netmap` : 'Campus Netmap'
+  }, [page])
 
   return (
     <div className="flex h-full w-full min-w-0 bg-(--color-bg) font-body text-(--color-fg) print:h-auto">
@@ -444,7 +449,7 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
       <aside
         aria-label="Navigasi"
         className={cx(
-          'hidden shrink-0 flex-col justify-between gap-4 overflow-y-auto border-r border-(--color-border) bg-(--color-bg) p-2.5 lg:flex print:hidden', // gulir bila panel akun terbuka di layar pendek (proyektor 720p)
+          'hidden shrink-0 flex-col justify-between gap-4 overflow-y-auto border-r border-(--color-border) bg-(--color-bg) p-3 lg:flex print:hidden', // gulir bila panel akun terbuka di layar pendek (proyektor 720p)
           collapsed ? 'w-14' : 'w-60',
         )}
       >
@@ -456,7 +461,7 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
               variant="ghost"
               size="md"
               aria-expanded={!collapsed}
-              icon={<PanelLeft aria-hidden="true" className="size-4" />}
+              icon={<PanelLeft aria-hidden="true" className="size-4 shrink-0" />}
               onClick={() => setCollapsed((c) => !c)}
             />
           </div>
@@ -470,7 +475,7 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
         {!bleed && <EdgeBlur />}
         <header
           className={cx(
-            'z-50 flex h-13 shrink-0 items-center justify-between gap-2 px-3 sm:px-4 print:hidden',
+            'z-50 flex h-13 shrink-0 items-center justify-between gap-2 px-4 sm:px-6 print:hidden',
             // Halaman gulir dipisah oleh pita blur (EdgeBlur), bukan garis; peta (bleed) tetap bergaris karena tanpa blur.
             bleed ? 'sticky top-0 border-b border-(--color-border) bg-(--color-bg)' : 'absolute inset-x-0 top-0',
           )}
@@ -481,18 +486,18 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
               variant="ghost"
               size="md"
               className="lg:hidden"
-              icon={<Menu aria-hidden="true" className="size-4" />}
+              icon={<Menu aria-hidden="true" className="size-4 shrink-0" />}
               onClick={() => setDrawer(true)}
             />
             <span className="min-w-0 truncate text-body font-title text-(--color-fg) lg:hidden">{page ?? 'NetTwin Kampus'}</span>
             <nav aria-label="Breadcrumb" className="hidden min-w-0 lg:block">
-              <ol className="flex items-center gap-1.5 text-body">
+              <ol className="flex items-center gap-2 text-body">
                 {normalizedCrumbs.map((c, i) => (
                   <Fragment key={i}>
-                    {i > 0 && <li aria-hidden="true" className="text-(--color-subtle)"><ChevronRight className="size-3.5" /></li>}
+                    {i > 0 && <li aria-hidden="true" className="text-(--color-subtle)"><ChevronRight className="size-4 shrink-0" /></li>}
                     <li className="min-w-0 truncate">
                       {c.href && i < normalizedCrumbs.length - 1
-                        ? <a href={c.href} onClick={(e) => onLinkClick(e)} className="text-(--color-muted) hover:text-(--color-fg)">{c.label}</a>
+                        ? <a href={c.href} onClick={(e) => onLinkClick(e)} className="text-(--color-muted) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:text-(--color-fg)">{c.label}</a>
                         : <span aria-current={i === normalizedCrumbs.length - 1 ? 'page' : undefined} className={i === normalizedCrumbs.length - 1 ? 'font-title text-(--color-fg)' : 'text-(--color-muted)'}>{c.label}</span>}
                     </li>
                   </Fragment>
@@ -504,18 +509,18 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
           <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             <button
               type="button"
-              aria-label="Cari cepat (Ctrl+K)"
-              title="Cari perangkat, gedung, halaman (Ctrl+K)"
+              aria-label={`Cari cepat (${SHORTCUT})`}
+              title={`Cari perangkat, gedung, halaman (${SHORTCUT})`}
               onClick={() => setPaletteOpen(true)}
-              className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-full border border-(--color-border) bg-(--color-surface) pr-1.5 pl-3 text-caption text-(--color-muted) transition-colors duration-(--motion-dur-fast) hover:border-(--color-border-strong) hover:text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11 max-md:size-8 max-md:justify-center max-md:px-0"
+              className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-ctl border border-(--color-border) bg-(--color-surface) pr-2 pl-3 text-caption text-(--color-muted) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:border-(--color-border-strong) hover:text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11 max-md:size-8 max-md:justify-center max-md:px-0"
             >
-              <Search aria-hidden="true" className="size-3.5 shrink-0" />
-              <span className="max-md:hidden">Cari</span>
-              <kbd className="rounded-full border border-(--color-border) bg-(--color-bg) px-1.5 py-0.5 font-mono text-micro text-(--color-subtle) max-md:hidden">Ctrl K</kbd>
+              <Search aria-hidden="true" className="size-4 shrink-0" />
+              <span className="max-md:hidden">Cari…</span>
+              <kbd className="rounded-chip border border-(--color-border) bg-(--color-bg) px-2 py-0.5 font-mono text-micro text-(--color-subtle) max-md:hidden">{SHORTCUT}</kbd>
             </button>
             <StatusPill />
             {actions && <span className="hidden items-center gap-2 lg:flex">{actions}</span>}
-            {mobileActions && <span className="flex items-center gap-1.5 lg:hidden">{mobileActions}</span>}
+            {mobileActions && <span className="flex items-center gap-2 lg:hidden">{mobileActions}</span>}
             <ThemeToggle className={iconButtonCls({ variant: 'secondary', size: 'md' })} />
           </div>
         </header>
@@ -527,7 +532,7 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
             'relative min-h-0 min-w-0 flex-1 focus:outline-none',
             bleed
               ? 'overflow-hidden'
-              : 'scroll-pt-20 overflow-y-auto px-4 pt-20 pb-4 sm:px-6 sm:pt-22 sm:pb-6 print:overflow-visible print:p-0',
+              : 'scroll-pt-20 overflow-y-auto px-5 pt-20 pb-6 sm:px-8 sm:pt-22 sm:pb-8 print:overflow-visible print:p-0',
           )}
         >
           {children}
@@ -535,7 +540,7 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
       </div>
 
       <Drawer open={drawer} onClose={() => setDrawer(false)} side="left" label="Menu">
-        <div className="flex min-h-full flex-col justify-between gap-4 p-3">
+        <div className="flex min-h-full flex-col justify-between gap-4 p-4">
           <div className="flex flex-col gap-4">
             <div className="flex items-center justify-between gap-2 px-1">
               <Brand />
@@ -543,7 +548,7 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
                 label="Tutup menu"
                 variant="ghost"
                 size="md"
-                icon={<X aria-hidden="true" className="size-4" />}
+                icon={<X aria-hidden="true" className="size-4 shrink-0" />}
                 onClick={() => setDrawer(false)}
               />
             </div>

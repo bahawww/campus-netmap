@@ -8,6 +8,7 @@ import { fitPlan, uploadPlan, usePlan } from '../plan'
 import type { Pt } from '../geo'
 import type { Building, FloorPlan } from '../types'
 import { check, chk, cx, err as errCls, grid2, hint, input as inputCls, label, range, section, summary, tools } from '../ui'
+import { num } from '../format'
 
 // Denah latar per lantai: impor gambar denah, atur posisi/skala/putaran/transparansi, lalu jiplak ruangan di atasnya
 export default function PlanPanel({ building, level }: { building: Building; level: number }) {
@@ -38,7 +39,7 @@ export default function PlanPanel({ building, level }: { building: Building; lev
       variant="secondary"
       size="md"
       loading={busy}
-      icon={withIcon ? <Upload aria-hidden="true" className="size-3.5" /> : undefined}
+      icon={withIcon ? <Upload aria-hidden="true" className="size-4 shrink-0" /> : undefined}
       onClick={() => input.current?.click()}
     >
       {busy ? 'Mengunggah…' : text}
@@ -52,7 +53,7 @@ export default function PlanPanel({ building, level }: { building: Building; lev
     <details className={section} open={!!plan}>
       <summary className={summary}>Denah latar {floor?.name ?? ''}{plan ? '' : ' (impor gambar)'}</summary>
       {!plan ? <>
-        <p className={cx(hint, 'my-1.5')}>Impor gambar denah (PNG, JPG, WebP) lalu jiplak ruangan di atasnya. Gambar hanya tampil di mode edit. PDF: ekspor dulu halamannya ke PNG.</p>
+        <p className={cx(hint, 'my-2')}>Impor gambar denah (PNG, JPG, WebP) lalu jiplak ruangan di atasnya. Gambar hanya tampil di mode edit. PDF: ekspor dulu halamannya ke PNG.</p>
         <div className={tools}>{fileBtn('Impor denah…', true)}</div>
       </> : <>
         <label className={chk}><input type="checkbox" className={check} checked={!plan.hidden} onChange={(e) => set({ hidden: !e.target.checked })} /> Tampilkan</label>
@@ -62,25 +63,25 @@ export default function PlanPanel({ building, level }: { building: Building; lev
             variant={adjust ? 'primary' : 'secondary'}
             size="md"
             disabled={plan.hidden}
-            icon={adjust ? <Check aria-hidden="true" className="size-3.5" /> : <Move aria-hidden="true" className="size-3.5" />}
+            icon={adjust ? <Check aria-hidden="true" className="size-4 shrink-0" /> : <Move aria-hidden="true" className="size-4" />}
             onClick={() => setAdjust(!adjust)}
           >
             {adjust ? 'Selesai geser' : 'Geser denah'}
           </Button>
           <Button variant="secondary" size="md" onClick={() => set(fitPlan(building.outline as Pt[], plan.ratio))}>Pas ke gedung</Button>
         </div>
-        {adjust && <p className={cx(hint, 'my-1.5')}>Seret di peta untuk menggeser gambar. Objek lain tidak bisa dipilih selama mode ini.</p>}
+        {adjust && <p className={cx(hint, 'my-2')}>Seret di peta untuk menggeser gambar. Objek lain tidak bisa dipilih selama mode ini.</p>}
         <div className={grid2}>
           <NumField label="Lebar (m)" value={plan.width} digits={2} step="0.1" onCommit={(v) => { if (v > 0.5 && v < 5000) set({ width: v }) }} />
           <NumField label="Putar (°)" value={plan.rot} digits={1} step="0.5" onCommit={(v) => set({ rot: ((v % 360) + 540) % 360 - 180 })} />
         </div>
-        <p className={cx(hint, 'my-1.5')}>Kalibrasi skala: ukur satu dinding di gambar dengan penggaris, lalu isi panjang sebenarnya.</p>
+        <p className={cx(hint, 'my-2')}>Kalibrasi skala: ukur satu dinding di gambar dengan penggaris, lalu isi panjang sebenarnya.</p>
         <div className={grid2}>
           <label className={label}>Terukur (m) <input className={inputCls} type="number" step="0.01" value={measured} onChange={(e) => setMeasured(e.target.value)} /></label>
           <label className={label}>Sebenarnya (m) <input className={inputCls} type="number" step="0.01" value={real} onChange={(e) => setReal(e.target.value)} /></label>
         </div>
         <div className={tools}>
-          <Button variant="secondary" size="md" disabled={!scaleOk} onClick={() => { set({ width: plan.width * (r / m) }); setMeasured(''); setReal('') }}>Terapkan skala{scaleOk ? ` (×${(r / m).toFixed(3)})` : ''}</Button>
+          <Button variant="secondary" size="md" disabled={!scaleOk} onClick={() => { set({ width: plan.width * (r / m) }); setMeasured(''); setReal('') }}>Terapkan skala{scaleOk ? ` (×${num((r / m), 3)})` : ''}</Button>
         </div>
         <div className={tools}>
           {fileBtn('Ganti gambar…')}
@@ -97,7 +98,7 @@ export default function PlanPanel({ building, level }: { building: Building; lev
         </div>
       </>}
       <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = '' }} />
-      {err && <p className={cx(errCls, 'my-1.5')}>{err}</p>}
+      {err && <p className={cx(errCls, 'my-2')}>{err}</p>}
     </details>
   )
 }

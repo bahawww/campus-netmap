@@ -3,7 +3,7 @@ import { cx } from '../ui'
 const TYPE_LABEL: Record<string, string> = {
   router: 'Router',
   switch: 'Switch',
-  ap: 'Access Point',
+  ap: 'Access point',
   server: 'Server',
   other: 'Lainnya',
 }
@@ -14,7 +14,7 @@ export default function DeviceIcon({ type, className, label }: { type: string; c
   const sr = label === false ? null : (label ?? TYPE_LABEL[type] ?? TYPE_LABEL.other)
   return (
     <>
-      <svg viewBox="0 0 16 16" aria-hidden="true" className={cx('inline-block size-3 shrink-0 text-(--color-muted)', className)} fill="currentColor">
+      <svg viewBox="0 0 16 16" aria-hidden="true" className={cx('inline-block size-4 shrink-0 text-(--color-muted)', className)} fill="currentColor">
         {type === 'router' ? (
           <circle cx="8" cy="8" r="5.5" />
         ) : type === 'switch' ? (

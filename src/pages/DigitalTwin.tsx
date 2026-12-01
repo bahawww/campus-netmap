@@ -146,7 +146,7 @@ function SimSwitch() {
       variant="secondary"
       pressed={sim}
       title="Klik perangkat atau kabel untuk menganggapnya mati; tidak mengubah data peta"
-      icon={<FlaskConical aria-hidden="true" className="size-3.5" />}
+      icon={<FlaskConical aria-hidden="true" className="size-4 shrink-0" />}
       className={cx(sim && 'border-(--color-warning) bg-(--color-surface-warning) text-(--color-warning)')}
       onClick={() => { if (!sim) exitReplay(); setSim(!sim) }}
     >
@@ -167,7 +167,7 @@ function ReplaySwitch() {
       variant="secondary"
       pressed={on}
       title="Lihat status perangkat pada waktu lampau"
-      icon={<History aria-hidden="true" className="size-3.5" />}
+      icon={<History aria-hidden="true" className="size-4 shrink-0" />}
       onClick={() => { if (on) exitReplay(); else { useAnalysis.getState().setSim(false); useReplay.setState({ on: true }) } }}
     >
       Putar ulang
@@ -259,13 +259,13 @@ function MapActionsMenu() {
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
         className={cx(
-          'inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-[background-color,border-color,color] duration-(--motion-dur-fast) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:size-11',
+          'inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-[background-color,border-color,color] duration-(--motion-dur-fast) ease-(--motion-ease-out) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:size-11',
           sim || replayOn
             ? 'border-(--color-accent) bg-(--color-surface-accent) text-(--color-accent)'
             : 'border-(--color-border) bg-(--color-bg) text-(--color-fg) hover:bg-(--color-surface)',
         )}
       >
-        <MoreHorizontal aria-hidden="true" className="size-4" />
+        <MoreHorizontal aria-hidden="true" className="size-4 shrink-0" />
       </button>
       {open && (
         <div
@@ -273,7 +273,7 @@ function MapActionsMenu() {
           role="menu"
           aria-label="Aksi peta lainnya"
           onKeyDown={onMenuKey}
-          className="glass absolute top-full right-0 z-40 mt-1.5 flex w-48 flex-col gap-0.5 rounded-card p-1.5"
+          className="glass enter absolute top-full right-0 z-40 mt-2 flex w-48 flex-col gap-1 rounded-card p-2"
         >
           <button
             type="button"
@@ -281,7 +281,7 @@ function MapActionsMenu() {
             aria-checked={viewParam === 'topologi'}
             onClick={toggleView}
             className={cx(
-              'flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-ctl px-2.5 py-1.5 text-left text-body transition-colors duration-(--motion-dur-fast) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11 sm:hidden',
+              'flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-chip px-3 py-2 text-left text-body transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11 sm:hidden',
               viewParam === 'topologi' ? 'bg-(--color-surface-accent) font-title text-(--color-accent)' : 'text-(--color-fg) hover:bg-(--color-surface)',
             )}
           >
@@ -294,7 +294,7 @@ function MapActionsMenu() {
             aria-checked={replayOn}
             onClick={toggleReplay}
             className={cx(
-              'flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-ctl px-2.5 py-1.5 text-left text-body transition-colors duration-(--motion-dur-fast) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11',
+              'flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-chip px-3 py-2 text-left text-body transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11',
               replayOn ? 'bg-(--color-surface-accent) font-title text-(--color-accent)' : 'text-(--color-fg) hover:bg-(--color-surface)',
             )}
           >
@@ -308,7 +308,7 @@ function MapActionsMenu() {
             aria-checked={sim}
             onClick={toggleSim}
             className={cx(
-              'flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-ctl px-2.5 py-1.5 text-left text-body transition-colors duration-(--motion-dur-fast) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11',
+              'flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-chip px-3 py-2 text-left text-body transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11',
               sim ? 'bg-(--color-surface-warning) font-title text-(--color-warning)' : 'text-(--color-fg) hover:bg-(--color-surface)',
             )}
           >
@@ -334,12 +334,12 @@ function SimPanel({ data }: { data: Data }) {
     return new Set([...simDevices, ...imp.affected].map((id) => b.get(id))).size
   }, [imp, simDevices, data.devices])
   return (
-    <div role="status" className="pointer-events-auto flex max-w-full flex-wrap items-center gap-x-3 gap-y-1.5 rounded-card border border-(--color-warning)/45 bg-(--color-surface-warning) px-3 py-2 text-caption text-(--color-fg) shadow-float">
+    <div role="status" className="enter pointer-events-auto flex max-w-full flex-wrap items-center gap-x-3 gap-y-2 rounded-card border border-(--color-warning)/45 bg-(--color-surface-warning) px-3 py-2 text-caption text-(--color-fg) shadow-float">
       <span className="font-title text-(--color-warning)">Mode simulasi</span>
       {imp ? (
         <span className="tabular-nums">{simDevices.length} mati, {simLinks.length} kabel putus, <span className="font-title">{imp.affected.length}</span> perangkat terdampak, {buildings} gedung, {imp.lostLinks.length} kabel hilang</span>
       ) : <span>Klik perangkat atau kabel untuk menganggapnya mati. Bukan insiden nyata.</span>}
-      <span className="ml-auto flex gap-1.5">
+      <span className="ml-auto flex gap-2">
         <Button size="sm" variant="secondary" disabled={!imp} onClick={resetSim}>Reset</Button>
         <Button size="sm" variant="secondary" onClick={() => setSim(false)}>Keluar</Button>
       </span>
@@ -566,7 +566,7 @@ function TwinBody() {
         style={{ '--side-w': `${side.width}px`, '--sheet-h': side.sheetHeightCss } as React.CSSProperties}
       >
         <div
-          className={cx('hidden touch-none flex-col bg-(--color-bg) px-3.5 select-none max-[700px]:flex', side.sheet === 'peek' ? 'h-14 justify-center gap-1' : 'h-7 items-center justify-center border-b border-(--color-border)')}
+          className={cx('hidden touch-none flex-col bg-(--color-bg) px-4 select-none max-[700px]:flex', side.sheet === 'peek' ? 'h-14 justify-center gap-1' : 'h-7 items-center justify-center border-b border-(--color-border)')}
           onPointerDown={side.startSheetDrag}
         >
           <span className="mx-auto h-1 w-10 rounded-full bg-(--color-border-strong)" />
@@ -579,7 +579,7 @@ function TwinBody() {
                   label="Edit peta"
                   variant="secondary"
                   size="sm"
-                  icon={<PencilRuler aria-hidden="true" className="size-3.5" />}
+                  icon={<PencilRuler aria-hidden="true" className="size-4 shrink-0" />}
                   onPointerDown={(e) => e.stopPropagation()}
                   onPointerEnter={() => void loadEditor()}
                   onClick={enterEdit}
@@ -589,7 +589,7 @@ function TwinBody() {
                 label="Perluas panel"
                 variant="ghost"
                 size="sm"
-                icon={<ChevronUp aria-hidden="true" className="size-4" />}
+                icon={<ChevronUp aria-hidden="true" className="size-4 shrink-0" />}
                 onPointerDown={(e) => e.stopPropagation()}
                 onClick={side.cycleSheet}
               />
@@ -602,7 +602,7 @@ function TwinBody() {
               aria-label="Ubah tinggi panel"
               onClick={side.cycleSheet}
             >
-              {side.sheet === 'full' ? <ChevronDown aria-hidden="true" className="size-4" /> : <ChevronUp aria-hidden="true" className="size-4" />}
+              {side.sheet === 'full' ? <ChevronDown aria-hidden="true" className="size-4 shrink-0" /> : <ChevronUp aria-hidden="true" className="size-4" />}
             </button>
           )}
         </div>
@@ -619,7 +619,7 @@ function TwinBody() {
           aria-valuemin={SIDE_MIN}
           aria-valuemax={sideMax()}
           tabIndex={0}
-          className="absolute inset-y-0 -right-1 z-5 w-2 cursor-col-resize touch-none transition-colors hover:bg-(--color-accent)/30 focus-visible:bg-(--color-accent)/40 focus-visible:outline-2 focus-visible:outline-(--color-accent) active:bg-(--color-accent)/40 max-[700px]:hidden"
+          className="absolute inset-y-0 -right-1 z-5 w-2 cursor-col-resize touch-none transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-accent)/30 focus-visible:bg-(--color-accent)/40 focus-visible:outline-2 focus-visible:outline-(--color-accent) active:bg-(--color-accent)/40 max-[700px]:hidden"
           title="Seret atau tekan panah kiri/kanan: ubah lebar. Klik dua kali: lebar awal"
           onPointerDown={side.startDrag}
           onDoubleClick={side.reset}
@@ -651,7 +651,7 @@ function TwinBody() {
           variant="secondary"
           size="md"
           title="Tampilkan panel (Ctrl+\)"
-          icon={<PanelLeftOpen aria-hidden="true" className="size-4" />}
+          icon={<PanelLeftOpen aria-hidden="true" className="size-4 shrink-0" />}
           className="absolute top-3 left-3 z-6 shadow-float"
           onClick={() => side.setHidden(false)}
         >
@@ -666,16 +666,16 @@ function TwinBody() {
           style={{ left: padLeft }}
         >
           {showFollow && (
-            <div className="on-ink pointer-events-auto flex max-w-full flex-wrap items-center gap-2.5 rounded-card border border-(--color-border) bg-(--color-ink) px-3.5 py-1.5 text-body text-(--color-on-ink) shadow-float">
-              <Eye aria-hidden="true" className="size-3.5 shrink-0" />
-              <span className="inline-flex min-w-0 items-center gap-1.5 truncate">
+            <div className="on-ink enter pointer-events-auto flex max-w-full flex-wrap items-center gap-3 rounded-card bg-(--color-ink) px-4 py-2 text-body text-(--color-on-ink) shadow-float">
+              <Eye aria-hidden="true" className="size-4 shrink-0" />
+              <span className="inline-flex min-w-0 items-center gap-2 truncate">
                 <span>Menonton</span>
                 <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: followed.user.color }} />
                 <span className="truncate font-title text-(--color-on-ink)">{followed.user.name}</span>
               </span>
               <button
                 type="button"
-                className="inline-flex min-h-7 cursor-pointer items-center rounded-full border border-(--color-on-ink)/35 px-2.5 py-0.5 text-caption font-title text-(--color-on-ink) transition-colors duration-(--motion-dur-fast) hover:bg-(--color-on-ink)/15 focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11"
+                className="inline-flex min-h-7 cursor-pointer items-center rounded-ctl border border-(--color-on-ink)/35 px-3 py-0.5 text-caption font-title text-(--color-on-ink) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-on-ink)/15 focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11"
                 onClick={() => follow(null)}
               >
                 Berhenti

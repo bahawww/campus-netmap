@@ -32,6 +32,7 @@ import { ErrorState } from '../components/ui/ErrorState'
 import { InlineConfirm } from '../components/ui/InlineConfirm'
 import { Field, Input, SearchInput, Select } from '../components/ui/Field'
 import { TableSkeleton } from '../components/ui/Skeleton'
+import { PageHeader } from '../components/ui/PageHeader'
 import { Segmented } from '../components/ui/Segmented'
 import { TabPanel, Tabs } from '../components/ui/Tabs'
 import { toast } from '../components/ui/Toast'
@@ -44,6 +45,7 @@ import { RolePicker } from '../account/RolePicker'
 import { PERMS, ROLE, ROLES, usernameFrom, type Role } from '../account/roles'
 import { SettingRow } from '../account/SettingRow'
 import { enterCls, enterDelay } from '../formwork/styles'
+import { relTime, time, dateTime } from '../format'
 
 interface AuditUser {
   id: number
@@ -113,16 +115,13 @@ const ACTION_GROUPS = [
   { value: 'backup', label: 'Backup' },
 ] as const
 
-const FMT_TIME = new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false })
-const FMT_DATE_TIME = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })
 
 function fmtAuditTime(t: number, refDateStr: string) {
-  return new Date(t).toDateString() === refDateStr ? FMT_TIME.format(t) : FMT_DATE_TIME.format(t)
+  return new Date(t).toDateString() === refDateStr ? time(t) : dateTime(t)
 }
 
 function fmtRelative(t: number, now: number) {
-  const m = Math.max(1, Math.round((now - t) / 60_000))
-  return m < 60 ? `${m} mnt lalu` : m < 1440 ? `${Math.round(m / 60)} jam lalu` : `${Math.round(m / 1440)} hari lalu`
+  return relTime(t, now)
 }
 
 function actionMeta(action: string): { tone: Tone; icon: typeof LogIn; label: string; isFail: boolean } {
@@ -208,7 +207,7 @@ function UserManage({ u, self, id, onDone }: { u: AuditUser; self: boolean; id: 
         <form key={u.role} onSubmit={submit} className="flex flex-col gap-3" {...webmcpFormProps({ name: 'admin_set_user_role', description: "Change a user's role (viewer, editor, admin)." })}>
           {hidden('role')}
           <RolePicker defaultValue={u.role} label={`Peran ${u.username}`} />
-          <Button type="submit" size="sm" variant="primary" className="self-start">Simpan peran</Button>
+          <Button type="submit" size="sm" variant="secondary" className="self-start">Simpan peran</Button>
         </form>
       </SettingRow>
       <SettingRow title="Kata sandi" desc="Atur sandi baru lalu berikan ke pemilik akun. Semua sesinya langsung berakhir.">
@@ -260,7 +259,7 @@ function AddUser({ onDone, onCancel }: { onDone: () => void; onCancel: () => voi
     <section
       aria-labelledby="tambah-pengguna-judul"
       onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onCancel() } }}
-      className="enter rounded-card border border-(--color-border) bg-(--color-surface) p-4 md:p-6"
+      className="enter rounded-card bg-(--color-surface) p-4 md:p-6"
     >
       <div className="mb-5 flex flex-col gap-1">
         <h2 id="tambah-pengguna-judul" className="text-body font-title text-(--color-fg)">Tambah pengguna</h2>
@@ -481,7 +480,7 @@ export default function Access() {
       variant="ghost"
       aria-expanded={managing === u.id}
       aria-controls={managing === u.id ? `kelola-${u.id}` : undefined}
-      iconEnd={<ChevronDown aria-hidden="true" className={cx('size-3.5 transition-transform duration-(--motion-dur-fast) motion-reduce:transition-none', managing === u.id && 'rotate-180')} />}
+      iconEnd={<ChevronDown aria-hidden="true" className={cx('size-4 shrink-0 transition-transform duration-(--motion-dur-fast) ease-(--motion-ease-out) motion-reduce:transition-none', managing === u.id && 'rotate-180')} />}
       onClick={() => setManaging((m) => (m === u.id ? null : u.id))}
     >
       Kelola<span className="sr-only"> {u.username}</span>
@@ -493,7 +492,6 @@ export default function Access() {
       {
         key: 'time',
         header: 'Waktu',
-        mono: true,
         muted: true,
         cell: (x) => {
           const iso = new Date(x.t).toISOString()
@@ -517,8 +515,8 @@ export default function Access() {
           const meta = actionMeta(x.action)
           const Icon = meta.icon
           return (
-            <Badge tone={meta.tone} variant={meta.isFail ? 'solid' : 'soft'}>
-              <Icon aria-hidden="true" className="size-3 shrink-0" />
+            <Badge tone={meta.tone}>
+              <Icon aria-hidden="true" className="size-4 shrink-0" />
               <span>{meta.label}</span>
             </Badge>
           )
@@ -543,23 +541,21 @@ export default function Access() {
   return (
     <Shell crumbs={[{ label: 'NetTwin Kampus', href: '/' }, { label: 'Akses' }]}>
       <div className="mx-auto flex max-w-[1200px] flex-col gap-6">
-        <header className="flex flex-wrap items-end justify-between gap-4">
-          <div className="flex min-w-0 flex-col gap-1">
-            <h1 className="text-xl font-title text-(--color-fg)">Akses</h1>
-            <p className="text-body text-(--color-muted)">Kelola siapa yang bisa masuk ke NetTwin dan apa yang boleh mereka ubah.</p>
-          </div>
-          {usersState.status === 'ready' && (
+        <PageHeader
+          title="Akses"
+          subtitle="Kelola siapa yang bisa masuk ke NetTwin dan apa yang boleh mereka ubah."
+          actions={usersState.status === 'ready' && (
             <Button
-              variant="primary"
+              variant={adding ? 'secondary' : 'primary'}
               size="sm"
-              icon={<UserPlus aria-hidden="true" className="size-3.5" />}
+              icon={<UserPlus aria-hidden="true" className="size-4 shrink-0" />}
               aria-expanded={adding}
               onClick={() => { setTab('pengguna'); setAdding((v) => !v) }}
             >
               Tambah pengguna
             </Button>
           )}
-        </header>
+        />
 
         {bothDenied ? (
           <EmptyState
@@ -580,7 +576,7 @@ export default function Access() {
           <>
             {failed24h > 0 && (
               <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-(--color-error)/30 bg-(--color-surface-error) px-4 py-3">
-                <span className="flex items-center gap-2.5 text-body text-(--color-fg)">
+                <span className="flex items-center gap-3 text-body text-(--color-fg)">
                   <ShieldAlert aria-hidden="true" className="size-4 shrink-0 text-(--color-error)" />
                   <span><span className="font-title tabular-nums">{failed24h}</span> percobaan masuk gagal dalam 24 jam terakhir.</span>
                 </span>
@@ -595,9 +591,9 @@ export default function Access() {
               variant="underline"
               idPrefix="akses"
               items={[
-                { id: 'pengguna', label: 'Pengguna', icon: <Users aria-hidden="true" className="size-3.5" />, badge: usersState.status === 'ready' ? users.length : undefined },
-                { id: 'peran', label: 'Peran', icon: <ShieldCheck aria-hidden="true" className="size-3.5" /> },
-                { id: 'log', label: 'Log aktivitas', icon: <History aria-hidden="true" className="size-3.5" /> },
+                { id: 'pengguna', label: 'Pengguna', icon: <Users aria-hidden="true" className="size-4 shrink-0" />, badge: usersState.status === 'ready' ? users.length : undefined },
+                { id: 'peran', label: 'Peran', icon: <ShieldCheck aria-hidden="true" className="size-4 shrink-0" /> },
+                { id: 'log', label: 'Log aktivitas', icon: <History aria-hidden="true" className="size-4 shrink-0" /> },
               ]}
             />
 
@@ -653,7 +649,7 @@ export default function Access() {
                         const self = u.username === myUsername
                         return (
                           <li key={u.id} className={enterCls} style={enterDelay(Math.min(i, 8))}>
-                            <div className={cx('flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 transition-colors duration-(--motion-dur-fast) motion-reduce:transition-none', managing === u.id ? 'bg-(--color-surface)' : 'hover:bg-(--color-surface-2)/40')}>
+                            <div className={cx('flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) motion-reduce:transition-none', managing === u.id ? 'bg-(--color-surface)' : 'hover:bg-(--color-surface-2)/40')}>
                               <div className="flex min-w-0 flex-[1_1_15rem] items-center gap-3">
                                 <Avatar name={u.name} seed={u.username} />
                                 <div className="flex min-w-0 flex-col">
@@ -714,7 +710,7 @@ export default function Access() {
                         const ok = p.roles.includes(r)
                         return (
                           <li key={p.label} className={cx('flex items-start gap-2 text-caption', ok ? 'text-(--color-fg)' : 'text-(--color-subtle)')}>
-                            {ok ? <Check aria-hidden="true" className="mt-px size-3.5 shrink-0 text-(--color-success)" /> : <Minus aria-hidden="true" className="mt-px size-3.5 shrink-0" />}
+                            {ok ? <Check aria-hidden="true" className="mt-px size-4 shrink-0 text-(--color-success)" /> : <Minus aria-hidden="true" className="mt-px size-4 shrink-0" />}
                             <span>{p.label}<span className="sr-only">{ok ? ' (diizinkan)' : ' (tidak diizinkan)'}</span></span>
                           </li>
                         )
@@ -747,7 +743,7 @@ export default function Access() {
                   <Button
                     variant="secondary"
                     size="sm"
-                    icon={<Download aria-hidden="true" className="size-3.5" />}
+                    icon={<Download aria-hidden="true" className="size-4 shrink-0" />}
                     loading={exporting}
                     disabled={logState.status !== 'ready' || !filteredLog.length}
                     onClick={() => void handleExportCsv()}
@@ -824,7 +820,7 @@ export default function Access() {
                         <Button
                           variant="ghost"
                           size="sm"
-                          icon={<RotateCcw aria-hidden="true" className="size-3.5" />}
+                          icon={<RotateCcw aria-hidden="true" className="size-4 shrink-0" />}
                           onClick={resetAuditFilters}
                         >
                           Reset
@@ -860,11 +856,11 @@ export default function Access() {
                       return (
                         <div className="flex flex-col gap-2">
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <Badge tone={meta.tone} variant={meta.isFail ? 'solid' : 'soft'} size="sm">
-                              <Icon aria-hidden="true" className="size-3 shrink-0" />
+                            <Badge tone={meta.tone} size="sm">
+                              <Icon aria-hidden="true" className="size-4 shrink-0" />
                               <span>{meta.label}</span>
                             </Badge>
-                            <time dateTime={iso} title={iso} className="font-mono text-caption text-(--color-muted) tabular-nums">
+                            <time dateTime={iso} title={iso} className="text-caption text-(--color-muted) tabular-nums">
                               {fmtAuditTime(x.t, logRefDate)}
                             </time>
                           </div>

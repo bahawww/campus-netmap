@@ -3,7 +3,9 @@ import { useSync } from '../collab'
 import { useEditor, usePointer } from '../editorStore'
 import { useDataStore } from '../dataStore'
 import { bbox, mPerDeg, type Pt } from '../geo'
+import { cx, floating } from '../ui'
 import { useMapStore } from '../store'
+import { unit } from '../format'
 
 // Kalimat panduan sesuai alat dan langkah yang sedang berjalan
 function hint(ed: ReturnType<typeof useEditor.getState>, nSel: number): string {
@@ -37,31 +39,31 @@ export default function Hud() {
   const local = ed.focus && p && outline?.length ? (() => { const b = bbox(outline), m = mPerDeg((b.minY + b.maxY) / 2); return [(p[0] - b.minX) * m.x, (p[1] - b.minY) * m.y] })() : null
   return (
     <div
-      className="on-ink pointer-events-none flex w-full flex-wrap items-center gap-x-3.5 gap-y-1.5 rounded-card border border-(--color-border) bg-(--color-ink) px-3.5 py-2 text-caption text-(--color-on-ink) shadow-float"
+      className={cx(floating, 'enter pointer-events-none flex w-full flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2 text-caption')}
     >
       <span className="flex-[1_1_320px]">{hint(ed, nSel)}</span>
       {ed.numInput && (
         <span className="inline-flex items-center gap-1 rounded-full bg-(--color-accent-fill) px-2 py-0.5 text-body font-title text-(--color-on-fill)">
-          <Keyboard aria-hidden="true" className="size-3.5 shrink-0" />
+          <Keyboard aria-hidden="true" className="size-4 shrink-0" />
           {ed.numInput}
         </span>
       )}
       {ed.snapLabel && (
-        <span className="inline-flex items-center gap-1 rounded-full bg-(--color-surface-success) px-1.5 py-0.5 font-title text-(--color-success)">
-          <Crosshair aria-hidden="true" className="size-3 shrink-0" />
+        <span className="inline-flex items-center gap-1 rounded-full bg-(--color-surface-success) px-2 py-0.5 font-title text-(--color-success)">
+          <Crosshair aria-hidden="true" className="size-4 shrink-0" />
           {ed.snapLabel}
         </span>
       )}
       {ed.notice && (
-        <span role="status" className="rounded-full bg-(--color-surface-error) px-1.5 py-0.5 font-title text-(--color-error)">
+        <span role="status" className="rounded-full bg-(--color-surface-error) px-2 py-0.5 font-title text-(--color-error)">
           {ed.notice}
         </span>
       )}
       <span className="text-(--color-on-ink)/75 tabular-nums">
         {ed.focus ? 'Fokus · ' : ''}{ed.snapOn ? 'Snap' : 'Snap mati'} · {ed.ortho ? 'Ortho' : 'Ortho mati'}{ed.grid ? ` · Grid ${ed.grid} m` : ''}{sync !== 'online' ? ' · Offline' : ''}
       </span>
-      {local ? <span className="font-mono text-(--color-on-ink) tabular-nums">x {local[0].toFixed(2)} m · y {local[1].toFixed(2)} m</span>
-        : p && <span className="font-mono text-(--color-on-ink)/75 tabular-nums">{p[1].toFixed(6)}, {p[0].toFixed(6)}</span>}
+      {local ? <span className="text-(--color-on-ink) tabular-nums">x {unit(local[0], 'm', 2)} · y {unit(local[1], 'm', 2)}</span>
+        : p && <span className="text-(--color-on-ink)/75 tabular-nums">{p[1].toFixed(6)}, {p[0].toFixed(6)}</span>}
     </div>
   )
 }

@@ -7,7 +7,7 @@ import { floorName } from './dataUtil'
 import { MAP, resolveStoredColor } from './mapPalette'
 
 // Laporan: Excel (inventaris perangkat + daftar kabel) dan PDF (denah per lantai + tabel). Library dimuat saat dibutuhkan.
-const TYPE: Record<string, string> = { router: 'Router', switch: 'Switch', ap: 'Access Point', server: 'Server' }
+const TYPE: Record<string, string> = { router: 'Router', switch: 'Switch', ap: 'Access point', server: 'Server' }
 const KIND: Record<string, string> = { utp: 'UTP', fiber: 'Fiber', wireless: 'Wireless' }
 
 // Tiap baris membawa id gedung sumbernya (b) supaya filter per gedung tidak bergantung pada teks tabel.

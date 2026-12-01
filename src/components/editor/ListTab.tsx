@@ -3,6 +3,7 @@ import { cx, h2, hint, input, item, tools } from '../../ui'
 import { Button } from '../ui/Button'
 import DeviceIcon from '../DeviceIcon'
 import { type EditorCtx } from './ctx'
+import { unit } from '../../format'
 
 export default function ListTab({ ctx }: { ctx: EditorCtx }) {
   const { data, routeLinks, setTool, selectedIds, select, query, setQuery, rooms, devs, lenOf, scopeOf, SCOPE, crossLinks, floorLabel, floorLinks, totals, devName, floorDoors, goTo } = ctx
@@ -46,7 +47,7 @@ export default function ListTab({ ctx }: { ctx: EditorCtx }) {
       </div>
 
       <h2 className={h2}>Kabel di lantai ini ({floorLinks.length})</h2>
-      <p className={hint}>Total semua gedung: {Object.entries(totals).map(([k, v]) => `${k} ${v.toFixed(0)} m`).join(' · ') || 'belum ada'}</p>
+      <p className={hint}>Total semua gedung: {Object.entries(totals).map(([k, v]) => `${k} ${unit(v, 'm', 0)}`).join(' · ') || 'belum ada'}</p>
       {floorLinks.length > 0 && (
         <div className={tools}>
           <Button variant="secondary" size="md" title="Rute siku otomatis untuk semua kabel di lantai ini" onClick={() => routeLinks(floorLinks.map((l) => l.id), 'orth')}>Rapikan semua</Button>
@@ -59,7 +60,7 @@ export default function ListTab({ ctx }: { ctx: EditorCtx }) {
           <div className="space-y-0.5">
             {crossLinks.map((l) => (
               <button key={l.id} type="button" className={cx(item(selectedIds.includes(l.id)), 'block w-full text-left')} onClick={() => { setTool('select'); select([l.id]) }}>
-                {devName(l.a)} ↔ {devName(l.b)} <small className="ml-1 text-caption text-(--color-muted)">{SCOPE[scopeOf(l)]} · {l.kind} · {lenOf(l).toFixed(1)} m{l.label ? ` · ${l.label}` : ''}</small>
+                {devName(l.a)} ↔ {devName(l.b)} <small className="ml-1 text-caption text-(--color-muted)">{SCOPE[scopeOf(l)]} · {l.kind} · {unit(lenOf(l), 'm', 1)}{l.label ? ` · ${l.label}` : ''}</small>
               </button>
             ))}
           </div>
@@ -68,7 +69,7 @@ export default function ListTab({ ctx }: { ctx: EditorCtx }) {
       <div className="space-y-0.5">
         {floorLinks.map((l) => (
           <button key={l.id} type="button" className={cx(item(selectedIds.includes(l.id)), 'block w-full text-left')} onClick={() => { setTool('select'); select([l.id]) }}>
-            {devName(l.a)} ↔ {devName(l.b)} <small className="ml-1 text-caption text-(--color-muted)">{l.kind} · {lenOf(l).toFixed(1)} m{l.label ? ` · ${l.label}` : ''}</small>
+            {devName(l.a)} ↔ {devName(l.b)} <small className="ml-1 text-caption text-(--color-muted)">{l.kind} · {unit(lenOf(l), 'm', 1)}{l.label ? ` · ${l.label}` : ''}</small>
           </button>
         ))}
       </div>
@@ -80,7 +81,7 @@ export default function ListTab({ ctx }: { ctx: EditorCtx }) {
             setTool('select')
             select(e.shiftKey ? [...selectedIds, f.properties.id] : [f.properties.id])
           }}>
-            {f.properties.locked && <Lock aria-label="Terkunci" className="mr-1 inline-block size-3.5 shrink-0 text-(--color-muted)" />}
+            {f.properties.locked && <Lock aria-label="Terkunci" className="mr-1 inline-block size-4 shrink-0 text-(--color-muted)" />}
             {f.properties.code ? <b>{f.properties.code} </b> : null}
             {f.properties.name || '(tanpa nama)'}{' '}
             <small className="ml-1 text-caption text-(--color-muted)">{f.properties.kind === 'corridor' ? 'koridor' : f.properties.kind === 'stair' ? 'tangga' : f.properties.kind === 'void' ? 'void' : 'ruang'}</small>

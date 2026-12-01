@@ -3,14 +3,15 @@ import { Pause, Play } from '../icons'
 import { authed, useReplay, type LiveState } from '../live'
 import { Segmented } from '../formwork/ui'
 import { Button, IconButton } from './ui/Button'
-import { cx } from '../ui'
+import { cx, floating } from '../ui'
+import { dateTime } from '../format'
 
 // Putar ulang status peta dari /api/status/at (status_events di server). Status historis ditaruh di useReplay (src/live.ts)
 // sehingga warna peta mengikuti waktu yang dipilih; status live tidak menimpa selama mode ini aktif.
 type Range = { oldest: number | null; now: number; marks: { t: number; status: 'up' | 'down' }[] }
 type Speed = '1' | '10' | '60'
 const DEBOUNCE_MS = 250, STEP_MS = 1000
-const fmt = (t: number) => new Date(t).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'medium' })
+const fmt = (t: number) => dateTime(t, { dateStyle: 'medium', timeStyle: 'medium' })
 
 export default function ReplayBar() {
   const [range, setRange] = useState<Range | null>(null)
@@ -64,7 +65,7 @@ export default function ReplayBar() {
   const shown = useReplay((s) => s.t)
 
   return (
-    <div role="region" aria-label="Putar ulang status" className="pointer-events-auto flex w-[min(720px,100%)] flex-col gap-1.5 rounded-card border border-(--color-accent)/40 bg-(--color-surface-accent) px-3 py-2 text-caption text-(--color-fg) shadow-float">
+    <div role="region" aria-label="Putar ulang status" className={cx(floating, 'pointer-events-auto flex w-[min(720px,100%)] flex-col gap-1.5 px-3 py-2 text-caption text-(--color-fg)')}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         <span className="font-title text-(--color-accent)">Putar ulang</span>
         <span aria-live="polite" className="tabular-nums">{shown !== null ? <>Menampilkan <strong className="font-title">{fmt(shown)}</strong></> : range && !range.oldest ? 'Belum ada riwayat status.' : 'Memuat riwayat…'}</span>
@@ -74,7 +75,7 @@ export default function ReplayBar() {
             size="sm"
             disabled={!range?.oldest}
             label={active ? 'Jeda' : 'Putar'}
-            icon={active ? <Pause aria-hidden="true" className="size-3.5" /> : <Play aria-hidden="true" className="size-3.5" />}
+            icon={active ? <Pause aria-hidden="true" className="size-4 shrink-0" /> : <Play aria-hidden="true" className="size-4" />}
             onClick={() => { if (t >= max) { setT(min); setPlaying(true) } else setPlaying(!active) }}
           />
           <Segmented label="Kecepatan" size="sm" value={speed} onChange={setSpeed} options={[{ value: '1', label: '1x' }, { value: '10', label: '10x' }, { value: '60', label: '60x' }]} />

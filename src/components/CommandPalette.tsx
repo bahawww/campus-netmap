@@ -171,8 +171,8 @@ function CommandPaletteBody({ onClose }: { onClose: () => void }) {
         meta: a.kind,
         icon: <TriangleAlert aria-hidden="true" className="size-4 shrink-0 text-(--color-error)" />,
         badge: openState
-          ? <Badge tone="error" variant="solid" size="sm">Terbuka</Badge>
-          : <Badge tone="warning" size="sm">{a.state === 'ack' ? 'Diakui' : 'Terdampak'}</Badge>,
+          ? <Badge tone="error" dot size="sm">Terbuka</Badge>
+          : <Badge tone="warning" dot size="sm">{a.state === 'ack' ? 'Diakui' : 'Terdampak'}</Badge>,
         run: () => {
           onClose()
           navigate('/alarm')
@@ -307,7 +307,7 @@ function CommandPaletteBody({ onClose }: { onClose: () => void }) {
             onChange={(e) => { setQuery(e.target.value); setActiveIdx(0) }}
             onKeyDown={onKeyDown}
             placeholder="Cari perangkat, IP, gedung, ruang, alarm, halaman..."
-            className="h-10 w-full rounded-full border border-(--color-border-strong) bg-(--color-bg) pr-9 pl-9 text-body text-(--color-fg) placeholder:text-(--color-subtle) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11"
+            className="h-10 w-full rounded-ctl border border-(--color-border-strong) bg-(--color-bg) pr-9 pl-9 text-body text-(--color-fg) placeholder:text-(--color-subtle) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11"
           />
           {query && (
             <IconButton
@@ -315,7 +315,7 @@ function CommandPaletteBody({ onClose }: { onClose: () => void }) {
               variant="ghost"
               size="sm"
               className="absolute right-1.5"
-              icon={<X aria-hidden="true" className="size-3.5" />}
+              icon={<X aria-hidden="true" className="size-4 shrink-0" />}
               onClick={() => { setQuery(''); setActiveIdx(0); inputRef.current?.focus() }}
             />
           )}
@@ -326,9 +326,9 @@ function CommandPaletteBody({ onClose }: { onClose: () => void }) {
             <p className="px-3 py-8 text-center text-body text-(--color-muted)">Tidak ada hasil untuk &ldquo;{query}&rdquo;.</p>
           ) : (
             grouped.map((g, gi) => (
-              <div key={g.name} className={cx(gi > 0 && 'mt-1.5 border-t border-(--color-border) pt-1.5')}>
-                <div className="px-2.5 py-1 text-caption text-(--color-subtle)">{g.name}</div>
-                <div className="flex flex-col gap-0.5">
+              <div key={g.name} className={cx(gi > 0 && 'mt-2 border-t border-(--color-border) pt-2')}>
+                <div className="px-3 py-1 text-caption text-(--color-subtle)">{g.name}</div>
+                <div className="flex flex-col gap-1">
                   {g.entries.map(({ item, index }) => {
                     const active = index === safeIdx
                     return (
@@ -343,7 +343,7 @@ function CommandPaletteBody({ onClose }: { onClose: () => void }) {
                         onMouseEnter={() => setActiveIdx(index)}
                         onClick={(e) => item.run(e.shiftKey)}
                         className={cx(
-                          'flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-ctl px-2.5 py-2 text-left transition-colors duration-(--motion-dur-fast) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11',
+                          'flex min-h-10 w-full cursor-pointer items-center gap-3 rounded-ctl px-3 py-2 text-left transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11',
                           active ? 'bg-(--color-surface-accent) text-(--color-fg)' : 'text-(--color-fg) hover:bg-(--color-surface)',
                         )}
                       >

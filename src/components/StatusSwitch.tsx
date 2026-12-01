@@ -1,4 +1,5 @@
 import { useDataStore } from '../dataStore'
+import { Dot } from '../formwork/ui'
 import type { DeviceProps } from '../types'
 import { Segmented } from './ui/Segmented'
 
@@ -19,8 +20,8 @@ export default function StatusSwitch({ dev }: { dev: DeviceProps }) {
       className="my-1"
       options={[
         { value: 'ping', label: 'Ping' },
-        { value: 'up', label: 'Normal', tone: 'success' },
-        { value: 'down', label: 'Mati', tone: 'error' },
+        { value: 'up', label: <><Dot tone="success" />Normal</>, tone: 'success' },
+        { value: 'down', label: <><Dot tone="error" />Mati</>, tone: 'error' },
       ]}
     />
   )

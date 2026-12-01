@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { cx } from './cx'
-import { TONE_BG, TONE_SURFACE, TONE_TEXT, type Tone } from '../../formwork/styles'
+import { TONE_BG, TONE_TEXT, type Tone } from '../../formwork/styles'
 
 const SOLID: Record<Tone, string> = {
   success: 'bg-(--color-success-fill) text-(--color-on-fill)',
@@ -33,12 +33,15 @@ export function Badge({
   className?: string
   children: ReactNode
 }) {
-  const toneCls = variant === 'solid' ? SOLID[tone] : variant === 'outline' ? OUTLINE[tone] : cx(TONE_SURFACE[tone], TONE_TEXT[tone])
+  const softCls = dot
+    ? cx('bg-(--color-surface-2)', tone === 'neutral' ? 'text-(--color-muted)' : 'text-(--color-fg)')
+    : cx('bg-(--color-surface-2)', TONE_TEXT[tone])
+  const toneCls = variant === 'solid' ? SOLID[tone] : variant === 'outline' ? OUTLINE[tone] : softCls
   return (
     <span
       className={cx(
-        'inline-flex shrink-0 items-center gap-1.5 rounded-full font-title whitespace-nowrap',
-        size === 'sm' ? 'px-1.5 py-0.5 text-micro' : 'px-2 py-0.5 text-caption',
+        'inline-flex shrink-0 items-center gap-1 rounded-full font-title whitespace-nowrap',
+        size === 'sm' ? 'px-2 py-0.5 text-micro' : 'px-2 py-0.5 text-caption',
         toneCls,
         className,
       )}
