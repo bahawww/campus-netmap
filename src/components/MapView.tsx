@@ -121,6 +121,8 @@ export default function MapView({
   const { editing, mode, tool, draft, cursor, selectedIds, guides, select: selectRooms, toggle, mapClick, setCursor, setGuides, finishPoly, linkFrom, linkClick, snapMark, fit, setSnap, showDims } = useEditor()
   const sim = useAnalysis((s) => s.sim) && !editing
   const [hover, setHover] = useState<string | null>(null)
+  const [hoverCable, setHoverCable] = useState(false)
+  const [cablePopup, setCablePopup] = useState<{ id: string; lng: number; lat: number; label: string; down: boolean } | null>(null)
   const [bearing, setBearing] = useState(0)
   const [is3d, set3d] = useState(false)
   const show3d = is3d && !editing
@@ -378,6 +380,22 @@ export default function MapView({
   const onClick = (e: MapLayerMouseEvent) => {
     const feats = e.features ?? []
     const dev = feats.find(isDev)
+    // Di mode 3D, kabel custom layer tidak masuk e.features; cek pick layar sebelum klik balok lantai/gedung
+    if (show3d && !dev) {
+      const cid = cables3dRef.current?.layer.pick(e.point)
+      if (cid) {
+        if (sim) useAnalysis.getState().toggleSimLink(cid)
+        else {
+          const info = cables3dRef.current?.layer.meta(cid)
+          if (info) {
+            select(null)
+            setCablePopup({ id: cid, lng: e.lngLat.lng, lat: e.lngLat.lat, label: info.label, down: info.down })
+          }
+        }
+        return
+      }
+    }
+    if (cablePopup) setCablePopup(null)
     const bf = feats.find((x) => x.layer.id === 'bld-fill' || x.layer.id === 'bld-fill-near')
     const f = dev ?? feats.find((x) => x.layer.id === 'doors-hit') ?? feats.find((x) => x.layer.id === 'links-hit') ?? feats.find((x) => x.layer.id === 'rooms-fill')
     const id = f?.properties?.id as string | undefined
@@ -545,6 +563,10 @@ export default function MapView({
       const h = feats.find((x) => isDev(x) && x.properties?.building === building.id) ?? feats.find((x) => x.layer.id === 'rooms-fill' && x.properties?.building === building.id)
       setHover((h?.properties?.id as string | undefined) ?? null)
     } else if (hover) setHover(null)
+    if (show3d && showLinks) {
+      const hit = !(e.features ?? []).some(isDev) && !!cables3dRef.current?.layer.pick(e.point)
+      if (hit !== hoverCable) setHoverCable(hit)
+    } else if (hoverCable) setHoverCable(false)
     if (linking) return linkFrom ? setCursor([e.lngLat.lng, e.lngLat.lat]) : undefined
     if (!drawing && !(editing && tool === 'door')) return
     const a = aim(e)
@@ -641,7 +663,7 @@ export default function MapView({
         <text x="12" y="2.9" textAnchor="middle" fontSize="5" fontWeight="700" fill="currentColor" stroke={pal.surface.bg} strokeWidth="0.8" paintOrder="stroke">N</text>
       </svg>
     </button>
-    {!editing && <button className={cx(mapBtn, 'absolute right-3 top-26 z-2 size-10 text-caption font-title')} title={is3d ? 'Tampilan 2D' : 'Tampilan gedung 3D'} aria-label="Tampilan gedung 3D" aria-pressed={is3d} onClick={() => set3d((v) => !v)}>{is3d ? '2D' : '3D'}</button>}
+    {!editing && <button className={cx(mapBtn, 'absolute right-3 top-26 z-2 size-10 text-caption font-title')} title={is3d ? 'Tampilan 2D' : 'Tampilan gedung 3D'} aria-label="Tampilan gedung 3D" aria-pressed={is3d} onClick={() => { set3d((v) => !v); setCablePopup(null); setHoverCable(false) }}>{is3d ? '2D' : '3D'}</button>}
     </>}
     {focusOn && <Ruler mapRef={mapRef} outline={building.outline as Pt[]} />}
     <Map
@@ -678,7 +700,7 @@ export default function MapView({
       }}
       onDblClick={drawing && poly ? (e) => { e.preventDefault(); finishPoly() } : undefined}
       doubleClickZoom={!(drawing && poly)}
-      cursor={planMove ? 'move' : drawing || placing || linking || (editing && tool === 'door') ? 'crosshair' : hover ? 'grab' : undefined}
+      cursor={planMove ? 'move' : drawing || placing || linking || (editing && tool === 'door') ? 'crosshair' : hover ? 'grab' : show3d && hoverCable ? 'pointer' : undefined}
       style={{ width: '100%', height: '100%' }}
     >
       {focusData && (
@@ -865,6 +887,16 @@ export default function MapView({
           </Popup>
         )
       })()}
+      {show3d && cablePopup && (
+        <Popup longitude={cablePopup.lng} latitude={cablePopup.lat} onClose={() => setCablePopup(null)} closeOnClick={false} focusAfterOpen={false} maxWidth="230px" className="font-sans text-caption text-(--color-fg) [&_.maplibregl-popup-close-button]:size-6 [&_.maplibregl-popup-close-button]:rounded-ctl [&_.maplibregl-popup-close-button]:text-base [&_.maplibregl-popup-close-button]:text-(--color-muted) [&_.maplibregl-popup-content]:px-3 [&_.maplibregl-popup-content]:py-2.5">
+          <div className="mb-1 pr-5">
+            <b className="block truncate text-caption font-title text-(--color-fg)">{cablePopup.label}</b>
+          </div>
+          <div className="text-micro">
+            <span className={cablePopup.down ? stDown : stUp}>{cablePopup.down ? 'Mati' : 'Normal'}</span>
+          </div>
+        </Popup>
+      )}
       {/* Terakhir supaya balok menutupi denah 2D di bawahnya; agak transparan agar kubus perangkat di dalam tetap terbaca */}
       <Source id="bld-3d" type="geojson" data={floors3d}>
         <Layer id="bld-3d" type="fill-extrusion" layout={{ visibility: show3d ? 'visible' : 'none' }} paint={{ 'fill-extrusion-color': ['case', ['get', 'cur'], pal.sig.select, ['match', ['get', 'health'], 'warn', pal.bld.outlineWarn, 'down', pal.bld.outlineDown, 'unknown', pal.bld.outlineUnknown, pal.bld.outline]], 'fill-extrusion-base': ['get', 'base'], 'fill-extrusion-height': ['get', 'top'], 'fill-extrusion-opacity': 0.45 }} />
