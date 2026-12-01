@@ -36,7 +36,7 @@ describe('pagar kebersihan Fase 6b (Alarm, Anomali, Pemantauan, AreaChart)', () 
   it('setiap halaman 6b memiliki heading <h1> dan state URL lewat useQueryState', () => {
     for (const file of ['src/pages/Alarms.tsx', 'src/pages/Anomalies.tsx', 'src/pages/Monitoring.tsx'] as const) {
       const src = read(file)
-      expect(src, `${file} wajib memiliki <h1>`).toContain('<h1')
+      expect(src, `${file} wajib memiliki <h1> (langsung atau lewat PageHeader)`).toMatch(/<h1\b|<PageHeader\b/)
       expect(src, `${file} wajib memakai useQueryState`).toContain('useQueryState')
     }
   })

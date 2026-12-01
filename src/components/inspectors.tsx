@@ -17,6 +17,7 @@ import { toast } from './ui/Toast'
 import type { Doors, Devices, Link } from '../types'
 import type { Data } from '../dataStore'
 import { floorLabel } from '../dataUtil'
+import { unit } from '../format'
 
 // Panel properti objek terpilih di editor: kabel, pintu, perangkat. Ruangan/tangga ada di SelectionInspector.
 // Isian angka: disimpan saat Enter atau keluar dari kotak, Esc = kembalikan
@@ -75,8 +76,8 @@ export function LinkInspector({ link }: { link: Link }) {
         <label className={labelCls}>Port {devName(link.a)} <input className={input} value={link.portA ?? ''} placeholder="ether1" onChange={(e) => updateLink(link.id, { portA: e.target.value })} /></label>
         <label className={labelCls}>Port {devName(link.b)} <input className={input} value={link.portB ?? ''} placeholder="ether2" onChange={(e) => updateLink(link.id, { portB: e.target.value })} /></label>
       </div>
-      {scopeOf(link) !== 'floor' && (() => { const a = devF(link.a), b = devF(link.b), m = a && b ? linkMeta(link, a, b) : null; return m && <p className={hint}><b>Kabel {SCOPE[scopeOf(link)]}</b>: {m.flat.toFixed(1)} m mendatar + {m.rise.toFixed(1)} m vertikal ({scopeOf(link) === 'backbone' ? 'turun ke lantai dasar di kedua ujung' : '3,5 m per lantai'}). {devF(link.a) && floorLabel(devF(link.a)!)} ↔ {devF(link.b) && floorLabel(devF(link.b)!)}</p> })()}
-      <p className={hint}>Panjang jalur: <b>{lenOf(link).toFixed(1)} m</b> ({(link.via?.length ?? 0)} belokan manual{link.route === 'orth' ? ', rute siku otomatis' : ''}). Seret titik di kabel untuk membelok.</p>
+      {scopeOf(link) !== 'floor' && (() => { const a = devF(link.a), b = devF(link.b), m = a && b ? linkMeta(link, a, b) : null; return m && <p className={hint}><b>Kabel {SCOPE[scopeOf(link)]}</b>: {unit(m.flat, 'm', 1)} mendatar + {unit(m.rise, 'm', 1)} vertikal ({scopeOf(link) === 'backbone' ? 'turun ke lantai dasar di kedua ujung' : '3,5 m per lantai'}). {devF(link.a) && floorLabel(devF(link.a)!)} ↔ {devF(link.b) && floorLabel(devF(link.b)!)}</p> })()}
+      <p className={hint}>Panjang jalur: <b>{unit(lenOf(link), 'm', 1)}</b> ({(link.via?.length ?? 0)} belokan manual{link.route === 'orth' ? ', rute siku otomatis' : ''}). Seret titik di kabel untuk membelok.</p>
       <div className={tools}>
         <Button variant="secondary" size="md" onClick={() => routeLinks([link.id], 'straight')}>Lurus</Button>
         <Button variant="secondary" size="md" onClick={() => routeLinks([link.id], 'orth')}>Siku otomatis</Button>
@@ -181,7 +182,7 @@ export function DeviceInspector({ dev }: { dev: Devices['features'][number] }) {
           <details className="group mt-2 text-caption" open={over}>
             <summary className={summary}>
               <span>Port{dev.properties.ports !== undefined ? ` · ${used}/${dev.properties.ports} terpakai` : ''}</span>
-              {over && <AlertTriangle aria-hidden="true" className="ml-1 size-3.5 text-(--color-error)" />}
+              {over && <AlertTriangle aria-hidden="true" className="ml-1 size-4 shrink-0 text-(--color-error)" />}
             </summary>
             <label className={labelCls}>Jumlah port <input className={input} type="number" min="0" value={dev.properties.ports ?? ''} onChange={(e) => updateDevice(dev.properties.id, { ports: e.target.value === '' ? undefined : Number(e.target.value) })} /></label>
             {dev.properties.ports !== undefined && <p className={over ? err : hint}>Port terpakai: {used} / {dev.properties.ports}{over ? ' (kelebihan)' : ''}</p>}

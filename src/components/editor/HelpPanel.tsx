@@ -45,7 +45,7 @@ export default function HelpPanel({ onClose }: { onClose: () => void }) {
   return (
     <section aria-label="Bantuan & pintasan editor">
       <div className="mb-3 flex items-center justify-between gap-2 border-b border-(--color-border) pb-2">
-        <Button variant="ghost" size="sm" className="-ml-1.5" icon={<ArrowLeft aria-hidden="true" className="size-3.5" />} onClick={onClose}>
+        <Button variant="ghost" size="sm" className="-ml-1.5" icon={<ArrowLeft aria-hidden="true" className="size-4 shrink-0" />} onClick={onClose}>
           Kembali
         </Button>
         <h2 className="text-caption font-title text-(--color-fg)">Bantuan &amp; pintasan editor</h2>
