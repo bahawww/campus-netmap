@@ -355,7 +355,7 @@ export default function Kiosk() {
   )
 
   const recentEvents = useMemo(
-    () => [...events].sort((a, b) => b.t - a.t).slice(0, 10),
+    () => [...events].sort((a, b) => b.t - a.t).slice(0, 6),
     [events],
   )
 
@@ -529,7 +529,7 @@ export default function Kiosk() {
               aria-label="Daftar alarm aktif"
               className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto rounded-card focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
             >
-              {alarmRows.slice(0, 8).map((a) => {
+              {alarmRows.slice(0, 6).map((a) => {
                 const meta = alarmCardMeta(a.state)
                 return (
                   <li
@@ -589,7 +589,7 @@ export default function Kiosk() {
             <div
               className={cx(
                 'flex flex-1 flex-col items-start justify-center gap-3 rounded-frame border-2 p-6 xl:p-8',
-                CARD_TONE[hasMonitored ? 'success' : 'neutral'],
+                CARD_TONE.neutral,
               )}
             >
               <ToneIcon
@@ -693,7 +693,7 @@ export default function Kiosk() {
                         key={b.id}
                         className={cx(
                           'flex flex-col gap-3 rounded-frame border-2 p-4 xl:p-5',
-                          CARD_TONE[b.tone],
+                          CARD_TONE.neutral,
                         )}
                       >
                         <div className="flex items-start justify-between gap-2.5">
@@ -749,7 +749,7 @@ export default function Kiosk() {
                       key={k.id}
                       className={cx(
                         'flex min-w-0 flex-col gap-2 rounded-frame border-2 p-4 xl:p-5',
-                        CARD_TONE[k.tone],
+                        CARD_TONE.neutral,
                       )}
                     >
                       <span className="truncate text-body-lg font-title text-(--color-muted) xl:text-base 2xl:text-lg">
@@ -792,7 +792,7 @@ export default function Kiosk() {
                     </div>
                     {downDevices.length ? (
                       <ul className="flex flex-col gap-2.5">
-                        {downDevices.slice(0, 10).map((d) => (
+                        {downDevices.slice(0, 6).map((d) => (
                           <li
                             key={d.id}
                             className={cx(
