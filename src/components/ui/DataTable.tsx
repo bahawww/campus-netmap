@@ -11,6 +11,7 @@ export function Table({
   caption,
   density = 'default',
   minWidth,
+  stickyHeader = false,
   className,
   wrapperClassName,
   children,
@@ -18,6 +19,7 @@ export function Table({
   caption: string
   density?: TableDensity
   minWidth?: string
+  stickyHeader?: boolean
   className?: string
   wrapperClassName?: string
   children: ReactNode
@@ -30,6 +32,7 @@ export function Table({
         tabIndex={0}
         className={cx(
           'scroll-fade-x focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 print:overflow-visible',
+          stickyHeader && 'max-h-[60vh] overflow-y-auto',
           wrapperClassName,
         )}
       >
@@ -125,6 +128,8 @@ export function TableTd({
   numeric = false,
   muted = false,
   mono = false,
+  truncate = false,
+  title,
   className,
   children,
 }: {
@@ -134,6 +139,8 @@ export function TableTd({
   numeric?: boolean
   muted?: boolean
   mono?: boolean
+  truncate?: boolean
+  title?: string
   className?: string
   children: ReactNode
 }) {
@@ -146,10 +153,11 @@ export function TableTd({
     resolvedAlign === 'right' ? 'text-right' : 'text-left',
     muted ? 'text-(--color-muted)' : 'text-(--color-fg)',
     mono && 'font-mono text-caption',
+    truncate && 'max-w-0 truncate',
     className,
   )
-  if (as === 'th') return <th scope={scope} className={cls}>{children}</th>
-  return <td className={cls}>{children}</td>
+  if (as === 'th') return <th scope={scope} title={title} className={cls}>{children}</th>
+  return <td title={title} className={cls}>{children}</td>
 }
 
 export interface DataColumn<T> {
@@ -159,6 +167,7 @@ export interface DataColumn<T> {
   numeric?: boolean
   muted?: boolean
   mono?: boolean
+  truncate?: boolean
   sortable?: boolean
   cell: (row: T) => ReactNode
 }
@@ -174,6 +183,7 @@ export function DataTable<T>({
   sortBy,
   sortDir,
   onSort,
+  stickyHeader = false,
   mobileCard,
   empty,
 }: {
@@ -183,6 +193,7 @@ export function DataTable<T>({
   rowKey: (row: T) => string
   density?: TableDensity
   minWidth?: string
+  stickyHeader?: boolean
   sortBy?: string | null
   sortDir?: SortDir
   onSort?: (key: string) => void
@@ -192,8 +203,8 @@ export function DataTable<T>({
   if (!rows.length && empty) return <>{empty}</>
   return (
     <>
-      <Table caption={caption} density={density} minWidth={minWidth} wrapperClassName={mobileCard ? 'max-md:hidden' : undefined}>
-        <TableHead>
+      <Table caption={caption} density={density} minWidth={minWidth} stickyHeader={stickyHeader} wrapperClassName={mobileCard ? 'max-md:hidden' : undefined}>
+        <TableHead sticky={stickyHeader}>
           {columns.map((c) => (
             <TableTh
               key={c.key}
@@ -208,17 +219,22 @@ export function DataTable<T>({
         <TableBody>
           {rows.map((r) => (
             <TableRow key={rowKey(r)}>
-              {columns.map((c) => (
-                <TableTd
-                  key={c.key}
-                  align={c.align ?? (c.numeric ? 'right' : 'left')}
-                  numeric={c.numeric}
-                  muted={c.muted}
-                  mono={c.mono}
-                >
-                  {c.cell(r)}
-                </TableTd>
-              ))}
+              {columns.map((c) => {
+                const content = c.cell(r)
+                return (
+                  <TableTd
+                    key={c.key}
+                    align={c.align ?? (c.numeric ? 'right' : 'left')}
+                    numeric={c.numeric}
+                    muted={c.muted}
+                    mono={c.mono}
+                    truncate={c.truncate}
+                    title={c.truncate && typeof content === 'string' ? content : undefined}
+                  >
+                    {content}
+                  </TableTd>
+                )
+              })}
             </TableRow>
           ))}
         </TableBody>
