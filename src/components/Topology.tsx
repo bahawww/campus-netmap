@@ -18,7 +18,7 @@ import { floorName } from '../dataUtil'
 import { MAP } from '../mapPalette'
 import DeviceIcon from './DeviceIcon'
 
-const ln = 'h-[3px] w-4.5 rounded-sm align-[3px]!'
+const ln = 'h-[3px] w-4.5 rounded-full align-[3px]!'
 
 // Diagram topologi otomatis. Tata letak: src/topology/layout.ts (baris = kedalaman jaringan dari router, jalur = gedung, AP berkelompok
 // sebagai sisir, ring dikenali & digambar sebagai satu kesatuan). Komponen ini hanya menggambar.
@@ -497,7 +497,7 @@ function Inner({ data }: { data: Data }) {
               const h = worst(list), on = hotSel?.kind === kind
               const tip = [`${KIND_NAME[kind]}: ${KIND_HINT[kind]}`, ...list.map((p, i) => { const ph = patHealth.get(p.id); return `${i + 1}. ${describe(p)} · ${healthText(kind, ph?.health ?? 'ok')}${ph?.detail ? ` (${ph.detail})` : ''}` }), list.length > 1 ? 'Klik: semua → satu per satu → selesai' : 'Klik untuk menyorot']
               return (
-                <button key={kind} className={cx('inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-caption font-title text-(--color-fg)', on ? 'border-(--color-accent) bg-(--color-surface-accent)' : 'border-(--color-border) bg-(--color-bg) hover:bg-(--color-surface)')} aria-pressed={on} onClick={() => clickKind(kind, list.length)} title={tip.join('\n')}>
+                <button key={kind} className={cx('inline-flex cursor-pointer items-center gap-1.5 rounded-ctl border px-2.5 py-0.5 text-caption font-title text-(--color-fg)', on ? 'border-(--color-accent) bg-(--color-surface-accent)' : 'border-(--color-border) bg-(--color-bg) hover:bg-(--color-surface)')} aria-pressed={on} onClick={() => clickKind(kind, list.length)} title={tip.join('\n')}>
                   {KIND_ICON[kind]} {KIND_NAME[kind]} <small className="text-(--color-muted) tabular-nums">{on && hotSel.idx >= 0 ? `${hotSel.idx + 1}/${list.length}` : list.length}</small> <i className={cx('inline-block size-2 rounded-full', HEALTH_DOT[h])} />
                 </button>
               )

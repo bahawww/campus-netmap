@@ -68,7 +68,7 @@ export function Tabs<T extends string>({
       aria-label={label}
       className={cx(
         variant === 'track'
-          ? cx('grid gap-1 bg-(--color-surface-2) p-0.5', layout === 'stack' ? 'rounded-ctl' : 'rounded-full')
+          ? 'grid gap-1 rounded-ctl bg-(--color-surface-2) p-0.5'
           : 'flex items-center gap-1 border-b border-(--color-border)',
         className,
       )}
@@ -93,7 +93,7 @@ export function Tabs<T extends string>({
               'relative flex cursor-pointer items-center justify-center font-title transition-colors duration-(--motion-dur-fast) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 disabled:cursor-default disabled:opacity-50 pointer-coarse:min-h-11',
               layout === 'stack' ? 'flex-col gap-0.5 px-1 py-1.5 text-micro' : 'gap-1.5 px-2 py-1.5 text-caption',
               variant === 'track'
-                ? cx(layout === 'stack' ? 'rounded-chip' : 'rounded-full', on ? 'bg-(--color-bg) text-(--color-accent)' : 'text-(--color-muted) hover:text-(--color-fg)')
+                ? cx('rounded-chip', on ? 'bg-(--color-bg) text-(--color-accent)' : 'text-(--color-muted) hover:text-(--color-fg)')
                 : cx('-mb-px border-b-2 pb-2', on ? 'border-(--color-accent) text-(--color-fg)' : 'border-transparent text-(--color-muted) hover:text-(--color-fg)'),
             )}
           >

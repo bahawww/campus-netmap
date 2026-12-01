@@ -9,14 +9,14 @@ import { Cable, CircleHelp, CornerDownRight, Crosshair, DoorOpen, Focus, Footpri
 
 // Tombol toolbar: ikon, aktif = aksen. Nama + pintasan muncul sebagai tooltip di bawah tombol.
 const tb = (on = false, toggle = false) => cx(
-  'group/tb relative flex h-9 min-w-9 cursor-pointer items-center justify-center gap-1.5 rounded-full px-2 text-body font-title whitespace-nowrap transition-colors duration-(--motion-dur-fast) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-accent) disabled:cursor-default disabled:opacity-35 pointer-coarse:min-h-11 pointer-coarse:min-w-11',
+  'group/tb relative flex h-9 min-w-9 cursor-pointer items-center justify-center gap-1.5 rounded-ctl px-2 text-body font-title whitespace-nowrap transition-colors duration-(--motion-dur-fast) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-accent) disabled:cursor-default disabled:opacity-35 pointer-coarse:min-h-11 pointer-coarse:min-w-11',
   on
     ? (toggle
       ? 'bg-(--color-surface-accent) text-(--color-accent) ring-1 ring-(--color-accent)/40 ring-inset'
       : 'bg-(--color-accent-fill) text-(--color-on-fill)')
     : 'text-(--color-muted) enabled:hover:bg-(--color-surface) enabled:hover:text-(--color-fg)',
 )
-const tbSel = 'h-9 cursor-pointer rounded-full border border-(--color-border-strong) bg-(--color-bg) px-3 text-body text-(--color-fg) hover:border-(--color-fg)/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-accent) pointer-coarse:min-h-11'
+const tbSel = 'h-9 cursor-pointer rounded-ctl border border-(--color-border-strong) bg-(--color-bg) px-3 text-body text-(--color-fg) hover:border-(--color-fg)/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-accent) pointer-coarse:min-h-11'
 const sep = <span className="mx-1 h-6 w-px flex-none bg-(--color-border)" />
 function Tip({ label, k }: { label: string; k?: string }) {
   return (
