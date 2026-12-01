@@ -10,6 +10,7 @@ import { Button } from '../components/ui/Button'
 import { buttonCls } from '../components/ui/buttonStyles'
 import { Field } from '../components/ui/Field'
 import { Skeleton } from '../components/ui/Skeleton'
+import { PageHeader } from '../components/ui/PageHeader'
 import { Avatar } from '../account/Avatar'
 import { PasswordInput } from '../account/PasswordInput'
 import { PERMS, ROLE } from '../account/roles'
@@ -42,10 +43,7 @@ export default function Account() {
   return (
     <Shell crumbs={[{ label: 'NetTwin Kampus', href: '/' }, { label: 'Akun saya' }]}>
       <div className="mx-auto flex max-w-[960px] flex-col gap-8">
-        <header className="flex flex-col gap-1">
-          <h1 className="text-xl font-title text-(--color-fg)">Akun saya</h1>
-          <p className="text-body text-(--color-muted)">Profil, izin, dan keamanan akun yang sedang masuk.</p>
-        </header>
+        <PageHeader title="Akun saya" subtitle="Profil, izin, dan keamanan akun yang sedang masuk." />
 
         <div className="flex items-center gap-4">
           {username ? <Avatar name={name} seed={username} size="lg" /> : <Skeleton className="size-16 rounded-full" />}

@@ -8,6 +8,7 @@ export { Field, Input, SearchInput, Select, Checkbox, type FieldControlProps, ty
 export { fieldCls, type FieldSize } from './fieldStyles'
 export { Dialog, Drawer, type DialogSize } from './Dialog'
 export { InlineConfirm, type InlineConfirmProps } from './InlineConfirm'
+export { PageHeader } from './PageHeader'
 export { EmptyState } from './EmptyState'
 export { ErrorState } from './ErrorState'
 export { Toaster, toast, useToastStore, type ToastAction, type ToastItem, type ToastOptions, type ToastTone } from './Toast'

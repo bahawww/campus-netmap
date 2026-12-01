@@ -11,6 +11,7 @@ import { devicePath, navigate, onLinkClick, useQueryState } from '../router'
 import Shell from '../shell/Shell'
 import { Card } from '../formwork/ui'
 import { cx } from '../components/ui/cx'
+import { PageHeader } from '../components/ui/PageHeader'
 import {
   Badge,
   Button,
@@ -1008,17 +1009,15 @@ export default function Alarms() {
   return (
     <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Alarm' }]}>
       <div className="mx-auto flex max-w-[1440px] flex-col gap-4">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h1 className="text-page font-title text-(--color-fg)">Alarm & pemeliharaan</h1>
-            <p className="text-body text-(--color-muted)">
-              Buku besar insiden root-cause: alarm terbuka otomatis saat perangkat mati dan ditutup saat kembali normal.
-            </p>
-          </div>
-          <div className="text-caption tabular-nums text-(--color-muted)">
-            {openRootCount} terbuka, {ackCount} ditangani{childCount ? `, ${childCount} terdampak` : ''}{mutedCount ? `, ${mutedCount} diredam` : ''}
-          </div>
-        </div>
+        <PageHeader
+          title="Alarm & pemeliharaan"
+          subtitle="Buku besar insiden root-cause: alarm terbuka otomatis saat perangkat mati dan ditutup saat kembali normal."
+          actions={
+            <div className="text-caption tabular-nums text-(--color-muted)">
+              {openRootCount} terbuka, {ackCount} ditangani{childCount ? `, ${childCount} terdampak` : ''}{mutedCount ? `, ${mutedCount} diredam` : ''}
+            </div>
+          }
+        />
 
         <Tabs
           value={tab}

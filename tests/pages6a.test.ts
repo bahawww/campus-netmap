@@ -39,7 +39,7 @@ describe('Fase 6a — pagar anti-slop dan token peran murni', () => {
 
   it('setiap halaman 6a memiliki elemen <h1>', () => {
     for (const file of ['src/pages/Overview.tsx', 'src/pages/Devices.tsx', 'src/pages/DeviceDetail.tsx'] as const) {
-      expect(byName[file]).toMatch(/<h1\b/)
+      expect(byName[file]).toMatch(/<h1\b|<PageHeader\b/)
     }
   })
 })

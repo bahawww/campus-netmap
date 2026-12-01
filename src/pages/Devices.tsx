@@ -20,6 +20,7 @@ import {
   type DeviceStatusTone,
   type SortDir,
 } from '../components/ui'
+import { PageHeader } from '../components/ui/PageHeader'
 import { useDataStore } from '../dataStore'
 import { Card, Meter, StatStrip } from '../formwork/ui'
 import { countStatus, effStatus, useLiveDevices, type St } from '../live'
@@ -338,14 +339,14 @@ export default function Devices() {
   return (
     <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Perangkat' }]}>
       <div className="mx-auto flex max-w-[1440px] flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="text-title font-title text-(--color-fg)">Inventaris perangkat</h1>
-          {data && (
+        <PageHeader
+          title="Inventaris perangkat"
+          actions={data && (
             <span className="tabular-nums text-caption text-(--color-muted)">
               {rows.length} dari {all.length} perangkat ditampilkan
             </span>
           )}
-        </div>
+        />
 
         {dataErr && (
           <ErrorState
