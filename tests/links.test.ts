@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { FLOOR_H, linkScope, riseBetween, setFloorHeights } from '../src/links'
+import { open, sizeM, type Pt } from '../src/geo'
+import { deviceCube, FLOOR_H, linkScope, riseBetween, setFloorHeights } from '../src/links'
 
 describe('panjang vertikal kabel', () => {
   it('memakai tinggi lantai bawaan 3,5 m', () => {
@@ -16,5 +17,21 @@ describe('panjang vertikal kabel', () => {
     expect(linkScope(d('a', 0), d('a', 0))).toBe('floor')
     expect(linkScope(d('a', 0), d('a', 1))).toBe('cross-floor')
     expect(linkScope(d('a', 0), d('b', 0))).toBe('backbone')
+  })
+  it('deviceCube: poligon ~0,8 m di ketinggian lantai, skip basement', () => {
+    setFloorHeights([{ id: 'b', floors: [{ level: 0, height: 4 }, { level: 1 }] }])
+    const pt: Pt = [110.4343, -7.0528]
+    const c0 = deviceCube(pt, 'b', 0)!
+    expect(c0.base).toBeCloseTo(0.3)
+    expect(c0.top).toBeCloseTo(1.3)
+    expect(c0.ring).toHaveLength(5)
+    expect(c0.ring[0]).toEqual(c0.ring[4])
+    const sz = sizeM(open(c0.ring))
+    expect(sz.w).toBeCloseTo(0.8, 2)
+    expect(sz.h).toBeCloseTo(0.8, 2)
+    const c1 = deviceCube(pt, 'b', 1)!
+    expect(c1.base).toBeCloseTo(4.3)
+    expect(c1.top).toBeCloseTo(5.3)
+    expect(deviceCube(pt, 'b', -1)).toBeNull()
   })
 })

@@ -20,7 +20,7 @@ import { effStatus, useLiveDevices } from '../live'
 import { useAlarms } from '../alarms'
 import { muteStyleLayer } from '../basemap'
 import { useTheme } from '../theme'
-import { elevation, floorH, linkMeta } from '../links'
+import { deviceCube, elevation, floorH, linkMeta } from '../links'
 import { stairDir, stairInfo, stairLines, stairParts } from '../stairs'
 import { planCorners, planUrl, usePlan } from '../plan'
 import { cx, mapBtn, stDown, stUp } from '../ui'
@@ -262,6 +262,18 @@ export default function MapView({
       return { type: 'Feature' as const, properties: { id: b.id, level: f.level, health: healthOf(b.id, f.level).health, cur: !overview && b.id === building.id && f.level === level, base, top: base + floorH(b.id, f.level) - 0.4 }, geometry: { type: 'Polygon' as const, coordinates: [close(b.outline), ...(b.holes ?? []).map(close)] } }
     })) : [],
   }), [show3d, buildings, devices, live, overview, building.id, level]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Mode 3D: tiap perangkat = kubus kecil (~0,8 m) di ketinggian lantainya, ikut filter jenis/status
+  const devices3d = useMemo<GeoJSON.FeatureCollection>(() => ({
+    type: 'FeatureCollection',
+    features: show3d ? devices.features.flatMap((f) => {
+      const p = f.properties
+      const status = effStatus(p, live)
+      if (!types[p.type] || (statusFilter !== 'all' && status !== 'down')) return []
+      const cube = deviceCube(f.geometry.coordinates as Pt, p.building, p.level)
+      if (!cube) return []
+      return [{ type: 'Feature' as const, properties: { id: p.id, building: p.building, level: p.level, status, sel: p.id === selectedId, base: cube.base, top: cube.top }, geometry: { type: 'Polygon' as const, coordinates: [cube.ring] } }]
+    }) : [],
+  }), [show3d, devices, live, types, statusFilter, selectedId])
   const was3d = useRef(false)
   useEffect(() => { if (was3d.current !== show3d) mapRef.current?.easeTo({ pitch: show3d ? 55 : 0, duration: 600 }); was3d.current = show3d }, [show3d])
   // Void = bukaan di pelat lantai: yang tampak di bawahnya adalah isi lantai di bawahnya (dimmed), bukan peta dasar. Dasar abu-abu kalau tak ada lantai di bawah.
@@ -328,7 +340,7 @@ export default function MapView({
     return snapPoint(raw, e.target.getZoom())
   }
 
-  const isDev = (x: { layer: { id: string } }) => x.layer.id === 'devices' || x.layer.id === 'devices-hit'
+  const isDev = (x: { layer: { id: string } }) => x.layer.id === 'devices' || x.layer.id === 'devices-hit' || x.layer.id === 'dev-3d'
   const onClick = (e: MapLayerMouseEvent) => {
     const feats = e.features ?? []
     const dev = feats.find(isDev)
@@ -606,7 +618,7 @@ export default function MapView({
       minZoom={MIN_ZOOM}
       maxBounds={MAX_BOUNDS}
       maxZoom={22}
-      interactiveLayerIds={editing ? (bmode && tool === 'select' ? ['bld-fill', 'bld-fill-near'] : ['devices-hit', 'devices', 'riser-dot', 'doors-hit', 'links-hit', 'rooms-fill', 'bld-fill', 'bld-fill-near']) : (sim ? ['devices-hit', 'devices', 'links-hit'] : ['devices-hit', 'devices', 'riser-dot', 'bld-fill', 'bld-fill-near', ...(show3d ? ['bld-3d'] : [])])}
+      interactiveLayerIds={editing ? (bmode && tool === 'select' ? ['bld-fill', 'bld-fill-near'] : ['devices-hit', 'devices', 'riser-dot', 'doors-hit', 'links-hit', 'rooms-fill', 'bld-fill', 'bld-fill-near']) : (sim ? ['devices-hit', 'devices', 'links-hit', ...(show3d ? ['dev-3d'] : [])] : ['devices-hit', 'devices', 'riser-dot', 'bld-fill', 'bld-fill-near', ...(show3d ? ['dev-3d', 'bld-3d'] : [])])}
       boxZoom={false}
       // Pratinjau di dalam halaman yang di-scroll: roda/1 jari menggulir halaman, Ctrl+roda/2 jari menggeser peta
       cooperativeGestures={preview}
@@ -740,16 +752,16 @@ export default function MapView({
       </Source>
 
       <Source id="devices" type="geojson" data={visibleDevices}>
-        <Layer id="devices-hit" type="circle" minzoom={FLOOR_ZOOM} paint={{ 'circle-radius': 16, 'circle-opacity': 0 }} />
-        <Layer id="devices-down-ring" type="circle" minzoom={FLOOR_ZOOM} filter={['==', ['get', 'status'], 'down']} paint={{
+        <Layer id="devices-hit" type="circle" minzoom={FLOOR_ZOOM} layout={{ visibility: show3d ? 'none' : 'visible' }} paint={{ 'circle-radius': 16, 'circle-opacity': 0 }} />
+        <Layer id="devices-down-ring" type="circle" minzoom={FLOOR_ZOOM} layout={{ visibility: show3d ? 'none' : 'visible' }} filter={['==', ['get', 'status'], 'down']} paint={{
           'circle-radius': 13,
           'circle-color': pal.sig.down,
           'circle-opacity': 0.18,
           'circle-stroke-width': 2,
           'circle-stroke-color': pal.sig.down,
         }} />
-        <Layer id="devices-hl" type="circle" filter={hlIds(hl?.devices)} paint={{ 'circle-radius': 16, 'circle-color': hlColor, 'circle-opacity': 0.35, 'circle-stroke-width': 2, 'circle-stroke-color': hlColor }} />
-        <Layer id="devices-sel" type="circle" filter={ids(editing ? selectedIds : selectedId ? [selectedId] : [])} paint={{ 'circle-radius': ['case', ['==', ['get', 'status'], 'down'], 14, ['==', ['get', 'status'], 'warn'], 13, 12], 'circle-opacity': 0, 'circle-stroke-width': 3, 'circle-stroke-color': pal.sig.select }} />
+        <Layer id="devices-hl" type="circle" layout={{ visibility: show3d ? 'none' : 'visible' }} filter={hlIds(hl?.devices)} paint={{ 'circle-radius': 16, 'circle-color': hlColor, 'circle-opacity': 0.35, 'circle-stroke-width': 2, 'circle-stroke-color': hlColor }} />
+        <Layer id="devices-sel" type="circle" layout={{ visibility: show3d ? 'none' : 'visible' }} filter={ids(editing ? selectedIds : selectedId ? [selectedId] : [])} paint={{ 'circle-radius': ['case', ['==', ['get', 'status'], 'down'], 14, ['==', ['get', 'status'], 'warn'], 13, 12], 'circle-opacity': 0, 'circle-stroke-width': 3, 'circle-stroke-color': pal.sig.select }} />
         <Layer id="devices" type="symbol" minzoom={FLOOR_ZOOM}
           layout={{
             // shortcut: belum ada sumber warn per perangkat, aktif saat ada metrik loss/latensi nyata
@@ -757,16 +769,17 @@ export default function MapView({
             'icon-size': ['*', ['case', ['==', ['get', 'status'], 'down'], 0.804, ['==', ['get', 'status'], 'warn'], 0.714, 0.625], ['case', ['==', ['get', 'type'], 'ap'], 1.15, 1]],
             'icon-allow-overlap': true,
             'icon-ignore-placement': true,
+            visibility: show3d ? 'none' : 'visible',
           }}
           paint={{
             'icon-color': ['case', ['in', ['get', 'id'], ['literal', maint]], pal.sig.maint, ['match', ['get', 'status'], 'down', pal.sig.down, 'warn', pal.sig.warn, 'none', pal.sig.unknown, pal.sig.normal]],
             'icon-halo-color': pal.room.halo,
             'icon-halo-width': 1.5,
           }} />
-        <Layer id="devices-label" type="symbol" minzoom={18.5} layout={{ 'text-field': ['get', 'name'], 'text-size': 11, 'text-offset': [0, 1.4], 'text-font': ['PlusJakartaSans-Bold'], visibility: showLabels ? 'visible' : 'none' }} paint={{ 'text-color': pal.surface.fg, 'text-halo-color': pal.room.halo, 'text-halo-width': 1.5 }} />
+        <Layer id="devices-label" type="symbol" minzoom={18.5} layout={{ 'text-field': ['get', 'name'], 'text-size': 11, 'text-offset': [0, 1.4], 'text-font': ['PlusJakartaSans-Bold'], visibility: !show3d && showLabels ? 'visible' : 'none' }} paint={{ 'text-color': pal.surface.fg, 'text-halo-color': pal.room.halo, 'text-halo-width': 1.5 }} />
       </Source>
 
-      {nearZoom && visibleDevices.features.filter((f) => maint.includes(f.properties.id)).map((f) => (
+      {!show3d && nearZoom && visibleDevices.features.filter((f) => maint.includes(f.properties.id)).map((f) => (
         <Marker key={`maint-${f.properties.id}`} longitude={f.geometry.coordinates[0]} latitude={f.geometry.coordinates[1]} anchor="bottom-left" offset={[4, -4]} style={{ pointerEvents: 'none' }}>
           <span title={`${f.properties.name}: maintenance`} className="flex size-5 items-center justify-center rounded-full bg-(--color-ink) text-(--color-on-ink) shadow ring-2 ring-(--color-bg)"><Wrench aria-hidden="true" className="size-3" /><span className="sr-only">{f.properties.name} dalam maintenance</span></span>
         </Marker>
@@ -818,9 +831,12 @@ export default function MapView({
           </Popup>
         )
       })()}
-      {/* Terakhir supaya balok menutupi denah 2D di bawahnya */}
+      {/* Terakhir supaya balok menutupi denah 2D di bawahnya; agak transparan agar kubus perangkat di dalam tetap terbaca */}
       <Source id="bld-3d" type="geojson" data={floors3d}>
-        <Layer id="bld-3d" type="fill-extrusion" layout={{ visibility: show3d ? 'visible' : 'none' }} paint={{ 'fill-extrusion-color': ['case', ['get', 'cur'], pal.sig.select, ['match', ['get', 'health'], 'warn', pal.bld.outlineWarn, 'down', pal.bld.outlineDown, 'unknown', pal.bld.outlineUnknown, pal.bld.outline]], 'fill-extrusion-base': ['get', 'base'], 'fill-extrusion-height': ['get', 'top'], 'fill-extrusion-opacity': 0.8 }} />
+        <Layer id="bld-3d" type="fill-extrusion" layout={{ visibility: show3d ? 'visible' : 'none' }} paint={{ 'fill-extrusion-color': ['case', ['get', 'cur'], pal.sig.select, ['match', ['get', 'health'], 'warn', pal.bld.outlineWarn, 'down', pal.bld.outlineDown, 'unknown', pal.bld.outlineUnknown, pal.bld.outline]], 'fill-extrusion-base': ['get', 'base'], 'fill-extrusion-height': ['get', 'top'], 'fill-extrusion-opacity': 0.45 }} />
+      </Source>
+      <Source id="dev-3d" type="geojson" data={devices3d}>
+        <Layer id="dev-3d" type="fill-extrusion" layout={{ visibility: show3d ? 'visible' : 'none' }} paint={{ 'fill-extrusion-color': ['case', ['get', 'sel'], pal.sig.select, ['in', ['get', 'id'], ['literal', maint]], pal.sig.maint, ['match', ['get', 'status'], 'down', pal.sig.down, 'none', pal.sig.unknown, pal.sig.normal]], 'fill-extrusion-base': ['get', 'base'], 'fill-extrusion-height': ['get', 'top'], 'fill-extrusion-opacity': 0.95 }} />
       </Source>
     </Map>
     </>
