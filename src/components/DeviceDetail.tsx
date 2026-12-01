@@ -20,7 +20,7 @@ import { toast } from './ui/Toast'
 import { floorLabel as floorLabelOf, floorName } from '../dataUtil'
 import { devicePath, onLinkClick } from '../router'
 
-const TYPE_LABEL: Record<DeviceType, string> = { router: 'Router', switch: 'Switch', ap: 'Access Point', server: 'Server' }
+const TYPE_LABEL: Record<DeviceType, string> = { router: 'Router', switch: 'Switch', ap: 'Access point', server: 'Server' }
 
 interface DeviceDetailProps {
   device: DeviceProps

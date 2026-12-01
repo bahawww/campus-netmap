@@ -281,7 +281,7 @@ export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
             size="md"
             className="mt-2"
             disabled={rp.locked}
-            title={rp.locked ? 'Buka kunci dulu (L)' : isStair && segs.length > 1 ? 'Delete · salinan tangga ini di semua lantai ikut terhapus (Ctrl+Z untuk batal)' : 'Delete'}
+            title={rp.locked ? 'Buka kunci dulu (L)' : isStair && segs.length > 1 ? 'Hapus · salinan tangga ini di semua lantai ikut terhapus (Ctrl+Z untuk batal)' : 'Hapus'}
             onClick={ed.deleteSelected}
           >
             {isStair && segs.length > 1 ? `Hapus tangga (${segs.length} lantai)` : `Hapus ${kindLabel.toLowerCase()}`}
