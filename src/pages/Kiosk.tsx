@@ -211,12 +211,12 @@ function WallClock({ now }: { now: number }) {
         </span>
       )}
       <div className="flex flex-col items-start sm:items-end">
-        <span className="font-mono text-3xl font-figure leading-none tracking-tight text-(--color-fg) tabular-nums sm:text-wall 2xl:text-5xl">
+        <span className="text-3xl font-figure leading-none tracking-tight text-(--color-fg) tabular-nums sm:text-wall 2xl:text-5xl">
           {jam(now)}
         </span>
         <span
           className={cx(
-            'mt-1 font-mono text-body-lg tabular-nums xl:text-base',
+            'mt-1 text-body-lg tabular-nums xl:text-base',
             basi ? 'text-(--color-error)' : 'text-(--color-muted)',
           )}
         >
@@ -417,7 +417,7 @@ export default function Kiosk() {
           {hasCritical ? (
             <KioskPill tone="error">
               <AlertOctagon aria-hidden="true" className="size-5 shrink-0" />
-              <span className="font-mono tabular-nums">
+              <span className="tabular-nums">
                 {openCount > 0 ? `${openCount} alarm terbuka` : `${totalCounts.down} perangkat mati`}
               </span>
             </KioskPill>
@@ -501,7 +501,7 @@ export default function Kiosk() {
                 Alarm aktif
               </h2>
             </div>
-            <KioskPill tone={openCount > 0 ? 'error' : 'neutral'} className="font-mono tabular-nums">
+            <KioskPill tone={openCount > 0 ? 'error' : 'neutral'} className="tabular-nums">
               {alarmRows.length}
             </KioskPill>
           </div>
@@ -558,15 +558,15 @@ export default function Kiosk() {
                       </span>
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-body-lg text-(--color-muted) xl:text-base">
-                      <span className="font-mono tabular-nums">Durasi {fmtDur(now - a.since)}</span>
+                      <span className="tabular-nums">Durasi {fmtDur(now - a.since)}</span>
                       <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
                         {a.kids > 0 && (
-                          <span className={cx('font-mono font-title tabular-nums', STATUS_TEXT[meta.tone])}>
+                          <span className={cx('font-title tabular-nums', STATUS_TEXT[meta.tone])}>
                             +{a.kids} terdampak
                           </span>
                         )}
                         {a.escalations > 0 && (
-                          <span className={cx('font-mono font-title tabular-nums', STATUS_TEXT[meta.tone])}>
+                          <span className={cx('font-title tabular-nums', STATUS_TEXT[meta.tone])}>
                             Eskalasi {a.escalations}×
                           </span>
                         )}
@@ -580,7 +580,7 @@ export default function Kiosk() {
                 )
               })}
               {alarmRows.length > 8 && (
-                <li className="py-1 text-center font-mono text-body-lg text-(--color-muted) tabular-nums xl:text-base">
+                <li className="py-1 text-center text-body-lg text-(--color-muted) tabular-nums xl:text-base">
                   +{alarmRows.length - 8} alarm lainnya
                 </li>
               )}
@@ -597,7 +597,7 @@ export default function Kiosk() {
                 className={cx('size-10 shrink-0', STATUS_TEXT[hasMonitored ? 'success' : 'neutral'])}
               />
               {hasMonitored && (
-                <span className="font-mono text-wall font-figure leading-none tracking-tight text-(--color-success) tabular-nums 2xl:text-6xl">
+                <span className="text-wall font-figure leading-none tracking-tight text-(--color-success) tabular-nums 2xl:text-6xl">
                   {totalCounts.up}/{totalCounts.monitored}
                 </span>
               )}
@@ -623,7 +623,7 @@ export default function Kiosk() {
               <h2 id="kiosk-stage-heading" className="truncate text-xl font-title tracking-tight text-(--color-fg) sm:text-2xl 2xl:text-3xl">
                 {SLIDES[pane].label}
               </h2>
-              <KioskPill tone={paused ? 'warning' : 'neutral'} className="font-mono tabular-nums">
+              <KioskPill tone={paused ? 'warning' : 'neutral'} className="tabular-nums">
                 {paused ? 'Dijeda' : `Tiap ${rot} dtk`}
               </KioskPill>
             </div>
@@ -713,7 +713,7 @@ export default function Kiosk() {
                         <div className="flex items-baseline gap-2.5">
                           <span
                             className={cx(
-                              'font-mono text-wall font-figure leading-none tracking-tight tabular-nums 2xl:text-5xl',
+                              'text-wall font-figure leading-none tracking-tight tabular-nums 2xl:text-5xl',
                               STATUS_TEXT[b.tone],
                             )}
                           >
@@ -723,7 +723,7 @@ export default function Kiosk() {
                             online
                           </span>
                         </div>
-                        <p className="font-mono text-body-lg text-(--color-muted) tabular-nums xl:text-base">
+                        <p className="text-body-lg text-(--color-muted) tabular-nums xl:text-base">
                           {b.c.down > 0 ? `${b.c.down} mati` : '0 mati'}
                           {b.c.none > 0 ? `, ${b.c.none} tanpa data` : ''}
                         </p>
@@ -757,7 +757,7 @@ export default function Kiosk() {
                       </span>
                       <span
                         className={cx(
-                          'font-mono text-3xl font-figure leading-none tracking-tight tabular-nums sm:text-wall xl:text-5xl 2xl:text-6xl',
+                          'text-3xl font-figure leading-none tracking-tight tabular-nums sm:text-wall xl:text-5xl 2xl:text-6xl',
                           STATUS_TEXT[k.tone],
                         )}
                       >
@@ -786,7 +786,7 @@ export default function Kiosk() {
                       <h3 className="text-lg font-title text-(--color-fg) xl:text-xl 2xl:text-2xl">
                         Perangkat mati sekarang
                       </h3>
-                      <KioskPill tone={downDevices.length > 0 ? 'error' : 'success'} className="font-mono tabular-nums">
+                      <KioskPill tone={downDevices.length > 0 ? 'error' : 'success'} className="tabular-nums">
                         {downDevices.length}
                       </KioskPill>
                     </div>
@@ -809,7 +809,7 @@ export default function Kiosk() {
                                 {maintSet.has(d.id) ? ' (dalam pemeliharaan)' : ''}
                               </span>
                             </div>
-                            <span className="shrink-0 font-mono text-base font-title text-(--color-error) tabular-nums xl:text-lg">
+                            <span className="shrink-0 text-base font-title text-(--color-error) tabular-nums xl:text-lg">
                               {live[d.id] ? fmtDur(now - live[d.id].since) : '-'}
                             </span>
                           </li>
@@ -844,7 +844,7 @@ export default function Kiosk() {
                                   {e.name}
                                 </span>
                               </span>
-                              <span className="shrink-0 font-mono text-body-lg font-title text-(--color-muted) tabular-nums xl:text-base">
+                              <span className="shrink-0 text-body-lg font-title text-(--color-muted) tabular-nums xl:text-base">
                                 {jam(e.t)}
                               </span>
                             </li>

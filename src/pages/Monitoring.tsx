@@ -497,7 +497,7 @@ function Monitoring({ data }: { data: Data }) {
                     return (
                       <li key={`${e.t}-${e.id}-${i}`} className="flex items-start justify-between gap-3 py-2 first:pt-0 last:pb-0">
                         <div className="flex min-w-0 items-start gap-2.5">
-                          <time dateTime={new Date(e.t).toISOString()} className="w-11 shrink-0 pt-0.5 font-mono text-caption tabular-nums text-(--color-subtle)">
+                          <time dateTime={new Date(e.t).toISOString()} className="w-11 shrink-0 pt-0.5 text-caption tabular-nums text-(--color-subtle)">
                             {hhmm(e.t)}
                           </time>
                           <div className="min-w-0">

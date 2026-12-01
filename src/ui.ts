@@ -40,7 +40,7 @@ export const hint = 'text-caption leading-relaxed text-(--color-muted)'
 export const err = 'text-caption font-title text-(--color-error)'
 export const h2 = 'mt-5 mb-2 text-caption font-title text-(--color-fg)'
 export const h3 = 'mt-3 mb-1 text-caption font-title text-(--color-muted)'
-export const label = 'mt-2 block text-caption font-title text-(--color-muted) [&>input]:mt-1 [&>select]:mt-1 [&>textarea]:mt-1'
+export const label = 'mt-2 block text-caption text-(--color-muted) [&>input]:mt-1 [&>select]:mt-1 [&>textarea]:mt-1'
 export const chk = 'my-1.5 flex items-center gap-2 text-caption text-(--color-muted) cursor-pointer'
 export const kbd = 'rounded-chip border border-(--color-border) bg-(--color-surface) px-1.5 py-px font-mono text-micro whitespace-nowrap text-(--color-fg)'
 

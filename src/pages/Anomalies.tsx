@@ -93,7 +93,7 @@ export default function Anomalies() {
       header: 'Waktu',
       sortable: true,
       muted: true,
-      cell: (x) => <time dateTime={new Date(x.t).toISOString()} className="text-caption whitespace-nowrap font-mono tabular-nums">{when(x.t)}</time>,
+      cell: (x) => <time dateTime={new Date(x.t).toISOString()} className="text-caption whitespace-nowrap tabular-nums">{when(x.t)}</time>,
     },
     {
       key: 'perangkat',
@@ -285,7 +285,7 @@ export default function Anomalies() {
                       <span className="flex shrink-0 flex-col items-end gap-0.5">
                         <span
                           className={cx(
-                            'text-body font-figure font-mono tabular-nums',
+                            'text-body font-figure tabular-nums',
                             a.severity === 'critical' ? 'text-(--color-error)' : 'text-(--color-warning)',
                           )}
                         >
@@ -390,7 +390,7 @@ export default function Anomalies() {
                         </div>
                         <span
                           className={cx(
-                            'shrink-0 text-body font-figure font-mono tabular-nums',
+                            'shrink-0 text-body font-figure tabular-nums',
                             x.severity === 'critical' ? 'text-(--color-error)' : 'text-(--color-warning)',
                           )}
                         >
@@ -404,7 +404,7 @@ export default function Anomalies() {
                             {x.severity === 'critical' ? 'Kritis' : 'Peringatan'}
                           </Badge>
                         </div>
-                        <span className="text-caption font-mono tabular-nums text-(--color-muted)">
+                        <span className="text-caption tabular-nums text-(--color-muted)">
                           {when(x.t)} ({dur(x.durationMin)})
                         </span>
                       </div>
