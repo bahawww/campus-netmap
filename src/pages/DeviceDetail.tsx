@@ -308,7 +308,7 @@ function Ports({ d, className }: { d: Detail; className?: string }) {
     { key: 'util', header: 'Utilisasi', numeric: true, cell: (p) => `${p.utilPct}%` },
     {
       key: 'errors',
-      header: 'Galat',
+      header: 'Error',
       numeric: true,
       cell: (p) => <span className={p.errors === '0' ? 'text-(--color-muted)' : 'text-(--color-error)'}>{p.errors}</span>,
     },

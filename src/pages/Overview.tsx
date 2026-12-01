@@ -579,7 +579,7 @@ function InfraPressureCard({ className }: { className?: string }) {
         label="Kategori tekanan infrastruktur"
         idPrefix="overview-infra"
         items={[
-          { id: 'link', label: 'Kabel' },
+          { id: 'link', label: 'Link' },
           {
             id: 'port',
             label: 'Port',
@@ -595,12 +595,12 @@ function InfraPressureCard({ className }: { className?: string }) {
 
       <TabPanel id="link" value={tab} idPrefix="overview-infra" className="flex flex-1 flex-col">
         {!links ? (
-          <div role="status" aria-label="Memuat utilisasi kabel" className="flex flex-col gap-3 py-2">
+          <div role="status" aria-label="Memuat utilisasi link" className="flex flex-col gap-3 py-2">
             {[0, 1, 2].map((i) => <Skeleton key={i} className="h-11 w-full" />)}
-            <span className="sr-only">Memuat utilisasi kabel…</span>
+            <span className="sr-only">Memuat utilisasi link…</span>
           </div>
         ) : !topLinks.length ? (
-          <EmptyState compact title="Belum ada kabel backbone" description="Tambahkan koneksi ke router core pada peta." />
+          <EmptyState compact title="Belum ada link backbone" description="Tambahkan koneksi ke router core pada peta." />
         ) : (
           <ul className="flex flex-col gap-4 py-1">
             {topLinks.map((l) => (
