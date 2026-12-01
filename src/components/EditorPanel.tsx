@@ -4,6 +4,7 @@ import { textOn, cx, h3, hint } from '../ui'
 import { ArrowLeft, ArrowRight, Check, CircleHelp, Database, Eye, Layers, MoreVertical, PanelLeftClose, PencilRuler, RotateCcw, Search, ShieldCheck, SlidersHorizontal, X } from '../icons'
 import { Button, IconButton } from './ui/Button'
 import { InlineConfirm } from './ui/InlineConfirm'
+import { Menu, MenuItem } from './ui/Menu'
 import { Tabs, TabPanel } from './ui/Tabs'
 import { useEditorCtx } from './editor/ctx'
 import BuildingSection from './editor/BuildingSection'
@@ -19,31 +20,8 @@ import { RotateFlip } from './editor/shared'
 // Cangkang panel editor: header, tab, dan kaki. Isi tiap tab ada di ./editor/*; state & turunan data bersama di ./editor/ctx.
 export default function EditorPanel({ onCollapse }: { onCollapse?: () => void }) {
   const ctx = useEditorCtx()
-  const [menuOpen, setMenuOpen] = useState(false)
   const [confirmUndoAll, setConfirmUndoAll] = useState(false)
-  const menuWrapRef = useRef<HTMLDivElement>(null)
   const menuBtnRef = useRef<HTMLButtonElement>(null)
-
-  useEffect(() => {
-    if (!menuOpen) return
-    const onDown = (e: MouseEvent) => {
-      if (menuWrapRef.current && !menuWrapRef.current.contains(e.target as Node)) setMenuOpen(false)
-    }
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        e.stopPropagation()
-        setMenuOpen(false)
-        menuBtnRef.current?.focus()
-      }
-    }
-    document.addEventListener('mousedown', onDown)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('mousedown', onDown)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [menuOpen])
 
   // Konfirmasi "Urungkan semua" batal sendiri bila riwayat sesi habis, agar tidak muncul lagi tanpa diminta
   const hasPast = !!ctx?.past
@@ -58,11 +36,6 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
     : sync === 'online' && synced
       ? { label: 'Tersimpan', textCls: 'text-(--color-success)', dotCls: 'bg-(--color-success)', title: 'Perubahan langsung dikirim ke semua orang yang membuka peta ini dan disimpan otomatis di server' }
       : { label: 'Menyambung', textCls: 'text-(--color-muted)', dotCls: 'animate-pulse bg-(--color-muted) motion-reduce:animate-none', title: 'Menyambung dan menyinkronkan ke server…' }
-
-  const startUndoAll = () => {
-    setMenuOpen(false)
-    setConfirmUndoAll(true)
-  }
 
   return (
     <aside aria-label="Panel editor peta" className="flex min-h-0 flex-1 flex-col bg-(--color-bg) text-(--color-fg)">
@@ -102,43 +75,29 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
           >
             Selesai
           </Button>
-          <div ref={menuWrapRef} className="relative">
-            <button
-              ref={menuBtnRef}
-              type="button"
-              aria-label="Opsi sesi edit"
-              title="Opsi sesi edit"
-              aria-haspopup="menu"
-              aria-expanded={menuOpen}
-              onClick={() => setMenuOpen((v) => !v)}
-              className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-(--color-border-strong) bg-(--color-bg) text-(--color-fg) transition-colors duration-(--motion-dur-fast) hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:size-11"
-            >
-              <MoreVertical aria-hidden="true" className="size-4" />
-            </button>
-            {menuOpen && (
-              <div
-                role="menu"
-                aria-label="Opsi sesi edit"
-                className="absolute top-full right-0 z-30 mt-1.5 w-60 rounded-card border border-(--color-border) bg-(--color-bg) p-1.5 shadow-float"
+          <Menu
+            label="Opsi sesi edit"
+            triggerRef={menuBtnRef}
+            trigger={<MoreVertical aria-hidden="true" className="size-4" />}
+            triggerClassName="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-(--color-border-strong) bg-(--color-bg) text-(--color-fg) transition-colors duration-(--motion-dur-fast) hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:size-11"
+            menuClassName="absolute top-full right-0 z-30 mt-1.5 w-60 rounded-card border border-(--color-border) bg-(--color-bg) p-1.5 shadow-float"
+          >
+            {(close) => (
+              <MenuItem
+                disabled={!past}
+                onClick={() => { close(false); setConfirmUndoAll(true) }}
+                className="flex w-full cursor-pointer items-start gap-2 rounded-ctl px-2.5 py-2 text-left text-caption text-(--color-error) transition-colors duration-(--motion-dur-fast) hover:bg-(--color-surface-error) focus-visible:outline-2 focus-visible:outline-(--color-accent) disabled:cursor-default disabled:opacity-45 pointer-coarse:min-h-11"
               >
-                <button
-                  type="button"
-                  role="menuitem"
-                  disabled={!past}
-                  onClick={startUndoAll}
-                  className="flex w-full cursor-pointer items-start gap-2 rounded-ctl px-2.5 py-2 text-left text-caption text-(--color-error) transition-colors duration-(--motion-dur-fast) hover:bg-(--color-surface-error) focus-visible:outline-2 focus-visible:outline-(--color-accent) disabled:cursor-default disabled:opacity-45 pointer-coarse:min-h-11"
-                >
-                  <RotateCcw aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block font-title">Urungkan semua</span>
-                    <span className="block text-micro text-(--color-muted)">
-                      {past ? 'Kembalikan seluruh edit sesi ini; edit kolaborator tetap.' : 'Belum ada perubahan di sesi ini.'}
-                    </span>
+                <RotateCcw aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+                <span className="min-w-0 flex-1">
+                  <span className="block font-title">Urungkan semua</span>
+                  <span className="block text-micro text-(--color-muted)">
+                    {past ? 'Kembalikan seluruh edit sesi ini; edit kolaborator tetap.' : 'Belum ada perubahan di sesi ini.'}
                   </span>
-                </button>
-              </div>
+                </span>
+              </MenuItem>
             )}
-          </div>
+          </Menu>
         </div>
         <InlineConfirm
           open={confirmUndoAll && past}
