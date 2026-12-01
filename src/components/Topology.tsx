@@ -84,7 +84,7 @@ const DeviceNode = memo(({ id, data }: NodeProps<Node<DevData>>) => {
   const { p, down, none, where, apHidden, apDown, used, hl, selected, ring, roles } = data
   const state = hl ? 'hl' : f.nodes ? (f.nodes.has(id) ? 'focus' : 'dim') : 'normal'
   return (
-    <div className={cx('box-border cursor-pointer overflow-hidden rounded-ctl border border-(--color-border) bg-(--color-bg) px-2 py-2 text-micro leading-tight transition-[opacity,box-shadow] duration-(--motion-dur-fast) ease-(--motion-ease-out)', state === 'dim' ? 'opacity-20' : '', selected ? 'ring-3 ring-(--color-sig-select)' : hl === 'impact' ? 'ring-3 ring-(--color-sig-down)' : hl ? 'ring-3 ring-(--color-sig-select)' : state === 'focus' ? 'ring-2 ring-(--color-sig-select)' : 'hover:border-(--color-border-strong)')} style={{ width: NODE_W, height: NODE_H }} title={`${p.name}\n${p.ip || 'tanpa IP'}\n${where}`}>
+    <div className={cx('box-border cursor-pointer overflow-hidden rounded-card border border-(--color-border) bg-(--color-bg) px-2 py-2 text-micro leading-tight transition-[opacity,box-shadow] duration-(--motion-dur-fast) ease-(--motion-ease-out)', state === 'dim' ? 'opacity-20' : '', selected ? 'ring-3 ring-(--color-sig-select)' : hl === 'impact' ? 'ring-3 ring-(--color-sig-down)' : hl ? 'ring-3 ring-(--color-sig-select)' : state === 'focus' ? 'ring-2 ring-(--color-sig-select)' : 'hover:border-(--color-border-strong)')} style={{ width: NODE_W, height: NODE_H }} title={`${p.name}\n${p.ip || 'tanpa IP'}\n${where}`}>
       <Handle type="target" position={Position.Top} className="pointer-events-none opacity-0" />
       <Handle type="source" position={Position.Bottom} className="pointer-events-none opacity-0" />
       <div className="flex items-center gap-1.5">

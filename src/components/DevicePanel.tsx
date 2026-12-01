@@ -269,7 +269,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
             {query ? (
               <button
                 type="button"
-                className="absolute top-1/2 right-1.5 flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-(--color-muted) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface) hover:text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent)"
+                className="absolute top-1/2 right-1.5 flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-chip text-(--color-muted) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface) hover:text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent)"
                 title="Bersihkan pencarian"
                 aria-label="Bersihkan pencarian"
                 onClick={() => { setQuery(''); setActiveIdx(0); if (inspecting) setSideTab('jelajah') }}
