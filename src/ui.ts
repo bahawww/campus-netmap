@@ -23,7 +23,7 @@ export const btn = (v: BtnVariant = 'default', size: 'sm' | 'md' | 'lg' = 'md') 
 
 // Kontrol bundar/kotak mengambang di atas peta (kaca: utilitas glass di tokens.css)
 export const mapBtn = iconButtonCls({ variant: 'map', size: 'lg' })
-export const floating = 'glass rounded-card'
+export const floating = 'map-float'
 
 // Isian form (dibangun di atas fieldCls, hanya memakai token peran)
 export const input = fieldCls({ size: 'md' })
