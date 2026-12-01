@@ -25,7 +25,9 @@ Nilai arbitrer (`rounded-[…]`) dan skala bawaan Tailwind (`rounded`, `rounded-
 5. **Kontrol interaktif tidak memakai kapsul.** Tombol, input, dan pill yang bisa diklik memakai `ctl` (atau `chip`/`inset` sesuai aturan 2), supaya semua kontrol punya sudut yang sama. Kapsul dipakai untuk status, bukan aksi. Pengecualian: tombol × kecil di dalam badge kapsul ikut kapsul (konsentris).
 6. **Ukuran ikut skala.** Elemen ≤ 20px tinggi memakai `chip` atau `full`; kontrol 28–44px memakai `ctl`; permukaan memakai `card`/`frame`.
 7. **Fokus mengikuti bentuk.** Outline fokus mengikuti radius elemen (bawaan browser); jangan beri radius khusus pada outline.
-8. **Satu radius per elemen.** Jangan campur radius per sudut kecuali elemen menempel ke sisi wadah (misal header kartu yang di-clip: pakai `overflow-hidden` pada wadah, bukan radius per sudut).
+8. **Menu dan dropdown.** Wadah `card` dengan jarak `p-1`, item `ctl` (12 − 4 = 8). Jangan pakai `p-2` + item `chip`, supaya semua menu sama.
+9. **Swatch legenda persegi** memakai `rounded-none`; `chip` pada kotak 8px membuatnya jadi lingkaran.
+10. **Satu radius per elemen.** Jangan campur radius per sudut kecuali elemen menempel ke sisi wadah (misal header kartu yang di-clip: pakai `overflow-hidden` pada wadah, bukan radius per sudut).
 
 ## Referensi
 
