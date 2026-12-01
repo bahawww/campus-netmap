@@ -6,6 +6,7 @@ import { Card, KpiTile } from '../src/formwork/ui'
 import { durations } from '../src/formwork/motionTokens'
 import { buttonCls, iconButtonCls } from '../src/components/ui/buttonStyles'
 import { InlineConfirm } from '../src/components/ui/InlineConfirm'
+import { DataTable } from '../src/components/ui/DataTable'
 import { cx } from '../src/components/ui/cx'
 import { fieldCls } from '../src/components/ui/fieldStyles'
 import * as formworkStyles from '../src/formwork/styles'
@@ -271,5 +272,29 @@ describe('primitif showcase Opsi 0: KpiTile, Card, Toast, motion', () => {
     expect(openNormal).toContain('bg-(--color-accent-fill)')
     expect(openNormal).toContain('>Terapkan<')
     expect(openNormal).toContain('>Batal<')
+  })
+})
+
+describe('DataTable: header lengket, teks terpotong, aria-sort', () => {
+  it('memberi title pada kolom truncate, angka rata kanan, dan aria-sort pada kolom terurut', () => {
+    const html = renderToStaticMarkup(createElement(DataTable<{ id: string; note: string; n: number }>, {
+      caption: 'uji',
+      stickyHeader: true,
+      sortBy: 'n',
+      sortDir: 'desc',
+      onSort: () => {},
+      rows: [{ id: 'a', note: 'catatan sangat panjang', n: 3 }],
+      rowKey: (r) => r.id,
+      columns: [
+        { key: 'note', header: 'Catatan', truncate: true, cell: (r) => r.note },
+        { key: 'n', header: 'Jumlah', numeric: true, sortable: true, cell: (r) => r.n },
+      ],
+    }))
+    expect(html).toContain('title="catatan sangat panjang"')
+    expect(html).toContain('max-w-0 truncate')
+    expect(html).toContain('sticky top-0')
+    expect(html).toContain('max-h-[60vh] overflow-y-auto')
+    expect(html).toContain('aria-sort="descending"')
+    expect(html).toContain('text-right')
   })
 })
