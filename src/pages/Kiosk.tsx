@@ -16,6 +16,7 @@ import { CloseCircleIcon as XCircle } from '@solar-icons/react/bold/close-circle
 import MapView from '../components/MapView'
 import ThemeToggle from '../components/ThemeToggle'
 import { Skeleton } from '../components/ui/Skeleton'
+import { ErrorState } from '../components/ui/ErrorState'
 import { useAlarms, isOpen, type Alarm } from '../alarms'
 import { useDataStore } from '../dataStore'
 import { useEditor } from '../editorStore'
@@ -231,6 +232,8 @@ export default function Kiosk() {
   const search = useRoute((s) => s.search)
   const rot = rotasiDetik(search)
   const data = useDataStore((s) => s.data)
+  const dataError = useDataStore((s) => s.error)
+  const loadData = useDataStore((s) => s.load)
   const live = useLiveDevices()
   const events = useLive((s) => s.events)
   const activeAlarms = useAlarms((s) => s.active)
@@ -668,7 +671,11 @@ export default function Kiosk() {
             </div>
           </div>
 
-          {!data ? (
+          {!data && dataError ? (
+            <div className="flex flex-1 items-center justify-center">
+              <ErrorState className="w-full max-w-md" title="Gagal memuat layar dinding" description={dataError} onRetry={() => void loadData()} />
+            </div>
+          ) : !data ? (
             <div className="grid flex-1 grid-cols-1 gap-4 sm:grid-cols-2" role="status" aria-label="Memuat tampilan layar dinding">
               <Skeleton className="h-36 w-full" />
               <Skeleton className="h-36 w-full" />
