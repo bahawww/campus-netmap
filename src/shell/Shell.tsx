@@ -91,7 +91,7 @@ function NavLink({
       title={collapsed ? full : undefined}
       onClick={(e) => { onLinkClick(e); onPicked?.() }}
       className={cx(
-        'flex min-h-9 items-center gap-2.5 rounded-full px-2.5 py-1.5 text-body transition-colors duration-(--motion-dur-fast) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11',
+        'flex min-h-9 items-center gap-2.5 rounded-ctl px-2.5 py-1.5 text-body transition-colors duration-(--motion-dur-fast) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11',
         collapsed && 'justify-center px-0',
         active
           ? 'bg-(--color-surface-accent) font-title text-(--color-accent)'
@@ -209,7 +209,7 @@ function UserBlock({ collapsed, onPicked }: { collapsed: boolean; onPicked?: () 
       title={collapsed ? `Akun saya: ${name}` : undefined}
       onClick={(e) => { onLinkClick(e); onPicked?.() }}
       className={cx(
-        'group flex min-h-11 min-w-0 items-center gap-2.5 rounded-full p-1 pr-2.5 transition-colors duration-(--motion-dur-fast) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2',
+        'group flex min-h-11 min-w-0 items-center gap-2.5 rounded-ctl p-1 pr-2.5 transition-colors duration-(--motion-dur-fast) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2',
         collapsed && 'justify-center pr-1',
         active ? 'bg-(--color-surface-accent)' : 'hover:bg-(--color-surface-2)/60',
       )}
@@ -507,11 +507,11 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
               aria-label="Cari cepat (Ctrl+K)"
               title="Cari perangkat, gedung, halaman (Ctrl+K)"
               onClick={() => setPaletteOpen(true)}
-              className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-full border border-(--color-border) bg-(--color-surface) pr-1.5 pl-3 text-caption text-(--color-muted) transition-colors duration-(--motion-dur-fast) hover:border-(--color-border-strong) hover:text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11 max-md:size-8 max-md:justify-center max-md:px-0"
+              className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-ctl border border-(--color-border) bg-(--color-surface) pr-1.5 pl-3 text-caption text-(--color-muted) transition-colors duration-(--motion-dur-fast) hover:border-(--color-border-strong) hover:text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11 max-md:size-8 max-md:justify-center max-md:px-0"
             >
               <Search aria-hidden="true" className="size-3.5 shrink-0" />
               <span className="max-md:hidden">Cari</span>
-              <kbd className="rounded-full border border-(--color-border) bg-(--color-bg) px-1.5 py-0.5 font-mono text-micro text-(--color-subtle) max-md:hidden">Ctrl K</kbd>
+              <kbd className="rounded-chip border border-(--color-border) bg-(--color-bg) px-1.5 py-0.5 font-mono text-micro text-(--color-subtle) max-md:hidden">Ctrl K</kbd>
             </button>
             <StatusPill />
             {actions && <span className="hidden items-center gap-2 lg:flex">{actions}</span>}

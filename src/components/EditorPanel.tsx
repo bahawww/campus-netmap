@@ -126,7 +126,7 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
                   role="menuitem"
                   disabled={!past}
                   onClick={startUndoAll}
-                  className="flex w-full cursor-pointer items-start gap-2 rounded-ctl px-2.5 py-2 text-left text-caption text-(--color-error) transition-colors duration-(--motion-dur-fast) hover:bg-(--color-surface-error) focus-visible:outline-2 focus-visible:outline-(--color-accent) disabled:cursor-default disabled:opacity-45 pointer-coarse:min-h-11"
+                  className="flex w-full cursor-pointer items-start gap-2 rounded-chip px-2.5 py-2 text-left text-caption text-(--color-error) transition-colors duration-(--motion-dur-fast) hover:bg-(--color-surface-error) focus-visible:outline-2 focus-visible:outline-(--color-accent) disabled:cursor-default disabled:opacity-45 pointer-coarse:min-h-11"
                 >
                   <RotateCcw aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
                   <span className="min-w-0 flex-1">
@@ -163,7 +163,7 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
                 type="button"
                 aria-pressed={following === p.id}
                 className={cx(
-                  'inline-flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-0.5 text-caption font-title transition-opacity duration-(--motion-dur-fast) focus-visible:outline-2 focus-visible:outline-(--color-accent) pointer-coarse:min-h-11',
+                  'inline-flex cursor-pointer items-center gap-1 rounded-ctl border px-2.5 py-0.5 text-caption font-title transition-opacity duration-(--motion-dur-fast) focus-visible:outline-2 focus-visible:outline-(--color-accent) pointer-coarse:min-h-11',
                   following === p.id
                     ? 'border-(--color-accent) ring-2 ring-(--color-accent) ring-offset-2 ring-offset-(--color-bg)'
                     : 'border-transparent opacity-90 hover:opacity-100',

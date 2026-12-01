@@ -11,7 +11,7 @@ export function StackedBars({ title, labels, a, b, aName, bName, height = 180 }:
     const r = payload?.[0]?.payload as Row | undefined
     if (!active || !r) return null
     return (
-      <div className="rounded-lg border border-(--color-border) bg-(--color-bg) px-3 py-2 text-caption text-(--color-fg) shadow-sm">
+      <div className="rounded-ctl border border-(--color-border) bg-(--color-bg) px-3 py-2 text-caption text-(--color-fg) shadow-sm">
         <div className="mb-1 font-title">{r.label}</div>
         {[[aName, r.a, 'critical'], [bName, r.b, 'warning']].map(([n, v, c]) => (
           <div key={n} className="flex items-center justify-between gap-4 text-(--color-muted)">

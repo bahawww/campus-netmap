@@ -281,7 +281,7 @@ function MapActionsMenu() {
             aria-checked={viewParam === 'topologi'}
             onClick={toggleView}
             className={cx(
-              'flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-ctl px-2.5 py-1.5 text-left text-body transition-colors duration-(--motion-dur-fast) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11 sm:hidden',
+              'flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-chip px-2.5 py-1.5 text-left text-body transition-colors duration-(--motion-dur-fast) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11 sm:hidden',
               viewParam === 'topologi' ? 'bg-(--color-surface-accent) font-title text-(--color-accent)' : 'text-(--color-fg) hover:bg-(--color-surface)',
             )}
           >
@@ -294,7 +294,7 @@ function MapActionsMenu() {
             aria-checked={replayOn}
             onClick={toggleReplay}
             className={cx(
-              'flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-ctl px-2.5 py-1.5 text-left text-body transition-colors duration-(--motion-dur-fast) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11',
+              'flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-chip px-2.5 py-1.5 text-left text-body transition-colors duration-(--motion-dur-fast) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11',
               replayOn ? 'bg-(--color-surface-accent) font-title text-(--color-accent)' : 'text-(--color-fg) hover:bg-(--color-surface)',
             )}
           >
@@ -308,7 +308,7 @@ function MapActionsMenu() {
             aria-checked={sim}
             onClick={toggleSim}
             className={cx(
-              'flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-ctl px-2.5 py-1.5 text-left text-body transition-colors duration-(--motion-dur-fast) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11',
+              'flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-chip px-2.5 py-1.5 text-left text-body transition-colors duration-(--motion-dur-fast) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11',
               sim ? 'bg-(--color-surface-warning) font-title text-(--color-warning)' : 'text-(--color-fg) hover:bg-(--color-surface)',
             )}
           >
@@ -675,7 +675,7 @@ function TwinBody() {
               </span>
               <button
                 type="button"
-                className="inline-flex min-h-7 cursor-pointer items-center rounded-full border border-(--color-on-ink)/35 px-2.5 py-0.5 text-caption font-title text-(--color-on-ink) transition-colors duration-(--motion-dur-fast) hover:bg-(--color-on-ink)/15 focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11"
+                className="inline-flex min-h-7 cursor-pointer items-center rounded-ctl border border-(--color-on-ink)/35 px-2.5 py-0.5 text-caption font-title text-(--color-on-ink) transition-colors duration-(--motion-dur-fast) hover:bg-(--color-on-ink)/15 focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11"
                 onClick={() => follow(null)}
               >
                 Berhenti

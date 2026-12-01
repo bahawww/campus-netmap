@@ -33,7 +33,7 @@ describe('kontrak buttonCls & iconButtonCls', () => {
     const cls = buttonCls({ variant: 'primary' })
     expect(cls).toContain('bg-(--color-accent-fill)')
     expect(cls).toContain('text-(--color-on-fill)')
-    expect(cls).toContain('rounded-full') // tombol teks = pil (arah Apple)
+    expect(cls).toContain('rounded-ctl') // tombol teks konsentris di dalam kartu
     expect(cls).toContain('focus-visible:outline-2')
     expect(cls).toContain('pointer-coarse:min-h-11')
   })
@@ -232,7 +232,7 @@ describe('primitif showcase Opsi 0: KpiTile, Card, Toast, motion', () => {
     expect(skel).toContain('bg-(--color-surface-2)')
   })
 
-  it('InlineConfirm merender tombol pil saat diam dan konfirmasi inline dengan aria-live="polite" saat terbuka', () => {
+  it('InlineConfirm merender tombol kontrol saat diam dan konfirmasi inline dengan aria-live="polite" saat terbuka', () => {
     const idle = html(createElement(InlineConfirm, {
       label: 'Hapus denah',
       question: 'Hapus denah latar?',
@@ -241,7 +241,7 @@ describe('primitif showcase Opsi 0: KpiTile, Card, Toast, motion', () => {
       danger: true,
       onConfirm: () => {},
     }))
-    expect(idle).toContain('rounded-full')
+    expect(idle).toContain('rounded-ctl')
     expect(idle).toContain('>Hapus denah<')
     expect(idle).not.toContain('Hapus denah latar?')
 
