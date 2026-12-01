@@ -32,6 +32,7 @@ import { type EditorCtx } from './ctx'
 import { RotateFlip, ColorPick } from './shared'
 import { DEF, KINDS } from './consts'
 import { resolveStoredColor } from '../../mapPalette'
+import { num, pct, unit } from '../../format'
 
 const ARRANGE: [Arrange, Icon, string][] = [
   ['left', AlignStartVertical, 'Rata kiri'],
@@ -170,8 +171,8 @@ export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
                 {spec && (
                   <p className={hint}>
                     {rp.ramp
-                      ? `Naik ${spec.rise.toFixed(2)} m sepanjang ${spec.run.toFixed(1)} m (${((spec.rise / spec.run) * 100).toFixed(0)}%)`
-                      : `${spec.risers} anak tangga per lajur · tinggi ${(spec.riser * 100).toFixed(1)} cm · injakan ${(spec.tread * 100).toFixed(0)} cm · lajur ${spec.run.toFixed(1)} m`}
+                      ? `Naik ${unit(spec.rise, 'm', 2)} sepanjang ${unit(spec.run, 'm', 1)} (${pct(((spec.rise / spec.run) * 100), 0)})`
+                      : `${spec.risers} anak tangga per lajur · tinggi ${num((spec.riser * 100), 1)} cm · injakan ${num((spec.tread * 100), 0)} cm · lajur ${unit(spec.run, 'm', 1)}`}
                     {spec.warn && (
                       <>
                         <br />
@@ -259,7 +260,7 @@ export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
             <NumField label="Lebar (m)" value={size.w} step="0.5" min="0.5" onCommit={(v) => { if (v > 0) setPts([[rp.id, resizeToM(pts, v, size.h)]]) }} />
             <NumField label="Panjang (m)" value={size.h} step="0.5" min="0.5" onCommit={(v) => { if (v > 0) setPts([[rp.id, resizeToM(pts, size.w, v)]]) }} />
           </div>
-          <p className={hint}>Luas ±{(size.w * size.h).toFixed(1)} m². Enter = simpan, Esc = batal. Atau seret pegangan ukuran di peta.</p>
+          <p className={hint}>Luas ±{unit((size.w * size.h), 'm', 1)}². Enter = simpan, Esc = batal. Atau seret pegangan ukuran di peta.</p>
           <h3 className={h3}>Putar &amp; balik</h3>
           <RotateFlip title="Putar mengelilingi titik tengah. Pintasan: R / Shift+R = ±90°, , / . = ±15°" />
           <details className="group mt-2 text-caption">

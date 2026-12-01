@@ -41,6 +41,7 @@ import {
   toast,
   type DeviceStatusTone,
 } from '../components/ui'
+import { pct, unit } from '../format'
 
 type ChartMode = 'avail' | 'rtt'
 type EventFilter = 'semua' | 'down' | 'up'
@@ -70,11 +71,11 @@ const SEV_RANK = (s: string) => {
   return i < 0 ? 3 : i
 }
 
-const pct = (v: number | null | undefined) =>
-  v === null || v === undefined ? '-' : `${(v * 100).toFixed(v >= 0.9995 ? 0 : 1).replace('.', ',')}%`
+const pctOf = (v: number | null | undefined) =>
+  v === null || v === undefined ? '-' : pct(v * 100, v >= 0.9995 ? 0 : 1)
 
 const ms = (v: number | null | undefined) =>
-  v === null || v === undefined ? '-' : `${(v < 10 ? v.toFixed(1) : String(Math.round(v))).replace('.', ',')} ms`
+  v === null || v === undefined ? '-' : unit(v < 10 ? v : Math.round(v), 'ms', v < 10 ? 1 : 0)
 
 const hhmm = (t: number) => {
   const d = new Date(t)
@@ -275,7 +276,7 @@ function Monitoring({ data }: { data: Data }) {
             {
               id: 'avail',
               label: 'Availability 24 jam',
-              value: stats ? pct(tot.n ? tot.up / tot.n : null) : '-',
+              value: stats ? pctOf(tot.n ? tot.up / tot.n : null) : '-',
               note: 'semua hasil ping per jam',
               tone: tot.n && tot.up / tot.n < 0.9 ? 'negative' : 'neutral',
               spark: availSpark,
@@ -325,7 +326,7 @@ function Monitoring({ data }: { data: Data }) {
               <>
                 <span>
                   {mode === 'avail'
-                    ? (worst ? `Terendah ${pct(worst.up / worst.n)} pukul ${hhmm(worst.t)}` : 'Belum ada data')
+                    ? (worst ? `Terendah ${pctOf(worst.up / worst.n)} pukul ${hhmm(worst.t)}` : 'Belum ada data')
                     : (peakRtt ? `Puncak ${ms(peakRtt.avg)} pukul ${hhmm(peakRtt.t)}` : 'Belum ada data')}
                 </span>
                 <span>Sumbu Y mulai dari 0</span>

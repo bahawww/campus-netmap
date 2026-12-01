@@ -19,6 +19,7 @@ import { StatusBadge } from './ui/StatusBadge'
 import { toast } from './ui/Toast'
 import { floorLabel as floorLabelOf, floorName } from '../dataUtil'
 import { devicePath, onLinkClick } from '../router'
+import { unit } from '../format'
 
 const TYPE_LABEL: Record<DeviceType, string> = { router: 'Router', switch: 'Switch', ap: 'Access point', server: 'Server' }
 
@@ -261,7 +262,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
                   </span>
                   <small className={cx(sub, 'ml-4.5 truncate tabular-nums')}>
                     {link.kind}
-                    {meta ? ` · ${meta.meters.toFixed(1)} m` : ''}
+                    {meta ? ` · ${unit(meta.meters, 'm', 1)}` : ''}
                     {myPort || peerPort ? ` · ${myPort || '?'} → ${peerPort || '?'}` : ''}
                     {meta && meta.scope !== 'floor' ? ` · ${meta.scope === 'backbone' ? 'Backbone' : 'Antar lantai'} · ${floorLabel(peer)}` : ''}
                   </small>
