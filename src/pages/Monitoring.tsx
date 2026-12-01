@@ -26,6 +26,7 @@ import type { DeviceProps, DeviceType } from '../types'
 import { floorName } from '../dataUtil'
 import { AreaChart } from '../formwork/AreaChart'
 import { Card, StatStrip } from '../formwork/ui'
+import { PageHeader } from '../components/ui/PageHeader'
 import {
   Badge,
   Button,
@@ -239,24 +240,22 @@ function Monitoring({ data }: { data: Data }) {
   return (
     <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Pemantauan' }]} actions={exportBtn} mobileActions={exportBtn}>
       <div className="mx-auto flex max-w-[1440px] flex-col gap-4 text-body text-(--color-fg)">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h1 className="text-page font-title text-(--color-fg)">Pemantauan telemetri</h1>
-            <p className="text-body text-(--color-muted)">
-              Telemetri ping/RTT per jam, pola kesehatan topologi, dan sinkronisasi NMS.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <a href="/alarm" onClick={(e) => onLinkClick(e)} className={buttonCls({ variant: 'secondary', size: 'sm' })}>
-              Buka alarm
-              <ArrowRight aria-hidden="true" className="size-3.5" />
-            </a>
-            <a href="/perangkat" onClick={(e) => onLinkClick(e)} className={buttonCls({ variant: 'secondary', size: 'sm' })}>
-              Semua perangkat
-              <ArrowRight aria-hidden="true" className="size-3.5" />
-            </a>
-          </div>
-        </div>
+        <PageHeader
+          title="Pemantauan telemetri"
+          subtitle="Telemetri ping/RTT per jam, pola kesehatan topologi, dan sinkronisasi NMS."
+          actions={
+            <>
+              <a href="/alarm" onClick={(e) => onLinkClick(e)} className={buttonCls({ variant: 'secondary', size: 'sm' })}>
+                Buka alarm
+                <ArrowRight aria-hidden="true" className="size-3.5" />
+              </a>
+              <a href="/perangkat" onClick={(e) => onLinkClick(e)} className={buttonCls({ variant: 'secondary', size: 'sm' })}>
+                Semua perangkat
+                <ArrowRight aria-hidden="true" className="size-3.5" />
+              </a>
+            </>
+          }
+        />
 
         {staleMsg && (
           <div

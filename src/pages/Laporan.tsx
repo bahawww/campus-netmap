@@ -12,6 +12,7 @@ import { Badge } from '../components/ui/Badge'
 import { StatusBadge } from '../components/ui/StatusBadge'
 import { Table, TableBody, TableHead, TableRow, TableTd, TableTh, type SortDir } from '../components/ui/DataTable'
 import { EmptyState } from '../components/ui/EmptyState'
+import { PageHeader } from '../components/ui/PageHeader'
 import { ErrorState } from '../components/ui/ErrorState'
 import { Select } from '../components/ui/Field'
 import { Segmented } from '../components/ui/Segmented'
@@ -345,35 +346,36 @@ export default function Laporan() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-xl font-title text-(--color-fg)">Laporan</h1>
-            <Segmented
-              label="Periode laporan"
-              value={days}
-              onChange={setDays}
-              options={[{ value: '7', label: '7 hari' }, { value: '30', label: '30 hari' }]}
-            />
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              icon={<Download aria-hidden="true" className="size-4" />}
-              disabled={!rep || loading || (busy !== null && busy !== 'sla-csv')}
-              loading={busy === 'sla-csv'}
-              onClick={doSlaCsv}
-            >
-              Ekspor CSV
-            </Button>
-            <Button
-              icon={<Printer aria-hidden="true" className="size-4" />}
-              disabled={!rep || loading || (busy !== null && busy !== 'print')}
-              loading={busy === 'print'}
-              onClick={doPrint}
-            >
-              Cetak
-            </Button>
-          </div>
-        </div>
+        <PageHeader
+          className="print:hidden"
+          title="Laporan"
+          actions={
+            <>
+              <Segmented
+                label="Periode laporan"
+                value={days}
+                onChange={setDays}
+                options={[{ value: '7', label: '7 hari' }, { value: '30', label: '30 hari' }]}
+              />
+              <Button
+                icon={<Download aria-hidden="true" className="size-4" />}
+                disabled={!rep || loading || (busy !== null && busy !== 'sla-csv')}
+                loading={busy === 'sla-csv'}
+                onClick={doSlaCsv}
+              >
+                Ekspor CSV
+              </Button>
+              <Button
+                icon={<Printer aria-hidden="true" className="size-4" />}
+                disabled={!rep || loading || (busy !== null && busy !== 'print')}
+                loading={busy === 'print'}
+                onClick={doPrint}
+              >
+                Cetak
+              </Button>
+            </>
+          }
+        />
 
         {/* Strip ringkasan SLA kampus */}
         {loading ? (
