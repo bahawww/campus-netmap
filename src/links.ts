@@ -1,4 +1,4 @@
-import { linkPath, pathM, type Pt } from './geo'
+import { close, linkPath, pathM, rectAround, type Pt } from './geo'
 import type { DeviceProps, Link } from './types'
 
 // Kabel antar lantai / antar gedung. Panjang = jalur mendatar + kenaikan vertikal:
@@ -18,6 +18,12 @@ export function elevation(bid: string, level: number) {
   return z
 }
 export const riseBetween = (bid: string, a: number, b: number) => Math.abs(elevation(bid, a) - elevation(bid, b))
+// Kubus perangkat 3D (~sideM m) di ketinggian lantai; basement (level < 0) dilewati karena elevation() mulai dari 0
+export function deviceCube(pt: Pt, building: string, level: number, sideM = 0.8) {
+  if (level < 0) return null
+  const base = elevation(building, level) + 0.3
+  return { ring: close(rectAround(pt, sideM, sideM)), base, top: base + 1.0 }
+}
 type Dev = { geometry: { coordinates: number[] }; properties: Pick<DeviceProps, 'building' | 'level'> }
 
 export type LinkScope = 'floor' | 'cross-floor' | 'backbone' // sama lantai / antar lantai / antar gedung
