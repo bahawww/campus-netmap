@@ -547,7 +547,7 @@ export default function DeviceDetail({ id }: { id: string }) {
             </div>
             <div className="flex flex-wrap items-center gap-2 text-caption text-(--color-muted)">
               {d.device.ip ? (
-                <span className="inline-flex items-center gap-1 rounded-chip border border-(--color-border) bg-(--color-surface) px-2 py-0.5 font-mono text-(--color-fg)">
+                <span className="inline-flex items-center gap-1 rounded-chip bg-(--color-surface) px-2 py-0.5 font-mono text-(--color-fg)">
                   <span>{d.device.ip}</span>
                   <Button
                     size="sm"
@@ -622,7 +622,7 @@ export default function DeviceDetail({ id }: { id: string }) {
           <>
             <div
               role="status"
-              className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-(--color-border) bg-(--color-surface) px-4 py-2.5 text-body"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-card bg-(--color-surface) px-4 py-2.5 text-body"
             >
               <div className="flex flex-wrap items-center gap-2.5">
                 <StatusBadge status="up" label="AI Normal" compact />

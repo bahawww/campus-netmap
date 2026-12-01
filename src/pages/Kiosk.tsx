@@ -487,7 +487,7 @@ export default function Kiosk() {
         {/* Zona 1: Alarm aktif selalu terlihat */}
         <section
           aria-labelledby="kiosk-alarm-heading"
-          className="flex min-h-0 flex-col gap-4 rounded-frame border-2 border-(--color-border) bg-(--color-surface) p-4 sm:p-5 xl:p-6 lg:col-span-4"
+          className="flex min-h-0 flex-col gap-4 rounded-frame bg-(--color-surface) p-4 sm:p-5 xl:p-6 lg:col-span-4"
         >
           <div className="flex items-center justify-between gap-3 border-b-2 border-(--color-border) pb-3.5">
             <div className="flex min-w-0 items-center gap-3">
@@ -507,7 +507,7 @@ export default function Kiosk() {
           </div>
 
           {activeMaint.length > 0 && (
-            <div className="flex items-start gap-3 rounded-card border-2 border-(--color-border-strong)/45 bg-(--color-surface-2) px-4 py-3 text-body-lg text-(--color-muted) xl:text-base">
+            <div className="flex items-start gap-3 rounded-card bg-(--color-surface-2) px-4 py-3 text-body-lg text-(--color-muted) xl:text-base">
               <Wrench aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-(--color-fg)" />
               <span className="min-w-0">
                 Pemeliharaan aktif:{' '}
@@ -616,7 +616,7 @@ export default function Kiosk() {
         {/* Zona 2: Zona rotasi (Status gedung / Ringkasan jaringan / Perangkat bermasalah) */}
         <section
           aria-labelledby="kiosk-stage-heading"
-          className="flex min-h-0 flex-col gap-4 rounded-frame border-2 border-(--color-border) bg-(--color-surface) p-4 sm:p-5 xl:p-6 lg:col-span-8"
+          className="flex min-h-0 flex-col gap-4 rounded-frame bg-(--color-surface) p-4 sm:p-5 xl:p-6 lg:col-span-8"
         >
           <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-(--color-border) pb-3.5">
             <div className="flex min-w-0 flex-wrap items-center gap-3">
@@ -766,7 +766,7 @@ export default function Kiosk() {
                     </div>
                   ))}
                 </div>
-                <div className="min-h-[240px] flex-1 overflow-hidden rounded-frame border-2 border-(--color-border) bg-(--color-bg)">
+                <div className="min-h-[240px] flex-1 overflow-hidden rounded-frame bg-(--color-bg)">
                   <MapView {...data} preview />
                 </div>
               </div>
@@ -781,7 +781,7 @@ export default function Kiosk() {
                 className={paneCls(2)}
               >
                 <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-                  <div className="flex flex-col gap-4 rounded-frame border-2 border-(--color-border) bg-(--color-bg) p-5">
+                  <div className="flex flex-col gap-4 rounded-frame p-5">
                     <div className="flex items-center justify-between gap-3">
                       <h3 className="text-lg font-title text-(--color-fg) xl:text-xl 2xl:text-2xl">
                         Perangkat mati sekarang
@@ -825,7 +825,7 @@ export default function Kiosk() {
                     )}
                   </div>
 
-                  <div className="flex flex-col gap-4 rounded-frame border-2 border-(--color-border) bg-(--color-bg) p-5">
+                  <div className="flex flex-col gap-4 rounded-frame p-5">
                     <h3 className="text-lg font-title text-(--color-fg) xl:text-xl 2xl:text-2xl">
                       Kejadian terbaru
                     </h3>

@@ -94,7 +94,7 @@ export function LiveTab({ data }: { data: Data }) {
 
   return (
     <div className="space-y-4 text-body">
-      <section className="rounded-ctl border border-(--color-border) bg-(--color-surface) p-3">
+      <section className="rounded-ctl bg-(--color-surface) p-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2 tabular-nums">
           <div className="flex flex-wrap items-baseline gap-2">
             <span className="text-body font-title text-(--color-fg)">{up}/{list.length} Normal</span>
@@ -298,7 +298,7 @@ export function ToolsTab({ data }: { data: Data }) {
               <label className={chip}><input type="checkbox" className={cx(check, 'size-3.5')} checked={showCoverage} onChange={(e) => setCoverage(e.target.checked)} /> Coverage WiFi</label>
             </div>
             {showCoverage && (
-              <div className="mt-2.5 rounded-ctl border border-(--color-border) bg-(--color-surface) p-2.5">
+              <div className="mt-2.5 rounded-ctl bg-(--color-surface) p-2.5">
                 <label className={cx(label, 'mt-0')}>
                   Redaman tembok: <span className="tabular-nums">{wallDb} dB</span>
                   <input type="range" className={range} min={0} max={12} value={wallDb} onChange={(e) => setWallDb(Number(e.target.value))} />

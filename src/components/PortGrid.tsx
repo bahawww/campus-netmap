@@ -68,7 +68,7 @@ export default function PortGrid({ dev, links, names, editable }: { dev: DeviceP
         })}
       </div>
       {sel !== null && (
-        <div className="mt-2 flex flex-col gap-1.5 rounded-ctl border border-(--color-border) bg-(--color-surface) p-2">
+        <div className="mt-2 flex flex-col gap-1.5 rounded-ctl bg-(--color-surface) p-2">
           <div><strong className="font-title text-(--color-fg)">Port {sel}</strong> {cur.length === 0 && <small className="text-(--color-muted)">kosong</small>}</div>
           {cur.map((l) => <div key={l.id}>→ {names[side(l).peer] ?? side(l).peer} <small className="text-(--color-muted)">port {(l.a === dev.id ? l.portB : l.portA) || '?'} · {l.kind}{cur.length > 1 ? ' · BENTROK' : ''}</small></div>)}
           {editable ? (
