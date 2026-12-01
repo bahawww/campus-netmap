@@ -104,7 +104,7 @@ export default function StructureTab({ ctx }: { ctx: EditorCtx }) {
           <p className={hint}>Centang 2 lantai atau lebih. Isinya pindah ke lantai terendah yang dicentang, lantai lainnya dihapus.</p>
           <div className={cx(row, 'flex-wrap')}>
             <InlineConfirm
-              variant="primary"
+              variant="secondary"
               size="md"
               disabled={ls.length < 2}
               icon={<Merge aria-hidden="true" className="size-3.5 shrink-0" />}

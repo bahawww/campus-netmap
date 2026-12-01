@@ -30,7 +30,8 @@ import { iconButtonCls } from '../components/ui/buttonStyles'
 import { Avatar } from '../account/Avatar'
 import { ROLE } from '../account/roles'
 import { Drawer } from '../components/ui/Dialog'
-import { TONE_BG, TONE_SURFACE, TONE_TEXT, type Tone } from '../formwork/styles'
+import { BadgeDot, Dot } from '../formwork/ui'
+import type { Tone } from '../formwork/styles'
 
 interface NavItem {
   href: string
@@ -331,12 +332,11 @@ function StatusPill() {
         title={`Status: ${label}`}
         onClick={() => setOpen((v) => !v)}
         className={cx(
-          'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-(--color-border) px-3 text-caption font-title whitespace-nowrap transition-colors duration-(--motion-dur-fast) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11 max-sm:justify-center',
-          TONE_SURFACE[tone],
-          TONE_TEXT[tone],
+          'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-(--color-border) bg-(--color-bg) px-3 text-caption font-title whitespace-nowrap transition-colors duration-(--motion-dur-fast) hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11 max-sm:justify-center',
+          tone === 'error' ? 'text-(--color-error)' : 'text-(--color-fg)',
         )}
       >
-        <span aria-hidden="true" className={cx('size-2 shrink-0 rounded-full', TONE_BG[tone])} />
+        <Dot tone={tone} />
         <span className="max-sm:sr-only">{label}</span>
       </button>
 
@@ -348,10 +348,7 @@ function StatusPill() {
         >
           <div className="mb-2.5 flex items-center justify-between gap-2 border-b border-(--color-border) pb-2">
             <span className="font-title text-(--color-fg)">Status koneksi</span>
-            <span className={cx('inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-micro font-title', TONE_SURFACE[tone], TONE_TEXT[tone])}>
-              <span aria-hidden="true" className={cx('size-1.5 rounded-full', TONE_BG[tone])} />
-              {label}
-            </span>
+            <BadgeDot tone={tone}>{label}</BadgeDot>
           </div>
           <dl className="flex flex-col gap-2 text-caption">
             <div className="flex items-start justify-between gap-3">

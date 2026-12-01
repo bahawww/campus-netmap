@@ -131,14 +131,15 @@ describe('pagar kebersihan primitif (anti-slop & satu sumber token)', () => {
     expect(hits).toEqual([])
   })
 
-  it('StatusBadge memakai label Indonesia dan semua status berupa pil tint, termasuk down (showcase Opsi 0)', () => {
+  it('StatusBadge memakai label Indonesia dengan pil netral + titik warna (tanpa latar penuh berwarna)', () => {
     const src = readFileSync(new URL('../src/components/ui/StatusBadge.tsx', import.meta.url), 'utf8')
     for (const label of ['Normal', 'Mati', 'Peringatan', 'Tak diketahui', 'Pemeliharaan']) {
       expect(src).toContain(`'${label}'`)
     }
-    expect(src).toMatch(/down:\s*'bg-\(--color-surface-error\) text-\(--color-error\)'/)
+    expect(src).toContain('bg-(--color-surface-2)')
+    expect(src).toContain('<Dot')
     expect(src).toContain('rounded-full')
-    expect(src).not.toMatch(/-fill\)/)
+    expect(src).not.toMatch(/surface-(?:success|warning|error)\)|-fill\)/)
   })
 
   it('src/components/ui/index.ts mengekspor seluruh primitif inti Fase 4', () => {

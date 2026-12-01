@@ -31,7 +31,7 @@ export default function HistoryPanel() {
       <h3 className={h3}>Versi data</h3>
       <div className={row}>
         <input className={input} aria-label="Nama versi" value={label} placeholder="Nama versi (mis. sebelum bimbingan)" onChange={(e) => setLabel(e.target.value)} />
-        <Button variant="primary" size="md" onClick={async () => {
+        <Button variant="secondary" size="md" onClick={async () => {
           try {
             const r = await api.save(label.trim() || 'Manual')
             if (!r.ok) throw new Error(String(r.status))
