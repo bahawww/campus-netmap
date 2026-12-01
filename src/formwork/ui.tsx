@@ -41,7 +41,7 @@ export function Card({ title, subtitle, meta, children, footer, className, id, v
 }
 
 // ---- Titik status + lencana (BadgeDot memakai primitif Badge)
-export const Dot = ({ tone, square }: { tone: Tone; square?: boolean }) => <span aria-hidden="true" className={cx('inline-block size-2 shrink-0', square ? 'rounded-[2px]' : 'rounded-full', TONE_BG[tone])} />
+export const Dot = ({ tone, square }: { tone: Tone; square?: boolean }) => <span aria-hidden="true" className={cx('inline-block size-2 shrink-0', square ? 'rounded-none' : 'rounded-full', TONE_BG[tone])} />
 export function BadgeDot({ tone, children, className }: { tone: Tone; children: ReactNode; className?: string }) {
   return <Badge tone={tone} dot className={className}>{children}</Badge>
 }
@@ -78,7 +78,7 @@ export function KpiTile({ label, value, variant = 'default', delta, deltaTone, s
 }) {
   const hero = variant === 'hero'
   return (
-    <div style={style} className={cx('flex min-w-0 flex-col gap-1 rounded-frame bg-(--color-surface)', hero ? 'p-6' : 'p-5', className)}>
+    <div style={style} className={cx('flex min-w-0 flex-col gap-1 rounded-card bg-(--color-surface)', hero ? 'p-6' : 'p-5', className)}>
       <div className="truncate text-caption text-(--color-muted)">{label}</div>
       <div className={cx('font-figure text-(--color-fg) tabular-nums', hero ? 'text-wall' : 'text-value')}>{value}</div>
       {spark && <div aria-hidden="true">{spark}</div>}
