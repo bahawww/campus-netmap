@@ -36,12 +36,7 @@ import {
   Segmented,
   Skeleton,
   StatusBadge,
-  Table,
-  TableBody,
-  TableHead,
-  TableRow,
-  TableTd,
-  TableTh,
+  DataTable,
   buttonCls,
   toast,
   type DeviceStatusTone,
@@ -433,27 +428,25 @@ function Monitoring({ data }: { data: Data }) {
                 description="Tambahkan kabel antar perangkat di mode edit Digital Twin."
               />
             ) : (
-              <Table caption="Daftar pola topologi jaringan" density="compact">
-                <TableHead>
-                  <TableTh>Pola</TableTh>
-                  <TableTh>Anggota</TableTh>
-                  <TableTh align="right">Kesehatan</TableTh>
-                </TableHead>
-                <TableBody>
-                  {patterns.map(({ p, h }) => {
-                    const hb = HEALTH_BADGE[h.health]
-                    return (
-                      <TableRow key={p.id}>
-                        <TableTd className="font-title whitespace-nowrap">{KIND_NAME[p.kind]}</TableTd>
-                        <TableTd muted className="max-w-72 truncate text-caption">{describe(p)}</TableTd>
-                        <TableTd align="right">
-                          <StatusBadge status={hb.status} label={h.detail ? `${hb.label}: ${h.detail}` : hb.label} compact />
-                        </TableTd>
-                      </TableRow>
-                    )
-                  })}
-                </TableBody>
-              </Table>
+              <DataTable
+                caption="Daftar pola topologi jaringan"
+                density="compact"
+                rows={patterns}
+                rowKey={({ p }) => p.id}
+                columns={[
+                  { key: 'pola', header: 'Pola', cell: ({ p }) => <span className="font-title whitespace-nowrap">{KIND_NAME[p.kind]}</span> },
+                  { key: 'anggota', header: 'Anggota', muted: true, truncate: true, cell: ({ p }) => <span className="text-caption">{describe(p)}</span> },
+                  {
+                    key: 'kesehatan',
+                    header: 'Kesehatan',
+                    align: 'right',
+                    cell: ({ h }) => {
+                      const hb = HEALTH_BADGE[h.health]
+                      return <StatusBadge status={hb.status} label={h.detail ? `${hb.label}: ${h.detail}` : hb.label} compact />
+                    },
+                  },
+                ]}
+              />
             )}
           </Card>
 

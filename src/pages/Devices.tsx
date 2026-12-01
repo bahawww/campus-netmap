@@ -273,7 +273,7 @@ export default function Devices() {
         </span>
       ),
     },
-    { key: 'location', header: 'Lokasi', muted: true, cell: (d) => d.location },
+    { key: 'location', header: 'Lokasi', muted: true, truncate: true, cell: (d) => d.location },
     { key: 'ip', header: 'IP', mono: true, muted: true, cell: (d) => d.ip || 'tanpa IP' },
     {
       key: 'status',
@@ -509,6 +509,7 @@ export default function Devices() {
               caption="Tabel inventaris perangkat"
               density="compact"
               minWidth="min-w-[820px]"
+              stickyHeader
               columns={columns}
               rows={rows}
               rowKey={(d) => d.id}
