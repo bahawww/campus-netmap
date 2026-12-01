@@ -18,7 +18,7 @@ import { StatusBadge } from './ui/StatusBadge'
 import { Tabs, TabPanel } from './ui/Tabs'
 import { floorLabel, floorName as floorNameOf } from '../dataUtil'
 
-const LABEL: Record<DeviceType, string> = { router: 'Router', switch: 'Switch', ap: 'Access Point', server: 'Server' }
+const LABEL: Record<DeviceType, string> = { router: 'Router', switch: 'Switch', ap: 'Access point', server: 'Server' }
 const TYPES = Object.keys(LABEL) as DeviceType[]
 
 type SearchHit = { kind: 'device'; d: DeviceProps } | { kind: 'room'; r: RoomProps }
@@ -348,7 +348,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
             <option value="">Pilih perangkat…</option>
             {devices.features.map((f) => (
               <option key={f.properties.id} value={f.properties.id}>
-                {f.properties.name} ({f.properties.ip || 'no IP'})
+                {f.properties.name} ({f.properties.ip || 'tanpa IP'})
               </option>
             ))}
           </select>
