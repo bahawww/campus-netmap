@@ -272,14 +272,14 @@ dialog::backdrop {
 }
 
 .dark {
-  --fw-bg: #0A0A0C;
-  --fw-surface: #161617;
-  --fw-surface-2: #1D1D1F;
+  --fw-bg: #141417;
+  --fw-surface: #1C1C20;
+  --fw-surface-2: #26262B;
   --fw-fg: #F5F5F7;
   --fw-muted: #A1A1A6;
-  --fw-subtle: #8E8E93;
+  --fw-subtle: #9E9EA4;
   --fw-neutral: #6E6E73;
-  --fw-border: #2C2C2E;
+  --fw-border: #2E2E33;
   --fw-border-strong: #6E6E73;
   --fw-accent: #2997FF;
   --fw-success: #34D399;
@@ -307,7 +307,7 @@ dialog::backdrop {
   --fw-chart-critical: #E5484D;
   --fw-chart-warning: #CC8A2E;
 
-  --map-ground: #111113;
+  --map-ground: #0A0A0C;
   --sig-normal: #C7C7CC;
   --sig-unknown: #6E6E73;
   --sig-maint: #C08DBA;
@@ -319,12 +319,12 @@ dialog::backdrop {
   --elev-modal: 0 24px 48px -12px rgb(10 10 12 / 0.7);
 
   --glass-saturate: 120%;
-  --glass-edge: rgb(245 245 247 / 0.1);
-  --glass-rim: rgb(245 245 247 / 0.12);
+  --glass-edge: rgb(245 245 247 / 0.14);
+  --glass-rim: rgb(245 245 247 / 0.18);
   --glass-shadow: 0 14px 36px -8px rgb(10 10 12 / 0.55);
   --cta-border: transparent;
-  --scrim-base-rgb: 10 10 12;
-  --scrim-surface-rgb: 22 22 23;
+  --scrim-base-rgb: 20 20 23;
+  --scrim-surface-rgb: 28 28 32;
   --scrim-top-alpha: 0.88;
   --scrim-mid-alpha: 0.42;
 }
