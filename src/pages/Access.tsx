@@ -208,7 +208,7 @@ function UserManage({ u, self, id, onDone }: { u: AuditUser; self: boolean; id: 
         <form key={u.role} onSubmit={submit} className="flex flex-col gap-3" {...webmcpFormProps({ name: 'admin_set_user_role', description: "Change a user's role (viewer, editor, admin)." })}>
           {hidden('role')}
           <RolePicker defaultValue={u.role} label={`Peran ${u.username}`} />
-          <Button type="submit" size="sm" variant="primary" className="self-start">Simpan peran</Button>
+          <Button type="submit" size="sm" variant="secondary" className="self-start">Simpan peran</Button>
         </form>
       </SettingRow>
       <SettingRow title="Kata sandi" desc="Atur sandi baru lalu berikan ke pemilik akun. Semua sesinya langsung berakhir.">
@@ -516,7 +516,7 @@ export default function Access() {
           const meta = actionMeta(x.action)
           const Icon = meta.icon
           return (
-            <Badge tone={meta.tone} variant={meta.isFail ? 'solid' : 'soft'}>
+            <Badge tone={meta.tone}>
               <Icon aria-hidden="true" className="size-3 shrink-0" />
               <span>{meta.label}</span>
             </Badge>
@@ -549,7 +549,7 @@ export default function Access() {
           </div>
           {usersState.status === 'ready' && (
             <Button
-              variant="primary"
+              variant={adding ? 'secondary' : 'primary'}
               size="sm"
               icon={<UserPlus aria-hidden="true" className="size-3.5" />}
               aria-expanded={adding}
@@ -859,7 +859,7 @@ export default function Access() {
                       return (
                         <div className="flex flex-col gap-2">
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <Badge tone={meta.tone} variant={meta.isFail ? 'solid' : 'soft'} size="sm">
+                            <Badge tone={meta.tone} size="sm">
                               <Icon aria-hidden="true" className="size-3 shrink-0" />
                               <span>{meta.label}</span>
                             </Badge>

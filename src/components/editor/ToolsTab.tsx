@@ -101,7 +101,7 @@ export default function ToolsTab({ ctx }: { ctx: EditorCtx }) {
             <label className={labelCls}>IP <input name="ip" placeholder="192.168.1.10" className={input} {...webmcpParamProps('Optional IPv4 address.')} /></label>
           </div>
           <label className={labelCls}>MAC <input name="mac" placeholder="AA:BB:CC:DD:EE:FF" className={input} {...webmcpParamProps('Optional MAC address.')} /></label>
-          <Button type="submit" variant="primary" size="sm" className="w-full">+ Tambah perangkat</Button>
+          <Button type="submit" variant="secondary" size="sm" className="w-full">+ Tambah perangkat</Button>
         </form>
       </details>
       <div className="mt-4 rounded-ctl border border-(--color-border) bg-(--color-surface) p-3">

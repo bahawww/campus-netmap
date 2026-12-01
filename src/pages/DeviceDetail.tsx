@@ -215,7 +215,7 @@ function ActiveAlarmBanner({ id }: { id: string }) {
         ) : alarm.suppressed ? (
           <StatusBadge status="maintenance" label="Diredam pemeliharaan" />
         ) : (
-          <Badge tone="accent">Ditangani{alarm.ack_by ? ` oleh ${alarm.ack_by}` : ''}</Badge>
+          <Badge tone="accent" dot>Ditangani{alarm.ack_by ? ` oleh ${alarm.ack_by}` : ''}</Badge>
         )}
         <span className="text-body text-(--color-fg)">
           {alarm.note || `Gangguan aktif (${alarm.kind})`}
