@@ -129,12 +129,12 @@ function Location({ id, d }: { id: string; d: Detail }) {
       }
     >
       <div
-        className="relative h-[220px] overflow-hidden rounded-chip border border-(--color-border) bg-(--color-surface)"
+        className="relative h-[220px] overflow-hidden rounded-ctl border border-(--color-border) bg-(--color-surface)"
         style={{ viewTransitionName: 'netmap-map' }}
       >
         {!data ? (
           <div role="status" aria-label="Memuat lokasi peta" className="h-full w-full">
-            <Skeleton className="h-full w-full rounded-chip" />
+            <Skeleton className="h-full w-full rounded-ctl" />
             <span className="sr-only">Memuat lokasi peta…</span>
           </div>
         ) : f ? (
@@ -157,9 +157,9 @@ function PortSummary({ id, name }: { id: string; name: string }) {
   const p = data?.devices.features.find((x) => x.properties.id === id)?.properties
   const u = p && data ? portUsage(p, data.links) : undefined
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b border-(--color-border) py-2 text-body last:border-b-0">
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-(--color-border) py-2 text-body last:border-b-0">
       <dt className="text-(--color-muted)">Port fisik di peta</dt>
-      <dd className={cx('font-mono tabular-nums', u?.over ? 'text-(--color-error)' : 'text-(--color-fg)')}>
+      <dd className={cx('tabular-nums', u?.over ? 'text-(--color-error)' : 'text-(--color-fg)')}>
         {u?.total
           ? `${u.used}/${u.total}, sisa ${u.free}${u.over ? ' (kabel melebihi port)' : ''}`
           : u?.used
@@ -205,17 +205,17 @@ function ActiveAlarmBanner({ id }: { id: string }) {
       role="region"
       aria-label="Status alarm perangkat"
       className={cx(
-        'flex flex-wrap items-center justify-between gap-3 rounded-card border px-4 py-2.5',
+        'flex flex-wrap items-center justify-between gap-3 rounded-card border px-4 py-3',
         open ? 'border-(--color-error)/40 bg-(--color-surface-error)' : 'border-(--color-border) bg-(--color-surface-accent)',
       )}
     >
-      <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+      <div className="flex min-w-0 flex-wrap items-center gap-3">
         {open ? (
           <StatusBadge status="down" label="Alarm terbuka" />
         ) : alarm.suppressed ? (
           <StatusBadge status="maintenance" label="Diredam pemeliharaan" />
         ) : (
-          <Badge tone="accent">Ditangani{alarm.ack_by ? ` oleh ${alarm.ack_by}` : ''}</Badge>
+          <Badge tone="accent" dot>Ditangani{alarm.ack_by ? ` oleh ${alarm.ack_by}` : ''}</Badge>
         )}
         <span className="text-body text-(--color-fg)">
           {alarm.note || `Gangguan aktif (${alarm.kind})`}
@@ -246,10 +246,10 @@ function Why({ d }: { d: Detail }) {
       subtitle={a.detail}
       meta={
         <span className="flex flex-col items-end">
-          <span className={cx('text-value font-figure font-mono tabular-nums', tone === 'error' ? 'text-(--color-error)' : 'text-(--color-warning)')}>
+          <span className={cx('text-value font-figure tabular-nums', tone === 'error' ? 'text-(--color-error)' : 'text-(--color-warning)')}>
             {a.score.toFixed(2)}
           </span>
-          <span className="text-caption">skor anomali, ambang {a.threshold.toFixed(2)}</span>
+          <span className="text-caption tabular-nums">skor anomali, ambang {a.threshold.toFixed(2)}</span>
         </span>
       }
     >
@@ -278,7 +278,7 @@ function Why({ d }: { d: Detail }) {
               <span className="max-sm:order-3 max-sm:col-span-2">
                 <Meter value={(f.value / (max <= 0.5 ? 0.5 : max)) * 100} tone={i === 0 ? 'accent' : 'neutral'} label={`Kontribusi ${f.name}`} />
               </span>
-              <span className={cx('text-right font-mono tabular-nums', i === 0 ? 'text-(--color-accent)' : 'text-(--color-fg)')}>
+              <span className={cx('text-right tabular-nums', i === 0 ? 'text-(--color-accent)' : 'text-(--color-fg)')}>
                 {f.value.toFixed(2)}
               </span>
             </li>
@@ -383,7 +383,7 @@ function Recommendations({ d, className }: { d: Detail; className?: string }) {
             <li key={r.title} className="flex items-start gap-3">
               <span
                 aria-hidden="true"
-                className="flex size-6 shrink-0 items-center justify-center rounded-chip border border-(--color-border) text-caption font-mono tabular-nums text-(--color-fg)"
+                className="flex size-6 shrink-0 items-center justify-center rounded-chip border border-(--color-border) text-caption tabular-nums text-(--color-fg)"
               >
                 {i + 1}
               </span>
@@ -403,7 +403,7 @@ function Recommendations({ d, className }: { d: Detail; className?: string }) {
 
 function DetailSkeleton() {
   return (
-    <div role="status" aria-label="Memuat detail perangkat" className="mx-auto flex max-w-[1280px] flex-col gap-4">
+    <div role="status" aria-label="Memuat detail perangkat" className="mx-auto flex max-w-[1280px] flex-col gap-6">
       <div className="flex flex-col gap-2">
         <Skeleton className="h-8 w-56" />
         <Skeleton className="h-4 w-72" />
@@ -460,7 +460,7 @@ export default function DeviceDetail({ id }: { id: string }) {
   if (missing) {
     return (
       <Shell crumbs={crumbs}>
-        <div className="mx-auto flex max-w-[1280px] flex-col gap-4">
+        <div className="mx-auto flex max-w-[1280px] flex-col gap-6">
           <h1 className="sr-only">Perangkat tidak ditemukan</h1>
           <EmptyState
             title="Perangkat tidak ditemukan"
@@ -479,7 +479,7 @@ export default function DeviceDetail({ id }: { id: string }) {
   if (!d) {
     return (
       <Shell crumbs={crumbs}>
-        <div className="mx-auto flex max-w-[1280px] flex-col gap-4">
+        <div className="mx-auto flex max-w-[1280px] flex-col gap-6">
           <h1 className="sr-only">Detail perangkat {id}</h1>
           {error ? (
             <ErrorState
@@ -528,7 +528,7 @@ export default function DeviceDetail({ id }: { id: string }) {
 
   return (
     <Shell crumbs={crumbs} actions={toMap} mobileActions={toMapMobile}>
-      <div className="mx-auto flex max-w-[1280px] flex-col gap-4">
+      <div className="mx-auto flex max-w-[1280px] flex-col gap-6">
         {error && (
           <ErrorState
             title="Sinkronisasi terbaru gagal"
@@ -539,15 +539,15 @@ export default function DeviceDetail({ id }: { id: string }) {
         )}
 
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex min-w-0 flex-col gap-1.5">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <DeviceIcon type={d.device.type} className="size-4 shrink-0" />
+          <div className="flex min-w-0 flex-col gap-2">
+            <div className="flex flex-wrap items-center gap-3">
+              <DeviceIcon type={d.device.type} className="size-4" />
               <h1 className="text-value font-figure text-(--color-fg)">{d.device.name}</h1>
               <StatusBadge status={statusTone} />
             </div>
             <div className="flex flex-wrap items-center gap-2 text-caption text-(--color-muted)">
               {d.device.ip ? (
-                <span className="inline-flex items-center gap-1 rounded-chip border border-(--color-border) bg-(--color-surface) px-2 py-0.5 font-mono text-(--color-fg)">
+                <span className="inline-flex items-center gap-1 rounded-chip bg-(--color-surface) px-2 py-0.5 font-mono text-(--color-fg)">
                   <span>{d.device.ip}</span>
                   <Button
                     size="sm"
@@ -559,7 +559,7 @@ export default function DeviceDetail({ id }: { id: string }) {
                   />
                 </span>
               ) : (
-                <span className="font-mono">tanpa IP</span>
+                <span>tanpa IP</span>
               )}
               <span>{[d.info.role, `${d.device.buildingName} ${d.device.floorName}`, d.device.room].filter(Boolean).join(', ')}</span>
             </div>
@@ -622,9 +622,9 @@ export default function DeviceDetail({ id }: { id: string }) {
           <>
             <div
               role="status"
-              className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-(--color-border) bg-(--color-surface) px-4 py-2.5 text-body"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-card bg-(--color-surface) px-4 py-3 text-body"
             >
-              <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-3">
                 <StatusBadge status="up" label="AI Normal" compact />
                 <span className="text-(--color-fg)">Tidak ada anomali di atas ambang 0.80 untuk perangkat ini.</span>
               </div>

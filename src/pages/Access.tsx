@@ -209,7 +209,7 @@ function UserManage({ u, self, id, onDone }: { u: AuditUser; self: boolean; id: 
         <form key={u.role} onSubmit={submit} className="flex flex-col gap-3" {...webmcpFormProps({ name: 'admin_set_user_role', description: "Change a user's role (viewer, editor, admin)." })}>
           {hidden('role')}
           <RolePicker defaultValue={u.role} label={`Peran ${u.username}`} />
-          <Button type="submit" size="sm" variant="primary" className="self-start">Simpan peran</Button>
+          <Button type="submit" size="sm" variant="secondary" className="self-start">Simpan peran</Button>
         </form>
       </SettingRow>
       <SettingRow title="Kata sandi" desc="Atur sandi baru lalu berikan ke pemilik akun. Semua sesinya langsung berakhir.">
@@ -261,7 +261,7 @@ function AddUser({ onDone, onCancel }: { onDone: () => void; onCancel: () => voi
     <section
       aria-labelledby="tambah-pengguna-judul"
       onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onCancel() } }}
-      className="enter rounded-card border border-(--color-border) bg-(--color-surface) p-4 md:p-6"
+      className="enter rounded-card bg-(--color-surface) p-4 md:p-6"
     >
       <div className="mb-5 flex flex-col gap-1">
         <h2 id="tambah-pengguna-judul" className="text-body font-title text-(--color-fg)">Tambah pengguna</h2>
@@ -482,7 +482,7 @@ export default function Access() {
       variant="ghost"
       aria-expanded={managing === u.id}
       aria-controls={managing === u.id ? `kelola-${u.id}` : undefined}
-      iconEnd={<ChevronDown aria-hidden="true" className={cx('size-4 shrink-0 transition-transform duration-(--motion-dur-fast) motion-reduce:transition-none', managing === u.id && 'rotate-180')} />}
+      iconEnd={<ChevronDown aria-hidden="true" className={cx('size-4 shrink-0 transition-transform duration-(--motion-dur-fast) ease-(--motion-ease-out) motion-reduce:transition-none', managing === u.id && 'rotate-180')} />}
       onClick={() => setManaging((m) => (m === u.id ? null : u.id))}
     >
       Kelola<span className="sr-only"> {u.username}</span>
@@ -494,7 +494,6 @@ export default function Access() {
       {
         key: 'time',
         header: 'Waktu',
-        mono: true,
         muted: true,
         cell: (x) => {
           const iso = new Date(x.t).toISOString()
@@ -518,7 +517,7 @@ export default function Access() {
           const meta = actionMeta(x.action)
           const Icon = meta.icon
           return (
-            <Badge tone={meta.tone} variant={meta.isFail ? 'solid' : 'soft'}>
+            <Badge tone={meta.tone}>
               <Icon aria-hidden="true" className="size-4 shrink-0" />
               <span>{meta.label}</span>
             </Badge>
@@ -549,7 +548,7 @@ export default function Access() {
           subtitle="Kelola siapa yang bisa masuk ke NetTwin dan apa yang boleh mereka ubah."
           actions={usersState.status === 'ready' && (
             <Button
-              variant="primary"
+              variant={adding ? 'secondary' : 'primary'}
               size="sm"
               icon={<UserPlus aria-hidden="true" className="size-4 shrink-0" />}
               aria-expanded={adding}
@@ -579,7 +578,7 @@ export default function Access() {
           <>
             {failed24h > 0 && (
               <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-(--color-error)/30 bg-(--color-surface-error) px-4 py-3">
-                <span className="flex items-center gap-2.5 text-body text-(--color-fg)">
+                <span className="flex items-center gap-3 text-body text-(--color-fg)">
                   <ShieldAlert aria-hidden="true" className="size-4 shrink-0 text-(--color-error)" />
                   <span><span className="font-title tabular-nums">{failed24h}</span> percobaan masuk gagal dalam 24 jam terakhir.</span>
                 </span>
@@ -652,7 +651,7 @@ export default function Access() {
                         const self = u.username === myUsername
                         return (
                           <li key={u.id} className={enterCls} style={enterDelay(Math.min(i, 8))}>
-                            <div className={cx('flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 transition-colors duration-(--motion-dur-fast) motion-reduce:transition-none', managing === u.id ? 'bg-(--color-surface)' : 'hover:bg-(--color-surface-2)/40')}>
+                            <div className={cx('flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) motion-reduce:transition-none', managing === u.id ? 'bg-(--color-surface)' : 'hover:bg-(--color-surface-2)/40')}>
                               <div className="flex min-w-0 flex-[1_1_15rem] items-center gap-3">
                                 <Avatar name={u.name} seed={u.username} />
                                 <div className="flex min-w-0 flex-col">
@@ -859,11 +858,11 @@ export default function Access() {
                       return (
                         <div className="flex flex-col gap-2">
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <Badge tone={meta.tone} variant={meta.isFail ? 'solid' : 'soft'} size="sm">
+                            <Badge tone={meta.tone} size="sm">
                               <Icon aria-hidden="true" className="size-4 shrink-0" />
                               <span>{meta.label}</span>
                             </Badge>
-                            <time dateTime={iso} title={iso} className="font-mono text-caption text-(--color-muted) tabular-nums">
+                            <time dateTime={iso} title={iso} className="text-caption text-(--color-muted) tabular-nums">
                               {fmtAuditTime(x.t, logRefDate)}
                             </time>
                           </div>

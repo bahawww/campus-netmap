@@ -115,7 +115,7 @@ export default function BuildingSection({ ctx }: { ctx: EditorCtx }) {
               return <>
                 <div className={cx(row, 'flex-wrap')}>
                   <InlineConfirm
-                    variant="primary"
+                    variant="secondary"
                     size="md"
                     disabled={!ids.length}
                     icon={<Merge aria-hidden="true" className="size-4 shrink-0" />}

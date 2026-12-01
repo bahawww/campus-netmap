@@ -19,7 +19,7 @@ export function ErrorState({
     <div
       role="alert"
       className={cx(
-        'flex items-start gap-2.5 rounded-card border border-(--color-error)/40 bg-(--color-surface-error) px-3.5 py-3 text-caption text-(--color-error)',
+        'enter flex items-start gap-3 rounded-card border border-(--color-error)/40 bg-(--color-surface-error) px-4 py-3 text-caption text-(--color-error)',
         className,
       )}
     >

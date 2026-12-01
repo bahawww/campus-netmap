@@ -334,7 +334,7 @@ export default function Laporan() {
 
   return (
     <Shell crumbs={[{ label: 'NetTwin Kampus', href: '/' }, { label: 'Laporan' }]}>
-      <div className="mx-auto flex max-w-[1440px] flex-col gap-4">
+      <div className="mx-auto flex max-w-[1440px] flex-col gap-6">
         {/* Kop laporan khusus mode cetak */}
         <div className="hidden border-b border-(--color-border-strong) pb-3 print:block">
           <p className="text-xl font-title text-(--color-fg)">Laporan SLA dan uptime NetTwin Kampus</p>
@@ -392,14 +392,14 @@ export default function Laporan() {
           <section aria-label="Ringkasan SLA kampus" className="grid grid-cols-2 gap-px overflow-hidden rounded-card border border-(--color-border) bg-(--color-border) sm:grid-cols-4">
             <div className="flex min-w-0 flex-col gap-1 bg-(--color-bg) p-4">
               <span className="truncate text-caption text-(--color-muted)">Uptime rata-rata</span>
-              <span className={cx('text-value font-figure font-mono tabular-nums', summary.avgUptime !== null && summary.avgUptime < rep.target ? 'text-(--color-warning)' : 'text-(--color-fg)')}>
+              <span className={cx('text-value font-figure tabular-nums', summary.avgUptime !== null && summary.avgUptime < rep.target ? 'text-(--color-warning)' : 'text-(--color-fg)')}>
                 {pct(summary.avgUptime, 2)}
               </span>
               <span className="truncate text-caption text-(--color-subtle) tabular-nums">Target {rep.target}%</span>
             </div>
             <div className="flex min-w-0 flex-col gap-1 bg-(--color-bg) p-4">
               <span className="truncate text-caption text-(--color-muted)">Memenuhi target</span>
-              <span className="text-value font-figure text-(--color-fg) font-mono tabular-nums">
+              <span className="text-value font-figure text-(--color-fg) tabular-nums">
                 {summary.met}/{summary.monitored}
               </span>
               <span className="truncate text-caption text-(--color-subtle)">
@@ -408,12 +408,12 @@ export default function Laporan() {
             </div>
             <div className="flex min-w-0 flex-col gap-1 bg-(--color-bg) p-4">
               <span className="truncate text-caption text-(--color-muted)">Total insiden</span>
-              <span className="text-value font-figure text-(--color-fg) font-mono tabular-nums">{summary.totalIncidents}</span>
+              <span className="text-value font-figure text-(--color-fg) tabular-nums">{summary.totalIncidents}</span>
               <span className="truncate text-caption text-(--color-subtle)">Dalam {days} hari terakhir</span>
             </div>
             <div className="flex min-w-0 flex-col gap-1 bg-(--color-bg) p-4">
               <span className="truncate text-caption text-(--color-muted)">Cakupan data</span>
-              <span className={cx('text-value font-figure font-mono tabular-nums', summary.avgCoverage < 80 ? 'text-(--color-warning)' : 'text-(--color-fg)')}>
+              <span className={cx('text-value font-figure tabular-nums', summary.avgCoverage < 80 ? 'text-(--color-warning)' : 'text-(--color-fg)')}>
                 {pct(summary.avgCoverage, 1)}
               </span>
               <span className="truncate text-caption text-(--color-subtle)">
@@ -494,11 +494,11 @@ export default function Laporan() {
                               type="button"
                               aria-expanded={on}
                               onClick={() => toggle(b.id)}
-                              className="inline-flex cursor-pointer items-center gap-1.5 rounded-chip text-(--color-fg) hover:underline focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
+                              className="inline-flex cursor-pointer items-center gap-2 rounded-chip text-(--color-fg) hover:underline focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
                             >
                               <ChevronRight
                                 aria-hidden="true"
-                                className={cx('size-4 transition-transform duration-(--motion-dur-fast) print:hidden', on && 'rotate-90')}
+                                className={cx('size-4 transition-transform duration-(--motion-dur-fast) ease-(--motion-ease-out) print:hidden', on && 'rotate-90')}
                               />
                               <span>{b.name}</span>
                               <span className="font-body text-caption text-(--color-muted)">
@@ -529,7 +529,7 @@ export default function Laporan() {
               </Table>
 
               {/* Daftar akordeon ponsel (< md) agar bebas gulir horizontal di 390px */}
-              <ul aria-label={`Daftar SLA ${days} hari terakhir`} className="flex flex-col gap-2.5 md:hidden print:hidden">
+              <ul aria-label={`Daftar SLA ${days} hari terakhir`} className="flex flex-col gap-3 md:hidden print:hidden">
                 {sortedRows.map((b) => {
                   const on = open.has(b.id)
                   const low = b.uptime !== null && b.uptime < rep.target
@@ -538,7 +538,7 @@ export default function Laporan() {
                     <li
                       key={b.id}
                       className={cx(
-                        'flex flex-col gap-2.5 rounded-card border border-(--color-border) p-3.5',
+                        'flex flex-col gap-3 rounded-card p-4',
                         low ? 'bg-(--color-surface-warning)' : 'bg-(--color-bg)',
                       )}
                     >
@@ -551,7 +551,7 @@ export default function Laporan() {
                         <span className="flex min-w-0 items-start gap-2">
                           <ChevronRight
                             aria-hidden="true"
-                            className={cx('mt-0.5 size-4 shrink-0 text-(--color-muted) transition-transform duration-(--motion-dur-fast)', on && 'rotate-90')}
+                            className={cx('mt-0.5 size-4 shrink-0 text-(--color-muted) transition-transform duration-(--motion-dur-fast) ease-(--motion-ease-out)', on && 'rotate-90')}
                           />
                           <span className="flex min-w-0 flex-col">
                             <span className="truncate text-body font-title text-(--color-fg)">{b.name}</span>
@@ -559,29 +559,29 @@ export default function Laporan() {
                           </span>
                         </span>
                         <span className="flex shrink-0 flex-col items-end gap-1">
-                          <span className={cx('text-body font-figure font-mono tabular-nums', low ? 'text-(--color-warning)' : 'text-(--color-fg)')}>
+                          <span className={cx('text-body font-figure tabular-nums', low ? 'text-(--color-warning)' : 'text-(--color-fg)')}>
                             {pct(b.uptime, 3)}
                           </span>
                           {low && <StatusBadge status="warning" label="Di bawah target" compact />}
                         </span>
                       </button>
 
-                      <dl className="grid grid-cols-2 gap-2 border-t border-(--color-border) pt-2.5 text-caption">
+                      <dl className="grid grid-cols-2 gap-2 border-t border-(--color-border) pt-3 text-caption">
                         <div className="flex justify-between gap-2">
                           <dt className="text-(--color-muted)">RTT</dt>
-                          <dd className="font-mono tabular-nums text-(--color-fg)">{b.rtt === null ? '-' : `${b.rtt.toFixed(1)} ms`}</dd>
+                          <dd className="tabular-nums text-(--color-fg)">{b.rtt === null ? '-' : `${b.rtt.toFixed(1)} ms`}</dd>
                         </div>
                         <div className="flex justify-between gap-2">
                           <dt className="text-(--color-muted)">Insiden</dt>
-                          <dd className="font-mono tabular-nums text-(--color-fg)">{b.incidents}</dd>
+                          <dd className="tabular-nums text-(--color-fg)">{b.incidents}</dd>
                         </div>
                         <div className="flex justify-between gap-2">
                           <dt className="text-(--color-muted)">Down terlama</dt>
-                          <dd className="font-mono tabular-nums text-(--color-fg)">{dur(b.longestDown)}</dd>
+                          <dd className="tabular-nums text-(--color-fg)">{dur(b.longestDown)}</dd>
                         </div>
                         <div className="flex justify-between gap-2">
                           <dt className="text-(--color-muted)">Cakupan</dt>
-                          <dd className={cx('font-mono tabular-nums', lowCoverage ? 'text-(--color-warning)' : 'text-(--color-fg)')}>
+                          <dd className={cx('tabular-nums', lowCoverage ? 'text-(--color-warning)' : 'text-(--color-fg)')}>
                             {pct(b.coverage, 1)}
                           </dd>
                         </div>
@@ -600,7 +600,7 @@ export default function Laporan() {
                                 >
                                   {d.name}
                                 </a>
-                                <span className="flex shrink-0 items-center gap-2 text-caption font-mono tabular-nums">
+                                <span className="flex shrink-0 items-center gap-2 text-caption tabular-nums">
                                   <span className={cx(dLow ? 'font-title text-(--color-warning)' : 'text-(--color-fg)')}>
                                     {pct(d.uptime, 3)}
                                   </span>
@@ -653,7 +653,7 @@ export default function Laporan() {
               const isBusy = busy === item.key
               return (
                 <li key={item.key} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-1 last:pb-1">
-                  <div className="flex min-w-0 flex-1 basis-56 items-start gap-2.5">
+                  <div className="flex min-w-0 flex-1 basis-56 items-start gap-3">
                     <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-(--color-muted)" />
                     <div className="flex min-w-0 flex-col gap-0.5">
                       <span className="text-body font-title text-(--color-fg)">{item.title}</span>

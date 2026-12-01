@@ -34,7 +34,7 @@ describe('kontrak buttonCls & iconButtonCls', () => {
     const cls = buttonCls({ variant: 'primary' })
     expect(cls).toContain('bg-(--color-accent-fill)')
     expect(cls).toContain('text-(--color-on-fill)')
-    expect(cls).toContain('rounded-full') // tombol teks = pil (arah Apple)
+    expect(cls).toContain('rounded-ctl') // tombol teks konsentris di dalam kartu
     expect(cls).toContain('focus-visible:outline-2')
     expect(cls).toContain('pointer-coarse:min-h-11')
   })
@@ -132,14 +132,15 @@ describe('pagar kebersihan primitif (anti-slop & satu sumber token)', () => {
     expect(hits).toEqual([])
   })
 
-  it('StatusBadge memakai label Indonesia dan semua status berupa pil tint, termasuk down (showcase Opsi 0)', () => {
+  it('StatusBadge memakai label Indonesia dengan pil netral + titik warna (tanpa latar penuh berwarna)', () => {
     const src = readFileSync(new URL('../src/components/ui/StatusBadge.tsx', import.meta.url), 'utf8')
     for (const label of ['Normal', 'Mati', 'Peringatan', 'Tak diketahui', 'Pemeliharaan']) {
       expect(src).toContain(`'${label}'`)
     }
-    expect(src).toMatch(/down:\s*'bg-\(--color-surface-error\) text-\(--color-error\)'/)
+    expect(src).toContain('bg-(--color-surface-2)')
+    expect(src).toContain('<Dot')
     expect(src).toContain('rounded-full')
-    expect(src).not.toMatch(/-fill\)/)
+    expect(src).not.toMatch(/surface-(?:success|warning|error)\)|-fill\)/)
   })
 
   it('src/components/ui/index.ts mengekspor seluruh primitif inti Fase 4', () => {
@@ -162,9 +163,9 @@ describe('pagar kebersihan primitif (anti-slop & satu sumber token)', () => {
 describe('primitif showcase Opsi 0: KpiTile, Card, Toast, motion', () => {
   const html = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el)
 
-  it('KpiTile bawaan: angka Geist Mono tabular --text-value di permukaan abu tanpa garis', () => {
+  it('KpiTile bawaan: angka sans tabular --text-value di permukaan abu tanpa garis', () => {
     const out = html(createElement(KpiTile, { label: 'Alarm', value: '3' }))
-    expect(out).toContain('font-mono')
+    expect(out).not.toContain('font-mono')
     expect(out).toContain('tabular-nums')
     expect(out).toContain('text-value')
     expect(out).not.toContain('text-wall')
@@ -233,7 +234,7 @@ describe('primitif showcase Opsi 0: KpiTile, Card, Toast, motion', () => {
     expect(skel).toContain('bg-(--color-surface-2)')
   })
 
-  it('InlineConfirm merender tombol pil saat diam dan konfirmasi inline dengan aria-live="polite" saat terbuka', () => {
+  it('InlineConfirm merender tombol kontrol saat diam dan konfirmasi inline dengan aria-live="polite" saat terbuka', () => {
     const idle = html(createElement(InlineConfirm, {
       label: 'Hapus denah',
       question: 'Hapus denah latar?',
@@ -242,7 +243,7 @@ describe('primitif showcase Opsi 0: KpiTile, Card, Toast, motion', () => {
       danger: true,
       onConfirm: () => {},
     }))
-    expect(idle).toContain('rounded-full')
+    expect(idle).toContain('rounded-ctl')
     expect(idle).toContain('>Hapus denah<')
     expect(idle).not.toContain('Hapus denah latar?')
 

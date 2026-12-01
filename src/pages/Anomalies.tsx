@@ -94,7 +94,7 @@ export default function Anomalies() {
       header: 'Waktu',
       sortable: true,
       muted: true,
-      cell: (x) => <time dateTime={new Date(x.t).toISOString()} className="text-caption whitespace-nowrap font-mono tabular-nums">{when(x.t)}</time>,
+      cell: (x) => <time dateTime={new Date(x.t).toISOString()} className="text-caption whitespace-nowrap tabular-nums">{when(x.t)}</time>,
     },
     {
       key: 'perangkat',
@@ -114,7 +114,7 @@ export default function Anomalies() {
       key: 'keparahan',
       header: 'Keparahan',
       cell: (x) => (
-        <Badge tone={x.severity === 'critical' ? 'error' : 'warning'} size="sm">
+        <Badge tone={x.severity === 'critical' ? 'error' : 'warning'} dot size="sm">
           {x.severity === 'critical' ? 'Kritis' : 'Peringatan'}
         </Badge>
       ),
@@ -155,7 +155,7 @@ export default function Anomalies() {
 
   return (
     <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Anomali AI' }]}>
-      <div className="mx-auto flex max-w-[1440px] flex-col gap-4">
+      <div className="mx-auto flex max-w-[1440px] flex-col gap-6">
         <PageHeader
           title="Anomali AI"
           subtitle="Deteksi perilaku menyimpang per perangkat berbasis model isolation forest (ambang skor 0.80)."
@@ -221,11 +221,11 @@ export default function Anomalies() {
             subtitle="7 hari terakhir berdasarkan tingkat keparahan"
             meta={
               <div className="flex items-center gap-3 text-caption text-(--color-muted)">
-                <span className="inline-flex items-center gap-1.5">
+                <span className="inline-flex items-center gap-2">
                   <span aria-hidden="true" className="inline-block size-2 rounded-[2px] bg-(--color-chart-critical)" />
                   Kritis (0.90+)
                 </span>
-                <span className="inline-flex items-center gap-1.5">
+                <span className="inline-flex items-center gap-2">
                   <span aria-hidden="true" className="inline-block size-2 rounded-[2px] bg-(--color-chart-warning)" />
                   Peringatan
                 </span>
@@ -271,7 +271,7 @@ export default function Anomalies() {
                     <a
                       href={devicePath(a.device)}
                       onClick={(e) => onLinkClick(e)}
-                      className="flex items-start gap-3 rounded-chip py-2.5 transition-colors duration-(--motion-dur-fast) hover:bg-(--color-surface-2)/60"
+                      className="flex items-start gap-3 rounded-chip py-3 transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface-2)/60"
                     >
                       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                         <span className="truncate text-body font-title text-(--color-fg)">{a.title}</span>
@@ -282,13 +282,13 @@ export default function Anomalies() {
                       <span className="flex shrink-0 flex-col items-end gap-0.5">
                         <span
                           className={cx(
-                            'text-body font-figure font-mono tabular-nums',
+                            'text-body font-figure tabular-nums',
                             a.severity === 'critical' ? 'text-(--color-error)' : 'text-(--color-warning)',
                           )}
                         >
                           {a.score.toFixed(2)}
                         </span>
-                        <Badge tone={a.severity === 'critical' ? 'error' : 'warning'} size="sm">
+                        <Badge tone={a.severity === 'critical' ? 'error' : 'warning'} dot size="sm">
                           {a.severity === 'critical' ? 'Kritis' : 'Peringatan'}
                         </Badge>
                       </span>
@@ -311,7 +311,7 @@ export default function Anomalies() {
             subtitle="Semua deteksi 7 hari terakhir dan status penanganannya"
             meta={h ? <span className="tabular-nums">{filtered.length} dari {items.length} kejadian</span> : undefined}
           >
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-3">
               <Segmented
                 label="Filter keparahan"
                 value={sev}
@@ -387,7 +387,7 @@ export default function Anomalies() {
                         </div>
                         <span
                           className={cx(
-                            'shrink-0 text-body font-figure font-mono tabular-nums',
+                            'shrink-0 text-body font-figure tabular-nums',
                             x.severity === 'critical' ? 'text-(--color-error)' : 'text-(--color-warning)',
                           )}
                         >
@@ -395,13 +395,13 @@ export default function Anomalies() {
                         </span>
                       </div>
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-1.5">
+                        <div className="flex flex-wrap items-center gap-2">
                           <StatusBadge status={st.status} label={st.label} compact />
-                          <Badge tone={x.severity === 'critical' ? 'error' : 'warning'} size="sm">
+                          <Badge tone={x.severity === 'critical' ? 'error' : 'warning'} dot size="sm">
                             {x.severity === 'critical' ? 'Kritis' : 'Peringatan'}
                           </Badge>
                         </div>
-                        <span className="text-caption font-mono tabular-nums text-(--color-muted)">
+                        <span className="text-caption tabular-nums text-(--color-muted)">
                           {when(x.t)} ({dur(x.durationMin)})
                         </span>
                       </div>

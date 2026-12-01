@@ -52,7 +52,7 @@ export default function PlanPanel({ building, level }: { building: Building; lev
     <details className={section} open={!!plan}>
       <summary className={summary}>Denah latar {floor?.name ?? ''}{plan ? '' : ' (impor gambar)'}</summary>
       {!plan ? <>
-        <p className={cx(hint, 'my-1.5')}>Impor gambar denah (PNG, JPG, WebP) lalu jiplak ruangan di atasnya. Gambar hanya tampil di mode edit. PDF: ekspor dulu halamannya ke PNG.</p>
+        <p className={cx(hint, 'my-2')}>Impor gambar denah (PNG, JPG, WebP) lalu jiplak ruangan di atasnya. Gambar hanya tampil di mode edit. PDF: ekspor dulu halamannya ke PNG.</p>
         <div className={tools}>{fileBtn('Impor denah…', true)}</div>
       </> : <>
         <label className={chk}><input type="checkbox" className={check} checked={!plan.hidden} onChange={(e) => set({ hidden: !e.target.checked })} /> Tampilkan</label>
@@ -69,12 +69,12 @@ export default function PlanPanel({ building, level }: { building: Building; lev
           </Button>
           <Button variant="secondary" size="md" onClick={() => set(fitPlan(building.outline as Pt[], plan.ratio))}>Pas ke gedung</Button>
         </div>
-        {adjust && <p className={cx(hint, 'my-1.5')}>Seret di peta untuk menggeser gambar. Objek lain tidak bisa dipilih selama mode ini.</p>}
+        {adjust && <p className={cx(hint, 'my-2')}>Seret di peta untuk menggeser gambar. Objek lain tidak bisa dipilih selama mode ini.</p>}
         <div className={grid2}>
           <NumField label="Lebar (m)" value={plan.width} digits={2} step="0.1" onCommit={(v) => { if (v > 0.5 && v < 5000) set({ width: v }) }} />
           <NumField label="Putar (°)" value={plan.rot} digits={1} step="0.5" onCommit={(v) => set({ rot: ((v % 360) + 540) % 360 - 180 })} />
         </div>
-        <p className={cx(hint, 'my-1.5')}>Kalibrasi skala: ukur satu dinding di gambar dengan penggaris, lalu isi panjang sebenarnya.</p>
+        <p className={cx(hint, 'my-2')}>Kalibrasi skala: ukur satu dinding di gambar dengan penggaris, lalu isi panjang sebenarnya.</p>
         <div className={grid2}>
           <label className={label}>Terukur (m) <input className={inputCls} type="number" step="0.01" value={measured} onChange={(e) => setMeasured(e.target.value)} /></label>
           <label className={label}>Sebenarnya (m) <input className={inputCls} type="number" step="0.01" value={real} onChange={(e) => setReal(e.target.value)} /></label>
@@ -97,7 +97,7 @@ export default function PlanPanel({ building, level }: { building: Building; lev
         </div>
       </>}
       <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = '' }} />
-      {err && <p className={cx(errCls, 'my-1.5')}>{err}</p>}
+      {err && <p className={cx(errCls, 'my-2')}>{err}</p>}
     </details>
   )
 }
