@@ -16,7 +16,7 @@ import { cx } from '../ui'
 
 const Topology = lazy(() => import('../components/Topology'))
 
-const floatBox = 'glass rounded-ctl'
+const floatBox = 'glass rounded-card'
 
 // URL peta penuh dari keadaan sekarang: gedung, lantai, perangkat terpilih, dan kamera terakhir
 function twinHref() {
@@ -66,7 +66,7 @@ function FloorPick({ data }: { data: Data }) {
   const level = useMapStore((s) => s.level)
   const b = data.buildings.find((x) => x.id === buildingId)
   return (
-    <label className={cx(floatBox, 'flex h-8 items-center gap-2 pl-3')}>
+    <label className="glass rounded-ctl flex h-8 items-center gap-2 pl-3">
       <Layers aria-hidden="true" className="size-4 shrink-0 text-(--color-muted)" />
       {b ? (
         <Select
