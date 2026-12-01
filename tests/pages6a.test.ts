@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 const PAGES_6A = [
-  ['src/pages/Overview.tsx', readFileSync(new URL('../src/pages/Overview.tsx', import.meta.url), 'utf8')],
+  // Kartu Tekanan infrastruktur & Perangkat bermasalah dipecah ke src/pages/overview/; kontraknya berlaku untuk halaman utuh
+  ['src/pages/Overview.tsx', ['Overview', 'overview/InfraPressureCard', 'overview/AttentionDevices'].map((f) => readFileSync(new URL(`../src/pages/${f}.tsx`, import.meta.url), 'utf8')).join('\n')],
   ['src/pages/Devices.tsx', readFileSync(new URL('../src/pages/Devices.tsx', import.meta.url), 'utf8')],
   ['src/pages/DeviceDetail.tsx', readFileSync(new URL('../src/pages/DeviceDetail.tsx', import.meta.url), 'utf8')],
   ['src/pages/MapPanel.tsx', readFileSync(new URL('../src/pages/MapPanel.tsx', import.meta.url), 'utf8')],
@@ -93,7 +94,7 @@ describe('Fase 6a — kontrak fungsional Ringkasan, Perangkat, Detail, dan MapPa
 
 describe('Showcase Opsi 0 — kartu polos dan sparkline KPI (keputusan owner 2026-11-30)', () => {
   it('semua Card di halaman showcase memakai variant="plain"', () => {
-    for (const f of ['Overview', 'MapPanel', 'Monitoring', 'Alarms', 'Anomalies', 'DeviceDetail', 'Devices', 'Laporan']) {
+    for (const f of ['Overview', 'MapPanel', 'Monitoring', 'Alarms', 'alarms/MaintenanceTab', 'alarms/AnomaliesTab', 'overview/InfraPressureCard', 'overview/AttentionDevices', 'Anomalies', 'DeviceDetail', 'Devices', 'Laporan']) {
       const src = readFileSync(new URL(`../src/pages/${f}.tsx`, import.meta.url), 'utf8')
       const cards = src.match(/<Card(?=[\s>])[^>]*/g) ?? []
       expect(cards.length, f).toBeGreaterThan(0)

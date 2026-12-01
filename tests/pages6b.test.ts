@@ -5,6 +5,8 @@ const read = (rel: string) => readFileSync(new URL(`../${rel}`, import.meta.url)
 
 const TARGETS = [
   'src/pages/Alarms.tsx',
+  'src/pages/alarms/MaintenanceTab.tsx',
+  'src/pages/alarms/AnomaliesTab.tsx',
   'src/pages/Anomalies.tsx',
   'src/pages/Monitoring.tsx',
   'src/formwork/AreaChart.tsx',
@@ -42,7 +44,8 @@ describe('pagar kebersihan Fase 6b (Alarm, Anomali, Pemantauan, AreaChart)', () 
   })
 
   it('Alarms.tsx memakai Tabs/TabPanel, Field/Input/Select, InlineConfirm, dan tombol ponsel min-h-11', () => {
-    const src = read('src/pages/Alarms.tsx')
+    // Tab Maintenance & Anomali dipecah ke src/pages/alarms/; kontraknya berlaku untuk halaman utuh
+    const src = ['src/pages/Alarms.tsx', 'src/pages/alarms/MaintenanceTab.tsx', 'src/pages/alarms/AnomaliesTab.tsx'].map(read).join('\n')
     expect(src).toContain('<Tabs')
     expect(src).toContain('<TabPanel')
     expect(src).toContain("useQueryState<AlarmTab>('tab', 'aktif'")
