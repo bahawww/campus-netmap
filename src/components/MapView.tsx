@@ -265,18 +265,24 @@ export default function MapView({
       return { type: 'Feature' as const, properties: { id: b.id, level: f.level, health: healthOf(b.id, f.level).health, cur: !overview && b.id === building.id && f.level === level, base, top: base + floorH(b.id, f.level) - 0.4 }, geometry: { type: 'Polygon' as const, coordinates: [close(b.outline), ...(b.holes ?? []).map(close)] } }
     })) : [],
   }), [show3d, buildings, devices, live, overview, building.id, level]) // eslint-disable-line react-hooks/exhaustive-deps
-  // Mode 3D: tiap perangkat = kubus kecil (~0,8 m) di ketinggian lantainya, ikut filter jenis/status
+  // Mode 3D: daftar perangkat terfilter + kubus, dipakai bersama oleh layer dev-3d dan label 3D
+  const dev3dItems = useMemo(() => (show3d ? devices.features.flatMap((f) => {
+    const p = f.properties
+    const status = effStatus(p, live)
+    if (!types[p.type] || (statusFilter !== 'all' && status !== 'down')) return []
+    const pt = f.geometry.coordinates as Pt
+    const cube = deviceCube(pt, p.building, p.level)
+    if (!cube) return []
+    return [{ id: p.id, name: p.name, building: p.building, level: p.level, status, pt, cube }]
+  }) : []), [show3d, devices, live, types, statusFilter])
   const devices3d = useMemo<GeoJSON.FeatureCollection>(() => ({
     type: 'FeatureCollection',
-    features: show3d ? devices.features.flatMap((f) => {
-      const p = f.properties
-      const status = effStatus(p, live)
-      if (!types[p.type] || (statusFilter !== 'all' && status !== 'down')) return []
-      const cube = deviceCube(f.geometry.coordinates as Pt, p.building, p.level)
-      if (!cube) return []
-      return [{ type: 'Feature' as const, properties: { id: p.id, building: p.building, level: p.level, status, sel: p.id === selectedId, base: cube.base, top: cube.top }, geometry: { type: 'Polygon' as const, coordinates: [cube.ring] } }]
-    }) : [],
-  }), [show3d, devices, live, types, statusFilter, selectedId])
+    features: dev3dItems.map(({ id, building: b, level: lv, status, cube }) => ({
+      type: 'Feature' as const,
+      properties: { id, building: b, level: lv, status, sel: id === selectedId, base: cube.base, top: cube.top },
+      geometry: { type: 'Polygon' as const, coordinates: [cube.ring] },
+    })),
+  }), [dev3dItems, selectedId])
   const was3d = useRef(false)
   useEffect(() => { if (was3d.current !== show3d) mapRef.current?.easeTo({ pitch: show3d ? 55 : 0, duration: 600 }); was3d.current = show3d }, [show3d])
   const cables3dRef = useRef<{ layer: import('./cables3d').Cables3dLayer; build: typeof import('./cables3d').buildCables3d } | null>(null)
@@ -312,6 +318,39 @@ export default function MapView({
     const c = cables3dRef.current
     if (show3d && c) c.layer.update(showLinks ? c.build(links, devices, live, pal) : [])
   }, [show3d, showLinks, links, devices, live, pal])
+  const labels3dRef = useRef<{ layer: import('./labels3d').Labels3dLayer; build: typeof import('./labels3d').buildLabels3d } | null>(null)
+  const labelsDataRef = useRef({ showLabels, dev3dItems, pal })
+  // Label nama perangkat 3D memakai CSS2DRenderer; dimuat lazy hanya saat mode 3D aktif
+  useEffect(() => {
+    const m = mapRef.current?.getMap()
+    if (!show3d || !m || !baseStyle) return
+    let dead = false, id = '', onIdle: (() => void) | null = null
+    void import('./labels3d').then((mod) => {
+      if (dead) return
+      const layer = mod.createLabels3dLayer()
+      id = layer.id
+      labels3dRef.current = { layer, build: mod.buildLabels3d }
+      const add = () => {
+        if (dead || m.getLayer(id)) return
+        m.addLayer(layer)
+        const d = labelsDataRef.current
+        layer.update(d.showLabels ? mod.buildLabels3d(d.dev3dItems, d.pal) : [])
+      }
+      if (m.isStyleLoaded()) add()
+      else { onIdle = add; m.once('idle', add) }
+    })
+    return () => {
+      dead = true
+      labels3dRef.current = null
+      if (onIdle) m.off('idle', onIdle)
+      if (id && m.getLayer(id)) m.removeLayer(id)
+    }
+  }, [show3d, baseStyle])
+  useEffect(() => {
+    labelsDataRef.current = { showLabels, dev3dItems, pal }
+    const l = labels3dRef.current
+    if (show3d && l) l.layer.update(showLabels ? l.build(dev3dItems, pal) : [])
+  }, [show3d, showLabels, dev3dItems, pal])
   // Void = bukaan di pelat lantai: yang tampak di bawahnya adalah isi lantai di bawahnya (dimmed), bukan peta dasar. Dasar abu-abu kalau tak ada lantai di bawah.
   const belowData = useMemo<GeoJSON.FeatureCollection>(() => ({
     type: 'FeatureCollection',
