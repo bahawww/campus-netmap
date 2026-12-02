@@ -897,7 +897,7 @@ export default function MapView({
 
       {coverage && (
         <Source id="coverage" type="geojson" data={coverage.cells}>
-          <Layer id="coverage-fill" type="fill" minzoom={FLOOR_ZOOM} paint={{ 'fill-antialias': false, 'fill-opacity': 0.5, 'fill-color': ['step', ['get', 'rssi'], pal.rssi[4], -75, pal.rssi[3], -70, pal.rssi[2], -60, pal.rssi[1], -50, pal.rssi[0]] }} />
+          <Layer id="coverage-fill" type="fill" minzoom={FLOOR_ZOOM} paint={{ 'fill-antialias': false, 'fill-opacity': 0.5, 'fill-color': ['step', ['get', 'rssi'], pal.rssi[3], -75, pal.rssi[2], -70, pal.rssi[1], -60, pal.rssi[0]] }} />
         </Source>
       )}
 
