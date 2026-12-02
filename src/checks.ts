@@ -2,6 +2,8 @@ import { areaM2, floorShape, open, pointInRing, polysOverlap, unionPolys, type P
 import { outsideShape, shapeInsideBuilding } from './dataFloor'
 import { stairInfo, stairSpec } from './stairs'
 import type { Data } from './dataStore'
+import { linkMeta } from './links'
+import { poeUsage } from './poe'
 import { portUsage } from './ports'
 
 // Pemeriksaan denah: daftar masalah yang bisa diklik (pindah ke gedung/lantai lalu memilih objeknya)
@@ -62,6 +64,21 @@ export function findIssues(d: Data): Issue[] {
     const u = portUsage(p, d.links)
     if (u.over) add('err', `${p.name}: ${u.used} port terpakai kabel, padahal hanya ${u.total} port`, f, [p.id], `port-${p.id}`)
     else if (p.type === 'switch' && u.total === null) add('warn', `${p.name}: data port belum diisi`, f, [p.id], `noport-${p.id}`)
+    if (p.type === 'switch' && p.poeBudgetW !== undefined) {
+      const poe = poeUsage(p.id, d.devices.features, d.links)
+      if (poe.over) add('err', `${p.name}: pemakaian PoE ${Number(poe.used.toFixed(1))} W melebihi anggaran ${poe.budget} W`, f, [p.id], `poe-${p.id}`)
+      else if (poe.warn) add('warn', `${p.name}: pemakaian PoE ${Number(poe.used.toFixed(1))}/${poe.budget} W (${Math.round(poe.pct ?? 0)}%)`, f, [p.id], `poe-${p.id}`)
+    }
+  }
+  const devById = new Map(d.devices.features.map((f) => [f.properties.id, f]))
+  for (const l of d.links) {
+    if (l.kind !== 'utp') continue
+    const a = devById.get(l.a), b = devById.get(l.b)
+    if (!a || !b) continue
+    const m = linkMeta(l, a, b).meters
+    const label = l.label || `${a.properties.name} ↔ ${b.properties.name}`
+    if (m > 100) out.push({ key: `utp-${l.id}`, sev: 'err', text: `Kabel UTP ${label}: ${m.toFixed(1)} m (> 100 m)`, bid: a.properties.building, level: a.properties.level, ids: [l.id] })
+    else if (m > 90) out.push({ key: `utp-${l.id}`, sev: 'warn', text: `Kabel UTP ${label}: ${m.toFixed(1)} m (> 90 m)`, bid: a.properties.building, level: a.properties.level, ids: [l.id] })
   }
   byIp.forEach((fs, ip) => { if (fs.length > 1) add('err', `IP ${ip} dipakai ${fs.length} perangkat: ${fs.map((f) => f.properties.name).join(', ')}`, fs[0], fs.map((f) => f.properties.id), `dup-${ip}`) })
   return out.sort((a, b) => (a.sev === b.sev ? 0 : a.sev === 'err' ? -1 : 1))

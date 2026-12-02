@@ -245,3 +245,43 @@ describe('validator: level lantai', () => {
     expect(checkEntity(doc as never, 'devices', d.properties.id, at(99), at(d.properties.level))).toMatch(/lantai tidak ada/)
   })
 })
+
+describe('validator: field PoE (attachValidator)', async () => {
+  const { attachValidator, makeWhoOf } = await import('../server/validate')
+  const doc = new Y.Doc()
+  for (const k of KINDS) for (const v of data[k]) doc.getMap(k).set(idOf(k, v), v)
+  const conn = {}
+  delete (globalThis as { netmapValidator?: boolean }).netmapValidator
+  attachValidator(doc as never, makeWhoOf(new WeakMap([[conn, { name: 'Ed', role: 'editor' }]])), () => undefined)
+  const devs = doc.getMap<{ properties: Record<string, unknown> }>('devices')
+  const id = data.devices[0].properties.id
+  const tick = () => new Promise((r) => setTimeout(r, 0))
+  const setPoe = (patch: Record<string, unknown>) =>
+    doc.transact(() => devs.set(id, { ...devs.get(id)!, properties: { ...devs.get(id)!.properties, ...patch } }), conn)
+
+  it('tulisan editor dengan poeBudgetW (0..2000) dan poeDrawW (0..100) bertahan', async () => {
+    setPoe({ poeBudgetW: 370, poeDrawW: 15 })
+    await tick()
+    expect(devs.get(id)!.properties.poeBudgetW).toBe(370)
+    expect(devs.get(id)!.properties.poeDrawW).toBe(15)
+
+    setPoe({ poeBudgetW: 2000, poeDrawW: 100 })
+    await tick()
+    expect(devs.get(id)!.properties.poeBudgetW).toBe(2000)
+    expect(devs.get(id)!.properties.poeDrawW).toBe(100)
+
+    setPoe({ poeBudgetW: 0, poeDrawW: 0 })
+    await tick()
+    expect(devs.get(id)!.properties.poeBudgetW).toBe(0)
+    expect(devs.get(id)!.properties.poeDrawW).toBe(0)
+  })
+
+  it('tulisan editor dengan poeBudgetW / poeDrawW di luar batas ditolak (dikembalikan)', async () => {
+    for (const bad of [{ poeBudgetW: -1 }, { poeBudgetW: 2001 }, { poeBudgetW: '370' }, { poeDrawW: -0.1 }, { poeDrawW: 100.1 }, { poeDrawW: '15' }]) {
+      setPoe(bad)
+      await tick()
+      expect(devs.get(id)!.properties.poeBudgetW).toBe(0)
+      expect(devs.get(id)!.properties.poeDrawW).toBe(0)
+    }
+  })
+})
