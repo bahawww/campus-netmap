@@ -6,7 +6,7 @@ import { checkEntity } from '../server/validate'
 
 // Data peta nyata (public/data) harus lolos validator server; kalau tidak, edit sah akan ditolak.
 const j = (f: string) => JSON.parse(readFileSync(`public/data/${f}`, 'utf8'))
-const data = { buildings: j('building.json'), rooms: j('rooms.geojson').features, devices: j('devices.geojson').features, links: j('links.json'), doors: j('doors.geojson').features }
+const data = { buildings: j('building.json'), rooms: j('rooms.geojson').features, devices: j('devices.geojson').features, links: j('links.json'), doors: j('doors.geojson').features, views: [] as unknown[] }
 
 describe('validator server', () => {
   const doc = new Y.Doc()

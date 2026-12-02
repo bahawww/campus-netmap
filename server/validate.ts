@@ -5,7 +5,7 @@ import { KINDS, RESTORE, SERVER, idOf, type Kind } from './kinds.ts'
 // Entitas yang tidak valid dikembalikan ke nilai sebelumnya (atau dihapus bila baru), lalu dicatat di log riwayat.
 // Bentuk data mengikuti src/types.ts. Properti tambahan dibiarkan (kompatibel ke depan), tetapi ukurannya dibatasi.
 
-const MAX_ENTITIES: Record<Kind, number> = { buildings: 500, rooms: 50_000, devices: 20_000, links: 40_000, doors: 50_000 }
+const MAX_ENTITIES: Record<Kind, number> = { buildings: 500, rooms: 50_000, devices: 20_000, links: 40_000, doors: 50_000, views: 500 }
 const MAX_JSON = 256 * 1024 // satu entitas (outline/denah besar masih muat)
 const MAX_PTS = 5000
 
@@ -68,11 +68,22 @@ const CHECKS: Record<Kind, Check> = {
     const p = props(v), g = v.geometry as Record<string, V> | undefined
     return first(feature(v, 'LineString'), placed(p), need(pts(g?.coordinates, 2), 'garis pintu tidak valid'), need(id(p.room) && num(p.width) && (p.width as number) > 0 && (p.width as number) < 50, 'properti pintu tidak valid'))
   },
+  views: (v) => need(
+    id(v.id) && str(v.name, 80) && (v.name as string).trim().length > 0 && str(v.bid, 80) &&
+    int(v.level) && (v.level as number) >= 0 && (v.level as number) <= 200 &&
+    typeof v.is3d === 'boolean' && oneOf('terurai', 'tembus', 'potong')(v.mode) && inRange(0, 3)(v.explode) &&
+    typeof v.showCoverage === 'boolean' && typeof v.showLinks === 'boolean' &&
+    (v.traceSel === null || (isObj(v.traceSel) && oneOf('dev', 'cable')(v.traceSel.kind) && id(v.traceSel.id))) &&
+    Array.isArray(v.center) && v.center.length === 2 && pt(v.center) &&
+    inRange(1, 22)(v.zoom) && inRange(0, 85)(v.pitch) && inRange(-180, 180)(v.bearing),
+    'tampilan tidak valid',
+  ),
 }
 
 // Relasi: entitas harus menunjuk ke gedung/perangkat/ruangan yang ada (dicek terhadap isi dokumen setelah transaksi)
 function relation(doc: Doc, kind: Kind, v: Record<string, V>, old?: V): string | null {
   const has = (k: Kind, key: V) => doc.getMap(k).has(String(key))
+  if (kind === 'views') return v.bid ? need(has('buildings', v.bid), 'gedung tampilan tidak ada') : null
   if (kind === 'links') return first(need(has('devices', v.a) && has('devices', v.b), 'ujung kabel tidak ada'), need(String(v.a) !== String(v.b), 'kabel ke perangkat itu sendiri'))
   if (kind === 'buildings') {
     // unik + semuanya di [0, n) = tepat 0..n-1 (pigeonhole). Gedung lama yang belum kontigu (data/restore lama) tetap boleh diedit:
@@ -93,7 +104,7 @@ function relation(doc: Doc, kind: Kind, v: Record<string, V>, old?: V): string |
 function stillReferenced(doc: Doc, kind: Kind, gone: Set<string>): Set<string> {
   const hit = new Set<string>()
   const scan = (k: Kind, refs: (v: Record<string, V>) => V[]) => doc.getMap(k).forEach((v) => { if (isObj(v)) for (const r of refs(v)) if (gone.has(String(r))) hit.add(String(r)) })
-  if (kind === 'buildings') for (const k of ['rooms', 'devices', 'doors'] as const) scan(k, (v) => [props(v).building])
+  if (kind === 'buildings') { for (const k of ['rooms', 'devices', 'doors'] as const) scan(k, (v) => [props(v).building]); scan('views', (v) => (v.bid ? [v.bid] : [])) }
   if (kind === 'rooms') scan('doors', (v) => [props(v).room])
   if (kind === 'devices') scan('links', (v) => [v.a, v.b])
   return hit
@@ -180,6 +191,7 @@ export function attachValidator(doc: Doc, whoOf: (origin: unknown) => Who | null
           m.forEach((v, key) => { if (isObj(v) && refs(v).some((r) => set.has(String(r)))) { m.delete(key); next.push([k, key]); fx.push({ kind: k, key, old: undefined, why: 'merujuk entitas yang ditolak', who: fx[0].who }) } })
         }
         for (const k of ['rooms', 'devices', 'doors'] as const) sweep(k, (v) => [props(v).building], bs)
+        sweep('views', (v) => (v.bid ? [v.bid] : []), bs)
         sweep('doors', (v) => [props(v).room], rs)
         sweep('links', (v) => [v.a, v.b], ds)
         gone = next

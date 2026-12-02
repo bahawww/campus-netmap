@@ -6,14 +6,16 @@ import type { Devices, Link } from '../types'
 import type { Cables3dLayer } from './cables3d'
 import type { Labels3dLayer } from './labels3d'
 import type { Twin3dLayer } from './twin3dScene'
-import { EXPLODE_STATE, addBookmark, clampExplode, createTween, loadBookmarks, nextExplodePreset, saveBookmarks, startOrbit, tracePath, traceCable, type CamBookmark, type Trace, type ViewMode } from './twin3d'
+import { EXPLODE_STATE, addBookmark, clampExplode, createTween, loadBookmarks, nextExplodePreset, saveBookmarks, startOrbit, tracePath, traceCable, type CamBookmark, type Trace, type TraceSel, type TwinViewState, type ViewMode } from './twin3d'
+import { normalizeTwinView } from '../twinView'
+import { useMapStore } from '../store'
 import { uid } from '../uid'
 
 // Cari-tahu apakah fokus ada di kolom isian (jangan bajak tombol E / Esc)
 const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))
 
 // Satu pintu untuk fitur Digital Twin 3D: terurai, mode tampilan, jejak kabel, bookmark kamera, putar 360
-export function useTwin3d({ mapRef, show3d, devices, links, traceColor, cables, labels, scene, explodeRef, onEscape }: {
+export function useTwin3d({ mapRef, show3d, devices, links, traceColor, cables, labels, scene, explodeRef, initialTwin, onApplyView, onEscape }: {
   mapRef: MutableRefObject<MapRef | null>
   show3d: boolean
   devices: Devices
@@ -23,11 +25,14 @@ export function useTwin3d({ mapRef, show3d, devices, links, traceColor, cables, 
   labels: MutableRefObject<{ layer: Labels3dLayer } | null>
   scene: MutableRefObject<{ layer: Twin3dLayer } | null> // gedung + perangkat three.js: terurai = satu uniform
   explodeRef: MutableRefObject<number> // nilai render saat ini (animasi), dibaca juga oleh pemuat layer lazy
+  initialTwin?: Partial<TwinViewState>
+  onApplyView?: (v: CamBookmark) => void
   onEscape?: () => void // Esc: tutup juga popup kabel milik peta
 }) {
-  const [explode, setExplodeUi] = useState(EXPLODE_DEFAULT) // nilai target untuk tampilan slider (bukan per frame)
-  const [mode, setMode] = useState<ViewMode>('terurai')
-  const [traceSel, setTraceSel] = useState<{ kind: 'dev' | 'cable'; id: string } | null>(null)
+  const initExplode = clampExplode(initialTwin?.explode ?? EXPLODE_DEFAULT)
+  const [explode, setExplodeUi] = useState(initExplode) // nilai target untuk tampilan slider (bukan per frame)
+  const [mode, setMode] = useState<ViewMode>(initialTwin?.mode ?? 'terurai')
+  const [traceSel, setTraceSel] = useState<TraceSel | null>(initialTwin?.traceSel ?? null)
   const [bookmarks, setBookmarks] = useState<CamBookmark[]>(loadBookmarks)
   const [orbiting, setOrbiting] = useState(false)
   const stopOrbit = useRef<(() => void) | null>(null)
@@ -40,8 +45,8 @@ export function useTwin3d({ mapRef, show3d, devices, links, traceColor, cables, 
     scene.current?.layer.setExplode(k)
   }, [mapRef, cables, labels, scene, explodeRef])
   const tween = useRef<ReturnType<typeof createTween> | null>(null)
-  tween.current ??= createTween(EXPLODE_DEFAULT, apply)
-  const explodeTarget = useRef(EXPLODE_DEFAULT) // tujuan akhir; E bersiklus dari sini, bukan dari nilai animasi, supaya tekan cepat tidak batal
+  tween.current ??= createTween(initExplode, apply)
+  const explodeTarget = useRef(initExplode) // tujuan akhir; E bersiklus dari sini, bukan dari nilai animasi, supaya tekan cepat tidak batal
   const setExplode = useCallback((k: number, animate = true) => {
     const v = clampExplode(k)
     explodeTarget.current = v
@@ -80,19 +85,49 @@ export function useTwin3d({ mapRef, show3d, devices, links, traceColor, cables, 
   useEffect(() => { traceArgRef.current = traceArg; reapplyTrace() }, [traceArg, reapplyTrace, show3d])
   const traceDevices = useMemo(() => (trace ? new Set(trace.devices) : null), [trace])
 
-  // Kamera: bookmark + putar 360
-  const saveBookmark = useCallback(() => {
+  // Tangkap state tampilan 3D penuh + kamera saat ini
+  const captureView = useCallback((): TwinViewState | null => {
     const m = mapRef.current?.getMap()
-    if (!m) return
+    if (!m) return null
     const c = m.getCenter()
+    const ms = useMapStore.getState()
+    return normalizeTwinView({
+      bid: ms.buildingId,
+      level: ms.level,
+      is3d: show3d,
+      mode,
+      explode: explodeTarget.current,
+      showCoverage: ms.showCoverage,
+      showLinks: ms.showLinks,
+      traceSel,
+      center: [c.lng, c.lat],
+      zoom: m.getZoom(),
+      pitch: m.getPitch(),
+      bearing: m.getBearing(),
+    })
+  }, [mapRef, show3d, mode, traceSel])
+
+  // Kamera & preset tampilan: bookmark lokal + putar 360
+  const saveBookmark = useCallback(() => {
+    const snap = captureView()
+    if (!snap) return
     setBookmarks((cur) => {
-      const next = addBookmark(cur, { id: uid('v'), name: `Sudut ${cur.length + 1}`, center: [c.lng, c.lat], zoom: m.getZoom(), pitch: m.getPitch(), bearing: m.getBearing() })
+      const next = addBookmark(cur, { id: uid('v'), name: `Sudut ${cur.length + 1}`, ...snap })
       saveBookmarks(next)
       return next
     })
-  }, [mapRef])
+  }, [captureView])
   const removeBookmark = useCallback((id: string) => setBookmarks((cur) => { const next = cur.filter((b) => b.id !== id); saveBookmarks(next); return next }), [])
-  const gotoBookmark = useCallback((b: CamBookmark) => { stopOrbit.current?.(); mapRef.current?.getMap().easeTo({ center: b.center, zoom: b.zoom, pitch: b.pitch, bearing: b.bearing, duration: 900, essential: true }) }, [mapRef])
+  const applyRef = useRef(onApplyView)
+  useEffect(() => { applyRef.current = onApplyView })
+  const gotoBookmark = useCallback((b: CamBookmark) => {
+    stopOrbit.current?.()
+    if (b.mode !== undefined) setMode(b.mode)
+    if (b.explode !== undefined) setExplode(b.explode, true)
+    if (b.traceSel !== undefined) setTraceSel(b.traceSel)
+    applyRef.current?.(b)
+    mapRef.current?.getMap().easeTo({ center: b.center, zoom: b.zoom, pitch: b.pitch, bearing: b.bearing, duration: 900, essential: true })
+  }, [mapRef, setExplode])
   const toggleOrbit = useCallback(() => {
     const m = mapRef.current?.getMap()
     if (!m) return
@@ -117,5 +152,5 @@ export function useTwin3d({ mapRef, show3d, devices, links, traceColor, cables, 
     return () => window.removeEventListener('keydown', onKey)
   }, [show3d, setExplode])
 
-  return { explode, setExplode, mode, setMode, trace, traceDevices, reapplyTrace, traceSel, setTraceSel, bookmarks, saveBookmark, removeBookmark, gotoBookmark, orbiting, toggleOrbit }
+  return { explode, setExplode, mode, setMode, trace, traceDevices, reapplyTrace, traceSel, setTraceSel, bookmarks, saveBookmark, removeBookmark, gotoBookmark, captureView, orbiting, toggleOrbit }
 }
