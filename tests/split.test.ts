@@ -129,6 +129,16 @@ describe('alat pisau', () => {
     expect(useEditor.getState().selectedIds).toHaveLength(2)
     expect(D().rooms.features.length).toBe(5) // terkunci, tangga, void juga tertembus tapi diabaikan saat tanpa pilihan
   })
+  it('undo setelah potong: id potongan yang hilang dibuang dari pilihan', () => {
+    seed()
+    useMapStore.setState({ buildingId: 'b1', level: 0 })
+    useEditor.setState({ tool: 'split', selectedIds: ['a'], draft: [] })
+    useEditor.getState().cutRooms(cut.a, cut.b)
+    expect(useEditor.getState().selectedIds).toHaveLength(2)
+    undo()
+    expect(D().rooms.features.map((f) => f.properties.id).sort()).toEqual(['a', 'lock', 'st', 'vd'])
+    expect(useEditor.getState().selectedIds).toEqual(['a'])
+  })
   it('aksi room-split aktif hanya untuk ruangan biasa terpilih dan memasang alat', () => {
     seed()
     const act = splitActions.find((a) => a.id === 'room-split')!

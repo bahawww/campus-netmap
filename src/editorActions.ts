@@ -3,7 +3,7 @@
 // enabled/run membaca store lewat getState() sehingga bisa dipanggil dari mana saja (menu, palette, pintasan).
 import { coreActions } from './editorCoreActions'
 import { splitActions } from './splitActions'
-import { cableRouteActions } from './cableRoute'
+import { cableRouteActions } from './cableRouteActions'
 import { layerActions } from './editorLayerActions'
 import { autoNumberActions } from './autoNumberActions'
 

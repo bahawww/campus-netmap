@@ -3,7 +3,8 @@ import { center, linkPath, mPerDeg, pointInRing, rectRing, type Pt } from '../sr
 
 // collab.ts membuka WebSocket saat diimpor: beri location palsu ke port mati (store tetap jalan lokal di Y.Doc)
 vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
-const { routeCable, cableRouteActions } = await import('../src/cableRoute')
+const { routeCable } = await import('../src/cableRoute')
+const { cableRouteActions } = await import('../src/cableRouteActions')
 const { useDataStore } = await import('../src/dataStore')
 const { useEditor } = await import('../src/editorStore')
 const { useMapStore } = await import('../src/store')
