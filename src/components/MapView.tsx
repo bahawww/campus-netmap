@@ -108,13 +108,14 @@ const GESTURE_ID = {
 }
 
 export default function MapView({
-  buildings, rooms, devices, links, doors, detailCta = 'none', onOpenDetail, initialCamera, onDeviceDetail, preview, padLeft = 0,
+  buildings, rooms, devices, links, doors, detailCta = 'none', onOpenDetail, initialCamera, onDeviceDetail, preview, padLeft = 0, padRight = 0,
 }: {
   buildings: Building[]; rooms: Rooms; devices: Devices; links: Link[]; doors: Doors
   detailCta?: 'always' | 'desktop' | 'mobile' | 'none'; onOpenDetail?: () => void
   initialCamera?: { center: [number, number]; zoom?: number } // kamera awal dari URL (/digital-twin?lat=&lng=&z=)
   onDeviceDetail?: (id: string) => void // tautan "Buka detail perangkat" di popup
   padLeft?: number // lebar panel melayang di kiri (px): pusat kamera digeser ke area peta yang terlihat
+  padRight?: number // lebar kartu inspektur di kanan (px), 0 bila tersembunyi
   preview?: boolean // panel peta di dashboard: kontrol kamera disediakan kartu pembungkus (useMap id "netmap")
 }) {
   const level = useMapStore((s) => s.level)
@@ -180,7 +181,15 @@ export default function MapView({
   // shortcut: jendela 1,5 dtk setelah mount, bukan penanda per-aksi; cukup karena penerapan URL terjadi sekali saat data siap.
   const camOnce = useRef(!!initialCamera)
   useEffect(() => { const t = setTimeout(() => { camOnce.current = false }, 1500); return () => clearTimeout(t) }, [])
-  useEffect(() => { mapRef.current?.easeTo({ padding: { left: padLeft, top: 0, right: 0, bottom: 0 }, duration: 0 }) }, [padLeft])
+  useEffect(() => {
+    const m = mapRef.current?.getMap()
+    if (!m) return
+    const apply = () => m.easeTo({ padding: { left: padLeft, top: 0, right: padRight, bottom: 0 }, duration: 0 })
+    // easeTo dengan durasi 0 memotong animasi yang sedang jalan (mis. masuk 3D: pitch + fitBounds), jadi tunggu sampai diam
+    if (!m.isMoving()) { apply(); return }
+    m.once('moveend', apply)
+    return () => { m.off('moveend', apply) }
+  }, [padLeft, padRight])
   useEffect(() => {
     if (first.current) { first.current = false; view.center = initialCamera?.center ?? building.center; return }
     if (camOnce.current) { camOnce.current = false; return }
@@ -324,7 +333,7 @@ export default function MapView({
     const m = mapRef.current
     if (m && was3d.current !== show3d) {
       // Masuk 3D di gedung terpilih: bingkai gedung supaya tingkatnya langsung terlihat
-      if (show3d && !overview) { const b = bbox(building.outline as Pt[]); m.fitBounds([[b.minX, b.minY], [b.maxX, b.maxY]], { padding: { top: 90, left: 90 + padLeft, right: 90, bottom: 90 }, pitch: PITCH_3D, maxZoom: 19.5, duration: 900 }) }
+      if (show3d && !overview) { const b = bbox(building.outline as Pt[]); m.fitBounds([[b.minX, b.minY], [b.maxX, b.maxY]], { padding: 90 /* padding panel sudah ada di transform peta; fitBounds menjumlahkannya */, pitch: PITCH_3D, maxZoom: 19.5, duration: 900 }) }
       else m.easeTo({ pitch: show3d ? PITCH_3D : 0, duration: 600 })
     }
     was3d.current = show3d
@@ -779,7 +788,7 @@ export default function MapView({
       ref={mapRef}
       id="netmap"
       attributionControl={{ compact: true }}
-      initialViewState={{ padding: { left: padLeft, top: 0, right: 0, bottom: 0 }, ...(initialCamera ? { longitude: initialCamera.center[0], latitude: initialCamera.center[1], zoom: initialCamera.zoom ?? building.zoom } : overview ? { longitude: HOME.center[0], latitude: HOME.center[1], zoom: HOME.zoom } : { longitude: building.center[0], latitude: building.center[1], zoom: building.zoom }) }}
+      initialViewState={{ padding: { left: padLeft, top: 0, right: padRight, bottom: 0 }, ...(initialCamera ? { longitude: initialCamera.center[0], latitude: initialCamera.center[1], zoom: initialCamera.zoom ?? building.zoom } : overview ? { longitude: HOME.center[0], latitude: HOME.center[1], zoom: HOME.zoom } : { longitude: building.center[0], latitude: building.center[1], zoom: building.zoom }) }}
       mapStyle={baseStyle}
       minZoom={MIN_ZOOM}
       maxBounds={MAX_BOUNDS}
