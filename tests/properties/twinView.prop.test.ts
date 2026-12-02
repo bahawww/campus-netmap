@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import fc from 'fast-check'
+import { DEFAULT_SECTION, type SectionRange, type SectionState } from '../../src/components/twin3dSection'
 import { EXPLODE_MAX } from '../../src/links'
 import {
+  TWIN_COLOR_MODES,
   TWIN_VIEW_MODES,
   VIEW_ID_MAX,
   VIEW_LEVEL_MAX,
@@ -22,6 +24,18 @@ const traceArb: fc.Arbitrary<TraceSel | null> = fc.oneof(
   fc.constant(null),
   fc.record({ kind: fc.constantFrom('dev' as const, 'cable' as const), id: safeIdArb }),
 )
+const sectionRangeArb: fc.Arbitrary<SectionRange> = fc.record({
+  on: fc.boolean(),
+  min: fc.double({ min: 0, max: 1, noNaN: true, noDefaultInfinity: true }),
+  max: fc.double({ min: 0, max: 1, noNaN: true, noDefaultInfinity: true }),
+})
+const sectionArb: fc.Arbitrary<SectionState> = fc.record({
+  active: fc.boolean(),
+  box: fc.boolean(),
+  x: sectionRangeArb,
+  y: sectionRangeArb,
+  z: sectionRangeArb,
+})
 const viewStateArb: fc.Arbitrary<TwinViewState> = fc.record({
   bid: fc.oneof(fc.constant(''), safeIdArb),
   level: fc.integer({ min: 0, max: VIEW_LEVEL_MAX }),
@@ -38,6 +52,8 @@ const viewStateArb: fc.Arbitrary<TwinViewState> = fc.record({
   zoom: fc.double({ min: VIEW_ZOOM_MIN, max: VIEW_ZOOM_MAX, noNaN: true, noDefaultInfinity: true }),
   pitch: fc.double({ min: 0, max: VIEW_PITCH_MAX, noNaN: true, noDefaultInfinity: true }),
   bearing: fc.double({ min: -180, max: 180, noNaN: true, noDefaultInfinity: true }),
+  colorMode: fc.constantFrom(...TWIN_COLOR_MODES),
+  section: fc.oneof(fc.constant(DEFAULT_SECTION), sectionArb),
 }).map(normalizeTwinView)
 
 describe('properti kodek TwinView (src/twinView.ts)', () => {
@@ -88,15 +104,23 @@ describe('properti kodek TwinView (src/twinView.ts)', () => {
           expect(d.bearing).toBeGreaterThanOrEqual(-180)
           expect(d.bearing).toBeLessThanOrEqual(180)
         }
+        if (d.colorMode !== undefined) expect(TWIN_COLOR_MODES).toContain(d.colorMode)
+        if (d.section !== undefined) {
+          for (const ax of [d.section.x, d.section.y, d.section.z]) {
+            expect(ax.min).toBeGreaterThanOrEqual(0)
+            expect(ax.max).toBeLessThanOrEqual(1)
+            expect(ax.min).toBeLessThanOrEqual(ax.max)
+          }
+        }
       }),
       { numRuns: 300 },
     )
   })
 
   it('nilai asing atau di luar batas diabaikan (bukan dipercaya/diklem)', () => {
-    const bad = '?b=' + 'a'.repeat(81) + '&floor=-1&3d=true&m=xray&ex=9&cov=yes&lnk=2&tr=x:123&lat=91&lng=181&z=25&p=86&br=181&asing=1'
+    const bad = '?b=' + 'a'.repeat(81) + '&floor=-1&3d=true&m=xray&ex=9&cov=yes&lnk=2&tr=x:123&lat=91&lng=181&z=25&p=86&br=181&cm=rgb&sec=1_0_1_0_1.5_0_0_1_0_0_1&asing=1'
     expect(decodeTwinView(bad)).toEqual({})
-    expect(decodeTwinView('?floor=1.5&z=0&ex=-0.1&p=-1&br=-181&tr=d:')).toEqual({})
+    expect(decodeTwinView('?floor=1.5&z=0&ex=-0.1&p=-1&br=-181&tr=d:&sec=1_0_1_0.8_0.2_0_0_1_0_0_1')).toEqual({})
     expect(decodeTwinView('?lat=-7.05')).toEqual({}) // tanpa lng → diabaikan
   })
 

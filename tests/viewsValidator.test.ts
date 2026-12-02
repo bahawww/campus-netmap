@@ -29,6 +29,8 @@ const mkView = (overrides: Record<string, unknown> = {}) => ({
   zoom: 19,
   pitch: 60,
   bearing: 30,
+  colorMode: 'util',
+  section: { active: true, box: false, x: { on: true, min: 0, max: 0.65 }, y: { on: false, min: 0.15, max: 0.85 }, z: { on: false, min: 0, max: 0.65 } },
   ...overrides,
 })
 
@@ -78,6 +80,10 @@ describe('validator server: Y.Map views (preset tim)', () => {
       ['bearing-besar', mkView({ id: 'bearing-besar', bearing: 200 })],
       ['trace-asing', mkView({ id: 'trace-asing', traceSel: { kind: 'room', id: 'r1' } })],
       ['pusat-luar', mkView({ id: 'pusat-luar', center: [999, 0] })],
+      ['warna-asing', mkView({ id: 'warna-asing', colorMode: 'rainbow' })],
+      ['potong-luar', mkView({ id: 'potong-luar', section: { active: true, box: false, x: { on: true, min: 0, max: 1.2 }, y: { on: false, min: 0, max: 1 }, z: { on: false, min: 0, max: 1 } } })],
+      ['potong-terbalik', mkView({ id: 'potong-terbalik', section: { active: true, box: true, x: { on: true, min: 0.8, max: 0.3 }, y: { on: false, min: 0, max: 1 }, z: { on: false, min: 0, max: 1 } } })],
+      ['potong-rusak', mkView({ id: 'potong-rusak', section: { active: 'ya', box: false } })],
     ]
     for (const [key, val] of badCases) {
       expect(checkEntity(doc as never, 'views', key, val)).not.toBeNull()
