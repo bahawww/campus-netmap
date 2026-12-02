@@ -383,7 +383,13 @@ export default function MapView({
     const c = cables3dRef.current
     if (show3d && c) c.layer.update(showLinks ? c.build(links, devices, live, pal, { k: explodeRef.current, hidden: hiddenFloor }) : [])
   }, [show3d, showLinks, links, devices, live, pal, twin.mode, level, overview, building.id]) // eslint-disable-line react-hooks/exhaustive-deps
-  const labelsDataRef = useRef({ showLabels, dev3dItems, pal })
+  // Label nama ruangan 3D (gedung terpilih): menempel di pelat lantainya dan ikut tabrakan dengan label perangkat (labels3d.ts)
+  const room3dItems = useMemo(() => (show3d && !overview ? rooms.features.flatMap((f) => {
+    const p = f.properties
+    if (p.building !== building.id || (p.kind !== 'room' && p.kind !== 'stair') || hiddenFloor(p.building, p.level)) return []
+    return [{ text: p.code ? `${p.code} · ${p.name}` : p.name, ring: open(f.geometry.coordinates[0]), building: p.building, level: p.level, active: p.level === level }]
+  }) : []), [show3d, overview, rooms, twin.mode, level, building.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  const labelsDataRef = useRef({ showLabels, dev3dItems, room3dItems, pal })
   // Label nama perangkat 3D memakai CSS2DRenderer; dimuat lazy hanya saat mode 3D aktif
   useEffect(() => {
     const m = mapRef.current?.getMap()
@@ -398,7 +404,7 @@ export default function MapView({
         if (dead || m.getLayer(id)) return
         m.addLayer(layer)
         const d = labelsDataRef.current
-        layer.update(d.showLabels ? mod.buildLabels3d(d.dev3dItems, d.pal) : [])
+        layer.update(d.showLabels ? mod.buildLabels3d(d.dev3dItems, d.pal, d.room3dItems) : [])
         layer.setExplode(explodeRef.current)
       }
       if (m.isStyleLoaded()) add()
@@ -412,10 +418,10 @@ export default function MapView({
     }
   }, [show3d, baseStyle])
   useEffect(() => {
-    labelsDataRef.current = { showLabels, dev3dItems, pal }
+    labelsDataRef.current = { showLabels, dev3dItems, room3dItems, pal }
     const l = labels3dRef.current
-    if (show3d && l) l.layer.update(showLabels ? l.build(dev3dItems, pal) : [])
-  }, [show3d, showLabels, dev3dItems, pal])
+    if (show3d && l) l.layer.update(showLabels ? l.build(dev3dItems, pal, room3dItems) : [])
+  }, [show3d, showLabels, dev3dItems, room3dItems, pal])
   // Void = bukaan di pelat lantai: yang tampak di bawahnya adalah isi lantai di bawahnya (dimmed), bukan peta dasar. Dasar abu-abu kalau tak ada lantai di bawah.
   const belowData = useMemo<GeoJSON.FeatureCollection>(() => ({
     type: 'FeatureCollection',
@@ -877,7 +883,7 @@ export default function MapView({
         <Layer id="rooms-hover" type="line" minzoom={FLOOR_ZOOM} filter={ids(hover ? [hover] : [])} paint={{ 'line-color': pal.sig.select, 'line-width': 2, 'line-opacity': 0.7 }} />
         <Layer id="rooms-sel" type="line" minzoom={FLOOR_ZOOM} filter={ids(editing ? selectedIds : [])} paint={{ 'line-color': pal.sig.select, 'line-width': 3 }} />
         <Layer id="rooms-label" type="symbol" minzoom={FLOOR_ZOOM} filter={['all', here, ['match', ['get', 'kind'], ['room', 'stair'], true, false]]}
-          layout={{ 'text-field': editing && showDims ? ['step', ['zoom'], ['get', 'label'], 19.5, ['format', ['get', 'label'], {}, '\n', {}, ['get', 'dim'], { 'font-scale': 0.8 }]] : ['get', 'label'], 'text-size': 11, 'text-font': ['PlusJakartaSans-Bold'], visibility: showLabels ? 'visible' : 'none' }} paint={{ 'text-color': pal.room.text, 'text-halo-color': pal.room.halo, 'text-halo-width': 1.5 }} />
+          layout={{ 'text-field': editing && showDims ? ['step', ['zoom'], ['get', 'label'], 19.5, ['format', ['get', 'label'], {}, '\n', {}, ['get', 'dim'], { 'font-scale': 0.8 }]] : ['get', 'label'], 'text-size': 11, 'text-font': ['PlusJakartaSans-Bold'], visibility: showLabels && !show3d ? 'visible' : 'none' }} paint={{ 'text-color': pal.room.text, 'text-halo-color': pal.room.halo, 'text-halo-width': 1.5 }} />
       </Source>
 
       {plan && !plan.hidden && !hid('plan') && (

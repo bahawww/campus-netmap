@@ -2,16 +2,23 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import {
   LABEL_MIN_ZOOM,
   LABEL_Z_OFFSET,
+  ROOM_LABEL_MAX,
+  ROOM_TEXT_MAX,
+  ROOM_Z_OFFSET,
   buildLabels3d,
+  buildRoomLabels3d,
+  cardBox,
   labelBox,
   overlaps,
   isLabelVisible,
   labelPos3d,
   labelStyle3d,
   type Label3dSource,
+  type RoomLabelSource,
 } from '../src/components/labels3d'
 import { FLOOR_H, Z_EXAG, deviceCube, setFloorHeights } from '../src/links'
 import { MAP } from '../src/mapPalette'
+import { SLAB_H } from '../src/components/storeys3d'
 
 const src = (
   name: string,
@@ -63,6 +70,9 @@ describe('label perangkat 3D', () => {
       off: 4.1 + LABEL_Z_OFFSET,
       color: MAP.light.surface.fg,
       halo: MAP.light.room.halo,
+      rank: 2,
+      room: false,
+      dim: false,
     })
     expect(labels[0]).toEqual({
       text: 'AP-201',
@@ -71,6 +81,9 @@ describe('label perangkat 3D', () => {
       off: 4.1 + LABEL_Z_OFFSET,
       color: MAP.light.sig.down,
       halo: MAP.light.room.halo,
+      rank: 1,
+      room: false,
+      dim: false,
     })
   })
 
@@ -91,5 +104,64 @@ describe('tabrakan label 3D', () => {
     expect(overlaps(a, labelBox(120, 105, 40))).toBe(true)
     expect(overlaps(a, labelBox(100, 130, 40))).toBe(false)
     expect(overlaps(a, labelBox(160, 100, 40))).toBe(false)
+  })
+})
+
+const sq = (x: number, y: number): [number, number][] => [[x, y], [x + 0.0002, y], [x + 0.0002, y + 0.0002], [x, y + 0.0002]]
+const room = (text: string, level: number, active: boolean, x = 110.43, y = -7.05): RoomLabelSource => ({ text, ring: sq(x, y), building: 'A', level, active })
+
+describe('label ruangan 3D', () => {
+  beforeEach(() => {
+    setFloorHeights([{ id: 'A', floors: [{ level: 0, height: 4 }, { level: 1, height: 3.5 }, { level: 2 }] }])
+  })
+
+  it('menaruh label di titik tengah ruangan, di atas pelat lantainya, dengan rumus z yang sama dengan lantai (z0·f + off)', () => {
+    const [l] = buildRoomLabels3d([room('Lab', 2, true)], MAP.light)
+    expect(l.z0).toBe(7.5)
+    expect(l.off).toBe(ROOM_Z_OFFSET)
+    expect(ROOM_Z_OFFSET).toBeGreaterThan(SLAB_H)
+    expect(l.pos[0]).toBeCloseTo(110.4301, 6)
+    expect(l.pos[1]).toBeCloseTo(-7.0499, 6)
+    expect(l.pos[2]).toBeCloseTo(7.5 * Z_EXAG + ROOM_Z_OFFSET, 9)
+  })
+
+  it('gaya: warna muted palet, halo sama dengan perangkat, lantai bukan aktif samar', () => {
+    const [a, b] = buildRoomLabels3d([room('Lab', 1, true), room('Lab 2', 2, false)], MAP.dark)
+    expect(a).toMatchObject({ color: MAP.dark.surface.muted, halo: MAP.dark.room.halo, room: true, dim: false, rank: 3 })
+    expect(b).toMatchObject({ dim: true, rank: 4 })
+  })
+
+  it('melewati basement dan ruangan tanpa teks, memotong teks panjang', () => {
+    const long = 'x'.repeat(ROOM_TEXT_MAX + 10)
+    const out = buildRoomLabels3d([room('B', -1, true), room('', 0, true), room(long, 0, true)], MAP.light)
+    expect(out).toHaveLength(1)
+    expect(out[0].text).toHaveLength(ROOM_TEXT_MAX)
+    expect(out[0].text.endsWith('…')).toBe(true)
+  })
+
+  it('urutan prioritas: perangkat mati > perangkat lain > ruangan lantai aktif > ruangan lantai lain', () => {
+    const devs = [src('SW-1', 'A', 0, [110.43, -7.05], 'up'), src('AP-1', 'A', 1, [110.431, -7.05], 'down'), src('SW-2', 'A', 1, [110.432, -7.05], 'none')]
+    const rooms = [room('Lain', 2, false), room('Aktif', 1, true), room('Aktif 2', 1, true)]
+    const out = buildLabels3d(devs, MAP.light, rooms)
+    expect(out.map((l) => l.text)).toEqual(['AP-1', 'SW-1', 'SW-2', 'Aktif', 'Aktif 2', 'Lain'])
+    expect(out.map((l) => l.rank)).toEqual([1, 2, 2, 3, 3, 4])
+  })
+
+  it('batas jumlah: label lantai aktif didahulukan, lantai lain dibuang lebih dulu', () => {
+    const rooms = [...Array.from({ length: ROOM_LABEL_MAX }, (_, i) => room('L' + i, 2, false)), room('Aktif', 1, true)]
+    const out = buildLabels3d([], MAP.light, rooms)
+    expect(out).toHaveLength(ROOM_LABEL_MAX)
+    expect(out[0].text).toBe('Aktif')
+  })
+
+  it('tanpa ruangan, hasil sama dengan sebelumnya (parameter opsional)', () => {
+    expect(buildLabels3d([src('SW', 'A', 0, [110.43, -7.05])], MAP.light)).toHaveLength(1)
+  })
+
+  it('kartu hover (prioritas 0) menyingkirkan label di bawahnya, label jauh tetap', () => {
+    const card = cardBox(300, 300)
+    expect(overlaps(card, labelBox(300, 250, 60))).toBe(true)
+    expect(overlaps(card, labelBox(300, 330, 60))).toBe(false) // di bawah titik jangkar, kartu ada di atasnya
+    expect(overlaps(card, labelBox(600, 250, 60))).toBe(false)
   })
 })
