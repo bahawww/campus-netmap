@@ -29,6 +29,13 @@ const SWATCH: Record<BState, string> = {
 }
 const MAP_HEIGHT = 'h-[340px] sm:h-[420px] lg:h-[480px]'
 const PAD = 28
+// Kampus memanjang utara-selatan di kotak yang lebar: putar 90° agar gedung tidak mengecil (lebar dikoreksi cos lintang)
+export const campusBearing = (bounds: [[number, number], [number, number]] | null): 0 | 90 => {
+  if (!bounds) return 0
+  const [[x0, y0], [x1, y1]] = bounds
+  const dx = (x1 - x0) * Math.cos(((y0 + y1) / 2) * Math.PI / 180)
+  return y1 - y0 > 1.4 * dx ? 90 : 0
+}
 const RANK: Record<BState, number> = { down: 0, warn: 1, up: 2, unknown: 3, empty: 4 }
 
 const stateMatch = (pick: (s: BState) => string | number): ExpressionSpecification =>
@@ -56,12 +63,7 @@ export default function MapPanel({ className }: { className?: string }) {
     return [[b.minX, b.minY], [b.maxX, b.maxY]] as [[number, number], [number, number]]
   }, [data])
   // Kampus memanjang utara-selatan di kotak yang lebar: putar 90° agar gedung tidak mengecil; penanda utara ikut diputar
-  const bearing = useMemo(() => {
-    if (!bounds) return 0
-    const [[x0, y0], [x1, y1]] = bounds
-    const dx = (x1 - x0) * Math.cos(((y0 + y1) / 2) * Math.PI / 180)
-    return y1 - y0 > 1.4 * dx ? 90 : 0
-  }, [bounds])
+  const bearing = useMemo(() => campusBearing(bounds), [bounds])
   const hotId = hot?.id ?? listHot
   const fc = useMemo(() => ({
     type: 'FeatureCollection' as const,

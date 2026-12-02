@@ -48,6 +48,16 @@ export function categoryOf(f: { properties?: object } | object): LayerCat {
   return 'device'
 }
 
+type RoomLike = { properties: { kind: string; building: string; level: number }; geometry: { coordinates: number[][][] } }
+// Void = bukaan di pelat lantai: cincin dalam (berlawanan arah). Layer Void disembunyikan = tanpa lubang
+export const voidRingsOf = (rooms: readonly RoomLike[], bid: string, lv: number, voidHidden: boolean) =>
+  voidHidden ? [] : rooms.filter((f) => f.properties.kind === 'void' && f.properties.building === bid && f.properties.level === lv).map((f) => [...f.geometry.coordinates[0]].reverse())
+// Yang tampak lewat Void lantai ini: isi lantai di bawahnya, kecuali kategori yang disembunyikan; kosong bila Void sendiri disembunyikan atau lantai ini tanpa Void
+export const belowRoomsOf = <F extends RoomLike>(rooms: readonly F[], bid: string, lv: number, hid: (c: LayerCat) => boolean): F[] =>
+  hid('void') || !rooms.some((f) => f.properties.kind === 'void' && f.properties.building === bid && f.properties.level === lv)
+    ? []
+    : rooms.filter((f) => f.properties.building === bid && f.properties.level === lv - 1 && f.properties.kind !== 'void' && !hid(categoryOf(f)))
+
 // Lapisan peta yang seluruhnya satu kategori (rooms-fill bergantung jenis fitur: dicek per fitur lewat categoryOf)
 const LAYER_CAT: Record<string, LayerCat> = { 'devices-hit': 'device', devices: 'device', 'riser-dot': 'link', 'links-hit': 'link', 'doors-hit': 'door' }
 export const pickableLayer = (id: string, l: Layers = L()) => { const c = LAYER_CAT[id]; return !c || isPickable(c, l) }
