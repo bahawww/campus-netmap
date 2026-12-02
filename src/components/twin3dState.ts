@@ -7,6 +7,7 @@ import type { Cables3dLayer } from './cables3d'
 import type { Labels3dLayer } from './labels3d'
 import type { Twin3dLayer } from './twin3dScene'
 import { EXPLODE_STATE, addBookmark, clampExplode, createTween, loadBookmarks, nextExplodePreset, saveBookmarks, startOrbit, tracePath, traceCable, type CamBookmark, type Trace, type ViewMode } from './twin3d'
+import { uid } from '../uid'
 
 // Cari-tahu apakah fokus ada di kolom isian (jangan bajak tombol E / Esc)
 const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))
@@ -85,7 +86,7 @@ export function useTwin3d({ mapRef, show3d, devices, links, traceColor, cables, 
     if (!m) return
     const c = m.getCenter()
     setBookmarks((cur) => {
-      const next = addBookmark(cur, { id: Date.now().toString(36), name: `Sudut ${cur.length + 1}`, center: [c.lng, c.lat], zoom: m.getZoom(), pitch: m.getPitch(), bearing: m.getBearing() })
+      const next = addBookmark(cur, { id: uid('v'), name: `Sudut ${cur.length + 1}`, center: [c.lng, c.lat], zoom: m.getZoom(), pitch: m.getPitch(), bearing: m.getBearing() })
       saveBookmarks(next)
       return next
     })
