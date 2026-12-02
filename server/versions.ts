@@ -13,8 +13,11 @@ import { audit } from './audit.ts'
 // Disimpan di tabel versions (JSON terkompresi gzip); maksimum 100 snapshot otomatis.
 const AUTO_EVERY = 5 * 60_000
 const MAX_AUTO = 100
+const MAX_SNAPSHOT_BYTES = 10 * 1024 * 1024 // batas ukuran respons snapshot (10 MiB)
+const VERSION_ID_RE = /^\d{1,20}$/
 
 interface Row { id: string; t: number; label: string; auto: number; counts: string }
+interface DataRow { id: string; t: number; label: string; auto: number; data: Uint8Array }
 
 export function saveVersion(label: string, auto: boolean, data: MapData = capture()) {
   let t = Date.now()
@@ -78,9 +81,29 @@ export function versions(): ServerPlugin {
       server.middlewares.use('/api/versions', async (req, res) => {
         const url = (req.url ?? '/').split('?')[0]
         const user = reqUser(req)
+        if (!can(user, 'viewer')) return json(res, 401, { error: 'auth' })
         if (req.method === 'GET' && url === '/') {
           const rows = db.prepare('SELECT id, t, label, auto, counts FROM versions ORDER BY t DESC LIMIT 150').all() as unknown as Row[]
           return json(res, 200, rows.map((r) => ({ id: r.id, t: r.t, label: r.label, auto: !!r.auto, counts: JSON.parse(r.counts) })))
+        }
+        if (req.method === 'GET' && url.endsWith('/data')) {
+          const id = url.slice(1, -'/data'.length)
+          if (!VERSION_ID_RE.test(id)) return json(res, 400, { error: 'id tidak valid' })
+          const row = db.prepare('SELECT id, t, label, auto, data FROM versions WHERE id = ?').get(id) as DataRow | undefined
+          if (!row) return json(res, 404, { error: 'tidak ada' })
+          let text = ''
+          try {
+            text = gunzipSync(row.data, { maxOutputLength: MAX_SNAPSHOT_BYTES }).toString('utf8')
+          } catch (e) {
+            if ((e as { code?: string })?.code === 'ERR_BUFFER_TOO_LARGE') return json(res, 413, { error: 'terlalu besar' })
+            return json(res, 500, { error: 'snapshot rusak' })
+          }
+          let parsed: MapData
+          try { parsed = JSON.parse(text) as MapData } catch { return json(res, 500, { error: 'snapshot rusak' }) }
+          const payload = JSON.stringify({ id: row.id, t: row.t, label: row.label, auto: !!row.auto, data: parsed })
+          if (Buffer.byteLength(payload, 'utf8') > MAX_SNAPSHOT_BYTES) return json(res, 413, { error: 'terlalu besar' })
+          res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' })
+          return void res.end(payload)
         }
         if (req.method !== 'POST') return json(res, 405, { error: 'method' })
         if (url === '/') {

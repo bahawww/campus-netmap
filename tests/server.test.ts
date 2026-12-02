@@ -168,6 +168,40 @@ describe('server mandiri', { timeout: 20_000 }, () => { // scrypt login + server
     expect((await fetch(`${BASE}/api/users`, { headers: cookieOf(editor) })).status).toBe(403)
   })
 
+  it('snapshot versi (GET /api/versions/:id/data): butuh login, hanya-baca, id ketat, tidak ubah Y.Doc live', async () => {
+    const saved = await (await fetch(`${BASE}/api/versions`, { method: 'POST', headers: { ...H, ...cookieOf(editor) }, body: JSON.stringify({ label: 'v-diff-test' }) })).json() as { id: string }
+    expect(saved.id).toMatch(/^\d+$/)
+    // Tanpa login → 401
+    expect((await fetch(`${BASE}/api/versions/${saved.id}/data`)).status).toBe(401)
+    // ID jahat / tidak valid → 400
+    for (const badId of ['..%2Fetc%2Fpasswd', 'abc', "1' OR '1'='1", '123456789012345678901']) {
+      expect((await fetch(`${BASE}/api/versions/${badId}/data`, { headers: cookieOf(viewer) })).status).toBe(400)
+    }
+    // ID valid tetapi tidak ada → 404
+    expect((await fetch(`${BASE}/api/versions/999999999999/data`, { headers: cookieOf(viewer) })).status).toBe(404)
+    // Ubah satu perangkat di live Y.Doc sesudah snapshot disimpan
+    const beforeLive = await exportNow(admin)
+    const devId = Object.keys(beforeLive.devices)[0]
+    const origName = beforeLive.devices[devId].properties.name
+    const c = connect(editor)
+    await c.synced
+    const devs = c.doc.getMap<{ properties: Record<string, unknown> }>('devices')
+    const curDev = devs.get(devId)!
+    devs.set(devId, { ...curDev, properties: { ...curDev.properties, name: 'Sesudah Snapshot' } })
+    await wait(300)
+    c.provider.destroy()
+    // Viewer boleh baca snapshot (konsisten dengan GET /api/versions) dan mendapat data LAMA
+    const res = await fetch(`${BASE}/api/versions/${saved.id}/data`, { headers: cookieOf(viewer) })
+    expect(res.status).toBe(200)
+    const snap = await res.json() as { id: string; label: string; data: { devices: { properties: { id: string; name: string } }[] } }
+    expect(snap.id).toBe(saved.id)
+    expect(snap.label).toBe('v-diff-test')
+    expect(snap.data.devices.find((d) => d.properties.id === devId)?.properties.name).toBe(origName)
+    // Live Y.Doc TIDAK berubah akibat membaca snapshot lama
+    const afterLive = await exportNow(admin)
+    expect(afterLive.devices[devId].properties.name).toBe('Sesudah Snapshot')
+  })
+
   it('editor: edit valid tersimpan, edit rusak dikembalikan, nama log dari sesi', async () => {
     const c = connect(editor)
     await c.synced
