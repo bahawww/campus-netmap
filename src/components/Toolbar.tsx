@@ -5,7 +5,8 @@ import { useEditorStable, type Tool } from '../editorStore'
 import type { DeviceType, StairShape } from '../types'
 import { SHAPES } from '../stairs'
 import { cx, floating } from '../ui'
-import { Cable, CircleHelp, CornerDownRight, Crosshair, DoorOpen, Focus, Footprints, Frame, Hexagon, Magnet, MousePointer2, Redo2, Router, Ruler, Scissors, Server, Square, SquareDashed, Undo2, Waypoints, Wifi, type Icon } from '../icons'
+import { useEffect, useRef, useState } from 'react'
+import { Cable, CircleHelp, MoreHorizontal, CornerDownRight, Crosshair, DoorOpen, Focus, Footprints, Frame, Hexagon, Magnet, MousePointer2, Redo2, Router, Ruler, Scissors, Server, Square, SquareDashed, Undo2, Waypoints, Wifi, type Icon } from '../icons'
 
 // Tombol toolbar: ikon, aktif = aksen. Nama + pintasan muncul sebagai tooltip di bawah tombol.
 const tb = (on = false, toggle = false) => cx(
@@ -20,7 +21,7 @@ const tbSel = 'h-9 cursor-pointer rounded-ctl border border-(--color-border-stro
 const sep = <span className="mx-0.5 h-6 w-px flex-none bg-(--color-border)" />
 function Tip({ label, k }: { label: string; k?: string }) {
   return (
-    <span className="on-ink pointer-events-none absolute top-full left-1/2 z-20 mt-2 hidden -translate-x-1/2 items-center gap-2 rounded-chip bg-(--color-ink) px-2 py-1 text-caption font-title whitespace-nowrap text-(--color-on-ink) shadow-float group-hover/tb:flex group-focus-visible/tb:flex">
+    <span className="on-ink pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 hidden -translate-x-1/2 items-center gap-2 rounded-chip bg-(--color-ink) px-2 py-1 text-caption font-title whitespace-nowrap text-(--color-on-ink) shadow-float group-hover/tb:flex group-focus-visible/tb:flex">
       {label}
       {k && <kbd className="rounded-chip bg-(--color-on-ink)/15 px-1 font-mono text-micro text-(--color-on-ink)">{k}</kbd>}
     </span>
@@ -29,10 +30,8 @@ function Tip({ label, k }: { label: string; k?: string }) {
 function TB({ icon: I, label, k, on, text, toggle, ...rest }: { icon: Icon; label: string; k?: string; on?: boolean; text?: boolean; toggle?: boolean } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
   return <button type="button" className={tb(on, toggle)} aria-label={label} aria-pressed={on} {...rest}><I aria-hidden="true" className="size-5 shrink-0" />{text && <span>{label}</span>}<Tip label={label} k={k} /></button>
 }
-// Label kecil di atas kelompok tombol
-const Group = ({ title, children }: { title: string; children: React.ReactNode }) => (
-  <div className="flex flex-col items-start"><span className="px-1 text-micro font-title text-(--color-muted) max-[700px]:hidden">{title}</span><div className="flex items-center gap-0.5">{children}</div></div>
-)
+// Kelompok tombol dipisah garis tipis, tanpa judul (nama + pintasan ada di tooltip)
+const Group = ({ children }: { children: React.ReactNode }) => <div className="flex items-center gap-0.5">{children}</div>
 
 // Opsi tangga baru: bentuk, lantai tujuan (lantai di antaranya ikut), landai. Tujuan "Otomatis" = lantai di atas (atau di bawah kalau ini lantai teratas).
 const NO_FLOORS: { level: number; name: string }[] = []
@@ -55,11 +54,19 @@ function StairOptions() {
   )
 }
 
-// Toolbar melayang ala CAD di atas peta (di area aman kanan panel kiri)
-export default function Toolbar({ padLeft = 0 }: { padLeft?: number }) {
+// Dock editor melayang di tengah bawah peta, tepat di atas bar status (Hud). Tombol Bantu/Tampilan masuk menu "Lainnya" di bawah 1200px.
+export default function Toolbar() {
   const ed = useEditorStable()
   const past = useUndo((s) => s.canUndo)
   const future = useUndo((s) => s.canRedo)
+  const [more, setMore] = useState(false)
+  const moreRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!more) return
+    const off = (e: MouseEvent) => { if (!moreRef.current?.contains(e.target as Node)) setMore(false) }
+    document.addEventListener('mousedown', off)
+    return () => document.removeEventListener('mousedown', off)
+  }, [more])
   const bmode = ed.mode === 'building'
   const draw: { id: Tool; label: string; key: string; icon: Icon }[] = [
     { id: bmode ? 'brect' : 'rect', label: bmode ? 'Gedung kotak' : 'Ruangan kotak', key: 'B', icon: Square },
@@ -67,62 +74,67 @@ export default function Toolbar({ padLeft = 0 }: { padLeft?: number }) {
     ...(bmode ? [] : [{ id: 'stair' as Tool, label: 'Tangga', key: 'T', icon: Footprints }, { id: 'void' as Tool, label: 'Void (bukaan)', key: 'O', icon: SquareDashed }, { id: 'door' as Tool, label: 'Pintu', key: 'D', icon: DoorOpen }, { id: 'split' as Tool, label: 'Potong ruangan', key: 'S', icon: Scissors }]),
   ]
   const devs: { id: DeviceType; label: string; icon: Icon }[] = [{ id: 'router', label: 'Router', icon: Router }, { id: 'switch', label: 'Switch', icon: Waypoints }, { id: 'ap', label: 'Access point', icon: Wifi }, { id: 'server', label: 'Server', icon: Server }]
+  const helpers = (
+    <>
+      <TB icon={Crosshair} label="Snap (tahan Alt = mati sementara)" toggle k="F3" on={ed.snapOn} onClick={ed.toggleSnap} />
+      <TB icon={CornerDownRight} label="Ortho 45°" toggle k="F8" on={ed.ortho} onClick={ed.toggleOrtho} />
+      <TB icon={Magnet} label="Magnet tembok (perangkat & belokan kabel)" toggle on={ed.wallMagnet} onClick={ed.toggleWallMagnet} />
+      <label className="group/tb relative flex items-center text-(--color-muted)">
+        <select className={tbSel} title="Grid snap" aria-label="Grid snap" value={ed.grid} onChange={(e) => ed.setGrid(Number(e.target.value))}>
+          {[0, 0.5, 1, 2, 5].map((g) => <option key={g} value={g}>{g ? `Grid ${g} m` : 'Grid mati'}</option>)}
+        </select>
+      </label>
+      <TB icon={Frame} label="Mode fokus: kanvas grid + penggaris" toggle k="X" on={ed.focus} disabled={bmode} onClick={ed.toggleFocus} />
+      <TB icon={Focus} label="Zoom ke pilihan / gedung" k="F" onClick={ed.requestFit} />
+      <TB icon={CircleHelp} label="Bantuan & pintasan" toggle k="?" on={ed.help} onClick={() => ed.setHelp(!ed.help)} />
+    </>
+  )
 
   return (
-    <>
-      <div
-        className={cx('pointer-events-none absolute right-0 z-3 flex flex-col items-center gap-1.5 pr-16 pl-3 max-[900px]:items-start max-[900px]:pr-14', ed.focus ? 'top-8.5' : 'top-3')}
-        style={{ left: padLeft }}
-      >
-        <div className={cx(floating, 'pointer-events-auto flex w-max max-w-full flex-wrap items-end justify-center gap-x-0.5 gap-y-1 px-2 pt-1 pb-1.5 max-[900px]:flex-nowrap max-[900px]:items-center max-[900px]:justify-start max-[900px]:overflow-x-auto max-[900px]:py-1.5')}>
-          <Group title="Pilih">
-            <TB icon={MousePointer2} label="Pilih" k="V" on={ed.tool === 'select'} onClick={() => ed.setTool('select')} />
-            <TB icon={Ruler} label="Ukur" k="M" on={ed.tool === 'ruler'} onClick={() => ed.setTool('ruler')} />
-          </Group>
-          {sep}
-          <Group title={bmode ? 'Gedung' : 'Gambar'}>
-            {draw.map((t) => <TB key={t.id} icon={t.icon} label={t.label} k={t.key} on={ed.tool === t.id} onClick={() => ed.setTool(t.id)} />)}
-          </Group>
-          {!bmode && <>
-            {sep}
-            <Group title="Jaringan">
-              {devs.map((d, i) => <TB key={d.id} icon={d.icon} label={d.label} k={String(i + 1)} on={ed.tool === 'device' && ed.deviceType === d.id} onClick={() => ed.setTool('device', d.id)} />)}
-              <TB icon={Cable} label="Kabel" k="K" on={ed.tool === 'link'} onClick={() => ed.setTool('link')} />
-            </Group>
-            {/* 900–1400px: patah rapi jadi dua baris (gambar | bantu+tampilan) daripada sisa grup yatim di baris 2 */}
-            <span aria-hidden className="hidden h-0 basis-full min-[900px]:max-[1400px]:block" />
-          </>}
-          <span className={cx('mx-0.5 h-6 w-px flex-none bg-(--color-border)', !bmode && 'min-[900px]:max-[1400px]:hidden')} />
-          <Group title="Bantu">
-            <TB icon={Crosshair} label="Snap (tahan Alt = mati sementara)" toggle k="F3" on={ed.snapOn} onClick={ed.toggleSnap} />
-            <TB icon={CornerDownRight} label="Ortho 45°" toggle k="F8" on={ed.ortho} onClick={ed.toggleOrtho} />
-            <TB icon={Magnet} label="Magnet tembok (perangkat & belokan kabel)" toggle on={ed.wallMagnet} onClick={ed.toggleWallMagnet} />
-            <label className="group/tb relative flex items-center gap-1 text-(--color-muted)" aria-label="Grid snap">
-              <select className={tbSel} aria-label="Grid snap" value={ed.grid} onChange={(e) => ed.setGrid(Number(e.target.value))}>
-                {[0, 0.5, 1, 2, 5].map((g) => <option key={g} value={g}>{g ? `Grid ${g} m` : 'Grid mati'}</option>)}
-              </select>
-              <Tip label="Grid snap" />
-            </label>
-          </Group>
-          {sep}
-          <Group title="Tampilan">
-            <TB icon={Frame} label="Mode fokus: kanvas grid + penggaris" toggle k="X" on={ed.focus} disabled={bmode} onClick={ed.toggleFocus} />
-            <TB icon={Focus} label="Zoom ke pilihan / gedung" k="F" onClick={ed.requestFit} />
-          </Group>
-          {sep}
-          <div className="flex items-center gap-0.5 self-center">
-            <TB icon={Undo2} label="Urungkan" k="Ctrl+Z" disabled={!past} onClick={() => undo()} />
-            <TB icon={Redo2} label="Ulangi" k="Ctrl+Y" disabled={!future} onClick={() => redo()} />
-            <TB icon={CircleHelp} label="Bantuan & pintasan" toggle k="?" on={ed.help} onClick={() => ed.setHelp(!ed.help)} />
-          </div>
+    <div className="pointer-events-none flex w-full flex-col items-center gap-1.5">
+      {ed.tool === 'stair' && (
+        <div className={cx(floating, 'pointer-events-auto flex w-max max-w-full flex-wrap items-center gap-1.5 p-1')}>
+          <span className="px-1 text-caption font-title text-(--color-muted)">Tangga</span>
+          <StairOptions />
         </div>
-        {ed.tool === 'stair' && (
-          <div className={cx(floating, 'pointer-events-auto flex w-max max-w-full flex-wrap items-center gap-1.5 p-1')}>
-            <span className="px-1 text-caption font-title text-(--color-muted)">Tangga</span>
-            <StairOptions />
-          </div>
-        )}
+      )}
+      <div role="toolbar" aria-label="Alat gambar" className={cx(floating, 'pointer-events-auto relative flex w-max max-w-full items-center gap-0.5 p-1 max-[700px]:overflow-x-auto')}>
+        <Group>
+          <TB icon={MousePointer2} label="Pilih" k="V" on={ed.tool === 'select'} onClick={() => ed.setTool('select')} />
+          <TB icon={Ruler} label="Ukur" k="M" on={ed.tool === 'ruler'} onClick={() => ed.setTool('ruler')} />
+        </Group>
+        {sep}
+        <Group>{draw.map((t) => <TB key={t.id} icon={t.icon} label={t.label} k={t.key} on={ed.tool === t.id} onClick={() => ed.setTool(t.id)} />)}</Group>
+        {!bmode && <>
+          {sep}
+          <Group>
+            {devs.map((d, i) => <TB key={d.id} icon={d.icon} label={d.label} k={String(i + 1)} on={ed.tool === 'device' && ed.deviceType === d.id} onClick={() => ed.setTool('device', d.id)} />)}
+            <TB icon={Cable} label="Kabel" k="K" on={ed.tool === 'link'} onClick={() => ed.setTool('link')} />
+          </Group>
+        </>}
+        {sep}
+        <div className="hidden items-center gap-0.5 min-[1200px]:flex">{helpers}{sep}</div>
+        <Group>
+          <TB icon={Undo2} label="Urungkan" k="Ctrl+Z" disabled={!past} onClick={() => undo()} />
+          <TB icon={Redo2} label="Ulangi" k="Ctrl+Y" disabled={!future} onClick={() => redo()} />
+        </Group>
+        <div className="min-[1200px]:hidden">
+          {sep}
+        </div>
+        <div ref={moreRef} className="relative min-[1200px]:hidden">
+          <TB icon={MoreHorizontal} label="Lainnya: snap, ortho, grid, fokus, bantuan" toggle on={more} aria-expanded={more} aria-haspopup="true" onClick={() => setMore((v) => !v)} />
+          {more && (
+            <div
+              role="group"
+              aria-label="Alat bantu"
+              onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setMore(false) } }}
+              className={cx(floating, 'enter absolute right-0 bottom-full z-20 mb-2 flex w-max max-w-[calc(100vw-2rem)] flex-wrap items-center gap-0.5 p-1')}
+            >
+              {helpers}
+            </div>
+          )}
+        </div>
       </div>
-    </>
+    </div>
   )
 }
