@@ -2,6 +2,7 @@
 // Tiap `it.fails` menegaskan invarian seperti tertulis; tes ini lolos karena invarian GAGAL pada input di dalamnya.
 // Bila suatu saat kode diperbaiki, `it.fails` menjadi merah: ganti ke `it` dan perbarui status di dokumen.
 import { describe, expect, it, vi } from 'vitest'
+import fc from 'fast-check'
 import * as Y from 'yjs'
 import { attachValidator, makeWhoOf } from '../../server/validate'
 import { fitsBuilding, floorShape, mPerDeg, open, polysOverlap, rectRing, ringInRing, simpleRing, type Pt } from '../../src/geo'
@@ -10,7 +11,7 @@ import { stairIndex } from '../../src/stairs'
 
 vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
 const { useDataStore } = await import('../../src/dataStore')
-const { maps, provider, ydoc } = await import('../../src/collab')
+const { maps, provider, undoManager, ydoc } = await import('../../src/collab')
 
 provider.synced = true
 provider.disconnect()
@@ -149,30 +150,99 @@ describe('contoh balasan invarian', () => {
     }
   })
 
-  // Invarian 4. fixStairs menjaga invarian 3/20 dengan memeriksa fitsBuilding(ring, floorShape(b, l)),
-  // sehingga bila Floor.outline lebih sempit berpindah ke tengah rentang tangga via swapFloors atau addFloor(at, shapeFrom),
-  // salinan di lantai tengah tidak dibuat dan tangga melompati lantai tersebut.
-  it.fails('inv 4: swapFloors memindahkan Floor.outline sempit ke tengah rentang tangga menyebabkan tangga melompati lantai tengah', async () => {
+  // Invarian 4. swapFloors dan addFloor(at, shapeFrom) menolak perubahan bila lantai tengah ber-Floor.outline sempit
+  // tidak memuat jejak tangga yang melintasinya, sehingga data dan undo tidak berubah dan rentang tangga tetap kontigu.
+  it('REGRESI: inv 4: swapFloors menolak memindahkan Floor.outline sempit ke tengah rentang tangga', async () => {
     await seedStore({
       id: 'b1', name: 'G', center: P(10, 10), outline: rectRing(P(0, 0), P(20, 20)), zoom: 19,
       floors: [{ level: 0, name: 'L1' }, { level: 1, name: 'L2' }, { level: 2, name: 'L3', outline: rectRing(P(0, 0), P(10, 10)) }],
     })
+    undoManager.clear()
     useDataStore.getState().addStair('b1', 0, 1, { pts: rectRing(P(12, 12), P(15, 15)) })
-    useDataStore.getState().swapFloors('b1', 1, 2)
+    const before = JSON.stringify(useDataStore.getState().data)
+    const undoBefore = undoManager.undoStack.length
+    expect(useDataStore.getState().swapFloors('b1', 1, 2)).toBe(false)
+    expect(JSON.stringify(useDataStore.getState().data)).toBe(before)
+    expect(undoManager.undoStack.length).toBe(undoBefore)
     const segs = [...stairIndex(useDataStore.getState().data!.rooms.features).values()][0]
     const levels = segs.map((f) => f.properties.level)
-    for (let i = 1; i < levels.length; i++) expect(levels[i] - levels[i - 1]).toBe(1)
+    expect(levels).toEqual([0, 1])
   })
 
-  it.fails('inv 4: addFloor(at, shapeFrom) menyisipkan Floor.outline sempit di tengah rentang tangga menyebabkan tangga melompati lantai sisipan', async () => {
+  it('REGRESI: inv 4: addFloor(at, shapeFrom) menolak menyisipkan Floor.outline sempit di tengah rentang tangga', async () => {
     await seedStore({
       id: 'b1', name: 'G', center: P(10, 10), outline: rectRing(P(0, 0), P(20, 20)), zoom: 19,
       floors: [{ level: 0, name: 'L1' }, { level: 1, name: 'L2' }, { level: 2, name: 'L3', outline: rectRing(P(0, 0), P(10, 10)) }],
     })
+    undoManager.clear()
     useDataStore.getState().addStair('b1', 0, 1, { pts: rectRing(P(12, 12), P(15, 15)) })
-    useDataStore.getState().addFloor('b1', 'Sisipan', undefined, 1, 2)
+    const before = JSON.stringify(useDataStore.getState().data)
+    const undoBefore = undoManager.undoStack.length
+    expect(useDataStore.getState().addFloor('b1', 'Sisipan', undefined, 1, 2)).toBeNull()
+    expect(JSON.stringify(useDataStore.getState().data)).toBe(before)
+    expect(undoManager.undoStack.length).toBe(undoBefore)
     const segs = [...stairIndex(useDataStore.getState().data!.rooms.features).values()][0]
     const levels = segs.map((f) => f.properties.level)
-    for (let i = 1; i < levels.length; i++) expect(levels[i] - levels[i - 1]).toBe(1)
+    expect(levels).toEqual([0, 1])
+  })
+
+  it('inv 4: setelah urutan acak operasi lantai, level setiap grup tangga selalu kontigu dan tanpa duplikat', async () => {
+    type Op =
+      | { k: 'swap'; a: number; b: number }
+      | { k: 'add'; copy: boolean; atTop: boolean; at: number; shape: boolean; shapeFrom: number }
+      | { k: 'remove'; l: number }
+      | { k: 'merge'; a: number; b: number }
+
+    const opArb: fc.Arbitrary<Op> = fc.oneof(
+      fc.record({ k: fc.constant('swap' as const), a: fc.nat(5), b: fc.nat(5) }),
+      fc.record({ k: fc.constant('add' as const), copy: fc.boolean(), atTop: fc.boolean(), at: fc.nat(5), shape: fc.boolean(), shapeFrom: fc.nat(5) }),
+      fc.record({ k: fc.constant('remove' as const), l: fc.nat(5) }),
+      fc.record({ k: fc.constant('merge' as const), a: fc.nat(5), b: fc.nat(5) }),
+    )
+
+    await fc.assert(
+      fc.asyncProperty(fc.array(opArb, { minLength: 1, maxLength: 20 }), async (ops) => {
+        await seedStore({
+          id: 'b1', name: 'G', center: P(10, 10), outline: rectRing(P(0, 0), P(20, 20)), zoom: 19,
+          floors: [
+            { level: 0, name: 'L1' },
+            { level: 1, name: 'L2' },
+            { level: 2, name: 'L3', outline: rectRing(P(0, 0), P(10, 10)) },
+            { level: 3, name: 'L4' },
+          ],
+        })
+        const st = useDataStore.getState()
+        st.addStair('b1', 0, 1, { pts: rectRing(P(12, 12), P(15, 15)) }) // hanya muat di lantai penuh
+        st.addStair('b1', 1, 3, { pts: rectRing(P(2, 2), P(5, 5)) }) // muat di semua lantai termasuk L3 sempit
+
+        for (const op of ops) {
+          const cur = useDataStore.getState()
+          const fl = cur.data!.buildings[0].floors
+          const n = fl.length
+          if (op.k === 'swap') {
+            cur.swapFloors('b1', op.a % n, op.b % n)
+          } else if (op.k === 'add' && n < 8) {
+            const copyLevel = op.copy ? op.at % n : undefined
+            const at = op.atTop ? undefined : op.at % (n + 1)
+            const shapeFrom = op.shape ? op.shapeFrom % n : undefined
+            cur.addFloor('b1', `L${n + 1}`, copyLevel, at, shapeFrom)
+          } else if (op.k === 'remove') {
+            cur.removeFloor('b1', op.l % n)
+          } else if (op.k === 'merge') {
+            cur.mergeFloors('b1', [op.a % n, op.b % n])
+          }
+
+          const rooms = useDataStore.getState().data!.rooms.features
+          for (const segs of stairIndex(rooms).values()) {
+            const levels = segs.map((f) => f.properties.level)
+            expect(new Set(levels).size).toBe(levels.length)
+            for (let i = 1; i < levels.length; i++) {
+              expect(levels[i] - levels[i - 1]).toBe(1)
+            }
+          }
+        }
+      }),
+      { numRuns: 50 },
+    )
   })
 })
