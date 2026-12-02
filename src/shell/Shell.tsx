@@ -565,7 +565,7 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
           className={cx(
             'relative min-h-0 min-w-0 flex-1 focus:outline-none',
             bleed
-              ? 'overflow-hidden'
+              ? 'overflow-hidden print:overflow-visible'
               : 'scroll-pt-20 overflow-y-auto px-5 pt-20 pb-6 sm:px-8 sm:pt-22 sm:pb-8 print:overflow-visible print:p-0',
           )}
         >
