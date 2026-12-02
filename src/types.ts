@@ -8,6 +8,7 @@ export interface Floor {
   name: string // label yang dilihat user
   height?: number // tinggi lantai ke lantai (m); kosong = 3,5 m. Dipakai untuk kabel antar lantai dan jumlah anak tangga
   plan?: FloorPlan // denah latar untuk dijiplak (hanya tampil di mode edit)
+  outline?: [number, number][] // bentuk lantai ini (ring terbuka) bila beda dari gedung; kosong = ikut denah gedung. Selalu di dalam denah gedung
 }
 
 // Denah latar (gambar impor): file di server (/api/plans/<file>), posisi di peta
@@ -28,7 +29,7 @@ export interface Building {
   id: string
   name: string
   center: [number, number]
-  outline: [number, number][] // denah gedung (ring terbuka); semua lantai/ruangan harus di dalamnya
+  outline: [number, number][] // denah gedung = selubung semua lantai (ring terbuka); bentuk lantai (Floor.outline) dan ruangan harus di dalamnya
   holes?: [number, number][][] // halaman dalam (gedung donat): ring terbuka, bukan bagian gedung; ruangan/perangkat tidak boleh di sini
   zoom: number
   floors: Floor[]

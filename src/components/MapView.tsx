@@ -7,7 +7,7 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import { useMapStore } from '../store'
 import { useEditor, justDragged, markDragEnd, snapMove, cableSnap, gridPt, snapPoint, devicePt, doorTarget, view, usePointer, onFrame, flushFrame } from '../editorStore'
 import { useDataStore } from '../dataStore'
-import { angleDeg, areaM2, bbox, boxSizeM, center, close, doorSwing, mPerDeg, distM, linkPath, open, orthoPt, rectRing, sizeM, squarePt, type Guide, type Pt } from '../geo'
+import { angleDeg, areaM2, bbox, boxSizeM, center, close, doorSwing, floorShape, mPerDeg, distM, linkPath, open, orthoPt, rectRing, sizeM, squarePt, type Guide, type Pt } from '../geo'
 import type { Building, Devices, Doors, FloorPlan, Link, Rooms } from '../types'
 import EditorLayer from './EditorLayer'
 import ApPlannerLayer from './ApPlannerLayer'
@@ -288,7 +288,7 @@ export default function MapView({
     type: 'FeatureCollection',
     features: buildings.map((b) => {
       const h = healthOf(b.id)
-      return { type: 'Feature' as const, properties: { id: b.id, name: b.name, health: h.health, downCount: h.down, active: overview || b.id === building.id, sel: showOthers || b.id === building.id, focus: !overview && b.id === building.id, color: editing ? resolveStoredColor(b.color) : null, floorColor: editing ? resolveStoredColor(b.floors.find((f) => f.level === levelOf(b.id))?.color) : null }, geometry: { type: 'Polygon' as const, coordinates: [close(b.outline), ...(b.holes ?? []).map(close), ...(holes ? voidRings(b.id, levelOf(b.id)) : [])] } }
+      return { type: 'Feature' as const, properties: { id: b.id, name: b.name, health: h.health, downCount: h.down, active: overview || b.id === building.id, sel: showOthers || b.id === building.id, focus: !overview && b.id === building.id, color: editing ? resolveStoredColor(b.color) : null, floorColor: editing ? resolveStoredColor(b.floors.find((f) => f.level === levelOf(b.id))?.color) : null }, geometry: { type: 'Polygon' as const, coordinates: [close(holes ? floorShape(b, levelOf(b.id)).outline : b.outline), ...(b.holes ?? []).map(close), ...(holes ? voidRings(b.id, levelOf(b.id)) : [])] } }
     }),
   })
   // Void hanya melubangi pelat lantai (tampil saat zoom dekat); cangkang gedung di zoom jauh tetap utuh

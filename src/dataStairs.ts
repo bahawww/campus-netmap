@@ -1,4 +1,4 @@
-import { fitsBuilding, type Pt } from './geo'
+import { fitsBuilding, floorShape, open, type Pt } from './geo'
 import { autoName, newStairId, stairIndex, stairName } from './stairs'
 import { newId, poly } from './dataUtil'
 import type { Data, DataState } from './dataStore'
@@ -18,9 +18,10 @@ export const stairOps = ({ get, edit }: Ctx) => ({
   // Tangga baru dari lantai `level` sampai `to` (semua lantai di antaranya ikut). Hasil = id salinan di lantai `level`.
   addStair: (bid: string, level: number, to: number, it: NewStair) => {
     const d0 = get().data
-    const bd = d0?.buildings.find((b) => b.id === bid) as { outline: Pt[]; holes?: Pt[][] } | undefined
-    if (!d0 || (bd && !fitsBuilding(it.pts, bd))) return null
+    const bd = d0?.buildings.find((b) => b.id === bid) as { outline: Pt[]; holes?: Pt[][]; floors: { level: number; outline?: Pt[] }[] } | undefined
+    if (!d0) return null
     const levels = span(d0, bid, level, to)
+    if (bd && !levels.every((l) => fitsBuilding(it.pts, floorShape(bd, l)))) return null // jejak tangga harus muat di bentuk setiap lantai yang dilalui
     if (!levels.includes(level)) return null
     const sid = newStairId(), name = stairName(fnameOf(d0, bid), levels)
     const out: Room[] = levels.map((l, i) => ({
@@ -43,6 +44,9 @@ export const stairOps = ({ get, edit }: Ctx) => ({
     const base = keep[0] ?? segs[0]
     if (!levels.length) return
     const name = autoName(base.properties.name) ? stairName(fnameOf(d0, bid), levels) : base.properties.name
+    const bd = d0.buildings.find((b) => b.id === bid) as { outline: Pt[]; holes?: Pt[][]; floors: { level: number; outline?: Pt[] }[] } | undefined
+    const ring = open(base.geometry.coordinates[0])
+    if (bd && !levels.every((l) => fitsBuilding(ring, floorShape(bd, l)))) return // salinan baru harus muat di bentuk lantainya
     const add: Room[] = levels.filter((l) => !keep.some((f) => f.properties.level === l)).map((l, i) => ({ ...base, properties: { ...base.properties, id: newId() + i, level: l } }))
     const gone = new Set(segs.filter((f) => !keep.includes(f)).map((f) => f.properties.id))
     edit((d) => ({
