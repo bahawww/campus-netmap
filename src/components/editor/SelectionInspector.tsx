@@ -28,6 +28,7 @@ import {
   type Icon,
 } from '../../icons'
 import { DeviceInspector, DoorInspector, LinkInspector, NumField } from '../inspectors'
+import { AutoNumber } from './AutoNumber'
 import { type EditorCtx } from './ctx'
 import { RotateFlip, ColorPick } from './shared'
 import { DEF, KINDS } from './consts'
@@ -113,6 +114,7 @@ export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
             <Button variant="secondary" size="md" title="Ctrl+C" onClick={ed.copy}>Salin</Button>
             <Button variant="secondary" size="md" title="Ctrl+D" disabled={!sel.length && !nDev} onClick={ed.duplicate}>Duplikat</Button>
           </div>
+          <AutoNumber ctx={ctx} />
           <Button variant="danger" size="md" className="mt-2" title="Delete" onClick={ed.deleteSelected}>Hapus semua terpilih</Button>
         </div>
         )
