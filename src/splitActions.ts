@@ -1,6 +1,7 @@
 import type { EditorAction } from './editorActions'
 import { useEditor } from './editorStore'
 import { useDataStore } from './dataStore'
+import { canCut } from './split'
 
 const editable = () => {
   const { selectedIds } = useEditor.getState()
@@ -16,7 +17,7 @@ export const splitActions: EditorAction[] = [
     shortcut: 'S',
     keywords: 'bagi belah pisau split cut',
     menu: true,
-    enabled: () => { const s = editable(); return s.length >= 1 && s.every((f) => f.properties.kind !== 'stair' && f.properties.kind !== 'void' && !f.properties.locked) },
+    enabled: () => { const s = editable(); return s.length >= 1 && s.every((f) => canCut(f.properties)) },
     run: () => { const ids = editable().map((f) => f.properties.id); useEditor.getState().setTool('split'); useEditor.getState().select(ids) },
   },
 ]

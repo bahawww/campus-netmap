@@ -6,7 +6,7 @@ import { splitActions } from './splitActions'
 import { cableRouteActions } from './cableRouteActions'
 import { layerActions } from './editorLayerActions'
 import { autoNumberActions } from './autoNumberActions'
-import { apPlannerActions } from './apPlanner'
+import { apPlannerActions } from './apPlannerActions'
 
 export type ActionGroup = 'Pilih' | 'Ubah' | 'Susun' | 'Ruangan' | 'Jaringan' | 'Tampilan'
 

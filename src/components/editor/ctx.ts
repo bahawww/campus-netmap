@@ -9,7 +9,7 @@ import { findIssues, type Issue } from '../../checks'
 import { center, open, sizeM, type Pt } from '../../geo'
 import { useEditorShortcuts } from '../editorShortcuts'
 import { floorLabel as floorLabelOf } from '../../dataUtil'
-import { useApPlanner } from '../../apPlanner'
+import { useApPlannerOpen } from '../../apPlannerActions'
 import { KINDS } from './consts'
 import { useAutoNumberOpen } from '../../autoNumberActions'
 
@@ -54,12 +54,8 @@ export function useEditorCtx() {
   useEffect(() => { if (!data) return; const t = setTimeout(() => setIssues(findIssues(data)), 400); return () => clearTimeout(t) }, [data])
 
   // Buka tab Alat ketika aksi Rencana AP otomatis dipanggil
-  useEffect(() => useApPlanner.subscribe((s, prev) => {
-    if (s.focusTick === prev.focusTick) return
-    setShowData(false)
-    setTab('alat')
-    useEditor.getState().select([])
-  }), [])
+  const wantAp = useApPlannerOpen((s) => s.want)
+  useEffect(() => { if (wantAp) { setShowData(false); setTab('alat'); useEditor.getState().select([]) } }, [wantAp])
 
   useEditorShortcuts()
 
