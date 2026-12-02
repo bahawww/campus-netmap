@@ -11,6 +11,7 @@ const SHORTCUTS: [string, string][] = [
 ]
 
 const FEATURES: [string, string][] = [
+  ['Penomoran otomatis', 'Pilih minimal dua ruangan atau perangkat, lalu buka Penomoran otomatis di panel: pola {n} {nn} {l} {gedung}, pratinjau lama → baru, peringatan bentrok, satu kali undo.'],
   ['Gedung > lantai > ruangan', 'Tiga level dengan warna berbeda. Ruangan, perangkat, dan pintu tidak bisa keluar dari denah gedung; gedung tidak boleh saling menimpa.'],
   ['Overview', 'Awal: semua gedung tersorot. Zoom dekat = langsung terlihat isi lantai dasar semua gedung. Klik gedung (di peta atau daftar) untuk masuk; zoom out manual = kembali ke overview.'],
   ['Mode fokus', 'Peta dasar diganti kanvas netral berisi grid per meter dan penggaris (titik nol di pojok kiri-bawah gedung). Di luar denah gedung diredam. Garis bidik mengikuti kursor.'],

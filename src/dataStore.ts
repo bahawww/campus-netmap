@@ -52,6 +52,7 @@ export interface DataState {
   setPts: (entries: [string, Pt[]][], carry?: (p: Pt, roomId: string) => Pt) => void
   addDevices: (bid: string, level: number, items: NewDevice[]) => string[]
   updateDevice: (id: string, patch: Partial<DeviceProps>) => void
+  renameMany: (entries: { id: string; field: 'name' | 'code'; value: string }[]) => void // satu edit = satu undo; ruangan terkunci dilewati
   moveDevices: (entries: [string, Pt][]) => boolean
   removeItems: (ids: string[]) => void
   addLink: (a: string, b: string, kind: LinkKind) => string | null
@@ -489,6 +490,23 @@ export const useDataStore = create<DataState>()((set, get) => {
 
     updateDevice: (id, patch) =>
       edit((d) => ({ ...d, devices: { ...d.devices, features: d.devices.features.map((f) => (f.properties.id === id ? { ...f, properties: { ...f.properties, ...patch } } : f)) } })),
+
+    renameMany: (entries) => {
+      const patch = new Map<string, Partial<RoomProps>>()
+      for (const e of entries) patch.set(e.id, { ...patch.get(e.id), [e.field]: e.value })
+      const changed = (f: { properties: Partial<RoomProps> }, p: Partial<RoomProps>) => Object.keys(p).some((k) => f.properties[k as keyof RoomProps] !== p[k as keyof RoomProps])
+      edit((d) => ({
+        ...d,
+        rooms: { ...d.rooms, features: d.rooms.features.map((f) => {
+          const p = patch.get(f.properties.id)
+          return p && !f.properties.locked && changed(f, p) ? { ...f, properties: { ...f.properties, ...p } } : f
+        }) },
+        devices: { ...d.devices, features: d.devices.features.map((f) => {
+          const p = patch.get(f.properties.id)
+          return p?.name !== undefined && p.name !== f.properties.name ? { ...f, properties: { ...f.properties, name: p.name } } : f
+        }) },
+      }))
+    },
 
     // Pindah perangkat; nama ruang ikut diperbarui sesuai ruangan yang ditempati
     // Semua atau tidak sama sekali: kalau satu perangkat keluar gedung, seluruh gerakan ditolak (grup tidak boleh berubah bentuk)
