@@ -1,0 +1,120 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { decodeTwinView, type TwinViewState } from '../src/twinView'
+
+vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1', origin: 'http://127.0.0.1:1', pathname: '/digital-twin', search: '', hash: '' })
+vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(null, { status: 401 }))))
+
+const { useMe } = await import('../src/collab')
+const { useDataStore } = await import('../src/dataStore')
+const { Twin3dControls } = await import('../src/components/twin3dControls')
+
+const sampleState: TwinViewState = {
+  bid: 'gedung-a',
+  level: 1,
+  is3d: true,
+  mode: 'tembus',
+  explode: 2,
+  showCoverage: true,
+  showLinks: false,
+  traceSel: { kind: 'dev', id: 'sw-1' },
+  center: [110.43417, -7.05281],
+  zoom: 19.2,
+  pitch: 60,
+  bearing: 45,
+}
+
+describe('Twin3dControls + TwinViewBar', () => {
+  beforeEach(() => {
+    useMe.setState({ name: 'Admin', username: 'admin', role: 'editor' })
+    useDataStore.setState({
+      data: {
+        buildings: [],
+        rooms: { type: 'FeatureCollection', features: [] },
+        devices: { type: 'FeatureCollection', features: [] },
+        links: [],
+        doors: { type: 'FeatureCollection', features: [] },
+        views: [{ id: 'tv-1', name: 'Preset NOC', ...sampleState }],
+      },
+      error: null,
+    })
+  })
+
+  afterEach(() => {
+    cleanup()
+    vi.restoreAllMocks()
+  })
+
+  it('tombol "Salin tautan tampilan" menyalin URL lengkap yang dapat didekode kembali', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+
+    render(
+      <Twin3dControls
+        mode="tembus"
+        onMode={() => undefined}
+        explode={2}
+        onExplode={() => undefined}
+        bookmarks={[]}
+        onSave={() => undefined}
+        onGo={() => undefined}
+        onRemove={() => undefined}
+        onCapture={() => sampleState}
+        orbiting={false}
+        onOrbit={() => undefined}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Salin tautan tampilan' }))
+    expect(writeText).toHaveBeenCalledTimes(1)
+    const copiedUrl = writeText.mock.calls[0][0] as string
+    expect(decodeTwinView(copiedUrl)).toEqual(sampleState)
+    expect(await screen.findByRole('button', { name: 'Tautan tersalin' })).toBeTruthy()
+  })
+
+  it('editor bisa membuka form preset tim & menghapus; viewer hanya bisa menerapkan preset tim', () => {
+    const onGo = vi.fn()
+    const { rerender } = render(
+      <Twin3dControls
+        mode="terurai"
+        onMode={() => undefined}
+        explode={1}
+        onExplode={() => undefined}
+        bookmarks={[]}
+        onSave={() => undefined}
+        onGo={onGo}
+        onRemove={() => undefined}
+        onCapture={() => sampleState}
+        orbiting={false}
+        onOrbit={() => undefined}
+      />,
+    )
+
+    expect(screen.getByRole('button', { name: '+ Preset tim' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Hapus preset Preset NOC' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Preset NOC' }))
+    expect(onGo).toHaveBeenCalledWith(expect.objectContaining({ id: 'tv-1', mode: 'tembus', explode: 2 }))
+
+    useMe.setState({ name: 'Viewer', username: 'viewer', role: 'viewer' })
+    rerender(
+      <Twin3dControls
+        mode="terurai"
+        onMode={() => undefined}
+        explode={1}
+        onExplode={() => undefined}
+        bookmarks={[]}
+        onSave={() => undefined}
+        onGo={onGo}
+        onRemove={() => undefined}
+        onCapture={() => sampleState}
+        orbiting={false}
+        onOrbit={() => undefined}
+      />,
+    )
+
+    expect(screen.queryByRole('button', { name: '+ Preset tim' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Hapus preset Preset NOC' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Preset NOC' })).toBeTruthy()
+  })
+})

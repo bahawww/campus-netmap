@@ -12,6 +12,7 @@ import { cableGrid, routeOnGrid, type CableGrid } from './cableRoute'
 import { authed } from './live'
 import { LOCAL, SEED, logArr, maps, me, undoManager, whenSynced, ydoc } from './collab'
 import { uid } from './uid'
+import { VIEW_NAME_MAX, normalizeTwinView, type TwinView, type TwinViewState } from './twinView'
 
 export interface Data {
   buildings: Building[]
@@ -19,6 +20,7 @@ export interface Data {
   devices: Devices
   links: Link[]
   doors: Doors
+  views?: TwinView[]
 }
 type Room = Rooms['features'][number]
 type Device = Devices['features'][number]
@@ -74,6 +76,8 @@ export interface DataState {
   moveDoor: (id: string, pt: Pt) => void // geser sepanjang sisi ruangan induk
   setDoorWidth: (id: string, widthM: number) => void
   updateDoor: (id: string, patch: Partial<Doors['features'][number]['properties']>) => void
+  saveView: (name: string, state: TwinViewState) => string
+  removeView: (id: string) => void
   importAll: (d: Data) => void
 }
 
@@ -95,6 +99,7 @@ const build = (changed?: { has: (t: never) => boolean }): Data => {
     devices: ch(maps.devices) ? { type: 'FeatureCollection', features: [...maps.devices.values()] as Devices['features'] } : built!.devices,
     links: ch(maps.links) ? [...maps.links.values()] as Link[] : built!.links,
     doors: ch(maps.doors) ? { type: 'FeatureCollection', features: [...maps.doors.values()] as Doors['features'] } : built!.doors,
+    views: ch(maps.views) ? [...maps.views.values()] as TwinView[] : built!.views,
   }
   return built
 }
@@ -179,6 +184,7 @@ export const useDataStore = create<DataState>()((set, get) => {
       pushDiff(maps.devices, d.devices.features, n.devices.features, (x) => x.properties.id, 'perangkat', (x) => x.properties.name)
       pushDiff(maps.links, d.links, n.links, (x) => x.id, 'kabel', (x) => x.label || x.id)
       pushDiff(maps.doors, d.doors.features, n.doors.features, (x) => x.properties.id, 'pintu', (x) => x.properties.id)
+      pushDiff(maps.views, d.views ?? [], n.views ?? [], (x) => x.id, 'tampilan', (x) => x.name)
       logChanges()
     }, LOCAL)
   }
@@ -219,7 +225,7 @@ export const useDataStore = create<DataState>()((set, get) => {
       ydoc.on('afterTransaction', (tr) => {
         if (!tr.changed.size) return
         if (tr.origin !== SEED && tr.changed.has(maps.rooms as unknown as Parameters<typeof tr.changed.has>[0])) queueMicrotask(migrateDoc)
-        if (![maps.buildings, maps.rooms, maps.devices, maps.links, maps.doors].some((m) => tr.changed.has(m as never))) return // mis. hanya log
+        if (![maps.buildings, maps.rooms, maps.devices, maps.links, maps.doors, maps.views].some((m) => tr.changed.has(m as never))) return // mis. hanya log
         const prev = built
         const data = build(tr.changed)
         if (data.buildings !== prev?.buildings) setFloorHeights(data.buildings)
@@ -304,6 +310,7 @@ export const useDataStore = create<DataState>()((set, get) => {
         rooms: { ...d.rooms, features: d.rooms.features.filter((f) => f.properties.building !== id) },
         devices: { ...d.devices, features: d.devices.features.filter((f) => f.properties.building !== id) },
         doors: { ...d.doors, features: d.doors.features.filter((f) => f.properties.building !== id) },
+        views: (d.views ?? []).filter((v) => v.bid !== id),
       })),
 
     // copyLevel: salin ruangan dari lantai itu ke lantai baru (perangkat tidak ikut). Salinan yang tidak muat di bentuk lantai baru dibuang.
@@ -374,6 +381,7 @@ export const useDataStore = create<DataState>()((set, get) => {
           rooms: { ...d.rooms, features: d.rooms.features.filter(keep).map(down) },
           devices: { ...d.devices, features: d.devices.features.filter(keep).map(down) },
           doors: { ...d.doors, features: d.doors.features.filter(keep).map(down) },
+          views: d.views,
         }), bid)
       })
     },
@@ -473,6 +481,7 @@ export const useDataStore = create<DataState>()((set, get) => {
         rooms: { ...d.rooms, features: d.rooms.features.map(mv) },
         devices: { ...d.devices, features: d.devices.features.map(mv) },
         doors: { ...d.doors, features: d.doors.features.map(mv) },
+        views: (d.views ?? []).map((v) => (gone.has(v.bid) ? { ...v, bid: tid } : v)),
       }, tid))
       return true
     },
@@ -688,6 +697,21 @@ export const useDataStore = create<DataState>()((set, get) => {
         }) },
       })),
 
-    importAll: (d) => edit(() => normalize(d.buildings, d.rooms, d.devices, d.links ?? [], d.doors ?? { type: 'FeatureCollection', features: [] })), // lengkapi id/denah data lama
+    saveView: (name, state) => {
+      const id = uid('v')
+      const clean = name.trim().slice(0, VIEW_NAME_MAX) || `Preset ${(get().data?.views?.length ?? 0) + 1}`
+      const norm = normalizeTwinView(state)
+      edit((d) => ({ ...d, views: [...(d.views ?? []), { id, name: clean, ...norm }] }))
+      return id
+    },
+
+    removeView: (id) => edit((d) => ({ ...d, views: (d.views ?? []).filter((v) => v.id !== id) })),
+
+    importAll: (d) => edit(() => {
+      const base = normalize(d.buildings, d.rooms, d.devices, d.links ?? [], d.doors ?? { type: 'FeatureCollection', features: [] })
+      const bids = new Set(base.buildings.map((b) => b.id))
+      const views = (d.views ?? []).filter((v) => !v.bid || bids.has(v.bid))
+      return { ...base, views }
+    }), // lengkapi id/denah data lama
   }
 })

@@ -27,7 +27,7 @@ import { muteStyleLayer } from '../basemap'
 import { useTheme } from '../theme'
 import { EXPLODE_DEFAULT, deviceCube, elevation, linkMeta, riseBetween } from '../links'
 import { buildStoreys3d } from './storeys3d'
-import { BASE_EXPR, TOP_EXPR, floorTier } from './twin3d'
+import { BASE_EXPR, EXPLODE_STATE, TOP_EXPR, clampExplode, floorTier, type CamBookmark, type TwinViewState } from './twin3d'
 import { useTwin3d } from './twin3dState'
 import { Twin3dControls } from './twin3dControls'
 import type { FloorState, Twin3dLayer } from './twin3dScene'
@@ -125,11 +125,12 @@ function foldAttribution(root: HTMLElement) {
 }
 
 export default function MapView({
-  buildings, rooms, devices, links, doors, detailCta = 'none', onOpenDetail, initialCamera, onDeviceDetail, preview, padLeft = 0, padRight = 0,
+  buildings, rooms, devices, links, doors, detailCta = 'none', onOpenDetail, initialCamera, initialTwin, onDeviceDetail, preview, padLeft = 0, padRight = 0,
 }: {
   buildings: Building[]; rooms: Rooms; devices: Devices; links: Link[]; doors: Doors
   detailCta?: 'always' | 'desktop' | 'mobile' | 'none'; onOpenDetail?: () => void
-  initialCamera?: { center: [number, number]; zoom?: number } // kamera awal dari URL (/digital-twin?lat=&lng=&z=)
+  initialCamera?: { center: [number, number]; zoom?: number; pitch?: number; bearing?: number } // kamera awal dari URL (/digital-twin?lat=&lng=&z=&p=&br=)
+  initialTwin?: Partial<TwinViewState> // state tampilan 3D awal dari URL
   onDeviceDetail?: (id: string) => void // tautan "Buka detail perangkat" di popup
   padLeft?: number // lebar panel melayang di kiri (px): pusat kamera digeser ke area peta yang terlihat
   padRight?: number // lebar kartu inspektur di kanan (px), 0 bila tersembunyi
@@ -164,8 +165,8 @@ export default function MapView({
   const [hover, setHover] = useState<string | null>(null)
   const [hover3d, setHover3d] = useState(false) // kursor tangan di atas perangkat/kabel 3D
   const [cablePopup, setCablePopup] = useState<{ id: string; lng: number; lat: number; label: string; down: boolean } | null>(null)
-  const [bearing, setBearing] = useState(0)
-  const [is3d, set3d] = useState(false)
+  const [bearing, setBearing] = useState(initialCamera?.bearing ?? 0)
+  const [is3d, set3d] = useState(Boolean(initialTwin?.is3d))
   const show3d = is3d && !editing
   const initZoom = initialCamera ? (initialCamera.zoom ?? building.zoom) : (overview ? HOME.zoom : building.zoom)
   const [nearZoom, setNearZoom] = useState(initZoom >= FLOOR_ZOOM)
@@ -330,10 +331,30 @@ export default function MapView({
   const cables3dRef = useRef<{ layer: import('./cables3d').Cables3dLayer; build: typeof import('./cables3d').buildCables3d } | null>(null)
   const labels3dRef = useRef<{ layer: import('./labels3d').Labels3dLayer; build: typeof import('./labels3d').buildLabels3d } | null>(null)
   const twin3dRef = useRef<{ layer: Twin3dLayer } | null>(null)
-  const explodeRef = useRef(EXPLODE_DEFAULT)
-  const twin = useTwin3d({ mapRef, show3d, devices, links, traceColor: pal.b3d.trace, cables: cables3dRef, labels: labels3dRef, scene: twin3dRef, explodeRef, onEscape: () => setCablePopup(null) })
-  // 3D: perangkat terpilih (dari peta, daftar, atau pencarian) langsung menampilkan jalur ke inti
-  useEffect(() => { if (show3d) twin.setTraceSel(selectedId ? { kind: 'dev', id: selectedId } : null) }, [show3d, selectedId]) // eslint-disable-line react-hooks/exhaustive-deps
+  const explodeRef = useRef(clampExplode(initialTwin?.explode ?? EXPLODE_DEFAULT))
+  const was3d = useRef(Boolean(initialTwin?.is3d))
+  const applyTwinView = (v: CamBookmark) => {
+    const ms = useMapStore.getState()
+    if (v.bid !== undefined && (v.bid === '' || buildings.some((b) => b.id === v.bid)) && v.bid !== ms.buildingId) {
+      skipFly.current = true
+      ms.setBuilding(v.bid)
+    }
+    if (v.level !== undefined) {
+      const tb = buildings.find((b) => b.id === (v.bid ?? ms.buildingId))
+      if (tb?.floors.some((f) => f.level === v.level)) useMapStore.getState().setLevel(v.level)
+    }
+    if (v.showCoverage !== undefined && ms.showCoverage !== v.showCoverage) ms.setCoverage(v.showCoverage)
+    if (v.showLinks !== undefined && ms.showLinks !== v.showLinks) ms.toggleView('showLinks')
+    if (v.is3d !== undefined) { was3d.current = v.is3d; set3d(v.is3d) }
+  }
+  const twin = useTwin3d({ mapRef, show3d, devices, links, traceColor: pal.b3d.trace, cables: cables3dRef, labels: labels3dRef, scene: twin3dRef, explodeRef, initialTwin, onApplyView: applyTwinView, onEscape: () => setCablePopup(null) })
+  // 3D: perangkat terpilih (dari peta, daftar, atau pencarian) langsung menampilkan jalur ke inti; perubahan mount tidak menghapus jejak dari URL
+  const prevSelId = useRef(selectedId)
+  useEffect(() => {
+    if (prevSelId.current === selectedId) return
+    prevSelId.current = selectedId
+    if (show3d) twin.setTraceSel(selectedId ? { kind: 'dev', id: selectedId } : null)
+  }, [show3d, selectedId]) // eslint-disable-line react-hooks/exhaustive-deps
   const hiddenFloor = (b: string, lv: number) => show3d && !overview && b === building.id && floorTier(twin.mode, true, lv, level) === 3
   // Mode 3D: storeys3d = geometri saja (di-memo terpisah dari status/lantai aktif). Gedung terpilih (zoom ≥ LOD_ZOOM) digambar layer three.js twin3dScene;
   // gedung lain + seluruh ringkasan + gedung terpilih di zoom jauh = balok massing fill-extrusion (kind mass/cap)
@@ -369,7 +390,6 @@ export default function MapView({
     const led = dim ? pal.b3d.dim : maint.includes(id) ? pal.sig.maint : status === 'down' ? pal.sig.down : status === 'none' ? pal.sig.unknown : pal.sig.normal
     return { id, type, level: lv, pt, z0: cube.z0, ceil: cube.offTop, body: dim ? pal.b3d.dim : id === selectedId ? pal.sig.select : pal.b3d.body, led }
   }), [dev3dItems, selectedId, twin.traceDevices, maint, pal])
-  const was3d = useRef(false)
   useEffect(() => {
     const m = mapRef.current
     if (m && was3d.current !== show3d) {
@@ -882,14 +902,14 @@ export default function MapView({
       </svg>
     </button>
     {!editing && <button className={cx(mapBtn, 'absolute right-3 top-26 z-2 size-10 text-caption font-title')} title={is3d ? 'Tampilan 2D' : 'Tampilan gedung 3D'} aria-label="Tampilan gedung 3D" aria-pressed={is3d} onClick={() => { set3d((v) => !v); setCablePopup(null); setHover3d(false); twin.setTraceSel(null) }}>{is3d ? '2D' : '3D'}</button>}
-    {show3d && <Twin3dControls className="top-26 right-16" mode={twin.mode} onMode={twin.setMode} explode={twin.explode} onExplode={(k) => twin.setExplode(k, false)} bookmarks={twin.bookmarks} onSave={twin.saveBookmark} onGo={twin.gotoBookmark} onRemove={twin.removeBookmark} orbiting={twin.orbiting} onOrbit={twin.toggleOrbit} />}
+    {show3d && <Twin3dControls className="top-26 right-16" mode={twin.mode} onMode={twin.setMode} explode={twin.explode} onExplode={(k) => twin.setExplode(k, false)} bookmarks={twin.bookmarks} onSave={twin.saveBookmark} onGo={twin.gotoBookmark} onRemove={twin.removeBookmark} onCapture={twin.captureView} orbiting={twin.orbiting} onOrbit={twin.toggleOrbit} />}
     </>}
     {focusOn && <Ruler mapRef={mapRef} outline={building.outline as Pt[]} />}
     <Map
       ref={mapRef}
       id="netmap"
       attributionControl={{ compact: true }}
-      initialViewState={{ padding: { left: padLeft, top: 0, right: padRight, bottom: 0 }, ...(initialCamera ? { longitude: initialCamera.center[0], latitude: initialCamera.center[1], zoom: initialCamera.zoom ?? building.zoom } : overview ? { longitude: HOME.center[0], latitude: HOME.center[1], zoom: HOME.zoom } : { longitude: building.center[0], latitude: building.center[1], zoom: building.zoom }) }}
+      initialViewState={{ padding: { left: padLeft, top: 0, right: padRight, bottom: 0 }, pitch: initialCamera?.pitch ?? (initialTwin?.is3d ? PITCH_3D : 0), bearing: initialCamera?.bearing ?? 0, ...(initialCamera ? { longitude: initialCamera.center[0], latitude: initialCamera.center[1], zoom: initialCamera.zoom ?? building.zoom } : overview ? { longitude: HOME.center[0], latitude: HOME.center[1], zoom: HOME.zoom } : { longitude: building.center[0], latitude: building.center[1], zoom: building.zoom }) }}
       mapStyle={baseStyle}
       minZoom={MIN_ZOOM}
       maxBounds={MAX_BOUNDS}
@@ -900,7 +920,7 @@ export default function MapView({
       cooperativeGestures={preview}
       locale={preview ? GESTURE_ID : undefined}
       dragRotate={!focusOn}
-      onLoad={(e) => { ensureMapImages(e.target, pal); setNearZoom(e.target.getZoom() >= FLOOR_ZOOM); foldAttribution(e.target.getContainer()) }}
+      onLoad={(e) => { ensureMapImages(e.target, pal); setNearZoom(e.target.getZoom() >= FLOOR_ZOOM); foldAttribution(e.target.getContainer()); if (show3d) { try { e.target.setGlobalStateProperty(EXPLODE_STATE, explodeRef.current) } catch { /* abaikan */ } setCtxEpoch((n) => n + 1) } }}
       onStyleData={(e) => { if (!e.target.hasImage('dev-router')) ensureMapImages(e.target, pal) }}
       onClick={onClick}
       onMouseDown={onMouseDown}

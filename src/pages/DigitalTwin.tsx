@@ -22,6 +22,7 @@ import { Segmented } from '../formwork/ui'
 import type { Data } from '../dataStore'
 import Shell from '../shell/Shell'
 import { devicePath, navigate, useQueryState, useRoute } from '../router'
+import { decodeTwinView, type TwinViewState } from '../twinView'
 
 // Chunk topologi (React Flow) dimuat lebih awal: saat idle setelah data siap, dan saat kursor/jari menyentuh tab, jadi klik tidak menunggu unduhan
 const loadTopology = () => import('../components/Topology')
@@ -359,13 +360,9 @@ function TitlePill({ name, floor, editing, hostRef }: { name: string; floor?: st
   )
 }
 
-// Kamera dari query (?lat=&lng=&z=), divalidasi; tidak lengkap = kamera bawaan gedung
-function cameraFrom(search: string) {
-  const q = new URLSearchParams(search)
-  const lat = Number(q.get('lat')), lng = Number(q.get('lng')), z = Number(q.get('z'))
-  return q.get('lat') && q.get('lng') && Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180
-    ? { center: [lng, lat] as [number, number], zoom: Number.isFinite(z) && q.get('z') ? Math.min(22, Math.max(1, z)) : undefined }
-    : undefined
+// Kamera & state 3D dari query (?lat=&lng=&z=&p=&br=&3d=&m=&ex=&cov=&lnk=&tr=), divalidasi ketat; kompatibel URL lama
+function cameraFrom(v: Partial<TwinViewState>) {
+  return v.center ? { center: v.center, zoom: v.zoom, pitch: v.pitch, bearing: v.bearing } : undefined
 }
 
 export default function DigitalTwin() {
@@ -481,21 +478,28 @@ function TwinBody() {
   // navSeq naik pada navigate()/popstate (bukan pada useQueryState), sehingga memilih ulang target sama lewat Command Palette tetap berlaku, sementara ganti ?view= tidak ikut mereset.
   const search = useRoute((s) => s.search)
   const navSeq = useRoute((s) => s.navSeq)
-  const [camera] = useState(() => cameraFrom(search))
+  const [initialTwin] = useState(() => decodeTwinView(search))
+  const [camera] = useState(() => cameraFrom(initialTwin))
   const lastTargetRef = useRef<string | null>(null)
   useEffect(() => {
     if (!ready) return
     const q = new URLSearchParams(search)
-    const node = q.get('node'), b = q.get('b'), floor = q.get('floor')
-    const targetKey = `${navSeq}|${node ?? ''}|${b ?? ''}|${floor ?? ''}`
+    const node = q.get('node')
+    const tv = decodeTwinView(search)
+    const targetKey = `${navSeq}|${node ?? ''}|${tv.bid ?? ''}|${tv.level ?? ''}|${tv.showCoverage ?? ''}|${tv.showLinks ?? ''}`
     if (lastTargetRef.current === targetKey) return
     lastTargetRef.current = targetKey
     const ms = useMapStore.getState()
+    if (tv.showCoverage !== undefined && ms.showCoverage !== tv.showCoverage) ms.setCoverage(tv.showCoverage)
+    if (tv.showLinks !== undefined && ms.showLinks !== tv.showLinks) ms.toggleView('showLinks')
     const p = node ? useDataStore.getState().data?.devices.features.find((f) => f.properties.id === node)?.properties : undefined
     if (p) ms.select(p.id, p.level, p.building)
     else {
-      if (b && b !== ms.buildingId && useDataStore.getState().data?.buildings.some((x) => x.id === b)) ms.setBuilding(b)
-      if (floor !== null && floor !== '' && Number.isFinite(Number(floor)) && useMapStore.getState().buildingId) useMapStore.getState().setLevel(Number(floor))
+      if (tv.bid && tv.bid !== ms.buildingId && useDataStore.getState().data?.buildings.some((x) => x.id === tv.bid)) ms.setBuilding(tv.bid)
+      if (tv.level !== undefined && useMapStore.getState().buildingId) {
+        const bld = useDataStore.getState().data?.buildings.find((x) => x.id === useMapStore.getState().buildingId)
+        if (bld?.floors.some((f) => f.level === tv.level)) useMapStore.getState().setLevel(tv.level)
+      }
     }
   }, [ready, search, navSeq])
 
@@ -655,7 +659,7 @@ function TwinBody() {
   const mainEl = (
     <div key="main" className="relative min-h-0 min-w-0 flex-1 overflow-hidden" style={{ viewTransitionName: 'netmap-map' }}>
       {!editing && <ConnectionStatus />}
-      <MapView {...data} padLeft={padLeft} padRight={padRight} detailCta={detailCta} onOpenDetail={openDetailFromMap} initialCamera={camera} onDeviceDetail={(id) => navigate(devicePath(id))} />
+      <MapView {...data} padLeft={padLeft} padRight={padRight} detailCta={detailCta} onOpenDetail={openDetailFromMap} initialCamera={camera} initialTwin={initialTwin} onDeviceDetail={(id) => navigate(devicePath(id))} />
       {view === 'topologi' && !editing && (
         <div className="absolute inset-y-0 right-0 z-5" style={{ left: padLeft }}>
           <Suspense fallback={<div className="absolute inset-0 bg-(--color-bg) p-6 pt-16"><PanelSkeleton label="Memuat diagram topologi…" /></div>}>
