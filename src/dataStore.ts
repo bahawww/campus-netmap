@@ -6,6 +6,7 @@ import { useMapStore } from './store'
 import { setFloorHeights } from './links'
 import { deviceId, freeIp, newId, poly } from './dataUtil'
 import { stairOps, type NewStair } from './dataStairs'
+import { routeCable } from './cableRoute'
 import { authed } from './live'
 import { LOCAL, SEED, logArr, maps, me, undoManager, whenSynced, ydoc } from './collab'
 
@@ -58,6 +59,7 @@ export interface DataState {
   updateLink: (id: string, patch: Partial<Link>) => void
   straightenLink: (id: string) => void // titik belok yang nyaris lurus (<1,5 m) diluruskan ke sumbu
   routeLinks: (ids: string[], route: 'straight' | 'orth') => void
+  autoRouteLinks: (ids: string[]) => { routed: number; skipped: number }
   updateBuilding: (id: string, patch: Partial<Building>) => void
   updateFloor: (bid: string, level: number, patch: Partial<Floor>) => void
   addDoor: (bid: string, level: number, roomId: string, pt: Pt, widthM: number) => string | null
@@ -546,6 +548,47 @@ export const useDataStore = create<DataState>()((set, get) => {
 
     // Atur ulang jalur kabel: buang titik belok manual, pakai lurus atau siku otomatis
     routeLinks: (ids, route) => edit((d) => ({ ...d, links: d.links.map((l) => (ids.includes(l.id) ? { ...l, route, via: undefined } : l)) })),
+
+    // Rutekan kabel otomatis lewat koridor dalam satu transaksi (satu langkah undo); kabel antar lantai/gedung dilewati
+    autoRouteLinks: (ids) => {
+      let routed = 0
+      let skipped = 0
+      const target = new Set(ids)
+      edit((d) => {
+        const devMap = new Map(d.devices.features.map((f) => [f.properties.id, f]))
+        const bldMap = new Map(d.buildings.map((b) => [b.id, b]))
+        const floorCache = new Map<string, { outline: Pt[]; holes?: Pt[][]; rooms: { ring: Pt[]; kind: 'room' | 'corridor' | 'stair' | 'void' }[] }>()
+        const getFloor = (bid: string, level: number) => {
+          const key = `${bid}:${level}`
+          const hit = floorCache.get(key)
+          if (hit) return hit
+          const b = bldMap.get(bid)
+          if (!b) return null
+          const rooms = d.rooms.features
+            .filter((r) => r.properties.building === bid && r.properties.level === level)
+            .map((r) => ({ ring: open(r.geometry.coordinates[0]), kind: r.properties.kind }))
+          const fl = { outline: b.outline, holes: b.holes, rooms }
+          floorCache.set(key, fl)
+          return fl
+        }
+        const links = d.links.map((l) => {
+          if (!target.has(l.id)) return l
+          const da = devMap.get(l.a), db = devMap.get(l.b)
+          if (!da || !db || da.properties.building !== db.properties.building || da.properties.level !== db.properties.level) {
+            skipped++
+            return l
+          }
+          const floor = getFloor(da.properties.building, da.properties.level)
+          if (!floor) { skipped++; return l }
+          const via = routeCable(da.geometry.coordinates as Pt, db.geometry.coordinates as Pt, floor)
+          if (!via) { skipped++; return l }
+          routed++
+          return { ...l, via: via.length ? via : undefined, route: 'straight' as const }
+        })
+        return routed > 0 ? { ...d, links } : d
+      })
+      return { routed, skipped }
+    },
 
     updateBuilding: (id, patch) => edit((d) => ({ ...d, buildings: bld(d, id, (b) => ({ ...b, ...patch })) })),
 
