@@ -15,7 +15,7 @@ export function StatStrip({ items, label }: { items: readonly Stat[]; label: str
               <div className="truncate text-caption text-(--color-muted)">{s.label}</div>
               <div className="text-value font-figure text-(--color-fg) tabular-nums">{s.value}</div>
               {s.delta && <Delta tone={s.tone}>{s.delta}</Delta>}
-              {s.note && <div className="truncate text-caption text-(--color-muted)">{s.note}</div>}
+              {s.note && <div className="max-sm:line-clamp-2 max-sm:break-words sm:truncate text-caption text-(--color-muted)">{s.note}</div>}
             </div>
             {s.spark && <span className="self-end max-sm:hidden"><Sparkline values={s.spark} label={`Tren ${s.label}`} /></span>}
           </div>
