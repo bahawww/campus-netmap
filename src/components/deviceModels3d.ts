@@ -102,7 +102,7 @@ function buildAp(): { body: THREE.BufferGeometry; led: THREE.BufferGeometry } {
     return 0xeaeff4 // cangkang putih matte
   })
 
-  const ring = new THREE.TorusGeometry(0.058, 0.004, 5, 16)
+  const ring = new THREE.TorusGeometry(0.058, 0.0065, 5, 16) // tabung cukup tebal agar warna status terbaca dari kamera atas
   ring.rotateX(Math.PI / 2)
   ring.translate(0, 0.039, 0)
 

@@ -112,7 +112,7 @@ describe('properti storeys3d, elevasi & kabel 3D (src/components/storeys3d.ts, s
   // server/validate.ts:39 mengizinkan floor.height dalam (0, 100), tetapi WALL_MIN_FH = 1.7 memaksa dinding menembus
   // pelat lantai di atasnya bila floorH < 1.7 / 0.7 ≈ 2.429 m.
   // Contoh balasan minimal: floorH = 1.0 m di lantai 0, k = 1 (default explode, f = 2) → top dinding = -0.9 + 1.7*2 = 2.5 m > 2.0 m (alas pelat lantai 1).
-  it.fails('BUG: dinding menembus pelat lantai atas saat floorH < 2.43 m (valid di server)', () => {
+  it('REGRESI: dinding tidak menembus pelat lantai atas meski floorH < 2.43 m', () => {
     fc.assert(
       fc.property(
         fc.double({ min: 0.3, max: 1.5, noNaN: true }),
