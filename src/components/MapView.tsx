@@ -182,6 +182,7 @@ export default function MapView({
   const showLabels = editing ? isVisible('label', lay) : showLabelsMap
   const hid = (c: Parameters<typeof isVisible>[0]) => editing && !isVisible(c, lay)
   const [hover, setHover] = useState<string | null>(null)
+  const [hoverPtr, setHoverPtr] = useState(false) // kursor tangan di atas kabel/pintu 2D mode edit
   const [hover3d, setHover3d] = useState(false) // kursor tangan di atas perangkat/kabel 3D
   const [hover3dDev, setHover3dDev] = useState<string | null>(null)
   const [cablePopup, setCablePopup] = useState<{ id: string; lng: number; lat: number; label: string; down: boolean; warn?: boolean } | null>(null)
@@ -742,7 +743,7 @@ export default function MapView({
   }
   // Fitur di layer terkunci/tersembunyi (panel layer) diabaikan saat mengedit, termasuk ruangan per jenis
   const hits = (e: MapLayerMouseEvent | MapLayerTouchEvent) => (editing ? (e.features ?? []).filter((x) => pickableHit(x, lay)) : e.features ?? [])
-  const pickCtx = { editing, tool, sim, show3d, overview, bmode, buildingId: building.id, level, selectedIds }
+  const pickCtx = { editing, tool, sim, show3d, overview, bmode, buildingId: building.id, level, selectedIds, toLngLat3d: !!toLngLat3d }
   const onClick = (e: MapLayerMouseEvent) => {
     if (show3d && twin.rulerActive) {
       const hit = twin3dRef.current?.layer.pickAt(e.point)
@@ -751,7 +752,7 @@ export default function MapView({
     }
     const feats = hits(e)
     // 3D: gedung terpilih & perangkat ada di layer three.js (tidak masuk e.features); dipilih lewat sinar: perangkat → tangga → pelat → pelat hantu
-    const t3 = show3d ? twin3dRef.current?.layer.pick(e.point, sim) ?? null : null
+    const t3 = show3d ? twin3dRef.current?.layer.pick(e.point) ?? null : null
     const pick = resolvePick({ ...pickCtx, feats, twin: t3, cable: (fl) => pickCable(e.point, fl), purpose: 'click' })
     // Kabel custom layer juga tidak masuk e.features; cek pick layar sesudah perangkat, sebelum lantai/gedung
     if (show3d && !editing && pick.kind === 'cable') {
@@ -1008,20 +1009,23 @@ export default function MapView({
     if (grab.current) { dragGrab(e); return }
     usePointer.setState({ p: [e.lngLat.lng, e.lngLat.lat] })
     if (editing && Date.now() - lastPresence.current > 80) { lastPresence.current = Date.now(); setPresence({ cursor: [e.lngLat.lng, e.lngLat.lat] }) }
-    const feats = (editing && tool === 'select') || (show3d && !twin.rulerActive) ? hits(e) : []
-    if (editing && tool === 'select') {
+    const feats = ((!show3d && editing && tool === 'select') || (show3d && !twin.rulerActive)) ? hits(e) : []
+    if (!show3d && editing && tool === 'select') {
       const h = resolvePick({ ...pickCtx, show3d: false, feats, twin: null, cable: () => null, purpose: 'hover' })
       setHover(h.kind === 'device' || h.kind === 'room' ? h.id : null)
-    } else if (hover) setHover(null)
+      const ptr = h.kind === 'cable' || h.kind === 'door'
+      if (ptr !== hoverPtr) setHoverPtr(ptr)
+    } else {
+      if (hover) setHover(null)
+      if (hoverPtr) setHoverPtr(false)
+    }
     if (show3d && !twin.rulerActive) {
       const h3 = resolvePick({
         ...pickCtx,
         show3d: true,
         feats,
-        rawFeats: e.features ?? [],
         showLinks,
-        twin: twin3dRef.current?.layer.pick(e.point, true) ?? null,
-        twinFloor: () => twin3dRef.current?.layer.pick(e.point) ?? null,
+        twin: twin3dRef.current?.layer.pick(e.point) ?? null,
         cable: (fl) => pickCable(e.point, fl),
         purpose: 'hover',
       })
@@ -1142,7 +1146,7 @@ export default function MapView({
         <text x="12" y="2.9" textAnchor="middle" fontSize="5" fontWeight="700" fill="currentColor" stroke={pal.surface.bg} strokeWidth="0.8" paintOrder="stroke">N</text>
       </svg>
     </button>
-    {can3d && <button className={cx(mapBtn, 'absolute right-3 top-26 z-2 size-10 text-caption font-title')} title={is3d ? 'Tampilan 2D' : 'Tampilan gedung 3D'} aria-label="Tampilan gedung 3D" aria-pressed={is3d} onClick={() => { set3d((v) => !v); setCablePopup(null); setHover3d(false); setHover3dDev(null); twin.setTraceSel(null) }}>{is3d ? '2D' : '3D'}</button>}
+    {can3d && <button className={cx(mapBtn, 'absolute right-3 top-26 z-2 size-10 text-caption font-title')} title={is3d ? 'Tampilan 2D' : 'Tampilan gedung 3D'} aria-label="Tampilan gedung 3D" aria-pressed={is3d} onClick={() => { set3d((v) => !v); setCablePopup(null); setHover(null); setHoverPtr(false); setHover3d(false); setHover3dDev(null); hoverDev.current = null; twin.setTraceSel(null) }}>{is3d ? '2D' : '3D'}</button>}
     {show3d && <Twin3dControls className="top-26 right-16" mode={twin.mode} onMode={twin.setMode} explode={twin.explode} onExplode={(k) => twin.setExplode(k, false)} bookmarks={twin.bookmarks} onSave={twin.saveBookmark} onGo={twin.gotoBookmark} onRemove={twin.removeBookmark} onCapture={twin.captureView} orbiting={twin.orbiting} onOrbit={twin.toggleOrbit} section={twin.section} onSection={twin.setSection} onResetSection={twin.resetSection} rulerActive={twin.rulerActive} onRuler={twin.toggleRuler} />}
     {editing && !overview && show3d && (() => {
       const fl = building.floors.find((f) => f.level === level)
@@ -1176,7 +1180,7 @@ export default function MapView({
       onTouchStart={onTouchStart}
       onTouchMove={onTouchMove}
       onMouseMove={onMouseMove}
-      onMouseOut={() => { if (hoverDev.current) { hoverDev.current = null; setHover3dDev(null); twin3dRef.current?.layer.setHoverId(null); labels3dRef.current?.layer.setCard(null) } }}
+      onMouseOut={() => { if (hover) setHover(null); if (hoverPtr) setHoverPtr(false); if (hover3d) setHover3d(false); if (hoverDev.current) { hoverDev.current = null; setHover3dDev(null); twin3dRef.current?.layer.setHoverId(null); labels3dRef.current?.layer.setCard(null) } }}
       onMove={(e) => {
         view.center = [e.viewState.longitude, e.viewState.latitude]
         view.zoom = e.viewState.zoom
@@ -1190,7 +1194,7 @@ export default function MapView({
       }}
       onDblClick={drawing && poly ? (e) => { e.preventDefault(); finishPoly() } : undefined}
       doubleClickZoom={!(drawing && poly)}
-      cursor={planMove ? 'move' : drawing || placing || linking || (!editing && pinPlacing) || (editing && (tool === 'door' || tool === 'pin')) || (show3d && twin.rulerActive) ? 'crosshair' : hover || (show3d && editing && tool === 'select' && hover3dDev) ? 'grab' : show3d && hover3d ? 'pointer' : undefined}
+      cursor={planMove ? 'move' : drawing || placing || linking || (!editing && pinPlacing) || (editing && (tool === 'door' || tool === 'pin')) || (show3d && twin.rulerActive) ? 'crosshair' : (!show3d && editing && tool === 'select' && hover) || (show3d && editing && tool === 'select' && hover3dDev) ? 'grab' : (!show3d && editing && tool === 'select' && hoverPtr) || (show3d && hover3d) ? 'pointer' : undefined}
       style={{ width: '100%', height: '100%' }}
     >
       {focusData && (
@@ -1239,7 +1243,7 @@ export default function MapView({
           paint={{ 'fill-color': ['case', ['to-boolean', ['get', 'color']], D(['to-color', ['get', 'color']]), ['match', ['get', 'kind'], 'corridor', pal.room.corridorFill, 'void', pal.room.voidFill, 'stair', pal.room.stairFill, pal.room.roomFill]], 'fill-opacity': ['case', ['==', ['get', 'kind'], 'void'], 0.12, ['has', 'ghostOf'], 0.55, 0.92] }} />
         <Layer id="rooms-line" type="line" minzoom={FLOOR_ZOOM} filter={here} paint={{ 'line-color': ['match', ['get', 'kind'], 'corridor', pal.room.corridorLine, 'stair', pal.room.stairLine, 'void', pal.room.voidHatch, pal.room.roomLine], 'line-width': 1.2 }} />
         <Layer id="rooms-lock" type="line" minzoom={FLOOR_ZOOM} filter={['all', here, ['==', ['get', 'locked'], true]]} paint={{ 'line-color': pal.room.lock, 'line-width': 2.5, 'line-dasharray': [1, 1] }} />
-        <Layer id="rooms-hover" type="line" minzoom={FLOOR_ZOOM} filter={ids(hover ? [hover] : [])} paint={{ 'line-color': pal.sig.select, 'line-width': 2, 'line-opacity': 0.7 }} />
+        <Layer id="rooms-hover" type="line" minzoom={FLOOR_ZOOM} filter={ids(!show3d && editing && tool === 'select' && hover ? [hover] : [])} paint={{ 'line-color': pal.sig.select, 'line-width': 2, 'line-opacity': 0.7 }} />
         <Layer id="rooms-sel" type="line" minzoom={FLOOR_ZOOM} filter={ids(editing ? selectedIds : [])} paint={{ 'line-color': pal.sig.select, 'line-width': 3 }} />
         <Layer id="rooms-label" type="symbol" minzoom={FLOOR_ZOOM} filter={['all', here, ['match', ['get', 'kind'], ['room', 'stair'], true, false]]}
           layout={{ 'text-field': editing && showDims ? ['step', ['zoom'], ['get', 'label'], 19.5, ['format', ['get', 'label'], {}, '\n', {}, ['get', 'dim'], { 'font-scale': 0.8 }]] : ['get', 'label'], 'text-size': 11, 'text-font': ['PlusJakartaSans-Bold'], visibility: showLabels && !show3d ? 'visible' : 'none' }} paint={{ 'text-color': pal.room.text, 'text-halo-color': pal.room.halo, 'text-halo-width': 1.5 }} />
