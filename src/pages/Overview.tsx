@@ -474,7 +474,7 @@ function ThroughputCard({ className }: { className?: string }) {
       variant="secondary"
       pressed={!hide[k]}
       onClick={() => toggleSeries(k)}
-      className={cx('gap-2', hide[k] && 'opacity-55')}
+      className={cx('gap-2 max-sm:min-h-11', hide[k] && 'opacity-55')}
     >
       <span
         aria-hidden="true"
