@@ -3,19 +3,17 @@ import { close, floorShape, mPerDeg, open, stairRails, type Pt } from '../geo'
 import { elevation, floorH, riseBetween } from '../links'
 import { stairInfo, stairParts, stairSpec, type StairInfo } from '../stairs'
 
-// Tampilan 3D per lantai: pelat tipis + dinding ruangan/gedung; antar lantai ada celah supaya tiap lantai terbaca sebagai tingkat
+// Tampilan 3D per lantai (kopong): pelat kaca berlubang (void + halaman dalam) + dinding ruangan rendah; tanpa dinding luar gedung
 export const SLAB_H = 0.3 // m tebal pelat lantai
-export const WALL_GAP = 0.9 // m celah antara atap dinding dan pelat lantai di atasnya
-export const WALL_FRAC = 0.7 // dinding lebih rendah dari tinggi lantai supaya isi lantai (perangkat, ruangan) tidak tertutup
-// fh minimum supaya tinggi dinding (top−base = fh·f − SLAB_H − WALL_GAP) minimal 0.5 m; lantai pendek tanpa ini top < base
-const WALL_MIN_FH = SLAB_H + WALL_GAP + 0.5
-const WALL_T = 0.18, OUTER_T = 0.4 // m tebal dinding ruangan / dinding luar
+// Puncak dinding = pecahan tinggi lantai (offTop 0, fh = WALL_FRAC·H): selalu di bawah alas pelat berikut untuk semua H > 0 dan faktor terurai f > 0
+export const WALL_FRAC = 0.4
+const WALL_T = 0.18 // m tebal dinding ruangan
 
-export type StoreyKind = 'slab' | 'wall' | 'rim' | 'mass' | 'cap' | 'step'
+export type StoreyKind = 'slab' | 'wall' | 'mass' | 'cap' | 'step'
 // Untuk animasi slider, style memakai z0/off/offTop/fh:
 //   base = z0*f + off,  top = z0*f + offTop + fh*f  (f = explodeFactor(k), lihat twin3d.ts)
 export interface StoreyFeature { type: 'Feature'; properties: { id: string; level: number; kind: StoreyKind; z0: number; off: number; offTop: number; fh: number; odd?: boolean }; geometry: GeoJSON.Polygon }
-const RIM_T = 0.7, RIM_H = 0.25 // m: bingkai tepi pelat (tepi tajam + pembawa status kesehatan lantai)
+const RIM_T = 0.7 // m: lebar bingkai tutup atap massing
 export const CAP_H = 0.9, CAP_UP = 0.3 // m: tutup atap massing (pembawa status kesehatan gedung) menjorok CAP_UP di atas atap supaya tidak z-fight
 export const STEP_CLEAR = 0.04 // m celah anak tangga teratas di bawah muka atas pelat lantai di atasnya
 const STEP_MAX = 40 // batas kotak per lajur agar render 3D tetap ringan
@@ -75,10 +73,12 @@ function stairStepFeatures(bid: string, r: Rooms['features'][number], it: StairI
 export function buildStoreys3d(buildings: Building[], rooms: Rooms): StoreyFeature[] {
   const out: StoreyFeature[] = []
   const sInfo = stairInfo(rooms.features)
-  const wall = (id: string, level: number, ring: Pt[]) => out.push({ type: 'Feature', properties: { id, level, kind: 'wall', z0: elevation(id, level), off: SLAB_H, offTop: -WALL_GAP, fh: Math.max(floorH(id, level) * WALL_FRAC, WALL_MIN_FH) }, geometry: { type: 'Polygon', coordinates: [close(ring)] } })
+  // Dinding setinggi c·H·f − SLAB_H; lantai sangat pendek (c·H ≤ SLAB_H) tidak berdinding agar prisma tidak terbalik
+  const wall = (id: string, level: number, ring: Pt[]) => { const fh = floorH(id, level) * WALL_FRAC; if (fh > SLAB_H) out.push({ type: 'Feature', properties: { id, level, kind: 'wall', z0: elevation(id, level), off: SLAB_H, offTop: 0, fh }, geometry: { type: 'Polygon', coordinates: [close(ring)] } }) }
   for (const b of buildings) {
     const bRooms = rooms.features.filter((r) => r.properties.building === b.id && (r.properties.kind === 'room' || r.properties.kind === 'corridor'))
     const bStairs = rooms.features.filter((r) => r.properties.building === b.id && r.properties.kind === 'stair')
+    const bVoids = rooms.features.filter((r) => r.properties.building === b.id && r.properties.kind === 'void')
     const levels = b.floors.filter((f) => f.level >= 0).map((f) => f.level)
     if (levels.length) {
       // LOD jauh: satu balok utuh dari tanah ke atap. Tinggi lewat z0/fh yang sama dengan lantai, jadi ikut slider terurai (top = fh·f).
@@ -90,11 +90,10 @@ export function buildStoreys3d(buildings: Building[], rooms: Rooms): StoreyFeatu
     }
     for (const f of b.floors) {
       if (f.level < 0) continue // basement dilewati karena elevation() mulai dari 0
-      const z0 = elevation(b.id, f.level), fo = floorShape(b, f.level).outline // bentuk lantai ini (bisa lebih kecil dari denah gedung)
-      out.push({ type: 'Feature', properties: { id: b.id, level: f.level, kind: 'slab', z0, off: 0, offTop: SLAB_H, fh: 0 }, geometry: { type: 'Polygon', coordinates: [close(fo), ...(b.holes ?? []).map((h) => close(h as Pt[]))] } })
-      for (const q of ringWalls(fo, RIM_T)) out.push({ type: 'Feature', properties: { id: b.id, level: f.level, kind: 'rim', z0, off: 0, offTop: SLAB_H + RIM_H, fh: 0 }, geometry: { type: 'Polygon', coordinates: [close(q)] } })
-      for (const q of ringWalls(fo, OUTER_T)) wall(b.id, f.level, q)
-      for (const h of b.holes ?? []) for (const q of ringWalls(h as Pt[], OUTER_T)) wall(b.id, f.level, q)
+      const z0 = elevation(b.id, f.level), fs = floorShape(b, f.level) // bentuk lantai ini (bisa lebih kecil dari denah gedung)
+      // Lubang pelat: halaman dalam gedung + void lantai ini (tembus, tanpa dinding)
+      const holes = [...(fs.holes ?? []), ...bVoids.filter((v) => v.properties.level === f.level).map((v) => open(v.geometry.coordinates[0]))]
+      out.push({ type: 'Feature', properties: { id: b.id, level: f.level, kind: 'slab', z0, off: 0, offTop: SLAB_H, fh: 0 }, geometry: { type: 'Polygon', coordinates: [close(fs.outline), ...holes.map((h) => close(h as Pt[]))] } })
       for (const r of bRooms) if (r.properties.level === f.level) for (const q of ringWalls(open(r.geometry.coordinates[0]), WALL_T)) wall(b.id, f.level, q)
       for (const s of bStairs) if (s.properties.level === f.level) out.push(...stairStepFeatures(b.id, s, sInfo.get(s.properties.id)))
     }
