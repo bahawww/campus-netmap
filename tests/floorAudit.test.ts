@@ -5,6 +5,7 @@ import { rectRing, type Pt } from '../src/geo'
 vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
 const { useDataStore } = await import('../src/dataStore')
 const { maps, ydoc, provider } = await import('../src/collab')
+const { shapeSource } = await import('../src/dataFloor')
 
 const BIG = rectRing([0, 0], [0.002, 0.002])
 const SMALL = rectRing([0, 0], [0.001, 0.001])
@@ -100,6 +101,22 @@ describe('addFloor', () => {
     expect(l).toBe(1)
     expect(D().rooms.features.filter((f) => f.properties.level === 1).map((f) => f.properties.name)).toEqual(['kecil'])
     expect(B().floors.find((f) => f.level === 1)?.outline).toEqual(SMALL)
+  })
+  it('samakan bentuk: sumber = lantai tepat di bawah posisi sisip (atas / di bawah aktif / paling bawah)', () => {
+    seed([{ level: 0, name: 'A' }, { level: 1, name: 'B', outline: SMALL }, { level: 2, name: 'C' }])
+    expect(shapeSource(B(), 1, 'top')).toBe(2)
+    expect(shapeSource(B(), 2, 'below')).toBe(1)
+    expect(shapeSource(B(), 1, 'below')).toBe(0)
+    expect(shapeSource(B(), 0, 'below')).toBe(0)
+    seed([{ level: 0, name: 'A' }, { level: 1, name: 'B', outline: SMALL }])
+    S().addFloor('b1', 'C', undefined, undefined, shapeSource(B(), 0, 'top')) // atas: ikut bentuk lantai teratas
+    expect(B().floors.find((f) => f.level === 2)?.outline).toEqual(SMALL)
+    seed([{ level: 0, name: 'A', outline: SMALL }, { level: 1, name: 'B' }])
+    S().addFloor('b1', 'Bawah', undefined, 0, shapeSource(B(), 0, 'below')) // paling bawah: ikut lantai di atasnya
+    expect(B().floors.map((f) => [f.name, !!f.outline])).toEqual([['Bawah', true], ['A', true], ['B', false]])
+    seed([{ level: 0, name: 'A', outline: SMALL }, { level: 1, name: 'B' }])
+    S().addFloor('b1', 'Sisip', undefined, 1, shapeSource(B(), 1, 'below')) // di bawah B: ikut A
+    expect(B().floors.find((f) => f.name === 'Sisip')?.outline).toEqual(SMALL)
   })
   it('ruangan/perangkat di lantai yang tidak ada ditolak', () => {
     seed(lv(1))

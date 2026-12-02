@@ -12,9 +12,12 @@ import { ColorPick } from './shared'
 import { DEF } from './consts'
 import { resolveStoredColor } from '../../mapPalette'
 import BuildingSection from './BuildingSection'
+import FloorShape from './FloorShape'
+import { shapeSource } from '../../dataFloor'
+import { useDataStore } from '../../dataStore'
 
 export default function StructureTab({ ctx }: { ctx: EditorCtx }) {
-  const { level, setLevel, data, addFloor, renameFloor, removeFloor, updateFloor, swapFloors, mergeFloors, newFloor, setNewFloor, mergeFl, setMergeFl, copyFloor, setCopyFloor, mergeMode, setMergeMode, insertAt, setInsertAt, building, floors } = ctx
+  const { level, setLevel, data, rooms, addFloor, renameFloor, removeFloor, updateFloor, swapFloors, mergeFloors, newFloor, setNewFloor, mergeFl, setMergeFl, copyFloor, setCopyFloor, sameShape, setSameShape, mergeMode, setMergeMode, insertAt, setInsertAt, building, floors } = ctx
   return (
     <>
       <BuildingSection ctx={ctx} />
@@ -134,6 +137,7 @@ export default function StructureTab({ ctx }: { ctx: EditorCtx }) {
         return <>
           <NumField label={`Tinggi ${act?.name ?? 'lantai'} (m)`} value={act?.height ?? FLOOR_H} digits={2} step="0.1" min="2" onCommit={(v) => { if (v >= 2 && v <= 20) updateFloor(building.id, level, { height: v === FLOOR_H ? undefined : v }) }} />
           <p className={cx(hint, 'mt-1')}>Jarak lantai ke lantai. Dipakai untuk panjang kabel antar lantai dan jumlah anak tangga.</p>
+          <FloorShape ctx={ctx} />
           <form
             className={cx(row, 'mt-4 flex-wrap')}
             onSubmit={(e) => {
@@ -141,9 +145,14 @@ export default function StructureTab({ ctx }: { ctx: EditorCtx }) {
               const fd = new FormData(e.currentTarget)
               const fname = String(fd.get('name') ?? newFloor).trim() || `Lantai ${floors.length + 1}`
               const pos = String(fd.get('position') ?? insertAt)
-              setLevel(addFloor(building.id, fname, copyFloor ? level : undefined, pos === 'below' ? level : undefined))
+              // Bentuk sama dengan lantai tepat di bawah posisi sisip (paling bawah: lantai yang akan berada di atasnya); level sebelum bergeser
+              const shapeFrom = !sameShape ? undefined : shapeSource(building, level, pos === 'below' ? 'below' : 'top')
+              const nl = addFloor(building.id, fname, copyFloor ? level : undefined, pos === 'below' ? level : undefined, shapeFrom)
+              setLevel(nl)
               setNewFloor('')
-              toast.success(`Lantai "${fname}" ditambahkan.`)
+              const made = useDataStore.getState().data?.rooms.features.filter((r) => r.properties.building === building.id && r.properties.level === nl).length ?? 0
+              if (copyFloor && made < rooms.length) toast.warning(`Lantai "${fname}" ditambahkan. ${rooms.length - made} ruangan tidak muat di bentuk lantai baru dan tidak disalin.`)
+              else toast.success(`Lantai "${fname}" ditambahkan.`)
             }}
             {...webmcpFormProps({
               name: 'add_floor',
@@ -162,6 +171,7 @@ export default function StructureTab({ ctx }: { ctx: EditorCtx }) {
         </>
       })()}
       <label className={chk}><input type="checkbox" className={check} checked={copyFloor} onChange={(e) => setCopyFloor(e.target.checked)} /> Salin denah dari {floors.find((f) => f.level === level)?.name ?? 'lantai aktif'}</label>
+      <label className={chk} title="Lantai baru (tambah atau salin) memakai bentuk, ukuran, dan posisi lantai tepat di bawah posisinya. Matikan = ikut denah gedung."><input type="checkbox" name="sameShape" className={check} checked={sameShape} onChange={(e) => setSameShape(e.target.checked)} /> Samakan ukuran &amp; posisi dengan lantai di bawah</label>
       <PlanPanel building={building} level={level} />
     </>
   )

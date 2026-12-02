@@ -9,6 +9,10 @@ export const floorBelow = (b: Pick<Building, 'floors'>, level: number) => b.floo
 // Lantai tepat di atas `level`
 export const floorAbove = (b: Pick<Building, 'floors'>, level: number) => b.floors.map((f) => f.level).filter((l) => l > level).sort((x, y) => x - y)[0]
 
+// Level (sebelum bergeser) lantai yang bentuknya disalin ke lantai baru: lantai tepat di bawah posisi sisip.
+// top = di atas semua lantai; below = di bawah lantai aktif (aktif paling bawah: lantai itu sendiri, yang akan berada di atas lantai baru)
+export const shapeSource = (b: Pick<Building, 'floors'>, active: number, pos: 'top' | 'below') => (pos === 'below' ? floorBelow(b, active) ?? active : Math.max(...b.floors.map((f) => f.level)))
+
 // Semua titik bentuk berada di dalam denah gedung (selubung)
 export const shapeInsideBuilding = (b: Pick<Building, 'outline'>, pts: Pt[]) => pts.length >= 3 && pts.every((p) => inRing(p, b.outline as Pt[]))
 

@@ -16,7 +16,7 @@ import { useAutoNumberOpen } from '../../autoNumberActions'
 // Semua state, store, dan turunan data yang dipakai bersama oleh shell EditorPanel dan tab-tabnya.
 export function useEditorCtx() {
   const { buildingId, level, setLevel, setBuilding } = useMapStore(useShallow((s) => ({ buildingId: s.buildingId, level: s.level, setLevel: s.setLevel, setBuilding: s.setBuilding })))
-  const { data, renameBuilding, removeBuilding, addFloor, renameFloor, removeFloor, updateRoom, setPts, routeLinks, importAll, updateBuilding, updateFloor, swapFloors, mergeFloors, mergeBuildings, removeHole, setStairRange } = useDataStore(useShallow((s) => ({ data: s.data, renameBuilding: s.renameBuilding, removeBuilding: s.removeBuilding, addFloor: s.addFloor, renameFloor: s.renameFloor, removeFloor: s.removeFloor, updateRoom: s.updateRoom, setPts: s.setPts, routeLinks: s.routeLinks, importAll: s.importAll, updateBuilding: s.updateBuilding, updateFloor: s.updateFloor, swapFloors: s.swapFloors, mergeFloors: s.mergeFloors, mergeBuildings: s.mergeBuildings, removeHole: s.removeHole, setStairRange: s.setStairRange })))
+  const { data, renameBuilding, removeBuilding, addFloor, renameFloor, removeFloor, updateRoom, setPts, routeLinks, importAll, updateBuilding, updateFloor, swapFloors, mergeFloors, mergeBuildings, removeHole, setStairRange, setFloorOutline } = useDataStore(useShallow((s) => ({ data: s.data, renameBuilding: s.renameBuilding, removeBuilding: s.removeBuilding, addFloor: s.addFloor, renameFloor: s.renameFloor, removeFloor: s.removeFloor, updateRoom: s.updateRoom, setPts: s.setPts, routeLinks: s.routeLinks, importAll: s.importAll, updateBuilding: s.updateBuilding, updateFloor: s.updateFloor, swapFloors: s.swapFloors, mergeFloors: s.mergeFloors, mergeBuildings: s.mergeBuildings, removeHole: s.removeHole, setStairRange: s.setStairRange, setFloorOutline: s.setFloorOutline })))
   const ed = useEditorStable()
   const { tool, setTool, selectedIds, select, setEditing, draft } = ed
   const past = useUndo((s) => s.canUndo)
@@ -31,6 +31,7 @@ export function useEditorCtx() {
   const [mergeBl, setMergeBl] = useState<string[]>([]) // gedung lain yang dicentang untuk digabung ke gedung aktif
   const [mergeMsg, setMergeMsg] = useState('')
   const [copyFloor, setCopyFloor] = useState(false)
+  const [sameShape, setSameShape] = useState(true) // lantai baru (tambah/salin) berukuran & berposisi sama dengan lantai di bawahnya
   const [mergeMode, setMergeMode] = useState(false) // daftar lantai menampilkan kotak centang untuk digabung
   const [tab, setTab] = useState<'struktur' | 'alat' | 'daftar' | 'periksa'>('struktur')
   const [dismissedSelKey, setDismissedSelKey] = useState('')
@@ -138,6 +139,6 @@ export function useEditorCtx() {
   }
   const bsize = sizeM(building.outline as Pt[])
   const bmode = ed.mode === 'building'
-  return { buildingId, level, setLevel, setBuilding, data, renameBuilding, removeBuilding, addFloor, renameFloor, removeFloor, updateRoom, setPts, routeLinks, importAll, updateBuilding, updateFloor, swapFloors, mergeFloors, mergeBuildings, removeHole, setStairRange, ed, tool, setTool, selectedIds, select, setEditing, draft, past, sync, synced, peers, following, myName, clip, newFloor, setNewFloor, mergeFl, setMergeFl, mergeBl, setMergeBl, mergeMsg, setMergeMsg, copyFloor, setCopyFloor, mergeMode, setMergeMode, tab, setTab, dismissedSelKey, setDismissedSelKey, showData, setShowData, query, setQuery, insertAt, setInsertAt, issues, setIssues, building, floors, rooms, sel, devs, devF, lenOf, scopeOf, SCOPE, crossLinks, floorLabel, floorLinks, totals, link, devName, dev, floorDoors, door, room, pts, size, c, hasSelection, selKey, showInspector, selSummary, goTo, bsize, bmode }
+  return { buildingId, level, setLevel, setBuilding, data, renameBuilding, removeBuilding, addFloor, renameFloor, removeFloor, updateRoom, setPts, routeLinks, importAll, updateBuilding, updateFloor, swapFloors, mergeFloors, mergeBuildings, removeHole, setStairRange, setFloorOutline, ed, tool, setTool, selectedIds, select, setEditing, draft, past, sync, synced, peers, following, myName, clip, newFloor, setNewFloor, mergeFl, setMergeFl, mergeBl, setMergeBl, mergeMsg, setMergeMsg, copyFloor, setCopyFloor, sameShape, setSameShape, mergeMode, setMergeMode, tab, setTab, dismissedSelKey, setDismissedSelKey, showData, setShowData, query, setQuery, insertAt, setInsertAt, issues, setIssues, building, floors, rooms, sel, devs, devF, lenOf, scopeOf, SCOPE, crossLinks, floorLabel, floorLinks, totals, link, devName, dev, floorDoors, door, room, pts, size, c, hasSelection, selKey, showInspector, selSummary, goTo, bsize, bmode }
 }
 export type EditorCtx = NonNullable<ReturnType<typeof useEditorCtx>>
