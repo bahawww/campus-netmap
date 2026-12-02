@@ -182,6 +182,15 @@ export default function MapView({
   const dark = useTheme((s) => s.dark)
   const pal = dark ? MAP.dark : MAP.light
   const baseStyle = useBaseStyle(dark)
+  // Konteks WebGL pulih: custom layer three.js memegang buffer/program lama yang sudah mati → naikkan epoch agar layer 3D dipasang ulang
+  const [ctxEpoch, setCtxEpoch] = useState(0)
+  useEffect(() => {
+    const m = mapRef.current?.getMap()
+    if (!m) return
+    const on = () => setCtxEpoch((n) => n + 1)
+    m.on('webglcontextrestored', on)
+    return () => { m.off('webglcontextrestored', on) }
+  }, [baseStyle])
   // Warna data kustom pengguna diredupkan di mode gelap: 30% warna asli dicampur --map-ground gelap.
   // Nilai default pal.* sudah gelap sehingga tidak dilewatkan ke D().
   const D = (e: ExpressionSpecification | string): ExpressionSpecification | string => dark
@@ -353,7 +362,7 @@ export default function MapView({
     const cube = deviceCube(pt, p.building, p.level)
     if (!cube) return []
     return [{ id: p.id, type: p.type, name: p.name, building: p.building, level: p.level, status, pt, cube }]
-  }) : []), [show3d, devices, live, types, statusFilter, twin.mode, level, overview, building.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  }) : []), [show3d, devices, live, types, statusFilter, twin.mode, level, overview, building.id, buildings]) // eslint-disable-line react-hooks/exhaustive-deps
   // Perangkat 3D (InstancedMesh per tipe): badan netral (pilih = warna seleksi), status lewat warna LED; di luar jejak kabel diredupkan
   const twinDevices = useMemo<TwinDevice[]>(() => dev3dItems.map(({ id, type, level: lv, status, pt, cube }) => {
     const dim = !!twin.traceDevices && !twin.traceDevices.has(id)
@@ -401,11 +410,11 @@ export default function MapView({
       if (onIdle) m.off('idle', onIdle)
       if (id && m.getLayer(id)) m.removeLayer(id)
     }
-  }, [show3d, baseStyle, reapplyTrace])
+  }, [show3d, baseStyle, reapplyTrace, ctxEpoch])
   useEffect(() => {
     const c = cables3dRef.current
     if (show3d && c) c.layer.update(showLinks ? c.build(links, devices, live, pal, { k: explodeRef.current, hidden: hiddenFloor }) : [])
-  }, [show3d, showLinks, links, devices, live, pal, twin.mode, level, overview, building.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [show3d, showLinks, links, devices, live, pal, twin.mode, level, overview, building.id, buildings]) // eslint-disable-line react-hooks/exhaustive-deps
   // Gedung terpilih + perangkat = satu custom layer three.js (twin3dScene); dimuat lazy hanya saat 3D. Ganti tema = gaya baru → layer dibuat ulang & dibuang (dispose)
   const twinDataRef = useRef({ bld: twinBld, devs: twinDevices, floors: twinFloors, level, pal, dark })
   useEffect(() => { twinDataRef.current = { bld: twinBld, devs: twinDevices, floors: twinFloors, level, pal, dark } })
@@ -421,8 +430,9 @@ export default function MapView({
       twin3dRef.current = { layer }
       const add = () => {
         if (dead || m.getLayer(id)) return
-        // Sebelum coverage-3d & massing transparan: perangkat pekat menulis depth dulu, kaca (tanpa depth write) tidak memotong layer sesudahnya
-        m.addLayer(layer, m.getLayer('coverage-3d') ? 'coverage-3d' : undefined)
+        // Sebelum kabel, coverage-3d & massing transparan: perangkat pekat menulis depth dulu, kaca (tanpa depth write) tidak memotong layer sesudahnya.
+        // Urutan tetap twin → kabel → coverage apa pun urutan selesai import-nya ('cables-3d' = CABLES_3D_LAYER_ID; literal agar cables3d tetap lazy)
+        m.addLayer(layer, m.getLayer('cables-3d') ? 'cables-3d' : m.getLayer('coverage-3d') ? 'coverage-3d' : undefined)
         const c = twinDataRef.current
         layer.setBuilding(c.bld.storeys, c.bld.anchor)
         layer.setDevices(c.devs)
@@ -438,8 +448,15 @@ export default function MapView({
       if (onIdle) m.off('idle', onIdle)
       if (id && m.getLayer(id)) m.removeLayer(id)
     }
-  }, [show3d, baseStyle])
-  useEffect(() => { twin3dRef.current?.layer.setBuilding(twinBld.storeys, twinBld.anchor) }, [twinBld])
+  }, [show3d, baseStyle, ctxEpoch])
+  // storeys dibangun ulang untuk SEMUA gedung tiap edit; geometri gedung terpilih hanya dibangun ulang bila isinya berubah
+  const twinBldKey = useRef('')
+  useEffect(() => {
+    const key = JSON.stringify(twinBld)
+    if (key === twinBldKey.current && twin3dRef.current) return
+    twinBldKey.current = key
+    twin3dRef.current?.layer.setBuilding(twinBld.storeys, twinBld.anchor)
+  }, [twinBld])
   useEffect(() => { twin3dRef.current?.layer.setDevices(twinDevices) }, [twinDevices])
   useEffect(() => { twin3dRef.current?.layer.setFloors(level, twinFloors) }, [level, twinFloors])
   const stairMeta = useMemo(() => stairInfo(rooms.features), [rooms])
@@ -479,7 +496,7 @@ export default function MapView({
       if (onIdle) m.off('idle', onIdle)
       if (id && m.getLayer(id)) m.removeLayer(id)
     }
-  }, [show3d, baseStyle])
+  }, [show3d, baseStyle, ctxEpoch])
   useEffect(() => {
     labelsDataRef.current = { showLabels, dev3dItems, room3dItems, pal }
     const l = labels3dRef.current

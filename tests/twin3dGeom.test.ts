@@ -110,4 +110,11 @@ describe('twin3d pick', () => {
     expect(pickTwin(down(e[0], e[1]), [dev], polys, () => 0, f)).toEqual({ kind: 'device', id: 'd', level: 0 })
     expect(pickTwin(down(e[0] + 50, e[1]), [dev], polys, () => 0, f)).toBeNull()
   })
+  it('review v4: pelat lantai atas menutupi tangga lantai bawah; anak tangga menang saat sejajar pelatnya', () => {
+    const sq: [number, number][] = [[-5, -5], [5, -5], [5, 5], [-5, 5]]
+    const P = (kind: 'slab' | 'step', level: number, top: number) => ({ kind, level, p: { z0: 0, off: 0, offTop: top, fh: 0 }, rings: [sq] })
+    expect(pickTwin(down(0, 0), [], [P('step', 0, 1), P('slab', 1, 4)], () => 0, 1)).toEqual({ kind: 'slab', level: 1 })
+    expect(pickTwin(down(0, 0), [], [P('step', 0, 0.33), P('slab', 0, 0.3)], () => 0, 1)).toEqual({ kind: 'stair', level: 0 })
+    expect(pickTwin(down(0, 0), [], [P('slab', 0, 0.3), P('step', 0, 0.28)], () => 0, 1)).toEqual({ kind: 'stair', level: 0 })
+  })
 })

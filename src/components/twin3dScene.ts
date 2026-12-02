@@ -87,13 +87,15 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
 
   let renderer: THREE.WebGLRenderer | null = null, gl0: WebGLRenderingContext | WebGL2RenderingContext | null = null
   let map: MaplibreMap | null = null
-  let env: THREE.Texture | null = null
+  let envRT: THREE.WebGLRenderTarget | null = null // PMREM: render target-nya yang dibuang, bukan hanya teksturnya
   let geos: ReturnType<typeof deviceGeometries> | null = null
   let toLocal: ToLocal | null = null, mercPerM = 0, hasMatrix = false
   let k = EXPLODE_DEFAULT
   let polys: PickPoly[] = [], devs: TwinDevice[] = [], floors = new Map<number, FloorState>()
   let pendingBld: { storeys: StoreyFeature[]; anchor: Pt | null } = { storeys: [], anchor: null }
   let devKey = '' // zoom + f terakhir saat matriks perangkat dihitung
+  let devShape = '' // id|tipe|lantai|titik: sama = cukup ganti warna (polling status), beda = bangun ulang instance
+  let boxes: { key: string; list: { id: string; level: number; box: ReturnType<typeof deviceBox> }[] } = { key: '', list: [] }
 
   const disposeGroup = (g: THREE.Group) => { for (const o of g.children) (o as THREE.Mesh).geometry?.dispose(); g.clear() }
   const add = (g: THREE.Group, o: THREE.Object3D, order: number) => { o.frustumCulled = false; o.renderOrder = order; g.add(o) } // z buffer bukan z tampil: bounding box CPU salah, jangan di-cull
@@ -122,6 +124,7 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
     }
     polys = pickPolys(storeys, toLocal)
     devKey = ''
+    boxes = { key: '', list: [] } // jangkar baru → kotak lama di bingkai lokal lama
   }
 
   const buildDevices = () => {
@@ -139,6 +142,17 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
       add(devGroup, led, 0)
     }
     devKey = ''
+  }
+  // Urutan devs sama dengan saat buildDevices (shape sama) → indeks instance per tipe tetap
+  const recolor = () => {
+    const c = new THREE.Color(), byId = new Map(devs.map((d) => [d.id, d]))
+    const meshes = devGroup.children as THREE.InstancedMesh[]
+    for (let j = 0; j < meshes.length; j += 2) {
+      const list = (meshes[j].userData.list as TwinDevice[]).map((d) => byId.get(d.id) ?? d)
+      meshes[j].userData.list = list
+      list.forEach((d, i) => { meshes[j].setColorAt(i, c.set(d.body)); meshes[j + 1].setColorAt(i, c.set(d.led)) })
+      meshes[j].instanceColor!.needsUpdate = meshes[j + 1].instanceColor!.needsUpdate = true
+    }
   }
   const ROT = new THREE.Matrix4().makeRotationX(Math.PI / 2) // model +Y ke atas → lokal +Z
   const placeDevices = () => {
@@ -181,12 +195,12 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
     },
     render(gl, args) {
       if (!renderer || !map || !toLocal || map.getZoom() < minZoom) return
-      if (!env) { // cahaya prosedural RoomEnvironment+PMREM, dibuat sekali di dalam render (state GL dibereskan MapLibre sesudahnya)
+      if (!envRT) { // cahaya prosedural RoomEnvironment+PMREM, dibuat sekali di dalam render (state GL dibereskan MapLibre sesudahnya)
         const pmrem = new THREE.PMREMGenerator(renderer), room = new RoomEnvironment()
-        env = pmrem.fromScene(room, 0.04).texture
+        envRT = pmrem.fromScene(room, 0.04)
         room.dispose()
         pmrem.dispose()
-        scene.environment = env
+        scene.environment = envRT.texture
         scene.environmentIntensity = dark ? 0.55 : 1
       }
       lastMatrix.fromArray(args.defaultProjectionData.mainMatrix).multiply(origin)
@@ -204,9 +218,9 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
       devGroup.clear()
       for (const g of Object.values(geos ?? {})) { g.body.dispose(); g.led.dispose() }
       for (const x of [...Object.values(mats).map((v) => v.m), fat, bodyMat, ledMat]) x.dispose()
-      env?.dispose()
+      envRT?.dispose()
       if (gl0) releaseRenderer(gl0)
-      renderer = null; map = null; env = null; geos = null; gl0 = null; hasMatrix = false
+      renderer = null; map = null; envRT = null; scene.environment = null; devShape = ''; geos = null; gl0 = null; hasMatrix = false
     },
     setBuilding(storeys, anchor) {
       pendingBld = { storeys, anchor }
@@ -215,7 +229,9 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
     },
     setDevices(list) {
       devs = list
-      if (renderer) buildDevices()
+      const shape = list.map((d) => `${d.id}|${d.type}|${d.level}|${d.pt[0]},${d.pt[1]}|${d.z0}|${d.ceil}`).join(';')
+      if (renderer && shape === devShape) recolor()
+      else if (renderer) { buildDevices(); devShape = shape }
       map?.triggerRepaint()
     },
     setFloors(cur, fl) {
@@ -238,8 +254,9 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
       inv.copy(lastMatrix).invert()
       const a = new THREE.Vector3(nx, ny, -1).applyMatrix4(inv), dir = new THREE.Vector3(nx, ny, 1).applyMatrix4(inv).sub(a).normalize()
       const f = explodeFactor(k), ppm = pxPerMeter(map.getZoom(), mercPerM), tl = toLocal
-      const boxes = devs.map((d) => ({ id: d.id, level: d.level, box: deviceBox(d, tl, f, ppm) }))
-      return pickTwin(new THREE.Ray(a, dir), boxes, devicesOnly ? [] : polys, (lv) => floors.get(lv)?.tier ?? 0, f)
+      const key = devShape + ':' + f + ':' + map.getZoom() // shortcut: cache kotak per (perangkat, zoom, terurai); mousemove tanpa gerak kamera tidak alokasi ulang
+      if (boxes.key !== key) boxes = { key, list: devs.map((d) => ({ id: d.id, level: d.level, box: deviceBox(d, tl, f, ppm) })) }
+      return pickTwin(new THREE.Ray(a, dir), boxes.list, devicesOnly ? [] : polys, (lv) => floors.get(lv)?.tier ?? 0, f)
     },
   }
 }

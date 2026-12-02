@@ -133,6 +133,10 @@ export function pickTwin(ray: THREE.Ray, devs: { id: string; level: number; box:
     if (!outer || !pointInRing(at, outer) || holes.some((h) => pointInRing(at, h))) continue
     cand.push({ rank: q.kind === 'step' ? 0 : tr === 2 ? 2 : 1, t, level: q.level })
   }
-  const c = cand.sort((a, b) => a.rank - b.rank || a.t - b.t)[0]
+  // Pelat hantu hanya kena bila tak ada yang lain; selain itu yang terdekat menang (lantai atas menutupi tangga di bawahnya),
+  // anak tangga menang bila hampir sejajar dengan pelatnya sendiri (≤ 5 cm)
+  const pool = cand.some((x) => x.rank < 2) ? cand.filter((x) => x.rank < 2) : cand
+  const near = pool.reduce<(typeof cand)[number] | undefined>((m, x) => (!m || x.t < m.t ? x : m), undefined)
+  const c = near && (pool.find((x) => x.rank === 0 && x.t - near.t <= 0.05) ?? near)
   return c ? { kind: c.rank === 0 ? 'stair' : c.rank === 1 ? 'slab' : 'ghost', level: c.level } : null
 }
