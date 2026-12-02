@@ -38,6 +38,7 @@ export type PickTarget =
   | { kind: 'riser'; id: string | null; level: number | null; building: string | null }
   | { kind: 'floor'; id: null; level: number; building: string; floorKind: 'slab' | 'stair' | 'ghost'; at: Pt }
   | { kind: 'mass'; id: string; level: number | null; building: string }
+  | { kind: 'issue'; id: string; level: number | null; building: string | null }
   | { kind: 'building'; id: string; level: number | null; building: string }
   | { kind: 'none'; id: null; level: null; building: null }
 
@@ -166,6 +167,13 @@ function resolveClick(input: PickInput): PickTarget {
       if (lid) return { kind: 'cable', id: lid, level: null, building: null }
     }
     return NONE
+  }
+
+  // Penanda isu (hanya edit 2D): di atas perangkat/kabel di bawahnya, di bawah mode khusus (sim, pilih gedung, alat selain pilih)
+  const issueHit = feats.find((x) => x.layer.id === 'issues-hit')
+  const issueId = str(issueHit?.properties, 'id')
+  if (issueId && editing && !show3d && !overview && !bmode && tool === 'select') {
+    return { kind: 'issue', id: issueId, level: num(issueHit?.properties, 'level') ?? null, building: str(issueHit?.properties, 'bid') ?? null }
   }
 
   const rs = feats.find((x) => x.layer.id === 'riser-dot')
