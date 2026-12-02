@@ -307,7 +307,16 @@ export function ToolsTab({ data }: { data: Data }) {
                 {!building ? (
                   <p className={cx(hint, 'my-1.5')}>Pilih gedung dulu.</p>
                 ) : cov ? (
-                  <p className={cx(hint, 'my-1.5 tabular-nums')}>{cov.apCount} AP di lantai ini · area tanpa sinyal layak (&lt; −75 dBm): <strong className="font-title text-(--color-fg)">{pct(cov.deadPct, 0)}</strong></p>
+                  <>
+                    <p className={cx(hint, 'my-1.5 tabular-nums')}>{cov.apCount} AP di lantai ini · area tanpa sinyal layak (&lt; −75 dBm): <strong className="font-title text-(--color-fg)">{pct(cov.deadPct, 0)}</strong></p>
+                    {(cov.secondaryPct !== undefined || (cov.cciPct !== undefined && cov.cciPct > 0)) && (
+                      <p className={cx(hint, 'my-1 tabular-nums')}>
+                        {cov.secondaryPct !== undefined && <>Sinyal sekunder (≥ −75 dBm): <strong className="font-title text-(--color-fg)">{pct(cov.secondaryPct, 0)}</strong></>}
+                        {cov.secondaryPct !== undefined && cov.cciPct !== undefined && cov.cciPct > 0 && ' · '}
+                        {cov.cciPct !== undefined && cov.cciPct > 0 && <>Interferensi kanal sama (CCI): <strong className="font-title text-(--color-warn)">{pct(cov.cciPct, 0)}</strong></>}
+                      </p>
+                    )}
+                  </>
                 ) : (
                   <p className={cx(hint, 'my-1.5')}>Tidak ada AP di lantai ini.</p>
                 )}
