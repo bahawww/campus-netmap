@@ -1,5 +1,6 @@
-// Halaman detail perangkat kanonis (/perangkat/:id): identitas, status alarm aktif, telemetri, analisis AI adaptif,
-// lokasi di digital twin (tanpa membocorkan seleksi global ke /digital-twin), info perangkat, port SNMP, dan rekomendasi.
+// Detail perangkat kanonis, dirender di panel kanan halaman Perangkat (/perangkat/:id): identitas, status alarm aktif,
+// telemetri, analisis AI adaptif, lokasi di digital twin (tanpa membocorkan seleksi global ke /digital-twin), info perangkat,
+// port SNMP, dan rekomendasi. Satu kolom: lebar panel tergantung layar, bukan tata letak 12 kolom.
 import { useCallback, useEffect, useState } from 'react'
 import { MapProvider } from 'react-map-gl/maplibre'
 import { Check, ChevronRight, Copy, Map as MapIcon } from '../icons'
@@ -19,7 +20,6 @@ import {
   StatusBadge,
   TableSkeleton,
   buttonCls,
-  iconButtonCls,
   toast,
   type DataColumn,
   type DeviceStatusTone,
@@ -33,8 +33,7 @@ import { authed } from '../live'
 import { useMetrics } from '../metrics/client'
 import type { DeviceDetail as Detail, Health } from '../metrics/types'
 import { nearlyFull, portUsage } from '../ports'
-import { navigate, onLinkClick } from '../router'
-import Shell from '../shell/Shell'
+import { onLinkClick } from '../router'
 import { useMapStore } from '../store'
 import { cx } from '../ui'
 import { num } from '../format'
@@ -62,7 +61,8 @@ function useDetail(id: string) {
 
   useEffect(() => {
     let live = true
-    fetch(`/api/twin/devices/${encodeURIComponent(id)}`)
+    const ctl = new AbortController() // j/k cepat: permintaan perangkat yang sudah dilewati dibatalkan
+    fetch(`/api/twin/devices/${encodeURIComponent(id)}`, { signal: ctl.signal })
       .then(authed)
       .then(async (r) => {
         if (!live) return
@@ -73,7 +73,7 @@ function useDetail(id: string) {
       .catch((e) => {
         if (live) setState((s) => ({ ...(s.id === id ? s : {}), id, error: e instanceof Error ? e.message : String(e) }))
       })
-    return () => { live = false }
+    return () => { live = false; ctl.abort() }
   }, [id, at, tick])
 
   const retry = useCallback(() => {
@@ -85,8 +85,19 @@ function useDetail(id: string) {
   return { ...current, retry }
 }
 
+// true setelah `key` stabil selama ms: pratinjau peta (WebGL) tidak dipasang untuk setiap baris yang dilewati dengan j/k
+function useSettled(key: string, ms: number) {
+  const [settled, setSettled] = useState(key)
+  useEffect(() => {
+    const t = setTimeout(() => setSettled(key), ms)
+    return () => clearTimeout(t)
+  }, [key, ms])
+  return settled === key
+}
+
 function Location({ id, d }: { id: string; d: Detail }) {
   const data = useDataStore((s) => s.data)
+  const settled = useSettled(id, 250)
   const f = data?.devices.features.find((x) => x.properties.id === id)
   const fId = f?.properties.id
   const fLevel = f?.properties.level
@@ -94,7 +105,7 @@ function Location({ id, d }: { id: string; d: Detail }) {
 
   // Sorot perangkat hanya selama pratinjau terpasang; bersihkan saat unmount agar seleksi tidak bocor ke /digital-twin
   useEffect(() => {
-    if (!fId || fLevel === undefined || !fBuilding) return
+    if (!settled || !fId || fLevel === undefined || !fBuilding) return
     const prev = useMapStore.getState()
     const snapshot = {
       buildingId: prev.buildingId,
@@ -114,7 +125,7 @@ function Location({ id, d }: { id: string; d: Detail }) {
         })
       }
     }
-  }, [fId, fLevel, fBuilding])
+  }, [settled, fId, fLevel, fBuilding])
 
   const href = `/digital-twin?node=${encodeURIComponent(id)}${
     f ? `&lat=${f.geometry.coordinates[1].toFixed(6)}&lng=${f.geometry.coordinates[0].toFixed(6)}&z=19.5` : ''
@@ -135,7 +146,7 @@ function Location({ id, d }: { id: string; d: Detail }) {
         className="relative h-[220px] overflow-hidden rounded-ctl border border-(--color-border) bg-(--color-surface)"
         style={{ viewTransitionName: 'netmap-map' }}
       >
-        {!data ? (
+        {!data || !settled ? (
           <div role="status" aria-label="Memuat lokasi peta" className="h-full w-full">
             <Skeleton className="h-full w-full rounded-ctl" />
             <span className="sr-only">Memuat lokasi peta…</span>
@@ -407,41 +418,26 @@ function Recommendations({ d, className }: { d: Detail; className?: string }) {
 
 function DetailSkeleton() {
   return (
-    <div role="status" aria-label="Memuat detail perangkat" className="mx-auto flex max-w-[1280px] flex-col gap-6">
+    <div role="status" aria-label="Memuat detail perangkat" className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
-        <Skeleton className="h-8 w-56" />
-        <Skeleton className="h-4 w-72" />
+        <Skeleton className="h-7 w-48" />
+        <Skeleton className="h-4 w-64" />
       </div>
-      <div className="grid grid-cols-2 border-y border-(--color-border) lg:grid-cols-4">
-        {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="flex flex-col gap-2 p-4">
-            <Skeleton className="h-3.5 w-20" />
-            <Skeleton className="h-7 w-24" />
-            <Skeleton className="h-3.5 w-28" />
-          </div>
-        ))}
+      <div className="grid grid-cols-2 gap-px">
+        {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-20 rounded-none" />)}
       </div>
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className="lg:col-span-8">
-          <TableSkeleton rows={5} cols={4} label="Memuat tabel antarmuka" />
-        </div>
-        <div className="flex flex-col gap-4 lg:col-span-4">
-          <Skeleton className="h-64 w-full rounded-card" />
-          <Skeleton className="h-48 w-full rounded-card" />
-        </div>
-      </div>
+      <Skeleton className="h-48 w-full rounded-card" />
+      <TableSkeleton rows={5} cols={4} label="Memuat tabel antarmuka" />
       <span className="sr-only">Memuat detail perangkat…</span>
     </div>
   )
 }
 
-export default function DeviceDetail({ id }: { id: string }) {
+export default function DeviceDetailPane({ id, onClose }: { id: string; onClose: () => void }) {
   const { d, missing, error, retry } = useDetail(id)
   const maint = useAlarms((s) => s.maint)
   const [copied, setCopied] = useState(false)
 
-  const name = d?.device.name ?? id
-  const crumbs = [{ label: 'Jaringan kampus', href: '/' }, { label: 'Perangkat', href: '/perangkat' }, { label: name }]
   const mapHref = `/digital-twin?node=${encodeURIComponent(id)}`
   const toMap = (
     <a href={mapHref} onClick={(e) => onLinkClick(e, { transition: true })} className={buttonCls({ variant: 'secondary', size: 'md' })}>
@@ -449,54 +445,36 @@ export default function DeviceDetail({ id }: { id: string }) {
       Lihat di peta
     </a>
   )
-  const toMapMobile = (
-    <a
-      href={mapHref}
-      onClick={(e) => onLinkClick(e, { transition: true })}
-      className={iconButtonCls({ variant: 'secondary', size: 'md' })}
-      aria-label="Lihat perangkat di peta"
-      title="Lihat di peta"
-    >
-      <MapIcon aria-hidden="true" className="size-4" />
-    </a>
-  )
+
+  // Padding dan lebar maksimum panel; di layar lebar konten tidak melar sampai tepi
+  const frame = 'mx-auto flex w-full max-w-[960px] flex-col gap-4 p-4 sm:p-6'
 
   if (missing) {
     return (
-      <Shell crumbs={crumbs}>
-        <div className="mx-auto flex max-w-[1280px] flex-col gap-6">
-          <h1 className="sr-only">Perangkat tidak ditemukan</h1>
-          <EmptyState
-            title="Perangkat tidak ditemukan"
-            description={`Tidak ada perangkat dengan ID ${id} di peta. Mungkin sudah dihapus atau diganti namanya.`}
-            action={
-              <Button variant="secondary" onClick={() => navigate('/perangkat')}>
-                Kembali ke daftar perangkat
-              </Button>
-            }
-          />
-        </div>
-      </Shell>
+      <div className={frame}>
+        <EmptyState
+          title="Perangkat tidak ditemukan"
+          description={`Tidak ada perangkat dengan ID ${id} di peta. Mungkin sudah dihapus atau diganti namanya.`}
+          action={<Button variant="secondary" onClick={onClose}>Kembali ke daftar perangkat</Button>}
+        />
+      </div>
     )
   }
 
   if (!d) {
     return (
-      <Shell crumbs={crumbs}>
-        <div className="mx-auto flex max-w-[1280px] flex-col gap-6">
-          <h1 className="sr-only">Detail perangkat {id}</h1>
-          {error ? (
-            <ErrorState
-              title="Gagal memuat detail perangkat"
-              description={`Server tidak merespons (${error}).`}
-              retryLabel="Coba lagi"
-              onRetry={retry}
-            />
-          ) : (
-            <DetailSkeleton />
-          )}
-        </div>
-      </Shell>
+      <div className={frame}>
+        {error ? (
+          <ErrorState
+            title="Gagal memuat detail perangkat"
+            description={`Server tidak merespons (${error}).`}
+            retryLabel="Coba lagi"
+            onRetry={retry}
+          />
+        ) : (
+          <DetailSkeleton />
+        )}
+      </div>
     )
   }
 
@@ -516,135 +494,114 @@ export default function DeviceDetail({ id }: { id: string }) {
     }
   }
 
-  const infoCard = (
-    <Card variant="plain" title="Info perangkat">
-      <dl className="flex flex-col">
-        <InfoRow k="Peran" v={d.info.role} />
-        <InfoRow k="Model" v={d.info.model} />
-        <InfoRow k="Firmware" v={d.info.firmware} />
-        <InfoRow k="VLAN" v={d.info.vlans} mono />
-        <InfoRow k="Uplink" v={d.info.uplink} mono />
-        <InfoRow k="Polling" v={d.info.polling} />
-        <PortSummary id={id} name={d.device.name} />
-      </dl>
-    </Card>
-  )
-
   return (
-    <Shell crumbs={crumbs} actions={toMap} mobileActions={toMapMobile}>
-      <div className="mx-auto flex max-w-[1280px] flex-col gap-6">
-        {error && (
-          <ErrorState
-            title="Sinkronisasi terbaru gagal"
-            description={`Menampilkan data terakhir (${error}).`}
-            retryLabel="Coba lagi"
-            onRetry={retry}
-          />
-        )}
-
-        <PageHeader
-          title={<span className="inline-flex items-center gap-3"><DeviceIcon type={d.device.type} className="size-5 shrink-0" />{d.device.name}</span>}
-          badge={<StatusBadge status={statusTone} />}
-          subtitle={
-            <span className="flex flex-wrap items-center gap-2">
-              {d.device.ip ? (
-                <span className="inline-flex items-center gap-1 rounded-chip bg-(--color-surface) py-0.5 pr-0.5 pl-2 font-mono text-caption text-(--color-fg)">
-                  <span>{d.device.ip}</span>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    aria-label={`Salin IP ${d.device.ip}`}
-                    className="h-6 px-1 pointer-coarse:h-11 pointer-coarse:min-w-11"
-                    onClick={() => void copyIp()}
-                    icon={copied ? <Check aria-hidden="true" className="size-4 shrink-0 text-(--color-success)" /> : <Copy aria-hidden="true" className="size-4" />}
-                  />
-                </span>
-              ) : (
-                <span>tanpa IP</span>
-              )}
-              <span>{[d.info.role, `${d.device.buildingName} ${d.device.floorName}`, d.device.room].filter(Boolean).join(', ')}</span>
-            </span>
-          }
-          actions={<span className="lg:hidden">{toMap}</span>}
+    <div className={frame}>
+      {error && (
+        <ErrorState
+          title="Sinkronisasi terbaru gagal"
+          description={`Menampilkan data terakhir (${error}).`}
+          retryLabel="Coba lagi"
+          onRetry={retry}
         />
+      )}
 
-        <ActiveAlarmBanner id={id} />
+      <PageHeader
+        as="h2"
+        title={<span className="inline-flex items-center gap-3"><DeviceIcon type={d.device.type} className="size-5 shrink-0" />{d.device.name}</span>}
+        badge={<StatusBadge status={statusTone} />}
+        subtitle={
+          <span className="flex flex-wrap items-center gap-2">
+            {d.device.ip ? (
+              <span className="inline-flex items-center gap-1 rounded-chip bg-(--color-surface) py-0.5 pr-0.5 pl-2 font-mono text-caption text-(--color-fg)">
+                <span>{d.device.ip}</span>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  aria-label={`Salin IP ${d.device.ip}`}
+                  className="h-6 px-1 pointer-coarse:h-11 pointer-coarse:min-w-11"
+                  onClick={() => void copyIp()}
+                  icon={copied ? <Check aria-hidden="true" className="size-4 shrink-0 text-(--color-success)" /> : <Copy aria-hidden="true" className="size-4" />}
+                />
+              </span>
+            ) : (
+              <span>tanpa IP</span>
+            )}
+            <span>{[d.info.role, `${d.device.buildingName} ${d.device.floorName}`, d.device.room].filter(Boolean).join(', ')}</span>
+          </span>
+        }
+        actions={toMap}
+      />
 
-        <StatStrip
-          label={`Ringkasan ${d.device.name}`}
-          items={[
-            {
-              id: 'cpu',
-              label: 'CPU',
-              value: `${s.cpu}%`,
-              delta: sign(s.cpuDelta, '%'),
-              tone: s.cpuDelta > 10 ? 'negative' : 'neutral',
-              note: `rata-rata 7 hari ${s.cpuAvg7d}%`,
-            },
-            {
-              id: 'mem',
-              label: 'Memori',
-              value: `${s.mem}%`,
-              delta: sign(s.memDelta, '%'),
-              tone: 'neutral',
-              note: `dari ${s.memTotalGb} GB`,
-            },
-            {
-              id: 'lat',
-              label: 'Latensi ke core',
-              value: d.device.latencyMs === null ? 'timeout' : `${s.latency} ms`,
-              delta: d.device.latencyMs === null ? undefined : sign(s.latencyDelta, ' ms'),
-              tone: d.device.latencyMs === null || s.latencyDelta > 5 ? 'negative' : 'neutral',
-              note: `baseline ${s.baseline} ms`,
-            },
-            {
-              id: 'up',
-              label: 'Uptime',
-              value: d.device.health === 'down' || s.uptimeDays === 0 ? 'Mati' : `${s.uptimeDays} hari`,
-              tone: d.device.health === 'down' || s.uptimeDays === 0 ? 'negative' : 'positive',
-              note: s.uptimeDays ? `reboot terakhir ${s.lastReboot}` : 'sedang tidak merespons',
-            },
-          ]}
-        />
+      <ActiveAlarmBanner id={id} />
 
-        {d.anomaly ? (
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-            <div className="min-w-0 lg:col-span-8">
-              <Why d={d} />
-            </div>
-            <div className="flex min-w-0 flex-col gap-4 lg:col-span-4">
-              <Location id={id} d={d} />
-              <Recommendations d={d} />
-            </div>
-            <Ports d={d} className="lg:col-span-8" />
-            <div className="min-w-0 lg:col-span-4">{infoCard}</div>
+      <StatStrip
+        fit
+        label={`Ringkasan ${d.device.name}`}
+        items={[
+          {
+            id: 'cpu',
+            label: 'CPU',
+            value: `${s.cpu}%`,
+            delta: sign(s.cpuDelta, '%'),
+            tone: s.cpuDelta > 10 ? 'negative' : 'neutral',
+            note: `rata-rata 7 hari ${s.cpuAvg7d}%`,
+          },
+          {
+            id: 'mem',
+            label: 'Memori',
+            value: `${s.mem}%`,
+            delta: sign(s.memDelta, '%'),
+            tone: 'neutral',
+            note: `dari ${s.memTotalGb} GB`,
+          },
+          {
+            id: 'lat',
+            label: 'Latensi ke core',
+            value: d.device.latencyMs === null ? 'timeout' : `${s.latency} ms`,
+            delta: d.device.latencyMs === null ? undefined : sign(s.latencyDelta, ' ms'),
+            tone: d.device.latencyMs === null || s.latencyDelta > 5 ? 'negative' : 'neutral',
+            note: `baseline ${s.baseline} ms`,
+          },
+          {
+            id: 'up',
+            label: 'Uptime',
+            value: d.device.health === 'down' || s.uptimeDays === 0 ? 'Mati' : `${s.uptimeDays} hari`,
+            tone: d.device.health === 'down' || s.uptimeDays === 0 ? 'negative' : 'positive',
+            note: s.uptimeDays ? `reboot terakhir ${s.lastReboot}` : 'sedang tidak merespons',
+          },
+        ]}
+      />
+
+      {d.anomaly ? (
+        <Why d={d} />
+      ) : (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-card bg-(--color-surface) px-4 py-3 text-body"
+        >
+          <div className="flex flex-wrap items-center gap-3">
+            <StatusBadge status="up" label="AI Normal" compact />
+            <span className="text-(--color-fg)">Tidak ada anomali di atas ambang 0.80 untuk perangkat ini.</span>
           </div>
-        ) : (
-          <>
-            <div
-              role="status"
-              className="flex flex-wrap items-center justify-between gap-2 rounded-card bg-(--color-surface) px-4 py-3 text-body"
-            >
-              <div className="flex flex-wrap items-center gap-3">
-                <StatusBadge status="up" label="AI Normal" compact />
-                <span className="text-(--color-fg)">Tidak ada anomali di atas ambang 0.80 untuk perangkat ini.</span>
-              </div>
-              <span className="text-caption text-(--color-muted)">Pemantauan trafik, latensi, dan pola klien aktif</span>
-            </div>
+          <span className="text-caption text-(--color-muted)">Pemantauan trafik, latensi, dan pola klien aktif</span>
+        </div>
+      )}
 
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-              <div className="flex min-w-0 flex-col gap-4 lg:col-span-8">
-                <Ports d={d} />
-                {d.recommendations.length > 0 && <Recommendations d={d} />}
-              </div>
-              <div className="flex min-w-0 flex-col gap-4 lg:col-span-4">
-                <Location id={id} d={d} />
-                {infoCard}
-              </div>
-            </div>
-          </>
-        )}
-      </div>
-    </Shell>
+      <Ports d={d} />
+      {(d.anomaly || d.recommendations.length > 0) && <Recommendations d={d} />}
+      <Location id={id} d={d} />
+
+      <Card variant="plain" title="Info perangkat">
+        <dl className="flex flex-col">
+          <InfoRow k="Peran" v={d.info.role} />
+          <InfoRow k="Model" v={d.info.model} />
+          <InfoRow k="Firmware" v={d.info.firmware} />
+          <InfoRow k="VLAN" v={d.info.vlans} mono />
+          <InfoRow k="Uplink" v={d.info.uplink} mono />
+          <InfoRow k="Polling" v={d.info.polling} />
+          <PortSummary id={id} name={d.device.name} />
+        </dl>
+      </Card>
+    </div>
   )
 }

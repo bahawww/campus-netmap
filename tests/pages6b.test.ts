@@ -5,6 +5,7 @@ const read = (rel: string) => readFileSync(new URL(`../${rel}`, import.meta.url)
 
 const TARGETS = [
   'src/pages/Alarms.tsx',
+  'src/pages/AlarmSplit.tsx',
   'src/pages/Anomalies.tsx',
   'src/pages/Monitoring.tsx',
   'src/formwork/AreaChart.tsx',
