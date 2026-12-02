@@ -125,7 +125,8 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
   }
 
   const buildDevices = () => {
-    disposeGroup(devGroup) // geometri model milik `geos` (dibagi): disposeGroup hanya membuang InstancedMesh-nya
+    for (const o of devGroup.children) (o as THREE.InstancedMesh).dispose() // buang buffer instance saja; geometri model `geos` dibagi, dibuang di onRemove
+    devGroup.clear()
     if (!geos) return
     const byType = new Map<DeviceType, TwinDevice[]>()
     for (const d of devs) byType.set(d.type, [...(byType.get(d.type) ?? []), d])
@@ -199,7 +200,8 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
     },
     onRemove() {
       disposeGroup(bld)
-      disposeGroup(devGroup)
+      for (const o of devGroup.children) (o as THREE.InstancedMesh).dispose()
+      devGroup.clear()
       for (const g of Object.values(geos ?? {})) { g.body.dispose(); g.led.dispose() }
       for (const x of [...Object.values(mats).map((v) => v.m), fat, bodyMat, ledMat]) x.dispose()
       env?.dispose()

@@ -72,9 +72,9 @@ describe('twin3d geometri GPU', () => {
 describe('twin3d perangkat', () => {
   it('skala nyata di zoom sangat dekat, dijepit minimal DEV_MIN_PX dan maksimal DEV_MAX_M', () => {
     expect(deviceScale('ap', 1000)).toBe(1) // 0,2 m × 1000 px/m = 200 px: tanpa pembesaran
-    const near = deviceScale('ap', 20)
-    expect(Math.max(DEVICE_SIZE.ap.w, DEVICE_SIZE.ap.h) * near * 20).toBeCloseTo(DEV_MIN_PX, 6)
-    expect(Math.max(DEVICE_SIZE.ap.w, DEVICE_SIZE.ap.d) * deviceScale('ap', 0.01)).toBeCloseTo(DEV_MAX_M, 6) // zoom jauh: tidak raksasa
+    const dim = Math.max(DEVICE_SIZE.ap.w, DEVICE_SIZE.ap.d, DEVICE_SIZE.ap.h)
+    expect(dim * deviceScale('ap', 20) * 20).toBeCloseTo(DEV_MIN_PX, 6)
+    expect(dim * deviceScale('ap', 0.01)).toBeCloseTo(DEV_MAX_M, 6) // zoom jauh: tidak raksasa
     expect(deviceScale('server', 0.01)).toBeGreaterThanOrEqual(1) // tak pernah lebih kecil dari ukuran nyata
   })
   it('AP menggantung di bawah puncak deviceCube (jangkar label); server berdiri di pelat; ikut faktor terurai', () => {
