@@ -51,12 +51,12 @@ describe('Fase 6a — kontrak fungsional Ringkasan, Perangkat, Detail, dan MapPa
     expect(src).toContain("useQueryState<Range>('rentang', '24h'")
     expect(src).toContain('/laporan#ekspor')
     expect(src).not.toContain("import('../report')")
-    // Showcase Opsi 0: baris hero 1 KpiTile besar + 3 kecil, kartu tanpa garis, animasi masuk bertahap
-    expect(src).toContain('variant="hero"')
+    // Ringkasan v3: peta mini + panel "Perlu perhatian" (tanpa KPI hero), kartu tanpa garis
     expect(src).toContain('variant="plain"')
-    expect(src).toContain('enterDelay(')
+    expect(src).toContain('Perlu perhatian')
+    expect(src).not.toContain('variant="hero"')
     expect(src).not.toContain('<StatStrip')
-    for (const sym of ['StatusBadge', 'DataTable', 'Button', 'EmptyState', 'ErrorState', 'Skeleton', 'TableSkeleton']) {
+    for (const sym of ['StatusBadge', 'Button', 'EmptyState', 'ErrorState', 'Skeleton']) {
       expect(src).toContain(sym)
     }
   })
@@ -98,13 +98,23 @@ describe('Fase 6a — kontrak fungsional Ringkasan, Perangkat, Detail, dan MapPa
     }
   })
 
-  it('MapPanel menjaga preview (cooperativeGestures) dan memisahkan kontrol Fisik|Logis dari overlay mode Logis', () => {
+  it('MapPanel: peta mini statis tanpa tile eksternal, dan daftar gedung sebagai jalur papan ketik', () => {
     const src = byName['src/pages/MapPanel.tsx']
-    expect(src).toContain('<MapView {...data} preview')
-    expect(src).toContain("'glass rounded-card'") // panel melayang = kaca (rim + bayangan di utilitas glass)
-    expect(src).toContain('label="Tampilan peta"')
-    expect(src).toContain("mode === 'fisik'")
-    expect(src).toContain("mode === 'logis'")
+    expect(src).not.toContain('<MapView') // peta mini tersendiri; MapView penuh tetap milik /digital-twin
+    expect(src).toContain("import '../maplibreWorker'")
+    expect(src).toContain('dragPan={false}')
+    expect(src).toContain('scrollZoom={false}')
+    expect(src).toContain('sources: {}') // tanpa tile eksternal
+    expect(src).toContain('getCanvas().tabIndex = -1')
+    expect(src).toContain('aria-label="Daftar gedung"')
+    expect(src).toContain('/digital-twin?b=') // pilihan gedung dibaca TwinBody dari ?b=
+  })
+
+  it('Overview memuat MapPanel malas dan menaruh panel lebih dulu di DOM', () => {
+    const src = byName['src/pages/Overview.tsx']
+    expect(src).toContain("lazy(() => import('./MapPanel'))")
+    expect(src).not.toMatch(/^import .*maplibre|^import .*react-map-gl/m)
+    expect(src.indexOf('<AttentionPanel')).toBeLessThan(src.indexOf('<MapPanel'))
   })
 })
 
@@ -116,13 +126,5 @@ describe('Showcase Opsi 0 — kartu polos dan sparkline KPI (keputusan owner 202
       expect(cards.length, f).toBeGreaterThan(0)
       for (const c of cards) expect(c, f).toContain('variant="plain"')
     }
-  })
-
-  it('KPI latensi & throughput di Ringkasan memakai Sparkline beraksen lewat slot spark; hero tanpa spark', () => {
-    const src = byName['src/pages/Overview.tsx']
-    expect(src).toContain('spark={s && <Sparkline values={s.latencySpark}')
-    expect(src).toContain('spark={s && <Sparkline values={s.throughputSpark}')
-    expect(src.match(/spark=\{/g)).toHaveLength(2)
-    expect(src).toContain('tone="chart-1"')
   })
 })
