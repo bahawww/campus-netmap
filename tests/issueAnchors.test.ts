@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { issueAnchor, issuesToGeoJSON, useIssues, type Issue } from '../src/checks'
+import { issueAnchor, issueRadius, issuesToGeoJSON, useIssues, type Issue } from '../src/checks'
 import { close, halfwayAlong, rectRing, type Pt } from '../src/geo'
 import type { Data } from '../src/dataStore'
 
@@ -155,5 +155,12 @@ describe('useIssues store', () => {
     expect(useIssues.getState().issues).toEqual(sample)
     useIssues.getState().setIssues([])
     expect(useIssues.getState().issues).toEqual([])
+  })
+})
+
+describe('issueRadius', () => {
+  it('error lebih besar dari peringatan, dan keduanya positif', () => {
+    expect(issueRadius('err')).toBeGreaterThan(issueRadius('warn'))
+    expect(issueRadius('warn')).toBeGreaterThan(0)
   })
 })

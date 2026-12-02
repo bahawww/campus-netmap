@@ -8,6 +8,7 @@ import type { Building, Devices, Doors, Link, Rooms } from '../src/types'
 import type { Pt } from '../src/geo'
 import type { TwinHit } from '../src/components/twin3dGeom'
 import { resolvePick, type PickInput } from '../src/components/mapPick'
+import { useIssues } from '../src/checks'
 
 vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1', origin: 'http://127.0.0.1:1', pathname: '/digital-twin', search: '', hash: '' })
 
@@ -319,6 +320,40 @@ describe('MapView pick karakterisasi (harness tanpa WebGL)', () => {
   afterEach(() => {
     cleanup()
     vi.clearAllMocks()
+  })
+
+  it('PERILAKU BARU: klik penanda isu di edit 2D memilih semua perangkat isu, bukan hanya perangkat di bawahnya', async () => {
+    await mountMap(false)
+    act(() => {
+      useMapStore.setState({ buildingId: 'b1', level: 0 })
+      useEditor.setState({ editing: true, tool: 'select', selectedIds: [] })
+      useIssues.setState({ issues: [{ key: 'noip-d1', sev: 'err', text: 'IP sama', bid: 'b1', level: 0, ids: ['d1', 'd2'] }] })
+    })
+    const feats = [
+      { layer: { id: 'devices-hit' }, properties: { id: 'd1', building: 'b1', level: 0 } },
+      { layer: { id: 'issues-hit' }, properties: { id: 'noip-d1', bid: 'b1', level: 0, ids: '["d1","d2"]' } },
+    ]
+    act(() => mapMock.captured.onMouseDown!(makeEvt(feats)))
+    act(() => mapMock.captured.onClick!(makeEvt(feats)))
+    expect(useEditor.getState().selectedIds).toEqual(['d1', 'd2'])
+    act(() => useIssues.setState({ issues: [] }))
+  })
+
+  it('PERILAKU BARU: klik penanda isu tanpa ids (bentuk lantai fo-*) jatuh ke perangkat di bawahnya, tidak memilih kosong', async () => {
+    await mountMap(false)
+    act(() => {
+      useMapStore.setState({ buildingId: 'b1', level: 0 })
+      useEditor.setState({ editing: true, tool: 'select', selectedIds: [] })
+      useIssues.setState({ issues: [{ key: 'fo-b1-0', sev: 'err', text: 'Bentuk keluar denah', bid: 'b1', level: 0, ids: [] }] })
+    })
+    const feats = [
+      { layer: { id: 'devices-hit' }, properties: { id: 'd1', building: 'b1', level: 0 } },
+      { layer: { id: 'issues-hit' }, properties: { id: 'fo-b1-0', bid: 'b1', level: 0, ids: '[]' } },
+    ]
+    act(() => mapMock.captured.onMouseDown!(makeEvt(feats)))
+    act(() => mapMock.captured.onClick!(makeEvt(feats)))
+    expect(useEditor.getState().selectedIds).toEqual(['d1'])
+    act(() => useIssues.setState({ issues: [] }))
   })
 
   it('PERILAKU BARU: perbedaan 1 - edit 3D alat select mengirim floorLevel ke pick kabel sehingga kabel di bawah lantai kalah dari lantai', async () => {
@@ -716,6 +751,47 @@ function mkInput(over: Partial<PickInput> = {}): PickInput {
 }
 
 describe('resolvePick (fungsi murni tanpa WebGL)', () => {
+  it('PERILAKU BARU: penanda isu menang atas perangkat dan kabel di bawahnya saat edit 2D alat select', () => {
+    const feats = [
+      { layer: { id: 'devices-hit' }, properties: { id: 'd1', building: 'b1', level: 0 } },
+      { layer: { id: 'links-hit' }, properties: { id: 'l1' } },
+      { layer: { id: 'issues-hit' }, properties: { id: 'noip-d1', bid: 'b1', level: 0, ids: '["d1","d2"]' } },
+    ]
+    expect(resolvePick(mkInput({ editing: true, feats }))).toEqual({ kind: 'issue', id: 'noip-d1', level: 0, building: 'b1' })
+  })
+
+  it('PERILAKU BARU: penanda isu ids kosong tidak memegang klik, hasil jatuh ke perangkat di bawahnya', () => {
+    const feats = [
+      { layer: { id: 'devices-hit' }, properties: { id: 'd1', building: 'b1', level: 0 } },
+      { layer: { id: 'issues-hit' }, properties: { id: 'fo-b1-0', bid: 'b1', level: 0, ids: '[]' } },
+    ]
+    expect(resolvePick(mkInput({ editing: true, feats }))).toEqual({ kind: 'device', id: 'd1', level: 0, building: 'b1' })
+  })
+
+  it('PERILAKU BARU: pin menang atas penanda isu di koordinat yang sama', () => {
+    const feats = [
+      { layer: { id: 'pins-hit' }, properties: { id: 'p1', building: 'b1', level: 0 } },
+      { layer: { id: 'issues-hit' }, properties: { id: 'noip-d1', bid: 'b1', level: 0, ids: '["d1","d2"]' } },
+    ]
+    expect(resolvePick(mkInput({ editing: true, feats }))).toEqual({ kind: 'pin', id: 'p1', level: 0, building: 'b1' })
+  })
+
+  it.each([
+    ['alat link', { tool: 'link' as const }],
+    ['mode simulasi', { sim: true }],
+    ['mode pilih gedung', { bmode: true }],
+    ['edit 3D', { show3d: true }],
+    ['mode ringkasan', { overview: true }],
+    ['mode lihat', { editing: false }],
+  ])('PERILAKU BARU: penanda isu tidak dipilih saat %s', (_, over) => {
+    const feats = [
+      { layer: { id: 'devices-hit' }, properties: { id: 'd1', building: 'b1', level: 0 } },
+      { layer: { id: 'issues-hit' }, properties: { id: 'noip-d1', bid: 'b1', level: 0, ids: '["d1"]' } },
+    ]
+    const hit = resolvePick(mkInput({ editing: true, feats, ...over }))
+    expect(hit.kind).not.toBe('issue')
+  })
+
   it('PERILAKU BARU: resolvePick perbedaan 1 - edit 3D select mengirim floorLevel hasil twin ke cable()', () => {
     const cable = vi.fn((lv?: number) => (lv === 2 ? null : 'c-low'))
     const hit = resolvePick(mkInput({
