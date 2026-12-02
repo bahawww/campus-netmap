@@ -7,6 +7,7 @@ import {
   FileText,
   Gauge,
   LayoutGrid,
+  MousePointer2,
   Map as MapIcon,
   Monitor,
   MonitorPlay,
@@ -21,6 +22,9 @@ import {
 import { isOpen, useAlarms } from '../alarms'
 import { useMe } from '../collab'
 import { useDataStore } from '../dataStore'
+import { editorActions } from '../editorActions'
+import { useEditor } from '../editorStore'
+import { kbd } from '../ui'
 import { floorName } from '../dataUtil'
 import { effStatus, useLiveDevices, type St } from '../live'
 import { devicePath, navigate } from '../router'
@@ -247,6 +251,28 @@ function CommandPaletteBody({ onClose }: { onClose: () => void }) {
         icon: act.icon,
         run: act.run,
       })
+    }
+
+    // 6. Aksi editor (hanya saat mode edit; sama dengan menu klik-kanan, plus yang tidak bertanda menu)
+    if (useEditor.getState().editing) {
+      let n = 0
+      for (const a of editorActions()) {
+        if (!q && n >= 6) break
+        if (!a.enabled() || !matches(q, [a.label, a.keywords, a.group])) continue
+        n++
+        out.push({
+          id: `editor:${a.id}`,
+          group: 'Editor',
+          label: a.label,
+          meta: a.group,
+          icon: <MousePointer2 aria-hidden="true" className="size-4 shrink-0 text-(--color-muted)" />,
+          badge: a.shortcut ? <kbd className={kbd}>{a.shortcut}</kbd> : undefined,
+          run: () => {
+            onClose()
+            a.run()
+          },
+        })
+      }
     }
 
     return out
