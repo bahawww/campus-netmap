@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { redo, undo } from '../collab'
 import { editorActions } from '../editorActions'
 import { mods, useEditor } from '../editorStore'
+import { togglePlanHidden } from '../planActions'
 import type { DeviceType } from '../types'
 
 // Pintasan keyboard editor (gaya CAD): dipasang selama panel editor terbuka
@@ -32,6 +33,7 @@ export function useEditorShortcuts() {
         if (!bm && k === 'o') { s.setTool('void'); return }
         if (!bm && k === 't') { if (s.tool === 'stair') s.setStairKind(s.stairKind === 'straight' ? 'landing' : s.stairKind === 'landing' ? 'u' : 'straight'); else s.setTool('stair'); return } // T lagi = ganti bentuk
         if (!bm && k === 's') { const ids = s.selectedIds; s.setTool('split'); s.select(ids); return } // pilihan dibawa: hanya ruangan itu yang dipotong
+        if (k === 'u') { togglePlanHidden(); return }
         if (k === 'x') { s.toggleFocus(); return }
         if (k === 'f') { s.requestFit(); return }
         if (k === 'l') { s.toggleLock(); return }
