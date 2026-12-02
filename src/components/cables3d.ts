@@ -6,6 +6,7 @@ import { EXPLODE_DEFAULT, elevation, explodeFactor, linkMeta, linkScope } from '
 import { effStatus, type LiveState } from '../live'
 import type { MapPalette } from '../mapPalette'
 import type { DeviceProps, Devices, Link } from '../types'
+import { acquireRenderer, beginFrame, releaseRenderer } from './twin3dRenderer'
 
 export const CABLES_3D_LAYER_ID = 'cables-3d'
 export const CABLE_CEIL_Z = 2.5 // m di atas alas lantai, dekat plafon
@@ -326,11 +327,10 @@ export function createCables3dLayer(id = CABLES_3D_LAYER_ID): Cables3dLayer {
     renderingMode: '3d',
     onAdd(m, gl) {
       map = m
-      renderer = new THREE.WebGLRenderer({ canvas: m.getCanvas(), context: gl, antialias: true })
-      renderer.autoClear = false
+      renderer = acquireRenderer(m.getCanvas(), gl) // dibagi dengan layer gedung/perangkat (twin3dScene)
       rebuild(pending)
     },
-    render(_gl, args) {
+    render(gl, args) {
       if (!renderer || !group.children.length) return
       lastMainMatrix.fromArray(args.defaultProjectionData.mainMatrix)
       camera.projectionMatrix.copy(lastMainMatrix).multiply(origin)
@@ -342,13 +342,13 @@ export function createCables3dLayer(id = CABLES_3D_LAYER_ID): Cables3dLayer {
         e.mat.uniforms.time.value = t
         if (cv) { e.mat.uniforms.res.value.set(cv.width, cv.height); e.mat.uniforms.width.value = CABLE_PX * dpr }
       }
-      renderer.resetState()
+      beginFrame(renderer, gl)
       renderer.render(scene, camera)
       if (trace) map?.triggerRepaint() // frame loop hanya selama jejak aktif (denyut bergerak)
     },
-    onRemove() {
+    onRemove(_m, gl) {
       clearGeometry()
-      renderer?.dispose()
+      if (renderer) releaseRenderer(gl)
       renderer = null
       map = null
       hasMatrix = false
