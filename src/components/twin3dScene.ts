@@ -30,7 +30,7 @@ export interface Twin3dLayer extends CustomLayerInterface {
 const MAX_LV = 32
 const LINE_PX = 2 // garis tebal lantai aktif
 // alpha per tier [biasa, aktif, hantu]
-const A_SLAB: [number, number, number] = [0.2, 0.28, 0.05], A_WALL: [number, number, number] = [0.32, 0.42, 0.06], A_STEP: [number, number, number] = [0.6, 0.75, 0.1], A_EDGE: [number, number, number] = [0.55, 0.9, 0.18]
+const A_SLAB: [number, number, number] = [0.2, 0.28, 0.06], A_WALL: [number, number, number] = [0.32, 0.42, 0.08], A_STEP: [number, number, number] = [0.6, 0.75, 0.12], A_EDGE: [number, number, number] = [0.55, 0.9, 0.3]
 
 const V_HEAD = 'attribute vec4 aExp;\nattribute vec2 aMeta;\nuniform float uF;\nuniform float uLv[' + MAX_LV + '];\nvarying float vTier;\nvarying float vHealth;\n'
 const V_BODY = `#include <begin_vertex>
@@ -68,8 +68,8 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
   const shared: Shared = { uF: { value: explodeFactor(EXPLODE_DEFAULT) }, uLv: { value: new Float32Array(MAX_LV) }, uCurLv: { value: -1 } }
   const b = pal.b3d
   const mats = {
-    slab: explodeMat(new THREE.MeshStandardMaterial({ color: b.slab, roughness: 0.2, metalness: 0, transparent: true, depthWrite: false, side: THREE.DoubleSide }), shared, { cur: b.curSlab, ghost: b.ghostSlab, alpha: A_SLAB }, 1),
-    wall: explodeMat(new THREE.MeshStandardMaterial({ color: b.wall, roughness: 0.2, metalness: 0, transparent: true, depthWrite: false, side: THREE.DoubleSide }), shared, { cur: b.curWall, ghost: b.ghostWall, alpha: A_WALL }, 2),
+    slab: explodeMat(new THREE.MeshStandardMaterial({ color: b.slab, roughness: 0.6, metalness: 0, transparent: true, depthWrite: false, side: THREE.DoubleSide }), shared, { cur: b.curSlab, ghost: b.ghostSlab, alpha: A_SLAB }, 1),
+    wall: explodeMat(new THREE.MeshStandardMaterial({ color: b.wall, roughness: 0.6, metalness: 0, transparent: true, depthWrite: false, side: THREE.DoubleSide }), shared, { cur: b.curWall, ghost: b.ghostWall, alpha: A_WALL }, 2),
     step: explodeMat(new THREE.MeshStandardMaterial({ color: b.step, roughness: 0.5, metalness: 0, transparent: true, depthWrite: false, side: THREE.DoubleSide }), shared, { cur: b.step, ghost: b.ghostWall, alpha: A_STEP }, 3),
     edge: explodeMat(new THREE.LineBasicMaterial({ color: b.edge, transparent: true, depthWrite: false }), shared, { cur: b.curEdge, ghost: b.ghostWall, warn: pal.bld.outlineWarn, down: pal.bld.outlineDown, alpha: A_EDGE }, 4),
   }
