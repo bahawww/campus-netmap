@@ -1,13 +1,18 @@
+import { MercatorCoordinate } from 'maplibre-gl'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { mPerDeg, open, pointInRing, type Pt } from '../geo'
+import { open, pointInRing, type Pt } from '../geo'
 import type { DeviceType } from '../types'
 import { DEVICE_SIZE } from './deviceModels3d'
 import { SLAB_H, type StoreyFeature } from './storeys3d'
 
-// Kerangka lokal RTC gedung: x timur, y utara, z atas (meter) relatif jangkar, supaya float32 tidak bergetar di zoom dekat
+// Kerangka lokal RTC gedung: x timur, y utara, z atas (meter skala jangkar) relatif jangkar, supaya float32 tidak bergetar di zoom dekat.
+// Lewat Mercator (bukan mPerDeg) agar persis menempel peta & kabel: model = translate(jangkar)·scale(s, −s, s), s = mercator/meter.
 export type ToLocal = (p: Pt) => Pt
-export const localFrame = (anchor: Pt): ToLocal => { const k = mPerDeg(anchor[1]); return (p) => [(p[0] - anchor[0]) * k.x, (p[1] - anchor[1]) * k.y] }
+export function localFrame(anchor: Pt): ToLocal {
+  const o = MercatorCoordinate.fromLngLat(anchor, 0), s = o.meterInMercatorCoordinateUnits()
+  return (p) => { const m = MercatorCoordinate.fromLngLat(p, 0); return [(m.x - o.x) / s, (o.y - m.y) / s] }
+}
 
 type Exp = StoreyFeature['properties']
 // Tinggi verteks pada faktor terurai f: rumus SAMA dengan BASE_EXPR/TOP_EXPR (twin3d.ts); EXPLODE_GLSL = versi shader-nya
