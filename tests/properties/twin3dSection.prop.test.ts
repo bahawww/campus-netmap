@@ -112,11 +112,11 @@ describe('pickTwin menghormati bidang potong', () => {
 
     // Potong Z di bawah lantai 1 (z <= 2.0): lantai 1 dan perangkat di lantai 1 terpotong -> kena lantai 0
     const planesZ = [{ nx: 0, ny: 0, nz: -1, c: 2.0 }]
-    expect(pickTwin(down(5, 0), [dev], polys, () => 0, 1, planesZ)).toEqual({ kind: 'slab', level: 0 })
+    expect(pickTwin(down(5, 0), [dev], polys, () => 0, 1, planesZ)).toEqual({ kind: 'slab', level: 0, at: [5, 0] })
 
     // Potong X <= 3.0: perangkat di x=[4..6] terpotong, titik x=5 di pelat juga terpotong -> null; titik x=1 kena lantai 1
     const planesX = [{ nx: -1, ny: 0, nz: 0, c: 3.0 }]
     expect(pickTwin(down(5, 0), [dev], polys, () => 0, 1, planesX)).toBeNull()
-    expect(pickTwin(down(1, 0), [dev], polys, () => 0, 1, planesX)).toEqual({ kind: 'slab', level: 1 })
+    expect(pickTwin(down(1, 0), [dev], polys, () => 0, 1, planesX)).toEqual({ kind: 'slab', level: 1, at: [1, 0] })
   })
 })

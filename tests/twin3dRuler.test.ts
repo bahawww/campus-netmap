@@ -31,7 +31,7 @@ describe('twin3dRuler & pickTwinAt', () => {
     const ray = new THREE.Ray(new THREE.Vector3(c[0], c[1], 500), new THREE.Vector3(0, 0, -1))
     const hit = pickTwinAt(ray, [], polys, () => 0, f)
     expect(hit).not.toBeNull()
-    expect(hit!.hit).toEqual({ kind: 'slab', level: 1 })
+    expect(hit!.hit).toMatchObject({ kind: 'slab', level: 1 })
     expect(hit!.z0).toBeCloseTo(4.5, 6)
     expect(hit!.off).toBeCloseTo(SLAB_H, 6)
     expect(hit!.fh).toBe(0)

@@ -110,7 +110,7 @@ export function deviceBox(d: TwinDevice, toLocal: ToLocal, f: number, pxPerM: nu
 }
 
 // ── Pick: sinar di ruang lokal (unproject invers matriks kamera), prioritas perangkat → tangga → pelat → pelat hantu ──
-export type TwinHit = { kind: 'device'; id: string; level: number } | { kind: 'stair' | 'slab' | 'ghost'; level: number }
+export type TwinHit = { kind: 'device'; id: string; level: number } | { kind: 'stair' | 'slab' | 'ghost'; level: number; at: Pt }
 export interface PickPoly { kind: 'slab' | 'step'; level: number; p: Exp; rings: Pt[][] }
 export const pickPolys = (feats: StoreyFeature[], toLocal: ToLocal): PickPoly[] =>
   feats.flatMap((ft) => (ft.properties.kind === 'slab' || ft.properties.kind === 'step' ? [{ kind: ft.properties.kind, level: ft.properties.level, p: ft.properties, rings: rings(ft, toLocal) }] : []))
@@ -159,5 +159,5 @@ export function pickTwinAt(ray: THREE.Ray, devs: { id: string; level: number; z0
   const pool = cand.some((x) => x.rank < 2) ? cand.filter((x) => x.rank < 2) : cand
   const near = pool.reduce<(typeof cand)[number] | undefined>((m, x) => (!m || x.t < m.t ? x : m), undefined)
   const c = near && (pool.find((x) => x.rank === 0 && x.t - near.t <= 0.05) ?? near)
-  return c ? { hit: { kind: c.rank === 0 ? 'stair' : c.rank === 1 ? 'slab' : 'ghost', level: c.level }, x: c.x, y: c.y, z0: c.p.z0, off: c.p.offTop, fh: c.p.fh } : null
+  return c ? { hit: { kind: c.rank === 0 ? 'stair' : c.rank === 1 ? 'slab' : 'ghost', level: c.level, at: [c.x, c.y] }, x: c.x, y: c.y, z0: c.p.z0, off: c.p.offTop, fh: c.p.fh } : null
 }
