@@ -10,6 +10,7 @@ import { center, open, sizeM, type Pt } from '../../geo'
 import { useEditorShortcuts } from '../editorShortcuts'
 import { floorLabel as floorLabelOf } from '../../dataUtil'
 import { KINDS } from './consts'
+import { useAutoNumberOpen } from '../../autoNumberActions'
 
 // Semua state, store, dan turunan data yang dipakai bersama oleh shell EditorPanel dan tab-tabnya.
 export function useEditorCtx() {
@@ -35,6 +36,9 @@ export function useEditorCtx() {
   const [showData, setShowData] = useState(false)
   const [query, setQuery] = useState('') // pencarian di tab Cari & daftar
   const [insertAt, setInsertAt] = useState<'top' | 'below'>('top') // lantai baru: paling atas / di bawah lantai aktif
+  // Aksi "Nomori otomatis" dari menu/palette: pastikan inspektor (tempat panelnya) tampil lagi
+  const wantNumber = useAutoNumberOpen((s) => s.want)
+  useEffect(() => { if (wantNumber) { setDismissedSelKey(''); setShowData(false) } }, [wantNumber])
   const { showLinks, showLabels, toggleView } = useMapStore(useShallow((s) => ({ showLinks: s.showLinks, showLabels: s.showLabels, toggleView: s.toggleView })))
 
   // Pindah gedung/lantai: buang pilihan yang tidak ada di lantai baru (pilihan yang dibuat bersamaan dengan pindah lantai tetap)
