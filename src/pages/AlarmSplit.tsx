@@ -122,7 +122,7 @@ function AlarmDetail({ alarm: a, all, edit, now, search, onDone, onManageMaint }
 
       {err && <ErrorState title="Aksi alarm gagal" description={err} />}
 
-      {a.suppressed && open && (
+      {!!a.suppressed && open && (
         <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-(--color-warning)/40 bg-(--color-surface-warning) px-4 py-3 text-body text-(--color-fg)">
           <span>Diredam oleh window maintenance: notifikasi Telegram tidak dikirim selama window aktif.</span>
           <Button size="sm" variant="secondary" onClick={onManageMaint}>Kelola window</Button>
