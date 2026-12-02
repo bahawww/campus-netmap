@@ -92,6 +92,15 @@ export interface MapPalette {
   }
   // Coverage RSSI: [hijau >= -60, kuning >= -70, oranye >= -75, merah < -75]
   rssi: readonly [string, string, string, string]
+  // Diff visual antar versi snapshot: tambah hijau, ubah kuning, hapus merah
+  diff: {
+    added: string
+    modified: string
+    removed: string
+    addedFill: string
+    modifiedFill: string
+    removedFill: string
+  }
   // 8 warna kolaborator: hue berbeda, jauh dari aksen biru dan merah/oranye status
   peer: readonly string[]
 }
@@ -185,6 +194,14 @@ export const MAP: Record<'light' | 'dark', MapPalette> = {
       riserFill: '#FFFFFF',
     },
     rssi: ['#34C759', '#FFCC00', '#FF9500', '#FF3B30'],
+    diff: {
+      added: '#1F6F48',
+      modified: '#9A5F00',
+      removed: '#C2413A',
+      addedFill: '#D4EFE0',
+      modifiedFill: '#F6EAD0',
+      removedFill: '#F6E1DC',
+    },
     peer: ['#0E6251', '#48C9B0', '#B84A78', '#B8D8BA', '#5A4A8C', '#C08BD6', '#1F2A44', '#1E5E2E'],
   },
   dark: {
@@ -275,6 +292,14 @@ export const MAP: Record<'light' | 'dark', MapPalette> = {
       riserFill: '#161922',
     },
     rssi: ['#30D158', '#FFD60A', '#FF9F0A', '#FF453A'],
+    diff: {
+      added: '#5FC48A',
+      modified: '#E3A04A',
+      removed: '#F27A72',
+      addedFill: '#15291F',
+      modifiedFill: '#2B2012',
+      removedFill: '#3A1E22',
+    },
     peer: ['#0E6251', '#48C9B0', '#B84A78', '#B8D8BA', '#5A4A8C', '#C08BD6', '#1F2A44', '#1E5E2E'],
   },
 }
