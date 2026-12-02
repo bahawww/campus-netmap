@@ -1,16 +1,37 @@
 // Contoh balasan terdokumentasi untuk docs/invariants.md (status CONTOH BALASAN).
 // Tiap `it.fails` menegaskan invarian seperti tertulis; tes ini lolos karena invarian GAGAL pada input di dalamnya.
 // Bila suatu saat kode diperbaiki, `it.fails` menjadi merah: ganti ke `it` dan perbarui status di dokumen.
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import * as Y from 'yjs'
 import { attachValidator, makeWhoOf } from '../../server/validate'
-import { mPerDeg, polysOverlap, rectRing, type Pt } from '../../src/geo'
+import { fitsBuilding, floorShape, mPerDeg, open, polysOverlap, rectRing, ringInRing, simpleRing, type Pt } from '../../src/geo'
 import { cableGrid, routeOnGrid } from '../../src/cableRoute'
+import { stairIndex } from '../../src/stairs'
+
+vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
+const { useDataStore } = await import('../../src/dataStore')
+const { maps, provider, ydoc } = await import('../../src/collab')
+
+provider.synced = true
+provider.disconnect()
 
 const tick = () => new Promise((r) => setTimeout(r, 0))
 const O: Pt = [110.43, -7.05]
 const m = mPerDeg(O[1])
 const P = (x: number, y: number): Pt => [O[0] + x / m.x, O[1] + y / m.y]
+const close = (pts: Pt[]) => [...pts, pts[0]]
+const put = (items: { id: string; v: unknown }[], mp: Map<string, unknown>) => { mp.clear(); items.forEach((i) => mp.set(i.id, i.v)) }
+
+async function seedStore(b: unknown, rooms: unknown[] = []) {
+  ydoc.transact(() => {
+    put([{ id: (b as { id: string }).id, v: b }], maps.buildings as never)
+    put(rooms.map((v) => ({ id: (v as { properties: { id: string } }).properties.id, v })), maps.rooms as never)
+    put([], maps.devices as never)
+    ;(maps.links as never as Map<string, unknown>).clear()
+    ;(maps.doors as never as Map<string, unknown>).clear()
+  }, 'seed')
+  await useDataStore.getState().load()
+}
 
 describe('contoh balasan invarian', () => {
   // Invarian 2. Validator memeriksa tiap entitas terhadap isi dokumen SETELAH transaksi, lalu mengembalikan yang gagal satu per satu.
@@ -54,11 +75,12 @@ describe('contoh balasan invarian', () => {
     doc.getMap('links').forEach((l) => { const x = l as { a: string; b: string }; expect(doc.getMap('devices').has(x.a) && doc.getMap('devices').has(x.b)).toBe(true) })
   })
 
-  // Invarian 7(c). Ruangan 10 m × 2 cm: luas 0,2 m² > 0, tetapi semua titik uji polysOverlap berada dalam toleransi tepi 2e-7° (~2,2 cm),
-  // dan titik "5 cm ke dalam" jatuh di luar ruangan sendiri lalu dibuang.
-  it.fails('inv 7c: polysOverlap(A, A) untuk ruangan tipis 10 m × 2 cm', () => {
-    const A = rectRing(P(0, 0), P(10, 0.02))
-    expect(polysOverlap(A, A)).toBe(true)
+  // Invarian 7(c). Toleransi tepi 2e-7° (~2,2 cm) yang disengaja di strictIn: persegi panjang dengan sisi terpendek <= 4e-7° (~4,42 cm)
+  // berpusat <= 2e-7° dari tepi dan inwardPts (5e-7°) di luar ruangan sendiri sehingga polysOverlap(A, A) === false; di atas 4e-7° bernilai true.
+  it('inv 7c: polysOverlap(A, A) menghormati batas toleransi tepi 2e-7° (<= 4e-7° false, > 4e-7° true)', () => {
+    expect(polysOverlap(rectRing(P(0, 0), P(10, 0.02)), rectRing(P(0, 0), P(10, 0.02)))).toBe(false)
+    expect(polysOverlap(rectRing(P(0, 0), P(10, 0.044)), rectRing(P(0, 0), P(10, 0.044)))).toBe(false)
+    expect(polysOverlap(rectRing(P(0, 0), P(10, 0.045)), rectRing(P(0, 0), P(10, 0.045)))).toBe(true)
   })
 
   // Invarian 10. Perangkat di dalam void (addDevices hanya memeriksa floorShape; void bukan lubang gedung) di-snap ke sel terdekat
@@ -74,5 +96,83 @@ describe('contoh balasan invarian', () => {
       const dx = Math.abs(path[i][0] - path[i - 1][0]), dy = Math.abs(path[i][1] - path[i - 1][1])
       expect(Math.min(dx, dy)).toBeLessThan(1e-6)
     }
+  })
+
+  // Invarian 19. ringInRing dulu hanya mengecek satu titik tengah sisi dan cross ketat (< 0), jadi sisi yang menyentuh
+  // dua sudut takik gedung cekung tanpa cross ketat lolos; simpleRing dulu juga menerima poligon terjepit / lipat balik 180°.
+  it('REGRESI: inv 19: ringInRing menolak sisi yang memotong takik gedung cekung lewat titik sudut takik', () => {
+    const outer: Pt[] = [P(0, 0), P(20, 0), P(20, 2), P(10, 2), P(5, 4), P(10, 6), P(20, 6), P(20, 14), P(0, 14)]
+    const inner = rectRing(P(0, 0), P(10, 14))
+    expect(ringInRing(inner, outer)).toBe(false)
+  })
+
+  it('REGRESI: inv 19: simpleRing menolak poligon terjepit, simpul ganda, dan lipat balik 180°, tetapi menerima titik tengah kolinear', () => {
+    expect(simpleRing([P(0, 0), P(10, 0), P(10, 10), P(5, 0), P(0, 10)])).toBe(false) // sudut menyentuh sisi lain
+    expect(simpleRing([P(0, 0), P(10, 0), P(5, 5), P(10, 10), P(0, 10), P(5, 5)])).toBe(false) // angka-8 di simpul berulang
+    expect(simpleRing([P(0, 0), P(10, 0), P(5, 0), P(5, 5), P(0, 5)])).toBe(false) // lipat balik 180°
+    expect(simpleRing([P(0, 0), P(5, 0), P(10, 0), P(10, 5), P(0, 5)])).toBe(true) // titik tengah kolinear searah tetap sah
+  })
+
+  // Invarian 3 & 20. setPts pada satu salinan tangga menyebarkan jejak baru ke semua lantai lewat syncStairs,
+  // sehingga canPlace wajib memeriksa floorShape di seluruh lantai yang dilalui tangga itu.
+  it('REGRESI: inv 3 & 20: setPts salinan tangga menolak pindah bila salinan lantai lain keluar dari Floor.outline', async () => {
+    await seedStore({
+      id: 'b1', name: 'G', center: P(10, 10), outline: rectRing(P(0, 0), P(20, 20)), zoom: 19,
+      floors: [{ level: 0, name: 'L1' }, { level: 1, name: 'L2', outline: rectRing(P(0, 0), P(10, 10)) }],
+    })
+    const st0 = useDataStore.getState().addStair('b1', 0, 1, { pts: rectRing(P(2, 2), P(4, 4)) })!
+    expect(st0).toBeTruthy()
+    useDataStore.getState().setPts([[st0, rectRing(P(12, 12), P(15, 15))]])
+    const d = useDataStore.getState().data!
+    const b = d.buildings[0]
+    for (const r of d.rooms.features) {
+      expect(fitsBuilding(open(r.geometry.coordinates[0]), floorShape(b, r.properties.level))).toBe(true)
+    }
+  })
+
+  // Invarian 3 & 20. mergeRooms memakai unionPolys yang membuang lubang dalam, sehingga penggabungan ruangan yang mengelilingi
+  // halaman dalam gedung harus memeriksa fitsBuilding terhadap floorShape lantainya.
+  it('REGRESI: inv 3 & 20: mergeRooms mengelilingi lubang gedung menolak hasil yang menutupi lubang', async () => {
+    const cRoom: Pt[] = [P(1, 1), P(9, 1), P(9, 4), P(4, 4), P(4, 6), P(9, 6), P(9, 9), P(1, 9)]
+    const bar = rectRing(P(6, 4), P(9, 6))
+    await seedStore(
+      { id: 'b1', name: 'G', center: P(10, 10), outline: rectRing(P(0, 0), P(20, 20)), holes: [rectRing(P(4, 4), P(6, 6))], zoom: 19, floors: [{ level: 0, name: 'L1' }] },
+      [
+        { type: 'Feature', geometry: { type: 'Polygon', coordinates: [close(cRoom)] }, properties: { id: 'r1', building: 'b1', level: 0, kind: 'room', name: 'R1' } },
+        { type: 'Feature', geometry: { type: 'Polygon', coordinates: [close(bar)] }, properties: { id: 'r2', building: 'b1', level: 0, kind: 'room', name: 'R2' } },
+      ],
+    )
+    expect(useDataStore.getState().mergeRooms(['r1', 'r2'])).toBeNull()
+    const d = useDataStore.getState().data!
+    for (const r of d.rooms.features) {
+      expect(fitsBuilding(open(r.geometry.coordinates[0]), floorShape(d.buildings[0], r.properties.level))).toBe(true)
+    }
+  })
+
+  // Invarian 4. fixStairs menjaga invarian 3/20 dengan memeriksa fitsBuilding(ring, floorShape(b, l)),
+  // sehingga bila Floor.outline lebih sempit berpindah ke tengah rentang tangga via swapFloors atau addFloor(at, shapeFrom),
+  // salinan di lantai tengah tidak dibuat dan tangga melompati lantai tersebut.
+  it.fails('inv 4: swapFloors memindahkan Floor.outline sempit ke tengah rentang tangga menyebabkan tangga melompati lantai tengah', async () => {
+    await seedStore({
+      id: 'b1', name: 'G', center: P(10, 10), outline: rectRing(P(0, 0), P(20, 20)), zoom: 19,
+      floors: [{ level: 0, name: 'L1' }, { level: 1, name: 'L2' }, { level: 2, name: 'L3', outline: rectRing(P(0, 0), P(10, 10)) }],
+    })
+    useDataStore.getState().addStair('b1', 0, 1, { pts: rectRing(P(12, 12), P(15, 15)) })
+    useDataStore.getState().swapFloors('b1', 1, 2)
+    const segs = [...stairIndex(useDataStore.getState().data!.rooms.features).values()][0]
+    const levels = segs.map((f) => f.properties.level)
+    for (let i = 1; i < levels.length; i++) expect(levels[i] - levels[i - 1]).toBe(1)
+  })
+
+  it.fails('inv 4: addFloor(at, shapeFrom) menyisipkan Floor.outline sempit di tengah rentang tangga menyebabkan tangga melompati lantai sisipan', async () => {
+    await seedStore({
+      id: 'b1', name: 'G', center: P(10, 10), outline: rectRing(P(0, 0), P(20, 20)), zoom: 19,
+      floors: [{ level: 0, name: 'L1' }, { level: 1, name: 'L2' }, { level: 2, name: 'L3', outline: rectRing(P(0, 0), P(10, 10)) }],
+    })
+    useDataStore.getState().addStair('b1', 0, 1, { pts: rectRing(P(12, 12), P(15, 15)) })
+    useDataStore.getState().addFloor('b1', 'Sisipan', undefined, 1, 2)
+    const segs = [...stairIndex(useDataStore.getState().data!.rooms.features).values()][0]
+    const levels = segs.map((f) => f.properties.level)
+    for (let i = 1; i < levels.length; i++) expect(levels[i] - levels[i - 1]).toBe(1)
   })
 })
