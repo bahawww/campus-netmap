@@ -11,6 +11,7 @@ import { EXPLODE_STATE, addBookmark, clampExplode, createTween, loadBookmarks, n
 import { DEFAULT_SECTION, type SectionState } from './twin3dSection'
 import { rulerLabelAnchor, type RulerPt3d } from './twin3dRuler'
 import { normalizeTwinView } from '../twinView'
+import { useColorMode } from '../telemetry'
 import { useMapStore } from '../store'
 import { uid } from '../uid'
 
@@ -40,8 +41,9 @@ export function useTwin3d({ mapRef, show3d, buildingId, devices, links, traceCol
   const [traceSel, setTraceSel] = useState<TraceSel | null>(initialTwin?.traceSel ?? null)
   const [bookmarks, setBookmarks] = useState<CamBookmark[]>(loadBookmarks)
   const [orbiting, setOrbiting] = useState(false)
-  const [section, setSection] = useState<SectionState>(DEFAULT_SECTION)
+  const [section, setSection] = useState<SectionState>(() => initialTwin?.section ?? DEFAULT_SECTION)
   const resetSection = useCallback(() => setSection((s) => (s.active ? { ...s, active: false } : s)), [])
+  useEffect(() => { if (initialTwin?.colorMode) useColorMode.getState().setMode(initialTwin.colorMode) }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const [rulerActive, setRulerActive] = useState(false)
   const [rulerPts, setRulerPts] = useState<RulerPt3d[]>([])
   const stopOrbit = useRef<(() => void) | null>(null)
@@ -114,8 +116,10 @@ export function useTwin3d({ mapRef, show3d, buildingId, devices, links, traceCol
       zoom: m.getZoom(),
       pitch: m.getPitch(),
       bearing: m.getBearing(),
+      colorMode: useColorMode.getState().mode,
+      section,
     })
-  }, [mapRef, show3d, mode, traceSel])
+  }, [mapRef, show3d, mode, traceSel, section])
 
   // Kamera & preset tampilan: bookmark lokal + putar 360
   const saveBookmark = useCallback(() => {
@@ -135,6 +139,8 @@ export function useTwin3d({ mapRef, show3d, buildingId, devices, links, traceCol
     if (b.mode !== undefined) setMode(b.mode)
     if (b.explode !== undefined) setExplode(b.explode, true)
     if (b.traceSel !== undefined) setTraceSel(b.traceSel)
+    if (b.section !== undefined) setSection(b.section)
+    if (b.colorMode !== undefined) useColorMode.getState().setMode(b.colorMode)
     applyRef.current?.(b)
     mapRef.current?.getMap().easeTo({ center: b.center, zoom: b.zoom, pitch: b.pitch, bearing: b.bearing, duration: 900, essential: true })
   }, [mapRef, setExplode])

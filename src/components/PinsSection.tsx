@@ -8,6 +8,7 @@ import { filterPins, usePinUi, type SpatialPin } from '../pins'
 import { useMapStore } from '../store'
 import { cx, hint, item, sub } from '../ui'
 import { Badge } from './ui/Badge'
+import PinEditForm from './PinEditForm'
 import { Button } from './ui/Button'
 
 const NO_PINS: SpatialPin[] = []
@@ -24,6 +25,7 @@ export default function PinsSection({ data }: { data: Data }) {
   const flyToPin = usePinUi((s) => s.flyToPin)
   const selectPin = usePinUi((s) => s.selectPin)
   const [showResolved, setShowResolved] = useState(false)
+  const [editingPinId, setEditingPinId] = useState<string | null>(null)
 
   const openCount = useMemo(() => pins.filter((p) => p.status === 'open' && (!buildingId || p.building === buildingId)).length, [pins, buildingId])
   const totalScope = useMemo(() => pins.filter((p) => !buildingId || p.building === buildingId).length, [pins, buildingId])
@@ -103,27 +105,41 @@ export default function PinsSection({ data }: { data: Data }) {
                 </button>
                 {sel && (
                   <div className="space-y-1.5 px-2.5 pt-0.5 pb-2">
-                    {p.note && <p className="m-0 text-micro leading-snug break-words text-(--color-fg)">{p.note}</p>}
-                    {editable && (
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => useDataStore.getState().resolvePin(p.id, !resolved)}
-                        >
-                          {resolved ? 'Buka lagi' : 'Tandai selesai'}
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          className="text-(--color-error)"
-                          onClick={() => { useDataStore.getState().removePin(p.id); selectPin(null) }}
-                        >
-                          Hapus
-                        </Button>
-                      </div>
+                    {editable && editingPinId === p.id ? (
+                      <PinEditForm pin={p} onDone={() => setEditingPinId(null)} />
+                    ) : (
+                      <>
+                        {p.note && <p className="m-0 text-micro leading-snug break-words text-(--color-fg)">{p.note}</p>}
+                        {editable && (
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              size="sm"
+                              onClick={() => setEditingPinId(p.id)}
+                            >
+                              Ubah
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              size="sm"
+                              onClick={() => useDataStore.getState().resolvePin(p.id, !resolved)}
+                            >
+                              {resolved ? 'Buka lagi' : 'Tandai selesai'}
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              className="text-(--color-error)"
+                              onClick={() => { useDataStore.getState().removePin(p.id); selectPin(null) }}
+                            >
+                              Hapus
+                            </Button>
+                          </div>
+                        )}
+                      </>
                     )}
                   </div>
                 )}

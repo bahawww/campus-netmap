@@ -571,13 +571,14 @@ function TwinBody() {
       if (ms.buildingId !== f.properties.building) ms.setBuilding(f.properties.building)
       if (useMapStore.getState().level !== f.properties.level) ms.setLevel(f.properties.level)
     }
+    setEditing(true)
     const ed = useEditor.getState()
     ed.setMode('rooms')
     ed.setTool('select')
     ed.select([deviceId])
+    setInspHidden(false)
     side.setHidden(false)
     side.setSheet((s) => (s === 'peek' ? 'half' : s))
-    setEditing(true)
   }
 
   const openDetailFromMap = () => {

@@ -45,6 +45,11 @@ const props = (v: Record<string, V>) => (isObj(v.properties) ? v.properties : {}
 const feature = (v: Record<string, V>, geom: string) => need(v.type === 'Feature' && isObj(v.geometry) && v.geometry.type === geom && isObj(v.properties), `bukan Feature ${geom}`)
 const placed = (p: Record<string, V>) => need(id(p.id) && id(p.building) && int(p.level), 'id/gedung/lantai tidak valid')
 
+const sectionRange = (r: V) =>
+  isObj(r) && typeof r.on === 'boolean' && inRange(0, 1)(r.min) && inRange(0, 1)(r.max) && (r.min as number) <= (r.max as number)
+const sectionState = (s: V) =>
+  isObj(s) && typeof s.active === 'boolean' && typeof s.box === 'boolean' && sectionRange(s.x) && sectionRange(s.y) && sectionRange(s.z)
+
 const CHECKS: Record<Kind, Check> = {
   buildings: (v) => first(
     need(id(v.id) && str(v.name) && pt(v.center) && num(v.zoom) && pts(v.outline, 3) && opt(v.holes, (h) => Array.isArray(h) && h.length <= 100 && h.every((r) => pts(r, 3))) &&
@@ -78,7 +83,9 @@ const CHECKS: Record<Kind, Check> = {
     typeof v.showCoverage === 'boolean' && typeof v.showLinks === 'boolean' &&
     (v.traceSel === null || (isObj(v.traceSel) && oneOf('dev', 'cable')(v.traceSel.kind) && id(v.traceSel.id))) &&
     Array.isArray(v.center) && v.center.length === 2 && pt(v.center) &&
-    inRange(1, 22)(v.zoom) && inRange(0, 85)(v.pitch) && inRange(-180, 180)(v.bearing),
+    inRange(1, 22)(v.zoom) && inRange(0, 85)(v.pitch) && inRange(-180, 180)(v.bearing) &&
+    opt(v.colorMode, oneOf('status', 'util', 'latency', 'kind')) &&
+    opt(v.section, sectionState),
     'tampilan tidak valid',
   ),
 }
