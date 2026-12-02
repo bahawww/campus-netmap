@@ -18,10 +18,10 @@ describe('Twin3dControls bidang potong 3D', () => {
     onOrbit: vi.fn(),
   }
 
-  it('menampilkan tombol Potong 3D dan memicu perubahan state saat diklik', () => {
+  it('menampilkan tombol Bidang potong dan memicu perubahan state saat diklik', () => {
     const onSection = vi.fn()
     render(<Twin3dControls {...baseProps} section={DEFAULT_SECTION} onSection={onSection} />)
-    const btn = screen.getByRole('button', { name: 'Potong 3D' })
+    const btn = screen.getByRole('button', { name: 'Bidang potong' })
     expect(btn.getAttribute('aria-pressed')).toBe('false')
     fireEvent.click(btn)
     expect(onSection).toHaveBeenCalledWith({ ...DEFAULT_SECTION, active: true })

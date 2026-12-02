@@ -6,6 +6,7 @@ import { EXPLODE_DEFAULT, explodeFactor } from '../links'
 import type { MapPalette } from '../mapPalette'
 import { EXPLODE_GLSL, localFrame } from './twin3dGeom'
 import { acquireRenderer, beginFrame, releaseRenderer } from './twin3dRenderer'
+import type { PlaneSpec } from './twin3dSection'
 
 // Heatmap 3D halus (Mesh + DataTexture) memakai EXPLODE_GLSL agar mengikuti slider terurai tanpa bangun ulang geometri.
 export const COVERAGE_3D_LAYER_ID = 'coverage-3d'
@@ -14,6 +15,7 @@ const HEATMAP_ALPHA = 165 // ~0.65 opasitas agar pelat lantai tetap terbaca
 export interface Coverage3dLayer extends CustomLayerInterface {
   setCoverage: (cov: Coverage | null, z0: number, level: number, anchor: Pt | null, pal: MapPalette) => void
   setExplode: (k: number) => void
+  setSection: (planes: readonly PlaneSpec[]) => void
 }
 
 function hexRgb(hex: string): [number, number, number] {
@@ -107,18 +109,27 @@ attribute vec4 aExp;
 attribute vec2 aMeta;
 uniform float uF;
 varying vec2 vUv;
+varying vec3 vLocalPos;
 void main() {
   vUv = uv;
   vec3 transformed = position;
   transformed.z = ${EXPLODE_GLSL};
+  vLocalPos = transformed;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(transformed, 1.0);
 }
 `
 
 const FRAGMENT_SHADER = `
 uniform sampler2D uTex;
+uniform int uPlaneCount;
+uniform vec4 uPlanes[6];
 varying vec2 vUv;
+varying vec3 vLocalPos;
 void main() {
+  for (int i = 0; i < 6; i++) {
+    if (i >= uPlaneCount) break;
+    if (dot(vLocalPos, uPlanes[i].xyz) + uPlanes[i].w < 0.0) discard;
+  }
   vec4 c = texture2D(uTex, vUv);
   if (c.a < 0.02) discard;
   gl_FragColor = c;
@@ -131,8 +142,10 @@ export function createCoverage3dLayer(minZoom: number, id = COVERAGE_3D_LAYER_ID
   const origin = new THREE.Matrix4(), lastMatrix = new THREE.Matrix4()
   const uF = { value: explodeFactor(EXPLODE_DEFAULT) }
   const uTex: { value: THREE.DataTexture | null } = { value: null }
+  const uPlaneCount = { value: 0 }
+  const uPlanes = { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }
   const mat = new THREE.ShaderMaterial({
-    uniforms: { uF, uTex },
+    uniforms: { uF, uTex, uPlaneCount, uPlanes },
     vertexShader: VERTEX_SHADER,
     fragmentShader: FRAGMENT_SHADER,
     transparent: true,
@@ -220,6 +233,12 @@ export function createCoverage3dLayer(minZoom: number, id = COVERAGE_3D_LAYER_ID
     },
     setExplode(nk) {
       uF.value = explodeFactor(nk)
+      map?.triggerRepaint()
+    },
+    setSection(planes) {
+      const n = Math.min(planes.length, 6)
+      uPlaneCount.value = n
+      for (let i = 0; i < n; i++) uPlanes.value[i].set(planes[i].nx, planes[i].ny, planes[i].nz, planes[i].c)
       map?.triggerRepaint()
     },
   }

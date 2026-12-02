@@ -38,7 +38,7 @@ export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, on
       <div className="flex flex-wrap items-center gap-1">
         <button type="button" className={btn} onClick={onOrbit} aria-pressed={orbiting} title="Putar kamera 360° (berhenti saat peta disentuh)">{orbiting ? 'Berhenti' : 'Putar 360'}</button>
         {onSection && (
-          <button type="button" className={cx(btn, section.active && onBtn)} onClick={() => upd({ active: !section.active })} aria-pressed={section.active} title="Aktifkan bidang potong X/Y/Z (Esc untuk matikan)">Potong 3D</button>
+          <button type="button" className={cx(btn, section.active && onBtn)} onClick={() => upd({ active: !section.active })} aria-pressed={section.active} aria-label="Bidang potong" title="Aktifkan bidang potong X/Y/Z (Esc untuk matikan)">Bidang potong</button>
         )}
         {onRuler && <button type="button" className={cx(btn, rulerActive && onBtn)} onClick={onRuler} aria-pressed={!!rulerActive} title="Ukur jarak 3D titik ke titik (Esc untuk batal)">Ukur 3D</button>}
         <button type="button" className={btn} onClick={onSave} disabled={bookmarks.length >= BOOKMARK_MAX} title={bookmarks.length >= BOOKMARK_MAX ? `Maksimal ${BOOKMARK_MAX} sudut` : 'Simpan sudut kamera sekarang'}>+ Sudut</button>
