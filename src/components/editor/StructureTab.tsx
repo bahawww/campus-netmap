@@ -67,7 +67,11 @@ export default function StructureTab({ ctx }: { ctx: EditorCtx }) {
                 size="sm"
                 disabled={f.level === floors.length - 1}
                 icon={<ChevronUp aria-hidden="true" className="size-4 shrink-0" />}
-                onClick={(e) => { e.stopPropagation(); swapFloors(building.id, f.level, f.level + 1); if (level === f.level) setLevel(f.level + 1); else if (level === f.level + 1) setLevel(f.level) }}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  if (!swapFloors(building.id, f.level, f.level + 1)) { toast.error('Tidak bisa menukar lantai: ada tangga yang tidak muat di bentuk lantai tengah.'); return }
+                  if (level === f.level) setLevel(f.level + 1); else if (level === f.level + 1) setLevel(f.level)
+                }}
               />
               <IconButton
                 label={`Turunkan ${f.name}`}
@@ -76,7 +80,11 @@ export default function StructureTab({ ctx }: { ctx: EditorCtx }) {
                 size="sm"
                 disabled={f.level === 0}
                 icon={<ChevronDown aria-hidden="true" className="size-4 shrink-0" />}
-                onClick={(e) => { e.stopPropagation(); swapFloors(building.id, f.level, f.level - 1); if (level === f.level) setLevel(f.level - 1); else if (level === f.level - 1) setLevel(f.level) }}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  if (!swapFloors(building.id, f.level, f.level - 1)) { toast.error('Tidak bisa menukar lantai: ada tangga yang tidak muat di bentuk lantai tengah.'); return }
+                  if (level === f.level) setLevel(f.level - 1); else if (level === f.level - 1) setLevel(f.level)
+                }}
               />
               <InlineConfirm
                 iconOnly
@@ -148,6 +156,10 @@ export default function StructureTab({ ctx }: { ctx: EditorCtx }) {
               // Bentuk sama dengan lantai tepat di bawah posisi sisip (paling bawah: lantai yang akan berada di atasnya); level sebelum bergeser
               const shapeFrom = !sameShape ? undefined : shapeSource(building, level, pos === 'below' ? 'below' : 'top')
               const nl = addFloor(building.id, fname, copyFloor ? level : undefined, pos === 'below' ? level : undefined, shapeFrom)
+              if (nl === null) {
+                toast.error('Tidak bisa menyisipkan lantai: ada tangga yang tidak muat di bentuk lantai baru.')
+                return
+              }
               setLevel(nl)
               setNewFloor('')
               const made = useDataStore.getState().data?.rooms.features.filter((r) => r.properties.building === building.id && r.properties.level === nl).length ?? 0
