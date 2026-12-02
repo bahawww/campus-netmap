@@ -345,7 +345,7 @@ export default function MapView({
   const twin3dRef = useRef<{ layer: Twin3dLayer } | null>(null)
   const cov3dRef = useRef<{ layer: import('./coverage3d').Coverage3dLayer } | null>(null)
   const explodeRef = useRef(EXPLODE_DEFAULT)
-  const twin = useTwin3d({ mapRef, show3d, devices, links, traceColor: pal.b3d.trace, cables: cables3dRef, labels: labels3dRef, scene: twin3dRef, coverage: cov3dRef, explodeRef, onEscape: () => setCablePopup(null) })
+  const twin = useTwin3d({ mapRef, show3d, buildingId: building.id, devices, links, traceColor: pal.b3d.trace, cables: cables3dRef, labels: labels3dRef, scene: twin3dRef, coverage: cov3dRef, explodeRef, onEscape: () => setCablePopup(null) })
   // 3D: perangkat terpilih (dari peta, daftar, atau pencarian) langsung menampilkan jalur ke inti
   useEffect(() => { if (show3d) twin.setTraceSel(selectedId ? { kind: 'dev', id: selectedId } : null) }, [show3d, selectedId]) // eslint-disable-line react-hooks/exhaustive-deps
   const hiddenFloor = (b: string, lv: number) => show3d && !overview && b === building.id && floorTier(twin.mode, true, lv, level) === 3
@@ -520,6 +520,7 @@ export default function MapView({
         layer.setFloors(c.level, c.floors)
         layer.setExplode(explodeRef.current)
         layer.setSection(sectionRef.current.section)
+        twin.reapplyRuler()
       }
       if (m.isStyleLoaded()) add()
       else { onIdle = add; m.once('idle', add) }
@@ -697,6 +698,11 @@ export default function MapView({
   // Fitur di layer terkunci/tersembunyi (panel layer) diabaikan saat mengedit, termasuk ruangan per jenis
   const hits = (e: MapLayerMouseEvent | MapLayerTouchEvent) => (editing ? (e.features ?? []).filter((x) => pickableHit(x, lay)) : e.features ?? [])
   const onClick = (e: MapLayerMouseEvent) => {
+    if (show3d && twin.rulerActive && !editing) {
+      const hit = twin3dRef.current?.layer.pickAt(e.point)
+      if (hit) twin.addRulerPt(hit)
+      return
+    }
     const feats = hits(e)
     // 3D: gedung terpilih & perangkat ada di layer three.js (tidak masuk e.features); dipilih lewat sinar: perangkat → tangga → pelat → pelat hantu
     const t3 = show3d ? twin3dRef.current?.layer.pick(e.point, sim) ?? null : null
@@ -1025,7 +1031,7 @@ export default function MapView({
       </svg>
     </button>
     {!editing && <button className={cx(mapBtn, 'absolute right-3 top-26 z-2 size-10 text-caption font-title')} title={is3d ? 'Tampilan 2D' : 'Tampilan gedung 3D'} aria-label="Tampilan gedung 3D" aria-pressed={is3d} onClick={() => { set3d((v) => !v); setCablePopup(null); setHover3d(false); twin.setTraceSel(null) }}>{is3d ? '2D' : '3D'}</button>}
-    {show3d && <Twin3dControls className="top-26 right-16" mode={twin.mode} onMode={twin.setMode} explode={twin.explode} onExplode={(k) => twin.setExplode(k, false)} bookmarks={twin.bookmarks} onSave={twin.saveBookmark} onGo={twin.gotoBookmark} onRemove={twin.removeBookmark} orbiting={twin.orbiting} onOrbit={twin.toggleOrbit} section={twin.section} onSection={twin.setSection} onResetSection={twin.resetSection} />}
+    {show3d && <Twin3dControls className="top-26 right-16" mode={twin.mode} onMode={twin.setMode} explode={twin.explode} onExplode={(k) => twin.setExplode(k, false)} bookmarks={twin.bookmarks} onSave={twin.saveBookmark} onGo={twin.gotoBookmark} onRemove={twin.removeBookmark} orbiting={twin.orbiting} onOrbit={twin.toggleOrbit} section={twin.section} onSection={twin.setSection} onResetSection={twin.resetSection} rulerActive={twin.rulerActive} onRuler={twin.toggleRuler} />}
     </>}
     {focusOn && <Ruler mapRef={mapRef} outline={building.outline as Pt[]} />}
     <Map
@@ -1064,7 +1070,7 @@ export default function MapView({
       }}
       onDblClick={drawing && poly ? (e) => { e.preventDefault(); finishPoly() } : undefined}
       doubleClickZoom={!(drawing && poly)}
-      cursor={planMove ? 'move' : drawing || placing || linking || (!editing && pinPlacing) || (editing && (tool === 'door' || tool === 'pin')) ? 'crosshair' : hover ? 'grab' : show3d && hover3d ? 'pointer' : undefined}
+      cursor={planMove ? 'move' : drawing || placing || linking || (!editing && pinPlacing) || (editing && (tool === 'door' || tool === 'pin')) || (show3d && twin.rulerActive) ? 'crosshair' : hover ? 'grab' : show3d && hover3d ? 'pointer' : undefined}
       style={{ width: '100%', height: '100%' }}
     >
       {focusData && (
