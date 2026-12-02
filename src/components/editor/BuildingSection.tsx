@@ -24,9 +24,9 @@ export default function BuildingSection({ ctx }: { ctx: EditorCtx }) {
         block
         className="my-1"
         options={[
-          { value: 'rooms', label: 'Lantai & ruangan', title: 'Gambar dan ubah ruangan, tangga, pintu, perangkat di lantai aktif' },
-          { value: 'building', label: 'Bentuk gedung', title: 'Ubah bentuk, ukuran, dan posisi denah gedung' },
-          { value: 'floor', label: 'Bentuk lantai', title: 'Ubah bentuk, ukuran, dan posisi lantai aktif di dalam denah gedung (lantai bawah boleh lebih kecil)' },
+          { value: 'rooms', label: 'Ruangan', title: 'Gambar dan ubah ruangan, tangga, pintu, perangkat di lantai aktif' },
+          { value: 'building', label: 'Gedung', title: 'Ubah bentuk, ukuran, dan posisi denah gedung' },
+          { value: 'floor', label: 'Lantai', title: 'Ubah bentuk, ukuran, dan posisi lantai aktif di dalam denah gedung (lantai bawah boleh lebih kecil)' },
         ]}
       />
       <label className={chk}>Gedung aktif
