@@ -3,6 +3,7 @@ import { outsideShape, shapeInsideBuilding } from './dataFloor'
 import { stairInfo, stairSpec } from './stairs'
 import type { Data } from './dataStore'
 import { portUsage } from './ports'
+import { rackIssues } from './rack'
 
 // Pemeriksaan denah: daftar masalah yang bisa diklik (pindah ke gedung/lantai lalu memilih objeknya)
 export interface Issue { key: string; sev: 'err' | 'warn'; text: string; bid: string; level: number; ids: string[] }
@@ -64,5 +65,6 @@ export function findIssues(d: Data): Issue[] {
     else if (p.type === 'switch' && u.total === null) add('warn', `${p.name}: data port belum diisi`, f, [p.id], `noport-${p.id}`)
   }
   byIp.forEach((fs, ip) => { if (fs.length > 1) add('err', `IP ${ip} dipakai ${fs.length} perangkat: ${fs.map((f) => f.properties.name).join(', ')}`, fs[0], fs.map((f) => f.properties.id), `dup-${ip}`) })
+  out.push(...rackIssues(d.devices.features.map((f) => f.properties)))
   return out.sort((a, b) => (a.sev === b.sev ? 0 : a.sev === 'err' ? -1 : 1))
 }

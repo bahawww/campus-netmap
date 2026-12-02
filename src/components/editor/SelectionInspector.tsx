@@ -28,6 +28,7 @@ import {
   type Icon,
 } from '../../icons'
 import { DeviceInspector, DoorInspector, LinkInspector, NumField } from '../inspectors'
+import { RoomRackSection } from '../RackSection'
 import { AutoNumber } from './AutoNumber'
 import { type EditorCtx } from './ctx'
 import { RotateFlip, ColorPick } from './shared'
@@ -263,6 +264,7 @@ export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
             </div>
             <label className={labelCls}>Fungsi <input className={input} list="room-uses" value={rp.use ?? ''} placeholder="pilih atau ketik" onChange={(e) => updateRoom(rp.id, { use: e.target.value || undefined })} /></label>
             <datalist id="room-uses">{['Kelas', 'Laboratorium', 'Kantor', 'Ruang dosen', 'Ruang server', 'Ruang rapat', 'Aula', 'Perpustakaan', 'Gudang', 'Toilet', 'Mushola', 'Kantin'].map((u) => <option key={u} value={u} />)}</datalist>
+            <RoomRackSection room={rp} pts={pts} data={data} onSelectDevice={(d) => ed.select([d.id])} />
           </>}
           <h3 className={h3}>Ukuran</h3>
           <div className={grid2}>
