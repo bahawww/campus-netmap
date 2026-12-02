@@ -95,6 +95,7 @@ export { RotateAnticlockwiseIcon as RotateCcw } from '@solar-icons/react/linear/
 export { RotateClockwiseIcon as RotateCw } from '@solar-icons/react/linear/rotate-clockwise'
 export { RouteIcon as Route } from '@solar-icons/react/linear/route'
 export { WiFiRouterIcon as Router } from '@solar-icons/react/linear/wi-fi-router'
+export { ScissorsIcon as Scissors } from '@solar-icons/react/linear/scissors'
 export { RulerIcon as Ruler } from '@solar-icons/react/linear/ruler'
 export { MagnifierIcon as Search } from '@solar-icons/react/linear/magnifier'
 export { ServerIcon as Server } from '@solar-icons/react/linear/server'
