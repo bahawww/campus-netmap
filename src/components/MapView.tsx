@@ -9,6 +9,7 @@ import { useDataStore } from '../dataStore'
 import { angleDeg, areaM2, bbox, boxSizeM, close, doorSwing, mPerDeg, distM, linkPath, open, orthoPt, rectRing, sizeM, squarePt, type Guide, type Pt } from '../geo'
 import type { Building, Devices, Doors, Link, Rooms } from '../types'
 import EditorLayer from './EditorLayer'
+import ApPlannerLayer from './ApPlannerLayer'
 import Marquee from './Marquee'
 import LinkLayer from './LinkLayer'
 import Collaborators from './Collaborators'
@@ -830,6 +831,7 @@ export default function MapView({
         <Layer id="riser-label" type="symbol" minzoom={18.5} layout={{ 'text-field': ['get', 'text'], 'text-size': 10, 'text-anchor': 'left', 'text-offset': [1.4, 0], 'text-font': ['PlusJakartaSans-Bold'], 'text-padding': 3, visibility: showLabels && showLinks && !show3d ? 'visible' : 'none' }} paint={{ 'text-color': pal.surface.fg, 'text-halo-color': pal.room.halo, 'text-halo-width': 2 }} />
       </Source>
       <EditorLayer />
+      <ApPlannerLayer buildingId={building.id} level={level} visible={!overview && !show3d} />
       <LinkLayer />
       {(editing || followId !== null) && <Collaborators />}
       <Marquee />
