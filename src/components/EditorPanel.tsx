@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useIssues } from '../checks'
 import { follow, me, undoAll } from '../collab'
 import { textOn, cx, h3, hint } from '../ui'
 import { ArrowLeft, ArrowRight, Check, CircleHelp, Database, Eye, Layers, MoreVertical, PanelLeftClose, PencilRuler, RotateCcw, Search, ShieldCheck, SlidersHorizontal, X } from '../icons'
@@ -21,6 +22,7 @@ import { RotateFlip } from './editor/shared'
 // topHost / inspectorHost: slot di atas peta (desktop). Kosong (ponsel) = Selesai, status, dan inspektor tetap di dalam panel/sheet.
 export default function EditorPanel({ onCollapse, topHost, inspectorHost }: { onCollapse?: () => void; topHost?: HTMLElement | null; inspectorHost?: HTMLElement | null }) {
   const ctx = useEditorCtx()
+  const issues = useIssues((s) => s.issues)
   const [menuOpen, setMenuOpen] = useState(false)
   const [confirmUndoAll, setConfirmUndoAll] = useState(false)
   const menuWrapRef = useRef<HTMLDivElement>(null)
@@ -52,7 +54,7 @@ export default function EditorPanel({ onCollapse, topHost, inspectorHost }: { on
   useEffect(() => { if (!hasPast) setConfirmUndoAll(false) }, [hasPast])
 
   if (!ctx) return null
-  const { ed, select, setEditing, draft, past, sync, synced, peers, following, myName, tab, setTab, setDismissedSelKey, showData, setShowData, issues, hasSelection, selKey, showInspector, selSummary } = ctx
+  const { ed, select, setEditing, draft, past, sync, synced, peers, following, myName, tab, setTab, setDismissedSelKey, showData, setShowData, hasSelection, selKey, showInspector, selSummary } = ctx
   const inlineInspector = showInspector && !inspectorHost
   const tabActive = !inlineInspector && !showData && !ed.help
 

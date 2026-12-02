@@ -1,9 +1,11 @@
+import { useIssues } from '../../checks'
 import { CheckCircle2, CircleAlert, TriangleAlert } from '../../icons'
 import { cx, h2, h3, hint } from '../../ui'
 import { type EditorCtx } from './ctx'
 
 export default function CheckTab({ ctx }: { ctx: EditorCtx }) {
-  const { data, issues, goTo } = ctx
+  const { data, goTo } = ctx
+  const issues = useIssues((s) => s.issues)
   return (
     <>
       <h2 className={h2}>Periksa denah ({issues.length})</h2>
