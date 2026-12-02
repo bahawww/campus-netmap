@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useLog, useMe } from '../collab'
+import { clearUndo, useLog, useMe } from '../collab'
 import { useDataStore } from '../dataStore'
 import { diffData, formatDiffBreakdown } from '../diff'
 import { useDiffStore } from '../diffStore'
@@ -121,6 +121,7 @@ export default function HistoryPanel() {
                   onConfirm={async () => {
                     try {
                       const r = await api.restore(v.id)
+                      if (r.ok) clearUndo()
                       setMsg(r.ok ? 'Data dikembalikan' : 'Gagal mengembalikan'); reload()
                     } catch { toast.error('Gagal mengembalikan versi') }
                   }}
