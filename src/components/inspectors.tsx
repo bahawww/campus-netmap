@@ -22,10 +22,10 @@ import { unit } from '../format'
 
 // Panel properti objek terpilih di editor: kabel, pintu, perangkat. Ruangan/tangga ada di SelectionInspector.
 // Isian angka: disimpan saat Enter atau keluar dari kotak, Esc = kembalikan
-export function NumField({ label, value, digits = 2, step, min, onCommit }: { label: string; value: number; digits?: number; step?: string; min?: string; onCommit: (v: number) => void }) {
+export function NumField({ label, value, digits = 2, step, min, disabled, onCommit }: { label: string; value: number; digits?: number; step?: string; min?: string; disabled?: boolean; onCommit: (v: number) => void }) {
   const txt = value.toFixed(digits)
   return (
-    <label className={labelCls}>{label} <input className={input} type="number" step={step} min={min} key={txt} defaultValue={txt}
+    <label className={labelCls}>{label} <input className={input} type="number" step={step} min={min} disabled={disabled} key={txt} defaultValue={txt}
       onBlur={(e) => { const v = e.target.value.trim() === '' ? NaN : Number(e.target.value); if (Number.isFinite(v) && v.toFixed(digits) !== txt) onCommit(v); else e.target.value = txt }}
       onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.currentTarget.value = txt; e.currentTarget.blur() } }} /></label>
   )

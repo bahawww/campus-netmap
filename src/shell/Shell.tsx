@@ -23,7 +23,7 @@ import { useMe, useSync } from '../collab'
 import { fmtAgo, refreshLive, SOURCE_NAME, useLive } from '../live'
 import { fmtAge, refreshMetrics, useMetrics, useSyncAge } from '../metrics/client'
 import { onLinkClick, useRoute } from '../router'
-import { cx } from '../ui'
+import { cx, floating } from '../ui'
 import { Button, IconButton } from '../components/ui/Button'
 import { iconButtonCls } from '../components/ui/buttonStyles'
 import { Avatar } from '../account/Avatar'
@@ -35,6 +35,24 @@ import type { Tone } from '../formwork/styles'
 // CommandPalette menarik yjs/editorStore: dimuat malas, di-prefetch saat idle dan saat Ctrl/Cmd+K pertama
 const loadPalette = () => import('../components/CommandPalette')
 const CommandPalette = lazy(loadPalette)
+// Selama chunk palette dimuat: kolom isian ringan berfokus, supaya ketikan tidak bocor ke pintasan peta/editor
+function PaletteFallback({ onText, onClose }: { onText: (t: string) => void; onClose: () => void }) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-start justify-center bg-(--color-ink)/40 px-4 pt-[15vh]">
+      <div className={cx(floating, 'w-full max-w-lg p-4')}>
+        <input
+          autoFocus
+          type="search"
+          aria-label="Cari perangkat, gedung, ruangan, alarm, halaman, atau aksi"
+          placeholder="Cari perangkat, IP, gedung, ruang, alarm, halaman..."
+          onChange={(e) => onText(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose() } }}
+          className="h-10 w-full rounded-ctl border border-(--color-border-strong) bg-(--color-bg) px-3 text-body text-(--color-fg) placeholder:text-(--color-subtle) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11"
+        />
+      </div>
+    </div>
+  )
+}
 
 interface NavItem {
   href: string
@@ -412,6 +430,7 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
   const [collapsed, setCollapsed] = useState(() => (lsGet(railKey) ?? (bleed ? '1' : '0')) === '1')
   const [drawer, setDrawer] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
+  const preQuery = useRef('') // ketikan sebelum chunk palette siap; diteruskan ke palette
   const [paletteMounted, setPaletteMounted] = useState(false) // chunk palette baru dipasang saat pertama dibuka
 
   useEffect(() => {
@@ -574,8 +593,8 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
       </Drawer>
 
       {paletteMounted && (
-        <Suspense fallback={null}>
-          <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+        <Suspense fallback={paletteOpen ? <PaletteFallback onText={(t) => { preQuery.current = t }} onClose={() => setPaletteOpen(false)} /> : null}>
+          <CommandPalette open={paletteOpen} onClose={() => { preQuery.current = ''; setPaletteOpen(false) }} initialQuery={() => preQuery.current} />
         </Suspense>
       )}
     </div>

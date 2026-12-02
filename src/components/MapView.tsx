@@ -1,6 +1,6 @@
 import '../maplibreWorker' // harus sebelum peta dibuat; sengaja di sini agar maplibre tidak ikut entry
 import { useEffect, useMemo, useRef, useState } from 'react'
-import Map,{ Layer, Marker, Popup, Source, type MapLayerMouseEvent, type MapLayerTouchEvent, type MapRef } from 'react-map-gl/maplibre'
+import Map, { Layer, Marker, Popup, Source, type MapLayerMouseEvent, type MapLayerTouchEvent, type MapRef } from 'react-map-gl/maplibre'
 import { ChevronRight, Wrench } from '../icons'
 import type { ExpressionSpecification, FilterSpecification, StyleSpecification } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
@@ -283,7 +283,7 @@ export default function MapView({
   const cables3dRef = useRef<{ layer: import('./cables3d').Cables3dLayer; build: typeof import('./cables3d').buildCables3d } | null>(null)
   const labels3dRef = useRef<{ layer: import('./labels3d').Labels3dLayer; build: typeof import('./labels3d').buildLabels3d } | null>(null)
   const explodeRef = useRef(EXPLODE_DEFAULT)
-  const twin = useTwin3d({ mapRef, show3d, devices, links, traceColor: pal.b3d.trace, cables: cables3dRef, labels: labels3dRef, explodeRef })
+  const twin = useTwin3d({ mapRef, show3d, devices, links, traceColor: pal.b3d.trace, cables: cables3dRef, labels: labels3dRef, explodeRef, onEscape: () => setCablePopup(null) })
   const hiddenFloor = (b: string, lv: number) => show3d && !overview && b === building.id && floorTier(twin.mode, true, lv, level) === 3
   // Mode 3D: tiap lantai = pelat tipis + dinding ruangan + bingkai tepi (storeys3d). Geometri di-memo terpisah dari status/lantai aktif agar ganti lantai murah
   const storeys = useMemo(() => (show3d ? buildStoreys3d(buildings, rooms) : []), [show3d, buildings, rooms])
@@ -324,6 +324,7 @@ export default function MapView({
     }
     was3d.current = show3d
   }, [show3d]) // eslint-disable-line react-hooks/exhaustive-deps
+  const { reapplyTrace } = twin
   const cablesDataRef = useRef({ showLinks, links, devices, live, pal, hidden: hiddenFloor })
   cablesDataRef.current = { showLinks, links, devices, live, pal, hidden: hiddenFloor }
   // Kabel 3D memakai three.js; dimuat lazy hanya saat mode 3D aktif
@@ -342,6 +343,7 @@ export default function MapView({
         const d = cablesDataRef.current
         layer.update(d.showLinks ? mod.buildCables3d(d.links, d.devices, d.live, d.pal, { k: explodeRef.current, hidden: d.hidden }) : [])
         layer.setExplode(explodeRef.current)
+        reapplyTrace()
       }
       if (m.isStyleLoaded()) add()
       else { onIdle = add; m.once('idle', add) }
@@ -352,7 +354,7 @@ export default function MapView({
       if (onIdle) m.off('idle', onIdle)
       if (id && m.getLayer(id)) m.removeLayer(id)
     }
-  }, [show3d, baseStyle])
+  }, [show3d, baseStyle, reapplyTrace])
   useEffect(() => {
     const c = cables3dRef.current
     if (show3d && c) c.layer.update(showLinks ? c.build(links, devices, live, pal, { k: explodeRef.current, hidden: hiddenFloor }) : [])

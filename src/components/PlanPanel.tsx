@@ -68,22 +68,22 @@ export default function PlanPanel({ building, level }: { building: Building; lev
           >
             {adjust ? 'Selesai geser' : 'Geser denah'}
           </Button>
-          <Button variant="secondary" size="md" onClick={() => setRect(fitPlan(building.outline as Pt[], plan.ratio))}>Pas ke gedung</Button>
+          <Button variant="secondary" size="md" disabled={plan.locked} onClick={() => setRect(fitPlan(building.outline as Pt[], plan.ratio))}>Pas ke gedung</Button>
         </div>
-        {plan.corners && <div className={tools}><Button variant="secondary" size="md" onClick={() => setRect({})}>Lepas pin sudut</Button></div>}
+        {plan.corners && <div className={tools}><Button variant="secondary" size="md" disabled={plan.locked} onClick={() => setRect({})}>Lepas pin sudut</Button></div>}
         <p className={cx(hint, 'my-2')}>Seret empat titik sudut di peta untuk menyelaraskan gambar (pin sudut). Atau seret berkas gambar ke peta.</p>
         {adjust && <p className={cx(hint, 'my-2')}>Seret di peta untuk menggeser gambar. Objek lain tidak bisa dipilih selama mode ini.</p>}
         <div className={grid2}>
-          <NumField label="Lebar (m)" value={plan.width} digits={2} step="0.1" onCommit={(v) => { if (v > 0.5 && v < 5000) setRect({ width: v }) }} />
-          <NumField label="Putar (°)" value={plan.rot} digits={1} step="0.5" onCommit={(v) => setRect({ rot: ((v % 360) + 540) % 360 - 180 })} />
+          <NumField label="Lebar (m)" value={plan.width} digits={2} step="0.1" disabled={plan.locked} onCommit={(v) => { if (v > 0.5 && v < 5000) setRect({ width: v }) }} />
+          <NumField label="Putar (°)" value={plan.rot} digits={1} step="0.5" disabled={plan.locked} onCommit={(v) => setRect({ rot: ((v % 360) + 540) % 360 - 180 })} />
         </div>
         <p className={cx(hint, 'my-2')}>Kalibrasi skala: ukur satu dinding di gambar dengan penggaris, lalu isi panjang sebenarnya.</p>
         <div className={grid2}>
-          <label className={label}>Terukur (m) <input className={inputCls} type="number" step="0.01" value={measured} onChange={(e) => setMeasured(e.target.value)} /></label>
-          <label className={label}>Sebenarnya (m) <input className={inputCls} type="number" step="0.01" value={real} onChange={(e) => setReal(e.target.value)} /></label>
+          <label className={label}>Terukur (m) <input className={inputCls} type="number" step="0.01" disabled={plan.locked} value={measured} onChange={(e) => setMeasured(e.target.value)} /></label>
+          <label className={label}>Sebenarnya (m) <input className={inputCls} type="number" step="0.01" disabled={plan.locked} value={real} onChange={(e) => setReal(e.target.value)} /></label>
         </div>
         <div className={tools}>
-          <Button variant="secondary" size="md" disabled={!scaleOk} onClick={() => { setRect({ width: plan.width * (r / m) }); setMeasured(''); setReal('') }}>Terapkan skala{scaleOk ? ` (×${num((r / m), 3)})` : ''}</Button>
+          <Button variant="secondary" size="md" disabled={!scaleOk || plan.locked} onClick={() => { setRect({ width: plan.width * (r / m) }); setMeasured(''); setReal('') }}>Terapkan skala{scaleOk ? ` (×${num((r / m), 3)})` : ''}</Button>
         </div>
         <div className={tools}>
           {fileBtn('Ganti gambar…')}

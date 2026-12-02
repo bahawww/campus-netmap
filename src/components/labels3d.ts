@@ -107,8 +107,8 @@ const makeCardEl = (c: Card3d): HTMLDivElement => {
   const add = (cls: string, text: string) => { const d = document.createElement('div'); d.className = cls; d.textContent = text; box.appendChild(d) }
   add('truncate font-title', c.name)
   add(`text-micro font-title ${STATUS_CLS[c.status]}`, STATUS_ID[c.status])
-  add('text-micro text-(--color-muted)', `${c.type} · ${c.floor}`)
-  add('font-mono text-micro text-(--color-muted)', c.ip || '—')
+  add('text-micro text-(--color-muted)', `${c.type}, ${c.floor}`)
+  add('font-mono text-micro text-(--color-muted)', c.ip || 'Tanpa IP')
   root.appendChild(box)
   return root
 }

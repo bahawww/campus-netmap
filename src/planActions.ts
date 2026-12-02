@@ -6,10 +6,13 @@ import type { Building } from './types'
 
 // Pasang gambar ke lantai: posisi lama dipertahankan saat mengganti gambar, selain itu pas ke denah gedung
 export async function importPlan(b: Building, level: number, file: File) {
-  const up = await uploadPlan(file)
   const old = b.floors.find((f) => f.level === level)?.plan
+  if (old?.locked) throw new Error('Denah terkunci. Buka kunci dulu sebelum mengganti gambar.')
+  const up = await uploadPlan(file)
   const pos = old ? { center: old.center, width: old.width, rot: old.rot } : fitPlan(b.outline as Pt[], up.ratio)
-  useDataStore.getState().updateFloor(b.id, level, { plan: { ...up, ...pos, opacity: old?.opacity ?? 0.6 } })
+  // Pin sudut sengaja dipertahankan; hanya dilepas bila rasio gambar baru beda (kalau tidak, gambar akan melar)
+  const keepCorners = !!old?.corners && Math.abs(up.ratio / old.ratio - 1) < 0.01
+  useDataStore.getState().updateFloor(b.id, level, { plan: { ...up, ...pos, ...(keepCorners ? { corners: old!.corners } : {}), opacity: old?.opacity ?? 0.6, ...(old?.hidden ? { hidden: true } : {}), ...(old?.locked ? { locked: true } : {}) } })
 }
 
 // Pintasan U: tampil/sembunyikan denah latar lantai aktif

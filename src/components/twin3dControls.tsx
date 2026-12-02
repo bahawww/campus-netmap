@@ -18,7 +18,7 @@ export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, on
       <Segmented size="sm" label="Mode tampilan lantai" value={mode} onChange={onMode} options={VIEW_MODES.map((m) => ({ value: m.value, label: m.label, title: m.title }))} />
       <label className="flex items-center gap-2 text-micro text-(--color-muted)">
         <span className="shrink-0">Terurai</span>
-        <input type="range" min={0} max={EXPLODE_MAX} step={0.05} value={explode} onChange={(e) => onExplode(Number(e.target.value))} aria-label="Jarak antar lantai (E untuk ganti preset)" title="Jarak antar lantai · tombol E ganti preset" className="w-28 cursor-pointer accent-(--color-accent)" />
+        <input type="range" min={0} max={EXPLODE_MAX} step={0.05} value={explode} onChange={(e) => onExplode(Number(e.target.value))} aria-label="Jarak antar lantai (E untuk ganti preset)" title="Jarak antar lantai (tombol E ganti preset)" className="w-28 cursor-pointer accent-(--color-accent)" />
         <kbd className="rounded-ctl border border-(--color-border) px-1 font-mono">E</kbd>
       </label>
       <div className="flex flex-wrap items-center gap-1">
