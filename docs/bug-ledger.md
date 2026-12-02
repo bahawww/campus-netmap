@@ -29,7 +29,7 @@ Daftar seluruh 83 commit perbaikan bug pada `origin/beta` (`git log origin/beta 
 | `acaa05f` | fix(3d): layer opaque digambar sebelum transparan | render-3d | Urutan draw layer opaque sebelum transparan pada MapLibre/WebGL di `src/components/MapView.tsx`, tidak cocok untuk property test; dicek visual lewat screenshot | Bergantung pada pipeline render WebGL |
 | `04f7c8f` | fix(3d): urutan layer tangga/massing, klik tangga, coverage tanpa lubang | render-3d | `tests/coverage3d.test.ts` (`gedung berlubang (halaman dalam): tidak ada sel coverage di dalam lubang`) | Coverage lubang teruji; urutan layer/klik tangga di `MapView.tsx` bersifat visual WebGL |
 | `12cdf63` | fix(ringkasan): putar peta kampus 90° bila memanjang utara-selatan agar gedung tidak mengecil; penanda utara | logic | PR regress-a/b | Sudah mendarat di `tests/render.test.tsx` (`12cdf63 ringkasan: peta kampus berputar 90° bila memanjang utara-selatan`) |
-| `169a576` | fix(ui): wilayah gulir tab Peran/Log fokusable, tombol tampilkan sandi 44px di layar sentuh | a11y | BELUM | Atribut `tabIndex`/`role="region"` di `Access.tsx` dan `pointer-coarse:size-11` di `PasswordInput.tsx` belum punya uji |
+| `169a576` | fix(ui): wilayah gulir tab Peran/Log fokusable, tombol tampilkan sandi 44px di layar sentuh | a11y | `tests/regressA11y.test.tsx` (`169a576: tombol tampilkan sandi jadi 44px…`, `169a576: wilayah gulir tab Peran/Log…`) | Merah bila perbaikan dibuang (dicek) |
 | `b8fd241` | fix(alarm): angka 0 nyasar saat alarm tidak diredam | logic | PR regress-a/b | Sudah mendarat di `tests/render.test.tsx` (`b8fd241 alarm: angka 0 tidak nyasar di detail`) |
 | `ebb8f7d` | fix(twin): label perangkat 3D tidak lagi saling tumpuk; perangkat mati didahulukan | logic | `tests/labels3d.test.ts` (`buildLabels3d menyusun label (perangkat mati dulu)...`, `tabrakan label 3D`) | Menguji prioritas perangkat mati dan deteksi tabrakan label 3D |
 | `f3904c5` | fix(map): atribusi peta mulai terlipat agar tidak menutupi kanvas penuh | visual-css | Opsi kontrol atribusi MapLibre (`compact`) di `src/components/MapView.tsx`, hanya visual; dicek lewat screenshot | Murni tampilan kontrol peta |
@@ -55,7 +55,7 @@ Daftar seluruh 83 commit perbaikan bug pada `origin/beta` (`git log origin/beta 
 | `e14630d` | fix(ui): radius perangkat, twin, topologi sesuai aturan | visual-css | Dijaga guard test radius di `tests/radius.test.ts` (`aturan sudut (docs/ui-radius.md)`) | Memastikan radius komponen perangkat/twin/topologi patuh token |
 | `07c1074` | fix(ui): sudut tombol ikon dan pill status seragam rounded-ctl | visual-css | Dijaga guard test radius di `tests/radius.test.ts` (`semua varian dan ukuran tombol memakai rounded-ctl, bukan kapsul`) | Menyeragamkan sudut tombol ikon dan pill status |
 | `13a280c` | fix(editor): undo toast only reverts its own delete | logic | PR regress-a/b | Sudah mendarat di `tests/regress.test.ts` (`13a280c: tombol Urungkan di toast hanya membatalkan hapusnya sendiri`) |
-| `dfaa1b4` | fix(a11y): aria-hidden focus on overview, dark contrast on device detail | a11y | BELUM | `accessibilityLayer={false}` pada sparkline dan pemakaian `--color-muted` belum diuji otomatis |
+| `dfaa1b4` | fix(a11y): aria-hidden focus on overview, dark contrast on device detail | a11y | `tests/regressA11y.test.tsx` (`dfaa1b4: Sparkline (role=img) tidak berisi elemen fokusable…`); kontras `--color-muted`/`--color-subtle` di `tests/palette.test.ts` | Merah bila `accessibilityLayer={false}` dibuang (dicek) |
 | `7977013` | fix(ui): hapus blok warna baris tabel, status cukup dari badge | visual-css | Penghapusan blok warna latar baris di `DataTable.tsx` dan halaman tabel, murni visual; dicek lewat screenshot | Murni tampilan baris tabel |
 | `05088ee` | fix(ui): pita blur atas 64px dan padding konten agar judul tidak kabur saat diam | visual-css | Tinggi pita blur 64px dan padding atas di `tokens.css`/`Shell.tsx`, murni layout CSS; dicek lewat screenshot | Murni tampilan visual |
 | `eaa1e79` | fix(a11y): tambahkan tabIndex pada daftar alarm & tabpanel gulir di Kiosk (axe 0) | a11y | `tests/render.test.tsx` (`eaa1e79: daftar alarm aktif fokusable dan bernama; tabpanel gulir yang aktif tabIndex 0, yang lain -1`) | Menguji `tabIndex` daftar alarm dan tabpanel di Kiosk |
@@ -97,8 +97,6 @@ Daftar seluruh 83 commit perbaikan bug pada `origin/beta` (`git log origin/beta 
   - `render-3d`: 13
   - `a11y`: 5
   - `infra/build`: 3
-- **Memiliki guarding test (termasuk 9 SHA yang ditangani `PR regress-a/b`)**: 60 commit (51 teruji langsung di `tests/` + 9 `PR regress-a/b` yang juga sudah mendarat di `tests/regress.test.ts`, `tests/regress2.test.ts`, dan `tests/render.test.tsx`).
+- **Memiliki guarding test (termasuk 9 SHA yang ditangani `PR regress-a/b`)**: 62 commit (53 teruji langsung di `tests/` + 9 `PR regress-a/b` yang juga sudah mendarat di `tests/regress.test.ts`, `tests/regress2.test.ts`, dan `tests/render.test.tsx`).
 - **Visual/3D tanpa property test (dijelaskan alasannya di tabel)**: 21 commit (12 `visual-css`, 9 `render-3d`).
-- **Masih `BELUM`**: 2 commit:
-  - `169a576` (`a11y`) — wilayah gulir tab Peran/Log fokusable (`tabIndex={0}`, `role="region"`) dan tombol sandi 44px (`pointer-coarse:size-11`).
-  - `dfaa1b4` (`a11y`) — `accessibilityLayer={false}` pada sparkline dan kontras teks sekunder mode gelap (`--color-muted`).
+- **Masih `BELUM`**: 0 commit. `169a576` dan `dfaa1b4` dijaga `tests/regressA11y.test.tsx` sejak PR test/regress-a11y.
