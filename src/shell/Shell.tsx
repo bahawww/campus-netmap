@@ -423,11 +423,11 @@ const SHORTCUT = IS_APPLE ? '⌘K' : 'Ctrl K'
 
 export default function Shell({ crumbs, actions, mobileActions, children, bleed }: {
   crumbs: Crumb[]; actions?: ReactNode; mobileActions?: ReactNode; children: ReactNode
-  bleed?: boolean // isi memenuhi area tanpa padding dan tanpa gulir halaman (peta penuh)
+  bleed?: boolean | 'split' // isi memenuhi area tanpa padding dan tanpa gulir halaman: true = peta penuh (rail ciut), 'split' = panel terbelah (rail mengikuti pilihan halaman lain)
 }) {
   // Halaman peta penuh punya pilihan sendiri, bawaan ikon saja: lebar layar untuk peta dan panelnya
-  const railKey = bleed ? 'fw.rail.map' : 'fw.rail'
-  const [collapsed, setCollapsed] = useState(() => (lsGet(railKey) ?? (bleed ? '1' : '0')) === '1')
+  const railKey = bleed === true ? 'fw.rail.map' : 'fw.rail'
+  const [collapsed, setCollapsed] = useState(() => (lsGet(railKey) ?? (bleed === true ? '1' : '0')) === '1')
   const [drawer, setDrawer] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
   const preQuery = useRef('') // ketikan sebelum chunk palette siap; diteruskan ke palette
