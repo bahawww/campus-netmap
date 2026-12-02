@@ -125,6 +125,21 @@ export function pointToSegmentDist(p: ScreenPt, a: ScreenPt, b: ScreenPt): numbe
   return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy))
 }
 
+// Cache satu entri: proyeksi dihitung ulang hanya bila frame, lebar, atau tinggi kanvas berubah (pick beruntun dalam satu frame memakai ulang hasilnya)
+export function memoProjection<T>(project: (width: number, height: number) => T): (frame: number, width: number, height: number) => T {
+  let has = false
+  let kf = 0, kw = 0, kh = 0
+  let value: T
+  return (frame, width, height) => {
+    if (!has || frame !== kf || width !== kw || height !== kh) {
+      value = project(width, height)
+      has = true
+      kf = frame; kw = width; kh = height
+    }
+    return value
+  }
+}
+
 export function pickProjectedCable(
   cables: { id: string; points: ScreenPt[] }[],
   point: ScreenPt,
@@ -275,6 +290,36 @@ export function createCables3dLayer(id = CABLES_3D_LAYER_ID): Cables3dLayer {
   let sectionAnchor: Pt | null = null
   const bldOff = new THREE.Vector2(0, 0)
   let invMerc = 1
+  // Naik di setiap perubahan posisi kabel atau matriks proyeksi (render, rebuild, writeZ, applySection); kunci cache proyeksi pick
+  let frame = 0
+  const projectAll = memoProjection((width: number, height: number) => {
+    pickMatrix.copy(lastMainMatrix).multiply(origin)
+    const projected: { id: string; points: ScreenPt[] }[] = []
+    const hasClip = clipPlanes.length > 0 && sectionAnchor !== null && invMerc > 0
+    const segBuf = hasClip ? new Float32Array(6) : null
+    for (const entry of entries) {
+      if (!hasClip) {
+        for (const pts of projectPolyline(entry.pos, pickMatrix.elements, width, height)) {
+          projected.push({ id: entry.id, points: pts })
+        }
+        continue
+      }
+      const n = Math.floor(entry.pos.length / 3)
+      for (let i = 0; i < n - 1; i++) {
+        const ax = (entry.pos[i * 3] + bldOff.x) * invMerc, ay = (bldOff.y - entry.pos[i * 3 + 1]) * invMerc, az = entry.pos[i * 3 + 2] * invMerc
+        const bx = (entry.pos[(i + 1) * 3] + bldOff.x) * invMerc, by = (bldOff.y - entry.pos[(i + 1) * 3 + 1]) * invMerc, bz = entry.pos[(i + 1) * 3 + 2] * invMerc
+        const clipped = clipSegmentToPlanes([ax, ay, az], [bx, by, bz], clipPlanes)
+        if (!clipped) continue
+        const [ca, cb] = clipped
+        segBuf![0] = ca[0] / invMerc - bldOff.x; segBuf![1] = bldOff.y - ca[1] / invMerc; segBuf![2] = ca[2] / invMerc
+        segBuf![3] = cb[0] / invMerc - bldOff.x; segBuf![4] = bldOff.y - cb[1] / invMerc; segBuf![5] = cb[2] / invMerc
+        for (const pts of projectPolyline(segBuf!, pickMatrix.elements, width, height)) {
+          projected.push({ id: entry.id, points: pts })
+        }
+      }
+    }
+    return projected
+  })
 
   const clearGeometry = () => {
     for (const e of entries) { e.geo.dispose(); e.mat.dispose() }
@@ -308,6 +353,7 @@ export function createCables3dLayer(id = CABLES_3D_LAYER_ID): Cables3dLayer {
     }
   }
   const applySection = () => {
+    frame++
     const active = clipPlanes.length > 0 && sectionAnchor !== null && zScale > 0
     if (active && sectionAnchor) {
       const b = MercatorCoordinate.fromLngLat(sectionAnchor, 0)
@@ -333,6 +379,7 @@ export function createCables3dLayer(id = CABLES_3D_LAYER_ID): Cables3dLayer {
   }
 
   const writeZ = () => {
+    frame++
     const f = explodeFactor(k)
     for (const e of entries) {
       for (let i = 0; i < e.z0.length; i++) e.pos[i * 3 + 2] = (e.z0[i] * f + e.off[i]) * zScale
@@ -341,6 +388,7 @@ export function createCables3dLayer(id = CABLES_3D_LAYER_ID): Cables3dLayer {
   }
 
   const rebuild = (cables: Cable3d[]) => {
+    frame++
     clearGeometry()
     const firstPt = cables.find((c) => c.points.length > 0)?.points[0]
     if (!firstPt) return
@@ -407,6 +455,7 @@ export function createCables3dLayer(id = CABLES_3D_LAYER_ID): Cables3dLayer {
       lastMainMatrix.fromArray(args.defaultProjectionData.mainMatrix)
       camera.projectionMatrix.copy(lastMainMatrix).multiply(origin)
       hasMatrix = true
+      frame++
       const t = performance.now() / 1000
       const cv = map?.getCanvas()
       const dpr = typeof window !== 'undefined' && window.devicePixelRatio ? window.devicePixelRatio : 1
@@ -455,32 +504,7 @@ export function createCables3dLayer(id = CABLES_3D_LAYER_ID): Cables3dLayer {
       const width = canvas.clientWidth || canvas.width / dpr
       const height = canvas.clientHeight || canvas.height / dpr
       if (width <= 0 || height <= 0) return null
-      pickMatrix.copy(lastMainMatrix).multiply(origin)
-      const projected: { id: string; points: ScreenPt[] }[] = []
-      const hasClip = clipPlanes.length > 0 && sectionAnchor !== null && invMerc > 0
-      const segBuf = hasClip ? new Float32Array(6) : null
-      for (const entry of entries) {
-        if (!hasClip) {
-          for (const pts of projectPolyline(entry.pos, pickMatrix.elements, width, height)) {
-            projected.push({ id: entry.id, points: pts })
-          }
-          continue
-        }
-        const n = Math.floor(entry.pos.length / 3)
-        for (let i = 0; i < n - 1; i++) {
-          const ax = (entry.pos[i * 3] + bldOff.x) * invMerc, ay = (bldOff.y - entry.pos[i * 3 + 1]) * invMerc, az = entry.pos[i * 3 + 2] * invMerc
-          const bx = (entry.pos[(i + 1) * 3] + bldOff.x) * invMerc, by = (bldOff.y - entry.pos[(i + 1) * 3 + 1]) * invMerc, bz = entry.pos[(i + 1) * 3 + 2] * invMerc
-          const clipped = clipSegmentToPlanes([ax, ay, az], [bx, by, bz], clipPlanes)
-          if (!clipped) continue
-          const [ca, cb] = clipped
-          segBuf![0] = ca[0] / invMerc - bldOff.x; segBuf![1] = bldOff.y - ca[1] / invMerc; segBuf![2] = ca[2] / invMerc
-          segBuf![3] = cb[0] / invMerc - bldOff.x; segBuf![4] = bldOff.y - cb[1] / invMerc; segBuf![5] = cb[2] / invMerc
-          for (const pts of projectPolyline(segBuf!, pickMatrix.elements, width, height)) {
-            projected.push({ id: entry.id, points: pts })
-          }
-        }
-      }
-      return pickProjectedCable(projected, point, tolerancePx)
+      return pickProjectedCable(projectAll(frame, width, height), point, tolerancePx)
     },
     meta(cableId) {
       return metaById.get(cableId) ?? null
