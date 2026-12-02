@@ -36,8 +36,9 @@ import { buildPlanes, computeSectionBounds } from './twin3dSection'
 import { useTwin3d } from './twin3dState'
 import { Twin3dControls } from './twin3dControls'
 import type { FloorState, Twin3dLayer } from './twin3dScene'
-import type { TwinDevice } from './twin3dGeom'
+import type { TwinDevice, TwinHit } from './twin3dGeom'
 import { canEditIn3d, canPlaceDevices3d, computeDrag3dEntries, mapTwin3dClick, toLngLatFrame } from './twin3dEdit'
+import { resolvePick } from './mapPick'
 import { stairDir, stairInfo, stairLines, stairParts } from '../stairs'
 import { planCorners, planUrl, shiftPlan, usePlan } from '../plan'
 import UnderlayLayer from './UnderlayLayer'
@@ -730,7 +731,6 @@ export default function MapView({
     return snapPoint(raw, e.target.getZoom())
   }
 
-  const isDev = (x: { layer: { id: string } }) => x.layer.id === 'devices' || x.layer.id === 'devices-hit'
   // Kabel 3D: toleransi 4 px (pita 2,4 px) dan kalah dari lantai yang lebih tinggi dari kedua ujungnya (kabel itu tertutup lantai di depannya).
   // shortcut: tutup-menutup dinilai dari level ujung kabel, bukan kedalaman sinar; naikkan ke uji kedalaman bila ada kabel panjang lintas lantai yang salah terbaca
   const pickCable = (point: { x: number; y: number }, floorLevel?: number): string | null => {
@@ -742,6 +742,7 @@ export default function MapView({
   }
   // Fitur di layer terkunci/tersembunyi (panel layer) diabaikan saat mengedit, termasuk ruangan per jenis
   const hits = (e: MapLayerMouseEvent | MapLayerTouchEvent) => (editing ? (e.features ?? []).filter((x) => pickableHit(x, lay)) : e.features ?? [])
+  const pickCtx = { editing, tool, sim, show3d, overview, bmode, buildingId: building.id, level, selectedIds }
   const onClick = (e: MapLayerMouseEvent) => {
     if (show3d && twin.rulerActive) {
       const hit = twin3dRef.current?.layer.pickAt(e.point)
@@ -751,27 +752,23 @@ export default function MapView({
     const feats = hits(e)
     // 3D: gedung terpilih & perangkat ada di layer three.js (tidak masuk e.features); dipilih lewat sinar: perangkat → tangga → pelat → pelat hantu
     const t3 = show3d ? twin3dRef.current?.layer.pick(e.point, sim) ?? null : null
-    const d3 = t3?.kind === 'device' ? devices.features.find((x) => x.properties.id === t3.id)?.properties : undefined
-    const dev = (feats.find(isDev)?.properties ?? d3) as { id: string; level: number; building: string } | undefined
+    const pick = resolvePick({ ...pickCtx, feats, twin: t3, cable: (fl) => pickCable(e.point, fl), purpose: 'click' })
     // Kabel custom layer juga tidak masuk e.features; cek pick layar sesudah perangkat, sebelum lantai/gedung
-    if (show3d && !dev && !editing) {
-      const cid = pickCable(e.point, t3 && t3.kind !== 'device' ? t3.level : undefined)
-      if (cid) {
-        if (sim) useAnalysis.getState().toggleSimLink(cid)
-        else {
-          const info = cables3dRef.current?.layer.meta(cid)
-          if (info) {
-            twin.setTraceSel({ kind: 'cable', id: cid })
-            select(null)
-            setCablePopup({ id: cid, lng: e.lngLat.lng, lat: e.lngLat.lat, label: info.label, down: info.down, warn: info.warn })
-          }
+    if (show3d && !editing && pick.kind === 'cable') {
+      if (sim) useAnalysis.getState().toggleSimLink(pick.id)
+      else {
+        const info = cables3dRef.current?.layer.meta(pick.id)
+        if (info) {
+          twin.setTraceSel({ kind: 'cable', id: pick.id })
+          select(null)
+          setCablePopup({ id: pick.id, lng: e.lngLat.lng, lat: e.lngLat.lat, label: info.label, down: info.down, warn: info.warn })
         }
-        return
       }
+      return
     }
     if (cablePopup) setCablePopup(null)
-    const bf = feats.find((x) => x.layer.id === 'bld-fill' || x.layer.id === 'bld-fill-near')
     if ((!editing && pinPlacing) || (editing && tool === 'pin')) {
+      const bf = feats.find((x) => x.layer.id === 'bld-fill' || x.layer.id === 'bld-fill-near')
       const targetBid = !overview ? building.id : (bf?.properties?.id as string | undefined)
       if (!targetBid) return
       const targetLevel = show3d && t3 && t3.kind !== 'device' ? t3.level : (!overview ? level : 0)
@@ -783,34 +780,32 @@ export default function MapView({
       else usePinUi.getState().setPlacing(false)
       return
     }
-    const pinHit = feats.find((x) => x.layer.id === 'pins-hit')
-    if (pinHit && !sim && (!editing || tool === 'select')) {
-      usePinUi.getState().selectPin(pinHit.properties?.id as string)
+    if (pick.kind === 'pin') {
+      usePinUi.getState().selectPin(pick.id)
       return
     }
-    const f = feats.find((x) => x.layer.id === 'doors-hit') ?? feats.find((x) => x.layer.id === 'links-hit') ?? feats.find((x) => x.layer.id === 'rooms-fill')
-    const id = (dev ? dev.id : f?.properties?.id) as string | undefined
     if (sim) { // simulasi: klik perangkat/kabel = toggle "mati", tanpa memilih atau pindah gedung
-      const lk = feats.find((x) => x.layer.id === 'links-hit')
-      if (dev && id) useAnalysis.getState().toggleSimDevice(id)
-      else if (lk) useAnalysis.getState().toggleSimLink(lk.properties?.id as string)
+      if (pick.kind === 'device') useAnalysis.getState().toggleSimDevice(pick.id)
+      else if (pick.kind === 'cable') useAnalysis.getState().toggleSimLink(pick.id)
       return
     }
-    const rs = feats.find((x) => x.layer.id === 'riser-dot')
-    if (rs && !dev && (!editing || tool === 'select')) return select((rs.properties?.other as string) ?? null, rs.properties?.otherLevel as number, rs.properties?.otherBuilding as string) // klik penanda riser = lompat ke ujung kabel di lantai/gedung lain
+    if (pick.kind === 'riser') return select(pick.id, pick.level ?? undefined, pick.building ?? undefined) // klik penanda riser = lompat ke ujung kabel di lantai/gedung lain
     if (!editing) {
       // Lantai gedung terpilih (three.js) didahulukan atas balok massing transparan gedung lain yang digambar di atasnya
-      if (t3 && t3.kind !== 'device' && !dev) return select(null, t3.level, building.id) // klik lantai/tangga = masuk ke lantai itu
-      const mass = feats.find((x) => x.layer.id.startsWith('bld-3d'))
-      if (mass && !dev) return select(null, mass.properties?.level as number, mass.properties?.id as string) // klik balok massing = masuk ke gedung itu
-      if (dev) return select(id ?? null, dev.level, dev.building) // dari ringkasan: masuk ke gedung + lantai perangkat itu
-      if (bf && (overview || bf.properties?.id !== building.id)) return setBuilding(bf.properties?.id as string) // klik gedung (dari ringkasan, atau gedung lain) = pindah ke gedung itu
+      if (pick.kind === 'floor') return select(null, pick.level, pick.building) // klik lantai/tangga = masuk ke lantai itu
+      if (pick.kind === 'mass') return select(null, pick.level ?? undefined, pick.building) // klik balok massing = masuk ke gedung itu
+      if (pick.kind === 'device') return select(pick.id, pick.level ?? undefined, pick.building ?? undefined) // dari ringkasan: masuk ke gedung + lantai perangkat itu
+      if (pick.kind === 'building') return setBuilding(pick.id) // klik gedung (dari ringkasan, atau gedung lain) = pindah ke gedung itu
       return select(null)
     }
     if (justDragged() || planMove) return
     if (show3d && editing && toLngLat3d) {
-      const cid = !dev && tool === 'select' ? pickCable(e.point) : null
-      const act = mapTwin3dClick({ tool, hit: t3, cableId: cid, buildingId: building.id, shiftKey: e.originalEvent.shiftKey, toLngLat: toLngLat3d })
+      const hit: TwinHit | null = pick.kind === 'device'
+        ? { kind: 'device', id: pick.id, level: pick.level ?? level }
+        : pick.kind === 'floor'
+          ? { kind: pick.floorKind, level: pick.level, at: pick.at }
+          : null
+      const act = mapTwin3dClick({ tool, hit, cableId: pick.kind === 'cable' ? pick.id : null, buildingId: building.id, shiftKey: e.originalEvent.shiftKey, toLngLat: toLngLat3d })
       if (act.type === 'linkClick') return linkClick(act.deviceId)
       if (act.type === 'addDevice') {
         const ids = useDataStore.getState().addDevices(act.buildingId, act.level, [{ type: useEditor.getState().deviceType, pt: act.pt }])
@@ -825,12 +820,11 @@ export default function MapView({
       if (act.type === 'clear') { selectRooms([]); return }
       return
     }
-    const fb = (dev ? dev.building : f?.properties?.building) as string | undefined
-    if (fb && fb !== building.id && tool === 'select') return setBuilding(fb) // klik isi gedung lain = pindah ke gedung itu (bukan memilih objeknya)
-    if (bmode && tool === 'select') return bf && bf.properties?.id !== building.id ? setBuilding(bf.properties?.id as string) : undefined
-    if (linking) return dev ? linkClick(dev.id) : undefined
+    if (pick.kind === 'building') return setBuilding(pick.id) // klik gedung lain atau isi gedung lain = pindah ke gedung itu
+    if (bmode && tool === 'select') return
+    if (linking) return pick.kind === 'device' ? linkClick(pick.id) : undefined
     if (tool === 'select') {
-      if (!id && bf && bf.properties?.id !== building.id) return setBuilding(bf.properties?.id as string) // klik gedung lain = pindah ke gedung itu
+      const id = pick.kind === 'device' || pick.kind === 'door' || pick.kind === 'cable' || pick.kind === 'room' ? pick.id : undefined
       if (e.originalEvent.shiftKey && id) toggle(id)
       else selectRooms(id ? [id] : [])
     } else mapClick(aim(e).p)
@@ -857,32 +851,35 @@ export default function MapView({
       return void mapRef.current?.getMap().dragPan.disable()
     }
     if (!editing || bmode || tool !== 'select') return
+    if (show3d && twin.rulerActive) return
+    const pick = resolvePick({
+      ...pickCtx,
+      feats: show3d ? [] : hits(e),
+      twin: show3d ? twin3dRef.current?.layer.pick(e.point, true) ?? null : null,
+      cable: () => null,
+      purpose: 'grab',
+    })
     if (show3d) {
-      if (twin.rulerActive) return
-      const t3 = twin3dRef.current?.layer.pick(e.point, true)
-      if (t3?.kind !== 'device' || !toLngLat3d) return
-      const f = devices.features.find((x) => x.properties.id === t3.id)
+      if (pick.kind !== 'device' || !toLngLat3d) return
+      const f = devices.features.find((x) => x.properties.id === pick.id)
       if (!f || f.properties.building !== building.id) return
       const lv = f.properties.level
       const startLocal = twin3dRef.current?.layer.pickPlane(e.point, lv)
       const startPt = startLocal ? toLngLat3d(startLocal) : (f.geometry.coordinates as Pt)
       const hereDevs = devices.features.filter((x) => x.properties.building === building.id && x.properties.level === lv)
-      const ids = selectedIds.includes(t3.id) ? hereDevs.filter((x) => selectedIds.includes(x.properties.id)).map((x) => x.properties.id) : [t3.id]
-      if (!selectedIds.includes(t3.id)) selectRooms([t3.id])
+      const ids = selectedIds.includes(pick.id) ? hereDevs.filter((x) => selectedIds.includes(x.properties.id)).map((x) => x.properties.id) : [pick.id]
+      if (!selectedIds.includes(pick.id)) selectRooms([pick.id])
       grab.current = { ...base, kind: 'dev3d', ids, level: lv, orig: Object.fromEntries(hereDevs.filter((x) => ids.includes(x.properties.id)).map((x) => [x.properties.id, x.geometry.coordinates as Pt])), startPt, lastEntries: null }
       mapRef.current?.getMap().dragPan.disable()
       return
     }
-    const feats = hits(e)
-    const d = feats.find((x) => isDev(x) && x.properties?.building === building.id && x.properties?.level === level)
-    const id = d?.properties?.id as string | undefined
-    if (id) {
+    if (pick.kind === 'device') {
       const here = devices.features.filter((f) => f.properties.building === building.id && f.properties.level === level)
-      const ids = selectedIds.includes(id) ? here.filter((f) => selectedIds.includes(f.properties.id)).map((f) => f.properties.id) : [id]
-      if (!selectedIds.includes(id)) selectRooms([id])
+      const ids = selectedIds.includes(pick.id) ? here.filter((f) => selectedIds.includes(f.properties.id)).map((f) => f.properties.id) : [pick.id]
+      if (!selectedIds.includes(pick.id)) selectRooms([pick.id])
       grab.current = { ...base, kind: 'dev', ids, orig: Object.fromEntries(here.filter((f) => ids.includes(f.properties.id)).map((f) => [f.properties.id, f.geometry.coordinates as Pt])) }
-    } else if (selectedIds.length === 1 && feats.some((x) => x.layer.id === 'links-hit' && x.properties?.id === selectedIds[0])) {
-      const l = links.find((x) => x.id === selectedIds[0])
+    } else if (pick.kind === 'cable') {
+      const l = links.find((x) => x.id === pick.id)
       const at = (i: string) => devices.features.find((f) => f.properties.id === i)?.geometry.coordinates as Pt | undefined
       const pa = l && at(l.a), pb = l && at(l.b)
       if (!l || !pa || !pb) return
@@ -898,12 +895,11 @@ export default function MapView({
         if (dist < bd) { bd = dist; best = i }
       }
       grab.current = { ...base, kind: 'link', id: l.id, path, at: best, idx: null, orig: { via: l.via, route: l.route } }
-    } else {
+    } else if (pick.kind === 'room') {
       const sel = rooms.features.filter((f) => selectedIds.includes(f.properties.id) && f.properties.building === building.id && f.properties.level === level)
-      const hit = feats.find((x) => x.layer.id === 'rooms-fill' && selectedIds.includes(x.properties?.id as string))
-      if (!hit || !sel.length || sel.some((f) => f.properties.locked)) return
+      if (!sel.length || sel.some((f) => f.properties.locked)) return
       grab.current = { ...base, kind: 'room', ids: sel.map((f) => f.properties.id), orig: Object.fromEntries(sel.map((f) => [f.properties.id, open(f.geometry.coordinates[0])])), last: [0, 0] }
-    }
+    } else return
     mapRef.current?.getMap().dragPan.disable()
   }
   const dragGrab = (e: MapLayerMouseEvent | MapLayerTouchEvent) => {
@@ -1012,14 +1008,24 @@ export default function MapView({
     if (grab.current) { dragGrab(e); return }
     usePointer.setState({ p: [e.lngLat.lng, e.lngLat.lat] })
     if (editing && Date.now() - lastPresence.current > 80) { lastPresence.current = Date.now(); setPresence({ cursor: [e.lngLat.lng, e.lngLat.lat] }) }
+    const feats = (editing && tool === 'select') || (show3d && !twin.rulerActive) ? hits(e) : []
     if (editing && tool === 'select') {
-      const feats = hits(e)
-      const h = feats.find((x) => isDev(x) && x.properties?.building === building.id) ?? feats.find((x) => x.layer.id === 'rooms-fill' && x.properties?.building === building.id)
-      setHover((h?.properties?.id as string | undefined) ?? null)
+      const h = resolvePick({ ...pickCtx, show3d: false, feats, twin: null, cable: () => null, purpose: 'hover' })
+      setHover(h.kind === 'device' || h.kind === 'room' ? h.id : null)
     } else if (hover) setHover(null)
     if (show3d && !twin.rulerActive) {
-      const t3 = twin3dRef.current?.layer.pick(e.point, true)
-      const hd = t3?.kind === 'device' ? t3.id : undefined
+      const h3 = resolvePick({
+        ...pickCtx,
+        show3d: true,
+        feats,
+        rawFeats: e.features ?? [],
+        showLinks,
+        twin: twin3dRef.current?.layer.pick(e.point, true) ?? null,
+        twinFloor: () => twin3dRef.current?.layer.pick(e.point) ?? null,
+        cable: (fl) => pickCable(e.point, fl),
+        purpose: 'hover',
+      })
+      const hd = h3.kind === 'device' ? h3.id : undefined
       if (hd !== hoverDev.current) {
         hoverDev.current = hd ?? null
         setHover3dDev(hd ?? null)
@@ -1029,8 +1035,7 @@ export default function MapView({
         const p = d ? devices.features.find((f) => f.properties.id === d.id)!.properties : null
         labels3dRef.current?.layer.setCard(d && p ? { id: d.id, pt: d.pt, z0: d.cube.z0, off: d.cube.offTop + 0.3, name: p.name, type: TYPE_NAME[p.type] ?? p.type, status: st === 'up' ? 'up' : st === 'down' ? 'down' : 'none', ip: p.ip, floor: floorLabel(buildings, p, true) } : null)
       }
-      // perangkat lebih dulu dari kabel (sama dengan prioritas klik)
-      const hit = !!hoverDev.current || (showLinks && !(e.features ?? []).some(isDev) && !!pickCable(e.point, (() => { const h = twin3dRef.current?.layer.pick(e.point); return h && h.kind !== 'device' ? h.level : undefined })()))
+      const hit = h3.kind === 'device' || h3.kind === 'cable'
       if (hit !== hover3d) setHover3d(hit)
     } else if (hover3d) setHover3d(false)
     if (linking) return linkFrom ? setCursor([e.lngLat.lng, e.lngLat.lat]) : undefined
