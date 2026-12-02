@@ -1,6 +1,7 @@
 import { bbox, center, mPerDeg, open, orientStair, rectRing, stairRails, stairRun, stairSteps, type Pt } from './geo'
 import { riseBetween } from './links'
 import type { Building, Rooms, RoomProps, StairShape } from './types'
+import { uid } from './uid'
 
 // Model tangga: satu tangga = satu jejak (kotak) + rentang lantai + bentuk.
 // Tiap lantai yang dilalui menyimpan satu salinan (ruangan 'stair' dengan `stair` id sama, jejak & sifat sama), jadi pintu,
@@ -9,7 +10,7 @@ import type { Building, Rooms, RoomProps, StairShape } from './types'
 
 type Room = Rooms['features'][number]
 
-export const newStairId = () => `s-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+export const newStairId = () => uid('s')
 export const shapeOf = (p: Pick<RoomProps, 'shape'>): StairShape => p.shape ?? 'straight'
 export const SHAPES: [StairShape, string][] = [['straight', 'Lurus'], ['landing', 'Bordes tengah'], ['u', 'U']]
 
