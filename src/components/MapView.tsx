@@ -13,6 +13,7 @@ import Marquee from './Marquee'
 import LinkLayer from './LinkLayer'
 import Collaborators from './Collaborators'
 import Ruler from './Ruler'
+import ContextMenu from './editor/ContextMenu'
 import { follow, setPresence, useFollow, usePeers } from '../collab'
 import { coverageCached } from '../coverage'
 import { useAnalysis } from '../analysis'
@@ -944,6 +945,7 @@ export default function MapView({
         <Layer id="dev-3d" type="fill-extrusion" layout={{ visibility: show3d ? 'visible' : 'none' }} paint={{ 'fill-extrusion-color': ['case', ['get', 'sel'], pal.sig.select, ['in', ['get', 'id'], ['literal', maint]], pal.sig.maint, ['match', ['get', 'status'], 'down', pal.sig.down, 'none', pal.sig.unknown, pal.sig.normal]], 'fill-extrusion-base': ['get', 'base'], 'fill-extrusion-height': ['get', 'top'], 'fill-extrusion-opacity': 0.95 }} />
       </Source>
     </Map>
+    <ContextMenu mapRef={mapRef} />
     </>
   )
 }
