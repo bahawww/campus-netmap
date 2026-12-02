@@ -3,13 +3,14 @@ import { useEditor, type Tool } from '../../editorStore'
 import { type DeviceType, type LinkKind } from '../../types'
 import { useState } from 'react'
 import { center, distM, insideNear, open, pointInBuilding, pointInRing, type Pt } from '../../geo'
-import { check, chk, cx, grid2, h2, hint, input, label as labelCls, row, section, select as selectCls, summary, tools } from '../../ui'
+import { cx, grid2, h2, hint, input, label as labelCls, row, section, select as selectCls, summary, tools } from '../../ui'
 import { Button } from '../ui/Button'
 import { NumField } from '../inspectors'
 import { LINKS } from '../editorConsts'
 import { webmcpFormProps, webmcpParamProps } from '../../webmcp'
 import { toast } from '../ui/Toast'
 import { type EditorCtx } from './ctx'
+import LayersPanel from './LayersPanel'
 import { num } from '../../format'
 import { runAutoRouteFloor } from '../../cableRoute'
 
@@ -25,7 +26,7 @@ function RulerM() {
   return <>{num(m, 2)}</>
 }
 export default function ToolsTab({ ctx }: { ctx: EditorCtx }) {
-  const { level, ed, tool, draft, clip, showLinks, showLabels, toggleView, building, sel, devName, dev, data, goTo, floorLinks } = ctx
+  const { level, ed, tool, draft, clip, building, sel, devName, dev, data, goTo, floorLinks } = ctx
   // Tujuan tambah perangkat: gedung + ruangan dipilih dari daftar (tanpa seret di peta). '' = gedung aktif / titik bebas di lantai aktif.
   const [addBid, setAddBid] = useState('')
   const [addRoom, setAddRoom] = useState('')
@@ -130,12 +131,7 @@ export default function ToolsTab({ ctx }: { ctx: EditorCtx }) {
           </select>
         </label>
       </div>
-      <h2 className={h2}>Tampilan</h2>
-      <div className={tools}>
-        <label className={chk}><input type="checkbox" className={check} checked={showLinks} onChange={() => toggleView('showLinks')} /> Kabel</label>
-        <label className={chk}><input type="checkbox" className={check} checked={showLabels} onChange={() => toggleView('showLabels')} /> Label</label>
-        <label className={chk} title="Ukuran & luas di bawah nama ruangan saat zoom dekat"><input type="checkbox" className={check} checked={ed.showDims} onChange={ed.toggleDims} /> Ukuran ruangan</label>
-      </div>
+      <LayersPanel ctx={ctx} />
       <h2 className={h2}>Jaringan &amp; kabel</h2>
       <div className={tools}>
         <Button variant="secondary" size="md" disabled={!floorLinks.length} title="Rutekan semua kabel di lantai aktif melewati koridor" onClick={runAutoRouteFloor}>

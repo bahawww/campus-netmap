@@ -3,6 +3,8 @@
 // enabled/run membaca store lewat getState() sehingga bisa dipanggil dari mana saja (menu, palette, pintasan).
 import { coreActions } from './editorCoreActions'
 import { splitActions } from './splitActions'
+import { cableRouteActions } from './cableRoute'
+import { layerActions } from './editorLayerActions'
 
 export type ActionGroup = 'Pilih' | 'Ubah' | 'Susun' | 'Ruangan' | 'Jaringan' | 'Tampilan'
 
@@ -17,6 +19,6 @@ export interface EditorAction {
   run: () => void
 }
 
-const ALL: EditorAction[][] = [coreActions, splitActions]
+const ALL: EditorAction[][] = [coreActions, splitActions, cableRouteActions, layerActions]
 
 export const editorActions = (): EditorAction[] => ALL.flat()

@@ -2,6 +2,7 @@ import { Marker, useMap } from 'react-map-gl/maplibre'
 import { angleDeg, bbox, center, mPerDeg, open, rotatePt, scaleAround, snapTol, translate, type Guide, type Pt } from '../geo'
 import { useDataStore } from '../dataStore'
 import { useMapStore } from '../store'
+import { categoryOf, isPickable, useEditorLayers } from '../editorLayers'
 import { handle } from '../ui'
 import { devicePt, flushFrame, markDragEnd, mods, onFrame, othersBoxes, snapMove, snapPoint, useEditor, useEditorStable } from '../editorStore'
 
@@ -33,9 +34,12 @@ export default function EditorLayer() {
   const doors = useDataStore((s) => s.data?.doors.features)
   const moveDoor = useDataStore((s) => s.moveDoor)
   const { current: map } = useMap()
-  const sel = (rooms ?? []).filter((f) => selectedIds.includes(f.properties.id))
-  const selDoors = bmode ? [] : (doors ?? []).filter((f) => selectedIds.includes(f.properties.id))
-  const selDev = bmode ? [] : (devices ?? []).filter((f) => selectedIds.includes(f.properties.id))
+  const lay = useEditorLayers((s) => s.layers)
+  // Layer tersembunyi/terkunci (panel layer): tanpa handle seret
+  const free = (f: { properties: object }) => isPickable(categoryOf(f), lay)
+  const sel = (rooms ?? []).filter((f) => selectedIds.includes(f.properties.id) && free(f))
+  const selDoors = bmode ? [] : (doors ?? []).filter((f) => selectedIds.includes(f.properties.id) && free(f))
+  const selDev = bmode ? [] : (devices ?? []).filter((f) => selectedIds.includes(f.properties.id) && free(f))
   // item yang diedit: ruangan terpilih, atau denah gedung aktif (mode gedung)
   const lockedSel = !bmode && sel.some((f) => f.properties.locked) // ruangan terkunci: tanpa handle
   const items: { id: string; pts: Pt[] }[] = lockedSel ? [] : bmode ? (building ? [{ id: building.id, pts: building.outline as Pt[] }] : []) : sel.map((f) => ({ id: f.properties.id, pts: open(f.geometry.coordinates[0]) }))

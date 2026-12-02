@@ -6,6 +6,7 @@ import { undo, undoManager } from './collab'
 import { toast } from './components/ui/Toast'
 import { stairInfo } from './stairs'
 import { cutTargets } from './split'
+import { categoryOf, isPickable } from './editorLayers'
 import { useMapStore } from './store'
 import type { DeviceType, LinkKind, StairShape } from './types'
 
@@ -122,6 +123,8 @@ const inHere = (f: { properties: { building: string; level: number } }) => {
 }
 const roomsHere = () => (useDataStore.getState().data?.rooms.features ?? []).filter(inHere)
 const devicesHere = () => (useDataStore.getState().data?.devices.features ?? []).filter(inHere)
+// Layer tersembunyi/terkunci (src/editorLayers.ts) tidak ikut pilih semua, Tab, dan kotak pilih
+const pickableHere = <T extends { properties: object }>(fs: T[]) => fs.filter((f) => isPickable(categoryOf(f)))
 
 const OUT = 'Di luar denah gedung'
 export const activeBuilding = () => useDataStore.getState().data?.buildings.find((b) => b.id === useMapStore.getState().buildingId)
@@ -347,8 +350,8 @@ export const useEditor = create<EditorState>((set, get) => {
     marquee: (b) => {
       const inside = (x: Box) => x.minX >= b.minX && x.maxX <= b.maxX && x.minY >= b.minY && x.maxY <= b.maxY
       const ids = [
-        ...roomsHere().filter((f) => inside(bbox(open(f.geometry.coordinates[0])))).map((f) => f.properties.id),
-        ...devicesHere().filter((f) => inside(pointBox(f.geometry.coordinates as Pt))).map((f) => f.properties.id),
+        ...pickableHere(roomsHere()).filter((f) => inside(bbox(open(f.geometry.coordinates[0])))).map((f) => f.properties.id),
+        ...pickableHere(devicesHere()).filter((f) => inside(pointBox(f.geometry.coordinates as Pt))).map((f) => f.properties.id),
       ]
       set((s) => ({ selectedIds: [...new Set([...s.selectedIds, ...ids])] }))
     },
@@ -417,9 +420,9 @@ export const useEditor = create<EditorState>((set, get) => {
     setTool: (tool, deviceType) => set((s) => ({ holeMode: false, tool, notice: '', numInput: '', snapMark: null, snapLabel: '', mode: tool === 'brect' || tool === 'bpoly' ? 'building' : s.mode, deviceType: deviceType ?? s.deviceType, draft: [], cursor: null, guides: [], selectedIds: [], linkFrom: null })),
     select: (selectedIds) => set({ selectedIds }),
     toggle: (id) => set((s) => ({ selectedIds: s.selectedIds.includes(id) ? s.selectedIds.filter((i) => i !== id) : [...s.selectedIds, id] })),
-    selectAll: () => set({ tool: 'select', selectedIds: [...roomsHere(), ...devicesHere()].map((f) => f.properties.id) }),
+    selectAll: () => set({ tool: 'select', selectedIds: [...pickableHere(roomsHere()), ...pickableHere(devicesHere())].map((f) => f.properties.id) }),
     selectNext: (dir) => {
-      const ids = [...roomsHere(), ...devicesHere()].map((f) => f.properties.id)
+      const ids = [...pickableHere(roomsHere()), ...pickableHere(devicesHere())].map((f) => f.properties.id)
       if (!ids.length) return
       const i = ids.indexOf(get().selectedIds[0])
       set({ tool: 'select', selectedIds: [ids[i < 0 ? (dir > 0 ? 0 : ids.length - 1) : (i + dir + ids.length) % ids.length]] })
