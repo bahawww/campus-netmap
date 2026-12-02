@@ -5,6 +5,7 @@ import { buildGraph, impactOf, useAnalysis } from '../analysis'
 import { countStatus, useLiveDevices, useReplay } from '../live'
 import { canEdit, follow, useFollow, useMe, usePeerList } from '../collab'
 import DevicePanel from '../components/DevicePanel'
+import DeviceDetail from '../components/DeviceDetail'
 import ReplayBar from '../components/ReplayBar'
 import FloorSwitcher from '../components/FloorSwitcher'
 import MapView from '../components/MapView'
@@ -347,6 +348,17 @@ function SimPanel({ data }: { data: Data }) {
   )
 }
 
+// Pil judul tipis di atas peta: gedung + lantai aktif, hint Ctrl K. Saat mengedit, EditorPanel memasukkan status simpan + Selesai ke slot di dalamnya.
+function TitlePill({ name, floor, editing, hostRef }: { name: string; floor?: string; editing: boolean; hostRef: (el: HTMLDivElement | null) => void }) {
+  return (
+    <div className="map-float pointer-events-auto flex max-w-full items-center gap-3 p-1.5 pl-4 text-caption">
+      <span className="min-w-16 truncate font-title text-(--color-fg)">{name}{floor ? <span className="font-body text-(--color-muted)"> · {floor}</span> : null}</span>
+      <div ref={hostRef} className="flex shrink-0 items-center empty:hidden" />
+      {!editing && <kbd className="hidden rounded-chip bg-(--color-surface-2) px-1.5 py-0.5 font-mono text-micro text-(--color-muted) min-[900px]:inline" title="Cari dan buka perintah">Ctrl K</kbd>}
+    </div>
+  )
+}
+
 // Kamera dari query (?lat=&lng=&z=), divalidasi; tidak lengkap = kamera bawaan gedung
 function cameraFrom(search: string) {
   const q = new URLSearchParams(search)
@@ -379,6 +391,11 @@ function TwinBody() {
   const { view, setView, focusSearch, openInspector } = useMapStore(useShallow((s) => ({ view: s.view, setView: s.setView, focusSearch: s.focusSearch, openInspector: s.openInspector })))
   const [viewParam, setViewParam] = useQueryState<'peta' | 'topologi'>('view', 'peta', VIEW_OPTS)
   const side = useSidebar()
+  const [topHost, setTopHost] = useState<HTMLElement | null>(null)
+  const [inspHost, setInspHost] = useState<HTMLElement | null>(null)
+  const [inspHidden, setInspHidden] = useState(false) // ] menyembunyikan kartu inspektor kanan
+  const editSel = useEditor((s) => s.mode !== 'building' && s.selectedIds.length > 0)
+  const selectedId = useMapStore((s) => s.selectedId)
   const help = useEditor((s) => s.help)
   const { setHidden: setSideHidden, setSheet: setSideSheet } = side
   // Bantuan editor tampil di panel samping: buka panel/sheet bila sedang tersembunyi
@@ -435,6 +452,10 @@ function TwinBody() {
         setHidden((h) => !h)
         return
       }
+      if (!mod && !e.altKey && !e.shiftKey) {
+        if (e.key === '[') { e.preventDefault(); setHidden((h) => !h); return }
+        if (e.key === ']') { e.preventDefault(); setInspHidden((h) => !h); return }
+      }
       if (!mod && !e.altKey && !editing) {
         if (e.key === 'Escape') {
           const st = useMapStore.getState()
@@ -442,11 +463,6 @@ function TwinBody() {
             e.preventDefault()
             st.select(null)
           }
-          return
-        }
-        if (e.key === '[') {
-          e.preventDefault()
-          setHidden((h) => !h)
           return
         }
         if (e.key === '/') {
@@ -459,7 +475,7 @@ function TwinBody() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [editing, focusSearch, setHidden, setSheet])
+  }, [editing, focusSearch, setHidden, setSheet, setInspHidden])
 
   // Dibuka dari panel peta dashboard, Command Palette, atau tautan yang dibagikan: /digital-twin?b=..&floor=..&node=..&lat=..&lng=..&z=..
   // navSeq naik pada navigate()/popstate (bukan pada useQueryState), sehingga memilih ulang target sama lewat Command Palette tetap berlaku, sementara ganti ?view= tidak ikut mereset.
@@ -537,18 +553,18 @@ function TwinBody() {
   const openDetailFromMap = () => {
     side.setHidden(false)
     side.setSheet((s) => (s === 'peek' ? 'half' : s))
+    setInspHidden(false)
     openInspector()
   }
 
+  const selectedDevice = selectedId ? data.devices.features.find((f) => f.properties.id === selectedId)?.properties : undefined
+  const viewInspector = !mobile && !editing && inspecting && !!selectedDevice && !inspHidden
+  // Detail perangkat ada di kartu kanan (desktop); CTA di popup peta hanya bila kartu belum tampil
   const detailCta: 'always' | 'desktop' | 'mobile' | 'none' = !inspecting
     ? 'always'
-    : side.hidden && side.sheet === 'peek'
-      ? 'always'
-      : side.hidden
-        ? 'desktop'
-        : side.sheet === 'peek'
-          ? 'mobile'
-          : 'none'
+    : mobile
+      ? (side.hidden && side.sheet === 'peek' ? 'always' : side.hidden ? 'desktop' : side.sheet === 'peek' ? 'mobile' : 'none')
+      : inspHidden ? 'always' : 'none'
 
   const activeBuilding = buildingId ? data.buildings.find((b) => b.id === buildingId) : undefined
   const activeFloor = activeBuilding?.floors.find((f) => f.level === level)
@@ -562,7 +578,7 @@ function TwinBody() {
   const sideEl = (
     <Fragment key="side">
       <div
-        className={cx('relative z-6 flex flex-none flex-col bg-(--color-bg) max-[700px]:h-(--sheet-h) max-[700px]:w-full max-[700px]:max-w-full max-[700px]:min-w-0 max-[700px]:overflow-hidden max-[700px]:border-t max-[700px]:border-(--color-border) min-[701px]:absolute min-[701px]:inset-y-3 min-[701px]:left-3 min-[701px]:w-(--side-w) min-[701px]:rounded-card min-[701px]:border min-[701px]:border-(--color-border) min-[701px]:shadow-float', side.hidden && 'min-[701px]:hidden')}
+        className={cx('relative z-6 flex flex-none flex-col max-[700px]:bg-(--color-bg) max-[700px]:h-(--sheet-h) max-[700px]:w-full max-[700px]:max-w-full max-[700px]:min-w-0 max-[700px]:overflow-hidden max-[700px]:border-t max-[700px]:border-(--color-border) min-[701px]:absolute min-[701px]:inset-y-3 min-[701px]:left-3 min-[701px]:w-(--side-w) min-[701px]:map-float', side.hidden && 'min-[701px]:hidden')}
         style={{ '--side-w': `${side.width}px`, '--sheet-h': side.sheetHeightCss } as React.CSSProperties}
       >
         <div
@@ -608,8 +624,8 @@ function TwinBody() {
         </div>
         <div className={cx('flex min-h-0 flex-1 flex-col min-[701px]:overflow-hidden min-[701px]:rounded-card', side.sheet === 'peek' && 'max-[700px]:hidden')}>
           {editing
-            ? <Suspense fallback={<PanelSkeleton label="Memuat editor…" />}><EditorPanel onCollapse={() => side.setHidden(true)} /></Suspense>
-            : <DevicePanel buildings={data.buildings} devices={data.devices} data={data} onCollapse={() => side.setHidden(true)} onEnterEdit={enterEdit} onEditDevice={enterEditDevice} onPreloadEditor={() => void loadEditor()} />}
+            ? <Suspense fallback={<PanelSkeleton label="Memuat editor…" />}><EditorPanel onCollapse={() => side.setHidden(true)} topHost={mobile ? null : topHost} inspectorHost={mobile ? null : inspHost} /></Suspense>
+            : <DevicePanel buildings={data.buildings} devices={data.devices} data={data} onCollapse={() => side.setHidden(true)} onEnterEdit={enterEdit} onEditDevice={enterEditDevice} onPreloadEditor={() => void loadEditor()} externalDetail={!mobile} />}
         </div>
         <div
           role="separator"
@@ -631,7 +647,8 @@ function TwinBody() {
 
   // Kamera, overlay, dan diagram topologi memberi ruang untuk panel melayang, jadi pusat peta = pusat area yang terlihat
   const padLeft = !mobile && !side.hidden ? side.width + 12 : 0
-  const toolbarPadLeft = side.hidden && !mobile ? 156 : padLeft
+  const inspVisible = !mobile && !inspHidden && (editing ? editSel : viewInspector)
+  const padRight = inspVisible ? 396 : 0 // kartu inspektor 320 + jarak 12 + pil lantai 64
   const showFollow = followId !== null && !!followed
   const showBottomDock = showFollow || editing || (sim && !editing) || (replay && !editing)
 
@@ -659,10 +676,9 @@ function TwinBody() {
           {downCount > 0 && <span className="rounded-full bg-(--color-error-fill) px-1.5 py-0.5 text-micro font-figure text-(--color-on-fill) tabular-nums">{downCount} Mati</span>}
         </Button>
       )}
-      {editing && <Suspense fallback={null}><Toolbar padLeft={toolbarPadLeft} /></Suspense>}
       {showBottomDock && (
         <div
-          className="pointer-events-none absolute right-0 bottom-3 z-6 flex flex-col items-center gap-2 px-3 max-[700px]:bottom-8"
+          className="pointer-events-none absolute bottom-3 z-6 flex flex-col items-center gap-2 px-3 right-0 max-[700px]:bottom-8"
           style={{ left: padLeft }}
         >
           {showFollow && (
@@ -682,10 +698,27 @@ function TwinBody() {
               </button>
             </div>
           )}
-          {editing && <Suspense fallback={null}><Hud /></Suspense>}
+          {editing && <Suspense fallback={null}>{!mobile && <Toolbar />}<Hud /></Suspense>}
           {sim && !editing && <SimPanel data={data} />}
           {replay && !editing && <ReplayBar />}
         </div>
+      )}
+      {mobile && editing && <div className="pointer-events-none absolute inset-x-3 top-3 z-6 flex justify-center"><Suspense fallback={null}><Toolbar /></Suspense></div>}
+      {!mobile && (
+        <>
+          <div className="pointer-events-none absolute top-3 z-6 flex justify-center px-3" style={{ left: padLeft, right: inspVisible ? padRight : 64 }}>
+            <TitlePill name={activeBuilding?.name ?? 'Semua gedung'} floor={activeFloor?.name.trim()} editing={editing} hostRef={setTopHost} />
+          </div>
+          <div ref={setInspHost} className={cx('pointer-events-none absolute top-3 right-16 bottom-36 z-6 flex w-80 flex-col', inspHidden && 'hidden')}>
+            {viewInspector && selectedDevice && (
+              <section aria-label="Detail perangkat" className="map-float pointer-events-auto flex max-h-full min-h-0 flex-col overflow-hidden">
+                <div className="min-h-0 flex-1 overflow-y-auto p-4">
+                  <DeviceDetail device={selectedDevice} data={data} onBack={() => useMapStore.getState().select(null)} onEdit={enterEditDevice} onPreloadEditor={() => void loadEditor()} />
+                </div>
+              </section>
+            )}
+          </div>
+        </>
       )}
       {buildingId && <FloorSwitcher floors={(data.buildings.find((b) => b.id === buildingId) ?? data.buildings[0]).floors} />}
     </div>
