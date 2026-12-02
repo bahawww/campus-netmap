@@ -9,6 +9,7 @@ export interface SegmentedOption<T extends string> {
   title?: string
   ariaLabel?: string
   tone?: SegmentedTone
+  disabled?: boolean
 }
 
 const ACTIVE_TONE: Record<SegmentedTone, string> = {
@@ -38,19 +39,34 @@ export function Segmented<T extends string>({
   className?: string
 }) {
   const refs = useRef<(HTMLButtonElement | null)[]>([])
-  const activeIdx = options.findIndex((o) => o.value === value)
-  const focusableIdx = activeIdx >= 0 ? activeIdx : 0
+  const activeIdx = options.findIndex((o) => o.value === value && !o.disabled)
+  const firstEnabled = options.findIndex((o) => !o.disabled)
+  const focusableIdx = activeIdx >= 0 ? activeIdx : Math.max(0, firstEnabled)
+
+  const move = (start: number, step: number) => {
+    for (let k = 1; k <= options.length; k++) {
+      const next = (start + step * k + options.length) % options.length
+      if (!options[next].disabled) {
+        onChange(options[next].value)
+        refs.current[next]?.focus()
+        return
+      }
+    }
+  }
 
   const onKey = (e: KeyboardEvent, i: number) => {
-    let next = -1
-    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = (i + 1) % options.length
-    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = (i - 1 + options.length) % options.length
-    else if (e.key === 'Home') next = 0
-    else if (e.key === 'End') next = options.length - 1
-    if (next < 0) return
-    e.preventDefault()
-    onChange(options[next].value)
-    refs.current[next]?.focus()
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); move(i, 1) }
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); move(i, -1) }
+    else if (e.key === 'Home') {
+      e.preventDefault()
+      const idx = options.findIndex((o) => !o.disabled)
+      if (idx >= 0) { onChange(options[idx].value); refs.current[idx]?.focus() }
+    } else if (e.key === 'End') {
+      e.preventDefault()
+      for (let idx = options.length - 1; idx >= 0; idx--) {
+        if (!options[idx].disabled) { onChange(options[idx].value); refs.current[idx]?.focus(); break }
+      }
+    }
   }
 
   return (
@@ -75,16 +91,17 @@ export function Segmented<T extends string>({
             aria-checked={on}
             aria-label={o.ariaLabel}
             title={o.title}
+            disabled={o.disabled}
             tabIndex={i === focusableIdx ? 0 : -1}
             onClick={() => onChange(o.value)}
             onKeyDown={(e) => onKey(e, i)}
             className={cx(
-              'flex min-w-10 cursor-pointer items-center justify-center gap-1 rounded-inset px-3 text-caption font-title whitespace-nowrap transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11',
+              'flex min-w-10 cursor-pointer items-center justify-center gap-1.5 rounded-inset font-title whitespace-nowrap select-none transition-[background-color,border-color,color,opacity,transform] duration-(--motion-dur-fast) ease-(--motion-ease-out) motion-reduce:transition-none enabled:active:scale-[0.98] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 disabled:cursor-default disabled:opacity-50 pointer-coarse:min-h-11 [&_svg]:shrink-0',
               block && 'flex-1',
-              size === 'sm' ? 'h-6.5' : 'h-7',
+              size === 'sm' ? 'h-6 px-2.5 text-caption [&_svg]:size-3.5' : 'h-7 px-3 text-caption [&_svg]:size-4',
               on
                 ? (o.tone ? ACTIVE_TONE[o.tone] : 'bg-(--color-bg) text-(--color-fg)')
-                : 'text-(--color-muted) hover:text-(--color-fg)',
+                : 'text-(--color-muted) enabled:hover:bg-(--color-bg)/55 enabled:hover:text-(--color-fg)',
             )}
           >
             {o.label}
