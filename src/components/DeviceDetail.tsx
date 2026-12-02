@@ -236,7 +236,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
           </Button>
         </div>
         {hl?.kind === 'impact' && hl.source === device.id && (
-          <div className="flex items-center justify-between gap-2 rounded-ctl border border-(--color-error)/40 bg-(--color-surface-error) px-2.5 py-1.5 text-caption text-(--color-error) tabular-nums">
+          <div className="flex items-center justify-between gap-2 rounded-card border border-(--color-error)/40 bg-(--color-surface-error) px-2.5 py-1.5 text-caption text-(--color-error) tabular-nums">
             <span>Memutus {Math.max(0, hl.devices.length - 1)} perangkat · {hl.links.length} kabel</span>
             <Button variant="ghost" size="sm" className="text-(--color-error)" onClick={() => setHl(null)}>Hapus</Button>
           </div>

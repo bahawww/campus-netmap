@@ -6,16 +6,20 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import { useMapStore } from '../store'
 import { useEditor, justDragged, markDragEnd, snapMove, cableSnap, gridPt, snapPoint, devicePt, doorTarget, view, usePointer, onFrame, flushFrame } from '../editorStore'
 import { useDataStore } from '../dataStore'
-import { angleDeg, areaM2, bbox, boxSizeM, close, doorSwing, mPerDeg, distM, linkPath, open, orthoPt, rectRing, sizeM, squarePt, type Guide, type Pt } from '../geo'
+import { angleDeg, areaM2, bbox, boxSizeM, center, close, doorSwing, mPerDeg, distM, linkPath, open, orthoPt, rectRing, sizeM, squarePt, type Guide, type Pt } from '../geo'
 import type { Building, Devices, Doors, Link, Rooms } from '../types'
 import EditorLayer from './EditorLayer'
+import ApPlannerLayer from './ApPlannerLayer'
 import Marquee from './Marquee'
+import { categoryOf, isPickable, isVisible, pickableHit, pickableLayer, useEditorLayers } from '../editorLayers'
 import LinkLayer from './LinkLayer'
 import Collaborators from './Collaborators'
 import Ruler from './Ruler'
+import ContextMenu from './editor/ContextMenu'
 import { follow, setPresence, useFollow, usePeers } from '../collab'
 import { coverageCached } from '../coverage'
 import { useAnalysis } from '../analysis'
+import { splitPreview } from '../split'
 import { effStatus, useLiveDevices } from '../live'
 import { useAlarms } from '../alarms'
 import { muteStyleLayer } from '../basemap'
@@ -108,8 +112,8 @@ export default function MapView({
   const statusFilter = useMapStore((s) => s.statusFilter)
   const select = useMapStore((s) => s.select)
   const setBuilding = useMapStore((s) => s.setBuilding)
-  const showLinks = useMapStore((s) => s.showLinks)
-  const showLabels = useMapStore((s) => s.showLabels)
+  const showLinksMap = useMapStore((s) => s.showLinks)
+  const showLabelsMap = useMapStore((s) => s.showLabels)
   const showCoverage = useMapStore((s) => s.showCoverage)
   const wallDb = useMapStore((s) => s.wallDb)
   const rawLive = useLiveDevices(), maint = useAlarms((s) => s.maint)
@@ -120,6 +124,12 @@ export default function MapView({
   const overview = !buildingId // ringkasan: semua gedung disorot, belum ada yang dipilih
   const { editing, mode, tool, draft, cursor, selectedIds, guides, select: selectRooms, toggle, mapClick, setCursor, setGuides, finishPoly, linkFrom, linkClick, snapMark, fit, setSnap, showDims } = useEditor()
   const sim = useAnalysis((s) => s.sim) && !editing
+  // Panel layer editor (src/editorLayers.ts): hanya berlaku saat mengedit
+  const lay = useEditorLayers((s) => s.layers)
+  // Saat mengedit, panel Layer satu-satunya saklar (toggle penampil tidak terlihat di editor)
+  const showLinks = editing ? isVisible('link', lay) : showLinksMap
+  const showLabels = editing ? isVisible('label', lay) : showLabelsMap
+  const hid = (c: Parameters<typeof isVisible>[0]) => editing && !isVisible(c, lay)
   const [hover, setHover] = useState<string | null>(null)
   const [hoverCable, setHoverCable] = useState(false)
   const [cablePopup, setCablePopup] = useState<{ id: string; lng: number; lat: number; label: string; down: boolean } | null>(null)
@@ -130,7 +140,7 @@ export default function MapView({
   const [nearZoom, setNearZoom] = useState(initZoom >= FLOOR_ZOOM)
   const focus = useEditor((st) => st.focus)
   const focusOn = editing && focus && !overview
-  const drawing = editing && (tool === 'rect' || tool === 'void' || tool === 'stair' || tool === 'poly' || tool === 'brect' || tool === 'bpoly' || tool === 'ruler')
+  const drawing = editing && (tool === 'rect' || tool === 'void' || tool === 'stair' || tool === 'poly' || tool === 'brect' || tool === 'bpoly' || tool === 'ruler' || tool === 'split')
   const poly = tool === 'poly' || tool === 'bpoly'
   const bmode = editing && mode === 'building'
   const placing = editing && tool === 'device'
@@ -148,7 +158,7 @@ export default function MapView({
     : e
   // Denah latar lantai aktif (mode edit saja); planMove = seret di peta menggeser gambar denah
   const plan = editing && !overview ? building.floors.find((f) => f.level === level)?.plan : undefined
-  const planMove = usePlan((st) => st.adjust) && !!plan && !plan.hidden
+  const planMove = usePlan((st) => st.adjust) && !!plan && !plan.hidden && !(editing && !isPickable('plan', lay))
 
   // Pindah gedung: terbang ke gedung itu
   const first = useRef(true)
@@ -201,6 +211,7 @@ export default function MapView({
     }),
     [devices, building.id, level, types, statusFilter, editing, overview, live, showOthers, levels], // eslint-disable-line react-hooks/exhaustive-deps
   )
+  const shownDevices = useMemo<Devices>(() => (hid('device') ? { ...visibleDevices, features: [] } : visibleDevices), [visibleDevices, editing, lay]) // eslint-disable-line react-hooks/exhaustive-deps
   // Kabel: garis antar dua perangkat yang tampil. Kabel antar gedung (backbone) tetap digambar sampai ke gedung lain walau ujung satunya tak tampil;
   // kabel antar lantai (satu gedung) diwakili penanda "riser" di perangkat yang tampil (klik = lompat ke ujung lainnya).
   const { linksData, risersData } = useMemo(() => {
@@ -208,7 +219,7 @@ export default function MapView({
     const vis = new Set(visibleDevices.features.map((f) => f.properties.id))
     const floorName = (d: (typeof devices.features)[number]) => floorLabel(buildings, d.properties, true)
     const lines: GeoJSON.Feature[] = [], risers: GeoJSON.Feature[] = []
-    for (const l of links) {
+    for (const l of hid('link') ? [] : links) {
       const a = all[l.a], b = all[l.b]
       if (!a || !b || (!vis.has(l.a) && !vis.has(l.b))) continue
       const m = linkMeta(l, a, b)
@@ -226,9 +237,9 @@ export default function MapView({
       lines.push({ type: 'Feature', properties: { id: l.id, kind: l.kind, text, bb: m.scope === 'backbone', down }, geometry: { type: 'LineString', coordinates: path } })
     }
     return { linksData: { type: 'FeatureCollection', features: lines } as GeoJSON.FeatureCollection, risersData: { type: 'FeatureCollection', features: risers } as GeoJSON.FeatureCollection }
-  }, [links, devices, visibleDevices, live, buildings])
-  // Void = bukaan tanpa lantai: dilubangkan dari pelat lantai (cincin dalam, berlawanan arah)
-  const voidRings = (bid: string, lv: number) => rooms.features.filter((f) => f.properties.kind === 'void' && f.properties.building === bid && f.properties.level === lv).map((f) => [...f.geometry.coordinates[0]].reverse())
+  }, [links, devices, visibleDevices, live, buildings, editing, lay]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Void = bukaan tanpa lantai: dilubangkan dari pelat lantai (cincin dalam, berlawanan arah). Layer Void disembunyikan = tanpa lubang
+  const voidRings = (bid: string, lv: number) => hid('void') ? [] : rooms.features.filter((f) => f.properties.kind === 'void' && f.properties.building === bid && f.properties.level === lv).map((f) => [...f.geometry.coordinates[0]].reverse())
   // Kesehatan gedung untuk pewarnaan: empty (tanpa perangkat = netral polos), unknown (punya perangkat tapi tanpa data), up, warn (sebagian DOWN), down (semua DOWN)
   const healthOf = (bid: string, lv?: number) => {
     const ds = devices.features.filter((f) => f.properties.building === bid && (lv === undefined || f.properties.level === lv))
@@ -245,8 +256,8 @@ export default function MapView({
     }),
   })
   // Void hanya melubangi pelat lantai (tampil saat zoom dekat); cangkang gedung di zoom jauh tetap utuh
-  const buildingsData = useMemo(() => mkBuildings(false), [buildings, building.id, overview, level, showOthers, levels, devices, live, editing]) // eslint-disable-line react-hooks/exhaustive-deps
-  const floorsData = useMemo(() => mkBuildings(true), [buildings, building.id, overview, level, rooms, showOthers, levels, devices, live, editing]) // eslint-disable-line react-hooks/exhaustive-deps
+  const buildingsData = useMemo(() => mkBuildings(false), [buildings, building.id, overview, level, showOthers, levels, devices, live, editing, lay]) // eslint-disable-line react-hooks/exhaustive-deps
+  const floorsData = useMemo(() => mkBuildings(true), [buildings, building.id, overview, level, rooms, showOthers, levels, devices, live, editing, lay]) // eslint-disable-line react-hooks/exhaustive-deps
   const downCentroids = useMemo<GeoJSON.FeatureCollection>(() => ({
     type: 'FeatureCollection',
     features: buildings.flatMap((b) => {
@@ -356,18 +367,18 @@ export default function MapView({
     type: 'FeatureCollection',
     features: buildings.flatMap((b) => {
       const lv = levelOf(b.id)
-      if (!rooms.features.some((f) => f.properties.kind === 'void' && f.properties.building === b.id && f.properties.level === lv)) return []
+      if (hid('void') || !rooms.features.some((f) => f.properties.kind === 'void' && f.properties.building === b.id && f.properties.level === lv)) return []
       return rooms.features
-        .filter((f) => f.properties.building === b.id && f.properties.level === lv - 1 && f.properties.kind !== 'void')
+        .filter((f) => f.properties.building === b.id && f.properties.level === lv - 1 && f.properties.kind !== 'void' && !hid(categoryOf(f)))
         .map((f) => ({ ...f, properties: { ...f.properties, color: editing ? resolveStoredColor(f.properties.color) : null } }))
     }),
-  }), [buildings, building.id, overview, level, rooms, showOthers, levels, devices, live, editing]) // eslint-disable-line react-hooks/exhaustive-deps
+  }), [buildings, building.id, overview, level, rooms, showOthers, levels, devices, live, editing, lay]) // eslint-disable-line react-hooks/exhaustive-deps
   // Tangga: tiap lantai menyimpan salinan jejak tangganya (lihat src/stairs.ts). Isi jejak (lajur, bordes) dan arah dari lantai ini
   // (naik kalau masih ada lantai di atas, turun di ujung atas) digambar sebagai garis anak tangga + panah + kotak bordes.
   const { roomsData, stepsData } = useMemo(() => {
     const info = stairInfo(rooms.features)
-    const stairs = rooms.features.filter((f) => f.properties.kind === 'stair')
-    const xs: GeoJSON.Feature[] = rooms.features.filter((f) => f.properties.kind === 'void').flatMap((f) => { const r = open(f.geometry.coordinates[0]), b = bbox(r), p = { building: f.properties.building, level: f.properties.level, kind: 'void' }; return [[[b.minX, b.minY], [b.maxX, b.maxY]], [[b.minX, b.maxY], [b.maxX, b.minY]]].map((c) => ({ type: 'Feature' as const, properties: p, geometry: { type: 'LineString' as const, coordinates: c } })) }) // kotak ber-X
+    const stairs = rooms.features.filter((f) => f.properties.kind === 'stair' && !hid('stair'))
+    const xs: GeoJSON.Feature[] = rooms.features.filter((f) => f.properties.kind === 'void' && !hid('void')).flatMap((f) => { const r = open(f.geometry.coordinates[0]), b = bbox(r), p = { building: f.properties.building, level: f.properties.level, kind: 'void' }; return [[[b.minX, b.minY], [b.maxX, b.maxY]], [[b.minX, b.maxY], [b.maxX, b.minY]]].map((c) => ({ type: 'Feature' as const, properties: p, geometry: { type: 'LineString' as const, coordinates: c } })) }) // kotak ber-X
     const steps: GeoJSON.Feature[] = [...xs, ...stairs.flatMap((f) => {
       const p = f.properties, it = info.get(p.id), dir = stairDir(it)
       const landings = stairParts(open(f.geometry.coordinates[0]), p).filter((q) => q.flat).map((q) => close(q.pts))
@@ -379,9 +390,10 @@ export default function MapView({
       const extra = { color: editing ? resolveStoredColor(p.color) : null, label: p.code ? `${p.code} · ${p.name}` : p.name, dim: p.kind === 'room' || p.kind === 'corridor' ? `${num(z.w, 1)} × ${unit(z.h, 'm', 1)} · ${unit(areaM2(r), 'm', 0)}²` : '' }
       return { ...f, properties: { ...p, ...extra, ...(p.kind === 'stair' ? { dir: stairDir(info.get(p.id)) } : {}) } }
     }
-    return { roomsData: { ...rooms, features: rooms.features.map(withDir) } as Rooms, stepsData: { type: 'FeatureCollection', features: steps } as GeoJSON.FeatureCollection }
-  }, [rooms, editing])
-  const doorsData = useMemo<Doors>(() => ({ ...doors, features: doors.features.filter((f) => onFloor(f.properties)) }), [doors, building.id, level, overview, showOthers, levels]) // eslint-disable-line react-hooks/exhaustive-deps
+    const shown = (f: Rooms['features'][number]) => !hid(categoryOf(f))
+    return { roomsData: { ...rooms, features: rooms.features.filter(shown).map(withDir) } as Rooms, stepsData: { type: 'FeatureCollection', features: steps } as GeoJSON.FeatureCollection }
+  }, [rooms, editing, lay]) // eslint-disable-line react-hooks/exhaustive-deps
+  const doorsData = useMemo<Doors>(() => ({ ...doors, features: hid('door') ? [] : doors.features.filter((f) => onFloor(f.properties)) }), [doors, building.id, level, overview, showOthers, levels, editing, lay]) // eslint-disable-line react-hooks/exhaustive-deps
   // Pintu terbuka: daun + busur ayun (ke dalam ruangan induk, atau ke luar)
   const swingData = useMemo<GeoJSON.FeatureCollection>(() => ({
     type: 'FeatureCollection',
@@ -416,8 +428,10 @@ export default function MapView({
   }
 
   const isDev = (x: { layer: { id: string } }) => x.layer.id === 'devices' || x.layer.id === 'devices-hit' || x.layer.id === 'dev-3d'
+  // Fitur di layer terkunci/tersembunyi (panel layer) diabaikan saat mengedit, termasuk ruangan per jenis
+  const hits = (e: MapLayerMouseEvent | MapLayerTouchEvent) => (editing ? (e.features ?? []).filter((x) => pickableHit(x, lay)) : e.features ?? [])
   const onClick = (e: MapLayerMouseEvent) => {
-    const feats = e.features ?? []
+    const feats = hits(e)
     const dev = feats.find(isDev)
     // Di mode 3D, kabel custom layer tidak masuk e.features; cek pick layar sebelum klik balok lantai/gedung
     if (show3d && !dev) {
@@ -485,7 +499,7 @@ export default function MapView({
       return void mapRef.current?.getMap().dragPan.disable()
     }
     if (!editing || bmode || tool !== 'select') return
-    const feats = e.features ?? []
+    const feats = hits(e)
     const d = feats.find((x) => isDev(x) && x.properties?.building === building.id && x.properties?.level === level)
     const id = d?.properties?.id as string | undefined
     if (id) {
@@ -598,7 +612,7 @@ export default function MapView({
     usePointer.setState({ p: [e.lngLat.lng, e.lngLat.lat] })
     if (editing && Date.now() - lastPresence.current > 80) { lastPresence.current = Date.now(); setPresence({ cursor: [e.lngLat.lng, e.lngLat.lat] }) }
     if (editing && tool === 'select') {
-      const feats = e.features ?? []
+      const feats = hits(e)
       const h = feats.find((x) => isDev(x) && x.properties?.building === building.id) ?? feats.find((x) => x.layer.id === 'rooms-fill' && x.properties?.building === building.id)
       setHover((h?.properties?.id as string | undefined) ?? null)
     } else if (hover) setHover(null)
@@ -635,6 +649,13 @@ export default function MapView({
       else if (cursor && (tool === 'rect' || tool === 'brect' || tool === 'stair' || tool === 'void')) dims.push(dim(cursor, `${num(distM(draft[0], [cursor[0], draft[0][1]]), 2)} × ${unit(distM(draft[0], [draft[0][0], cursor[1]]), 'm', 2)}`))
       else if (cursor) dims.push(dim(cursor, `${unit(distM(last, cursor), 'm', 2)}  ∠${num(((angleDeg(last, cursor) + 360) % 360), 0)}°`))
     }
+    // Pisau: bagian hasil potongan ditinting selang-seling dengan luasnya
+    const cuts = tool === 'split' && draft.length === 1 && cursor
+      ? splitPreview(rooms.features.filter((f) => f.properties.building === building.id && f.properties.level === level), draft[0], cursor, selectedIds).flatMap((r, i) => [
+        { type: 'Feature' as const, properties: { k: 'cut', alt: i % 2 }, geometry: { type: 'Polygon' as const, coordinates: [close(r)] } },
+        { type: 'Feature' as const, properties: { k: 'cut-lbl', text: unit(areaM2(r), 'm', 1) + '²' }, geometry: { type: 'Point' as const, coordinates: center(r) } },
+      ])
+      : []
     // Ukuran ruangan/gedung terpilih
     if (editing && tool === 'select') {
       const pts: Pt[] = bmode ? (building.outline as Pt[]) : selectedIds.length === 1 ? (rooms.features.find((f) => f.properties.id === selectedIds[0]) ? open(rooms.features.find((f) => f.properties.id === selectedIds[0])!.geometry.coordinates[0]) : []) : []
@@ -651,10 +672,11 @@ export default function MapView({
         ...draft.map((p) => ({ type: 'Feature' as const, properties: { k: 'pt' }, geometry: { type: 'Point' as const, coordinates: p } })),
         ...guides.map((g) => ({ type: 'Feature' as const, properties: { k: g.kind }, geometry: { type: 'LineString' as const, coordinates: g.line } })),
         ...(snapMark ? [{ type: 'Feature' as const, properties: { k: 'snap' }, geometry: { type: 'Point' as const, coordinates: snapMark } }] : []),
+        ...cuts,
         ...dims,
       ],
     }
-  }, [tool, draft, cursor, guides, linking, linkFrom, devices, snapMark, drawing, editing, bmode, selectedIds, rooms, building])
+  }, [tool, draft, cursor, guides, linking, linkFrom, devices, snapMark, drawing, editing, bmode, selectedIds, rooms, building, level])
 
   // Mode fokus: peta dasar disembunyikan; kanvas gambar = grid per meter (titik nol di pojok kiri-bawah gedung) + penggaris
   const focusData = useMemo(() => {
@@ -713,7 +735,7 @@ export default function MapView({
       minZoom={MIN_ZOOM}
       maxBounds={MAX_BOUNDS}
       maxZoom={22}
-      interactiveLayerIds={editing ? (bmode && tool === 'select' ? ['bld-fill', 'bld-fill-near'] : ['devices-hit', 'devices', 'riser-dot', 'doors-hit', 'links-hit', 'rooms-fill', 'bld-fill', 'bld-fill-near']) : (sim ? ['devices-hit', 'devices', 'links-hit', ...(show3d ? ['dev-3d'] : [])] : ['devices-hit', 'devices', 'riser-dot', 'bld-fill', 'bld-fill-near', ...(show3d ? ['dev-3d', 'bld-3d'] : [])])}
+      interactiveLayerIds={(editing ? (bmode && tool === 'select' ? ['bld-fill', 'bld-fill-near'] : ['devices-hit', 'devices', 'riser-dot', 'doors-hit', 'links-hit', 'rooms-fill', 'bld-fill', 'bld-fill-near']) : (sim ? ['devices-hit', 'devices', 'links-hit', ...(show3d ? ['dev-3d'] : [])] : ['devices-hit', 'devices', 'riser-dot', 'bld-fill', 'bld-fill-near', ...(show3d ? ['dev-3d', 'bld-3d'] : [])])).filter((id) => !editing || pickableLayer(id, lay))}
       boxZoom={false}
       // Pratinjau di dalam halaman yang di-scroll: roda/1 jari menggulir halaman, Ctrl+roda/2 jari menggeser peta
       cooperativeGestures={preview}
@@ -789,7 +811,7 @@ export default function MapView({
           layout={{ 'text-field': editing && showDims ? ['step', ['zoom'], ['get', 'label'], 19.5, ['format', ['get', 'label'], {}, '\n', {}, ['get', 'dim'], { 'font-scale': 0.8 }]] : ['get', 'label'], 'text-size': 11, 'text-font': ['PlusJakartaSans-Bold'], visibility: showLabels ? 'visible' : 'none' }} paint={{ 'text-color': pal.room.text, 'text-halo-color': pal.room.halo, 'text-halo-width': 1.5 }} />
       </Source>
 
-      {plan && !plan.hidden && (
+      {plan && !plan.hidden && !hid('plan') && (
         <Source id="plan" type="image" url={planUrl(plan)} coordinates={planCorners(plan)}>
           <Layer id="plan-img" type="raster" beforeId="rooms-line" paint={{ 'raster-opacity': plan.opacity, 'raster-fade-duration': 0 }} />
         </Source>
@@ -807,6 +829,8 @@ export default function MapView({
       </Source>
 
       <Source id="draft" type="geojson" data={draftData}>
+        <Layer id="draft-cut" type="fill" filter={['==', ['get', 'k'], 'cut']} paint={{ 'fill-color': ['case', ['==', ['get', 'alt'], 1], pal.sig.warn, pal.sig.select], 'fill-opacity': 0.3 }} />
+        <Layer id="draft-cut-lbl" type="symbol" filter={['==', ['get', 'k'], 'cut-lbl']} layout={{ 'text-field': ['get', 'text'], 'text-size': 12, 'text-font': ['PlusJakartaSans-Bold'], 'text-allow-overlap': true }} paint={{ 'text-color': pal.sig.select, 'text-halo-color': pal.room.halo, 'text-halo-width': 2 }} />
         <Layer id="draft-line" type="line" filter={['==', ['get', 'k'], 'draft']} paint={{ 'line-color': pal.sig.select, 'line-width': 2, 'line-dasharray': [2, 2] }} />
         <Layer id="guide-align" type="line" filter={['==', ['get', 'k'], 'align']} paint={{ 'line-color': pal.sig.select, 'line-width': 1, 'line-dasharray': [4, 3] }} />
         <Layer id="guide-size" type="line" filter={['==', ['get', 'k'], 'size']} paint={{ 'line-color': pal.sig.select, 'line-width': 3 }} />
@@ -830,6 +854,7 @@ export default function MapView({
         <Layer id="riser-label" type="symbol" minzoom={18.5} layout={{ 'text-field': ['get', 'text'], 'text-size': 10, 'text-anchor': 'left', 'text-offset': [1.4, 0], 'text-font': ['PlusJakartaSans-Bold'], 'text-padding': 3, visibility: showLabels && showLinks && !show3d ? 'visible' : 'none' }} paint={{ 'text-color': pal.surface.fg, 'text-halo-color': pal.room.halo, 'text-halo-width': 2 }} />
       </Source>
       <EditorLayer />
+      <ApPlannerLayer buildingId={building.id} level={level} visible={!overview && !show3d} />
       <LinkLayer />
       {(editing || followId !== null) && <Collaborators />}
       <Marquee />
@@ -846,7 +871,7 @@ export default function MapView({
         <Layer id="door-leaf" type="line" minzoom={FLOOR_ZOOM} filter={['==', ['get', 'k'], 'leaf']} layout={{ 'line-cap': 'butt' }} paint={{ 'line-color': pal.room.door, 'line-width': 3 }} />
       </Source>
 
-      <Source id="devices" type="geojson" data={visibleDevices}>
+      <Source id="devices" type="geojson" data={shownDevices}>
         <Layer id="devices-hit" type="circle" minzoom={FLOOR_ZOOM} layout={{ visibility: show3d ? 'none' : 'visible' }} paint={{ 'circle-radius': 16, 'circle-opacity': 0 }} />
         <Layer id="devices-down-ring" type="circle" minzoom={FLOOR_ZOOM} layout={{ visibility: show3d ? 'none' : 'visible' }} filter={['==', ['get', 'status'], 'down']} paint={{
           'circle-radius': 13,
@@ -874,7 +899,7 @@ export default function MapView({
         <Layer id="devices-label" type="symbol" minzoom={18.5} layout={{ 'text-field': ['get', 'name'], 'text-size': 11, 'text-offset': [0, 1.4], 'text-font': ['PlusJakartaSans-Bold'], visibility: !show3d && showLabels ? 'visible' : 'none' }} paint={{ 'text-color': pal.surface.fg, 'text-halo-color': pal.room.halo, 'text-halo-width': 1.5 }} />
       </Source>
 
-      {!show3d && nearZoom && visibleDevices.features.filter((f) => maint.includes(f.properties.id)).map((f) => (
+      {!show3d && nearZoom && shownDevices.features.filter((f) => maint.includes(f.properties.id)).map((f) => (
         <Marker key={`maint-${f.properties.id}`} longitude={f.geometry.coordinates[0]} latitude={f.geometry.coordinates[1]} anchor="bottom-left" offset={[4, -4]} style={{ pointerEvents: 'none' }}>
           <span title={`${f.properties.name}: maintenance`} className="flex size-5 items-center justify-center rounded-full bg-(--color-ink) text-(--color-on-ink) shadow-float ring-2 ring-(--color-bg)"><Wrench aria-hidden="true" className="size-3 shrink-0" /><span className="sr-only">{f.properties.name} dalam maintenance</span></span>
         </Marker>
@@ -944,6 +969,7 @@ export default function MapView({
         <Layer id="dev-3d" type="fill-extrusion" layout={{ visibility: show3d ? 'visible' : 'none' }} paint={{ 'fill-extrusion-color': ['case', ['get', 'sel'], pal.sig.select, ['in', ['get', 'id'], ['literal', maint]], pal.sig.maint, ['match', ['get', 'status'], 'down', pal.sig.down, 'none', pal.sig.unknown, pal.sig.normal]], 'fill-extrusion-base': ['get', 'base'], 'fill-extrusion-height': ['get', 'top'], 'fill-extrusion-opacity': 0.95 }} />
       </Source>
     </Map>
+    <ContextMenu mapRef={mapRef} />
     </>
   )
 }

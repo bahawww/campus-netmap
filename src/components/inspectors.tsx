@@ -5,6 +5,7 @@ import { useEditorStable, wallSnap } from '../editorStore'
 import type { DeviceType, LinkKind } from '../types'
 import { DEVICES, LINKS, PRESETS } from './editorConsts'
 import { linkMeta, linkScope } from '../links'
+import { runAutoRoute } from '../cableRouteActions'
 import { isIPv4, isMac } from '../checks'
 import PortGrid from './PortGrid'
 import StatusSwitch from './StatusSwitch'
@@ -81,6 +82,7 @@ export function LinkInspector({ link }: { link: Link }) {
       <div className={tools}>
         <Button variant="secondary" size="md" onClick={() => routeLinks([link.id], 'straight')}>Lurus</Button>
         <Button variant="secondary" size="md" onClick={() => routeLinks([link.id], 'orth')}>Siku otomatis</Button>
+        <Button variant="secondary" size="md" title="Cari jalur otomatis lewat koridor untuk kabel ini" onClick={() => runAutoRoute([link.id])}>Rute lewat koridor</Button>
         <Button variant="secondary" size="md" title="Tempelkan semua titik belok yang dekat (<1 m) ke tembok ruangan terdekat" onClick={() => { const m = mPerDeg(link.via?.[0]?.[1] ?? -7); updateLink(link.id, { via: link.via?.map((p) => wallSnap(p, 1 / m.x)?.pt ?? p), route: 'straight' }) }}>Tempel ke tembok</Button>
         <Button variant="secondary" size="md" title="Titik belok yang nyaris lurus diluruskan ke horizontal/vertikal" onClick={() => straightenLink(link.id)}>Rapikan miring</Button>
       </div>
