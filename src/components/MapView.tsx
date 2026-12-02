@@ -772,6 +772,7 @@ export default function MapView({
     <Map
       ref={mapRef}
       id="netmap"
+      attributionControl={{ compact: true }}
       initialViewState={{ padding: { left: padLeft, top: 0, right: 0, bottom: 0 }, ...(initialCamera ? { longitude: initialCamera.center[0], latitude: initialCamera.center[1], zoom: initialCamera.zoom ?? building.zoom } : overview ? { longitude: HOME.center[0], latitude: HOME.center[1], zoom: HOME.zoom } : { longitude: building.center[0], latitude: building.center[1], zoom: building.zoom }) }}
       mapStyle={baseStyle}
       minZoom={MIN_ZOOM}
