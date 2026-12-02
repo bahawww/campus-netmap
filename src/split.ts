@@ -1,4 +1,4 @@
-import { areaM2, mPerDeg, type Pt } from './geo'
+import { areaM2, distToRing, mPerDeg, open, pointInRing, type Pt } from './geo'
 
 const EPS = 1e-4 // m: toleransi titik berimpit / di tepi
 const MIN_AREA = 0.25 // m²: serpihan lebih kecil dibuang
@@ -14,16 +14,8 @@ function distSeg(p: Pt, a: Pt, b: Pt) {
   const q = at(a, b, t)
   return Math.hypot(p[0] - q[0], p[1] - q[1])
 }
-const distRing = (p: Pt, r: Pt[]) => Math.min(...r.map((v, i) => distSeg(p, v, r[(i + 1) % r.length])))
-function inside(p: Pt, r: Pt[]) {
-  let c = false
-  for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
-    if ((r[i][1] > p[1]) !== (r[j][1] > p[1]) && p[0] < ((r[j][0] - r[i][0]) * (p[1] - r[i][1])) / (r[j][1] - r[i][1]) + r[i][0]) c = !c
-  }
-  return c
-}
 // di dalam dan tidak menempel tepi: sebuah talang potong tak boleh menyusuri dinding
-const strictIn = (p: Pt, r: Pt[]) => inside(p, r) && distRing(p, r) > EPS
+const strictIn = (p: Pt, r: Pt[]) => pointInRing(p, r) && distToRing(p, r) > EPS
 
 // Sisipkan titik di tepi cincin (atau pakai titik sudut yang sudah ada); kembalikan indeksnya
 function vertexAt(r: Pt[], p: Pt): number {
@@ -91,21 +83,17 @@ export function splitPolygon(ring: Pt[], a: Pt, b: Pt): Pt[][] | null {
 }
 
 type Rm = { geometry: { coordinates: number[][][] }; properties: { id: string; kind: string; locked?: boolean } }
-const openRing = (r: number[][]) => r.slice(0, -1) as Pt[]
 
-const cuttable = (f: Rm) => !f.properties.locked && (f.properties.kind === 'room' || f.properties.kind === 'corridor')
+// Hanya ruang/koridor tak terkunci yang boleh dibelah (tangga dan void tidak)
+export const canCut = (p: Rm['properties']) => !p.locked && (p.kind === 'room' || p.kind === 'corridor')
+const cut = (f: Rm, a: Pt, b: Pt) => (canCut(f.properties) ? splitPolygon(open(f.geometry.coordinates[0]), a, b) : null)
+const chosen = (rooms: Rm[], selected: string[]) => { const s = rooms.filter((f) => selected.includes(f.properties.id)); return s.length ? s : null }
 
 // Ruangan yang dipotong: ruangan terpilih bila pilihan memuat ruangan (yang tak bisa dipotong dilaporkan dataStore);
 // selain itu (tanpa pilihan, atau hanya perangkat/kabel terpilih) semua ruangan/koridor tak terkunci yang ditembus penuh
-export function cutTargets(rooms: Rm[], a: Pt, b: Pt, selected: string[]): string[] {
-  const sel = rooms.filter((f) => selected.includes(f.properties.id))
-  if (sel.length) return sel.map((f) => f.properties.id)
-  return rooms.filter((f) => cuttable(f) && splitPolygon(openRing(f.geometry.coordinates[0]), a, b)).map((f) => f.properties.id)
-}
+export const cutTargets = (rooms: Rm[], a: Pt, b: Pt, selected: string[]): string[] =>
+  (chosen(rooms, selected) ?? rooms.filter((f) => cut(f, a, b))).map((f) => f.properties.id)
 
 // Pratinjau potongan untuk ditinting di peta: hanya ruangan yang benar-benar akan terpotong (terkunci/tangga/void tidak)
 export const splitPreview = (rooms: Rm[], a: Pt, b: Pt, selected: string[]): Pt[][] =>
-  cutTargets(rooms, a, b, selected).flatMap((id) => {
-    const f = rooms.find((x) => x.properties.id === id)
-    return (f && cuttable(f) && splitPolygon(openRing(f.geometry.coordinates[0]), a, b)) || []
-  })
+  (chosen(rooms, selected) ?? rooms).flatMap((f) => cut(f, a, b) ?? [])

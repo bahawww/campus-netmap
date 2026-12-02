@@ -11,11 +11,6 @@ export type CableFloor = {
   rooms: CableFloorRoom[]
 }
 
-export type CableRouteOpts = {
-  cellM?: number
-  budgetMs?: number
-}
-
 type MPt = [number, number]
 type PolyM = { ring: MPt[]; box: Box; kind?: CableFloorRoom['kind'] }
 
@@ -363,9 +358,4 @@ export function routeOnGrid(g: CableGrid, a: Pt, b: Pt, budgetMs = DEFAULT_BUDGE
 
   const viaM = simplifyPath(raw, aM, bM, cellM, aInCell, bInCell)
   return viaM.map(([x, y]) => toDeg(x, y))
-}
-
-export function routeCable(a: Pt, b: Pt, floor: CableFloor, opts?: CableRouteOpts): Pt[] | null {
-  const g = cableGrid(floor, opts?.cellM)
-  return g && routeOnGrid(g, a, b, opts?.budgetMs)
 }

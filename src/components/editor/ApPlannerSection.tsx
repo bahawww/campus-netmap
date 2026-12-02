@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { applyPlannedAps, buildApPlanPreview, useApPlanner } from '../../apPlanner'
+import { applyPlannedAps, buildApPlanPreview, DEFAULT_MAX_NEW, DEFAULT_TARGET_DEAD_PCT, useApPlanner } from '../../apPlanner'
+import { useApPlannerOpen } from '../../apPlannerActions'
 import { DEFAULT_TX } from '../../coverage'
 import { useMapStore } from '../../store'
 import { cx, grid2, hint, input, label as labelCls, row, section, summary } from '../../ui'
@@ -15,30 +16,31 @@ export default function ApPlannerSection({ ctx }: { ctx: EditorCtx }) {
   const wallDb = useMapStore((s) => s.wallDb)
   const preview = useApPlanner((s) => s.preview)
   const setPreview = useApPlanner((s) => s.setPreview)
-  const clear = useApPlanner((s) => s.clear)
-  const focusTick = useApPlanner((s) => s.focusTick)
+  const clear = () => setPreview(null)
+  const want = useApPlannerOpen((s) => s.want)
 
-  const [maxNew, setMaxNew] = useState(4)
-  const [targetDeadPct, setTargetDeadPct] = useState(5)
+  const [maxNew, setMaxNew] = useState(DEFAULT_MAX_NEW)
+  const [targetDeadPct, setTargetDeadPct] = useState(DEFAULT_TARGET_DEAD_PCT)
   const [txPower, setTxPower] = useState(DEFAULT_TX)
 
   const detailsRef = useRef<HTMLDetailsElement>(null)
   const firstInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
-    if (!focusTick) return
+    if (!want) return
     if (detailsRef.current) {
       detailsRef.current.open = true
       detailsRef.current.scrollIntoView({ block: 'nearest' })
     }
     firstInputRef.current?.focus()
-  }, [focusTick])
+    useApPlannerOpen.getState().clear()
+  }, [want])
 
   const activePreview = preview && preview.buildingId === building.id && preview.level === level ? preview : null
 
   const runPlan = () => {
-    const nextMax = Math.round(clamp(maxNew, 1, 20, 4))
-    const nextTarget = clamp(targetDeadPct, 0, 100, 5)
+    const nextMax = Math.round(clamp(maxNew, 1, 20, DEFAULT_MAX_NEW))
+    const nextTarget = clamp(targetDeadPct, 0, 100, DEFAULT_TARGET_DEAD_PCT)
     const nextTx = clamp(txPower, 0, 30, DEFAULT_TX)
     setMaxNew(nextMax)
     setTargetDeadPct(nextTarget)

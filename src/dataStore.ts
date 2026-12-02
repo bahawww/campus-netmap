@@ -4,7 +4,7 @@ import { bbox, center, distToRing, doorSeg, fitsBuilding, inBuilding, inRing, un
 import { migrateStairs, needsStairMigration, newStairId, syncStairs } from './stairs'
 import { useMapStore } from './store'
 import { setFloorHeights } from './links'
-import { deviceId, freeIp, newId, poly } from './dataUtil'
+import { deviceId, freeIp, newId, poly, roomAt } from './dataUtil'
 import { stairOps, type NewStair } from './dataStairs'
 import { splitOps, type SplitCut, type SplitResult } from './dataSplit'
 import { cableGrid, routeOnGrid, type CableGrid } from './cableRoute'
@@ -73,11 +73,6 @@ export interface DataState {
 }
 
 const url = (f: string) => `${import.meta.env.BASE_URL}data/${f}`
-// Nama ruangan yang memuat titik p (ruang diutamakan daripada koridor)
-const roomAt = (rooms: Room[], bid: string, level: number, p: Pt) => {
-  const hit = rooms.filter((f) => f.properties.building === bid && f.properties.level === level && pointInRing(p, open(f.geometry.coordinates[0])))
-  return (hit.find((f) => f.properties.kind === 'room') ?? hit[0])?.properties.name ?? ''
-}
 // Buang kabel yang salah satu ujungnya sudah tidak ada
 const prune = (d: Data): Data => {
   const ids = new Set(d.devices.features.map((f) => f.properties.id))

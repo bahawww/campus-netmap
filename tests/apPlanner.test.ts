@@ -3,6 +3,7 @@ import { computeCoverage, DEFAULT_TX } from '../src/coverage'
 import { findIssues } from '../src/checks'
 import { close, inBuilding, mPerDeg, open, pointInRing, rectRing, type Pt } from '../src/geo'
 import type { Building, Devices, Rooms } from '../src/types'
+import { roomAt } from '../src/dataUtil'
 
 // collab.ts membuka WebSocket saat diimpor: arahkan ke port mati agar store berjalan lokal di Y.Doc
 vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
@@ -10,16 +11,14 @@ const { useDataStore } = await import('../src/dataStore')
 const { useEditor } = await import('../src/editorStore')
 const { useMapStore } = await import('../src/store')
 const { maps, provider, undo, undoManager, ydoc } = await import('../src/collab')
+const { apPlannerActions, useApPlannerOpen } = await import('../src/apPlannerActions')
 const {
-  apPlannerActions,
   apPlanPreviewGeoJson,
   applyPlannedAps,
   buildApPlanPreview,
   formatApName,
   nextApStart,
   planAps,
-  roomNameAt,
-  useApPlanner,
 } = await import('../src/apPlanner')
 
 const LAT0 = -7.05
@@ -124,7 +123,7 @@ describe('planAps', () => {
           name: formatApName(0, i + 1),
           ip: `10.0.1.${10 + i}`,
           status: 'up',
-          room: roomNameAt(rooms, building.id, 0, pt),
+          room: roomAt(rooms.features, building.id, 0, pt),
           txPower: DEFAULT_TX,
         },
       })),
@@ -205,11 +204,11 @@ describe('planAps', () => {
     useMapStore.setState({ buildingId: 'b1', level: 0 })
     expect(act.enabled()).toBe(true)
 
-    const beforeTick = useApPlanner.getState().focusTick
+    useApPlannerOpen.setState({ want: false })
     useEditor.setState({ editing: false })
     act.run()
     expect(useEditor.getState().editing).toBe(true)
-    expect(useApPlanner.getState().focusTick).toBe(beforeTick + 1)
+    expect(useApPlannerOpen.getState().want).toBe(true)
   })
 
   it('applyPlannedAps menambah semua AP dalam satu edit dan satu undo() menghapus semuanya', () => {

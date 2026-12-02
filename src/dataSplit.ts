@@ -1,4 +1,4 @@
-import { distToRing, fitsBuilding, pointInRing, type Pt } from './geo'
+import { distToRing, fitsBuilding, open, pointInRing, type Pt } from './geo'
 import { newId, poly } from './dataUtil'
 import { splitPolygon } from './split'
 import type { Data, DataState } from './dataStore'
@@ -9,8 +9,6 @@ interface Ctx { get: () => DataState; edit: (fn: (d: Data) => Data) => void }
 export type SplitCut = { id: string; a: Pt; b: Pt }
 export type SplitResult = { id: string; ok: true; ids: string[] } | { id: string; ok: false; reason: string }
 
-const openRing = (r: number[][]) => r.slice(0, -1) as Pt[]
-
 // Alasan penolakan, atau potongan {rings} bila ruangan boleh dibelah
 function plan(f: Room | undefined, c: SplitCut, bd: { outline: Pt[]; holes?: Pt[][] } | undefined) {
   if (!f) return { reason: 'Ruangan tidak ditemukan' }
@@ -18,7 +16,7 @@ function plan(f: Room | undefined, c: SplitCut, bd: { outline: Pt[]; holes?: Pt[
   if (p.locked) return { reason: `${p.name} terkunci` }
   if (p.kind === 'stair') return { reason: `${p.name}: tangga tidak bisa dipotong` }
   if (p.kind === 'void') return { reason: `${p.name}: void tidak bisa dipotong` }
-  const rings = splitPolygon(openRing(f.geometry.coordinates[0]), c.a, c.b)
+  const rings = splitPolygon(open(f.geometry.coordinates[0]), c.a, c.b)
   if (!rings) return { reason: `${p.name}: garis potong tidak menembus ruangan` }
   if (bd && !rings.every((r) => fitsBuilding(r, bd))) return { reason: `${p.name}: hasil potongan keluar denah gedung` }
   return { rings }
@@ -59,12 +57,12 @@ export const splitOps = ({ get, edit }: Ctx) => ({
         if (!s) return dr
         const [a, b] = dr.geometry.coordinates as Pt[]
         const mid: Pt = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
-        const best = s.pieces.reduce((m, p) => (distToRing(mid, openRing(p.geometry.coordinates[0])) < distToRing(mid, openRing(m.geometry.coordinates[0])) ? p : m))
+        const best = s.pieces.reduce((m, p) => (distToRing(mid, open(p.geometry.coordinates[0])) < distToRing(mid, open(m.geometry.coordinates[0])) ? p : m))
         return best.properties.id === dr.properties.room ? dr : { ...dr, properties: { ...dr.properties, room: best.properties.id } }
       }) },
       devices: { ...d.devices, features: d.devices.features.map((dv) => {
         const s = [...done.values()].find((x) => x.f.properties.building === dv.properties.building && x.f.properties.level === dv.properties.level && x.f.properties.name === dv.properties.room)
-        const hit = s?.pieces.find((p) => pointInRing(dv.geometry.coordinates as Pt, openRing(p.geometry.coordinates[0])))
+        const hit = s?.pieces.find((p) => pointInRing(dv.geometry.coordinates as Pt, open(p.geometry.coordinates[0])))
         return hit && hit.properties.name !== dv.properties.room ? { ...dv, properties: { ...dv.properties, room: hit.properties.name } } : dv
       }) },
     }))
