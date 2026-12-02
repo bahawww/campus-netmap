@@ -50,6 +50,7 @@ Status di tabel ini mengikuti aturan kejujuran di atas. **DIBUKTIKAN** = ada buk
 | 36 | Diff snapshot: refleksif, simetri `added ↔ removed`, partisi; endpoint hanya-baca (`401`/`400`/`413`) | `src/diff.ts`, `server/versions.ts` | `diffData` **DIBUKTIKAN** + **DIUJI properti** (`tests/properties/diff.prop.test.ts`); endpoint **DIBUKTIKAN dari kode** + **DIUJI** (`401`/`400`/`404`/hanya-baca di `tests/server.test.ts`; `413` di kode) |
 | 37 | Rak: `slotsOverlap` simetris; tanpa `uPos` tak pernah bertabrakan; partisi `groupRacks` | `src/rack.ts`, `src/checks.ts` | **DIBUKTIKAN** + **DIUJI properti** (`tests/properties/rack.prop.test.ts`) |
 | 38 | Penggaris 3D: simetris, `≥ 0`, ketaksamaan segitiga, `Δz` bebas faktor terurai | `src/components/twin3dRuler.ts` | Simetris, `≥ 0`, `Δz` **DIBUKTIKAN**; segitiga **DIBUKTIKAN bersyarat** (tepat untuk `dz`/lintang tetap; `~1e-3 m` akibat `mPerDeg`) + **DIUJI properti** (`tests/properties/twin3dRuler.prop.test.ts`) |
+| 39 | Undo dua klien: entitas berbeda, konflik kunci sama (perilaku saat ini dicatat), pemulihan versi, `captureTimeout` 500 ms; batas 100 versi otomatis | `src/collab.ts`, `src/dataStore.ts`, `server/versions.ts` | **DIUJI karakterisasi** (bukan bukti; `tests/collabUndo.test.ts`, `tests/server.test.ts`) |
 
 ---
 
@@ -489,6 +490,18 @@ Status di tabel ini mengikuti aturan kejujuran di atas. **DIBUKTIKAN** = ada buk
   3. Untuk `dz`, $|z_c - z_a| \le |z_b - z_a| + |z_c - z_b|$ berlaku eksak pada $\mathbb{R}$. Untuk `dxy` dan `total`, dengan skala $(m_x, m_y)$ konstan keduanya adalah norma Euklides di $\mathbb{R}^2$ dan $\mathbb{R}^3$ sehingga memenuhi ketaksamaan segitiga secara eksak; variasi $\cos(\text{lat})$ antar pasangan titik di rentang kampus ($|\Delta\text{lat}| \le 0{,}02^\circ$) memberi selisih relatif $< 4 \times 10^{-5}$ (diuji dengan toleransi $10^{-3}\text{ m}$).
   4. `rulerRealZ` (`:26`) dan `measureRuler3d` (`:36-45`) tidak menerima maupun membaca faktor terurai $k$ (`explodeFactor`), sedangkan pada $k = 0$, `explodeFactor(0) = 1` sehingga `rulerRenderZ(p, 0) = z0 + off + fh = elevation(b, level) + rulerOffset(p) = rulerRealZ(b, p)`. $\blacksquare$
 - **Uji:** `tests/properties/twin3dRuler.prop.test.ts` (simetris, $\ge 0$, ketaksamaan segitiga, $\Delta z = 0$ di lantai/offset sama, dan independensi faktor terurai $k$, 120 run masing-masing).
+
+### 39. Undo dua klien: karakterisasi (`tests/collabUndo.test.ts`, `tests/server.test.ts`)
+- **Pernyataan:** tes ini **bukan bukti**. Ia mencatat perilaku nyata `Y.UndoManager` (`src/collab.ts:30`, `trackedOrigins: LOCAL`, `captureTimeout: 500`) saat dua klien Yjs mengedit dan saling sinkron, serta batas versi otomatis (`MAX_AUTO = 100`, `server/versions.ts:15,28`). Status: **DIUJI karakterisasi**, bukan **DIBUKTIKAN**.
+- **Kasus yang diuji (9 tes):**
+  1. Entitas berbeda: undo A hanya membalik edit A; edit B utuh (sesuai invarian 24).
+  2. A memindah X, B mengganti nama X saat terputus. Pemenang ditentukan urutan `clientID` (Yjs). **PERILAKU SAAT INI:** bila B menang, pindah A hilang diam-diam sebelum undo (B menulis objek utuh per kunci, `src/collab.ts:9-10`). Bila A menang, undo A **menghapus perangkat X dari kedua klien**.
+  3. A dan B mengedit X bersamaan. Bila B menang, undo A tidak menimpa hasil B. **PERILAKU SAAT INI:** bila A menang, undo A menghapus X dari kedua klien.
+  4. Pemulihan versi (`RESTORE`, ditiru sebagai satu transaksi di klien B yang berperan sebagai server). Undo A setelah pemulihan tidak memunculkan lagi penambahan yang sudah dipulihkan (4a), dan tidak menimpa edit B yang dibuat sesudah pemulihan (4b).
+  5. `captureTimeout`: dua edit dalam 500 ms menjadi satu langkah undo (5a); jeda 600 ms memisahkannya (5b).
+- **Batas bukti:** semua urutan konflik diuji lewat `clientID` klien B, yaitu selisih ±1 dari klien A. Urutan Yjs untuk kunci yang sama tidak diuji di luar dua kasus itu. Pemulihan ditiru di klien, tidak lewat `server/doc.ts`. Hasil 2b dan 3b hanya berlaku untuk jalur `ydoc` klien dan tidak diukur pada peta sungguhan lewat WebSocket.
+- **Batas versi (`server/versions.ts`):** 101 versi otomatis menyisakan 100; yang terlama dibuang. Versi manual (`auto = 0`) tidak dipangkas (perilaku terdokumentasi, bukan bug). Tumpukan undo klien tidak punya batas (lihat K7 di `.scratch/twin-hardening/PLAN.md`).
+- **Keputusan terbuka (K7):** apakah undo yang menghapus perangkat dari kedua klien (2b, 3b) diterima; batas tumpukan undo dan batas versi manual.
 
 ---
 
