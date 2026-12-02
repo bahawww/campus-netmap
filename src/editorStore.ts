@@ -214,7 +214,7 @@ function osnapTargets(exclude: string[]) {
   if (aimsBuildings()) (data?.buildings ?? []).filter((b) => !exclude.includes(b.id)).forEach((b) => { ring(b.outline as Pt[]); b.holes?.forEach((h) => ring(h as Pt[])) })
   else {
     const b = activeBuilding()
-    if (b) { const s = floorShape(b, here().level); ring(s.outline); if (s.outline !== b.outline) ring(b.outline as Pt[]); b.holes?.forEach((h) => ring(h as Pt[])); const bl = belowRing(b); if (bl && useEditor.getState().shape === 'floor') ring(bl) }
+    if (b) { const s = floorShape(b, here().level), own = s.outline !== b.outline; if (!(own && useEditor.getState().shape === 'floor')) ring(s.outline); if (own) ring(b.outline as Pt[]); b.holes?.forEach((h) => ring(h as Pt[])); const bl = belowRing(b); if (bl && useEditor.getState().shape === 'floor') ring(bl) }
     roomsHere().filter((f) => !exclude.includes(f.properties.id)).forEach((f) => ring(open(f.geometry.coordinates[0])))
     devicesHere().filter((f) => !exclude.includes(f.properties.id)).forEach((f) => out.push({ p: f.geometry.coordinates as Pt, label: 'Perangkat' }))
   }

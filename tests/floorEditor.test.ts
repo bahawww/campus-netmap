@@ -4,7 +4,7 @@ import { rectRing, type Pt } from '../src/geo'
 // Mode Bentuk lantai: gambar (brect/bpoly), geser/ubah sudut, putar lewat setFloorShape; ditolak dengan alasan; undo/redo
 vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
 const { useDataStore } = await import('../src/dataStore')
-const { useEditor, othersBoxes } = await import('../src/editorStore')
+const { useEditor, othersBoxes, snapPoint } = await import('../src/editorStore')
 const { useMapStore } = await import('../src/store')
 const { maps, ydoc, provider, undoManager, undo, redo } = await import('../src/collab')
 
@@ -104,6 +104,16 @@ describe('mode Bentuk lantai', () => {
     expect(boxes.some((b) => b.maxX === BIG[2][0])).toBe(true) // selubung
     E().setMode('rooms')
     expect(E().shape).toBe('building')
+    E().setEditing(false)
+  })
+  it('snap: titik sudut bentuk lantai yang sedang diseret tidak menarik dirinya sendiri', () => {
+    const INSET = rectRing([0.0003, 0.0003], [0.0008, 0.0008]) // tidak menyentuh sudut gedung
+    seed([{ level: 0, name: 'L1', outline: INSET }])
+    enter()
+    const v = INSET[2], p: Pt = [v[0] + 1e-8, v[1] + 1e-8]
+    expect(snapPoint(p, 20).p).toEqual(p) // tanpa perbaikan: kembali ke v (Titik sudut)
+    E().setMode('rooms') // mode ruangan: bentuk lantai tetap target snap untuk ruangan
+    expect(snapPoint(p, 20).p).toEqual(v)
     E().setEditing(false)
   })
   it('tempel ke lantai bentuk lebih kecil: yang tidak muat dilewati dan dilaporkan', () => {
