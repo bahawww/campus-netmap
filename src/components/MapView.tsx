@@ -6,7 +6,7 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import { useMapStore } from '../store'
 import { useEditor, justDragged, markDragEnd, snapMove, cableSnap, gridPt, snapPoint, devicePt, doorTarget, view, usePointer, onFrame, flushFrame } from '../editorStore'
 import { useDataStore } from '../dataStore'
-import { angleDeg, areaM2, bbox, boxSizeM, close, doorSwing, mPerDeg, distM, linkPath, open, orthoPt, rectRing, sizeM, squarePt, type Guide, type Pt } from '../geo'
+import { angleDeg, areaM2, bbox, boxSizeM, center, close, doorSwing, mPerDeg, distM, linkPath, open, orthoPt, rectRing, sizeM, squarePt, type Guide, type Pt } from '../geo'
 import type { Building, Devices, Doors, Link, Rooms } from '../types'
 import EditorLayer from './EditorLayer'
 import Marquee from './Marquee'
@@ -16,6 +16,7 @@ import Ruler from './Ruler'
 import { follow, setPresence, useFollow, usePeers } from '../collab'
 import { coverageCached } from '../coverage'
 import { useAnalysis } from '../analysis'
+import { splitPreview } from '../split'
 import { effStatus, useLiveDevices } from '../live'
 import { useAlarms } from '../alarms'
 import { muteStyleLayer } from '../basemap'
@@ -130,7 +131,7 @@ export default function MapView({
   const [nearZoom, setNearZoom] = useState(initZoom >= FLOOR_ZOOM)
   const focus = useEditor((st) => st.focus)
   const focusOn = editing && focus && !overview
-  const drawing = editing && (tool === 'rect' || tool === 'void' || tool === 'stair' || tool === 'poly' || tool === 'brect' || tool === 'bpoly' || tool === 'ruler')
+  const drawing = editing && (tool === 'rect' || tool === 'void' || tool === 'stair' || tool === 'poly' || tool === 'brect' || tool === 'bpoly' || tool === 'ruler' || tool === 'split')
   const poly = tool === 'poly' || tool === 'bpoly'
   const bmode = editing && mode === 'building'
   const placing = editing && tool === 'device'
@@ -635,6 +636,13 @@ export default function MapView({
       else if (cursor && (tool === 'rect' || tool === 'brect' || tool === 'stair' || tool === 'void')) dims.push(dim(cursor, `${num(distM(draft[0], [cursor[0], draft[0][1]]), 2)} × ${unit(distM(draft[0], [draft[0][0], cursor[1]]), 'm', 2)}`))
       else if (cursor) dims.push(dim(cursor, `${unit(distM(last, cursor), 'm', 2)}  ∠${num(((angleDeg(last, cursor) + 360) % 360), 0)}°`))
     }
+    // Pisau: bagian hasil potongan ditinting selang-seling dengan luasnya
+    const cuts = tool === 'split' && draft.length === 1 && cursor
+      ? splitPreview(rooms.features.filter((f) => f.properties.building === building.id && f.properties.level === level), draft[0], cursor, selectedIds).flatMap((r, i) => [
+        { type: 'Feature' as const, properties: { k: 'cut', alt: i % 2 }, geometry: { type: 'Polygon' as const, coordinates: [close(r)] } },
+        { type: 'Feature' as const, properties: { k: 'cut-lbl', text: unit(areaM2(r), 'm', 1) + '²' }, geometry: { type: 'Point' as const, coordinates: center(r) } },
+      ])
+      : []
     // Ukuran ruangan/gedung terpilih
     if (editing && tool === 'select') {
       const pts: Pt[] = bmode ? (building.outline as Pt[]) : selectedIds.length === 1 ? (rooms.features.find((f) => f.properties.id === selectedIds[0]) ? open(rooms.features.find((f) => f.properties.id === selectedIds[0])!.geometry.coordinates[0]) : []) : []
@@ -651,10 +659,11 @@ export default function MapView({
         ...draft.map((p) => ({ type: 'Feature' as const, properties: { k: 'pt' }, geometry: { type: 'Point' as const, coordinates: p } })),
         ...guides.map((g) => ({ type: 'Feature' as const, properties: { k: g.kind }, geometry: { type: 'LineString' as const, coordinates: g.line } })),
         ...(snapMark ? [{ type: 'Feature' as const, properties: { k: 'snap' }, geometry: { type: 'Point' as const, coordinates: snapMark } }] : []),
+        ...cuts,
         ...dims,
       ],
     }
-  }, [tool, draft, cursor, guides, linking, linkFrom, devices, snapMark, drawing, editing, bmode, selectedIds, rooms, building])
+  }, [tool, draft, cursor, guides, linking, linkFrom, devices, snapMark, drawing, editing, bmode, selectedIds, rooms, building, level])
 
   // Mode fokus: peta dasar disembunyikan; kanvas gambar = grid per meter (titik nol di pojok kiri-bawah gedung) + penggaris
   const focusData = useMemo(() => {
@@ -807,6 +816,8 @@ export default function MapView({
       </Source>
 
       <Source id="draft" type="geojson" data={draftData}>
+        <Layer id="draft-cut" type="fill" filter={['==', ['get', 'k'], 'cut']} paint={{ 'fill-color': ['case', ['==', ['get', 'alt'], 1], pal.sig.warn, pal.sig.select], 'fill-opacity': 0.3 }} />
+        <Layer id="draft-cut-lbl" type="symbol" filter={['==', ['get', 'k'], 'cut-lbl']} layout={{ 'text-field': ['get', 'text'], 'text-size': 12, 'text-font': ['PlusJakartaSans-Bold'], 'text-allow-overlap': true }} paint={{ 'text-color': pal.sig.select, 'text-halo-color': pal.room.halo, 'text-halo-width': 2 }} />
         <Layer id="draft-line" type="line" filter={['==', ['get', 'k'], 'draft']} paint={{ 'line-color': pal.sig.select, 'line-width': 2, 'line-dasharray': [2, 2] }} />
         <Layer id="guide-align" type="line" filter={['==', ['get', 'k'], 'align']} paint={{ 'line-color': pal.sig.select, 'line-width': 1, 'line-dasharray': [4, 3] }} />
         <Layer id="guide-size" type="line" filter={['==', ['get', 'k'], 'size']} paint={{ 'line-color': pal.sig.select, 'line-width': 3 }} />
