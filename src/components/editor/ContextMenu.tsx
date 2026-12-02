@@ -28,6 +28,8 @@ export default function ContextMenu({ mapRef }: { mapRef: RefObject<MapRef | nul
     let timer: ReturnType<typeof setTimeout> | undefined
     let longFired = false
     const isCanvas = (t: EventTarget | null) => t instanceof HTMLCanvasElement && t.classList.contains('maplibregl-canvas')
+    // permukaan peta: canvas, atau pegangan editor (marker DOM) yang menutupi objek terpilih
+    const onMap = (t: EventTarget | null) => isCanvas(t) || (t instanceof Element && !!t.closest('.maplibregl-marker'))
 
     const show = (x: number, y: number) => {
       const list = editorActions().filter((a) => a.menu && a.enabled()).sort((a, b) => ORDER.indexOf(a.group) - ORDER.indexOf(b.group)) // sort stabil: urutan registry terjaga per grup
@@ -52,11 +54,11 @@ export default function ContextMenu({ mapRef }: { mapRef: RefObject<MapRef | nul
     const openAt = (x: number, y: number) => { pickUnder(x, y); show(x, y) }
 
     const onDown = (e: MouseEvent) => {
-      if (!isCanvas(e.target)) return
+      if (!onMap(e.target)) return
       down = { x: e.clientX, y: e.clientY, t: Date.now() }
     }
     const onCtx = (e: MouseEvent) => {
-      if (!isCanvas(e.target)) return
+      if (!onMap(e.target)) return
       e.preventDefault() // tanpa menu bawaan browser saat mengedit
       if (longFired) { longFired = false; return } // contextmenu susulan dari tahan lama: menu sudah terbuka
       const d = down
