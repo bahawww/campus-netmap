@@ -1,219 +1,220 @@
-// Panel "Digital twin jaringan kampus" di Ringkasan: MapView yang sama dengan /digital-twin dalam mode preview.
-// Kontrol Fisik|Logis diletakkan di kepala kartu agar tidak pernah tumpang tindih dengan toolbar Topologi di mode Logis.
-import { Suspense, lazy, useEffect, useState } from 'react'
-import { MapProvider, useMap } from 'react-map-gl/maplibre'
-import { Compass, Layers, Map as MapIcon, Minus, Plus } from '../icons'
-import MapView from '../components/MapView'
-import DeviceIcon from '../components/DeviceIcon'
-import { Badge, ErrorState, IconButton, Segmented, Select, Skeleton, iconButtonCls } from '../components/ui'
-import { useDataStore, type Data } from '../dataStore'
-import { useEditor, view } from '../editorStore'
+// Peta mini Ringkasan: denah gedung 2D diwarnai status terburuk per gedung, statis (tanpa geser/zoom), tanpa tile eksternal.
+// Dimuat malas dari Overview supaya maplibre tidak masuk muatan awal. Daftar gedung di bawah peta = jalur papan ketik yang setara.
+import '../maplibreWorker' // harus sebelum peta dibuat; sengaja di sini agar maplibre tidak ikut entry
+import { useEffect, useMemo, useRef, useState } from 'react'
+import Map, { Layer, Marker, Source, type MapLayerMouseEvent, type MapRef } from 'react-map-gl/maplibre'
+import type { ExpressionSpecification, StyleSpecification } from 'maplibre-gl'
+import 'maplibre-gl/dist/maplibre-gl.css'
+import { Badge, EmptyState, ErrorState, Skeleton, StatusBadge, buttonCls, type DeviceStatusTone } from '../components/ui'
+import { useDataStore } from '../dataStore'
 import { Card } from '../formwork/ui'
+import { bbox, close } from '../geo'
+import { MAP } from '../mapPalette'
 import { useMetrics } from '../metrics/client'
-import { devicePath, navigate } from '../router'
-import { useMapStore } from '../store'
+import { STATE_LABEL, countsText, type BState } from '../overview'
+import { useOverview } from '../overviewHooks'
+import { navigate, onLinkClick } from '../router'
+import { useTheme } from '../theme'
 import { cx } from '../ui'
 
-const Topology = lazy(() => import('../components/Topology'))
-
-const floatBox = 'glass rounded-card'
-
-// URL peta penuh dari keadaan sekarang: gedung, lantai, perangkat terpilih, dan kamera terakhir
-function twinHref() {
-  const s = useMapStore.getState()
-  const q = new URLSearchParams()
-  if (s.buildingId) { q.set('b', s.buildingId); q.set('floor', String(s.level)) }
-  if (s.selectedId) q.set('node', s.selectedId)
-  if (view.zoom) { q.set('lat', view.center[1].toFixed(6)); q.set('lng', view.center[0].toFixed(6)); q.set('z', view.zoom.toFixed(2)) }
-  const str = q.toString()
-  return `/digital-twin${str ? `?${str}` : ''}`
+const twinPath = (id: string) => `/digital-twin?b=${encodeURIComponent(id)}`
+const TONE: Record<BState, DeviceStatusTone> = { down: 'down', warn: 'warning', up: 'up', unknown: 'unknown', empty: 'unknown' }
+// Penanda daftar = token yang nilainya sama dengan warna isi gedung di peta (mapPalette.bld)
+const SWATCH: Record<BState, string> = {
+  down: 'border-(--color-sig-down) bg-(--color-surface-error)',
+  warn: 'border-dashed border-(--color-sig-warn) bg-(--color-surface-warning)',
+  up: 'border-(--color-border-strong) bg-(--color-bg)',
+  unknown: 'border-(--color-sig-unknown) bg-(--color-map-ground)',
+  empty: 'border-(--color-sig-unknown) bg-(--color-map-ground)',
 }
+const MAP_HEIGHT = 'h-[340px] sm:h-[420px] lg:h-[480px]'
+const PAD = 28
+const RANK: Record<BState, number> = { down: 0, warn: 1, up: 2, unknown: 3, empty: 4 }
 
-function Zoom() {
-  const { netmap } = useMap()
-  return (
-    <div role="group" aria-label="Kontrol zoom peta" className={cx(floatBox, 'flex flex-col divide-y divide-(--color-border) overflow-hidden')}>
-      <IconButton
-        label="Perbesar peta"
-        variant="ghost"
-        size="md"
-        className="rounded-none border-0"
-        icon={<Plus aria-hidden="true" className="size-4 shrink-0" />}
-        onClick={() => netmap?.zoomIn()}
-      />
-      <IconButton
-        label="Perkecil peta"
-        variant="ghost"
-        size="md"
-        className="rounded-none border-0"
-        icon={<Minus aria-hidden="true" className="size-4 shrink-0" />}
-        onClick={() => netmap?.zoomOut()}
-      />
-      <IconButton
-        label="Hadap utara"
-        variant="ghost"
-        size="md"
-        className="rounded-none border-0"
-        icon={<Compass aria-hidden="true" className="size-4 shrink-0" />}
-        onClick={() => netmap?.resetNorthPitch()}
-      />
-    </div>
-  )
-}
-
-function FloorPick({ data }: { data: Data }) {
-  const buildingId = useMapStore((s) => s.buildingId)
-  const level = useMapStore((s) => s.level)
-  const b = data.buildings.find((x) => x.id === buildingId)
-  return (
-    <label className="glass rounded-ctl flex h-8 items-center gap-2 pl-3">
-      <Layers aria-hidden="true" className="size-4 shrink-0 text-(--color-muted)" />
-      {b ? (
-        <Select
-          size="sm"
-          aria-label="Pilih lantai"
-          className="h-7 border-0 bg-transparent pr-2 pl-0 text-caption"
-          value={String(level)}
-          onChange={(e) => useMapStore.getState().setLevel(Number(e.target.value))}
-        >
-          {b.floors.map((f) => <option key={f.level} value={f.level}>{f.name.trim()}</option>)}
-        </Select>
-      ) : (
-        <Select
-          size="sm"
-          aria-label="Pilih gedung"
-          className="h-7 border-0 bg-transparent pr-2 pl-0 text-caption"
-          value=""
-          onChange={(e) => useMapStore.getState().setBuilding(e.target.value)}
-        >
-          <option value="" disabled>Pilih gedung</option>
-          {data.buildings.map((x) => <option key={x.id} value={x.id}>{x.name.trim()}</option>)}
-        </Select>
-      )}
-    </label>
-  )
-}
-
-const LEGEND = [
-  ['router', 'Router'],
-  ['switch', 'Switch'],
-  ['ap', 'Access point'],
-  ['server', 'Server'],
-] as const
-
-const MODE_OPTS = [
-  { value: 'fisik', label: 'Fisik' },
-  { value: 'logis', label: 'Logis' },
-] as const
+const stateMatch = (pick: (s: BState) => string | number): ExpressionSpecification =>
+  ['match', ['get', 'state'], 'down', pick('down'), 'warn', pick('warn'), 'unknown', pick('unknown'), 'empty', pick('empty'), pick('up')] as ExpressionSpecification
 
 export default function MapPanel({ className }: { className?: string }) {
   const data = useDataStore((s) => s.data)
   const dataError = useDataStore((s) => s.error)
   const loadData = useDataStore((s) => s.load)
-  const [mode, setMode] = useState<'fisik' | 'logis'>('fisik')
   const dummy = useMetrics((s) => s.summary?.source === 'dummy')
-  useEffect(() => { useEditor.getState().setEditing(false) }, []) // preview tidak pernah dalam mode edit
+  const ov = useOverview()
+  const dark = useTheme((s) => s.dark)
+  const pal = (dark ? MAP.dark : MAP.light)
+  const mapRef = useRef<MapRef>(null)
+  const boxRef = useRef<HTMLDivElement>(null)
+  const [hot, setHot] = useState<{ id: string; x: number; y: number; w: number } | null>(null)
+  const [listHot, setListHot] = useState<string | null>(null)
+  const [hiddenLabels, setHiddenLabels] = useState<ReadonlySet<string>>(new Set())
 
-  const open = () => navigate(twinHref(), { transition: true })
+  const byId = useMemo(() => new globalThis.Map((ov?.buildings ?? []).map((b) => [b.id, b])), [ov])
+  const bounds = useMemo(() => {
+    const pts = (data?.buildings ?? []).flatMap((b) => b.outline)
+    if (!pts.length) return null
+    const b = bbox(pts)
+    return [[b.minX, b.minY], [b.maxX, b.maxY]] as [[number, number], [number, number]]
+  }, [data])
+  const hotId = hot?.id ?? listHot
+  const fc = useMemo(() => ({
+    type: 'FeatureCollection' as const,
+    features: (data?.buildings ?? []).map((b) => ({
+      type: 'Feature' as const,
+      properties: { id: b.id, state: byId.get(b.id)?.state ?? 'unknown', hot: b.id === hotId },
+      geometry: { type: 'Polygon' as const, coordinates: [close(b.outline), ...(b.holes ?? []).map(close)] },
+    })),
+  }), [data, byId, hotId])
+  // Tanpa sumber tile: peta tetap jalan offline dan tangkapan layar deterministik
+  const style = useMemo<StyleSpecification>(() => ({ version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': pal.basemap.land } }] }), [pal])
+
+  // Peta statis: bingkai ulang saat wadah berubah ukuran (rotasi layar, lebar jendela)
+  useEffect(() => {
+    const el = boxRef.current
+    if (!el || !bounds || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(() => { mapRef.current?.fitBounds(bounds, { padding: PAD, duration: 0 }) })
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [bounds])
+
+  // Label gedung yang bertabrakan di layar disembunyikan (greedy: status terburuk dulu); nama tetap ada di tooltip dan daftar
+  const placeLabels = () => {
+    const m = mapRef.current
+    if (!m || !data) return
+    const taken: { x: number; y: number; w: number }[] = []
+    const hide = new Set<string>()
+    const order = [...data.buildings].sort((a, b) => RANK[byId.get(a.id)?.state ?? 'unknown'] - RANK[byId.get(b.id)?.state ?? 'unknown'] || a.name.localeCompare(b.name))
+    for (const b of order) {
+      const p = m.project(b.center), w = b.name.trim().length * 6.5 + 12
+      if (taken.some((t) => Math.abs(t.x - p.x) < (t.w + w) / 2 && Math.abs(t.y - p.y) < 18)) hide.add(b.id)
+      else taken.push({ x: p.x, y: p.y, w })
+    }
+    setHiddenLabels((prev) => (prev.size === hide.size && [...hide].every((id) => prev.has(id)) ? prev : hide))
+  }
+
+  const onMove = (e: MapLayerMouseEvent) => {
+    const id = e.features?.[0]?.properties?.id as string | undefined
+    setHot(id ? { id, x: e.point.x, y: e.point.y, w: e.target.getContainer().clientWidth } : null)
+  }
+  const open = (id: string) => navigate(twinPath(id), { transition: true })
+  const tip = hot ? byId.get(hot.id) : undefined
+
   return (
-    <Card variant="plain"
+    <Card
+      variant="plain"
       className={className}
-      title="Digital twin jaringan kampus"
-      subtitle={mode === 'fisik' ? 'Denah fisik MapLibre, warna gedung mengikuti status live' : 'Topologi logis antar perangkat dari data kabel aktif'}
+      title="Peta kampus"
+      subtitle="Warna gedung mengikuti perangkat terburuknya"
       meta={
-        <div className="flex flex-wrap items-center gap-2">
-          {data && (
-            <span className="tabular-nums text-caption text-(--color-muted) max-sm:hidden">
-              {data.devices.features.length} node, {data.links.length} link
-            </span>
-          )}
-          <Segmented
-            label="Tampilan peta"
-            size="sm"
-            value={mode}
-            onChange={setMode}
-            options={MODE_OPTS}
-          />
-          <a
-            href={twinHref()}
-            className={iconButtonCls({ variant: 'secondary', size: 'md' })}
-            aria-label="Buka peta penuh"
-            title="Buka peta penuh"
-            onClick={(e) => {
-              if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return
-              e.preventDefault()
-              open()
-            }}
-          >
-            <MapIcon aria-hidden="true" className="size-4" />
-          </a>
-        </div>
+        <a href="/digital-twin" onClick={(e) => onLinkClick(e, { transition: true })} className={cx(buttonCls({ variant: 'secondary', size: 'sm' }), 'max-sm:min-h-11')}>
+          Buka digital twin
+        </a>
       }
       footer={
         <>
-          <span>{mode === 'fisik' ? 'Klik node untuk detail, Ctrl/Cmd + gulir untuk zoom' : 'Klik node untuk info, klik ganda untuk buka di peta'}</span>
+          <span>Klik gedung untuk membuka digital twin dengan gedung itu terpilih</span>
           {dummy && <Badge tone="neutral" size="sm">Data contoh</Badge>}
         </>
       }
     >
-      <div
-        className="relative min-h-[480px] flex-1 overflow-hidden rounded-ctl border border-(--color-border) bg-(--color-surface) max-sm:min-h-[340px]"
-        style={{ viewTransitionName: 'netmap-map' }}
-      >
-        {!data && dataError ? (
-          <div className="flex h-full min-h-[480px] items-center justify-center p-4 max-sm:min-h-[340px]">
-            <ErrorState className="w-full max-w-md" title="Gagal memuat peta jaringan" description={dataError} onRetry={() => void loadData()} />
-          </div>
-        ) : !data ? (
-          <div role="status" aria-label="Memuat peta jaringan" className="h-full min-h-[480px] max-sm:min-h-[340px]">
-            <Skeleton className="h-full w-full rounded-ctl" />
-            <span className="sr-only">Memuat peta jaringan…</span>
-          </div>
-        ) : (
-          <MapProvider>
-            <MapView {...data} preview onDeviceDetail={(id) => navigate(devicePath(id))} />
-            {mode === 'logis' && (
-              <Suspense
-                fallback={
-                  <div role="status" aria-label="Memuat topologi logis" className="absolute inset-0 z-5 bg-(--color-surface) p-4">
-                    <Skeleton className="h-full w-full rounded-ctl" />
-                    <span className="sr-only">Memuat topologi logis…</span>
-                  </div>
-                }
+      {!data && dataError ? (
+        <ErrorState title="Gagal memuat peta kampus" description={dataError} onRetry={() => void loadData()} />
+      ) : !data || !ov ? (
+        <div role="status" aria-label="Memuat peta kampus" className={cx('relative', MAP_HEIGHT)}>
+          <Skeleton className="h-full w-full rounded-ctl" />
+          <span className="sr-only">Memuat peta kampus…</span>
+        </div>
+      ) : !bounds ? (
+        <EmptyState compact title="Belum ada gedung" description="Tambahkan gedung di editor peta Digital Twin." />
+      ) : (
+        <>
+          <div
+            ref={boxRef}
+            role="img"
+            aria-label="Peta kampus dengan status tiap gedung. Daftar gedung yang bisa dibuka ada di bawah peta."
+            className={cx('relative w-full overflow-hidden rounded-ctl border border-(--color-border)', MAP_HEIGHT)}
+            style={{ viewTransitionName: 'netmap-map' }}
+          >
+            <Map
+              ref={mapRef}
+              id="netmap-overview"
+              mapStyle={style}
+              initialViewState={{ bounds, fitBoundsOptions: { padding: PAD } }}
+              style={{ width: '100%', height: '100%' }}
+              dragPan={false}
+              dragRotate={false}
+              scrollZoom={false}
+              doubleClickZoom={false}
+              touchZoomRotate={false}
+              touchPitch={false}
+              keyboard={false}
+              boxZoom={false}
+              attributionControl={false}
+              interactiveLayerIds={['bld-fill']}
+              cursor={hot ? 'pointer' : ''}
+              onLoad={(e) => { e.target.getCanvas().tabIndex = -1 }}
+              onIdle={placeLabels} // jalur papan ketik = daftar gedung, bukan kanvas
+              onMouseMove={onMove}
+              onMouseLeave={() => setHot(null)}
+              onClick={(e) => { const id = e.features?.[0]?.properties?.id as string | undefined; if (id) open(id) }}
+            >
+              <Source id="bld" type="geojson" data={fc}>
+                <Layer id="bld-fill" type="fill" paint={{
+                  'fill-color': stateMatch((s) => ({ down: pal.bld.fillDown, warn: pal.bld.fillWarn, unknown: pal.bld.fillUnknown, empty: pal.bld.fillUnknown, up: pal.bld.fill })[s]),
+                  'fill-opacity': 1,
+                }} />
+                <Layer id="bld-line" type="line" filter={['!=', ['get', 'state'], 'warn']} paint={{
+                  'line-color': ['case', ['get', 'hot'], pal.sig.select, stateMatch((s) => ({ down: pal.bld.outlineDown, warn: pal.bld.outlineWarn, unknown: pal.bld.outlineUnknown, empty: pal.bld.outlineUnknown, up: pal.surface.borderStrong })[s])] as ExpressionSpecification,
+                  'line-width': ['case', ['get', 'hot'], 3, ['==', ['get', 'state'], 'down'], 3, 1.5],
+                }} />
+                <Layer id="bld-line-warn" type="line" filter={['==', ['get', 'state'], 'warn']} paint={{
+                  'line-color': ['case', ['get', 'hot'], pal.sig.select, pal.bld.outlineWarn] as ExpressionSpecification,
+                  'line-width': ['case', ['get', 'hot'], 3, 2],
+                  'line-dasharray': [4, 2],
+                }} />
+              </Source>
+              {data.buildings.filter((b) => !hiddenLabels.has(b.id)).map((b) => (
+                <Marker key={b.id} longitude={b.center[0]} latitude={b.center[1]} anchor="center" style={{ pointerEvents: 'none' }}>
+                  <span className="rounded-chip bg-(--color-bg)/85 px-1 py-px text-micro font-title whitespace-nowrap text-(--color-fg)">{b.name.trim()}</span>
+                </Marker>
+              ))}
+            </Map>
+            {tip && hot && (
+              <div
+                aria-hidden="true"
+                className="glass rounded-ctl pointer-events-none absolute z-10 flex max-w-60 flex-col gap-0.5 px-3 py-2 text-caption"
+                style={{ left: Math.max(8, Math.min(hot.x + 12, hot.w - 244)), top: Math.max(hot.y - 8, 8), transform: 'translateY(-100%)' }}
               >
-                <Topology data={data} />
-              </Suspense>
+                <span className="font-title text-(--color-fg)">{tip.name}</span>
+                <span className="text-(--color-muted)">{STATE_LABEL[tip.state]}</span>
+                <span className="text-(--color-muted)">{countsText(tip)}</span>
+              </div>
             )}
-            {mode === 'fisik' && (
-              <>
-                <div className="absolute top-3 right-3 z-8 flex items-start gap-2">
-                  <span className="max-sm:hidden"><FloorPick data={data} /></span>
-                  <Zoom />
-                </div>
-                <ul
-                  aria-label="Legenda peta"
-                  className={cx(floatBox, 'absolute bottom-3 left-3 z-2 flex flex-col gap-1 p-3 text-caption text-(--color-fg) max-sm:hidden')}
+          </div>
+
+          <ul aria-label="Daftar gedung" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {ov.buildings.map((b) => (
+              <li key={b.id}>
+                <a
+                  href={twinPath(b.id)}
+                  onClick={(e) => onLinkClick(e, { transition: true })}
+                  onMouseEnter={() => setListHot(b.id)}
+                  onMouseLeave={() => setListHot(null)}
+                  onFocus={() => setListHot(b.id)}
+                  onBlur={() => setListHot(null)}
+                  className="flex min-h-11 items-center gap-3 rounded-ctl bg-(--color-bg) px-3 py-1.5 hover:bg-(--color-surface-2) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
                 >
-                  {LEGEND.map(([t, l]) => (
-                    <li key={t} className="flex items-center gap-2">
-                      <DeviceIcon type={t} label={false} />
-                      <span>{l}</span>
-                    </li>
-                  ))}
-                  <li className="flex items-center gap-2">
-                    <span aria-hidden="true" className="inline-block size-2.5 rounded-full border-2 border-(--color-sig-down)" />
-                    <span>Mati</span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <span aria-hidden="true" className="inline-block h-0.5 w-3 bg-(--color-sig-normal)" />
-                    <span>Kabel</span>
-                  </li>
-                </ul>
-              </>
-            )}
-          </MapProvider>
-        )}
-      </div>
+                  <span aria-hidden="true" className={cx('size-3.5 shrink-0 rounded-chip border-2', SWATCH[b.state])} />
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="truncate text-body font-title text-(--color-fg)">{b.name}</span>
+                    <span className="truncate text-caption text-(--color-muted)">{countsText(b)}</span>
+                  </span>
+                  <StatusBadge status={TONE[b.state]} label={STATE_LABEL[b.state]} compact />
+                </a>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </Card>
   )
 }

@@ -8,7 +8,7 @@ export interface Alarm { id: number; device: string; name: string; kind: string;
 export interface MaintWindow { id: number; title: string; start: number; end: number; scope: 'device' | 'building' | 'all'; target: string | null; created_by: string | null; created: number }
 export const useAlarms = create<{ active: Alarm[]; ok: boolean; at: number; windows: MaintWindow[]; maint: string[] }>(() => ({ active: [], ok: false, at: 0, windows: [], maint: [] }))
 /** Badge dan hitungan: alarm yang diredam maintenance dan alarm anak (terdampak akar, parent terisi) tidak dihitung */
-export const isOpen = (a: Alarm) => a.state === 'open' && !a.suppressed && !a.parent
+export const isOpen = (a: Pick<Alarm, 'state' | 'suppressed' | 'parent'>) => a.state === 'open' && !a.suppressed && !a.parent
 // at = waktu poll terakhir; dipakai sebagai "sekarang" untuk durasi (render tidak memanggil Date.now)
 
 export const fetchAlarms = async (q: string) => {
