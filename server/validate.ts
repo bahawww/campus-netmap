@@ -74,7 +74,12 @@ const CHECKS: Record<Kind, Check> = {
 function relation(doc: Doc, kind: Kind, v: Record<string, V>, old?: V): string | null {
   const has = (k: Kind, key: V) => doc.getMap(k).has(String(key))
   if (kind === 'links') return first(need(has('devices', v.a) && has('devices', v.b), 'ujung kabel tidak ada'), need(String(v.a) !== String(v.b), 'kabel ke perangkat itu sendiri'))
-  if (kind === 'buildings') return null
+  if (kind === 'buildings') {
+    // level unik (cek di CHECKS) + semuanya di [0, n) = tepat 0..n-1 (pigeonhole). Gedung lama yang belum kontigu boleh diedit selama himpunan levelnya tetap
+    const lv = (x: V) => (isObj(x) && Array.isArray(x.floors) ? x.floors.map((f) => (isObj(f) ? f.level : f)) : [])
+    const cur = lv(v), was = new Set(lv(old))
+    return need(cur.every((l) => typeof l === 'number' && l >= 0 && l < cur.length) || (was.size === cur.length && cur.every((l) => was.has(l))), 'level lantai harus 0..n-1')
+  }
   const p = props(v)
   const b = doc.getMap('buildings').get(String(p.building))
   const op = isObj(old) ? props(old) : null
