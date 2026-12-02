@@ -1,4 +1,4 @@
-/* Token Formwork: palet "Kertas & Kobalt" (kertas hangat #FBFAF6, tinta #191C24, satu kobalt aksi #2B4FD6).
+/* Token Formwork: palet "Kertas & Kobalt" (putih netral #FFFFFF, tinta #191C24, satu kobalt aksi #2B4FD6).
    Semua nilai --fw-* di :root (terang) dan .dark (gelap) adalah hex padat 6 digit
    dan diverifikasi oleh tests/palette.test.ts (WCAG 2.x AA + simulasi deuteranopia).
    Mode gelap memakai kelas .dark yang sama dengan aplikasi (src/theme.ts). */
@@ -85,14 +85,14 @@
 }
 
 :root {
-  --fw-bg: #FBFAF6;
-  --fw-surface: #ECEBE4;
-  --fw-surface-2: #E1E0D7;
+  --fw-bg: #FFFFFF;
+  --fw-surface: #F5F6F8;
+  --fw-surface-2: #EBEDF1;
   --fw-fg: #191C24;
   --fw-muted: #50545E;
   --fw-subtle: #5A5E68;
   --fw-neutral: #6F737D;
-  --fw-border: #DAD8CE;
+  --fw-border: #DDE0E6;
   --fw-border-strong: #6F737D;
   --fw-accent: #2B4FD6;
   --fw-success: #1F6F48;
@@ -111,17 +111,17 @@
   --fw-cta-hover: #2444BC;
   --fw-on-cta: #FFFFFF;
   --fw-ink: #191C24;
-  --fw-on-ink: #FBFAF6;
+  --fw-on-ink: #FFFFFF;
   --fw-chart-1: #2B4FD6;
   --fw-chart-2: #11767A;
   --fw-chart-3: #5A5E68;
   --fw-chart-4: #5E6B24;
   --fw-chart-5: #8A4F7D;
-  /* isi batang keparahan; lolos validator dataviz (CVD dan beda lightness) di permukaan #ECEBE4 */
+  /* isi batang keparahan; lolos validator dataviz (CVD dan beda lightness) di permukaan #F5F6F8 */
   --fw-chart-critical: #D4493F;
   --fw-chart-warning: #E0A03A;
 
-  --map-ground: #F1F0E9;
+  --map-ground: #F3F4F7;
   --sig-normal: #3A3E48;
   --sig-unknown: #7B7F89;
   --sig-maint: #7A6A8C;
@@ -155,13 +155,13 @@
   --glass-alpha: 88%;
   --glass-saturate: 115%;
   --glass-edge: rgb(25 28 36 / 0.08);
-  --glass-rim: rgb(251 250 246 / 0.9);
+  --glass-rim: rgb(255 255 255 / 0.9);
   --glass-shadow: 0 8px 24px -6px rgb(25 28 36 / 0.08);
   --cta-border: transparent;
 
   /* Scrim progressive blur (channel RGB terpisah). */
-  --scrim-base-rgb: 251 250 246;
-  --scrim-surface-rgb: 236 235 228;
+  --scrim-base-rgb: 255 255 255;
+  --scrim-surface-rgb: 245 246 248;
   --scrim-top-alpha: 0.84;
   --scrim-mid-alpha: 0.36;
   --edge-top: 64px; /* header 52px + pudar 12px; konten mulai di bawahnya (pt main) agar tidak kabur saat diam */
@@ -276,7 +276,7 @@ dialog::backdrop {
   --fw-bg: #12141A;
   --fw-surface: #191C24;
   --fw-surface-2: #222631;
-  --fw-fg: #ECEBE4;
+  --fw-fg: #EEF0F4;
   --fw-muted: #A3A7B2;
   --fw-subtle: #9B9FAA;
   --fw-neutral: #6A6F7C;
@@ -299,7 +299,7 @@ dialog::backdrop {
   --fw-cta-hover: #2444BC;
   --fw-on-cta: #FFFFFF;
   --fw-ink: #222631;
-  --fw-on-ink: #ECEBE4;
+  --fw-on-ink: #EEF0F4;
   --fw-chart-1: #8CA3F7;
   --fw-chart-2: #4CC3CF;
   --fw-chart-3: #A3A7B2;
@@ -320,8 +320,8 @@ dialog::backdrop {
   --elev-modal: 0 24px 48px -12px rgb(6 7 10 / 0.7);
 
   --glass-saturate: 120%;
-  --glass-edge: rgb(236 235 228 / 0.14);
-  --glass-rim: rgb(236 235 228 / 0.18);
+  --glass-edge: rgb(238 240 244 / 0.14);
+  --glass-rim: rgb(238 240 244 / 0.18);
   --glass-shadow: 0 14px 36px -8px rgb(6 7 10 / 0.55);
   --cta-border: transparent;
   --scrim-base-rgb: 18 20 26;
