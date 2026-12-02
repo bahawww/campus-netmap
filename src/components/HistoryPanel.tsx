@@ -1,6 +1,11 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useLog, useMe } from '../collab'
+import { useDataStore } from '../dataStore'
+import { diffData, formatDiffBreakdown } from '../diff'
+import { useDiffStore } from '../diffStore'
 import { api, type VersionInfo } from '../live'
+import { MAP } from '../mapPalette'
+import { useTheme } from '../theme'
 import { Badge } from './ui/Badge'
 import { Button } from './ui/Button'
 import { InlineConfirm } from './ui/InlineConfirm'
@@ -17,6 +22,15 @@ const time = (t: number) => dateTime(t, { day: '2-digit', month: 'short', hour: 
 export default function HistoryPanel() {
   const log = useLog((s) => s.log)
   const isAdmin = useMe((s) => s.role === 'admin')
+  const curData = useDataStore((s) => s.data)
+  const diffActive = useDiffStore((s) => s.active)
+  const diffLoadingId = useDiffStore((s) => s.loadingId)
+  const diffError = useDiffStore((s) => s.error)
+  const compare = useDiffStore((s) => s.compare)
+  const exitDiff = useDiffStore((s) => s.exit)
+  const dark = useTheme((s) => s.dark)
+  const pal = dark ? MAP.dark : MAP.light
+  const diff = useMemo(() => (diffActive && curData ? diffData(diffActive.oldData, curData) : null), [diffActive, curData])
   const [vers, setVers] = useState<VersionInfo[] | null>(null) // null = masih memuat
   const [label, setLabel] = useState('')
   const [msg, setMsg] = useState('')
@@ -40,36 +54,82 @@ export default function HistoryPanel() {
         }}>Simpan versi</Button>
       </div>
       {msg && <p className={hint}>{msg}</p>}
+      {diffError && <p className={hint} role="alert">{diffError}</p>}
+      {diffActive && diff && (
+        <div role="status" className="my-2 flex flex-col gap-1.5 rounded-ctl border border-(--color-border-strong) bg-(--color-surface) p-2.5 text-caption">
+          <div className="flex items-center justify-between gap-2">
+            <strong className="truncate font-title text-(--color-fg)">Bandingkan: {diffActive.version.label}</strong>
+            <Button variant="secondary" size="sm" onClick={exitDiff}>Keluar banding</Button>
+          </div>
+          {diff.counts.total === 0 ? (
+            <span className="text-(--color-muted)">Tidak ada perubahan dibanding kondisi sekarang.</span>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums">
+                <span className="inline-flex items-center gap-1 font-title" style={{ color: pal.diff.added }}>
+                  <span aria-hidden="true" className="size-2 rounded-full" style={{ background: pal.diff.added }} />+{diff.counts.added} ditambah
+                </span>
+                <span className="inline-flex items-center gap-1 font-title" style={{ color: pal.diff.modified }}>
+                  <span aria-hidden="true" className="size-2 rounded-full" style={{ background: pal.diff.modified }} />~{diff.counts.modified} diubah
+                </span>
+                <span className="inline-flex items-center gap-1 font-title" style={{ color: pal.diff.removed }}>
+                  <span aria-hidden="true" className="size-2 rounded-full" style={{ background: pal.diff.removed }} />-{diff.counts.removed} dihapus
+                </span>
+              </div>
+              <small className="text-(--color-muted) tabular-nums">{formatDiffBreakdown(diff)}</small>
+            </>
+          )}
+        </div>
+      )}
       <ul className={versList}>
         {vers === null && <li role="status" aria-label="Memuat versi…" className="space-y-2 py-2"><Skeleton className="h-9 w-full" /><Skeleton className="h-9 w-full" /></li>}
         {vers?.length === 0 && <li className="py-2 text-(--color-muted)">Belum ada versi. Versi otomatis dibuat tiap ±5 menit ada perubahan.</li>}
-        {vers?.slice(0, 30).map((v) => (
+        {vers?.slice(0, 30).map((v) => {
+          const isComparing = diffActive?.version.id === v.id
+          return (
           <li key={v.id} className="flex flex-col items-start gap-1 py-2">
             <div className="flex flex-wrap items-center gap-2">
               <strong className="font-title text-(--color-fg)">{v.label}</strong>
               {!v.auto && <Badge size="sm" tone="accent">Manual</Badge>}
+              {isComparing && <Badge size="sm" tone="warning">Dibandingkan</Badge>}
               <small className="text-(--color-subtle) tabular-nums">{time(v.t)}</small>
             </div>
             <small className="text-(--color-muted) tabular-nums">{v.counts.buildings} gedung · {v.counts.rooms} ruangan · {v.counts.devices} perangkat · {v.counts.links} kabel</small>
-            {isAdmin && (
-              <InlineConfirm
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Button
                 variant="secondary"
                 size="sm"
-                label="Kembalikan"
-                question={`Kembalikan data ke versi "${v.label}"?`}
-                body={`Versi ${time(v.t)}.\nKondisi sekarang disimpan dulu sebagai versi baru, dan semua editor yang online ikut berubah.`}
-                confirmText="Kembalikan"
-                danger
-                onConfirm={async () => {
-                  try {
-                    const r = await api.restore(v.id)
-                    setMsg(r.ok ? 'Data dikembalikan' : 'Gagal mengembalikan'); reload()
-                  } catch { toast.error('Gagal mengembalikan versi') }
+                pressed={isComparing}
+                disabled={diffLoadingId === v.id}
+                onClick={async () => {
+                  if (isComparing) { exitDiff(); return }
+                  const ok = await compare(v)
+                  if (!ok) toast.error('Gagal memuat snapshot versi')
                 }}
-              />
-            )}
+              >
+                {diffLoadingId === v.id ? 'Memuat…' : isComparing ? 'Keluar banding' : 'Bandingkan dengan sekarang'}
+              </Button>
+              {isAdmin && (
+                <InlineConfirm
+                  variant="secondary"
+                  size="sm"
+                  label="Kembalikan"
+                  question={`Kembalikan data ke versi "${v.label}"?`}
+                  body={`Versi ${time(v.t)}.\nKondisi sekarang disimpan dulu sebagai versi baru, dan semua editor yang online ikut berubah.`}
+                  confirmText="Kembalikan"
+                  danger
+                  onConfirm={async () => {
+                    try {
+                      const r = await api.restore(v.id)
+                      setMsg(r.ok ? 'Data dikembalikan' : 'Gagal mengembalikan'); reload()
+                    } catch { toast.error('Gagal mengembalikan versi') }
+                  }}
+                />
+              )}
+            </div>
           </li>
-        ))}
+          )
+        })}
       </ul>
       <h3 className={h3}>Log perubahan</h3>
       <ul className={versList}>
