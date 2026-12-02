@@ -57,6 +57,11 @@ const num = (p: Record<string, unknown> | null | undefined, k: string): number |
   return typeof v === 'number' ? v : undefined
 }
 
+const hasIssueIds = (p: Record<string, unknown> | null | undefined): boolean => {
+  const v = p?.ids
+  return typeof v === 'string' ? v !== '[]' : Array.isArray(v) && v.length > 0
+}
+
 const twinFloorLevel = (twin: TwinHit | null): number | undefined =>
   twin && twin.kind !== 'device' ? twin.level : undefined
 
@@ -170,7 +175,8 @@ function resolveClick(input: PickInput): PickTarget {
   }
 
   // Penanda isu (hanya edit 2D): di atas perangkat/kabel di bawahnya, di bawah mode khusus (sim, pilih gedung, alat selain pilih)
-  const issueHit = feats.find((x) => x.layer.id === 'issues-hit')
+  // Penanda tanpa ids (bentuk lantai fo-*) tidak memegang klik; MapLibre bisa mengirim array sebagai string JSON "[]"
+  const issueHit = feats.find((x) => x.layer.id === 'issues-hit' && hasIssueIds(x.properties))
   const issueId = str(issueHit?.properties, 'id')
   if (issueId && editing && !show3d && !overview && !bmode && tool === 'select') {
     return { kind: 'issue', id: issueId, level: num(issueHit?.properties, 'level') ?? null, building: str(issueHit?.properties, 'bid') ?? null }
