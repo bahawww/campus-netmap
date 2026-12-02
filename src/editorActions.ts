@@ -1,6 +1,8 @@
 // Registry aksi editor: satu sumber untuk menu klik-kanan, grup "Editor" di Command Palette, dan bantuan.
 // Tiap fitur mengekspor array EditorAction dari modulnya sendiri; daftarkan di ALL di bawah.
 // enabled/run membaca store lewat getState() sehingga bisa dipanggil dari mana saja (menu, palette, pintasan).
+import { coreActions } from './editorCoreActions'
+
 export type ActionGroup = 'Pilih' | 'Ubah' | 'Susun' | 'Ruangan' | 'Jaringan' | 'Tampilan'
 
 export interface EditorAction {
@@ -14,6 +16,6 @@ export interface EditorAction {
   run: () => void
 }
 
-const ALL: EditorAction[][] = []
+const ALL: EditorAction[][] = [coreActions]
 
 export const editorActions = (): EditorAction[] => ALL.flat()
