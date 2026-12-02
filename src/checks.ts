@@ -1,6 +1,6 @@
 import type { Feature, FeatureCollection, Point } from 'geojson'
 import { create } from 'zustand'
-import { areaM2, center, floorShape, linkPath, open, pointInRing, polysOverlap, unionPolys, type Pt } from './geo'
+import { areaM2, center, floorShape, halfwayAlong, linkPath, open, pointInRing, polysOverlap, unionPolys, type Pt } from './geo'
 import { outsideShape, shapeInsideBuilding } from './dataFloor'
 import { stairInfo, stairSpec } from './stairs'
 import type { Data } from './dataStore'
@@ -118,7 +118,7 @@ export function issueAnchor(issue: Issue, data: Data): Pt | null {
     const a = data.devices.features.find((f) => f.properties.id === link.a)
     const b = data.devices.features.find((f) => f.properties.id === link.b)
     if (!a || !b) return null
-    return center(linkPath(link, a.geometry.coordinates as Pt, b.geometry.coordinates as Pt))
+    return halfwayAlong(linkPath(link, a.geometry.coordinates as Pt, b.geometry.coordinates as Pt))
   }
   return null
 }
