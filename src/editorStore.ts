@@ -656,3 +656,13 @@ export const useEditorStable = () => useEditor(useShallow((s): Stable => {
   const { cursor: _c, guides: _g, snapLabel: _l, snapMark: _m, ...rest } = s
   return rest
 }))
+
+// Data berubah (undo, hapus oleh orang lain, potong/gabung): buang id terpilih yang objeknya sudah tidak ada
+useDataStore.subscribe((s, prev) => {
+  const d = s.data, sel = useEditor.getState().selectedIds
+  if (!d || d === prev.data || !sel.length) return
+  const ids = new Set<string>([...d.rooms.features, ...d.devices.features, ...d.doors.features].map((f) => f.properties.id))
+  d.links.forEach((l) => ids.add(l.id))
+  const keep = sel.filter((id) => ids.has(id))
+  if (keep.length !== sel.length) useEditor.setState({ selectedIds: keep })
+})

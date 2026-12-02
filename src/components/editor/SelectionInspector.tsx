@@ -34,7 +34,7 @@ import { RotateFlip, ColorPick } from './shared'
 import { DEF, KINDS } from './consts'
 import { resolveStoredColor } from '../../mapPalette'
 import { num, pct, unit } from '../../format'
-import { runAutoRoute } from '../../cableRoute'
+import { runAutoRoute } from '../../cableRouteActions'
 
 const ARRANGE: [Arrange, Icon, string][] = [
   ['left', AlignStartVertical, 'Rata kiri'],
