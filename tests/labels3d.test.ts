@@ -3,6 +3,8 @@ import {
   LABEL_MIN_ZOOM,
   LABEL_Z_OFFSET,
   buildLabels3d,
+  labelBox,
+  overlaps,
   isLabelVisible,
   labelPos3d,
   labelStyle3d,
@@ -46,7 +48,7 @@ describe('label perangkat 3D', () => {
     expect(labelStyle3d('down', MAP.dark)).toEqual({ color: MAP.dark.sig.down, halo: MAP.dark.room.halo })
   })
 
-  it('buildLabels3d menyusun label, melewati level negatif, dan meneruskan warna status', () => {
+  it('buildLabels3d menyusun label (perangkat mati dulu), melewati level negatif, dan meneruskan warna status', () => {
     const items: Label3dSource[] = [
       src('SW-Core', 'A', 0, [110.43, -7.05], 'up'),
       src('AP-201', 'A', 2, [110.431, -7.051], 'down'),
@@ -54,7 +56,7 @@ describe('label perangkat 3D', () => {
     ]
     const labels = buildLabels3d(items, MAP.light)
     expect(labels).toHaveLength(2)
-    expect(labels[0]).toEqual({
+    expect(labels[1]).toEqual({
       text: 'SW-Core',
       pos: [110.43, -7.05, 4.1 + LABEL_Z_OFFSET],
       z0: 0,
@@ -62,7 +64,7 @@ describe('label perangkat 3D', () => {
       color: MAP.light.surface.fg,
       halo: MAP.light.room.halo,
     })
-    expect(labels[1]).toEqual({
+    expect(labels[0]).toEqual({
       text: 'AP-201',
       pos: [110.431, -7.051, 7.5 * Z_EXAG + 4.1 + LABEL_Z_OFFSET],
       z0: 7.5,
@@ -80,5 +82,14 @@ describe('label perangkat 3D', () => {
     expect(isLabelVisible(20, 0, -1.2, 0)).toBe(false)
     expect(isLabelVisible(20, 0, 0, 1.01)).toBe(false)
     expect(isLabelVisible(20, 0, 0, -1.01)).toBe(false)
+  })
+})
+
+describe('tabrakan label 3D', () => {
+  it('kotak bertumpuk terdeteksi, kotak terpisah tidak', () => {
+    const a = labelBox(100, 100, 40)
+    expect(overlaps(a, labelBox(120, 105, 40))).toBe(true)
+    expect(overlaps(a, labelBox(100, 130, 40))).toBe(false)
+    expect(overlaps(a, labelBox(160, 100, 40))).toBe(false)
   })
 })

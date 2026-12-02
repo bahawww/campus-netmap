@@ -351,6 +351,7 @@ export default function Laporan() {
         <PageHeader
           className="print:hidden"
           title="Laporan"
+          subtitle="SLA, uptime, dan ekspor dokumen jaringan kampus per periode."
           actions={
             <>
               <Segmented
@@ -498,7 +499,7 @@ export default function Laporan() {
                               type="button"
                               aria-expanded={on}
                               onClick={() => toggle(b.id)}
-                              className="inline-flex cursor-pointer items-center gap-2 rounded-chip text-(--color-fg) hover:underline focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
+                              className="inline-flex cursor-pointer items-center gap-2 rounded-chip pointer-coarse:min-h-11 text-(--color-fg) hover:underline focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
                             >
                               <ChevronRight
                                 aria-hidden="true"

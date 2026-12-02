@@ -170,8 +170,8 @@ function AlarmLedger({
       )}
 
       {/* Tabel desktop (>= md) */}
-      <Table caption={caption} density="compact" wrapperClassName="max-md:hidden">
-        <TableHead>
+      <Table caption={caption} density="compact" stickyHeader wrapperClassName="max-md:hidden">
+        <TableHead sticky>
           <TableTh>Perangkat & dampak</TableTh>
           <TableTh>Mulai</TableTh>
           <TableTh align="right">Durasi</TableTh>
