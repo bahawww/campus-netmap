@@ -95,9 +95,9 @@ export function SearchInput({ size = 'md', invalid = false, value, onClear, clas
           type="button"
           aria-label="Bersihkan pencarian"
           onClick={onClear}
-          className="absolute right-1.5 inline-flex size-6 cursor-pointer items-center justify-center rounded-chip text-(--color-muted) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface) hover:text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
+          className="absolute right-1 inline-flex size-6 cursor-pointer items-center justify-center rounded-chip text-(--color-muted) transition-[background-color,color,opacity,transform] duration-(--motion-dur-fast) ease-(--motion-ease-out) motion-reduce:transition-none enabled:hover:bg-(--color-surface) enabled:hover:text-(--color-fg) enabled:active:scale-[0.98] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 disabled:cursor-default disabled:opacity-50"
         >
-          <X aria-hidden="true" className="size-4 shrink-0" />
+          <X aria-hidden="true" className="size-3.5 shrink-0" />
         </button>
       )}
     </div>
@@ -110,7 +110,7 @@ export interface SelectProps extends Omit<SelectHTMLAttributes<HTMLSelectElement
 }
 
 export function Select({ size = 'md', invalid = false, className, ...rest }: SelectProps) {
-  return <select aria-invalid={invalid || undefined} className={cx(fieldCls({ size, invalid }), 'cursor-pointer', className)} {...rest} />
+  return <select aria-invalid={invalid || undefined} className={cx(fieldCls({ size, invalid }), 'enabled:cursor-pointer', className)} {...rest} />
 }
 
 export function Checkbox({
@@ -119,8 +119,8 @@ export function Checkbox({
   ...rest
 }: InputHTMLAttributes<HTMLInputElement> & { label?: ReactNode }) {
   return (
-    <label className={cx('inline-flex cursor-pointer items-center gap-2 text-caption text-(--color-fg)', className)}>
-      <input type="checkbox" className="size-4 shrink-0 cursor-pointer rounded-chip accent-(--color-accent) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2" {...rest} />
+    <label className={cx('inline-flex cursor-pointer items-center gap-2 text-caption text-(--color-fg) select-none has-disabled:cursor-not-allowed has-disabled:opacity-50', className)}>
+      <input type="checkbox" className="size-4 shrink-0 cursor-pointer rounded-chip accent-(--color-accent) transition-[opacity,transform] duration-(--motion-dur-fast) ease-(--motion-ease-out) motion-reduce:transition-none enabled:active:scale-[0.98] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 disabled:cursor-not-allowed" {...rest} />
       {label}
     </label>
   )
