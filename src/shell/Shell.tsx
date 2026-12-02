@@ -1,5 +1,5 @@
 // DashboardShell NetTwin: rail kiri 240px (ciut 56px) dengan 2 grup halus + header 52px + Command Palette + satu pill status terpadu.
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, Suspense, lazy, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   Activity,
   ChevronRight,
@@ -17,7 +17,6 @@ import {
   Users,
   X,
 } from '../icons'
-import CommandPalette from '../components/CommandPalette'
 import ThemeToggle from '../components/ThemeToggle'
 import { isOpen, refreshAlarms, useAlarms } from '../alarms'
 import { useMe, useSync } from '../collab'
@@ -32,6 +31,10 @@ import { ROLE } from '../account/roles'
 import { Drawer } from '../components/ui/Dialog'
 import { BadgeDot, Dot } from '../formwork/ui'
 import type { Tone } from '../formwork/styles'
+
+// CommandPalette menarik yjs/editorStore: dimuat malas, di-prefetch saat idle dan saat Ctrl/Cmd+K pertama
+const loadPalette = () => import('../components/CommandPalette')
+const CommandPalette = lazy(loadPalette)
 
 interface NavItem {
   href: string
@@ -409,6 +412,16 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
   const [collapsed, setCollapsed] = useState(() => (lsGet(railKey) ?? (bleed ? '1' : '0')) === '1')
   const [drawer, setDrawer] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
+  const [paletteMounted, setPaletteMounted] = useState(false) // chunk palette baru dipasang saat pertama dibuka
+
+  useEffect(() => {
+    if (typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(() => void loadPalette())
+      return () => window.cancelIdleCallback(id)
+    }
+    const t = window.setTimeout(() => void loadPalette(), 1500)
+    return () => window.clearTimeout(t)
+  }, [])
 
   useEffect(() => {
     lsSet(railKey, collapsed ? '1' : '0')
@@ -421,6 +434,8 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
         e.preventDefault()
+        void loadPalette()
+        setPaletteMounted(true)
         setPaletteOpen((v) => !v)
       }
     }
@@ -511,7 +526,7 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
               type="button"
               aria-label={`Cari cepat (${SHORTCUT})`}
               title={`Cari perangkat, gedung, halaman (${SHORTCUT})`}
-              onClick={() => setPaletteOpen(true)}
+              onClick={() => { setPaletteMounted(true); setPaletteOpen(true) }}
               className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-ctl border border-(--color-border) bg-(--color-surface) pr-2 pl-3 text-caption text-(--color-muted) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:border-(--color-border-strong) hover:text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11 max-md:size-8 max-md:justify-center max-md:px-0"
             >
               <Search aria-hidden="true" className="size-4 shrink-0" />
@@ -558,7 +573,11 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
         </div>
       </Drawer>
 
-      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+      {paletteMounted && (
+        <Suspense fallback={null}>
+          <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+        </Suspense>
+      )}
     </div>
   )
 }
