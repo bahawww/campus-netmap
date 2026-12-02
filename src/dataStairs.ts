@@ -37,7 +37,7 @@ export const stairOps = ({ get, edit }: Ctx) => ({
   setStairRange: (sid: string, lo: number, hi: number) => {
     const d0 = get().data
     const segs = d0 && stairIndex(d0.rooms.features).get(sid)
-    if (!d0 || !segs?.length) return
+    if (!d0 || !segs?.length || segs.some((f) => f.properties.locked)) return // tangga terkunci: salinan tidak boleh dihapus/diganti nama
     const bid = segs[0].properties.building
     const levels = span(d0, bid, lo, hi)
     const keep = segs.filter((f) => levels.includes(f.properties.level))
