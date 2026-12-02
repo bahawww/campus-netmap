@@ -1,6 +1,6 @@
 // Ringkasan jaringan kampus (/): baris hero (1 KPI besar + 3 kecil), banner insiden/pemeliharaan, panggung peta 8/4 + panel triase,
 // baris 7/5 throughput core + tekanan infrastruktur (Link | Port | SPOF), dan tabel perangkat bermasalah 12-kolom.
-import { useEffect, useMemo, useState } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import { ChevronRight, Download } from '../icons'
 import { buildGraph, spofRisks } from '../analysis'
 import { isOpen, useAlarms } from '../alarms'
@@ -35,7 +35,6 @@ import { devicePath, onLinkClick, useQueryState } from '../router'
 import Shell from '../shell/Shell'
 import { cx } from '../ui'
 import { PageHeader } from '../components/ui/PageHeader'
-import MapPanel from './MapPanel'
 import { num, relTime, time } from '../format'
 
 const RANGE_VALUES = ['1h', '24h', '7d'] as const
@@ -56,6 +55,19 @@ const EV_TONE: Record<'error' | 'warning' | 'neutral' | 'success', Tone> = {
   warning: 'warning',
   neutral: 'neutral',
   success: 'success',
+}
+
+// MapPanel (maplibre) dimuat terpisah dari chunk ringkasan; kerangka ini menjaga ukuran kartu agar tidak melompat
+const MapPanel = lazy(() => import('./MapPanel'))
+function MapPanelFallback({ className }: { className?: string }) {
+  return (
+    <Card variant="plain" className={className} title="Digital twin jaringan kampus" subtitle="Denah fisik MapLibre, warna gedung mengikuti status live">
+      <div role="status" aria-label="Memuat peta jaringan" className="relative min-h-[480px] flex-1 overflow-hidden rounded-ctl border border-(--color-border) bg-(--color-surface) max-sm:min-h-[340px]" style={{ viewTransitionName: 'netmap-map' }}>
+        <Skeleton className="h-full w-full rounded-ctl" />
+        <span className="sr-only">Memuat peta jaringan…</span>
+      </div>
+    </Card>
+  )
 }
 
 const sign = (v: number, unit = '') => `${v > 0 ? '+' : ''}${v}${unit}`
@@ -1003,7 +1015,9 @@ export default function Overview() {
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
           {/* Tanpa enter: MapPanel memuat viewTransitionName netmap-map; animasi masuk akan menyembunyikan target morf peta. */}
-          <MapPanel className="lg:col-span-8" />
+          <Suspense fallback={<MapPanelFallback className="lg:col-span-8" />}>
+            <MapPanel className="lg:col-span-8" />
+          </Suspense>
           <TriagePanel className={cx(enterCls, '[--i:5] lg:col-span-4')} />
 
           <ThroughputCard className={cx(enterCls, '[--i:6] lg:col-span-7')} />
