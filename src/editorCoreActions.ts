@@ -1,25 +1,18 @@
 import { useDataStore } from './dataStore'
 import { matchingIds } from './editorSimilar'
-import { useEditor, type Arrange } from './editorStore'
+import { devicesHere, roomsHere, useEditor, type Arrange } from './editorStore'
 import type { EditorAction } from './editorActions'
 import { useMapStore } from './store'
 
 // Pembungkus operasi useEditor yang sudah ada. enabled() meniru prasyarat asli operasinya
 // supaya menu/palette tidak menawarkan aksi yang diam-diam tidak berbuat apa-apa.
 const ed = () => useEditor.getState()
-const floor = () => {
-  const { buildingId, level } = useMapStore.getState()
-  const d = useDataStore.getState().data
-  const inF = (p: { building: string; level: number }) => p.building === buildingId && p.level === level
+const sel = () => {
   const ids = new Set(ed().selectedIds)
-  return {
-    buildingId, level, d,
-    rooms: (d?.rooms.features ?? []).filter((f) => inF(f.properties) && ids.has(f.properties.id)),
-    devices: (d?.devices.features ?? []).filter((f) => inF(f.properties) && ids.has(f.properties.id)),
-  }
+  return { rooms: roomsHere().filter((f) => ids.has(f.properties.id)), devices: devicesHere().filter((f) => ids.has(f.properties.id)) }
 }
-const nRooms = () => floor().rooms.length
-const anySel = () => { const f = floor(); return f.rooms.length + f.devices.length > 0 }
+const nRooms = () => sel().rooms.length
+const anySel = () => { const f = sel(); return f.rooms.length + f.devices.length > 0 }
 const live = () => ed().editing
 
 const act = (a: Omit<EditorAction, 'menu'> & { menu?: boolean }): EditorAction => ({ menu: true, ...a })
@@ -42,7 +35,8 @@ export const coreActions: EditorAction[] = [
     id: 'select-matching', label: 'Pilih yang serupa', group: 'Pilih', shortcut: 'Ctrl+Shift+A', keywords: 'select matching sama jenis tipe serupa',
     enabled: () => live() && ed().selectedIds.length > 0,
     run: () => {
-      const { d, buildingId, level } = floor()
+      const d = useDataStore.getState().data
+      const { buildingId, level } = useMapStore.getState()
       if (!d) return
       ed().select(matchingIds(ed().selectedIds, d.rooms.features, d.devices.features, d.links, buildingId, level))
     },
