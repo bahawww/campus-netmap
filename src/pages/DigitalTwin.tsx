@@ -655,7 +655,7 @@ function TwinBody() {
   const mainEl = (
     <div key="main" className="relative min-h-0 min-w-0 flex-1 overflow-hidden" style={{ viewTransitionName: 'netmap-map' }}>
       {!editing && <ConnectionStatus />}
-      <MapView {...data} padLeft={padLeft} detailCta={detailCta} onOpenDetail={openDetailFromMap} initialCamera={camera} onDeviceDetail={(id) => navigate(devicePath(id))} />
+      <MapView {...data} padLeft={padLeft} padRight={padRight} detailCta={detailCta} onOpenDetail={openDetailFromMap} initialCamera={camera} onDeviceDetail={(id) => navigate(devicePath(id))} />
       {view === 'topologi' && !editing && (
         <div className="absolute inset-y-0 right-0 z-5" style={{ left: padLeft }}>
           <Suspense fallback={<div className="absolute inset-0 bg-(--color-bg) p-6 pt-16"><PanelSkeleton label="Memuat diagram topologi…" /></div>}>
