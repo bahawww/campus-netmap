@@ -75,7 +75,8 @@ describe('adapter LibreNMS', () => {
 })
 
 describe('server netmap dalam mode LibreNMS', () => {
-  const PORT = 5800 + Math.floor(Math.random() * 500), BASE = `http://127.0.0.1:${PORT}`
+  // 7100–7599: bebas dari daftar "bad ports" fetch (dulu 5800–6299 memuat 6000/X11 → 'bad port', gagal acak 1:500)
+  const PORT = 7100 + Math.floor(Math.random() * 500), BASE = `http://127.0.0.1:${PORT}`
   const dir = mkdtempSync(join(tmpdir(), 'netmap-lnms-'))
   let proc: ChildProcess, sid = ''
   beforeAll(async () => {
