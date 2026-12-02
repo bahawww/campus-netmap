@@ -5,6 +5,7 @@ import type { Data } from './dataStore'
 import { linkMeta } from './links'
 import { poeUsage } from './poe'
 import { portUsage } from './ports'
+import { rackIssues } from './rack'
 
 // Pemeriksaan denah: daftar masalah yang bisa diklik (pindah ke gedung/lantai lalu memilih objeknya)
 export interface Issue { key: string; sev: 'err' | 'warn'; text: string; bid: string; level: number; ids: string[] }
@@ -81,5 +82,6 @@ export function findIssues(d: Data): Issue[] {
     else if (m > 90) out.push({ key: `utp-${l.id}`, sev: 'warn', text: `Kabel UTP ${label}: ${m.toFixed(1)} m (> 90 m)`, bid: a.properties.building, level: a.properties.level, ids: [l.id] })
   }
   byIp.forEach((fs, ip) => { if (fs.length > 1) add('err', `IP ${ip} dipakai ${fs.length} perangkat: ${fs.map((f) => f.properties.name).join(', ')}`, fs[0], fs.map((f) => f.properties.id), `dup-${ip}`) })
+  out.push(...rackIssues(d.devices.features.map((f) => f.properties)))
   return out.sort((a, b) => (a.sev === b.sev ? 0 : a.sev === 'err' ? -1 : 1))
 }
