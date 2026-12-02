@@ -74,7 +74,12 @@ const CHECKS: Record<Kind, Check> = {
 function relation(doc: Doc, kind: Kind, v: Record<string, V>, old?: V): string | null {
   const has = (k: Kind, key: V) => doc.getMap(k).has(String(key))
   if (kind === 'links') return first(need(has('devices', v.a) && has('devices', v.b), 'ujung kabel tidak ada'), need(String(v.a) !== String(v.b), 'kabel ke perangkat itu sendiri'))
-  if (kind === 'buildings') return null
+  if (kind === 'buildings') {
+    // unik + semuanya di [0, n) = tepat 0..n-1 (pigeonhole). Gedung lama yang belum kontigu (data/restore lama) tetap boleh diedit:
+    // menolaknya justru merusak, karena operasi lantai menggeser ruangan di transaksi yang sama dan revert hanya per entitas
+    const ok = (x: V) => isObj(x) && Array.isArray(x.floors) && x.floors.every((f) => isObj(f) && Number.isInteger(f.level) && (f.level as number) >= 0 && (f.level as number) < (x.floors as V[]).length) && new Set(x.floors.map((f) => (f as Record<string, V>).level)).size === x.floors.length
+    return need(ok(v) || (isObj(old) && !ok(old)), 'level lantai harus 0..n-1')
+  }
   const p = props(v)
   const b = doc.getMap('buildings').get(String(p.building))
   const op = isObj(old) ? props(old) : null
@@ -161,6 +166,23 @@ export function attachValidator(doc: Doc, whoOf: (origin: unknown) => Who | null
       for (const f of fx) {
         const m = doc.getMap(f.kind)
         if (f.old === undefined) m.delete(f.key); else m.set(f.key, f.old)
+      }
+      // Revert per entitas: entitas baru yang ditolak bisa sudah dirujuk entitas sah di transaksi yang sama (ruangan → gedung baru,
+      // kabel → perangkat baru). Kunci itu tidak ada sebelum transaksi, jadi perujuknya pasti juga baru: buang berantai sampai tetap (invarian 2)
+      let gone = fx.filter((f) => f.old === undefined).map((f) => [f.kind, f.key] as const)
+      while (gone.length) {
+        const hit = (k: Kind) => new Set(gone.filter(([gk]) => gk === k).map(([, key]) => key))
+        const bs = hit('buildings'), rs = hit('rooms'), ds = hit('devices')
+        const next: (readonly [Kind, string])[] = []
+        const sweep = (k: Kind, refs: (v: Record<string, V>) => V[], set: Set<string>) => {
+          if (!set.size) return
+          const m = doc.getMap(k)
+          m.forEach((v, key) => { if (isObj(v) && refs(v).some((r) => set.has(String(r)))) { m.delete(key); next.push([k, key]); fx.push({ kind: k, key, old: undefined, why: 'merujuk entitas yang ditolak', who: fx[0].who }) } })
+        }
+        for (const k of ['rooms', 'devices', 'doors'] as const) sweep(k, (v) => [props(v).building], bs)
+        sweep('doors', (v) => [props(v).room], rs)
+        sweep('links', (v) => [v.a, v.b], ds)
+        gone = next
       }
       const t = Date.now()
       const byWho = new Map<string, Fix[]>()

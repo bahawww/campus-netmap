@@ -12,7 +12,7 @@ import type { Building, Devices, Doors, FloorPlan, Link, Rooms } from '../types'
 import EditorLayer from './EditorLayer'
 import ApPlannerLayer from './ApPlannerLayer'
 import Marquee from './Marquee'
-import { categoryOf, isPickable, isVisible, pickableHit, pickableLayer, useEditorLayers } from '../editorLayers'
+import { belowRoomsOf, categoryOf, isPickable, isVisible, pickableHit, pickableLayer, useEditorLayers, voidRingsOf } from '../editorLayers'
 import LinkLayer from './LinkLayer'
 import Collaborators from './Collaborators'
 import Ruler from './Ruler'
@@ -287,7 +287,7 @@ export default function MapView({
     return { linksData: { type: 'FeatureCollection', features: lines } as GeoJSON.FeatureCollection, risersData: { type: 'FeatureCollection', features: risers } as GeoJSON.FeatureCollection }
   }, [links, devices, visibleDevices, live, buildings, editing, lay]) // eslint-disable-line react-hooks/exhaustive-deps
   // Void = bukaan tanpa lantai: dilubangkan dari pelat lantai (cincin dalam, berlawanan arah). Layer Void disembunyikan = tanpa lubang
-  const voidRings = (bid: string, lv: number) => hid('void') ? [] : rooms.features.filter((f) => f.properties.kind === 'void' && f.properties.building === bid && f.properties.level === lv).map((f) => [...f.geometry.coordinates[0]].reverse())
+  const voidRings = (bid: string, lv: number) => voidRingsOf(rooms.features, bid, lv, hid('void'))
   // Kesehatan gedung untuk pewarnaan: empty (tanpa perangkat = netral polos), unknown (punya perangkat tapi tanpa data), up, warn (sebagian DOWN), down (semua DOWN)
   const healthOf = (bid: string, lv?: number) => {
     const ds = devices.features.filter((f) => f.properties.building === bid && (lv === undefined || f.properties.level === lv))
@@ -507,9 +507,7 @@ export default function MapView({
     type: 'FeatureCollection',
     features: buildings.flatMap((b) => {
       const lv = levelOf(b.id)
-      if (hid('void') || !rooms.features.some((f) => f.properties.kind === 'void' && f.properties.building === b.id && f.properties.level === lv)) return []
-      return rooms.features
-        .filter((f) => f.properties.building === b.id && f.properties.level === lv - 1 && f.properties.kind !== 'void' && !hid(categoryOf(f)))
+      return belowRoomsOf(rooms.features, b.id, lv, hid)
         .map((f) => ({ ...f, properties: { ...f.properties, color: editing ? resolveStoredColor(f.properties.color) : null } }))
     }),
   }), [buildings, building.id, overview, level, rooms, showOthers, levels, devices, live, editing, lay]) // eslint-disable-line react-hooks/exhaustive-deps
