@@ -121,8 +121,8 @@ const inHere = (f: { properties: { building: string; level: number } }) => {
   const { bid, level } = here()
   return f.properties.building === bid && f.properties.level === level
 }
-const roomsHere = () => (useDataStore.getState().data?.rooms.features ?? []).filter(inHere)
-const devicesHere = () => (useDataStore.getState().data?.devices.features ?? []).filter(inHere)
+export const roomsHere = () => (useDataStore.getState().data?.rooms.features ?? []).filter(inHere)
+export const devicesHere = () => (useDataStore.getState().data?.devices.features ?? []).filter(inHere)
 // Layer tersembunyi/terkunci (src/editorLayers.ts) tidak ikut pilih semua, Tab, dan kotak pilih
 const pickableHere = <T extends { properties: object }>(fs: T[]) => fs.filter((f) => isPickable(categoryOf(f)))
 
