@@ -56,3 +56,43 @@ export const stairOps = ({ get, edit }: Ctx) => ({
     }))
   },
 }) satisfies Pick<DataState, 'addStair' | 'setStairRange'>
+
+// Rapikan tangga satu gedung setelah lantai bergeser (sisip, tukar, gabung, hapus): satu salinan per lantai (pintu salinan lebih
+// dipindah ke salinan yang dipertahankan), tidak ada lantai yang dilompati di antara salinan (salinan baru memakai geometri yang sama
+// kalau muat di bentuk lantainya), dan nama bawaan mengikuti urutan lantai. Tidak ada yang berubah = Data yang sama dikembalikan.
+export function fixStairs(d: Data, bid: string): Data {
+  const b = d.buildings.find((x) => x.id === bid)
+  if (!b) return d
+  const fl = b.floors.map((f) => f.level)
+  const fname = fnameOf(d, bid)
+  const drop = new Map<string, string>() // id salinan ganda → id salinan yang dipertahankan
+  const add: Room[] = []
+  let n = 0 // penambah supaya id salinan baru unik walau dibuat di milidetik yang sama
+  const rename = new Map<string, string>() // id salinan → nama baru
+  stairIndex(d.rooms.features.filter((f) => f.properties.building === bid)).forEach((segs) => {
+    const kept: Room[] = []
+    for (const f of segs) {
+      const k = kept.find((x) => x.properties.level === f.properties.level)
+      if (k) drop.set(f.properties.id, k.properties.id); else kept.push(f)
+    }
+    const base = kept[0]
+    const have = new Set(kept.map((f) => f.properties.level))
+    const ring = open(base.geometry.coordinates[0])
+    const copies = [...kept]
+    fl.filter((l) => l > kept[0].properties.level && l < kept[kept.length - 1].properties.level && !have.has(l)).sort((x, y) => x - y).forEach((l) => {
+      if (!fitsBuilding(ring, floorShape(b, l))) return
+      const c: Room = { ...base, properties: { ...base.properties, id: newId() + n++, level: l } }
+      copies.push(c); add.push(c)
+    })
+    const levels = copies.map((f) => f.properties.level).sort((x, y) => x - y)
+    const name = autoName(base.properties.name) ? stairName(fname, levels) : base.properties.name
+    for (const f of copies) if (f.properties.name !== name) rename.set(f.properties.id, name)
+  })
+  if (!drop.size && !add.length && !rename.size) return d
+  const rooms = d.rooms.features.filter((f) => !drop.has(f.properties.id)).map((f) => (rename.has(f.properties.id) ? { ...f, properties: { ...f.properties, name: rename.get(f.properties.id)! } } : f))
+  return {
+    ...d,
+    rooms: { ...d.rooms, features: [...rooms, ...add.map((f) => ({ ...f, properties: { ...f.properties, name: rename.get(f.properties.id) ?? f.properties.name } }))] },
+    doors: drop.size ? { ...d.doors, features: d.doors.features.map((f) => (drop.has(f.properties.room) ? { ...f, properties: { ...f.properties, room: drop.get(f.properties.room)! } } : f)) } : d.doors,
+  }
+}
