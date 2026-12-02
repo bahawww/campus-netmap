@@ -5,6 +5,7 @@ import { coreActions } from './editorCoreActions'
 import { splitActions } from './splitActions'
 import { cableRouteActions } from './cableRoute'
 import { layerActions } from './editorLayerActions'
+import { autoNumberActions } from './autoNumberActions'
 
 export type ActionGroup = 'Pilih' | 'Ubah' | 'Susun' | 'Ruangan' | 'Jaringan' | 'Tampilan'
 
@@ -19,6 +20,6 @@ export interface EditorAction {
   run: () => void
 }
 
-const ALL: EditorAction[][] = [coreActions, splitActions, cableRouteActions, layerActions]
+const ALL: EditorAction[][] = [coreActions, splitActions, cableRouteActions, layerActions, autoNumberActions]
 
 export const editorActions = (): EditorAction[] => ALL.flat()
