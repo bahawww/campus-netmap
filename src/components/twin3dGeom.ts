@@ -105,22 +105,22 @@ export function deviceBox(d: TwinDevice, toLocal: ToLocal, f: number, pxPerM: nu
 }
 
 // ── Pick: sinar di ruang lokal (unproject invers matriks kamera), prioritas perangkat → tangga → pelat → pelat hantu ──
-export type TwinHit = { kind: 'device'; id: string; level: number } | { kind: 'stair' | 'slab' | 'ghost'; level: number }
+export type TwinHit = { kind: 'device'; id: string; level: number } | { kind: 'stair' | 'slab' | 'ghost'; level: number; at: Pt }
 export interface PickPoly { kind: 'slab' | 'step'; level: number; p: Exp; rings: Pt[][] }
 export const pickPolys = (feats: StoreyFeature[], toLocal: ToLocal): PickPoly[] =>
   feats.flatMap((ft) => (ft.properties.kind === 'slab' || ft.properties.kind === 'step' ? [{ kind: ft.properties.kind, level: ft.properties.level, p: ft.properties, rings: rings(ft, toLocal) }] : []))
 
+const _pickHit = new THREE.Vector3()
 export function pickTwin(ray: THREE.Ray, devs: { id: string; level: number; box: THREE.Box3 }[], polys: PickPoly[], tier: (lv: number) => number, f: number): TwinHit | null {
-  const hit = new THREE.Vector3()
   let best: { t: number; id: string; level: number } | null = null
   for (const d of devs) {
-    if (!ray.intersectBox(d.box, hit)) continue
-    const t = hit.distanceTo(ray.origin)
+    if (!ray.intersectBox(d.box, _pickHit)) continue
+    const t = _pickHit.distanceTo(ray.origin)
     if (!best || t < best.t) best = { t, id: d.id, level: d.level }
   }
   if (best) return { kind: 'device', id: best.id, level: best.level }
   // muka atas tiap pelat/anak tangga: potong bidang datar lalu uji titik di dalam poligon (lubang = tidak kena)
-  const cand: { rank: number; t: number; level: number }[] = []
+  const cand: { rank: number; t: number; level: number; at: Pt }[] = []
   for (const q of polys) {
     const tr = tier(q.level)
     if (tr === 3 || (q.kind === 'step' && tr === 2)) continue
@@ -131,12 +131,12 @@ export function pickTwin(ray: THREE.Ray, devs: { id: string; level: number; box:
     const at: Pt = [ray.origin.x + ray.direction.x * t, ray.origin.y + ray.direction.y * t]
     const [outer, ...holes] = q.rings
     if (!outer || !pointInRing(at, outer) || holes.some((h) => pointInRing(at, h))) continue
-    cand.push({ rank: q.kind === 'step' ? 0 : tr === 2 ? 2 : 1, t, level: q.level })
+    cand.push({ rank: q.kind === 'step' ? 0 : tr === 2 ? 2 : 1, t, level: q.level, at })
   }
   // Pelat hantu hanya kena bila tak ada yang lain; selain itu yang terdekat menang (lantai atas menutupi tangga di bawahnya),
   // anak tangga menang bila hampir sejajar dengan pelatnya sendiri (≤ 5 cm)
   const pool = cand.some((x) => x.rank < 2) ? cand.filter((x) => x.rank < 2) : cand
   const near = pool.reduce<(typeof cand)[number] | undefined>((m, x) => (!m || x.t < m.t ? x : m), undefined)
   const c = near && (pool.find((x) => x.rank === 0 && x.t - near.t <= 0.05) ?? near)
-  return c ? { kind: c.rank === 0 ? 'stair' : c.rank === 1 ? 'slab' : 'ghost', level: c.level } : null
+  return c ? { kind: c.rank === 0 ? 'stair' : c.rank === 1 ? 'slab' : 'ghost', level: c.level, at: c.at } : null
 }

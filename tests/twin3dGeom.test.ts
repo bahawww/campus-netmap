@@ -99,13 +99,13 @@ describe('twin3d pick', () => {
     const f = explodeFactor(1)
     const c = toLocal([110.4002, -7.0502]), e = toLocal([110.40005, -7.05035])
     // tengah void lantai 1 → tembus ke pelat lantai 0
-    expect(pickTwin(down(c[0], c[1]), [], polys, () => 0, f)).toEqual({ kind: 'slab', level: 0 })
+    expect(pickTwin(down(c[0], c[1]), [], polys, () => 0, f)).toEqual({ kind: 'slab', level: 0, at: [c[0], c[1]] })
     // di luar void kena lantai 1 (paling dekat kamera)
-    expect(pickTwin(down(e[0], e[1]), [], polys, () => 0, f)).toEqual({ kind: 'slab', level: 1 })
+    expect(pickTwin(down(e[0], e[1]), [], polys, () => 0, f)).toEqual({ kind: 'slab', level: 1, at: [e[0], e[1]] })
     // lantai 1 hantu: pelat pekat lantai 0 didahulukan
-    expect(pickTwin(down(e[0], e[1]), [], polys, (lv) => (lv === 1 ? 2 : 1), f)).toEqual({ kind: 'slab', level: 0 })
+    expect(pickTwin(down(e[0], e[1]), [], polys, (lv) => (lv === 1 ? 2 : 1), f)).toEqual({ kind: 'slab', level: 0, at: [e[0], e[1]] })
     // lantai 0 tersembunyi + lantai 1 hantu → pelat hantu
-    expect(pickTwin(down(e[0], e[1]), [], polys, (lv) => (lv === 1 ? 2 : 3), f)).toEqual({ kind: 'ghost', level: 1 })
+    expect(pickTwin(down(e[0], e[1]), [], polys, (lv) => (lv === 1 ? 2 : 3), f)).toEqual({ kind: 'ghost', level: 1, at: [e[0], e[1]] })
     const dev = { id: 'd', level: 0, box: new THREE.Box3(new THREE.Vector3(e[0] - 1, e[1] - 1, 0), new THREE.Vector3(e[0] + 1, e[1] + 1, 3)) }
     expect(pickTwin(down(e[0], e[1]), [dev], polys, () => 0, f)).toEqual({ kind: 'device', id: 'd', level: 0 })
     expect(pickTwin(down(e[0] + 50, e[1]), [dev], polys, () => 0, f)).toBeNull()
@@ -113,8 +113,8 @@ describe('twin3d pick', () => {
   it('review v4: pelat lantai atas menutupi tangga lantai bawah; anak tangga menang saat sejajar pelatnya', () => {
     const sq: [number, number][] = [[-5, -5], [5, -5], [5, 5], [-5, 5]]
     const P = (kind: 'slab' | 'step', level: number, top: number) => ({ kind, level, p: { z0: 0, off: 0, offTop: top, fh: 0 }, rings: [sq] })
-    expect(pickTwin(down(0, 0), [], [P('step', 0, 1), P('slab', 1, 4)], () => 0, 1)).toEqual({ kind: 'slab', level: 1 })
-    expect(pickTwin(down(0, 0), [], [P('step', 0, 0.33), P('slab', 0, 0.3)], () => 0, 1)).toEqual({ kind: 'stair', level: 0 })
-    expect(pickTwin(down(0, 0), [], [P('slab', 0, 0.3), P('step', 0, 0.28)], () => 0, 1)).toEqual({ kind: 'stair', level: 0 })
+    expect(pickTwin(down(0, 0), [], [P('step', 0, 1), P('slab', 1, 4)], () => 0, 1)).toEqual({ kind: 'slab', level: 1, at: [0, 0] })
+    expect(pickTwin(down(0, 0), [], [P('step', 0, 0.33), P('slab', 0, 0.3)], () => 0, 1)).toEqual({ kind: 'stair', level: 0, at: [0, 0] })
+    expect(pickTwin(down(0, 0), [], [P('slab', 0, 0.3), P('step', 0, 0.28)], () => 0, 1)).toEqual({ kind: 'stair', level: 0, at: [0, 0] })
   })
 })
