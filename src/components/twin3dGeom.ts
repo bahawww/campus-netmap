@@ -5,6 +5,7 @@ import { open, pointInRing, type Pt } from '../geo'
 import type { DeviceType } from '../types'
 import { DEVICE_SIZE } from './deviceModels3d'
 import { SLAB_H, type StoreyFeature } from './storeys3d'
+import { clipRayToPlanes, type PlaneSpec } from './twin3dSection'
 
 // Kerangka lokal RTC gedung: x timur, y utara, z atas (meter skala jangkar) relatif jangkar, supaya float32 tidak bergetar di zoom dekat.
 // Lewat Mercator (bukan mPerDeg) agar persis menempel peta & kabel: model = translate(jangkar)·scale(s, −s, s), s = mercator/meter.
@@ -110,12 +111,23 @@ export interface PickPoly { kind: 'slab' | 'step'; level: number; p: Exp; rings:
 export const pickPolys = (feats: StoreyFeature[], toLocal: ToLocal): PickPoly[] =>
   feats.flatMap((ft) => (ft.properties.kind === 'slab' || ft.properties.kind === 'step' ? [{ kind: ft.properties.kind, level: ft.properties.level, p: ft.properties, rings: rings(ft, toLocal) }] : []))
 
-export function pickTwin(ray: THREE.Ray, devs: { id: string; level: number; box: THREE.Box3 }[], polys: PickPoly[], tier: (lv: number) => number, f: number): TwinHit | null {
-  const hit = new THREE.Vector3()
+export function pickTwin(ray: THREE.Ray, devs: { id: string; level: number; box: THREE.Box3 }[], polys: PickPoly[], tier: (lv: number) => number, f: number, planes: readonly PlaneSpec[] = []): TwinHit | null {
+  const span = planes.length ? clipRayToPlanes(ray.origin.x, ray.origin.y, ray.origin.z, ray.direction.x, ray.direction.y, ray.direction.z, planes) : null
+  if (planes.length && !span) return null
+  const tMin = span ? span[0] : 0, tMax = span ? span[1] : Infinity
+  const hit = new THREE.Vector3(), tmp = new THREE.Vector3()
   let best: { t: number; id: string; level: number } | null = null
   for (const d of devs) {
     if (!ray.intersectBox(d.box, hit)) continue
-    const t = hit.distanceTo(ray.origin)
+    let t = hit.distanceTo(ray.origin)
+    if (planes.length) {
+      if (t > tMax + 1e-6) continue
+      if (t < tMin - 1e-6) {
+        tmp.copy(ray.origin).addScaledVector(ray.direction, tMin)
+        if (!d.box.containsPoint(tmp)) continue
+        t = tMin
+      }
+    }
     if (!best || t < best.t) best = { t, id: d.id, level: d.level }
   }
   if (best) return { kind: 'device', id: best.id, level: best.level }
@@ -127,7 +139,7 @@ export function pickTwin(ray: THREE.Ray, devs: { id: string; level: number; box:
     const z = zAt(q.p, true, f)
     if (Math.abs(ray.direction.z) < 1e-9) continue
     const t = (z - ray.origin.z) / ray.direction.z
-    if (t < 0) continue
+    if (t < 0 || (planes.length && (t < tMin - 1e-6 || t > tMax + 1e-6))) continue
     const at: Pt = [ray.origin.x + ray.direction.x * t, ray.origin.y + ray.direction.y * t]
     const [outer, ...holes] = q.rings
     if (!outer || !pointInRing(at, outer) || holes.some((h) => pointInRing(at, h))) continue

@@ -2,7 +2,7 @@ import '../maplibreWorker' // harus sebelum peta dibuat; sengaja di sini agar ma
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Map, { Layer, Marker, Popup, Source, type MapLayerMouseEvent, type MapLayerTouchEvent, type MapRef } from 'react-map-gl/maplibre'
 import { ChevronRight, Wrench } from '../icons'
-import type { ExpressionSpecification, FilterSpecification, StyleSpecification } from 'maplibre-gl'
+import { MercatorCoordinate, type ExpressionSpecification, type FilterSpecification, type StyleSpecification } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { useMapStore } from '../store'
 import { useEditor, justDragged, markDragEnd, snapMove, cableSnap, gridPt, snapPoint, devicePt, doorTarget, view, usePointer, onFrame, flushFrame } from '../editorStore'
@@ -25,9 +25,10 @@ import { effStatus, useLiveDevices } from '../live'
 import { useAlarms } from '../alarms'
 import { muteStyleLayer } from '../basemap'
 import { useTheme } from '../theme'
-import { EXPLODE_DEFAULT, deviceCube, elevation, linkMeta, riseBetween } from '../links'
+import { EXPLODE_DEFAULT, deviceCube, elevation, explodeFactor, linkMeta, riseBetween } from '../links'
 import { buildStoreys3d } from './storeys3d'
 import { BASE_EXPR, TOP_EXPR, floorTier } from './twin3d'
+import { buildPlanes, computeSectionBounds } from './twin3dSection'
 import { useTwin3d } from './twin3dState'
 import { Twin3dControls } from './twin3dControls'
 import type { FloorState, Twin3dLayer } from './twin3dScene'
@@ -383,6 +384,16 @@ export default function MapView({
   const { reapplyTrace } = twin
   const cablesDataRef = useRef({ showLinks, links, devices, live, pal, hidden: hiddenFloor })
   cablesDataRef.current = { showLinks, links, devices, live, pal, hidden: hiddenFloor }
+  // Bidang potong untuk kabel 3D (dihitung hanya saat aktif, tanpa three.js)
+  const sectionPlanes = useMemo(() => {
+    if (!show3d || !twin.section.active || !twinBld.anchor || !twinBld.storeys.length) return []
+    const o = MercatorCoordinate.fromLngLat(twinBld.anchor, 0), s = o.meterInMercatorCoordinateUnits()
+    const toLocal = (p: Pt): Pt => { const m = MercatorCoordinate.fromLngLat(p, 0); return [(m.x - o.x) / s, (o.y - m.y) / s] }
+    const b = computeSectionBounds(twinBld.storeys, toLocal, explodeFactor(twin.explode))
+    return b ? buildPlanes(twin.section, b) : []
+  }, [show3d, twin.section, twin.explode, twinBld])
+  const sectionRef = useRef({ section: twin.section, planes: sectionPlanes, anchor: twinBld.anchor })
+  useEffect(() => { sectionRef.current = { section: twin.section, planes: sectionPlanes, anchor: twinBld.anchor } })
   // Kabel 3D memakai three.js; dimuat lazy hanya saat mode 3D aktif
   useEffect(() => {
     const m = mapRef.current?.getMap()
@@ -400,6 +411,7 @@ export default function MapView({
         const d = cablesDataRef.current
         layer.update(d.showLinks ? mod.buildCables3d(d.links, d.devices, d.live, d.pal, { k: explodeRef.current, hidden: d.hidden }) : [])
         layer.setExplode(explodeRef.current)
+        layer.setSection(sectionRef.current.planes, sectionRef.current.anchor)
         reapplyTrace()
       }
       if (m.isStyleLoaded()) add()
@@ -439,6 +451,7 @@ export default function MapView({
         layer.setDevices(c.devs)
         layer.setFloors(c.level, c.floors)
         layer.setExplode(explodeRef.current)
+        layer.setSection(sectionRef.current.section)
       }
       if (m.isStyleLoaded()) add()
       else { onIdle = add; m.once('idle', add) }
@@ -460,6 +473,10 @@ export default function MapView({
   }, [twinBld])
   useEffect(() => { twin3dRef.current?.layer.setDevices(twinDevices) }, [twinDevices])
   useEffect(() => { twin3dRef.current?.layer.setFloors(level, twinFloors) }, [level, twinFloors])
+  useEffect(() => {
+    twin3dRef.current?.layer.setSection(twin.section)
+    cables3dRef.current?.layer.setSection(sectionPlanes, twinBld.anchor)
+  }, [twin.section, sectionPlanes, twinBld.anchor])
   const stairMeta = useMemo(() => stairInfo(rooms.features), [rooms])
   // Label nama ruangan 3D (gedung terpilih): menempel di pelat lantainya dan ikut tabrakan dengan label perangkat (labels3d.ts)
   const room3dItems = useMemo(() => (show3d && !overview ? rooms.features.flatMap((f) => {
@@ -913,7 +930,7 @@ export default function MapView({
       </svg>
     </button>
     {!editing && <button className={cx(mapBtn, 'absolute right-3 top-26 z-2 size-10 text-caption font-title')} title={is3d ? 'Tampilan 2D' : 'Tampilan gedung 3D'} aria-label="Tampilan gedung 3D" aria-pressed={is3d} onClick={() => { set3d((v) => !v); setCablePopup(null); setHover3d(false); twin.setTraceSel(null) }}>{is3d ? '2D' : '3D'}</button>}
-    {show3d && <Twin3dControls className="top-26 right-16" mode={twin.mode} onMode={twin.setMode} explode={twin.explode} onExplode={(k) => twin.setExplode(k, false)} bookmarks={twin.bookmarks} onSave={twin.saveBookmark} onGo={twin.gotoBookmark} onRemove={twin.removeBookmark} orbiting={twin.orbiting} onOrbit={twin.toggleOrbit} />}
+    {show3d && <Twin3dControls className="top-26 right-16" mode={twin.mode} onMode={twin.setMode} explode={twin.explode} onExplode={(k) => twin.setExplode(k, false)} bookmarks={twin.bookmarks} onSave={twin.saveBookmark} onGo={twin.gotoBookmark} onRemove={twin.removeBookmark} orbiting={twin.orbiting} onOrbit={twin.toggleOrbit} section={twin.section} onSection={twin.setSection} onResetSection={twin.resetSection} />}
     </>}
     {focusOn && <Ruler mapRef={mapRef} outline={building.outline as Pt[]} />}
     <Map
