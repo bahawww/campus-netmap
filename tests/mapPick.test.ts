@@ -7,7 +7,7 @@ import type { Tool } from '../src/editorStore'
 import type { Building, Devices, Doors, Link, Rooms } from '../src/types'
 import type { Pt } from '../src/geo'
 import type { TwinHit } from '../src/components/twin3dGeom'
-import { resolvePick, type PickFeature, type PickInput } from '../src/components/mapPick'
+import { resolvePick, type PickInput } from '../src/components/mapPick'
 
 vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1', origin: 'http://127.0.0.1:1', pathname: '/digital-twin', search: '', hash: '' })
 
@@ -321,50 +321,92 @@ describe('MapView pick karakterisasi (harness tanpa WebGL)', () => {
     vi.clearAllMocks()
   })
 
-  it('PERILAKU LAMA: perbedaan 1 - edit 3D alat select memilih kabel di belakang lantai tanpa cek floorLevel', async () => {
+  it('PERILAKU BARU: perbedaan 1 - edit 3D alat select mengirim floorLevel ke pick kabel sehingga kabel di bawah lantai kalah dari lantai', async () => {
     await mountMap(true)
     act(() => {
       useMapStore.setState({ buildingId: 'b1', level: 2 })
-      useEditor.setState({ editing: true, tool: 'select', selectedIds: [] })
+      useEditor.setState({ editing: true, tool: 'select', selectedIds: ['sw-0'] })
     })
     mapMock.twinPick.mockReturnValue({ kind: 'slab', level: 2, at: [0, 0] })
     mapMock.cablePick.mockReturnValue('c-low')
 
+    // Kabel c-low (lv 0 <-> lv 1) tertutup pelat lantai 2 → ditolak, klik lantai mengosongkan pilihan
+    act(() => mapMock.captured.onClick!(makeEvt([])))
+    expect(useEditor.getState().selectedIds).toEqual([])
+
+    // Kabel c-high (lv 0 <-> lv 2) setinggi lantai 2 → tetap terpilih
+    mapMock.cablePick.mockReturnValue('c-high')
+    act(() => mapMock.captured.onClick!(makeEvt([])))
+    expect(useEditor.getState().selectedIds).toEqual(['c-high'])
+  })
+
+  it('edit 3D mode select menerapkan cableHiddenByFloor seperti tests/cables3d.test.ts', async () => {
+    await mountMap(true)
+    const orphanLinks: Link[] = [...LINKS, { id: 'c-orphan', a: 'sw-missing', b: 'sw-0', kind: 'utp' }]
+    act(() => {
+      useDataStore.setState((s) => ({ ...s, data: s.data ? { ...s.data, links: orphanLinks } : s.data }))
+      useMapStore.setState({ buildingId: 'b1', level: 2 })
+      useEditor.setState({ editing: true, tool: 'select', selectedIds: ['sw-0'] })
+    })
+
+    // Kedua ujung di bawah lantai yang kena sinar ([0, 1] vs 2) → tertutup
+    mapMock.twinPick.mockReturnValue({ kind: 'slab', level: 2, at: [0, 0] })
+    mapMock.cablePick.mockReturnValue('c-low')
+    act(() => mapMock.captured.onClick!(makeEvt([])))
+    expect(useEditor.getState().selectedIds).toEqual([])
+
+    // Salah satu ujung setinggi lantai ([0, 2] vs 2, atau [0, 1] vs 1) → terlihat
+    mapMock.cablePick.mockReturnValue('c-high')
+    act(() => mapMock.captured.onClick!(makeEvt([])))
+    expect(useEditor.getState().selectedIds).toEqual(['c-high'])
+
+    mapMock.twinPick.mockReturnValue({ kind: 'slab', level: 1, at: [0, 0] })
+    mapMock.cablePick.mockReturnValue('c-low')
     act(() => mapMock.captured.onClick!(makeEvt([])))
     expect(useEditor.getState().selectedIds).toEqual(['c-low'])
 
-    // Pembanding mode lihat 3D: kabel di bawah level 2 tertutup lantai, sehingga masuk ke lantai 2
-    act(() => {
-      useEditor.setState({ editing: false })
-      useMapStore.setState({ buildingId: 'b1', level: 0 })
-    })
+    // Level ujung tak dikenal ([undefined, 0] vs 2) → tidak dianggap tertutup
+    mapMock.twinPick.mockReturnValue({ kind: 'slab', level: 2, at: [0, 0] })
+    mapMock.cablePick.mockReturnValue('c-orphan')
     act(() => mapMock.captured.onClick!(makeEvt([])))
-    expect(useMapStore.getState().level).toBe(2)
+    expect(useEditor.getState().selectedIds).toEqual(['c-orphan'])
   })
 
-  it('PERILAKU LAMA: perbedaan 2 - hover 3D memanggil twin.pick dua kali saat bukan perangkat dan showLinks aktif', async () => {
+  it('PERILAKU BARU: perbedaan 2 - hover 3D memanggil twin.pick penuh tepat satu kali per gerakan mouse', async () => {
     await mountMap(true)
-    mapMock.twinPick
-      .mockReturnValueOnce(null)
-      .mockReturnValueOnce({ kind: 'slab', level: 2, at: [0, 0] })
+    mapMock.twinPick.mockReturnValue({ kind: 'slab', level: 2, at: [0, 0] })
     mapMock.cablePick.mockReturnValue('c-high')
 
     act(() => mapMock.captured.onMouseMove!(makeEvt([])))
-    expect(mapMock.twinPick).toHaveBeenCalledTimes(2)
-    expect(mapMock.twinPick).toHaveBeenNthCalledWith(1, { x: 100, y: 100 }, true)
-    expect(mapMock.twinPick).toHaveBeenNthCalledWith(2, { x: 100, y: 100 })
+    expect(mapMock.twinPick).toHaveBeenCalledTimes(1)
+    expect(mapMock.twinPick).toHaveBeenCalledWith({ x: 100, y: 100 })
     expect(mapMock.captured.cursor).toBe('pointer')
 
-    // Saat perangkat 3D kena pick pertama, pick kedua dan pickCable tidak dipanggil
+    // Kabel di bawah lantai tetap mengandalkan satu twin.pick penuh dan ditolak
+    mapMock.twinPick.mockClear()
+    mapMock.cablePick.mockReturnValue('c-low')
+    act(() => mapMock.captured.onMouseMove!(makeEvt([])))
+    expect(mapMock.twinPick).toHaveBeenCalledTimes(1)
+    expect(mapMock.captured.cursor).toBeUndefined()
+
+    // Saat perangkat 3D kena pick penuh, pick tetap satu kali dan pickCable tidak dipanggil
     mapMock.twinPick.mockReset().mockReturnValue({ kind: 'device', id: 'sw-0', level: 0 })
     mapMock.cablePick.mockClear()
     act(() => mapMock.captured.onMouseMove!(makeEvt([])))
     expect(mapMock.twinPick).toHaveBeenCalledTimes(1)
+    expect(mapMock.twinPick).toHaveBeenCalledWith({ x: 100, y: 100 })
     expect(mapMock.cablePick).not.toHaveBeenCalled()
     expect(mapMock.captured.cursor).toBe('pointer')
+
+    // Di mode edit 3D select, hover perangkat memakai kursor grab dan tetap satu twin.pick
+    act(() => { useEditor.setState({ editing: true, tool: 'select' }) })
+    mapMock.twinPick.mockClear()
+    act(() => mapMock.captured.onMouseMove!(makeEvt([])))
+    expect(mapMock.twinPick).toHaveBeenCalledTimes(1)
+    expect(mapMock.captured.cursor).toBe('grab')
   })
 
-  it('PERILAKU LAMA: perbedaan 3 - hover kabel 3D memakai e.features mentah (perangkat terkunci tetap menghalangi kabel)', async () => {
+  it('PERILAKU BARU: perbedaan 3 - hover kabel 3D memakai hits(e) sehingga perangkat terkunci tidak menghalangi kabel', async () => {
     await mountMap(true)
     act(() => {
       useEditor.setState({ editing: true, tool: 'select' })
@@ -375,30 +417,46 @@ describe('MapView pick karakterisasi (harness tanpa WebGL)', () => {
 
     const lockedDevFeat: FakeFeat = { layer: { id: 'devices-hit' }, properties: { id: 'sw-0', building: 'b1', level: 0 } }
     act(() => mapMock.captured.onMouseMove!(makeEvt([lockedDevFeat])))
-    expect(mapMock.cablePick).not.toHaveBeenCalled()
-    expect(mapMock.captured.cursor).toBeUndefined()
-
-    // Sebaliknya klik memakai hits(e) yang menyaring layer terkunci, sehingga kabel tetap terpilih
-    act(() => mapMock.captured.onClick!(makeEvt([lockedDevFeat])))
     expect(mapMock.cablePick).toHaveBeenCalledTimes(1)
+    expect(mapMock.captured.cursor).toBe('pointer')
+
+    // Klik memakai hits(e) yang sama, sehingga kabel tetap terpilih
+    act(() => mapMock.captured.onClick!(makeEvt([lockedDevFeat])))
+    expect(mapMock.cablePick).toHaveBeenCalledTimes(2)
     expect(useEditor.getState().selectedIds).toEqual(['c-high'])
   })
 
-  it('PERILAKU LAMA: perbedaan 4 - hover 2D mode edit hanya mengenali perangkat dan ruangan, bukan kabel atau pintu', async () => {
+  it('PERILAKU BARU: perbedaan 4 (K1) - hover 2D mode edit mengenali kabel & pintu dengan kursor pointer, perangkat & ruangan tetap grab', async () => {
     await mountMap(false)
     act(() => { useEditor.setState({ editing: true, tool: 'select' }) })
 
     act(() => mapMock.captured.onMouseMove!(makeEvt([{ layer: { id: 'links-hit' }, properties: { id: 'c-high' } }])))
-    expect(mapMock.captured.cursor).toBeUndefined()
+    expect(mapMock.captured.cursor).toBe('pointer')
 
     act(() => mapMock.captured.onMouseMove!(makeEvt([{ layer: { id: 'doors-hit' }, properties: { id: 'door-1', building: 'b1', level: 0 } }])))
-    expect(mapMock.captured.cursor).toBeUndefined()
+    expect(mapMock.captured.cursor).toBe('pointer')
 
     act(() => mapMock.captured.onMouseMove!(makeEvt([{ layer: { id: 'rooms-fill' }, properties: { id: 'r1', building: 'b1', level: 0 } }])))
     expect(mapMock.captured.cursor).toBe('grab')
 
     act(() => mapMock.captured.onMouseMove!(makeEvt([{ layer: { id: 'devices-hit' }, properties: { id: 'sw-0', building: 'b1', level: 0 } }])))
     expect(mapMock.captured.cursor).toBe('grab')
+
+    // Prioritas hover 2D mengikuti klik: device > door > cable > room
+    act(() => mapMock.captured.onMouseMove!(makeEvt([
+      { layer: { id: 'rooms-fill' }, properties: { id: 'r1', building: 'b1', level: 0 } },
+      { layer: { id: 'links-hit' }, properties: { id: 'c-high' } },
+    ])))
+    expect(mapMock.captured.cursor).toBe('pointer')
+
+    act(() => mapMock.captured.onMouseMove!(makeEvt([
+      { layer: { id: 'links-hit' }, properties: { id: 'c-high' } },
+      { layer: { id: 'devices-hit' }, properties: { id: 'sw-0', building: 'b1', level: 0 } },
+    ])))
+    expect(mapMock.captured.cursor).toBe('grab')
+
+    act(() => mapMock.captured.onMouseMove!(makeEvt([])))
+    expect(mapMock.captured.cursor).toBeUndefined()
   })
 
   it('PERILAKU LAMA: perbedaan 5 - seret 3D hanya mengenal perangkat, sedangkan seret 2D mengenal perangkat, kabel, dan ruangan', async () => {
@@ -429,18 +487,37 @@ describe('MapView pick karakterisasi (harness tanpa WebGL)', () => {
     expect(mapMock.dragPanDisable).toHaveBeenCalledTimes(2)
   })
 
-  it('PERILAKU LAMA: simulasi 3D memanggil pick(point, true) sehingga level lantai kosong dan kabel tertutup lantai tetap toggle', async () => {
+  it('PERILAKU BARU: simulasi 3D memanggil pick(point) penuh sehingga kabel tertutup lantai tidak toggle', async () => {
     await mountMap(true)
     act(() => {
       useMapStore.setState({ buildingId: 'b1', level: 2 })
       useAnalysis.setState({ sim: true })
     })
-    mapMock.twinPick.mockReturnValue(null)
+    mapMock.twinPick.mockReturnValue({ kind: 'slab', level: 2, at: [0, 0] })
     mapMock.cablePick.mockReturnValue('c-low')
 
     act(() => mapMock.captured.onClick!(makeEvt([])))
-    expect(mapMock.twinPick).toHaveBeenCalledWith({ x: 100, y: 100 }, true)
-    expect(useAnalysis.getState().simLinks).toEqual(['c-low'])
+    expect(mapMock.twinPick).toHaveBeenCalledWith({ x: 100, y: 100 })
+    expect(useAnalysis.getState().simLinks).toEqual([])
+
+    mapMock.cablePick.mockReturnValue('c-high')
+    act(() => mapMock.captured.onClick!(makeEvt([])))
+    expect(useAnalysis.getState().simLinks).toEqual(['c-high'])
+  })
+
+  it('edit 3D saat outline gedung kosong (toLngLat3d null) tidak memilih kabel 3D', async () => {
+    const emptyOutlineBlds: Building[] = [{ ...BUILDINGS[0], outline: [] }, BUILDINGS[1]]
+    await mountMap(true, emptyOutlineBlds)
+    act(() => {
+      useMapStore.setState({ buildingId: 'b1', level: 0 })
+      useEditor.setState({ editing: true, tool: 'select', selectedIds: ['sw-0'] })
+    })
+    mapMock.twinPick.mockReturnValue(null)
+    mapMock.cablePick.mockReturnValue('c-high')
+
+    act(() => mapMock.captured.onClick!(makeEvt([])))
+    expect(mapMock.cablePick).not.toHaveBeenCalled()
+    expect(useEditor.getState().selectedIds).toEqual([])
   })
 
   it('jalur langka: simulasi 2D hanya toggle perangkat atau kabel, mengabaikan pin/riser/ruangan', async () => {
@@ -639,8 +716,8 @@ function mkInput(over: Partial<PickInput> = {}): PickInput {
 }
 
 describe('resolvePick (fungsi murni tanpa WebGL)', () => {
-  it('PERILAKU LAMA: resolvePick perbedaan 1 - edit 3D select memanggil cable() tanpa floorLevel', () => {
-    const cable = vi.fn(() => 'c-low')
+  it('PERILAKU BARU: resolvePick perbedaan 1 - edit 3D select mengirim floorLevel hasil twin ke cable()', () => {
+    const cable = vi.fn((lv?: number) => (lv === 2 ? null : 'c-low'))
     const hit = resolvePick(mkInput({
       show3d: true,
       editing: true,
@@ -648,95 +725,85 @@ describe('resolvePick (fungsi murni tanpa WebGL)', () => {
       twin: { kind: 'slab', level: 2, at: [1, 2] },
       cable,
     }))
-    expect(cable).toHaveBeenCalledWith()
-    expect(cable.mock.calls[0]?.[0]).toBeUndefined()
-    expect(hit).toEqual({ kind: 'cable', id: 'c-low', level: null, building: null })
+    expect(cable).toHaveBeenCalledWith(2)
+    expect(hit).toEqual({ kind: 'floor', id: null, level: 2, building: 'b1', floorKind: 'slab', at: [1, 2] })
 
-    // Mode lihat mengirim level lantai twin ke thunk cable
     cable.mockClear()
-    const viewHit = resolvePick(mkInput({
+    const visibleHit = resolvePick(mkInput({
       show3d: true,
-      editing: false,
+      editing: true,
+      tool: 'select',
       twin: { kind: 'slab', level: 2, at: [1, 2] },
-      cable: (lv) => (lv === 2 ? null : 'c-low'),
+      cable: () => 'c-high',
     }))
-    expect(viewHit).toEqual({ kind: 'floor', id: null, level: 2, building: 'b1', floorKind: 'slab', at: [1, 2] })
+    expect(visibleHit).toEqual({ kind: 'cable', id: 'c-high', level: null, building: null })
   })
 
-  it('PERILAKU LAMA: resolvePick perbedaan 2 - hover 3D memanggil twinFloor (pick kedua) hanya saat bukan perangkat dan showLinks aktif', () => {
-    const twinFloor = vi.fn<() => TwinHit | null>(() => ({ kind: 'slab', level: 2, at: [0, 0] }))
+  it('PERILAKU BARU: resolvePick perbedaan 2 - hover 3D memakai satu twin penuh (device atau floorLevel untuk kabel)', () => {
     const cable = vi.fn((lv?: number) => (lv === 2 ? 'c-high' : null))
 
     const res = resolvePick(mkInput({
       purpose: 'hover',
       show3d: true,
       showLinks: true,
-      twin: null,
-      twinFloor,
+      twin: { kind: 'slab', level: 2, at: [0, 0] },
       cable,
     }))
-    expect(twinFloor).toHaveBeenCalledTimes(1)
     expect(cable).toHaveBeenCalledWith(2)
     expect(res).toEqual({ kind: 'cable', id: 'c-high', level: null, building: null })
 
-    // Bila pick pertama sudah perangkat, twinFloor & cable tidak dipanggil
-    twinFloor.mockClear()
+    // Bila pick penuh sudah perangkat, cable tidak dipanggil
     cable.mockClear()
     const devRes = resolvePick(mkInput({
       purpose: 'hover',
       show3d: true,
       showLinks: true,
       twin: { kind: 'device', id: 'sw-0', level: 0 },
-      twinFloor,
       cable,
     }))
-    expect(twinFloor).not.toHaveBeenCalled()
     expect(cable).not.toHaveBeenCalled()
     expect(devRes).toEqual({ kind: 'device', id: 'sw-0', level: 0, building: 'b1' })
   })
 
-  it('PERILAKU LAMA: resolvePick perbedaan 3 - hover 3D memakai rawFeats (bukan feats tersaring) untuk cek perangkat', () => {
+  it('PERILAKU BARU: resolvePick perbedaan 3 - hover 3D memakai feats tersaring seperti klik', () => {
     const cable = vi.fn(() => 'c-high')
-    const rawDev: PickFeature = { layer: { id: 'devices-hit' }, properties: { id: 'sw-0', building: 'b1', level: 0 } }
     const hoverRes = resolvePick(mkInput({
       purpose: 'hover',
       show3d: true,
       editing: true,
       tool: 'select',
       feats: [],
-      rawFeats: [rawDev],
       cable,
     }))
-    expect(cable).not.toHaveBeenCalled()
-    expect(hoverRes).toEqual({ kind: 'none', id: null, level: null, building: null })
+    expect(cable).toHaveBeenCalledTimes(1)
+    expect(hoverRes).toEqual({ kind: 'cable', id: 'c-high', level: null, building: null })
 
-    // Klik memakai feats tersaring sehingga kabel tetap terpilih
+    // Klik memakai feats tersaring yang sama sehingga keduanya cocok
     const clickRes = resolvePick(mkInput({
       purpose: 'click',
       show3d: true,
       editing: true,
       tool: 'select',
       feats: [],
-      rawFeats: [rawDev],
       cable,
     }))
     expect(clickRes).toEqual({ kind: 'cable', id: 'c-high', level: null, building: null })
   })
 
-  it('PERILAKU LAMA: resolvePick perbedaan 4 - hover 2D edit hanya mengenal perangkat & ruangan, bukan kabel/pintu', () => {
+  it('PERILAKU BARU: resolvePick perbedaan 4 - hover 2D edit mengenali kabel, pintu, perangkat, dan ruangan sesuai prioritas klik', () => {
     expect(resolvePick(mkInput({
       purpose: 'hover',
       editing: true,
       tool: 'select',
       feats: [{ layer: { id: 'links-hit' }, properties: { id: 'c-high' } }],
-    }))).toEqual({ kind: 'none', id: null, level: null, building: null })
+    }))).toEqual({ kind: 'cable', id: 'c-high', level: null, building: null })
 
     expect(resolvePick(mkInput({
       purpose: 'hover',
       editing: true,
       tool: 'select',
       feats: [{ layer: { id: 'doors-hit' }, properties: { id: 'door-1', building: 'b1', level: 0 } }],
-    }))).toEqual({ kind: 'none', id: null, level: null, building: null })
+    }))).toEqual({ kind: 'door', id: 'door-1', level: 0, building: 'b1' })
 
     expect(resolvePick(mkInput({
       purpose: 'hover',
@@ -744,6 +811,17 @@ describe('resolvePick (fungsi murni tanpa WebGL)', () => {
       tool: 'select',
       feats: [{ layer: { id: 'rooms-fill' }, properties: { id: 'r1', building: 'b1', level: 0 } }],
     }))).toEqual({ kind: 'room', id: 'r1', level: 0, building: 'b1' })
+
+    expect(resolvePick(mkInput({
+      purpose: 'hover',
+      editing: true,
+      tool: 'select',
+      feats: [
+        { layer: { id: 'rooms-fill' }, properties: { id: 'r1', building: 'b1', level: 0 } },
+        { layer: { id: 'links-hit' }, properties: { id: 'c-high' } },
+        { layer: { id: 'doors-hit' }, properties: { id: 'door-1', building: 'b1', level: 0 } },
+      ],
+    }))).toEqual({ kind: 'door', id: 'door-1', level: 0, building: 'b1' })
   })
 
   it('PERILAKU LAMA: resolvePick perbedaan 5 - grab 3D hanya mengenal perangkat, grab 2D juga kabel & ruangan terpilih', () => {
@@ -784,17 +862,32 @@ describe('resolvePick (fungsi murni tanpa WebGL)', () => {
     }))).toEqual({ kind: 'room', id: 'r1', level: 0, building: 'b1' })
   })
 
-  it('PERILAKU LAMA: resolvePick simulasi 3D menerima twin=null dari pick(devicesOnly) sehingga cable dipanggil tanpa floorLevel', () => {
-    const cable = vi.fn(() => 'c-low')
+  it('PERILAKU BARU: resolvePick simulasi 3D menerima twin penuh sehingga cable dipanggil dengan floorLevel', () => {
+    const cable = vi.fn((lv?: number) => (lv === 2 ? null : 'c-low'))
     const hit = resolvePick(mkInput({
       purpose: 'click',
       show3d: true,
       sim: true,
-      twin: null,
+      twin: { kind: 'slab', level: 2, at: [0, 0] },
+      feats: [{ layer: { id: 'links-hit' }, properties: { id: 'c-low' } }],
       cable,
     }))
-    expect(cable).toHaveBeenCalledWith(undefined)
-    expect(hit).toEqual({ kind: 'cable', id: 'c-low', level: null, building: null })
+    expect(cable).toHaveBeenCalledWith(2)
+    expect(hit).toEqual({ kind: 'none', id: null, level: null, building: null })
+  })
+
+  it('resolvePick edit 3D select hanya memilih kabel bila toLngLat3d tersedia', () => {
+    const cable = vi.fn(() => 'c-high')
+    const hit = resolvePick(mkInput({
+      purpose: 'click',
+      show3d: true,
+      editing: true,
+      tool: 'select',
+      toLngLat3d: false,
+      cable,
+    }))
+    expect(cable).not.toHaveBeenCalled()
+    expect(hit).toEqual({ kind: 'none', id: null, level: null, building: null })
   })
 
   it('memetakan semua jenis target (pin, riser, door, room, floor, mass, building, none) & thunk cable malas', () => {
