@@ -97,7 +97,7 @@ describe('properti rute kabel (src/cableRoute.ts)', () => {
   // mergeCollinear mereduksi raw ke 2 titik lalu simplifyPath mengembalikan via = [],
   // sehingga jalur [a, b] miring (diagonal) sebesar selisih y (mis. 0.2 m) alih-alih ortogonal.
   // Contoh balasan minimal: lantai 20x20m, a = P(2, 2.1), b = P(5, 2.3) (baris sel sama, selisih y = 0.2 m).
-  it.fails('BUG: routeOnGrid pada titik bebas di baris sel sama tetap menghasilkan segmen tidak ortogonal', () => {
+  it('routeOnGrid pada titik bebas di baris sel sama tetap ortogonal', () => {
     fc.assert(
       fc.property(
         fc.double({ min: 0.05, max: 0.2, noNaN: true }),

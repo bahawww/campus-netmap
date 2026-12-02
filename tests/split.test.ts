@@ -166,3 +166,13 @@ describe('alat pisau', () => {
     expect(useEditor.getState()).toMatchObject({ tool: 'split', selectedIds: ['a'] })
   })
 })
+
+// Regresi: garis potong segaris dengan dinding dalam L → potongan atas dulu berduri nol-luas (titik ganda + sisi balik)
+describe('splitPolygon garis potong menyusuri dinding', () => {
+  it('potongan bersih tanpa titik ganda/segaris', () => {
+    const L: [number, number][] = [[110.4, -7.02], [110.40005430577096, -7.02], [110.40005430577096, -7.019972867943639], [110.40001357644275, -7.019972867943639], [110.40001357644275, -7.019945737696022], [110.4, -7.019945737696022]]
+    const y = -7.019972867943639
+    const ps = splitPolygon(L, [110.3999, y], [110.4002, y])!
+    expect(ps.map((r) => r.length).sort()).toEqual([4, 4])
+  })
+})

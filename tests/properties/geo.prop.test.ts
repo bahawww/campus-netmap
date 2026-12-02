@@ -140,7 +140,7 @@ describe('properti geo & denah', () => {
   // Contoh balasan minimal: poligon huruf-U konkaf identik (U, U) dengan pusat bbox jatuh di cekungan luar:
   // U = [[0,0],[10,0],[10,10],[7,10],[7,3],[3,3],[3,10],[0,10]] (dalam skala derajat/meter kampus).
   // Semua sudut di tepi (distToRing = 0), tak ada sisi saling silang ketat, dan center = [5, 5] di luar poligon -> polysOverlap(U, U) === false!
-  it.fails('BUG: polysOverlap(U, U) harus true untuk poligon huruf-U konkaf identik', () => {
+  it('polysOverlap(U, U) harus true untuk poligon huruf-U konkaf identik', () => {
     fc.assert(
       fc.property(
         arbOrigin,
