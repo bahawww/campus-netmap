@@ -55,6 +55,13 @@ export default function MapPanel({ className }: { className?: string }) {
     const b = bbox(pts)
     return [[b.minX, b.minY], [b.maxX, b.maxY]] as [[number, number], [number, number]]
   }, [data])
+  // Kampus memanjang utara-selatan di kotak yang lebar: putar 90° agar gedung tidak mengecil; penanda utara ikut diputar
+  const bearing = useMemo(() => {
+    if (!bounds) return 0
+    const [[x0, y0], [x1, y1]] = bounds
+    const dx = (x1 - x0) * Math.cos(((y0 + y1) / 2) * Math.PI / 180)
+    return y1 - y0 > 1.4 * dx ? 90 : 0
+  }, [bounds])
   const hotId = hot?.id ?? listHot
   const fc = useMemo(() => ({
     type: 'FeatureCollection' as const,
@@ -71,10 +78,10 @@ export default function MapPanel({ className }: { className?: string }) {
   useEffect(() => {
     const el = boxRef.current
     if (!el || !bounds || typeof ResizeObserver === 'undefined') return
-    const ro = new ResizeObserver(() => { mapRef.current?.fitBounds(bounds, { padding: PAD, duration: 0 }) })
+    const ro = new ResizeObserver(() => { mapRef.current?.fitBounds(bounds, { padding: PAD, bearing, duration: 0 }) })
     ro.observe(el)
     return () => ro.disconnect()
-  }, [bounds])
+  }, [bounds, bearing])
 
   // Label gedung yang bertabrakan di layar disembunyikan (greedy: status terburuk dulu); nama tetap ada di tooltip dan daftar
   const placeLabels = () => {
@@ -138,7 +145,7 @@ export default function MapPanel({ className }: { className?: string }) {
               ref={mapRef}
               id="netmap-overview"
               mapStyle={style}
-              initialViewState={{ bounds, fitBoundsOptions: { padding: PAD } }}
+              initialViewState={{ bounds, bearing, fitBoundsOptions: { padding: PAD } }}
               style={{ width: '100%', height: '100%' }}
               dragPan={false}
               dragRotate={false}
@@ -151,7 +158,7 @@ export default function MapPanel({ className }: { className?: string }) {
               attributionControl={false}
               interactiveLayerIds={['bld-fill']}
               cursor={hot ? 'pointer' : ''}
-              onLoad={(e) => { e.target.getCanvas().tabIndex = -1 }}
+              onLoad={(e) => { e.target.getCanvas().tabIndex = -1; if (bounds) e.target.fitBounds(bounds, { padding: PAD, bearing, duration: 0 }) }}
               onIdle={placeLabels} // jalur papan ketik = daftar gedung, bukan kanvas
               onMouseMove={onMove}
               onMouseLeave={() => setHot(null)}
@@ -178,6 +185,11 @@ export default function MapPanel({ className }: { className?: string }) {
                 </Marker>
               ))}
             </Map>
+            {bearing !== 0 && (
+              <span className="glass rounded-chip absolute top-2 right-2 flex items-center gap-1 px-2 py-0.5 text-micro font-title text-(--color-muted)">
+                <span aria-hidden="true" className="inline-block" style={{ transform: `rotate(${-bearing}deg)` }}>↑</span> Utara
+              </span>
+            )}
             {tip && hot && (
               <div
                 aria-hidden="true"
