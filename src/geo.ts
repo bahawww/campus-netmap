@@ -123,7 +123,19 @@ export function polysOverlap(a: Pt[], b: Pt[]) {
   if (a.some((p) => strictIn(p, b)) || b.some((p) => strictIn(p, a))) return true
   for (let i = 0; i < a.length; i++) for (let j = 0; j < b.length; j++) if (cross(a[i], a[(i + 1) % a.length], b[j], b[(j + 1) % b.length])) return true
   const c = center(a)
-  return strictIn(c, b) || strictIn(center(b), a)
+  if (strictIn(c, b) || strictIn(center(b), a)) return true
+  // Poligon cekung berimpit (mis. U di atas U): semua sudut di tepi dan pusat bbox di luar. Uji titik sedikit ke dalam dari tengah tiap sisi
+  return inwardPts(a).some((p) => strictIn(p, b)) || inwardPts(b).some((p) => strictIn(p, a))
+}
+// Titik ~5 cm ke dalam dari tengah tiap sisi (arah dalam dari orientasi ring); dinding bersama tetap tidak dianggap tumpang tindih
+function inwardPts(r: Pt[]): Pt[] {
+  let s = 0
+  for (let i = 0; i < r.length; i++) { const p = r[i], q = r[(i + 1) % r.length]; s += p[0] * q[1] - q[0] * p[1] }
+  const sign = s > 0 ? 1 : -1, d = 5e-7
+  return r.flatMap((p, i) => {
+    const q = r[(i + 1) % r.length], dx = q[0] - p[0], dy = q[1] - p[1], len = Math.hypot(dx, dy)
+    return len ? [[(p[0] + q[0]) / 2 - (sign * dy * d) / len, (p[1] + q[1]) / 2 + (sign * dx * d) / len] as Pt] : []
+  })
 }
 
 // Ortho ala CAD: arah dari `from` ke p dibulatkan ke kelipatan `step` derajat, panjang tetap
