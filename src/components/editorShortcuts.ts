@@ -9,6 +9,7 @@ export function useEditorShortcuts() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return
+      if (e.target instanceof Element && e.target.closest('[role=menu]')) return // menu klik-kanan menangani tombolnya sendiri
       const s = useEditor.getState()
       const mod = e.ctrlKey || e.metaKey
       const k = e.key.toLowerCase()

@@ -126,8 +126,9 @@ export default function MapView({
   const sim = useAnalysis((s) => s.sim) && !editing
   // Panel layer editor (src/editorLayers.ts): hanya berlaku saat mengedit
   const lay = useEditorLayers((s) => s.layers)
-  const showLinks = showLinksMap && (!editing || isVisible('link', lay))
-  const showLabels = showLabelsMap && (!editing || isVisible('label', lay))
+  // Saat mengedit, panel Layer satu-satunya saklar (toggle penampil tidak terlihat di editor)
+  const showLinks = editing ? isVisible('link', lay) : showLinksMap
+  const showLabels = editing ? isVisible('label', lay) : showLabelsMap
   const hid = (c: Parameters<typeof isVisible>[0]) => editing && !isVisible(c, lay)
   const [hover, setHover] = useState<string | null>(null)
   const [hoverCable, setHoverCable] = useState(false)

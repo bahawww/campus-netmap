@@ -217,7 +217,7 @@ describe('autoRouteLinks & undo', () => {
     expect(beforeVia).toEqual([pt(5, 10)])
 
     const res = useDataStore.getState().autoRouteLinks(['l-floor', 'l-cross', 'l-backbone'])
-    expect(res).toEqual({ routed: 1, skipped: 2 })
+    expect(res).toEqual({ routed: 1, crossFloor: 2, failed: 0 })
 
     const after = useDataStore.getState().data!.links.find((l) => l.id === 'l-floor')!
     expect(after.via).toBeDefined()

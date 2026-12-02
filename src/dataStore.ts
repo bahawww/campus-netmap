@@ -7,7 +7,7 @@ import { setFloorHeights } from './links'
 import { deviceId, freeIp, newId, poly } from './dataUtil'
 import { stairOps, type NewStair } from './dataStairs'
 import { splitOps, type SplitCut, type SplitResult } from './dataSplit'
-import { routeCable } from './cableRoute'
+import { cableGrid, routeOnGrid, type CableGrid } from './cableRoute'
 import { authed } from './live'
 import { LOCAL, SEED, logArr, maps, me, undoManager, whenSynced, ydoc } from './collab'
 
@@ -48,7 +48,6 @@ export interface DataState {
   // Gabung: ruangan (satu lantai, bentuk jadi gabungan, null kalau tidak bersambung), lantai (isi pindah ke lantai terendah yang dipilih), gedung (denah digabung, lantai selevel disatukan)
   mergeRooms: (ids: string[]) => string | null
   splitRooms: (cuts: SplitCut[]) => SplitResult[] // potong ruangan dengan garis a→b, banyak ruangan = satu undo
-  splitRoom: (id: string, a: Pt, b: Pt) => { ok: true; ids: string[] } | { ok: false; reason: string }
   mergeFloors: (bid: string, levels: number[]) => number | null
   mergeBuildings: (target: string, others: string[]) => boolean
   updateRoom: (id: string, patch: Partial<RoomProps>) => void
@@ -63,7 +62,7 @@ export interface DataState {
   updateLink: (id: string, patch: Partial<Link>) => void
   straightenLink: (id: string) => void // titik belok yang nyaris lurus (<1,5 m) diluruskan ke sumbu
   routeLinks: (ids: string[], route: 'straight' | 'orth') => void
-  autoRouteLinks: (ids: string[]) => { routed: number; skipped: number }
+  autoRouteLinks: (ids: string[]) => { routed: number; crossFloor: number; failed: number } // crossFloor: antar lantai/gedung; failed: tak terjangkau
   updateBuilding: (id: string, patch: Partial<Building>) => void
   updateFloor: (bid: string, level: number, patch: Partial<Floor>) => void
   addDoor: (bid: string, level: number, roomId: string, pt: Pt, widthM: number) => string | null
@@ -573,43 +572,40 @@ export const useDataStore = create<DataState>()((set, get) => {
 
     // Rutekan kabel otomatis lewat koridor dalam satu transaksi (satu langkah undo); kabel antar lantai/gedung dilewati
     autoRouteLinks: (ids) => {
-      let routed = 0
-      let skipped = 0
+      let routed = 0, crossFloor = 0, failed = 0
       const target = new Set(ids)
       edit((d) => {
         const devMap = new Map(d.devices.features.map((f) => [f.properties.id, f]))
         const bldMap = new Map(d.buildings.map((b) => [b.id, b]))
-        const floorCache = new Map<string, { outline: Pt[]; holes?: Pt[][]; rooms: { ring: Pt[]; kind: 'room' | 'corridor' | 'stair' | 'void' }[] }>()
+        const floorCache = new Map<string, CableGrid | null>()
         const getFloor = (bid: string, level: number) => {
           const key = `${bid}:${level}`
-          const hit = floorCache.get(key)
-          if (hit) return hit
+          if (floorCache.has(key)) return floorCache.get(key)!
           const b = bldMap.get(bid)
           if (!b) return null
           const rooms = d.rooms.features
             .filter((r) => r.properties.building === bid && r.properties.level === level)
             .map((r) => ({ ring: open(r.geometry.coordinates[0]), kind: r.properties.kind }))
-          const fl = { outline: b.outline, holes: b.holes, rooms }
-          floorCache.set(key, fl)
-          return fl
+          const g = cableGrid({ outline: b.outline, holes: b.holes, rooms })
+          floorCache.set(key, g)
+          return g
         }
         const links = d.links.map((l) => {
           if (!target.has(l.id)) return l
           const da = devMap.get(l.a), db = devMap.get(l.b)
           if (!da || !db || da.properties.building !== db.properties.building || da.properties.level !== db.properties.level) {
-            skipped++
+            crossFloor++
             return l
           }
-          const floor = getFloor(da.properties.building, da.properties.level)
-          if (!floor) { skipped++; return l }
-          const via = routeCable(da.geometry.coordinates as Pt, db.geometry.coordinates as Pt, floor)
-          if (!via) { skipped++; return l }
+          const grid = getFloor(da.properties.building, da.properties.level)
+          const via = grid && routeOnGrid(grid, da.geometry.coordinates as Pt, db.geometry.coordinates as Pt)
+          if (!via) { failed++; return l }
           routed++
           return { ...l, via: via.length ? via : undefined, route: 'straight' as const }
         })
         return routed > 0 ? { ...d, links } : d
       })
-      return { routed, skipped }
+      return { routed, crossFloor, failed }
     },
 
     updateBuilding: (id, patch) => edit((d) => ({ ...d, buildings: bld(d, id, (b) => ({ ...b, ...patch })) })),

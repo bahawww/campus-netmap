@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { areaM2, distToRing, mPerDeg, pointInRing, rectRing, type Pt } from '../src/geo'
-import { splitPolygon } from '../src/split'
+import { cutTargets, splitPolygon, splitPreview } from '../src/split'
 
 vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
 const { useDataStore } = await import('../src/dataStore')
@@ -14,6 +14,23 @@ const m = mPerDeg(0)
 const P = (x: number, y: number): Pt => [x / m.x, y / m.y]
 const ring = (...pts: [number, number][]) => pts.map(([x, y]) => P(x, y))
 const sumArea = (rs: Pt[][]) => rs.reduce((s, r) => s + areaM2(r), 0)
+
+describe('cutTargets / splitPreview', () => {
+  const g = (r: Pt[]) => ({ coordinates: [[...r, r[0]]] })
+  const rs = [
+    { geometry: g(ring([0, 0], [4, 0], [4, 2], [0, 2])), properties: { id: 'a', kind: 'room' } },
+    { geometry: g(ring([0, 3], [4, 3], [4, 5], [0, 5])), properties: { id: 'k', kind: 'room', locked: true } },
+  ]
+  const a = P(2, -1), b = P(2, 6)
+  it('pilihan tanpa ruangan (mis. perangkat) = semua yang ditembus, kecuali terkunci', () => {
+    expect(cutTargets(rs, a, b, ['dev1'])).toEqual(['a'])
+  })
+  it('ruangan terkunci terpilih tetap jadi sasaran (dilaporkan), tapi tidak ditinting', () => {
+    expect(cutTargets(rs, a, b, ['k'])).toEqual(['k'])
+    expect(splitPreview(rs, a, b, ['k'])).toEqual([])
+    expect(splitPreview(rs, a, b, [])).toHaveLength(2)
+  })
+})
 
 describe('splitPolygon', () => {
   const rect = ring([0, 0], [4, 0], [4, 2], [0, 2])
@@ -105,7 +122,6 @@ describe('splitRooms', () => {
     expect(res.every((r) => !r.ok)).toBe(true)
     expect(res.map((r) => (r.ok ? '' : r.reason)).slice(0, 3)).toEqual([expect.stringContaining('terkunci'), expect.stringContaining('tangga'), expect.stringContaining('void')])
     expect(D().rooms.features).toHaveLength(4)
-    expect(S().splitRoom('lock', cut.a, cut.b)).toMatchObject({ ok: false })
   })
   it('banyak ruangan = satu undo', () => {
     seed()

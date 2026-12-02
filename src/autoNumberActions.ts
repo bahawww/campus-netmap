@@ -14,12 +14,12 @@ export const useAutoNumberOpen = create<{ want: boolean; request: () => void; cl
 const hasNumberable = (ids: string[]) => {
   const d = useDataStore.getState().data
   if (!d) return false
-  return ids.filter((id) => d.rooms.features.some((f) => f.properties.id === id && f.properties.kind !== 'stair') || d.devices.features.some((f) => f.properties.id === id)).length >= 2
+  return ids.filter((id) => d.rooms.features.some((f) => f.properties.id === id && f.properties.kind !== 'stair' && !f.properties.locked) || d.devices.features.some((f) => f.properties.id === id)).length >= 2
 }
 
 export const autoNumberActions: EditorAction[] = [{
   id: 'auto-number',
-  label: 'Nomori otomatis',
+  label: 'Penomoran otomatis',
   group: 'Ubah',
   keywords: 'penomoran nama kode ruangan perangkat urut massal',
   menu: true,

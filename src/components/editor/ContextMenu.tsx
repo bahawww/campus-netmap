@@ -4,10 +4,11 @@ import type { MapRef } from 'react-map-gl/maplibre'
 import { useDataStore } from '../../dataStore'
 import { editorActions, type ActionGroup, type EditorAction } from '../../editorActions'
 import { useEditor } from '../../editorStore'
+import { pickableHit } from '../../editorLayers'
+import { useMapStore } from '../../store'
 import { open as openRing, type Pt } from '../../geo'
 import { kbd } from '../../ui'
 import { cx } from '../ui/cx'
-import { nextEnabled } from './menuNav'
 
 const ORDER: ActionGroup[] = ['Pilih', 'Ubah', 'Susun', 'Ruangan', 'Jaringan', 'Tampilan']
 const HIT = ['devices-hit', 'devices', 'doors-hit', 'links-hit', 'rooms-fill'] // urutan sama dengan klik biasa di MapView
@@ -41,7 +42,10 @@ export default function ContextMenu({ mapRef }: { mapRef: RefObject<MapRef | nul
       if (!map || st.tool !== 'select' || st.mode === 'building') return
       const r = map.getCanvas().getBoundingClientRect()
       const layers = HIT.filter((l) => map.getLayer(l))
-      const f = layers.length ? map.queryRenderedFeatures([x - r.left, y - r.top], { layers })[0] : undefined
+      const { buildingId, level } = useMapStore.getState()
+      // sama dengan klik kiri: lewati layer terkunci dan objek gedung/lantai lain (yang hanya tampil redup)
+      const here = (p: Record<string, unknown> | null) => !p?.building || (p.building === buildingId && (p.level === undefined || p.level === level))
+      const f = layers.length ? map.queryRenderedFeatures([x - r.left, y - r.top], { layers }).find((h) => pickableHit(h) && here(h.properties)) : undefined
       const id = f?.properties?.id as string | undefined
       if (id && !st.selectedIds.includes(id)) st.select([id])
     }
@@ -54,7 +58,7 @@ export default function ContextMenu({ mapRef }: { mapRef: RefObject<MapRef | nul
     const onCtx = (e: MouseEvent) => {
       if (!isCanvas(e.target)) return
       e.preventDefault() // tanpa menu bawaan browser saat mengedit
-      if (longFired) return
+      if (longFired) { longFired = false; return } // contextmenu susulan dari tahan lama: menu sudah terbuka
       const d = down
       down = null
       if (!d || Date.now() - d.t > 1500 || Math.hypot(e.clientX - d.x, e.clientY - d.y) >= DRAG_PX) return // seret / tombol keyboard
@@ -112,7 +116,6 @@ export default function ContextMenu({ mapRef }: { mapRef: RefObject<MapRef | nul
 function Menu({ at, items, onClose }: { at: { x: number; y: number }; items: EditorAction[]; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
   const [pos, setPos] = useState(at)
-  const enabled = items.map(() => true)
   const [idx, setIdx] = useState(0)
 
   // Jepit ke dalam viewport setelah ukuran diketahui
@@ -130,10 +133,12 @@ function Menu({ at, items, onClose }: { at: { x: number; y: number }; items: Edi
   }, [onClose])
 
   const run = (a: EditorAction) => { onClose(); a.run() }
+  const n = items.length
   const onKey = (e: React.KeyboardEvent) => {
-    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); return onClose() }
+    e.stopPropagation() // tombol di menu tidak boleh sampai ke pintasan editor (panah = geser, Delete = hapus)
+    if (e.key === 'Escape') { e.preventDefault(); return onClose() }
     if (e.key === 'Tab') return e.preventDefault()
-    const to = e.key === 'ArrowDown' ? nextEnabled(enabled, idx, 1) : e.key === 'ArrowUp' ? nextEnabled(enabled, idx, -1) : e.key === 'Home' ? nextEnabled(enabled, -1, 1) : e.key === 'End' ? nextEnabled(enabled, -1, -1) : null
+    const to = e.key === 'ArrowDown' ? (idx + 1) % n : e.key === 'ArrowUp' ? (idx - 1 + n) % n : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : null
     if (to !== null) { e.preventDefault(); setIdx(to) }
     else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); run(items[idx]) }
   }

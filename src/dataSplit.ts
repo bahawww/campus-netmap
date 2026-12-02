@@ -71,8 +71,4 @@ export const splitOps = ({ get, edit }: Ctx) => ({
     return out
   },
 
-  splitRoom: (id: string, a: Pt, b: Pt): { ok: true; ids: string[] } | { ok: false; reason: string } => {
-    const r = get().splitRooms([{ id, a, b }])[0]
-    return r.ok ? { ok: true, ids: r.ids } : { ok: false, reason: r.reason }
-  },
 })
