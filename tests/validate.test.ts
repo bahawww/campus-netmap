@@ -157,13 +157,14 @@ describe('validator: hapus lantai', async () => {
     attachValidator(doc as never, makeWhoOf(new WeakMap([[conn, { name: 'Ed', role: 'editor' }]])), (s) => logs.push(s))
     const b = { ...data.buildings[0], id: 'b-test', floors: [{ level: 0, name: 'Lt 1' }, { level: 1, name: 'Lt 2' }, { level: 2, name: 'Lt 3' }] }
     const room0 = { ...data.rooms[0], properties: { ...data.rooms[0].properties, id: 'r-0', building: 'b-test', level: 0 } }
-    const room1 = { ...data.rooms[0], properties: { ...data.rooms[0].properties, id: 'r-1', building: 'b-test', level: 1 } }
-    const dev1 = { ...data.devices[0], properties: { ...data.devices[0].properties, id: 'd-1', building: 'b-test', level: 1 } }
-    const door1 = { ...data.doors[0], properties: { ...data.doors[0].properties, id: 'dr-1', building: 'b-test', level: 1, room: 'r-0' } }
+    const room1 = { ...data.rooms[0], properties: { ...data.rooms[0].properties, id: 'r-1', building: 'b-test', level: 2 } }
+    const dev1 = { ...data.devices[0], properties: { ...data.devices[0].properties, id: 'd-1', building: 'b-test', level: 2 } }
+    const door1 = { ...data.doors[0], properties: { ...data.doors[0].properties, id: 'dr-1', building: 'b-test', level: 2, room: 'r-0' } }
     doc.transact(() => {
       doc.getMap('buildings').set('b-test', b)
       doc.getMap('rooms').set('r-0', room0)
     }, SERVER)
+    // hanya lantai teratas yang dibuang di tes ini: level tetap 0..n-1 (validator menolak lompatan)
     const dropFloor = (lvl: number) => {
       const cur = doc.getMap<{ floors: { level: number; name: string }[] }>('buildings').get('b-test')!
       doc.getMap('buildings').set('b-test', { ...cur, floors: cur.floors.filter((f) => f.level !== lvl) })
@@ -175,26 +176,26 @@ describe('validator: hapus lantai', async () => {
   it('hapus lantai yang masih punya ruangan: dikembalikan', async () => {
     const { doc, conn, logs, room1, dropFloor, levels } = mkDoc()
     doc.transact(() => doc.getMap('rooms').set('r-1', room1), SERVER)
-    doc.transact(() => dropFloor(1), conn)
+    doc.transact(() => dropFloor(2), conn)
     await tick()
-    expect(levels()).toContain(1)
+    expect(levels()).toContain(2)
     expect(logs.some((s) => s.includes('lantai masih dirujuk'))).toBe(true)
   })
 
   it('hapus lantai yang masih punya perangkat: dikembalikan', async () => {
     const { doc, conn, dev1, dropFloor, levels } = mkDoc()
     doc.transact(() => doc.getMap('devices').set('d-1', dev1), SERVER)
-    doc.transact(() => dropFloor(1), conn)
+    doc.transact(() => dropFloor(2), conn)
     await tick()
-    expect(levels()).toContain(1)
+    expect(levels()).toContain(2)
   })
 
   it('hapus lantai yang masih punya pintu: dikembalikan', async () => {
     const { doc, conn, door1, dropFloor, levels } = mkDoc()
     doc.transact(() => doc.getMap('doors').set('dr-1', door1), SERVER)
-    doc.transact(() => dropFloor(1), conn)
+    doc.transact(() => dropFloor(2), conn)
     await tick()
-    expect(levels()).toContain(1)
+    expect(levels()).toContain(2)
   })
 
   it('hapus lantai berantai bersama ruangan/perangkat/pintu dalam satu transaksi: tetap', async () => {
@@ -208,10 +209,10 @@ describe('validator: hapus lantai', async () => {
       doc.getMap('doors').delete('dr-1')
       doc.getMap('rooms').delete('r-1')
       doc.getMap('devices').delete('d-1')
-      dropFloor(1)
+      dropFloor(2)
     }, conn)
     await tick()
-    expect(levels()).not.toContain(1)
+    expect(levels()).not.toContain(2)
   })
 
   it('hapus lantai kosong: tetap', async () => {
