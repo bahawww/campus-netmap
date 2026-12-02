@@ -107,12 +107,12 @@ export function LiveTab({ data }: { data: Data }) {
           </span>
         </div>
         {!ok && (
-          <p className="mt-2 rounded-ctl border border-(--color-error)/40 bg-(--color-surface-error) px-2.5 py-1.5 text-caption text-(--color-error)">
+          <p className="mt-2 rounded-card border border-(--color-error)/40 bg-(--color-surface-error) px-2.5 py-1.5 text-caption text-(--color-error)">
             Server pemantau tidak merespons.
           </p>
         )}
         {enabled && stale && (
-          <p className="mt-2 rounded-ctl border border-(--color-warning)/40 bg-(--color-surface-warning) px-2.5 py-1.5 text-caption text-(--color-warning)">
+          <p className="mt-2 rounded-card border border-(--color-warning)/40 bg-(--color-surface-warning) px-2.5 py-1.5 text-caption text-(--color-warning)">
             {source === 'librenms' ? 'LibreNMS tidak bisa diakses' : 'Probe kampus tidak melapor'}{seen ? ` sejak ${fmtAgo(seen)} lalu` : ''}. Status live tidak diketahui; yang tampil adalah status terakhir yang diterima.
           </p>
         )}

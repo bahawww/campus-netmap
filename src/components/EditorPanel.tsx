@@ -111,7 +111,7 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
               aria-haspopup="menu"
               aria-expanded={menuOpen}
               onClick={() => setMenuOpen((v) => !v)}
-              className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-(--color-border-strong) bg-(--color-bg) text-(--color-fg) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:size-11"
+              className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-ctl border border-(--color-border-strong) bg-(--color-bg) text-(--color-fg) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:size-11"
             >
               <MoreVertical aria-hidden="true" className="size-4 shrink-0" />
             </button>
@@ -119,14 +119,14 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
               <div
                 role="menu"
                 aria-label="Opsi sesi edit"
-                className="enter absolute top-full right-0 z-30 mt-2 w-60 rounded-card border border-(--color-border) bg-(--color-bg) p-2 shadow-float"
+                className="enter absolute top-full right-0 z-30 mt-2 w-60 rounded-card border border-(--color-border) bg-(--color-bg) p-1 shadow-float"
               >
                 <button
                   type="button"
                   role="menuitem"
                   disabled={!past}
                   onClick={startUndoAll}
-                  className="flex w-full cursor-pointer items-start gap-2 rounded-chip px-3 py-2 text-left text-caption text-(--color-error) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface-error) focus-visible:outline-2 focus-visible:outline-(--color-accent) disabled:cursor-default disabled:opacity-45 pointer-coarse:min-h-11"
+                  className="flex w-full cursor-pointer items-start gap-2 rounded-ctl px-3 py-2 text-left text-caption text-(--color-error) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface-error) focus-visible:outline-2 focus-visible:outline-(--color-accent) disabled:cursor-default disabled:opacity-45 pointer-coarse:min-h-11"
                 >
                   <RotateCcw aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
                   <span className="min-w-0 flex-1">
@@ -233,7 +233,7 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
         ) : (
           <>
             {hasSelection && (
-              <div className="mb-3 flex items-center justify-between gap-2 rounded-ctl border border-(--color-accent)/35 bg-(--color-surface-accent) px-3 py-2 text-caption text-(--color-fg)">
+              <div className="mb-3 flex items-center justify-between gap-2 rounded-card border border-(--color-accent)/35 bg-(--color-surface-accent) px-3 py-2 text-caption text-(--color-fg)">
                 <span className="min-w-0 truncate">Terpilih: <strong className="font-title">{selSummary}</strong></span>
                 <Button
                   variant="ghost"
@@ -247,7 +247,7 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
               </div>
             )}
             {!hasSelection && !draft.length && tab === 'struktur' && (
-              <p className={cx(hint, 'mb-3 rounded-ctl border border-dashed border-(--color-border-strong) bg-(--color-surface) px-3 py-3')}>Klik ruangan, tangga, pintu, kabel, atau perangkat di peta untuk mengubahnya. Gambar baru lewat toolbar di atas peta (B kotak, P poligon, T tangga · ? = bantuan).</p>
+              <p className={cx(hint, 'mb-3 rounded-card border border-dashed border-(--color-border-strong) bg-(--color-surface) px-3 py-3')}>Klik ruangan, tangga, pintu, kabel, atau perangkat di peta untuk mengubahnya. Gambar baru lewat toolbar di atas peta (B kotak, P poligon, T tangga · ? = bantuan).</p>
             )}
             <TabPanel id="struktur" value={tab} idPrefix="editor-panel"><StructureTab ctx={ctx} /></TabPanel>
             <TabPanel id="alat" value={tab} idPrefix="editor-panel"><ToolsTab ctx={ctx} /></TabPanel>

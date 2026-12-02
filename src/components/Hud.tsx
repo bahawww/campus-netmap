@@ -17,6 +17,7 @@ function hint(ed: ReturnType<typeof useEditor.getState>, nSel: number): string {
       return n ? 'Klik sudut seberang · ketik ukuran (mis. 5x3) lalu Enter · Shift = persegi · Esc batal' : `Klik sudut pertama ${ed.tool === 'brect' ? 'denah gedung' : 'ruangan'} · snap ke titik sudut/tengah/garis sejajar`
     case 'poly': case 'bpoly':
       return n ? `Titik ${n + 1}: klik, atau ketik panjang (4) / panjang+sudut (4a90) lalu Enter · Shift/F8 = ortho · ${n >= 3 ? 'Enter/dobel klik = selesai · ' : ''}Backspace = undo titik` : 'Klik titik pertama poligon'
+    case 'split': return n ? 'Klik titik akhir garis potong (harus menembus ruangan) · ketik panjang atau panjang+sudut lalu Enter · Shift/F8 = ortho · Esc batal' : 'Klik titik awal garis potong · ruangan terpilih saja yang dipotong, tanpa pilihan = semua ruangan yang ditembus'
     case 'door': return 'Klik di sisi ruangan untuk menaruh pintu (lebar diatur di panel Gambar) · seret tanda untuk menggeser · Esc selesai'
     case 'device': return `Klik untuk menaruh ${ed.deviceType} · Esc selesai`
     case 'link': return ed.linkFrom ? 'Klik perangkat tujuan kabel · boleh ganti lantai / gedung dulu (kabel antar lantai / backbone) · klik perangkat sama = batal' : 'Klik perangkat asal kabel'

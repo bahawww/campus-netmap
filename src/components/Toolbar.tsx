@@ -5,7 +5,7 @@ import { useEditorStable, type Tool } from '../editorStore'
 import type { DeviceType, StairShape } from '../types'
 import { SHAPES } from '../stairs'
 import { cx, floating } from '../ui'
-import { Cable, CircleHelp, CornerDownRight, Crosshair, DoorOpen, Focus, Footprints, Frame, Hexagon, Magnet, MousePointer2, Redo2, Router, Ruler, Server, Square, SquareDashed, Undo2, Waypoints, Wifi, type Icon } from '../icons'
+import { Cable, CircleHelp, CornerDownRight, Crosshair, DoorOpen, Focus, Footprints, Frame, Hexagon, Magnet, MousePointer2, Redo2, Router, Ruler, Scissors, Server, Square, SquareDashed, Undo2, Waypoints, Wifi, type Icon } from '../icons'
 
 // Tombol toolbar: ikon, aktif = aksen. Nama + pintasan muncul sebagai tooltip di bawah tombol.
 const tb = (on = false, toggle = false) => cx(
@@ -17,7 +17,7 @@ const tb = (on = false, toggle = false) => cx(
     : 'text-(--color-muted) enabled:hover:bg-(--color-surface) enabled:hover:text-(--color-fg)',
 )
 const tbSel = 'h-9 cursor-pointer rounded-ctl border border-(--color-border-strong) bg-(--color-bg) px-3 text-body text-(--color-fg) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:border-(--color-fg)/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-accent) pointer-coarse:min-h-11'
-const sep = <span className="mx-1 h-6 w-px flex-none bg-(--color-border)" />
+const sep = <span className="mx-0.5 h-6 w-px flex-none bg-(--color-border)" />
 function Tip({ label, k }: { label: string; k?: string }) {
   return (
     <span className="on-ink pointer-events-none absolute top-full left-1/2 z-20 mt-2 hidden -translate-x-1/2 items-center gap-2 rounded-chip bg-(--color-ink) px-2 py-1 text-caption font-title whitespace-nowrap text-(--color-on-ink) shadow-float group-hover/tb:flex group-focus-visible/tb:flex">
@@ -64,7 +64,7 @@ export default function Toolbar({ padLeft = 0 }: { padLeft?: number }) {
   const draw: { id: Tool; label: string; key: string; icon: Icon }[] = [
     { id: bmode ? 'brect' : 'rect', label: bmode ? 'Gedung kotak' : 'Ruangan kotak', key: 'B', icon: Square },
     { id: bmode ? 'bpoly' : 'poly', label: bmode ? 'Gedung poligon' : 'Ruangan poligon', key: 'P', icon: Hexagon },
-    ...(bmode ? [] : [{ id: 'stair' as Tool, label: 'Tangga', key: 'T', icon: Footprints }, { id: 'void' as Tool, label: 'Void (bukaan)', key: 'O', icon: SquareDashed }, { id: 'door' as Tool, label: 'Pintu', key: 'D', icon: DoorOpen }]),
+    ...(bmode ? [] : [{ id: 'stair' as Tool, label: 'Tangga', key: 'T', icon: Footprints }, { id: 'void' as Tool, label: 'Void (bukaan)', key: 'O', icon: SquareDashed }, { id: 'door' as Tool, label: 'Pintu', key: 'D', icon: DoorOpen }, { id: 'split' as Tool, label: 'Potong ruangan', key: 'S', icon: Scissors }]),
   ]
   const devs: { id: DeviceType; label: string; icon: Icon }[] = [{ id: 'router', label: 'Router', icon: Router }, { id: 'switch', label: 'Switch', icon: Waypoints }, { id: 'ap', label: 'Access point', icon: Wifi }, { id: 'server', label: 'Server', icon: Server }]
 
@@ -74,7 +74,7 @@ export default function Toolbar({ padLeft = 0 }: { padLeft?: number }) {
         className={cx('pointer-events-none absolute right-0 z-3 flex flex-col items-center gap-1.5 pr-16 pl-3 max-[900px]:items-start max-[900px]:pr-14', ed.focus ? 'top-8.5' : 'top-3')}
         style={{ left: padLeft }}
       >
-        <div className={cx(floating, 'pointer-events-auto flex w-max max-w-full flex-wrap items-end justify-center gap-x-1 gap-y-1 px-2 pt-1 pb-1.5 max-[900px]:flex-nowrap max-[900px]:items-center max-[900px]:justify-start max-[900px]:overflow-x-auto max-[900px]:py-1.5')}>
+        <div className={cx(floating, 'pointer-events-auto flex w-max max-w-full flex-wrap items-end justify-center gap-x-0.5 gap-y-1 px-2 pt-1 pb-1.5 max-[900px]:flex-nowrap max-[900px]:items-center max-[900px]:justify-start max-[900px]:overflow-x-auto max-[900px]:py-1.5')}>
           <Group title="Pilih">
             <TB icon={MousePointer2} label="Pilih" k="V" on={ed.tool === 'select'} onClick={() => ed.setTool('select')} />
             <TB icon={Ruler} label="Ukur" k="M" on={ed.tool === 'ruler'} onClick={() => ed.setTool('ruler')} />
@@ -89,8 +89,10 @@ export default function Toolbar({ padLeft = 0 }: { padLeft?: number }) {
               {devs.map((d, i) => <TB key={d.id} icon={d.icon} label={d.label} k={String(i + 1)} on={ed.tool === 'device' && ed.deviceType === d.id} onClick={() => ed.setTool('device', d.id)} />)}
               <TB icon={Cable} label="Kabel" k="K" on={ed.tool === 'link'} onClick={() => ed.setTool('link')} />
             </Group>
+            {/* 900–1400px: patah rapi jadi dua baris (gambar | bantu+tampilan) daripada sisa grup yatim di baris 2 */}
+            <span aria-hidden className="hidden h-0 basis-full min-[900px]:max-[1400px]:block" />
           </>}
-          {sep}
+          <span className={cx('mx-0.5 h-6 w-px flex-none bg-(--color-border)', !bmode && 'min-[900px]:max-[1400px]:hidden')} />
           <Group title="Bantu">
             <TB icon={Crosshair} label="Snap (tahan Alt = mati sementara)" toggle k="F3" on={ed.snapOn} onClick={ed.toggleSnap} />
             <TB icon={CornerDownRight} label="Ortho 45°" toggle k="F8" on={ed.ortho} onClick={ed.toggleOrtho} />
@@ -115,7 +117,7 @@ export default function Toolbar({ padLeft = 0 }: { padLeft?: number }) {
           </div>
         </div>
         {ed.tool === 'stair' && (
-          <div className={cx(floating, 'pointer-events-auto flex w-max max-w-full flex-wrap items-center gap-1.5 p-1.5')}>
+          <div className={cx(floating, 'pointer-events-auto flex w-max max-w-full flex-wrap items-center gap-1.5 p-1')}>
             <span className="px-1 text-caption font-title text-(--color-muted)">Tangga</span>
             <StairOptions />
           </div>

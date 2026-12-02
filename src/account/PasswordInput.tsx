@@ -25,7 +25,7 @@ export function PasswordInput({ generate = false, ...rest }: Omit<InputHTMLAttri
           onClick={() => setShown((v) => !v)}
           aria-label={shown ? 'Sembunyikan sandi' : 'Tampilkan sandi'}
           aria-pressed={shown}
-          className="absolute top-1/2 right-1.5 inline-flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-(--color-muted) hover:bg-(--color-surface-2) hover:text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
+          className="absolute top-1/2 right-1.5 inline-flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-chip text-(--color-muted) hover:bg-(--color-surface-2) hover:text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
         >
           {shown ? <EyeOff aria-hidden="true" className="size-4 shrink-0" /> : <Eye aria-hidden="true" className="size-4" />}
         </button>

@@ -17,12 +17,12 @@ export function StackedBars({ title, labels, a, b, aName, bName, height = 180 }:
     const r = payload?.[0]?.payload as Row | undefined
     if (!active || !r) return null
     return (
-      <div className="rounded-ctl border border-(--color-border) bg-(--color-bg) px-3 py-2 text-caption text-(--color-fg) shadow-float">
+      <div className="rounded-card border border-(--color-border) bg-(--color-bg) px-3 py-2 text-caption text-(--color-fg) shadow-float">
         <div className="mb-1 font-title tabular-nums">{r.label}</div>
         {[[aName, r.a, 'critical'], [bName, r.b, 'warning']].map(([n, v, c]) => (
           <div key={n} className="flex items-center justify-between gap-4 text-(--color-muted)">
             <span className="inline-flex items-center gap-1.5 capitalize">
-              <span aria-hidden="true" className="size-2 rounded-[2px]" style={{ background: `var(--color-chart-${c})` }} />
+              <span aria-hidden="true" className="size-2 rounded-none" style={{ background: `var(--color-chart-${c})` }} />
               {n}
             </span>
             <b className="font-title tabular-nums text-(--color-fg)">{v}</b>
@@ -41,7 +41,7 @@ export function StackedBars({ title, labels, a, b, aName, bName, height = 180 }:
           <Tooltip content={Tip} cursor={<BarCursor />} />
           {/* stroke warna permukaan = celah 2px antar segmen */}
           <Bar dataKey="a" stackId="s" fill="var(--color-chart-critical)" stroke="var(--color-surface)" strokeWidth={2} radius={[0, 0, 0, 0]} isAnimationActive={false} />
-          <Bar dataKey="b" stackId="s" fill="var(--color-chart-warning)" stroke="var(--color-surface)" strokeWidth={2} radius={[3, 3, 0, 0]} isAnimationActive={false}>
+          <Bar dataKey="b" stackId="s" fill="var(--color-chart-warning)" stroke="var(--color-surface)" strokeWidth={2} radius={[4, 4, 0, 0]} isAnimationActive={false}>
             <LabelList dataKey="total" position="top" fill="var(--color-muted)" fontSize={12} />
           </Bar>
         </BarChart>
