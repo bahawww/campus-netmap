@@ -29,7 +29,7 @@ import { deviceColor, deviceTelemetryStatus, floorHealthOf, linkTelemetry, useCo
 import { useAlarms } from '../alarms'
 import { muteStyleLayer } from '../basemap'
 import { useTheme } from '../theme'
-import { EXPLODE_DEFAULT, deviceCube, elevation, explodeFactor, linkMeta, riseBetween } from '../links'
+import { EXPLODE_DEFAULT, cableHiddenByFloor, deviceCube, elevation, explodeFactor, linkMeta, riseBetween } from '../links'
 import { buildStoreys3d } from './storeys3d'
 import { BASE_EXPR, EXPLODE_STATE, TOP_EXPR, clampExplode, floorTier, type CamBookmark, type TwinViewState } from './twin3d'
 import { buildPlanes, computeSectionBounds } from './twin3dSection'
@@ -103,6 +103,7 @@ function useBaseStyle(dark: boolean) {
 }
 // Di bawah zoom ini yang tampil gedung; makin dekat, lantai/ruangan/perangkat muncul
 const FLOOR_ZOOM = 17.5
+const CABLE_PICK_PX = 4
 // Peta dikunci dalam radius 800 m dari Politeknik Negeri Semarang (110.43417, -7.05281); batas ini juga membatasi zoom out
 const MAX_BOUNDS: [number, number, number, number] = [110.426927, -7.060045, 110.441413, -7.045575]
 const MIN_ZOOM = 14
@@ -730,6 +731,15 @@ export default function MapView({
   }
 
   const isDev = (x: { layer: { id: string } }) => x.layer.id === 'devices' || x.layer.id === 'devices-hit'
+  // Kabel 3D: toleransi 4 px (pita 2,4 px) dan kalah dari lantai yang lebih tinggi dari kedua ujungnya (kabel itu tertutup lantai di depannya).
+  // shortcut: tutup-menutup dinilai dari level ujung kabel, bukan kedalaman sinar; naikkan ke uji kedalaman bila ada kabel panjang lintas lantai yang salah terbaca
+  const pickCable = (point: { x: number; y: number }, floorLevel?: number): string | null => {
+    const cid = cables3dRef.current?.layer.pick(point, CABLE_PICK_PX) ?? null
+    if (!cid || floorLevel === undefined) return cid
+    const l = links.find((x) => x.id === cid)
+    const lv = l ? [l.a, l.b].map((id) => devices.features.find((f) => f.properties.id === id)?.properties.level) : []
+    return cableHiddenByFloor(lv, floorLevel) ? null : cid
+  }
   // Fitur di layer terkunci/tersembunyi (panel layer) diabaikan saat mengedit, termasuk ruangan per jenis
   const hits = (e: MapLayerMouseEvent | MapLayerTouchEvent) => (editing ? (e.features ?? []).filter((x) => pickableHit(x, lay)) : e.features ?? [])
   const onClick = (e: MapLayerMouseEvent) => {
@@ -745,7 +755,7 @@ export default function MapView({
     const dev = (feats.find(isDev)?.properties ?? d3) as { id: string; level: number; building: string } | undefined
     // Kabel custom layer juga tidak masuk e.features; cek pick layar sesudah perangkat, sebelum lantai/gedung
     if (show3d && !dev && !editing) {
-      const cid = cables3dRef.current?.layer.pick(e.point)
+      const cid = pickCable(e.point, t3 && t3.kind !== 'device' ? t3.level : undefined)
       if (cid) {
         if (sim) useAnalysis.getState().toggleSimLink(cid)
         else {
@@ -799,7 +809,7 @@ export default function MapView({
     }
     if (justDragged() || planMove) return
     if (show3d && editing && toLngLat3d) {
-      const cid = !dev && tool === 'select' ? cables3dRef.current?.layer.pick(e.point) ?? null : null
+      const cid = !dev && tool === 'select' ? pickCable(e.point) : null
       const act = mapTwin3dClick({ tool, hit: t3, cableId: cid, buildingId: building.id, shiftKey: e.originalEvent.shiftKey, toLngLat: toLngLat3d })
       if (act.type === 'linkClick') return linkClick(act.deviceId)
       if (act.type === 'addDevice') {
@@ -1020,7 +1030,7 @@ export default function MapView({
         labels3dRef.current?.layer.setCard(d && p ? { id: d.id, pt: d.pt, z0: d.cube.z0, off: d.cube.offTop + 0.3, name: p.name, type: TYPE_NAME[p.type] ?? p.type, status: st === 'up' ? 'up' : st === 'down' ? 'down' : 'none', ip: p.ip, floor: floorLabel(buildings, p, true) } : null)
       }
       // perangkat lebih dulu dari kabel (sama dengan prioritas klik)
-      const hit = !!hoverDev.current || (showLinks && !(e.features ?? []).some(isDev) && !!cables3dRef.current?.layer.pick(e.point))
+      const hit = !!hoverDev.current || (showLinks && !(e.features ?? []).some(isDev) && !!pickCable(e.point, (() => { const h = twin3dRef.current?.layer.pick(e.point); return h && h.kind !== 'device' ? h.level : undefined })()))
       if (hit !== hover3d) setHover3d(hit)
     } else if (hover3d) setHover3d(false)
     if (linking) return linkFrom ? setCursor([e.lngLat.lng, e.lngLat.lat]) : undefined
@@ -1258,7 +1268,7 @@ export default function MapView({
         <Layer id="draft-pt" type="circle" filter={['==', ['get', 'k'], 'pt']} paint={{ 'circle-radius': 5, 'circle-color': pal.sig.select, 'circle-stroke-width': 2, 'circle-stroke-color': pal.surface.bg }} />
       </Source>
       <Source id="links" type="geojson" data={linksData}>
-        <Layer id="links-hit" type="line" paint={{ 'line-width': 22, 'line-opacity': 0 }} />
+        <Layer id="links-hit" type="line" paint={{ 'line-width': 12, 'line-opacity': 0 }} />
         <Layer id="links-hl" type="line" layout={{ visibility: show3d ? 'none' : 'visible' }} filter={hlIds(hl?.links)} paint={{ 'line-width': 9, 'line-color': hlColor, 'line-opacity': 0.55 }} />
         <Layer id="links-sel" type="line" filter={ids(editing ? selectedIds : [])} paint={{ 'line-width': 7, 'line-color': pal.sig.select, 'line-opacity': 0.5 }} />
         <Layer id="links-bb-casing" type="line" minzoom={15} layout={{ visibility: showLinks && !show3d ? 'visible' : 'none' }} filter={['==', ['get', 'bb'], true]} paint={{ 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 4.5, FLOOR_ZOOM, 8], 'line-color': ['case', ['get', 'down'], pal.link.downCasing, pal.link.casing], 'line-opacity': 0.85 }} />
@@ -1293,7 +1303,7 @@ export default function MapView({
       </Source>
 
       <Source id="devices" type="geojson" data={shownDevices}>
-        <Layer id="devices-hit" type="circle" minzoom={FLOOR_ZOOM} layout={{ visibility: show3d ? 'none' : 'visible' }} paint={{ 'circle-radius': 16, 'circle-opacity': 0 }} />
+        <Layer id="devices-hit" type="circle" minzoom={FLOOR_ZOOM} layout={{ visibility: show3d ? 'none' : 'visible' }} paint={{ 'circle-radius': 10, 'circle-opacity': 0 }} />
         <Layer id="devices-down-ring" type="circle" minzoom={FLOOR_ZOOM} layout={{ visibility: show3d ? 'none' : 'visible' }} filter={['==', ['get', 'status'], 'down']} paint={{
           'circle-radius': 13,
           'circle-color': pal.sig.down,
