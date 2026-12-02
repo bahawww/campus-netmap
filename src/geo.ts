@@ -123,7 +123,26 @@ export function polysOverlap(a: Pt[], b: Pt[]) {
   if (a.some((p) => strictIn(p, b)) || b.some((p) => strictIn(p, a))) return true
   for (let i = 0; i < a.length; i++) for (let j = 0; j < b.length; j++) if (cross(a[i], a[(i + 1) % a.length], b[j], b[(j + 1) % b.length])) return true
   const c = center(a)
-  return strictIn(c, b) || strictIn(center(b), a)
+  if (strictIn(c, b) || strictIn(center(b), a)) return true
+  // Poligon cekung berimpit (mis. U di atas U): semua sudut di tepi dan pusat bbox di luar. Uji titik sedikit ke dalam dari tengah tiap sisi
+  return inwardPts(a).some((p) => strictIn(p, b)) || inwardPts(b).some((p) => strictIn(p, a))
+}
+// Cincin `inner` di dalam `outer` (menempel tepi boleh): sudut dan titik tengah sisi di dalam, dan tidak ada sisi yang saling silang.
+// Cek sudut saja tidak cukup untuk `outer` cekung (sisi bisa memotong takik bentuk-L)
+export const ringInRing = (inner: Pt[], outer: Pt[]) =>
+  inner.every((p, i) => { const q = inner[(i + 1) % inner.length]; return inRing(p, outer) && inRing([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], outer) })
+  && !inner.some((p, i) => outer.some((c, j) => cross(p, inner[(i + 1) % inner.length], c, outer[(j + 1) % outer.length])))
+// Ring sederhana: tidak ada dua sisi tak-bersebelahan yang saling silang (bentuk dasi kupu-kupu ditolak)
+export const simpleRing = (r: Pt[]) => !r.some((p, i) => r.some((c, j) => j > i + 1 && !(i === 0 && j === r.length - 1) && cross(p, r[(i + 1) % r.length], c, r[(j + 1) % r.length])))
+// Titik ~5 cm ke dalam dari tengah tiap sisi (arah dalam dari orientasi ring); dinding bersama tetap tidak dianggap tumpang tindih
+function inwardPts(r: Pt[]): Pt[] {
+  let s = 0
+  for (let i = 0; i < r.length; i++) { const p = r[i], q = r[(i + 1) % r.length]; s += p[0] * q[1] - q[0] * p[1] }
+  const sign = s > 0 ? 1 : -1, d = 5e-7
+  return r.flatMap((p, i) => {
+    const q = r[(i + 1) % r.length], dx = q[0] - p[0], dy = q[1] - p[1], len = Math.hypot(dx, dy)
+    return len ? [[(p[0] + q[0]) / 2 - (sign * dy * d) / len, (p[1] + q[1]) / 2 + (sign * dx * d) / len] as Pt] : []
+  })
 }
 
 // Ortho ala CAD: arah dari `from` ke p dibulatkan ke kelipatan `step` derajat, panjang tetap
@@ -328,6 +347,11 @@ export function unionPolys(polys: Pt[][]): Pt[] | null {
 // Gedung bisa berlubang (halaman dalam): titik/ruangan harus di dalam denah dan tidak di dalam lubang (menempel di tepi lubang boleh)
 type HoleyBuilding = { outline: Pt[]; holes?: Pt[][] }
 export const inBuilding = (p: Pt, b: HoleyBuilding) => inRing(p, b.outline) && !(b.holes ?? []).some((h) => pointInRing(p, h) && distToRing(p, h) > 2e-7)
+// Bentuk satu lantai: Floor.outline bila ada, kalau tidak denah gedung. Halaman dalam gedung berlaku di semua lantai.
+export function floorShape(b: HoleyBuilding & { floors: { level: number; outline?: Pt[] }[] }, level: number): HoleyBuilding {
+  const o = b.floors.find((f) => f.level === level)?.outline
+  return o && o.length >= 3 ? { outline: o, holes: b.holes } : { outline: b.outline, holes: b.holes }
+}
 export const fitsBuilding = (pts: Pt[], b: HoleyBuilding) => pts.every((p) => inBuilding(p, b)) && !(b.holes ?? []).some((h) => polysOverlap(pts, h))
 
 // Titik yang pasti di dalam gedung (bukan halaman dalam): pusat denah kalau cocok, kalau tidak titik grid 24x24 terdekat dari pusat

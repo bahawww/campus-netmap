@@ -2,7 +2,7 @@ import { useDataStore } from '../../dataStore'
 import { useEditor, type Tool } from '../../editorStore'
 import { type DeviceType, type LinkKind } from '../../types'
 import { useState } from 'react'
-import { center, distM, insideNear, open, pointInBuilding, pointInRing, type Pt } from '../../geo'
+import { center, distM, floorShape, insideNear, open, pointInBuilding, pointInRing, type Pt } from '../../geo'
 import { cx, grid2, h2, hint, input, label as labelCls, row, section, select as selectCls, summary, tools } from '../../ui'
 import { Button } from '../ui/Button'
 import { NumField } from '../inspectors'
@@ -55,7 +55,7 @@ export default function ToolsTab({ ctx }: { ctx: EditorCtx }) {
               const ring = open(r.geometry.coordinates[0])
               const n = data.devices.features.filter((f) => f.properties.building === tb.id && f.properties.level === lv && pointInRing(f.geometry.coordinates as Pt, ring)).length
               pt = insideNear(ring, center(ring), n)
-            } else pt = pointInBuilding(tb as { outline: Pt[]; holes?: Pt[][] })
+            } else pt = pointInBuilding(floorShape(tb, lv))
             if (!pt) return toast.error('Tidak ada titik kosong di dalam denah gedung. Pilih ruangan.')
             const [id] = useDataStore.getState().addDevices(tb.id, lv, [{
               pt,

@@ -1,4 +1,4 @@
-import { fitsBuilding, type Pt } from './geo'
+import { fitsBuilding, floorShape, open, type Pt } from './geo'
 import { autoName, newStairId, stairIndex, stairName } from './stairs'
 import { newId, poly } from './dataUtil'
 import type { Data, DataState } from './dataStore'
@@ -18,9 +18,10 @@ export const stairOps = ({ get, edit }: Ctx) => ({
   // Tangga baru dari lantai `level` sampai `to` (semua lantai di antaranya ikut). Hasil = id salinan di lantai `level`.
   addStair: (bid: string, level: number, to: number, it: NewStair) => {
     const d0 = get().data
-    const bd = d0?.buildings.find((b) => b.id === bid) as { outline: Pt[]; holes?: Pt[][] } | undefined
-    if (!d0 || (bd && !fitsBuilding(it.pts, bd))) return null
+    const bd = d0?.buildings.find((b) => b.id === bid) as { outline: Pt[]; holes?: Pt[][]; floors: { level: number; outline?: Pt[] }[] } | undefined
+    if (!d0) return null
     const levels = span(d0, bid, level, to)
+    if (bd && !levels.every((l) => fitsBuilding(it.pts, floorShape(bd, l)))) return null // jejak tangga harus muat di bentuk setiap lantai yang dilalui
     if (!levels.includes(level)) return null
     const sid = newStairId(), name = stairName(fnameOf(d0, bid), levels)
     const out: Room[] = levels.map((l, i) => ({
@@ -43,6 +44,9 @@ export const stairOps = ({ get, edit }: Ctx) => ({
     const base = keep[0] ?? segs[0]
     if (!levels.length) return
     const name = autoName(base.properties.name) ? stairName(fnameOf(d0, bid), levels) : base.properties.name
+    const bd = d0.buildings.find((b) => b.id === bid) as { outline: Pt[]; holes?: Pt[][]; floors: { level: number; outline?: Pt[] }[] } | undefined
+    const ring = open(base.geometry.coordinates[0])
+    if (bd && !levels.every((l) => fitsBuilding(ring, floorShape(bd, l)))) return // salinan baru harus muat di bentuk lantainya
     const add: Room[] = levels.filter((l) => !keep.some((f) => f.properties.level === l)).map((l, i) => ({ ...base, properties: { ...base.properties, id: newId() + i, level: l } }))
     const gone = new Set(segs.filter((f) => !keep.includes(f)).map((f) => f.properties.id))
     edit((d) => ({
@@ -52,3 +56,43 @@ export const stairOps = ({ get, edit }: Ctx) => ({
     }))
   },
 }) satisfies Pick<DataState, 'addStair' | 'setStairRange'>
+
+// Rapikan tangga satu gedung setelah lantai bergeser (sisip, tukar, gabung, hapus): satu salinan per lantai (pintu salinan lebih
+// dipindah ke salinan yang dipertahankan), tidak ada lantai yang dilompati di antara salinan (salinan baru memakai geometri yang sama
+// kalau muat di bentuk lantainya), dan nama bawaan mengikuti urutan lantai. Tidak ada yang berubah = Data yang sama dikembalikan.
+export function fixStairs(d: Data, bid: string): Data {
+  const b = d.buildings.find((x) => x.id === bid)
+  if (!b) return d
+  const fl = b.floors.map((f) => f.level)
+  const fname = fnameOf(d, bid)
+  const drop = new Map<string, string>() // id salinan ganda → id salinan yang dipertahankan
+  const add: Room[] = []
+  let n = 0 // penambah supaya id salinan baru unik walau dibuat di milidetik yang sama
+  const rename = new Map<string, string>() // id salinan → nama baru
+  stairIndex(d.rooms.features.filter((f) => f.properties.building === bid)).forEach((segs) => {
+    const kept: Room[] = []
+    for (const f of segs) {
+      const k = kept.find((x) => x.properties.level === f.properties.level)
+      if (k) drop.set(f.properties.id, k.properties.id); else kept.push(f)
+    }
+    const base = kept[0]
+    const have = new Set(kept.map((f) => f.properties.level))
+    const ring = open(base.geometry.coordinates[0])
+    const copies = [...kept]
+    fl.filter((l) => l > kept[0].properties.level && l < kept[kept.length - 1].properties.level && !have.has(l)).sort((x, y) => x - y).forEach((l) => {
+      if (!fitsBuilding(ring, floorShape(b, l))) return
+      const c: Room = { ...base, properties: { ...base.properties, id: newId() + n++, level: l } }
+      copies.push(c); add.push(c)
+    })
+    const levels = copies.map((f) => f.properties.level).sort((x, y) => x - y)
+    const name = autoName(base.properties.name) ? stairName(fname, levels) : base.properties.name
+    for (const f of copies) if (f.properties.name !== name) rename.set(f.properties.id, name)
+  })
+  if (!drop.size && !add.length && !rename.size) return d
+  const rooms = d.rooms.features.filter((f) => !drop.has(f.properties.id)).map((f) => (rename.has(f.properties.id) ? { ...f, properties: { ...f.properties, name: rename.get(f.properties.id)! } } : f))
+  return {
+    ...d,
+    rooms: { ...d.rooms, features: [...rooms, ...add.map((f) => ({ ...f, properties: { ...f.properties, name: rename.get(f.properties.id) ?? f.properties.name } }))] },
+    doors: drop.size ? { ...d.doors, features: d.doors.features.map((f) => (drop.has(f.properties.room) ? { ...f, properties: { ...f.properties, room: drop.get(f.properties.room)! } } : f)) } : d.doors,
+  }
+}

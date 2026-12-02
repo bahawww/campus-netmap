@@ -54,9 +54,9 @@ export interface MapPalette {
     outlineDown: string
     outlineUnknown: string
   }
-  // Gedung 3D: pelat + dinding per lantai; lantai aktif aksen kobalt, lantai di atasnya "hantu" (samar), tepi pelat = bingkai tajam (edge) yang berganti warna status
-  // trace = jejak jalur kabel, dim = penanda perangkat di luar jejak, stem = tiang penanda
-  b3d: { mass: string; massSel: string; slab: string; wall: string; curSlab: string; curWall: string; ghostSlab: string; ghostWall: string; edge: string; curEdge: string; trace: string; dim: string; stem: string; light: { color: string; intensity: number; position: [number, number, number] } }
+  // Gedung 3D kopong (three.js): pelat & dinding kaca tembus, tepi = garis tipis (edge) yang berganti warna status; lantai aktif kobalt, lantai di atasnya "hantu"
+  // trace = jejak jalur kabel, dim = perangkat di luar jejak, body = badan perangkat netral (status lewat LED), step = anak tangga
+  b3d: { mass: string; massSel: string; slab: string; wall: string; curSlab: string; curWall: string; ghostSlab: string; ghostWall: string; step: string; edge: string; curEdge: string; trace: string; dim: string; body: string; light: { color: string; intensity: number; position: [number, number, number] } }
   floor: {
     fill: string
     outline: string
@@ -90,8 +90,8 @@ export interface MapPalette {
     downCasing: string
     riserFill: string
   }
-  // Ramp satu hue biru untuk coverage RSSI: [>= -50, >= -60, >= -70, >= -75, < -75]
-  rssi: readonly [string, string, string, string, string]
+  // Coverage RSSI: [hijau >= -60, kuning >= -70, oranye >= -75, merah < -75]
+  rssi: readonly [string, string, string, string]
   // 8 warna kolaborator: hue berbeda, jauh dari aksen biru dan merah/oranye status
   peer: readonly string[]
 }
@@ -150,7 +150,7 @@ export const MAP: Record<'light' | 'dark', MapPalette> = {
       outlineDown: '#C2413A',
       outlineUnknown: '#7B7F89',
     },
-    b3d: { mass: '#E4E7EE', massSel: '#CFD8F2', slab: '#F4F2EB', wall: '#C4CBD8', curSlab: '#DCE4FB', curWall: '#7C94EA', ghostSlab: '#B8C4E8', ghostWall: '#9AA6C0', edge: '#AEB6C6', curEdge: '#2B4FD6', trace: '#2B4FD6', dim: '#B9BFCB', stem: '#5B6478', light: { color: '#FFFFFF', intensity: 0.3, position: [1.5, 215, 45] } },
+    b3d: { mass: '#E4E7EE', massSel: '#CFD8F2', slab: '#A9B8DA', wall: '#7F8DAA', curSlab: '#2B4FD6', curWall: '#4A68DE', ghostSlab: '#B8C4E8', ghostWall: '#9AA6C0', step: '#79849C', edge: '#5E6A86', curEdge: '#2B4FD6', trace: '#2B4FD6', dim: '#B9BFCB', body: '#4A5368', light: { color: '#FFFFFF', intensity: 0.3, position: [1.5, 215, 45] } },
     floor: {
       fill: '#FFFFFF',
       outline: '#2B4FD6',
@@ -184,7 +184,7 @@ export const MAP: Record<'light' | 'dark', MapPalette> = {
       downCasing: '#F6E1DC',
       riserFill: '#FFFFFF',
     },
-    rssi: ['#2B4FD6', '#5A78E0', '#93A8EE', '#C9D3F6', '#EBEDF1'],
+    rssi: ['#34C759', '#FFCC00', '#FF9500', '#FF3B30'],
     peer: ['#0E6251', '#48C9B0', '#B84A78', '#B8D8BA', '#5A4A8C', '#C08BD6', '#1F2A44', '#1E5E2E'],
   },
   dark: {
@@ -240,7 +240,7 @@ export const MAP: Record<'light' | 'dark', MapPalette> = {
       outlineDown: '#F27A72',
       outlineUnknown: '#6A6F7C',
     },
-    b3d: { mass: '#3A4256', massSel: '#34478C', slab: '#2B3142', wall: '#4B5670', curSlab: '#2A3F86', curWall: '#6D8BFF', ghostSlab: '#7C8DB8', ghostWall: '#8A97BA', edge: '#5C6783', curEdge: '#7F9BFF', trace: '#8FA8FF', dim: '#454D60', stem: '#A3ADC4', light: { color: '#FFFFFF', intensity: 0.4, position: [1.5, 215, 45] } },
+    b3d: { mass: '#3A4256', massSel: '#34478C', slab: '#8796C0', wall: '#9AA6C8', curSlab: '#6D8BFF', curWall: '#7F9BFF', ghostSlab: '#7C8DB8', ghostWall: '#8A97BA', step: '#8896BA', edge: '#A3ADC8', curEdge: '#7F9BFF', trace: '#8FA8FF', dim: '#454D60', body: '#C3CBDB', light: { color: '#FFFFFF', intensity: 0.4, position: [1.5, 215, 45] } },
     floor: {
       fill: '#161922',
       outline: '#8CA3F7',
@@ -274,7 +274,7 @@ export const MAP: Record<'light' | 'dark', MapPalette> = {
       downCasing: '#3A1E22',
       riserFill: '#161922',
     },
-    rssi: ['#8CA3F7', '#6F88EA', '#4D63BC', '#344581', '#1F232D'],
+    rssi: ['#30D158', '#FFD60A', '#FF9F0A', '#FF453A'],
     peer: ['#0E6251', '#48C9B0', '#B84A78', '#B8D8BA', '#5A4A8C', '#C08BD6', '#1F2A44', '#1E5E2E'],
   },
 }

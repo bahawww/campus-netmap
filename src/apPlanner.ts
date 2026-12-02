@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { apSignalRaster, buildCoverageGrid, DEAD_DBM, DEFAULT_TX, WALL_DB } from './coverage'
 import { useDataStore } from './dataStore'
 import { roomAt } from './dataUtil'
-import { bbox, center, inBuilding, mPerDeg, open, pointInRing, type Pt } from './geo'
+import { bbox, center, floorShape, inBuilding, mPerDeg, open, pointInRing, type Pt } from './geo'
 import type { Building, Devices, Rooms } from './types'
 
 const CANDIDATE_STEP_M = 2.5
@@ -62,12 +62,12 @@ function candidatePoints(building: Building, level: number, rooms: Rooms, m: { x
   const blockedRings = floorRooms
     .filter((f) => f.properties.kind === 'stair' || f.properties.kind === 'void')
     .map((f) => open(f.geometry.coordinates[0]))
-  const bPoly = building as { outline: Pt[]; holes?: Pt[][] }
+  const bPoly = floorShape(building, level)
   const allowed = (p: Pt) =>
     inBuilding(p, bPoly)
     && !blockedRings.some((r) => pointInRing(p, r))
 
-  const box = bbox(building.outline as Pt[])
+  const box = bbox(bPoly.outline)
   const dx = CANDIDATE_STEP_M / m.x
   const dy = CANDIDATE_STEP_M / m.y
   const pts: Pt[] = []
