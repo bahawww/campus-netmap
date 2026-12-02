@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import type { Building, Doors, Floor, Link, LinkKind, DeviceProps, DeviceType, Devices, Rooms, RoomProps } from './types'
-import { bbox, center, distToRing, doorSeg, fitsBuilding, floorShape, inBuilding, inRing, unionPolys, polysOverlap, mPerDeg, nearestOnRing, open, pointInRing, rectAround, rectRing, type Pt } from './geo'
+import { bbox, center, distToRing, doorSeg, fitsBuilding, floorShape, inBuilding, inRing, unionPolys, polysOverlap, mPerDeg, ringInRing, nearestOnRing, open, pointInRing, rectAround, rectRing, type Pt } from './geo'
 import { migrateStairs, needsStairMigration, newStairId, syncStairs } from './stairs'
 import { useMapStore } from './store'
 import { setFloorHeights } from './links'
@@ -255,7 +255,7 @@ export const useDataStore = create<DataState>()((set, get) => {
         const fits = d.rooms.features.filter(mine).every((f) => open(f.geometry.coordinates[0]).every((p) => inRing(p, pts)))
           && d.devices.features.filter(mine).every((f) => inRing(f.geometry.coordinates as Pt, pts))
           && holes.every((h) => h.every((p) => inRing(p, pts)))
-          && (d.buildings.find((b) => b.id === bid)?.floors ?? []).every((f) => !f.outline || f.outline.every((p) => inRing(p as Pt, pts)))
+          && (d.buildings.find((b) => b.id === bid)?.floors ?? []).every((f) => !f.outline || ringInRing(f.outline as Pt[], pts))
         if (!fits) return false
       }
       edit((x) => ({

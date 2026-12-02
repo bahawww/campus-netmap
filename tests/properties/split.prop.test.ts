@@ -139,7 +139,7 @@ describe('properti splitPolygon & splitRooms (src/split.ts, src/dataSplit.ts)', 
   // `const names = new Set(d0.rooms.features.map((x) => x.properties.name))` direset di setiap iterasi `for (const c of cuts)`.
   // Contoh balasan minimal: dua ruangan berbeda dengan nama sama ('Lab') dipotong bersamaan dalam satu splitRooms([cut1, cut2]).
   // Keduanya menghasilkan bagian baru bernama 'Lab (2)' (nama ganda).
-  it.fails('BUG: memotong dua ruangan bernama sama dalam satu batch harus menghasilkan nama unik', () => {
+  it('REGRESI: memotong dua ruangan bernama sama dalam satu batch harus menghasilkan nama unik', () => {
     const m = mPerDeg(0)
     const P = (x: number, y: number): Pt => [x / m.x, y / m.y]
     const out = rectRing(P(-10, -10), P(30, 30))
