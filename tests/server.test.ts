@@ -334,3 +334,35 @@ describe('server mandiri', { timeout: 20_000 }, () => { // scrypt login + server
     expect(await login('vi', 'password123')).toBeUndefined() // username terkunci 15 menit
   }, 20_000)
 })
+
+// Batas versi otomatis (MAX_AUTO = 100). Versi otomatis hanya lahir tiap 5 menit, jadi lewat HTTP tidak bisa
+// diuji; saveVersion dipanggil langsung di database sementara. Versi manual tidak dipangkas.
+describe('riwayat versi: batas 100 versi otomatis', () => {
+  const dirV = mkdtempSync(join(tmpdir(), 'netmap-ver-'))
+  let saveVersion: typeof import('../server/versions.ts').saveVersion
+  let readVersion: typeof import('../server/versions.ts').readVersion
+  let db: typeof import('../server/db.ts').db
+  const EMPTY = { buildings: [], rooms: [], devices: [], links: [], doors: [], pins: [], views: [] } as never
+
+  beforeAll(async () => {
+    process.env.NETMAP_DATA = dirV // sebelum db.ts dimuat: lokasi database ditentukan saat impor
+    ;({ saveVersion, readVersion } = await import('../server/versions.ts'))
+    ;({ db } = await import('../server/db.ts'))
+  })
+  afterAll(() => { db.close(); rmSync(dirV, { recursive: true, force: true }) })
+
+  it('101 versi otomatis: tersisa 100, yang terlama dibuang; versi manual tetap', () => {
+    const manual = ['Manual 1', 'Manual 2', 'Manual 3'].map((l) => saveVersion(l, false, EMPTY))
+    const auto: string[] = []
+    for (let i = 0; i < 101; i++) auto.push(saveVersion('Otomatis', true, EMPTY))
+
+    const rows = db.prepare('SELECT id, auto FROM versions').all() as { id: string; auto: number }[]
+    const ids = rows.map((r) => r.id)
+    expect(rows.filter((r) => r.auto === 1).length).toBe(100)
+    expect(ids).not.toContain(auto[0]) // yang terlama dibuang
+    expect(ids).toContain(auto[1])
+    expect(ids).toContain(auto[100])
+    expect(rows.filter((r) => r.auto === 0).map((r) => r.id).sort()).toEqual([...manual].sort())
+    expect(readVersion(auto[100])).not.toBeNull()
+  })
+})
