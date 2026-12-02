@@ -1,4 +1,4 @@
-import { bbox, inRing, mPerDeg, open, type Pt } from './geo'
+import { bbox, inBuilding, mPerDeg, open, type Pt } from './geo'
 import { SLAB_H } from './components/storeys3d'
 import type { Building, Devices, Rooms } from './types'
 
@@ -56,7 +56,7 @@ export function buildCoverageGrid(b: Building, level: number, rooms: Rooms): Cov
   for (let row = 0, y = box.minY; y < box.maxY; row++, y += sy) {
     for (let col = 0, x = box.minX; x < box.maxX; col++, x += sx) {
       const c: Pt = [x + sx / 2, y + sy / 2]
-      if (!inRing(c, outline)) continue
+      if (!inBuilding(c, b)) continue
       cells.push({ x, y, c, row, col })
     }
   }

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { buildCoverage3d, computeCoverage, COVERAGE_3D_OFF, COVERAGE_3D_TOP, rssiBand } from '../src/coverage'
+import { buildCoverage3d, buildCoverageGrid, computeCoverage, COVERAGE_3D_OFF, COVERAGE_3D_TOP, rssiBand } from '../src/coverage'
+import { open, pointInRing, type Pt } from '../src/geo'
 import { SLAB_H } from '../src/components/storeys3d'
 import { elevation, setFloorHeights } from '../src/links'
 import type { Building, Devices, Rooms } from '../src/types'
@@ -95,5 +96,38 @@ describe('coverage 3D', () => {
     const mergedArea = fc.features.reduce((s, f) => s + rectArea(f.geometry.coordinates[0]), 0)
     expect(mergedArea).toBeCloseTo(cellArea, 12)
     expect(fc.features.length).toBeLessThan(cov.cells.features.length)
+  })
+
+  it('gedung berlubang (halaman dalam): tidak ada sel coverage di dalam lubang', () => {
+    const hole: Pt[] = [
+      [110.4301, -7.0503], [110.4303, -7.0503], [110.4303, -7.0501], [110.4301, -7.0501],
+    ]
+    const donut: Building = {
+      id: 'donut',
+      name: 'Donut',
+      center: [110.4302, -7.0502],
+      zoom: 19,
+      floors: [{ level: 0, name: 'L1' }],
+      outline: [
+        [110.4300, -7.0504], [110.4304, -7.0504], [110.4304, -7.0500], [110.4300, -7.0500],
+      ],
+      holes: [hole],
+    }
+    const emptyRooms: Rooms = { type: 'FeatureCollection', features: [] }
+    const oneAp: Devices = {
+      type: 'FeatureCollection',
+      features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: [110.43005, -7.0502] }, properties: { id: 'ap1', building: 'donut', level: 0, type: 'ap', name: 'AP1', ip: '', status: 'up', room: '' } }],
+    }
+    const grid = buildCoverageGrid(donut, 0, emptyRooms)
+    expect(grid.cells.length).toBeGreaterThan(0)
+    expect(grid.cells.every((cell) => !pointInRing(cell.c, hole))).toBe(true)
+
+    const cov = computeCoverage(donut, 0, emptyRooms, oneAp)!
+    const fc = buildCoverage3d(cov, 0)
+    const holeCenter: Pt = [110.4302, -7.0502]
+    expect(fc.features.some((f) => pointInRing(holeCenter, open(f.geometry.coordinates[0])))).toBe(false)
+    const cellArea = cov.cells.features.reduce((s, f) => s + rectArea((f.geometry as GeoJSON.Polygon).coordinates[0]), 0)
+    const mergedArea = fc.features.reduce((s, f) => s + rectArea(f.geometry.coordinates[0]), 0)
+    expect(mergedArea).toBeCloseTo(cellArea, 12)
   })
 })
