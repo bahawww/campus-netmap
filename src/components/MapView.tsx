@@ -181,7 +181,15 @@ export default function MapView({
   // shortcut: jendela 1,5 dtk setelah mount, bukan penanda per-aksi; cukup karena penerapan URL terjadi sekali saat data siap.
   const camOnce = useRef(!!initialCamera)
   useEffect(() => { const t = setTimeout(() => { camOnce.current = false }, 1500); return () => clearTimeout(t) }, [])
-  useEffect(() => { mapRef.current?.easeTo({ padding: { left: padLeft, top: 0, right: padRight, bottom: 0 }, duration: 0 }) }, [padLeft, padRight])
+  useEffect(() => {
+    const m = mapRef.current?.getMap()
+    if (!m) return
+    const apply = () => m.easeTo({ padding: { left: padLeft, top: 0, right: padRight, bottom: 0 }, duration: 0 })
+    // easeTo dengan durasi 0 memotong animasi yang sedang jalan (mis. masuk 3D: pitch + fitBounds), jadi tunggu sampai diam
+    if (!m.isMoving()) { apply(); return }
+    m.once('moveend', apply)
+    return () => { m.off('moveend', apply) }
+  }, [padLeft, padRight])
   useEffect(() => {
     if (first.current) { first.current = false; view.center = initialCamera?.center ?? building.center; return }
     if (camOnce.current) { camOnce.current = false; return }
@@ -325,7 +333,7 @@ export default function MapView({
     const m = mapRef.current
     if (m && was3d.current !== show3d) {
       // Masuk 3D di gedung terpilih: bingkai gedung supaya tingkatnya langsung terlihat
-      if (show3d && !overview) { const b = bbox(building.outline as Pt[]); m.fitBounds([[b.minX, b.minY], [b.maxX, b.maxY]], { padding: { top: 90, left: 90 + padLeft, right: 90 + padRight, bottom: 90 }, pitch: PITCH_3D, maxZoom: 19.5, duration: 900 }) }
+      if (show3d && !overview) { const b = bbox(building.outline as Pt[]); m.fitBounds([[b.minX, b.minY], [b.maxX, b.maxY]], { padding: 90 /* padding panel sudah ada di transform peta; fitBounds menjumlahkannya */, pitch: PITCH_3D, maxZoom: 19.5, duration: 900 }) }
       else m.easeTo({ pitch: show3d ? PITCH_3D : 0, duration: 600 })
     }
     was3d.current = show3d
