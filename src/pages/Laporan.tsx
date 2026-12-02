@@ -360,6 +360,7 @@ export default function Laporan() {
                 options={[{ value: '7', label: '7 hari' }, { value: '30', label: '30 hari' }]}
               />
               <Button
+                className="max-sm:min-h-11"
                 icon={<Download aria-hidden="true" className="size-4 shrink-0" />}
                 disabled={!rep || loading || (busy !== null && busy !== 'sla-csv')}
                 loading={busy === 'sla-csv'}
@@ -368,6 +369,7 @@ export default function Laporan() {
                 Ekspor CSV
               </Button>
               <Button
+                className="max-sm:min-h-11"
                 icon={<Printer aria-hidden="true" className="size-4 shrink-0" />}
                 disabled={!rep || loading || (busy !== null && busy !== 'print')}
                 loading={busy === 'print'}
