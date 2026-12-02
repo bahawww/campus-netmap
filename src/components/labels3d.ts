@@ -181,6 +181,7 @@ export function createLabels3dLayer(id = LABELS_3D_LAYER_ID): Labels3dLayer {
       el.style.inset = '0'
       el.style.pointerEvents = 'none'
       el.style.overflow = 'hidden'
+      el.style.isolation = 'isolate' // CSS2DRenderer memberi z-index per label (1..N); tanpa stacking context sendiri label menembus panel di atas peta
       // Disisipkan tepat sesudah kanvas agar berada di atas kubus 3D tapi di bawah popup & tombol peta
       const container = m.getContainer()
       const canvasContainer = m.getCanvasContainer()
