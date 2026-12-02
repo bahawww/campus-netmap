@@ -5,7 +5,7 @@ import { useEditorStable, type Tool } from '../editorStore'
 import type { DeviceType, StairShape } from '../types'
 import { SHAPES } from '../stairs'
 import { cx, floating } from '../ui'
-import { useEffect, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { Cable, CircleHelp, MoreHorizontal, CornerDownRight, Crosshair, DoorOpen, Focus, Footprints, Frame, Hexagon, Magnet, MousePointer2, Redo2, Router, Ruler, Scissors, Server, Square, SquareDashed, Undo2, Waypoints, Wifi, type Icon } from '../icons'
 
 // Tombol toolbar: ikon, aktif = aksen. Nama + pintasan muncul sebagai tooltip di bawah tombol.
@@ -19,7 +19,10 @@ const tb = (on = false, toggle = false) => cx(
 )
 const tbSel = 'h-9 cursor-pointer rounded-ctl border border-(--color-border-strong) bg-(--color-bg) px-3 text-body text-(--color-fg) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:border-(--color-fg)/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-accent) pointer-coarse:min-h-11'
 const sep = <span className="mx-0.5 h-6 w-px flex-none bg-(--color-border)" />
+// Dock di atas (ponsel) terpotong overflow-x-auto: tooltip tidak dipakai di sana (nama tetap ada di aria-label)
+const DockBelow = createContext(false)
 function Tip({ label, k }: { label: string; k?: string }) {
+  if (useContext(DockBelow)) return null
   return (
     <span className="on-ink pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 hidden -translate-x-1/2 items-center gap-2 rounded-chip bg-(--color-ink) px-2 py-1 text-caption font-title whitespace-nowrap text-(--color-on-ink) shadow-float group-hover/tb:flex group-focus-visible/tb:flex">
       {label}
@@ -55,15 +58,17 @@ function StairOptions() {
 }
 
 // Dock editor melayang di tengah bawah peta, tepat di atas bar status (Hud). Tombol Bantu/Tampilan masuk menu "Lainnya" di bawah 1200px.
-export default function Toolbar() {
+export default function Toolbar({ side = 'top' }: { side?: 'top' | 'bottom' }) {
+  // side = posisi dock di layar: 'bottom' (desktop) membuka menu ke atas, 'top' (ponsel) ke bawah
+  const below = side === 'top'
   const ed = useEditorStable()
   const past = useUndo((s) => s.canUndo)
   const future = useUndo((s) => s.canRedo)
   const [more, setMore] = useState(false)
-  const moreRef = useRef<HTMLDivElement>(null)
+  const dockRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!more) return
-    const off = (e: MouseEvent) => { if (!moreRef.current?.contains(e.target as Node)) setMore(false) }
+    const off = (e: MouseEvent) => { if (!dockRef.current?.contains(e.target as Node)) setMore(false) }
     document.addEventListener('mousedown', off)
     return () => document.removeEventListener('mousedown', off)
   }, [more])
@@ -91,6 +96,7 @@ export default function Toolbar() {
   )
 
   return (
+    <DockBelow.Provider value={below}>
     <div className="pointer-events-none flex w-full flex-col items-center gap-1.5">
       {ed.tool === 'stair' && (
         <div className={cx(floating, 'pointer-events-auto flex w-max max-w-full flex-wrap items-center gap-1.5 p-1')}>
@@ -98,7 +104,8 @@ export default function Toolbar() {
           <StairOptions />
         </div>
       )}
-      <div role="toolbar" aria-label="Alat gambar" className={cx(floating, 'pointer-events-auto relative flex w-max max-w-full items-center gap-0.5 p-1 max-[700px]:overflow-x-auto')}>
+      <div ref={dockRef} className="pointer-events-auto relative w-max max-w-full">
+      <div role="toolbar" aria-label="Alat gambar" className={cx(floating, 'flex w-max max-w-full items-center gap-0.5 p-1 max-[700px]:overflow-x-auto')}>
         <Group>
           <TB icon={MousePointer2} label="Pilih" k="V" on={ed.tool === 'select'} onClick={() => ed.setTool('select')} />
           <TB icon={Ruler} label="Ukur" k="M" on={ed.tool === 'ruler'} onClick={() => ed.setTool('ruler')} />
@@ -121,20 +128,22 @@ export default function Toolbar() {
         <div className="min-[1200px]:hidden">
           {sep}
         </div>
-        <div ref={moreRef} className="relative min-[1200px]:hidden">
+        <div className="min-[1200px]:hidden">
           <TB icon={MoreHorizontal} label="Lainnya: snap, ortho, grid, fokus, bantuan" toggle on={more} aria-expanded={more} aria-haspopup="true" onClick={() => setMore((v) => !v)} />
-          {more && (
-            <div
-              role="group"
-              aria-label="Alat bantu"
-              onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setMore(false) } }}
-              className={cx(floating, 'enter absolute right-0 bottom-full z-20 mb-2 flex w-max max-w-[calc(100vw-2rem)] flex-wrap items-center gap-0.5 p-1')}
-            >
-              {helpers}
-            </div>
-          )}
         </div>
       </div>
+      {more && (
+        <div
+          role="group"
+          aria-label="Alat bantu"
+          onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setMore(false) } }}
+          className={cx(floating, 'enter absolute right-0 z-20 flex w-max max-w-[calc(100vw-2rem)] flex-wrap items-center gap-0.5 p-1 min-[1200px]:hidden', below ? 'top-full mt-2' : 'bottom-full mb-2')}
+        >
+          {helpers}
+        </div>
+      )}
+      </div>
     </div>
+    </DockBelow.Provider>
   )
 }

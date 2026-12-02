@@ -13,12 +13,23 @@ describe('storeys 3D', () => {
     setFloorHeights([b])
     const f = buildStoreys3d([b], rooms)
     const slabs = f.filter((x) => x.properties.kind === 'slab')
-    expect(slabs.map((s) => [s.properties.level, s.properties.base, s.properties.top])).toEqual([[0, 0, SLAB_H], [1, 4 * Z_EXAG, 4 * Z_EXAG + SLAB_H]])
+    // style memakai base = z0·f + off, top = z0·f + offTop + fh·f dengan f = Z_EXAG di terurai penuh
+    const base = (p: { z0: number; off: number }) => p.z0 * Z_EXAG + p.off
+    const topOf = (p: { z0: number; offTop: number; fh: number }) => p.z0 * Z_EXAG + p.offTop + p.fh * Z_EXAG
+    expect(slabs.map((s) => [s.properties.level, base(s.properties), topOf(s.properties)])).toEqual([[0, 0, SLAB_H], [1, 4 * Z_EXAG, 4 * Z_EXAG + SLAB_H]])
     const walls1 = f.filter((x) => x.properties.kind === 'wall' && x.properties.level === 1)
     expect(walls1).toHaveLength(4 + 4) // 4 dinding luar + 4 dinding ruangan
-    const top = walls1[0].properties.top
+    const top = topOf(walls1[0].properties)
     expect(top).toBeCloseTo(4 * Z_EXAG + 4 * Z_EXAG * WALL_FRAC - WALL_GAP, 5) // alas lantai 1 + sebagian tinggi lantai 1, dikurangi celah
-    expect(top).toBeLessThan(slabs[1].properties.base + 4 * Z_EXAG)
+    expect(top).toBeLessThan(base(slabs[1].properties) + 4 * Z_EXAG)
+  })
+  it('lantai pendek: tinggi dinding tidak negatif (minimal 0,5 m tanpa terurai)', () => {
+    const low = { ...b, floors: [{ level: 0, height: 1.2 }, { level: 1, height: 1.2 }] } as unknown as Building
+    setFloorHeights([low])
+    for (const w of buildStoreys3d([low], rooms).filter((x) => x.properties.kind === 'wall')) {
+      const p = w.properties
+      expect(p.offTop + p.fh - p.off).toBeGreaterThanOrEqual(0.5 - 1e-9) // f = 1 (tanpa terurai); f lebih besar hanya menambah
+    }
   })
   it('ruangan hanya digambar di lantainya sendiri; segmen terlalu pendek dibuang', () => {
     setFloorHeights([b])

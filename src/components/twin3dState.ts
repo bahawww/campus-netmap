@@ -11,7 +11,7 @@ import { EXPLODE_STATE, addBookmark, clampExplode, createTween, loadBookmarks, n
 const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))
 
 // Satu pintu untuk fitur Digital Twin 3D: terurai, mode tampilan, jejak kabel, bookmark kamera, putar 360
-export function useTwin3d({ mapRef, show3d, devices, links, traceColor, cables, labels, explodeRef }: {
+export function useTwin3d({ mapRef, show3d, devices, links, traceColor, cables, labels, explodeRef, onEscape }: {
   mapRef: MutableRefObject<MapRef | null>
   show3d: boolean
   devices: Devices
@@ -20,6 +20,7 @@ export function useTwin3d({ mapRef, show3d, devices, links, traceColor, cables, 
   cables: MutableRefObject<{ layer: Cables3dLayer } | null>
   labels: MutableRefObject<{ layer: Labels3dLayer } | null>
   explodeRef: MutableRefObject<number> // nilai render saat ini (animasi), dibaca juga oleh pemuat layer lazy
+  onEscape?: () => void // Esc: tutup juga popup kabel milik peta
 }) {
   const [explode, setExplodeUi] = useState(EXPLODE_DEFAULT) // nilai target untuk tampilan slider (bukan per frame)
   const [mode, setMode] = useState<ViewMode>('terurai')
@@ -36,8 +37,10 @@ export function useTwin3d({ mapRef, show3d, devices, links, traceColor, cables, 
   }, [mapRef, cables, labels, explodeRef])
   const tween = useRef<ReturnType<typeof createTween> | null>(null)
   tween.current ??= createTween(EXPLODE_DEFAULT, apply)
+  const explodeTarget = useRef(EXPLODE_DEFAULT) // tujuan akhir; E bersiklus dari sini, bukan dari nilai animasi, supaya tekan cepat tidak batal
   const setExplode = useCallback((k: number, animate = true) => {
     const v = clampExplode(k)
+    explodeTarget.current = v
     setExplodeUi(v)
     if (animate) tween.current!.to(v); else tween.current!.set(v)
   }, [])
@@ -59,14 +62,19 @@ export function useTwin3d({ mapRef, show3d, devices, links, traceColor, cables, 
     const g = buildGraph(devices, links)
     return traceSel.kind === 'dev' ? tracePath(g, devices, traceSel.id) : traceCable(g, devices, traceSel.id)
   }, [show3d, traceSel, devices, links])
-  useEffect(() => {
+  const traceArg = useMemo(() => {
+    if (!trace || !trace.steps.length) return null
     const dir = new Map<string, boolean>()
     // aliran: dari ujung hilir ke inti; true bila kabel disimpan a→b tetapi alirannya b→a
-    for (const s of trace?.steps ?? []) { const l = links.find((x) => x.id === s.link); dir.set(s.link, !!l && l.a !== s.from) }
-    cables.current?.layer.setTrace(trace && trace.steps.length ? { color: traceColor, dir } : null)
-  }, [trace, links, traceColor, cables, show3d])
+    for (const s of trace.steps) { const l = links.find((x) => x.id === s.link); dir.set(s.link, !!l && l.a !== s.from) }
+    return { color: traceColor, dir }
+  }, [trace, links, traceColor])
+  const traceArgRef = useRef(traceArg)
+  useEffect(() => { traceArgRef.current = traceArg }, [traceArg])
+  // Dipanggil peta saat layer kabel dibuat ulang (ganti tema / layer dipasang lagi): jejak aktif tidak hilang
+  const reapplyTrace = useCallback(() => { const c = cables.current; c?.layer.setTrace(traceArgRef.current) }, [cables])
+  useEffect(() => { traceArgRef.current = traceArg; reapplyTrace() }, [traceArg, reapplyTrace, show3d])
   const traceDevices = useMemo(() => (trace ? new Set(trace.devices) : null), [trace])
-  const traceLinks = useMemo(() => (trace ? new Set(trace.links) : null), [trace])
 
   // Kamera: bookmark + putar 360
   const saveBookmark = useCallback(() => {
@@ -91,16 +99,19 @@ export function useTwin3d({ mapRef, show3d, devices, links, traceColor, cables, 
   useEffect(() => { if (!show3d) stopOrbit.current?.() }, [show3d])
 
   // Pintasan: E = ganti preset terurai, Esc = hapus jejak
+  const escRef = useRef(onEscape)
+  useEffect(() => { escRef.current = onEscape })
   useEffect(() => {
     if (!show3d) return
     const onKey = (e: KeyboardEvent) => {
-      if (typing(e.target) || e.ctrlKey || e.metaKey || e.altKey) return
-      if (e.key === 'e' || e.key === 'E') { e.preventDefault(); setExplode(nextExplodePreset(explodeRef.current)) }
-      else if (e.key === 'Escape') setTraceSel(null)
+      if (e.repeat || typing(e.target) || e.ctrlKey || e.metaKey || e.altKey) return
+      if (document.querySelector('dialog[open], [role=menu]')) return // dialog / menu terbuka memegang tombolnya sendiri
+      if (e.key === 'e' || e.key === 'E') { e.preventDefault(); setExplode(nextExplodePreset(explodeTarget.current)) }
+      else if (e.key === 'Escape') { setTraceSel(null); escRef.current?.() }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [show3d, setExplode, explodeRef])
+  }, [show3d, setExplode])
 
-  return { explode, setExplode, mode, setMode, trace, traceDevices, traceLinks, traceSel, setTraceSel, bookmarks, saveBookmark, removeBookmark, gotoBookmark, orbiting, toggleOrbit }
+  return { explode, setExplode, mode, setMode, trace, traceDevices, reapplyTrace, traceSel, setTraceSel, bookmarks, saveBookmark, removeBookmark, gotoBookmark, orbiting, toggleOrbit }
 }

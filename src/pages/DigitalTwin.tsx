@@ -698,12 +698,12 @@ function TwinBody() {
               </button>
             </div>
           )}
-          {editing && <Suspense fallback={null}>{!mobile && <Toolbar />}<Hud /></Suspense>}
+          {editing && <Suspense fallback={null}>{!mobile && <Toolbar side="bottom" />}<Hud /></Suspense>}
           {sim && !editing && <SimPanel data={data} />}
           {replay && !editing && <ReplayBar />}
         </div>
       )}
-      {mobile && editing && <div className="pointer-events-none absolute inset-x-3 top-3 z-6 flex justify-center"><Suspense fallback={null}><Toolbar /></Suspense></div>}
+      {mobile && editing && <div className="pointer-events-none absolute inset-x-3 top-3 z-6 flex justify-center"><Suspense fallback={null}><Toolbar side="top" /></Suspense></div>}
       {!mobile && (
         <>
           <div className="pointer-events-none absolute top-3 z-6 flex justify-center px-3" style={{ left: padLeft, right: inspVisible ? padRight : 64 }}>

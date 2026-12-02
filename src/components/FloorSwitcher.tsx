@@ -20,7 +20,7 @@ export default function FloorSwitcher({ floors }: { floors: Floor[] }) {
         description: 'Switch the active building floor level on the indoor campus map.',
         autoSubmit: true,
       })}
-      className={cx(floating, 'absolute top-1/2 right-3 z-6 flex max-h-[70%] -translate-y-1/2 flex-col gap-0.5 overflow-y-auto rounded-full! p-1')}
+      className={cx(floating, 'absolute top-1/2 right-3 z-6 flex max-h-[70%] -translate-y-1/2 flex-col overflow-hidden rounded-full!')}
     >
       <select
         name="level"
@@ -36,6 +36,7 @@ export default function FloorSwitcher({ floors }: { floors: Floor[] }) {
           </option>
         ))}
       </select>
+      <div className="flex min-h-0 flex-col gap-0.5 overflow-y-auto p-1">
       {[...floors].reverse().map((f) => (
         <button
           key={f.level}
@@ -54,6 +55,7 @@ export default function FloorSwitcher({ floors }: { floors: Floor[] }) {
           {f.level + 1}
         </button>
       ))}
+      </div>
     </form>
   )
 }

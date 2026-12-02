@@ -25,9 +25,20 @@ type Check = (v: Record<string, V>) => string | null
 const need = (ok: boolean, msg: string) => (ok ? null : msg)
 const first = (...xs: (string | null)[]) => xs.find((x) => x) ?? null
 
+// Segi empat pin sudut: luas tidak nol dan sisi tidak saling silang (sisi 0-1 vs 2-3, 1-2 vs 3-0)
+const cross = (o: number[], a: number[], b: number[]) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+const segCross = (p: number[], q: number[], r: number[], s: number[]) => cross(p, q, r) * cross(p, q, s) < 0 && cross(r, s, p) * cross(r, s, q) < 0
+const quadOk = (c: V) => {
+  if (!Array.isArray(c) || c.length !== 4 || !c.every(pt)) return false
+  const q = c as number[][]
+  const area = Math.abs(q.reduce((a, p, i) => a + p[0] * q[(i + 1) % 4][1] - q[(i + 1) % 4][0] * p[1], 0)) / 2
+  return area > 1e-14 && !segCross(q[0], q[1], q[2], q[3]) && !segCross(q[1], q[2], q[3], q[0])
+}
+const inRange = (lo: number, hi: number) => (x: V) => num(x) && (x as number) >= lo && (x as number) <= hi
+
 const floor = (f: V) => isObj(f) && int(f.level) && str(f.name, 100) && opt(f.color, color) && opt(f.height, (h) => num(h) && (h as number) > 0 && (h as number) < 100) &&
-  opt(f.plan, (p) => isObj(p) && str(p.file, 64) && pt(p.center) && num(p.width) && num(p.ratio) && num(p.rot) && num(p.opacity) &&
-    opt(p.locked, (x) => typeof x === 'boolean') && opt(p.corners, (c) => Array.isArray(c) && c.length === 4 && c.every(pt)))
+  opt(f.plan, (p) => isObj(p) && str(p.file, 64) && pt(p.center) && inRange(0.01, 100_000)(p.width) && inRange(1e-3, 1e3)(p.ratio) && inRange(-360, 360)(p.rot) && inRange(0, 1)(p.opacity) &&
+    opt(p.locked, (x) => typeof x === 'boolean') && opt(p.hidden, (x) => typeof x === 'boolean') && opt(p.corners, quadOk))
 
 const props = (v: Record<string, V>) => (isObj(v.properties) ? v.properties : {}) as Record<string, V>
 const feature = (v: Record<string, V>, geom: string) => need(v.type === 'Feature' && isObj(v.geometry) && v.geometry.type === geom && isObj(v.properties), `bukan Feature ${geom}`)
