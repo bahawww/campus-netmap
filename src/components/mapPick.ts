@@ -276,3 +276,6 @@ export function resolvePick(input: PickInput): PickTarget {
     }
   }
 }
+
+// Area ketuk (px). Mouse tetap presisi; layar sentuh memakai area lama yang lebih besar supaya jari kena.
+export const hitSizes = (coarse: boolean) => (coarse ? { device: 16, link: 22, cable: 8 } : { device: 10, link: 12, cable: 4 })
