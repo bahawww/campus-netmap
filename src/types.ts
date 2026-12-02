@@ -52,6 +52,10 @@ export interface DeviceProps {
   txPower?: number // AP: daya pancar (dBm), bawaan 20
   notes?: string
   librenms?: string // hostname atau device_id di LibreNMS bila tidak cocok otomatis lewat IP/nama
+  rack?: string // nama rak di ruang server MDF/IDF (≤ 40 karakter)
+  uPos?: number // posisi dasar rak dalam U (1..52)
+  uHeight?: number // tinggi perangkat dalam U (1..10, bawaan 1)
+  rackFace?: 'front' | 'rear' // sisi pemasangan rak (bawaan 'front')
 }
 
 export interface RoomProps {

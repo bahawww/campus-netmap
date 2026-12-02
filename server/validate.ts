@@ -60,6 +60,7 @@ const CHECKS: Record<Kind, Check> = {
     return first(feature(v, 'Point'), placed(p), need(pt(g?.coordinates), 'titik tidak valid'),
       need(oneOf('router', 'switch', 'ap', 'server')(p.type) && str(p.name) && str(p.ip, 100) && oneOf('up', 'down')(p.status) && str(p.room) &&
         opt(p.model, str) && opt(p.mac, (x) => str(x, 40)) && opt(p.ports, (x) => int(x) && (x as number) >= 0) && opt(p.txPower, num) && opt(p.notes, (x) => str(x, 5000)) && opt(p.librenms, (x) => str(x, 200)) &&
+        opt(p.rack, (x) => str(x, 40)) && opt(p.uPos, (x) => int(x) && (x as number) >= 1 && (x as number) <= 52) && opt(p.uHeight, (x) => int(x) && (x as number) >= 1 && (x as number) <= 10) && opt(p.rackFace, oneOf('front', 'rear')) &&
         opt(p.portInfo, (x) => isObj(x) && Object.keys(x).length <= 1000), 'properti perangkat tidak valid'))
   },
   links: (v) => need(id(v.id) && id(v.a) && id(v.b) && oneOf('utp', 'fiber', 'wireless')(v.kind) && opt(v.via, (x) => pts(x, 0)) && opt(v.route, oneOf('straight', 'orth')) &&

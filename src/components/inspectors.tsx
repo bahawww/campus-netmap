@@ -8,6 +8,7 @@ import { linkMeta, linkScope } from '../links'
 import { runAutoRoute } from '../cableRouteActions'
 import { isIPv4, isMac } from '../checks'
 import PortGrid from './PortGrid'
+import { DeviceRackEditor } from './RackSection'
 import StatusSwitch from './StatusSwitch'
 import { mPerDeg } from '../geo'
 import { check, chk, cx, err, grid2, h2, h3, hint, input, label as labelCls, row, select as selectCls, summary, tools } from '../ui'
@@ -192,6 +193,7 @@ export function DeviceInspector({ dev }: { dev: Devices['features'][number] }) {
           </details>
         )
       })()}
+      <DeviceRackEditor dev={dev} data={data} onSelectDevice={(d) => select([d.id])} />
       {(() => {
         const mine = data.links.filter((l) => l.a === dev.properties.id || l.b === dev.properties.id)
         const linked = new Set(mine.flatMap((l) => (l.a === dev.properties.id ? [l.b] : [l.a])))
