@@ -6,6 +6,7 @@ const PAGES_6A = [
   ['src/pages/Devices.tsx', readFileSync(new URL('../src/pages/Devices.tsx', import.meta.url), 'utf8')],
   ['src/pages/DeviceDetail.tsx', readFileSync(new URL('../src/pages/DeviceDetail.tsx', import.meta.url), 'utf8')],
   ['src/pages/MapPanel.tsx', readFileSync(new URL('../src/pages/MapPanel.tsx', import.meta.url), 'utf8')],
+  ['src/components/ui/SplitPane.tsx', readFileSync(new URL('../src/components/ui/SplitPane.tsx', import.meta.url), 'utf8')],
 ] as const
 
 const byName = Object.fromEntries(PAGES_6A)
@@ -62,14 +63,30 @@ describe('Fase 6a — kontrak fungsional Ringkasan, Perangkat, Detail, dan MapPa
 
   it('Devices menyertakan filter Server dan menyinkronkan semua filter faset ke URL via useQueryState', () => {
     const src = byName['src/pages/Devices.tsx']
-    expect(src).toContain("value: 'server', label: 'Server'")
+    expect(src).toContain("server: 'Server'")
+    expect(src).toContain("'router', 'switch', 'ap', 'server'")
     for (const key of ["'status'", "'jenis'", "'gedung'", "'port'", "'q'"]) {
       expect(src).toContain(`useQueryState`)
       expect(src).toContain(key)
     }
-    for (const sym of ['DataTable', 'density="compact"', 'mobileCard', 'StatusBadge', 'DeviceIcon', 'SearchInput', 'Select', 'EmptyState', 'ErrorState', 'TableSkeleton']) {
+    for (const sym of ['StatusBadge', 'DeviceIcon', 'SearchInput', 'Select', 'EmptyState', 'ErrorState']) {
       expect(src).toContain(sym)
     }
+  })
+
+  it('Devices dan Alarm berupa panel terbelah: /perangkat/:id dan /alarm/:id membuka halaman yang sama dengan item terpilih', () => {
+    const src = byName['src/pages/Devices.tsx']
+    for (const sym of ['<SplitPane', '<SplitOption', 'useSplitNav', 'ListSkeleton', 'role="listbox"', "bleed=\"split\"", 'devicePath(']) {
+      expect(src).toContain(sym)
+    }
+    const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8')
+    expect(app).toContain('/^\\/perangkat\\/([^/]+)$/')
+    expect(app).toContain('/^\\/alarm\\/([^/]+)$/')
+    expect(app).not.toContain("import('./pages/DeviceDetail')")
+    const split = readFileSync(new URL('../src/components/ui/SplitPane.tsx', import.meta.url), 'utf8')
+    expect(split).toContain('role="option"')
+    expect(split).toContain('aria-selected')
+    expect(split).toContain('[content-visibility:auto]')
   })
 
   it('DeviceDetail membersihkan seleksi global useMapStore saat unmount dan memakai primitif UI', () => {
@@ -93,7 +110,7 @@ describe('Fase 6a — kontrak fungsional Ringkasan, Perangkat, Detail, dan MapPa
 
 describe('Showcase Opsi 0 — kartu polos dan sparkline KPI (keputusan owner 2026-11-30)', () => {
   it('semua Card di halaman showcase memakai variant="plain"', () => {
-    for (const f of ['Overview', 'MapPanel', 'Monitoring', 'Alarms', 'Anomalies', 'DeviceDetail', 'Devices', 'Laporan']) {
+    for (const f of ['Overview', 'MapPanel', 'Monitoring', 'Alarms', 'AlarmSplit', 'Anomalies', 'DeviceDetail', 'Laporan']) {
       const src = readFileSync(new URL(`../src/pages/${f}.tsx`, import.meta.url), 'utf8')
       const cards = src.match(/<Card(?=[\s>])[^>]*/g) ?? []
       expect(cards.length, f).toBeGreaterThan(0)
