@@ -248,10 +248,22 @@ export const useDataStore = create<DataState>()((set, get) => {
       const d = get().data
       if (!d) return false
       return entries.every(([id, pts]) => {
-        if (d.rooms.features.find((f) => f.properties.id === id)?.properties.locked) return false
         const r = d.rooms.features.find((f) => f.properties.id === id)
-        const b = d.buildings.find((x) => x.id === r?.properties.building)
-        return !b || !r || fitsBuilding(pts, floorShape(b, r.properties.level))
+        if (!r) return true
+        if (r.properties.locked) return false
+        const b = d.buildings.find((x) => x.id === r.properties.building)
+        if (!b) return true
+        // syncStairs menyebarkan jejak ke semua salinan tangga: setiap lantai yang dilalui harus muat (invarian 3 & 20)
+        if (r.properties.kind === 'stair' && r.properties.stair) {
+          return d.rooms.features
+            .filter((f) => f.properties.kind === 'stair' && f.properties.stair === r.properties.stair)
+            .every((seg) => {
+              if (seg.properties.locked) return false
+              const sb = d.buildings.find((x) => x.id === seg.properties.building)
+              return !sb || fitsBuilding(pts, floorShape(sb, seg.properties.level))
+            })
+        }
+        return fitsBuilding(pts, floorShape(b, r.properties.level))
       })
     },
 
@@ -400,11 +412,12 @@ export const useDataStore = create<DataState>()((set, get) => {
       const d0 = get().data
       if (!d0) return null
       const sel = d0.rooms.features.filter((f) => ids.includes(f.properties.id))
-      if (sel.length < 2 || sel.some((f) => f.properties.locked)) return null
+      if (sel.length < 2 || sel.some((f) => f.properties.locked || f.properties.kind === 'stair')) return null
       const { building, level } = sel[0].properties
       if (sel.some((f) => f.properties.building !== building || f.properties.level !== level)) return null
       const ring = unionPolys(sel.map((f) => open(f.geometry.coordinates[0])))
-      if (!ring) return null
+      const b = d0.buildings.find((x) => x.id === building)
+      if (!ring || (b && !fitsBuilding(ring, floorShape(b, level)))) return null
       const keep = sel[0], keepId = keep.properties.id
       const gone = new Set(sel.slice(1).map((f) => f.properties.id))
       const names = new Set(sel.slice(1).map((f) => f.properties.name))
