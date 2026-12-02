@@ -312,7 +312,7 @@ export function ToolsTab({ data }: { data: Data }) {
                   <p className={cx(hint, 'my-1.5')}>Tidak ada AP di lantai ini.</p>
                 )}
                 <div className="my-1.5 flex flex-wrap items-center gap-1 text-micro text-(--color-muted) [&>i]:inline-block [&>i]:size-3 [&>i]:rounded-chip">
-                  <i style={{ background: rssi[0] }} />≥−50 <i style={{ background: rssi[1] }} />≥−60 <i style={{ background: rssi[2] }} />≥−70 <i style={{ background: rssi[3] }} />≥−75 <i style={{ background: rssi[4] }} />lemah
+                  <i style={{ background: rssi[0] }} />≥−60 <i style={{ background: rssi[1] }} />≥−70 <i style={{ background: rssi[2] }} />≥−75 <i style={{ background: rssi[3] }} />lemah
                 </div>
                 <p className={hint}>Perkiraan model log-distance (bukan hasil ukur). Atur daya pancar AP di mode edit.</p>
               </div>

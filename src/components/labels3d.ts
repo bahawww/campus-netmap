@@ -56,6 +56,7 @@ export interface RoomLabelSource {
   building: string
   level: number
   active: boolean // lantai aktif
+  lift?: number // ketinggian tambahan dari dasar lantai (m), mis. agar label tangga tidak tenggelam di anak tangga
 }
 
 export interface Labels3dLayer extends CustomLayerInterface {
@@ -112,7 +113,7 @@ export function buildRoomLabels3d(rooms: readonly RoomLabelSource[], pal: MapPal
   for (const r of rooms) {
     if (r.level < 0 || !r.text || r.ring.length < 3) continue
     const c = insideNear(r.ring, center(r.ring), 0)
-    const z0 = elevation(r.building, r.level)
+    const z0 = elevation(r.building, r.level) + (r.lift ?? 0)
     const text = r.text.length > ROOM_TEXT_MAX ? r.text.slice(0, ROOM_TEXT_MAX - 1) + '…' : r.text
     out.push({ text, pos: [c[0], c[1], z0 * explodeFactor(EXPLODE_DEFAULT) + ROOM_Z_OFFSET], z0, off: ROOM_Z_OFFSET, color: pal.surface.muted, halo: pal.room.halo, rank: r.active ? 3 : 4, room: true, dim: !r.active })
   }

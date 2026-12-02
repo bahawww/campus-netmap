@@ -36,7 +36,7 @@ const quadOk = (c: V) => {
 }
 const inRange = (lo: number, hi: number) => (x: V) => num(x) && (x as number) >= lo && (x as number) <= hi
 
-const floor = (f: V) => isObj(f) && int(f.level) && str(f.name, 100) && opt(f.color, color) && opt(f.height, (h) => num(h) && (h as number) > 0 && (h as number) < 100) &&
+const floor = (f: V) => isObj(f) && int(f.level) && str(f.name, 100) && opt(f.color, color) && opt(f.height, (h) => num(h) && (h as number) > 0 && (h as number) < 100) && opt(f.outline, (o) => pts(o, 3)) &&
   opt(f.plan, (p) => isObj(p) && str(p.file, 64) && pt(p.center) && inRange(0.01, 100_000)(p.width) && inRange(1e-3, 1e3)(p.ratio) && inRange(-360, 360)(p.rot) && inRange(0, 1)(p.opacity) &&
     opt(p.locked, (x) => typeof x === 'boolean') && opt(p.hidden, (x) => typeof x === 'boolean') && opt(p.corners, quadOk))
 
@@ -45,8 +45,10 @@ const feature = (v: Record<string, V>, geom: string) => need(v.type === 'Feature
 const placed = (p: Record<string, V>) => need(id(p.id) && id(p.building) && int(p.level), 'id/gedung/lantai tidak valid')
 
 const CHECKS: Record<Kind, Check> = {
-  buildings: (v) => need(id(v.id) && str(v.name) && pt(v.center) && num(v.zoom) && pts(v.outline, 3) && opt(v.holes, (h) => Array.isArray(h) && h.length <= 100 && h.every((r) => pts(r, 3))) &&
-    Array.isArray(v.floors) && v.floors.length >= 1 && v.floors.length <= 200 && v.floors.every(floor) && opt(v.color, color), 'gedung tidak valid'),
+  buildings: (v) => first(
+    need(id(v.id) && str(v.name) && pt(v.center) && num(v.zoom) && pts(v.outline, 3) && opt(v.holes, (h) => Array.isArray(h) && h.length <= 100 && h.every((r) => pts(r, 3))) &&
+      Array.isArray(v.floors) && v.floors.length >= 1 && v.floors.length <= 200 && v.floors.every(floor) && opt(v.color, color), 'gedung tidak valid'),
+    need(!Array.isArray(v.floors) || new Set(v.floors.map((f) => (isObj(f) ? f.level : f))).size === v.floors.length, 'level lantai ganda')),
   rooms: (v) => {
     const p = props(v), g = v.geometry as Record<string, V> | undefined
     return first(feature(v, 'Polygon'), placed(p),
@@ -69,12 +71,16 @@ const CHECKS: Record<Kind, Check> = {
 }
 
 // Relasi: entitas harus menunjuk ke gedung/perangkat/ruangan yang ada (dicek terhadap isi dokumen setelah transaksi)
-function relation(doc: Doc, kind: Kind, v: Record<string, V>): string | null {
+function relation(doc: Doc, kind: Kind, v: Record<string, V>, old?: V): string | null {
   const has = (k: Kind, key: V) => doc.getMap(k).has(String(key))
   if (kind === 'links') return need(has('devices', v.a) && has('devices', v.b), 'ujung kabel tidak ada')
   if (kind === 'buildings') return null
   const p = props(v)
-  return first(need(has('buildings', p.building), 'gedung tidak ada'), kind === 'doors' ? need(has('rooms', p.room), 'ruangan pintu tidak ada') : null)
+  const b = doc.getMap('buildings').get(String(p.building))
+  const op = isObj(old) ? props(old) : null
+  const same = !!op && op.building === p.building && op.level === p.level // data lama berlevel yatim tetap boleh diedit (geser/ganti nama); hanya pindah ke lantai yang tak ada yang ditolak
+  const levelOk = same || !isObj(b) || !Array.isArray(b.floors) || b.floors.some((f) => isObj(f) && f.level === p.level) // lantai harus ada di gedungnya
+  return first(need(has('buildings', p.building), 'gedung tidak ada'), need(levelOk, 'lantai tidak ada di gedung'), kind === 'doors' ? need(has('rooms', p.room), 'ruangan pintu tidak ada') : null)
 }
 
 // Kunci `gone` (sudah terhapus dari kind) yang masih dirujuk entitas lain di isi dokumen sekarang.
@@ -88,13 +94,32 @@ function stillReferenced(doc: Doc, kind: Kind, gone: Set<string>): Set<string> {
   return hit
 }
 
-export function checkEntity(doc: Doc, kind: Kind, key: string, v: V): string | null {
+// Lantai yang dihapus dari floors[] gedung namun masih dipakai ruangan/perangkat/pintu di level tersebut.
+function removedFloorInUse(doc: Doc, bid: string, oldVal: V, curVal: V): boolean {
+  if (!isObj(oldVal) || !Array.isArray(oldVal.floors) || !isObj(curVal) || !Array.isArray(curVal.floors)) return false
+  const cur = new Set(curVal.floors.filter(isObj).map((f) => f.level))
+  const gone = new Set(oldVal.floors.filter(isObj).map((f) => f.level).filter((l) => !cur.has(l)))
+  if (!gone.size) return false
+  for (const k of ['rooms', 'devices', 'doors'] as const) {
+    let hit = false
+    doc.getMap(k).forEach((v) => {
+      if (!hit && isObj(v)) {
+        const p = props(v)
+        if (String(p.building) === bid && gone.has(p.level)) hit = true
+      }
+    })
+    if (hit) return true
+  }
+  return false
+}
+
+export function checkEntity(doc: Doc, kind: Kind, key: string, v: V, old?: V): string | null {
   if (!isObj(v)) return 'bukan objek'
   if (idOf(kind, v) !== key) return 'kunci tidak sama dengan id'
   let size = 0
   try { size = JSON.stringify(v).length } catch { return 'tidak bisa diserialisasi' }
   if (size > MAX_JSON) return 'terlalu besar'
-  return CHECKS[kind](v) ?? relation(doc, kind, v)
+  return CHECKS[kind](v) ?? relation(doc, kind, v, old)
 }
 
 export interface Who { name: string; role: string }
@@ -152,7 +177,13 @@ export function attachValidator(doc: Doc, whoOf: (origin: unknown) => Who | null
       const gone = new Map<string, unknown>()
       ev.changes.keys.forEach((ch, key) => {
         if (ch.action === 'delete' && who.role !== 'viewer') { gone.set(key, ch.oldValue); return } // diperiksa di bawah terhadap isi akhir transaksi
-        const why = who.role === 'viewer' ? 'peran viewer' : m.size > MAX_ENTITIES[kind] && ch.action === 'add' ? 'jumlah maksimum' : checkEntity(doc, kind, key, m.get(key))
+        const cur = m.get(key)
+        const why = who.role === 'viewer'
+          ? 'peran viewer'
+          : m.size > MAX_ENTITIES[kind] && ch.action === 'add'
+            ? 'jumlah maksimum'
+            : checkEntity(doc, kind, key, cur, ch.oldValue)
+              ?? (kind === 'buildings' && ch.action === 'update' && removedFloorInUse(doc, key, ch.oldValue, cur) ? 'lantai masih dirujuk entitas lain' : null)
         if (why) fixes.push({ kind, key, old: ch.oldValue, why, who: who.name })
       })
       // Hapus yang meninggalkan rujukan menggantung (klien sah menghapus berantai dalam satu transaksi) dikembalikan
