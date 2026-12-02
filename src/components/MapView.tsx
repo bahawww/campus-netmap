@@ -578,6 +578,7 @@ export default function MapView({
   useEffect(() => {
     twin3dRef.current?.layer.setSection(twin.section)
     cables3dRef.current?.layer.setSection(sectionPlanes, twinBld.anchor)
+    cov3dRef.current?.layer.setSection(sectionPlanes)
   }, [twin.section, sectionPlanes, twinBld.anchor])
   const stairMeta = useMemo(() => stairInfo(rooms.features), [rooms])
   // Label nama ruangan 3D (gedung terpilih): menempel di pelat lantainya dan ikut tabrakan dengan label perangkat (labels3d.ts)
@@ -695,6 +696,7 @@ export default function MapView({
         const d = covDataRef.current
         layer.setCoverage(d.coverage, d.z0, d.level, d.anchor, d.pal)
         layer.setExplode(explodeRef.current)
+        layer.setSection(sectionRef.current.planes)
       }
       if (m.isStyleLoaded()) add()
       else { onIdle = add; m.once('idle', add) }
