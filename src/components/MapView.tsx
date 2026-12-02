@@ -112,9 +112,12 @@ const GESTURE_ID = {
 function foldAttribution(root: HTMLElement) {
   const el = root.querySelector('details.maplibregl-ctrl-attrib')
   if (!el) return
-  if (el.hasAttribute('open')) { el.removeAttribute('open'); return }
-  const mo = new MutationObserver(() => { if (el.hasAttribute('open')) { el.removeAttribute('open'); mo.disconnect() } })
+  const fold = () => { el.removeAttribute('open'); el.classList.remove('maplibregl-compact-show'); el.classList.add('nm-attrib-ready') }
+  if (el.hasAttribute('open')) { fold(); return }
+  const mo = new MutationObserver(() => { if (el.hasAttribute('open')) { fold(); mo.disconnect() } })
   mo.observe(el, { attributes: true, attributeFilter: ['open'] })
+  // Klik pengguna pada tombol i sebelum MapLibre membuka: jangan dilipat balik, tampilkan teksnya
+  el.querySelector('summary')?.addEventListener('click', () => { mo.disconnect(); el.classList.add('nm-attrib-ready') }, { once: true })
 }
 
 export default function MapView({
