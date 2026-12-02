@@ -6,7 +6,7 @@ import type { DeviceType, StairShape } from '../types'
 import { SHAPES } from '../stairs'
 import { cx, floating } from '../ui'
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
-import { Cable, CircleHelp, MoreHorizontal, CornerDownRight, Crosshair, DoorOpen, Focus, Footprints, Frame, Hexagon, Magnet, MousePointer2, Redo2, Router, Ruler, Scissors, Server, Square, SquareDashed, Undo2, Waypoints, Wifi, type Icon } from '../icons'
+import { Cable, CircleHelp, MoreHorizontal, CornerDownRight, Crosshair, DoorOpen, Focus, Footprints, Frame, Hexagon, Magnet, MapPin, MousePointer2, Redo2, Router, Ruler, Scissors, Server, Square, SquareDashed, Undo2, Waypoints, Wifi, type Icon } from '../icons'
 
 // Tombol toolbar: ikon, aktif = aksen. Nama + pintasan muncul sebagai tooltip di bawah tombol.
 const tb = (on = false, toggle = false) => cx(
@@ -110,6 +110,7 @@ export default function Toolbar({ side = 'top' }: { side?: 'top' | 'bottom' }) {
         <Group>
           <TB icon={MousePointer2} label="Pilih" k="V" on={ed.tool === 'select'} onClick={() => ed.setTool('select')} />
           <TB icon={Ruler} label="Ukur" k="M" on={ed.tool === 'ruler'} onClick={() => ed.setTool('ruler')} />
+          <TB icon={MapPin} label="Pin isu" on={ed.tool === 'pin'} onClick={() => ed.setTool('pin')} />
         </Group>
         {sep}
         <Group>{draw.map((t) => <TB key={t.id} icon={t.icon} label={t.label} k={t.key} on={ed.tool === t.id} onClick={() => ed.setTool(t.id)} />)}</Group>

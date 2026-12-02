@@ -1,5 +1,5 @@
 import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronDown, ChevronUp, Eye, FlaskConical, History, MoreHorizontal, PanelLeftOpen, PencilRuler } from '../icons'
+import { ChevronDown, ChevronUp, Eye, FlaskConical, History, MapPin, MoreHorizontal, PanelLeftOpen, PencilRuler } from '../icons'
 import { useShallow } from 'zustand/react/shallow'
 import { buildGraph, impactOf, useAnalysis } from '../analysis'
 import { countStatus, useLiveDevices, useReplay } from '../live'
@@ -12,6 +12,7 @@ import MapView from '../components/MapView'
 import { useDataStore } from '../dataStore'
 import { useEditor } from '../editorStore'
 import { useMapStore } from '../store'
+import { usePinUi } from '../pins'
 import { rectAround } from '../geo'
 import { cx } from '../ui'
 import { Button, IconButton } from '../components/ui/Button'
@@ -152,6 +153,27 @@ function SimSwitch() {
       onClick={() => { if (!sim) exitReplay(); setSim(!sim) }}
     >
       Simulasi
+    </Button>
+  )
+}
+
+// Tombol alat "Pin isu" di header mode lihat (khusus editor/admin). Disembunyikan saat mengedit.
+function PinSwitch() {
+  const placing = usePinUi((s) => s.placing), togglePlacing = usePinUi((s) => s.togglePlacing)
+  const editing = useEditor((s) => s.editing)
+  const role = useMe((s) => s.role)
+  if (editing || !canEdit(role)) return null
+  return (
+    <Button
+      size="sm"
+      variant="secondary"
+      pressed={placing}
+      title="Klik titik di peta 2D/3D untuk menaruh pin isu bersama"
+      icon={<MapPin aria-hidden="true" className="size-4 shrink-0" />}
+      className={cx(placing && 'border-(--color-warning) bg-(--color-surface-warning) text-(--color-warning)')}
+      onClick={() => { if (!placing) { exitReplay(); useAnalysis.getState().setSim(false) } togglePlacing() }}
+    >
+      Pin isu
     </Button>
   )
 }
@@ -372,7 +394,7 @@ export default function DigitalTwin() {
   return (
     <Shell
       crumbs={[{ label: 'NetTwin Kampus', href: '/' }, { label: 'Digital twin' }]}
-      actions={<><ReplaySwitch /><SimSwitch /><ViewSwitch /></>}
+      actions={<><PinSwitch /><ReplaySwitch /><SimSwitch /><ViewSwitch /></>}
       mobileActions={<><span className="hidden sm:inline-flex"><ViewSwitch /></span><MapActionsMenu /></>}
       bleed
     >
@@ -433,7 +455,7 @@ function TwinBody() {
   useEffect(() => { if (editing && useAnalysis.getState().sim) useAnalysis.getState().setSim(false) }, [editing])
   useEffect(() => () => { if (useAnalysis.getState().sim) useAnalysis.getState().setSim(false) }, [])
   const replay = useReplay((s) => s.on)
-  useEffect(() => { if (editing) exitReplay() }, [editing])
+  useEffect(() => { if (editing) { exitReplay(); usePinUi.getState().setPlacing(false) } }, [editing])
   useEffect(() => exitReplay, [])
   useEffect(() => {
     const id = requestAnimationFrame(refitMap)

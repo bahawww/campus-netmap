@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { Building, Doors, Floor, Link, LinkKind, DeviceProps, DeviceType, Devices, Rooms, RoomProps } from './types'
+import type { Building, Doors, Floor, Link, LinkKind, DeviceProps, DeviceType, Devices, NewPin, PinPatch, Rooms, RoomProps, SpatialPin } from './types'
 import { bbox, center, distToRing, doorSeg, fitsBuilding, floorShape, inBuilding, inRing, unionPolys, polysOverlap, mPerDeg, ringInRing, nearestOnRing, open, pointInRing, rectAround, rectRing, type Pt } from './geo'
 import { migrateStairs, needsStairMigration, newStairId, syncStairs } from './stairs'
 import { useMapStore } from './store'
@@ -8,6 +8,7 @@ import { deviceId, freeIp, newId, poly, roomAt } from './dataUtil'
 import { fixStairs, stairOps, type NewStair } from './dataStairs'
 import { floorOutlineError } from './dataFloor'
 import { splitOps, type SplitCut, type SplitResult } from './dataSplit'
+import { pinOps } from './dataPins'
 import { cableGrid, routeOnGrid, type CableGrid } from './cableRoute'
 import { authed } from './live'
 import { LOCAL, SEED, logArr, maps, me, undoManager, whenSynced, ydoc } from './collab'
@@ -19,6 +20,7 @@ export interface Data {
   devices: Devices
   links: Link[]
   doors: Doors
+  pins?: SpatialPin[]
 }
 type Room = Rooms['features'][number]
 type Device = Devices['features'][number]
@@ -74,6 +76,10 @@ export interface DataState {
   moveDoor: (id: string, pt: Pt) => void // geser sepanjang sisi ruangan induk
   setDoorWidth: (id: string, widthM: number) => void
   updateDoor: (id: string, patch: Partial<Doors['features'][number]['properties']>) => void
+  addPin: (input: NewPin) => string | null
+  updatePin: (id: string, patch: PinPatch) => void
+  resolvePin: (id: string, resolved?: boolean) => void
+  removePin: (id: string) => void
   importAll: (d: Data) => void
 }
 
@@ -95,6 +101,7 @@ const build = (changed?: { has: (t: never) => boolean }): Data => {
     devices: ch(maps.devices) ? { type: 'FeatureCollection', features: [...maps.devices.values()] as Devices['features'] } : built!.devices,
     links: ch(maps.links) ? [...maps.links.values()] as Link[] : built!.links,
     doors: ch(maps.doors) ? { type: 'FeatureCollection', features: [...maps.doors.values()] as Doors['features'] } : built!.doors,
+    pins: ch(maps.pins) ? [...maps.pins.values()] as SpatialPin[] : (built!.pins ?? []),
   }
   return built
 }
@@ -128,7 +135,7 @@ function logChanges() {
 }
 
 // Data lama belum punya id ruangan/gedung atau denah gedung: lengkapi sebelum disemai ke dokumen bersama
-function normalize(b: unknown, rooms: Rooms, devices: Devices, links: Link[], doors: Doors): Data {
+function normalize(b: unknown, rooms: Rooms, devices: Devices, links: Link[], doors: Doors, pins: SpatialPin[] = []): Data {
   const buildings: Building[] = Array.isArray(b) ? b : [b as Building] // format lama: satu gedung
   const first = buildings[0].id
   rooms.features.forEach((f) => { f.properties.id ??= newId(); f.properties.building ??= first })
@@ -142,6 +149,7 @@ function normalize(b: unknown, rooms: Rooms, devices: Devices, links: Link[], do
     bl.floors = fl.map((f, i) => ({ ...f, level: i }))
     for (const c of [rooms.features, devices.features, doors.features] as { properties: { building: string; level: number } }[][])
       for (const f of c) if (f.properties.building === bl.id && to.has(f.properties.level)) f.properties.level = to.get(f.properties.level)!
+    for (const p of pins) if (p.building === bl.id && to.has(p.level)) p.level = to.get(p.level)!
   }
   for (const bl of buildings) {
     if (bl.outline) continue
@@ -151,7 +159,7 @@ function normalize(b: unknown, rooms: Rooms, devices: Devices, links: Link[], do
     bl.outline = bb ? rectRing([bb.minX - 2 / m.x, bb.minY - 2 / m.y], [bb.maxX + 2 / m.x, bb.maxY + 2 / m.y]) : rectAround(bl.center, 40, 30)
     bl.center = center(bl.outline)
   }
-  return { buildings, rooms: needsStairMigration(rooms.features) ? { ...rooms, features: migrateStairs(rooms.features, buildings) } : rooms, devices, links, doors }
+  return { buildings, rooms: needsStairMigration(rooms.features) ? { ...rooms, features: migrateStairs(rooms.features, buildings) } : rooms, devices, links, doors, pins }
 }
 
 // Dokumen bersama masih berisi tangga format lama (dokumen lama, atau versi lama dipulihkan): migrasi di tempat.
@@ -179,6 +187,7 @@ export const useDataStore = create<DataState>()((set, get) => {
       pushDiff(maps.devices, d.devices.features, n.devices.features, (x) => x.properties.id, 'perangkat', (x) => x.properties.name)
       pushDiff(maps.links, d.links, n.links, (x) => x.id, 'kabel', (x) => x.label || x.id)
       pushDiff(maps.doors, d.doors.features, n.doors.features, (x) => x.properties.id, 'pintu', (x) => x.properties.id)
+      pushDiff(maps.pins, d.pins ?? [], n.pins ?? [], (x) => x.id, 'pin', (x) => x.title || x.id)
       logChanges()
     }, LOCAL)
   }
@@ -219,7 +228,7 @@ export const useDataStore = create<DataState>()((set, get) => {
       ydoc.on('afterTransaction', (tr) => {
         if (!tr.changed.size) return
         if (tr.origin !== SEED && tr.changed.has(maps.rooms as unknown as Parameters<typeof tr.changed.has>[0])) queueMicrotask(migrateDoc)
-        if (![maps.buildings, maps.rooms, maps.devices, maps.links, maps.doors].some((m) => tr.changed.has(m as never))) return // mis. hanya log
+        if (![maps.buildings, maps.rooms, maps.devices, maps.links, maps.doors, maps.pins].some((m) => tr.changed.has(m as never))) return // mis. hanya log
         const prev = built
         const data = build(tr.changed)
         if (data.buildings !== prev?.buildings) setFloorHeights(data.buildings)
@@ -275,6 +284,7 @@ export const useDataStore = create<DataState>()((set, get) => {
         rooms: carry ? { ...x.rooms, features: x.rooms.features.map((f) => (mine(f) ? { ...f, geometry: poly(open(f.geometry.coordinates[0]).map((p) => carry(p))) } : f)) } : x.rooms,
         devices: carry ? { ...x.devices, features: x.devices.features.map((f) => (mine(f) ? { ...f, geometry: { type: 'Point', coordinates: carry(f.geometry.coordinates as Pt) } } : f)) } : x.devices,
         doors: carry ? { ...x.doors, features: x.doors.features.map((f) => (mine(f) ? { ...f, geometry: { type: 'LineString', coordinates: (f.geometry.coordinates as Pt[]).map((p) => carry(p)) } } : f)) } : x.doors,
+        pins: carry ? (x.pins ?? []).map((p) => (p.building === bid ? { ...p, pt: carry(p.pt) } : p)) : x.pins,
       }))
       return true
     },
@@ -304,6 +314,7 @@ export const useDataStore = create<DataState>()((set, get) => {
         rooms: { ...d.rooms, features: d.rooms.features.filter((f) => f.properties.building !== id) },
         devices: { ...d.devices, features: d.devices.features.filter((f) => f.properties.building !== id) },
         doors: { ...d.doors, features: d.doors.features.filter((f) => f.properties.building !== id) },
+        pins: (d.pins ?? []).filter((p) => p.building !== id),
       })),
 
     // copyLevel: salin ruangan dari lantai itu ke lantai baru (perangkat tidak ikut). Salinan yang tidak muat di bentuk lantai baru dibuang.
@@ -336,6 +347,7 @@ export const useDataStore = create<DataState>()((set, get) => {
           rooms: { ...d.rooms, features: [...rooms, ...copies] },
           devices: { ...d.devices, features: d.devices.features.map(up) },
           doors: { ...d.doors, features: d.doors.features.map(up) },
+          pins: (d.pins ?? []).map((p) => (p.building === bid && p.level >= level ? { ...p, level: p.level + 1 } : p)),
         }, bid)
       })
       return level
@@ -352,6 +364,7 @@ export const useDataStore = create<DataState>()((set, get) => {
         rooms: { ...d.rooms, features: d.rooms.features.map(mv) },
         devices: { ...d.devices, features: d.devices.features.map(mv) },
         doors: { ...d.doors, features: d.doors.features.map(mv) },
+        pins: (d.pins ?? []).map((p) => (p.building === bid && (p.level === a || p.level === b) ? { ...p, level: sw(p.level) } : p)),
       }, bid))
     },
 
@@ -374,6 +387,7 @@ export const useDataStore = create<DataState>()((set, get) => {
           rooms: { ...d.rooms, features: d.rooms.features.filter(keep).map(down) },
           devices: { ...d.devices, features: d.devices.features.filter(keep).map(down) },
           doors: { ...d.doors, features: d.doors.features.filter(keep).map(down) },
+          pins: (d.pins ?? []).filter((p) => !(p.building === bid && p.level === level)).map((p) => (p.building === bid && p.level > level ? { ...p, level: p.level - 1 } : p)),
         }), bid)
       })
     },
@@ -395,6 +409,7 @@ export const useDataStore = create<DataState>()((set, get) => {
 
     ...stairOps({ get, edit }),
     ...splitOps({ get, edit }),
+    ...pinOps({ get, edit }),
 
     mergeRooms: (ids) => {
       const d0 = get().data
@@ -442,6 +457,7 @@ export const useDataStore = create<DataState>()((set, get) => {
         rooms: { ...d.rooms, features: d.rooms.features.map(lv) }, // salinan tangga yang jatuh di lantai yang sama dirapikan fixStairs (satu salinan, pintu dipindah)
         devices: { ...d.devices, features: d.devices.features.map(lv) },
         doors: { ...d.doors, features: d.doors.features.map(lv) },
+        pins: (d.pins ?? []).map((p) => (p.building === bid ? { ...p, level: map(p.level) } : p)),
       }, bid))
       return map(target)
     },
@@ -473,6 +489,7 @@ export const useDataStore = create<DataState>()((set, get) => {
         rooms: { ...d.rooms, features: d.rooms.features.map(mv) },
         devices: { ...d.devices, features: d.devices.features.map(mv) },
         doors: { ...d.doors, features: d.doors.features.map(mv) },
+        pins: (d.pins ?? []).map((p) => (gone.has(p.building) ? { ...p, building: tid } : p)),
       }, tid))
       return true
     },
@@ -688,6 +705,6 @@ export const useDataStore = create<DataState>()((set, get) => {
         }) },
       })),
 
-    importAll: (d) => edit(() => normalize(d.buildings, d.rooms, d.devices, d.links ?? [], d.doors ?? { type: 'FeatureCollection', features: [] })), // lengkapi id/denah data lama
+    importAll: (d) => edit(() => normalize(d.buildings, d.rooms, d.devices, d.links ?? [], d.doors ?? { type: 'FeatureCollection', features: [] }, d.pins ?? [])), // lengkapi id/denah data lama
   }
 })
