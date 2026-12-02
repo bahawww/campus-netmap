@@ -834,7 +834,12 @@ export default function Access({ user }: { user?: string }) {
               />
             </TabPanel>
             {tab !== 'pengguna' && (
-              <div className="h-full overflow-y-auto p-4 sm:p-6">
+              <div
+                role="region"
+                aria-label={tab === 'peran' ? 'Peran dan izin' : 'Log aktivitas'}
+                tabIndex={0}
+                className="h-full overflow-y-auto p-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--color-accent) sm:p-6"
+              >
                 <div className="mx-auto max-w-[1200px]">
             <TabPanel id="peran" value={tab} idPrefix="akses" className="grid gap-4 md:grid-cols-3">
               {ROLES.map((r) => {
