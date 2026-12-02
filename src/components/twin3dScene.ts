@@ -11,8 +11,8 @@ import type { DeviceType } from '../types'
 import { DEVICE_SIZE, deviceGeometries } from './deviceModels3d'
 import { SLAB_H, type StoreyFeature } from './storeys3d'
 import { acquireRenderer, beginFrame, releaseRenderer } from './twin3dRenderer'
-import { EXPLODE_GLSL, deviceBox, deviceXform, edgeGeometry, fromLocal, localFrame, pickPolys, pickTwin, pickTwinAt, prismGeometry, pxPerMeter, slabTopSegments, type PickPoly, type ToLocal, type TwinDevice, type TwinHit } from './twin3dGeom'
-import { DEFAULT_SECTION, buildPlanes, computeSectionBounds, sectionGuideSegments, type PlaneSpec, type SectionState } from './twin3dSection'
+import { EXPLODE_GLSL, deviceBox, deviceXform, edgeGeometry, fromLocal, localFrame, pickPolys, pickTwin, pickTwinAt, prismGeometry, pxPerMeter, slabTopSegments, zAt, type PickPoly, type ToLocal, type TwinDevice, type TwinHit } from './twin3dGeom'
+import { DEFAULT_SECTION, buildPlanes, clipRayToPlanes, computeSectionBounds, sectionGuideSegments, type PlaneSpec, type SectionState } from './twin3dSection'
 import { rulerRenderZ, type RulerPt3d } from './twin3dRuler'
 
 // Gedung terpilih (lantai detail) + perangkat dalam SATU custom layer three.js: pelat kaca kopong, garis tepi, perangkat instanced.
@@ -21,6 +21,7 @@ export const TWIN_3D_LAYER_ID = 'twin-3d'
 export type FloorHealth = 0 | 1 | 2 // biasa / sebagian mati / semua mati
 export interface FloorState { tier: number; health: FloorHealth } // tier = floorTier (twin3d.ts): 0 biasa, 1 aktif, 2 hantu, 3 tersembunyi
 export interface TwinPickResult extends RulerPt3d { hit: TwinHit }
+export interface DragPreview3d { ids: string[]; pts: Pt[]; valid: boolean }
 export interface Twin3dLayer extends CustomLayerInterface {
   setBuilding: (storeys: StoreyFeature[], anchor: Pt | null) => void
   setDevices: (devs: TwinDevice[]) => void
@@ -28,8 +29,11 @@ export interface Twin3dLayer extends CustomLayerInterface {
   setExplode: (k: number) => void
   setSection: (s: SectionState) => void
   setRuler: (pts: RulerPt3d[] | null) => void
+  setHoverId: (id: string | null) => void
+  setDragPreview: (preview: DragPreview3d | null) => void
   pick: (point: { x: number; y: number }, devicesOnly?: boolean) => TwinHit | null
   pickAt: (point: { x: number; y: number }) => TwinPickResult | null
+  pickPlane: (point: { x: number; y: number }, level: number) => Pt | null
 }
 
 // shortcut: tier/kesehatan per lantai di array uniform 32 slot; lantai ≥ 32 memakai slot terakhir. Naikkan bila ada gedung > 32 lantai.
@@ -139,6 +143,10 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
   let devKey = '' // zoom + f terakhir saat matriks perangkat dihitung
   let devShape = '' // id|tipe|lantai|titik: sama = cukup ganti warna (polling status), beda = bangun ulang instance
   let boxes: { key: string; list: { id: string; level: number; z0: number; box: ReturnType<typeof deviceBox> }[] } = { key: '', list: [] }
+  let hoverId: string | null = null
+  let dragPreview: DragPreview3d | null = null
+  const _col = new THREE.Color(), _m = new THREE.Matrix4(), _sc = new THREE.Matrix4()
+  const _vA = new THREE.Vector3(), _vDir = new THREE.Vector3(), _ray = new THREE.Ray()
 
   const disposeGroup = (g: THREE.Group) => { for (const o of g.children) (o as THREE.Mesh).geometry?.dispose(); g.clear() }
   const add = (g: THREE.Group, o: THREE.Object3D, order: number) => { o.frustumCulled = false; o.renderOrder = order; g.add(o) } // z buffer bukan z tampil: bounding box CPU salah, jangan di-cull
@@ -240,40 +248,54 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
   }
   // Urutan devs sama dengan saat buildDevices (shape sama) → indeks instance per tipe tetap
   const recolor = () => {
-    const c = new THREE.Color(), byId = new Map(devs.map((d) => [d.id, d]))
+    const byId = new Map(devs.map((d) => [d.id, d]))
     const meshes = devGroup.children as THREE.InstancedMesh[]
     for (let j = 0; j < meshes.length; j += 2) {
       const list = (meshes[j].userData.list as TwinDevice[]).map((d) => byId.get(d.id) ?? d)
       meshes[j].userData.list = list
-      list.forEach((d, i) => { meshes[j].setColorAt(i, c.set(d.body)); meshes[j + 1].setColorAt(i, c.set(d.led)) })
-      meshes[j].instanceColor!.needsUpdate = meshes[j + 1].instanceColor!.needsUpdate = true
+      list.forEach((d, i) => {
+        const pv = dragPreview && dragPreview.ids.includes(d.id)
+        const bodyCol = pv ? (dragPreview!.valid ? pal.sig.select : pal.sig.down) : d.id === hoverId ? pal.sig.select : d.body
+        meshes[j].setColorAt(i, _col.set(bodyCol))
+        meshes[j + 1].setColorAt(i, _col.set(d.led))
+      })
+      if (meshes[j].instanceColor) meshes[j].instanceColor!.needsUpdate = true
+      if (meshes[j + 1].instanceColor) meshes[j + 1].instanceColor!.needsUpdate = true
     }
   }
   const ROT = new THREE.Matrix4().makeRotationX(Math.PI / 2) // model +Y ke atas → lokal +Z
   const placeDevices = () => {
     if (!map || !toLocal) return
-    const zoom = map.getZoom(), f = explodeFactor(k), key = zoom.toFixed(3) + ':' + f
+    const zoom = map.getZoom(), f = explodeFactor(k), key = zoom.toFixed(3) + ':' + f + (dragPreview ? ':p' : '')
     if (key === devKey) return
     devKey = key
-    const ppm = pxPerMeter(zoom, mercPerM), m = new THREE.Matrix4(), sc = new THREE.Matrix4()
+    const ppm = pxPerMeter(zoom, mercPerM)
     const meshes = devGroup.children as THREE.InstancedMesh[]
     for (let j = 0; j < meshes.length; j += 2) {
       const list = meshes[j].userData.list as TwinDevice[]
       list.forEach((d, i) => {
+        const idx = dragPreview ? dragPreview.ids.indexOf(d.id) : -1
+        const origPt = d.pt
+        if (idx >= 0) d.pt = dragPreview!.pts[idx]
         const { x, y, z, s } = deviceXform(d, toLocal!, f, ppm)
-        m.makeTranslation(x, y, z).multiply(ROT).multiply(sc.makeScale(s, s, s))
-        meshes[j].setMatrixAt(i, m)
-        meshes[j + 1].setMatrixAt(i, m)
+        d.pt = origPt
+        _m.makeTranslation(x, y, z).multiply(ROT).multiply(_sc.makeScale(s, s, s))
+        meshes[j].setMatrixAt(i, _m)
+        meshes[j + 1].setMatrixAt(i, _m)
       })
       meshes[j].instanceMatrix.needsUpdate = meshes[j + 1].instanceMatrix.needsUpdate = true
     }
     if (shadowMesh) {
       const list = shadowMesh.userData.list as TwinDevice[]
       list.forEach((d, i) => {
+        const idx = dragPreview ? dragPreview.ids.indexOf(d.id) : -1
+        const origPt = d.pt
+        if (idx >= 0) d.pt = dragPreview!.pts[idx]
         const { x, y, s } = deviceXform(d, toLocal!, f, ppm), { w, d: dp, mount } = DEVICE_SIZE[d.type]
+        d.pt = origPt
         const r = Math.max(w, dp) * s * (mount === 'floor' ? 0.72 : 0.55)
-        m.makeTranslation(x, y, d.z0 * f + SLAB_H + 0.005).multiply(sc.makeScale(r, r, 1))
-        shadowMesh!.setMatrixAt(i, m)
+        _m.makeTranslation(x, y, d.z0 * f + SLAB_H + 0.005).multiply(_sc.makeScale(r, r, 1))
+        shadowMesh!.setMatrixAt(i, _m)
       })
       shadowMesh.instanceMatrix.needsUpdate = true
     }
@@ -368,31 +390,57 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
       updateRuler()
       map?.triggerRepaint()
     },
+    setHoverId(id) {
+      if (id === hoverId) return
+      hoverId = id
+      if (renderer) recolor()
+      map?.triggerRepaint()
+    },
+    setDragPreview(preview) {
+      dragPreview = preview
+      devKey = ''
+      if (renderer) { recolor(); placeDevices() }
+      map?.triggerRepaint()
+    },
     pick(point, devicesOnly = false) {
-      if (!hasMatrix || !map || !toLocal || map.getZoom() < minZoom) return null
-      const cv = map.getCanvas(), w = cv.clientWidth, h = cv.clientHeight
-      if (!w || !h) return null
-      // Sinar manual: unproject NDC dekat/jauh lewat invers (mainMatrix·origin) → langsung di meter lokal (setFromCamera tidak berlaku untuk matriks MVP MapLibre)
-      const nx = (point.x / w) * 2 - 1, ny = 1 - (point.y / h) * 2
-      inv.copy(lastMatrix).invert()
-      const a = new THREE.Vector3(nx, ny, -1).applyMatrix4(inv), dir = new THREE.Vector3(nx, ny, 1).applyMatrix4(inv).sub(a).normalize()
-      const f = explodeFactor(k), ppm = pxPerMeter(map.getZoom(), mercPerM), tl = toLocal
-      const key = devShape + ':' + f + ':' + map.getZoom() // shortcut: cache kotak per (perangkat, zoom, terurai); mousemove tanpa gerak kamera tidak alokasi ulang
+      if (!castRay(point)) return null
+      const f = explodeFactor(k), ppm = pxPerMeter(map!.getZoom(), mercPerM), tl = toLocal!
+      const key = devShape + ':' + f + ':' + map!.getZoom() // shortcut: cache kotak per (perangkat, zoom, terurai); mousemove tanpa gerak kamera tidak alokasi ulang
       if (boxes.key !== key) boxes = { key, list: devs.map((d) => ({ id: d.id, level: d.level, z0: d.z0, box: deviceBox(d, tl, f, ppm) })) }
-      return pickTwin(new THREE.Ray(a, dir), boxes.list, devicesOnly ? [] : polys, (lv) => floors.get(lv)?.tier ?? 0, f, planeSpecs)
+      return pickTwin(_ray, boxes.list, devicesOnly ? [] : polys, (lv) => floors.get(lv)?.tier ?? 0, f, planeSpecs)
     },
     pickAt(point) {
-      if (!hasMatrix || !map || !toLocal || !toLngLat || map.getZoom() < minZoom) return null
-      const cv = map.getCanvas(), w = cv.clientWidth, h = cv.clientHeight
-      if (!w || !h) return null
-      const nx = (point.x / w) * 2 - 1, ny = 1 - (point.y / h) * 2
-      inv.copy(lastMatrix).invert()
-      const a = new THREE.Vector3(nx, ny, -1).applyMatrix4(inv), dir = new THREE.Vector3(nx, ny, 1).applyMatrix4(inv).sub(a).normalize()
-      const f = explodeFactor(k), ppm = pxPerMeter(map.getZoom(), mercPerM), tl = toLocal
-      const key = devShape + ':' + f + ':' + map.getZoom()
+      if (!castRay(point) || !toLngLat) return null
+      const f = explodeFactor(k), ppm = pxPerMeter(map!.getZoom(), mercPerM), tl = toLocal!
+      const key = devShape + ':' + f + ':' + map!.getZoom()
       if (boxes.key !== key) boxes = { key, list: devs.map((d) => ({ id: d.id, level: d.level, z0: d.z0, box: deviceBox(d, tl, f, ppm) })) }
-      const r = pickTwinAt(new THREE.Ray(a, dir), boxes.list, polys, (lv) => floors.get(lv)?.tier ?? 0, f, planeSpecs)
+      const r = pickTwinAt(_ray, boxes.list, polys, (lv) => floors.get(lv)?.tier ?? 0, f, planeSpecs)
       return r ? { hit: r.hit, pt: toLngLat([r.x, r.y]), level: r.hit.level, z0: r.z0, off: r.off, fh: r.fh } : null
     },
+    pickPlane(point, level) {
+      if (!castRay(point)) return null
+      const q = polys.find((x) => x.kind === 'slab' && x.level === level)
+      if (!q || Math.abs(_ray.direction.z) < 1e-9) return null
+      const z = zAt(q.p, true, explodeFactor(k))
+      const t = (z - _ray.origin.z) / _ray.direction.z
+      if (t < 0) return null
+      if (planeSpecs.length) {
+        const span = clipRayToPlanes(_ray.origin.x, _ray.origin.y, _ray.origin.z, _ray.direction.x, _ray.direction.y, _ray.direction.z, planeSpecs)
+        if (!span || t < span[0] - 1e-6 || t > span[1] + 1e-6) return null
+      }
+      return [_ray.origin.x + _ray.direction.x * t, _ray.origin.y + _ray.direction.y * t]
+    },
+  }
+  function castRay(point: { x: number; y: number }): boolean {
+    if (!hasMatrix || !map || !toLocal || map.getZoom() < minZoom) return false
+    const cv = map.getCanvas(), w = cv.clientWidth, h = cv.clientHeight
+    if (!w || !h) return false
+    // Sinar manual: unproject NDC dekat/jauh lewat invers (mainMatrix·origin) → langsung di meter lokal (setFromCamera tidak berlaku untuk matriks MVP MapLibre)
+    const nx = (point.x / w) * 2 - 1, ny = 1 - (point.y / h) * 2
+    inv.copy(lastMatrix).invert()
+    _vA.set(nx, ny, -1).applyMatrix4(inv)
+    _vDir.set(nx, ny, 1).applyMatrix4(inv).sub(_vA).normalize()
+    _ray.set(_vA, _vDir)
+    return true
   }
 }
