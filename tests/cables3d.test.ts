@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { CABLE_CEIL_Z, buildCables3d, cablePath3d, pickProjectedCable, pointToSegmentDist, projectPolyline } from '../src/components/cables3d'
-import { FLOOR_H, Z_EXAG, setFloorHeights } from '../src/links'
+import { FLOOR_H, Z_EXAG, cableHiddenByFloor, setFloorHeights } from '../src/links'
 import { MAP } from '../src/mapPalette'
 import type { Devices, Link } from '../src/types'
 
@@ -162,5 +162,17 @@ describe('pick kabel 3D di ruang layar', () => {
     expect(clipped).toHaveLength(1)
     expect(clipped[0]).toHaveLength(2)
     expect(clipped[0][1]).toEqual({ x: 400, y: 300 })
+  })
+})
+
+describe('cableHiddenByFloor', () => {
+  it('kabel di bawah lantai yang kena sinar = tertutup', () => expect(cableHiddenByFloor([0, 1], 2)).toBe(true))
+  it('salah satu ujung setinggi/lebih tinggi dari lantai = terlihat', () => {
+    expect(cableHiddenByFloor([0, 2], 2)).toBe(false)
+    expect(cableHiddenByFloor([1, 1], 1)).toBe(false)
+  })
+  it('level tak dikenal atau tanpa ujung = tidak dianggap tertutup', () => {
+    expect(cableHiddenByFloor([undefined, 0], 2)).toBe(false)
+    expect(cableHiddenByFloor([], 2)).toBe(false)
   })
 })

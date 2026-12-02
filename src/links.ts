@@ -57,3 +57,7 @@ export function linkMeta(l: Pick<Link, 'via' | 'route'>, a: Dev, b: Dev) {
 export const portKey = (s?: string) => (s ?? '').trim().toLowerCase().replace(/\s+/g, ' ')
 // Bentrok hanya bila dua kabel menunjuk label port yang sama persis
 export const portConflict = (labels: (string | undefined)[]) => { const k = labels.map(portKey); return new Set(k).size < k.length }
+
+/** Kabel tertutup lantai di depannya bila kedua ujungnya lebih rendah dari lantai yang kena sinar klik. Level tak dikenal = tidak dianggap tertutup. */
+export const cableHiddenByFloor = (endLevels: readonly (number | undefined)[], floorLevel: number): boolean =>
+  endLevels.length > 0 && endLevels.every((v) => v !== undefined && v < floorLevel)
