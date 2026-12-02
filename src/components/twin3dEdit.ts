@@ -5,9 +5,9 @@ import type { Building } from '../types'
 import type { TwinHit } from './twin3dGeom'
 
 /** Alat editor yang tetap mengizinkan tampilan 3D aktif. */
-export const EDIT_3D_TOOLS: ReadonlySet<Tool> = new Set<Tool>(['select', 'device', 'link', 'pin'])
+export const EDIT_3D_TOOLS: ReadonlySet<Tool> = new Set<Tool>(['select', 'device', 'link', 'pin', 'ruler'])
 
-/** Mengizinkan 3D saat tidak mengedit, atau saat mengedit dengan alat select/device/link di mode ruangan. */
+/** Mengizinkan 3D saat tidak mengedit, atau saat mengedit dengan alat select/device/link/pin/ruler di mode ruangan. */
 export function canEditIn3d(editing: boolean, tool: Tool, mode: Mode, focus: boolean, planMove: boolean): boolean {
   return !editing || (EDIT_3D_TOOLS.has(tool) && mode !== 'building' && !focus && !planMove)
 }
