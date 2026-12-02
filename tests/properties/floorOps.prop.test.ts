@@ -305,7 +305,7 @@ describe('properti floorOps & dataStore (src/dataStore.ts, src/dataUtil.ts, src/
   // BUG NYATA #1 di src/dataStore.ts:304-321:
   // addFloor dengan `at` di antara rentang tangga [lo, hi] menaikkan salinan atas sebesar +1 tanpa menambah salinan di lantai sisipan `at`.
   // Contoh balasan minimal: lantai [0, 1], tangga di [0, 1], lalu addFloor('b1', 'Sisipan', undefined, 1) -> salinan tangga menjadi [0, 2], melompati lantai 1!
-  it.fails('BUG: addFloor(at) di tengah rentang tangga menyebabkan tangga melompati lantai sisipan', () => {
+  it('REGRESI: addFloor(at) di tengah rentang tangga menyebabkan tangga melompati lantai sisipan', () => {
     seedFloorOps([{ level: 0, name: 'L1' }, { level: 1, name: 'L2' }])
     S().addStair('b1', 0, 1, { pts: rectRing(P(2, 2), P(5, 4)) })
     S().addFloor('b1', 'Sisipan', undefined, 1)
@@ -319,7 +319,7 @@ describe('properti floorOps & dataStore (src/dataStore.ts, src/dataUtil.ts, src/
   // BUG NYATA #2 di src/dataStore.ts:326-337:
   // swapFloors(bid, a, b) menukar level semua ruangan termasuk satu ujung tangga tanpa memperluas/menyesuaikan rentang lantai tangga.
   // Contoh balasan minimal: lantai [0, 1, 2], tangga di [0, 1], lalu swapFloors('b1', 1, 2) -> salinan tangga menjadi [0, 2], melompati lantai 1!
-  it.fails('BUG: swapFloors memindahkan salinan tangga sehingga tangga melompati lantai tengah', () => {
+  it('REGRESI: swapFloors memindahkan salinan tangga sehingga tangga melompati lantai tengah', () => {
     seedFloorOps([{ level: 0, name: 'L1' }, { level: 1, name: 'L2' }, { level: 2, name: 'L3' }])
     S().addStair('b1', 0, 1, { pts: rectRing(P(2, 2), P(5, 4)) })
     S().swapFloors('b1', 1, 2)
@@ -333,7 +333,7 @@ describe('properti floorOps & dataStore (src/dataStore.ts, src/dataUtil.ts, src/
   // BUG NYATA #3 di src/dataStore.ts:404-424:
   // mergeFloors tidak menduplikasi-hapus salinan tangga yang jatuh ke target level yang sama.
   // Contoh balasan minimal: lantai [0, 1], tangga di [0, 1], lalu mergeFloors('b1', [0, 1]) -> ada 2 poligon tangga dengan `stair` ID sama di level 0!
-  it.fails('BUG: mergeFloors pada lantai bertangga menyisakan dua salinan tangga bertumpuk di level yang sama', () => {
+  it('REGRESI: mergeFloors pada lantai bertangga menyisakan dua salinan tangga bertumpuk di level yang sama', () => {
     seedFloorOps([{ level: 0, name: 'L1' }, { level: 1, name: 'L2' }])
     S().addStair('b1', 0, 1, { pts: rectRing(P(2, 2), P(5, 4)) })
     S().mergeFloors('b1', [0, 1])
@@ -345,7 +345,7 @@ describe('properti floorOps & dataStore (src/dataStore.ts, src/dataUtil.ts, src/
   // BUG NYATA #4 di src/dataStore.ts:343-357:
   // removeFloor tidak menolak penghapusan bila gedung hanya memiliki 1 lantai (menghasilkan floors: [] yang melanggar server/validate.ts:49).
   // Contoh balasan minimal: gedung dengan floors = [{ level: 0, name: 'L1' }], removeFloor('b1', 0) -> B().floors.length === 0!
-  it.fails('BUG: removeFloor harus menjaga minimal 1 lantai pada gedung', () => {
+  it('REGRESI: removeFloor harus menjaga minimal 1 lantai pada gedung', () => {
     seedFloorOps([{ level: 0, name: 'L1' }])
     S().removeFloor('b1', 0)
     expect(B().floors.length).toBeGreaterThanOrEqual(1)
@@ -355,7 +355,7 @@ describe('properti floorOps & dataStore (src/dataStore.ts, src/dataUtil.ts, src/
   // (a) mergeBuildings(target, others) mempertahankan Floor.outline target tanpa memeriksa/menggabungkan ruangan dari `others` yang berada di luar Floor.outline target.
   // Contoh balasan minimal: b1 punya outline [0..20] dan floors[0].outline [0..10], b2 punya outline [20..30] tanpa Floor.outline + ruangan di [22..26] pada level 0.
   // Setelah mergeBuildings('b1', ['b2']), ruangan dari b2 tetap di level 0 tetapi berada di luar floorShape(b1, 0)!
-  it.fails('BUG: mergeBuildings menjaga ruangan gedung lain tetap di dalam floorShape lantai hasil', () => {
+  it('REGRESI: mergeBuildings menjaga ruangan gedung lain tetap di dalam floorShape lantai hasil', () => {
     ydoc.transact(() => {
       put([
         { id: 'b1', v: { id: 'b1', name: 'G1', center: P(10, 10), outline: rectRing(P(0, 0), P(20, 20)), zoom: 19, floors: [{ level: 0, name: 'L1', outline: rectRing(P(0, 0), P(10, 10)) }] } },
@@ -421,7 +421,7 @@ describe('properti floorOps & dataStore (src/dataStore.ts, src/dataUtil.ts, src/
   // tidak memeriksa apakah sisi poligon Floor.outline memotong ke luar gedung non-konveks (bentuk L).
   // Contoh balasan minimal: b.outline = L-shape (0..20 x 0..20 tanpa kuadran 10..20 x 10..20),
   // pts = segitiga [P(2,2), P(18,8), P(8,18)] -> semua sudut di dalam L, titik tengah sisi miring P(13,13) di luar gedung!
-  it.fails('BUG: setFloorOutline pada gedung bentuk-L menerima poligon yang sisinya keluar dari denah gedung', () => {
+  it('REGRESI: setFloorOutline pada gedung bentuk-L menerima poligon yang sisinya keluar dari denah gedung', () => {
     const lOutline: Pt[] = [P(0, 0), P(20, 0), P(20, 10), P(10, 10), P(10, 20), P(0, 20)]
     ydoc.transact(() => {
       put([{ id: 'b1', v: { id: 'b1', name: 'L', center: P(10, 10), outline: lOutline, zoom: 19, floors: [{ level: 0, name: 'L1' }] } }], maps.buildings as never)
@@ -444,7 +444,7 @@ describe('properti floorOps & dataStore (src/dataStore.ts, src/dataUtil.ts, src/
   // ke lantai baru yang memakai bentuk `shapeFrom` lebih kecil tanpa mengecek apakah ruangan salinan muat di floorShape baru.
   // Contoh balasan minimal: L0 ikut gedung (0..30) berisi ruangan di (18..24), L1 punya outline (0..10),
   // addFloor('b1', 'L3', 0, undefined, 1) -> ruangan (18..24) disalin ke L3 yang ber-outline (0..10)!
-  it.fails('BUG: addFloor(copyLevel, shapeFrom) menyalin ruangan keluar dari Floor.outline lantai baru', () => {
+  it('REGRESI: addFloor(copyLevel, shapeFrom) menyalin ruangan keluar dari Floor.outline lantai baru', () => {
     seedFloorOps([
       { level: 0, name: 'L1' },
       { level: 1, name: 'L2', outline: rectRing(P(0, 0), P(10, 10)) },

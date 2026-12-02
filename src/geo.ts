@@ -127,6 +127,11 @@ export function polysOverlap(a: Pt[], b: Pt[]) {
   // Poligon cekung berimpit (mis. U di atas U): semua sudut di tepi dan pusat bbox di luar. Uji titik sedikit ke dalam dari tengah tiap sisi
   return inwardPts(a).some((p) => strictIn(p, b)) || inwardPts(b).some((p) => strictIn(p, a))
 }
+// Cincin `inner` di dalam `outer` (menempel tepi boleh): sudut dan titik tengah sisi di dalam, dan tidak ada sisi yang saling silang.
+// Cek sudut saja tidak cukup untuk `outer` cekung (sisi bisa memotong takik bentuk-L)
+export const ringInRing = (inner: Pt[], outer: Pt[]) =>
+  inner.every((p, i) => { const q = inner[(i + 1) % inner.length]; return inRing(p, outer) && inRing([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], outer) })
+  && !inner.some((p, i) => outer.some((c, j) => cross(p, inner[(i + 1) % inner.length], c, outer[(j + 1) % outer.length])))
 // Titik ~5 cm ke dalam dari tengah tiap sisi (arah dalam dari orientasi ring); dinding bersama tetap tidak dianggap tumpang tindih
 function inwardPts(r: Pt[]): Pt[] {
   let s = 0

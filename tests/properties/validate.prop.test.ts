@@ -158,7 +158,7 @@ describe('properti validasi server (server/validate.ts)', () => {
   // BUG NYATA di server/validate.ts:72-78:
   // relation() hanya memeriksa has('buildings', p.building), TIDAK memeriksa apakah p.level ada di building.floors[].
   // Contoh balasan minimal: device/room/door dengan level = 99 pada gedung yang hanya punya floors = [{ level: 0, name: 'L1' }] lolos checkEntity() === null!
-  it.fails('BUG: checkEntity harus menolak ruangan/perangkat/pintu di level lantai yang tidak ada di building.floors', () => {
+  it('REGRESI: checkEntity harus menolak ruangan/perangkat/pintu di level lantai yang tidak ada di building.floors', () => {
     const doc = mkDoc()
     const d1 = doc.getMap('devices').get('d1') as { properties: Record<string, unknown> }
     fc.assert(
@@ -174,7 +174,7 @@ describe('properti validasi server (server/validate.ts)', () => {
   // checkEntity() untuk buildings tidak memeriksa keunikan dan kekontiguan floors[].level (0..n-1),
   // serta tidak memeriksa Floor.outline berada di dalam building.outline.
   // Contoh balasan minimal: building.floors = [{ level: 0, name: 'A' }, { level: 0, name: 'B' }] (duplikat) atau [{ level: 0, name: 'A' }, { level: 5, name: 'B' }] (melompat) lolos checkEntity() === null!
-  it.fails('BUG: checkEntity harus menolak floors[].level duplikat atau melompat serta Floor.outline di luar building.outline', () => {
+  it('REGRESI: checkEntity harus menolak floors[].level duplikat atau melompat serta Floor.outline di luar building.outline', () => {
     const doc = mkDoc()
     const b = doc.getMap('buildings').get('b1') as Record<string, unknown>
     const badFloors = [{ level: 0, name: 'L1' }, { level: 0, name: 'L1-dup' }]
@@ -184,7 +184,7 @@ describe('properti validasi server (server/validate.ts)', () => {
   // BUG NYATA di server/validate.ts:82-89:
   // stillReferenced hanya memeriksa penghapusan building/room/device, belum memblokir penghapusan floor dari building.floors saat entitas di lantai tersebut masih ada (removedFloorInUse dari commit f0f0999 di origin/feat/twin-editor belum masuk ke feat/v4-twin).
   // Contoh balasan minimal: building b1 punya floors [0, 1], room r1 di level 1; klien mengirim update building b1 dengan floors [0] -> attachValidator tidak membatalkan!
-  it.fails('BUG: attachValidator harus menolak penghapusan lantai dari building.floors saat ruangan/perangkat di lantai itu masih ada', async () => {
+  it('REGRESI: attachValidator harus menolak penghapusan lantai dari building.floors saat ruangan/perangkat di lantai itu masih ada', async () => {
     const doc = mkDoc()
     const ed = {}
     const conns = new WeakMap([[ed, { name: 'Ed', role: 'editor' }]])

@@ -1,4 +1,4 @@
-import { fitsBuilding, floorShape, inBuilding, inRing, open, type Pt } from './geo'
+import { fitsBuilding, floorShape, inBuilding, open, ringInRing, type Pt } from './geo'
 import type { Building } from './types'
 import type { Data } from './dataStore'
 
@@ -14,7 +14,7 @@ export const floorAbove = (b: Pick<Building, 'floors'>, level: number) => b.floo
 export const shapeSource = (b: Pick<Building, 'floors'>, active: number, pos: 'top' | 'below') => (pos === 'below' ? floorBelow(b, active) ?? active : Math.max(...b.floors.map((f) => f.level)))
 
 // Semua titik bentuk berada di dalam denah gedung (selubung)
-export const shapeInsideBuilding = (b: Pick<Building, 'outline'>, pts: Pt[]) => pts.length >= 3 && pts.every((p) => inRing(p, b.outline as Pt[]))
+export const shapeInsideBuilding = (b: Pick<Building, 'outline'>, pts: Pt[]) => pts.length >= 3 && ringInRing(pts, b.outline as Pt[])
 
 // Ruangan dan perangkat lantai ini yang berada di luar `shape` (denah gedung + halaman dalam tetap berlaku)
 export function outsideShape(d: Data, b: Building, level: number, outline: Pt[]) {
