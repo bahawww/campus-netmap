@@ -15,7 +15,7 @@ export function runAutoRoute(ids: string[]) {
 }
 
 // Kabel dalam satu lantai (bukan antar lantai/gedung) di antara ids; hanya ini yang bisa dirutekan
-export function intraFloorLinks(linkIds?: Set<string>) {
+function intraFloorLinks(linkIds?: Set<string>) {
   const data = useDataStore.getState().data
   if (!data) return []
   const dev = new Map(data.devices.features.map((f) => [f.properties.id, f.properties]))

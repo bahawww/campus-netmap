@@ -46,7 +46,7 @@ export function useEditorShortcuts() {
       else if (mod && k === 'c') s.copy()
       else if (mod && k === 'v') { e.preventDefault(); s.paste() }
       else if (mod && k === 'd') { e.preventDefault(); s.duplicate() }
-      else if (mod && e.shiftKey && k === 'a') { e.preventDefault(); editorActions().find((a) => a.id === 'select-matching')?.run() }
+      else if (mod && e.shiftKey && k === 'a') { e.preventDefault(); const m = editorActions().find((x) => x.id === 'select-matching'); if (m?.enabled()) m.run() }
       else if (mod && k === 'a') { e.preventDefault(); s.selectAll() }
       else if (mod && k === 'j') { e.preventDefault(); s.mergeRooms() }
       // Tab hanya diambil alih saat fokus di peta/halaman; di panel tetap pindah fokus seperti biasa

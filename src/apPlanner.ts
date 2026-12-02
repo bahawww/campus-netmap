@@ -1,15 +1,13 @@
 import { create } from 'zustand'
 import { apSignalRaster, buildCoverageGrid, DEAD_DBM, DEFAULT_TX, WALL_DB } from './coverage'
 import { useDataStore } from './dataStore'
-import type { EditorAction } from './editorActions'
-import { useEditor } from './editorStore'
+import { roomAt } from './dataUtil'
 import { bbox, center, inBuilding, mPerDeg, open, pointInRing, type Pt } from './geo'
-import { useMapStore } from './store'
 import type { Building, Devices, Rooms } from './types'
 
 const CANDIDATE_STEP_M = 2.5
-const DEFAULT_MAX_NEW = 4
-const DEFAULT_TARGET_DEAD_PCT = 5
+export const DEFAULT_MAX_NEW = 4
+export const DEFAULT_TARGET_DEAD_PCT = 5
 const DEFAULT_BUDGET_MS = 800
 const GHOST_RING_RADIUS_M = 0.65
 const GHOST_RING_STEPS = 24
@@ -211,13 +209,6 @@ export function nextApStart(devices: Devices, buildingId: string, level: number)
 
 export const formatApName = (level: number, seq: number) => `AP-${level + 1}-${String(seq).padStart(2, '0')}`
 
-export function roomNameAt(rooms: Rooms, buildingId: string, level: number, pt: Pt): string {
-  const hit = rooms.features.filter(
-    (f) => f.properties.building === buildingId && f.properties.level === level && pointInRing(pt, open(f.geometry.coordinates[0])),
-  )
-  return (hit.find((f) => f.properties.kind === 'room') ?? hit[0])?.properties.name ?? ''
-}
-
 export function buildApPlanPreview(opts: PlanApsOptions): ApPlanPreview {
   const txPower = opts.txPower ?? DEFAULT_TX
   const result = planAps({ ...opts, txPower })
@@ -225,7 +216,7 @@ export function buildApPlanPreview(opts: PlanApsOptions): ApPlanPreview {
   const items: ApPlanItem[] = result.steps.map((s, i) => ({
     pt: s.pt,
     name: formatApName(opts.level, start + i),
-    room: roomNameAt(opts.rooms, opts.building.id, opts.level, s.pt),
+    room: roomAt(opts.rooms.features, opts.building.id, opts.level, s.pt),
     deadPct: s.deadPct,
   }))
   return { buildingId: opts.building.id, level: opts.level, txPower, result, items }
@@ -270,34 +261,10 @@ export function apPlanPreviewGeoJson(items: ApPlanItem[]): GeoJSON.FeatureCollec
 
 interface ApPlannerStore {
   preview: ApPlanPreview | null
-  focusTick: number
   setPreview: (p: ApPlanPreview | null) => void
-  clear: () => void
-  requestOpen: () => void
 }
 
 export const useApPlanner = create<ApPlannerStore>((set) => ({
   preview: null,
-  focusTick: 0,
   setPreview: (preview) => set({ preview }),
-  clear: () => set({ preview: null }),
-  requestOpen: () => set((s) => ({ focusTick: s.focusTick + 1 })),
 }))
-
-export const apPlannerActions: EditorAction[] = [
-  {
-    id: 'ap-plan',
-    label: 'Rencanakan AP otomatis',
-    group: 'Jaringan',
-    keywords: 'wifi ap planner otomatis coverage sinyal',
-    enabled: () => {
-      const { buildingId, level } = useMapStore.getState()
-      const b = useDataStore.getState().data?.buildings.find((x) => x.id === buildingId)
-      return Boolean(b && b.floors.some((f) => f.level === level))
-    },
-    run: () => {
-      if (!useEditor.getState().editing) useEditor.getState().setEditing(true)
-      useApPlanner.getState().requestOpen()
-    },
-  },
-]
