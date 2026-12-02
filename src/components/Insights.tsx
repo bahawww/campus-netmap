@@ -354,7 +354,7 @@ export function ToolsTab({ data }: { data: Data }) {
             {`Label QR ${buildingId ? 'gedung ini' : 'semua'}`}
           </Button>
         </div>
-        <p className={hint}>PDF: denah per lantai + tabel perangkat dan kabel. Excel: sheet Perangkat dan Kabel.</p>
+        <p className={hint}>PDF: denah per lantai + tabel perangkat, kabel &amp; BOM. Excel: sheet Perangkat, Kabel &amp; BOM Kabel.</p>
       </section>
     </div>
   )

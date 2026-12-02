@@ -50,6 +50,8 @@ export interface DeviceProps {
   ports?: number // jumlah port fisik
   portInfo?: Record<string, { vlan?: string; note?: string }> // keterangan per nomor port ("1", "2", …)
   txPower?: number // AP: daya pancar (dBm), bawaan 20
+  poeBudgetW?: number // switch: anggaran daya PoE (W, 0..2000)
+  poeDrawW?: number // perangkat: konsumsi daya PoE (W, 0..100); kosong = bawaan per jenis (AP 15 W)
   notes?: string
   librenms?: string // hostname atau device_id di LibreNMS bila tidak cocok otomatis lewat IP/nama
 }

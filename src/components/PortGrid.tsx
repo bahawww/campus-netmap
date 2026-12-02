@@ -3,11 +3,12 @@ import { AlertTriangle } from '../icons'
 import { useDataStore } from '../dataStore'
 import type { DeviceProps, Link } from '../types'
 import { portConflict } from '../links'
+import { poeUsage } from '../poe'
 import { cx, inputSm, select } from '../ui'
 
 // Panel port: kotak per port (hijau = terpakai, merah = bentrok/lebih dari satu kabel, abu = kosong). Klik port untuk lihat/ubah VLAN, catatan, dan memasang kabel.
 const num = (s?: string) => { const m = /(\d+)\s*$/.exec(s ?? ''); return m ? Number(m[1]) : null }
-export default function PortGrid({ dev, links, names, editable }: { dev: DeviceProps; links: Link[]; names: Record<string, string>; editable?: boolean }) {
+export default function PortGrid({ dev, links, names, devices, editable }: { dev: DeviceProps; links: Link[]; names: Record<string, string>; devices?: readonly (DeviceProps | { properties: DeviceProps })[]; editable?: boolean }) {
   const updateDevice = useDataStore((s) => s.updateDevice)
   const updateLink = useDataStore((s) => s.updateLink)
   const [sel, setSel] = useState<number | null>(null)
@@ -17,7 +18,9 @@ export default function PortGrid({ dev, links, names, editable }: { dev: DeviceP
   const loose: Link[] = [] // kabel tanpa nomor port
   for (const l of mine) { const n = num(side(l).port); if (n === null) loose.push(l); else byPort.set(n, [...(byPort.get(n) ?? []), l]) }
   const total = Math.max(dev.ports ?? 0, ...byPort.keys(), 0)
-  if (!total && !loose.length) return null
+  const poe = dev.type === 'switch' && devices ? poeUsage(dev.id, devices, links) : null
+  const showPoe = poe !== null && (poe.budget !== null || poe.used > 0)
+  if (!total && !loose.length && !showPoe) return null
   const prefix = /^(.*?)\d*\s*$/.exec(side(mine.find((l) => side(l).port) ?? mine[0] ?? ({} as Link)).port ?? '')?.[1] || 'ether'
   const used = [...byPort.values()].filter((v) => v.length).length
   const over = !!dev.ports && [...byPort.keys()].some((n) => n > dev.ports!)
@@ -83,6 +86,26 @@ export default function PortGrid({ dev, links, names, editable }: { dev: DeviceP
               )}
             </>
           ) : (info?.vlan || info?.note) && <div><small className="text-(--color-muted)">{info.vlan ? `VLAN ${info.vlan}` : ''}{info.vlan && info.note ? ' · ' : ''}{info.note ?? ''}</small></div>}
+        </div>
+      )}
+      {showPoe && poe && (
+        <div className="mt-2 border-t border-(--color-border) pt-2">
+          <div className="flex flex-wrap items-center justify-between gap-1">
+            <strong className="font-title text-(--color-fg)">PoE</strong>
+            <small className={cx('tabular-nums', poe.over ? 'text-(--color-error)' : poe.warn ? 'text-(--color-warning)' : 'text-(--color-muted)')}>
+              {poe.budget !== null
+                ? `${Number(poe.used.toFixed(1))} / ${poe.budget} W (${Math.round(poe.pct ?? 0)}%)${poe.over ? ' · melebihi anggaran' : poe.warn ? ' · hampir penuh' : ''}`
+                : `${Number(poe.used.toFixed(1))} W terpakai`}
+            </small>
+          </div>
+          {poe.budget !== null && (
+            <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-(--color-surface)" role="progressbar" aria-label="Pemakaian PoE" aria-valuenow={Math.round(poe.used)} aria-valuemin={0} aria-valuemax={poe.budget}>
+              <div
+                className={cx('h-full rounded-full transition-[width] duration-(--motion-dur-fast) ease-(--motion-ease-out)', poe.over ? 'bg-(--color-error-fill)' : poe.warn ? 'bg-(--color-warning-fill)' : 'bg-(--color-success-fill)')}
+                style={{ width: `${Math.min(100, poe.pct ?? 0)}%` }}
+              />
+            </div>
+          )}
         </div>
       )}
     </div>
