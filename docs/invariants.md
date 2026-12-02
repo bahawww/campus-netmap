@@ -2,7 +2,7 @@
 
 > **Prinsip kejujuran verifikasi:** Pengujian berbasis properti (`fast-check`) adalah pencarian contoh balasan terarah (falsifikasi statistik), **bukan** bukti formal. Hanya invarian dengan **bukti aljabar lengkap** (ditulis di dokumen ini) yang berstatus **DIBUKTIKAN**. Untuk domain diskret kecil dipakai pemeriksaan exhaustif (*small-scope*). Status **DIPERBAIKI** berarti contoh balasan yang dulu tercatat sebagai `it.fails` sudah diperbaiki dan kini diuji sebagai tes `REGRESI: ...` (atau tes biasa), tanpa bukti formal.
 
-Dokumen ini diperbarui sampai perbaikan invarian 2 dan 10 (transaksi campuran dan kabel dari void). Satu `it.fails` tersisa di `tests/properties/counterexamples.prop.test.ts`: invarian 7(c), batasan toleransi tepi yang disengaja.
+Dokumen ini diperbarui sampai perbaikan invarian 2 dan 10 (transaksi campuran dan kabel dari void). Tidak ada `it.fails` tersisa: invarian 7(c) dinyatakan ulang dengan batas toleransi tepi 2e-7° yang disengaja dan kini diuji sebagai `it` biasa (lihat Rincian 7).
 
 ---
 
@@ -84,11 +84,11 @@ Status di tabel ini mengikuti aturan kejujuran di atas. **DIBUKTIKAN** = ada buk
   - $\forall d \in \text{doors}: \exists r \in \text{rooms}: r.\text{id} = d.\text{room}$.
   - $\forall l \in \text{links}: \exists d_a, d_b \in \text{devices}: d_a.\text{id} = l.a \land d_b.\text{id} = l.b \land l.a \ne l.b$.
 - **Status:** **DIPERBAIKI + DIUJI** untuk transaksi campuran: `flush` di `server/validate.ts` membuang berantai entitas yang merujuk kunci yang baru ditolak (gedung → ruangan/perangkat/pintu, ruangan → pintu, perangkat → kabel) sampai tetap. Alasan aman: kunci yang ditolak tidak ada sebelum transaksi, jadi perujuknya pasti juga baru di transaksi itu. Dua contoh balasan di `counterexamples.prop.test.ts` kini tes `REGRESI`. Transaksi yang hanya mengubah satu entitas: **DIUJI properti** (`958fda9`, `4f34270`, `87d5a45`). Batasan: penolakan *update* (bukan entitas baru) tidak dibuang berantai; data lama yang direvert tetap utuh.
-- **Contoh balasan (baru, belum diperbaiki):** validator memeriksa tiap entitas terhadap isi dokumen **setelah** transaksi, lalu mengembalikan entitas yang gagal satu per satu (Batasan 1).
+- **Contoh balasan (sudah DIPERBAIKI, lihat Status):** sebelum pembuangan berantai di `flush`, validator memeriksa tiap entitas terhadap isi dokumen **setelah** transaksi, lalu mengembalikan entitas yang gagal satu per satu (Batasan 1).
   1. Satu transaksi editor: `buildings.set('b2', {…, name: 'x'.repeat(201)})` dan `rooms.set('r2', {…, building: 'b2'})`. `r2` lolos `relation` karena `b2` ada saat diperiksa; `b2` gagal (`name` > 200) lalu dihapus oleh `flush`. Hasil: `r2.building` menunjuk gedung yang tidak ada.
   2. Sama untuk kabel: `devices.set('d9', {type: 'toaster', …})` dan `links.set('l9', {a: 'd1', b: 'd9'})`. `d9` ditolak dan dihapus; `l9` tetap.
-  - Uji: `inv 2: gedung ditolak + ruangan sah …` dan `inv 2: perangkat ditolak + kabel sah …` (`it.fails`).
-  - Perbaikan tidak kecil: butuh revert per transaksi, atau pemeriksaan ulang rujukan setelah `flush` sampai titik tetap.
+  - Uji: `REGRESI: inv 2: gedung ditolak + ruangan sah …` dan `REGRESI: inv 2: perangkat ditolak + kabel sah …` (dulu `it.fails`, kini `it`).
+  - Perbaikan: pembuangan berantai di `flush` sampai titik tetap (lihat Status).
   - Klien resmi **bisa** memicunya: `importAll` mengirim seluruh berkas sebagai satu transaksi `LOCAL`. Gedung di berkas itu yang ditolak server (nama > 200 karakter, > 200 lantai, koordinat di luar jangkauan, atau sejak `0c9cf14` gedung baru dengan level tak kontigu) meninggalkan ruangan, perangkat, dan pintunya yatim. Aksi editor lain membangun entitas dari data yang sudah lolos, jadi jarang memicunya.
 
 ### 3. `Floor.outline` di dalam `building.outline` dan memuat seluruh isi lantai
@@ -492,9 +492,9 @@ Status di tabel ini mengikuti aturan kejujuran di atas. **DIBUKTIKAN** = ada buk
 
 ---
 
-## Contoh balasan terbuka (`it.fails`)
+## Contoh balasan (dulu `it.fails`, kini semua tertutup)
 
-Pembaruan ini sempat menambah empat `it.fails` di `tests/properties/counterexamples.prop.test.ts`; tiga di antaranya (invarian 2 ×2, invarian 10) sudah diperbaiki dan kini tes `REGRESI`. Tersisa satu: invarian 7(c).
+Pembaruan ini sempat menambah empat `it.fails` di `tests/properties/counterexamples.prop.test.ts`; tiga di antaranya (invarian 2 ×2, invarian 10) sudah diperbaiki dan kini tes `REGRESI`; invarian 7(c) dinyatakan ulang dengan batas toleransi dan kini `it` biasa. Tidak ada yang terbuka.
 
 | Invarian | Input | Uji |
 |---|---|---|
@@ -528,7 +528,7 @@ Diperbaiki dalam pembaruan ini (tes `REGRESI`): level lantai tak kontigu di serv
 
 Pemetaan di atas berasal dari judul commit dan `git show --stat`. Pemetaan baris per baris belum diverifikasi ulang.
 
-Cek mandiri: `grep -rn "REGRESI\|it.fails" tests/properties` (satu `it.fails` tersisa: invarian 7(c)).
+Cek mandiri: `grep -rn "REGRESI\|it.fails" tests/properties` (tidak ada `it.fails` tersisa).
 
 ---
 
