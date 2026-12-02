@@ -90,11 +90,11 @@ export function Tabs<T extends string>({
             onClick={() => onChange(item.id)}
             onKeyDown={(e) => onKey(e, i)}
             className={cx(
-              'relative flex cursor-pointer items-center justify-center font-title transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 disabled:cursor-default disabled:opacity-50 pointer-coarse:min-h-11',
-              layout === 'stack' ? 'flex-col gap-0.5 px-1 py-2 text-micro' : 'gap-2 px-3 py-2 text-caption',
+              'relative flex cursor-pointer items-center justify-center font-title select-none transition-[background-color,border-color,color,opacity,transform] duration-(--motion-dur-fast) ease-(--motion-ease-out) motion-reduce:transition-none enabled:active:scale-[0.98] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 disabled:cursor-default disabled:opacity-50 pointer-coarse:min-h-11 [&_svg]:size-4 [&_svg]:shrink-0',
+              layout === 'stack' ? 'flex-col gap-0.5 px-1.5 py-2 text-micro' : 'gap-1.5 px-3 py-1.5 text-caption',
               variant === 'track'
-                ? cx('rounded-inset', on ? 'bg-(--color-bg) text-(--color-accent)' : 'text-(--color-muted) hover:text-(--color-fg)')
-                : cx('-mb-px border-b-2 pb-2', on ? 'border-(--color-accent) text-(--color-fg)' : 'border-transparent text-(--color-muted) hover:text-(--color-fg)'),
+                ? cx('rounded-inset', on ? 'bg-(--color-bg) text-(--color-accent)' : 'text-(--color-muted) enabled:hover:bg-(--color-bg)/55 enabled:hover:text-(--color-fg)')
+                : cx('-mb-px rounded-chip border-b-2 pb-2', on ? 'border-(--color-accent) text-(--color-fg)' : 'border-transparent text-(--color-muted) enabled:hover:border-(--color-border-strong) enabled:hover:text-(--color-fg)'),
             )}
           >
             {item.icon}

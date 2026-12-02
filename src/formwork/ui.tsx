@@ -1,6 +1,5 @@
 // Komponen Formwork yang dipakai dashboard NetTwin.
 // Primitif umum (Segmented, EmptyState, Badge) disatukan di src/components/ui/ dan diekspor ulang dari sini agar tidak ada implementasi ganda.
-import { Line, LineChart, YAxis } from 'recharts'
 import { useId, type CSSProperties, type ReactNode } from 'react'
 import { TrendingDown, TrendingUp } from '../icons'
 import { cx } from '../components/ui/cx'
@@ -46,23 +45,9 @@ export function BadgeDot({ tone, children, className }: { tone: Tone; children: 
   return <Badge tone={tone} dot className={className}>{children}</Badge>
 }
 
-// ---- Sparkline (charts/Sparkline.tsx)
-export function Sparkline({ values, label, tone = 'neutral', width = 72, height = 28 }: { values: readonly number[]; label: string; tone?: Tone | 'chart-1'; width?: number; height?: number }) {
-  if (values.length < 2) return null
-  const stroke = tone === 'neutral' ? 'var(--color-fg)' : `var(--color-${tone})`
-  return (
-    <span role="img" aria-label={label} className="inline-block shrink-0" style={{ width, height }}>
-      <LineChart accessibilityLayer={false} width={width} height={height} data={values.map((v) => ({ v }))} margin={{ top: 3, right: 3, bottom: 3, left: 3 }}>
-        <YAxis hide domain={['dataMin', 'dataMax']} />
-        <Line dataKey="v" type="linear" stroke={stroke} strokeOpacity={0.75} strokeWidth={1.5} dot={false} isAnimationActive={false} />
-      </LineChart>
-    </span>
-  )
-}
-
 // ---- Delta KPI: panah + teks bernada (positif hijau, negatif merah)
-type DeltaTone = 'positive' | 'negative' | 'neutral'
-function Delta({ tone = 'neutral', children }: { tone?: DeltaTone; children: ReactNode }) {
+export type DeltaTone = 'positive' | 'negative' | 'neutral'
+export function Delta({ tone = 'neutral', children }: { tone?: DeltaTone; children: ReactNode }) {
   return (
     <div className={cx('inline-flex items-center gap-1 text-caption tabular-nums', tone === 'positive' ? 'text-(--color-success)' : tone === 'negative' ? 'text-(--color-error)' : 'text-(--color-muted)')}>
       {tone === 'positive' ? <TrendingUp aria-hidden className="size-4 shrink-0" /> : tone === 'negative' ? <TrendingDown aria-hidden className="size-4" /> : null}
@@ -88,34 +73,12 @@ export function KpiTile({ label, value, variant = 'default', delta, deltaTone, s
   )
 }
 
-// ---- StatStrip: KPI tanpa kartu, dipisah garis tipis (ui/StatStrip.tsx)
-export interface Stat { id: string; label: string; value: string; delta?: string; tone?: DeltaTone; note?: string; spark?: readonly number[] }
-export function StatStrip({ items, label }: { items: readonly Stat[]; label: string }) {
-  return (
-    <section aria-label={label} className="grid grid-cols-2 border-y border-(--color-border) bg-(--color-bg) lg:grid-cols-4">
-      {items.map((s, i) => {
-        return (
-          <div key={s.id} className={cx('flex min-w-0 items-start justify-between gap-3 border-(--color-border) p-5', i % 2 === 0 && 'border-r', i < 2 && 'max-lg:border-b', i === 1 && 'lg:border-r', i === 3 && 'lg:border-r-0')}>
-            <div className="flex min-w-0 flex-col gap-1">
-              <div className="truncate text-caption text-(--color-muted)">{s.label}</div>
-              <div className="text-value font-figure text-(--color-fg) tabular-nums">{s.value}</div>
-              {s.delta && <Delta tone={s.tone}>{s.delta}</Delta>}
-              {s.note && <div className="truncate text-caption text-(--color-muted)">{s.note}</div>}
-            </div>
-            {s.spark && <span className="self-end max-sm:hidden"><Sparkline values={s.spark} label={`Tren ${s.label}`} /></span>}
-          </div>
-        )
-      })}
-    </section>
-  )
-}
-
 // ---- ProgressBar (ui/ProgressBar.tsx): skala selalu dari 0; isi digeser dengan transform, bukan width
 export function Meter({ value, tone = 'neutral', label }: { value: number; tone?: Tone; label: string }) {
   const v = Math.max(0, Math.min(100, value))
   return (
     <div role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(v)} className="h-1.5 w-full overflow-hidden rounded-full bg-(--color-surface-2)">
-      <div className={cx('h-full w-full origin-left rounded-full transition-transform duration-(--motion-dur-base) ease-(--motion-ease-out)', tone === 'neutral' ? 'bg-(--color-neutral)' : TONE_BG[tone])} style={{ transform: `scaleX(${v / 100})` }} />
+      <div className={cx('h-full w-full origin-left rounded-full transition-transform duration-(--motion-dur-base) ease-(--motion-ease-out) motion-reduce:transition-none', tone === 'neutral' ? 'bg-(--color-neutral)' : TONE_BG[tone])} style={{ transform: `scaleX(${v / 100})` }} />
     </div>
   )
 }
@@ -124,6 +87,6 @@ export function Meter({ value, tone = 'neutral', label }: { value: number; tone?
 export const InfoRow = ({ k, v, mono }: { k: string; v: ReactNode; mono?: boolean }) => (
   <div className="flex items-center justify-between gap-3 border-b border-(--color-border) py-2 last:border-b-0">
     <dt className="text-body text-(--color-muted)">{k}</dt>
-    <dd className={cx('min-w-0 truncate text-right text-(--color-fg)', mono ? 'font-mono text-caption' : 'text-body')}>{v}</dd>
+    <dd className={cx('min-w-0 truncate text-right text-(--color-fg) tabular-nums', mono ? 'font-mono text-caption' : 'text-body')}>{v}</dd>
   </div>
 )

@@ -8,7 +8,7 @@ import {
   labelStyle3d,
   type Label3dSource,
 } from '../src/components/labels3d'
-import { FLOOR_H, deviceCube, setFloorHeights } from '../src/links'
+import { FLOOR_H, Z_EXAG, deviceCube, setFloorHeights } from '../src/links'
 import { MAP } from '../src/mapPalette'
 
 const src = (
@@ -32,7 +32,7 @@ describe('label perangkat 3D', () => {
     const cube = deviceCube(pt, 'A', 1)!
     expect(labelPos3d(pt, 'A', 1)).toEqual([pt[0], pt[1], cube.top + LABEL_Z_OFFSET])
     // Gedung B memakai tinggi lantai bawaan FLOOR_H
-    expect(labelPos3d(pt, 'B', 1)).toEqual([pt[0], pt[1], FLOOR_H + 1.3 + LABEL_Z_OFFSET])
+    expect(labelPos3d(pt, 'B', 1)).toEqual([pt[0], pt[1], FLOOR_H * Z_EXAG + 4.1 + LABEL_Z_OFFSET])
   })
 
   it('melewati perangkat di lantai basement (level < 0)', () => {
@@ -56,13 +56,17 @@ describe('label perangkat 3D', () => {
     expect(labels).toHaveLength(2)
     expect(labels[0]).toEqual({
       text: 'SW-Core',
-      pos: [110.43, -7.05, 1.3 + LABEL_Z_OFFSET],
+      pos: [110.43, -7.05, 4.1 + LABEL_Z_OFFSET],
+      z0: 0,
+      off: 4.1 + LABEL_Z_OFFSET,
       color: MAP.light.surface.fg,
       halo: MAP.light.room.halo,
     })
     expect(labels[1]).toEqual({
       text: 'AP-201',
-      pos: [110.431, -7.051, 7.5 + 1.3 + LABEL_Z_OFFSET],
+      pos: [110.431, -7.051, 7.5 * Z_EXAG + 4.1 + LABEL_Z_OFFSET],
+      z0: 7.5,
+      off: 4.1 + LABEL_Z_OFFSET,
       color: MAP.light.sig.down,
       halo: MAP.light.room.halo,
     })

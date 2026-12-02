@@ -29,6 +29,33 @@ describe('validator server', () => {
   })
 })
 
+describe('validator: denah latar', () => {
+  const doc = new Y.Doc()
+  const b = data.buildings[0]
+  const plan = { file: 'abc', center: [b.center[0], b.center[1]], width: 30, ratio: 0.7, rot: 0, opacity: 0.6 }
+  const [x, y] = [b.center[0], b.center[1]], d = 0.0002
+  const quad = [[x, y], [x + d, y], [x + d, y - d], [x, y - d]]
+  const run = (p: Record<string, unknown>) => checkEntity(doc as never, 'buildings', b.id, { ...b, floors: [{ ...b.floors[0], plan: { ...plan, ...p } }, ...b.floors.slice(1)] })
+  it('menerima denah wajar', () => {
+    expect(run({})).toBeNull()
+    expect(run({ hidden: true, locked: false, corners: quad })).toBeNull()
+  })
+  it('menolak opacity, hidden, ukuran di luar batas', () => {
+    expect(run({ opacity: 5 })).toBeTruthy()
+    expect(run({ opacity: -0.1 })).toBeTruthy()
+    expect(run({ hidden: 'ya' })).toBeTruthy()
+    expect(run({ width: 0 })).toBeTruthy()
+    expect(run({ width: 1e9 })).toBeTruthy()
+    expect(run({ ratio: 0 })).toBeTruthy()
+    expect(run({ rot: 99999 })).toBeTruthy()
+  })
+  it('menolak sudut: luas nol atau saling silang', () => {
+    expect(run({ corners: [[x, y], [x, y], [x, y], [x, y]] })).toBeTruthy()
+    expect(run({ corners: [[x, y], [x + d, y], [x + 2 * d, y], [x + 3 * d, y]] })).toBeTruthy() // segaris
+    expect(run({ corners: [quad[0], quad[2], quad[1], quad[3]] })).toBeTruthy() // dasi (self-intersect)
+  })
+})
+
 describe('validator: pengirim transaksi (gagal tertutup)', async () => {
   const { attachValidator, makeWhoOf } = await import('../server/validate')
   const { SERVER } = await import('../server/kinds')

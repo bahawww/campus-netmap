@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { open, sizeM, type Pt } from '../src/geo'
-import { deviceCube, FLOOR_H, linkScope, riseBetween, setFloorHeights } from '../src/links'
+import { deviceCube, elevation, elevation3d, floorH3d, FLOOR_H, Z_EXAG, linkScope, riseBetween, setFloorHeights } from '../src/links'
 
 describe('panjang vertikal kabel', () => {
   it('memakai tinggi lantai bawaan 3,5 m', () => {
@@ -18,20 +18,31 @@ describe('panjang vertikal kabel', () => {
     expect(linkScope(d('a', 0), d('a', 1))).toBe('cross-floor')
     expect(linkScope(d('a', 0), d('b', 0))).toBe('backbone')
   })
-  it('deviceCube: poligon ~0,8 m di ketinggian lantai, skip basement', () => {
+  it('eksagerasi 3D hanya di render: elevation asli tetap, elevation3d = asli x Z_EXAG', () => {
+    setFloorHeights([{ id: 'b', floors: [{ level: 0, height: 4 }, { level: 1 }] }])
+    expect(elevation('b', 1)).toBe(4)
+    expect(elevation3d('b', 1)).toBe(4 * Z_EXAG)
+    expect(floorH3d('b', 1)).toBe(FLOOR_H * Z_EXAG)
+    expect(elevation3d('b', 0)).toBe(0)
+  })
+  it('deviceCube: tiang + kepala ~2,2 m di ketinggian lantai, skip basement', () => {
     setFloorHeights([{ id: 'b', floors: [{ level: 0, height: 4 }, { level: 1 }] }])
     const pt: Pt = [110.4343, -7.0528]
     const c0 = deviceCube(pt, 'b', 0)!
-    expect(c0.base).toBeCloseTo(0.3)
-    expect(c0.top).toBeCloseTo(1.3)
+    expect(c0.base).toBeCloseTo(2.1)
+    expect(c0.top).toBeCloseTo(4.1)
     expect(c0.ring).toHaveLength(5)
     expect(c0.ring[0]).toEqual(c0.ring[4])
     const sz = sizeM(open(c0.ring))
-    expect(sz.w).toBeCloseTo(0.8, 2)
-    expect(sz.h).toBeCloseTo(0.8, 2)
+    expect(sz.w).toBeCloseTo(2.2, 2)
+    expect(sz.h).toBeCloseTo(2.2, 2)
     const c1 = deviceCube(pt, 'b', 1)!
-    expect(c1.base).toBeCloseTo(4.3)
-    expect(c1.top).toBeCloseTo(5.3)
+    expect(c1.base).toBeCloseTo(4 * Z_EXAG + 2.1)
+    expect(c1.top).toBeCloseTo(4 * Z_EXAG + 4.1)
+    // slider terurai: k = 0 → tinggi asli, k = 3 → 4x; z0 tetap tinggi lantai asli
+    expect(deviceCube(pt, 'b', 1, 2.2, 0)!.base).toBeCloseTo(4 + 2.1)
+    expect(deviceCube(pt, 'b', 1, 2.2, 3)!.base).toBeCloseTo(16 + 2.1)
+    expect(c1.z0).toBe(4)
     expect(deviceCube(pt, 'b', -1)).toBeNull()
   })
 })

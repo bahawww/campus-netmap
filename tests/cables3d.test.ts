@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { CABLE_CEIL_Z, buildCables3d, cablePath3d, pickProjectedCable, pointToSegmentDist, projectPolyline } from '../src/components/cables3d'
-import { FLOOR_H, setFloorHeights } from '../src/links'
+import { FLOOR_H, Z_EXAG, setFloorHeights } from '../src/links'
 import { MAP } from '../src/mapPalette'
 import type { Devices, Link } from '../src/types'
 
@@ -23,8 +23,8 @@ describe('jalur kabel 3D', () => {
     const b = dev('b', 'A', 1, [110.431, -7.051])
     const pts = cablePath3d({ route: 'straight' }, a, b)
     expect(pts).toEqual([
-      [110.43, -7.05, 4 + CABLE_CEIL_Z],
-      [110.431, -7.051, 4 + CABLE_CEIL_Z],
+      [110.43, -7.05, 4 * Z_EXAG + CABLE_CEIL_Z],
+      [110.431, -7.051, 4 * Z_EXAG + CABLE_CEIL_Z],
     ])
   })
 
@@ -39,8 +39,8 @@ describe('jalur kabel 3D', () => {
     expect(pts[1][2]).toBe(CABLE_CEIL_Z)
     expect(pts[2][0]).toBeCloseTo(110.431, 6)
     expect(pts[2][1]).toBeCloseTo(-7.051, 6)
-    expect(pts[2][2]).toBe(7.5 + CABLE_CEIL_Z)
-    expect(pts[3]).toEqual([110.432, -7.052, 7.5 + CABLE_CEIL_Z])
+    expect(pts[2][2]).toBe(7.5 * Z_EXAG + CABLE_CEIL_Z)
+    expect(pts[3]).toEqual([110.432, -7.052, 7.5 * Z_EXAG + CABLE_CEIL_Z])
   })
 
   it('kabel antar lantai dengan titik belok memakai riser di titik tengah', () => {
@@ -50,8 +50,8 @@ describe('jalur kabel 3D', () => {
     expect(pts).toEqual([
       [110.43, -7.05, CABLE_CEIL_Z],
       [110.431, -7.05, CABLE_CEIL_Z],
-      [110.431, -7.05, 4 + CABLE_CEIL_Z],
-      [110.432, -7.052, 4 + CABLE_CEIL_Z],
+      [110.431, -7.05, 4 * Z_EXAG + CABLE_CEIL_Z],
+      [110.432, -7.052, 4 * Z_EXAG + CABLE_CEIL_Z],
     ])
   })
 
@@ -60,11 +60,11 @@ describe('jalur kabel 3D', () => {
     const b = dev('b', 'B', 1, [110.435, -7.055])
     const pts = cablePath3d({ via: [[110.432, -7.052]] }, a, b)!
     expect(pts).toEqual([
-      [110.43, -7.05, 4 + CABLE_CEIL_Z],
+      [110.43, -7.05, 4 * Z_EXAG + CABLE_CEIL_Z],
       [110.43, -7.05, 0],
       [110.432, -7.052, 0],
       [110.435, -7.055, 0],
-      [110.435, -7.055, FLOOR_H + CABLE_CEIL_Z],
+      [110.435, -7.055, FLOOR_H * Z_EXAG + CABLE_CEIL_Z],
     ])
   })
 

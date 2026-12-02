@@ -59,16 +59,16 @@ const matches = (q: string, fields: (string | undefined)[]) => {
 }
 
 // Command Palette global (Ctrl+K / Cmd+K): cari lintas perangkat, gedung & ruangan, alarm aktif, halaman, dan aksi cepat.
-export default function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
+export default function CommandPalette({ open, onClose, initialQuery }: { open: boolean; onClose: () => void; initialQuery?: () => string }) {
   return (
     <Dialog open={open} onClose={onClose} title="Pencarian cepat" size="md">
-      {open && <CommandPaletteBody onClose={onClose} />}
+      {open && <CommandPaletteBody onClose={onClose} initialQuery={initialQuery} />}
     </Dialog>
   )
 }
 
-function CommandPaletteBody({ onClose }: { onClose: () => void }) {
-  const [query, setQuery] = useState('')
+function CommandPaletteBody({ onClose, initialQuery }: { onClose: () => void; initialQuery?: () => string }) {
+  const [query, setQuery] = useState(() => initialQuery?.() ?? '')
   const [activeIdx, setActiveIdx] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
