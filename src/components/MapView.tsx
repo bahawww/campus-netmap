@@ -27,7 +27,7 @@ import { splitPreview } from '../split'
 import { effStatus, useLiveDevices } from '../live'
 import { deviceColor, deviceTelemetryStatus, floorHealthOf, linkTelemetry, useColorMode, useTelemetry } from '../telemetry'
 import { useAlarms } from '../alarms'
-import { muteStyleLayer } from '../basemap'
+import { basemapLayerHidden, muteStyleLayer } from '../basemap'
 import { useTheme } from '../theme'
 import { EXPLODE_DEFAULT, cableHiddenByFloor, deviceCube, elevation, explodeFactor, linkMeta, riseBetween } from '../links'
 import { buildStoreys3d } from './storeys3d'
@@ -207,6 +207,7 @@ export default function MapView({
   const baseStyle = useBaseStyle(dark)
   // Konteks WebGL pulih: custom layer three.js memegang buffer/program lama yang sudah mati → naikkan epoch agar layer 3D dipasang ulang
   const [ctxEpoch, setCtxEpoch] = useState(0)
+  const [mapLoaded, setMapLoaded] = useState(false) // peta sudah onLoad: efek visibilitas basemap tidak bergantung pada urutan render
   useEffect(() => {
     const m = mapRef.current?.getMap()
     if (!m) return
@@ -1138,13 +1139,20 @@ export default function MapView({
     const bg = baseStyle.layers.find((l) => l.type === 'background')
     const apply = () => {
       ensureMapImages(m, pal)
-      baseStyle.layers.forEach((l) => { if (l.type !== 'background' && m.getLayer(l.id)) m.setLayoutProperty(l.id, 'visibility', focusOn ? 'none' : 'visible') })
       if (bg && m.getLayer(bg.id)) m.setPaintProperty(bg.id, 'background-color', focusOn ? pal.focusGround : ((bg.paint as Record<string, string> | undefined)?.['background-color'] ?? pal.ground))
       if (focusOn) { const b = bbox(building.outline as Pt[]); m.fitBounds([[b.minX, b.minY], [b.maxX, b.maxY]], { padding: { top: 70, left: 90, right: 70, bottom: 80 }, bearing: 0, pitch: 0, maxZoom: 21, duration: 600 }) }
     }
     if (m.isStyleLoaded()) apply(); else m.once('idle', apply)
     return () => { m.off('idle', apply) }
   }, [focusOn, baseStyle, dark]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Visibilitas peta dasar: satu penulis untuk fokus dan 3D (K8). Tema baru memuat ulang style, jadi efek ikut jalan lagi.
+  useEffect(() => {
+    const m = mapRef.current?.getMap()
+    if (!m || !baseStyle || !mapLoaded) return
+    const apply = () => baseStyle.layers.forEach((l) => { if (l.type !== 'background' && m.getLayer(l.id)) m.setLayoutProperty(l.id, 'visibility', basemapLayerHidden(l.id, { focus: focusOn, show3d }) ? 'none' : 'visible') })
+    if (m.isStyleLoaded()) apply(); else m.once('idle', apply)
+    return () => { m.off('idle', apply) }
+  }, [focusOn, show3d, baseStyle, dark, mapLoaded]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!baseStyle) return <p style={{ padding: 16 }}>Memuat peta...</p>
 
@@ -1190,7 +1198,7 @@ export default function MapView({
       cooperativeGestures={preview}
       locale={preview ? GESTURE_ID : undefined}
       dragRotate={!focusOn}
-      onLoad={(e) => { ensureMapImages(e.target, pal); setNearZoom(e.target.getZoom() >= FLOOR_ZOOM); foldAttribution(e.target.getContainer()); if (show3d) { try { e.target.setGlobalStateProperty(EXPLODE_STATE, explodeRef.current) } catch { /* abaikan */ } setCtxEpoch((n) => n + 1) } }}
+      onLoad={(e) => { setMapLoaded(true); ensureMapImages(e.target, pal); setNearZoom(e.target.getZoom() >= FLOOR_ZOOM); foldAttribution(e.target.getContainer()); if (show3d) { try { e.target.setGlobalStateProperty(EXPLODE_STATE, explodeRef.current) } catch { /* abaikan */ } setCtxEpoch((n) => n + 1) } }}
       onStyleData={(e) => { if (!e.target.hasImage('dev-router')) ensureMapImages(e.target, pal) }}
       onClick={onClick}
       onMouseDown={onMouseDown}

@@ -58,6 +58,16 @@ const mute = (s: string) => {
 const walk = (v: unknown, conv: (s: string) => string): unknown =>
   typeof v === 'string' ? conv(v) : Array.isArray(v) ? v.map((x) => walk(x, conv)) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x, conv)])) : v
 
+// Detail peta dasar yang tidak dibutuhkan saat twin 3D aktif: jalan minor/layanan/jalur kaki/ramp (+casing), lapangan kecil, air kecil, batas admin tingkat rendah.
+// Jalan utama, gedung, air besar, taman, dan rel tetap. Hanya dipakai di 3D; 2D tidak disentuh. Sumber draw call: K8 (basemap ~93% di 3D).
+const DETAIL_3D = /^(road|bridge|tunnel)_(minor|street|service_track|path_pedestrian|link)(_casing)?$/
+const DETAIL_3D_IDS = new Set(['landuse_pitch', 'landuse_track', 'waterway_other', 'boundary_3', 'boundary_disputed', 'road_area_pattern'])
+// Dipanggil per layer non-background. Fokus gedung selalu menyembunyikan semua layer (perilaku lama).
+export function basemapLayerHidden(id: string, mode: { focus: boolean; show3d: boolean }): boolean {
+  if (mode.focus) return true
+  return mode.show3d && (DETAIL_3D.test(id) || DETAIL_3D_IDS.has(id))
+}
+
 export function muteStyleLayer<T extends { paint?: Record<string, unknown> }>(l: T, dark = false): T {
   if (!l.paint) return l
   const conv = dark ? darken : mute
