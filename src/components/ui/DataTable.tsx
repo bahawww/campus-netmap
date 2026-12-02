@@ -47,7 +47,7 @@ export function Table({
 
 export function TableHead({ sticky = false, children }: { sticky?: boolean; children: ReactNode }) {
   return (
-    <thead className={cx(sticky && 'sticky top-0 z-1 bg-(--color-bg)')}>
+    <thead className={cx(sticky && 'sticky top-0 z-1 bg-(--table-head-bg,var(--fw-surface))')}>
       <tr className="border-b border-(--color-border)">{children}</tr>
     </thead>
   )
@@ -173,6 +173,7 @@ export interface DataColumn<T> {
   cell: (row: T) => ReactNode
 }
 
+// stickyHeader: latar header mengikuti permukaan induk (kartu plain = surface); kartu outline menimpa lewat [--table-head-bg:var(--fw-bg)].
 // DataTable: tabel dengan sort, densitas, dan mode kartu opsional di < md (PLAN.md §4).
 export function DataTable<T>({
   caption,

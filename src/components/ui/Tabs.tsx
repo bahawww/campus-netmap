@@ -94,7 +94,7 @@ export function Tabs<T extends string>({
               layout === 'stack' ? 'flex-col gap-0.5 px-1.5 py-2 text-micro' : 'gap-1.5 px-3 py-1.5 text-caption',
               variant === 'track'
                 ? cx('rounded-inset', on ? 'bg-(--color-bg) text-(--color-accent)' : 'text-(--color-muted) enabled:hover:bg-(--color-bg)/55 enabled:hover:text-(--color-fg)')
-                : cx('-mb-px rounded-chip border-b-2 pb-2', on ? 'border-(--color-accent) text-(--color-fg)' : 'border-transparent text-(--color-muted) enabled:hover:border-(--color-border-strong) enabled:hover:text-(--color-fg)'),
+                : cx('rounded-chip border-b-2 pb-2', on ? 'border-(--color-accent) text-(--color-fg)' : 'border-transparent text-(--color-muted) enabled:hover:border-(--color-border-strong) enabled:hover:text-(--color-fg)'),
             )}
           >
             {item.icon}
