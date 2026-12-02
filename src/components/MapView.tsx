@@ -285,6 +285,8 @@ export default function MapView({
   const labels3dRef = useRef<{ layer: import('./labels3d').Labels3dLayer; build: typeof import('./labels3d').buildLabels3d } | null>(null)
   const explodeRef = useRef(EXPLODE_DEFAULT)
   const twin = useTwin3d({ mapRef, show3d, devices, links, traceColor: pal.b3d.trace, cables: cables3dRef, labels: labels3dRef, explodeRef, onEscape: () => setCablePopup(null) })
+  // 3D: perangkat terpilih (dari peta, daftar, atau pencarian) langsung menampilkan jalur ke inti
+  useEffect(() => { if (show3d) twin.setTraceSel(selectedId ? { kind: 'dev', id: selectedId } : null) }, [show3d, selectedId]) // eslint-disable-line react-hooks/exhaustive-deps
   const hiddenFloor = (b: string, lv: number) => show3d && !overview && b === building.id && floorTier(twin.mode, true, lv, level) === 3
   // Mode 3D: tiap lantai = pelat tipis + dinding ruangan + bingkai tepi (storeys3d). Geometri di-memo terpisah dari status/lantai aktif agar ganti lantai murah
   const storeys = useMemo(() => (show3d ? buildStoreys3d(buildings, rooms) : []), [show3d, buildings, rooms])
@@ -496,7 +498,6 @@ export default function MapView({
     if (!editing) {
       const fl = feats.find((x) => x.layer.id.startsWith('bld-3d'))
       if (fl && !dev) return select(null, fl.properties?.level as number, fl.properties?.id as string) // klik balok lantai = masuk ke gedung + lantai itu
-      if (dev && show3d && id) twin.setTraceSel({ kind: 'dev', id }) // 3D: tampilkan jalur ke inti
       if (dev) return select(id ?? null, dev.properties?.level as number, dev.properties?.building as string) // dari ringkasan: masuk ke gedung + lantai perangkat itu
       if (bf && (overview || bf.properties?.id !== building.id)) return setBuilding(bf.properties?.id as string) // klik gedung (dari ringkasan, atau gedung lain) = pindah ke gedung itu
       return select(null)
@@ -973,7 +974,7 @@ export default function MapView({
         )
       })()}
 
-      {selected && selected.properties.building === building.id && selected.properties.level === level && (() => {
+      {selected && !show3d && selected.properties.building === building.id && selected.properties.level === level && (() => {
         const st = effStatus(selected.properties, live)
         const ctaCls = detailCta === 'desktop' ? 'inline-flex max-[700px]:hidden' : detailCta === 'mobile' ? 'hidden max-[700px]:inline-flex' : 'inline-flex'
         return (
