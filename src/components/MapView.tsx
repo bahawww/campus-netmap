@@ -32,6 +32,7 @@ import { useTwin3d } from './twin3dState'
 import { Twin3dControls } from './twin3dControls'
 import type { FloorState, Twin3dLayer } from './twin3dScene'
 import type { TwinDevice } from './twin3dGeom'
+import { canEditIn3d, canPlaceDevices3d, computeDrag3dEntries, mapTwin3dClick, toLngLatFrame } from './twin3dEdit'
 import { stairDir, stairInfo, stairLines, stairParts } from '../stairs'
 import { planCorners, planUrl, shiftPlan, usePlan } from '../plan'
 import UnderlayLayer from './UnderlayLayer'
@@ -163,10 +164,10 @@ export default function MapView({
   const hid = (c: Parameters<typeof isVisible>[0]) => editing && !isVisible(c, lay)
   const [hover, setHover] = useState<string | null>(null)
   const [hover3d, setHover3d] = useState(false) // kursor tangan di atas perangkat/kabel 3D
+  const [hover3dDev, setHover3dDev] = useState<string | null>(null)
   const [cablePopup, setCablePopup] = useState<{ id: string; lng: number; lat: number; label: string; down: boolean } | null>(null)
   const [bearing, setBearing] = useState(0)
   const [is3d, set3d] = useState(false)
-  const show3d = is3d && !editing
   const initZoom = initialCamera ? (initialCamera.zoom ?? building.zoom) : (overview ? HOME.zoom : building.zoom)
   const [nearZoom, setNearZoom] = useState(initZoom >= FLOOR_ZOOM)
   const focus = useEditor((st) => st.focus)
@@ -199,6 +200,15 @@ export default function MapView({
   // Denah latar lantai aktif (mode edit saja); planMove = seret di peta menggeser gambar denah
   const plan = editing && !overview ? building.floors.find((f) => f.level === level)?.plan : undefined
   const planMove = usePlan((st) => st.adjust) && !!plan && !plan.hidden && !plan.locked && !(editing && !isPickable('plan', lay))
+  const can3d = canEditIn3d(editing, tool, mode, focusOn, planMove)
+  const show3d = is3d && can3d
+  const wasCan3d = useRef(true)
+  useEffect(() => {
+    if (is3d && editing && !can3d && wasCan3d.current) {
+      useEditor.setState({ notice: 'Alat gambar poligon/lantai memakai tampilan 2D' })
+    }
+    wasCan3d.current = can3d
+  }, [is3d, editing, can3d])
 
   // Pindah gedung: terbang ke gedung itu
   const first = useRef(true)
@@ -333,7 +343,7 @@ export default function MapView({
   const explodeRef = useRef(EXPLODE_DEFAULT)
   const twin = useTwin3d({ mapRef, show3d, devices, links, traceColor: pal.b3d.trace, cables: cables3dRef, labels: labels3dRef, scene: twin3dRef, explodeRef, onEscape: () => setCablePopup(null) })
   // 3D: perangkat terpilih (dari peta, daftar, atau pencarian) langsung menampilkan jalur ke inti
-  useEffect(() => { if (show3d) twin.setTraceSel(selectedId ? { kind: 'dev', id: selectedId } : null) }, [show3d, selectedId]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (show3d) twin.setTraceSel(!editing && selectedId ? { kind: 'dev', id: selectedId } : null) }, [show3d, editing, selectedId]) // eslint-disable-line react-hooks/exhaustive-deps
   const hiddenFloor = (b: string, lv: number) => show3d && !overview && b === building.id && floorTier(twin.mode, true, lv, level) === 3
   // Mode 3D: storeys3d = geometri saja (di-memo terpisah dari status/lantai aktif). Gedung terpilih (zoom ≥ LOD_ZOOM) digambar layer three.js twin3dScene;
   // gedung lain + seluruh ringkasan + gedung terpilih di zoom jauh = balok massing fill-extrusion (kind mass/cap)
@@ -346,6 +356,7 @@ export default function MapView({
     storeys: storeys.filter((f) => f.properties.id === building.id && (f.properties.kind === 'slab' || f.properties.kind === 'wall' || f.properties.kind === 'step')),
     anchor: building.outline[0] as Pt, // jangkar RTC: koordinat lokal relatif titik ini
   }), [storeys, overview, building])
+  const toLngLat3d = useMemo(() => (twinBld.anchor ? toLngLatFrame(twinBld.anchor) : null), [twinBld.anchor])
   // Tier (mode tampilan) + kesehatan per lantai gedung terpilih → uniform shader; ganti lantai/mode tanpa bangun ulang geometri
   const twinFloors = useMemo(() => new globalThis.Map<number, FloorState>(overview ? [] : building.floors.map((f) => {
     const h = healthOf(building.id, f.level).health
@@ -366,9 +377,10 @@ export default function MapView({
   // Perangkat 3D (InstancedMesh per tipe): badan netral (pilih = warna seleksi), status lewat warna LED; di luar jejak kabel diredupkan
   const twinDevices = useMemo<TwinDevice[]>(() => dev3dItems.map(({ id, type, level: lv, status, pt, cube }) => {
     const dim = !!twin.traceDevices && !twin.traceDevices.has(id)
+    const sel = id === selectedId || (editing && (selectedIds.includes(id) || id === linkFrom))
     const led = dim ? pal.b3d.dim : maint.includes(id) ? pal.sig.maint : status === 'down' ? pal.sig.down : status === 'none' ? pal.sig.unknown : pal.sig.normal
-    return { id, type, level: lv, pt, z0: cube.z0, ceil: cube.offTop, body: dim ? pal.b3d.dim : id === selectedId ? pal.sig.select : pal.b3d.body, led }
-  }), [dev3dItems, selectedId, twin.traceDevices, maint, pal])
+    return { id, type, level: lv, pt, z0: cube.z0, ceil: cube.offTop, body: dim ? pal.b3d.dim : sel ? pal.sig.select : pal.b3d.body, led }
+  }), [dev3dItems, selectedId, editing, selectedIds, linkFrom, twin.traceDevices, maint, pal])
   const was3d = useRef(false)
   useEffect(() => {
     const m = mapRef.current
@@ -577,7 +589,7 @@ export default function MapView({
     const d3 = t3?.kind === 'device' ? devices.features.find((x) => x.properties.id === t3.id)?.properties : undefined
     const dev = (feats.find(isDev)?.properties ?? d3) as { id: string; level: number; building: string } | undefined
     // Kabel custom layer juga tidak masuk e.features; cek pick layar sesudah perangkat, sebelum lantai/gedung
-    if (show3d && !dev) {
+    if (show3d && !dev && !editing) {
       const cid = cables3dRef.current?.layer.pick(e.point)
       if (cid) {
         if (sim) useAnalysis.getState().toggleSimLink(cid)
@@ -614,6 +626,23 @@ export default function MapView({
       return select(null)
     }
     if (justDragged() || planMove) return
+    if (show3d && editing && toLngLat3d) {
+      const cid = !dev && tool === 'select' ? cables3dRef.current?.layer.pick(e.point) ?? null : null
+      const act = mapTwin3dClick({ tool, hit: t3, cableId: cid, buildingId: building.id, shiftKey: e.originalEvent.shiftKey, toLngLat: toLngLat3d })
+      if (act.type === 'linkClick') return linkClick(act.deviceId)
+      if (act.type === 'addDevice') {
+        const ids = useDataStore.getState().addDevices(act.buildingId, act.level, [{ type: useEditor.getState().deviceType, pt: act.pt }])
+        useEditor.setState(ids.length ? { selectedIds: ids, notice: '' } : { notice: 'Titik di luar bentuk lantai' })
+        return
+      }
+      if (act.type === 'select') {
+        if (act.toggle) toggle(act.ids[0])
+        else selectRooms(act.ids)
+        return
+      }
+      if (act.type === 'clear') { selectRooms([]); return }
+      return
+    }
     const fb = (dev ? dev.building : f?.properties?.building) as string | undefined
     if (fb && fb !== building.id && tool === 'select') return setBuilding(fb) // klik isi gedung lain = pindah ke gedung itu (bukan memilih objeknya)
     if (bmode && tool === 'select') return bf && bf.properties?.id !== building.id ? setBuilding(bf.properties?.id as string) : undefined
@@ -629,6 +658,7 @@ export default function MapView({
   // Banyak perangkat/ruangan terpilih bergerak bersama. Gerakan < 4 px dianggap klik biasa.
   type Grab = { x: number; y: number; moved: boolean; start: Pt } & (
     | { kind: 'dev'; ids: string[]; orig: Record<string, Pt> }
+    | { kind: 'dev3d'; ids: string[]; level: number; orig: Record<string, Pt>; startPt: Pt; lastEntries: [string, Pt][] | null }
     | { kind: 'room'; ids: string[]; orig: Record<string, Pt[]>; last: Pt }
     | { kind: 'link'; id: string; path: Pt[]; at: number; idx: number | null; orig: Pick<Link, 'via' | 'route'> }
     | { kind: 'plan'; center: Pt; corners?: FloorPlan['corners']; bid: string; level: number }
@@ -645,6 +675,21 @@ export default function MapView({
       return void mapRef.current?.getMap().dragPan.disable()
     }
     if (!editing || bmode || tool !== 'select') return
+    if (show3d) {
+      const t3 = twin3dRef.current?.layer.pick(e.point, true)
+      if (t3?.kind !== 'device' || !toLngLat3d) return
+      const f = devices.features.find((x) => x.properties.id === t3.id)
+      if (!f || f.properties.building !== building.id) return
+      const lv = f.properties.level
+      const startLocal = twin3dRef.current?.layer.pickPlane(e.point, lv)
+      const startPt = startLocal ? toLngLat3d(startLocal) : (f.geometry.coordinates as Pt)
+      const hereDevs = devices.features.filter((x) => x.properties.building === building.id && x.properties.level === lv)
+      const ids = selectedIds.includes(t3.id) ? hereDevs.filter((x) => selectedIds.includes(x.properties.id)).map((x) => x.properties.id) : [t3.id]
+      if (!selectedIds.includes(t3.id)) selectRooms([t3.id])
+      grab.current = { ...base, kind: 'dev3d', ids, level: lv, orig: Object.fromEntries(hereDevs.filter((x) => ids.includes(x.properties.id)).map((x) => [x.properties.id, x.geometry.coordinates as Pt])), startPt, lastEntries: null }
+      mapRef.current?.getMap().dragPan.disable()
+      return
+    }
     const feats = hits(e)
     const d = feats.find((x) => isDev(x) && x.properties?.building === building.id && x.properties?.level === level)
     const id = d?.properties?.id as string | undefined
@@ -688,6 +733,16 @@ export default function MapView({
       const cur = useDataStore.getState().data?.buildings.find((b) => b.id === building.id)?.floors.find((f) => f.level === level)?.plan
       if (cur) ds.updateFloor(building.id, level, { plan: shiftPlan({ ...cur, center: g.center, corners: g.corners }, raw[0] - g.start[0], raw[1] - g.start[1]) })
     })
+    else if (g.kind === 'dev3d') {
+      const local = twin3dRef.current?.layer.pickPlane(e.point, g.level)
+      if (!local || !toLngLat3d) return
+      const curPt = toLngLat3d(local)
+      const entries = computeDrag3dEntries(g.orig, g.ids, g.startPt, curPt)
+      const valid = canPlaceDevices3d(building, g.level, entries)
+      g.lastEntries = entries
+      twin3dRef.current?.layer.setDragPreview({ ids: entries.map(([id]) => id), pts: entries.map(([, p]) => p), valid })
+      useEditor.setState({ notice: valid ? '' : 'Perangkat tidak bisa keluar dari bentuk lantai' })
+    }
     else if (g.kind === 'dev') onFrame(() => {
       const lead = g.orig[g.ids[0]]
       const s = devicePt([lead[0] + raw[0] - g.start[0], lead[1] + raw[1] - g.start[1]], zoom, g.ids)
@@ -726,6 +781,16 @@ export default function MapView({
       grab.current = null
       mapRef.current?.getMap().dragPan.enable()
       flushFrame()
+      if (g.kind === 'dev3d') {
+        twin3dRef.current?.layer.setDragPreview(null)
+        if (g.moved && g.lastEntries) {
+          if (!useDataStore.getState().moveDevices(g.lastEntries)) {
+            useEditor.setState({ notice: 'Perangkat tidak bisa keluar dari bentuk lantai' })
+          } else {
+            useEditor.setState({ notice: '' })
+          }
+        }
+      }
       if (g.moved) { markDragEnd(); setGuides([]); setSnap('', null) }
     }
     // Esc saat menyeret = kembalikan ke posisi awal dan akhiri seretan
@@ -734,6 +799,12 @@ export default function MapView({
       if (e.key !== 'Escape' || !g?.moved) return
       e.stopImmediatePropagation() // jangan ikut membatalkan pilihan
       flushFrame()
+      if (g.kind === 'dev3d') {
+        twin3dRef.current?.layer.setDragPreview(null)
+        useEditor.setState({ notice: '' })
+        up()
+        return
+      }
       const ds = useDataStore.getState()
       if (g.kind === 'dev') ds.moveDevices(g.ids.map((id) => [id, g.orig[id]] as [string, Pt]))
       else if (g.kind === 'link') ds.updateLink(g.id, g.orig)
@@ -768,6 +839,8 @@ export default function MapView({
       const hd = t3?.kind === 'device' ? t3.id : undefined
       if (hd !== hoverDev.current) {
         hoverDev.current = hd ?? null
+        setHover3dDev(hd ?? null)
+        twin3dRef.current?.layer.setHoverId(hd ?? null)
         const d = hd && hd !== selectedId ? dev3dItems.find((x) => x.id === hd) : undefined
         const st = d ? effStatus(devices.features.find((f) => f.properties.id === d.id)!.properties, live) : 'none'
         const p = d ? devices.features.find((f) => f.properties.id === d.id)!.properties : null
@@ -881,7 +954,7 @@ export default function MapView({
         <text x="12" y="2.9" textAnchor="middle" fontSize="5" fontWeight="700" fill="currentColor" stroke={pal.surface.bg} strokeWidth="0.8" paintOrder="stroke">N</text>
       </svg>
     </button>
-    {!editing && <button className={cx(mapBtn, 'absolute right-3 top-26 z-2 size-10 text-caption font-title')} title={is3d ? 'Tampilan 2D' : 'Tampilan gedung 3D'} aria-label="Tampilan gedung 3D" aria-pressed={is3d} onClick={() => { set3d((v) => !v); setCablePopup(null); setHover3d(false); twin.setTraceSel(null) }}>{is3d ? '2D' : '3D'}</button>}
+    {can3d && <button className={cx(mapBtn, 'absolute right-3 top-26 z-2 size-10 text-caption font-title')} title={is3d ? 'Tampilan 2D' : 'Tampilan gedung 3D'} aria-label="Tampilan gedung 3D" aria-pressed={is3d} onClick={() => { set3d((v) => !v); setCablePopup(null); setHover3d(false); setHover3dDev(null); twin.setTraceSel(null) }}>{is3d ? '2D' : '3D'}</button>}
     {show3d && <Twin3dControls className="top-26 right-16" mode={twin.mode} onMode={twin.setMode} explode={twin.explode} onExplode={(k) => twin.setExplode(k, false)} bookmarks={twin.bookmarks} onSave={twin.saveBookmark} onGo={twin.gotoBookmark} onRemove={twin.removeBookmark} orbiting={twin.orbiting} onOrbit={twin.toggleOrbit} />}
     </>}
     {focusOn && <Ruler mapRef={mapRef} outline={building.outline as Pt[]} />}
@@ -907,7 +980,7 @@ export default function MapView({
       onTouchStart={onTouchStart}
       onTouchMove={onTouchMove}
       onMouseMove={onMouseMove}
-      onMouseOut={() => { if (hoverDev.current) { hoverDev.current = null; labels3dRef.current?.layer.setCard(null) } }}
+      onMouseOut={() => { if (hoverDev.current) { hoverDev.current = null; setHover3dDev(null); twin3dRef.current?.layer.setHoverId(null); labels3dRef.current?.layer.setCard(null) } }}
       onMove={(e) => {
         view.center = [e.viewState.longitude, e.viewState.latitude]
         view.zoom = e.viewState.zoom
@@ -921,7 +994,7 @@ export default function MapView({
       }}
       onDblClick={drawing && poly ? (e) => { e.preventDefault(); finishPoly() } : undefined}
       doubleClickZoom={!(drawing && poly)}
-      cursor={planMove ? 'move' : drawing || placing || linking || (editing && tool === 'door') ? 'crosshair' : hover ? 'grab' : show3d && hover3d ? 'pointer' : undefined}
+      cursor={planMove ? 'move' : drawing || placing || linking || (editing && tool === 'door') ? 'crosshair' : hover || (show3d && editing && tool === 'select' && hover3dDev) ? 'grab' : show3d && hover3d ? 'pointer' : undefined}
       style={{ width: '100%', height: '100%' }}
     >
       {focusData && (
@@ -1018,10 +1091,10 @@ export default function MapView({
         <Layer id="riser-dot" type="circle" minzoom={FLOOR_ZOOM} layout={{ visibility: showLinks && !show3d ? 'visible' : 'none' }} paint={{ 'circle-radius': 10, 'circle-color': pal.link.riserFill, 'circle-opacity': 0.9, 'circle-stroke-width': 2.5, 'circle-stroke-color': ['case', ['get', 'down'], pal.sig.down, pal.link.fiber] }} />
         <Layer id="riser-label" type="symbol" minzoom={18.5} layout={{ 'text-field': ['get', 'text'], 'text-size': 10, 'text-anchor': 'left', 'text-offset': [1.4, 0], 'text-font': ['PlusJakartaSans-Bold'], 'text-padding': 3, visibility: showLabels && showLinks && !show3d ? 'visible' : 'none' }} paint={{ 'text-color': pal.surface.fg, 'text-halo-color': pal.room.halo, 'text-halo-width': 2 }} />
       </Source>
-      <EditorLayer />
+      {!show3d && <EditorLayer />}
       <UnderlayLayer />
       <ApPlannerLayer buildingId={building.id} level={level} visible={!overview && !show3d} />
-      <LinkLayer />
+      {!show3d && <LinkLayer />}
       {(editing || followId !== null) && <Collaborators />}
       <Marquee />
 
