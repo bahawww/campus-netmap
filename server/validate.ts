@@ -167,6 +167,23 @@ export function attachValidator(doc: Doc, whoOf: (origin: unknown) => Who | null
         const m = doc.getMap(f.kind)
         if (f.old === undefined) m.delete(f.key); else m.set(f.key, f.old)
       }
+      // Revert per entitas: entitas baru yang ditolak bisa sudah dirujuk entitas sah di transaksi yang sama (ruangan → gedung baru,
+      // kabel → perangkat baru). Kunci itu tidak ada sebelum transaksi, jadi perujuknya pasti juga baru: buang berantai sampai tetap (invarian 2)
+      let gone = fx.filter((f) => f.old === undefined).map((f) => [f.kind, f.key] as const)
+      while (gone.length) {
+        const hit = (k: Kind) => new Set(gone.filter(([gk]) => gk === k).map(([, key]) => key))
+        const bs = hit('buildings'), rs = hit('rooms'), ds = hit('devices')
+        const next: (readonly [Kind, string])[] = []
+        const sweep = (k: Kind, refs: (v: Record<string, V>) => V[], set: Set<string>) => {
+          if (!set.size) return
+          const m = doc.getMap(k)
+          m.forEach((v, key) => { if (isObj(v) && refs(v).some((r) => set.has(String(r)))) { m.delete(key); next.push([k, key]); fx.push({ kind: k, key, old: undefined, why: 'merujuk entitas yang ditolak', who: fx[0].who }) } })
+        }
+        for (const k of ['rooms', 'devices', 'doors'] as const) sweep(k, (v) => [props(v).building], bs)
+        sweep('doors', (v) => [props(v).room], rs)
+        sweep('links', (v) => [v.a, v.b], ds)
+        gone = next
+      }
       const t = Date.now()
       const byWho = new Map<string, Fix[]>()
       fx.forEach((f) => byWho.set(f.who, [...(byWho.get(f.who) ?? []), f]))

@@ -27,7 +27,7 @@ describe('contoh balasan invarian', () => {
   const room = (id: string, b: string) => ({ type: 'Feature', geometry: { type: 'Polygon', coordinates: [[...outline, outline[0]]] }, properties: { id, building: b, level: 0, kind: 'room', name: 'R' } })
   const device = (id: string, type: string) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [110.4305, -7.0495] }, properties: { id, building: 'b1', level: 0, type, name: id, ip: '', status: 'up', room: 'R' } })
 
-  it.fails('inv 2: gedung ditolak + ruangan sah yang menunjuknya dalam satu transaksi meninggalkan ruangan yatim', async () => {
+  it('REGRESI: inv 2: gedung ditolak + ruangan sah yang menunjuknya dalam satu transaksi meninggalkan ruangan yatim', async () => {
     const { doc, ed } = mk()
     doc.transact(() => {
       doc.getMap('buildings').set('b2', building('b2', 'x'.repeat(201)))
@@ -38,7 +38,7 @@ describe('contoh balasan invarian', () => {
     doc.getMap('rooms').forEach((r) => expect(doc.getMap('buildings').has((r as { properties: { building: string } }).properties.building)).toBe(true))
   })
 
-  it.fails('inv 2: perangkat ditolak + kabel sah ke perangkat itu dalam satu transaksi meninggalkan kabel menggantung', async () => {
+  it('REGRESI: inv 2: perangkat ditolak + kabel sah ke perangkat itu dalam satu transaksi meninggalkan kabel menggantung', async () => {
     const { doc, ed } = mk()
     doc.transact(() => {
       doc.getMap('buildings').set('b1', building('b1', 'G'))
@@ -63,7 +63,7 @@ describe('contoh balasan invarian', () => {
 
   // Invarian 10. Perangkat di dalam void (addDevices hanya memeriksa floorShape; void bukan lubang gedung) di-snap ke sel terdekat
   // yang bisa dilewati, tetapi segmen pertama a → via[0] tidak diluruskan (aInCell = false), jadi miring dan memotong void.
-  it.fails('inv 10: rute kabel dari perangkat di dalam void tetap ortogonal', () => {
+  it('REGRESI: inv 10: rute kabel dari perangkat di dalam void tetap ortogonal', () => {
     const floor = { outline: rectRing(P(0, 0), P(10, 10)), rooms: [{ ring: rectRing(P(0, 0), P(10, 10)), kind: 'corridor' as const }, { ring: rectRing(P(4, 4), P(6, 6)), kind: 'void' as const }] }
     const g = cableGrid(floor, 0.5)!
     const a = P(4.3, 5.7), b = P(8.25, 1.25)

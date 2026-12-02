@@ -148,6 +148,17 @@ function simplifyPath(raw: MPt[], aM: MPt, bM: MPt, cellM: number, aInCell: bool
     }
   }
 
+  // Perangkat di luar sel awal/akhir (mis. di dalam void, di-snap ke sel terdekat): ujung sel dibuang oleh slice, jadi ganti dengan siku
+  // dari titik perangkat agar ruas pertama/terakhir tetap ortogonal (invarian 10)
+  if (pts.length >= 2 && !aInCell && Math.abs(pts[0][0] - aM[0]) > EPS && Math.abs(pts[0][1] - aM[1]) > EPS) {
+    const horiz = Math.abs(pts[1][1] - pts[0][1]) < EPS
+    pts = [[aM[0], aM[1]], horiz ? [aM[0], pts[0][1]] : [pts[0][0], aM[1]], ...pts.slice(1)]
+  }
+  const n = pts.length
+  if (n >= 2 && !bInCell && Math.abs(pts[n - 1][0] - bM[0]) > EPS && Math.abs(pts[n - 1][1] - bM[1]) > EPS) {
+    const horiz = Math.abs(pts[n - 1][1] - pts[n - 2][1]) < EPS
+    pts = [...pts.slice(0, -1), horiz ? [bM[0], pts[n - 1][1]] : [pts[n - 1][0], bM[1]], [bM[0], bM[1]]]
+  }
   pts = mergeCollinear(pts)
   return pts.slice(1, -1)
 }
