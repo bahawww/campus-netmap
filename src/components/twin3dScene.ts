@@ -12,6 +12,7 @@ import { deviceGeometries } from './deviceModels3d'
 import type { StoreyFeature } from './storeys3d'
 import { acquireRenderer, beginFrame, releaseRenderer } from './twin3dRenderer'
 import { EXPLODE_GLSL, deviceBox, deviceXform, edgeGeometry, localFrame, pickPolys, pickTwin, prismGeometry, pxPerMeter, slabTopSegments, type PickPoly, type ToLocal, type TwinDevice, type TwinHit } from './twin3dGeom'
+import { DEFAULT_SECTION, buildPlanes, computeSectionBounds, sectionGuideSegments, type PlaneSpec, type SectionState } from './twin3dSection'
 
 // Gedung terpilih (lantai detail) + perangkat dalam SATU custom layer three.js: pelat kaca kopong, garis tepi, perangkat instanced.
 // Terurai, lantai aktif, mode tampilan, dan kesehatan lantai = uniform saja (tanpa bangun ulang geometri).
@@ -23,6 +24,7 @@ export interface Twin3dLayer extends CustomLayerInterface {
   setDevices: (devs: TwinDevice[]) => void
   setFloors: (cur: number, floors: Map<number, FloorState>) => void
   setExplode: (k: number) => void
+  setSection: (s: SectionState) => void
   pick: (point: { x: number; y: number }, devicesOnly?: boolean) => TwinHit | null
 }
 
@@ -87,6 +89,17 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
   }
   const bodyMat = new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.1, side: THREE.DoubleSide, vertexColors: true }) // warna per bagian dari deviceModels3d × instanceColor
   const ledMat = new THREE.MeshBasicMaterial({ toneMapped: false }) // warna putih bawaan × instanceColor
+  const guideBuf = new Float32Array(24 * 3)
+  const guideGeo = new THREE.BufferGeometry()
+  const guideAttr = new THREE.BufferAttribute(guideBuf, 3)
+  guideGeo.setAttribute('position', guideAttr)
+  guideGeo.setDrawRange(0, 0)
+  const guideMat = new THREE.LineBasicMaterial({ color: b.curEdge, transparent: true, opacity: 0.9, depthWrite: false })
+  const guideLine = new THREE.LineSegments(guideGeo, guideMat)
+  guideLine.frustumCulled = false
+  guideLine.renderOrder = 6
+  guideLine.visible = false
+  scene.add(guideLine)
 
   let renderer: THREE.WebGLRenderer | null = null, gl0: WebGLRenderingContext | WebGL2RenderingContext | null = null
   let map: MaplibreMap | null = null
@@ -94,6 +107,9 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
   let geos: ReturnType<typeof deviceGeometries> | null = null
   let toLocal: ToLocal | null = null, mercPerM = 0, hasMatrix = false
   let k = EXPLODE_DEFAULT
+  let section: SectionState = DEFAULT_SECTION
+  let planeSpecs: PlaneSpec[] = []
+  let threePlanes: THREE.Plane[] = []
   let polys: PickPoly[] = [], devs: TwinDevice[] = [], floors = new Map<number, FloorState>()
   let pendingBld: { storeys: StoreyFeature[]; anchor: Pt | null } = { storeys: [], anchor: null }
   let devKey = '' // zoom + f terakhir saat matriks perangkat dihitung
@@ -103,11 +119,36 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
   const disposeGroup = (g: THREE.Group) => { for (const o of g.children) (o as THREE.Mesh).geometry?.dispose(); g.clear() }
   const add = (g: THREE.Group, o: THREE.Object3D, order: number) => { o.frustumCulled = false; o.renderOrder = order; g.add(o) } // z buffer bukan z tampil: bounding box CPU salah, jangan di-cull
 
+  const applySection = () => {
+    const bounds = toLocal ? computeSectionBounds(pendingBld.storeys, toLocal, explodeFactor(k)) : null
+    planeSpecs = bounds ? buildPlanes(section, bounds) : []
+    if (threePlanes.length !== planeSpecs.length) {
+      threePlanes = planeSpecs.map((p) => new THREE.Plane(new THREE.Vector3(p.nx, p.ny, p.nz), p.c))
+    } else {
+      for (let i = 0; i < planeSpecs.length; i++) {
+        const p = planeSpecs[i]
+        threePlanes[i].normal.set(p.nx, p.ny, p.nz)
+        threePlanes[i].constant = p.c
+      }
+    }
+    const cp = threePlanes.length ? threePlanes : null
+    for (const x of [mats.slab.m, mats.wall.m, mats.step.m, mats.edge.m, fat, bodyMat, ledMat]) x.clippingPlanes = cp
+    if (bounds) {
+      const { count } = sectionGuideSegments(section, bounds, guideBuf)
+      guideAttr.needsUpdate = true
+      guideGeo.setDrawRange(0, count)
+      guideLine.visible = count > 0
+    } else {
+      guideGeo.setDrawRange(0, 0)
+      guideLine.visible = false
+    }
+  }
+
   const buildBuilding = () => {
     disposeGroup(bld)
     polys = []
     const { storeys, anchor } = pendingBld
-    if (!anchor || !storeys.length) { toLocal = null; return }
+    if (!anchor || !storeys.length) { toLocal = null; applySection(); return }
     const o = MercatorCoordinate.fromLngLat(anchor, 0)
     mercPerM = o.meterInMercatorCoordinateUnits()
     origin.makeTranslation(o.x, o.y, 0).multiply(new THREE.Matrix4().makeScale(mercPerM, -mercPerM, mercPerM))
@@ -128,6 +169,7 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
     polys = pickPolys(storeys, toLocal)
     devKey = ''
     boxes = { key: '', list: [] } // jangkar baru → kotak lama di bingkai lokal lama
+    applySection()
   }
 
   const buildDevices = () => {
@@ -221,7 +263,8 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
       for (const o of devGroup.children) (o as THREE.InstancedMesh).dispose()
       devGroup.clear()
       for (const g of Object.values(geos ?? {})) { g.body.dispose(); g.led.dispose() }
-      for (const x of [...Object.values(mats).map((v) => v.m), fat, bodyMat, ledMat]) x.dispose()
+      for (const x of [...Object.values(mats).map((v) => v.m), fat, bodyMat, ledMat, guideMat]) x.dispose()
+      guideGeo.dispose()
       envRT?.dispose()
       if (gl0) releaseRenderer(gl0)
       renderer = null; map = null; envRT = null; scene.environment = null; devShape = ''; geos = null; gl0 = null; hasMatrix = false
@@ -247,6 +290,12 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
     setExplode(nk) {
       k = nk
       shared.uF.value = explodeFactor(nk)
+      applySection()
+      map?.triggerRepaint()
+    },
+    setSection(s) {
+      section = s
+      applySection()
       map?.triggerRepaint()
     },
     pick(point, devicesOnly = false) {
@@ -260,7 +309,7 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
       const f = explodeFactor(k), ppm = pxPerMeter(map.getZoom(), mercPerM), tl = toLocal
       const key = devShape + ':' + f + ':' + map.getZoom() // shortcut: cache kotak per (perangkat, zoom, terurai); mousemove tanpa gerak kamera tidak alokasi ulang
       if (boxes.key !== key) boxes = { key, list: devs.map((d) => ({ id: d.id, level: d.level, box: deviceBox(d, tl, f, ppm) })) }
-      return pickTwin(new THREE.Ray(a, dir), boxes.list, devicesOnly ? [] : polys, (lv) => floors.get(lv)?.tier ?? 0, f)
+      return pickTwin(new THREE.Ray(a, dir), boxes.list, devicesOnly ? [] : polys, (lv) => floors.get(lv)?.tier ?? 0, f, planeSpecs)
     },
   }
 }

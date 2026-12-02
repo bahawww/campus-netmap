@@ -7,6 +7,7 @@ import type { Cables3dLayer } from './cables3d'
 import type { Labels3dLayer } from './labels3d'
 import type { Twin3dLayer } from './twin3dScene'
 import { EXPLODE_STATE, addBookmark, clampExplode, createTween, loadBookmarks, nextExplodePreset, saveBookmarks, startOrbit, tracePath, traceCable, type CamBookmark, type Trace, type ViewMode } from './twin3d'
+import { DEFAULT_SECTION, type SectionState } from './twin3dSection'
 import { uid } from '../uid'
 
 // Cari-tahu apakah fokus ada di kolom isian (jangan bajak tombol E / Esc)
@@ -30,6 +31,8 @@ export function useTwin3d({ mapRef, show3d, devices, links, traceColor, cables, 
   const [traceSel, setTraceSel] = useState<{ kind: 'dev' | 'cable'; id: string } | null>(null)
   const [bookmarks, setBookmarks] = useState<CamBookmark[]>(loadBookmarks)
   const [orbiting, setOrbiting] = useState(false)
+  const [section, setSection] = useState<SectionState>(DEFAULT_SECTION)
+  const resetSection = useCallback(() => setSection((s) => (s.active ? { ...s, active: false } : s)), [])
   const stopOrbit = useRef<(() => void) | null>(null)
 
   const apply = useCallback((k: number) => {
@@ -111,11 +114,11 @@ export function useTwin3d({ mapRef, show3d, devices, links, traceColor, cables, 
       if (e.repeat || typing(e.target) || e.ctrlKey || e.metaKey || e.altKey) return
       if (document.querySelector('dialog[open], [role=menu]')) return // dialog / menu terbuka memegang tombolnya sendiri
       if (e.key === 'e' || e.key === 'E') { e.preventDefault(); setExplode(nextExplodePreset(explodeTarget.current)) }
-      else if (e.key === 'Escape') { setTraceSel(null); escRef.current?.() }
+      else if (e.key === 'Escape') { setTraceSel(null); resetSection(); escRef.current?.() }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [show3d, setExplode])
+  }, [show3d, setExplode, resetSection])
 
-  return { explode, setExplode, mode, setMode, trace, traceDevices, reapplyTrace, traceSel, setTraceSel, bookmarks, saveBookmark, removeBookmark, gotoBookmark, orbiting, toggleOrbit }
+  return { explode, setExplode, mode, setMode, trace, traceDevices, reapplyTrace, traceSel, setTraceSel, bookmarks, saveBookmark, removeBookmark, gotoBookmark, orbiting, toggleOrbit, section, setSection, resetSection }
 }

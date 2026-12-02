@@ -1,18 +1,28 @@
 import { Segmented } from './ui/Segmented'
 import { cx } from '../ui'
 import { BOOKMARK_MAX, VIEW_MODES, type CamBookmark, type ViewMode } from './twin3d'
+import { DEFAULT_SECTION, type SectionAxis, type SectionState } from './twin3dSection'
 import { EXPLODE_MAX } from '../links'
 
 const btn = 'h-7 rounded-ctl px-2 text-micro font-title text-(--color-fg) hover:bg-(--color-surface-2) focus-visible:outline-2 focus-visible:outline-(--color-accent) disabled:opacity-40'
+const onBtn = 'bg-(--color-accent) text-(--color-bg) hover:bg-(--color-accent)'
+const AXES: { key: SectionAxis; label: string; title: string }[] = [
+  { key: 'x', label: 'X', title: 'Bidang potong sumbu X (timur–barat)' },
+  { key: 'y', label: 'Y', title: 'Bidang potong sumbu Y (utara–selatan)' },
+  { key: 'z', label: 'Z', title: 'Bidang potong sumbu Z (elevasi)' },
+]
 
-// Kontrol Digital Twin 3D: mode tampilan lantai, slider terurai, bookmark kamera, putar 360. Berada di samping tombol 2D/3D peta.
-export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, onSave, onGo, onRemove, orbiting, onOrbit, className }: {
+// Kontrol Digital Twin 3D: mode tampilan lantai, slider terurai, bidang potong X/Y/Z, bookmark kamera, putar 360. Berada di samping tombol 2D/3D peta.
+export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, onSave, onGo, onRemove, orbiting, onOrbit, section = DEFAULT_SECTION, onSection, onResetSection, className }: {
   mode: ViewMode; onMode: (m: ViewMode) => void
   explode: number; onExplode: (k: number) => void
   bookmarks: CamBookmark[]; onSave: () => void; onGo: (b: CamBookmark) => void; onRemove: (id: string) => void
   orbiting: boolean; onOrbit: () => void
+  section?: SectionState; onSection?: (s: SectionState) => void; onResetSection?: () => void
   className?: string
 }) {
+  const upd = (patch: Partial<SectionState>) => onSection?.({ ...section, ...patch })
+  const updAxis = (ax: SectionAxis, patch: Partial<SectionState['x']>) => onSection?.({ ...section, [ax]: { ...section[ax], ...patch } })
   return (
     <div className={cx('map-float absolute z-2 flex max-w-[calc(100%-5rem)] flex-col gap-1.5 p-2 text-caption text-(--color-fg)', className)} role="group" aria-label="Kontrol 3D">
       <Segmented size="sm" label="Mode tampilan lantai" value={mode} onChange={onMode} options={VIEW_MODES.map((m) => ({ value: m.value, label: m.label, title: m.title }))} />
@@ -23,6 +33,9 @@ export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, on
       </label>
       <div className="flex flex-wrap items-center gap-1">
         <button type="button" className={btn} onClick={onOrbit} aria-pressed={orbiting} title="Putar kamera 360° (berhenti saat peta disentuh)">{orbiting ? 'Berhenti' : 'Putar 360'}</button>
+        {onSection && (
+          <button type="button" className={cx(btn, section.active && onBtn)} onClick={() => upd({ active: !section.active })} aria-pressed={section.active} title="Aktifkan bidang potong X/Y/Z (Esc untuk matikan)">Potong 3D</button>
+        )}
         <button type="button" className={btn} onClick={onSave} disabled={bookmarks.length >= BOOKMARK_MAX} title={bookmarks.length >= BOOKMARK_MAX ? `Maksimal ${BOOKMARK_MAX} sudut` : 'Simpan sudut kamera sekarang'}>+ Sudut</button>
         {bookmarks.map((b) => (
           <span key={b.id} className="inline-flex items-center overflow-hidden rounded-ctl bg-(--color-surface-2)">
@@ -31,6 +44,26 @@ export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, on
           </span>
         ))}
       </div>
+      {section.active && onSection && (
+        <div className="flex flex-col gap-1 border-t border-(--color-border) pt-1.5" role="group" aria-label="Bidang potong 3D">
+          <div className="flex items-center justify-between gap-1">
+            <button type="button" className={cx(btn, section.box && onBtn)} onClick={() => upd({ box: !section.box })} aria-pressed={section.box} title="Mode kotak potong (rentang min–maks)">Kotak</button>
+            <button type="button" className={btn} onClick={onResetSection ?? (() => upd({ active: false }))} title="Matikan bidang potong (Esc)">Reset</button>
+          </div>
+          {AXES.map(({ key, label, title }) => {
+            const r = section[key]
+            return (
+              <div key={key} className="flex items-center gap-1.5 text-micro">
+                <button type="button" className={cx(btn, 'w-6 px-0 text-center', r.on && onBtn)} onClick={() => updAxis(key, { on: !r.on })} aria-pressed={r.on} aria-label={`Potong sumbu ${label}`} title={title}>{label}</button>
+                {section.box && (
+                  <input type="range" min={0} max={1} step={0.01} disabled={!r.on} value={r.min} onChange={(e) => updAxis(key, { min: Math.min(Number(e.target.value), r.max - 0.02) })} aria-label={`Batas bawah sumbu ${label}`} className="w-16 cursor-pointer accent-(--color-accent) disabled:opacity-40" />
+                )}
+                <input type="range" min={0} max={1} step={0.01} disabled={!r.on} value={r.max} onChange={(e) => updAxis(key, { max: Math.max(Number(e.target.value), section.box ? r.min + 0.02 : 0) })} aria-label={`Batas potong sumbu ${label}`} className={cx(section.box ? 'w-16' : 'w-28', 'cursor-pointer accent-(--color-accent) disabled:opacity-40')} />
+              </div>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }
