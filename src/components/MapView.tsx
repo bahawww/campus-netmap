@@ -533,8 +533,8 @@ export default function MapView({
     const rs = feats.find((x) => x.layer.id === 'riser-dot')
     if (rs && !dev && (!editing || tool === 'select')) return select((rs.properties?.other as string) ?? null, rs.properties?.otherLevel as number, rs.properties?.otherBuilding as string) // klik penanda riser = lompat ke ujung kabel di lantai/gedung lain
     if (!editing) {
-      // Massing tetangga digambar di atas detail agar tidak memotong depth buffer, jadi prioritaskan klik detail gedung terpilih
-      const fl = feats.find((x) => x.layer.id === 'bld-3d' || x.layer.id === 'bld-3d-stairs' || x.layer.id === 'bld-3d-ghost-slab') ?? feats.find((x) => x.layer.id.startsWith('bld-3d'))
+      // Layer transparan (pelat hantu, massing tetangga) digambar di atas detail pekat, jadi prioritaskan klik tangga/pelat pekat lalu pelat hantu
+      const fl = feats.find((x) => x.layer.id === 'bld-3d-stairs') ?? feats.find((x) => x.layer.id === 'bld-3d') ?? feats.find((x) => x.layer.id === 'bld-3d-ghost-slab') ?? feats.find((x) => x.layer.id.startsWith('bld-3d'))
       if (fl && !dev) return select(null, fl.properties?.level as number, fl.properties?.id as string) // klik balok lantai = masuk ke gedung + lantai itu
       if (dev) return select(id ?? null, dev.properties?.level as number, dev.properties?.building as string) // dari ringkasan: masuk ke gedung + lantai perangkat itu
       if (bf && (overview || bf.properties?.id !== building.id)) return setBuilding(bf.properties?.id as string) // klik gedung (dari ringkasan, atau gedung lain) = pindah ke gedung itu
@@ -906,7 +906,7 @@ export default function MapView({
 
       {coverage && (
         <Source id="coverage" type="geojson" data={coverage.cells}>
-          <Layer id="coverage-fill" type="fill" minzoom={FLOOR_ZOOM} layout={{ visibility: show3d ? 'none' : 'visible' }} paint={{ 'fill-antialias': false, 'fill-opacity': 0.5, 'fill-color': ['step', ['get', 'rssi'], pal.rssi[3], -75, pal.rssi[2], -70, pal.rssi[1], -60, pal.rssi[0]] }} />
+          <Layer id="coverage-fill" type="fill" beforeId="rooms-line" minzoom={FLOOR_ZOOM} layout={{ visibility: show3d ? 'none' : 'visible' }} paint={{ 'fill-antialias': false, 'fill-opacity': 0.5, 'fill-color': ['step', ['get', 'rssi'], pal.rssi[3], -75, pal.rssi[2], -70, pal.rssi[1], -60, pal.rssi[0]] }} />
         </Source>
       )}
 
@@ -1049,12 +1049,14 @@ export default function MapView({
           </div>
         </Popup>
       )}
-      {/* Opaque dulu, transparan sesudahnya, karena fill-extrusion transparan tetap menulis depth */}
+      {/* Opaque dulu, transparan sesudahnya, karena fill-extrusion transparan tetap menulis depth.
+          tier: 0 biasa, 1 aktif, 2 samar (hantu), 3 tersembunyi. Tinggi dari ekspresi z0/off (slider terurai lewat global-state, tanpa setData). */}
       <Source id="bld-3d" type="geojson" data={floors3d}>
         <Layer id="bld-3d-mass-sel" type="fill-extrusion" maxzoom={LOD_ZOOM} filter={['all', ['==', ['get', 'kind'], 'mass'], ['get', 'sel']]} layout={{ visibility: show3d ? 'visible' : 'none' }} paint={{ 'fill-extrusion-color': pal.b3d.massSel, 'fill-extrusion-base': BASE_EXPR, 'fill-extrusion-height': TOP_EXPR, 'fill-extrusion-opacity': 1, 'fill-extrusion-vertical-gradient': true }} />
         <Layer id="bld-3d-cap-sel" maxzoom={LOD_ZOOM} type="fill-extrusion" filter={['all', ['==', ['get', 'kind'], 'cap'], ['get', 'sel'], ['match', ['get', 'health'], ['warn', 'down'], true, false]]} layout={{ visibility: show3d ? 'visible' : 'none' }} paint={{ 'fill-extrusion-color': ['match', ['get', 'health'], 'down', pal.bld.outlineDown, pal.bld.outlineWarn], 'fill-extrusion-base': BASE_EXPR, 'fill-extrusion-height': TOP_EXPR, 'fill-extrusion-opacity': 1, 'fill-extrusion-vertical-gradient': false }} />
         <Layer id="bld-3d" type="fill-extrusion" minzoom={LOD_ZOOM} filter={['all', ['==', ['get', 'kind'], 'slab'], ['<=', ['get', 'tier'], 1]]} layout={{ visibility: show3d ? 'visible' : 'none' }} paint={{ 'fill-extrusion-color': ['case', ['get', 'cur'], pal.b3d.curSlab, pal.b3d.slab], 'fill-extrusion-base': BASE_EXPR, 'fill-extrusion-height': TOP_EXPR, 'fill-extrusion-opacity': 1, 'fill-extrusion-vertical-gradient': false }} />
         <Layer id="bld-3d-stairs" type="fill-extrusion" minzoom={LOD_ZOOM} filter={['all', ['==', ['get', 'kind'], 'step'], ['<=', ['get', 'tier'], 1]]} layout={{ visibility: show3d ? 'visible' : 'none' }} paint={{ 'fill-extrusion-color': ['case', ['boolean', ['get', 'odd'], false], pal.b3d.stepAlt, pal.b3d.step], 'fill-extrusion-base': BASE_EXPR, 'fill-extrusion-height': TOP_EXPR, 'fill-extrusion-opacity': 1 }} />
+        {/* Bingkai tepi pelat: tepi tajam + pembawa status kesehatan lantai (oranye/merah hanya di bingkai, bukan seluruh pelat) */}
         <Layer id="bld-3d-rim" type="fill-extrusion" minzoom={LOD_ZOOM} filter={['all', ['==', ['get', 'kind'], 'rim'], ['<=', ['get', 'tier'], 1]]} layout={{ visibility: show3d ? 'visible' : 'none' }} paint={{ 'fill-extrusion-color': ['match', ['get', 'health'], 'warn', pal.bld.outlineWarn, 'down', pal.bld.outlineDown, ['case', ['get', 'cur'], pal.b3d.curEdge, pal.b3d.edge]], 'fill-extrusion-base': BASE_EXPR, 'fill-extrusion-height': TOP_EXPR, 'fill-extrusion-opacity': 1, 'fill-extrusion-vertical-gradient': false }} />
       </Source>
       <Source id="dev-3d" type="geojson" data={devices3d}>
