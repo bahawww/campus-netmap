@@ -8,7 +8,7 @@ import { useMapStore } from '../store'
 import { useEditor, justDragged, markDragEnd, snapMove, cableSnap, gridPt, snapPoint, devicePt, doorTarget, view, usePointer, onFrame, flushFrame } from '../editorStore'
 import { useDataStore } from '../dataStore'
 import { angleDeg, areaM2, bbox, boxSizeM, center, close, doorSwing, mPerDeg, distM, linkPath, open, orthoPt, rectRing, sizeM, squarePt, type Guide, type Pt } from '../geo'
-import type { Building, Devices, Doors, Link, Rooms } from '../types'
+import type { Building, Devices, Doors, FloorPlan, Link, Rooms } from '../types'
 import EditorLayer from './EditorLayer'
 import ApPlannerLayer from './ApPlannerLayer'
 import Marquee from './Marquee'
@@ -28,7 +28,8 @@ import { useTheme } from '../theme'
 import { deviceCube, linkMeta } from '../links'
 import { buildStoreys3d } from './storeys3d'
 import { stairDir, stairInfo, stairLines, stairParts } from '../stairs'
-import { planCorners, planUrl, usePlan } from '../plan'
+import { planCorners, planUrl, shiftPlan, usePlan } from '../plan'
+import UnderlayLayer from './UnderlayLayer'
 import { cx, mapBtn, stDown, stUp } from '../ui'
 import { floorLabel } from '../dataUtil'
 import { MAP, resolveStoredColor } from '../mapPalette'
@@ -165,7 +166,7 @@ export default function MapView({
     : e
   // Denah latar lantai aktif (mode edit saja); planMove = seret di peta menggeser gambar denah
   const plan = editing && !overview ? building.floors.find((f) => f.level === level)?.plan : undefined
-  const planMove = usePlan((st) => st.adjust) && !!plan && !plan.hidden && !(editing && !isPickable('plan', lay))
+  const planMove = usePlan((st) => st.adjust) && !!plan && !plan.hidden && !plan.locked && !(editing && !isPickable('plan', lay))
 
   // Pindah gedung: terbang ke gedung itu
   const first = useRef(true)
@@ -498,7 +499,7 @@ export default function MapView({
     | { kind: 'dev'; ids: string[]; orig: Record<string, Pt> }
     | { kind: 'room'; ids: string[]; orig: Record<string, Pt[]>; last: Pt }
     | { kind: 'link'; id: string; path: Pt[]; at: number; idx: number | null; orig: Pick<Link, 'via' | 'route'> }
-    | { kind: 'plan'; center: Pt; bid: string; level: number }
+    | { kind: 'plan'; center: Pt; corners?: FloorPlan['corners']; bid: string; level: number }
   )
   const grab = useRef<Grab | null>(null)
   // Tekan di objek terpilih lalu seret = pindah. Mouse (tombol kiri tanpa Shift) dan satu jari di layar sentuh memakai jalur yang sama.
@@ -508,7 +509,7 @@ export default function MapView({
   const startGrab = (e: MapLayerMouseEvent | MapLayerTouchEvent) => {
     const base = { x: e.point.x, y: e.point.y, moved: false, start: [e.lngLat.lng, e.lngLat.lat] as Pt }
     if (planMove && plan) {
-      grab.current = { ...base, kind: 'plan', center: plan.center, bid: building.id, level }
+      grab.current = { ...base, kind: 'plan', center: plan.center, corners: plan.corners, bid: building.id, level }
       return void mapRef.current?.getMap().dragPan.disable()
     }
     if (!editing || bmode || tool !== 'select') return
@@ -553,11 +554,11 @@ export default function MapView({
     const ds = useDataStore.getState()
     if (g.kind === 'plan') onFrame(() => {
       const cur = useDataStore.getState().data?.buildings.find((b) => b.id === building.id)?.floors.find((f) => f.level === level)?.plan
-      if (cur) ds.updateFloor(building.id, level, { plan: { ...cur, center: [g.center[0] + raw[0] - g.start[0], g.center[1] + raw[1] - g.start[1]] } })
+      if (cur) ds.updateFloor(building.id, level, { plan: shiftPlan({ ...cur, center: g.center, corners: g.corners }, raw[0] - g.start[0], raw[1] - g.start[1]) })
     })
     else if (g.kind === 'dev') onFrame(() => {
       const lead = g.orig[g.ids[0]]
-      const s = devicePt([lead[0] + raw[0] - g.start[0], lead[1] + raw[1] - g.start[1]], zoom)
+      const s = devicePt([lead[0] + raw[0] - g.start[0], lead[1] + raw[1] - g.start[1]], zoom, g.ids)
       const dx = s.p[0] - lead[0], dy = s.p[1] - lead[1]
       setGuides(s.guides); setSnap(s.label, null)
       if (!ds.moveDevices(g.ids.map((id) => [id, [g.orig[id][0] + dx, g.orig[id][1] + dy]] as [string, Pt]))) useEditor.setState({ notice: 'Perangkat tidak bisa keluar dari denah gedung' }) // semua atau tidak sama sekali
@@ -606,7 +607,7 @@ export default function MapView({
       else if (g.kind === 'link') ds.updateLink(g.id, g.orig)
       else if (g.kind === 'plan') {
         const cur = useDataStore.getState().data?.buildings.find((b) => b.id === g.bid)?.floors.find((f) => f.level === g.level)?.plan
-        if (cur) ds.updateFloor(g.bid, g.level, { plan: { ...cur, center: g.center } })
+        if (cur) ds.updateFloor(g.bid, g.level, { plan: { ...cur, center: g.center, corners: g.corners } })
       }
       else ds.setPts(g.ids.map((id) => [id, g.orig[id]] as [string, Pt[]]), (p) => [p[0] - g.last[0], p[1] - g.last[1]])
       up()
@@ -867,6 +868,7 @@ export default function MapView({
         <Layer id="riser-label" type="symbol" minzoom={18.5} layout={{ 'text-field': ['get', 'text'], 'text-size': 10, 'text-anchor': 'left', 'text-offset': [1.4, 0], 'text-font': ['PlusJakartaSans-Bold'], 'text-padding': 3, visibility: showLabels && showLinks && !show3d ? 'visible' : 'none' }} paint={{ 'text-color': pal.surface.fg, 'text-halo-color': pal.room.halo, 'text-halo-width': 2 }} />
       </Source>
       <EditorLayer />
+      <UnderlayLayer />
       <ApPlannerLayer buildingId={building.id} level={level} visible={!overview && !show3d} />
       <LinkLayer />
       {(editing || followId !== null) && <Collaborators />}
