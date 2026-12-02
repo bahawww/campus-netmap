@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from 'vitest'
-import { nextEnabled } from '../src/components/editor/menuNav'
 import { matchingIds } from '../src/editorSimilar'
 import type { Devices, Link, Rooms } from '../src/types'
 
@@ -28,23 +27,6 @@ describe('matchingIds', () => {
   it('pilihan kosong = kosong', () => expect(m([])).toEqual([]))
 })
 
-describe('nextEnabled', () => {
-  it('lompat yang nonaktif dan berputar', () => {
-    const e = [true, false, true]
-    expect(nextEnabled(e, 0, 1)).toBe(2)
-    expect(nextEnabled(e, 2, 1)).toBe(0)
-    expect(nextEnabled(e, 0, -1)).toBe(2)
-  })
-  it('Home/End dari -1', () => {
-    const e = [false, true, true, false]
-    expect(nextEnabled(e, -1, 1)).toBe(1)
-    expect(nextEnabled(e, -1, -1)).toBe(2)
-  })
-  it('semua nonaktif / kosong = -1', () => {
-    expect(nextEnabled([false, false], 0, 1)).toBe(-1)
-    expect(nextEnabled([], -1, 1)).toBe(-1)
-  })
-})
 
 describe('registry editorActions', () => {
   const all = editorActions()

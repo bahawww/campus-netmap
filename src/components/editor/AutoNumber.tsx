@@ -123,7 +123,7 @@ export function AutoNumber({ ctx }: { ctx: EditorCtx }) {
           </table>
         )}
         {dup.length > 0 && <p className="text-caption text-(--color-warning)">Bentrok dengan nilai yang sudah ada atau sesama dalam rencana: {dup.join(', ')}.</p>}
-        <Button variant="primary" size="md" disabled={changed.length === 0} onClick={apply}>Terapkan ke {plan.length} objek</Button>
+        <Button variant="primary" size="md" disabled={changed.length === 0} onClick={apply}>Terapkan ke {changed.length} objek</Button>
       </div>
     </details>
   )

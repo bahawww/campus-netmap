@@ -22,7 +22,7 @@ const lay = () => useEditorLayers.getState().layers
 const ROOM_CATS: LayerCat[] = ['room', 'corridor', 'stair', 'void']
 
 export const layerActions: EditorAction[] = [
-  { id: 'layers-show-all', label: 'Tampilkan semua layer', group: 'Tampilan', keywords: 'layer buka kunci reset tampil', menu: true, enabled: () => Object.values(lay()).some((s) => !s.visible || s.locked), run: resetLayers },
+  { id: 'layers-show-all', label: 'Tampilkan & buka semua layer', group: 'Tampilan', keywords: 'layer buka kunci reset tampil', menu: true, enabled: () => Object.values(lay()).some((s) => !s.visible || s.locked), run: resetLayers },
   {
     id: 'layers-hide-links', get label() { return lay().link.visible ? 'Sembunyikan kabel' : 'Tampilkan kabel' }, group: 'Tampilan', keywords: 'layer kabel link sembunyi',
     menu: false, enabled: () => useEditor.getState().editing, run: () => setLayer('link', { visible: !lay().link.visible }),

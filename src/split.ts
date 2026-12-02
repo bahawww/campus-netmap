@@ -93,15 +93,19 @@ export function splitPolygon(ring: Pt[], a: Pt, b: Pt): Pt[][] | null {
 type Rm = { geometry: { coordinates: number[][][] }; properties: { id: string; kind: string; locked?: boolean } }
 const openRing = (r: number[][]) => r.slice(0, -1) as Pt[]
 
-// Ruangan yang dipotong: terpilih bila ada pilihan (yang tak bisa dipotong dilaporkan dataStore), selain itu semua ruangan/koridor tak terkunci yang ditembus penuh
+const cuttable = (f: Rm) => !f.properties.locked && (f.properties.kind === 'room' || f.properties.kind === 'corridor')
+
+// Ruangan yang dipotong: ruangan terpilih bila pilihan memuat ruangan (yang tak bisa dipotong dilaporkan dataStore);
+// selain itu (tanpa pilihan, atau hanya perangkat/kabel terpilih) semua ruangan/koridor tak terkunci yang ditembus penuh
 export function cutTargets(rooms: Rm[], a: Pt, b: Pt, selected: string[]): string[] {
-  if (selected.length) return rooms.filter((f) => selected.includes(f.properties.id)).map((f) => f.properties.id)
-  return rooms.filter((f) => !f.properties.locked && (f.properties.kind === 'room' || f.properties.kind === 'corridor') && splitPolygon(openRing(f.geometry.coordinates[0]), a, b)).map((f) => f.properties.id)
+  const sel = rooms.filter((f) => selected.includes(f.properties.id))
+  if (sel.length) return sel.map((f) => f.properties.id)
+  return rooms.filter((f) => cuttable(f) && splitPolygon(openRing(f.geometry.coordinates[0]), a, b)).map((f) => f.properties.id)
 }
 
-// Pratinjau potongan (bagian per ruangan sasaran) untuk ditinting di peta
+// Pratinjau potongan untuk ditinting di peta: hanya ruangan yang benar-benar akan terpotong (terkunci/tangga/void tidak)
 export const splitPreview = (rooms: Rm[], a: Pt, b: Pt, selected: string[]): Pt[][] =>
   cutTargets(rooms, a, b, selected).flatMap((id) => {
     const f = rooms.find((x) => x.properties.id === id)
-    return (f && splitPolygon(openRing(f.geometry.coordinates[0]), a, b)) || []
+    return (f && cuttable(f) && splitPolygon(openRing(f.geometry.coordinates[0]), a, b)) || []
   })

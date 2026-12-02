@@ -159,10 +159,21 @@ function simplifyPath(raw: MPt[], aM: MPt, bM: MPt, cellM: number, aInCell: bool
  * Cari jalur kabel ortogonal (via points dalam derajat [lng, lat]) melewati koridor menggunakan A* pada grid meter.
  * Mengembalikan `null` jika tidak terjangkau atau melewati batas waktu, dan `[]` jika jalur lurus tanpa belokan.
  */
-export function routeCable(a: Pt, b: Pt, floor: CableFloor, opts?: CableRouteOpts): Pt[] | null {
+export interface CableGrid {
+  cost: Uint8Array // 0 = tak bisa dilewati
+  roomId: Int32Array
+  cols: number
+  rows: number
+  minX: number
+  minY: number
+  cellM: number
+  toM: (p: Pt) => MPt
+  toDeg: (x: number, y: number) => Pt
+}
+
+// Raster biaya satu lantai; dibangun sekali per lantai lalu dipakai untuk semua kabelnya
+export function cableGrid(floor: CableFloor, cellMOpt?: number): CableGrid | null {
   if (floor.outline.length < 3) return null
-  const t0 = performance.now()
-  const budgetMs = opts?.budgetMs ?? DEFAULT_BUDGET_MS
 
   const origin = center(floor.outline)
   const m = mPerDeg(origin[1])
@@ -175,7 +186,7 @@ export function routeCable(a: Pt, b: Pt, floor: CableFloor, opts?: CableRouteOpt
   const h = outlinePoly.box.maxY - outlinePoly.box.minY
   if (w <= 0 || h <= 0) return null
 
-  let cellM = opts?.cellM && opts.cellM > 0 ? opts.cellM : DEFAULT_CELL_M
+  let cellM = cellMOpt && cellMOpt > 0 ? cellMOpt : DEFAULT_CELL_M
   let cols = Math.max(1, Math.ceil(w / cellM))
   let rows = Math.max(1, Math.ceil(h / cellM))
   while (cols * rows > MAX_CELLS) {
@@ -229,6 +240,15 @@ export function routeCable(a: Pt, b: Pt, floor: CableFloor, opts?: CableRouteOpt
       roomId[idx] = hitIdx
     }
   }
+
+  return { cost, roomId, cols, rows, minX, minY, cellM, toM, toDeg }
+}
+
+// A* 4-arah di atas raster; null bila tak terjangkau atau melewati anggaran waktu
+export function routeOnGrid(g: CableGrid, a: Pt, b: Pt, budgetMs = DEFAULT_BUDGET_MS): Pt[] | null {
+  const t0 = performance.now()
+  const { cost, roomId, cols, rows, minX, minY, cellM, toM, toDeg } = g
+  const n = cols * rows
 
   const snapPassable = (px: number, py: number): number => {
     const c0 = Math.max(0, Math.min(cols - 1, Math.floor((px - minX) / cellM)))
@@ -343,4 +363,9 @@ export function routeCable(a: Pt, b: Pt, floor: CableFloor, opts?: CableRouteOpt
 
   const viaM = simplifyPath(raw, aM, bM, cellM, aInCell, bInCell)
   return viaM.map(([x, y]) => toDeg(x, y))
+}
+
+export function routeCable(a: Pt, b: Pt, floor: CableFloor, opts?: CableRouteOpts): Pt[] | null {
+  const g = cableGrid(floor, opts?.cellM)
+  return g && routeOnGrid(g, a, b, opts?.budgetMs)
 }

@@ -37,10 +37,9 @@ export function useEditorCtx() {
   const [showData, setShowData] = useState(false)
   const [query, setQuery] = useState('') // pencarian di tab Cari & daftar
   const [insertAt, setInsertAt] = useState<'top' | 'below'>('top') // lantai baru: paling atas / di bawah lantai aktif
-  // Aksi "Nomori otomatis" dari menu/palette: pastikan inspektor (tempat panelnya) tampil lagi
+  // Aksi "Penomoran otomatis" dari menu/palette: pastikan inspektor (tempat panelnya) tampil lagi
   const wantNumber = useAutoNumberOpen((s) => s.want)
   useEffect(() => { if (wantNumber) { setDismissedSelKey(''); setShowData(false) } }, [wantNumber])
-  const { showLinks, showLabels, toggleView } = useMapStore(useShallow((s) => ({ showLinks: s.showLinks, showLabels: s.showLabels, toggleView: s.toggleView })))
 
   // Pindah gedung/lantai: buang pilihan yang tidak ada di lantai baru (pilihan yang dibuat bersamaan dengan pindah lantai tetap)
   useEffect(() => {
@@ -143,6 +142,6 @@ export function useEditorCtx() {
   }
   const bsize = sizeM(building.outline as Pt[])
   const bmode = ed.mode === 'building'
-  return { buildingId, level, setLevel, setBuilding, data, renameBuilding, removeBuilding, addFloor, renameFloor, removeFloor, updateRoom, setPts, routeLinks, importAll, updateBuilding, updateFloor, swapFloors, mergeFloors, mergeBuildings, removeHole, setStairRange, ed, tool, setTool, selectedIds, select, setEditing, draft, past, sync, synced, peers, following, myName, clip, newFloor, setNewFloor, mergeFl, setMergeFl, mergeBl, setMergeBl, mergeMsg, setMergeMsg, copyFloor, setCopyFloor, mergeMode, setMergeMode, tab, setTab, dismissedSelKey, setDismissedSelKey, showData, setShowData, query, setQuery, insertAt, setInsertAt, showLinks, showLabels, toggleView, issues, setIssues, building, floors, rooms, sel, devs, devF, lenOf, scopeOf, SCOPE, crossLinks, floorLabel, floorLinks, totals, link, devName, dev, floorDoors, door, room, pts, size, c, hasSelection, selKey, showInspector, selSummary, goTo, bsize, bmode }
+  return { buildingId, level, setLevel, setBuilding, data, renameBuilding, removeBuilding, addFloor, renameFloor, removeFloor, updateRoom, setPts, routeLinks, importAll, updateBuilding, updateFloor, swapFloors, mergeFloors, mergeBuildings, removeHole, setStairRange, ed, tool, setTool, selectedIds, select, setEditing, draft, past, sync, synced, peers, following, myName, clip, newFloor, setNewFloor, mergeFl, setMergeFl, mergeBl, setMergeBl, mergeMsg, setMergeMsg, copyFloor, setCopyFloor, mergeMode, setMergeMode, tab, setTab, dismissedSelKey, setDismissedSelKey, showData, setShowData, query, setQuery, insertAt, setInsertAt, issues, setIssues, building, floors, rooms, sel, devs, devF, lenOf, scopeOf, SCOPE, crossLinks, floorLabel, floorLinks, totals, link, devName, dev, floorDoors, door, room, pts, size, c, hasSelection, selKey, showInspector, selSummary, goTo, bsize, bmode }
 }
 export type EditorCtx = NonNullable<ReturnType<typeof useEditorCtx>>

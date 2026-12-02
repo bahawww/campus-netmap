@@ -7,67 +7,58 @@ import { toast } from './components/ui/Toast'
 
 export function runAutoRoute(ids: string[]) {
   if (!ids.length) return
-  const { routed, skipped } = useDataStore.getState().autoRouteLinks(ids)
-  if (routed > 0 && skipped > 0) {
-    toast.info(`${routed} kabel dirutekan, ${skipped} dilewati (antar lantai/gedung)`)
-  } else if (routed > 0) {
-    toast.success(`${routed} kabel dirutekan`)
-  } else if (skipped > 0) {
-    toast.warning(`0 kabel dirutekan, ${skipped} dilewati (antar lantai/gedung)`)
-  }
+  const { routed, crossFloor, failed } = useDataStore.getState().autoRouteLinks(ids)
+  const why = [crossFloor && `${crossFloor} antar lantai/gedung`, failed && `${failed} tak menemukan jalur`].filter(Boolean).join(', ')
+  if (!why) toast.success(`${routed} kabel dirutekan`)
+  else if (routed) toast.info(`${routed} kabel dirutekan; dilewati: ${why}`)
+  else toast.warning(`Tidak ada kabel yang dirutekan (${why})`)
+}
+
+// Kabel dalam satu lantai (bukan antar lantai/gedung) di antara ids; hanya ini yang bisa dirutekan
+export function intraFloorLinks(linkIds?: Set<string>) {
+  const data = useDataStore.getState().data
+  if (!data) return []
+  const dev = new Map(data.devices.features.map((f) => [f.properties.id, f.properties]))
+  return data.links.filter((l) => {
+    const a = dev.get(l.a), b = dev.get(l.b)
+    return (!linkIds || linkIds.has(l.id)) && !!a && !!b && a.building === b.building && a.level === b.level
+  })
+}
+
+// Kabel satu lantai di lantai yang sedang dibuka
+function floorLinkIds() {
+  const data = useDataStore.getState().data
+  if (!data) return []
+  const { buildingId, level } = useMapStore.getState()
+  const bid = buildingId || data.buildings[0]?.id
+  const here = new Set(data.devices.features.filter((f) => f.properties.building === bid && f.properties.level === level).map((f) => f.properties.id))
+  return intraFloorLinks().filter((l) => here.has(l.a)).map((l) => l.id)
 }
 
 export function runAutoRouteFloor() {
-  const data = useDataStore.getState().data
-  if (!data) return
-  const { buildingId, level } = useMapStore.getState()
-  const bid = buildingId || data.buildings[0]?.id
-  const devIds = new Set(
-    data.devices.features.filter((f) => f.properties.building === bid && f.properties.level === level).map((f) => f.properties.id),
-  )
-  const ids = data.links.filter((l) => devIds.has(l.a) && devIds.has(l.b)).map((l) => l.id)
-  if (!ids.length) {
-    toast.info('Tidak ada kabel di lantai ini')
-    return
-  }
+  const ids = floorLinkIds()
+  if (!ids.length) return toast.info('Tidak ada kabel di lantai ini')
   runAutoRoute(ids)
 }
+
+const selectedRoutable = () => intraFloorLinks(new Set(useEditor.getState().selectedIds)).map((l) => l.id)
 
 export const cableRouteActions: EditorAction[] = [
   {
     id: 'link-autoroute',
-    label: 'Rute kabel lewat koridor',
+    label: 'Rute lewat koridor',
     group: 'Jaringan',
     keywords: 'kabel rute koridor otomatis autoroute',
     menu: true,
-    enabled: () => {
-      const data = useDataStore.getState().data
-      const sel = useEditor.getState().selectedIds
-      return !!data && sel.some((id) => data.links.some((l) => l.id === id))
-    },
-    run: () => {
-      const data = useDataStore.getState().data
-      if (!data) return
-      const sel = new Set(useEditor.getState().selectedIds)
-      const ids = data.links.filter((l) => sel.has(l.id)).map((l) => l.id)
-      runAutoRoute(ids)
-    },
+    enabled: () => selectedRoutable().length > 0, // kabel antar lantai/gedung saja: tidak ada yang bisa dirutekan
+    run: () => runAutoRoute(selectedRoutable()),
   },
   {
     id: 'link-autoroute-floor',
     label: 'Rutekan semua kabel di lantai ini',
     group: 'Jaringan',
     keywords: 'kabel rute koridor semua lantai autoroute',
-    enabled: () => {
-      const data = useDataStore.getState().data
-      if (!data) return false
-      const { buildingId, level } = useMapStore.getState()
-      const bid = buildingId || data.buildings[0]?.id
-      const devIds = new Set(
-        data.devices.features.filter((f) => f.properties.building === bid && f.properties.level === level).map((f) => f.properties.id),
-      )
-      return data.links.some((l) => devIds.has(l.a) && devIds.has(l.b))
-    },
+    enabled: () => floorLinkIds().length > 0,
     run: runAutoRouteFloor,
   },
 ]
