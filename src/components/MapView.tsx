@@ -1017,7 +1017,7 @@ export default function MapView({
         const d = hd && hd !== selectedId ? dev3dItems.find((x) => x.id === hd) : undefined
         const st = d ? effStatus(devices.features.find((f) => f.properties.id === d.id)!.properties, live) : 'none'
         const p = d ? devices.features.find((f) => f.properties.id === d.id)!.properties : null
-        labels3dRef.current?.layer.setCard(d && p ? { pt: d.pt, z0: d.cube.z0, off: d.cube.offTop + 0.3, name: p.name, type: TYPE_NAME[p.type] ?? p.type, status: st === 'up' ? 'up' : st === 'down' ? 'down' : 'none', ip: p.ip, floor: floorLabel(buildings, p, true) } : null)
+        labels3dRef.current?.layer.setCard(d && p ? { id: d.id, pt: d.pt, z0: d.cube.z0, off: d.cube.offTop + 0.3, name: p.name, type: TYPE_NAME[p.type] ?? p.type, status: st === 'up' ? 'up' : st === 'down' ? 'down' : 'none', ip: p.ip, floor: floorLabel(buildings, p, true) } : null)
       }
       // perangkat lebih dulu dari kabel (sama dengan prioritas klik)
       const hit = !!hoverDev.current || (showLinks && !(e.features ?? []).some(isDev) && !!cables3dRef.current?.layer.pick(e.point))
@@ -1129,6 +1129,14 @@ export default function MapView({
     </button>
     {can3d && <button className={cx(mapBtn, 'absolute right-3 top-26 z-2 size-10 text-caption font-title')} title={is3d ? 'Tampilan 2D' : 'Tampilan gedung 3D'} aria-label="Tampilan gedung 3D" aria-pressed={is3d} onClick={() => { set3d((v) => !v); setCablePopup(null); setHover3d(false); setHover3dDev(null); twin.setTraceSel(null) }}>{is3d ? '2D' : '3D'}</button>}
     {show3d && <Twin3dControls className="top-26 right-16" mode={twin.mode} onMode={twin.setMode} explode={twin.explode} onExplode={(k) => twin.setExplode(k, false)} bookmarks={twin.bookmarks} onSave={twin.saveBookmark} onGo={twin.gotoBookmark} onRemove={twin.removeBookmark} onCapture={twin.captureView} orbiting={twin.orbiting} onOrbit={twin.toggleOrbit} section={twin.section} onSection={twin.setSection} onResetSection={twin.resetSection} rulerActive={twin.rulerActive} onRuler={twin.toggleRuler} />}
+    {editing && !overview && show3d && (() => {
+      const fl = building.floors.find((f) => f.level === level)
+      return (
+        <div className="pointer-events-none absolute z-2 rounded-full bg-(--color-accent-fill) px-3 py-1 text-caption font-title whitespace-nowrap text-(--color-on-fill) shadow-float ring-2 ring-(--color-bg)" style={{ left: padLeft + 12, top: padLeft > 0 ? 12 : 56 }}>
+          Mengedit: {building.name}{fl ? ` · ${fl.name.trim()}` : ''}
+        </div>
+      )
+    })()}
     </>}
     {focusOn && <Ruler mapRef={mapRef} outline={building.outline as Pt[]} />}
     <Map
@@ -1339,7 +1347,7 @@ export default function MapView({
           <Layer id="edit-ring" type="line" filter={['==', ['get', 'focus'], true]} paint={{ 'line-color': pal.sig.select, 'line-width': 3 }} />
         </Source>
       )}
-      {editing && !overview && (() => {
+      {editing && !overview && !show3d && (() => {
         const ob = bbox(building.outline as Pt[])
         const fl = building.floors.find((f) => f.level === level)
         return (

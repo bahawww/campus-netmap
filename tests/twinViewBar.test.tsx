@@ -23,6 +23,8 @@ const sampleState: TwinViewState = {
   zoom: 19.2,
   pitch: 60,
   bearing: 45,
+  colorMode: 'util',
+  section: { active: true, box: false, x: { on: true, min: 0, max: 0.65 }, y: { on: false, min: 0.15, max: 0.85 }, z: { on: false, min: 0, max: 0.65 } },
 }
 
 describe('Twin3dControls + TwinViewBar', () => {

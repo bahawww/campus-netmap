@@ -17,6 +17,7 @@ export const ROOM_TEXT_MAX = 24 // karakter; teks lebih panjang dipotong dengan 
 export type Pt3 = [number, number, number]
 
 export interface Label3d {
+  id?: string
   text: string
   pos: Pt3
   z0: number // tinggi lantai asli (m); z = z0·f + off, f = explodeFactor(k)
@@ -32,6 +33,7 @@ export interface Label3d {
 
 // Kartu hover perangkat di 3D: menempel di puncak penanda, ikut kamera dan slider terurai
 export interface Card3d {
+  id?: string
   pt: Pt
   z0: number
   off: number
@@ -43,6 +45,7 @@ export interface Card3d {
 }
 
 export interface Label3dSource {
+  id?: string
   name: string
   pt: Pt
   building: string
@@ -150,7 +153,7 @@ export function buildLabels3d(items: readonly Label3dSource[], pal: MapPalette, 
     if (!pos) continue
     const { color, halo } = labelStyle3d(item.status, pal)
     const zp = labelZParts(item.building, item.level)!
-    out.push({ text: item.name, pos, z0: zp.z0, off: zp.off, color, halo, rank: item.status === 'down' ? 1 : 2, room: false, dim: false })
+    out.push({ id: item.id, text: item.name, pos, z0: zp.z0, off: zp.off, color, halo, rank: item.status === 'down' ? 1 : 2, room: false, dim: false })
   }
   // lantai aktif dulu supaya pemangkasan ke ROOM_LABEL_MAX membuang lantai lain lebih dulu
   const rl = buildRoomLabels3d([...rooms].sort((a, b) => Number(b.active) - Number(a.active)), pal).slice(0, ROOM_LABEL_MAX)
@@ -287,7 +290,7 @@ export function createLabels3dLayer(id = LABELS_3D_LAYER_ID): Labels3dLayer {
       const mc = MercatorCoordinate.fromLngLat([l.pos[0], l.pos[1]], 0)
       const obj = new CSS2DObject(makeLabelEl(l))
       obj.position.set(mc.x - o.x, mc.y - o.y, zOf(l.z0, l.off))
-      obj.userData = { z0: l.z0, off: l.off, w: l.text.length * (l.room ? ROOM_CHAR_W : LABEL_CHAR_W), h: l.room ? ROOM_BOX_H : LABEL_BOX_H }
+      obj.userData = { id: l.id, z0: l.z0, off: l.off, w: l.text.length * (l.room ? ROOM_CHAR_W : LABEL_CHAR_W), h: l.room ? ROOM_BOX_H : LABEL_BOX_H }
       group.add(obj)
     }
   }
@@ -345,6 +348,7 @@ export function createLabels3dLayer(id = LABELS_3D_LAYER_ID): Labels3dLayer {
       // group.children sudah berurutan prioritas (lihat buildLabels3d); yang menabrak label sebelumnya disembunyikan
       for (const child of group.children) {
         if (child === card?.obj || child === ruler?.obj || child.userData.isPin) continue
+        if (cardSrc?.id && child.userData.id === cardSrc.id) { child.visible = false; continue }
         tmpVec.copy(child.position).applyMatrix4(camera.projectionMatrix)
         child.visible = isLabelVisible(zoom, tmpVec.x, tmpVec.y, tmpVec.z)
         if (!child.visible) continue
