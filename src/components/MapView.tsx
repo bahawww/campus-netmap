@@ -25,7 +25,7 @@ import { effStatus, useLiveDevices } from '../live'
 import { useAlarms } from '../alarms'
 import { muteStyleLayer } from '../basemap'
 import { useTheme } from '../theme'
-import { EXPLODE_DEFAULT, deviceCube, linkMeta } from '../links'
+import { EXPLODE_DEFAULT, deviceCube, linkMeta, riseBetween } from '../links'
 import { buildStoreys3d } from './storeys3d'
 import { BASE_EXPR, TOP_EXPR, floorTier } from './twin3d'
 import { useTwin3d } from './twin3dState'
@@ -386,12 +386,16 @@ export default function MapView({
     const c = cables3dRef.current
     if (show3d && c) c.layer.update(showLinks ? c.build(links, devices, live, pal, { k: explodeRef.current, hidden: hiddenFloor }) : [])
   }, [show3d, showLinks, links, devices, live, pal, twin.mode, level, overview, building.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  const stairMeta = useMemo(() => stairInfo(rooms.features), [rooms])
   // Label nama ruangan 3D (gedung terpilih): menempel di pelat lantainya dan ikut tabrakan dengan label perangkat (labels3d.ts)
   const room3dItems = useMemo(() => (show3d && !overview ? rooms.features.flatMap((f) => {
     const p = f.properties
     if (p.building !== building.id || (p.kind !== 'room' && p.kind !== 'stair') || hiddenFloor(p.building, p.level)) return []
-    return [{ text: p.code ? `${p.code} · ${p.name}` : p.name, ring: open(f.geometry.coordinates[0]), building: p.building, level: p.level, active: p.level === level }]
-  }) : []), [show3d, overview, rooms, twin.mode, level, building.id]) // eslint-disable-line react-hooks/exhaustive-deps
+    const above = p.kind === 'stair' ? stairMeta.get(p.id)?.above : undefined
+    // Tangga naik diangkat di atas anak tangga tengah agar label tidak tenggelam di dalam blok tangga 3D
+    const lift = above !== undefined ? riseBetween(p.building, above, p.level) * (p.shape === 'u' ? 0.75 : 0.55) : 0
+    return [{ text: p.code ? `${p.code} · ${p.name}` : p.name, ring: open(f.geometry.coordinates[0]), building: p.building, level: p.level, active: p.level === level, ...(lift ? { lift } : {}) }]
+  }) : []), [show3d, overview, rooms, stairMeta, twin.mode, level, building.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const labelsDataRef = useRef({ showLabels, dev3dItems, room3dItems, pal })
   // Label nama perangkat 3D memakai CSS2DRenderer; dimuat lazy hanya saat mode 3D aktif
   useEffect(() => {
@@ -439,7 +443,7 @@ export default function MapView({
   // Tangga: tiap lantai menyimpan salinan jejak tangganya (lihat src/stairs.ts). Isi jejak (lajur, bordes) dan arah dari lantai ini
   // (naik kalau masih ada lantai di atas, turun di ujung atas) digambar sebagai garis anak tangga + panah + kotak bordes.
   const { roomsData, stepsData } = useMemo(() => {
-    const info = stairInfo(rooms.features)
+    const info = stairMeta
     const stairs = rooms.features.filter((f) => f.properties.kind === 'stair' && !hid('stair'))
     const xs: GeoJSON.Feature[] = rooms.features.filter((f) => f.properties.kind === 'void' && !hid('void')).flatMap((f) => { const r = open(f.geometry.coordinates[0]), b = bbox(r), p = { building: f.properties.building, level: f.properties.level, kind: 'void' }; return [[[b.minX, b.minY], [b.maxX, b.maxY]], [[b.minX, b.maxY], [b.maxX, b.minY]]].map((c) => ({ type: 'Feature' as const, properties: p, geometry: { type: 'LineString' as const, coordinates: c } })) }) // kotak ber-X
     const steps: GeoJSON.Feature[] = [...xs, ...stairs.flatMap((f) => {
@@ -902,7 +906,7 @@ export default function MapView({
       )}
 
       <Source id="steps" type="geojson" data={stepsData}>
-        <Layer id="stairs-steps" type="line" minzoom={FLOOR_ZOOM} filter={['all', here, ['!=', ['get', 'kind'], 'void']]} paint={{ 'line-color': pal.room.stairLine, 'line-width': 1.2 }} />
+        <Layer id="stairs-steps" type="line" minzoom={FLOOR_ZOOM} layout={{ visibility: show3d ? 'none' : 'visible' }} filter={['all', here, ['!=', ['get', 'kind'], 'void']]} paint={{ 'line-color': pal.room.stairLine, 'line-width': 1.2 }} />
         <Layer id="void-x" type="line" minzoom={FLOOR_ZOOM} filter={['all', here, ['==', ['get', 'kind'], 'void']]} paint={{ 'line-color': pal.room.voidHatch, 'line-width': 1.2 }} />
       </Source>
 
@@ -1047,8 +1051,10 @@ export default function MapView({
         <Layer id="bld-3d-mass-sel" type="fill-extrusion" maxzoom={LOD_ZOOM} filter={['all', ['==', ['get', 'kind'], 'mass'], ['get', 'sel']]} layout={{ visibility: show3d ? 'visible' : 'none' }} paint={{ 'fill-extrusion-color': pal.b3d.massSel, 'fill-extrusion-base': BASE_EXPR, 'fill-extrusion-height': TOP_EXPR, 'fill-extrusion-opacity': 1, 'fill-extrusion-vertical-gradient': true }} />
         <Layer id="bld-3d-cap" type="fill-extrusion" filter={['all', ['==', ['get', 'kind'], 'cap'], ['!', ['get', 'sel']], ['match', ['get', 'health'], ['warn', 'down'], true, false]]} layout={{ visibility: show3d ? 'visible' : 'none' }} paint={{ 'fill-extrusion-color': ['match', ['get', 'health'], 'down', pal.bld.outlineDown, pal.bld.outlineWarn], 'fill-extrusion-base': BASE_EXPR, 'fill-extrusion-height': TOP_EXPR, 'fill-extrusion-opacity': overview ? 1 : 0.4, 'fill-extrusion-vertical-gradient': false }} />
         <Layer id="bld-3d-cap-sel" maxzoom={LOD_ZOOM} type="fill-extrusion" filter={['all', ['==', ['get', 'kind'], 'cap'], ['match', ['get', 'health'], ['warn', 'down'], true, false]]} layout={{ visibility: show3d ? 'visible' : 'none' }} paint={{ 'fill-extrusion-color': ['match', ['get', 'health'], 'down', pal.bld.outlineDown, pal.bld.outlineWarn], 'fill-extrusion-base': BASE_EXPR, 'fill-extrusion-height': TOP_EXPR, 'fill-extrusion-opacity': 1, 'fill-extrusion-vertical-gradient': false }} />
-        <Layer id="bld-3d" type="fill-extrusion" minzoom={LOD_ZOOM} filter={['all', ['==', ['get', 'kind'], 'slab'], ['<=', ['get', 'tier'], 1]]} layout={{ visibility: show3d ? 'visible' : 'none' }} paint={{ 'fill-extrusion-color': ['case', ['get', 'cur'], pal.b3d.curSlab, pal.b3d.slab], 'fill-extrusion-base': BASE_EXPR, 'fill-extrusion-height': TOP_EXPR, 'fill-extrusion-opacity': 0.97, 'fill-extrusion-vertical-gradient': false }} />
+        <Layer id="bld-3d" type="fill-extrusion" minzoom={LOD_ZOOM} filter={['all', ['==', ['get', 'kind'], 'slab'], ['<=', ['get', 'tier'], 1]]} layout={{ visibility: show3d ? 'visible' : 'none' }} paint={{ 'fill-extrusion-color': ['case', ['get', 'cur'], pal.b3d.curSlab, pal.b3d.slab], 'fill-extrusion-base': BASE_EXPR, 'fill-extrusion-height': TOP_EXPR, 'fill-extrusion-opacity': 1, 'fill-extrusion-vertical-gradient': false }} />
         <Layer id="bld-3d-ghost-slab" type="fill-extrusion" minzoom={LOD_ZOOM} filter={['all', ['==', ['get', 'kind'], 'slab'], ['==', ['get', 'tier'], 2]]} layout={{ visibility: show3d ? 'visible' : 'none' }} paint={{ 'fill-extrusion-color': pal.b3d.ghostSlab, 'fill-extrusion-base': BASE_EXPR, 'fill-extrusion-height': TOP_EXPR, 'fill-extrusion-opacity': 0.16, 'fill-extrusion-vertical-gradient': false }} />
+        <Layer id="bld-3d-stairs" type="fill-extrusion" minzoom={LOD_ZOOM} filter={['all', ['==', ['get', 'kind'], 'step'], ['<=', ['get', 'tier'], 1]]} layout={{ visibility: show3d ? 'visible' : 'none' }} paint={{ 'fill-extrusion-color': ['case', ['boolean', ['get', 'odd'], false], pal.b3d.stepAlt, pal.b3d.step], 'fill-extrusion-base': BASE_EXPR, 'fill-extrusion-height': TOP_EXPR, 'fill-extrusion-opacity': 1 }} />
+        <Layer id="bld-3d-stairs-ghost" type="fill-extrusion" minzoom={LOD_ZOOM} filter={['all', ['==', ['get', 'kind'], 'step'], ['==', ['get', 'tier'], 2]]} layout={{ visibility: show3d ? 'visible' : 'none' }} paint={{ 'fill-extrusion-color': pal.b3d.ghostWall, 'fill-extrusion-base': BASE_EXPR, 'fill-extrusion-height': TOP_EXPR, 'fill-extrusion-opacity': 0.14, 'fill-extrusion-vertical-gradient': false }} />
         <Layer id="bld-3d-walls" type="fill-extrusion" minzoom={LOD_ZOOM} filter={['all', ['==', ['get', 'kind'], 'wall'], ['==', ['get', 'tier'], 0]]} layout={{ visibility: show3d ? 'visible' : 'none' }} paint={{ 'fill-extrusion-color': pal.b3d.wall, 'fill-extrusion-base': BASE_EXPR, 'fill-extrusion-height': TOP_EXPR, 'fill-extrusion-opacity': 0.85 }} />
         <Layer id="bld-3d-walls-cur" type="fill-extrusion" minzoom={LOD_ZOOM} filter={['all', ['==', ['get', 'kind'], 'wall'], ['==', ['get', 'tier'], 1]]} layout={{ visibility: show3d ? 'visible' : 'none' }} paint={{ 'fill-extrusion-color': pal.b3d.curWall, 'fill-extrusion-base': BASE_EXPR, 'fill-extrusion-height': TOP_EXPR, 'fill-extrusion-opacity': 0.5 }} />
         <Layer id="bld-3d-ghost" type="fill-extrusion" minzoom={LOD_ZOOM} filter={['all', ['==', ['get', 'kind'], 'wall'], ['==', ['get', 'tier'], 2]]} layout={{ visibility: show3d ? 'visible' : 'none' }} paint={{ 'fill-extrusion-color': pal.b3d.ghostWall, 'fill-extrusion-base': BASE_EXPR, 'fill-extrusion-height': TOP_EXPR, 'fill-extrusion-opacity': 0.2 }} />

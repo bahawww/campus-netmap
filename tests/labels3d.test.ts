@@ -123,6 +123,10 @@ describe('label ruangan 3D', () => {
     expect(l.pos[0]).toBeCloseTo(110.4301, 6)
     expect(l.pos[1]).toBeCloseTo(-7.0499, 6)
     expect(l.pos[2]).toBeCloseTo(7.5 * Z_EXAG + ROOM_Z_OFFSET, 9)
+    // tangga naik: label diangkat sebesar lift dan tetap ikut skala explode
+    const [st] = buildRoomLabels3d([{ ...room('Tangga', 0, true), lift: 2 }], MAP.light)
+    expect(st.z0).toBe(2)
+    expect(st.pos[2]).toBeCloseTo(2 * Z_EXAG + ROOM_Z_OFFSET, 9)
   })
 
   it('gaya: warna muted palet, halo sama dengan perangkat, lantai bukan aktif samar', () => {

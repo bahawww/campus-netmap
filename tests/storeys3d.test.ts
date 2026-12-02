@@ -1,12 +1,23 @@
 import { describe, expect, it } from 'vitest'
-import { CAP_H, SLAB_H, WALL_FRAC, WALL_GAP, buildStoreys3d, wallQuad } from '../src/components/storeys3d'
-import { Z_EXAG, setFloorHeights } from '../src/links'
-import type { Building, Rooms } from '../src/types'
+import { CAP_H, SLAB_H, STEP_CLEAR, WALL_FRAC, WALL_GAP, buildStoreys3d, wallQuad } from '../src/components/storeys3d'
+import { center, distM, open, rectAround, stairRun, type Pt } from '../src/geo'
+import { Z_EXAG, explodeFactor, riseBetween, setFloorHeights } from '../src/links'
+import { stairInfo, stairParts, stairSpec } from '../src/stairs'
+import type { Building, Rooms, StairShape } from '../src/types'
 
 const outline = [[110.4, -7.05], [110.4004, -7.05], [110.4004, -7.0504], [110.4, -7.0504]]
 const b = { id: 'A', outline, floors: [{ level: 0, height: 4 }, { level: 1, height: 4 }] } as unknown as Building
 const room = { type: 'Feature', properties: { id: 'r', building: 'A', level: 1, kind: 'room' }, geometry: { type: 'Polygon', coordinates: [[[110.4001, -7.0501], [110.4002, -7.0501], [110.4002, -7.0502], [110.4001, -7.0502], [110.4001, -7.0501]]] } }
 const rooms = { type: 'FeatureCollection', features: [room] } as unknown as Rooms
+
+const stairRing = rectAround([110.4002, -7.0502], 6, 3)
+const mkStair = (id: string, level: number, extra: Record<string, unknown> = {}, ring: Pt[] = stairRing) => ({
+  type: 'Feature' as const,
+  properties: { id, building: 'A', level, kind: 'stair' as const, stair: 's1', name: 'Tangga', ...extra },
+  geometry: { type: 'Polygon' as const, coordinates: [[...ring, ring[0]]] },
+})
+const stairColl = (...feats: ReturnType<typeof mkStair>[]) => ({ type: 'FeatureCollection' as const, features: feats }) as unknown as Rooms
+const topAt = (p: { z0: number; offTop: number; fh: number }, k: number) => p.z0 * explodeFactor(k) + p.offTop + p.fh * explodeFactor(k)
 
 describe('storeys 3D', () => {
   it('massing: satu balok per gedung sampai atap + tutup status; tinggi mengikuti terurai', () => {
@@ -53,5 +64,90 @@ describe('storeys 3D', () => {
     setFloorHeights([b])
     expect(buildStoreys3d([b], rooms).filter((x) => x.properties.level === 0 && x.properties.kind === 'wall')).toHaveLength(4)
     expect(wallQuad([0, 0], [0, 0], 0.2)).toBeNull()
+  })
+})
+
+describe('tangga 3D (step)', () => {
+  it('tangga lurus 2 lantai: jumlah kotak = risers, tinggi naik monoton, puncak akhir tepat di bawah pelat atas di semua nilai terurai', () => {
+    setFloorHeights([b])
+    const rs = stairColl(mkStair('s0', 0), mkStair('s1', 1))
+    const sp = stairSpec(rs.features[0].properties, rs.features[0].geometry.coordinates[0], stairInfo(rs.features).get('s0'))!
+    const all = buildStoreys3d([b], rs)
+    const steps0 = all.filter((x) => x.properties.kind === 'step' && x.properties.level === 0)
+    const steps1 = all.filter((x) => x.properties.kind === 'step' && x.properties.level === 1)
+    expect(steps0).toHaveLength(sp.risers)
+    expect(steps0.length).toBeLessThanOrEqual(40)
+    expect(steps1).toHaveLength(0) // salinan teratas tidak membuat anak tangga
+
+    const rise = riseBetween('A', 1, 0)
+    for (let i = 1; i < steps0.length; i++) {
+      expect(steps0[i].properties.fh).toBeGreaterThan(steps0[i - 1].properties.fh)
+    }
+    expect(steps0.map((s) => s.properties.odd)).toEqual(steps0.map((_, i) => i % 2 === 1))
+
+    // cek konsistensi di berbagai faktor terurai terhadap pelat lantai atas (z1·f + SLAB_H)
+    for (const k of [0, 1, 3]) {
+      const f = explodeFactor(k)
+      const upperSlabTop = rise * f + SLAB_H
+      const lastTop = topAt(steps0[steps0.length - 1].properties, k)
+      expect(upperSlabTop - lastTop).toBeCloseTo(STEP_CLEAR, 6)
+      expect(lastTop).toBeLessThan(upperSlabTop)
+      // kotak terendah tetap punya tinggi positif (> base)
+      const first = steps0[0].properties
+      expect(topAt(first, k)).toBeGreaterThan(first.z0 * f + first.off)
+    }
+  })
+
+  it('tangga bordes tengah dan U: satu kotak bordes datar di setengah tinggi antara dua lajur', () => {
+    setFloorHeights([b])
+    const rise = riseBetween('A', 1, 0)
+    for (const shape of ['landing', 'u'] as const) {
+      const rs = stairColl(mkStair('s0', 0, { shape }), mkStair('s1', 1, { shape }))
+      const sp = stairSpec(rs.features[0].properties, rs.features[0].geometry.coordinates[0], stairInfo(rs.features).get('s0'))!
+      const steps = buildStoreys3d([b], rs).filter((x) => x.properties.kind === 'step')
+      expect(steps).toHaveLength(sp.risers * 2 + 1)
+      const flatRing = stairParts(stairRing, { shape }).find((p) => p.flat)!.pts
+      const landing = steps.find((s) => JSON.stringify(open(s.geometry.coordinates[0])) === JSON.stringify(flatRing))
+      expect(landing).toBeDefined()
+      expect(landing!.properties.fh).toBeCloseTo(rise / 2, 6)
+      const f1 = steps.slice(0, sp.risers), f2 = steps.slice(sp.risers + 1)
+      expect(f1[f1.length - 1].properties.fh).toBeCloseTo(rise / 2, 6)
+      expect(f2[0].properties.fh).toBeGreaterThan(rise / 2)
+      expect(f2[f2.length - 1].properties.fh).toBeCloseTo(rise, 6)
+    }
+  })
+
+  it('basement (level < 0) dilewati dan ramp menghasilkan ≤ 8 kotak', () => {
+    const b3 = { id: 'A', outline, floors: [{ level: -1, height: 3 }, { level: 0, height: 4 }, { level: 1, height: 4 }] } as unknown as Building
+    setFloorHeights([b3])
+    for (const shape of ['straight', 'landing', 'u'] as const) {
+      const rs = stairColl(mkStair('sb', -1, { ramp: true, shape }), mkStair('s0', 0, { ramp: true, shape }), mkStair('s1', 1, { ramp: true, shape }))
+      const steps = buildStoreys3d([b3], rs).filter((x) => x.properties.kind === 'step')
+      expect(steps.some((s) => s.properties.level < 0)).toBe(false)
+      expect(steps.length).toBeGreaterThan(0)
+      expect(steps.length).toBeLessThanOrEqual(8)
+    }
+  })
+
+  it('arah tangga: anak tangga terendah paling dekat dengan stairRun.bottom untuk straight, landing, dan U (rev biasa & terbalik)', () => {
+    setFloorHeights([b])
+    const shapes: StairShape[] = ['straight', 'landing', 'u']
+    for (const shape of shapes) {
+      for (const rev of [undefined, true] as const) {
+        const rs = stairColl(mkStair('s0', 0, { shape, ...(rev ? { rev } : {}) }), mkStair('s1', 1, { shape, ...(rev ? { rev } : {}) }))
+        const steps = buildStoreys3d([b], rs).filter((x) => x.properties.kind === 'step')
+        const sorted = [...steps].sort((a, b) => a.properties.fh - b.properties.fh)
+        const lowest = sorted[0]
+        const run = stairRun(stairRing, undefined, rev)
+        const lowCenter = center(open(lowest.geometry.coordinates[0]))
+        const dBottom = distM(lowCenter, run.bottom)
+        const dTop = distM(lowCenter, run.top)
+        expect(dBottom).toBeLessThan(dTop)
+        // anak tangga pertama jauh lebih dekat ke ujung bawah dibanding puncak lajur pertama
+        const sp = stairSpec(rs.features[0].properties, rs.features[0].geometry.coordinates[0], stairInfo(rs.features).get('s0'))!
+        const firstFlightTop = center(open(steps[sp.risers - 1].geometry.coordinates[0]))
+        expect(dBottom).toBeLessThan(distM(firstFlightTop, run.bottom))
+      }
+    }
   })
 })
