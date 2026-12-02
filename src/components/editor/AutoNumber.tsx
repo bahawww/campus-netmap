@@ -29,7 +29,12 @@ export function AutoNumber({ ctx }: { ctx: EditorCtx }) {
 
   useEffect(() => {
     if (!want) return
-    if (ref.current) ref.current.open = true
+    const el = ref.current
+    if (el) {
+      el.open = true
+      // dibuka dari menu/palette: bagian ini di ujung bawah inspektor, jadi bawa ke layar dan fokuskan polanya
+      requestAnimationFrame(() => { el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); el.querySelector<HTMLInputElement>('input[type=text], input:not([type])')?.focus({ preventScroll: true }) })
+    }
     useAutoNumberOpen.getState().clear()
   }, [want])
 
