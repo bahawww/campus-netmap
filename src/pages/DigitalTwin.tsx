@@ -1,17 +1,20 @@
 import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronDown, ChevronUp, Eye, FlaskConical, History, MoreHorizontal, PanelLeftOpen, PencilRuler } from '../icons'
+import { ChevronDown, ChevronUp, Eye, FlaskConical, History, MapPin, MoreHorizontal, PanelLeftOpen, PencilRuler } from '../icons'
 import { useShallow } from 'zustand/react/shallow'
 import { buildGraph, impactOf, useAnalysis } from '../analysis'
 import { countStatus, useLiveDevices, useReplay } from '../live'
 import { canEdit, follow, useFollow, useMe, usePeerList } from '../collab'
 import DevicePanel from '../components/DevicePanel'
 import DeviceDetail from '../components/DeviceDetail'
+import DiffBar from '../components/DiffBar'
 import ReplayBar from '../components/ReplayBar'
 import FloorSwitcher from '../components/FloorSwitcher'
 import MapView from '../components/MapView'
 import { useDataStore } from '../dataStore'
+import { useDiffStore } from '../diffStore'
 import { useEditor } from '../editorStore'
 import { useMapStore } from '../store'
+import { usePinUi } from '../pins'
 import { rectAround } from '../geo'
 import { cx } from '../ui'
 import { Button, IconButton } from '../components/ui/Button'
@@ -22,6 +25,7 @@ import { Segmented } from '../formwork/ui'
 import type { Data } from '../dataStore'
 import Shell from '../shell/Shell'
 import { devicePath, navigate, useQueryState, useRoute } from '../router'
+import { decodeTwinView, type TwinViewState } from '../twinView'
 
 // Chunk topologi (React Flow) dimuat lebih awal: saat idle setelah data siap, dan saat kursor/jari menyentuh tab, jadi klik tidak menunggu unduhan
 const loadTopology = () => import('../components/Topology')
@@ -152,6 +156,27 @@ function SimSwitch() {
       onClick={() => { if (!sim) exitReplay(); setSim(!sim) }}
     >
       Simulasi
+    </Button>
+  )
+}
+
+// Tombol alat "Pin isu" di header mode lihat (khusus editor/admin). Disembunyikan saat mengedit.
+function PinSwitch() {
+  const placing = usePinUi((s) => s.placing), togglePlacing = usePinUi((s) => s.togglePlacing)
+  const editing = useEditor((s) => s.editing)
+  const role = useMe((s) => s.role)
+  if (editing || !canEdit(role)) return null
+  return (
+    <Button
+      size="sm"
+      variant="secondary"
+      pressed={placing}
+      title="Klik titik di peta 2D/3D untuk menaruh pin isu bersama"
+      icon={<MapPin aria-hidden="true" className="size-4 shrink-0" />}
+      className={cx(placing && 'border-(--color-warning) bg-(--color-surface-warning) text-(--color-warning)')}
+      onClick={() => { if (!placing) { exitReplay(); useAnalysis.getState().setSim(false) } togglePlacing() }}
+    >
+      Pin isu
     </Button>
   )
 }
@@ -359,20 +384,16 @@ function TitlePill({ name, floor, editing, hostRef }: { name: string; floor?: st
   )
 }
 
-// Kamera dari query (?lat=&lng=&z=), divalidasi; tidak lengkap = kamera bawaan gedung
-function cameraFrom(search: string) {
-  const q = new URLSearchParams(search)
-  const lat = Number(q.get('lat')), lng = Number(q.get('lng')), z = Number(q.get('z'))
-  return q.get('lat') && q.get('lng') && Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180
-    ? { center: [lng, lat] as [number, number], zoom: Number.isFinite(z) && q.get('z') ? Math.min(22, Math.max(1, z)) : undefined }
-    : undefined
+// Kamera & state 3D dari query (?lat=&lng=&z=&p=&br=&3d=&m=&ex=&cov=&lnk=&tr=), divalidasi ketat; kompatibel URL lama
+function cameraFrom(v: Partial<TwinViewState>) {
+  return v.center ? { center: v.center, zoom: v.zoom, pitch: v.pitch, bearing: v.bearing } : undefined
 }
 
 export default function DigitalTwin() {
   return (
     <Shell
       crumbs={[{ label: 'NetTwin Kampus', href: '/' }, { label: 'Digital twin' }]}
-      actions={<><ReplaySwitch /><SimSwitch /><ViewSwitch /></>}
+      actions={<><PinSwitch /><ReplaySwitch /><SimSwitch /><ViewSwitch /></>}
       mobileActions={<><span className="hidden sm:inline-flex"><ViewSwitch /></span><MapActionsMenu /></>}
       bleed
     >
@@ -433,8 +454,10 @@ function TwinBody() {
   useEffect(() => { if (editing && useAnalysis.getState().sim) useAnalysis.getState().setSim(false) }, [editing])
   useEffect(() => () => { if (useAnalysis.getState().sim) useAnalysis.getState().setSim(false) }, [])
   const replay = useReplay((s) => s.on)
-  useEffect(() => { if (editing) exitReplay() }, [editing])
+  const diffActive = useDiffStore((s) => !!s.active)
+  useEffect(() => { if (editing) { exitReplay(); usePinUi.getState().setPlacing(false) } }, [editing])
   useEffect(() => exitReplay, [])
+  useEffect(() => () => useDiffStore.getState().exit(), [])
   useEffect(() => {
     const id = requestAnimationFrame(refitMap)
     return () => cancelAnimationFrame(id)
@@ -481,21 +504,28 @@ function TwinBody() {
   // navSeq naik pada navigate()/popstate (bukan pada useQueryState), sehingga memilih ulang target sama lewat Command Palette tetap berlaku, sementara ganti ?view= tidak ikut mereset.
   const search = useRoute((s) => s.search)
   const navSeq = useRoute((s) => s.navSeq)
-  const [camera] = useState(() => cameraFrom(search))
+  const [initialTwin] = useState(() => decodeTwinView(search))
+  const [camera] = useState(() => cameraFrom(initialTwin))
   const lastTargetRef = useRef<string | null>(null)
   useEffect(() => {
     if (!ready) return
     const q = new URLSearchParams(search)
-    const node = q.get('node'), b = q.get('b'), floor = q.get('floor')
-    const targetKey = `${navSeq}|${node ?? ''}|${b ?? ''}|${floor ?? ''}`
+    const node = q.get('node')
+    const tv = decodeTwinView(search)
+    const targetKey = `${navSeq}|${node ?? ''}|${tv.bid ?? ''}|${tv.level ?? ''}|${tv.showCoverage ?? ''}|${tv.showLinks ?? ''}`
     if (lastTargetRef.current === targetKey) return
     lastTargetRef.current = targetKey
     const ms = useMapStore.getState()
+    if (tv.showCoverage !== undefined && ms.showCoverage !== tv.showCoverage) ms.setCoverage(tv.showCoverage)
+    if (tv.showLinks !== undefined && ms.showLinks !== tv.showLinks) ms.toggleView('showLinks')
     const p = node ? useDataStore.getState().data?.devices.features.find((f) => f.properties.id === node)?.properties : undefined
     if (p) ms.select(p.id, p.level, p.building)
     else {
-      if (b && b !== ms.buildingId && useDataStore.getState().data?.buildings.some((x) => x.id === b)) ms.setBuilding(b)
-      if (floor !== null && floor !== '' && Number.isFinite(Number(floor)) && useMapStore.getState().buildingId) useMapStore.getState().setLevel(Number(floor))
+      if (tv.bid && tv.bid !== ms.buildingId && useDataStore.getState().data?.buildings.some((x) => x.id === tv.bid)) ms.setBuilding(tv.bid)
+      if (tv.level !== undefined && useMapStore.getState().buildingId) {
+        const bld = useDataStore.getState().data?.buildings.find((x) => x.id === useMapStore.getState().buildingId)
+        if (bld?.floors.some((f) => f.level === tv.level)) useMapStore.getState().setLevel(tv.level)
+      }
     }
   }, [ready, search, navSeq])
 
@@ -650,12 +680,12 @@ function TwinBody() {
   const inspVisible = !mobile && !inspHidden && (editing ? editSel : viewInspector)
   const padRight = inspVisible ? 396 : 0 // kartu inspektor 320 + jarak 12 + pil lantai 64
   const showFollow = followId !== null && !!followed
-  const showBottomDock = showFollow || editing || (sim && !editing) || (replay && !editing)
+  const showBottomDock = showFollow || editing || (sim && !editing) || (replay && !editing) || (diffActive && !editing)
 
   const mainEl = (
     <div key="main" className="relative min-h-0 min-w-0 flex-1 overflow-hidden" style={{ viewTransitionName: 'netmap-map' }}>
       {!editing && <ConnectionStatus />}
-      <MapView {...data} padLeft={padLeft} padRight={padRight} detailCta={detailCta} onOpenDetail={openDetailFromMap} initialCamera={camera} onDeviceDetail={(id) => navigate(devicePath(id))} />
+      <MapView {...data} padLeft={padLeft} padRight={padRight} detailCta={detailCta} onOpenDetail={openDetailFromMap} initialCamera={camera} initialTwin={initialTwin} onDeviceDetail={(id) => navigate(devicePath(id))} />
       {view === 'topologi' && !editing && (
         <div className="absolute inset-y-0 right-0 z-5" style={{ left: padLeft }}>
           <Suspense fallback={<div className="absolute inset-0 bg-(--color-bg) p-6 pt-16"><PanelSkeleton label="Memuat diagram topologi…" /></div>}>
@@ -701,6 +731,7 @@ function TwinBody() {
           {editing && <Suspense fallback={null}>{!mobile && <Toolbar side="bottom" />}<Hud /></Suspense>}
           {sim && !editing && <SimPanel data={data} />}
           {replay && !editing && <ReplayBar />}
+          {diffActive && !editing && <DiffBar data={data} />}
         </div>
       )}
       {mobile && editing && <div className="pointer-events-none absolute inset-x-3 top-3 z-6 flex justify-center"><Suspense fallback={null}><Toolbar side="top" /></Suspense></div>}

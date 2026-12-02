@@ -5,6 +5,7 @@ import { open, pointInRing, type Pt } from '../geo'
 import type { DeviceType } from '../types'
 import { DEVICE_SIZE } from './deviceModels3d'
 import { SLAB_H, type StoreyFeature } from './storeys3d'
+import { clipRayToPlanes, type PlaneSpec } from './twin3dSection'
 
 // Kerangka lokal RTC gedung: x timur, y utara, z atas (meter skala jangkar) relatif jangkar, supaya float32 tidak bergetar di zoom dekat.
 // Lewat Mercator (bukan mPerDeg) agar persis menempel peta & kabel: model = translate(jangkar)·scale(s, −s, s), s = mercator/meter.
@@ -12,6 +13,10 @@ export type ToLocal = (p: Pt) => Pt
 export function localFrame(anchor: Pt): ToLocal {
   const o = MercatorCoordinate.fromLngLat(anchor, 0), s = o.meterInMercatorCoordinateUnits()
   return (p) => { const m = MercatorCoordinate.fromLngLat(p, 0); return [(m.x - o.x) / s, (o.y - m.y) / s] }
+}
+export function fromLocal(anchor: Pt): ToLocal {
+  const o = MercatorCoordinate.fromLngLat(anchor, 0), s = o.meterInMercatorCoordinateUnits()
+  return ([x, y]) => { const ll = new MercatorCoordinate(o.x + x * s, o.y - y * s, 0).toLngLat(); return [ll.lng, ll.lat] }
 }
 
 type Exp = StoreyFeature['properties']
@@ -105,38 +110,54 @@ export function deviceBox(d: TwinDevice, toLocal: ToLocal, f: number, pxPerM: nu
 }
 
 // ── Pick: sinar di ruang lokal (unproject invers matriks kamera), prioritas perangkat → tangga → pelat → pelat hantu ──
-export type TwinHit = { kind: 'device'; id: string; level: number } | { kind: 'stair' | 'slab' | 'ghost'; level: number }
+export type TwinHit = { kind: 'device'; id: string; level: number } | { kind: 'stair' | 'slab' | 'ghost'; level: number; at: Pt }
 export interface PickPoly { kind: 'slab' | 'step'; level: number; p: Exp; rings: Pt[][] }
 export const pickPolys = (feats: StoreyFeature[], toLocal: ToLocal): PickPoly[] =>
   feats.flatMap((ft) => (ft.properties.kind === 'slab' || ft.properties.kind === 'step' ? [{ kind: ft.properties.kind, level: ft.properties.level, p: ft.properties, rings: rings(ft, toLocal) }] : []))
 
-export function pickTwin(ray: THREE.Ray, devs: { id: string; level: number; box: THREE.Box3 }[], polys: PickPoly[], tier: (lv: number) => number, f: number): TwinHit | null {
-  const hit = new THREE.Vector3()
-  let best: { t: number; id: string; level: number } | null = null
+export function pickTwin(ray: THREE.Ray, devs: { id: string; level: number; box: THREE.Box3 }[], polys: PickPoly[], tier: (lv: number) => number, f: number, planes: readonly PlaneSpec[] = []): TwinHit | null {
+  return pickTwinAt(ray, devs, polys, tier, f, planes)?.hit ?? null
+}
+
+export interface TwinPickAt { hit: TwinHit; x: number; y: number; z0: number; off: number; fh: number }
+export function pickTwinAt(ray: THREE.Ray, devs: { id: string; level: number; z0?: number; box: THREE.Box3 }[], polys: PickPoly[], tier: (lv: number) => number, f: number, planes: readonly PlaneSpec[] = []): TwinPickAt | null {
+  const span = planes.length ? clipRayToPlanes(ray.origin.x, ray.origin.y, ray.origin.z, ray.direction.x, ray.direction.y, ray.direction.z, planes) : null
+  if (planes.length && !span) return null
+  const tMin = span ? span[0] : 0, tMax = span ? span[1] : Infinity
+  const hit = new THREE.Vector3(), tmp = new THREE.Vector3()
+  let best: { t: number; id: string; level: number; z0: number; x: number; y: number; z: number } | null = null
   for (const d of devs) {
     if (!ray.intersectBox(d.box, hit)) continue
-    const t = hit.distanceTo(ray.origin)
-    if (!best || t < best.t) best = { t, id: d.id, level: d.level }
+    let t = hit.distanceTo(ray.origin), hx = hit.x, hy = hit.y, hz = hit.z
+    if (planes.length) {
+      if (t > tMax + 1e-6) continue
+      if (t < tMin - 1e-6) {
+        tmp.copy(ray.origin).addScaledVector(ray.direction, tMin)
+        if (!d.box.containsPoint(tmp)) continue
+        t = tMin; hx = tmp.x; hy = tmp.y; hz = tmp.z
+      }
+    }
+    if (!best || t < best.t) best = { t, id: d.id, level: d.level, z0: d.z0 ?? 0, x: hx, y: hy, z: hz }
   }
-  if (best) return { kind: 'device', id: best.id, level: best.level }
+  if (best) return { hit: { kind: 'device', id: best.id, level: best.level }, x: best.x, y: best.y, z0: best.z0, off: best.z - best.z0 * f, fh: 0 }
   // muka atas tiap pelat/anak tangga: potong bidang datar lalu uji titik di dalam poligon (lubang = tidak kena)
-  const cand: { rank: number; t: number; level: number }[] = []
+  const cand: { rank: number; t: number; level: number; x: number; y: number; p: Exp }[] = []
   for (const q of polys) {
     const tr = tier(q.level)
     if (tr === 3 || (q.kind === 'step' && tr === 2)) continue
     const z = zAt(q.p, true, f)
     if (Math.abs(ray.direction.z) < 1e-9) continue
     const t = (z - ray.origin.z) / ray.direction.z
-    if (t < 0) continue
+    if (t < 0 || (planes.length && (t < tMin - 1e-6 || t > tMax + 1e-6))) continue
     const at: Pt = [ray.origin.x + ray.direction.x * t, ray.origin.y + ray.direction.y * t]
     const [outer, ...holes] = q.rings
     if (!outer || !pointInRing(at, outer) || holes.some((h) => pointInRing(at, h))) continue
-    cand.push({ rank: q.kind === 'step' ? 0 : tr === 2 ? 2 : 1, t, level: q.level })
+    cand.push({ rank: q.kind === 'step' ? 0 : tr === 2 ? 2 : 1, t, level: q.level, x: at[0], y: at[1], p: q.p })
   }
   // Pelat hantu hanya kena bila tak ada yang lain; selain itu yang terdekat menang (lantai atas menutupi tangga di bawahnya),
   // anak tangga menang bila hampir sejajar dengan pelatnya sendiri (≤ 5 cm)
   const pool = cand.some((x) => x.rank < 2) ? cand.filter((x) => x.rank < 2) : cand
   const near = pool.reduce<(typeof cand)[number] | undefined>((m, x) => (!m || x.t < m.t ? x : m), undefined)
   const c = near && (pool.find((x) => x.rank === 0 && x.t - near.t <= 0.05) ?? near)
-  return c ? { kind: c.rank === 0 ? 'stair' : c.rank === 1 ? 'slab' : 'ghost', level: c.level } : null
+  return c ? { hit: { kind: c.rank === 0 ? 'stair' : c.rank === 1 ? 'slab' : 'ghost', level: c.level, at: [c.x, c.y] }, x: c.x, y: c.y, z0: c.p.z0, off: c.p.offTop, fh: c.p.fh } : null
 }

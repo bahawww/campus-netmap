@@ -2,6 +2,8 @@ import type { ExpressionSpecification } from 'maplibre-gl'
 import type Graph from 'graphology'
 import { shortestPath } from '../analysis'
 import { EXPLODE_DEFAULT, EXPLODE_MAX, Z_EXAG } from '../links'
+import type { TraceSel, TwinView, TwinViewState } from '../twinView'
+export type { TraceSel, TwinView, TwinViewState }
 
 // ── Terurai: slider + preset ────────────────────────────────────────────────
 export const EXPLODE_PRESETS = [0, 1, 2, EXPLODE_MAX] as const
@@ -70,8 +72,23 @@ export function traceCable(g: Graph, devices: { features: Dev[] }, linkId: strin
   return { devices: [...new Set([a, b, ...(base?.devices ?? [])])], links: [linkId, ...(base?.links ?? [])], steps: [{ link: linkId, from: a, to: b }, ...(base?.steps ?? [])] }
 }
 
-// ── Bookmark kamera (per pengguna, localStorage) ────────────────────────────
-export interface CamBookmark { id: string; name: string; center: [number, number]; zoom: number; pitch: number; bearing: number }
+// ── Bookmark tampilan (per pengguna, localStorage; kompatibel dengan data kamera lama) ──
+export interface CamBookmark {
+  id: string
+  name: string
+  center: [number, number]
+  zoom: number
+  pitch: number
+  bearing: number
+  bid?: string
+  level?: number
+  is3d?: boolean
+  mode?: ViewMode
+  explode?: number
+  showCoverage?: boolean
+  showLinks?: boolean
+  traceSel?: TraceSel | null
+}
 export const BOOKMARK_MAX = 6
 const BM_KEY = 'netmap.twin3d.cams'
 export function loadBookmarks(): CamBookmark[] {

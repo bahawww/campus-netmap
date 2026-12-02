@@ -3,10 +3,12 @@ import * as THREE from 'three'
 import { unit } from '../format'
 import { linkPath, mPerDeg, type Pt } from '../geo'
 import { EXPLODE_DEFAULT, elevation, explodeFactor, linkMeta, linkScope } from '../links'
-import { effStatus, type LiveState } from '../live'
+import type { LiveState } from '../live'
 import type { MapPalette } from '../mapPalette'
+import { EMPTY_TELEMETRY, linkTelemetry, type ColorMode, type TelemetrySnapshot } from '../telemetry'
 import type { DeviceProps, Devices, Link } from '../types'
 import { acquireRenderer, beginFrame, releaseRenderer } from './twin3dRenderer'
+import { clipSegmentToPlanes, type PlaneSpec } from './twin3dSection'
 
 export const CABLES_3D_LAYER_ID = 'cables-3d'
 export const CABLE_CEIL_Z = 2.5 // m di atas alas lantai, dekat plafon
@@ -27,10 +29,12 @@ export interface Cable3d {
   b: string
   label: string
   down: boolean
+  warn?: boolean
   points: Pt3[]
   z0: number[] // tinggi lantai asli per titik (m); z = z0·f + off, f = explodeFactor(k)
   off: number[]
   color: string
+  widthScale?: number
 }
 
 // Status jejak: kabel di jalur disorot dengan denyut mengalir; sisanya diredupkan. null = tanpa jejak.
@@ -39,9 +43,10 @@ export interface CableTrace { color: string; dir: Map<string, boolean> } // dir:
 export interface Cables3dLayer extends CustomLayerInterface {
   update: (cables: Cable3d[]) => void
   pick: (point: ScreenPt, tolerancePx?: number) => string | null
-  meta: (id: string) => { label: string; down: boolean } | null
+  meta: (id: string) => { label: string; down: boolean; warn?: boolean } | null
   setExplode: (k: number) => void
   setTrace: (t: CableTrace | null) => void
+  setSection: (planes: readonly PlaneSpec[], anchor: Pt | null) => void
 }
 
 type Dev = { geometry: { coordinates: number[] }; properties: Pick<DeviceProps, 'building' | 'level'> }
@@ -83,10 +88,12 @@ export function buildCables3d(
   devices: Devices,
   live: Record<string, LiveState>,
   pal: MapPalette,
-  opts: { k?: number; hidden?: (building: string, level: number) => boolean } = {},
+  opts: { k?: number; hidden?: (building: string, level: number) => boolean; mode?: ColorMode; telemetry?: TelemetrySnapshot } = {},
 ): Cable3d[] {
   const byId = new Map(devices.features.map((f) => [f.properties.id, f]))
   const out: Cable3d[] = []
+  const mode = opts.mode ?? 'status'
+  const telemetry = opts.telemetry ?? EMPTY_TELEMETRY
   for (const l of links) {
     const a = byId.get(l.a), b = byId.get(l.b)
     if (!a || !b) continue
@@ -96,12 +103,17 @@ export function buildCables3d(
     const f = explodeFactor(opts.k ?? EXPLODE_DEFAULT)
     const points = parts.xy.map(([x, y], i): Pt3 => [x, y, parts.z0[i] * f + parts.off[i]])
     const m = linkMeta(l, a, b)
-    const down = effStatus(a.properties, live) === 'down' || effStatus(b.properties, live) === 'down'
-    const color = down ? pal.sig.down : m.scope === 'backbone' ? pal.link.backbone : pal.link[l.kind]
-    const label = `${l.label ? `${l.label} · ` : ''}${m.scope === 'backbone' ? 'Backbone · ' : ''}${KIND_LABEL[l.kind]} · ${unit(m.meters, 'm', 1)}`
-    out.push({ id: l.id, a: l.a, b: l.b, label, down, points, z0: parts.z0, off: parts.off, color })
+    const tm = linkTelemetry(mode, l, a.properties, b.properties, m.scope === 'backbone', live, telemetry, pal)
+    const utilSuffix = tm.utilPct !== null ? ` · ${Math.round(tm.utilPct)}%` : ''
+    const label = `${l.label ? `${l.label} · ` : ''}${m.scope === 'backbone' ? 'Backbone · ' : ''}${KIND_LABEL[l.kind]} · ${unit(m.meters, 'm', 1)}${utilSuffix}`
+    out.push({ id: l.id, a: l.a, b: l.b, label, down: tm.down, warn: tm.warn, points, z0: parts.z0, off: parts.off, color: tm.color, widthScale: tm.widthScale })
   }
   return out
+}
+
+/** Kunci geometri kabel (tanpa warna/lebar): bila sama, update hanya mengganti uniform tanpa bangun ulang BufferGeometry. */
+export function cableShapeKey(cables: readonly Cable3d[]): string {
+  return cables.map((c) => `${c.id}|${c.points.map((p) => `${p[0]},${p[1]}`).join(',')}|${c.z0.join(',')}|${c.off.join(',')}`).join(';')
 }
 
 export function pointToSegmentDist(p: ScreenPt, a: ScreenPt, b: ScreenPt): number {
@@ -185,25 +197,32 @@ export function projectPolyline(
 // Kabel digambar sebagai pita berlebar tetap dalam piksel (garis GL selalu 1 px): tiap titik diduplikasi ±side lalu digeser tegak lurus arah garis di ruang layar
 const VERT = `
 attribute vec3 prevP; attribute vec3 nextP; attribute float side; attribute float dist;
-uniform vec2 res; uniform float width; uniform float mode;
-varying float vD;
+uniform vec2 res; uniform float width; uniform float widthScale; uniform float mode;
+uniform vec2 uBldOff; uniform float uInvMerc;
+varying float vD; varying vec3 vBldPos;
 void main() {
   vD = dist;
+  vBldPos = vec3((position.x + uBldOff.x) * uInvMerc, (uBldOff.y - position.y) * uInvMerc, position.z * uInvMerc);
   vec4 c = projectionMatrix * vec4(position, 1.0);
   vec4 cn = projectionMatrix * vec4(nextP, 1.0);
   vec4 cp = projectionMatrix * vec4(prevP, 1.0);
   vec2 s = c.xy / c.w * res * 0.5, sn = cn.xy / cn.w * res * 0.5, sp = cp.xy / cp.w * res * 0.5;
   vec2 d = sn - sp;
   d = length(d) < 1e-4 ? vec2(1.0, 0.0) : normalize(d);
-  float w = (mode > 0.5 && mode < 1.5) ? width * 1.7 : width;
+  float w = ((mode > 0.5 && mode < 1.5) ? width * 1.7 : width) * widthScale;
   c.xy += vec2(-d.y, d.x) * side * w * 0.5 / (res * 0.5) * c.w;
   gl_Position = c;
 }`
 // mode 0 biasa, 1 jejak (denyut mengalir sepanjang kabel), 2 diredupkan
 const FRAG = `
 uniform vec3 color; uniform vec3 hl; uniform float time; uniform float mode; uniform float dir;
-varying float vD;
+uniform vec4 uClip[6]; uniform int uClipCount;
+varying float vD; varying vec3 vBldPos;
 void main() {
+  for (int i = 0; i < 6; i++) {
+    if (i >= uClipCount) break;
+    if (dot(vBldPos, uClip[i].xyz) + uClip[i].w < 0.0) discard;
+  }
   vec3 c = color; float a = 1.0;
   if (mode > 1.5) a = 0.12;
   else if (mode > 0.5) { float on = step(fract((vD * dir - time * 6.0) / 6.0), 0.45); c = mix(hl * 0.55, hl, on); }
@@ -245,17 +264,36 @@ export function createCables3dLayer(id = CABLES_3D_LAYER_ID): Cables3dLayer {
   let map: MaplibreMap | null = null
   let pending: Cable3d[] = []
   let entries: Entry[] = []
-  let metaById = new Map<string, { label: string; down: boolean }>()
+  let metaById = new Map<string, { label: string; down: boolean; warn?: boolean }>()
+  let shapeKey = ''
   let hasMatrix = false
   let k = EXPLODE_DEFAULT
   let trace: CableTrace | null = null
   let zScale = 0 // satuan mercator per meter di titik asal
+  let cableOx = 0, cableOy = 0
+  let clipPlanes: readonly PlaneSpec[] = []
+  let sectionAnchor: Pt | null = null
+  const bldOff = new THREE.Vector2(0, 0)
+  let invMerc = 1
 
   const clearGeometry = () => {
     for (const e of entries) { e.geo.dispose(); e.mat.dispose() }
     group.clear()
     entries = []
     metaById = new Map()
+    shapeKey = ''
+  }
+
+  // Polling telemetri / ganti mode warna tanpa bangun ulang geometri: hanya ubah uniform warna, lebar, dan meta
+  const restyle = (cables: Cable3d[]) => {
+    const byId = new Map(cables.map((c) => [c.id, c]))
+    for (const e of entries) {
+      const c = byId.get(e.id)
+      if (!c) continue
+      ;(e.mat.uniforms.color.value as THREE.Color).set(c.color).convertLinearToSRGB()
+      e.mat.uniforms.widthScale.value = c.widthScale ?? 1
+      metaById.set(c.id, { label: c.label, down: c.down, warn: c.warn })
+    }
   }
 
   const applyTrace = () => {
@@ -269,6 +307,31 @@ export function createCables3dLayer(id = CABLES_3D_LAYER_ID): Cables3dLayer {
       u.hl.value = rawColor(trace.color)
     }
   }
+  const applySection = () => {
+    const active = clipPlanes.length > 0 && sectionAnchor !== null && zScale > 0
+    if (active && sectionAnchor) {
+      const b = MercatorCoordinate.fromLngLat(sectionAnchor, 0)
+      const mercPerM = b.meterInMercatorCoordinateUnits()
+      bldOff.set(cableOx - b.x, b.y - cableOy)
+      invMerc = 1 / mercPerM
+    } else {
+      bldOff.set(0, 0)
+      invMerc = 1
+    }
+    const count = active ? Math.min(6, clipPlanes.length) : 0
+    for (const e of entries) {
+      const u = e.mat.uniforms
+      u.uBldOff.value.copy(bldOff)
+      u.uInvMerc.value = invMerc
+      u.uClipCount.value = count
+      const arr = u.uClip.value as THREE.Vector4[]
+      for (let i = 0; i < count; i++) {
+        const p = clipPlanes[i]
+        arr[i].set(p.nx, p.ny, p.nz, p.c)
+      }
+    }
+  }
+
   const writeZ = () => {
     const f = explodeFactor(k)
     for (const e of entries) {
@@ -283,11 +346,13 @@ export function createCables3dLayer(id = CABLES_3D_LAYER_ID): Cables3dLayer {
     if (!firstPt) return
     // Koordinat relatif ke titik asal lokal supaya posisi float32 tidak bergetar di zoom dekat
     const o = MercatorCoordinate.fromLngLat([firstPt[0], firstPt[1]], 0)
+    cableOx = o.x
+    cableOy = o.y
     zScale = o.meterInMercatorCoordinateUnits()
     origin.makeTranslation(o.x, o.y, 0)
     const mp = mPerDeg(firstPt[1])
     const f = explodeFactor(k)
-    for (const { id: cableId, a, b, label, down, points, z0, off, color } of cables) {
+    for (const { id: cableId, a, b, label, down, warn, points, z0, off, color, widthScale } of cables) {
       if (points.length < 2) continue
       const pos = new Float32Array(points.length * 3)
       const dist = new Float32Array(points.length)
@@ -308,7 +373,12 @@ export function createCables3dLayer(id = CABLES_3D_LAYER_ID): Cables3dLayer {
       geo.setIndex(idx)
       const mat = new THREE.ShaderMaterial({
         vertexShader: VERT, fragmentShader: FRAG, transparent: true, side: THREE.DoubleSide,
-        uniforms: { color: { value: rawColor(color) }, hl: { value: rawColor(color) }, time: { value: 0 }, mode: { value: 0 }, dir: { value: 1 }, res: { value: new THREE.Vector2(1, 1) }, width: { value: CABLE_PX } },
+        uniforms: {
+          color: { value: rawColor(color) }, hl: { value: rawColor(color) }, time: { value: 0 }, mode: { value: 0 }, dir: { value: 1 },
+          res: { value: new THREE.Vector2(1, 1) }, width: { value: CABLE_PX }, widthScale: { value: widthScale ?? 1 },
+          uBldOff: { value: new THREE.Vector2(0, 0) }, uInvMerc: { value: 1 },
+          uClipCount: { value: 0 }, uClip: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) },
+        },
       })
       const mesh = new THREE.Mesh(geo, mat)
       mesh.frustumCulled = false
@@ -316,9 +386,11 @@ export function createCables3dLayer(id = CABLES_3D_LAYER_ID): Cables3dLayer {
       fillRibbon(entry)
       group.add(mesh)
       entries.push(entry)
-      metaById.set(cableId, { label, down })
+      metaById.set(cableId, { label, down, warn })
     }
+    shapeKey = cableShapeKey(cables)
     applyTrace()
+    applySection()
   }
 
   return {
@@ -355,7 +427,9 @@ export function createCables3dLayer(id = CABLES_3D_LAYER_ID): Cables3dLayer {
     },
     update(cables) {
       pending = cables
-      rebuild(cables)
+      const nextKey = cableShapeKey(cables)
+      if (entries.length && nextKey === shapeKey) restyle(cables)
+      else rebuild(cables)
       map?.triggerRepaint()
     },
     setExplode(nk) {
@@ -368,6 +442,12 @@ export function createCables3dLayer(id = CABLES_3D_LAYER_ID): Cables3dLayer {
       applyTrace()
       map?.triggerRepaint()
     },
+    setSection(planes, anchor) {
+      clipPlanes = planes
+      sectionAnchor = anchor
+      applySection()
+      map?.triggerRepaint()
+    },
     pick(point, tolerancePx = 8) {
       if (!hasMatrix || !map || !entries.length) return null
       const canvas = map.getCanvas()
@@ -377,9 +457,27 @@ export function createCables3dLayer(id = CABLES_3D_LAYER_ID): Cables3dLayer {
       if (width <= 0 || height <= 0) return null
       pickMatrix.copy(lastMainMatrix).multiply(origin)
       const projected: { id: string; points: ScreenPt[] }[] = []
+      const hasClip = clipPlanes.length > 0 && sectionAnchor !== null && invMerc > 0
+      const segBuf = hasClip ? new Float32Array(6) : null
       for (const entry of entries) {
-        for (const pts of projectPolyline(entry.pos, pickMatrix.elements, width, height)) {
-          projected.push({ id: entry.id, points: pts })
+        if (!hasClip) {
+          for (const pts of projectPolyline(entry.pos, pickMatrix.elements, width, height)) {
+            projected.push({ id: entry.id, points: pts })
+          }
+          continue
+        }
+        const n = Math.floor(entry.pos.length / 3)
+        for (let i = 0; i < n - 1; i++) {
+          const ax = (entry.pos[i * 3] + bldOff.x) * invMerc, ay = (bldOff.y - entry.pos[i * 3 + 1]) * invMerc, az = entry.pos[i * 3 + 2] * invMerc
+          const bx = (entry.pos[(i + 1) * 3] + bldOff.x) * invMerc, by = (bldOff.y - entry.pos[(i + 1) * 3 + 1]) * invMerc, bz = entry.pos[(i + 1) * 3 + 2] * invMerc
+          const clipped = clipSegmentToPlanes([ax, ay, az], [bx, by, bz], clipPlanes)
+          if (!clipped) continue
+          const [ca, cb] = clipped
+          segBuf![0] = ca[0] / invMerc - bldOff.x; segBuf![1] = bldOff.y - ca[1] / invMerc; segBuf![2] = ca[2] / invMerc
+          segBuf![3] = cb[0] / invMerc - bldOff.x; segBuf![4] = bldOff.y - cb[1] / invMerc; segBuf![5] = cb[2] / invMerc
+          for (const pts of projectPolyline(segBuf!, pickMatrix.elements, width, height)) {
+            projected.push({ id: entry.id, points: pts })
+          }
         }
       }
       return pickProjectedCable(projected, point, tolerancePx)

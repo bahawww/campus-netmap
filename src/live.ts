@@ -111,8 +111,20 @@ export const librenms = async () => { const r = authed(await fetch('/api/librenm
 
 // Versi data (snapshot di server)
 export interface VersionInfo { id: string; t: number; label: string; auto: boolean; counts: Record<string, number> }
+export interface VersionSnapshot {
+  id: string
+  t: number
+  label: string
+  auto: boolean
+  data: { buildings?: unknown[]; rooms?: unknown[]; devices?: unknown[]; links?: unknown[]; doors?: unknown[] }
+}
 export const api = {
   versions: async () => authed(await fetch('/api/versions')).json() as Promise<VersionInfo[]>,
+  versionData: async (id: string) => {
+    const r = authed(await fetch(`/api/versions/${encodeURIComponent(id)}/data`))
+    if (!r.ok) throw new Error(String(r.status))
+    return (await r.json()) as VersionSnapshot
+  },
   save: async (label: string) => authed(await fetch('/api/versions', { method: 'POST', body: JSON.stringify({ label }) })),
   restore: async (id: string) => authed(await fetch('/api/versions/restore', { method: 'POST', body: JSON.stringify({ id }) })),
 }

@@ -9,7 +9,9 @@ import { useMapStore } from '../store'
 import type { DeviceProps, DeviceType } from '../types'
 import { DeviceHistory } from './Insights'
 import PortGrid from './PortGrid'
+import { LazyRackElevation } from './RackSection'
 import StatusSwitch from './StatusSwitch'
+import { formatRackSummary, rackName } from '../rack'
 import { cx, hint, item, sub } from '../ui'
 import DeviceIcon from './DeviceIcon'
 import { Badge } from './ui/Badge'
@@ -214,10 +216,22 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
               <dd className="truncate text-right text-(--color-fg)">{device.model}</dd>
             </div>
           )}
+          {rackName(device) && (
+            <div className="flex items-center justify-between gap-2">
+              <dt className="text-(--color-muted)">Rak</dt>
+              <dd className="truncate text-right text-(--color-fg) tabular-nums">{formatRackSummary(device)}</dd>
+            </div>
+          )}
           {device.type === 'ap' && device.txPower !== undefined && (
             <div className="flex items-center justify-between gap-2">
               <dt className="text-(--color-muted)">Daya pancar</dt>
               <dd className="text-(--color-fg) tabular-nums">{device.txPower} dBm</dd>
+            </div>
+          )}
+          {device.poeDrawW !== undefined && (
+            <div className="flex items-center justify-between gap-2">
+              <dt className="text-(--color-muted)">Daya PoE</dt>
+              <dd className="text-(--color-fg) tabular-nums">{device.poeDrawW} W</dd>
             </div>
           )}
           {device.notes && (
@@ -243,7 +257,20 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
         )}
       </section>
 
-      <PortGrid dev={device} links={data.links} names={names} />
+      <PortGrid dev={device} links={data.links} names={names} devices={data.devices.features} />
+
+      {rackName(device) && (
+        <section className="border-t border-(--color-border) pt-3">
+          <LazyRackElevation
+            building={device.building}
+            rack={rackName(device)}
+            devices={data.devices.features.map((f) => f.properties)}
+            links={data.links}
+            selectedId={device.id}
+            onSelect={(d) => select(d.id, d.level, d.building)}
+          />
+        </section>
+      )}
 
       <section className="border-t border-(--color-border) pt-3">
         <h3 className="mb-1.5 text-micro font-title text-(--color-muted) tabular-nums">Tersambung ({neighbors.length})</h3>

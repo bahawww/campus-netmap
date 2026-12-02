@@ -8,6 +8,7 @@ import { useAnalysis } from '../analysis'
 import { useMapStore } from '../store'
 import DeviceDetail from './DeviceDetail'
 import { LiveTab, ToolsTab } from './Insights'
+import PinsSection from './PinsSection'
 import { chip, cx, h2, hint, input, item, kbd, select as selectCls, sub } from '../ui'
 import DeviceIcon from './DeviceIcon'
 import type { Building, DeviceProps, DeviceType, Devices, RoomProps } from '../types'
@@ -677,6 +678,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                       )}
                     </>
                   )}
+                  <PinsSection data={data} />
                 </>
               )}
             </TabPanel>

@@ -9,6 +9,7 @@ export function acquireRenderer(canvas: HTMLCanvasElement, gl: GL): THREE.WebGLR
   if (!e) {
     const r = new THREE.WebGLRenderer({ canvas, context: gl, antialias: true })
     r.autoClear = false
+    r.localClippingEnabled = true
     e = { r, n: 0 }
     pool.set(gl, e)
   }
