@@ -111,14 +111,31 @@ export function safeReturnTo(raw: string | null | undefined): string {
 // ---- HTML kecil untuk halaman server (login)
 export const esc = (s: unknown) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 const ICONS = ['/favicon.svg', '/favicon.ico', '/apple-touch-icon.png', '/fonts/plus-jakarta-sans.woff2'] // aset publik: boleh diambil sebelum login
+// Garis kontur topografi dekoratif (mask SVG; warnanya ikut aksen lewat CSS). Murni hiasan, tanpa data kampus.
+const TOPO = (() => {
+  const paths: string[] = []
+  for (const [cx, cy, n, r0, dr, ph] of [[300, 260, 11, 40, 34, 0.7], [900, 560, 12, 36, 36, 2.1]] as const)
+    for (let i = 0; i < n; i++) {
+      const r = r0 + i * dr, pts: string[] = []
+      for (let k = 0; k <= 72; k++) {
+        const t = (k / 72) * Math.PI * 2
+        const w = 1 + 0.16 * Math.sin(3 * t + ph + i * 0.35) + 0.08 * Math.sin(5 * t + ph * 2 - i * 0.2)
+        pts.push(`${k ? 'L' : 'M'}${(cx + r * w * 1.25 * Math.cos(t)).toFixed(1)} ${(cy + r * w * Math.sin(t)).toFixed(1)}`)
+      }
+      paths.push(`<path d="${pts.join('')}Z"/>`)
+    }
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice"><g fill="none" stroke="#000" stroke-width="1.2">${paths.join('')}</g></svg>`
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
+})()
 const page = (title: string, body: string) => {
   // sinkron dengan tokens.css
-  const darkVars = '--bg:#141417;--surface:#1C1C20;--surface2:#26262B;--card:#1C1C20;--fg:#F5F5F7;--muted:#A1A1A6;--ph:#9E9EA4;--line:#2E2E33;--line2:#6E6E73;--acc:#0071E3;--acc2:#2997FF;--ok:#34D399;--warn:#F0913A;--err:#F87171;--field:#26262B;--hover:#26262B;--chip:#26262B;--chipadm:#0D2340;--chipon:#0E2A24;--chipwarn:#2A1C10;--chipoff:#2E1520;--avbg:#0D2340;--pop:#1C1C20;--ring:rgb(41 151 255/.28);--cta:#0071E3;--ctah:#006EDB;--oncta:#FFFFFF;--hero:#141417;--mapground:#0A0A0C;--elev:0 8px 24px -8px rgb(10 10 12/.6);color-scheme:dark'
-  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="theme-color" content="#0071E3"><title>${esc(title)} · NetTwin Kampus</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  const darkVars = '--bg:#12141A;--surface:#191C24;--surface2:#222631;--card:#191C24;--fg:#ECEBE4;--muted:#A3A7B2;--ph:#9B9FAA;--line:#2B2F3B;--line2:#6A6F7C;--acc:#2B4FD6;--acc2:#8CA3F7;--ok:#5FC48A;--warn:#E3A04A;--err:#F0877F;--field:#222631;--hover:#222631;--chip:#222631;--chipadm:#1B2347;--chipon:#15291F;--chipwarn:#2B2012;--chipoff:#3A1E22;--avbg:#1B2347;--pop:#191C24;--ring:rgb(140 163 247/.28);--cta:#2B4FD6;--ctah:#2444BC;--oncta:#FFFFFF;--hero:#12141A;--mapground:#0D0F14;--topo:.14;--elev:0 8px 24px -8px rgb(6 7 10/.6);color-scheme:dark'
+  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="theme-color" content="#2B4FD6"><title>${esc(title)} · NetTwin Kampus</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <script>try{var t=localStorage.getItem('netmap-theme');if(t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark');else if(t==='light')document.documentElement.classList.add('light')}catch(e){}</script>
 <style>/* sinkron dengan tokens.css */
+:root{--topo-img:${TOPO}}
 @font-face{font-family:'Plus Jakarta Sans';src:url(/fonts/plus-jakarta-sans.woff2) format('woff2');font-weight:200 800;font-display:swap}
-:root{--bg:#FFFFFF;--surface:#F5F5F7;--surface2:#E8E8ED;--card:#FFFFFF;--fg:#1D1D1F;--muted:#5E5E63;--ph:#636368;--line:#E5E5EA;--line2:#86868B;--acc:#0071E3;--acc2:#0066CC;--ok:#0B7550;--warn:#8A5300;--err:#B8283A;--field:#F5F5F7;--hover:#E8E8ED;--chip:#F5F5F7;--chipadm:#E8F1FC;--chipon:#E2F2EB;--chipwarn:#FBEEDA;--chipoff:#FBE6E9;--avbg:#E8F1FC;--pop:#FFFFFF;--ring:rgb(0 113 227/.22);--cta:#0071E3;--ctah:#006EDB;--oncta:#FFFFFF;--hero:#F5F5F7;--mapground:#F2F2F5;--elev:0 1px 2px rgb(29 29 31/.04),0 8px 24px -8px rgb(29 29 31/.12);color-scheme:light}
+:root{--bg:#FBFAF6;--surface:#ECEBE4;--surface2:#E1E0D7;--card:#FBFAF6;--fg:#191C24;--muted:#50545E;--ph:#5A5E68;--line:#DAD8CE;--line2:#6F737D;--acc:#2B4FD6;--acc2:#2B4FD6;--ok:#1F6F48;--warn:#8A5300;--err:#B3362F;--field:#ECEBE4;--hover:#E1E0D7;--chip:#ECEBE4;--chipadm:#E4E9FA;--chipon:#E3EFE3;--chipwarn:#F6EAD0;--chipoff:#F6E1DC;--avbg:#E4E9FA;--pop:#FBFAF6;--ring:rgb(43 79 214/.22);--cta:#2B4FD6;--ctah:#2444BC;--oncta:#FFFFFF;--hero:#F1F0E9;--mapground:#F1F0E9;--topo:.11;--elev:0 1px 2px rgb(25 28 36/.04),0 8px 24px -8px rgb(25 28 36/.12);color-scheme:light}
 .dark{${darkVars}}
 @media(prefers-color-scheme:dark){:root:not(.light){${darkVars}}}
 *{box-sizing:border-box}html,body{overflow-x:clip}body{font:500 14px/1.5 'Plus Jakarta Sans Variable','Plus Jakarta Sans',system-ui,sans-serif;margin:0;background:var(--hero);color:var(--fg);-webkit-font-smoothing:antialiased}
@@ -134,7 +151,8 @@ button:hover:not(:disabled){background:var(--hover)}button:active:not(:disabled)
 form.box button,form.row>button:last-child,.add button{background:var(--cta);border-color:transparent;color:var(--oncta);box-shadow:none}
 form.box button:hover:not(:disabled),form.row>button:last-child:hover:not(:disabled),.add button:hover:not(:disabled){background:var(--ctah);border-color:transparent}
 button.danger{color:var(--err);border-color:var(--err);background:var(--card)}button.danger:hover:not(:disabled){background:var(--chipoff)}
-main.login{display:grid;place-items:center;max-width:none;min-height:100dvh;margin:0;padding:40px 20px;background:var(--hero)}
+main.login{position:relative;isolation:isolate;display:grid;place-items:center;max-width:none;min-height:100dvh;margin:0;padding:40px 20px;background:var(--hero)}
+main.login::before{content:'';position:absolute;inset:0;z-index:-1;background:var(--acc2);opacity:var(--topo);-webkit-mask:var(--topo-img) center/cover no-repeat;mask:var(--topo-img) center/cover no-repeat;pointer-events:none}
 form.box .field-err{margin:8px 0 0;font-size:13px;font-weight:600;color:var(--err)}
 form.box input[aria-invalid=true]{border-color:var(--err)}
 form.box button[disabled]{opacity:.7;cursor:progress}
@@ -181,7 +199,7 @@ export const loginPage = (err: string, returnTo = '/') => {
   const safe = safeReturnTo(returnTo)
   const hidden = safe !== '/' ? `<input type="hidden" name="returnTo" value="${esc(safe)}">` : ''
   const bad = err ? ' aria-invalid="true" aria-describedby="login-err"' : ''
-  return page('Masuk', `<main class="login"><form class="box" method="post" action="/login" toolname="login" tooldescription="Sign in to NetTwin Kampus with username and password." onsubmit="var b=this.querySelector('button');b.disabled=true;b.textContent='Memeriksa…'">${hidden}<img class="brand-logo" src="/favicon.svg" alt="" width="44" height="44"><h1>NetTwin Kampus</h1><p class="muted">Masuk untuk membuka pemantauan jaringan kampus.</p><label>User<input name="user" autocomplete="username" autofocus required${bad}></label><label>Password<input name="pass" type="password" autocomplete="current-password" required${bad}></label>${err ? `<p id="login-err" class="field-err" role="alert">${esc(err)}</p>` : ''}<button>Masuk</button></form></main>`)
+  return page('Masuk', `<main class="login"><form class="box" method="post" action="/login" toolname="login" tooldescription="Sign in to NetTwin Kampus with username and password." onsubmit="var b=this.querySelector('button');b.disabled=true;b.textContent='Memeriksa…'">${hidden}<img class="brand-logo" src="/favicon.svg" alt="" width="44" height="44"><h1>NetTwin Kampus</h1><p class="muted">Masuk untuk membuka pemantauan jaringan kampus.</p><label>Pengguna<input name="user" autocomplete="username" autofocus required${bad}></label><label>Kata sandi<input name="pass" type="password" autocomplete="current-password" required${bad}></label>${err ? `<p id="login-err" class="field-err" role="alert">${esc(err)}</p>` : ''}<button>Masuk</button></form></main>`)
 }
 const html = (res: ServerResponse, code: number, body: string) => { res.writeHead(code, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY' }); res.end(body) }
 const fail500 = (res: ServerResponse, e: unknown) => { console.error('netmap: auth', e); if (!res.headersSent) { res.writeHead(500, { 'content-type': 'text/plain' }) } res.end('Kesalahan server') }

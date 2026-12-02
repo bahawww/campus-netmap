@@ -1,5 +1,4 @@
-/* Token Formwork — palet arah Apple (putih/#F5F5F7, tinta #1D1D1F, satu biru aksi #0071E3)
-   (.scratch/ui-overhaul/PALETTE-REVAMP.md). Aturan blur dari spec "Design System & Progressive Blur Rules".
+/* Token Formwork: palet "Kertas & Kobalt" (kertas hangat #FBFAF6, tinta #191C24, satu kobalt aksi #2B4FD6).
    Semua nilai --fw-* di :root (terang) dan .dark (gelap) adalah hex padat 6 digit
    dan diverifikasi oleh tests/palette.test.ts (WCAG 2.x AA + simulasi deuteranopia).
    Mode gelap memakai kelas .dark yang sama dengan aplikasi (src/theme.ts). */
@@ -86,52 +85,52 @@
 }
 
 :root {
-  --fw-bg: #FFFFFF;
-  --fw-surface: #F5F5F7;
-  --fw-surface-2: #E8E8ED;
-  --fw-fg: #1D1D1F;
-  --fw-muted: #5E5E63;
-  --fw-subtle: #636368;
-  --fw-neutral: #86868B;
-  --fw-border: #E5E5EA;
-  --fw-border-strong: #86868B;
-  --fw-accent: #0066CC;
-  --fw-success: #0B7550;
+  --fw-bg: #FBFAF6;
+  --fw-surface: #ECEBE4;
+  --fw-surface-2: #E1E0D7;
+  --fw-fg: #191C24;
+  --fw-muted: #50545E;
+  --fw-subtle: #5A5E68;
+  --fw-neutral: #6F737D;
+  --fw-border: #DAD8CE;
+  --fw-border-strong: #6F737D;
+  --fw-accent: #2B4FD6;
+  --fw-success: #1F6F48;
   --fw-warning: #8A5300;
-  --fw-error: #B8283A;
-  --fw-surface-accent: #E8F1FC;
-  --fw-surface-success: #E2F2EB;
-  --fw-surface-warning: #FBEEDA;
-  --fw-surface-error: #FBE6E9;
-  --fw-accent-fill: #0071E3;
-  --fw-error-fill: #B8283A;
-  --fw-success-fill: #0B7550;
+  --fw-error: #B3362F;
+  --fw-surface-accent: #E4E9FA;
+  --fw-surface-success: #E3EFE3;
+  --fw-surface-warning: #F6EAD0;
+  --fw-surface-error: #F6E1DC;
+  --fw-accent-fill: #2B4FD6;
+  --fw-error-fill: #C2413A;
+  --fw-success-fill: #1F6F48;
   --fw-warning-fill: #8A5300;
   --fw-on-fill: #FFFFFF;
-  --fw-cta: #0071E3;
-  --fw-cta-hover: #006EDB;
+  --fw-cta: #2B4FD6;
+  --fw-cta-hover: #2444BC;
   --fw-on-cta: #FFFFFF;
-  --fw-ink: #1D1D1F;
-  --fw-on-ink: #F5F5F7;
-  --fw-chart-1: #0071E3;
-  --fw-chart-2: #0F7D8A;
-  --fw-chart-3: #636368;
-  --fw-chart-4: #4F6B2A;
+  --fw-ink: #191C24;
+  --fw-on-ink: #FBFAF6;
+  --fw-chart-1: #2B4FD6;
+  --fw-chart-2: #11767A;
+  --fw-chart-3: #5A5E68;
+  --fw-chart-4: #5E6B24;
   --fw-chart-5: #8A4F7D;
-  /* isi batang keparahan; lolos validator dataviz (CVD dan beda lightness) di permukaan #F5F5F7 */
-  --fw-chart-critical: #D93F4F;
-  --fw-chart-warning: #F0A33A;
+  /* isi batang keparahan; lolos validator dataviz (CVD dan beda lightness) di permukaan #ECEBE4 */
+  --fw-chart-critical: #D4493F;
+  --fw-chart-warning: #E0A03A;
 
-  --map-ground: #F2F2F5;
-  --sig-normal: #3A3A3F;
-  --sig-unknown: #86868B;
-  --sig-maint: #8A6A8C;
-  --sig-warn: #A66800;
-  --sig-down: #C42B3B;
-  --sig-select: #0071E3;
+  --map-ground: #F1F0E9;
+  --sig-normal: #3A3E48;
+  --sig-unknown: #7B7F89;
+  --sig-maint: #7A6A8C;
+  --sig-warn: #9A5F00;
+  --sig-down: #C2413A;
+  --sig-select: #2B4FD6;
 
-  --elev-float: 0 1px 2px rgb(29 29 31 / 0.04), 0 8px 24px -8px rgb(29 29 31 / 0.12);
-  --elev-modal: 0 24px 48px -12px rgb(29 29 31 / 0.18);
+  --elev-float: 0 1px 2px rgb(25 28 36 / 0.04), 0 8px 24px -8px rgb(25 28 36 / 0.12);
+  --elev-modal: 0 24px 48px -12px rgb(25 28 36 / 0.18);
 
   --motion-dur-fast: 120ms;
   --motion-dur-base: 200ms;
@@ -155,14 +154,14 @@
      dihitung di tests/palette.test.ts (spec 72%/62% gagal aturan itu). Turunkan hanya bila tes lolos. */
   --glass-alpha: 88%;
   --glass-saturate: 115%;
-  --glass-edge: rgb(29 29 31 / 0.08);
-  --glass-rim: rgb(255 255 255 / 0.9);
-  --glass-shadow: 0 8px 24px -6px rgb(29 29 31 / 0.08);
+  --glass-edge: rgb(25 28 36 / 0.08);
+  --glass-rim: rgb(251 250 246 / 0.9);
+  --glass-shadow: 0 8px 24px -6px rgb(25 28 36 / 0.08);
   --cta-border: transparent;
 
   /* Scrim progressive blur (channel RGB terpisah). */
-  --scrim-base-rgb: 255 255 255;
-  --scrim-surface-rgb: 245 245 247;
+  --scrim-base-rgb: 251 250 246;
+  --scrim-surface-rgb: 236 235 228;
   --scrim-top-alpha: 0.84;
   --scrim-mid-alpha: 0.36;
   --edge-top: 64px; /* header 52px + pudar 12px; konten mulai di bawahnya (pt main) agar tidak kabur saat diam */
@@ -274,59 +273,59 @@ dialog::backdrop {
 }
 
 .dark {
-  --fw-bg: #141417;
-  --fw-surface: #1C1C20;
-  --fw-surface-2: #26262B;
-  --fw-fg: #F5F5F7;
-  --fw-muted: #A1A1A6;
-  --fw-subtle: #9E9EA4;
-  --fw-neutral: #6E6E73;
-  --fw-border: #2E2E33;
-  --fw-border-strong: #6E6E73;
-  --fw-accent: #2997FF;
-  --fw-success: #34D399;
-  --fw-warning: #F0913A;
-  --fw-error: #F87171;
-  --fw-surface-accent: #0D2340;
-  --fw-surface-success: #0E2A24;
-  --fw-surface-warning: #2A1C10;
-  --fw-surface-error: #2E1520;
-  --fw-accent-fill: #0071E3;
-  --fw-error-fill: #B8283A;
-  --fw-success-fill: #11744F;
+  --fw-bg: #12141A;
+  --fw-surface: #191C24;
+  --fw-surface-2: #222631;
+  --fw-fg: #ECEBE4;
+  --fw-muted: #A3A7B2;
+  --fw-subtle: #9B9FAA;
+  --fw-neutral: #6A6F7C;
+  --fw-border: #2B2F3B;
+  --fw-border-strong: #6A6F7C;
+  --fw-accent: #8CA3F7;
+  --fw-success: #5FC48A;
+  --fw-warning: #E3A04A;
+  --fw-error: #F0877F;
+  --fw-surface-accent: #1B2347;
+  --fw-surface-success: #15291F;
+  --fw-surface-warning: #2B2012;
+  --fw-surface-error: #3A1E22;
+  --fw-accent-fill: #2B4FD6;
+  --fw-error-fill: #C2413A;
+  --fw-success-fill: #1F6F48;
   --fw-warning-fill: #8A5300;
   --fw-on-fill: #FFFFFF;
-  --fw-cta: #0071E3;
-  --fw-cta-hover: #006EDB;
+  --fw-cta: #2B4FD6;
+  --fw-cta-hover: #2444BC;
   --fw-on-cta: #FFFFFF;
-  --fw-ink: #2C2C2E;
-  --fw-on-ink: #F5F5F7;
-  --fw-chart-1: #2997FF;
+  --fw-ink: #222631;
+  --fw-on-ink: #ECEBE4;
+  --fw-chart-1: #8CA3F7;
   --fw-chart-2: #4CC3CF;
-  --fw-chart-3: #A1A1A6;
-  --fw-chart-4: #9CC062;
+  --fw-chart-3: #A3A7B2;
+  --fw-chart-4: #A8C26A;
   --fw-chart-5: #D99BD0;
-  --fw-chart-critical: #E5484D;
+  --fw-chart-critical: #E5605A;
   --fw-chart-warning: #CC8A2E;
 
-  --map-ground: #0A0A0C;
-  --sig-normal: #C7C7CC;
-  --sig-unknown: #6E6E73;
-  --sig-maint: #C08DBA;
-  --sig-warn: #F0913A;
-  --sig-down: #FF6B6B;
-  --sig-select: #2997FF;
+  --map-ground: #0D0F14;
+  --sig-normal: #C9CCD4;
+  --sig-unknown: #6A6F7C;
+  --sig-maint: #B79AD0;
+  --sig-warn: #E3A04A;
+  --sig-down: #F27A72;
+  --sig-select: #8CA3F7;
 
-  --elev-float: 0 8px 24px -8px rgb(10 10 12 / 0.6);
-  --elev-modal: 0 24px 48px -12px rgb(10 10 12 / 0.7);
+  --elev-float: 0 8px 24px -8px rgb(6 7 10 / 0.6);
+  --elev-modal: 0 24px 48px -12px rgb(6 7 10 / 0.7);
 
   --glass-saturate: 120%;
-  --glass-edge: rgb(245 245 247 / 0.14);
-  --glass-rim: rgb(245 245 247 / 0.18);
-  --glass-shadow: 0 14px 36px -8px rgb(10 10 12 / 0.55);
+  --glass-edge: rgb(236 235 228 / 0.14);
+  --glass-rim: rgb(236 235 228 / 0.18);
+  --glass-shadow: 0 14px 36px -8px rgb(6 7 10 / 0.55);
   --cta-border: transparent;
-  --scrim-base-rgb: 20 20 23;
-  --scrim-surface-rgb: 28 28 32;
+  --scrim-base-rgb: 18 20 26;
+  --scrim-surface-rgb: 25 28 36;
   --scrim-top-alpha: 0.88;
   --scrim-mid-alpha: 0.42;
 }
