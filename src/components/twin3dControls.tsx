@@ -1,4 +1,5 @@
 import { Segmented } from './ui/Segmented'
+import { TelemetryControls } from './TelemetryControls'
 import { cx } from '../ui'
 import { BOOKMARK_MAX, VIEW_MODES, type CamBookmark, type ViewMode } from './twin3d'
 import { EXPLODE_MAX } from '../links'
@@ -30,6 +31,9 @@ export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, on
             <button type="button" className="h-7 px-1 text-micro text-(--color-muted) hover:text-(--color-error)" onClick={() => onRemove(b.id)} aria-label={`Hapus ${b.name}`}>×</button>
           </span>
         ))}
+      </div>
+      <div className="border-t border-(--color-border) pt-1.5">
+        <TelemetryControls compact />
       </div>
     </div>
   )

@@ -18,6 +18,7 @@ import { onLinkClick } from '../router'
 import { MAP } from '../mapPalette'
 import { useTheme } from '../theme'
 import { pct, unit } from '../format'
+import { TelemetryControls } from './TelemetryControls'
 
 const secHead = 'mb-2 flex items-center justify-between gap-2 text-micro font-title text-(--color-muted)'
 
@@ -298,6 +299,7 @@ export function ToolsTab({ data }: { data: Data }) {
               <label className={chip}><input type="checkbox" className={cx(check, 'size-3.5')} checked={showLabels} onChange={() => toggleView('showLabels')} /> Label</label>
               <label className={chip}><input type="checkbox" className={cx(check, 'size-3.5')} checked={showCoverage} onChange={(e) => setCoverage(e.target.checked)} /> Coverage WiFi</label>
             </div>
+            <TelemetryControls className="mt-2.5" />
             {showCoverage && (
               <div className="mt-2.5 rounded-ctl bg-(--color-surface) p-2.5">
                 <label className={cx(label, 'mt-0')}>
