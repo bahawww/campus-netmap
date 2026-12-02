@@ -6,6 +6,7 @@ import { useMapStore } from './store'
 import { setFloorHeights } from './links'
 import { deviceId, freeIp, newId, poly } from './dataUtil'
 import { stairOps, type NewStair } from './dataStairs'
+import { splitOps, type SplitCut, type SplitResult } from './dataSplit'
 import { authed } from './live'
 import { LOCAL, SEED, logArr, maps, me, undoManager, whenSynced, ydoc } from './collab'
 
@@ -45,6 +46,8 @@ export interface DataState {
   setStairRange: (stair: string, lo: number, hi: number) => void // ubah lantai yang dilalui: salinan ditambah / dihapus
   // Gabung: ruangan (satu lantai, bentuk jadi gabungan, null kalau tidak bersambung), lantai (isi pindah ke lantai terendah yang dipilih), gedung (denah digabung, lantai selevel disatukan)
   mergeRooms: (ids: string[]) => string | null
+  splitRooms: (cuts: SplitCut[]) => SplitResult[] // potong ruangan dengan garis a→b, banyak ruangan = satu undo
+  splitRoom: (id: string, a: Pt, b: Pt) => { ok: true; ids: string[] } | { ok: false; reason: string }
   mergeFloors: (bid: string, levels: number[]) => number | null
   mergeBuildings: (target: string, others: string[]) => boolean
   updateRoom: (id: string, patch: Partial<RoomProps>) => void
@@ -365,6 +368,7 @@ export const useDataStore = create<DataState>()((set, get) => {
     },
 
     ...stairOps({ get, edit }),
+    ...splitOps({ get, edit }),
 
     mergeRooms: (ids) => {
       const d0 = get().data

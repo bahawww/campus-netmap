@@ -5,10 +5,11 @@ import { useDataStore, type NewDevice, type NewRoom } from './dataStore'
 import { undo, undoManager } from './collab'
 import { toast } from './components/ui/Toast'
 import { stairInfo } from './stairs'
+import { cutTargets } from './split'
 import { useMapStore } from './store'
 import type { DeviceType, LinkKind, StairShape } from './types'
 
-export type Tool = 'select' | 'rect' | 'poly' | 'device' | 'link' | 'brect' | 'bpoly' | 'ruler' | 'door' | 'stair' | 'void' // brect/bpoly = gambar denah gedung baru
+export type Tool = 'select' | 'rect' | 'poly' | 'device' | 'link' | 'brect' | 'bpoly' | 'ruler' | 'door' | 'stair' | 'void' | 'split' // brect/bpoly = gambar denah gedung baru
 export type Mode = 'rooms' | 'building'
 export type Arrange = 'left' | 'cx' | 'right' | 'top' | 'cy' | 'bottom' | 'distH' | 'distV'
 
@@ -86,6 +87,7 @@ interface EditorState {
   arrange: (k: Arrange) => void
   matchSize: (dim: 'w' | 'h') => void
   mergeRooms: () => void
+  cutRooms: (a: Pt, b: Pt) => void // pisau: potong ruangan terpilih (atau semua yang ditembus) dengan garis a→b
 }
 
 // Klik di peta sesudah drag handle jangan dianggap klik kosong (membatalkan pilihan)
@@ -368,7 +370,7 @@ export const useEditor = create<EditorState>((set, get) => {
     // Ketik ukuran saat menggambar: rect "5x3"; poligon/penggaris "4" (panjang) atau "4a90" (panjang + sudut)
     typeKey: (k) => {
       const { draft, tool, numInput } = get()
-      if (!draft.length || !['rect', 'brect', 'stair', 'void', 'poly', 'bpoly', 'ruler'].includes(tool)) return
+      if (!draft.length || !['rect', 'brect', 'stair', 'void', 'poly', 'bpoly', 'ruler', 'split'].includes(tool)) return
       if (k === 'Backspace') return set({ numInput: numInput.slice(0, -1) })
       if (/^[0-9.xXa,]$/.test(k)) set({ numInput: numInput + k.toLowerCase().replace(',', 'x') })
     },
@@ -435,6 +437,10 @@ export const useEditor = create<EditorState>((set, get) => {
       const out = activeBuilding()
       const isBld = tool === 'brect' || tool === 'bpoly'
       if (tool === 'ruler') return set({ draft: draft.length === 1 ? [draft[0], p] : [p], notice: '' })
+      if (tool === 'split') { // ujung garis boleh di luar denah: pisau harus melewati ruangan sepenuhnya
+        if (!draft.length) return set({ draft: [p], notice: '' })
+        return Math.hypot(p[0] - draft[0][0], p[1] - draft[0][1]) < MIN_GAP ? undefined : get().cutRooms(draft[0], p)
+      }
       if (!isBld && out && !inBuilding(p, out as { outline: Pt[]; holes?: Pt[][] })) return set({ notice: OUT })
       if (tool === 'door') {
         const t = doorTarget(p, 30) // p sudah menempel di sisi (lihat aim di MapView); toleransi longgar
@@ -612,6 +618,16 @@ export const useEditor = create<EditorState>((set, get) => {
       if (sel.length < 2) return set({ notice: 'Pilih minimal 2 ruangan untuk digabung' })
       const id = useDataStore.getState().mergeRooms(sel.map((f) => f.properties.id))
       set(id ? { selectedIds: [id], notice: '' } : { notice: 'Tidak bisa digabung: ruangan harus bersentuhan/bertumpuk dan tidak terkunci' })
+    },
+
+    cutRooms: (a, b) => {
+      const { selectedIds } = get()
+      const ids = cutTargets(roomsHere(), a, b, selectedIds)
+      if (!ids.length) return set({ draft: [], cursor: null, guides: [], notice: 'Garis potong tidak menembus ruangan mana pun' })
+      const res = useDataStore.getState().splitRooms(ids.map((id) => ({ id, a, b })))
+      const pieces = res.flatMap((r) => (r.ok ? r.ids : []))
+      const bad = res.flatMap((r) => (r.ok ? [] : [r.reason]))
+      set({ draft: [], cursor: null, guides: [], numInput: '', ...(pieces.length ? { tool: 'select' as const, selectedIds: pieces } : {}), notice: bad.join(' · ') })
     },
 
     // Samakan lebar/tinggi semua ruangan terpilih dengan yang pertama dipilih
