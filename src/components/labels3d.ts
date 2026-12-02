@@ -70,9 +70,21 @@ export function isLabelVisible(zoom: number, ndcX: number, ndcY: number, ndcZ: n
   return zoom >= LABEL_MIN_ZOOM && ndcZ >= -1 && ndcZ <= 1 && Math.abs(ndcX) <= 1.15 && Math.abs(ndcY) <= 1.15
 }
 
+// Kotak label di layar (px), teks 11px tebal ≈ 6.5px per karakter, tinggi baris + jarak 4px
+type Box = [number, number, number, number]
+const LABEL_CHAR_W = 6.5
+const LABEL_BOX_H = 18
+export function labelBox(x: number, y: number, w: number): Box {
+  return [x - w / 2 - 2, y - LABEL_BOX_H / 2, x + w / 2 + 2, y + LABEL_BOX_H / 2]
+}
+export function overlaps(a: Box, b: Box): boolean {
+  return a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
+}
+
 export function buildLabels3d(items: readonly Label3dSource[], pal: MapPalette): Label3d[] {
   const out: Label3d[] = []
-  for (const item of items) {
+  // perangkat mati dulu: menang saat label bertabrakan
+  for (const item of [...items].sort((a, b) => Number(b.status === 'down') - Number(a.status === 'down'))) {
     const pos = labelPos3d(item.pt, item.building, item.level)
     if (!pos) continue
     const { color, halo } = labelStyle3d(item.status, pal)
@@ -130,6 +142,7 @@ export function createLabels3dLayer(id = LABELS_3D_LAYER_ID): Labels3dLayer {
   let k = EXPLODE_DEFAULT
   let zScale = 0
   let card: { obj: CSS2DObject; z0: number; off: number } | null = null
+  const placed: Box[] = []
   const zOf = (z0: number, off: number) => (z0 * explodeFactor(k) + off) * zScale
 
   const syncSize = () => {
@@ -163,7 +176,7 @@ export function createLabels3dLayer(id = LABELS_3D_LAYER_ID): Labels3dLayer {
       const mc = MercatorCoordinate.fromLngLat([l.pos[0], l.pos[1]], 0)
       const obj = new CSS2DObject(makeLabelEl(l))
       obj.position.set(mc.x - o.x, mc.y - o.y, zOf(l.z0, l.off))
-      obj.userData = { z0: l.z0, off: l.off }
+      obj.userData = { z0: l.z0, off: l.off, w: l.text.length * LABEL_CHAR_W }
       group.add(obj)
     }
   }
@@ -201,10 +214,17 @@ export function createLabels3dLayer(id = LABELS_3D_LAYER_ID): Labels3dLayer {
       }
       renderer.domElement.style.display = ''
       camera.projectionMatrix.fromArray(args.defaultProjectionData.mainMatrix).multiply(origin)
+      placed.length = 0
       for (const child of group.children) {
         tmpVec.copy(child.position).applyMatrix4(camera.projectionMatrix)
         // kartu hover tidak ikut batas zoom; label biasa ya
-        child.visible = isLabelVisible(child === card?.obj ? LABEL_MIN_ZOOM : zoom, tmpVec.x, tmpVec.y, tmpVec.z)
+        const isCard = child === card?.obj
+        child.visible = isLabelVisible(isCard ? LABEL_MIN_ZOOM : zoom, tmpVec.x, tmpVec.y, tmpVec.z)
+        if (!child.visible || isCard) continue
+        // Label yang menabrak label sebelumnya disembunyikan (urutan = prioritas, perangkat mati dulu)
+        const b = labelBox((tmpVec.x * 0.5 + 0.5) * lastW, (0.5 - tmpVec.y * 0.5) * lastH, (child.userData.w as number))
+        child.visible = !placed.some((p) => overlaps(p, b))
+        if (child.visible) placed.push(b)
       }
       renderer.render(scene, camera)
     },
