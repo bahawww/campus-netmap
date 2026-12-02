@@ -36,7 +36,8 @@ describe('Fase 6c: pagar kebersihan token & anti-slop', () => {
 
   it('setiap halaman Fase 6c memiliki satu <h1> yang jelas', () => {
     for (const [file, src] of PAGES) {
-      const h1s = [...stripComments(src).matchAll(/<h1\b|<PageHeader\b/g)]
+      // PageHeader as="h2" = judul detail di panel terbelah; h1 dipegang daftar/kop halaman
+      const h1s = [...stripComments(src).matchAll(/<h1\b|<PageHeader\b(?!\s+as="h2")/g)]
       expect(h1s.length, `${file} wajib memiliki tepat 1 <h1>`).toBe(1)
     }
   })
@@ -83,12 +84,13 @@ describe('W6: pengguna & akun di dalam SPA', () => {
     for (const c of cards) expect(c).toContain('variant="plain"')
   })
 
-  it('daftar pengguna satu tampilan responsif (tanpa tabel/kartu ganda), detail kelola dirender sekali per baris', () => {
+  it('daftar pengguna = listbox panel terbelah (/akses/:username), detail kelola dirender sekali (di panel detail)', () => {
     const code = stripComments(accessSrc)
-    expect(code).toContain('<ul aria-label="Daftar pengguna"')
+    expect(code).toContain('role="listbox" aria-label="Daftar pengguna"')
+    expect(code).toContain('<SplitOption')
+    expect(code).toContain('<SplitPane')
     expect(code).not.toContain('useWide')
     expect(code.match(/<UserManage\b/g)).toHaveLength(1)
-    expect(code).toContain('manageButton(u)')
     // peran dipilih lewat kartu radio name="role", tetap terbaca FormData
     expect(readFileSync(new URL('../src/account/RolePicker.tsx', import.meta.url), 'utf8')).toContain('type="radio" name="role"')
   })
@@ -108,7 +110,8 @@ describe('Fase 6c: kontrak halaman Laporan, Access, dan Kiosk', () => {
     expect(laporanSrc).not.toContain('title="Memuat laporan"')
     expect(laporanSrc).toContain('<ErrorState')
     expect(laporanSrc).toContain('onRetry={retry}')
-    expect(laporanSrc).toContain('md:hidden')
+    expect(laporanSrc).toContain('@3xl:hidden') // daftar kartu saat wadah detail sempit (bebas gulir horizontal di 390px)
+    expect(laporanSrc).toContain('role="listbox"') // daftar gedung panel terbelah (/laporan/:gedung)
   })
 
   it('Access.tsx memisahkan fetch pengguna dan log audit, menyinkronkan filter ke URL, dan punya ekspor CSV', () => {
