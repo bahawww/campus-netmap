@@ -6,10 +6,12 @@ import { countStatus, useLiveDevices, useReplay } from '../live'
 import { canEdit, follow, useFollow, useMe, usePeerList } from '../collab'
 import DevicePanel from '../components/DevicePanel'
 import DeviceDetail from '../components/DeviceDetail'
+import DiffBar from '../components/DiffBar'
 import ReplayBar from '../components/ReplayBar'
 import FloorSwitcher from '../components/FloorSwitcher'
 import MapView from '../components/MapView'
 import { useDataStore } from '../dataStore'
+import { useDiffStore } from '../diffStore'
 import { useEditor } from '../editorStore'
 import { useMapStore } from '../store'
 import { rectAround } from '../geo'
@@ -433,8 +435,10 @@ function TwinBody() {
   useEffect(() => { if (editing && useAnalysis.getState().sim) useAnalysis.getState().setSim(false) }, [editing])
   useEffect(() => () => { if (useAnalysis.getState().sim) useAnalysis.getState().setSim(false) }, [])
   const replay = useReplay((s) => s.on)
+  const diffActive = useDiffStore((s) => !!s.active)
   useEffect(() => { if (editing) exitReplay() }, [editing])
   useEffect(() => exitReplay, [])
+  useEffect(() => () => useDiffStore.getState().exit(), [])
   useEffect(() => {
     const id = requestAnimationFrame(refitMap)
     return () => cancelAnimationFrame(id)
@@ -650,7 +654,7 @@ function TwinBody() {
   const inspVisible = !mobile && !inspHidden && (editing ? editSel : viewInspector)
   const padRight = inspVisible ? 396 : 0 // kartu inspektor 320 + jarak 12 + pil lantai 64
   const showFollow = followId !== null && !!followed
-  const showBottomDock = showFollow || editing || (sim && !editing) || (replay && !editing)
+  const showBottomDock = showFollow || editing || (sim && !editing) || (replay && !editing) || (diffActive && !editing)
 
   const mainEl = (
     <div key="main" className="relative min-h-0 min-w-0 flex-1 overflow-hidden" style={{ viewTransitionName: 'netmap-map' }}>
@@ -701,6 +705,7 @@ function TwinBody() {
           {editing && <Suspense fallback={null}>{!mobile && <Toolbar side="bottom" />}<Hud /></Suspense>}
           {sim && !editing && <SimPanel data={data} />}
           {replay && !editing && <ReplayBar />}
+          {diffActive && !editing && <DiffBar data={data} />}
         </div>
       )}
       {mobile && editing && <div className="pointer-events-none absolute inset-x-3 top-3 z-6 flex justify-center"><Suspense fallback={null}><Toolbar side="top" /></Suspense></div>}

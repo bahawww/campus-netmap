@@ -14,6 +14,9 @@ import ApPlannerLayer from './ApPlannerLayer'
 import Marquee from './Marquee'
 import { belowRoomsOf, categoryOf, isPickable, isVisible, pickableHit, pickableLayer, useEditorLayers, voidRingsOf } from '../editorLayers'
 import LinkLayer from './LinkLayer'
+import DiffLayer2d from './DiffLayer2d'
+import { diffData, diffLookup } from '../diff'
+import { useDiffStore } from '../diffStore'
 import Collaborators from './Collaborators'
 import Ruler from './Ruler'
 import ContextMenu from './editor/ContextMenu'
@@ -151,6 +154,9 @@ export default function MapView({
   // Perangkat dalam window maintenance: status live-nya disembunyikan (tidak merah: halo, kabel, warna gedung), diberi penanda obeng
   const live = useMemo(() => (maint.length ? Object.fromEntries(Object.entries(rawLive).filter(([k]) => !maint.includes(k))) : rawLive), [rawLive, maint])
   const hl = useAnalysis((s) => s.hl)
+  const diffSession = useDiffStore((s) => s.active)
+  const curData = useMemo(() => ({ buildings, rooms, devices, links, doors }), [buildings, rooms, devices, links, doors])
+  const diffLookupMap = useMemo(() => (diffSession ? diffLookup(diffData(diffSession.oldData, curData)) : null), [diffSession, curData])
   const building = buildings.find((b) => b.id === buildingId) ?? buildings[0]
   const overview = !buildingId // ringkasan: semua gedung disorot, belum ada yang dipilih
   const { editing, mode, shape, tool, draft, cursor, selectedIds, guides, select: selectRooms, toggle, mapClick, setCursor, setGuides, finishPoly, linkFrom, linkClick, snapMark, fit, setSnap, showDims } = useEditor()
@@ -366,9 +372,11 @@ export default function MapView({
   // Perangkat 3D (InstancedMesh per tipe): badan netral (pilih = warna seleksi), status lewat warna LED; di luar jejak kabel diredupkan
   const twinDevices = useMemo<TwinDevice[]>(() => dev3dItems.map(({ id, type, level: lv, status, pt, cube }) => {
     const dim = !!twin.traceDevices && !twin.traceDevices.has(id)
-    const led = dim ? pal.b3d.dim : maint.includes(id) ? pal.sig.maint : status === 'down' ? pal.sig.down : status === 'none' ? pal.sig.unknown : pal.sig.normal
-    return { id, type, level: lv, pt, z0: cube.z0, ceil: cube.offTop, body: dim ? pal.b3d.dim : id === selectedId ? pal.sig.select : pal.b3d.body, led }
-  }), [dev3dItems, selectedId, twin.traceDevices, maint, pal])
+    const ds = diffLookupMap?.devices.get(id)
+    const diffCol = ds === 'added' ? pal.diff.added : ds === 'modified' ? pal.diff.modified : null
+    const led = diffCol ?? (dim ? pal.b3d.dim : maint.includes(id) ? pal.sig.maint : status === 'down' ? pal.sig.down : status === 'none' ? pal.sig.unknown : pal.sig.normal)
+    return { id, type, level: lv, pt, z0: cube.z0, ceil: cube.offTop, body: diffCol ?? (dim ? pal.b3d.dim : id === selectedId ? pal.sig.select : pal.b3d.body), led }
+  }), [dev3dItems, selectedId, twin.traceDevices, maint, pal, diffLookupMap])
   const was3d = useRef(false)
   useEffect(() => {
     const m = mapRef.current
@@ -380,8 +388,10 @@ export default function MapView({
     was3d.current = show3d
   }, [show3d]) // eslint-disable-line react-hooks/exhaustive-deps
   const { reapplyTrace } = twin
-  const cablesDataRef = useRef({ showLinks, links, devices, live, pal, hidden: hiddenFloor })
-  cablesDataRef.current = { showLinks, links, devices, live, pal, hidden: hiddenFloor }
+  const tintCables = <T extends { id: string; color: string }>(list: T[], lk: typeof diffLookupMap, p: typeof pal): T[] =>
+    !lk ? list : list.map((c) => { const st = lk.links.get(c.id); return st === 'added' ? { ...c, color: p.diff.added } : st === 'modified' ? { ...c, color: p.diff.modified } : c })
+  const cablesDataRef = useRef({ showLinks, links, devices, live, pal, hidden: hiddenFloor, diffLookupMap })
+  cablesDataRef.current = { showLinks, links, devices, live, pal, hidden: hiddenFloor, diffLookupMap }
   // Kabel 3D memakai three.js; dimuat lazy hanya saat mode 3D aktif
   useEffect(() => {
     const m = mapRef.current?.getMap()
@@ -397,7 +407,7 @@ export default function MapView({
         // Dipasang sebelum layer transparan agar kabel di balik massing tetangga tidak terpotong depth buffer
         m.addLayer(layer, m.getLayer('coverage-3d') ? 'coverage-3d' : undefined)
         const d = cablesDataRef.current
-        layer.update(d.showLinks ? mod.buildCables3d(d.links, d.devices, d.live, d.pal, { k: explodeRef.current, hidden: d.hidden }) : [])
+        layer.update(d.showLinks ? tintCables(mod.buildCables3d(d.links, d.devices, d.live, d.pal, { k: explodeRef.current, hidden: d.hidden }), d.diffLookupMap, d.pal) : [])
         layer.setExplode(explodeRef.current)
         reapplyTrace()
       }
@@ -413,8 +423,43 @@ export default function MapView({
   }, [show3d, baseStyle, reapplyTrace, ctxEpoch])
   useEffect(() => {
     const c = cables3dRef.current
-    if (show3d && c) c.layer.update(showLinks ? c.build(links, devices, live, pal, { k: explodeRef.current, hidden: hiddenFloor }) : [])
-  }, [show3d, showLinks, links, devices, live, pal, twin.mode, level, overview, building.id, buildings]) // eslint-disable-line react-hooks/exhaustive-deps
+    if (show3d && c) c.layer.update(showLinks ? tintCables(c.build(links, devices, live, pal, { k: explodeRef.current, hidden: hiddenFloor }), diffLookupMap, pal) : [])
+  }, [show3d, showLinks, links, devices, live, pal, twin.mode, level, overview, building.id, buildings, diffLookupMap]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Diff visual 3D (lazy): hanya dimuat saat mode banding dan 3D aktif bersamaan
+  const diff3dRef = useRef<import('./diff3d').Diff3dLayer | null>(null)
+  const diff3dInput = useMemo(() => (show3d && diffSession && diffLookupMap && !overview && building.outline[0]
+    ? { anchor: building.outline[0] as Pt, buildingId: building.id, curData, oldData: diffSession.oldData, lookup: diffLookupMap, hidden: hiddenFloor }
+    : null), [show3d, diffSession, diffLookupMap, overview, building, curData, twin.mode, level]) // eslint-disable-line react-hooks/exhaustive-deps
+  const diff3dRefData = useRef({ input: diff3dInput, pal })
+  diff3dRefData.current = { input: diff3dInput, pal }
+  const diff3dOn = show3d && !!diffSession && !overview
+  useEffect(() => {
+    const m = mapRef.current?.getMap()
+    if (!diff3dOn || !m || !baseStyle) return
+    let dead = false, id = '', onIdle: (() => void) | null = null
+    void import('./diff3d').then((mod) => {
+      if (dead) return
+      const layer = mod.createDiff3dLayer(diff3dRefData.current.pal, LOD_ZOOM)
+      id = layer.id
+      diff3dRef.current = layer
+      const add = () => {
+        if (dead || m.getLayer(id)) return
+        m.addLayer(layer)
+        layer.update(diff3dRefData.current.input)
+        layer.setExplode(explodeRef.current)
+      }
+      if (m.isStyleLoaded()) add()
+      else { onIdle = add; m.once('idle', add) }
+    })
+    return () => {
+      dead = true
+      diff3dRef.current = null
+      if (onIdle) m.off('idle', onIdle)
+      if (id && m.getLayer(id)) m.removeLayer(id)
+    }
+  }, [diff3dOn, baseStyle, ctxEpoch])
+  useEffect(() => { diff3dRef.current?.update(diff3dInput) }, [diff3dInput])
+  useEffect(() => { diff3dRef.current?.setExplode(twin.explode) }, [twin.explode])
   // Gedung terpilih + perangkat = satu custom layer three.js (twin3dScene); dimuat lazy hanya saat 3D. Ganti tema = gaya baru → layer dibuat ulang & dibuang (dispose)
   const twinDataRef = useRef({ bld: twinBld, devs: twinDevices, floors: twinFloors, level, pal, dark })
   useEffect(() => { twinDataRef.current = { bld: twinBld, devs: twinDevices, floors: twinFloors, level, pal, dark } })
@@ -1064,6 +1109,21 @@ export default function MapView({
           }} />
         <Layer id="devices-label" type="symbol" minzoom={18.5} layout={{ 'text-field': ['get', 'name'], 'text-size': 11, 'text-offset': [0, 1.4], 'text-font': ['PlusJakartaSans-Bold'], visibility: !show3d && showLabels ? 'visible' : 'none' }} paint={{ 'text-color': pal.surface.fg, 'text-halo-color': pal.room.halo, 'text-halo-width': 1.5 }} />
       </Source>
+
+      {diffSession && diffLookupMap && !show3d && (
+        <DiffLayer2d
+          curData={curData}
+          oldData={diffSession.oldData}
+          lookup={diffLookupMap}
+          pal={pal}
+          buildingId={building.id}
+          level={level}
+          levels={levels}
+          overview={overview}
+          showOthers={showOthers}
+          visible
+        />
+      )}
 
       {!show3d && nearZoom && shownDevices.features.filter((f) => maint.includes(f.properties.id)).map((f) => (
         <Marker key={`maint-${f.properties.id}`} longitude={f.geometry.coordinates[0]} latitude={f.geometry.coordinates[1]} anchor="bottom-left" offset={[4, -4]} style={{ pointerEvents: 'none' }}>
