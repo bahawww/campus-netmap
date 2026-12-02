@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SLAB_H, WALL_GAP, buildStoreys3d, wallQuad } from '../src/components/storeys3d'
+import { SLAB_H, WALL_FRAC, WALL_GAP, buildStoreys3d, wallQuad } from '../src/components/storeys3d'
 import { Z_EXAG, setFloorHeights } from '../src/links'
 import type { Building, Rooms } from '../src/types'
 
@@ -17,7 +17,7 @@ describe('storeys 3D', () => {
     const walls1 = f.filter((x) => x.properties.kind === 'wall' && x.properties.level === 1)
     expect(walls1).toHaveLength(4 + 4) // 4 dinding luar + 4 dinding ruangan
     const top = walls1[0].properties.top
-    expect(top).toBeCloseTo(8 * Z_EXAG - WALL_GAP, 5) // alas lantai 1 + tinggi lantai 1, dikurangi celah
+    expect(top).toBeCloseTo(4 * Z_EXAG + 4 * Z_EXAG * WALL_FRAC - WALL_GAP, 5) // alas lantai 1 + sebagian tinggi lantai 1, dikurangi celah
     expect(top).toBeLessThan(slabs[1].properties.base + 4 * Z_EXAG)
   })
   it('ruangan hanya digambar di lantainya sendiri; segmen terlalu pendek dibuang', () => {
