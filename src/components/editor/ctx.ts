@@ -9,6 +9,7 @@ import { findIssues, type Issue } from '../../checks'
 import { center, open, sizeM, type Pt } from '../../geo'
 import { useEditorShortcuts } from '../editorShortcuts'
 import { floorLabel as floorLabelOf } from '../../dataUtil'
+import { useApPlanner } from '../../apPlanner'
 import { KINDS } from './consts'
 
 // Semua state, store, dan turunan data yang dipakai bersama oleh shell EditorPanel dan tab-tabnya.
@@ -48,6 +49,14 @@ export function useEditorCtx() {
   // Pemeriksaan denah cukup berat (cek tumpang tindih tiap pasang ruangan): dihitung setelah data diam 400 ms, bukan di setiap frame seret
   const [issues, setIssues] = useState<Issue[]>([])
   useEffect(() => { if (!data) return; const t = setTimeout(() => setIssues(findIssues(data)), 400); return () => clearTimeout(t) }, [data])
+
+  // Buka tab Alat ketika aksi Rencana AP otomatis dipanggil
+  useEffect(() => useApPlanner.subscribe((s, prev) => {
+    if (s.focusTick === prev.focusTick) return
+    setShowData(false)
+    setTab('alat')
+    useEditor.getState().select([])
+  }), [])
 
   useEditorShortcuts()
 
