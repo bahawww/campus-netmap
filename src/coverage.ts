@@ -51,7 +51,7 @@ export function buildCoverageGrid(b: Building, level: number, rooms: Rooms): Cov
 }
 
 // Raster sinyal satu AP di seluruh sel grid (urutan sejajar grid.cells)
-export function apSignalRaster(grid: CoverageGrid, ap: Pt, tx = DEFAULT_TX, wallDb = WALL_DB): Float64Array {
+export function apSignalRaster(grid: CoverageGrid, ap: Pt, tx: number, wallDb: number): Float64Array {
   const { cells, m, walls } = grid
   const out = new Float64Array(cells.length)
   for (let i = 0; i < cells.length; i++) {
