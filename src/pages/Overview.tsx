@@ -1,41 +1,36 @@
-// Ringkasan jaringan kampus (/): baris hero (1 KPI besar + 3 kecil), banner insiden/pemeliharaan, panggung peta 8/4 + panel triase,
-// baris 7/5 throughput core + tekanan infrastruktur (Link | Port | SPOF), dan tabel perangkat bermasalah 12-kolom.
+// Ringkasan jaringan kampus (/): peta mini gedung berwarna status terburuk + panel kanan (satu kalimat status, 3 angka, "Perlu perhatian"),
+// lalu throughput core dan tekanan infrastruktur (Link | Port | SPOF) sebagai detail di bawahnya.
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
-import { ChevronRight, Download } from '../icons'
+import { Download } from '../icons'
 import { buildGraph, spofRisks } from '../analysis'
 import { isOpen, useAlarms } from '../alarms'
-import DeviceIcon from '../components/DeviceIcon'
 import {
   Badge,
   Button,
-  DataTable,
   EmptyState,
   ErrorState,
   Segmented,
   Skeleton,
   StatusBadge,
   TabPanel,
-  TableSkeleton,
   Tabs,
   buttonCls,
   iconButtonCls,
-  type DataColumn,
-  type DeviceStatusTone,
 } from '../components/ui'
 import { useDataStore } from '../dataStore'
 import { AreaChart } from '../formwork/AreaChart'
-import { TONE_TEXT, enterCls, enterDelay, type Tone } from '../formwork/styles'
-import { Card, Dot, KpiTile, Meter } from '../formwork/ui'
-import { Sparkline } from '../formwork/Sparkline'
-import { buildingHealth, countStatus, effStatus, useLive, useLiveDevices, type St } from '../live'
+import { Card, Meter } from '../formwork/ui'
+import { enterCls } from '../formwork/styles'
 import { refreshMetrics, useMetrics } from '../metrics/client'
-import type { Health, Range } from '../metrics/types'
-import { capacity, portUsage } from '../ports'
+import type { Range } from '../metrics/types'
+import { statusSentence, type Level } from '../overview'
+import { useOverview } from '../overviewHooks'
+import { capacity } from '../ports'
 import { devicePath, onLinkClick, useQueryState } from '../router'
 import Shell from '../shell/Shell'
 import { cx } from '../ui'
 import { PageHeader } from '../components/ui/PageHeader'
-import { num, relTime, time } from '../format'
+import { num } from '../format'
 
 const RANGE_VALUES = ['1h', '24h', '7d'] as const
 const RANGE_OPTS: { value: Range; label: string }[] = [
@@ -48,35 +43,19 @@ const RANGE_SUB: Record<Range, string> = {
   '24h': 'Gbps per 2 jam, 24 jam terakhir',
   '7d': 'Gbps puncak harian, 7 hari terakhir',
 }
-const HEALTH_RANK: Record<Health, number> = { down: 0, warning: 1, unknown: 2, online: 3 }
-const HEALTH_TONE: Record<Health, DeviceStatusTone> = { online: 'up', warning: 'warning', down: 'down', unknown: 'unknown' }
-const EV_TONE: Record<'error' | 'warning' | 'neutral' | 'success', Tone> = {
-  error: 'error',
-  warning: 'warning',
-  neutral: 'neutral',
-  success: 'success',
-}
 
-// MapPanel (maplibre) dimuat terpisah dari chunk ringkasan; kerangka ini menjaga ukuran kartu agar tidak melompat
+// MapPanel (maplibre) dimuat terpisah dari chunk ringkasan; kerangka ini memakai tinggi yang sama supaya kartu tidak melompat
 const MapPanel = lazy(() => import('./MapPanel'))
 function MapPanelFallback({ className }: { className?: string }) {
   return (
-    <Card variant="plain" className={className} title="Digital twin jaringan kampus" subtitle="Denah fisik MapLibre, warna gedung mengikuti status live">
-      <div role="status" aria-label="Memuat peta jaringan" className="relative min-h-[480px] flex-1 overflow-hidden rounded-ctl border border-(--color-border) bg-(--color-surface) max-sm:min-h-[340px]" style={{ viewTransitionName: 'netmap-map' }}>
+    <Card variant="plain" className={className} title="Peta kampus" subtitle="Warna gedung mengikuti perangkat terburuknya">
+      <div role="status" aria-label="Memuat peta kampus" className="h-[340px] sm:h-[420px] lg:h-[480px]">
         <Skeleton className="h-full w-full rounded-ctl" />
-        <span className="sr-only">Memuat peta jaringan…</span>
+        <span className="sr-only">Memuat peta kampus…</span>
       </div>
     </Card>
   )
 }
-
-const sign = (v: number, unit = '') => `${v > 0 ? '+' : ''}${v}${unit}`
-const clock = (t: number) => time(t)
-const fmtAgoAt = (t: number, now: number) => {
-  if (!now) return clock(t)
-  return relTime(t, now)
-}
-const ms = (v: number | null | undefined) => (v === null ? 'timeout' : v === undefined ? '-' : `${v} ms`)
 
 export function RangeControl({ block = false }: { block?: boolean }) {
   const [urlRange, setUrlRange] = useQueryState<Range>('rentang', '24h', RANGE_VALUES)
@@ -95,374 +74,96 @@ export function RangeControl({ block = false }: { block?: boolean }) {
   return <Segmented label="Rentang waktu" value={urlRange} onChange={onChange} options={RANGE_OPTS} block={block} />
 }
 
-// Hitungan perangkat dari status live (sama dengan Pemantauan, Kiosk, peta), bukan dari /api/metrics
-function useCounts() {
-  const data = useDataStore((st) => st.data)
-  const live = useLiveDevices()
-  return useMemo(() => {
-    if (!data) return null
-    const devs = data.devices.features.map((f) => f.properties)
-    return {
-      all: countStatus(devs, live),
-      buildings: data.buildings.map((b) => ({
-        id: b.id,
-        name: b.name.trim(),
-        c: countStatus(devs.filter((d) => d.building === b.id), live),
-      })),
-    }
-  }, [data, live])
+const LEVEL_BADGE: Record<Level, { status: 'down' | 'warning'; label: string }> = {
+  down: { status: 'down', label: 'Mati' },
+  anomaly: { status: 'warning', label: 'Anomali' },
+  latency: { status: 'warning', label: 'Latensi' },
 }
+const MAX_ATTENTION = 6
 
-// Baris hero: 1 angka besar + 3 KPI kecil. Ubin kecil 3 kolom mulai sm, hero sejajar baru di xl agar "12.34 Gbps" tidak meluap.
-const HERO_GRID = 'grid grid-cols-1 gap-4 sm:grid-cols-3 xl:grid-cols-[minmax(0,1.5fr)_repeat(3,minmax(0,1fr))]'
-const Unit = ({ children }: { children: string }) => <span className="ml-1 text-body text-(--color-muted)">{children}</span>
-
-function TelemetryRibbon() {
-  const s = useMetrics((st) => st.summary)
-  const c = useCounts()?.all
-  const liveOk = useLive((st) => st.ok)
-  const alarms = useAlarms((st) => st.active)
-  const alarmsOk = useAlarms((st) => st.ok)
-  const windows = useAlarms((st) => st.windows)
-  const alarmsAt = useAlarms((st) => st.at)
-
-  if (!c) {
-    return (
-      <section aria-label="Memuat ringkasan jaringan" role="status" className={HERO_GRID}>
-        {[0, 1, 2, 3].map((i) => (
-          <div key={i} className={cx('flex min-w-0 flex-col gap-2 rounded-card bg-(--color-surface)', i === 0 ? 'p-6 sm:col-span-3 xl:col-span-1' : 'p-5')}>
-            <Skeleton className="h-3.5 w-24" />
-            <Skeleton className={i === 0 ? 'h-11 w-32' : 'h-8 w-20'} />
-            <Skeleton className="h-3.5 w-32" />
-          </div>
-        ))}
-        <span className="sr-only">Memuat ringkasan jaringan…</span>
-      </section>
-    )
-  }
-
-  const openAlarms = alarms.filter(isOpen)
-  const openRootIds = new Set(openAlarms.map((a) => a.id))
-  const affectedCount = alarms.filter((a) => a.parent !== null && openRootIds.has(a.parent)).length
-  const activeMaint = alarmsAt ? windows.filter((w) => w.start <= alarmsAt && w.end >= alarmsAt) : []
-
-  const onlineValue = c.monitored > 0 ? `${c.up}/${c.monitored}` : liveOk ? `0/${c.total}` : '-'
-  const onlineNote = c.down > 0
-    ? `${c.down} mati${c.none ? `, ${c.none} tanpa data` : ''}`
-    : c.monitored > 0
-      ? (c.none ? `Semua terpantau normal, ${c.none} tanpa data` : 'Semua terpantau normal')
-      : c.total > 0
-        ? `${c.total} perangkat belum dipantau`
-        : 'Belum ada perangkat'
-
-  const alarmNote = !alarmsOk
-    ? 'Menyinkronkan alarm'
-    : openAlarms.length > 0
-      ? (affectedCount > 0 ? `${affectedCount} perangkat ikut terdampak` : 'Perlu triase di halaman Alarm')
-      : activeMaint.length > 0
-        ? `${activeMaint.length} jendela pemeliharaan aktif`
-        : 'Tidak ada insiden terbuka'
-
-  return (
-    <section aria-label="Ringkasan jaringan" className={HERO_GRID}>
-      <KpiTile
-        variant="hero"
-        label="Perangkat online"
-        value={onlineValue}
-        sub={<span className={c.down > 0 ? 'text-(--color-error)' : undefined}>{onlineNote}</span>}
-        className={cx(enterCls, 'sm:col-span-3 xl:col-span-1')}
-        style={enterDelay(0)}
-      />
-      <KpiTile
-        label="Alarm terbuka"
-        value={alarmsOk ? String(openAlarms.length) : '-'}
-        sub={alarmNote}
-        className={enterCls}
-        style={enterDelay(1)}
-      />
-      <KpiTile
-        label="Rata-rata latensi"
-        value={s ? <>{s.latencyMs}<Unit>ms</Unit></> : '-'}
-        delta={s ? sign(s.latencyDelta, ' ms') : undefined}
-        deltaTone={s && s.latencyDelta <= 0 ? 'positive' : 'negative'}
-        sub={s ? `target di bawah ${s.latencyTarget} ms` : 'Memuat telemetri'}
-        spark={s && <Sparkline values={s.latencySpark} label="Tren rata-rata latensi" tone="chart-1" width={96} height={24} />}
-        className={enterCls}
-        style={enterDelay(2)}
-      />
-      <KpiTile
-        label="Throughput puncak"
-        value={s ? <>{num(s.peakGbps, 2)}<Unit>Gbps</Unit></> : '-'}
-        delta={s ? sign(s.peakDeltaPct, '%') : undefined}
-        deltaTone="neutral"
-        sub={s ? `pukul ${s.peakAt}, ${s.anomalies} anomali AI` : 'Memuat telemetri'}
-        spark={s && <Sparkline values={s.throughputSpark} label="Tren throughput puncak" tone="chart-1" width={96} height={24} />}
-        className={enterCls}
-        style={enterDelay(3)}
-      />
-    </section>
-  )
-}
-
-function IncidentBanner() {
-  const alarms = useAlarms((s) => s.active)
-  const windows = useAlarms((s) => s.windows)
-  const alarmsAt = useAlarms((s) => s.at)
-
-  const openAlarms = useMemo(() => {
-    const childCount = new Map<number, number>()
-    for (const a of alarms) if (a.parent !== null) childCount.set(a.parent, (childCount.get(a.parent) ?? 0) + 1)
-    return alarms
-      .filter(isOpen)
-      .map((a) => ({ alarm: a, kids: childCount.get(a.id) ?? 0 }))
-      .sort((a, b) => b.alarm.escalations - a.alarm.escalations || b.kids - a.kids || a.alarm.opened - b.alarm.opened)
-  }, [alarms])
-
-  const activeMaint = useMemo(
-    () => (alarmsAt ? windows.filter((w) => w.start <= alarmsAt && w.end >= alarmsAt) : []),
-    [windows, alarmsAt],
-  )
-
-  if (openAlarms.length > 0) {
-    const top = openAlarms[0]
-    const totalAffected = openAlarms.reduce((sum, x) => sum + x.kids, 0)
-    return (
-      <div
-        role="region"
-        aria-label="Ringkasan insiden aktif"
-        className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-(--color-error)/40 bg-(--color-surface-error) px-4 py-3"
-      >
-        <div className="flex min-w-0 flex-wrap items-center gap-3">
-          <StatusBadge status="down" label={`${openAlarms.length} alarm terbuka`} />
-          <p className="min-w-0 text-body text-(--color-fg)">
-            Prioritas: <a href={devicePath(top.alarm.device)} onClick={(e) => onLinkClick(e)} className="font-title hover:underline">{top.alarm.name}</a>
-            {totalAffected > 0 ? ` (${totalAffected} perangkat terdampak)` : ''}
-          </p>
-        </div>
-        <a href="/alarm" onClick={(e) => onLinkClick(e)} className={buttonCls({ variant: 'secondary', size: 'sm' })}>
-          Buka alarm
-          <ChevronRight aria-hidden="true" className="size-4 shrink-0" />
-        </a>
-      </div>
-    )
-  }
-
-  if (activeMaint.length > 0) {
-    return (
-      <div
-        role="region"
-        aria-label="Pemeliharaan aktif"
-        className="flex flex-wrap items-center justify-between gap-3 rounded-card bg-(--color-surface) px-4 py-3"
-      >
-        <div className="flex min-w-0 flex-wrap items-center gap-3">
-          <StatusBadge status="maintenance" label="Pemeliharaan aktif" />
-          <p className="min-w-0 truncate text-body text-(--color-fg)">
-            {activeMaint[0].title}
-            {activeMaint.length > 1 ? ` (+${activeMaint.length - 1} lainnya)` : ''}
-          </p>
-        </div>
-        <a href="/alarm?tab=maintenance" onClick={(e) => onLinkClick(e)} className={buttonCls({ variant: 'secondary', size: 'sm' })}>
-          Lihat jadwal
-        </a>
-      </div>
-    )
-  }
-
-  return null
-}
-
-type TriageTab = 'antrean' | 'gedung' | 'kejadian'
-
-function TriagePanel({ className }: { className?: string }) {
-  const [tab, setTab] = useState<TriageTab>('antrean')
+// Panel kanan: satu kalimat status, tiga angka kunci, lalu antrean "Perlu perhatian" berurutan (mati > anomali > latensi tinggi)
+function AttentionPanel({ className }: { className?: string }) {
+  const ov = useOverview()
+  const summary = useMetrics((s) => s.summary)
   const alarms = useAlarms((s) => s.active)
   const alarmsOk = useAlarms((s) => s.ok)
-  const alarmsAt = useAlarms((s) => s.at)
-  const anomalies = useMetrics((s) => s.anomalies)
-  const events = useMetrics((s) => s.events)
-  const metricsAt = useMetrics((s) => s.at)
-  const counts = useCounts()
+  const openAlarms = useMemo(() => alarms.filter(isOpen).length, [alarms])
 
-  const now = metricsAt ?? alarmsAt
-
-  const openAlarms = useMemo(() => {
-    const childCount = new Map<number, number>()
-    for (const a of alarms) if (a.parent !== null) childCount.set(a.parent, (childCount.get(a.parent) ?? 0) + 1)
-    return alarms
-      .filter(isOpen)
-      .map((a) => ({ alarm: a, kids: childCount.get(a.id) ?? 0 }))
-      .sort((a, b) => b.alarm.escalations - a.alarm.escalations || b.kids - a.kids || a.alarm.opened - b.alarm.opened)
-  }, [alarms])
-
-  const sortedAnomalies = useMemo(
-    () => [...(anomalies ?? [])].sort((a, b) => (a.severity === b.severity ? b.score - a.score : a.severity === 'critical' ? -1 : 1)),
-    [anomalies],
-  )
-
-  const buildings = useMemo(
-    () =>
-      (counts?.buildings ?? [])
-        .map((x) => ({ ...x, health: buildingHealth(x.c) }))
-        .sort((a, b) => HEALTH_RANK[a.health] - HEALTH_RANK[b.health] || a.name.localeCompare(b.name)),
-    [counts],
-  )
-
-  const queueCount = openAlarms.length + sortedAnomalies.length
-  const abnormalBuildings = buildings.filter((b) => b.health === 'down' || b.health === 'warning').length
+  const c = ov?.counts
+  const attention = ov?.attention ?? []
+  const shown = attention.slice(0, MAX_ATTENTION)
+  const sentence = c ? statusSentence(c, attention.length) : ''
+  const stats: { label: string; value: string }[] = c
+    ? [
+        { label: 'Online', value: c.monitored ? `${c.up}/${c.monitored}` : '-' },
+        { label: 'Alarm terbuka', value: alarmsOk ? String(openAlarms) : '-' },
+        { label: 'Latensi rata-rata', value: summary ? `${num(summary.latencyMs, 1)} ms` : '-' },
+      ]
+    : []
 
   return (
     <Card
       variant="plain"
       className={className}
-      title="Panel triase"
-      subtitle="Alarm terbuka, anomali AI, dan status gedung"
+      title="Status jaringan"
       footer={
         <div className="flex w-full items-center justify-between gap-2">
-          <a href="/alarm" onClick={(e) => onLinkClick(e)} className={buttonCls({ variant: 'ghost', size: 'sm' })}>
-            Semua alarm
-          </a>
-          <a href="/anomali" onClick={(e) => onLinkClick(e)} className={buttonCls({ variant: 'ghost', size: 'sm' })}>
-            Semua anomali
-          </a>
+          <a href="/alarm" onClick={(e) => onLinkClick(e)} className={cx(buttonCls({ variant: 'ghost', size: 'sm' }), 'max-sm:min-h-11')}>Semua alarm</a>
+          <a href="/perangkat" onClick={(e) => onLinkClick(e)} className={cx(buttonCls({ variant: 'ghost', size: 'sm' }), 'max-sm:min-h-11')}>Semua perangkat</a>
         </div>
       }
     >
-      <Tabs<TriageTab>
-        value={tab}
-        onChange={setTab}
-        label="Kategori panel triase"
-        idPrefix="overview-triage"
-        items={[
-          {
-            id: 'antrean',
-            label: 'Antrean',
-            badge: queueCount > 0 ? <Badge tone={openAlarms.length > 0 ? 'error' : 'warning'} size="sm">{queueCount}</Badge> : undefined,
-          },
-          {
-            id: 'gedung',
-            label: 'Gedung',
-            badge: abnormalBuildings > 0 ? <Badge tone="warning" size="sm">{abnormalBuildings}</Badge> : undefined,
-          },
-          { id: 'kejadian', label: 'Kejadian' },
-        ]}
-      />
-
-      <TabPanel id="antrean" value={tab} idPrefix="overview-triage" className="flex flex-1 flex-col gap-2">
-        {!alarmsOk && !anomalies ? (
-          <div role="status" aria-label="Memuat antrean triase" className="flex flex-col gap-3 py-2">
-            {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-12 w-full" />)}
-            <span className="sr-only">Memuat antrean triase…</span>
-          </div>
-        ) : queueCount === 0 ? (
-          <EmptyState
-            compact
-            title="Tidak ada antrean triase"
-            description="Semua alarm tertutup dan tidak ada anomali AI di atas ambang 0.80."
-          />
-        ) : (
-          <ul className="flex flex-col divide-y divide-(--color-border)">
-            {openAlarms.slice(0, 4).map(({ alarm, kids }) => (
-              <li key={`alarm-${alarm.id}`} className="py-3 first:pt-1">
-                <a
-                  href={devicePath(alarm.device)}
-                  onClick={(e) => onLinkClick(e)}
-                  className="flex items-start justify-between gap-3 rounded-ctl px-1 py-0.5 transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface-2) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
-                >
-                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="truncate text-body font-title text-(--color-fg)">{alarm.name}</span>
-                    <span className="truncate text-caption text-(--color-muted)">
-                      {kids > 0 ? `${kids} perangkat terdampak, ` : ''}{fmtAgoAt(alarm.opened, alarmsAt)}
-                    </span>
-                  </span>
-                  <StatusBadge status="down" label="Alarm" compact />
-                </a>
-              </li>
+      {!c ? (
+        <div role="status" aria-label="Memuat status jaringan" className="flex flex-col gap-4">
+          <Skeleton className="h-7 w-56" />
+          <Skeleton className="h-14 w-full" />
+          <Skeleton className="h-40 w-full" />
+          <span className="sr-only">Memuat status jaringan…</span>
+        </div>
+      ) : (
+        <>
+          <p aria-live="polite" className={cx('text-title font-title tabular-nums', c.down > 0 ? 'text-(--color-error)' : 'text-(--color-fg)')}>{sentence}</p>
+          <dl className="grid grid-cols-3 gap-3">
+            {stats.map((s) => (
+              <div key={s.label} className="flex min-w-0 flex-col gap-0.5">
+                <dt className="text-caption text-(--color-muted)">{s.label}</dt>
+                <dd className="truncate text-value font-figure tabular-nums text-(--color-fg)">{s.value}</dd>
+              </div>
             ))}
-            {sortedAnomalies.slice(0, Math.max(2, 6 - Math.min(4, openAlarms.length))).map((a) => {
-              const tone: Tone = a.severity === 'critical' ? 'error' : 'warning'
-              return (
-                <li key={`anom-${a.id}`} className="py-3 first:pt-1">
-                  <a
-                    href={devicePath(a.device)}
-                    onClick={(e) => onLinkClick(e)}
-                    className="flex items-start justify-between gap-3 rounded-ctl px-1 py-0.5 transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface-2) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
-                  >
-                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span className="truncate text-body text-(--color-fg)">{a.title}</span>
-                      <span className="truncate text-caption text-(--color-muted)">{a.deviceName}, {fmtAgoAt(a.t, now)}</span>
-                    </span>
-                    <span className="flex shrink-0 flex-col items-end gap-0.5">
-                      <span className={cx('text-body font-title tabular-nums', TONE_TEXT[tone])}>{num(a.score, 2)}</span>
-                      <span className="text-micro text-(--color-muted)">{a.severity === 'critical' ? 'Kritis' : 'Peringatan'}</span>
-                    </span>
-                  </a>
-                </li>
-              )
-            })}
-          </ul>
-        )}
-      </TabPanel>
-
-      <TabPanel id="gedung" value={tab} idPrefix="overview-triage" className="flex flex-1 flex-col">
-        {!counts ? (
-          <div role="status" aria-label="Memuat status gedung" className="flex flex-col gap-2 py-2">
-            {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-9 w-full" />)}
-            <span className="sr-only">Memuat status gedung…</span>
+          </dl>
+          <div className="flex flex-col gap-2 border-t border-(--color-border) pt-4">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-body font-title text-(--color-fg)">Perlu perhatian</h3>
+              {attention.length > 0 && <Badge tone={attention[0].level === 'down' ? 'error' : 'warning'} size="sm">{attention.length}</Badge>}
+            </div>
+            {!attention.length ? (
+              <EmptyState compact title="Tidak ada yang perlu perhatian" description="Tidak ada perangkat mati, beranomali AI, atau berlatensi di atas target." />
+            ) : (
+              <>
+                <ol className="flex flex-col divide-y divide-(--color-border)">
+                  {shown.map((a) => (
+                    <li key={a.id} className="flex items-center justify-between gap-3 py-2 first:pt-0">
+                      <span className="flex min-w-0 flex-1 flex-col gap-1">
+                        <span className="truncate text-body font-title text-(--color-fg)">{a.name}</span>
+                        <span className="flex min-w-0 items-center gap-2 text-caption text-(--color-muted)">
+                          <StatusBadge status={LEVEL_BADGE[a.level].status} label={LEVEL_BADGE[a.level].label} compact />
+                          <span className="truncate">{a.building}{a.level === 'down' ? '' : `, ${a.detail}`}</span>
+                        </span>
+                      </span>
+                      <a href={a.href} onClick={(e) => onLinkClick(e)} aria-label={`${a.action}: ${a.name}`} className={cx(buttonCls({ variant: 'secondary', size: 'sm' }), 'max-sm:min-h-11')}>
+                        {a.action}
+                      </a>
+                    </li>
+                  ))}
+                </ol>
+                {attention.length > shown.length && (
+                  <p className="text-caption text-(--color-muted)">+{attention.length - shown.length} lainnya di <a href="/perangkat" onClick={(e) => onLinkClick(e)} className="text-(--color-accent) hover:underline">Perangkat</a></p>
+                )}
+              </>
+            )}
           </div>
-        ) : !buildings.length ? (
-          <EmptyState compact title="Belum ada gedung" description="Tambahkan gedung di editor peta Digital Twin." />
-        ) : (
-          <ul className="flex flex-col divide-y divide-(--color-border)">
-            {buildings.map((x) => (
-              <li key={x.id} className="flex items-center justify-between gap-3 py-3 first:pt-1">
-                <a
-                  href={`/perangkat?gedung=${encodeURIComponent(x.id)}`}
-                  onClick={(e) => onLinkClick(e)}
-                  className="min-w-0 flex-1 truncate text-body text-(--color-fg) hover:text-(--color-accent) hover:underline focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
-                >
-                  {x.name}
-                </a>
-                <span className="shrink-0 text-caption tabular-nums text-(--color-muted)">
-                  {!x.c.total ? 'kosong' : x.c.monitored ? `${x.c.up}/${x.c.monitored}` : 'tanpa data'}
-                </span>
-                <StatusBadge status={HEALTH_TONE[x.health]} compact />
-              </li>
-            ))}
-          </ul>
-        )}
-      </TabPanel>
-
-      <TabPanel id="kejadian" value={tab} idPrefix="overview-triage" className="flex flex-1 flex-col">
-        {!events ? (
-          <div role="status" aria-label="Memuat kejadian terbaru" className="flex flex-col gap-3 py-2">
-            {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-11 w-full" />)}
-            <span className="sr-only">Memuat kejadian terbaru…</span>
-          </div>
-        ) : !events.length ? (
-          <EmptyState compact title="Belum ada kejadian" description="Perubahan status terbaru akan muncul di sini." />
-        ) : (
-          <ol className="flex flex-col gap-3 py-1">
-            {events.slice(0, 7).map((e) => (
-              <li key={e.id} className="flex items-start gap-3">
-                <time dateTime={new Date(e.t).toISOString()} className="w-10 shrink-0 pt-0.5 text-caption tabular-nums text-(--color-muted)">
-                  {clock(e.t)}
-                </time>
-                <span className="pt-2"><Dot tone={EV_TONE[e.tone]} /></span>
-                <span className="flex min-w-0 flex-col">
-                  {e.device ? (
-                    <a href={devicePath(e.device)} onClick={(x) => onLinkClick(x)} className="text-body text-(--color-fg) hover:underline">
-                      {e.title}
-                    </a>
-                  ) : (
-                    <span className="text-body text-(--color-fg)">{e.title}</span>
-                  )}
-                  <span className="text-caption text-(--color-muted)">{e.detail}</span>
-                </span>
-              </li>
-            ))}
-          </ol>
-        )}
-      </TabPanel>
+        </>
+      )}
     </Card>
   )
 }
@@ -728,233 +429,13 @@ function InfraPressureCard({ className }: { className?: string }) {
   )
 }
 
-interface AttentionRow {
-  id: string
-  name: string
-  ip: string
-  type: string
-  location: string
-  st: St
-  statusTone: DeviceStatusTone
-  latencyMs: number | null | undefined
-  score: number | null
-  reason: string
-}
-
-function AttentionDevices({ className }: { className?: string }) {
-  const data = useDataStore((s) => s.data)
-  const live = useLiveDevices()
-  const metrics = useMetrics((s) => s.devices)
-  const maint = useAlarms((s) => s.maint)
-
-  const where = useMemo(() => {
-    const m = new Map<string, string>()
-    for (const b of data?.buildings ?? []) for (const f of b.floors) m.set(`${b.id}:${f.level}`, `${b.name.trim()} ${f.name.trim()}`)
-    return m
-  }, [data])
-
-  const { rows, totalDevices, monitoredDevices } = useMemo(() => {
-    if (!data) return { rows: [] as AttentionRow[], totalDevices: 0, monitoredDevices: 0 }
-    const byId = new Map((metrics ?? []).map((m) => [m.id, m]))
-    const maintSet = new Set(maint)
-    const devs = data.devices.features.map((f) => f.properties)
-    const c = countStatus(devs, live)
-    const list: AttentionRow[] = []
-
-    for (const p of devs) {
-      const st = effStatus(p, live)
-      const m = byId.get(p.id)
-      const u = portUsage(p, data.links)
-      const inMaint = maintSet.has(p.id)
-      const score = m?.score ?? null
-      const highScore = score !== null && score >= 0.8
-      const isProblem = st === 'down' || highScore || u.over
-
-      if (!isProblem) continue
-
-      const statusTone: DeviceStatusTone = inMaint
-        ? 'maintenance'
-        : st === 'down'
-          ? 'down'
-          : 'warning'
-
-      const reasons: string[] = []
-      if (st === 'down') reasons.push('Tidak merespons ping')
-      if (highScore) reasons.push(`Anomali AI ${num(score, 2)}`)
-      if (u.over) reasons.push(`Port ${u.used}/${u.total}`)
-
-      list.push({
-        id: p.id,
-        name: p.name,
-        ip: p.ip,
-        type: p.type,
-        location: where.get(`${p.building}:${p.level}`) ?? '-',
-        st,
-        statusTone,
-        latencyMs: st === 'down' ? null : (m?.latencyMs ?? undefined),
-        score,
-        reason: reasons.join(', '),
-      })
-    }
-
-    list.sort((a, b) => {
-      const aDown = a.st === 'down' ? 0 : 1
-      const bDown = b.st === 'down' ? 0 : 1
-      if (aDown !== bDown) return aDown - bDown
-      const aScore = a.score ?? -1
-      const bScore = b.score ?? -1
-      if (aScore !== bScore) return bScore - aScore
-      return a.name.localeCompare(b.name)
-    })
-
-    return { rows: list, totalDevices: c.total, monitoredDevices: c.monitored }
-  }, [data, live, metrics, maint, where])
-
-  const shown = rows.slice(0, 8)
-  const columns: DataColumn<AttentionRow>[] = [
-    {
-      key: 'name',
-      header: 'Hostname',
-      cell: (d) => (
-        <span className="flex min-w-0 items-center gap-2">
-          <DeviceIcon type={d.type} />
-          <a
-            href={devicePath(d.id)}
-            onClick={(e) => onLinkClick(e)}
-            className="truncate font-title text-(--color-fg) hover:text-(--color-accent) hover:underline focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
-          >
-            {d.name}
-          </a>
-        </span>
-      ),
-    },
-    { key: 'location', header: 'Lokasi', muted: true, cell: (d) => d.location },
-    { key: 'ip', header: 'IP', mono: true, muted: true, cell: (d) => d.ip || 'tanpa IP' },
-    { key: 'status', header: 'Status', cell: (d) => <StatusBadge status={d.statusTone} compact /> },
-    { key: 'reason', header: 'Indikasi', muted: true, cell: (d) => d.reason },
-    {
-      key: 'latency',
-      header: 'Latensi',
-      numeric: true,
-      cell: (d) => <span className={d.st === 'down' ? 'text-(--color-error)' : undefined}>{ms(d.latencyMs)}</span>,
-    },
-    {
-      key: 'action',
-      header: <span className="sr-only">Aksi</span>,
-      align: 'right',
-      cell: (d) => (
-        <a
-          href={devicePath(d.id)}
-          onClick={(e) => onLinkClick(e)}
-          className={buttonCls({ variant: 'secondary', size: 'sm' })}
-          aria-label={`Detail ${d.name}`}
-        >
-          Detail
-        </a>
-      ),
-    },
-  ]
-
-  return (
-    <Card
-      variant="plain"
-      className={className}
-      title="Perangkat bermasalah"
-      subtitle="Hanya menampilkan perangkat mati, beranomali AI, atau kelebihan port"
-      meta={
-        <div className="flex items-center gap-2">
-          {data && <span className="tabular-nums text-caption text-(--color-muted)">{rows.length} dari {totalDevices}</span>}
-          <a href="/perangkat" onClick={(e) => onLinkClick(e)} className={buttonCls({ variant: 'secondary', size: 'sm' })}>
-            Semua perangkat
-            <ChevronRight aria-hidden="true" className="size-4 shrink-0" />
-          </a>
-        </div>
-      }
-      footer={
-        rows.length > shown.length ? (
-          <>
-            <span className="tabular-nums">Menampilkan {shown.length} teratas dari {rows.length} perangkat bermasalah</span>
-            <a href="/perangkat?status=down" onClick={(e) => onLinkClick(e)} className={buttonCls({ variant: 'ghost', size: 'sm' })}>
-              Buka semua di Perangkat
-            </a>
-          </>
-        ) : undefined
-      }
-    >
-      {!data ? (
-        <TableSkeleton rows={3} cols={5} label="Memuat daftar perangkat bermasalah" />
-      ) : !rows.length ? (
-        <EmptyState
-          compact
-          title="Semua perangkat beroperasi normal"
-          description={
-            monitoredDevices > 0
-              ? `Seluruh ${monitoredDevices} perangkat terpantau merespons normal dan tidak ada anomali AI di atas ambang.`
-              : `Tercatat ${totalDevices} perangkat di peta tanpa indikasi gangguan aktif.`
-          }
-          action={
-            <a href="/perangkat" onClick={(e) => onLinkClick(e)} className={buttonCls({ variant: 'secondary', size: 'sm' })}>
-              Buka inventaris lengkap ({totalDevices})
-            </a>
-          }
-        />
-      ) : (
-        <DataTable
-          caption="Daftar perangkat bermasalah"
-          density="default"
-          minWidth="min-w-[700px]"
-          columns={columns}
-          rows={shown}
-          rowKey={(d) => d.id}
-          mobileCard={(d) => (
-            <div className="flex flex-col gap-2">
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-2">
-                  <DeviceIcon type={d.type} />
-                  <a
-                    href={devicePath(d.id)}
-                    onClick={(e) => onLinkClick(e)}
-                    className="truncate text-body font-title text-(--color-fg) hover:underline"
-                  >
-                    {d.name}
-                  </a>
-                </div>
-                <StatusBadge status={d.statusTone} compact />
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 text-caption text-(--color-muted)">
-                <span className="truncate">{d.location}</span>
-                <span className="font-mono">{d.ip || 'tanpa IP'}</span>
-              </div>
-              <div className="flex items-center justify-between gap-2 border-t border-(--color-border) pt-2">
-                <span className="min-w-0 truncate text-caption text-(--color-fg)">{d.reason}</span>
-                <a
-                  href={devicePath(d.id)}
-                  onClick={(e) => onLinkClick(e)}
-                  className={buttonCls({ variant: 'secondary', size: 'sm' })}
-                  aria-label={`Detail ${d.name}`}
-                >
-                  Detail
-                </a>
-              </div>
-            </div>
-          )}
-        />
-      )}
-    </Card>
-  )
-}
-
 export default function Overview() {
   const err = useMetrics((s) => s.error)
   const has = useMetrics((s) => !!s.summary)
   const dataErr = useDataStore((s) => s.error)
 
   const exportLink = (
-    <a
-      href="/laporan#ekspor"
-      onClick={(e) => onLinkClick(e)}
-      className={buttonCls({ variant: 'primary', size: 'md' })}
-    >
+    <a href="/laporan#ekspor" onClick={(e) => onLinkClick(e)} className={buttonCls({ variant: 'primary', size: 'md' })}>
       <Download aria-hidden="true" className="size-4 shrink-0" />
       Ekspor laporan
     </a>
@@ -1006,20 +487,18 @@ export default function Overview() {
           />
         )}
 
-        <TelemetryRibbon />
-        <IncidentBanner />
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
+          {/* Panel lebih dulu di DOM: di bawah 1024px ia di atas peta, urutan baca = urutan visual. Dari lg ia pindah ke kolom kanan. */}
+          <AttentionPanel className="lg:col-start-2 lg:row-start-1" />
+          {/* Tanpa enter: MapPanel memuat viewTransitionName netmap-map; animasi masuk akan menyembunyikan target morf peta. */}
+          <Suspense fallback={<MapPanelFallback className="lg:col-start-1 lg:row-start-1" />}>
+            <MapPanel className="lg:col-start-1 lg:row-start-1" />
+          </Suspense>
+        </div>
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-          {/* Tanpa enter: MapPanel memuat viewTransitionName netmap-map; animasi masuk akan menyembunyikan target morf peta. */}
-          <Suspense fallback={<MapPanelFallback className="lg:col-span-8" />}>
-            <MapPanel className="lg:col-span-8" />
-          </Suspense>
-          <TriagePanel className={cx(enterCls, '[--i:5] lg:col-span-4')} />
-
           <ThroughputCard className={cx(enterCls, '[--i:6] lg:col-span-7')} />
           <InfraPressureCard className={cx(enterCls, '[--i:7] lg:col-span-5')} />
-
-          <AttentionDevices className={cx(enterCls, '[--i:8] lg:col-span-12')} />
         </div>
       </div>
     </Shell>
