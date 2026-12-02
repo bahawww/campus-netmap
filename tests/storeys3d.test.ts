@@ -1,0 +1,28 @@
+import { describe, expect, it } from 'vitest'
+import { SLAB_H, WALL_GAP, buildStoreys3d, wallQuad } from '../src/components/storeys3d'
+import { Z_EXAG, setFloorHeights } from '../src/links'
+import type { Building, Rooms } from '../src/types'
+
+const outline = [[110.4, -7.05], [110.4004, -7.05], [110.4004, -7.0504], [110.4, -7.0504]]
+const b = { id: 'A', outline, floors: [{ level: 0, height: 4 }, { level: 1, height: 4 }] } as unknown as Building
+const room = { type: 'Feature', properties: { id: 'r', building: 'A', level: 1, kind: 'room' }, geometry: { type: 'Polygon', coordinates: [[[110.4001, -7.0501], [110.4002, -7.0501], [110.4002, -7.0502], [110.4001, -7.0502], [110.4001, -7.0501]]] } }
+const rooms = { type: 'FeatureCollection', features: [room] } as unknown as Rooms
+
+describe('storeys 3D', () => {
+  it('pelat tipis per lantai + dinding dengan celah ke lantai di atasnya', () => {
+    setFloorHeights([b])
+    const f = buildStoreys3d([b], rooms)
+    const slabs = f.filter((x) => x.properties.kind === 'slab')
+    expect(slabs.map((s) => [s.properties.level, s.properties.base, s.properties.top])).toEqual([[0, 0, SLAB_H], [1, 4 * Z_EXAG, 4 * Z_EXAG + SLAB_H]])
+    const walls1 = f.filter((x) => x.properties.kind === 'wall' && x.properties.level === 1)
+    expect(walls1).toHaveLength(4 + 4) // 4 dinding luar + 4 dinding ruangan
+    const top = walls1[0].properties.top
+    expect(top).toBeCloseTo(8 * Z_EXAG - WALL_GAP, 5) // alas lantai 1 + tinggi lantai 1, dikurangi celah
+    expect(top).toBeLessThan(slabs[1].properties.base + 4 * Z_EXAG)
+  })
+  it('ruangan hanya digambar di lantainya sendiri; segmen terlalu pendek dibuang', () => {
+    setFloorHeights([b])
+    expect(buildStoreys3d([b], rooms).filter((x) => x.properties.level === 0 && x.properties.kind === 'wall')).toHaveLength(4)
+    expect(wallQuad([0, 0], [0, 0], 0.2)).toBeNull()
+  })
+})

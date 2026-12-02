@@ -2,7 +2,7 @@ import { MercatorCoordinate, type CustomLayerInterface, type Map as MaplibreMap 
 import * as THREE from 'three'
 import { unit } from '../format'
 import { linkPath, type Pt } from '../geo'
-import { elevation, linkMeta, linkScope } from '../links'
+import { elevation3d, linkMeta, linkScope } from '../links'
 import { effStatus, type LiveState } from '../live'
 import type { MapPalette } from '../mapPalette'
 import type { DeviceProps, Devices, Link } from '../types'
@@ -40,8 +40,8 @@ type Dev = { geometry: { coordinates: number[] }; properties: Pick<DeviceProps, 
 export function cablePath3d(l: Pick<Link, 'via' | 'route'>, a: Dev, b: Dev): Pt3[] | null {
   if (a.properties.level < 0 || b.properties.level < 0) return null
   const path = linkPath(l, a.geometry.coordinates as Pt, b.geometry.coordinates as Pt)
-  const za = elevation(a.properties.building, a.properties.level) + CABLE_CEIL_Z
-  const zb = elevation(b.properties.building, b.properties.level) + CABLE_CEIL_Z
+  const za = elevation3d(a.properties.building, a.properties.level) + CABLE_CEIL_Z
+  const zb = elevation3d(b.properties.building, b.properties.level) + CABLE_CEIL_Z
   const scope = linkScope(a, b)
   if (scope === 'floor') return path.map(([x, y]): Pt3 => [x, y, za])
   if (scope === 'backbone') {
