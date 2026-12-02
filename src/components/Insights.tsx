@@ -7,6 +7,7 @@ import { SOURCE_NAME, effStatus, fmtAgo, history, useLive, useLiveFull, type Hou
 import { linkMeta } from '../links'
 import { exportLabels, exportPdf, exportXlsx } from '../report'
 import { useMapStore } from '../store'
+import { usePinUi } from '../pins'
 import { check, chip, chk, cx, hint, label, range, select as selectCls, sub } from '../ui'
 import { Badge } from './ui/Badge'
 import { Button } from './ui/Button'
@@ -18,6 +19,7 @@ import { onLinkClick } from '../router'
 import { MAP } from '../mapPalette'
 import { useTheme } from '../theme'
 import { pct, unit } from '../format'
+import { TelemetryControls } from './TelemetryControls'
 
 const secHead = 'mb-2 flex items-center justify-between gap-2 text-micro font-title text-(--color-muted)'
 
@@ -255,6 +257,8 @@ export function ToolsTab({ data }: { data: Data }) {
   const showLinks = useMapStore((s) => s.showLinks)
   const showLabels = useMapStore((s) => s.showLabels)
   const toggleView = useMapStore((s) => s.toggleView)
+  const showPins = usePinUi((s) => s.showPins)
+  const toggleShowPins = usePinUi((s) => s.toggleShowPins)
   const showCoverage = useMapStore((s) => s.showCoverage)
   const wallDb = useMapStore((s) => s.wallDb)
   const setCoverage = useMapStore((s) => s.setCoverage)
@@ -296,8 +300,10 @@ export function ToolsTab({ data }: { data: Data }) {
             <div className="flex flex-wrap gap-1.5">
               <label className={chip}><input type="checkbox" className={cx(check, 'size-3.5')} checked={showLinks} onChange={() => toggleView('showLinks')} /> Kabel</label>
               <label className={chip}><input type="checkbox" className={cx(check, 'size-3.5')} checked={showLabels} onChange={() => toggleView('showLabels')} /> Label</label>
+              <label className={chip}><input type="checkbox" className={cx(check, 'size-3.5')} checked={showPins} onChange={toggleShowPins} /> Pin isu</label>
               <label className={chip}><input type="checkbox" className={cx(check, 'size-3.5')} checked={showCoverage} onChange={(e) => setCoverage(e.target.checked)} /> Coverage WiFi</label>
             </div>
+            <TelemetryControls className="mt-2.5" />
             {showCoverage && (
               <div className="mt-2.5 rounded-ctl bg-(--color-surface) p-2.5">
                 <label className={cx(label, 'mt-0')}>
@@ -307,7 +313,16 @@ export function ToolsTab({ data }: { data: Data }) {
                 {!building ? (
                   <p className={cx(hint, 'my-1.5')}>Pilih gedung dulu.</p>
                 ) : cov ? (
-                  <p className={cx(hint, 'my-1.5 tabular-nums')}>{cov.apCount} AP di lantai ini · area tanpa sinyal layak (&lt; −75 dBm): <strong className="font-title text-(--color-fg)">{pct(cov.deadPct, 0)}</strong></p>
+                  <>
+                    <p className={cx(hint, 'my-1.5 tabular-nums')}>{cov.apCount} AP di lantai ini · area tanpa sinyal layak (&lt; −75 dBm): <strong className="font-title text-(--color-fg)">{pct(cov.deadPct, 0)}</strong></p>
+                    {(cov.secondaryPct !== undefined || (cov.cciPct !== undefined && cov.cciPct > 0)) && (
+                      <p className={cx(hint, 'my-1 tabular-nums')}>
+                        {cov.secondaryPct !== undefined && <>Sinyal sekunder (≥ −75 dBm): <strong className="font-title text-(--color-fg)">{pct(cov.secondaryPct, 0)}</strong></>}
+                        {cov.secondaryPct !== undefined && cov.cciPct !== undefined && cov.cciPct > 0 && ' · '}
+                        {cov.cciPct !== undefined && cov.cciPct > 0 && <>Interferensi kanal sama (CCI): <strong className="font-title text-(--color-warn)">{pct(cov.cciPct, 0)}</strong></>}
+                      </p>
+                    )}
+                  </>
                 ) : (
                   <p className={cx(hint, 'my-1.5')}>Tidak ada AP di lantai ini.</p>
                 )}
@@ -354,7 +369,7 @@ export function ToolsTab({ data }: { data: Data }) {
             {`Label QR ${buildingId ? 'gedung ini' : 'semua'}`}
           </Button>
         </div>
-        <p className={hint}>PDF: denah per lantai + tabel perangkat dan kabel. Excel: sheet Perangkat dan Kabel.</p>
+        <p className={hint}>PDF: denah per lantai + tabel perangkat, kabel &amp; BOM. Excel: sheet Perangkat, Kabel &amp; BOM Kabel.</p>
       </section>
     </div>
   )

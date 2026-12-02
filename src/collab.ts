@@ -15,6 +15,8 @@ export const maps = {
   devices: ydoc.getMap<unknown>('devices'),
   links: ydoc.getMap<unknown>('links'),
   doors: ydoc.getMap<unknown>('doors'),
+  pins: ydoc.getMap<unknown>('pins'),
+  views: ydoc.getMap<unknown>('views'),
 }
 
 // Log perubahan (siapa mengubah apa, kapan): Y.Array bersama, tidak ikut undo

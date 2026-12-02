@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronUp, Merge, X } from '../../icons'
 import PlanPanel from '../PlanPanel'
 import { FLOOR_H } from '../../links'
+import { DEFAULT_SLAB_DB } from '../../rf'
 import { check, chk, cx, h2, hint, input, list as listCls, row, select as selectCls, tools } from '../../ui'
 import { Button, IconButton } from '../ui/Button'
 import { NumField } from '../inspectors'
@@ -145,6 +146,8 @@ export default function StructureTab({ ctx }: { ctx: EditorCtx }) {
         return <>
           <NumField label={`Tinggi ${act?.name ?? 'lantai'} (m)`} value={act?.height ?? FLOOR_H} digits={2} step="0.1" min="2" onCommit={(v) => { if (v >= 2 && v <= 20) updateFloor(building.id, level, { height: v === FLOOR_H ? undefined : v }) }} />
           <p className={cx(hint, 'mt-1')}>Jarak lantai ke lantai. Dipakai untuk panjang kabel antar lantai dan jumlah anak tangga.</p>
+          <NumField label={`Redaman pelat ${act?.name ?? 'lantai'} (dB)`} value={act?.slabDb ?? DEFAULT_SLAB_DB} digits={0} step="1" min="0" max="40" onCommit={(v) => { if (v >= 0 && v <= 40) updateFloor(building.id, level, { slabDb: v === DEFAULT_SLAB_DB ? undefined : Math.round(v * 10) / 10 }) }} />
+          <p className={cx(hint, 'mt-1')}>Redaman sinyal WiFi antar lantai melalui pelat beton (0–40 dB, bawaan 14 dB).</p>
           <FloorShape ctx={ctx} />
           <form
             className={cx(row, 'mt-4 flex-wrap')}

@@ -6,7 +6,7 @@ import { checkEntity } from '../server/validate'
 
 // Data peta nyata (public/data) harus lolos validator server; kalau tidak, edit sah akan ditolak.
 const j = (f: string) => JSON.parse(readFileSync(`public/data/${f}`, 'utf8'))
-const data = { buildings: j('building.json'), rooms: j('rooms.geojson').features, devices: j('devices.geojson').features, links: j('links.json'), doors: j('doors.geojson').features }
+const data = { buildings: j('building.json'), rooms: j('rooms.geojson').features, devices: j('devices.geojson').features, links: j('links.json'), doors: j('doors.geojson').features, pins: [] as unknown[], views: [] as unknown[] }
 
 describe('validator server', () => {
   const doc = new Y.Doc()
@@ -243,5 +243,90 @@ describe('validator: level lantai', () => {
     const at = (level: number, name = d.properties.name) => ({ ...d, properties: { ...d.properties, level, name } })
     expect(checkEntity(doc as never, 'devices', d.properties.id, at(99, 'baru'), at(99))).toBeNull()
     expect(checkEntity(doc as never, 'devices', d.properties.id, at(99), at(d.properties.level))).toMatch(/lantai tidak ada/)
+  })
+})
+
+describe('validator: field PoE (attachValidator)', async () => {
+  const { attachValidator, makeWhoOf } = await import('../server/validate')
+  const doc = new Y.Doc()
+  for (const k of KINDS) for (const v of data[k]) doc.getMap(k).set(idOf(k, v), v)
+  const conn = {}
+  delete (globalThis as { netmapValidator?: boolean }).netmapValidator
+  attachValidator(doc as never, makeWhoOf(new WeakMap([[conn, { name: 'Ed', role: 'editor' }]])), () => undefined)
+  const devs = doc.getMap<{ properties: Record<string, unknown> }>('devices')
+  const id = data.devices[0].properties.id
+  const tick = () => new Promise((r) => setTimeout(r, 0))
+  const setPoe = (patch: Record<string, unknown>) =>
+    doc.transact(() => devs.set(id, { ...devs.get(id)!, properties: { ...devs.get(id)!.properties, ...patch } }), conn)
+
+  it('tulisan editor dengan poeBudgetW (0..2000) dan poeDrawW (0..100) bertahan', async () => {
+    setPoe({ poeBudgetW: 370, poeDrawW: 15 })
+    await tick()
+    expect(devs.get(id)!.properties.poeBudgetW).toBe(370)
+    expect(devs.get(id)!.properties.poeDrawW).toBe(15)
+
+    setPoe({ poeBudgetW: 2000, poeDrawW: 100 })
+    await tick()
+    expect(devs.get(id)!.properties.poeBudgetW).toBe(2000)
+    expect(devs.get(id)!.properties.poeDrawW).toBe(100)
+
+    setPoe({ poeBudgetW: 0, poeDrawW: 0 })
+    await tick()
+    expect(devs.get(id)!.properties.poeBudgetW).toBe(0)
+    expect(devs.get(id)!.properties.poeDrawW).toBe(0)
+  })
+
+  it('tulisan editor dengan poeBudgetW / poeDrawW di luar batas ditolak (dikembalikan)', async () => {
+    for (const bad of [{ poeBudgetW: -1 }, { poeBudgetW: 2001 }, { poeBudgetW: '370' }, { poeDrawW: -0.1 }, { poeDrawW: 100.1 }, { poeDrawW: '15' }]) {
+      setPoe(bad)
+      await tick()
+      expect(devs.get(id)!.properties.poeBudgetW).toBe(0)
+      expect(devs.get(id)!.properties.poeDrawW).toBe(0)
+    }
+  })
+})
+
+describe('validator: field RF baru (attachValidator)', async () => {
+  const { attachValidator, makeWhoOf } = await import('../server/validate')
+  const doc = new Y.Doc()
+  for (const k of KINDS) for (const v of data[k]) doc.getMap(k).set(idOf(k, v), v)
+  const conn = {}
+  delete (globalThis as { netmapValidator?: boolean }).netmapValidator
+  attachValidator(doc as never, makeWhoOf(new WeakMap([[conn, { name: 'Ed', role: 'editor' }]])), () => undefined)
+  const tick = () => new Promise((r) => setTimeout(r, 0))
+
+  it('band, channel, wallMat, slabDb sah dari editor bertahan; di luar batas ditolak', async () => {
+    const devs = doc.getMap<{ properties: Record<string, unknown> }>('devices')
+    const rooms = doc.getMap<{ properties: Record<string, unknown> }>('rooms')
+    const blds = doc.getMap<{ floors: Record<string, unknown>[] }>('buildings')
+    const did = data.devices[0].properties.id as string
+    const rid = data.rooms[0].properties.id as string
+    const bid = data.buildings[0].id as string
+
+    // Edit sah: band='5', channel=36, wallMat='concrete', slabDb=18
+    doc.transact(() => {
+      devs.set(did, { ...devs.get(did)!, properties: { ...devs.get(did)!.properties, band: '5', channel: 36 } })
+      rooms.set(rid, { ...rooms.get(rid)!, properties: { ...rooms.get(rid)!.properties, wallMat: 'concrete' } })
+      const b = blds.get(bid)!
+      blds.set(bid, { ...b, floors: [{ ...b.floors[0], slabDb: 18 }, ...b.floors.slice(1)] })
+    }, conn)
+    await tick()
+    expect(devs.get(did)!.properties.band).toBe('5')
+    expect(devs.get(did)!.properties.channel).toBe(36)
+    expect(rooms.get(rid)!.properties.wallMat).toBe('concrete')
+    expect(blds.get(bid)!.floors[0].slabDb).toBe(18)
+
+    // Edit di luar batas: ditolak & dikembalikan
+    doc.transact(() => {
+      devs.set(did, { ...devs.get(did)!, properties: { ...devs.get(did)!.properties, band: '99', channel: 999 } })
+      rooms.set(rid, { ...rooms.get(rid)!, properties: { ...rooms.get(rid)!.properties, wallMat: 'kardus' } })
+      const b = blds.get(bid)!
+      blds.set(bid, { ...b, floors: [{ ...b.floors[0], slabDb: 99 }, ...b.floors.slice(1)] })
+    }, conn)
+    await tick()
+    expect(devs.get(did)!.properties.band).toBe('5')
+    expect(devs.get(did)!.properties.channel).toBe(36)
+    expect(rooms.get(rid)!.properties.wallMat).toBe('concrete')
+    expect(blds.get(bid)!.floors[0].slabDb).toBe(18)
   })
 })

@@ -1,0 +1,40 @@
+// @vitest-environment happy-dom
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+vi.stubGlobal('location', Object.assign(window.location, { protocol: 'http:', host: '127.0.0.1:1' }))
+const { useDataStore } = await import('../src/dataStore')
+const { DeviceInspector } = await import('../src/components/inspectors')
+
+afterEach(cleanup)
+
+describe('UI RF di inspektur perangkat', () => {
+  it('DeviceInspector untuk AP menampilkan pilihan pita frekuensi & kanal dan memanggil updateDevice', () => {
+    const dev = {
+      type: 'Feature' as const,
+      geometry: { type: 'Point' as const, coordinates: [110.43, -7.05] },
+      properties: { id: 'ap-test', building: 'b1', level: 0, type: 'ap' as const, name: 'AP-1', ip: '10.0.1.10', status: 'up' as const, room: 'R1' },
+    }
+    const updateSpy = vi.fn()
+    useDataStore.setState({
+      data: {
+        buildings: [{ id: 'b1', name: 'B1', center: [110.43, -7.05], zoom: 19, outline: [[110.429, -7.051], [110.431, -7.051], [110.431, -7.049], [110.429, -7.049]], floors: [{ level: 0, name: 'L1' }] }],
+        rooms: { type: 'FeatureCollection', features: [] },
+        devices: { type: 'FeatureCollection', features: [dev] },
+        links: [],
+        doors: { type: 'FeatureCollection', features: [] },
+      },
+      updateDevice: updateSpy,
+    })
+
+    render(<DeviceInspector dev={dev} />)
+    const bandSelect = screen.getByLabelText('Pita frekuensi') as HTMLSelectElement
+    const chanInput = screen.getByLabelText('Kanal') as HTMLInputElement
+
+    fireEvent.change(bandSelect, { target: { value: '5' } })
+    fireEvent.change(chanInput, { target: { value: '36' } })
+
+    expect(updateSpy).toHaveBeenCalledWith('ap-test', { band: '5' })
+    expect(updateSpy).toHaveBeenCalledWith('ap-test', { channel: 36 })
+  })
+})

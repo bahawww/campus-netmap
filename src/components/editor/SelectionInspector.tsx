@@ -1,6 +1,7 @@
 import { useDataStore } from '../../dataStore'
 import { type Arrange } from '../../editorStore'
-import { type DeviceType } from '../../types'
+import { type DeviceType, type WallMaterial } from '../../types'
+import { WALL_MAT_LABEL } from '../../rf'
 import { SHAPES, shapeOf, stairInfo, stairSpec } from '../../stairs'
 import { insideNear, pointInRing, resizeToM, translate, type Pt } from '../../geo'
 import { check, chk, cx, err, grid2, h2, h3, hint, input, label as labelCls, row, select as selectCls, summary, tools } from '../../ui'
@@ -28,6 +29,7 @@ import {
   type Icon,
 } from '../../icons'
 import { DeviceInspector, DoorInspector, LinkInspector, NumField } from '../inspectors'
+import { RoomRackSection } from '../RackSection'
 import { AutoNumber } from './AutoNumber'
 import { type EditorCtx } from './ctx'
 import { RotateFlip, ColorPick } from './shared'
@@ -262,7 +264,14 @@ export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
               <label className={labelCls}>Kapasitas (orang) <input className={input} type="number" min="0" value={rp.capacity ?? ''} onChange={(e) => updateRoom(rp.id, { capacity: e.target.value === '' ? undefined : Number(e.target.value) })} /></label>
             </div>
             <label className={labelCls}>Fungsi <input className={input} list="room-uses" value={rp.use ?? ''} placeholder="pilih atau ketik" onChange={(e) => updateRoom(rp.id, { use: e.target.value || undefined })} /></label>
+            <label className={labelCls}>Material tembok
+              <select className={selectCls} value={rp.wallMat ?? ''} onChange={(e) => updateRoom(rp.id, { wallMat: (e.target.value || undefined) as WallMaterial | undefined })}>
+                <option value="">Bawaan (5 dB)</option>
+                {(Object.keys(WALL_MAT_LABEL) as WallMaterial[]).map((k) => <option key={k} value={k}>{WALL_MAT_LABEL[k]}</option>)}
+              </select>
+            </label>
             <datalist id="room-uses">{['Kelas', 'Laboratorium', 'Kantor', 'Ruang dosen', 'Ruang server', 'Ruang rapat', 'Aula', 'Perpustakaan', 'Gudang', 'Toilet', 'Mushola', 'Kantin'].map((u) => <option key={u} value={u} />)}</datalist>
+            <RoomRackSection room={rp} pts={pts} data={data} onSelectDevice={(d) => ed.select([d.id])} />
           </>}
           <h3 className={h3}>Ukuran</h3>
           <div className={grid2}>
