@@ -385,6 +385,13 @@ export default function MapView({
     prevSelId.current = selectedId
     if (show3d) twin.setTraceSel(!editing && selectedId ? { kind: 'dev', id: selectedId } : null)
   }, [show3d, editing, selectedId]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Alat ruler editor di 3D = penggaris twin; ganti alat atau keluar edit mematikannya. Tidak dibaca rulerActive di deps agar tombol "Ukur 3D" tetap bisa dimatikan
+  useEffect(() => {
+    if (!show3d) return
+    const want = editing && tool === 'ruler'
+    if (want && !twin.rulerActive) twin.toggleRuler()
+    else if (!want && twin.rulerActive) twin.clearRuler()
+  }, [show3d, editing, tool]) // eslint-disable-line react-hooks/exhaustive-deps
   const hiddenFloor = (b: string, lv: number) => show3d && !overview && b === building.id && floorTier(twin.mode, true, lv, level) === 3
   // Mode 3D: storeys3d = geometri saja (di-memo terpisah dari status/lantai aktif). Gedung terpilih (zoom ≥ LOD_ZOOM) digambar layer three.js twin3dScene;
   // gedung lain + seluruh ringkasan + gedung terpilih di zoom jauh = balok massing fill-extrusion (kind mass/cap)

@@ -62,7 +62,7 @@ describe('twin3dEdit: konversi & pemetaan klik/seret 3D', () => {
     )
   })
 
-  it('properti: canEditIn3d hanya mengizinkan select/device/link di mode ruangan', () => {
+  it('properti: canEditIn3d hanya mengizinkan select/device/link/pin/ruler di mode ruangan', () => {
     fc.assert(
       fc.property(
         fc.boolean(),
@@ -82,6 +82,15 @@ describe('twin3dEdit: konversi & pemetaan klik/seret 3D', () => {
 
   it('alat pin di mode edit ruangan tetap boleh 3D, tidak dipaksa ke 2D', () => {
     expect(canEditIn3d(true, 'pin', 'rooms', false, false)).toBe(true)
+  })
+
+  it('alat ruler di mode edit ruangan boleh 3D (penggaris twin), tidak dipaksa ke 2D', () => {
+    expect(canEditIn3d(true, 'ruler', 'rooms', false, false)).toBe(true)
+  })
+
+  it('alat poligon/gambar tetap dipaksa ke 2D di mode edit 3D', () => {
+    const poligon: Tool[] = ['rect', 'poly', 'void', 'stair', 'split', 'door', 'brect', 'bpoly']
+    for (const tool of poligon) expect(canEditIn3d(true, tool, 'rooms', false, false), tool).toBe(false)
   })
 
   it('properti: mapTwin3dClick memetakan klik pelat/perangkat/kabel secara deterministik', () => {
