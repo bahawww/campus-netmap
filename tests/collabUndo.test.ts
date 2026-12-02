@@ -3,14 +3,13 @@ import * as Y from 'yjs'
 import { KINDS, idOf } from '../server/kinds'
 import { rectRing } from '../src/geo'
 
-// Karakterisasi undo dua klien (butir A5). Klien A = ydoc aplikasi (lewat aksi useDataStore, origin LOCAL).
-// Klien B = Y.Doc kedua yang disinkronkan manual. Tes ini mencatat perilaku NYATA. Tes yang namanya memuat
-// "PERILAKU SAAT INI" mengunci hasil yang tidak diinginkan; memperbaikinya menunggu keputusan K7 (user).
+// Uji undo dua klien dan batas tumpukan undo (A5 -> perbaikan K7). Klien A = ydoc aplikasi (lewat aksi useDataStore, origin LOCAL).
+// Klien B = Y.Doc kedua yang disinkronkan manual.
 
 // collab.ts membuka WebSocket saat diimpor: arahkan ke port mati, lalu matikan provider
 vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
 const { useDataStore } = await import('../src/dataStore')
-const { maps, provider, undoManager, undo, ydoc } = await import('../src/collab')
+const { maps, provider, redo, undoManager, undo, useUndo, ydoc } = await import('../src/collab')
 
 const FROM_A = 'uji-dari-a' // origin update klien B yang diterapkan ke A; dilewati saat dikirim balik
 const FROM_B = 'uji-dari-b'
@@ -131,7 +130,7 @@ describe('undo dua klien (karakterisasi, A5)', () => {
     expect(nameOf(B, SW)).toBe('SW-1B')
   })
 
-  it('2b. PERILAKU SAAT INI: undo A menghapus perangkat X dari kedua klien, saat A menang konflik', () => {
+  it('2b. undo A tidak menghapus perangkat X dari kedua klien saat A menang konflik', () => {
     B.clientID = ydoc.clientID - 1
     connected = false
     act().moveDevices([[SW, [110.4308, -7.0492]]])
@@ -144,8 +143,12 @@ describe('undo dua klien (karakterisasi, A5)', () => {
 
     undoManager.stopCapturing()
     undo()
-    expect(hasDev(ydoc, SW)).toBe(false)
-    expect(hasDev(B, SW)).toBe(false)
+    expect(hasDev(ydoc, SW)).toBe(true)
+    expect(hasDev(B, SW)).toBe(true)
+    expect(posOf(ydoc, SW)).toEqual([110.4308, -7.0492])
+    expect(posOf(B, SW)).toEqual([110.4308, -7.0492])
+    expect(nameOf(ydoc, SW)).toBe('SW-1')
+    expect(nameOf(B, SW)).toBe('SW-1')
     expect(hasDev(ydoc, AP)).toBe(true)
   })
 
@@ -165,7 +168,7 @@ describe('undo dua klien (karakterisasi, A5)', () => {
     expect(nameOf(B, SW)).toBe('SW-B')
   })
 
-  it('3b. PERILAKU SAAT INI: undo A menghapus perangkat X dari kedua klien, saat A menang konflik bersamaan', () => {
+  it('3b. undo A tidak menghapus perangkat X dari kedua klien saat A menang konflik bersamaan', () => {
     B.clientID = ydoc.clientID - 1
     connected = false
     act().updateDevice(SW, { name: 'SW-A' })
@@ -175,8 +178,49 @@ describe('undo dua klien (karakterisasi, A5)', () => {
 
     undoManager.stopCapturing()
     undo()
-    expect(hasDev(ydoc, SW)).toBe(false)
-    expect(hasDev(B, SW)).toBe(false)
+    expect(hasDev(ydoc, SW)).toBe(true)
+    expect(hasDev(B, SW)).toBe(true)
+    expect(nameOf(ydoc, SW)).toBe('SW-A')
+    expect(nameOf(B, SW)).toBe('SW-A')
+  })
+
+  it('3c. A mengedit X dua kali saat B mengedit bersamaan (A menang): undo ke-1 mundur ke edit A1, undo ke-2 tidak menghapus X', () => {
+    B.clientID = ydoc.clientID - 1
+    connected = false
+    act().updateDevice(SW, { name: 'SW-A1' })
+    undoManager.stopCapturing()
+    act().updateDevice(SW, { name: 'SW-A2' })
+    bRename(SW, 'SW-B')
+    reconnect()
+    expect(nameOf(ydoc, SW)).toBe('SW-A2')
+
+    undoManager.stopCapturing()
+    undo()
+    expect(nameOf(ydoc, SW)).toBe('SW-A1')
+    expect(nameOf(B, SW)).toBe('SW-A1')
+
+    undo()
+    expect(hasDev(ydoc, SW)).toBe(true)
+    expect(hasDev(B, SW)).toBe(true)
+    expect(nameOf(ydoc, SW)).toBe('SW-A1')
+    expect(nameOf(B, SW)).toBe('SW-A1')
+  })
+
+  it('3d. transaksi campuran: SW berkonflik (A menang) dan AP tanpa konflik; undo A membalik AP tanpa menghapus SW', () => {
+    B.clientID = ydoc.clientID - 1
+    connected = false
+    act().updateDevice(SW, { name: 'SW-A' })
+    act().updateDevice(AP, { name: 'AP-A' })
+    bRename(SW, 'SW-B')
+    reconnect()
+    expect(undoManager.undoStack.length).toBe(1)
+
+    undoManager.stopCapturing()
+    undo()
+    expect(hasDev(ydoc, SW)).toBe(true)
+    expect(hasDev(B, SW)).toBe(true)
+    expect(nameOf(ydoc, AP)).toBe('AP-1')
+    expect(nameOf(B, AP)).toBe('AP-1')
   })
 
   // 4. Pemulihan versi lalu undo A.
@@ -229,5 +273,41 @@ describe('undo dua klien (karakterisasi, A5)', () => {
     expect(nameOf(ydoc, SW)).toBe('T1')
     undo()
     expect(nameOf(ydoc, SW)).toBe('SW-1')
+  })
+
+  // 6. Penambahan baru + undo/redo dan edit berurutan pada entitas milik B tetap bekerja (regresi invarian 14).
+  it('6. tambah perangkat baru tetap dihapus oleh undo dan kembali oleh redo; edit berurutan milik B tetap mundur', () => {
+    const added = act().addDevices('b1', 0, [{ type: 'ap', pt: [110.4312, -7.0488], name: 'AP-BARU', ip: '10.0.0.19' }])
+    const newId = added[0]
+    expect(hasDev(ydoc, newId)).toBe(true)
+    undoManager.stopCapturing()
+    undo()
+    expect(hasDev(ydoc, newId)).toBe(false)
+    expect(hasDev(B, newId)).toBe(false)
+    redo()
+    expect(hasDev(ydoc, newId)).toBe(true)
+
+    undoManager.stopCapturing()
+    B.transact(() => B.getMap('devices').set('dev-b', dev('dev-b', 'B-ASAL', 110.4311, -7.0489)), 'B')
+    act().updateDevice('dev-b', { name: 'B-OLEH-A' })
+    undoManager.stopCapturing()
+    undo()
+    expect(nameOf(ydoc, 'dev-b')).toBe('B-ASAL')
+    expect(nameOf(B, 'dev-b')).toBe('B-ASAL')
+  })
+
+  // 7. Batas tumpukan undo 200 langkah (K7).
+  it('7. tumpukan undo dibatasi 200 langkah; langkah terlama dibuang', () => {
+    for (let i = 1; i <= 205; i++) {
+      act().updateDevice(SW, { name: `S-${i}` })
+      undoManager.stopCapturing()
+    }
+    expect(undoManager.undoStack.length).toBe(200)
+    expect(useUndo.getState().canUndo).toBe(true)
+
+    for (let i = 0; i < 200; i++) undo()
+    expect(undoManager.undoStack.length).toBe(0)
+    expect(useUndo.getState().canUndo).toBe(false)
+    expect(nameOf(ydoc, SW)).toBe('S-5')
   })
 })

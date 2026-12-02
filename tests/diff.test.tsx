@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import HistoryPanel from '../src/components/HistoryPanel'
 import DiffBar from '../src/components/DiffBar'
+import { LOCAL, maps, undoManager, useMe, useUndo, ydoc } from '../src/collab'
 import { useDataStore, type Data } from '../src/dataStore'
 import { canonicalJson, diffData, snapshotToData } from '../src/diff'
 import { useDiffStore } from '../src/diffStore'
@@ -78,6 +79,9 @@ describe('diff unit & UI (HistoryPanel + DiffBar)', () => {
     cleanup()
     vi.restoreAllMocks()
     useDiffStore.getState().exit()
+    useMe.setState({ role: null })
+    undoManager.clear()
+    ydoc.transact(() => { maps.devices.delete('d-test') }, 'test-cleanup')
   })
 
   it('canonicalJson mengabaikan urutan kunci dan field undefined; snapshotToData aman terhadap field kosong', () => {
@@ -132,5 +136,60 @@ describe('diff unit & UI (HistoryPanel + DiffBar)', () => {
     expect(screen.getByText('-2 dihapus')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Keluar mode banding' }))
     expect(useDiffStore.getState().active).toBeNull()
+  })
+
+  it('HistoryPanel: pemulihan versi yang berhasil mengosongkan tumpukan undo/redo klien', async () => {
+    useMe.setState({ role: 'admin' })
+    ydoc.transact(() => { maps.devices.set('d-test', { id: 'd-test', v: 1 }) }, LOCAL)
+    undoManager.stopCapturing()
+    ydoc.transact(() => { maps.devices.set('d-test', { id: 'd-test', v: 2 }) }, LOCAL)
+    undoManager.undo()
+    expect(undoManager.undoStack.length).toBeGreaterThan(0)
+    expect(undoManager.redoStack.length).toBeGreaterThan(0)
+    expect(useUndo.getState().canUndo).toBe(true)
+    expect(useUndo.getState().canRedo).toBe(true)
+
+    vi.spyOn(api, 'versions').mockResolvedValue(VERS)
+    vi.spyOn(api, 'restore').mockResolvedValue(new Response(JSON.stringify({ ok: true }), { status: 200 }))
+
+    render(<HistoryPanel />)
+    const details = screen.getByText('Riwayat & versi').closest('details')!
+    details.open = true
+    fireEvent(details, new Event('toggle'))
+
+    const trigger = await screen.findByRole('button', { name: 'Kembalikan' })
+    fireEvent.click(trigger)
+    fireEvent.click(screen.getByRole('button', { name: 'Kembalikan' }))
+
+    await waitFor(() => {
+      expect(screen.getByText('Data dikembalikan')).toBeTruthy()
+    })
+    expect(undoManager.undoStack.length).toBe(0)
+    expect(undoManager.redoStack.length).toBe(0)
+    expect(useUndo.getState().canUndo).toBe(false)
+    expect(useUndo.getState().canRedo).toBe(false)
+  })
+
+  it('HistoryPanel: pemulihan versi yang gagal tidak mengosongkan tumpukan undo klien', async () => {
+    useMe.setState({ role: 'admin' })
+    ydoc.transact(() => { maps.devices.set('d-test', { id: 'd-test', v: 1 }) }, LOCAL)
+    expect(undoManager.undoStack.length).toBe(1)
+
+    vi.spyOn(api, 'versions').mockResolvedValue(VERS)
+    vi.spyOn(api, 'restore').mockResolvedValue(new Response(JSON.stringify({ error: 'gagal' }), { status: 500 }))
+
+    render(<HistoryPanel />)
+    const details = screen.getByText('Riwayat & versi').closest('details')!
+    details.open = true
+    fireEvent(details, new Event('toggle'))
+
+    const trigger = await screen.findByRole('button', { name: 'Kembalikan' })
+    fireEvent.click(trigger)
+    fireEvent.click(screen.getByRole('button', { name: 'Kembalikan' }))
+
+    await waitFor(() => {
+      expect(screen.getByText('Gagal mengembalikan')).toBeTruthy()
+    })
+    expect(undoManager.undoStack.length).toBe(1)
   })
 })
