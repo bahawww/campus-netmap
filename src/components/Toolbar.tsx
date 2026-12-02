@@ -17,7 +17,7 @@ const tb = (on = false, toggle = false) => cx(
     : 'text-(--color-muted) enabled:hover:bg-(--color-surface) enabled:hover:text-(--color-fg)',
 )
 const tbSel = 'h-9 cursor-pointer rounded-ctl border border-(--color-border-strong) bg-(--color-bg) px-3 text-body text-(--color-fg) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:border-(--color-fg)/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-accent) pointer-coarse:min-h-11'
-const sep = <span className="mx-1 h-6 w-px flex-none bg-(--color-border)" />
+const sep = <span className="mx-0.5 h-6 w-px flex-none bg-(--color-border)" />
 function Tip({ label, k }: { label: string; k?: string }) {
   return (
     <span className="on-ink pointer-events-none absolute top-full left-1/2 z-20 mt-2 hidden -translate-x-1/2 items-center gap-2 rounded-chip bg-(--color-ink) px-2 py-1 text-caption font-title whitespace-nowrap text-(--color-on-ink) shadow-float group-hover/tb:flex group-focus-visible/tb:flex">
@@ -74,7 +74,7 @@ export default function Toolbar({ padLeft = 0 }: { padLeft?: number }) {
         className={cx('pointer-events-none absolute right-0 z-3 flex flex-col items-center gap-1.5 pr-16 pl-3 max-[900px]:items-start max-[900px]:pr-14', ed.focus ? 'top-8.5' : 'top-3')}
         style={{ left: padLeft }}
       >
-        <div className={cx(floating, 'pointer-events-auto flex w-max max-w-full flex-wrap items-end justify-center gap-x-1 gap-y-1 px-2 pt-1 pb-1.5 max-[900px]:flex-nowrap max-[900px]:items-center max-[900px]:justify-start max-[900px]:overflow-x-auto max-[900px]:py-1.5')}>
+        <div className={cx(floating, 'pointer-events-auto flex w-max max-w-full flex-wrap items-end justify-center gap-x-0.5 gap-y-1 px-2 pt-1 pb-1.5 max-[900px]:flex-nowrap max-[900px]:items-center max-[900px]:justify-start max-[900px]:overflow-x-auto max-[900px]:py-1.5')}>
           <Group title="Pilih">
             <TB icon={MousePointer2} label="Pilih" k="V" on={ed.tool === 'select'} onClick={() => ed.setTool('select')} />
             <TB icon={Ruler} label="Ukur" k="M" on={ed.tool === 'ruler'} onClick={() => ed.setTool('ruler')} />
