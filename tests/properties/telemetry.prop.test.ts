@@ -249,17 +249,67 @@ describe('properti telemetri murni (src/telemetry.ts)', () => {
     }
   })
 
+  it('kompatibel mundur: tanpa metrik dan tanpa RTT tinggi, deviceColor & linkTelemetry mode status identik perilaku lama', () => {
+    fc.assert(
+      fc.property(
+        fc.constantFrom<'router' | 'switch' | 'ap' | 'server'>('router', 'switch', 'ap', 'server'),
+        fc.constantFrom<'up' | 'down'>('up', 'down'),
+        fc.constantFrom<'up' | 'down'>('up', 'down'),
+        fc.boolean(),
+        fc.boolean(),
+        fc.option(fc.constantFrom<'up' | 'down'>('up', 'down'), { nil: undefined }),
+        fc.option(fc.constantFrom<'up' | 'down'>('up', 'down'), { nil: undefined }),
+        fc.constantFrom<'utp' | 'fiber' | 'wireless'>('utp', 'fiber', 'wireless'),
+        fc.boolean(),
+        fc.constantFrom(MAP.light, MAP.dark),
+        (type, stA, stB, simA, simB, liveA, liveB, kind, backbone, pal) => {
+          const a = { id: 'a', type, status: stA, sim: simA }
+          const b = { id: 'b', type, status: stB, sim: simB }
+          const live: Record<string, LiveState> = {}
+          if (liveA) live.a = { status: liveA, rtt: 1, since: 0, last: 0 }
+          if (liveB) live.b = { status: liveB, rtt: 1, since: 0, last: 0 }
+
+          const effA = effStatus(a, live)
+          const effB = effStatus(b, live)
+          const wantDevColor = effA === 'down' ? pal.sig.down : effA === 'none' ? pal.sig.unknown : pal.sig.normal
+          expect(deviceColor('status', a, live, EMPTY_TELEMETRY, pal)).toBe(wantDevColor)
+
+          const lt = linkTelemetry('status', { id: 'l1', a: 'a', b: 'b', kind }, a, b, backbone, live, EMPTY_TELEMETRY, pal)
+          const wantDown = effA === 'down' || effB === 'down'
+          const wantLinkColor = wantDown ? pal.sig.down : backbone ? pal.link.backbone : pal.link[kind]
+          expect(lt.color).toBe(wantLinkColor)
+          expect(lt.warn).toBe(false)
+          expect(lt.widthScale).toBe(CABLE_WIDTH_MIN)
+        },
+      ),
+      { numRuns: 150 },
+    )
+  })
+
   it('cableShapeKey invarian terhadap perubahan warna, widthScale, label, down, warn (polling tidak membangun ulang geometri)', () => {
-    const base: Cable3d[] = [
-      { id: 'l1', a: 'a', b: 'b', label: 'Uplink · 10 m', down: false, warn: false, points: [[110.43, -7.05, 2.5], [110.431, -7.051, 2.5]], z0: [0, 0], off: [2.5, 2.5], color: '#34C759', widthScale: 1.0 },
-    ]
-    const polled: Cable3d[] = [
-      { ...base[0], label: 'Uplink · 10 m · 88%', down: false, warn: true, color: '#FF3B30', widthScale: 2.2 },
-    ]
-    const moved: Cable3d[] = [
-      { ...base[0], points: [[110.43, -7.05, 2.5], [110.432, -7.052, 2.5]] },
-    ]
-    expect(cableShapeKey(base)).toBe(cableShapeKey(polled))
-    expect(cableShapeKey(base)).not.toBe(cableShapeKey(moved))
+    fc.assert(
+      fc.property(
+        fc.string({ maxLength: 40 }),
+        fc.string({ maxLength: 40 }),
+        fc.boolean(),
+        fc.boolean(),
+        fc.double({ min: 0.5, max: 4, noNaN: true }),
+        fc.constantFrom('#34C759', '#FF9F0A', '#FF3B30', '#0A84FF'),
+        (label, colorAlt, down, warn, widthScale, colorBase) => {
+          const base: Cable3d[] = [
+            { id: 'l1', a: 'a', b: 'b', label: 'Uplink · 10 m', down: false, warn: false, points: [[110.43, -7.05, 2.5], [110.431, -7.051, 2.5]], z0: [0, 0], off: [2.5, 2.5], color: colorBase, widthScale: 1.0 },
+          ]
+          const polled: Cable3d[] = [
+            { ...base[0], label, down, warn, color: colorAlt, widthScale },
+          ]
+          const moved: Cable3d[] = [
+            { ...base[0], points: [[110.43, -7.05, 2.5], [110.432, -7.052, 2.5]] },
+          ]
+          expect(cableShapeKey(base)).toBe(cableShapeKey(polled))
+          expect(cableShapeKey(base)).not.toBe(cableShapeKey(moved))
+        },
+      ),
+      { numRuns: 120 },
+    )
   })
 })

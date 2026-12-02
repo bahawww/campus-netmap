@@ -40,6 +40,16 @@ Status di tabel ini mengikuti aturan kejujuran di atas. **DIBUKTIKAN** = ada buk
 | 26 | `addDevices` memberi IP otomatis yang belum dipakai | `src/dataStore.ts`, `src/dataUtil.ts` | **DIBUKTIKAN bersyarat** (< 245 host terpakai per subnet; tidak ada batch campuran IP manual + otomatis) + uji batas `freeIp` |
 | 27 | `duplicates(plan, existing)` tepat himpunan nilai bentrok | `src/autoNumber.ts` | **DIBUKTIKAN** + **DIUJI exhaustif** (3 nilai, panjang ≤ 4) |
 | 28 | Aksi klien yang menghapus perangkat tidak meninggalkan kabel menggantung | `src/dataStore.ts` | **DIBUKTIKAN** (analisis kasus semua aksi; `importAll` dikecualikan, ditangkap server) |
+| 29 | Telemetri: `utilRatio`/`latencyLossRatio` monoton & `[0,1]`; hilang = netral; tanpa metrik = perilaku lama; `cableShapeKey` invarian warna/lebar | `src/telemetry.ts`, `src/components/cables3d.ts` | **DIBUKTIKAN** + **DIUJI properti** (`tests/properties/telemetry.prop.test.ts`) |
+| 30 | RF: RSSI `6 ≤ 5 ≤ 2.4 GHz`; material & `slabDb` monoton; tanpa field RF baru, `coverage`/`planAps` identik | `src/rf.ts`, `src/coverage.ts`, `src/apPlanner.ts` | **DIBUKTIKAN** + **DIUJI properti** (`tests/properties/rf.prop.test.ts`, `tests/rf.test.ts`) |
+| 31 | PoE: `poeUsage` = jumlah tetangga UTP unik & tak bergantung urutan; ambang 90%/100% & 90/100 m; `err` sebelum `warn` | `src/poe.ts`, `src/checks.ts` | **DIBUKTIKAN** + **DIUJI properti** (`tests/properties/poe.prop.test.ts`) |
+| 32 | Pin isu spasial: rujukan gedung/level valid; `author` dipaksa server; `viewer` ditolak | `server/pins.ts`, `server/validate.ts`, `src/pins.ts` | **DIBUKTIKAN bersyarat** (semantik observer Yjs & flush mikrotugas) + **DIUJI properti** (`tests/properties/pins.prop.test.ts`, `tests/pins.test.ts`) |
+| 33 | Views/`TwinView`: round-trip `decode(encode(v)) = v`; `decode` acak tak melempar & selalu dalam batas; rujukan `bid` | `src/twinView.ts`, `server/validate.ts` | **DIBUKTIKAN bersyarat** (state ternormalisasi; `bid` via semantik observer Yjs) + **DIUJI properti** (`tests/properties/twinView.prop.test.ts`, `tests/viewsValidator.test.ts`) |
+| 34 | Bidang potong 3D: tidak aktif → semua titik di dalam; `pick` tidak mengenai bagian terpotong | `src/components/twin3dSection.ts`, `src/components/twin3dGeom.ts` | Tidak aktif **DIBUKTIKAN**; `pick` **DIBUKTIKAN bersyarat** (toleransi `1e-6`) + **DIUJI properti** (`tests/properties/twin3dSection.prop.test.ts`) |
+| 35 | Edit 3D: round-trip bingkai lokal `< 1 mm`; satu seret = satu undo; `floorShape` tetap berlaku | `src/components/twin3dEdit.ts`, `src/components/twin3dGeom.ts`, `src/dataStore.ts` | Round-trip **DIUJI properti** (invers analitik Web Mercator); undo & `floorShape` **DIBUKTIKAN bersyarat** (invarian 14, 20, 23) (`tests/properties/twin3dEdit.prop.test.ts`) |
+| 36 | Diff snapshot: refleksif, simetri `added ↔ removed`, partisi; endpoint hanya-baca (`401`/`400`/`413`) | `src/diff.ts`, `server/versions.ts` | `diffData` **DIBUKTIKAN** + **DIUJI properti** (`tests/properties/diff.prop.test.ts`); endpoint **DIBUKTIKAN dari kode** + **DIUJI** (`401`/`400`/`404`/hanya-baca di `tests/server.test.ts`; `413` di kode) |
+| 37 | Rak: `slotsOverlap` simetris; tanpa `uPos` tak pernah bertabrakan; partisi `groupRacks` | `src/rack.ts`, `src/checks.ts` | **DIBUKTIKAN** + **DIUJI properti** (`tests/properties/rack.prop.test.ts`) |
+| 38 | Penggaris 3D: simetris, `≥ 0`, ketaksamaan segitiga, `Δz` bebas faktor terurai | `src/components/twin3dRuler.ts` | Simetris, `≥ 0`, `Δz` **DIBUKTIKAN**; segitiga **DIBUKTIKAN bersyarat** (tepat untuk `dz`/lintang tetap; `~1e-3 m` akibat `mPerDeg`) + **DIUJI properti** (`tests/properties/twin3dRuler.prop.test.ts`) |
 
 ---
 
@@ -355,6 +365,130 @@ Status di tabel ini mengikuti aturan kejujuran di atas. **DIBUKTIKAN** = ada buk
 - **Status:** **DIBUKTIKAN** (analisis kasus atas `src/dataStore.ts`, `src/dataStairs.ts`, `src/dataSplit.ts`).
 - **Bukti:** `prune` (`src/dataStore.ts:82-85`) menyisakan tepat kabel yang kedua ujungnya ada. Aksi yang memfilter `devices.features` dengan membuang elemen hanya `removeBuilding` (`:295`), `removeFloor` (`:365`), dan `removeItems` (`:564`), dan ketiganya membungkus hasilnya dengan `prune`. Semua aksi lain memetakan `devices` satu-satu (`map`), menambah (`addDevices`), atau tidak menyentuhnya (`dataStairs.ts`, `fixStairs`). Jadi tidak ada aksi lain yang mengurangi himpunan id perangkat. $\blacksquare$
 - **Di luar cakupan:** `importAll` (`:681`) tidak memanggil `prune`; kabel yatim dari berkas impor ditolak server (`relation`, `server/validate.ts:76`). `addLink(a, b)` tidak memeriksa bahwa `a`/`b` ada; pemanggil hanya memberi id perangkat terpilih, dan server menolak ujung yang tidak ada.
+
+### 29. Telemetri: rasio monoton & terbatas, nilai hilang netral, warna kompatibel mundur, dan `cableShapeKey` invarian
+- **Pernyataan formal:**
+  1. Untuk semua bilangan berhingga $a \le b$: `utilRatio(a) ∈ [0, 1]` dan `utilRatio(a) ≤ utilRatio(b)`; untuk $l_1 \le l_2$ dan $p_1 \le p_2$: `latencyLossRatio(l1, p1) ∈ [0, 1]` dan `latencyLossRatio(l1, p1) ≤ latencyLossRatio(l2, p2)`.
+  2. Nilai hilang atau tak berhingga (`null`, `undefined`, `NaN`, `±Infinity`) menghasilkan netral: `utilRatio = null`, `latencyLossRatio(hilang, hilang) = null`, `utilWidthScale = CABLE_WIDTH_MIN (1.0)`, dan `gradientColor(hilang, pal) = pal.sig.unknown`.
+  3. Dengan `telemetry = EMPTY_TELEMETRY` dan tanpa RTT live $\ge \text{WARN\_LATENCY\_MS}$, `deviceTelemetryStatus(d, live, EMPTY_TELEMETRY) === effStatus(d, live)`, warna `deviceColor('status', ...)` dan `linkTelemetry('status', ...)` identik dengan perilaku sebelum overlay telemetri, dan `widthScale === 1`.
+  4. `cableShapeKey(cables)` tidak berubah saat hanya `color`, `widthScale`, `label`, `down`, atau `warn` yang berubah.
+- **Status:** **DIBUKTIKAN** + **DIUJI properti**.
+- **Bukti:**
+  1. `clamp01(v)` (`src/telemetry.ts:58-61`) memetakan non-finite ke `0` dan bilangan berhingga ke $\min(1, \max(0, v)) \in [0, 1]$, monoton tak-turun. `utilRatio(u)` (`:64-67`) adalah `clamp01(u / 100)` (monoton karena $100 > 0$). `latencyLossRatio(lat, loss)` (`:70-80`) mengambil $\max(\text{rLat}, \text{rLoss})$ atas dua komposisi `clamp01` dengan penyebut positif (`LATENCY_MAX_MS = 50`, `LOSS_MAX_PCT = 5`); $\max$ dua fungsi monoton terbatas di $[0, 1]$ tetap monoton dan di $[0, 1]$.
+  2. Cabang penjaga eksplisit di `utilRatio` (`:65`), `latencyLossRatio` (`:74-76`), `utilWidthScale` (`:85`), dan `gradientColor` (`:113`) mengembalikan nilai netral untuk `null`/`undefined`/non-finite.
+  3. Dengan `EMPTY_TELEMETRY` (`devices`, `links`, `deviceUtil` kosong; `lnmsPorts`/`liveRtt` `undefined`) dan `live[id]?.rtt` kosong atau $< 10\text{ ms}$, seluruh cabang `warn` di `deviceTelemetryStatus` (`:176-185`) tidak terpenuhi sehingga mengembalikan `effStatus(d, live)`; akibatnya `deviceColor('status', ...)` (`:232-234`) dan `linkTelemetry('status', ...)` (`:287-288`, `widthScale = CABLE_WIDTH_MIN` di `:284`) hanya memakai status `down`/`none`/`up` dan warna jenis/backbone lama.
+  4. `cableShapeKey` (`src/components/cables3d.ts:115-117`) hanya membaca `c.id`, `c.points[i][0]`, `c.points[i][1]`, `c.z0`, dan `c.off`; tidak membaca `color`, `widthScale`, `label`, `down`, atau `warn`. $\blacksquare$
+- **Uji:** `tests/properties/telemetry.prop.test.ts` (`utilRatio`, `latencyLossRatio`, `utilWidthScale`, `gradientColor`, `clamp01`, kompatibilitas mundur `deviceTelemetryStatus`/`deviceColor`/`linkTelemetry`, dan `cableShapeKey`).
+
+### 30. RF multi-band, material tembok, pelat antar lantai, & kompatibilitas mundur
+- **Pernyataan formal:**
+  1. Untuk geometri, daya pancar, tembok, dan pelat identik: $\text{RSSI}(6\text{ GHz}) \le \text{RSSI}(5\text{ GHz}) \le \text{RSSI}(2{,}4\text{ GHz})$ baik per AP (`rfRssiAt`) maupun gabungan sel (`computeCoverage`).
+  2. Redaman material tembok monoton naik `glass (2) < drywall (3) < brick (6) < concrete (12)` dB sehingga RSSI monoton turun.
+  3. Untuk $\text{slab}_2 \ge \text{slab}_1$, sinyal antar lantai memenuhi $\text{RSSI}(\text{slab}_2) \le \text{RSSI}(\text{slab}_1)$ pada tiap sel.
+  4. Bila tidak ada field RF baru (`band`, `channel`, `wallMat`, `slabDb` semua `undefined`), `computeCoverage` menghasilkan `apCount`, `deadPct`, dan `rssi` tiap sel identik dengan rumus lama (`tx - 40 - 30·log10(d) - n·wallDb`), dan `planAps` identik/deterministik.
+- **Status:** **DIBUKTIKAN** + **DIUJI properti**.
+- **Bukti:**
+  1. `BAND_FSPL_1M` (`src/rf.ts:12-16`) bernilai `40 < 46.4 < 48.0`. Pada `rfRssiAt` (`:90`) dan `rfSignalRaster` (`:103,115`), `fspl1m(band)` dikurangkan langsung dari `txPower`, sehingga $\text{RSSI}(6) < \text{RSSI}(5) < \text{RSSI}(2{,}4)$ di tiap sel; operasi $\max$ antar AP (`computeRfMetrics`, `:134-144`) dan pembulatan `Math.round` mempertahankan $\le$.
+  2. `WALL_MAT_DB` (`src/rf.ts:18-23`) berurutan ketat $2 < 3 < 6 < 12$ dan dikurangkan pada `wallLoss`, sehingga RSSI monoton turun.
+  3. `slabDb` dikurangkan langsung di `base = txPower - fspl1m(band) - (opts.slabDb ?? 0)` (`:103`) dan `rfRssiAt` (`:90`), sehingga monoton tak-naik terhadap `slabDb`.
+  4. Bila tidak ada field RF baru pada lantai `level ± 1`, `hasRfOverrides` (`src/rf.ts:69-76`) mengembalikan `false`. Maka `computeCoverage` (`src/coverage.ts:106-120`) hanya memakai AP di lantai sama (`sameFloorAps`), `band = '2.4'` (`fspl1m = 40`), `slabDb = 0`, `dzM = 0`, dan `wallMats` semuanya `undefined` (`wallLossDb(undefined, wallDb) = wallDb`), dengan `Math.hypot(dx, dy, 0) === Math.hypot(dx, dy)`. `planAps` (`src/apPlanner.ts:112-135`) memanggil `apSignalRaster` tanpa `opts`, sehingga identik pula. $\blacksquare$
+- **Uji:** `tests/properties/rf.prop.test.ts` (monoton jarak, material, band 6/5/2.4 GHz, `slabDb`, dan kesetaraan `computeCoverage`/`planAps` tanpa field RF baru), `tests/rf.test.ts` (regresi data seed `gedung-a`).
+
+### 31. Anggaran daya PoE & panjang kabel UTP (`src/poe.ts`, `src/checks.ts`)
+- **Pernyataan formal:**
+  1. `poeUsage(swId, devices, links).used` sama dengan jumlah `devicePoeDrawW(p)` atas himpunan tetangga UTP unik `p ≠ swId` (kabel ganda tidak dihitung dua kali; `fiber`/`wireless` diabaikan) dan tidak bergantung urutan `links` atau `devices` (dengan id perangkat unik).
+  2. Ambang PoE: `over ⟺ budget ≠ null ∧ used > budget` (> 100%); `warn ⟺ budget ≠ null ∧ ¬over ∧ budget > 0 ∧ 10·used ≥ 9·budget` (90%–100%). Ambang panjang kabel UTP di `findIssues`: `> 100 m` → `'err'`, `90 m < m ≤ 100 m` → `'warn'`, `≤ 90 m` atau bukan UTP → tidak ada isu.
+  3. Semua isu `'err'` di `findIssues` selalu muncul sebelum `'warn'` (invarian 18).
+- **Status:** **DIBUKTIKAN** + **DIUJI properti**.
+- **Bukti:**
+  1. `poeUsage` (`src/poe.ts:45-61`) menyaring `l.kind === 'utp'`, mengumpulkan id tetangga $\ne \text{switchId}$ ke `Set<string>`, lalu menjumlahkan `devicePoeDrawW` menurut `[...peerIds].sort()`. Karena himpunan dan urutan penjumlahannya kanonik, hasil tidak bergantung permutasi input (juga bebas perbedaan pembulatan floating-point) dan kebal terhadap tautan UTP ganda.
+  2. Ambang PoE langsung dari definisi `over` (`:64`) dan `warn` (`:66`); ambang kabel UTP langsung dari `src/checks.ts:75-83` (`m > 100` → `'err'`, `else if m > 90` → `'warn'`).
+  3. Baris terakhir `findIssues` (`src/checks.ts:86`) mengurutkan `sev === 'err'` sebelum `'warn'` (invarian 18). $\blacksquare$
+- **Uji:** `tests/properties/poe.prop.test.ts` (`poeUsage`, batas 90%/100%, batas 90/100 m + urutan `err` sebelum `warn`, dan `cableBom`).
+
+### 32. Validasi & keamanan pin isu spasial (`server/pins.ts`, `server/validate.ts`, `src/pins.ts`)
+- **Pernyataan formal:**
+  1. Setiap pin yang diterima validator server menunjuk `building` yang ada dan `level` yang terdaftar di `b.floors` (kecuali pembaruan pin lama berlevel yatim di `(building, level)` yang sama); penghapusan gedung/lantai yang masih dirujuk pin ditolak, dan gedung baru yang ditolak membuang pin perujuknya secara berantai.
+  2. Nilai `author` pin dipaksa oleh server: `who.name` saat `add`, dan dipertahankan sama dengan `oldVal.author` saat `update`.
+  3. Pengirim berperan `viewer` (atau origin tak dikenal via `makeWhoOf`) ditolak saat menambah, mengubah, maupun menghapus pin.
+- **Status:** **DIBUKTIKAN bersyarat** (semantik observer Yjs & flush mikrotugas berjalan, seperti invarian 2 & 17) + **DIUJI properti**.
+- **Bukti:**
+  1. `checkEntity` memanggil `CHECKS.pins = checkPin` (`server/validate.ts:78`, `server/pins.ts:24-33`) lalu `relation` (`:104-109`) yang memeriksa `has('buildings', p.building)` dan `levelOk`. `stillReferenced` (`:117`) dan `removedFloorInUse` (`:129`) mengembalikan penghapusan gedung/lantai yang masih dirujuk `pins`. `flush` (`:211`) menyapu `pins` yang merujuk gedung baru yang ditolak.
+  2. Pada observer `pins` (`:240-243`), setiap tulisan yang lolos `checkEntity` dihitung `author = expectedPinAuthor(ch.action, ch.oldValue, who.name)` (`server/pins.ts:36-39`); bila `cur.author !== author`, `pinFix` menimpanya di `flush` (`:189-193`) dengan origin `SERVER`.
+  3. `'pins'` termasuk dalam `KINDS` (`server/kinds.ts`), sehingga cabang `who.role === 'viewer'` (`server/validate.ts:231-234`) menolak `add`, `update`, maupun `delete` dan mengembalikan nilai lama di `flush`. $\blacksquare$
+- **Uji:** `tests/properties/pins.prop.test.ts` (`clampPinTitle`, `clampPinNote`, `sortPins`, `pinsToGeoJSON`, `checkPin`, `expectedPinAuthor`, dan validator server `pins`), `tests/pins.test.ts` (unit validator + `dataStore` undo/redo + `removeFloor`/`removeBuilding`).
+
+### 33. Kodek & validasi tampilan tersimpan (`TwinView`) (`src/twinView.ts`, `server/validate.ts`)
+- **Pernyataan formal:**
+  1. Untuk setiap state ternormalisasi $v = \text{normalizeTwinView}(v_0)$, $\text{resolveTwinView}(\text{decodeTwinView}(\text{encodeTwinView}(v))) = v$ (dan $\text{decodeTwinView}(\text{encodeTwinView}(v)) = v$ bila `v.bid !== ''` dan `v.traceSel !== null`).
+  2. Untuk setiap string sebarang $s$, `decodeTwinView(s)` tidak pernah melempar dan setiap field yang dikembalikan berada dalam batas skema (`bid` $\le 80$ tanpa karakter kontrol, `level` $\in [0, 200]$ bulat, `mode` $\in \{\text{terurai}, \text{tembus}, \text{potong}\}$, `explode` $\in [0, 3]$, `lat` $\in [-90, 90]$, `lng` $\in [-180, 180]$, `zoom` $\in [1, 22]$, `pitch` $\in [0, 85]$, `bearing` $\in [-180, 180]$, `colorMode` sah, `section` di $[0, 1]$ dengan `min ≤ max`).
+  3. Di server (`Y.Map('views')`), jika `v.bid` tidak kosong maka `buildings` harus memuat `v.bid`; penghapusan gedung ber-view ditolak dan penolakan gedung baru menyapu view perujuknya.
+- **Status:** **DIBUKTIKAN bersyarat** (round-trip atas domain state ternormalisasi; rujukan `bid` di bawah semantik observer Yjs & flush mikrotugas) + **DIUJI properti**.
+- **Bukti:**
+  1. `normalizeTwinView` (`src/twinView.ts:79-110`) mengklem dan membulatkan tiap field numerik ke presisi kanonik (`explode`/`zoom`/`section`: 2 desimal, `lat`/`lng`: 6 desimal, `pitch`/`bearing`: 1 desimal) dan memaksa `level = 0` saat `bid === ''`. `encodeTwinView` (`:143-177`) menuliskan nilai kanonik yang sama ke `URLSearchParams` (hanya menghilangkan `b` bila kosong dan `tr` bila `null`). `decodeTwinView` (`:203-264`) mengurai tiap kunci dengan presisi/batas identik, dan `resolveTwinView` (`:129-140`) melengkapi `bid = ''`/`traceSel = null` yang dihilangkan sehingga kembali tepat ke $v$.
+  2. `decodeTwinView` memeriksa `typeof search !== 'string'`, membungkus `new URLSearchParams` dalam `try/catch` (`:207-212`), dan hanya menetapkan field bila lolos `safeId`, `/^\d+$/` + batas bulat, `strictBool`, `includes`, `strictNum(lo, hi)`, dan `parseSection` (`rMin <= rMax`, $[0, 1]$).
+  3. `server/validate.ts:96` memeriksa `v.bid ? has('buildings', v.bid) : true`; `stillReferenced` (`:117`) menahan penghapusan gedung yang dirujuk `views`; `flush` (`:212`) membuang `views` yang merujuk gedung baru yang ditolak. $\blacksquare$
+- **Uji:** `tests/properties/twinView.prop.test.ts` (round-trip 200 run, fuzz string acak 300 run, nilai asing, kompatibilitas URL lama), `tests/viewsValidator.test.ts` (validator server `views`, `viewer`, `stillReferenced`, kaskade).
+
+### 34. Bidang & kotak potong 3D (`src/components/twin3dSection.ts`, `src/components/twin3dGeom.ts`)
+- **Pernyataan formal:**
+  1. Bila `state.active === false`, `buildPlanes(state, bounds) = []` dan `pointInSection(x, y, z, planes) === true` untuk semua $(x, y, z) \in \mathbb{R}^3$.
+  2. Bila bidang potong aktif (`planes.length > 0`), setiap hasil `pickTwinAt(ray, devs, polys, tier, f, planes)` berada di sisi sah potongan: `pointInSection(res.x, res.y, res.z0·f + res.off + res.fh·f, planes)` bernilai `true` (tidak pernah mengenai perangkat atau pelat di bagian yang terpotong).
+- **Status:** Tidak aktif **DIBUKTIKAN**; `pick` **DIBUKTIKAN bersyarat** (dalam toleransi numerik `1e-6` dari `clipRayToPlanes`) + **DIUJI properti**.
+- **Bukti:**
+  1. `buildPlanes` (`src/components/twin3dSection.ts:74`) langsung mengembalikan `[]` saat `!state.active`. Loop `pointInSection` (`:92-97`) berjalan 0 kali atas `[]` dan mengembalikan `true`.
+  2. Pada `pickTwinAt` (`src/components/twin3dGeom.ts:124-156`), saat `planes.length > 0`, `clipRayToPlanes` (`twin3dSection.ts:100-120`) menghitung interval $[t_{\min}, t_{\max}]$ tempat sinar $o + t d$ memenuhi $n \cdot (o + t d) + c \ge -10^{-6}$ untuk semua bidang; bila kosong, `pickTwinAt` langsung mengembalikan `null`. Kandidat perangkat (`:129-141`) menolak $t > t_{\max} + 10^{-6}$ dan memajukan $t < t_{\min} - 10^{-6}$ ke $t_{\min}$ hanya jika titik $o + t_{\min} d$ masih berada di dalam `d.box`. Kandidat pelat/anak tangga (`:151`) menolak $t < t_{\min} - 10^{-6}$ atau $t > t_{\max} + 10^{-6}$. Maka setiap hit yang dikembalikan memiliki parameter $t \in [t_{\min} - 10^{-6}, t_{\max} + 10^{-6}]$, sehingga titik hit tidak berada di sisi terpotong (hingga toleransi $10^{-6}$). $\blacksquare$
+- **Uji:** `tests/properties/twin3dSection.prop.test.ts` (non-aktif, titik dalam/luar rentang, `clipSegmentToPlanes`, `sectionGuideSegments`, unit `pickTwin`, dan properti `pickTwinAt` 150 run).
+
+### 35. Edit perangkat langsung di tampilan 3D (`src/components/twin3dEdit.ts`, `src/components/twin3dGeom.ts`, `src/dataStore.ts`)
+- **Pernyataan formal:**
+  1. Untuk setiap koordinat lokal $(x, y) \in [-500, 500]^2\text{ m}$ di sekitar jangkar kampus, round-trip `toLocal(toLngLatFrame(anchor)([x, y]))` berjarak $< 1\text{ mm}$ dari $(x, y)$ (dan sebaliknya `distM(ll, toLngLat(toLocal(ll))) < 1 mm`).
+  2. Satu aksi seret perangkat di 3D menghasilkan tepat satu langkah pada `undoManager.undoStack` (dan satu `undo()` mengembalikan posisi semula).
+  3. Penambahan maupun pemindahan perangkat di 3D tidak dapat menempatkan perangkat di luar `floorShape` lantainya.
+- **Status:** Round-trip **DIUJI properti** (invers analitik Web Mercator; galat aktual bergantung aritmetika IEEE-754); satu seret = satu undo & `floorShape` **DIBUKTIKAN bersyarat** (kontrak `Y.UndoManager` satu klien & invarian 20/23).
+- **Bukti & alasan:**
+  1. `localFrame(anchor)` (`src/components/twin3dGeom.ts`) menghitung $[(c_x - o_x)/s, (o_y - c_y)/s]$ dari `MercatorCoordinate.fromLngLat`, dan `toLngLatFrame(anchor)` (`src/components/twin3dEdit.ts:16-23`) menghitung `new MercatorCoordinate(o_x + x·s, o_y - y·s, 0).toLngLat()`. Secara analitik keduanya saling invers; di IEEE-754 dalam rentang $\pm 500\text{ m}$ diuji properti 150 run selalu $< 1\text{ mm}$.
+  2. Selama seret berlangsung, `computeDrag3dEntries` (`:60-69`) adalah fungsi murni yang tidak menulis ke `useDataStore`/`ydoc`. Saat dilepas, tepat satu panggilan `moveDevices(entries)` menjalankan satu `edit()` (invarian 23) sehingga menambah tepat 1 entri undo setelah `stopCapturing()` (invarian 14).
+  3. `canPlaceDevices3d` (`:72-75`) memeriksa `entries.every(([, p]) => inBuilding(p, floorShape(building, level)))`, dan aksi store `addDevices`/`moveDevices` menegakkan penjaga `inBuilding(..., floorShape(...))` yang sama (invarian 20). $\blacksquare$
+- **Uji:** `tests/properties/twin3dEdit.prop.test.ts` (round-trip 150 run, `canEditIn3d` 150 run, `mapTwin3dClick` 100 run, dan uji integrasi `floorShape` + 1 seret = 1 undo).
+
+### 36. Perbandingan snapshot versi (`diffData`) & endpoint baca-saja (`src/diff.ts`, `server/versions.ts`)
+- **Pernyataan formal:**
+  1. *Refleksif:* $\text{diffData}(x, x)$ menghasilkan `added = removed = modified = []` untuk seluruh 5 jenis entitas dan `counts = {0, 0, 0, 0}`.
+  2. *Simetri:* untuk setiap $(a, b)$ ber-id unik per jenis, $\text{added}(a, b) = \text{removed}(b, a)$, $\text{removed}(a, b) = \text{added}(b, a)$, dan $\text{modified}(a, b) = \text{modified}(b, a)$.
+  3. *Partisi:* untuk tiap jenis, `added`, `removed`, `modified` saling lepas; entitas yang id-nya ada di $a$ maupun $b$ tidak pernah masuk `added` atau `removed`.
+  4. *Endpoint `GET /api/versions/:id/data` hanya-baca & terjaga:* menolak tanpa sesi (`401`), id non-numerik / > 20 digit (`400`), snapshot > 10 MiB (`413`), dan tidak mengubah `Y.Doc` live maupun tabel SQLite.
+- **Status:** `diffData` **DIBUKTIKAN** (asumsi id unik per snapshot) + **DIUJI properti**; endpoint **DIBUKTIKAN dari definisi kode** + **DIUJI** (`401`/`400`/`404`/hanya-baca di `tests/server.test.ts`; batas `413` 10 MiB diverifikasi dari kode).
+- **Bukti:**
+  1–3. `diffByKey` (`src/diff.ts:48-71`) memetakan $A$ dan $B$ ke `Map` berdasar id (jadi urutan dan duplikat terakhir menang), lalu mengklasifikasikan setiap kunci di $A \cup B$ ke tepat satu dari 4 kasus saling lepas: $B \setminus A$ (`added`), $A \setminus B$ (`removed`), $A \cap B$ dengan `canonicalJson(prev) !== canonicalJson(cur)` (`modified`), atau $A \cap B$ dengan `canonicalJson` sama (tak berubah). Menukar $(A, B)$ menukar $B \setminus A \leftrightarrow A \setminus B$ dan mempertahankan ketaksamaan `canonicalJson`, serta ketiganya diurutkan dengan `.sort()`. Untuk $A = B$, $A \setminus A = \emptyset$ dan `canonicalJson(x) === canonicalJson(x)`, sehingga semua himpunan kosong. $\blacksquare$
+  4. Di `server/versions.ts:81-107`: `:84` mengembalikan `401` bila `!can(user, 'viewer')`; `:91` mengembalikan `400` bila `!VERSION_ID_RE.test(id)` (`/^\d{1,20}$/`); `:96-98` dan `:104` mengembalikan `413` bila hasil dekompresi atau payload JSON melebihi `MAX_SNAPSHOT_BYTES = 10 MiB`; satu-satunya akses data adalah `SELECT ... FROM versions WHERE id = ?` (`:92`), tanpa mutasi `doc` maupun DB. $\blacksquare$
+- **Uji:** `tests/properties/diff.prop.test.ts` (refleksif, simetri, partisi, invarian urutan kunci `canonicalJson`), `tests/diff.test.tsx` (unit & UI tidak memutasi `dataStore`), `tests/server.test.ts:171-203` (`401`, `400`, `404`, `200`, dan bukti `Y.Doc` live tak berubah).
+
+### 37. Penempatan rak & deteksi tumpang-tindih U (`src/rack.ts`, `src/checks.ts`)
+- **Pernyataan formal:**
+  1. `slotsOverlap(a, b)` simetris: $\text{slotsOverlap}(a, b) = \text{slotsOverlap}(b, a)$ untuk semua pasangan $(a, b)$.
+  2. Perangkat tanpa `uPos` sah (`uPos === undefined` atau bukan bilangan bulat $\ge 1$) tidak pernah bertabrakan (`slotsOverlap = null`) dan tidak pernah masuk `overlaps` maupun `overflows` di `groupRacks`.
+  3. `groupRacks(devices, maxU)` mempartisi tepat perangkat yang memiliki `rackName(d) !== ''` ke grup `(building, rack.trim().toLowerCase())` saling lepas, dengan tiap perangkat di grup masuk tepat satu dari `placed` atau `unplaced`.
+- **Status:** **DIBUKTIKAN** + **DIUJI properti**.
+- **Bukti:**
+  1. `slotsOverlap` (`src/rack.ts:78-90`) mengembalikan `null` jika `!uRange(a) || !uRange(b)` atau `rackFaceOf(a) !== rackFaceOf(b)` (keduanya simetris), dan jika sama menghitung `fromU = max(ra.start, rb.start)`, `toU = min(ra.end, rb.end)`, `face = fa = fb`, yang seluruhnya simetris terhadap $(a, b)$.
+  2. `uRange(d)` (`:71-75`) mengembalikan `null` bila `uPos` hilang atau bukan integer $\ge 1$, sehingga `slotsOverlap` mengembalikan `null` dan `groupRacks` (`:110-112`) memasukkannya ke `unplaced` (tidak pernah diuji di loop `overlaps` `:125-136` maupun `overflows` `:138-140`).
+  3. Loop `groupRacks` (`:96-103`) melewati perangkat dengan `rackName(d) === ''` dan menempatkan setiap perangkat lainnya ke tepat satu bucket berkunci `rackKey(d.building, name)`. Dalam tiap bucket (`:110-122`), setiap perangkat masuk `unplaced` bila `!uRange(d)` dan `placed` selainnya, sehingga $\sum_g (|g.\text{placed}| + |g.\text{unplaced}|) = |\{d : \text{rackName}(d) \ne \text{""}\}|$. $\blacksquare$
+- **Uji:** `tests/properties/rack.prop.test.ts` (simetri `slotsOverlap`, bebas tabrakan tanpa `uPos`, sisi `front`/`rear`, partisi & invarian permutasi `groupRacks`, serta integrasi `rackIssues`/`findIssues`).
+
+### 38. Penggaris 3D (`src/components/twin3dRuler.ts`)
+- **Pernyataan formal:** Untuk titik ukur $a, b, c$ di gedung `building` dan fungsi $m(a, b) = \text{measureRuler3d}(a, b, \text{building})$:
+  1. *Simetris:* $m(a, b) = m(b, a)$ (komponen `dxy`, `dz`, `total` identik).
+  2. *Non-negatif:* `dxy ≥ 0`, `dz ≥ 0`, `total ≥ 0`, dan `total ≥ max(dxy, dz)`.
+  3. *Ketaksamaan segitiga:* $d_z(a, c) \le d_z(a, b) + d_z(b, c)$ (tepat), serta $d_{xy}(a, c) \le d_{xy}(a, b) + d_{xy}(b, c)$ dan $\text{total}(a, c) \le \text{total}(a, b) + \text{total}(b, c)$ (tepat pada lintang tetap; hingga toleransi $\sim 10^{-3}\text{ m}$ pada rentang kampus karena `mPerDeg` memakai rata-rata lintang tiap pasangan).
+  4. *Independen faktor terurai:* `dz` dan `rulerRealZ` tidak bergantung pada faktor terurai $k$, sedangkan `rulerRenderZ(p, 0) = rulerRealZ(b, p)`.
+- **Status:** Simetris, `≥ 0`, dan `Δz` **DIBUKTIKAN**; ketaksamaan segitiga **DIBUKTIKAN bersyarat** + **DIUJI properti**.
+- **Bukti:**
+  1. Pada `measureRuler3d` (`src/components/twin3dRuler.ts:36-45`), `(a.pt[1] + b.pt[1]) / 2` komutatif sehingga `m = mPerDeg(...)` identik untuk $(a, b)$ dan $(b, a)$; `Math.hypot(-u, -v) === Math.hypot(u, v)` dan `Math.abs(zb - za) === Math.abs(za - zb)`, sehingga `dxy`, `dz`, dan `total` identik.
+  2. `Math.hypot` dan `Math.abs` selalu $\ge 0$ untuk masukan berhingga, dan $\sqrt{d_{xy}^2 + d_z^2} \ge \max(d_{xy}, d_z)$.
+  3. Untuk `dz`, $|z_c - z_a| \le |z_b - z_a| + |z_c - z_b|$ berlaku eksak pada $\mathbb{R}$. Untuk `dxy` dan `total`, dengan skala $(m_x, m_y)$ konstan keduanya adalah norma Euklides di $\mathbb{R}^2$ dan $\mathbb{R}^3$ sehingga memenuhi ketaksamaan segitiga secara eksak; variasi $\cos(\text{lat})$ antar pasangan titik di rentang kampus ($|\Delta\text{lat}| \le 0{,}02^\circ$) memberi selisih relatif $< 4 \times 10^{-5}$ (diuji dengan toleransi $10^{-3}\text{ m}$).
+  4. `rulerRealZ` (`:26`) dan `measureRuler3d` (`:36-45`) tidak menerima maupun membaca faktor terurai $k$ (`explodeFactor`), sedangkan pada $k = 0$, `explodeFactor(0) = 1` sehingga `rulerRenderZ(p, 0) = z0 + off + fh = elevation(b, level) + rulerOffset(p) = rulerRealZ(b, p)`. $\blacksquare$
+- **Uji:** `tests/properties/twin3dRuler.prop.test.ts` (simetris, $\ge 0$, ketaksamaan segitiga, $\Delta z = 0$ di lantai/offset sama, dan independensi faktor terurai $k$, 120 run masing-masing).
 
 ---
 
