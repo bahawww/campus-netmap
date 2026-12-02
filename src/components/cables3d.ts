@@ -3,8 +3,9 @@ import * as THREE from 'three'
 import { unit } from '../format'
 import { linkPath, mPerDeg, type Pt } from '../geo'
 import { EXPLODE_DEFAULT, elevation, explodeFactor, linkMeta, linkScope } from '../links'
-import { effStatus, type LiveState } from '../live'
+import type { LiveState } from '../live'
 import type { MapPalette } from '../mapPalette'
+import { EMPTY_TELEMETRY, linkTelemetry, type ColorMode, type TelemetrySnapshot } from '../telemetry'
 import type { DeviceProps, Devices, Link } from '../types'
 import { acquireRenderer, beginFrame, releaseRenderer } from './twin3dRenderer'
 import { clipSegmentToPlanes, type PlaneSpec } from './twin3dSection'
@@ -28,10 +29,12 @@ export interface Cable3d {
   b: string
   label: string
   down: boolean
+  warn?: boolean
   points: Pt3[]
   z0: number[] // tinggi lantai asli per titik (m); z = z0·f + off, f = explodeFactor(k)
   off: number[]
   color: string
+  widthScale?: number
 }
 
 // Status jejak: kabel di jalur disorot dengan denyut mengalir; sisanya diredupkan. null = tanpa jejak.
@@ -40,7 +43,7 @@ export interface CableTrace { color: string; dir: Map<string, boolean> } // dir:
 export interface Cables3dLayer extends CustomLayerInterface {
   update: (cables: Cable3d[]) => void
   pick: (point: ScreenPt, tolerancePx?: number) => string | null
-  meta: (id: string) => { label: string; down: boolean } | null
+  meta: (id: string) => { label: string; down: boolean; warn?: boolean } | null
   setExplode: (k: number) => void
   setTrace: (t: CableTrace | null) => void
   setSection: (planes: readonly PlaneSpec[], anchor: Pt | null) => void
@@ -85,10 +88,12 @@ export function buildCables3d(
   devices: Devices,
   live: Record<string, LiveState>,
   pal: MapPalette,
-  opts: { k?: number; hidden?: (building: string, level: number) => boolean } = {},
+  opts: { k?: number; hidden?: (building: string, level: number) => boolean; mode?: ColorMode; telemetry?: TelemetrySnapshot } = {},
 ): Cable3d[] {
   const byId = new Map(devices.features.map((f) => [f.properties.id, f]))
   const out: Cable3d[] = []
+  const mode = opts.mode ?? 'status'
+  const telemetry = opts.telemetry ?? EMPTY_TELEMETRY
   for (const l of links) {
     const a = byId.get(l.a), b = byId.get(l.b)
     if (!a || !b) continue
@@ -98,12 +103,17 @@ export function buildCables3d(
     const f = explodeFactor(opts.k ?? EXPLODE_DEFAULT)
     const points = parts.xy.map(([x, y], i): Pt3 => [x, y, parts.z0[i] * f + parts.off[i]])
     const m = linkMeta(l, a, b)
-    const down = effStatus(a.properties, live) === 'down' || effStatus(b.properties, live) === 'down'
-    const color = down ? pal.sig.down : m.scope === 'backbone' ? pal.link.backbone : pal.link[l.kind]
-    const label = `${l.label ? `${l.label} · ` : ''}${m.scope === 'backbone' ? 'Backbone · ' : ''}${KIND_LABEL[l.kind]} · ${unit(m.meters, 'm', 1)}`
-    out.push({ id: l.id, a: l.a, b: l.b, label, down, points, z0: parts.z0, off: parts.off, color })
+    const tm = linkTelemetry(mode, l, a.properties, b.properties, m.scope === 'backbone', live, telemetry, pal)
+    const utilSuffix = tm.utilPct !== null ? ` · ${Math.round(tm.utilPct)}%` : ''
+    const label = `${l.label ? `${l.label} · ` : ''}${m.scope === 'backbone' ? 'Backbone · ' : ''}${KIND_LABEL[l.kind]} · ${unit(m.meters, 'm', 1)}${utilSuffix}`
+    out.push({ id: l.id, a: l.a, b: l.b, label, down: tm.down, warn: tm.warn, points, z0: parts.z0, off: parts.off, color: tm.color, widthScale: tm.widthScale })
   }
   return out
+}
+
+/** Kunci geometri kabel (tanpa warna/lebar): bila sama, update hanya mengganti uniform tanpa bangun ulang BufferGeometry. */
+export function cableShapeKey(cables: readonly Cable3d[]): string {
+  return cables.map((c) => `${c.id}|${c.points.map((p) => `${p[0]},${p[1]}`).join(',')}|${c.z0.join(',')}|${c.off.join(',')}`).join(';')
 }
 
 export function pointToSegmentDist(p: ScreenPt, a: ScreenPt, b: ScreenPt): number {
@@ -187,7 +197,7 @@ export function projectPolyline(
 // Kabel digambar sebagai pita berlebar tetap dalam piksel (garis GL selalu 1 px): tiap titik diduplikasi ±side lalu digeser tegak lurus arah garis di ruang layar
 const VERT = `
 attribute vec3 prevP; attribute vec3 nextP; attribute float side; attribute float dist;
-uniform vec2 res; uniform float width; uniform float mode;
+uniform vec2 res; uniform float width; uniform float widthScale; uniform float mode;
 uniform vec2 uBldOff; uniform float uInvMerc;
 varying float vD; varying vec3 vBldPos;
 void main() {
@@ -199,7 +209,7 @@ void main() {
   vec2 s = c.xy / c.w * res * 0.5, sn = cn.xy / cn.w * res * 0.5, sp = cp.xy / cp.w * res * 0.5;
   vec2 d = sn - sp;
   d = length(d) < 1e-4 ? vec2(1.0, 0.0) : normalize(d);
-  float w = (mode > 0.5 && mode < 1.5) ? width * 1.7 : width;
+  float w = ((mode > 0.5 && mode < 1.5) ? width * 1.7 : width) * widthScale;
   c.xy += vec2(-d.y, d.x) * side * w * 0.5 / (res * 0.5) * c.w;
   gl_Position = c;
 }`
@@ -254,7 +264,8 @@ export function createCables3dLayer(id = CABLES_3D_LAYER_ID): Cables3dLayer {
   let map: MaplibreMap | null = null
   let pending: Cable3d[] = []
   let entries: Entry[] = []
-  let metaById = new Map<string, { label: string; down: boolean }>()
+  let metaById = new Map<string, { label: string; down: boolean; warn?: boolean }>()
+  let shapeKey = ''
   let hasMatrix = false
   let k = EXPLODE_DEFAULT
   let trace: CableTrace | null = null
@@ -270,6 +281,19 @@ export function createCables3dLayer(id = CABLES_3D_LAYER_ID): Cables3dLayer {
     group.clear()
     entries = []
     metaById = new Map()
+    shapeKey = ''
+  }
+
+  // Polling telemetri / ganti mode warna tanpa bangun ulang geometri: hanya ubah uniform warna, lebar, dan meta
+  const restyle = (cables: Cable3d[]) => {
+    const byId = new Map(cables.map((c) => [c.id, c]))
+    for (const e of entries) {
+      const c = byId.get(e.id)
+      if (!c) continue
+      ;(e.mat.uniforms.color.value as THREE.Color).set(c.color).convertLinearToSRGB()
+      e.mat.uniforms.widthScale.value = c.widthScale ?? 1
+      metaById.set(c.id, { label: c.label, down: c.down, warn: c.warn })
+    }
   }
 
   const applyTrace = () => {
@@ -328,7 +352,7 @@ export function createCables3dLayer(id = CABLES_3D_LAYER_ID): Cables3dLayer {
     origin.makeTranslation(o.x, o.y, 0)
     const mp = mPerDeg(firstPt[1])
     const f = explodeFactor(k)
-    for (const { id: cableId, a, b, label, down, points, z0, off, color } of cables) {
+    for (const { id: cableId, a, b, label, down, warn, points, z0, off, color, widthScale } of cables) {
       if (points.length < 2) continue
       const pos = new Float32Array(points.length * 3)
       const dist = new Float32Array(points.length)
@@ -351,7 +375,7 @@ export function createCables3dLayer(id = CABLES_3D_LAYER_ID): Cables3dLayer {
         vertexShader: VERT, fragmentShader: FRAG, transparent: true, side: THREE.DoubleSide,
         uniforms: {
           color: { value: rawColor(color) }, hl: { value: rawColor(color) }, time: { value: 0 }, mode: { value: 0 }, dir: { value: 1 },
-          res: { value: new THREE.Vector2(1, 1) }, width: { value: CABLE_PX },
+          res: { value: new THREE.Vector2(1, 1) }, width: { value: CABLE_PX }, widthScale: { value: widthScale ?? 1 },
           uBldOff: { value: new THREE.Vector2(0, 0) }, uInvMerc: { value: 1 },
           uClipCount: { value: 0 }, uClip: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) },
         },
@@ -362,8 +386,9 @@ export function createCables3dLayer(id = CABLES_3D_LAYER_ID): Cables3dLayer {
       fillRibbon(entry)
       group.add(mesh)
       entries.push(entry)
-      metaById.set(cableId, { label, down })
+      metaById.set(cableId, { label, down, warn })
     }
+    shapeKey = cableShapeKey(cables)
     applyTrace()
     applySection()
   }
@@ -402,7 +427,9 @@ export function createCables3dLayer(id = CABLES_3D_LAYER_ID): Cables3dLayer {
     },
     update(cables) {
       pending = cables
-      rebuild(cables)
+      const nextKey = cableShapeKey(cables)
+      if (entries.length && nextKey === shapeKey) restyle(cables)
+      else rebuild(cables)
       map?.triggerRepaint()
     },
     setExplode(nk) {
