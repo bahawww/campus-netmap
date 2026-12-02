@@ -94,8 +94,11 @@ export function findIssues(d: Data): Issue[] {
   return out.sort((a, b) => (a.sev === b.sev ? 0 : a.sev === 'err' ? -1 : 1))
 }
 
+// Penanda hanya butuh bagian data yang dipakai jangkar; memudahkan pemanggilan dari MapView tanpa Data penuh
+type IssueData = Pick<Data, 'buildings' | 'rooms' | 'devices' | 'links'>
+
 // Titik jangkar penanda masalah di peta 2D; null bila entitas tak ditemukan atau geometri kosong
-export function issueAnchor(issue: Issue, data: Data): Pt | null {
+export function issueAnchor(issue: Issue, data: IssueData): Pt | null {
   if (!issue.ids.length) {
     const b = data.buildings.find((x) => x.id === issue.bid)
     if (!b) return null
@@ -131,10 +134,13 @@ export interface IssueGeoProps {
   level: number
 }
 
+// err lebih besar supaya tetap terbaca bila menumpuk dengan warn di lantai yang sama
+export const issueRadius = (sev: Issue['sev']): number => (sev === 'err' ? 6 : 4)
+
 // Konversi daftar isu menjadi titik GeoJSON hanya untuk gedung dan lantai aktif
 export function issuesToGeoJSON(
   issues: readonly Issue[],
-  data: Data,
+  data: IssueData,
   buildingId: string,
   level: number,
 ): FeatureCollection<Point, IssueGeoProps> {
