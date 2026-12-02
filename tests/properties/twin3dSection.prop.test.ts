@@ -11,7 +11,7 @@ import {
   type SectionBounds,
   type SectionState,
 } from '../../src/components/twin3dSection'
-import { pickTwin, type PickPoly } from '../../src/components/twin3dGeom'
+import { pickTwin, pickTwinAt, type PickPoly } from '../../src/components/twin3dGeom'
 
 const arbBounds: fc.Arbitrary<SectionBounds> = fc
   .tuple(
@@ -118,5 +118,35 @@ describe('pickTwin menghormati bidang potong', () => {
     const planesX = [{ nx: -1, ny: 0, nz: 0, c: 3.0 }]
     expect(pickTwin(down(5, 0), [dev], polys, () => 0, 1, planesX)).toBeNull()
     expect(pickTwin(down(1, 0), [dev], polys, () => 0, 1, planesX)).toEqual({ kind: 'slab', level: 1, at: [1, 0] })
+  })
+
+  it('properti: pickTwinAt tidak pernah mengenai bagian yang terpotong bidang', () => {
+    const polys = [poly(0, 0), poly(1, 4), poly(2, 8)]
+    const devs = [
+      { id: 'd0', level: 0, z0: 0, box: new THREE.Box3(new THREE.Vector3(-4, -4, 0.3), new THREE.Vector3(-2, -2, 1.3)) },
+      { id: 'd1', level: 1, z0: 4, box: new THREE.Box3(new THREE.Vector3(3, -1, 4.3), new THREE.Vector3(5, 1, 5.3)) },
+      { id: 'd2', level: 2, z0: 8, box: new THREE.Box3(new THREE.Vector3(-1, 3, 8.3), new THREE.Vector3(1, 5, 9.3)) },
+    ]
+    const bounds: SectionBounds = { minX: -10, maxX: 10, minY: -10, maxY: 10, minZ: 0, maxZ: 10 }
+    fc.assert(
+      fc.property(
+        arbState,
+        fc.double({ min: -12, max: 12, noNaN: true }),
+        fc.double({ min: -12, max: 12, noNaN: true }),
+        fc.double({ min: -0.4, max: 0.4, noNaN: true }),
+        fc.double({ min: -0.4, max: 0.4, noNaN: true }),
+        (st, ox, oy, dx, dy) => {
+          const planes = buildPlanes(st, bounds)
+          const dir = new THREE.Vector3(dx, dy, -1).normalize()
+          const ray = new THREE.Ray(new THREE.Vector3(ox, oy, 30), dir)
+          const res = pickTwinAt(ray, devs, polys, () => 0, 1, planes)
+          if (res) {
+            const hz = res.z0 + res.off + res.fh
+            expect(pointInSection(res.x, res.y, hz, planes, 1e-3)).toBe(true)
+          }
+        },
+      ),
+      { numRuns: 150 },
+    )
   })
 })
