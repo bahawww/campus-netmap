@@ -1,14 +1,18 @@
 import { MercatorCoordinate, type CustomLayerInterface, type Map as MaplibreMap } from 'maplibre-gl'
 import * as THREE from 'three'
 import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js'
-import type { Pt } from '../geo'
-import { EXPLODE_DEFAULT, deviceCube, explodeFactor } from '../links'
+import { center, insideNear, type Pt } from '../geo'
+import { EXPLODE_DEFAULT, deviceCube, elevation, explodeFactor } from '../links'
 import type { St } from '../live'
 import type { MapPalette } from '../mapPalette'
+import { SLAB_H } from './storeys3d'
 
 export const LABELS_3D_LAYER_ID = 'labels-3d'
 export const LABEL_MIN_ZOOM = 18.5
 export const LABEL_Z_OFFSET = 0.4 // m di atas puncak kubus perangkat
+export const ROOM_Z_OFFSET = SLAB_H + 0.3 // m di atas dasar lantai: label ruangan menempel di atas pelat
+export const ROOM_LABEL_MAX = 60 // batas jumlah label ruangan (lantai aktif didahulukan); sisanya tidak digambar
+export const ROOM_TEXT_MAX = 24 // karakter; teks lebih panjang dipotong dengan …
 
 export type Pt3 = [number, number, number]
 
@@ -19,6 +23,11 @@ export interface Label3d {
   off: number
   color: string
   halo: string
+  // Prioritas tabrakan (kecil menang): 1 perangkat mati, 2 perangkat lain, 3 ruangan di lantai aktif, 4 ruangan di lantai lain.
+  // Kartu hover (prioritas 0) bukan Label3d; layer menaruhnya paling dulu.
+  rank: number
+  room: boolean // label ruangan: lebih kecil dan lebih tenang dari label perangkat
+  dim: boolean // ruangan di lantai bukan aktif: lebih samar
 }
 
 // Kartu hover perangkat di 3D: menempel di puncak penanda, ikut kamera dan slider terurai
@@ -39,6 +48,14 @@ export interface Label3dSource {
   building: string
   level: number
   status: St
+}
+
+export interface RoomLabelSource {
+  text: string
+  ring: Pt[] // cincin ruangan tanpa titik penutup
+  building: string
+  level: number
+  active: boolean // lantai aktif
 }
 
 export interface Labels3dLayer extends CustomLayerInterface {
@@ -70,36 +87,60 @@ export function isLabelVisible(zoom: number, ndcX: number, ndcY: number, ndcZ: n
   return zoom >= LABEL_MIN_ZOOM && ndcZ >= -1 && ndcZ <= 1 && Math.abs(ndcX) <= 1.15 && Math.abs(ndcY) <= 1.15
 }
 
-// Kotak label di layar (px), teks 11px tebal ≈ 6.5px per karakter, tinggi baris + jarak 4px
+// Kotak label di layar (px), perangkat: teks 11px tebal ≈ 6.5px per karakter; ruangan: 10px ≈ 5.7px. Tinggi baris + jarak 4px
 type Box = [number, number, number, number]
 const LABEL_CHAR_W = 6.5
+const ROOM_CHAR_W = 5.7
 const LABEL_BOX_H = 18
-export function labelBox(x: number, y: number, w: number): Box {
-  return [x - w / 2 - 2, y - LABEL_BOX_H / 2, x + w / 2 + 2, y + LABEL_BOX_H / 2]
+const ROOM_BOX_H = 16
+export function labelBox(x: number, y: number, w: number, h = LABEL_BOX_H): Box {
+  return [x - w / 2 - 2, y - h / 2, x + w / 2 + 2, y + h / 2]
+}
+// Kartu hover: lebar maks 224px (max-w-56), tinggi ≈ 4 baris, bawahnya 12px di atas titik jangkar (bottom-3)
+export const CARD_W = 224
+export const CARD_H = 84
+export function cardBox(x: number, y: number): Box {
+  return [x - CARD_W / 2, y - 12 - CARD_H, x + CARD_W / 2, y - 12]
 }
 export function overlaps(a: Box, b: Box): boolean {
   return a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
 }
 
-export function buildLabels3d(items: readonly Label3dSource[], pal: MapPalette): Label3d[] {
+// Label ruangan: di titik tengah ruangan, di atas pelat lantainya. Basement (level < 0) dilewati seperti perangkat.
+export function buildRoomLabels3d(rooms: readonly RoomLabelSource[], pal: MapPalette): Label3d[] {
   const out: Label3d[] = []
-  // perangkat mati dulu: menang saat label bertabrakan
-  for (const item of [...items].sort((a, b) => Number(b.status === 'down') - Number(a.status === 'down'))) {
+  for (const r of rooms) {
+    if (r.level < 0 || !r.text || r.ring.length < 3) continue
+    const c = insideNear(r.ring, center(r.ring), 0)
+    const z0 = elevation(r.building, r.level)
+    const text = r.text.length > ROOM_TEXT_MAX ? r.text.slice(0, ROOM_TEXT_MAX - 1) + '…' : r.text
+    out.push({ text, pos: [c[0], c[1], z0 * explodeFactor(EXPLODE_DEFAULT) + ROOM_Z_OFFSET], z0, off: ROOM_Z_OFFSET, color: pal.surface.muted, halo: pal.room.halo, rank: r.active ? 3 : 4, room: true, dim: !r.active })
+  }
+  return out
+}
+
+// Urutan hasil = prioritas tabrakan: perangkat mati, perangkat lain, ruangan lantai aktif, ruangan lantai lain
+export function buildLabels3d(items: readonly Label3dSource[], pal: MapPalette, rooms: readonly RoomLabelSource[] = []): Label3d[] {
+  const out: Label3d[] = []
+  for (const item of items) {
     const pos = labelPos3d(item.pt, item.building, item.level)
     if (!pos) continue
     const { color, halo } = labelStyle3d(item.status, pal)
     const zp = labelZParts(item.building, item.level)!
-    out.push({ text: item.name, pos, z0: zp.z0, off: zp.off, color, halo })
+    out.push({ text: item.name, pos, z0: zp.z0, off: zp.off, color, halo, rank: item.status === 'down' ? 1 : 2, room: false, dim: false })
   }
-  return out
+  // lantai aktif dulu supaya pemangkasan ke ROOM_LABEL_MAX membuang lantai lain lebih dulu
+  const rl = buildRoomLabels3d([...rooms].sort((a, b) => Number(b.active) - Number(a.active)), pal).slice(0, ROOM_LABEL_MAX)
+  return [...out, ...rl].sort((a, b) => a.rank - b.rank) // sort stabil: urutan masuk dipertahankan dalam satu prioritas
 }
 
 const makeLabelEl = (l: Label3d): HTMLDivElement => {
   const el = document.createElement('div')
   el.textContent = l.text
   el.style.fontFamily = 'var(--font-sans, "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif)'
-  el.style.fontSize = '11px'
-  el.style.fontWeight = '700'
+  el.style.fontSize = l.room ? '10px' : '11px'
+  el.style.fontWeight = l.room ? '600' : '700'
+  if (l.dim) el.style.opacity = '0.55'
   el.style.lineHeight = '1.2'
   el.style.whiteSpace = 'nowrap'
   el.style.userSelect = 'none'
@@ -176,7 +217,7 @@ export function createLabels3dLayer(id = LABELS_3D_LAYER_ID): Labels3dLayer {
       const mc = MercatorCoordinate.fromLngLat([l.pos[0], l.pos[1]], 0)
       const obj = new CSS2DObject(makeLabelEl(l))
       obj.position.set(mc.x - o.x, mc.y - o.y, zOf(l.z0, l.off))
-      obj.userData = { z0: l.z0, off: l.off, w: l.text.length * LABEL_CHAR_W }
+      obj.userData = { z0: l.z0, off: l.off, w: l.text.length * (l.room ? ROOM_CHAR_W : LABEL_CHAR_W), h: l.room ? ROOM_BOX_H : LABEL_BOX_H }
       group.add(obj)
     }
   }
@@ -215,14 +256,19 @@ export function createLabels3dLayer(id = LABELS_3D_LAYER_ID): Labels3dLayer {
       renderer.domElement.style.display = ''
       camera.projectionMatrix.fromArray(args.defaultProjectionData.mainMatrix).multiply(origin)
       placed.length = 0
+      // Prioritas 0: kartu hover menempati kotaknya lebih dulu, label lain yang menabraknya disembunyikan
+      if (card) {
+        tmpVec.copy(card.obj.position).applyMatrix4(camera.projectionMatrix)
+        card.obj.visible = isLabelVisible(LABEL_MIN_ZOOM, tmpVec.x, tmpVec.y, tmpVec.z)
+        if (card.obj.visible) placed.push(cardBox((tmpVec.x * 0.5 + 0.5) * lastW, (0.5 - tmpVec.y * 0.5) * lastH))
+      }
+      // group.children sudah berurutan prioritas (lihat buildLabels3d); yang menabrak label sebelumnya disembunyikan
       for (const child of group.children) {
+        if (child === card?.obj) continue
         tmpVec.copy(child.position).applyMatrix4(camera.projectionMatrix)
-        // kartu hover tidak ikut batas zoom; label biasa ya
-        const isCard = child === card?.obj
-        child.visible = isLabelVisible(isCard ? LABEL_MIN_ZOOM : zoom, tmpVec.x, tmpVec.y, tmpVec.z)
-        if (!child.visible || isCard) continue
-        // Label yang menabrak label sebelumnya disembunyikan (urutan = prioritas, perangkat mati dulu)
-        const b = labelBox((tmpVec.x * 0.5 + 0.5) * lastW, (0.5 - tmpVec.y * 0.5) * lastH, (child.userData.w as number))
+        child.visible = isLabelVisible(zoom, tmpVec.x, tmpVec.y, tmpVec.z)
+        if (!child.visible) continue
+        const b = labelBox((tmpVec.x * 0.5 + 0.5) * lastW, (0.5 - tmpVec.y * 0.5) * lastH, child.userData.w as number, child.userData.h as number)
         child.visible = !placed.some((p) => overlaps(p, b))
         if (child.visible) placed.push(b)
       }
