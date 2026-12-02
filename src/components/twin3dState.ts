@@ -9,15 +9,17 @@ import type { Labels3dLayer } from './labels3d'
 import type { Twin3dLayer } from './twin3dScene'
 import { EXPLODE_STATE, addBookmark, clampExplode, createTween, loadBookmarks, nextExplodePreset, saveBookmarks, startOrbit, tracePath, traceCable, type CamBookmark, type Trace, type ViewMode } from './twin3d'
 import { DEFAULT_SECTION, type SectionState } from './twin3dSection'
+import { rulerLabelAnchor, type RulerPt3d } from './twin3dRuler'
 import { uid } from '../uid'
 
 // Cari-tahu apakah fokus ada di kolom isian (jangan bajak tombol E / Esc)
 const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))
 
 // Satu pintu untuk fitur Digital Twin 3D: terurai, mode tampilan, jejak kabel, bookmark kamera, putar 360
-export function useTwin3d({ mapRef, show3d, devices, links, traceColor, cables, labels, scene, coverage, explodeRef, onEscape }: {
+export function useTwin3d({ mapRef, show3d, buildingId, devices, links, traceColor, cables, labels, scene, coverage, explodeRef, onEscape }: {
   mapRef: MutableRefObject<MapRef | null>
   show3d: boolean
+  buildingId: string
   devices: Devices
   links: Link[]
   traceColor: string
@@ -35,6 +37,8 @@ export function useTwin3d({ mapRef, show3d, devices, links, traceColor, cables, 
   const [orbiting, setOrbiting] = useState(false)
   const [section, setSection] = useState<SectionState>(DEFAULT_SECTION)
   const resetSection = useCallback(() => setSection((s) => (s.active ? { ...s, active: false } : s)), [])
+  const [rulerActive, setRulerActive] = useState(false)
+  const [rulerPts, setRulerPts] = useState<RulerPt3d[]>([])
   const stopOrbit = useRef<(() => void) | null>(null)
 
   const apply = useCallback((k: number) => {
@@ -106,9 +110,24 @@ export function useTwin3d({ mapRef, show3d, devices, links, traceColor, cables, 
     setOrbiting(true)
     stopOrbit.current = startOrbit(m, () => { stopOrbit.current = null; setOrbiting(false) })
   }, [mapRef])
-  useEffect(() => { if (!show3d) stopOrbit.current?.() }, [show3d])
+  useEffect(() => { if (!show3d) { stopOrbit.current?.(); setRulerActive(false); setRulerPts([]) } }, [show3d])
+  useEffect(() => { setRulerPts([]) }, [buildingId])
 
-  // Pintasan: E = ganti preset terurai, Esc = hapus jejak
+  const toggleRuler = useCallback(() => setRulerActive((v) => { if (v) setRulerPts([]); return !v }), [])
+  const addRulerPt = useCallback((p: RulerPt3d) => setRulerPts((cur) => (cur.length >= 2 ? [p] : [...cur, p])), [])
+  const clearRuler = useCallback(() => { setRulerActive(false); setRulerPts([]) }, [])
+  const rulerStateRef = useRef({ show3d, rulerPts, buildingId })
+  const reapplyRuler = useCallback(() => {
+    const { show3d: s3, rulerPts: pts, buildingId: bid } = rulerStateRef.current
+    scene.current?.layer.setRuler(s3 && pts.length ? pts : null)
+    labels.current?.layer.setRulerLabel(s3 && pts.length >= 2 ? rulerLabelAnchor(pts[0], pts[1], bid) : null)
+  }, [scene, labels])
+  useEffect(() => {
+    rulerStateRef.current = { show3d, rulerPts, buildingId }
+    reapplyRuler()
+  }, [show3d, rulerPts, buildingId, reapplyRuler])
+
+  // Pintasan: E = ganti preset terurai, Esc = hapus jejak & penggaris 3D
   const escRef = useRef(onEscape)
   useEffect(() => { escRef.current = onEscape })
   useEffect(() => {
@@ -117,11 +136,16 @@ export function useTwin3d({ mapRef, show3d, devices, links, traceColor, cables, 
       if (e.repeat || typing(e.target) || e.ctrlKey || e.metaKey || e.altKey) return
       if (document.querySelector('dialog[open], [role=menu]')) return // dialog / menu terbuka memegang tombolnya sendiri
       if (e.key === 'e' || e.key === 'E') { e.preventDefault(); setExplode(nextExplodePreset(explodeTarget.current)) }
-      else if (e.key === 'Escape') { setTraceSel(null); resetSection(); escRef.current?.() }
+      else if (e.key === 'Escape') {
+        setTraceSel(null)
+        if (rulerActive) clearRuler()
+        else resetSection()
+        escRef.current?.()
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [show3d, setExplode, resetSection])
+  }, [show3d, setExplode, rulerActive, clearRuler, resetSection])
 
-  return { explode, setExplode, mode, setMode, trace, traceDevices, reapplyTrace, traceSel, setTraceSel, bookmarks, saveBookmark, removeBookmark, gotoBookmark, orbiting, toggleOrbit, section, setSection, resetSection }
+  return { explode, setExplode, mode, setMode, trace, traceDevices, reapplyTrace, traceSel, setTraceSel, bookmarks, saveBookmark, removeBookmark, gotoBookmark, orbiting, toggleOrbit, section, setSection, resetSection, rulerActive, toggleRuler, rulerPts, addRulerPt, clearRuler, reapplyRuler }
 }

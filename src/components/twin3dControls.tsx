@@ -12,13 +12,14 @@ const AXES: { key: SectionAxis; label: string; title: string }[] = [
   { key: 'z', label: 'Z', title: 'Bidang potong sumbu Z (elevasi)' },
 ]
 
-// Kontrol Digital Twin 3D: mode tampilan lantai, slider terurai, bidang potong X/Y/Z, bookmark kamera, putar 360. Berada di samping tombol 2D/3D peta.
-export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, onSave, onGo, onRemove, orbiting, onOrbit, section = DEFAULT_SECTION, onSection, onResetSection, className }: {
+// Kontrol Digital Twin 3D: mode tampilan lantai, slider terurai, bidang potong X/Y/Z, penggaris 3D, bookmark kamera, putar 360. Berada di samping tombol 2D/3D peta.
+export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, onSave, onGo, onRemove, orbiting, onOrbit, section = DEFAULT_SECTION, onSection, onResetSection, rulerActive, onRuler, className }: {
   mode: ViewMode; onMode: (m: ViewMode) => void
   explode: number; onExplode: (k: number) => void
   bookmarks: CamBookmark[]; onSave: () => void; onGo: (b: CamBookmark) => void; onRemove: (id: string) => void
   orbiting: boolean; onOrbit: () => void
   section?: SectionState; onSection?: (s: SectionState) => void; onResetSection?: () => void
+  rulerActive?: boolean; onRuler?: () => void
   className?: string
 }) {
   const upd = (patch: Partial<SectionState>) => onSection?.({ ...section, ...patch })
@@ -36,6 +37,7 @@ export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, on
         {onSection && (
           <button type="button" className={cx(btn, section.active && onBtn)} onClick={() => upd({ active: !section.active })} aria-pressed={section.active} title="Aktifkan bidang potong X/Y/Z (Esc untuk matikan)">Potong 3D</button>
         )}
+        {onRuler && <button type="button" className={cx(btn, rulerActive && onBtn)} onClick={onRuler} aria-pressed={!!rulerActive} title="Ukur jarak 3D titik ke titik (Esc untuk batal)">Ukur 3D</button>}
         <button type="button" className={btn} onClick={onSave} disabled={bookmarks.length >= BOOKMARK_MAX} title={bookmarks.length >= BOOKMARK_MAX ? `Maksimal ${BOOKMARK_MAX} sudut` : 'Simpan sudut kamera sekarang'}>+ Sudut</button>
         {bookmarks.map((b) => (
           <span key={b.id} className="inline-flex items-center overflow-hidden rounded-ctl bg-(--color-surface-2)">
