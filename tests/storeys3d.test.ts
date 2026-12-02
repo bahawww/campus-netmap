@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SLAB_H, WALL_FRAC, WALL_GAP, buildStoreys3d, wallQuad } from '../src/components/storeys3d'
+import { CAP_H, SLAB_H, WALL_FRAC, WALL_GAP, buildStoreys3d, wallQuad } from '../src/components/storeys3d'
 import { Z_EXAG, setFloorHeights } from '../src/links'
 import type { Building, Rooms } from '../src/types'
 
@@ -9,6 +9,24 @@ const room = { type: 'Feature', properties: { id: 'r', building: 'A', level: 1, 
 const rooms = { type: 'FeatureCollection', features: [room] } as unknown as Rooms
 
 describe('storeys 3D', () => {
+  it('massing: satu balok per gedung sampai atap + tutup status; tinggi mengikuti terurai', () => {
+    setFloorHeights([b])
+    const f = buildStoreys3d([b], rooms)
+    const mass = f.filter((x) => x.properties.kind === 'mass'), cap = f.filter((x) => x.properties.kind === 'cap')
+    expect(mass).toHaveLength(1)
+    expect(cap).toHaveLength(4) // bingkai atap: 1 segmen per sisi
+    const m = mass[0].properties, c = cap[0].properties
+    // top = z0·f + offTop + fh·f; k=0 → f=1: 2 lantai × 4 m
+    expect(m.z0 + m.offTop + m.fh).toBe(8)
+    expect(m.fh * Z_EXAG).toBe(8 * Z_EXAG) // terurai penuh: ikut faktor f
+    expect(c.z0 + c.off).toBe(8 - CAP_H)
+    expect(c.z0 + c.offTop).toBeGreaterThan(8)
+  })
+  it('gedung tanpa lantai di atas tanah tidak punya massing', () => {
+    const base = { ...b, floors: [{ level: -1, height: 3 }] } as unknown as Building
+    setFloorHeights([base])
+    expect(buildStoreys3d([base], rooms).filter((x) => x.properties.kind === 'mass')).toHaveLength(0)
+  })
   it('pelat tipis per lantai + dinding dengan celah ke lantai di atasnya', () => {
     setFloorHeights([b])
     const f = buildStoreys3d([b], rooms)
