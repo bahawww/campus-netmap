@@ -1,4 +1,5 @@
 import { bbox, inRing, mPerDeg, open, type Pt } from './geo'
+import { SLAB_H } from './components/storeys3d'
 import type { Building, Devices, Rooms } from './types'
 
 // Perkiraan sinyal WiFi per lantai: model log-distance + redaman per tembok yang dilewati.
@@ -6,14 +7,26 @@ import type { Building, Devices, Rooms } from './types'
 export const DEFAULT_TX = 20 // dBm
 export const DEAD_DBM = -75 // di bawah ini = tak layak
 export const WALL_DB = 5
+export const COVERAGE_3D_OFF = SLAB_H + 0.02
+export const COVERAGE_3D_TOP = SLAB_H + 0.08
 
 const ccw = (a: Pt, b: Pt, c: Pt) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
 const hit = (a: Pt, b: Pt, c: Pt, d: Pt) => ccw(a, b, c) * ccw(a, b, d) < 0 && ccw(c, d, a) * ccw(c, d, b) < 0
 
-export interface Coverage { cells: GeoJSON.FeatureCollection; deadPct: number; apCount: number; cellM: number }
+// Pita RSSI sama dengan ekspresi step 2D: 0 >= -60, 1 >= -70, 2 >= -75, 3 < -75
+export type RssiBand = 0 | 1 | 2 | 3
+export const rssiBand = (rssi: number): RssiBand => (rssi >= -60 ? 0 : rssi >= -70 ? 1 : rssi >= -75 ? 2 : 3)
+
+export interface CoverageCell { x: number; y: number; row: number; col: number; rssi: number }
+export interface Coverage { cells: GeoJSON.FeatureCollection; deadPct: number; apCount: number; cellM: number; sx: number; sy: number; grid: CoverageCell[] }
+export interface Coverage3dFeature {
+  type: 'Feature'
+  properties: { band: RssiBand; z0: number; off: number; offTop: number; fh: number }
+  geometry: GeoJSON.Polygon
+}
 
 export interface CoverageGrid {
-  cells: { x: number; y: number; c: Pt }[]
+  cells: { x: number; y: number; c: Pt; row: number; col: number }[]
   sx: number
   sy: number
   cellM: number
@@ -39,12 +52,12 @@ export function buildCoverageGrid(b: Building, level: number, rooms: Rooms): Cov
     })
   }
   const sx = cellM / m.x, sy = cellM / m.y
-  const cells: { x: number; y: number; c: Pt }[] = []
-  for (let y = box.minY; y < box.maxY; y += sy) {
-    for (let x = box.minX; x < box.maxX; x += sx) {
+  const cells: { x: number; y: number; c: Pt; row: number; col: number }[] = []
+  for (let row = 0, y = box.minY; y < box.maxY; row++, y += sy) {
+    for (let col = 0, x = box.minX; x < box.maxX; col++, x += sx) {
       const c: Pt = [x + sx / 2, y + sy / 2]
       if (!inRing(c, outline)) continue
-      cells.push({ x, y, c })
+      cells.push({ x, y, c, row, col })
     }
   }
   return { cells, sx, sy, cellM, m, walls }
@@ -74,11 +87,38 @@ export function computeCoverage(b: Building, level: number, rooms: Rooms, device
     for (let i = 0; i < best.length; i++) if (r[i] > best[i]) best[i] = r[i]
   }
   let dead = 0
-  const feats: GeoJSON.Feature[] = grid.cells.map(({ x, y }, i) => {
+  const cells: CoverageCell[] = []
+  const feats: GeoJSON.Feature[] = grid.cells.map(({ x, y, row, col }, i) => {
     if (best[i] < DEAD_DBM) dead++
-    return { type: 'Feature', properties: { rssi: Math.round(best[i]) }, geometry: { type: 'Polygon', coordinates: [[[x, y], [x + grid.sx, y], [x + grid.sx, y + grid.sy], [x, y + grid.sy], [x, y]]] } }
+    const rssi = Math.round(best[i])
+    cells.push({ x, y, row, col, rssi })
+    return { type: 'Feature', properties: { rssi }, geometry: { type: 'Polygon', coordinates: [[[x, y], [x + grid.sx, y], [x + grid.sx, y + grid.sy], [x, y + grid.sy], [x, y]]] } }
   })
-  return { cells: { type: 'FeatureCollection', features: feats }, deadPct: grid.cells.length ? (dead / grid.cells.length) * 100 : 0, apCount: aps.length, cellM: grid.cellM }
+  return { cells: { type: 'FeatureCollection', features: feats }, deadPct: grid.cells.length ? (dead / grid.cells.length) * 100 : 0, apCount: aps.length, cellM: grid.cellM, sx: grid.sx, sy: grid.sy, grid: cells }
+}
+
+// Lembar coverage 3D: gabung sel sebaris yang bersebelahan dan sepita (run-length) agar jumlah poligon ekstrusi jauh lebih sedikit
+export function buildCoverage3d(cov: Coverage, z0: number): GeoJSON.FeatureCollection<GeoJSON.Polygon, Coverage3dFeature['properties']> {
+  const { grid, sx, sy } = cov
+  const features: Coverage3dFeature[] = []
+  let i = 0
+  while (i < grid.length) {
+    const start = grid[i]
+    const band = rssiBand(start.rssi)
+    let end = start
+    while (i + 1 < grid.length && grid[i + 1].row === start.row && grid[i + 1].col === end.col + 1 && rssiBand(grid[i + 1].rssi) === band) {
+      i++
+      end = grid[i]
+    }
+    const x0 = start.x, x1 = end.x + sx, y0 = start.y, y1 = start.y + sy
+    features.push({
+      type: 'Feature',
+      properties: { band, z0, off: COVERAGE_3D_OFF, offTop: COVERAGE_3D_TOP, fh: 0 },
+      geometry: { type: 'Polygon', coordinates: [[[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]]] },
+    })
+    i++
+  }
+  return { type: 'FeatureCollection', features }
 }
 
 // Hasil terakhir disimpan: panel dan peta memakai hasil yang sama tanpa hitung ulang

@@ -18,14 +18,14 @@ import Collaborators from './Collaborators'
 import Ruler from './Ruler'
 import ContextMenu from './editor/ContextMenu'
 import { follow, setPresence, useFollow, usePeers } from '../collab'
-import { coverageCached } from '../coverage'
+import { buildCoverage3d, coverageCached } from '../coverage'
 import { useAnalysis } from '../analysis'
 import { splitPreview } from '../split'
 import { effStatus, useLiveDevices } from '../live'
 import { useAlarms } from '../alarms'
 import { muteStyleLayer } from '../basemap'
 import { useTheme } from '../theme'
-import { EXPLODE_DEFAULT, deviceCube, linkMeta } from '../links'
+import { EXPLODE_DEFAULT, deviceCube, elevation, linkMeta } from '../links'
 import { buildStoreys3d } from './storeys3d'
 import { BASE_EXPR, TOP_EXPR, floorTier } from './twin3d'
 import { useTwin3d } from './twin3dState'
@@ -100,6 +100,7 @@ const AUTO_OVERVIEW_ZOOM = 17.2 // zoom out di bawah ini (oleh pengguna, bukan s
 const PITCH_3D = 60 // derajat; makin curam, tiap lantai makin terbaca
 const HOME = { center: [110.43417, -7.05281] as [number, number], zoom: 17 } // tampilan awal: kampus Polines
 const ids = (a: string[]): FilterSpecification => ['in', ['get', 'id'], ['literal', a]]
+const EMPTY_FC: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
 
 const GESTURE_ID = {
   'CooperativeGesturesHandler.WindowsHelpText': 'Tahan Ctrl sambil scroll untuk memperbesar peta',
@@ -472,6 +473,8 @@ export default function MapView({
     }),
   }), [doorsData, rooms])
   const coverage = useMemo(() => (showCoverage && !overview && !focusOn ? coverageCached(building, level, rooms, devices, wallDb) : null), [showCoverage, overview, focusOn, building, level, rooms, devices, wallDb])
+  // Lembar coverage 3D di atas pelat lantai aktif; basement dilewati karena 3D mulai dari level 0
+  const coverage3d = useMemo<GeoJSON.FeatureCollection>(() => (show3d && coverage && level >= 0 ? buildCoverage3d(coverage, elevation(building.id, level)) : EMPTY_FC), [show3d, coverage, building, level])
   const hlIds = (a: string[] | undefined): FilterSpecification => ids(a ?? [])
   const hlColor = hl?.kind === 'impact' ? pal.sig.down : pal.sig.select
   const selected = devices.features.find((f) => f.properties.id === selectedId)
@@ -897,7 +900,7 @@ export default function MapView({
 
       {coverage && (
         <Source id="coverage" type="geojson" data={coverage.cells}>
-          <Layer id="coverage-fill" type="fill" minzoom={FLOOR_ZOOM} paint={{ 'fill-antialias': false, 'fill-opacity': 0.5, 'fill-color': ['step', ['get', 'rssi'], pal.rssi[3], -75, pal.rssi[2], -70, pal.rssi[1], -60, pal.rssi[0]] }} />
+          <Layer id="coverage-fill" type="fill" minzoom={FLOOR_ZOOM} layout={{ visibility: show3d ? 'none' : 'visible' }} paint={{ 'fill-antialias': false, 'fill-opacity': 0.5, 'fill-color': ['step', ['get', 'rssi'], pal.rssi[3], -75, pal.rssi[2], -70, pal.rssi[1], -60, pal.rssi[0]] }} />
         </Source>
       )}
 
@@ -1055,6 +1058,10 @@ export default function MapView({
         {/* Bingkai tepi pelat: tepi tajam + pembawa status kesehatan lantai (oranye/merah hanya di bingkai, bukan seluruh pelat) */}
         <Layer id="bld-3d-rim" type="fill-extrusion" minzoom={LOD_ZOOM} filter={['all', ['==', ['get', 'kind'], 'rim'], ['<=', ['get', 'tier'], 1]]} layout={{ visibility: show3d ? 'visible' : 'none' }} paint={{ 'fill-extrusion-color': ['match', ['get', 'health'], 'warn', pal.bld.outlineWarn, 'down', pal.bld.outlineDown, ['case', ['get', 'cur'], pal.b3d.curEdge, pal.b3d.edge]], 'fill-extrusion-base': BASE_EXPR, 'fill-extrusion-height': TOP_EXPR, 'fill-extrusion-opacity': 1, 'fill-extrusion-vertical-gradient': false }} />
         <Layer id="bld-3d-rim-ghost" type="fill-extrusion" minzoom={LOD_ZOOM} filter={['all', ['==', ['get', 'kind'], 'rim'], ['==', ['get', 'tier'], 2]]} layout={{ visibility: show3d ? 'visible' : 'none' }} paint={{ 'fill-extrusion-color': ['match', ['get', 'health'], 'warn', pal.bld.outlineWarn, 'down', pal.bld.outlineDown, pal.b3d.ghostWall], 'fill-extrusion-base': BASE_EXPR, 'fill-extrusion-height': TOP_EXPR, 'fill-extrusion-opacity': 0.55, 'fill-extrusion-vertical-gradient': false }} />
+      </Source>
+      {/* Dipasang tepat setelah pelat bld-3d dan sebelum ghost/dinding agar tidak terpotong depth buffer dinding transparan maupun lantai atas */}
+      <Source id="coverage-3d" type="geojson" data={coverage3d}>
+        <Layer id="coverage-3d" beforeId="bld-3d-ghost-slab" type="fill-extrusion" minzoom={LOD_ZOOM} layout={{ visibility: show3d ? 'visible' : 'none' }} paint={{ 'fill-extrusion-color': ['match', ['get', 'band'], 0, pal.rssi[0], 1, pal.rssi[1], 2, pal.rssi[2], pal.rssi[3]], 'fill-extrusion-base': BASE_EXPR, 'fill-extrusion-height': TOP_EXPR, 'fill-extrusion-opacity': 0.6, 'fill-extrusion-vertical-gradient': false }} />
       </Source>
       <Source id="dev-3d" type="geojson" data={devices3d}>
         <Layer id="dev-3d" type="fill-extrusion" layout={{ visibility: show3d ? 'visible' : 'none' }} paint={{ 'fill-extrusion-color': ['case', ['get', 'dim'], pal.b3d.dim, ['==', ['get', 'part'], 'stem'], pal.b3d.stem, ['get', 'sel'], pal.sig.select, ['in', ['get', 'id'], ['literal', maint]], pal.sig.maint, ['match', ['get', 'status'], 'down', pal.sig.down, 'none', pal.sig.unknown, pal.sig.normal]], 'fill-extrusion-base': BASE_EXPR, 'fill-extrusion-height': TOP_EXPR, 'fill-extrusion-opacity': 1 }} />
