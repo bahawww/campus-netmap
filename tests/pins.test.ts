@@ -18,6 +18,7 @@ const pub = {
   links: j('links.json'),
   doors: j('doors.geojson').features,
   pins: [] as unknown[],
+  views: [] as unknown[],
 }
 const tick = () => new Promise((r) => setTimeout(r, 0))
 

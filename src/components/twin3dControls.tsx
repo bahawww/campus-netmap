@@ -1,8 +1,9 @@
 import { Segmented } from './ui/Segmented'
 import { TelemetryControls } from './TelemetryControls'
 import { cx } from '../ui'
-import { BOOKMARK_MAX, VIEW_MODES, type CamBookmark, type ViewMode } from './twin3d'
+import { BOOKMARK_MAX, VIEW_MODES, type CamBookmark, type TwinViewState, type ViewMode } from './twin3d'
 import { DEFAULT_SECTION, type SectionAxis, type SectionState } from './twin3dSection'
+import { TwinViewBar } from './TwinViewBar'
 import { EXPLODE_MAX } from '../links'
 
 const btn = 'h-7 rounded-ctl px-2 text-micro font-title text-(--color-fg) hover:bg-(--color-surface-2) focus-visible:outline-2 focus-visible:outline-(--color-accent) disabled:opacity-40'
@@ -14,10 +15,11 @@ const AXES: { key: SectionAxis; label: string; title: string }[] = [
 ]
 
 // Kontrol Digital Twin 3D: mode tampilan lantai, slider terurai, bidang potong X/Y/Z, penggaris 3D, bookmark kamera, putar 360. Berada di samping tombol 2D/3D peta.
-export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, onSave, onGo, onRemove, orbiting, onOrbit, section = DEFAULT_SECTION, onSection, onResetSection, rulerActive, onRuler, className }: {
+export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, onSave, onGo, onRemove, onCapture, orbiting, onOrbit, section = DEFAULT_SECTION, onSection, onResetSection, rulerActive, onRuler, className }: {
   mode: ViewMode; onMode: (m: ViewMode) => void
   explode: number; onExplode: (k: number) => void
   bookmarks: CamBookmark[]; onSave: () => void; onGo: (b: CamBookmark) => void; onRemove: (id: string) => void
+  onCapture?: () => TwinViewState | null
   orbiting: boolean; onOrbit: () => void
   section?: SectionState; onSection?: (s: SectionState) => void; onResetSection?: () => void
   rulerActive?: boolean; onRuler?: () => void
@@ -70,6 +72,7 @@ export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, on
       <div className="border-t border-(--color-border) pt-1.5">
         <TelemetryControls compact />
       </div>
+      {onCapture && <TwinViewBar onCapture={onCapture} onGo={onGo} />}
     </div>
   )
 }

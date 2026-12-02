@@ -12,7 +12,7 @@ export type MapData = Record<Kind, unknown[]>
 export const doc = getYDoc('netmap')
 
 export const capture = (): MapData => Object.fromEntries(KINDS.map((k) => [k, [...doc.getMap(k).values()]])) as MapData
-export const counts = (d: MapData) => Object.fromEntries(KINDS.map((k) => [k, d[k].length]))
+export const counts = (d: MapData) => Object.fromEntries(KINDS.map((k) => [k, (d[k] ?? []).length]))
 
 // Ganti seluruh isi peta dalam satu transaksi (semua editor online ikut berubah). Hanya entitas yang beda yang ditulis.
 export function replaceAll(d: MapData, origin: unknown = SERVER) {
@@ -33,7 +33,7 @@ export function readSeed(dir: string): MapData | null {
   const json = (n: string, fallback: unknown) => (existsSync(f(n)) ? JSON.parse(readFileSync(f(n), 'utf8')) : fallback)
   const b = json('building.json', [])
   const fc = (n: string) => (json(n, { features: [] }) as { features: unknown[] }).features
-  return { buildings: Array.isArray(b) ? b : [b], rooms: fc('rooms.geojson'), devices: fc('devices.geojson'), links: json('links.json', []), doors: fc('doors.geojson'), pins: json('pins.json', []) }
+  return { buildings: Array.isArray(b) ? b : [b], rooms: fc('rooms.geojson'), devices: fc('devices.geojson'), links: json('links.json', []), doors: fc('doors.geojson'), pins: json('pins.json', []), views: json('views.json', []) }
 }
 
 const COMPACT_AT = 2000 // jumlah baris update sebelum dipadatkan jadi satu
