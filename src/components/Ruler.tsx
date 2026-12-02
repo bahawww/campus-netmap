@@ -5,6 +5,7 @@ import { bbox, mPerDeg, type Pt } from '../geo'
 import { usePointer } from '../editorStore'
 import { useTheme } from '../theme'
 import { MAP } from '../mapPalette'
+import { num } from '../format'
 
 const STEPS = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500]
 const R = 22 // tebal penggaris (px)
@@ -41,7 +42,7 @@ export default function Ruler({ mapRef, outline }: { mapRef: RefObject<MapRef | 
   const ys = ticks((br.lat - b.minY) * k.y, (tl.lat - b.minY) * k.y, step)
   const xm = ticks((tl.lng - b.minX) * k.x, (br.lng - b.minX) * k.x, step / 5)
   const ym = ticks((br.lat - b.minY) * k.y, (tl.lat - b.minY) * k.y, step / 5)
-  const fmt = (v: number) => (step < 1 ? v.toFixed(1) : String(Math.round(v)))
+  const fmt = (v: number) => (step < 1 ? num(v, 1) : String(Math.round(v)))
   const cp = p ? m.project(p) : null
   const pal = dark ? MAP.dark : MAP.light
   const bg = pal.surface.surface

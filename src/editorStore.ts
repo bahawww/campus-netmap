@@ -2,11 +2,15 @@ import { create } from 'zustand'
 import { useShallow } from 'zustand/react/shallow'
 import { angleDeg, bbox, center, flipPt, inBuilding, inRing, nearestOnRing, orientStair, pointInRing, polar, mPerDeg, open, pointBox, rectRing, resizeToM, rotatePt, sizeM, snapBox, snapTol, translate, type Box, type Guide, type Pt } from './geo'
 import { useDataStore, type NewDevice, type NewRoom } from './dataStore'
+import { undo, undoManager } from './collab'
+import { toast } from './components/ui/Toast'
 import { stairInfo } from './stairs'
+import { cutTargets } from './split'
+import { categoryOf, isPickable } from './editorLayers'
 import { useMapStore } from './store'
 import type { DeviceType, LinkKind, StairShape } from './types'
 
-export type Tool = 'select' | 'rect' | 'poly' | 'device' | 'link' | 'brect' | 'bpoly' | 'ruler' | 'door' | 'stair' | 'void' // brect/bpoly = gambar denah gedung baru
+export type Tool = 'select' | 'rect' | 'poly' | 'device' | 'link' | 'brect' | 'bpoly' | 'ruler' | 'door' | 'stair' | 'void' | 'split' // brect/bpoly = gambar denah gedung baru
 export type Mode = 'rooms' | 'building'
 export type Arrange = 'left' | 'cx' | 'right' | 'top' | 'cy' | 'bottom' | 'distH' | 'distV'
 
@@ -84,6 +88,7 @@ interface EditorState {
   arrange: (k: Arrange) => void
   matchSize: (dim: 'w' | 'h') => void
   mergeRooms: () => void
+  cutRooms: (a: Pt, b: Pt) => void // pisau: potong ruangan terpilih (atau semua yang ditembus) dengan garis a→b
 }
 
 // Klik di peta sesudah drag handle jangan dianggap klik kosong (membatalkan pilihan)
@@ -116,8 +121,10 @@ const inHere = (f: { properties: { building: string; level: number } }) => {
   const { bid, level } = here()
   return f.properties.building === bid && f.properties.level === level
 }
-const roomsHere = () => (useDataStore.getState().data?.rooms.features ?? []).filter(inHere)
-const devicesHere = () => (useDataStore.getState().data?.devices.features ?? []).filter(inHere)
+export const roomsHere = () => (useDataStore.getState().data?.rooms.features ?? []).filter(inHere)
+export const devicesHere = () => (useDataStore.getState().data?.devices.features ?? []).filter(inHere)
+// Layer tersembunyi/terkunci (src/editorLayers.ts) tidak ikut pilih semua, Tab, dan kotak pilih
+const pickableHere = <T extends { properties: object }>(fs: T[]) => fs.filter((f) => isPickable(categoryOf(f)))
 
 const OUT = 'Di luar denah gedung'
 export const activeBuilding = () => useDataStore.getState().data?.buildings.find((b) => b.id === useMapStore.getState().buildingId)
@@ -129,6 +136,15 @@ export const othersBoxes = (exclude: string[]): Box[] => {
   if (mode === 'building' || tool === 'brect' || tool === 'bpoly') return (data?.buildings ?? []).filter((b) => !exclude.includes(b.id)).map((b) => bbox(b.outline))
   const b = activeBuilding()
   return [...(b ? [bbox(b.outline)] : []), ...roomsHere().filter((f) => !exclude.includes(f.properties.id)).map((f) => bbox(open(f.geometry.coordinates[0])))]
+}
+
+// Target panduan sejajar: kotak (othersBoxes) + perangkat lantai ini sebagai titik. Perangkat yang ikut bergerak (id terpilih, atau di dalam ruangan terpilih) bukan target.
+export const alignTargets = (exclude: string[]): Box[] => {
+  const { mode, tool } = useEditor.getState()
+  if (mode === 'building' || tool === 'brect' || tool === 'bpoly') return othersBoxes(exclude)
+  const moving = roomsHere().filter((f) => exclude.includes(f.properties.id)).map((f) => open(f.geometry.coordinates[0]))
+  const devs = devicesHere().filter((f) => !exclude.includes(f.properties.id) && !moving.some((r) => pointInRing(f.geometry.coordinates as Pt, r)))
+  return [...othersBoxes(exclude), ...devs.map((f) => pointBox(f.geometry.coordinates as Pt))]
 }
 
 // Tombol pengubah yang sedang ditekan (diisi listener global di EditorPanel)
@@ -167,7 +183,7 @@ export function gridPt(p: Pt): Pt {
 // Snap kotak: garis bantu ke ruangan lain dulu; sumbu yang tidak kena garis bantu ikut grid (sudut kiri-bawah kotak)
 export function snapMove(box: Box, exclude: string[], zoom: number) {
   if (!snapActive()) return { dx: 0, dy: 0, guides: [] as Guide[] }
-  const s = snapBox(box, othersBoxes(exclude), snapTol(zoom))
+  const s = snapBox(box, alignTargets(exclude), snapTol(zoom))
   let { dx, dy } = s
   const g = useEditor.getState().grid
   if (g) {
@@ -217,12 +233,14 @@ export function wallSnap(p: Pt, tolDeg: number, gapM = WALL_GAP): { pt: Pt; a: P
 }
 
 // Posisi perangkat: menempel ke tembok terdekat (magnet, 25 cm dari tembok), selain itu grid. Mengembalikan label/garis untuk HUD.
-export function devicePt(raw: Pt, zoom: number): { p: Pt; guides: Guide[]; label: string } {
+export function devicePt(raw: Pt, zoom: number, exclude: string[] = []): { p: Pt; guides: Guide[]; label: string } {
   if (useEditor.getState().wallMagnet && snapActive()) {
     const w = wallSnap(raw, snapTol(zoom) * 1.5, 0.25)
     if (w) return { p: w.pt, guides: [{ kind: 'size', line: [w.a, w.b] }], label: 'Tembok' }
   }
-  return { p: gridPt(raw), guides: [], label: '' }
+  // Panduan sejajar dengan ruangan/perangkat lain (Alt = lewati); sumbu yang tidak kena ikut grid
+  const a = snapMove(pointBox(raw), exclude, zoom)
+  return { p: [raw[0] + a.dx, raw[1] + a.dy], guides: a.guides, label: a.guides.length ? 'Sejajar' : '' }
 }
 
 // Bantu atur kabel: titik belok menempel lurus (horizontal/vertikal) atau 45° terhadap titik sebelum & sesudahnya, dengan garis bantu
@@ -343,8 +361,8 @@ export const useEditor = create<EditorState>((set, get) => {
     marquee: (b) => {
       const inside = (x: Box) => x.minX >= b.minX && x.maxX <= b.maxX && x.minY >= b.minY && x.maxY <= b.maxY
       const ids = [
-        ...roomsHere().filter((f) => inside(bbox(open(f.geometry.coordinates[0])))).map((f) => f.properties.id),
-        ...devicesHere().filter((f) => inside(pointBox(f.geometry.coordinates as Pt))).map((f) => f.properties.id),
+        ...pickableHere(roomsHere()).filter((f) => inside(bbox(open(f.geometry.coordinates[0])))).map((f) => f.properties.id),
+        ...pickableHere(devicesHere()).filter((f) => inside(pointBox(f.geometry.coordinates as Pt))).map((f) => f.properties.id),
       ]
       set((s) => ({ selectedIds: [...new Set([...s.selectedIds, ...ids])] }))
     },
@@ -366,7 +384,7 @@ export const useEditor = create<EditorState>((set, get) => {
     // Ketik ukuran saat menggambar: rect "5x3"; poligon/penggaris "4" (panjang) atau "4a90" (panjang + sudut)
     typeKey: (k) => {
       const { draft, tool, numInput } = get()
-      if (!draft.length || !['rect', 'brect', 'stair', 'void', 'poly', 'bpoly', 'ruler'].includes(tool)) return
+      if (!draft.length || !['rect', 'brect', 'stair', 'void', 'poly', 'bpoly', 'ruler', 'split'].includes(tool)) return
       if (k === 'Backspace') return set({ numInput: numInput.slice(0, -1) })
       if (/^[0-9.xXa,]$/.test(k)) set({ numInput: numInput + k.toLowerCase().replace(',', 'x') })
     },
@@ -413,9 +431,9 @@ export const useEditor = create<EditorState>((set, get) => {
     setTool: (tool, deviceType) => set((s) => ({ holeMode: false, tool, notice: '', numInput: '', snapMark: null, snapLabel: '', mode: tool === 'brect' || tool === 'bpoly' ? 'building' : s.mode, deviceType: deviceType ?? s.deviceType, draft: [], cursor: null, guides: [], selectedIds: [], linkFrom: null })),
     select: (selectedIds) => set({ selectedIds }),
     toggle: (id) => set((s) => ({ selectedIds: s.selectedIds.includes(id) ? s.selectedIds.filter((i) => i !== id) : [...s.selectedIds, id] })),
-    selectAll: () => set({ tool: 'select', selectedIds: [...roomsHere(), ...devicesHere()].map((f) => f.properties.id) }),
+    selectAll: () => set({ tool: 'select', selectedIds: [...pickableHere(roomsHere()), ...pickableHere(devicesHere())].map((f) => f.properties.id) }),
     selectNext: (dir) => {
-      const ids = [...roomsHere(), ...devicesHere()].map((f) => f.properties.id)
+      const ids = [...pickableHere(roomsHere()), ...pickableHere(devicesHere())].map((f) => f.properties.id)
       if (!ids.length) return
       const i = ids.indexOf(get().selectedIds[0])
       set({ tool: 'select', selectedIds: [ids[i < 0 ? (dir > 0 ? 0 : ids.length - 1) : (i + dir + ids.length) % ids.length]] })
@@ -433,6 +451,10 @@ export const useEditor = create<EditorState>((set, get) => {
       const out = activeBuilding()
       const isBld = tool === 'brect' || tool === 'bpoly'
       if (tool === 'ruler') return set({ draft: draft.length === 1 ? [draft[0], p] : [p], notice: '' })
+      if (tool === 'split') { // ujung garis boleh di luar denah: pisau harus melewati ruangan sepenuhnya
+        if (!draft.length) return set({ draft: [p], notice: '' })
+        return Math.hypot(p[0] - draft[0][0], p[1] - draft[0][1]) < MIN_GAP ? undefined : get().cutRooms(draft[0], p)
+      }
       if (!isBld && out && !inBuilding(p, out as { outline: Pt[]; holes?: Pt[][] })) return set({ notice: OUT })
       if (tool === 'door') {
         const t = doorTarget(p, 30) // p sudah menempel di sisi (lihat aim di MapView); toleransi longgar
@@ -548,7 +570,17 @@ export const useEditor = create<EditorState>((set, get) => {
       const sids = new Set(sel.flatMap((id) => { const p = rooms.find((f) => f.properties.id === id)?.properties; return p?.kind === 'stair' && !p.locked && p.stair ? [p.stair] : [] }))
       const whole = rooms.filter((f) => f.properties.kind === 'stair' && f.properties.stair && sids.has(f.properties.stair)).map((f) => f.properties.id)
       const extra = [...whole].filter((id) => !sel.includes(id) && !rooms.find((f) => f.properties.id === id)?.properties.locked)
+      undoManager.stopCapturing()
       useDataStore.getState().removeItems([...sel, ...extra])
+      undoManager.stopCapturing()
+      const top = undoManager.undoStack.at(-1)
+      // Hapus lewat editor = edit lokal di Yjs (LOCAL), jadi Ctrl+Z / undo aman; yang terkunci tidak ikut terhapus
+      const gone = [...sel, ...extra].filter((id) => !locked.includes(id))
+      if (gone.length) toast.info(`${gone.length} item dihapus`, { action: { label: 'Urungkan', onClick: () => {
+        // hanya urungkan kalau hapus ini masih di puncak stack; kalau sudah ada edit lain, jangan batalkan edit itu
+        if (top && undoManager.undoStack.at(-1) === top) undo()
+        else toast.info('Tidak bisa diurungkan: sudah ada perubahan setelahnya')
+      } } })
       const msg = [locked.length ? 'Ruangan terkunci tidak dihapus (tekan L untuk membuka kunci)' : '', extra.length ? `${extra.length} salinan tangga di lantai lain ikut terhapus (undo: Ctrl+Z)` : ''].filter(Boolean).join(' · ')
       set({ selectedIds: locked, notice: msg })
     },
@@ -602,6 +634,16 @@ export const useEditor = create<EditorState>((set, get) => {
       set(id ? { selectedIds: [id], notice: '' } : { notice: 'Tidak bisa digabung: ruangan harus bersentuhan/bertumpuk dan tidak terkunci' })
     },
 
+    cutRooms: (a, b) => {
+      const { selectedIds } = get()
+      const ids = cutTargets(roomsHere(), a, b, selectedIds)
+      if (!ids.length) return set({ draft: [], cursor: null, guides: [], notice: 'Garis potong tidak menembus ruangan mana pun' })
+      const res = useDataStore.getState().splitRooms(ids.map((id) => ({ id, a, b })))
+      const pieces = res.flatMap((r) => (r.ok ? r.ids : []))
+      const bad = res.flatMap((r) => (r.ok ? [] : [r.reason]))
+      set({ draft: [], cursor: null, guides: [], numInput: '', ...(pieces.length ? { tool: 'select' as const, selectedIds: pieces } : {}), notice: bad.join(' · ') })
+    },
+
     // Samakan lebar/tinggi semua ruangan terpilih dengan yang pertama dipilih
     matchSize: (dim) => {
       const sel = selRooms()
@@ -625,3 +667,13 @@ export const useEditorStable = () => useEditor(useShallow((s): Stable => {
   const { cursor: _c, guides: _g, snapLabel: _l, snapMark: _m, ...rest } = s
   return rest
 }))
+
+// Data berubah (undo, hapus oleh orang lain, potong/gabung): buang id terpilih yang objeknya sudah tidak ada
+useDataStore.subscribe((s, prev) => {
+  const d = s.data, sel = useEditor.getState().selectedIds
+  if (!d || d === prev.data || !sel.length) return
+  const ids = new Set<string>([...d.rooms.features, ...d.devices.features, ...d.doors.features].map((f) => f.properties.id))
+  d.links.forEach((l) => ids.add(l.id))
+  const keep = sel.filter((id) => ids.has(id))
+  if (keep.length !== sel.length) useEditor.setState({ selectedIds: keep })
+})

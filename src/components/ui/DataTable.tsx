@@ -1,6 +1,7 @@
 import { createContext, useContext, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp, ArrowUpDown } from '../../icons'
 import { cx } from './cx'
+import { fieldCls } from './fieldStyles'
 
 export type TableDensity = 'compact' | 'default'
 export type SortDir = 'asc' | 'desc' | null
@@ -11,6 +12,7 @@ export function Table({
   caption,
   density = 'default',
   minWidth,
+  stickyHeader = false,
   className,
   wrapperClassName,
   children,
@@ -18,6 +20,7 @@ export function Table({
   caption: string
   density?: TableDensity
   minWidth?: string
+  stickyHeader?: boolean
   className?: string
   wrapperClassName?: string
   children: ReactNode
@@ -30,6 +33,7 @@ export function Table({
         tabIndex={0}
         className={cx(
           'scroll-fade-x focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 print:overflow-visible',
+          stickyHeader && 'max-h-[60vh] overflow-y-auto',
           wrapperClassName,
         )}
       >
@@ -43,7 +47,7 @@ export function Table({
 
 export function TableHead({ sticky = false, children }: { sticky?: boolean; children: ReactNode }) {
   return (
-    <thead className={cx(sticky && 'sticky top-0 z-1 bg-(--color-bg)')}>
+    <thead className={cx(sticky && 'sticky top-0 z-1 bg-(--table-head-bg,var(--fw-surface))')}>
       <tr className="border-b border-(--color-border)">{children}</tr>
     </thead>
   )
@@ -65,7 +69,7 @@ export function TableRow({
   return (
     <tr
       className={cx(
-        'border-b border-(--color-border) last:border-b-0',
+        'border-b border-(--color-border) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) motion-reduce:transition-none last:border-b-0',
         selected ? 'bg-(--color-surface-accent)' : 'hover:bg-(--color-surface-2)/60',
         className,
       )}
@@ -104,7 +108,7 @@ export function TableTh({
           type="button"
           onClick={onSort}
           className={cx(
-            'inline-flex cursor-pointer items-center gap-1 rounded-chip hover:text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2',
+            'inline-flex cursor-pointer items-center gap-1 rounded-chip transition-[color,transform] duration-(--motion-dur-fast) ease-(--motion-ease-out) motion-reduce:transition-none enabled:hover:text-(--color-fg) enabled:active:scale-[0.98] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2',
             align === 'right' && 'flex-row-reverse',
           )}
         >
@@ -125,6 +129,8 @@ export function TableTd({
   numeric = false,
   muted = false,
   mono = false,
+  truncate = false,
+  title,
   className,
   children,
 }: {
@@ -134,6 +140,8 @@ export function TableTd({
   numeric?: boolean
   muted?: boolean
   mono?: boolean
+  truncate?: boolean
+  title?: string
   className?: string
   children: ReactNode
 }) {
@@ -142,14 +150,15 @@ export function TableTd({
   const cls = cx(
     density === 'compact' ? 'py-2' : 'py-2.5',
     'pr-3 last:pr-0',
-    numeric && 'font-mono tabular-nums',
+    numeric && 'tabular-nums',
     resolvedAlign === 'right' ? 'text-right' : 'text-left',
     muted ? 'text-(--color-muted)' : 'text-(--color-fg)',
     mono && 'font-mono text-caption',
+    truncate && 'max-w-0 truncate',
     className,
   )
-  if (as === 'th') return <th scope={scope} className={cls}>{children}</th>
-  return <td className={cls}>{children}</td>
+  if (as === 'th') return <th scope={scope} title={title} className={cls}>{children}</th>
+  return <td title={title} className={cls}>{children}</td>
 }
 
 export interface DataColumn<T> {
@@ -159,10 +168,12 @@ export interface DataColumn<T> {
   numeric?: boolean
   muted?: boolean
   mono?: boolean
+  truncate?: boolean
   sortable?: boolean
   cell: (row: T) => ReactNode
 }
 
+// stickyHeader: latar header mengikuti permukaan induk (kartu plain = surface); kartu outline menimpa lewat [--table-head-bg:var(--fw-bg)].
 // DataTable: tabel dengan sort, densitas, dan mode kartu opsional di < md (PLAN.md §4).
 export function DataTable<T>({
   caption,
@@ -174,6 +185,7 @@ export function DataTable<T>({
   sortBy,
   sortDir,
   onSort,
+  stickyHeader = false,
   mobileCard,
   empty,
 }: {
@@ -183,6 +195,7 @@ export function DataTable<T>({
   rowKey: (row: T) => string
   density?: TableDensity
   minWidth?: string
+  stickyHeader?: boolean
   sortBy?: string | null
   sortDir?: SortDir
   onSort?: (key: string) => void
@@ -192,8 +205,8 @@ export function DataTable<T>({
   if (!rows.length && empty) return <>{empty}</>
   return (
     <>
-      <Table caption={caption} density={density} minWidth={minWidth} wrapperClassName={mobileCard ? 'max-md:hidden' : undefined}>
-        <TableHead>
+      <Table caption={caption} density={density} minWidth={minWidth} stickyHeader={stickyHeader} wrapperClassName="max-sm:hidden">
+        <TableHead sticky={stickyHeader}>
           {columns.map((c) => (
             <TableTh
               key={c.key}
@@ -208,30 +221,60 @@ export function DataTable<T>({
         <TableBody>
           {rows.map((r) => (
             <TableRow key={rowKey(r)}>
-              {columns.map((c) => (
-                <TableTd
-                  key={c.key}
-                  align={c.align ?? (c.numeric ? 'right' : 'left')}
-                  numeric={c.numeric}
-                  muted={c.muted}
-                  mono={c.mono}
-                >
-                  {c.cell(r)}
-                </TableTd>
-              ))}
+              {columns.map((c) => {
+                const content = c.cell(r)
+                return (
+                  <TableTd
+                    key={c.key}
+                    align={c.align ?? (c.numeric ? 'right' : 'left')}
+                    numeric={c.numeric}
+                    muted={c.muted}
+                    mono={c.mono}
+                    truncate={c.truncate}
+                    title={c.truncate && typeof content === 'string' ? content : undefined}
+                  >
+                    {content}
+                  </TableTd>
+                )
+              })}
             </TableRow>
           ))}
         </TableBody>
       </Table>
-      {mobileCard && (
-        <ul aria-label={caption} className="hidden flex-col gap-2 max-md:flex">
+      {/* < sm: kartu bertumpuk (label: nilai). Sort lewat select karena header tabel tersembunyi. */}
+      <div className="hidden flex-col gap-2 max-sm:flex">
+        {onSort && columns.some((c) => c.sortable) && (
+          <label className="flex items-center gap-2 text-caption text-(--color-muted)">
+            <span>Urutkan</span>
+            <select
+              value={sortBy ?? ''}
+              onChange={(e) => onSort(e.target.value)}
+              className={cx(fieldCls({ size: 'sm' }), 'flex-1 enabled:cursor-pointer')}
+            >
+              <option value="" disabled>Pilih kolom</option>
+              {columns.filter((c) => c.sortable).map((c) => (
+                <option key={c.key} value={c.key}>{typeof c.header === 'string' ? c.header : c.key}</option>
+              ))}
+            </select>
+          </label>
+        )}
+        <ul aria-label={caption} className="flex flex-col gap-2">
           {rows.map((r) => (
-            <li key={rowKey(r)} className="rounded-card border border-(--color-border) bg-(--color-bg) p-3">
-              {mobileCard(r)}
+            <li key={rowKey(r)} className="rounded-card bg-(--color-bg) p-3">
+              {mobileCard ? mobileCard(r) : (
+                <dl className="flex flex-col gap-1.5 text-body">
+                  {columns.map((c) => (
+                    <div key={c.key} className="flex min-w-0 items-baseline justify-between gap-3">
+                      <dt className="shrink-0 text-caption text-(--color-muted)">{c.header}</dt>
+                      <dd className={cx('min-w-0 text-right break-words', c.mono && 'font-mono text-caption', c.numeric && 'tabular-nums')}>{c.cell(r)}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
             </li>
           ))}
         </ul>
-      )}
+      </div>
     </>
   )
 }

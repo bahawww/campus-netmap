@@ -4,8 +4,10 @@ import { bbox, center, distToRing, doorSeg, fitsBuilding, inBuilding, inRing, un
 import { migrateStairs, needsStairMigration, newStairId, syncStairs } from './stairs'
 import { useMapStore } from './store'
 import { setFloorHeights } from './links'
-import { deviceId, freeIp, newId, poly } from './dataUtil'
+import { deviceId, freeIp, newId, poly, roomAt } from './dataUtil'
 import { stairOps, type NewStair } from './dataStairs'
+import { splitOps, type SplitCut, type SplitResult } from './dataSplit'
+import { cableGrid, routeOnGrid, type CableGrid } from './cableRoute'
 import { authed } from './live'
 import { LOCAL, SEED, logArr, maps, me, undoManager, whenSynced, ydoc } from './collab'
 
@@ -18,7 +20,7 @@ export interface Data {
 }
 type Room = Rooms['features'][number]
 type Device = Devices['features'][number]
-export interface NewDevice { type: DeviceType; pt: Pt; name?: string; ip?: string; status?: DeviceProps['status']; room?: string }
+export interface NewDevice { type: DeviceType; pt: Pt; name?: string; ip?: string; status?: DeviceProps['status']; room?: string; txPower?: number }
 const PREFIX: Record<DeviceType, string> = { router: 'RT', switch: 'SW', ap: 'AP', server: 'SRV' }
 const LABEL: Record<DeviceType, string> = { router: 'Router', switch: 'Switch', ap: 'AP', server: 'Server' }
 export interface NewRoom { pts: Pt[]; kind?: RoomProps['kind']; name?: string; shape?: RoomProps['shape']; ramp?: boolean; axis?: boolean; rev?: boolean; stair?: string }
@@ -45,6 +47,7 @@ export interface DataState {
   setStairRange: (stair: string, lo: number, hi: number) => void // ubah lantai yang dilalui: salinan ditambah / dihapus
   // Gabung: ruangan (satu lantai, bentuk jadi gabungan, null kalau tidak bersambung), lantai (isi pindah ke lantai terendah yang dipilih), gedung (denah digabung, lantai selevel disatukan)
   mergeRooms: (ids: string[]) => string | null
+  splitRooms: (cuts: SplitCut[]) => SplitResult[] // potong ruangan dengan garis a→b, banyak ruangan = satu undo
   mergeFloors: (bid: string, levels: number[]) => number | null
   mergeBuildings: (target: string, others: string[]) => boolean
   updateRoom: (id: string, patch: Partial<RoomProps>) => void
@@ -52,12 +55,14 @@ export interface DataState {
   setPts: (entries: [string, Pt[]][], carry?: (p: Pt, roomId: string) => Pt) => void
   addDevices: (bid: string, level: number, items: NewDevice[]) => string[]
   updateDevice: (id: string, patch: Partial<DeviceProps>) => void
+  renameMany: (entries: { id: string; field: 'name' | 'code'; value: string }[]) => void // satu edit = satu undo; ruangan terkunci dilewati
   moveDevices: (entries: [string, Pt][]) => boolean
   removeItems: (ids: string[]) => void
   addLink: (a: string, b: string, kind: LinkKind) => string | null
   updateLink: (id: string, patch: Partial<Link>) => void
   straightenLink: (id: string) => void // titik belok yang nyaris lurus (<1,5 m) diluruskan ke sumbu
   routeLinks: (ids: string[], route: 'straight' | 'orth') => void
+  autoRouteLinks: (ids: string[]) => { routed: number; crossFloor: number; failed: number } // crossFloor: antar lantai/gedung; failed: tak terjangkau
   updateBuilding: (id: string, patch: Partial<Building>) => void
   updateFloor: (bid: string, level: number, patch: Partial<Floor>) => void
   addDoor: (bid: string, level: number, roomId: string, pt: Pt, widthM: number) => string | null
@@ -68,11 +73,6 @@ export interface DataState {
 }
 
 const url = (f: string) => `${import.meta.env.BASE_URL}data/${f}`
-// Nama ruangan yang memuat titik p (ruang diutamakan daripada koridor)
-const roomAt = (rooms: Room[], bid: string, level: number, p: Pt) => {
-  const hit = rooms.filter((f) => f.properties.building === bid && f.properties.level === level && pointInRing(p, open(f.geometry.coordinates[0])))
-  return (hit.find((f) => f.properties.kind === 'room') ?? hit[0])?.properties.name ?? ''
-}
 // Buang kabel yang salah satu ujungnya sudah tidak ada
 const prune = (d: Data): Data => {
   const ids = new Set(d.devices.features.map((f) => f.properties.id))
@@ -365,6 +365,7 @@ export const useDataStore = create<DataState>()((set, get) => {
     },
 
     ...stairOps({ get, edit }),
+    ...splitOps({ get, edit }),
 
     mergeRooms: (ids) => {
       const d0 = get().data
@@ -479,7 +480,7 @@ export const useDataStore = create<DataState>()((set, get) => {
         used.add(id)
         return {
           type: 'Feature',
-          properties: { id, building: bid, level, type: it.type, name: it.name ?? `${LABEL[it.type]} ${n}`, ip: it.ip ?? freeIp(ips, level), status: it.status ?? 'up', room: it.room ?? roomAt(rooms, bid, level, it.pt) },
+          properties: { id, building: bid, level, type: it.type, name: it.name ?? `${LABEL[it.type]} ${n}`, ip: it.ip ?? freeIp(ips, level), status: it.status ?? 'up', room: it.room ?? roomAt(rooms, bid, level, it.pt), ...(it.txPower !== undefined ? { txPower: it.txPower } : {}) },
           geometry: { type: 'Point', coordinates: it.pt },
         }
       })
@@ -489,6 +490,23 @@ export const useDataStore = create<DataState>()((set, get) => {
 
     updateDevice: (id, patch) =>
       edit((d) => ({ ...d, devices: { ...d.devices, features: d.devices.features.map((f) => (f.properties.id === id ? { ...f, properties: { ...f.properties, ...patch } } : f)) } })),
+
+    renameMany: (entries) => {
+      const patch = new Map<string, Partial<RoomProps>>()
+      for (const e of entries) patch.set(e.id, { ...patch.get(e.id), [e.field]: e.value })
+      const changed = (f: { properties: Partial<RoomProps> }, p: Partial<RoomProps>) => Object.keys(p).some((k) => f.properties[k as keyof RoomProps] !== p[k as keyof RoomProps])
+      edit((d) => ({
+        ...d,
+        rooms: { ...d.rooms, features: d.rooms.features.map((f) => {
+          const p = patch.get(f.properties.id)
+          return p && !f.properties.locked && changed(f, p) ? { ...f, properties: { ...f.properties, ...p } } : f
+        }) },
+        devices: { ...d.devices, features: d.devices.features.map((f) => {
+          const p = patch.get(f.properties.id)
+          return p?.name !== undefined && p.name !== f.properties.name ? { ...f, properties: { ...f.properties, name: p.name } } : f
+        }) },
+      }))
+    },
 
     // Pindah perangkat; nama ruang ikut diperbarui sesuai ruangan yang ditempati
     // Semua atau tidak sama sekali: kalau satu perangkat keluar gedung, seluruh gerakan ditolak (grup tidak boleh berubah bentuk)
@@ -546,6 +564,44 @@ export const useDataStore = create<DataState>()((set, get) => {
 
     // Atur ulang jalur kabel: buang titik belok manual, pakai lurus atau siku otomatis
     routeLinks: (ids, route) => edit((d) => ({ ...d, links: d.links.map((l) => (ids.includes(l.id) ? { ...l, route, via: undefined } : l)) })),
+
+    // Rutekan kabel otomatis lewat koridor dalam satu transaksi (satu langkah undo); kabel antar lantai/gedung dilewati
+    autoRouteLinks: (ids) => {
+      let routed = 0, crossFloor = 0, failed = 0
+      const target = new Set(ids)
+      edit((d) => {
+        const devMap = new Map(d.devices.features.map((f) => [f.properties.id, f]))
+        const bldMap = new Map(d.buildings.map((b) => [b.id, b]))
+        const floorCache = new Map<string, CableGrid | null>()
+        const getFloor = (bid: string, level: number) => {
+          const key = `${bid}:${level}`
+          if (floorCache.has(key)) return floorCache.get(key)!
+          const b = bldMap.get(bid)
+          if (!b) return null
+          const rooms = d.rooms.features
+            .filter((r) => r.properties.building === bid && r.properties.level === level)
+            .map((r) => ({ ring: open(r.geometry.coordinates[0]), kind: r.properties.kind }))
+          const g = cableGrid({ outline: b.outline, holes: b.holes, rooms })
+          floorCache.set(key, g)
+          return g
+        }
+        const links = d.links.map((l) => {
+          if (!target.has(l.id)) return l
+          const da = devMap.get(l.a), db = devMap.get(l.b)
+          if (!da || !db || da.properties.building !== db.properties.building || da.properties.level !== db.properties.level) {
+            crossFloor++
+            return l
+          }
+          const grid = getFloor(da.properties.building, da.properties.level)
+          const via = grid && routeOnGrid(grid, da.geometry.coordinates as Pt, db.geometry.coordinates as Pt)
+          if (!via) { failed++; return l }
+          routed++
+          return { ...l, via: via.length ? via : undefined, route: 'straight' as const }
+        })
+        return routed > 0 ? { ...d, links } : d
+      })
+      return { routed, crossFloor, failed }
+    },
 
     updateBuilding: (id, patch) => edit((d) => ({ ...d, buildings: bld(d, id, (b) => ({ ...b, ...patch })) })),
 

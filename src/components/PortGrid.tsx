@@ -35,7 +35,7 @@ export default function PortGrid({ dev, links, names, editable }: { dev: DeviceP
         </small>
         {over && (
           <small className="inline-flex items-center gap-1 text-(--color-error)">
-            <AlertTriangle aria-hidden="true" className="size-3.5 shrink-0" />
+            <AlertTriangle aria-hidden="true" className="size-4 shrink-0" />
             melebihi jumlah port
           </small>
         )}
@@ -55,7 +55,7 @@ export default function PortGrid({ dev, links, names, editable }: { dev: DeviceP
               type="button"
               aria-pressed={sel === n}
               className={cx(
-                'relative min-h-7 cursor-pointer rounded-chip border py-1 text-micro font-title transition-colors duration-(--motion-dur-fast) hover:brightness-95 focus-visible:outline-2 focus-visible:outline-(--color-accent) pointer-coarse:min-h-11',
+                'relative min-h-7 cursor-pointer rounded-ctl border py-1 text-micro font-title transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:brightness-95 focus-visible:outline-2 focus-visible:outline-(--color-accent) pointer-coarse:min-h-11',
                 cls,
                 sel === n && 'outline-2 outline-(--color-accent)',
               )}
@@ -68,7 +68,7 @@ export default function PortGrid({ dev, links, names, editable }: { dev: DeviceP
         })}
       </div>
       {sel !== null && (
-        <div className="mt-2 flex flex-col gap-1.5 rounded-ctl border border-(--color-border) bg-(--color-surface) p-2">
+        <div className="enter mt-2 flex flex-col gap-2 rounded-ctl bg-(--color-surface) p-3">
           <div><strong className="font-title text-(--color-fg)">Port {sel}</strong> {cur.length === 0 && <small className="text-(--color-muted)">kosong</small>}</div>
           {cur.map((l) => <div key={l.id}>→ {names[side(l).peer] ?? side(l).peer} <small className="text-(--color-muted)">port {(l.a === dev.id ? l.portB : l.portA) || '?'} · {l.kind}{cur.length > 1 ? ' · BENTROK' : ''}</small></div>)}
           {editable ? (

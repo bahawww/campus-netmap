@@ -7,12 +7,12 @@ import { InlineConfirm } from './ui/InlineConfirm'
 import { toast } from './ui/Toast'
 import { Skeleton } from './ui/Skeleton'
 import { h3, hint, input, row, section, summary } from '../ui'
+import { dateTime } from '../format'
 
 const versList = 'my-1 mb-2 max-h-60 list-none divide-y divide-(--color-border) overflow-auto p-0 text-caption'
 
 // Riwayat perubahan (siapa mengubah apa) + versi data (snapshot di server, bisa dikembalikan)
-const FMT = new Intl.DateTimeFormat('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) // dibuat sekali (Intl mahal)
-const time = (t: number) => FMT.format(t)
+const time = (t: number) => dateTime(t, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
 
 export default function HistoryPanel() {
   const log = useLog((s) => s.log)
@@ -31,7 +31,7 @@ export default function HistoryPanel() {
       <h3 className={h3}>Versi data</h3>
       <div className={row}>
         <input className={input} aria-label="Nama versi" value={label} placeholder="Nama versi (mis. sebelum bimbingan)" onChange={(e) => setLabel(e.target.value)} />
-        <Button variant="primary" size="md" onClick={async () => {
+        <Button variant="secondary" size="md" onClick={async () => {
           try {
             const r = await api.save(label.trim() || 'Manual')
             if (!r.ok) throw new Error(String(r.status))
@@ -42,10 +42,10 @@ export default function HistoryPanel() {
       {msg && <p className={hint}>{msg}</p>}
       <ul className={versList}>
         {vers === null && <li role="status" aria-label="Memuat versi…" className="space-y-2 py-2"><Skeleton className="h-9 w-full" /><Skeleton className="h-9 w-full" /></li>}
-        {vers?.length === 0 && <li className="py-1.5 text-(--color-muted)">Belum ada versi. Versi otomatis dibuat tiap ±5 menit ada perubahan.</li>}
+        {vers?.length === 0 && <li className="py-2 text-(--color-muted)">Belum ada versi. Versi otomatis dibuat tiap ±5 menit ada perubahan.</li>}
         {vers?.slice(0, 30).map((v) => (
           <li key={v.id} className="flex flex-col items-start gap-1 py-2">
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-2">
               <strong className="font-title text-(--color-fg)">{v.label}</strong>
               {!v.auto && <Badge size="sm" tone="accent">Manual</Badge>}
               <small className="text-(--color-subtle) tabular-nums">{time(v.t)}</small>
@@ -73,8 +73,8 @@ export default function HistoryPanel() {
       </ul>
       <h3 className={h3}>Log perubahan</h3>
       <ul className={versList}>
-        {log.length === 0 && <li className="py-1.5 text-(--color-muted)">Belum ada perubahan sejak log dinyalakan.</li>}
-        {log.slice(0, 60).map((l, i) => <li key={i} className="py-1.5"><small className="text-(--color-subtle) tabular-nums">{time(l.t)}</small> <strong className="font-title text-(--color-fg)">{l.u}</strong> {l.x}</li>)}
+        {log.length === 0 && <li className="py-2 text-(--color-muted)">Belum ada perubahan sejak log dinyalakan.</li>}
+        {log.slice(0, 60).map((l, i) => <li key={i} className="py-2"><small className="text-(--color-subtle) tabular-nums">{time(l.t)}</small> <strong className="font-title text-(--color-fg)">{l.u}</strong> {l.x}</li>)}
       </ul>
       </>}
     </details>

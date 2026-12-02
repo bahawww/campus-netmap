@@ -19,19 +19,19 @@ export function PasswordInput({ generate = false, ...rest }: Omit<InputHTMLAttri
   return (
     <div className="flex min-w-0 items-center gap-2">
       <div className="relative min-w-0 flex-1">
-        <Input ref={ref} size="sm" type={shown ? 'text' : 'password'} minLength={8} spellCheck={false} className="pr-9 font-mono" {...rest} />
+        <Input ref={ref} size="sm" type={shown ? 'text' : 'password'} minLength={8} spellCheck={false} className="pr-9 pointer-coarse:pr-12 font-mono" {...rest} />
         <button
           type="button"
           onClick={() => setShown((v) => !v)}
           aria-label={shown ? 'Sembunyikan sandi' : 'Tampilkan sandi'}
           aria-pressed={shown}
-          className="absolute top-1/2 right-1.5 inline-flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-(--color-muted) hover:bg-(--color-surface-2) hover:text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
+          className="absolute top-1/2 right-1.5 inline-flex size-6 pointer-coarse:size-11 pointer-coarse:right-0 -translate-y-1/2 cursor-pointer items-center justify-center rounded-chip text-(--color-muted) hover:bg-(--color-surface-2) hover:text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
         >
-          {shown ? <EyeOff aria-hidden="true" className="size-3.5" /> : <Eye aria-hidden="true" className="size-3.5" />}
+          {shown ? <EyeOff aria-hidden="true" className="size-4 shrink-0" /> : <Eye aria-hidden="true" className="size-4" />}
         </button>
       </div>
       {generate && (
-        <Button type="button" size="sm" variant="secondary" icon={<Sparkles aria-hidden="true" className="size-3.5" />} onClick={fill}>
+        <Button type="button" size="sm" variant="secondary" icon={<Sparkles aria-hidden="true" className="size-4 shrink-0" />} onClick={fill}>
           Buat acak
         </Button>
       )}

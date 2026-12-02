@@ -12,10 +12,17 @@ const hit = (a: Pt, b: Pt, c: Pt, d: Pt) => ccw(a, b, c) * ccw(a, b, d) < 0 && c
 
 export interface Coverage { cells: GeoJSON.FeatureCollection; deadPct: number; apCount: number; cellM: number }
 
-export function computeCoverage(b: Building, level: number, rooms: Rooms, devices: Devices, wallDb = WALL_DB): Coverage | null {
-  const aps = devices.features.filter((f) => f.properties.building === b.id && f.properties.level === level && f.properties.type === 'ap')
+export interface CoverageGrid {
+  cells: { x: number; y: number; c: Pt }[]
+  sx: number
+  sy: number
+  cellM: number
+  m: { x: number; y: number }
+  walls: [Pt, Pt][]
+}
+
+export function buildCoverageGrid(b: Building, level: number, rooms: Rooms): CoverageGrid {
   const outline = b.outline as Pt[]
-  if (!aps.length) return null
   const box = bbox(outline), m = mPerDeg((box.minY + box.maxY) / 2)
   const wM = (box.maxX - box.minX) * m.x, hM = (box.maxY - box.minY) * m.y
   const cellM = Math.max(1, Math.sqrt((wM * hM) / 3000)) // paling banyak ~3000 sel
@@ -32,27 +39,46 @@ export function computeCoverage(b: Building, level: number, rooms: Rooms, device
     })
   }
   const sx = cellM / m.x, sy = cellM / m.y
-  const feats: GeoJSON.Feature[] = []
-  let dead = 0, total = 0
+  const cells: { x: number; y: number; c: Pt }[] = []
   for (let y = box.minY; y < box.maxY; y += sy) {
     for (let x = box.minX; x < box.maxX; x += sx) {
       const c: Pt = [x + sx / 2, y + sy / 2]
       if (!inRing(c, outline)) continue
-      let best = -Infinity
-      for (const ap of aps) {
-        const a = ap.geometry.coordinates as Pt
-        const d = Math.max(Math.hypot((c[0] - a[0]) * m.x, (c[1] - a[1]) * m.y), 1)
-        let n = 0
-        for (const [p, q] of walls) if (hit(a, c, p, q)) n++
-        const rssi = (ap.properties.txPower ?? DEFAULT_TX) - 40 - 30 * Math.log10(d) - n * wallDb
-        if (rssi > best) best = rssi
-      }
-      total++
-      if (best < DEAD_DBM) dead++
-      feats.push({ type: 'Feature', properties: { rssi: Math.round(best) }, geometry: { type: 'Polygon', coordinates: [[[x, y], [x + sx, y], [x + sx, y + sy], [x, y + sy], [x, y]]] } })
+      cells.push({ x, y, c })
     }
   }
-  return { cells: { type: 'FeatureCollection', features: feats }, deadPct: total ? (dead / total) * 100 : 0, apCount: aps.length, cellM }
+  return { cells, sx, sy, cellM, m, walls }
+}
+
+// Raster sinyal satu AP di seluruh sel grid (urutan sejajar grid.cells)
+export function apSignalRaster(grid: CoverageGrid, ap: Pt, tx: number, wallDb: number): Float64Array {
+  const { cells, m, walls } = grid
+  const out = new Float64Array(cells.length)
+  for (let i = 0; i < cells.length; i++) {
+    const c = cells[i].c
+    const d = Math.max(Math.hypot((c[0] - ap[0]) * m.x, (c[1] - ap[1]) * m.y), 1)
+    let n = 0
+    for (let j = 0; j < walls.length; j++) if (hit(ap, c, walls[j][0], walls[j][1])) n++
+    out[i] = tx - 40 - 30 * Math.log10(d) - n * wallDb
+  }
+  return out
+}
+
+export function computeCoverage(b: Building, level: number, rooms: Rooms, devices: Devices, wallDb = WALL_DB): Coverage | null {
+  const aps = devices.features.filter((f) => f.properties.building === b.id && f.properties.level === level && f.properties.type === 'ap')
+  if (!aps.length) return null
+  const grid = buildCoverageGrid(b, level, rooms)
+  const best = new Float64Array(grid.cells.length).fill(-Infinity)
+  for (const ap of aps) {
+    const r = apSignalRaster(grid, ap.geometry.coordinates as Pt, ap.properties.txPower ?? DEFAULT_TX, wallDb)
+    for (let i = 0; i < best.length; i++) if (r[i] > best[i]) best[i] = r[i]
+  }
+  let dead = 0
+  const feats: GeoJSON.Feature[] = grid.cells.map(({ x, y }, i) => {
+    if (best[i] < DEAD_DBM) dead++
+    return { type: 'Feature', properties: { rssi: Math.round(best[i]) }, geometry: { type: 'Polygon', coordinates: [[[x, y], [x + grid.sx, y], [x + grid.sx, y + grid.sy], [x, y + grid.sy], [x, y]]] } }
+  })
+  return { cells: { type: 'FeatureCollection', features: feats }, deadPct: grid.cells.length ? (dead / grid.cells.length) * 100 : 0, apCount: aps.length, cellM: grid.cellM }
 }
 
 // Hasil terakhir disimpan: panel dan peta memakai hasil yang sama tanpa hitung ulang

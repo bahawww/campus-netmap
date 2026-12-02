@@ -28,10 +28,13 @@ import {
   type Icon,
 } from '../../icons'
 import { DeviceInspector, DoorInspector, LinkInspector, NumField } from '../inspectors'
+import { AutoNumber } from './AutoNumber'
 import { type EditorCtx } from './ctx'
 import { RotateFlip, ColorPick } from './shared'
 import { DEF, KINDS } from './consts'
 import { resolveStoredColor } from '../../mapPalette'
+import { num, pct, unit } from '../../format'
+import { runAutoRoute } from '../../cableRouteActions'
 
 const ARRANGE: [Arrange, Icon, string][] = [
   ['left', AlignStartVertical, 'Rata kiri'],
@@ -51,11 +54,12 @@ export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
     <>
       {selectedIds.length > 1 && (() => {
         const nDev = selectedIds.filter((id) => devs.some((f) => f.properties.id === id)).length
+        const selLinks = data.links.filter((l) => selectedIds.includes(l.id))
         const plain = sel.filter((r) => r.properties.kind !== 'stair')
         const allLocked = sel.length > 0 && sel.every((r) => r.properties.locked)
         return (
         <div>
-          <h2 className={h2}>{selectedIds.length} item terpilih <small className="ml-1 text-caption text-(--color-muted)">{[sel.length && `${sel.length} ruangan`, nDev && `${nDev} perangkat`].filter(Boolean).join(' · ')}</small></h2>
+          <h2 className={h2}>{selectedIds.length} item terpilih <small className="ml-1 text-caption text-(--color-muted)">{[sel.length && `${sel.length} ruangan`, nDev && `${nDev} perangkat`, selLinks.length && `${selLinks.length} kabel`].filter(Boolean).join(' · ')}</small></h2>
           {sel.length > 1 && <>
             <h3 className={h3}>Rata &amp; sebar</h3>
             <div className="my-2 flex flex-wrap gap-1.5">
@@ -79,7 +83,7 @@ export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
               <Button
                 variant="secondary"
                 size="md"
-                icon={<Merge aria-hidden="true" className="size-3.5 shrink-0" />}
+                icon={<Merge aria-hidden="true" className="size-4 shrink-0" />}
                 title="Gabungkan ruangan terpilih jadi satu (Ctrl+J). Harus satu lantai dan bersentuhan/bertumpuk"
                 onClick={ed.mergeRooms}
               >
@@ -102,16 +106,22 @@ export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
                 className="my-1"
                 options={KINDS.filter(([k]) => k !== 'stair').map(([k, Ic, t]) => ({
                   value: k,
-                  label: <><Ic aria-hidden="true" className="size-3.5" />{t}</>,
+                  label: <><Ic aria-hidden="true" className="size-4 shrink-0" />{t}</>,
                 }))}
               />
             )}
             <label className={chk}><input type="checkbox" className={check} checked={allLocked} onChange={ed.toggleLock} /> Kunci semua · L</label>
           </>}
+          {selLinks.length > 0 && (
+            <div className={tools}>
+              <Button variant="secondary" size="md" onClick={() => runAutoRoute(selLinks.map((l) => l.id))}>Rute lewat koridor</Button>
+            </div>
+          )}
           <div className={tools}>
             <Button variant="secondary" size="md" title="Ctrl+C" onClick={ed.copy}>Salin</Button>
             <Button variant="secondary" size="md" title="Ctrl+D" disabled={!sel.length && !nDev} onClick={ed.duplicate}>Duplikat</Button>
           </div>
+          <AutoNumber ctx={ctx} />
           <Button variant="danger" size="md" className="mt-2" title="Delete" onClick={ed.deleteSelected}>Hapus semua terpilih</Button>
         </div>
         )
@@ -135,7 +145,7 @@ export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
               {rp.locked && (
                 <>
                   <span>·</span>
-                  <Lock aria-hidden="true" className="size-3 shrink-0" />
+                  <Lock aria-hidden="true" className="size-4 shrink-0" />
                   <span>terkunci</span>
                 </>
               )}
@@ -153,7 +163,7 @@ export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
             className="my-1"
             options={KINDS.map(([k, Ic, t]) => ({
               value: k,
-              label: <><Ic aria-hidden="true" className="size-3.5" />{t}</>,
+              label: <><Ic aria-hidden="true" className="size-4 shrink-0" />{t}</>,
               title: k === 'stair' && !isStair ? 'Jadikan tangga (lalu pilih lantai tujuan)' : t,
             }))}
           />
@@ -163,20 +173,20 @@ export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
             const spec = stairSpec(rp, room.geometry.coordinates[0], it)
             const range = (a: number, b: number) => { if (a <= b) setStairRange(rp.stair!, a, b) }
             return (
-              <div className="mt-2 rounded-ctl border border-(--color-warning)/35 bg-(--color-surface-warning) px-3 py-2">
+              <div className="mt-2 rounded-card border border-(--color-warning)/35 bg-(--color-surface-warning) px-3 py-2">
                 {lv.length < 2
-                  ? <p className={cx(err, 'flex items-center gap-1')}><AlertTriangle aria-hidden="true" className="size-3.5 shrink-0" /><span><strong>Hanya di satu lantai.</strong> Atur &ldquo;Sampai lantai&rdquo; di bawah.</span></p>
+                  ? <p className={cx(err, 'flex items-center gap-1')}><AlertTriangle aria-hidden="true" className="size-4 shrink-0" /><span><strong>Hanya di satu lantai.</strong> Atur &ldquo;Sampai lantai&rdquo; di bawah.</span></p>
                   : <p className="mb-1 text-body font-title text-(--color-warning)">{fname(lo)} – {fname(hi)}{lv.length > 2 ? ` · ${lv.length} lantai` : ''}</p>}
                 {spec && (
                   <p className={hint}>
                     {rp.ramp
-                      ? `Naik ${spec.rise.toFixed(2)} m sepanjang ${spec.run.toFixed(1)} m (${((spec.rise / spec.run) * 100).toFixed(0)}%)`
-                      : `${spec.risers} anak tangga per lajur · tinggi ${(spec.riser * 100).toFixed(1)} cm · injakan ${(spec.tread * 100).toFixed(0)} cm · lajur ${spec.run.toFixed(1)} m`}
+                      ? `Naik ${unit(spec.rise, 'm', 2)} sepanjang ${unit(spec.run, 'm', 1)} (${pct(((spec.rise / spec.run) * 100), 0)})`
+                      : `${spec.risers} anak tangga per lajur · tinggi ${num((spec.riser * 100), 1)} cm · injakan ${num((spec.tread * 100), 0)} cm · lajur ${unit(spec.run, 'm', 1)}`}
                     {spec.warn && (
                       <>
                         <br />
                         <span className="inline-flex items-center gap-1 font-title text-(--color-error)">
-                          <AlertTriangle aria-hidden="true" className="size-3.5 shrink-0" />
+                          <AlertTriangle aria-hidden="true" className="size-4 shrink-0" />
                           <span>{spec.warn}</span>
                         </span>
                       </>
@@ -217,8 +227,8 @@ export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
                   </label>
                 </div>
                 <div className={tools}>
-                  <Button variant="secondary" size="md" icon={<ArrowUpDown aria-hidden="true" className="size-3.5 shrink-0" />} title="Tukar ujung bawah/atas" onClick={() => updateRoom(rp.id, { rev: rp.rev ? undefined : true })}>Balik arah</Button>
-                  <Button variant="secondary" size="md" icon={<RotateCw aria-hidden="true" className="size-3.5 shrink-0" />} title="Putar anak tangga 90° (lari sepanjang sisi lain)" onClick={() => updateRoom(rp.id, { axis: rp.axis ? undefined : true })}>Putar anak tangga</Button>
+                  <Button variant="secondary" size="md" icon={<ArrowUpDown aria-hidden="true" className="size-4 shrink-0" />} title="Tukar ujung bawah/atas" onClick={() => updateRoom(rp.id, { rev: rp.rev ? undefined : true })}>Balik arah</Button>
+                  <Button variant="secondary" size="md" icon={<RotateCw aria-hidden="true" className="size-4 shrink-0" />} title="Putar anak tangga 90° (lari sepanjang sisi lain)" onClick={() => updateRoom(rp.id, { axis: rp.axis ? undefined : true })}>Putar anak tangga</Button>
                 </div>
                 <p className={hint}>Jejak sama di semua lantainya: geser, ubah ukuran, atau ganti bentuk di satu lantai, lantai lain ikut.</p>
               </div>
@@ -259,7 +269,7 @@ export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
             <NumField label="Lebar (m)" value={size.w} step="0.5" min="0.5" onCommit={(v) => { if (v > 0) setPts([[rp.id, resizeToM(pts, v, size.h)]]) }} />
             <NumField label="Panjang (m)" value={size.h} step="0.5" min="0.5" onCommit={(v) => { if (v > 0) setPts([[rp.id, resizeToM(pts, size.w, v)]]) }} />
           </div>
-          <p className={hint}>Luas ±{(size.w * size.h).toFixed(1)} m². Enter = simpan, Esc = batal. Atau seret pegangan ukuran di peta.</p>
+          <p className={hint}>Luas ±{unit((size.w * size.h), 'm', 1)}². Enter = simpan, Esc = batal. Atau seret pegangan ukuran di peta.</p>
           <h3 className={h3}>Putar &amp; balik</h3>
           <RotateFlip title="Putar mengelilingi titik tengah. Pintasan: R / Shift+R = ±90°, , / . = ±15°" />
           <details className="group mt-2 text-caption">
@@ -281,7 +291,7 @@ export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
             size="md"
             className="mt-2"
             disabled={rp.locked}
-            title={rp.locked ? 'Buka kunci dulu (L)' : isStair && segs.length > 1 ? 'Delete · salinan tangga ini di semua lantai ikut terhapus (Ctrl+Z untuk batal)' : 'Delete'}
+            title={rp.locked ? 'Buka kunci dulu (L)' : isStair && segs.length > 1 ? 'Hapus · salinan tangga ini di semua lantai ikut terhapus (Ctrl+Z untuk batal)' : 'Hapus'}
             onClick={ed.deleteSelected}
           >
             {isStair && segs.length > 1 ? `Hapus tangga (${segs.length} lantai)` : `Hapus ${kindLabel.toLowerCase()}`}

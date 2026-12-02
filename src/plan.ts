@@ -12,6 +12,7 @@ export const planUrl = (p: FloorPlan) => `${import.meta.env.BASE_URL}api/plans/$
 
 // Empat sudut untuk sumber gambar MapLibre: kiri-atas, kanan-atas, kanan-bawah, kiri-bawah. rot = derajat searah jarum jam.
 export function planCorners(p: FloorPlan): [Pt, Pt, Pt, Pt] {
+  if (p.corners) return p.corners
   const m = mPerDeg(p.center[1]), hw = p.width / 2, hh = (p.width * p.ratio) / 2, r = (p.rot * Math.PI) / 180
   const at = (x: number, y: number): Pt => [p.center[0] + (x * Math.cos(r) + y * Math.sin(r)) / m.x, p.center[1] + (-x * Math.sin(r) + y * Math.cos(r)) / m.y]
   return [at(-hw, hh), at(hw, hh), at(hw, -hh), at(-hw, -hh)]
@@ -44,3 +45,20 @@ export async function uploadPlan(file: File): Promise<{ file: string; ratio: num
   const { id } = (await res.json()) as { id: string }
   return { file: id, ratio: c.height / c.width }
 }
+
+// Pin sudut: seret satu sudut. center/width/rot disegarkan dari sudut baru supaya kolom angka di panel tetap mendekati gambar.
+export function dragCorner(p: FloorPlan, i: number, to: Pt): FloorPlan {
+  const c = planCorners(p).map((q, j) => (j === i ? to : q)) as [Pt, Pt, Pt, Pt]
+  const m = mPerDeg(p.center[1])
+  const [a, b] = c
+  const dx = (b[0] - a[0]) * m.x, dy = (b[1] - a[1]) * m.y
+  return { ...p, corners: c, center: [(c[0][0] + c[2][0]) / 2, (c[0][1] + c[2][1]) / 2], width: Math.hypot(dx, dy) || p.width, rot: -(Math.atan2(dy, dx) * 180) / Math.PI }
+}
+
+// Geser seluruh gambar (mode "geser denah"); sudut pin ikut
+export function shiftPlan(p: FloorPlan, dx: number, dy: number): FloorPlan {
+  return { ...p, center: [p.center[0] + dx, p.center[1] + dy], ...(p.corners ? { corners: p.corners.map((q) => [q[0] + dx, q[1] + dy]) as FloorPlan['corners'] } : {}) }
+}
+
+// Ubah posisi lewat angka (lebar/putar/pas ke gedung): pin sudut dilepas, gambar kembali ke bentuk persegi panjang
+export const unpin = (p: FloorPlan, patch: Partial<FloorPlan> = {}): FloorPlan => { const { corners: _c, ...rest } = p; return { ...rest, ...patch } }

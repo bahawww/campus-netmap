@@ -34,6 +34,10 @@ export const onLinkClick = (e: React.MouseEvent<HTMLAnchorElement>, opts?: { tra
 }
 
 export const devicePath = (id: string) => `/perangkat/${encodeURIComponent(id)}`
+// Titik di segmen jalur ditulis %2E: server statis menolak jalur ber-ekstensi (404), padahal username boleh mengandung titik
+const seg = (v: string) => encodeURIComponent(v).replace(/\./g, '%2E')
+export const reportPath = (id: string) => `/laporan/${seg(id)}`
+export const userPath = (username: string) => `/akses/${seg(username)}`
 
 // ---- Utilitas murni query string & hook useQueryState (PLAN.md §6)
 export function readQueryParam<T extends string>(
