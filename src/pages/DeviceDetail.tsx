@@ -13,6 +13,7 @@ import {
   DataTable,
   EmptyState,
   ErrorState,
+  PageHeader,
   Segmented,
   Skeleton,
   StatusBadge,
@@ -343,6 +344,7 @@ function Ports({ d, className }: { d: Detail; className?: string }) {
       <DataTable
         caption="Tabel antarmuka dan port"
         density="default"
+        stickyHeader
         minWidth="min-w-[520px]"
         columns={columns}
         rows={rows}
@@ -540,22 +542,19 @@ export default function DeviceDetail({ id }: { id: string }) {
           />
         )}
 
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex min-w-0 flex-col gap-2">
-            <div className="flex flex-wrap items-center gap-3">
-              <DeviceIcon type={d.device.type} className="size-4" />
-              <h1 className="text-value font-figure text-(--color-fg)">{d.device.name}</h1>
-              <StatusBadge status={statusTone} />
-            </div>
-            <div className="flex flex-wrap items-center gap-2 text-caption text-(--color-muted)">
+        <PageHeader
+          title={<span className="inline-flex items-center gap-3"><DeviceIcon type={d.device.type} className="size-5 shrink-0" />{d.device.name}</span>}
+          badge={<StatusBadge status={statusTone} />}
+          subtitle={
+            <span className="flex flex-wrap items-center gap-2">
               {d.device.ip ? (
-                <span className="inline-flex items-center gap-1 rounded-chip bg-(--color-surface) px-2 py-0.5 font-mono text-(--color-fg)">
+                <span className="inline-flex items-center gap-1 rounded-chip bg-(--color-surface) py-0.5 pr-0.5 pl-2 font-mono text-caption text-(--color-fg)">
                   <span>{d.device.ip}</span>
                   <Button
                     size="sm"
                     variant="ghost"
                     aria-label={`Salin IP ${d.device.ip}`}
-                    className="h-5 px-1"
+                    className="h-6 px-1 pointer-coarse:h-11 pointer-coarse:min-w-11"
                     onClick={() => void copyIp()}
                     icon={copied ? <Check aria-hidden="true" className="size-4 shrink-0 text-(--color-success)" /> : <Copy aria-hidden="true" className="size-4" />}
                   />
@@ -564,10 +563,10 @@ export default function DeviceDetail({ id }: { id: string }) {
                 <span>tanpa IP</span>
               )}
               <span>{[d.info.role, `${d.device.buildingName} ${d.device.floorName}`, d.device.room].filter(Boolean).join(', ')}</span>
-            </div>
-          </div>
-          <span className="lg:hidden">{toMap}</span>
-        </div>
+            </span>
+          }
+          actions={<span className="lg:hidden">{toMap}</span>}
+        />
 
         <ActiveAlarmBanner id={id} />
 

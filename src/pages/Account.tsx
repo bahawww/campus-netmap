@@ -48,7 +48,7 @@ export default function Account() {
         <div className="flex items-center gap-4">
           {username ? <Avatar name={name} seed={username} size="lg" /> : <Skeleton className="size-16 rounded-full" />}
           <div className="flex min-w-0 flex-col gap-1">
-            <span className="truncate text-xl font-title text-(--color-fg)">{name}</span>
+            <span className="truncate text-page font-title text-(--color-fg)">{name}</span>
             <span className="flex flex-wrap items-center gap-2">
               <span className="font-mono text-caption text-(--color-muted)">@{username || '…'}</span>
               {role && <Badge tone={ROLE[role].tone} size="sm">{ROLE[role].label}</Badge>}
