@@ -54,7 +54,7 @@ export const toast = {
 }
 
 // Tombol di atas pil tinta: tombol ghost biasa memakai teks muted dan hover terang, keduanya tak terbaca di atas tinta.
-const ON_INK_BTN = 'inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full text-(--color-on-ink) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-on-ink)/15 focus-visible:outline-2 focus-visible:outline-(--color-on-ink) focus-visible:outline-offset-1 pointer-coarse:min-h-11 pointer-coarse:min-w-11'
+const ON_INK_BTN = 'inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full text-(--color-on-ink) transition-[background-color,color,opacity,transform] duration-(--motion-dur-fast) ease-(--motion-ease-out) motion-reduce:transition-none enabled:hover:bg-(--color-on-ink)/15 enabled:active:scale-[0.98] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-(--color-on-ink) focus-visible:outline-offset-2 disabled:cursor-default disabled:opacity-50 pointer-coarse:min-h-11 pointer-coarse:min-w-11'
 
 const ICONS = {
   success: CheckCircle2,
@@ -91,7 +91,7 @@ function ToastCard({ item, onDismiss }: { item: ToastItem; onDismiss: (id: numbe
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
       className={cx(
-        'enter pointer-events-auto flex max-w-full items-center gap-2 rounded-full bg-(--color-ink) py-2 pr-2 pl-4 text-caption font-title text-(--color-on-ink) shadow-float transition-[opacity,transform] duration-(--motion-dur-base) ease-(--motion-ease-out)',
+        'enter pointer-events-auto flex max-w-full items-center gap-2 rounded-full bg-(--color-ink) py-2 pr-2 pl-4 text-caption font-title text-(--color-on-ink) shadow-float transition-[opacity,transform] duration-(--motion-dur-base) ease-(--motion-ease-out) motion-reduce:transition-none',
         leaving && 'translate-y-2 opacity-0',
       )}
     >

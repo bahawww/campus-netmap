@@ -1,6 +1,7 @@
 import { createContext, useContext, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp, ArrowUpDown } from '../../icons'
 import { cx } from './cx'
+import { fieldCls } from './fieldStyles'
 
 export type TableDensity = 'compact' | 'default'
 export type SortDir = 'asc' | 'desc' | null
@@ -68,7 +69,7 @@ export function TableRow({
   return (
     <tr
       className={cx(
-        'border-b border-(--color-border) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) last:border-b-0',
+        'border-b border-(--color-border) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) motion-reduce:transition-none last:border-b-0',
         selected ? 'bg-(--color-surface-accent)' : 'hover:bg-(--color-surface-2)/60',
         className,
       )}
@@ -107,7 +108,7 @@ export function TableTh({
           type="button"
           onClick={onSort}
           className={cx(
-            'inline-flex cursor-pointer items-center gap-1 rounded-chip transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2',
+            'inline-flex cursor-pointer items-center gap-1 rounded-chip transition-[color,transform] duration-(--motion-dur-fast) ease-(--motion-ease-out) motion-reduce:transition-none enabled:hover:text-(--color-fg) enabled:active:scale-[0.98] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2',
             align === 'right' && 'flex-row-reverse',
           )}
         >
@@ -247,7 +248,7 @@ export function DataTable<T>({
             <select
               value={sortBy ?? ''}
               onChange={(e) => onSort(e.target.value)}
-              className="min-w-0 flex-1 cursor-pointer rounded-ctl border border-(--color-border) bg-(--color-bg) px-2 py-1 text-caption text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent)"
+              className={cx(fieldCls({ size: 'sm' }), 'flex-1 enabled:cursor-pointer')}
             >
               <option value="" disabled>Pilih kolom</option>
               {columns.filter((c) => c.sortable).map((c) => (

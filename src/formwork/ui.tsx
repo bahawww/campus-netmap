@@ -115,7 +115,7 @@ export function Meter({ value, tone = 'neutral', label }: { value: number; tone?
   const v = Math.max(0, Math.min(100, value))
   return (
     <div role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(v)} className="h-1.5 w-full overflow-hidden rounded-full bg-(--color-surface-2)">
-      <div className={cx('h-full w-full origin-left rounded-full transition-transform duration-(--motion-dur-base) ease-(--motion-ease-out)', tone === 'neutral' ? 'bg-(--color-neutral)' : TONE_BG[tone])} style={{ transform: `scaleX(${v / 100})` }} />
+      <div className={cx('h-full w-full origin-left rounded-full transition-transform duration-(--motion-dur-base) ease-(--motion-ease-out) motion-reduce:transition-none', tone === 'neutral' ? 'bg-(--color-neutral)' : TONE_BG[tone])} style={{ transform: `scaleX(${v / 100})` }} />
     </div>
   )
 }
@@ -124,6 +124,6 @@ export function Meter({ value, tone = 'neutral', label }: { value: number; tone?
 export const InfoRow = ({ k, v, mono }: { k: string; v: ReactNode; mono?: boolean }) => (
   <div className="flex items-center justify-between gap-3 border-b border-(--color-border) py-2 last:border-b-0">
     <dt className="text-body text-(--color-muted)">{k}</dt>
-    <dd className={cx('min-w-0 truncate text-right text-(--color-fg)', mono ? 'font-mono text-caption' : 'text-body')}>{v}</dd>
+    <dd className={cx('min-w-0 truncate text-right text-(--color-fg) tabular-nums', mono ? 'font-mono text-caption' : 'text-body')}>{v}</dd>
   </div>
 )
