@@ -138,6 +138,15 @@ export const othersBoxes = (exclude: string[]): Box[] => {
   return [...(b ? [bbox(b.outline)] : []), ...roomsHere().filter((f) => !exclude.includes(f.properties.id)).map((f) => bbox(open(f.geometry.coordinates[0])))]
 }
 
+// Target panduan sejajar: kotak (othersBoxes) + perangkat lantai ini sebagai titik. Perangkat yang ikut bergerak (id terpilih, atau di dalam ruangan terpilih) bukan target.
+export const alignTargets = (exclude: string[]): Box[] => {
+  const { mode, tool } = useEditor.getState()
+  if (mode === 'building' || tool === 'brect' || tool === 'bpoly') return othersBoxes(exclude)
+  const moving = roomsHere().filter((f) => exclude.includes(f.properties.id)).map((f) => open(f.geometry.coordinates[0]))
+  const devs = devicesHere().filter((f) => !exclude.includes(f.properties.id) && !moving.some((r) => pointInRing(f.geometry.coordinates as Pt, r)))
+  return [...othersBoxes(exclude), ...devs.map((f) => pointBox(f.geometry.coordinates as Pt))]
+}
+
 // Tombol pengubah yang sedang ditekan (diisi listener global di EditorPanel)
 export const mods = { alt: false, shift: false }
 const snapActive = () => useEditor.getState().snapOn && !mods.alt
@@ -174,7 +183,7 @@ export function gridPt(p: Pt): Pt {
 // Snap kotak: garis bantu ke ruangan lain dulu; sumbu yang tidak kena garis bantu ikut grid (sudut kiri-bawah kotak)
 export function snapMove(box: Box, exclude: string[], zoom: number) {
   if (!snapActive()) return { dx: 0, dy: 0, guides: [] as Guide[] }
-  const s = snapBox(box, othersBoxes(exclude), snapTol(zoom))
+  const s = snapBox(box, alignTargets(exclude), snapTol(zoom))
   let { dx, dy } = s
   const g = useEditor.getState().grid
   if (g) {
@@ -224,12 +233,14 @@ export function wallSnap(p: Pt, tolDeg: number, gapM = WALL_GAP): { pt: Pt; a: P
 }
 
 // Posisi perangkat: menempel ke tembok terdekat (magnet, 25 cm dari tembok), selain itu grid. Mengembalikan label/garis untuk HUD.
-export function devicePt(raw: Pt, zoom: number): { p: Pt; guides: Guide[]; label: string } {
+export function devicePt(raw: Pt, zoom: number, exclude: string[] = []): { p: Pt; guides: Guide[]; label: string } {
   if (useEditor.getState().wallMagnet && snapActive()) {
     const w = wallSnap(raw, snapTol(zoom) * 1.5, 0.25)
     if (w) return { p: w.pt, guides: [{ kind: 'size', line: [w.a, w.b] }], label: 'Tembok' }
   }
-  return { p: gridPt(raw), guides: [], label: '' }
+  // Panduan sejajar dengan ruangan/perangkat lain (Alt = lewati); sumbu yang tidak kena ikut grid
+  const a = snapMove(pointBox(raw), exclude, zoom)
+  return { p: [raw[0] + a.dx, raw[1] + a.dy], guides: a.guides, label: a.guides.length ? 'Sejajar' : '' }
 }
 
 // Bantu atur kabel: titik belok menempel lurus (horizontal/vertikal) atau 45° terhadap titik sebelum & sesudahnya, dengan garis bantu

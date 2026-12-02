@@ -478,6 +478,7 @@ export default function Access() {
     <Button
       size="sm"
       variant="ghost"
+      className="min-h-11 md:min-h-8"
       aria-expanded={managing === u.id}
       aria-controls={managing === u.id ? `kelola-${u.id}` : undefined}
       iconEnd={<ChevronDown aria-hidden="true" className={cx('size-4 shrink-0 transition-transform duration-(--motion-dur-fast) ease-(--motion-ease-out) motion-reduce:transition-none', managing === u.id && 'rotate-180')} />}
@@ -687,7 +688,7 @@ export default function Access() {
                     />
                   )}
                   <p className="text-caption text-(--color-subtle) tabular-nums">
-                    {filteredUsers.length} dari {users.length} akun · {users.filter((u) => u.role === 'admin' && !u.disabled).length} admin aktif · {users.filter((u) => u.disabled).length} nonaktif
+                    {filteredUsers.length} dari {users.length} akun, {users.filter((u) => u.role === 'admin' && !u.disabled).length} admin aktif, {users.filter((u) => u.disabled).length} nonaktif
                   </p>
                 </>
               )}

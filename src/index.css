@@ -42,12 +42,12 @@
 }
 
 /* MapLibre: popup, kontrol, dan atribusi mengikuti token di kedua mode */
-.maplibregl-popup-content { @apply map-float; color: var(--fw-fg); }
-[class*="maplibregl-popup-anchor-bottom"] .maplibregl-popup-tip { border-top-color: var(--fw-bg); }
-[class*="maplibregl-popup-anchor-top"] .maplibregl-popup-tip { border-bottom-color: var(--fw-bg); }
-.maplibregl-popup-anchor-left .maplibregl-popup-tip { border-right-color: var(--fw-bg); }
-.maplibregl-popup-anchor-right .maplibregl-popup-tip { border-left-color: var(--fw-bg); }
-.maplibregl-popup-close-button { color: var(--fw-muted); }
+.maplibregl-map .maplibregl-popup-content { @apply map-float; color: var(--fw-fg); } /* lebih spesifik dari maplibre-gl.css (dimuat belakangan, background putih) */
+.maplibregl-map [class*="maplibregl-popup-anchor-bottom"] .maplibregl-popup-tip { border-top-color: var(--fw-bg); }
+.maplibregl-map [class*="maplibregl-popup-anchor-top"] .maplibregl-popup-tip { border-bottom-color: var(--fw-bg); }
+.maplibregl-map .maplibregl-popup-anchor-left .maplibregl-popup-tip { border-right-color: var(--fw-bg); }
+.maplibregl-map .maplibregl-popup-anchor-right .maplibregl-popup-tip { border-left-color: var(--fw-bg); }
+.maplibregl-map .maplibregl-popup-close-button { color: var(--fw-muted); }
 .maplibregl-map .maplibregl-ctrl.maplibregl-ctrl-attrib,
 .maplibregl-map .maplibregl-ctrl-attrib.maplibregl-compact,
 .maplibregl-map .maplibregl-ctrl-attrib.maplibregl-compact-show { background-color: var(--fw-bg); color: var(--fw-muted); }

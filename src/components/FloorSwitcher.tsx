@@ -20,7 +20,7 @@ export default function FloorSwitcher({ floors }: { floors: Floor[] }) {
         description: 'Switch the active building floor level on the indoor campus map.',
         autoSubmit: true,
       })}
-      className={cx(floating, 'absolute top-1/2 right-3 z-2 flex max-h-[70%] -translate-y-1/2 flex-col gap-0.5 overflow-y-auto p-1')}
+      className={cx(floating, 'absolute top-1/2 right-3 z-6 flex max-h-[70%] -translate-y-1/2 flex-col overflow-hidden rounded-full!')}
     >
       <select
         name="level"
@@ -36,6 +36,7 @@ export default function FloorSwitcher({ floors }: { floors: Floor[] }) {
           </option>
         ))}
       </select>
+      <div className="flex min-h-0 flex-col gap-0.5 overflow-y-auto p-1">
       {[...floors].reverse().map((f) => (
         <button
           key={f.level}
@@ -43,7 +44,7 @@ export default function FloorSwitcher({ floors }: { floors: Floor[] }) {
           aria-label={`Lantai ${f.level + 1}: ${f.name}`}
           aria-pressed={f.level === level}
           className={cx(
-            'size-9 shrink-0 cursor-pointer rounded-ctl text-body font-title tabular-nums transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:size-11',
+            'size-9 shrink-0 cursor-pointer rounded-full text-body font-title tabular-nums transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:size-11',
             f.level === level
               ? 'bg-(--color-accent-fill) text-(--color-on-fill)'
               : 'text-(--color-muted) hover:bg-(--color-surface) hover:text-(--color-fg)',
@@ -54,6 +55,7 @@ export default function FloorSwitcher({ floors }: { floors: Floor[] }) {
           {f.level + 1}
         </button>
       ))}
+      </div>
     </form>
   )
 }

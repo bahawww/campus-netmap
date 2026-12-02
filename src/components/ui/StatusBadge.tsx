@@ -43,7 +43,7 @@ export function StatusBadge({
   return (
     <span
       className={cx(
-        'inline-flex shrink-0 items-center gap-1.5 rounded-full bg-(--color-surface-2) font-title whitespace-nowrap',
+        'inline-flex shrink-0 items-center gap-1.5 rounded-full bg-(--color-surface-2) font-title whitespace-nowrap tabular-nums',
         compact ? 'px-1.5 py-0.5 text-micro' : 'px-2 py-0.5 text-caption',
         TEXT_CLS[status],
         className,

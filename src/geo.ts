@@ -58,28 +58,7 @@ export const mPerDeg = (lat: number) => ({ x: M_PER_DEG_LNG * Math.cos((lat * Ma
 // Toleransi snap ~8 piksel layar, dalam derajat (tile MapLibre 512px)
 export const snapTol = (zoom: number) => (8 * 360) / (512 * 2 ** zoom)
 
-const edges = (lo: number, hi: number) => [lo, (lo + hi) / 2, hi]
-
-// Snap kotak yang sedang digerakkan ke tepi/tengah kotak lain (seperti smart guide draw.io)
-export function snapBox(m: Box, others: Box[], tol: number): { dx: number; dy: number; hitX: boolean; hitY: boolean; guides: Guide[] } {
-  const best = (mine: number[], theirs: number[][]) => {
-    let d = 0, min = tol, hit = false
-    for (const a of mine) for (const t of theirs) for (const v of t) if (Math.abs(v - a) <= min) { min = Math.abs(v - a); d = v - a; hit = true }
-    return { d, hit }
-  }
-  const { d: dx, hit: hitX } = best(edges(m.minX, m.maxX), others.map((o) => edges(o.minX, o.maxX)))
-  const { d: dy, hit: hitY } = best(edges(m.minY, m.maxY), others.map((o) => edges(o.minY, o.maxY)))
-  const s: Box = { minX: m.minX + dx, maxX: m.maxX + dx, minY: m.minY + dy, maxY: m.maxY + dy }
-  const eps = tol * 0.01
-  const guides: Guide[] = []
-  for (const o of others) {
-    const y0 = Math.min(s.minY, o.minY), y1 = Math.max(s.maxY, o.maxY)
-    const x0 = Math.min(s.minX, o.minX), x1 = Math.max(s.maxX, o.maxX)
-    for (const a of edges(s.minX, s.maxX)) if (edges(o.minX, o.maxX).some((v) => Math.abs(v - a) < eps)) guides.push({ kind: 'align', line: [[a, y0], [a, y1]] })
-    for (const a of edges(s.minY, s.maxY)) if (edges(o.minY, o.maxY).some((v) => Math.abs(v - a) < eps)) guides.push({ kind: 'align', line: [[x0, a], [x1, a]] })
-  }
-  return { dx, dy, hitX, hitY, guides }
-}
+export { snapBox } from './guides'
 
 export function pointInRing(p: Pt, ring: Pt[]) {
   let inside = false
