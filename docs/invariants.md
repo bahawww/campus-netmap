@@ -230,18 +230,51 @@ Cek mandiri: `grep -rn "REGRESI\|it.fails" tests/properties` (tidak ada `it.fail
 
 ## Regresi dari perbaikan lama
 
-Uji di `tests/regress.test.ts`. Status: **TERUJI** = gagal pada perilaku sebelum perbaikan (perbaikan dibalik sementara, uji merah), lalu hijau. Satu-satunya perubahan kode produksi: `roomsHere`/`devicesHere` diekspor di `src/editorStore.ts` (commit `7b6d8bb`, sudah ada di sejarah).
+Uji di `tests/regress.test.ts` (tahap 1), `tests/regress2.test.ts` (statis/murni) dan `tests/render.test.tsx` (komponen; `// @vitest-environment happy-dom` + `@testing-library/react`, uji node lain tidak tersentuh). Status: **TERUJI** = gagal pada perilaku sebelum perbaikan (perbaikan dibalik sementara, uji merah), lalu hijau. Satu-satunya perubahan kode produksi: `roomsHere`/`devicesHere` diekspor di `src/editorStore.ts` (commit `7b6d8bb`, sudah ada di sejarah).
 
 | Commit | Uji | Status |
 |---|---|---|
 | `17a076e` | `localFrame` = proyeksi Mercator (properti, 100 run) | TERUJI |
-| `7b6d8bb` | `roomsHere`/`devicesHere` hanya lantai aktif | Diekspor & dicakup; bagian "Void tersembunyi tak melubangi lantai" dan bayangan lantai bawah ada di closure JSX `MapView.tsx`, **tidak diuji** |
+| `7b6d8bb` | `roomsHere`/`devicesHere` hanya lantai aktif | `roomsHere`/`devicesHere` diuji di sini; bagian Void/bayangan lantai bawah diuji di `regress2.test.ts` (lihat tahap 2) |
 | `13a280c` | tombol Urungkan toast tak membatalkan edit lain | TERUJI |
 | `081475f` | salinan lantai selisih cm = satu tangga lurus (properti); lajur berdampingan tetap U | TERUJI |
 | `81d712c` | nudge tidak menggeser perangkat dalam ruangan dua kali; `importAll` normalisasi sudah dicakup `floorOps.prop.test.ts` | TERUJI |
 | `81d712c` | crash Origin `/collab` (`vite.config.ts`) dan penjaga gedung kosong (`App.tsx`, JSX) | **tidak diuji** (server dev / JSX tanpa setup render) |
-| `b8fd241` | `{!!a.suppressed && ...}` di `AlarmDetail` (tidak diekspor, JSX) | **tidak diuji** (tidak ada setup render untuk komponen ini) |
-| `12cdf63` | putar peta 90° ada di `useMemo` dalam `MapPanel.tsx` | **tidak diuji** (perlu refaktor untuk mengekstrak) |
+| `b8fd241` | `{!!a.suppressed && ...}` di `AlarmDetail` (tidak diekspor, JSX) | TERUJI di `render.test.tsx` (tahap 2) |
+| `12cdf63` | putar peta 90° ada di `useMemo` dalam `MapPanel.tsx` | TERUJI di `render.test.tsx` lewat `campusBearing` (tahap 2) |
 | `ba29861` | `refreshMetrics` coba lagi tiap 5 dtk, satu timer, berhenti saat sukses | TERUJI |
 | `b9bee66` | `straightenLink` (karakterisasi; commit ini memperkenalkan fiturnya, tak ada perilaku lama untuk dibandingkan) | Karakterisasi |
 | `b9bee66` | sisanya (`cableSnap`, `wallSnap`, tautan tangga `links`) | **tidak diuji**; model `links` tangga sudah digantikan migrasi v2 |
+
+### Tahap 2 (`test/regress-2`)
+
+Dependensi dev baru, versi dipin: `happy-dom@21.0.4`, `@testing-library/react@16.3.2`, `@testing-library/dom@10.4.1`. `vitest.config.ts` kini juga menyertakan `*.test.tsx`. Semua uji di bawah **diverifikasi merah** dengan membalik baris perbaikannya (bukan seluruh commit), lalu hijau.
+
+Perubahan kode produksi (tanpa perubahan perilaku): `campusBearing` diekstrak dan diekspor di `src/pages/MapPanel.tsx`; `voidRingsOf`/`belowRoomsOf` diekstrak ke `src/editorLayers.ts` dan dipanggil dari `MapView.tsx`.
+
+| Commit | Uji | Status |
+|---|---|---|
+| `b8fd241` | detail alarm `suppressed = 0` tak mencetak teks "0"; `1` menampilkan pemberitahuan (`AlarmSplit`) | TERUJI |
+| `caafcfb` | pill status Shell: Live / Offline mengikuti metrik, ping live, dan Yjs (kini `StatusPill`) | TERUJI |
+| `e3ad5b6` | `<main>` Shell berkelas `relative` untuk `bleed` false/true/'split' | TERUJI |
+| `12cdf63` | `campusBearing`: properti 90° bila memanjang utara-selatan (koreksi cos lintang), selain itu 0° | TERUJI |
+| `604181d` | `createLabels3dLayer.onAdd` memberi `isolation: isolate` pada elemen label | TERUJI |
+| `06b097d` | menu klik-kanan terbuka di atas marker DOM, di kanvas, dan tidak di elemen lain | TERUJI |
+| `6323f41` | `beforeunload` tetap dicegah setelah undo saat offline (origin `undoManager`) | TERUJI |
+| `dfddb2b` | tab Kiosk: `aria-controls` ↔ `aria-labelledby`, panah/Home/End memindahkan fokus | TERUJI |
+| `eaa1e79` | daftar alarm Kiosk `tabIndex=0` + nama; tabpanel aktif `tabIndex=0` | TERUJI |
+| `7b6d8bb` | Void tersembunyi = tanpa lubang; bayangan lantai bawah mengikuti layer (`voidRingsOf`/`belowRoomsOf`, properti). Penyambungan memo `lay` di `MapView.tsx` tidak diuji | TERUJI (fungsi murni) |
+| `0d5ddb1` | setiap paket yang diimpor `server/**` ada di `dependencies` | TERUJI |
+| `d3f46c6` | `server/**` hanya `import type` dari `src/` | TERUJI |
+| `9298569` | `keepAliveTimeout` >= 65 dtk, `headersTimeout` lebih besar (dibaca dari `server/index.ts`, yang berjalan saat diimpor) | TERUJI |
+
+Dilewati (tak ada perilaku yang bisa dicek tanpa WebGL/peramban sungguhan, atau murni gaya):
+
+- `4bee937`, `bd4433f`: padding kamera dan penundaan sampai `moveend` ada di efek `MapView.tsx` yang menyatu dengan instans maplibre (butuh peta WebGL).
+- `3f5dda7`, `d5e0a95`, `acaa05f`, `4415600`, `74821ce`, `b592575`: rotasi env-map, shader pemangkasan garis, urutan layer, prioritas klik layer, dan transparansi 3D semuanya GPU/layer maplibre, tanpa logika murni.
+- `169a576`: wilayah gulir Akses dan target 44px (`pointer-coarse`) hanya kelas CSS/atribut di halaman besar; media query tak dievaluasi happy-dom.
+- `948fbff`, `e3b96ec`, `c25b928`: label segmen dan patah baris toolbar = lebar layout.
+- `f3904c5`, `4bd9039`, `666a689`, `ea86976`, `72db440`, `8846499`, `0988418`: atribusi/popup/warna/tata letak panel, murni visual.
+- `4e670aa`, `e14630d`, `07c1074`: radius sudut, murni gaya (aturan radius sudah dijaga `tests/radius.test.ts`).
+- `7977013`, `05088ee`, `dfaa1b4`, `9656aef`, `6323f41` (bagian dock/offset/a11y): warna baris tabel, pita blur, kontras gelap, CLS grafik, tombol 44px, offset toolbar: CSS dan atribut ARIA statis.
+- `b9bee66`, `81d712c`: sisa yang sudah dicatat di atas (`cableSnap`, `wallSnap`; Origin `/collab` dan penjaga gedung kosong).

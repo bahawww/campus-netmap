@@ -1,0 +1,185 @@
+// @vitest-environment happy-dom
+import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
+import fc from 'fast-check'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+// Regresi perbaikan lama yang logikanya ada di komponen (lihat docs/invariants.md, "Regresi dari perbaikan lama").
+// collab.ts membuka WebSocket saat diimpor: arahkan ke port mati, store tetap jalan lokal.
+vi.stubGlobal('location', Object.assign(window.location, { protocol: 'http:', host: '127.0.0.1:1' }))
+// MapView menarik maplibre/WebGL; Kiosk hanya perlu penampung
+vi.mock('../src/components/MapView', () => ({ default: () => null }))
+const { useMetrics } = await import('../src/metrics/client')
+const { useLive } = await import('../src/live')
+const { useSync } = await import('../src/collab')
+const { default: Shell } = await import('../src/shell/Shell')
+const { default: Kiosk } = await import('../src/pages/Kiosk')
+const { default: ContextMenu } = await import('../src/components/editor/ContextMenu')
+const { useEditor } = await import('../src/editorStore')
+const { useDataStore } = await import('../src/dataStore')
+const { useAlarms } = await import('../src/alarms')
+const { campusBearing } = await import('../src/pages/MapPanel')
+const { createLabels3dLayer } = await import('../src/components/labels3d')
+const { useEditorCtx } = await import('../src/components/editor/ctx')
+const { LOCAL, maps, undoManager, ydoc } = await import('../src/collab')
+const { AlarmSplit } = await import('../src/pages/AlarmSplit')
+type Alarm = import('../src/alarms').Alarm
+
+afterEach(cleanup)
+
+const alarm = (over: Partial<Alarm> = {}): Alarm => ({ id: 7, device: 'sw1', name: 'SW-1', kind: 'down', opened: 1_000, state: 'open', ack_by: null, ack_at: null, resolved_at: null, note: null, suppressed: 0, parent: null, escalations: 0, ...over })
+const split = (a: Alarm) => render(
+  <AlarmSplit rows={[a]} all={[a]} selectedId={a.id} edit={false} now={5_000} search="" listHeader={null} listState={null} empty={null} loaded onDone={() => {}} onManageMaint={() => {}} onClose={() => {}} />,
+)
+
+describe('b8fd241 alarm: angka 0 tidak nyasar di detail', () => {
+  it('alarm tidak diredam (suppressed = 0) tidak mencetak "0" di panel detail', () => {
+    split(alarm({ suppressed: 0 }))
+    const detail = screen.getByLabelText('Detail alarm')
+    const w = document.createTreeWalker(detail, NodeFilter.SHOW_TEXT)
+    const texts: string[] = []
+    for (let n = w.nextNode(); n; n = w.nextNode()) texts.push(n.textContent ?? '')
+    expect(texts.filter((t) => t.trim() === '0')).toEqual([]) // `0 && <JSX/>` mencetak teks "0"
+    expect(screen.queryByText(/Diredam oleh window maintenance/)).toBeNull()
+  })
+  it('alarm diredam (suppressed = 1) menampilkan pemberitahuan maintenance', () => {
+    split(alarm({ suppressed: 1 }))
+    expect(screen.getByText(/Diredam oleh window maintenance/)).toBeTruthy()
+  })
+})
+
+describe('caafcfb shell: badge Live mengikuti status sinkron', () => {
+  const pill = () => screen.getByRole('button', { name: /Status koneksi/ }).textContent
+  const setup = (m: { error?: string }, l: { ok: boolean; enabled: boolean }, sync: 'online' | 'offline') => {
+    useMetrics.setState({ error: m.error, summary: undefined })
+    useLive.setState({ ...l, stale: false })
+    useSync.setState({ status: sync })
+    render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
+  }
+  it('semua sehat: Live', () => { setup({}, { ok: true, enabled: true }, 'online'); expect(pill()).toBe('Live') })
+  it('metrik gagal: Offline', () => { setup({ error: 'x' }, { ok: true, enabled: true }, 'online'); expect(pill()).toBe('Offline') })
+  it('pemantau live mati: Offline; bila saklar live dimatikan tetap Live', () => {
+    setup({}, { ok: false, enabled: true }, 'online'); expect(pill()).toBe('Offline')
+    cleanup()
+    setup({}, { ok: false, enabled: false }, 'online'); expect(pill()).toBe('Live')
+  })
+  it('kolaborasi terputus: Offline', () => { setup({}, { ok: true, enabled: true }, 'offline'); expect(pill()).toBe('Offline') })
+})
+
+describe('e3ad5b6 shell: main jadi containing block', () => {
+  it.each([[false], [true], ['split' as const]])('main punya class relative (bleed=%s)', (bleed) => {
+    render(<Shell crumbs={[{ label: 'X' }]} bleed={bleed}>isi</Shell>)
+    expect(document.getElementById('main-content')!.classList.contains('relative')).toBe(true)
+  })
+})
+
+describe('dfddb2b + eaa1e79 kiosk: tab, tabpanel, dan daftar alarm bisa dijangkau keyboard', () => {
+  const mountKiosk = () => {
+    const fc = { type: 'FeatureCollection', features: [] }
+    useDataStore.setState({ data: { buildings: [], rooms: fc, devices: fc, links: [], doors: fc } as never, error: undefined })
+    useAlarms.setState({ active: [alarm({ id: 1, state: 'open' })] })
+    render(<Kiosk />)
+  }
+  const tabs = () => screen.getAllByRole('tab')
+  it('dfddb2b: tiap tab punya aria-controls ke tabpanel yang aria-labelledby-nya menunjuk balik', () => {
+    mountKiosk()
+    for (const t of tabs()) {
+      const panel = document.getElementById(t.getAttribute('aria-controls')!)
+      expect(panel?.getAttribute('role')).toBe('tabpanel')
+      expect(panel?.getAttribute('aria-labelledby')).toBe(t.id)
+    }
+  })
+  it('dfddb2b: panah kanan/kiri, Home, End memindahkan fokus ke tab tujuan', () => {
+    mountKiosk()
+    tabs()[0].focus()
+    fireEvent.keyDown(tabs()[0], { key: 'ArrowRight' })
+    expect(document.activeElement).toBe(tabs()[1])
+    fireEvent.keyDown(tabs()[1], { key: 'End' })
+    expect(document.activeElement).toBe(tabs().at(-1))
+    fireEvent.keyDown(tabs().at(-1)!, { key: 'ArrowRight' })
+    expect(document.activeElement).toBe(tabs()[0])
+    fireEvent.keyDown(tabs()[0], { key: 'ArrowLeft' })
+    expect(document.activeElement).toBe(tabs().at(-1))
+  })
+  it('eaa1e79: daftar alarm aktif fokusable dan bernama; tabpanel gulir yang aktif tabIndex 0, yang lain -1', () => {
+    mountKiosk()
+    const list = screen.getByLabelText('Daftar alarm aktif')
+    expect(list.getAttribute('tabindex')).toBe('0')
+    const panels = screen.getAllByRole('tabpanel', { hidden: true })
+    expect(panels.map((p) => p.getAttribute('tabindex'))).toContain('0')
+    for (const p of panels) if (p.getAttribute('tabindex') !== '0') expect(['-1', null]).toContain(p.getAttribute('tabindex'))
+  })
+})
+
+describe('06b097d editor: menu klik-kanan juga terbuka di atas pegangan objek terpilih', () => {
+  const rightClick = (el: Element) => { fireEvent.mouseDown(el, { button: 2, clientX: 10, clientY: 10 }); fireEvent.contextMenu(el, { clientX: 10, clientY: 10 }) }
+  const mount = () => { useEditor.setState({ editing: true }); render(<ContextMenu mapRef={{ current: null }} />) }
+  const el = (tag: string, cls: string) => { const e = document.createElement(tag); e.className = cls; document.body.appendChild(e); return e }
+  it('klik-kanan di marker DOM (pegangan editor) membuka menu', () => {
+    mount()
+    const marker = el('div', 'maplibregl-marker'), child = document.createElement('span'); marker.appendChild(child)
+    act(() => rightClick(child))
+    expect(screen.getByRole('menu', { name: 'Aksi editor' })).toBeTruthy()
+  })
+  it('klik-kanan di kanvas peta tetap membuka menu', () => {
+    mount()
+    act(() => rightClick(el('canvas', 'maplibregl-canvas')))
+    expect(screen.getByRole('menu', { name: 'Aksi editor' })).toBeTruthy()
+  })
+  it('klik-kanan di elemen lain tidak membuka menu', () => {
+    mount()
+    act(() => rightClick(el('div', 'lain')))
+    expect(screen.queryByRole('menu')).toBeNull()
+  })
+})
+
+describe('12cdf63 ringkasan: peta kampus berputar 90° bila memanjang utara-selatan', () => {
+  const box = (lng: number, lat: number, dLng: number, dLat: number) => [[lng, lat], [lng + dLng, lat + dLat]] as [[number, number], [number, number]]
+  it('tanpa gedung: tidak diputar', () => expect(campusBearing(null)).toBe(0))
+  it('properti: kotak jelas lebih tinggi dari lebar (setelah koreksi cos lintang) selalu 90°, selain itu 0°', () => {
+    const lat = fc.double({ min: -60, max: 60, noNaN: true })
+    const lng = fc.double({ min: -170, max: 170, noNaN: true })
+    const span = fc.double({ min: 1e-4, max: 0.05, noNaN: true })
+    fc.assert(fc.property(lng, lat, span, span, (x, y, w, h) => {
+      const cos = Math.cos((y + h / 2) * Math.PI / 180), dx = w * cos
+      const r = campusBearing(box(x, y, w, h))
+      if (h > 1.5 * dx) expect(r).toBe(90)
+      if (h < 1.3 * dx) expect(r).toBe(0)
+    }), { numRuns: 300 })
+  })
+  it('lintang tinggi: lebar derajat sama jadi lebih sempit di bumi, jadi kotak persegi derajat sudah memanjang utara-selatan', () => {
+    expect(campusBearing(box(100, 0, 0.01, 0.01))).toBe(0)
+    expect(campusBearing(box(100, 60, 0.01, 0.01))).toBe(90) // cos 60° = 0,5 → lebar nyata 0,005 < 0,01 / 1,4
+  })
+})
+
+describe('604181d label 3D: lapisan label punya stacking context sendiri', () => {
+  it('onAdd memberi isolation: isolate pada elemen CSS2DRenderer', () => {
+    const container = document.createElement('div'), canvasContainer = document.createElement('div')
+    container.appendChild(canvasContainer)
+    const map = { getContainer: () => container, getCanvasContainer: () => canvasContainer, getCanvas: () => ({ clientWidth: 100, clientHeight: 100 }), on: () => {}, off: () => {}, getZoom: () => 18 }
+    const layer = createLabels3dLayer()
+    layer.onAdd!(map as never, null as never)
+    const el = container.children[1] as HTMLElement
+    expect(el.getAttribute('aria-hidden')).toBe('true')
+    expect(el.style.isolation).toBe('isolate')
+  })
+})
+
+describe('6323f41 editor: urungkan saat offline tetap menahan penutupan tab', () => {
+  const bm = maps.buildings as unknown as Map<string, unknown>
+  const unload = () => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented }
+  it('beforeunload dicegah setelah undo ketika sambungan putus (origin undoManager dihitung sebagai edit lokal)', () => {
+    useDataStore.setState({ data: null }) // hook hanya perlu efeknya
+    useSync.setState({ status: 'online', synced: true })
+    renderHook(() => useEditorCtx())
+    undoManager.clear()
+    act(() => { ydoc.transact(() => bm.set('zz', { id: 'zz' }), LOCAL) }) // edit saat tersinkron: bersih
+    expect(unload()).toBe(false)
+    useSync.setState({ status: 'offline', synced: false })
+    expect(unload()).toBe(false) // putus saja belum berarti ada yang belum tersinkron
+    act(() => { undoManager.undo() }) // undo saat offline = origin undoManager
+    expect(unload()).toBe(true)
+    useSync.setState({ status: 'online', synced: true }) // tersinkron lagi: bersih
+    expect(unload()).toBe(false)
+  })
+})
