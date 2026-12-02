@@ -406,6 +406,7 @@ function Monitoring({ data }: { data: Data }) {
                         <Button
                           size="sm"
                           variant="secondary"
+                          className="max-sm:min-h-11"
                           icon={<MapPin aria-hidden="true" className="size-4 shrink-0" />}
                           onClick={() => openMap(d)}
                         >
@@ -470,7 +471,7 @@ function Monitoring({ data }: { data: Data }) {
                   ]}
                 />
                 {events.length > 0 && (
-                  <Button size="sm" variant="secondary" onClick={() => exportEventsCsv(events)}>
+                  <Button size="sm" variant="secondary" className="max-sm:min-h-11" onClick={() => exportEventsCsv(events)}>
                     CSV
                   </Button>
                 )}
@@ -550,7 +551,7 @@ function Monitoring({ data }: { data: Data }) {
                             </div>
                           </div>
                           {d && (
-                            <Button size="sm" variant="secondary" onClick={() => openMap(d)}>
+                            <Button size="sm" variant="secondary" className="max-sm:min-h-11" onClick={() => openMap(d)}>
                               Peta
                             </Button>
                           )}
