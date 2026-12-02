@@ -20,7 +20,7 @@ export interface Data {
 }
 type Room = Rooms['features'][number]
 type Device = Devices['features'][number]
-export interface NewDevice { type: DeviceType; pt: Pt; name?: string; ip?: string; status?: DeviceProps['status']; room?: string }
+export interface NewDevice { type: DeviceType; pt: Pt; name?: string; ip?: string; status?: DeviceProps['status']; room?: string; txPower?: number }
 const PREFIX: Record<DeviceType, string> = { router: 'RT', switch: 'SW', ap: 'AP', server: 'SRV' }
 const LABEL: Record<DeviceType, string> = { router: 'Router', switch: 'Switch', ap: 'AP', server: 'Server' }
 export interface NewRoom { pts: Pt[]; kind?: RoomProps['kind']; name?: string; shape?: RoomProps['shape']; ramp?: boolean; axis?: boolean; rev?: boolean; stair?: string }
@@ -486,7 +486,7 @@ export const useDataStore = create<DataState>()((set, get) => {
         used.add(id)
         return {
           type: 'Feature',
-          properties: { id, building: bid, level, type: it.type, name: it.name ?? `${LABEL[it.type]} ${n}`, ip: it.ip ?? freeIp(ips, level), status: it.status ?? 'up', room: it.room ?? roomAt(rooms, bid, level, it.pt) },
+          properties: { id, building: bid, level, type: it.type, name: it.name ?? `${LABEL[it.type]} ${n}`, ip: it.ip ?? freeIp(ips, level), status: it.status ?? 'up', room: it.room ?? roomAt(rooms, bid, level, it.pt), ...(it.txPower !== undefined ? { txPower: it.txPower } : {}) },
           geometry: { type: 'Point', coordinates: it.pt },
         }
       })

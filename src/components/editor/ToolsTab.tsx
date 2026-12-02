@@ -13,6 +13,7 @@ import { type EditorCtx } from './ctx'
 import LayersPanel from './LayersPanel'
 import { num } from '../../format'
 import { runAutoRouteFloor } from '../../cableRouteActions'
+import ApPlannerSection from './ApPlannerSection'
 
 const TOOLS: { id: Tool; label: string; hint: string }[] = [
   { id: 'select', label: 'Pilih', hint: 'Klik ruangan (Shift = tambah pilihan, Ctrl+A = semua). Shift+seret = kotak pilih. Seret titik bulat = bentuk, kotak = ukuran, lingkaran tengah = geser. Klik titik kecil di sisi = tambah titik; klik dua kali titik = hapus. Panah = geser 0,5 m (Shift 5 m).' },
@@ -107,6 +108,7 @@ export default function ToolsTab({ ctx }: { ctx: EditorCtx }) {
           <Button type="submit" variant="secondary" size="sm" className="w-full">+ Tambah perangkat</Button>
         </form>
       </details>
+      <ApPlannerSection ctx={ctx} />
       <div className="mt-4 rounded-ctl bg-(--color-surface) p-3">
         <div className="text-caption font-title text-(--color-muted)">Alat aktif</div>
         <div className="text-body font-title text-(--color-fg)">{TOOLS.find((t) => t.id === tool)?.label ?? tool}</div>
