@@ -222,3 +222,23 @@ Dokumen ini diperbarui setelah perbaikan dari commit `958fda9` sampai `01c00dc`.
 Pemetaan di atas berasal dari judul commit dan `git show --stat`. Pemetaan baris per baris belum diverifikasi ulang.
 
 Cek mandiri: `grep -rn "REGRESI\|it.fails" tests/properties` (tidak ada `it.fails` tersisa).
+
+---
+
+## Regresi dari perbaikan lama
+
+Uji di `tests/regress.test.ts`. Status: **TERUJI** = gagal pada perilaku sebelum perbaikan (perbaikan dibalik sementara, uji merah), lalu hijau. Satu-satunya perubahan kode produksi: `roomsHere`/`devicesHere` diekspor di `src/editorStore.ts` (commit `7b6d8bb`, sudah ada di sejarah).
+
+| Commit | Uji | Status |
+|---|---|---|
+| `17a076e` | `localFrame` = proyeksi Mercator (properti, 100 run) | TERUJI |
+| `7b6d8bb` | `roomsHere`/`devicesHere` hanya lantai aktif | Diekspor & dicakup; bagian "Void tersembunyi tak melubangi lantai" dan bayangan lantai bawah ada di closure JSX `MapView.tsx`, **tidak diuji** |
+| `13a280c` | tombol Urungkan toast tak membatalkan edit lain | TERUJI |
+| `081475f` | salinan lantai selisih cm = satu tangga lurus (properti); lajur berdampingan tetap U | TERUJI |
+| `81d712c` | nudge tidak menggeser perangkat dalam ruangan dua kali; `importAll` normalisasi sudah dicakup `floorOps.prop.test.ts` | TERUJI |
+| `81d712c` | crash Origin `/collab` (`vite.config.ts`) dan penjaga gedung kosong (`App.tsx`, JSX) | **tidak diuji** (server dev / JSX tanpa setup render) |
+| `b8fd241` | `{!!a.suppressed && ...}` di `AlarmDetail` (tidak diekspor, JSX) | **tidak diuji** (tidak ada setup render untuk komponen ini) |
+| `12cdf63` | putar peta 90° ada di `useMemo` dalam `MapPanel.tsx` | **tidak diuji** (perlu refaktor untuk mengekstrak) |
+| `ba29861` | `refreshMetrics` coba lagi tiap 5 dtk, satu timer, berhenti saat sukses | TERUJI |
+| `b9bee66` | `straightenLink` (karakterisasi; commit ini memperkenalkan fiturnya, tak ada perilaku lama untuk dibandingkan) | Karakterisasi |
+| `b9bee66` | sisanya (`cableSnap`, `wallSnap`, tautan tangga `links`) | **tidak diuji**; model `links` tangga sudah digantikan migrasi v2 |
