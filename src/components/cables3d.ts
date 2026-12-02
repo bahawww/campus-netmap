@@ -1,8 +1,8 @@
 import { MercatorCoordinate, type CustomLayerInterface, type Map as MaplibreMap } from 'maplibre-gl'
 import * as THREE from 'three'
 import { unit } from '../format'
-import { linkPath, type Pt } from '../geo'
-import { elevation3d, linkMeta, linkScope } from '../links'
+import { linkPath, mPerDeg, type Pt } from '../geo'
+import { EXPLODE_DEFAULT, elevation, explodeFactor, linkMeta, linkScope } from '../links'
 import { effStatus, type LiveState } from '../live'
 import type { MapPalette } from '../mapPalette'
 import type { DeviceProps, Devices, Link } from '../types'
@@ -22,39 +22,59 @@ export interface ScreenPt {
 
 export interface Cable3d {
   id: string
+  a: string
+  b: string
   label: string
   down: boolean
   points: Pt3[]
+  z0: number[] // tinggi lantai asli per titik (m); z = z0·f + off, f = explodeFactor(k)
+  off: number[]
   color: string
 }
+
+// Status jejak: kabel di jalur disorot dengan denyut mengalir; sisanya diredupkan. null = tanpa jejak.
+export interface CableTrace { color: string; dir: Map<string, boolean> } // dir: id kabel → true bila aliran dari b ke a
 
 export interface Cables3dLayer extends CustomLayerInterface {
   update: (cables: Cable3d[]) => void
   pick: (point: ScreenPt, tolerancePx?: number) => string | null
   meta: (id: string) => { label: string; down: boolean } | null
+  setExplode: (k: number) => void
+  setTrace: (t: CableTrace | null) => void
 }
 
 type Dev = { geometry: { coordinates: number[] }; properties: Pick<DeviceProps, 'building' | 'level'> }
 
-// Jalur kabel 3D (lng, lat, meter): antar lantai naik vertikal di tengah jalur; backbone turun ke tanah di kedua ujung
-export function cablePath3d(l: Pick<Link, 'via' | 'route'>, a: Dev, b: Dev): Pt3[] | null {
+// Jalur kabel 3D: titik (lng, lat) + tinggi lantai asli z0 + offset off (m). Antar lantai naik vertikal di tengah jalur; backbone turun ke tanah di kedua ujung
+export function cableParts(l: Pick<Link, 'via' | 'route'>, a: Dev, b: Dev): { xy: Pt[]; z0: number[]; off: number[] } | null {
   if (a.properties.level < 0 || b.properties.level < 0) return null
   const path = linkPath(l, a.geometry.coordinates as Pt, b.geometry.coordinates as Pt)
-  const za = elevation3d(a.properties.building, a.properties.level) + CABLE_CEIL_Z
-  const zb = elevation3d(b.properties.building, b.properties.level) + CABLE_CEIL_Z
+  const za = elevation(a.properties.building, a.properties.level)
+  const zb = elevation(b.properties.building, b.properties.level)
   const scope = linkScope(a, b)
-  if (scope === 'floor') return path.map(([x, y]): Pt3 => [x, y, za])
+  const C = CABLE_CEIL_Z
+  const mk = (xy: Pt[], z0: number[], off: number[]) => ({ xy, z0, off })
+  if (scope === 'floor') return mk(path, path.map(() => za), path.map(() => C))
   if (scope === 'backbone') {
     const first = path[0], last = path[path.length - 1]
-    return [[first[0], first[1], za], ...path.map(([x, y]): Pt3 => [x, y, 0]), [last[0], last[1], zb]]
+    return mk([first, ...path, last], [za, ...path.map(() => 0), zb], [C, ...path.map(() => 0), C])
   }
   if (path.length === 2) {
     const [p0, p1] = path
     const mid: Pt = [(p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2]
-    return [[p0[0], p0[1], za], [mid[0], mid[1], za], [mid[0], mid[1], zb], [p1[0], p1[1], zb]]
+    return mk([p0, mid, mid, p1], [za, za, zb, zb], [C, C, C, C])
   }
   const k = Math.floor(path.length / 2)
-  return [...path.slice(0, k + 1).map(([x, y]): Pt3 => [x, y, za]), ...path.slice(k).map(([x, y]): Pt3 => [x, y, zb])]
+  const lo = path.slice(0, k + 1), hi = path.slice(k)
+  return mk([...lo, ...hi], [...lo.map(() => za), ...hi.map(() => zb)], [...lo.map(() => C), ...hi.map(() => C)])
+}
+
+// Jalur kabel 3D (lng, lat, meter) pada faktor terurai k
+export function cablePath3d(l: Pick<Link, 'via' | 'route'>, a: Dev, b: Dev, k = EXPLODE_DEFAULT): Pt3[] | null {
+  const p = cableParts(l, a, b)
+  if (!p) return null
+  const f = explodeFactor(k)
+  return p.xy.map(([x, y], i): Pt3 => [x, y, p.z0[i] * f + p.off[i]])
 }
 
 export function buildCables3d(
@@ -62,19 +82,23 @@ export function buildCables3d(
   devices: Devices,
   live: Record<string, LiveState>,
   pal: MapPalette,
+  opts: { k?: number; hidden?: (building: string, level: number) => boolean } = {},
 ): Cable3d[] {
   const byId = new Map(devices.features.map((f) => [f.properties.id, f]))
   const out: Cable3d[] = []
   for (const l of links) {
     const a = byId.get(l.a), b = byId.get(l.b)
     if (!a || !b) continue
-    const points = cablePath3d(l, a, b)
-    if (!points) continue
+    if (opts.hidden?.(a.properties.building, a.properties.level) || opts.hidden?.(b.properties.building, b.properties.level)) continue
+    const parts = cableParts(l, a, b)
+    if (!parts) continue
+    const f = explodeFactor(opts.k ?? EXPLODE_DEFAULT)
+    const points = parts.xy.map(([x, y], i): Pt3 => [x, y, parts.z0[i] * f + parts.off[i]])
     const m = linkMeta(l, a, b)
     const down = effStatus(a.properties, live) === 'down' || effStatus(b.properties, live) === 'down'
     const color = down ? pal.sig.down : m.scope === 'backbone' ? pal.link.backbone : pal.link[l.kind]
     const label = `${l.label ? `${l.label} · ` : ''}${m.scope === 'backbone' ? 'Backbone · ' : ''}${KIND_LABEL[l.kind]} · ${unit(m.meters, 'm', 1)}`
-    out.push({ id: l.id, label, down, points, color })
+    out.push({ id: l.id, a: l.a, b: l.b, label, down, points, z0: parts.z0, off: parts.off, color })
   }
   return out
 }
@@ -157,6 +181,57 @@ export function projectPolyline(
   return out
 }
 
+// Kabel digambar sebagai pita berlebar tetap dalam piksel (garis GL selalu 1 px): tiap titik diduplikasi ±side lalu digeser tegak lurus arah garis di ruang layar
+const VERT = `
+attribute vec3 prevP; attribute vec3 nextP; attribute float side; attribute float dist;
+uniform vec2 res; uniform float width; uniform float mode;
+varying float vD;
+void main() {
+  vD = dist;
+  vec4 c = projectionMatrix * vec4(position, 1.0);
+  vec4 cn = projectionMatrix * vec4(nextP, 1.0);
+  vec4 cp = projectionMatrix * vec4(prevP, 1.0);
+  vec2 s = c.xy / c.w * res * 0.5, sn = cn.xy / cn.w * res * 0.5, sp = cp.xy / cp.w * res * 0.5;
+  vec2 d = sn - sp;
+  d = length(d) < 1e-4 ? vec2(1.0, 0.0) : normalize(d);
+  float w = (mode > 0.5 && mode < 1.5) ? width * 1.7 : width;
+  c.xy += vec2(-d.y, d.x) * side * w * 0.5 / (res * 0.5) * c.w;
+  gl_Position = c;
+}`
+// mode 0 biasa, 1 jejak (denyut mengalir sepanjang kabel), 2 diredupkan
+const FRAG = `
+uniform vec3 color; uniform vec3 hl; uniform float time; uniform float mode; uniform float dir;
+varying float vD;
+void main() {
+  vec3 c = color; float a = 1.0;
+  if (mode > 1.5) a = 0.12;
+  else if (mode > 0.5) { float on = step(fract((vD * dir - time * 6.0) / 6.0), 0.45); c = mix(hl * 0.55, hl, on); }
+  gl_FragColor = vec4(c, a);
+}`
+// Warna hex → nilai sRGB mentah (shader kustom tidak melewati konversi ruang warna three.js)
+const rawColor = (hex: string) => new THREE.Color(hex).convertLinearToSRGB()
+const CABLE_PX = 2.4
+
+// pos = n titik (x, y, z) per kabel; buffer pita = 2n titik. Dipanggil ulang tiap tinggi (z) berubah.
+function fillRibbon(e: { pos: Float32Array; geo: THREE.BufferGeometry }) {
+  const n = e.pos.length / 3
+  const g = e.geo.attributes
+  for (let i = 0; i < n; i++) {
+    const pi = Math.max(i - 1, 0), ni = Math.min(i + 1, n - 1)
+    for (let sd = 0; sd < 2; sd++) {
+      const v = (2 * i + sd) * 3
+      for (let c = 0; c < 3; c++) {
+        (g.position.array as Float32Array)[v + c] = e.pos[i * 3 + c];
+        (g.prevP.array as Float32Array)[v + c] = e.pos[pi * 3 + c];
+        (g.nextP.array as Float32Array)[v + c] = e.pos[ni * 3 + c]
+      }
+    }
+  }
+  g.position.needsUpdate = g.prevP.needsUpdate = g.nextP.needsUpdate = true
+}
+
+interface Entry { id: string; pos: Float32Array; z0: number[]; off: number[]; mat: THREE.ShaderMaterial; geo: THREE.BufferGeometry; a: string; b: string }
+
 export function createCables3dLayer(id = CABLES_3D_LAYER_ID): Cables3dLayer {
   const camera = new THREE.Camera()
   const scene = new THREE.Scene()
@@ -165,30 +240,40 @@ export function createCables3dLayer(id = CABLES_3D_LAYER_ID): Cables3dLayer {
   const origin = new THREE.Matrix4()
   const lastMainMatrix = new THREE.Matrix4()
   const pickMatrix = new THREE.Matrix4()
-  const materials = new Map<string, THREE.LineBasicMaterial>()
   let renderer: THREE.WebGLRenderer | null = null
   let map: MaplibreMap | null = null
   let pending: Cable3d[] = []
-  let entries: { id: string; pos: Float32Array }[] = []
+  let entries: Entry[] = []
   let metaById = new Map<string, { label: string; down: boolean }>()
   let hasMatrix = false
+  let k = EXPLODE_DEFAULT
+  let trace: CableTrace | null = null
+  let zScale = 0 // satuan mercator per meter di titik asal
 
   const clearGeometry = () => {
-    for (const child of group.children) {
-      if (child instanceof THREE.Line) child.geometry.dispose()
-    }
+    for (const e of entries) { e.geo.dispose(); e.mat.dispose() }
     group.clear()
     entries = []
     metaById = new Map()
   }
 
-  const materialFor = (color: string) => {
-    let mat = materials.get(color)
-    if (!mat) {
-      mat = new THREE.LineBasicMaterial({ color })
-      materials.set(color, mat)
+  const applyTrace = () => {
+    for (const e of entries) {
+      const u = e.mat.uniforms
+      if (!trace) { u.mode.value = 0; e.mat.depthTest = true; continue }
+      const d = trace.dir.get(e.id)
+      u.mode.value = d === undefined ? 2 : 1
+      e.mat.depthTest = d === undefined // jalur jejak tembus dinding/pelat supaya selalu terlihat
+      u.dir.value = d ? -1 : 1
+      u.hl.value = rawColor(trace.color)
     }
-    return mat
+  }
+  const writeZ = () => {
+    const f = explodeFactor(k)
+    for (const e of entries) {
+      for (let i = 0; i < e.z0.length; i++) e.pos[i * 3 + 2] = (e.z0[i] * f + e.off[i]) * zScale
+      fillRibbon(e)
+    }
   }
 
   const rebuild = (cables: Cable3d[]) => {
@@ -197,24 +282,42 @@ export function createCables3dLayer(id = CABLES_3D_LAYER_ID): Cables3dLayer {
     if (!firstPt) return
     // Koordinat relatif ke titik asal lokal supaya posisi float32 tidak bergetar di zoom dekat
     const o = MercatorCoordinate.fromLngLat([firstPt[0], firstPt[1]], 0)
+    zScale = o.meterInMercatorCoordinateUnits()
     origin.makeTranslation(o.x, o.y, 0)
-    for (const { id: cableId, label, down, points, color } of cables) {
+    const mp = mPerDeg(firstPt[1])
+    const f = explodeFactor(k)
+    for (const { id: cableId, a, b, label, down, points, z0, off, color } of cables) {
       if (points.length < 2) continue
       const pos = new Float32Array(points.length * 3)
+      const dist = new Float32Array(points.length)
       for (let i = 0; i < points.length; i++) {
-        const mc = MercatorCoordinate.fromLngLat([points[i][0], points[i][1]], points[i][2])
+        const mc = MercatorCoordinate.fromLngLat([points[i][0], points[i][1]], 0)
         pos[i * 3] = mc.x - o.x
         pos[i * 3 + 1] = mc.y - o.y
-        pos[i * 3 + 2] = mc.z
+        pos[i * 3 + 2] = (z0[i] * f + off[i]) * zScale
+        if (i) dist[i] = dist[i - 1] + Math.hypot((points[i][0] - points[i - 1][0]) * mp.x, (points[i][1] - points[i - 1][1]) * mp.y, (z0[i] - z0[i - 1]) * f + off[i] - off[i - 1])
       }
+      const n = points.length
       const geo = new THREE.BufferGeometry()
-      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3))
-      const line = new THREE.Line(geo, materialFor(color))
-      line.frustumCulled = false
-      group.add(line)
-      entries.push({ id: cableId, pos })
+      for (const name of ['position', 'prevP', 'nextP']) geo.setAttribute(name, new THREE.BufferAttribute(new Float32Array(n * 6), 3))
+      geo.setAttribute('side', new THREE.BufferAttribute(Float32Array.from({ length: n * 2 }, (_, i) => (i % 2 ? 1 : -1)), 1))
+      geo.setAttribute('dist', new THREE.BufferAttribute(Float32Array.from({ length: n * 2 }, (_, i) => dist[i >> 1]), 1))
+      const idx: number[] = []
+      for (let i = 0; i < n - 1; i++) idx.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2)
+      geo.setIndex(idx)
+      const mat = new THREE.ShaderMaterial({
+        vertexShader: VERT, fragmentShader: FRAG, transparent: true, side: THREE.DoubleSide,
+        uniforms: { color: { value: rawColor(color) }, hl: { value: rawColor(color) }, time: { value: 0 }, mode: { value: 0 }, dir: { value: 1 }, res: { value: new THREE.Vector2(1, 1) }, width: { value: CABLE_PX } },
+      })
+      const mesh = new THREE.Mesh(geo, mat)
+      mesh.frustumCulled = false
+      const entry: Entry = { id: cableId, pos, z0, off, mat, geo, a, b }
+      fillRibbon(entry)
+      group.add(mesh)
+      entries.push(entry)
       metaById.set(cableId, { label, down })
     }
+    applyTrace()
   }
 
   return {
@@ -232,13 +335,19 @@ export function createCables3dLayer(id = CABLES_3D_LAYER_ID): Cables3dLayer {
       lastMainMatrix.fromArray(args.defaultProjectionData.mainMatrix)
       camera.projectionMatrix.copy(lastMainMatrix).multiply(origin)
       hasMatrix = true
+      const t = performance.now() / 1000
+      const cv = map?.getCanvas()
+      const dpr = typeof window !== 'undefined' && window.devicePixelRatio ? window.devicePixelRatio : 1
+      for (const e of entries) {
+        e.mat.uniforms.time.value = t
+        if (cv) { e.mat.uniforms.res.value.set(cv.width, cv.height); e.mat.uniforms.width.value = CABLE_PX * dpr }
+      }
       renderer.resetState()
       renderer.render(scene, camera)
+      if (trace) map?.triggerRepaint() // frame loop hanya selama jejak aktif (denyut bergerak)
     },
     onRemove() {
       clearGeometry()
-      for (const mat of materials.values()) mat.dispose()
-      materials.clear()
       renderer?.dispose()
       renderer = null
       map = null
@@ -247,6 +356,16 @@ export function createCables3dLayer(id = CABLES_3D_LAYER_ID): Cables3dLayer {
     update(cables) {
       pending = cables
       rebuild(cables)
+      map?.triggerRepaint()
+    },
+    setExplode(nk) {
+      k = nk
+      writeZ()
+      map?.triggerRepaint()
+    },
+    setTrace(t) {
+      trace = t
+      applyTrace()
       map?.triggerRepaint()
     },
     pick(point, tolerancePx = 8) {

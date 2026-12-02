@@ -1,14 +1,18 @@
 import type { Building, Rooms } from '../types'
 import { close, mPerDeg, open, type Pt } from '../geo'
-import { elevation3d, floorH3d } from '../links'
+import { elevation, elevation3d, floorH, floorH3d } from '../links'
 
 // Tampilan 3D per lantai: pelat tipis + dinding ruangan/gedung; antar lantai ada celah supaya tiap lantai terbaca sebagai tingkat
 export const SLAB_H = 0.3 // m tebal pelat lantai
 export const WALL_GAP = 0.9 // m celah antara atap dinding dan pelat lantai di atasnya
+export const WALL_FRAC = 0.7 // dinding lebih rendah dari tinggi lantai supaya isi lantai (perangkat, ruangan) tidak tertutup
 const WALL_T = 0.18, OUTER_T = 0.4 // m tebal dinding ruangan / dinding luar
 
-export type StoreyKind = 'slab' | 'wall'
-export interface StoreyFeature { type: 'Feature'; properties: { id: string; level: number; kind: StoreyKind; base: number; top: number }; geometry: GeoJSON.Polygon }
+export type StoreyKind = 'slab' | 'wall' | 'rim'
+// base/top = pada faktor terurai bawaan. Untuk animasi slider, style memakai z0/off/offTop/fh:
+//   base = z0*f + off,  top = z0*f + offTop + fh*f  (f = explodeFactor(k), lihat twin3d.ts)
+export interface StoreyFeature { type: 'Feature'; properties: { id: string; level: number; kind: StoreyKind; base: number; top: number; z0: number; off: number; offTop: number; fh: number }; geometry: GeoJSON.Polygon }
+const RIM_T = 0.7, RIM_H = 0.25 // m: bingkai tepi pelat (tepi tajam + pembawa status kesehatan lantai)
 
 // Segmen a→b jadi persegi panjang tipis (tebal t meter) supaya dinding bisa di-extrude tanpa lubang poligon
 export function wallQuad(a: Pt, b: Pt, tM: number): Pt[] | null {
@@ -24,14 +28,16 @@ const ringWalls = (ring: Pt[], tM: number) => ring.flatMap((p, i) => { const q =
 // Geometri saja (tanpa status): dihitung ulang hanya bila gedung/ruangan/tinggi lantai berubah
 export function buildStoreys3d(buildings: Building[], rooms: Rooms): StoreyFeature[] {
   const out: StoreyFeature[] = []
-  const wall = (id: string, level: number, ring: Pt[], base: number, top: number) => out.push({ type: 'Feature', properties: { id, level, kind: 'wall', base, top }, geometry: { type: 'Polygon', coordinates: [close(ring)] } })
+  const wall = (id: string, level: number, ring: Pt[], base: number, top: number) => out.push({ type: 'Feature', properties: { id, level, kind: 'wall', base, top, z0: elevation(id, level), off: SLAB_H, offTop: -WALL_GAP, fh: floorH(id, level) * WALL_FRAC }, geometry: { type: 'Polygon', coordinates: [close(ring)] } })
   for (const b of buildings) {
     const bRooms = rooms.features.filter((r) => r.properties.building === b.id && (r.properties.kind === 'room' || r.properties.kind === 'corridor'))
     for (const f of b.floors) {
       if (f.level < 0) continue // basement dilewati karena elevation() mulai dari 0
       const e = elevation3d(b.id, f.level)
-      const wallTop = Math.max(e + SLAB_H + 0.5, e + floorH3d(b.id, f.level) - WALL_GAP)
-      out.push({ type: 'Feature', properties: { id: b.id, level: f.level, kind: 'slab', base: e, top: e + SLAB_H }, geometry: { type: 'Polygon', coordinates: [close(b.outline as Pt[]), ...(b.holes ?? []).map((h) => close(h as Pt[]))] } })
+      const wallTop = Math.max(e + SLAB_H + 0.5, e + floorH3d(b.id, f.level) * WALL_FRAC - WALL_GAP)
+      const z0 = elevation(b.id, f.level)
+      out.push({ type: 'Feature', properties: { id: b.id, level: f.level, kind: 'slab', base: e, top: e + SLAB_H, z0, off: 0, offTop: SLAB_H, fh: 0 }, geometry: { type: 'Polygon', coordinates: [close(b.outline as Pt[]), ...(b.holes ?? []).map((h) => close(h as Pt[]))] } })
+      for (const q of ringWalls(b.outline as Pt[], RIM_T)) out.push({ type: 'Feature', properties: { id: b.id, level: f.level, kind: 'rim', base: e, top: e + SLAB_H + RIM_H, z0, off: 0, offTop: SLAB_H + RIM_H, fh: 0 }, geometry: { type: 'Polygon', coordinates: [close(q)] } })
       for (const q of ringWalls(b.outline as Pt[], OUTER_T)) wall(b.id, f.level, q, e + SLAB_H, wallTop)
       for (const h of b.holes ?? []) for (const q of ringWalls(h as Pt[], OUTER_T)) wall(b.id, f.level, q, e + SLAB_H, wallTop)
       for (const r of bRooms) if (r.properties.level === f.level) for (const q of ringWalls(open(r.geometry.coordinates[0]), WALL_T)) wall(b.id, f.level, q, e + SLAB_H, wallTop)
