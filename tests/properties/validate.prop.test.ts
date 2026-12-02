@@ -201,8 +201,10 @@ describe('properti validasi server (server/validate.ts)', () => {
     expect(checkEntity(doc as never, 'buildings', 'bX', { ...b, id: 'bX', floors: F(1) })).not.toBeNull()
     expect(checkEntity(doc as never, 'buildings', 'b1', { ...b, floors: F(2, 0, 1) }, b)).toBeNull() // urutan array bebas
     const legacy = { ...b, floors: F(0, 5) }
-    expect(checkEntity(doc as never, 'buildings', 'b1', { ...legacy, name: 'baru' }, legacy)).toBeNull() // himpunan level sama
-    expect(checkEntity(doc as never, 'buildings', 'b1', { ...legacy, floors: F(0, 6) }, legacy)).not.toBeNull()
+    // gedung lama yang sudah tak kontigu tetap boleh diedit (menolak operasi lantainya meninggalkan ruangan bergeser tanpa lantai)
+    expect(checkEntity(doc as never, 'buildings', 'b1', { ...legacy, name: 'baru' }, legacy)).toBeNull()
+    expect(checkEntity(doc as never, 'buildings', 'b1', { ...legacy, floors: F(0, 4, 5) }, legacy)).toBeNull()
+    expect(checkEntity(doc as never, 'buildings', 'b1', { ...b, floors: F(0, 2) }, { ...b, floors: F(0, 1, 2) })).not.toBeNull() // lama kontigu: tidak ada jalan keluar
     // exhaustif: semua multiset level di {-1..3} dengan panjang 1..4 → diterima ⇔ himpunan = {0..n-1}
     const dom = [-1, 0, 1, 2, 3]
     const seqs = (n: number): number[][] => (n === 0 ? [[]] : seqs(n - 1).flatMap((s) => dom.map((x) => [...s, x])))
