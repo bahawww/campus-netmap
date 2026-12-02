@@ -11,7 +11,7 @@ import { categoryOf, isPickable } from './editorLayers'
 import { useMapStore } from './store'
 import type { DeviceType, LinkKind, StairShape } from './types'
 
-export type Tool = 'select' | 'rect' | 'poly' | 'device' | 'link' | 'brect' | 'bpoly' | 'ruler' | 'door' | 'stair' | 'void' | 'split' // brect/bpoly = gambar denah gedung baru
+export type Tool = 'select' | 'rect' | 'poly' | 'device' | 'link' | 'brect' | 'bpoly' | 'ruler' | 'door' | 'stair' | 'void' | 'split' | 'pin' // brect/bpoly = gambar denah gedung baru
 export type Mode = 'rooms' | 'building'
 export type Shape = 'building' | 'floor' // mode building: yang digambar/diubah = denah gedung, atau bentuk lantai aktif (Floor.outline)
 export type Arrange = 'left' | 'cx' | 'right' | 'top' | 'cy' | 'bottom' | 'distH' | 'distV'

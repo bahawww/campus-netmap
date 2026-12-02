@@ -46,6 +46,8 @@ import { MAP, resolveStoredColor } from '../mapPalette'
 import { ensureMapImages } from '../deviceIcons'
 import DeviceIcon from './DeviceIcon'
 import { num, unit } from '../format'
+import PinsLayer from './PinsLayer'
+import { pinZParts, usePinUi, type PinView, type SpatialPin } from '../pins'
 
 // Glyph SDF Plus Jakarta Sans Bold di-host sendiri (public/fonts/glyphs, dibuat dari font fontsource dengan build_pbf_glyphs).
 // Absolut karena MapLibre me-resolve URL glyph di worker.
@@ -129,9 +131,9 @@ function foldAttribution(root: HTMLElement) {
 }
 
 export default function MapView({
-  buildings, rooms, devices, links, doors, detailCta = 'none', onOpenDetail, initialCamera, onDeviceDetail, preview, padLeft = 0, padRight = 0,
+  buildings, rooms, devices, links, doors, pins = [], detailCta = 'none', onOpenDetail, initialCamera, onDeviceDetail, preview, padLeft = 0, padRight = 0,
 }: {
-  buildings: Building[]; rooms: Rooms; devices: Devices; links: Link[]; doors: Doors
+  buildings: Building[]; rooms: Rooms; devices: Devices; links: Link[]; doors: Doors; pins?: SpatialPin[]
   detailCta?: 'always' | 'desktop' | 'mobile' | 'none'; onOpenDetail?: () => void
   initialCamera?: { center: [number, number]; zoom?: number } // kamera awal dari URL (/digital-twin?lat=&lng=&z=)
   onDeviceDetail?: (id: string) => void // tautan "Buka detail perangkat" di popup
@@ -151,6 +153,10 @@ export default function MapView({
   const showLabelsMap = useMapStore((s) => s.showLabels)
   const showCoverage = useMapStore((s) => s.showCoverage)
   const wallDb = useMapStore((s) => s.wallDb)
+  const pinPlacing = usePinUi((s) => s.placing)
+  const showPins = usePinUi((s) => s.showPins)
+  const selectedPinId = usePinUi((s) => s.selectedPinId)
+  const pinFlyReq = usePinUi((s) => s.flyReq)
   const rawLive = useLiveDevices(), maint = useAlarms((s) => s.maint)
   // Perangkat dalam window maintenance: status live-nya disembunyikan (tidak merah: halo, kabel, warna gedung), diberi penanda obeng
   const live = useMemo(() => (maint.length ? Object.fromEntries(Object.entries(rawLive).filter(([k]) => !maint.includes(k))) : rawLive), [rawLive, maint])
@@ -380,15 +386,32 @@ export default function MapView({
     return { id, type, level: lv, pt, z0: cube.z0, ceil: cube.offTop, body: diffCol ?? (dim ? pal.b3d.dim : id === selectedId ? pal.sig.select : pal.b3d.body), led }
   }), [dev3dItems, selectedId, twin.traceDevices, maint, pal, diffLookupMap])
   const was3d = useRef(false)
+  const skip3dCam = useRef(false)
   useEffect(() => {
     const m = mapRef.current
     if (m && was3d.current !== show3d) {
+      if (skip3dCam.current) { skip3dCam.current = false }
       // Masuk 3D di gedung terpilih: bingkai gedung supaya tingkatnya langsung terlihat
-      if (show3d && !overview) { const b = bbox(building.outline as Pt[]); m.fitBounds([[b.minX, b.minY], [b.maxX, b.maxY]], { padding: 90 /* padding panel sudah ada di transform peta; fitBounds menjumlahkannya */, pitch: PITCH_3D, maxZoom: 19.5, duration: 900 }) }
+      else if (show3d && !overview) { const b = bbox(building.outline as Pt[]); m.fitBounds([[b.minX, b.minY], [b.maxX, b.maxY]], { padding: 90 /* padding panel sudah ada di transform peta; fitBounds menjumlahkannya */, pitch: PITCH_3D, maxZoom: 19.5, duration: 900 }) }
       else m.easeTo({ pitch: show3d ? PITCH_3D : 0, duration: 600 })
     }
     was3d.current = show3d
   }, [show3d]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!pinFlyReq) return
+    const p = pinFlyReq.pin
+    const ms = useMapStore.getState()
+    if (ms.buildingId !== p.building) { skipFly.current = true; ms.setBuilding(p.building) }
+    if (useMapStore.getState().level !== p.level) useMapStore.getState().setLevel(p.level)
+    const b = buildings.find((x) => x.id === p.building)
+    if (p.view) {
+      if (p.view.pitch > 5 && !editing) { skip3dCam.current = true; set3d(true) }
+      twin.setExplode(p.view.explode, true)
+      mapRef.current?.easeTo({ center: p.view.center, zoom: p.view.zoom, pitch: p.view.pitch, bearing: p.view.bearing, duration: 800, essential: true })
+    } else {
+      mapRef.current?.flyTo({ center: p.pt, zoom: Math.max(19, b?.zoom ?? 19), duration: 800 })
+    }
+  }, [pinFlyReq]) // eslint-disable-line react-hooks/exhaustive-deps
   const { reapplyTrace } = twin
   const tintCables = <T extends { id: string; color: string }>(list: T[], lk: typeof diffLookupMap, p: typeof pal): T[] =>
     !lk ? list : list.map((c) => { const st = lk.links.get(c.id); return st === 'added' ? { ...c, color: p.diff.added } : st === 'modified' ? { ...c, color: p.diff.modified } : c })
@@ -532,7 +555,13 @@ export default function MapView({
     const lift = above !== undefined ? riseBetween(p.building, above, p.level) * (p.shape === 'u' ? 0.75 : 0.55) : 0
     return [{ text: p.code ? `${p.code} · ${p.name}` : p.name, ring: open(f.geometry.coordinates[0]), building: p.building, level: p.level, active: p.level === level, ...(lift ? { lift } : {}) }]
   }) : []), [show3d, overview, rooms, stairMeta, twin.mode, level, building.id]) // eslint-disable-line react-hooks/exhaustive-deps
-  const labelsDataRef = useRef({ showLabels, dev3dItems, room3dItems, pal })
+  const pin3dItems = useMemo(() => (show3d && showPins && !overview ? pins.flatMap((p) => {
+    if (p.building !== building.id || hiddenFloor(p.building, p.level)) return []
+    const zp = pinZParts(p.building, p.level)
+    if (!zp) return []
+    return [{ id: p.id, pt: p.pt, z0: zp.z0, off: zp.off, title: p.title, resolved: p.status === 'resolved', selected: p.id === selectedPinId, color: p.status === 'resolved' ? pal.sig.unknown : pal.sig.warn, bg: pal.surface.bg, onClick: (id: string) => usePinUi.getState().selectPin(id) }]
+  }) : []), [show3d, showPins, overview, pins, building.id, twin.mode, level, selectedPinId, pal]) // eslint-disable-line react-hooks/exhaustive-deps
+  const labelsDataRef = useRef({ showLabels, dev3dItems, room3dItems, pin3dItems, pal })
   // Label nama perangkat 3D memakai CSS2DRenderer; dimuat lazy hanya saat mode 3D aktif
   useEffect(() => {
     const m = mapRef.current?.getMap()
@@ -548,6 +577,7 @@ export default function MapView({
         m.addLayer(layer)
         const d = labelsDataRef.current
         layer.update(d.showLabels ? mod.buildLabels3d(d.dev3dItems, d.pal, d.room3dItems) : [])
+        layer.setPins(d.pin3dItems)
         layer.setExplode(explodeRef.current)
       }
       if (m.isStyleLoaded()) add()
@@ -561,10 +591,13 @@ export default function MapView({
     }
   }, [show3d, baseStyle, ctxEpoch])
   useEffect(() => {
-    labelsDataRef.current = { showLabels, dev3dItems, room3dItems, pal }
+    labelsDataRef.current = { showLabels, dev3dItems, room3dItems, pin3dItems, pal }
     const l = labels3dRef.current
-    if (show3d && l) l.layer.update(showLabels ? l.build(dev3dItems, pal, room3dItems) : [])
-  }, [show3d, showLabels, dev3dItems, room3dItems, pal])
+    if (show3d && l) {
+      l.layer.update(showLabels ? l.build(dev3dItems, pal, room3dItems) : [])
+      l.layer.setPins(pin3dItems)
+    }
+  }, [show3d, showLabels, dev3dItems, room3dItems, pin3dItems, pal])
   // Void = bukaan di pelat lantai: yang tampak di bawahnya adalah isi lantai di bawahnya (dimmed), bukan peta dasar. Dasar abu-abu kalau tak ada lantai di bawah.
   const belowData = useMemo<GeoJSON.FeatureCollection>(() => ({
     type: 'FeatureCollection',
@@ -687,6 +720,23 @@ export default function MapView({
     }
     if (cablePopup) setCablePopup(null)
     const bf = feats.find((x) => x.layer.id === 'bld-fill' || x.layer.id === 'bld-fill-near')
+    if ((!editing && pinPlacing) || (editing && tool === 'pin')) {
+      const targetBid = !overview ? building.id : (bf?.properties?.id as string | undefined)
+      if (!targetBid) return
+      const targetLevel = show3d && t3 && t3.kind !== 'device' ? t3.level : (!overview ? level : 0)
+      const m = mapRef.current?.getMap()
+      const c = m?.getCenter()
+      const pv: PinView | undefined = m && c ? { center: [c.lng, c.lat], zoom: m.getZoom(), pitch: m.getPitch(), bearing: m.getBearing(), explode: explodeRef.current } : undefined
+      usePinUi.getState().setDraftPin({ building: targetBid, level: targetLevel, pt: [e.lngLat.lng, e.lngLat.lat], view: pv })
+      if (editing) useEditor.getState().setTool('select')
+      else usePinUi.getState().setPlacing(false)
+      return
+    }
+    const pinHit = feats.find((x) => x.layer.id === 'pins-hit')
+    if (pinHit && !sim && (!editing || tool === 'select')) {
+      usePinUi.getState().selectPin(pinHit.properties?.id as string)
+      return
+    }
     const f = feats.find((x) => x.layer.id === 'doors-hit') ?? feats.find((x) => x.layer.id === 'links-hit') ?? feats.find((x) => x.layer.id === 'rooms-fill')
     const id = (dev ? dev.id : f?.properties?.id) as string | undefined
     if (sim) { // simulasi: klik perangkat/kabel = toggle "mati", tanpa memilih atau pindah gedung
@@ -987,7 +1037,7 @@ export default function MapView({
       minZoom={MIN_ZOOM}
       maxBounds={MAX_BOUNDS}
       maxZoom={22}
-      interactiveLayerIds={(editing ? (bmode && tool === 'select' ? ['bld-fill', 'bld-fill-near'] : ['devices-hit', 'devices', 'riser-dot', 'doors-hit', 'links-hit', 'rooms-fill', 'bld-fill', 'bld-fill-near']) : (sim ? ['devices-hit', 'devices', 'links-hit'] : ['devices-hit', 'devices', 'riser-dot', 'bld-fill', 'bld-fill-near', ...(show3d ? ['bld-3d-mass', 'bld-3d-mass-sel'] : [])])).filter((id) => !editing || pickableLayer(id, lay))}
+      interactiveLayerIds={(editing ? (bmode && tool === 'select' ? ['bld-fill', 'bld-fill-near'] : ['pins-hit', 'devices-hit', 'devices', 'riser-dot', 'doors-hit', 'links-hit', 'rooms-fill', 'bld-fill', 'bld-fill-near']) : (sim ? ['devices-hit', 'devices', 'links-hit'] : ['pins-hit', 'devices-hit', 'devices', 'riser-dot', 'bld-fill', 'bld-fill-near', ...(show3d ? ['bld-3d-mass', 'bld-3d-mass-sel'] : [])])).filter((id) => !editing || id === 'pins-hit' || pickableLayer(id, lay))}
       boxZoom={false}
       // Pratinjau di dalam halaman yang di-scroll: roda/1 jari menggulir halaman, Ctrl+roda/2 jari menggeser peta
       cooperativeGestures={preview}
@@ -1014,7 +1064,7 @@ export default function MapView({
       }}
       onDblClick={drawing && poly ? (e) => { e.preventDefault(); finishPoly() } : undefined}
       doubleClickZoom={!(drawing && poly)}
-      cursor={planMove ? 'move' : drawing || placing || linking || (editing && tool === 'door') ? 'crosshair' : hover ? 'grab' : show3d && hover3d ? 'pointer' : undefined}
+      cursor={planMove ? 'move' : drawing || placing || linking || (!editing && pinPlacing) || (editing && (tool === 'door' || tool === 'pin')) ? 'crosshair' : hover ? 'grab' : show3d && hover3d ? 'pointer' : undefined}
       style={{ width: '100%', height: '100%' }}
     >
       {focusData && (
@@ -1115,6 +1165,7 @@ export default function MapView({
       <UnderlayLayer />
       <ApPlannerLayer buildingId={building.id} level={level} visible={!overview && !show3d} />
       <LinkLayer />
+      <PinsLayer pins={pins} buildings={buildings} show3d={show3d} showLabels={showLabels} pal={pal} onFloor={onFloor} />
       {(editing || followId !== null) && <Collaborators />}
       <Marquee />
 
