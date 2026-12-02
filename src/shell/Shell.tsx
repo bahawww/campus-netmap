@@ -353,7 +353,7 @@ function StatusPill() {
         title={`Status: ${label}`}
         onClick={() => setOpen((v) => !v)}
         className={cx(
-          'inline-flex h-8 cursor-pointer items-center gap-2 rounded-ctl border border-(--color-border) bg-(--color-bg) px-3 text-caption font-title whitespace-nowrap transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11 max-sm:justify-center',
+          'inline-flex h-8 pointer-coarse:h-11 cursor-pointer items-center gap-2 rounded-ctl border border-(--color-border) bg-(--color-bg) px-3 text-caption font-title whitespace-nowrap transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11 max-sm:justify-center',
           tone === 'error' ? 'text-(--color-error)' : 'text-(--color-fg)',
         )}
       >
@@ -546,7 +546,7 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
               aria-label={`Cari cepat (${SHORTCUT})`}
               title={`Cari perangkat, gedung, halaman (${SHORTCUT})`}
               onClick={() => { setPaletteMounted(true); setPaletteOpen(true) }}
-              className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-ctl border border-(--color-border) bg-(--color-surface) pr-2 pl-3 text-caption text-(--color-muted) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:border-(--color-border-strong) hover:text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11 max-md:size-8 max-md:justify-center max-md:px-0"
+              className="inline-flex h-8 pointer-coarse:h-11 cursor-pointer items-center gap-2 rounded-ctl border border-(--color-border) bg-(--color-surface) pr-2 pl-3 text-caption text-(--color-muted) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:border-(--color-border-strong) hover:text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11 max-md:size-8 max-md:justify-center max-md:px-0"
             >
               <Search aria-hidden="true" className="size-4 shrink-0" />
               <span className="max-md:hidden">Cari…</span>

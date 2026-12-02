@@ -833,6 +833,7 @@ export default function Access() {
                   <DataTable
                     caption="Tabel log audit keamanan"
                     density="compact"
+                    stickyHeader
                     columns={auditColumns}
                     rows={filteredLog}
                     rowKey={(x) => String(x.seq)}

@@ -352,6 +352,7 @@ export default function Anomalies() {
             ) : (
               <DataTable
                 caption="Tabel riwayat anomali"
+                stickyHeader
                 columns={columns}
                 rows={filtered}
                 rowKey={(x) => x.id}
