@@ -80,6 +80,9 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
     s.vertexShader = 'attribute vec3 aSeg;\nuniform float uF;\nuniform float uCurLv;\nvarying float vOn;\n' + s.vertexShader
       .replace('vec4 start = modelViewMatrix * vec4( instanceStart, 1.0 );', 'float zS = aSeg.x * uF + aSeg.y;\nvOn = abs(aSeg.z - uCurLv) < 0.5 ? 1.0 : 0.0;\nvec4 start = modelViewMatrix * vec4( instanceStart.xy, zS, 1.0 );')
       .replace('vec4 end = modelViewMatrix * vec4( instanceEnd, 1.0 );', 'vec4 end = modelViewMatrix * vec4( instanceEnd.xy, zS, 1.0 );')
+      // Matriks MVP MapLibre tidak terdeteksi 'perspective' oleh LineMaterial → ruas yang menembus bidang dekat tidak dipangkas dan melesat
+      // melintasi layar. Pangkas sendiri di ruang klip (w linear sepanjang ruas); ruas yang seluruhnya di belakang kamera dibuang
+      .replace('vec4 clipEnd = projectionMatrix * end;', 'vec4 clipEnd = projectionMatrix * end;\nif (clipStart.w <= 0.0 && clipEnd.w <= 0.0) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }\nfloat nearW = 1e-4 * max(clipStart.w, clipEnd.w);\nif (clipStart.w < nearW) clipStart = mix(clipStart, clipEnd, (nearW - clipStart.w) / (clipEnd.w - clipStart.w));\nelse if (clipEnd.w < nearW) clipEnd = mix(clipEnd, clipStart, (nearW - clipEnd.w) / (clipStart.w - clipEnd.w));')
     s.fragmentShader = 'varying float vOn;\n' + s.fragmentShader.replace('void main() {', 'void main() {\nif (vOn < 0.5) discard;')
   }
   const bodyMat = new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.1, side: THREE.DoubleSide, vertexColors: true }) // warna per bagian dari deviceModels3d × instanceColor
@@ -201,6 +204,7 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
         room.dispose()
         pmrem.dispose()
         scene.environment = envRT.texture
+        scene.environmentRotation.x = Math.PI / 2 // RoomEnvironment Y-atas → bingkai lokal Z-atas (diuji: normal +Z = terang langit-langit, −Z = lantai)
         scene.environmentIntensity = dark ? 0.55 : 1
       }
       lastMatrix.fromArray(args.defaultProjectionData.mainMatrix).multiply(origin)
