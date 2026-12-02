@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import fc from 'fast-check'
-import { checkPin } from '../../server/pins'
+import * as Y from 'yjs'
+import { checkPin, expectedPinAuthor } from '../../server/pins'
+import { attachValidator, makeWhoOf } from '../../server/validate'
+import { rectRing } from '../../src/geo'
 import { PIN_NOTE_MAX, PIN_TITLE_MAX, clampPinNote, clampPinTitle, pinsToGeoJSON, sortPins, type SpatialPin } from '../../src/pins'
 
 const pinArb: fc.Arbitrary<SpatialPin> = fc.record({
@@ -62,5 +65,69 @@ describe('properti murni: pin isu spasial', () => {
       expect(checkPin({ ...p, title: 'x'.repeat(PIN_TITLE_MAX + 1) } as unknown as Record<string, unknown>)).toBeTruthy()
       expect(checkPin({ ...p, note: 'y'.repeat(PIN_NOTE_MAX + 1) } as unknown as Record<string, unknown>)).toBeTruthy()
     }), { numRuns: 100 })
+  })
+
+  it('expectedPinAuthor memaksa nama sesi saat tambah dan mempertahankan penulis asli saat ubah', () => {
+    fc.assert(fc.property(
+      fc.string({ minLength: 1, maxLength: 40 }),
+      fc.string({ minLength: 1, maxLength: 40 }),
+      (origAuthor, sessionUser) => {
+        expect(expectedPinAuthor('add', undefined, sessionUser)).toBe(sessionUser)
+        expect(expectedPinAuthor('update', { author: origAuthor }, sessionUser)).toBe(origAuthor)
+      },
+    ), { numRuns: 100 })
+  })
+
+  it('validator server pins: rujukan gedung/lantai tak valid ditolak, author dipaksa sesi, dan viewer ditolak', async () => {
+    const tick = () => new Promise((r) => setTimeout(r, 0))
+    const mkDoc = () => {
+      const doc = new Y.Doc()
+      doc.getMap('buildings').set('b1', {
+        id: 'b1', name: 'Gedung 1', center: [110.43, -7.05], zoom: 19,
+        outline: rectRing([110.43, -7.05], [110.431, -7.049]),
+        floors: [{ level: 0, name: 'L1' }, { level: 1, name: 'L2' }],
+      })
+      const edConn = {}, viConn = {}
+      delete (globalThis as { netmapValidator?: boolean }).netmapValidator
+      attachValidator(doc as never, makeWhoOf(new WeakMap([
+        [edConn, { name: 'EditorSesi', role: 'editor' }],
+        [viConn, { name: 'ViewerSesi', role: 'viewer' }],
+      ])), () => undefined)
+      return { doc, edConn, viConn }
+    }
+    await fc.assert(
+      fc.asyncProperty(
+        fc.string({ minLength: 1, maxLength: 30 }),
+        fc.integer({ min: 2, max: 20 }),
+        fc.string({ maxLength: 40 }),
+        async (spoofAuthor, badLevel, titleRaw) => {
+          const { doc, edConn, viConn } = mkDoc()
+          const title = clampPinTitle(titleRaw)
+          const validPin: SpatialPin = {
+            id: 'p1', building: 'b1', level: 0, pt: [110.4305, -7.0495],
+            title, note: '', status: 'open', author: spoofAuthor, createdAt: 1000,
+          }
+          // Viewer ditolak
+          doc.transact(() => doc.getMap('pins').set('p1', validPin), viConn)
+          await tick()
+          expect(doc.getMap('pins').has('p1')).toBe(false)
+
+          // Gedung atau lantai tidak ada ditolak
+          doc.transact(() => {
+            doc.getMap('pins').set('p-bad-b', { ...validPin, id: 'p-bad-b', building: 'b-gaib' })
+            doc.getMap('pins').set('p-bad-l', { ...validPin, id: 'p-bad-l', level: badLevel })
+          }, edConn)
+          await tick()
+          expect(doc.getMap('pins').has('p-bad-b')).toBe(false)
+          expect(doc.getMap('pins').has('p-bad-l')).toBe(false)
+
+          // Editor sah: author dipaksa ke 'EditorSesi'
+          doc.transact(() => doc.getMap('pins').set('p1', validPin), edConn)
+          await tick()
+          expect((doc.getMap('pins').get('p1') as SpatialPin).author).toBe('EditorSesi')
+        },
+      ),
+      { numRuns: 30 },
+    )
   })
 })
