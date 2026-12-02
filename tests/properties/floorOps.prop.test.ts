@@ -416,6 +416,31 @@ describe('properti floorOps & dataStore (src/dataStore.ts, src/dataUtil.ts, src/
     expect(needsStairMigration(D().rooms.features)).toBe(false)
   })
 
+  // Invarian 1 + importAll: server menolak gedung dengan level bukan 0..n-1 (0c9cf14) → berkas impor berlubang/acak harus dirapatkan di klien,
+  // dengan isi lantai ikut dipetakan (urutan lantai dipertahankan) agar tidak ada ruangan/perangkat yatim
+  it('properti: importAll merapatkan level lantai ke 0..n-1 dan memetakan ruangan & perangkat ke lantai yang sama', () => {
+    fc.assert(fc.property(fc.uniqueArray(fc.integer({ min: 0, max: 30 }), { minLength: 1, maxLength: 6 }), (lvls) => {
+      seedFloorOps()
+      const shuffled = [...lvls].reverse()
+      S().importAll({
+        buildings: [{ id: 'b-imp', name: 'Impor', center: P(5, 5), zoom: 19, floors: shuffled.map((l) => ({ level: l, name: `F${l}` })) } as never],
+        rooms: { type: 'FeatureCollection', features: lvls.map((l) => ({ type: 'Feature', geometry: { type: 'Polygon', coordinates: [closeRing(rectRing(P(1, 1), P(4, 3)))] }, properties: { id: `r${l}`, building: 'b-imp', level: l, kind: 'room', name: `R${l}` } as never })) },
+        devices: { type: 'FeatureCollection', features: lvls.map((l) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: P(2, 2) }, properties: { id: `d${l}`, building: 'b-imp', level: l, type: 'ap', name: `A${l}`, ip: '', status: 'up' } as never })) },
+        links: [],
+        doors: { type: 'FeatureCollection', features: [] },
+      })
+      const b = D().buildings.find((x) => x.id === 'b-imp')!
+      expect(b.floors.map((f) => f.level)).toEqual(lvls.map((_, i) => i))
+      const sorted = [...lvls].sort((x, y) => x - y)
+      for (const l of lvls) {
+        const want = sorted.indexOf(l)
+        expect(b.floors[want].name).toBe(`F${l}`)
+        expect(D().rooms.features.find((f) => f.properties.id === `r${l}`)?.properties.level).toBe(want)
+        expect(D().devices.features.find((f) => f.properties.id === `d${l}`)?.properties.level).toBe(want)
+      }
+    }), { numRuns: 300 })
+  })
+
   // BUG NYATA #6 di src/dataStore.ts:622:
   // setFloorOutline hanya memeriksa semua titik sudut berada di dalam b.outline (pts.every(p => inRing(p, b.outline))),
   // tidak memeriksa apakah sisi poligon Floor.outline memotong ke luar gedung non-konveks (bentuk L).

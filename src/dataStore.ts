@@ -133,6 +133,16 @@ function normalize(b: unknown, rooms: Rooms, devices: Devices, links: Link[], do
   const first = buildings[0].id
   rooms.features.forEach((f) => { f.properties.id ??= newId(); f.properties.building ??= first })
   devices.features.forEach((f) => { f.properties.building ??= first })
+  // Level lantai berkas lama/manual bisa berlubang (0,2) atau tak urut: server menolak gedung yang levelnya bukan 0..n-1 (invarian 1),
+  // dan karena revert per entitas, ruangan/perangkat/pintunya akan yatim. Rapatkan per gedung (urut level lama) dan petakan isinya
+  for (const bl of buildings) {
+    const fl = [...(bl.floors ?? [])].sort((x, y) => x.level - y.level)
+    if ((bl.floors ?? []).every((f, i) => f.level === i)) continue
+    const to = new Map(fl.map((f, i) => [f.level, i]))
+    bl.floors = fl.map((f, i) => ({ ...f, level: i }))
+    for (const c of [rooms.features, devices.features, doors.features] as { properties: { building: string; level: number } }[][])
+      for (const f of c) if (f.properties.building === bl.id && to.has(f.properties.level)) f.properties.level = to.get(f.properties.level)!
+  }
   for (const bl of buildings) {
     if (bl.outline) continue
     const pts = rooms.features.filter((f) => f.properties.building === bl.id).flatMap((f) => open(f.geometry.coordinates[0]))
