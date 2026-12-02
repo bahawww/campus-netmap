@@ -5,6 +5,7 @@ import { useEditorStable, wallSnap } from '../editorStore'
 import type { DeviceType, LinkKind } from '../types'
 import { DEVICES, LINKS, PRESETS } from './editorConsts'
 import { linkMeta, linkScope } from '../links'
+import { defaultPoeDrawW, poeUsage } from '../poe'
 import { runAutoRoute } from '../cableRouteActions'
 import { isIPv4, isMac } from '../checks'
 import PortGrid from './PortGrid'
@@ -161,6 +162,7 @@ export function DeviceInspector({ dev }: { dev: Devices['features'][number] }) {
             {dup.length > 0 && <p className={err}>IP sama dengan {dup.map((f) => f.properties.name).join(', ')}</p>}
             <CheckedField key={`mac-${dev.properties.id}`} label="MAC" name="mac" param={webmcpParamProps('MAC address (AA:BB:CC:DD:EE:FF).')} value={dev.properties.mac ?? ''} placeholder="AA:BB:CC:DD:EE:FF" valid={okMac} msg="Format MAC: 6 pasang heksa, mis. AA:BB:CC:DD:EE:FF" onCommit={(v) => updateDevice(dev.properties.id, { mac: v.trim() || undefined })} />
             {dev.properties.type === 'ap' && <label className={labelCls}>Daya pancar (dBm) <input className={input} type="number" min="0" max="36" placeholder="20" value={dev.properties.txPower ?? ''} onChange={(e) => updateDevice(dev.properties.id, { txPower: e.target.value === '' ? undefined : Number(e.target.value) })} /></label>}
+            <label className={labelCls}>Daya PoE (W) <input className={input} type="number" min="0" max="100" placeholder={String(defaultPoeDrawW(dev.properties.type))} value={dev.properties.poeDrawW ?? ''} onChange={(e) => { const v = e.target.value; updateDevice(dev.properties.id, { poeDrawW: v === '' ? undefined : Math.max(0, Math.min(100, Number(v))) }) }} /></label>
           </>
         })()}
         <details className="group mt-2 text-caption">
@@ -180,15 +182,19 @@ export function DeviceInspector({ dev }: { dev: Devices['features'][number] }) {
       {(() => {
         const mine = data.links.filter((l) => l.a === dev.properties.id || l.b === dev.properties.id)
         const used = mine.length, over = dev.properties.ports !== undefined && used > dev.properties.ports
+        const poe = dev.properties.type === 'switch' ? poeUsage(dev.properties.id, data.devices.features, data.links) : null
         return (
-          <details className="group mt-2 text-caption" open={over}>
+          <details className="group mt-2 text-caption" open={over || !!poe?.over}>
             <summary className={summary}>
-              <span>Port{dev.properties.ports !== undefined ? ` · ${used}/${dev.properties.ports} terpakai` : ''}</span>
-              {over && <AlertTriangle aria-hidden="true" className="ml-1 size-4 shrink-0 text-(--color-error)" />}
+              <span>Port{dev.properties.ports !== undefined ? ` · ${used}/${dev.properties.ports} terpakai` : ''}{poe?.budget !== null && poe ? ` · PoE ${Number(poe.used.toFixed(1))}/${poe.budget} W` : ''}</span>
+              {(over || poe?.over) && <AlertTriangle aria-hidden="true" className="ml-1 size-4 shrink-0 text-(--color-error)" />}
             </summary>
             <label className={labelCls}>Jumlah port <input className={input} type="number" min="0" value={dev.properties.ports ?? ''} onChange={(e) => updateDevice(dev.properties.id, { ports: e.target.value === '' ? undefined : Number(e.target.value) })} /></label>
+            {dev.properties.type === 'switch' && (
+              <label className={labelCls}>Anggaran PoE (W) <input className={input} type="number" min="0" max="2000" placeholder="mis. 370" value={dev.properties.poeBudgetW ?? ''} onChange={(e) => { const v = e.target.value; updateDevice(dev.properties.id, { poeBudgetW: v === '' ? undefined : Math.max(0, Math.min(2000, Number(v))) }) }} /></label>
+            )}
             {dev.properties.ports !== undefined && <p className={over ? err : hint}>Port terpakai: {used} / {dev.properties.ports}{over ? ' (kelebihan)' : ''}</p>}
-            <PortGrid dev={dev.properties} links={data.links} names={Object.fromEntries(data.devices.features.map((f) => [f.properties.id, f.properties.name]))} editable />
+            <PortGrid dev={dev.properties} links={data.links} names={Object.fromEntries(data.devices.features.map((f) => [f.properties.id, f.properties.name]))} devices={data.devices.features} editable />
           </details>
         )
       })()}
