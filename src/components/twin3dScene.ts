@@ -201,6 +201,7 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
         room.dispose()
         pmrem.dispose()
         scene.environment = envRT.texture
+        scene.environmentRotation.x = Math.PI / 2 // RoomEnvironment Y-atas → bingkai lokal Z-atas (diuji: normal +Z = terang langit-langit, −Z = lantai)
         scene.environmentIntensity = dark ? 0.55 : 1
       }
       lastMatrix.fromArray(args.defaultProjectionData.mainMatrix).multiply(origin)
