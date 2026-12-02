@@ -33,6 +33,7 @@ import { RotateFlip, ColorPick } from './shared'
 import { DEF, KINDS } from './consts'
 import { resolveStoredColor } from '../../mapPalette'
 import { num, pct, unit } from '../../format'
+import { runAutoRoute } from '../../cableRoute'
 
 const ARRANGE: [Arrange, Icon, string][] = [
   ['left', AlignStartVertical, 'Rata kiri'],
@@ -52,11 +53,12 @@ export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
     <>
       {selectedIds.length > 1 && (() => {
         const nDev = selectedIds.filter((id) => devs.some((f) => f.properties.id === id)).length
+        const selLinks = data.links.filter((l) => selectedIds.includes(l.id))
         const plain = sel.filter((r) => r.properties.kind !== 'stair')
         const allLocked = sel.length > 0 && sel.every((r) => r.properties.locked)
         return (
         <div>
-          <h2 className={h2}>{selectedIds.length} item terpilih <small className="ml-1 text-caption text-(--color-muted)">{[sel.length && `${sel.length} ruangan`, nDev && `${nDev} perangkat`].filter(Boolean).join(' · ')}</small></h2>
+          <h2 className={h2}>{selectedIds.length} item terpilih <small className="ml-1 text-caption text-(--color-muted)">{[sel.length && `${sel.length} ruangan`, nDev && `${nDev} perangkat`, selLinks.length && `${selLinks.length} kabel`].filter(Boolean).join(' · ')}</small></h2>
           {sel.length > 1 && <>
             <h3 className={h3}>Rata &amp; sebar</h3>
             <div className="my-2 flex flex-wrap gap-1.5">
@@ -109,6 +111,11 @@ export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
             )}
             <label className={chk}><input type="checkbox" className={check} checked={allLocked} onChange={ed.toggleLock} /> Kunci semua · L</label>
           </>}
+          {selLinks.length > 0 && (
+            <div className={tools}>
+              <Button variant="secondary" size="md" onClick={() => runAutoRoute(selLinks.map((l) => l.id))}>Rute lewat koridor</Button>
+            </div>
+          )}
           <div className={tools}>
             <Button variant="secondary" size="md" title="Ctrl+C" onClick={ed.copy}>Salin</Button>
             <Button variant="secondary" size="md" title="Ctrl+D" disabled={!sel.length && !nDev} onClick={ed.duplicate}>Duplikat</Button>
