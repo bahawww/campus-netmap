@@ -89,8 +89,10 @@ export default function Toolbar({ padLeft = 0 }: { padLeft?: number }) {
               {devs.map((d, i) => <TB key={d.id} icon={d.icon} label={d.label} k={String(i + 1)} on={ed.tool === 'device' && ed.deviceType === d.id} onClick={() => ed.setTool('device', d.id)} />)}
               <TB icon={Cable} label="Kabel" k="K" on={ed.tool === 'link'} onClick={() => ed.setTool('link')} />
             </Group>
+            {/* 900–1400px: patah rapi jadi dua baris (gambar | bantu+tampilan) daripada sisa grup yatim di baris 2 */}
+            <span aria-hidden className="hidden h-0 basis-full min-[900px]:max-[1400px]:block" />
           </>}
-          {sep}
+          <span className={cx('mx-0.5 h-6 w-px flex-none bg-(--color-border)', !bmode && 'min-[900px]:max-[1400px]:hidden')} />
           <Group title="Bantu">
             <TB icon={Crosshair} label="Snap (tahan Alt = mati sementara)" toggle k="F3" on={ed.snapOn} onClick={ed.toggleSnap} />
             <TB icon={CornerDownRight} label="Ortho 45°" toggle k="F8" on={ed.ortho} onClick={ed.toggleOrtho} />
