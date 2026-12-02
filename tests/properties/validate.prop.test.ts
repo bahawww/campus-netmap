@@ -111,6 +111,16 @@ describe('properti validasi server (server/validate.ts)', () => {
     expect(checkEntity(doc as never, 'devices', 'd1', { ...d, properties: { ...d.properties, building: 'hilang' } })).not.toBeNull()
   })
 
+  // Invarian 2 (referensi a/b kabel): diterima ⇔ kedua ujung ada dan berbeda. Klien sudah menolak a === b (dataStore addLink); server belum
+  it('properti: kabel diterima tepat bila kedua ujung perangkat ada dan berbeda', () => {
+    const doc = mkDoc()
+    const end = fc.constantFrom('d1', 'd2', 'hilang', 'x9')
+    fc.assert(fc.property(end, end, fc.constantFrom('utp', 'fiber', 'wireless'), (a, b, kind) => {
+      const ok = ['d1', 'd2'].includes(a) && ['d1', 'd2'].includes(b) && a !== b
+      expect(checkEntity(doc as never, 'links', 'l9', { id: 'l9', a, b, kind }) === null).toBe(ok)
+    }), { numRuns: RUNS })
+  })
+
   it('attachValidator menolak peran viewer, memaksa log append-only & nama pengirim, menghapus root liar, dan cek stillReferenced (commit 7ec1617)', async () => {
     const doc = mkDoc()
     const ed = {}, vi = {}

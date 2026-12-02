@@ -11,6 +11,7 @@ import { splitOps, type SplitCut, type SplitResult } from './dataSplit'
 import { cableGrid, routeOnGrid, type CableGrid } from './cableRoute'
 import { authed } from './live'
 import { LOCAL, SEED, logArr, maps, me, undoManager, whenSynced, ydoc } from './collab'
+import { uid } from './uid'
 
 export interface Data {
   buildings: Building[]
@@ -567,7 +568,7 @@ export const useDataStore = create<DataState>()((set, get) => {
 
     addLink: (a, b, kind) => {
       if (a === b || get().data?.links.some((l) => (l.a === a && l.b === b) || (l.a === b && l.b === a))) return null
-      const id = `l-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`
+      const id = uid('l')
       edit((d) => ({ ...d, links: [...d.links, { id, a, b, kind }] }))
       return id
     },
@@ -651,7 +652,7 @@ export const useDataStore = create<DataState>()((set, get) => {
       const room = get().data?.rooms.features.find((f) => f.properties.id === roomId)
       if (!room) return null
       const e = nearestOnRing(pt, open(room.geometry.coordinates[0]))
-      const id = `d-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`
+      const id = uid('d')
       edit((d) => ({ ...d, doors: { ...d.doors, features: [...d.doors.features, { type: 'Feature', properties: { id, building: bid, level, room: roomId, width: widthM }, geometry: { type: 'LineString', coordinates: doorSeg(e.pt, e.a, e.b, widthM) } }] } }))
       return id
     },
