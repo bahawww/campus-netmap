@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { issueAnchor, issuesToGeoJSON, useIssues, type Issue } from '../src/checks'
-import { close, rectRing, type Pt } from '../src/geo'
+import { close, halfwayAlong, rectRing, type Pt } from '../src/geo'
 import type { Data } from '../src/dataStore'
 
 const makeData = (): Data => ({
@@ -89,8 +89,8 @@ describe('issueAnchor', () => {
     const straight: Issue = { key: 'utp-l1', sev: 'err', text: 'Kabel panjang', bid: 'b1', level: 0, ids: ['l1'] }
     const bent: Issue = { key: 'utp-l2', sev: 'warn', text: 'Kabel berbelok', bid: 'b1', level: 0, ids: ['l2'] }
     closePt(issueAnchor(straight, d), [110.433, -7.051])
-    // bbox dari [110.432..-7.052], [110.436..-7.052], [110.434..-7.050] -> tengah [110.434, -7.051]
-    closePt(issueAnchor(bent, d), [110.434, -7.051])
+    // jalur a(110.432,-7.052) -> via(110.436,-7.052) -> b(110.434,-7.050): ruas 1 = 0.004, ruas 2 = 0.00283; separuh = 0.00341 jatuh di ruas 1
+    closePt(issueAnchor(bent, d), [110.4354142, -7.052])
   })
 
   it('mengembalikan titik tengah floorShape/outline lantai untuk isu bentuk lantai (ids kosong)', () => {
@@ -107,6 +107,14 @@ describe('issueAnchor', () => {
     expect(issueAnchor({ key: 'utp-l-broken', sev: 'err', text: 'ujung hilang', bid: 'b1', level: 0, ids: ['l-broken'] }, d)).toBeNull()
     expect(issueAnchor({ key: 'fo-missing-0', sev: 'err', text: 'gedung hilang', bid: 'missing-b', level: 0, ids: [] }, d)).toBeNull()
     expect(issueAnchor({ key: 'nm-r-empty', sev: 'warn', text: 'ring kosong', bid: 'b1', level: 0, ids: ['r-empty'] }, d)).toBeNull()
+  })
+})
+
+describe('halfwayAlong', () => {
+  it('menghitung titik separuh panjang polyline di ruas pertama maupun kedua', () => {
+    closePt(halfwayAlong([[0, 0], [4, 0], [4, 2]]), [3, 0]) // total 6, separuh 3 jatuh di ruas 1
+    closePt(halfwayAlong([[0, 0], [1, 0], [1, 5]]), [1, 2]) // total 6, separuh 3 jatuh di ruas 2
+    closePt(halfwayAlong([[0, 0], [0, 0], [2, 0]]), [1, 0]) // ruas nol panjang dilewati
   })
 })
 

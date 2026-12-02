@@ -107,4 +107,16 @@ describe('CheckTab dan store useIssues', () => {
       expect(screen.getByText(iss.text)).toBeTruthy()
     }
   })
+
+  it('useEditorCtx mengosongkan useIssues saat unmount', () => {
+    vi.useFakeTimers()
+    useDataStore.setState({ data: DATA })
+
+    const { unmount } = renderHook(() => useEditorCtx())
+    act(() => { vi.advanceTimersByTime(400) })
+    expect(checks.useIssues.getState().issues).toEqual(checks.findIssues(DATA))
+
+    unmount()
+    expect(checks.useIssues.getState().issues).toEqual([])
+  })
 })

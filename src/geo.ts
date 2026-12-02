@@ -114,6 +114,20 @@ export function linkPath(l: { via?: Pt[]; route?: string }, a: Pt, b: Pt): Pt[] 
   return [a, ...via, b]
 }
 
+// Titik pada separuh panjang polyline; jarak per ruas dalam derajat (selisih skala lon/lat < 1% di lintang kampus)
+export function halfwayAlong(pts: Pt[]): Pt {
+  const seg = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]))
+  let rest = seg.reduce((s, x) => s + x, 0) / 2
+  for (let i = 0; i < seg.length; i++) {
+    if (rest <= seg[i]) {
+      const t = seg[i] ? rest / seg[i] : 0
+      return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * t, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * t]
+    }
+    rest -= seg[i]
+  }
+  return pts[pts.length - 1]
+}
+
 const orient = (a: Pt, b: Pt, c: Pt) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
 const cross = (a: Pt, b: Pt, c: Pt, d: Pt) => orient(a, b, c) * orient(a, b, d) < 0 && orient(c, d, a) * orient(c, d, b) < 0
 
