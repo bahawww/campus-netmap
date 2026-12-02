@@ -130,6 +130,21 @@ describe('editor store', () => {
     expect(copies()).toEqual([])
   })
 
+  // Dulu setStairRange tidak memeriksa `locked`: mempersempit rentang menghapus salinan tangga terkunci dan mengganti namanya.
+  it('REGRESI: setStairRange tidak mengubah tangga terkunci (invarian 16)', () => {
+    seed()
+    const ds = useDataStore.getState()
+    ds.updateBuilding('b1', { floors: [{ level: 0, name: 'L1' }, { level: 1, name: 'L2' }, { level: 2, name: 'L3' }] })
+    const id = ds.addStair('b1', 0, 2, { pts: rectRing([0.0016, 0.0002], [0.0019, 0.0004]) })!
+    useDataStore.getState().updateRoom(id, { locked: true })
+    const copies = () => D().rooms.features.filter((f) => f.properties.kind === 'stair')
+    const before = copies()
+    expect(before.length).toBe(3)
+    expect(before.every((f) => f.properties.locked)).toBe(true)
+    useDataStore.getState().setStairRange(before[0].properties.stair!, 0, 1)
+    expect(copies()).toEqual(before)
+  })
+
   it('bantuan editor tampil di dalam panel editor (tanpa Dialog di Toolbar)', async () => {
     const toolbarSrc = readFileSync(new URL('../src/components/Toolbar.tsx', import.meta.url), 'utf8')
     expect(toolbarSrc).not.toContain('<Dialog')
