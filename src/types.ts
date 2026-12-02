@@ -19,6 +19,8 @@ export interface FloorPlan {
   rot: number // derajat, searah jarum jam
   opacity: number // 0..1
   hidden?: boolean
+  locked?: boolean // gambar dikunci: tanpa handle sudut dan tanpa geser
+  corners?: [[number, number], [number, number], [number, number], [number, number]] // pin sudut (kiri-atas, kanan-atas, kanan-bawah, kiri-bawah); bila ada menimpa center/width/rot
 }
 
 export interface Building {

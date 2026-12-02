@@ -59,7 +59,7 @@ export default function EditorLayer() {
   })
   const devMarkers = selDev.map((f) => (
     <Marker key={f.properties.id} longitude={f.geometry.coordinates[0]} latitude={f.geometry.coordinates[1]} {...drag}
-      onDrag={(e) => { const q: Pt = [e.lngLat.lng, e.lngLat.lat]; onFrame(() => { const s = devicePt(q, map.getZoom()); setGuides(s.guides); setSnap(s.label, null); moveDevices([[f.properties.id, s.p]]) }) }}>
+      onDrag={(e) => { const q: Pt = [e.lngLat.lng, e.lngLat.lat]; onFrame(() => { const s = devicePt(q, map.getZoom(), [f.properties.id]); setGuides(s.guides); setSnap(s.label, null); moveDevices([[f.properties.id, s.p]]) }) }}>
       <div className={handle.dev} title={`Seret: pindah ${f.properties.name}`} />
     </Marker>
   ))

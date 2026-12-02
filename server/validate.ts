@@ -26,7 +26,8 @@ const need = (ok: boolean, msg: string) => (ok ? null : msg)
 const first = (...xs: (string | null)[]) => xs.find((x) => x) ?? null
 
 const floor = (f: V) => isObj(f) && int(f.level) && str(f.name, 100) && opt(f.color, color) && opt(f.height, (h) => num(h) && (h as number) > 0 && (h as number) < 100) &&
-  opt(f.plan, (p) => isObj(p) && str(p.file, 64) && pt(p.center) && num(p.width) && num(p.ratio) && num(p.rot) && num(p.opacity))
+  opt(f.plan, (p) => isObj(p) && str(p.file, 64) && pt(p.center) && num(p.width) && num(p.ratio) && num(p.rot) && num(p.opacity) &&
+    opt(p.locked, (x) => typeof x === 'boolean') && opt(p.corners, (c) => Array.isArray(c) && c.length === 4 && c.every(pt)))
 
 const props = (v: Record<string, V>) => (isObj(v.properties) ? v.properties : {}) as Record<string, V>
 const feature = (v: Record<string, V>, geom: string) => need(v.type === 'Feature' && isObj(v.geometry) && v.geometry.type === geom && isObj(v.properties), `bukan Feature ${geom}`)
