@@ -1,4 +1,5 @@
 import { Segmented } from './ui/Segmented'
+import { TelemetryControls } from './TelemetryControls'
 import { cx } from '../ui'
 import { BOOKMARK_MAX, VIEW_MODES, type CamBookmark, type ViewMode } from './twin3d'
 import { DEFAULT_SECTION, type SectionAxis, type SectionState } from './twin3dSection'
@@ -25,7 +26,7 @@ export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, on
   const upd = (patch: Partial<SectionState>) => onSection?.({ ...section, ...patch })
   const updAxis = (ax: SectionAxis, patch: Partial<SectionState['x']>) => onSection?.({ ...section, [ax]: { ...section[ax], ...patch } })
   return (
-    <div className={cx('map-float absolute z-2 flex max-w-[calc(100%-5rem)] flex-col gap-1.5 p-2 text-caption text-(--color-fg)', className)} role="group" aria-label="Kontrol 3D">
+    <div className={cx('map-float absolute z-2 flex max-h-[calc(100%-7.5rem)] max-w-[calc(100%-5rem)] flex-col gap-1.5 overflow-y-auto p-2 text-caption text-(--color-fg)', className)} role="group" aria-label="Kontrol 3D">
       <Segmented size="sm" label="Mode tampilan lantai" value={mode} onChange={onMode} options={VIEW_MODES.map((m) => ({ value: m.value, label: m.label, title: m.title }))} />
       <label className="flex items-center gap-2 text-micro text-(--color-muted)">
         <span className="shrink-0">Terurai</span>
@@ -66,6 +67,9 @@ export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, on
           })}
         </div>
       )}
+      <div className="border-t border-(--color-border) pt-1.5">
+        <TelemetryControls compact />
+      </div>
     </div>
   )
 }
