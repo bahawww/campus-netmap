@@ -504,6 +504,10 @@ Status di tabel ini mengikuti aturan kejujuran di atas. **DIBUKTIKAN** = ada buk
   7. Batas tumpukan undo (`src/collab.ts:30,56-58`): 205 langkah menyisakan 200 langkah terbaru; 5 terlama dibuang.
 - **Batas bukti:** urutan konflik diuji lewat `clientID` klien B (±1 dari A). Pemulihan versi di `collabUndo.test.ts` ditiru di klien, sementara `HistoryPanel` diuji lewat mock `api.restore` di `happy-dom`; alur WebSocket nyata antartab browser belum diuji otomatis. Klien lain yang sedang online tidak otomatis mengosongkan tumpukan undo-nya saat admin memulihkan versi (ditutup kasus 4a/4b).
 - **Batas versi (`server/versions.ts`):** 101 versi otomatis menyisakan 100; yang terlama dibuang. Versi manual (`auto = 0`) tidak dipangkas (perilaku terdokumentasi, bukan bug).
+- **Batas yang diketahui setelah perbaikan K7** (ditemukan peninjau PR #55; K7 tidak mengubah ketiganya):
+  - **F1 — dua edit beruntun A, B menang di tengah:** A men-set SW-1 → SW-A1 (A menang atas B yang men-set SW-B), lalu A men-set SW-A2. Undo ke-1 kembali ke SW-A1. Undo ke-2 tidak berbuat apa-apa: `canUndoDelete` (`src/collab.ts:36-46`) menolak item SW, sehingga SW tetap SW-A1 dan tumpukan undo habis. Perangkat tidak lagi hilang (sebelum K7 hilang di kedua klien), tetapi nilai awal SW-1 tidak dikembalikan. Dikunci tes: `3c` (`tests/collabUndo.test.ts`) untuk SW-A1 di kedua klien; kosongnya tumpukan tidak di-assert.
+  - **F2 — tumpukan campuran dengan entitas tanpa konflik:** tumpukan [AP-A0, SW-A1 (menang konflik), SW-A2]. Undo ke-2 menolak item SW, lalu Yjs melanjutkan pop sehingga AP-A0 ikut dibalik ke nilai awalnya dalam satu klik. Belum dikunci tes (`3d` hanya mencakup AP dan SW dalam satu transaksi, bukan dua langkah beruntun).
+  - **Pra-ada, tidak diubah K7 — LWW per kunci objek utuh:** `Y.Map` menyimpan objek utuh per entitas dan tidak menggabung per field (`src/collab.ts:10`), sehingga jika B menang, edit A pada field lain milik entitas itu hilang sebelum undo (`2a`). Dugaan peninjau bahwa dua undo A menimpa SW-B dengan SW-1 belum tereproduksi (empat varian skrip sementara: SW-B tetap). Belum dikunci tes.
 
 ---
 
