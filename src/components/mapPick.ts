@@ -23,12 +23,10 @@ export interface PickInput {
   buildingId: string
   level: number
   selectedIds: readonly string[]
-  /** A1a: fitur mentah `e.features` untuk hover kabel 3D (diseragamkan ke `feats` di A1b). */
-  rawFeats?: readonly PickFeature[]
-  /** A1a: visibilitas kabel untuk hover 3D (`onMouseMove` melewati pick kabel saat kabel disembunyikan). */
+  /** Visibilitas kabel untuk hover 3D (melewati pick kabel saat kabel disembunyikan). */
   showLinks?: boolean
-  /** A1a: panggilan `layer.pick` penuh kedua pada hover 3D untuk memperoleh level lantai (dihapus di A1b). */
-  twinFloor?: () => TwinHit | null
+  /** Ketersediaan bingkai koordinat 3D (`toLngLat3d`) untuk jalur edit 3D; bawaan `true`. */
+  toLngLat3d?: boolean
 }
 
 export type PickTarget =
@@ -58,35 +56,41 @@ const num = (p: Record<string, unknown> | null | undefined, k: string): number |
   return typeof v === 'number' ? v : undefined
 }
 
+const twinFloorLevel = (twin: TwinHit | null): number | undefined =>
+  twin && twin.kind !== 'device' ? twin.level : undefined
+
+const HOVER_2D: ReadonlyArray<{
+  match: (x: PickFeature) => boolean
+  kind: 'device' | 'door' | 'cable' | 'room'
+  scoped: boolean
+}> = [
+  { match: isDev, kind: 'device', scoped: true },
+  { match: (x) => x.layer.id === 'doors-hit', kind: 'door', scoped: true },
+  { match: (x) => x.layer.id === 'links-hit', kind: 'cable', scoped: false },
+  { match: (x) => x.layer.id === 'rooms-fill', kind: 'room', scoped: true },
+]
+
 function resolveHover(input: PickInput): PickTarget {
-  const { feats, twin, cable, editing, tool, show3d, buildingId } = input
+  const { feats, twin, cable, editing, bmode, tool, show3d, buildingId } = input
   if (show3d) {
     if (twin?.kind === 'device') {
       return { kind: 'device', id: twin.id, level: twin.level, building: buildingId }
     }
-    const raw = input.rawFeats ?? feats
-    // PERILAKU LAMA (perbedaan 2 & 3): hover 3D memakai e.features mentah dan pick kedua untuk level lantai
-    if ((input.showLinks ?? true) && !raw.some(isDev)) {
-      const floorHit = input.twinFloor ? input.twinFloor() : twin
-      const floorLevel = floorHit && floorHit.kind !== 'device' ? floorHit.level : undefined
-      const cid = cable(floorLevel)
+    if ((input.showLinks ?? true) && !feats.some(isDev)) {
+      const cid = cable(twinFloorLevel(twin))
       if (cid) return { kind: 'cable', id: cid, level: null, building: null }
     }
     return NONE
   }
-  // PERILAKU LAMA (perbedaan 4): hover 2D mode edit hanya mengenali perangkat dan ruangan
-  if (!editing || tool !== 'select') return NONE
-  const dev = feats.find((x) => isDev(x) && str(x.properties, 'building') === buildingId)
-  const room = dev ? undefined : feats.find((x) => x.layer.id === 'rooms-fill' && str(x.properties, 'building') === buildingId)
-  const hit = dev ?? room
-  const id = str(hit?.properties, 'id')
-  if (!hit || !id) return NONE
-  return {
-    kind: dev ? 'device' : 'room',
-    id,
-    level: num(hit.properties, 'level') ?? null,
-    building: buildingId,
+  if (!editing || bmode || tool !== 'select') return NONE
+  for (const { match, kind, scoped } of HOVER_2D) {
+    const hit = feats.find((x) => match(x) && (!scoped || str(x.properties, 'building') === buildingId))
+    const id = str(hit?.properties, 'id')
+    if (!hit || !id) continue
+    if (kind === 'cable') return { kind: 'cable', id, level: null, building: null }
+    return { kind, id, level: num(hit.properties, 'level') ?? null, building: buildingId }
   }
+  return NONE
 }
 
 function resolveGrab(input: PickInput): PickTarget {
@@ -131,8 +135,7 @@ function resolveClick(input: PickInput): PickTarget {
   const hasDev = !!devFeat || (show3d && twin?.kind === 'device')
 
   if (show3d && !hasDev && !editing) {
-    const floorLevel = twin && twin.kind !== 'device' ? twin.level : undefined
-    const cid = cable(floorLevel)
+    const cid = cable(twinFloorLevel(twin))
     if (cid) return { kind: 'cable', id: cid, level: null, building: null }
   }
 
@@ -157,9 +160,11 @@ function resolveClick(input: PickInput): PickTarget {
 
   if (sim) {
     if (hasDev && id) return { kind: 'device', id, level: devLevel, building: devBuilding }
-    const lk = feats.find((x) => x.layer.id === 'links-hit')
-    const lid = str(lk?.properties, 'id')
-    if (lid) return { kind: 'cable', id: lid, level: null, building: null }
+    if (!show3d) {
+      const lk = feats.find((x) => x.layer.id === 'links-hit')
+      const lid = str(lk?.properties, 'id')
+      if (lid) return { kind: 'cable', id: lid, level: null, building: null }
+    }
     return NONE
   }
 
@@ -194,7 +199,7 @@ function resolveClick(input: PickInput): PickTarget {
     return NONE
   }
 
-  if (show3d && !overview) {
+  if (show3d && !overview && (input.toLngLat3d ?? true)) {
     if (tool === 'link') {
       return twin?.kind === 'device'
         ? { kind: 'device', id: twin.id, level: twin.level, building: buildingId }
@@ -214,8 +219,7 @@ function resolveClick(input: PickInput): PickTarget {
         return { kind: 'device', id: twin.id, level: twin.level, building: buildingId }
       }
       if (!hasDev) {
-        // PERILAKU LAMA (perbedaan 1): pick kabel edit 3D tidak mengirim floorLevel
-        const cid = cable()
+        const cid = cable(twinFloorLevel(twin))
         if (cid) return { kind: 'cable', id: cid, level: null, building: null }
       }
       if (twin) {
@@ -225,6 +229,8 @@ function resolveClick(input: PickInput): PickTarget {
     }
     return NONE
   }
+  // Edit 3D tanpa bingkai koordinat: jangan jatuh ke jalur 2D (kabel 2D bisa terpilih lewat links-hit)
+  if (show3d && editing && !overview && input.toLngLat3d === false) return NONE
 
   const fb = hasDev ? devBuilding : str(f?.properties, 'building')
   if (fb && fb !== buildingId && tool === 'select') {
