@@ -104,3 +104,5 @@ export interface DoorProps {
   out?: boolean // ayun ke luar ruangan
 }
 export type Doors = FeatureCollection<LineString, DoorProps>
+
+export type { NewPin, PinPatch, PinStatus, PinView, SpatialPin } from './pins'

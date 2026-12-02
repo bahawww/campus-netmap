@@ -7,6 +7,7 @@ import { SOURCE_NAME, effStatus, fmtAgo, history, useLive, useLiveFull, type Hou
 import { linkMeta } from '../links'
 import { exportLabels, exportPdf, exportXlsx } from '../report'
 import { useMapStore } from '../store'
+import { usePinUi } from '../pins'
 import { check, chip, chk, cx, hint, label, range, select as selectCls, sub } from '../ui'
 import { Badge } from './ui/Badge'
 import { Button } from './ui/Button'
@@ -255,6 +256,8 @@ export function ToolsTab({ data }: { data: Data }) {
   const showLinks = useMapStore((s) => s.showLinks)
   const showLabels = useMapStore((s) => s.showLabels)
   const toggleView = useMapStore((s) => s.toggleView)
+  const showPins = usePinUi((s) => s.showPins)
+  const toggleShowPins = usePinUi((s) => s.toggleShowPins)
   const showCoverage = useMapStore((s) => s.showCoverage)
   const wallDb = useMapStore((s) => s.wallDb)
   const setCoverage = useMapStore((s) => s.setCoverage)
@@ -296,6 +299,7 @@ export function ToolsTab({ data }: { data: Data }) {
             <div className="flex flex-wrap gap-1.5">
               <label className={chip}><input type="checkbox" className={cx(check, 'size-3.5')} checked={showLinks} onChange={() => toggleView('showLinks')} /> Kabel</label>
               <label className={chip}><input type="checkbox" className={cx(check, 'size-3.5')} checked={showLabels} onChange={() => toggleView('showLabels')} /> Label</label>
+              <label className={chip}><input type="checkbox" className={cx(check, 'size-3.5')} checked={showPins} onChange={toggleShowPins} /> Pin isu</label>
               <label className={chip}><input type="checkbox" className={cx(check, 'size-3.5')} checked={showCoverage} onChange={(e) => setCoverage(e.target.checked)} /> Coverage WiFi</label>
             </div>
             {showCoverage && (

@@ -33,7 +33,7 @@ export function readSeed(dir: string): MapData | null {
   const json = (n: string, fallback: unknown) => (existsSync(f(n)) ? JSON.parse(readFileSync(f(n), 'utf8')) : fallback)
   const b = json('building.json', [])
   const fc = (n: string) => (json(n, { features: [] }) as { features: unknown[] }).features
-  return { buildings: Array.isArray(b) ? b : [b], rooms: fc('rooms.geojson'), devices: fc('devices.geojson'), links: json('links.json', []), doors: fc('doors.geojson') }
+  return { buildings: Array.isArray(b) ? b : [b], rooms: fc('rooms.geojson'), devices: fc('devices.geojson'), links: json('links.json', []), doors: fc('doors.geojson'), pins: json('pins.json', []) }
 }
 
 const COMPACT_AT = 2000 // jumlah baris update sebelum dipadatkan jadi satu
