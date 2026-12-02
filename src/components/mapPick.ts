@@ -229,6 +229,8 @@ function resolveClick(input: PickInput): PickTarget {
     }
     return NONE
   }
+  // Edit 3D tanpa bingkai koordinat: jangan jatuh ke jalur 2D (kabel 2D bisa terpilih lewat links-hit)
+  if (show3d && editing && !overview && input.toLngLat3d === false) return NONE
 
   const fb = hasDev ? devBuilding : str(f?.properties, 'building')
   if (fb && fb !== buildingId && tool === 'select') {

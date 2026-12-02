@@ -406,22 +406,22 @@ describe('MapView pick karakterisasi (harness tanpa WebGL)', () => {
     expect(mapMock.captured.cursor).toBe('grab')
   })
 
-  it('PERILAKU BARU: perbedaan 3 - hover kabel 3D memakai hits(e) sehingga perangkat terkunci tidak menghalangi kabel', async () => {
+  it('PERILAKU BARU: perbedaan 3 - hover & klik kabel 3D tetap jalan saat e.features memuat ruangan terkunci (disaring hits(e))', async () => {
     await mountMap(true)
     act(() => {
       useEditor.setState({ editing: true, tool: 'select' })
-      useEditorLayers.getState().set('device', { locked: true })
+      useEditorLayers.getState().set('room', { locked: true })
     })
     mapMock.twinPick.mockReturnValue(null)
     mapMock.cablePick.mockReturnValue('c-high')
 
-    const lockedDevFeat: FakeFeat = { layer: { id: 'devices-hit' }, properties: { id: 'sw-0', building: 'b1', level: 0 } }
-    act(() => mapMock.captured.onMouseMove!(makeEvt([lockedDevFeat])))
+    const lockedRoomFeat: FakeFeat = { layer: { id: 'rooms-fill' }, properties: { id: 'r-1', kind: 'room', building: 'b1', level: 0 } }
+    act(() => mapMock.captured.onMouseMove!(makeEvt([lockedRoomFeat])))
     expect(mapMock.cablePick).toHaveBeenCalledTimes(1)
     expect(mapMock.captured.cursor).toBe('pointer')
 
     // Klik memakai hits(e) yang sama, sehingga kabel tetap terpilih
-    act(() => mapMock.captured.onClick!(makeEvt([lockedDevFeat])))
+    act(() => mapMock.captured.onClick!(makeEvt([lockedRoomFeat])))
     expect(mapMock.cablePick).toHaveBeenCalledTimes(2)
     expect(useEditor.getState().selectedIds).toEqual(['c-high'])
   })
@@ -884,6 +884,21 @@ describe('resolvePick (fungsi murni tanpa WebGL)', () => {
       editing: true,
       tool: 'select',
       toLngLat3d: false,
+      cable,
+    }))
+    expect(cable).not.toHaveBeenCalled()
+    expect(hit).toEqual({ kind: 'none', id: null, level: null, building: null })
+  })
+
+  it('resolvePick edit 3D select tanpa toLngLat3d tidak memilih kabel lewat fitur links-hit 2D', () => {
+    const cable = vi.fn(() => 'c-high')
+    const hit = resolvePick(mkInput({
+      purpose: 'click',
+      show3d: true,
+      editing: true,
+      tool: 'select',
+      toLngLat3d: false,
+      feats: [{ layer: { id: 'links-hit' }, properties: { id: 'c-high' } }],
       cable,
     }))
     expect(cable).not.toHaveBeenCalled()
