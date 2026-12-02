@@ -1,10 +1,13 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import fc from 'fast-check'
-import { computeCoverage, DEFAULT_TX, WALL_DB } from '../../src/coverage'
+import { buildCoverageGrid, computeCoverage, DEAD_DBM, DEFAULT_TX, WALL_DB } from '../../src/coverage'
 import { mPerDeg, rectRing, type Pt } from '../../src/geo'
 import { rfRssiAt, WALL_MAT_DB } from '../../src/rf'
 import type { Building, Devices, Rooms, WallMaterial } from '../../src/types'
 import { arbHoleyBuilding, closeRing } from './_arb'
+
+vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
+const { planAps } = await import('../../src/apPlanner')
 
 const RUNS = 100
 
@@ -119,6 +122,71 @@ describe('properti RF multi-band, material tembok, & slab antar lantai (src/rf.t
         },
       ),
       { numRuns: 40 },
+    )
+  })
+
+  it('tanpa field RF baru, computeCoverage identik dengan rumus lama dan planAps deterministik', () => {
+    const ccw = (a: Pt, b: Pt, c: Pt) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+    const segHit = (a: Pt, b: Pt, c: Pt, d: Pt) => ccw(a, b, c) * ccw(a, b, d) < 0 && ccw(c, d, a) * ccw(c, d, b) < 0
+    fc.assert(
+      fc.property(
+        arbHoleyBuilding(),
+        fc.integer({ min: 10, max: 25 }),
+        fc.integer({ min: 2, max: 10 }),
+        (hb, txPower, wallDb) => {
+          const m = mPerDeg(hb.origin[1])
+          const P = (x: number, y: number): Pt => [hb.origin[0] + x / m.x, hb.origin[1] + y / m.y]
+          const b: Building = {
+            id: 'b1', name: 'G', center: hb.origin, outline: hb.outline, holes: hb.holes, zoom: 19,
+            floors: [{ level: 0, name: 'L1' }, { level: 1, name: 'L2' }],
+          }
+          const rooms: Rooms = {
+            type: 'FeatureCollection',
+            features: [{
+              type: 'Feature',
+              properties: { id: 'r1', building: 'b1', level: 0, kind: 'room', name: 'R1' },
+              geometry: { type: 'Polygon', coordinates: [closeRing(rectRing(P(-15, -15), P(-5, 15)))] },
+            }],
+          }
+          const devices: Devices = {
+            type: 'FeatureCollection',
+            features: [
+              {
+                type: 'Feature',
+                geometry: { type: 'Point', coordinates: P(-12, 0) },
+                properties: { id: 'ap0', building: 'b1', level: 0, type: 'ap', name: 'AP0', ip: '10.0.1.10', status: 'up', room: 'R1', txPower },
+              },
+              {
+                type: 'Feature',
+                geometry: { type: 'Point', coordinates: P(-12, 0) },
+                properties: { id: 'ap1', building: 'b1', level: 1, type: 'ap', name: 'AP1', ip: '10.0.2.10', status: 'up', room: '', txPower },
+              },
+            ],
+          }
+          const cov = computeCoverage(b, 0, rooms, devices, wallDb)!
+          const grid = buildCoverageGrid(b, 0, rooms)
+          const apPt = P(-12, 0)
+          let dead = 0
+          const expectedRssi = grid.cells.map((cell) => {
+            const d = Math.max(Math.hypot((cell.c[0] - apPt[0]) * grid.m.x, (cell.c[1] - apPt[1]) * grid.m.y), 1)
+            let n = 0
+            for (const w of grid.walls) if (segHit(apPt, cell.c, w[0], w[1])) n++
+            const r = txPower - 40 - 30 * Math.log10(d) - n * wallDb
+            if (r < DEAD_DBM) dead++
+            return Math.round(r)
+          })
+          expect(cov.rfActive).toBe(false)
+          expect(cov.apCount).toBe(1)
+          expect(cov.deadPct).toBe(grid.cells.length ? (dead / grid.cells.length) * 100 : 0)
+          expect(cov.grid.map((c) => c.rssi)).toEqual(expectedRssi)
+
+          const p1 = planAps({ building: b, level: 0, rooms, devices, maxNew: 2, txPower, wallDb })
+          const p2 = planAps({ building: b, level: 0, rooms, devices, maxNew: 2, txPower, wallDb })
+          expect(p1.points).toEqual(p2.points)
+          expect(p1.deadAfter).toBe(p2.deadAfter)
+        },
+      ),
+      { numRuns: 30 },
     )
   })
 })
