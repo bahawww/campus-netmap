@@ -54,6 +54,7 @@ interface DevicePanelProps {
   onEnterEdit?: () => void
   onEditDevice?: (id: string) => void
   onPreloadEditor?: () => void
+  externalDetail?: boolean // detail perangkat tampil di kartu inspektor kanan (desktop), bukan di panel ini
 }
 
 // Baris perangkat di daftar pencarian, daftar lantai, dan ringkasan "down". id/kbdActive hanya dipakai hasil pencarian (navigasi keyboard).
@@ -71,7 +72,7 @@ function DeviceRow({ d, id, selected, kbdActive, down, name, line2, extra, onSel
   )
 }
 
-export default function DevicePanel({ buildings, devices, data, onCollapse, onEnterEdit, onEditDevice, onPreloadEditor }: DevicePanelProps) {
+export default function DevicePanel({ buildings, devices, data, onCollapse, onEnterEdit, onEditDevice, onPreloadEditor, externalDetail }: DevicePanelProps) {
   const live = useLiveDevices()
   const ok = useLive((s) => s.ok)
   const enabled = useLive((s) => s.enabled)
@@ -79,7 +80,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
   const hl = useAnalysis((s) => s.hl)
   const setHl = useAnalysis((s) => s.set)
   const role = useMe((s) => s.role)
-  const { view, setView, sideTab, setSideTab, inspecting, searchFocusTick, level, buildingId, types, statusFilter, setStatusFilter, toggleDownOnly, query, selectedId, toggleType, setQuery, select, setBuilding, setLevel, showCoverage, wallDb, setCoverage } = useMapStore(useShallow((s) => ({ view: s.view, setView: s.setView, sideTab: s.sideTab, setSideTab: s.setSideTab, inspecting: s.inspecting, searchFocusTick: s.searchFocusTick, level: s.level, buildingId: s.buildingId, types: s.types, statusFilter: s.statusFilter, setStatusFilter: s.setStatusFilter, toggleDownOnly: s.toggleDownOnly, query: s.query, selectedId: s.selectedId, toggleType: s.toggleType, setQuery: s.setQuery, select: s.select, setBuilding: s.setBuilding, setLevel: s.setLevel, showCoverage: s.showCoverage, wallDb: s.wallDb, setCoverage: s.setCoverage })))
+  const { view, setView, sideTab, setSideTab, inspecting: inspectingRaw, searchFocusTick, level, buildingId, types, statusFilter, setStatusFilter, toggleDownOnly, query, selectedId, toggleType, setQuery, select, setBuilding, setLevel, showCoverage, wallDb, setCoverage } = useMapStore(useShallow((s) => ({ view: s.view, setView: s.setView, sideTab: s.sideTab, setSideTab: s.setSideTab, inspecting: s.inspecting, searchFocusTick: s.searchFocusTick, level: s.level, buildingId: s.buildingId, types: s.types, statusFilter: s.statusFilter, setStatusFilter: s.setStatusFilter, toggleDownOnly: s.toggleDownOnly, query: s.query, selectedId: s.selectedId, toggleType: s.toggleType, setQuery: s.setQuery, select: s.select, setBuilding: s.setBuilding, setLevel: s.setLevel, showCoverage: s.showCoverage, wallDb: s.wallDb, setCoverage: s.setCoverage })))
 
   const searchRef = useRef<HTMLInputElement>(null)
   const [activeIdx, setActiveIdx] = useState(0)
@@ -99,6 +100,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
   const building = buildings.find((b) => b.id === buildingId) ?? buildings[0]
   const overview = !buildingId
   const q = query.trim().toLowerCase()
+  const inspecting = inspectingRaw && !externalDetail
   const selectedDevice = selectedId ? devices.features.find((f) => f.properties.id === selectedId)?.properties : undefined
 
   const searchMatchedAll = useMemo(() => {
@@ -200,7 +202,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
   )
 
   return (
-    <aside aria-label="Panel perangkat dan eksplorasi" className="flex min-h-0 flex-1 flex-col bg-(--color-bg) text-(--color-fg)">
+    <aside aria-label="Panel perangkat dan eksplorasi" className="flex min-h-0 flex-1 flex-col bg-transparent text-(--color-fg)">
       <h1 className="sr-only">Digital twin jaringan kampus</h1>
       <div className="flex-none border-b border-(--color-border) px-4 pt-4 pb-3">
         <div className="flex items-center gap-2">
