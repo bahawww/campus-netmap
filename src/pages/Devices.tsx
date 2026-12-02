@@ -275,7 +275,7 @@ export default function Devices() {
         </span>
       ),
     },
-    { key: 'location', header: 'Lokasi', muted: true, truncate: true, cell: (d) => d.location },
+    { key: 'location', header: 'Lokasi', muted: true, cell: (d) => d.location },
     { key: 'ip', header: 'IP', mono: true, muted: true, cell: (d) => d.ip || 'tanpa IP' },
     {
       key: 'status',
@@ -343,6 +343,7 @@ export default function Devices() {
       <div className="mx-auto flex max-w-[1440px] flex-col gap-6">
         <PageHeader
           title="Inventaris perangkat"
+          subtitle="Semua perangkat pada peta digital twin: status live, latensi, dan pemakaian port."
           actions={data && (
             <span className="tabular-nums text-caption text-(--color-muted)">
               {rows.length} dari {all.length} perangkat ditampilkan

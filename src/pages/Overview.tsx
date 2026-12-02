@@ -981,11 +981,7 @@ export default function Overview() {
       <div className="mx-auto flex max-w-[1280px] flex-col gap-6">
         <PageHeader
           title="Ringkasan jaringan"
-          actions={
-            <span className="hidden text-caption text-(--color-muted) sm:inline">
-              Status live dari pemantau ping dan alarm, kapasitas dari denah peta
-            </span>
-          }
+          subtitle="Status live dari pemantau ping dan alarm, kapasitas dari denah peta."
         />
 
         <div className="lg:hidden">
