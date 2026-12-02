@@ -107,6 +107,16 @@ const GESTURE_ID = {
   'CooperativeGesturesHandler.MobileHelpText': 'Pakai dua jari untuk menggeser peta',
 }
 
+// Atribusi mulai terlipat (tombol i). MapLibre membuka <details> saat data sumber tiba dan
+// teksnya menutupi kanvas penuh; tutup sekali, entah sudah terbuka atau baru akan dibuka.
+function foldAttribution(root: HTMLElement) {
+  const el = root.querySelector('details.maplibregl-ctrl-attrib')
+  if (!el) return
+  if (el.hasAttribute('open')) { el.removeAttribute('open'); return }
+  const mo = new MutationObserver(() => { if (el.hasAttribute('open')) { el.removeAttribute('open'); mo.disconnect() } })
+  mo.observe(el, { attributes: true, attributeFilter: ['open'] })
+}
+
 export default function MapView({
   buildings, rooms, devices, links, doors, detailCta = 'none', onOpenDetail, initialCamera, onDeviceDetail, preview, padLeft = 0, padRight = 0,
 }: {
@@ -799,7 +809,7 @@ export default function MapView({
       cooperativeGestures={preview}
       locale={preview ? GESTURE_ID : undefined}
       dragRotate={!focusOn}
-      onLoad={(e) => { ensureMapImages(e.target, pal); setNearZoom(e.target.getZoom() >= FLOOR_ZOOM) }}
+      onLoad={(e) => { ensureMapImages(e.target, pal); setNearZoom(e.target.getZoom() >= FLOOR_ZOOM); foldAttribution(e.target.getContainer()) }}
       onStyleData={(e) => { if (!e.target.hasImage('dev-router')) ensureMapImages(e.target, pal) }}
       onClick={onClick}
       onMouseDown={onMouseDown}
