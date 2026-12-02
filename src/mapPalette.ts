@@ -54,6 +54,8 @@ export interface MapPalette {
     outlineDown: string
     outlineUnknown: string
   }
+  // Gedung 3D: pelat + dinding per lantai; lantai aktif solid biru, lantai lain "hantu" tapi tetap kontras dengan basemap
+  b3d: { slab: string; wall: string; roomWall: string; curSlab: string; curWall: string; ghostWall: string; light: { color: string; intensity: number; position: [number, number, number] } }
   floor: {
     fill: string
     outline: string
@@ -147,6 +149,7 @@ export const MAP: Record<'light' | 'dark', MapPalette> = {
       outlineDown: '#C42B3B',
       outlineUnknown: '#86868B',
     },
+    b3d: { slab: '#6B7488', wall: '#7C869B', roomWall: '#9AA3B6', curSlab: '#0A5FC4', curWall: '#4D9BEB', ghostWall: '#5B6578', light: { color: '#FFFFFF', intensity: 0.5, position: [1.5, 215, 45] } },
     floor: {
       fill: '#FFFFFF',
       outline: '#0071E3',
@@ -236,6 +239,7 @@ export const MAP: Record<'light' | 'dark', MapPalette> = {
       outlineDown: '#FF6B6B',
       outlineUnknown: '#6E6E73',
     },
+    b3d: { slab: '#5A6378', wall: '#8E99B0', roomWall: '#6F7A92', curSlab: '#2997FF', curWall: '#7CBCFF', ghostWall: '#A9B3C9', light: { color: '#FFFFFF', intensity: 0.4, position: [1.5, 215, 45] } },
     floor: {
       fill: '#161617',
       outline: '#2997FF',

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { open, sizeM, type Pt } from '../src/geo'
-import { deviceCube, FLOOR_H, linkScope, riseBetween, setFloorHeights } from '../src/links'
+import { deviceCube, elevation, elevation3d, floorH3d, FLOOR_H, Z_EXAG, linkScope, riseBetween, setFloorHeights } from '../src/links'
 
 describe('panjang vertikal kabel', () => {
   it('memakai tinggi lantai bawaan 3,5 m', () => {
@@ -18,6 +18,13 @@ describe('panjang vertikal kabel', () => {
     expect(linkScope(d('a', 0), d('a', 1))).toBe('cross-floor')
     expect(linkScope(d('a', 0), d('b', 0))).toBe('backbone')
   })
+  it('eksagerasi 3D hanya di render: elevation asli tetap, elevation3d = asli x Z_EXAG', () => {
+    setFloorHeights([{ id: 'b', floors: [{ level: 0, height: 4 }, { level: 1 }] }])
+    expect(elevation('b', 1)).toBe(4)
+    expect(elevation3d('b', 1)).toBe(4 * Z_EXAG)
+    expect(floorH3d('b', 1)).toBe(FLOOR_H * Z_EXAG)
+    expect(elevation3d('b', 0)).toBe(0)
+  })
   it('deviceCube: poligon ~0,8 m di ketinggian lantai, skip basement', () => {
     setFloorHeights([{ id: 'b', floors: [{ level: 0, height: 4 }, { level: 1 }] }])
     const pt: Pt = [110.4343, -7.0528]
@@ -30,8 +37,8 @@ describe('panjang vertikal kabel', () => {
     expect(sz.w).toBeCloseTo(0.8, 2)
     expect(sz.h).toBeCloseTo(0.8, 2)
     const c1 = deviceCube(pt, 'b', 1)!
-    expect(c1.base).toBeCloseTo(4.3)
-    expect(c1.top).toBeCloseTo(5.3)
+    expect(c1.base).toBeCloseTo(4 * Z_EXAG + 0.3)
+    expect(c1.top).toBeCloseTo(4 * Z_EXAG + 1.3)
     expect(deviceCube(pt, 'b', -1)).toBeNull()
   })
 })

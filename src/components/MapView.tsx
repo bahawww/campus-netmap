@@ -24,7 +24,8 @@ import { effStatus, useLiveDevices } from '../live'
 import { useAlarms } from '../alarms'
 import { muteStyleLayer } from '../basemap'
 import { useTheme } from '../theme'
-import { deviceCube, elevation, floorH, linkMeta } from '../links'
+import { deviceCube, linkMeta } from '../links'
+import { buildStoreys3d } from './storeys3d'
 import { stairDir, stairInfo, stairLines, stairParts } from '../stairs'
 import { planCorners, planUrl, usePlan } from '../plan'
 import { cx, mapBtn, stDown, stUp } from '../ui'
@@ -38,6 +39,8 @@ import { num, unit } from '../format'
 // Absolut karena MapLibre me-resolve URL glyph di worker.
 const glyphsUrl = () => `${window.location.origin}/fonts/glyphs/{fontstack}/{range}.pbf`
 
+// Cahaya 3D: dinding terarah supaya sisi gedung berbeda tingkat terang (anchor map = tetap saat peta diputar)
+const styleLight = (dark: boolean) => { const l = (dark ? MAP.dark : MAP.light).b3d.light; return { anchor: 'map' as const, ...l } }
 // Cadangan kalau style vektor gagal dimuat: raster OSM tipis
 const makeFallbackStyle = (dark: boolean): StyleSpecification => {
   const pal = dark ? MAP.dark : MAP.light
@@ -47,6 +50,7 @@ const makeFallbackStyle = (dark: boolean): StyleSpecification => {
     sources: {
       osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 19, attribution: '© OpenStreetMap' },
     },
+    light: styleLight(dark),
     layers: [
       { id: 'bg', type: 'background', paint: { 'background-color': pal.ground } },
       { id: 'osm', type: 'raster', source: 'osm', paint: { 'raster-opacity': pal.basemap.rasterOpacity } },
@@ -72,6 +76,7 @@ function useBaseStyle(dark: boolean) {
     const bm = (dark ? MAP.dark : MAP.light).basemap
     return raw && ({
       ...raw,
+      light: styleLight(dark),
       glyphs: glyphsUrl(), // label basemap dibuang; label kita memakai Plus Jakarta Sans
       layers: raw.layers
         .filter((l) => l.type !== 'fill-extrusion' && (l.type !== 'symbol' || KEEP_LABELS.includes(l.id)))
@@ -85,6 +90,7 @@ const FLOOR_ZOOM = 17.5
 const MAX_BOUNDS: [number, number, number, number] = [110.426927, -7.060045, 110.441413, -7.045575]
 const MIN_ZOOM = 14
 const AUTO_OVERVIEW_ZOOM = 17.2 // zoom out di bawah ini (oleh pengguna, bukan saat edit) = kembali ke ringkasan semua gedung
+const PITCH_3D = 60 // derajat; makin curam, tiap lantai makin terbaca
 const HOME = { center: [110.43417, -7.05281] as [number, number], zoom: 17 } // tampilan awal: kampus Polines
 const ids = (a: string[]): FilterSpecification => ['in', ['get', 'id'], ['literal', a]]
 
@@ -267,15 +273,13 @@ export default function MapView({
       return [{ type: 'Feature' as const, properties: { id: b.id, count: h.down }, geometry: { type: 'Point' as const, coordinates: [(ob.minX + ob.maxX) / 2, (ob.minY + ob.maxY) / 2] } }]
     }),
   }), [buildings, devices, live]) // eslint-disable-line react-hooks/exhaustive-deps
-  // Mode 3D: tiap lantai = satu balok (alas = elevasi lantai, tinggi = floorH), warna = kesehatan perangkat di lantai itu
-  // shortcut: lantai basement (level < 0) tidak digambar karena elevation() mulai dari 0, tambahkan kalau ada gedung ber-basement
-  const floors3d = useMemo<GeoJSON.FeatureCollection>(() => ({
-    type: 'FeatureCollection',
-    features: show3d ? buildings.flatMap((b) => b.floors.filter((f) => f.level >= 0).map((f) => {
-      const base = elevation(b.id, f.level)
-      return { type: 'Feature' as const, properties: { id: b.id, level: f.level, health: healthOf(b.id, f.level).health, cur: !overview && b.id === building.id && f.level === level, base, top: base + floorH(b.id, f.level) - 0.4 }, geometry: { type: 'Polygon' as const, coordinates: [close(b.outline), ...(b.holes ?? []).map(close)] } }
-    })) : [],
-  }), [show3d, buildings, devices, live, overview, building.id, level]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Mode 3D: tiap lantai = pelat tipis + dinding ruangan (storeys3d). Geometri di-memo terpisah dari status/lantai aktif agar ganti lantai murah
+  const storeys = useMemo(() => (show3d ? buildStoreys3d(buildings, rooms) : []), [show3d, buildings, rooms])
+  const floors3d = useMemo<GeoJSON.FeatureCollection>(() => {
+    const health: Record<string, string> = {}
+    const hl = (id: string, lv: number) => { const k = id + ':' + lv; return (health[k] ??= healthOf(id, lv).health) }
+    return { type: 'FeatureCollection', features: storeys.map((f) => { const { id, level: lv } = f.properties; const cur = !overview && id === building.id && lv === level; return { ...f, properties: { ...f.properties, health: hl(id, lv), cur, ghost: !overview && !cur } } }) }
+  }, [storeys, devices, live, overview, building.id, level]) // eslint-disable-line react-hooks/exhaustive-deps
   // Mode 3D: daftar perangkat terfilter + kubus, dipakai bersama oleh layer dev-3d dan label 3D
   const dev3dItems = useMemo(() => (show3d ? devices.features.flatMap((f) => {
     const p = f.properties
@@ -295,7 +299,15 @@ export default function MapView({
     })),
   }), [dev3dItems, selectedId])
   const was3d = useRef(false)
-  useEffect(() => { if (was3d.current !== show3d) mapRef.current?.easeTo({ pitch: show3d ? 55 : 0, duration: 600 }); was3d.current = show3d }, [show3d])
+  useEffect(() => {
+    const m = mapRef.current
+    if (m && was3d.current !== show3d) {
+      // Masuk 3D di gedung terpilih: bingkai gedung supaya tingkatnya langsung terlihat
+      if (show3d && !overview) { const b = bbox(building.outline as Pt[]); m.fitBounds([[b.minX, b.minY], [b.maxX, b.maxY]], { padding: { top: 90, left: 90 + padLeft, right: 90, bottom: 90 }, pitch: PITCH_3D, maxZoom: 19.5, duration: 900 }) }
+      else m.easeTo({ pitch: show3d ? PITCH_3D : 0, duration: 600 })
+    }
+    was3d.current = show3d
+  }, [show3d]) // eslint-disable-line react-hooks/exhaustive-deps
   const cables3dRef = useRef<{ layer: import('./cables3d').Cables3dLayer; build: typeof import('./cables3d').buildCables3d } | null>(null)
   const cablesDataRef = useRef({ showLinks, links, devices, live, pal })
   cablesDataRef.current = { showLinks, links, devices, live, pal }
@@ -715,7 +727,7 @@ export default function MapView({
     <button className={cx(mapBtn, 'absolute right-3 z-2 size-10', focusOn ? 'top-9' : 'top-3')} title="Kembali ke kampus Polines" aria-label="Kembali ke kampus Polines" onClick={() => { if (!editing && buildingId) { skipFly.current = true; setBuilding('') } mapRef.current?.flyTo({ ...HOME, duration: 1200 }) }}>
       <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 11.5 12 4l9 7.5" /><path d="M5.5 10v9.5h5v-6h3v6h5V10" /></svg>
     </button>
-    <button className={cx(mapBtn, 'absolute right-3 z-2 size-10', focusOn ? 'top-[82px]' : 'top-14.5')} title="Putar peta ke utara" aria-label="Putar peta ke utara" onClick={() => mapRef.current?.easeTo({ bearing: 0, pitch: show3d ? 55 : 0, duration: 500 })}>
+    <button className={cx(mapBtn, 'absolute right-3 z-2 size-10', focusOn ? 'top-[82px]' : 'top-14.5')} title="Putar peta ke utara" aria-label="Putar peta ke utara" onClick={() => mapRef.current?.easeTo({ bearing: 0, pitch: show3d ? PITCH_3D : 0, duration: 500 })}>
       <svg viewBox="0 0 24 24" width="26" height="26" style={{ transform: `rotate(${-bearing}deg)`, transition: 'transform 0.1s' }}>
         <circle cx="12" cy="12" r="10.5" fill="none" stroke="currentColor" strokeWidth="1.2" opacity="0.35" />
         <path d="M12 3.5 15.2 12H8.8Z" fill={pal.sig.down} />
@@ -961,9 +973,11 @@ export default function MapView({
           </div>
         </Popup>
       )}
-      {/* Terakhir supaya balok menutupi denah 2D di bawahnya; agak transparan agar kubus perangkat di dalam tetap terbaca */}
+      {/* Terakhir supaya balok menutupi denah 2D di bawahnya; lantai aktif solid, lantai lain transparan agar kubus perangkat di dalam tetap terbaca */}
       <Source id="bld-3d" type="geojson" data={floors3d}>
-        <Layer id="bld-3d" type="fill-extrusion" layout={{ visibility: show3d ? 'visible' : 'none' }} paint={{ 'fill-extrusion-color': ['case', ['get', 'cur'], pal.sig.select, ['match', ['get', 'health'], 'warn', pal.bld.outlineWarn, 'down', pal.bld.outlineDown, 'unknown', pal.bld.outlineUnknown, pal.bld.outline]], 'fill-extrusion-base': ['get', 'base'], 'fill-extrusion-height': ['get', 'top'], 'fill-extrusion-opacity': 0.45 }} />
+        <Layer id="bld-3d" type="fill-extrusion" filter={['==', ['get', 'kind'], 'slab']} layout={{ visibility: show3d ? 'visible' : 'none' }} paint={{ 'fill-extrusion-color': ['case', ['get', 'cur'], pal.b3d.curSlab, ['match', ['get', 'health'], 'warn', pal.bld.outlineWarn, 'down', pal.bld.outlineDown, pal.b3d.slab]], 'fill-extrusion-base': ['get', 'base'], 'fill-extrusion-height': ['get', 'top'], 'fill-extrusion-opacity': 0.95, 'fill-extrusion-vertical-gradient': true }} />
+        <Layer id="bld-3d-walls" type="fill-extrusion" filter={['all', ['==', ['get', 'kind'], 'wall'], ['!', ['get', 'ghost']]]} layout={{ visibility: show3d ? 'visible' : 'none' }} paint={{ 'fill-extrusion-color': ['case', ['get', 'cur'], pal.b3d.curWall, pal.b3d.wall], 'fill-extrusion-base': ['get', 'base'], 'fill-extrusion-height': ['get', 'top'], 'fill-extrusion-opacity': 0.9 }} />
+        <Layer id="bld-3d-ghost" type="fill-extrusion" filter={['all', ['==', ['get', 'kind'], 'wall'], ['get', 'ghost']]} layout={{ visibility: show3d ? 'visible' : 'none' }} paint={{ 'fill-extrusion-color': pal.b3d.ghostWall, 'fill-extrusion-base': ['get', 'base'], 'fill-extrusion-height': ['get', 'top'], 'fill-extrusion-opacity': 0.4 }} />
       </Source>
       <Source id="dev-3d" type="geojson" data={devices3d}>
         <Layer id="dev-3d" type="fill-extrusion" layout={{ visibility: show3d ? 'visible' : 'none' }} paint={{ 'fill-extrusion-color': ['case', ['get', 'sel'], pal.sig.select, ['in', ['get', 'id'], ['literal', maint]], pal.sig.maint, ['match', ['get', 'status'], 'down', pal.sig.down, 'none', pal.sig.unknown, pal.sig.normal]], 'fill-extrusion-base': ['get', 'base'], 'fill-extrusion-height': ['get', 'top'], 'fill-extrusion-opacity': 0.95 }} />

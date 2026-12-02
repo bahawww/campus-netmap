@@ -17,11 +17,16 @@ export function elevation(bid: string, level: number) {
   for (let l = 0; l < level; l++) z += floorH(bid, l)
   return z
 }
+// Eksagerasi vertikal HANYA untuk render 3D (balok lantai, kubus perangkat, kabel, label) supaya tingkat terbaca di zoom kampus.
+// Tinggi tersimpan (StructureTab) dan panjang kabel (linkMeta) tetap memakai elevation()/floorH() asli.
+export const Z_EXAG = 2
+export const floorH3d = (bid: string, level: number) => floorH(bid, level) * Z_EXAG
+export const elevation3d = (bid: string, level: number) => elevation(bid, level) * Z_EXAG
 export const riseBetween = (bid: string, a: number, b: number) => Math.abs(elevation(bid, a) - elevation(bid, b))
 // Kubus perangkat 3D (~sideM m) di ketinggian lantai; basement (level < 0) dilewati karena elevation() mulai dari 0
 export function deviceCube(pt: Pt, building: string, level: number, sideM = 0.8) {
   if (level < 0) return null
-  const base = elevation(building, level) + 0.3
+  const base = elevation3d(building, level) + 0.3
   return { ring: close(rectAround(pt, sideM, sideM)), base, top: base + 1.0 }
 }
 type Dev = { geometry: { coordinates: number[] }; properties: Pick<DeviceProps, 'building' | 'level'> }
