@@ -236,4 +236,11 @@ describe('validator: level lantai', () => {
     expect(checkEntity(doc as never, 'devices', d.properties.id, at(d, 99))).toMatch(/lantai tidak ada/)
     expect(checkEntity(doc as never, 'doors', dr.properties.id, at(dr, 99))).toMatch(/lantai tidak ada/)
   })
+
+  it('data lama berlevel yatim tetap boleh diedit di tempat (escape hatch); pindah ke level yatim ditolak', () => {
+    const d = data.devices[0]
+    const at = (level: number, name = d.properties.name) => ({ ...d, properties: { ...d.properties, level, name } })
+    expect(checkEntity(doc as never, 'devices', d.properties.id, at(99, 'baru'), at(99))).toBeNull()
+    expect(checkEntity(doc as never, 'devices', d.properties.id, at(99), at(d.properties.level))).toMatch(/lantai tidak ada/)
+  })
 })

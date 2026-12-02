@@ -93,3 +93,10 @@ describe('mergeFloors bentuk', () => {
     expect(B().floors[0].outline).toBeUndefined()
   })
 })
+
+describe('review v4', () => {
+  it('bentuk lantai dasi kupu-kupu ditolak', () => {
+    seed([{ level: 0, name: 'L1' }])
+    expect(S().setFloorOutline('b1', 0, [[0, 0], [0.001, 0.001], [0.001, 0], [0, 0.001]])).toBe(false)
+  })
+})

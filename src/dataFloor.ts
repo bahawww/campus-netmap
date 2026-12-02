@@ -1,4 +1,4 @@
-import { fitsBuilding, floorShape, inBuilding, open, ringInRing, type Pt } from './geo'
+import { fitsBuilding, floorShape, inBuilding, open, ringInRing, simpleRing, type Pt } from './geo'
 import type { Building } from './types'
 import type { Data } from './dataStore'
 
@@ -31,6 +31,7 @@ export function floorOutlineError(d: Data, bid: string, level: number, pts: Pt[]
   const b = d.buildings.find((x) => x.id === bid)
   if (!b || !b.floors.some((f) => f.level === level)) return 'Lantai tidak ditemukan'
   if (pts.length < 3) return 'Bentuk lantai minimal 3 titik'
+  if (!simpleRing(pts)) return 'Sisi bentuk lantai tidak boleh saling silang'
   if (!shapeInsideBuilding(b, pts)) return 'Bentuk lantai harus berada di dalam denah gedung'
   const out = outsideShape(d, b, level, pts)
   if (out.rooms.length || out.devices.length) return `Bentuk lantai harus memuat semua isi lantai ini (${out.rooms.length} ruangan, ${out.devices.length} perangkat di luar bentuk)`
