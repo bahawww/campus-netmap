@@ -6,6 +6,7 @@ import { Segmented } from '../ui/Segmented'
 import { InlineConfirm } from '../ui/InlineConfirm'
 import { type EditorCtx } from './ctx'
 import { ColorPick } from './shared'
+import FloorShape from './FloorShape'
 import { DEF } from './consts'
 import { resolveStoredColor } from '../../mapPalette'
 import { num, unit } from '../../format'
@@ -17,14 +18,15 @@ export default function BuildingSection({ ctx }: { ctx: EditorCtx }) {
       <h2 className={h2}>Gedung</h2>
       <Segmented
         label="Yang diedit"
-        value={bmode ? 'building' : 'rooms'}
-        onChange={(m) => ed.setMode(m)}
+        value={bmode ? (ed.shape === 'floor' ? 'floor' : 'building') : 'rooms'}
+        onChange={(m) => { ed.setMode(m === 'rooms' ? 'rooms' : 'building'); if (m === 'floor') ed.setShape('floor') }}
         size="sm"
         block
         className="my-1"
         options={[
           { value: 'rooms', label: 'Lantai & ruangan', title: 'Gambar dan ubah ruangan, tangga, pintu, perangkat di lantai aktif' },
           { value: 'building', label: 'Bentuk gedung', title: 'Ubah bentuk, ukuran, dan posisi denah gedung' },
+          { value: 'floor', label: 'Bentuk lantai', title: 'Ubah bentuk, ukuran, dan posisi lantai aktif di dalam denah gedung (lantai bawah boleh lebih kecil)' },
         ]}
       />
       <label className={chk}>Gedung aktif
@@ -37,7 +39,9 @@ export default function BuildingSection({ ctx }: { ctx: EditorCtx }) {
         <ColorPick value={resolveStoredColor(building.color) ?? undefined} fallback={DEF.building} onChange={(c) => updateBuilding(building.id, { color: c })} />
       </div>
       <p className={hint}>Denah {num(bsize.w, 1)} × {unit(bsize.h, 'm', 1)} · {floors.length} lantai. Ruangan dan perangkat tidak bisa keluar dari denah ini.</p>
-      {bmode ? (
+      {bmode && ed.shape === 'floor' ? (
+        <FloorShape ctx={ctx} />
+      ) : bmode ? (
         <>
           <div className={tools}>
             <Button variant="secondary" size="md" pressed={tool === 'brect' && !ed.holeMode} onClick={() => setTool('brect')}>+ Gedung baru (kotak)</Button>
@@ -95,9 +99,9 @@ export default function BuildingSection({ ctx }: { ctx: EditorCtx }) {
           })}
         </ul>
       )}
-      {(tool === 'brect' || tool === 'bpoly') && ed.holeMode && <p className={hint}>Gambar halaman dalam (area terbuka di tengah gedung) di dalam denah gedung ini. Tidak boleh menimpa ruangan atau perangkat. {tool === 'brect' ? 'Klik dua sudut.' : 'Klik tiap sudut, Enter atau klik dua kali = selesai.'}</p>}
-      {(tool === 'brect' || tool === 'bpoly') && !ed.holeMode && <p className={hint}>{tool === 'brect' ? 'Klik dua sudut untuk denah gedung baru.' : 'Klik tiap sudut denah. Enter atau klik dua kali = selesai.'}</p>}
-      {tool === 'bpoly' && (
+      {ed.shape !== 'floor' && (tool === 'brect' || tool === 'bpoly') && ed.holeMode && <p className={hint}>Gambar halaman dalam (area terbuka di tengah gedung) di dalam denah gedung ini. Tidak boleh menimpa ruangan atau perangkat. {tool === 'brect' ? 'Klik dua sudut.' : 'Klik tiap sudut, Enter atau klik dua kali = selesai.'}</p>}
+      {ed.shape !== 'floor' && (tool === 'brect' || tool === 'bpoly') && !ed.holeMode && <p className={hint}>{tool === 'brect' ? 'Klik dua sudut untuk denah gedung baru.' : 'Klik tiap sudut denah. Enter atau klik dua kali = selesai.'}</p>}
+      {ed.shape !== 'floor' && tool === 'bpoly' && (
         <div className={row}>
           <Button variant="secondary" size="md" disabled={draft.length < 3} onClick={ed.finishPoly}>Selesai ({draft.length} titik)</Button>
           <Button variant="secondary" size="md" onClick={ed.cancelDraft}>Batal</Button>

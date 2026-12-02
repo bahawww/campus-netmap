@@ -35,6 +35,7 @@ import { planCorners, planUrl, shiftPlan, usePlan } from '../plan'
 import UnderlayLayer from './UnderlayLayer'
 import { cx, mapBtn, stDown, stUp } from '../ui'
 import { floorLabel } from '../dataUtil'
+import { floorBelow } from '../dataFloor'
 import { MAP, resolveStoredColor } from '../mapPalette'
 import { ensureMapImages } from '../deviceIcons'
 import DeviceIcon from './DeviceIcon'
@@ -150,7 +151,7 @@ export default function MapView({
   const hl = useAnalysis((s) => s.hl)
   const building = buildings.find((b) => b.id === buildingId) ?? buildings[0]
   const overview = !buildingId // ringkasan: semua gedung disorot, belum ada yang dipilih
-  const { editing, mode, tool, draft, cursor, selectedIds, guides, select: selectRooms, toggle, mapClick, setCursor, setGuides, finishPoly, linkFrom, linkClick, snapMark, fit, setSnap, showDims } = useEditor()
+  const { editing, mode, shape, tool, draft, cursor, selectedIds, guides, select: selectRooms, toggle, mapClick, setCursor, setGuides, finishPoly, linkFrom, linkClick, snapMark, fit, setSnap, showDims } = useEditor()
   const sim = useAnalysis((s) => s.sim) && !editing
   // Panel layer editor (src/editorLayers.ts): hanya berlaku saat mengedit
   const lay = useEditorLayers((s) => s.layers)
@@ -291,6 +292,17 @@ export default function MapView({
       return { type: 'Feature' as const, properties: { id: b.id, name: b.name, health: h.health, downCount: h.down, active: overview || b.id === building.id, sel: showOthers || b.id === building.id, focus: !overview && b.id === building.id, color: editing ? resolveStoredColor(b.color) : null, floorColor: editing ? resolveStoredColor(b.floors.find((f) => f.level === levelOf(b.id))?.color) : null }, geometry: { type: 'Polygon' as const, coordinates: [close(holes ? floorShape(b, levelOf(b.id)).outline : b.outline), ...(b.holes ?? []).map(close), ...(holes ? voidRings(b.id, levelOf(b.id)) : [])] } }
     }),
   })
+  // Lantai aktif berbentuk sendiri (atau sedang diedit bentuknya): garis putus-putus tipis selubung gedung; mode edit: bayangan bentuk lantai di bawah (onion skin)
+  const shellData = useMemo<GeoJSON.FeatureCollection>(() => {
+    if (overview) return EMPTY_FC
+    const fmode = editing && mode === 'building' && shape === 'floor'
+    if (!building.floors.find((f) => f.level === level)?.outline && !fmode) return EMPTY_FC
+    const lo = editing ? floorBelow(building, level) : undefined
+    return { type: 'FeatureCollection', features: [
+      { type: 'Feature', properties: { k: 'shell' }, geometry: { type: 'LineString', coordinates: close(building.outline as Pt[]) } },
+      ...(lo !== undefined ? [{ type: 'Feature' as const, properties: { k: 'below' }, geometry: { type: 'Polygon' as const, coordinates: [close(floorShape(building, lo).outline)] } }] : []),
+    ] }
+  }, [building, level, overview, editing, mode, shape])
   // Void hanya melubangi pelat lantai (tampil saat zoom dekat); cangkang gedung di zoom jauh tetap utuh
   const buildingsData = useMemo(() => mkBuildings(false), [buildings, building.id, overview, level, showOthers, levels, devices, live, editing, lay]) // eslint-disable-line react-hooks/exhaustive-deps
   const floorsData = useMemo(() => mkBuildings(true), [buildings, building.id, overview, level, rooms, showOthers, levels, devices, live, editing, lay]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -742,7 +754,7 @@ export default function MapView({
       : []
     // Ukuran ruangan/gedung terpilih
     if (editing && tool === 'select') {
-      const pts: Pt[] = bmode ? (building.outline as Pt[]) : selectedIds.length === 1 ? (rooms.features.find((f) => f.properties.id === selectedIds[0]) ? open(rooms.features.find((f) => f.properties.id === selectedIds[0])!.geometry.coordinates[0]) : []) : []
+      const pts: Pt[] = bmode ? (shape === 'floor' ? floorShape(building, level).outline : building.outline as Pt[]) : selectedIds.length === 1 ? (rooms.features.find((f) => f.properties.id === selectedIds[0]) ? open(rooms.features.find((f) => f.properties.id === selectedIds[0])!.geometry.coordinates[0]) : []) : []
       if (pts.length) {
         const b = bbox(pts), sz = sizeM(pts)
         dims.push(dim([(b.minX + b.maxX) / 2, b.maxY], `${unit(sz.w, 'm', 2)}`), dim([b.maxX, (b.minY + b.maxY) / 2], `${unit(sz.h, 'm', 2)}`))
@@ -760,7 +772,7 @@ export default function MapView({
         ...dims,
       ],
     }
-  }, [tool, draft, cursor, guides, linking, linkFrom, devices, snapMark, drawing, editing, bmode, selectedIds, rooms, building, level])
+  }, [tool, draft, cursor, guides, linking, linkFrom, devices, snapMark, drawing, editing, bmode, shape, selectedIds, rooms, building, level])
 
   // Mode fokus: peta dasar disembunyikan; kanvas gambar = grid per meter (titik nol di pojok kiri-bawah gedung) + penggaris
   const focusData = useMemo(() => {
@@ -877,6 +889,11 @@ export default function MapView({
         <Layer id="bld-fill-near" type="fill" minzoom={FLOOR_ZOOM} filter={focusOn ? ['==', ['get', 'sel'], true] : ['has', 'id']} paint={{ 'fill-color': ['case', ['to-boolean', ['get', 'color']], D(['to-color', ['get', 'color']]), ['match', ['get', 'health'], 'warn', pal.bld.fillWarn, 'down', pal.bld.fillDown, 'unknown', pal.bld.fillUnknown, pal.bld.fill]], 'fill-opacity': overview ? 0.85 : ['interpolate', ['linear'], ['zoom'], 17, 0.9, 18.5, 0.4] }} />
         <Layer id="bld-fill-near-hatch" type="fill" minzoom={FLOOR_ZOOM} filter={focusOn ? ['all', ['==', ['get', 'sel'], true], ['==', ['get', 'health'], 'down']] : ['==', ['get', 'health'], 'down']} paint={{ 'fill-pattern': 'hatch-down' }} />
         <Layer id="floor-fill" type="fill" minzoom={FLOOR_ZOOM} filter={['==', ['get', 'sel'], true]} paint={{ 'fill-color': ['case', ['to-boolean', ['get', 'floorColor']], D(['to-color', ['get', 'floorColor']]), pal.floor.fill], 'fill-opacity': 1 }} />
+      </Source>
+      <Source id="floor-shell" type="geojson" data={shellData}>
+        <Layer id="shell-below-fill" type="fill" minzoom={FLOOR_ZOOM} filter={['==', ['get', 'k'], 'below']} layout={{ visibility: show3d ? 'none' : 'visible' }} paint={{ 'fill-color': pal.sig.select, 'fill-opacity': 0.08 }} />
+        <Layer id="shell-below-line" type="line" minzoom={FLOOR_ZOOM} filter={['==', ['get', 'k'], 'below']} layout={{ visibility: show3d ? 'none' : 'visible' }} paint={{ 'line-color': pal.room.corridorLine, 'line-width': 1.2, 'line-dasharray': [1, 2], 'line-opacity': 0.8 }} />
+        <Layer id="shell-line" type="line" minzoom={FLOOR_ZOOM} filter={['==', ['get', 'k'], 'shell']} layout={{ visibility: show3d ? 'none' : 'visible' }} paint={{ 'line-color': pal.bld.outline, 'line-width': 1.2, 'line-dasharray': [4, 3], 'line-opacity': 0.6 }} />
       </Source>
       <Source id="buildings-top" type="geojson" data={buildingsData}>
         <Layer id="bld-line" type="line" filter={focusOn ? ['all', ['==', ['get', 'sel'], true], ['any', ['get', 'focus'], ['!=', ['get', 'health'], 'warn']]] : ['any', ['get', 'focus'], ['!=', ['get', 'health'], 'warn']]} paint={{ 'line-color': ['case', ['get', 'focus'], pal.sig.select, ['match', ['get', 'health'], 'down', pal.bld.outlineDown, 'unknown', pal.bld.outlineUnknown, pal.bld.outline]], 'line-width': ['case', ['get', 'focus'], 3, ['==', ['get', 'health'], 'down'], 3, 1.25] }} />

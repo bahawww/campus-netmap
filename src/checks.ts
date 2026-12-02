@@ -1,4 +1,5 @@
-import { areaM2, open, pointInRing, polysOverlap, unionPolys, type Pt } from './geo'
+import { areaM2, floorShape, open, pointInRing, polysOverlap, unionPolys, type Pt } from './geo'
+import { outsideShape, shapeInsideBuilding } from './dataFloor'
 import { stairInfo, stairSpec } from './stairs'
 import type { Data } from './dataStore'
 import { portUsage } from './ports'
@@ -18,9 +19,21 @@ export function findIssues(d: Data): Issue[] {
     if (p.kind === 'stair') {
       const it = info.get(p.id)
       if (it?.above === undefined && it?.below === undefined) add('err', `Tangga "${p.name || 'tanpa nama'}" hanya di satu lantai`, f, [p.id], `st-${p.id}`)
-      else { const sp = stairSpec(p, f.geometry.coordinates[0], it); if (sp?.warn) add('warn', `Tangga "${p.name || 'tanpa nama'}": ${sp.warn}`, f, [p.id], `sp-${p.id}`) }
+      else {
+        const sp = stairSpec(p, f.geometry.coordinates[0], it); if (sp?.warn) add('warn', `Tangga "${p.name || 'tanpa nama'}": ${sp.warn}`, f, [p.id], `sp-${p.id}`)
+        const skipped = p.level === it.levels[0] && d.buildings.find((b) => b.id === p.building)?.floors.some((x) => x.level > it.levels[0] && x.level < it.levels[it.levels.length - 1] && !it.levels.includes(x.level))
+        if (skipped) add('warn', `Tangga "${p.name || 'tanpa nama'}" melompati lantai (tidak ada salinan di lantai antara)`, f, [p.id], `sk-${p.id}`)
+      }
     }
     if (p.kind === 'room' && !p.name.trim()) add('warn', 'Ruangan tanpa nama', f, [p.id], `nm-${p.id}`)
+  }
+  // bentuk lantai (Floor.outline) harus di dalam denah gedung dan memuat isi lantainya (predikat sama dengan setFloorOutline)
+  for (const b of d.buildings) for (const fl of b.floors) {
+    const at = { properties: { building: b.id, level: fl.level } }
+    if (fl.outline && !shapeInsideBuilding(b, fl.outline as Pt[])) add('err', `Bentuk lantai "${fl.name}" keluar dari denah gedung "${b.name}"`, at, [], `fo-${b.id}-${fl.level}`)
+    const out = outsideShape(d, b, fl.level, floorShape(b, fl.level).outline)
+    for (const f of out.rooms) add('err', `Ruangan "${f.properties.name || 'tanpa nama'}" di luar bentuk lantai ${fl.name}`, f, [f.properties.id], `rf-${f.properties.id}`)
+    for (const f of out.devices) add('err', `${f.properties.name} di luar bentuk lantai ${fl.name}`, f, [f.properties.id], `df-${f.properties.id}`)
   }
   // ruangan/koridor yang saling menimpa (per lantai)
   const floors = new Map<string, typeof d.rooms.features>()
