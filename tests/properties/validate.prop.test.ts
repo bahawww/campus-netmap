@@ -191,6 +191,29 @@ describe('properti validasi server (server/validate.ts)', () => {
     expect(checkEntity(doc as never, 'buildings', 'b1', { ...b, floors: badFloors })).not.toBeNull()
   })
 
+  // Dulu hanya duplikat yang ditolak; lompatan [0, 5] dan level negatif lolos checkEntity.
+  it('REGRESI: checkEntity menolak floors[].level yang tidak tepat 0..n-1 (lompat / negatif), gedung lama tak kontigu tetap bisa diedit', () => {
+    const doc = mkDoc()
+    const b = doc.getMap('buildings').get('b1') as Record<string, unknown>
+    const F = (...ls: number[]) => ls.map((level) => ({ level, name: `L${level}` }))
+    expect(checkEntity(doc as never, 'buildings', 'b1', { ...b, floors: F(0, 5) }, b)).not.toBeNull()
+    expect(checkEntity(doc as never, 'buildings', 'b1', { ...b, floors: F(-1, 0) }, b)).not.toBeNull()
+    expect(checkEntity(doc as never, 'buildings', 'bX', { ...b, id: 'bX', floors: F(1) })).not.toBeNull()
+    expect(checkEntity(doc as never, 'buildings', 'b1', { ...b, floors: F(2, 0, 1) }, b)).toBeNull() // urutan array bebas
+    const legacy = { ...b, floors: F(0, 5) }
+    // gedung lama yang sudah tak kontigu tetap boleh diedit (menolak operasi lantainya meninggalkan ruangan bergeser tanpa lantai)
+    expect(checkEntity(doc as never, 'buildings', 'b1', { ...legacy, name: 'baru' }, legacy)).toBeNull()
+    expect(checkEntity(doc as never, 'buildings', 'b1', { ...legacy, floors: F(0, 4, 5) }, legacy)).toBeNull()
+    expect(checkEntity(doc as never, 'buildings', 'b1', { ...b, floors: F(0, 2) }, { ...b, floors: F(0, 1, 2) })).not.toBeNull() // lama kontigu: tidak ada jalan keluar
+    // exhaustif: semua multiset level di {-1..3} dengan panjang 1..4 → diterima ⇔ himpunan = {0..n-1}
+    const dom = [-1, 0, 1, 2, 3]
+    const seqs = (n: number): number[][] => (n === 0 ? [[]] : seqs(n - 1).flatMap((s) => dom.map((x) => [...s, x])))
+    for (let n = 1; n <= 4; n++) for (const ls of seqs(n)) {
+      const ok = new Set(ls).size === n && ls.every((l) => l >= 0 && l < n)
+      expect(checkEntity(doc as never, 'buildings', 'b1', { ...b, floors: F(...ls) }, b) === null).toBe(ok)
+    }
+  })
+
   // BUG NYATA di server/validate.ts:82-89:
   // stillReferenced hanya memeriksa penghapusan building/room/device, belum memblokir penghapusan floor dari building.floors saat entitas di lantai tersebut masih ada (removedFloorInUse dari commit f0f0999 di origin/feat/twin-editor belum masuk ke feat/v4-twin).
   // Contoh balasan minimal: building b1 punya floors [0, 1], room r1 di level 1; klien mengirim update building b1 dengan floors [0] -> attachValidator tidak membatalkan!
