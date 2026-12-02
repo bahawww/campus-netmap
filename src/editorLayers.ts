@@ -49,7 +49,7 @@ export function categoryOf(f: { properties?: object } | object): LayerCat {
 }
 
 // Lapisan peta yang seluruhnya satu kategori (rooms-fill bergantung jenis fitur: dicek per fitur lewat categoryOf)
-export const LAYER_CAT: Record<string, LayerCat> = { 'devices-hit': 'device', devices: 'device', 'riser-dot': 'link', 'links-hit': 'link', 'doors-hit': 'door' }
+const LAYER_CAT: Record<string, LayerCat> = { 'devices-hit': 'device', devices: 'device', 'riser-dot': 'link', 'links-hit': 'link', 'doors-hit': 'door' }
 export const pickableLayer = (id: string, l: Layers = L()) => { const c = LAYER_CAT[id]; return !c || isPickable(c, l) }
 // Fitur hasil klik peta: lolos kalau lapisannya dan (untuk ruangan) jenisnya masih bisa dipilih
 export const pickableHit = (x: { layer: { id: string }; properties?: object | null }, l: Layers = L()) =>
