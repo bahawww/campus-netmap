@@ -73,9 +73,10 @@ export default function Toolbar({ side = 'top' }: { side?: 'top' | 'bottom' }) {
     return () => document.removeEventListener('mousedown', off)
   }, [more])
   const bmode = ed.mode === 'building'
+  const bTarget = ed.shape === 'floor' ? 'Bentuk lantai' : 'Gedung'
   const draw: { id: Tool; label: string; key: string; icon: Icon }[] = [
-    { id: bmode ? 'brect' : 'rect', label: bmode ? 'Gedung kotak' : 'Ruangan kotak', key: 'B', icon: Square },
-    { id: bmode ? 'bpoly' : 'poly', label: bmode ? 'Gedung poligon' : 'Ruangan poligon', key: 'P', icon: Hexagon },
+    { id: bmode ? 'brect' : 'rect', label: bmode ? `${bTarget} kotak` : 'Ruangan kotak', key: 'B', icon: Square },
+    { id: bmode ? 'bpoly' : 'poly', label: bmode ? `${bTarget} poligon` : 'Ruangan poligon', key: 'P', icon: Hexagon },
     ...(bmode ? [] : [{ id: 'stair' as Tool, label: 'Tangga', key: 'T', icon: Footprints }, { id: 'void' as Tool, label: 'Void (bukaan)', key: 'O', icon: SquareDashed }, { id: 'door' as Tool, label: 'Pintu', key: 'D', icon: DoorOpen }, { id: 'split' as Tool, label: 'Potong ruangan', key: 'S', icon: Scissors }]),
   ]
   const devs: { id: DeviceType; label: string; icon: Icon }[] = [{ id: 'router', label: 'Router', icon: Router }, { id: 'switch', label: 'Switch', icon: Waypoints }, { id: 'ap', label: 'Access point', icon: Wifi }, { id: 'server', label: 'Server', icon: Server }]
