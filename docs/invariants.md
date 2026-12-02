@@ -8,76 +8,96 @@ Dokumen ini diperbarui setelah perbaikan dari commit `958fda9` sampai `01c00dc`.
 
 ## Ringkasan Status
 
+Status di tabel ini mengikuti aturan kejujuran di atas. **DIBUKTIKAN** = ada bukti tertulis lengkap di Rincian. **DIBUKTIKAN bersyarat** = bukti lengkap di bawah asumsi yang disebut. **CONTOH BALASAN** = ada input nyata yang melanggar invarian seperti tertulis, didokumentasikan sebagai `it.fails` di `tests/properties/counterexamples.prop.test.ts`. Selain itu status lama dipertahankan, dengan satu kalimat tentang penghalang bukti.
+
 | # | Invarian | Modul | Status |
 |---|---|---|---|
-| 1 | Level lantai unik & kontigu `0..n-1` | `src/dataStore.ts`, `src/dataFloor.ts`, `server/validate.ts` | **DIPERBAIKI + DIUJI properti** (`958fda9`, `4f34270`). Batasan: revert validator per-entitas (lihat Batasan) |
-| 2 | Referensi `building`, `level`, `room`, `a`/`b` selalu valid | `server/validate.ts` | **DIPERBAIKI + DIUJI properti** termasuk ujung kabel `a`/`b` dan `a ≠ b` di server |
-| 3 | `Floor.outline` di dalam `building.outline` & memuat isi lantainya | `src/dataStore.ts`, `src/dataFloor.ts`, `src/geo.ts`, `server/validate.ts` | **DIPERBAIKI + DIUJI properti** (`09b4a89`, `958fda9`, `4f34270`) |
-| 4 | Salinan tangga per lantai berjejak sama, `SHARED` identik, tidak melompati lantai | `src/stairs.ts`, `src/dataStairs.ts`, `src/dataStore.ts` | **DIPERBAIKI + DIUJI properti** (`958fda9`); `syncStairs` **DIUJI properti** |
+| 1 | Level lantai unik & kontigu `0..n-1` | `src/dataStore.ts`, `server/validate.ts` | **DIBUKTIKAN bersyarat** (induksi atas transaksi; dokumen awal/seed/restore memenuhi). Contoh balasan `[0, 5]` lolos server sampai **DIPERBAIKI** `0c9cf14` |
+| 2 | Referensi `building`, `level`, `room`, `a`/`b` selalu valid | `server/validate.ts` | **CONTOH BALASAN** (transaksi campuran: induk ditolak, anak sah tetap → yatim). Transaksi satu entitas: **DIUJI properti** |
+| 3 | `Floor.outline` di dalam `building.outline` & memuat isi lantainya | `src/dataStore.ts`, `src/dataFloor.ts`, `src/geo.ts` | **DIPERBAIKI + DIUJI properti**. Penghalang: predikat geometri floating-point bertoleransi, tanpa cek server |
+| 4 | Salinan tangga per lantai berjejak sama, `SHARED` identik, tidak melompati lantai | `src/stairs.ts`, `src/dataStairs.ts`, `src/dataStore.ts` | **DIPERBAIKI + DIUJI properti**. Penghalang: analisis kasus `fixStairs` × 7 operasi lantai belum ditulis |
 | 5 | Anak tangga teratas selalu `STEP_CLEAR` di bawah puncak pelat atas $\forall k$ | `src/components/storeys3d.ts`, `src/components/twin3d.ts` | **DIBUKTIKAN aljabar** + **DIUJI properti** |
 | 6 | Dinding 3D tidak menembus pelat lantai atas $\forall k$, $\forall H > 0$ | `src/components/storeys3d.ts`, `src/components/twin3d.ts` | **DIBUKTIKAN aljabar** (rumus `01c00dc`) + **DIUJI properti** (`REGRESI`, `floorH < 2.43 m`) |
-| 7 | Simetri, dinding bersama, & refleksivitas `polysOverlap` | `src/geo.ts`, `src/checks.ts` | (a) **DIUJI properti**; (c) **DIPERBAIKI + DIUJI properti** (`8153748`) |
-| 8 | Konservasi luas `splitPolygon` & non-overlap antar potongan; nama batch unik | `src/split.ts`, `src/dataSplit.ts` | **DIPERBAIKI + DIUJI properti** (`8153748` duri nol-luas, `09b4a89` nama unik) |
-| 9 | Sel coverage & AP planner menghormati lubang & `Floor.outline`; partisi `buildCoverage3d` utuh | `src/coverage.ts`, `src/apPlanner.ts` | **DIBUKTIKAN aljabar** (partisi 3D) + **DIUJI properti** + **DIUJI exhaustif** (`rssiBand`) |
-| 10 | `routeOnGrid` ortogonal, bebas `void`/`holes`, tanpa simpul kolinear berurutan | `src/cableRoute.ts` | **DIPERBAIKI + DIUJI properti** (`8153748`; kasus titik bebas di baris sel sama kini tes biasa) |
+| 7 | Simetri, dinding bersama, & refleksivitas `polysOverlap` | `src/geo.ts` | (a) **DIBUKTIKAN** (tepat, juga di floating-point); (b) **DIUJI properti**; (c) **CONTOH BALASAN** (ruangan 10 m × 2 cm) |
+| 8 | Konservasi luas `splitPolygon` & non-overlap antar potongan; nama batch unik | `src/split.ts`, `src/dataSplit.ts` | Nama batch unik **DIBUKTIKAN**; geometri **DIPERBAIKI + DIUJI properti** (penghalang: floating-point) |
+| 9 | Sel coverage & AP planner menghormati lubang & `Floor.outline`; partisi `buildCoverage3d` utuh | `src/coverage.ts`, `src/apPlanner.ts` | **DIBUKTIKAN** (pusat sel, partisi, penempatan & penurunan `deadPct` ketat, `rssiBand`) |
+| 10 | `routeOnGrid` ortogonal, bebas `void`/`holes`, tanpa simpul kolinear berurutan | `src/cableRoute.ts` | **CONTOH BALASAN** (perangkat di dalam void → segmen pertama miring). Perangkat di sel terlewati: **DIUJI properti** |
 | 11 | `migrateStairs` idempoten & deterministik | `src/stairs.ts` | **DIBUKTIKAN aljabar** + **DIUJI properti** |
-| 12 | `rev` membalik arah `stairRun`, `stairParts`, & panah tangga | `src/stairs.ts`, `src/geo.ts` | **DIUJI exhaustif** (`shape × axis × rev`) + **DIUJI properti** |
-| 13 | Keunikan ID, `freeIp`, & nama penomoran otomatis | `src/dataUtil.ts`, `src/autoNumber.ts`, `src/dataStore.ts` | **DIUJI properti** (`freeIp`, `autoNumber`); ID entitas **DIPERBAIKI + DIBUKTIKAN** per sesi (`uid`), antar-klien probabilistik 2⁻⁴¹ |
-| 14 | Undo/Redo CRDT satu klien kembali ke snapshot semula | `src/collab.ts`, `src/dataStore.ts` | **DIUJI properti** |
-| 15 | Status live tunggal `up \| down \| none` & pembagian `floorTier` | `src/live.ts`, `src/components/twin3d.ts`, `src/topology/classify.ts` | **DIBUKTIKAN aljabar** + **DIUJI exhaustif** (`floorTier`, 216 kasus) + **DIUJI properti** |
-| 16 | Ruangan `locked` kebal terhadap aksi edit ruangan | `src/dataStore.ts`, `src/split.ts` | **DIUJI properti** (aksi ruangan). Operasi gedung/lantai **sengaja** tetap dapat mengubah ruangan terkunci (lihat Rincian) |
-| 17 | Keamanan server validator: `makeWhoOf` fail-closed, peran `viewer` ditolak, log append-only | `server/validate.ts` | **DIBUKTIKAN aljabar** (`makeWhoOf`) + **DIUJI properti** (`attachValidator`). Batasan: revert per-entitas |
-| 18 | Konsistensi port & urutan isu (`findIssues`) | `src/ports.ts`, `src/links.ts`, `src/checks.ts` | **DIBUKTIKAN aljabar** (`portKey`, `portUsage`) + **DIUJI properti** |
-| 19 | Bentuk lantai sederhana (tanpa sisi bersilang) dan di dalam denah gedung (`ringInRing`) | `src/dataFloor.ts`, `src/geo.ts` | **DIPERBAIKI + DIUJI properti** (`4f34270`, `09b4a89`). Bukti tertulis bersyarat (lihat Rincian) |
-| 20 | Isi lantai (ruangan & perangkat) di dalam `floorShape`; `addFloor(shapeFrom)` menyalin bentuk tanpa memindahkan isi keluar | `src/dataFloor.ts`, `src/dataStore.ts` | **DIPERBAIKI + DIUJI properti** (`958fda9`) |
-| 21 | Void = lubang pelat tanpa dinding (`storeys3d`) | `src/components/storeys3d.ts` | **DIBUKTIKAN dari definisi kode** (filter dinding hanya `room`/`corridor`) + tes unit `tests/storeys3d.test.ts` (`01c00dc`) |
-| 22 | Skala perangkat 3D dibatasi: skala ≥ 1, ukuran tampil ≤ 2.4 m bila perangkat < 2.4 m | `src/components/twin3dGeom.ts` | **DIBUKTIKAN aljabar** dari `deviceScale` (lihat Rincian) |
+| 12 | `rev` membalik arah `stairRun`, `stairParts`, & panah tangga | `src/stairs.ts`, `src/geo.ts` | **DIBUKTIKAN bersyarat**: `stairRun` tepat; `stairParts`/`stairSteps` dalam aritmetika real (pernyataan dipertajam) |
+| 13 | Keunikan ID, `freeIp`, & nama penomoran otomatis | `src/dataUtil.ts`, `src/autoNumber.ts`, `src/uid.ts` | `freeIp` **DIBUKTIKAN bersyarat** (< 245 host terpakai); `readingOrder` permutasi **DIBUKTIKAN**; ID entitas **DIBUKTIKAN** per sesi, antar-klien probabilistik 2⁻⁴¹ |
+| 14 | Undo/Redo CRDT satu klien kembali ke snapshot semula | `src/collab.ts`, `src/dataStore.ts` | **DIUJI properti**. Penghalang: bergantung pada internal `Y.UndoManager` |
+| 15 | Status live tunggal `up \| down \| none` & pembagian `floorTier` | `src/live.ts`, `src/components/twin3d.ts`, `src/topology/classify.ts` | `effStatus`/`countStatus` **DIBUKTIKAN**; `floorTier` **DIBUKTIKAN** (exhaustif atas domain hasil bagi); `classifyTopology` permutasi **DIBUKTIKAN bersyarat** (id unik); `findSpof` **DIUJI properti** |
+| 16 | Ruangan `locked` kebal terhadap aksi edit ruangan | `src/dataStore.ts`, `src/dataSplit.ts`, `src/dataStairs.ts` | **DIBUKTIKAN bersyarat** (satu klien, `SHARED` tangga identik). Contoh balasan `setStairRange` **DIPERBAIKI** `44fa721` |
+| 17 | Keamanan server validator: `makeWhoOf` fail-closed, peran `viewer` ditolak, log append-only | `server/validate.ts` | **DIBUKTIKAN bersyarat** (semantik observer Yjs; flush mikrotugas berjalan). Batasan revert per-entitas → lihat 2 |
+| 18 | Konsistensi port & urutan isu (`findIssues`) | `src/ports.ts`, `src/links.ts`, `src/checks.ts` | **DIBUKTIKAN** (`portKey`, `portUsage`, `portConflict`, urutan `findIssues`) + **DIUJI properti** |
+| 19 | Bentuk lantai sederhana (tanpa sisi bersilang) dan di dalam denah gedung (`ringInRing`) | `src/dataFloor.ts`, `src/geo.ts` | **DIPERBAIKI + DIUJI properti**. Penghalang: kasus kontak tepi, floating-point |
+| 20 | Isi lantai di dalam `floorShape`; `addFloor(shapeFrom)` menyalin bentuk tanpa memindahkan isi keluar | `src/dataFloor.ts`, `src/dataStore.ts` | **DIPERBAIKI + DIUJI properti**. Penghalang: sama dengan 3 |
+| 21 | Void = lubang pelat tanpa dinding (`storeys3d`) | `src/components/storeys3d.ts` | **DIBUKTIKAN dari definisi kode** (baris diverifikasi ulang di `beta`) |
+| 22 | Skala perangkat 3D dibatasi: skala ≥ 1, ukuran tampil ≤ 2.4 m bila perangkat < 2.4 m | `src/components/twin3dGeom.ts` | **DIBUKTIKAN aljabar** dari `deviceScale` |
+| 23 | `edit(fn)` menulis ke dokumen bersama tepat `fn(d)` (diff per kunci) | `src/dataStore.ts` | **DIBUKTIKAN bersyarat** (id unik per jenis) |
+| 24 | Undo hanya mengurungkan edit lokal pengguna (bukan migrasi, orang lain, atau log) | `src/collab.ts` | **DIBUKTIKAN bersyarat** (kontrak `trackedOrigins` Yjs) |
+| 25 | Respons poll live yang lebih lama tidak menimpa yang lebih baru | `src/live.ts` | **DIBUKTIKAN** |
+| 26 | `addDevices` memberi IP otomatis yang belum dipakai | `src/dataStore.ts`, `src/dataUtil.ts` | **DIBUKTIKAN bersyarat** (< 245 host terpakai per subnet; tidak ada batch campuran IP manual + otomatis) + uji exhaustif `freeIp` |
+| 27 | `duplicates(plan, existing)` tepat himpunan nilai bentrok | `src/autoNumber.ts` | **DIBUKTIKAN** + **DIUJI exhaustif** (3 nilai, panjang ≤ 4) |
+| 28 | Aksi klien yang menghapus perangkat tidak meninggalkan kabel menggantung | `src/dataStore.ts` | **DIBUKTIKAN** (analisis kasus semua aksi; `importAll` dikecualikan, ditangkap server) |
 
 ---
 
 ## Rincian Invarian
 
 ### 1. Level lantai unik dan kontigu `0..n-1`
-- **Pernyataan formal:** Untuk setiap gedung $b$, $\text{levels}(b) = [f.\text{level} \mid f \in b.\text{floors}]$ memenuhi $|\text{levels}(b)| = n \ge 1$ dan himpunan terurutnya tepat sama dengan $\{0, 1, \dots, n-1\}$.
-- **Status:** **DIPERBAIKI + DIUJI properti.**
-- **Perbaikan:**
-  - `958fda9` menjaga level saat sisip, tukar, gabung, dan hapus lantai (`src/dataStore.ts`, `src/dataStairs.ts`, `src/dataFloor.ts`, `server/validate.ts`).
-  - `4f34270` mengizinkan entitas lama berlevel yatim diedit di tempat (escape hatch).
-- **Uji:** `tests/properties/validate.prop.test.ts:177` (`REGRESI: checkEntity ... floors[].level duplikat atau melompat`); `tests/properties/floorOps.prop.test.ts:348` (`REGRESI: removeFloor harus menjaga minimal 1 lantai`).
-- **Contoh balasan yang dulu gagal (kini diperbaiki):**
-  1. `removeFloor` pada gedung satu lantai menghasilkan `floors = []`. Kini ditolak; tes `floorOps.prop.test.ts:348`.
-  2. `checkEntity` menerima `floors` duplikat `level: 0` atau lompatan `0 → 5`. Kini ditolak; tes `validate.prop.test.ts:177`.
+- **Pernyataan formal:** Untuk setiap gedung $b$, $\text{levels}(b) = [f.\text{level} \mid f \in b.\text{floors}]$ memenuhi $|\text{levels}(b)| = n \ge 1$ dan himpunannya tepat $\{0, 1, \dots, n-1\}$ (urutan array bebas).
+- **Status:** **DIBUKTIKAN bersyarat.**
+- **Koreksi:** dokumen versi sebelumnya menulis bahwa lompatan `0 → 5` "kini ditolak" `checkEntity`. Itu keliru: `CHECKS.buildings` hanya menolak duplikat (`server/validate.ts:51`), dan tes `:187` hanya menguji duplikat. Contoh balasan: `floors = [{level:0},{level:5}]` dan `[{level:-1},{level:0}]` lolos. **DIPERBAIKI** di `0c9cf14` (`relation`, `server/validate.ts:77-82`), uji `REGRESI: checkEntity menolak floors[].level yang tidak tepat 0..n-1 (lompat / negatif), gedung lama tak kontigu tetap bisa diedit` (memuat pemeriksaan exhaustif semua array level di $\{-1..3\}$ panjang 1..4). Fixture `tests/validate.test.ts` yang membuang lantai tengah (menghasilkan `[0, 2]`, keadaan yang tidak pernah dikirim klien) diganti membuang lantai teratas.
+- **Bukti, sisi server (induksi atas transaksi):** Misal $S_t$ isi `buildings` setelah transaksi ke-$t$ dan validator selesai.
+  - *Basis:* dokumen awal, seed (`SEED` di klien = origin koneksi di server, jadi diperiksa), dan restore (`RESTORE`, tidak diperiksa) memenuhi invarian. Ini **asumsi**.
+  - *Langkah, origin `SERVER`/`RESTORE`:* tidak diperiksa (`:181`); diasumsikan memenuhi (validator sendiri hanya menulis nilai lama).
+  - *Langkah, origin koneksi:* untuk tiap kunci gedung yang berubah, ada dua kemungkinan. (i) `checkEntity` lolos: `CHECKS.buildings` menjamin `floors.length ≥ 1` dan level unik (`:49-51`); `relation` menjamin setiap level bilangan dengan $0 \le l < n$ (`:81`). $n$ bilangan berbeda di $[0, n)$ = tepat $\{0..n-1\}$ (pigeonhole). Cabang alternatif `:81` (himpunan level sama dengan nilai lama) memberi himpunan yang sama dengan nilai lama, yang memenuhi invarian menurut hipotesis induksi. (ii) gagal atau peran `viewer`: `flush` memasang kembali `ch.oldValue` (`:168`), yang memenuhi menurut hipotesis induksi, atau menghapus gedung baru. Penghapusan gedung tidak menambah gedung yang melanggar. $\blacksquare$
+  - *Asumsi:* `flush` (dijadwalkan `queueMicrotask`) sempat berjalan. Di antara transaksi dan `flush` keadaan melanggar bisa terlihat sesaat.
+  - *Catatan:* cabang "himpunan sama" adalah escape hatch untuk gedung lama yang sudah tak kontigu sebelum `0c9cf14`. Gedung seperti itu tetap bisa diedit (ganti nama, bentuk lantai) tetapi tidak bisa dipindah ke himpunan level tak kontigu lain.
+- **Bukti, sisi klien (setiap aksi yang mengubah `floors` mempertahankan invarian):** misal level semula $\{0..n-1\}$.
+  - `addBuilding`: `[{level: 0}]`.
+  - `addFloor` (`src/dataStore.ts:301-332`): `level = min(max(0, at), n)`. Lantai $\ge$ level naik 1, lalu level disisipkan: $\{0..\text{level}-1\} \cup \{\text{level}\} \cup \{\text{level}+1..n\} = \{0..n\}$.
+  - `removeFloor` (`:352-368`): hanya bila $n \ge 2$ dan level ada. Level dibuang, yang di atasnya turun 1: $\{0..n-2\}$.
+  - `swapFloors`: `sw` adalah transposisi, jadi himpunan tetap.
+  - `mergeFloors` (`:417-437`): `gone` = $k$ level terpilih selain yang terkecil. Untuk $l \notin \text{gone}$, `map(l)` $= l - |\{g \in \text{gone} : g < l\}|$ = peringkat $l$ di $\{0..n-1\} \setminus \text{gone}$. Hasilnya $\{0..n-1-k\}$.
+  - `mergeBuildings` (`:440-468`): gabungan himpunan $\{0..n_i-1\}$ adalah $\{0..\max n_i - 1\}$.
+  - `renameFloor`, `setFloorOutline`, `updateFloor`: level tidak berubah. `updateFloor(patch)` secara tipe bisa memuat `level`, tetapi semua pemanggil hanya mengirim `plan`/`color`/`height`.
+  - `importAll` (`:681`): **tidak** diperiksa klien; berkas impor bertingkat tak kontigu ditolak server (bagian sebelumnya).
+- **Uji:** `tests/properties/floorOps.prop.test.ts` (`REGRESI: removeFloor harus menjaga minimal 1 lantai`), `tests/properties/validate.prop.test.ts` (dua `REGRESI` level).
 
-### 2. Referensi entitas (`building`, `level`, `room`) selalu valid
+### 2. Referensi entitas (`building`, `level`, `room`, `a`/`b`) selalu valid
 - **Pernyataan formal:**
   - $\forall r \in \text{rooms} \cup \text{devices} \cup \text{doors}: \exists b \in \text{buildings}: b.\text{id} = r.\text{building} \land r.\text{level} \in \{f.\text{level} \mid f \in b.\text{floors}\}$.
   - $\forall d \in \text{doors}: \exists r \in \text{rooms}: r.\text{id} = d.\text{room}$.
-  - $\forall l \in \text{links}: \exists d_a, d_b \in \text{devices}: d_a.\text{id} = l.a \land d_b.\text{id} = l.b$ (**belum diuji ulang**).
-- **Status:** **DIPERBAIKI + DIUJI properti** untuk `building`, `level`, `room`, dan ujung kabel `a`/`b`. Server kini juga menolak kabel ke perangkat itu sendiri (`a = b`), yang sebelumnya hanya dicegah di klien. Properti `tests/properties/validate.prop.test.ts`: kabel diterima ⇔ kedua ujung ada ∧ `a ≠ b` (dicek pada semua 4×4×3 kombinasi ujung/jenis). Data live alpha & beta: 0 kabel ke diri sendiri dari 26. Belum diberlakukan di server: pasangan kabel ganda (klien menolak; cek server butuh pindai semua kabel).
-- **Perbaikan:** `958fda9` (`server/validate.ts`) dan `4f34270`.
-- **Uji:** `tests/properties/validate.prop.test.ts:161` (`REGRESI: checkEntity harus menolak ruangan/perangkat/pintu di level lantai yang tidak ada di building.floors`); `tests/properties/validate.prop.test.ts:187` (`REGRESI: attachValidator harus menolak penghapusan lantai ... saat ruangan/perangkat di lantai itu masih ada`).
-- **Contoh balasan yang dulu gagal (kini diperbaiki):**
-  1. `device` dengan `level = 1` pada gedung tanpa lantai 1 lolos `checkEntity`. Kini ditolak (`validate.prop.test.ts:161`).
-  2. Penghapusan lantai 1 yang masih dipakai `r2` lolos `attachValidator`. Kini ditolak lewat `removedFloorInUse` (`server/validate.ts:98`) dan tes `validate.prop.test.ts:187`.
+  - $\forall l \in \text{links}: \exists d_a, d_b \in \text{devices}: d_a.\text{id} = l.a \land d_b.\text{id} = l.b \land l.a \ne l.b$.
+- **Status:** **CONTOH BALASAN.** Transaksi yang hanya mengubah satu entitas: **DIUJI properti** (seperti sebelumnya; `958fda9`, `4f34270`, `87d5a45`).
+- **Contoh balasan (baru, belum diperbaiki):** validator memeriksa tiap entitas terhadap isi dokumen **setelah** transaksi, lalu mengembalikan entitas yang gagal satu per satu (Batasan 1).
+  1. Satu transaksi editor: `buildings.set('b2', {…, name: 'x'.repeat(201)})` dan `rooms.set('r2', {…, building: 'b2'})`. `r2` lolos `relation` karena `b2` ada saat diperiksa; `b2` gagal (`name` > 200) lalu dihapus oleh `flush`. Hasil: `r2.building` menunjuk gedung yang tidak ada.
+  2. Sama untuk kabel: `devices.set('d9', {type: 'toaster', …})` dan `links.set('l9', {a: 'd1', b: 'd9'})`. `d9` ditolak dan dihapus; `l9` tetap.
+  - Uji: `inv 2: gedung ditolak + ruangan sah …` dan `inv 2: perangkat ditolak + kabel sah …` (`it.fails`).
+  - Perbaikan tidak kecil: butuh revert per transaksi, atau pemeriksaan ulang rujukan setelah `flush` sampai titik tetap. Klien resmi tidak mengirim transaksi seperti ini (entitas baru dibuat dari data yang sudah lolos), jadi yang terpapar adalah klien rusak atau jahat berperan editor.
 
 ### 3. `Floor.outline` di dalam `building.outline` dan memuat seluruh isi lantai
 - **Pernyataan formal:** $\forall b \in \text{buildings}, \forall f \in b.\text{floors}$: jika `f.outline` ada, maka $\text{poly}(f.\text{outline}) \subseteq \text{poly}(b.\text{outline})$, dan $\forall e \in (\text{rooms} \cup \text{devices})$ pada $(b.\text{id}, f.\text{level})$, $e$ memenuhi `fitsBuilding`/`inBuilding` terhadap `floorShape(b, f.level)`.
 - **Status:** **DIPERBAIKI + DIUJI properti** untuk tiga contoh balasan di bawah.
+- **Penghalang bukti:** invarian hanya dijaga klien lewat predikat floating-point bertoleransi 2e-7° (`inRing`, `distToRing`, `ringInRing` di `src/geo.ts`), dan `server/validate.ts` tidak memeriksa geometri sama sekali, sehingga tidak ada titik tunggal yang bisa dibuktikan tanpa aritmetika eksak.
 - **Perbaikan:**
   - `8fc4cd0` dan `f3fb95a` menambah bentuk lantai di editor, termasuk mode dan cek; `f3fb95a` mencegah bentuk yang diseret menjadi target snap dirinya sendiri.
   - `09b4a89` mencegah bentuk lantai memotong takik gedung cekung (`setFloorOutline`, `src/geo.ts`).
   - `4f34270` menolak bentuk lantai bersilang (bowtie).
   - `958fda9` memperbaiki `mergeBuildings` dan `addFloor(shapeFrom)` (`src/dataStore.ts`, `src/dataFloor.ts`).
-- **Uji:** `tests/properties/floorOps.prop.test.ts:424` (`REGRESI: setFloorOutline ... sisinya keluar dari denah gedung`), `:447` (`REGRESI: addFloor(copyLevel, shapeFrom) ...`), `:358` (`REGRESI: mergeBuildings ...`); `tests/properties/geo.prop.test.ts` (`numRuns: 150`).
+- **Uji:** `tests/properties/floorOps.prop.test.ts` (`REGRESI: setFloorOutline ... sisinya keluar dari denah gedung`, `REGRESI: addFloor(copyLevel, shapeFrom) ...`, `REGRESI: mergeBuildings ...`); `tests/properties/geo.prop.test.ts` (`numRuns: 150`).
 - **Contoh balasan yang dulu gagal (kini diperbaiki):**
-  1. `setFloorOutline` pada gedung bentuk-L menerima segitiga yang sisi miringnya keluar dari denah (titik tengah sisi `P(13,13)`). Kini ditolak (`floorOps.prop.test.ts:424`).
-  2. `addFloor(copyLevel, shapeFrom)` menyalin ruangan keluar dari `Floor.outline` lantai baru. Kini dijaga oleh uji (`floorOps.prop.test.ts:447`).
-  3. `mergeBuildings` memindahkan ruangan keluar dari `floorShape` lantai hasil. Kini dijaga (`floorOps.prop.test.ts:358`).
+  1. `setFloorOutline` pada gedung bentuk-L menerima segitiga yang sisi miringnya keluar dari denah (titik tengah sisi `P(13,13)`). Kini ditolak.
+  2. `addFloor(copyLevel, shapeFrom)` menyalin ruangan keluar dari `Floor.outline` lantai baru. Kini dijaga oleh uji.
+  3. `mergeBuildings` memindahkan ruangan keluar dari `floorShape` lantai hasil. Kini dijaga.
 
 ### 4. Konsistensi salinan tangga per lantai
 - **Pernyataan formal:** Untuk setiap `sid` di `stairIndex(rooms)`: semua salinan $f \in \text{segs}(\text{sid})$ memiliki `geometry` serta properti `SHARED` (`shape`, `ramp`, `axis`, `rev`, `name`, `locked`, `color`) identik; setiap lantai di rentang $[\min L, \max L]$ tepat muncul satu kali tanpa melompati lantai dan tanpa duplikasi.
 - **Status:** `syncStairs` & `stairInfo` **DIUJI properti** (`tests/properties/stairs.prop.test.ts`, `numRuns: 120`). Tiga operasi lantai **DIPERBAIKI + DIUJI properti** (`958fda9`, `src/dataStairs.ts` +40 baris).
-- **Uji:** `tests/properties/floorOps.prop.test.ts:308` (`REGRESI: addFloor(at) ... melompati lantai sisipan`), `:322` (`REGRESI: swapFloors ...`), `:336` (`REGRESI: mergeFloors ...`).
+- **Penghalang bukti:** butuh analisis kasus `fixStairs` (`src/dataStairs.ts`, setelah `stairOps`) untuk ketujuh operasi lantai dan untuk `syncStairs` (`src/stairs.ts:43-56`) saat dua salinan satu `sid` berubah berbeda dalam satu edit (yang pertama di urutan `next` menang). Analisis itu belum ditulis.
+- **Uji:** `tests/properties/floorOps.prop.test.ts` (`REGRESI: addFloor(at) ... melompati lantai sisipan`, `REGRESI: swapFloors ...`, `REGRESI: mergeFloors ...`).
 - **Contoh balasan yang dulu gagal (kini diperbaiki):** `addFloor(at)`, `swapFloors`, dan `mergeFloors` pada gedung ber-tangga. Ketiganya kini menjaga salinan tangga di rentang lantai yang benar.
 - **Catatan:** `fixStairs` mengisi celah tangga di seluruh gedung pada tiap operasi lantai. Ini disengaja (lihat Batasan).
 
@@ -112,27 +132,44 @@ Dokumen ini diperbarui setelah perbaikan dari commit `958fda9` sampai `01c00dc`.
 
 ### 7. Simetri, dinding bersama, dan refleksivitas `polysOverlap`
 - **Pernyataan formal:** $\forall A, B$ poligon sederhana tak-kosong: (a) $\text{polysOverlap}(A, B) = \text{polysOverlap}(B, A)$; (b) $\text{area}(A \cap B) = 0 \implies \neg\text{polysOverlap}(A, B)$; (c) $\text{area}(A) > 0 \implies \text{polysOverlap}(A, A)$.
-- **Status:** (a) **DIUJI properti**. (c) **DIPERBAIKI + DIUJI properti** (`8153748`, `src/geo.ts` +14 baris). Perbaikan mencakup kasus poligon konkaf berimpit yang sebelumnya salah dinyatakan tidak tumpang-tindih.
-- **Uji:** `tests/properties/geo.prop.test.ts` (`numRuns: 150`). Kasus huruf-U (`it.fails` dulu) kini tes biasa: `polysOverlap(U, U) harus true untuk poligon huruf-U konkaf identik`.
-- **Contoh balasan yang dulu gagal (kini diperbaiki):** Huruf-U konkaf $U = [(0,0),(6,0),(6,6),(4.5,6),(4.5,1.8),(1.5,1.8),(1.5,6),(0,6)]$ dulu menghasilkan `polysOverlap(U, U) === false`.
+- **Status:** (a) **DIBUKTIKAN** (tepat, termasuk di floating-point). (b) **DIUJI properti**. (c) **CONTOH BALASAN** untuk ruangan lebih tipis dari toleransi; kasus U konkaf tetap **DIPERBAIKI** (`8153748`).
+- **Bukti (a)** (`src/geo.ts:121-130`): `polysOverlap(a, b)` adalah disjungsi empat klausa tanpa efek samping. Masing-masing invarian terhadap pertukaran $a \leftrightarrow b$:
+  1. `a.some(strictIn(·, b)) || b.some(strictIn(·, a))`: pertukaran hanya menukar dua operand `||`.
+  2. Klausa sisi: himpunan pasangan $(i, j)$ yang diperiksa sama. `cross(p, q, r, s)` (`:118`) $= o(p,q,r)\,o(p,q,s) < 0 \land o(r,s,p)\,o(r,s,q) < 0$, dan `cross(r, s, p, q)` adalah dua konjung yang sama dengan urutan tertukar. Setiap `orient` dihitung dari argumen yang sama, dan perkalian IEEE-754 komutatif, jadi nilainya identik bit demi bit.
+  3. `(pointInRing(c, a) && strictIn(c, b)) || (pointInRing(cb, b) && strictIn(cb, a))` dengan `c = center(a)`, `cb = center(b)`: pertukaran menukar dua operand `||`.
+  4. `inwardPts(a).some(strictIn(·, b)) || inwardPts(b).some(strictIn(·, a))`: idem.
+  
+  Disjungsi komutatif, jadi $\text{polysOverlap}(A, B) = \text{polysOverlap}(B, A)$ untuk semua input, tanpa asumsi toleransi. $\blacksquare$
+- **Penghalang (b):** implikasi "uji titik/sisi positif ⇒ irisan berluas positif" benar dalam aritmetika real untuk poligon sederhana, tetapi `strictIn` memakai ambang 2e-7° (dalam derajat, anisotropik terhadap meter) dan `orient` floating-point, jadi tidak bisa dibuktikan tanpa aritmetika eksak.
+- **Contoh balasan (c), baru:** ruangan $A = $ `rectRing(P(0,0), P(10, 0.02))` (10 m × 2 cm, luas 0,2 m², sekitar lintang −7,05°). `polysOverlap(A, A) === false`: semua sudut, pusat, dan titik tengah sisi berjarak ≤ 1 cm dari tepi, yaitu di bawah ambang `strictIn` 2e-7° (≈ 2,2 cm); titik "5 cm ke dalam" (`inwardPts`, 5e-7°) jatuh di luar ruangan sendiri dan dibuang. Uji: `inv 7c: polysOverlap(A, A) untuk ruangan tipis 10 m × 2 cm` (`it.fails`). Ini konsekuensi toleransi yang disengaja (dinding bersama tidak boleh dihitung menimpa), jadi pernyataan (c) yang benar adalah: berlaku bila $A$ memuat titik yang berjarak > 2e-7° dari tepinya. Dampak nyata kecil: `findIssues` juga mensyaratkan irisan ≥ 0,5 m².
+- **Uji:** `tests/properties/geo.prop.test.ts` (`numRuns: 150`), termasuk `polysOverlap(U, U) harus true untuk poligon huruf-U konkaf identik`.
 
 ### 8. Konservasi luas `splitPolygon` dan keunikan nama batch `splitRooms`
-- **Pernyataan formal:** Jika $\text{pieces} = \text{splitPolygon}(P, a, b) \ne \text{null}$: $|\text{pieces}| \ge 2$, $\forall q \in \text{pieces}: |q| \ge 3 \land \text{areaM2}(q) \ge 0.25$, $\forall i < j: \neg\text{polysOverlap}(q_i, q_j)$, dan $\sum_i \text{areaM2}(q_i) \le \text{areaM2}(P)$. Pada `splitRooms`, setiap bagian baru di satu lantai memiliki nama berbeda.
-- **Status:** **DIPERBAIKI + DIUJI properti**. Geometri: `8153748` (`src/split.ts`) menghilangkan duri nol-luas. Nama batch: `09b4a89` (`src/dataSplit.ts`) membuat nama unik per batch.
-- **Uji:** `tests/properties/split.prop.test.ts:142` (`REGRESI: memotong dua ruangan bernama sama dalam satu batch harus menghasilkan nama unik`); `tests/properties/split.prop.test.ts` (`numRuns: 100`).
-- **Contoh balasan yang dulu gagal (kini diperbaiki):** `splitRooms([cut1, cut2])` dengan dua ruangan `'Lab'` menghasilkan dua `'Lab (2)'`. Kini nama unik.
+- **Pernyataan formal:** Jika $\text{pieces} = \text{splitPolygon}(P, a, b) \ne \text{null}$: $|\text{pieces}| \ge 2$, $\forall q \in \text{pieces}: |q| \ge 3 \land \text{areaM2}(q) \ge 0.25$, $\forall i < j: \neg\text{polysOverlap}(q_i, q_j)$, dan $\sum_i \text{areaM2}(q_i) \le \text{areaM2}(P)$. Pada `splitRooms`, setiap bagian baru memiliki nama berbeda satu sama lain dan dari semua nama ruangan yang sudah ada.
+- **Status:** Nama **DIBUKTIKAN**. Geometri **DIPERBAIKI + DIUJI properti** (`8153748`, `9456ee0`).
+- **Bukti (nama):** `names` diinisialisasi dengan nama **semua** ruangan di data (`src/dataSplit.ts:33`, lebih kuat dari "per lantai"). Invarian loop: setiap nama yang sudah dipakai ada di `names`. Bagian ke-$i \ge 1$ memilih $n$ terkecil $\ge i+1$ dengan `` `${name} (${n})` `` $\notin$ `names` (`:42`; loop berhenti karena `names` hingga), lalu menambahkannya (`:44`). Maka nama baru tidak sama dengan nama lama mana pun maupun nama baru sebelumnya. Bagian ke-0 mempertahankan nama asli (bukan nama baru). $\blacksquare$
+- **Penghalang (geometri):** `splitPolygon` memakai irisan garis–sisi dan pembuangan duri berbasis ambang floating-point (`src/split.ts`), sehingga konservasi luas dan non-overlap hanya bisa dinyatakan hingga toleransi dan belum dibuktikan.
+- **Pengamatan (di luar invarian, belum diuji):** dua potongan untuk `id` ruangan yang sama dalam satu batch: `done.set` menimpa yang pertama, tetapi `out` tetap melaporkan `ok` dengan id bagian pertama yang tidak pernah dibuat.
+- **Uji:** `tests/properties/split.prop.test.ts` (`REGRESI: memotong dua ruangan bernama sama dalam satu batch harus menghasilkan nama unik`, `numRuns: 100`).
 
 ### 9. Coverage WiFi, lubang gedung, `Floor.outline`, dan `buildCoverage3d`
 - **Pernyataan formal:**
-  1. Setiap sel grid $c$ memenuhi $\text{inBuilding}(c, \text{floorShape}(b, L))$.
-  2. `buildCoverage3d(cov, z0)` menghasilkan poligon tak tumpang-tindih dengan jumlah luas sama persis dengan jumlah luas sel grid (total maupun per `rssiBand`).
+  1. Setiap **pusat** sel grid $c$ memenuhi $\text{inBuilding}(c, \text{floorShape}(b, L))$ (sel persegi utuh bisa menjorok ke luar tepi).
+  2. `buildCoverage3d(cov, z0)` menghasilkan poligon tak tumpang-tindih dengan jumlah luas sama dengan jumlah luas sel grid (total maupun per `rssiBand`).
   3. `planAps` menurunkan `deadPct` secara monoton ketat per langkah dan menempatkan kandidat di dalam `floorShape(b, L)` serta di luar `stair`/`void`.
-- **Status:** Partisi luas `buildCoverage3d` **DIBUKTIKAN aljabar**; lubang, `Floor.outline`, redaman tembok, dan `planAps` **DIUJI properti** (`tests/properties/coverage.prop.test.ts`, `numRuns: 30..80`); `rssiBand` **DIUJI exhaustif** pada 81 nilai integer (`-100..-20`).
-- **Bukti aljabar (`buildCoverage3d`):** `buildCoverageGrid` memindai pasangan $(\text{row}, \text{col})$ secara leksikografis dengan sel persegi panjang disjoint $[\text{minX} + c s_x, \text{minX} + (c+1)s_x] \times [\text{minY} + r s_y, \text{minY} + (r+1)s_y]$. `buildCoverage3d` hanya menggabung run berurutan se-`rssiBand` menjadi satu persegi panjang. Karena setiap sel masuk tepat satu run, dan hasil gabungan adalah blok sel sebaris tanpa celah, persegi panjang hasil saling lepas interior dan $\sum \text{luas} = |\text{cells}| \cdot s_x s_y$ (total maupun per pita). $\blacksquare$
+  4. `rssiBand` adalah fungsi ambang monoton: pita 0 ⇔ $r \ge -60$, 1 ⇔ $-70 \le r < -60$, 2 ⇔ $-75 \le r < -70$, 3 ⇔ $r < -75$.
+- **Status:** **DIBUKTIKAN** (asumsi: koordinat dan `txPower` berhingga). Redaman tembok dan lubang tetap **DIUJI properti** (`tests/properties/coverage.prop.test.ts`).
+- **Bukti (1):** `buildCoverageGrid` (`src/coverage.ts:57-61`) mendorong sel hanya setelah `if (!inBuilding(c, shape)) continue`, dengan `shape = floorShape(b, level)` dan `c` objek yang sama yang disimpan. `inBuilding` memperhitungkan `holes`. $\blacksquare$
+- **Bukti (2), dikoreksi:** teks lama menulis sel $[\text{minX} + c\,s_x, \dots]$, padahal kode mengakumulasi `x += sx` (`:58`). Bukti yang benar: dalam satu baris, $x_0 = \text{minX}$ dan $x_{k+1} = \mathrm{fl}(x_k + s_x)$. Tepi kanan sel $k$ yang ditulis (`x + grid.sx`, `:95`; `end.x + sx` di `buildCoverage3d`) adalah ekspresi floating-point yang sama, jadi tepat sama dengan $x_{k+1}$. Sel-sel sebaris karena itu bersebelahan tepat tanpa celah atau tumpang tindih; baris berbeda memiliki interval $y$ yang juga berbagi tepi tepat (akumulasi `y += sy` yang sama). `buildCoverage3d` (`:101-121`) memindai `grid` (urutan baris lalu kolom) dan menggabung run berurutan dengan `row` sama, `col = end.col + 1`, dan pita sama. Setiap sel masuk tepat satu run, dan run adalah blok sel sebaris tanpa celah. Jadi persegi panjang hasil saling lepas interior dan luasnya = jumlah luas selnya, total maupun per pita. $\blacksquare$
+- **Bukti (3), penempatan:** setiap titik di `candidatePoints` (`src/apPlanner.ts:56-101`) lolos `allowed(p)` = `inBuilding(p, floorShape)` ∧ tidak di dalam cincin `stair`/`void` mana pun (`:66-68`); cabang grid memeriksanya di `:79`, cabang pusat ruangan di `:97`. `planAps` hanya mengembalikan titik dari `rasters[i].pt` = kandidat. $\blacksquare$
+- **Bukti (3), monoton ketat:** misal $D$ = himpunan sel mati ($\text{best}[c] < -75$) sebelum langkah. Kandidat dipilih hanya bila `gain` $= |\{c \in D : r[c] \ge -75\}| \ge 1$ (`:168-179`; `bestGain` mulai 0 dan syarat `gain > bestGain`). Pembaruan `best[c] = max(best[c], r[c])` (`:184`): sel di $D$ dengan $r[c] \ge -75$ menjadi hidup; sel di $D$ dengan $r[c] < -75$ tetap mati; sel hidup tetap hidup karena `best` tidak turun. Maka `deadNow` $= |D| - \text{gain} < |D|$. Dengan `total` tetap, `deadPct = deadNow / total · 100` turun ketat (dua bilangan bulat berbeda ≤ ~3000 dibagi bilangan yang sama tidak membulat ke float yang sama). $\blacksquare$
+- **Bukti (4):** langsung dari `rssiBand` (`src/coverage.ts:18`), sebuah rantai `?:` dengan ambang menurun; berlaku untuk semua bilangan real, bukan hanya 81 bilangan bulat yang diuji exhaustif.
 
 ### 10. Ortogonalitas dan keabsahan rute kabel otomatis (`routeOnGrid`)
 - **Pernyataan formal:** Untuk $g = \text{cableGrid}(\text{floor})$ dan titik terhubung $(a, b)$: setiap segmen lintasan $[a, \dots \text{via}, b]$ sejajar sumbu $X$ atau $Y$, tanpa simpul kolinear berurutan.
-- **Status:** **DIPERBAIKI + DIUJI properti** (`8153748`, `src/cableRoute.ts` +6 baris). Kasus titik bebas di baris atau kolom sel yang sama, yang dulu `it.fails`, kini tes biasa (`tests/properties/cableRoute.prop.test.ts:100`). Uji pusat sel tetap ada di `:41`.
+- **Status:** **CONTOH BALASAN** bila perangkat berada di sel yang tidak bisa dilewati. Untuk perangkat di sel yang bisa dilewati: **DIPERBAIKI + DIUJI properti** (`8153748`; kasus titik bebas di baris sel sama kini tes biasa).
+- **Contoh balasan (baru):** lantai 10 × 10 m (koridor penuh), void `[4,6] × [4,6]`, sel 0,5 m; $a = P(4.3, 5.7)$ (di dalam void), $b = P(8.25, 1.25)$. `snapPassable` memindah awal ke sel terdekat di luar void, `aInCell = false` (`src/cableRoute.ts:358`), jadi `simplifyPath` tidak meluruskan ujung awal dan segmen $a \to \text{via}[0]$ miring (selisih terkecil 0,55 m di kedua sumbu) serta memotong void. Keadaan ini bisa dicapai: `addDevices` hanya memeriksa `floorShape`, dan void bukan lubang gedung. `autoRouteLinks` (`src/dataStore.ts:618-630`) meneruskan koordinat perangkat apa adanya. Uji: `inv 10: rute kabel dari perangkat di dalam void tetap ortogonal` (`it.fails`).
+- **Penghalang (perangkat di sel yang bisa dilewati):** jalur mentah dari pusat sel ortogonal tepat (koordinat pusat dihitung dengan ekspresi yang sama per baris/kolom), tetapi bukti harus membawa invarian loop melalui pembuangan zig-zag `simplifyPath` (`:121-150`) yang memakai uji `horiz` ber-`EPS`; bukti itu belum ditulis.
 - **Contoh balasan yang dulu gagal (kini diperbaiki):** lantai $10 \times 10\text{ m}$, $a = (2.25, 2.30)$, $b = (6.25, 2.20)$ dulu menghasilkan jalur `[a, b]` dengan $\Delta y = 0.10\text{ m}$.
 
 ### 11. Idempotensi dan determinisme `migrateStairs`
@@ -141,65 +178,157 @@ Dokumen ini diperbarui setelah perbaikan dari commit `958fda9` sampai `01c00dc`.
 - **Bukti aljabar:** `migrateStairs` menjalankan `v1 = migrateLegacy` lalu `v2 = migrateV2`. `migrateLegacy` memastikan semua tangga memiliki `stair` dan menghapus `links`/`toLevel`, sehingga `needsLegacy(v1) === false`. `migrateV2` menghapus `seq`/`flat`, sehingga `needsV2(v2) === false`. Karena kedua predikat `false`, panggilan kedua mengembalikan `v2` tanpa perubahan. Iterasi diurutkan deterministik dengan tie-breaker `id.localeCompare`. $\blacksquare$
 
 ### 12. Arah `rev` pada tangga (`stairRun`, `stairParts`, `stairSteps`)
-- **Pernyataan formal:** $\forall \text{ring}, \text{shape} \in \{\text{'straight'},\text{'landing'},\text{'u'}\}, \text{axis} \in \{\text{false},\text{true}\}$: `rev = true` menukar `bottom` dan `top` pada `stairRun` serta membalik urutan titik pada `stairParts` dan arah panah pada `stairSteps`.
-- **Status:** **DIUJI exhaustif** terhadap 12 kombinasi domain diskret (`3 shape × 2 axis × 2 rev`) pada 120 persegi panjang terputar acak (`tests/properties/stairs.prop.test.ts`).
+- **Pernyataan formal (dipertajam):** tulis rel `stairRails(ring, axis, false) = [[l_0, l_1], [r_0, r_1]]` dan $P(t, w) = \text{lerp}(\text{lerp}(l_0, l_1, t), \text{lerp}(r_0, r_1, t), w)$. Untuk setiap ring, `shape`, dan `axis`:
+  1. `stairRun(ring, axis, true)` memiliki `bottom`/`top` = `top`/`bottom` dari `stairRun(ring, axis, false)`, **tepat bit demi bit**.
+  2. `stairParts(·, rev = true)` = `stairParts(·, rev = false)` dengan setiap titik $P(t, w)$ diganti $P(1-t, w)$. Ini membalik arah naik setiap bagian (sisi pertama berbalik arah), **bukan** membalik urutan daftar titik seperti tertulis sebelumnya.
+  3. Panah `stairSteps` berbalik arah, dan himpunan garis anak tangga sama.
+- **Status:** **DIBUKTIKAN bersyarat**: (1) tepat; (2) dan (3) dalam aritmetika real (di floating-point sama hingga pembulatan). Uji exhaustif 12 kombinasi diskret (`3 shape × 2 axis × 2 rev`) tetap ada, tetapi ring adalah domain kontinu, jadi uji itu sendiri bukan bukti.
+- **Bukti:** `rev` hanya dipakai di satu baris, `src/geo.ts:228`: `return rev ? [[L[1], L[0]], [R[1], R[0]]] : [L, R]`, dengan `L`, `R` tidak bergantung pada `rev`. Jadi `rev` menukar $l_0 \leftrightarrow l_1$ dan $r_0 \leftrightarrow r_1$.
+  1. `stairRun` (`:231-235`): `bottom = lerp(l0, r0, 0.5)`, `top = lerp(l1, r1, 0.5)`. Setelah pertukaran, `bottom` dihitung dengan argumen yang persis sama dengan `top` lama, jadi bit-identik. `lenM` **tidak** invarian: `m = mPerDeg(l0[1])` diambil dari lintang ujung yang lain.
+  2. `stairParts` (`src/stairs.ts`): $P'(t, w) = \text{lerp}(\text{lerp}(l_1, l_0, t), \text{lerp}(r_1, r_0, t), w)$. Dalam aritmetika real $\text{lerp}(x, y, t) = \text{lerp}(y, x, 1-t)$, jadi $P'(t, w) = P(1-t, w)$. Panjang sisi tiap bagian sama (pencerminan $t \mapsto 1-t$), jadi bendera `axis` bagian sama kecuali di seri tepat.
+  3. `stairSteps` (`src/geo.ts:247-262`): `bottom`/`top` tertukar (butir 1), jadi `from`/`to` dan panah berbalik. Garis anak tangga ke-$i$ $= [\text{lerp}(l_0', l_1', \tfrac{i+1}{n}), \dots]$ = garis ke-$(n-2-i)$ semula dalam aritmetika real, jadi himpunannya sama asalkan $n$ sama.
+  
+  $\blacksquare$
+- **Syarat tambahan:** $n$ dihitung dari `lenM` (atau `stairSpec`, yang juga memakai `stairRun(...).lenM`). Karena `lenM` bergantung pada lintang ujung bawah, $n$ bisa berbeda 1 bila `lenM / 0.3` tepat di batas pembulatan.
 
 ### 13. Keunikan ID, `freeIp`, dan penomoran otomatis
 - **Pernyataan formal:**
-  - `freeIp(used, level)` menghasilkan IPv4 valid yang belum ada di `used` (selama $< 244$ alamat dipakai di subnet tersebut) dan menambahkannya ke `used`.
+  - `freeIp(used, level)` menghasilkan IPv4 valid yang belum ada di `used` selama **kurang dari 245** host di `10.0.(level+1).10..254` dipakai (teks lama menulis 244), dan menambahkannya ke `used`.
   - `readingOrder` selalu permutasi ID input dan deterministik.
-- **Status:** `freeIp` dan `autoNumber` **DIUJI properti** (`tests/properties/floorOps.prop.test.ts` `numRuns: 150`, `tests/properties/autoNumber.prop.test.ts` `numRuns: 150`). **ID entitas DIPERBAIKI + DIBUKTIKAN (dalam satu sesi) + DIUJI properti** (`src/uid.ts`, `tests/properties/uid.prop.test.ts`). Semua pembuat ID (`newId`, `newStairId`, `deviceId`, ID kabel `l-`, perangkat `d-`, bookmark) memakai `uid(prefix) = prefix-T·S·R`, dengan T = `Date.now()` base36, S = penghitung sesi mod 46656 (3 digit base36, lebar tetap), R = 8 karakter dari `crypto.getRandomValues`.
-  - *Bukti (satu klien):* dua panggilan berbeda i < j menghasilkan (T_i, S_i) = (T_j, S_j) hanya bila T_i = T_j dan j − i ≡ 0 (mod 46656), yaitu ≥ 46656 ID dalam satu milidetik. Panjang T tetap selama `Date.now()` < 36⁹ (tahun 5188) dan S berlebar tetap, jadi penggabungan string injektif. ∎
+- **Status:** `freeIp` **DIBUKTIKAN bersyarat**; `readingOrder` **DIBUKTIKAN**; ID entitas **DIBUKTIKAN** dalam satu sesi, antar-klien probabilistik; `formatPattern`/`planNumbering` **DIUJI properti** (`tests/properties/autoNumber.prop.test.ts`, `numRuns: 150`).
+- **Bukti `freeIp`** (`src/dataUtil.ts:14-20`): misal $H = \{10..254\}$ dan $U = \{h \in H : \text{10.0.(level+1).}h \in \text{used}\}$. Loop berhenti pada $h^* = \min(\{h \in [10, 253] : h \notin U\} \cup \{254\})$. Jika $|U| < 245 = |H|$ ada $h \in H \setminus U$. Bila ada yang $\le 253$, $h^*$ adalah yang terkecil dan $\notin U$. Bila tidak, $\{10..253\} \subseteq U$, dan karena $|U| < 245$ maka $254 \notin U$. Keabsahan IPv4: oktet ketiga `level + 1`. Invarian 1 memberi `level ≥ 0`, dan server membatasi `floors.length ≤ 200` (`server/validate.ts:50`), jadi `level + 1` ∈ [1, 200]; oktet keempat ∈ [10, 254]. Pada $|U| = 245$ hasilnya `.254` yang sudah dipakai (batas tercapai). $\blacksquare$ Uji: `freeIp: IPv4 sah & belum dipakai ⇔ host 10..254 belum penuh` (semua level 0..199).
+- **Bukti `readingOrder`** (`src/autoNumber.ts:5-13`): salinan terurut dipartisi ke `rows` (setiap item didorong ke tepat satu baris), lalu `flatMap` atas baris yang masing-masing diurutkan. Pengurutan adalah permutasi, jadi hasilnya permutasi ID input. Fungsi murni, jadi deterministik. Catatan: hasil **tidak** invarian terhadap urutan input bila dua item berpusat identik (sort stabil mempertahankan urutan input untuk seri).
+- **ID entitas (`src/uid.ts`):** semua pembuat ID (`newId`, `newStairId`, `deviceId`, ID kabel `l-`, perangkat `d-`, bookmark) memakai `uid(prefix) = prefix-T·S·R`, dengan T = `Date.now()` base36, S = penghitung sesi mod 46656 (3 digit base36, lebar tetap), R = 8 karakter dari `crypto.getRandomValues`.
+  - *Bukti (satu klien):* S dan R berlebar tetap, jadi panjang total string menentukan panjang T, dan $(T, S)$ terbaca kembali dari string. Dua panggilan $i < j$ menghasilkan $(T_i, S_i) = (T_j, S_j)$ hanya bila $T_i = T_j$ dan $j - i \equiv 0 \pmod{46656}$, yaitu ≥ 46656 ID dalam satu milidetik. Koreksi: teks lama menulis "panjang T tetap selama `Date.now()` < 36⁹ (tahun 5188)". T sekarang 8 karakter dan menjadi 9 pada 36⁸ ms (sekitar 2059); injektivitas tetap berlaku karena alasan panjang tadi. $\blacksquare$
   - *Antar-klien:* probabilistik, R ≈ 41 bit; peluang bentrok untuk dua klien di milidetik dan nilai S yang sama ≈ 2⁻⁴¹.
-  - Uji regresi: 50.000 ID dengan `Date.now` dibekukan semuanya unik (implementasi lama: 4 karakter acak, 36⁴ ≈ 1,7 juta ruang → bentrok hampir pasti pada 50.000 tarikan).
+  - Uji regresi: 50.000 ID dengan `Date.now` dibekukan semuanya unik.
+- **Nilai bentrok penomoran otomatis:** lihat invarian 27.
 
 ### 14. Undo / Redo CRDT satu klien
 - **Pernyataan formal:** Pada satu klien tanpa konflik jarak jauh, dengan `undoManager.stopCapturing()` sebelum edit $E$: $\text{snap}(\text{undo}(E(S))) = \text{snap}(S)$ dan $\text{snap}(\text{redo}(\text{undo}(E(S)))) = \text{snap}(E(S))$.
 - **Status:** **DIUJI properti** (`tests/properties/floorOps.prop.test.ts`, `numRuns: 40`).
+- **Penghalang bukti:** kebenarannya ditentukan oleh `Y.UndoManager` (himpunan insert/delete per `StackItem` dan pemulihan item Y.Map yang terhapus), yang tidak dimodelkan di repo ini; yang bisa dibuktikan dari kode kita hanya cakupannya (invarian 24).
 
 ### 15. Model status live tunggal, `floorTier`, dan topologi
 - **Pernyataan formal:**
   - `effStatus(d, live) ∈ {'up', 'down', 'none'}`; `d.sim === true => effStatus === d.status`; `c = countStatus` memenuhi `c.up + c.down + c.none === c.total` dan `c.monitored === c.up + c.down`; `c.monitored === 0 => buildingHealth(c) === 'unknown'`.
   - `classifyTopology` invarian terhadap permutasi `nodes` dan `edges`.
   - Setiap bridge pada `findSpof(g).links` tidak punya sisi paralel dan penghapusannya menambah jumlah komponen terhubung tepat 1.
-- **Status:** `effStatus`/`countStatus`/`buildingHealth` **DIBUKTIKAN aljabar** langsung dari `src/live.ts:76-88` + **DIUJI properti**. `floorTier` **DIUJI exhaustif** pada $3 \times 2 \times 6 \times 6 = 216$ kombinasi. `classifyTopology`, `patternHealth`, `findSpof`, `impactOf` **DIUJI properti** (`tests/properties/twin3d.prop.test.ts`, `numRuns: 120`).
+- **Status:** `effStatus`/`countStatus`/`buildingHealth` **DIBUKTIKAN aljabar** dari `src/live.ts:76-88`. `floorTier` **DIBUKTIKAN**. `classifyTopology` **DIBUKTIKAN bersyarat**. `findSpof`, `patternHealth`, `impactOf` **DIUJI properti** (`tests/properties/twin3d.prop.test.ts`, `numRuns: 120`).
+- **Bukti `floorTier`** (`src/components/twin3d.ts:29-35`): hasil hanya bergantung pada `mode`, `activeBuilding`, dan tanda `level − curLevel` (cabang memakai `===` dan `>` saja). Domain hasil bagi itu berukuran $3 \times 2 \times 3 = 18$, dan uji exhaustif 216 kasus (`level`, `curLevel` ∈ 6 nilai) mencakup ketiga tanda untuk setiap `mode × active`. Jadi uji exhaustif itu menutup seluruh domain hasil bagi dan berlaku sebagai bukti. $\blacksquare$
+- **Bukti `classifyTopology`** (`src/topology/classify.ts:19-…`), dengan **syarat** id simpul unik dan id kabel unik. Syarat ini dipenuhi data nyata karena kunci Y.Map unik dan server memaksa `idOf === key` (`server/validate.ts:123`). Fungsi membaca `nodes` hanya lewat `ids` (diurutkan, `:20`), `tier` (sebuah `Map`; dengan id unik tidak bergantung urutan), dan `findRings` atas `nodes` yang diurutkan `localeCompare` (`:29`). Fungsi membaca `edges` hanya lewat `valid` (difilter lalu diurutkan menurut id, `:22`). Dengan id unik, urutan-urutan ini total, jadi masukan turunan identik untuk setiap permutasi, dan sisa fungsi hanya bergantung pada masukan turunan itu. $\blacksquare$
+- **Penghalang `findSpof`** (`src/analysis.ts:24-57`): ini Tarjan iteratif yang melompati kunci kabel induk (bukan simpul induk); bukti buku teks untuk Tarjan rekursif belum diturunkan untuk varian tumpukan eksplisit ini.
 
 ### 16. Perlindungan ruangan `locked`
-- **Pernyataan formal:** Ruangan dengan `locked: true` tidak termutasi nama, geometri, atau terhapus oleh `updateRoom`, `renameMany`, `setPts`, `removeItems`, `mergeRooms`, dan `splitRooms`.
-- **Status:** **DIUJI properti** (`tests/properties/floorOps.prop.test.ts` `numRuns: 40`, `tests/properties/split.prop.test.ts` `numRuns: 100`).
-- **Catatan (sengaja, bukan bug yang belum diperbaiki):** operasi tingkat gedung/lantai (`setOutline`, `swapFloors`, `mergeFloors`, `removeFloor`) tetap dapat memindah, mengubah level, atau menghapus ruangan terkunci.
+- **Pernyataan formal:** Ruangan dengan `locked: true` tidak termutasi nama, geometri, atau terhapus oleh `updateRoom`, `renameMany`, `setPts`, `removeItems`, `mergeRooms`, `splitRooms`, dan `setStairRange`. Satu-satunya perubahan yang diizinkan adalah `updateRoom(id, {locked: false})` (buka kunci).
+- **Status:** **DIBUKTIKAN bersyarat** + **DIUJI properti** (`tests/properties/floorOps.prop.test.ts`, `tests/properties/split.prop.test.ts`).
+- **Contoh balasan (baru, DIPERBAIKI `44fa721`):** `setStairRange(sid, lo, hi)` tidak memeriksa `locked`. Mempersempit rentang tangga terkunci menghapus salinannya dan mengganti nama sisanya. Antarmuka menonaktifkan kontrolnya (`fieldset disabled`), tetapi aksi store tidak. Kini `setStairRange` keluar bila salinan mana pun terkunci (`src/dataStairs.ts:40`). Uji: `REGRESI: setStairRange tidak mengubah tangga terkunci (invarian 16)` di `tests/editor.test.ts`.
+- **Bukti (analisis kasus per aksi):**
+  - `updateRoom` (`src/dataStore.ts:470-480`): keluar bila ruangan terkunci dan `patch` memuat kunci selain `locked`.
+  - `renameMany` (`:524-540`): ruangan dengan `locked` dilewati (`:532`).
+  - `setPts` (`:482-497`): dijalankan hanya bila `canPlace(entries)`, yang `false` bila ada entri terkunci (`:240`).
+  - `removeItems` (`:557-567`): `gone` hanya memuat id ruangan yang tidak terkunci.
+  - `mergeRooms` (`:389-415`): `null` bila ada ruangan terpilih yang terkunci.
+  - `splitRooms`: `plan` menolak ruangan terkunci (`src/dataSplit.ts:16`).
+  - `setStairRange`: penjaga baru.
+  - **Efek samping `edit`:** `syncStairs` (`src/stairs.ts:43-56`) menyalin `SHARED` + geometri dari salinan tangga yang berubah ke salinan lain dengan `sid` sama. Salinan sumber hanya berubah lewat aksi di atas. Dengan **syarat** invarian 4 (`locked` ∈ `SHARED` identik di semua salinan), jika salinan tujuan terkunci maka sumber juga terkunci. Sumber itu hanya bisa berubah lewat buka kunci, yang menyalin `locked: false` dan nilai lain yang sudah identik. $\blacksquare$
+- **Syarat:** satu klien dengan store ini. `server/validate.ts` tidak memeriksa `locked`, jadi klien lain (versi lama atau rusak) tetap bisa mengubah ruangan terkunci.
+- **Catatan (sengaja, bukan bug yang belum diperbaiki):** operasi tingkat gedung/lantai (`setOutline`, `swapFloors`, `mergeFloors`, `removeFloor`, `mergeBuildings`, `importAll`) tetap dapat memindah, mengubah level, atau menghapus ruangan terkunci.
 
 ### 17. Keamanan dan keselamatan tipe validator server
-- **Pernyataan formal:** `makeWhoOf(conns)(origin)` bernilai `null` iff `origin ∈ {SERVER, RESTORE}`; selain itu selalu objek `Who`, dan origin tak dikenal selalu `UNKNOWN` (`role: 'viewer'`). Mutasi oleh `'viewer'`, mutasi log non-append, root tak dikenal, dan penghapusan berantai tak lengkap ditolak.
-- **Status:** `makeWhoOf` **DIBUKTIKAN aljabar** dari `server/validate.ts:106-107`. `checkEntity` & `attachValidator` **DIUJI properti** (`tests/properties/validate.prop.test.ts`, `numRuns: 50..100`), dengan celah revert per-entitas tercatat di Batasan.
+- **Pernyataan formal:** `makeWhoOf(conns)(origin)` bernilai `null` iff `origin ∈ {SERVER, RESTORE}`; selain itu selalu objek `Who`, dan origin tak dikenal selalu `UNKNOWN` (`role: 'viewer'`). Mutasi `KINDS` oleh `'viewer'`, mutasi log non-append, dan root tak dikenal dikembalikan.
+- **Status:** **DIBUKTIKAN bersyarat** + **DIUJI properti** (`tests/properties/validate.prop.test.ts`, `numRuns: 50..100`).
+- **Bukti `makeWhoOf`** (`server/validate.ts:136-137`): ekspresi tertutup; `SERVER`/`RESTORE` → `null`; objek → `conns.get(origin) ?? UNKNOWN`; selain itu `UNKNOWN`. $\blacksquare$
+- **Bukti viewer:** untuk transaksi ber-`who.role === 'viewer'`, setiap kunci di `ev.changes.keys` masuk cabang `why = 'peran viewer'` (`:186`). Cabang hapus `:184` mensyaratkan peran bukan viewer, jadi hapus juga masuk ke sana. Setiap perubahan mendorong `{old: ch.oldValue}`. `flush` lalu menghapus kunci baru atau memasang nilai lama (`:168`), dengan origin `SERVER` yang tidak diperiksa ulang. Jadi setelah `flush`, setiap kunci yang disentuh viewer kembali ke nilai sebelum transaksinya. $\blacksquare$
+- **Bukti log append-only:** sebuah transaksi klien lolos hanya bila delta-nya tanpa `delete`, paling banyak satu `insert`, dan sisipan berakhir di `logArr.length` (`:209`). Selain itu `logBad` diset, dan `flush` mengganti seluruh log dengan `shadow` = isi log setelah transaksi sah terakhir (`:159`, `:205-210`). Nama pengirim di entri disisipkan dipaksa ke `who.name` (`logFix`). $\blacksquare$
+- **Bukti root liar:** setiap tipe root yang berubah di transaksi klien dan bukan `log`/`KINDS` dikosongkan (`:216-229`).
+- **Asumsi:** (i) observer Yjs dipanggil sekali per transaksi per tipe dengan `changes.keys` lengkap dan `oldValue` = nilai sebelum transaksi; (ii) `flush` (`queueMicrotask`) berjalan sebelum transaksi lain menyentuh kunci yang sama. Bila tidak, revert bisa menimpa edit sah yang datang di antaranya.
+- **Catatan:** validator **tidak** menolak penambahan log oleh viewer (observer log tidak memeriksa peran). Penulisan viewer dibuang lebih dulu di lapisan transport (`server/collab.ts:13,81`). Batasan revert per-entitas menghasilkan contoh balasan invarian 2.
 
 ### 18. Kapasitas port (`portUsage`, `portKey`, `portConflict`) & urutan `findIssues`
 - **Pernyataan formal:**
   - `portKey(portKey(s)) === portKey(s)` (idempoten); `portConflict(xs)` `true` iff ada 2 elemen ber-`portKey` sama.
   - Link `kind: 'wireless'` tidak mengubah `portUsage`; `used >= loose >= 0`; bila `total !== null`, `free = max(0, total - used)` dan `over = (used > total)`.
   - `findIssues` menempatkan seluruh `'err'` sebelum `'warn'`.
-- **Status:** **DIBUKTIKAN aljabar** (`portKey` dan `portUsage` dari `src/links.ts:57-59` & `src/ports.ts:9-20`) + **DIUJI properti** (`tests/properties/checks.prop.test.ts`, `numRuns: 150`).
+- **Status:** **DIBUKTIKAN** + **DIUJI properti** (`tests/properties/checks.prop.test.ts`, `numRuns: 150`).
+- **Bukti `portKey`/`portUsage`:** dari `src/links.ts:57-59` dan `src/ports.ts:9-20` (status lama). `portConflict`: `new Set(k).size < k.length` iff ada dua kunci sama (pigeonhole).
+- **Bukti urutan `findIssues`** (`src/checks.ts`, baris terakhir): pembanding `(a, b) => a.sev === b.sev ? 0 : a.sev === 'err' ? -1 : 1` mendefinisikan pra-urutan total dengan dua kelas (`err` < `warn`). Pembanding ini konsisten (antisimetris, transitif, deterministik), jadi `Array.prototype.sort` (ES2019, stabil) mengembalikan permutasi terurut menurut pembanding itu. Akibatnya setiap `err` mendahului setiap `warn`, dan urutan di dalam tiap kelas dipertahankan. $\blacksquare$
 
 ### 19. Bentuk lantai sederhana dan di dalam denah gedung
 - **Pernyataan formal:** Untuk setiap `Floor.outline` $P$ pada gedung $B$: (a) $P$ adalah poligon sederhana (tidak ada dua sisi non-bertetangga yang bersilang, dan tidak ada sisi yang bersilang dengan sisi lain); (b) $P \subseteq B.\text{outline}$, diperiksa `ringInRing(P, B.outline)`.
-- **Status:** **DIPERBAIKI + DIUJI properti**: `4f34270` menolak bentuk bersilang (`src/dataFloor.ts:30` `floorOutlineError`, `src/geo.ts` +2 baris), `09b4a89` menjaga takik cekung (`src/geo.ts:132` `ringInRing`).
-- **Bukti tertulis (bersyarat):** `ringInRing(inner, outer)` memeriksa tiga hal: titik sudut dan titik tengah tiap sisi `inner` berada di `outer` (`inRing`), dan tidak ada sisi `inner` yang berpotongan dengan sisi `outer` (`cross`). Untuk poligon sederhana, jika kurva batas `inner` seluruhnya di dalam `outer` (yang simply connected), maka interior `inner` ikut di dalam `outer`. Kasus **kontak** (sisi kolinear atau titik sudut tepat di batas) tidak dibuktikan secara formal dan hanya diuji properti. Karena itu status tetap **DIUJI properti**, bukan **DIBUKTIKAN**.
+- **Status:** **DIPERBAIKI + DIUJI properti**: `4f34270` menolak bentuk bersilang (`src/dataFloor.ts:30` `floorOutlineError`, `src/geo.ts` +2 baris), `09b4a89` menjaga takik cekung (`src/geo.ts:133` `ringInRing`).
+- **Bukti tertulis (bersyarat):** `ringInRing(inner, outer)` memeriksa tiga hal: titik sudut dan titik tengah tiap sisi `inner` berada di `outer` (`inRing`), dan tidak ada sisi `inner` yang berpotongan dengan sisi `outer` (`cross`). Untuk poligon sederhana, jika kurva batas `inner` seluruhnya di dalam `outer` (yang simply connected), maka interior `inner` ikut di dalam `outer`.
+- **Penghalang bukti:** `cross` hanya mendeteksi silang sejati (hasil kali `orient` < 0), dan `inRing` menerima titik dalam 2e-7° dari tepi. Kasus kontak (sisi kolinear yang bertumpuk sebagian, atau titik sudut tepat di batas) lolos tanpa bukti bahwa ruas di antaranya tetap di dalam, sehingga status tetap **DIUJI properti**.
 
 ### 20. Isi lantai di dalam `floorShape`; salin bentuk saat `addFloor(shapeFrom)`
 - **Pernyataan formal:** Untuk setiap lantai $(b, L)$, setiap ruangan dan perangkat dengan `level = L` memenuhi `fitsBuilding`/`inBuilding` terhadap `floorShape(b, L)`. `addFloor(b, name, copyLevel, at, shapeFrom)` menyalin `Floor.outline` dari `shapeFrom` ke lantai baru; ruangan yang disalin tidak keluar dari bentuk itu.
-- **Status:** **DIPERBAIKI + DIUJI properti** (`958fda9`, `src/dataFloor.ts:24-25` memfilter isi yang tidak cocok bentuk). Uji `tests/properties/floorOps.prop.test.ts:447`.
+- **Status:** **DIPERBAIKI + DIUJI properti** (`958fda9`). Uji `tests/properties/floorOps.prop.test.ts` (`REGRESI: addFloor(copyLevel, shapeFrom) ...`).
+- **Bukti parsial:** bagian salinan `addFloor` benar menurut konstruksi: salinan difilter dengan `fitsBuilding(…, { outline, holes })` memakai bentuk yang sama yang dipasang di lantai baru (`src/dataStore.ts:314`).
+- **Penghalang bukti (bagian umum):** sama dengan invarian 3: dijaga hanya di klien oleh predikat floating-point bertoleransi, dan tidak diperiksa server.
 
 ### 21. Void = lubang pelat tanpa dinding (`storeys3d`)
-- **Pernyataan formal:** Untuk setiap `void` pada lantai $L$ gedung $b$: poligon `void` menjadi lubang pada pelat $(b, L)$ (`kind: 'slab'`), dan tidak ada dinding yang dibuat darinya.
-- **Status:** **DIBUKTIKAN dari definisi kode**: `storeys3d.ts:81,95` menambah `void` sebagai lubang pelat; `storeys3d.ts:79` hanya memilih `kind === 'room' || 'corridor'` untuk dinding, sehingga `void` tidak memperoleh dinding. Ada tes unit di `tests/storeys3d.test.ts` (perubahan `01c00dc`). Tidak ada uji properti.
+- **Pernyataan formal:** Untuk setiap `void` pada lantai $L \ge 0$ gedung $b$ dengan $L \in b.\text{floors}$: poligon `void` menjadi lubang pada pelat $(b, L)$ (`kind: 'slab'`), dan tidak ada dinding yang dibuat darinya.
+- **Status:** **DIBUKTIKAN dari definisi kode** (baris diverifikasi ulang di `beta`). `wall(...)` hanya dipanggil di `src/components/storeys3d.ts:97`, dan hanya untuk anggota `bRooms`, yang difilter `kind === 'room' || kind === 'corridor'` (`:79`). Void (`bVoids`, `:81`) hanya masuk ke `holes` pelat lantainya (`:95-96`). Lantai negatif dilewati (`:92`). $\blacksquare$ Tes unit di `tests/storeys3d.test.ts` (`01c00dc`).
 
 ### 22. Skala perangkat 3D dibatasi
-- **Rumus** (`src/components/twin3dGeom.ts:86-91`): $\text{dim} = \max(w, d, h)$, $s = \min\left(\max\left(1, \frac{16}{\text{dim}\cdot\text{pxPerM}}\right), \max\left(1, \frac{2.4}{\text{dim}}\right)\right)$, dengan `DEV_MIN_PX = 16`, `DEV_MAX_M = 2.4`.
+- **Rumus** (`src/components/twin3dGeom.ts:89-92`): $\text{dim} = \max(w, d, h)$, $s = \min\left(\max\left(1, \frac{16}{\text{dim}\cdot\text{pxPerM}}\right), \max\left(1, \frac{2.4}{\text{dim}}\right)\right)$, dengan `DEV_MIN_PX = 16`, `DEV_MAX_M = 2.4`.
 - **Status:** **DIBUKTIKAN aljabar** dari rumus tertutup:
   1. $s \ge 1$: perangkat tidak pernah diperkecil di bawah ukuran nyata.
   2. Jika $\text{dim} < 2.4\text{ m}$: $\text{dim} \cdot s \le 2.4\text{ m}$, jadi ukuran tampil dibatasi 2.4 m.
   3. Jika $\text{dim} \ge 2.4\text{ m}$: $s = 1$ (ukuran nyata).
   4. Ukuran tampil dalam piksel $\ge 16$ kecuali batas 2.4 m mengikat lebih dulu; itu terjadi hanya bila $\text{pxPerM} < 16 / 2.4 \approx 6.67$ (zoom sangat jauh).
+
+---
+
+## Invarian baru (23–28)
+
+### 23. `edit(fn)` menulis ke dokumen bersama tepat `fn(d)`
+- **Pernyataan formal:** misal $d$ = `get().data` saat `edit(fn)` dipanggil dan $n$ = `fn(d)` setelah `syncStairs`. Bila id unik per jenis di $n$, maka setelah transaksi `LOCAL`, untuk setiap jenis $K$: $\text{maps}.K = \{\text{key}(x) \mapsto x \mid x \in n.K\}$.
+- **Status:** **DIBUKTIKAN bersyarat.**
+- **Bukti** (`src/dataStore.ts:105-116`, `:160-175`): `pushDiff(m, prev, next)` melakukan `m.set(k, x)` untuk setiap `x ∈ next` yang berbeda referensi dari `before.get(k)`, lalu `m.delete(k)` untuk setiap kunci di `prev` yang tidak ada di `next`. Dengan **syarat** $\text{maps}.K = \{\text{key}(x) \mapsto x \mid x \in d.K\}$ sebelum transaksi: kunci di `next` yang tidak di-`set` sudah bernilai `x` (referensi sama); kunci yang di-`set` kini bernilai `x`; kunci di `prev` saja dihapus; kunci di luar `prev ∪ next` tidak ada. Jadi $\text{maps}.K$ tepat $n.K$. $\blacksquare$
+- **Syarat:** (i) `d` cermin `maps`: `data` dibangun ulang secara sinkron di `afterTransaction` dari `maps` (`:209-217`), dan JavaScript berutas tunggal, jadi tidak ada transaksi lain di antara pembacaan `d` dan `ydoc.transact`. (ii) id unik di $n.K$. Bila ada dua entitas ber-id sama, yang terakhir menang dan yang lain hilang diam-diam (alasan `uid`, invarian 13).
+
+### 24. Undo hanya mengurungkan edit lokal pengguna
+- **Pernyataan formal:** `undo()`/`redo()` hanya membalik transaksi ber-origin `LOCAL` pada lima peta `KINDS`. Perubahan klien lain, migrasi `SEED` (`migrateDoc`), revert validator server, dan `log` tidak pernah diurungkan.
+- **Status:** **DIBUKTIKAN bersyarat** (kontrak `Y.UndoManager`: hanya menangkap transaksi yang origin-nya ada di `trackedOrigins`, pada tipe di `scope`).
+- **Bukti:** `undoManager = new Y.UndoManager(Object.values(maps), { trackedOrigins: new Set([LOCAL]) })` (`src/collab.ts:28`). Scope = lima peta (`logArr` tidak termasuk). Origin `LOCAL` hanya dipakai `edit` (`src/dataStore.ts:173`); seed awal dan `migrateDoc` memakai `SEED` (`:200`, `:153`). Transaksi dari server tiba ber-origin provider, bukan `LOCAL`. $\blacksquare$
+
+### 25. Respons poll live yang lebih lama tidak menimpa yang lebih baru
+- **Pernyataan formal:** misal poll ke-$i$ dan ke-$j$ dengan $i < j$ (nomor `mine`). Bila respons $j$ sudah diterapkan, respons $i$ yang tiba belakangan tidak mengubah `useLive`, dan galat poll $i$ tidak menyetel `ok: false`.
+- **Status:** **DIBUKTIKAN.**
+- **Bukti** (`src/live.ts:52-65`): `applied` hanya diberi nilai `mine` setelah `mine >= applied` (`:60-61`), jadi tidak turun. Pemeriksaan dan penugasan terjadi tanpa `await` di antaranya, jadi atomik di JavaScript berutas tunggal. Setelah $j$ diterapkan, `applied ≥ j > i`, sehingga respons $i$ keluar di `:60`, dan cabang galat mensyaratkan `mine > applied` (`:64`). $\blacksquare$
+
+### 26. `addDevices` memberi IP otomatis yang belum dipakai
+- **Pernyataan formal:** setiap perangkat baru tanpa `ip` eksplisit mendapat IP yang berbeda dari IP semua perangkat lama dan dari IP otomatis lain di batch yang sama, selama subnet lantainya memiliki < 245 host terpakai.
+- **Status:** **DIBUKTIKAN bersyarat** + uji exhaustif `freeIp` atas level 0..199.
+- **Bukti** (`src/dataStore.ts:502`, `:513`): `ips` diinisialisasi dengan IP semua perangkat, dan setiap `freeIp(ips, level)` menambahkan hasilnya ke `ips`. Menurut invarian 13 (`freeIp`), hasilnya $\notin$ `ips` saat itu. $\blacksquare$
+- **Syarat:** IP eksplisit (`it.ip`) **tidak** ditambahkan ke `ips`. Jadi batch yang mencampur IP eksplisit dan otomatis bisa memberi IP otomatis yang sama dengan IP eksplisit di batch itu. Tidak ada pemanggil yang mencampur: `ToolsTab` satu perangkat, tempel (`editorStore.ts:584`) memakai `ip: undefined`, `applyPlannedAps` tanpa `ip`, `SelectionInspector` satu perangkat tanpa `ip`.
+
+### 27. `duplicates(plan, existing)` tepat himpunan nilai bentrok
+- **Pernyataan formal:** $\text{duplicates}(p, E) = \{v \mid \exists i: p_i.\text{next} = v \land (v \in E \lor |\{j : p_j.\text{next} = v\}| \ge 2)\}$.
+- **Status:** **DIBUKTIKAN** + **DIUJI exhaustif** (`duplicates(plan, existing) = …`, 3 nilai, panjang 0..4, 8 subset: 968 kasus).
+- **Bukti** (`src/autoNumber.ts:38-47`), invarian loop: sebelum iterasi $k$, `seen` = $\{p_0..p_{k-1}\}$ dan `dup` = nilai di prefiks itu yang ada di $E$ atau muncul ≥ 2 kali di prefiks. Iterasi $k$ menambahkan $p_k$ ke `dup` tepat bila $p_k \in E$ atau $p_k \in$ `seen` (kemunculan ke-2 atau lebih). Di akhir loop prefiksnya seluruh rencana. $\blacksquare$
+
+### 28. Aksi klien yang menghapus perangkat tidak meninggalkan kabel menggantung
+- **Pernyataan formal:** setelah `edit` yang menghapus perangkat, setiap kabel di `data.links` memiliki kedua ujung di `data.devices`.
+- **Status:** **DIBUKTIKAN** (analisis kasus atas `src/dataStore.ts`, `src/dataStairs.ts`, `src/dataSplit.ts`).
+- **Bukti:** `prune` (`src/dataStore.ts:82-85`) menyisakan tepat kabel yang kedua ujungnya ada. Aksi yang memfilter `devices.features` dengan membuang elemen hanya `removeBuilding` (`:295`), `removeFloor` (`:365`), dan `removeItems` (`:564`), dan ketiganya membungkus hasilnya dengan `prune`. Semua aksi lain memetakan `devices` satu-satu (`map`), menambah (`addDevices`), atau tidak menyentuhnya (`dataStairs.ts`, `fixStairs`). Jadi tidak ada aksi lain yang mengurangi himpunan id perangkat. $\blacksquare$
+- **Di luar cakupan:** `importAll` (`:681`) tidak memanggil `prune`; kabel yatim dari berkas impor ditolak server (`relation`, `server/validate.ts:76`). `addLink(a, b)` tidak memeriksa bahwa `a`/`b` ada; pemanggil hanya memberi id perangkat terpilih, dan server menolak ujung yang tidak ada.
+
+---
+
+## Contoh balasan terbuka (`it.fails`)
+
+Pembaruan ini menambah empat `it.fails` di `tests/properties/counterexamples.prop.test.ts`. Kalimat di pembuka dokumen ("tidak ada lagi `it.fails` di `tests/properties/`") dan baris "Cek mandiri" di Pemetaan commit karena itu sudah tidak akurat. Keduanya berada di bagian yang tidak diubah oleh pembaruan ini.
+
+| Invarian | Input | Uji |
+|---|---|---|
+| 2 | gedung `name` 201 karakter + ruangan yang menunjuknya, satu transaksi editor | `inv 2: gedung ditolak + ruangan sah …` |
+| 2 | perangkat `type: 'toaster'` + kabel ke perangkat itu, satu transaksi editor | `inv 2: perangkat ditolak + kabel sah …` |
+| 7(c) | `rectRing(P(0,0), P(10, 0.02))` (10 m × 2 cm) | `inv 7c: polysOverlap(A, A) …` |
+| 10 | void `[4,6]²` di lantai 10 × 10 m, $a = P(4.3, 5.7)$, $b = P(8.25, 1.25)$, sel 0,5 m | `inv 10: rute kabel dari perangkat di dalam void …` |
+
+Diperbaiki dalam pembaruan ini (tes `REGRESI`): level lantai tak kontigu di server (invarian 1, `0c9cf14`) dan `setStairRange` pada tangga terkunci (invarian 16, `44fa721`).
 
 ---
 
