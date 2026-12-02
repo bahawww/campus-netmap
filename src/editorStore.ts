@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { useShallow } from 'zustand/react/shallow'
-import { angleDeg, bbox, center, flipPt, inBuilding, inRing, nearestOnRing, orientStair, pointInRing, polar, mPerDeg, open, pointBox, rectRing, resizeToM, rotatePt, sizeM, snapBox, snapTol, translate, type Box, type Guide, type Pt } from './geo'
+import { angleDeg, bbox, center, flipPt, floorShape, inBuilding, inRing, nearestOnRing, orientStair, pointInRing, polar, mPerDeg, open, pointBox, rectRing, resizeToM, rotatePt, sizeM, snapBox, snapTol, translate, type Box, type Guide, type Pt } from './geo'
 import { useDataStore, type NewDevice, type NewRoom } from './dataStore'
 import { undo, undoManager } from './collab'
 import { toast } from './components/ui/Toast'
@@ -206,7 +206,7 @@ function osnapTargets(exclude: string[]) {
   if (mode === 'building' || tool === 'brect' || tool === 'bpoly') (data?.buildings ?? []).filter((b) => !exclude.includes(b.id)).forEach((b) => { ring(b.outline as Pt[]); b.holes?.forEach((h) => ring(h as Pt[])) })
   else {
     const b = activeBuilding()
-    if (b) { ring(b.outline as Pt[]); b.holes?.forEach((h) => ring(h as Pt[])) }
+    if (b) { const s = floorShape(b, here().level); ring(s.outline); if (s.outline !== b.outline) ring(b.outline as Pt[]); b.holes?.forEach((h) => ring(h as Pt[])) }
     roomsHere().filter((f) => !exclude.includes(f.properties.id)).forEach((f) => ring(open(f.geometry.coordinates[0])))
     devicesHere().filter((f) => !exclude.includes(f.properties.id)).forEach((f) => out.push({ p: f.geometry.coordinates as Pt, label: 'Perangkat' }))
   }
@@ -221,7 +221,7 @@ export function wallSnap(p: Pt, tolDeg: number, gapM = WALL_GAP): { pt: Pt; a: P
   const d = useDataStore.getState().data
   const bd = d?.buildings.find((b) => b.id === bid)
   if (!d || !bd) return null
-  const rings: Pt[][] = [bd.outline as Pt[], ...((bd.holes ?? []) as Pt[][]), ...d.rooms.features.filter((f) => f.properties.building === bid && f.properties.level === level).map((f) => open(f.geometry.coordinates[0]))]
+  const rings: Pt[][] = [floorShape(bd, level).outline, ...((bd.holes ?? []) as Pt[][]), ...d.rooms.features.filter((f) => f.properties.building === bid && f.properties.level === level).map((f) => open(f.geometry.coordinates[0]))]
   let best: ReturnType<typeof nearestOnRing> | null = null
   for (const r of rings) { const n = nearestOnRing(p, r); if (n.d <= tolDeg && (!best || n.d < best.d)) best = n }
   if (!best) return null
@@ -455,7 +455,7 @@ export const useEditor = create<EditorState>((set, get) => {
         if (!draft.length) return set({ draft: [p], notice: '' })
         return Math.hypot(p[0] - draft[0][0], p[1] - draft[0][1]) < MIN_GAP ? undefined : get().cutRooms(draft[0], p)
       }
-      if (!isBld && out && !inBuilding(p, out as { outline: Pt[]; holes?: Pt[][] })) return set({ notice: OUT })
+      if (!isBld && out && !inBuilding(p, floorShape(out, here().level))) return set({ notice: OUT })
       if (tool === 'door') {
         const t = doorTarget(p, 30) // p sudah menempel di sisi (lihat aim di MapView); toleransi longgar
         const id = t && data.addDoor(bid, level, t.room, t.pt, get().doorWidth)

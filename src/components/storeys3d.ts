@@ -1,5 +1,5 @@
 import type { Building, Rooms } from '../types'
-import { close, mPerDeg, open, stairRails, type Pt } from '../geo'
+import { close, floorShape, mPerDeg, open, stairRails, type Pt } from '../geo'
 import { elevation, floorH, riseBetween } from '../links'
 import { stairInfo, stairParts, stairSpec, type StairInfo } from '../stairs'
 
@@ -90,10 +90,10 @@ export function buildStoreys3d(buildings: Building[], rooms: Rooms): StoreyFeatu
     }
     for (const f of b.floors) {
       if (f.level < 0) continue // basement dilewati karena elevation() mulai dari 0
-      const z0 = elevation(b.id, f.level)
-      out.push({ type: 'Feature', properties: { id: b.id, level: f.level, kind: 'slab', z0, off: 0, offTop: SLAB_H, fh: 0 }, geometry: { type: 'Polygon', coordinates: [close(b.outline as Pt[]), ...(b.holes ?? []).map((h) => close(h as Pt[]))] } })
-      for (const q of ringWalls(b.outline as Pt[], RIM_T)) out.push({ type: 'Feature', properties: { id: b.id, level: f.level, kind: 'rim', z0, off: 0, offTop: SLAB_H + RIM_H, fh: 0 }, geometry: { type: 'Polygon', coordinates: [close(q)] } })
-      for (const q of ringWalls(b.outline as Pt[], OUTER_T)) wall(b.id, f.level, q)
+      const z0 = elevation(b.id, f.level), fo = floorShape(b, f.level).outline // bentuk lantai ini (bisa lebih kecil dari denah gedung)
+      out.push({ type: 'Feature', properties: { id: b.id, level: f.level, kind: 'slab', z0, off: 0, offTop: SLAB_H, fh: 0 }, geometry: { type: 'Polygon', coordinates: [close(fo), ...(b.holes ?? []).map((h) => close(h as Pt[]))] } })
+      for (const q of ringWalls(fo, RIM_T)) out.push({ type: 'Feature', properties: { id: b.id, level: f.level, kind: 'rim', z0, off: 0, offTop: SLAB_H + RIM_H, fh: 0 }, geometry: { type: 'Polygon', coordinates: [close(q)] } })
+      for (const q of ringWalls(fo, OUTER_T)) wall(b.id, f.level, q)
       for (const h of b.holes ?? []) for (const q of ringWalls(h as Pt[], OUTER_T)) wall(b.id, f.level, q)
       for (const r of bRooms) if (r.properties.level === f.level) for (const q of ringWalls(open(r.geometry.coordinates[0]), WALL_T)) wall(b.id, f.level, q)
       for (const s of bStairs) if (s.properties.level === f.level) out.push(...stairStepFeatures(b.id, s, sInfo.get(s.properties.id)))

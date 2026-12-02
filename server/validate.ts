@@ -36,7 +36,7 @@ const quadOk = (c: V) => {
 }
 const inRange = (lo: number, hi: number) => (x: V) => num(x) && (x as number) >= lo && (x as number) <= hi
 
-const floor = (f: V) => isObj(f) && int(f.level) && str(f.name, 100) && opt(f.color, color) && opt(f.height, (h) => num(h) && (h as number) > 0 && (h as number) < 100) &&
+const floor = (f: V) => isObj(f) && int(f.level) && str(f.name, 100) && opt(f.color, color) && opt(f.height, (h) => num(h) && (h as number) > 0 && (h as number) < 100) && opt(f.outline, (o) => pts(o, 3)) &&
   opt(f.plan, (p) => isObj(p) && str(p.file, 64) && pt(p.center) && inRange(0.01, 100_000)(p.width) && inRange(1e-3, 1e3)(p.ratio) && inRange(-360, 360)(p.rot) && inRange(0, 1)(p.opacity) &&
     opt(p.locked, (x) => typeof x === 'boolean') && opt(p.hidden, (x) => typeof x === 'boolean') && opt(p.corners, quadOk))
 

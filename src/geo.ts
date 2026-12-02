@@ -328,6 +328,11 @@ export function unionPolys(polys: Pt[][]): Pt[] | null {
 // Gedung bisa berlubang (halaman dalam): titik/ruangan harus di dalam denah dan tidak di dalam lubang (menempel di tepi lubang boleh)
 type HoleyBuilding = { outline: Pt[]; holes?: Pt[][] }
 export const inBuilding = (p: Pt, b: HoleyBuilding) => inRing(p, b.outline) && !(b.holes ?? []).some((h) => pointInRing(p, h) && distToRing(p, h) > 2e-7)
+// Bentuk satu lantai: Floor.outline bila ada, kalau tidak denah gedung. Halaman dalam gedung berlaku di semua lantai.
+export function floorShape(b: HoleyBuilding & { floors: { level: number; outline?: Pt[] }[] }, level: number): HoleyBuilding {
+  const o = b.floors.find((f) => f.level === level)?.outline
+  return o && o.length >= 3 ? { outline: o, holes: b.holes } : { outline: b.outline, holes: b.holes }
+}
 export const fitsBuilding = (pts: Pt[], b: HoleyBuilding) => pts.every((p) => inBuilding(p, b)) && !(b.holes ?? []).some((h) => polysOverlap(pts, h))
 
 // Titik yang pasti di dalam gedung (bukan halaman dalam): pusat denah kalau cocok, kalau tidak titik grid 24x24 terdekat dari pusat

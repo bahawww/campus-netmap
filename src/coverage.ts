@@ -1,4 +1,4 @@
-import { bbox, inBuilding, mPerDeg, open, type Pt } from './geo'
+import { bbox, floorShape, inBuilding, mPerDeg, open, type Pt } from './geo'
 import { SLAB_H } from './components/storeys3d'
 import type { Building, Devices, Rooms } from './types'
 
@@ -35,7 +35,7 @@ export interface CoverageGrid {
 }
 
 export function buildCoverageGrid(b: Building, level: number, rooms: Rooms): CoverageGrid {
-  const outline = b.outline as Pt[]
+  const shape = floorShape(b, level), outline = shape.outline
   const box = bbox(outline), m = mPerDeg((box.minY + box.maxY) / 2)
   const wM = (box.maxX - box.minX) * m.x, hM = (box.maxY - box.minY) * m.y
   const cellM = Math.max(1, Math.sqrt((wM * hM) / 3000)) // paling banyak ~3000 sel
@@ -56,7 +56,7 @@ export function buildCoverageGrid(b: Building, level: number, rooms: Rooms): Cov
   for (let row = 0, y = box.minY; y < box.maxY; row++, y += sy) {
     for (let col = 0, x = box.minX; x < box.maxX; col++, x += sx) {
       const c: Pt = [x + sx / 2, y + sy / 2]
-      if (!inBuilding(c, b)) continue
+      if (!inBuilding(c, shape)) continue
       cells.push({ x, y, c, row, col })
     }
   }
