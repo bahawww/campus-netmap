@@ -39,6 +39,7 @@ import type { FloorState, Twin3dLayer } from './twin3dScene'
 import type { TwinDevice, TwinHit } from './twin3dGeom'
 import { canEditIn3d, canPlaceDevices3d, computeDrag3dEntries, mapTwin3dClick, toLngLatFrame } from './twin3dEdit'
 import { hitSizes, resolvePick } from './mapPick'
+import { issueRadius, issuesToGeoJSON, useIssues } from '../checks'
 import { useCoarsePointer } from '../splitNav'
 import { stairDir, stairInfo, stairLines, stairParts } from '../stairs'
 import { planCorners, planUrl, shiftPlan, usePlan } from '../plan'
@@ -586,6 +587,9 @@ export default function MapView({
   }, [twin.section, sectionPlanes, twinBld.anchor])
   const stairMeta = useMemo(() => stairInfo(rooms.features), [rooms])
   // Label nama ruangan 3D (gedung terpilih): menempel di pelat lantainya dan ikut tabrakan dengan label perangkat (labels3d.ts)
+  // Penanda isu hanya dipakai di edit 2D; sumber dibuat ulang saat daftar isu atau lantai berubah
+  const issues = useIssues((s) => s.issues)
+  const issuesData = useMemo(() => issuesToGeoJSON(issues, { buildings, rooms, devices, links }, building.id, level), [issues, buildings, rooms, devices, links, building.id, level])
   const room3dItems = useMemo(() => (show3d && !overview ? rooms.features.flatMap((f) => {
     const p = f.properties
     if (p.building !== building.id || (p.kind !== 'room' && p.kind !== 'stair') || hiddenFloor(p.building, p.level)) return []
@@ -784,6 +788,11 @@ export default function MapView({
     }
     if (pick.kind === 'pin') {
       usePinUi.getState().selectPin(pick.id)
+      return
+    }
+    if (pick.kind === 'issue') {
+      const iss = useIssues.getState().issues.find((x) => x.key === pick.id)
+      if (iss) selectRooms(iss.ids)
       return
     }
     if (sim) { // simulasi: klik perangkat/kabel = toggle "mati", tanpa memilih atau pindah gedung
@@ -1168,7 +1177,7 @@ export default function MapView({
       minZoom={MIN_ZOOM}
       maxBounds={MAX_BOUNDS}
       maxZoom={22}
-      interactiveLayerIds={(editing ? (bmode && tool === 'select' ? ['bld-fill', 'bld-fill-near'] : ['pins-hit', 'devices-hit', 'devices', 'riser-dot', 'doors-hit', 'links-hit', 'rooms-fill', 'bld-fill', 'bld-fill-near']) : (sim ? ['devices-hit', 'devices', 'links-hit'] : ['pins-hit', 'devices-hit', 'devices', 'riser-dot', 'bld-fill', 'bld-fill-near', ...(show3d ? ['bld-3d-mass', 'bld-3d-mass-sel'] : [])])).filter((id) => !editing || id === 'pins-hit' || pickableLayer(id, lay))}
+      interactiveLayerIds={(editing ? (bmode && tool === 'select' ? ['bld-fill', 'bld-fill-near'] : [...(show3d || overview ? [] : ['issues-hit']), 'pins-hit', 'devices-hit', 'devices', 'riser-dot', 'doors-hit', 'links-hit', 'rooms-fill', 'bld-fill', 'bld-fill-near']) : (sim ? ['devices-hit', 'devices', 'links-hit'] : ['pins-hit', 'devices-hit', 'devices', 'riser-dot', 'bld-fill', 'bld-fill-near', ...(show3d ? ['bld-3d-mass', 'bld-3d-mass-sel'] : [])])).filter((id) => !editing || id === 'pins-hit' || pickableLayer(id, lay))}
       boxZoom={false}
       // Pratinjau di dalam halaman yang di-scroll: roda/1 jari menggulir halaman, Ctrl+roda/2 jari menggeser peta
       cooperativeGestures={preview}
@@ -1292,6 +1301,22 @@ export default function MapView({
         <Layer id="riser-dot" type="circle" minzoom={FLOOR_ZOOM} layout={{ visibility: showLinks && !show3d ? 'visible' : 'none' }} paint={{ 'circle-radius': 10, 'circle-color': pal.link.riserFill, 'circle-opacity': 0.9, 'circle-stroke-width': 2.5, 'circle-stroke-color': ['coalesce', ['get', 'color'], ['case', ['get', 'down'], pal.sig.down, pal.link.fiber]] }} />
         <Layer id="riser-label" type="symbol" minzoom={18.5} layout={{ 'text-field': ['get', 'text'], 'text-size': 10, 'text-anchor': 'left', 'text-offset': [1.4, 0], 'text-font': ['PlusJakartaSans-Bold'], 'text-padding': 3, visibility: showLabels && showLinks && !show3d ? 'visible' : 'none' }} paint={{ 'text-color': pal.surface.fg, 'text-halo-color': pal.room.halo, 'text-halo-width': 2 }} />
       </Source>
+      {editing && !overview && !show3d && (
+        <Source id="issues" type="geojson" data={issuesData}>
+          <Layer
+            id="issues"
+            type="circle"
+            layout={{ 'circle-sort-key': ['match', ['get', 'severity'], 'err', 1, 0] }}
+            paint={{
+              'circle-radius': ['match', ['get', 'severity'], 'err', issueRadius('err'), issueRadius('warn')],
+              'circle-color': ['match', ['get', 'severity'], 'err', pal.sig.down, pal.sig.warn],
+              'circle-stroke-width': 1.5,
+              'circle-stroke-color': pal.surface.bg,
+            }}
+          />
+          <Layer id="issues-hit" type="circle" paint={{ 'circle-radius': hitPx.device, 'circle-opacity': 0 }} />
+        </Source>
+      )}
       {!show3d && <EditorLayer />}
       <UnderlayLayer />
       <ApPlannerLayer buildingId={building.id} level={level} visible={!overview && !show3d} />

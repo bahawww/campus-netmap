@@ -38,6 +38,7 @@ export type PickTarget =
   | { kind: 'riser'; id: string | null; level: number | null; building: string | null }
   | { kind: 'floor'; id: null; level: number; building: string; floorKind: 'slab' | 'stair' | 'ghost'; at: Pt }
   | { kind: 'mass'; id: string; level: number | null; building: string }
+  | { kind: 'issue'; id: string; level: number | null; building: string | null }
   | { kind: 'building'; id: string; level: number | null; building: string }
   | { kind: 'none'; id: null; level: null; building: null }
 
@@ -54,6 +55,11 @@ const str = (p: Record<string, unknown> | null | undefined, k: string): string |
 const num = (p: Record<string, unknown> | null | undefined, k: string): number | undefined => {
   const v = p?.[k]
   return typeof v === 'number' ? v : undefined
+}
+
+const hasIssueIds = (p: Record<string, unknown> | null | undefined): boolean => {
+  const v = p?.ids
+  return typeof v === 'string' ? v !== '[]' : Array.isArray(v) && v.length > 0
 }
 
 const twinFloorLevel = (twin: TwinHit | null): number | undefined =>
@@ -166,6 +172,14 @@ function resolveClick(input: PickInput): PickTarget {
       if (lid) return { kind: 'cable', id: lid, level: null, building: null }
     }
     return NONE
+  }
+
+  // Penanda isu (hanya edit 2D): di atas perangkat/kabel di bawahnya, di bawah mode khusus (sim, pilih gedung, alat selain pilih)
+  // Penanda tanpa ids (bentuk lantai fo-*) tidak memegang klik; MapLibre bisa mengirim array sebagai string JSON "[]"
+  const issueHit = feats.find((x) => x.layer.id === 'issues-hit' && hasIssueIds(x.properties))
+  const issueId = str(issueHit?.properties, 'id')
+  if (issueId && editing && !show3d && !overview && !bmode && tool === 'select') {
+    return { kind: 'issue', id: issueId, level: num(issueHit?.properties, 'level') ?? null, building: str(issueHit?.properties, 'bid') ?? null }
   }
 
   const rs = feats.find((x) => x.layer.id === 'riser-dot')
