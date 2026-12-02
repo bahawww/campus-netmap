@@ -71,13 +71,15 @@ const CHECKS: Record<Kind, Check> = {
 }
 
 // Relasi: entitas harus menunjuk ke gedung/perangkat/ruangan yang ada (dicek terhadap isi dokumen setelah transaksi)
-function relation(doc: Doc, kind: Kind, v: Record<string, V>): string | null {
+function relation(doc: Doc, kind: Kind, v: Record<string, V>, old?: V): string | null {
   const has = (k: Kind, key: V) => doc.getMap(k).has(String(key))
   if (kind === 'links') return need(has('devices', v.a) && has('devices', v.b), 'ujung kabel tidak ada')
   if (kind === 'buildings') return null
   const p = props(v)
   const b = doc.getMap('buildings').get(String(p.building))
-  const levelOk = !isObj(b) || !Array.isArray(b.floors) || b.floors.some((f) => isObj(f) && f.level === p.level) // lantai harus ada di gedungnya
+  const op = isObj(old) ? props(old) : null
+  const same = !!op && op.building === p.building && op.level === p.level // data lama berlevel yatim tetap boleh diedit (geser/ganti nama); hanya pindah ke lantai yang tak ada yang ditolak
+  const levelOk = same || !isObj(b) || !Array.isArray(b.floors) || b.floors.some((f) => isObj(f) && f.level === p.level) // lantai harus ada di gedungnya
   return first(need(has('buildings', p.building), 'gedung tidak ada'), need(levelOk, 'lantai tidak ada di gedung'), kind === 'doors' ? need(has('rooms', p.room), 'ruangan pintu tidak ada') : null)
 }
 
@@ -111,13 +113,13 @@ function removedFloorInUse(doc: Doc, bid: string, oldVal: V, curVal: V): boolean
   return false
 }
 
-export function checkEntity(doc: Doc, kind: Kind, key: string, v: V): string | null {
+export function checkEntity(doc: Doc, kind: Kind, key: string, v: V, old?: V): string | null {
   if (!isObj(v)) return 'bukan objek'
   if (idOf(kind, v) !== key) return 'kunci tidak sama dengan id'
   let size = 0
   try { size = JSON.stringify(v).length } catch { return 'tidak bisa diserialisasi' }
   if (size > MAX_JSON) return 'terlalu besar'
-  return CHECKS[kind](v) ?? relation(doc, kind, v)
+  return CHECKS[kind](v) ?? relation(doc, kind, v, old)
 }
 
 export interface Who { name: string; role: string }
@@ -180,7 +182,7 @@ export function attachValidator(doc: Doc, whoOf: (origin: unknown) => Who | null
           ? 'peran viewer'
           : m.size > MAX_ENTITIES[kind] && ch.action === 'add'
             ? 'jumlah maksimum'
-            : checkEntity(doc, kind, key, cur)
+            : checkEntity(doc, kind, key, cur, ch.oldValue)
               ?? (kind === 'buildings' && ch.action === 'update' && removedFloorInUse(doc, key, ch.oldValue, cur) ? 'lantai masih dirujuk entitas lain' : null)
         if (why) fixes.push({ kind, key, old: ch.oldValue, why, who: who.name })
       })
