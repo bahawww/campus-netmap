@@ -18,7 +18,7 @@ import Collaborators from './Collaborators'
 import Ruler from './Ruler'
 import ContextMenu from './editor/ContextMenu'
 import { follow, setPresence, useFollow, usePeers } from '../collab'
-import { buildCoverage3d, coverageCached } from '../coverage'
+import { coverageCached } from '../coverage'
 import { useAnalysis } from '../analysis'
 import { splitPreview } from '../split'
 import { effStatus, useLiveDevices } from '../live'
@@ -330,8 +330,9 @@ export default function MapView({
   const cables3dRef = useRef<{ layer: import('./cables3d').Cables3dLayer; build: typeof import('./cables3d').buildCables3d } | null>(null)
   const labels3dRef = useRef<{ layer: import('./labels3d').Labels3dLayer; build: typeof import('./labels3d').buildLabels3d } | null>(null)
   const twin3dRef = useRef<{ layer: Twin3dLayer } | null>(null)
+  const cov3dRef = useRef<{ layer: import('./coverage3d').Coverage3dLayer } | null>(null)
   const explodeRef = useRef(EXPLODE_DEFAULT)
-  const twin = useTwin3d({ mapRef, show3d, devices, links, traceColor: pal.b3d.trace, cables: cables3dRef, labels: labels3dRef, scene: twin3dRef, explodeRef, onEscape: () => setCablePopup(null) })
+  const twin = useTwin3d({ mapRef, show3d, devices, links, traceColor: pal.b3d.trace, cables: cables3dRef, labels: labels3dRef, scene: twin3dRef, coverage: cov3dRef, explodeRef, onEscape: () => setCablePopup(null) })
   // 3D: perangkat terpilih (dari peta, daftar, atau pencarian) langsung menampilkan jalur ke inti
   useEffect(() => { if (show3d) twin.setTraceSel(selectedId ? { kind: 'dev', id: selectedId } : null) }, [show3d, selectedId]) // eslint-disable-line react-hooks/exhaustive-deps
   const hiddenFloor = (b: string, lv: number) => show3d && !overview && b === building.id && floorTier(twin.mode, true, lv, level) === 3
@@ -395,7 +396,7 @@ export default function MapView({
       const add = () => {
         if (dead || m.getLayer(id)) return
         // Dipasang sebelum layer transparan agar kabel di balik massing tetangga tidak terpotong depth buffer
-        m.addLayer(layer, m.getLayer('coverage-3d') ? 'coverage-3d' : undefined)
+        m.addLayer(layer, m.getLayer('coverage-3d') ? 'coverage-3d' : m.getLayer('bld-3d-mass') ? 'bld-3d-mass' : undefined)
         const d = cablesDataRef.current
         layer.update(d.showLinks ? mod.buildCables3d(d.links, d.devices, d.live, d.pal, { k: explodeRef.current, hidden: d.hidden }) : [])
         layer.setExplode(explodeRef.current)
@@ -432,7 +433,7 @@ export default function MapView({
         if (dead || m.getLayer(id)) return
         // Sebelum kabel, coverage-3d & massing transparan: perangkat pekat menulis depth dulu, kaca (tanpa depth write) tidak memotong layer sesudahnya.
         // Urutan tetap twin → kabel → coverage apa pun urutan selesai import-nya ('cables-3d' = CABLES_3D_LAYER_ID; literal agar cables3d tetap lazy)
-        m.addLayer(layer, m.getLayer('cables-3d') ? 'cables-3d' : m.getLayer('coverage-3d') ? 'coverage-3d' : undefined)
+        m.addLayer(layer, m.getLayer('cables-3d') ? 'cables-3d' : m.getLayer('coverage-3d') ? 'coverage-3d' : m.getLayer('bld-3d-mass') ? 'bld-3d-mass' : undefined)
         const c = twinDataRef.current
         layer.setBuilding(c.bld.storeys, c.bld.anchor)
         layer.setDevices(c.devs)
@@ -547,8 +548,38 @@ export default function MapView({
     }),
   }), [doorsData, rooms])
   const coverage = useMemo(() => (showCoverage && !overview && !focusOn ? coverageCached(building, level, rooms, devices, wallDb) : null), [showCoverage, overview, focusOn, building, level, rooms, devices, wallDb])
-  // Lembar coverage 3D di atas pelat lantai aktif; basement dilewati karena 3D mulai dari level 0
-  const coverage3d = useMemo<GeoJSON.FeatureCollection>(() => (show3d && coverage && level >= 0 ? buildCoverage3d(coverage, elevation(building.id, level)) : EMPTY_FC), [show3d, coverage, building, level])
+  // Heatmap 3D halus (coverage3d.ts): dimuat lazy saat 3D aktif, ditempatkan sesudah twin-3d & cables-3d, sebelum bld-3d-mass
+  const covDataRef = useRef<{ coverage: ReturnType<typeof coverageCached>; z0: number; level: number; anchor: Pt | null; pal: typeof pal }>({ coverage: null, z0: 0, level, anchor: twinBld.anchor, pal })
+  covDataRef.current = { coverage: level >= 0 ? coverage : null, z0: level >= 0 ? elevation(building.id, level) : 0, level, anchor: twinBld.anchor, pal }
+  useEffect(() => {
+    const m = mapRef.current?.getMap()
+    if (!show3d || !m || !baseStyle) return
+    let dead = false, id = '', onIdle: (() => void) | null = null
+    void import('./coverage3d').then((mod) => {
+      if (dead) return
+      const layer = mod.createCoverage3dLayer(LOD_ZOOM)
+      id = layer.id
+      cov3dRef.current = { layer }
+      const add = () => {
+        if (dead || m.getLayer(id)) return
+        m.addLayer(layer, m.getLayer('bld-3d-mass') ? 'bld-3d-mass' : undefined)
+        const d = covDataRef.current
+        layer.setCoverage(d.coverage, d.z0, d.level, d.anchor, d.pal)
+        layer.setExplode(explodeRef.current)
+      }
+      if (m.isStyleLoaded()) add()
+      else { onIdle = add; m.once('idle', add) }
+    })
+    return () => {
+      dead = true
+      cov3dRef.current = null
+      if (onIdle) m.off('idle', onIdle)
+      if (id && m.getLayer(id)) m.removeLayer(id)
+    }
+  }, [show3d, baseStyle, ctxEpoch])
+  useEffect(() => {
+    if (show3d) cov3dRef.current?.layer.setCoverage(level >= 0 ? coverage : null, level >= 0 ? elevation(building.id, level) : 0, level, twinBld.anchor, pal)
+  }, [show3d, coverage, level, building.id, twinBld.anchor, pal])
   const hlIds = (a: string[] | undefined): FilterSpecification => ids(a ?? [])
   const hlColor = hl?.kind === 'impact' ? pal.sig.down : pal.sig.select
   const selected = devices.features.find((f) => f.properties.id === selectedId)
@@ -1132,9 +1163,6 @@ export default function MapView({
       <Source id="bld-3d" type="geojson" data={floors3d}>
         <Layer id="bld-3d-mass-sel" type="fill-extrusion" maxzoom={LOD_ZOOM} filter={['all', ['==', ['get', 'kind'], 'mass'], ['get', 'sel']]} layout={{ visibility: show3d ? 'visible' : 'none' }} paint={{ 'fill-extrusion-color': pal.b3d.massSel, 'fill-extrusion-base': BASE_EXPR, 'fill-extrusion-height': TOP_EXPR, 'fill-extrusion-opacity': 1, 'fill-extrusion-vertical-gradient': true }} />
         <Layer id="bld-3d-cap-sel" maxzoom={LOD_ZOOM} type="fill-extrusion" filter={['all', ['==', ['get', 'kind'], 'cap'], ['get', 'sel'], ['match', ['get', 'health'], ['warn', 'down'], true, false]]} layout={{ visibility: show3d ? 'visible' : 'none' }} paint={{ 'fill-extrusion-color': ['match', ['get', 'health'], 'down', pal.bld.outlineDown, pal.bld.outlineWarn], 'fill-extrusion-base': BASE_EXPR, 'fill-extrusion-height': TOP_EXPR, 'fill-extrusion-opacity': 1, 'fill-extrusion-vertical-gradient': false }} />
-      </Source>
-      <Source id="coverage-3d" type="geojson" data={coverage3d}>
-        <Layer id="coverage-3d" type="fill-extrusion" minzoom={LOD_ZOOM} layout={{ visibility: show3d ? 'visible' : 'none' }} paint={{ 'fill-extrusion-color': ['match', ['get', 'band'], 0, pal.rssi[0], 1, pal.rssi[1], 2, pal.rssi[2], pal.rssi[3]], 'fill-extrusion-base': BASE_EXPR, 'fill-extrusion-height': TOP_EXPR, 'fill-extrusion-opacity': 0.6, 'fill-extrusion-vertical-gradient': false }} />
       </Source>
       <Layer id="bld-3d-mass" source="bld-3d" type="fill-extrusion" filter={['all', ['==', ['get', 'kind'], 'mass'], ['!', ['get', 'sel']]]} layout={{ visibility: show3d ? 'visible' : 'none' }} paint={{ 'fill-extrusion-color': pal.b3d.mass, 'fill-extrusion-base': BASE_EXPR, 'fill-extrusion-height': TOP_EXPR, 'fill-extrusion-opacity': overview ? 1 : 0.28, 'fill-extrusion-vertical-gradient': true }} />
       <Layer id="bld-3d-cap" source="bld-3d" type="fill-extrusion" filter={['all', ['==', ['get', 'kind'], 'cap'], ['!', ['get', 'sel']], ['match', ['get', 'health'], ['warn', 'down'], true, false]]} layout={{ visibility: show3d ? 'visible' : 'none' }} paint={{ 'fill-extrusion-color': ['match', ['get', 'health'], 'down', pal.bld.outlineDown, pal.bld.outlineWarn], 'fill-extrusion-base': BASE_EXPR, 'fill-extrusion-height': TOP_EXPR, 'fill-extrusion-opacity': overview ? 1 : 0.4, 'fill-extrusion-vertical-gradient': false }} />
