@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import fc from 'fast-check'
+import { MercatorCoordinate } from 'maplibre-gl'
 import { distM, mPerDeg, rectAround, rectRing, type Pt } from '../../src/geo'
 import { fromLocal, localFrame } from '../../src/components/twin3dGeom'
 import { migrateStairs, needsStairMigration, stairIndex } from '../../src/stairs'
@@ -86,6 +87,29 @@ describe('regresi bug terdahulu (properti)', () => {
           const local = localFrame(anchor)(p)
           const roundTrip = fromLocal(anchor)(local)
           expect(distM(p, roundTrip)).toBeLessThan(0.01)
+        },
+      ),
+      { numRuns: RUNS },
+    )
+  })
+
+  it('17a076e: localFrame mendarat persis di koordinat Mercator peta (meleset < 1 cm, gedung 250 m)', () => {
+    // kontrak render: model = translate(jangkar)·scale(s, −s, s); mPerDeg lama meleset ~0,7 m per 100 m utara-selatan
+    fc.assert(
+      fc.property(
+        fc.double({ min: 95, max: 141, noNaN: true }),
+        fc.double({ min: -11, max: 6, noNaN: true }),
+        fc.double({ min: -250, max: 250, noNaN: true }),
+        fc.double({ min: -250, max: 250, noNaN: true }),
+        (lng, lat, mx, my) => {
+          const anchor: Pt = [lng, lat]
+          const m = mPerDeg(lat)
+          const p: Pt = [lng + mx / m.x, lat + my / m.y]
+          const [x, y] = localFrame(anchor)(p)
+          const o = MercatorCoordinate.fromLngLat(anchor, 0), s = o.meterInMercatorCoordinateUnits()
+          const q = MercatorCoordinate.fromLngLat(p, 0)
+          expect(Math.abs(o.x + x * s - q.x) / s).toBeLessThan(0.01)
+          expect(Math.abs(o.y - y * s - q.y) / s).toBeLessThan(0.01)
         },
       ),
       { numRuns: RUNS },
