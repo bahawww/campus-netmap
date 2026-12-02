@@ -73,7 +73,7 @@ const CHECKS: Record<Kind, Check> = {
 // Relasi: entitas harus menunjuk ke gedung/perangkat/ruangan yang ada (dicek terhadap isi dokumen setelah transaksi)
 function relation(doc: Doc, kind: Kind, v: Record<string, V>, old?: V): string | null {
   const has = (k: Kind, key: V) => doc.getMap(k).has(String(key))
-  if (kind === 'links') return need(has('devices', v.a) && has('devices', v.b), 'ujung kabel tidak ada')
+  if (kind === 'links') return first(need(has('devices', v.a) && has('devices', v.b), 'ujung kabel tidak ada'), need(String(v.a) !== String(v.b), 'kabel ke perangkat itu sendiri'))
   if (kind === 'buildings') return null
   const p = props(v)
   const b = doc.getMap('buildings').get(String(p.building))

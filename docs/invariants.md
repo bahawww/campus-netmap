@@ -11,7 +11,7 @@ Dokumen ini diperbarui setelah perbaikan dari commit `958fda9` sampai `01c00dc`.
 | # | Invarian | Modul | Status |
 |---|---|---|---|
 | 1 | Level lantai unik & kontigu `0..n-1` | `src/dataStore.ts`, `src/dataFloor.ts`, `server/validate.ts` | **DIPERBAIKI + DIUJI properti** (`958fda9`, `4f34270`). Batasan: revert validator per-entitas (lihat Batasan) |
-| 2 | Referensi `building`, `level`, `room`, `a`/`b` selalu valid | `server/validate.ts` | **DIPERBAIKI + DIUJI properti** untuk `building`/`level`/`room` (`958fda9`, `4f34270`). Referensi `a`/`b` link: belum diuji ulang |
+| 2 | Referensi `building`, `level`, `room`, `a`/`b` selalu valid | `server/validate.ts` | **DIPERBAIKI + DIUJI properti** termasuk ujung kabel `a`/`b` dan `a ≠ b` di server |
 | 3 | `Floor.outline` di dalam `building.outline` & memuat isi lantainya | `src/dataStore.ts`, `src/dataFloor.ts`, `src/geo.ts`, `server/validate.ts` | **DIPERBAIKI + DIUJI properti** (`09b4a89`, `958fda9`, `4f34270`) |
 | 4 | Salinan tangga per lantai berjejak sama, `SHARED` identik, tidak melompati lantai | `src/stairs.ts`, `src/dataStairs.ts`, `src/dataStore.ts` | **DIPERBAIKI + DIUJI properti** (`958fda9`); `syncStairs` **DIUJI properti** |
 | 5 | Anak tangga teratas selalu `STEP_CLEAR` di bawah puncak pelat atas $\forall k$ | `src/components/storeys3d.ts`, `src/components/twin3d.ts` | **DIBUKTIKAN aljabar** + **DIUJI properti** |
@@ -22,7 +22,7 @@ Dokumen ini diperbarui setelah perbaikan dari commit `958fda9` sampai `01c00dc`.
 | 10 | `routeOnGrid` ortogonal, bebas `void`/`holes`, tanpa simpul kolinear berurutan | `src/cableRoute.ts` | **DIPERBAIKI + DIUJI properti** (`8153748`; kasus titik bebas di baris sel sama kini tes biasa) |
 | 11 | `migrateStairs` idempoten & deterministik | `src/stairs.ts` | **DIBUKTIKAN aljabar** + **DIUJI properti** |
 | 12 | `rev` membalik arah `stairRun`, `stairParts`, & panah tangga | `src/stairs.ts`, `src/geo.ts` | **DIUJI exhaustif** (`shape × axis × rev`) + **DIUJI properti** |
-| 13 | Keunikan ID, `freeIp`, & nama penomoran otomatis | `src/dataUtil.ts`, `src/autoNumber.ts`, `src/dataStore.ts` | **DIUJI properti** (`freeIp`, `autoNumber`) / **Risiko kolisi probabilistik** (`newId`, belum diperbaiki) |
+| 13 | Keunikan ID, `freeIp`, & nama penomoran otomatis | `src/dataUtil.ts`, `src/autoNumber.ts`, `src/dataStore.ts` | **DIUJI properti** (`freeIp`, `autoNumber`); ID entitas **DIPERBAIKI + DIBUKTIKAN** per sesi (`uid`), antar-klien probabilistik 2⁻⁴¹ |
 | 14 | Undo/Redo CRDT satu klien kembali ke snapshot semula | `src/collab.ts`, `src/dataStore.ts` | **DIUJI properti** |
 | 15 | Status live tunggal `up \| down \| none` & pembagian `floorTier` | `src/live.ts`, `src/components/twin3d.ts`, `src/topology/classify.ts` | **DIBUKTIKAN aljabar** + **DIUJI exhaustif** (`floorTier`, 216 kasus) + **DIUJI properti** |
 | 16 | Ruangan `locked` kebal terhadap aksi edit ruangan | `src/dataStore.ts`, `src/split.ts` | **DIUJI properti** (aksi ruangan). Operasi gedung/lantai **sengaja** tetap dapat mengubah ruangan terkunci (lihat Rincian) |
@@ -53,7 +53,7 @@ Dokumen ini diperbarui setelah perbaikan dari commit `958fda9` sampai `01c00dc`.
   - $\forall r \in \text{rooms} \cup \text{devices} \cup \text{doors}: \exists b \in \text{buildings}: b.\text{id} = r.\text{building} \land r.\text{level} \in \{f.\text{level} \mid f \in b.\text{floors}\}$.
   - $\forall d \in \text{doors}: \exists r \in \text{rooms}: r.\text{id} = d.\text{room}$.
   - $\forall l \in \text{links}: \exists d_a, d_b \in \text{devices}: d_a.\text{id} = l.a \land d_b.\text{id} = l.b$ (**belum diuji ulang**).
-- **Status:** **DIPERBAIKI + DIUJI properti** untuk `building`, `level`, dan `room`. Referensi `a`/`b` link belum diverifikasi pada rentang ini.
+- **Status:** **DIPERBAIKI + DIUJI properti** untuk `building`, `level`, `room`, dan ujung kabel `a`/`b`. Server kini juga menolak kabel ke perangkat itu sendiri (`a = b`), yang sebelumnya hanya dicegah di klien. Properti `tests/properties/validate.prop.test.ts`: kabel diterima ⇔ kedua ujung ada ∧ `a ≠ b` (dicek pada semua 4×4×3 kombinasi ujung/jenis). Data live alpha & beta: 0 kabel ke diri sendiri dari 26. Belum diberlakukan di server: pasangan kabel ganda (klien menolak; cek server butuh pindai semua kabel).
 - **Perbaikan:** `958fda9` (`server/validate.ts`) dan `4f34270`.
 - **Uji:** `tests/properties/validate.prop.test.ts:161` (`REGRESI: checkEntity harus menolak ruangan/perangkat/pintu di level lantai yang tidak ada di building.floors`); `tests/properties/validate.prop.test.ts:187` (`REGRESI: attachValidator harus menolak penghapusan lantai ... saat ruangan/perangkat di lantai itu masih ada`).
 - **Contoh balasan yang dulu gagal (kini diperbaiki):**
@@ -148,7 +148,10 @@ Dokumen ini diperbarui setelah perbaikan dari commit `958fda9` sampai `01c00dc`.
 - **Pernyataan formal:**
   - `freeIp(used, level)` menghasilkan IPv4 valid yang belum ada di `used` (selama $< 244$ alamat dipakai di subnet tersebut) dan menambahkannya ke `used`.
   - `readingOrder` selalu permutasi ID input dan deterministik.
-- **Status:** `freeIp` dan `autoNumber` **DIUJI properti** (`tests/properties/floorOps.prop.test.ts` `numRuns: 150`, `tests/properties/autoNumber.prop.test.ts` `numRuns: 150`). **Belum diperbaiki:** `newId()`, `newStairId()`, dan ID link/door masih memakai acak 3–4 digit base36 tanpa cek bentrok terhadap kunci yang ada (risiko kolisi probabilistik jika dipanggil berulang pada milidetik yang sama).
+- **Status:** `freeIp` dan `autoNumber` **DIUJI properti** (`tests/properties/floorOps.prop.test.ts` `numRuns: 150`, `tests/properties/autoNumber.prop.test.ts` `numRuns: 150`). **ID entitas DIPERBAIKI + DIBUKTIKAN (dalam satu sesi) + DIUJI properti** (`src/uid.ts`, `tests/properties/uid.prop.test.ts`). Semua pembuat ID (`newId`, `newStairId`, `deviceId`, ID kabel `l-`, perangkat `d-`, bookmark) memakai `uid(prefix) = prefix-T·S·R`, dengan T = `Date.now()` base36, S = penghitung sesi mod 46656 (3 digit base36, lebar tetap), R = 8 karakter dari `crypto.getRandomValues`.
+  - *Bukti (satu klien):* dua panggilan berbeda i < j menghasilkan (T_i, S_i) = (T_j, S_j) hanya bila T_i = T_j dan j − i ≡ 0 (mod 46656), yaitu ≥ 46656 ID dalam satu milidetik. Panjang T tetap selama `Date.now()` < 36⁹ (tahun 5188) dan S berlebar tetap, jadi penggabungan string injektif. ∎
+  - *Antar-klien:* probabilistik, R ≈ 41 bit; peluang bentrok untuk dua klien di milidetik dan nilai S yang sama ≈ 2⁻⁴¹.
+  - Uji regresi: 50.000 ID dengan `Date.now` dibekukan semuanya unik (implementasi lama: 4 karakter acak, 36⁴ ≈ 1,7 juta ruang → bentrok hampir pasti pada 50.000 tarikan).
 
 ### 14. Undo / Redo CRDT satu klien
 - **Pernyataan formal:** Pada satu klien tanpa konflik jarak jauh, dengan `undoManager.stopCapturing()` sebelum edit $E$: $\text{snap}(\text{undo}(E(S))) = \text{snap}(S)$ dan $\text{snap}(\text{redo}(\text{undo}(E(S)))) = \text{snap}(E(S))$.
