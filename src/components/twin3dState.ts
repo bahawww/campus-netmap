@@ -4,6 +4,7 @@ import { buildGraph } from '../analysis'
 import { EXPLODE_DEFAULT } from '../links'
 import type { Devices, Link } from '../types'
 import type { Cables3dLayer } from './cables3d'
+import type { Coverage3dLayer } from './coverage3d'
 import type { Labels3dLayer } from './labels3d'
 import type { Twin3dLayer } from './twin3dScene'
 import { EXPLODE_STATE, addBookmark, clampExplode, createTween, loadBookmarks, nextExplodePreset, saveBookmarks, startOrbit, tracePath, traceCable, type CamBookmark, type Trace, type ViewMode } from './twin3d'
@@ -13,7 +14,7 @@ import { uid } from '../uid'
 const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))
 
 // Satu pintu untuk fitur Digital Twin 3D: terurai, mode tampilan, jejak kabel, bookmark kamera, putar 360
-export function useTwin3d({ mapRef, show3d, devices, links, traceColor, cables, labels, scene, explodeRef, onEscape }: {
+export function useTwin3d({ mapRef, show3d, devices, links, traceColor, cables, labels, scene, coverage, explodeRef, onEscape }: {
   mapRef: MutableRefObject<MapRef | null>
   show3d: boolean
   devices: Devices
@@ -22,6 +23,7 @@ export function useTwin3d({ mapRef, show3d, devices, links, traceColor, cables, 
   cables: MutableRefObject<{ layer: Cables3dLayer } | null>
   labels: MutableRefObject<{ layer: Labels3dLayer } | null>
   scene: MutableRefObject<{ layer: Twin3dLayer } | null> // gedung + perangkat three.js: terurai = satu uniform
+  coverage?: MutableRefObject<{ layer: Coverage3dLayer } | null>
   explodeRef: MutableRefObject<number> // nilai render saat ini (animasi), dibaca juga oleh pemuat layer lazy
   onEscape?: () => void // Esc: tutup juga popup kabel milik peta
 }) {
@@ -38,7 +40,8 @@ export function useTwin3d({ mapRef, show3d, devices, links, traceColor, cables, 
     cables.current?.layer.setExplode(k)
     labels.current?.layer.setExplode(k)
     scene.current?.layer.setExplode(k)
-  }, [mapRef, cables, labels, scene, explodeRef])
+    coverage?.current?.layer.setExplode(k)
+  }, [mapRef, cables, labels, scene, coverage, explodeRef])
   const tween = useRef<ReturnType<typeof createTween> | null>(null)
   tween.current ??= createTween(EXPLODE_DEFAULT, apply)
   const explodeTarget = useRef(EXPLODE_DEFAULT) // tujuan akhir; E bersiklus dari sini, bukan dari nilai animasi, supaya tekan cepat tidak batal

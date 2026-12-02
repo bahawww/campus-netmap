@@ -36,7 +36,7 @@ const quadOk = (c: V) => {
 }
 const inRange = (lo: number, hi: number) => (x: V) => num(x) && (x as number) >= lo && (x as number) <= hi
 
-const floor = (f: V) => isObj(f) && int(f.level) && str(f.name, 100) && opt(f.color, color) && opt(f.height, (h) => num(h) && (h as number) > 0 && (h as number) < 100) && opt(f.outline, (o) => pts(o, 3)) &&
+const floor = (f: V) => isObj(f) && int(f.level) && str(f.name, 100) && opt(f.color, color) && opt(f.height, (h) => num(h) && (h as number) > 0 && (h as number) < 100) && opt(f.slabDb, inRange(0, 40)) && opt(f.outline, (o) => pts(o, 3)) &&
   opt(f.plan, (p) => isObj(p) && str(p.file, 64) && pt(p.center) && inRange(0.01, 100_000)(p.width) && inRange(1e-3, 1e3)(p.ratio) && inRange(-360, 360)(p.rot) && inRange(0, 1)(p.opacity) &&
     opt(p.locked, (x) => typeof x === 'boolean') && opt(p.hidden, (x) => typeof x === 'boolean') && opt(p.corners, quadOk))
 
@@ -53,13 +53,13 @@ const CHECKS: Record<Kind, Check> = {
     const p = props(v), g = v.geometry as Record<string, V> | undefined
     return first(feature(v, 'Polygon'), placed(p),
       need(Array.isArray(g?.coordinates) && (g.coordinates as V[]).length >= 1 && (g.coordinates as V[]).length <= 100 && (g.coordinates as V[]).every((r) => pts(r, 4)), 'poligon tidak valid'),
-      need(oneOf('room', 'corridor', 'stair', 'void')(p.kind) && str(p.name) && opt(p.stair, id) && opt(p.seq, int) && opt(p.shape, oneOf('straight', 'landing', 'u')) && opt(p.code, (x) => str(x, 40)) && opt(p.use, (x) => str(x, 100)) && opt(p.capacity, num) && opt(p.color, color), 'properti ruangan tidak valid'))
+      need(oneOf('room', 'corridor', 'stair', 'void')(p.kind) && str(p.name) && opt(p.stair, id) && opt(p.seq, int) && opt(p.shape, oneOf('straight', 'landing', 'u')) && opt(p.code, (x) => str(x, 40)) && opt(p.use, (x) => str(x, 100)) && opt(p.capacity, num) && opt(p.color, color) && opt(p.wallMat, oneOf('drywall', 'brick', 'concrete', 'glass')), 'properti ruangan tidak valid'))
   },
   devices: (v) => {
     const p = props(v), g = v.geometry as Record<string, V> | undefined
     return first(feature(v, 'Point'), placed(p), need(pt(g?.coordinates), 'titik tidak valid'),
       need(oneOf('router', 'switch', 'ap', 'server')(p.type) && str(p.name) && str(p.ip, 100) && oneOf('up', 'down')(p.status) && str(p.room) &&
-        opt(p.model, str) && opt(p.mac, (x) => str(x, 40)) && opt(p.ports, (x) => int(x) && (x as number) >= 0) && opt(p.txPower, num) && opt(p.poeBudgetW, inRange(0, 2000)) && opt(p.poeDrawW, inRange(0, 100)) && opt(p.notes, (x) => str(x, 5000)) && opt(p.librenms, (x) => str(x, 200)) &&
+        opt(p.model, str) && opt(p.mac, (x) => str(x, 40)) && opt(p.ports, (x) => int(x) && (x as number) >= 0) && opt(p.txPower, num) && opt(p.poeBudgetW, inRange(0, 2000)) && opt(p.poeDrawW, inRange(0, 100)) && opt(p.band, oneOf('2.4', '5', '6')) && opt(p.channel, (x) => int(x) && (x as number) >= 1 && (x as number) <= 233) && opt(p.notes, (x) => str(x, 5000)) && opt(p.librenms, (x) => str(x, 200)) &&
         opt(p.portInfo, (x) => isObj(x) && Object.keys(x).length <= 1000), 'properti perangkat tidak valid'))
   },
   links: (v) => need(id(v.id) && id(v.a) && id(v.b) && oneOf('utp', 'fiber', 'wireless')(v.kind) && opt(v.via, (x) => pts(x, 0)) && opt(v.route, oneOf('straight', 'orth')) &&

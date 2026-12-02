@@ -285,3 +285,48 @@ describe('validator: field PoE (attachValidator)', async () => {
     }
   })
 })
+
+describe('validator: field RF baru (attachValidator)', async () => {
+  const { attachValidator, makeWhoOf } = await import('../server/validate')
+  const doc = new Y.Doc()
+  for (const k of KINDS) for (const v of data[k]) doc.getMap(k).set(idOf(k, v), v)
+  const conn = {}
+  delete (globalThis as { netmapValidator?: boolean }).netmapValidator
+  attachValidator(doc as never, makeWhoOf(new WeakMap([[conn, { name: 'Ed', role: 'editor' }]])), () => undefined)
+  const tick = () => new Promise((r) => setTimeout(r, 0))
+
+  it('band, channel, wallMat, slabDb sah dari editor bertahan; di luar batas ditolak', async () => {
+    const devs = doc.getMap<{ properties: Record<string, unknown> }>('devices')
+    const rooms = doc.getMap<{ properties: Record<string, unknown> }>('rooms')
+    const blds = doc.getMap<{ floors: Record<string, unknown>[] }>('buildings')
+    const did = data.devices[0].properties.id as string
+    const rid = data.rooms[0].properties.id as string
+    const bid = data.buildings[0].id as string
+
+    // Edit sah: band='5', channel=36, wallMat='concrete', slabDb=18
+    doc.transact(() => {
+      devs.set(did, { ...devs.get(did)!, properties: { ...devs.get(did)!.properties, band: '5', channel: 36 } })
+      rooms.set(rid, { ...rooms.get(rid)!, properties: { ...rooms.get(rid)!.properties, wallMat: 'concrete' } })
+      const b = blds.get(bid)!
+      blds.set(bid, { ...b, floors: [{ ...b.floors[0], slabDb: 18 }, ...b.floors.slice(1)] })
+    }, conn)
+    await tick()
+    expect(devs.get(did)!.properties.band).toBe('5')
+    expect(devs.get(did)!.properties.channel).toBe(36)
+    expect(rooms.get(rid)!.properties.wallMat).toBe('concrete')
+    expect(blds.get(bid)!.floors[0].slabDb).toBe(18)
+
+    // Edit di luar batas: ditolak & dikembalikan
+    doc.transact(() => {
+      devs.set(did, { ...devs.get(did)!, properties: { ...devs.get(did)!.properties, band: '99', channel: 999 } })
+      rooms.set(rid, { ...rooms.get(rid)!, properties: { ...rooms.get(rid)!.properties, wallMat: 'kardus' } })
+      const b = blds.get(bid)!
+      blds.set(bid, { ...b, floors: [{ ...b.floors[0], slabDb: 99 }, ...b.floors.slice(1)] })
+    }, conn)
+    await tick()
+    expect(devs.get(did)!.properties.band).toBe('5')
+    expect(devs.get(did)!.properties.channel).toBe(36)
+    expect(rooms.get(rid)!.properties.wallMat).toBe('concrete')
+    expect(blds.get(bid)!.floors[0].slabDb).toBe(18)
+  })
+})
