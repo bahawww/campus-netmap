@@ -5,6 +5,7 @@ import { useDataStore, type NewDevice, type NewRoom } from './dataStore'
 import { undo, undoManager } from './collab'
 import { toast } from './components/ui/Toast'
 import { stairInfo } from './stairs'
+import { floorBelow, floorOutlineError } from './dataFloor'
 import { cutTargets } from './split'
 import { categoryOf, isPickable } from './editorLayers'
 import { useMapStore } from './store'
@@ -12,11 +13,15 @@ import type { DeviceType, LinkKind, StairShape } from './types'
 
 export type Tool = 'select' | 'rect' | 'poly' | 'device' | 'link' | 'brect' | 'bpoly' | 'ruler' | 'door' | 'stair' | 'void' | 'split' // brect/bpoly = gambar denah gedung baru
 export type Mode = 'rooms' | 'building'
+export type Shape = 'building' | 'floor' // mode building: yang digambar/diubah = denah gedung, atau bentuk lantai aktif (Floor.outline)
 export type Arrange = 'left' | 'cx' | 'right' | 'top' | 'cy' | 'bottom' | 'distH' | 'distV'
 
 interface EditorState {
   editing: boolean
-  mode: Mode // rooms: edit lantai/ruangan/perangkat, building: edit denah gedung aktif
+  mode: Mode // rooms: edit lantai/ruangan/perangkat, building: edit denah gedung aktif (atau bentuk lantai aktif, lihat shape)
+  shape: Shape
+  setShape: (s: Shape) => void
+  setFloorShape: (pts: Pt[]) => boolean // ganti bentuk lantai aktif (tanpa membawa isi); ditolak = false + notice berisi alasannya
   notice: string
   tool: Tool
   deviceType: DeviceType // jenis perangkat yang ditaruh oleh alat 'device'
@@ -127,21 +132,25 @@ export const devicesHere = () => (useDataStore.getState().data?.devices.features
 const pickableHere = <T extends { properties: object }>(fs: T[]) => fs.filter((f) => isPickable(categoryOf(f)))
 
 const OUT = 'Di luar denah gedung'
+const NO_OWN = 'Lantai ini mengikuti denah gedung: buat bentuk sendiri dulu (Struktur → Bentuk lantai)'
 export const activeBuilding = () => useDataStore.getState().data?.buildings.find((b) => b.id === useMapStore.getState().buildingId)
 
 // Kotak target snap. Mode gedung / gambar gedung: denah gedung lain. Selain itu: denah gedung aktif + ruangan lain di lantai ini.
+// Menggambar/mengubah denah gedung (bukan bentuk lantai): target = gedung lain
+const aimsBuildings = () => { const { mode, tool, shape } = useEditor.getState(); return shape !== 'floor' && (mode === 'building' || tool === 'brect' || tool === 'bpoly') }
+// Bentuk lantai di bawah lantai aktif (onion skin); undefined = tidak ada
+const belowRing = (b: NonNullable<ReturnType<typeof activeBuilding>>) => { const l = floorBelow(b, here().level); return l === undefined ? undefined : floorShape(b, l).outline }
 export const othersBoxes = (exclude: string[]): Box[] => {
-  const { mode, tool } = useEditor.getState()
   const data = useDataStore.getState().data
-  if (mode === 'building' || tool === 'brect' || tool === 'bpoly') return (data?.buildings ?? []).filter((b) => !exclude.includes(b.id)).map((b) => bbox(b.outline))
+  if (aimsBuildings()) return (data?.buildings ?? []).filter((b) => !exclude.includes(b.id)).map((b) => bbox(b.outline))
   const b = activeBuilding()
-  return [...(b ? [bbox(b.outline)] : []), ...roomsHere().filter((f) => !exclude.includes(f.properties.id)).map((f) => bbox(open(f.geometry.coordinates[0])))]
+  const below = b && belowRing(b)
+  return [...(b ? [bbox(b.outline)] : []), ...(useEditor.getState().shape === 'floor' && below ? [bbox(below)] : []), ...roomsHere().filter((f) => !exclude.includes(f.properties.id)).map((f) => bbox(open(f.geometry.coordinates[0])))]
 }
 
 // Target panduan sejajar: kotak (othersBoxes) + perangkat lantai ini sebagai titik. Perangkat yang ikut bergerak (id terpilih, atau di dalam ruangan terpilih) bukan target.
 export const alignTargets = (exclude: string[]): Box[] => {
-  const { mode, tool } = useEditor.getState()
-  if (mode === 'building' || tool === 'brect' || tool === 'bpoly') return othersBoxes(exclude)
+  if (aimsBuildings()) return othersBoxes(exclude)
   const moving = roomsHere().filter((f) => exclude.includes(f.properties.id)).map((f) => open(f.geometry.coordinates[0]))
   const devs = devicesHere().filter((f) => !exclude.includes(f.properties.id) && !moving.some((r) => pointInRing(f.geometry.coordinates as Pt, r)))
   return [...othersBoxes(exclude), ...devs.map((f) => pointBox(f.geometry.coordinates as Pt))]
@@ -196,17 +205,16 @@ export function snapMove(box: Box, exclude: string[], zoom: number) {
 
 // Target OSNAP ala CAD: titik sudut, titik tengah sisi, dan perangkat
 function osnapTargets(exclude: string[]) {
-  const { mode, tool } = useEditor.getState()
   const data = useDataStore.getState().data
   const out: { p: Pt; label: string }[] = []
   const ring = (pts: Pt[]) => pts.forEach((p, i) => {
     const q = pts[(i + 1) % pts.length]
     out.push({ p, label: 'Titik sudut' }, { p: [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], label: 'Titik tengah' })
   })
-  if (mode === 'building' || tool === 'brect' || tool === 'bpoly') (data?.buildings ?? []).filter((b) => !exclude.includes(b.id)).forEach((b) => { ring(b.outline as Pt[]); b.holes?.forEach((h) => ring(h as Pt[])) })
+  if (aimsBuildings()) (data?.buildings ?? []).filter((b) => !exclude.includes(b.id)).forEach((b) => { ring(b.outline as Pt[]); b.holes?.forEach((h) => ring(h as Pt[])) })
   else {
     const b = activeBuilding()
-    if (b) { const s = floorShape(b, here().level); ring(s.outline); if (s.outline !== b.outline) ring(b.outline as Pt[]); b.holes?.forEach((h) => ring(h as Pt[])) }
+    if (b) { const s = floorShape(b, here().level), own = s.outline !== b.outline; if (!(own && useEditor.getState().shape === 'floor')) ring(s.outline); if (own) ring(b.outline as Pt[]); b.holes?.forEach((h) => ring(h as Pt[])); const bl = belowRing(b); if (bl && useEditor.getState().shape === 'floor') ring(bl) }
     roomsHere().filter((f) => !exclude.includes(f.properties.id)).forEach((f) => ring(open(f.geometry.coordinates[0])))
     devicesHere().filter((f) => !exclude.includes(f.properties.id)).forEach((f) => out.push({ p: f.geometry.coordinates as Pt, label: 'Perangkat' }))
   }
@@ -297,6 +305,12 @@ export const useEditor = create<EditorState>((set, get) => {
   // Terapkan transformasi titik ke ruangan terpilih; perangkat di dalamnya ikut
   const transform = (fn: (p: Pt, c: Pt) => Pt) => {
     const b = activeBuilding()
+    if (get().mode === 'building' && get().shape === 'floor') { // bentuk lantai saja yang diputar/dibalik; isi lantai tetap di tempat
+      const o = b?.floors.find((f) => f.level === here().level)?.outline as Pt[] | undefined
+      if (!o) return set({ notice: NO_OWN })
+      const c = center(o)
+      return void get().setFloorShape(o.map((p) => fn(p, c)))
+    }
     if (get().mode === 'building' && b) {
       const c = center(b.outline)
       return useDataStore.getState().setOutline(b.id, b.outline.map((p) => fn(p, c)), (p) => fn(p, c))
@@ -310,6 +324,17 @@ export const useEditor = create<EditorState>((set, get) => {
   return {
     editing: false,
     mode: 'rooms',
+    shape: 'building',
+    setShape: (shape) => set({ shape, holeMode: false, tool: 'select', selectedIds: [], draft: [], cursor: null, guides: [], notice: '' }),
+    setFloorShape: (pts) => {
+      const { bid, level } = here()
+      const d = useDataStore.getState().data
+      const why = d ? floorOutlineError(d, bid, level, pts) : 'Data belum dimuat'
+      if (why) { set({ notice: why }); return false }
+      useDataStore.getState().setFloorOutline(bid, level, pts)
+      set({ notice: '' })
+      return true
+    },
     notice: '',
     wallMagnet: true,
     toggleWallMagnet: () => set((s) => ({ wallMagnet: !s.wallMagnet, guides: [], snapLabel: '' })),
@@ -419,15 +444,16 @@ export const useEditor = create<EditorState>((set, get) => {
         const ok = !!b && useDataStore.getState().addHole(b.id, outline)
         return set(ok ? { draft: [], cursor: null, guides: [], tool: 'select', holeMode: false, selectedIds: [], notice: '' } : { draft: [], cursor: null, guides: [], notice: 'Halaman dalam harus di dalam denah gedung dan tidak menimpa ruangan, perangkat, atau halaman lain' })
       }
+      if (get().shape === 'floor') return set(get().setFloorShape(outline) ? { draft: [], cursor: null, guides: [], tool: 'select', selectedIds: [] } : { draft: [], cursor: null, guides: [] })
       const id = useDataStore.getState().addBuilding('', outline)
       if (!id) return set({ draft: [], cursor: null, guides: [], notice: 'Denah gedung menimpa gedung lain' })
       useMapStore.getState().setBuilding(id)
       set({ draft: [], cursor: null, guides: [], tool: 'select', mode: 'rooms', selectedIds: [], notice: '' })
     },
 
-    setMode: (mode) => set({ holeMode: false, mode, tool: 'select', selectedIds: [], draft: [], cursor: null, guides: [], linkFrom: null, notice: '' }),
+    setMode: (mode) => set({ holeMode: false, shape: 'building', mode, tool: 'select', selectedIds: [], draft: [], cursor: null, guides: [], linkFrom: null, notice: '' }),
 
-    setEditing: (editing) => set((s) => ({ ...(s.gridAuto && s.grid === 1 ? { grid: 0 } : {}), gridAuto: false, holeMode: false, help: false, editing, focus: false, mode: 'rooms', notice: '', tool: 'select', selectedIds: [], draft: [], cursor: null, guides: [], linkFrom: null })),
+    setEditing: (editing) => set((s) => ({ ...(s.gridAuto && s.grid === 1 ? { grid: 0 } : {}), gridAuto: false, holeMode: false, shape: 'building', help: false, editing, focus: false, mode: 'rooms', notice: '', tool: 'select', selectedIds: [], draft: [], cursor: null, guides: [], linkFrom: null })),
     setTool: (tool, deviceType) => set((s) => ({ holeMode: false, tool, notice: '', numInput: '', snapMark: null, snapLabel: '', mode: tool === 'brect' || tool === 'bpoly' ? 'building' : s.mode, deviceType: deviceType ?? s.deviceType, draft: [], cursor: null, guides: [], selectedIds: [], linkFrom: null })),
     select: (selectedIds) => set({ selectedIds }),
     toggle: (id) => set((s) => ({ selectedIds: s.selectedIds.includes(id) ? s.selectedIds.filter((i) => i !== id) : [...s.selectedIds, id] })),
@@ -557,7 +583,8 @@ export const useEditor = create<EditorState>((set, get) => {
         }),
         ...data.addDevices(bid, level, clipboard.devices.map((c) => ({ ...c, pt: mv(c.pt), name: `${c.name} (salin)`, ip: undefined, room: undefined }))), // IP baru: salinan tidak boleh bentrok dengan aslinya
       ]
-      set({ tool: 'select', selectedIds: ids, notice: ids.length ? '' : 'Hasil tempel di luar denah gedung' })
+      const want = clipboard.rooms.length + clipboard.devices.length
+      set({ tool: 'select', selectedIds: ids, notice: !ids.length ? 'Hasil tempel di luar denah gedung' : ids.length < want ? `${want - ids.length} dari ${want} item tidak muat di bentuk lantai ini dan dilewati` : '' })
     },
 
     duplicate: () => { get().copy(); get().paste() },
@@ -590,6 +617,10 @@ export const useEditor = create<EditorState>((set, get) => {
       const dx = dxM / m.x, dy = dyM / m.y
       const data = useDataStore.getState()
       const b = activeBuilding()
+      if (get().mode === 'building' && get().shape === 'floor') {
+        const o = b?.floors.find((f) => f.level === here().level)?.outline as Pt[] | undefined
+        return o ? void get().setFloorShape(translate(o, dx, dy)) : set({ notice: NO_OWN })
+      }
       if (get().mode === 'building' && b) return data.setOutline(b.id, translate(b.outline, dx, dy), (p) => [p[0] + dx, p[1] + dy])
       const rooms = movable()
       // perangkat terpilih yang tidak ikut ruangan terpilih (yang di dalamnya sudah ikut lewat setPts)

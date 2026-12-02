@@ -45,8 +45,10 @@ const feature = (v: Record<string, V>, geom: string) => need(v.type === 'Feature
 const placed = (p: Record<string, V>) => need(id(p.id) && id(p.building) && int(p.level), 'id/gedung/lantai tidak valid')
 
 const CHECKS: Record<Kind, Check> = {
-  buildings: (v) => need(id(v.id) && str(v.name) && pt(v.center) && num(v.zoom) && pts(v.outline, 3) && opt(v.holes, (h) => Array.isArray(h) && h.length <= 100 && h.every((r) => pts(r, 3))) &&
-    Array.isArray(v.floors) && v.floors.length >= 1 && v.floors.length <= 200 && v.floors.every(floor) && opt(v.color, color), 'gedung tidak valid'),
+  buildings: (v) => first(
+    need(id(v.id) && str(v.name) && pt(v.center) && num(v.zoom) && pts(v.outline, 3) && opt(v.holes, (h) => Array.isArray(h) && h.length <= 100 && h.every((r) => pts(r, 3))) &&
+      Array.isArray(v.floors) && v.floors.length >= 1 && v.floors.length <= 200 && v.floors.every(floor) && opt(v.color, color), 'gedung tidak valid'),
+    need(!Array.isArray(v.floors) || new Set(v.floors.map((f) => (isObj(f) ? f.level : f))).size === v.floors.length, 'level lantai ganda')),
   rooms: (v) => {
     const p = props(v), g = v.geometry as Record<string, V> | undefined
     return first(feature(v, 'Polygon'), placed(p),
@@ -74,7 +76,9 @@ function relation(doc: Doc, kind: Kind, v: Record<string, V>): string | null {
   if (kind === 'links') return need(has('devices', v.a) && has('devices', v.b), 'ujung kabel tidak ada')
   if (kind === 'buildings') return null
   const p = props(v)
-  return first(need(has('buildings', p.building), 'gedung tidak ada'), kind === 'doors' ? need(has('rooms', p.room), 'ruangan pintu tidak ada') : null)
+  const b = doc.getMap('buildings').get(String(p.building))
+  const levelOk = !isObj(b) || !Array.isArray(b.floors) || b.floors.some((f) => isObj(f) && f.level === p.level) // lantai harus ada di gedungnya
+  return first(need(has('buildings', p.building), 'gedung tidak ada'), need(levelOk, 'lantai tidak ada di gedung'), kind === 'doors' ? need(has('rooms', p.room), 'ruangan pintu tidak ada') : null)
 }
 
 // Kunci `gone` (sudah terhapus dari kind) yang masih dirujuk entitas lain di isi dokumen sekarang.
@@ -86,6 +90,25 @@ function stillReferenced(doc: Doc, kind: Kind, gone: Set<string>): Set<string> {
   if (kind === 'rooms') scan('doors', (v) => [props(v).room])
   if (kind === 'devices') scan('links', (v) => [v.a, v.b])
   return hit
+}
+
+// Lantai yang dihapus dari floors[] gedung namun masih dipakai ruangan/perangkat/pintu di level tersebut.
+function removedFloorInUse(doc: Doc, bid: string, oldVal: V, curVal: V): boolean {
+  if (!isObj(oldVal) || !Array.isArray(oldVal.floors) || !isObj(curVal) || !Array.isArray(curVal.floors)) return false
+  const cur = new Set(curVal.floors.filter(isObj).map((f) => f.level))
+  const gone = new Set(oldVal.floors.filter(isObj).map((f) => f.level).filter((l) => !cur.has(l)))
+  if (!gone.size) return false
+  for (const k of ['rooms', 'devices', 'doors'] as const) {
+    let hit = false
+    doc.getMap(k).forEach((v) => {
+      if (!hit && isObj(v)) {
+        const p = props(v)
+        if (String(p.building) === bid && gone.has(p.level)) hit = true
+      }
+    })
+    if (hit) return true
+  }
+  return false
 }
 
 export function checkEntity(doc: Doc, kind: Kind, key: string, v: V): string | null {
@@ -152,7 +175,13 @@ export function attachValidator(doc: Doc, whoOf: (origin: unknown) => Who | null
       const gone = new Map<string, unknown>()
       ev.changes.keys.forEach((ch, key) => {
         if (ch.action === 'delete' && who.role !== 'viewer') { gone.set(key, ch.oldValue); return } // diperiksa di bawah terhadap isi akhir transaksi
-        const why = who.role === 'viewer' ? 'peran viewer' : m.size > MAX_ENTITIES[kind] && ch.action === 'add' ? 'jumlah maksimum' : checkEntity(doc, kind, key, m.get(key))
+        const cur = m.get(key)
+        const why = who.role === 'viewer'
+          ? 'peran viewer'
+          : m.size > MAX_ENTITIES[kind] && ch.action === 'add'
+            ? 'jumlah maksimum'
+            : checkEntity(doc, kind, key, cur)
+              ?? (kind === 'buildings' && ch.action === 'update' && removedFloorInUse(doc, key, ch.oldValue, cur) ? 'lantai masih dirujuk entitas lain' : null)
         if (why) fixes.push({ kind, key, old: ch.oldValue, why, who: who.name })
       })
       // Hapus yang meninggalkan rujukan menggantung (klien sah menghapus berantai dalam satu transaksi) dikembalikan
