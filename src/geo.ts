@@ -123,7 +123,8 @@ export function polysOverlap(a: Pt[], b: Pt[]) {
   if (a.some((p) => strictIn(p, b)) || b.some((p) => strictIn(p, a))) return true
   for (let i = 0; i < a.length; i++) for (let j = 0; j < b.length; j++) if (cross(a[i], a[(i + 1) % a.length], b[j], b[(j + 1) % b.length])) return true
   const c = center(a)
-  if (strictIn(c, b) || strictIn(center(b), a)) return true
+  const cb = center(b) // pusat bbox poligon cekung bisa di luar poligonnya sendiri: hanya bukti bila di dalam keduanya
+  if ((pointInRing(c, a) && strictIn(c, b)) || (pointInRing(cb, b) && strictIn(cb, a))) return true
   // Poligon cekung berimpit (mis. U di atas U): semua sudut di tepi dan pusat bbox di luar. Uji titik sedikit ke dalam dari tengah tiap sisi
   return inwardPts(a).some((p) => strictIn(p, b)) || inwardPts(b).some((p) => strictIn(p, a))
 }
@@ -134,7 +135,8 @@ export const ringInRing = (inner: Pt[], outer: Pt[]) =>
   && !inner.some((p, i) => outer.some((c, j) => cross(p, inner[(i + 1) % inner.length], c, outer[(j + 1) % outer.length])))
 // Ring sederhana: tidak ada dua sisi tak-bersebelahan yang saling silang (bentuk dasi kupu-kupu ditolak)
 export const simpleRing = (r: Pt[]) => !r.some((p, i) => r.some((c, j) => j > i + 1 && !(i === 0 && j === r.length - 1) && cross(p, r[(i + 1) % r.length], c, r[(j + 1) % r.length])))
-// Titik ~5 cm ke dalam dari tengah tiap sisi (arah dalam dari orientasi ring); dinding bersama tetap tidak dianggap tumpang tindih
+// Titik ~5 cm ke dalam dari tengah tiap sisi (arah dalam dari orientasi ring); dinding bersama tetap tidak dianggap tumpang tindih.
+// Titik yang jatuh di luar ring sendiri (bagian lebih tipis dari 5 cm) dibuang: bukan bukti tumpang tindih
 function inwardPts(r: Pt[]): Pt[] {
   let s = 0
   for (let i = 0; i < r.length; i++) { const p = r[i], q = r[(i + 1) % r.length]; s += p[0] * q[1] - q[0] * p[1] }
@@ -142,7 +144,7 @@ function inwardPts(r: Pt[]): Pt[] {
   return r.flatMap((p, i) => {
     const q = r[(i + 1) % r.length], dx = q[0] - p[0], dy = q[1] - p[1], len = Math.hypot(dx, dy)
     return len ? [[(p[0] + q[0]) / 2 - (sign * dy * d) / len, (p[1] + q[1]) / 2 + (sign * dx * d) / len] as Pt] : []
-  })
+  }).filter((p) => pointInRing(p, r))
 }
 
 // Ortho ala CAD: arah dari `from` ke p dibulatkan ke kelipatan `step` derajat, panjang tetap

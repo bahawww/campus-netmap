@@ -27,13 +27,17 @@ function vertexAt(r: Pt[], p: Pt): number {
   return best + 1
 }
 
-// Buang titik ganda dan titik segaris (termasuk duri bolak-balik di garis potong yang menyusuri dinding); cincin dalam meter
+// Buang titik ganda dan duri bolak-balik (garis potong yang menyusuri dinding); cincin dalam meter.
+// Titik segaris yang searah DIBIARKAN: itu titik potong yang juga dipakai bagian tetangga; membuangnya di satu bagian saja membuat
+// keduanya tumpang tindih sejauh toleransi (temuan fast-check). Duri = arah berbalik (dot < 0) dan segaris: luasnya nol, aman dibuang.
+const DUP = 1e-6 // m
 function clean(r: Pt[]): Pt[] {
   const o = r.slice()
   for (let k = 0; o.length >= 3 && k < o.length; ) {
     const a = o[(k + o.length - 1) % o.length], v = o[k], b = o[(k + 1) % o.length]
-    const u = sub(v, a), w = sub(b, v)
-    if (Math.hypot(u[0], u[1]) < EPS || Math.abs(cross(u, w)) < EPS * Math.max(Math.hypot(u[0], u[1]), Math.hypot(w[0], w[1]))) { o.splice(k, 1); k = 0 } else k++
+    const u = sub(v, a), w = sub(b, v), lu = Math.hypot(u[0], u[1]), lw = Math.hypot(w[0], w[1])
+    const spike = dot(u, w) < 0 && Math.abs(cross(u, w)) < EPS * Math.max(lu, lw)
+    if (lu < DUP || spike) { o.splice(k, 1); k = 0 } else k++
   }
   return o
 }
