@@ -28,9 +28,11 @@ export default function App() {
   useEffect(() => { if (legacy) navigate(`/digital-twin?node=${legacy[1]}`, { replace: true }) }, [legacy?.[1]]) // eslint-disable-line react-hooks/exhaustive-deps
   if (legacy) return null
 
-  // Perangkat dan Alarm: panel terbelah, /perangkat/:id dan /alarm/:id membuka halaman yang sama dengan item terpilih
+  // Perangkat, Alarm, Laporan, Akses: panel terbelah, /perangkat/:id, /alarm/:id, /laporan/:gedung, /akses/:pengguna membuka halaman yang sama dengan item terpilih
   const detail = /^\/perangkat\/([^/]+)$/.exec(path)
   const alarmDetail = /^\/alarm\/([^/]+)$/.exec(path)
+  const reportDetail = /^\/laporan\/([^/]+)$/.exec(path)
+  const userDetail = /^\/akses\/([^/]+)$/.exec(path)
   // Layar dinding tanpa Shell, termasuk saat chunk-nya dimuat
   const fallback = path === '/dinding' ? null : <Shell crumbs={[{ label: 'Jaringan kampus' }]}><PanelSkeleton /></Shell>
   // Toast sekali untuk semua halaman, di luar Suspense supaya tetap ada saat chunk dimuat
@@ -41,11 +43,11 @@ export default function App() {
         : path === '/digital-twin' ? <DigitalTwin />
         : path === '/perangkat' || detail ? <Devices id={detail ? decodeURIComponent(detail[1]) : undefined} />
         : path === '/anomali' ? <Anomalies />
-        : path === '/akses' ? <Access />
+        : path === '/akses' || userDetail ? <Access user={userDetail ? decodeURIComponent(userDetail[1]) : undefined} />
         : path === '/akun' ? <Account />
         : path === '/pemantauan' ? <Monitoring />
         : path === '/alarm' || alarmDetail ? <Alarms id={alarmDetail ? decodeURIComponent(alarmDetail[1]) : undefined} />
-        : path === '/laporan' ? <Laporan />
+        : path === '/laporan' || reportDetail ? <Laporan building={reportDetail ? decodeURIComponent(reportDetail[1]) : undefined} />
         : path === '/dinding' ? <Kiosk />
         : (
           <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Tidak ditemukan' }]}>

@@ -40,12 +40,13 @@ export function SplitPane({
   useLayoutEffect(() => { detailRef.current?.scrollTo(0, 0) }, [detailKey, detailRef])
 
   return (
-    <div className="flex h-full min-h-0 w-full min-w-0 bg-(--color-bg)">
+    <div className="flex h-full min-h-0 w-full min-w-0 bg-(--color-bg) print:block print:h-auto">
       <section
         aria-label={listLabel}
         className={cx(
           'flex min-h-0 min-w-0 flex-1 flex-col border-(--color-border) lg:w-88 lg:flex-none lg:border-r xl:w-96',
           showDetail && 'max-lg:hidden',
+          'print:hidden',
         )}
       >
         <div className="flex shrink-0 flex-col gap-2 border-b border-(--color-border) p-3">{listHeader}</div>
@@ -61,9 +62,9 @@ export function SplitPane({
         ref={detailRef}
         tabIndex={-1}
         aria-label={detailLabel}
-        className={cx('min-h-0 min-w-0 flex-1 overflow-y-auto focus:outline-none', !showDetail && 'max-lg:hidden')}
+        className={cx('min-h-0 min-w-0 flex-1 overflow-y-auto focus:outline-none print:overflow-visible', !showDetail && 'max-lg:hidden print:block')}
       >
-        <div className="sticky top-0 z-10 border-b border-(--color-border) bg-(--color-bg) p-2 lg:hidden">
+        <div className="sticky top-0 z-10 border-b border-(--color-border) bg-(--color-bg) p-2 lg:hidden print:hidden">
           <Button variant="ghost" icon={<ArrowLeft aria-hidden="true" className="size-4" />} onClick={onBack}>
             {backLabel}
           </Button>

@@ -54,6 +54,8 @@
 .maplibregl-map .maplibregl-ctrl-attrib a { color: var(--fw-fg); }
 .maplibregl-map .maplibregl-ctrl-attrib a:hover { color: var(--fw-accent); }
 .maplibregl-map .maplibregl-ctrl-attrib-button { background-color: transparent; }
+/* Teks atribusi tak dilukis sebelum MapView melipatnya (foldAttribution menambah .nm-attrib-ready); tombol i tetap ada */
+.maplibregl-map .maplibregl-ctrl-attrib:not(.nm-attrib-ready) .maplibregl-ctrl-attrib-inner { display: none; }
 .dark .maplibregl-map .maplibregl-ctrl-attrib-button { filter: invert(1); }
 .react-flow__attribution { background: var(--fw-surface) !important; color: var(--fw-muted); }
 .react-flow__attribution a { color: var(--fw-muted); }
