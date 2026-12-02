@@ -5,7 +5,7 @@ import { useDataStore } from '../../dataStore'
 import { LOCAL, setPresence, undoManager, useFollow, useMe, usePeerList, useSync, useUndo, ydoc } from '../../collab'
 import { useEditor, useEditorStable } from '../../editorStore'
 import { linkMeta, linkScope } from '../../links'
-import { findIssues, type Issue } from '../../checks'
+import { findIssues, useIssues } from '../../checks'
 import { center, open, sizeM, type Pt } from '../../geo'
 import { useEditorShortcuts } from '../editorShortcuts'
 import { floorLabel as floorLabelOf } from '../../dataUtil'
@@ -51,8 +51,8 @@ export function useEditorCtx() {
     if (keep.length !== ids.length) select(keep)
   }, [level, buildingId, select])
   // Pemeriksaan denah cukup berat (cek tumpang tindih tiap pasang ruangan): dihitung setelah data diam 400 ms, bukan di setiap frame seret
-  const [issues, setIssues] = useState<Issue[]>([])
-  useEffect(() => { if (!data) return; const t = setTimeout(() => setIssues(findIssues(data)), 400); return () => clearTimeout(t) }, [data])
+  useEffect(() => { if (!data) return; const t = setTimeout(() => useIssues.getState().setIssues(findIssues(data)), 400); return () => clearTimeout(t) }, [data])
+  useEffect(() => () => useIssues.getState().setIssues([]), [])
 
   // Buka tab Alat ketika aksi Rencana AP otomatis dipanggil
   const wantAp = useApPlannerOpen((s) => s.want)
@@ -139,6 +139,6 @@ export function useEditorCtx() {
   }
   const bsize = sizeM(building.outline as Pt[])
   const bmode = ed.mode === 'building'
-  return { buildingId, level, setLevel, setBuilding, data, renameBuilding, removeBuilding, addFloor, renameFloor, removeFloor, updateRoom, setPts, routeLinks, importAll, updateBuilding, updateFloor, swapFloors, mergeFloors, mergeBuildings, removeHole, setStairRange, setFloorOutline, ed, tool, setTool, selectedIds, select, setEditing, draft, past, sync, synced, peers, following, myName, clip, newFloor, setNewFloor, mergeFl, setMergeFl, mergeBl, setMergeBl, mergeMsg, setMergeMsg, copyFloor, setCopyFloor, sameShape, setSameShape, mergeMode, setMergeMode, tab, setTab, dismissedSelKey, setDismissedSelKey, showData, setShowData, query, setQuery, insertAt, setInsertAt, issues, setIssues, building, floors, rooms, sel, devs, devF, lenOf, scopeOf, SCOPE, crossLinks, floorLabel, floorLinks, totals, link, devName, dev, floorDoors, door, room, pts, size, c, hasSelection, selKey, showInspector, selSummary, goTo, bsize, bmode }
+  return { buildingId, level, setLevel, setBuilding, data, renameBuilding, removeBuilding, addFloor, renameFloor, removeFloor, updateRoom, setPts, routeLinks, importAll, updateBuilding, updateFloor, swapFloors, mergeFloors, mergeBuildings, removeHole, setStairRange, setFloorOutline, ed, tool, setTool, selectedIds, select, setEditing, draft, past, sync, synced, peers, following, myName, clip, newFloor, setNewFloor, mergeFl, setMergeFl, mergeBl, setMergeBl, mergeMsg, setMergeMsg, copyFloor, setCopyFloor, sameShape, setSameShape, mergeMode, setMergeMode, tab, setTab, dismissedSelKey, setDismissedSelKey, showData, setShowData, query, setQuery, insertAt, setInsertAt, building, floors, rooms, sel, devs, devF, lenOf, scopeOf, SCOPE, crossLinks, floorLabel, floorLinks, totals, link, devName, dev, floorDoors, door, room, pts, size, c, hasSelection, selKey, showInspector, selSummary, goTo, bsize, bmode }
 }
 export type EditorCtx = NonNullable<ReturnType<typeof useEditorCtx>>

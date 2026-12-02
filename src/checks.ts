@@ -1,4 +1,6 @@
-import { areaM2, floorShape, open, pointInRing, polysOverlap, unionPolys, type Pt } from './geo'
+import type { Feature, FeatureCollection, Point } from 'geojson'
+import { create } from 'zustand'
+import { areaM2, center, floorShape, linkPath, open, pointInRing, polysOverlap, unionPolys, type Pt } from './geo'
 import { outsideShape, shapeInsideBuilding } from './dataFloor'
 import { stairInfo, stairSpec } from './stairs'
 import type { Data } from './dataStore'
@@ -9,6 +11,12 @@ import { rackIssues } from './rack'
 
 // Pemeriksaan denah: daftar masalah yang bisa diklik (pindah ke gedung/lantai lalu memilih objeknya)
 export interface Issue { key: string; sev: 'err' | 'warn'; text: string; bid: string; level: number; ids: string[] }
+
+// Hasil pemeriksaan denah bersama (diisi debounced oleh editor/ctx, dibaca CheckTab, EditorPanel, dan layer peta)
+export const useIssues = create<{ issues: Issue[]; setIssues: (issues: Issue[]) => void }>((set) => ({
+  issues: [],
+  setIssues: (issues) => set({ issues }),
+}))
 
 export const isIPv4 = (s: string) => /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/.test(s.trim())
 export const isMac = (s: string) => /^[0-9a-f]{2}([:-][0-9a-f]{2}){5}$/i.test(s.trim())
@@ -84,4 +92,62 @@ export function findIssues(d: Data): Issue[] {
   byIp.forEach((fs, ip) => { if (fs.length > 1) add('err', `IP ${ip} dipakai ${fs.length} perangkat: ${fs.map((f) => f.properties.name).join(', ')}`, fs[0], fs.map((f) => f.properties.id), `dup-${ip}`) })
   out.push(...rackIssues(d.devices.features.map((f) => f.properties)))
   return out.sort((a, b) => (a.sev === b.sev ? 0 : a.sev === 'err' ? -1 : 1))
+}
+
+// Titik jangkar penanda masalah di peta 2D; null bila entitas tak ditemukan atau geometri kosong
+export function issueAnchor(issue: Issue, data: Data): Pt | null {
+  if (!issue.ids.length) {
+    const b = data.buildings.find((x) => x.id === issue.bid)
+    if (!b) return null
+    const { outline } = floorShape(b, issue.level)
+    return outline.length ? center(outline) : null
+  }
+  const id = issue.ids[0]
+  const dev = data.devices.features.find((f) => f.properties.id === id)
+  if (dev) {
+    const coords = dev.geometry.coordinates
+    return coords.length >= 2 ? (coords as Pt) : null
+  }
+  const room = data.rooms.features.find((f) => f.properties.id === id)
+  if (room) {
+    const ring = open(room.geometry.coordinates[0] ?? [])
+    return ring.length ? center(ring) : null
+  }
+  const link = data.links.find((l) => l.id === id)
+  if (link) {
+    const a = data.devices.features.find((f) => f.properties.id === link.a)
+    const b = data.devices.features.find((f) => f.properties.id === link.b)
+    if (!a || !b) return null
+    return center(linkPath(link, a.geometry.coordinates as Pt, b.geometry.coordinates as Pt))
+  }
+  return null
+}
+
+export interface IssueGeoProps {
+  id: string
+  ids: string[]
+  severity: Issue['sev']
+  bid: string
+  level: number
+}
+
+// Konversi daftar isu menjadi titik GeoJSON hanya untuk gedung dan lantai aktif
+export function issuesToGeoJSON(
+  issues: readonly Issue[],
+  data: Data,
+  buildingId: string,
+  level: number,
+): FeatureCollection<Point, IssueGeoProps> {
+  const features: Feature<Point, IssueGeoProps>[] = []
+  for (const iss of issues) {
+    if (iss.bid !== buildingId || iss.level !== level) continue
+    const pt = issueAnchor(iss, data)
+    if (!pt) continue
+    features.push({
+      type: 'Feature',
+      properties: { id: iss.key, ids: iss.ids, severity: iss.sev, bid: iss.bid, level: iss.level },
+      geometry: { type: 'Point', coordinates: pt },
+    })
+  }
+  return { type: 'FeatureCollection', features }
 }
