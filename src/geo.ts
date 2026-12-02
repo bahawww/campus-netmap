@@ -128,13 +128,49 @@ export function polysOverlap(a: Pt[], b: Pt[]) {
   // Poligon cekung berimpit (mis. U di atas U): semua sudut di tepi dan pusat bbox di luar. Uji titik sedikit ke dalam dari tengah tiap sisi
   return inwardPts(a).some((p) => strictIn(p, b)) || inwardPts(b).some((p) => strictIn(p, a))
 }
-// Cincin `inner` di dalam `outer` (menempel tepi boleh): sudut dan titik tengah sisi di dalam, dan tidak ada sisi yang saling silang.
-// Cek sudut saja tidak cukup untuk `outer` cekung (sisi bisa memotong takik bentuk-L)
-export const ringInRing = (inner: Pt[], outer: Pt[]) =>
-  inner.every((p, i) => { const q = inner[(i + 1) % inner.length]; return inRing(p, outer) && inRing([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], outer) })
-  && !inner.some((p, i) => outer.some((c, j) => cross(p, inner[(i + 1) % inner.length], c, outer[(j + 1) % outer.length])))
-// Ring sederhana: tidak ada dua sisi tak-bersebelahan yang saling silang (bentuk dasi kupu-kupu ditolak)
-export const simpleRing = (r: Pt[]) => !r.some((p, i) => r.some((c, j) => j > i + 1 && !(i === 0 && j === r.length - 1) && cross(p, r[(i + 1) % r.length], c, r[(j + 1) % r.length])))
+const EPS_SEG = 1e-12 // ~0,1 µm: toleransi pembulatan titik menyentuh ruas
+function segProj(p: Pt, a: Pt, b: Pt) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy
+  const t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0
+  return { t, d: Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy) }
+}
+// Cincin `inner` di dalam `outer` (menempel tepi boleh): sudut dan titik tengah setiap sub-ruas (dipecah di titik sudut `outer` yang disentuh) di dalam, dan tidak ada sisi yang saling silang.
+// Cek sudut dan satu titik tengah saja tidak cukup untuk `outer` cekung yang takiknya disentuh persis oleh satu sisi panjang `inner`.
+export function ringInRing(inner: Pt[], outer: Pt[]): boolean {
+  for (let i = 0; i < inner.length; i++) {
+    const p = inner[i], q = inner[(i + 1) % inner.length]
+    if (!inRing(p, outer)) return false
+    const ts = [0, 1]
+    for (let j = 0; j < outer.length; j++) {
+      const c = outer[j], d = outer[(j + 1) % outer.length]
+      if (cross(p, q, c, d)) return false
+      const s = segProj(c, p, q)
+      if (s.t > 0 && s.t < 1 && s.d <= 2e-7) ts.push(s.t)
+    }
+    ts.sort((a, b) => a - b)
+    for (let k = 0; k + 1 < ts.length; k++) {
+      if (ts[k + 1] - ts[k] <= EPS_SEG) continue
+      const m = (ts[k] + ts[k + 1]) / 2
+      if (!inRing([p[0] + (q[0] - p[0]) * m, p[1] + (q[1] - p[1]) * m], outer)) return false
+    }
+  }
+  return true
+}
+// Ring sederhana: minimal 3 titik, tanpa dua sisi tak-bersebelahan saling silang/sentuh, tanpa lipat balik 180° atau simpul berulang
+export function simpleRing(r: Pt[]): boolean {
+  const n = r.length
+  if (n < 3) return false
+  for (let i = 0; i < n; i++) {
+    const a = r[i], b = r[(i + 1) % n], c = r[(i + 2) % n]
+    if (segProj(c, a, b).d <= EPS_SEG || segProj(a, b, c).d <= EPS_SEG) return false
+    for (let j = i + 2; j < n; j++) {
+      if (i === 0 && j === n - 1) continue
+      const u = r[j], v = r[(j + 1) % n]
+      if (cross(a, b, u, v) || segProj(u, a, b).d <= EPS_SEG || segProj(v, a, b).d <= EPS_SEG || segProj(a, u, v).d <= EPS_SEG || segProj(b, u, v).d <= EPS_SEG) return false
+    }
+  }
+  return true
+}
 // Titik ~5 cm ke dalam dari tengah tiap sisi (arah dalam dari orientasi ring); dinding bersama tetap tidak dianggap tumpang tindih.
 // Titik yang jatuh di luar ring sendiri (bagian lebih tipis dari 5 cm) dibuang: bukan bukti tumpang tindih
 function inwardPts(r: Pt[]): Pt[] {
