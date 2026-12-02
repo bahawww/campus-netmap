@@ -2,7 +2,9 @@ import type { ExpressionSpecification } from 'maplibre-gl'
 import type Graph from 'graphology'
 import { shortestPath } from '../analysis'
 import { EXPLODE_DEFAULT, EXPLODE_MAX, Z_EXAG } from '../links'
+import type { ColorMode } from '../telemetry'
 import type { TraceSel, TwinView, TwinViewState } from '../twinView'
+import type { SectionState } from './twin3dSection'
 export type { TraceSel, TwinView, TwinViewState }
 
 // ── Terurai: slider + preset ────────────────────────────────────────────────
@@ -88,6 +90,8 @@ export interface CamBookmark {
   showCoverage?: boolean
   showLinks?: boolean
   traceSel?: TraceSel | null
+  colorMode?: ColorMode
+  section?: SectionState
 }
 export const BOOKMARK_MAX = 6
 const BM_KEY = 'netmap.twin3d.cams'

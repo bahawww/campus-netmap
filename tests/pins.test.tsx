@@ -7,6 +7,7 @@ import { useMapStore } from '../src/store'
 
 vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
 const { useMe } = await import('../src/collab')
+const { useDataStore } = await import('../src/dataStore')
 const { default: PinsSection } = await import('../src/components/PinsSection')
 
 const PINS: SpatialPin[] = [
@@ -80,7 +81,30 @@ describe('PinsSection render', () => {
     usePinUi.setState({ selectedPinId: 'p-open-1' })
     render(<PinsSection data={DATA} />)
     expect(screen.queryByText('Pin')).toBeNull()
+    expect(screen.queryByText('Ubah')).toBeNull()
     expect(screen.queryByText('Tandai selesai')).toBeNull()
     expect(screen.queryByText('Hapus')).toBeNull()
+  })
+
+  it('editor bisa membuka form edit pin, membatasi panjang, dan menyimpan lewat updatePin', () => {
+    const spy = vi.spyOn(useDataStore.getState(), 'updatePin').mockImplementation(() => undefined)
+    usePinUi.setState({ selectedPinId: 'p-open-1' })
+    render(<PinsSection data={DATA} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ubah' }))
+    const titleInput = screen.getByLabelText('Edit judul pin isu') as HTMLInputElement
+    const noteInput = screen.getByLabelText('Edit catatan pin isu') as HTMLTextAreaElement
+    expect(titleInput.maxLength).toBe(120)
+    expect(noteInput.maxLength).toBe(1000)
+
+    fireEvent.change(titleInput, { target: { value: 'J'.repeat(130) } })
+    fireEvent.change(noteInput, { target: { value: 'N'.repeat(1050) } })
+    fireEvent.submit(titleInput.closest('form')!)
+
+    expect(spy).toHaveBeenCalledWith('p-open-1', {
+      title: 'J'.repeat(120),
+      note: 'N'.repeat(1000),
+    })
+    spy.mockRestore()
   })
 })

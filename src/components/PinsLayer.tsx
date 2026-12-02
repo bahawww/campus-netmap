@@ -8,6 +8,7 @@ import type { MapPalette } from '../mapPalette'
 import { PIN_NOTE_MAX, PIN_TITLE_MAX, pinsToGeoJSON, usePinUi, type SpatialPin } from '../pins'
 import type { Building } from '../types'
 import { cx, input } from '../ui'
+import PinEditForm from './PinEditForm'
 import { Button } from './ui/Button'
 
 const FLOOR_ZOOM = 17.5
@@ -34,6 +35,7 @@ export default function PinsLayer({ pins, buildings, show3d, showLabels, pal, on
 
   const [title, setTitle] = useState('')
   const [note, setNote] = useState('')
+  const [editingPinId, setEditingPinId] = useState<string | null>(null)
 
   const pinsData = useMemo(() => pinsToGeoJSON(pins, (p) => onFloor(p)), [pins, onFloor])
   const selectedPin = useMemo(() => (selectedPinId ? pins.find((p) => p.id === selectedPinId) : undefined), [pins, selectedPinId])
@@ -156,34 +158,48 @@ export default function PinsLayer({ pins, buildings, show3d, showLabels, pal, on
           className={POPUP_CLS}
         >
           <div className="space-y-1.5 pr-4">
-            <div className="flex items-center gap-1.5">
-              <span aria-hidden="true" className={cx('size-2 shrink-0 rounded-full', selectedPin.status === 'resolved' ? 'bg-(--color-muted)' : 'bg-(--color-warning)')} />
-              <b className="min-w-0 truncate text-caption font-title text-(--color-fg)">{selectedPin.title}</b>
-            </div>
-            {selectedPin.note && <p className="m-0 text-micro leading-snug break-words text-(--color-fg)">{selectedPin.note}</p>}
-            <div className="text-micro text-(--color-muted) tabular-nums">
-              {selectedPin.status === 'resolved' ? 'Selesai' : 'Aktif'} · {selectedPin.author || 'Anonim'} · {fmtAgo(selectedPin.createdAt)} lalu
-            </div>
-            {editable && (
-              <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => useDataStore.getState().resolvePin(selectedPin.id, selectedPin.status !== 'resolved')}
-                >
-                  {selectedPin.status === 'resolved' ? 'Buka lagi' : 'Selesai'}
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="text-(--color-error)"
-                  onClick={() => { useDataStore.getState().removePin(selectedPin.id); selectPin(null) }}
-                >
-                  Hapus
-                </Button>
-              </div>
+            {editable && editingPinId === selectedPin.id ? (
+              <PinEditForm pin={selectedPin} onDone={() => setEditingPinId(null)} />
+            ) : (
+              <>
+                <div className="flex items-center gap-1.5">
+                  <span aria-hidden="true" className={cx('size-2 shrink-0 rounded-full', selectedPin.status === 'resolved' ? 'bg-(--color-muted)' : 'bg-(--color-warning)')} />
+                  <b className="min-w-0 truncate text-caption font-title text-(--color-fg)">{selectedPin.title}</b>
+                </div>
+                {selectedPin.note && <p className="m-0 text-micro leading-snug break-words text-(--color-fg)">{selectedPin.note}</p>}
+                <div className="text-micro text-(--color-muted) tabular-nums">
+                  {selectedPin.status === 'resolved' ? 'Selesai' : 'Aktif'} · {selectedPin.author || 'Anonim'} · {fmtAgo(selectedPin.createdAt)} lalu
+                </div>
+                {editable && (
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setEditingPinId(selectedPin.id)}
+                    >
+                      Ubah
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => useDataStore.getState().resolvePin(selectedPin.id, selectedPin.status !== 'resolved')}
+                    >
+                      {selectedPin.status === 'resolved' ? 'Buka lagi' : 'Selesai'}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="text-(--color-error)"
+                      onClick={() => { useDataStore.getState().removePin(selectedPin.id); selectPin(null) }}
+                    >
+                      Hapus
+                    </Button>
+                  </div>
+                )}
+              </>
             )}
           </div>
         </Popup>
