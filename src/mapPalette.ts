@@ -55,8 +55,8 @@ export interface MapPalette {
     outlineUnknown: string
   }
   // Gedung 3D: pelat + dinding per lantai; lantai aktif aksen kobalt, lantai di atasnya "hantu" (samar), tepi pelat = bingkai tajam (edge) yang berganti warna status
-  // trace = jejak jalur kabel, dim = penanda perangkat di luar jejak, stem = tiang penanda
-  b3d: { mass: string; massSel: string; slab: string; wall: string; curSlab: string; curWall: string; ghostSlab: string; ghostWall: string; edge: string; curEdge: string; trace: string; dim: string; stem: string; light: { color: string; intensity: number; position: [number, number, number] } }
+  // trace = jejak jalur kabel, dim = penanda perangkat di luar jejak, stem = tiang penanda, step/stepAlt = anak tangga selang-seling
+  b3d: { mass: string; massSel: string; slab: string; wall: string; curSlab: string; curWall: string; ghostSlab: string; ghostWall: string; step: string; stepAlt: string; edge: string; curEdge: string; trace: string; dim: string; stem: string; light: { color: string; intensity: number; position: [number, number, number] } }
   floor: {
     fill: string
     outline: string
@@ -150,7 +150,7 @@ export const MAP: Record<'light' | 'dark', MapPalette> = {
       outlineDown: '#C2413A',
       outlineUnknown: '#7B7F89',
     },
-    b3d: { mass: '#E4E7EE', massSel: '#CFD8F2', slab: '#F4F2EB', wall: '#C4CBD8', curSlab: '#DCE4FB', curWall: '#7C94EA', ghostSlab: '#B8C4E8', ghostWall: '#9AA6C0', edge: '#AEB6C6', curEdge: '#2B4FD6', trace: '#2B4FD6', dim: '#B9BFCB', stem: '#5B6478', light: { color: '#FFFFFF', intensity: 0.3, position: [1.5, 215, 45] } },
+    b3d: { mass: '#E4E7EE', massSel: '#CFD8F2', slab: '#F4F2EB', wall: '#C4CBD8', curSlab: '#DCE4FB', curWall: '#7C94EA', ghostSlab: '#B8C4E8', ghostWall: '#9AA6C0', step: '#9AA4B8', stepAlt: '#79849C', edge: '#AEB6C6', curEdge: '#2B4FD6', trace: '#2B4FD6', dim: '#B9BFCB', stem: '#5B6478', light: { color: '#FFFFFF', intensity: 0.3, position: [1.5, 215, 45] } },
     floor: {
       fill: '#FFFFFF',
       outline: '#2B4FD6',
@@ -240,7 +240,7 @@ export const MAP: Record<'light' | 'dark', MapPalette> = {
       outlineDown: '#F27A72',
       outlineUnknown: '#6A6F7C',
     },
-    b3d: { mass: '#3A4256', massSel: '#34478C', slab: '#2B3142', wall: '#4B5670', curSlab: '#2A3F86', curWall: '#6D8BFF', ghostSlab: '#7C8DB8', ghostWall: '#8A97BA', edge: '#5C6783', curEdge: '#7F9BFF', trace: '#8FA8FF', dim: '#454D60', stem: '#A3ADC4', light: { color: '#FFFFFF', intensity: 0.4, position: [1.5, 215, 45] } },
+    b3d: { mass: '#3A4256', massSel: '#34478C', slab: '#2B3142', wall: '#4B5670', curSlab: '#2A3F86', curWall: '#6D8BFF', ghostSlab: '#7C8DB8', ghostWall: '#8A97BA', step: '#8896BA', stepAlt: '#647296', edge: '#5C6783', curEdge: '#7F9BFF', trace: '#8FA8FF', dim: '#454D60', stem: '#A3ADC4', light: { color: '#FFFFFF', intensity: 0.4, position: [1.5, 215, 45] } },
     floor: {
       fill: '#161922',
       outline: '#8CA3F7',
