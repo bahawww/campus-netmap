@@ -80,6 +80,10 @@ describe('twin3dEdit: konversi & pemetaan klik/seret 3D', () => {
     )
   })
 
+  it('alat pin di mode edit ruangan tetap boleh 3D, tidak dipaksa ke 2D', () => {
+    expect(canEditIn3d(true, 'pin', 'rooms', false, false)).toBe(true)
+  })
+
   it('properti: mapTwin3dClick memetakan klik pelat/perangkat/kabel secara deterministik', () => {
     const toLngLat = toLngLatFrame(ANCHOR)
     fc.assert(
