@@ -46,7 +46,8 @@ export function saveSelectionAsStamp(name: string) {
 
 export function runRepeat() {
   const { n, dx, dy } = useArrayParams.getState(), { bid, level } = here()
-  const r = repeatSelection(bid, level, ed().selectedIds, n, dx, dy)
+  // hanya item lantai ini: pilihan bisa memuat id lantai/gedung lain (mis. klik penanda isu IP ganda)
+  const r = repeatSelection(bid, level, [...selRoomsHere(), ...selDevicesHere()].map((f) => f.properties.id), n, dx, dy)
   if (!r.placed) return ed().setNotice('Semua salinan di luar bentuk lantai')
   ed().select(r.ids)
   ed().setNotice(r.skipped ? `${r.skipped} dari ${r.placed + r.skipped} salinan di luar bentuk lantai dan dilewati` : '')

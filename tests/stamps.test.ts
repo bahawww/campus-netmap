@@ -180,6 +180,21 @@ describe('registry', () => {
     const g = all.find((a) => a.keys?.includes('g'))!
     expect(g.shortcut).toBe('G')
   })
+  it('larik dari pilihan yang memuat item lantai lain (mis. dari penanda isu): hanya item lantai ini yang diulang', async () => {
+    seed()
+    ydoc.transact(() => { const x = dev('dx', P(20, 20)); x.properties.level = 1; maps.devices.set('dx', x) }, SEED)
+    const { useEditor } = await import('../src/editorStore')
+    const { useMapStore } = await import('../src/store')
+    const { runRepeat, useArrayParams } = await import('../src/stampActions')
+    useMapStore.setState({ buildingId: 'b1', level: 0 })
+    useEditor.setState({ editing: true, mode: 'rooms', selectedIds: ['d1', 'dx'], notice: '' })
+    useArrayParams.getState().set({ n: 2, dx: 2, dy: 0 })
+    const n = () => useDataStore.getState().data!.devices.features.length, before = n()
+    runRepeat()
+    expect(useEditor.getState().notice).toBe('')
+    expect(n()).toBe(before + 2)
+    useEditor.setState({ editing: false, selectedIds: [] })
+  })
   it('G di 3D: tidak menaruh (kursor 3D ≠ titik 2D), beri pesan', async () => {
     seed()
     const { useEditor, usePointer } = await import('../src/editorStore')

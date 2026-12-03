@@ -77,9 +77,9 @@ export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
         const ar = arrangeItems(selectedIds), nAr = ar.rooms.length + ar.devices.length
         return (
         <div>
-          <h2 className={h2}>{selectedIds.length} item terpilih</h2>
-          {/* Ringkasan per jenis: klik = pilihan dipersempit ke jenis itu */}
-          <div className="mb-1 flex flex-wrap gap-1">
+          {/* Ringkasan per jenis sebaris dengan judul: klik = pilihan dipersempit ke jenis itu */}
+          <div className="mt-5 mb-1 flex flex-wrap items-center gap-1">
+            <h2 className={cx(h2, 'my-0 mr-1')}>{selectedIds.length} item terpilih</h2>
             {([[sel.map((r) => r.properties.id), 'ruangan'], [devIds, 'perangkat'], [selLinks.map((l) => l.id), 'kabel']] as [string[], string][]).filter(([ids]) => ids.length).map(([ids, t]) => (
               <Button key={t} variant="secondary" size="sm" title={`Pilih hanya ${t}`} disabled={ids.length === selectedIds.length} onClick={() => ed.select(ids)}>{ids.length} {t}</Button>
             ))}
@@ -147,12 +147,14 @@ export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
             <Button variant="secondary" size="md" title="Ctrl+C" onClick={ed.copy}>Salin</Button>
             <Button variant="secondary" size="md" title="Ctrl+D" disabled={!sel.length && !nDev} onClick={ed.duplicate}>Duplikat</Button>
           </div>
-          {/* Aksi massal: semuanya tertutup dan hanya tampil bila pilihan cocok */}
-          <BulkDevice ctx={ctx} />
-          <CablingSection ctx={ctx} />
-          <AutoNumber ctx={ctx} />
-          <ArraySection ctx={ctx} />
-          <FloorCopySection ctx={ctx} />
+          {/* Aksi massal: satu kelompok baris tertutup (tanpa garis/jarak per bagian), tiap baris hanya tampil bila pilihan cocok */}
+          <div className="mt-3 border-t border-(--color-border) pt-1 [&>details]:mt-0 [&>details]:border-t-0 [&>details]:pt-2">
+            <BulkDevice ctx={ctx} />
+            <CablingSection ctx={ctx} />
+            <AutoNumber ctx={ctx} />
+            <ArraySection ctx={ctx} />
+            <FloorCopySection ctx={ctx} />
+          </div>
           <Button variant="danger" size="md" className="mt-2" title="Delete" onClick={ed.deleteSelected}>Hapus semua terpilih</Button>
         </div>
         )
@@ -339,7 +341,12 @@ export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
         </div>
         )
       })()}
-      {selectedIds.length === 1 && <><ArraySection ctx={ctx} /><FloorCopySection ctx={ctx} /></>}
+      {selectedIds.length === 1 && (
+        <div className="[&>details]:mt-2 [&>details]:border-t-0 [&>details]:pt-0">
+          <ArraySection ctx={ctx} />
+          <FloorCopySection ctx={ctx} />
+        </div>
+      )}
     </>
   )
 }
