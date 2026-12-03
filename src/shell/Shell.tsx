@@ -87,6 +87,14 @@ const NAV_GROUPS: readonly { label: string; items: readonly NavItem[] }[] = [
 
 const lsGet = (k: string) => { try { return localStorage.getItem(k) } catch { return null } }
 const lsSet = (k: string, v: string) => { try { localStorage.setItem(k, v) } catch { /* abaikan */ } }
+const ssGet = (k: string) => { try { return sessionStorage.getItem(k) } catch { return null } }
+const ssSet = (k: string, v: string) => { try { sessionStorage.setItem(k, v) } catch { /* abaikan */ } }
+
+// D8: di 1024-1279 sidebar otomatis jadi rail. Membuka rail di lebar ini hanya berlaku untuk sesi (fw.rail.narrow),
+// dan tidak menimpa pilihan tetap fw.rail untuk layar lebar. Di bawah lg sidebar berupa laci (AppShell mobileNav).
+const NARROW_MQ = '(min-width: 1024px) and (max-width: 1279.98px)'
+const isNarrow = () => typeof matchMedia === 'function' && matchMedia(NARROW_MQ).matches
+const railCollapsed = (narrow: boolean) => (narrow ? (ssGet('fw.rail.narrow') ?? '1') === '1' : lsGet('fw.rail') === '1')
 const refitMap = () => window.dispatchEvent(new Event('resize')) // MapLibre perlu tahu kontainernya berubah lebar
 
 const isActive = (path: string, href: string) => (href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`))
@@ -136,7 +144,7 @@ function RailFooter({ collapsed }: { collapsed: boolean }) {
         )}
         <SideNavItem href="/dinding" label="Layar dinding" icon={<MonitorPlay aria-hidden="true" className="size-5" />} isSelected={isActive(path, '/dinding')} onClick={spa} />
       </div>
-      <div className="border-t border-(--color-border) pt-2">
+      <div className="rule-t pt-2">
         <UserBlock collapsed={collapsed} />
       </div>
     </div>
@@ -299,9 +307,9 @@ function StatusPill() {
         <div
           role="dialog"
           aria-label="Rincian status koneksi"
-          className="enter absolute top-full right-0 z-40 mt-2 w-72 max-w-[calc(100vw-24px)] rounded-card border border-(--color-border) bg-(--color-bg) p-4 text-body text-(--color-fg) shadow-float"
+          className="pop absolute top-full right-0 z-40 mt-2 w-72 max-w-[calc(100vw-24px)] rounded-card border border-(--color-border) bg-(--color-bg) p-4 text-body text-(--color-fg) shadow-float"
         >
-          <div className="mb-3 flex items-center justify-between gap-2 border-b border-(--color-border) pb-2">
+          <div className="mb-3 flex items-center justify-between gap-2 rule-b pb-2">
             <span className="font-title text-(--color-fg)">Status koneksi</span>
             <Badge variant={tone} label={label} />
           </div>
@@ -319,7 +327,7 @@ function StatusPill() {
               <dd className={cx('min-w-0 text-right', collabStatus === 'offline' ? 'text-(--color-error)' : 'text-(--color-fg)')}>{collabDetail}</dd>
             </div>
           </dl>
-          <div className="mt-3 border-t border-(--color-border) pt-3">
+          <div className="mt-3 rule-t pt-3">
             <Button
               label="Muat ulang sekarang"
               variant="secondary"
@@ -363,8 +371,21 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
   crumbs: Crumb[]; actions?: ReactNode; mobileActions?: ReactNode; children: ReactNode
   bleed?: boolean | 'split' // isi memenuhi area tanpa padding dan tanpa gulir halaman: true = peta penuh, 'split' = panel terbelah
 }) {
-  // Satu pilihan rail untuk semua halaman: buka/ciut tetap sama saat pindah menu
-  const [collapsed, setCollapsed] = useState(() => lsGet('fw.rail') === '1')
+  // Satu pilihan rail untuk semua halaman: buka/ciut tetap sama saat pindah menu (Shell dipasang ulang tiap halaman)
+  const [narrow, setNarrow] = useState(isNarrow)
+  const [collapsed, setCollapsedState] = useState(() => railCollapsed(isNarrow()))
+  const setCollapsed = (v: boolean) => {
+    setCollapsedState(v)
+    if (narrow) ssSet('fw.rail.narrow', v ? '1' : '0')
+    else lsSet('fw.rail', v ? '1' : '0')
+  }
+  useEffect(() => {
+    if (typeof matchMedia !== 'function') return
+    const mq = matchMedia(NARROW_MQ)
+    const onChange = () => { setNarrow(mq.matches); setCollapsedState(railCollapsed(mq.matches)) }
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
   const [paletteOpen, setPaletteOpen] = useState(false)
   const preQuery = useRef('') // ketikan sebelum chunk palette siap; diteruskan ke palette
   const [paletteMounted, setPaletteMounted] = useState(false) // chunk palette baru dipasang saat pertama dibuka
@@ -378,8 +399,8 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
     return () => window.clearTimeout(t)
   }, [])
 
+  // Lebar konten berubah seketika (Astryx tidak men-tween lebar rail): MapLibre cukup diberi tahu sekali
   useEffect(() => {
-    lsSet('fw.rail', collapsed ? '1' : '0')
     const id = requestAnimationFrame(refitMap)
     return () => cancelAnimationFrame(id)
   }, [collapsed])
@@ -469,7 +490,8 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
         )}
       >
         {/* Peta penuh: isi mengisi area main tanpa padding; halaman lain memakai padding standar */}
-        <div className={cx('min-h-0 min-w-0', bleed ? 'h-full' : 'px-5 pt-5 pb-6 sm:px-8 sm:pt-6 sm:pb-8', 'print:h-auto print:p-0')}>
+        {/* data-vt-page: area yang bersilang-pudar saat pindah halaman (M1, tokens.css) */}
+        <div data-vt-page className={cx('min-h-0 min-w-0', bleed ? 'h-full' : 'px-5 pt-4 pb-6 sm:px-8 sm:pt-6 sm:pb-8', 'print:h-auto print:p-0')}>
           {children}
         </div>
       </AppShell>

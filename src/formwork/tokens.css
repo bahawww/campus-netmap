@@ -68,6 +68,7 @@
   --color-on-cta: var(--fw-on-cta);
   --color-ink: var(--fw-ink);
   --color-on-ink: var(--fw-on-ink);
+  --color-hairline: var(--rule-color);
   --color-chart-1: var(--color-data-categorical-blue);
   --color-chart-2: var(--color-data-categorical-orange);
   --color-chart-3: var(--color-data-categorical-purple);
@@ -136,6 +137,9 @@
   --elev-modal: 0 24px 48px -12px rgb(25 28 36 / 0.18);
 
   --motion-dur-fast: 120ms;
+  --motion-dur-pop: 140ms;
+  --motion-dur-swap: 160ms;
+  --motion-dur-glide: 180ms;
   --motion-dur-base: 200ms;
   --motion-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --motion-stagger: 40ms;
@@ -168,6 +172,15 @@
   --scrim-top-alpha: 0.84;
   --scrim-mid-alpha: 0.36;
   --edge-top: 64px; /* header 52px + pudar 12px; konten mulai di bawahnya (pt main) agar tidak kabur saat diam */
+
+  /* Garis rambut struktur (PLAN D9). Nama --rule-*, bukan --hairline-* (namespace itu milik figur Hairline).
+     .dark ada di elemen yang sama (html), jadi color-mix membaca --fw-border/--fw-bg tema aktif. */
+  --rule-w: 1px;
+  --rule-color: color-mix(in oklab, var(--fw-border), var(--fw-bg) 25%);
+}
+/* Layar 2x: garis 0.5px (satu piksel perangkat) dengan warna penuh supaya tetap terbaca */
+@media (min-resolution: 2dppx) {
+  :root { --rule-w: 0.5px; --rule-color: var(--fw-border); }
 }
 
 /* ---- Blur: satu-satunya file yang boleh memakai backdrop-filter (tests/shim.test.ts). ----
@@ -350,6 +363,23 @@ dialog::backdrop {
   animation-timing-function: var(--motion-ease-out);
 }
 
+/* M1 route-fade: hanya area konten (Shell [data-vt-page]) yang bersilang-pudar; sidebar dan topbar (root) diam.
+   Nama `page` dipasang lewat kelas .vt-page di <html> hanya selama transisi (src/router.ts), supaya tidak membuat
+   stacking context permanen. Transisi tidak menahan input: klik tembus ke halaman baru. */
+.vt-page [data-vt-page] { view-transition-name: page; }
+::view-transition { pointer-events: none; }
+::view-transition-group(root),
+::view-transition-old(root),
+::view-transition-new(root) { animation: none; }
+/* Peta yang hanya ada di satu sisi (Ringkasan -> Alarm) ikut pudar bersama halaman, bukan tertinggal 250ms */
+::view-transition-old(netmap-map):only-child { animation: fw-vt-out var(--motion-dur-fast) var(--motion-ease-out) both; }
+::view-transition-new(netmap-map):only-child { animation: fw-vt-in var(--motion-dur-base) var(--motion-ease-out) 40ms both; }
+::view-transition-group(page) { animation: none; }
+::view-transition-old(page) { animation: fw-vt-out var(--motion-dur-fast) var(--motion-ease-out) both; }
+::view-transition-new(page) { animation: fw-vt-in var(--motion-dur-base) var(--motion-ease-out) 40ms both; }
+@keyframes fw-vt-out { to { opacity: 0; } }
+@keyframes fw-vt-in { from { opacity: 0; transform: translateY(var(--motion-enter-y)); } }
+
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*),
   ::view-transition-old(*),
@@ -363,3 +393,69 @@ dialog::backdrop {
   --color-accent: var(--fw-cta);
   --color-on-accent: var(--fw-on-cta);
 }
+
+/* ---- Garis rambut struktur (PLAN D9): baris, tabel, header/footer panel, pita split. Border kontrol tetap --color-border. */
+@utility rule-t { border-top: var(--rule-w) solid var(--rule-color); }
+@utility rule-b { border-bottom: var(--rule-w) solid var(--rule-color); }
+@utility rule-l { border-left: var(--rule-w) solid var(--rule-color); }
+@utility rule-r { border-right: var(--rule-w) solid var(--rule-color); }
+@utility divide-rule {
+  & > :not(:first-child) { border-top: var(--rule-w) solid var(--rule-color); }
+}
+
+/* Siku pohon di kolom lead (anak di bawah induk): garis tegak + garis datar dari ::before/::after.
+   --tree-x = posisi garis tegak dari tepi kiri elemen, --tree-w = panjang garis datar. Elemen perlu padding kiri >= x + w. */
+@utility tree-mid {
+  position: relative;
+  &::before { content: ''; position: absolute; left: var(--tree-x, 10px); top: 0; bottom: 0; width: var(--rule-w); background: var(--rule-color); }
+  &::after { content: ''; position: absolute; left: var(--tree-x, 10px); top: 50%; width: var(--tree-w, 8px); height: var(--rule-w); background: var(--rule-color); }
+}
+@utility tree-last {
+  position: relative;
+  &::before { content: ''; position: absolute; left: var(--tree-x, 10px); top: 0; height: 50%; width: var(--rule-w); background: var(--rule-color); }
+  &::after { content: ''; position: absolute; left: var(--tree-x, 10px); top: 50%; width: var(--tree-w, 8px); height: var(--rule-w); background: var(--rule-color); }
+}
+
+/* Pudar tepi vertikal area gulir (pasangan scroll-fade-x): sisi yang menyembunyikan konten saja, 16px. */
+@property --fade-t { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --fade-b { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@keyframes scroll-fade-y {
+  0% { --fade-t: 0px; --fade-b: 16px; }
+  8%, 92% { --fade-t: 16px; --fade-b: 16px; }
+  100% { --fade-t: 16px; --fade-b: 0px; }
+}
+@utility scroll-fade-y {
+  overflow-y: auto;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade-t), #000 calc(100% - var(--fade-b)), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade-t), #000 calc(100% - var(--fade-b)), transparent 100%);
+  animation: scroll-fade-y linear both;
+  animation-timeline: scroll(self block);
+}
+
+/* ---- Gerak kecil (PLAN M6, M9, M10). Hanya opacity + transform; mati di reduced-motion. */
+@keyframes fw-pop { from { opacity: 0; transform: scale(0.97); } }
+@utility pop {
+  transform-origin: var(--pop-origin, top right);
+  animation: fw-pop var(--motion-dur-pop) var(--motion-ease-out) backwards;
+  @media (prefers-reduced-motion: reduce) { animation: none; }
+}
+@keyframes fw-fade-in { from { opacity: 0; } }
+@utility fade-in {
+  animation: fw-fade-in var(--motion-dur-swap) var(--motion-ease-out) backwards;
+  @media (prefers-reduced-motion: reduce) { animation: none; }
+}
+@keyframes fw-tick { from { opacity: 0.4; transform: translateY(2px); } }
+@utility tick {
+  animation: fw-tick var(--motion-dur-swap) var(--motion-ease-out) backwards;
+  @media (prefers-reduced-motion: reduce) { animation: none; }
+}
+
+/* M2 split-glide: SplitPane menggambar sorotan pilihan di satu lapisan yang meluncur (clip-path).
+   Setelah lapisan terukur, baris terpilih melepas latar dan garis kirinya sendiri. Tanpa @layer supaya menang atas
+   utilitas tanpa !important. Cetak memakai gaya baris biasa. */
+@media screen {
+  [data-glide-ready] [role=option][aria-selected=true] { background-color: transparent; border-left-color: transparent; }
+}
+
+/* M3 tab-glide: garis bawah tab Astryx diluncurkan oleh src/components/Glide.tsx (WAAPI transform pada
+   .astryx-tab-indicator bawaan). Tidak ada gaya bawaan yang ditimpa. */

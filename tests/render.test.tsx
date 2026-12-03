@@ -83,8 +83,30 @@ describe('M1 shell: rute aktif ditandai current dan badge alarm menampilkan hitu
   })
   it('badge alarm menampilkan jumlah alarm terbuka', () => {
     useAlarms.setState({ active: [alarm({ id: 1 }), alarm({ id: 2 }), alarm({ id: 3, state: 'resolved' })] })
+    // Jendela happy-dom selebar 1024: Shell otomatis jadi rail (D8). Badge hanya tampil di sidebar terbuka, jadi buka untuk sesi ini.
+    sessionStorage.setItem('fw.rail.narrow', '0')
     render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
     expect(screen.getByRole('link', { name: 'Alarm, 2 terbuka' }).textContent).toContain('2')
+    sessionStorage.removeItem('fw.rail.narrow')
+    useAlarms.setState({ active: [] })
+  })
+})
+
+describe('D8 sidebar otomatis rail di 1024-1279', () => {
+  it('jendela 1024: rail tertutup tanpa menulis fw.rail; fw.rail.narrow=0 membukanya untuk sesi saja', () => {
+    localStorage.removeItem('fw.rail')
+    sessionStorage.removeItem('fw.rail.narrow')
+    expect(matchMedia('(min-width: 1024px) and (max-width: 1279.98px)').matches).toBe(true)
+    useAlarms.setState({ active: [alarm({ id: 1 })] })
+    render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
+    expect(screen.getByRole('link', { name: 'Alarm, 1 terbuka' }).textContent).not.toContain('1') // rail: badge tersembunyi
+    expect(localStorage.getItem('fw.rail')).toBeNull()
+    cleanup()
+    sessionStorage.setItem('fw.rail.narrow', '0')
+    render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
+    expect(screen.getByRole('link', { name: 'Alarm, 1 terbuka' }).textContent).toContain('1')
+    expect(localStorage.getItem('fw.rail')).toBeNull()
+    sessionStorage.removeItem('fw.rail.narrow')
     useAlarms.setState({ active: [] })
   })
 })

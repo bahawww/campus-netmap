@@ -7,6 +7,7 @@ import { navigate, useRoute } from './router'
 import Shell from './shell/Shell'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { PanelSkeleton } from './components/Skeletons'
+import { useTabGlide } from './components/Glide'
 import { MAX_VISIBLE, Toaster } from './toast'
 import { Theme } from '@astryxdesign/core/theme'
 import { InternationalizationProvider } from '@astryxdesign/core/i18n'
@@ -32,6 +33,7 @@ export default function App() {
   const path = useRoute((s) => s.path)
   const mode = useTheme((s) => s.mode) // light | dark | system, sama dengan kelas .dark di src/theme.ts
   useEffect(() => { void useDataStore.getState().load(); startLive(); startMetrics(); startAlarms() }, [])
+  useTabGlide() // M3: garis bawah tab meluncur di semua halaman
   // Tautan lama /d/<id> (label QR yang sudah tercetak): buka perangkat itu di peta penuh
   const legacy = /^\/d\/([^/]+)$/.exec(path)
   useEffect(() => { if (legacy) navigate(`/digital-twin?node=${legacy[1]}`, { replace: true }) }, [legacy?.[1]]) // eslint-disable-line react-hooks/exhaustive-deps

@@ -8,6 +8,11 @@ const FIGURES = {
   Query: lazy(() => import('@lucasmarkes/hairline/react').then((m) => ({ default: m.Query }))),
   Cabinet: lazy(() => import('@lucasmarkes/hairline/react').then((m) => ({ default: m.Cabinet }))),
   Branches: lazy(() => import('@lucasmarkes/hairline/react').then((m) => ({ default: m.Branches }))),
+  Relay: lazy(() => import('@lucasmarkes/hairline/react').then((m) => ({ default: m.Relay }))),
+  Lockers: lazy(() => import('@lucasmarkes/hairline/react').then((m) => ({ default: m.Lockers }))),
+  Sieve: lazy(() => import('@lucasmarkes/hairline/react').then((m) => ({ default: m.Sieve }))),
+  Hub: lazy(() => import('@lucasmarkes/hairline/react').then((m) => ({ default: m.Hub }))),
+  Plot: lazy(() => import('@lucasmarkes/hairline/react').then((m) => ({ default: m.Plot }))),
 }
 
 export type FigureName = keyof typeof FIGURES
