@@ -16,12 +16,12 @@ import { useEditor } from '../editorStore'
 import { useMapStore } from '../store'
 import { usePinUi } from '../pins'
 import { rectAround } from '../geo'
-import { cx } from '../ui'
+import { cx, floating } from '../ui'
 import { Button, IconButton } from '../components/ui/Button'
 import { ConnectionStatus } from '../components/ui/ConnectionStatus'
 import { ErrorState } from '../components/ui/ErrorState'
 import { PanelSkeleton } from '../components/ui/Skeleton'
-import { Segmented } from '../formwork/ui'
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import type { Data } from '../dataStore'
 import Shell from '../shell/Shell'
 import { devicePath, navigate, useQueryState, useRoute } from '../router'
@@ -135,7 +135,10 @@ function ViewSwitch() {
   }
   return (
     <span onPointerEnter={() => void loadTopology()} onFocus={() => void loadTopology()}>
-      <Segmented label="Tampilan" size="sm" value={view} onChange={onChange} options={[{ value: 'peta', label: 'Peta' }, { value: 'topologi', label: 'Topologi' }]} />
+      <SegmentedControl label="Tampilan" size="sm" value={view} onChange={(v) => onChange(v as 'peta' | 'topologi')}>
+        <SegmentedControlItem value="peta" label="Peta" />
+        <SegmentedControlItem value="topologi" label="Topologi" />
+      </SegmentedControl>
     </span>
   )
 }
@@ -360,7 +363,7 @@ function SimPanel({ data }: { data: Data }) {
     return new Set([...simDevices, ...imp.affected].map((id) => b.get(id))).size
   }, [imp, simDevices, data.devices])
   return (
-    <div role="status" className="enter pointer-events-auto flex max-w-full flex-wrap items-center gap-x-3 gap-y-2 rounded-card border border-(--color-warning)/45 bg-(--color-surface-warning) px-3 py-2 text-caption text-(--color-fg) shadow-float">
+    <div role="status" className={cx(floating, 'enter pointer-events-auto flex max-w-full flex-wrap items-center gap-x-3 gap-y-2 border-(--color-warning)/45 px-3 py-2 text-caption text-(--color-fg)')}>
       <span className="font-title text-(--color-warning)">Mode simulasi</span>
       {imp ? (
         <span className="tabular-nums">{simDevices.length} mati, {simLinks.length} kabel putus, <span className="font-title">{imp.affected.length}</span> perangkat terdampak, {buildings} gedung, {imp.lostLinks.length} kabel hilang</span>
