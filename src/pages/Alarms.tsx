@@ -20,6 +20,7 @@ import { Button } from '@astryxdesign/core/Button'
 import { Banner } from '@astryxdesign/core/Banner'
 import { AlertDialog } from '@astryxdesign/core/AlertDialog'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
+import { EmptyFigure } from '../components/EmptyFigure'
 import { FormLayout } from '@astryxdesign/core/FormLayout'
 import { DateTimeInput, type ISODateTimeString } from '@astryxdesign/core/DateTimeInput'
 import { Selector } from '@astryxdesign/core/Selector'
@@ -606,8 +607,10 @@ export default function Alarms({ id }: { id?: string }) {
                   ) : (
                     <EmptyState
                       isCompact
+                      icon={<EmptyFigure name="Router" label="Router: antena mengikuti penunjuk" />}
                       title="Tidak ada alarm aktif"
                       description="Semua perangkat yang dipantau saat ini beroperasi normal."
+                      actions={<Button label="Lihat riwayat" variant="secondary" onClick={() => setTab('riwayat')} />}
                     />
                   )
                 }

@@ -80,4 +80,14 @@ describe('CommandPalette: kontrak keyboard', () => {
     await waitFor(() => expect(screen.queryByRole('combobox')).toBeNull())
     expect(document.activeElement).toBe(trigger)
   })
+
+  it('pencarian tanpa hasil menampilkan figur Query dan kalimat bantuan', async () => {
+    render(<Harness />)
+    const { input } = await openPalette()
+    fireEvent.change(input, { target: { value: 'zzzz-tidak-ada' } })
+    expect(await screen.findByText('Tidak ada hasil')).toBeTruthy()
+    expect(screen.getByText('Coba nama perangkat, IP, gedung, atau ruang.')).toBeTruthy()
+    // Slot ikon Astryx ber-aria-hidden, jadi figur dicari dengan hidden: true
+    expect(await screen.findByRole('img', { name: 'Query: pencarian tanpa hasil', hidden: true })).toBeTruthy()
+  })
 })

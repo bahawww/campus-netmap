@@ -15,6 +15,8 @@ import type { Building, DeviceProps, DeviceType, Devices, RoomProps } from '../t
 import { webmcpFormProps, webmcpParamProps } from '../webmcp'
 import { Button, IconButton } from './ui/Button'
 import { EmptyState } from './ui/EmptyState'
+import { EmptyState as AstryxEmptyState } from '@astryxdesign/core/EmptyState'
+import { EmptyFigure } from './EmptyFigure'
 import { StatusBadge } from './ui/StatusBadge'
 import { TabPanel } from './ui/Tabs'
 import { Tab, TabList } from '@astryxdesign/core/TabList'
@@ -606,7 +608,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                           <h2 className={cx(h2, 'mt-4')}>Gedung</h2>
                           {/* Baris dipisah garis tipis (hasDividers); bar status hanya untuk gedung yang punya perangkat mati */}
                           <div className="overflow-hidden rounded-ctl border border-(--color-border)">
-                            <List hasDividers edge="flush">
+                            <List hasDividers edge="padded">
                               {buildings.map((b) => {
                                 const ds = allProps.filter((d) => d.building === b.id)
                                 const { down, none, total } = countStatus(ds, live)
@@ -670,10 +672,13 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
 
                       <p className={cx(hint, 'mb-2 tabular-nums')}>Perangkat di {activeFloorLabel} ({list.length})</p>
                       {list.length === 0 ? (
-                        <div className="space-y-2">
-                          <p className={hint}>Tidak ada perangkat yang cocok di lantai ini.</p>
-                          {statusFilter === 'down' && <Button variant="secondary" size="sm" onClick={() => setStatusFilter('all')}>Tampilkan semua</Button>}
-                        </div>
+                        <AstryxEmptyState
+                          isCompact
+                          icon={<EmptyFigure name="Elevator" label="Elevator: lantai ini kosong" surface="var(--color-bg)" />}
+                          title="Tidak ada perangkat di lantai ini"
+                          description="Tidak ada perangkat yang cocok dengan filter di lantai ini."
+                          actions={<Button variant="secondary" size="sm" onClick={() => { setStatusFilter('all'); TYPES.forEach((t) => { if (!types[t]) toggleType(t) }) }}>Tampilkan semua</Button>}
+                        />
                       ) : (
                         <div className="space-y-0.5">
                           {(showAll ? list : list.slice(0, 100)).map((d) => (
