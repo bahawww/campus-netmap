@@ -72,13 +72,17 @@ const SNAP: VersionSnapshot = {
 }
 
 describe('diff unit & UI (HistoryPanel + DiffBar)', () => {
+  let unpinOnline = () => {}
   beforeEach(() => {
     useSync.setState({ status: 'online' }) // antrean aksi versi hanya terkirim saat online
+    // websocket tes (127.0.0.1:1) bisa gagal kapan saja di bawah beban dan menandai offline; kunci online supaya antrean tetap terkirim
+    unpinOnline = useSync.subscribe((s) => { if (s.status !== 'online') useSync.setState({ status: 'online' }) })
     useDiffStore.getState().exit()
     useDataStore.setState({ data: CUR_DATA })
   })
 
   afterEach(() => {
+    unpinOnline()
     cleanup()
     vi.restoreAllMocks()
     useDiffStore.getState().exit()
