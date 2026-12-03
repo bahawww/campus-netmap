@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import Map, { Layer, Marker, Source, type MapLayerMouseEvent, type MapRef } from 'react-map-gl/maplibre'
 import type { ExpressionSpecification, StyleSpecification } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { Badge, EmptyState, ErrorState, Skeleton, StatusBadge, buttonCls, type DeviceStatusTone } from '../components/ui'
+import { EmptyState, ErrorState, Skeleton, StatusBadge, buttonCls, type DeviceStatusTone } from '../components/ui'
 import { useDataStore } from '../dataStore'
 import { Card } from '../formwork/ui'
 import { bbox, close } from '../geo'
@@ -121,7 +121,7 @@ export default function MapPanel({ className }: { className?: string }) {
       footer={
         <>
           <span>Klik gedung untuk membuka digital twin dengan gedung itu terpilih</span>
-          {dummy && <Badge tone="neutral" size="sm">Data contoh</Badge>}
+          {dummy && <span className="text-caption text-(--color-muted)">Data contoh</span>}
         </>
       }
     >

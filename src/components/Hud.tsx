@@ -44,25 +44,25 @@ export default function Hud() {
     >
       <span className="flex-[1_1_320px]">{hint(ed, nSel)}</span>
       {ed.numInput && (
-        <span className="inline-flex items-center gap-1 rounded-full bg-(--color-accent-fill) px-2 py-0.5 text-body font-title text-(--color-on-fill)">
+        <span className="inline-flex items-center gap-1 rounded-chip bg-(--color-accent-fill) px-2 py-0.5 text-body font-title text-(--color-on-fill)">
           <Keyboard aria-hidden="true" className="size-4 shrink-0" />
           {ed.numInput}
         </span>
       )}
       {ed.snapLabel && (
-        <span className="inline-flex items-center gap-1 rounded-full bg-(--color-surface-success) px-2 py-0.5 font-title text-(--color-success)">
+        <span className="inline-flex items-center gap-1 rounded-chip bg-(--color-surface-success) px-2 py-0.5 font-title text-(--color-success)">
           <Crosshair aria-hidden="true" className="size-4 shrink-0" />
           {ed.snapLabel}
         </span>
       )}
       {ed.toolLock && (
-        <span className="inline-flex items-center gap-1 rounded-full bg-(--color-surface-accent) px-2 py-0.5 font-title text-(--color-accent)">
+        <span className="inline-flex items-center gap-1 rounded-chip bg-(--color-surface-accent) px-2 py-0.5 font-title text-(--color-accent)">
           <Lock aria-hidden="true" className="size-4 shrink-0" />
           Alat terkunci
         </span>
       )}
       {ed.notice && (
-        <span role="status" className="rounded-full bg-(--color-surface-error) px-2 py-0.5 font-title text-(--color-error)">
+        <span role="status" className="rounded-chip bg-(--color-surface-error) px-2 py-0.5 font-title text-(--color-error)">
           {ed.notice}
         </span>
       )}

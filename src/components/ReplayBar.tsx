@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Pause, Play } from '../icons'
 import { authed, useReplay, type LiveState } from '../live'
-import { Segmented } from '../formwork/ui'
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { Button, IconButton } from './ui/Button'
 import { cx, floating } from '../ui'
 import { dateTime } from '../format'
@@ -78,7 +78,11 @@ export default function ReplayBar() {
             icon={active ? <Pause aria-hidden="true" className="size-4 shrink-0" /> : <Play aria-hidden="true" className="size-4" />}
             onClick={() => { if (t >= max) { setT(min); setPlaying(true) } else setPlaying(!active) }}
           />
-          <Segmented label="Kecepatan" size="sm" value={speed} onChange={setSpeed} options={[{ value: '1', label: '1x' }, { value: '10', label: '10x' }, { value: '60', label: '60x' }]} />
+          <SegmentedControl label="Kecepatan" size="sm" value={speed} onChange={(v) => setSpeed(v as Speed)}>
+            <SegmentedControlItem value="1" label="1x" />
+            <SegmentedControlItem value="10" label="10x" />
+            <SegmentedControlItem value="60" label="60x" />
+          </SegmentedControl>
           <Button variant="secondary" size="sm" onClick={exit}>Kembali ke live</Button>
         </span>
       </div>
