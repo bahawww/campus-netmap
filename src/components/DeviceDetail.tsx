@@ -7,12 +7,13 @@ import { linkMeta } from '../links'
 import { effStatus, fmtAgo, useLive, useLiveFull } from '../live'
 import { useMapStore } from '../store'
 import type { DeviceProps, DeviceType } from '../types'
-import { DeviceHistory } from './Insights'
+import { DeviceHistory, asButton, rowBtn } from './Insights'
+import { ListRow, Meta } from './Row'
 import PortGrid from './PortGrid'
 import { LazyRackElevation } from './RackSection'
 import StatusSwitch from './StatusSwitch'
 import { formatRackSummary, rackName } from '../rack'
-import { cx, hint, item, sub } from '../ui'
+import { hint } from '../ui'
 import DeviceIcon from './DeviceIcon'
 import { Badge } from '@astryxdesign/core/Badge'
 import { Button } from '@astryxdesign/core/Button'
@@ -119,10 +120,10 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
           <DeviceIcon type={device.type} className="mt-1 size-4 shrink-0" />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
-              <h2 className="min-w-0 truncate text-title font-title text-(--color-fg)">{device.name}</h2>
+              <h2 className="min-w-0 truncate text-title font-title text-(--color-fg)" title={device.name}>{device.name}</h2>
               <Badge variant="neutral" label={TYPE_LABEL[device.type]} />
             </div>
-            <p className="mt-0.5 text-caption text-(--color-muted)">{locationText}</p>
+            <p className="mt-0.5 truncate text-caption text-(--color-muted)" title={locationText}>{locationText}</p>
           </div>
         </div>
 
@@ -142,7 +143,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
         {enabled && <DeviceHistory id={device.id} name={device.name} layout="grid" />}
 
         {canEdit(role) && (
-          <div className="mt-2.5 border-t border-(--color-border) pt-2">
+          <div className="mt-3 rule-t pt-2">
             <div className="text-micro font-title text-(--color-muted)">Simulasi status</div>
             <StatusSwitch dev={device} />
           </div>
@@ -159,8 +160,8 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
         onClick={(e) => onLinkClick(e)}
       />
 
-      <section className="border-t border-(--color-border) pt-3 text-caption">
-        <dl className="space-y-1.5">
+      <section className="rule-t pt-3 text-caption">
+        <dl className="divide-rule [&>div]:min-h-8 [&>div]:py-1">
           <div className="flex items-center justify-between gap-2">
             <dt className="text-(--color-muted)">IP</dt>
             <dd className="flex min-w-0 items-center gap-1">
@@ -182,7 +183,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
           {device.model && (
             <div className="flex items-center justify-between gap-2">
               <dt className="text-(--color-muted)">Model</dt>
-              <dd className="truncate text-right text-(--color-fg)">{device.model}</dd>
+              <dd className="truncate text-right text-(--color-fg)" title={device.model}>{device.model}</dd>
             </div>
           )}
           {rackName(device) && (
@@ -204,13 +205,13 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
             </div>
           )}
           {device.notes && (
-            <div className="border-t border-(--color-border) pt-1.5 text-(--color-muted)">{device.notes}</div>
+            <div className="text-(--color-muted)">{device.notes}</div>
           )}
         </dl>
       </section>
 
-      <section className="space-y-1.5 border-t border-(--color-border) pt-3">
-        <div className="grid grid-cols-2 gap-1.5">
+      <section className="space-y-1.5 rule-t pt-3">
+        <div className="flex flex-wrap gap-1.5 [&>*]:grow">
           <Button label="Jalur dari sini" variant="secondary" size="sm" icon={<Route aria-hidden="true" className="size-4 shrink-0" />} onClick={runPathFromHere} />
           <Button label="Cek dampak mati" variant="secondary" size="sm" icon={<ZapOff aria-hidden="true" className="size-4 shrink-0" />} onClick={runImpact} />
         </div>
@@ -225,7 +226,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
       <PortGrid dev={device} links={data.links} names={names} devices={data.devices.features} />
 
       {rackName(device) && (
-        <section className="border-t border-(--color-border) pt-3">
+        <section className="rule-t pt-3">
           <LazyRackElevation
             building={device.building}
             rack={rackName(device)}
@@ -237,28 +238,27 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
         </section>
       )}
 
-      <section className="border-t border-(--color-border) pt-3">
+      <section className="rule-t pt-3">
         <h3 className="mb-1.5 text-micro font-title text-(--color-muted) tabular-nums">Tersambung ({neighbors.length})</h3>
         {neighbors.length === 0 ? (
           <p className={hint}>Belum tersambung ke perangkat lain.</p>
         ) : (
-          <div className="space-y-0.5">
+          <div className="-mx-2 divide-rule">
             {neighbors.map(({ link, peer, myPort, peerPort, meta }) => {
               const peerDown = effStatus(peer, live) === 'down'
+              const where = meta && meta.scope !== 'floor' ? `${meta.scope === 'backbone' ? 'Backbone' : 'Antar lantai'} · ${floorLabel(peer)}` : ''
               return (
-                <button key={link.id} type="button" className={cx(item(), 'block w-full text-left')} onClick={() => select(peer.id, peer.level, peer.building)}>
-                  <span className="flex items-center gap-2 font-title">
-                    <DeviceIcon type={peer.type} />
-                    <span className="min-w-0 flex-1 truncate">{peer.name}</span>
-                    {peerDown && <DeviceStatus tone="down" />}
-                  </span>
-                  <small className={cx(sub, 'ml-4.5 truncate tabular-nums')}>
-                    {link.kind}
-                    {meta ? ` · ${unit(meta.meters, 'm', 1)}` : ''}
-                    {myPort || peerPort ? ` · ${myPort || '?'} → ${peerPort || '?'}` : ''}
-                    {meta && meta.scope !== 'floor' ? ` · ${meta.scope === 'backbone' ? 'Backbone' : 'Antar lantai'} · ${floorLabel(peer)}` : ''}
-                  </small>
-                </button>
+                <ListRow
+                  key={link.id}
+                  {...asButton}
+                  className={rowBtn}
+                  onClick={() => select(peer.id, peer.level, peer.building)}
+                  lead={<DeviceIcon type={peer.type} />}
+                  title={peer.name}
+                  meta={<Meta items={[link.kind, (myPort || peerPort) && `${myPort || '?'} → ${peerPort || '?'}`, where]} />}
+                  trail={peerDown ? <DeviceStatus tone="down" /> : meta ? unit(meta.meters, 'm', 1) : undefined}
+                  trailSub={peerDown && meta ? unit(meta.meters, 'm', 1) : undefined}
+                />
               )
             })}
           </div>

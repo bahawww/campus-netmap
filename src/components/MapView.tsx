@@ -1152,8 +1152,8 @@ export default function MapView({
       } />
     </span>
     {can3d && (
-      <span className="absolute right-3 top-26 z-2">
-        <ToggleButton label="Tampilan gedung 3D" isPressed={is3d} tooltip={is3d ? 'Tampilan 2D' : 'Tampilan gedung 3D'} onPressedChange={() => { set3d((v) => !v); setCablePopup(null); setHover(null); setHoverPtr(false); setHover3d(false); setHover3dDev(null); hoverDev.current = null; twin.setTraceSel(null) }}>{is3d ? '2D' : '3D'}</ToggleButton>
+      <span className="absolute right-3 top-26 z-2 inline-flex rounded-ctl bg-(--color-neutral)">
+        <ToggleButton label="Tampilan gedung 3D" size="lg" isIconOnly icon={<span className="text-body font-title">{is3d ? '2D' : '3D'}</span>} isPressed={is3d} tooltip={is3d ? 'Tampilan 2D' : 'Tampilan gedung 3D'} onPressedChange={() => { set3d((v) => !v); setCablePopup(null); setHover(null); setHoverPtr(false); setHover3d(false); setHover3dDev(null); hoverDev.current = null; twin.setTraceSel(null) }} />
       </span>
     )}
     {show3d && <Twin3dControls className="top-26 right-16" mode={twin.mode} onMode={twin.setMode} explode={twin.explode} onExplode={(k) => twin.setExplode(k, false)} bookmarks={twin.bookmarks} onSave={twin.saveBookmark} onGo={twin.gotoBookmark} onRemove={twin.removeBookmark} onCapture={twin.captureView} orbiting={twin.orbiting} onOrbit={twin.toggleOrbit} section={twin.section} onSection={twin.setSection} onResetSection={twin.resetSection} rulerActive={twin.rulerActive} onRuler={twin.toggleRuler} />}
@@ -1453,7 +1453,7 @@ export default function MapView({
       <Layer id="bld-3d-mass" source="bld-3d" type="fill-extrusion" filter={['all', ['==', ['get', 'kind'], 'mass'], ['!', ['get', 'sel']]]} layout={{ visibility: show3d ? 'visible' : 'none' }} paint={{ 'fill-extrusion-color': pal.b3d.mass, 'fill-extrusion-base': BASE_EXPR, 'fill-extrusion-height': TOP_EXPR, 'fill-extrusion-opacity': overview ? 1 : 0.28, 'fill-extrusion-vertical-gradient': true }} />
       <Layer id="bld-3d-cap" source="bld-3d" type="fill-extrusion" filter={['all', ['==', ['get', 'kind'], 'cap'], ['!', ['get', 'sel']], ['match', ['get', 'health'], ['warn', 'down'], true, false]]} layout={{ visibility: show3d ? 'visible' : 'none' }} paint={{ 'fill-extrusion-color': ['match', ['get', 'health'], 'down', pal.bld.outlineDown, pal.bld.outlineWarn], 'fill-extrusion-base': BASE_EXPR, 'fill-extrusion-height': TOP_EXPR, 'fill-extrusion-opacity': overview ? 1 : 0.4, 'fill-extrusion-vertical-gradient': false }} />
       {/* Label gedung terakhir: simbol di bawah fill-extrusion tertimpa massing 3D. */}
-      <Layer id="bld-label" source="buildings-top" type="symbol" filter={focusOn ? ['==', ['get', 'sel'], true] : ['has', 'id']} maxzoom={FLOOR_ZOOM} layout={{ 'text-field': ['get', 'name'], 'text-size': 14, 'text-font': ['PlusJakartaSans-Bold'] }} paint={{ 'text-color': pal.room.text, 'text-halo-color': pal.room.halo, 'text-halo-width': 1.5 }} />
+      <Layer id="bld-label" source="buildings-top" type="symbol" filter={focusOn ? ['==', ['get', 'sel'], true] : ['has', 'id']} maxzoom={FLOOR_ZOOM} layout={{ 'text-field': ['get', 'name'], 'text-size': ['interpolate', ['linear'], ['zoom'], 16, 11, 18, 14], 'text-max-width': 7, 'text-padding': 4, 'text-font': ['PlusJakartaSans-Bold'] }} paint={{ 'text-color': pal.room.text, 'text-halo-color': pal.room.halo, 'text-halo-width': 1.5 }} />
       <Layer id="bld-down-chip" source="bld-centroids" type="symbol" maxzoom={FLOOR_ZOOM} layout={{ 'text-field': ['concat', '! ', ['to-string', ['get', 'count']]], 'text-size': 11, 'text-offset': [0, 1.4], 'text-font': ['PlusJakartaSans-Bold'], 'text-allow-overlap': true }} paint={{ 'text-color': pal.surface.onFill, 'text-halo-color': pal.surface.errorFill, 'text-halo-width': 2.5 }} />
     </Map>
     <ContextMenu mapRef={mapRef} />

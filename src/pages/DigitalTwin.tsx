@@ -590,7 +590,7 @@ function TwinBody() {
         style={{ '--side-w': `${side.width}px`, '--sheet-h': side.sheetHeightCss } as React.CSSProperties}
       >
         <div
-          className={cx('hidden touch-none flex-col bg-(--color-bg) px-4 select-none max-[700px]:flex', side.sheet === 'peek' ? 'h-14 justify-center gap-1' : 'h-7 items-center justify-center border-b border-(--color-border)')}
+          className={cx('hidden touch-none flex-col bg-(--color-bg) px-4 select-none max-[700px]:flex', side.sheet === 'peek' ? 'h-14 justify-center gap-1' : 'h-7 items-center justify-center rule-b')}
           onPointerDown={side.startSheetDrag}
         >
           <span className="mx-auto h-1 w-10 rounded-full bg-(--color-border-strong)" />
@@ -697,7 +697,7 @@ function TwinBody() {
           <div ref={setInspHost} className={cx('pointer-events-none absolute top-3 right-16 bottom-36 z-6 flex w-80 flex-col', inspHidden && 'hidden')}>
             {viewInspector && selectedDevice && (
               <section aria-label="Detail perangkat" className="map-float pointer-events-auto flex max-h-full min-h-0 flex-col overflow-hidden">
-                <div className="min-h-0 flex-1 overflow-y-auto p-4">
+                <div className="scroll-fade-y min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-4">
                   <DeviceDetail device={selectedDevice} data={data} onBack={() => useMapStore.getState().select(null)} onEdit={enterEditDevice} onPreloadEditor={() => void loadEditor()} />
                 </div>
               </section>
