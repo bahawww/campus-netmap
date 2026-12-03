@@ -98,13 +98,13 @@ describe('Fase 6a — kontrak fungsional Ringkasan, Perangkat, Detail, dan MapPa
     }
   })
 
-  it('MapPanel: peta mini statis tanpa tile eksternal, dan daftar gedung sebagai jalur papan ketik', () => {
+  it('MapPanel: peta mini statis di atas basemap Digital Twin, dan daftar gedung sebagai jalur papan ketik', () => {
     const src = byName['src/pages/MapPanel.tsx']
     expect(src).not.toContain('<MapView') // peta mini tersendiri; MapView penuh tetap milik /digital-twin
     expect(src).toContain("import '../maplibreWorker'")
     expect(src).toContain('dragPan={false}')
     expect(src).toContain('scrollZoom={false}')
-    expect(src).toContain('sources: {}') // tanpa tile eksternal
+    expect(src).toContain('useBaseStyle(dark)') // basemap sama dengan Digital Twin
     expect(src).toContain('getCanvas().tabIndex = -1')
     expect(src).toContain('aria-label="Daftar gedung"')
     expect(src).toContain('/digital-twin?b=') // pilihan gedung dibaca TwinBody dari ?b=

@@ -1,9 +1,9 @@
-// Peta mini Ringkasan: denah gedung 2D diwarnai status terburuk per gedung, statis (tanpa geser/zoom), tanpa tile eksternal.
+// Peta mini Ringkasan: denah gedung 2D diwarnai status terburuk per gedung di atas basemap yang sama dengan Digital Twin, statis (tanpa geser/zoom).
 // Dimuat malas dari Overview supaya maplibre tidak masuk muatan awal. Daftar gedung di bawah peta = jalur papan ketik yang setara.
 import '../maplibreWorker' // harus sebelum peta dibuat; sengaja di sini agar maplibre tidak ikut entry
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Map, { Layer, Marker, Source, type MapLayerMouseEvent, type MapRef } from 'react-map-gl/maplibre'
-import type { ExpressionSpecification, StyleSpecification } from 'maplibre-gl'
+import type { ExpressionSpecification } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { ErrorState } from '../components/ErrorState'
@@ -12,6 +12,7 @@ import { Button } from '@astryxdesign/core/Button'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { useDataStore } from '../dataStore'
 import { Panel } from '../components/Panel'
+import { useBaseStyle } from '../basemap'
 import { bbox, close } from '../geo'
 import { MAP } from '../mapPalette'
 import { useMetrics } from '../metrics/client'
@@ -77,8 +78,8 @@ export default function MapPanel({ className }: { className?: string }) {
       geometry: { type: 'Polygon' as const, coordinates: [close(b.outline), ...(b.holes ?? []).map(close)] },
     })),
   }), [data, byId, hotId])
-  // Tanpa sumber tile: peta tetap jalan offline dan tangkapan layar deterministik
-  const style = useMemo<StyleSpecification>(() => ({ version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': pal.basemap.land } }] }), [pal])
+  // Basemap sama dengan Digital Twin (null selama style vektor dimuat; gagal = cadangan raster OSM)
+  const style = useBaseStyle(dark)
 
   // Peta statis: bingkai ulang saat wadah berubah ukuran (rotasi layar, lebar jendela)
   useEffect(() => {
@@ -128,7 +129,7 @@ export default function MapPanel({ className }: { className?: string }) {
     >
       {!data && dataError ? (
         <ErrorState title="Gagal memuat peta kampus" description={dataError} onRetry={() => void loadData()} />
-      ) : !data || !ov ? (
+      ) : !data || !ov || !style ? (
         <div role="status" aria-label="Memuat peta kampus" className={cx('relative', MAP_HEIGHT)}>
           <Skeleton width="100%" height="100%" />
           <span className="sr-only">Memuat peta kampus…</span>

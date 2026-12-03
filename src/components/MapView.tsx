@@ -30,7 +30,7 @@ import { splitPreview } from '../split'
 import { effStatus, useLiveDevices } from '../live'
 import { deviceColor, deviceTelemetryStatus, floorHealthOf, linkTelemetry, useColorMode, useTelemetry } from '../telemetry'
 import { useAlarms } from '../alarms'
-import { muteStyleLayer } from '../basemap'
+import { useBaseStyle } from '../basemap'
 import { useTheme } from '../theme'
 import { EXPLODE_DEFAULT, cableHiddenByFloor, deviceCube, elevation, explodeFactor, linkMeta, riseBetween } from '../links'
 import { buildStoreys3d } from './storeys3d'
@@ -61,56 +61,7 @@ import PinsLayer from './PinsLayer'
 import { PERF_ON, attachPerfStats } from '../perfStats'
 import { pinZParts, usePinUi, type PinView, type SpatialPin } from '../pins'
 
-// Glyph SDF Plus Jakarta Sans Bold di-host sendiri (public/fonts/glyphs, dibuat dari font fontsource dengan build_pbf_glyphs).
-// Absolut karena MapLibre me-resolve URL glyph di worker.
 const TYPE_NAME: Record<string, string> = { router: 'Router', switch: 'Switch', ap: 'Access point', server: 'Server' }
-const glyphsUrl = () => `${window.location.origin}/fonts/glyphs/{fontstack}/{range}.pbf`
-
-// Cahaya 3D: dinding terarah supaya sisi gedung berbeda tingkat terang (anchor map = tetap saat peta diputar)
-const styleLight = (dark: boolean) => { const l = (dark ? MAP.dark : MAP.light).b3d.light; return { anchor: 'map' as const, ...l } }
-// Cadangan kalau style vektor gagal dimuat: raster OSM tipis
-const makeFallbackStyle = (dark: boolean): StyleSpecification => {
-  const pal = dark ? MAP.dark : MAP.light
-  return {
-    version: 8,
-    glyphs: glyphsUrl(),
-    sources: {
-      osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 19, attribution: '© OpenStreetMap' },
-    },
-    light: styleLight(dark),
-    layers: [
-      { id: 'bg', type: 'background', paint: { 'background-color': pal.ground } },
-      { id: 'osm', type: 'raster', source: 'osm', paint: { 'raster-opacity': pal.basemap.rasterOpacity } },
-    ],
-  }
-}
-
-// Basemap vektor OpenFreeMap: semua label dibuang (nama jalan, nama bangunan, POI, ikon, label lain) dan bangunan 3D dibuang
-const STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty'
-const KEEP_LABELS: string[] = [] // semua nama jalan disembunyikan; isi id layer (mis. 'highway-name-major') untuk menampilkan lagi
-function useBaseStyle(dark: boolean) {
-  const [raw, setRaw] = useState<StyleSpecification | null>(null)
-  const [failed, setFailed] = useState(false)
-  useEffect(() => {
-    fetch(STYLE_URL)
-      .then((r) => r.json() as Promise<StyleSpecification>)
-      .then(setRaw)
-      .catch(() => setFailed(true))
-  }, [])
-  // Bangunan 3D (fill-extrusion) dibuang; bangunan 2D dipertahankan di semua zoom (aslinya hanya sampai zoom 14)
-  return useMemo(() => {
-    if (failed) return makeFallbackStyle(dark)
-    const bm = (dark ? MAP.dark : MAP.light).basemap
-    return raw && ({
-      ...raw,
-      light: styleLight(dark),
-      glyphs: glyphsUrl(), // label basemap dibuang; label kita memakai Plus Jakarta Sans
-      layers: raw.layers
-        .filter((l) => l.type !== 'fill-extrusion' && (l.type !== 'symbol' || KEEP_LABELS.includes(l.id)))
-        .map((l) => muteStyleLayer(l.id === 'building' ? ({ ...l, maxzoom: 24, paint: { ...l.paint, 'fill-outline-color': bm.buildingOutline } } as typeof l) : l, dark)),
-    } as StyleSpecification)
-  }, [raw, failed, dark])
-}
 // Di bawah zoom ini yang tampil gedung; makin dekat, lantai/ruangan/perangkat muncul
 const FLOOR_ZOOM = 17.5
 // Peta dikunci dalam radius 800 m dari Politeknik Negeri Semarang (110.43417, -7.05281); batas ini juga membatasi zoom out
