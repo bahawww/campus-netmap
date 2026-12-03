@@ -98,11 +98,12 @@ export default function HistoryPanel() {
         {rows.slice(0, 30).map((v) => {
           const isTemp = pendingIds.has(v.id) // versi baru yang belum dikonfirmasi server (id = id op)
           const failed = failedRestore(v.id)
+          const restoring = ops.some((o) => o.kind === RESTORE_KIND && o.target === v.id && o.status === 'pending')
           const isComparing = diffActive?.version.id === v.id
           return (
           <li
             key={v.id}
-            data-pending={isTemp ? 'pending' : failed ? 'failed' : undefined}
+            data-pending={isTemp || restoring ? 'pending' : failed ? 'failed' : undefined}
             onMouseEnter={() => void prefetchVersion(v.id)}
             onFocus={() => void prefetchVersion(v.id)}
             className="flex flex-col items-start gap-1 py-2"

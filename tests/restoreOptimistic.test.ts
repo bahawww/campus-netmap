@@ -70,8 +70,9 @@ describe('optimistic: kembalikan versi', () => {
     await prefetchVersion('v1')
     vi.spyOn(api, 'restore').mockImplementation(never)
     restoreVersion(VER('v1', 'Lama'))
+    // baris bergaris putus tergambar dulu; kunci + pratinjau menyusul dalam dua frame
+    await vi.waitFor(() => expect(useEditor.getState().locked).toBe(true))
     expect(useDiffStore.getState().active?.version.id).toBe('v1')
-    expect(useEditor.getState().locked).toBe(true)
   })
 
   it('gagal: pratinjau dibersihkan, editor dibuka, alasan di op', async () => {
