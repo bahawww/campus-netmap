@@ -1,6 +1,7 @@
+import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import { mapTwin3dClick } from '../src/components/twin3dEdit'
-import { writeLine } from '../src/components/twin3dGeom'
+import { slabLevelOnRay, writeLine, type PickPoly } from '../src/components/twin3dGeom'
 import { rectRing, type Pt } from '../src/geo'
 
 // F21: Select di 3D memilih ruangan di bawah kursor (pelat), pindah lantai bila perlu; garis tepi ruangan terpilih
@@ -51,5 +52,30 @@ describe('writeLine: ruas garis tepi ke buffer prealokasi', () => {
     const buf = new Float32Array(5 * 6)
     expect(writeLine(ring([0, 0], [1, 1]), to, 0, buf, 3, 5)).toBe(5)
     expect(writeLine([[0, 0]], to, 0, buf, 2, 5)).toBe(2)
+  })
+})
+
+describe('slabLevelOnRay: lantai tujuan seret 3D', () => {
+  const slab = (level: number, rings: Pt[][]): PickPoly => ({ kind: 'slab', level, rings, p: { z0: level * 3.5, off: 0, offTop: 0.2, fh: 0 } as PickPoly['p'] })
+  const sq = (a: Pt, b: Pt) => rectRing(a, b)
+  const down = (x: number, y: number) => new THREE.Ray(new THREE.Vector3(x, y, 100), new THREE.Vector3(0, 0, -1))
+  const two = [slab(0, [sq([0, 0], [10, 10])]), slab(1, [sq([0, 0], [10, 10])])]
+  const tiers = (t: Record<number, number>) => (lv: number) => t[lv] ?? 0
+  it('lantai asal menang selama sinar masih mengenai pelatnya', () => {
+    expect(slabLevelOnRay(down(5, 5), two, tiers({ 0: 1, 1: 0 }), 1, [], 0)).toBe(0)
+  })
+  it('pelat biasa terdekat menang; pelat hantu kalah dari pelat biasa', () => {
+    expect(slabLevelOnRay(down(5, 5), two, tiers({ 0: 1, 1: 0 }), 1, [], 9)).toBe(1)
+    expect(slabLevelOnRay(down(5, 5), two, tiers({ 0: 1, 1: 2 }), 1, [], 9)).toBe(0)
+  })
+  it('pelat hantu dipakai bila hanya itu yang kena', () => {
+    const polys = [slab(0, [sq([0, 0], [10, 10])]), slab(1, [sq([20, 0], [30, 10])])]
+    expect(slabLevelOnRay(down(25, 5), polys, tiers({ 0: 1, 1: 2 }), 1, [], 0)).toBe(1)
+  })
+  it('lantai tersembunyi (tier 3), lubang, dan sinar datar dilewati', () => {
+    expect(slabLevelOnRay(down(5, 5), two, tiers({ 0: 1, 1: 3 }), 1, [], 9)).toBe(0)
+    const holed = [slab(0, [sq([0, 0], [10, 10]), sq([4, 4], [6, 6])])]
+    expect(slabLevelOnRay(down(5, 5), holed, tiers({}), 1, [], 9)).toBeNull()
+    expect(slabLevelOnRay(new THREE.Ray(new THREE.Vector3(5, 5, 1), new THREE.Vector3(1, 0, 0)), two, tiers({}), 1, [], 0)).toBeNull()
   })
 })
