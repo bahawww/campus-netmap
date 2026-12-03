@@ -55,18 +55,41 @@ describe('planUplinks', () => {
     expect(r.skipped).toEqual([{ id: 'ap1', reason: 'linked' }, { id: 'rt', reason: 'router' }])
   })
 
-  it('kapasitas: kabel tanpa label ikut dihitung; switch penuh dilewati ke switch berikutnya; tanpa data port dilewati', () => {
+  it('kapasitas: kabel tanpa label ikut dihitung; switch penuh dilewati ke switch berikutnya', () => {
     const d = data([
       [{ id: 'a1', type: 'ap', level: 0 }, P(0, 0)],
       [{ id: 'a2', type: 'ap', level: 0 }, P(0, 1)],
       [{ id: 'a3', type: 'ap', level: 0 }, P(0, 2)],
-      [{ id: 'sNoData', type: 'switch', level: 0 }, P(0, 3)],
       [{ id: 'sSmall', type: 'switch', level: 0, ports: 2 }, P(1, 0)],
       [{ id: 'sBig', type: 'switch', level: 0, ports: 8 }, P(50, 0)],
     ], [{ id: 'loose', a: 'sSmall', b: 'zz', kind: 'utp' }])
     const r = planUplinks(d, ['a3', 'a1', 'a2'])
     expect(r.items.map((i) => [i.a, i.b, i.portB])).toEqual([['a1', 'sSmall', 'ether1'], ['a2', 'sBig', 'ether1'], ['a3', 'sBig', 'ether2']])
+    expect(r.noPortData).toBe(0)
+  })
+
+  it('jumlah port switch belum diketahui: kapasitas tak terbatas, tanpa label port, switch terdekat lantai sama, deterministik', () => {
+    const d = data([
+      [{ id: 'a1', type: 'ap', level: 0 }, P(0, 0)],
+      [{ id: 'a2', type: 'ap', level: 0 }, P(0, 1)],
+      [{ id: 'a3', type: 'ap', level: 0 }, P(0, 2)],
+      [{ id: 'swNear', type: 'switch', level: 0 }, P(3, 0)],
+      [{ id: 'swFar', type: 'switch', level: 0 }, P(20, 0)],
+      [{ id: 'swUp', type: 'switch', level: 1 }, P(0, 0)],
+    ])
+    const r = planUplinks(d, ['a3', 'a1', 'a2'])
+    expect(r.items.map((i) => [i.a, i.b, i.portA, i.portB])).toEqual([['a1', 'swNear', undefined, undefined], ['a2', 'swNear', undefined, undefined], ['a3', 'swNear', undefined, undefined]])
     expect(r.noPortData).toBe(1)
+    expect(planUplinks(d, ['a2', 'a1', 'a3'])).toEqual(r)
+  })
+
+  it('campuran: switch berkapasitas penuh dilewati, switch tanpa data port yang lebih jauh tetap dipakai', () => {
+    const d = data([
+      [{ id: 'a1', type: 'ap', level: 0 }, P(0, 0)],
+      [{ id: 'sFull', type: 'switch', level: 0, ports: 1 }, P(1, 0)],
+      [{ id: 'sUnknown', type: 'switch', level: 0 }, P(9, 0)],
+    ], [{ id: 'x', a: 'sFull', b: 'zz', kind: 'utp' }])
+    expect(planUplinks(d, ['a1']).items.map((i) => [i.b, i.portB])).toEqual([['sUnknown', undefined]])
   })
 
   it('tanpa switch berkapasitas → alasan none; port perangkat penuh → alasan full', () => {
@@ -147,6 +170,21 @@ describe('commit (store)', () => {
     const made = S().data!.links.filter((l) => r.ids.includes(l.id))
     expect(made.map((l) => [l.a, l.b, l.portA, l.portB])).toEqual([['ap1', 'sw', 'ether1', 'ether1'], ['ap2', 'sw', undefined, 'ether2']])
     expect(made.every((l) => l.route === 'straight')).toBe(true)
+    expect(undoManager.undoStack.length).toBe(1)
+    undoManager.undo()
+    expect(snap()).toBe(before)
+  })
+
+  it('switch tanpa jumlah port: kabel tetap dibuat tanpa nomor port, satu undo, undo memulihkan', () => {
+    seed()
+    ydoc.transact(() => maps.devices.set('sw', feat({ id: 'sw', type: 'switch', level: 0 }, P(28, 2))), SEED)
+    undoManager.clear()
+    const before = snap(), n0 = S().data!.links.length
+    const plan = planUplinks(S().data!, ['ap2', 'ap1'])
+    expect(plan.items.map((i) => [i.a, i.b, i.portB])).toEqual([['ap1', 'sw', undefined], ['ap2', 'sw', undefined]])
+    const r = commitUplinks(plan.items, false)
+    expect(r.ids.length).toBe(2)
+    expect(S().data!.links.length).toBe(n0 + 2)
     expect(undoManager.undoStack.length).toBe(1)
     undoManager.undo()
     expect(snap()).toBe(before)

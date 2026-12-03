@@ -42,14 +42,14 @@ export default function CablingSection({ ctx }: { ctx: EditorCtx }) {
                 {plan.items.slice(0, PREVIEW).map((i) => (
                   <li key={i.a} className="py-0.5 text-(--color-fg)">
                     {name.get(i.a)} → <span className="font-title">{name.get(i.b)}</span>{i.portB && ` port ${portNo(i.portB)}`}
-                    <small className="ml-1 text-(--color-muted)">≈{Math.round(i.meters)} m</small>
+                    <small className="ml-1 text-(--color-muted)">≈{Math.round(i.meters)} m{!i.portB && ' · port belum diketahui'}</small>
                   </li>
                 ))}
                 {plan.items.length > PREVIEW && <li className="py-0.5 text-(--color-muted)">+{plan.items.length - PREVIEW} lagi</li>}
               </ul>
             )}
             {why.length > 0 && <p className={hint}>Dilewati: {why.map(([r, n]) => `${n} ${WHY[r]}`).join(' · ')}</p>}
-            {plan.noPortData > 0 && <p className={hint}>{plan.noPortData} switch/router tanpa jumlah port tidak dipakai; isi jumlah port di inspektornya.</p>}
+            {plan.noPortData > 0 && <p className={hint}>{plan.noPortData} switch/router belum punya jumlah port: kabel dibuat tanpa nomor port. Isi jumlah port di inspektornya untuk penomoran otomatis.</p>}
             <label className={cx(chk, 'pointer-coarse:min-h-11')}><input type="checkbox" className={check} checked={route} onChange={(e) => setRoute(e.target.checked)} /> Rutekan lewat koridor</label>
             <Button variant="primary" size="md" disabled={!plan.items.length} onClick={() => runAutoConnect(plan.items, route)}>Sambungkan ({plan.items.length})</Button>
           </div>

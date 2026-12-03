@@ -55,7 +55,7 @@ describe('autoConnect: properti', () => {
         const was = portUsage(p, d.links), now = portUsage(p, after.data.links)
         const added = plan.items.filter((i) => i.a === p.id || i.b === p.id).length
         if (added) {
-          if (plan.items.some((i) => i.b === p.id)) expect(was.total).not.toBeNull() // hulu tanpa data port tidak dipakai
+          if (was.total === null) for (const i of plan.items) if (i.b === p.id) expect(i.portB).toBeUndefined() // hulu tanpa data port: tanpa label
           if (was.total !== null) expect(now.used).toBeLessThanOrEqual(Math.max(was.total, was.used))
           if (was.total !== null) expect(added).toBeLessThanOrEqual(was.free!)
         }
