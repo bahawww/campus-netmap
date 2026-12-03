@@ -1,5 +1,10 @@
-@import "tailwindcss";
-@import "./formwork/tokens.css";
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/preflight.css" layer(base);
+@import "@astryxdesign/core/reset.css";
+@import "@astryxdesign/core/astryx.css";
+@import "@astryxdesign/theme-neutral/theme.css";
+@import "./formwork/tokens.css"; /* tanpa layer: memuat @utility, yang tidak boleh bersarang di @layer */
+@import "tailwindcss/utilities.css" layer(utilities);
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -71,4 +76,16 @@ form:tool-form-active {
   outline: 2px solid var(--fw-accent);
   outline-offset: 2px;
   box-shadow: 0 0 0 4px color-mix(in oklch, var(--fw-accent) 25%, transparent);
+}
+
+/* Hairline (figur Router): warna figur dari token Astryx. Dipasang di [data-astryx-theme] (tempat <Theme> menaruh token), bukan :root. */
+@layer astryx-theme {
+  [data-astryx-theme] {
+    --hairline-plate: var(--color-background-body);
+    --hairline-hi: var(--color-text-primary);
+    --hairline-edge: var(--color-border-emphasized);
+    --hairline-mid: var(--color-text-secondary);
+    --hairline-lo: var(--color-border);
+    --hairline-stroke: var(--color-text-primary);
+  }
 }

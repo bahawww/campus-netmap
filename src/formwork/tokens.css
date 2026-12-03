@@ -37,6 +37,9 @@
   --radius-frame: 16px;
 }
 
+/* Jembatan ke Astryx: nama --color-accent, -border, -error, -neutral, -success, -warning juga didefinisikan Astryx
+   (lihat [data-astryx-theme] di src/themes/netmap). Di dalam <Theme> (App.tsx) nilai Astryx yang menang, dan
+   nilainya dekat dengan --fw-* di atas. Di luar <Theme> tetap --fw-*. Nama lain di sini tidak bentrok. */
 @theme inline {
   --color-bg: var(--fw-bg);
   --color-surface: var(--fw-surface);
