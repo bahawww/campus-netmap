@@ -25,7 +25,7 @@ export const useArrayParams = create<{ n: number; dx: number; dy: number; apStep
 
 export function placeArmedAt(at: Pt) {
   const st = armedStamp()
-  if (!st) return
+  if (!st || !live()) return
   const { bid, level } = here()
   const r = placeMany(bid, level, [{ stamp: st, at }])
   if (!r.ids.length) return ed().setNotice(`Stamp "${st.name}" tidak muat di bentuk lantai ini`)

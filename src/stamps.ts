@@ -101,13 +101,16 @@ export function placeMany(bid: string, level: number, places: Placement[], parti
 export const STAMPS_KEY = 'netmap.editor.stamps.v1'
 const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v)
 const isM = (p: unknown) => Array.isArray(p) && p.length === 2 && num(p[0]) && num(p[1])
+const str = (v: unknown, max = 80) => v === undefined || (typeof v === 'string' && v.length <= max)
+const DEV_TYPES: unknown[] = ['router', 'switch', 'ap', 'server'], LINK_KINDS: unknown[] = ['utp', 'fiber', 'wireless'], ROOM_KINDS: unknown[] = ['room', 'corridor', 'void']
+// localStorage = batas kepercayaan: isinya akan ditulis ke peta bersama, jadi jenis & angka dicek ketat
 const isStamp = (s: unknown): s is Stamp => {
   const x = s as Stamp
   return !!x && typeof x.id === 'string' && typeof x.name === 'string' && [x.rooms, x.devices, x.doors, x.links].every(Array.isArray)
-    && x.rooms.every((r) => Array.isArray(r?.pts) && r.pts.length >= 3 && r.pts.every(isM) && ['room', 'corridor', 'void'].includes(r.kind))
-    && x.devices.every((d) => typeof d?.type === 'string' && isM(d.at))
-    && x.doors.every((o) => num(o?.room) && !!x.rooms[o.room] && isM(o.at) && num(o.width))
-    && x.links.every((l) => num(l?.a) && num(l?.b) && !!x.devices[l.a] && !!x.devices[l.b] && typeof l.kind === 'string' && (l.via === undefined || (Array.isArray(l.via) && l.via.every(isM))))
+    && x.rooms.every((r) => Array.isArray(r?.pts) && r.pts.length >= 3 && r.pts.every(isM) && ROOM_KINDS.includes(r.kind) && str(r.name))
+    && x.devices.every((d) => DEV_TYPES.includes(d?.type) && isM(d.at) && str(d.rack, 40))
+    && x.doors.every((o) => num(o?.room) && !!x.rooms[o.room] && isM(o.at) && num(o.width) && o.width > 0 && o.width <= 10)
+    && x.links.every((l) => num(l?.a) && num(l?.b) && !!x.devices[l.a] && !!x.devices[l.b] && LINK_KINDS.includes(l.kind) && str(l.portA) && str(l.portB) && (l.via === undefined || (Array.isArray(l.via) && l.via.every(isM))))
 }
 export function loadStamps(): Stamp[] {
   try {

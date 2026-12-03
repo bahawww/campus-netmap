@@ -145,6 +145,8 @@ describe('penyimpanan localStorage', () => {
     expect(loadStamps()).toEqual([])
     mem.set(STAMPS_KEY, JSON.stringify({ v: 1, stamps: [{ id: 'a', name: 'A', rooms: [{ pts: [[0, 'x']] }], devices: [], doors: [], links: [] }] }))
     expect(loadStamps()).toEqual([]) // entri dengan angka tidak valid dibuang
+    mem.set(STAMPS_KEY, JSON.stringify({ v: 1, stamps: [{ id: 'a', name: 'A', rooms: [], devices: [{ type: 'foo', at: [0, 0] }], doors: [], links: [] }] }))
+    expect(loadStamps()).toEqual([]) // jenis perangkat tak dikenal dibuang
   })
 
   it('simpan → muat ulang sama; hapus ikut tersimpan', () => {
