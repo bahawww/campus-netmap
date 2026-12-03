@@ -35,6 +35,7 @@ import {
 import { num } from '../format'
 import { FMT } from '../alarmView'
 import { AlarmSplit } from './AlarmSplit'
+import { usePending } from '../pending'
 
 type AlarmTab = 'aktif' | 'riwayat' | 'maintenance' | 'anomali'
 type TriageFilter = 'semua' | 'open' | 'ack' | 'suppressed'
@@ -67,8 +68,7 @@ function MaintForm() {
     return { title: '', scope: 'building' as MaintWindow['scope'], target: '', start: toLocal(t), end: toLocal(t + 2 * 3_600_000) }
   })
   const [fieldErr, setFieldErr] = useState<MaintFormErrors>({})
-  const [serverErr, setServerErr] = useState('')
-  const [busy, setBusy] = useState(false)
+  const failed = usePending((s) => s.ops.filter((o) => o.kind === 'maint.create' && o.status === 'failed'))
 
   const opts = f.scope === 'building'
     ? buildings.map((b) => ({ id: b.id, name: b.name }))
@@ -99,35 +99,24 @@ function MaintForm() {
     return errs
   }
 
-  const submit = async () => {
-    setServerErr('')
+  const submit = () => {
     const errs = validate()
     setFieldErr(errs)
     if (Object.keys(errs).length > 0) return
 
-    setBusy(true)
-    try {
-      const e = await maintAction({
-        create: {
-          title: f.title.trim(),
-          scope: f.scope,
-          target: f.scope === 'all' ? null : f.target,
-          start: new Date(f.start).getTime(),
-          end: new Date(f.end).getTime(),
-        },
-      })
-      if (e) {
-        setServerErr(e)
-      } else {
-        setF((prev) => ({ ...prev, title: '' }))
-        setFieldErr({})
-        toast.success('Jadwal maintenance berhasil dibuat.')
-      }
-    } catch {
-      setServerErr('Gagal menyimpan jadwal maintenance. Periksa koneksi lalu coba lagi.')
-    } finally {
-      setBusy(false)
-    }
+    // Window langsung tampil dan perangkatnya langsung maintenance; gagal ditangani alarms.ts
+    maintAction({
+      create: {
+        title: f.title.trim(),
+        scope: f.scope,
+        target: f.scope === 'all' ? null : f.target,
+        start: new Date(f.start).getTime(),
+        end: new Date(f.end).getTime(),
+      },
+    })
+    setF((prev) => ({ ...prev, title: '' }))
+    setFieldErr({})
+    toast.success('Jadwal maintenance berhasil dibuat.')
   }
 
   return (
@@ -136,10 +125,10 @@ function MaintForm() {
       className="flex flex-col gap-4"
       onSubmit={(e) => {
         e.preventDefault()
-        void submit()
+        submit()
       }}
     >
-      {serverErr && <ErrorState title="Jadwal ditolak server" description={serverErr} />}
+      {failed.map((o) => <ErrorState key={o.id} title="Jadwal ditolak server" description={o.error ?? ''} />)}
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
         <Field label="Judul" required error={fieldErr.title} className="lg:col-span-2">
@@ -218,7 +207,7 @@ function MaintForm() {
       </div>
 
       <div className="flex items-center justify-end">
-        <Button type="submit" variant="primary" loading={busy} className="max-sm:min-h-11 max-sm:w-full">
+        <Button type="submit" variant="primary" className="max-sm:min-h-11 max-sm:w-full">
           Jadwalkan
         </Button>
       </div>
@@ -231,24 +220,15 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
   const data = useDataStore((s) => s.data)
   const buildings = data?.buildings ?? []
   const devices = data?.devices.features ?? []
-  const [err, setErr] = useState('')
-  const [busy, setBusy] = useState<Set<number>>(() => new Set())
-  const busyRef = useRef<Set<number>>(new Set())
+  const ops = usePending((s) => s.ops)
+  const failed = ops.filter((o) => o.kind.startsWith('maint.') && o.status === 'failed')
 
-  const remove = async (w: MaintWindow) => {
-    if (busyRef.current.has(w.id)) return
-    busyRef.current.add(w.id)
-    setBusy(new Set(busyRef.current))
-    try {
-      const e = await maintAction({ remove: w.id })
-      setErr(e ?? '')
-      if (!e) toast.success(`Window "${w.title}" dihapus.`)
-    } catch {
-      setErr('Gagal menghapus jadwal maintenance.')
-    } finally {
-      busyRef.current.delete(w.id)
-      setBusy(new Set(busyRef.current))
-    }
+  // Baris hilang seketika; Urungkan membuat ulang window dengan op baru
+  const remove = (w: MaintWindow) => {
+    maintAction({ remove: w.id })
+    toast.success(`Window "${w.title}" dihapus.`, {
+      action: { label: 'Urungkan', onClick: () => { maintAction({ create: { title: w.title, scope: w.scope, target: w.target, start: w.start, end: w.end } }) } },
+    })
   }
 
   const targetName = (w: MaintWindow) => {
@@ -258,7 +238,7 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
   }
 
   const columns: DataColumn<MaintWindow>[] = [
-    { key: 'title', header: 'Judul', cell: (w) => <span className="font-title">{w.title}</span> },
+    { key: 'title', header: 'Judul', cell: (w) => <span data-pending={ops.find((o) => o.target === `maint:${w.id}`)?.status} className="font-title">{w.title}</span> },
     {
       key: 'scope',
       header: 'Cakupan',
@@ -300,14 +280,13 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
               <InlineConfirm
                 size="sm"
                 variant="danger"
-                loading={busy.has(w.id)}
-                label="Hapus"
+                                label="Hapus"
                 question={`Hapus window "${w.title}"?`}
                 body="Alarm perangkat yang tercakup tidak lagi diredam dan notifikasi Telegram aktif kembali."
                 confirmText="Hapus"
                 danger
                 className="ml-auto max-w-xs"
-                onConfirm={() => void remove(w)}
+                onConfirm={() => remove(w)}
               />
             ),
           },
@@ -325,7 +304,7 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
         subtitle="Selama window aktif, alarm perangkat yang tercakup diredam dan notifikasi Telegram tidak dikirim"
         meta={<span className="tabular-nums">{activeCount} aktif, {scheduledCount} terjadwal</span>}
       >
-        {err && <ErrorState title="Gagal memperbarui maintenance" description={err} />}
+        {failed.map((o) => <ErrorState key={o.id} title="Gagal memperbarui maintenance" description={o.error ?? ''} />)}
         <DataTable
           caption="Tabel jadwal maintenance"
           columns={columns}
@@ -343,7 +322,7 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
             <div className="flex flex-col gap-2">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-body font-title text-(--color-fg)">{w.title}</div>
+                  <div data-pending={ops.find((o) => o.target === `maint:${w.id}`)?.status} className="truncate text-body font-title text-(--color-fg)">{w.title}</div>
                   <div className="text-caption text-(--color-muted)">
                     {SCOPE[w.scope]}{w.scope !== 'all' ? `: ${targetName(w)}` : ''}
                   </div>
@@ -360,14 +339,13 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
                 <div className="pt-1">
                   <InlineConfirm
                     variant="danger"
-                    loading={busy.has(w.id)}
-                    triggerClassName="min-h-11 w-full"
+                                        triggerClassName="min-h-11 w-full"
                     label="Hapus window"
                     question={`Hapus window "${w.title}"?`}
                     body="Alarm perangkat yang tercakup tidak lagi diredam dan notifikasi Telegram aktif kembali."
                     confirmText="Hapus"
                     danger
-                    onConfirm={() => void remove(w)}
+                    onConfirm={() => remove(w)}
                   />
                 </div>
               )}
