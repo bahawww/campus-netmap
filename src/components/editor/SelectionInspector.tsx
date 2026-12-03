@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { useDataStore } from '../../dataStore'
 import { type Arrange } from '../../editorStore'
 import { type DeviceType, type WallMaterial } from '../../types'
@@ -37,6 +38,9 @@ import { DEF, KINDS } from './consts'
 import { resolveStoredColor } from '../../mapPalette'
 import { num, pct, unit } from '../../format'
 import { runAutoRoute } from '../../cableRouteActions'
+import { useRenameFocus } from '../../inspActions'
+import { BulkDevice } from './BulkDevice'
+import { SideLengths } from './SideLengths'
 
 const ARRANGE: [Arrange, Icon, string][] = [
   ['left', AlignStartVertical, 'Rata kiri'],
@@ -52,16 +56,30 @@ const ARRANGE: [Arrange, Icon, string][] = [
 const QUICK: ['door' | DeviceType, Icon, string][] = [['door', DoorOpen, 'Pintu'], ['ap', Wifi, 'AP'], ['switch', Waypoints, 'Switch'], ['router', RouterIcon, 'Router'], ['server', Server, 'Server']]
 export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
   const { data, updateRoom, setPts, setStairRange, ed, selectedIds, floors, sel, devs, link, dev, door, room, pts, size, c } = ctx
+  // F2: isian nama ([data-rename]) baru ada setelah inspektor tampil, jadi fokus di sini lalu kosongkan permintaan
+  const wantRename = useRenameFocus((s) => s.want)
+  useEffect(() => {
+    if (!wantRename) return
+    const el = document.querySelector<HTMLInputElement>('[data-rename]')
+    if (el) { el.focus(); el.select() }
+    useRenameFocus.getState().clear()
+  }, [wantRename])
   return (
     <>
       {selectedIds.length > 1 && (() => {
-        const nDev = selectedIds.filter((id) => devs.some((f) => f.properties.id === id)).length
+        const devIds = selectedIds.filter((id) => devs.some((f) => f.properties.id === id)), nDev = devIds.length
         const selLinks = data.links.filter((l) => selectedIds.includes(l.id))
         const plain = sel.filter((r) => r.properties.kind !== 'stair')
         const allLocked = sel.length > 0 && sel.every((r) => r.properties.locked)
         return (
         <div>
-          <h2 className={h2}>{selectedIds.length} item terpilih <small className="ml-1 text-caption text-(--color-muted)">{[sel.length && `${sel.length} ruangan`, nDev && `${nDev} perangkat`, selLinks.length && `${selLinks.length} kabel`].filter(Boolean).join(' · ')}</small></h2>
+          <h2 className={h2}>{selectedIds.length} item terpilih</h2>
+          {/* Ringkasan per jenis: klik = pilihan dipersempit ke jenis itu */}
+          <div className="mb-1 flex flex-wrap gap-1">
+            {([[sel.map((r) => r.properties.id), 'ruangan'], [devIds, 'perangkat'], [selLinks.map((l) => l.id), 'kabel']] as [string[], string][]).filter(([ids]) => ids.length).map(([ids, t]) => (
+              <Button key={t} variant="secondary" size="sm" title={`Pilih hanya ${t}`} disabled={ids.length === selectedIds.length} onClick={() => ed.select(ids)}>{ids.length} {t}</Button>
+            ))}
+          </div>
           {sel.length > 1 && <>
             <h3 className={h3}>Rata &amp; sebar</h3>
             <div className="my-2 flex flex-wrap gap-1.5">
@@ -124,6 +142,8 @@ export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
             <Button variant="secondary" size="md" title="Ctrl+D" disabled={!sel.length && !nDev} onClick={ed.duplicate}>Duplikat</Button>
           </div>
           <AutoNumber ctx={ctx} />
+          <BulkDevice ctx={ctx} />
+          {/* Titik pasang panel multi-pilih tambahan dari slice lain (S8): taruh di bawah baris ini */}
           <Button variant="danger" size="md" className="mt-2" title="Delete" onClick={ed.deleteSelected}>Hapus semua terpilih</Button>
         </div>
         )
@@ -154,7 +174,7 @@ export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
             </small>
           </h2>
           <fieldset disabled={!!rp.locked} className="m-0 min-w-0 border-0 p-0" title={rp.locked ? 'Ruangan terkunci: buka kunci dulu (L)' : undefined}>
-          <div className={row}><input className={input} aria-label="Nama ruangan" value={rp.name} placeholder={isStair ? 'Nama (kosong = otomatis)' : 'Nama ruangan'} onChange={(e) => updateRoom(rp.id, { name: e.target.value })} />
+          <div className={row}><input className={input} data-rename aria-label="Nama ruangan" value={rp.name} placeholder={isStair ? 'Nama (kosong = otomatis)' : 'Nama ruangan'} onChange={(e) => updateRoom(rp.id, { name: e.target.value })} />
             <ColorPick value={resolveStoredColor(rp.color) ?? undefined} fallback={rp.kind === 'corridor' ? DEF.corridor : DEF.room} onChange={(c) => updateRoom(rp.id, { color: c })} /></div>
           <Segmented
             label="Jenis"
@@ -279,6 +299,7 @@ export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
             <NumField label="Panjang (m)" value={size.h} step="0.5" min="0.5" onCommit={(v) => { if (v > 0) setPts([[rp.id, resizeToM(pts, size.w, v)]]) }} />
           </div>
           <p className={hint}>Luas ±{unit((size.w * size.h), 'm', 1)}². Enter = simpan, Esc = batal. Atau seret pegangan ukuran di peta.</p>
+          {!isStair && <SideLengths id={rp.id} pts={pts} locked={rp.locked} />}
           <h3 className={h3}>Putar &amp; balik</h3>
           <RotateFlip title="Putar mengelilingi titik tengah. Pintasan: R / Shift+R = ±90°, , / . = ±15°" />
           <details className="group mt-2 text-caption">

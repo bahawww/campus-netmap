@@ -85,6 +85,28 @@ describe('CheckTab dan store useIssues', () => {
     expect(goTo).toHaveBeenCalledWith('b1', 1, ['r1'])
   })
 
+  it('tombol Perbaiki: IP diganti lewat updateDevices, ruangan tanpa nama dibuka + minta fokus nama; isu lain tanpa tombol', async () => {
+    const { useRenameFocus } = await import('../src/inspActions')
+    useRenameFocus.getState().clear()
+    const goTo = vi.fn()
+    const upd = vi.fn(), orig = useDataStore.getState().updateDevices
+    useDataStore.setState({ updateDevices: upd })
+    checks.useIssues.setState({ issues: [
+      { key: 'badip-d1', sev: 'err', text: 'SW1: IP tidak valid', bid: 'b1', level: 0, ids: ['d1'] },
+      { key: 'nm-r1', sev: 'warn', text: 'Ruangan tanpa nama', bid: 'b1', level: 1, ids: ['r1'] },
+      { key: 'out-d1', sev: 'warn', text: 'SW1 tidak berada di dalam ruangan', bid: 'b1', level: 0, ids: ['d1'] },
+    ] })
+    render(<CheckTab ctx={{ data: DATA, goTo } as unknown as EditorCtx} />)
+    expect(screen.getAllByText('Perbaiki')).toHaveLength(2)
+    fireEvent.click(screen.getByRole('button', { name: 'Perbaiki: SW1: IP tidak valid' }))
+    expect(upd).toHaveBeenCalledWith([['d1', { ip: '10.0.1.10' }]])
+    expect(goTo).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Perbaiki: Ruangan tanpa nama' }))
+    expect(goTo).toHaveBeenCalledWith('b1', 1, ['r1'])
+    expect(useRenameFocus.getState().want).toBe(true)
+    useDataStore.setState({ updateDevices: orig })
+  })
+
   it('useEditorCtx mengisi useIssues setelah jeda 400 ms tanpa menghitung ulang di CheckTab', () => {
     vi.useFakeTimers()
     const setSpy = vi.spyOn(checks.useIssues.getState(), 'setIssues')
