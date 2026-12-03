@@ -51,12 +51,12 @@ describe('Fase 6a — kontrak fungsional Ringkasan, Perangkat, Detail, dan MapPa
     expect(src).toContain("useQueryState<Range>('rentang', '24h'")
     expect(src).toContain('/laporan#ekspor')
     expect(src).not.toContain("import('../report')")
-    // Ringkasan v3: peta mini + panel "Perlu perhatian" (tanpa KPI hero), kartu tanpa garis
-    expect(src).toContain('variant="plain"')
+    // Ringkasan v3: peta mini + panel "Perlu perhatian" (tanpa KPI hero), kartu Astryx
+    expect(src).toContain('<Panel')
     expect(src).toContain('Perlu perhatian')
     expect(src).not.toContain('variant="hero"')
     expect(src).not.toContain('<StatStrip')
-    for (const sym of ['StatusBadge', 'Button', 'EmptyState', 'ErrorState', 'Skeleton']) {
+    for (const sym of ['StatusText', 'Button', 'EmptyState', 'ErrorState', 'Skeleton']) {
       expect(src).toContain(sym)
     }
   })
@@ -119,8 +119,18 @@ describe('Fase 6a — kontrak fungsional Ringkasan, Perangkat, Detail, dan MapPa
 })
 
 describe('Showcase Opsi 0 — kartu polos dan sparkline KPI (keputusan owner 2026-11-30)', () => {
+  it('Ringkasan dan Pemantauan memakai Card Astryx lewat Panel, tanpa sparkline di stat tile', () => {
+    for (const f of ['Overview', 'Monitoring']) {
+      const src = readFileSync(new URL(`../src/pages/${f}.tsx`, import.meta.url), 'utf8')
+      expect(src, f).not.toContain('<StatStrip')
+      expect(src, f).not.toContain('variant="plain"')
+    }
+    const panel = readFileSync(new URL('../src/components/Panel.tsx', import.meta.url), 'utf8')
+    expect(panel).toContain("from '@astryxdesign/core/Card'")
+  })
+
   it('semua Card di halaman showcase memakai variant="plain"', () => {
-    for (const f of ['Overview', 'MapPanel', 'Monitoring', 'Alarms', 'AlarmSplit', 'Anomalies', 'DeviceDetail', 'Laporan']) {
+    for (const f of ['MapPanel', 'Alarms', 'AlarmSplit', 'Anomalies', 'DeviceDetail', 'Laporan']) {
       const src = readFileSync(new URL(`../src/pages/${f}.tsx`, import.meta.url), 'utf8')
       const cards = src.match(/<Card(?=[\s>])[^>]*/g) ?? []
       expect(cards.length, f).toBeGreaterThan(0)
