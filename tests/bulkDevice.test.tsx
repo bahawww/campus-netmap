@@ -1,0 +1,183 @@
+// @vitest-environment happy-dom
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { mPerDeg, rectRing, type Pt } from '../src/geo'
+import { matchKeys, RESERVED } from '../src/editorKeys'
+
+// collab.ts membuka WebSocket saat diimpor: arahkan ke port mati (store tetap jalan lokal di Y.Doc)
+vi.stubGlobal('location', Object.assign(window.location, { protocol: 'http:', host: '127.0.0.1:1' }))
+const { useDataStore } = await import('../src/dataStore')
+const { useMapStore } = await import('../src/store')
+const { useEditor } = await import('../src/editorStore')
+const { maps, provider, undoManager, ydoc, SEED } = await import('../src/collab')
+const { useEditorCtx } = await import('../src/components/editor/ctx')
+const { default: SelectionInspector } = await import('../src/components/editor/SelectionInspector')
+const { inspActions, useRenameFocus } = await import('../src/inspActions')
+
+const m = mPerDeg(-7.05)
+const P = (x: number, y: number): Pt => [110.43 + x / m.x, -7.05 + y / m.y]
+const dev = (id: string, type: string, extra: object = {}) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: P(4, 4) }, properties: { id, building: 'b1', level: 0, type, name: id.toUpperCase(), ip: `10.0.1.${id.length + 20}${id.slice(-1)}`, status: 'up', room: 'R1', ...extra } })
+
+function seed() {
+  ydoc.transact(() => {
+    for (const k of Object.keys(maps) as (keyof typeof maps)[]) for (const key of [...maps[k].keys()]) maps[k].delete(key)
+    maps.buildings.set('b1', { id: 'b1', name: 'G', center: P(15, 15), outline: rectRing(P(0, 0), P(30, 30)), zoom: 19, floors: [{ level: 0, name: 'L1' }] })
+    maps.rooms.set('r1', { type: 'Feature', geometry: { type: 'Polygon', coordinates: [[...rectRing(P(2, 2), P(8, 8)), P(2, 2)]] }, properties: { id: 'r1', building: 'b1', level: 0, kind: 'room', name: 'R1' } })
+    for (const d of [dev('d1', 'ap', { model: 'U6', channel: 6 }), dev('d2', 'ap', { model: 'cAP', channel: 11 }), dev('d3', 'switch')]) maps.devices.set(d.properties.id, d)
+    maps.links.set('l1', { id: 'l1', a: 'd1', b: 'd3', kind: 'utp' })
+  }, SEED)
+  undoManager.clear()
+}
+provider.synced = true
+provider.disconnect()
+seed()
+await useDataStore.getState().load()
+
+const D = () => useDataStore.getState().data!
+const props = (id: string) => D().devices.features.find((f) => f.properties.id === id)!.properties
+const undos = () => undoManager.undoStack.length
+
+function Inspector() {
+  const ctx = useEditorCtx()
+  return ctx ? <SelectionInspector ctx={ctx} /> : null
+}
+// pilih sesudah mount: efek pindah-lantai di ctx memangkas pilihan (termasuk kabel) saat mount
+const show = (ids: string[]) => {
+  const r = render(<Inspector />)
+  act(() => useEditor.getState().select(ids))
+  return r
+}
+const openBulk = () => fireEvent.click(screen.getByText(/Ubah semua perangkat terpilih/))
+const field = (name: string) => screen.getByLabelText(name) as HTMLInputElement
+
+beforeEach(() => {
+  seed()
+  undoManager.clear()
+  useMapStore.setState({ buildingId: 'b1', level: 0 })
+  useRenameFocus.getState().clear()
+})
+afterEach(() => cleanup())
+
+describe('F03 ubah massal perangkat', () => {
+  it('nilai berbeda tampil sebagai "— campuran —"; nilai sama tampil apa adanya', () => {
+    show(['d1', 'd2', 'd3'])
+    openBulk()
+    expect(field('Model').value).toBe('')
+    expect(field('Model').placeholder).toBe('— campuran —')
+    expect((screen.getByLabelText('Jenis') as HTMLSelectElement).value).toBe('~')
+    expect(screen.getByRole('option', { name: '— campuran —', selected: true })).toBeTruthy()
+    cleanup()
+    show(['d1', 'd2'])
+    openBulk()
+    expect((screen.getByLabelText('Jenis') as HTMLSelectElement).value).toBe('ap')
+  })
+
+  it('satu simpan = satu langkah undo untuk semua perangkat', () => {
+    show(['d1', 'd2', 'd3'])
+    openBulk()
+    const before = undos()
+    fireEvent.change(field('Model'), { target: { value: 'Ubiquiti U7' } })
+    fireEvent.blur(field('Model'))
+    expect(['d1', 'd2', 'd3'].map((id) => props(id).model)).toEqual(['Ubiquiti U7', 'Ubiquiti U7', 'Ubiquiti U7'])
+    expect(undos()).toBe(before + 1)
+    act(() => { undoManager.undo() })
+    expect(['d1', 'd2', 'd3'].map((id) => props(id).model)).toEqual(['U6', 'cAP', undefined])
+  })
+
+  it('jenis lewat select dan status lewat segmen: masing-masing satu undo', () => {
+    show(['d1', 'd2', 'd3'])
+    openBulk()
+    const before = undos()
+    fireEvent.change(screen.getByLabelText('Jenis'), { target: { value: 'server' } })
+    expect(['d1', 'd2', 'd3'].every((id) => props(id).type === 'server')).toBe(true)
+    expect(undos()).toBe(before + 1)
+    undoManager.stopCapturing() // dua klik nyata berjarak > captureTimeout
+    fireEvent.click(screen.getByRole('radio', { name: /Mati/ }))
+    expect(['d1', 'd2', 'd3'].every((id) => props(id).sim && props(id).status === 'down')).toBe(true)
+    expect(undos()).toBe(before + 2)
+  })
+
+  it('kanal di luar 1..233 ditolak dengan pesan, data tidak berubah', () => {
+    show(['d1', 'd2', 'd3'])
+    openBulk()
+    const before = undos()
+    fireEvent.change(field('Kanal'), { target: { value: '300' } })
+    fireEvent.blur(field('Kanal'))
+    expect(screen.getByRole('alert').textContent).toMatch(/1.*233/)
+    expect([props('d1').channel, props('d2').channel]).toEqual([6, 11])
+    expect(undos()).toBe(before)
+    // nilai sah hanya ke AP (switch tidak ikut)
+    fireEvent.change(field('Kanal'), { target: { value: '36' } })
+    fireEvent.blur(field('Kanal'))
+    expect([props('d1').channel, props('d2').channel, props('d3').channel]).toEqual([36, 36, undefined])
+    expect(undos()).toBe(before + 1)
+  })
+
+  it('daya PoE di luar 0..100 ditolak', () => {
+    show(['d1', 'd2'])
+    openBulk()
+    fireEvent.change(field('Daya PoE (W)'), { target: { value: '150' } })
+    fireEvent.blur(field('Daya PoE (W)'))
+    expect(screen.getByRole('alert')).toBeTruthy()
+    expect(props('d1').poeDrawW).toBeUndefined()
+  })
+})
+
+describe('F26 ringkasan pilihan dan F2', () => {
+  it('tombol kategori mempersempit pilihan', () => {
+    show(['r1', 'd1', 'd2', 'l1'])
+    fireEvent.click(screen.getByRole('button', { name: /2 perangkat/ }))
+    expect(useEditor.getState().selectedIds).toEqual(['d1', 'd2'])
+    cleanup()
+    show(['r1', 'd1', 'l1'])
+    fireEvent.click(screen.getByRole('button', { name: /1 kabel/ }))
+    expect(useEditor.getState().selectedIds).toEqual(['l1'])
+    cleanup()
+    show(['r1', 'd1'])
+    fireEvent.click(screen.getByRole('button', { name: /1 ruangan/ }))
+    expect(useEditor.getState().selectedIds).toEqual(['r1'])
+  })
+
+  it('F2 memfokuskan isian nama ruangan / perangkat; mati untuk banyak item', () => {
+    const f2 = inspActions.find((a) => a.id === 'insp-rename')!
+    expect(f2.keys).toEqual(['F2'])
+    expect(f2.keys!.some((k) => RESERVED.includes(k))).toBe(false)
+    expect(matchKeys(new KeyboardEvent('keydown', { key: 'F2', code: 'F2' }), f2.keys!)).toBe(true)
+    show(['r1'])
+    expect(f2.enabled()).toBe(true)
+    act(() => f2.run())
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Nama ruangan')
+    expect(useRenameFocus.getState().want).toBe(false)
+    cleanup()
+    show(['d1'])
+    act(() => f2.run())
+    expect((document.activeElement as HTMLInputElement).name).toBe('name')
+    act(() => useEditor.getState().select(['d1', 'd2']))
+    expect(f2.enabled()).toBe(false)
+  })
+})
+
+describe('F24 panjang sisi di inspektor ruangan', () => {
+  const ring = () => D().rooms.features.find((f) => f.properties.id === 'r1')!.geometry.coordinates[0]
+  it('sisi keluar bentuk lantai ditolak dengan pesan; sah = satu undo', () => {
+    show(['r1'])
+    fireEvent.click(screen.getByText(/Panjang sisi/))
+    const s1 = screen.getByLabelText('Sisi 1 (m)') as HTMLInputElement
+    expect(Number(s1.value)).toBeCloseTo(6, 2)
+    const before = JSON.stringify(ring()), u = undos()
+    fireEvent.change(s1, { target: { value: '40' } })
+    fireEvent.blur(s1)
+    expect(screen.getByRole('alert').textContent).toMatch(/bentuk lantai/)
+    expect(JSON.stringify(ring())).toBe(before)
+    fireEvent.change(screen.getByLabelText('Sisi 1 (m)'), { target: { value: '7.5' } })
+    fireEvent.blur(screen.getByLabelText('Sisi 1 (m)'))
+    expect(Number((screen.getByLabelText('Sisi 1 (m)') as HTMLInputElement).value)).toBeCloseTo(7.5, 2)
+    expect(undos()).toBe(u + 1)
+  })
+
+  it('ruangan terkunci: isian sisi hanya baca', () => {
+    act(() => useDataStore.getState().updateRoom('r1', { locked: true }))
+    show(['r1'])
+    expect((screen.getByLabelText('Sisi 1 (m)') as HTMLInputElement).disabled).toBe(true)
+  })
+})

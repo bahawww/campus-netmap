@@ -12,6 +12,7 @@ import { floorLabel as floorLabelOf } from '../../dataUtil'
 import { useApPlannerOpen } from '../../apPlannerActions'
 import { KINDS } from './consts'
 import { useAutoNumberOpen } from '../../autoNumberActions'
+import { useRenameFocus } from '../../inspActions'
 
 // Semua state, store, dan turunan data yang dipakai bersama oleh shell EditorPanel dan tab-tabnya.
 export function useEditorCtx() {
@@ -41,6 +42,9 @@ export function useEditorCtx() {
   // Aksi "Penomoran otomatis" dari menu/palette: pastikan inspektor (tempat panelnya) tampil lagi
   const wantNumber = useAutoNumberOpen((s) => s.want)
   useEffect(() => { if (wantNumber) { setDismissedSelKey(''); setShowData(false) } }, [wantNumber])
+  // F2 / perbaikan "Ruangan tanpa nama": isian nama ada di inspektor, jadi tampilkan lagi
+  const wantRename = useRenameFocus((s) => s.want)
+  useEffect(() => { if (wantRename) { setDismissedSelKey(''); setShowData(false) } }, [wantRename])
 
   // Pindah gedung/lantai: buang pilihan yang tidak ada di lantai baru (pilihan yang dibuat bersamaan dengan pindah lantai tetap)
   useEffect(() => {
