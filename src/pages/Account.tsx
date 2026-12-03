@@ -84,13 +84,13 @@ export default function Account() {
 
   return (
     <Shell crumbs={[{ label: 'NetTwin Kampus', href: '/' }, { label: 'Akun saya' }]}>
-      <div className="mx-auto flex max-w-[960px] flex-col gap-8">
+      <div className="flex max-w-4xl flex-col gap-8">
         <PageHeader title="Akun saya" subtitle="Profil, izin, dan keamanan akun yang sedang masuk." />
 
         <div className="flex items-center gap-4">
           {username ? <Avatar name={name} seed={username} size="lg" /> : <span className="inline-flex overflow-hidden rounded-full"><Skeleton width={64} height={64} radius={0} /></span>}
           <div className="flex min-w-0 flex-col gap-1">
-            <span className="truncate text-page font-title text-(--color-fg)">{name}</span>
+            <span className="truncate text-title font-title text-(--color-fg)" title={name}>{name}</span>
             <span className="flex flex-wrap items-center gap-2">
               <span className="font-mono text-caption text-(--color-muted)">@{username || '…'}</span>
               {role && <Badge variant={toneVariant(ROLE[role].tone)} label={ROLE[role].label} />}
@@ -98,7 +98,8 @@ export default function Account() {
           </div>
         </div>
 
-        <div className="flex flex-col divide-y divide-(--color-border) border-t border-(--color-border) pt-6">
+        {/* Garis rambut bawaan nyaris tak terlihat di permukaan konten non-bleed; pakai warna border sampai token W0 diperbaiki */}
+        <div className="flex flex-col divide-rule rule-t pt-6 [--rule-color:var(--color-border)]">
           <SettingRow title="Peran dan izin" desc={role ? `${ROLE[role].desc} Peran hanya bisa diubah oleh admin.` : 'Peran hanya bisa diubah oleh admin.'}>
             <ul className="flex flex-col gap-2">
               {PERMS.map((p) => {
