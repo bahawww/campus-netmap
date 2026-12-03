@@ -761,7 +761,7 @@ export default function MapView({
     const feats = hits(e)
     // 3D: gedung terpilih & perangkat ada di layer three.js (tidak masuk e.features); dipilih lewat sinar: perangkat → tangga → pelat → pelat hantu
     const t3 = show3d ? twin3dRef.current?.layer.pick(e.point) ?? null : null
-    const pick = resolvePick({ ...pickCtx, feats, twin: t3, cable: (fl) => pickCable(e.point, fl), purpose: 'click' })
+    const pick = resolvePick({ ...pickCtx, feats, twin: t3, cable: (fl) => pickCable(e.point, fl), purpose: 'click', far: e.target.getZoom() < FLOOR_ZOOM })
     // Kabel custom layer juga tidak masuk e.features; cek pick layar sesudah perangkat, sebelum lantai/gedung
     if (show3d && !editing && pick.kind === 'cable') {
       if (sim) useAnalysis.getState().toggleSimLink(pick.id)
@@ -1068,6 +1068,7 @@ export default function MapView({
         twin: twin3dRef.current?.layer.pick(e.point) ?? null,
         cable: (fl) => pickCable(e.point, fl),
         purpose: 'hover',
+        far: e.target.getZoom() < FLOOR_ZOOM,
       })
       const hd = h3.kind === 'device' ? h3.id : undefined
       if (hd !== hoverDev.current) {
