@@ -469,7 +469,7 @@ export default function Laporan({ building }: { building?: string }) {
         {rep && !loading && <span className="tabular-nums text-caption text-(--color-muted)">{rep.rows.length} gedung</span>}
       </div>
       <p className="text-caption text-(--color-muted)">
-        {rep && !loading && summary ? `Target ${rep.target}%, ${below} gedung di bawah target` : 'SLA, uptime, dan ekspor dokumen jaringan kampus.'}
+        {rep && !loading && summary ? `Target ${pct(rep.target, 0)}, ${below} gedung di bawah target` : 'SLA, uptime, dan ekspor dokumen jaringan kampus.'}
       </p>
       <SegmentedControl label="Periode laporan" value={days} onChange={(v) => setDays(v as Days)}>
         <SegmentedControlItem value="7" label="7 hari" />
@@ -542,7 +542,7 @@ export default function Laporan({ building }: { building?: string }) {
           <p className="mt-1 text-caption text-(--color-muted) tabular-nums">
             Periode {days} hari
             {rep ? ` (${fmtDate(rep.from)} s.d. ${fmtDate(rep.to)})` : ''}
-            {rep ? `, target SLA ${rep.target}%` : ''}
+            {rep ? `, target SLA ${pct(rep.target, 0)}` : ''}
             {printedAt ? `, dicetak ${printedAt}` : ''}
           </p>
         </div>
@@ -588,14 +588,14 @@ export default function Laporan({ building }: { building?: string }) {
           </section>
         ) : rep && effective === CAMPUS && summary ? (
           <section aria-label="Ringkasan SLA kampus" className="grid grid-cols-2 gap-px overflow-hidden rounded-card border border-(--color-border) bg-(--color-border) @xl:grid-cols-4">
-            <Stat label="Uptime rata-rata" value={pctOf(summary.avgUptime, 2)} sub={`Target ${rep.target}%`} warn={summary.avgUptime !== null && summary.avgUptime < rep.target} />
+            <Stat label="Uptime rata-rata" value={pctOf(summary.avgUptime, 2)} sub={`Target ${pct(rep.target, 0)}`} warn={summary.avgUptime !== null && summary.avgUptime < rep.target} />
             <Stat label="Memenuhi target" value={`${summary.met}/${summary.monitored}`} sub={summary.below > 0 ? `${summary.below} gedung di bawah target` : 'Semua gedung sesuai target'} />
             <Stat label="Total insiden" value={String(summary.totalIncidents)} sub={`Dalam ${days} hari terakhir`} />
             <Stat label="Cakupan data" value={pctOf(summary.avgCoverage, 1)} sub={summary.avgCoverage < 80 ? 'Sampel pemantauan sebagian' : 'Rata-rata sampel tersedia'} warn={summary.avgCoverage < 80} />
           </section>
         ) : rep && selRow ? (
           <section aria-label={`Ringkasan SLA ${selRow.name}`} className="grid grid-cols-2 gap-px overflow-hidden rounded-card border border-(--color-border) bg-(--color-border) @xl:grid-cols-4">
-            <Stat label="Uptime" value={pctOf(selRow.uptime, 3)} sub={`Target ${rep.target}%`} warn={selRow.uptime !== null && selRow.uptime < rep.target} />
+            <Stat label="Uptime" value={pctOf(selRow.uptime, 3)} sub={`Target ${pct(rep.target, 0)}`} warn={selRow.uptime !== null && selRow.uptime < rep.target} />
             <Stat label="RTT rata-rata" value={selRow.rtt === null ? '-' : unit(selRow.rtt, 'ms', 1)} sub={`${selRow.devices?.length ?? 0} perangkat`} />
             <Stat label="Insiden" value={String(selRow.incidents)} sub={`Down terlama ${dur(selRow.longestDown)}`} />
             <Stat label="Cakupan data" value={pctOf(selRow.coverage, 1)} sub={selRow.coverage < 80 ? 'Sampel pemantauan sebagian' : 'Sampel tersedia'} warn={selRow.coverage < 80} />

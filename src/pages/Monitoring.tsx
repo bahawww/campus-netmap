@@ -35,7 +35,7 @@ import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/Segme
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Table } from '@astryxdesign/core/Table'
 import { Text } from '@astryxdesign/core/Text'
-import { pct, unit } from '../format'
+import { num, pct, unit, THIN_SP } from '../format'
 import { flatNote, hhmm } from '../availNote'
 
 type ChartMode = 'avail' | 'rtt'
@@ -326,8 +326,8 @@ function Monitoring({ data }: { data: Data }) {
                   labels={hourLabels}
                   height={220}
                   domain={mode === 'avail' ? [0, 100] : undefined}
-                  unit={mode === 'avail' ? '%' : ' ms'}
-                  fmt={(v) => (mode === 'avail' ? String(Math.round(v)) : String(Math.round(v * 10) / 10))}
+                  unit={mode === 'avail' ? `${THIN_SP}%` : `${THIN_SP}ms`}
+                  fmt={(v) => num(v, mode === 'avail' ? 0 : 1)}
                   emptyText="Belum ada data pemantauan 24 jam terakhir."
                   series={[
                     mode === 'avail'
