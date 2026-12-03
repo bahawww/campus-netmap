@@ -55,6 +55,7 @@ import { ensureMapImages } from '../deviceIcons'
 import DeviceIcon from './DeviceIcon'
 import { num, unit } from '../format'
 import PinsLayer from './PinsLayer'
+import { PERF_ON, attachPerfStats } from '../perfStats'
 import { pinZParts, usePinUi, type PinView, type SpatialPin } from '../pins'
 
 // Glyph SDF Plus Jakarta Sans Bold di-host sendiri (public/fonts/glyphs, dibuat dari font fontsource dengan build_pbf_glyphs).
@@ -1214,7 +1215,7 @@ export default function MapView({
       cooperativeGestures={preview}
       locale={preview ? GESTURE_ID : undefined}
       dragRotate={!focusOn}
-      onLoad={(e) => { ensureMapImages(e.target, pal); setNearZoom(e.target.getZoom() >= FLOOR_ZOOM); foldAttribution(e.target.getContainer()); if (show3d) { try { e.target.setGlobalStateProperty(EXPLODE_STATE, explodeRef.current) } catch { /* abaikan */ } setCtxEpoch((n) => n + 1) } }}
+      onLoad={(e) => { ensureMapImages(e.target, pal); if (PERF_ON) void attachPerfStats(e.target); setNearZoom(e.target.getZoom() >= FLOOR_ZOOM); foldAttribution(e.target.getContainer()); if (show3d) { try { e.target.setGlobalStateProperty(EXPLODE_STATE, explodeRef.current) } catch { /* abaikan */ } setCtxEpoch((n) => n + 1) } }}
       onStyleData={(e) => { if (!e.target.hasImage('dev-router')) ensureMapImages(e.target, pal) }}
       onClick={onClick}
       onMouseDown={onMouseDown}
