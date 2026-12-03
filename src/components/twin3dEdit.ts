@@ -81,8 +81,21 @@ export interface Drag3d { ids: string[]; level: number; orig: Record<string, Pt>
 type DragLayer = Pick<Twin3dLayer, 'pickPlane' | 'setDragPreview'>
 const OUT_3D = 'Perangkat tidak bisa keluar dari bentuk lantai'
 
+export interface Drag3dFrameParams {
+  layer: DragLayer | null | undefined
+  point: { x: number; y: number } // piksel relatif kanvas (e.point)
+  g: Drag3d
+  building: Building
+  toLngLat: ((xy: Pt) => Pt) | null | undefined
+  setNotice: (n: string) => void
+  // Disiapkan untuk snap 3D; belum dipakai (perilaku sama dengan sebelum seam)
+  zoom: number
+  snap: (raw: Pt, zoom: number, exclude?: string[]) => { p: Pt; guides: Guide[]; label: string } // = devicePt
+  setSnapLabel: (label: string) => void
+}
+
 /** Satu frame seret: posisi baru + pratinjau, tanpa menulis ke store. null = kursor tidak mengenai bidang lantai. */
-export function drag3dFrame(p: { layer: DragLayer | null | undefined; point: { x: number; y: number }; g: Drag3d; building: Building; toLngLat: ((xy: Pt) => Pt) | null | undefined; setNotice: (n: string) => void }): { entries: [string, Pt][]; valid: boolean; level: number; guides: Guide[] } | null {
+export function drag3dFrame(p: Drag3dFrameParams): { entries: [string, Pt][]; valid: boolean; level: number; guides: Guide[] } | null {
   const { layer, point, g, building, toLngLat, setNotice } = p
   const local = layer?.pickPlane(point, g.level)
   if (!layer || !local || !toLngLat) return null

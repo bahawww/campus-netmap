@@ -81,6 +81,7 @@ describe('moveToLevel', () => {
     const before = snap()
     expect(S().moveToLevel([{ id: 'd1' }], 7)).toEqual({ moved: [], skipped: ['d1'] })
     expect(S().moveToLevel([{ id: 'd2' }], 1)).toEqual({ moved: [], skipped: ['d2'] })
+    expect(S().moveToLevel([{ id: 'd1' }, { id: 'r1' }], 0)).toEqual({ moved: ['d1', 'r1'], skipped: [] }) // sudah di lantai itu
     expect(undoManager.undoStack.length).toBe(0)
     expect(snap()).toBe(before)
   })
