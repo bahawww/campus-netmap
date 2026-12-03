@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { redo, undo } from '../collab'
 import { editorActions } from '../editorActions'
 import { matchKeys } from '../editorKeys'
-import { mods, useEditor } from '../editorStore'
+import { mods, nudgeStep, useEditor } from '../editorStore'
 import { togglePlanHidden } from '../planActions'
 import type { DeviceType } from '../types'
 
@@ -15,7 +15,7 @@ export function useEditorShortcuts() {
       const s = useEditor.getState()
       const mod = e.ctrlKey || e.metaKey
       const k = e.key.toLowerCase()
-      const step = e.shiftKey ? 5 : 0.5
+      const step = nudgeStep(s.grid, e.shiftKey)
       // Ketik ukuran saat menggambar (CAD dynamic input)
       if (!mod && s.draft.length && ['rect', 'brect', 'stair', 'void', 'poly', 'bpoly', 'ruler', 'split'].includes(s.tool)) {
         if (/^[0-9.,xXa]$/.test(e.key) || (e.key === 'Backspace' && s.numInput)) { e.preventDefault(); s.typeKey(e.key); return }

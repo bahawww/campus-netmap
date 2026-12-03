@@ -1,4 +1,4 @@
-import { Crosshair, Keyboard } from '../icons'
+import { Crosshair, Keyboard, Lock } from '../icons'
 import { useSync } from '../collab'
 import { useEditor, usePointer } from '../editorStore'
 import { useDataStore } from '../dataStore'
@@ -20,11 +20,11 @@ function hint(ed: ReturnType<typeof useEditor.getState>, nSel: number): string {
     case 'split': return n ? 'Klik titik akhir garis potong (harus menembus ruangan) · ketik panjang atau panjang+sudut lalu Enter · Shift/F8 = ortho · Esc batal' : 'Klik titik awal garis potong · ruangan terpilih saja yang dipotong, tanpa pilihan = semua ruangan yang ditembus'
     case 'door': return 'Klik di sisi ruangan untuk menaruh pintu (lebar diatur di panel Gambar) · seret tanda untuk menggeser · Esc selesai'
     case 'device': return `Klik untuk menaruh ${ed.deviceType} · Esc selesai`
-    case 'link': return ed.linkFrom ? 'Klik perangkat tujuan kabel · boleh ganti lantai / gedung dulu (kabel antar lantai / backbone) · klik perangkat sama = batal' : 'Klik perangkat asal kabel'
+    case 'link': return ed.linkFrom ? 'Klik perangkat tujuan kabel · Shift+klik = tetap dari perangkat asal (banyak kabel sekaligus) · boleh ganti lantai / gedung dulu · klik perangkat sama = selesai' : 'Klik perangkat asal kabel'
     case 'ruler': return n === 1 ? 'Klik titik kedua · atau ketik jarak lalu Enter' : 'Klik titik pertama untuk mengukur'
     default:
       return ed.mode === 'building' ? (ed.shape === 'floor' ? 'Bentuk lantai: seret handle untuk ubah bentuk · B/P gambar ulang · harus memuat isi lantai dan di dalam denah gedung · F = zoom' : 'Mode gedung: seret handle untuk ubah denah · klik gedung lain untuk memilih · F = zoom ke gedung')
-        : nSel ? `${nSel} terpilih · panah geser · R putar · L kunci · Ctrl+D duplikat · Delete hapus · F zoom ke pilihan` : 'Klik objek untuk memilih · Shift+klik tambah · Shift+seret = kotak pilih · ? = pintasan'
+        : nSel ? `${nSel} terpilih · panah geser · R putar · L kunci · Ctrl+D duplikat · Delete hapus · F zoom ke pilihan` : 'Klik objek untuk memilih · Shift+klik tambah · Shift+seret = kotak pilih (ke kanan = terlingkup, ke kiri = tersentuh, +Alt = kurangi) · ? = pintasan'
   }
 }
 
@@ -53,6 +53,12 @@ export default function Hud() {
         <span className="inline-flex items-center gap-1 rounded-full bg-(--color-surface-success) px-2 py-0.5 font-title text-(--color-success)">
           <Crosshair aria-hidden="true" className="size-4 shrink-0" />
           {ed.snapLabel}
+        </span>
+      )}
+      {ed.toolLock && (
+        <span className="inline-flex items-center gap-1 rounded-full bg-(--color-surface-accent) px-2 py-0.5 font-title text-(--color-accent)">
+          <Lock aria-hidden="true" className="size-4 shrink-0" />
+          Alat terkunci
         </span>
       )}
       {ed.notice && (
