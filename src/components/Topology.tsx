@@ -267,7 +267,7 @@ function Canvas({ layout, devices, data, allLabels, showAp, query, ringHealth, h
       const lit = hl?.links.includes(l.id)
       const backbone = m.scope === 'backbone'
       const text = `${ringEdge.has(l.id) ? 'Ring · ' : ''}${backbone ? 'Backbone · ' : m.scope === 'cross-floor' ? 'Antar lantai · ' : ''}${KIND_LABEL[l.kind]} · ${unit(m.meters, 'm', 0)}${l.portA || l.portB ? ` · ${l.portA ?? '?'} ↔ ${l.portB ?? '?'}` : ''}`
-      const tip = `${a.properties.name} ↔ ${b.properties.name}\n${text}${l.label ? `\n${l.label}` : ''}${down ? '\nSalah satu ujung DOWN' : ''}`
+      const tip = `${a.properties.name} ↔ ${b.properties.name}\n${text}${l.label ? `\n${l.label}` : ''}${down ? '\nSalah satu ujung mati' : ''}`
       return [{
         id: l.id, source: l.a, target: l.b, type: 'wire', selectable: false, focusable: false, zIndex: lit ? 3 : 0,
         data: { d: rounded(r.points), labelPos: midOfLongest(r.points), kind: l.kind, down, backbone, ring: ringEdge.has(l.id), text, tip, hl: lit ? hl!.kind : null, showLabel: allLabels } satisfies WireData,
@@ -421,7 +421,7 @@ function Inner({ data }: { data: Data }) {
       // jumlah rangkaian UP melingkar = jumlah transisi DOWN→UP
       let runs = 0
       up.forEach((u, i) => { if (u && !up[(i - 1 + up.length) % up.length]) runs++ })
-      out.set(r.id, runs > 1 ? { health: 'split', detail: `${runs} bagian` } : { health: 'degraded', detail: `${downN} DOWN` })
+      out.set(r.id, runs > 1 ? { health: 'split', detail: `${runs} bagian` } : { health: 'degraded', detail: `${downN} mati` })
     }
     return out
   }, [layout, devices, live])
