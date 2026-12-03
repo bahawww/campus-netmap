@@ -23,6 +23,8 @@ import { grid2, hint, input, label as labelCls, summary } from '../ui'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import type { RackElevationProps } from './RackElevation'
+import { EmptyState as AstryxEmptyState } from '@astryxdesign/core/EmptyState'
+import { EmptyFigure } from './EmptyFigure'
 
 const RackElevation = lazy(() => import('./RackElevation'))
 
@@ -214,7 +216,7 @@ export function RoomRackSection({
       </summary>
       <div className="space-y-2 pt-1">
         {roomRacks.length === 0 ? (
-          <p className={hint}>Belum ada perangkat dengan nama rak di ruangan ini. Pilih perangkat lalu isi bagian Rak.</p>
+          <AstryxEmptyState isCompact icon={<EmptyFigure name="Cabinet" label="Cabinet: rak kosong" />} title="Belum ada rak" description="Belum ada perangkat dengan nama rak di ruangan ini. Pilih perangkat lalu isi bagian Rak." />
         ) : (
           <>
             {roomRacks.length > 1 && (

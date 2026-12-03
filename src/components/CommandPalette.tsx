@@ -30,6 +30,8 @@ import { floorName } from '../dataUtil'
 import { effStatus, useLiveDevices, type St } from '../live'
 import { devicePath, navigate } from '../router'
 import { useTheme, type ThemeMode } from '../theme'
+import { EmptyState } from '@astryxdesign/core/EmptyState'
+import { EmptyFigure } from './EmptyFigure'
 
 type Tone = 'success' | 'warning' | 'error' | 'accent' | 'neutral'
 
@@ -63,12 +65,9 @@ const matches = (q: string, fields: (string | undefined)[]) => {
 
 const icon = (I: typeof Server, cls = 'text-(--color-muted)') => <I aria-hidden="true" className={`size-4 shrink-0 ${cls}`} />
 
-// Pesan kosong satu kalimat. Figur Hairline Query (H2) masuk di slot komentar ini.
+// Pesan kosong satu kalimat dengan figur Query; palette Astryx tidak punya slot aksi di sini.
 const EMPTY_TEXT = (
-  <>
-    {/* slot: figur Hairline Query (H2) */}
-    Tidak ada hasil. Coba nama perangkat, IP, gedung, atau ruang.
-  </>
+  <EmptyState isCompact icon={<EmptyFigure name="Query" label="Query: pencarian tanpa hasil" />} title="Tidak ada hasil" description="Coba nama perangkat, IP, gedung, atau ruang." />
 )
 
 // Command Palette global (Ctrl+K / Cmd+K): cari lintas perangkat, gedung & ruangan, alarm aktif, halaman, dan aksi cepat.
