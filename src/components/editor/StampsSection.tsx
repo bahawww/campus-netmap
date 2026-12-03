@@ -41,7 +41,7 @@ export default function StampsSection({ ctx }: { ctx: EditorCtx }) {
   )
   return (
     <details className={section}>
-      <summary className={summary}>Stamp{armed && <span className="ml-auto text-caption text-(--color-accent)">aktif</span>}</summary>
+      <summary className={cx(summary, 'pointer-coarse:min-h-11')}>Stamp{armed && <span className="ml-auto text-caption text-(--color-accent)">aktif</span>}</summary>
       <div className="mt-2 space-y-2">
         <p className={hint}>Klik untuk memilih, klik lagi untuk menaruh di tengah tampilan. <kbd className={kbd}>G</kbd> menaruh di posisi kursor.</p>
         <ul className="m-0 grid list-none grid-cols-1 gap-1.5 p-0">{[...BUILTIN_STAMPS, ...custom].map(card)}</ul>

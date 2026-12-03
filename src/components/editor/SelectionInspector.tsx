@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useDataStore } from '../../dataStore'
-import { type Arrange } from '../../editorStore'
+import { arrangeItems, type Arrange } from '../../editorStore'
 import { type DeviceType, type WallMaterial } from '../../types'
 import { WALL_MAT_LABEL } from '../../rf'
 import { SHAPES, shapeOf, stairInfo, stairSpec } from '../../stairs'
@@ -41,6 +41,9 @@ import { runAutoRoute } from '../../cableRouteActions'
 import { useRenameFocus } from '../../inspActions'
 import { BulkDevice } from './BulkDevice'
 import { SideLengths } from './SideLengths'
+import { FloorCopySection } from './FloorCopySection'
+import CablingSection from './CablingSection'
+import ArraySection from './ArraySection'
 
 const ARRANGE: [Arrange, Icon, string][] = [
   ['left', AlignStartVertical, 'Rata kiri'],
@@ -71,6 +74,7 @@ export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
         const selLinks = data.links.filter((l) => selectedIds.includes(l.id))
         const plain = sel.filter((r) => r.properties.kind !== 'stair')
         const allLocked = sel.length > 0 && sel.every((r) => r.properties.locked)
+        const ar = arrangeItems(selectedIds), nAr = ar.rooms.length + ar.devices.length
         return (
         <div>
           <h2 className={h2}>{selectedIds.length} item terpilih</h2>
@@ -80,7 +84,7 @@ export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
               <Button key={t} variant="secondary" size="sm" title={`Pilih hanya ${t}`} disabled={ids.length === selectedIds.length} onClick={() => ed.select(ids)}>{ids.length} {t}</Button>
             ))}
           </div>
-          {sel.length > 1 && <>
+          {nAr > 1 && <>
             <h3 className={h3}>Rata &amp; sebar</h3>
             <div className="my-2 flex flex-wrap gap-1.5">
               {ARRANGE.map(([k, Ic, t]) => (
@@ -89,12 +93,14 @@ export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
                   label={t}
                   variant="secondary"
                   size="md"
-                  disabled={k.startsWith('dist') && sel.length < 3}
+                  disabled={k.startsWith('dist') && nAr < 3}
                   icon={<Ic aria-hidden="true" className="size-4" />}
                   onClick={() => ed.arrange(k)}
                 />
               ))}
             </div>
+          </>}
+          {sel.length > 1 && <>
             <div className={tools}>
               <Button variant="secondary" size="md" title="Lebar semua = lebar ruangan pertama yang dipilih" onClick={() => ed.matchSize('w')}>Samakan lebar</Button>
               <Button variant="secondary" size="md" title="Panjang semua = panjang ruangan pertama yang dipilih" onClick={() => ed.matchSize('h')}>Samakan panjang</Button>
@@ -132,7 +138,7 @@ export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
             )}
             <label className={chk}><input type="checkbox" className={check} checked={allLocked} onChange={ed.toggleLock} /> Kunci semua · L</label>
           </>}
-          {selLinks.length > 0 && (
+          {selLinks.length === 1 && ( // ≥2 kabel: CablingSection
             <div className={tools}>
               <Button variant="secondary" size="md" onClick={() => runAutoRoute(selLinks.map((l) => l.id))}>Rute lewat koridor</Button>
             </div>
@@ -141,9 +147,12 @@ export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
             <Button variant="secondary" size="md" title="Ctrl+C" onClick={ed.copy}>Salin</Button>
             <Button variant="secondary" size="md" title="Ctrl+D" disabled={!sel.length && !nDev} onClick={ed.duplicate}>Duplikat</Button>
           </div>
-          <AutoNumber ctx={ctx} />
+          {/* Aksi massal: semuanya tertutup dan hanya tampil bila pilihan cocok */}
           <BulkDevice ctx={ctx} />
-          {/* Titik pasang panel multi-pilih tambahan dari slice lain (S8): taruh di bawah baris ini */}
+          <CablingSection ctx={ctx} />
+          <AutoNumber ctx={ctx} />
+          <ArraySection ctx={ctx} />
+          <FloorCopySection ctx={ctx} />
           <Button variant="danger" size="md" className="mt-2" title="Delete" onClick={ed.deleteSelected}>Hapus semua terpilih</Button>
         </div>
         )
@@ -151,6 +160,7 @@ export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
       {link && <LinkInspector link={link} />}
       {door && <DoorInspector door={door} />}
       {dev && <DeviceInspector dev={dev} />}
+      {dev && <CablingSection ctx={ctx} />}
       {room && pts && size && c && (() => {
         const rp = room.properties
         const isStair = rp.kind === 'stair'
@@ -329,6 +339,7 @@ export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
         </div>
         )
       })()}
+      {selectedIds.length === 1 && <><ArraySection ctx={ctx} /><FloorCopySection ctx={ctx} /></>}
     </>
   )
 }

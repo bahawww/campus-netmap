@@ -180,4 +180,17 @@ describe('registry', () => {
     const g = all.find((a) => a.keys?.includes('g'))!
     expect(g.shortcut).toBe('G')
   })
+  it('G di 3D: tidak menaruh (kursor 3D ≠ titik 2D), beri pesan', async () => {
+    seed()
+    const { useEditor, usePointer } = await import('../src/editorStore')
+    const { setTwinPicker } = await import('../src/components/twin3dEdit')
+    useStamps.getState().arm(BUILTIN_STAMPS[0].id)
+    usePointer.setState({ p: P(20, 20) })
+    const n = () => useDataStore.getState().data!.rooms.features.length, before = n()
+    setTwinPicker(() => null)
+    try { stampActions.find((a) => a.id === 'stamp-place')!.run() } finally { setTwinPicker(null) }
+    expect(n()).toBe(before)
+    expect(useEditor.getState().notice).toMatch(/hanya di 2D/)
+    useStamps.getState().arm(null)
+  })
 })

@@ -3,7 +3,7 @@ import { useDataStore } from '../../dataStore'
 import type { DevicePatch } from '../../dataBulk'
 import type { DeviceProps, DeviceType, WifiBand } from '../../types'
 import { Dot } from '../../formwork/ui'
-import { err, grid2, input, label as labelCls, select as selectCls, summary } from '../../ui'
+import { cx, err, grid2, input, label as labelCls, select as selectCls, summary } from '../../ui'
 import { Segmented } from '../ui/Segmented'
 import { DEVICES } from '../editorConsts'
 import { type EditorCtx } from './ctx'
@@ -57,7 +57,7 @@ export function BulkDevice({ ctx }: { ctx: EditorCtx }) {
   const band = aps.length ? same(aps, (p) => p.band) : ''
   return (
     <details className="group mt-2 text-caption">
-      <summary className={summary}>Ubah semua perangkat terpilih ({devs.length})</summary>
+      <summary className={cx(summary, 'pointer-coarse:min-h-11')}>Ubah semua perangkat terpilih ({devs.length})</summary>
       <div className={grid2}>
         <label className={labelCls}>Jenis
           <select className={selectCls} value={type ?? MIXV} onChange={(e) => { if (e.target.value !== MIXV) put({ type: e.target.value as DeviceType }) }}>

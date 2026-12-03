@@ -39,13 +39,14 @@ import { useTwin3d } from './twin3dState'
 import { Twin3dControls } from './twin3dControls'
 import type { FloorState, Twin3dLayer } from './twin3dScene'
 import type { TwinDevice, TwinHit } from './twin3dGeom'
-import { canEditIn3d, drag3dCommit, drag3dFrame, mapTwin3dClick, setTwinPicker, toLngLatFrame } from './twin3dEdit'
+import { canEditIn3d, drag3dEnd, drag3dFrame, mapTwin3dClick, setTwinPicker, toLngLatFrame } from './twin3dEdit'
 import { hitSizes, resolvePick } from './mapPick'
 import { issueRadius, issuesToGeoJSON, useIssues } from '../checks'
 import { useCoarsePointer } from '../splitNav'
 import { stairDir, stairInfo, stairLines, stairParts } from '../stairs'
 import { planCorners, planUrl, shiftPlan, usePlan } from '../plan'
 import UnderlayLayer from './UnderlayLayer'
+import OnionLayer from './OnionLayer'
 import { cx, mapBtn, stDown, stUp } from '../ui'
 import { floorLabel } from '../dataUtil'
 import { floorBelow } from '../dataFloor'
@@ -827,13 +828,14 @@ export default function MapView({
         : pick.kind === 'floor'
           ? { kind: pick.floorKind, level: pick.level, at: pick.at }
           : null
-      const act = mapTwin3dClick({ tool, hit, cableId: pick.kind === 'cable' ? pick.id : null, buildingId: building.id, shiftKey: e.originalEvent.shiftKey, toLngLat: toLngLat3d })
+      const act = mapTwin3dClick({ tool, hit, cableId: pick.kind === 'cable' ? pick.id : null, buildingId: building.id, shiftKey: e.originalEvent.shiftKey, toLngLat: toLngLat3d, rooms: rooms.features.filter((f) => pickableHit({ layer: { id: 'rooms-fill' }, properties: f.properties }, lay)) })
       if (act.type === 'linkClick') return linkClick(act.deviceId)
       if (act.type === 'addDevice') {
         const ids = useDataStore.getState().addDevices(act.buildingId, act.level, [{ type: useEditor.getState().deviceType, pt: act.pt }])
         useEditor.setState(ids.length ? { selectedIds: ids, notice: '' } : { notice: 'Titik di luar bentuk lantai' })
         return
       }
+      if (act.type === 'selectRoom') { if (act.level !== level) useMapStore.getState().setLevel(act.level); if (act.toggle) toggle(act.id); else selectRooms([act.id]); return }
       if (act.type === 'select') {
         if (act.toggle) toggle(act.ids[0])
         else selectRooms(act.ids)
@@ -998,10 +1000,8 @@ export default function MapView({
       if (!cancel && g.moved && text && (g.kind === 'dev' || g.kind === 'room')) typed(g, text)
       grab.current = null
       mapRef.current?.getMap().dragPan.enable()
-      if (g.kind === 'dev3d') {
-        if (!cancel) drag3dCommit(g, { layer: twin3dRef.current?.layer, ds: useDataStore.getState(), setNotice: st.setNotice })
-        else { twin3dRef.current?.layer.setDragPreview(null); st.setNotice('') } // 3D menulis hanya saat lepas: batal = buang pratinjau
-      }
+      // 3D menulis hanya saat lepas: batal = buang pratinjau, tumpukan undo tidak berubah
+      if (g.kind === 'dev3d') drag3dEnd(g, cancel, { layer: twin3dRef.current?.layer, ds: useDataStore.getState(), setNotice: st.setNotice, setLevel: useMapStore.getState().setLevel })
       endDragUndo(cancel)
       if (text) st.setNumInput('')
       if (g.moved) { markDragEnd(); setGuides([]); setSnap('', null) }
@@ -1343,6 +1343,7 @@ export default function MapView({
       )}
       {!show3d && <EditorLayer />}
       <UnderlayLayer />
+      {!show3d && <OnionLayer />}
       <ApPlannerLayer buildingId={building.id} level={level} visible={!overview && !show3d} />
       {!show3d && <LinkLayer />}
       <PinsLayer pins={pins} buildings={buildings} show3d={show3d} showLabels={showLabels} pal={pal} onFloor={onFloor} />

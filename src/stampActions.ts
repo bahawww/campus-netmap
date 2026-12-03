@@ -7,6 +7,7 @@ import { devicesHere, roomsHere, useEditor, usePointer, view } from './editorSto
 import type { Pt } from './geo'
 import { armedStamp, placeMany, stampFromSelection, useStamps } from './stamps'
 import { useMapStore } from './store'
+import { getTwinPicker } from './components/twin3dEdit'
 
 const ed = () => useEditor.getState()
 const here = () => { const { buildingId, level } = useMapStore.getState(); return { bid: buildingId, level } }
@@ -62,7 +63,11 @@ export function runCorridorAps() {
 }
 
 export const stampActions: EditorAction[] = [
-  { id: 'stamp-place', label: 'Taruh stamp di kursor', group: 'Ruangan', shortcut: 'G', keys: ['g'], keywords: 'stamp cap templat ruangan kelas', menu: false, enabled: () => live() && !!armedStamp() && !!usePointer.getState().p, run: () => { const p = usePointer.getState().p; if (p) placeArmedAt(p) } },
+  { id: 'stamp-place', label: 'Taruh stamp di kursor', group: 'Ruangan', shortcut: 'G', keys: ['g'], keywords: 'stamp cap templat ruangan kelas', menu: false, enabled: () => live() && !!armedStamp() && !!usePointer.getState().p, run: () => {
+    // kursor 3D di lantai atas tidak sama dengan titik peta 2D: taruh di 2D atau lewat kartu (tengah tampilan)
+    if (getTwinPicker()) return ed().setNotice('G hanya di 2D; di 3D klik kartu stamp lagi untuk menaruh di tengah tampilan')
+    const p = usePointer.getState().p; if (p) placeArmedAt(p)
+  } },
   { id: 'stamp-place-center', label: 'Taruh stamp di tengah tampilan', group: 'Ruangan', keywords: 'stamp cap templat', menu: false, enabled: () => live() && !!armedStamp(), run: () => placeArmedAt(view.center) },
   { id: 'stamp-save', label: 'Simpan pilihan sebagai stamp', group: 'Ruangan', keywords: 'stamp cap templat simpan', menu: true, enabled: () => live() && canCopy(), run: () => { saveSelectionAsStamp('') } },
   { id: 'stamp-disarm', label: 'Lepas stamp', group: 'Ruangan', keywords: 'stamp batal', menu: false, enabled: () => !!useStamps.getState().armed, run: () => useStamps.getState().arm(null) },

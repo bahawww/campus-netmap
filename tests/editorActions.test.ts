@@ -37,7 +37,7 @@ describe('registry editorActions', () => {
   })
   it('mode edit tanpa data: hanya yang tanpa pilihan aktif', () => {
     useEditor.setState({ editing: true, selectedIds: [] })
-    expect(all.filter((a) => a.enabled()).map((a) => a.id).sort()).toEqual(['layers-hide-links', 'layers-lock-rooms', 'select-all', 'zoom-selection']) // toggle layer = tampilan, tak butuh data
+    expect(all.filter((a) => a.enabled()).map((a) => a.id).sort()).toEqual(['floor-onion', 'layers-hide-links', 'layers-lock-rooms', 'sel-invert', 'sel-tool-lock', 'select-all', 'zoom-selection']) // toggle layer = tampilan, tak butuh data
     useEditor.setState({ editing: false })
   })
 })
