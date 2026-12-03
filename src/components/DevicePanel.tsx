@@ -5,7 +5,7 @@ import type { Data } from '../dataStore'
 import { canEdit, useMe } from '../collab'
 import { countStatus, effStatus, useLive, useLiveDevices } from '../live'
 import { useAnalysis } from '../analysis'
-import { useMapStore } from '../store'
+import { useMapStore, type SideTab } from '../store'
 import DeviceDetail from './DeviceDetail'
 import { LiveTab, ToolsTab } from './Insights'
 import PinsSection from './PinsSection'
@@ -16,7 +16,9 @@ import { webmcpFormProps, webmcpParamProps } from '../webmcp'
 import { Button, IconButton } from './ui/Button'
 import { EmptyState } from './ui/EmptyState'
 import { StatusBadge } from './ui/StatusBadge'
-import { Tabs, TabPanel } from './ui/Tabs'
+import { TabPanel } from './ui/Tabs'
+import { Tab, TabList } from '@astryxdesign/core/TabList'
+import { List, ListItem } from '@astryxdesign/core/List'
 import { floorLabel, floorName as floorNameOf } from '../dataUtil'
 
 const LABEL: Record<DeviceType, string> = { router: 'Router', switch: 'Switch', ap: 'Access point', server: 'Server' }
@@ -358,35 +360,38 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
           <button type="submit">Buka detail perangkat</button>
         </form>
 
-        <Tabs
-          idPrefix="device-panel"
-          variant="track"
-          label="Panel navigasi"
-          value={inspecting ? null : sideTab}
-          onChange={setSideTab}
+        {/* Tiga tab selalu berlabel penuh: layout fill membagi lebar panel rata, tanpa pemotongan */}
+        <TabList
+          role="tablist"
+          aria-label="Panel navigasi"
+          value={inspecting ? '' : sideTab}
+          onChange={(v) => setSideTab(v as SideTab)}
+          layout="fill"
+          size="sm"
           className="mt-3"
-          items={[
-            { id: 'jelajah', label: 'Jelajah', icon: <Building2 className="size-4 flex-none" aria-hidden="true" /> },
-            {
-              id: 'live',
-              label: 'Live',
-              icon: <Activity className="size-4 flex-none" aria-hidden="true" />,
-              badge: downCount > 0 ? (
-                <span className="min-w-4 rounded-full bg-(--color-error-fill) px-1 text-center text-micro leading-4 font-figure text-(--color-on-fill) tabular-nums">{downCount}</span>
-              ) : liveWarn ? (
-                <span className="flex size-4 items-center justify-center rounded-full bg-(--color-warning-fill) text-micro font-figure text-(--color-on-fill)" title="Sumber status live bermasalah">!</span>
-              ) : enabled ? (
-                <span className="size-1.5 rounded-full bg-(--color-success)" />
-              ) : undefined,
-            },
-            {
-              id: 'alat',
-              label: 'Alat',
-              icon: <SlidersHorizontal className="size-4 flex-none" aria-hidden="true" />,
-              badge: toolsActive ? <span className="size-1.5 rounded-full bg-(--color-accent)" /> : undefined,
-            },
-          ]}
-        />
+        >
+          <Tab value="jelajah" label="Jelajah" panelId="device-panel-panel-jelajah" icon={<Building2 className="size-4 flex-none" aria-hidden="true" />} />
+          <Tab
+            value="live"
+            label="Live"
+            panelId="device-panel-panel-live"
+            icon={<Activity className="size-4 flex-none" aria-hidden="true" />}
+            endContent={downCount > 0 ? (
+              <span className="min-w-4 rounded-chip bg-(--color-error-fill) px-1 text-center text-micro leading-4 font-figure text-(--color-on-fill) tabular-nums">{downCount}</span>
+            ) : liveWarn ? (
+              <span className="flex size-4 items-center justify-center rounded-full bg-(--color-warning-fill) text-micro font-figure text-(--color-on-fill)" title="Sumber status live bermasalah">!</span>
+            ) : enabled ? (
+              <span className="size-1.5 rounded-full bg-(--color-success)" />
+            ) : undefined}
+          />
+          <Tab
+            value="alat"
+            label="Alat"
+            panelId="device-panel-panel-alat"
+            icon={<SlidersHorizontal className="size-4 flex-none" aria-hidden="true" />}
+            endContent={toolsActive ? <span className="size-1.5 rounded-full bg-(--color-accent)" /> : undefined}
+          />
+        </TabList>
       </div>
 
       {stripActive && (
@@ -599,28 +604,33 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                       ) : (
                         <>
                           <h2 className={cx(h2, 'mt-4')}>Gedung</h2>
-                          <ul className="m-0 list-none space-y-2 p-0">
-                            {buildings.map((b) => {
-                              const ds = allProps.filter((d) => d.building === b.id)
-                              const { up, down, none, total } = countStatus(ds, live)
-                              const upPct = total ? (up / total) * 100 : 0
-                              return (
-                                <li key={b.id}>
-                                  <button type="button" className="block w-full cursor-pointer rounded-ctl border border-(--color-border) bg-(--color-bg) px-3 py-3 text-left transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:border-(--color-border-strong) hover:bg-(--color-surface)" onClick={() => setBuilding(b.id)}>
-                                    <span className="flex items-baseline gap-2">
-                                      <span className="min-w-0 flex-1 truncate text-body font-title text-(--color-fg)">{b.name}</span>
-                                      {down > 0 && <StatusBadge status="down" label={`${down} mati`} compact />}
-                                    </span>
-                                    <span className="mt-0.5 block text-caption text-(--color-muted) tabular-nums">{b.floors.length} lantai, {total} perangkat{none > 0 ? `, ${none} tidak dipantau` : ''}</span>
-                                    <span className="mt-2 flex h-1 overflow-hidden rounded-full bg-(--color-surface-2)" role="img" aria-label={total ? `${up} normal, ${down} mati, ${none} tidak dipantau dari ${total} perangkat` : 'Belum ada perangkat'}>
-                                      <span className="h-full bg-(--color-success)" style={{ width: `${upPct}%` }} />
-                                      <span className="h-full bg-(--color-error)" style={{ width: `${total ? (down / total) * 100 : 0}%` }} />
-                                    </span>
-                                  </button>
-                                </li>
-                              )
-                            })}
-                          </ul>
+                          {/* Baris dipisah garis tipis (hasDividers); bar status hanya untuk gedung yang punya perangkat mati */}
+                          <div className="overflow-hidden rounded-ctl border border-(--color-border)">
+                            <List hasDividers edge="flush">
+                              {buildings.map((b) => {
+                                const ds = allProps.filter((d) => d.building === b.id)
+                                const { down, none, total } = countStatus(ds, live)
+                                return (
+                                  <ListItem
+                                    key={b.id}
+                                    label={<span className="block truncate font-title">{b.name}</span>}
+                                    onClick={() => setBuilding(b.id)}
+                                    endContent={down > 0 ? <StatusBadge status="down" label={`${down} mati`} compact /> : undefined}
+                                    description={
+                                      <span className="block">
+                                        <span className="block text-caption text-(--color-muted) tabular-nums">{b.floors.length} lantai, {total} perangkat{none > 0 ? `, ${none} tidak dipantau` : ''}</span>
+                                        {down > 0 && (
+                                          <span className="mt-2 flex h-1 overflow-hidden rounded-full bg-(--color-surface-2)" role="img" aria-label={`${down} mati dari ${total} perangkat`}>
+                                            <span className="h-full bg-(--color-error)" style={{ width: `${(down / total) * 100}%` }} />
+                                          </span>
+                                        )}
+                                      </span>
+                                    }
+                                  />
+                                )
+                              })}
+                            </List>
+                          </div>
                         </>
                       )}
                     </>

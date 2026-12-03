@@ -2,7 +2,7 @@ import { MAP } from '../mapPalette'
 import { COLOR_MODES, legendFor, useColorMode, type ColorMode } from '../telemetry'
 import { useTheme } from '../theme'
 import { cx } from '../ui'
-import { Segmented } from './ui/Segmented'
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 
 // Pemilih mode warna-per-properti (Status / Utilisasi / Latensi / Jenis) + legenda ringkas.
 // Dipakai bersama di panel kontrol 3D (Twin3dControls) dan panel Lapisan peta 2D (Insights).
@@ -23,13 +23,9 @@ export function TelemetryControls({
     <div className={cx('flex flex-col gap-1', className)} data-testid="telemetry-controls">
       <div className="flex items-center gap-1.5">
         {!compact && <span className="text-micro text-(--color-muted)">Warna</span>}
-        <Segmented<ColorMode>
-          size="sm"
-          label="Mode warna telemetri"
-          value={mode}
-          onChange={setMode}
-          options={COLOR_MODES.map((m) => ({ value: m.value, label: m.label, title: m.title }))}
-        />
+        <SegmentedControl size="sm" label="Mode warna telemetri" value={mode} onChange={(v) => setMode(v as ColorMode)}>
+          {COLOR_MODES.map((m) => <SegmentedControlItem key={m.value} value={m.value} label={m.label} />)}
+        </SegmentedControl>
       </div>
       <div
         className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-micro text-(--color-muted)"
