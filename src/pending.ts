@@ -87,6 +87,9 @@ async function errorText(res: Response) {
   try { const j = JSON.parse(t) as { message?: string; error?: string }; return j.message ?? j.error ?? (t || res.statusText) } catch { return t || res.statusText || `HTTP ${res.status}` }
 }
 
+// Lepas op gagal yang tidak di-retry (tutup toast): tampilan tetap di keadaan server
+export const dismiss = (id: string) => drop(id)
+
 // Dipanggil setiap poll dengan state server terbaru: op 2xx yang perubahannya sudah termuat dilepas
 export function observe(serverState: unknown) {
   for (const op of usePending.getState().ops) {
