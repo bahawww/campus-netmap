@@ -8,6 +8,7 @@ import { capture, counts, doc, replaceAll, type MapData } from './doc.ts'
 import { RESTORE } from './kinds.ts'
 import { can, reqUser } from './auth.ts'
 import { audit } from './audit.ts'
+import { idempotent } from './idem.ts'
 
 // Versi data: snapshot otomatis (tiap ada perubahan, paling sering 1 per 5 menit) + simpan manual + kembalikan.
 // Disimpan di tabel versions (JSON terkompresi gzip); maksimum 100 snapshot otomatis.
@@ -110,20 +111,21 @@ export function versions(): ServerPlugin {
           if (!can(user, 'editor')) return json(res, 403, { error: 'Hanya editor' })
           const b = await body(req)
           if (!b) return json(res, 413, { error: 'terlalu besar' })
-          const label = String(b.label ?? 'Manual').slice(0, 80) || 'Manual', id = saveVersion(label, false)
-          audit(user, 'versi.simpan', label, id)
-          return json(res, 200, { id })
+          const label = String(b.label ?? 'Manual').slice(0, 80) || 'Manual'
+          return idempotent(req, res, `versions${url}`, () => { const id = saveVersion(label, false); audit(user, 'versi.simpan', label, id); return [200, { id }] })
         }
         if (url === '/restore') {
           if (!can(user, 'admin')) return json(res, 403, { error: 'Hanya admin' })
           const b = await body(req)
           if (!b) return json(res, 413, { error: 'terlalu besar' })
-          const s = typeof b.id === 'string' && /^\d+$/.test(b.id) ? readVersion(b.id) : null
-          if (!s) return json(res, 404, { error: 'tidak ada' })
-          saveVersion('Sebelum dikembalikan', false) // pengaman: kondisi sekarang disimpan dulu
-          replaceAll(s, RESTORE)
-          audit(user, 'versi.pulihkan', String(b.id))
-          return json(res, 200, { ok: true })
+          return idempotent(req, res, `versions${url}`, () => {
+            const s = typeof b.id === 'string' && /^\d+$/.test(b.id) ? readVersion(b.id) : null
+            if (!s) return [404, { error: 'tidak ada' }]
+            saveVersion('Sebelum dikembalikan', false) // pengaman: kondisi sekarang disimpan dulu
+            replaceAll(s, RESTORE)
+            audit(user, 'versi.pulihkan', String(b.id))
+            return [200, { ok: true }]
+          })
         }
         json(res, 404, { error: 'url' })
       })

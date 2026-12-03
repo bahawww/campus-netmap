@@ -5,6 +5,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { ServerHost, ServerPlugin } from './host.ts'
 import { audit } from './audit.ts'
 import { db } from './db.ts'
+import { idempotent } from './idem.ts'
 
 // Login + peran. Pengguna dan sesi di SQLite (sesi bertahan saat server restart).
 // viewer = lihat & laporan, editor = ubah peta & simpan versi, admin = + pengguna & kembalikan versi.
@@ -324,8 +325,7 @@ export function auth(env: { NETMAP_USER?: string; NETMAP_PASS?: string }): Serve
           if (req.method !== 'POST') return json(res, 405, { ok: false, message: 'Metode tidak didukung' })
           return void jsonFields(req).then((f) => {
             if (!f) return json(res, 400, { ok: false, message: 'Body JSON tidak valid' })
-            const [message, ok] = adminAction(f, user)
-            json(res, ok ? 200 : 400, { ok, message })
+            idempotent(req, res, 'users', () => { const [message, ok] = adminAction(f, user); return [ok ? 200 : 400, { ok, message }] })
           }).catch((e) => fail500(res, e))
         }
         if (path === '/api/account/password') {
