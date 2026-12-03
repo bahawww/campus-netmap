@@ -5,7 +5,7 @@ import { DEFAULT_TX } from '../../coverage'
 import { useMapStore } from '../../store'
 import { cx, grid2, hint, input, label as labelCls, row, section, summary } from '../../ui'
 import { Button } from './controls'
-import { toast } from '../ui/Toast'
+import { toast } from '../../toast'
 import type { EditorCtx } from './ctx'
 
 const clamp = (v: number, lo: number, hi: number, fallback: number) =>

@@ -1,9 +1,9 @@
 import { useLayoutEffect, useRef, type ReactNode, type Ref } from 'react'
-import { ArrowLeft } from '../../icons'
-import { onLinkClick } from '../../router'
-import { Button } from './Button'
-import { cx } from './cx'
-import { Skeleton } from './Skeleton'
+import { Button } from '@astryxdesign/core/Button'
+import { ArrowLeft } from '../icons'
+import { onLinkClick } from '../router'
+import { cx } from '../ui'
+import { Skeleton } from './ui/Skeleton'
 
 // Panel terbelah gaya Linear/Mail: daftar di kiri (gulir sendiri), detail di kanan. Di bawah lg keduanya jadi dua tampilan
 // bergantian (showDetail) dengan tombol kembali. Posisi gulir daftar dijaga saat detail menutupnya.
@@ -65,9 +65,7 @@ export function SplitPane({
         className={cx('min-h-0 min-w-0 flex-1 overflow-y-auto focus:outline-none print:overflow-visible', !showDetail && 'max-lg:hidden print:block')}
       >
         <div className="sticky top-0 z-10 border-b border-(--color-border) bg-(--color-bg) p-2 lg:hidden print:hidden">
-          <Button variant="ghost" icon={<ArrowLeft aria-hidden="true" className="size-4" />} onClick={onBack}>
-            {backLabel}
-          </Button>
+          <Button label={backLabel} variant="ghost" icon={<ArrowLeft aria-hidden="true" className="size-4" />} onClick={onBack} />
         </div>
         {detail}
       </section>

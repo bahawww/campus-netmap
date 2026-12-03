@@ -8,7 +8,7 @@ import { pickableHit } from '../../editorLayers'
 import { useMapStore } from '../../store'
 import { open as openRing, type Pt } from '../../geo'
 import { kbd } from '../../ui'
-import { cx } from '../ui/cx'
+import { cx } from '../../ui'
 import { getTwinPicker } from '../twin3dEdit'
 
 const ORDER: ActionGroup[] = ['Pilih', 'Ubah', 'Susun', 'Ruangan', 'Jaringan', 'Tampilan']

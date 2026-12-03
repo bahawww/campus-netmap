@@ -6,7 +6,7 @@ import { Heading } from '@astryxdesign/core/Heading'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Text } from '@astryxdesign/core/Text'
 import { onLinkClick } from '../router'
-import { cx } from './ui/cx'
+import { cx } from '../ui'
 
 export type Tone = 'up' | 'warning' | 'down' | 'unknown' | 'neutral'
 const DOT: Record<Tone, 'success' | 'warning' | 'error' | 'neutral'> = {

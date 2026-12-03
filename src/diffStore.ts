@@ -5,7 +5,7 @@ import { snapshotToData } from './diff'
 import { useEditor } from './editorStore'
 import { api, type VersionInfo, type VersionSnapshot } from './live'
 import { observe, overlay, runOptimistic, usePending, type PendingOp } from './pending'
-import { toast } from './components/ui/Toast'
+import { toast } from './toast'
 
 export interface DiffSession {
   version: VersionInfo

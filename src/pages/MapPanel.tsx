@@ -5,10 +5,12 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import Map, { Layer, Marker, Source, type MapLayerMouseEvent, type MapRef } from 'react-map-gl/maplibre'
 import type { ExpressionSpecification, StyleSpecification } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { EmptyState, ErrorState, Skeleton, buttonCls } from '../components/ui'
+import { Skeleton, buttonCls } from '../components/ui'
+import { ErrorState } from '../components/ErrorState'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { useDataStore } from '../dataStore'
-import { Card } from '../formwork/ui'
+import { Panel } from '../components/Panel'
+import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { bbox, close } from '../geo'
 import { MAP } from '../mapPalette'
 import { useMetrics } from '../metrics/client'
@@ -109,8 +111,7 @@ export default function MapPanel({ className }: { className?: string }) {
   const tip = hot ? byId.get(hot.id) : undefined
 
   return (
-    <Card
-      variant="plain"
+    <Panel
       className={className}
       title="Peta kampus"
       subtitle="Warna gedung mengikuti perangkat terburuknya"
@@ -134,7 +135,7 @@ export default function MapPanel({ className }: { className?: string }) {
           <span className="sr-only">Memuat peta kampus…</span>
         </div>
       ) : !bounds ? (
-        <EmptyState compact title="Belum ada gedung" description="Tambahkan gedung di editor peta Digital Twin." />
+        <EmptyState isCompact title="Belum ada gedung" description="Tambahkan gedung di editor peta Digital Twin." />
       ) : (
         <>
           <div
@@ -230,6 +231,6 @@ export default function MapPanel({ className }: { className?: string }) {
           </ul>
         </>
       )}
-    </Card>
+    </Panel>
   )
 }
