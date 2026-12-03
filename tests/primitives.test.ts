@@ -2,27 +2,28 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { Card, KpiTile } from '../src/formwork/ui'
 import { durations } from '../src/formwork/motionTokens'
 import { ConfirmAction } from '../src/components/ConfirmAction'
-import { DataTable } from '../src/components/ui/DataTable'
-import { cx } from '../src/components/ui/cx'
+import { cx } from '../src/ui'
 import * as formworkStyles from '../src/formwork/styles'
 import * as legacyUi from '../src/ui'
 
-const uiDir = new URL('../src/components/ui/', import.meta.url)
-const uiFiles = readdirSync(uiDir)
-  .filter((f) => f.endsWith('.ts') || f.endsWith('.tsx'))
-  .map((f) => [f, readFileSync(new URL(f, uiDir), 'utf8')] as const)
+// src/components/ui/ sudah dihapus (M10a): cakupan pindah ke bridgeFiles dan primitif baru di src/components/
+const uiFiles: ReadonlyArray<readonly [string, string]> = []
 
 const bridgeFiles = [
   ['src/formwork/styles.ts', readFileSync(new URL('../src/formwork/styles.ts', import.meta.url), 'utf8')],
-  ['src/formwork/ui.tsx', readFileSync(new URL('../src/formwork/ui.tsx', import.meta.url), 'utf8')],
   ['src/ui.ts', readFileSync(new URL('../src/ui.ts', import.meta.url), 'utf8')],
+  ['src/cx.ts', readFileSync(new URL('../src/cx.ts', import.meta.url), 'utf8')],
+  ['src/toast.tsx', readFileSync(new URL('../src/toast.tsx', import.meta.url), 'utf8')],
+  ['src/components/PageHeader.tsx', readFileSync(new URL('../src/components/PageHeader.tsx', import.meta.url), 'utf8')],
+  ['src/components/ErrorState.tsx', readFileSync(new URL('../src/components/ErrorState.tsx', import.meta.url), 'utf8')],
+  ['src/components/ConnectionStatus.tsx', readFileSync(new URL('../src/components/ConnectionStatus.tsx', import.meta.url), 'utf8')],
+  ['src/components/SplitPane.tsx', readFileSync(new URL('../src/components/SplitPane.tsx', import.meta.url), 'utf8')],
+  ['src/components/TabPanel.tsx', readFileSync(new URL('../src/components/TabPanel.tsx', import.meta.url), 'utf8')],
 ] as const
 
 const ALL_PRIMITIVE_FILES = [
-  ...uiFiles.map(([f, s]) => [`src/components/ui/${f}`, s] as const),
   ...bridgeFiles,
 ]
 
@@ -52,7 +53,7 @@ describe('pagar kebersihan primitif (anti-slop & satu sumber token)', () => {
     ['kelas slop (backdrop-blur/rounded-2xl/shadow-xs/shadow-2xl/transition-all)', /\b(?:backdrop-blur|rounded-2xl|shadow-xs|shadow-2xl|transition-all)\b/],
   ]
 
-  it('tidak ada kelas/token terlarang di src/components/ui/*, formwork/styles.ts, formwork/ui.tsx, dan src/ui.ts', () => {
+  it('tidak ada kelas/token terlarang di src/components/ui/*, formwork/styles.ts, src/ui.ts, src/cx.ts, src/toast.tsx, dan primitif yang dipindah ke src/components/', () => {
     const hits: string[] = []
     for (const [file, src] of ALL_PRIMITIVE_FILES) {
       const codeOnly = src.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '')
@@ -73,67 +74,16 @@ describe('pagar kebersihan primitif (anti-slop & satu sumber token)', () => {
     expect(src).not.toMatch(/surface-(?:success|warning|error)\)|-fill\)/)
   })
 
-  it('src/components/ui/index.ts mengekspor primitif inti yang tersisa (M10b)', () => {
-    const indexSrc = readFileSync(new URL('../src/components/ui/index.ts', import.meta.url), 'utf8')
-    for (const sym of [
-      'Tabs', 'TabPanel', 'Dialog', 'Drawer', 'EmptyState', 'ErrorState',
-      'Toaster', 'toast', 'ConnectionStatus',
-      'Table', 'TableHead', 'TableBody', 'TableRow', 'TableTh', 'TableTd', 'DataTable',
-    ]) {
-      expect(indexSrc).toContain(sym)
-    }
+  it('src/components/ui/index.ts tidak lagi ada (M10a menghapusnya)', () => {
+    expect(() => readFileSync(new URL('../src/components/ui/index.ts', import.meta.url), 'utf8')).toThrow()
   })
 })
 
-describe('primitif showcase Opsi 0: KpiTile, Card, Toast, motion', () => {
+describe('primitif showcase Opsi 0: Toast, motion', () => {
   const html = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el)
 
-  it('KpiTile bawaan: angka sans tabular --text-value di permukaan abu tanpa garis', () => {
-    const out = html(createElement(KpiTile, { label: 'Alarm', value: '3' }))
-    expect(out).not.toContain('font-mono')
-    expect(out).toContain('tabular-nums')
-    expect(out).toContain('text-value')
-    expect(out).not.toContain('text-wall')
-    expect(out).toContain('bg-(--color-surface)')
-    expect(out).toContain('rounded-card') // 12px, keputusan owner 2026-11-30
-    expect(out).not.toMatch(/\bborder\b/)
-    expect(out).toContain('>Alarm<')
-    expect(out).toContain('>3<')
-  })
-
-  it('KpiTile hero memakai --text-wall; delta dan sublabel hanya muncul bila diberikan', () => {
-    const hero = html(createElement(KpiTile, { label: 'Perangkat aktif', value: '27/28', variant: 'hero', delta: '+1', deltaTone: 'positive', sub: 'UP dari total' }))
-    expect(hero).toContain('text-wall')
-    expect(hero).not.toContain('text-value')
-    expect(hero).toContain('+1')
-    expect(hero).toContain('text-(--color-success)')
-    expect(hero).toContain('UP dari total')
-    const bare = html(createElement(KpiTile, { label: 'Latensi', value: '4ms' }))
-    expect(bare).not.toContain('text-(--color-success)')
-    expect(bare).not.toContain('text-(--color-subtle)')
-  })
-
-  it('KpiTile spark: slot opsional di bawah angka, dibungkus aria-hidden; tanpa spark tidak ada svg', () => {
-    const withSpark = html(createElement(KpiTile, { label: 'Latensi', value: '4', spark: createElement('svg', { 'data-t': 'spark' }) }))
-    expect(withSpark).toMatch(/<div aria-hidden="true"><svg data-t="spark"><\/svg><\/div>/)
-    expect(withSpark.indexOf('>4<')).toBeLessThan(withSpark.indexOf('data-t="spark"'))
-    expect(html(createElement(KpiTile, { label: 'Latensi', value: '4' }))).not.toContain('<svg')
-  })
-
-  it('Card: bawaan tetap bergaris; plain tanpa garis di permukaan abu; float memakai shadow-float', () => {
-    const outline = html(createElement(Card, { title: 'A' }, 'x'))
-    expect(outline).toContain('border-(--color-border)')
-    const plain = html(createElement(Card, { title: 'A', variant: 'plain' }, 'x'))
-    expect(plain).not.toMatch(/\bborder\b/)
-    expect(plain).toContain('bg-(--color-surface)')
-    expect(plain).not.toContain('shadow-float')
-    const float = html(createElement(Card, { title: 'A', variant: 'float' }, 'x'))
-    expect(float).not.toMatch(/\bborder\b/)
-    expect(float).toContain('shadow-float')
-  })
-
   it('Toast dirender Astryx (useToast + LayerProvider); tombol aksi memakai Button Astryx, tanpa pil tinta buatan sendiri', () => {
-    const src = readFileSync(new URL('../src/components/ui/Toast.tsx', import.meta.url), 'utf8')
+    const src = readFileSync(new URL('../src/toast.tsx', import.meta.url), 'utf8')
     expect(src).toContain("from '@astryxdesign/core/Toast'")
     expect(src).toContain("from '@astryxdesign/core/Button'")
     expect(src).not.toContain('rounded-full bg-(--color-ink)')
@@ -151,10 +101,7 @@ describe('primitif showcase Opsi 0: KpiTile, Card, Toast, motion', () => {
     expect(formworkStyles.enterCls).toBe('enter')
   })
 
-  it('EmptyState tanpa garis tepi dengan ikon garis tipis; kerangka muat memakai Skeleton Astryx', () => {
-    const empty = readFileSync(new URL('../src/components/ui/EmptyState.tsx', import.meta.url), 'utf8')
-    expect(empty).not.toMatch(/\bborder\b/)
-    expect(empty).toContain('[&_svg]:[stroke-width:1.5]')
+  it('kerangka muat memakai Skeleton Astryx', () => {
     const skel = readFileSync(new URL('../src/components/Skeletons.tsx', import.meta.url), 'utf8')
     expect(skel).toContain("from '@astryxdesign/core/Skeleton'")
   })
@@ -198,26 +145,3 @@ describe('primitif showcase Opsi 0: KpiTile, Card, Toast, motion', () => {
   })
 })
 
-describe('DataTable: header lengket, teks terpotong, aria-sort', () => {
-  it('memberi title pada kolom truncate, angka rata kanan, dan aria-sort pada kolom terurut', () => {
-    const html = renderToStaticMarkup(createElement(DataTable<{ id: string; note: string; n: number }>, {
-      caption: 'uji',
-      stickyHeader: true,
-      sortBy: 'n',
-      sortDir: 'desc',
-      onSort: () => {},
-      rows: [{ id: 'a', note: 'catatan sangat panjang', n: 3 }],
-      rowKey: (r) => r.id,
-      columns: [
-        { key: 'note', header: 'Catatan', truncate: true, cell: (r) => r.note },
-        { key: 'n', header: 'Jumlah', numeric: true, sortable: true, cell: (r) => r.n },
-      ],
-    }))
-    expect(html).toContain('title="catatan sangat panjang"')
-    expect(html).toContain('max-w-0 truncate')
-    expect(html).toContain('sticky top-0')
-    expect(html).toContain('max-h-[60vh] overflow-y-auto')
-    expect(html).toContain('aria-sort="descending"')
-    expect(html).toContain('text-right')
-  })
-})

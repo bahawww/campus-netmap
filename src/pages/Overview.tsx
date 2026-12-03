@@ -4,17 +4,19 @@ import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import { Download } from '../icons'
 import { buildGraph, spofRisks } from '../analysis'
 import { isOpen, useAlarms } from '../alarms'
-import { ErrorState, Tabs, TabPanel } from '../components/ui'
+import { ErrorState } from '../components/ErrorState'
 import { ToggleButton } from '@astryxdesign/core/ToggleButton'
+import { TabPanel } from '../components/TabPanel'
 import { Button } from '@astryxdesign/core/Button'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
+import { Tab, TabList } from '@astryxdesign/core/TabList'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Text } from '@astryxdesign/core/Text'
 import { useDataStore } from '../dataStore'
 import { AreaChart } from '../formwork/AreaChart'
-import { Meter } from '../formwork/ui'
+import { ProgressBar } from '@astryxdesign/core/ProgressBar'
 import { enterCls } from '../formwork/styles'
 import { refreshMetrics, useMetrics } from '../metrics/client'
 import type { Range } from '../metrics/types'
@@ -24,7 +26,7 @@ import { capacity } from '../ports'
 import { devicePath, onLinkClick, useQueryState } from '../router'
 import Shell from '../shell/Shell'
 import { cx } from '../ui'
-import { PageHeader } from '../components/ui/PageHeader'
+import { PageHeader } from '../components/PageHeader'
 import { Panel, RouterLink, StatusText, type Tone } from '../components/Panel'
 import { num, pct, unit, THIN_SP } from '../format'
 
@@ -285,25 +287,28 @@ function InfraPressureCard({ className }: { className?: string }) {
         </>
       }
     >
-      <Tabs<InfraTab>
+      <TabList
+        role="tablist"
+        aria-label="Kategori tekanan infrastruktur"
         value={tab}
-        onChange={setTab}
-        label="Kategori tekanan infrastruktur"
-        idPrefix="overview-infra"
-        items={[
-          { id: 'link', label: 'Link' },
-          {
-            id: 'port',
-            label: 'Port',
-            badge: cap && cap.tight.length > 0 ? <Text as="span" type="supporting" color="secondary" hasTabularNumbers>{cap.tight.length}</Text> : undefined,
-          },
-          {
-            id: 'spof',
-            label: 'SPOF',
-            badge: risks && risks.length > 0 ? <Text as="span" type="supporting" color="secondary" hasTabularNumbers>{risks.length}</Text> : undefined,
-          },
-        ]}
-      />
+        onChange={(v) => setTab(v as InfraTab)}
+        size="sm"
+        layout="fill"
+      >
+        <Tab value="link" label="Link" panelId="overview-infra-panel-link" />
+        <Tab
+          value="port"
+          label="Port"
+          panelId="overview-infra-panel-port"
+          endContent={cap && cap.tight.length > 0 ? <Text as="span" type="supporting" color="secondary" hasTabularNumbers>{cap.tight.length}</Text> : undefined}
+        />
+        <Tab
+          value="spof"
+          label="SPOF"
+          panelId="overview-infra-panel-spof"
+          endContent={risks && risks.length > 0 ? <Text as="span" type="supporting" color="secondary" hasTabularNumbers>{risks.length}</Text> : undefined}
+        />
+      </TabList>
 
       <TabPanel id="link" value={tab} idPrefix="overview-infra" className="flex flex-1 flex-col">
         {!links ? (
@@ -321,7 +326,7 @@ function InfraPressureCard({ className }: { className?: string }) {
                   <span className="min-w-0 truncate"><Text type="body">{l.name}</Text></span>
                   <Text type="body" weight={l.utilPct > 85 ? 'semibold' : 'normal'} hasTabularNumbers>{pct(l.utilPct, 0)}</Text>
                 </div>
-                <Meter value={l.utilPct} tone={l.utilPct > 85 ? 'warning' : 'neutral'} label={`Utilisasi ${l.name}`} />
+                <ProgressBar value={l.utilPct} variant={l.utilPct > 85 ? 'warning' : 'neutral'} label={`Utilisasi ${l.name}`} isLabelHidden />
                 <Text type="supporting" color="secondary">{l.note}</Text>
               </li>
             ))}

@@ -6,7 +6,7 @@ import { cx, h2, tools } from '../../ui'
 import { ArrowLeft } from '../../icons'
 import { Button } from './controls'
 import { ConfirmAction } from '../ConfirmAction'
-import { toast } from '../ui/Toast'
+import { toast } from '../../toast'
 import { csvCell } from '../../report'
 import { type EditorCtx } from './ctx'
 

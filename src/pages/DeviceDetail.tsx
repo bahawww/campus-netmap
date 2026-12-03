@@ -18,11 +18,12 @@ import { MetadataList, MetadataListItem } from '@astryxdesign/core/MetadataList'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Table } from '@astryxdesign/core/Table'
 import { Tab, TabList } from '@astryxdesign/core/TabList'
-import { toast } from '../components/ui'
+import { toast } from '../toast'
 import { useDataStore } from '../dataStore'
 import { AreaChart } from '../formwork/AreaChart'
 import { linkCls, type Tone } from '../formwork/styles'
-import { Card, Meter } from '../formwork/ui'
+import { Panel } from '../components/Panel'
+import { ProgressBar } from '@astryxdesign/core/ProgressBar'
 import { StatStrip } from '../formwork/StatStrip'
 import { authed } from '../live'
 import { useMetrics } from '../metrics/client'
@@ -130,7 +131,7 @@ function Location({ id, d }: { id: string; d: Detail }) {
   }`
 
   return (
-    <Card variant="plain"
+    <Panel
       title="Lokasi di digital twin"
       subtitle={`${d.device.buildingName} ${d.device.floorName}${d.device.room ? `, ${d.device.room}` : ''}`}
       footer={
@@ -159,7 +160,7 @@ function Location({ id, d }: { id: string; d: Detail }) {
           </div>
         )}
       </div>
-    </Card>
+    </Panel>
   )
 }
 
@@ -178,10 +179,11 @@ function PortSummary({ id, name }: { id: string; name: string }) {
             : '-'}
       </span>
       {u?.total ? (
-        <Meter
+        <ProgressBar
           value={u.pct ?? 0}
-          tone={u.over ? 'error' : nearlyFull(u) ? 'warning' : 'neutral'}
+          variant={u.over ? 'error' : nearlyFull(u) ? 'warning' : 'neutral'}
           label={`Port fisik terpakai ${name}`}
+          isLabelHidden
         />
       ) : null}
     </MetadataListItem>
@@ -236,7 +238,7 @@ function Why({ d }: { d: Detail }) {
   const tone: Tone = a.severity === 'critical' ? 'error' : 'warning'
   const max = Math.max(...a.features.map((f) => f.value), 0.5)
   return (
-    <Card variant="plain"
+    <Panel
       title="Kenapa AI menandai perangkat ini?"
       subtitle={a.detail}
       meta={
@@ -271,7 +273,7 @@ function Why({ d }: { d: Detail }) {
             <li key={f.name} className="grid grid-cols-[minmax(0,14rem)_1fr_3rem] items-center gap-4 text-body max-sm:grid-cols-[1fr_3rem] max-sm:gap-x-3 max-sm:gap-y-1">
               <span className="truncate text-(--color-fg)">{f.name}</span>
               <span className="max-sm:order-3 max-sm:col-span-2">
-                <Meter value={(f.value / (max <= 0.5 ? 0.5 : max)) * 100} tone={i === 0 ? 'accent' : 'neutral'} label={`Kontribusi ${f.name}`} />
+                <ProgressBar value={(f.value / (max <= 0.5 ? 0.5 : max)) * 100} variant={i === 0 ? 'accent' : 'neutral'} label={`Kontribusi ${f.name}`} isLabelHidden />
               </span>
               <span className={cx('text-right tabular-nums', i === 0 ? 'text-(--color-accent)' : 'text-(--color-fg)')}>
                 {num(f.value, 2)}
@@ -280,7 +282,7 @@ function Why({ d }: { d: Detail }) {
           ))}
         </ul>
       </div>
-    </Card>
+    </Panel>
   )
 }
 
@@ -292,7 +294,7 @@ function Ports({ d, className }: { d: Detail; className?: string }) {
   const rows = filter === 'issue' ? d.ports.rows.filter((p) => p.status !== 'up' || p.errors !== '0') : d.ports.rows
 
   return (
-    <Card variant="plain"
+    <Panel
       className={className}
       title="Antarmuka dan port"
       subtitle="Data utilisasi dan error per antarmuka perangkat"
@@ -336,13 +338,13 @@ function Ports({ d, className }: { d: Detail; className?: string }) {
           ]}
         />
       </div>
-    </Card>
+    </Panel>
   )
 }
 
 function Recommendations({ d, className }: { d: Detail; className?: string }) {
   return (
-    <Card variant="plain"
+    <Panel
       className={className}
       title="Rekomendasi tindakan"
       subtitle={d.recommendations.length ? 'Saran sistem, perlu konfirmasi admin' : 'Tidak ada tindakan yang disarankan saat ini.'}
@@ -367,7 +369,7 @@ function Recommendations({ d, className }: { d: Detail; className?: string }) {
       ) : (
         <EmptyState isCompact title="Tidak ada tindakan mendesak" description="Perangkat tidak memerlukan intervensi saat ini." />
       )}
-    </Card>
+    </Panel>
   )
 }
 
@@ -546,7 +548,7 @@ export default function DeviceDetailPane({ id, onClose }: { id: string; onClose:
       {(d.anomaly || d.recommendations.length > 0) && <Recommendations d={d} />}
       <Location id={id} d={d} />
 
-      <Card variant="plain" title="Info perangkat">
+      <Panel title="Info perangkat">
         <MetadataList label={{ position: 'start', width: '9rem' }}>
           <MetadataListItem label="Peran">{d.info.role}</MetadataListItem>
           <MetadataListItem label="Model">{d.info.model}</MetadataListItem>
@@ -556,7 +558,7 @@ export default function DeviceDetailPane({ id, onClose }: { id: string; onClose:
           <MetadataListItem label="Polling">{d.info.polling}</MetadataListItem>
           <PortSummary id={id} name={d.device.name} />
         </MetadataList>
-      </Card>
+      </Panel>
     </div>
   )
 }

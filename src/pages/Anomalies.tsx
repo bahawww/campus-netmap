@@ -5,10 +5,10 @@ import type { AnomalyHistory, AnomalyRecord } from '../metrics/types'
 import { devicePath, onLinkClick, useQueryState } from '../router'
 import Shell from '../shell/Shell'
 import { StackedBars } from '../formwork/BarChart'
-import { Card } from '../formwork/ui'
+import { Panel } from '../components/Panel'
 import { StatStrip } from '../formwork/StatStrip'
-import { cx } from '../components/ui/cx'
-import { PageHeader } from '../components/ui/PageHeader'
+import { cx } from '../ui'
+import { PageHeader } from '../components/PageHeader'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { TableSkeleton } from '../components/Skeletons'
 import { num, pct, dateTime } from '../format'
@@ -215,7 +215,7 @@ export default function Anomalies() {
         )}
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-          <Card variant="plain"
+          <Panel
             className="lg:col-span-8"
             title="Anomali per hari"
             subtitle="7 hari terakhir berdasarkan tingkat keparahan"
@@ -251,9 +251,9 @@ export default function Anomalies() {
             ) : (
               <Skeleton width="100%" height={220} />
             )}
-          </Card>
+          </Panel>
 
-          <Card variant="plain"
+          <Panel
             className="lg:col-span-4"
             title="Sedang aktif"
             meta={h ? <span className="tabular-nums">{active.length} aktif</span> : undefined}
@@ -304,9 +304,9 @@ export default function Anomalies() {
                 description="Semua perangkat berada di bawah ambang skor anomali 0.80."
               />
             )}
-          </Card>
+          </Panel>
 
-          <Card variant="plain"
+          <Panel
             className="lg:col-span-12"
             title="Riwayat anomali"
             subtitle="Semua deteksi 7 hari terakhir dan status penanganannya"
@@ -365,7 +365,7 @@ export default function Anomalies() {
                 }
               />
             )}
-          </Card>
+          </Panel>
         </div>
         </>
         )}

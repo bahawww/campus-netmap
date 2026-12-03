@@ -5,9 +5,9 @@ import { useDataStore } from './dataStore'
 import { startMetrics } from './metrics/client'
 import { navigate, useRoute } from './router'
 import Shell from './shell/Shell'
-import { EmptyState } from './formwork/ui'
+import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { PanelSkeleton } from './components/Skeletons'
-import { MAX_VISIBLE, Toaster } from './components/ui/Toast'
+import { MAX_VISIBLE, Toaster } from './toast'
 import { Theme } from '@astryxdesign/core/theme'
 import { LayerProvider } from '@astryxdesign/core/Layer'
 import { themes, defaultThemeSlug } from './astryx-themes'
@@ -59,7 +59,7 @@ export default function App() {
         : path === '/dinding' ? <Kiosk />
         : (
           <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Tidak ditemukan' }]}>
-            <div className="mx-auto max-w-[1280px]"><EmptyState title="Halaman tidak ditemukan" description={`Tidak ada halaman di ${path}.`} action={<a href="/" onClick={(e) => { e.preventDefault(); navigate('/') }} className="text-body text-(--color-accent) hover:underline">Kembali ke Ringkasan</a>} /></div>
+            <div className="mx-auto max-w-[1280px]"><EmptyState title="Halaman tidak ditemukan" description={`Tidak ada halaman di ${path}.`} actions={<a href="/" onClick={(e) => { e.preventDefault(); navigate('/') }} className="text-body text-(--color-accent) hover:underline">Kembali ke Ringkasan</a>} /></div>
           </Shell>
         )}
     </Suspense>

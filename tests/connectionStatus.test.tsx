@@ -12,7 +12,7 @@ vi.mock('../src/collab', async () => {
 })
 vi.mock('../src/live', () => ({ useLive: create<{ ok: boolean; enabled: boolean; stale: boolean }>(() => ({ ok: true, enabled: false, stale: false })) }))
 
-const { ConnectionStatus } = await import('../src/components/ui/ConnectionStatus')
+const { ConnectionStatus } = await import('../src/components/ConnectionStatus')
 
 const op = (id: string) => ({ id, kind: 'k', target: id, patch: {}, status: 'pending' as const, at: 0, sent: false, retry: () => {} })
 
