@@ -1,10 +1,13 @@
 import { createHash, randomBytes, scrypt, scryptSync, timingSafeEqual } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { isIPv4 } from 'node:net'
+import { join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { ServerHost, ServerPlugin } from './host.ts'
 import { audit } from './audit.ts'
 import { db } from './db.ts'
+import { idempotent } from './idem.ts'
 
 // Login + peran. Pengguna dan sesi di SQLite (sesi bertahan saat server restart).
 // viewer = lihat & laporan, editor = ubah peta & simpan versi, admin = + pengguna & kembalikan versi.
@@ -135,7 +138,7 @@ const page = (title: string, body: string) => {
 <style>/* sinkron dengan tokens.css */
 :root{--topo-img:${TOPO}}
 @font-face{font-family:'Plus Jakarta Sans';src:url(/fonts/plus-jakarta-sans.woff2) format('woff2');font-weight:200 800;font-display:swap}
-:root{--bg:#FFFFFF;--surface:#F5F6F8;--surface2:#EBEDF1;--card:#FFFFFF;--fg:#191C24;--muted:#50545E;--ph:#5A5E68;--line:#DDE0E6;--line2:#6F737D;--acc:#2B4FD6;--acc2:#2B4FD6;--ok:#1F6F48;--warn:#8A5300;--err:#B3362F;--field:#F5F6F8;--hover:#EBEDF1;--chip:#F5F6F8;--chipadm:#E4E9FA;--chipon:#E3EFE3;--chipwarn:#F6EAD0;--chipoff:#F6E1DC;--avbg:#E4E9FA;--pop:#FFFFFF;--ring:rgb(43 79 214/.22);--cta:#2B4FD6;--ctah:#2444BC;--oncta:#FFFFFF;--hero:#F3F4F7;--mapground:#F3F4F7;--topo:.11;--elev:0 1px 2px rgb(25 28 36/.04),0 8px 24px -8px rgb(25 28 36/.12);color-scheme:light}
+:root{--bg:#FFFFFF;--surface:#F5F6F8;--surface2:#EBEDF1;--card:#FFFFFF;--fg:#191C24;--muted:#50545E;--ph:#5A5E68;--line:#DDE0E6;--line2:#6F737D;--acc:#2B4FD6;--acc2:#2B4FD6;--ok:#1F6F48;--warn:#8A5300;--err:#B3362F;--field:#F5F6F8;--hover:#EBEDF1;--chip:#F5F6F8;--chipadm:#E4E9FA;--chipon:#E3EFE3;--chipwarn:#F6EAD0;--chipoff:#F6E1DC;--avbg:#E4E9FA;--pop:#FFFFFF;--ring:rgb(43 79 214/.22);--cta:#2B4FD6;--ctah:#2444BC;--oncta:#FFFFFF;--hero:#F3F4F7;--mapground:#F3F4F7;--topo:.11;--elev:0 1px 2px rgb(25 28 36/.04),0 8px 24px -8px rgb(25 28 36/.12);--hairline-plate:var(--card);--hairline-hi:var(--fg);--hairline-edge:var(--line2);--hairline-mid:var(--muted);--hairline-lo:var(--line);--hairline-stroke:var(--fg);color-scheme:light}
 .dark{${darkVars}}
 @media(prefers-color-scheme:dark){:root:not(.light){${darkVars}}}
 *{box-sizing:border-box}html,body{overflow-x:clip}body{font:500 14px/1.5 'Plus Jakarta Sans Variable','Plus Jakarta Sans',system-ui,sans-serif;margin:0;background:var(--hero);color:var(--fg);-webkit-font-smoothing:antialiased}
@@ -153,15 +156,17 @@ form.box button:hover:not(:disabled),form.row>button:last-child:hover:not(:disab
 button.danger{color:var(--err);border-color:var(--err);background:var(--card)}button.danger:hover:not(:disabled){background:var(--chipoff)}
 main.login{position:relative;isolation:isolate;display:grid;place-items:center;max-width:none;min-height:100dvh;margin:0;padding:40px 20px;background:var(--hero)}
 main.login::before{content:'';position:absolute;inset:0;z-index:-1;background:var(--acc2);opacity:var(--topo);-webkit-mask:var(--topo-img) center/cover no-repeat;mask:var(--topo-img) center/cover no-repeat;pointer-events:none}
+main.login.fig{grid-template-columns:minmax(0,360px) minmax(0,392px);gap:56px}
+.login-fig{width:100%;color:var(--fg)}.login-fig svg{display:block;width:100%;height:auto}
 form.box .field-err{margin:8px 0 0;font-size:13px;font-weight:600;color:var(--err)}
 form.box input[aria-invalid=true]{border-color:var(--err)}
 form.box button[disabled]{opacity:.7;cursor:progress}
 form.box{width:min(392px,100%);margin:0;padding:36px 32px;background:var(--card);border-radius:18px;border:1px solid var(--line);box-shadow:var(--elev)}
-form.box .brand-logo{width:44px;height:44px;display:block}
-form.box h1{margin:18px 0 6px}form.box>p.muted{margin:0 0 22px;font-size:14px}
+form.box .wordmark{margin:0;font-size:15px;font-weight:700;letter-spacing:-.01em;color:var(--fg)}
+form.box h1{margin:20px 0 6px}form.box>p.muted{margin:0 0 22px;font-size:14px}
 form.box label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-top:14px}
 form.box input{width:100%;min-height:44px;padding:10px 14px;margin-top:6px}
-form.box button{width:100%;min-height:44px;margin-top:24px;padding:10px 20px}
+form.box button{width:100%;min-height:44px;margin-top:24px;padding:10px 20px;border-radius:10px}
 .err{color:var(--err);font-weight:600}.ok{color:var(--ok);font-weight:600}
 .banner{margin:0 0 16px;padding:10px 14px;border-radius:12px;font-size:13px;line-height:1.45}
 .banner.err{background:var(--chipoff);color:var(--err)}.banner.ok{background:var(--chipon);color:var(--ok)}
@@ -192,14 +197,35 @@ details.more summary{cursor:pointer;list-style:none;display:inline-flex;align-it
 details.more summary::-webkit-details-marker{display:none}details.more summary:hover,details.more[open] summary{background:var(--hover)}
 details.more .pop{position:absolute;right:0;z-index:5;margin-top:8px;width:276px;padding:14px;background:var(--pop);border-radius:14px;border:1px solid var(--line);box-shadow:var(--elev);display:flex;flex-direction:column;gap:10px;text-align:left}
 details.more .pop form{display:flex;gap:8px;margin:0}details.more .pop input{flex:1;min-width:0}
-@media(max-width:719.98px){main{padding:24px 16px 40px}main.login{padding:24px 16px 40px}form.box{max-width:400px;padding:28px 22px}.card{padding:20px 16px}.card.flush{overflow-x:auto}table{min-width:560px}details.more .pop{right:0}}
+@media(max-width:719.98px){main{padding:24px 16px 40px}main.login{padding:24px 16px 40px}main.login.fig{grid-template-columns:minmax(0,392px);gap:24px}.login-fig{width:160px}form.box{max-width:400px;padding:28px 22px}.card{padding:20px 16px}.card.flush{overflow-x:auto}table{min-width:560px}details.more .pop{right:0}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.pulse-ring{opacity:.28;transform:none}}</style></head><body>${body}</body></html>`
 }
+// Figur Hairline di halaman login: skrip dan chunk-nya dari manifest Vite (build.manifest). Hanya berkas ini yang boleh diambil tanpa sesi.
+const LOGIN_ENTRY = 'src/login.ts'
+let loginOut = '' // folder dist, diisi saat guard() memasang plugin
+let loginAssets: { script: string; files: string[] } | null = null
+export function loginFiles() {
+  if (loginAssets || !loginOut) return loginAssets
+  let m: Record<string, { file: string; css?: string[]; imports?: string[] }>
+  try { m = JSON.parse(readFileSync(join(loginOut, '.vite', 'manifest.json'), 'utf8')) } catch { return null } // dev atau belum dibangun: halaman tetap jalan tanpa figur
+  if (!m[LOGIN_ENTRY]) return null
+  const files = new Set<string>(), seen = new Set<string>()
+  const walk = (k: string) => {
+    if (seen.has(k) || !m[k]) return
+    seen.add(k); files.add(`/${m[k].file}`)
+    for (const c of m[k].css ?? []) files.add(`/${c}`)
+    for (const i of m[k].imports ?? []) walk(i)
+  }
+  walk(LOGIN_ENTRY)
+  return (loginAssets = { script: `/${m[LOGIN_ENTRY].file}`, files: [...files] })
+}
+
 export const loginPage = (err: string, returnTo = '/') => {
   const safe = safeReturnTo(returnTo)
   const hidden = safe !== '/' ? `<input type="hidden" name="returnTo" value="${esc(safe)}">` : ''
   const bad = err ? ' aria-invalid="true" aria-describedby="login-err"' : ''
-  return page('Masuk', `<main class="login"><form class="box" method="post" action="/login" toolname="login" tooldescription="Sign in to NetTwin Kampus with username and password." onsubmit="var b=this.querySelector('button');b.disabled=true;b.textContent='Memeriksa…'">${hidden}<img class="brand-logo" src="/favicon.svg" alt="" width="44" height="44"><h1>NetTwin Kampus</h1><p class="muted">Masuk untuk membuka pemantauan jaringan kampus.</p><label>Pengguna<input name="user" autocomplete="username" autofocus required${bad}></label><label>Kata sandi<input name="pass" type="password" autocomplete="current-password" required${bad}></label>${err ? `<p id="login-err" class="field-err" role="alert">${esc(err)}</p>` : ''}<button>Masuk</button></form></main>`)
+  const fig = loginFiles()
+  return page('Masuk', `<main class="login${fig ? ' fig' : ''}">${fig ? '<div class="login-fig" id="login-fig"></div>' : ''}<form class="box" method="post" action="/login" toolname="login" tooldescription="Sign in to NetTwin Kampus with username and password." onsubmit="var b=this.querySelector('button');b.disabled=true;b.textContent='Memeriksa…'">${hidden}<p class="wordmark">NetTwin Kampus</p><h1>Masuk</h1><p class="muted">Masuk untuk membuka pemantauan jaringan kampus.</p><label>Pengguna<input name="user" autocomplete="username" autofocus required${bad}></label><label>Kata sandi<input name="pass" type="password" autocomplete="current-password" required${bad}></label>${err ? `<p id="login-err" class="field-err" role="alert">${esc(err)}</p>` : ''}<button>Masuk</button></form></main>${fig ? `<script type="module" src="${fig.script}"></script>` : ''}`)
 }
 const html = (res: ServerResponse, code: number, body: string) => { res.writeHead(code, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY' }); res.end(body) }
 const fail500 = (res: ServerResponse, e: unknown) => { console.error('netmap: auth', e); if (!res.headersSent) { res.writeHead(500, { 'content-type': 'text/plain' }) } res.end('Kesalahan server') }
@@ -265,6 +291,7 @@ function adminAction(f: URLSearchParams, me: User): [string, boolean] {
 // Pengecualian: /healthz, dan /api/probe/* yang memakai token probe sendiri (lihat monitor.ts).
 export function auth(env: { NETMAP_USER?: string; NETMAP_PASS?: string }): ServerPlugin {
   const guard = (server: ServerHost) => {
+    loginOut = resolve(server.config.root, server.config.build.outDir)
     bootstrapAdmin(env.NETMAP_USER, env.NETMAP_PASS)
     db.prepare('DELETE FROM sessions WHERE expires < ?').run(Date.now())
     server.middlewares.use((req, res, next) => {
@@ -274,6 +301,7 @@ export function auth(env: { NETMAP_USER?: string; NETMAP_PASS?: string }): Serve
       }
       if (path.startsWith('/api/probe/')) return next()
       if (ICONS.includes(path)) return next() // ikon situs boleh diambil sebelum login
+      if (path.startsWith('/assets/') && loginFiles()?.files.includes(path)) return next() // figur halaman login saja
       // Permintaan yang mengubah sesuatu harus dari situs ini sendiri (cookie SameSite=Strict + cek Origin)
       if (req.method !== 'GET' && req.method !== 'HEAD' && req.headers.origin) {
         let host = ''
@@ -296,7 +324,7 @@ export function auth(env: { NETMAP_USER?: string; NETMAP_PASS?: string }): Serve
           fail(`ip:${ip}`); fail(`u:${name.toLowerCase()}`) // dihitung sebelum await: tebakan paralel tak lolos cek blocked bersamaan
           const good = (await checkPass(f.get('pass') ?? '', u?.hash ?? DUMMY)) && !!u && !u.disabled
           // Hanya username (yang berbentuk username sah, supaya sandi yang salah ketik di kolom user tidak tersimpan), tidak pernah sandi
-          if (!good) { audit(USERNAME.test(name) ? name : '(tidak valid)', 'login.gagal', null, ip); return html(res, 401, loginPage('User atau password salah', returnTo)) }
+          if (!good) { audit(USERNAME.test(name) ? name : '(tidak valid)', 'login.gagal', null, ip); return html(res, 401, loginPage('Pengguna atau kata sandi salah', returnTo)) }
           const f2 = fails.get(`ip:${ip}`); if (f2 && --f2.n <= 0) fails.delete(`ip:${ip}`) // berhasil: hitungan IP dikembalikan
           const sid = randomBytes(24).toString('hex'), now = Date.now()
           db.prepare('INSERT INTO sessions (sid, user_id, created, expires) VALUES (?, ?, ?, ?)').run(sha(sid), u.id, now, now + SESSION_MS)
@@ -324,8 +352,7 @@ export function auth(env: { NETMAP_USER?: string; NETMAP_PASS?: string }): Serve
           if (req.method !== 'POST') return json(res, 405, { ok: false, message: 'Metode tidak didukung' })
           return void jsonFields(req).then((f) => {
             if (!f) return json(res, 400, { ok: false, message: 'Body JSON tidak valid' })
-            const [message, ok] = adminAction(f, user)
-            json(res, ok ? 200 : 400, { ok, message })
+            idempotent(req, res, 'users', () => { const [message, ok] = adminAction(f, user); return [ok ? 200 : 400, { ok, message }] })
           }).catch((e) => fail500(res, e))
         }
         if (path === '/api/account/password') {

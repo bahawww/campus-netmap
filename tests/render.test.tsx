@@ -65,10 +65,27 @@ describe('caafcfb shell: badge Live mengikuti status sinkron', () => {
   it('kolaborasi terputus: Offline', () => { setup({}, { ok: true, enabled: true }, 'offline'); expect(pill()).toBe('Offline') })
 })
 
-describe('e3ad5b6 shell: main jadi containing block', () => {
-  it.each([[false], [true], ['split' as const]])('main punya class relative (bleed=%s)', (bleed) => {
+describe('e3ad5b6 shell: isi halaman ada di <main> Astryx di semua mode bleed', () => {
+  it.each([[false], [true], ['split' as const]])('isi dirender di dalam main (bleed=%s)', (bleed) => {
     render(<Shell crumbs={[{ label: 'X' }]} bleed={bleed}>isi</Shell>)
-    expect(document.getElementById('main-content')!.classList.contains('relative')).toBe(true)
+    expect(screen.getByRole('main').textContent).toContain('isi')
+  })
+})
+
+describe('M1 shell: rute aktif ditandai current dan badge alarm menampilkan hitungan', () => {
+  it('item rute aktif memakai aria-current=page; item lain tidak', async () => {
+    const { useRoute } = await import('../src/router')
+    useRoute.setState({ path: '/alarm' })
+    render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
+    expect(screen.getByRole('link', { name: /^Alarm/ }).getAttribute('aria-current')).toBe('page')
+    expect(screen.getByRole('link', { name: /^Perangkat/ }).getAttribute('aria-current')).toBeNull()
+    useRoute.setState({ path: '/' })
+  })
+  it('badge alarm menampilkan jumlah alarm terbuka', () => {
+    useAlarms.setState({ active: [alarm({ id: 1 }), alarm({ id: 2 }), alarm({ id: 3, state: 'resolved' })] })
+    render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
+    expect(screen.getByRole('link', { name: 'Alarm, 2 terbuka' }).textContent).toContain('2')
+    useAlarms.setState({ active: [] })
   })
 })
 

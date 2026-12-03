@@ -1,5 +1,5 @@
-// Alarm, Riwayat, Maintenance & Anomali. Alarm aktif dan riwayat berupa panel terbelah (AlarmSplit, /alarm/:id); maintenance dan anomali tetap halaman penuh.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+// Alarm, Riwayat, Pemeliharaan & Anomali. Alarm aktif dan riwayat berupa panel terbelah (AlarmSplit, /alarm/:id); pemeliharaan dan anomali tetap halaman penuh.
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Wrench } from '../icons'
 import { fetchAlarms, isOpen, maintAction, refreshAlarms, useAlarms, type Alarm, type MaintWindow } from '../alarms'
 import { useDataStore } from '../dataStore'
@@ -8,33 +8,29 @@ import { refreshMetrics, useMetrics, useMetricsGet } from '../metrics/client'
 import type { AnomalyHistory, AnomalyRecord } from '../metrics/types'
 import { devicePath, navigate, onLinkClick, useQueryState, useRoute, writeQueryParam } from '../router'
 import Shell from '../shell/Shell'
-import { Card } from '../formwork/ui'
-import { cx } from '../components/ui/cx'
-import { PageHeader } from '../components/ui/PageHeader'
-import {
-  Badge,
-  Button,
-  DataTable,
-  EmptyState,
-  ErrorState,
-  Field,
-  InlineConfirm,
-  Input,
-  ListSkeleton,
-  SearchInput,
-  Segmented,
-  Select,
-  StatusBadge,
-  TabPanel,
-  TableSkeleton,
-  Tabs,
-  buttonCls,
-  toast,
-  type DataColumn,
-} from '../components/ui'
+import { Panel } from '../components/Panel'
+import { cx } from '../ui'
+import { PageHeader } from '../components/PageHeader'
+import { TableSkeleton } from '../components/Skeletons'
+import { ListSkeleton } from '../components/SplitPane'
+import { toast, useToastStore } from '../toast'
 import { num } from '../format'
-import { FMT } from '../alarmView'
+import { FMT, anomalyStateLabel, sevDot, sevLabel } from '../alarmView'
 import { AlarmSplit } from './AlarmSplit'
+import { usePending } from '../pending'
+import { useShallow } from 'zustand/react/shallow'
+import { Button } from '@astryxdesign/core/Button'
+import { Banner } from '@astryxdesign/core/Banner'
+import { EmptyState } from '@astryxdesign/core/EmptyState'
+import { EmptyFigure } from '../components/EmptyFigure'
+import { FormLayout } from '@astryxdesign/core/FormLayout'
+import { DateTimeInput, type ISODateTimeString } from '@astryxdesign/core/DateTimeInput'
+import { Selector } from '@astryxdesign/core/Selector'
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
+import { StatusDot } from '@astryxdesign/core/StatusDot'
+import { Tab, TabList } from '@astryxdesign/core/TabList'
+import { Table } from '@astryxdesign/core/Table'
+import { TextInput } from '@astryxdesign/core/TextInput'
 
 type AlarmTab = 'aktif' | 'riwayat' | 'maintenance' | 'anomali'
 type TriageFilter = 'semua' | 'open' | 'ack' | 'suppressed'
@@ -57,6 +53,8 @@ interface MaintFormErrors {
   end?: string
 }
 
+const TAB_LABEL: Record<AlarmTab, string> = { aktif: 'Aktif', riwayat: 'Riwayat', maintenance: 'Pemeliharaan', anomali: 'Anomali' }
+
 function MaintForm() {
   const data = useDataStore((s) => s.data)
   const buildings = data?.buildings ?? []
@@ -67,13 +65,12 @@ function MaintForm() {
     return { title: '', scope: 'building' as MaintWindow['scope'], target: '', start: toLocal(t), end: toLocal(t + 2 * 3_600_000) }
   })
   const [fieldErr, setFieldErr] = useState<MaintFormErrors>({})
-  const [serverErr, setServerErr] = useState('')
-  const [busy, setBusy] = useState(false)
+  const failed = usePending(useShallow((s) => s.ops.filter((o) => o.kind === 'maint.create' && o.status === 'failed'))) // filter = array baru tiap baca; tanpa useShallow render berulang tanpa henti
 
   const opts = f.scope === 'building'
-    ? buildings.map((b) => ({ id: b.id, name: b.name }))
+    ? buildings.map((b) => ({ value: b.id, label: b.name || b.id }))
     : f.scope === 'device'
-      ? devices.map((d) => ({ id: d.properties.id, name: d.properties.name }))
+      ? devices.map((d) => ({ value: d.properties.id, label: d.properties.name || d.properties.id }))
       : []
 
   const validate = (): MaintFormErrors => {
@@ -99,128 +96,97 @@ function MaintForm() {
     return errs
   }
 
-  const submit = async () => {
-    setServerErr('')
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
     const errs = validate()
     setFieldErr(errs)
     if (Object.keys(errs).length > 0) return
 
-    setBusy(true)
-    try {
-      const e = await maintAction({
-        create: {
-          title: f.title.trim(),
-          scope: f.scope,
-          target: f.scope === 'all' ? null : f.target,
-          start: new Date(f.start).getTime(),
-          end: new Date(f.end).getTime(),
-        },
-      })
-      if (e) {
-        setServerErr(e)
-      } else {
-        setF((prev) => ({ ...prev, title: '' }))
-        setFieldErr({})
-        toast.success('Jadwal maintenance berhasil dibuat.')
-      }
-    } catch {
-      setServerErr('Gagal menyimpan jadwal maintenance. Periksa koneksi lalu coba lagi.')
-    } finally {
-      setBusy(false)
-    }
+    // Window langsung tampil dan perangkatnya langsung maintenance; gagal ditangani alarms.ts
+    maintAction({
+      create: {
+        title: f.title.trim(),
+        scope: f.scope,
+        target: f.scope === 'all' ? null : f.target,
+        start: new Date(f.start).getTime(),
+        end: new Date(f.end).getTime(),
+      },
+    })
+    setF((prev) => ({ ...prev, title: '' }))
+    setFieldErr({}) // baris baru di tabel sudah jadi umpan balik; toast sukses hanya akan bertabrakan dengan toast gagal
   }
 
+  const status = (msg?: string) => (msg ? { type: 'error' as const, message: msg } : undefined)
+
   return (
-    <form
-      noValidate
-      className="flex flex-col gap-4"
-      onSubmit={(e) => {
-        e.preventDefault()
-        void submit()
-      }}
-    >
-      {serverErr && <ErrorState title="Jadwal ditolak server" description={serverErr} />}
+    <form noValidate className="flex flex-col gap-4" onSubmit={submit}>
+      {failed.map((o) => <Banner key={o.id} status="error" title="Jadwal ditolak server" description={o.error ?? ''} />)}
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
-        <Field label="Judul" required error={fieldErr.title} className="lg:col-span-2">
-          <Input
-            maxLength={100}
-            value={f.title}
-            invalid={!!fieldErr.title}
-            placeholder="mis. Ganti UPS gedung A"
-            className="max-sm:text-base"
-            onChange={(e) => {
-              setF({ ...f, title: e.target.value })
-              if (fieldErr.title) setFieldErr((p) => ({ ...p, title: undefined }))
-            }}
-          />
-        </Field>
+      <FormLayout>
+        <TextInput
+          label="Judul"
+          isRequired
+          value={f.title}
+          placeholder="mis. Ganti UPS gedung A"
+          status={status(fieldErr.title)}
+          onChange={(v) => {
+            setF({ ...f, title: v.slice(0, 100) })
+            if (fieldErr.title) setFieldErr((p) => ({ ...p, title: undefined }))
+          }}
+        />
 
-        <Field label="Cakupan" required>
-          <Select
-            value={f.scope}
-            className="max-sm:text-base"
-            onChange={(e) => {
-              setF({ ...f, scope: e.target.value as MaintWindow['scope'], target: '' })
-              setFieldErr((p) => ({ ...p, target: undefined }))
-            }}
-          >
-            {Object.entries(SCOPE).map(([v, l]) => (
-              <option key={v} value={v}>{l}</option>
-            ))}
-          </Select>
-        </Field>
+        <Selector
+          label="Cakupan"
+          isRequired
+          value={f.scope}
+          options={Object.entries(SCOPE).map(([value, label]) => ({ value, label }))}
+          onChange={(v) => {
+            setF({ ...f, scope: v as MaintWindow['scope'], target: '' })
+            setFieldErr((p) => ({ ...p, target: undefined }))
+          }}
+        />
 
         {f.scope !== 'all' && (
-          <Field label="Target" required error={fieldErr.target}>
-            <Select
-              value={f.target}
-              invalid={!!fieldErr.target}
-              className="max-sm:text-base"
-              onChange={(e) => {
-                setF({ ...f, target: e.target.value })
-                if (fieldErr.target) setFieldErr((p) => ({ ...p, target: undefined }))
-              }}
-            >
-              <option value="">{f.scope === 'building' ? 'Pilih gedung' : 'Pilih perangkat'}</option>
-              {opts.map((o) => (
-                <option key={o.id} value={o.id}>{o.name || o.id}</option>
-              ))}
-            </Select>
-          </Field>
+          <Selector
+            label="Target"
+            isRequired
+            hasSearch={opts.length > 8}
+            placeholder={f.scope === 'building' ? 'Pilih gedung' : 'Pilih perangkat'}
+            options={opts}
+            value={f.target || undefined}
+            status={status(fieldErr.target)}
+            onChange={(v) => {
+              setF({ ...f, target: v })
+              if (fieldErr.target) setFieldErr((p) => ({ ...p, target: undefined }))
+            }}
+          />
         )}
 
-        <Field label="Mulai" required error={fieldErr.start}>
-          <Input
-            type="datetime-local"
-            value={f.start}
-            invalid={!!fieldErr.start}
-            className="max-sm:text-base"
-            onChange={(e) => {
-              setF({ ...f, start: e.target.value })
-              if (fieldErr.start || fieldErr.end) setFieldErr((p) => ({ ...p, start: undefined, end: undefined }))
-            }}
-          />
-        </Field>
+        <DateTimeInput
+          label="Mulai"
+          isRequired
+          value={f.start as ISODateTimeString}
+          status={status(fieldErr.start)}
+          onChange={(v) => {
+            setF({ ...f, start: v ?? '' })
+            if (fieldErr.start || fieldErr.end) setFieldErr((p) => ({ ...p, start: undefined, end: undefined }))
+          }}
+        />
 
-        <Field label="Selesai" required error={fieldErr.end}>
-          <Input
-            type="datetime-local"
-            value={f.end}
-            invalid={!!fieldErr.end}
-            className="max-sm:text-base"
-            onChange={(e) => {
-              setF({ ...f, end: e.target.value })
-              if (fieldErr.end) setFieldErr((p) => ({ ...p, end: undefined }))
-            }}
-          />
-        </Field>
-      </div>
+        <DateTimeInput
+          label="Selesai"
+          isRequired
+          value={f.end as ISODateTimeString}
+          status={status(fieldErr.end)}
+          onChange={(v) => {
+            setF({ ...f, end: v ?? '' })
+            if (fieldErr.end) setFieldErr((p) => ({ ...p, end: undefined }))
+          }}
+        />
+      </FormLayout>
 
-      <div className="flex items-center justify-end">
-        <Button type="submit" variant="primary" loading={busy} className="max-sm:min-h-11 max-sm:w-full">
-          Jadwalkan
-        </Button>
+      <div className="flex justify-end">
+        <Button label="Jadwalkan" variant="primary" type="submit" />
       </div>
     </form>
   )
@@ -231,24 +197,21 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
   const data = useDataStore((s) => s.data)
   const buildings = data?.buildings ?? []
   const devices = data?.devices.features ?? []
-  const [err, setErr] = useState('')
-  const [busy, setBusy] = useState<Set<number>>(() => new Set())
-  const busyRef = useRef<Set<number>>(new Set())
+  const ops = usePending((s) => s.ops)
+  const failed = ops.filter((o) => o.kind === 'maint.remove' && o.status === 'failed') // gagal buat sudah tampil di form
 
-  const remove = async (w: MaintWindow) => {
-    if (busyRef.current.has(w.id)) return
-    busyRef.current.add(w.id)
-    setBusy(new Set(busyRef.current))
-    try {
-      const e = await maintAction({ remove: w.id })
-      setErr(e ?? '')
-      if (!e) toast.success(`Window "${w.title}" dihapus.`)
-    } catch {
-      setErr('Gagal menghapus jadwal maintenance.')
-    } finally {
-      busyRef.current.delete(w.id)
-      setBusy(new Set(busyRef.current))
-    }
+  // Baris hilang seketika; Urungkan membuat ulang window dengan op baru
+  const remove = (w: MaintWindow) => {
+    const opId = maintAction({ remove: w.id })
+    const tid = toast.success(`Window "${w.title}" dihapus`, {
+      action: { label: 'Urungkan', onClick: () => { maintAction({ create: { title: w.title, scope: w.scope, target: w.target, start: w.start, end: w.end } }) } },
+    })
+    // Server menolak: toast Urungkan ditarik, tinggal toast gagal dengan Coba lagi
+    const off = usePending.subscribe((st) => {
+      const o = st.ops.find((x) => x.id === opId)
+      if (!o) return off()
+      if (o.status === 'failed') { off(); useToastStore.getState().dismiss(tid) }
+    })
   }
 
   const targetName = (w: MaintWindow) => {
@@ -257,12 +220,18 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
     return devices.find((d) => d.properties.id === w.target)?.properties.name ?? w.target ?? '-'
   }
 
-  const columns: DataColumn<MaintWindow>[] = [
-    { key: 'title', header: 'Judul', cell: (w) => <span className="font-title">{w.title}</span> },
+  // Kolom Oleh dilipat ke sel status; kolom yang kosong untuk semua baris tidak ditampilkan (S8)
+  const rows = useMemo(() => windows.map((w) => ({ ...w })), [windows])
+  const columns = [
+    {
+      key: 'title',
+      header: 'Judul',
+      renderCell: (w: MaintWindow) => <span data-pending={ops.find((o) => o.target === `maint:${w.id}`)?.status} className="font-title text-(--color-fg)">{w.title}</span>,
+    },
     {
       key: 'scope',
       header: 'Cakupan',
-      cell: (w) => (
+      renderCell: (w: MaintWindow) => (
         <span>
           <span className="text-(--color-muted)">{SCOPE[w.scope]}</span>
           {w.scope !== 'all' && <span className="text-(--color-fg)">: {targetName(w)}</span>}
@@ -272,46 +241,34 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
     {
       key: 'start',
       header: 'Mulai',
-      muted: true,
-      cell: (w) => <time dateTime={new Date(w.start).toISOString()} className="text-caption tabular-nums">{FMT(w.start)}</time>,
+      renderCell: (w: MaintWindow) => <time dateTime={new Date(w.start).toISOString()} className="text-caption tabular-nums text-(--color-muted)">{FMT(w.start)}</time>,
     },
     {
       key: 'end',
       header: 'Selesai',
-      muted: true,
-      cell: (w) => <time dateTime={new Date(w.end).toISOString()} className="text-caption tabular-nums">{FMT(w.end)}</time>,
+      renderCell: (w: MaintWindow) => <time dateTime={new Date(w.end).toISOString()} className="text-caption tabular-nums text-(--color-muted)">{FMT(w.end)}</time>,
     },
     {
       key: 'status',
       header: 'Status',
-      cell: (w) =>
-        w.start <= now
-          ? <StatusBadge status="maintenance" label="Aktif" compact />
-          : <Badge tone="neutral" size="sm">Terjadwal</Badge>,
+      renderCell: (w: MaintWindow) => {
+        const live = w.start <= now
+        return (
+          <span className="inline-flex flex-wrap items-center gap-x-2 text-caption text-(--color-fg)">
+            <StatusDot variant={live ? 'warning' : 'neutral'} label={live ? 'Aktif' : 'Terjadwal'} />
+            {live ? 'Aktif' : 'Terjadwal'}
+            {w.created_by && <span className="text-(--color-muted)">oleh {w.created_by}</span>}
+          </span>
+        )
+      },
     },
-    { key: 'by', header: 'Oleh', muted: true, cell: (w) => w.created_by ?? '-' },
     ...(edit
-      ? [
-          {
-            key: 'action',
-            header: <span className="sr-only">Aksi</span>,
-            align: 'right' as const,
-            cell: (w: MaintWindow) => (
-              <InlineConfirm
-                size="sm"
-                variant="danger"
-                loading={busy.has(w.id)}
-                label="Hapus"
-                question={`Hapus window "${w.title}"?`}
-                body="Alarm perangkat yang tercakup tidak lagi diredam dan notifikasi Telegram aktif kembali."
-                confirmText="Hapus"
-                danger
-                className="ml-auto max-w-xs"
-                onConfirm={() => void remove(w)}
-              />
-            ),
-          },
-        ]
+      ? [{
+          key: 'action',
+          header: 'Aksi',
+          // Tanpa dialog konfirmasi: hapus seketika, Urungkan di toast membuat ulang window
+          renderCell: (w: MaintWindow) => <Button label="Hapus" variant="ghost" size="sm" onClick={() => remove(w)} />,
+        }]
       : []),
   ]
 
@@ -320,66 +277,31 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <Card variant="plain"
+      <Panel
         title="Jadwal maintenance"
         subtitle="Selama window aktif, alarm perangkat yang tercakup diredam dan notifikasi Telegram tidak dikirim"
         meta={<span className="tabular-nums">{activeCount} aktif, {scheduledCount} terjadwal</span>}
       >
-        {err && <ErrorState title="Gagal memperbarui maintenance" description={err} />}
-        <DataTable
-          caption="Tabel jadwal maintenance"
+        {failed.map((o) => <Banner key={o.id} status="error" title="Gagal memperbarui maintenance" description={o.error ?? ''} />)}
+        <Table
+          data={rows}
           columns={columns}
-          rows={windows}
-          rowKey={(w) => String(w.id)}
-          empty={
+          idKey={(w) => String(w.id)}
+          emptyState={
             <EmptyState
-              compact
+              isCompact
               icon={<Wrench aria-hidden="true" className="size-4 shrink-0" />}
               title="Tidak ada maintenance"
               description="Window aktif dan terjadwal muncul di sini."
             />
           }
-          mobileCard={(w) => (
-            <div className="flex flex-col gap-2">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-body font-title text-(--color-fg)">{w.title}</div>
-                  <div className="text-caption text-(--color-muted)">
-                    {SCOPE[w.scope]}{w.scope !== 'all' ? `: ${targetName(w)}` : ''}
-                  </div>
-                </div>
-                {w.start <= now
-                  ? <StatusBadge status="maintenance" label="Aktif" compact />
-                  : <Badge tone="neutral" size="sm">Terjadwal</Badge>}
-              </div>
-              <div className="flex flex-wrap justify-between gap-2 text-caption tabular-nums text-(--color-muted)">
-                <span>Mulai: {FMT(w.start)}</span>
-                <span>Selesai: {FMT(w.end)}</span>
-              </div>
-              {edit && (
-                <div className="pt-1">
-                  <InlineConfirm
-                    variant="danger"
-                    loading={busy.has(w.id)}
-                    triggerClassName="min-h-11 w-full"
-                    label="Hapus window"
-                    question={`Hapus window "${w.title}"?`}
-                    body="Alarm perangkat yang tercakup tidak lagi diredam dan notifikasi Telegram aktif kembali."
-                    confirmText="Hapus"
-                    danger
-                    onConfirm={() => void remove(w)}
-                  />
-                </div>
-              )}
-            </div>
-          )}
         />
-      </Card>
+      </Panel>
 
       {edit && (
-        <Card variant="plain" title="Buat window" subtitle="Durasi maksimal 7 hari">
+        <Panel title="Buat window" subtitle="Durasi maksimal 7 hari">
           <MaintForm />
-        </Card>
+        </Panel>
       )}
     </div>
   )
@@ -390,113 +312,67 @@ function AnomaliesTab() {
   const metricsError = useMetrics((s) => s.error)
   const items = useMemo(() => history?.items ?? [], [history?.items])
   const active = useMemo(() => items.filter((a) => a.state === 'aktif'), [items])
+  const rows = useMemo(() => (active.length ? active : items.slice(0, 10)).map((a) => ({ ...a })), [active, items])
 
-  const columns: DataColumn<AnomalyRecord>[] = [
+  const columns = [
     {
       key: 'device',
       header: 'Perangkat',
-      cell: (a) => (
+      renderCell: (a: AnomalyRecord) => (
         <a href={devicePath(a.device)} onClick={(e) => onLinkClick(e)} className="font-title text-(--color-fg) hover:underline">
           {a.deviceName}
         </a>
       ),
     },
-    { key: 'title', header: 'Jenis anomali', cell: (a) => a.title },
+    { key: 'title', header: 'Jenis anomali', renderCell: (a: AnomalyRecord) => a.title },
     {
       key: 'sev',
       header: 'Keparahan',
-      cell: (a) => (
-        <StatusBadge
-          status={a.severity === 'critical' ? 'down' : 'warning'}
-          label={a.severity === 'critical' ? 'Kritis' : 'Peringatan'}
-          compact
-        />
+      renderCell: (a: AnomalyRecord) => (
+        <span className="inline-flex items-center gap-2 text-caption text-(--color-fg)">
+          <StatusDot variant={sevDot(a.severity)} label={sevLabel(a.severity)} />
+          {sevLabel(a.severity)}
+        </span>
       ),
     },
     {
       key: 'score',
       header: 'Skor',
-      numeric: true,
-      cell: (a) => (
-        <span className={a.severity === 'critical' ? 'text-(--color-error)' : 'text-(--color-warning)'}>
+      renderCell: (a: AnomalyRecord) => (
+        <span className={cx('tabular-nums', a.severity === 'critical' ? 'text-(--color-error)' : 'text-(--color-warning)')}>
           {num(a.score, 2)}
         </span>
       ),
     },
-    {
-      key: 'dur',
-      header: 'Durasi',
-      numeric: true,
-      cell: (a) => `${a.durationMin} mnt`,
-    },
-    {
-      key: 'state',
-      header: 'Status',
-      cell: (a) =>
-        a.state === 'aktif'
-          ? <Badge tone="error" dot size="sm">Aktif</Badge>
-          : a.state === 'ditangani'
-            ? <Badge tone="accent" dot size="sm">Ditangani</Badge>
-            : <Badge tone="neutral" dot size="sm">Ditutup</Badge>,
-    },
+    { key: 'dur', header: 'Durasi', renderCell: (a: AnomalyRecord) => <span className="tabular-nums">{a.durationMin} mnt</span> },
+    { key: 'state', header: 'Status', renderCell: (a: AnomalyRecord) => anomalyStateLabel(a.state) },
   ]
 
   return (
-    <Card variant="plain"
+    <Panel
       title="Anomali AI terkait"
       subtitle="Deteksi anomali model isolation forest di atas ambang skor 0.80"
-      meta={
-        <a href="/anomali" onClick={(e) => onLinkClick(e)} className={buttonCls({ variant: 'secondary', size: 'sm' })}>
-          Buka halaman Anomali
-        </a>
-      }
+      meta={<Button label="Buka halaman Anomali" variant="secondary" size="sm" onClick={() => navigate('/anomali')} />}
     >
       {metricsError && !history ? (
-        <ErrorState
+        <Banner
+          status="error"
           title="Gagal memuat data anomali"
           description={metricsError}
-          retryLabel="Coba lagi"
-          onRetry={() => void refreshMetrics()}
+          endContent={<Button label="Coba lagi" variant="secondary" onClick={() => void refreshMetrics()} />}
         />
       ) : !history ? (
         <TableSkeleton rows={4} cols={6} label="Memuat data anomali AI…" />
       ) : (
-        <DataTable
-          caption="Tabel anomali AI"
+        <Table
+          data={rows}
           columns={columns}
-          rows={active.length ? active : items.slice(0, 10)}
-          rowKey={(a) => a.id}
-          empty={
-            <EmptyState
-              compact
-              title="Tidak ada anomali AI"
-              description="Belum ada perangkat yang melampaui ambang skor anomali 0.80."
-            />
-          }
-          mobileCard={(a) => (
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0 flex-1">
-                <a href={devicePath(a.device)} onClick={(e) => onLinkClick(e)} className="block truncate text-body font-title text-(--color-fg) hover:underline">
-                  {a.deviceName}
-                </a>
-                <p className="truncate text-caption text-(--color-muted)">{a.title}</p>
-                <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <StatusBadge
-                    status={a.severity === 'critical' ? 'down' : 'warning'}
-                    label={a.severity === 'critical' ? 'Kritis' : 'Peringatan'}
-                    compact
-                  />
-                  <Badge tone="neutral" size="sm">{a.durationMin} mnt</Badge>
-                </div>
-              </div>
-              <span className={cx('text-body font-figure tabular-nums', a.severity === 'critical' ? 'text-(--color-error)' : 'text-(--color-warning)')}>
-                {num(a.score, 2)}
-              </span>
-            </div>
-          )}
+          idKey={(a) => a.id}
+          density="compact"
+          emptyState={<EmptyState isCompact title="Tidak ada anomali AI" description="Belum ada perangkat yang melampaui ambang skor anomali 0.80." />}
         />
       )}
-    </Card>
+    </Panel>
   )
 }
 
@@ -616,29 +492,6 @@ export default function Alarms({ id }: { id?: string }) {
     else setTab(t)
   }
 
-  const tabItems = [
-    {
-      id: 'aktif' as const,
-      label: 'Aktif',
-      badge: active.length > 0 ? <Badge tone={openRootCount > 0 ? 'error' : 'neutral'} size="sm">{active.length}</Badge> : undefined,
-    },
-    {
-      id: 'riwayat' as const,
-      label: 'Riwayat',
-      badge: !doneLoading && done.length > 0 ? <Badge tone="neutral" size="sm">{done.length}</Badge> : undefined,
-    },
-    {
-      id: 'maintenance' as const,
-      label: 'Maintenance',
-      badge: windows.length > 0 ? <Badge tone={activeMaintWindows.length > 0 ? 'warning' : 'neutral'} size="sm">{windows.length}</Badge> : undefined,
-    },
-    {
-      id: 'anomali' as const,
-      label: 'Anomali',
-      badge: activeAnomalies > 0 ? <Badge tone="warning" size="sm">{activeAnomalies}</Badge> : undefined,
-    },
-  ]
-
   const split = {
     all,
     selectedId,
@@ -667,152 +520,158 @@ export default function Alarms({ id }: { id?: string }) {
           />
 
           {tab === 'aktif' && activeMaintWindows.length > 0 && (
-            <div
-              role="status"
-              className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-(--color-warning)/40 bg-(--color-surface-warning) px-4 py-3 text-caption text-(--color-fg)"
-            >
-              <div className="flex min-w-0 items-center gap-2">
-                <Wrench aria-hidden="true" className="size-4 shrink-0 text-(--color-warning)" />
-                <span className="min-w-0">
-                  <span className="font-title">Window maintenance aktif: </span>
-                  {activeMaintWindows.map((w) => `${w.title} (s.d. ${FMT(w.end)})`).join(', ')}
-                  {mutedCount > 0 ? `, ${mutedCount} alarm diredam` : ''}
-                </span>
-              </div>
-              <Button size="sm" variant="secondary" onClick={() => onTab('maintenance')}>
-                Kelola window
-              </Button>
+            <div role="status">
+              <Banner
+                status="warning"
+                title="Window maintenance aktif"
+                description={`${activeMaintWindows.map((w) => `${w.title} (s.d. ${FMT(w.end)})`).join(', ')}${mutedCount > 0 ? `, ${mutedCount} alarm diredam` : ''}`}
+                endContent={<Button label="Kelola window" variant="secondary" onClick={() => onTab('maintenance')} />}
+              />
             </div>
           )}
 
-          <Tabs
-            value={tab}
-            onChange={onTab}
-            label="Tampilan alarm"
-            items={tabItems}
-            variant="underline"
-            idPrefix="alarm-tabs"
-            className="scroll-fade-x"
-          />
+          <TabList value={tab} onChange={(v) => onTab(v as AlarmTab)} className="scroll-fade-x">
+            <Tab value="aktif" label="Aktif" endContent={active.length > 0 ? <span className="tabular-nums">{active.length}</span> : undefined} />
+            <Tab value="riwayat" label="Riwayat" endContent={!doneLoading && done.length > 0 ? <span className="tabular-nums">{done.length}</span> : undefined} />
+            <Tab value="maintenance" label="Pemeliharaan" endContent={windows.length > 0 ? <span className="tabular-nums">{windows.length}</span> : undefined} />
+            <Tab value="anomali" label="Anomali" endContent={activeAnomalies > 0 ? <span className="tabular-nums">{activeAnomalies}</span> : undefined} />
+          </TabList>
         </div>
 
-        <div className="min-h-0 flex-1">
-          <TabPanel id="aktif" value={tab} idPrefix="alarm-tabs" className="h-full">
-            <AlarmSplit
-              {...split}
-              rows={filteredActive}
-              listHeader={
-                <>
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-body font-title text-(--color-fg)">Alarm aktif</span>
-                    <span className="tabular-nums text-caption text-(--color-muted)">{filteredActive.length} dari {active.length}</span>
-                  </div>
-                  <SearchInput
-                    value={q}
-                    onChange={(e) => setQ(e.target.value)}
-                    onClear={() => setQ('')}
-                    placeholder="Cari perangkat atau catatan"
-                    aria-label="Cari alarm"
-                  />
-                  <div className="max-w-full scroll-fade-x">
-                    <Segmented
-                      label="Filter status alarm"
-                      value={statusFilter}
-                      onChange={setStatusFilter}
-                      options={[
-                        { value: 'semua', label: `Semua (${active.length})` },
-                        { value: 'open', label: `Terbuka (${active.filter((a) => a.state === 'open' && !a.suppressed).length})`, tone: 'error' },
-                        { value: 'ack', label: `Ditangani (${active.filter((a) => a.state === 'ack' && !a.suppressed).length})`, tone: 'accent' },
-                        { value: 'suppressed', label: `Diredam (${mutedCount})` },
-                      ]}
+        <div role="tabpanel" aria-label={TAB_LABEL[tab]} className="min-h-0 flex-1">
+          {tab === 'aktif' && (
+            <div className="h-full">
+              <AlarmSplit
+                {...split}
+                rows={filteredActive}
+                listHeader={
+                  <>
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="text-body font-title text-(--color-fg)">Alarm aktif</span>
+                      <span className="tabular-nums text-caption text-(--color-muted)">{filteredActive.length} dari {active.length}</span>
+                    </div>
+                    <TextInput
+                      type="search"
+                      label="Cari alarm"
+                      isLabelHidden
+                      size="sm"
+                      startIcon="search"
+                      hasClear
+                      value={q}
+                      onChange={(v) => setQ(v)}
+                      placeholder="Cari perangkat atau catatan"
                     />
-                  </div>
-                </>
-              }
-              listState={
-                !initTried && now === 0 ? (
-                  <ListSkeleton label="Memuat daftar alarm aktif…" />
-                ) : !ok && now === 0 ? (
-                  <div className="p-3">
-                    <ErrorState
-                      title="Gagal memuat alarm aktif"
-                      description="Server tidak merespons permintaan /api/alarms."
-                      onRetry={() => void refreshAlarms()}
+                    <div className="max-w-full scroll-fade-x">
+                      <SegmentedControl label="Filter status alarm" size="sm" value={statusFilter} onChange={(v) => setStatusFilter(v as TriageFilter)}>
+                        <SegmentedControlItem value="semua" label={`Semua (${active.length})`} />
+                        <SegmentedControlItem value="open" label={`Terbuka (${active.filter((a) => a.state === 'open' && !a.suppressed).length})`} />
+                        <SegmentedControlItem value="ack" label={`Ditangani (${active.filter((a) => a.state === 'ack' && !a.suppressed).length})`} />
+                        <SegmentedControlItem value="suppressed" label={`Diredam (${mutedCount})`} />
+                      </SegmentedControl>
+                    </div>
+                  </>
+                }
+                listState={
+                  !initTried && now === 0 ? (
+                    <ListSkeleton label="Memuat daftar alarm aktif…" />
+                  ) : !ok && now === 0 ? (
+                    <div className="p-3">
+                      <Banner
+                        status="error"
+                        title="Gagal memuat alarm aktif"
+                        description="Server tidak merespons permintaan /api/alarms."
+                        endContent={<Button label="Coba lagi" variant="secondary" onClick={() => void refreshAlarms()} />}
+                      />
+                    </div>
+                  ) : null
+                }
+                empty={
+                  active.length > 0 ? (
+                    <EmptyState
+                      isCompact
+                      title="Tidak ada alarm yang cocok"
+                      description="Coba ubah filter status atau kata kunci pencarian."
+                      actions={<Button label="Reset filter" variant="secondary" onClick={() => { setStatusFilter('semua'); setQ('') }} />}
                     />
-                  </div>
-                ) : null
-              }
-              empty={
-                active.length > 0 ? (
-                  <EmptyState
-                    compact
-                    title="Tidak ada alarm yang cocok"
-                    description="Coba ubah filter status atau kata kunci pencarian."
-                    actionLabel="Reset filter"
-                    onAction={() => { setStatusFilter('semua'); setQ('') }}
-                  />
-                ) : (
-                  <EmptyState
-                    compact
-                    title="Tidak ada alarm aktif"
-                    description="Semua perangkat yang dipantau saat ini beroperasi normal."
-                  />
-                )
-              }
-            />
-          </TabPanel>
+                  ) : (
+                    <EmptyState
+                      isCompact
+                      icon={<EmptyFigure name="Router" label="Router: antena mengikuti penunjuk" />}
+                      title="Tidak ada alarm aktif"
+                      description="Semua perangkat yang dipantau saat ini beroperasi normal."
+                      actions={<Button label="Lihat riwayat" variant="secondary" onClick={() => setTab('riwayat')} />}
+                    />
+                  )
+                }
+              />
+            </div>
+          )}
 
-          <TabPanel id="riwayat" value={tab} idPrefix="alarm-tabs" className="h-full">
-            <AlarmSplit
-              {...split}
-              rows={filteredDone}
-              listHeader={
-                <>
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-body font-title text-(--color-fg)">Riwayat alarm</span>
-                    <span className="tabular-nums text-caption text-(--color-muted)">100 terakhir</span>
-                  </div>
-                  <SearchInput
-                    value={q}
-                    onChange={(e) => setQ(e.target.value)}
-                    onClear={() => setQ('')}
-                    placeholder="Cari riwayat"
-                    aria-label="Cari riwayat alarm"
-                  />
-                </>
-              }
-              listState={
-                doneLoading ? (
-                  <ListSkeleton label="Memuat riwayat alarm…" />
-                ) : doneError ? (
-                  <div className="p-3">
-                    <ErrorState title="Gagal memuat riwayat alarm" description={doneError} onRetry={() => void loadDone()} />
-                  </div>
-                ) : null
-              }
-              empty={
-                done.length > 0 ? (
-                  <EmptyState
-                    compact
-                    title="Tidak ada riwayat yang cocok"
-                    description="Coba ubah kata kunci pencarian."
-                    actionLabel="Bersihkan pencarian"
-                    onAction={() => setQ('')}
-                  />
-                ) : (
-                  <EmptyState compact title="Belum ada riwayat" description="Alarm yang sudah selesai akan tercatat di sini." />
-                )
-              }
-            />
-          </TabPanel>
+          {tab === 'riwayat' && (
+            <div className="h-full">
+              <AlarmSplit
+                {...split}
+                rows={filteredDone}
+                listHeader={
+                  <>
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="text-body font-title text-(--color-fg)">Riwayat alarm</span>
+                      <span className="tabular-nums text-caption text-(--color-muted)">100 terakhir</span>
+                    </div>
+                    <TextInput
+                      type="search"
+                      label="Cari riwayat alarm"
+                      isLabelHidden
+                      size="sm"
+                      startIcon="search"
+                      hasClear
+                      value={q}
+                      onChange={(v) => setQ(v)}
+                      placeholder="Cari riwayat"
+                    />
+                  </>
+                }
+                listState={
+                  doneLoading ? (
+                    <ListSkeleton label="Memuat riwayat alarm…" />
+                  ) : doneError ? (
+                    <div className="p-3">
+                      <Banner
+                        status="error"
+                        title="Gagal memuat riwayat alarm"
+                        description={doneError}
+                        endContent={<Button label="Coba lagi" variant="secondary" onClick={() => void loadDone()} />}
+                      />
+                    </div>
+                  ) : null
+                }
+                empty={
+                  done.length > 0 ? (
+                    <EmptyState
+                      isCompact
+                      title="Tidak ada riwayat yang cocok"
+                      description="Coba ubah kata kunci pencarian."
+                      actions={<Button label="Bersihkan pencarian" variant="secondary" onClick={() => setQ('')} />}
+                    />
+                  ) : (
+                    <EmptyState isCompact title="Belum ada riwayat" description="Alarm yang sudah selesai akan tercatat di sini." />
+                  )
+                }
+              />
+            </div>
+          )}
 
-          <TabPanel id="maintenance" value={tab} idPrefix="alarm-tabs" className="h-full overflow-y-auto p-5 sm:p-8">
-            <div className="mx-auto max-w-[1440px]"><MaintenanceTab edit={edit} now={now} /></div>
-          </TabPanel>
+          {tab === 'maintenance' && (
+            <div className="h-full overflow-y-auto p-5 sm:p-8">
+              <div className="mx-auto max-w-[1440px]"><MaintenanceTab edit={edit} now={now} /></div>
+            </div>
+          )}
 
-          <TabPanel id="anomali" value={tab} idPrefix="alarm-tabs" className="h-full overflow-y-auto p-5 sm:p-8">
-            <div className="mx-auto max-w-[1440px]"><AnomaliesTab /></div>
-          </TabPanel>
+          {tab === 'anomali' && (
+            <div className="h-full overflow-y-auto p-5 sm:p-8">
+              <div className="mx-auto max-w-[1440px]"><AnomaliesTab /></div>
+            </div>
+          )}
         </div>
       </div>
     </Shell>

@@ -26,11 +26,10 @@ describe('regresi a11y', () => {
     )
   })
 
-  it('169a576: tombol tampilkan sandi jadi 44px di layar sentuh', () => {
-    const { container } = render(<PasswordInput name="pass" />)
-    const btn = container.querySelector('button')!
-    expect(btn.className).toContain('pointer-coarse:size-11')
-    expect(container.querySelector('input')!.className).toContain('pointer-coarse:pr-12')
+  it('169a576: tombol tampilkan sandi bisa diberi nama dan isian bertipe password', () => {
+    const { container } = render(<PasswordInput label="Sandi" name="pass" />)
+    expect(container.querySelector('button')!.getAttribute('aria-label')).toBe('Tampilkan sandi')
+    expect(container.querySelector('input')!.getAttribute('type')).toBe('password')
   })
 
   it('169a576: wilayah gulir tab Peran/Log di Akses bisa difokus keyboard dan berlabel', () => {

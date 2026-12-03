@@ -2,9 +2,9 @@ import { useState } from 'react'
 import { useDataStore } from '../../dataStore'
 import type { DevicePatch } from '../../dataBulk'
 import type { DeviceProps, DeviceType, WifiBand } from '../../types'
-import { Dot } from '../../formwork/ui'
+import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { cx, err, grid2, input, label as labelCls, select as selectCls, summary } from '../../ui'
-import { Segmented } from '../ui/Segmented'
+import { Segmented } from './controls'
 import { DEVICES } from '../editorConsts'
 import { type EditorCtx } from './ctx'
 
@@ -76,8 +76,8 @@ export function BulkDevice({ ctx }: { ctx: EditorCtx }) {
           className="my-1"
           options={[
             { value: 'ping', label: 'Ping' },
-            { value: 'up', label: <><Dot tone="success" />Normal</>, tone: 'success' },
-            { value: 'down', label: <><Dot tone="error" />Mati</>, tone: 'error' },
+            { value: 'up', label: 'Normal', icon: <StatusDot variant="success" label="Normal" /> },
+            { value: 'down', label: 'Mati', icon: <StatusDot variant="error" label="Mati" /> },
           ]}
         />
       </div>

@@ -1,7 +1,7 @@
 import { useDataStore } from '../dataStore'
-import { Dot } from '../formwork/ui'
+import { StatusDot } from '@astryxdesign/core/StatusDot'
 import type { DeviceProps } from '../types'
-import { Segmented } from './ui/Segmented'
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 
 type SimMode = 'ping' | 'up' | 'down'
 
@@ -11,18 +11,12 @@ export default function StatusSwitch({ dev }: { dev: DeviceProps }) {
   const mode: SimMode = dev.sim ? dev.status : 'ping'
   const set = (m: SimMode) => updateDevice(dev.id, m === 'ping' ? { sim: undefined } : { sim: true, status: m })
   return (
-    <Segmented
-      label="Status perangkat (simulasi)"
-      title="Ping = ikut hasil ping server. UP / DOWN = dipaksa (simulasi untuk data dummy)."
-      value={mode}
-      onChange={set}
-      size="sm"
-      className="my-1"
-      options={[
-        { value: 'ping', label: 'Ping' },
-        { value: 'up', label: <><Dot tone="success" />Normal</>, tone: 'success' },
-        { value: 'down', label: <><Dot tone="error" />Mati</>, tone: 'error' },
-      ]}
-    />
+    <div className="my-1">
+      <SegmentedControl label="Status perangkat (simulasi)" value={mode} onChange={(v) => set(v as SimMode)} size="sm">
+        <SegmentedControlItem value="ping" label="Ping" />
+        <SegmentedControlItem value="up" label="Normal" icon={<StatusDot variant="success" label="Normal" />} />
+        <SegmentedControlItem value="down" label="Mati" icon={<StatusDot variant="error" label="Mati" />} />
+      </SegmentedControl>
+    </div>
   )
 }

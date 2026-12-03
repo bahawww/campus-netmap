@@ -19,9 +19,12 @@ import {
   type RackFace,
 } from '../rack'
 import type { DeviceProps, Devices, RoomProps } from '../types'
-import { cx, err, grid2, hint, input, label as labelCls, summary } from '../ui'
+import { grid2, hint, input, label as labelCls, summary } from '../ui'
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
+import { TextInput } from '@astryxdesign/core/TextInput'
 import type { RackElevationProps } from './RackElevation'
-import { Segmented } from './ui/Segmented'
+import { EmptyState as AstryxEmptyState } from '@astryxdesign/core/EmptyState'
+import { EmptyFigure } from './EmptyFigure'
 
 const RackElevation = lazy(() => import('./RackElevation'))
 
@@ -61,30 +64,21 @@ function IntBoundField({
   const valid = parsed === undefined || (Number.isInteger(parsed) && parsed >= min && parsed <= max)
 
   return (
-    <div>
-      <label className={labelCls}>
-        {label}
-        <input
-          name={name}
-          className={cx(input, !valid && 'border-(--color-error)')}
-          type="number"
-          min={min}
-          max={max}
-          step="1"
-          placeholder={placeholder}
-          value={txt}
-          onChange={(e) => {
-            const next = e.target.value
-            setTxt(next)
-            const t = next.trim()
-            if (t === '') { onCommit(undefined); return }
-            const n = Number(t)
-            if (Number.isInteger(n) && n >= min && n <= max) onCommit(n)
-          }}
-        />
-      </label>
-      {!valid && <p className={err}>Harus bilangan bulat {min}–{max}</p>}
-    </div>
+    <TextInput
+      label={label}
+      htmlName={name}
+      inputMode="numeric"
+      placeholder={placeholder}
+      value={txt}
+      status={valid ? undefined : { type: 'error', message: `Harus bilangan bulat ${min}–${max}` }}
+      onChange={(next) => {
+        setTxt(next)
+        const t = next.trim()
+        if (t === '') { onCommit(undefined); return }
+        const n = Number(t)
+        if (Number.isInteger(n) && n >= min && n <= max) onCommit(n)
+      }}
+    />
   )
 }
 
@@ -157,18 +151,16 @@ export function DeviceRackEditor({
 
         <div>
           <div className={labelCls}>Sisi rak</div>
-          <Segmented
+          <SegmentedControl
             label="Sisi pemasangan rak"
             value={rackFaceOf(p)}
-            onChange={(v: RackFace) => updateDevice(p.id, { rackFace: v === 'front' ? undefined : 'rear' })}
+            onChange={(v) => updateDevice(p.id, { rackFace: (v as RackFace) === 'front' ? undefined : 'rear' })}
             size="sm"
-            block
-            className="mt-1"
-            options={[
-              { value: 'front' as const, label: 'Depan' },
-              { value: 'rear' as const, label: 'Belakang' },
-            ]}
-          />
+            layout="fill"
+          >
+            <SegmentedControlItem value="front" label="Depan" />
+            <SegmentedControlItem value="rear" label="Belakang" />
+          </SegmentedControl>
         </div>
 
         {rName && (
@@ -224,28 +216,13 @@ export function RoomRackSection({
       </summary>
       <div className="space-y-2 pt-1">
         {roomRacks.length === 0 ? (
-          <p className={hint}>Belum ada perangkat dengan nama rak di ruangan ini. Pilih perangkat lalu isi bagian Rak.</p>
+          <AstryxEmptyState isCompact icon={<EmptyFigure name="Cabinet" label="Cabinet: rak kosong" />} title="Belum ada rak" description="Belum ada perangkat dengan nama rak di ruangan ini. Pilih perangkat lalu isi bagian Rak." />
         ) : (
           <>
             {roomRacks.length > 1 && (
-              <div className="flex flex-wrap gap-1" role="group" aria-label="Pilih rak">
-                {roomRacks.map((r) => (
-                  <button
-                    key={r.key}
-                    type="button"
-                    aria-pressed={activeRack?.key === r.key}
-                    className={cx(
-                      'cursor-pointer rounded-ctl border px-2 py-0.5 text-micro font-title transition-colors duration-(--motion-dur-fast)',
-                      activeRack?.key === r.key
-                        ? 'border-(--color-accent) bg-(--color-accent-fill) text-(--color-on-fill)'
-                        : 'border-(--color-border) bg-(--color-bg) text-(--color-fg) hover:bg-(--color-surface)',
-                    )}
-                    onClick={() => setChosen(r.key)}
-                  >
-                    {r.rack}
-                  </button>
-                ))}
-              </div>
+              <SegmentedControl label="Pilih rak" size="sm" value={activeRack?.key ?? ''} onChange={setChosen}>
+                {roomRacks.map((r) => <SegmentedControlItem key={r.key} value={r.key} label={r.rack} />)}
+              </SegmentedControl>
             )}
             {activeRack && (
               <LazyRackElevation

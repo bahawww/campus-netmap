@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useDataStore } from '../dataStore'
 import { PIN_NOTE_MAX, PIN_TITLE_MAX, clampPinNote, clampPinTitle, type SpatialPin } from '../pins'
 import { cx, input } from '../ui'
-import { Button } from './ui/Button'
+import { Button } from './editor/controls'
 
 /** Form edit judul dan catatan untuk pin isu yang sudah ada (khusus editor/admin). */
 export default function PinEditForm({ pin, onDone }: { pin: SpatialPin; onDone: () => void }) {

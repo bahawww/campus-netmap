@@ -3,7 +3,7 @@ import type { EditorAction } from './editorActions'
 import { useDataStore } from './dataStore'
 import { useEditor } from './editorStore'
 import { useMapStore } from './store'
-import { toast } from './components/ui/Toast'
+import { toast } from './toast'
 
 export function runAutoRoute(ids: string[]) {
   if (!ids.length) return

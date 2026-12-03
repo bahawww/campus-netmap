@@ -5,12 +5,20 @@ import { useDataStore } from './dataStore'
 import { startMetrics } from './metrics/client'
 import { navigate, useRoute } from './router'
 import Shell from './shell/Shell'
-import { EmptyState } from './formwork/ui'
-import { PanelSkeleton } from './components/ui/Skeleton'
-import { Toaster } from './components/ui/Toast'
+import { EmptyState } from '@astryxdesign/core/EmptyState'
+import { PanelSkeleton } from './components/Skeletons'
+import { MAX_VISIBLE, Toaster } from './toast'
+import { Theme } from '@astryxdesign/core/theme'
+import { InternationalizationProvider } from '@astryxdesign/core/i18n'
+import { idID } from './astryx-id'
+import { LayerProvider } from '@astryxdesign/core/Layer'
+import { themes, defaultThemeSlug } from './astryx-themes'
+import { useTheme } from './theme'
 
 const DigitalTwin = lazy(() => import('./pages/DigitalTwin'))
 const Overview = lazy(() => import('./pages/Overview'))
+// Halaman cek fondasi Astryx: hanya dev, jadi di-tree-shake dari build produksi
+const AstryxSmoke = import.meta.env.DEV ? lazy(() => import('./pages/AstryxSmoke')) : null
 const Devices = lazy(() => import('./pages/Devices'))
 const Anomalies = lazy(() => import('./pages/Anomalies'))
 const Access = lazy(() => import('./pages/Access'))
@@ -22,6 +30,7 @@ const Kiosk = lazy(() => import('./pages/Kiosk'))
 
 export default function App() {
   const path = useRoute((s) => s.path)
+  const mode = useTheme((s) => s.mode) // light | dark | system, sama dengan kelas .dark di src/theme.ts
   useEffect(() => { void useDataStore.getState().load(); startLive(); startMetrics(); startAlarms() }, [])
   // Tautan lama /d/<id> (label QR yang sudah tercetak): buka perangkat itu di peta penuh
   const legacy = /^\/d\/([^/]+)$/.exec(path)
@@ -37,9 +46,12 @@ export default function App() {
   const fallback = path === '/dinding' ? null : <Shell crumbs={[{ label: 'Jaringan kampus' }]}><PanelSkeleton /></Shell>
   // Toast sekali untuk semua halaman, di luar Suspense supaya tetap ada saat chunk dimuat
   return (
-    <>
+    <Theme theme={themes[defaultThemeSlug]} mode={mode}>
+    {/* Katalog id-ID menerjemahkan string bawaan Astryx (Wajib, tanggal, dialog) */}
+    <InternationalizationProvider locale="id-ID" messages={{ 'id-ID': idID }}>
     <Suspense fallback={fallback}>
-      {path === '/' ? <Overview />
+      {AstryxSmoke && path === '/__astryx' ? <AstryxSmoke />
+        : path === '/' ? <Overview />
         : path === '/digital-twin' ? <DigitalTwin />
         : path === '/perangkat' || detail ? <Devices id={detail ? decodeURIComponent(detail[1]) : undefined} />
         : path === '/anomali' ? <Anomalies />
@@ -51,11 +63,14 @@ export default function App() {
         : path === '/dinding' ? <Kiosk />
         : (
           <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Tidak ditemukan' }]}>
-            <div className="mx-auto max-w-[1280px]"><EmptyState title="Halaman tidak ditemukan" description={`Tidak ada halaman di ${path}.`} action={<a href="/" onClick={(e) => { e.preventDefault(); navigate('/') }} className="text-body text-(--color-accent) hover:underline">Kembali ke Ringkasan</a>} /></div>
+            <div className="mx-auto max-w-[1280px]"><EmptyState title="Halaman tidak ditemukan" description={`Tidak ada halaman di ${path}.`} actions={<a href="/" onClick={(e) => { e.preventDefault(); navigate('/') }} className="text-body text-(--color-accent) hover:underline">Kembali ke Ringkasan</a>} /></div>
           </Shell>
         )}
     </Suspense>
-    <Toaster />
-    </>
+    <LayerProvider toast={{ maxVisible: MAX_VISIBLE }}>
+      <Toaster />
+    </LayerProvider>
+    </InternationalizationProvider>
+    </Theme>
   )
 }

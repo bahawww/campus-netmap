@@ -5,28 +5,27 @@ import type { AnomalyHistory, AnomalyRecord } from '../metrics/types'
 import { devicePath, onLinkClick, useQueryState } from '../router'
 import Shell from '../shell/Shell'
 import { StackedBars } from '../formwork/BarChart'
-import { Card } from '../formwork/ui'
+import { Panel } from '../components/Panel'
 import { StatStrip } from '../formwork/StatStrip'
-import { cx } from '../components/ui/cx'
-import { PageHeader } from '../components/ui/PageHeader'
-import {
-  Badge,
-  DataTable,
-  EmptyState,
-  ErrorState,
-  SearchInput,
-  Segmented,
-  Skeleton,
-  StatusBadge,
-  TableSkeleton,
-  type DataColumn,
-  type DeviceStatusTone,
-  type SortDir,
-} from '../components/ui'
-import { num, dateTime } from '../format'
+import { cx } from '../ui'
+import { PageHeader } from '../components/PageHeader'
+import { Skeleton } from '@astryxdesign/core/Skeleton'
+import { TableSkeleton } from '../components/Skeletons'
+import { num, pct, dateTime } from '../format'
+import { anomalyStateLabel, sevDot, sevLabel } from '../alarmView'
+import { Banner } from '@astryxdesign/core/Banner'
+import { Button } from '@astryxdesign/core/Button'
+import { EmptyState } from '@astryxdesign/core/EmptyState'
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
+import { StatusDot } from '@astryxdesign/core/StatusDot'
+import { Table, useTableSortable } from '@astryxdesign/core/Table'
+import { TextInput } from '@astryxdesign/core/TextInput'
 
 type SevFilter = 'semua' | 'critical' | 'warning'
 type StateFilter = 'semua' | 'aktif' | 'ditangani' | 'ditutup'
+type SortDir = 'asc' | 'desc' | null
+// Baris Table butuh tipe dengan index signature; salinan objek memenuhinya
+type Row = AnomalyRecord & Record<string, unknown>
 
 const SEV_FILTERS: readonly SevFilter[] = ['semua', 'critical', 'warning']
 const STATE_FILTERS: readonly StateFilter[] = ['semua', 'aktif', 'ditangani', 'ditutup']
@@ -36,11 +35,8 @@ const when = (t: number) =>
 
 const dur = (m: number) => (m < 60 ? `${m} mnt` : `${Math.floor(m / 60)} j ${m % 60} mnt`)
 
-function anomalyStatusBadge(x: AnomalyRecord): { status: DeviceStatusTone; label: string } {
-  if (x.state === 'aktif') return { status: x.severity === 'critical' ? 'down' : 'warning', label: 'Aktif' }
-  if (x.state === 'ditangani') return { status: 'maintenance', label: 'Ditangani' }
-  return { status: 'up', label: 'Ditutup' }
-}
+// Titik merah hanya untuk anomali kritis yang masih aktif; yang sudah ditangani atau ditutup tenang (S5)
+const stateDot = (x: AnomalyRecord) => (x.state === 'aktif' ? sevDot(x.severity) : 'neutral')
 
 export default function Anomalies() {
   const h = useMetricsGet<AnomalyHistory>('anomalies/history')
@@ -75,14 +71,16 @@ export default function Anomalies() {
     })
   }, [items, sev, stateFilter, q, sortBy, sortDir])
 
-  const toggleSort = (key: string) => {
-    if (sortBy === key) {
-      setSortDir((d) => (d === 'desc' ? 'asc' : d === 'asc' ? null : 'desc'))
-    } else {
-      setSortBy(key)
-      setSortDir('desc')
-    }
-  }
+  // Urutan tetap state lokal; plugin hanya menampilkan indikator arah dan melapor klik header
+  const sortPlugin = useTableSortable<Row>({
+    sort: sortDir ? [{ sortKey: sortBy, direction: sortDir === 'asc' ? 'ascending' : 'descending' }] : [],
+    onSortChange: (next) => {
+      const s = next[0]
+      if (!s) return setSortDir(null)
+      setSortBy(s.sortKey)
+      setSortDir(s.direction === 'ascending' ? 'asc' : 'desc')
+    },
+  })
 
   const resetFilters = () => {
     setSev('semua')
@@ -90,18 +88,18 @@ export default function Anomalies() {
     setQ('')
   }
 
-  const columns: DataColumn<AnomalyRecord>[] = [
+  const rows = useMemo(() => filtered.map((x) => ({ ...x })), [filtered])
+  const columns = [
     {
       key: 'waktu',
       header: 'Waktu',
       sortable: true,
-      muted: true,
-      cell: (x) => <time dateTime={new Date(x.t).toISOString()} className="text-caption whitespace-nowrap tabular-nums">{when(x.t)}</time>,
+      renderCell: (x: AnomalyRecord) => <time dateTime={new Date(x.t).toISOString()} className="text-caption whitespace-nowrap tabular-nums text-(--color-muted)">{when(x.t)}</time>,
     },
     {
       key: 'perangkat',
       header: 'Perangkat',
-      cell: (x) => (
+      renderCell: (x: AnomalyRecord) => (
         <a href={devicePath(x.device)} onClick={(e) => onLinkClick(e)} className="font-title text-(--color-fg) hover:underline">
           {x.deviceName}
         </a>
@@ -110,24 +108,24 @@ export default function Anomalies() {
     {
       key: 'jenis',
       header: 'Jenis anomali',
-      cell: (x) => x.title,
+      renderCell: (x: AnomalyRecord) => x.title,
     },
     {
       key: 'keparahan',
       header: 'Keparahan',
-      cell: (x) => (
-        <Badge tone={x.severity === 'critical' ? 'error' : 'warning'} dot size="sm">
-          {x.severity === 'critical' ? 'Kritis' : 'Peringatan'}
-        </Badge>
+      renderCell: (x: AnomalyRecord) => (
+        <span className="inline-flex items-center gap-2 text-caption text-(--color-fg)">
+          <StatusDot variant={sevDot(x.severity)} label={sevLabel(x.severity)} />
+          {sevLabel(x.severity)}
+        </span>
       ),
     },
     {
       key: 'skor',
       header: 'Skor',
-      numeric: true,
       sortable: true,
-      cell: (x) => (
-        <span className={cx('font-title', x.severity === 'critical' ? 'text-(--color-error)' : 'text-(--color-warning)')}>
+      renderCell: (x: AnomalyRecord) => (
+        <span className={cx('tabular-nums', x.severity === 'critical' ? 'text-(--color-error)' : 'text-(--color-warning)')}>
           {num(x.score, 2)}
         </span>
       ),
@@ -135,23 +133,23 @@ export default function Anomalies() {
     {
       key: 'status',
       header: 'Status',
-      cell: (x) => {
-        const st = anomalyStatusBadge(x)
-        return <StatusBadge status={st.status} label={st.label} compact />
-      },
+      renderCell: (x: AnomalyRecord) => (
+        <span className="inline-flex items-center gap-2 text-caption text-(--color-fg)">
+          <StatusDot variant={stateDot(x)} label={anomalyStateLabel(x.state)} />
+          {anomalyStateLabel(x.state)}
+        </span>
+      ),
     },
     {
       key: 'handler',
       header: 'Penanganan',
-      muted: true,
-      cell: (x) => x.handler ?? 'Menunggu',
+      renderCell: (x: AnomalyRecord) => <span className="text-(--color-muted)">{x.handler ?? 'Menunggu'}</span>,
     },
     {
       key: 'durasi',
       header: 'Durasi',
-      numeric: true,
       sortable: true,
-      cell: (x) => dur(x.durationMin),
+      renderCell: (x: AnomalyRecord) => <span className="tabular-nums">{dur(x.durationMin)}</span>,
     },
   ]
 
@@ -169,20 +167,20 @@ export default function Anomalies() {
         />
 
         {metricsError && !h ? (
-          <ErrorState
+          <Banner
+            status="error"
             title="Gagal memuat riwayat anomali"
             description={metricsError}
-            retryLabel="Coba lagi"
-            onRetry={() => void refreshMetrics()}
+            endContent={<Button label="Coba lagi" variant="secondary" onClick={() => void refreshMetrics()} />}
           />
         ) : (
         <>
         {!h ? (
           <div className="grid grid-cols-2 gap-3 border-y border-(--color-border) py-4 lg:grid-cols-4" aria-busy="true" aria-label="Memuat ringkasan anomali">
-            <Skeleton className="h-16" />
-            <Skeleton className="h-16" />
-            <Skeleton className="h-16" />
-            <Skeleton className="h-16" />
+            <Skeleton height={64} />
+            <Skeleton height={64} />
+            <Skeleton height={64} />
+            <Skeleton height={64} />
           </div>
         ) : (
           <StatStrip
@@ -209,7 +207,7 @@ export default function Anomalies() {
               {
                 id: 'fp',
                 label: 'Positif palsu',
-                value: `${h.falsePositivePct}%`,
+                value: pct(h.falsePositivePct, 0),
                 note: 'ditandai admin bukan masalah',
               },
             ]}
@@ -217,7 +215,7 @@ export default function Anomalies() {
         )}
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-          <Card variant="plain"
+          <Panel
             className="lg:col-span-8"
             title="Anomali per hari"
             subtitle="7 hari terakhir berdasarkan tingkat keparahan"
@@ -251,20 +249,20 @@ export default function Anomalies() {
                 height={220}
               />
             ) : (
-              <Skeleton className="h-[220px] w-full" />
+              <Skeleton width="100%" height={220} />
             )}
-          </Card>
+          </Panel>
 
-          <Card variant="plain"
+          <Panel
             className="lg:col-span-4"
             title="Sedang aktif"
             meta={h ? <span className="tabular-nums">{active.length} aktif</span> : undefined}
           >
             {!h ? (
               <div className="flex flex-col gap-2">
-                <Skeleton className="h-12 w-full" />
-                <Skeleton className="h-12 w-full" />
-                <Skeleton className="h-12 w-full" />
+                <Skeleton width="100%" height={48} />
+                <Skeleton width="100%" height={48} />
+                <Skeleton width="100%" height={48} />
               </div>
             ) : active.length > 0 ? (
               <ul className="flex flex-col">
@@ -290,9 +288,10 @@ export default function Anomalies() {
                         >
                           {num(a.score, 2)}
                         </span>
-                        <Badge tone={a.severity === 'critical' ? 'error' : 'warning'} dot size="sm">
-                          {a.severity === 'critical' ? 'Kritis' : 'Peringatan'}
-                        </Badge>
+                        <span className="inline-flex items-center gap-2 text-caption text-(--color-muted)">
+                          <StatusDot variant={sevDot(a.severity)} label={sevLabel(a.severity)} />
+                          {sevLabel(a.severity)}
+                        </span>
                       </span>
                     </a>
                   </li>
@@ -300,120 +299,73 @@ export default function Anomalies() {
               </ul>
             ) : (
               <EmptyState
-                compact
+                isCompact
                 title="Tidak ada anomali aktif"
                 description="Semua perangkat berada di bawah ambang skor anomali 0.80."
               />
             )}
-          </Card>
+          </Panel>
 
-          <Card variant="plain"
+          <Panel
             className="lg:col-span-12"
             title="Riwayat anomali"
             subtitle="Semua deteksi 7 hari terakhir dan status penanganannya"
             meta={h ? <span className="tabular-nums">{filtered.length} dari {items.length} kejadian</span> : undefined}
           >
             <div className="flex flex-wrap items-center gap-3">
-              <Segmented
-                label="Filter keparahan"
-                value={sev}
-                onChange={setSev}
-                className="max-w-full scroll-fade-x"
-                options={[
-                  { value: 'semua', label: 'Semua keparahan' },
-                  { value: 'critical', label: 'Kritis', tone: 'error' },
-                  { value: 'warning', label: 'Peringatan' },
-                ]}
-              />
-              <Segmented
-                label="Filter status anomali"
-                value={stateFilter}
-                onChange={setStateFilter}
-                className="max-w-full scroll-fade-x"
-                options={[
-                  { value: 'semua', label: 'Semua status' },
-                  { value: 'aktif', label: 'Aktif', tone: 'error' },
-                  { value: 'ditangani', label: 'Ditangani', tone: 'accent' },
-                  { value: 'ditutup', label: 'Ditutup', tone: 'success' },
-                ]}
-              />
-              <SearchInput
+              <SegmentedControl label="Filter keparahan" value={sev} onChange={(v) => setSev(v as SevFilter)} size="sm" className="max-w-full scroll-fade-x">
+                <SegmentedControlItem value="semua" label="Semua keparahan" />
+                <SegmentedControlItem value="critical" label="Kritis" />
+                <SegmentedControlItem value="warning" label="Peringatan" />
+              </SegmentedControl>
+              <SegmentedControl label="Filter status anomali" value={stateFilter} onChange={(v) => setStateFilter(v as StateFilter)} size="sm" className="max-w-full scroll-fade-x">
+                <SegmentedControlItem value="semua" label="Semua status" />
+                <SegmentedControlItem value="aktif" label="Aktif" />
+                <SegmentedControlItem value="ditangani" label="Ditangani" />
+                <SegmentedControlItem value="ditutup" label="Ditutup" />
+              </SegmentedControl>
+              <TextInput
+                type="search"
+                label="Cari riwayat anomali"
+                isLabelHidden
+                size="sm"
+                startIcon="search"
+                hasClear
                 value={q}
-                onChange={(e) => setQ(e.target.value)}
-                onClear={() => setQ('')}
+                onChange={(v) => setQ(v)}
                 placeholder="Cari perangkat atau anomali"
-                aria-label="Cari riwayat anomali"
-                className="ml-auto w-64 max-sm:ml-0 max-sm:w-full"
+                containerClassName="ml-auto w-64 max-sm:ml-0 max-sm:w-full"
               />
             </div>
 
             {!h ? (
               <TableSkeleton rows={5} cols={7} label="Memuat riwayat anomali…" />
             ) : (
-              <DataTable
-                caption="Tabel riwayat anomali"
-                stickyHeader
+              <Table
+                data={rows}
                 columns={columns}
-                rows={filtered}
-                rowKey={(x) => x.id}
+                idKey={(x) => x.id}
                 density="compact"
-                sortBy={sortBy}
-                sortDir={sortDir}
-                onSort={toggleSort}
-                empty={
+                plugins={{ sort: sortPlugin }}
+                emptyState={
                   items.length > 0 ? (
                     <EmptyState
-                      compact
+                      isCompact
                       title="Tidak ada anomali yang cocok"
                       description="Coba ubah filter keparahan, status, atau kata kunci pencarian."
-                      actionLabel="Reset filter"
-                      onAction={resetFilters}
+                      actions={<Button label="Reset filter" variant="secondary" onClick={resetFilters} />}
                     />
                   ) : (
                     <EmptyState
-                      compact
+                      isCompact
                       title="Belum ada riwayat anomali"
                       description="Deteksi anomali dalam 7 hari terakhir akan muncul di sini."
                     />
                   )
                 }
-                mobileCard={(x) => {
-                  const st = anomalyStatusBadge(x)
-                  return (
-                    <div className="flex flex-col gap-2">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0 flex-1">
-                          <a href={devicePath(x.device)} onClick={(e) => onLinkClick(e)} className="block truncate text-body font-title text-(--color-fg) hover:underline">
-                            {x.deviceName}
-                          </a>
-                          <div className="truncate text-caption text-(--color-muted)">{x.title}</div>
-                        </div>
-                        <span
-                          className={cx(
-                            'shrink-0 text-body font-figure tabular-nums',
-                            x.severity === 'critical' ? 'text-(--color-error)' : 'text-(--color-warning)',
-                          )}
-                        >
-                          {num(x.score, 2)}
-                        </span>
-                      </div>
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <StatusBadge status={st.status} label={st.label} compact />
-                          <Badge tone={x.severity === 'critical' ? 'error' : 'warning'} dot size="sm">
-                            {x.severity === 'critical' ? 'Kritis' : 'Peringatan'}
-                          </Badge>
-                        </div>
-                        <span className="text-caption tabular-nums text-(--color-muted)">
-                          {when(x.t)} ({dur(x.durationMin)})
-                        </span>
-                      </div>
-                    </div>
-                  )
-                }}
               />
             )}
-          </Card>
+          </Panel>
         </div>
         </>
         )}

@@ -27,7 +27,7 @@ export function navigate(to: string, opts: { replace?: boolean; transition?: boo
 }
 
 // Klik tautan internal: tetap <a href> (bisa dibuka di tab baru), klik biasa ditangani router
-export const onLinkClick = (e: React.MouseEvent<HTMLAnchorElement>, opts?: { transition?: boolean }) => {
+export const onLinkClick = (e: React.MouseEvent<HTMLElement>, opts?: { transition?: boolean }) => {
   if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
   e.preventDefault()
   navigate(e.currentTarget.getAttribute('href') ?? '/', opts)

@@ -3,7 +3,7 @@ import { PencilRuler, SquareDashed } from '../../icons'
 import { currentShape, floorAbove, floorBelow, floorOutlineError } from '../../dataFloor'
 import type { Pt } from '../../geo'
 import { err, h3, hint, row, sub, tools } from '../../ui'
-import { Button } from '../ui/Button'
+import { Button } from './controls'
 import { type EditorCtx } from './ctx'
 
 // Bentuk lantai aktif (Floor.outline): status, ubah, samakan dengan lantai tetangga, kembali ikut denah gedung.

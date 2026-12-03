@@ -5,9 +5,13 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import Map, { Layer, Marker, Source, type MapLayerMouseEvent, type MapRef } from 'react-map-gl/maplibre'
 import type { ExpressionSpecification, StyleSpecification } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { Badge, EmptyState, ErrorState, Skeleton, StatusBadge, buttonCls, type DeviceStatusTone } from '../components/ui'
+import { EmptyState } from '@astryxdesign/core/EmptyState'
+import { ErrorState } from '../components/ErrorState'
+import { Skeleton } from '@astryxdesign/core/Skeleton'
+import { Button } from '@astryxdesign/core/Button'
+import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { useDataStore } from '../dataStore'
-import { Card } from '../formwork/ui'
+import { Panel } from '../components/Panel'
 import { bbox, close } from '../geo'
 import { MAP } from '../mapPalette'
 import { useMetrics } from '../metrics/client'
@@ -18,7 +22,7 @@ import { useTheme } from '../theme'
 import { cx } from '../ui'
 
 const twinPath = (id: string) => `/digital-twin?b=${encodeURIComponent(id)}`
-const TONE: Record<BState, DeviceStatusTone> = { down: 'down', warn: 'warning', up: 'up', unknown: 'unknown', empty: 'unknown' }
+const DOT: Record<BState, 'error' | 'warning' | 'success' | 'neutral'> = { down: 'error', warn: 'warning', up: 'success', unknown: 'neutral', empty: 'neutral' }
 // Penanda daftar = token yang nilainya sama dengan warna isi gedung di peta (mapPalette.bld)
 const SWATCH: Record<BState, string> = {
   down: 'border-(--color-sig-down) bg-(--color-surface-error)',
@@ -108,20 +112,17 @@ export default function MapPanel({ className }: { className?: string }) {
   const tip = hot ? byId.get(hot.id) : undefined
 
   return (
-    <Card
-      variant="plain"
+    <Panel
       className={className}
       title="Peta kampus"
       subtitle="Warna gedung mengikuti perangkat terburuknya"
       meta={
-        <a href="/digital-twin" onClick={(e) => onLinkClick(e, { transition: true })} className={cx(buttonCls({ variant: 'secondary', size: 'sm' }), 'max-sm:min-h-11')}>
-          Buka digital twin
-        </a>
+        <Button href="/digital-twin" label="Buka digital twin" variant="secondary" size="sm" onClick={(e) => onLinkClick(e, { transition: true })} />
       }
       footer={
         <>
           <span>Klik gedung untuk membuka digital twin dengan gedung itu terpilih</span>
-          {dummy && <Badge tone="neutral" size="sm">Data contoh</Badge>}
+          {dummy && <span className="text-caption text-(--color-muted)">Data contoh</span>}
         </>
       }
     >
@@ -129,11 +130,11 @@ export default function MapPanel({ className }: { className?: string }) {
         <ErrorState title="Gagal memuat peta kampus" description={dataError} onRetry={() => void loadData()} />
       ) : !data || !ov ? (
         <div role="status" aria-label="Memuat peta kampus" className={cx('relative', MAP_HEIGHT)}>
-          <Skeleton className="h-full w-full rounded-ctl" />
+          <Skeleton width="100%" height="100%" />
           <span className="sr-only">Memuat peta kampus…</span>
         </div>
       ) : !bounds ? (
-        <EmptyState compact title="Belum ada gedung" description="Tambahkan gedung di editor peta Digital Twin." />
+        <EmptyState isCompact title="Belum ada gedung" description="Tambahkan gedung di editor peta Digital Twin." />
       ) : (
         <>
           <div
@@ -222,13 +223,13 @@ export default function MapPanel({ className }: { className?: string }) {
                     <span className="truncate text-body font-title text-(--color-fg)">{b.name}</span>
                     <span className="truncate text-caption text-(--color-muted)">{countsText(b)}</span>
                   </span>
-                  <StatusBadge status={TONE[b.state]} label={STATE_LABEL[b.state]} compact />
+                  <span className="flex shrink-0 items-center gap-1.5 text-caption text-(--color-muted)"><StatusDot variant={DOT[b.state]} label={STATE_LABEL[b.state]} />{STATE_LABEL[b.state]}</span>
                 </a>
               </li>
             ))}
           </ul>
         </>
       )}
-    </Card>
+    </Panel>
   )
 }

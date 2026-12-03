@@ -1,4 +1,12 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+// alarms.ts memakai store collab (WebSocket saat dimuat): tes ini tidak butuh, cukup store-nya
+vi.mock('../src/collab', async () => {
+  const { create } = await import('zustand')
+  return {
+    useSync: create<{ status: string }>(() => ({ status: 'offline' })),
+    useMe: create<{ name: string; role: string | null }>(() => ({ name: '', role: null })),
+  }
+})
 import { attentionList, buildingStatuses, countsText, deviceLevel, onlinePct, statusSentence, type Facts } from '../src/overview'
 import type { DeviceProps } from '../src/types'
 import type { DeviceMetric } from '../src/metrics/types'
@@ -96,9 +104,9 @@ describe('kalimat status', () => {
   it('persentase dan kalimat', () => {
     expect(onlinePct(248, 250)).toBe(99.2)
     expect(onlinePct(0, 0)).toBeNull()
-    expect(statusSentence({ up: 248, down: 2, monitored: 250, total: 250 }, 5)).toBe('2 mati · 99.2% online')
+    expect(statusSentence({ up: 248, down: 2, monitored: 250, total: 250 }, 5)).toBe('2 mati · 99,2 % online')
     expect(statusSentence({ up: 10, down: 0, monitored: 10, total: 10 }, 3)).toBe('Semua online · 3 perlu dicek')
-    expect(statusSentence({ up: 10, down: 0, monitored: 10, total: 10 }, 0)).toBe('Semua normal · 100% online')
+    expect(statusSentence({ up: 10, down: 0, monitored: 10, total: 10 }, 0)).toBe('Semua normal · 100 % online')
     expect(statusSentence({ up: 0, down: 0, monitored: 0, total: 4 }, 0)).toBe('Belum ada perangkat yang dipantau')
     expect(statusSentence({ up: 0, down: 0, monitored: 0, total: 0 }, 0)).toBe('Belum ada perangkat di peta')
   })

@@ -1,0 +1,93 @@
+import { useCallback, useEffect, useRef } from 'react'
+import { create } from 'zustand'
+import { Button } from '@astryxdesign/core/Button'
+import { useToast, type ToastOptions as AstryxToastOptions } from '@astryxdesign/core/Toast'
+
+export type ToastTone = 'success' | 'error' | 'warning' | 'info'
+
+export interface ToastAction {
+  label: string
+  onClick: () => void
+}
+
+export interface ToastOptions {
+  durationMs?: number
+  action?: ToastAction
+}
+
+export interface ToastItem {
+  id: number
+  tone: ToastTone
+  message: string
+  durationMs: number
+  action?: ToastAction
+}
+
+interface ToastState {
+  items: ToastItem[]
+  push: (tone: ToastTone, message: string, opts?: number | ToastOptions) => number
+  dismiss: (id: number) => void
+}
+
+let nextId = 1
+export const MAX_VISIBLE = 3
+
+// Store tetap sumber kebenaran (id, tes, dan toast() sebelum Toaster termount); Astryx hanya merender
+export const useToastStore = create<ToastState>((set) => ({
+  items: [],
+  push: (tone, message, opts) => {
+    const o: ToastOptions = typeof opts === 'number' ? { durationMs: opts } : (opts ?? {})
+    const durationMs = o.durationMs ?? (tone === 'error' ? 4800 : 3200)
+    const id = nextId++
+    // Maks 3 terlihat: yang paling lama dibuang (Toaster menutup versi Astryx-nya)
+    set((s) => ({ items: [...s.items.slice(-(MAX_VISIBLE - 1)), { id, tone, message, durationMs, action: o.action }] }))
+    return id
+  },
+  dismiss: (id) => set((s) => ({ items: s.items.filter((t) => t.id !== id) })),
+}))
+
+export const toast = {
+  success: (message: string, opts?: ToastOptions) => useToastStore.getState().push('success', message, opts),
+  error: (message: string, opts?: ToastOptions) => useToastStore.getState().push('error', message, { durationMs: 4800, ...opts }),
+  warning: (message: string, opts?: ToastOptions) => useToastStore.getState().push('warning', message, { durationMs: 4200, ...opts }),
+  info: (message: string, opts?: ToastOptions) => useToastStore.getState().push('info', message, opts),
+}
+
+// Astryx hanya punya info dan error; success dan warning netral, nadanya dibawa teks dan ikon di pesan
+function toAstryx(t: ToastItem, hide: (id: number) => void): AstryxToastOptions {
+  const { action } = t
+  return {
+    body: t.message,
+    type: t.tone === 'error' ? 'error' : 'info',
+    // Aksi tidak auto-hide: Astryx tidak menjeda timer saat hover/fokus, jadi tombol Urungkan/Coba lagi dibiarkan sampai dipilih atau ditutup
+    isAutoHide: t.durationMs > 0 && !action,
+    autoHideDuration: t.durationMs,
+    endContent: action ? <Button label={action.label} variant="ghost" size="sm" onClick={() => { action.onClick(); hide(t.id) }} /> : undefined,
+    onHide: () => hide(t.id),
+  }
+}
+
+export function Toaster() {
+  const items = useToastStore((s) => s.items)
+  const dismiss = useToastStore((s) => s.dismiss)
+  const showToast = useToast()
+  // Penutup tiap toast Astryx, dicocokkan dengan id di store
+  const closers = useRef(new Map<number, () => void>())
+  // Hapus dari store dan peta bersamaan, supaya penutupan tidak dipanggil dua kali
+  const hide = useCallback((id: number) => { closers.current.delete(id); dismiss(id) }, [dismiss])
+
+  useEffect(() => {
+    const live = new Set(items.map((t) => t.id))
+    for (const [id, close] of closers.current) {
+      if (live.has(id)) continue
+      closers.current.delete(id)
+      close()
+    }
+    for (const t of items) {
+      if (closers.current.has(t.id)) continue
+      closers.current.set(t.id, showToast(toAstryx(t, hide)))
+    }
+  }, [items, showToast, hide])
+
+  return null
+}

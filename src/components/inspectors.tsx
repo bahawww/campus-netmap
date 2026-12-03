@@ -13,10 +13,10 @@ import PortGrid from './PortGrid'
 import { DeviceRackEditor } from './RackSection'
 import StatusSwitch from './StatusSwitch'
 import { mPerDeg } from '../geo'
-import { check, chk, cx, err, grid2, h2, h3, hint, input, label as labelCls, row, select as selectCls, summary, tools } from '../ui'
+import { cx, err, grid2, h2, h3, hint, input, label as labelCls, row, select as selectCls, summary, tools } from '../ui'
 import { webmcpFormProps, webmcpParamProps } from '../webmcp'
-import { Button } from './ui/Button'
-import { toast } from './ui/Toast'
+import { Button, Check } from './editor/controls'
+import { toast } from '../toast'
 
 import type { Doors, Devices, Link } from '../types'
 import type { Data } from '../dataStore'
@@ -89,7 +89,7 @@ export function LinkInspector({ link }: { link: Link }) {
         <Button variant="secondary" size="md" title="Tempelkan semua titik belok yang dekat (<1 m) ke tembok ruangan terdekat" onClick={() => { const m = mPerDeg(link.via?.[0]?.[1] ?? -7); updateLink(link.id, { via: link.via?.map((p) => wallSnap(p, 1 / m.x)?.pt ?? p), route: 'straight' }) }}>Tempel ke tembok</Button>
         <Button variant="secondary" size="md" title="Titik belok yang nyaris lurus diluruskan ke horizontal/vertikal" onClick={() => straightenLink(link.id)}>Rapikan miring</Button>
       </div>
-      <Button variant="danger" size="md" className="mt-2" title="Delete" onClick={ed.deleteSelected}>Hapus kabel</Button>
+      <Button variant="danger" size="md" className="mt-2" onClick={ed.deleteSelected}>Hapus kabel</Button>
     </div>
   )
 }
@@ -101,15 +101,15 @@ export function DoorInspector({ door }: { door: Doors['features'][number] }) {
     <div>
       <h2 className={h2}>Pintu terpilih</h2>
       <NumField label="Lebar (m)" value={door.properties.width} digits={2} step="0.1" min="0.4" onCommit={(v) => { if (v >= 0.4) setDoorWidth(door.properties.id, v) }} />
-      <label className={chk}><input type="checkbox" className={check} checked={!!door.properties.open} onChange={(e) => updateDoor(door.properties.id, { open: e.target.checked })} /> Tampilkan terbuka</label>
+      <Check checked={!!door.properties.open} onChange={(v) => updateDoor(door.properties.id, { open: v })}>Tampilkan terbuka</Check>
       {door.properties.open && (
         <>
-          <label className={chk}><input type="checkbox" className={check} checked={!!door.properties.out} onChange={(e) => updateDoor(door.properties.id, { out: e.target.checked })} /> Ayun ke luar ruangan</label>
-          <label className={chk}><input type="checkbox" className={check} checked={!!door.properties.flip} onChange={(e) => updateDoor(door.properties.id, { flip: e.target.checked })} /> Engsel di sisi sebaliknya</label>
+          <Check checked={!!door.properties.out} onChange={(v) => updateDoor(door.properties.id, { out: v })}>Ayun ke luar ruangan</Check>
+          <Check checked={!!door.properties.flip} onChange={(v) => updateDoor(door.properties.id, { flip: v })}>Engsel di sisi sebaliknya</Check>
         </>
       )}
       <p className={hint}>Seret pegangan pintu di peta untuk menggeser di sepanjang sisi ruangan.</p>
-      <Button variant="danger" size="md" className="mt-2" title="Delete" onClick={ed.deleteSelected}>Hapus pintu</Button>
+      <Button variant="danger" size="md" className="mt-2" onClick={ed.deleteSelected}>Hapus pintu</Button>
     </div>
   )
 }
@@ -246,7 +246,7 @@ export function DeviceInspector({ dev }: { dev: Devices['features'][number] }) {
           </details>
         )
       })()}
-      <Button variant="danger" size="md" className="mt-2" title="Delete" onClick={ed.deleteSelected}>Hapus perangkat</Button>
+      <Button variant="danger" size="md" className="mt-2" onClick={ed.deleteSelected}>Hapus perangkat</Button>
     </div>
   )
 }

@@ -4,6 +4,9 @@ import type { Tone } from '../formwork/styles'
 
 export type { Role }
 
+// Nada lama dipetakan ke varian Badge Astryx (accent = info, biru brand yang dipakai jarang)
+export const toneVariant = (t: Tone): 'info' | 'success' | 'warning' | 'error' | 'neutral' => (t === 'accent' ? 'info' : t)
+
 export const ROLES: readonly Role[] = ['viewer', 'editor', 'admin']
 
 export const ROLE: Record<Role, { tone: Tone; label: string; desc: string }> = {
@@ -14,7 +17,7 @@ export const ROLE: Record<Role, { tone: Tone; label: string; desc: string }> = {
 
 export const PERMS: readonly { label: string; roles: readonly Role[] }[] = [
   { label: 'Lihat peta, dashboard, dan laporan', roles: ['viewer', 'editor', 'admin'] },
-  { label: 'Ack alarm dan atur pemeliharaan', roles: ['editor', 'admin'] },
+  { label: 'Konfirmasi alarm dan atur pemeliharaan', roles: ['editor', 'admin'] },
   { label: 'Edit peta dan simpan versi', roles: ['editor', 'admin'] },
   { label: 'Pulihkan versi peta', roles: ['admin'] },
   { label: 'Kelola akun pengguna', roles: ['admin'] },

@@ -1,6 +1,6 @@
 // Tampilan murni alarm (format waktu, nada status, urutan daftar); dipakai AlarmSplit dan dites di tests/alarmView.test.ts.
 import type { Alarm } from './alarms'
-import type { DeviceStatusTone } from './components/ui/StatusBadge'
+import type { DeviceStatusTone } from './components/DeviceStatus'
 import { dateTime } from './format'
 
 export const FMT = (t: number) => dateTime(t, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })
@@ -32,3 +32,8 @@ export function orderAlarms(rows: readonly Alarm[]): { alarm: Alarm; child: bool
   const top = rows.filter((a) => !a.parent || !rowIds.has(a.parent)).sort((a, b) => rank(a) - rank(b) || b.opened - a.opened)
   return top.flatMap((r) => [{ alarm: r, child: false }, ...(kids.get(r.id) ?? []).map((c) => ({ alarm: c, child: true }))])
 }
+
+// Anomali: titik dan label tenang (S5). Merah hanya untuk keparahan kritis yang masih aktif
+export const sevLabel = (severity: 'critical' | 'warning') => (severity === 'critical' ? 'Kritis' : 'Peringatan')
+export const sevDot = (severity: 'critical' | 'warning'): 'error' | 'warning' => (severity === 'critical' ? 'error' : 'warning')
+export const anomalyStateLabel = (state: 'aktif' | 'ditangani' | 'ditutup') => (state === 'aktif' ? 'Aktif' : state === 'ditangani' ? 'Ditangani' : 'Ditutup')

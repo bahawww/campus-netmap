@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { copyToFloors } from '../../floorOps'
 import { check, chk, cx, hint, section, sectionBody, summary } from '../../ui'
-import { Button } from '../ui/Button'
+import { Button } from './controls'
 import { type EditorCtx } from './ctx'
 
 // Salin pilihan (ruangan + perangkat lantai ini) ke beberapa lantai sekaligus, posisi sama. Tertutup bawaan.

@@ -4,7 +4,7 @@ import { useDataStore } from './dataStore'
 import { useEditor } from './editorStore'
 import { undoManager } from './collab'
 import { fillPorts, planUplinks, type Uplink } from './autoConnect'
-import { toast } from './components/ui/Toast'
+import { toast } from './toast'
 import type { LinkKind } from './types'
 
 const S = () => useDataStore.getState()
