@@ -1,15 +1,21 @@
+import { useEffect } from 'react'
 import { Marker, useMap } from 'react-map-gl/maplibre'
-import { angleDeg, bbox, center, mPerDeg, open, rotatePt, scaleAround, snapTol, translate, type Guide, type Pt } from '../geo'
+import { angleDeg, areaM2, bbox, center, mPerDeg, open, rotatePt, scaleAround, simpleRing, snapTol, translate, type Guide, type Pt } from '../geo'
 import { useDataStore } from '../dataStore'
 import { useMapStore } from '../store'
 import { categoryOf, isPickable, useEditorLayers } from '../editorLayers'
 import { handle } from '../ui'
-import { devicePt, flushFrame, markDragEnd, mods, onFrame, othersBoxes, snapMove, snapPoint, useEditor, useEditorStable } from '../editorStore'
+import { devicePt, flushFrame, justDragged, markDragEnd, mods, onFrame, othersBoxes, snapMove, snapPoint, useEditor, useEditorStable } from '../editorStore'
+import { beginDragUndo, deltaLabel, endDragUndo, pushEdge, pushOffset, spaceSnap } from '../dragAssist'
+import { unit } from '../format'
 
 const MIN_SCALE = 0.02
 const ROT_STEP = 15 // derajat; tahan Shift saat memutar
 // Putaran bebas yang sedang berjalan: titik poros tetap, sudut kursor terakhir, total sudut dan yang sudah diterapkan
 let rot: { pivot: Pt; last: number; total: number; applied: number } | null = null
+// Seret badan (mover): titik tengah saat mulai, untuk Δ total. Dorong dinding: bentuk saat mulai + indeks sisi.
+let moveFrom: Pt | null = null
+let push: { pts: Pt[]; i: number } | null = null
 // Sudut bbox: barat laut, timur laut, tenggara, barat daya. Offset piksel mendorong kotak resize keluar dari sudut.
 const CORNERS: { x: 'minX' | 'maxX'; y: 'minY' | 'maxY'; off: [number, number] }[] = [
   { x: 'minX', y: 'maxY', off: [-10, -10] },
@@ -36,6 +42,7 @@ export default function EditorLayer() {
   const doors = useDataStore((s) => s.data?.doors.features)
   const moveDoor = useDataStore((s) => s.moveDoor)
   const { current: map } = useMap()
+  useEffect(() => () => { endDragUndo() }, []) // tertutup di tengah seretan: pulihkan undo
   const lay = useEditorLayers((s) => s.layers)
   // Layer tersembunyi/terkunci (panel layer): tanpa handle seret
   const free = (f: { properties: object }) => isPickable(categoryOf(f), lay)
@@ -49,7 +56,8 @@ export default function EditorLayer() {
   if (!editing || tool !== 'select' || !(items.length || selDev.length || selDoors.length) || !map) return null
 
   const stop = (e: { originalEvent: { stopPropagation: () => void } }) => e.originalEvent.stopPropagation()
-  const drag = { draggable: true, onClick: stop, onDragEnd: () => { flushFrame(); markDragEnd(); setGuides([]); setSnap('', null) } }
+  // Satu seretan handle = satu langkah undo
+  const drag = { draggable: true, onClick: stop, onDragStart: beginDragUndo, onDragEnd: () => { flushFrame(); endDragUndo(); markDragEnd(); setGuides([]); setSnap('', null) } }
 
   // Pintu terpilih: seret tanda untuk menggeser di sepanjang sisi ruangan induknya
   const doorMarkers = selDoors.map((f) => {
@@ -81,19 +89,25 @@ export default function EditorLayer() {
     let dx = lng - c[0], dy = lat - c[1]
     const s = snapMove({ minX: b.minX + dx, maxX: b.maxX + dx, minY: b.minY + dy, maxY: b.maxY + dy }, excl, map.getZoom())
     dx += s.dx; dy += s.dy
+    const sp = spaceSnap({ minX: b.minX + dx, maxX: b.maxX + dx, minY: b.minY + dy, maxY: b.maxY + dy }, excl, map.getZoom(), s.guides)
+    dx += sp.dx; dy += sp.dy
+    let moved: Pt = [0, 0]
     // Menabrak dinding gedung: coba geser sepanjang dinding (hanya x atau y)
     for (const [mx, my] of [[dx, dy], [dx, 0], [0, dy]]) {
       const entries = items.map((i) => [i.id, translate(i.pts, mx, my)] as [string, Pt[]])
       if (fmode ? setFloorShape(entries[0][1]) : bmode ? setOutline(entries[0][0], entries[0][1], (p) => [p[0] + mx, p[1] + my]) : canPlace(entries)) {
         if (!bmode) apply(entries, (p) => [p[0] + mx, p[1] + my])
+        moved = [mx, my]
         break
       }
     }
-    setGuides(s.guides)
+    setGuides([...s.guides, ...sp.guides])
+    const from = moveFrom ?? c
+    useEditor.getState().setSnapLabel(deltaLabel(c[0] + moved[0] - from[0], c[1] + moved[1] - from[1], c[1]))
   }
   const mover = (
     // Digambar sedikit di bawah titik tengah supaya tidak menutupi nama & ukuran ruangan (posisi geser tetap titik tengah)
-    <Marker longitude={c[0]} latitude={c[1]} offset={bmode ? [0, 0] : [0, 30]} {...drag} onDrag={(e) => { const { lng, lat } = e.lngLat; onFrame(() => move(lng, lat)) }}>
+    <Marker longitude={c[0]} latitude={c[1]} offset={bmode ? [0, 0] : [0, 30]} {...drag} onDragStart={() => { moveFrom = c; beginDragUndo() }} onDrag={(e) => { const { lng, lat } = e.lngLat; onFrame(() => move(lng, lat)) }}>
       <div className={handle.move} title="Seret: geser" />
     </Marker>
   )
@@ -165,8 +179,8 @@ export default function EditorLayer() {
   const rotator = (
     <Marker longitude={c[0]} latitude={b.maxY} offset={[0, -34]} draggable onClick={stop}
       onDrag={(e) => { const q: Pt = [e.lngLat.lng, e.lngLat.lat], sh = mods.shift; onFrame(() => rotate(q, sh)) }}
-      onDragStart={() => { rot = null }}
-      onDragEnd={() => { flushFrame(); rot = null; markDragEnd() }}>
+      onDragStart={() => { rot = null; beginDragUndo() }}
+      onDragEnd={() => { flushFrame(); endDragUndo(); rot = null; markDragEnd() }}>
       <div className={handle.rotate} title="Seret: putar bebas (tahan Shift: kelipatan 15°)" />
     </Marker>
   )
@@ -180,14 +194,35 @@ export default function EditorLayer() {
 
   const id = items[0].id
   const pts = items[0].pts
+  // Dorong dinding: sisi bergeser sepanjang normalnya (snap OSNAP/grid lewat titik tengah); mentok = dorong terjauh yang muat
+  const pushTo = (raw: Pt) => {
+    if (!push) return
+    const { pts: p0, i } = push
+    const s = snap1(raw)
+    let off = pushOffset(p0, i, s.p)
+    const ok = (o: number) => { const r = pushEdge(p0, i, o); return simpleRing(r) && areaM2(r) > 0.01 && (bmode || canPlace([[id, r]])) }
+    if (!ok(off)) {
+      if (!ok(0)) return
+      let lo = 0, hi = off
+      for (let k = 0; k < 16; k++) { const mid = (lo + hi) / 2; if (ok(mid)) lo = mid; else hi = mid }
+      off = lo
+    }
+    setGuides(s.guides)
+    useEditor.getState().setSnapLabel(`Dorong ${unit(off, 'm', 2)}`)
+    apply([[id, pushEdge(p0, i, off)]])
+  }
   return (
     <>
       {pts.map((p, i) => {
         const q = pts[(i + 1) % pts.length]
         const mid: Pt = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]
         return (
-          <Marker key={`m${i}/${pts.length}`} longitude={mid[0]} latitude={mid[1]} onClick={(e) => { stop(e); apply([[id, [...pts.slice(0, i + 1), mid, ...pts.slice(i + 1)]]]) }}>
-            <div className={handle.mid} title="Klik: tambah titik" />
+          <Marker key={`m${i}/${pts.length}`} longitude={mid[0]} latitude={mid[1]} {...drag} clickTolerance={4}
+            onClick={(e) => { stop(e); if (!justDragged()) apply([[id, [...pts.slice(0, i + 1), mid, ...pts.slice(i + 1)]]]) }}
+            onDragStart={() => { push = { pts, i }; beginDragUndo() }}
+            onDrag={(e) => { const q: Pt = [e.lngLat.lng, e.lngLat.lat]; onFrame(() => pushTo(q)) }}
+            onDragEnd={() => { drag.onDragEnd(); push = null }}>
+            <div className={handle.mid} title="Klik: tambah titik. Seret: dorong dinding" />
           </Marker>
         )
       })}
