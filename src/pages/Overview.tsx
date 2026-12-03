@@ -4,22 +4,16 @@ import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import { Download } from '../icons'
 import { buildGraph, spofRisks } from '../analysis'
 import { isOpen, useAlarms } from '../alarms'
-import {
-  Badge,
-  Button,
-  EmptyState,
-  ErrorState,
-  Segmented,
-  Skeleton,
-  StatusBadge,
-  TabPanel,
-  Tabs,
-  buttonCls,
-  iconButtonCls,
-} from '../components/ui'
+import { Button as LegacyButton, ErrorState, Tabs, TabPanel } from '../components/ui'
+import { Button } from '@astryxdesign/core/Button'
+import { EmptyState } from '@astryxdesign/core/EmptyState'
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
+import { Skeleton } from '@astryxdesign/core/Skeleton'
+import { StatusDot } from '@astryxdesign/core/StatusDot'
+import { Text } from '@astryxdesign/core/Text'
 import { useDataStore } from '../dataStore'
 import { AreaChart } from '../formwork/AreaChart'
-import { Card, Meter } from '../formwork/ui'
+import { Meter } from '../formwork/ui'
 import { enterCls } from '../formwork/styles'
 import { refreshMetrics, useMetrics } from '../metrics/client'
 import type { Range } from '../metrics/types'
@@ -30,6 +24,7 @@ import { devicePath, onLinkClick, useQueryState } from '../router'
 import Shell from '../shell/Shell'
 import { cx } from '../ui'
 import { PageHeader } from '../components/ui/PageHeader'
+import { Panel, RouterLink, StatusText, type Tone } from '../components/Panel'
 import { num } from '../format'
 
 const RANGE_VALUES = ['1h', '24h', '7d'] as const
@@ -48,12 +43,12 @@ const RANGE_SUB: Record<Range, string> = {
 const MapPanel = lazy(() => import('./MapPanel'))
 function MapPanelFallback({ className }: { className?: string }) {
   return (
-    <Card variant="plain" className={className} title="Peta kampus" subtitle="Warna gedung mengikuti perangkat terburuknya">
+    <Panel title="Peta kampus" subtitle="Warna gedung mengikuti perangkat terburuknya" className={className}>
       <div role="status" aria-label="Memuat peta kampus" className="h-[340px] sm:h-[420px] lg:h-[480px]">
-        <Skeleton className="h-full w-full rounded-ctl" />
+        <Skeleton width="100%" height="100%" radius={2} />
         <span className="sr-only">Memuat peta kampus…</span>
       </div>
-    </Card>
+    </Panel>
   )
 }
 
@@ -71,13 +66,17 @@ export function RangeControl({ block = false }: { block?: boolean }) {
     setStoreRange(next)
   }
 
-  return <Segmented label="Rentang waktu" value={urlRange} onChange={onChange} options={RANGE_OPTS} block={block} />
+  return (
+    <SegmentedControl value={urlRange} onChange={(v) => onChange(v as Range)} label="Rentang waktu" layout={block ? 'fill' : 'hug'}>
+      {RANGE_OPTS.map((o) => <SegmentedControlItem key={o.value} value={o.value} label={o.label} />)}
+    </SegmentedControl>
+  )
 }
 
-const LEVEL_BADGE: Record<Level, { status: 'down' | 'warning'; label: string }> = {
-  down: { status: 'down', label: 'Mati' },
-  anomaly: { status: 'warning', label: 'Anomali' },
-  latency: { status: 'warning', label: 'Latensi' },
+const LEVEL_TONE: Record<Level, { tone: Tone; label: string }> = {
+  down: { tone: 'down', label: 'Mati' },
+  anomaly: { tone: 'warning', label: 'Anomali' },
+  latency: { tone: 'warning', label: 'Latensi' },
 }
 const MAX_ATTENTION = 6
 
@@ -102,69 +101,69 @@ function AttentionPanel({ className }: { className?: string }) {
     : []
 
   return (
-    <Card
-      variant="plain"
+    <Panel
       className={className}
       title="Status jaringan"
       footer={
-        <div className="flex w-full items-center justify-between gap-2">
-          <a href="/alarm" onClick={(e) => onLinkClick(e)} className={cx(buttonCls({ variant: 'ghost', size: 'sm' }), 'max-sm:min-h-11')}>Semua alarm</a>
-          <a href="/perangkat" onClick={(e) => onLinkClick(e)} className={cx(buttonCls({ variant: 'ghost', size: 'sm' }), 'max-sm:min-h-11')}>Semua perangkat</a>
-        </div>
+        <>
+          <Button label="Semua alarm" variant="ghost" size="sm" href="/alarm" as={RouterLink} />
+          <Button label="Semua perangkat" variant="ghost" size="sm" href="/perangkat" as={RouterLink} />
+        </>
       }
     >
       {!c ? (
         <div role="status" aria-label="Memuat status jaringan" className="flex flex-col gap-4">
-          <Skeleton className="h-7 w-56" />
-          <Skeleton className="h-14 w-full" />
-          <Skeleton className="h-40 w-full" />
+          <Skeleton width={224} height={28} radius={2} />
+          <Skeleton width="100%" height={56} radius={2} />
+          <Skeleton width="100%" height={160} radius={2} />
           <span className="sr-only">Memuat status jaringan…</span>
         </div>
       ) : (
         <>
-          <p aria-live="polite" className={cx('text-title font-title tabular-nums', c.down > 0 ? 'text-(--color-error)' : 'text-(--color-fg)')}>{sentence}</p>
+          <div aria-live="polite" className="flex items-center gap-2">
+            <StatusDot variant={c.down > 0 ? 'error' : 'success'} label={sentence} />
+            <Text type="large" weight="semibold" hasTabularNumbers>{sentence}</Text>
+          </div>
           <dl className="grid grid-cols-3 gap-3">
             {stats.map((s) => (
               <div key={s.label} className="flex min-w-0 flex-col gap-0.5">
-                <dt className="text-caption text-(--color-muted)">{s.label}</dt>
-                <dd className="truncate text-value font-figure tabular-nums text-(--color-fg)">{s.value}</dd>
+                <dt><Text type="supporting" color="secondary">{s.label}</Text></dt>
+                <dd className="truncate"><Text type="large" weight="semibold" hasTabularNumbers>{s.value}</Text></dd>
               </div>
             ))}
           </dl>
           <div className="flex flex-col gap-2 border-t border-(--color-border) pt-4">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-body font-title text-(--color-fg)">Perlu perhatian</h3>
-              {attention.length > 0 && <Badge tone={attention[0].level === 'down' ? 'error' : 'warning'} size="sm">{attention.length}</Badge>}
+            <div className="flex items-baseline justify-between gap-2">
+              <Text type="label" weight="semibold">Perlu perhatian</Text>
+              {attention.length > 0 && <Text type="supporting" color="secondary" hasTabularNumbers>{attention.length}</Text>}
             </div>
             {!attention.length ? (
-              <EmptyState compact title="Tidak ada yang perlu perhatian" description="Tidak ada perangkat mati, beranomali AI, atau berlatensi di atas target." />
+              <EmptyState isCompact title="Tidak ada yang perlu perhatian" description="Tidak ada perangkat mati, beranomali AI, atau berlatensi di atas target." />
             ) : (
               <>
                 <ol className="flex flex-col divide-y divide-(--color-border)">
                   {shown.map((a) => (
                     <li key={a.id} className="flex items-center justify-between gap-3 py-2 first:pt-0">
                       <span className="flex min-w-0 flex-1 flex-col gap-1">
-                        <span className="truncate text-body font-title text-(--color-fg)">{a.name}</span>
-                        <span className="flex min-w-0 items-center gap-2 text-caption text-(--color-muted)">
-                          <StatusBadge status={LEVEL_BADGE[a.level].status} label={LEVEL_BADGE[a.level].label} compact />
-                          <span className="truncate">{a.building}{a.level === 'down' ? '' : `, ${a.detail}`}</span>
+                        <span className="truncate"><Text type="label" weight="semibold">{a.name}</Text></span>
+                        <span className="flex min-w-0 items-center gap-2">
+                          <StatusText tone={LEVEL_TONE[a.level].tone} label={LEVEL_TONE[a.level].label} />
+                          <span className="truncate"><Text type="supporting" color="secondary">{a.building}{a.level === 'down' ? '' : `, ${a.detail}`}</Text></span>
                         </span>
                       </span>
-                      <a href={a.href} onClick={(e) => onLinkClick(e)} aria-label={`${a.action}: ${a.name}`} className={cx(buttonCls({ variant: 'secondary', size: 'sm' }), 'max-sm:min-h-11')}>
-                        {a.action}
-                      </a>
+                      <Button label={a.action} variant="secondary" size="sm" href={a.href} as={RouterLink} />
                     </li>
                   ))}
                 </ol>
                 {attention.length > shown.length && (
-                  <p className="text-caption text-(--color-muted)">+{attention.length - shown.length} lainnya di <a href="/perangkat" onClick={(e) => onLinkClick(e)} className="text-(--color-accent) hover:underline">Perangkat</a></p>
+                  <Text type="supporting" color="secondary">+{attention.length - shown.length} lainnya di <a href="/perangkat" onClick={(e) => onLinkClick(e)} className="text-(--color-accent) hover:underline">Perangkat</a></Text>
                 )}
               </>
             )}
           </div>
         </>
       )}
-    </Card>
+    </Panel>
   )
 }
 
@@ -183,7 +182,7 @@ function ThroughputCard({ className }: { className?: string }) {
   }
 
   const legendBtn = (k: 'In' | 'Out', label: string, dashed: boolean) => (
-    <Button
+    <LegacyButton
       size="sm"
       variant="secondary"
       pressed={!hide[k]}
@@ -198,28 +197,27 @@ function ThroughputCard({ className }: { className?: string }) {
         )}
       />
       {label}
-    </Button>
+    </LegacyButton>
   )
 
   const series = t
     ? [
-        { name: 'In', values: t.inbound, tone: 'accent' as const },
-        { name: 'Out', values: t.outbound, tone: 'chart-2' as const },
-      ].filter((s) => !hide[s.name as 'In' | 'Out'])
+        ...(hide.In ? [] : [{ name: 'Masuk', values: t.inbound, tone: 'accent' as const }]),
+        ...(hide.Out ? [] : [{ name: 'Keluar', values: t.outbound, tone: 'chart-2' as const }]),
+      ]
     : []
 
   return (
-    <Card
-      variant="plain"
+    <Panel
       className={className}
       title="Throughput router core"
       subtitle={RANGE_SUB[range]}
-      meta={<>{legendBtn('In', 'Inbound', false)}{legendBtn('Out', 'Outbound', true)}</>}
+      meta={<>{legendBtn('In', 'Masuk', false)}{legendBtn('Out', 'Keluar', true)}</>}
       footer={
         t && (
           <>
-            <span className="tabular-nums">Puncak {t.peak.value} Gbps {range === '7d' ? `hari ${t.peak.at}` : `pukul ${t.peak.at}`}</span>
-            <span>Sumbu Y mulai dari 0</span>
+            <Text type="supporting" color="secondary" hasTabularNumbers>Puncak {t.peak.value} Gbps {range === '7d' ? `hari ${t.peak.at}` : `pukul ${t.peak.at}`}</Text>
+            <Text type="supporting" color="secondary">Sumbu Y mulai dari 0</Text>
           </>
         )
       }
@@ -235,11 +233,11 @@ function ThroughputCard({ className }: { className?: string }) {
         />
       ) : (
         <div role="status" aria-label="Memuat grafik throughput">
-          <Skeleton className="h-[220px] w-full rounded-ctl" />
+          <Skeleton width="100%" height={220} radius={2} />
           <span className="sr-only">Memuat grafik throughput…</span>
         </div>
       )}
-    </Card>
+    </Panel>
   )
 }
 
@@ -271,20 +269,17 @@ function InfraPressureCard({ className }: { className?: string }) {
   const spofDevs = risks?.filter((x) => x.kind === 'device').length ?? 0
 
   return (
-    <Card
-      variant="plain"
+    <Panel
       className={className}
       title="Tekanan infrastruktur"
       subtitle="Utilisasi backbone, kapasitas port, dan titik tunggal"
       footer={
-        <div className="flex w-full items-center justify-between gap-2">
-          <span className="text-caption text-(--color-muted)">
+        <>
+          <Text type="supporting" color="secondary">
             {tab === 'link' ? 'Kapasitas 1 Gbps, mulai dari 0' : tab === 'port' ? 'Dihitung dari kabel di peta' : 'Dari graf kabel digital twin'}
-          </span>
-          <a href="/digital-twin" onClick={(e) => onLinkClick(e)} className={buttonCls({ variant: 'ghost', size: 'sm' })}>
-            Buka peta
-          </a>
-        </div>
+          </Text>
+          <Button label="Buka peta" variant="ghost" size="sm" href="/digital-twin" as={RouterLink} />
+        </>
       }
     >
       <Tabs<InfraTab>
@@ -297,12 +292,12 @@ function InfraPressureCard({ className }: { className?: string }) {
           {
             id: 'port',
             label: 'Port',
-            badge: cap && cap.tight.length > 0 ? <Badge tone="warning" size="sm">{cap.tight.length}</Badge> : undefined,
+            badge: cap && cap.tight.length > 0 ? <Text as="span" type="supporting" color="secondary" hasTabularNumbers>{cap.tight.length}</Text> : undefined,
           },
           {
             id: 'spof',
             label: 'SPOF',
-            badge: risks && risks.length > 0 ? <Badge tone="warning" size="sm">{risks.length}</Badge> : undefined,
+            badge: risks && risks.length > 0 ? <Text as="span" type="supporting" color="secondary" hasTabularNumbers>{risks.length}</Text> : undefined,
           },
         ]}
       />
@@ -310,23 +305,21 @@ function InfraPressureCard({ className }: { className?: string }) {
       <TabPanel id="link" value={tab} idPrefix="overview-infra" className="flex flex-1 flex-col">
         {!links ? (
           <div role="status" aria-label="Memuat utilisasi link" className="flex flex-col gap-3 py-2">
-            {[0, 1, 2].map((i) => <Skeleton key={i} className="h-11 w-full" />)}
+            {[0, 1, 2].map((i) => <Skeleton key={i} width="100%" height={44} radius={2} />)}
             <span className="sr-only">Memuat utilisasi link…</span>
           </div>
         ) : !topLinks.length ? (
-          <EmptyState compact title="Belum ada link backbone" description="Tambahkan koneksi ke router core pada peta." />
+          <EmptyState isCompact title="Belum ada link backbone" description="Tambahkan koneksi ke router core pada peta." />
         ) : (
           <ul className="flex flex-col gap-4 py-1">
             {topLinks.map((l) => (
               <li key={l.id} className="flex flex-col gap-2">
-                <div className="flex items-center justify-between gap-3 text-body">
-                  <span className="min-w-0 truncate text-(--color-fg)">{l.name}</span>
-                  <span className={cx('tabular-nums font-title', l.utilPct > 85 ? 'text-(--color-warning)' : 'text-(--color-fg)')}>
-                    {l.utilPct}%
-                  </span>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="min-w-0 truncate"><Text type="body">{l.name}</Text></span>
+                  <Text type="body" weight={l.utilPct > 85 ? 'semibold' : 'normal'} hasTabularNumbers>{l.utilPct}%</Text>
                 </div>
                 <Meter value={l.utilPct} tone={l.utilPct > 85 ? 'warning' : 'neutral'} label={`Utilisasi ${l.name}`} />
-                <span className="text-caption text-(--color-muted)">{l.note}</span>
+                <Text type="supporting" color="secondary">{l.note}</Text>
               </li>
             ))}
           </ul>
@@ -336,7 +329,7 @@ function InfraPressureCard({ className }: { className?: string }) {
       <TabPanel id="port" value={tab} idPrefix="overview-infra" className="flex flex-1 flex-col gap-3">
         {!cap ? (
           <div role="status" aria-label="Memuat kapasitas port" className="flex flex-col gap-3 py-2">
-            {[0, 1, 2].map((i) => <Skeleton key={i} className="h-10 w-full" />)}
+            {[0, 1, 2].map((i) => <Skeleton key={i} width="100%" height={40} radius={2} />)}
             <span className="sr-only">Memuat kapasitas port…</span>
           </div>
         ) : (
@@ -351,26 +344,26 @@ function InfraPressureCard({ className }: { className?: string }) {
                       className="flex items-center justify-between gap-3 rounded-ctl py-0.5 transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface-2) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
                     >
                       <span className="min-w-0 flex-1 truncate text-body text-(--color-fg)">{dev.name}</span>
-                      <span className={cx('shrink-0 text-caption tabular-nums', use.over ? 'text-(--color-error)' : 'text-(--color-muted)')}>
+                      <span className="shrink-0 text-caption tabular-nums text-(--color-muted)">
                         {use.over ? `${use.used}/${use.total} lebih` : `sisa ${use.free}/${use.total}`}
                       </span>
-                      <StatusBadge status={use.over ? 'down' : 'warning'} label={use.over ? 'Penuh' : 'Sempit'} compact />
+                      <StatusText tone={use.over ? 'down' : 'warning'} label={use.over ? 'Penuh' : 'Sempit'} />
                     </a>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="text-body text-(--color-muted)">Semua switch masih memiliki lebih dari 2 port bebas.</p>
+              <Text type="body" color="secondary">Semua switch masih memiliki lebih dari 2 port bebas.</Text>
             )}
 
             {cap.buildings.length > 0 && (
               <div className="flex flex-col gap-1 border-t border-(--color-border) pt-3">
-                <span className="text-caption text-(--color-muted)">Port bebas per gedung</span>
+                <Text type="supporting" color="secondary">Port bebas per gedung</Text>
                 <dl className="flex flex-col">
                   {cap.buildings.slice(0, 4).map((b) => (
-                    <div key={b.id} className="flex items-center justify-between gap-3 py-1 text-body">
-                      <dt className="min-w-0 truncate text-(--color-fg)">{b.name}</dt>
-                      <dd className="tabular-nums text-(--color-muted)">{b.free}/{b.total}</dd>
+                    <div key={b.id} className="flex items-center justify-between gap-3 py-1">
+                      <dt className="min-w-0 truncate"><Text type="body">{b.name}</Text></dt>
+                      <dd><Text type="body" color="secondary" hasTabularNumbers>{b.free}/{b.total}</Text></dd>
                     </div>
                   ))}
                 </dl>
@@ -378,10 +371,12 @@ function InfraPressureCard({ className }: { className?: string }) {
             )}
 
             {cap.missing.length > 0 && (
-              <p className="border-t border-(--color-border) pt-3 text-caption text-(--color-muted)">
-                Belum diisi kapasitas port: {cap.missing.slice(0, 3).map((p) => p.name).join(', ')}
-                {cap.missing.length > 3 ? ` (+${cap.missing.length - 3} lainnya)` : ''}
-              </p>
+              <div className="border-t border-(--color-border) pt-3">
+                <Text type="supporting" color="secondary">
+                  Belum diisi kapasitas port: {cap.missing.slice(0, 3).map((p) => p.name).join(', ')}
+                  {cap.missing.length > 3 ? ` (+${cap.missing.length - 3} lainnya)` : ''}
+                </Text>
+              </div>
             )}
           </>
         )}
@@ -390,42 +385,42 @@ function InfraPressureCard({ className }: { className?: string }) {
       <TabPanel id="spof" value={tab} idPrefix="overview-infra" className="flex flex-1 flex-col gap-3">
         {!risks ? (
           <div role="status" aria-label="Memuat analisis SPOF" className="flex flex-col gap-3 py-2">
-            <Skeleton className="h-9 w-36" />
-            <Skeleton className="h-10 w-full" />
+            <Skeleton width={144} height={36} radius={2} />
+            <Skeleton width="100%" height={40} radius={2} />
             <span className="sr-only">Memuat analisis SPOF…</span>
           </div>
         ) : !risks.length ? (
           <EmptyState
-            compact
+            isCompact
             title="Tidak ada titik tunggal"
             description="Semua perangkat dan jalur memiliki redundansi pada graf kabel saat ini."
           />
         ) : (
           <>
             <div className="flex items-baseline gap-3">
-              <span className="text-value font-figure tabular-nums text-(--color-warning)">{risks.length}</span>
-              <span className="text-body text-(--color-muted)">
+              <Text type="large" weight="semibold" hasTabularNumbers>{risks.length}</Text>
+              <Text type="body" color="secondary">
                 {spofDevs} perangkat, {risks.length - spofDevs} kabel tanpa jalur cadangan
-              </span>
+              </Text>
             </div>
             <ul className="flex flex-col divide-y divide-(--color-border)">
               {risks.slice(0, 4).map((r) => (
-                <li key={`${r.kind}-${r.id}`} className="flex items-center justify-between gap-3 py-2 text-body">
+                <li key={`${r.kind}-${r.id}`} className="flex items-center justify-between gap-3 py-2">
                   {r.kind === 'device' ? (
-                    <a href={devicePath(r.id)} onClick={(e) => onLinkClick(e)} className="min-w-0 truncate text-(--color-fg) hover:underline">
+                    <a href={devicePath(r.id)} onClick={(e) => onLinkClick(e)} className="min-w-0 truncate text-body text-(--color-fg) hover:underline">
                       {r.label}
                     </a>
                   ) : (
-                    <span className="min-w-0 truncate text-(--color-fg)">{r.label}</span>
+                    <span className="min-w-0 truncate text-body text-(--color-fg)">{r.label}</span>
                   )}
-                  <Badge tone="warning" size="sm">{r.isolated} terisolasi</Badge>
+                  <Text type="supporting" color="secondary" hasTabularNumbers>{r.isolated} terisolasi</Text>
                 </li>
               ))}
             </ul>
           </>
         )}
       </TabPanel>
-    </Card>
+    </Panel>
   )
 }
 
@@ -434,23 +429,20 @@ export default function Overview() {
   const has = useMetrics((s) => !!s.summary)
   const dataErr = useDataStore((s) => s.error)
 
+  // Satu aksi sekunder per area: ekspor laporan adalah satu-satunya tombol di header
   const exportLink = (
-    <a href="/laporan#ekspor" onClick={(e) => onLinkClick(e)} className={buttonCls({ variant: 'primary', size: 'md' })}>
-      <Download aria-hidden="true" className="size-4 shrink-0" />
-      Ekspor laporan
-    </a>
+    <Button label="Ekspor laporan" variant="primary" href="/laporan#ekspor" as={RouterLink} icon={<Download aria-hidden="true" className="size-4 shrink-0" />} />
   )
 
   const mobileExportLink = (
-    <a
+    <Button
+      isIconOnly
+      label="Ekspor laporan"
+      variant="secondary"
       href="/laporan#ekspor"
-      onClick={(e) => onLinkClick(e)}
-      className={iconButtonCls({ variant: 'secondary', size: 'md' })}
-      aria-label="Ekspor laporan"
-      title="Ekspor laporan"
-    >
-      <Download aria-hidden="true" className="size-4 shrink-0" />
-    </a>
+      as={RouterLink}
+      icon={<Download aria-hidden="true" className="size-4 shrink-0" />}
+    />
   )
 
   return (
