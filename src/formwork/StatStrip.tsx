@@ -18,13 +18,13 @@ export function Delta({ tone = 'neutral', children }: { tone?: DeltaTone; childr
 }
 
 export interface Stat { id: string; label: string; value: string; delta?: string; tone?: DeltaTone; note?: string; spark?: readonly number[] }
-// Kolom mengikuti lebar wadah (D8: 4 kolom mulai @3xl, selain itu 2). fit: padding rapat untuk panel detail yang sempit.
+// Kolom mengikuti lebar wadah (D8: 4 kolom mulai @2xl (42rem: panel detail 1440 ≈ 47rem tetap 4 kolom), selain itu 2). fit: padding rapat untuk panel detail yang sempit.
 export function StatStrip({ items, label, fit = false }: { items: readonly Stat[]; label: string; fit?: boolean }) {
   const strip = (
-    <section aria-label={label} className="grid grid-cols-2 rule-t rule-b bg-(--color-bg) @3xl:grid-cols-4">
+    <section aria-label={label} className="grid grid-cols-2 rule-t rule-b bg-(--color-bg) @2xl:grid-cols-4">
       {items.map((s, i) => {
         return (
-          <div key={s.id} className={cx('flex min-w-0 items-start justify-between gap-3', fit ? 'p-4' : 'p-5', i % 2 === 0 && 'rule-r', i < 2 && 'rule-b @3xl:border-b-0', i === 1 && '@3xl:rule-r', i === 3 && '@3xl:border-r-0')}>
+          <div key={s.id} className={cx('flex min-w-0 items-start justify-between gap-3', fit ? 'p-4' : 'p-5', i % 2 === 0 && 'rule-r', i < 2 && 'rule-b @2xl:border-b-0', i === 1 && '@2xl:rule-r', i === 3 && '@2xl:border-r-0')}>
             <div className="flex min-w-0 flex-col gap-1">
               <div className="truncate text-caption text-(--color-muted)" title={s.label}>{s.label}</div>
               <div className="text-value font-figure text-(--color-fg) tabular-nums"><Ticker value={s.value} /></div>
