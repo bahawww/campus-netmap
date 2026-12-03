@@ -35,7 +35,7 @@ export default function PinsSection({ data }: { data: Data }) {
   )
 
   return (
-    <section aria-label="Daftar pin isu" className="mt-4 border-t border-(--color-border) pt-3">
+    <section aria-label="Daftar pin isu" className="mt-4 rule-t pt-3">
       <div className="mb-2 flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 text-micro font-title text-(--color-muted)">
           <MapPin aria-hidden="true" className="size-3.5 shrink-0" />
