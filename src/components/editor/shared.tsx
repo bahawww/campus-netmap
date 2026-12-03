@@ -1,6 +1,6 @@
 import { useEditorStable } from '../../editorStore'
 import { tools } from '../../ui'
-import { Button, IconButton } from '../ui/Button'
+import { Button, IconButton } from './controls'
 import { FlipHorizontal2, FlipVertical2, RotateCcw, RotateCw } from '../../icons'
 
 // Tombol putar & balik untuk pilihan aktif (ruangan terpilih, atau denah gedung di mode gedung)

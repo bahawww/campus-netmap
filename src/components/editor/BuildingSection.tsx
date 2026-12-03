@@ -1,8 +1,8 @@
 import { Merge, SquareDashed, X } from '../../icons'
 import { sizeM, type Pt } from '../../geo'
 import { check, chk, cx, err, h2, hint, input, list as listCls, row, section, select as selectCls, sub, summary, tools } from '../../ui'
-import { Button, IconButton } from '../ui/Button'
-import { Segmented } from '../ui/Segmented'
+import { Button, IconButton } from './controls'
+import { Segmented } from './controls'
 import { InlineConfirm } from '../ui/InlineConfirm'
 import { type EditorCtx } from './ctx'
 import { ColorPick } from './shared'
@@ -24,9 +24,9 @@ export default function BuildingSection({ ctx }: { ctx: EditorCtx }) {
         block
         className="my-1"
         options={[
-          { value: 'rooms', label: 'Ruangan', title: 'Gambar dan ubah ruangan, tangga, pintu, perangkat di lantai aktif' },
-          { value: 'building', label: 'Gedung', title: 'Ubah bentuk, ukuran, dan posisi denah gedung' },
-          { value: 'floor', label: 'Lantai', title: 'Ubah bentuk, ukuran, dan posisi lantai aktif di dalam denah gedung (lantai bawah boleh lebih kecil)' },
+          { value: 'rooms', label: 'Ruangan' },
+          { value: 'building', label: 'Gedung' },
+          { value: 'floor', label: 'Lantai' },
         ]}
       />
       <label className={chk}>Gedung aktif
