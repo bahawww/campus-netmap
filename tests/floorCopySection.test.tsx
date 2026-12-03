@@ -21,12 +21,13 @@ describe('FloorCopySection', () => {
   it('centang lantai lain → "Salin ke N lantai" → laporan dilewati', () => {
     render(<FloorCopySection ctx={ctx(['r1', 'd1'])} />)
     expect(screen.queryByLabelText('L1')).toBeNull() // lantai aktif tidak ditawarkan
-    const btn = screen.getByRole('button', { name: 'Salin ke 0 lantai' }) as HTMLButtonElement
-    expect(btn.disabled).toBe(true)
+    const btn = screen.getByRole('button', { name: 'Salin ke 0 lantai' })
+    expect(btn.getAttribute('aria-disabled')).toBe('true') // Astryx memakai aria-disabled, bukan disabled native
     fireEvent.click(screen.getByLabelText('L2'))
     fireEvent.click(screen.getByLabelText('L3'))
     fireEvent.click(screen.getByRole('button', { name: 'Salin ke 2 lantai' }))
     expect(copyToFloors).toHaveBeenCalledWith([1, 2])
-    expect(screen.getByRole('status').textContent).toBe('3 item disalin ke 2 lantai · 1 dari 4 dilewati (tangga / di luar bentuk lantai)')
+    // Astryx juga memasang live region status: cari yang memuat laporan
+    expect(screen.getAllByRole('status').map((el) => el.textContent)).toContain('3 item disalin ke 2 lantai · 1 dari 4 dilewati (tangga / di luar bentuk lantai)')
   })
 })

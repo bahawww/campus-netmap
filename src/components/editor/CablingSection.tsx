@@ -5,8 +5,8 @@ import { runAutoRoute } from '../../cableRouteActions'
 import { useDataStore } from '../../dataStore'
 import type { LinkKind } from '../../types'
 import { check, chk, cx, hint, section, sectionBody, summary, tools } from '../../ui'
-import { Button } from '../ui/Button'
-import { Segmented } from '../ui/Segmented'
+import { Button } from './controls'
+import { Segmented } from './controls'
 import { type EditorCtx } from './ctx'
 
 const PREVIEW = 8

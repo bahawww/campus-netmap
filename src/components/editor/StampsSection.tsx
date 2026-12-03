@@ -4,7 +4,7 @@ import { view } from '../../editorStore'
 import { placeArmedAt, saveSelectionAsStamp } from '../../stampActions'
 import { BUILTIN_STAMPS, useStamps, type Stamp } from '../../stamps'
 import { cx, hint, input, item, kbd, section, sub, summary } from '../../ui'
-import { Button } from '../ui/Button'
+import { Button } from './controls'
 import { InlineConfirm } from '../ui/InlineConfirm'
 import type { EditorCtx } from './ctx'
 
