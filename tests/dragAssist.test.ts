@@ -88,6 +88,7 @@ describe('satu seretan = satu langkah undo (F04)', () => {
   it.each([
     ['blur', () => win.dispatchEvent(new Event('blur'))],
     ['visibilitychange (tersembunyi)', () => { doc.hidden = true; doc.dispatchEvent(new Event('visibilitychange')); doc.hidden = false }],
+    ['mouseup (handle hilang, dragend tidak datang)', () => win.dispatchEvent(new Event('mouseup'))],
   ])('%s memulihkan captureTimeout', (_n, fire) => {
     beginDragUndo()
     fire()
@@ -114,9 +115,18 @@ describe('tombol selama seretan', () => {
   it('angka tidak sampai ke pintasan alat selama seretan; sesudahnya sampai lagi', () => {
     beginDragUndo()
     expect(press('1')).toBe(false)
-    expect(press('Escape')).toBe(true)
     endDragUndo()
     expect(press('1')).toBe(true)
+  })
+  it('Esc selama seretan handle = batal: tidak sampai ke pintasan, kurung tertutup', () => {
+    moveTo(110.4306)
+    vi.advanceTimersByTime(600)
+    beginDragUndo()
+    moveTo(110.4307)
+    expect(press('Escape')).toBe(false)
+    expect(posX()).toBeCloseTo(110.4306, 9)
+    expect(undoManager.captureTimeout).toBe(500)
+    expect(press('Escape')).toBe(true)
   })
 })
 

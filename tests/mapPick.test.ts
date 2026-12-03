@@ -249,12 +249,12 @@ const DOORS: Doors = {
 
 type FakeFeat = { layer: { id: string }; properties?: Record<string, unknown> }
 
-function makeEvt(feats: FakeFeat[], opts: { shiftKey?: boolean; button?: number; x?: number; y?: number; lng?: number; lat?: number } = {}) {
+function makeEvt(feats: FakeFeat[], opts: { shiftKey?: boolean; button?: number; x?: number; y?: number; lng?: number; lat?: number; target?: EventTarget } = {}) {
   return {
     point: { x: opts.x ?? 100, y: opts.y ?? 100 },
     lngLat: { lng: opts.lng ?? 110.43408, lat: opts.lat ?? -7.05313 },
     features: feats,
-    originalEvent: { shiftKey: opts.shiftKey ?? false, button: opts.button ?? 0 },
+    originalEvent: { shiftKey: opts.shiftKey ?? false, button: opts.button ?? 0, target: opts.target ?? null },
     target: { getZoom: () => 19 },
   }
 }
@@ -522,6 +522,24 @@ describe('MapView pick karakterisasi (harness tanpa WebGL)', () => {
     act(() => { useEditor.setState({ selectedIds: ['r1'] }) })
     act(() => mapMock.captured.onMouseDown!(makeEvt([{ layer: { id: 'rooms-fill' }, properties: { id: 'r1', building: 'b1', level: 0 } }])))
     expect(mapMock.dragPanDisable).toHaveBeenCalledTimes(2)
+  })
+
+  it('tekan di handle marker (dorong dinding) tidak memulai seret badan ruangan di bawahnya', async () => {
+    await mountMap(false)
+    act(() => { useEditor.setState({ editing: true, tool: 'select', selectedIds: ['r1'] }) })
+    const mk = document.body.appendChild(document.createElement('div'))
+    mk.className = 'maplibregl-marker'
+    const inner = mk.appendChild(document.createElement('div'))
+    inner.setAttribute('data-nograb', '')
+    const room = [{ layer: { id: 'rooms-fill' }, properties: { id: 'r1', building: 'b1', level: 0 } }]
+    act(() => mapMock.captured.onMouseDown!(makeEvt(room, { target: inner })))
+    expect(mapMock.dragPanDisable).not.toHaveBeenCalled()
+    // handle perangkat/geser (tanpa data-nograb) tetap lewat seret badan MapView: ketik jarak saat seret
+    const plain = mk.appendChild(document.createElement('div'))
+    act(() => mapMock.captured.onMouseDown!(makeEvt(room, { target: plain })))
+    expect(mapMock.dragPanDisable).toHaveBeenCalledTimes(1)
+    act(() => { window.dispatchEvent(new MouseEvent('mouseup')) })
+    mk.remove()
   })
 
   it('PERILAKU BARU: simulasi 3D memanggil pick(point) penuh sehingga kabel tertutup lantai tidak toggle', async () => {

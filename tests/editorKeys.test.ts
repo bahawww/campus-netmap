@@ -12,9 +12,14 @@ const ev = (code: string, key: string, m: { ctrl?: boolean; meta?: boolean; alt?
   ({ code, key, ctrlKey: !!m.ctrl, metaKey: !!m.meta, altKey: !!m.alt, shiftKey: !!m.shift })
 
 describe('matchKeys', () => {
-  it('huruf dicocokkan lewat e.code (Alt di Mac mengubah e.key)', () => {
+  it('huruf dicocokkan lewat e.key; e.code hanya bila Alt mengubah e.key (Mac)', () => {
     expect(matchKeys(ev('KeyQ', 'q'), ['q'])).toBe(true)
     expect(matchKeys(ev('KeyQ', 'œ', { alt: true }), ['Alt+q'])).toBe(true)
+    // AZERTY: tombol posisi Q menghasilkan 'a'
+    expect(matchKeys(ev('KeyQ', 'a'), ['a'])).toBe(true)
+    expect(matchKeys(ev('KeyQ', 'a'), ['q'])).toBe(false)
+    expect(matchKeys(ev('KeyA', 'q'), ['q'])).toBe(true)
+    expect(matchKeys(ev('KeyQ', 'a', { alt: true }), ['Alt+q'])).toBe(false)
     expect(matchKeys(ev('KeyQ', 'Q', { shift: true }), ['Shift+q'])).toBe(true)
     expect(matchKeys(ev('Digit2', '2'), ['2'])).toBe(true)
   })
