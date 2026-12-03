@@ -2,7 +2,7 @@
 // Pusat ekspor). Seleksi di URL: /laporan/:gedung (kampus = /laporan/kampus). Data dari /api/sla; ekspor: CSV, cetak, Excel, PDF denah, Label QR.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AlertTriangle, Download, FileSpreadsheet, FileText, Printer, QrCode } from '../icons'
-import { Badge } from '@astryxdesign/core/Badge'
+import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { Card } from '@astryxdesign/core/Card'
@@ -178,7 +178,7 @@ function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf 
       },
       { key: 'rtt', header: 'RTT rata-rata', align: 'end', sortable: true, renderCell: (r) => <span className="tabular-nums">{r.rtt === null ? '-' : unit(r.rtt, 'ms', 1)}</span> },
       { key: 'incidents', header: 'Insiden', align: 'end', sortable: true, renderCell: (r) => <span className="tabular-nums">{r.incidents}</span> },
-      { key: 'longestDown', header: 'Down terlama', align: 'end', sortable: true, renderCell: (r) => <span className="tabular-nums">{dur(r.longestDown)}</span> },
+      { key: 'longestDown', header: 'Mati terlama', align: 'end', sortable: true, renderCell: (r) => <span className="tabular-nums">{dur(r.longestDown)}</span> },
       {
         key: 'coverage',
         header: 'Cakupan data',
@@ -222,8 +222,8 @@ function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf 
               <a href={hrefOf(r)} onClick={(e) => onLinkClick(e)} className={cx(LINK_CLS, 'flex min-h-11 items-center justify-between gap-2')}>
                 <span className="min-w-0 truncate text-body font-title">{r.name}</span>
                 <span className="flex shrink-0 items-center gap-2">
-                  {low && <Badge variant="warning" label="Di bawah target" />}
-                  <span className={cx('text-body font-title tabular-nums', low && 'text-(--color-warning)')}>{pctOf(r.uptime, 3)}</span>
+                  {low && <span className="flex items-center gap-1.5 text-caption text-(--color-muted)"><StatusDot variant="warning" label="Di bawah target" />Di bawah target</span>}
+                  <span className="text-body font-title tabular-nums">{pctOf(r.uptime, 3)}</span>
                 </span>
               </a>
               <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-caption">
@@ -469,7 +469,7 @@ export default function Laporan({ building }: { building?: string }) {
         {rep && !loading && <span className="tabular-nums text-caption text-(--color-muted)">{rep.rows.length} gedung</span>}
       </div>
       <p className="text-caption text-(--color-muted)">
-        {rep && !loading && summary ? `Target ${rep.target}%, ${below} gedung di bawah target` : 'SLA, uptime, dan ekspor dokumen jaringan kampus.'}
+        {rep && !loading && summary ? `Target ${pct(rep.target, 0)}, ${below} gedung di bawah target` : 'SLA, uptime, dan ekspor dokumen jaringan kampus.'}
       </p>
       <SegmentedControl label="Periode laporan" value={days} onChange={(v) => setDays(v as Days)}>
         <SegmentedControlItem value="7" label="7 hari" />
@@ -503,14 +503,14 @@ export default function Laporan({ building }: { building?: string }) {
       {rep && listRows.map((r) => {
         const low = r.uptime !== null && r.uptime < rep.target
         return (
-          <SplitOption key={keyOf(r)} id={keyOf(r)} href={hrefOf(keyOf(r))} selected={effective === keyOf(r)} tabbable={nav.tabbableId === keyOf(r)} rule={low ? 'border-l-(--color-warning)' : undefined}>
+          <SplitOption key={keyOf(r)} id={keyOf(r)} href={hrefOf(keyOf(r))} selected={effective === keyOf(r)} tabbable={nav.tabbableId === keyOf(r)}>
             <span className="flex items-center justify-between gap-2">
               <span className="min-w-0 flex-1 truncate text-body font-title text-(--color-fg)">{r.name}</span>
-              <span className={cx('shrink-0 text-body font-title tabular-nums', low ? 'text-(--color-warning)' : 'text-(--color-fg)')}>{pctOf(r.uptime, 2)}</span>
+              <span className="shrink-0 text-body font-title tabular-nums text-(--color-fg)">{pctOf(r.uptime, 2)}</span>
             </span>
             <span className="mt-0.5 flex items-center justify-between gap-2 text-caption text-(--color-muted)">
               <span className="min-w-0 truncate">{r.devices?.length ?? 0} perangkat, {r.incidents} insiden</span>
-              {low ? <Badge variant="warning" label="Di bawah target" /> : <UptimeBar uptime={r.uptime} target={rep.target} />}
+              {low ? <span className="flex shrink-0 items-center gap-1.5"><StatusDot variant="warning" label="Di bawah target" />Di bawah target</span> : <UptimeBar uptime={r.uptime} target={rep.target} />}
             </span>
           </SplitOption>
         )
@@ -542,7 +542,7 @@ export default function Laporan({ building }: { building?: string }) {
           <p className="mt-1 text-caption text-(--color-muted) tabular-nums">
             Periode {days} hari
             {rep ? ` (${fmtDate(rep.from)} s.d. ${fmtDate(rep.to)})` : ''}
-            {rep ? `, target SLA ${rep.target}%` : ''}
+            {rep ? `, target SLA ${pct(rep.target, 0)}` : ''}
             {printedAt ? `, dicetak ${printedAt}` : ''}
           </p>
         </div>
@@ -588,14 +588,14 @@ export default function Laporan({ building }: { building?: string }) {
           </section>
         ) : rep && effective === CAMPUS && summary ? (
           <section aria-label="Ringkasan SLA kampus" className="grid grid-cols-2 gap-px overflow-hidden rounded-card border border-(--color-border) bg-(--color-border) @xl:grid-cols-4">
-            <Stat label="Uptime rata-rata" value={pctOf(summary.avgUptime, 2)} sub={`Target ${rep.target}%`} warn={summary.avgUptime !== null && summary.avgUptime < rep.target} />
+            <Stat label="Uptime rata-rata" value={pctOf(summary.avgUptime, 2)} sub={`Target ${pct(rep.target, 0)}`} warn={summary.avgUptime !== null && summary.avgUptime < rep.target} />
             <Stat label="Memenuhi target" value={`${summary.met}/${summary.monitored}`} sub={summary.below > 0 ? `${summary.below} gedung di bawah target` : 'Semua gedung sesuai target'} />
             <Stat label="Total insiden" value={String(summary.totalIncidents)} sub={`Dalam ${days} hari terakhir`} />
             <Stat label="Cakupan data" value={pctOf(summary.avgCoverage, 1)} sub={summary.avgCoverage < 80 ? 'Sampel pemantauan sebagian' : 'Rata-rata sampel tersedia'} warn={summary.avgCoverage < 80} />
           </section>
         ) : rep && selRow ? (
           <section aria-label={`Ringkasan SLA ${selRow.name}`} className="grid grid-cols-2 gap-px overflow-hidden rounded-card border border-(--color-border) bg-(--color-border) @xl:grid-cols-4">
-            <Stat label="Uptime" value={pctOf(selRow.uptime, 3)} sub={`Target ${rep.target}%`} warn={selRow.uptime !== null && selRow.uptime < rep.target} />
+            <Stat label="Uptime" value={pctOf(selRow.uptime, 3)} sub={`Target ${pct(rep.target, 0)}`} warn={selRow.uptime !== null && selRow.uptime < rep.target} />
             <Stat label="RTT rata-rata" value={selRow.rtt === null ? '-' : unit(selRow.rtt, 'ms', 1)} sub={`${selRow.devices?.length ?? 0} perangkat`} />
             <Stat label="Insiden" value={String(selRow.incidents)} sub={`Down terlama ${dur(selRow.longestDown)}`} />
             <Stat label="Cakupan data" value={pctOf(selRow.coverage, 1)} sub={selRow.coverage < 80 ? 'Sampel pemantauan sebagian' : 'Sampel tersedia'} warn={selRow.coverage < 80} />

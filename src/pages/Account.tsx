@@ -16,6 +16,7 @@ import { Avatar } from '../account/Avatar'
 import { PasswordInput } from '../account/PasswordInput'
 import { PERMS, ROLE, toneVariant } from '../account/roles'
 import { SettingRow } from '../account/SettingRow'
+import { firstInvalid, pwErrors } from '../account/validate'
 import { webmcpFormProps } from '../webmcp'
 
 type PwDraft = { old: string; pass: string; confirm: string }
@@ -62,8 +63,11 @@ export default function Account() {
     e.preventDefault()
     const f = new FormData(e.currentTarget)
     const d: PwDraft = { old: String(f.get('old') ?? ''), pass: String(f.get('pass') ?? ''), confirm: String(f.get('confirm') ?? '') }
-    if (d.confirm !== d.pass) return setErrs({ confirm: 'Sandi baru dan ulangannya tidak sama.' }) // salah input lokal: tidak perlu request
-    setErrs({})
+    // Validasi lokal sebelum optimistic: salah isi tidak memulai op dan tidak mengirim request
+    const bad = pwErrors(d)
+    setErrs(bad)
+    const first = firstInvalid(bad, ['old', 'pass', 'confirm'])
+    if (first) return (formRef.current?.elements.namedItem(first) as HTMLInputElement | null)?.focus()
     setOpen(false)
     okToast.current = toast.success('Password diganti')
     void send(d)

@@ -7,6 +7,7 @@ import { poeUsage } from '../poe'
 import { Selector } from '@astryxdesign/core/Selector'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { cx } from '../ui'
+import { pct, unit } from '../format'
 
 // Panel port: kotak per port (hijau = terpakai, merah = bentrok/lebih dari satu kabel, abu = kosong). Klik port untuk lihat/ubah VLAN, catatan, dan memasang kabel.
 const num = (s?: string) => { const m = /(\d+)\s*$/.exec(s ?? ''); return m ? Number(m[1]) : null }
@@ -100,8 +101,8 @@ export default function PortGrid({ dev, links, names, devices, editable }: { dev
             <strong className="font-title text-(--color-fg)">PoE</strong>
             <small className={cx('tabular-nums', poe.over ? 'text-(--color-error)' : poe.warn ? 'text-(--color-warning)' : 'text-(--color-muted)')}>
               {poe.budget !== null
-                ? `${Number(poe.used.toFixed(1))} / ${poe.budget} W (${Math.round(poe.pct ?? 0)}%)${poe.over ? ' · melebihi anggaran' : poe.warn ? ' · hampir penuh' : ''}`
-                : `${Number(poe.used.toFixed(1))} W terpakai`}
+                ? `${unit(poe.used, 'W', 1)} / ${unit(poe.budget, 'W')} (${pct(poe.pct ?? 0, 0)})${poe.over ? ' · melebihi anggaran' : poe.warn ? ' · hampir penuh' : ''}`
+                : `${unit(poe.used, 'W', 1)} terpakai`}
             </small>
           </div>
           {poe.budget !== null && (

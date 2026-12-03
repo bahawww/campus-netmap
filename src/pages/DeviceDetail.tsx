@@ -31,7 +31,7 @@ import { nearlyFull, portUsage } from '../ports'
 import { onLinkClick } from '../router'
 import { useMapStore } from '../store'
 import { cx } from '../ui'
-import { num } from '../format'
+import { num, pct, unit } from '../format'
 
 // Tautan untuk Button Astryx: tetap navigasi SPA dengan transisi tampilan
 const SpaLink = (props: AnchorHTMLAttributes<HTMLAnchorElement>) => <a {...props} onClick={(e) => onLinkClick(e, { transition: true })} />
@@ -50,7 +50,7 @@ const PORT_STATUS: Record<Detail['ports']['rows'][number]['status'], { tone: Dev
   anomaly: { tone: 'warning', label: 'Anomali' },
 }
 
-const sign = (v: number, unit = '') => `${v > 0 ? '+' : ''}${v}${unit}`
+const sign = (v: number, fmt: (n: number) => string) => `${v > 0 ? '+' : ''}${fmt(v)}`
 
 function useDetail(id: string) {
   const at = useMetrics((s) => s.at)
@@ -263,7 +263,7 @@ function Why({ d }: { d: Detail }) {
         <div className="flex items-center justify-between gap-3 text-body">
           <span className="text-(--color-fg)">Kontribusi fitur ke skor</span>
           <span className="text-caption tabular-nums text-(--color-muted)">
-            Total {num(a.score, 2)}, skala 0 sampai {max <= 0.5 ? '0.5' : num(max, 2)}
+            Total {num(a.score, 2)}, skala 0 sampai {num(max, 2)}
           </span>
         </div>
         <ul className="flex flex-col gap-3">
@@ -326,10 +326,10 @@ function Ports({ d, className }: { d: Detail; className?: string }) {
             { key: 'name', header: 'Antarmuka', renderCell: (p: PortRow) => p.name },
             { key: 'vlan', header: 'VLAN', renderCell: (p: PortRow) => <span className="font-mono text-(--color-muted)">{p.vlan}</span> },
             { key: 'status', header: 'Status', renderCell: (p: PortRow) => <DeviceStatus tone={PORT_STATUS[p.status].tone} label={PORT_STATUS[p.status].label} /> },
-            { key: 'util', header: 'Utilisasi', align: 'end', renderCell: (p: PortRow) => <span className="tabular-nums">{p.utilPct}%</span> },
+            { key: 'util', header: 'Utilisasi', align: 'end', renderCell: (p: PortRow) => <span className="tabular-nums">{pct(p.utilPct, 0)}</span> },
             {
               key: 'errors',
-              header: 'Error',
+              header: 'Galat',
               align: 'end',
               renderCell: (p: PortRow) => <span className={cx('tabular-nums', p.errors === '0' ? 'text-(--color-muted)' : 'text-(--color-error)')}>{p.errors}</span>,
             },
@@ -496,26 +496,26 @@ export default function DeviceDetailPane({ id, onClose }: { id: string; onClose:
           {
             id: 'cpu',
             label: 'CPU',
-            value: `${s.cpu}%`,
-            delta: sign(s.cpuDelta, '%'),
+            value: pct(s.cpu, 0),
+            delta: sign(s.cpuDelta, (n) => pct(n, 0)),
             tone: s.cpuDelta > 10 ? 'negative' : 'neutral',
-            note: `rata-rata 7 hari ${s.cpuAvg7d}%`,
+            note: `rata-rata 7 hari ${pct(s.cpuAvg7d, 0)}`,
           },
           {
             id: 'mem',
             label: 'Memori',
-            value: `${s.mem}%`,
-            delta: sign(s.memDelta, '%'),
+            value: pct(s.mem, 0),
+            delta: sign(s.memDelta, (n) => pct(n, 0)),
             tone: 'neutral',
-            note: `dari ${s.memTotalGb} GB`,
+            note: `dari ${unit(s.memTotalGb, 'GB', 0)}`,
           },
           {
             id: 'lat',
             label: 'Latensi ke core',
-            value: d.device.latencyMs === null ? 'timeout' : `${s.latency} ms`,
-            delta: d.device.latencyMs === null ? undefined : sign(s.latencyDelta, ' ms'),
+            value: d.device.latencyMs === null ? 'timeout' : unit(s.latency, 'ms', 1),
+            delta: d.device.latencyMs === null ? undefined : sign(s.latencyDelta, (n) => unit(n, 'ms', 1)),
             tone: d.device.latencyMs === null || s.latencyDelta > 5 ? 'negative' : 'neutral',
-            note: `baseline ${s.baseline} ms`,
+            note: `baseline ${unit(s.baseline, 'ms', 1)}`,
           },
           {
             id: 'up',
