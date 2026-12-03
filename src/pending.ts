@@ -78,8 +78,10 @@ async function sendOne(op: PendingOp) {
   }, TIMEOUT)
   let res: Response
   // Request yang tak pernah selesai tidak boleh menahan antrean: kalah balapan dengan batas waktu = gagal (bisa Coba lagi)
-  const stall = new Promise<never>((_, no) => setTimeout(() => no(new Error('Server tidak menjawab')), TIMEOUT))
+  let stallT: ReturnType<typeof setTimeout> | undefined
+  const stall = new Promise<never>((_, no) => { stallT = setTimeout(() => no(new Error('Server tidak menjawab')), TIMEOUT) })
   try { res = await Promise.race([r.send(op.id), stall]) } catch (e) { return patchOp(op.id, { status: 'failed', error: e instanceof Error ? e.message : 'Jaringan terputus' }) }
+  finally { clearTimeout(stallT) }
   if (!res.ok) return patchOp(op.id, { status: 'failed', error: await errorText(res) })
   r.acked = true // 2xx: tetap di overlay sampai poll memuat perubahannya (observe)
 }

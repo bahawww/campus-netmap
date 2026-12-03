@@ -22,6 +22,7 @@ describe('pending: overlay', () => {
     const id = 'x1'
     runOptimistic({ kind: 'buat', target: 'm', patch: { id }, send: async () => ok(), landed: (s: { items: Item[] }) => s.items.some((i) => i.id === id) })
     await vi.waitFor(() => expect(usePending.getState().ops[0].sent).toBe(true))
+    await new Promise((r) => setTimeout(r, 0)) // respons 2xx sudah diproses (acked)
     observe(server([])) // poll lama: belum memuat perubahan
     expect(overlay([], usePending.getState().ops, add)).toEqual([{ id }])
     observe(server([id])) // poll yang memuat perubahan: overlay dilepas
