@@ -1,4 +1,4 @@
-/* Token Formwork: palet "Kertas & Kobalt" (putih netral #FFFFFF, tinta #191C24, satu kobalt aksi #2B4FD6).
+/* Token Formwork: palet "Kertas & Kobalt" (putih netral #FFFFFF, tinta #191C24, satu kobalt aksi #4962D1).
    Semua nilai --fw-* di :root (terang) dan .dark (gelap) adalah hex padat 6 digit
    dan diverifikasi oleh tests/palette.test.ts (WCAG 2.x AA + simulasi deuteranopia).
    Mode gelap memakai kelas .dark yang sama dengan aplikasi (src/theme.ts). */
@@ -97,25 +97,25 @@
   --fw-neutral: #6F737D;
   --fw-border: #DDE0E6;
   --fw-border-strong: #6F737D;
-  --fw-accent: #2B4FD6;
+  --fw-accent: #4962D1;
   --fw-success: #1F6F48;
   --fw-warning: #8A5300;
   --fw-error: #B3362F;
-  --fw-surface-accent: #E4E9FA;
+  --fw-surface-accent: #ECEFFB;
   --fw-surface-success: #E3EFE3;
   --fw-surface-warning: #F6EAD0;
   --fw-surface-error: #F6E1DC;
-  --fw-accent-fill: #2B4FD6;
+  --fw-accent-fill: #4962D1;
   --fw-error-fill: #C2413A;
   --fw-success-fill: #1F6F48;
   --fw-warning-fill: #8A5300;
   --fw-on-fill: #FFFFFF;
-  --fw-cta: #2B4FD6;
-  --fw-cta-hover: #2444BC;
+  --fw-cta: #4962D1;
+  --fw-cta-hover: #3A51B8;
   --fw-on-cta: #FFFFFF;
   --fw-ink: #191C24;
   --fw-on-ink: #FFFFFF;
-  --fw-chart-1: #2B4FD6;
+  --fw-chart-1: #4962D1;
   --fw-chart-2: #11767A;
   --fw-chart-3: #5A5E68;
   --fw-chart-4: #5E6B24;
@@ -130,7 +130,7 @@
   --sig-maint: #7A6A8C;
   --sig-warn: #9A5F00;
   --sig-down: #C2413A;
-  --sig-select: #2B4FD6;
+  --sig-select: #4962D1;
 
   --elev-float: 0 1px 2px rgb(25 28 36 / 0.04), 0 8px 24px -8px rgb(25 28 36 / 0.12);
   --elev-modal: 0 24px 48px -12px rgb(25 28 36 / 0.18);
@@ -285,7 +285,7 @@ dialog::backdrop {
   --fw-neutral: #6A6F7C;
   --fw-border: #2B2F3B;
   --fw-border-strong: #6A6F7C;
-  --fw-accent: #8CA3F7;
+  --fw-accent: #7A91E6;
   --fw-success: #5FC48A;
   --fw-warning: #E3A04A;
   --fw-error: #F0877F;
@@ -293,17 +293,17 @@ dialog::backdrop {
   --fw-surface-success: #15291F;
   --fw-surface-warning: #2B2012;
   --fw-surface-error: #3A1E22;
-  --fw-accent-fill: #2B4FD6;
+  --fw-accent-fill: #4962D1;
   --fw-error-fill: #C2413A;
   --fw-success-fill: #1F6F48;
   --fw-warning-fill: #8A5300;
   --fw-on-fill: #FFFFFF;
-  --fw-cta: #2B4FD6;
-  --fw-cta-hover: #2444BC;
+  --fw-cta: #4962D1;
+  --fw-cta-hover: #3A51B8;
   --fw-on-cta: #FFFFFF;
   --fw-ink: #222631;
   --fw-on-ink: #EEF0F4;
-  --fw-chart-1: #8CA3F7;
+  --fw-chart-1: #7A91E6;
   --fw-chart-2: #4CC3CF;
   --fw-chart-3: #A3A7B2;
   --fw-chart-4: #A8C26A;
@@ -317,7 +317,7 @@ dialog::backdrop {
   --sig-maint: #B79AD0;
   --sig-warn: #E3A04A;
   --sig-down: #F27A72;
-  --sig-select: #8CA3F7;
+  --sig-select: #7A91E6;
 
   --elev-float: 0 8px 24px -8px rgb(6 7 10 / 0.6);
   --elev-modal: 0 24px 48px -12px rgb(6 7 10 / 0.7);

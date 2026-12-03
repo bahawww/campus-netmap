@@ -2,7 +2,7 @@ import '../maplibreWorker' // harus sebelum peta dibuat; sengaja di sini agar ma
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Map, { Layer, Marker, Popup, Source, type MapLayerMouseEvent, type MapLayerTouchEvent, type MapRef } from 'react-map-gl/maplibre'
 import { ChevronRight, Wrench } from '../icons'
-import { MercatorCoordinate, type ExpressionSpecification, type FilterSpecification, type StyleSpecification } from 'maplibre-gl'
+import { MercatorCoordinate, type ExpressionSpecification, type FilterSpecification } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { useMapStore } from '../store'
 import { useOffline } from '../offlineEdits'

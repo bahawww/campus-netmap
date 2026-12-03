@@ -119,7 +119,7 @@ export const netmapTheme = {
     "--color-background-card": "light-dark(#ffffff, #1a1b20)",
     "--color-background-popover": "light-dark(#ffffff, #1a1b20)",
     "--color-background-muted": "light-dark(#f0f1f2, #1a1b20)",
-    "--color-accent": "light-dark(#2b4fd6, #8CA3F7)",
+    "--color-accent": "light-dark(#4962D1, #7A91E6)",
     "--color-accent-muted": "light-dark(#cad4ed, #223d95)",
     "--color-neutral": "light-dark(#0000000F, #ffffff1A)",
     "--color-overlay": "light-dark(#00000080, #000000CC)",
