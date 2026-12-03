@@ -1,8 +1,11 @@
 import { useEffect } from 'react'
 import { useMap } from 'react-map-gl/maplibre'
 import { markDragEnd, useEditor } from '../editorStore'
+import { getTwinPicker } from './twin3dEdit'
 
 // Shift + seret di peta = kotak pilih. Selama Shift ditekan, geser peta dimatikan.
+// Ke kanan = terlingkup penuh (garis utuh), ke kiri = tersentuh (garis putus), Shift+Alt = kurangi dari pilihan.
+// Di 3D kotak layar tidak sama dengan kotak lantai (kamera miring): dimatikan.
 export default function Marquee() {
   const { current: map } = useMap()
   const active = useEditor((s) => s.editing && s.tool === 'select')
@@ -12,21 +15,27 @@ export default function Marquee() {
     const m = map.getMap()
     const el = m.getCanvasContainer()
     const box = document.createElement('div')
-    box.className = 'pointer-events-none absolute z-5 rounded-none border border-dashed border-(--color-sig-select) bg-(--color-sig-select)/15'
+    box.className = 'pointer-events-none absolute z-5 rounded-none border border-(--color-sig-select) bg-(--color-sig-select)/15'
     box.style.display = 'none'
     el.appendChild(box)
     let start: { x: number; y: number } | null = null
+    let twin = false
     const pos = (e: MouseEvent) => { const r = el.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top } }
     const key = (e: KeyboardEvent) => { if (e.key !== 'Shift') return
-      if (e.type === 'keydown') m.dragPan.disable()
+      if (e.type === 'keydown' && !getTwinPicker()) m.dragPan.disable()
       else m.dragPan.enable() }
     const off = () => m.dragPan.enable()
     const down = (e: MouseEvent) => {
-      if (e.shiftKey && e.button === 0 && !(e.target as Element).closest('.maplibregl-marker')) start = pos(e)
+      if (!e.shiftKey || e.button !== 0 || (e.target as Element).closest('.maplibregl-marker')) return
+      start = pos(e)
+      twin = !!getTwinPicker()
     }
     const move = (e: MouseEvent) => {
       if (!start) return
       const p = pos(e)
+      // 3D: Shift+klik tetap toggle; baru saat benar-benar menyeret, beri tahu lalu berhenti
+      if (twin) { if (Math.hypot(p.x - start.x, p.y - start.y) >= 4) { start = null; useEditor.getState().setNotice('Kotak pilih hanya di peta 2D · di 3D pakai Shift+klik') } return }
+      box.style.borderStyle = p.x < start.x ? 'dashed' : 'solid'
       Object.assign(box.style, { display: 'block', left: `${Math.min(p.x, start.x)}px`, top: `${Math.min(p.y, start.y)}px`, width: `${Math.abs(p.x - start.x)}px`, height: `${Math.abs(p.y - start.y)}px` })
     }
     const up = (e: MouseEvent) => {
@@ -34,9 +43,10 @@ export default function Marquee() {
       const s = start, p = pos(e)
       start = null
       box.style.display = 'none'
+      if (twin) return
       if (Math.hypot(p.x - s.x, p.y - s.y) < 4) return
       const a = m.unproject([s.x, s.y]), b = m.unproject([p.x, p.y])
-      useEditor.getState().marquee({ minX: Math.min(a.lng, b.lng), maxX: Math.max(a.lng, b.lng), minY: Math.min(a.lat, b.lat), maxY: Math.max(a.lat, b.lat) })
+      useEditor.getState().marquee({ minX: Math.min(a.lng, b.lng), maxX: Math.max(a.lng, b.lng), minY: Math.min(a.lat, b.lat), maxY: Math.max(a.lat, b.lat) }, p.x < s.x ? 'crossing' : 'enclosed', e.altKey ? 'sub' : 'add')
       markDragEnd()
     }
     el.addEventListener('mousedown', down)

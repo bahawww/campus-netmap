@@ -19,6 +19,27 @@ export function fromLocal(anchor: Pt): ToLocal {
   return ([x, y]) => { const ll = new MercatorCoordinate(o.x + x * s, o.y - y * s, 0).toLngLat(); return [ll.lng, ll.lat] }
 }
 
+// Sama dengan localFrame tanpa alokasi (rumus Mercator MapLibre langsung), untuk jalur per frame seret
+export function localInto(anchor: Pt): (p: Pt, out: Pt) => Pt {
+  const o = MercatorCoordinate.fromLngLat(anchor, 0), s = o.meterInMercatorCoordinateUnits()
+  return (p, out) => {
+    const mx = (180 + p[0]) / 360, my = (180 - (180 / Math.PI) * Math.log(Math.tan(Math.PI / 4 + (p[1] * Math.PI) / 360))) / 360
+    out[0] = (mx - o.x) / s
+    out[1] = (o.y - my) / s
+    return out
+  }
+}
+// Garis lng/lat → ruas xyz (6 angka/ruas) di buffer prealokasi mulai ruas `n`, maksimal `max` ruas. Mengembalikan jumlah ruas baru.
+const _wa: Pt = [0, 0], _wb: Pt = [0, 0]
+export function writeLine(line: readonly Pt[], to: (p: Pt, out: Pt) => Pt, z: number, buf: Float32Array, n: number, max: number): number {
+  for (let i = 0; i + 1 < line.length && n < max; i++, n++) {
+    to(line[i], _wa); to(line[i + 1], _wb)
+    buf[n * 6] = _wa[0]; buf[n * 6 + 1] = _wa[1]; buf[n * 6 + 2] = z
+    buf[n * 6 + 3] = _wb[0]; buf[n * 6 + 4] = _wb[1]; buf[n * 6 + 5] = z
+  }
+  return n
+}
+
 type Exp = StoreyFeature['properties']
 // Tinggi verteks pada faktor terurai f: rumus SAMA dengan BASE_EXPR/TOP_EXPR (twin3d.ts); EXPLODE_GLSL = versi shader-nya
 export const zAt = (p: Pick<Exp, 'z0' | 'off' | 'offTop' | 'fh'>, top: boolean, f: number) => p.z0 * f + (top ? p.offTop + p.fh * f : p.off)
@@ -160,4 +181,29 @@ export function pickTwinAt(ray: THREE.Ray, devs: { id: string; level: number; z0
   const near = pool.reduce<(typeof cand)[number] | undefined>((m, x) => (!m || x.t < m.t ? x : m), undefined)
   const c = near && (pool.find((x) => x.rank === 0 && x.t - near.t <= 0.05) ?? near)
   return c ? { hit: { kind: c.rank === 0 ? 'stair' : c.rank === 1 ? 'slab' : 'ghost', level: c.level, at: [c.x, c.y] }, x: c.x, y: c.y, z0: c.p.z0, off: c.p.offTop, fh: c.p.fh } : null
+}
+
+// Lantai yang pelatnya dikenai sinar (untuk seret pindah lantai). `prefer` (lantai asal) menang bila ikut kena;
+// selain itu sama dengan pick: pelat hantu hanya bila tak ada pelat lain, lalu yang terdekat. Tanpa alokasi selain potong bidang.
+const _sl: Pt = [0, 0]
+export function slabLevelOnRay(ray: THREE.Ray, polys: readonly PickPoly[], tier: (lv: number) => number, f: number, planes: readonly PlaneSpec[], prefer: number): number | null {
+  if (Math.abs(ray.direction.z) < 1e-9) return null
+  const span = planes.length ? clipRayToPlanes(ray.origin.x, ray.origin.y, ray.origin.z, ray.direction.x, ray.direction.y, ray.direction.z, planes) : null
+  if (planes.length && !span) return null
+  let best: number | null = null, bt = Infinity, ghost: number | null = null, gt = Infinity
+  for (const q of polys) {
+    const tr = tier(q.level)
+    if (q.kind !== 'slab' || tr === 3 || !q.rings[0]) continue
+    const t = (zAt(q.p, true, f) - ray.origin.z) / ray.direction.z
+    if (t < 0 || (span && (t < span[0] - 1e-6 || t > span[1] + 1e-6))) continue
+    _sl[0] = ray.origin.x + ray.direction.x * t
+    _sl[1] = ray.origin.y + ray.direction.y * t
+    if (!pointInRing(_sl, q.rings[0])) continue
+    let hole = false
+    for (let i = 1; i < q.rings.length && !hole; i++) hole = pointInRing(_sl, q.rings[i])
+    if (hole) continue
+    if (q.level === prefer) return prefer
+    if (tr === 2) { if (t < gt) { gt = t; ghost = q.level } } else if (t < bt) { bt = t; best = q.level }
+  }
+  return best ?? ghost
 }

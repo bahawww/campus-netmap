@@ -8,6 +8,8 @@ import { useMapStore } from '../store'
 import { useEditor, justDragged, markDragEnd, snapMove, cableSnap, gridPt, snapPoint, devicePt, doorTarget, view, usePointer, onFrame, flushFrame } from '../editorStore'
 import { useDataStore } from '../dataStore'
 import { angleDeg, areaM2, bbox, boxSizeM, center, close, doorSwing, floorShape, mPerDeg, distM, linkPath, open, orthoPt, rectRing, sizeM, squarePt, type Guide, type Pt } from '../geo'
+import { guideFeatures } from '../guides'
+import { beginDragUndo, deltaLabel, endDragUndo, parseMove, spaceSnap } from '../dragAssist'
 import type { Building, Devices, Doors, FloorPlan, Link, Rooms } from '../types'
 import EditorLayer from './EditorLayer'
 import ApPlannerLayer from './ApPlannerLayer'
@@ -37,13 +39,14 @@ import { useTwin3d } from './twin3dState'
 import { Twin3dControls } from './twin3dControls'
 import type { FloorState, Twin3dLayer } from './twin3dScene'
 import type { TwinDevice, TwinHit } from './twin3dGeom'
-import { canEditIn3d, canPlaceDevices3d, computeDrag3dEntries, mapTwin3dClick, toLngLatFrame } from './twin3dEdit'
+import { canEditIn3d, drag3dEnd, drag3dFrame, mapTwin3dClick, setTwinPicker, toLngLatFrame } from './twin3dEdit'
 import { hitSizes, resolvePick } from './mapPick'
 import { issueRadius, issuesToGeoJSON, useIssues } from '../checks'
 import { useCoarsePointer } from '../splitNav'
 import { stairDir, stairInfo, stairLines, stairParts } from '../stairs'
 import { planCorners, planUrl, shiftPlan, usePlan } from '../plan'
 import UnderlayLayer from './UnderlayLayer'
+import OnionLayer from './OnionLayer'
 import { cx, mapBtn, stDown, stUp } from '../ui'
 import { floorLabel } from '../dataUtil'
 import { floorBelow } from '../dataFloor'
@@ -239,15 +242,6 @@ export default function MapView({
   // shortcut: jendela 1,5 dtk setelah mount, bukan penanda per-aksi; cukup karena penerapan URL terjadi sekali saat data siap.
   const camOnce = useRef(!!initialCamera)
   useEffect(() => { const t = setTimeout(() => { camOnce.current = false }, 1500); return () => clearTimeout(t) }, [])
-  useEffect(() => {
-    const m = mapRef.current?.getMap()
-    if (!m) return
-    const apply = () => m.easeTo({ padding: { left: padLeft, top: 0, right: padRight, bottom: 0 }, duration: 0 })
-    // easeTo dengan durasi 0 memotong animasi yang sedang jalan (mis. masuk 3D: pitch + fitBounds), jadi tunggu sampai diam
-    if (!m.isMoving()) { apply(); return }
-    m.once('moveend', apply)
-    return () => { m.off('moveend', apply) }
-  }, [padLeft, padRight])
   useEffect(() => {
     if (first.current) { first.current = false; view.center = initialCamera?.center ?? building.center; return }
     if (camOnce.current) { camOnce.current = false; return }
@@ -566,6 +560,7 @@ export default function MapView({
         layer.setExplode(explodeRef.current)
         layer.setSection(sectionRef.current.section)
         twin.reapplyRuler()
+        setTwinPicker((p, devicesOnly) => layer.pick(p, devicesOnly))
       }
       if (m.isStyleLoaded()) add()
       else { onIdle = add; m.once('idle', add) }
@@ -573,6 +568,7 @@ export default function MapView({
     return () => {
       dead = true
       twin3dRef.current = null
+      setTwinPicker(null)
       if (onIdle) m.off('idle', onIdle)
       if (id && m.getLayer(id)) m.removeLayer(id)
     }
@@ -823,13 +819,14 @@ export default function MapView({
         : pick.kind === 'floor'
           ? { kind: pick.floorKind, level: pick.level, at: pick.at }
           : null
-      const act = mapTwin3dClick({ tool, hit, cableId: pick.kind === 'cable' ? pick.id : null, buildingId: building.id, shiftKey: e.originalEvent.shiftKey, toLngLat: toLngLat3d })
+      const act = mapTwin3dClick({ tool, hit, cableId: pick.kind === 'cable' ? pick.id : null, buildingId: building.id, shiftKey: e.originalEvent.shiftKey, toLngLat: toLngLat3d, rooms: rooms.features.filter((f) => pickableHit({ layer: { id: 'rooms-fill' }, properties: f.properties }, lay)) })
       if (act.type === 'linkClick') return linkClick(act.deviceId)
       if (act.type === 'addDevice') {
         const ids = useDataStore.getState().addDevices(act.buildingId, act.level, [{ type: useEditor.getState().deviceType, pt: act.pt }])
         useEditor.setState(ids.length ? { selectedIds: ids, notice: '' } : { notice: 'Titik di luar bentuk lantai' })
         return
       }
+      if (act.type === 'selectRoom') { if (act.level !== level) useMapStore.getState().setLevel(act.level); if (act.toggle) toggle(act.id); else selectRooms([act.id]); return }
       if (act.type === 'select') {
         if (act.toggle) toggle(act.ids[0])
         else selectRooms(act.ids)
@@ -850,7 +847,7 @@ export default function MapView({
 
   // Seret langsung dari badan objek (tanpa handle): perangkat (dipilih otomatis), ruangan yang sudah terpilih, atau kabel terpilih (menambah belokan di titik tekan).
   // Banyak perangkat/ruangan terpilih bergerak bersama. Gerakan < 4 px dianggap klik biasa.
-  type Grab = { x: number; y: number; moved: boolean; start: Pt } & (
+  type Grab = { x: number; y: number; moved: boolean; start: Pt; cur: Pt } & (
     | { kind: 'dev'; ids: string[]; orig: Record<string, Pt> }
     | { kind: 'dev3d'; ids: string[]; level: number; orig: Record<string, Pt>; startPt: Pt; lastEntries: [string, Pt][] | null }
     | { kind: 'room'; ids: string[]; orig: Record<string, Pt[]>; last: Pt }
@@ -858,12 +855,27 @@ export default function MapView({
     | { kind: 'plan'; center: Pt; corners?: FloorPlan['corners']; bid: string; level: number }
   )
   const grab = useRef<Grab | null>(null)
+  useEffect(() => {
+    const m = mapRef.current?.getMap()
+    if (!m) return
+    const apply = () => m.easeTo({ padding: { left: padLeft, top: 0, right: padRight, bottom: 0 }, duration: 0 })
+    // easeTo dengan durasi 0 memotong animasi yang sedang jalan (mis. masuk 3D: pitch + fitBounds), jadi tunggu sampai diam
+    const now = () => { if (!m.isMoving()) apply(); else m.once('moveend', apply) }
+    // Tekan perangkat yang belum terpilih memilihnya → inspektor buka → padding berubah → peta bergeser ~200 px di bawah kursor
+    // di tengah seretan (perangkat melompat jauh, 3D bahkan ke lantai lain). Tunda sampai lepas; end() MapView sudah jalan lebih dulu.
+    const ups = ['mouseup', 'touchend', 'touchcancel'] as const
+    if (grab.current) { ups.forEach((t) => window.addEventListener(t, now, { once: true })); return () => { ups.forEach((t) => window.removeEventListener(t, now)); m.off('moveend', apply) } }
+    now()
+    return () => { m.off('moveend', apply) }
+  }, [padLeft, padRight])
   // Tekan di objek terpilih lalu seret = pindah. Mouse (tombol kiri tanpa Shift) dan satu jari di layar sentuh memakai jalur yang sama.
   const onMouseDown = (e: MapLayerMouseEvent) => { if (e.originalEvent.button === 0 && !e.originalEvent.shiftKey) startGrab(e) }
   const onTouchStart = (e: MapLayerTouchEvent) => { if (e.originalEvent.touches.length === 1) startGrab(e) }
   const onTouchMove = (e: MapLayerTouchEvent) => { if (grab.current) dragGrab(e) }
   const startGrab = (e: MapLayerMouseEvent | MapLayerTouchEvent) => {
-    const base = { x: e.point.x, y: e.point.y, moved: false, start: [e.lngLat.lng, e.lngLat.lat] as Pt }
+    // maplibre meneruskan mousedown di marker ke peta: handle bentuk (dorong dinding, titik, sudut, putar) jangan ikut menyeret badan
+    if ((e.originalEvent.target as Element | null)?.closest?.('[data-nograb]')) return
+    const base = { x: e.point.x, y: e.point.y, moved: false, start: [e.lngLat.lng, e.lngLat.lat] as Pt, cur: [e.lngLat.lng, e.lngLat.lat] as Pt }
     if (planMove && plan) {
       grab.current = { ...base, kind: 'plan', center: plan.center, corners: plan.corners, bid: building.id, level }
       return void mapRef.current?.getMap().dragPan.disable()
@@ -923,28 +935,23 @@ export default function MapView({
   const dragGrab = (e: MapLayerMouseEvent | MapLayerTouchEvent) => {
     const g = grab.current!
     if (!g.moved && Math.hypot(e.point.x - g.x, e.point.y - g.y) < 4) return // masih klik biasa
+    if (!g.moved) beginDragUndo() // satu seretan = satu langkah undo
     g.moved = true
     const raw: Pt = [e.lngLat.lng, e.lngLat.lat], zoom = e.target.getZoom()
+    g.cur = raw
+    if (useEditor.getState().numInput) return // jarak sedang diketik: mouse hanya memberi arah sampai Enter/lepas
     const ds = useDataStore.getState()
     if (g.kind === 'plan') onFrame(() => {
       const cur = useDataStore.getState().data?.buildings.find((b) => b.id === building.id)?.floors.find((f) => f.level === level)?.plan
       if (cur) ds.updateFloor(building.id, level, { plan: shiftPlan({ ...cur, center: g.center, corners: g.corners }, raw[0] - g.start[0], raw[1] - g.start[1]) })
     })
-    else if (g.kind === 'dev3d') {
-      const local = twin3dRef.current?.layer.pickPlane(e.point, g.level)
-      if (!local || !toLngLat3d) return
-      const curPt = toLngLat3d(local)
-      const entries = computeDrag3dEntries(g.orig, g.ids, g.startPt, curPt)
-      const valid = canPlaceDevices3d(building, g.level, entries)
-      g.lastEntries = entries
-      twin3dRef.current?.layer.setDragPreview({ ids: entries.map(([id]) => id), pts: entries.map(([, p]) => p), valid })
-      useEditor.setState({ notice: valid ? '' : 'Perangkat tidak bisa keluar dari bentuk lantai' })
-    }
+    else if (g.kind === 'dev3d') drag3dFrame({ layer: twin3dRef.current?.layer, point: e.point, g, building, toLngLat: toLngLat3d, setNotice: useEditor.getState().setNotice, zoom, snap: devicePt, setSnapLabel: useEditor.getState().setSnapLabel })
     else if (g.kind === 'dev') onFrame(() => {
       const lead = g.orig[g.ids[0]]
       const s = devicePt([lead[0] + raw[0] - g.start[0], lead[1] + raw[1] - g.start[1]], zoom, g.ids)
-      const dx = s.p[0] - lead[0], dy = s.p[1] - lead[1]
-      setGuides(s.guides); setSnap(s.label, null)
+      const sp = s.label === 'Tembok' ? null : spaceSnap(s.p, g.ids, zoom, s.guides) // magnet tembok menang atas jarak sama
+      const dx = s.p[0] + (sp?.dx ?? 0) - lead[0], dy = s.p[1] + (sp?.dy ?? 0) - lead[1]
+      setGuides(sp ? [...s.guides, ...sp.guides] : s.guides); setSnap(`${s.label ? `${s.label} · ` : ''}${deltaLabel(dx, dy, lead[1])}`, null)
       if (!ds.moveDevices(g.ids.map((id) => [id, [g.orig[id][0] + dx, g.orig[id][1] + dy]] as [string, Pt]))) useEditor.setState({ notice: 'Perangkat tidak bisa keluar dari denah gedung' }) // semua atau tidak sama sekali
     })
     else if (g.kind === 'room') onFrame(() => {
@@ -952,6 +959,8 @@ export default function MapView({
       let dx = raw[0] - g.start[0], dy = raw[1] - g.start[1]
       const s = snapMove({ minX: b.minX + dx, maxX: b.maxX + dx, minY: b.minY + dy, maxY: b.maxY + dy }, g.ids, zoom)
       dx += s.dx; dy += s.dy
+      const sp = spaceSnap({ minX: b.minX + dx, maxX: b.maxX + dx, minY: b.minY + dy, maxY: b.maxY + dy }, g.ids, zoom, s.guides)
+      dx += sp.dx; dy += sp.dy
       for (const [mx, my] of [[dx, dy], [dx, 0], [0, dy]]) { // menabrak dinding gedung: coba geser sepanjang dinding
         const entries = g.ids.map((i) => [i, g.orig[i].map((p) => [p[0] + mx, p[1] + my] as Pt)] as [string, Pt[]])
         if (!ds.canPlace(entries)) continue
@@ -960,7 +969,8 @@ export default function MapView({
         g.last = [mx, my]
         break
       }
-      setGuides(s.guides)
+      setGuides([...s.guides, ...sp.guides])
+      useEditor.getState().setSnapLabel(deltaLabel(g.last[0], g.last[1], b.minY))
     })
     else onFrame(() => {
       const s = cableSnap(raw, [g.path[g.at], g.path[g.at + 1]], zoom)
@@ -972,51 +982,64 @@ export default function MapView({
     })
   }
   useEffect(() => {
-    const up = () => {
+    // Jarak diketik saat menyeret: geser tepat sejauh itu dari posisi awal, tanpa snap
+    const typed = (g: Grab, text: string) => {
+      const st = useEditor.getState(), ds = useDataStore.getState()
+      const mv = parseMove(text, angleDeg(g.start, g.cur))
+      if (!mv) return st.setNotice('Jarak tidak valid')
+      const m = mPerDeg(g.start[1]), dx = mv.dx / m.x, dy = mv.dy / m.y
+      if (g.kind === 'dev') {
+        if (!ds.moveDevices(g.ids.map((id) => [id, [g.orig[id][0] + dx, g.orig[id][1] + dy]] as [string, Pt]))) st.setNotice('Perangkat tidak bisa keluar dari denah gedung')
+      } else if (g.kind === 'room') {
+        const entries = g.ids.map((i) => [i, g.orig[i].map((p) => [p[0] + dx, p[1] + dy] as Pt)] as [string, Pt[]])
+        if (!ds.canPlace(entries)) return st.setNotice('Di luar denah gedung')
+        const [lx, ly] = g.last
+        ds.setPts(entries, (p) => [p[0] + dx - lx, p[1] + dy - ly])
+      }
+    }
+    // Akhiri seretan. Lepas/Enter/blur = simpan (jarak ketikan dipakai bila ada); Esc = batal lewat undo langkah seretan.
+    const end = (cancel: boolean) => {
       const g = grab.current
       if (!g) return
+      flushFrame()
+      const st = useEditor.getState(), text = st.numInput
+      if (!cancel && g.moved && text && (g.kind === 'dev' || g.kind === 'room')) typed(g, text)
       grab.current = null
       mapRef.current?.getMap().dragPan.enable()
-      flushFrame()
-      if (g.kind === 'dev3d') {
-        twin3dRef.current?.layer.setDragPreview(null)
-        if (g.moved && g.lastEntries) {
-          if (!useDataStore.getState().moveDevices(g.lastEntries)) {
-            useEditor.setState({ notice: 'Perangkat tidak bisa keluar dari bentuk lantai' })
-          } else {
-            useEditor.setState({ notice: '' })
-          }
-        }
-      }
+      // 3D menulis hanya saat lepas: batal = buang pratinjau, tumpukan undo tidak berubah
+      if (g.kind === 'dev3d') drag3dEnd(g, cancel, { layer: twin3dRef.current?.layer, ds: useDataStore.getState(), setNotice: st.setNotice, setLevel: useMapStore.getState().setLevel })
+      endDragUndo(cancel)
+      if (text) st.setNumInput('')
       if (g.moved) { markDragEnd(); setGuides([]); setSnap('', null) }
     }
-    // Esc saat menyeret = kembalikan ke posisi awal dan akhiri seretan
-    const esc = (e: KeyboardEvent) => {
+    const up = () => end(false)
+    const vis = () => { if (document.hidden) end(false) }
+    const key = (e: KeyboardEvent) => {
       const g = grab.current
-      if (e.key !== 'Escape' || !g?.moved) return
-      e.stopImmediatePropagation() // jangan ikut membatalkan pilihan
-      flushFrame()
-      if (g.kind === 'dev3d') {
-        twin3dRef.current?.layer.setDragPreview(null)
-        useEditor.setState({ notice: '' })
-        up()
-        return
-      }
-      const ds = useDataStore.getState()
-      if (g.kind === 'dev') ds.moveDevices(g.ids.map((id) => [id, g.orig[id]] as [string, Pt]))
-      else if (g.kind === 'link') ds.updateLink(g.id, g.orig)
-      else if (g.kind === 'plan') {
-        const cur = useDataStore.getState().data?.buildings.find((b) => b.id === g.bid)?.floors.find((f) => f.level === g.level)?.plan
-        if (cur) ds.updateFloor(g.bid, g.level, { plan: { ...cur, center: g.center, corners: g.corners } })
-      }
-      else ds.setPts(g.ids.map((id) => [id, g.orig[id]] as [string, Pt[]]), (p) => [p[0] - g.last[0], p[1] - g.last[1]])
-      up()
+      if (!g?.moved) return
+      const st = useEditor.getState()
+      if (e.key === 'Escape') { e.stopImmediatePropagation(); end(true); return } // jangan ikut membatalkan pilihan
+      // Ketik jarak: angka tidak boleh sampai ke pintasan alat (1–4 = perangkat) selama menyeret
+      const ch = /^[0-9.,xXaA-]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey
+      if (!ch && !((e.key === 'Backspace' || e.key === 'Enter') && st.numInput)) return
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      if (g.kind !== 'dev' && g.kind !== 'room') return
+      if (e.key === 'Enter') end(false)
+      else st.setNumInput(e.key === 'Backspace' ? st.numInput.slice(0, -1) : st.numInput + e.key.toLowerCase())
     }
     window.addEventListener('mouseup', up)
     window.addEventListener('touchend', up)
     window.addEventListener('touchcancel', up)
-    window.addEventListener('keydown', esc, true)
-    return () => { window.removeEventListener('mouseup', up); window.removeEventListener('touchend', up); window.removeEventListener('touchcancel', up); window.removeEventListener('keydown', esc, true) }
+    window.addEventListener('blur', up)
+    document.addEventListener('visibilitychange', vis)
+    window.addEventListener('keydown', key, true)
+    return () => {
+      window.removeEventListener('mouseup', up); window.removeEventListener('touchend', up); window.removeEventListener('touchcancel', up); window.removeEventListener('blur', up)
+      document.removeEventListener('visibilitychange', vis)
+      window.removeEventListener('keydown', key, true)
+      endDragUndo()
+    }
   }, [setGuides, setSnap])
 
   const lastPresence = useRef(0)
@@ -1109,7 +1132,7 @@ export default function MapView({
         ...(line.length > 1 ? [{ type: 'Feature' as const, properties: { k: 'draft' }, geometry: { type: 'LineString' as const, coordinates: line } }] : []),
         ...(linking && linkFrom && cursor && devices.features.find((f) => f.properties.id === linkFrom) ? [{ type: 'Feature' as const, properties: { k: 'draft' }, geometry: { type: 'LineString' as const, coordinates: [devices.features.find((f) => f.properties.id === linkFrom)!.geometry.coordinates, cursor] } }] : []),
         ...draft.map((p) => ({ type: 'Feature' as const, properties: { k: 'pt' }, geometry: { type: 'Point' as const, coordinates: p } })),
-        ...guides.map((g) => ({ type: 'Feature' as const, properties: { k: g.kind }, geometry: { type: 'LineString' as const, coordinates: g.line } })),
+        ...guideFeatures(guides),
         ...(snapMark ? [{ type: 'Feature' as const, properties: { k: 'snap' }, geometry: { type: 'Point' as const, coordinates: snapMark } }] : []),
         ...cuts,
         ...dims,
@@ -1326,6 +1349,7 @@ export default function MapView({
       )}
       {!show3d && <EditorLayer />}
       <UnderlayLayer />
+      {!show3d && <OnionLayer />}
       <ApPlannerLayer buildingId={building.id} level={level} visible={!overview && !show3d} />
       {!show3d && <LinkLayer />}
       <PinsLayer pins={pins} buildings={buildings} show3d={show3d} showLabels={showLabels} pal={pal} onFloor={onFloor} />
