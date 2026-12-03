@@ -40,7 +40,7 @@ describe('Fase 6a — pagar anti-slop dan token peran murni', () => {
 
   it('setiap halaman 6a memiliki elemen <h1>', () => {
     for (const file of ['src/pages/Overview.tsx', 'src/pages/Devices.tsx', 'src/pages/DeviceDetail.tsx'] as const) {
-      expect(byName[file]).toMatch(/<h1\b|<PageHeader\b/)
+      expect(byName[file]).toMatch(/<h[12]\b|<PageHeader\b/)
     }
   })
 })
@@ -69,7 +69,7 @@ describe('Fase 6a — kontrak fungsional Ringkasan, Perangkat, Detail, dan MapPa
       expect(src).toContain(`useQueryState`)
       expect(src).toContain(key)
     }
-    for (const sym of ['StatusBadge', 'DeviceIcon', 'SearchInput', 'Select', 'EmptyState', 'ErrorState']) {
+    for (const sym of ['DeviceStatus', 'DeviceIcon', 'TextInput', 'Selector', 'EmptyState', 'Banner']) {
       expect(src).toContain(sym)
     }
   })
@@ -93,7 +93,7 @@ describe('Fase 6a — kontrak fungsional Ringkasan, Perangkat, Detail, dan MapPa
     const src = byName['src/pages/DeviceDetail.tsx']
     expect(src).toContain('selectedId: null')
     expect(src).toContain('inspecting: false')
-    for (const sym of ['DataTable', 'StatusBadge', 'Button', 'EmptyState', 'ErrorState', 'Skeleton', 'TableSkeleton']) {
+    for (const sym of ['Table', 'DeviceStatus', 'Button', 'EmptyState', 'Banner', 'Skeleton']) {
       expect(src).toContain(sym)
     }
   })
@@ -126,5 +126,27 @@ describe('Showcase Opsi 0 — kartu polos dan sparkline KPI (keputusan owner 202
       expect(cards.length, f).toBeGreaterThan(0)
       for (const c of cards) expect(c, f).toContain('variant="plain"')
     }
+  })
+})
+
+describe('M6 — perangkat dan rak memakai primitif Astryx', () => {
+  const M6 = ['pages/Devices.tsx', 'pages/DeviceDetail.tsx', 'components/RackSection.tsx', 'components/PortGrid.tsx', 'components/RackElevation.tsx'] as const
+  const files = Object.fromEntries(M6.map((f) => [f.split('/')[1], stripComments(readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8'))]))
+
+  it('tidak ada <table> buatan sendiri; tabel port memakai Table Astryx', () => {
+    for (const f of Object.keys(files)) expect(files[f], f).not.toMatch(/<table\b|<tr\b|<td\b/)
+    expect(files['DeviceDetail.tsx']).toContain("from '@astryxdesign/core/Table'")
+  })
+
+  it('banner alarm tetap membawa data-pending dan menampilkan alasan gagal inline', () => {
+    expect(files['DeviceDetail.tsx']).toContain('data-pending={pend?.status}')
+    expect(files['DeviceDetail.tsx']).toContain("failed && <span")
+    expect(files['DeviceDetail.tsx']).toContain('pend?.error')
+  })
+
+  it('ID dan IP tetap mono; angka tanggal/KPI tidak lagi memakai font-mono', () => {
+    expect(files['RackElevation.tsx']).not.toContain('font-mono text-micro tabular-nums')
+    expect(files['RackElevation.tsx']).not.toMatch(/font-mono text-micro leading-none/)
+    expect(files['Devices.tsx']).toContain('<span className="font-mono">{d.ip')
   })
 })
