@@ -357,6 +357,7 @@ export function arrangeItems(ids: string[]) {
 let dupMemo: { ids: string[]; gc: Pt } | null = null
 const clipCenter = (c: EditorState['clipboard']) => center([...c.rooms.flatMap((r) => r.pts), ...c.devices.map((d) => d.pt)])
 
+let lockedFromEdit = false
 export const useEditor = create<EditorState>((set, get) => {
   const selRooms = () => roomsHere().filter((f) => get().selectedIds.includes(f.properties.id))
   const selDevices = () => devicesHere().filter((f) => get().selectedIds.includes(f.properties.id))
@@ -447,7 +448,12 @@ export const useEditor = create<EditorState>((set, get) => {
   return {
     editing: false,
     locked: false,
-    setLocked: (locked) => { set({ locked }); if (locked) get().setEditing(false) },
+    // Selesai/gagal memulihkan: kembali ke mode edit bila tadi sedang mengedit, supaya panel riwayat tidak hilang
+    setLocked: (locked) => {
+      if (locked) { lockedFromEdit = get().editing; set({ locked }); get().setEditing(false); return }
+      set({ locked }); if (lockedFromEdit) get().setEditing(true)
+      lockedFromEdit = false
+    },
     mode: 'rooms',
     shape: 'building',
     setShape: (shape) => set({ shape, holeMode: false, tool: 'select', selectedIds: [], draft: [], cursor: null, guides: [], notice: '' }),
