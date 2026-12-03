@@ -10,8 +10,8 @@ const { useMapStore } = await import('../src/store')
 
 const B: Building = { id: 'b1', name: 'G', center: [0.001, 0.001], zoom: 19, outline: rectRing([0, 0], [0.002, 0.002]), floors: [{ level: 0, name: 'L1' }] }
 const grab = (): Drag3d => ({ ids: ['d1', 'd2'], level: 0, orig: { d1: [0.001, 0.001], d2: [0.0011, 0.001] }, startPt: [0.001, 0.001], lastEntries: null, moved: true })
-const extra = { zoom: 19, snap: vi.fn(), setSnapLabel: vi.fn() }
-const layer = (hit: Pt | null) => ({ pickPlane: vi.fn(() => hit), setDragPreview: vi.fn() })
+const extra = { zoom: 19, snap: vi.fn((p: Pt) => ({ p, guides: [], label: '' })), setSnapLabel: vi.fn() } // S2: snap kini dipakai; identitas
+const layer = (hit: Pt | null) => ({ pickPlane: vi.fn(() => hit), setDragPreview: vi.fn(), setEditGuides: vi.fn(), slabLevelAt: vi.fn(() => null) })
 
 describe('drag3dFrame / drag3dCommit', () => {
   it('frame: geser semua id, pratinjau + notice sesuai validitas, simpan lastEntries', () => {
@@ -23,7 +23,7 @@ describe('drag3dFrame / drag3dCommit', () => {
     expect(r.guides).toEqual([])
     expect(r.entries[1][1][0]).toBeCloseTo(0.0013)
     expect(g.lastEntries).toBe(r.entries)
-    expect(l.setDragPreview).toHaveBeenCalledWith({ ids: ['d1', 'd2'], pts: r.entries.map(([, p]) => p), valid: true })
+    expect(l.setDragPreview).toHaveBeenCalledWith({ ids: ['d1', 'd2'], pts: r.entries.map(([, p]) => p), valid: true, level: 0 })
     expect(notes).toEqual([''])
     drag3dFrame({ layer: l, point: { x: 0, y: 0 }, g, building: B, toLngLat: () => [0.5, 0.5], setNotice: (n) => notes.push(n), ...extra })
     expect(notes[1]).toBe('Perangkat tidak bisa keluar dari bentuk lantai')

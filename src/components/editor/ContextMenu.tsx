@@ -9,6 +9,7 @@ import { useMapStore } from '../../store'
 import { open as openRing, type Pt } from '../../geo'
 import { kbd } from '../../ui'
 import { cx } from '../ui/cx'
+import { getTwinPicker } from '../twin3dEdit'
 
 const ORDER: ActionGroup[] = ['Pilih', 'Ubah', 'Susun', 'Ruangan', 'Jaringan', 'Tampilan']
 const HIT = ['devices-hit', 'devices', 'doors-hit', 'links-hit', 'rooms-fill'] // urutan sama dengan klik biasa di MapView
@@ -43,6 +44,13 @@ export default function ContextMenu({ mapRef }: { mapRef: RefObject<MapRef | nul
       const st = useEditor.getState()
       if (!map || st.tool !== 'select' || st.mode === 'building') return
       const r = map.getCanvas().getBoundingClientRect()
+      // 3D aktif: hanya picker twin (layer 2D di bawah pelat bisa salah pilih); selain perangkat tidak mengubah pilihan
+      const twin = getTwinPicker()
+      if (twin) {
+        const hit = twin({ x: x - r.left, y: y - r.top }, true)
+        if (hit?.kind === 'device' && !st.selectedIds.includes(hit.id)) st.select([hit.id])
+        return
+      }
       const layers = HIT.filter((l) => map.getLayer(l))
       const { buildingId, level } = useMapStore.getState()
       // sama dengan klik kiri: lewati layer terkunci dan objek gedung/lantai lain (yang hanya tampil redup)
