@@ -4,7 +4,7 @@ import { diffData, formatDiffBreakdown } from '../diff'
 import { useDiffStore } from '../diffStore'
 import { MAP } from '../mapPalette'
 import { useTheme } from '../theme'
-import { Button } from './ui/Button'
+import { Button } from '@astryxdesign/core/Button'
 
 export default function DiffBar({ data }: { data: Data }) {
   const active = useDiffStore((s) => s.active)
@@ -34,7 +34,7 @@ export default function DiffBar({ data }: { data: Data }) {
         </span>
       )}
       <span className="ml-auto">
-        <Button size="sm" variant="secondary" onClick={exit}>Keluar mode banding</Button>
+        <Button label="Keluar mode banding" size="sm" variant="secondary" onClick={exit} />
       </span>
     </div>
   )

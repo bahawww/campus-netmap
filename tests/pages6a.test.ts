@@ -6,7 +6,7 @@ const PAGES_6A = [
   ['src/pages/Devices.tsx', readFileSync(new URL('../src/pages/Devices.tsx', import.meta.url), 'utf8')],
   ['src/pages/DeviceDetail.tsx', readFileSync(new URL('../src/pages/DeviceDetail.tsx', import.meta.url), 'utf8')],
   ['src/pages/MapPanel.tsx', readFileSync(new URL('../src/pages/MapPanel.tsx', import.meta.url), 'utf8')],
-  ['src/components/ui/SplitPane.tsx', readFileSync(new URL('../src/components/SplitPane.tsx', import.meta.url), 'utf8')],
+  ['src/components/SplitPane.tsx', readFileSync(new URL('../src/components/SplitPane.tsx', import.meta.url), 'utf8')],
 ] as const
 
 const byName = Object.fromEntries(PAGES_6A)

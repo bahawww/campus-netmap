@@ -3,7 +3,7 @@ import { Button } from '@astryxdesign/core/Button'
 import { ArrowLeft } from '../icons'
 import { onLinkClick } from '../router'
 import { cx } from '../ui'
-import { Skeleton } from './ui/Skeleton'
+import { Skeleton } from '@astryxdesign/core/Skeleton'
 
 // Panel terbelah gaya Linear/Mail: daftar di kiri (gulir sendiri), detail di kanan. Di bawah lg keduanya jadi dua tampilan
 // bergantian (showDetail) dengan tombol kembali. Posisi gulir daftar dijaga saat detail menutupnya.
@@ -110,8 +110,8 @@ export function ListSkeleton({ rows = 8, label }: { rows?: number; label: string
     <div role="status" aria-label={label} className="flex flex-col">
       {Array.from({ length: rows }, (_, i) => (
         <div key={i} className="flex flex-col gap-2 border-b border-(--color-border) px-3 py-3">
-          <Skeleton className="h-4 w-2/3" />
-          <Skeleton className="h-3.5 w-1/2" />
+          <Skeleton width="67%" height={16} />
+          <Skeleton width="50%" height={14} />
         </div>
       ))}
       <span className="sr-only">{label}</span>

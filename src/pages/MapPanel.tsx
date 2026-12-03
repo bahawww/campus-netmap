@@ -5,12 +5,13 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import Map, { Layer, Marker, Source, type MapLayerMouseEvent, type MapRef } from 'react-map-gl/maplibre'
 import type { ExpressionSpecification, StyleSpecification } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { Skeleton, buttonCls } from '../components/ui'
+import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { ErrorState } from '../components/ErrorState'
+import { Skeleton } from '@astryxdesign/core/Skeleton'
+import { Button } from '@astryxdesign/core/Button'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { useDataStore } from '../dataStore'
 import { Panel } from '../components/Panel'
-import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { bbox, close } from '../geo'
 import { MAP } from '../mapPalette'
 import { useMetrics } from '../metrics/client'
@@ -116,9 +117,7 @@ export default function MapPanel({ className }: { className?: string }) {
       title="Peta kampus"
       subtitle="Warna gedung mengikuti perangkat terburuknya"
       meta={
-        <a href="/digital-twin" onClick={(e) => onLinkClick(e, { transition: true })} className={cx(buttonCls({ variant: 'secondary', size: 'sm' }), 'max-sm:min-h-11')}>
-          Buka digital twin
-        </a>
+        <Button href="/digital-twin" label="Buka digital twin" variant="secondary" size="sm" onClick={(e) => onLinkClick(e, { transition: true })} />
       }
       footer={
         <>
@@ -131,7 +130,7 @@ export default function MapPanel({ className }: { className?: string }) {
         <ErrorState title="Gagal memuat peta kampus" description={dataError} onRetry={() => void loadData()} />
       ) : !data || !ov ? (
         <div role="status" aria-label="Memuat peta kampus" className={cx('relative', MAP_HEIGHT)}>
-          <Skeleton className="h-full w-full rounded-ctl" />
+          <Skeleton width="100%" height="100%" />
           <span className="sr-only">Memuat peta kampus…</span>
         </div>
       ) : !bounds ? (

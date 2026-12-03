@@ -14,10 +14,10 @@ import StatusSwitch from './StatusSwitch'
 import { formatRackSummary, rackName } from '../rack'
 import { cx, hint, item, sub } from '../ui'
 import DeviceIcon from './DeviceIcon'
-import { Badge } from './ui/Badge'
-import { Button, IconButton } from './ui/Button'
-import { buttonCls } from './ui/buttonStyles'
-import { StatusBadge } from './ui/StatusBadge'
+import { Badge } from '@astryxdesign/core/Badge'
+import { Button } from '@astryxdesign/core/Button'
+import { IconButton } from '@astryxdesign/core/IconButton'
+import { DeviceStatus } from './DeviceStatus'
 import { toast } from '../toast'
 import { floorLabel as floorLabelOf, floorName } from '../dataUtil'
 import { devicePath, onLinkClick } from '../router'
@@ -105,31 +105,11 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
   return (
     <div className="space-y-3 text-body">
       <div className="flex items-center justify-between gap-2">
-        <Button variant="ghost" size="sm" className="-ml-1.5" icon={<ArrowLeft aria-hidden="true" className="size-4 shrink-0" />} onClick={onBack}>
-          Kembali
-        </Button>
+        <span className="inline-flex -ml-1.5"><Button label="Kembali" variant="ghost" size="sm" icon={<ArrowLeft aria-hidden="true" className="size-4 shrink-0" />} onClick={onBack} /></span>
         <div className="flex items-center gap-1">
-          <Button
-            variant="secondary"
-            size="sm"
-            title="Salin tautan QR perangkat"
-            aria-label="Salin tautan QR perangkat"
-            icon={copied === 'qr' ? <Check aria-hidden="true" className="size-4 shrink-0 text-(--color-success)" /> : <QrCode aria-hidden="true" className="size-4" />}
-            onClick={() => copyText('qr', qrUrl)}
-          >
-            {copied === 'qr' ? 'Tersalin' : 'QR'}
-          </Button>
+          <Button label="Salin tautan QR perangkat" variant="secondary" size="sm" tooltip="Salin tautan QR perangkat" icon={copied === 'qr' ? <Check aria-hidden="true" className="size-4 shrink-0 text-(--color-success)" /> : <QrCode aria-hidden="true" className="size-4" />} onClick={() => copyText('qr', qrUrl)}>{copied === 'qr' ? 'Tersalin' : 'QR'}</Button>
           {canEdit(role) && onEdit && (
-            <Button
-              variant="secondary"
-              size="sm"
-              icon={<PencilRuler aria-hidden="true" className="size-4 shrink-0" />}
-              onPointerEnter={onPreloadEditor}
-              onFocus={onPreloadEditor}
-              onClick={() => onEdit(device.id)}
-            >
-              Edit
-            </Button>
+            <Button label="Edit" variant="secondary" size="sm" icon={<PencilRuler aria-hidden="true" className="size-4 shrink-0" />} onPointerEnter={onPreloadEditor} onFocus={onPreloadEditor} onClick={() => onEdit(device.id)} />
           )}
         </div>
       </div>
@@ -140,7 +120,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
               <h2 className="min-w-0 truncate text-title font-title text-(--color-fg)">{device.name}</h2>
-              <Badge variant="outline" size="sm">{TYPE_LABEL[device.type]}</Badge>
+              <Badge variant="neutral" label={TYPE_LABEL[device.type]} />
             </div>
             <p className="mt-0.5 text-caption text-(--color-muted)">{locationText}</p>
           </div>
@@ -148,8 +128,8 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
 
         <div className="mt-2.5 flex flex-wrap items-center gap-2 text-caption tabular-nums">
           {st === 'none'
-            ? <StatusBadge status="unknown" label="Tidak dipantau" compact />
-            : <StatusBadge status={st} compact />}
+            ? <DeviceStatus tone="unknown" label="Tidak dipantau" />
+            : <DeviceStatus tone={st} />}
           <span className="text-(--color-muted)">
             {device.sim
               ? '(simulasi)'
@@ -169,14 +149,15 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
         )}
       </section>
 
-      <a
+      <Button
         href={devicePath(device.id)}
+        label="Buka halaman perangkat"
+        variant="primary"
+        size="sm"
+        width="100%"
+        endContent={<ArrowUpRight aria-hidden="true" className="size-4 shrink-0" />}
         onClick={(e) => onLinkClick(e)}
-        className={cx(buttonCls({ variant: 'primary', size: 'sm' }), 'w-full justify-between')}
-      >
-        <span>Buka halaman perangkat</span>
-        <ArrowUpRight aria-hidden="true" className="size-4 shrink-0" />
-      </a>
+      />
 
       <section className="border-t border-(--color-border) pt-3 text-caption">
         <dl className="space-y-1.5">
@@ -185,13 +166,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
             <dd className="flex min-w-0 items-center gap-1">
               <code className="truncate font-mono text-(--color-fg)">{device.ip || '–'}</code>
               {device.ip && (
-                <IconButton
-                  label="Salin IP"
-                  variant="ghost"
-                  size="sm"
-                  icon={copied === 'ip' ? <Check aria-hidden="true" className="size-4 shrink-0 text-(--color-success)" /> : <Copy aria-hidden="true" className="size-4" />}
-                  onClick={() => copyText('ip', device.ip)}
-                />
+                <IconButton label="Salin IP" variant="ghost" size="sm" icon={copied === 'ip' ? <Check aria-hidden="true" className="size-4 shrink-0 text-(--color-success)" /> : <Copy aria-hidden="true" className="size-4" />} onClick={() => copyText('ip', device.ip)} />
               )}
             </dd>
           </div>
@@ -200,13 +175,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
               <dt className="text-(--color-muted)">MAC</dt>
               <dd className="flex min-w-0 items-center gap-1">
                 <code className="truncate font-mono text-(--color-fg)">{device.mac}</code>
-                <IconButton
-                  label="Salin MAC"
-                  variant="ghost"
-                  size="sm"
-                  icon={copied === 'mac' ? <Check aria-hidden="true" className="size-4 shrink-0 text-(--color-success)" /> : <Copy aria-hidden="true" className="size-4" />}
-                  onClick={() => copyText('mac', device.mac!)}
-                />
+                <IconButton label="Salin MAC" variant="ghost" size="sm" icon={copied === 'mac' ? <Check aria-hidden="true" className="size-4 shrink-0 text-(--color-success)" /> : <Copy aria-hidden="true" className="size-4" />} onClick={() => copyText('mac', device.mac!)} />
               </dd>
             </div>
           )}
@@ -242,17 +211,13 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
 
       <section className="space-y-1.5 border-t border-(--color-border) pt-3">
         <div className="grid grid-cols-2 gap-1.5">
-          <Button variant="secondary" size="sm" icon={<Route aria-hidden="true" className="size-4 shrink-0" />} onClick={runPathFromHere}>
-            Jalur dari sini
-          </Button>
-          <Button variant="secondary" size="sm" icon={<ZapOff aria-hidden="true" className="size-4 shrink-0" />} onClick={runImpact}>
-            Cek dampak mati
-          </Button>
+          <Button label="Jalur dari sini" variant="secondary" size="sm" icon={<Route aria-hidden="true" className="size-4 shrink-0" />} onClick={runPathFromHere} />
+          <Button label="Cek dampak mati" variant="secondary" size="sm" icon={<ZapOff aria-hidden="true" className="size-4 shrink-0" />} onClick={runImpact} />
         </div>
         {hl?.kind === 'impact' && hl.source === device.id && (
           <div className="flex items-center justify-between gap-2 rounded-card border border-(--color-error)/40 bg-(--color-surface-error) px-2.5 py-1.5 text-caption text-(--color-error) tabular-nums">
             <span>Memutus {Math.max(0, hl.devices.length - 1)} perangkat · {hl.links.length} kabel</span>
-            <Button variant="ghost" size="sm" className="text-(--color-error)" onClick={() => setHl(null)}>Hapus</Button>
+            <Button label="Hapus" variant="destructive" size="sm" onClick={() => setHl(null)} />
           </div>
         )}
       </section>
@@ -285,7 +250,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
                   <span className="flex items-center gap-2 font-title">
                     <DeviceIcon type={peer.type} />
                     <span className="min-w-0 flex-1 truncate">{peer.name}</span>
-                    {peerDown && <StatusBadge status="down" compact />}
+                    {peerDown && <DeviceStatus tone="down" />}
                   </span>
                   <small className={cx(sub, 'ml-4.5 truncate tabular-nums')}>
                     {link.kind}

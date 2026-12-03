@@ -4,8 +4,8 @@ import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import { Download } from '../icons'
 import { buildGraph, spofRisks } from '../analysis'
 import { isOpen, useAlarms } from '../alarms'
-import { Button as LegacyButton } from '../components/ui'
 import { ErrorState } from '../components/ErrorState'
+import { ToggleButton } from '@astryxdesign/core/ToggleButton'
 import { TabPanel } from '../components/TabPanel'
 import { Button } from '@astryxdesign/core/Button'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
@@ -186,22 +186,23 @@ function ThroughputCard({ className }: { className?: string }) {
   }
 
   const legendBtn = (k: 'In' | 'Out', label: string, dashed: boolean) => (
-    <LegacyButton
-      size="sm"
-      variant="secondary"
-      pressed={!hide[k]}
-      onClick={() => toggleSeries(k)}
-      className={cx('gap-2 max-sm:min-h-11', hide[k] && 'opacity-55')}
-    >
-      <span
-        aria-hidden="true"
-        className={cx(
-          'inline-block w-3.5 border-t-2',
-          dashed ? 'border-dashed border-(--color-chart-2)' : 'border-(--color-chart-1)',
+    <span className={cx('inline-flex', hide[k] && 'opacity-55')}>
+      <ToggleButton
+        label={label}
+        size="sm"
+        isPressed={!hide[k]}
+        onPressedChange={() => toggleSeries(k)}
+        icon={(
+          <span
+            aria-hidden="true"
+            className={cx(
+              'inline-block w-3.5 border-t-2',
+              dashed ? 'border-dashed border-(--color-chart-2)' : 'border-(--color-chart-1)',
+            )}
+          />
         )}
       />
-      {label}
-    </LegacyButton>
+    </span>
   )
 
   const series = t
