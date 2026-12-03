@@ -68,11 +68,11 @@
   --color-on-cta: var(--fw-on-cta);
   --color-ink: var(--fw-ink);
   --color-on-ink: var(--fw-on-ink);
-  --color-chart-1: var(--fw-chart-1);
-  --color-chart-2: var(--fw-chart-2);
-  --color-chart-3: var(--fw-chart-3);
-  --color-chart-4: var(--fw-chart-4);
-  --color-chart-5: var(--fw-chart-5);
+  --color-chart-1: var(--color-data-categorical-blue);
+  --color-chart-2: var(--color-data-categorical-orange);
+  --color-chart-3: var(--color-data-categorical-purple);
+  --color-chart-4: var(--color-data-categorical-green);
+  --color-chart-5: var(--color-data-categorical-teal);
   --color-chart-neutral: var(--fw-neutral);
   --color-chart-critical: var(--fw-chart-critical);
   --color-chart-warning: var(--fw-chart-warning);
