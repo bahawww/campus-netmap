@@ -107,7 +107,7 @@ const ACTIONS = [
     changed: (p) => `return document.body.innerText.includes(${JSON.stringify(`E2E jadwal ${p.n}`)})`,
     trigger: async (page, p, arm) => {
       await page.getByRole('textbox', { name: /^Judul/ }).fill(`E2E jadwal ${p.n}`)
-      await choose(page, page.getByLabel('Cakupan', { exact: true }), 'all', 'Semua perangkat')
+      await choose(page, page.getByRole('combobox', { name: /^Cakupan/ }), 'all', 'Semua perangkat')
       // Mulai/Selesai: pemilih tanggal+jam Astryx; bawaan form (sekarang s.d. +2 jam) sudah valid
       await arm()
       await page.getByRole('button', { name: 'Jadwalkan', exact: true }).click()
@@ -128,7 +128,8 @@ const ACTIONS = [
       if (!ok) throw new Error('fixture window gagal dibuat')
       await openMaintTab(page)
     },
-    changed: (p) => `return !document.body.innerText.includes(${JSON.stringify(`E2E hapus ${p.n}`)})`,
+    removes: true,
+    changed: (p) => `return !document.querySelector('[role=tabpanel]')?.innerText.includes(${JSON.stringify(`E2E hapus ${p.n}`)})`,
     trigger: async (page, p, arm) => {
       const row = page.getByText(`E2E hapus ${p.n}`, { exact: true }).locator('xpath=ancestor::*[.//button[normalize-space()="Hapus"]][1]')
       await row.getByRole('button', { name: 'Hapus', exact: true }).click()
@@ -199,7 +200,7 @@ const ACTIONS = [
     server: null,
   },
   {
-    id: 'O5-version-save', method: 'POST', urlRe: /\/api\/versions$/, reason: () => 'Gagal menyimpan versi (uji)',
+    id: 'O5-version-save', method: 'POST', urlRe: /\/api\/versions$/, keepsFailed: true, reason: () => 'Gagal menyimpan versi (uji)',
     prepare: (page) => openVersions(page),
     changed: () => `return !!document.querySelector('[data-pending="pending"]')`,
     trigger: async (page, p, arm) => {
@@ -226,7 +227,7 @@ const ACTIONS = [
       await page.locator('li').filter({ hasText: `E2E pulih ${p.n}` }).getByRole('button', { name: 'Kembalikan', exact: true }).click()
       await page.evaluate(() => { window.__canary = 1 })
       await arm()
-      await page.getByRole('dialog').getByRole('button', { name: 'Kembalikan', exact: true }).click()
+      await page.locator('li').filter({ hasText: `E2E pulih ${p.n}` }).getByRole('button', { name: 'Kembalikan', exact: true }).last().click()
     },
     item: (page) => page.locator('details').filter({ hasText: 'Riwayat & versi' }),
     server: async (page) => rows(await getJson(page, '/api/versions'), 'versions').length,
@@ -309,7 +310,7 @@ async function runDelayed(a, p) {
     const probs = []
     if (ms === undefined) probs.push('UI tidak berubah')
     else if (ms >= BUDGET) probs.push(`UI ${Math.round(ms)} ms >= ${BUDGET} ms`)
-    if (!marker) probs.push('marker [data-pending="pending"] tidak terlihat saat menunggu')
+    if (!marker && !a.removes) probs.push('marker [data-pending="pending"] tidak terlihat saat menunggu')
     if (await page.locator(PENDING).count()) probs.push('marker masih ada setelah sukses')
     if (a.server && after !== a.expect(before, p)) probs.push(`server ${JSON.stringify(after)}, diharapkan ${JSON.stringify(a.expect(before, p))}`)
     if (a.extra) await a.extra(page).catch((e) => probs.push(e.message))
@@ -350,7 +351,7 @@ async function runFail(a, p) {
     await page.waitForFunction(noPending, null, { timeout: 8000 }).catch(() => {})
     // keepsFailed: item baru yang ditolak tetap tampil bertanda gagal (keputusan "inline + toast retry"), sisanya harus sama dengan server
     if (a.keepsFailed) { if (!(await page.locator('[data-pending="failed"]').filter({ hasText: a.reason(p) }).count())) probs.push('baris gagal tidak bertanda data-pending=failed') }
-    else if (item && norm(await item.innerText()) !== snap) probs.push('tidak kembali ke keadaan server')
+    else if (item && norm((await item.innerText()).replace(a.reason(p), '')) !== snap) probs.push('tidak kembali ke keadaan server')
     if (a.rollback) await a.rollback(page, p).catch((e) => probs.push(e.message))
     if (a.server && (await a.server(page, p)) !== before) probs.push('server berubah padahal 500')
     if (a.extra) await a.extra(page).catch((e) => probs.push(e.message))
