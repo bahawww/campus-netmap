@@ -11,6 +11,7 @@ import { EmptyFigure, type FigureName } from './EmptyFigure'
 // Panel terbelah gaya Linear/Mail: daftar di kiri (gulir sendiri), detail di kanan. Di bawah lg keduanya jadi dua tampilan
 // bergantian (showDetail) dengan tombol kembali. Posisi gulir daftar dijaga saat detail menutupnya.
 // band: pita halaman di atas kedua kolom (PageHeader density="compact" + tab), dipisah garis rambut.
+// Pita, kepala daftar, dan isi baris berbagi satu inset kiri (--split-x, tokens.css), jadi h1, label daftar, dan lead baris segaris.
 export function SplitPane({
   listLabel,
   detailLabel,
@@ -94,11 +95,7 @@ export function SplitPane({
 
   return (
     <div className="flex h-full min-h-0 w-full min-w-0 flex-col bg-(--color-bg) print:block print:h-auto">
-      {band && (
-        <div className={cx('shrink-0 rule-b px-5 pt-4 pb-3 has-[.astryx-tab-list]:pb-0 sm:px-8', showDetail && 'max-lg:hidden', 'print:border-0')}>
-          {band}
-        </div>
-      )}
+      {band && <SplitBand hideNarrow={showDetail}>{band}</SplitBand>}
       <div className="flex min-h-0 min-w-0 flex-1 print:block">
         <section
           aria-label={listLabel}
@@ -108,7 +105,7 @@ export function SplitPane({
             'print:hidden',
           )}
         >
-          <div className="flex shrink-0 flex-col gap-2 rule-b p-3">{listHeader}</div>
+          <div className="flex shrink-0 flex-col gap-2 rule-b px-(--split-x) py-3">{listHeader}</div>
           <div
             ref={scrollRef}
             onScroll={(e) => { if (!showDetail) saved.current = e.currentTarget.scrollTop }}
@@ -141,6 +138,18 @@ export function SplitPane({
   )
 }
 
+// Pita halaman panel terbelah. Diekspor terpisah untuk halaman yang tabnya berganti antara tampilan terbelah dan bukan
+// (Alarm, Akses): pita dipasang di luar SplitPane supaya TabList tidak remount dan garis tabnya tetap meluncur.
+// Tab di dalam pita duduk rata di garis rambut bawahnya (pb-0) dan ditarik sebesar padding tab (--spacing-3 Astryx, bisa
+// dirapatkan lokal di TabList) supaya teks tab pertama segaris dengan h1. hideNarrow: di bawah lg dengan detail terbuka, pita disembunyikan.
+export function SplitBand({ hideNarrow, children }: { hideNarrow?: boolean; children: ReactNode }) {
+  return (
+    <div className={cx('flex shrink-0 flex-col gap-3 rule-b px-(--split-x) pt-4 pb-3 has-[.astryx-tab-list]:pb-0 [&>.astryx-tab-list]:-ms-(--spacing-3)', hideNarrow && 'max-lg:hidden', 'print:border-0')}>
+      {children}
+    </div>
+  )
+}
+
 // Detail kosong (D10): figur, judul, deskripsi, dan petunjuk tombol, titik tengah di sekitar 40% tinggi panel.
 export function SplitEmpty({ figure, label, title, description }: { figure: FigureName; label: string; title: string; description?: ReactNode }) {
   return (
@@ -159,7 +168,7 @@ export function SplitEmpty({ figure, label, title, description }: { figure: Figu
 
 // Baris daftar: tautan sungguhan (bisa dibuka di tab baru) berperan option. Tabindex berjalan (roving) dari useSplitNav;
 // content-visibility membuat daftar panjang (500 alarm) murah tanpa virtualisasi, dan fokus/gulir tetap bekerja.
-// tree: anak di bawah induk (mis. alarm terdampak), siku garis rambut di indentasi 20px.
+// tree: anak di bawah induk (mis. alarm terdampak), siku garis rambut di indentasi 20px. Lead baris = titik 8px rata kiri.
 export function SplitOption({ id, href, selected, tabbable, rule, pending, tree, children, className }: {
   id: string
   href: string
@@ -181,9 +190,13 @@ export function SplitOption({ id, href, selected, tabbable, rule, pending, tree,
       tabIndex={tabbable ? 0 : -1}
       onClick={(e) => onLinkClick(e)}
       className={cx(
-        'block min-h-11 rule-b border-l-3 px-3 py-2.5 transition-[background-color] duration-(--motion-dur-fast) ease-(--motion-ease-out) [contain-intrinsic-size:auto_4rem] [content-visibility:auto] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--color-accent)',
+        'block min-h-11 rule-b border-l-3 py-2.5 pr-(--split-x) transition-[background-color] duration-(--motion-dur-fast) ease-(--motion-ease-out) [contain-intrinsic-size:auto_4rem] [content-visibility:auto] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--color-accent)',
         selected ? 'border-l-(--color-accent) bg-(--color-surface-accent)' : cx(rule || 'border-l-transparent', 'hover:bg-(--color-surface)'),
-        tree && cx(tree === 'mid' ? 'tree-mid' : 'tree-last', 'pl-8 [--tree-x:22px]'),
+        // Siku: garis tegak tepat di bawah pusat titik lead induk (isi mulai di --split-x, titik 8px rata kiri: pusat +4px dari
+        // tepi isi = --split-x + 1px di kotak padding setelah garis kiri 3px); garis datar 12px berhenti ~4px sebelum titik anak (indentasi 20px).
+        tree
+          ? cx(tree === 'mid' ? 'tree-mid' : 'tree-last', 'pl-[calc(var(--split-x)_+_17px)] [--tree-w:12px] [--tree-x:calc(var(--split-x)_+_1px_-_var(--rule-w)/2)]')
+          : 'pl-[calc(var(--split-x)_-_3px)]', // isi mulai tepat di --split-x setelah garis kiri 3px
         className,
       )}
     >
@@ -196,7 +209,7 @@ export function ListSkeleton({ rows = 8, label }: { rows?: number; label: string
   return (
     <div role="status" aria-label={label} className="flex flex-col">
       {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className="flex flex-col gap-2 rule-b px-3 py-3">
+        <div key={i} className="flex flex-col gap-2 rule-b px-(--split-x) py-3">
           <Skeleton width="67%" height={16} />
           <Skeleton width="50%" height={14} />
         </div>

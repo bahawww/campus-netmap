@@ -1,10 +1,11 @@
 // Anatomi baris daftar (PLAN D4) dan sel angka (D5) bersama: satu grid lead | judul+meta | trail untuk semua daftar,
 // supaya badge, judul, dan angka di satu daftar mulai di x yang sama.
-import { Fragment, type CSSProperties, type ElementType, type HTMLAttributes, type ReactNode } from 'react'
+import { Fragment, type ButtonHTMLAttributes, type CSSProperties, type ElementType, type HTMLAttributes, type ReactNode } from 'react'
 import { cx } from '../ui'
 
 // Meta baris: item dipisah titik tengah. Item falsy dibuang; semua item tidak menyusut kecuali yang terakhir,
-// yang terpotong dengan title (lastTitle, atau teksnya sendiri bila string).
+// yang terpotong dengan title (lastTitle, atau teksnya sendiri bila string). Lebar minimum 4ch: item terakhir tidak pernah
+// menyusut ke 0 dan meninggalkan pemisah · menggantung.
 export function Meta({ items, lastTitle, className }: { items: readonly ReactNode[]; lastTitle?: string; className?: string }) {
   const shown = items.filter((x) => x !== null && x !== undefined && x !== false && x !== '' && x !== 0)
   return (
@@ -15,7 +16,7 @@ export function Meta({ items, lastTitle, className }: { items: readonly ReactNod
           <Fragment key={i}>
             {i > 0 && <span aria-hidden="true" className="mx-1.5 shrink-0 text-(--color-subtle)">·</span>}
             <span
-              className={last ? 'min-w-0 truncate' : 'shrink-0 whitespace-nowrap'}
+              className={last ? 'min-w-[4ch] truncate' : 'shrink-0 whitespace-nowrap'}
               title={last ? (lastTitle ?? (typeof item === 'string' ? item : undefined)) : undefined}
             >
               {item}
@@ -42,7 +43,8 @@ export function NumCell({ value, icon, className }: { value: ReactNode; icon?: R
   )
 }
 
-type RowProps = Omit<HTMLAttributes<HTMLElement>, 'title'> & {
+// type/disabled ikut diterima supaya as="button" type="button" lolos typecheck
+type RowProps = Omit<HTMLAttributes<HTMLElement>, 'title'> & Pick<ButtonHTMLAttributes<HTMLButtonElement>, 'type' | 'disabled'> & {
   lead?: ReactNode
   leadWidth?: string // lebar kolom lead tetap: '1rem' untuk titik/ikon (bawaan), '5rem' untuk badge teks
   title: ReactNode

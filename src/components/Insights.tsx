@@ -25,8 +25,6 @@ import { enterCls, enterDelay } from '../formwork/styles'
 
 const secHead = 'mb-2 flex items-center justify-between gap-2 text-micro font-title text-(--color-muted)'
 // Baris daftar yang bisa diklik (D4): padding baris padat + hover 120ms
-// ListRow sebagai <button type="button">; `type` tidak ada di props ListRow (HTMLAttributes), jadi lewat spread
-export const asButton = { as: 'button', type: 'button' } as const
 export const rowBtn = 'w-full cursor-pointer rounded-ctl px-2 py-2.5 text-left transition-[background-color] duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:-outline-offset-2'
 
 // Uptime & RTT perangkat terpilih: 24 jam dan 7 hari terakhir (agregat per jam dari server)
@@ -143,7 +141,8 @@ export function LiveTab({ data }: { data: Data }) {
               return (
                 <ListRow
                   key={d.id}
-                  {...asButton}
+                  as="button"
+                  type="button"
                   className={rowBtn}
                   onClick={() => select(d.id, d.level, d.building)}
                   lead={<StatusDot variant="error" label="Mati" />}
@@ -172,7 +171,8 @@ export function LiveTab({ data }: { data: Data }) {
             {bb.map((r) => (
               <ListRow
                 key={r.l.id}
-                {...asButton}
+                as="button"
+                type="button"
                 className={rowBtn}
                 onClick={() => select(r.x.properties.id, r.x.properties.level, r.x.properties.building)}
                 lead={<StatusDot variant={r.down.length ? 'error' : 'success'} label={r.down.length ? 'Terganggu' : 'Normal'} />}
@@ -195,7 +195,8 @@ export function LiveTab({ data }: { data: Data }) {
             {[...events].reverse().slice(0, 10).map((e, i) => (
               <ListRow
                 key={`${e.t}-${e.id}-${i}`}
-                {...asButton}
+                as="button"
+                type="button"
                 className={rowBtn}
                 onClick={() => { const d = devices.features.find((f) => f.properties.id === e.id)?.properties; if (d) select(d.id, d.level, d.building) }}
                 lead={<StatusDot variant={e.status === 'up' ? 'success' : 'error'} label={e.status === 'up' ? 'Normal' : 'Mati'} />}
@@ -249,7 +250,8 @@ function SpofSection({ data, g }: { data: Data; g: ReturnType<typeof buildGraph>
           {shown.map((r, i) => (
             <ListRow
               key={r.id}
-              {...asButton}
+              as="button"
+              type="button"
               className={cx(rowBtn, i >= 15 && enterCls)}
               style={i >= 15 ? enterDelay(i - 15) : undefined}
               onClick={() => setHl(r.hl)}

@@ -37,7 +37,7 @@ import { navigate, onLinkClick, useQueryState, useRoute, userPath } from '../rou
 import { useSplitNav } from '../splitNav'
 import Shell from '../shell/Shell'
 import { cx } from '../ui'
-import { ListSkeleton, SplitEmpty, SplitOption, SplitPane } from '../components/SplitPane'
+import { ListSkeleton, SplitBand, SplitEmpty, SplitOption, SplitPane } from '../components/SplitPane'
 import { ListRow, Meta } from '../components/Row'
 import { PageHeader } from '../components/PageHeader'
 import { TableSkeleton } from '../components/Skeletons'
@@ -792,11 +792,11 @@ export default function Access({ user }: { user?: string }) {
     usersState.status === 'loading' ? (
       <ListSkeleton label="Memuat daftar pengguna…" />
     ) : usersState.status === 'denied' ? (
-      <div className="p-3">
+      <div className="px-(--split-x) py-3">
         <EmptyState isCompact icon={<ShieldAlert className="size-5" />} title="Daftar pengguna khusus admin" description="Akun Anda tidak memiliki izin untuk membaca daftar pengguna." />
       </div>
     ) : usersState.status === 'error' ? (
-      <div className="p-3">
+      <div className="px-(--split-x) py-3">
         <Banner
           status="error"
           title="Gagal memuat daftar pengguna"
@@ -805,7 +805,7 @@ export default function Access({ user }: { user?: string }) {
         />
       </div>
     ) : filteredUsers.length === 0 ? (
-      <div className="p-3">
+      <div className="px-(--split-x) py-3">
         <EmptyState
           isCompact
           title={users.length ? 'Pengguna tidak ditemukan' : 'Belum ada pengguna'}
@@ -873,7 +873,7 @@ export default function Access({ user }: { user?: string }) {
     <Shell crumbs={[{ label: 'NetTwin Kampus', href: '/' }, { label: 'Akses', href: user || adding ? `/akses${search}` : undefined }, ...(user && onUsers ? [{ label: selUser?.name ?? user }] : [])]} bleed="split">
       <div className="flex h-full min-h-0 flex-col">
         {/* Di layar sempit, saat detail pengguna terbuka, kop disembunyikan supaya detail (dengan tombol kembali) memenuhi layar */}
-        <div className={cx('flex shrink-0 flex-col gap-3 rule-b px-5 pt-4 sm:px-8', bothDenied ? 'pb-3' : 'pb-0', showDetail && 'max-lg:hidden', 'print:border-0')}>
+        <SplitBand hideNarrow={showDetail}>
           <PageHeader
             density="compact"
             title="Akses"
@@ -907,10 +907,10 @@ export default function Access({ user }: { user?: string }) {
               <Tab value="log" label="Log aktivitas" icon={<History aria-hidden="true" />} />
             </TabList>
           )}
-        </div>
+        </SplitBand>
 
         {bothDenied ? (
-          <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
+          <div className="min-h-0 flex-1 overflow-y-auto px-(--split-x) py-4 sm:py-6">
             <EmptyState
               icon={<ShieldAlert className="size-6" />}
               title="Akses terbatas untuk admin"
@@ -940,7 +940,7 @@ export default function Access({ user }: { user?: string }) {
                 role="region"
                 aria-label={tab === 'peran' ? 'Peran dan izin' : 'Log aktivitas'}
                 tabIndex={0}
-                className="h-full overflow-y-auto px-5 py-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--color-accent) sm:px-8 sm:py-6"
+                className="h-full overflow-y-auto px-(--split-x) py-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--color-accent) sm:py-6"
               >
                 <div className="@container max-w-[1200px]">
                   {tab === 'peran' && (

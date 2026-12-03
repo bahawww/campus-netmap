@@ -17,6 +17,7 @@ import { MAP } from '../mapPalette'
 import { useMetrics } from '../metrics/client'
 import { STATE_LABEL, countsText, type BState } from '../overview'
 import { useOverview } from '../overviewHooks'
+import { enterCls, enterDelay } from '../formwork/styles'
 import { navigate, onLinkClick } from '../router'
 import { useTheme } from '../theme'
 import { cx } from '../ui'
@@ -59,8 +60,14 @@ export default function MapPanel({ className }: { className?: string }) {
   const [hot, setHot] = useState<{ id: string; x: number; y: number; w: number } | null>(null)
   const [listHot, setListHot] = useState<string | null>(null)
   const [hiddenLabels, setHiddenLabels] = useState<ReadonlySet<string>>(new Set())
+  const [showEmpty, setShowEmpty] = useState(false)
 
   const byId = useMemo(() => new globalThis.Map((ov?.buildings ?? []).map((b) => [b.id, b])), [ov])
+  // Daftar gedung: terburuk dulu (lalu isu terbanyak, lalu nama); gedung kosong (tanpa perangkat) dilipat di balik satu tombol
+  // supaya daftar tidak memanjang jauh melewati panel samping. Gedung kosong tetap terlihat di peta dan bisa dibuka.
+  const listed = useMemo(() => [...(ov?.buildings ?? [])].sort((a, b) => RANK[a.state] - RANK[b.state] || b.issues - a.issues || a.name.localeCompare(b.name, 'id')), [ov])
+  const emptyCount = listed.filter((b) => b.state === 'empty').length
+  const firstEmpty = listed.length - emptyCount
   const bounds = useMemo(() => {
     const pts = (data?.buildings ?? []).flatMap((b) => b.outline)
     if (!pts.length) return null
@@ -226,9 +233,9 @@ export default function MapPanel({ className }: { className?: string }) {
 
           {/* Kolom mengikuti lebar daftar (@container), bukan viewport: dua kolom hanya bila tiap kartu muat meta satu baris */}
           <div className="@container fade-in">
-            <ul aria-label="Daftar gedung" className="grid grid-cols-1 gap-2 @md:grid-cols-2">
-              {ov.buildings.map((b) => (
-                <li key={b.id}>
+            <ul id="daftar-gedung" aria-label="Daftar gedung" className="grid grid-cols-1 gap-2 @md:grid-cols-2">
+              {(showEmpty ? listed : listed.slice(0, firstEmpty)).map((b, i) => (
+                <li key={b.id} className={i >= firstEmpty ? enterCls : undefined} style={i >= firstEmpty ? enterDelay(Math.min(i - firstEmpty, 8)) : undefined}>
                   <a
                     href={twinPath(b.id)}
                     onClick={(e) => onLinkClick(e, { transition: true })}
@@ -249,6 +256,19 @@ export default function MapPanel({ className }: { className?: string }) {
                 </li>
               ))}
             </ul>
+            {emptyCount > 0 && (
+              // -ms-3 = padding tombol ghost sm: teks segaris dengan tepi isi panel
+              <span className="mt-2 -ms-3 flex">
+                <Button
+                  label={showEmpty ? 'Sembunyikan gedung kosong' : `Tampilkan ${emptyCount} gedung kosong`}
+                  variant="ghost"
+                  size="sm"
+                  aria-expanded={showEmpty}
+                  aria-controls="daftar-gedung"
+                  onClick={() => setShowEmpty((v) => !v)}
+                />
+              </span>
+            )}
           </div>
         </>
       )}

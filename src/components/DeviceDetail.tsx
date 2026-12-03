@@ -7,7 +7,7 @@ import { linkMeta } from '../links'
 import { effStatus, fmtAgo, useLive, useLiveFull } from '../live'
 import { useMapStore } from '../store'
 import type { DeviceProps, DeviceType } from '../types'
-import { DeviceHistory, asButton, rowBtn } from './Insights'
+import { DeviceHistory, rowBtn } from './Insights'
 import { ListRow, Meta } from './Row'
 import PortGrid from './PortGrid'
 import { LazyRackElevation } from './RackSection'
@@ -250,7 +250,8 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
               return (
                 <ListRow
                   key={link.id}
-                  {...asButton}
+                  as="button"
+                  type="button"
                   className={rowBtn}
                   onClick={() => select(peer.id, peer.level, peer.building)}
                   lead={<DeviceIcon type={peer.type} />}

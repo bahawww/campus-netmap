@@ -174,13 +174,17 @@
   --edge-top: 64px; /* header 52px + pudar 12px; konten mulai di bawahnya (pt main) agar tidak kabur saat diam */
 
   /* Garis rambut struktur (PLAN D9). Nama --rule-*, bukan --hairline-* (namespace itu milik figur Hairline).
-     .dark ada di elemen yang sama (html), jadi color-mix membaca --fw-border/--fw-bg tema aktif. */
+     Warna = teks tema yang ditipiskan (tembus pandang), bukan abu-abu padat: satu garis tetap terbaca tipis di atas
+     setiap permukaan (latar halaman, kartu Astryx, kolom daftar) karena kontrasnya ikut permukaan di bawahnya.
+     .dark ada di elemen yang sama (html), jadi color-mix membaca --fw-fg tema aktif. */
   --rule-w: 1px;
-  --rule-color: color-mix(in oklab, var(--fw-border), var(--fw-bg) 25%);
+  --rule-color: color-mix(in oklab, var(--fw-fg) 12%, transparent);
+  /* Inset kiri panel terbelah: pita (h1), kepala daftar, dan isi baris mulai di x yang sama (= talang halaman sempit, px-5) */
+  --split-x: 1.25rem;
 }
-/* Layar 2x: garis 0.5px (satu piksel perangkat) dengan warna penuh supaya tetap terbaca */
+/* Layar 2x: garis 0.5px (satu piksel perangkat), sedikit lebih pekat supaya tetap terbaca */
 @media (min-resolution: 2dppx) {
-  :root { --rule-w: 0.5px; --rule-color: var(--fw-border); }
+  :root { --rule-w: 0.5px; --rule-color: color-mix(in oklab, var(--fw-fg) 20%, transparent); }
 }
 
 /* ---- Blur: satu-satunya file yang boleh memakai backdrop-filter (tests/shim.test.ts). ----

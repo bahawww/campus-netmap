@@ -271,14 +271,14 @@ export default function Devices({ id }: { id?: string }) {
         </TabList>
       </div>
       {/* Baris disclosure selebar header: hover sampai tepi, garis rambut header tepat di bawahnya */}
-      <div className="-mx-3 -mb-3 flex flex-col">
+      <div className="-mx-(--split-x) -mb-3 flex flex-col">
         <div className="flex items-center">
           <button
             type="button"
             aria-expanded={advancedOpen}
             aria-controls={advancedId}
             onClick={() => setAdvancedOpen((v) => !v)}
-            className="flex min-h-10 min-w-0 flex-1 items-center gap-2 px-3 py-2 text-left text-body text-(--color-fg) transition-[background-color] duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--color-accent)"
+            className="flex min-h-10 min-w-0 flex-1 items-center gap-2 px-(--split-x) py-2 text-left text-body text-(--color-fg) transition-[background-color] duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--color-accent)"
           >
             <ChevronRight
               aria-hidden="true"
@@ -293,12 +293,12 @@ export default function Devices({ id }: { id?: string }) {
             )}
           </button>
           {hasFilters && (
-            <span className="shrink-0 pr-2">
+            <span className="shrink-0 pr-[calc(var(--split-x)_-_0.75rem)]">
               <Button size="sm" variant="ghost" label="Reset" icon={<RotateCcw aria-hidden="true" className="size-4 shrink-0" />} onClick={resetFilters} />
             </span>
           )}
         </div>
-        <div id={advancedId} hidden={!advancedOpen} className="enter grid grid-cols-2 gap-2 rule-t p-3">
+        <div id={advancedId} hidden={!advancedOpen} className="enter grid grid-cols-2 gap-2 rule-t px-(--split-x) py-3">
         <Selector
           label="Filter jenis"
           isLabelHidden
@@ -349,7 +349,7 @@ export default function Devices({ id }: { id?: string }) {
   const list = !data ? (
     <ListSkeleton label="Memuat daftar perangkat" />
   ) : !all.length ? (
-    <div className="p-3">
+    <div className="px-(--split-x) py-3">
       <EmptyState
         isCompact
         title="Belum ada perangkat"
@@ -358,7 +358,7 @@ export default function Devices({ id }: { id?: string }) {
       />
     </div>
   ) : !rows.length ? (
-    <div className="p-3">
+    <div className="px-(--split-x) py-3">
       <EmptyState
         isCompact
         title="Tidak ada perangkat yang cocok"

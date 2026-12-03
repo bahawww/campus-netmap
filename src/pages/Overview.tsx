@@ -159,7 +159,7 @@ export function AttentionPanel({ className }: { className?: string }) {
                       title={a.name}
                       emphasis
                       meta={
-                        // detail sudah memuat tingkatnya ("Mati", "Anomali 0.92", "Latensi 120 ms"), jadi label tingkat tidak diulang
+                        // detail sudah memuat tingkatnya ("Mati", "Anomali 0,92", "Latensi 120 ms"), jadi label tingkat tidak diulang
                         <Meta className="tabular-nums" items={[a.detail, a.building]} />
                       }
                       trail={
@@ -172,7 +172,8 @@ export function AttentionPanel({ className }: { className?: string }) {
                   ))}
                 </ol>
                 {more > 0 && (
-                  <span className="flex">
+                  // -ms-3 = padding tombol ghost sm: teks segaris dengan judul baris di atasnya
+                  <span className="-ms-3 flex">
                     <Button
                       label={expanded ? 'Tampilkan lebih sedikit' : `Tampilkan ${more} lainnya`}
                       variant="ghost"
@@ -507,7 +508,8 @@ export default function Overview() {
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
           {/* Panel lebih dulu di DOM: di bawah 1024px ia di atas peta, urutan baca = urutan visual. Dari lg ia pindah ke kolom kanan. */}
-          <AttentionPanel className="lg:col-start-2 lg:row-start-1" />
+          {/* Dari lg panel menempel saat peta + daftar gedung (lebih tinggi) digulir, jadi kolom kanan tidak menyisakan ruang kosong */}
+          <AttentionPanel className="lg:sticky lg:top-4 lg:col-start-2 lg:row-start-1 lg:self-start" />
           {/* Tanpa enter: MapPanel memuat viewTransitionName netmap-map; animasi masuk akan menyembunyikan target morf peta. */}
           <Suspense fallback={<MapPanelFallback className="lg:col-start-1 lg:row-start-1" />}>
             <MapPanel className="lg:col-start-1 lg:row-start-1" />

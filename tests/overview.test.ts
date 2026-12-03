@@ -71,7 +71,7 @@ describe('attentionList: mati > anomali > latensi tinggi', () => {
     const l = attentionList(B, devs, f)
     expect(l.map((x) => x.id)).toEqual(['d2', 'd1', 'n2', 'n1', 'l2', 'l1'])
     expect(l.map((x) => x.level)).toEqual(['down', 'down', 'anomaly', 'anomaly', 'latency', 'latency'])
-    expect(l[2].detail).toBe('Anomali 0.95')
+    expect(l[2].detail).toBe('Anomali 0,95')
     expect(l[4].detail).toBe('Latensi 40 ms')
   })
   it('satu baris per perangkat di tingkat tertingginya (mati + anomali = mati)', () => {

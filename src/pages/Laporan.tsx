@@ -466,7 +466,7 @@ export default function Laporan({ building }: { building?: string }) {
       title="Laporan"
       subtitle={rep && !loading && summary ? `Target ${pct(rep.target, 0)} · ${below} gedung di bawah target` : 'SLA, uptime, dan ekspor dokumen jaringan kampus.'}
       actions={
-        <SegmentedControl label="Periode laporan" value={days} onChange={(v) => setDays(v as Days)}>
+        <SegmentedControl label="Periode laporan" layout="fill" className="sm:w-48" value={days} onChange={(v) => setDays(v as Days)}>
           <SegmentedControlItem value="7" label="7 hari" />
           <SegmentedControlItem value="30" label="30 hari" />
         </SegmentedControl>
@@ -482,7 +482,7 @@ export default function Laporan({ building }: { building?: string }) {
   )
 
   const list = err ? (
-    <div className="p-3">{retryState}</div>
+    <div className="px-(--split-x) py-3">{retryState}</div>
   ) : loading && !rep ? (
     <ListSkeleton label="Memuat daftar gedung" />
   ) : (
@@ -500,7 +500,7 @@ export default function Laporan({ building }: { building?: string }) {
         />
       </SplitOption>
       {rep && listRows.length === 0 && (
-        <div className="p-3">
+        <div className="px-(--split-x) py-3">
           <EmptyState isCompact title="Belum ada data pemantauan" description={`Tidak ada sampel status dalam ${days} hari terakhir.`} />
         </div>
       )}
@@ -580,7 +580,7 @@ export default function Laporan({ building }: { building?: string }) {
         />
 
         {loading ? (
-          <section aria-label="Memuat ringkasan SLA" className="grid grid-cols-2 gap-px overflow-hidden rounded-card border border-(--color-hairline) bg-(--color-hairline) @3xl:grid-cols-4 print:hidden">
+          <section aria-label="Memuat ringkasan SLA" className="grid grid-cols-2 gap-px overflow-hidden rounded-card border border-(--color-hairline) bg-(--color-hairline) bg-clip-padding @3xl:grid-cols-4 print:hidden">
             {Array.from({ length: 4 }, (_, i) => (
               <div key={i} className="flex flex-col gap-2 bg-(--color-bg) p-4">
                 <Skeleton width={96} height={14} />
@@ -590,14 +590,14 @@ export default function Laporan({ building }: { building?: string }) {
             ))}
           </section>
         ) : rep && effective === CAMPUS && summary ? (
-          <section aria-label="Ringkasan SLA kampus" className="fade-in grid grid-cols-2 gap-px overflow-hidden rounded-card border border-(--color-hairline) bg-(--color-hairline) @3xl:grid-cols-4">
+          <section aria-label="Ringkasan SLA kampus" className="fade-in grid grid-cols-2 gap-px overflow-hidden rounded-card border border-(--color-hairline) bg-(--color-hairline) bg-clip-padding @3xl:grid-cols-4">
             <Stat label="Uptime rata-rata" value={upPct(summary.avgUptime, rep.target)} sub={`Target ${pct(rep.target, 0)}`} warn={summary.avgUptime !== null && summary.avgUptime < rep.target} />
             <Stat label="Memenuhi target" value={`${summary.met}/${summary.monitored}`} sub={summary.below > 0 ? `${summary.below} gedung di bawah target` : 'Semua gedung sesuai target'} />
             <Stat label="Total insiden" value={String(summary.totalIncidents)} sub={`Dalam ${days} hari terakhir`} />
             <Stat label="Cakupan data" value={pctOf(summary.avgCoverage, 1)} sub={summary.avgCoverage < 80 ? 'Sampel pemantauan sebagian' : 'Rata-rata sampel tersedia'} warn={summary.avgCoverage < 80} />
           </section>
         ) : rep && selRow ? (
-          <section aria-label={`Ringkasan SLA ${selRow.name}`} className="fade-in grid grid-cols-2 gap-px overflow-hidden rounded-card border border-(--color-hairline) bg-(--color-hairline) @3xl:grid-cols-4">
+          <section aria-label={`Ringkasan SLA ${selRow.name}`} className="fade-in grid grid-cols-2 gap-px overflow-hidden rounded-card border border-(--color-hairline) bg-(--color-hairline) bg-clip-padding @3xl:grid-cols-4">
             <Stat label="Uptime" value={upPct(selRow.uptime, rep.target)} sub={`Target ${pct(rep.target, 0)}`} warn={selRow.uptime !== null && selRow.uptime < rep.target} />
             <Stat label="RTT rata-rata" value={selRow.rtt === null ? '-' : unit(selRow.rtt, 'ms', 1)} sub={`${selRow.devices?.length ?? 0} perangkat`} />
             <Stat label="Insiden" value={String(selRow.incidents)} sub={`Down terlama ${dur(selRow.longestDown)}`} />
@@ -606,9 +606,10 @@ export default function Laporan({ building }: { building?: string }) {
         ) : null}
 
         {showReport && (
-          // section: landmark laporan; container-type normal agar kueri @3xl tabel tetap mengukur lebar detail, bukan isi Panel
-          <section aria-label={reportLabel} className="[&>div]:[container-type:normal]">
+          // container={false}: kueri @3xl tabel mengukur lebar detail, bukan isi Panel
           <Panel
+            as="section"
+            container={false}
             title={reportLabel}
             subtitle="Uptime dihitung dari sampel pemantauan; jam tanpa sampel tidak dihitung sebagai down."
           >
@@ -628,11 +629,12 @@ export default function Laporan({ building }: { building?: string }) {
               <EmptyState isCompact icon={<EmptyFigure name="Plot" label="Plot: belum ada perangkat dipantau" />} title="Belum ada perangkat" description="Gedung ini belum punya perangkat yang dipantau." />
             )}
           </Panel>
-          </section>
         )}
 
-        <section id="ekspor" aria-label="Pusat ekspor" className="print:hidden">
         <Panel
+          as="section"
+          id="ekspor"
+          className="print:hidden"
           title="Pusat ekspor"
           subtitle={`Semua format dokumen dalam satu tempat. PDF denah dan Label QR mengikuti pilihan di daftar: ${scopeName}.`}
         >
@@ -665,7 +667,6 @@ export default function Laporan({ building }: { building?: string }) {
             })}
           </ul>
         </Panel>
-        </section>
       </div>
     </div>
   )

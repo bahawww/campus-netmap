@@ -22,8 +22,15 @@ describe('Meta', () => {
   it('hanya item terakhir yang terpotong, dengan title teks penuhnya', () => {
     const { container } = render(<Meta items={['10.0.1.11', 'LTB', 'Lantai 1 ruang server utama']} />)
     const items = [...container.firstElementChild!.children].filter((e) => e.getAttribute('aria-hidden') !== 'true')
-    expect(items.map((e) => e.className)).toEqual(['shrink-0 whitespace-nowrap', 'shrink-0 whitespace-nowrap', 'min-w-0 truncate'])
+    expect(items.map((e) => e.className)).toEqual(['shrink-0 whitespace-nowrap', 'shrink-0 whitespace-nowrap', 'min-w-[4ch] truncate'])
     expect(items[2].getAttribute('title')).toBe('Lantai 1 ruang server utama')
+  })
+
+  it('item terakhir punya lebar minimum, jadi tidak menyusut ke 0 dan meninggalkan · menggantung', () => {
+    const { container } = render(<Meta items={['Terbuka', '03 Des, 21.50']} />)
+    const last = container.firstElementChild!.lastElementChild!
+    expect(last.className).toMatch(/\bmin-w-\[4ch\]/)
+    expect(last.className).not.toContain('min-w-0')
   })
 
   it('satu item: tanpa pemisah', () => {
@@ -74,6 +81,14 @@ describe('ListRow', () => {
     expect(row.className).toContain('tree-last')
     expect(row.className).toContain('grid-cols-[minmax(0,1fr)]')
     expect(row.querySelector('[title="AP 3"]')).not.toBeNull()
+  })
+
+  it('as="button" meneruskan type dan disabled ke tombol', () => {
+    const { container } = render(<ListRow as="button" type="button" disabled title="Router 9" />)
+    const row = container.firstElementChild as HTMLButtonElement
+    expect(row.tagName).toBe('BUTTON')
+    expect(row.type).toBe('button')
+    expect(row.disabled).toBe(true)
   })
 })
 

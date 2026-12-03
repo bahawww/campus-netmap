@@ -36,7 +36,8 @@ export function PageHeader({
           ? <div className="line-clamp-2 text-body text-(--color-muted)" title={typeof subtitle === 'string' ? subtitle : undefined}>{subtitle}</div>
           : <Text as="div" type="supporting" color="secondary">{subtitle}</Text>)}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {/* Pita ringkas di bawah sm: aksi turun selebar penuh dan isinya merentang (D8: kontrol segmen selebar penuh) */}
+      {actions && <div className={cx('flex flex-wrap items-center gap-2', compact && 'max-sm:basis-full max-sm:[&>*]:flex-1')}>{actions}</div>}
     </header>
   )
 }

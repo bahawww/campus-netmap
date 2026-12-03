@@ -243,7 +243,7 @@ export function AlarmSplit({ rows, all, selectedId, edit, now, search, listHeade
     detailRef,
   })
 
-  const list = listState ?? (ordered.length === 0 ? <div className="fade-in p-3">{empty}</div> : (
+  const list = listState ?? (ordered.length === 0 ? <div className="fade-in px-(--split-x) py-3">{empty}</div> : (
     // fade-in: daftar memudar masuk saat menggantikan kerangka atau saat filter berganti (key)
     <div key={listKey} ref={listRef} role="listbox" aria-label="Daftar alarm" onKeyDown={nav.onKeyDown} className="fade-in">
       {ordered.map(({ alarm: a, child }, i) => {
@@ -262,9 +262,7 @@ export function AlarmSplit({ rows, all, selectedId, edit, now, search, listHeade
             selected={a.id === selectedId}
             tabbable={id === nav.tabbableId}
             pending={ops.find((o) => o.target === `alarm:${a.id}`)?.status}
-            // Siku pohon lokal: garis tegak tepat di bawah pusat titik induk (x 16px di kotak padding), garis datar berhenti 4px sebelum titik anak.
-            // SplitOption tree memakai x 22px yang jatuh 6px di kanan titik induk (dicatat di PLAN §6 W0 follow-ups).
-            className={child ? cx(lastChild ? 'tree-last' : 'tree-mid', 'pl-8 [--tree-w:12px] [--tree-x:calc(1rem-var(--rule-w)/2)]') : undefined}
+            tree={child ? (lastChild ? 'last' : 'mid') : undefined}
           >
             {/* Anatomi D4 dengan satu beda: durasi hanya di baris judul, meta membentang di bawahnya supaya "3× Telegram" tidak terpotong */}
             <span className="grid grid-cols-[1rem_minmax(0,1fr)_auto] items-center gap-x-3">

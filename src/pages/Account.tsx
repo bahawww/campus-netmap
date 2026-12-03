@@ -99,7 +99,7 @@ export default function Account() {
         </div>
 
         {/* Garis rambut bawaan nyaris tak terlihat di permukaan konten non-bleed; pakai warna border sampai token W0 diperbaiki */}
-        <div className="flex flex-col divide-rule rule-t pt-6 [--rule-color:var(--color-border)]">
+        <div className="flex flex-col divide-rule rule-t pt-6">
           <SettingRow title="Peran dan izin" desc={role ? `${ROLE[role].desc} Peran hanya bisa diubah oleh admin.` : 'Peran hanya bisa diubah oleh admin.'}>
             <ul className="flex flex-col gap-2">
               {PERMS.map((p) => {

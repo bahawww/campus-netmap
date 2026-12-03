@@ -13,7 +13,7 @@ import { cx } from '../ui'
 import { PageHeader } from '../components/PageHeader'
 import { ListRow, Meta, Ticker } from '../components/Row'
 import { TableSkeleton } from '../components/Skeletons'
-import { ListSkeleton } from '../components/SplitPane'
+import { ListSkeleton, SplitBand } from '../components/SplitPane'
 import { toast, useToastStore } from '../toast'
 import { num } from '../format'
 import { FMT, anomalyStateLabel, sevDot, sevLabel } from '../alarmView'
@@ -567,9 +567,8 @@ export default function Alarms({ id }: { id?: string }) {
   return (
     <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Alarm', href: selectedId !== null ? `/alarm${search}` : undefined }, ...(selectedId !== null ? [{ label: `Alarm #${selectedId}` }] : [])]} bleed="split">
       <div className="flex h-full min-h-0 flex-col">
-        {/* Pita halaman (anatomi pita SplitPane, dipasang di sini agar TabList tetap terpasang lintas tab dan garis tabnya meluncur).
-            Layar sempit dengan detail terbuka: seluruh tinggi untuk detail. */}
-        <div className={cx('flex shrink-0 flex-col gap-3 rule-b px-5 pt-4 sm:px-8 print:border-0', selectedId !== null && 'max-lg:hidden')}>
+        {/* Pita di luar SplitPane agar TabList tetap terpasang lintas tab (garis tab meluncur). Layar sempit dengan detail terbuka: seluruh tinggi untuk detail. */}
+        <SplitBand hideNarrow={selectedId !== null}>
           <PageHeader
             density="compact"
             title="Alarm & pemeliharaan"
@@ -605,7 +604,7 @@ export default function Alarms({ id }: { id?: string }) {
             <Tab value="maintenance" label="Pemeliharaan" endContent={windows.length > 0 ? <Ticker value={windows.length} /> : undefined} />
             <Tab value="anomali" label="Anomali" endContent={activeAnomalies > 0 ? <Ticker value={activeAnomalies} /> : undefined} />
           </TabList>
-        </div>
+        </SplitBand>
 
         <div role="tabpanel" aria-label={TAB_LABEL[tab]} className="min-h-0 flex-1">
           {tab === 'aktif' && (
@@ -644,7 +643,7 @@ export default function Alarms({ id }: { id?: string }) {
                   !initTried && now === 0 ? (
                     <ListSkeleton label="Memuat daftar alarm aktif…" />
                   ) : !ok && now === 0 ? (
-                    <div className="p-3">
+                    <div className="px-(--split-x) py-3">
                       <Banner
                         status="error"
                         title="Gagal memuat alarm aktif"
@@ -704,7 +703,7 @@ export default function Alarms({ id }: { id?: string }) {
                   doneLoading ? (
                     <ListSkeleton label="Memuat riwayat alarm…" />
                   ) : doneError ? (
-                    <div className="p-3">
+                    <div className="px-(--split-x) py-3">
                       <Banner
                         status="error"
                         title="Gagal memuat riwayat alarm"
@@ -731,13 +730,13 @@ export default function Alarms({ id }: { id?: string }) {
           )}
 
           {tab === 'maintenance' && (
-            <div className="h-full overflow-y-auto px-5 pt-4 pb-6 sm:px-8 sm:pt-6 sm:pb-8">
+            <div className="h-full overflow-y-auto px-(--split-x) pt-4 pb-6 sm:pt-6 sm:pb-8">
               <div className="mx-auto max-w-[1440px]"><MaintenanceTab edit={edit} now={now} /></div>
             </div>
           )}
 
           {tab === 'anomali' && (
-            <div className="h-full overflow-y-auto px-5 pt-4 pb-6 sm:px-8 sm:pt-6 sm:pb-8">
+            <div className="h-full overflow-y-auto px-(--split-x) pt-4 pb-6 sm:pt-6 sm:pb-8">
               <div className="mx-auto max-w-[1440px]"><AnomaliesTab /></div>
             </div>
           )}
