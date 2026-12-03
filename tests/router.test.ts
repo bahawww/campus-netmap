@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { readQueryParam, writeQueryParam } from '../src/router'
+import { readQueryParam, reportPath, userPath, writeQueryParam } from '../src/router'
 
 describe('query string helpers (useQueryState)', () => {
   it('readQueryParam membaca nilai valid dan mengembalikan default saat kosong atau tidak valid', () => {
@@ -21,5 +21,14 @@ describe('query string helpers (useQueryState)', () => {
     expect(writeQueryParam('?node=sw-1&b=gd-a', 'view', 'topologi', 'peta')).toBe('?node=sw-1&b=gd-a&view=topologi')
     expect(writeQueryParam('?node=sw-1&view=topologi&b=gd-a', 'view', 'peta', 'peta')).toBe('?node=sw-1&b=gd-a')
     expect(writeQueryParam('?view=topologi', 'view', 'peta', 'peta')).toBe('')
+  })
+})
+
+describe('jalur seleksi panel terbelah', () => {
+  it('titik ditulis %2E supaya server statis tidak menganggapnya ekstensi berkas (404), dan tetap kembali utuh saat didekode', () => {
+    expect(userPath('rina.prasetyo')).toBe('/akses/rina%2Eprasetyo')
+    expect(decodeURIComponent(userPath('rina.prasetyo').split('/')[2])).toBe('rina.prasetyo')
+    expect(reportPath('gedung a/b')).toBe('/laporan/gedung%20a%2Fb')
+    expect(reportPath('kampus')).toBe('/laporan/kampus')
   })
 })

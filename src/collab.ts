@@ -15,6 +15,8 @@ export const maps = {
   devices: ydoc.getMap<unknown>('devices'),
   links: ydoc.getMap<unknown>('links'),
   doors: ydoc.getMap<unknown>('doors'),
+  pins: ydoc.getMap<unknown>('pins'),
+  views: ydoc.getMap<unknown>('views'),
 }
 
 // Log perubahan (siapa mengubah apa, kapan): Y.Array bersama, tidak ikut undo
@@ -25,13 +27,39 @@ export const useLog = create<{ log: LogEntry[] }>(() => ({ log: [] }))
 export const LOCAL = 'local' // origin edit lokal: hanya ini yang bisa di-undo (edit orang lain tidak ikut)
 export const SEED = 'seed'
 
-export const undoManager = new Y.UndoManager(Object.values(maps), { trackedOrigins: new Set([LOCAL]), captureTimeout: 500 })
+const MAX_UNDO = 200
+const hasLiveRight = (item: Y.Item) => {
+  for (let r = item.right; r; r = r.right) if (!r.deleted) return true
+  return false
+}
+// Cegah Y.UndoManager menghapus entri Y.Map saat undo bila nilai lama gagal dipulihkan akibat sisipan bersamaan klien lain
+const canUndoDelete = (item: Y.Item): boolean => {
+  if (!undoManager.undoing || item.parentSub === null || hasLiveRight(item)) return true
+  for (let cur: Y.Item | null = item; cur && cur.id.client === ydoc.clientID;) {
+    const left: Y.Item['left'] = cur.left
+    if (!cur.origin) return left === null
+    if (!(left instanceof Y.Item)) return false
+    if (left.id.client !== cur.origin.client || left.id.clock + left.length - 1 !== cur.origin.clock) return false
+    cur = left
+  }
+  return true
+}
+
+export const undoManager = new Y.UndoManager(Object.values(maps), {
+  trackedOrigins: new Set([LOCAL]),
+  captureTimeout: 500,
+  deleteFilter: canUndoDelete,
+})
 
 export const useUndo = create<{ canUndo: boolean; canRedo: boolean }>(() => ({ canUndo: false, canRedo: false }))
 const syncUndo = () => useUndo.setState({ canUndo: undoManager.undoStack.length > 0, canRedo: undoManager.redoStack.length > 0 })
+undoManager.on('stack-item-added', () => {
+  if (undoManager.undoStack.length > MAX_UNDO) undoManager.undoStack.splice(0, undoManager.undoStack.length - MAX_UNDO)
+})
 ;(['stack-item-added', 'stack-item-popped', 'stack-cleared'] as const).forEach((ev) => undoManager.on(ev, syncUndo))
 export const undo = () => undoManager.undo()
 export const redo = () => undoManager.redo()
+export const clearUndo = () => undoManager.clear()
 // Urungkan semua perubahan yang dibuat di sesi ini (perubahan orang lain tetap)
 export const undoAll = () => { undoManager.stopCapturing(); while (undoManager.undoStack.length) undoManager.undo() }
 

@@ -24,7 +24,7 @@ export default function DataPanel({ ctx }: { ctx: EditorCtx }) {
   return (
     <div>
       <div className="mb-3 flex items-center justify-between gap-2 border-b border-(--color-border) pb-2">
-        <Button variant="ghost" size="sm" className="-ml-1.5" icon={<ArrowLeft aria-hidden="true" className="size-3.5" />} onClick={() => setShowData(false)}>
+        <Button variant="ghost" size="sm" className="-ml-1.5" icon={<ArrowLeft aria-hidden="true" className="size-4 shrink-0" />} onClick={() => setShowData(false)}>
           Kembali
         </Button>
         <span className="text-caption font-title text-(--color-fg)">Data &amp; riwayat</span>

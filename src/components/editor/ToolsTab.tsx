@@ -2,14 +2,18 @@ import { useDataStore } from '../../dataStore'
 import { useEditor, type Tool } from '../../editorStore'
 import { type DeviceType, type LinkKind } from '../../types'
 import { useState } from 'react'
-import { center, distM, insideNear, open, pointInBuilding, pointInRing, type Pt } from '../../geo'
-import { check, chk, cx, grid2, h2, hint, input, label as labelCls, row, section, select as selectCls, summary, tools } from '../../ui'
+import { center, distM, floorShape, insideNear, open, pointInBuilding, pointInRing, type Pt } from '../../geo'
+import { cx, grid2, h2, hint, input, label as labelCls, row, section, select as selectCls, summary, tools } from '../../ui'
 import { Button } from '../ui/Button'
 import { NumField } from '../inspectors'
 import { LINKS } from '../editorConsts'
 import { webmcpFormProps, webmcpParamProps } from '../../webmcp'
 import { toast } from '../ui/Toast'
 import { type EditorCtx } from './ctx'
+import LayersPanel from './LayersPanel'
+import { num } from '../../format'
+import { runAutoRouteFloor } from '../../cableRouteActions'
+import ApPlannerSection from './ApPlannerSection'
 
 const TOOLS: { id: Tool; label: string; hint: string }[] = [
   { id: 'select', label: 'Pilih', hint: 'Klik ruangan (Shift = tambah pilihan, Ctrl+A = semua). Shift+seret = kotak pilih. Seret titik bulat = bentuk, kotak = ukuran, lingkaran tengah = geser. Klik titik kecil di sisi = tambah titik; klik dua kali titik = hapus. Panah = geser 0,5 m (Shift 5 m).' },
@@ -20,10 +24,10 @@ const TOOLS: { id: Tool; label: string; hint: string }[] = [
 // Jarak penggaris saat ini: komponen kecil sendiri karena ikut berubah di setiap gerakan kursor
 function RulerM() {
   const m = useEditor((s) => (s.draft.length >= 2 ? distM(s.draft[0], s.draft[1]) : s.draft.length && s.cursor ? distM(s.draft[0], s.cursor) : 0))
-  return <>{m.toFixed(2)}</>
+  return <>{num(m, 2)}</>
 }
 export default function ToolsTab({ ctx }: { ctx: EditorCtx }) {
-  const { level, ed, tool, draft, clip, showLinks, showLabels, toggleView, building, sel, devName, dev, data, goTo } = ctx
+  const { level, ed, tool, draft, clip, building, sel, devName, dev, data, goTo, floorLinks } = ctx
   // Tujuan tambah perangkat: gedung + ruangan dipilih dari daftar (tanpa seret di peta). '' = gedung aktif / titik bebas di lantai aktif.
   const [addBid, setAddBid] = useState('')
   const [addRoom, setAddRoom] = useState('')
@@ -51,7 +55,7 @@ export default function ToolsTab({ ctx }: { ctx: EditorCtx }) {
               const ring = open(r.geometry.coordinates[0])
               const n = data.devices.features.filter((f) => f.properties.building === tb.id && f.properties.level === lv && pointInRing(f.geometry.coordinates as Pt, ring)).length
               pt = insideNear(ring, center(ring), n)
-            } else pt = pointInBuilding(tb as { outline: Pt[]; holes?: Pt[][] })
+            } else pt = pointInBuilding(floorShape(tb, lv))
             if (!pt) return toast.error('Tidak ada titik kosong di dalam denah gedung. Pilih ruangan.')
             const [id] = useDataStore.getState().addDevices(tb.id, lv, [{
               pt,
@@ -94,17 +98,18 @@ export default function ToolsTab({ ctx }: { ctx: EditorCtx }) {
               <select name="type" defaultValue="switch" className={selectCls} {...webmcpParamProps('Device type: router, switch, ap, or server.')}>
                 <option value="router">Router</option>
                 <option value="switch">Switch</option>
-                <option value="ap">Access Point</option>
+                <option value="ap">Access point</option>
                 <option value="server">Server</option>
               </select>
             </label>
             <label className={labelCls}>IP <input name="ip" placeholder="192.168.1.10" className={input} {...webmcpParamProps('Optional IPv4 address.')} /></label>
           </div>
           <label className={labelCls}>MAC <input name="mac" placeholder="AA:BB:CC:DD:EE:FF" className={input} {...webmcpParamProps('Optional MAC address.')} /></label>
-          <Button type="submit" variant="primary" size="sm" className="w-full">+ Tambah perangkat</Button>
+          <Button type="submit" variant="secondary" size="sm" className="w-full">+ Tambah perangkat</Button>
         </form>
       </details>
-      <div className="mt-4 rounded-ctl border border-(--color-border) bg-(--color-surface) p-3">
+      <ApPlannerSection ctx={ctx} />
+      <div className="mt-4 rounded-ctl bg-(--color-surface) p-3">
         <div className="text-caption font-title text-(--color-muted)">Alat aktif</div>
         <div className="text-body font-title text-(--color-fg)">{TOOLS.find((t) => t.id === tool)?.label ?? tool}</div>
         <p className={cx(hint, 'mt-1.5')}>{TOOLS.find((t) => t.id === tool)?.hint}</p>
@@ -128,11 +133,12 @@ export default function ToolsTab({ ctx }: { ctx: EditorCtx }) {
           </select>
         </label>
       </div>
-      <h2 className={h2}>Tampilan</h2>
+      <LayersPanel ctx={ctx} />
+      <h2 className={h2}>Jaringan &amp; kabel</h2>
       <div className={tools}>
-        <label className={chk}><input type="checkbox" className={check} checked={showLinks} onChange={() => toggleView('showLinks')} /> Kabel</label>
-        <label className={chk}><input type="checkbox" className={check} checked={showLabels} onChange={() => toggleView('showLabels')} /> Label</label>
-        <label className={chk} title="Ukuran & luas di bawah nama ruangan saat zoom dekat"><input type="checkbox" className={check} checked={ed.showDims} onChange={ed.toggleDims} /> Ukuran ruangan</label>
+        <Button variant="secondary" size="md" disabled={!floorLinks.length} title="Rutekan semua kabel di lantai aktif melewati koridor" onClick={runAutoRouteFloor}>
+          Rutekan semua kabel di lantai ini
+        </Button>
       </div>
       <h2 className={h2}>Salin &amp; tempel</h2>
       <div className={tools}>

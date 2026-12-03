@@ -78,8 +78,8 @@ describe('kontrak keterbacaan Kiosk TV/proyektor (Opsi 0)', () => {
     expect(code).not.toMatch(/text-\[[0-9.]+(?:px|rem|em)\]/)
   })
 
-  it('angka utama memakai Geist Mono tabular-nums berukuran 40-64px (text-wall / text-5xl / text-6xl)', () => {
-    expect(code).toContain('font-mono')
+  it('angka utama memakai sans tabular-nums berukuran 40-64px (text-wall / text-5xl / text-6xl)', () => {
+    expect(code).not.toContain('font-mono')
     expect(code).toContain('tabular-nums')
     expect(code).toContain('text-wall')
     expect(code).toContain('text-5xl')

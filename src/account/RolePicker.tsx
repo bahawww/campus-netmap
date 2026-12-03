@@ -8,7 +8,7 @@ export function RolePicker({ defaultValue, label }: { defaultValue: Role; label:
       {ROLES.map((r) => (
         <label
           key={r}
-          className="flex cursor-pointer gap-2.5 rounded-ctl border border-(--color-border) bg-(--color-bg) p-3 transition-colors duration-(--motion-dur-fast) hover:border-(--color-border-strong) has-checked:border-(--color-accent) has-checked:bg-(--color-surface-accent) has-focus-visible:outline-2 has-focus-visible:outline-(--color-accent) has-focus-visible:outline-offset-2 motion-reduce:transition-none"
+          className="flex cursor-pointer gap-3 rounded-ctl border border-(--color-border) bg-(--color-bg) p-3 transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:border-(--color-border-strong) has-checked:border-(--color-accent) has-checked:bg-(--color-surface-accent) has-focus-visible:outline-2 has-focus-visible:outline-(--color-accent) has-focus-visible:outline-offset-2 motion-reduce:transition-none"
         >
           <input type="radio" name="role" value={r} defaultChecked={r === defaultValue} className="mt-0.5 size-4 shrink-0 cursor-pointer accent-(--color-accent) focus-visible:outline-none" />
           <span className="flex min-w-0 flex-col gap-0.5">

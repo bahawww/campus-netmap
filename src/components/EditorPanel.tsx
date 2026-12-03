@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { useIssues } from '../checks'
 import { follow, me, undoAll } from '../collab'
 import { textOn, cx, h3, hint } from '../ui'
 import { ArrowLeft, ArrowRight, Check, CircleHelp, Database, Eye, Layers, MoreVertical, PanelLeftClose, PencilRuler, RotateCcw, Search, ShieldCheck, SlidersHorizontal, X } from '../icons'
@@ -17,8 +19,10 @@ import ListTab from './editor/ListTab'
 import { RotateFlip } from './editor/shared'
 
 // Cangkang panel editor: header, tab, dan kaki. Isi tiap tab ada di ./editor/*; state & turunan data bersama di ./editor/ctx.
-export default function EditorPanel({ onCollapse }: { onCollapse?: () => void }) {
+// topHost / inspectorHost: slot di atas peta (desktop). Kosong (ponsel) = Selesai, status, dan inspektor tetap di dalam panel/sheet.
+export default function EditorPanel({ onCollapse, topHost, inspectorHost }: { onCollapse?: () => void; topHost?: HTMLElement | null; inspectorHost?: HTMLElement | null }) {
   const ctx = useEditorCtx()
+  const issues = useIssues((s) => s.issues)
   const [menuOpen, setMenuOpen] = useState(false)
   const [confirmUndoAll, setConfirmUndoAll] = useState(false)
   const menuWrapRef = useRef<HTMLDivElement>(null)
@@ -50,8 +54,9 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
   useEffect(() => { if (!hasPast) setConfirmUndoAll(false) }, [hasPast])
 
   if (!ctx) return null
-  const { ed, select, setEditing, draft, past, sync, synced, peers, following, myName, tab, setTab, setDismissedSelKey, showData, setShowData, issues, hasSelection, selKey, showInspector, selSummary } = ctx
-  const tabActive = !showInspector && !showData && !ed.help
+  const { ed, select, setEditing, draft, past, sync, synced, peers, following, myName, tab, setTab, setDismissedSelKey, showData, setShowData, hasSelection, selKey, showInspector, selSummary } = ctx
+  const inlineInspector = showInspector && !inspectorHost
+  const tabActive = !inlineInspector && !showData && !ed.help
 
   const syncState = sync === 'offline'
     ? { label: 'Offline', textCls: 'text-(--color-error)', dotCls: 'bg-(--color-error)', title: 'Offline: perubahan tersimpan di browser dan dikirim saat tersambung lagi' }
@@ -64,40 +69,24 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
     setConfirmUndoAll(true)
   }
 
-  return (
-    <aside aria-label="Panel editor peta" className="flex min-h-0 flex-1 flex-col bg-(--color-bg) text-(--color-fg)">
-      <div className="flex-none border-b border-(--color-border) px-3.5 pt-3 pb-2.5">
-        <div className="mb-2.5 flex items-center gap-2">
-          <span className="flex size-7 items-center justify-center rounded-ctl bg-(--color-surface-2) text-(--color-fg)">
-            <PencilRuler aria-hidden="true" className="size-4" />
-          </span>
-          <h1 className="text-title font-title whitespace-nowrap text-(--color-fg)">Editor peta</h1>
-          <span
-            role="status"
-            className={cx('ml-auto flex items-center gap-1.5 text-caption font-title whitespace-nowrap', syncState.textCls)}
-            title={syncState.title}
-          >
-            <span aria-hidden="true" className={cx('size-2 rounded-full', syncState.dotCls)} />
-            {syncState.label}
-          </span>
-          {onCollapse && (
-            <IconButton
-              label="Sembunyikan panel"
-              title="Sembunyikan panel (Ctrl+\)"
-              variant="ghost"
-              size="sm"
-              className="max-[700px]:hidden"
-              icon={<PanelLeftClose aria-hidden="true" className="size-4" />}
-              onClick={onCollapse}
-            />
-          )}
-        </div>
-        <div className="flex items-center gap-1.5">
+  const inspectorPortal = inspectorHost && hasSelection ? createPortal(
+    <section aria-label="Properti pilihan" className="map-float pointer-events-auto flex max-h-full min-h-0 flex-col overflow-hidden">
+      <div className="flex flex-none items-center justify-between gap-2 border-b border-(--color-border) py-2 pr-2 pl-4">
+        <span className="min-w-0 truncate text-caption font-title text-(--color-fg)">{selSummary}</span>
+        <IconButton label="Lepas pilihan" title="Lepas pilihan (Esc, ] sembunyikan)" variant="ghost" size="sm" icon={<X aria-hidden="true" className="size-4 shrink-0" />} onClick={() => select([])} />
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto p-4"><SelectionInspector ctx={ctx} /></div>
+    </section>,
+    inspectorHost,
+  ) : null
+
+  const rowEl = (
+        <div className="flex items-center gap-2">
           <Button
             variant="primary"
             size="md"
-            className="flex-1"
-            icon={<Check aria-hidden="true" className="size-4" />}
+            className={cx(!topHost && "flex-1")}
+            icon={<Check aria-hidden="true" className="size-4 shrink-0" />}
             onClick={() => setEditing(false)}
           >
             Selesai
@@ -111,24 +100,24 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
               aria-haspopup="menu"
               aria-expanded={menuOpen}
               onClick={() => setMenuOpen((v) => !v)}
-              className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-(--color-border-strong) bg-(--color-bg) text-(--color-fg) transition-colors duration-(--motion-dur-fast) hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:size-11"
+              className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-ctl border border-(--color-border-strong) bg-(--color-bg) text-(--color-fg) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:size-11"
             >
-              <MoreVertical aria-hidden="true" className="size-4" />
+              <MoreVertical aria-hidden="true" className="size-4 shrink-0" />
             </button>
             {menuOpen && (
               <div
                 role="menu"
                 aria-label="Opsi sesi edit"
-                className="absolute top-full right-0 z-30 mt-1.5 w-60 rounded-card border border-(--color-border) bg-(--color-bg) p-1.5 shadow-float"
+                className="enter absolute top-full right-0 z-30 mt-2 w-60 rounded-card border border-(--color-border) bg-(--color-bg) p-1 shadow-float"
               >
                 <button
                   type="button"
                   role="menuitem"
                   disabled={!past}
                   onClick={startUndoAll}
-                  className="flex w-full cursor-pointer items-start gap-2 rounded-ctl px-2.5 py-2 text-left text-caption text-(--color-error) transition-colors duration-(--motion-dur-fast) hover:bg-(--color-surface-error) focus-visible:outline-2 focus-visible:outline-(--color-accent) disabled:cursor-default disabled:opacity-45 pointer-coarse:min-h-11"
+                  className="flex w-full cursor-pointer items-start gap-2 rounded-ctl px-3 py-2 text-left text-caption text-(--color-error) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface-error) focus-visible:outline-2 focus-visible:outline-(--color-accent) disabled:cursor-default disabled:opacity-45 pointer-coarse:min-h-11"
                 >
-                  <RotateCcw aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+                  <RotateCcw aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
                   <span className="min-w-0 flex-1">
                     <span className="block font-title">Urungkan semua</span>
                     <span className="block text-micro text-(--color-muted)">
@@ -140,6 +129,9 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
             )}
           </div>
         </div>
+  )
+  const belowEl = (
+    <>
         <InlineConfirm
           open={confirmUndoAll && past}
           onOpenChange={setConfirmUndoAll}
@@ -148,7 +140,7 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
           confirmText="Urungkan semua"
           danger
           size="sm"
-          className="mt-2"
+          className="mt-2 w-full"
           onConfirm={() => {
             undoAll()
             setEditing(false)
@@ -156,14 +148,14 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
           onCancel={() => menuBtnRef.current?.focus()}
         />
         {peers.length > 0 && (
-          <div className="mt-2 flex flex-wrap gap-1.5">
+          <div className="mt-2 flex flex-wrap justify-end gap-2">
             {peers.map((p) => (
               <button
                 key={p.id}
                 type="button"
                 aria-pressed={following === p.id}
                 className={cx(
-                  'inline-flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-0.5 text-caption font-title transition-opacity duration-(--motion-dur-fast) focus-visible:outline-2 focus-visible:outline-(--color-accent) pointer-coarse:min-h-11',
+                  'inline-flex cursor-pointer items-center gap-1 rounded-ctl border px-3 py-0.5 text-caption font-title transition-opacity duration-(--motion-dur-fast) ease-(--motion-ease-out) focus-visible:outline-2 focus-visible:outline-(--color-accent) pointer-coarse:min-h-11',
                   following === p.id
                     ? 'border-(--color-accent) ring-2 ring-(--color-accent) ring-offset-2 ring-offset-(--color-bg)'
                     : 'border-transparent opacity-90 hover:opacity-100',
@@ -172,11 +164,60 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
                 title={following === p.id ? 'Berhenti menonton' : `Tonton ${p.user.name}: kamera mengikuti dia`}
                 onClick={() => follow(following === p.id ? null : p.id)}
               >
-                {following === p.id && <Eye aria-hidden="true" className="size-3.5 shrink-0" />}
+                {following === p.id && <Eye aria-hidden="true" className="size-4 shrink-0" />}
                 <span>{p.user.name}</span>
               </button>
             ))}
           </div>
+        )}
+    </>
+  )
+  const topPortal = topHost ? createPortal(
+    <div className="pointer-events-auto relative flex items-center gap-3">
+        <span
+          role="status"
+          className={cx('flex items-center gap-2 text-caption font-title whitespace-nowrap', syncState.textCls)}
+          title={syncState.title}
+        >
+          <span aria-hidden="true" className={cx('size-2 rounded-full', syncState.dotCls)} />
+          <span className="max-[1100px]:sr-only">{syncState.label}</span>
+        </span>
+      {rowEl}
+      <div className="absolute top-full right-0 mt-2 w-80 empty:hidden">{belowEl}</div>
+    </div>,
+    topHost,
+  ) : null
+
+  return (
+    <aside aria-label="Panel editor peta" className="flex min-h-0 flex-1 flex-col bg-transparent text-(--color-fg)">
+      {topPortal}
+      {inspectorPortal}
+      <div className="flex-none border-b border-(--color-border) px-4 pt-4 pb-3">
+        <div className="mb-3 flex items-center gap-2">
+          <span className="flex size-7 items-center justify-center rounded-ctl bg-(--color-surface-2) text-(--color-fg)">
+            <PencilRuler aria-hidden="true" className="size-4 shrink-0" />
+          </span>
+          <h1 className="text-title font-title whitespace-nowrap text-(--color-fg)">Editor peta</h1>
+          <span className="ml-auto flex items-center gap-2">
+            {!topHost && <span role="status" className={cx('flex items-center gap-2 text-caption font-title whitespace-nowrap', syncState.textCls)} title={syncState.title}><span aria-hidden="true" className={cx('size-2 rounded-full', syncState.dotCls)} />{syncState.label}</span>}
+            {onCollapse && (
+              <IconButton
+                label="Sembunyikan panel"
+                title="Sembunyikan panel ([ atau Ctrl+\)"
+                variant="ghost"
+                size="sm"
+                className="max-[700px]:hidden"
+                icon={<PanelLeftClose aria-hidden="true" className="size-4 shrink-0" />}
+                onClick={onCollapse}
+              />
+            )}
+          </span>
+        </div>
+        {!topHost && (
+          <>
+            {rowEl}
+            {belowEl}
+          </>
         )}
         {ed.mode !== 'building' && (
           <Tabs
@@ -186,15 +227,15 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
             label="Tab editor"
             value={tabActive ? tab : null}
             onChange={(id) => { setTab(id); setShowData(false); ed.setHelp(false); if (hasSelection) setDismissedSelKey(selKey) }}
-            className="mt-2.5"
+            className="mt-3"
             items={[
-              { id: 'struktur', label: 'Struktur', icon: <Layers className="size-4" aria-hidden="true" /> },
-              { id: 'alat', label: 'Alat', icon: <SlidersHorizontal className="size-4" aria-hidden="true" /> },
-              { id: 'daftar', label: 'Cari', icon: <Search className="size-4" aria-hidden="true" /> },
+              { id: 'struktur', label: 'Struktur', icon: <Layers className="size-4 shrink-0" aria-hidden="true" /> },
+              { id: 'alat', label: 'Alat', icon: <SlidersHorizontal className="size-4 shrink-0" aria-hidden="true" /> },
+              { id: 'daftar', label: 'Cari', icon: <Search className="size-4 shrink-0" aria-hidden="true" /> },
               {
                 id: 'periksa',
                 label: 'Periksa',
-                icon: <ShieldCheck className="size-4" aria-hidden="true" />,
+                icon: <ShieldCheck className="size-4 shrink-0" aria-hidden="true" />,
                 badge: issues.length > 0 ? (
                   <span className={cx('absolute top-0.5 right-1 min-w-4 rounded-full px-1 text-center text-micro leading-4 font-figure text-(--color-on-fill) tabular-nums', issues.some((x) => x.sev === 'err') ? 'bg-(--color-error-fill)' : 'bg-(--color-warning-fill)')}>
                     {issues.length}
@@ -206,7 +247,7 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
         )}
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-3.5 py-3">
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
         {ed.help ? (
           <HelpPanel onClose={() => ed.setHelp(false)} />
         ) : showData ? (
@@ -218,13 +259,13 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
             <RotateFlip title="Putar denah gedung (seluruh lantai ikut) mengelilingi titik tengah" />
             <p className={hint}>Mode gedung: seret titik bulat = bentuk, kotak aksen = ukuran, lingkaran tengah = geser (seluruh lantai ikut). Klik gedung lain untuk memilihnya. Ukuran/bentuk tidak boleh lebih kecil dari isi gedung. Zoom jauh menampilkan gedung, zoom dekat menampilkan lantai.</p>
           </>
-        ) : showInspector ? (
+        ) : inlineInspector ? (
           <>
             <div className="mb-2 flex items-center justify-between gap-2 border-b border-(--color-border) pb-2">
-              <Button variant="ghost" size="sm" className="-ml-1.5" icon={<ArrowLeft aria-hidden="true" className="size-3.5" />} onClick={() => setDismissedSelKey(selKey)}>
+              <Button variant="ghost" size="sm" className="-ml-1.5" icon={<ArrowLeft aria-hidden="true" className="size-4 shrink-0" />} onClick={() => setDismissedSelKey(selKey)}>
                 Tab
               </Button>
-              <Button variant="ghost" size="sm" title="Lepas pilihan (Esc)" icon={<X aria-hidden="true" className="size-3.5" />} onClick={() => select([])}>
+              <Button variant="ghost" size="sm" title="Lepas pilihan (Esc)" icon={<X aria-hidden="true" className="size-4 shrink-0" />} onClick={() => select([])}>
                 Lepas
               </Button>
             </div>
@@ -232,14 +273,14 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
           </>
         ) : (
           <>
-            {hasSelection && (
-              <div className="mb-2.5 flex items-center justify-between gap-2 rounded-ctl border border-(--color-accent)/35 bg-(--color-surface-accent) px-2.5 py-1.5 text-caption text-(--color-fg)">
+            {hasSelection && !inspectorHost && (
+              <div className="mb-3 flex items-center justify-between gap-2 rounded-card border border-(--color-accent)/35 bg-(--color-surface-accent) px-3 py-2 text-caption text-(--color-fg)">
                 <span className="min-w-0 truncate">Terpilih: <strong className="font-title">{selSummary}</strong></span>
                 <Button
                   variant="ghost"
                   size="sm"
                   className="shrink-0 text-(--color-accent)"
-                  iconEnd={<ArrowRight aria-hidden="true" className="size-3.5" />}
+                  iconEnd={<ArrowRight aria-hidden="true" className="size-4 shrink-0" />}
                   onClick={() => setDismissedSelKey('')}
                 >
                   Properti
@@ -247,7 +288,7 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
               </div>
             )}
             {!hasSelection && !draft.length && tab === 'struktur' && (
-              <p className={cx(hint, 'mb-3 rounded-ctl border border-dashed border-(--color-border-strong) bg-(--color-surface) px-3 py-2.5')}>Klik ruangan, tangga, pintu, kabel, atau perangkat di peta untuk mengubahnya. Gambar baru lewat toolbar di atas peta (B kotak, P poligon, T tangga · ? = bantuan).</p>
+              <p className={cx(hint, 'mb-3 rounded-card border border-dashed border-(--color-border-strong) bg-(--color-surface) px-3 py-3')}>Klik ruangan, tangga, pintu, kabel, atau perangkat di peta untuk mengubahnya. Gambar baru lewat toolbar di atas peta (B kotak, P poligon, T tangga · ? = bantuan).</p>
             )}
             <TabPanel id="struktur" value={tab} idPrefix="editor-panel"><StructureTab ctx={ctx} /></TabPanel>
             <TabPanel id="alat" value={tab} idPrefix="editor-panel"><ToolsTab ctx={ctx} /></TabPanel>
@@ -257,7 +298,7 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
         )}
       </div>
 
-      <div className="flex-none border-t border-(--color-border) bg-(--color-surface) px-3.5 py-2">
+      <div className="flex-none border-t border-(--color-border) bg-(--color-surface) px-4 py-3">
         <div className="flex items-center gap-2" title="Nama akunmu: terlihat oleh editor lain dan tercatat di riwayat">
           <span
             aria-hidden="true"
@@ -271,7 +312,7 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
             variant="secondary"
             size="sm"
             pressed={showData && !ed.help}
-            icon={<Database aria-hidden="true" className="size-3.5" />}
+            icon={<Database aria-hidden="true" className="size-4 shrink-0" />}
             onClick={() => {
               if (ed.help) { ed.setHelp(false); setShowData(true) }
               else setShowData((v) => !v)
@@ -285,7 +326,7 @@ export default function EditorPanel({ onCollapse }: { onCollapse?: () => void })
             variant="secondary"
             size="sm"
             pressed={ed.help}
-            icon={<CircleHelp aria-hidden="true" className="size-3.5" />}
+            icon={<CircleHelp aria-hidden="true" className="size-4 shrink-0" />}
             onClick={() => {
               if (!ed.help) setShowData(false)
               ed.setHelp(!ed.help)

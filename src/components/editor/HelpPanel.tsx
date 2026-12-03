@@ -3,18 +3,21 @@ import { cx, kbd } from '../../ui'
 import { Button } from '../ui/Button'
 
 const SHORTCUTS: [string, string][] = [
-  ['V', 'Pilih'], ['B', 'Kotak (di mode gedung: denah gedung baru)'], ['P', 'Poligon'], ['T', 'Tangga; T lagi = ganti bentuk: lurus, bordes tengah, U'], ['O', 'Void: kotak ber-X = bukaan tanpa lantai'], ['D', 'Pintu (klik di sisi ruangan)'], ['M', 'Penggaris'], ['K', 'Kabel'], ['1-4', 'Router / Switch / AP / Server'],
-  ['X', 'Mode fokus (grid + penggaris, peta disembunyikan)'], ['F', 'Zoom ke pilihan / gedung'], ['L', 'Kunci / buka kunci ruangan'], ['R / Shift+R', 'Putar ±90°'],
-  ['Ctrl+C / V / D', 'Salin / tempel / duplikat'], ['Ctrl+J', 'Gabungkan ruangan terpilih jadi satu'], ['Ctrl+Z / Y', 'Undo / redo (hanya perubahanmu)'], ['Ctrl+A', 'Pilih semua'], ['Tab / Shift+Tab (fokus di peta)', 'Pilih objek berikutnya / sebelumnya di lantai ini'], ['Delete', 'Hapus pilihan'], ['Panah (Shift)', 'Geser 0,5 m (5 m)'],
+  ['V', 'Pilih'], ['B', 'Kotak (di mode gedung: denah gedung baru)'], ['P', 'Poligon'], ['T', 'Tangga; T lagi = ganti bentuk: lurus, bordes tengah, U'], ['O', 'Void: kotak ber-X = bukaan tanpa lantai'], ['D', 'Pintu (klik di sisi ruangan)'], ['S', 'Potong ruangan: klik dua titik garis potong (ruangan cekung bisa jadi 3+ bagian)'], ['M', 'Penggaris'], ['K', 'Kabel'], ['1-4', 'Router / Switch / AP / Server'],
+  ['X', 'Mode fokus (grid + penggaris, peta disembunyikan)'], ['F', 'Zoom ke pilihan / gedung'], ['L', 'Kunci / buka kunci ruangan'], ['U', 'Tampil / sembunyikan denah latar lantai ini'], ['R / Shift+R', 'Putar ±90°'],
+  ['Ctrl+C / V / D', 'Salin / tempel / duplikat'], ['Ctrl+J', 'Gabungkan ruangan terpilih jadi satu'], ['Ctrl+Z / Y', 'Undo / redo (hanya perubahanmu)'], ['Ctrl+A', 'Pilih semua'], ['Ctrl+Shift+A', 'Pilih yang serupa (jenis/tipe sama di lantai ini)'], ['Klik kanan / tahan lama / Shift+F10', 'Menu aksi di peta (fokus di peta untuk Shift+F10)'], ['Tab / Shift+Tab (fokus di peta)', 'Pilih objek berikutnya / sebelumnya di lantai ini'], ['Delete', 'Hapus pilihan'], ['Panah (Shift)', 'Geser 0,5 m (5 m)'],
   ['Shift+klik / Shift+seret', 'Tambah pilihan / kotak pilih'], ['Shift saat gambar', 'Ortho 45° (kotak: persegi)'], ['Alt (tahan)', 'Matikan snap sementara'], ['F3 / F8', 'Snap / ortho on-off'],
   ['Ketik angka saat gambar', '5x3 + Enter (kotak), 4 atau 4a90 + Enter (poligon/ukur)'], ['Enter / Esc', 'Selesai poligon / batal'], ['?', 'Buka lembar ini'],
 ]
 
 const FEATURES: [string, string][] = [
+  ['Penomoran otomatis', 'Pilih minimal dua ruangan atau perangkat, lalu buka Penomoran otomatis di panel: pola {n} {nn} {l} {gedung}, pratinjau lama → baru, peringatan bentrok, satu kali undo.'],
   ['Gedung > lantai > ruangan', 'Tiga level dengan warna berbeda. Ruangan, perangkat, dan pintu tidak bisa keluar dari denah gedung; gedung tidak boleh saling menimpa.'],
   ['Overview', 'Awal: semua gedung tersorot. Zoom dekat = langsung terlihat isi lantai dasar semua gedung. Klik gedung (di peta atau daftar) untuk masuk; zoom out manual = kembali ke overview.'],
   ['Mode fokus', 'Peta dasar diganti kanvas netral berisi grid per meter dan penggaris (titik nol di pojok kiri-bawah gedung). Di luar denah gedung diredam. Garis bidik mengikuti kursor.'],
   ['Tangga', 'Pilih bentuk (lurus, bordes tengah, U) dan lantai tujuan di toolbar, lalu gambar kotaknya mulai dari ujung bawah: tangga tampil di semua lantai dari asal sampai tujuan dengan jejak yang sama. Geser, ubah ukuran, atau ganti bentuk di satu lantai = semua lantai ikut. Klik tangga untuk melihat jumlah anak tangga dan peringatan kenyamanan; ubah rentang lantai (Dari / Sampai), bentuk, atau arah di panel kiri.'],
+  ['Potong ruangan', 'Alat pisau (S): garis dua klik memotong ruangan terpilih, atau semua ruangan yang ditembus penuh. Hasil potongan memakai nama "Nama (2)"; kode dikosongkan, pintu dan perangkat ikut ke bagian yang sesuai. Satu Undo membatalkan semuanya. Tangga, void, dan ruangan terkunci tidak bisa dipotong.'],
+  ['Layer', 'Tab Alat > Layer: sembunyikan atau kunci per kategori (ruangan, koridor, tangga, void, pintu, perangkat, kabel, label, denah latar). Objek di layer tersembunyi/terkunci tidak ikut klik, Ctrl+A, Tab, atau kotak pilih. Hanya tampilanmu, tersimpan di browser.'],
   ['Pintu', 'Menempel di sisi ruangan, bisa digeser sepanjang sisi, lebar bisa diatur. Ikut bergerak/terhapus bersama ruangannya.'],
   ['Perangkat & kabel', 'Router/switch/AP/server dengan model, MAC, port, preset. Kabel UTP/fiber/wireless, rute siku otomatis, belokan manual, panjang otomatis, peringatan port kelebihan.'],
   ['Snap ala CAD', 'Titik sudut/tengah sisi/perangkat, garis bantu sejajar, ukuran sama, grid. Ketik ukuran pasti. Dimensi tampil langsung.'],
@@ -26,6 +29,7 @@ const FEATURES: [string, string][] = [
   ['Analisis jaringan', 'Jalur kabel terpendek antar dua perangkat (meter, hop) dan dampak jika satu perangkat mati; hasilnya disorot di peta dan di diagram topologi.'],
   ['Topologi', 'Tab "Topologi": diagram otomatis router, switch, dan AP. Klik perangkat untuk membukanya di peta.'],
   ['Coverage WiFi', 'Perkiraan sinyal AP per lantai (heatmap), memperhitungkan tembok dan daya pancar AP. Persentase area tanpa sinyal layak ikut dihitung.'],
+  ['Rencana AP otomatis', 'Di tab Alat > "Rencana AP otomatis": hitung titik AP baru secara greedy memakai model sinyal yang sama dengan heatmap, pratinjau penanda bernomor di peta, lalu terapkan sekaligus dalam satu langkah undo.'],
   ['Port', 'Kotak port per perangkat: hijau = terpakai, merah = bentrok. Di mode edit bisa isi VLAN/catatan per port dan memasang kabel ke port.'],
   ['Laporan', 'PDF denah per lantai + tabel, dan Excel inventaris perangkat/kabel (panel kiri > Laporan).'],
   ['Riwayat & versi', 'Log siapa mengubah apa, snapshot otomatis tiap ±5 menit, simpan versi bernama, dan kembalikan seluruh data ke versi lama (di panel editor).'],
@@ -34,6 +38,7 @@ const FEATURES: [string, string][] = [
   ['Lantai', 'Urutan lantai bisa ditukar (naik/turun). Lantai baru bisa disisipkan di bawah lantai aktif, termasuk di paling bawah untuk basement. Tinggi tiap lantai bisa diatur (bawaan 3,5 m) dan dipakai untuk panjang kabel antar lantai serta jumlah anak tangga.'],
   ['Info ruangan', 'Ruangan punya kode/nomor, fungsi, dan kapasitas. Kode tampil di label peta; ukuran dan luas tampil di bawah nama saat zoom dekat (bisa dimatikan di tab Alat).'],
   ['Pilih banyak', 'Shift+klik atau Shift+seret: panel menampilkan rata/sebar, samakan ukuran, gabung, putar, warna, jenis, dan kunci untuk semua yang terpilih.'],
+  ['Menu klik-kanan & palette', 'Klik kanan objek di peta (atau tahan 500 ms di layar sentuh, atau Shift+F10) membuka menu aksi yang berlaku untuk pilihan. Aksi yang sama ada di Ctrl+K, grup "Editor". Klik kanan lalu seret tetap memutar peta.'],
   ['Layar sentuh', 'Seret pegangan dan objek terpilih dengan satu jari; dua jari = geser/zoom peta.'],
   ['Gabung ruangan', 'Pilih 2 ruangan atau lebih, lalu klik "Gabungkan ruangan" (atau Ctrl+J). Syarat: satu lantai, tidak terkunci, dan saling bersentuhan atau bertumpuk; kalau tidak, muncul pesan dan tidak ada yang berubah. Hasilnya satu poligon dengan nama dan properti ruangan yang pertama dipilih. Pintu di dinding bersama dibuang karena kini ada di dalam ruangan, pintu lain ikut ke ruangan hasil. Tautan tangga dan nama ruang di perangkat ikut diperbarui.'],
   ['Gabung lantai', 'Centang 2 lantai atau lebih di daftar lantai, lalu klik "Gabungkan N lantai ke …". Ruangan, perangkat, dan pintu pindah ke lantai terendah yang dicentang; lantai lainnya dihapus dan lantai di atasnya turun level. Tangga yang tadinya menghubungkan lantai-lantai itu kehilangan tujuannya karena kini satu lantai.'],
@@ -45,7 +50,7 @@ export default function HelpPanel({ onClose }: { onClose: () => void }) {
   return (
     <section aria-label="Bantuan & pintasan editor">
       <div className="mb-3 flex items-center justify-between gap-2 border-b border-(--color-border) pb-2">
-        <Button variant="ghost" size="sm" className="-ml-1.5" icon={<ArrowLeft aria-hidden="true" className="size-3.5" />} onClick={onClose}>
+        <Button variant="ghost" size="sm" className="-ml-1.5" icon={<ArrowLeft aria-hidden="true" className="size-4 shrink-0" />} onClick={onClose}>
           Kembali
         </Button>
         <h2 className="text-caption font-title text-(--color-fg)">Bantuan &amp; pintasan editor</h2>

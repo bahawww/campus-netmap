@@ -1,6 +1,8 @@
 import { useEffect } from 'react'
 import { redo, undo } from '../collab'
+import { editorActions } from '../editorActions'
 import { mods, useEditor } from '../editorStore'
+import { togglePlanHidden } from '../planActions'
 import type { DeviceType } from '../types'
 
 // Pintasan keyboard editor (gaya CAD): dipasang selama panel editor terbuka
@@ -8,12 +10,13 @@ export function useEditorShortcuts() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return
+      if (e.target instanceof Element && e.target.closest('[role=menu]')) return // menu klik-kanan menangani tombolnya sendiri
       const s = useEditor.getState()
       const mod = e.ctrlKey || e.metaKey
       const k = e.key.toLowerCase()
       const step = e.shiftKey ? 5 : 0.5
       // Ketik ukuran saat menggambar (CAD dynamic input)
-      if (!mod && s.draft.length && ['rect', 'brect', 'stair', 'void', 'poly', 'bpoly', 'ruler'].includes(s.tool)) {
+      if (!mod && s.draft.length && ['rect', 'brect', 'stair', 'void', 'poly', 'bpoly', 'ruler', 'split'].includes(s.tool)) {
         if (/^[0-9.,xXa]$/.test(e.key) || (e.key === 'Backspace' && s.numInput)) { e.preventDefault(); s.typeKey(e.key); return }
         if (e.key === 'Enter' && s.numInput) { e.preventDefault(); s.commitTyped(); return }
       }
@@ -29,6 +32,8 @@ export function useEditorShortcuts() {
         if (!bm && k === 'd') { s.setTool('door'); return }
         if (!bm && k === 'o') { s.setTool('void'); return }
         if (!bm && k === 't') { if (s.tool === 'stair') s.setStairKind(s.stairKind === 'straight' ? 'landing' : s.stairKind === 'landing' ? 'u' : 'straight'); else s.setTool('stair'); return } // T lagi = ganti bentuk
+        if (!bm && k === 's') { const ids = s.selectedIds; s.setTool('split'); s.select(ids); return } // pilihan dibawa: hanya ruangan itu yang dipotong
+        if (k === 'u') { togglePlanHidden(); return }
         if (k === 'x') { s.toggleFocus(); return }
         if (k === 'f') { s.requestFit(); return }
         if (k === 'l') { s.toggleLock(); return }
@@ -43,6 +48,7 @@ export function useEditorShortcuts() {
       else if (mod && k === 'c') s.copy()
       else if (mod && k === 'v') { e.preventDefault(); s.paste() }
       else if (mod && k === 'd') { e.preventDefault(); s.duplicate() }
+      else if (mod && e.shiftKey && k === 'a') { e.preventDefault(); const m = editorActions().find((x) => x.id === 'select-matching'); if (m?.enabled()) m.run() }
       else if (mod && k === 'a') { e.preventDefault(); s.selectAll() }
       else if (mod && k === 'j') { e.preventDefault(); s.mergeRooms() }
       // Tab hanya diambil alih saat fokus di peta/halaman; di panel tetap pindah fokus seperti biasa

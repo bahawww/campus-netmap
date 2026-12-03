@@ -9,7 +9,9 @@ import { useMapStore } from '../store'
 import type { DeviceProps, DeviceType } from '../types'
 import { DeviceHistory } from './Insights'
 import PortGrid from './PortGrid'
+import { LazyRackElevation } from './RackSection'
 import StatusSwitch from './StatusSwitch'
+import { formatRackSummary, rackName } from '../rack'
 import { cx, hint, item, sub } from '../ui'
 import DeviceIcon from './DeviceIcon'
 import { Badge } from './ui/Badge'
@@ -19,8 +21,9 @@ import { StatusBadge } from './ui/StatusBadge'
 import { toast } from './ui/Toast'
 import { floorLabel as floorLabelOf, floorName } from '../dataUtil'
 import { devicePath, onLinkClick } from '../router'
+import { unit } from '../format'
 
-const TYPE_LABEL: Record<DeviceType, string> = { router: 'Router', switch: 'Switch', ap: 'Access Point', server: 'Server' }
+const TYPE_LABEL: Record<DeviceType, string> = { router: 'Router', switch: 'Switch', ap: 'Access point', server: 'Server' }
 
 interface DeviceDetailProps {
   device: DeviceProps
@@ -102,7 +105,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
   return (
     <div className="space-y-3 text-body">
       <div className="flex items-center justify-between gap-2">
-        <Button variant="ghost" size="sm" className="-ml-1.5" icon={<ArrowLeft aria-hidden="true" className="size-3.5" />} onClick={onBack}>
+        <Button variant="ghost" size="sm" className="-ml-1.5" icon={<ArrowLeft aria-hidden="true" className="size-4 shrink-0" />} onClick={onBack}>
           Kembali
         </Button>
         <div className="flex items-center gap-1">
@@ -111,7 +114,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
             size="sm"
             title="Salin tautan QR perangkat"
             aria-label="Salin tautan QR perangkat"
-            icon={copied === 'qr' ? <Check aria-hidden="true" className="size-3.5 text-(--color-success)" /> : <QrCode aria-hidden="true" className="size-3.5" />}
+            icon={copied === 'qr' ? <Check aria-hidden="true" className="size-4 shrink-0 text-(--color-success)" /> : <QrCode aria-hidden="true" className="size-4" />}
             onClick={() => copyText('qr', qrUrl)}
           >
             {copied === 'qr' ? 'Tersalin' : 'QR'}
@@ -120,7 +123,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
             <Button
               variant="secondary"
               size="sm"
-              icon={<PencilRuler aria-hidden="true" className="size-3.5" />}
+              icon={<PencilRuler aria-hidden="true" className="size-4 shrink-0" />}
               onPointerEnter={onPreloadEditor}
               onFocus={onPreloadEditor}
               onClick={() => onEdit(device.id)}
@@ -133,7 +136,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
 
       <section className="rounded-ctl bg-(--color-surface) p-3">
         <div className="flex items-start gap-2">
-          <DeviceIcon type={device.type} className="mt-1 size-3.5" />
+          <DeviceIcon type={device.type} className="mt-1 size-4 shrink-0" />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
               <h2 className="min-w-0 truncate text-title font-title text-(--color-fg)">{device.name}</h2>
@@ -172,7 +175,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
         className={cx(buttonCls({ variant: 'primary', size: 'sm' }), 'w-full justify-between')}
       >
         <span>Buka halaman perangkat</span>
-        <ArrowUpRight aria-hidden="true" className="size-3.5" />
+        <ArrowUpRight aria-hidden="true" className="size-4 shrink-0" />
       </a>
 
       <section className="border-t border-(--color-border) pt-3 text-caption">
@@ -186,7 +189,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
                   label="Salin IP"
                   variant="ghost"
                   size="sm"
-                  icon={copied === 'ip' ? <Check aria-hidden="true" className="size-3.5 text-(--color-success)" /> : <Copy aria-hidden="true" className="size-3.5" />}
+                  icon={copied === 'ip' ? <Check aria-hidden="true" className="size-4 shrink-0 text-(--color-success)" /> : <Copy aria-hidden="true" className="size-4" />}
                   onClick={() => copyText('ip', device.ip)}
                 />
               )}
@@ -201,7 +204,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
                   label="Salin MAC"
                   variant="ghost"
                   size="sm"
-                  icon={copied === 'mac' ? <Check aria-hidden="true" className="size-3.5 text-(--color-success)" /> : <Copy aria-hidden="true" className="size-3.5" />}
+                  icon={copied === 'mac' ? <Check aria-hidden="true" className="size-4 shrink-0 text-(--color-success)" /> : <Copy aria-hidden="true" className="size-4" />}
                   onClick={() => copyText('mac', device.mac!)}
                 />
               </dd>
@@ -213,10 +216,22 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
               <dd className="truncate text-right text-(--color-fg)">{device.model}</dd>
             </div>
           )}
+          {rackName(device) && (
+            <div className="flex items-center justify-between gap-2">
+              <dt className="text-(--color-muted)">Rak</dt>
+              <dd className="truncate text-right text-(--color-fg) tabular-nums">{formatRackSummary(device)}</dd>
+            </div>
+          )}
           {device.type === 'ap' && device.txPower !== undefined && (
             <div className="flex items-center justify-between gap-2">
               <dt className="text-(--color-muted)">Daya pancar</dt>
               <dd className="text-(--color-fg) tabular-nums">{device.txPower} dBm</dd>
+            </div>
+          )}
+          {device.poeDrawW !== undefined && (
+            <div className="flex items-center justify-between gap-2">
+              <dt className="text-(--color-muted)">Daya PoE</dt>
+              <dd className="text-(--color-fg) tabular-nums">{device.poeDrawW} W</dd>
             </div>
           )}
           {device.notes && (
@@ -227,22 +242,35 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
 
       <section className="space-y-1.5 border-t border-(--color-border) pt-3">
         <div className="grid grid-cols-2 gap-1.5">
-          <Button variant="secondary" size="sm" icon={<Route aria-hidden="true" className="size-3.5" />} onClick={runPathFromHere}>
+          <Button variant="secondary" size="sm" icon={<Route aria-hidden="true" className="size-4 shrink-0" />} onClick={runPathFromHere}>
             Jalur dari sini
           </Button>
-          <Button variant="secondary" size="sm" icon={<ZapOff aria-hidden="true" className="size-3.5" />} onClick={runImpact}>
+          <Button variant="secondary" size="sm" icon={<ZapOff aria-hidden="true" className="size-4 shrink-0" />} onClick={runImpact}>
             Cek dampak mati
           </Button>
         </div>
         {hl?.kind === 'impact' && hl.source === device.id && (
-          <div className="flex items-center justify-between gap-2 rounded-ctl border border-(--color-error)/40 bg-(--color-surface-error) px-2.5 py-1.5 text-caption text-(--color-error) tabular-nums">
+          <div className="flex items-center justify-between gap-2 rounded-card border border-(--color-error)/40 bg-(--color-surface-error) px-2.5 py-1.5 text-caption text-(--color-error) tabular-nums">
             <span>Memutus {Math.max(0, hl.devices.length - 1)} perangkat · {hl.links.length} kabel</span>
             <Button variant="ghost" size="sm" className="text-(--color-error)" onClick={() => setHl(null)}>Hapus</Button>
           </div>
         )}
       </section>
 
-      <PortGrid dev={device} links={data.links} names={names} />
+      <PortGrid dev={device} links={data.links} names={names} devices={data.devices.features} />
+
+      {rackName(device) && (
+        <section className="border-t border-(--color-border) pt-3">
+          <LazyRackElevation
+            building={device.building}
+            rack={rackName(device)}
+            devices={data.devices.features.map((f) => f.properties)}
+            links={data.links}
+            selectedId={device.id}
+            onSelect={(d) => select(d.id, d.level, d.building)}
+          />
+        </section>
+      )}
 
       <section className="border-t border-(--color-border) pt-3">
         <h3 className="mb-1.5 text-micro font-title text-(--color-muted) tabular-nums">Tersambung ({neighbors.length})</h3>
@@ -261,7 +289,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
                   </span>
                   <small className={cx(sub, 'ml-4.5 truncate tabular-nums')}>
                     {link.kind}
-                    {meta ? ` · ${meta.meters.toFixed(1)} m` : ''}
+                    {meta ? ` · ${unit(meta.meters, 'm', 1)}` : ''}
                     {myPort || peerPort ? ` · ${myPort || '?'} → ${peerPort || '?'}` : ''}
                     {meta && meta.scope !== 'floor' ? ` · ${meta.scope === 'backbone' ? 'Backbone' : 'Antar lantai'} · ${floorLabel(peer)}` : ''}
                   </small>
