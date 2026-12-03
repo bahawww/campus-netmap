@@ -44,6 +44,26 @@ describe('Akun: ganti kata sandi optimistic', () => {
     expect(document.activeElement).toBe(old)
   })
 
+  it('menunggu server: baris diberi garis putus; gagal: toast Coba lagi mengirim ulang isian yang sama', async () => {
+    let n = 0
+    let release = () => {}
+    const fetchMock = vi.fn(() => { n++; return n === 1 ? new Promise<Response>((res) => { release = () => res(new Response(JSON.stringify({ ok: false, message: 'Server sibuk' }), { status: 500, headers: { 'content-type': 'application/json' } })) }) : new Promise<Response>(() => {}) })
+    vi.stubGlobal('fetch', fetchMock)
+    const { container } = render(<Account />)
+    fill('Sandi sekarang', 'lama-sekali')
+    fill('Sandi baru', 'baru-sekali')
+    fill('Ulangi sandi baru', 'baru-sekali')
+    submit()
+    expect(container.querySelector('[data-pending="pending"]')).toBeTruthy()
+    await act(async () => { release() })
+    await waitFor(() => expect(useToastStore.getState().items.some((t) => t.message === 'Server sibuk' && t.action?.label === 'Coba lagi')).toBe(true))
+    expect(container.querySelector('[data-pending="pending"]')).toBeNull()
+    act(() => { useToastStore.getState().items.find((t) => t.action)!.action!.onClick() })
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect((fetchMock.mock.calls[1] as unknown as [string, RequestInit])[1].body).toBe((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body)
+    expect(container.querySelector('[data-pending="pending"]')).toBeTruthy()
+  })
+
   it('ulangan tidak sama: tidak ada request, form tetap terbuka', () => {
     const fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)

@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useSync } from '../src/collab'
 import { observe, overlay, pendingCount, runOptimistic, usePending, type PendingOp } from '../src/pending'
@@ -15,7 +16,7 @@ const bad = (status: number, message: string) => new Response(JSON.stringify({ m
 const server = (ids: string[]) => ({ items: ids.map((id) => ({ id })) })
 
 beforeEach(() => { useSync.setState({ status: 'online' }) })
-afterEach(() => { vi.useRealTimers(); usePending.setState({ ops: [] }) })
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); usePending.setState({ ops: [] }) })
 
 describe('pending: overlay', () => {
   it('poll yang datang di tengah op tidak membatalkan overlay', async () => {
@@ -66,6 +67,21 @@ describe('pending: overlay', () => {
     expect(pendingCount()).toBe(2)
     useSync.setState({ status: 'online' })
     await vi.waitFor(() => expect(sent).toEqual(['a', 'b']))
+  })
+
+  it('koneksi putus di tengah request: op kembali ke antrean, terkirim ulang dengan key sama saat online', async () => {
+    const keys: string[] = []
+    let net = true
+    vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => net)
+    runOptimistic({ kind: 'ack', target: 'm', patch: {}, send: async (k) => { keys.push(k); if (keys.length === 1) { net = false; throw new TypeError('Failed to fetch') } return ok() }, landed: () => false })
+    await vi.waitFor(() => expect(keys.length).toBe(1))
+    await new Promise((r) => setTimeout(r, 0)) // penolakan jaringan sudah diproses
+    expect(usePending.getState().ops[0]).toMatchObject({ status: 'pending', sent: false })
+    net = true
+    window.dispatchEvent(new Event('online'))
+    await vi.waitFor(() => expect(keys.length).toBe(2))
+    expect(keys[0]).toBe(keys[1])
+    expect(usePending.getState().ops[0].status).toBe('pending')
   })
 })
 

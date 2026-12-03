@@ -31,6 +31,7 @@ export default function Account() {
   const [draft, setDraft] = useState<PwDraft | null>(null) // isian yang dikembalikan saat gagal; dikosongkan setelah sukses
   const [errs, setErrs] = useState<PwErr>({})
   const [failCount, setFailCount] = useState(0)
+  const [sending, setSending] = useState(false) // request sandi masih jalan: baris diberi garis putus
   const formRef = useRef<HTMLFormElement>(null)
 
   // Fokus ke sandi lama setelah form dibuka lagi karena gagal
@@ -42,6 +43,8 @@ export default function Account() {
   const okToast = useRef(0) // toast sukses optimistic; ditarik lagi kalau server menolak
   const fail = (d: PwDraft, message: string) => {
     useToastStore.getState().dismiss(okToast.current)
+    setSending(false)
+    toast.error(message, { action: { label: 'Coba lagi', onClick: () => start(d) } })
     setDraft(d)
     setErrs(errFor(message))
     setOpen(true)
@@ -68,7 +71,13 @@ export default function Account() {
     setErrs(bad)
     const first = firstInvalid(bad, ['old', 'pass', 'confirm'])
     if (first) return (formRef.current?.elements.namedItem(first) as HTMLInputElement | null)?.focus()
+    start(d)
+  }
+
+  function start(d: PwDraft) {
+    setErrs({})
     setOpen(false)
+    setSending(true)
     okToast.current = toast.success('Password diganti')
     void send(d)
   }
@@ -122,7 +131,9 @@ export default function Account() {
                 <Button type="submit" variant="primary" size="sm" label="Ganti kata sandi" className="self-start" />
               </form>
             ) : (
-              <Button variant="secondary" size="sm" label="Ganti kata sandi" onClick={() => setOpen(true)} className="self-start" />
+              <span data-pending={sending ? 'pending' : undefined} className="self-start">
+                <Button variant="secondary" size="sm" label="Ganti kata sandi" onClick={() => setOpen(true)} />
+              </span>
             )}
           </SettingRow>
 

@@ -262,6 +262,8 @@ function UserManage({ u, self, onDone }: { u: AuditUser; self: boolean; onDone: 
     submit(e)
   }
   const roleOp = usePending((s) => s.ops.filter((o) => o.kind === 'peran' && (o.patch as UserPatch).username === u.username).at(-1))
+  // Pilihan radio tidak terkontrol: form dipasang ulang tiap status op berubah, supaya gagal kembali ke role server
+  const shownRole = roleOp?.status === 'pending' ? (roleOp.patch as UserPatch).role : u.role
   // Role langsung berganti; gagal = kembali ke role server dengan alasan di bawah form
   const submitRole = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -284,9 +286,9 @@ function UserManage({ u, self, onDone }: { u: AuditUser; self: boolean; onDone: 
   return (
     <div className="flex flex-col divide-y divide-(--color-border)">
       <SettingRow title="Peran" desc="Menentukan apa yang boleh dilakukan akun ini. Sesi aktifnya dimuat ulang dengan izin baru.">
-        <form key={u.role} onSubmit={submitRole} data-pending={roleOp?.status} className="flex flex-col gap-3" {...webmcpFormProps({ name: 'admin_set_user_role', description: "Change a user's role (viewer, editor, admin)." })}>
+        <form key={`${shownRole}:${roleOp?.id ?? ''}:${roleOp?.status ?? ''}`} onSubmit={submitRole} data-pending={roleOp?.status} className="flex flex-col gap-3" {...webmcpFormProps({ name: 'admin_set_user_role', description: "Change a user's role (viewer, editor, admin)." })}>
           {hidden('role')}
-          <RolePicker defaultValue={u.role} label={`Peran ${u.username}`} />
+          <RolePicker defaultValue={shownRole} label={`Peran ${u.username}`} />
           <Button type="submit" size="sm" variant="secondary" label="Simpan peran" className="self-start" />
           {roleOp?.status === 'failed' && <p role="alert" className="text-caption text-(--color-error)">{roleOp.error}</p>}
         </form>
