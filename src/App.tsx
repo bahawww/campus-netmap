@@ -8,6 +8,9 @@ import Shell from './shell/Shell'
 import { EmptyState } from './formwork/ui'
 import { PanelSkeleton } from './components/ui/Skeleton'
 import { Toaster } from './components/ui/Toast'
+import { Theme } from '@astryxdesign/core/theme'
+import { themes, defaultThemeSlug } from './astryx-themes'
+import { useTheme } from './theme'
 
 const DigitalTwin = lazy(() => import('./pages/DigitalTwin'))
 const Overview = lazy(() => import('./pages/Overview'))
@@ -22,6 +25,7 @@ const Kiosk = lazy(() => import('./pages/Kiosk'))
 
 export default function App() {
   const path = useRoute((s) => s.path)
+  const mode = useTheme((s) => s.mode) // light | dark | system, sama dengan kelas .dark di src/theme.ts
   useEffect(() => { void useDataStore.getState().load(); startLive(); startMetrics(); startAlarms() }, [])
   // Tautan lama /d/<id> (label QR yang sudah tercetak): buka perangkat itu di peta penuh
   const legacy = /^\/d\/([^/]+)$/.exec(path)
@@ -37,7 +41,7 @@ export default function App() {
   const fallback = path === '/dinding' ? null : <Shell crumbs={[{ label: 'Jaringan kampus' }]}><PanelSkeleton /></Shell>
   // Toast sekali untuk semua halaman, di luar Suspense supaya tetap ada saat chunk dimuat
   return (
-    <>
+    <Theme theme={themes[defaultThemeSlug]} mode={mode}>
     <Suspense fallback={fallback}>
       {path === '/' ? <Overview />
         : path === '/digital-twin' ? <DigitalTwin />
@@ -56,6 +60,6 @@ export default function App() {
         )}
     </Suspense>
     <Toaster />
-    </>
+    </Theme>
   )
 }
