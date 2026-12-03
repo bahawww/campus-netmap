@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronUp, Merge, X } from '../../icons'
 import PlanPanel from '../PlanPanel'
 import { FLOOR_H } from '../../links'
+import { DEFAULT_SLAB_DB } from '../../rf'
 import { check, chk, cx, h2, hint, input, list as listCls, row, select as selectCls, tools } from '../../ui'
 import { Button, IconButton } from '../ui/Button'
 import { NumField } from '../inspectors'
@@ -12,9 +13,12 @@ import { ColorPick } from './shared'
 import { DEF } from './consts'
 import { resolveStoredColor } from '../../mapPalette'
 import BuildingSection from './BuildingSection'
+import FloorShape from './FloorShape'
+import { shapeSource } from '../../dataFloor'
+import { useDataStore } from '../../dataStore'
 
 export default function StructureTab({ ctx }: { ctx: EditorCtx }) {
-  const { level, setLevel, data, addFloor, renameFloor, removeFloor, updateFloor, swapFloors, mergeFloors, newFloor, setNewFloor, mergeFl, setMergeFl, copyFloor, setCopyFloor, mergeMode, setMergeMode, insertAt, setInsertAt, building, floors } = ctx
+  const { level, setLevel, data, rooms, addFloor, renameFloor, removeFloor, updateFloor, swapFloors, mergeFloors, newFloor, setNewFloor, mergeFl, setMergeFl, copyFloor, setCopyFloor, sameShape, setSameShape, mergeMode, setMergeMode, insertAt, setInsertAt, building, floors } = ctx
   return (
     <>
       <BuildingSection ctx={ctx} />
@@ -48,7 +52,7 @@ export default function StructureTab({ ctx }: { ctx: EditorCtx }) {
               <input
                 aria-label={`Nama ${f.name}`}
                 className={cx(
-                  'min-w-20 flex-1 rounded-full border px-1.5 py-1 text-body text-(--color-fg) focus:border-(--color-accent) focus-visible:outline-2 focus-visible:outline-(--color-accent)',
+                  'min-w-20 flex-1 rounded-chip border px-1.5 py-1 text-body text-(--color-fg) focus:border-(--color-accent) focus-visible:outline-2 focus-visible:outline-(--color-accent)',
                   f.level === level ? 'border-(--color-border-strong) bg-(--color-bg) font-title' : 'border-transparent bg-transparent',
                 )}
                 value={f.name}
@@ -63,8 +67,12 @@ export default function StructureTab({ ctx }: { ctx: EditorCtx }) {
                 variant="ghost"
                 size="sm"
                 disabled={f.level === floors.length - 1}
-                icon={<ChevronUp aria-hidden="true" className="size-3.5" />}
-                onClick={(e) => { e.stopPropagation(); swapFloors(building.id, f.level, f.level + 1); if (level === f.level) setLevel(f.level + 1); else if (level === f.level + 1) setLevel(f.level) }}
+                icon={<ChevronUp aria-hidden="true" className="size-4 shrink-0" />}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  if (!swapFloors(building.id, f.level, f.level + 1)) { toast.error('Tidak bisa menukar lantai: ada tangga yang tidak muat di bentuk lantai tengah.'); return }
+                  if (level === f.level) setLevel(f.level + 1); else if (level === f.level + 1) setLevel(f.level)
+                }}
               />
               <IconButton
                 label={`Turunkan ${f.name}`}
@@ -72,8 +80,12 @@ export default function StructureTab({ ctx }: { ctx: EditorCtx }) {
                 variant="ghost"
                 size="sm"
                 disabled={f.level === 0}
-                icon={<ChevronDown aria-hidden="true" className="size-3.5" />}
-                onClick={(e) => { e.stopPropagation(); swapFloors(building.id, f.level, f.level - 1); if (level === f.level) setLevel(f.level - 1); else if (level === f.level - 1) setLevel(f.level) }}
+                icon={<ChevronDown aria-hidden="true" className="size-4 shrink-0" />}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  if (!swapFloors(building.id, f.level, f.level - 1)) { toast.error('Tidak bisa menukar lantai: ada tangga yang tidak muat di bentuk lantai tengah.'); return }
+                  if (level === f.level) setLevel(f.level - 1); else if (level === f.level - 1) setLevel(f.level)
+                }}
               />
               <InlineConfirm
                 iconOnly
@@ -82,7 +94,7 @@ export default function StructureTab({ ctx }: { ctx: EditorCtx }) {
                 label={`Hapus ${f.name}`}
                 title={floors.length < 2 ? 'Lantai terakhir tidak bisa dihapus' : `Hapus ${f.name}`}
                 disabled={floors.length < 2}
-                icon={<X aria-hidden="true" className="size-3.5" />}
+                icon={<X aria-hidden="true" className="size-4 shrink-0" />}
                 question={`Hapus "${f.name}"?`}
                 body={`Beserta ${nr} ruangan dan ${nd} perangkatnya.`}
                 confirmText="Hapus"
@@ -104,10 +116,10 @@ export default function StructureTab({ ctx }: { ctx: EditorCtx }) {
           <p className={hint}>Centang 2 lantai atau lebih. Isinya pindah ke lantai terendah yang dicentang, lantai lainnya dihapus.</p>
           <div className={cx(row, 'flex-wrap')}>
             <InlineConfirm
-              variant="primary"
+              variant="secondary"
               size="md"
               disabled={ls.length < 2}
-              icon={<Merge aria-hidden="true" className="size-3.5 shrink-0" />}
+              icon={<Merge aria-hidden="true" className="size-4 shrink-0" />}
               title="Isi lantai lain (ruangan, perangkat, pintu) pindah ke lantai terendah yang dicentang; lantai yang digabung dihapus"
               label={ls.length >= 2 ? `Gabungkan ${ls.length} lantai ke ${tf?.name}` : 'Gabungkan'}
               question={`Gabungkan ${ls.length} lantai ke "${tf?.name}"?`}
@@ -124,7 +136,7 @@ export default function StructureTab({ ctx }: { ctx: EditorCtx }) {
         </>
       })() : (
         <div className={tools}>
-          <Button variant="secondary" size="md" icon={<Merge aria-hidden="true" className="size-3.5 shrink-0" />} onClick={() => setMergeMode(true)}>
+          <Button variant="secondary" size="md" icon={<Merge aria-hidden="true" className="size-4 shrink-0" />} onClick={() => setMergeMode(true)}>
             Gabung lantai…
           </Button>
         </div>
@@ -134,6 +146,9 @@ export default function StructureTab({ ctx }: { ctx: EditorCtx }) {
         return <>
           <NumField label={`Tinggi ${act?.name ?? 'lantai'} (m)`} value={act?.height ?? FLOOR_H} digits={2} step="0.1" min="2" onCommit={(v) => { if (v >= 2 && v <= 20) updateFloor(building.id, level, { height: v === FLOOR_H ? undefined : v }) }} />
           <p className={cx(hint, 'mt-1')}>Jarak lantai ke lantai. Dipakai untuk panjang kabel antar lantai dan jumlah anak tangga.</p>
+          <NumField label={`Redaman pelat ${act?.name ?? 'lantai'} (dB)`} value={act?.slabDb ?? DEFAULT_SLAB_DB} digits={0} step="1" min="0" max="40" onCommit={(v) => { if (v >= 0 && v <= 40) updateFloor(building.id, level, { slabDb: v === DEFAULT_SLAB_DB ? undefined : Math.round(v * 10) / 10 }) }} />
+          <p className={cx(hint, 'mt-1')}>Redaman sinyal WiFi antar lantai melalui pelat beton (0–40 dB, bawaan 14 dB).</p>
+          <FloorShape ctx={ctx} />
           <form
             className={cx(row, 'mt-4 flex-wrap')}
             onSubmit={(e) => {
@@ -141,9 +156,18 @@ export default function StructureTab({ ctx }: { ctx: EditorCtx }) {
               const fd = new FormData(e.currentTarget)
               const fname = String(fd.get('name') ?? newFloor).trim() || `Lantai ${floors.length + 1}`
               const pos = String(fd.get('position') ?? insertAt)
-              setLevel(addFloor(building.id, fname, copyFloor ? level : undefined, pos === 'below' ? level : undefined))
+              // Bentuk sama dengan lantai tepat di bawah posisi sisip (paling bawah: lantai yang akan berada di atasnya); level sebelum bergeser
+              const shapeFrom = !sameShape ? undefined : shapeSource(building, level, pos === 'below' ? 'below' : 'top')
+              const nl = addFloor(building.id, fname, copyFloor ? level : undefined, pos === 'below' ? level : undefined, shapeFrom)
+              if (nl === null) {
+                toast.error('Tidak bisa menyisipkan lantai: ada tangga yang tidak muat di bentuk lantai baru.')
+                return
+              }
+              setLevel(nl)
               setNewFloor('')
-              toast.success(`Lantai "${fname}" ditambahkan.`)
+              const made = useDataStore.getState().data?.rooms.features.filter((r) => r.properties.building === building.id && r.properties.level === nl).length ?? 0
+              if (copyFloor && made < rooms.length) toast.warning(`Lantai "${fname}" ditambahkan. ${rooms.length - made} ruangan tidak muat di bentuk lantai baru dan tidak disalin.`)
+              else toast.success(`Lantai "${fname}" ditambahkan.`)
             }}
             {...webmcpFormProps({
               name: 'add_floor',
@@ -162,6 +186,7 @@ export default function StructureTab({ ctx }: { ctx: EditorCtx }) {
         </>
       })()}
       <label className={chk}><input type="checkbox" className={check} checked={copyFloor} onChange={(e) => setCopyFloor(e.target.checked)} /> Salin denah dari {floors.find((f) => f.level === level)?.name ?? 'lantai aktif'}</label>
+      <label className={chk} title="Lantai baru (tambah atau salin) memakai bentuk, ukuran, dan posisi lantai tepat di bawah posisinya. Matikan = ikut denah gedung."><input type="checkbox" name="sameShape" className={check} checked={sameShape} onChange={(e) => setSameShape(e.target.checked)} /> Samakan ukuran &amp; posisi dengan lantai di bawah</label>
       <PlanPanel building={building} level={level} />
     </>
   )

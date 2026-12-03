@@ -6,6 +6,7 @@ const PAGES_6A = [
   ['src/pages/Devices.tsx', readFileSync(new URL('../src/pages/Devices.tsx', import.meta.url), 'utf8')],
   ['src/pages/DeviceDetail.tsx', readFileSync(new URL('../src/pages/DeviceDetail.tsx', import.meta.url), 'utf8')],
   ['src/pages/MapPanel.tsx', readFileSync(new URL('../src/pages/MapPanel.tsx', import.meta.url), 'utf8')],
+  ['src/components/ui/SplitPane.tsx', readFileSync(new URL('../src/components/ui/SplitPane.tsx', import.meta.url), 'utf8')],
 ] as const
 
 const byName = Object.fromEntries(PAGES_6A)
@@ -39,7 +40,7 @@ describe('Fase 6a — pagar anti-slop dan token peran murni', () => {
 
   it('setiap halaman 6a memiliki elemen <h1>', () => {
     for (const file of ['src/pages/Overview.tsx', 'src/pages/Devices.tsx', 'src/pages/DeviceDetail.tsx'] as const) {
-      expect(byName[file]).toMatch(/<h1\b/)
+      expect(byName[file]).toMatch(/<h1\b|<PageHeader\b/)
     }
   })
 })
@@ -50,26 +51,42 @@ describe('Fase 6a — kontrak fungsional Ringkasan, Perangkat, Detail, dan MapPa
     expect(src).toContain("useQueryState<Range>('rentang', '24h'")
     expect(src).toContain('/laporan#ekspor')
     expect(src).not.toContain("import('../report')")
-    // Showcase Opsi 0: baris hero 1 KpiTile besar + 3 kecil, kartu tanpa garis, animasi masuk bertahap
-    expect(src).toContain('variant="hero"')
+    // Ringkasan v3: peta mini + panel "Perlu perhatian" (tanpa KPI hero), kartu tanpa garis
     expect(src).toContain('variant="plain"')
-    expect(src).toContain('enterDelay(')
+    expect(src).toContain('Perlu perhatian')
+    expect(src).not.toContain('variant="hero"')
     expect(src).not.toContain('<StatStrip')
-    for (const sym of ['StatusBadge', 'DataTable', 'Button', 'EmptyState', 'ErrorState', 'Skeleton', 'TableSkeleton']) {
+    for (const sym of ['StatusBadge', 'Button', 'EmptyState', 'ErrorState', 'Skeleton']) {
       expect(src).toContain(sym)
     }
   })
 
   it('Devices menyertakan filter Server dan menyinkronkan semua filter faset ke URL via useQueryState', () => {
     const src = byName['src/pages/Devices.tsx']
-    expect(src).toContain("value: 'server', label: 'Server'")
+    expect(src).toContain("server: 'Server'")
+    expect(src).toContain("'router', 'switch', 'ap', 'server'")
     for (const key of ["'status'", "'jenis'", "'gedung'", "'port'", "'q'"]) {
       expect(src).toContain(`useQueryState`)
       expect(src).toContain(key)
     }
-    for (const sym of ['DataTable', 'density="compact"', 'mobileCard', 'StatusBadge', 'DeviceIcon', 'SearchInput', 'Select', 'EmptyState', 'ErrorState', 'TableSkeleton']) {
+    for (const sym of ['StatusBadge', 'DeviceIcon', 'SearchInput', 'Select', 'EmptyState', 'ErrorState']) {
       expect(src).toContain(sym)
     }
+  })
+
+  it('Devices dan Alarm berupa panel terbelah: /perangkat/:id dan /alarm/:id membuka halaman yang sama dengan item terpilih', () => {
+    const src = byName['src/pages/Devices.tsx']
+    for (const sym of ['<SplitPane', '<SplitOption', 'useSplitNav', 'ListSkeleton', 'role="listbox"', "bleed=\"split\"", 'devicePath(']) {
+      expect(src).toContain(sym)
+    }
+    const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8')
+    expect(app).toContain('/^\\/perangkat\\/([^/]+)$/')
+    expect(app).toContain('/^\\/alarm\\/([^/]+)$/')
+    expect(app).not.toContain("import('./pages/DeviceDetail')")
+    const split = readFileSync(new URL('../src/components/ui/SplitPane.tsx', import.meta.url), 'utf8')
+    expect(split).toContain('role="option"')
+    expect(split).toContain('aria-selected')
+    expect(split).toContain('[content-visibility:auto]')
   })
 
   it('DeviceDetail membersihkan seleksi global useMapStore saat unmount dan memakai primitif UI', () => {
@@ -81,31 +98,33 @@ describe('Fase 6a — kontrak fungsional Ringkasan, Perangkat, Detail, dan MapPa
     }
   })
 
-  it('MapPanel menjaga preview (cooperativeGestures) dan memisahkan kontrol Fisik|Logis dari overlay mode Logis', () => {
+  it('MapPanel: peta mini statis tanpa tile eksternal, dan daftar gedung sebagai jalur papan ketik', () => {
     const src = byName['src/pages/MapPanel.tsx']
-    expect(src).toContain('<MapView {...data} preview')
-    expect(src).toContain("'glass rounded-ctl'") // kontrol melayang = kaca (rim + bayangan di utilitas glass)
-    expect(src).toContain('label="Tampilan peta"')
-    expect(src).toContain("mode === 'fisik'")
-    expect(src).toContain("mode === 'logis'")
+    expect(src).not.toContain('<MapView') // peta mini tersendiri; MapView penuh tetap milik /digital-twin
+    expect(src).toContain("import '../maplibreWorker'")
+    expect(src).toContain('dragPan={false}')
+    expect(src).toContain('scrollZoom={false}')
+    expect(src).toContain('sources: {}') // tanpa tile eksternal
+    expect(src).toContain('getCanvas().tabIndex = -1')
+    expect(src).toContain('aria-label="Daftar gedung"')
+    expect(src).toContain('/digital-twin?b=') // pilihan gedung dibaca TwinBody dari ?b=
+  })
+
+  it('Overview memuat MapPanel malas dan menaruh panel lebih dulu di DOM', () => {
+    const src = byName['src/pages/Overview.tsx']
+    expect(src).toContain("lazy(() => import('./MapPanel'))")
+    expect(src).not.toMatch(/^import .*maplibre|^import .*react-map-gl/m)
+    expect(src.indexOf('<AttentionPanel')).toBeLessThan(src.indexOf('<MapPanel'))
   })
 })
 
 describe('Showcase Opsi 0 — kartu polos dan sparkline KPI (keputusan owner 2026-11-30)', () => {
   it('semua Card di halaman showcase memakai variant="plain"', () => {
-    for (const f of ['Overview', 'MapPanel', 'Monitoring', 'Alarms', 'Anomalies', 'DeviceDetail', 'Devices', 'Laporan']) {
+    for (const f of ['Overview', 'MapPanel', 'Monitoring', 'Alarms', 'AlarmSplit', 'Anomalies', 'DeviceDetail', 'Laporan']) {
       const src = readFileSync(new URL(`../src/pages/${f}.tsx`, import.meta.url), 'utf8')
       const cards = src.match(/<Card(?=[\s>])[^>]*/g) ?? []
       expect(cards.length, f).toBeGreaterThan(0)
       for (const c of cards) expect(c, f).toContain('variant="plain"')
     }
-  })
-
-  it('KPI latensi & throughput di Ringkasan memakai Sparkline beraksen lewat slot spark; hero tanpa spark', () => {
-    const src = byName['src/pages/Overview.tsx']
-    expect(src).toContain('spark={s && <Sparkline values={s.latencySpark}')
-    expect(src).toContain('spark={s && <Sparkline values={s.throughputSpark}')
-    expect(src.match(/spark=\{/g)).toHaveLength(2)
-    expect(src).toContain('tone="chart-1"')
   })
 })

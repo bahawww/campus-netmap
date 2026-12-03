@@ -54,7 +54,7 @@ beforeAll(async () => {
 }, 30_000)
 afterAll(async () => { if (proc.exitCode === null) await stop(); rmSync(dir, { recursive: true, force: true }) })
 
-describe('server mandiri', () => {
+describe('server mandiri', { timeout: 20_000 }, () => { // scrypt login + server nyata: >5 dtk saat suite paralel
   it('auth: tanpa sesi ditolak, /api/me sesuai peran', async () => {
     expect((await fetch(`${BASE}/api/status`)).status).toBe(401)
     expect(await (await fetch(`${BASE}/api/me`, { headers: cookieOf(viewer) })).json()).toMatchObject({ username: 'vi', role: 'viewer' })
@@ -166,6 +166,40 @@ describe('server mandiri', () => {
     expect((await post(editor, '/api/versions', { label: 'x' })).status).toBe(200)
     expect((await post(editor, '/api/versions/restore', { id: '1' })).status).toBe(403)
     expect((await fetch(`${BASE}/api/users`, { headers: cookieOf(editor) })).status).toBe(403)
+  })
+
+  it('snapshot versi (GET /api/versions/:id/data): butuh login, hanya-baca, id ketat, tidak ubah Y.Doc live', async () => {
+    const saved = await (await fetch(`${BASE}/api/versions`, { method: 'POST', headers: { ...H, ...cookieOf(editor) }, body: JSON.stringify({ label: 'v-diff-test' }) })).json() as { id: string }
+    expect(saved.id).toMatch(/^\d+$/)
+    // Tanpa login → 401
+    expect((await fetch(`${BASE}/api/versions/${saved.id}/data`)).status).toBe(401)
+    // ID jahat / tidak valid → 400
+    for (const badId of ['..%2Fetc%2Fpasswd', 'abc', "1' OR '1'='1", '123456789012345678901']) {
+      expect((await fetch(`${BASE}/api/versions/${badId}/data`, { headers: cookieOf(viewer) })).status).toBe(400)
+    }
+    // ID valid tetapi tidak ada → 404
+    expect((await fetch(`${BASE}/api/versions/999999999999/data`, { headers: cookieOf(viewer) })).status).toBe(404)
+    // Ubah satu perangkat di live Y.Doc sesudah snapshot disimpan
+    const beforeLive = await exportNow(admin)
+    const devId = Object.keys(beforeLive.devices)[0]
+    const origName = beforeLive.devices[devId].properties.name
+    const c = connect(editor)
+    await c.synced
+    const devs = c.doc.getMap<{ properties: Record<string, unknown> }>('devices')
+    const curDev = devs.get(devId)!
+    devs.set(devId, { ...curDev, properties: { ...curDev.properties, name: 'Sesudah Snapshot' } })
+    await wait(300)
+    c.provider.destroy()
+    // Viewer boleh baca snapshot (konsisten dengan GET /api/versions) dan mendapat data LAMA
+    const res = await fetch(`${BASE}/api/versions/${saved.id}/data`, { headers: cookieOf(viewer) })
+    expect(res.status).toBe(200)
+    const snap = await res.json() as { id: string; label: string; data: { devices: { properties: { id: string; name: string } }[] } }
+    expect(snap.id).toBe(saved.id)
+    expect(snap.label).toBe('v-diff-test')
+    expect(snap.data.devices.find((d) => d.properties.id === devId)?.properties.name).toBe(origName)
+    // Live Y.Doc TIDAK berubah akibat membaca snapshot lama
+    const afterLive = await exportNow(admin)
+    expect(afterLive.devices[devId].properties.name).toBe('Sesudah Snapshot')
   })
 
   it('editor: edit valid tersimpan, edit rusak dikembalikan, nama log dari sesi', async () => {
@@ -299,4 +333,36 @@ describe('server mandiri', () => {
     expect(codes.filter((c) => c === 401).length).toBe(10)
     expect(await login('vi', 'password123')).toBeUndefined() // username terkunci 15 menit
   }, 20_000)
+})
+
+// Batas versi otomatis (MAX_AUTO = 100). Versi otomatis hanya lahir tiap 5 menit, jadi lewat HTTP tidak bisa
+// diuji; saveVersion dipanggil langsung di database sementara. Versi manual tidak dipangkas.
+describe('riwayat versi: batas 100 versi otomatis', () => {
+  const dirV = mkdtempSync(join(tmpdir(), 'netmap-ver-'))
+  let saveVersion: typeof import('../server/versions.ts').saveVersion
+  let readVersion: typeof import('../server/versions.ts').readVersion
+  let db: typeof import('../server/db.ts').db
+  const EMPTY = { buildings: [], rooms: [], devices: [], links: [], doors: [], pins: [], views: [] } as never
+
+  beforeAll(async () => {
+    process.env.NETMAP_DATA = dirV // sebelum db.ts dimuat: lokasi database ditentukan saat impor
+    ;({ saveVersion, readVersion } = await import('../server/versions.ts'))
+    ;({ db } = await import('../server/db.ts'))
+  })
+  afterAll(() => { db.close(); rmSync(dirV, { recursive: true, force: true }) })
+
+  it('101 versi otomatis: tersisa 100, yang terlama dibuang; versi manual tetap', () => {
+    const manual = ['Manual 1', 'Manual 2', 'Manual 3'].map((l) => saveVersion(l, false, EMPTY))
+    const auto: string[] = []
+    for (let i = 0; i < 101; i++) auto.push(saveVersion('Otomatis', true, EMPTY))
+
+    const rows = db.prepare('SELECT id, auto FROM versions').all() as { id: string; auto: number }[]
+    const ids = rows.map((r) => r.id)
+    expect(rows.filter((r) => r.auto === 1).length).toBe(100)
+    expect(ids).not.toContain(auto[0]) // yang terlama dibuang
+    expect(ids).toContain(auto[1])
+    expect(ids).toContain(auto[100])
+    expect(rows.filter((r) => r.auto === 0).map((r) => r.id).sort()).toEqual([...manual].sort())
+    expect(readVersion(auto[100])).not.toBeNull()
+  })
 })

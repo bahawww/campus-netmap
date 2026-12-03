@@ -8,12 +8,12 @@ export function RotateFlip({ title }: { title?: string }) {
   const ed = useEditorStable()
   return (
     <div className={tools} title={title}>
-      <Button variant="secondary" size="md" title="Putar −90° (Shift+R)" icon={<RotateCcw aria-hidden="true" className="size-3.5" />} onClick={() => ed.rotate(-90)}>90°</Button>
-      <Button variant="secondary" size="md" title="Putar +90° (R)" icon={<RotateCw aria-hidden="true" className="size-3.5" />} onClick={() => ed.rotate(90)}>90°</Button>
-      <Button variant="secondary" size="md" title="Putar −15° ( , )" icon={<RotateCcw aria-hidden="true" className="size-3.5" />} onClick={() => ed.rotate(-15)}>15°</Button>
-      <Button variant="secondary" size="md" title="Putar +15° ( . )" icon={<RotateCw aria-hidden="true" className="size-3.5" />} onClick={() => ed.rotate(15)}>15°</Button>
-      <IconButton label="Balik horizontal" variant="secondary" size="md" icon={<FlipHorizontal2 aria-hidden="true" className="size-4" />} onClick={() => ed.flip('h')} />
-      <IconButton label="Balik vertikal" variant="secondary" size="md" icon={<FlipVertical2 aria-hidden="true" className="size-4" />} onClick={() => ed.flip('v')} />
+      <Button variant="secondary" size="md" title="Putar −90° (Shift+R)" icon={<RotateCcw aria-hidden="true" className="size-4 shrink-0" />} onClick={() => ed.rotate(-90)}>90°</Button>
+      <Button variant="secondary" size="md" title="Putar +90° (R)" icon={<RotateCw aria-hidden="true" className="size-4 shrink-0" />} onClick={() => ed.rotate(90)}>90°</Button>
+      <Button variant="secondary" size="md" title="Putar −15° ( , )" icon={<RotateCcw aria-hidden="true" className="size-4 shrink-0" />} onClick={() => ed.rotate(-15)}>15°</Button>
+      <Button variant="secondary" size="md" title="Putar +15° ( . )" icon={<RotateCw aria-hidden="true" className="size-4 shrink-0" />} onClick={() => ed.rotate(15)}>15°</Button>
+      <IconButton label="Balik horizontal" variant="secondary" size="md" icon={<FlipHorizontal2 aria-hidden="true" className="size-4 shrink-0" />} onClick={() => ed.flip('h')} />
+      <IconButton label="Balik vertikal" variant="secondary" size="md" icon={<FlipVertical2 aria-hidden="true" className="size-4 shrink-0" />} onClick={() => ed.flip('v')} />
     </div>
   )
 }
@@ -36,7 +36,7 @@ export function ColorPick({ value, fallback, onChange }: { value?: string; fallb
           label="Kembalikan ke warna bawaan"
           variant="ghost"
           size="sm"
-          icon={<RotateCcw aria-hidden="true" className="size-3.5" />}
+          icon={<RotateCcw aria-hidden="true" className="size-4 shrink-0" />}
           onClick={(e) => { e.stopPropagation(); onChange(undefined) }}
         />
       )}

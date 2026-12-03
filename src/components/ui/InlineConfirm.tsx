@@ -180,7 +180,7 @@ export function InlineConfirm({
       onClick={stopPropagation ? (e) => e.stopPropagation() : undefined}
       onKeyDown={onBoxKeyDown}
       className={cx(
-        'flex w-full flex-col gap-2 rounded-card border p-2.5 text-left',
+        'enter flex w-full flex-col gap-2 rounded-card border p-3 text-left',
         danger
           ? 'border-(--color-error)/30 bg-(--color-surface-error)'
           : 'border-(--color-border) bg-(--color-surface)',
@@ -189,9 +189,9 @@ export function InlineConfirm({
     >
       <div aria-live="polite" className="min-w-0">
         <p className="text-caption font-title text-(--color-fg)">{question}</p>
-        {body && <p className="mt-0.5 text-caption whitespace-pre-line text-(--color-muted)">{body}</p>}
+        {body && <p className="mt-1 text-caption whitespace-pre-line text-(--color-muted)">{body}</p>}
       </div>
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-2">
         <Button
           variant={danger ? 'danger-solid' : 'primary'}
           size={actionSize}

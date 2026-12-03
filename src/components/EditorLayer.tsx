@@ -2,6 +2,7 @@ import { Marker, useMap } from 'react-map-gl/maplibre'
 import { angleDeg, bbox, center, mPerDeg, open, rotatePt, scaleAround, snapTol, translate, type Guide, type Pt } from '../geo'
 import { useDataStore } from '../dataStore'
 import { useMapStore } from '../store'
+import { categoryOf, isPickable, useEditorLayers } from '../editorLayers'
 import { handle } from '../ui'
 import { devicePt, flushFrame, markDragEnd, mods, onFrame, othersBoxes, snapMove, snapPoint, useEditor, useEditorStable } from '../editorStore'
 
@@ -20,12 +21,14 @@ const CORNERS: { x: 'minX' | 'maxX'; y: 'minY' | 'maxY'; off: [number, number] }
 // Handle edit item terpilih. Ruangan: geser + resize + putar bebas (satu atau banyak), bentuk (satu saja).
 // Semua drag snap ke ruangan lain / grid dan menampilkan garis bantu (align = oranye, ukuran sama = ungu).
 export default function EditorLayer() {
-  const { editing, tool, mode, selectedIds, setGuides, setSnap } = useEditorStable()
+  const { editing, tool, mode, shape, selectedIds, setGuides, setSnap, setFloorShape } = useEditorStable()
   const buildingId = useMapStore((s) => s.buildingId)
+  const level = useMapStore((s) => s.level)
   const building = useDataStore((s) => s.data?.buildings.find((b) => b.id === buildingId))
   const setOutline = useDataStore((s) => s.setOutline)
   const canPlace = useDataStore((s) => s.canPlace)
   const bmode = mode === 'building'
+  const fmode = bmode && shape === 'floor' // bentuk lantai aktif (Floor.outline) yang diedit, bukan denah gedung
   const rooms = useDataStore((s) => s.data?.rooms.features)
   const devices = useDataStore((s) => s.data?.devices.features)
   const setPts = useDataStore((s) => s.setPts)
@@ -33,12 +36,16 @@ export default function EditorLayer() {
   const doors = useDataStore((s) => s.data?.doors.features)
   const moveDoor = useDataStore((s) => s.moveDoor)
   const { current: map } = useMap()
-  const sel = (rooms ?? []).filter((f) => selectedIds.includes(f.properties.id))
-  const selDoors = bmode ? [] : (doors ?? []).filter((f) => selectedIds.includes(f.properties.id))
-  const selDev = bmode ? [] : (devices ?? []).filter((f) => selectedIds.includes(f.properties.id))
-  // item yang diedit: ruangan terpilih, atau denah gedung aktif (mode gedung)
+  const lay = useEditorLayers((s) => s.layers)
+  // Layer tersembunyi/terkunci (panel layer): tanpa handle seret
+  const free = (f: { properties: object }) => isPickable(categoryOf(f), lay)
+  const sel = (rooms ?? []).filter((f) => selectedIds.includes(f.properties.id) && free(f))
+  const selDoors = bmode ? [] : (doors ?? []).filter((f) => selectedIds.includes(f.properties.id) && free(f))
+  const selDev = bmode ? [] : (devices ?? []).filter((f) => selectedIds.includes(f.properties.id) && free(f))
+  // item yang diedit: ruangan terpilih, atau denah gedung aktif (mode gedung), atau bentuk sendiri lantai aktif (tanpa itu: tanpa handle)
   const lockedSel = !bmode && sel.some((f) => f.properties.locked) // ruangan terkunci: tanpa handle
-  const items: { id: string; pts: Pt[] }[] = lockedSel ? [] : bmode ? (building ? [{ id: building.id, pts: building.outline as Pt[] }] : []) : sel.map((f) => ({ id: f.properties.id, pts: open(f.geometry.coordinates[0]) }))
+  const floorOutline = fmode ? building?.floors.find((f) => f.level === level)?.outline as Pt[] | undefined : undefined
+  const items: { id: string; pts: Pt[] }[] = lockedSel ? [] : fmode ? (building && floorOutline ? [{ id: building.id, pts: floorOutline }] : []) : bmode ? (building ? [{ id: building.id, pts: building.outline as Pt[] }] : []) : sel.map((f) => ({ id: f.properties.id, pts: open(f.geometry.coordinates[0]) }))
   if (!editing || tool !== 'select' || !(items.length || selDev.length || selDoors.length) || !map) return null
 
   const stop = (e: { originalEvent: { stopPropagation: () => void } }) => e.originalEvent.stopPropagation()
@@ -55,7 +62,7 @@ export default function EditorLayer() {
   })
   const devMarkers = selDev.map((f) => (
     <Marker key={f.properties.id} longitude={f.geometry.coordinates[0]} latitude={f.geometry.coordinates[1]} {...drag}
-      onDrag={(e) => { const q: Pt = [e.lngLat.lng, e.lngLat.lat]; onFrame(() => { const s = devicePt(q, map.getZoom()); setGuides(s.guides); setSnap(s.label, null); moveDevices([[f.properties.id, s.p]]) }) }}>
+      onDrag={(e) => { const q: Pt = [e.lngLat.lng, e.lngLat.lat]; onFrame(() => { const s = devicePt(q, map.getZoom(), [f.properties.id]); setGuides(s.guides); setSnap(s.label, null); moveDevices([[f.properties.id, s.p]]) }) }}>
       <div className={handle.dev} title={`Seret: pindah ${f.properties.name}`} />
     </Marker>
   ))
@@ -65,7 +72,7 @@ export default function EditorLayer() {
   const excl = bmode ? [building?.id ?? ''] : selectedIds
   const others = othersBoxes(excl)
   // Mode ruangan: setPts (ditolak kalau keluar denah gedung). Mode gedung: seluruh isi gedung ikut bergerak.
-  const apply = (entries: [string, Pt[]][], carry?: (p: Pt) => Pt) => (bmode ? setOutline(entries[0][0], entries[0][1], carry) : setPts(entries, carry))
+  const apply = (entries: [string, Pt[]][], carry?: (p: Pt) => Pt) => (fmode ? setFloorShape(entries[0][1]) : bmode ? setOutline(entries[0][0], entries[0][1], carry) : setPts(entries, carry))
   const allPts = items.flatMap((i) => i.pts)
   const c = center(allPts)
   const b = bbox(allPts)
@@ -77,7 +84,7 @@ export default function EditorLayer() {
     // Menabrak dinding gedung: coba geser sepanjang dinding (hanya x atau y)
     for (const [mx, my] of [[dx, dy], [dx, 0], [0, dy]]) {
       const entries = items.map((i) => [i.id, translate(i.pts, mx, my)] as [string, Pt[]])
-      if (bmode ? setOutline(entries[0][0], entries[0][1], (p) => [p[0] + mx, p[1] + my]) : canPlace(entries)) {
+      if (fmode ? setFloorShape(entries[0][1]) : bmode ? setOutline(entries[0][0], entries[0][1], (p) => [p[0] + mx, p[1] + my]) : canPlace(entries)) {
         if (!bmode) apply(entries, (p) => [p[0] + mx, p[1] + my])
         break
       }
@@ -134,7 +141,8 @@ export default function EditorLayer() {
     }
     const entries = items.map((i) => [i.id, scaleAround(i.pts, anchor, sx, sy)] as [string, Pt[]])
     // Ubah ukuran gedung: isi (ruangan, perangkat, pintu) TIDAK ikut diskala; ditolak kalau isi jadi keluar denah
-    if (bmode) { if (!setOutline(entries[0][0], entries[0][1])) useEditor.setState({ notice: 'Denah tidak boleh memotong isi gedung atau menimpa gedung lain' }) }
+    if (fmode) setFloorShape(entries[0][1])
+    else if (bmode) { if (!setOutline(entries[0][0], entries[0][1])) useEditor.setState({ notice: 'Denah tidak boleh memotong isi gedung atau menimpa gedung lain' }) }
     else apply(entries, (q) => scaleAround([q], anchor, sx, sy)[0])
   }
 

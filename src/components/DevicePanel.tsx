@@ -8,6 +8,7 @@ import { useAnalysis } from '../analysis'
 import { useMapStore } from '../store'
 import DeviceDetail from './DeviceDetail'
 import { LiveTab, ToolsTab } from './Insights'
+import PinsSection from './PinsSection'
 import { chip, cx, h2, hint, input, item, kbd, select as selectCls, sub } from '../ui'
 import DeviceIcon from './DeviceIcon'
 import type { Building, DeviceProps, DeviceType, Devices, RoomProps } from '../types'
@@ -18,7 +19,7 @@ import { StatusBadge } from './ui/StatusBadge'
 import { Tabs, TabPanel } from './ui/Tabs'
 import { floorLabel, floorName as floorNameOf } from '../dataUtil'
 
-const LABEL: Record<DeviceType, string> = { router: 'Router', switch: 'Switch', ap: 'Access Point', server: 'Server' }
+const LABEL: Record<DeviceType, string> = { router: 'Router', switch: 'Switch', ap: 'Access point', server: 'Server' }
 const TYPES = Object.keys(LABEL) as DeviceType[]
 
 type SearchHit = { kind: 'device'; d: DeviceProps } | { kind: 'room'; r: RoomProps }
@@ -54,6 +55,7 @@ interface DevicePanelProps {
   onEnterEdit?: () => void
   onEditDevice?: (id: string) => void
   onPreloadEditor?: () => void
+  externalDetail?: boolean // detail perangkat tampil di kartu inspektor kanan (desktop), bukan di panel ini
 }
 
 // Baris perangkat di daftar pencarian, daftar lantai, dan ringkasan "down". id/kbdActive hanya dipakai hasil pencarian (navigasi keyboard).
@@ -71,7 +73,7 @@ function DeviceRow({ d, id, selected, kbdActive, down, name, line2, extra, onSel
   )
 }
 
-export default function DevicePanel({ buildings, devices, data, onCollapse, onEnterEdit, onEditDevice, onPreloadEditor }: DevicePanelProps) {
+export default function DevicePanel({ buildings, devices, data, onCollapse, onEnterEdit, onEditDevice, onPreloadEditor, externalDetail }: DevicePanelProps) {
   const live = useLiveDevices()
   const ok = useLive((s) => s.ok)
   const enabled = useLive((s) => s.enabled)
@@ -79,7 +81,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
   const hl = useAnalysis((s) => s.hl)
   const setHl = useAnalysis((s) => s.set)
   const role = useMe((s) => s.role)
-  const { view, setView, sideTab, setSideTab, inspecting, searchFocusTick, level, buildingId, types, statusFilter, setStatusFilter, toggleDownOnly, query, selectedId, toggleType, setQuery, select, setBuilding, setLevel, showCoverage, wallDb, setCoverage } = useMapStore(useShallow((s) => ({ view: s.view, setView: s.setView, sideTab: s.sideTab, setSideTab: s.setSideTab, inspecting: s.inspecting, searchFocusTick: s.searchFocusTick, level: s.level, buildingId: s.buildingId, types: s.types, statusFilter: s.statusFilter, setStatusFilter: s.setStatusFilter, toggleDownOnly: s.toggleDownOnly, query: s.query, selectedId: s.selectedId, toggleType: s.toggleType, setQuery: s.setQuery, select: s.select, setBuilding: s.setBuilding, setLevel: s.setLevel, showCoverage: s.showCoverage, wallDb: s.wallDb, setCoverage: s.setCoverage })))
+  const { view, setView, sideTab, setSideTab, inspecting: inspectingRaw, searchFocusTick, level, buildingId, types, statusFilter, setStatusFilter, toggleDownOnly, query, selectedId, toggleType, setQuery, select, setBuilding, setLevel, showCoverage, wallDb, setCoverage } = useMapStore(useShallow((s) => ({ view: s.view, setView: s.setView, sideTab: s.sideTab, setSideTab: s.setSideTab, inspecting: s.inspecting, searchFocusTick: s.searchFocusTick, level: s.level, buildingId: s.buildingId, types: s.types, statusFilter: s.statusFilter, setStatusFilter: s.setStatusFilter, toggleDownOnly: s.toggleDownOnly, query: s.query, selectedId: s.selectedId, toggleType: s.toggleType, setQuery: s.setQuery, select: s.select, setBuilding: s.setBuilding, setLevel: s.setLevel, showCoverage: s.showCoverage, wallDb: s.wallDb, setCoverage: s.setCoverage })))
 
   const searchRef = useRef<HTMLInputElement>(null)
   const [activeIdx, setActiveIdx] = useState(0)
@@ -99,6 +101,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
   const building = buildings.find((b) => b.id === buildingId) ?? buildings[0]
   const overview = !buildingId
   const q = query.trim().toLowerCase()
+  const inspecting = inspectingRaw && !externalDetail
   const selectedDevice = selectedId ? devices.features.find((f) => f.properties.id === selectedId)?.properties : undefined
 
   const searchMatchedAll = useMemo(() => {
@@ -185,7 +188,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
     <button
       type="button"
       className={cx(
-        'inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-caption font-title transition-colors duration-(--motion-dur-fast) tabular-nums focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11',
+        'inline-flex cursor-pointer items-center gap-2 rounded-ctl border px-3 py-1 text-caption font-title transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) tabular-nums focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11',
         statusFilter === 'down'
           ? 'border-(--color-error)/45 bg-(--color-surface-error) text-(--color-error)'
           : 'border-(--color-border) bg-(--color-bg) text-(--color-fg) hover:bg-(--color-surface)',
@@ -200,10 +203,10 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
   )
 
   return (
-    <aside aria-label="Panel perangkat dan eksplorasi" className="flex min-h-0 flex-1 flex-col bg-(--color-bg) text-(--color-fg)">
+    <aside aria-label="Panel perangkat dan eksplorasi" className="flex min-h-0 flex-1 flex-col bg-transparent text-(--color-fg)">
       <h1 className="sr-only">Digital twin jaringan kampus</h1>
-      <div className="flex-none border-b border-(--color-border) px-3.5 pt-3 pb-2.5">
-        <div className="flex items-center gap-1.5">
+      <div className="flex-none border-b border-(--color-border) px-4 pt-4 pb-3">
+        <div className="flex items-center gap-2">
           <form
             className="relative min-w-0 flex-1"
             onSubmit={(e) => {
@@ -220,7 +223,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
               autoSubmit: true,
             })}
           >
-            <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-(--color-subtle)" aria-hidden="true" />
+            <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-(--color-subtle)" aria-hidden="true" />
             <input
               ref={searchRef}
               name="query"
@@ -269,12 +272,12 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
             {query ? (
               <button
                 type="button"
-                className="absolute top-1/2 right-1.5 flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-(--color-muted) hover:bg-(--color-surface) hover:text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent)"
+                className="absolute top-1/2 right-1.5 flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-chip text-(--color-muted) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface) hover:text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent)"
                 title="Bersihkan pencarian"
                 aria-label="Bersihkan pencarian"
                 onClick={() => { setQuery(''); setActiveIdx(0); if (inspecting) setSideTab('jelajah') }}
               >
-                <X aria-hidden="true" className="size-3.5" />
+                <X aria-hidden="true" className="size-4 shrink-0" />
               </button>
             ) : (
               <kbd className={cx(kbd, 'pointer-events-none absolute top-1/2 right-2 -translate-y-1/2')}>/</kbd>
@@ -287,7 +290,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
               variant="ghost"
               size="sm"
               className="max-[700px]:hidden"
-              icon={<PanelLeftClose aria-hidden="true" className="size-4" />}
+              icon={<PanelLeftClose aria-hidden="true" className="size-4 shrink-0" />}
               onClick={onCollapse}
             />
           )}
@@ -348,7 +351,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
             <option value="">Pilih perangkat…</option>
             {devices.features.map((f) => (
               <option key={f.properties.id} value={f.properties.id}>
-                {f.properties.name} ({f.properties.ip || 'no IP'})
+                {f.properties.name} ({f.properties.ip || 'tanpa IP'})
               </option>
             ))}
           </select>
@@ -361,13 +364,13 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
           label="Panel navigasi"
           value={inspecting ? null : sideTab}
           onChange={setSideTab}
-          className="mt-2.5"
+          className="mt-3"
           items={[
-            { id: 'jelajah', label: 'Jelajah', icon: <Building2 className="size-3.5 flex-none" aria-hidden="true" /> },
+            { id: 'jelajah', label: 'Jelajah', icon: <Building2 className="size-4 flex-none" aria-hidden="true" /> },
             {
               id: 'live',
               label: 'Live',
-              icon: <Activity className="size-3.5 flex-none" aria-hidden="true" />,
+              icon: <Activity className="size-4 flex-none" aria-hidden="true" />,
               badge: downCount > 0 ? (
                 <span className="min-w-4 rounded-full bg-(--color-error-fill) px-1 text-center text-micro leading-4 font-figure text-(--color-on-fill) tabular-nums">{downCount}</span>
               ) : liveWarn ? (
@@ -379,7 +382,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
             {
               id: 'alat',
               label: 'Alat',
-              icon: <SlidersHorizontal className="size-3.5 flex-none" aria-hidden="true" />,
+              icon: <SlidersHorizontal className="size-4 flex-none" aria-hidden="true" />,
               badge: toolsActive ? <span className="size-1.5 rounded-full bg-(--color-accent)" /> : undefined,
             },
           ]}
@@ -387,12 +390,12 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
       </div>
 
       {stripActive && (
-        <div className="flex flex-none flex-wrap items-center gap-1.5 border-b border-(--color-border) bg-(--color-surface) px-3.5 py-1.5 text-caption">
+        <div className="flex flex-none flex-wrap items-center gap-2 border-b border-(--color-border) bg-(--color-surface) px-4 py-2 text-caption">
           {statusFilter === 'down' && (
             <span className="inline-flex items-center gap-1 rounded-full border border-(--color-error)/40 bg-(--color-surface-error) px-2 py-0.5 font-title text-(--color-error)">
               <span>Hanya Mati</span>
               <button type="button" className="cursor-pointer rounded-full p-0.5 text-(--color-error) hover:bg-(--color-error)/15" title="Tampilkan semua status" aria-label="Tampilkan semua status" onClick={() => setStatusFilter('all')}>
-                <X aria-hidden="true" className="size-3" />
+                <X aria-hidden="true" className="size-4 shrink-0" />
               </button>
             </span>
           )}
@@ -400,7 +403,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
             <span className="inline-flex items-center gap-1 rounded-full border border-(--color-border) bg-(--color-bg) px-2 py-0.5 font-title text-(--color-fg) tabular-nums">
               <span>Coverage WiFi · {wallDb} dB</span>
               <button type="button" className="cursor-pointer rounded-full p-0.5 text-(--color-accent) hover:bg-(--color-surface-accent)" title="Tutup coverage WiFi" aria-label="Tutup coverage WiFi" onClick={() => setCoverage(false)}>
-                <X aria-hidden="true" className="size-3" />
+                <X aria-hidden="true" className="size-4 shrink-0" />
               </button>
             </span>
           )}
@@ -408,14 +411,14 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
             <span className="inline-flex items-center gap-1 rounded-full border border-(--color-border) bg-(--color-bg) px-2 py-0.5 font-title text-(--color-fg) tabular-nums">
               <span>{hl.kind === 'path' ? 'Jalur' : 'Dampak'} ({hl.devices.length})</span>
               <button type="button" className="cursor-pointer rounded-full p-0.5 text-(--color-accent) hover:bg-(--color-surface-accent)" title="Hapus sorotan" aria-label="Hapus sorotan" onClick={() => setHl(null)}>
-                <X aria-hidden="true" className="size-3" />
+                <X aria-hidden="true" className="size-4 shrink-0" />
               </button>
             </span>
           )}
         </div>
       )}
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-3.5 py-3">
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
         {inspecting && selectedDevice ? (
           <DeviceDetail
             device={selectedDevice}
@@ -429,7 +432,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
             <TabPanel id="jelajah" value={sideTab} idPrefix="device-panel">
               {q ? (
                 <>
-                  <div className="mb-3 flex flex-wrap gap-1.5">
+                  <div className="mb-3 flex flex-wrap gap-2">
                     {downPill(searchDownCount)}
                     {TYPES.map((t) => (
                       <label key={t} className={cx(chip, 'tabular-nums')}>
@@ -455,8 +458,8 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                     <>
                       {list.length > 0 && (
                         <>
-                          <p className={cx(hint, 'mb-1.5 tabular-nums')}>Perangkat ({list.length})</p>
-                          <div className="space-y-0.5">
+                          <p className={cx(hint, 'mb-2 tabular-nums')}>Perangkat ({list.length})</p>
+                          <div className="space-y-1">
                             {(showAll ? list : list.slice(0, 100)).map((d, i) => {
                               const extra = extraMatch(d, q)
                               const kbdActive = i === clampedIdx
@@ -489,8 +492,8 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                       )}
                       {rooms.length > 0 && (
                         <>
-                          <p className={cx(hint, 'mt-3 mb-1.5 tabular-nums')}>Ruangan ({rooms.length})</p>
-                          <div className="space-y-0.5">
+                          <p className={cx(hint, 'mt-4 mb-2 tabular-nums')}>Ruangan ({rooms.length})</p>
+                          <div className="space-y-1">
                             {rooms.map((r, j) => {
                               const hitIdx = list.length + j
                               const kbdActive = hitIdx === clampedIdx
@@ -546,7 +549,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
 
                   {overview ? (
                     <>
-                      <div className="mt-2.5 grid grid-cols-3 divide-x divide-(--color-border) rounded-ctl border border-(--color-border) bg-(--color-surface) py-2 text-center tabular-nums">
+                      <div className="mt-3 grid grid-cols-3 divide-x divide-(--color-border) rounded-ctl bg-(--color-surface) py-2 text-center tabular-nums">
                         <div>
                           <div className="text-micro font-title text-(--color-muted)">Gedung</div>
                           <div className="text-body font-title text-(--color-fg)">{buildings.length}</div>
@@ -557,7 +560,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                         </div>
                         <button
                           type="button"
-                          className={cx('cursor-pointer transition-colors hover:bg-(--color-surface-2)', statusFilter === 'down' && 'bg-(--color-surface-error) ring-1 ring-(--color-error)/40 ring-inset')}
+                          className={cx('cursor-pointer transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface-2)', statusFilter === 'down' && 'bg-(--color-surface-error) ring-1 ring-(--color-error)/40 ring-inset')}
                           title={statusFilter === 'down' ? 'Tampilkan semua gedung' : 'Tampilkan hanya perangkat mati'}
                           onClick={toggleDownOnly}
                         >
@@ -568,7 +571,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
 
                       {statusFilter === 'down' ? (
                         <>
-                          <div className="my-2.5 flex flex-wrap gap-1.5">
+                          <div className="my-3 flex flex-wrap gap-2">
                             {downPill(downCount)}
                             {TYPES.map((t) => (
                               <label key={t} className={chip}>
@@ -596,14 +599,14 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                       ) : (
                         <>
                           <h2 className={cx(h2, 'mt-4')}>Gedung</h2>
-                          <ul className="m-0 list-none space-y-1.5 p-0">
+                          <ul className="m-0 list-none space-y-2 p-0">
                             {buildings.map((b) => {
                               const ds = allProps.filter((d) => d.building === b.id)
                               const { up, down, none, total } = countStatus(ds, live)
                               const upPct = total ? (up / total) * 100 : 0
                               return (
                                 <li key={b.id}>
-                                  <button type="button" className="block w-full cursor-pointer rounded-ctl border border-(--color-border) bg-(--color-bg) px-3 py-2.5 text-left transition-colors duration-(--motion-dur-fast) hover:border-(--color-border-strong) hover:bg-(--color-surface)" onClick={() => setBuilding(b.id)}>
+                                  <button type="button" className="block w-full cursor-pointer rounded-ctl border border-(--color-border) bg-(--color-bg) px-3 py-3 text-left transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:border-(--color-border-strong) hover:bg-(--color-surface)" onClick={() => setBuilding(b.id)}>
                                     <span className="flex items-baseline gap-2">
                                       <span className="min-w-0 flex-1 truncate text-body font-title text-(--color-fg)">{b.name}</span>
                                       {down > 0 && <StatusBadge status="down" label={`${down} mati`} compact />}
@@ -623,7 +626,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                     </>
                   ) : (
                     <>
-                      <div className="mt-2.5 flex flex-wrap gap-1" role="group" aria-label="Pilih lantai">
+                      <div className="mt-3 flex flex-wrap gap-1" role="group" aria-label="Pilih lantai">
                         {orderedFloors.map((f) => {
                           const on = f.level === level
                           const hasDown = floorDown.has(f.level)
@@ -633,7 +636,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                               type="button"
                               aria-pressed={on}
                               className={cx(
-                                'inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-caption font-title transition-colors duration-(--motion-dur-fast) pointer-coarse:min-h-11',
+                                'inline-flex cursor-pointer items-center gap-2 rounded-ctl border px-3 py-1 text-caption font-title transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) pointer-coarse:min-h-11',
                                 on ? 'border-(--color-accent) bg-(--color-accent-fill) text-(--color-on-fill)' : 'border-(--color-border) bg-(--color-bg) text-(--color-fg) hover:bg-(--color-surface)',
                               )}
                               onClick={() => setLevel(f.level)}
@@ -645,7 +648,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                         })}
                       </div>
 
-                      <div className="my-2.5 flex flex-wrap gap-1.5">
+                      <div className="my-3 flex flex-wrap gap-2">
                         {downPill(floorDownCount)}
                         {TYPES.map((t) => (
                           <label key={t} className={cx(chip, 'tabular-nums')}>
@@ -655,7 +658,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                         ))}
                       </div>
 
-                      <p className={cx(hint, 'mb-1.5 tabular-nums')}>Perangkat di {activeFloorLabel} ({list.length})</p>
+                      <p className={cx(hint, 'mb-2 tabular-nums')}>Perangkat di {activeFloorLabel} ({list.length})</p>
                       {list.length === 0 ? (
                         <div className="space-y-2">
                           <p className={hint}>Tidak ada perangkat yang cocok di lantai ini.</p>
@@ -675,6 +678,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                       )}
                     </>
                   )}
+                  <PinsSection data={data} />
                 </>
               )}
             </TabPanel>
@@ -685,12 +689,12 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
       </div>
 
       {canEdit(role) && onEnterEdit && (
-        <div className="flex-none border-t border-(--color-border) px-3.5 py-2.5">
+        <div className="flex-none border-t border-(--color-border) px-4 py-3">
           <Button
             variant="secondary"
             size="sm"
             className="w-full"
-            icon={<PencilRuler aria-hidden="true" className="size-3.5" />}
+            icon={<PencilRuler aria-hidden="true" className="size-4 shrink-0" />}
             onPointerEnter={onPreloadEditor}
             onFocus={onPreloadEditor}
             onClick={onEnterEdit}

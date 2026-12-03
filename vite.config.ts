@@ -25,8 +25,9 @@ export default defineConfig(async ({ mode, command }) => {
   // Build produksi: pustaka besar dipisah supaya diunduh paralel & tetap ter-cache saat kode aplikasi berubah
   build: { rolldownOptions: { output: { codeSplitting: { groups: [
     { name: 'maplibre', test: /node_modules[\\/](maplibre-gl|react-map-gl)/, priority: 30 },
+    { name: 'three', test: /node_modules[\\/]three[\\/]/, priority: 30 },
     { name: 'collab', test: /node_modules[\\/](yjs|y-websocket|lib0|y-protocols)/, priority: 20 },
-    { name: 'charts', test: /node_modules[\\/](recharts|react-redux|d3-[a-z-]+|victory-vendor|@reduxjs|reselect|immer|es-toolkit|decimal.js-light|eventemitter3)[\\/]/, priority: 25 },
+    // recharts tidak dikelompokkan: grup 'charts' membuat chunk react mengimpor chunk charts, sehingga recharts ikut modulepreload di index.html
     { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler|zustand)[\\/]/, priority: 10 },
   ] } } } },
   // Simpan dari server tidak boleh memicu reload halaman

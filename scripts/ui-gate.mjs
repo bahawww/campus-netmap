@@ -1,4 +1,4 @@
-// Gerbang UI (PLAN.md §9.4-9.5): screenshot terang/gelap × 1440/390 + axe-core per route + 1 peta deuteranopia.
+// Gerbang UI (PLAN.md §9.4-9.5): screenshot terang/gelap × 1440/375 + axe-core per route + 1 peta deuteranopia.
 // Dijalankan di container Playwright oleh scripts/ui-gate.sh, bukan dependensi proyek.
 // Env: BASE_URL, OUT, GATE_USER, GATE_PASS, AXE_BASELINE (report.json run sebelumnya).
 // Keluar 1 bila ada temuan baru dibanding baseline, 2 bila tidak ada yang baru tapi target 0 belum tercapai.
@@ -10,8 +10,8 @@ const { BASE_URL, OUT, GATE_USER, GATE_PASS, AXE_BASELINE } = process.env
 if (!BASE_URL || !OUT || !GATE_USER || !GATE_PASS) throw new Error('BASE_URL, OUT, GATE_USER, GATE_PASS wajib')
 mkdirSync(OUT, { recursive: true })
 
-const ROUTES = ['/', '/perangkat', 'DETAIL', '/alarm', '/anomali', '/pemantauan', '/laporan', '/akses', '/digital-twin', '/dinding']
-const SIZES = [{ width: 1440, height: 900 }, { width: 390, height: 844 }]
+const ROUTES = ['/', '/perangkat', 'DETAIL', '/alarm', '/anomali', '/pemantauan', '/laporan', '/akses', '/akun', '/digital-twin', '/dinding']
+const SIZES = [{ width: 1440, height: 900 }, { width: 375, height: 812 }]
 const settle = (page) => page.waitForTimeout(2500) // polling + WebSocket: networkidle tidak pernah tercapai
 
 const browser = await chromium.launch()
@@ -124,11 +124,11 @@ const base = hasBaselineFile ? JSON.parse(readFileSync(AXE_BASELINE, 'utf8')) : 
 const normAxeKey = (k) => (k === 'light' || k === 'dark' ? `${k}.1440` : k)
 const key = (n, t, id) => `${n}|${t}|${id}`
 const known = new Set(), knownPage = new Set()
-let baselineHas390 = false
+let baselineHas375 = false
 for (const [n, e] of Object.entries(base.routes ?? {})) {
   for (const [rawKey, vs] of Object.entries(e.axe ?? {})) {
     const t = normAxeKey(rawKey)
-    if (t.endsWith('.390')) baselineHas390 = true
+    if (t.endsWith('.375')) baselineHas375 = true
     for (const v of vs) known.add(key(n, t, v.id))
   }
   for (const err of e.errors ?? []) knownPage.add(`${n}|${err}`)
@@ -138,8 +138,8 @@ for (const [n, e] of Object.entries(report.routes)) {
   for (const [t, vs] of Object.entries(e.axe)) {
     for (const v of vs) {
       total++
-      if (hasBaselineFile && !baselineHas390 && t.endsWith('.390')) {
-        console.log(`AXE [tanpa baseline 390] ${n} ${t} ${v.impact} ${v.id} ×${v.nodes} ${v.sample ?? ''}`)
+      if (hasBaselineFile && !baselineHas375 && t.endsWith('.375')) {
+        console.log(`AXE [tanpa baseline 375] ${n} ${t} ${v.impact} ${v.id} ×${v.nodes} ${v.sample ?? ''}`)
         continue
       }
       const isNew = !known.has(key(n, t, v.id))
@@ -154,7 +154,7 @@ for (const [n, e] of Object.entries(report.routes)) {
     console.log(`PAGE ${isNew ? 'BARU ' : ''}${n} ${err}`)
   }
 }
-console.log(`axe serious/critical (route×tema×lebar×rule): ${total} (target 0, baseline ${known.size}${hasBaselineFile && !baselineHas390 ? ', tanpa baseline 390' : ''})`)
+console.log(`axe serious/critical (route×tema×lebar×rule): ${total} (target 0, baseline ${known.size}${hasBaselineFile && !baselineHas375 ? ', tanpa baseline 375' : ''})`)
 console.log(`masalah halaman (HTTP/redirect/tema/scroll horizontal): ${pageIssues} (target 0, baseline ${knownPage.size})`)
 writeFileSync(`${OUT}/report.json`, JSON.stringify(report, null, 2))
 // 0 = target tercapai, 2 = tidak ada yang baru tapi target belum 0 (ratchet), 1 = gagal
