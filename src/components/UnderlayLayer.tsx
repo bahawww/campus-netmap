@@ -6,7 +6,7 @@ import { isPickable, useEditorLayers } from '../editorLayers'
 import { dragCorner, dropPlanUpload, planCorners } from '../plan'
 import { importPlan } from '../planActions'
 import { useMapStore } from '../store'
-import { toast } from './ui/Toast'
+import { toast } from '../toast'
 import { handle } from '../ui'
 import type { Pt } from '../geo'
 

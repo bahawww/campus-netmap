@@ -14,11 +14,11 @@ import DeviceIcon from './DeviceIcon'
 import type { Building, DeviceProps, DeviceType, Devices, RoomProps } from '../types'
 import { webmcpFormProps, webmcpParamProps } from '../webmcp'
 import { Button, IconButton } from './ui/Button'
-import { EmptyState } from './ui/EmptyState'
 import { EmptyState as AstryxEmptyState } from '@astryxdesign/core/EmptyState'
+import { Button as AstryxButton } from '@astryxdesign/core/Button'
 import { EmptyFigure } from './EmptyFigure'
 import { StatusBadge } from './ui/StatusBadge'
-import { TabPanel } from './ui/Tabs'
+import { TabPanel } from './TabPanel'
 import { Tab, TabList } from '@astryxdesign/core/TabList'
 import { List, ListItem } from '@astryxdesign/core/List'
 import { floorLabel, floorName as floorNameOf } from '../dataUtil'
@@ -450,16 +450,20 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                   </div>
 
                   {!list.length && !rooms.length ? (
-                    <EmptyState
-                      align="center"
-                      compact
+                    <AstryxEmptyState
+                      isCompact
                       title="Tidak ada perangkat atau ruangan yang cocok"
                       description="Coba ubah kata kunci pencarian atau reset filter status."
-                      actionLabel={statusFilter === 'down' ? 'Tampilkan semua status' : 'Reset pencarian'}
-                      onAction={() => {
-                        if (statusFilter === 'down') setStatusFilter('all')
-                        else { setQuery(''); setActiveIdx(0) }
-                      }}
+                      actions={(
+                        <AstryxButton
+                          size="sm"
+                          label={statusFilter === 'down' ? 'Tampilkan semua status' : 'Reset pencarian'}
+                          onClick={() => {
+                            if (statusFilter === 'down') setStatusFilter('all')
+                            else { setQuery(''); setActiveIdx(0) }
+                          }}
+                        />
+                      )}
                     />
                   ) : (
                     <>
@@ -588,12 +592,10 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                             ))}
                           </div>
                           {overviewDownList.length === 0 ? (
-                            <EmptyState
-                              align="center"
-                              compact
+                            <AstryxEmptyState
+                              isCompact
                               title={downCount === 0 ? 'Tidak ada perangkat mati' : 'Tidak ada perangkat mati untuk filter ini'}
-                              actionLabel="Tampilkan semua"
-                              onAction={() => setStatusFilter('all')}
+                              actions={<AstryxButton size="sm" label="Tampilkan semua" onClick={() => setStatusFilter('all')} />}
                             />
                           ) : (
                             <div className="space-y-0.5">

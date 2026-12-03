@@ -1,5 +1,5 @@
 // Kelas Tailwind bersama: jembatan primitif src/components/ui/ ke pemanggil berbasis string.
-import { cx } from './components/ui/cx'
+import { cx } from './cx'
 import { buttonCls, iconButtonCls } from './components/ui/buttonStyles'
 import { fieldCls } from './components/ui/fieldStyles'
 

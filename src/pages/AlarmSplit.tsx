@@ -6,16 +6,18 @@ import { alarmAction, type Alarm } from '../alarms'
 import { usePending } from '../pending'
 import { buildGraph, impactOf, useAnalysis } from '../analysis'
 import { useDataStore } from '../dataStore'
-import { Dot, Card, InfoRow } from '../formwork/ui'
+import { Panel } from '../components/Panel'
+import { MetadataList, MetadataListItem } from '@astryxdesign/core/MetadataList'
 import type { Tone } from '../formwork/styles'
 import { Button } from '@astryxdesign/core/Button'
 import { Banner } from '@astryxdesign/core/Banner'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { TextInput } from '@astryxdesign/core/TextInput'
-import { ListSkeleton, SplitOption, SplitPane, toast } from '../components/ui'
-import { cx } from '../components/ui/cx'
-import { PageHeader } from '../components/ui/PageHeader'
+import { ListSkeleton, SplitOption, SplitPane } from '../components/SplitPane'
+import { toast } from '../toast'
+import { cx } from '../ui'
+import { PageHeader } from '../components/PageHeader'
 import { devicePath, navigate, onLinkClick } from '../router'
 import { useSplitNav } from '../splitNav'
 import { FMT, alarmStatusTone, dur, orderAlarms } from '../alarmView'
@@ -141,11 +143,11 @@ function AlarmDetail({ alarm: a, all, edit, now, search, onDone, onManageMaint }
         </div>
       )}
 
-      <Card variant="plain" title="Garis waktu" meta={<span className="tabular-nums">Durasi {dur((a.resolved_at ?? now) - a.opened)}</span>}>
+      <Panel title="Garis waktu" meta={<span className="tabular-nums">Durasi {dur((a.resolved_at ?? now) - a.opened)}</span>}>
         <ol className="flex flex-col">
           {steps.map((s) => (
             <li key={s.key} className="relative flex items-baseline justify-between gap-3 border-l border-(--color-border-strong) pb-4 pl-4 last:border-l-transparent last:pb-0">
-              <span className="absolute top-1.5 -left-[4.5px]"><Dot tone={s.tone} /></span>
+              <span className="absolute top-1.5 -left-[4.5px]"><StatusDot variant={s.tone} label={s.label} /></span>
               <span className="min-w-0 text-body text-(--color-fg)">{s.label}</span>
               {s.at !== undefined && (
                 <time dateTime={new Date(s.at).toISOString()} className="shrink-0 text-caption tabular-nums text-(--color-muted)">{FMT(s.at)}</time>
@@ -153,17 +155,16 @@ function AlarmDetail({ alarm: a, all, edit, now, search, onDone, onManageMaint }
             </li>
           ))}
         </ol>
-      </Card>
+      </Panel>
 
       {(a.note || noting) && (
-        <Card variant="plain" title="Catatan">
+        <Panel title="Catatan">
           {noting ? noteForm : <p className="text-body break-words text-(--color-fg)">{a.note}</p>}
-        </Card>
+        </Panel>
       )}
 
       {(parent || kids.length > 0) && (
-        <Card
-          variant="plain"
+        <Panel
           title={parent ? 'Akibat alarm lain' : 'Perangkat terdampak'}
           subtitle={parent ? 'Alarm ini muncul karena perangkat di atasnya mati.' : `${kids.length} perangkat kehilangan jalur karena ${name}.`}
         >
@@ -187,17 +188,17 @@ function AlarmDetail({ alarm: a, all, edit, now, search, onDone, onManageMaint }
               )
             })}
           </ul>
-        </Card>
+        </Panel>
       )}
 
-      <Card variant="plain" title="Perangkat">
-        <dl className="flex flex-col">
-          <InfoRow k="Nama" v={name} />
-          <InfoRow k="IP" v={feature?.ip || 'tanpa IP'} mono />
-          <InfoRow k="Lokasi" v={where} />
-          <InfoRow k="Jenis gangguan" v={a.kind} />
-        </dl>
-      </Card>
+      <Panel title="Perangkat">
+        <MetadataList label={{ position: 'start', width: '9rem' }}>
+          <MetadataListItem label="Nama">{name}</MetadataListItem>
+          <MetadataListItem label="IP"><span className="font-mono">{feature?.ip || 'tanpa IP'}</span></MetadataListItem>
+          <MetadataListItem label="Lokasi">{where}</MetadataListItem>
+          <MetadataListItem label="Jenis gangguan">{a.kind}</MetadataListItem>
+        </MetadataList>
+      </Panel>
     </div>
   )
 }

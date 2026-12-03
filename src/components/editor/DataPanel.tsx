@@ -7,7 +7,7 @@ import { ArrowLeft } from '../../icons'
 import { Button } from './controls'
 import { buttonCls } from '../ui/buttonStyles'
 import { InlineConfirm } from '../ui/InlineConfirm'
-import { toast } from '../ui/Toast'
+import { toast } from '../../toast'
 import { csvCell } from '../../report'
 import { type EditorCtx } from './ctx'
 

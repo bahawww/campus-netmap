@@ -1,4 +1,4 @@
-import { cx } from './cx'
+import { cx } from '../../cx'
 
 export function Skeleton({ className }: { className?: string }) {
   return <div aria-hidden="true" className={cx('animate-pulse rounded-ctl bg-(--color-surface-2) motion-reduce:animate-none', className)} />

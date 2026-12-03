@@ -1,7 +1,7 @@
 import * as Y from 'yjs'
 import { logArr, maps, useMe, useSync, type LogEntry } from './collab'
 import { useMapStore } from './store'
-import { toast } from './components/ui/Toast'
+import { toast } from './toast'
 
 // Penolakan edit Yjs dari server: toast ke pengirimnya saja, lalu kedip merah di peta
 
