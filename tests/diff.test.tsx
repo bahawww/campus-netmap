@@ -7,6 +7,8 @@ import { LOCAL, maps, undoManager, useMe, useUndo, ydoc } from '../src/collab'
 import { useDataStore, type Data } from '../src/dataStore'
 import { canonicalJson, diffData, snapshotToData } from '../src/diff'
 import { useDiffStore } from '../src/diffStore'
+import { useSync } from '../src/collab'
+import { useToastStore } from '../src/components/ui/Toast'
 import { api, type VersionInfo, type VersionSnapshot } from '../src/live'
 
 const BASE_DATA: Data = {
@@ -71,6 +73,7 @@ const SNAP: VersionSnapshot = {
 
 describe('diff unit & UI (HistoryPanel + DiffBar)', () => {
   beforeEach(() => {
+    useSync.setState({ status: 'online' }) // antrean aksi versi hanya terkirim saat online
     useDiffStore.getState().exit()
     useDataStore.setState({ data: CUR_DATA })
   })
@@ -149,7 +152,9 @@ describe('diff unit & UI (HistoryPanel + DiffBar)', () => {
     expect(useUndo.getState().canUndo).toBe(true)
     expect(useUndo.getState().canRedo).toBe(true)
 
-    vi.spyOn(api, 'versions').mockResolvedValue(VERS)
+    // server membalas dengan versi "Sebelum dikembalikan" baru: tanda op sudah terkonfirmasi
+    const UNDO: VersionInfo = { ...VERS[0], id: '1700000009999', label: 'Sebelum dikembalikan', t: 1700000009999 }
+    vi.spyOn(api, 'versions').mockResolvedValueOnce(VERS).mockResolvedValue([UNDO, ...VERS])
     vi.spyOn(api, 'restore').mockResolvedValue(new Response(JSON.stringify({ ok: true }), { status: 200 }))
 
     render(<HistoryPanel />)
@@ -162,8 +167,8 @@ describe('diff unit & UI (HistoryPanel + DiffBar)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Kembalikan' }))
 
     await waitFor(() => {
-      expect(screen.getByText('Data dikembalikan')).toBeTruthy()
-    })
+      expect(useToastStore.getState().items.some((t) => t.message === 'Data dikembalikan')).toBe(true)
+    }, { timeout: 3000 }) // restore lewat beberapa tahap async; tes paralel bisa lambat
     expect(undoManager.undoStack.length).toBe(0)
     expect(undoManager.redoStack.length).toBe(0)
     expect(useUndo.getState().canUndo).toBe(false)
@@ -188,8 +193,8 @@ describe('diff unit & UI (HistoryPanel + DiffBar)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Kembalikan' }))
 
     await waitFor(() => {
-      expect(screen.getByText('Gagal mengembalikan')).toBeTruthy()
-    })
+      expect(screen.getByRole('alert').textContent).toContain('Gagal mengembalikan')
+    }, { timeout: 3000 })
     expect(undoManager.undoStack.length).toBe(1)
   })
 })
