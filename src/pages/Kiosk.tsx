@@ -51,6 +51,9 @@ const SLIDES = [
   { id: 'bermasalah', label: 'Perangkat bermasalah' },
 ] as const
 
+// Jumlah alarm yang tampil di zona alarm; sisanya diringkas "+N alarm lainnya" di kaki zona (satu sumber untuk slice dan hitungan)
+export const SHOWN = 5
+
 const jam = (t: number) =>
   dateTime(t, { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })
 
@@ -341,7 +344,7 @@ export default function Kiosk() {
       )}
     >
       {/* Header status kampus */}
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b-2 border-(--color-border) pb-4">
+      <header className="flex flex-wrap items-center justify-between gap-4 rule-b pb-4">
         <div className="flex min-w-0 flex-wrap items-center gap-3 sm:gap-4">
           <Heading level={1}>Layar dinding NetTwin</Heading>
           {hasCritical ? (
@@ -393,7 +396,7 @@ export default function Kiosk() {
           aria-labelledby="kiosk-alarm-heading"
           className="flex min-h-0 flex-col gap-4 rounded-frame bg-(--color-surface) p-4 sm:p-5 xl:p-6 lg:col-span-4"
         >
-          <div className="flex items-center justify-between gap-3 border-b-2 border-(--color-border) pb-4">
+          <div className="flex items-center justify-between gap-3 rule-b pb-4">
             <div className="flex min-w-0 items-center gap-3">
               <Heading level={2} id="kiosk-alarm-heading">Alarm aktif</Heading>
             </div>
@@ -424,49 +427,50 @@ export default function Kiosk() {
               <div className="h-24"><Skeleton height="100%" /></div>
             </div>
           ) : alarmRows.length > 0 ? (
-            <ul
-              tabIndex={0}
-              aria-label="Daftar alarm aktif"
-              className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto rounded-card focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
-            >
-              {alarmRows.slice(0, 6).map((a) => {
-                const meta = alarmCardMeta(a.state)
-                return (
-                  <li key={a.key}>
-                    <Card padding={4} variant="muted">
-                      <div className="flex flex-col gap-2">
-                        <div className="flex items-start justify-between gap-3">
-                          <span className="min-w-0 truncate">
-                            <Text size="xl" weight="semibold">{a.name}</Text>
-                          </span>
-                          <Status tone={meta.tone} label={meta.label} />
-                        </div>
-                        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                          <Text size="lg" color="secondary" hasTabularNumbers>Durasi {fmtDur(now - a.since)}</Text>
-                          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                            {a.kids > 0 && (
-                              <Text size="lg" weight="medium" hasTabularNumbers>+{a.kids} terdampak</Text>
-                            )}
-                            {a.escalations > 0 && (
-                              <Text size="lg" weight="medium" hasTabularNumbers>Eskalasi {a.escalations}×</Text>
-                            )}
-                            {a.ackBy && <Text size="lg" color="secondary">oleh {a.ackBy}</Text>}
-                          </span>
-                        </div>
-                        {a.note && (
-                          <Text size="lg" color="secondary" maxLines={1}>{a.note}</Text>
-                        )}
+            <>
+              {/* Baris bergaris rambut, bukan kartu: SHOWN baris muat tanpa terpotong mulai 1280x800 */}
+              <ul
+                tabIndex={0}
+                aria-label="Daftar alarm aktif"
+                className="flex min-h-0 flex-1 flex-col divide-rule overflow-y-auto focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
+              >
+                {alarmRows.slice(0, SHOWN).map((a) => {
+                  const meta = alarmCardMeta(a.state)
+                  return (
+                    <li key={a.key} className="flex flex-col gap-1 py-3 first:pt-0">
+                      <div className="flex items-start justify-between gap-3">
+                        <span className="min-w-0" title={a.name} data-trunc-ok>
+                          <Text size="xl" weight="semibold" maxLines={1}>{a.name}</Text>
+                        </span>
+                        <Status tone={meta.tone} label={meta.label} />
                       </div>
-                    </Card>
-                  </li>
-                )
-              })}
-              {alarmRows.length > 8 && (
-                <li className="py-1 text-center">
-                  <Text size="lg" color="secondary" hasTabularNumbers>+{alarmRows.length - 8} alarm lainnya</Text>
-                </li>
+                      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                        <Text size="lg" color="secondary" hasTabularNumbers>Durasi {fmtDur(now - a.since)}</Text>
+                        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                          {a.kids > 0 && (
+                            <Text size="lg" weight="medium" hasTabularNumbers>+{a.kids} terdampak</Text>
+                          )}
+                          {a.escalations > 0 && (
+                            <Text size="lg" weight="medium" hasTabularNumbers>Eskalasi {a.escalations}×</Text>
+                          )}
+                          {a.ackBy && <Text size="lg" color="secondary">oleh {a.ackBy}</Text>}
+                        </span>
+                      </div>
+                      {a.note && (
+                        <span className="min-w-0" title={a.note} data-trunc-ok>
+                          <Text size="lg" color="secondary" maxLines={1}>{a.note}</Text>
+                        </span>
+                      )}
+                    </li>
+                  )
+                })}
+              </ul>
+              {alarmRows.length > SHOWN && (
+                <p className="shrink-0 rule-t pt-3">
+                  <Text size="lg" color="secondary" hasTabularNumbers>+{alarmRows.length - SHOWN} alarm lainnya</Text>
+                </p>
               )}
-            </ul>
+            </>
           ) : (
             <Card padding={6} variant="muted">
               <div className="flex flex-col items-start gap-3">
@@ -492,7 +496,7 @@ export default function Kiosk() {
           aria-labelledby="kiosk-stage-heading"
           className="flex min-h-0 flex-col gap-4 rounded-frame bg-(--color-surface) p-4 sm:p-5 xl:p-6 lg:col-span-8"
         >
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-(--color-border) pb-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rule-b pb-4">
             <div className="flex min-w-0 flex-wrap items-center gap-3">
               <Heading level={2} id="kiosk-stage-heading">{SLIDES[pane].label}</Heading>
               <Text size="lg" color="secondary" hasTabularNumbers>
@@ -559,30 +563,31 @@ export default function Kiosk() {
                 aria-labelledby={`kiosk-tab-${SLIDES[0].id}`}
                 tabIndex={pane === 0 ? 0 : -1}
                 inert={pane !== 0}
-                className={paneCls(0)}
+                className={cx(paneCls(0), 'scroll-fade-y')}
               >
                 {buildingRows.length ? (
                   <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
                     {buildingRows.map((b) => (
                       <li key={b.id}>
                         <Card padding={5} variant="muted">
+                          {/* Nama selebar ubin (maks 2 baris); status pindah ke kaki ubin di samping jumlah mati */}
                           <div className="flex flex-col gap-3">
-                            <div className="flex items-start justify-between gap-3">
-                              <span className="min-w-0 truncate">
-                                <Text size="xl" weight="semibold">{b.name}</Text>
-                              </span>
-                              <Status tone={b.tone} label={b.statusLabel} />
-                            </div>
+                            <span className="min-w-0" title={b.name} data-trunc-ok>
+                              <Text size="xl" weight="semibold" maxLines={2}>{b.name}</Text>
+                            </span>
                             <div className="flex items-baseline gap-3">
                               <Text size="4xl" weight="semibold" hasTabularNumbers>
                                 {b.c.monitored ? `${b.c.up}/${b.c.monitored}` : '-'}
                               </Text>
                               <Text size="lg" color="secondary">online</Text>
                             </div>
-                            <Text size="lg" color="secondary" hasTabularNumbers>
-                              {b.c.down > 0 ? `${b.c.down} mati` : '0 mati'}
-                              {b.c.none > 0 ? `, ${b.c.none} tanpa data` : ''}
-                            </Text>
+                            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                              <Text size="lg" color="secondary" hasTabularNumbers>
+                                {b.c.down > 0 ? `${b.c.down} mati` : '0 mati'}
+                                {b.c.none > 0 ? `, ${b.c.none} tanpa data` : ''}
+                              </Text>
+                              <Status tone={b.tone} label={b.statusLabel} />
+                            </div>
                           </div>
                         </Card>
                       </li>
@@ -623,7 +628,7 @@ export default function Kiosk() {
                 aria-labelledby={`kiosk-tab-${SLIDES[2].id}`}
                 tabIndex={pane === 2 ? 0 : -1}
                 inert={pane !== 2}
-                className={paneCls(2)}
+                className={cx(paneCls(2), 'scroll-fade-y')}
               >
                 <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
                   <div className="flex flex-col gap-4 p-5">
@@ -639,8 +644,8 @@ export default function Kiosk() {
                             className="flex items-center justify-between gap-3 rounded-ctl border-2 border-(--color-border) px-4 py-3"
                           >
                             <div className="flex min-w-0 flex-col">
-                              <span className="truncate">
-                                <Text size="lg" weight="semibold">{d.name}</Text>
+                              <span className="min-w-0" title={d.name} data-trunc-ok>
+                                <Text size="lg" weight="semibold" maxLines={1}>{d.name}</Text>
                               </span>
                               <Text size="lg" color="secondary">
                                 {buildingMap.get(d.building) ?? d.building}
@@ -666,15 +671,15 @@ export default function Kiosk() {
                   <div className="flex flex-col gap-4 p-5">
                     <Heading level={3}>Kejadian terbaru</Heading>
                     {recentEvents.length ? (
-                      <ul className="flex flex-col divide-y-2 divide-(--color-border)">
+                      <ul className="flex flex-col divide-rule">
                         {recentEvents.map((e) => {
                           const up = e.status === 'up'
                           return (
                             <li key={`${e.t}-${e.id}`} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
                               <span className="flex min-w-0 items-center gap-3">
                                 <Status tone={up ? 'success' : 'error'} label={up ? 'Normal' : 'Mati'} />
-                                <span className="truncate">
-                                  <Text size="lg">{e.name}</Text>
+                                <span className="min-w-0" title={e.name} data-trunc-ok>
+                                  <Text size="lg" maxLines={1}>{e.name}</Text>
                                 </span>
                               </span>
                               <span className="shrink-0">

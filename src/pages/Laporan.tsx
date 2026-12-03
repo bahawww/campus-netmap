@@ -1,14 +1,13 @@
 // Laporan SLA dan uptime sebagai panel terbelah: kiri "Seluruh kampus" lalu gedung, kanan laporan pilihan (ringkasan, tabel gedung atau perangkat,
 // Pusat ekspor). Seleksi di URL: /laporan/:gedung (kampus = /laporan/kampus). Data dari /api/sla; ekspor: CSV, cetak, Excel, PDF denah, Label QR.
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, Download, FileSpreadsheet, FileText, Printer, QrCode } from '../icons'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
-import { Card } from '@astryxdesign/core/Card'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
-import { Table, useTableSortable, type TableColumn } from '@astryxdesign/core/Table'
+import { Table, pixel, proportional, useTableSortable, type TableColumn } from '@astryxdesign/core/Table'
 import { useDataStore } from '../dataStore'
 import { authed, useLive } from '../live'
 import { devicePath, navigate, onLinkClick, reportPath, useQueryState, useRoute } from '../router'
@@ -16,8 +15,11 @@ import { useSplitNav, useWide } from '../splitNav'
 import { exportSlaCsv } from '../report'
 import Shell from '../shell/Shell'
 import { cx } from '../ui'
-import { ListSkeleton, SplitOption, SplitPane } from '../components/SplitPane'
+import { ListSkeleton, SplitEmpty, SplitOption, SplitPane } from '../components/SplitPane'
 import { PageHeader } from '../components/PageHeader'
+import { Panel } from '../components/Panel'
+import { ListRow, Meta, NumCell, Ticker } from '../components/Row'
+import { EmptyFigure } from '../components/EmptyFigure'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { TableSkeleton } from '../components/Skeletons'
 import { toast } from '../toast'
@@ -55,6 +57,9 @@ const keyOf = (r: Row) => r.id || 'tanpa-gedung'
 const FMT_OPTS = { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' } as const
 const fmtDate = (t: number | Date) => dateTime(t, FMT_OPTS)
 const pctOf = (v: number | null, d = 2) => (v === null ? '-' : pct(v, d))
+// Uptime tampil 2 desimal; di bawah target dibulatkan ke bawah agar 99,996 tidak tercetak "100,00 %" di samping "Di bawah target".
+// Presisi ekspor (CSV/PDF) tidak ikut berubah.
+const upPct = (v: number | null, target: number) => (v === null ? '-' : pct(v < target ? Math.floor(v * 100 + 1e-9) / 100 : v, 2))
 const dur = (ms: number) => {
   if (!ms) return '-'
   const m = Math.round(ms / 60_000)
@@ -78,7 +83,7 @@ function UptimeBar({ uptime, target }: { uptime: number | null; target: number }
       : 'bg-(--color-success)'
 
   return (
-    <span aria-hidden="true" className="relative inline-block h-1.5 w-14 shrink-0 overflow-hidden rounded-full bg-(--color-surface-2) print:hidden">
+    <span aria-hidden="true" className="relative inline-block h-1.5 w-12 shrink-0 overflow-hidden rounded-full bg-(--color-surface-2) print:hidden">
       <span
         className={cx('block h-full origin-left rounded-full', fillCls)}
         style={{ transform: `scaleX(${clamped / 100})` }}
@@ -105,27 +110,10 @@ function compareRows(a: Row, b: Row, key: SortKey, dir: SortDir): number {
 function Stat({ label, value, sub, warn }: { label: string; value: string; sub: string; warn?: boolean }) {
   return (
     <div className="flex min-w-0 flex-col gap-1 bg-(--color-bg) p-4">
-      <span className="truncate text-caption text-(--color-muted)">{label}</span>
-      <span className={cx('text-value font-title tabular-nums', warn ? 'text-(--color-warning)' : 'text-(--color-fg)')}>{value}</span>
-      <span className="truncate text-caption text-(--color-subtle) tabular-nums">{sub}</span>
+      <span className="truncate text-caption text-(--color-muted)" title={label}>{label}</span>
+      <span className={cx('whitespace-nowrap text-value font-title tabular-nums', warn ? 'text-(--color-warning)' : 'text-(--color-fg)')}><Ticker value={value} /></span>
+      <span className="line-clamp-2 break-words text-caption text-(--color-subtle) tabular-nums" title={sub}>{sub}</span>
     </div>
-  )
-}
-
-// Kartu polos dengan judul, dipakai di detail laporan dan Pusat ekspor
-function Panel({ title, subtitle, id, className, children }: { title: string; subtitle?: string; id?: string; className?: string; children: ReactNode }) {
-  return (
-    <section id={id} className={className}>
-      <Card variant="transparent">
-        <div className="flex flex-col gap-4">
-          <div className="flex min-w-0 flex-col gap-1">
-            <h3 className="text-body font-title text-(--color-fg)">{title}</h3>
-            {subtitle && <p className="text-caption text-(--color-muted)">{subtitle}</p>}
-          </div>
-          {children}
-        </div>
-      </Card>
-    </section>
   )
 }
 
@@ -133,6 +121,8 @@ const LINK_CLS = 'rounded-chip text-(--color-fg) hover:underline focus-visible:o
 
 // Tabel (lebar wadah >= 48rem, Table Astryx dengan kolom urut) atau daftar kartu (sempit, tanpa gulir horizontal di 390px).
 // Wadah, bukan viewport, karena detail berbagi lebar dengan daftar.
+// Lebar kolom eksplisit: Table Astryx memakai table-layout fixed dan membagi rata tanpa width (Uptime terpotong di 1440).
+// Jumlah kolom angka 568px; nama mengisi sisanya (>= 120px pada lebar tabel terkecil, 688px di ambang @3xl).
 function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf }: {
   rows: Row[]
   first: string // judul kolom pertama
@@ -149,10 +139,12 @@ function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf 
         key: 'name',
         header: first,
         sortable: true,
+        width: proportional(1, { minWidth: 112 }),
+        // Nama di baris 1 (terpotong + title), jumlah perangkat di baris 2: sama untuk setiap baris
         renderCell: (r) => (
-          <span className="inline-flex flex-wrap items-center gap-2">
-            <a href={hrefOf(r)} onClick={(e) => onLinkClick(e)} className={cx(LINK_CLS, 'inline-flex items-center font-title pointer-coarse:min-h-11')}>{r.name}</a>
-            {r.devices && <span className="text-caption text-(--color-muted)">({r.devices.length} perangkat)</span>}
+          <span className="flex min-w-0 flex-col">
+            <a href={hrefOf(r)} onClick={(e) => onLinkClick(e)} title={r.name} className={cx(LINK_CLS, 'block truncate font-title')}>{r.name}</a>
+            {r.devices && <span className="whitespace-nowrap text-caption text-(--color-muted) tabular-nums">{r.devices.length} perangkat</span>}
           </span>
         ),
       },
@@ -161,37 +153,40 @@ function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf 
         header: 'Uptime',
         align: 'end',
         sortable: true,
+        width: pixel(168),
         renderCell: (r) => {
           const low = r.uptime !== null && r.uptime < target
           return (
-            <span className={cx('inline-flex items-center justify-end gap-2 tabular-nums', low && 'font-title text-(--color-warning)')}>
+            // Batang di tepi kiri sel, angka di kanan: batang sejajar satu kolom walau lebar angka berbeda
+            <span className="flex w-full items-center justify-between gap-2">
               <UptimeBar uptime={r.uptime} target={target} />
-              <span className="whitespace-nowrap">{pctOf(r.uptime, 3)}</span>
-              {low && (
-                <>
-                  <AlertTriangle aria-hidden="true" className="size-4 shrink-0 text-(--color-warning)" />
-                  <span className="sr-only"> (di bawah target)</span>
-                </>
-              )}
+              <NumCell
+                className={low ? 'font-title text-(--color-warning)' : undefined}
+                icon={low && <AlertTriangle aria-hidden="true" className="size-4 shrink-0" />}
+                value={<>{upPct(r.uptime, target)}{low && <span className="sr-only"> (di bawah target)</span>}</>}
+              />
             </span>
           )
         },
       },
-      { key: 'rtt', header: 'RTT rata-rata', align: 'end', sortable: true, renderCell: (r) => <span className="tabular-nums">{r.rtt === null ? '-' : unit(r.rtt, 'ms', 1)}</span> },
-      { key: 'incidents', header: 'Insiden', align: 'end', sortable: true, renderCell: (r) => <span className="tabular-nums">{r.incidents}</span> },
-      { key: 'longestDown', header: 'Mati terlama', align: 'end', sortable: true, renderCell: (r) => <span className="tabular-nums">{dur(r.longestDown)}</span> },
+      { key: 'rtt', header: 'RTT', align: 'end', sortable: true, width: pixel(88), renderCell: (r) => <span className="whitespace-nowrap tabular-nums">{r.rtt === null ? '-' : unit(r.rtt, 'ms', 1)}</span> },
+      { key: 'incidents', header: 'Insiden', align: 'end', sortable: true, width: pixel(88), renderCell: (r) => <span className="tabular-nums">{r.incidents}</span> },
+      { key: 'longestDown', header: 'Mati terlama', align: 'end', sortable: true, width: pixel(112), renderCell: (r) => <span className="whitespace-nowrap tabular-nums">{dur(r.longestDown)}</span> },
       {
         key: 'coverage',
-        header: 'Cakupan data',
+        header: 'Cakupan',
         align: 'end',
         sortable: true,
+        width: pixel(112),
         renderCell: (r) => {
           const lowCoverage = r.coverage < 80
           return (
-            <span className={cx('inline-flex items-center justify-end gap-1 tabular-nums', lowCoverage ? 'text-(--color-warning)' : 'text-(--color-muted)')} title={lowCoverage ? 'Cakupan sampel di bawah 80%; angka uptime mungkin kurang mewakili' : undefined}>
-              {lowCoverage && <AlertTriangle aria-hidden="true" className="size-4 shrink-0" />}
-              <span>{pctOf(r.coverage, 1)}</span>
-              {lowCoverage && <span className="sr-only"> (cakupan sampel rendah)</span>}
+            <span className="inline-flex" title={lowCoverage ? 'Cakupan sampel di bawah 80%; angka uptime mungkin kurang mewakili' : undefined}>
+              <NumCell
+                className={lowCoverage ? 'text-(--color-warning)' : 'text-(--color-muted)'}
+                icon={lowCoverage && <AlertTriangle aria-hidden="true" className="size-4 shrink-0" />}
+                value={<>{pctOf(r.coverage, 1)}{lowCoverage && <span className="sr-only"> (cakupan sampel rendah)</span>}</>}
+              />
             </span>
           )
         },
@@ -209,35 +204,35 @@ function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf 
     allowUnsortedState: false,
   })
   return (
-    <>
+    <div className="fade-in">
       <div className="hidden @3xl:block print:block">
         <Table data={rows} idKey={(r) => r.id} columns={columns} density="compact" plugins={{ sort: sortPlugin }} />
       </div>
 
-      <ul aria-label={label} className="flex flex-col @3xl:hidden print:hidden">
+      <ul aria-label={label} className="flex flex-col divide-rule @3xl:hidden print:hidden">
         {rows.map((r) => {
           const low = r.uptime !== null && r.uptime < target
           const lowCoverage = r.coverage < 80
           return (
-            <li key={r.id} className="flex flex-col gap-2 border-b border-(--color-border) py-3 first:pt-0 last:border-b-0">
+            <li key={r.id} className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0">
               <a href={hrefOf(r)} onClick={(e) => onLinkClick(e)} className={cx(LINK_CLS, 'flex min-h-11 items-center justify-between gap-2')}>
-                <span className="min-w-0 truncate text-body font-title">{r.name}</span>
+                <span className="min-w-0 truncate text-body font-title" title={r.name}>{r.name}</span>
                 <span className="flex shrink-0 items-center gap-2">
                   {low && <span className="flex items-center gap-1.5 text-caption text-(--color-muted)"><StatusDot variant="warning" label="Di bawah target" />Di bawah target</span>}
-                  <span className="text-body font-title tabular-nums">{pctOf(r.uptime, 3)}</span>
+                  <span className="whitespace-nowrap text-body font-title tabular-nums">{upPct(r.uptime, target)}</span>
                 </span>
               </a>
               <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-caption">
-                <div className="flex justify-between gap-2"><dt className="text-(--color-muted)">RTT</dt><dd className="tabular-nums text-(--color-fg)">{r.rtt === null ? '-' : unit(r.rtt, 'ms', 1)}</dd></div>
+                <div className="flex justify-between gap-2"><dt className="text-(--color-muted)">RTT</dt><dd className="whitespace-nowrap tabular-nums text-(--color-fg)">{r.rtt === null ? '-' : unit(r.rtt, 'ms', 1)}</dd></div>
                 <div className="flex justify-between gap-2"><dt className="text-(--color-muted)">Insiden</dt><dd className="tabular-nums text-(--color-fg)">{r.incidents}</dd></div>
-                <div className="flex justify-between gap-2"><dt className="text-(--color-muted)">Down terlama</dt><dd className="tabular-nums text-(--color-fg)">{dur(r.longestDown)}</dd></div>
-                <div className="flex justify-between gap-2"><dt className="text-(--color-muted)">Cakupan</dt><dd className={cx('tabular-nums', lowCoverage ? 'text-(--color-warning)' : 'text-(--color-fg)')}>{pctOf(r.coverage, 1)}</dd></div>
+                <div className="flex justify-between gap-2"><dt className="text-(--color-muted)">Down terlama</dt><dd className="whitespace-nowrap tabular-nums text-(--color-fg)">{dur(r.longestDown)}</dd></div>
+                <div className="flex justify-between gap-2"><dt className="text-(--color-muted)">Cakupan</dt><dd className={cx('whitespace-nowrap tabular-nums', lowCoverage ? 'text-(--color-warning)' : 'text-(--color-fg)')}>{pctOf(r.coverage, 1)}</dd></div>
               </dl>
             </li>
           )
         })}
       </ul>
-    </>
+    </div>
   )
 }
 
@@ -463,20 +458,26 @@ export default function Laporan({ building }: { building?: string }) {
     />
   )
 
+  // Pita halaman (satu-satunya h1) di atas daftar dan detail; periode 7/30 hari di kanan pita
+  const band = (
+    <PageHeader
+      density="compact"
+      title="Laporan"
+      subtitle={rep && !loading && summary ? `Target ${pct(rep.target, 0)} · ${below} gedung di bawah target` : 'SLA, uptime, dan ekspor dokumen jaringan kampus.'}
+      actions={
+        <SegmentedControl label="Periode laporan" value={days} onChange={(v) => setDays(v as Days)}>
+          <SegmentedControlItem value="7" label="7 hari" />
+          <SegmentedControlItem value="30" label="30 hari" />
+        </SegmentedControl>
+      }
+    />
+  )
+
   const listHeader = (
-    <>
-      <div className="flex items-baseline justify-between gap-2">
-        <h1 className="text-title font-title text-(--color-fg)">Laporan</h1>
-        {rep && !loading && <span className="tabular-nums text-caption text-(--color-muted)">{rep.rows.length} gedung</span>}
-      </div>
-      <p className="text-caption text-(--color-muted)">
-        {rep && !loading && summary ? `Target ${pct(rep.target, 0)}, ${below} gedung di bawah target` : 'SLA, uptime, dan ekspor dokumen jaringan kampus.'}
-      </p>
-      <SegmentedControl label="Periode laporan" value={days} onChange={(v) => setDays(v as Days)}>
-        <SegmentedControlItem value="7" label="7 hari" />
-        <SegmentedControlItem value="30" label="30 hari" />
-      </SegmentedControl>
-    </>
+    <div className="flex items-baseline justify-between gap-2">
+      <span className="text-body font-title text-(--color-fg)">Gedung</span>
+      {rep && !loading && <span className="tabular-nums text-caption text-(--color-muted)">{rep.rows.length} gedung</span>}
+    </div>
   )
 
   const list = err ? (
@@ -484,17 +485,19 @@ export default function Laporan({ building }: { building?: string }) {
   ) : loading && !rep ? (
     <ListSkeleton label="Memuat daftar gedung" />
   ) : (
-    <div ref={listRef} role="listbox" aria-label="Daftar laporan" aria-busy={loading} onKeyDown={nav.onKeyDown}>
+    <div ref={listRef} role="listbox" aria-label="Daftar laporan" aria-busy={loading} onKeyDown={nav.onKeyDown} className="fade-in">
       <SplitOption id={CAMPUS} href={hrefOf(CAMPUS)} selected={effective === CAMPUS} tabbable={nav.tabbableId === CAMPUS}>
-        <span className="flex items-center justify-between gap-2">
-          <span className="min-w-0 flex-1 truncate text-body font-title text-(--color-fg)">Seluruh kampus</span>
-          <span className={cx('shrink-0 text-body font-title tabular-nums', summary?.avgUptime != null && rep && summary.avgUptime < rep.target ? 'text-(--color-warning)' : 'text-(--color-fg)')}>
-            {pctOf(summary?.avgUptime ?? null, 2)}
-          </span>
-        </span>
-        <span className="mt-0.5 block truncate text-caption text-(--color-muted)">
-          {rep ? `${rep.rows.length} gedung, ${summary?.totalIncidents ?? 0} insiden` : '-'}
-        </span>
+        <ListRow
+          as="span"
+          title="Seluruh kampus"
+          emphasis
+          meta={<Meta items={rep ? [`${rep.rows.length} gedung`, `${summary?.totalIncidents ?? 0} insiden`] : ['-']} />}
+          trail={
+            <span className={cx('font-title', summary?.avgUptime != null && rep && summary.avgUptime < rep.target ? 'text-(--color-warning)' : undefined)}>
+              {rep ? upPct(summary?.avgUptime ?? null, rep.target) : '-'}
+            </span>
+          }
+        />
       </SplitOption>
       {rep && listRows.length === 0 && (
         <div className="p-3">
@@ -505,14 +508,13 @@ export default function Laporan({ building }: { building?: string }) {
         const low = r.uptime !== null && r.uptime < rep.target
         return (
           <SplitOption key={keyOf(r)} id={keyOf(r)} href={hrefOf(keyOf(r))} selected={effective === keyOf(r)} tabbable={nav.tabbableId === keyOf(r)}>
-            <span className="flex items-center justify-between gap-2">
-              <span className="min-w-0 flex-1 truncate text-body font-title text-(--color-fg)">{r.name}</span>
-              <span className="shrink-0 text-body font-title tabular-nums text-(--color-fg)">{pctOf(r.uptime, 2)}</span>
-            </span>
-            <span className="mt-0.5 flex items-center justify-between gap-2 text-caption text-(--color-muted)">
-              <span className="min-w-0 truncate">{r.devices?.length ?? 0} perangkat, {r.incidents} insiden</span>
-              {low ? <span className="flex shrink-0 items-center gap-1.5"><StatusDot variant="warning" label="Di bawah target" />Di bawah target</span> : <UptimeBar uptime={r.uptime} target={rep.target} />}
-            </span>
+            <ListRow
+              as="span"
+              title={r.name}
+              meta={<Meta items={[`${r.devices?.length ?? 0} perangkat`, `${r.incidents} insiden`]} />}
+              trail={<span className="font-title">{upPct(r.uptime, rep.target)}</span>}
+              trailSub={low ? <span className="inline-flex items-center gap-1.5"><StatusDot variant="warning" label="Di bawah target" />Di bawah target</span> : <UptimeBar uptime={r.uptime} target={rep.target} />}
+            />
           </SplitOption>
         )
       })}
@@ -538,7 +540,7 @@ export default function Laporan({ building }: { building?: string }) {
     <div className="@container w-full">
       <div className="mx-auto flex w-full max-w-[960px] flex-col gap-4 p-4 sm:p-6">
         {/* Kop laporan khusus mode cetak */}
-        <div className="hidden border-b border-(--color-border-strong) pb-3 print:block">
+        <div className="hidden rule-b pb-3 print:block">
           <p className="text-xl font-title text-(--color-fg)">Laporan SLA dan uptime NetTwin Kampus: {title}</p>
           <p className="mt-1 text-caption text-(--color-muted) tabular-nums">
             Periode {days} hari
@@ -578,7 +580,7 @@ export default function Laporan({ building }: { building?: string }) {
         />
 
         {loading ? (
-          <section aria-label="Memuat ringkasan SLA" className="grid grid-cols-2 gap-px overflow-hidden rounded-card border border-(--color-border) bg-(--color-border) @xl:grid-cols-4 print:hidden">
+          <section aria-label="Memuat ringkasan SLA" className="grid grid-cols-2 gap-px overflow-hidden rounded-card border border-(--color-hairline) bg-(--color-hairline) @3xl:grid-cols-4 print:hidden">
             {Array.from({ length: 4 }, (_, i) => (
               <div key={i} className="flex flex-col gap-2 bg-(--color-bg) p-4">
                 <Skeleton width={96} height={14} />
@@ -588,15 +590,15 @@ export default function Laporan({ building }: { building?: string }) {
             ))}
           </section>
         ) : rep && effective === CAMPUS && summary ? (
-          <section aria-label="Ringkasan SLA kampus" className="grid grid-cols-2 gap-px overflow-hidden rounded-card border border-(--color-border) bg-(--color-border) @xl:grid-cols-4">
-            <Stat label="Uptime rata-rata" value={pctOf(summary.avgUptime, 2)} sub={`Target ${pct(rep.target, 0)}`} warn={summary.avgUptime !== null && summary.avgUptime < rep.target} />
+          <section aria-label="Ringkasan SLA kampus" className="fade-in grid grid-cols-2 gap-px overflow-hidden rounded-card border border-(--color-hairline) bg-(--color-hairline) @3xl:grid-cols-4">
+            <Stat label="Uptime rata-rata" value={upPct(summary.avgUptime, rep.target)} sub={`Target ${pct(rep.target, 0)}`} warn={summary.avgUptime !== null && summary.avgUptime < rep.target} />
             <Stat label="Memenuhi target" value={`${summary.met}/${summary.monitored}`} sub={summary.below > 0 ? `${summary.below} gedung di bawah target` : 'Semua gedung sesuai target'} />
             <Stat label="Total insiden" value={String(summary.totalIncidents)} sub={`Dalam ${days} hari terakhir`} />
             <Stat label="Cakupan data" value={pctOf(summary.avgCoverage, 1)} sub={summary.avgCoverage < 80 ? 'Sampel pemantauan sebagian' : 'Rata-rata sampel tersedia'} warn={summary.avgCoverage < 80} />
           </section>
         ) : rep && selRow ? (
-          <section aria-label={`Ringkasan SLA ${selRow.name}`} className="grid grid-cols-2 gap-px overflow-hidden rounded-card border border-(--color-border) bg-(--color-border) @xl:grid-cols-4">
-            <Stat label="Uptime" value={pctOf(selRow.uptime, 3)} sub={`Target ${pct(rep.target, 0)}`} warn={selRow.uptime !== null && selRow.uptime < rep.target} />
+          <section aria-label={`Ringkasan SLA ${selRow.name}`} className="fade-in grid grid-cols-2 gap-px overflow-hidden rounded-card border border-(--color-hairline) bg-(--color-hairline) @3xl:grid-cols-4">
+            <Stat label="Uptime" value={upPct(selRow.uptime, rep.target)} sub={`Target ${pct(rep.target, 0)}`} warn={selRow.uptime !== null && selRow.uptime < rep.target} />
             <Stat label="RTT rata-rata" value={selRow.rtt === null ? '-' : unit(selRow.rtt, 'ms', 1)} sub={`${selRow.devices?.length ?? 0} perangkat`} />
             <Stat label="Insiden" value={String(selRow.incidents)} sub={`Down terlama ${dur(selRow.longestDown)}`} />
             <Stat label="Cakupan data" value={pctOf(selRow.coverage, 1)} sub={selRow.coverage < 80 ? 'Sampel pemantauan sebagian' : 'Sampel tersedia'} warn={selRow.coverage < 80} />
@@ -604,6 +606,8 @@ export default function Laporan({ building }: { building?: string }) {
         ) : null}
 
         {showReport && (
+          // section: landmark laporan; container-type normal agar kueri @3xl tabel tetap mengukur lebar detail, bukan isi Panel
+          <section aria-label={reportLabel} className="[&>div]:[container-type:normal]">
           <Panel
             title={reportLabel}
             subtitle="Uptime dihitung dari sampel pemantauan; jam tanpa sampel tidak dihitung sebagai down."
@@ -612,6 +616,7 @@ export default function Laporan({ building }: { building?: string }) {
               <TableSkeleton rows={5} cols={6} label="Memuat tabel laporan SLA…" />
             ) : !rep || !rep.rows.length ? (
               <EmptyState
+                icon={<EmptyFigure name="Plot" label="Plot: belum ada data pemantauan" />}
                 title="Belum ada data pemantauan"
                 description={`Tidak ada sampel status dalam ${days} hari terakhir. Laporan terisi setelah pemantau berjalan.`}
               />
@@ -620,18 +625,18 @@ export default function Laporan({ building }: { building?: string }) {
             ) : sortedDevices.length ? (
               <RowsView rows={sortedDevices} first="Perangkat" label={`SLA dan uptime perangkat ${days} hari terakhir`} target={rep.target} sortBy={sortBy} sortDir={sortDir} onSort={handleSort} hrefOf={(r) => devicePath(r.id)} />
             ) : (
-              <EmptyState isCompact title="Belum ada perangkat" description="Gedung ini belum punya perangkat yang dipantau." />
+              <EmptyState isCompact icon={<EmptyFigure name="Plot" label="Plot: belum ada perangkat dipantau" />} title="Belum ada perangkat" description="Gedung ini belum punya perangkat yang dipantau." />
             )}
           </Panel>
+          </section>
         )}
 
+        <section id="ekspor" aria-label="Pusat ekspor" className="print:hidden">
         <Panel
-          id="ekspor"
-          className="print:hidden"
           title="Pusat ekspor"
           subtitle={`Semua format dokumen dalam satu tempat. PDF denah dan Label QR mengikuti pilihan di daftar: ${scopeName}.`}
         >
-          <ul className="flex flex-col divide-y divide-(--color-border)">
+          <ul className="flex flex-col divide-rule">
             {exportRows.map((item) => {
               const Icon = item.icon
               const isBusy = busy === item.key
@@ -644,19 +649,23 @@ export default function Laporan({ building }: { building?: string }) {
                       <span className="text-caption text-(--color-muted)">{item.desc}</span>
                     </div>
                   </div>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    label={item.actionLabel}
-                    isLoading={isBusy}
-                    isDisabled={item.disabled || (busy !== null && !isBusy)}
-                    onClick={item.onRun}
-                  />
+                  {/* Tombol aksi selebar sama (D4) */}
+                  <span className="min-w-36 shrink-0 [&>*]:w-full">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      label={item.actionLabel}
+                      isLoading={isBusy}
+                      isDisabled={item.disabled || (busy !== null && !isBusy)}
+                      onClick={item.onRun}
+                    />
+                  </span>
                 </li>
               )
             })}
           </ul>
         </Panel>
+        </section>
       </div>
     </div>
   )
@@ -666,6 +675,7 @@ export default function Laporan({ building }: { building?: string }) {
       <SplitPane
         listLabel="Daftar laporan"
         detailLabel="Laporan"
+        band={band}
         listHeader={listHeader}
         list={list}
         detailRef={detailRef}
@@ -674,14 +684,7 @@ export default function Laporan({ building }: { building?: string }) {
         onBack={closeDetail}
         backLabel="Daftar laporan"
         detail={detail ?? (
-          <div className="flex h-full items-center justify-center p-6">
-            <EmptyState
-              icon={<FileText aria-hidden="true" className="size-6" />}
-              title="Pilih laporan"
-              description="Pilih seluruh kampus atau satu gedung untuk melihat SLA, uptime, dan opsi ekspornya. Tekan J dan K atau tombol panah untuk berpindah."
-              className="max-w-md"
-            />
-          </div>
+          <SplitEmpty figure="Plot" label="Plot: pilih laporan" title="Pilih laporan" description="Pilih seluruh kampus atau satu gedung untuk melihat SLA, uptime, dan opsi ekspornya." />
         )}
       />
     </Shell>
