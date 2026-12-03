@@ -1,22 +1,21 @@
 // Layar dinding NOC (/dinding): dua zona tetap (zona alarm aktif selalu terlihat + zona rotasi) untuk TV 1920x1080 & proyektor.
-// Mengikuti tema sistem (terang/gelap, toggle tetap di header) dengan token peran WCAG AA dan bahasa Opsi 0.
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+// Chrome memakai Astryx. Tema ikut pengaturan sistem atau pilihan tersimpan di App; layar ini tidak punya tombol tema.
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { Button } from '@astryxdesign/core/Button'
+import { Card } from '@astryxdesign/core/Card'
+import { Heading } from '@astryxdesign/core/Heading'
+import { IconButton } from '@astryxdesign/core/IconButton'
+import { Skeleton } from '@astryxdesign/core/Skeleton'
+import { StatusDot } from '@astryxdesign/core/StatusDot'
+import { Text } from '@astryxdesign/core/Text'
 // Layar dinding dibaca dari jauh: ikon Solar gaya Bold, bukan Linear seperti bagian app lain.
-import { DangerIcon as AlertOctagon } from '@solar-icons/react/bold/danger'
-import { DangerTriangleIcon as AlertTriangle } from '@solar-icons/react/bold/danger-triangle'
 import { ArrowLeftIcon as ArrowLeft } from '@solar-icons/react/bold/arrow-left'
-import { CheckCircleIcon as CheckCircle2 } from '@solar-icons/react/bold/check-circle'
-import { QuestionCircleIcon as HelpCircle } from '@solar-icons/react/bold/question-circle'
 import { FullScreenIcon as Maximize } from '@solar-icons/react/bold/full-screen'
 import { QuitFullScreenIcon as Minimize } from '@solar-icons/react/bold/quit-full-screen'
 import { PauseIcon as Pause } from '@solar-icons/react/bold/pause'
 import { PlayIcon as Play } from '@solar-icons/react/bold/play'
 import { WrenchIcon as Wrench } from '@solar-icons/react/bold/wrench'
-import { CloseCircleIcon as XCircle } from '@solar-icons/react/bold/close-circle'
 import MapView from '../components/MapView'
-import ThemeToggle from '../components/ThemeToggle'
-import { Skeleton } from '../components/ui/Skeleton'
-import { ErrorState } from '../components/ui/ErrorState'
 import { useAlarms, isOpen, type Alarm } from '../alarms'
 import { useDataStore } from '../dataStore'
 import { useEditor } from '../editorStore'
@@ -33,56 +32,24 @@ import { POLL_MS } from '../metrics/client'
 import { onLinkClick, useRoute } from '../router'
 import {
   alarmCardMeta,
-  alertCountTone,
   buildingCardMeta,
   dataBasi,
-  ratioCardTone,
   rotasiDetik,
+  semuaSehat,
   type AlarmCardState,
   type KioskTone,
 } from '../kiosk'
 import { cx } from '../ui'
 import { dateTime } from '../format'
 
+// Hairline dimuat malas: figur hanya tampil saat semua sehat, jadi tidak ikut bundel awal
+const Hub = lazy(() => import('@lucasmarkes/hairline/react').then((m) => ({ default: m.Hub })))
+
 const SLIDES = [
   { id: 'gedung', label: 'Status gedung' },
   { id: 'ringkasan', label: 'Ringkasan jaringan' },
   { id: 'bermasalah', label: 'Perangkat bermasalah' },
 ] as const
-
-// Satu warna status per kartu (tint surface-* + border & teks status; lolos AA di mode terang dan gelap)
-const CARD_TONE: Record<KioskTone, string> = {
-  success: 'border-(--color-success)/40 bg-(--color-surface-success)',
-  warning: 'border-(--color-warning)/50 bg-(--color-surface-warning)',
-  error: 'border-(--color-error)/55 bg-(--color-surface-error)',
-  neutral: 'border-(--color-border-strong)/45 bg-(--color-surface-2)',
-}
-
-const STATUS_TEXT: Record<KioskTone, string> = {
-  success: 'text-(--color-success)',
-  warning: 'text-(--color-warning)',
-  error: 'text-(--color-error)',
-  neutral: 'text-(--color-muted)',
-}
-
-const PILL_TONE: Record<KioskTone, string> = {
-  success: 'border-(--color-success)/40 bg-(--color-surface-success) text-(--color-success)',
-  warning: 'border-(--color-warning)/50 bg-(--color-surface-warning) text-(--color-warning)',
-  error: 'border-(--color-error-fill) bg-(--color-error-fill) text-(--color-on-fill)',
-  neutral: 'border-(--color-border-strong)/45 bg-(--color-surface-2) text-(--color-muted)',
-}
-
-const CTRL_BASE =
-  'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-ctl border-2 text-body-lg font-title whitespace-nowrap select-none transition-[background-color,border-color,color,transform] duration-(--motion-dur-fast) ease-(--motion-ease-out) active:scale-[0.98] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 xl:h-12 xl:text-base'
-
-const CTRL_SECONDARY =
-  'border-(--color-border-strong) bg-(--color-bg) text-(--color-fg) hover:bg-(--color-surface)'
-
-const CTRL_PRESSED =
-  'border-(--color-accent) bg-(--color-surface-accent) text-(--color-accent)'
-
-const CTRL_GHOST =
-  'border-transparent bg-transparent text-(--color-muted) hover:bg-(--color-surface) hover:text-(--color-fg)'
 
 const jam = (t: number) =>
   dateTime(t, { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })
@@ -157,73 +124,31 @@ function buildAlarmRows(
   }))
 }
 
-function ToneIcon({ tone, className = 'size-5 shrink-0' }: { tone: KioskTone; className?: string }) {
-  switch (tone) {
-    case 'success':
-      return <CheckCircle2 aria-hidden="true" className={className} />
-    case 'warning':
-      return <AlertTriangle aria-hidden="true" className={className} />
-    case 'error':
-      return <XCircle aria-hidden="true" className={className} />
-    case 'neutral':
-      return <HelpCircle aria-hidden="true" className={className} />
-    default: {
-      const _exhaustive: never = tone
-      return _exhaustive
-    }
-  }
-}
-
-function KioskPill({
-  tone,
-  children,
-  className,
-}: {
-  tone: KioskTone
-  children: ReactNode
-  className?: string
-}) {
+// Satu penanda status: titik StatusDot (warna) + teks (makna). Warna saja tidak dipakai membawa arti.
+function Status({ tone, label, isPulsing = false }: { tone: KioskTone; label: string; isPulsing?: boolean }) {
   return (
-    <span
-      className={cx(
-        'inline-flex shrink-0 items-center gap-2 rounded-full border-2 px-4 py-2 text-body-lg font-title whitespace-nowrap xl:text-base',
-        PILL_TONE[tone],
-        className,
-      )}
-    >
-      {children}
+    <span className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap">
+      <StatusDot variant={tone} label={label} isPulsing={isPulsing} />
+      <Text size="lg" weight="medium">{label}</Text>
     </span>
   )
 }
 
-function WallClock({ now }: { now: number }) {
+function WallClock({ now, basi }: { now: number; basi: boolean }) {
   const at = useLive((s) => s.at)
-  const ok = useLive((s) => s.ok)
-  const stale = useLive((s) => s.stale)
-  const basi = !ok || stale || dataBasi(at, now, liveOverride.on ? POLL_MS : LIVE_POLL_MS)
 
   return (
     <div className="flex flex-wrap items-center gap-3 sm:gap-5">
       {basi && (
         <span role="alert">
-          <KioskPill tone="error">
-            <AlertTriangle aria-hidden="true" className="size-5 shrink-0" />
-            <span>Data basi</span>
-          </KioskPill>
+          <Status tone="error" label="Data basi" />
         </span>
       )}
       <div className="flex flex-col items-start sm:items-end">
-        <span className="text-3xl font-figure leading-none tracking-tight text-(--color-fg) tabular-nums sm:text-wall 2xl:text-5xl">
-          {jam(now)}
-        </span>
-        <span
-          className={cx(
-            'mt-1 text-body-lg tabular-nums xl:text-base',
-            basi ? 'text-(--color-error)' : 'text-(--color-muted)',
-          )}
-        >
+        <Text size="4xl" weight="semibold" hasTabularNumbers>{jam(now)}</Text>
+        <Text size="lg" color="secondary" hasTabularNumbers>
           {at ? `Diperbarui ${jam(at)} (${fmtDur(now - at)} lalu)` : 'Belum ada sampel status'}
-        </span>
+        </Text>
       </div>
     </div>
   )
@@ -237,6 +162,9 @@ export default function Kiosk() {
   const loadData = useDataStore((s) => s.load)
   const live = useLiveDevices()
   const events = useLive((s) => s.events)
+  const liveAt = useLive((s) => s.at)
+  const liveOk = useLive((s) => s.ok)
+  const liveStale = useLive((s) => s.stale)
   const activeAlarms = useAlarms((s) => s.active)
   const windows = useAlarms((s) => s.windows)
   const maintIds = useAlarms((s) => s.maint)
@@ -363,34 +291,34 @@ export default function Kiosk() {
     [events],
   )
 
+  const basi = !liveOk || liveStale || dataBasi(liveAt, now, liveOverride.on ? POLL_MS : LIVE_POLL_MS)
   const healthyBuildings = buildingRows.filter((b) => b.tone === 'success').length
   const hasCritical = openCount > 0 || totalCounts.down > 0
   const hasMonitored = totalCounts.monitored > 0
+  // Figur Hub hanya saat semua sehat; begitu ada masalah, layar menampilkan masalahnya
+  const sehat = semuaSehat({ monitored: totalCounts.monitored, down: totalCounts.down, openAlarms: openCount, basi })
 
+  // Kartu ringkasan netral; status dibawa titik StatusDot di header, bukan warna kartu
   const kpiCards = [
     {
       id: 'online',
       label: 'Perangkat online',
       value: `${totalCounts.up}/${totalCounts.monitored}`,
-      tone: ratioCardTone(totalCounts.up, totalCounts.monitored),
     },
     {
       id: 'down',
       label: 'Perangkat mati',
       value: String(totalCounts.down),
-      tone: alertCountTone(totalCounts.down, hasMonitored),
     },
     {
       id: 'buildings',
       label: 'Gedung normal',
       value: `${healthyBuildings}/${buildingRows.length}`,
-      tone: ratioCardTone(healthyBuildings, buildingRows.length),
     },
     {
       id: 'alarms',
       label: 'Alarm terbuka',
       value: String(openCount),
-      tone: alertCountTone(openCount, hasMonitored),
     },
   ] as const
 
@@ -415,73 +343,45 @@ export default function Kiosk() {
       {/* Header status kampus */}
       <header className="flex flex-wrap items-center justify-between gap-4 border-b-2 border-(--color-border) pb-4">
         <div className="flex min-w-0 flex-wrap items-center gap-3 sm:gap-4">
-          <h1 className="truncate text-2xl font-title tracking-tight text-(--color-fg) sm:text-3xl 2xl:text-4xl">
-            Layar dinding NetTwin
-          </h1>
+          <Heading level={1}>Layar dinding NetTwin</Heading>
           {hasCritical ? (
-            <KioskPill tone="error">
-              <AlertOctagon aria-hidden="true" className="size-5 shrink-0" />
-              <span className="tabular-nums">
-                {openCount > 0 ? `${openCount} alarm terbuka` : `${totalCounts.down} perangkat mati`}
-              </span>
-            </KioskPill>
+            <Status
+              tone="error"
+              label={openCount > 0 ? `${openCount} alarm terbuka` : `${totalCounts.down} perangkat mati`}
+              isPulsing
+            />
           ) : hasMonitored ? (
-            <KioskPill tone="success">
-              <CheckCircle2 aria-hidden="true" className="size-5 shrink-0" />
-              <span className="tabular-nums">
-                Semua normal ({totalCounts.up}/{totalCounts.monitored})
-              </span>
-            </KioskPill>
+            <Status tone="success" label={`Semua normal (${totalCounts.up}/${totalCounts.monitored})`} />
           ) : (
-            <KioskPill tone="neutral">
-              <HelpCircle aria-hidden="true" className="size-5 shrink-0" />
-              <span>Menunggu data</span>
-            </KioskPill>
+            <Status tone="neutral" label="Menunggu data" />
           )}
         </div>
 
         <div className="flex flex-wrap items-center gap-3 sm:gap-5">
-          <WallClock now={now} />
+          <WallClock now={now} basi={basi} />
           <div className="flex items-center gap-3">
-            <button
-              type="button"
-              aria-pressed={paused}
+            <Button
+              label={paused ? 'Lanjut' : 'Jeda'}
+              variant="secondary"
+              size="lg"
+              icon={paused ? <Play aria-hidden="true" className="size-5" /> : <Pause aria-hidden="true" className="size-5" />}
               onClick={() => setPaused((p) => !p)}
-              className={cx(CTRL_BASE, 'px-4 xl:px-5', paused ? CTRL_PRESSED : CTRL_SECONDARY)}
-            >
-              {paused ? (
-                <Play aria-hidden="true" className="size-5 shrink-0" />
-              ) : (
-                <Pause aria-hidden="true" className="size-5 shrink-0" />
-              )}
-              <span>{paused ? 'Lanjut' : 'Jeda'}</span>
-            </button>
-            <ThemeToggle
-              className={cx(CTRL_BASE, CTRL_SECONDARY, 'size-11 p-0 xl:size-12')}
-              iconClass="size-6 stroke-[2.25]"
             />
-            <button
-              type="button"
-              aria-label={full ? 'Keluar layar penuh' : 'Layar penuh'}
-              title={full ? 'Keluar layar penuh' : 'Layar penuh'}
+            <IconButton
+              label={full ? 'Keluar layar penuh' : 'Layar penuh'}
+              variant="secondary"
+              size="lg"
+              icon={full ? <Minimize aria-hidden="true" className="size-6" /> : <Maximize aria-hidden="true" className="size-6" />}
               onClick={toggleFull}
-              className={cx(CTRL_BASE, CTRL_SECONDARY, 'size-11 p-0 xl:size-12')}
-            >
-              {full ? (
-                <Minimize aria-hidden="true" className="size-6 shrink-0" />
-              ) : (
-                <Maximize aria-hidden="true" className="size-6 shrink-0" />
-              )}
-            </button>
-            <a
+            />
+            <Button
+              label="Keluar"
+              variant="ghost"
+              size="lg"
+              icon={<ArrowLeft aria-hidden="true" className="size-5" />}
               href="/"
               onClick={(e) => onLinkClick(e)}
-              title="Keluar ke Ringkasan"
-              className={cx(CTRL_BASE, CTRL_GHOST, 'px-4')}
-            >
-              <ArrowLeft aria-hidden="true" className="size-5 shrink-0" />
-              <span className="max-sm:sr-only">Keluar</span>
-            </a>
+            />
           </div>
         </div>
       </header>
@@ -495,37 +395,33 @@ export default function Kiosk() {
         >
           <div className="flex items-center justify-between gap-3 border-b-2 border-(--color-border) pb-4">
             <div className="flex min-w-0 items-center gap-3">
-              {openCount > 0 && (
-                <span aria-hidden="true" className="relative flex size-3.5 shrink-0">
-                  <span className="absolute inline-flex size-full animate-ping rounded-full bg-(--color-error) opacity-75 motion-reduce:animate-none" />
-                  <span className="relative inline-flex size-3.5 rounded-full bg-(--color-error)" />
-                </span>
-              )}
-              <h2 id="kiosk-alarm-heading" className="truncate text-xl font-title tracking-tight text-(--color-fg) sm:text-2xl 2xl:text-3xl">
-                Alarm aktif
-              </h2>
+              <Heading level={2} id="kiosk-alarm-heading">Alarm aktif</Heading>
             </div>
-            <KioskPill tone={openCount > 0 ? 'error' : 'neutral'} className="tabular-nums">
-              {alarmRows.length}
-            </KioskPill>
+            <Text size="xl" weight="semibold" hasTabularNumbers>{alarmRows.length}</Text>
           </div>
 
           {activeMaint.length > 0 && (
-            <div className="flex items-start gap-3 rounded-card bg-(--color-surface-2) px-4 py-3 text-body-lg text-(--color-muted) xl:text-base">
-              <Wrench aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-(--color-fg)" />
-              <span className="min-w-0">
+            <div className="flex items-start gap-3 rounded-card bg-(--color-surface-2) px-4 py-3">
+              <Wrench aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
+              <Text size="lg" color="secondary">
                 Pemeliharaan aktif:{' '}
-                <span className="font-title text-(--color-fg)">{activeMaint[0].title}</span>
+                <Text as="span" size="lg" weight="semibold" color="primary">{activeMaint[0].title}</Text>
                 {activeMaint.length > 1 ? ` (+${activeMaint.length - 1} lainnya)` : ''}
-              </span>
+              </Text>
             </div>
+          )}
+
+          {sehat && (
+            <Suspense fallback={null}>
+              <Hub play label="Ilustrasi: semua perangkat terpantau sehat" className="mx-auto w-32 shrink-0 xl:w-44" />
+            </Suspense>
           )}
 
           {!data ? (
             <div className="flex flex-col gap-3" role="status" aria-label="Memuat alarm aktif">
-              <Skeleton className="h-24 w-full" />
-              <Skeleton className="h-24 w-full" />
-              <Skeleton className="h-24 w-full" />
+              <div className="h-24"><Skeleton height="100%" /></div>
+              <div className="h-24"><Skeleton height="100%" /></div>
+              <div className="h-24"><Skeleton height="100%" /></div>
             </div>
           ) : alarmRows.length > 0 ? (
             <ul
@@ -536,84 +432,58 @@ export default function Kiosk() {
               {alarmRows.slice(0, 6).map((a) => {
                 const meta = alarmCardMeta(a.state)
                 return (
-                  <li
-                    key={a.key}
-                    className={cx(
-                      'flex flex-col gap-2 rounded-card border-2 p-4 xl:p-5',
-                      CARD_TONE[meta.tone],
-                    )}
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <span className="min-w-0 truncate text-lg font-title text-(--color-fg) xl:text-xl">
-                        {a.name}
-                      </span>
-                      <span
-                        className={cx(
-                          'inline-flex shrink-0 items-center gap-2 text-body-lg font-title whitespace-nowrap xl:text-base',
-                          STATUS_TEXT[meta.tone],
-                        )}
-                      >
-                        {a.state === 'suppressed' ? (
-                          <Wrench aria-hidden="true" className="size-5 shrink-0" />
-                        ) : (
-                          <ToneIcon tone={meta.tone} />
-                        )}
-                        <span>{meta.label}</span>
-                      </span>
-                    </div>
-                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-body-lg text-(--color-muted) xl:text-base">
-                      <span className="tabular-nums">Durasi {fmtDur(now - a.since)}</span>
-                      <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                        {a.kids > 0 && (
-                          <span className={cx('font-title tabular-nums', STATUS_TEXT[meta.tone])}>
-                            +{a.kids} terdampak
+                  <li key={a.key}>
+                    <Card padding={4} variant="muted">
+                      <div className="flex flex-col gap-2">
+                        <div className="flex items-start justify-between gap-3">
+                          <span className="min-w-0 truncate">
+                            <Text size="xl" weight="semibold">{a.name}</Text>
                           </span>
-                        )}
-                        {a.escalations > 0 && (
-                          <span className={cx('font-title tabular-nums', STATUS_TEXT[meta.tone])}>
-                            Eskalasi {a.escalations}×
+                          <Status tone={meta.tone} label={meta.label} />
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                          <Text size="lg" color="secondary" hasTabularNumbers>Durasi {fmtDur(now - a.since)}</Text>
+                          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                            {a.kids > 0 && (
+                              <Text size="lg" weight="medium" hasTabularNumbers>+{a.kids} terdampak</Text>
+                            )}
+                            {a.escalations > 0 && (
+                              <Text size="lg" weight="medium" hasTabularNumbers>Eskalasi {a.escalations}×</Text>
+                            )}
+                            {a.ackBy && <Text size="lg" color="secondary">oleh {a.ackBy}</Text>}
                           </span>
+                        </div>
+                        {a.note && (
+                          <Text size="lg" color="secondary" maxLines={1}>{a.note}</Text>
                         )}
-                        {a.ackBy && <span>oleh {a.ackBy}</span>}
-                      </span>
-                    </div>
-                    {a.note && (
-                      <p className="truncate text-body-lg text-(--color-muted) xl:text-base">{a.note}</p>
-                    )}
+                      </div>
+                    </Card>
                   </li>
                 )
               })}
               {alarmRows.length > 8 && (
-                <li className="py-1 text-center text-body-lg text-(--color-muted) tabular-nums xl:text-base">
-                  +{alarmRows.length - 8} alarm lainnya
+                <li className="py-1 text-center">
+                  <Text size="lg" color="secondary" hasTabularNumbers>+{alarmRows.length - 8} alarm lainnya</Text>
                 </li>
               )}
             </ul>
           ) : (
-            <div
-              className={cx(
-                'flex flex-1 flex-col items-start justify-center gap-3 rounded-card border-2 p-6 xl:p-8',
-                CARD_TONE.neutral,
-              )}
-            >
-              <ToneIcon
-                tone={hasMonitored ? 'success' : 'neutral'}
-                className={cx('size-10 shrink-0', STATUS_TEXT[hasMonitored ? 'success' : 'neutral'])}
-              />
-              {hasMonitored && (
-                <span className="text-wall font-figure leading-none tracking-tight text-(--color-success) tabular-nums 2xl:text-6xl">
-                  {totalCounts.up}/{totalCounts.monitored}
-                </span>
-              )}
-              <p className="text-xl font-title text-(--color-fg) xl:text-2xl">
-                Semua perangkat terpantau normal
-              </p>
-              <p className="text-base text-(--color-muted) tabular-nums xl:text-lg">
-                {hasMonitored
-                  ? `${totalCounts.up} dari ${totalCounts.monitored} perangkat beroperasi tanpa alarm terbuka.`
-                  : 'Belum ada perangkat terpantau.'}
-              </p>
-            </div>
+            <Card padding={6} variant="muted">
+              <div className="flex flex-col items-start gap-3">
+                <StatusDot variant={hasMonitored ? 'success' : 'neutral'} label={hasMonitored ? 'Normal' : 'Belum ada data'} />
+                {hasMonitored && (
+                  <Text size="4xl" weight="semibold" hasTabularNumbers>
+                    {totalCounts.up}/{totalCounts.monitored}
+                  </Text>
+                )}
+                <Text size="xl" weight="medium">Semua perangkat terpantau normal</Text>
+                <Text size="lg" color="secondary" hasTabularNumbers>
+                  {hasMonitored
+                    ? `${totalCounts.up} dari ${totalCounts.monitored} perangkat beroperasi tanpa alarm terbuka.`
+                    : 'Belum ada perangkat terpantau.'}
+                </Text>
+              </div>
+            </Card>
           )}
         </section>
 
@@ -624,12 +494,10 @@ export default function Kiosk() {
         >
           <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-(--color-border) pb-4">
             <div className="flex min-w-0 flex-wrap items-center gap-3">
-              <h2 id="kiosk-stage-heading" className="truncate text-xl font-title tracking-tight text-(--color-fg) sm:text-2xl 2xl:text-3xl">
-                {SLIDES[pane].label}
-              </h2>
-              <KioskPill tone={paused ? 'warning' : 'neutral'} className="tabular-nums">
+              <Heading level={2} id="kiosk-stage-heading">{SLIDES[pane].label}</Heading>
+              <Text size="lg" color="secondary" hasTabularNumbers>
                 {paused ? 'Dijeda' : `Tiap ${rot} dtk`}
-              </KioskPill>
+              </Text>
             </div>
 
             <div role="tablist" aria-label="Pilih tampilan zona rotasi" className="flex flex-wrap items-center gap-2">
@@ -652,7 +520,7 @@ export default function Kiosk() {
                       else if (e.key === 'End') { e.preventDefault(); selectSlide(SLIDES.length - 1) }
                     }}
                     className={cx(
-                      'inline-flex min-h-11 cursor-pointer items-center gap-3 rounded-ctl border-2 px-4 text-body-lg font-title transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 xl:px-5 xl:text-base',
+                      'inline-flex min-h-11 cursor-pointer items-center gap-3 rounded-ctl border-2 px-4 text-lg font-medium transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 xl:px-5',
                       active
                         ? 'border-(--color-accent) bg-(--color-surface-accent) text-(--color-accent)'
                         : 'border-(--color-border) bg-(--color-bg) text-(--color-muted) hover:border-(--color-border-strong) hover:text-(--color-fg)',
@@ -660,10 +528,7 @@ export default function Kiosk() {
                   >
                     <span
                       aria-hidden="true"
-                      className={cx(
-                        'size-3 rounded-full',
-                        active ? 'bg-(--color-accent)' : 'bg-(--color-neutral)',
-                      )}
+                      className={cx('size-3 rounded-full', active ? 'bg-(--color-accent)' : 'bg-(--color-neutral)')}
                     />
                     <span>{s.label}</span>
                   </button>
@@ -673,15 +538,17 @@ export default function Kiosk() {
           </div>
 
           {!data && dataError ? (
-            <div className="flex flex-1 items-center justify-center">
-              <ErrorState className="w-full max-w-md" title="Gagal memuat layar dinding" description={dataError} onRetry={() => void loadData()} />
+            <div className="flex flex-1 flex-col items-start justify-center gap-4">
+              <Text size="xl" weight="semibold">Gagal memuat layar dinding</Text>
+              <Text size="lg" color="secondary">{dataError}</Text>
+              <Button label="Coba lagi" variant="primary" size="lg" onClick={() => void loadData()} />
             </div>
           ) : !data ? (
             <div className="grid flex-1 grid-cols-1 gap-4 sm:grid-cols-2" role="status" aria-label="Memuat tampilan layar dinding">
-              <Skeleton className="h-36 w-full" />
-              <Skeleton className="h-36 w-full" />
-              <Skeleton className="h-36 w-full" />
-              <Skeleton className="h-36 w-full" />
+              <div className="h-36"><Skeleton height="100%" /></div>
+              <div className="h-36"><Skeleton height="100%" /></div>
+              <div className="h-36"><Skeleton height="100%" /></div>
+              <div className="h-36"><Skeleton height="100%" /></div>
             </div>
           ) : (
             <div className="relative min-h-[420px] flex-1 lg:min-h-0">
@@ -697,49 +564,32 @@ export default function Kiosk() {
                 {buildingRows.length ? (
                   <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
                     {buildingRows.map((b) => (
-                      <li
-                        key={b.id}
-                        className={cx(
-                          'flex flex-col gap-3 rounded-card border-2 p-4 xl:p-5',
-                          CARD_TONE.neutral,
-                        )}
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <span className="min-w-0 truncate text-lg font-title text-(--color-fg) xl:text-xl 2xl:text-2xl">
-                            {b.name}
-                          </span>
-                          <span
-                            className={cx(
-                              'inline-flex shrink-0 items-center gap-2 text-body-lg font-title whitespace-nowrap xl:text-base',
-                              STATUS_TEXT[b.tone],
-                            )}
-                          >
-                            <ToneIcon tone={b.tone} />
-                            <span>{b.statusLabel}</span>
-                          </span>
-                        </div>
-                        <div className="flex items-baseline gap-3">
-                          <span
-                            className={cx(
-                              'text-wall font-figure leading-none tracking-tight tabular-nums 2xl:text-5xl',
-                              STATUS_TEXT[b.tone],
-                            )}
-                          >
-                            {b.c.monitored ? `${b.c.up}/${b.c.monitored}` : '-'}
-                          </span>
-                          <span className="text-body-lg font-title text-(--color-muted) xl:text-base">
-                            online
-                          </span>
-                        </div>
-                        <p className="text-body-lg text-(--color-muted) tabular-nums xl:text-base">
-                          {b.c.down > 0 ? `${b.c.down} mati` : '0 mati'}
-                          {b.c.none > 0 ? `, ${b.c.none} tanpa data` : ''}
-                        </p>
+                      <li key={b.id}>
+                        <Card padding={5} variant="muted">
+                          <div className="flex flex-col gap-3">
+                            <div className="flex items-start justify-between gap-3">
+                              <span className="min-w-0 truncate">
+                                <Text size="xl" weight="semibold">{b.name}</Text>
+                              </span>
+                              <Status tone={b.tone} label={b.statusLabel} />
+                            </div>
+                            <div className="flex items-baseline gap-3">
+                              <Text size="4xl" weight="semibold" hasTabularNumbers>
+                                {b.c.monitored ? `${b.c.up}/${b.c.monitored}` : '-'}
+                              </Text>
+                              <Text size="lg" color="secondary">online</Text>
+                            </div>
+                            <Text size="lg" color="secondary" hasTabularNumbers>
+                              {b.c.down > 0 ? `${b.c.down} mati` : '0 mati'}
+                              {b.c.none > 0 ? `, ${b.c.none} tanpa data` : ''}
+                            </Text>
+                          </div>
+                        </Card>
                       </li>
                     ))}
                   </ul>
                 ) : (
-                  <p className="text-lg text-(--color-muted) xl:text-xl">Belum ada gedung terpantau.</p>
+                  <Text size="xl" color="secondary">Belum ada gedung terpantau.</Text>
                 )}
               </div>
 
@@ -753,25 +603,12 @@ export default function Kiosk() {
               >
                 <div className="grid shrink-0 grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
                   {kpiCards.map((k) => (
-                    <div
-                      key={k.id}
-                      className={cx(
-                        'flex min-w-0 flex-col gap-2 rounded-card border-2 p-4 xl:p-5',
-                        CARD_TONE.neutral,
-                      )}
-                    >
-                      <span className="truncate text-body-lg font-title text-(--color-muted) xl:text-base 2xl:text-lg">
-                        {k.label}
-                      </span>
-                      <span
-                        className={cx(
-                          'text-3xl font-figure leading-none tracking-tight tabular-nums sm:text-wall xl:text-5xl 2xl:text-6xl',
-                          STATUS_TEXT[k.tone],
-                        )}
-                      >
-                        {k.value}
-                      </span>
-                    </div>
+                    <Card key={k.id} padding={5} variant="muted">
+                      <div className="flex min-w-0 flex-col gap-2">
+                        <Text size="lg" color="secondary">{k.label}</Text>
+                        <Text size="4xl" weight="semibold" hasTabularNumbers>{k.value}</Text>
+                      </div>
+                    </Card>
                   ))}
                 </div>
                 <div className="min-h-[240px] flex-1 overflow-hidden rounded-card bg-(--color-bg)">
@@ -789,54 +626,45 @@ export default function Kiosk() {
                 className={paneCls(2)}
               >
                 <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-                  <div className="flex flex-col gap-4 rounded-card p-5">
+                  <div className="flex flex-col gap-4 p-5">
                     <div className="flex items-center justify-between gap-3">
-                      <h3 className="text-lg font-title text-(--color-fg) xl:text-xl 2xl:text-2xl">
-                        Perangkat mati sekarang
-                      </h3>
-                      <KioskPill tone={downDevices.length > 0 ? 'error' : 'success'} className="tabular-nums">
-                        {downDevices.length}
-                      </KioskPill>
+                      <Heading level={3}>Perangkat mati sekarang</Heading>
+                      <Text size="xl" weight="semibold" hasTabularNumbers>{downDevices.length}</Text>
                     </div>
                     {downDevices.length ? (
                       <ul className="flex flex-col gap-3">
                         {downDevices.slice(0, 6).map((d) => (
                           <li
                             key={d.id}
-                            className={cx(
-                              'flex items-center justify-between gap-3 rounded-ctl border-2 px-4 py-3',
-                              CARD_TONE.error,
-                            )}
+                            className="flex items-center justify-between gap-3 rounded-ctl border-2 border-(--color-border) px-4 py-3"
                           >
                             <div className="flex min-w-0 flex-col">
-                              <span className="truncate text-base font-title text-(--color-fg) xl:text-lg 2xl:text-xl">
-                                {d.name}
+                              <span className="truncate">
+                                <Text size="lg" weight="semibold">{d.name}</Text>
                               </span>
-                              <span className="truncate text-body-lg text-(--color-muted) xl:text-base">
+                              <Text size="lg" color="secondary">
                                 {buildingMap.get(d.building) ?? d.building}
                                 {maintSet.has(d.id) ? ' (dalam pemeliharaan)' : ''}
-                              </span>
+                              </Text>
                             </div>
-                            <span className="shrink-0 text-base font-title text-(--color-error) tabular-nums xl:text-lg">
-                              {live[d.id] ? fmtDur(now - live[d.id].since) : '-'}
+                            <span className="shrink-0">
+                              <Text size="lg" weight="semibold" hasTabularNumbers>
+                                {live[d.id] ? fmtDur(now - live[d.id].since) : '-'}
+                              </Text>
                             </span>
                           </li>
                         ))}
                       </ul>
                     ) : (
-                      <div className={cx('flex items-center gap-3 rounded-ctl border-2 p-4', CARD_TONE.success)}>
-                        <CheckCircle2 aria-hidden="true" className="size-6 shrink-0 text-(--color-success)" />
-                        <p className="text-base font-title text-(--color-success) xl:text-lg">
-                          Tidak ada perangkat mati saat ini.
-                        </p>
+                      <div className="flex items-center gap-3 rounded-ctl border-2 border-(--color-border) p-4">
+                        <StatusDot variant="success" label="Normal" />
+                        <Text size="lg" weight="medium">Tidak ada perangkat mati saat ini.</Text>
                       </div>
                     )}
                   </div>
 
-                  <div className="flex flex-col gap-4 rounded-card p-5">
-                    <h3 className="text-lg font-title text-(--color-fg) xl:text-xl 2xl:text-2xl">
-                      Kejadian terbaru
-                    </h3>
+                  <div className="flex flex-col gap-4 p-5">
+                    <Heading level={3}>Kejadian terbaru</Heading>
                     {recentEvents.length ? (
                       <ul className="flex flex-col divide-y-2 divide-(--color-border)">
                         {recentEvents.map((e) => {
@@ -844,23 +672,20 @@ export default function Kiosk() {
                           return (
                             <li key={`${e.t}-${e.id}`} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
                               <span className="flex min-w-0 items-center gap-3">
-                                <KioskPill tone={up ? 'success' : 'error'}>
-                                  <ToneIcon tone={up ? 'success' : 'error'} />
-                                  <span>{up ? 'Normal' : 'Mati'}</span>
-                                </KioskPill>
-                                <span className="truncate text-base font-title text-(--color-fg) xl:text-lg 2xl:text-xl">
-                                  {e.name}
+                                <Status tone={up ? 'success' : 'error'} label={up ? 'Normal' : 'Mati'} />
+                                <span className="truncate">
+                                  <Text size="lg">{e.name}</Text>
                                 </span>
                               </span>
-                              <span className="shrink-0 text-body-lg font-title text-(--color-muted) tabular-nums xl:text-base">
-                                {jam(e.t)}
+                              <span className="shrink-0">
+                                <Text size="lg" color="secondary" hasTabularNumbers>{jam(e.t)}</Text>
                               </span>
                             </li>
                           )
                         })}
                       </ul>
                     ) : (
-                      <p className="text-base text-(--color-muted) xl:text-lg">Belum ada kejadian terbaru.</p>
+                      <Text size="lg" color="secondary">Belum ada kejadian terbaru.</Text>
                     )}
                   </div>
                 </div>
