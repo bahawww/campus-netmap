@@ -29,14 +29,15 @@ export function moveToLevelData(d: Data, items: MoveItem[], level: number): Move
       const pts = open(r.geometry.coordinates[0]), c = center(pts)
       const dx = it.pt ? it.pt[0] - c[0] : 0, dy = it.pt ? it.pt[1] - c[1] : 0
       const ring = translate(pts, dx, dy)
-      if (fitsBuilding(ring, shape)) { roomTo.set(it.id, { ring, dx, dy }); moved.push(it.id); continue }
+      // lantai & posisi sama: dihitung pindah, tapi tidak ditulis (tanpa langkah undo kosong)
+      if (fitsBuilding(ring, shape)) { if (dx || dy || r.properties.level !== level) roomTo.set(it.id, { ring, dx, dy }); moved.push(it.id); continue }
     } else if (v && v.properties.building === bid) {
       const p = it.pt ?? (v.geometry.coordinates as Pt)
-      if (inBuilding(p, shape)) { devTo.set(it.id, p); moved.push(it.id); continue }
+      if (inBuilding(p, shape)) { if (it.pt || v.properties.level !== level) devTo.set(it.id, p); moved.push(it.id); continue }
     }
     skipped.push(it.id)
   }
-  if (!moved.length) return { data: d, moved, skipped }
+  if (!roomTo.size && !devTo.size) return { data: d, moved, skipped }
   const nextRooms = d.rooms.features.map((f) => { const t = roomTo.get(f.properties.id); return t ? { ...f, geometry: poly(t.ring), properties: { ...f.properties, level } } : f })
   const data: Data = {
     ...d,

@@ -933,7 +933,7 @@ export default function MapView({
       const cur = useDataStore.getState().data?.buildings.find((b) => b.id === building.id)?.floors.find((f) => f.level === level)?.plan
       if (cur) ds.updateFloor(building.id, level, { plan: shiftPlan({ ...cur, center: g.center, corners: g.corners }, raw[0] - g.start[0], raw[1] - g.start[1]) })
     })
-    else if (g.kind === 'dev3d') drag3dFrame({ layer: twin3dRef.current?.layer, point: e.point, g, building, toLngLat: toLngLat3d, setNotice: useEditor.getState().setNotice })
+    else if (g.kind === 'dev3d') drag3dFrame({ layer: twin3dRef.current?.layer, point: e.point, g, building, toLngLat: toLngLat3d, setNotice: useEditor.getState().setNotice, zoom, snap: devicePt, setSnapLabel: useEditor.getState().setSnapLabel })
     else if (g.kind === 'dev') onFrame(() => {
       const lead = g.orig[g.ids[0]]
       const s = devicePt([lead[0] + raw[0] - g.start[0], lead[1] + raw[1] - g.start[1]], zoom, g.ids)

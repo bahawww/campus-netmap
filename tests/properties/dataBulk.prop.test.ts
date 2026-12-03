@@ -73,8 +73,9 @@ describe('moveToLevel (properti)', () => {
       expect(JSON.stringify(D().links)).toBe(links)
       const devIds = new Set(D().devices.features.map((f) => f.properties.id))
       expect(D().links.every((l) => devIds.has(l.a) && devIds.has(l.b))).toBe(true)
-      expect(undoManager.undoStack.length).toBe(r.moved.length ? 1 : 0)
-      if (r.moved.length) undoManager.undo()
+      const wrote = r.moved.length > 0 && level !== 0 // semua item mulai di lantai 0: pindah ke lantai 0 = tanpa tulisan
+      expect(undoManager.undoStack.length).toBe(wrote ? 1 : 0)
+      if (wrote) undoManager.undo()
       expect(JSON.stringify([D().rooms, D().devices, D().doors, D().links])).toBe(before)
     }), { numRuns: 60 })
   })
