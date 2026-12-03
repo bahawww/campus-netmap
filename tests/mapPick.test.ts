@@ -250,13 +250,13 @@ const DOORS: Doors = {
 
 type FakeFeat = { layer: { id: string }; properties?: Record<string, unknown> }
 
-function makeEvt(feats: FakeFeat[], opts: { shiftKey?: boolean; button?: number; x?: number; y?: number; lng?: number; lat?: number; target?: EventTarget } = {}) {
+function makeEvt(feats: FakeFeat[], opts: { shiftKey?: boolean; button?: number; x?: number; y?: number; lng?: number; lat?: number; target?: EventTarget; zoom?: number } = {}) {
   return {
     point: { x: opts.x ?? 100, y: opts.y ?? 100 },
     lngLat: { lng: opts.lng ?? 110.43408, lat: opts.lat ?? -7.05313 },
     features: feats,
     originalEvent: { shiftKey: opts.shiftKey ?? false, button: opts.button ?? 0, target: opts.target ?? null },
-    target: { getZoom: () => 19 },
+    target: { getZoom: () => opts.zoom ?? 19 },
   }
 }
 
@@ -323,6 +323,16 @@ describe('MapView pick karakterisasi (harness tanpa WebGL)', () => {
   afterEach(() => {
     cleanup()
     vi.clearAllMocks()
+  })
+
+  it('PERILAKU BARU: zoom jauh 3D, klik gedung masuk ke gedung itu, kabel di bawahnya diabaikan', async () => {
+    await mountMap(true)
+    act(() => useMapStore.setState({ buildingId: 'b1', level: 0 }))
+    mapMock.cablePick.mockReturnValue('c-low')
+    const feats = [{ layer: { id: 'bld-3d-mass' }, properties: { id: 'b2' } }]
+    act(() => mapMock.captured.onClick!(makeEvt(feats, { zoom: 16 })))
+    expect(useMapStore.getState().buildingId).toBe('b2')
+    mapMock.cablePick.mockReturnValue(null)
   })
 
   it('PERILAKU BARU: klik penanda isu di edit 2D memilih semua perangkat isu, bukan hanya perangkat di bawahnya', async () => {
@@ -788,6 +798,39 @@ function mkInput(over: Partial<PickInput> = {}): PickInput {
 }
 
 describe('resolvePick (fungsi murni tanpa WebGL)', () => {
+  it('PERILAKU BARU: zoom jauh 3D, klik gedung memilih massa gedung, bukan kabel', () => {
+    const cable = vi.fn(() => 'c1')
+    const feats = [{ layer: { id: 'bld-3d-mass' }, properties: { id: 'b2' } }]
+    expect(resolvePick(mkInput({ show3d: true, far: true, cable, feats }))).toEqual({ kind: 'mass', id: 'b2', level: null, building: 'b2' })
+  })
+
+  it('PERILAKU BARU: zoom jauh 2D overview, klik gedung memilih gedung, bukan perangkat', () => {
+    const feats = [
+      { layer: { id: 'devices-hit' }, properties: { id: 'd1', building: 'b1', level: 0 } },
+      { layer: { id: 'bld-fill' }, properties: { id: 'b2' } },
+    ]
+    expect(resolvePick(mkInput({ overview: true, far: true, feats }))).toEqual({ kind: 'building', id: 'b2', level: null, building: 'b2' })
+  })
+
+  it('PERILAKU BARU: hover 3D zoom jauh tidak memanggil pick kabel', () => {
+    const cable = vi.fn(() => 'c1')
+    expect(resolvePick(mkInput({ purpose: 'hover', show3d: true, far: true, cable }))).toEqual({ kind: 'none', id: null, level: null, building: null })
+    expect(cable).not.toHaveBeenCalled()
+  })
+
+  it('zoom dekat (far false) tetap memilih kabel dan perangkat seperti sebelumnya', () => {
+    const cable = vi.fn(() => 'c1')
+    expect(resolvePick(mkInput({ show3d: true, far: false, cable, feats: [{ layer: { id: 'bld-3d-mass' }, properties: { id: 'b2' } }] }))).toEqual({ kind: 'cable', id: 'c1', level: null, building: null })
+    const feats = [{ layer: { id: 'devices-hit' }, properties: { id: 'd1', building: 'b1', level: 0 } }, { layer: { id: 'bld-fill' }, properties: { id: 'b2' } }]
+    expect(resolvePick(mkInput({ overview: true, far: false, feats }))).toEqual({ kind: 'device', id: 'd1', level: 0, building: 'b1' })
+  })
+
+  it('edit dan sim tidak terpengaruh zoom jauh: kabel tetap terpilih', () => {
+    const feats = [{ layer: { id: 'links-hit' }, properties: { id: 'l1' } }]
+    expect(resolvePick(mkInput({ editing: true, far: true, feats }))).toEqual({ kind: 'cable', id: 'l1', level: null, building: null })
+    expect(resolvePick(mkInput({ sim: true, far: true, feats }))).toEqual({ kind: 'cable', id: 'l1', level: null, building: null })
+  })
+
   it('PERILAKU BARU: penanda isu menang atas perangkat dan kabel di bawahnya saat edit 2D alat select', () => {
     const feats = [
       { layer: { id: 'devices-hit' }, properties: { id: 'd1', building: 'b1', level: 0 } },

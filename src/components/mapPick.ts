@@ -27,6 +27,8 @@ export interface PickInput {
   showLinks?: boolean
   /** Ketersediaan bingkai koordinat 3D (`toLngLat3d`) untuk jalur edit 3D; bawaan `true`. */
   toLngLat3d?: boolean
+  /** Zoom di bawah FLOOR_ZOOM pada mode twin: yang dipilih gedung, bukan kabel/perangkat di atasnya. */
+  far?: boolean
 }
 
 export type PickTarget =
@@ -276,7 +278,15 @@ function resolveClick(input: PickInput): PickTarget {
 }
 
 /** Menentukan target klik, seret, atau hover pada peta tanpa efek samping. */
-export function resolvePick(input: PickInput): PickTarget {
+export function resolvePick(raw: PickInput): PickTarget {
+  const input: PickInput = raw.far && !raw.editing && !raw.sim
+    ? {
+        ...raw,
+        feats: raw.feats.filter((x) => !isDev(x) && x.layer.id !== 'links-hit'),
+        twin: raw.twin?.kind === 'device' ? null : raw.twin,
+        cable: () => null,
+      }
+    : raw
   switch (input.purpose) {
     case 'click':
       return resolveClick(input)
