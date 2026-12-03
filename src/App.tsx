@@ -7,8 +7,9 @@ import { navigate, useRoute } from './router'
 import Shell from './shell/Shell'
 import { EmptyState } from './formwork/ui'
 import { PanelSkeleton } from './components/ui/Skeleton'
-import { Toaster } from './components/ui/Toast'
+import { MAX_VISIBLE, Toaster } from './components/ui/Toast'
 import { Theme } from '@astryxdesign/core/theme'
+import { LayerProvider } from '@astryxdesign/core/Layer'
 import { themes, defaultThemeSlug } from './astryx-themes'
 import { useTheme } from './theme'
 
@@ -62,7 +63,9 @@ export default function App() {
           </Shell>
         )}
     </Suspense>
-    <Toaster />
+    <LayerProvider toast={{ maxVisible: MAX_VISIBLE }}>
+      <Toaster />
+    </LayerProvider>
     </Theme>
   )
 }
