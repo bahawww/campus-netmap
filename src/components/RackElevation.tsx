@@ -5,8 +5,8 @@ import { portUsage } from '../ports'
 import { DEFAULT_RACK_U, findRackGroup, rackFaceOf, type RackFace, type RackSlot } from '../rack'
 import type { DeviceProps, Link } from '../types'
 import { cx, hint } from '../ui'
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import DeviceIcon from './DeviceIcon'
-import { Segmented } from './ui/Segmented'
 
 export interface RackElevationProps {
   building: string
@@ -95,17 +95,10 @@ export default function RackElevation({ building, rack, devices, links, selected
         </span>
       </div>
 
-      <Segmented
-        label="Sisi rak"
-        value={face}
-        onChange={(v) => setFaceChoice({ key: faceKey, face: v })}
-        size="sm"
-        block
-        options={[
-          { value: 'front' as const, label: `Depan (${frontCount})` },
-          { value: 'rear' as const, label: `Belakang (${rearCount})` },
-        ]}
-      />
+      <SegmentedControl label="Sisi rak" size="sm" layout="fill" value={face} onChange={(v) => setFaceChoice({ key: faceKey, face: v as RackFace })}>
+        <SegmentedControlItem value="front" label={`Depan (${frontCount})`} />
+        <SegmentedControlItem value="rear" label={`Belakang (${rearCount})`} />
+      </SegmentedControl>
 
       {hasProblems && (
         <div role="alert" className="space-y-1 rounded-ctl border border-(--color-error)/40 bg-(--color-surface-error) px-2.5 py-2 text-micro text-(--color-error)">
@@ -137,7 +130,7 @@ export default function RackElevation({ building, rack, devices, links, selected
                 key={u}
                 style={{ height: `${ROW_PX}px` }}
                 className={cx(
-                  'flex items-center justify-end border-b border-(--color-border)/50 pr-1.5 font-mono text-micro leading-none tabular-nums',
+                  'flex items-center justify-end border-b border-(--color-border)/50 pr-1.5 text-micro leading-none tabular-nums',
                   u > group.maxU ? 'bg-(--color-surface-error) text-(--color-error)' : 'text-(--color-muted)',
                 )}
               >
@@ -209,11 +202,11 @@ export default function RackElevation({ building, rack, devices, links, selected
                     {slot.dev.name}
                   </span>
                   {portLabel && (
-                    <span className={cx('shrink-0 font-mono text-micro tabular-nums', pUse.over ? 'text-(--color-error)' : 'text-(--color-muted)')}>
+                    <span className={cx('shrink-0 text-micro tabular-nums', pUse.over ? 'text-(--color-error)' : 'text-(--color-muted)')}>
                       {portLabel}
                     </span>
                   )}
-                  <span className="shrink-0 font-mono text-micro text-(--color-muted) tabular-nums">
+                  <span className="shrink-0 text-micro text-(--color-muted) tabular-nums">
                     {uSpan}
                   </span>
                 </button>

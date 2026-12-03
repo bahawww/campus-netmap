@@ -2,4 +2,4 @@ import { defineConfig } from 'vitest/config'
 
 // Terpisah dari vite.config.ts: tes tidak boleh memasang plugin server (auth, ping, WebSocket).
 // fs.strict off: worktree memakai node_modules lewat symlink di luar root, Vite menolak ?url worker-nya.
-export default defineConfig({ server: { fs: { strict: false } }, test: { include: ['tests/**/*.test.{ts,tsx}'] } })
+export default defineConfig({ server: { fs: { strict: false } }, test: { include: ['tests/**/*.test.{ts,tsx}'], setupFiles: ['vitest.setup.ts'] } })
