@@ -207,12 +207,12 @@ describe('primitif showcase Opsi 0: KpiTile, Card, Toast, motion', () => {
     expect(float).toContain('shadow-float')
   })
 
-  it('Toast berupa pil tinta dengan tombol on-ink (bukan tombol ghost yang tak terbaca di atas tinta)', () => {
+  it('Toast dirender Astryx (useToast + LayerProvider); tombol aksi memakai Button Astryx, tanpa pil tinta buatan sendiri', () => {
     const src = readFileSync(new URL('../src/components/ui/Toast.tsx', import.meta.url), 'utf8')
-    expect(src).toContain('rounded-full bg-(--color-ink)')
-    expect(src).toContain('text-(--color-on-ink)')
-    expect(src).toContain('aria-label="Tutup notifikasi"')
-    expect(src).not.toMatch(/\bIconButton\b|\bButton\b/)
+    expect(src).toContain("from '@astryxdesign/core/Toast'")
+    expect(src).toContain("from '@astryxdesign/core/Button'")
+    expect(src).not.toContain('rounded-full bg-(--color-ink)')
+    expect(src).not.toContain('ON_INK_BTN')
   })
 
   it('token stagger 40ms sama di motionTokens.ts dan tokens.css; utilitas enter mati di reduced-motion', () => {
