@@ -9,6 +9,7 @@ import { Table } from '@astryxdesign/core/Table'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { Toast } from '@astryxdesign/core/Toast'
 import { VStack } from '@astryxdesign/core/VStack'
+import { Router } from '@lucasmarkes/hairline/react'
 import { useTheme, type ThemeMode } from '../theme'
 
 const MODES: ThemeMode[] = ['system', 'light', 'dark']
@@ -56,6 +57,7 @@ export default function AstryxSmoke() {
         />
         <Toast body="Perubahan tersimpan" type="info" isAutoHide autoHideDuration={5000} onDismiss={() => {}} />
         <Toast body="Gagal menyimpan: server menolak" type="error" isAutoHide={false} autoHideDuration={0} onDismiss={() => {}} />
+        <div style={{ width: 160 }}><Router /></div>
         <Button label="Buka dialog" variant="secondary" onClick={() => setOpen(true)} />
         <Dialog isOpen={open} onOpenChange={setOpen}>
           <VStack gap={3}>
