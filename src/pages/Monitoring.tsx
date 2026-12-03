@@ -1,7 +1,7 @@
 // Halaman /pemantauan: telemetri ping/RTT, dampak perangkat down, pola topologi, kejadian, dan integrasi LibreNMS.
 // Dibangun di atas primitif bersama dan token peran --color-* (PLAN.md §6, §10 Q3).
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Download, ExternalLink, MapPin } from '../icons'
+import { ArrowRight, Download, ExternalLink, MapPin } from '../icons'
 import { useDataStore, type Data } from '../dataStore'
 import { buildGraph, impactOf } from '../analysis'
 import {
@@ -31,6 +31,8 @@ import { ErrorState } from '../components/ErrorState'
 import { toast } from '../toast'
 import { Panel, RouterLink, StatusText, type Tone } from '../components/Panel'
 import { Button } from '@astryxdesign/core/Button'
+import { IconButton } from '@astryxdesign/core/IconButton'
+import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { Section } from '@astryxdesign/core/Section'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
@@ -39,12 +41,17 @@ import { Table } from '@astryxdesign/core/Table'
 import { Text } from '@astryxdesign/core/Text'
 import { num, pct, unit, THIN_SP } from '../format'
 import { flatNote, hhmm } from '../availNote'
+import { ListRow, Meta, Ticker } from '../components/Row'
+import { EmptyFigure } from '../components/EmptyFigure'
+import { enterDelay } from '../formwork/styles'
+import { cx } from '../ui'
 
 type ChartMode = 'avail' | 'rtt'
 type EventFilter = 'semua' | 'down' | 'up'
 
 const CHART_MODES: readonly ChartMode[] = ['avail', 'rtt']
 const EVENT_FILTERS: readonly EventFilter[] = ['semua', 'down', 'up']
+const EVENTS_SHOWN = 8 // sisanya lewat "Tampilkan semua" (M11), tanpa scroll dalam panel
 
 const TIER: Record<DeviceType, number> = { router: 0, switch: 1, server: 1, ap: 2 }
 
@@ -89,6 +96,7 @@ function Monitoring({ data }: { data: Data }) {
   const [nmsErr, setNmsErr] = useState(false)
   const [lnmsErr, setLnmsErr] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [allEvents, setAllEvents] = useState(false)
 
   const [mode, setMode] = useQueryState<ChartMode>('mode', 'avail', CHART_MODES)
   const [eventFilter, setEventFilter] = useQueryState<EventFilter>('kejadian', 'semua', EVENT_FILTERS)
@@ -123,9 +131,9 @@ function Monitoring({ data }: { data: Data }) {
   const devs = useMemo(() => devFc.features.map((f) => f.properties), [devFc])
   const stOf = useCallback((d: DeviceProps) => effStatus(d, live), [live])
   const bName = (id: string) => data.buildings.find((b) => b.id === id)?.name ?? id
-  const where = (d: DeviceProps) => {
+  const placeOf = (d: DeviceProps) => {
     const b = data.buildings.find((x) => x.id === d.building)
-    return `${b?.name ?? '?'}, ${floorName(b, d.level)}${d.room ? `, ${d.room}` : ''}`
+    return [b?.name ?? '?', floorName(b, d.level), d.room].filter(Boolean) as string[]
   }
   const openMap = (d: DeviceProps) => navigate(`/digital-twin?node=${encodeURIComponent(d.id)}`)
 
@@ -278,22 +286,28 @@ function Monitoring({ data }: { data: Data }) {
           </div>
         )}
 
-        <Section variant="transparent" dividers={['top', 'bottom']}>
-          <div aria-label="Ringkasan telemetri" className="grid grid-cols-2 gap-x-6 gap-y-5 lg:grid-cols-4">
-            {stats4.map((s) => (
-              <div key={s.id} className="flex min-w-0 flex-col gap-1">
-                <Text type="supporting" color="secondary">{s.label}</Text>
-                <Text type="large" weight="semibold" hasTabularNumbers>{s.value}</Text>
-                <Text type="supporting" color="secondary">{s.note}</Text>
-              </div>
-            ))}
+        {/* Anatomi sama dengan StatStrip (garis rambut, 4 kolom per wadah, catatan clamp-2); tes Showcase menahan StatStrip di halaman ini */}
+        <Section variant="transparent" padding={0}>
+          <div className="@container">
+            <div role="group" aria-label="Ringkasan telemetri" className="grid grid-cols-2 rule-t rule-b bg-(--color-bg) @2xl:grid-cols-4">
+              {stats4.map((s, i) => (
+                <div
+                  key={s.id}
+                  className={cx('flex min-w-0 flex-col gap-1 p-5', i % 2 === 0 && 'rule-r', i < 2 && 'rule-b @2xl:border-b-0', i === 1 && '@2xl:rule-r', i === 3 && '@2xl:border-r-0')}
+                >
+                  <div className="truncate text-caption text-(--color-muted)" title={s.label}>{s.label}</div>
+                  <div className="text-value font-figure text-(--color-fg) tabular-nums"><Ticker value={s.value} /></div>
+                  <div className="line-clamp-2 break-words text-caption text-(--color-muted)" title={s.note}>{s.note}</div>
+                </div>
+              ))}
+            </div>
           </div>
         </Section>
 
-        {/* Baris 1: Grafik telemetri 8 col + Perangkat down berdampak 4 col */}
-        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
+        {/* Baris 1: Grafik telemetri 7 col + Perangkat down berdampak 5 col, berdampingan baru di xl (D8) */}
+        <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-12">
           <Panel
-            className="lg:col-span-8"
+            className="xl:col-span-7"
             title={mode === 'avail' ? 'Ketersediaan jaringan' : 'Latensi jaringan'}
             subtitle={mode === 'avail' ? 'Persen hasil ping normal per jam, 24 jam terakhir' : 'Rata-rata RTT (ms) per jam, 24 jam terakhir'}
             meta={
@@ -303,14 +317,15 @@ function Monitoring({ data }: { data: Data }) {
               </SegmentedControl>
             }
             footer={
-              <>
-                <Text type="supporting" color="secondary" hasTabularNumbers>
-                  {mode === 'avail'
+              <Meta
+                className="tabular-nums"
+                items={[
+                  mode === 'avail'
                     ? (worst ? `Terendah ${pctOf(worst.up / worst.n)} pukul ${hhmm(worst.t)}` : 'Belum ada data')
-                    : (peakRtt ? `Puncak ${ms(peakRtt.avg)} pukul ${hhmm(peakRtt.t)}` : 'Belum ada data')}
-                </Text>
-                <Text type="supporting" color="secondary">Sumbu Y mulai dari 0</Text>
-              </>
+                    : (peakRtt ? `Puncak ${ms(peakRtt.avg)} pukul ${hhmm(peakRtt.t)}` : 'Belum ada data'),
+                  'Sumbu Y mulai dari 0',
+                ]}
+              />
             }
           >
             {!stats && !nmsErr ? (
@@ -322,7 +337,7 @@ function Monitoring({ data }: { data: Data }) {
                 onRetry={() => { loadTelemetry() }}
               />
             ) : (
-              <>
+              <div className="flex flex-col gap-2 fade-in">
                 {flat && <Text type="supporting" color="secondary" hasTabularNumbers>{flat}</Text>}
                 <AreaChart
                   title={mode === 'avail' ? 'Ketersediaan jaringan per jam' : 'Rata-rata latensi per jam'}
@@ -338,52 +353,69 @@ function Monitoring({ data }: { data: Data }) {
                       : { name: 'Latensi', values: rttSeries, tone: 'chart-2' },
                   ]}
                 />
-              </>
+              </div>
             )}
           </Panel>
 
           <Panel
-            className="lg:col-span-4"
+            className="xl:col-span-5"
             title="Perangkat tidak merespons"
             subtitle="Diurutkan menurut jumlah perangkat terdampak"
-            meta={<Text type="supporting" color="secondary" hasTabularNumbers>{downDevices.length} mati</Text>}
-            footer={<Button label="Triase di Alarm" variant="ghost" size="sm" href="/alarm" as={RouterLink} />}
+            meta={<Text type="supporting" color="secondary" hasTabularNumbers><Ticker value={downDevices.length} /> mati</Text>}
+            footer={
+              <Button
+                label="Triase di Alarm"
+                variant="ghost"
+                size="sm"
+                href="/alarm"
+                as={RouterLink}
+                endContent={<ArrowRight aria-hidden="true" className="size-4 shrink-0" />}
+              />
+            }
           >
             {!downDevices.length ? (
               <EmptyState
                 isCompact
+                icon={<EmptyFigure name="Hub" label="Hub: semua perangkat normal" />}
                 title="Semua perangkat terpantau normal"
                 description="Tidak ada perangkat down yang memicu dampak topologi."
               />
             ) : (
-              <ul className="flex flex-col divide-y divide-(--color-border)">
+              <ul className="flex flex-col divide-rule">
                 {downDevices.slice(0, 5).map((d) => {
                   const aff = impactEach.get(d.id) ?? 0
+                  const place = placeOf(d)
                   return (
-                    <li key={d.id} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <StatusText tone="down" label="Mati" />
-                          <a href={`/perangkat/${encodeURIComponent(d.id)}`} onClick={(e) => onLinkClick(e)} className="truncate font-title text-(--color-fg) hover:underline">
+                    <li key={d.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+                      <ListRow
+                        className="min-w-0 flex-1"
+                        lead={<StatusDot variant="error" label="Mati" />}
+                        emphasis
+                        title={
+                          <a href={`/perangkat/${encodeURIComponent(d.id)}`} onClick={(e) => onLinkClick(e)} className="text-(--color-fg) hover:underline">
                             {d.name}
                           </a>
-                        </div>
-                        <div className="mt-0.5 truncate">
-                          <Text type="supporting" color="secondary">
-                            {where(d)}, {live[d.id] ? `${fmtAgo(live[d.id].since)} lalu` : 'status manual'}
-                          </Text>
-                        </div>
-                      </div>
-                      <div className="flex shrink-0 items-center gap-3">
-                        {aff > 0 && <Text type="supporting" color="secondary" hasTabularNumbers>+{aff} terdampak</Text>}
-                        <Button
-                          label="Peta"
-                          variant="secondary"
-                          size="sm"
-                          icon={<MapPin aria-hidden="true" className="size-4 shrink-0" />}
-                          onClick={() => openMap(d)}
-                        />
-                      </div>
+                        }
+                        titleText={d.name}
+                        meta={
+                          <Meta
+                            items={[
+                              live[d.id] ? `Mati ${fmtAgo(live[d.id].since)} lalu` : 'Status manual',
+                              // Lokasi satu teks utuh di item terakhir: hanya item terakhir Meta yang boleh terpotong, dan ruang bisa panjang
+                              place.join(' · '),
+                            ]}
+                          />
+                        }
+                        trail={aff > 0 ? <Ticker value={aff}>+{aff}</Ticker> : undefined}
+                        trailSub={aff > 0 ? 'terdampak' : undefined}
+                      />
+                      <IconButton
+                        label={`Buka ${d.name} di peta`}
+                        variant="secondary"
+                        size="sm"
+                        icon={<MapPin aria-hidden="true" className="size-4 shrink-0" />}
+                        onClick={() => openMap(d)}
+                      />
                     </li>
                   )
                 })}
@@ -393,8 +425,8 @@ function Monitoring({ data }: { data: Data }) {
         </div>
 
         {/* Baris 2: Pola topologi 6 col + Kejadian terbaru 6 col (selalu seimbang tanpa sel yatim) */}
-        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
-          <Panel className="lg:col-span-6" title="Pola topologi" subtitle={cls.overall} meta={<Text type="supporting" color="secondary" hasTabularNumbers>{patterns.length} pola</Text>}>
+        <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-12">
+          <Panel className="xl:col-span-6" title="Pola topologi" subtitle={cls.overall} meta={<Text type="supporting" color="secondary" hasTabularNumbers><Ticker value={patterns.length} /> pola</Text>}>
             {!patterns.length ? (
               <EmptyState
                 isCompact
@@ -402,28 +434,50 @@ function Monitoring({ data }: { data: Data }) {
                 description="Tambahkan kabel antar perangkat di mode edit Digital Twin."
               />
             ) : (
-              <Table
-                data={patterns}
-                idKey={({ p }) => p.id}
-                density="compact"
-                columns={[
-                  { key: 'pola', header: 'Pola', renderCell: ({ p }) => <Text type="body" weight="semibold">{KIND_NAME[p.kind]}</Text> },
-                  { key: 'anggota', header: 'Anggota', renderCell: ({ p }) => <Text type="supporting" color="secondary">{describe(p)}</Text> },
-                  {
-                    key: 'kesehatan',
-                    header: 'Kesehatan',
-                    renderCell: ({ h }) => {
-                      const hb = HEALTH_TONE[h.health]
-                      return <StatusText tone={hb.tone} label={h.detail ? `${hb.label}: ${h.detail}` : hb.label} />
-                    },
-                  },
-                ]}
-              />
+              <>
+                {/* Tabel hanya bila panel >= 48rem (D5); di bawahnya baris daftar supaya kolom tidak membungkus tak rata */}
+                <div className="hidden @3xl:block">
+                  <Table
+                    data={patterns}
+                    idKey={({ p }) => p.id}
+                    density="compact"
+                    columns={[
+                      { key: 'pola', header: 'Pola', renderCell: ({ p }) => <Text type="body" weight="semibold">{KIND_NAME[p.kind]}</Text> },
+                      { key: 'anggota', header: 'Anggota', renderCell: ({ p }) => <span className="block truncate text-caption text-(--color-muted)" title={describe(p)}>{describe(p)}</span> },
+                      {
+                        key: 'kesehatan',
+                        header: 'Kesehatan',
+                        renderCell: ({ h }) => {
+                          const hb = HEALTH_TONE[h.health]
+                          return <StatusText tone={hb.tone} label={h.detail ? `${hb.label}: ${h.detail}` : hb.label} />
+                        },
+                      },
+                    ]}
+                  />
+                </div>
+                <ul aria-label="Daftar pola topologi" className="flex flex-col divide-rule @3xl:hidden">
+                  {patterns.map(({ p, h }) => {
+                    const hb = HEALTH_TONE[h.health]
+                    return (
+                      <ListRow
+                        as="li"
+                        key={p.id}
+                        className="py-2.5 first:pt-0 last:pb-0"
+                        title={KIND_NAME[p.kind]}
+                        emphasis
+                        meta={<Meta items={[describe(p)]} />}
+                        trail={<StatusText tone={hb.tone} label={hb.label} />}
+                        trailSub={h.detail || undefined}
+                      />
+                    )
+                  })}
+                </ul>
+              </>
             )}
           </Panel>
 
           <Panel
-            className="lg:col-span-6"
+            className="xl:col-span-6"
             title="Kejadian status terbaru"
             subtitle="Sesi server ini, maksimal 30 kejadian"
             meta={
@@ -443,6 +497,17 @@ function Monitoring({ data }: { data: Data }) {
                 )}
               </div>
             }
+            footer={
+              filteredEvents.length > EVENTS_SHOWN ? (
+                <Button
+                  label={allEvents ? 'Tampilkan lebih sedikit' : `Tampilkan semua (${filteredEvents.length})`}
+                  variant="ghost"
+                  size="sm"
+                  aria-expanded={allEvents}
+                  onClick={() => setAllEvents((v) => !v)}
+                />
+              ) : undefined
+            }
           >
             {!filteredEvents.length ? (
               <EmptyState
@@ -451,38 +516,38 @@ function Monitoring({ data }: { data: Data }) {
                 description={events.length > 0 ? 'Tidak ada kejadian yang cocok dengan filter ini.' : 'Transisi perangkat mati atau pulih akan tercatat di sini.'}
               />
             ) : (
-              <div tabIndex={0} role="region" aria-label="Daftar kejadian terbaru" className="max-h-80 overflow-y-auto">
-                <ul className="flex flex-col divide-y divide-(--color-border)">
-                  {filteredEvents.map((e, i) => {
-                    const d = devs.find((x) => x.id === e.id)
-                    return (
-                      <li key={`${e.t}-${e.id}-${i}`} className="flex items-start justify-between gap-3 py-2 first:pt-0 last:pb-0">
-                        <div className="flex min-w-0 items-start gap-3">
-                          <time dateTime={new Date(e.t).toISOString()} className="w-11 shrink-0 pt-0.5 text-caption tabular-nums text-(--color-subtle)">
-                            {hhmm(e.t)}
-                          </time>
-                          <div className="min-w-0">
-                            <Text as="p" type="body">
-                              {e.name} {e.status === 'up' ? 'kembali normal' : 'tidak merespons'}
-                            </Text>
-                            {d && <Text as="p" type="supporting" color="secondary">{bName(d.building)}</Text>}
-                          </div>
-                        </div>
-                        <StatusText tone={e.status === 'up' ? 'up' : 'down'} label={e.status === 'up' ? 'Pulih' : 'Mati'} />
-                      </li>
-                    )
-                  })}
-                </ul>
-              </div>
+              <ul aria-label="Daftar kejadian terbaru" className="flex flex-col divide-rule">
+                {(allEvents ? filteredEvents : filteredEvents.slice(0, EVENTS_SHOWN)).map((e, i) => {
+                  const d = devs.find((x) => x.id === e.id)
+                  const extra = i >= EVENTS_SHOWN
+                  return (
+                    <ListRow
+                      as="li"
+                      key={`${e.t}-${e.id}-${i}`}
+                      className={cx('py-2.5 first:pt-0 last:pb-0', extra && 'enter')}
+                      style={extra ? enterDelay(i - EVENTS_SHOWN) : undefined}
+                      leadWidth="2.75rem"
+                      lead={
+                        <time dateTime={new Date(e.t).toISOString()} className="text-caption tabular-nums text-(--color-subtle)">
+                          {hhmm(e.t)}
+                        </time>
+                      }
+                      title={`${e.name} ${e.status === 'up' ? 'kembali normal' : 'tidak merespons'}`}
+                      meta={d ? <Meta items={[bName(d.building)]} /> : undefined}
+                      trail={<StatusText tone={e.status === 'up' ? 'up' : 'down'} label={e.status === 'up' ? 'Pulih' : 'Mati'} />}
+                    />
+                  )
+                })}
+              </ul>
             )}
           </Panel>
         </div>
 
         {/* Baris 3 (kondisional LibreNMS): Alert 7 col + Pencocokan 5 col */}
         {L && (
-          <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
+          <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-12">
             <Panel
-              className="lg:col-span-7"
+              className="xl:col-span-7"
               title="Alert LibreNMS"
               subtitle={`${lAlerts.length} alert aktif dari server LibreNMS`}
               meta={
@@ -501,7 +566,7 @@ function Monitoring({ data }: { data: Data }) {
                 <EmptyState isCompact title="Tidak ada alert LibreNMS" description="Semua rule alert pada server LibreNMS berada dalam keadaan normal." />
               ) : (
                 <div tabIndex={0} role="region" aria-label="Daftar alert LibreNMS" className="max-h-80 overflow-y-auto">
-                  <ul className="flex flex-col divide-y divide-(--color-border)">
+                  <ul className="flex flex-col divide-rule">
                     {lAlerts.map((a) => {
                       const d = a.netmap ? devs.find((x) => x.id === a.netmap) : undefined
                       return (
@@ -527,7 +592,7 @@ function Monitoring({ data }: { data: Data }) {
             </Panel>
 
             <Panel
-              className="lg:col-span-5"
+              className="xl:col-span-5"
               title="Pencocokan LibreNMS"
               subtitle="Dicocokkan lewat kolom LibreNMS, IP, atau sysName/hostname"
               meta={<Text type="supporting" color="secondary" hasTabularNumbers>{lMatched} dari {devs.length} cocok</Text>}
@@ -541,7 +606,7 @@ function Monitoring({ data }: { data: Data }) {
                       <h3 className="mb-2">
                         <Text type="supporting" weight="semibold" color="primary">Di LibreNMS, belum di peta ({L.unmatchedLnms.length})</Text>
                       </h3>
-                      <ul className="max-h-36 divide-y divide-(--color-border) overflow-y-auto">
+                      <ul className="max-h-36 divide-rule overflow-y-auto">
                         {L.unmatchedLnms.map((d) => (
                           <li key={d.device_id} className="flex items-center justify-between gap-2 py-2">
                             <span className="truncate"><Text type="supporting">{d.sysName || d.hostname}</Text></span>
@@ -556,7 +621,7 @@ function Monitoring({ data }: { data: Data }) {
                       <h3 className="mb-2">
                         <Text type="supporting" weight="semibold" color="primary">Di peta, belum ada di LibreNMS ({L.unmatchedNet.length})</Text>
                       </h3>
-                      <ul className="max-h-36 divide-y divide-(--color-border) overflow-y-auto">
+                      <ul className="max-h-36 divide-rule overflow-y-auto">
                         {L.unmatchedNet.map((id) => {
                           const d = devs.find((x) => x.id === id)
                           return d ? (
@@ -584,7 +649,7 @@ function Monitoring({ data }: { data: Data }) {
           {!perBuilding.length ? (
             <EmptyState isCompact title="Belum ada perangkat" description="Tambahkan gedung dan perangkat pada peta Digital Twin." />
           ) : (
-            <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            <ul className="grid grid-cols-1 gap-2 @lg:grid-cols-2 @4xl:grid-cols-3">
               {perBuilding.map((r) => {
                 const bBadge = BLD_TONE[r.health]
                 return (
@@ -592,7 +657,7 @@ function Monitoring({ data }: { data: Data }) {
                     <button
                       type="button"
                       onClick={() => navigate(`/digital-twin?b=${encodeURIComponent(r.b.id)}`)}
-                      className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-ctl bg-(--color-bg) px-3 py-2 text-left transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface-2) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
+                      className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-ctl bg-(--color-bg) px-3 py-2 text-left transition-[background-color] duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface-2) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
                     >
                       <div className="min-w-0 flex-1">
                         <div className="truncate font-title text-(--color-fg)">{r.b.name}</div>
@@ -609,7 +674,7 @@ function Monitoring({ data }: { data: Data }) {
           )}
         </Panel>
 
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-(--color-border) pt-3 text-caption text-(--color-subtle)">
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 rule-t pt-3 text-caption text-(--color-subtle)">
           <span>
             Sumber status: {SOURCE_NAME[source]}
             {seen && source !== 'server' ? `, data terakhir ${fmtAgo(seen)} lalu` : ''}. Status diperbarui tiap 10 dtk, telemetri tiap 30 dtk.

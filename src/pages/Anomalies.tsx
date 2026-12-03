@@ -18,8 +18,10 @@ import { Button } from '@astryxdesign/core/Button'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
-import { Table, useTableSortable } from '@astryxdesign/core/Table'
+import { Table, pixel, proportional, useTableSortable } from '@astryxdesign/core/Table'
 import { TextInput } from '@astryxdesign/core/TextInput'
+import { ListRow, Meta, Ticker } from '../components/Row'
+import { EmptyFigure } from '../components/EmptyFigure'
 
 type SevFilter = 'semua' | 'critical' | 'warning'
 type StateFilter = 'semua' | 'aktif' | 'ditangani' | 'ditutup'
@@ -34,6 +36,18 @@ const when = (t: number) =>
   dateTime(t, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })
 
 const dur = (m: number) => (m < 60 ? `${m} mnt` : `${Math.floor(m / 60)} j ${m % 60} mnt`)
+
+// Tabel 8 kolom hanya bila panel cukup lebar (D5); di bawahnya baris kartu. Ambang = jumlah lebar minimum kolom + padding kartu.
+const TABLE_AT = '@min-[58rem]:block'
+const CARDS_UNTIL = '@min-[58rem]:hidden'
+// Urutan di mode kartu (header tabel tidak tampil): selalu menurun, kunci sama dengan kolom sortable
+const CARD_SORTS = [
+  { key: 'waktu', label: 'Terbaru' },
+  { key: 'skor', label: 'Skor' },
+  { key: 'durasi', label: 'Durasi' },
+] as const
+
+const scoreCls = (x: AnomalyRecord) => (x.severity === 'critical' ? 'text-(--color-error)' : 'text-(--color-warning)')
 
 // Titik merah hanya untuk anomali kritis yang masih aktif; yang sudah ditangani atau ditutup tenang (S5)
 const stateDot = (x: AnomalyRecord) => (x.state === 'aktif' ? sevDot(x.severity) : 'neutral')
@@ -94,13 +108,15 @@ export default function Anomalies() {
       key: 'waktu',
       header: 'Waktu',
       sortable: true,
+      width: pixel(144),
       renderCell: (x: AnomalyRecord) => <time dateTime={new Date(x.t).toISOString()} className="text-caption whitespace-nowrap tabular-nums text-(--color-muted)">{when(x.t)}</time>,
     },
     {
       key: 'perangkat',
       header: 'Perangkat',
+      width: proportional(1, { minWidth: 88 }),
       renderCell: (x: AnomalyRecord) => (
-        <a href={devicePath(x.device)} onClick={(e) => onLinkClick(e)} className="font-title text-(--color-fg) hover:underline">
+        <a href={devicePath(x.device)} onClick={(e) => onLinkClick(e)} title={x.deviceName} className="block truncate font-title text-(--color-fg) hover:underline">
           {x.deviceName}
         </a>
       ),
@@ -108,11 +124,13 @@ export default function Anomalies() {
     {
       key: 'jenis',
       header: 'Jenis anomali',
-      renderCell: (x: AnomalyRecord) => x.title,
+      width: proportional(2, { minWidth: 140 }),
+      renderCell: (x: AnomalyRecord) => <span className="block truncate" title={x.title}>{x.title}</span>,
     },
     {
       key: 'keparahan',
       header: 'Keparahan',
+      width: pixel(104),
       renderCell: (x: AnomalyRecord) => (
         <span className="inline-flex items-center gap-2 text-caption text-(--color-fg)">
           <StatusDot variant={sevDot(x.severity)} label={sevLabel(x.severity)} />
@@ -124,8 +142,10 @@ export default function Anomalies() {
       key: 'skor',
       header: 'Skor',
       sortable: true,
+      width: pixel(72),
+      align: 'end' as const,
       renderCell: (x: AnomalyRecord) => (
-        <span className={cx('tabular-nums', x.severity === 'critical' ? 'text-(--color-error)' : 'text-(--color-warning)')}>
+        <span className={cx('whitespace-nowrap tabular-nums', scoreCls(x))}>
           {num(x.score, 2)}
         </span>
       ),
@@ -133,6 +153,7 @@ export default function Anomalies() {
     {
       key: 'status',
       header: 'Status',
+      width: pixel(96),
       renderCell: (x: AnomalyRecord) => (
         <span className="inline-flex items-center gap-2 text-caption text-(--color-fg)">
           <StatusDot variant={stateDot(x)} label={anomalyStateLabel(x.state)} />
@@ -143,13 +164,16 @@ export default function Anomalies() {
     {
       key: 'handler',
       header: 'Penanganan',
-      renderCell: (x: AnomalyRecord) => <span className="text-(--color-muted)">{x.handler ?? 'Menunggu'}</span>,
+      width: proportional(1, { minWidth: 88 }),
+      renderCell: (x: AnomalyRecord) => <span className="block truncate text-(--color-muted)" title={x.handler ?? 'Menunggu'}>{x.handler ?? 'Menunggu'}</span>,
     },
     {
       key: 'durasi',
       header: 'Durasi',
       sortable: true,
-      renderCell: (x: AnomalyRecord) => <span className="tabular-nums">{dur(x.durationMin)}</span>,
+      width: pixel(88),
+      align: 'end' as const,
+      renderCell: (x: AnomalyRecord) => <span className="whitespace-nowrap tabular-nums">{dur(x.durationMin)}</span>,
     },
   ]
 
@@ -160,9 +184,13 @@ export default function Anomalies() {
           title="Anomali AI"
           subtitle="Deteksi perilaku menyimpang per perangkat berbasis model isolation forest (ambang skor 0.80)."
           actions={h && (
-            <span className="text-caption tabular-nums text-(--color-muted)">
-              {active.length} aktif, {items.length} kejadian dalam 7 hari
-            </span>
+            <Meta
+              className="tabular-nums"
+              items={[
+                <><Ticker value={active.length} /> aktif</>,
+                <><Ticker value={items.length} /> kejadian dalam 7 hari</>,
+              ]}
+            />
           )}
         />
 
@@ -176,13 +204,14 @@ export default function Anomalies() {
         ) : (
         <>
         {!h ? (
-          <div className="grid grid-cols-2 gap-3 border-y border-(--color-border) py-4 lg:grid-cols-4" aria-busy="true" aria-label="Memuat ringkasan anomali">
+          <div className="grid grid-cols-2 gap-3 rule-t rule-b py-4 lg:grid-cols-4" aria-busy="true" aria-label="Memuat ringkasan anomali">
             <Skeleton height={64} />
             <Skeleton height={64} />
             <Skeleton height={64} />
             <Skeleton height={64} />
           </div>
         ) : (
+          <div className="fade-in">
           <StatStrip
             label="Ringkasan anomali"
             items={[
@@ -212,11 +241,12 @@ export default function Anomalies() {
               },
             ]}
           />
+          </div>
         )}
 
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
           <Panel
-            className="lg:col-span-8"
+            className="xl:col-span-8"
             title="Anomali per hari"
             subtitle="7 hari terakhir berdasarkan tingkat keparahan"
             meta={
@@ -231,14 +261,10 @@ export default function Anomalies() {
                 </span>
               </div>
             }
-            footer={
-              <>
-                <span>Sumbu Y mulai dari 0</span>
-                <span>Model: isolation forest per perangkat</span>
-              </>
-            }
+            footer={<Meta items={['Sumbu Y mulai dari 0', 'Model: isolation forest per perangkat']} />}
           >
             {h ? (
+              <div className="fade-in">
               <StackedBars
                 title="Anomali per hari"
                 labels={h.days.map((d) => d.label)}
@@ -248,15 +274,16 @@ export default function Anomalies() {
                 bName="peringatan"
                 height={220}
               />
+              </div>
             ) : (
               <Skeleton width="100%" height={220} />
             )}
           </Panel>
 
           <Panel
-            className="lg:col-span-4"
+            className="xl:col-span-4"
             title="Sedang aktif"
-            meta={h ? <span className="tabular-nums">{active.length} aktif</span> : undefined}
+            meta={h ? <span className="text-caption tabular-nums text-(--color-muted)"><Ticker value={active.length} /> aktif</span> : undefined}
           >
             {!h ? (
               <div className="flex flex-col gap-2">
@@ -265,35 +292,21 @@ export default function Anomalies() {
                 <Skeleton width="100%" height={48} />
               </div>
             ) : active.length > 0 ? (
-              <ul className="flex flex-col">
+              <ul className="flex flex-col divide-rule fade-in">
                 {active.map((a) => (
-                  <li key={a.id} className="border-b border-(--color-border) last:border-b-0">
-                    <a
+                  <li key={a.id}>
+                    <ListRow
+                      as="a"
                       href={devicePath(a.device)}
                       onClick={(e) => onLinkClick(e)}
-                      className="flex items-start gap-3 rounded-ctl py-3 transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface-2)/60"
-                    >
-                      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                        <span className="truncate text-body font-title text-(--color-fg)">{a.title}</span>
-                        <span className="truncate text-caption text-(--color-muted)">
-                          {a.deviceName}, {dur(a.durationMin)} berjalan
-                        </span>
-                      </span>
-                      <span className="flex shrink-0 flex-col items-end gap-0.5">
-                        <span
-                          className={cx(
-                            'text-body font-figure tabular-nums',
-                            a.severity === 'critical' ? 'text-(--color-error)' : 'text-(--color-warning)',
-                          )}
-                        >
-                          {num(a.score, 2)}
-                        </span>
-                        <span className="inline-flex items-center gap-2 text-caption text-(--color-muted)">
-                          <StatusDot variant={sevDot(a.severity)} label={sevLabel(a.severity)} />
-                          {sevLabel(a.severity)}
-                        </span>
-                      </span>
-                    </a>
+                      className="-mx-2 rounded-ctl px-2 py-3 transition-[background-color] duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface-2)/60"
+                      lead={<StatusDot variant={sevDot(a.severity)} label={sevLabel(a.severity)} />}
+                      emphasis
+                      title={a.title}
+                      meta={<Meta items={[a.deviceName, `${dur(a.durationMin)} berjalan`]} />}
+                      trail={<span className={cx('font-figure', scoreCls(a))}>{num(a.score, 2)}</span>}
+                      trailSub={sevLabel(a.severity)}
+                    />
                   </li>
                 ))}
               </ul>
@@ -307,10 +320,10 @@ export default function Anomalies() {
           </Panel>
 
           <Panel
-            className="lg:col-span-12"
+            className="xl:col-span-12"
             title="Riwayat anomali"
             subtitle="Semua deteksi 7 hari terakhir dan status penanganannya"
-            meta={h ? <span className="tabular-nums">{filtered.length} dari {items.length} kejadian</span> : undefined}
+            meta={h ? <span className="text-caption tabular-nums text-(--color-muted)"><Ticker value={filtered.length} /> dari {items.length} kejadian</span> : undefined}
           >
             <div className="flex flex-wrap items-center gap-3">
               <SegmentedControl label="Filter keparahan" value={sev} onChange={(v) => setSev(v as SevFilter)} size="sm" className="max-w-full scroll-fade-x">
@@ -340,30 +353,62 @@ export default function Anomalies() {
 
             {!h ? (
               <TableSkeleton rows={5} cols={7} label="Memuat riwayat anomali…" />
+            ) : !rows.length ? (
+              items.length > 0 ? (
+                <EmptyState
+                  isCompact
+                  icon={<EmptyFigure name="Sieve" label="Sieve: tidak ada yang cocok" />}
+                  title="Tidak ada anomali yang cocok"
+                  description="Coba ubah filter keparahan, status, atau kata kunci pencarian."
+                  actions={<Button label="Reset filter" variant="secondary" onClick={resetFilters} />}
+                />
+              ) : (
+                <EmptyState
+                  isCompact
+                  title="Belum ada riwayat anomali"
+                  description="Deteksi anomali dalam 7 hari terakhir akan muncul di sini."
+                />
+              )
             ) : (
-              <Table
-                data={rows}
-                columns={columns}
-                idKey={(x) => x.id}
-                density="compact"
-                plugins={{ sort: sortPlugin }}
-                emptyState={
-                  items.length > 0 ? (
-                    <EmptyState
-                      isCompact
-                      title="Tidak ada anomali yang cocok"
-                      description="Coba ubah filter keparahan, status, atau kata kunci pencarian."
-                      actions={<Button label="Reset filter" variant="secondary" onClick={resetFilters} />}
-                    />
-                  ) : (
-                    <EmptyState
-                      isCompact
-                      title="Belum ada riwayat anomali"
-                      description="Deteksi anomali dalam 7 hari terakhir akan muncul di sini."
-                    />
-                  )
-                }
-              />
+              <div className="fade-in">
+                <div className={cx('hidden', TABLE_AT)}>
+                  <Table
+                    data={rows}
+                    columns={columns}
+                    idKey={(x) => x.id}
+                    density="compact"
+                    plugins={{ sort: sortPlugin }}
+                  />
+                </div>
+                <div className={cx('flex flex-col gap-3', CARDS_UNTIL)}>
+                  <SegmentedControl
+                    label="Urutkan riwayat anomali"
+                    size="sm"
+                    value={sortDir === 'desc' ? sortBy : ''}
+                    onChange={(v) => { setSortBy(v); setSortDir('desc') }}
+                  >
+                    {CARD_SORTS.map((o) => <SegmentedControlItem key={o.key} value={o.key} label={o.label} />)}
+                  </SegmentedControl>
+                  <ul aria-label="Riwayat anomali" className="flex flex-col divide-rule rule-t">
+                    {filtered.map((x) => (
+                      <li key={x.id}>
+                        <ListRow
+                          as="a"
+                          href={devicePath(x.device)}
+                          onClick={(e) => onLinkClick(e)}
+                          className="-mx-2 rounded-ctl px-2 py-3 transition-[background-color] duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface-2)/60"
+                          lead={<StatusDot variant={stateDot(x)} label={anomalyStateLabel(x.state)} />}
+                          emphasis={x.state === 'aktif'}
+                          title={x.title}
+                          meta={<Meta items={[x.deviceName, when(x.t), anomalyStateLabel(x.state), x.handler]} />}
+                          trail={<span className={scoreCls(x)}>{num(x.score, 2)}</span>}
+                          trailSub={dur(x.durationMin)}
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
             )}
           </Panel>
         </div>
