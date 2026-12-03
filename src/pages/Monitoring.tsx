@@ -35,7 +35,7 @@ import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/Segme
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Table } from '@astryxdesign/core/Table'
 import { Text } from '@astryxdesign/core/Text'
-import { pct, unit } from '../format'
+import { num, pct, unit, THIN_SP } from '../format'
 import { flatNote, hhmm } from '../availNote'
 
 type ChartMode = 'avail' | 'rtt'
@@ -48,7 +48,7 @@ const TIER: Record<DeviceType, number> = { router: 0, switch: 1, server: 1, ap: 
 
 const HEALTH_TONE: Record<Health, { tone: Tone; label: string }> = {
   ok: { tone: 'up', label: 'Normal' },
-  degraded: { tone: 'warning', label: 'Sebagian down' },
+  degraded: { tone: 'warning', label: 'Sebagian mati' },
   split: { tone: 'down', label: 'Terputus' },
   down: { tone: 'down', label: 'Mati' },
   unknown: { tone: 'unknown', label: 'Tak diketahui' },
@@ -62,6 +62,7 @@ const BLD_TONE: Record<'online' | 'warning' | 'down' | 'unknown', { tone: Tone; 
 }
 
 const SEV_TONE: Record<string, Tone> = { critical: 'down', warning: 'warning', ok: 'up' }
+const SEV_LABEL: Record<string, string> = { critical: 'Kritis', warning: 'Peringatan', ok: 'Normal' }
 
 const SEV_RANK = (s: string) => {
   const i = ['critical', 'warning', 'ok'].indexOf(s)
@@ -326,8 +327,8 @@ function Monitoring({ data }: { data: Data }) {
                   labels={hourLabels}
                   height={220}
                   domain={mode === 'avail' ? [0, 100] : undefined}
-                  unit={mode === 'avail' ? '%' : ' ms'}
-                  fmt={(v) => (mode === 'avail' ? String(Math.round(v)) : String(Math.round(v * 10) / 10))}
+                  unit={mode === 'avail' ? `${THIN_SP}%` : `${THIN_SP}ms`}
+                  fmt={(v) => num(v, mode === 'avail' ? 0 : 1)}
                   emptyText="Belum ada data pemantauan 24 jam terakhir."
                   series={[
                     mode === 'avail'
@@ -504,7 +505,7 @@ function Monitoring({ data }: { data: Data }) {
                       return (
                         <li key={a.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
                           <div className="flex min-w-0 flex-1 items-start gap-3">
-                            <StatusText tone={SEV_TONE[a.severity] ?? 'neutral'} label={a.severity} />
+                            <StatusText tone={SEV_TONE[a.severity] ?? 'neutral'} label={SEV_LABEL[a.severity] ?? a.severity} />
                             <div className="min-w-0 flex-1">
                               <div className="truncate font-title text-(--color-fg)">{a.name}</div>
                               <div className="truncate">

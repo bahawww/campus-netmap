@@ -4,6 +4,7 @@ import { effStatus, type LiveState } from './live'
 import { devicePath } from './router'
 import type { Building, DeviceProps } from './types'
 import type { Anomaly, DeviceMetric } from './metrics/types'
+import { pct as fmtPct } from './format'
 
 // Ambang anomali sama dengan tabel "Perangkat bermasalah" lama dan pembangkit data (server/metrics: THRESHOLD)
 export const ANOMALY_SCORE = 0.8
@@ -94,9 +95,10 @@ export const onlinePct = (up: number, monitored: number) => (monitored ? Math.ro
 
 // Satu kalimat status untuk panel kanan
 export function statusSentence(c: { up: number; down: number; monitored: number; total: number }, attention: number): string {
-  const pct = onlinePct(c.up, c.monitored)
-  if (pct === null) return c.total ? 'Belum ada perangkat yang dipantau' : 'Belum ada perangkat di peta'
-  if (c.down > 0) return `${c.down} mati · ${pct}% online`
+  const p = onlinePct(c.up, c.monitored)
+  if (p === null) return c.total ? 'Belum ada perangkat yang dipantau' : 'Belum ada perangkat di peta'
+  const online = fmtPct(p, Number.isInteger(p) ? 0 : 1)
+  if (c.down > 0) return `${c.down} mati · ${online} online`
   if (attention > 0) return `Semua online · ${attention} perlu dicek`
-  return `Semua normal · ${pct}% online`
+  return `Semua normal · ${online} online`
 }

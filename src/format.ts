@@ -3,6 +3,8 @@ const THIN = ' '
 const numFmt = new Map<number, Intl.NumberFormat>()
 const dtFmt = new Map<string, Intl.DateTimeFormat>()
 const rtf = new Intl.RelativeTimeFormat('id', { numeric: 'auto' })
+/** Spasi tipis untuk satuan yang ditempel ke angka di grafik (prop unit AreaChart). */
+export const THIN_SP = THIN
 
 /** Angka dengan koma desimal dan pemisah ribuan titik. `digits` = jumlah desimal tetap. */
 export function num(v: number, digits = 0): string {
