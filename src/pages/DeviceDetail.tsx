@@ -584,7 +584,7 @@ export default function DeviceDetailPane({ id, onClose }: { id: string; onClose:
           role="status"
           className="rounded-card bg-(--color-surface) px-4 py-3"
           lead={<StatusDot variant="success" label="AI normal" />}
-          title="Tidak ada anomali di atas ambang 0.80"
+          title={`Tidak ada anomali di atas ambang ${num(0.8, 2)}`}
           meta={<Meta items={['AI normal', 'Pemantauan trafik, latensi, dan pola klien aktif']} />}
         />
       )}
