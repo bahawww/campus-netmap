@@ -11,31 +11,34 @@ const { SplitEmpty } = await import('../src/components/SplitPane')
 afterEach(() => cleanup())
 
 describe('Meta', () => {
-  it('membuang item falsy dan merender n-1 pemisah aria-hidden', () => {
+  it('membuang item falsy; n-1 pemisah: aria-hidden di antara item, teks semu meta-sep di item terakhir', () => {
     const { container } = render(<Meta items={['Terbuka', null, '03 Des, 21.50', false, undefined, '', '3× Telegram']} />)
     const seps = container.querySelectorAll('[aria-hidden="true"]')
-    expect(seps).toHaveLength(2)
-    expect([...seps].every((s) => s.textContent === '·')).toBe(true)
-    expect(container.textContent).toBe('Terbuka·03 Des, 21.50·3× Telegram')
+    expect(seps).toHaveLength(1)
+    expect(seps[0].textContent).toBe('·')
+    expect(container.firstElementChild!.lastElementChild!.className).toContain('meta-sep')
+    expect(container.textContent).toBe('Terbuka·03 Des, 21.503× Telegram') // pemisah terakhir = teks semu, tidak masuk textContent
   })
 
   it('hanya item terakhir yang terpotong, dengan title teks penuhnya', () => {
     const { container } = render(<Meta items={['10.0.1.11', 'LTB', 'Lantai 1 ruang server utama']} />)
     const items = [...container.firstElementChild!.children].filter((e) => e.getAttribute('aria-hidden') !== 'true')
-    expect(items.map((e) => e.className)).toEqual(['shrink-0 whitespace-nowrap', 'shrink-0 whitespace-nowrap', 'min-w-[4ch] truncate'])
+    expect(items.map((e) => e.className)).toEqual(['shrink-0 whitespace-nowrap', 'shrink-0 whitespace-nowrap', 'min-w-0 truncate meta-sep'])
     expect(items[2].getAttribute('title')).toBe('Lantai 1 ruang server utama')
   })
 
-  it('item terakhir punya lebar minimum, jadi tidak menyusut ke 0 dan meninggalkan · menggantung', () => {
+  it('pemisah item terakhir ikut di dalam elemen yang terpotong, jadi tidak pernah menggantung sendirian', () => {
     const { container } = render(<Meta items={['Terbuka', '03 Des, 21.50']} />)
     const last = container.firstElementChild!.lastElementChild!
-    expect(last.className).toMatch(/\bmin-w-\[4ch\]/)
-    expect(last.className).not.toContain('min-w-0')
+    expect(last.className).toContain('truncate')
+    expect(last.className).toContain('meta-sep')
+    expect(container.querySelectorAll('[aria-hidden="true"]')).toHaveLength(0) // satu-satunya pemisah = teks semu di item terakhir
   })
 
   it('satu item: tanpa pemisah', () => {
     const { container } = render(<Meta items={['LTB']} />)
     expect(container.querySelectorAll('[aria-hidden="true"]')).toHaveLength(0)
+    expect(container.firstElementChild!.lastElementChild!.className).not.toContain('meta-sep')
   })
 })
 

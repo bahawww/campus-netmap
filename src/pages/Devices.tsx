@@ -262,7 +262,8 @@ export default function Devices({ id }: { id?: string }) {
         onChange={setQ}
         onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); nav.focusList() } }}
       />
-      <div className="max-w-full scroll-fade-x">
+      {/* Ditarik sebesar padding tab supaya teks tab pertama segaris dengan label daftar */}
+      <div className="-ms-(--spacing-3) scroll-fade-x">
         <TabList value={statusFilter} onChange={(v) => setStatusFilter(v as StatusFilter)} size="sm">
           <Tab value="all" label="Semua" />
           <Tab value="up" label="Online" />

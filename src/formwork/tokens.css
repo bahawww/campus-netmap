@@ -428,6 +428,12 @@ dialog::backdrop {
   8%, 92% { --fade-t: 16px; --fade-b: 16px; }
   100% { --fade-t: 16px; --fade-b: 0px; }
 }
+/* Pemisah · sebelum item meta terakhir (Row.tsx Meta) sebagai teks semu: ikut terpotong elipsis bersama itemnya, jadi
+   tidak pernah tertinggal sendirian saat baris sempit. Teks alternatif kosong: tidak dibacakan pembaca layar. */
+@utility meta-sep {
+  &::before { content: '·' / ''; margin-inline: 0.375rem; color: var(--color-subtle); }
+}
+
 @utility scroll-fade-y {
   overflow-y: auto;
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade-t), #000 calc(100% - var(--fade-b)), transparent 100%);

@@ -4,23 +4,22 @@ import { Fragment, type ButtonHTMLAttributes, type CSSProperties, type ElementTy
 import { cx } from '../ui'
 
 // Meta baris: item dipisah titik tengah. Item falsy dibuang; semua item tidak menyusut kecuali yang terakhir,
-// yang terpotong dengan title (lastTitle, atau teksnya sendiri bila string). Lebar minimum 4ch: item terakhir tidak pernah
-// menyusut ke 0 dan meninggalkan pemisah · menggantung.
+// yang terpotong dengan title (lastTitle, atau teksnya sendiri bila string). Pemisah sebelum item terakhir adalah teks semu
+// (meta-sep) di dalam elemen yang terpotong: bila baris terlalu sempit, item dan titiknya hilang bersama, tanpa · menggantung.
 export function Meta({ items, lastTitle, className }: { items: readonly ReactNode[]; lastTitle?: string; className?: string }) {
   const shown = items.filter((x) => x !== null && x !== undefined && x !== false && x !== '' && x !== 0)
   return (
     <span className={cx('flex min-w-0 items-center text-caption text-(--color-muted)', className)}>
       {shown.map((item, i) => {
         const last = i === shown.length - 1
-        return (
+        return last ? (
+          <span key={i} className={cx('min-w-0 truncate', i > 0 && 'meta-sep')} title={lastTitle ?? (typeof item === 'string' ? item : undefined)}>
+            {item}
+          </span>
+        ) : (
           <Fragment key={i}>
             {i > 0 && <span aria-hidden="true" className="mx-1.5 shrink-0 text-(--color-subtle)">·</span>}
-            <span
-              className={last ? 'min-w-[4ch] truncate' : 'shrink-0 whitespace-nowrap'}
-              title={last ? (lastTitle ?? (typeof item === 'string' ? item : undefined)) : undefined}
-            >
-              {item}
-            </span>
+            <span className="shrink-0 whitespace-nowrap">{item}</span>
           </Fragment>
         )
       })}
