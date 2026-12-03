@@ -67,3 +67,18 @@ describe('pending: overlay', () => {
     await vi.waitFor(() => expect(sent).toEqual(['a', 'b']))
   })
 })
+
+describe('pending: request macet', () => {
+  it('fetch yang tak pernah selesai tidak menahan op berikutnya', async () => {
+    vi.useFakeTimers()
+    const { runOptimistic, usePending } = await import('../src/pending')
+    const hang = vi.fn(() => new Promise<Response>(() => {}))
+    const ok = vi.fn(async () => new Response('{}', { status: 200 }))
+    runOptimistic({ kind: 'x', target: 'a', patch: 1, send: hang, landed: () => false })
+    runOptimistic({ kind: 'x', target: 'b', patch: 2, send: ok, landed: () => false })
+    await vi.advanceTimersByTimeAsync(61_000)
+    expect(ok).toHaveBeenCalledTimes(1)
+    expect(usePending.getState().ops.find((o) => o.target === 'a')).toBeUndefined()
+    vi.useRealTimers()
+  })
+})
