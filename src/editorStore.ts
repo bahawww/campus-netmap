@@ -21,6 +21,8 @@ export interface ClipLink { ai: number; bi: number; kind: LinkKind; portA?: stri
 
 interface EditorState {
   editing: boolean
+  locked: boolean // pemulihan versi berjalan: mode edit tidak bisa dibuka sampai sync Yjs membawa hasilnya
+  setLocked: (v: boolean) => void
   mode: Mode // rooms: edit lantai/ruangan/perangkat, building: edit denah gedung aktif (atau bentuk lantai aktif, lihat shape)
   shape: Shape
   setShape: (s: Shape) => void
@@ -444,6 +446,8 @@ export const useEditor = create<EditorState>((set, get) => {
 
   return {
     editing: false,
+    locked: false,
+    setLocked: (locked) => { set({ locked }); if (locked) get().setEditing(false) },
     mode: 'rooms',
     shape: 'building',
     setShape: (shape) => set({ shape, holeMode: false, tool: 'select', selectedIds: [], draft: [], cursor: null, guides: [], notice: '' }),
@@ -576,7 +580,7 @@ export const useEditor = create<EditorState>((set, get) => {
 
     setMode: (mode) => set({ holeMode: false, shape: 'building', mode, tool: 'select', selectedIds: [], draft: [], cursor: null, guides: [], linkFrom: null, notice: '' }),
 
-    setEditing: (editing) => set((s) => ({ ...(s.gridAuto && s.grid === 1 ? { grid: 0 } : {}), gridAuto: false, holeMode: false, shape: 'building', help: false, editing, focus: false, mode: 'rooms', notice: '', tool: 'select', selectedIds: [], draft: [], cursor: null, guides: [], linkFrom: null })),
+    setEditing: (editing) => set((s) => editing && s.locked ? {} : ({ ...(s.gridAuto && s.grid === 1 ? { grid: 0 } : {}), gridAuto: false, holeMode: false, shape: 'building', help: false, editing, focus: false, mode: 'rooms', notice: '', tool: 'select', selectedIds: [], draft: [], cursor: null, guides: [], linkFrom: null })),
     setTool: (tool, deviceType) => set((s) => ({ holeMode: false, tool, notice: '', numInput: '', snapMark: null, snapLabel: '', mode: tool === 'brect' || tool === 'bpoly' ? 'building' : s.mode, deviceType: deviceType ?? s.deviceType, draft: [], cursor: null, guides: [], selectedIds: [], linkFrom: null })),
     select: (selectedIds) => set({ selectedIds }),
     toggle: (id) => set((s) => ({ selectedIds: s.selectedIds.includes(id) ? s.selectedIds.filter((i) => i !== id) : [...s.selectedIds, id] })),
