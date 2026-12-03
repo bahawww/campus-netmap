@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { Tool } from '../../src/editorStore'
 import { distM, floorShape, inBuilding, nearestOnRing, rectRing, type Pt } from '../../src/geo'
 import { localFrame, localInto } from '../../src/components/twin3dGeom'
-import { canEditIn3d, canPlaceDevices3d, computeDrag3dEntries, drag3dCancel, drag3dCommit, drag3dFrame, EDIT_3D_TOOLS, mapTwin3dClick, toLngLatFrame, type Drag3d } from '../../src/components/twin3dEdit'
+import { canEditIn3d, canPlaceDevices3d, computeDrag3dEntries, drag3dCancel, drag3dCommit, drag3dEnd, drag3dFrame, EDIT_3D_TOOLS, mapTwin3dClick, toLngLatFrame, type Drag3d } from '../../src/components/twin3dEdit'
 import type { Building } from '../../src/types'
 
 vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
@@ -11,6 +11,7 @@ const { useDataStore } = await import('../../src/dataStore')
 const { maps, provider, undo, undoManager, ydoc } = await import('../../src/collab')
 const { useEditor, devicePt } = await import('../../src/editorStore')
 const { useMapStore } = await import('../../src/store')
+const { beginDragUndo, endDragUndo } = await import('../../src/dragAssist')
 provider.synced = true
 provider.disconnect()
 
@@ -288,6 +289,30 @@ describe('twin3dEdit S2: snap, pindah lantai, batal', () => {
     expect(g.moved).toBe(true) // MapView up() tetap membereskan label/panduan
     expect(drag3dCommit(g, { layer: l, ds: useDataStore.getState(), setNotice: () => {} })).toBe(false)
     expect(devAt('sw-1').geometry.coordinates).toEqual(before)
+  })
+
+  it('Esc 3D di MapView (drag3dEnd batal + endDragUndo(true)): tanpa tulisan, tumpukan undo tetap, edit sebelumnya utuh', async () => {
+    await seedRoom()
+    useDataStore.getState().moveDevices([['sw-1', [110.43411, -7.05311]]]) // edit sebelum seret
+    undoManager.stopCapturing()
+    const stack = undoManager.undoStack.length, before = devAt('sw-1').geometry.coordinates
+    const g = grabOf('sw-1'), l = fakeLayer({ 0: [110.43409, -7.05309] }), notes: string[] = []
+    beginDragUndo()
+    expect(frame(g, l)!.valid).toBe(true)
+    expect(drag3dEnd(g, true, { layer: l, ds: useDataStore.getState(), setNotice: (n) => notes.push(n) })).toBe(false)
+    expect(endDragUndo(true)).toBe(false) // 3D tidak menulis selama seret: tidak ada langkah untuk diurungkan
+    expect(devAt('sw-1').geometry.coordinates).toEqual(before)
+    expect(undoManager.undoStack.length).toBe(stack)
+    expect(undoManager.redoStack.length).toBe(0)
+    expect(notes).toEqual([''])
+    expect(l.setDragPreview).toHaveBeenLastCalledWith(null)
+    // lepas biasa (bukan Esc) = satu langkah undo
+    const g2 = grabOf('sw-1')
+    beginDragUndo()
+    frame(g2, l)
+    expect(drag3dEnd(g2, false, { layer: l, ds: useDataStore.getState(), setNotice: () => {} })).toBe(true)
+    endDragUndo()
+    expect(undoManager.undoStack.length).toBe(stack + 1)
   })
 
   it('properti: localInto (tanpa alokasi) = localFrame (< 1 µm)', () => {

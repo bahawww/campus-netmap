@@ -155,6 +155,14 @@ export function drag3dCommit(g: Drag3d, p: { layer: DragLayer | null | undefined
   return ok
 }
 
+/** Akhir seret 3D dari MapView: Esc = buang pratinjau tanpa tulis (undo tidak disentuh), selain itu simpan. */
+export function drag3dEnd(g: Drag3d, cancel: boolean, p: Parameters<typeof drag3dCommit>[1]): boolean {
+  if (!cancel) return drag3dCommit(g, p)
+  drag3dCancel(g, p)
+  p.setNotice('')
+  return false
+}
+
 /** Pemilih objek 3D (titik dalam piksel relatif kanvas, sama dengan e.point MapLibre). null = 3D tidak aktif. */
 export type TwinPicker = (point: { x: number; y: number }, devicesOnly?: boolean) => TwinHit | null
 let twinPicker: TwinPicker | null = null

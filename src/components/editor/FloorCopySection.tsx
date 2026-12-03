@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { copyToFloors } from '../../floorOps'
-import { check, chk, hint, section, sectionBody, summary } from '../../ui'
+import { check, chk, cx, hint, section, sectionBody, summary } from '../../ui'
 import { Button } from '../ui/Button'
 import { type EditorCtx } from './ctx'
 
@@ -20,7 +20,7 @@ export function FloorCopySection({ ctx }: { ctx: EditorCtx }) {
   }
   return (
     <details className={section}>
-      <summary className={summary}>Salin ke lantai…</summary>
+      <summary className={cx(summary, 'pointer-coarse:min-h-11')}>Salin ke lantai…</summary>
       <div className={sectionBody}>
         <fieldset>
           <legend className={hint}>Posisi sama; tangga tidak ikut; kabel antar perangkat tersalin ikut dibuat</legend>

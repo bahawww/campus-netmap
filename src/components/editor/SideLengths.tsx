@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useDataStore } from '../../dataStore'
 import { distM, simpleRing, type Pt } from '../../geo'
-import { err, grid2, hint, summary } from '../../ui'
+import { cx, err, grid2, hint, summary } from '../../ui'
 import { NumField } from '../inspectors'
 
 // Sisi i (titik i → i+1) dibuat sepanjang len meter: titik ujung digeser searah sisi. null = panjang ≤ 0 atau ring jadi bersilang.
@@ -31,7 +31,7 @@ export function SideLengths({ id, pts, locked }: { id: string; pts: Pt[]; locked
   }
   return (
     <details className="group mt-2 text-caption">
-      <summary className={summary}>Panjang sisi ({pts.length})</summary>
+      <summary className={cx(summary, 'pointer-coarse:min-h-11')}>Panjang sisi ({pts.length})</summary>
       <div className={grid2}>
         {pts.map((p, i) => (
           <NumField key={`${i}-${rev}`} label={`Sisi ${i + 1} (m)`} value={distM(p, pts[(i + 1) % pts.length])} step="0.1" min="0.1" disabled={locked} onCommit={(v) => commit(i, v)} />
