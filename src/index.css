@@ -1,5 +1,10 @@
-@import "tailwindcss";
-@import "./formwork/tokens.css";
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/preflight.css" layer(base);
+@import "@astryxdesign/core/reset.css";
+@import "@astryxdesign/core/astryx.css";
+@import "@astryxdesign/theme-neutral/theme.css";
+@import "./formwork/tokens.css"; /* tanpa layer: memuat @utility, yang tidak boleh bersarang di @layer */
+@import "tailwindcss/utilities.css" layer(utilities);
 
 @custom-variant dark (&:where(.dark, .dark *));
 
