@@ -19,6 +19,27 @@ export function fromLocal(anchor: Pt): ToLocal {
   return ([x, y]) => { const ll = new MercatorCoordinate(o.x + x * s, o.y - y * s, 0).toLngLat(); return [ll.lng, ll.lat] }
 }
 
+// Sama dengan localFrame tanpa alokasi (rumus Mercator MapLibre langsung), untuk jalur per frame seret
+export function localInto(anchor: Pt): (p: Pt, out: Pt) => Pt {
+  const o = MercatorCoordinate.fromLngLat(anchor, 0), s = o.meterInMercatorCoordinateUnits()
+  return (p, out) => {
+    const mx = (180 + p[0]) / 360, my = (180 - (180 / Math.PI) * Math.log(Math.tan(Math.PI / 4 + (p[1] * Math.PI) / 360))) / 360
+    out[0] = (mx - o.x) / s
+    out[1] = (o.y - my) / s
+    return out
+  }
+}
+// Garis lng/lat → ruas xyz (6 angka/ruas) di buffer prealokasi mulai ruas `n`, maksimal `max` ruas. Mengembalikan jumlah ruas baru.
+const _wa: Pt = [0, 0], _wb: Pt = [0, 0]
+export function writeLine(line: readonly Pt[], to: (p: Pt, out: Pt) => Pt, z: number, buf: Float32Array, n: number, max: number): number {
+  for (let i = 0; i + 1 < line.length && n < max; i++, n++) {
+    to(line[i], _wa); to(line[i + 1], _wb)
+    buf[n * 6] = _wa[0]; buf[n * 6 + 1] = _wa[1]; buf[n * 6 + 2] = z
+    buf[n * 6 + 3] = _wb[0]; buf[n * 6 + 4] = _wb[1]; buf[n * 6 + 5] = z
+  }
+  return n
+}
+
 type Exp = StoreyFeature['properties']
 // Tinggi verteks pada faktor terurai f: rumus SAMA dengan BASE_EXPR/TOP_EXPR (twin3d.ts); EXPLODE_GLSL = versi shader-nya
 export const zAt = (p: Pick<Exp, 'z0' | 'off' | 'offTop' | 'fh'>, top: boolean, f: number) => p.z0 * f + (top ? p.offTop + p.fh * f : p.off)

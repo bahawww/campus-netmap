@@ -94,6 +94,8 @@ vi.mock('../src/components/twin3dScene', () => ({
     setRuler: () => {},
     setHoverId: mapMock.twinSetHoverId,
     setDragPreview: () => {},
+    setEditGuides: () => {},
+    slabLevelAt: () => null,
     pick: mapMock.twinPick,
     pickAt: mapMock.twinPickAt,
     pickPlane: mapMock.twinPickPlane,
