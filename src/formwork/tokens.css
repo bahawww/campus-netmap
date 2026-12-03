@@ -357,3 +357,9 @@ dialog::backdrop {
     animation: none;
   }
 }
+
+/* Tombol utama Astryx memakai kobalt CTA di kedua tema. --color-accent gelap (#7A91E6) dipakai juga untuk teks aksen, jadi hanya tombol yang diganti. */
+.astryx-button[data-variant="primary"] {
+  --color-accent: var(--fw-cta);
+  --color-on-accent: var(--fw-on-cta);
+}
