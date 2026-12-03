@@ -1,0 +1,55 @@
+// @vitest-environment happy-dom
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useToastStore } from '../src/components/ui/Toast'
+
+vi.mock('../src/shell/Shell', () => ({ default: ({ children }: { children: unknown }) => children }))
+vi.mock('../src/live', () => ({ authed: (r: Response) => r }))
+vi.mock('../src/collab', () => ({ useMe: () => ({ name: 'Budi', username: 'budi', role: 'editor' }) }))
+const { default: Account } = await import('../src/pages/Account')
+
+const fill = (label: string, value: string) => { (screen.getByLabelText(label) as HTMLInputElement).value = value }
+const submit = () => fireEvent.submit(screen.getByRole('button', { name: 'Ganti kata sandi' }).closest('form')!)
+
+beforeEach(() => { useToastStore.setState({ items: [] }) })
+afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+
+describe('Akun: ganti kata sandi optimistic', () => {
+  it('form tertutup dan toast sukses langsung tampil, request belum selesai', () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
+    render(<Account />)
+    fill('Sandi sekarang', 'lama-sekali')
+    fill('Sandi baru', 'baru-sekali')
+    fill('Ulangi sandi baru', 'baru-sekali')
+    submit()
+    expect(screen.queryByLabelText('Sandi sekarang')).toBeNull()
+    expect(useToastStore.getState().items.map((t) => t.message)).toEqual(['Password diganti'])
+  })
+
+  it('gagal (sandi lama salah): form terbuka lagi, isian tetap, error di field lama, fokus ke sandi lama', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ ok: false, message: 'Kata sandi sekarang salah' }), { status: 400, headers: { 'content-type': 'application/json' } })))
+    render(<Account />)
+    fill('Sandi sekarang', 'salah-banget')
+    fill('Sandi baru', 'baru-sekali')
+    fill('Ulangi sandi baru', 'baru-sekali')
+    submit()
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Kata sandi sekarang salah'))
+    const old = screen.getByLabelText('Sandi sekarang') as HTMLInputElement
+    expect(old.value).toBe('salah-banget')
+    expect((screen.getByLabelText('Sandi baru') as HTMLInputElement).value).toBe('baru-sekali')
+    expect(old.getAttribute('aria-invalid')).toBe('true')
+    await act(async () => {})
+    expect(document.activeElement).toBe(old)
+  })
+
+  it('ulangan tidak sama: tidak ada request, form tetap terbuka', () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    render(<Account />)
+    fill('Sandi baru', 'baru-sekali')
+    fill('Ulangi sandi baru', 'beda-sekali')
+    submit()
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(screen.getByLabelText('Sandi sekarang')).toBeTruthy()
+  })
+})
