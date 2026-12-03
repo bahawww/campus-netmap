@@ -1,0 +1,69 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useSync } from '../src/collab'
+import { observe, overlay, pendingCount, runOptimistic, usePending, type PendingOp } from '../src/pending'
+
+// collab.ts membuka WebSocket dan memakai location: cukup store status-nya
+vi.mock('../src/collab', async () => {
+  const { create } = await import('zustand')
+  return { useSync: create<{ status: string }>(() => ({ status: 'online' })) }
+})
+
+type Item = { id: string }
+const add = (list: Item[], op: PendingOp) => [...list, { id: (op.patch as Item).id }]
+const ok = () => new Response('{}', { status: 200 })
+const bad = (status: number, message: string) => new Response(JSON.stringify({ message }), { status })
+const server = (ids: string[]) => ({ items: ids.map((id) => ({ id })) })
+
+beforeEach(() => { useSync.setState({ status: 'online' }) })
+afterEach(() => { vi.useRealTimers(); usePending.setState({ ops: [] }) })
+
+describe('pending: overlay', () => {
+  it('poll yang datang di tengah op tidak membatalkan overlay', async () => {
+    const id = 'x1'
+    runOptimistic({ kind: 'buat', target: 'm', patch: { id }, send: async () => ok(), landed: (s: { items: Item[] }) => s.items.some((i) => i.id === id) })
+    await vi.waitFor(() => expect(usePending.getState().ops[0].sent).toBe(true))
+    observe(server([])) // poll lama: belum memuat perubahan
+    expect(overlay([], usePending.getState().ops, add)).toEqual([{ id }])
+    observe(server([id])) // poll yang memuat perubahan: overlay dilepas
+    expect(usePending.getState().ops).toEqual([])
+  })
+
+  it('respons gagal menyimpan error dan melepas patch dari overlay', async () => {
+    runOptimistic({ kind: 'buat', target: 'm', patch: { id: 'x2' }, send: async () => bad(403, 'Hanya admin'), landed: () => true })
+    await vi.waitFor(() => expect(usePending.getState().ops[0].status).toBe('failed'))
+    expect(usePending.getState().ops[0].error).toBe('Hanya admin')
+    expect(overlay([], usePending.getState().ops, add)).toEqual([])
+    expect(pendingCount()).toBe(0)
+  })
+
+  it('retry memakai Idempotency-Key yang sama', async () => {
+    const keys: string[] = []
+    const send = vi.fn(async (k: string) => { keys.push(k); return keys.length === 1 ? bad(500, 'putus') : ok() })
+    const id = runOptimistic({ kind: 'buat', target: 'm', patch: { id: 'x3' }, send, landed: () => false })
+    await vi.waitFor(() => expect(usePending.getState().ops[0].status).toBe('failed'))
+    usePending.getState().ops[0].retry()
+    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2))
+    expect(keys).toEqual([id, id])
+  })
+
+  it('op macet hilang setelah 60 detik', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    runOptimistic({ kind: 'hapus', target: 'm', patch: { id: 'x4' }, send: async () => ok(), landed: () => false })
+    await vi.advanceTimersByTimeAsync(59_999)
+    expect(pendingCount()).toBe(1)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(usePending.getState().ops).toEqual([])
+  })
+
+  it('antrean offline terkirim berurutan setelah tersambung lagi', async () => {
+    useSync.setState({ status: 'offline' })
+    const sent: string[] = []
+    const send = (name: string) => async () => { sent.push(name); return ok() }
+    runOptimistic({ kind: 'a', target: 'm', patch: {}, send: send('a'), landed: () => false })
+    runOptimistic({ kind: 'b', target: 'm', patch: {}, send: send('b'), landed: () => false })
+    expect(sent).toEqual([])
+    expect(pendingCount()).toBe(2)
+    useSync.setState({ status: 'online' })
+    await vi.waitFor(() => expect(sent).toEqual(['a', 'b']))
+  })
+})

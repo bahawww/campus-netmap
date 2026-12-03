@@ -34,6 +34,8 @@ const MIGRATIONS = [
   // Log audit (server/audit.ts): user = username pelaku, NULL bila tidak dikenal; dipangkas 180 hari di housekeeping monitor
   `CREATE TABLE audit (seq INTEGER PRIMARY KEY AUTOINCREMENT, t INTEGER NOT NULL, user TEXT, action TEXT NOT NULL, target TEXT, detail TEXT);
    CREATE INDEX audit_t ON audit (t);`,
+  // Idempotency-Key (server/idem.ts): respons 2xx POST, dibuang setelah 10 menit
+  `CREATE TABLE idem (k TEXT PRIMARY KEY, t INTEGER NOT NULL, status INTEGER NOT NULL, body TEXT NOT NULL);`,
 ]
 
 // Satu koneksi per proses, juga saat Vite me-restart server (modul config dimuat ulang, globalThis tetap)

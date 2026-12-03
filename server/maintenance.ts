@@ -3,6 +3,7 @@ import { can, reqUser } from './auth.ts'
 import { audit } from './audit.ts'
 import { db } from './db.ts'
 import { body, json, onStatus, type Alarm } from './alarms.ts'
+import { idempotent } from './idem.ts'
 import { readTopo } from './metrics/index.ts'
 import type { Topo } from './metrics/provider.ts'
 
@@ -80,12 +81,14 @@ export function maintenance(): ServerPlugin {
         }
         const b = await body(req)
         if (!b) return json(res, 413, { error: 'terlalu besar' })
-        const w = validateWindow(b, readTopo(), now)
-        if (typeof w === 'string') return json(res, 400, { error: w })
-        const r = db.prepare('INSERT INTO maintenance (title, start, "end", scope, target, created_by, created) VALUES (?, ?, ?, ?, ?, ?, ?)')
-          .run(w.title, w.start, w.end, w.scope, w.target, user!.name, now)
-        audit(user, 'maintenance.buat', `#${r.lastInsertRowid} ${w.title}`, `${w.scope}${w.target ? ` ${w.target}` : ''}, ${new Date(w.start).toISOString()} – ${new Date(w.end).toISOString()}`)
-        json(res, 200, db.prepare('SELECT * FROM maintenance WHERE id = ?').get(Number(r.lastInsertRowid)))
+        idempotent(req, res, 'maintenance', () => {
+          const w = validateWindow(b, readTopo(), now)
+          if (typeof w === 'string') return [400, { error: w }]
+          const r = db.prepare('INSERT INTO maintenance (title, start, "end", scope, target, created_by, created) VALUES (?, ?, ?, ?, ?, ?, ?)')
+            .run(w.title, w.start, w.end, w.scope, w.target, user!.name, now)
+          audit(user, 'maintenance.buat', `#${r.lastInsertRowid} ${w.title}`, `${w.scope}${w.target ? ` ${w.target}` : ''}, ${new Date(w.start).toISOString()} – ${new Date(w.end).toISOString()}`)
+          return [200, db.prepare('SELECT * FROM maintenance WHERE id = ?').get(Number(r.lastInsertRowid))]
+        })
       })
     },
   }
