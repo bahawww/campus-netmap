@@ -44,6 +44,7 @@ import type { Tone } from '../formwork/styles'
 import { webmcpFormProps } from '../webmcp'
 import { Avatar } from '../account/Avatar'
 import { PasswordInput } from '../account/PasswordInput'
+import { firstInvalid, newPassError, userErrors, type UserErrs } from '../account/validate'
 import { RolePicker } from '../account/RolePicker'
 import { PERMS, ROLE, ROLES, toneVariant, usernameFrom, type Role } from '../account/roles'
 import { SettingRow } from '../account/SettingRow'
@@ -252,6 +253,14 @@ function UserManage({ u, self, onDone }: { u: AuditUser; self: boolean; onDone: 
   const deleteRef = useRef<HTMLFormElement>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const submit = (e: FormEvent<HTMLFormElement>) => submitUserForm(e, onDone)
+  const [passErr, setPassErr] = useState<string>()
+  // Sandi baru divalidasi dulu; salah isi tidak mengirim request
+  const submitReset = (e: FormEvent<HTMLFormElement>) => {
+    const err = newPassError(String(new FormData(e.currentTarget).get('pass') ?? ''))
+    setPassErr(err)
+    if (err) { e.preventDefault(); return (e.currentTarget.elements.namedItem('pass') as HTMLInputElement | null)?.focus() }
+    submit(e)
+  }
   const roleOp = usePending((s) => s.ops.filter((o) => o.kind === 'peran' && (o.patch as UserPatch).username === u.username).at(-1))
   // Role langsung berganti; gagal = kembali ke role server dengan alasan di bawah form
   const submitRole = (e: FormEvent<HTMLFormElement>) => {
@@ -283,9 +292,9 @@ function UserManage({ u, self, onDone }: { u: AuditUser; self: boolean; onDone: 
         </form>
       </SettingRow>
       <SettingRow title="Kata sandi" desc="Atur sandi baru lalu berikan ke pemilik akun. Semua sesinya langsung berakhir.">
-        <form onSubmit={submit} className="flex max-w-md flex-col gap-3" {...webmcpFormProps({ name: 'admin_reset_user_password', description: "Reset a user's password." })}>
+        <form onSubmit={submitReset} className="flex max-w-md flex-col gap-3" {...webmcpFormProps({ name: 'admin_reset_user_password', description: "Reset a user's password." })}>
           {hidden('pass')}
-          <PasswordInput label="Sandi baru" name="pass" description="Minimal 8 karakter." generate autoComplete="new-password" />
+          <PasswordInput label="Sandi baru" name="pass" description="Minimal 8 karakter." generate autoComplete="new-password" error={passErr} />
           <Button type="submit" size="sm" label="Reset sandi" className="self-start" />
         </form>
       </SettingRow>
@@ -320,10 +329,20 @@ function UserManage({ u, self, onDone }: { u: AuditUser; self: boolean; onDone: 
 }
 
 // Form tambah pengguna: tampil di panel detail (bukan dialog). Username diisi otomatis dari nama sampai diubah manual.
-function AddUser({ onDone, onCancel, refresh }: { onDone: () => void; onCancel: () => void; refresh: () => void }) {
+export function AddUser({ onDone, onCancel, refresh }: { onDone: () => void; onCancel: () => void; refresh: () => void }) {
   const [name, setName] = useState('')
   const [username, setUsername] = useState('')
+  const [errs, setErrs] = useState<UserErrs>({})
   const touched = useRef(false)
+  // Validasi lokal sebelum submitAdd (yang memulai optimistic op): salah isi tidak mengirim apa pun
+  const onSubmit = (e: FormEvent<HTMLFormElement>) => {
+    const f = new FormData(e.currentTarget)
+    const bad = userErrors({ name: String(f.get('name') ?? ''), username: String(f.get('username') ?? ''), pass: String(f.get('pass') ?? '') })
+    setErrs(bad)
+    const first = firstInvalid(bad, ['name', 'username', 'pass'])
+    if (first) { e.preventDefault(); return (e.currentTarget.elements.namedItem(first) as HTMLInputElement | null)?.focus() }
+    submitAdd(e, onDone, refresh)
+  }
   return (
     <section
       aria-labelledby="tambah-pengguna-judul"
@@ -335,7 +354,7 @@ function AddUser({ onDone, onCancel, refresh }: { onDone: () => void; onCancel: 
         <p className="text-caption text-(--color-muted)">Akun langsung bisa masuk. Berikan username dan sandi awal lewat jalur yang aman.</p>
       </div>
       <form
-        onSubmit={(e) => submitAdd(e, onDone, refresh)}
+        onSubmit={onSubmit}
         className="flex max-w-xl flex-col gap-4"
         {...webmcpFormProps({ name: 'admin_add_user', description: 'Create a new user account with username, display name, role, and password.' })}
       >
@@ -348,6 +367,7 @@ function AddUser({ onDone, onCancel, refresh }: { onDone: () => void; onCancel: 
             value={name}
             placeholder="mis. Rina Prasetyo"
             hasAutoFocus
+            status={errs.name ? { type: 'error', message: errs.name } : undefined}
             onChange={(v) => { setName(v); if (!touched.current) setUsername(usernameFrom(v)) }}
           />
           <TextInput
@@ -359,10 +379,11 @@ function AddUser({ onDone, onCancel, refresh }: { onDone: () => void; onCancel: 
             autoComplete="off"
             hasSpellCheck={false}
             controlClassName="font-mono"
+            status={errs.username ? { type: 'error', message: errs.username } : undefined}
             onChange={(v) => { touched.current = true; setUsername(v) }}
           />
           <RolePicker defaultValue="editor" label="Peran pengguna baru" />
-          <PasswordInput label="Sandi awal" name="pass" description="Minimal 8 karakter. Buat acak menyalin sandi ke clipboard." generate autoComplete="new-password" />
+          <PasswordInput label="Sandi awal" name="pass" description="Minimal 8 karakter. Buat acak menyalin sandi ke clipboard." generate autoComplete="new-password" error={errs.pass} />
         </FormLayout>
         <div className="flex flex-wrap justify-end gap-2 border-t border-(--color-border) pt-4">
           <Button variant="ghost" size="sm" label="Batal" onClick={onCancel} />
