@@ -148,12 +148,12 @@ export function checkEntity(doc: Doc, kind: Kind, key: string, v: V, old?: V): s
   return CHECKS[kind](v) ?? relation(doc, kind, v, old)
 }
 
-export interface Who { name: string; role: string }
+export interface Who { name: string; role: string; username?: string }
 
 // Pengirim sebuah transaksi. y-websocket memakai objek koneksi sebagai origin; server sendiri memakai SERVER / RESTORE.
 // Gagal tertutup: origin lain (mis. y-websocket versi baru yang berganti origin) = pengirim tak dikenal berperan viewer,
 // jadi perubahannya dikembalikan dan tercatat, bukan lolos tanpa validasi. null = transaksi server yang dipercaya.
-export const UNKNOWN: Who = { name: 'koneksi tak dikenal', role: 'viewer' }
+export const UNKNOWN: Who = { name: 'koneksi tak dikenal', role: 'viewer', username: '' }
 export const makeWhoOf = (conns: WeakMap<object, Who>) => (origin: unknown): Who | null =>
   origin === SERVER || origin === RESTORE ? null : typeof origin === 'object' && origin !== null ? conns.get(origin) ?? UNKNOWN : UNKNOWN
 
@@ -162,9 +162,9 @@ export function attachValidator(doc: Doc, whoOf: (origin: unknown) => Who | null
   const g = globalThis as { netmapValidator?: boolean }
   if (g.netmapValidator) return
   g.netmapValidator = true
-  type Fix = { kind: Kind; key: string; old: V; why: string; who: string }
+  type Fix = { kind: Kind; key: string; old: V; why: string; who: string; by: string }
   let fixes: Fix[] = []
-  type Entry = { t: number; u: string; x: string }
+  type Entry = { t: number; u: string; x: string; by?: string; k?: [string, string][] }
   const logArr = doc.getArray<Entry>('log')
   let logFix: { idx: number; who: string }[] = []
   let pinFix: { key: string; author: string }[] = []
@@ -205,7 +205,7 @@ export function attachValidator(doc: Doc, whoOf: (origin: unknown) => Who | null
         const sweep = (k: Kind, refs: (v: Record<string, V>) => V[], set: Set<string>) => {
           if (!set.size) return
           const m = doc.getMap(k)
-          m.forEach((v, key) => { if (isObj(v) && refs(v).some((r) => set.has(String(r)))) { m.delete(key); next.push([k, key]); fx.push({ kind: k, key, old: undefined, why: 'merujuk entitas yang ditolak', who: fx[0].who }) } })
+          m.forEach((v, key) => { if (isObj(v) && refs(v).some((r) => set.has(String(r)))) { m.delete(key); next.push([k, key]); fx.push({ kind: k, key, old: undefined, why: 'merujuk entitas yang ditolak', who: fx[0].who, by: fx[0].by }) } })
         }
         for (const k of ['rooms', 'devices', 'doors'] as const) sweep(k, (v) => [props(v).building], bs)
         sweep('pins', (v) => [v.building], bs)
@@ -216,8 +216,9 @@ export function attachValidator(doc: Doc, whoOf: (origin: unknown) => Who | null
       }
       const t = Date.now()
       const byWho = new Map<string, Fix[]>()
-      fx.forEach((f) => byWho.set(f.who, [...(byWho.get(f.who) ?? []), f]))
-      byWho.forEach((list, who) => logArr.push([{ t, u: 'server', x: `menolak ${list.length} perubahan dari ${who}: ${[...new Set(list.map((f) => `${f.kind} (${f.why})`))].slice(0, 3).join(', ')}` }]))
+      // dikelompokkan per username (nama tampilan bisa sama); by + k dibaca klien untuk toast dan kedipan peta
+      fx.forEach((f) => byWho.set(f.by, [...(byWho.get(f.by) ?? []), f]))
+      byWho.forEach((list, by) => logArr.push([{ t, u: 'server', x: `menolak ${list.length} perubahan dari ${list[0].who}: ${[...new Set(list.map((f) => `${f.kind} (${f.why})`))].slice(0, 3).join(', ')}`, by, k: list.slice(0, 50).map((f) => [f.kind, f.key]) }]))
     }, SERVER)
     fx.forEach((f) => log(`netmap: tolak ${f.kind}/${f.key} dari ${f.who}: ${f.why}`))
   }
@@ -236,14 +237,14 @@ export function attachValidator(doc: Doc, whoOf: (origin: unknown) => Who | null
             ? 'jumlah maksimum'
             : checkEntity(doc, kind, key, cur, ch.oldValue)
               ?? (kind === 'buildings' && ch.action === 'update' && removedFloorInUse(doc, key, ch.oldValue, cur) ? 'lantai masih dirujuk entitas lain' : null)
-        if (why) fixes.push({ kind, key, old: ch.oldValue, why, who: who.name })
+        if (why) fixes.push({ kind, key, old: ch.oldValue, why, who: who.name, by: who.username ?? '' })
         else if (kind === 'pins' && isObj(cur)) {
           const author = expectedPinAuthor(ch.action, ch.oldValue, who.name)
           if (cur.author !== author) pinFix.push({ key, author })
         }
       })
       // Hapus yang meninggalkan rujukan menggantung (klien sah menghapus berantai dalam satu transaksi) dikembalikan
-      if (gone.size) stillReferenced(doc, kind, new Set(gone.keys())).forEach((key) => fixes.push({ kind, key, old: gone.get(key), why: 'masih dirujuk entitas lain', who: who.name }))
+      if (gone.size) stillReferenced(doc, kind, new Set(gone.keys())).forEach((key) => fixes.push({ kind, key, old: gone.get(key), why: 'masih dirujuk entitas lain', who: who.name, by: who.username ?? '' }))
       if (fixes.length || pinFix.length) queueMicrotask(flush)
     })
   }
