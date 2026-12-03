@@ -77,18 +77,20 @@ export function SplitPane({
 
 // Baris daftar: tautan sungguhan (bisa dibuka di tab baru) berperan option. Tabindex berjalan (roving) dari useSplitNav;
 // content-visibility membuat daftar panjang (500 alarm) murah tanpa virtualisasi, dan fokus/gulir tetap bekerja.
-export function SplitOption({ id, href, selected, tabbable, rule, children, className }: {
+export function SplitOption({ id, href, selected, tabbable, rule, pending, children, className }: {
   id: string
   href: string
   selected: boolean
   tabbable: boolean
   rule?: string // warna garis kiri saat tidak terpilih (mis. status alarm)
+  pending?: string // status op tertunda (data-pending): garis putus = belum dikonfirmasi server
   children: ReactNode
   className?: string
 }) {
   return (
     <a
       data-id={id}
+      data-pending={pending}
       href={href}
       role="option"
       aria-selected={selected}
