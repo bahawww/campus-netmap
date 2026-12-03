@@ -11,7 +11,7 @@ import { buttonCls } from '../components/ui/buttonStyles'
 import { Field } from '../components/ui/Field'
 import { Skeleton } from '../components/ui/Skeleton'
 import { PageHeader } from '../components/ui/PageHeader'
-import { toast } from '../components/ui/Toast'
+import { toast, useToastStore } from '../components/ui/Toast'
 import { Avatar } from '../account/Avatar'
 import { PasswordInput } from '../account/PasswordInput'
 import { PERMS, ROLE } from '../account/roles'
@@ -38,7 +38,9 @@ export default function Account() {
   }, [failCount])
 
   // Form langsung tertutup dan sukses langsung diberi tahu; request jalan di belakang
+  const okToast = useRef(0) // toast sukses optimistic; ditarik lagi kalau server menolak
   const fail = (d: PwDraft, message: string) => {
+    useToastStore.getState().dismiss(okToast.current)
     setDraft(d)
     setErrs(errFor(message))
     setOpen(true)
@@ -63,7 +65,7 @@ export default function Account() {
     if (d.confirm !== d.pass) return setErrs({ confirm: 'Sandi baru dan ulangannya tidak sama.' }) // salah input lokal: tidak perlu request
     setErrs({})
     setOpen(false)
-    toast.success('Password diganti')
+    okToast.current = toast.success('Password diganti')
     void send(d)
   }
 
