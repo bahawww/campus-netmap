@@ -182,3 +182,28 @@ export function pickTwinAt(ray: THREE.Ray, devs: { id: string; level: number; z0
   const c = near && (pool.find((x) => x.rank === 0 && x.t - near.t <= 0.05) ?? near)
   return c ? { hit: { kind: c.rank === 0 ? 'stair' : c.rank === 1 ? 'slab' : 'ghost', level: c.level, at: [c.x, c.y] }, x: c.x, y: c.y, z0: c.p.z0, off: c.p.offTop, fh: c.p.fh } : null
 }
+
+// Lantai yang pelatnya dikenai sinar (untuk seret pindah lantai). `prefer` (lantai asal) menang bila ikut kena;
+// selain itu sama dengan pick: pelat hantu hanya bila tak ada pelat lain, lalu yang terdekat. Tanpa alokasi selain potong bidang.
+const _sl: Pt = [0, 0]
+export function slabLevelOnRay(ray: THREE.Ray, polys: readonly PickPoly[], tier: (lv: number) => number, f: number, planes: readonly PlaneSpec[], prefer: number): number | null {
+  if (Math.abs(ray.direction.z) < 1e-9) return null
+  const span = planes.length ? clipRayToPlanes(ray.origin.x, ray.origin.y, ray.origin.z, ray.direction.x, ray.direction.y, ray.direction.z, planes) : null
+  if (planes.length && !span) return null
+  let best: number | null = null, bt = Infinity, ghost: number | null = null, gt = Infinity
+  for (const q of polys) {
+    const tr = tier(q.level)
+    if (q.kind !== 'slab' || tr === 3 || !q.rings[0]) continue
+    const t = (zAt(q.p, true, f) - ray.origin.z) / ray.direction.z
+    if (t < 0 || (span && (t < span[0] - 1e-6 || t > span[1] + 1e-6))) continue
+    _sl[0] = ray.origin.x + ray.direction.x * t
+    _sl[1] = ray.origin.y + ray.direction.y * t
+    if (!pointInRing(_sl, q.rings[0])) continue
+    let hole = false
+    for (let i = 1; i < q.rings.length && !hole; i++) hole = pointInRing(_sl, q.rings[i])
+    if (hole) continue
+    if (q.level === prefer) return prefer
+    if (tr === 2) { if (t < gt) { gt = t; ghost = q.level } } else if (t < bt) { bt = t; best = q.level }
+  }
+  return best ?? ghost
+}

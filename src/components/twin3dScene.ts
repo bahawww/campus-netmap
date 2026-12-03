@@ -6,7 +6,7 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js'
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js'
 import { useDataStore } from '../dataStore'
 import { useEditor } from '../editorStore'
-import { pointInRing, type Pt } from '../geo'
+import type { Pt } from '../geo'
 import { EXPLODE_DEFAULT, explodeFactor } from '../links'
 import type { MapPalette } from '../mapPalette'
 import { useMapStore } from '../store'
@@ -14,7 +14,7 @@ import type { DeviceType } from '../types'
 import { DEVICE_SIZE, deviceGeometries } from './deviceModels3d'
 import { SLAB_H, type StoreyFeature } from './storeys3d'
 import { acquireRenderer, beginFrame, releaseRenderer } from './twin3dRenderer'
-import { EXPLODE_GLSL, deviceBox, deviceXform, edgeGeometry, fromLocal, localFrame, localInto, pickPolys, pickTwin, pickTwinAt, prismGeometry, pxPerMeter, slabTopSegments, writeLine, zAt, type PickPoly, type ToLocal, type TwinDevice, type TwinHit } from './twin3dGeom'
+import { EXPLODE_GLSL, deviceBox, deviceXform, edgeGeometry, fromLocal, localFrame, localInto, pickPolys, pickTwin, pickTwinAt, prismGeometry, slabLevelOnRay, pxPerMeter, slabTopSegments, writeLine, zAt, type PickPoly, type ToLocal, type TwinDevice, type TwinHit } from './twin3dGeom'
 import { DEFAULT_SECTION, buildPlanes, clipRayToPlanes, computeSectionBounds, sectionGuideSegments, type PlaneSpec, type SectionState } from './twin3dSection'
 import { rulerRenderZ, type RulerPt3d } from './twin3dRuler'
 
@@ -142,7 +142,7 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
     return { buf, geo, mat, show }
   }
   const editSet = lineSet(MAX_EDIT, 9), outSet = lineSet(MAX_OUT, 8)
-  const _p: Pt = [0, 0], _at: Pt = [0, 0]
+  const _p: Pt = [0, 0]
   const shadowGeo = new THREE.CircleGeometry(1, 16)
   const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, depthWrite: false, opacity: dark ? 0.28 : 0.18 })
   const rulerDotGeo = new THREE.SphereGeometry(0.14, 12, 8)
@@ -322,7 +322,7 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
       list.forEach((d, i) => {
         const idx = dragPreview ? dragPreview.ids.indexOf(d.id) : -1
         const origPt = d.pt, origZ = d.z0
-        if (idx >= 0) { d.pt = dragPreview!.pts[idx]; d.z0 = pz ?? d.z0 }
+        if (idx >= 0) { d.pt = dragPreview!.pts[idx]; if (pz !== undefined && d.level !== dragPreview!.level) d.z0 = pz }
         const { x, y, z, s } = deviceXform(d, toLocal!, f, ppm)
         d.pt = origPt; d.z0 = origZ
         _m.makeTranslation(x, y, z).multiply(ROT).multiply(_sc.makeScale(s, s, s))
@@ -335,7 +335,7 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
       const list = shadowMesh.userData.list as TwinDevice[]
       list.forEach((d, i) => {
         const idx = dragPreview ? dragPreview.ids.indexOf(d.id) : -1
-        const origPt = d.pt, z0 = idx >= 0 ? pz ?? d.z0 : d.z0
+        const origPt = d.pt, z0 = idx >= 0 && pz !== undefined && d.level !== dragPreview!.level ? pz : d.z0
         if (idx >= 0) d.pt = dragPreview!.pts[idx]
         const { x, y, s } = deviceXform(d, toLocal!, f, ppm), { w, d: dp, mount } = DEVICE_SIZE[d.type]
         d.pt = origPt
@@ -475,27 +475,7 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
       map?.triggerRepaint()
     },
     slabLevelAt(point, prefer) {
-      if (!castRay(point) || Math.abs(_ray.direction.z) < 1e-9) return null
-      const span = planeSpecs.length ? clipRayToPlanes(_ray.origin.x, _ray.origin.y, _ray.origin.z, _ray.direction.x, _ray.direction.y, _ray.direction.z, planeSpecs) : null
-      if (planeSpecs.length && !span) return null
-      const f = explodeFactor(k)
-      let best: number | null = null, bt = Infinity, ghost: number | null = null, gt = Infinity
-      for (const q of polys) {
-        const tr = floors.get(q.level)?.tier ?? 0
-        if (q.kind !== 'slab' || tr === 3 || !q.rings[0]) continue
-        const t = (zAt(q.p, true, f) - _ray.origin.z) / _ray.direction.z
-        if (t < 0 || (span && (t < span[0] - 1e-6 || t > span[1] + 1e-6))) continue
-        _at[0] = _ray.origin.x + _ray.direction.x * t
-        _at[1] = _ray.origin.y + _ray.direction.y * t
-        if (!pointInRing(_at, q.rings[0])) continue
-        let hole = false
-        for (let i = 1; i < q.rings.length && !hole; i++) hole = pointInRing(_at, q.rings[i])
-        if (hole) continue
-        if (q.level === prefer) return prefer // lantai asal lengket selama kursor masih di pelatnya
-        // sama dengan pick: pelat hantu hanya bila tak ada pelat lain, selain itu yang terdekat
-        if (tr === 2) { if (t < gt) { gt = t; ghost = q.level } } else if (t < bt) { bt = t; best = q.level }
-      }
-      return best ?? ghost
+      return castRay(point) ? slabLevelOnRay(_ray, polys, (lv) => floors.get(lv)?.tier ?? 0, explodeFactor(k), planeSpecs, prefer) : null
     },
     pick(point, devicesOnly = false) {
       if (!castRay(point)) return null
