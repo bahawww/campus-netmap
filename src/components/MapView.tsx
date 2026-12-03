@@ -174,6 +174,7 @@ export default function MapView({
   const colorMode = useColorMode((s) => s.mode)
   const telemetry = useTelemetry()
   const hl = useAnalysis((s) => s.hl)
+  const rejected = useMapStore((s) => s.rejected)
   const diffSession = useDiffStore((s) => s.active)
   const curData = useMemo(() => ({ buildings, rooms, devices, links, doors }), [buildings, rooms, devices, links, doors])
   const diffLookupMap = useMemo(() => (diffSession ? diffLookup(diffData(diffSession.oldData, curData)) : null), [diffSession, curData])
@@ -1286,6 +1287,7 @@ export default function MapView({
         <Layer id="rooms-line" type="line" minzoom={FLOOR_ZOOM} filter={here} paint={{ 'line-color': ['match', ['get', 'kind'], 'corridor', pal.room.corridorLine, 'stair', pal.room.stairLine, 'void', pal.room.voidHatch, pal.room.roomLine], 'line-width': 1.2 }} />
         <Layer id="rooms-lock" type="line" minzoom={FLOOR_ZOOM} filter={['all', here, ['==', ['get', 'locked'], true]]} paint={{ 'line-color': pal.room.lock, 'line-width': 2.5, 'line-dasharray': [1, 1] }} />
         <Layer id="rooms-hover" type="line" minzoom={FLOOR_ZOOM} filter={ids(!show3d && editing && tool === 'select' && hover ? [hover] : [])} paint={{ 'line-color': pal.sig.select, 'line-width': 2, 'line-opacity': 0.7 }} />
+        <Layer id="rooms-rej" type="line" minzoom={FLOOR_ZOOM} filter={ids(rejected)} paint={{ 'line-color': pal.sig.down, 'line-width': 3 }} />
         <Layer id="rooms-sel" type="line" minzoom={FLOOR_ZOOM} filter={ids(editing ? selectedIds : [])} paint={{ 'line-color': pal.sig.select, 'line-width': 3 }} />
         <Layer id="rooms-label" type="symbol" minzoom={FLOOR_ZOOM} filter={['all', here, ['match', ['get', 'kind'], ['room', 'stair'], true, false]]}
           layout={{ 'text-field': editing && showDims ? ['step', ['zoom'], ['get', 'label'], 19.5, ['format', ['get', 'label'], {}, '\n', {}, ['get', 'dim'], { 'font-scale': 0.8 }]] : ['get', 'label'], 'text-size': 11, 'text-font': ['PlusJakartaSans-Bold'], visibility: showLabels && !show3d ? 'visible' : 'none' }} paint={{ 'text-color': pal.room.text, 'text-halo-color': pal.room.halo, 'text-halo-width': 1.5 }} />
@@ -1320,6 +1322,7 @@ export default function MapView({
       </Source>
       <Source id="links" type="geojson" data={linksData}>
         <Layer id="links-hit" type="line" paint={{ 'line-width': hitPx.link, 'line-opacity': 0 }} />
+        <Layer id="links-rej" type="line" layout={{ visibility: show3d ? 'none' : 'visible' }} filter={ids(rejected)} paint={{ 'line-width': 9, 'line-color': pal.sig.down, 'line-opacity': 0.6 }} />
         <Layer id="links-hl" type="line" layout={{ visibility: show3d ? 'none' : 'visible' }} filter={hlIds(hl?.links)} paint={{ 'line-width': 9, 'line-color': hlColor, 'line-opacity': 0.55 }} />
         <Layer id="links-sel" type="line" filter={ids(editing ? selectedIds : [])} paint={{ 'line-width': 7, 'line-color': pal.sig.select, 'line-opacity': 0.5 }} />
         <Layer id="links-bb-casing" type="line" minzoom={15} layout={{ visibility: showLinks && !show3d ? 'visible' : 'none' }} filter={['==', ['get', 'bb'], true]} paint={{ 'line-width': ['interpolate', ['linear'], ['zoom'], 15, 4.5, FLOOR_ZOOM, 8], 'line-color': ['case', ['get', 'down'], pal.link.downCasing, pal.link.casing], 'line-opacity': 0.85 }} />
@@ -1380,6 +1383,7 @@ export default function MapView({
           'circle-stroke-color': pal.sig.down,
         }} />
         <Layer id="devices-hl" type="circle" layout={{ visibility: show3d ? 'none' : 'visible' }} filter={hlIds(hl?.devices)} paint={{ 'circle-radius': 16, 'circle-color': hlColor, 'circle-opacity': 0.35, 'circle-stroke-width': 2, 'circle-stroke-color': hlColor }} />
+        <Layer id="devices-rej" type="circle" layout={{ visibility: show3d ? 'none' : 'visible' }} filter={ids(rejected)} paint={{ 'circle-radius': 18, 'circle-opacity': 0, 'circle-stroke-width': 3, 'circle-stroke-color': pal.sig.down }} />
         <Layer id="devices-sel" type="circle" layout={{ visibility: show3d ? 'none' : 'visible' }} filter={ids(editing ? selectedIds : selectedId ? [selectedId] : [])} paint={{ 'circle-radius': ['case', ['==', ['get', 'status'], 'down'], 14, ['==', ['get', 'status'], 'warn'], 13, 12], 'circle-opacity': 0, 'circle-stroke-width': 3, 'circle-stroke-color': pal.sig.select }} />
         <Layer id="devices" type="symbol" minzoom={FLOOR_ZOOM}
           layout={{

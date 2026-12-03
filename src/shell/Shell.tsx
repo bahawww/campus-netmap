@@ -20,6 +20,7 @@ import {
 import ThemeToggle from '../components/ThemeToggle'
 import { isOpen, refreshAlarms, useAlarms } from '../alarms'
 import { useMe, useSync } from '../collab'
+import '../rejectNotice'
 import { fmtAgo, refreshLive, SOURCE_NAME, useLive } from '../live'
 import { fmtAge, refreshMetrics, useMetrics, useSyncAge } from '../metrics/client'
 import { onLinkClick, useRoute } from '../router'

@@ -20,7 +20,8 @@ export const maps = {
 }
 
 // Log perubahan (siapa mengubah apa, kapan): Y.Array bersama, tidak ikut undo
-export interface LogEntry { t: number; u: string; x: string }
+// by + k hanya ada di entri penolakan server: username pengirim dan entitas yang direvert
+export interface LogEntry { t: number; u: string; x: string; by?: string; k?: [string, string][] }
 export const logArr = ydoc.getArray<LogEntry>('log')
 export const useLog = create<{ log: LogEntry[] }>(() => ({ log: [] }))
 
