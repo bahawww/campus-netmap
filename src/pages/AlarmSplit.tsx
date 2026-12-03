@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { MapPin, MessageSquare } from '../icons'
 import { alarmAction, type Alarm } from '../alarms'
+import { usePending } from '../pending'
 import { buildGraph, impactOf, useAnalysis } from '../analysis'
 import { useDataStore } from '../dataStore'
 import { Dot, Card, InfoRow } from '../formwork/ui'
@@ -29,9 +30,7 @@ function AlarmDetail({ alarm: a, all, edit, now, search, onDone, onManageMaint }
   const data = useDataStore((s) => s.data)
   const [noting, setNoting] = useState(false)
   const [draft, setDraft] = useState('')
-  const [err, setErr] = useState('')
-  const [busy, setBusy] = useState(false)
-  const busyRef = useRef(false)
+  const pend = usePending((s) => s.ops.find((o) => o.target === `alarm:${a.id}`))
 
   const st = alarmStatusTone(a)
   const name = a.name || a.device
@@ -45,25 +44,8 @@ function AlarmDetail({ alarm: a, all, edit, now, search, onDone, onManageMaint }
     return b ? `${b.name.trim()} ${f?.name.trim() ?? ''}`.trim() : '-'
   })() : '-'
 
-  const run = async (op: () => Promise<string | null>, okMsg: string, closeNote = false) => {
-    if (busyRef.current) return
-    busyRef.current = true
-    setBusy(true)
-    try {
-      const e = await op()
-      setErr(e ?? '')
-      if (!e) {
-        if (closeNote) setNoting(false)
-        toast.success(okMsg)
-        onDone()
-      }
-    } catch {
-      setErr('Gagal mengirim aksi alarm. Periksa koneksi lalu coba lagi.')
-    } finally {
-      busyRef.current = false
-      setBusy(false)
-    }
-  }
+  // Tampil seketika; kegagalan muncul sebagai pesan di bawah dan toast dari alarms.ts
+  const failed = pend?.status === 'failed' ? pend.error : undefined
 
   const highlight = () => {
     if (!data) return
@@ -87,7 +69,10 @@ function AlarmDetail({ alarm: a, all, edit, now, search, onDone, onManageMaint }
       className="flex flex-col gap-2"
       onSubmit={(e) => {
         e.preventDefault()
-        void run(() => alarmAction(a.id, 'note', { note: draft }), 'Catatan alarm disimpan.', true)
+        alarmAction(a.id, 'note', { note: draft })
+        setNoting(false)
+        toast.success('Catatan alarm disimpan.')
+        onDone()
       }}
     >
       <Input
@@ -100,14 +85,14 @@ function AlarmDetail({ alarm: a, all, edit, now, search, onDone, onManageMaint }
         className="max-sm:text-base"
       />
       <div className="flex gap-2">
-        <Button type="submit" variant="primary" loading={busy}>Simpan</Button>
-        <Button type="button" variant="secondary" disabled={busy} onClick={() => setNoting(false)}>Batal</Button>
+        <Button type="submit" variant="primary">Simpan</Button>
+        <Button type="button" variant="secondary" onClick={() => setNoting(false)}>Batal</Button>
       </div>
     </form>
   )
 
   return (
-    <div className="mx-auto flex w-full max-w-[960px] flex-col gap-4 p-4 sm:p-6">
+    <div data-pending={pend?.status} className="mx-auto flex w-full max-w-[960px] flex-col gap-4 p-4 sm:p-6">
       <PageHeader
         as="h2"
         title={name}
@@ -120,7 +105,7 @@ function AlarmDetail({ alarm: a, all, edit, now, search, onDone, onManageMaint }
         }
       />
 
-      {err && <ErrorState title="Aksi alarm gagal" description={err} />}
+      {failed && <ErrorState title="Aksi alarm gagal" description={failed} />}
 
       {!!a.suppressed && open && (
         <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-(--color-warning)/40 bg-(--color-surface-warning) px-4 py-3 text-body text-(--color-fg)">
@@ -132,16 +117,15 @@ function AlarmDetail({ alarm: a, all, edit, now, search, onDone, onManageMaint }
       {((edit && open) || (kids.length > 0 && open)) && (
         <div className="flex flex-wrap items-center gap-2">
           {edit && a.state === 'open' && (
-            <Button variant="primary" loading={busy} onClick={() => void run(() => alarmAction(a.id, 'ack'), `Alarm ${name} ditangani.`)}>
+            <Button variant="primary" onClick={() => { alarmAction(a.id, 'ack'); toast.success(`Alarm ${name} ditangani.`); onDone() }}>
               Tangani (Ack)
             </Button>
           )}
           {edit && !noting && (
             <Button
               variant="secondary"
-              disabled={busy}
               icon={<MessageSquare aria-hidden="true" className="size-4 shrink-0" />}
-              onClick={() => { setNoting(true); setDraft(a.note ?? ''); setErr('') }}
+              onClick={() => { setNoting(true); setDraft(a.note ?? '') }}
             >
               {a.note ? 'Ubah catatan' : 'Tambah catatan'}
             </Button>

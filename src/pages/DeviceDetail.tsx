@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { MapProvider } from 'react-map-gl/maplibre'
 import { Check, ChevronRight, Copy, Map as MapIcon } from '../icons'
 import { alarmAction, isOpen, useAlarms } from '../alarms'
+import { usePending } from '../pending'
 import { canEdit, useMe } from '../collab'
 import DeviceIcon from '../components/DeviceIcon'
 import MapView from '../components/MapView'
@@ -196,27 +197,22 @@ function PortSummary({ id, name }: { id: string; name: string }) {
 function ActiveAlarmBanner({ id }: { id: string }) {
   const alarms = useAlarms((s) => s.active)
   const role = useMe((s) => s.role)
-  const [busy, setBusy] = useState(false)
-
   const alarm = alarms.find((a) => a.device === id && a.state !== 'resolved')
+  const pend = usePending((s) => s.ops.find((o) => o.target === `alarm:${alarm?.id}`))
   if (!alarm) return null
 
   const open = isOpen(alarm)
 
-  const handleAck = async () => {
-    setBusy(true)
-    try {
-      const err = await alarmAction(alarm.id, 'ack')
-      if (err) toast.error(`Gagal menandai ditangani: ${err}`)
-      else toast.success('Alarm ditandai sedang ditangani')
-    } finally {
-      setBusy(false)
-    }
+  // Tampil seketika; gagal ditangani watch() di alarms.ts (toast + Coba lagi)
+  const handleAck = () => {
+    alarmAction(alarm.id, 'ack')
+    toast.success('Alarm ditandai sedang ditangani')
   }
 
   return (
     <div
       role="region"
+      data-pending={pend?.status}
       aria-label="Status alarm perangkat"
       className={cx(
         'flex flex-wrap items-center justify-between gap-3 rounded-card border px-4 py-3',
@@ -237,7 +233,7 @@ function ActiveAlarmBanner({ id }: { id: string }) {
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {open && canEdit(role) && (
-          <Button size="sm" variant="primary" loading={busy} onClick={() => void handleAck()}>
+          <Button size="sm" variant="primary" onClick={handleAck}>
             Tangani (Ack)
           </Button>
         )}

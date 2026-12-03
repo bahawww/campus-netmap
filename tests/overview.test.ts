@@ -1,4 +1,12 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+// alarms.ts memakai store collab (WebSocket saat dimuat): tes ini tidak butuh, cukup store-nya
+vi.mock('../src/collab', async () => {
+  const { create } = await import('zustand')
+  return {
+    useSync: create<{ status: string }>(() => ({ status: 'offline' })),
+    useMe: create<{ name: string; role: string | null }>(() => ({ name: '', role: null })),
+  }
+})
 import { attentionList, buildingStatuses, countsText, deviceLevel, onlinePct, statusSentence, type Facts } from '../src/overview'
 import type { DeviceProps } from '../src/types'
 import type { DeviceMetric } from '../src/metrics/types'
