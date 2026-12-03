@@ -3,7 +3,7 @@ import { open, type Pt } from '../../geo'
 import { runCorridorAps, runRepeat, useArrayParams } from '../../stampActions'
 import { cx, grid2, hint, section, summary } from '../../ui'
 import { NumField } from '../inspectors'
-import { Button } from '../ui/Button'
+import { Button } from './controls'
 import type { EditorCtx } from './ctx'
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))

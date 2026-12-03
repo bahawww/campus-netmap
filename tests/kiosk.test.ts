@@ -120,6 +120,8 @@ describe('kontrak keterbacaan Kiosk TV/proyektor (Opsi 0)', () => {
     if (typeof g.location === 'undefined') {
       g.location = { pathname: '/dinding', search: '', hash: '', protocol: 'http:', host: '127.0.0.1', origin: 'http://127.0.0.1' }
     }
+    // SSR tanpa rAF: animasi masuk Astryx (FieldStatus) memanggilnya saat render
+    if (typeof g.requestAnimationFrame === 'undefined') g.requestAnimationFrame = (cb: () => void) => setTimeout(cb, 0)
     if (typeof g.document === 'undefined') {
       g.document = {
         hidden: false,

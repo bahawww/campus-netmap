@@ -2,7 +2,7 @@ import { ArrowLeft } from '../../icons'
 import { editorActions } from '../../editorActions'
 import { extraShortcuts } from '../../editorKeys'
 import { cx, kbd } from '../../ui'
-import { Button } from '../ui/Button'
+import { Button } from './controls'
 
 const SHORTCUTS: [string, string][] = [
   ['V', 'Pilih'], ['B', 'Kotak (di mode gedung: denah gedung baru)'], ['P', 'Poligon'], ['T', 'Tangga; T lagi = ganti bentuk: lurus, bordes tengah, U'], ['O', 'Void: kotak ber-X = bukaan tanpa lantai'], ['D', 'Pintu (klik di sisi ruangan)'], ['S', 'Potong ruangan: klik dua titik garis potong (ruangan cekung bisa jadi 3+ bagian)'], ['M', 'Penggaris'], ['K', 'Kabel'], ['1-4', 'Router / Switch / AP / Server'],

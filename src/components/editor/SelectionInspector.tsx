@@ -5,9 +5,9 @@ import { type DeviceType, type WallMaterial } from '../../types'
 import { WALL_MAT_LABEL } from '../../rf'
 import { SHAPES, shapeOf, stairInfo, stairSpec } from '../../stairs'
 import { insideNear, pointInRing, resizeToM, translate, type Pt } from '../../geo'
-import { check, chk, cx, err, grid2, h2, h3, hint, input, label as labelCls, row, select as selectCls, summary, tools } from '../../ui'
-import { Button, IconButton } from '../ui/Button'
-import { Segmented } from '../ui/Segmented'
+import { chk, cx, err, grid2, h2, h3, hint, input, label as labelCls, row, select as selectCls, summary, tools } from '../../ui'
+import { Button, Check, IconButton } from './controls'
+import { Segmented } from './controls'
 import {
   AlertTriangle,
   AlignCenterHorizontal,
@@ -132,11 +132,12 @@ export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
                 className="my-1"
                 options={KINDS.filter(([k]) => k !== 'stair').map(([k, Ic, t]) => ({
                   value: k,
-                  label: <><Ic aria-hidden="true" className="size-4 shrink-0" />{t}</>,
+                  label: t,
+                  icon: <Ic aria-hidden="true" className="size-4 shrink-0" />,
                 }))}
               />
             )}
-            <label className={chk}><input type="checkbox" className={check} checked={allLocked} onChange={ed.toggleLock} /> Kunci semua · L</label>
+            <Check checked={allLocked} onChange={ed.toggleLock}>Kunci semua · L</Check>
           </>}
           {selLinks.length === 1 && ( // ≥2 kabel: CablingSection
             <div className={tools}>
@@ -155,7 +156,7 @@ export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
             <ArraySection ctx={ctx} />
             <FloorCopySection ctx={ctx} />
           </div>
-          <Button variant="danger" size="md" className="mt-2" title="Delete" onClick={ed.deleteSelected}>Hapus semua terpilih</Button>
+          <Button variant="danger" size="md" className="mt-2" onClick={ed.deleteSelected}>Hapus semua terpilih</Button>
         </div>
         )
       })()}
@@ -197,8 +198,8 @@ export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
             className="my-1"
             options={KINDS.map(([k, Ic, t]) => ({
               value: k,
-              label: <><Ic aria-hidden="true" className="size-4 shrink-0" />{t}</>,
-              title: k === 'stair' && !isStair ? 'Jadikan tangga (lalu pilih lantai tujuan)' : t,
+              label: t,
+              icon: <Ic aria-hidden="true" className="size-4 shrink-0" />,
             }))}
           />
           {isStair && it && (() => {
@@ -327,7 +328,7 @@ export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
             </div>
           </details>
           </fieldset>
-          <label className={chk}><input type="checkbox" className={check} checked={!!rp.locked} onChange={ed.toggleLock} /> Kunci (tidak bisa digeser/diubah/dihapus) · L</label>
+          <Check checked={!!rp.locked} onChange={ed.toggleLock}>Kunci (tidak bisa digeser/diubah/dihapus) · L</Check>
           <Button
             variant="danger"
             size="md"

@@ -3,7 +3,7 @@ import { CATS, CAT_LABEL, useEditorLayers, type LayerCat } from '../../editorLay
 import { resetLayers, setLayer } from '../../editorLayerActions'
 import { useEditor } from '../../editorStore'
 import { check, chk, h2, hint } from '../../ui'
-import { Button, IconButton } from '../ui/Button'
+import { Button, IconButton } from './controls'
 import { type EditorCtx } from './ctx'
 
 // Jumlah objek tiap kategori di lantai aktif
