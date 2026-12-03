@@ -5,7 +5,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import Map, { Layer, Marker, Source, type MapLayerMouseEvent, type MapRef } from 'react-map-gl/maplibre'
 import type { ExpressionSpecification, StyleSpecification } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { EmptyState, ErrorState, Skeleton, StatusBadge, buttonCls, type DeviceStatusTone } from '../components/ui'
+import { EmptyState, ErrorState, Skeleton, buttonCls } from '../components/ui'
+import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { useDataStore } from '../dataStore'
 import { Card } from '../formwork/ui'
 import { bbox, close } from '../geo'
@@ -18,7 +19,7 @@ import { useTheme } from '../theme'
 import { cx } from '../ui'
 
 const twinPath = (id: string) => `/digital-twin?b=${encodeURIComponent(id)}`
-const TONE: Record<BState, DeviceStatusTone> = { down: 'down', warn: 'warning', up: 'up', unknown: 'unknown', empty: 'unknown' }
+const DOT: Record<BState, 'error' | 'warning' | 'success' | 'neutral'> = { down: 'error', warn: 'warning', up: 'success', unknown: 'neutral', empty: 'neutral' }
 // Penanda daftar = token yang nilainya sama dengan warna isi gedung di peta (mapPalette.bld)
 const SWATCH: Record<BState, string> = {
   down: 'border-(--color-sig-down) bg-(--color-surface-error)',
@@ -222,7 +223,7 @@ export default function MapPanel({ className }: { className?: string }) {
                     <span className="truncate text-body font-title text-(--color-fg)">{b.name}</span>
                     <span className="truncate text-caption text-(--color-muted)">{countsText(b)}</span>
                   </span>
-                  <StatusBadge status={TONE[b.state]} label={STATE_LABEL[b.state]} compact />
+                  <span className="flex shrink-0 items-center gap-1.5 text-caption text-(--color-muted)"><StatusDot variant={DOT[b.state]} label={STATE_LABEL[b.state]} />{STATE_LABEL[b.state]}</span>
                 </a>
               </li>
             ))}
