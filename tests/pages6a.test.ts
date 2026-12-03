@@ -124,7 +124,8 @@ describe('Showcase Opsi 0 — kartu polos dan sparkline KPI (keputusan owner 202
       const src = readFileSync(new URL(`../src/pages/${f}.tsx`, import.meta.url), 'utf8')
       const cards = src.match(/<Card(?=[\s>])[^>]*/g) ?? []
       expect(cards.length, f).toBeGreaterThan(0)
-      for (const c of cards) expect(c, f).toContain('variant="plain"')
+      // Astryx Card tidak punya varian plain: transparent = kartu polos tanpa latar (Laporan, Access)
+      for (const c of cards) expect(c, f).toMatch(/variant="(plain|transparent)"/)
     }
   })
 })
