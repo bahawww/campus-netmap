@@ -1,14 +1,16 @@
 import fc from 'fast-check'
 import { describe, expect, it, vi } from 'vitest'
 import type { Tool } from '../../src/editorStore'
-import { distM, type Pt } from '../../src/geo'
-import { localFrame } from '../../src/components/twin3dGeom'
-import { canEditIn3d, canPlaceDevices3d, computeDrag3dEntries, EDIT_3D_TOOLS, mapTwin3dClick, toLngLatFrame } from '../../src/components/twin3dEdit'
+import { distM, floorShape, inBuilding, nearestOnRing, rectRing, type Pt } from '../../src/geo'
+import { localFrame, localInto } from '../../src/components/twin3dGeom'
+import { canEditIn3d, canPlaceDevices3d, computeDrag3dEntries, drag3dCancel, drag3dCommit, drag3dFrame, EDIT_3D_TOOLS, mapTwin3dClick, toLngLatFrame, type Drag3d } from '../../src/components/twin3dEdit'
 import type { Building } from '../../src/types'
 
 vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
 const { useDataStore } = await import('../../src/dataStore')
 const { maps, provider, undo, undoManager, ydoc } = await import('../../src/collab')
+const { useEditor, devicePt } = await import('../../src/editorStore')
+const { useMapStore } = await import('../../src/store')
 provider.synced = true
 provider.disconnect()
 
@@ -159,5 +161,142 @@ describe('twin3dEdit: konversi & pemetaan klik/seret 3D', () => {
     const lid = ds.addLink('sw-1', 'sw-2', 'fiber')
     expect(lid).toBeTruthy()
     expect(D().links.some((l) => l.id === lid && l.a === 'sw-1' && l.b === 'sw-2')).toBe(true)
+  })
+})
+
+// ── S2: snap 3D, pindah lantai, batal Esc ────────────────────────────────────
+const ROOM: Pt[] = rectRing([110.43405, -7.05315], [110.43415, -7.05305])
+async function seedRoom() {
+  seedTwinEdit()
+  ydoc.transact(() => {
+    ;(maps.rooms as never as Map<string, unknown>).set('r1', { type: 'Feature', properties: { id: 'r1', building: 'b1', level: 0, kind: 'room', name: 'R1' }, geometry: { type: 'Polygon', coordinates: [[...ROOM, ROOM[0]]] } })
+  }, 'seed')
+  undoManager.clear()
+  await useDataStore.getState().load()
+  useMapStore.setState({ buildingId: 'b1', level: 0 })
+  useEditor.setState({ editing: true, mode: 'rooms', tool: 'select', snapOn: true, wallMagnet: true, grid: 0 })
+}
+const near = (a: Pt, b: Pt) => expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBeLessThan(1e-12)
+const devAt = (id: string) => useDataStore.getState().data!.devices.features.find((f) => f.properties.id === id)!
+// Lapisan palsu: pickPlane mengembalikan lng/lat langsung (toLngLat = identitas), per lantai
+const fakeLayer = (pts: Record<number, Pt | null>, over: number | null = null) => ({
+  pickPlane: vi.fn((_: unknown, lv: number) => pts[lv] ?? null),
+  slabLevelAt: vi.fn(() => over),
+  setDragPreview: vi.fn(),
+  setEditGuides: vi.fn(),
+})
+const grabOf = (id: string): Drag3d => { const p = devAt(id).geometry.coordinates as Pt; return { ids: [id], level: devAt(id).properties.level, orig: { [id]: p }, startPt: p, lastEntries: null, moved: true } }
+const frame = (g: Drag3d, layer: ReturnType<typeof fakeLayer>, labels: string[] = []) =>
+  drag3dFrame({ layer, point: { x: 5, y: 5 }, g, building: useDataStore.getState().data!.buildings[0], toLngLat: (p) => p, setNotice: () => {}, zoom: 19, snap: devicePt, setSnapLabel: (l) => labels.push(l) })
+
+describe('twin3dEdit S2: snap, pindah lantai, batal', () => {
+  it('magnet tembok: perangkat berhenti 0,25 m dari tembok ruangan (±1 mm), panduan + label Δ', async () => {
+    await seedRoom()
+    const g = grabOf('sw-1'), labels: string[] = []
+    const cursor: Pt = [110.43415 - 0.5 / 110478, -7.0531] // ±0,5 m di dalam tembok timur
+    const l = fakeLayer({ 0: cursor })
+    const r = frame(g, l, labels)!
+    expect(r.valid).toBe(true)
+    const p = r.entries[0][1], n = nearestOnRing(p, ROOM)
+    expect(Math.abs(distM(p, n.pt) - 0.25)).toBeLessThan(0.001)
+    expect(r.guides.length).toBeGreaterThan(0)
+    expect(l.setEditGuides).toHaveBeenLastCalledWith(r.guides, 0, null)
+    expect(labels.at(-1)).toMatch(/^Tembok · Δ \d+,\d\d m$/)
+  })
+
+  it('properti: hasil seret yang di-snap lalu dilepas selalu di dalam floorShape', async () => {
+    await seedRoom()
+    const b1 = useDataStore.getState().data!.buildings[0], shape = floorShape(b1, 0)
+    fc.assert(
+      fc.property(fc.double({ min: 110.4338, max: 110.4344, noNaN: true }), fc.double({ min: -7.0534, max: -7.0528, noNaN: true }), fc.boolean(), (x, y, alt) => {
+        useEditor.setState({ wallMagnet: alt })
+        const g = grabOf('sw-1'), l = fakeLayer({ 0: [x, y] })
+        const r = frame(g, l)!
+        const ok = drag3dCommit(g, { layer: l, ds: useDataStore.getState(), setNotice: () => {} })
+        expect(ok).toBe(r.valid)
+        expect(inBuilding(devAt('sw-1').geometry.coordinates as Pt, shape)).toBe(true)
+        if (ok) expect(devAt('sw-1').geometry.coordinates).toEqual(r.entries[0][1])
+      }),
+      { numRuns: 80 },
+    )
+  })
+
+  it('pindah lantai: kursor di pelat lantai lain → target lantai itu, pratinjau + garis jatuh, commit moveToLevel satu undo + setLevel', async () => {
+    await seedRoom()
+    const g = grabOf('sw-1'), P1: Pt = [110.43408, -7.05308], labels: string[] = []
+    const snap = vi.fn(devicePt)
+    const l = fakeLayer({ 0: [110.4341, -7.0531], 1: P1 }, 1)
+    const r = drag3dFrame({ layer: l, point: { x: 5, y: 5 }, g, building: useDataStore.getState().data!.buildings[0], toLngLat: (p) => p, setNotice: () => {}, zoom: 19, snap, setSnapLabel: (s) => labels.push(s) })!
+    expect(l.pickPlane).toHaveBeenCalledWith({ x: 5, y: 5 }, 1)
+    expect(r).toMatchObject({ level: 1, valid: true, guides: [] })
+    expect(snap).not.toHaveBeenCalled() // target snap = lantai aktif; lantai lain tanpa snap
+    expect(g.target).toBe(1)
+    const pv = l.setDragPreview.mock.lastCall![0]
+    expect(pv).toMatchObject({ ids: ['sw-1'], valid: true, level: 1 })
+    near(pv.pts[0], P1)
+    const eg = l.setEditGuides.mock.lastCall!
+    expect(eg.slice(0, 2)).toEqual([[], 1])
+    expect(eg[2].from).toBe(0)
+    near(eg[2].pt, P1)
+    expect(labels.at(-1)).toMatch(/^Ke Lantai 2 · Δ \d+,\d\d m$/)
+    undoManager.stopCapturing()
+    const before = undoManager.undoStack.length, setLevel = vi.fn()
+    expect(drag3dCommit(g, { layer: l, ds: useDataStore.getState(), setNotice: () => {}, setLevel })).toBe(true)
+    expect(devAt('sw-1').properties.level).toBe(1)
+    near(devAt('sw-1').geometry.coordinates as Pt, P1)
+    expect(undoManager.undoStack.length).toBe(before + 1)
+    expect(setLevel).toHaveBeenCalledWith(1)
+    expect(l.setEditGuides).toHaveBeenLastCalledWith(null, 0)
+  })
+
+  it('pindah lantai tidak muat di lantai tujuan → valid:false, tanpa tulisan', async () => {
+    await seedRoom()
+    const g = grabOf('sw-1'), notes: string[] = []
+    const l = fakeLayer({ 0: [110.4341, -7.0531], 1: [110.434005, -7.053005] }, 1) // di dalam lantai 1 (gedung) tapi di luar bentuk lantai 2
+    const r = drag3dFrame({ layer: l, point: { x: 5, y: 5 }, g, building: useDataStore.getState().data!.buildings[0], toLngLat: (p) => p, setNotice: (n) => notes.push(n), zoom: 19, snap: devicePt, setSnapLabel: () => {} })!
+    expect(r).toMatchObject({ level: 1, valid: false })
+    expect(g.lastEntries).toBeNull()
+    expect(notes.at(-1)).toBe('Perangkat tidak bisa keluar dari bentuk lantai')
+    const before = JSON.stringify(devAt('sw-1'))
+    expect(drag3dCommit(g, { layer: l, ds: useDataStore.getState(), setNotice: () => {} })).toBe(false)
+    expect(JSON.stringify(devAt('sw-1'))).toBe(before)
+  })
+
+  it('pemetaan retarget: pelat di bawah kursor menentukan lantai; tanpa pelat / tanpa titik bidang = lantai asal', async () => {
+    await seedRoom()
+    fc.assert(
+      fc.property(fc.constantFrom(null, 0, 1), fc.boolean(), (over, planeOk) => {
+        const g = grabOf('sw-1')
+        const l = fakeLayer({ 0: [110.4341, -7.0531], 1: planeOk ? [110.43409, -7.05309] : null }, over)
+        const r = frame(g, l)!
+        const want = over === 1 && planeOk ? 1 : 0
+        expect(r.level).toBe(want)
+        expect(g.target).toBe(want)
+      }),
+      { numRuns: 30 },
+    )
+  })
+
+  it('Esc (drag3dCancel): pratinjau & panduan dibuang, commit sesudahnya tidak menulis', async () => {
+    await seedRoom()
+    const g = grabOf('sw-1'), l = fakeLayer({ 0: [110.43409, -7.05309] })
+    const before = devAt('sw-1').geometry.coordinates
+    expect(frame(g, l)!.valid).toBe(true)
+    drag3dCancel(g, { layer: l })
+    expect(l.setDragPreview).toHaveBeenLastCalledWith(null)
+    expect(l.setEditGuides).toHaveBeenLastCalledWith(null, 0)
+    expect(g.moved).toBe(true) // MapView up() tetap membereskan label/panduan
+    expect(drag3dCommit(g, { layer: l, ds: useDataStore.getState(), setNotice: () => {} })).toBe(false)
+    expect(devAt('sw-1').geometry.coordinates).toEqual(before)
+  })
+
+  it('properti: localInto (tanpa alokasi) = localFrame (< 1 µm)', () => {
+    const a = localFrame(ANCHOR), b = localInto(ANCHOR), out: Pt = [0, 0]
+    fc.assert(fc.property(fc.double({ min: -0.01, max: 0.01, noNaN: true }), fc.double({ min: -0.01, max: 0.01, noNaN: true }), (dx, dy) => {
+      const p: Pt = [ANCHOR[0] + dx, ANCHOR[1] + dy], q = a(p)
+      expect(b(p, out)).toBe(out)
+      expect(Math.abs(out[0] - q[0])).toBeLessThan(1e-6)
+      expect(Math.abs(out[1] - q[1])).toBeLessThan(1e-6)
+    }), { numRuns: 150 })
   })
 })
