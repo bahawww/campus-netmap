@@ -125,6 +125,7 @@ export const api = {
     if (!r.ok) throw new Error(String(r.status))
     return (await r.json()) as VersionSnapshot
   },
-  save: async (label: string) => authed(await fetch('/api/versions', { method: 'POST', body: JSON.stringify({ label }) })),
-  restore: async (id: string) => authed(await fetch('/api/versions/restore', { method: 'POST', body: JSON.stringify({ id }) })),
+  // Idempotency-Key = id op: retry setelah timeout memakai kunci yang sama, server tidak menulis dua kali
+  save: async (label: string, idem: string) => authed(await fetch('/api/versions', { method: 'POST', headers: { 'Idempotency-Key': idem }, body: JSON.stringify({ label }) })),
+  restore: async (id: string, idem: string) => authed(await fetch('/api/versions/restore', { method: 'POST', headers: { 'Idempotency-Key': idem }, body: JSON.stringify({ id }) })),
 }
