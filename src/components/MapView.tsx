@@ -1290,10 +1290,8 @@ export default function MapView({
       <Source id="buildings-top" type="geojson" data={buildingsData}>
         <Layer id="bld-line" type="line" filter={focusOn ? ['all', ['==', ['get', 'sel'], true], ['any', ['get', 'focus'], ['!=', ['get', 'health'], 'warn']]] : ['any', ['get', 'focus'], ['!=', ['get', 'health'], 'warn']]} paint={{ 'line-color': ['case', ['get', 'focus'], pal.sig.select, ['match', ['get', 'health'], 'down', pal.bld.outlineDown, 'unknown', pal.bld.outlineUnknown, pal.bld.outline]], 'line-width': ['case', ['get', 'focus'], 3, ['==', ['get', 'health'], 'down'], 3, 1.25] }} />
         <Layer id="bld-line-warn" type="line" filter={focusOn ? ['all', ['==', ['get', 'sel'], true], ['!', ['get', 'focus']], ['==', ['get', 'health'], 'warn']] : ['all', ['!', ['get', 'focus']], ['==', ['get', 'health'], 'warn']]} paint={{ 'line-color': pal.bld.outlineWarn, 'line-width': 2, 'line-dasharray': [4, 2] }} />
-        <Layer id="bld-label" type="symbol" filter={focusOn ? ['==', ['get', 'sel'], true] : ['has', 'id']} maxzoom={FLOOR_ZOOM} layout={{ 'text-field': ['get', 'name'], 'text-size': 14, 'text-font': ['PlusJakartaSans-Bold'] }} paint={{ 'text-color': pal.room.text, 'text-halo-color': pal.room.halo, 'text-halo-width': 1.5 }} />
       </Source>
       <Source id="bld-centroids" type="geojson" data={downCentroids}>
-        <Layer id="bld-down-chip" type="symbol" maxzoom={FLOOR_ZOOM} layout={{ 'text-field': ['concat', '! ', ['to-string', ['get', 'count']]], 'text-size': 11, 'text-offset': [0, 1.4], 'text-font': ['PlusJakartaSans-Bold'], 'text-allow-overlap': true }} paint={{ 'text-color': pal.surface.onFill, 'text-halo-color': pal.surface.errorFill, 'text-halo-width': 2.5 }} />
       </Source>
 
       <Source id="rooms" type="geojson" data={roomsData}>
@@ -1503,6 +1501,9 @@ export default function MapView({
       </Source>
       <Layer id="bld-3d-mass" source="bld-3d" type="fill-extrusion" filter={['all', ['==', ['get', 'kind'], 'mass'], ['!', ['get', 'sel']]]} layout={{ visibility: show3d ? 'visible' : 'none' }} paint={{ 'fill-extrusion-color': pal.b3d.mass, 'fill-extrusion-base': BASE_EXPR, 'fill-extrusion-height': TOP_EXPR, 'fill-extrusion-opacity': overview ? 1 : 0.28, 'fill-extrusion-vertical-gradient': true }} />
       <Layer id="bld-3d-cap" source="bld-3d" type="fill-extrusion" filter={['all', ['==', ['get', 'kind'], 'cap'], ['!', ['get', 'sel']], ['match', ['get', 'health'], ['warn', 'down'], true, false]]} layout={{ visibility: show3d ? 'visible' : 'none' }} paint={{ 'fill-extrusion-color': ['match', ['get', 'health'], 'down', pal.bld.outlineDown, pal.bld.outlineWarn], 'fill-extrusion-base': BASE_EXPR, 'fill-extrusion-height': TOP_EXPR, 'fill-extrusion-opacity': overview ? 1 : 0.4, 'fill-extrusion-vertical-gradient': false }} />
+      {/* Label gedung terakhir: simbol di bawah fill-extrusion tertimpa massing 3D. */}
+      <Layer id="bld-label" source="buildings-top" type="symbol" filter={focusOn ? ['==', ['get', 'sel'], true] : ['has', 'id']} maxzoom={FLOOR_ZOOM} layout={{ 'text-field': ['get', 'name'], 'text-size': 14, 'text-font': ['PlusJakartaSans-Bold'] }} paint={{ 'text-color': pal.room.text, 'text-halo-color': pal.room.halo, 'text-halo-width': 1.5 }} />
+      <Layer id="bld-down-chip" source="bld-centroids" type="symbol" maxzoom={FLOOR_ZOOM} layout={{ 'text-field': ['concat', '! ', ['to-string', ['get', 'count']]], 'text-size': 11, 'text-offset': [0, 1.4], 'text-font': ['PlusJakartaSans-Bold'], 'text-allow-overlap': true }} paint={{ 'text-color': pal.surface.onFill, 'text-halo-color': pal.surface.errorFill, 'text-halo-width': 2.5 }} />
     </Map>
     <ContextMenu mapRef={mapRef} />
     </>
