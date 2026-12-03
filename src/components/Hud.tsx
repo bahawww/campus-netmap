@@ -24,7 +24,7 @@ function hint(ed: ReturnType<typeof useEditor.getState>, nSel: number): string {
     case 'ruler': return n === 1 ? 'Klik titik kedua · atau ketik jarak lalu Enter' : 'Klik titik pertama untuk mengukur'
     default:
       return ed.mode === 'building' ? (ed.shape === 'floor' ? 'Bentuk lantai: seret handle untuk ubah bentuk · B/P gambar ulang · harus memuat isi lantai dan di dalam denah gedung · F = zoom' : 'Mode gedung: seret handle untuk ubah denah · klik gedung lain untuk memilih · F = zoom ke gedung')
-        : nSel ? `${nSel} terpilih · panah geser · R putar · L kunci · Ctrl+D duplikat · Delete hapus · F zoom ke pilihan` : 'Klik objek untuk memilih · Shift+klik tambah · Shift+seret = kotak pilih (ke kanan = terlingkup, ke kiri = tersentuh, +Alt = kurangi) · ? = pintasan'
+        : nSel ? `${nSel} terpilih · panah geser · R putar · L kunci · Ctrl+D duplikat · Delete hapus · F zoom ke pilihan` : 'Klik objek untuk memilih · Shift+klik tambah · Shift+seret = kotak pilih · ? = pintasan' // rincian arah kotak pilih ada di bantuan (?): petunjuk tetap satu baris di ponsel
   }
 }
 

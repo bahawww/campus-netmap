@@ -10,7 +10,7 @@ const SHORTCUTS: [string, string][] = [
   ['Ctrl+C / V / D', 'Salin / tempel / duplikat'], ['Ctrl+J', 'Gabungkan ruangan terpilih jadi satu'], ['Ctrl+Z / Y', 'Undo / redo (hanya perubahanmu)'], ['Ctrl+A', 'Pilih semua'], ['Ctrl+Shift+A', 'Pilih yang serupa (jenis/tipe sama di lantai ini)'], ['Klik kanan / tahan lama / Shift+F10', 'Menu aksi di peta (fokus di peta untuk Shift+F10)'], ['Tab / Shift+Tab (fokus di peta)', 'Pilih objek berikutnya / sebelumnya di lantai ini'], ['Delete', 'Hapus pilihan'], ['Panah (Shift)', 'Geser 0,5 m (5 m); grid aktif = 1 langkah grid (10×)'],
   ['Q', 'Kunci alat gambar: tetap aktif sesudah tiap bentuk'], ['Ctrl+X', 'Potong'], ['Ctrl+Shift+V', 'Tempel di tempat (koordinat sama)'], ['Ctrl+I', 'Balik pilihan'], ['F2', 'Ganti nama pilihan'], ['G', 'Taruh stamp aktif di kursor (2D)'],
   ['PageUp / PageDown', 'Ke lantai atas / bawah'], ['Alt+PageUp / PageDown', 'Pindahkan pilihan ke lantai atas / bawah'],
-  ['Shift+klik / Shift+seret', 'Tambah pilihan / kotak pilih'], ['Shift saat gambar', 'Ortho 45° (kotak: persegi)'], ['Alt (tahan)', 'Matikan snap sementara'], ['F3 / F8', 'Snap / ortho on-off'],
+  ['Shift+klik / Shift+seret', 'Tambah pilihan / kotak pilih (ke kanan = terlingkup penuh, ke kiri = ikut yang tersentuh, Shift+Alt = kurangi)'], ['Shift saat gambar', 'Ortho 45° (kotak: persegi)'], ['Alt (tahan)', 'Matikan snap sementara'], ['F3 / F8', 'Snap / ortho on-off'],
   ['Ketik angka saat gambar', '5x3 + Enter (kotak), 4 atau 4a90 + Enter (poligon/ukur)'], ['Enter / Esc', 'Selesai poligon / batal'], ['?', 'Buka lembar ini'],
 ]
 
