@@ -1,5 +1,5 @@
 // Akun saya: profil, izin peran, ganti kata sandi (WebMCP change_password), dan keluar. Satu-satunya tempat tombol Keluar.
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Check, LogOut, Minus } from '../icons'
 import { useMe } from '../collab'
 import { authed } from '../live'
@@ -11,33 +11,60 @@ import { buttonCls } from '../components/ui/buttonStyles'
 import { Field } from '../components/ui/Field'
 import { Skeleton } from '../components/ui/Skeleton'
 import { PageHeader } from '../components/ui/PageHeader'
+import { toast } from '../components/ui/Toast'
 import { Avatar } from '../account/Avatar'
 import { PasswordInput } from '../account/PasswordInput'
 import { PERMS, ROLE } from '../account/roles'
 import { SettingRow } from '../account/SettingRow'
 import { webmcpFormProps } from '../webmcp'
 
+type PwDraft = { old: string; pass: string; confirm: string }
+type PwErr = { old?: string; pass?: string; confirm?: string; form?: string }
+
+// Alasan server dipetakan ke field yang relevan; sisanya tampil di bawah form
+const errFor = (m: string): PwErr => (m.includes('sekarang') ? { old: m } : m.includes('minimal') ? { pass: m } : { form: m })
+
 export default function Account() {
   const { name, username, role } = useMe()
-  const [err, setErr] = useState('')
-  const [busy, setBusy] = useState(false)
+  const [open, setOpen] = useState(true)
+  const [draft, setDraft] = useState<PwDraft | null>(null) // isian yang dikembalikan saat gagal; dikosongkan setelah sukses
+  const [errs, setErrs] = useState<PwErr>({})
+  const [failCount, setFailCount] = useState(0)
+  const formRef = useRef<HTMLFormElement>(null)
 
-  const changePassword = async (e: FormEvent<HTMLFormElement>) => {
+  // Fokus ke sandi lama setelah form dibuka lagi karena gagal
+  useEffect(() => {
+    if (failCount) (formRef.current?.elements.namedItem('old') as HTMLInputElement | null)?.focus()
+  }, [failCount])
+
+  // Form langsung tertutup dan sukses langsung diberi tahu; request jalan di belakang
+  const fail = (d: PwDraft, message: string) => {
+    setDraft(d)
+    setErrs(errFor(message))
+    setOpen(true)
+    setFailCount((n) => n + 1)
+  }
+
+  const send = async (d: PwDraft) => {
+    try {
+      const r = authed(await fetch('/api/account/password', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ old: d.old, pass: d.pass }) }))
+      const res = r.headers.get('content-type')?.includes('json') ? ((await r.json()) as { ok: boolean; message: string }) : { ok: false, message: `Gagal mengganti sandi (${r.status})` }
+      if (res.ok) { setDraft(null); return location.assign('/login') } // semua sesi akun ini sudah dicabut server
+      fail(d, res.message)
+    } catch {
+      fail(d, 'Gagal menghubungi server')
+    }
+  }
+
+  const changePassword = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     const f = new FormData(e.currentTarget)
-    if (f.get('confirm') !== null && f.get('confirm') !== f.get('pass')) return setErr('Sandi baru dan ulangannya tidak sama.')
-    setBusy(true)
-    setErr('')
-    try {
-      const r = authed(await fetch('/api/account/password', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ old: f.get('old'), pass: f.get('pass') }) }))
-      const res = r.headers.get('content-type')?.includes('json') ? ((await r.json()) as { ok: boolean; message: string }) : { ok: false, message: `Gagal mengganti sandi (${r.status})` }
-      if (res.ok) return location.assign('/login') // semua sesi akun ini sudah dicabut server
-      setErr(res.message)
-    } catch {
-      setErr('Gagal menghubungi server')
-    } finally {
-      setBusy(false)
-    }
+    const d: PwDraft = { old: String(f.get('old') ?? ''), pass: String(f.get('pass') ?? ''), confirm: String(f.get('confirm') ?? '') }
+    if (d.confirm !== d.pass) return setErrs({ confirm: 'Sandi baru dan ulangannya tidak sama.' }) // salah input lokal: tidak perlu request
+    setErrs({})
+    setOpen(false)
+    toast.success('Password diganti')
+    void send(d)
   }
 
   return (
@@ -73,23 +100,28 @@ export default function Account() {
           </SettingRow>
 
           <SettingRow title="Kata sandi" desc="Minimal 8 karakter. Setelah diganti, semua sesi akun ini keluar dan Anda masuk lagi dengan sandi baru.">
-            <form
-              onSubmit={(e) => void changePassword(e)}
-              className="flex max-w-md flex-col gap-3"
-              {...webmcpFormProps({ name: 'change_password', description: "Change the current user's password." })}
-            >
-              <Field label="Sandi sekarang">
-                <PasswordInput name="old" autoComplete="current-password" minLength={undefined} required />
-              </Field>
-              <Field label="Sandi baru">
-                <PasswordInput name="pass" autoComplete="new-password" required />
-              </Field>
-              <Field label="Ulangi sandi baru">
-                <PasswordInput name="confirm" autoComplete="new-password" required />
-              </Field>
-              {err && <p role="alert" className="text-caption font-title text-(--color-error)">{err}</p>}
-              <Button type="submit" variant="primary" size="sm" loading={busy} className="self-start">Ganti kata sandi</Button>
-            </form>
+            {open ? (
+              <form
+                ref={formRef}
+                onSubmit={changePassword}
+                className="flex max-w-md flex-col gap-3"
+                {...webmcpFormProps({ name: 'change_password', description: "Change the current user's password." })}
+              >
+                <Field label="Sandi sekarang" error={errs.old}>
+                  <PasswordInput name="old" autoComplete="current-password" minLength={undefined} required defaultValue={draft?.old} />
+                </Field>
+                <Field label="Sandi baru" error={errs.pass}>
+                  <PasswordInput name="pass" autoComplete="new-password" required defaultValue={draft?.pass} />
+                </Field>
+                <Field label="Ulangi sandi baru" error={errs.confirm}>
+                  <PasswordInput name="confirm" autoComplete="new-password" required defaultValue={draft?.confirm} />
+                </Field>
+                {errs.form && <p role="alert" className="text-caption font-title text-(--color-error)">{errs.form}</p>}
+                <Button type="submit" variant="primary" size="sm" className="self-start">Ganti kata sandi</Button>
+              </form>
+            ) : (
+              <Button variant="secondary" size="sm" onClick={() => setOpen(true)} className="self-start">Ganti kata sandi</Button>
+            )}
           </SettingRow>
 
           <SettingRow title="Sesi" desc="Keluar dari NetTwin di perangkat ini.">
