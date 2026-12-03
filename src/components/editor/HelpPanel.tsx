@@ -1,4 +1,6 @@
 import { ArrowLeft } from '../../icons'
+import { editorActions } from '../../editorActions'
+import { extraShortcuts } from '../../editorKeys'
 import { cx, kbd } from '../../ui'
 import { Button } from '../ui/Button'
 
@@ -47,6 +49,7 @@ const FEATURES: [string, string][] = [
 
 // Bantuan & pintasan editor yang menyatu di dalam panel editor (bukan overlay/modal).
 export default function HelpPanel({ onClose }: { onClose: () => void }) {
+  const extra = extraShortcuts(editorActions(), SHORTCUTS.map(([k]) => k))
   return (
     <section aria-label="Bantuan & pintasan editor">
       <div className="mb-3 flex items-center justify-between gap-2 border-b border-(--color-border) pb-2">
@@ -65,18 +68,28 @@ export default function HelpPanel({ onClose }: { onClose: () => void }) {
         ))}
       </dl>
       <h3 className="mt-5 mb-1 text-micro font-title text-(--color-muted)">Pintasan keyboard</h3>
-      <table className="w-full text-caption">
-        <tbody>
-          {SHORTCUTS.map(([k, d]) => (
-            <tr key={k} className="border-b border-(--color-border)/50 last:border-0">
-              <td className="py-1.5 pr-2.5 align-top">
-                <kbd className={cx(kbd, 'inline-block whitespace-normal')}>{k}</kbd>
-              </td>
-              <td className="py-1.5 text-(--color-muted)">{d}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <KeyTable rows={SHORTCUTS} />
+      {extra.length > 0 && <>
+        <h3 className="mt-5 mb-1 text-micro font-title text-(--color-muted)">Pintasan lain</h3>
+        <KeyTable rows={extra} />
+      </>}
     </section>
+  )
+}
+
+function KeyTable({ rows }: { rows: [string, string][] }) {
+  return (
+    <table className="w-full text-caption">
+      <tbody>
+        {rows.map(([k, d]) => (
+          <tr key={`${k}|${d}`} className="border-b border-(--color-border)/50 last:border-0">
+            <td className="py-1.5 pr-2.5 align-top">
+              <kbd className={cx(kbd, 'inline-block whitespace-normal')}>{k}</kbd>
+            </td>
+            <td className="py-1.5 text-(--color-muted)">{d}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   )
 }

@@ -32,3 +32,13 @@ describe('panduan pintar (snapBox)', () => {
     expect(snapBox(pointBox([1, 1]), [], 0.1).guides).toEqual([])
   })
 })
+
+describe('guideFeatures', () => {
+  it('garis per panduan; label = titik dim di tengah garis', async () => {
+    const { guideFeatures } = await import('../src/guides')
+    const f = guideFeatures([{ kind: 'align', line: [[0, 0], [0, 2]] }, { kind: 'size', line: [[0, 0], [4, 0]], label: '1,50 m' }])
+    expect(f.map((x) => x.properties.k)).toEqual(['align', 'size', 'dim'])
+    expect(f[2]).toMatchObject({ properties: { text: '1,50 m' }, geometry: { type: 'Point', coordinates: [2, 0] } })
+    expect(f[0].geometry).toEqual({ type: 'LineString', coordinates: [[0, 0], [0, 2]] })
+  })
+})

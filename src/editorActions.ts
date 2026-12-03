@@ -14,7 +14,8 @@ export interface EditorAction {
   id: string // unik, kebab-case, mis. 'room-split'
   label: string // Bahasa Indonesia, kata kerja di depan: "Potong ruangan"
   group: ActionGroup
-  shortcut?: string // tampilan saja, mis. 'Ctrl+J'; penangan tombol tetap di editorShortcuts.ts
+  shortcut?: string // tampilan saja, mis. 'Ctrl+J'
+  keys?: string[] // pintasan yang dijalankan dispatcher editorShortcuts.ts, format src/editorKeys.ts ('q', 'Mod+x', 'Alt+PageUp'); jangan pakai RESERVED
   keywords?: string // sinonim untuk pencarian palette
   menu?: boolean // tampil di menu klik-kanan bila enabled()
   enabled: () => boolean

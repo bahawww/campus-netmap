@@ -51,7 +51,7 @@ export function resizeToM(pts: Pt[], w: number, h: number): Pt[] {
 export const rectRing = (a: Pt, b: Pt): Pt[] => [[a[0], a[1]], [b[0], a[1]], [b[0], b[1]], [a[0], b[1]]]
 
 export type Box = ReturnType<typeof bbox>
-export interface Guide { line: Pt[]; kind: 'align' | 'size' }
+export interface Guide { line: Pt[]; kind: 'align' | 'size'; label?: string } // label: teks jarak di tengah garis, mis. '1,50 m'
 
 export const pointBox = (p: Pt): Box => ({ minX: p[0], maxX: p[0], minY: p[1], maxY: p[1] })
 export const mPerDeg = (lat: number) => ({ x: M_PER_DEG_LNG * Math.cos((lat * Math.PI) / 180), y: M_PER_DEG_LAT })

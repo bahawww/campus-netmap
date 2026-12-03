@@ -8,6 +8,7 @@ import { useMapStore } from '../store'
 import { useEditor, justDragged, markDragEnd, snapMove, cableSnap, gridPt, snapPoint, devicePt, doorTarget, view, usePointer, onFrame, flushFrame } from '../editorStore'
 import { useDataStore } from '../dataStore'
 import { angleDeg, areaM2, bbox, boxSizeM, center, close, doorSwing, floorShape, mPerDeg, distM, linkPath, open, orthoPt, rectRing, sizeM, squarePt, type Guide, type Pt } from '../geo'
+import { guideFeatures } from '../guides'
 import type { Building, Devices, Doors, FloorPlan, Link, Rooms } from '../types'
 import EditorLayer from './EditorLayer'
 import ApPlannerLayer from './ApPlannerLayer'
@@ -37,7 +38,7 @@ import { useTwin3d } from './twin3dState'
 import { Twin3dControls } from './twin3dControls'
 import type { FloorState, Twin3dLayer } from './twin3dScene'
 import type { TwinDevice, TwinHit } from './twin3dGeom'
-import { canEditIn3d, canPlaceDevices3d, computeDrag3dEntries, mapTwin3dClick, toLngLatFrame } from './twin3dEdit'
+import { canEditIn3d, drag3dCommit, drag3dFrame, mapTwin3dClick, setTwinPicker, toLngLatFrame } from './twin3dEdit'
 import { hitSizes, resolvePick } from './mapPick'
 import { issueRadius, issuesToGeoJSON, useIssues } from '../checks'
 import { useCoarsePointer } from '../splitNav'
@@ -566,6 +567,7 @@ export default function MapView({
         layer.setExplode(explodeRef.current)
         layer.setSection(sectionRef.current.section)
         twin.reapplyRuler()
+        setTwinPicker((p, devicesOnly) => layer.pick(p, devicesOnly))
       }
       if (m.isStyleLoaded()) add()
       else { onIdle = add; m.once('idle', add) }
@@ -573,6 +575,7 @@ export default function MapView({
     return () => {
       dead = true
       twin3dRef.current = null
+      setTwinPicker(null)
       if (onIdle) m.off('idle', onIdle)
       if (id && m.getLayer(id)) m.removeLayer(id)
     }
@@ -930,16 +933,7 @@ export default function MapView({
       const cur = useDataStore.getState().data?.buildings.find((b) => b.id === building.id)?.floors.find((f) => f.level === level)?.plan
       if (cur) ds.updateFloor(building.id, level, { plan: shiftPlan({ ...cur, center: g.center, corners: g.corners }, raw[0] - g.start[0], raw[1] - g.start[1]) })
     })
-    else if (g.kind === 'dev3d') {
-      const local = twin3dRef.current?.layer.pickPlane(e.point, g.level)
-      if (!local || !toLngLat3d) return
-      const curPt = toLngLat3d(local)
-      const entries = computeDrag3dEntries(g.orig, g.ids, g.startPt, curPt)
-      const valid = canPlaceDevices3d(building, g.level, entries)
-      g.lastEntries = entries
-      twin3dRef.current?.layer.setDragPreview({ ids: entries.map(([id]) => id), pts: entries.map(([, p]) => p), valid })
-      useEditor.setState({ notice: valid ? '' : 'Perangkat tidak bisa keluar dari bentuk lantai' })
-    }
+    else if (g.kind === 'dev3d') drag3dFrame({ layer: twin3dRef.current?.layer, point: e.point, g, building, toLngLat: toLngLat3d, setNotice: useEditor.getState().setNotice })
     else if (g.kind === 'dev') onFrame(() => {
       const lead = g.orig[g.ids[0]]
       const s = devicePt([lead[0] + raw[0] - g.start[0], lead[1] + raw[1] - g.start[1]], zoom, g.ids)
@@ -978,16 +972,7 @@ export default function MapView({
       grab.current = null
       mapRef.current?.getMap().dragPan.enable()
       flushFrame()
-      if (g.kind === 'dev3d') {
-        twin3dRef.current?.layer.setDragPreview(null)
-        if (g.moved && g.lastEntries) {
-          if (!useDataStore.getState().moveDevices(g.lastEntries)) {
-            useEditor.setState({ notice: 'Perangkat tidak bisa keluar dari bentuk lantai' })
-          } else {
-            useEditor.setState({ notice: '' })
-          }
-        }
-      }
+      if (g.kind === 'dev3d') drag3dCommit(g, { layer: twin3dRef.current?.layer, ds: useDataStore.getState(), setNotice: useEditor.getState().setNotice })
       if (g.moved) { markDragEnd(); setGuides([]); setSnap('', null) }
     }
     // Esc saat menyeret = kembalikan ke posisi awal dan akhiri seretan
@@ -1109,7 +1094,7 @@ export default function MapView({
         ...(line.length > 1 ? [{ type: 'Feature' as const, properties: { k: 'draft' }, geometry: { type: 'LineString' as const, coordinates: line } }] : []),
         ...(linking && linkFrom && cursor && devices.features.find((f) => f.properties.id === linkFrom) ? [{ type: 'Feature' as const, properties: { k: 'draft' }, geometry: { type: 'LineString' as const, coordinates: [devices.features.find((f) => f.properties.id === linkFrom)!.geometry.coordinates, cursor] } }] : []),
         ...draft.map((p) => ({ type: 'Feature' as const, properties: { k: 'pt' }, geometry: { type: 'Point' as const, coordinates: p } })),
-        ...guides.map((g) => ({ type: 'Feature' as const, properties: { k: g.kind }, geometry: { type: 'LineString' as const, coordinates: g.line } })),
+        ...guideFeatures(guides),
         ...(snapMark ? [{ type: 'Feature' as const, properties: { k: 'snap' }, geometry: { type: 'Point' as const, coordinates: snapMark } }] : []),
         ...cuts,
         ...dims,

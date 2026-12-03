@@ -61,6 +61,9 @@ interface EditorState {
   toggleSnap: () => void
   toggleOrtho: () => void
   setSnap: (label: string, mark: Pt | null) => void
+  setSnapLabel: (label: string) => void // chip snap/Δ di Hud tanpa mengubah snapMark
+  setNumInput: (v: string) => void // isi angka yang diketik (chip papan ketik di Hud)
+  setNotice: (notice: string) => void // pesan merah di Hud; '' = sembunyi
   typeKey: (k: string) => void
   commitTyped: () => void
   requestFit: () => void
@@ -148,12 +151,18 @@ export const othersBoxes = (exclude: string[]): Box[] => {
   return [...(b ? [bbox(b.outline)] : []), ...(useEditor.getState().shape === 'floor' && below ? [bbox(below)] : []), ...roomsHere().filter((f) => !exclude.includes(f.properties.id)).map((f) => bbox(open(f.geometry.coordinates[0])))]
 }
 
+// Penyedia target snap tambahan dari fitur lain (mis. onion skin lantai bawah): push saat aktif, splice saat berhenti.
+// Dibaca tiap snap, jadi penyedia sendiri yang memeriksa mode/alat bila perlu.
+export interface SnapProvider { boxes(): Box[]; points(): { p: Pt; label: string }[] }
+export const snapProviders: SnapProvider[] = []
+
 // Target panduan sejajar: kotak (othersBoxes) + perangkat lantai ini sebagai titik. Perangkat yang ikut bergerak (id terpilih, atau di dalam ruangan terpilih) bukan target.
 export const alignTargets = (exclude: string[]): Box[] => {
-  if (aimsBuildings()) return othersBoxes(exclude)
+  const extra = snapProviders.flatMap((s) => s.boxes())
+  if (aimsBuildings()) return [...othersBoxes(exclude), ...extra]
   const moving = roomsHere().filter((f) => exclude.includes(f.properties.id)).map((f) => open(f.geometry.coordinates[0]))
   const devs = devicesHere().filter((f) => !exclude.includes(f.properties.id) && !moving.some((r) => pointInRing(f.geometry.coordinates as Pt, r)))
-  return [...othersBoxes(exclude), ...devs.map((f) => pointBox(f.geometry.coordinates as Pt))]
+  return [...othersBoxes(exclude), ...devs.map((f) => pointBox(f.geometry.coordinates as Pt)), ...extra]
 }
 
 // Tombol pengubah yang sedang ditekan (diisi listener global di EditorPanel)
@@ -218,6 +227,7 @@ function osnapTargets(exclude: string[]) {
     roomsHere().filter((f) => !exclude.includes(f.properties.id)).forEach((f) => ring(open(f.geometry.coordinates[0])))
     devicesHere().filter((f) => !exclude.includes(f.properties.id)).forEach((f) => out.push({ p: f.geometry.coordinates as Pt, label: 'Perangkat' }))
   }
+  for (const s of snapProviders) out.push(...s.points())
   return out
 }
 
@@ -396,6 +406,9 @@ export const useEditor = create<EditorState>((set, get) => {
     toggleSnap: () => set((s) => ({ snapOn: !s.snapOn, snapMark: null, snapLabel: '', guides: [] })),
     toggleOrtho: () => set((s) => ({ ortho: !s.ortho })),
     setSnap: (snapLabel, snapMark) => set({ snapLabel, snapMark }),
+    setSnapLabel: (snapLabel) => set({ snapLabel }),
+    setNumInput: (numInput) => set({ numInput }),
+    setNotice: (notice) => set({ notice }),
     requestFit: () => set((s) => ({ fit: s.fit + 1 })),
     setHelp: (help) => set({ help }),
 
