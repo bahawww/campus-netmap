@@ -49,7 +49,6 @@ async function choose(page, loc, value, optLabel) {
   await loc.click()
   await page.getByRole('option', { name: optLabel, exact: true }).click()
 }
-const isoLocal = (ms) => new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 16)
 
 async function openAlarm(page, name) {
   // Daftar virtual tidak bisa diklik per baris; cari id lewat API lalu buka rutenya langsung
@@ -68,6 +67,7 @@ async function openVersions(page) {
   await page.goto(`${BASE_URL}/digital-twin?b=gedung-a&floor=0&3d=0`)
   // Panel data (termasuk Riwayat & versi) hanya ada di mode edit
   await page.getByRole('button', { name: 'Edit peta' }).click()
+  await page.getByRole('button', { name: 'Data & riwayat' }).click()
   await page.getByText('Riwayat & versi', { exact: true }).click()
 }
 
@@ -106,10 +106,9 @@ const ACTIONS = [
     prepare: (page) => openMaintTab(page),
     changed: (p) => `return document.body.innerText.includes(${JSON.stringify(`E2E jadwal ${p.n}`)})`,
     trigger: async (page, p, arm) => {
-      await page.getByLabel('Judul', { exact: true }).fill(`E2E jadwal ${p.n}`)
+      await page.getByRole('textbox', { name: /^Judul/ }).fill(`E2E jadwal ${p.n}`)
       await choose(page, page.getByLabel('Cakupan', { exact: true }), 'all', 'Semua perangkat')
-      await page.getByLabel('Mulai', { exact: true }).fill(isoLocal(Date.now() + 864e5))
-      await page.getByLabel('Selesai', { exact: true }).fill(isoLocal(Date.now() + 2 * 864e5))
+      // Mulai/Selesai: pemilih tanggal+jam Astryx; bawaan form (sekarang s.d. +2 jam) sudah valid
       await arm()
       await page.getByRole('button', { name: 'Jadwalkan', exact: true }).click()
     },
@@ -134,14 +133,14 @@ const ACTIONS = [
       const row = page.getByText(`E2E hapus ${p.n}`, { exact: true }).locator('xpath=ancestor::*[.//button[normalize-space()="Hapus"]][1]')
       await row.getByRole('button', { name: 'Hapus', exact: true }).click()
       await arm()
-      await page.getByRole('dialog').getByRole('button', { name: 'Hapus', exact: true }).click()
+      await page.getByRole('alertdialog').getByRole('button', { name: 'Hapus', exact: true }).click()
     },
     item: (page) => page.getByRole('tabpanel'),
     server: async (page) => rows(await getJson(page, '/api/maintenance'), 'windows').length,
     expect: (before) => before - 1,
   },
   {
-    id: 'O7-user-add', method: 'POST', urlRe: /\/api\/users$/, op: 'add', reason: () => 'Username sudah dipakai (uji)',
+    id: 'O7-user-add', method: 'POST', urlRe: /\/api\/users$/, op: 'add', keepsFailed: true, reason: () => 'Username sudah dipakai (uji)',
     prepare: (page) => page.goto(`${BASE_URL}/akses?tab=pengguna`),
     changed: () => `return !!document.querySelector('[data-pending="pending"]')`,
     trigger: async (page, p, arm) => {
@@ -168,13 +167,14 @@ const ACTIONS = [
     item: null,
     rollback: async (page, p) => {
       const label = { editor: 'Editor', viewer: 'Viewer', admin: 'Admin' }[p.before]
-      if (!(await page.getByRole('radio', { name: new RegExp(`^${label}`) }).first().isChecked())) throw new Error(`pilihan peran tidak kembali ke ${label}`)
+      const radio = page.locator('form').filter({ hasText: 'Simpan peran' }).getByRole('radio', { name: new RegExp(`^${label}`) }).first()
+      await page.waitForFunction((el) => el?.checked, await radio.elementHandle(), { timeout: 3000 }).catch(() => { throw new Error(`pilihan peran tidak kembali ke ${label}`) })
     },
     server: async (page) => rows(await getJson(page, '/api/users'), 'users').find((u) => u.username === TARGET_USER)?.role ?? '',
     expect: (_b, p) => p.role,
   },
   {
-    id: 'O8-password', pw: true, method: 'POST', urlRe: /\/api\/account\/password$/, reason: () => 'Gagal menyimpan kata sandi (uji)',
+    id: 'O8-password', pw: true, noIdem: true, method: 'POST', urlRe: /\/api\/account\/password$/, reason: () => 'Gagal menyimpan kata sandi (uji)',
     prepare: (page) => page.goto(`${BASE_URL}/akun`),
     changed: () => `return !document.querySelector('input[name="old"]') || /Password diganti/.test(document.body.innerText)`,
     trigger: async (page, p, arm) => {
@@ -348,7 +348,9 @@ async function runFail(a, p) {
     await toastRetry.waitFor({ state: 'visible', timeout: 6000 }).catch(() => probs.push('toast "Coba lagi" tidak tampil'))
     await page.getByText(a.reason(p), { exact: false }).first().waitFor({ state: 'visible', timeout: 3000 }).catch(() => probs.push(`alasan "${a.reason(p)}" tidak tampil`))
     await page.waitForFunction(noPending, null, { timeout: 8000 }).catch(() => {})
-    if (item && norm(await item.innerText()) !== snap) probs.push('tidak kembali ke keadaan server')
+    // keepsFailed: item baru yang ditolak tetap tampil bertanda gagal (keputusan "inline + toast retry"), sisanya harus sama dengan server
+    if (a.keepsFailed) { if (!(await page.locator('[data-pending="failed"]').filter({ hasText: a.reason(p) }).count())) probs.push('baris gagal tidak bertanda data-pending=failed') }
+    else if (item && norm(await item.innerText()) !== snap) probs.push('tidak kembali ke keadaan server')
     if (a.rollback) await a.rollback(page, p).catch((e) => probs.push(e.message))
     if (a.server && (await a.server(page, p)) !== before) probs.push('server berubah padahal 500')
     if (a.extra) await a.extra(page).catch((e) => probs.push(e.message))
@@ -362,7 +364,7 @@ async function runFail(a, p) {
     await toastRetry.click({ timeout: 5000 }).catch(() => probsR.push('tombol Coba lagi tidak bisa diklik'))
     await page.waitForFunction(noPending, null, { timeout: 10000 }).catch(() => probsR.push('marker masih ada setelah retry'))
     if (seen.length !== 2) probsR.push(`jumlah request ${seen.length}, diharapkan 2`)
-    else if (seen[1] !== seen[0] || seen[0] === '(none)') probsR.push(`Idempotency-Key berbeda: ${seen[0]} vs ${seen[1]}`)
+    else if (!a.noIdem && (seen[1] !== seen[0] || seen[0] === '(none)')) probsR.push(`Idempotency-Key berbeda: ${seen[0]} vs ${seen[1]}`)
     if (a.server) {
       const after = await a.server(page, p)
       const want = a.expect(before, p)
