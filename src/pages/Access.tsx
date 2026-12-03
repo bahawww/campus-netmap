@@ -274,7 +274,7 @@ function AuditRow({ x, refDate, actor = true }: { x: AuditEntry; refDate: string
       lead={<Icon aria-hidden="true" className={cx('size-4 shrink-0', TONE_FG[meta.tone])} />}
       title={meta.label}
       emphasis={meta.isFail}
-      meta={<Meta items={[actor && <span className="font-mono">{x.user ?? 'sistem'}</span>, x.target, x.detail]} />}
+      meta={<Meta items={[actor && <span key="aktor" className="font-mono">{x.user ?? 'sistem'}</span>, x.target, x.detail]} />}
       trail={<time dateTime={iso} title={iso} className="text-caption text-(--color-muted)">{fmtAuditTime(x.t, refDate)}</time>}
     />
   )
