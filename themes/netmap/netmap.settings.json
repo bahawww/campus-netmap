@@ -1,0 +1,61 @@
+{
+  "name": "netmap",
+  "like": "neutral",
+  "mode": "both",
+  "settings": [
+    {
+      "thing": "font",
+      "value": "Plus Jakarta Sans Variable, ui-sans-serif, system-ui, sans-serif",
+      "source": "dial"
+    },
+    {
+      "thing": "surfaces",
+      "value": "flat",
+      "source": "dial"
+    },
+    {
+      "thing": "corners",
+      "value": "small",
+      "source": "dial"
+    },
+    {
+      "thing": "accent",
+      "value": "#2B4FD6",
+      "source": "dial"
+    },
+    {
+      "thing": "neutral",
+      "value": "#5A5E68",
+      "source": "dial"
+    },
+    {
+      "thing": "success",
+      "value": "#1F6F48",
+      "source": "dial"
+    },
+    {
+      "thing": "warning",
+      "value": "#8A5300",
+      "source": "dial"
+    },
+    {
+      "thing": "danger",
+      "value": "#B3362F",
+      "source": "dial"
+    },
+    {
+      "thing": "--color-accent",
+      "value": "#8CA3F7",
+      "source": "token",
+      "mode": "dark"
+    },
+    {
+      "thing": "font",
+      "value": "\"Geist Mono Variable\", ui-monospace, monospace",
+      "source": "dial",
+      "on": "code"
+    }
+  ],
+  "lifted": [],
+  "palette": "c95852bdaf7dc516800046d2ba8dbc8a633d3b7bfd1dbdab8b3d9a6c426fcb30"
+}
