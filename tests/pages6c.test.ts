@@ -37,7 +37,7 @@ describe('Fase 6c: pagar kebersihan token & anti-slop', () => {
   it('setiap halaman Fase 6c memiliki satu <h1> yang jelas', () => {
     for (const [file, src] of PAGES) {
       // PageHeader as="h2" = judul detail di panel terbelah; h1 dipegang daftar/kop halaman
-      const h1s = [...stripComments(src).matchAll(/<h1\b|<PageHeader\b(?!\s+as="h2")/g)]
+      const h1s = [...stripComments(src).matchAll(/<h1\b|<Heading\s+level=\{1\}|<PageHeader\b(?!\s+as="h2")/g)]
       expect(h1s.length, `${file} wajib memiliki tepat 1 <h1>`).toBe(1)
     }
   })
@@ -151,7 +151,7 @@ describe('Fase 6c: kontrak halaman Laporan, Access, dan Kiosk', () => {
     expect(kioskSrc).toContain('role="tab"')
     expect(kioskSrc).toContain('Data basi')
     expect(kioskSrc).not.toContain('DATA BASI')
-    expect(kioskSrc).toContain('motion-reduce:animate-none')
+    expect(kioskSrc).toContain("<Hub play")
     expect(kioskSrc).not.toContain('minmax(22rem')
     // Kiosk ikut tema sistem (keputusan owner 2026-11-30, PLAN showcase §8 Q2)
     expect(kioskSrc).not.toContain("document.documentElement.classList.add('dark')")
