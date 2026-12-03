@@ -60,3 +60,7 @@ export function alertCountTone(count: number, hasMonitored: boolean): KioskTone 
   if (count > 0) return 'error'
   return hasMonitored ? 'success' : 'neutral'
 }
+
+// Figur Hub hanya tampil bila semua perangkat terpantau sehat; satu perangkat mati atau data basi langsung mencabutnya
+export const semuaSehat = (p: { monitored: number; down: number; openAlarms: number; basi: boolean }) =>
+  p.monitored > 0 && p.down === 0 && p.openAlarms === 0 && !p.basi
