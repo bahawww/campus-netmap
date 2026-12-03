@@ -1,8 +1,8 @@
 import { useLayoutEffect, useRef, type ReactNode, type Ref } from 'react'
-import { ArrowLeft } from '../../icons'
-import { onLinkClick } from '../../router'
 import { Button } from '@astryxdesign/core/Button'
-import { cx } from './cx'
+import { ArrowLeft } from '../icons'
+import { onLinkClick } from '../router'
+import { cx } from '../ui'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 
 // Panel terbelah gaya Linear/Mail: daftar di kiri (gulir sendiri), detail di kanan. Di bawah lg keduanya jadi dua tampilan

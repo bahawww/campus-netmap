@@ -8,11 +8,12 @@ import { refreshMetrics, useMetrics, useMetricsGet } from '../metrics/client'
 import type { AnomalyHistory, AnomalyRecord } from '../metrics/types'
 import { devicePath, navigate, onLinkClick, useQueryState, useRoute, writeQueryParam } from '../router'
 import Shell from '../shell/Shell'
-import { Card } from '../formwork/ui'
-import { cx } from '../components/ui/cx'
-import { PageHeader } from '../components/ui/PageHeader'
-import { ListSkeleton, toast } from '../components/ui'
+import { Panel } from '../components/Panel'
+import { cx } from '../ui'
+import { PageHeader } from '../components/PageHeader'
 import { TableSkeleton } from '../components/Skeletons'
+import { ListSkeleton } from '../components/SplitPane'
+import { toast } from '../toast'
 import { num } from '../format'
 import { FMT, anomalyStateLabel, sevDot, sevLabel } from '../alarmView'
 import { AlarmSplit } from './AlarmSplit'
@@ -289,7 +290,7 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <Card variant="plain"
+      <Panel
         title="Jadwal maintenance"
         subtitle="Selama window aktif, alarm perangkat yang tercakup diredam dan notifikasi Telegram tidak dikirim"
         meta={<span className="tabular-nums">{activeCount} aktif, {scheduledCount} terjadwal</span>}
@@ -308,12 +309,12 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
             />
           }
         />
-      </Card>
+      </Panel>
 
       {edit && (
-        <Card variant="plain" title="Buat window" subtitle="Durasi maksimal 7 hari">
+        <Panel title="Buat window" subtitle="Durasi maksimal 7 hari">
           <MaintForm />
-        </Card>
+        </Panel>
       )}
     </div>
   )
@@ -361,7 +362,7 @@ function AnomaliesTab() {
   ]
 
   return (
-    <Card variant="plain"
+    <Panel
       title="Anomali AI terkait"
       subtitle="Deteksi anomali model isolation forest di atas ambang skor 0.80"
       meta={<Button label="Buka halaman Anomali" variant="secondary" size="sm" onClick={() => navigate('/anomali')} />}
@@ -384,7 +385,7 @@ function AnomaliesTab() {
           emptyState={<EmptyState isCompact title="Tidak ada anomali AI" description="Belum ada perangkat yang melampaui ambang skor anomali 0.80." />}
         />
       )}
-    </Card>
+    </Panel>
   )
 }
 

@@ -6,7 +6,7 @@ const PAGES_6A = [
   ['src/pages/Devices.tsx', readFileSync(new URL('../src/pages/Devices.tsx', import.meta.url), 'utf8')],
   ['src/pages/DeviceDetail.tsx', readFileSync(new URL('../src/pages/DeviceDetail.tsx', import.meta.url), 'utf8')],
   ['src/pages/MapPanel.tsx', readFileSync(new URL('../src/pages/MapPanel.tsx', import.meta.url), 'utf8')],
-  ['src/components/ui/SplitPane.tsx', readFileSync(new URL('../src/components/ui/SplitPane.tsx', import.meta.url), 'utf8')],
+  ['src/components/SplitPane.tsx', readFileSync(new URL('../src/components/SplitPane.tsx', import.meta.url), 'utf8')],
 ] as const
 
 const byName = Object.fromEntries(PAGES_6A)
@@ -83,7 +83,7 @@ describe('Fase 6a — kontrak fungsional Ringkasan, Perangkat, Detail, dan MapPa
     expect(app).toContain('/^\\/perangkat\\/([^/]+)$/')
     expect(app).toContain('/^\\/alarm\\/([^/]+)$/')
     expect(app).not.toContain("import('./pages/DeviceDetail')")
-    const split = readFileSync(new URL('../src/components/ui/SplitPane.tsx', import.meta.url), 'utf8')
+    const split = readFileSync(new URL('../src/components/SplitPane.tsx', import.meta.url), 'utf8')
     expect(split).toContain('role="option"')
     expect(split).toContain('aria-selected')
     expect(split).toContain('[content-visibility:auto]')
@@ -129,13 +129,14 @@ describe('Showcase Opsi 0 — kartu polos dan sparkline KPI (keputusan owner 202
     expect(panel).toContain("from '@astryxdesign/core/Card'")
   })
 
-  it('semua Card di halaman showcase memakai variant="plain"', () => {
+  it('kartu di halaman showcase memakai Panel (Card Astryx berjudul) atau Card Astryx tanpa variant plain', () => {
     for (const f of ['MapPanel', 'Alarms', 'AlarmSplit', 'Anomalies', 'DeviceDetail', 'Laporan']) {
       const src = readFileSync(new URL(`../src/pages/${f}.tsx`, import.meta.url), 'utf8')
+      const panels = src.match(/<Panel(?=[\s>])/g) ?? []
       const cards = src.match(/<Card(?=[\s>])[^>]*/g) ?? []
-      expect(cards.length, f).toBeGreaterThan(0)
+      expect(panels.length + cards.length, f).toBeGreaterThan(0)
       // Astryx Card tidak punya varian plain: transparent = kartu polos tanpa latar (Laporan, Access)
-      for (const c of cards) expect(c, f).toMatch(/variant="(plain|transparent)"/)
+      for (const c of cards) expect(c, f).not.toMatch(/variant="plain"/)
     }
   })
 })

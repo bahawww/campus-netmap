@@ -6,7 +6,7 @@ import { check, chk, cx, h2, hint, input, list as listCls, row, select as select
 import { Button, Check, IconButton } from './controls'
 import { NumField } from '../inspectors'
 import { webmcpFormProps, webmcpParamProps } from '../../webmcp'
-import { toast } from '../ui/Toast'
+import { toast } from '../../toast'
 import { ConfirmAction } from '../ConfirmAction'
 import { type EditorCtx } from './ctx'
 import { ColorPick } from './shared'

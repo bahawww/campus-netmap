@@ -2,6 +2,7 @@
 import { lazy, Suspense, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import { AppShell } from '@astryxdesign/core/AppShell'
 import { Badge } from '@astryxdesign/core/Badge'
+import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Breadcrumbs, BreadcrumbItem } from '@astryxdesign/core/Breadcrumbs'
 import { Button } from '@astryxdesign/core/Button'
 import { IconButton } from '@astryxdesign/core/IconButton'
@@ -33,7 +34,6 @@ import { onLinkClick, useRoute } from '../router'
 import { cx, floating } from '../ui'
 import { Avatar } from '../account/Avatar'
 import { ROLE } from '../account/roles'
-import { BadgeDot, Dot } from '../formwork/ui'
 import type { Tone } from '../formwork/styles'
 import { useTheme, type ThemeMode } from '../theme'
 
@@ -291,7 +291,7 @@ function StatusPill() {
           tone === 'error' && 'text-(--color-error)',
         )}
       >
-        <Dot tone={tone} />
+        <StatusDot variant={tone} label={label} />
         <span className="max-sm:sr-only">{label}</span>
       </button>
 
@@ -303,7 +303,7 @@ function StatusPill() {
         >
           <div className="mb-3 flex items-center justify-between gap-2 border-b border-(--color-border) pb-2">
             <span className="font-title text-(--color-fg)">Status koneksi</span>
-            <BadgeDot tone={tone}>{label}</BadgeDot>
+            <Badge variant={tone} label={label} />
           </div>
           <dl className="flex flex-col gap-2 text-caption">
             <div className="flex items-start justify-between gap-3">

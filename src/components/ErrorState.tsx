@@ -1,7 +1,8 @@
-import { AlertTriangle } from '../../icons'
-import { cx } from './cx'
 import { Button } from '@astryxdesign/core/Button'
+import { AlertTriangle } from '../icons'
+import { cx } from '../ui'
 
+// Tidak ada padanan Astryx; kartu galat dibangun dari token peran (error) dan Button Astryx untuk Coba lagi
 export function ErrorState({
   title,
   description,
@@ -28,9 +29,7 @@ export function ErrorState({
         <p className="font-title">{title}</p>
         {description && <p className="mt-0.5 text-(--color-fg)/85">{description}</p>}
       </div>
-      {onRetry && (
-        <Button label={retryLabel} size="sm" variant="secondary" onClick={onRetry} />
-      )}
+      {onRetry && <Button label={retryLabel} size="sm" variant="secondary" onClick={onRetry} />}
     </div>
   )
 }

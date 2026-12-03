@@ -16,7 +16,7 @@ import { mPerDeg } from '../geo'
 import { cx, err, grid2, h2, h3, hint, input, label as labelCls, row, select as selectCls, summary, tools } from '../ui'
 import { webmcpFormProps, webmcpParamProps } from '../webmcp'
 import { Button, Check } from './editor/controls'
-import { toast } from './ui/Toast'
+import { toast } from '../toast'
 
 import type { Doors, Devices, Link } from '../types'
 import type { Data } from '../dataStore'

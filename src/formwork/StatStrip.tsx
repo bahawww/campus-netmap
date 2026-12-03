@@ -1,8 +1,20 @@
 // StatStrip: KPI tanpa kartu, dipisah garis tipis (ui/StatStrip.tsx).
 // Dipindah dari ui.tsx karena memakai Sparkline (recharts); ui.tsx harus tetap bebas recharts.
-import { cx } from '../components/ui/cx'
-import { Delta, type DeltaTone } from './ui'
+import type { ReactNode } from 'react'
+import { TrendingDown, TrendingUp } from '../icons'
+import { cx } from '../ui'
 import { Sparkline } from './Sparkline'
+
+export type DeltaTone = 'positive' | 'negative' | 'neutral'
+// Delta KPI: panah + teks bernada (positif hijau, negatif merah); hanya dipakai strip ini
+export function Delta({ tone = 'neutral', children }: { tone?: DeltaTone; children: ReactNode }) {
+  return (
+    <div className={cx('inline-flex items-center gap-1 text-caption tabular-nums', tone === 'positive' ? 'text-(--color-success)' : tone === 'negative' ? 'text-(--color-error)' : 'text-(--color-muted)')}>
+      {tone === 'positive' ? <TrendingUp aria-hidden className="size-4 shrink-0" /> : tone === 'negative' ? <TrendingDown aria-hidden className="size-4" /> : null}
+      {children}
+    </div>
+  )
+}
 
 export interface Stat { id: string; label: string; value: string; delta?: string; tone?: DeltaTone; note?: string; spark?: readonly number[] }
 // fit: sesuaikan kolom dengan lebar wadah (panel detail yang sempit), bukan lebar layar

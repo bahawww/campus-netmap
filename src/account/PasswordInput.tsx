@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Button } from '@astryxdesign/core/Button'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { Eye, EyeOff, Sparkles } from '../icons'
-import { toast } from '../components/ui/Toast'
+import { toast } from '../toast'
 import { randomPassword } from './roles'
 
 // Isian sandi (label di atas, error di bawah field) dengan tampilkan/sembunyikan dan, bila `generate`, buat sandi acak + salin.

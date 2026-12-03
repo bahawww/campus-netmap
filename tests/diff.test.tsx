@@ -8,7 +8,7 @@ import { useDataStore, type Data } from '../src/dataStore'
 import { canonicalJson, diffData, snapshotToData } from '../src/diff'
 import { useDiffStore } from '../src/diffStore'
 import { useSync } from '../src/collab'
-import { useToastStore } from '../src/components/ui/Toast'
+import { useToastStore } from '../src/toast'
 import { api, type VersionInfo, type VersionSnapshot } from '../src/live'
 
 const BASE_DATA: Data = {

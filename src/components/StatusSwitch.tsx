@@ -1,5 +1,5 @@
 import { useDataStore } from '../dataStore'
-import { Dot } from '../formwork/ui'
+import { StatusDot } from '@astryxdesign/core/StatusDot'
 import type { DeviceProps } from '../types'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 
@@ -14,8 +14,8 @@ export default function StatusSwitch({ dev }: { dev: DeviceProps }) {
     <div className="my-1">
       <SegmentedControl label="Status perangkat (simulasi)" value={mode} onChange={(v) => set(v as SimMode)} size="sm">
         <SegmentedControlItem value="ping" label="Ping" />
-        <SegmentedControlItem value="up" label="Normal" icon={<Dot tone="success" />} />
-        <SegmentedControlItem value="down" label="Mati" icon={<Dot tone="error" />} />
+        <SegmentedControlItem value="up" label="Normal" icon={<StatusDot variant="success" label="Normal" />} />
+        <SegmentedControlItem value="down" label="Mati" icon={<StatusDot variant="error" label="Mati" />} />
       </SegmentedControl>
     </div>
   )

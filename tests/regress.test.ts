@@ -13,7 +13,7 @@ const { useDataStore } = await import('../src/dataStore')
 const { useEditor, roomsHere, devicesHere } = await import('../src/editorStore')
 const { useMapStore } = await import('../src/store')
 const { maps, ydoc, provider, undoManager } = await import('../src/collab')
-const { useToastStore } = await import('../src/components/ui/Toast')
+const { useToastStore } = await import('../src/toast')
 const { useMetrics, refreshMetrics } = await import('../src/metrics/client')
 provider.synced = true
 

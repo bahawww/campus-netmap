@@ -2,7 +2,7 @@
 // Validasi sisi klien yang hilang saat pindah ke TextInput: salah isi = error di field, fokus ke field pertama, tanpa request.
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { useToastStore } from '../src/components/ui/Toast'
+import { useToastStore } from '../src/toast'
 import { pwErrors, userErrors } from '../src/account/validate'
 
 vi.mock('../src/shell/Shell', () => ({ default: ({ children }: { children: unknown }) => children }))

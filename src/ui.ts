@@ -1,5 +1,5 @@
 // Kelas Tailwind bersama untuk elemen native yang tetap dipakai (isian editor, pencarian, datalist); tombol memakai Astryx.
-import { cx } from './components/ui/cx'
+import { cx } from './cx'
 
 export { cx }
 
