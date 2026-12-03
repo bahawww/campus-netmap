@@ -462,6 +462,7 @@ export default function Laporan({ building }: { building?: string }) {
   const band = (
     <PageHeader
       density="compact"
+      className="print:hidden"
       title="Laporan"
       subtitle={rep && !loading && summary ? `Target ${pct(rep.target, 0)} · ${below} gedung di bawah target` : 'SLA, uptime, dan ekspor dokumen jaringan kampus.'}
       actions={
@@ -490,7 +491,6 @@ export default function Laporan({ building }: { building?: string }) {
         <ListRow
           as="span"
           title="Seluruh kampus"
-          emphasis
           meta={<Meta items={rep ? [`${rep.rows.length} gedung`, `${summary?.totalIncidents ?? 0} insiden`] : ['-']} />}
           trail={
             <span className={cx('font-title', summary?.avgUptime != null && rep && summary.avgUptime < rep.target ? 'text-(--color-warning)' : undefined)}>

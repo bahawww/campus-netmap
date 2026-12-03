@@ -428,11 +428,12 @@ export default function Kiosk() {
             </div>
           ) : alarmRows.length > 0 ? (
             <>
-              {/* Baris bergaris rambut, bukan kartu: SHOWN baris muat tanpa terpotong mulai 1280x800 */}
+              {/* Baris bergaris rambut, bukan kartu: SHOWN baris muat tanpa terpotong mulai 1280x800.
+                  Tanpa flex-1: kaki "+N" duduk tepat di bawah baris; daftar tetap menyusut dan bergulir bila ruang kurang. */}
               <ul
                 tabIndex={0}
                 aria-label="Daftar alarm aktif"
-                className="flex min-h-0 flex-1 flex-col divide-rule overflow-y-auto focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
+                className="flex min-h-0 flex-col divide-rule overflow-y-auto focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
               >
                 {alarmRows.slice(0, SHOWN).map((a) => {
                   const meta = alarmCardMeta(a.state)
