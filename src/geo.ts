@@ -51,7 +51,7 @@ export function resizeToM(pts: Pt[], w: number, h: number): Pt[] {
 export const rectRing = (a: Pt, b: Pt): Pt[] => [[a[0], a[1]], [b[0], a[1]], [b[0], b[1]], [a[0], b[1]]]
 
 export type Box = ReturnType<typeof bbox>
-export interface Guide { line: Pt[]; kind: 'align' | 'size' }
+export interface Guide { line: Pt[]; kind: 'align' | 'size'; label?: string } // label: teks jarak di tengah garis, mis. '1,50 m'
 
 export const pointBox = (p: Pt): Box => ({ minX: p[0], maxX: p[0], minY: p[1], maxY: p[1] })
 export const mPerDeg = (lat: number) => ({ x: M_PER_DEG_LNG * Math.cos((lat * Math.PI) / 180), y: M_PER_DEG_LAT })
@@ -224,15 +224,15 @@ export function polar(from: Pt, lenM: number, deg: number): Pt {
 }
 
 // Titik terdekat pada sisi-sisi ring (ring terbuka) dari p; d dalam derajat
-export function nearestOnRing(p: Pt, ring: Pt[]): { pt: Pt; a: Pt; b: Pt; d: number } {
-  let best = { pt: ring[0], a: ring[0], b: ring[1] ?? ring[0], d: Infinity }
+export function nearestOnRing(p: Pt, ring: Pt[]): { pt: Pt; a: Pt; b: Pt; d: number; i: number } {
+  let best = { pt: ring[0], a: ring[0], b: ring[1] ?? ring[0], d: Infinity, i: 0 }
   for (let i = 0; i < ring.length; i++) {
     const a = ring[i], b = ring[(i + 1) % ring.length]
     const dx = b[0] - a[0], dy = b[1] - a[1]
     const t = dx || dy ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy))) : 0
     const pt: Pt = [a[0] + t * dx, a[1] + t * dy]
     const d = Math.hypot(p[0] - pt[0], p[1] - pt[1])
-    if (d < best.d) best = { pt, a, b, d }
+    if (d < best.d) best = { pt, a, b, d, i }
   }
   return best
 }

@@ -4,14 +4,17 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js'
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js'
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js'
+import { useDataStore } from '../dataStore'
+import { useEditor } from '../editorStore'
 import type { Pt } from '../geo'
 import { EXPLODE_DEFAULT, explodeFactor } from '../links'
 import type { MapPalette } from '../mapPalette'
+import { useMapStore } from '../store'
 import type { DeviceType } from '../types'
 import { DEVICE_SIZE, deviceGeometries } from './deviceModels3d'
 import { SLAB_H, type StoreyFeature } from './storeys3d'
 import { acquireRenderer, beginFrame, releaseRenderer } from './twin3dRenderer'
-import { EXPLODE_GLSL, deviceBox, deviceXform, edgeGeometry, fromLocal, localFrame, pickPolys, pickTwin, pickTwinAt, prismGeometry, pxPerMeter, slabTopSegments, zAt, type PickPoly, type ToLocal, type TwinDevice, type TwinHit } from './twin3dGeom'
+import { EXPLODE_GLSL, deviceBox, deviceXform, edgeGeometry, fromLocal, localFrame, localInto, pickPolys, pickTwin, pickTwinAt, prismGeometry, slabLevelOnRay, pxPerMeter, slabTopSegments, writeLine, zAt, type PickPoly, type ToLocal, type TwinDevice, type TwinHit } from './twin3dGeom'
 import { DEFAULT_SECTION, buildPlanes, clipRayToPlanes, computeSectionBounds, sectionGuideSegments, type PlaneSpec, type SectionState } from './twin3dSection'
 import { rulerRenderZ, type RulerPt3d } from './twin3dRuler'
 
@@ -21,7 +24,7 @@ export const TWIN_3D_LAYER_ID = 'twin-3d'
 export type FloorHealth = 0 | 1 | 2 // biasa / sebagian mati / semua mati
 export interface FloorState { tier: number; health: FloorHealth } // tier = floorTier (twin3d.ts): 0 biasa, 1 aktif, 2 hantu, 3 tersembunyi
 export interface TwinPickResult extends RulerPt3d { hit: TwinHit }
-export interface DragPreview3d { ids: string[]; pts: Pt[]; valid: boolean }
+export interface DragPreview3d { ids: string[]; pts: Pt[]; valid: boolean; level?: number } // level = lantai tujuan (pindah lantai)
 export interface Twin3dLayer extends CustomLayerInterface {
   setBuilding: (storeys: StoreyFeature[], anchor: Pt | null) => void
   setDevices: (devs: TwinDevice[]) => void
@@ -31,6 +34,9 @@ export interface Twin3dLayer extends CustomLayerInterface {
   setRuler: (pts: RulerPt3d[] | null) => void
   setHoverId: (id: string | null) => void
   setDragPreview: (preview: DragPreview3d | null) => void
+  // Garis bantu snap (lng/lat) di atas pelat `level`; drop = garis jatuh tegak dari lantai asal ke `level` di titik pt
+  setEditGuides: (guides: readonly { line: readonly Pt[] }[] | null, level: number, drop?: { pt: Pt; from: number } | null) => void
+  slabLevelAt: (point: { x: number; y: number }, prefer: number) => number | null // lantai yang pelatnya di bawah kursor; `prefer` menang bila ikut kena
   pick: (point: { x: number; y: number }, devicesOnly?: boolean) => TwinHit | null
   pickAt: (point: { x: number; y: number }) => TwinPickResult | null
   pickPlane: (point: { x: number; y: number }, level: number) => Pt | null
@@ -39,6 +45,10 @@ export interface Twin3dLayer extends CustomLayerInterface {
 // shortcut: tier/kesehatan per lantai di array uniform 32 slot; lantai ≥ 32 memakai slot terakhir. Naikkan bila ada gedung > 32 lantai.
 const MAX_LV = 32
 const LINE_PX = 2 // garis tebal lantai aktif
+const MAX_EDIT = 32 // ruas garis bantu seret 3D
+// shortcut: garis tepi ruangan terpilih dibatasi 512 ruas (sisanya tidak tergambar). Naikkan bila pilihan massal ruangan rumit jadi umum.
+const MAX_OUT = 512
+const LIFT = 0.03 // m di atas pelat supaya garis tidak berkedip dengan kaca
 // alpha per tier [biasa, aktif, hantu]
 const A_SLAB: [number, number, number] = [0.2, 0.28, 0.06], A_WALL: [number, number, number] = [0.32, 0.42, 0.08], A_STEP: [number, number, number] = [0.6, 0.75, 0.12], A_EDGE: [number, number, number] = [0.55, 0.9, 0.3]
 
@@ -117,6 +127,22 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
   guideLine.renderOrder = 6
   guideLine.visible = false
   scene.add(guideLine)
+  // Garis bantu seret + garis tepi ruangan terpilih: masing-masing satu LineSegments dengan buffer prealokasi (+2 draw call)
+  const lineSet = (max: number, order: number) => {
+    const buf = new Float32Array(max * 6), geo = new THREE.BufferGeometry(), attr = new THREE.BufferAttribute(buf, 3)
+    geo.setAttribute('position', attr)
+    geo.setDrawRange(0, 0)
+    const mat = new THREE.LineBasicMaterial({ color: pal.sig.select, transparent: true, opacity: 0.95, depthTest: false, depthWrite: false })
+    const line = new THREE.LineSegments(geo, mat)
+    line.frustumCulled = false
+    line.renderOrder = order
+    line.visible = false
+    scene.add(line)
+    const show = (n: number) => { attr.needsUpdate = true; geo.setDrawRange(0, n * 2); line.visible = n > 0 }
+    return { buf, geo, mat, show }
+  }
+  const editSet = lineSet(MAX_EDIT, 9), outSet = lineSet(MAX_OUT, 8)
+  const _p: Pt = [0, 0]
   const shadowGeo = new THREE.CircleGeometry(1, 16)
   const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, depthWrite: false, opacity: dark ? 0.28 : 0.18 })
   const rulerDotGeo = new THREE.SphereGeometry(0.14, 12, 8)
@@ -132,7 +158,8 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
   let map: MaplibreMap | null = null
   let envRT: THREE.WebGLRenderTarget | null = null // PMREM: render target-nya yang dibuang, bukan hanya teksturnya
   let geos: ReturnType<typeof deviceGeometries> | null = null
-  let toLocal: ToLocal | null = null, toLngLat: ToLocal | null = null, mercPerM = 0, hasMatrix = false
+  let toLocal: ToLocal | null = null, toLngLat: ToLocal | null = null, toInto: ((p: Pt, out: Pt) => Pt) | null = null, mercPerM = 0, hasMatrix = false
+  let unsubs: (() => void)[] = []
   let k = EXPLODE_DEFAULT
   let section: SectionState = DEFAULT_SECTION
   let planeSpecs: PlaneSpec[] = []
@@ -164,7 +191,7 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
       }
     }
     const cp = threePlanes.length ? threePlanes : null
-    for (const x of [mats.slab.m, mats.wall.m, mats.step.m, mats.edge.m, fat, bodyMat, ledMat, shadowMat, rulerDotMat, rulerLineMat]) x.clippingPlanes = cp
+    for (const x of [mats.slab.m, mats.wall.m, mats.step.m, mats.edge.m, fat, bodyMat, ledMat, shadowMat, rulerDotMat, rulerLineMat, outSet.mat]) x.clippingPlanes = cp
     if (bounds) {
       const { count } = sectionGuideSegments(section, bounds, guideBuf)
       guideAttr.needsUpdate = true
@@ -191,16 +218,33 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
     } else rulerLine.visible = false
   }
 
+  const slabOf = (level: number) => { for (const q of polys) if (q.kind === 'slab' && q.level === level) return q; return null }
+  const slabZ = (level: number) => { const q = slabOf(level); return q ? zAt(q.p, true, explodeFactor(k)) + LIFT : null }
+  // Garis tepi ruangan terpilih (gedung aktif, mode edit) di atas pelat lantainya; dibangun ulang saat pilihan/data/lantai/terurai berubah
+  const updateOutline = () => {
+    let n = 0
+    const { editing, selectedIds } = useEditor.getState(), d = useDataStore.getState().data, bid = useMapStore.getState().buildingId
+    if (editing && selectedIds.length && d && toInto) for (const f of d.rooms.features) {
+      const { id: rid, building, level } = f.properties
+      if (building !== bid || (floors.get(level)?.tier ?? 0) === 3 || !selectedIds.includes(rid)) continue
+      const z = slabZ(level)
+      if (z !== null) n = writeLine(f.geometry.coordinates[0] as Pt[], toInto, z, outSet.buf, n, MAX_OUT)
+    }
+    outSet.show(n)
+    map?.triggerRepaint()
+  }
+
   const buildBuilding = () => {
     disposeGroup(bld)
     polys = []
     const { storeys, anchor } = pendingBld
-    if (!anchor || !storeys.length) { toLocal = null; toLngLat = null; applySection(); updateRuler(); return }
+    if (!anchor || !storeys.length) { toLocal = null; toLngLat = null; toInto = null; applySection(); updateRuler(); updateOutline(); return }
     const o = MercatorCoordinate.fromLngLat(anchor, 0)
     mercPerM = o.meterInMercatorCoordinateUnits()
     origin.makeTranslation(o.x, o.y, 0).multiply(new THREE.Matrix4().makeScale(mercPerM, -mercPerM, mercPerM))
     toLocal = localFrame(anchor)
     toLngLat = fromLocal(anchor)
+    toInto = localInto(anchor)
     const of = (kind: string) => storeys.filter((f) => f.properties.kind === kind)
     for (const [kind, mat] of [['slab', mats.slab], ['wall', mats.wall], ['step', mats.step]] as const) {
       const g = prismGeometry(of(kind), toLocal)
@@ -219,6 +263,7 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
     boxes = { key: '', list: [] } // jangkar baru → kotak lama di bingkai lokal lama
     applySection()
     updateRuler()
+    updateOutline()
   }
 
   const buildDevices = () => {
@@ -270,15 +315,16 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
     if (key === devKey) return
     devKey = key
     const ppm = pxPerMeter(zoom, mercPerM)
+    const pz = dragPreview?.level !== undefined ? slabOf(dragPreview.level)?.p.z0 : undefined // pratinjau di lantai tujuan
     const meshes = devGroup.children as THREE.InstancedMesh[]
     for (let j = 0; j < meshes.length; j += 2) {
       const list = meshes[j].userData.list as TwinDevice[]
       list.forEach((d, i) => {
         const idx = dragPreview ? dragPreview.ids.indexOf(d.id) : -1
-        const origPt = d.pt
-        if (idx >= 0) d.pt = dragPreview!.pts[idx]
+        const origPt = d.pt, origZ = d.z0
+        if (idx >= 0) { d.pt = dragPreview!.pts[idx]; if (pz !== undefined && d.level !== dragPreview!.level) d.z0 = pz }
         const { x, y, z, s } = deviceXform(d, toLocal!, f, ppm)
-        d.pt = origPt
+        d.pt = origPt; d.z0 = origZ
         _m.makeTranslation(x, y, z).multiply(ROT).multiply(_sc.makeScale(s, s, s))
         meshes[j].setMatrixAt(i, _m)
         meshes[j + 1].setMatrixAt(i, _m)
@@ -289,12 +335,12 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
       const list = shadowMesh.userData.list as TwinDevice[]
       list.forEach((d, i) => {
         const idx = dragPreview ? dragPreview.ids.indexOf(d.id) : -1
-        const origPt = d.pt
+        const origPt = d.pt, z0 = idx >= 0 && pz !== undefined && d.level !== dragPreview!.level ? pz : d.z0
         if (idx >= 0) d.pt = dragPreview!.pts[idx]
         const { x, y, s } = deviceXform(d, toLocal!, f, ppm), { w, d: dp, mount } = DEVICE_SIZE[d.type]
         d.pt = origPt
         const r = Math.max(w, dp) * s * (mount === 'floor' ? 0.72 : 0.55)
-        _m.makeTranslation(x, y, d.z0 * f + SLAB_H + 0.005).multiply(_sc.makeScale(r, r, 1))
+        _m.makeTranslation(x, y, z0 * f + SLAB_H + 0.005).multiply(_sc.makeScale(r, r, 1))
         shadowMesh!.setMatrixAt(i, _m)
       })
       shadowMesh.instanceMatrix.needsUpdate = true
@@ -319,6 +365,11 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
       geos = deviceGeometries()
       buildBuilding()
       buildDevices()
+      unsubs = [
+        useEditor.subscribe((s, p) => { if (s.selectedIds !== p.selectedIds || s.editing !== p.editing) updateOutline() }),
+        useDataStore.subscribe((s, p) => { if (s.data !== p.data) updateOutline() }),
+        useMapStore.subscribe((s, p) => { if (s.buildingId !== p.buildingId) updateOutline() }),
+      ]
     },
     render(gl, args) {
       if (!renderer || !map || !toLocal || map.getZoom() < minZoom) return
@@ -343,6 +394,8 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
       renderer.render(scene, camera)
     },
     onRemove() {
+      for (const u of unsubs) u()
+      unsubs = []
       disposeGroup(bld)
       for (const o of devGroup.children) (o as THREE.InstancedMesh).dispose()
       devGroup.clear()
@@ -351,6 +404,7 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
       for (const g of Object.values(geos ?? {})) { g.body.dispose(); g.led.dispose() }
       for (const x of [...Object.values(mats).map((v) => v.m), fat, bodyMat, ledMat, guideMat, shadowMat, rulerDotMat, rulerLineMat]) x.dispose()
       guideGeo.dispose()
+      for (const x of [editSet, outSet]) { x.geo.dispose(); x.mat.dispose() }
       envRT?.dispose()
       if (gl0) releaseRenderer(gl0)
       renderer = null; map = null; envRT = null; scene.environment = null; devShape = ''; geos = null; gl0 = null; hasMatrix = false
@@ -371,14 +425,14 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
       floors = fl
       shared.uCurLv.value = cur
       writeFloors()
-      map?.triggerRepaint()
+      updateOutline()
     },
     setExplode(nk) {
       k = nk
       shared.uF.value = explodeFactor(nk)
       applySection()
       updateRuler()
-      map?.triggerRepaint()
+      updateOutline()
     },
     setSection(s) {
       section = s
@@ -401,6 +455,27 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
       devKey = ''
       if (renderer) { recolor(); placeDevices() }
       map?.triggerRepaint()
+    },
+    setEditGuides(guides, level, drop = null) {
+      let n = 0
+      const z = guides && toInto ? slabZ(level) : null
+      if (guides && toInto && z !== null) {
+        for (const g of guides) n = writeLine(g.line, toInto, z, editSet.buf, n, MAX_EDIT)
+        const z0 = drop && n < MAX_EDIT ? slabZ(drop.from) : null
+        if (drop && z0 !== null) {
+          toInto(drop.pt, _p)
+          const o = n++ * 6, buf = editSet.buf
+          buf[o] = buf[o + 3] = _p[0]
+          buf[o + 1] = buf[o + 4] = _p[1]
+          buf[o + 2] = z0
+          buf[o + 5] = z
+        }
+      }
+      editSet.show(n)
+      map?.triggerRepaint()
+    },
+    slabLevelAt(point, prefer) {
+      return castRay(point) ? slabLevelOnRay(_ray, polys, (lv) => floors.get(lv)?.tier ?? 0, explodeFactor(k), planeSpecs, prefer) : null
     },
     pick(point, devicesOnly = false) {
       if (!castRay(point)) return null

@@ -1,15 +1,29 @@
+import { useEffect } from 'react'
 import { Marker, useMap } from 'react-map-gl/maplibre'
-import { angleDeg, bbox, center, mPerDeg, open, rotatePt, scaleAround, snapTol, translate, type Guide, type Pt } from '../geo'
+import { angleDeg, areaM2, bbox, center, mPerDeg, open, rotatePt, scaleAround, simpleRing, snapTol, translate, type Guide, type Pt } from '../geo'
 import { useDataStore } from '../dataStore'
 import { useMapStore } from '../store'
 import { categoryOf, isPickable, useEditorLayers } from '../editorLayers'
 import { handle } from '../ui'
-import { devicePt, flushFrame, markDragEnd, mods, onFrame, othersBoxes, snapMove, snapPoint, useEditor, useEditorStable } from '../editorStore'
+import { devicePt, flushFrame, justDragged, markDragEnd, mods, onFrame, othersBoxes, snapMove, snapPoint, useEditor, useEditorStable } from '../editorStore'
+import { beginDragUndo, deltaLabel, dragUndoOpen, endDragUndo, pushEdge, pushOffset, spaceSnap } from '../dragAssist'
+import { unit } from '../format'
 
 const MIN_SCALE = 0.02
+const NO_OUTLINE = 'Denah tidak boleh memotong isi gedung atau menimpa gedung lain'
 const ROT_STEP = 15 // derajat; tahan Shift saat memutar
 // Putaran bebas yang sedang berjalan: titik poros tetap, sudut kursor terakhir, total sudut dan yang sudah diterapkan
 let rot: { pivot: Pt; last: number; total: number; applied: number } | null = null
+// Seret badan (mover): titik tengah saat mulai, untuk Δ total. Dorong dinding: bentuk saat mulai + indeks sisi.
+let moveFrom: Pt | null = null
+let push: { pts: Pt[]; i: number } | null = null
+// Seret handle sedang berjalan. Handle bisa hilang di tengah seretan (pilihan/alat berubah) tanpa dragend: kurung undo ditutup di sini.
+let handleDrag = false
+const begin = () => { handleDrag = true; beginDragUndo() }
+// Esc menutup kurung (batal); frame sesudahnya dari marker yang masih diseret tidak boleh menulis lagi
+const frame = (fn: () => void) => onFrame(() => { if (dragUndoOpen()) fn() })
+// data-nograb: handle bentuk (sisi, titik, sudut, putar) tidak boleh ikut memulai seret badan ruangan di MapView.
+// Handle perangkat/pintu/geser tidak diberi: seret badan MapView menangkap lebih dulu (ketik jarak).
 // Sudut bbox: barat laut, timur laut, tenggara, barat daya. Offset piksel mendorong kotak resize keluar dari sudut.
 const CORNERS: { x: 'minX' | 'maxX'; y: 'minY' | 'maxY'; off: [number, number] }[] = [
   { x: 'minX', y: 'maxY', off: [-10, -10] },
@@ -36,6 +50,7 @@ export default function EditorLayer() {
   const doors = useDataStore((s) => s.data?.doors.features)
   const moveDoor = useDataStore((s) => s.moveDoor)
   const { current: map } = useMap()
+  useEffect(() => () => { endDragUndo() }, []) // tertutup di tengah seretan: pulihkan undo
   const lay = useEditorLayers((s) => s.layers)
   // Layer tersembunyi/terkunci (panel layer): tanpa handle seret
   const free = (f: { properties: object }) => isPickable(categoryOf(f), lay)
@@ -46,23 +61,26 @@ export default function EditorLayer() {
   const lockedSel = !bmode && sel.some((f) => f.properties.locked) // ruangan terkunci: tanpa handle
   const floorOutline = fmode ? building?.floors.find((f) => f.level === level)?.outline as Pt[] | undefined : undefined
   const items: { id: string; pts: Pt[] }[] = lockedSel ? [] : fmode ? (building && floorOutline ? [{ id: building.id, pts: floorOutline }] : []) : bmode ? (building ? [{ id: building.id, pts: building.outline as Pt[] }] : []) : sel.map((f) => ({ id: f.properties.id, pts: open(f.geometry.coordinates[0]) }))
-  if (!editing || tool !== 'select' || !(items.length || selDev.length || selDoors.length) || !map) return null
+  const shown = editing && tool === 'select' && !!(items.length || selDev.length || selDoors.length) && !!map
+  useEffect(() => { if (!shown && handleDrag) { handleDrag = false; endDragUndo() } }, [shown])
+  if (!shown) return null
 
   const stop = (e: { originalEvent: { stopPropagation: () => void } }) => e.originalEvent.stopPropagation()
-  const drag = { draggable: true, onClick: stop, onDragEnd: () => { flushFrame(); markDragEnd(); setGuides([]); setSnap('', null) } }
+  // Satu seretan handle = satu langkah undo
+  const drag = { draggable: true, onClick: stop, onDragStart: begin, onDragEnd: () => { flushFrame(); endDragUndo(); handleDrag = false; markDragEnd(); setGuides([]); setSnap('', null) } }
 
   // Pintu terpilih: seret tanda untuk menggeser di sepanjang sisi ruangan induknya
   const doorMarkers = selDoors.map((f) => {
     const [a, b] = f.geometry.coordinates
     return (
-      <Marker key={f.properties.id} longitude={(a[0] + b[0]) / 2} latitude={(a[1] + b[1]) / 2} {...drag} onDrag={(e) => { const q: Pt = [e.lngLat.lng, e.lngLat.lat]; onFrame(() => moveDoor(f.properties.id, q)) }}>
+      <Marker key={f.properties.id} longitude={(a[0] + b[0]) / 2} latitude={(a[1] + b[1]) / 2} {...drag} onDrag={(e) => { const q: Pt = [e.lngLat.lng, e.lngLat.lat]; frame(() => moveDoor(f.properties.id, q)) }}>
         <div className={handle.dev} title="Seret: geser pintu di sepanjang sisi ruangan" />
       </Marker>
     )
   })
   const devMarkers = selDev.map((f) => (
     <Marker key={f.properties.id} longitude={f.geometry.coordinates[0]} latitude={f.geometry.coordinates[1]} {...drag}
-      onDrag={(e) => { const q: Pt = [e.lngLat.lng, e.lngLat.lat]; onFrame(() => { const s = devicePt(q, map.getZoom(), [f.properties.id]); setGuides(s.guides); setSnap(s.label, null); moveDevices([[f.properties.id, s.p]]) }) }}>
+      onDrag={(e) => { const q: Pt = [e.lngLat.lng, e.lngLat.lat]; frame(() => { const s = devicePt(q, map.getZoom(), [f.properties.id]); setGuides(s.guides); setSnap(s.label, null); moveDevices([[f.properties.id, s.p]]) }) }}>
       <div className={handle.dev} title={`Seret: pindah ${f.properties.name}`} />
     </Marker>
   ))
@@ -81,19 +99,25 @@ export default function EditorLayer() {
     let dx = lng - c[0], dy = lat - c[1]
     const s = snapMove({ minX: b.minX + dx, maxX: b.maxX + dx, minY: b.minY + dy, maxY: b.maxY + dy }, excl, map.getZoom())
     dx += s.dx; dy += s.dy
+    const sp = spaceSnap({ minX: b.minX + dx, maxX: b.maxX + dx, minY: b.minY + dy, maxY: b.maxY + dy }, excl, map.getZoom(), s.guides)
+    dx += sp.dx; dy += sp.dy
+    let moved: Pt = [0, 0]
     // Menabrak dinding gedung: coba geser sepanjang dinding (hanya x atau y)
     for (const [mx, my] of [[dx, dy], [dx, 0], [0, dy]]) {
       const entries = items.map((i) => [i.id, translate(i.pts, mx, my)] as [string, Pt[]])
       if (fmode ? setFloorShape(entries[0][1]) : bmode ? setOutline(entries[0][0], entries[0][1], (p) => [p[0] + mx, p[1] + my]) : canPlace(entries)) {
         if (!bmode) apply(entries, (p) => [p[0] + mx, p[1] + my])
+        moved = [mx, my]
         break
       }
     }
-    setGuides(s.guides)
+    setGuides([...s.guides, ...sp.guides])
+    const from = moveFrom ?? c
+    useEditor.getState().setSnapLabel(deltaLabel(c[0] + moved[0] - from[0], c[1] + moved[1] - from[1], c[1]))
   }
   const mover = (
     // Digambar sedikit di bawah titik tengah supaya tidak menutupi nama & ukuran ruangan (posisi geser tetap titik tengah)
-    <Marker longitude={c[0]} latitude={c[1]} offset={bmode ? [0, 0] : [0, 30]} {...drag} onDrag={(e) => { const { lng, lat } = e.lngLat; onFrame(() => move(lng, lat)) }}>
+    <Marker longitude={c[0]} latitude={c[1]} offset={bmode ? [0, 0] : [0, 30]} {...drag} onDragStart={() => { moveFrom = c; begin() }} onDrag={(e) => { const { lng, lat } = e.lngLat; frame(() => move(lng, lat)) }}>
       <div className={handle.move} title="Seret: geser" />
     </Marker>
   )
@@ -142,7 +166,7 @@ export default function EditorLayer() {
     const entries = items.map((i) => [i.id, scaleAround(i.pts, anchor, sx, sy)] as [string, Pt[]])
     // Ubah ukuran gedung: isi (ruangan, perangkat, pintu) TIDAK ikut diskala; ditolak kalau isi jadi keluar denah
     if (fmode) setFloorShape(entries[0][1])
-    else if (bmode) { if (!setOutline(entries[0][0], entries[0][1])) useEditor.setState({ notice: 'Denah tidak boleh memotong isi gedung atau menimpa gedung lain' }) }
+    else if (bmode) { if (!setOutline(entries[0][0], entries[0][1])) useEditor.setState({ notice: NO_OUTLINE }) }
     else apply(entries, (q) => scaleAround([q], anchor, sx, sy)[0])
   }
 
@@ -164,30 +188,53 @@ export default function EditorLayer() {
   }
   const rotator = (
     <Marker longitude={c[0]} latitude={b.maxY} offset={[0, -34]} draggable onClick={stop}
-      onDrag={(e) => { const q: Pt = [e.lngLat.lng, e.lngLat.lat], sh = mods.shift; onFrame(() => rotate(q, sh)) }}
-      onDragStart={() => { rot = null }}
-      onDragEnd={() => { flushFrame(); rot = null; markDragEnd() }}>
-      <div className={handle.rotate} title="Seret: putar bebas (tahan Shift: kelipatan 15°)" />
+      onDrag={(e) => { const q: Pt = [e.lngLat.lng, e.lngLat.lat], sh = mods.shift; frame(() => rotate(q, sh)) }}
+      onDragStart={() => { rot = null; begin() }}
+      onDragEnd={() => { flushFrame(); endDragUndo(); handleDrag = false; rot = null; markDragEnd() }}>
+      <div data-nograb className={handle.rotate} title="Seret: putar bebas (tahan Shift: kelipatan 15°)" />
     </Marker>
   )
 
   const resizers = CORNERS.map((k, i) => (
-    <Marker key={`c${i}`} longitude={b[k.x]} latitude={b[k.y]} offset={k.off} {...drag} onDrag={(e) => { const q: Pt = [e.lngLat.lng, e.lngLat.lat]; onFrame(() => resize(i, q)) }}>
-      <div className={handle.resize} title="Seret: ubah ukuran" />
+    <Marker key={`c${i}`} longitude={b[k.x]} latitude={b[k.y]} offset={k.off} {...drag} onDrag={(e) => { const q: Pt = [e.lngLat.lng, e.lngLat.lat]; frame(() => resize(i, q)) }}>
+      <div data-nograb className={handle.resize} title="Seret: ubah ukuran" />
     </Marker>
   ))
   if (items.length > 1) return <>{resizers}{rotator}{mover}{devMarkers}{doorMarkers}</>
 
   const id = items[0].id
   const pts = items[0].pts
+  // Dorong dinding: sisi bergeser sepanjang normalnya (snap OSNAP/grid lewat titik tengah); mentok = dorong terjauh yang muat
+  const pushTo = (raw: Pt) => {
+    if (!push) return
+    const { pts: p0, i } = push
+    const s = snap1(raw)
+    let off = pushOffset(p0, i, s.p)
+    const ok = (o: number) => { const r = pushEdge(p0, i, o); return simpleRing(r) && areaM2(r) > 0.01 && (bmode || canPlace([[id, r]])) }
+    if (!ok(off)) {
+      if (!ok(0)) return
+      let lo = 0, hi = off
+      for (let k = 0; k < 16; k++) { const mid = (lo + hi) / 2; if (ok(mid)) lo = mid; else hi = mid }
+      off = lo
+    }
+    setGuides(s.guides)
+    useEditor.getState().setSnapLabel(`Dorong ${unit(off, 'm', 2)}`)
+    // denah gedung ditolak (isi jadi di luar / menimpa gedung lain): beri alasan, bukan diam
+    if (bmode && !fmode) { if (!setOutline(id, pushEdge(p0, i, off))) useEditor.setState({ notice: NO_OUTLINE }) }
+    else apply([[id, pushEdge(p0, i, off)]])
+  }
   return (
     <>
       {pts.map((p, i) => {
         const q = pts[(i + 1) % pts.length]
         const mid: Pt = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]
         return (
-          <Marker key={`m${i}/${pts.length}`} longitude={mid[0]} latitude={mid[1]} onClick={(e) => { stop(e); apply([[id, [...pts.slice(0, i + 1), mid, ...pts.slice(i + 1)]]]) }}>
-            <div className={handle.mid} title="Klik: tambah titik" />
+          <Marker key={`m${i}/${pts.length}`} longitude={mid[0]} latitude={mid[1]} {...drag} clickTolerance={4}
+            onClick={(e) => { stop(e); if (!justDragged()) apply([[id, [...pts.slice(0, i + 1), mid, ...pts.slice(i + 1)]]]) }}
+            onDragStart={() => { push = { pts, i }; begin() }}
+            onDrag={(e) => { const q: Pt = [e.lngLat.lng, e.lngLat.lat]; frame(() => pushTo(q)) }}
+            onDragEnd={() => { drag.onDragEnd(); push = null }}>
+            <div data-nograb className={handle.mid} title="Klik: tambah titik. Seret: dorong dinding" />
           </Marker>
         )
       })}
@@ -195,13 +242,13 @@ export default function EditorLayer() {
       {pts.map((p, i) => (
         <Marker key={`v${i}`} longitude={p[0]} latitude={p[1]} {...drag} onDrag={(e) => {
           const q: Pt = [e.lngLat.lng, e.lngLat.lat]
-          onFrame(() => {
+          frame(() => {
             const s = snap1(q)
             setGuides(s.guides)
             apply([[id, pts.map((r, j) => (j === i ? s.p : r))]])
           })
         }}>
-          <div className={handle.vertex} title="Seret: ubah bentuk. Klik dua kali: hapus titik" onDoubleClick={(e) => {
+          <div data-nograb className={handle.vertex} title="Seret: ubah bentuk. Klik dua kali: hapus titik" onDoubleClick={(e) => {
             e.stopPropagation()
             if (pts.length > 3) apply([[id, pts.filter((_, j) => j !== i)]])
           }} />

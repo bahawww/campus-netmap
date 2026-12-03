@@ -146,7 +146,7 @@ export function DeviceInspector({ dev }: { dev: Devices['features'][number] }) {
           autoSubmit: false,
         })}
       >
-        <CheckedField key={`n-${dev.properties.id}`} label="Nama" name="name" param={webmcpParamProps('Device hostname or label.')} value={dev.properties.name} valid={(v) => v.trim() !== ''} msg="Nama tidak boleh kosong" onCommit={(v) => updateDevice(dev.properties.id, { name: v })} />
+        <CheckedField key={`n-${dev.properties.id}`} label="Nama" name="name" param={{ ...webmcpParamProps('Device hostname or label.'), 'data-rename': '' }} value={dev.properties.name} valid={(v) => v.trim() !== ''} msg="Nama tidak boleh kosong" onCommit={(v) => updateDevice(dev.properties.id, { name: v })} />
         <div className={grid2}>
           <label className={labelCls}>Jenis
             <select name="type" {...webmcpParamProps('Device type: router, switch, ap, or server.')} className={selectCls} value={dev.properties.type} onChange={(e) => updateDevice(dev.properties.id, { type: e.target.value as DeviceType })}>

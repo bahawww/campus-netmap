@@ -9,6 +9,7 @@ import { fixStairs, stairOps, type NewStair } from './dataStairs'
 import { floorOutlineError } from './dataFloor'
 import { splitOps, type SplitCut, type SplitResult } from './dataSplit'
 import { pinOps } from './dataPins'
+import { bulkOps, type DevicePatch, type MoveItem, type MoveResult, type NewLink } from './dataBulk'
 import { cableGrid, routeOnGrid, type CableGrid } from './cableRoute'
 import { authed } from './live'
 import { LOCAL, SEED, logArr, maps, me, undoManager, whenSynced, ydoc } from './collab'
@@ -68,6 +69,10 @@ export interface DataState {
   moveDevices: (entries: [string, Pt][]) => boolean
   removeItems: (ids: string[]) => void
   addLink: (a: string, b: string, kind: LinkKind) => string | null
+  // Operasi massal (src/dataBulk.ts), masing-masing satu undo
+  moveToLevel: (items: MoveItem[], level: number) => MoveResult // perangkat + ruangan non-tangga satu gedung ke lantai lain; pintu ikut ruangannya
+  updateDevices: (entries: [string, DevicePatch][]) => void
+  addLinks: (items: NewLink[]) => string[] // id kabel yang dibuat, urut masukan; yang dilewati tidak ada
   updateLink: (id: string, patch: Partial<Link>) => void
   straightenLink: (id: string) => void // titik belok yang nyaris lurus (<1,5 m) diluruskan ke sumbu
   routeLinks: (ids: string[], route: 'straight' | 'orth') => void
@@ -178,6 +183,23 @@ function migrateDoc() {
 }
 
 let started = false
+
+// Bentuk ruangan berubah tanpa carry (dorong dinding, panjang sisi, seret titik): pintu di sisi yang bergeser
+// ditempel ulang ke sisi yang sama (indeks sisi tetap), lebar tetap. Pintu yang masih di sisinya tidak ditulis.
+function reseatDoors(d: { rooms: Rooms; doors: Doors }, m: Map<string, Pt[]>): Doors {
+  const olds = new Map(d.rooms.features.filter((f) => m.has(f.properties.id)).map((f) => [f.properties.id, open(f.geometry.coordinates[0] as Pt[])]))
+  let changed = false
+  const features = d.doors.features.map((f) => {
+    const old = olds.get(f.properties.room), next = m.get(f.properties.room)
+    if (!old || !next || old.length !== next.length) return f
+    const [p, q] = f.geometry.coordinates as Pt[], c: Pt = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]
+    const k = nearestOnRing(c, old).i, a = next[k], b = next[(k + 1) % next.length], e = nearestOnRing(c, [a, b])
+    if (e.d < 1e-10) return f // masih di sisinya (sisi tetap atau hanya memanjang/memendek searah)
+    changed = true
+    return { ...f, geometry: { type: 'LineString' as const, coordinates: doorSeg(e.pt, a, b, f.properties.width) } }
+  })
+  return changed ? { ...d.doors, features } : d.doors
+}
 
 export const useDataStore = create<DataState>()((set, get) => {
   const edit = (fn: (d: Data) => Data) => {
@@ -441,6 +463,7 @@ export const useDataStore = create<DataState>()((set, get) => {
     ...stairOps({ get, edit }),
     ...splitOps({ get, edit }),
     ...pinOps({ get, edit }),
+    ...bulkOps({ get, edit }),
 
     mergeRooms: (ids) => {
       const d0 = get().data
@@ -558,7 +581,7 @@ export const useDataStore = create<DataState>()((set, get) => {
             const r = olds.find((o) => o.properties.building === f.properties.building && o.properties.level === f.properties.level && pointInRing(p, open(o.geometry.coordinates[0])))
             return r ? { ...f, geometry: { type: 'Point', coordinates: carry(p, r.properties.id) } } : f
           }) } : d.devices,
-          doors: carry ? { ...d.doors, features: d.doors.features.map((f) => (m.has(f.properties.room) ? { ...f, geometry: { type: 'LineString', coordinates: (f.geometry.coordinates as Pt[]).map((p) => carry(p, f.properties.room)) } } : f)) } : d.doors,
+          doors: carry ? { ...d.doors, features: d.doors.features.map((f) => (m.has(f.properties.room) ? { ...f, geometry: { type: 'LineString', coordinates: (f.geometry.coordinates as Pt[]).map((p) => carry(p, f.properties.room)) } } : f)) } : reseatDoors(d, m),
         }
       }),
 
