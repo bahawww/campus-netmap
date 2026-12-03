@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import type { Data } from '../dataStore'
 import { diffData, formatDiffBreakdown } from '../diff'
-import { RESTORE_KIND, useDiffStore } from '../diffStore'
+import { RESTORE_KIND, useDiffStore, type RestorePatch } from '../diffStore'
 import { usePending } from '../pending'
 import { MAP } from '../mapPalette'
 import { useTheme } from '../theme'
@@ -11,10 +11,17 @@ export default function DiffBar({ data }: { data: Data }) {
   const active = useDiffStore((s) => s.active)
   const exit = useDiffStore((s) => s.exit)
   // Pratinjau pemulihan yang belum dikonfirmasi server: garis putus, judul "Memulihkan"
-  const restoring = usePending((s) => s.ops.some((o) => o.kind === RESTORE_KIND && o.status === 'pending' && o.target === active?.version.id))
+  const restoreOp = usePending((s) => s.ops.find((o) => o.kind === RESTORE_KIND && o.status === 'pending'))
+  const restoring = !!restoreOp && (!active || restoreOp.target === active.version.id)
   const dark = useTheme((s) => s.dark)
   const pal = dark ? MAP.dark : MAP.light
   const diff = useMemo(() => (active ? diffData(active.oldData, data) : null), [active, data])
+  if (restoring && !active) return (
+    <div role="status" data-pending="pending" className="enter pointer-events-auto flex max-w-full items-center gap-3 rounded-card border border-(--color-border-strong) bg-(--color-bg) px-3 py-2 text-caption text-(--color-fg) shadow-float">
+      <span className="font-title">Memulihkan: {(restoreOp.patch as RestorePatch).version.label}</span>
+      <span className="text-(--color-muted)">Memuat pratinjau</span>
+    </div>
+  )
   if (!active || !diff) return null
   const detail = formatDiffBreakdown(diff)
   return (

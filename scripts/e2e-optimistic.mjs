@@ -102,7 +102,7 @@ const ACTIONS = [
     expect: (_b, p) => `catatan uji ${p.n}`,
   },
   {
-    id: 'O4-maint-create', method: 'POST', urlRe: /\/api\/maintenance$/, reason: () => 'Jadwal bentrok dengan window lain (uji)',
+    id: 'O4-maint-create', method: 'POST', urlRe: /\/api\/maintenance$/, keepsFailed: true, reason: () => 'Jadwal bentrok dengan window lain (uji)',
     prepare: (page) => openMaintTab(page),
     changed: (p) => `return document.body.innerText.includes(${JSON.stringify(`E2E jadwal ${p.n}`)})`,
     trigger: async (page, p, arm) => {
@@ -228,7 +228,12 @@ const ACTIONS = [
       await arm()
       await page.locator('li').filter({ hasText: `E2E pulih ${p.n}` }).getByRole('button', { name: 'Kembalikan', exact: true }).last().click()
     },
-    item: (page) => page.locator('details').filter({ hasText: 'Riwayat & versi' }),
+    item: null,
+    // Gagal: pratinjau ditutup dan editor dibuka lagi (panel data dirender ulang tertutup, jadi isi riwayat tidak dibandingkan)
+    rollback: async (page) => {
+      await page.getByRole('button', { name: 'Selesai' }).waitFor({ state: 'visible', timeout: 5000 }).catch(() => { throw new Error('mode edit tidak kembali setelah gagal') })
+      if (await page.getByText(/^Memulihkan/).count()) throw new Error('bar pemulihan masih tampil')
+    },
     server: async (page) => rows(await getJson(page, '/api/versions'), 'versions').length,
     expect: (before) => before + 1,
     extra: async (page) => { if ((await page.evaluate(() => window.__canary)) !== 1) throw new Error('halaman dimuat ulang saat rollback') },
