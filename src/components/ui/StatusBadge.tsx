@@ -1,6 +1,6 @@
-import { Dot } from '../../formwork/ui'
+import { StatusDot } from '@astryxdesign/core/StatusDot'
 import type { Tone } from '../../formwork/styles'
-import { cx } from './cx'
+import { cx } from '../../cx'
 
 export type DeviceStatusTone = 'up' | 'down' | 'warning' | 'unknown' | 'maintenance'
 
@@ -51,7 +51,7 @@ export function StatusBadge({
     >
       {status === 'maintenance'
         ? <span aria-hidden="true" className="inline-block size-2 shrink-0 rounded-full bg-(--color-sig-maint)" />
-        : <Dot tone={DOT_TONE[status]} />}
+        : <StatusDot variant={DOT_TONE[status]} label={label ?? LABELS[status]} />}
       <span>{label ?? LABELS[status]}</span>
     </span>
   )

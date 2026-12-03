@@ -12,7 +12,7 @@ vi.mock('@astryxdesign/core/Toast', () => ({
   },
 }))
 
-const { Toaster, toast, useToastStore } = await import('../src/components/ui/Toast')
+const { Toaster, toast, useToastStore } = await import('../src/toast')
 
 describe('Toaster di atas useToast Astryx', () => {
   beforeEach(() => { shown.length = 0; useToastStore.setState({ items: [] }) })

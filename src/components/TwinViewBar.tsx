@@ -3,7 +3,7 @@ import { canEdit, useMe } from '../collab'
 import { useDataStore } from '../dataStore'
 import { replaceSearch } from '../router'
 import { VIEW_NAME_MAX, mergeTwinViewQuery, type TwinView, type TwinViewState } from '../twinView'
-import { toast } from './ui/Toast'
+import { toast } from '../toast'
 
 const btn = 'h-7 rounded-ctl px-2 text-micro font-title text-(--color-fg) hover:bg-(--color-surface-2) focus-visible:outline-2 focus-visible:outline-(--color-accent) disabled:opacity-40'
 

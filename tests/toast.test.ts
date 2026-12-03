@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_VISIBLE, useToastStore } from '../src/components/ui/Toast'
+import { MAX_VISIBLE, useToastStore } from '../src/toast'
 
 describe('toast stack', () => {
   it('shows at most MAX_VISIBLE toasts and drops the oldest', () => {

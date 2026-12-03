@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { useToastStore } from '../src/components/ui/Toast'
+import { useToastStore } from '../src/toast'
 
 vi.mock('../src/shell/Shell', () => ({ default: ({ children }: { children: unknown }) => children }))
 vi.mock('../src/live', () => ({ authed: (r: Response) => r }))

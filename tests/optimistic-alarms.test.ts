@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { create } from 'zustand'
-import { toast } from '../src/components/ui/Toast'
+import { toast } from '../src/toast'
 import { alarmAction, maintAction, refreshAlarms, useAlarms, isOpen, type Alarm, type MaintWindow } from '../src/alarms'
 import { usePending } from '../src/pending'
 
@@ -17,7 +17,7 @@ vi.mock('../src/dataStore', async () => {
   return { useDataStore: create<{ data: unknown }>(() => ({ data: null })) }
 })
 vi.mock('../src/live', () => ({ authed: (r: Response) => r }))
-vi.mock('../src/components/ui/Toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+vi.mock('../src/toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const alarm = (over: Partial<Alarm> = {}): Alarm => ({ id: 1, device: 'sw1', name: 'Switch 1', kind: 'down', opened: 1000, state: 'open', ack_by: null, ack_at: null, resolved_at: null, note: null, suppressed: 0, parent: null, escalations: 0, ...over })
 const win = (over: Partial<MaintWindow> = {}): MaintWindow => ({ id: 7, title: 'UPS', start: 0, end: Date.now() + 3_600_000, scope: 'device', target: 'sw1', created_by: 'x', created: 0, ...over })

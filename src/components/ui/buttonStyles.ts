@@ -1,4 +1,4 @@
-import { cx } from './cx'
+import { cx } from '../../cx'
 
 export type ButtonVariant = 'primary' | 'cta' | 'secondary' | 'ghost' | 'danger' | 'danger-solid'
 export type ButtonSize = 'sm' | 'md' | 'lg'
