@@ -6,6 +6,8 @@ import { overlayVersions, prefetchVersion, refreshVersions, RESTORE_KIND, restor
 import { MAP } from '../mapPalette'
 import { usePending } from '../pending'
 import { useTheme } from '../theme'
+import { EmptyState } from '@astryxdesign/core/EmptyState'
+import { EmptyFigure } from './EmptyFigure'
 import { Badge } from './ui/Badge'
 import { Button } from './ui/Button'
 import { InlineConfirm } from './ui/InlineConfirm'
@@ -82,7 +84,11 @@ export default function HistoryPanel() {
       )}
       <ul className={versList}>
         {list === null && <li role="status" aria-label="Memuat versi…" className="space-y-2 py-2"><Skeleton className="h-9 w-full" /><Skeleton className="h-9 w-full" /></li>}
-        {list?.length === 0 && failedSaves.length === 0 && <li className="py-2 text-(--color-muted)">Belum ada versi. Versi otomatis dibuat tiap ±5 menit ada perubahan.</li>}
+        {list?.length === 0 && failedSaves.length === 0 && (
+          <li className="py-2">
+            <EmptyState isCompact icon={<EmptyFigure name="Branches" label="Branches: belum ada versi" />} title="Belum ada versi" description="Versi otomatis dibuat tiap ±5 menit ada perubahan." actions={<Button variant="secondary" size="md" onClick={() => saveVersion('Manual')}>Simpan versi</Button>} />
+          </li>
+        )}
         {failedSaves.map((o) => (
           <li key={o.id} data-pending="failed" className="flex flex-col items-start gap-1 py-2">
             <strong className="font-title text-(--color-fg)">{(o.patch as SavePatch).label}</strong>
