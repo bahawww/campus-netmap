@@ -81,7 +81,7 @@ const LEVEL_TONE: Record<Level, { tone: Tone; label: string }> = {
 const MAX_ATTENTION = 6
 
 // Panel kanan: satu kalimat status, tiga angka kunci, lalu antrean "Perlu perhatian" berurutan (mati > anomali > latensi tinggi)
-function AttentionPanel({ className }: { className?: string }) {
+export function AttentionPanel({ className }: { className?: string }) {
   const ov = useOverview()
   const summary = useMetrics((s) => s.summary)
   const alarms = useAlarms((s) => s.active)
@@ -151,7 +151,8 @@ function AttentionPanel({ className }: { className?: string }) {
                           <span className="truncate"><Text type="supporting" color="secondary">{a.building}{a.level === 'down' ? '' : `, ${a.detail}`}</Text></span>
                         </span>
                       </span>
-                      <Button label={a.action} variant="secondary" size="sm" href={a.href} as={RouterLink} />
+                      {/* label = nama aksesibel (aria-label) memuat nama perangkat; teks terlihat tetap aksinya */}
+                      <Button label={`${a.action} ${a.name}`} variant="secondary" size="sm" href={a.href} as={RouterLink}>{a.action}</Button>
                     </li>
                   ))}
                 </ol>
