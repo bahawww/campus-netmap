@@ -1,6 +1,6 @@
 import { AlertTriangle } from '../../icons'
 import { cx } from './cx'
-import { Button } from './Button'
+import { Button } from '@astryxdesign/core/Button'
 
 export function ErrorState({
   title,
@@ -29,9 +29,7 @@ export function ErrorState({
         {description && <p className="mt-0.5 text-(--color-fg)/85">{description}</p>}
       </div>
       {onRetry && (
-        <Button size="sm" variant="secondary" onClick={onRetry}>
-          {retryLabel}
-        </Button>
+        <Button label={retryLabel} size="sm" variant="secondary" onClick={onRetry} />
       )}
     </div>
   )

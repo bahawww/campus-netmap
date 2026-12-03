@@ -1,7 +1,5 @@
-// Kelas Tailwind bersama: jembatan primitif src/components/ui/ ke pemanggil berbasis string.
+// Kelas Tailwind bersama untuk elemen native yang tetap dipakai (isian editor, pencarian, datalist); tombol memakai Astryx.
 import { cx } from './components/ui/cx'
-import { buttonCls, iconButtonCls } from './components/ui/buttonStyles'
-import { fieldCls } from './components/ui/fieldStyles'
 
 export { cx }
 
@@ -13,22 +11,12 @@ export const textOn = (hex: string) => {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? '#000' : '#fff'
 }
 
-type BtnVariant = 'default' | 'primary' | 'danger' | 'on' | 'ghost'
-export const btn = (v: BtnVariant = 'default', size: 'sm' | 'md' | 'lg' = 'md') =>
-  buttonCls({
-    variant: v === 'default' || v === 'on' ? 'secondary' : v,
-    size,
-    pressed: v === 'on',
-  })
-
-// Kontrol bundar/kotak mengambang di atas peta (kaca: utilitas glass di tokens.css)
-export const mapBtn = iconButtonCls({ variant: 'map', size: 'lg' })
+// Isian native (token peran saja): kontrol per-ketik di editor tetap native
+const FIELD = 'min-w-0 w-full rounded-ctl border border-(--color-border-strong) bg-(--color-bg) text-(--color-fg) placeholder:text-(--color-subtle) transition-[background-color,border-color,color] duration-(--motion-dur-fast) ease-(--motion-ease-out) motion-reduce:transition-none enabled:hover:border-(--color-fg)/70 focus-visible:border-(--color-accent) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:border-(--color-border) disabled:bg-(--color-surface) disabled:text-(--color-subtle) disabled:opacity-70 pointer-coarse:min-h-11 aria-invalid:border-(--color-error) aria-invalid:bg-(--color-surface-error)/30 aria-invalid:focus-visible:outline-(--color-error)'
 export const floating = 'map-float'
-
-// Isian form (dibangun di atas fieldCls, hanya memakai token peran)
-export const input = fieldCls({ size: 'md' })
-export const inputSm = fieldCls({ size: 'sm' })
-export const select = cx(fieldCls({ size: 'md' }), 'cursor-pointer')
+export const input = cx(FIELD, 'h-8 px-3 text-body')
+export const inputSm = cx(FIELD, 'h-7 px-2.5 text-caption')
+export const select = cx(input, 'cursor-pointer')
 export const check = 'size-4 shrink-0 cursor-pointer accent-(--color-accent)'
 export const range = 'w-full cursor-pointer accent-(--color-accent)'
 

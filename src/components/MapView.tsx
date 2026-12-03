@@ -48,7 +48,9 @@ import { stairDir, stairInfo, stairLines, stairParts } from '../stairs'
 import { planCorners, planUrl, shiftPlan, usePlan, usePlanUpload } from '../plan'
 import UnderlayLayer from './UnderlayLayer'
 import OnionLayer from './OnionLayer'
-import { cx, mapBtn, stDown, stUp } from '../ui'
+import { cx, stDown, stUp } from '../ui'
+import { IconButton } from '@astryxdesign/core/IconButton'
+import { ToggleButton } from '@astryxdesign/core/ToggleButton'
 import { floorLabel } from '../dataUtil'
 import { floorBelow } from '../dataFloor'
 import { MAP, resolveStoredColor } from '../mapPalette'
@@ -1182,19 +1184,27 @@ export default function MapView({
   return (
     <>
     {!preview && <>
-    <button className={cx(mapBtn, 'absolute right-3 z-2 size-10', focusOn ? 'top-9' : 'top-3')} title="Kembali ke kampus Polines" aria-label="Kembali ke kampus Polines" onClick={() => { if (!editing && buildingId) { skipFly.current = true; setBuilding('') } mapRef.current?.flyTo({ ...HOME, duration: 1200 }) }}>
-      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 11.5 12 4l9 7.5" /><path d="M5.5 10v9.5h5v-6h3v6h5V10" /></svg>
-    </button>
-    <button className={cx(mapBtn, 'absolute right-3 z-2 size-10', focusOn ? 'top-[82px]' : 'top-14.5')} title="Putar peta ke utara" aria-label="Putar peta ke utara" onClick={() => mapRef.current?.easeTo({ bearing: 0, pitch: show3d ? PITCH_3D : 0, duration: 500 })}>
-      <svg viewBox="0 0 24 24" width="26" height="26" style={{ transform: `rotate(${-bearing}deg)`, transition: 'transform 0.1s' }}>
+    <span className={cx('absolute right-3 z-2', focusOn ? 'top-9' : 'top-3')}>
+      <IconButton label="Kembali ke kampus Polines" variant="secondary" size="lg" onClick={() => { if (!editing && buildingId) { skipFly.current = true; setBuilding('') } mapRef.current?.flyTo({ ...HOME, duration: 1200 }) }} icon={
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 11.5 12 4l9 7.5" /><path d="M5.5 10v9.5h5v-6h3v6h5V10" /></svg>
+      } />
+    </span>
+    <span className={cx('absolute right-3 z-2', focusOn ? 'top-[82px]' : 'top-14.5')}>
+      <IconButton label="Putar peta ke utara" variant="secondary" size="lg" onClick={() => mapRef.current?.easeTo({ bearing: 0, pitch: show3d ? PITCH_3D : 0, duration: 500 })} icon={
+        <svg viewBox="0 0 24 24" width="26" height="26" style={{ transform: `rotate(${-bearing}deg)`, transition: 'transform 0.1s' }}>
         <circle cx="12" cy="12" r="10.5" fill="none" stroke="currentColor" strokeWidth="1.2" opacity="0.35" />
         <path d="M12 3.5 15.2 12H8.8Z" fill={pal.sig.down} />
         <path d="M12 20.5 8.8 12h6.4Z" fill={pal.sig.unknown} />
         <circle cx="12" cy="12" r="1.2" fill={pal.surface.bg} />
         <text x="12" y="2.9" textAnchor="middle" fontSize="5" fontWeight="700" fill="currentColor" stroke={pal.surface.bg} strokeWidth="0.8" paintOrder="stroke">N</text>
       </svg>
-    </button>
-    {can3d && <button className={cx(mapBtn, 'absolute right-3 top-26 z-2 size-10 text-caption font-title')} title={is3d ? 'Tampilan 2D' : 'Tampilan gedung 3D'} aria-label="Tampilan gedung 3D" aria-pressed={is3d} onClick={() => { set3d((v) => !v); setCablePopup(null); setHover(null); setHoverPtr(false); setHover3d(false); setHover3dDev(null); hoverDev.current = null; twin.setTraceSel(null) }}>{is3d ? '2D' : '3D'}</button>}
+      } />
+    </span>
+    {can3d && (
+      <span className="absolute right-3 top-26 z-2">
+        <ToggleButton label="Tampilan gedung 3D" isPressed={is3d} tooltip={is3d ? 'Tampilan 2D' : 'Tampilan gedung 3D'} onPressedChange={() => { set3d((v) => !v); setCablePopup(null); setHover(null); setHoverPtr(false); setHover3d(false); setHover3dDev(null); hoverDev.current = null; twin.setTraceSel(null) }}>{is3d ? '2D' : '3D'}</ToggleButton>
+      </span>
+    )}
     {show3d && <Twin3dControls className="top-26 right-16" mode={twin.mode} onMode={twin.setMode} explode={twin.explode} onExplode={(k) => twin.setExplode(k, false)} bookmarks={twin.bookmarks} onSave={twin.saveBookmark} onGo={twin.gotoBookmark} onRemove={twin.removeBookmark} onCapture={twin.captureView} orbiting={twin.orbiting} onOrbit={twin.toggleOrbit} section={twin.section} onSection={twin.setSection} onResetSection={twin.resetSection} rulerActive={twin.rulerActive} onRuler={twin.toggleRuler} />}
     {editing && !overview && show3d && (() => {
       const fl = building.floors.find((f) => f.level === level)

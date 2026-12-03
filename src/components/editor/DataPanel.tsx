@@ -5,8 +5,7 @@ import type { Data } from '../../dataStore'
 import { cx, h2, tools } from '../../ui'
 import { ArrowLeft } from '../../icons'
 import { Button } from './controls'
-import { buttonCls } from '../ui/buttonStyles'
-import { InlineConfirm } from '../ui/InlineConfirm'
+import { ConfirmAction } from '../ConfirmAction'
 import { toast } from '../ui/Toast'
 import { csvCell } from '../../report'
 import { type EditorCtx } from './ctx'
@@ -45,7 +44,7 @@ export default function DataPanel({ ctx }: { ctx: EditorCtx }) {
           download('netmap-kabel.csv', csv([['id', 'dari', 'port_dari', 'ke', 'port_ke', 'jenis', 'label', 'panjang_m'],
             ...data.links.map((l) => [l.id, devName(l.a), l.portA ?? '', devName(l.b), l.portB ?? '', l.kind, l.label ?? '', lenOf(l).toFixed(1)])]), 'text/csv')
         }}>Ekspor CSV</Button>
-        <label className={cx(buttonCls({ variant: 'secondary', size: 'md' }), 'flex-1')}>Impor JSON
+        <label className="inline-flex h-8 flex-1 cursor-pointer items-center justify-center rounded-ctl border border-(--color-border-strong) bg-(--color-bg) px-3 text-body font-title whitespace-nowrap text-(--color-fg) hover:bg-(--color-surface)">Impor JSON
           <input type="file" accept="application/json" hidden onChange={async (e) => {
             const f = e.target.files?.[0]
             e.target.value = ''
@@ -58,7 +57,7 @@ export default function DataPanel({ ctx }: { ctx: EditorCtx }) {
           }} />
         </label>
       </div>
-      <InlineConfirm
+      <ConfirmAction
         open={pendingImport !== null}
         onOpenChange={(o) => { if (!o) setPendingImport(null) }}
         question="Ganti semua data peta?"

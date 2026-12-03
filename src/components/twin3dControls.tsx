@@ -1,4 +1,4 @@
-import { Segmented } from './ui/Segmented'
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { TelemetryControls } from './TelemetryControls'
 import { cx } from '../ui'
 import { BOOKMARK_MAX, VIEW_MODES, type CamBookmark, type TwinViewState, type ViewMode } from './twin3d'
@@ -29,7 +29,9 @@ export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, on
   const updAxis = (ax: SectionAxis, patch: Partial<SectionState['x']>) => onSection?.({ ...section, [ax]: { ...section[ax], ...patch } })
   return (
     <div className={cx('map-float absolute z-2 flex max-h-[calc(100%-7.5rem)] max-w-[calc(100%-5rem)] flex-col gap-1.5 overflow-y-auto p-2 text-caption text-(--color-fg)', className)} role="group" aria-label="Kontrol 3D">
-      <Segmented size="sm" label="Mode tampilan lantai" value={mode} onChange={onMode} options={VIEW_MODES.map((m) => ({ value: m.value, label: m.label, title: m.title }))} />
+      <SegmentedControl size="sm" label="Mode tampilan lantai" value={mode} onChange={(v) => onMode(v as ViewMode)}>
+        {VIEW_MODES.map((m) => <SegmentedControlItem key={m.value} value={m.value} label={m.label} />)}
+      </SegmentedControl>
       <label className="flex items-center gap-2 text-micro text-(--color-muted)">
         <span className="shrink-0">Terurai</span>
         <input type="range" min={0} max={EXPLODE_MAX} step={0.05} value={explode} onChange={(e) => onExplode(Number(e.target.value))} aria-label="Jarak antar lantai (E untuk ganti preset)" title="Jarak antar lantai (tombol E ganti preset)" className="w-28 cursor-pointer accent-(--color-accent)" />

@@ -8,7 +8,7 @@ import { Button } from '@astryxdesign/core/Button'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { ToggleButton } from '@astryxdesign/core/ToggleButton'
 import { Tab, TabList } from '@astryxdesign/core/TabList'
-import { InlineConfirm } from './ui/InlineConfirm'
+import { ConfirmAction } from './ConfirmAction'
 import { TabPanel } from './ui/Tabs'
 import { useEditorCtx } from './editor/ctx'
 import BuildingSection from './editor/BuildingSection'
@@ -134,7 +134,7 @@ export default function EditorPanel({ onCollapse, topHost, inspectorHost }: { on
   )
   const belowEl = (
     <>
-        <InlineConfirm
+        <ConfirmAction
           open={confirmUndoAll && past}
           onOpenChange={setConfirmUndoAll}
           question="Urungkan semua perubahanmu?"

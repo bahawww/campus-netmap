@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { X } from '../../icons'
 import { cx } from './cx'
-import { IconButton } from './Button'
+import { IconButton } from '@astryxdesign/core/IconButton'
 
 export type DialogSize = 'sm' | 'md' | 'lg'
 
@@ -70,13 +70,7 @@ export function Dialog({
               {description && <p id={descId} className="mt-2 text-body whitespace-pre-line text-(--color-muted)">{description}</p>}
             </div>
             {showClose && (
-              <IconButton
-                label="Tutup dialog"
-                variant="ghost"
-                size="sm"
-                icon={<X aria-hidden="true" className="size-4 shrink-0" />}
-                onClick={onClose}
-              />
+              <IconButton label="Tutup dialog" variant="ghost" size="sm" icon={<X aria-hidden="true" className="size-4 shrink-0" />} onClick={onClose} />
             )}
           </div>
           {children && <div className="mt-4">{children}</div>}

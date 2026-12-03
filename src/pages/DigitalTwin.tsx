@@ -17,10 +17,12 @@ import { useMapStore } from '../store'
 import { usePinUi } from '../pins'
 import { rectAround } from '../geo'
 import { cx, floating } from '../ui'
-import { Button, IconButton } from '../components/ui/Button'
+import { Button } from '@astryxdesign/core/Button'
+import { IconButton } from '@astryxdesign/core/IconButton'
+import { ToggleButton } from '@astryxdesign/core/ToggleButton'
 import { ConnectionStatus } from '../components/ui/ConnectionStatus'
 import { ErrorState } from '../components/ui/ErrorState'
-import { PanelSkeleton } from '../components/ui/Skeleton'
+import { PanelSkeleton } from '../components/Skeletons'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import type { Data } from '../dataStore'
 import Shell from '../shell/Shell'
@@ -149,17 +151,7 @@ function SimSwitch() {
   const editing = useEditor((s) => s.editing)
   if (editing) return null
   return (
-    <Button
-      size="sm"
-      variant="secondary"
-      pressed={sim}
-      title="Klik perangkat atau kabel untuk menganggapnya mati; tidak mengubah data peta"
-      icon={<FlaskConical aria-hidden="true" className="size-4 shrink-0" />}
-      className={cx(sim && 'border-(--color-warning) bg-(--color-surface-warning) text-(--color-warning)')}
-      onClick={() => { if (!sim) exitReplay(); setSim(!sim) }}
-    >
-      Simulasi
-    </Button>
+    <ToggleButton label="Simulasi" size="sm" isPressed={sim} tooltip="Klik perangkat atau kabel untuk menganggapnya mati; tidak mengubah data peta" icon={<FlaskConical aria-hidden="true" className="size-4 shrink-0" />} onPressedChange={() => { if (!sim) exitReplay(); setSim(!sim) }} />
   )
 }
 
@@ -170,17 +162,7 @@ function PinSwitch() {
   const role = useMe((s) => s.role)
   if (editing || !canEdit(role)) return null
   return (
-    <Button
-      size="sm"
-      variant="secondary"
-      pressed={placing}
-      title="Klik titik di peta 2D/3D untuk menaruh pin isu bersama"
-      icon={<MapPin aria-hidden="true" className="size-4 shrink-0" />}
-      className={cx(placing && 'border-(--color-warning) bg-(--color-surface-warning) text-(--color-warning)')}
-      onClick={() => { if (!placing) { exitReplay(); useAnalysis.getState().setSim(false) } togglePlacing() }}
-    >
-      Pin isu
-    </Button>
+    <ToggleButton label="Pin isu" size="sm" isPressed={placing} tooltip="Klik titik di peta 2D/3D untuk menaruh pin isu bersama" icon={<MapPin aria-hidden="true" className="size-4 shrink-0" />} onPressedChange={() => { if (!placing) { exitReplay(); useAnalysis.getState().setSim(false) } togglePlacing() }} />
   )
 }
 
@@ -191,16 +173,7 @@ function ReplaySwitch() {
   const editing = useEditor((s) => s.editing)
   if (editing) return null
   return (
-    <Button
-      size="sm"
-      variant="secondary"
-      pressed={on}
-      title="Lihat status perangkat pada waktu lampau"
-      icon={<History aria-hidden="true" className="size-4 shrink-0" />}
-      onClick={() => { if (on) exitReplay(); else { useAnalysis.getState().setSim(false); useReplay.setState({ on: true }) } }}
-    >
-      Putar ulang
-    </Button>
+    <ToggleButton label="Putar ulang" size="sm" isPressed={on} tooltip="Lihat status perangkat pada waktu lampau" icon={<History aria-hidden="true" className="size-4 shrink-0" />} onPressedChange={() => { if (on) exitReplay(); else { useAnalysis.getState().setSim(false); useReplay.setState({ on: true }) } }} />
   )
 }
 
@@ -369,8 +342,8 @@ function SimPanel({ data }: { data: Data }) {
         <span className="tabular-nums">{simDevices.length} mati, {simLinks.length} kabel putus, <span className="font-title">{imp.affected.length}</span> perangkat terdampak, {buildings} gedung, {imp.lostLinks.length} kabel hilang</span>
       ) : <span>Klik perangkat atau kabel untuk menganggapnya mati. Bukan insiden nyata.</span>}
       <span className="ml-auto flex gap-2">
-        <Button size="sm" variant="secondary" disabled={!imp} onClick={resetSim}>Reset</Button>
-        <Button size="sm" variant="secondary" onClick={() => setSim(false)}>Keluar</Button>
+        <Button label="Reset" size="sm" variant="secondary" isDisabled={!imp} onClick={resetSim} />
+        <Button label="Keluar" size="sm" variant="secondary" onClick={() => setSim(false)} />
       </span>
     </div>
   )
@@ -555,7 +528,7 @@ function TwinBody() {
       <div className="flex items-center gap-2 p-4 text-body text-(--color-muted)">
         <h1 className="sr-only">Digital twin jaringan kampus</h1>
         <span>Belum ada gedung.</span>
-        <Button variant="primary" onClick={() => useDataStore.getState().addBuilding('Gedung 1', rectAround([110.43417, -7.05281], 40, 30))}>Buat gedung</Button>
+        <Button label="Buat gedung" variant="primary" onClick={() => useDataStore.getState().addBuilding('Gedung 1', rectAround([110.43417, -7.05281], 40, 30))} />
       </div>
     )
   }
@@ -625,24 +598,9 @@ function TwinBody() {
               <span className="min-w-0 flex-1 truncate font-title text-(--color-fg)">{peekLabel}</span>
               {downCount > 0 && <span className="shrink-0 rounded-full bg-(--color-error-fill) px-1.5 py-0.5 text-micro font-figure text-(--color-on-fill) tabular-nums">{downCount} Mati</span>}
               {!editing && canEdit(role) && (
-                <IconButton
-                  label="Edit peta"
-                  variant="secondary"
-                  size="sm"
-                  icon={<PencilRuler aria-hidden="true" className="size-4 shrink-0" />}
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onPointerEnter={() => void loadEditor()}
-                  onClick={enterEdit}
-                />
+                <IconButton label="Edit peta" variant="secondary" size="sm" icon={<PencilRuler aria-hidden="true" className="size-4 shrink-0" />} onPointerDown={(e) => e.stopPropagation()} onPointerEnter={() => void loadEditor()} onClick={enterEdit} />
               )}
-              <IconButton
-                label="Perluas panel"
-                variant="ghost"
-                size="sm"
-                icon={<ChevronUp aria-hidden="true" className="size-4 shrink-0" />}
-                onPointerDown={(e) => e.stopPropagation()}
-                onClick={side.cycleSheet}
-              />
+              <IconButton label="Perluas panel" variant="ghost" size="sm" icon={<ChevronUp aria-hidden="true" className="size-4 shrink-0" />} onPointerDown={(e) => e.stopPropagation()} onClick={side.cycleSheet} />
             </div>
           )}
           {side.sheet !== 'peek' && (
@@ -698,17 +656,7 @@ function TwinBody() {
         </div>
       )}
       {side.hidden && !mobile && (
-        <Button
-          variant="secondary"
-          size="md"
-          title="Tampilkan panel (Ctrl+\)"
-          icon={<PanelLeftOpen aria-hidden="true" className="size-4 shrink-0" />}
-          className="absolute top-3 left-3 z-6 shadow-float"
-          onClick={() => side.setHidden(false)}
-        >
-          <span>{editing ? 'Panel editor' : 'Panel'}</span>
-          {downCount > 0 && <span className="rounded-full bg-(--color-error-fill) px-1.5 py-0.5 text-micro font-figure text-(--color-on-fill) tabular-nums">{downCount} Mati</span>}
-        </Button>
+        <span className="inline-flex absolute top-3 left-3 z-6 shadow-float"><Button label={editing ? 'Panel editor' : 'Panel'} variant="secondary" size="md" tooltip="Tampilkan panel (Ctrl+\)" icon={<PanelLeftOpen aria-hidden="true" className="size-4 shrink-0" />} onClick={() => side.setHidden(false)}><span>{editing ? 'Panel editor' : 'Panel'}</span>{downCount > 0 && <span className="rounded-full bg-(--color-error-fill) px-1.5 py-0.5 text-micro font-figure text-(--color-on-fill) tabular-nums">{downCount} Mati</span>}</Button></span>
       )}
       {showBottomDock && (
         <div

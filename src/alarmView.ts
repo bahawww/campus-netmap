@@ -1,6 +1,6 @@
 // Tampilan murni alarm (format waktu, nada status, urutan daftar); dipakai AlarmSplit dan dites di tests/alarmView.test.ts.
 import type { Alarm } from './alarms'
-import type { DeviceStatusTone } from './components/ui/StatusBadge'
+import type { DeviceStatusTone } from './components/DeviceStatus'
 import { dateTime } from './format'
 
 export const FMT = (t: number) => dateTime(t, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })

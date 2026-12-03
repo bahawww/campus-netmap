@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Pause, Play } from '../icons'
 import { authed, useReplay, type LiveState } from '../live'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
-import { Button, IconButton } from './ui/Button'
+import { Button } from '@astryxdesign/core/Button'
+import { IconButton } from '@astryxdesign/core/IconButton'
 import { cx, floating } from '../ui'
 import { dateTime } from '../format'
 
@@ -70,20 +71,13 @@ export default function ReplayBar() {
         <span className="font-title text-(--color-accent)">Putar ulang</span>
         <span aria-live="polite" className="tabular-nums">{shown !== null ? <>Menampilkan <strong className="font-title">{fmt(shown)}</strong></> : range && !range.oldest ? 'Belum ada riwayat status.' : 'Memuat riwayat…'}</span>
         <span className="ml-auto flex flex-wrap items-center gap-1.5">
-          <IconButton
-            variant="secondary"
-            size="sm"
-            disabled={!range?.oldest}
-            label={active ? 'Jeda' : 'Putar'}
-            icon={active ? <Pause aria-hidden="true" className="size-4 shrink-0" /> : <Play aria-hidden="true" className="size-4" />}
-            onClick={() => { if (t >= max) { setT(min); setPlaying(true) } else setPlaying(!active) }}
-          />
+          <IconButton variant="secondary" size="sm" isDisabled={!range?.oldest} label={active ? 'Jeda' : 'Putar'} icon={active ? <Pause aria-hidden="true" className="size-4 shrink-0" /> : <Play aria-hidden="true" className="size-4" />} onClick={() => { if (t >= max) { setT(min); setPlaying(true) } else setPlaying(!active) }} />
           <SegmentedControl label="Kecepatan" size="sm" value={speed} onChange={(v) => setSpeed(v as Speed)}>
             <SegmentedControlItem value="1" label="1x" />
             <SegmentedControlItem value="10" label="10x" />
             <SegmentedControlItem value="60" label="60x" />
           </SegmentedControl>
-          <Button variant="secondary" size="sm" onClick={exit}>Kembali ke live</Button>
+          <Button label="Kembali ke live" variant="secondary" size="sm" onClick={exit} />
         </span>
       </div>
       {range?.oldest ? (
