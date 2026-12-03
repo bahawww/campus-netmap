@@ -17,6 +17,9 @@ const HEX_ALLOWLIST = new Set([
   'src/basemap.ts',
   'src/deviceIcons.ts',
   'src/ui.ts',
+  // keluaran generate `astryx theme` (sumber: themes/netmap/*.json, di-regenerasi, bukan diedit tangan)
+  'src/themes/netmap/netmap.css',
+  'src/themes/netmap/netmap.js',
 ])
 
 function walkSrc(dir: string): string[] {
