@@ -165,7 +165,7 @@ function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf 
           return (
             <span className={cx('inline-flex items-center justify-end gap-2 tabular-nums', low && 'font-title text-(--color-warning)')}>
               <UptimeBar uptime={r.uptime} target={target} />
-              <span>{pctOf(r.uptime, 3)}</span>
+              <span className="whitespace-nowrap">{pctOf(r.uptime, 3)}</span>
               {low && (
                 <>
                   <AlertTriangle aria-hidden="true" className="size-4 shrink-0 text-(--color-warning)" />
