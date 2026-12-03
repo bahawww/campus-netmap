@@ -47,6 +47,8 @@ import { RolePicker } from '../account/RolePicker'
 import { PERMS, ROLE, ROLES, usernameFrom, type Role } from '../account/roles'
 import { SettingRow } from '../account/SettingRow'
 import { relTime, time, dateTime } from '../format'
+import { observe, overlay, runOptimistic, usePending } from '../pending'
+import { applyUserOp, newUserRow, type UserPatch } from '../account/userOps'
 
 interface AuditUser {
   id: number
@@ -180,6 +182,26 @@ async function userAction(body: Record<string, FormDataEntryValue>): Promise<{ o
   }
 }
 
+// Aksi optimistic: Idempotency-Key = id op, supaya retry tidak membuat pengguna dua kali
+async function postUser(body: Record<string, string>, idemKey: string) {
+  return authed(await fetch('/api/users', { method: 'POST', headers: { 'content-type': 'application/json', 'Idempotency-Key': idemKey }, body: JSON.stringify(body) }))
+}
+
+// Tambah pengguna: form tutup dan baris langsung tampil. Sandi hanya dibawa closure kirim, tidak masuk patch store.
+function submitAdd(e: FormEvent<HTMLFormElement>, onDone: () => void, refresh: () => void) {
+  e.preventDefault()
+  const body = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>
+  const patch: UserPatch = { username: body.username, name: body.name, role: body.role as UserPatch['role'] }
+  runOptimistic({
+    kind: 'tambah',
+    target: 'pengguna',
+    patch,
+    send: async (k) => { const r = await postUser(body, k); setTimeout(refresh); return r }, // refresh setelah op ditandai terkirim
+    landed: (s: { users: { username: string }[] }) => s.users.some((u) => u.username === patch.username),
+  })
+  onDone()
+}
+
 // Form ber-WebMCP: nilai dibaca dari DOM (FormData), jadi agen yang mengisi field langsung tetap terbaca.
 function submitUserForm(e: FormEvent<HTMLFormElement>, onDone: () => void) {
   e.preventDefault()
@@ -196,6 +218,20 @@ function submitUserForm(e: FormEvent<HTMLFormElement>, onDone: () => void) {
 function UserManage({ u, self, onDone }: { u: AuditUser; self: boolean; onDone: () => void }) {
   const deleteRef = useRef<HTMLFormElement>(null)
   const submit = (e: FormEvent<HTMLFormElement>) => submitUserForm(e, onDone)
+  const roleOp = usePending((s) => s.ops.filter((o) => o.kind === 'peran' && (o.patch as UserPatch).username === u.username).at(-1))
+  // Role langsung berganti; gagal = kembali ke role server dengan alasan di bawah form
+  const submitRole = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    const role = new FormData(e.currentTarget).get('role') as UserPatch['role']
+    const { username, id } = u
+    runOptimistic({
+      kind: 'peran',
+      target: 'pengguna',
+      patch: { username, role },
+      send: async (k) => { const r = await postUser({ op: 'role', id: String(id), role }, k); setTimeout(onDone); return r },
+      landed: (s: { users: { username: string; role: string }[] }) => s.users.some((x) => x.username === username && x.role === role),
+    })
+  }
   const hidden = (op: string) => (
     <>
       <input type="hidden" name="op" value={op} />
@@ -205,10 +241,11 @@ function UserManage({ u, self, onDone }: { u: AuditUser; self: boolean; onDone: 
   return (
     <div className="flex flex-col divide-y divide-(--color-border)">
       <SettingRow title="Peran" desc="Menentukan apa yang boleh dilakukan akun ini. Sesi aktifnya dimuat ulang dengan izin baru.">
-        <form key={u.role} onSubmit={submit} className="flex flex-col gap-3" {...webmcpFormProps({ name: 'admin_set_user_role', description: "Change a user's role (viewer, editor, admin)." })}>
+        <form key={u.role} onSubmit={submitRole} data-pending={roleOp?.status} className="flex flex-col gap-3" {...webmcpFormProps({ name: 'admin_set_user_role', description: "Change a user's role (viewer, editor, admin)." })}>
           {hidden('role')}
           <RolePicker defaultValue={u.role} label={`Peran ${u.username}`} />
           <Button type="submit" size="sm" variant="secondary" className="self-start">Simpan peran</Button>
+          {roleOp?.status === 'failed' && <p role="alert" className="text-caption text-(--color-error)">{roleOp.error}</p>}
         </form>
       </SettingRow>
       <SettingRow title="Kata sandi" desc="Atur sandi baru lalu berikan ke pemilik akun. Semua sesinya langsung berakhir.">
@@ -251,7 +288,7 @@ function UserManage({ u, self, onDone }: { u: AuditUser; self: boolean; onDone: 
 }
 
 // Form tambah pengguna: tampil di panel detail (bukan dialog). Username diisi otomatis dari nama sampai diubah manual.
-function AddUser({ onDone, onCancel }: { onDone: () => void; onCancel: () => void }) {
+function AddUser({ onDone, onCancel, refresh }: { onDone: () => void; onCancel: () => void; refresh: () => void }) {
   const userRef = useRef<HTMLInputElement>(null)
   const nameRef = useRef<HTMLInputElement>(null)
   const touched = useRef(false)
@@ -267,7 +304,7 @@ function AddUser({ onDone, onCancel }: { onDone: () => void; onCancel: () => voi
         <p className="text-caption text-(--color-muted)">Akun langsung bisa masuk. Berikan username dan sandi awal lewat jalur yang aman.</p>
       </div>
       <form
-        onSubmit={(e) => submitUserForm(e, onDone)}
+        onSubmit={(e) => submitAdd(e, onDone, refresh)}
         className="grid gap-4 md:grid-cols-2"
         {...webmcpFormProps({ name: 'admin_add_user', description: 'Create a new user account with username, display name, role, and password.' })}
       >
@@ -447,6 +484,7 @@ export default function Access({ user }: { user?: string }) {
     void fetchJson<{ users: AuditUser[]; failed: number }>('/api/audit/users').then((res) => {
       if (!live) return
       if (res.ok) {
+        observe(res.data) // op yang sudah termuat di daftar server dilepas dari overlay
         setUsersState({ status: 'ready', users: res.data.users, failed: res.data.failed, at: Date.now() })
       } else {
         setUsersState({ status: res.denied ? 'denied' : 'error' })
@@ -508,9 +546,31 @@ export default function Access({ user }: { user?: string }) {
 
   const bothDenied = usersState.status === 'denied' && logState.status === 'denied'
 
-  const users = usersState.status === 'ready' ? usersState.users : []
+  const serverUsers = useMemo(() => (usersState.status === 'ready' ? usersState.users : []), [usersState])
   const usersAt = usersState.status === 'ready' ? usersState.at : 0
   const failed24h = usersState.status === 'ready' ? usersState.failed : 0
+
+  // Tampilan = daftar server + op pengguna yang tertunda. Tambah yang gagal tetap tampil dengan alasannya sampai di-retry atau ditutup.
+  const ops = usePending((s) => s.ops)
+  const users = useMemo(() => {
+    const merged = overlay(serverUsers, ops, applyUserOp)
+    const failedAdds = ops.filter((o) => o.kind === 'tambah' && o.status === 'failed').map((o) => newUserRow(o.patch as UserPatch, o.at))
+    return [...merged, ...failedAdds.filter((f) => !merged.some((m) => m.username === f.username))]
+  }, [serverUsers, ops])
+  const userOp = (username: string) => ops.filter((o) => (o.kind === 'tambah' || o.kind === 'peran') && (o.patch as UserPatch).username === username).at(-1)
+
+  // Gagal = toast dengan alasan server dan tombol coba lagi, sekali per kegagalan
+  const toasted = useRef(new Set<string>())
+  useEffect(() => {
+    for (const op of ops) {
+      if (op.kind !== 'tambah' && op.kind !== 'peran') continue
+      if (op.status === 'pending') toasted.current.delete(op.id)
+      else if (!toasted.current.has(op.id)) {
+        toasted.current.add(op.id)
+        toast.error(op.error ?? 'Gagal menyimpan', { action: { label: 'Coba lagi', onClick: op.retry } })
+      }
+    }
+  }, [ops])
 
   const filteredUsers = useMemo(() => {
     const q = userSearch.trim().toLowerCase()
@@ -702,8 +762,8 @@ export default function Access({ user }: { user?: string }) {
     ) : (
       <div ref={listRef} role="listbox" aria-label="Daftar pengguna" onKeyDown={nav.onKeyDown}>
         {filteredUsers.map((u) => (
-          <SplitOption key={u.id} id={u.username} href={hrefOf(u.username)} selected={u.username === user && !adding} tabbable={u.username === nav.tabbableId}>
-            <span className="flex items-center gap-3">
+          <SplitOption key={u.username} id={u.username} href={hrefOf(u.username)} selected={u.username === user && !adding} tabbable={u.username === nav.tabbableId}>
+            <span className="flex items-center gap-3" data-pending={userOp(u.username)?.status}>
               <Avatar name={u.name} seed={u.username} size="sm" />
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="flex min-w-0 items-center gap-2">
@@ -711,6 +771,7 @@ export default function Access({ user }: { user?: string }) {
                   {u.username === myUsername && <Badge size="sm">Anda</Badge>}
                 </span>
                 <span className="truncate font-mono text-caption text-(--color-muted)">@{u.username}</span>
+                {userOp(u.username)?.status === 'failed' && <span role="alert" className="text-caption text-(--color-error)">{userOp(u.username)?.error}</span>}
               </span>
               <span className="flex shrink-0 flex-col items-end gap-1">
                 <Badge tone={ROLE[u.role].tone} size="sm">{ROLE[u.role].label}</Badge>
@@ -724,10 +785,10 @@ export default function Access({ user }: { user?: string }) {
 
   const usersDetail = adding ? (
     <div className="mx-auto w-full max-w-[960px] p-4 sm:p-6">
-      <AddUser onDone={() => { setAdding(false); retryUsers() }} onCancel={() => setAdding(false)} />
+      <AddUser onDone={() => setAdding(false)} onCancel={() => setAdding(false)} refresh={retryUsers} />
     </div>
   ) : selUser ? (
-    <UserDetail key={selUser.id} u={selUser} self={selUser.username === myUsername} now={usersAt} log={logState} onDone={retryUsers} />
+    <UserDetail key={selUser.username} u={selUser} self={selUser.username === myUsername} now={usersAt} log={logState} onDone={retryUsers} />
   ) : user ? (
     <div className="mx-auto w-full max-w-[960px] p-4 sm:p-6">
       {usersState.status === 'ready' ? (

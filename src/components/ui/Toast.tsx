@@ -25,7 +25,7 @@ export interface ToastItem {
 
 interface ToastState {
   items: ToastItem[]
-  push: (tone: ToastTone, message: string, opts?: number | ToastOptions) => void
+  push: (tone: ToastTone, message: string, opts?: number | ToastOptions) => number
   dismiss: (id: number) => void
 }
 
@@ -42,6 +42,7 @@ export const useToastStore = create<ToastState>((set) => ({
     const id = nextId++
     // Maks 3 terlihat: yang paling lama dibuang (langsung, tanpa animasi keluar)
     set((s) => ({ items: [...s.items.slice(-(MAX_VISIBLE - 1)), { id, tone, message, durationMs, action: o.action }] }))
+    return id
   },
   dismiss: (id) => set((s) => ({ items: s.items.filter((t) => t.id !== id) })),
 }))
