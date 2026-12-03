@@ -18,8 +18,11 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 TARGET_DIR="$(cd "${TARGET_DIR:-$ROOT_DIR}" && pwd)"
 
-CONTAINER_NAME="campus-netmap-e2e"
+CONTAINER_NAME="${E2E_CONTAINER:-campus-netmap-e2e}"
 E2E_PORT="${E2E_PORT:-5177}"
+# Skrip Playwright yang dijalankan (di scripts/); e2e-optimistic.sh memakai e2e-optimistic.mjs
+SCRIPT_NAME="${E2E_SCRIPT:-e2e-interact.mjs}"
+TARGET_USER=""
 IMAGE_TAG="campus-netmap:e2e-$$"
 MANAGED=0
 BUILT=0
@@ -115,7 +118,25 @@ else
 
   printf '%s\n' "$GATE_PASS" | docker run --rm -i --user "$(id -u):$(id -g)" -e HOME=/tmp -e NETMAP_DATA=/data \
     -v "$DATA_DIR:/data" "$IMAGE_TAG" \
-    node server/cli.ts user add "$GATE_USER" editor >/dev/null
+    node server/cli.ts user add "$GATE_USER" "${E2E_ROLE:-editor}" >/dev/null
+
+  if [ "$SCRIPT_NAME" = "e2e-optimistic.mjs" ]; then
+    step "seed optimistic: pengguna viewer e2e-target, e2e-pass + 5 alarm terbuka"
+    TARGET_USER="e2e-target"
+    target_pass="$(od -An -tx1 -N16 /dev/urandom | tr -d ' \n')"
+    printf '%s\n' "$target_pass" | docker run --rm -i --user "$(id -u):$(id -g)" -e HOME=/tmp -e NETMAP_DATA=/data \
+      -v "$DATA_DIR:/data" "$IMAGE_TAG" \
+      node server/cli.ts user add "$TARGET_USER" viewer >/dev/null
+    PWD_USER="e2e-pass"
+    PWD_PASS="$(od -An -tx1 -N16 /dev/urandom | tr -d ' \n')"
+    printf '%s\n' "$PWD_PASS" | docker run --rm -i --user "$(id -u):$(id -g)" -e HOME=/tmp -e NETMAP_DATA=/data \
+      -v "$DATA_DIR:/data" "$IMAGE_TAG" \
+      node server/cli.ts user add "$PWD_USER" viewer >/dev/null
+    # Alarm dibuat langsung di SQLite data sementara (sebelum server jalan); tidak menyentuh DB live
+    docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e NETMAP_DATA=/data \
+      -v "$DATA_DIR:/data" "$IMAGE_TAG" \
+      node --input-type=module -e "import {DatabaseSync} from 'node:sqlite'; const d = new DatabaseSync('/data/netmap.db'); const s = d.prepare(\"INSERT INTO alarms (device,name,kind,opened,state,suppressed) VALUES ('e2e-alarm',?,'down',?,'open',0)\"); for (let i = 1; i <= 5; i++) s.run('E2E alarm ' + i, Date.now() - i * 1000)" >/dev/null
+  fi
 
   step "mulai container sekali pakai $CONTAINER_NAME di 127.0.0.1:$E2E_PORT"
   CONTAINER_ID="$(docker run -d --name "$CONTAINER_NAME" --label "netmap.e2e.run=$$" --user "$(id -u):$(id -g)" -e HOME=/tmp \
@@ -145,17 +166,17 @@ else
   fi
 fi
 
-export BASE_URL GATE_USER GATE_PASS
+export BASE_URL GATE_USER GATE_PASS TARGET_USER PWD_USER PWD_PASS
 
 step "jalankan Playwright ($BASE_URL)"
 rc=0
 docker run --rm --network host --ipc host --user "$(id -u):$(id -g)" -e HOME=/tmp \
-  -e BASE_URL -e GATE_USER -e GATE_PASS -e OUT=/out -e SEED_DIR=/seed \
+  -e BASE_URL -e GATE_USER -e GATE_PASS -e TARGET_USER -e PWD_USER -e PWD_PASS -e OUT=/out -e SEED_DIR=/seed \
   -v "$OUT_DIR:/out" \
-  -v "$SCRIPT_DIR/e2e-interact.mjs:/gate/e2e-interact.mjs:ro" \
+  -v "$SCRIPT_DIR/$SCRIPT_NAME:/gate/$SCRIPT_NAME:ro" \
   -v "$TARGET_DIR/public/data:/seed:ro" \
   mcr.microsoft.com/playwright:v1.56.1-noble \
-  sh -c 'mkdir -p /tmp/w && cd /tmp/w && npm init -y >/dev/null && npm i --silent --no-audit --no-fund playwright@1.56.1 >/dev/null && cp /gate/e2e-interact.mjs . && node e2e-interact.mjs' \
+  sh -c "mkdir -p /tmp/w && cd /tmp/w && npm init -y >/dev/null && npm i --silent --no-audit --no-fund playwright@1.56.1 >/dev/null && cp /gate/$SCRIPT_NAME . && node $SCRIPT_NAME" \
   || rc=$?
 
 if [ "$rc" -ne 0 ]; then
