@@ -1,5 +1,5 @@
 import { lazy, Suspense, type CSSProperties } from 'react'
-import { cx } from './ui/cx'
+import { cx } from '../ui'
 
 // Lazy: figur Hairline tidak ikut bundle awal. Kotak fallback berukuran sama supaya tata letak tidak lompat.
 const FIGURES = {

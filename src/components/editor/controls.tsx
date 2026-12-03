@@ -4,7 +4,7 @@ import { IconButton as AstryxIconButton } from '@astryxdesign/core/IconButton'
 import { ToggleButton } from '@astryxdesign/core/ToggleButton'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
-import { cx } from '../ui/cx'
+import { cx } from '../../ui'
 
 // Adapter tipis ke Astryx untuk editor: call site lama tetap, markup-nya Astryx.
 // Astryx butuh label teks (aksesibel), jadi teks children diambil dari node.

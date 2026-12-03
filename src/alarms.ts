@@ -3,7 +3,7 @@ import { useMe } from './collab'
 import { useDataStore } from './dataStore'
 import { authed } from './live'
 import { observe, overlay, runOptimistic, usePending, type PendingOp } from './pending'
-import { toast } from './components/ui/Toast'
+import { toast } from './toast'
 
 // Alarm aktif (open + ack) dari /api/alarms, dipoll sendiri (bukan lewat /api/status: poll itu berhenti saat sumber metrik dummy)
 export type AlarmState = 'open' | 'ack' | 'resolved'

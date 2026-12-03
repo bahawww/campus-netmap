@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { cx } from './cx'
+import { cx } from '../../cx'
 import { TONE_BG, TONE_TEXT, type Tone } from '../../formwork/styles'
 
 const SOLID: Record<Tone, string> = {

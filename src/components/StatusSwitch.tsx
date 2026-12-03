@@ -1,5 +1,5 @@
 import { useDataStore } from '../dataStore'
-import { Dot } from '../formwork/ui'
+import { StatusDot } from '@astryxdesign/core/StatusDot'
 import type { DeviceProps } from '../types'
 import { Segmented } from './ui/Segmented'
 
@@ -20,8 +20,8 @@ export default function StatusSwitch({ dev }: { dev: DeviceProps }) {
       className="my-1"
       options={[
         { value: 'ping', label: 'Ping' },
-        { value: 'up', label: <><Dot tone="success" />Normal</>, tone: 'success' },
-        { value: 'down', label: <><Dot tone="error" />Mati</>, tone: 'error' },
+        { value: 'up', label: <><StatusDot variant="success" label="Normal" />Normal</>, tone: 'success' },
+        { value: 'down', label: <><StatusDot variant="error" label="Mati" />Mati</>, tone: 'error' },
       ]}
     />
   )

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { Button, IconButton } from './Button'
 import type { ButtonSize, ButtonVariant, IconButtonVariant } from './buttonStyles'
-import { cx } from './cx'
+import { cx } from '../../cx'
 
 export interface InlineConfirmProps {
   /** Teks tombol pemicu (juga aria-label bila iconOnly). Opsional bila mode terkontrol (`open`). */

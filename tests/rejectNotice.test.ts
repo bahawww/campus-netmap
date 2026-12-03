@@ -8,7 +8,7 @@ let useMapStore: { getState: () => { rejected: string[] } }
 
 beforeAll(async () => {
   ;({ logArr, useSync, useMe } = await import('../src/collab') as never)
-  ;({ useToastStore } = await import('../src/components/ui/Toast') as never)
+  ;({ useToastStore } = await import('../src/toast') as never)
   ;({ useMapStore } = await import('../src/store') as never)
   await import('../src/rejectNotice')
 })

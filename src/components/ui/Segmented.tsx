@@ -1,5 +1,5 @@
 import { useRef, type KeyboardEvent, type ReactNode } from 'react'
-import { cx } from './cx'
+import { cx } from '../../cx'
 
 export type SegmentedTone = 'accent' | 'success' | 'error'
 
