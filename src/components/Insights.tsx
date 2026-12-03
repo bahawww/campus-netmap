@@ -307,7 +307,7 @@ export function ToolsTab({ data }: { data: Data }) {
             {showCoverage && (
               <div className="mt-2.5 rounded-ctl bg-(--color-surface) p-2.5">
                 <label className={cx(label, 'mt-0')}>
-                  Redaman tembok: <span className="tabular-nums">{wallDb} dB</span>
+                  Redaman tembok: <span className="tabular-nums">{unit(wallDb, 'dB')}</span>
                   <input type="range" className={range} min={0} max={12} value={wallDb} onChange={(e) => setWallDb(Number(e.target.value))} />
                 </label>
                 {!building ? (

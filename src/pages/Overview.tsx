@@ -25,7 +25,7 @@ import Shell from '../shell/Shell'
 import { cx } from '../ui'
 import { PageHeader } from '../components/ui/PageHeader'
 import { Panel, RouterLink, StatusText, type Tone } from '../components/Panel'
-import { num } from '../format'
+import { num, pct, unit, THIN_SP } from '../format'
 
 const RANGE_VALUES = ['1h', '24h', '7d'] as const
 const RANGE_OPTS: { value: Range; label: string }[] = [
@@ -96,7 +96,7 @@ function AttentionPanel({ className }: { className?: string }) {
     ? [
         { label: 'Online', value: c.monitored ? `${c.up}/${c.monitored}` : '-' },
         { label: 'Alarm terbuka', value: alarmsOk ? String(openAlarms) : '-' },
-        { label: 'Latensi rata-rata', value: summary ? `${num(summary.latencyMs, 1)} ms` : '-' },
+        { label: 'Latensi rata-rata', value: summary ? unit(summary.latencyMs, 'ms', 1) : '-' },
       ]
     : []
 
@@ -227,9 +227,9 @@ function ThroughputCard({ className }: { className?: string }) {
           title="Throughput router core"
           labels={t.labels}
           series={series}
-          unit=" Gbps"
+          unit={`${THIN_SP}Gbps`}
           height={220}
-          fmt={(v) => (Math.round(v * 10) / 10).toString()}
+          fmt={(v) => num(v, 1)}
         />
       ) : (
         <div role="status" aria-label="Memuat grafik throughput">
@@ -316,7 +316,7 @@ function InfraPressureCard({ className }: { className?: string }) {
               <li key={l.id} className="flex flex-col gap-2">
                 <div className="flex items-center justify-between gap-3">
                   <span className="min-w-0 truncate"><Text type="body">{l.name}</Text></span>
-                  <Text type="body" weight={l.utilPct > 85 ? 'semibold' : 'normal'} hasTabularNumbers>{l.utilPct}%</Text>
+                  <Text type="body" weight={l.utilPct > 85 ? 'semibold' : 'normal'} hasTabularNumbers>{pct(l.utilPct, 0)}</Text>
                 </div>
                 <Meter value={l.utilPct} tone={l.utilPct > 85 ? 'warning' : 'neutral'} label={`Utilisasi ${l.name}`} />
                 <Text type="supporting" color="secondary">{l.note}</Text>

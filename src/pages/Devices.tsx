@@ -20,6 +20,7 @@ import { useDataStore } from '../dataStore'
 import { countStatus, effStatus, useLiveDevices, type St } from '../live'
 import { refreshMetrics, useMetrics } from '../metrics/client'
 import { nearlyFull, portUsage, type PortUse } from '../ports'
+import { unit } from '../format'
 import { devicePath, navigate, onLinkClick, useQueryState, useRoute } from '../router'
 import Shell from '../shell/Shell'
 import { useSplitNav } from '../splitNav'
@@ -359,7 +360,7 @@ export default function Devices({ id }: { id?: string }) {
               <span className="font-mono">{d.ip || 'tanpa IP'}</span> · {d.location}
             </span>
             <span className={cx('shrink-0 tabular-nums', d.st === 'down' && 'text-(--color-error)')}>
-              {d.st === 'down' ? 'timeout' : d.latencyMs !== undefined && d.latencyMs !== null ? `${d.latencyMs} ms` : ''}
+              {d.st === 'down' ? 'timeout' : d.latencyMs !== undefined && d.latencyMs !== null ? unit(d.latencyMs, 'ms', 1) : ''}
             </span>
           </span>
         </SplitOption>

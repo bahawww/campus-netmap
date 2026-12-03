@@ -10,7 +10,7 @@ import { StatStrip } from '../formwork/StatStrip'
 import { cx } from '../components/ui/cx'
 import { PageHeader } from '../components/ui/PageHeader'
 import { Skeleton, TableSkeleton } from '../components/ui'
-import { num, dateTime } from '../format'
+import { num, pct, dateTime } from '../format'
 import { anomalyStateLabel, sevDot, sevLabel } from '../alarmView'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
@@ -206,7 +206,7 @@ export default function Anomalies() {
               {
                 id: 'fp',
                 label: 'Positif palsu',
-                value: `${h.falsePositivePct}%`,
+                value: pct(h.falsePositivePct, 0),
                 note: 'ditandai admin bukan masalah',
               },
             ]}
