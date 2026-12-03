@@ -5,7 +5,7 @@ import { placeArmedAt, saveSelectionAsStamp } from '../../stampActions'
 import { BUILTIN_STAMPS, useStamps, type Stamp } from '../../stamps'
 import { cx, hint, input, item, kbd, section, sub, summary } from '../../ui'
 import { Button } from './controls'
-import { InlineConfirm } from '../ui/InlineConfirm'
+import { ConfirmAction } from '../ConfirmAction'
 import type { EditorCtx } from './ctx'
 
 const TYPE: Record<string, string> = { ap: 'AP', switch: 'switch', router: 'router', server: 'server' }
@@ -34,7 +34,7 @@ export default function StampsSection({ ctx }: { ctx: EditorCtx }) {
         <span className={cx(sub, 'truncate')}>{contents(s) || 'ruangan'}</span>
       </button>
       {!s.builtin && (
-        <InlineConfirm iconOnly iconVariant="ghost" size="sm" danger label={`Hapus stamp ${s.name}`} icon={<X aria-hidden="true" className="size-4 shrink-0" />}
+        <ConfirmAction iconOnly iconVariant="ghost" size="sm" danger label={`Hapus stamp ${s.name}`} icon={<X aria-hidden="true" className="size-4 shrink-0" />}
           question={`Hapus stamp "${s.name}"?`} confirmText="Hapus" onConfirm={() => remove(s.id)} />
       )}
     </li>

@@ -1,9 +1,9 @@
 import { useLayoutEffect, useRef, type ReactNode, type Ref } from 'react'
 import { ArrowLeft } from '../../icons'
 import { onLinkClick } from '../../router'
-import { Button } from './Button'
+import { Button } from '@astryxdesign/core/Button'
 import { cx } from './cx'
-import { Skeleton } from './Skeleton'
+import { Skeleton } from '@astryxdesign/core/Skeleton'
 
 // Panel terbelah gaya Linear/Mail: daftar di kiri (gulir sendiri), detail di kanan. Di bawah lg keduanya jadi dua tampilan
 // bergantian (showDetail) dengan tombol kembali. Posisi gulir daftar dijaga saat detail menutupnya.
@@ -65,9 +65,7 @@ export function SplitPane({
         className={cx('min-h-0 min-w-0 flex-1 overflow-y-auto focus:outline-none print:overflow-visible', !showDetail && 'max-lg:hidden print:block')}
       >
         <div className="sticky top-0 z-10 border-b border-(--color-border) bg-(--color-bg) p-2 lg:hidden print:hidden">
-          <Button variant="ghost" icon={<ArrowLeft aria-hidden="true" className="size-4" />} onClick={onBack}>
-            {backLabel}
-          </Button>
+          <Button label={backLabel} variant="ghost" icon={<ArrowLeft aria-hidden="true" className="size-4" />} onClick={onBack} />
         </div>
         {detail}
       </section>
@@ -112,8 +110,8 @@ export function ListSkeleton({ rows = 8, label }: { rows?: number; label: string
     <div role="status" aria-label={label} className="flex flex-col">
       {Array.from({ length: rows }, (_, i) => (
         <div key={i} className="flex flex-col gap-2 border-b border-(--color-border) px-3 py-3">
-          <Skeleton className="h-4 w-2/3" />
-          <Skeleton className="h-3.5 w-1/2" />
+          <Skeleton width="67%" height={16} />
+          <Skeleton width="50%" height={14} />
         </div>
       ))}
       <span className="sr-only">{label}</span>

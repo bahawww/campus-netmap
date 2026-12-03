@@ -9,11 +9,10 @@ import { exportLabels, exportPdf, exportXlsx } from '../report'
 import { useMapStore } from '../store'
 import { usePinUi } from '../pins'
 import { check, chip, chk, cx, hint, label, range, select as selectCls, sub } from '../ui'
-import { Badge } from './ui/Badge'
-import { Button } from './ui/Button'
-import { buttonCls } from './ui/buttonStyles'
-import { DeviceHistorySkeleton } from './ui/Skeleton'
-import { StatusBadge } from './ui/StatusBadge'
+import { Badge } from '@astryxdesign/core/Badge'
+import { Button } from '@astryxdesign/core/Button'
+import { DeviceHistorySkeleton } from './Skeletons'
+import { DeviceStatus } from './DeviceStatus'
 import { floorLabel } from '../dataUtil'
 import { onLinkClick } from '../router'
 import { MAP } from '../mapPalette'
@@ -101,8 +100,8 @@ export function LiveTab({ data }: { data: Data }) {
         <div className="flex flex-wrap items-baseline justify-between gap-2 tabular-nums">
           <div className="flex flex-wrap items-baseline gap-2">
             <span className="text-body font-title text-(--color-fg)">{up}/{list.length} Normal</span>
-            {down > 0 && <StatusBadge status="down" label={`${down} mati`} compact />}
-            {none > 0 && <Badge size="sm" tone="neutral">{none} tidak dipantau</Badge>}
+            {down > 0 && <DeviceStatus tone="down" label={`${down} mati`} />}
+            {none > 0 && <Badge variant="neutral" label={`${none} tidak dipantau`} />}
           </div>
           <span className="text-caption text-(--color-muted)">
             {!enabled ? 'Ping dimatikan' : monitored ? `${monitored} · ${SOURCE_NAME[source]} (${source === 'librenms' ? '60' : '15'} dtk)` : stale ? SOURCE_NAME[source] : 'belum ada IP valid'}
@@ -141,7 +140,7 @@ export function LiveTab({ data }: { data: Data }) {
                   className="flex w-full cursor-pointer items-center gap-2 rounded-ctl px-2 py-1.5 text-left transition-colors duration-(--motion-dur-fast) hover:bg-(--color-surface)"
                   onClick={() => select(d.id, d.level, d.building)}
                 >
-                  <StatusBadge status="down" compact />
+                  <DeviceStatus tone="down" />
                   <span className="min-w-0 flex-1 truncate font-title text-(--color-fg)">{d.name}</span>
                   <small className="shrink-0 text-caption text-(--color-muted)">{b?.name ?? ''} · {fl}</small>
                 </button>
@@ -155,7 +154,7 @@ export function LiveTab({ data }: { data: Data }) {
         <div className={secHead}>
           <span>Backbone &amp; antar lantai</span>
           <span className="flex items-center gap-1.5 tabular-nums">
-            {bbDown > 0 && <Badge size="sm" tone="error">{bbDown} terganggu</Badge>}
+            {bbDown > 0 && <Badge variant="error" label={`${bbDown} terganggu`} />}
             {bb.length > 0 && <span className="text-(--color-muted)">({bb.length})</span>}
           </span>
         </div>
@@ -166,7 +165,7 @@ export function LiveTab({ data }: { data: Data }) {
             {bb.map((r) => (
               <button key={r.l.id} type="button" className="flex w-full cursor-pointer flex-col items-start rounded-ctl px-2 py-1.5 text-left transition-colors duration-(--motion-dur-fast) hover:bg-(--color-surface)" onClick={() => select(r.x.properties.id, r.x.properties.level, r.x.properties.building)}>
                 <div className="flex w-full items-center gap-1.5">
-                  {r.down.length ? <Badge size="sm" tone="error" dot>Terganggu</Badge> : <span className="size-2 shrink-0 rounded-full bg-(--color-success)" role="img" aria-label="Normal" />}
+                  {r.down.length ? <Badge variant="error" label="Terganggu" /> : <span className="size-2 shrink-0 rounded-full bg-(--color-success)" role="img" aria-label="Normal" />}
                   <span className="min-w-0 flex-1 truncate font-title text-(--color-fg)">{r.x.properties.name} ↔ {r.y.properties.name}</span>
                 </div>
                 <small className={cx(sub, 'tabular-nums')}>{r.m.scope === 'backbone' ? 'Backbone' : 'Antar lantai'} · {r.l.kind} · {unit(r.m.meters, 'm', 0)} · {r.where}{r.down.length ? ` · ${r.down.join(', ')} mati` : ''}</small>
@@ -184,17 +183,14 @@ export function LiveTab({ data }: { data: Data }) {
           <div className="divide-y divide-(--color-border)">
             {[...events].reverse().slice(0, 10).map((e, i) => (
               <button key={`${e.t}-${e.id}-${i}`} type="button" className="flex w-full cursor-pointer items-center gap-2 rounded-ctl px-2 py-1.5 text-left transition-colors duration-(--motion-dur-fast) hover:bg-(--color-surface)" onClick={() => { const d = devices.features.find((f) => f.properties.id === e.id)?.properties; if (d) select(d.id, d.level, d.building) }}>
-                <StatusBadge status={e.status === 'up' ? 'up' : 'down'} compact />
+                <DeviceStatus tone={e.status === 'up' ? 'up' : 'down'} />
                 <span className="min-w-0 flex-1 truncate font-title text-(--color-fg)">{e.name}</span>
                 <small className="shrink-0 text-caption text-(--color-muted) tabular-nums">{fmtAgo(e.t)} lalu</small>
               </button>
             ))}
           </div>
         )}
-        <a href="/pemantauan" className={cx(buttonCls({ variant: 'ghost', size: 'sm' }), 'mt-2 w-full justify-between text-(--color-accent)')} onClick={(e) => onLinkClick(e)}>
-          <span>Buka pemantauan perangkat</span>
-          <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
-        </a>
+        <Button href="/pemantauan" label="Buka pemantauan perangkat" variant="ghost" size="sm" width="100%" endContent={<ArrowRight aria-hidden="true" className="size-4 shrink-0" />} onClick={(e) => onLinkClick(e)} />
       </section>
     </div>
   )
@@ -237,11 +233,11 @@ function SpofSection({ data, g }: { data: Data; g: ReturnType<typeof buildGraph>
         <div className="divide-y divide-(--color-border)">
           {shown.map((r) => (
             <button key={r.id} type="button" className="flex w-full cursor-pointer items-start gap-2 rounded-ctl px-2 py-1.5 text-left transition-colors duration-(--motion-dur-fast) hover:bg-(--color-surface)" onClick={() => setHl(r.hl)}>
-              <Badge size="sm" tone="warning">{r.kind === 'device' ? 'Perangkat' : 'Kabel'}</Badge>
+              <Badge variant="warning" label={r.kind === 'device' ? 'Perangkat' : 'Kabel'} />
               <span className="min-w-0 flex-1 text-(--color-fg)">{r.text}</span>
             </button>
           ))}
-          {rows.length > shown.length && <Button variant="ghost" size="sm" className="mt-1 w-full" onClick={() => setAll(true)}>Tampilkan {rows.length - shown.length} lainnya</Button>}
+          {rows.length > shown.length && <span className="inline-flex mt-1"><Button label={`Tampilkan ${rows.length - shown.length} lainnya`} variant="ghost" size="sm" onClick={() => setAll(true)} width="100%" /></span>}
         </div>
       )}
     </section>
@@ -345,13 +341,13 @@ export function ToolsTab({ data }: { data: Data }) {
           <select className={selectCls} value={b} onChange={(e) => setB(e.target.value)}><option value="">(pilih)</option>{list.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
         </label>
         {a && b && a !== b && (path
-          ? <p className={cx(hint, 'my-1.5 tabular-nums')}><strong className="font-title text-(--color-fg)">{unit(path.meters, 'm', 1)}</strong> · {path.links.length} kabel · {path.nodes.map(name).join(' → ')} <Button variant="secondary" size="sm" className="ml-1" onClick={runPath}>Sorot</Button></p>
+          ? <p className={cx(hint, 'my-1.5 tabular-nums')}><strong className="font-title text-(--color-fg)">{unit(path.meters, 'm', 1)}</strong> · {path.links.length} kabel · {path.nodes.map(name).join(' → ')} <span className="inline-flex ml-1"><Button label="Sorot" variant="secondary" size="sm" onClick={runPath} /></span></p>
           : <p className={cx(hint, 'my-1.5')}>Tidak ada jalur kabel antara keduanya.</p>)}
         <label className={label}>Dampak jika mati
           <select className={selectCls} value={imp} onChange={(e) => setImp(e.target.value)}><option value="">(pilih)</option>{list.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
         </label>
-        {impact && <p className={cx(hint, 'my-1.5 tabular-nums')}><strong className="font-title text-(--color-fg)">{impact.affected.length}</strong> perangkat ikut terputus{impact.affected.length ? `: ${impact.affected.map(name).join(', ')}` : ''}. {impact.lostLinks.length} kabel hilang. <Button variant="secondary" size="sm" className="ml-1" onClick={runImpact}>Sorot</Button></p>}
-        {hl && <Button variant="ghost" size="sm" className="mt-1" onClick={() => setHl(null)}>Hapus sorotan ({hl.kind === 'path' ? 'jalur' : 'dampak'})</Button>}
+        {impact && <p className={cx(hint, 'my-1.5 tabular-nums')}><strong className="font-title text-(--color-fg)">{impact.affected.length}</strong> perangkat ikut terputus{impact.affected.length ? `: ${impact.affected.map(name).join(', ')}` : ''}. {impact.lostLinks.length} kabel hilang. <span className="inline-flex ml-1"><Button label="Sorot" variant="secondary" size="sm" onClick={runImpact} /></span></p>}
+        {hl && <span className="inline-flex mt-1"><Button label={`Hapus sorotan (${hl.kind === 'path' ? 'jalur' : 'dampak'})`} variant="ghost" size="sm" onClick={() => setHl(null)} /></span>}
       </section>
 
       <SpofSection data={data} g={g} />
@@ -359,15 +355,9 @@ export function ToolsTab({ data }: { data: Data }) {
       <section className="border-t border-(--color-border) pt-3">
         <div className={secHead}><span>Laporan &amp; ekspor</span></div>
         <div className="my-2 flex flex-wrap gap-1.5">
-          <Button variant="secondary" size="sm" loading={busy === 'pdf'} disabled={!!busy} onClick={() => run('pdf', () => exportPdf(data, buildingId ? { building: buildingId } : undefined, live))}>
-            {`PDF ${buildingId ? 'gedung ini' : 'semua gedung'}`}
-          </Button>
-          <Button variant="secondary" size="sm" loading={busy === 'xlsx'} disabled={!!busy} onClick={() => run('xlsx', () => exportXlsx(data, live))}>
-            Excel inventaris
-          </Button>
-          <Button variant="secondary" size="sm" loading={busy === 'qr'} disabled={!!busy} title="Label tempel dengan QR: dipindai membuka peta di perangkat itu" onClick={() => run('qr', () => exportLabels(data, location.origin, buildingId ? { building: buildingId } : undefined))}>
-            {`Label QR ${buildingId ? 'gedung ini' : 'semua'}`}
-          </Button>
+          <Button label={`PDF ${buildingId ? 'gedung ini' : 'semua gedung'}`} variant="secondary" size="sm" isLoading={busy === 'pdf'} isDisabled={!!busy} onClick={() => run('pdf', () => exportPdf(data, buildingId ? { building: buildingId } : undefined, live))} />
+          <Button label="Excel inventaris" variant="secondary" size="sm" isLoading={busy === 'xlsx'} isDisabled={!!busy} onClick={() => run('xlsx', () => exportXlsx(data, live))} />
+          <Button label={`Label QR ${buildingId ? 'gedung ini' : 'semua'}`} variant="secondary" size="sm" isLoading={busy === 'qr'} isDisabled={!!busy} tooltip="Label tempel dengan QR: dipindai membuka peta di perangkat itu" onClick={() => run('qr', () => exportLabels(data, location.origin, buildingId ? { building: buildingId } : undefined))} />
         </div>
         <p className={hint}>PDF: denah per lantai + tabel perangkat, kabel &amp; BOM. Excel: sheet Perangkat, Kabel &amp; BOM Kabel.</p>
       </section>

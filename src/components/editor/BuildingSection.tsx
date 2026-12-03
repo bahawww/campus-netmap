@@ -3,7 +3,7 @@ import { sizeM, type Pt } from '../../geo'
 import { check, chk, cx, err, h2, hint, input, list as listCls, row, section, select as selectCls, sub, summary, tools } from '../../ui'
 import { Button, IconButton } from './controls'
 import { Segmented } from './controls'
-import { InlineConfirm } from '../ui/InlineConfirm'
+import { ConfirmAction } from '../ConfirmAction'
 import { type EditorCtx } from './ctx'
 import { ColorPick } from './shared'
 import FloorShape from './FloorShape'
@@ -119,7 +119,7 @@ export default function BuildingSection({ ctx }: { ctx: EditorCtx }) {
               const ids = mergeBl.filter((id) => data.buildings.some((b) => b.id === id))
               return <>
                 <div className={cx(row, 'flex-wrap')}>
-                  <InlineConfirm
+                  <ConfirmAction
                     variant="secondary"
                     size="md"
                     disabled={!ids.length}
@@ -142,7 +142,7 @@ export default function BuildingSection({ ctx }: { ctx: EditorCtx }) {
             })()}
           </>
         ) : <p className={hint}>Gabung butuh minimal 2 gedung.</p>}
-        <InlineConfirm
+        <ConfirmAction
           variant="danger"
           size="md"
           className="mt-2"

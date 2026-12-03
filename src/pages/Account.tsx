@@ -9,7 +9,7 @@ import { useMe } from '../collab'
 import { authed } from '../live'
 import Shell from '../shell/Shell'
 import { cx } from '../ui'
-import { Skeleton } from '../components/ui/Skeleton'
+import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { PageHeader } from '../components/ui/PageHeader'
 import { toast, useToastStore } from '../components/ui/Toast'
 import { Avatar } from '../account/Avatar'
@@ -79,7 +79,7 @@ export default function Account() {
         <PageHeader title="Akun saya" subtitle="Profil, izin, dan keamanan akun yang sedang masuk." />
 
         <div className="flex items-center gap-4">
-          {username ? <Avatar name={name} seed={username} size="lg" /> : <Skeleton className="size-16 rounded-full" />}
+          {username ? <Avatar name={name} seed={username} size="lg" /> : <span className="inline-flex overflow-hidden rounded-full"><Skeleton width={64} height={64} radius={0} /></span>}
           <div className="flex min-w-0 flex-col gap-1">
             <span className="truncate text-page font-title text-(--color-fg)">{name}</span>
             <span className="flex flex-wrap items-center gap-2">

@@ -7,7 +7,7 @@ import { Button, Check, IconButton } from './controls'
 import { NumField } from '../inspectors'
 import { webmcpFormProps, webmcpParamProps } from '../../webmcp'
 import { toast } from '../ui/Toast'
-import { InlineConfirm } from '../ui/InlineConfirm'
+import { ConfirmAction } from '../ConfirmAction'
 import { type EditorCtx } from './ctx'
 import { ColorPick } from './shared'
 import { DEF } from './consts'
@@ -87,7 +87,7 @@ export default function StructureTab({ ctx }: { ctx: EditorCtx }) {
                   if (level === f.level) setLevel(f.level - 1); else if (level === f.level - 1) setLevel(f.level)
                 }}
               />
-              <InlineConfirm
+              <ConfirmAction
                 iconOnly
                 iconVariant="ghost"
                 size="sm"
@@ -115,7 +115,7 @@ export default function StructureTab({ ctx }: { ctx: EditorCtx }) {
         return <>
           <p className={hint}>Centang 2 lantai atau lebih. Isinya pindah ke lantai terendah yang dicentang, lantai lainnya dihapus.</p>
           <div className={cx(row, 'flex-wrap')}>
-            <InlineConfirm
+            <ConfirmAction
               variant="secondary"
               size="md"
               disabled={ls.length < 2}

@@ -1,11 +1,5 @@
-// Kelas Tailwind bersama komponen Formwork (tombol dibangun di atas primitif Button, warna nada tetap satu sumber).
+// Kelas Tailwind bersama komponen Formwork (warna nada tetap satu sumber).
 import type { CSSProperties } from 'react'
-import { buttonCls, iconButtonCls } from '../components/ui/buttonStyles'
-
-export const solidBtn = buttonCls({ variant: 'primary', size: 'md' })
-export const outlineBtn = buttonCls({ variant: 'secondary', size: 'md' })
-export const smallBtn = buttonCls({ variant: 'secondary', size: 'sm' })
-export const iconBtn = iconButtonCls({ variant: 'secondary', size: 'md' })
 export const linkCls = 'inline-flex cursor-pointer items-center gap-1 rounded-chip text-caption text-(--color-accent) hover:underline focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2'
 
 export type Tone = 'success' | 'warning' | 'error' | 'neutral' | 'accent'

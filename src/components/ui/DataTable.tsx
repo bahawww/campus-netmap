@@ -1,7 +1,7 @@
 import { createContext, useContext, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp, ArrowUpDown } from '../../icons'
 import { cx } from './cx'
-import { fieldCls } from './fieldStyles'
+import { inputSm } from '../../ui'
 
 export type TableDensity = 'compact' | 'default'
 export type SortDir = 'asc' | 'desc' | null
@@ -249,7 +249,7 @@ export function DataTable<T>({
             <select
               value={sortBy ?? ''}
               onChange={(e) => onSort(e.target.value)}
-              className={cx(fieldCls({ size: 'sm' }), 'flex-1 enabled:cursor-pointer')}
+              className={cx(inputSm, 'flex-1 enabled:cursor-pointer')}
             >
               <option value="" disabled>Pilih kolom</option>
               {columns.filter((c) => c.sortable).map((c) => (

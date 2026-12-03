@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { cx } from './cx'
-import { Button } from './Button'
+import { Button } from '@astryxdesign/core/Button'
 
 // Satu EmptyState kanonis untuk halaman penuh maupun panel samping (PLAN.md §4). Tanpa garis tepi; ikon digambar garis tipis 1,5.
 export function EmptyState({
@@ -24,7 +24,7 @@ export function EmptyState({
   compact?: boolean
   className?: string
 }) {
-  const cta = action ?? (actionLabel && onAction ? <Button size="sm" onClick={onAction}>{actionLabel}</Button> : null)
+  const cta = action ?? (actionLabel && onAction ? <Button label={actionLabel} size="sm" onClick={onAction} /> : null)
   return (
     <div
       role="status"

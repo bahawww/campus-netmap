@@ -9,7 +9,7 @@ import { PIN_NOTE_MAX, PIN_TITLE_MAX, pinsToGeoJSON, usePinUi, type SpatialPin }
 import type { Building } from '../types'
 import { cx, input } from '../ui'
 import PinEditForm from './PinEditForm'
-import { Button } from './ui/Button'
+import { Button } from '@astryxdesign/core/Button'
 
 const FLOOR_ZOOM = 17.5
 const POPUP_CLS = 'font-sans text-caption text-(--color-fg) [&_.maplibregl-popup-close-button]:size-6 [&_.maplibregl-popup-close-button]:rounded-ctl [&_.maplibregl-popup-close-button]:text-base [&_.maplibregl-popup-close-button]:text-(--color-muted) [&_.maplibregl-popup-content]:px-3 [&_.maplibregl-popup-content]:py-2.5'
@@ -140,8 +140,8 @@ export default function PinsLayer({ pins, buildings, show3d, showLabels, pal, on
               onChange={(e) => setNote(e.target.value)}
             />
             <div className="flex items-center gap-1.5 pt-0.5">
-              <Button type="submit" variant="primary" size="sm" disabled={!title.trim()}>Simpan</Button>
-              <Button type="button" variant="secondary" size="sm" onClick={() => { setDraftPin(null); setTitle(''); setNote('') }}>Batal</Button>
+              <Button label="Simpan" type="submit" variant="primary" size="sm" isDisabled={!title.trim()} />
+              <Button label="Batal" type="button" variant="secondary" size="sm" onClick={() => { setDraftPin(null); setTitle(''); setNote('') }} />
             </div>
           </form>
         </Popup>
@@ -172,31 +172,9 @@ export default function PinsLayer({ pins, buildings, show3d, showLabels, pal, on
                 </div>
                 {editable && (
                   <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => setEditingPinId(selectedPin.id)}
-                    >
-                      Ubah
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => useDataStore.getState().resolvePin(selectedPin.id, selectedPin.status !== 'resolved')}
-                    >
-                      {selectedPin.status === 'resolved' ? 'Buka lagi' : 'Selesai'}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="text-(--color-error)"
-                      onClick={() => { useDataStore.getState().removePin(selectedPin.id); selectPin(null) }}
-                    >
-                      Hapus
-                    </Button>
+                    <Button label="Ubah" type="button" variant="secondary" size="sm" onClick={() => setEditingPinId(selectedPin.id)} />
+                    <Button label={selectedPin.status === 'resolved' ? 'Buka lagi' : 'Selesai'} type="button" variant="secondary" size="sm" onClick={() => useDataStore.getState().resolvePin(selectedPin.id, selectedPin.status !== 'resolved')} />
+                    <Button label="Hapus" type="button" variant="destructive" size="sm" onClick={() => { useDataStore.getState().removePin(selectedPin.id); selectPin(null) }} />
                   </div>
                 )}
               </>

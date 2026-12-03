@@ -3,10 +3,9 @@
 import { useId, type CSSProperties, type ReactNode } from 'react'
 import { TrendingDown, TrendingUp } from '../icons'
 import { cx } from '../components/ui/cx'
-import { Badge } from '../components/ui/Badge'
+import { Badge } from '@astryxdesign/core/Badge'
 import { TONE_BG, type Tone } from './styles'
 
-export { Segmented } from '../components/ui/Segmented'
 export { EmptyState } from '../components/ui/EmptyState'
 
 // ---- Kartu bento: kepala opsional (judul, subjudul, meta), isi, kaki opsional
@@ -42,7 +41,7 @@ export function Card({ title, subtitle, meta, children, footer, className, id, v
 // ---- Titik status + lencana (BadgeDot memakai primitif Badge)
 export const Dot = ({ tone, square }: { tone: Tone; square?: boolean }) => <span aria-hidden="true" className={cx('inline-block size-2 shrink-0', square ? 'rounded-none' : 'rounded-full', TONE_BG[tone])} />
 export function BadgeDot({ tone, children, className }: { tone: Tone; children: ReactNode; className?: string }) {
-  return <Badge tone={tone} dot className={className}>{children}</Badge>
+  return <span className={className}><Badge variant={tone === 'accent' ? 'info' : tone} label={children} /></span>
 }
 
 // ---- Delta KPI: panah + teks bernada (positif hijau, negatif merah)
