@@ -107,7 +107,7 @@ const ACTIONS = [
     changed: (p) => `return document.body.innerText.includes(${JSON.stringify(`E2E jadwal ${p.n}`)})`,
     trigger: async (page, p, arm) => {
       await page.getByRole('textbox', { name: /^Judul/ }).fill(`E2E jadwal ${p.n}`)
-      await choose(page, page.getByRole('combobox', { name: /^Cakupan/ }), 'all', 'Semua perangkat')
+      await choose(page, page.getByRole('combobox', { name: /^Cakupan/ }), 'all', 'Semua')
       // Mulai/Selesai: pemilih tanggal+jam Astryx; bawaan form (sekarang s.d. +2 jam) sudah valid
       await arm()
       await page.getByRole('button', { name: 'Jadwalkan', exact: true }).click()
@@ -132,11 +132,10 @@ const ACTIONS = [
     changed: (p) => `return !document.querySelector('[role=tabpanel]')?.innerText.includes(${JSON.stringify(`E2E hapus ${p.n}`)})`,
     trigger: async (page, p, arm) => {
       const row = page.getByText(`E2E hapus ${p.n}`, { exact: true }).locator('xpath=ancestor::*[.//button[normalize-space()="Hapus"]][1]')
-      await row.getByRole('button', { name: 'Hapus', exact: true }).click()
       await arm()
-      await page.getByRole('alertdialog').getByRole('button', { name: 'Hapus', exact: true }).click()
+      await row.getByRole('button', { name: 'Hapus', exact: true }).click() // tanpa dialog: Urungkan ada di toast
     },
-    item: (page) => page.getByRole('tabpanel'),
+    item: (page, p) => page.getByRole('row').filter({ hasText: `E2E hapus ${p.n}` }), // baris kembali; banner alasan di atas tabel bukan bagian baris
     server: async (page) => rows(await getJson(page, '/api/maintenance'), 'windows').length,
     expect: (before) => before - 1,
   },

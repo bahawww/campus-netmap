@@ -42,7 +42,7 @@ describe('pagar kebersihan Fase 6b (Alarm, Anomali, Pemantauan, AreaChart)', () 
     }
   })
 
-  it('Alarms.tsx memakai Astryx TabList/SegmentedControl/Table, AlertDialog untuk hapus, dan Selector/DateTimeInput di form', () => {
+  it('Alarms.tsx memakai Astryx TabList/SegmentedControl/Table, hapus seketika dengan Urungkan (tanpa dialog), dan Selector/DateTimeInput di form', () => {
     const src = read('src/pages/Alarms.tsx')
     expect(src).toContain('<TabList')
     expect(src).toContain('<Tab ')
@@ -51,7 +51,7 @@ describe('pagar kebersihan Fase 6b (Alarm, Anomali, Pemantauan, AreaChart)', () 
     expect(src).toContain('<TextInput')
     expect(src).toContain('<Selector')
     expect(src).toContain('<DateTimeInput')
-    expect(src).toContain('<AlertDialog')
+    expect(src).not.toContain('<AlertDialog') // hapus optimistic: Urungkan di toast menggantikan dialog konfirmasi
     expect(src).not.toContain('confirmDialog(')
     expect(src).not.toMatch(/\bwindow\.confirm\s*\(|\bconfirm\s*\(/)
     expect(src).toContain('<Table')
