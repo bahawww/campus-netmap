@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
-import { Button, IconButton } from './Button'
-import type { ButtonSize, ButtonVariant, IconButtonVariant } from './buttonStyles'
-import { cx } from '../../cx'
+import { Button } from '@astryxdesign/core/Button'
+import { IconButton } from '@astryxdesign/core/IconButton'
+import { cx } from '../ui'
 
-export interface InlineConfirmProps {
+export interface ConfirmActionProps {
   /** Teks tombol pemicu (juga aria-label bila iconOnly). Opsional bila mode terkontrol (`open`). */
   label?: string
   /** Teks pertanyaan konfirmasi yang tampil di tempat. */
@@ -14,42 +14,34 @@ export interface InlineConfirmProps {
   confirmText: string
   /** Label tombol batal (bawaan: 'Batal'). */
   cancelText?: string
-  /** Aksi destruktif: tombol konfirmasi memakai danger-solid dan kontainer diberi tint error. */
+  /** Aksi destruktif: tombol konfirmasi memakai gaya destructive dan kontainer diberi tint error. */
   danger?: boolean
   /** Dipanggil sekali saat tombol konfirmasi diklik. */
   onConfirm: () => void | Promise<void>
   /** Dipanggil saat konfirmasi dibatalkan (klik Batal / Esc). */
   onCancel?: () => void
-  /** Ukuran tombol pemicu; bawaan 'md'. */
-  size?: ButtonSize
-  /** Varian tombol pemicu; bawaan danger ? 'danger' : 'secondary'. */
-  variant?: ButtonVariant
-  /** Ikon untuk tombol pemicu. */
+  size?: 'sm' | 'md' | 'lg'
+  variant?: 'primary' | 'cta' | 'secondary' | 'ghost' | 'danger' | 'danger-solid'
   icon?: ReactNode
   /** Pemicu berupa IconButton (tanpa teks); label dipakai sebagai aria-label. */
   iconOnly?: boolean
-  /** Varian IconButton bila iconOnly=true; bawaan 'ghost'. */
-  iconVariant?: IconButtonVariant
-  /** Tooltip tombol pemicu. */
+  iconVariant?: 'secondary' | 'ghost' | 'map'
   title?: string
-  /** Nonaktifkan pemicu dan konfirmasi. */
   disabled?: boolean
-  /** Status memuat pada tombol pemicu. */
   loading?: boolean
   /** Mode terkontrol (mis. konfirmasi dipicu setelah pilih file atau dari menu). */
   open?: boolean
-  /** Callback perubahan status terbuka pada mode terkontrol. */
   onOpenChange?: (open: boolean) => void
-  /** Hentikan propagasi klik ke elemen induk (mis. baris daftar yang dapat diklik). */
   stopPropagation?: boolean
-  /** Kelas tambahan untuk wrapper konfirmasi (dan pemicu bila tidak terkontrol). */
   className?: string
-  /** Kelas tambahan khusus untuk tombol pemicu. */
   triggerClassName?: string
 }
 
+const VARIANT = { primary: 'primary', cta: 'primary', secondary: 'secondary', ghost: 'ghost', danger: 'destructive', 'danger-solid': 'destructive' } as const
+
 // Konfirmasi inline di tempat (tanpa modal/popover): klik pertama membuka pertanyaan + [Aksi] [Batal], fokus ke Batal, Esc = batal.
-export function InlineConfirm({
+// Astryx belum punya konfirmasi inline; Popover mengubahnya jadi melayang, jadi strukturnya tetap di sini.
+export function ConfirmAction({
   label,
   question,
   body,
@@ -71,7 +63,7 @@ export function InlineConfirm({
   stopPropagation = false,
   className,
   triggerClassName,
-}: InlineConfirmProps) {
+}: ConfirmActionProps) {
   const controlled = open !== undefined
   const [internalOpen, setInternalOpen] = useState(false)
   const isOpen = !disabled && (controlled ? open : internalOpen)
@@ -90,7 +82,7 @@ export function InlineConfirm({
     onCancel?.()
   }
 
-  const arm = (e: MouseEvent<HTMLButtonElement>) => {
+  const arm = (e: MouseEvent) => {
     if (stopPropagation) e.stopPropagation()
     if (disabled || loading) return
     if (controlled) onOpenChange?.(true)
@@ -139,39 +131,36 @@ export function InlineConfirm({
 
   if (!isOpen) {
     if (controlled) return null
-    if (iconOnly && icon) {
-      return (
+    const trigger = iconOnly && icon
+      ? (
         <IconButton
           ref={triggerRef}
           label={label ?? confirmText}
           icon={icon}
-          variant={iconVariant}
+          variant={iconVariant === 'map' ? 'secondary' : iconVariant}
           size={size}
-          title={title}
-          disabled={disabled || loading}
-          className={cx(className, triggerClassName)}
+          tooltip={title}
+          isDisabled={disabled || loading}
           onClick={arm}
         />
       )
-    }
-    return (
-      <Button
-        ref={triggerRef}
-        variant={variant ?? (danger ? 'danger' : 'secondary')}
-        size={size}
-        icon={icon}
-        title={title}
-        disabled={disabled}
-        loading={loading}
-        className={cx(className, triggerClassName)}
-        onClick={arm}
-      >
-        {label}
-      </Button>
-    )
+      : (
+        <Button
+          ref={triggerRef}
+          label={label ?? ''}
+          variant={variant ? VARIANT[variant] : danger ? 'destructive' : 'secondary'}
+          size={size}
+          icon={icon}
+          tooltip={title}
+          isDisabled={disabled}
+          isLoading={loading}
+          onClick={arm}
+        />
+      )
+    return <span className={cx('inline-flex', className, triggerClassName)}>{trigger}</span>
   }
 
-  const actionSize: ButtonSize = size === 'lg' ? 'md' : 'sm'
+  const actionSize = size === 'lg' ? 'md' : 'sm'
 
   return (
     <div
@@ -192,22 +181,8 @@ export function InlineConfirm({
         {body && <p className="mt-1 text-caption whitespace-pre-line text-(--color-muted)">{body}</p>}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Button
-          variant={danger ? 'danger-solid' : 'primary'}
-          size={actionSize}
-          disabled={disabled || loading}
-          onClick={confirm}
-        >
-          {confirmText}
-        </Button>
-        <Button
-          ref={cancelRef}
-          variant="secondary"
-          size={actionSize}
-          onClick={cancel}
-        >
-          {cancelText}
-        </Button>
+        <Button label={confirmText} variant={danger ? 'destructive' : 'primary'} size={actionSize} isDisabled={disabled || loading} onClick={confirm} />
+        <Button ref={cancelRef} label={cancelText} variant="secondary" size={actionSize} onClick={cancel} />
       </div>
     </div>
   )

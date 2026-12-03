@@ -9,7 +9,8 @@ import { Panel } from '../components/Panel'
 import { StatStrip } from '../formwork/StatStrip'
 import { cx } from '../ui'
 import { PageHeader } from '../components/PageHeader'
-import { Skeleton, TableSkeleton } from '../components/ui'
+import { Skeleton } from '@astryxdesign/core/Skeleton'
+import { TableSkeleton } from '../components/Skeletons'
 import { num, pct, dateTime } from '../format'
 import { anomalyStateLabel, sevDot, sevLabel } from '../alarmView'
 import { Banner } from '@astryxdesign/core/Banner'
@@ -176,10 +177,10 @@ export default function Anomalies() {
         <>
         {!h ? (
           <div className="grid grid-cols-2 gap-3 border-y border-(--color-border) py-4 lg:grid-cols-4" aria-busy="true" aria-label="Memuat ringkasan anomali">
-            <Skeleton className="h-16" />
-            <Skeleton className="h-16" />
-            <Skeleton className="h-16" />
-            <Skeleton className="h-16" />
+            <Skeleton height={64} />
+            <Skeleton height={64} />
+            <Skeleton height={64} />
+            <Skeleton height={64} />
           </div>
         ) : (
           <StatStrip
@@ -248,7 +249,7 @@ export default function Anomalies() {
                 height={220}
               />
             ) : (
-              <Skeleton className="h-[220px] w-full" />
+              <Skeleton width="100%" height={220} />
             )}
           </Panel>
 
@@ -259,9 +260,9 @@ export default function Anomalies() {
           >
             {!h ? (
               <div className="flex flex-col gap-2">
-                <Skeleton className="h-12 w-full" />
-                <Skeleton className="h-12 w-full" />
-                <Skeleton className="h-12 w-full" />
+                <Skeleton width="100%" height={48} />
+                <Skeleton width="100%" height={48} />
+                <Skeleton width="100%" height={48} />
               </div>
             ) : active.length > 0 ? (
               <ul className="flex flex-col">

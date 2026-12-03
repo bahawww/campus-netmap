@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, Move, Upload } from '../icons'
 import { useDataStore } from '../dataStore'
-import { Button } from './ui/Button'
-import { InlineConfirm } from './ui/InlineConfirm'
+import { Button } from '@astryxdesign/core/Button'
+import { ConfirmAction } from './ConfirmAction'
 import { NumField } from './inspectors'
 import { fitPlan, unpin, usePlan, usePlanUpload } from '../plan'
 import { importPlan } from '../planActions'
@@ -31,14 +31,7 @@ export default function PlanPanel({ building, level }: { building: Building; lev
     if (file) importPlan(building, level, file).catch(() => {}) // ganti gambar: posisi lama dipertahankan; alasan gagal tampil inline dari store
   }
   const fileBtn = (text: string, withIcon = false) => (
-    <Button
-      variant="secondary"
-      size="md"
-      icon={withIcon ? <Upload aria-hidden="true" className="size-4 shrink-0" /> : undefined}
-      onClick={() => input.current?.click()}
-    >
-      {text}
-    </Button>
+    <Button label={text} variant="secondary" size="md" icon={withIcon ? <Upload aria-hidden="true" className="size-4 shrink-0" /> : undefined} onClick={() => input.current?.click()} />
   )
 
   const m = Number(measured), r = Number(real)
@@ -55,18 +48,10 @@ export default function PlanPanel({ building, level }: { building: Building; lev
         <label className={chk}><input type="checkbox" className={check} checked={!!plan.locked} onChange={(e) => set({ locked: e.target.checked })} /> Kunci (tanpa handle sudut)</label>
         <label className={label}>Transparansi: {Math.round(plan.opacity * 100)}% <input type="range" className={range} min={10} max={100} value={Math.round(plan.opacity * 100)} onChange={(e) => set({ opacity: Number(e.target.value) / 100 })} /></label>
         <div className={tools}>
-          <Button
-            variant={adjust ? 'primary' : 'secondary'}
-            size="md"
-            disabled={plan.hidden || plan.locked}
-            icon={adjust ? <Check aria-hidden="true" className="size-4 shrink-0" /> : <Move aria-hidden="true" className="size-4" />}
-            onClick={() => setAdjust(!adjust)}
-          >
-            {adjust ? 'Selesai geser' : 'Geser denah'}
-          </Button>
-          <Button variant="secondary" size="md" disabled={plan.locked} onClick={() => setRect(fitPlan(building.outline as Pt[], plan.ratio))}>Pas ke gedung</Button>
+          <Button label={adjust ? 'Selesai geser' : 'Geser denah'} variant={adjust ? 'primary' : 'secondary'} size="md" isDisabled={plan.hidden || plan.locked} icon={adjust ? <Check aria-hidden="true" className="size-4 shrink-0" /> : <Move aria-hidden="true" className="size-4" />} onClick={() => setAdjust(!adjust)} />
+          <Button label="Pas ke gedung" variant="secondary" size="md" isDisabled={plan.locked} onClick={() => setRect(fitPlan(building.outline as Pt[], plan.ratio))} />
         </div>
-        {plan.corners && <div className={tools}><Button variant="secondary" size="md" disabled={plan.locked} onClick={() => setRect({})}>Lepas pin sudut</Button></div>}
+        {plan.corners && <div className={tools}><Button label="Lepas pin sudut" variant="secondary" size="md" isDisabled={plan.locked} onClick={() => setRect({})} /></div>}
         <p className={cx(hint, 'my-2')}>Seret empat titik sudut di peta untuk menyelaraskan gambar (pin sudut). Atau seret berkas gambar ke peta.</p>
         {adjust && <p className={cx(hint, 'my-2')}>Seret di peta untuk menggeser gambar. Objek lain tidak bisa dipilih selama mode ini.</p>}
         <div className={grid2}>
@@ -79,11 +64,11 @@ export default function PlanPanel({ building, level }: { building: Building; lev
           <label className={label}>Sebenarnya (m) <input className={inputCls} type="number" step="0.01" disabled={plan.locked} value={real} onChange={(e) => setReal(e.target.value)} /></label>
         </div>
         <div className={tools}>
-          <Button variant="secondary" size="md" disabled={!scaleOk || plan.locked} onClick={() => { setRect({ width: plan.width * (r / m) }); setMeasured(''); setReal('') }}>Terapkan skala{scaleOk ? ` (×${num((r / m), 3)})` : ''}</Button>
+          <Button label={`Terapkan skala${scaleOk ? ` (×${num((r / m), 3)})` : ''}`} variant="secondary" size="md" isDisabled={!scaleOk || plan.locked} onClick={() => { setRect({ width: plan.width * (r / m) }); setMeasured(''); setReal('') }} />
         </div>
         <div className={tools}>
           {fileBtn('Ganti gambar…')}
-          <InlineConfirm
+          <ConfirmAction
             variant="danger"
             size="md"
             label="Hapus denah"

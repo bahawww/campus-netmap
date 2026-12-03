@@ -18,7 +18,8 @@ import Shell from '../shell/Shell'
 import { cx } from '../ui'
 import { ListSkeleton, SplitOption, SplitPane } from '../components/SplitPane'
 import { PageHeader } from '../components/PageHeader'
-import { Skeleton, TableSkeleton } from '../components/ui/Skeleton'
+import { Skeleton } from '@astryxdesign/core/Skeleton'
+import { TableSkeleton } from '../components/Skeletons'
 import { toast } from '../toast'
 import { pct, unit, dateTime } from '../format'
 
@@ -580,9 +581,9 @@ export default function Laporan({ building }: { building?: string }) {
           <section aria-label="Memuat ringkasan SLA" className="grid grid-cols-2 gap-px overflow-hidden rounded-card border border-(--color-border) bg-(--color-border) @xl:grid-cols-4 print:hidden">
             {Array.from({ length: 4 }, (_, i) => (
               <div key={i} className="flex flex-col gap-2 bg-(--color-bg) p-4">
-                <Skeleton className="h-3.5 w-24" />
-                <Skeleton className="h-7 w-20" />
-                <Skeleton className="h-3 w-28" />
+                <Skeleton width={96} height={14} />
+                <Skeleton width={80} height={28} />
+                <Skeleton width={112} height={12} />
               </div>
             ))}
           </section>

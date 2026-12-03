@@ -13,11 +13,12 @@ import { chip, cx, h2, hint, input, item, kbd, select as selectCls, sub } from '
 import DeviceIcon from './DeviceIcon'
 import type { Building, DeviceProps, DeviceType, Devices, RoomProps } from '../types'
 import { webmcpFormProps, webmcpParamProps } from '../webmcp'
-import { Button, IconButton } from './ui/Button'
+import { Button } from '@astryxdesign/core/Button'
+import { IconButton } from '@astryxdesign/core/IconButton'
 import { EmptyState as AstryxEmptyState } from '@astryxdesign/core/EmptyState'
 import { Button as AstryxButton } from '@astryxdesign/core/Button'
 import { EmptyFigure } from './EmptyFigure'
-import { StatusBadge } from './ui/StatusBadge'
+import { DeviceStatus } from './DeviceStatus'
 import { TabPanel } from './TabPanel'
 import { Tab, TabList } from '@astryxdesign/core/TabList'
 import { List, ListItem } from '@astryxdesign/core/List'
@@ -69,7 +70,7 @@ function DeviceRow({ d, id, selected, kbdActive, down, name, line2, extra, onSel
       <span className="flex items-center gap-2 font-title">
         <DeviceIcon type={d.type} />
         <span className="min-w-0 flex-1 truncate">{name}</span>
-        {down && <StatusBadge status="down" compact />}
+        {down && <DeviceStatus tone="down" />}
       </span>
       <small className={cx(sub, 'ml-4.5 truncate font-mono')}>{line2}</small>
       {extra}
@@ -288,15 +289,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
             )}
           </form>
           {onCollapse && (
-            <IconButton
-              label="Sembunyikan panel"
-              title="Sembunyikan panel (Ctrl+\)"
-              variant="ghost"
-              size="sm"
-              className="max-[700px]:hidden"
-              icon={<PanelLeftClose aria-hidden="true" className="size-4 shrink-0" />}
-              onClick={onCollapse}
-            />
+            <span className="inline-flex max-[700px]:hidden"><IconButton label="Sembunyikan panel" tooltip="Sembunyikan panel (Ctrl+\)" variant="ghost" size="sm" icon={<PanelLeftClose aria-hidden="true" className="size-4 shrink-0" />} onClick={onCollapse} /></span>
           )}
         </div>
 
@@ -495,9 +488,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                             })}
                           </div>
                           {!showAll && list.length > 100 && (
-                            <Button variant="secondary" size="sm" className="mt-2 w-full" onClick={() => setShowAll(true)}>
-                              Tampilkan semua ({list.length})
-                            </Button>
+                            <span className="inline-flex mt-2"><Button label={`Tampilkan semua (${list.length})`} variant="secondary" size="sm" onClick={() => setShowAll(true)} width="100%" /></span>
                           )}
                         </>
                       )}
@@ -619,7 +610,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                                     key={b.id}
                                     label={<span className="block truncate font-title">{b.name}</span>}
                                     onClick={() => setBuilding(b.id)}
-                                    endContent={down > 0 ? <StatusBadge status="down" label={`${down} mati`} compact /> : undefined}
+                                    endContent={down > 0 ? <DeviceStatus tone="down" label={`${down} mati`} /> : undefined}
                                     description={
                                       <span className="block">
                                         <span className="block text-caption text-(--color-muted) tabular-nums">{b.floors.length} lantai, {total} perangkat{none > 0 ? `, ${none} tidak dipantau` : ''}</span>
@@ -679,7 +670,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                           icon={<EmptyFigure name="Elevator" label="Elevator: lantai ini kosong" surface="var(--color-bg)" />}
                           title="Tidak ada perangkat di lantai ini"
                           description="Tidak ada perangkat yang cocok dengan filter di lantai ini."
-                          actions={<Button variant="secondary" size="sm" onClick={() => { setStatusFilter('all'); TYPES.forEach((t) => { if (!types[t]) toggleType(t) }) }}>Tampilkan semua</Button>}
+                          actions={<Button label="Tampilkan semua" variant="secondary" size="sm" onClick={() => { setStatusFilter('all'); TYPES.forEach((t) => { if (!types[t]) toggleType(t) }) }} />}
                         />
                       ) : (
                         <div className="space-y-0.5">
@@ -687,9 +678,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                             <DeviceRow key={d.id} d={d} selected={d.id === selectedId} down={isDown(d)} name={d.name} line2={<>{d.ip || '–'}{d.room ? ` · ${d.room}` : ''}</>} onSelect={() => select(d.id, d.level, d.building)} />
                           ))}
                           {!showAll && list.length > 100 && (
-                            <Button variant="secondary" size="sm" className="mt-2 w-full" onClick={() => setShowAll(true)}>
-                              Tampilkan semua ({list.length})
-                            </Button>
+                            <span className="inline-flex mt-2"><Button label={`Tampilkan semua (${list.length})`} variant="secondary" size="sm" onClick={() => setShowAll(true)} width="100%" /></span>
                           )}
                         </div>
                       )}
@@ -707,17 +696,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
 
       {canEdit(role) && onEnterEdit && (
         <div className="flex-none border-t border-(--color-border) px-4 py-3">
-          <Button
-            variant="secondary"
-            size="sm"
-            className="w-full"
-            icon={<PencilRuler aria-hidden="true" className="size-4 shrink-0" />}
-            onPointerEnter={onPreloadEditor}
-            onFocus={onPreloadEditor}
-            onClick={onEnterEdit}
-          >
-            Edit peta
-          </Button>
+          <Button label="Edit peta" variant="secondary" size="sm" icon={<PencilRuler aria-hidden="true" className="size-4 shrink-0" />} onPointerEnter={onPreloadEditor} onFocus={onPreloadEditor} onClick={onEnterEdit} width="100%" />
         </div>
       )}
     </aside>
