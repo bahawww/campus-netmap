@@ -14,6 +14,8 @@ import { useTheme } from './theme'
 
 const DigitalTwin = lazy(() => import('./pages/DigitalTwin'))
 const Overview = lazy(() => import('./pages/Overview'))
+// Halaman cek fondasi Astryx: hanya dev, jadi di-tree-shake dari build produksi
+const AstryxSmoke = import.meta.env.DEV ? lazy(() => import('./pages/AstryxSmoke')) : null
 const Devices = lazy(() => import('./pages/Devices'))
 const Anomalies = lazy(() => import('./pages/Anomalies'))
 const Access = lazy(() => import('./pages/Access'))
@@ -43,7 +45,8 @@ export default function App() {
   return (
     <Theme theme={themes[defaultThemeSlug]} mode={mode}>
     <Suspense fallback={fallback}>
-      {path === '/' ? <Overview />
+      {AstryxSmoke && path === '/__astryx' ? <AstryxSmoke />
+        : path === '/' ? <Overview />
         : path === '/digital-twin' ? <DigitalTwin />
         : path === '/perangkat' || detail ? <Devices id={detail ? decodeURIComponent(detail[1]) : undefined} />
         : path === '/anomali' ? <Anomalies />
