@@ -1,9 +1,10 @@
 // Inventaris perangkat (/perangkat, /perangkat/:id): panel terbelah. Kiri daftar dengan faset tersinkron URL (status, jenis
 // termasuk Server, gedung, port, pencarian, urutan), kanan detail perangkat terpilih (DeviceDetail). Status live dari
 // useDataStore + useLiveDevices; metrik dari /api/metrics.
-import { Suspense, lazy, useId, useMemo, useRef, useState, type AnchorHTMLAttributes } from 'react'
-import { ArrowDown, ArrowUp, RotateCcw, Search, Server } from '../icons'
+import { Fragment, Suspense, lazy, useId, useMemo, useRef, useState, type AnchorHTMLAttributes } from 'react'
+import { ArrowDown, ArrowUp, ChevronRight, RotateCcw, Search } from '../icons'
 import { useAlarms } from '../alarms'
+import { Badge } from '@astryxdesign/core/Badge'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
@@ -14,7 +15,9 @@ import { Tab, TabList } from '@astryxdesign/core/TabList'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import DeviceIcon from '../components/DeviceIcon'
 import { DeviceStatus, type DeviceStatusTone } from '../components/DeviceStatus'
-import { ListSkeleton, SplitOption, SplitPane } from '../components/SplitPane'
+import { PageHeader } from '../components/PageHeader'
+import { ListRow, Meta } from '../components/Row'
+import { ListSkeleton, SplitEmpty, SplitOption, SplitPane } from '../components/SplitPane'
 import { PanelSkeleton } from '../components/Skeletons'
 import { cx } from '../ui'
 import { useDataStore } from '../dataStore'
@@ -76,6 +79,8 @@ interface DeviceRow {
   building: string
   level: number
   location: string
+  buildingName: string
+  floorName: string
   st: St
   statusTone: DeviceStatusTone
   latencyMs: number | null | undefined
@@ -102,8 +107,8 @@ export default function Devices({ id }: { id?: string }) {
   const [sortDir, setSortDir] = useQueryState<SortOrder>('arah', 'asc', DIR_VALS)
 
   const where = useMemo(() => {
-    const m = new Map<string, string>()
-    for (const b of data?.buildings ?? []) for (const f of b.floors) m.set(`${b.id}:${f.level}`, `${b.name.trim()} ${f.name.trim()}`)
+    const m = new Map<string, { b: string; f: string }>()
+    for (const b of data?.buildings ?? []) for (const f of b.floors) m.set(`${b.id}:${f.level}`, { b: b.name.trim(), f: f.name.trim() })
     return m
   }, [data])
 
@@ -123,6 +128,7 @@ export default function Devices({ id }: { id?: string }) {
         const m = metricsById.get(p.id)
         const score = m?.score ?? null
         const inMaint = maintSet.has(p.id)
+        const at = where.get(`${p.building}:${p.level}`)
         const statusTone: DeviceStatusTone = inMaint
           ? 'maintenance'
           : st === 'down'
@@ -139,7 +145,9 @@ export default function Devices({ id }: { id?: string }) {
           type: p.type,
           building: p.building,
           level: p.level,
-          location: where.get(`${p.building}:${p.level}`) ?? '-',
+          location: at ? `${at.b} ${at.f}` : '-',
+          buildingName: at?.b ?? '-',
+          floorName: at?.f ?? '',
           st,
           statusTone,
           latencyMs: st === 'down' ? null : (m?.latencyMs ?? undefined),
@@ -235,18 +243,13 @@ export default function Devices({ id }: { id?: string }) {
   const listHeader = (
     <>
       <div className="flex items-baseline justify-between gap-2">
-        <h1 className="text-title font-title text-(--color-fg)">Perangkat</h1>
+        <span className="text-body font-title text-(--color-fg)">Daftar perangkat</span>
         {data && (
           <span className="tabular-nums text-caption text-(--color-muted)">
             {rows.length} dari {all.length}
           </span>
         )}
       </div>
-      {data && (
-        <p className="text-caption text-(--color-muted)">
-          {counts.up} online, {counts.down} mati{warn ? `, ${warn} peringatan AI` : ''}
-        </p>
-      )}
       <TextInput
         type="search"
         label="Cari hostname, IP, atau lokasi"
@@ -267,20 +270,35 @@ export default function Devices({ id }: { id?: string }) {
           <Tab value="none" label="Tanpa data" />
         </TabList>
       </div>
-      <div className="flex items-center justify-between gap-2">
-        <Button
-          size="sm"
-          variant="ghost"
-          label={`Jenis, gedung, urutan${advancedActive ? ` (${advancedActive})` : ''}`}
-          aria-expanded={advancedOpen}
-          aria-controls={advancedId}
-          onClick={() => setAdvancedOpen((v) => !v)}
-        />
-        {hasFilters && (
-          <Button size="sm" variant="ghost" label="Reset" icon={<RotateCcw aria-hidden="true" className="size-4 shrink-0" />} onClick={resetFilters} />
-        )}
-      </div>
-      <div id={advancedId} hidden={!advancedOpen} className="grid grid-cols-2 gap-2">
+      {/* Baris disclosure selebar header: hover sampai tepi, garis rambut header tepat di bawahnya */}
+      <div className="-mx-3 -mb-3 flex flex-col">
+        <div className="flex items-center">
+          <button
+            type="button"
+            aria-expanded={advancedOpen}
+            aria-controls={advancedId}
+            onClick={() => setAdvancedOpen((v) => !v)}
+            className="flex min-h-10 min-w-0 flex-1 items-center gap-2 px-3 py-2 text-left text-body text-(--color-fg) transition-[background-color] duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--color-accent)"
+          >
+            <ChevronRight
+              aria-hidden="true"
+              className={cx('size-4 shrink-0 text-(--color-muted) transition-[rotate] duration-(--motion-dur-fast) ease-(--motion-ease-out) motion-reduce:transition-none', advancedOpen && 'rotate-90')}
+            />
+            <span className="truncate">Jenis, gedung, urutan</span>
+            {advancedActive > 0 && (
+              <span className="shrink-0">
+                <Badge label={String(advancedActive)} />
+                <span className="sr-only"> filter aktif</span>
+              </span>
+            )}
+          </button>
+          {hasFilters && (
+            <span className="shrink-0 pr-2">
+              <Button size="sm" variant="ghost" label="Reset" icon={<RotateCcw aria-hidden="true" className="size-4 shrink-0" />} onClick={resetFilters} />
+            </span>
+          )}
+        </div>
+        <div id={advancedId} hidden={!advancedOpen} className="enter grid grid-cols-2 gap-2 rule-t p-3">
         <Selector
           label="Filter jenis"
           isLabelHidden
@@ -323,6 +341,7 @@ export default function Devices({ id }: { id?: string }) {
           value={portFilter === 'full'}
           onChange={(checked) => setPortFilter(checked ? 'full' : 'all')}
         />
+        </div>
       </div>
     </>
   )
@@ -348,22 +367,30 @@ export default function Devices({ id }: { id?: string }) {
       />
     </div>
   ) : (
-    <div ref={listRef} role="listbox" aria-label="Daftar perangkat" onKeyDown={nav.onKeyDown}>
+    <div ref={listRef} role="listbox" aria-label="Daftar perangkat" onKeyDown={nav.onKeyDown} className="fade-in">
       {rows.map((d) => (
         <SplitOption key={d.id} id={d.id} href={hrefOf(d.id)} selected={d.id === id} tabbable={d.id === nav.tabbableId}>
-          <span className="flex items-center gap-2">
-            <DeviceIcon type={d.type} />
-            <span className="min-w-0 flex-1 truncate text-body font-title text-(--color-fg)">{d.name}</span>
-            <DeviceStatus tone={d.statusTone} />
-          </span>
-          <span className="mt-0.5 flex items-center justify-between gap-2 pl-6 text-caption text-(--color-muted)">
-            <span className="min-w-0 truncate">
-              <span className="font-mono">{d.ip || 'tanpa IP'}</span> · {d.location}
-            </span>
-            <span className={cx('shrink-0 tabular-nums', d.st === 'down' && 'text-(--color-error)')}>
-              {d.st === 'down' ? 'timeout' : d.latencyMs !== undefined && d.latencyMs !== null ? unit(d.latencyMs, 'ms', 1) : ''}
-            </span>
-          </span>
+          <ListRow
+            lead={<DeviceIcon type={d.type} />}
+            title={d.name}
+            emphasis={d.st === 'down'}
+            meta={
+              <Meta
+                items={[
+                  <Fragment key="ip"><span className="font-mono">{d.ip || 'tanpa IP'}</span></Fragment>,
+                  // gedung + lantai satu item terakhir: nama gedung panjang ikut terpotong, bukan meluber
+                  <Fragment key="at">{d.buildingName}{d.floorName && <><span aria-hidden="true" className="mx-1.5 text-(--color-subtle)">·</span>{d.floorName}</>}</Fragment>,
+                ]}
+                lastTitle={d.location}
+              />
+            }
+            trail={<DeviceStatus tone={d.statusTone} />}
+            trailSub={
+              d.st === 'down' ? <span className="text-(--color-error)">timeout</span>
+                : d.latencyMs !== undefined && d.latencyMs !== null ? unit(d.latencyMs, 'ms', 1)
+                  : undefined
+            }
+          />
         </SplitOption>
       ))}
     </div>
@@ -372,6 +399,13 @@ export default function Devices({ id }: { id?: string }) {
   return (
     <Shell crumbs={crumbs} bleed="split">
       <SplitPane
+        band={
+          <PageHeader
+            density="compact"
+            title="Perangkat"
+            subtitle={data ? [`${counts.up} online`, `${counts.down} mati`, warn ? `${warn} peringatan AI` : ''].filter(Boolean).join(' · ') : undefined}
+          />
+        }
         listLabel="Daftar perangkat"
         detailLabel="Detail perangkat"
         listHeader={
@@ -409,15 +443,12 @@ export default function Devices({ id }: { id?: string }) {
               <DeviceDetailPane key={id} id={id} onClose={closeDetail} />
             </Suspense>
           ) : (
-            <div className="flex h-full items-center justify-center p-6">
-              <div className="w-full max-w-md">
-                <EmptyState
-                  icon={<Server aria-hidden="true" className="size-6" />}
-                  title="Pilih perangkat"
-                  description="Pilih perangkat di daftar untuk melihat telemetri, port, dan lokasinya. Tekan J dan K atau tombol panah untuk berpindah."
-                />
-              </div>
-            </div>
+            <SplitEmpty
+              figure="Cabinet"
+              label="Lemari perangkat"
+              title="Pilih perangkat"
+              description="Pilih perangkat di daftar untuk melihat telemetri, port, dan lokasinya."
+            />
           )
         }
       />

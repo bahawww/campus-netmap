@@ -1,27 +1,30 @@
 // Detail perangkat kanonis, dirender di panel kanan halaman Perangkat (/perangkat/:id): identitas, status alarm aktif,
 // telemetri, analisis AI adaptif, lokasi di digital twin (tanpa membocorkan seleksi global ke /digital-twin), info perangkat,
 // port SNMP, dan rekomendasi. Satu kolom: lebar panel tergantung layar, bukan tata letak 12 kolom.
-import { useCallback, useEffect, useState, type AnchorHTMLAttributes } from 'react'
+import { Fragment, useCallback, useEffect, useState, type AnchorHTMLAttributes } from 'react'
 import { MapProvider } from 'react-map-gl/maplibre'
-import { Check, ChevronRight, Copy, Map as MapIcon } from '../icons'
+import { ArrowRight, Check, Copy, Map as MapIcon } from '../icons'
 import { alarmAction, isOpen, useAlarms } from '../alarms'
 import { usePending } from '../pending'
 import { canEdit, useMe } from '../collab'
 import DeviceIcon from '../components/DeviceIcon'
 import MapView from '../components/MapView'
 import { DeviceStatus, type DeviceStatusTone } from '../components/DeviceStatus'
+import { PageHeader } from '../components/PageHeader'
+import { ListRow, Meta } from '../components/Row'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { MetadataList, MetadataListItem } from '@astryxdesign/core/MetadataList'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
+import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Table } from '@astryxdesign/core/Table'
 import { Tab, TabList } from '@astryxdesign/core/TabList'
 import { toast } from '../toast'
 import { useDataStore } from '../dataStore'
 import { AreaChart } from '../formwork/AreaChart'
-import { linkCls, type Tone } from '../formwork/styles'
+import { type Tone } from '../formwork/styles'
 import { Panel } from '../components/Panel'
 import { ProgressBar } from '@astryxdesign/core/ProgressBar'
 import { StatStrip } from '../formwork/StatStrip'
@@ -49,6 +52,14 @@ const PORT_STATUS: Record<Detail['ports']['rows'][number]['status'], { tone: Dev
   down: { tone: 'down', label: 'Mati' },
   warning: { tone: 'warning', label: 'Peringatan' },
   anomaly: { tone: 'warning', label: 'Anomali' },
+}
+
+const DOT: Record<DeviceStatusTone, 'success' | 'warning' | 'error' | 'neutral'> = {
+  up: 'success',
+  warning: 'warning',
+  down: 'error',
+  unknown: 'neutral',
+  maintenance: 'neutral',
 }
 
 const sign = (v: number, fmt: (n: number) => string) => `${v > 0 ? '+' : ''}${fmt(v)}`
@@ -135,10 +146,7 @@ function Location({ id, d }: { id: string; d: Detail }) {
       title="Lokasi di digital twin"
       subtitle={`${d.device.buildingName} ${d.device.floorName}${d.device.room ? `, ${d.device.room}` : ''}`}
       footer={
-        <a href={href} onClick={(e) => onLinkClick(e, { transition: true })} className={linkCls}>
-          Buka di peta penuh
-          <ChevronRight aria-hidden="true" className="size-4 shrink-0" />
-        </a>
+        <Button size="sm" variant="ghost" label="Buka di peta penuh" href={href} as={SpaLink} endContent={<ArrowRight aria-hidden="true" className="size-4 shrink-0" />} />
       }
     >
       <div
@@ -242,7 +250,7 @@ function Why({ d }: { d: Detail }) {
       title="Kenapa AI menandai perangkat ini?"
       subtitle={a.detail}
       meta={
-        <span className="flex flex-col items-end">
+        <span className="flex flex-col items-start @md:items-end">
           <span className={cx('text-value font-figure tabular-nums', tone === 'error' ? 'text-(--color-error)' : 'text-(--color-warning)')}>
             {num(a.score, 2)}
           </span>
@@ -261,7 +269,7 @@ function Why({ d }: { d: Detail }) {
           { name: 'Baseline', values: a.baselineSeries, tone: 'neutral', label: `Baseline ${a.baselineSeries[a.baselineSeries.length - 1]} ${a.unit}` },
         ]}
       />
-      <div className="flex flex-col gap-3 border-t border-(--color-border) pt-3">
+      <div className="flex flex-col gap-3 rule-t pt-3">
         <div className="flex items-center justify-between gap-3 text-body">
           <span className="text-(--color-fg)">Kontribusi fitur ke skor</span>
           <span className="text-caption tabular-nums text-(--color-muted)">
@@ -299,10 +307,8 @@ function Ports({ d, className }: { d: Detail; className?: string }) {
       title="Antarmuka dan port"
       subtitle="Data utilisasi dan error per antarmuka perangkat"
       meta={
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="tabular-nums text-caption text-(--color-muted)">
-            {d.ports.total} port, {rows.length} ditampilkan
-          </span>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <Meta className="tabular-nums" items={[`${d.ports.total} port`, `${rows.length} ditampilkan`]} />
           {issueCount > 0 && (
             <TabList value={filter} onChange={(v) => setFilter(v as 'all' | 'issue')} size="sm">
               <Tab value="all" label="Semua" />
@@ -312,7 +318,9 @@ function Ports({ d, className }: { d: Detail; className?: string }) {
         </div>
       }
     >
-      <div role="region" aria-label="Tabel antarmuka dan port" className="overflow-x-auto">
+      {/* Tabel hanya bila wadah >= 36rem (DT2); di bawahnya baris kartu, tanpa gulir horizontal */}
+      <div className="@container">
+      <div role="region" aria-label="Tabel antarmuka dan port" className="hidden @xl:block">
         <Table
           data={rows}
           idKey="name"
@@ -337,6 +345,40 @@ function Ports({ d, className }: { d: Detail; className?: string }) {
             },
           ]}
         />
+      </div>
+      <div className="@xl:hidden">
+        {rows.length ? (
+          <ul aria-label="Daftar antarmuka dan port" className="-my-2.5 divide-rule">
+            {rows.map((p) => (
+              <ListRow
+                key={p.name}
+                as="li"
+                className="py-2.5"
+                lead={<StatusDot variant={DOT[PORT_STATUS[p.status].tone]} label={PORT_STATUS[p.status].label} />}
+                title={p.name}
+                meta={
+                  <Meta
+                    items={[
+                      PORT_STATUS[p.status].label,
+                      <Fragment key="vlan">VLAN <span className="font-mono">{p.vlan}</span></Fragment>,
+                      <span key="err" className={p.errors === '0' ? undefined : 'text-(--color-error)'}>{p.errors} galat</span>,
+                    ]}
+                    lastTitle={`${p.errors} galat`}
+                  />
+                }
+                trail={pct(p.utilPct, 0)}
+                trailSub="utilisasi"
+              />
+            ))}
+          </ul>
+        ) : (
+          <EmptyState
+            isCompact
+            title="Tidak ada antarmuka untuk ditampilkan"
+            description={filter === 'issue' ? 'Semua antarmuka beroperasi normal tanpa error.' : 'Belum ada data antarmuka dari perangkat ini.'}
+          />
+        )}
+      </div>
       </div>
     </Panel>
   )
@@ -450,7 +492,7 @@ export default function DeviceDetailPane({ id, onClose }: { id: string; onClose:
   }
 
   return (
-    <div className={frame}>
+    <div className={cx(frame, 'fade-in')}>
       {error && (
         <Banner
           status="warning"
@@ -461,16 +503,19 @@ export default function DeviceDetailPane({ id, onClose }: { id: string; onClose:
         />
       )}
 
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <h2 className="flex flex-wrap items-center gap-2.5 text-title font-title text-(--color-fg)">
+      <PageHeader
+        as="h2"
+        title={
+          <span className="inline-flex min-w-0 items-center gap-2.5">
             <DeviceIcon type={d.device.type} className="size-5 shrink-0" />
-            {d.device.name}
-            <DeviceStatus tone={statusTone} />
-          </h2>
-          <span className="flex flex-wrap items-center gap-2 text-caption text-(--color-muted)">
+            <span className="min-w-0 break-words">{d.device.name}</span>
+          </span>
+        }
+        badge={<DeviceStatus tone={statusTone} />}
+        subtitle={
+          <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
             {d.device.ip ? (
-              <span className="inline-flex items-center gap-1 rounded-ctl bg-(--color-surface) py-0.5 pr-0.5 pl-2 font-mono text-(--color-fg)">
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-ctl bg-(--color-surface) py-0.5 pr-0.5 pl-2 font-mono text-caption text-(--color-fg)">
                 <span>{d.device.ip}</span>
                 <IconButton
                   size="sm"
@@ -481,13 +526,16 @@ export default function DeviceDetailPane({ id, onClose }: { id: string; onClose:
                 />
               </span>
             ) : (
-              <span>tanpa IP</span>
+              <span className="text-caption">tanpa IP</span>
             )}
-            <span>{[d.info.role, `${d.device.buildingName} ${d.device.floorName}`, d.device.room].filter(Boolean).join(', ')}</span>
+            <Meta
+              className="flex-1"
+              items={[d.info.role, `${d.device.buildingName} ${d.device.floorName}`, d.device.room]}
+            />
           </span>
-        </div>
-        {toMap}
-      </div>
+        }
+        actions={toMap}
+      />
 
       <ActiveAlarmBanner id={id} />
 
@@ -532,16 +580,13 @@ export default function DeviceDetailPane({ id, onClose }: { id: string; onClose:
       {d.anomaly ? (
         <Why d={d} />
       ) : (
-        <div
+        <ListRow
           role="status"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-card bg-(--color-surface) px-4 py-3 text-body"
-        >
-          <div className="flex flex-wrap items-center gap-3">
-            <DeviceStatus tone="up" label="AI normal" />
-            <span className="text-(--color-fg)">Tidak ada anomali di atas ambang 0.80 untuk perangkat ini.</span>
-          </div>
-          <span className="text-caption text-(--color-muted)">Pemantauan trafik, latensi, dan pola klien aktif</span>
-        </div>
+          className="rounded-card bg-(--color-surface) px-4 py-3"
+          lead={<StatusDot variant="success" label="AI normal" />}
+          title={`Tidak ada anomali di atas ambang ${num(0.8, 2)}`}
+          meta={<Meta items={['AI normal', 'Pemantauan trafik, latensi, dan pola klien aktif']} />}
+        />
       )}
 
       <Ports d={d} />
