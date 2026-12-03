@@ -50,6 +50,7 @@ describe('pengguna: overlay', () => {
   it('poll di tengah op tidak membatalkan overlay; op lepas saat server memuat perubahan', async () => {
     runOptimistic({ kind: 'tambah', target: 'pengguna', patch: { username: 'eko', role: 'editor' }, send: async () => ok(), landed: (s: { users: UserRow[] }) => s.users.some((u) => u.username === 'eko') })
     await vi.waitFor(() => expect(usePending.getState().ops[0].sent).toBe(true))
+    await new Promise((r) => setTimeout(r, 0)) // respons 2xx sudah diproses (acked)
     observe(server([row('admin')])) // poll lama: belum memuat perubahan
     expect(overlay([row('admin')], usePending.getState().ops, applyUserOp).map((u) => u.username)).toEqual(['admin', 'eko'])
     observe(server([row('admin'), row('eko')])) // poll yang memuat perubahan

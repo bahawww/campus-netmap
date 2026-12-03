@@ -59,6 +59,7 @@ describe('optimistic: simpan versi', () => {
     vi.spyOn(api, 'save').mockResolvedValue(ok())
     saveVersion('Tes')
     await vi.waitFor(() => expect(usePending.getState().ops[0].sent).toBe(true))
+    await new Promise((r) => setTimeout(r, 0)) // respons 2xx sudah diproses (acked)
     await vi.waitFor(() => expect(api.versions).toHaveBeenCalled())
     expect(usePending.getState().ops.length).toBe(1)
   })
