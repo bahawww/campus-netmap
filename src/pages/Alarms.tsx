@@ -1,5 +1,5 @@
 // Alarm, Riwayat, Pemeliharaan & Anomali. Alarm aktif dan riwayat berupa panel terbelah (AlarmSplit, /alarm/:id); pemeliharaan dan anomali tetap halaman penuh.
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent } from 'react'
 import { Wrench } from '../icons'
 import { fetchAlarms, isOpen, maintAction, refreshAlarms, useAlarms, type Alarm, type MaintWindow } from '../alarms'
 import { useDataStore } from '../dataStore'
@@ -11,6 +11,7 @@ import Shell from '../shell/Shell'
 import { Panel } from '../components/Panel'
 import { cx } from '../ui'
 import { PageHeader } from '../components/PageHeader'
+import { ListRow, Meta, Ticker } from '../components/Row'
 import { TableSkeleton } from '../components/Skeletons'
 import { ListSkeleton } from '../components/SplitPane'
 import { toast, useToastStore } from '../toast'
@@ -29,7 +30,7 @@ import { Selector } from '@astryxdesign/core/Selector'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Tab, TabList } from '@astryxdesign/core/TabList'
-import { Table } from '@astryxdesign/core/Table'
+import { Table, pixel, proportional } from '@astryxdesign/core/Table'
 import { TextInput } from '@astryxdesign/core/TextInput'
 
 type AlarmTab = 'aktif' | 'riwayat' | 'maintenance' | 'anomali'
@@ -226,11 +227,13 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
     {
       key: 'title',
       header: 'Judul',
+      width: proportional(2),
       renderCell: (w: MaintWindow) => <span data-pending={ops.find((o) => o.target === `maint:${w.id}`)?.status} className="font-title text-(--color-fg)">{w.title}</span>,
     },
     {
       key: 'scope',
       header: 'Cakupan',
+      width: proportional(2),
       renderCell: (w: MaintWindow) => (
         <span>
           <span className="text-(--color-muted)">{SCOPE[w.scope]}</span>
@@ -241,16 +244,19 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
     {
       key: 'start',
       header: 'Mulai',
-      renderCell: (w: MaintWindow) => <time dateTime={new Date(w.start).toISOString()} className="text-caption tabular-nums text-(--color-muted)">{FMT(w.start)}</time>,
+      width: pixel(128),
+      renderCell: (w: MaintWindow) => <time dateTime={new Date(w.start).toISOString()} className="text-caption tabular-nums whitespace-nowrap text-(--color-muted)">{FMT(w.start)}</time>,
     },
     {
       key: 'end',
       header: 'Selesai',
-      renderCell: (w: MaintWindow) => <time dateTime={new Date(w.end).toISOString()} className="text-caption tabular-nums text-(--color-muted)">{FMT(w.end)}</time>,
+      width: pixel(128),
+      renderCell: (w: MaintWindow) => <time dateTime={new Date(w.end).toISOString()} className="text-caption tabular-nums whitespace-nowrap text-(--color-muted)">{FMT(w.end)}</time>,
     },
     {
       key: 'status',
       header: 'Status',
+      width: proportional(1, { minWidth: 120 }),
       renderCell: (w: MaintWindow) => {
         const live = w.start <= now
         return (
@@ -266,6 +272,8 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
       ? [{
           key: 'action',
           header: 'Aksi',
+          width: pixel(96),
+          align: 'end' as const,
           // Tanpa dialog konfirmasi: hapus seketika, Urungkan di toast membuat ulang window
           renderCell: (w: MaintWindow) => <Button label="Hapus" variant="ghost" size="sm" onClick={() => remove(w)} />,
         }]
@@ -280,22 +288,45 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
       <Panel
         title="Jadwal maintenance"
         subtitle="Selama window aktif, alarm perangkat yang tercakup diredam dan notifikasi Telegram tidak dikirim"
-        meta={<span className="tabular-nums">{activeCount} aktif, {scheduledCount} terjadwal</span>}
+        meta={<Meta className="tabular-nums" items={[`${activeCount} aktif`, `${scheduledCount} terjadwal`]} />}
       >
         {failed.map((o) => <Banner key={o.id} status="error" title="Gagal memperbarui maintenance" description={o.error ?? ''} />)}
-        <Table
-          data={rows}
-          columns={columns}
-          idKey={(w) => String(w.id)}
-          emptyState={
-            <EmptyState
-              isCompact
-              icon={<Wrench aria-hidden="true" className="size-4 shrink-0" />}
-              title="Tidak ada maintenance"
-              description="Window aktif dan terjadwal muncul di sini."
-            />
-          }
-        />
+        {rows.length === 0 ? (
+          <EmptyState
+            isCompact
+            icon={<Wrench aria-hidden="true" className="size-4 shrink-0" />}
+            title="Tidak ada maintenance"
+            description="Window aktif dan terjadwal muncul di sini."
+          />
+        ) : (
+          // D5: tabel hanya bila wadah >= 48rem; di bawahnya baris bertumpuk
+          <div className="@container">
+            <div className="hidden @3xl:block">
+              <Table data={rows} columns={columns} idKey={(w) => String(w.id)} />
+            </div>
+            <ul className="flex flex-col divide-rule @3xl:hidden">
+              {rows.map((w) => {
+                const live = w.start <= now
+                return (
+                  <li key={w.id} data-pending={ops.find((o) => o.target === `maint:${w.id}`)?.status} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
+                    <ListRow
+                      className="min-w-0 flex-1"
+                      lead={<StatusDot variant={live ? 'warning' : 'neutral'} label={live ? 'Aktif' : 'Terjadwal'} />}
+                      title={w.title}
+                      meta={
+                        <>
+                          <Meta items={[live ? 'Aktif' : 'Terjadwal', w.scope === 'all' ? SCOPE.all : `${SCOPE[w.scope]}: ${targetName(w)}`, w.created_by && `oleh ${w.created_by}`]} />
+                          <Meta className="tabular-nums" items={[`${FMT(w.start)} s.d. ${FMT(w.end)}`]} />
+                        </>
+                      }
+                    />
+                    {edit && <Button label="Hapus" variant="ghost" size="sm" onClick={() => remove(w)} />}
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+        )}
       </Panel>
 
       {edit && (
@@ -318,18 +349,21 @@ function AnomaliesTab() {
     {
       key: 'device',
       header: 'Perangkat',
+      width: proportional(1),
       renderCell: (a: AnomalyRecord) => (
-        <a href={devicePath(a.device)} onClick={(e) => onLinkClick(e)} className="font-title text-(--color-fg) hover:underline">
+        <a href={devicePath(a.device)} onClick={(e) => onLinkClick(e)} className="font-title whitespace-nowrap text-(--color-fg) hover:underline">
           {a.deviceName}
         </a>
       ),
     },
-    { key: 'title', header: 'Jenis anomali', renderCell: (a: AnomalyRecord) => a.title },
+    // Satu aturan untuk semua baris: jenis anomali maks dua baris dengan title (D7)
+    { key: 'title', header: 'Jenis anomali', width: proportional(2), renderCell: (a: AnomalyRecord) => <span className="line-clamp-2" title={a.title}>{a.title}</span> },
     {
       key: 'sev',
       header: 'Keparahan',
+      width: pixel(128),
       renderCell: (a: AnomalyRecord) => (
-        <span className="inline-flex items-center gap-2 text-caption text-(--color-fg)">
+        <span className="inline-flex items-center gap-2 whitespace-nowrap text-caption text-(--color-fg)">
           <StatusDot variant={sevDot(a.severity)} label={sevLabel(a.severity)} />
           {sevLabel(a.severity)}
         </span>
@@ -338,14 +372,16 @@ function AnomaliesTab() {
     {
       key: 'score',
       header: 'Skor',
+      width: pixel(80),
+      align: 'end' as const,
       renderCell: (a: AnomalyRecord) => (
-        <span className={cx('tabular-nums', a.severity === 'critical' ? 'text-(--color-error)' : 'text-(--color-warning)')}>
+        <span className={cx('tabular-nums whitespace-nowrap', a.severity === 'critical' ? 'text-(--color-error)' : 'text-(--color-warning)')}>
           {num(a.score, 2)}
         </span>
       ),
     },
-    { key: 'dur', header: 'Durasi', renderCell: (a: AnomalyRecord) => <span className="tabular-nums">{a.durationMin} mnt</span> },
-    { key: 'state', header: 'Status', renderCell: (a: AnomalyRecord) => anomalyStateLabel(a.state) },
+    { key: 'dur', header: 'Durasi', width: pixel(96), align: 'end' as const, renderCell: (a: AnomalyRecord) => <span className="tabular-nums whitespace-nowrap">{a.durationMin} mnt</span> },
+    { key: 'state', header: 'Status', width: pixel(112), renderCell: (a: AnomalyRecord) => anomalyStateLabel(a.state) },
   ]
 
   return (
@@ -363,14 +399,38 @@ function AnomaliesTab() {
         />
       ) : !history ? (
         <TableSkeleton rows={4} cols={6} label="Memuat data anomali AI…" />
+      ) : rows.length === 0 ? (
+        <div className="fade-in"><EmptyState isCompact title="Tidak ada anomali AI" description="Belum ada perangkat yang melampaui ambang skor anomali 0.80." /></div>
       ) : (
-        <Table
-          data={rows}
-          columns={columns}
-          idKey={(a) => a.id}
-          density="compact"
-          emptyState={<EmptyState isCompact title="Tidak ada anomali AI" description="Belum ada perangkat yang melampaui ambang skor anomali 0.80." />}
-        />
+        // D5: tabel enam kolom hanya bila wadah >= 48rem; di bawahnya baris bertumpuk. fade-in: menggantikan kerangka (M9)
+        <div className="@container fade-in">
+          <div className="hidden @3xl:block">
+            <Table data={rows} columns={columns} idKey={(a) => a.id} density="compact" />
+          </div>
+          <ul className="flex flex-col divide-rule @3xl:hidden">
+            {rows.map((a) => (
+              <li key={a.id}>
+                <ListRow
+                  as="a"
+                  href={devicePath(a.device)}
+                  onClick={(e: MouseEvent<HTMLAnchorElement>) => onLinkClick(e)}
+                  className="-mx-2 min-h-11 rounded-ctl px-2 py-2 transition-[background-color] duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface-2) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--color-accent)"
+                  lead={<StatusDot variant={sevDot(a.severity)} label={sevLabel(a.severity)} />}
+                  title={a.deviceName}
+                  emphasis
+                  meta={
+                    <>
+                      <span className="line-clamp-2 text-caption text-(--color-fg)" title={a.title}>{a.title}</span>
+                      <Meta items={[sevLabel(a.severity), anomalyStateLabel(a.state), `${a.durationMin} mnt`]} />
+                    </>
+                  }
+                  trail={<span className={a.severity === 'critical' ? 'text-(--color-error)' : 'text-(--color-warning)'}>{num(a.score, 2)}</span>}
+                  trailSub="skor"
+                />
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </Panel>
   )
@@ -507,15 +567,23 @@ export default function Alarms({ id }: { id?: string }) {
   return (
     <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Alarm', href: selectedId !== null ? `/alarm${search}` : undefined }, ...(selectedId !== null ? [{ label: `Alarm #${selectedId}` }] : [])]} bleed="split">
       <div className="flex h-full min-h-0 flex-col">
-        {/* Layar sempit dengan detail terbuka: seluruh tinggi untuk detail */}
-        <div className={cx('flex shrink-0 flex-col gap-3 px-5 pt-4 sm:px-8', selectedId !== null && 'max-lg:hidden')}>
+        {/* Pita halaman (anatomi pita SplitPane, dipasang di sini agar TabList tetap terpasang lintas tab dan garis tabnya meluncur).
+            Layar sempit dengan detail terbuka: seluruh tinggi untuk detail. */}
+        <div className={cx('flex shrink-0 flex-col gap-3 rule-b px-5 pt-4 sm:px-8 print:border-0', selectedId !== null && 'max-lg:hidden')}>
           <PageHeader
+            density="compact"
             title="Alarm & pemeliharaan"
             subtitle="Buku besar insiden root-cause: alarm terbuka otomatis saat perangkat mati dan ditutup saat kembali normal."
             actions={
-              <div className="text-caption tabular-nums text-(--color-muted)">
-                {openRootCount} terbuka, {ackCount} ditangani{childCount ? `, ${childCount} terdampak` : ''}{mutedCount ? `, ${mutedCount} diredam` : ''}
-              </div>
+              <Meta
+                items={[
+                  <><Ticker value={openRootCount} /> terbuka</>,
+                  <><Ticker value={ackCount} /> ditangani</>,
+                  childCount > 0 && <><Ticker value={childCount} /> terdampak</>,
+                  mutedCount > 0 && <><Ticker value={mutedCount} /> diredam</>,
+                ]}
+                lastTitle={mutedCount ? `${mutedCount} diredam` : childCount ? `${childCount} terdampak` : `${ackCount} ditangani`}
+              />
             }
           />
 
@@ -530,11 +598,12 @@ export default function Alarms({ id }: { id?: string }) {
             </div>
           )}
 
-          <TabList value={tab} onChange={(v) => onTab(v as AlarmTab)} className="scroll-fade-x">
-            <Tab value="aktif" label="Aktif" endContent={active.length > 0 ? <span className="tabular-nums">{active.length}</span> : undefined} />
-            <Tab value="riwayat" label="Riwayat" endContent={!doneLoading && done.length > 0 ? <span className="tabular-nums">{done.length}</span> : undefined} />
-            <Tab value="maintenance" label="Pemeliharaan" endContent={windows.length > 0 ? <span className="tabular-nums">{windows.length}</span> : undefined} />
-            <Tab value="anomali" label="Anomali" endContent={activeAnomalies > 0 ? <span className="tabular-nums">{activeAnomalies}</span> : undefined} />
+          {/* Di bawah sm keempat tab muat tanpa gulir: token jarak tab (padding dan inset garis) dirapatkan lokal */}
+          <TabList value={tab} onChange={(v) => onTab(v as AlarmTab)} className="max-sm:[--spacing-3:4px]">
+            <Tab value="aktif" label="Aktif" endContent={active.length > 0 ? <Ticker value={active.length} /> : undefined} />
+            <Tab value="riwayat" label="Riwayat" endContent={!doneLoading && done.length > 0 ? <Ticker value={done.length} /> : undefined} />
+            <Tab value="maintenance" label="Pemeliharaan" endContent={windows.length > 0 ? <Ticker value={windows.length} /> : undefined} />
+            <Tab value="anomali" label="Anomali" endContent={activeAnomalies > 0 ? <Ticker value={activeAnomalies} /> : undefined} />
           </TabList>
         </div>
 
@@ -544,11 +613,12 @@ export default function Alarms({ id }: { id?: string }) {
               <AlarmSplit
                 {...split}
                 rows={filteredActive}
+                listKey={statusFilter}
                 listHeader={
                   <>
                     <div className="flex items-baseline justify-between gap-2">
                       <span className="text-body font-title text-(--color-fg)">Alarm aktif</span>
-                      <span className="tabular-nums text-caption text-(--color-muted)">{filteredActive.length} dari {active.length}</span>
+                      <span className="tabular-nums text-caption text-(--color-muted)"><Ticker value={filteredActive.length} /> dari {active.length}</span>
                     </div>
                     <TextInput
                       type="search"
@@ -561,14 +631,13 @@ export default function Alarms({ id }: { id?: string }) {
                       onChange={(v) => setQ(v)}
                       placeholder="Cari perangkat atau catatan"
                     />
-                    <div className="max-w-full scroll-fade-x">
-                      <SegmentedControl label="Filter status alarm" size="sm" value={statusFilter} onChange={(v) => setStatusFilter(v as TriageFilter)}>
-                        <SegmentedControlItem value="semua" label={`Semua (${active.length})`} />
-                        <SegmentedControlItem value="open" label={`Terbuka (${active.filter((a) => a.state === 'open' && !a.suppressed).length})`} />
-                        <SegmentedControlItem value="ack" label={`Ditangani (${active.filter((a) => a.state === 'ack' && !a.suppressed).length})`} />
-                        <SegmentedControlItem value="suppressed" label={`Diredam (${mutedCount})`} />
-                      </SegmentedControl>
-                    </div>
+                    {/* Lebar penuh, segmen sama lebar; hitungan tanpa kurung, angka tabular. Padding segmen dirapatkan (token lokal) agar "Ditangani 0" muat di daftar 352px (1024) */}
+                    <SegmentedControl label="Filter status alarm" size="sm" layout="fill" className="w-full tabular-nums [--spacing-2:4px]" value={statusFilter} onChange={(v) => setStatusFilter(v as TriageFilter)}>
+                      <SegmentedControlItem value="semua" label={`Semua ${active.length}`} />
+                      <SegmentedControlItem value="open" label={`Terbuka ${active.filter((a) => a.state === 'open' && !a.suppressed).length}`} />
+                      <SegmentedControlItem value="ack" label={`Ditangani ${active.filter((a) => a.state === 'ack' && !a.suppressed).length}`} />
+                      <SegmentedControlItem value="suppressed" label={`Diredam ${mutedCount}`} />
+                    </SegmentedControl>
                   </>
                 }
                 listState={
@@ -662,13 +731,13 @@ export default function Alarms({ id }: { id?: string }) {
           )}
 
           {tab === 'maintenance' && (
-            <div className="h-full overflow-y-auto p-5 sm:p-8">
+            <div className="h-full overflow-y-auto px-5 pt-4 pb-6 sm:px-8 sm:pt-6 sm:pb-8">
               <div className="mx-auto max-w-[1440px]"><MaintenanceTab edit={edit} now={now} /></div>
             </div>
           )}
 
           {tab === 'anomali' && (
-            <div className="h-full overflow-y-auto p-5 sm:p-8">
+            <div className="h-full overflow-y-auto px-5 pt-4 pb-6 sm:px-8 sm:pt-6 sm:pb-8">
               <div className="mx-auto max-w-[1440px]"><AnomaliesTab /></div>
             </div>
           )}
