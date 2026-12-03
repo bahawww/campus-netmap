@@ -1,7 +1,8 @@
 import type { EditorAction } from './editorActions'
 
 // Format keys: pengubah 'Mod' (Ctrl/Cmd), 'Alt', 'Shift' + satu tombol, digabung '+', mis. 'q', 'Mod+x', 'Alt+PageUp', 'F2'.
-// Huruf/angka dicocokkan lewat e.code karena Alt di Mac mengubah e.key (Alt+q = 'œ').
+// Huruf lewat e.key (AZERTY dll. ikut tata letak, sama dengan pintasan tetap); e.code hanya bila Alt mengubah e.key
+// (Mac: Alt+q = 'œ'). Angka lewat e.code (baris angka AZERTY butuh Shift).
 type KeyEv = Pick<KeyboardEvent, 'code' | 'key' | 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey'>
 
 const MODS = ['mod', 'alt', 'shift']
@@ -19,7 +20,9 @@ export function matchKeys(e: KeyEv, keys: readonly string[]): boolean {
     if ((e.ctrlKey || e.metaKey) !== n.includes('mod') || e.altKey !== n.includes('alt')) return false
     // simbol (?, /, [) bisa butuh Shift tergantung tata letak: Shift tidak diperiksa
     if (!(key.length === 1 && !alnum) && e.shiftKey !== n.includes('shift')) return false
-    return alnum ? e.code === (/\d/.test(key) ? `Digit${key}` : `Key${key.toUpperCase()}`) : e.key.toLowerCase() === key.toLowerCase()
+    if (/^\d$/.test(key)) return e.code === `Digit${key}`
+    if (alnum) return e.key.toLowerCase() === key || (e.altKey && !/^[a-z]$/i.test(e.key) && e.code === `Key${key.toUpperCase()}`)
+    return e.key.toLowerCase() === key.toLowerCase()
   })
 }
 

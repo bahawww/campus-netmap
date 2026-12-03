@@ -869,6 +869,8 @@ export default function MapView({
   const onTouchStart = (e: MapLayerTouchEvent) => { if (e.originalEvent.touches.length === 1) startGrab(e) }
   const onTouchMove = (e: MapLayerTouchEvent) => { if (grab.current) dragGrab(e) }
   const startGrab = (e: MapLayerMouseEvent | MapLayerTouchEvent) => {
+    // maplibre meneruskan mousedown di marker ke peta: handle bentuk (dorong dinding, titik, sudut, putar) jangan ikut menyeret badan
+    if ((e.originalEvent.target as Element | null)?.closest?.('[data-nograb]')) return
     const base = { x: e.point.x, y: e.point.y, moved: false, start: [e.lngLat.lng, e.lngLat.lat] as Pt, cur: [e.lngLat.lng, e.lngLat.lat] as Pt }
     if (planMove && plan) {
       grab.current = { ...base, kind: 'plan', center: plan.center, corners: plan.corners, bid: building.id, level }

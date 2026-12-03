@@ -685,9 +685,11 @@ export const useEditor = create<EditorState>((set, get) => {
     pasteInPlace: () => pasteBy([0, 0]),
 
     cut: () => {
-      if (!selRooms().length && !selDevices().length) return
-      get().copy()
-      get().deleteSelected()
+      // ruangan terkunci tidak terhapus, jadi jangan ikut tersalin (tempel akan menggandakannya); tetap terpilih
+      const locked = selRooms().filter((f) => f.properties.locked).map((f) => f.properties.id)
+      if (locked.length) set({ selectedIds: get().selectedIds.filter((id) => !locked.includes(id)) })
+      if (selRooms().length || selDevices().length) { get().copy(); get().deleteSelected() }
+      if (locked.length) set({ selectedIds: locked, notice: 'Ruangan terkunci tidak dipotong (tekan L untuk membuka kunci)' })
     },
 
     duplicate: () => {

@@ -11,8 +11,19 @@ let added: unknown[] = []
 const onAdded = (e: { stackItem: unknown; type: 'undo' | 'redo' }) => { if (e.type === 'undo') added.push(e.stackItem) }
 const onBlur = () => endDragUndo()
 const onVis = () => { if (document.hidden) endDragUndo() }
-// Seret handle (marker): angka jangan sampai ke pintasan alat (1–4 = perangkat). Seret badan di MapView menangkap lebih dulu.
-const onKey = (e: KeyboardEvent) => { if (/^[0-9.,xXaA-]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); e.stopImmediatePropagation() } }
+// Seret handle (marker): angka jangan sampai ke pintasan alat (1–4 = perangkat); Esc = batal. Seret badan di MapView menangkap lebih dulu.
+// Isian (rename, IP, palet) tidak pernah ditahan: kurung yang tertinggal tidak boleh mematikan ketikan.
+const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))
+const onKey = (e: KeyboardEvent) => {
+  if (typeof HTMLElement !== 'undefined' && typing(e.target)) return
+  if (e.key === 'Escape') { e.stopImmediatePropagation(); endDragUndo(true); return } // jangan ikut mengosongkan pilihan
+  if (/^[0-9.,xXaA-]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); e.stopImmediatePropagation() }
+}
+// Lepas di mana saja menutup kurung, juga bila handle hilang di tengah seretan (dragend marker tidak pernah datang).
+// Bubble di window: dragend marker (document) dan end() MapView terdaftar lebih dulu, jadi tetap jalan di dalam kurung.
+const onUp = () => endDragUndo()
+const UPS = ['mouseup', 'touchend', 'touchcancel'] as const
+export const dragUndoOpen = () => prev !== null
 
 export function beginDragUndo() {
   if (prev !== null) return
@@ -21,7 +32,7 @@ export function beginDragUndo() {
   undoManager.stopCapturing() // edit sebelum seretan jangan tergabung
   undoManager.captureTimeout = Infinity
   undoManager.on('stack-item-added', onAdded)
-  if (typeof window !== 'undefined') { window.addEventListener('blur', onBlur); window.addEventListener('keydown', onKey, { capture: true }) }
+  if (typeof window !== 'undefined') { window.addEventListener('blur', onBlur); window.addEventListener('keydown', onKey, { capture: true }); UPS.forEach((t) => window.addEventListener(t, onUp)) }
   if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVis)
 }
 
@@ -33,7 +44,7 @@ export function endDragUndo(cancel = false): boolean {
   prev = null
   undoManager.stopCapturing()
   undoManager.off('stack-item-added', onAdded)
-  if (typeof window !== 'undefined') { window.removeEventListener('blur', onBlur); window.removeEventListener('keydown', onKey, { capture: true }) }
+  if (typeof window !== 'undefined') { window.removeEventListener('blur', onBlur); window.removeEventListener('keydown', onKey, { capture: true }); UPS.forEach((t) => window.removeEventListener(t, onUp)) }
   if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVis)
   const mine = added.length > 0 && undoManager.undoStack.at(-1) === added.at(-1)
   added = []
