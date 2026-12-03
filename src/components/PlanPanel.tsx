@@ -4,7 +4,7 @@ import { useDataStore } from '../dataStore'
 import { Button } from './ui/Button'
 import { InlineConfirm } from './ui/InlineConfirm'
 import { NumField } from './inspectors'
-import { fitPlan, unpin, usePlan } from '../plan'
+import { fitPlan, unpin, usePlan, usePlanUpload } from '../plan'
 import { importPlan } from '../planActions'
 import type { Pt } from '../geo'
 import type { Building, FloorPlan } from '../types'
@@ -15,9 +15,10 @@ import { num } from '../format'
 export default function PlanPanel({ building, level }: { building: Building; level: number }) {
   const updateFloor = useDataStore((s) => s.updateFloor)
   const { adjust, setAdjust } = usePlan()
-  const [busy, setBusy] = useState(false)
   const input = useRef<HTMLInputElement>(null)
-  const [err, setErr] = useState('')
+  // Alasan gagal dan status unggah datang dari pratinjau (plan.ts), jadi panel tidak menunggu server
+  const err = usePlanUpload((s) => (s.bid === building.id && s.level === level ? s.error : undefined))
+  const uploading = usePlanUpload((s) => s.bid === building.id && s.level === level && !!s.plan)
   const [measured, setMeasured] = useState(''), [real, setReal] = useState('')
   const floor = building.floors.find((f) => f.level === level)
   const plan = floor?.plan
@@ -26,22 +27,17 @@ export default function PlanPanel({ building, level }: { building: Building; lev
   const set = (patch: Partial<FloorPlan>) => plan && updateFloor(building.id, level, { plan: { ...plan, ...patch } })
   const setRect = (patch: Partial<FloorPlan>) => plan && updateFloor(building.id, level, { plan: unpin(plan, patch) }) // angka lebar/putar: pin sudut dilepas
 
-  const pick = async (file: File | undefined) => {
-    if (!file) return
-    setBusy(true); setErr('')
-    try {
-      await importPlan(building, level, file) // ganti gambar: posisi lama dipertahankan
-    } catch (e) { setErr(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
+  const pick = (file: File | undefined) => {
+    if (file) importPlan(building, level, file).catch(() => {}) // ganti gambar: posisi lama dipertahankan; alasan gagal tampil inline dari store
   }
   const fileBtn = (text: string, withIcon = false) => (
     <Button
       variant="secondary"
       size="md"
-      loading={busy}
       icon={withIcon ? <Upload aria-hidden="true" className="size-4 shrink-0" /> : undefined}
       onClick={() => input.current?.click()}
     >
-      {busy ? 'Mengunggah…' : text}
+      {text}
     </Button>
   )
 
@@ -49,7 +45,7 @@ export default function PlanPanel({ building, level }: { building: Building; lev
   const scaleOk = m > 0 && r > 0 && Number.isFinite(m / r)
 
   return (
-    <details className={section} open={!!plan}>
+    <details className={section} open={!!plan} data-pending={uploading ? 'pending' : undefined}>
       <summary className={summary}>Denah latar {floor?.name ?? ''}{plan ? '' : ' (impor gambar)'}</summary>
       {!plan ? <>
         <p className={cx(hint, 'my-2')}>Impor gambar denah (PNG, JPG, WebP) lalu jiplak ruangan di atasnya. Gambar hanya tampil di mode edit. PDF: ekspor dulu halamannya ke PNG.</p>

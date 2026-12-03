@@ -27,9 +27,36 @@ export function fitPlan(outline: Pt[], ratio: number): Pick<FloorPlan, 'center' 
 
 const MAX_PX = 4096 // batas tekstur yang aman di kebanyakan GPU
 
+const decode = (file: File) => createImageBitmap(file).catch(() => { throw new Error('File bukan gambar yang bisa dibaca (pakai PNG, JPG, atau WebP)') })
+
+// Rasio tinggi/lebar dari berkas lokal: dibaca sebelum unggah supaya pratinjau bisa dipasang seketika
+export async function imageRatio(file: File): Promise<number> {
+  const img = await decode(file)
+  const r = img.height / img.width
+  img.close()
+  return r
+}
+
+// Pratinjau unggahan: gambar lokal (object URL) tampil di peta sampai upload selesai; error = alasan gagal, tampil inline di panel
+export const usePlanUpload = create<{ bid?: string; level?: number; url?: string; plan?: FloorPlan; error?: string }>(() => ({}))
+
+export function showPlanUpload(bid: string, level: number, url: string, plan: FloorPlan) {
+  const prev = usePlanUpload.getState().url
+  if (prev) URL.revokeObjectURL(prev) // pratinjau lama digantikan, URL-nya dilepas
+  usePlanUpload.setState({ bid, level, url, plan, error: undefined })
+}
+
+// Lepas pratinjau: url harus cocok supaya pengunggahan yang sudah digantikan tidak menghapus pratinjau baru; tanpa url = bersihkan semua
+export function dropPlanUpload(url?: string) {
+  const s = usePlanUpload.getState()
+  if (url && s.url !== url) return
+  if (s.url) URL.revokeObjectURL(s.url)
+  usePlanUpload.setState({ bid: undefined, level: undefined, url: undefined, plan: undefined })
+}
+
 // Unggah gambar: diperkecil bila perlu lalu dikodekan ulang (PNG; JPEG bila PNG terlalu besar)
 export async function uploadPlan(file: File): Promise<{ file: string; ratio: number }> {
-  const img = await createImageBitmap(file).catch(() => { throw new Error('File bukan gambar yang bisa dibaca (pakai PNG, JPG, atau WebP)') })
+  const img = await decode(file)
   const k = Math.min(1, MAX_PX / Math.max(img.width, img.height))
   const c = document.createElement('canvas')
   c.width = Math.round(img.width * k); c.height = Math.round(img.height * k)
