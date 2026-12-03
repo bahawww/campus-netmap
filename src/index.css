@@ -78,6 +78,11 @@ form:tool-form-active {
   box-shadow: 0 0 0 4px color-mix(in oklch, var(--fw-accent) 25%, transparent);
 }
 
+/* Tanda khas optimistic: garis putus = belum dikonfirmasi server, garis merah utuh = gagal. Outline tidak menggeser tata letak; teks ::after ikut dibaca pembaca layar. */
+[data-pending='pending'] { outline: 1px dashed var(--color-border-strong); outline-offset: 2px; }
+[data-pending='pending']::after { content: 'menunggu server'; margin-inline-start: 0.5em; font-size: var(--text-caption); line-height: var(--text-caption--line-height); color: var(--color-muted); }
+[data-pending='failed'] { outline: 1px solid var(--color-error); outline-offset: 2px; }
+
 /* Hairline (figur Router): warna figur dari token Astryx. Dipasang di [data-astryx-theme] (tempat <Theme> menaruh token), bukan :root. */
 @layer astryx-theme {
   [data-astryx-theme] {

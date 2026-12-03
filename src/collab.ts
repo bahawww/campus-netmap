@@ -5,6 +5,7 @@ import { create } from 'zustand'
 import type { Pt } from './geo'
 import { authed } from './live'
 import { MAP } from './mapPalette'
+import { noteOfflineEdit, resetOffline } from './offlineEdits'
 
 // Dokumen bersama (CRDT Yjs): satu Y.Map per jenis data, isinya objek JSON per entitas (id -> objek).
 // Dua orang mengedit entitas yang berbeda = digabung otomatis; entitas yang sama = yang terakhir menang.
@@ -67,7 +68,14 @@ export const undoAll = () => { undoManager.stopCapturing(); while (undoManager.u
 export const provider = new WebsocketProvider(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`, 'collab', ydoc)
 export const useSync = create<{ status: 'connecting' | 'online' | 'offline'; synced: boolean }>(() => ({ status: 'connecting', synced: false }))
 provider.on('status', (e: { status: string }) => useSync.setState({ status: e.status === 'connected' ? 'online' : e.status === 'connecting' ? 'connecting' : 'offline' }))
-provider.on('sync', (synced: boolean) => useSync.setState({ synced }))
+provider.on('sync', (synced: boolean) => { useSync.setState({ synced }); if (synced) resetOffline() })
+// Edit lokal yang terjadi saat tidak online: dihitung untuk ConnectionStatus dan garis putus di peta (origin undoManager = undo lokal)
+ydoc.on('afterTransaction', (tr: Y.Transaction) => {
+  if ((tr.origin !== LOCAL && tr.origin !== undoManager) || useSync.getState().status === 'online') return
+  const keys: string[] = []
+  for (const [t, subs] of tr.changed) if (Object.values(maps).some((m) => m === (t as unknown))) subs.forEach((k) => { if (k) keys.push(k) })
+  noteOfflineEdit(keys)
+})
 
 // Kehadiran (awareness): siapa yang online, kursor, dan pilihan masing-masing
 const COLORS = MAP.light.peer
