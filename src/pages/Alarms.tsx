@@ -55,6 +55,8 @@ interface MaintFormErrors {
 }
 
 // Konfirmasi hapus: AlertDialog, bukan tombol merah penuh di setiap baris
+const TAB_LABEL: Record<AlarmTab, string> = { aktif: 'Aktif', riwayat: 'Riwayat', maintenance: 'Pemeliharaan', anomali: 'Anomali' }
+
 function RemoveWindow({ w, onConfirm }: { w: MaintWindow; onConfirm: () => void }) {
   const [open, setOpen] = useState(false)
   return (
@@ -552,7 +554,7 @@ export default function Alarms({ id }: { id?: string }) {
           </TabList>
         </div>
 
-        <div className="min-h-0 flex-1">
+        <div role="tabpanel" aria-label={TAB_LABEL[tab]} className="min-h-0 flex-1">
           {tab === 'aktif' && (
             <div className="h-full">
               <AlarmSplit
