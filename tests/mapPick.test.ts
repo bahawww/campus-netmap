@@ -28,6 +28,7 @@ const mapMock = {
   setCaptured: (p: CapturedMapProps) => { mapMock.captured = p },
   dragPanDisable: vi.fn(),
   dragPanEnable: vi.fn(),
+  easeTo: vi.fn(),
   layers: new Map<string, unknown>(),
   twinPick: vi.fn<(pt: { x: number; y: number }, devicesOnly?: boolean) => TwinHit | null>(() => null),
   twinPickAt: vi.fn(() => null as unknown),
@@ -48,7 +49,7 @@ vi.mock('react-map-gl/maplibre', () => {
     once: vi.fn(),
     isMoving: () => false,
     isStyleLoaded: () => true,
-    easeTo: vi.fn(),
+    easeTo: mapMock.easeTo,
     flyTo: vi.fn(),
     fitBounds: vi.fn(),
     getCenter: () => ({ lng: 110.4341, lat: -7.0531 }),
@@ -522,6 +523,22 @@ describe('MapView pick karakterisasi (harness tanpa WebGL)', () => {
     act(() => { useEditor.setState({ selectedIds: ['r1'] }) })
     act(() => mapMock.captured.onMouseDown!(makeEvt([{ layer: { id: 'rooms-fill' }, properties: { id: 'r1', building: 'b1', level: 0 } }])))
     expect(mapMock.dragPanDisable).toHaveBeenCalledTimes(2)
+  })
+
+  it('padding peta (inspektor terbuka karena tekan memilih) baru diterapkan sesudah lepas: peta tidak bergeser di bawah kursor saat seret', async () => {
+    const props = { buildings: BUILDINGS, rooms: ROOMS, devices: DEVICES, links: LINKS, doors: DOORS }
+    const { rerender } = render(React.createElement(MapView, { ...props, padRight: 0 }))
+    await waitFor(() => expect(mapMock.captured.onMouseDown).toBeTypeOf('function'))
+    act(() => { useEditor.setState({ editing: true, tool: 'select', selectedIds: ['r1'] }) })
+    const pad = () => mapMock.easeTo.mock.calls.filter((c) => (c[0] as { padding?: { right: number } }).padding?.right === 396).length
+    act(() => mapMock.captured.onMouseDown!(makeEvt([{ layer: { id: 'rooms-fill' }, properties: { id: 'r1', building: 'b1', level: 0 } }])))
+    rerender(React.createElement(MapView, { ...props, padRight: 396 }))
+    expect(pad()).toBe(0)
+    act(() => { window.dispatchEvent(new MouseEvent('mouseup')) })
+    expect(pad()).toBe(1)
+    // tanpa seret: langsung
+    rerender(React.createElement(MapView, { ...props, padRight: 0 }))
+    expect(mapMock.easeTo.mock.calls.at(-1)?.[0]).toMatchObject({ padding: { right: 0 } })
   })
 
   it('tekan di handle marker (dorong dinding) tidak memulai seret badan ruangan di bawahnya', async () => {

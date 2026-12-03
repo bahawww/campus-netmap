@@ -8,6 +8,7 @@ import type { DeviceProps, DeviceType, Link, LinkKind } from './types'
 type MapData = Pick<Data, 'devices' | 'links'>
 export interface Uplink { a: string; b: string; kind: LinkKind; portA?: string; portB?: string; meters: number }
 // linked = sudah punya uplink; router = router tidak dicarikan hulu; full = port perangkat sendiri penuh; none = tak ada hulu berport kosong
+// noPortData = jumlah hulu terpakai yang jumlah portnya belum diisi (kapasitas dianggap tak terbatas, kabel tanpa label port)
 export type SkipReason = 'linked' | 'router' | 'full' | 'none'
 export interface UplinkPlan { items: Uplink[]; skipped: { id: string; reason: SkipReason }[]; noPortData: number }
 
@@ -73,12 +74,11 @@ export function planUplinks(d: MapData, ids: string[]): UplinkPlan {
     if (own === null) { skipped.push({ id, reason: 'full' }); continue }
     // pasangan yang sudah tersambung (mis. nirkabel) ditolak addLinks, jadi bukan kandidat
     const peers = new Set(d.links.flatMap((l) => (l.a === id ? [l.b] : l.b === id ? [l.a] : [])))
-    let best: { c: DeviceProps; port: string; cost: number; other: number } | null = null
+    let best: { c: DeviceProps; port: string | undefined; cost: number; other: number } | null = null
     for (const c of devs.values()) {
       if (c.id === id || peers.has(c.id) || c.building !== dev.building || !want.includes(c.type)) continue
       const port = alloc.peek(c.id)
-      if (port === undefined) { if (!noData.has(c.id)) { noData.add(c.id); noPortData++ } continue } // tanpa data port: kapasitas tak bisa dijaga
-      if (port === null) continue
+      if (port === null) continue // penuh; undefined = jumlah port belum diisi: tetap kandidat, tanpa label port
       const other = c.level === dev.level ? 0 : 1
       const cost = distM(at.get(id)!, at.get(c.id)!) + riseBetween(dev.building, dev.level, c.level)
       // lantai sama dulu, lalu jarak (datar + naik lantai seperti panjang kabel), lalu id agar seri tetap stabil
@@ -86,7 +86,8 @@ export function planUplinks(d: MapData, ids: string[]): UplinkPlan {
     }
     if (!best) { skipped.push({ id, reason: 'none' }); continue }
     alloc.take(id, own); alloc.take(best.c.id, best.port)
-    items.push({ a: id, b: best.c.id, kind: 'utp', ...(own ? { portA: own } : {}), portB: best.port, meters: best.cost })
+    if (best.port === undefined && !noData.has(best.c.id)) { noData.add(best.c.id); noPortData++ }
+    items.push({ a: id, b: best.c.id, kind: 'utp', ...(own ? { portA: own } : {}), ...(best.port ? { portB: best.port } : {}), meters: best.cost })
   }
   return { items, skipped, noPortData }
 }

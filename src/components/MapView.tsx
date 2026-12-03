@@ -243,15 +243,6 @@ export default function MapView({
   const camOnce = useRef(!!initialCamera)
   useEffect(() => { const t = setTimeout(() => { camOnce.current = false }, 1500); return () => clearTimeout(t) }, [])
   useEffect(() => {
-    const m = mapRef.current?.getMap()
-    if (!m) return
-    const apply = () => m.easeTo({ padding: { left: padLeft, top: 0, right: padRight, bottom: 0 }, duration: 0 })
-    // easeTo dengan durasi 0 memotong animasi yang sedang jalan (mis. masuk 3D: pitch + fitBounds), jadi tunggu sampai diam
-    if (!m.isMoving()) { apply(); return }
-    m.once('moveend', apply)
-    return () => { m.off('moveend', apply) }
-  }, [padLeft, padRight])
-  useEffect(() => {
     if (first.current) { first.current = false; view.center = initialCamera?.center ?? building.center; return }
     if (camOnce.current) { camOnce.current = false; return }
     if (skipFly.current) { skipFly.current = false; return }
@@ -864,6 +855,19 @@ export default function MapView({
     | { kind: 'plan'; center: Pt; corners?: FloorPlan['corners']; bid: string; level: number }
   )
   const grab = useRef<Grab | null>(null)
+  useEffect(() => {
+    const m = mapRef.current?.getMap()
+    if (!m) return
+    const apply = () => m.easeTo({ padding: { left: padLeft, top: 0, right: padRight, bottom: 0 }, duration: 0 })
+    // easeTo dengan durasi 0 memotong animasi yang sedang jalan (mis. masuk 3D: pitch + fitBounds), jadi tunggu sampai diam
+    const now = () => { if (!m.isMoving()) apply(); else m.once('moveend', apply) }
+    // Tekan perangkat yang belum terpilih memilihnya → inspektor buka → padding berubah → peta bergeser ~200 px di bawah kursor
+    // di tengah seretan (perangkat melompat jauh, 3D bahkan ke lantai lain). Tunda sampai lepas; end() MapView sudah jalan lebih dulu.
+    const ups = ['mouseup', 'touchend', 'touchcancel'] as const
+    if (grab.current) { ups.forEach((t) => window.addEventListener(t, now, { once: true })); return () => { ups.forEach((t) => window.removeEventListener(t, now)); m.off('moveend', apply) } }
+    now()
+    return () => { m.off('moveend', apply) }
+  }, [padLeft, padRight])
   // Tekan di objek terpilih lalu seret = pindah. Mouse (tombol kiri tanpa Shift) dan satu jari di layar sentuh memakai jalur yang sama.
   const onMouseDown = (e: MapLayerMouseEvent) => { if (e.originalEvent.button === 0 && !e.originalEvent.shiftKey) startGrab(e) }
   const onTouchStart = (e: MapLayerTouchEvent) => { if (e.originalEvent.touches.length === 1) startGrab(e) }
