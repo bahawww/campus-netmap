@@ -60,6 +60,17 @@ export function writeQueryParam(search: string, key: string, value: string, defa
   return qs ? `?${qs}` : ''
 }
 
+// Ganti query string di URL tanpa mengotori riwayat Back atau menaikkan navSeq
+export function replaceSearch(nextSearch: string) {
+  if (typeof history !== 'undefined' && typeof location !== 'undefined') {
+    if (location.search === nextSearch) return
+    history.replaceState(null, '', `${location.pathname}${nextSearch}${location.hash}`)
+    useRoute.setState(here())
+  } else {
+    useRoute.setState((s) => (s.search === nextSearch ? s : { ...s, search: nextSearch }))
+  }
+}
+
 // State halaman yang tersinkron ke URL via replaceState (tidak mengotori riwayat Back, dihapus saat bernilai default)
 export function useQueryState<T extends string>(
   key: string,
@@ -73,12 +84,7 @@ export function useQueryState<T extends string>(
       const curSearch = typeof location === 'undefined' ? useRoute.getState().search : location.search
       const nextSearch = writeQueryParam(curSearch, key, next, defaultValue)
       if (nextSearch === curSearch) return
-      if (typeof history !== 'undefined' && typeof location !== 'undefined') {
-        history.replaceState(null, '', `${location.pathname}${nextSearch}${location.hash}`)
-        useRoute.setState(here())
-      } else {
-        useRoute.setState((s) => ({ ...s, search: nextSearch }))
-      }
+      replaceSearch(nextSearch)
     },
     [key, defaultValue],
   )

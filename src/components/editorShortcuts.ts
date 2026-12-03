@@ -1,7 +1,8 @@
 import { useEffect } from 'react'
 import { redo, undo } from '../collab'
 import { editorActions } from '../editorActions'
-import { mods, useEditor } from '../editorStore'
+import { matchKeys } from '../editorKeys'
+import { mods, nudgeStep, useEditor } from '../editorStore'
 import { togglePlanHidden } from '../planActions'
 import type { DeviceType } from '../types'
 
@@ -14,7 +15,7 @@ export function useEditorShortcuts() {
       const s = useEditor.getState()
       const mod = e.ctrlKey || e.metaKey
       const k = e.key.toLowerCase()
-      const step = e.shiftKey ? 5 : 0.5
+      const step = nudgeStep(s.grid, e.shiftKey)
       // Ketik ukuran saat menggambar (CAD dynamic input)
       if (!mod && s.draft.length && ['rect', 'brect', 'stair', 'void', 'poly', 'bpoly', 'ruler', 'split'].includes(s.tool)) {
         if (/^[0-9.,xXa]$/.test(e.key) || (e.key === 'Backspace' && s.numInput)) { e.preventDefault(); s.typeKey(e.key); return }
@@ -23,6 +24,9 @@ export function useEditorShortcuts() {
       const bm = s.mode === 'building'
       if (e.key === 'F3') { e.preventDefault(); s.toggleSnap(); return }
       if (e.key === 'F8') { e.preventDefault(); s.toggleOrtho(); return }
+      // Aksi registry dengan keys didahulukan; yang tidak aktif jatuh ke pintasan tetap di bawah
+      const hit = editorActions().find((a) => a.keys && matchKeys(e, a.keys) && a.enabled())
+      if (hit) { e.preventDefault(); hit.run(); return }
       if (!mod && !e.altKey) {
         const dev: Record<string, DeviceType> = { '1': 'router', '2': 'switch', '3': 'ap', '4': 'server' }
         if (k === 'v') { s.setTool('select'); return }

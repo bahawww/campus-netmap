@@ -1,0 +1,65 @@
+// @vitest-environment happy-dom
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+// F22: klik-kanan / tahan lama di 3D memilih perangkat lewat picker twin (bukan query layer 2D)
+vi.stubGlobal('location', Object.assign(window.location, { protocol: 'http:', host: '127.0.0.1:1' }))
+const { default: ContextMenu } = await import('../src/components/editor/ContextMenu')
+const { useEditor } = await import('../src/editorStore')
+const { setTwinPicker } = await import('../src/components/twin3dEdit')
+
+afterEach(() => { cleanup(); setTwinPicker(null); vi.useRealTimers() })
+
+function mount() {
+  const canvas = document.createElement('canvas')
+  canvas.className = 'maplibregl-canvas'
+  canvas.getBoundingClientRect = () => ({ left: 100, top: 50, width: 400, height: 300, right: 500, bottom: 350, x: 100, y: 50, toJSON: () => ({}) })
+  document.body.appendChild(canvas)
+  const queryRenderedFeatures = vi.fn(() => [])
+  const map = { getCanvas: () => canvas, getLayer: () => ({}), queryRenderedFeatures }
+  useEditor.setState({ editing: true, tool: 'select', mode: 'rooms', selectedIds: [] })
+  render(<ContextMenu mapRef={{ current: { getMap: () => map } } as never} />)
+  return { canvas, queryRenderedFeatures }
+}
+
+describe('ContextMenu di 3D', () => {
+  it('klik-kanan: picker menerima koordinat relatif kanvas (devicesOnly) dan perangkat terpilih; tanpa query 2D', () => {
+    const picker = vi.fn(() => ({ kind: 'device' as const, id: 'd1', level: 0 }))
+    setTwinPicker(picker)
+    const { canvas, queryRenderedFeatures } = mount()
+    act(() => { fireEvent.mouseDown(canvas, { button: 2, clientX: 130, clientY: 80 }); fireEvent.contextMenu(canvas, { clientX: 130, clientY: 80 }) })
+    expect(picker).toHaveBeenCalledWith({ x: 30, y: 30 }, true)
+    expect(useEditor.getState().selectedIds).toEqual(['d1'])
+    expect(queryRenderedFeatures).not.toHaveBeenCalled()
+    expect(screen.getByRole('menu', { name: 'Aksi editor' })).toBeTruthy()
+  })
+
+  it('picker tanpa perangkat: pilihan tidak berubah, menu tetap terbuka', () => {
+    setTwinPicker(() => ({ kind: 'slab', level: 0, at: [0, 0] }))
+    const { canvas, queryRenderedFeatures } = mount()
+    useEditor.setState({ selectedIds: ['x'] })
+    act(() => { fireEvent.mouseDown(canvas, { button: 2, clientX: 130, clientY: 80 }); fireEvent.contextMenu(canvas, { clientX: 130, clientY: 80 }) })
+    expect(useEditor.getState().selectedIds).toEqual(['x'])
+    expect(queryRenderedFeatures).not.toHaveBeenCalled()
+    expect(screen.getByRole('menu', { name: 'Aksi editor' })).toBeTruthy()
+  })
+
+  it('tahan lama 500 ms di layar sentuh juga memakai picker', () => {
+    vi.useFakeTimers()
+    const picker = vi.fn(() => ({ kind: 'device' as const, id: 'd2', level: 0 }))
+    setTwinPicker(picker)
+    const { canvas } = mount()
+    act(() => { fireEvent.touchStart(canvas, { touches: [{ clientX: 150, clientY: 90 }] }) })
+    act(() => { vi.advanceTimersByTime(499) })
+    expect(picker).not.toHaveBeenCalled()
+    act(() => { vi.advanceTimersByTime(1) })
+    expect(picker).toHaveBeenCalledWith({ x: 50, y: 40 }, true)
+    expect(useEditor.getState().selectedIds).toEqual(['d2'])
+  })
+
+  it('tanpa picker (2D): tetap query layer 2D', () => {
+    const { canvas, queryRenderedFeatures } = mount()
+    act(() => { fireEvent.mouseDown(canvas, { button: 2, clientX: 130, clientY: 80 }); fireEvent.contextMenu(canvas, { clientX: 130, clientY: 80 }) })
+    expect(queryRenderedFeatures).toHaveBeenCalledWith([30, 30], expect.anything())
+  })
+})

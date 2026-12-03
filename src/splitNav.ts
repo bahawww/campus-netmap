@@ -41,6 +41,15 @@ const subscribeWide = (cb: () => void) => {
 /** true bila layar cukup lebar untuk panel terbelah (lg, 1024px); di bawahnya daftar dan detail jadi dua tampilan. */
 export const useWide = () => useSyncExternalStore(subscribeWide, () => matchMedia(WIDE).matches, () => true)
 
+const COARSE = '(pointer: coarse)'
+const subscribeCoarse = (cb: () => void) => {
+  const mq = matchMedia(COARSE)
+  mq.addEventListener('change', cb)
+  return () => mq.removeEventListener('change', cb)
+}
+/** true bila pointer utama kasar (jari). Laptop layar sentuh yang pointer utamanya mouse tetap false. */
+export const useCoarsePointer = () => useSyncExternalStore(subscribeCoarse, () => matchMedia(COARSE).matches, () => false)
+
 export function useSplitNav({ ids, selectedId, onSelect, onOpen, onClear, listRef, detailRef }: {
   ids: readonly string[]
   selectedId: string | null

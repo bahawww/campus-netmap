@@ -27,6 +27,21 @@ function vertexAt(r: Pt[], p: Pt): number {
   return best + 1
 }
 
+// Buang titik ganda dan duri bolak-balik (garis potong yang menyusuri dinding); cincin dalam meter.
+// Titik segaris yang searah DIBIARKAN: itu titik potong yang juga dipakai bagian tetangga; membuangnya di satu bagian saja membuat
+// keduanya tumpang tindih sejauh toleransi (temuan fast-check). Duri = arah berbalik (dot < 0) dan segaris: luasnya nol, aman dibuang.
+const DUP = 1e-6 // m
+function clean(r: Pt[]): Pt[] {
+  const o = r.slice()
+  for (let k = 0; o.length >= 3 && k < o.length; ) {
+    const a = o[(k + o.length - 1) % o.length], v = o[k], b = o[(k + 1) % o.length]
+    const u = sub(v, a), w = sub(b, v), lu = Math.hypot(u[0], u[1]), lw = Math.hypot(w[0], w[1])
+    const spike = dot(u, w) < 0 && Math.abs(cross(u, w)) < EPS * Math.max(lu, lw)
+    if (lu < DUP || spike) { o.splice(k, 1); k = 0 } else k++
+  }
+  return o
+}
+
 // Potong cincin dengan talang P→Q (keduanya di tepi, talang di dalam): dua cincin
 function cutOnce(ring: Pt[], P: Pt, Q: Pt): [Pt[], Pt[]] | null {
   const r = ring.slice()
@@ -78,7 +93,7 @@ export function splitPolygon(ring: Pt[], a: Pt, b: Pt): Pt[][] | null {
     if (two) { pieces.splice(k, 1, ...two); cut++ }
   }
   if (!cut) return null
-  pieces = pieces.filter((pc) => pc.length >= 3 && areaM2(pc.map(toDeg)) >= MIN_AREA)
+  pieces = pieces.map(clean).filter((pc) => pc.length >= 3 && areaM2(pc.map(toDeg)) >= MIN_AREA)
   return pieces.length >= 2 ? pieces.map((pc) => pc.map(toDeg)) : null
 }
 

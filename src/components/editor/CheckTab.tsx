@@ -1,9 +1,21 @@
+import { useIssues, type Issue } from '../../checks'
+import { fixKind, ipFixes } from '../../checkFixes'
+import { useDataStore } from '../../dataStore'
+import { useRenameFocus } from '../../inspActions'
+import { Button } from '../ui/Button'
 import { CheckCircle2, CircleAlert, TriangleAlert } from '../../icons'
 import { cx, h2, h3, hint } from '../../ui'
 import { type EditorCtx } from './ctx'
 
 export default function CheckTab({ ctx }: { ctx: EditorCtx }) {
-  const { data, issues, goTo } = ctx
+  const { data, goTo } = ctx
+  const issues = useIssues((s) => s.issues)
+  // IP: langsung diganti IP bebas (satu undo); nama: buka objeknya lalu fokus ke isian nama
+  const fix = (x: Issue) => {
+    if (fixKind(x.key) === 'ip') return useDataStore.getState().updateDevices(ipFixes(data, x))
+    goTo(x.bid, x.level, x.ids)
+    useRenameFocus.getState().request()
+  }
   return (
     <>
       <h2 className={h2}>Periksa denah ({issues.length})</h2>
@@ -25,10 +37,10 @@ export default function CheckTab({ ctx }: { ctx: EditorCtx }) {
               {list.map((x) => {
                 const b = data.buildings.find((y) => y.id === x.bid)
                 return (
-                  <li key={x.key}>
+                  <li key={x.key} className="flex items-center">
                     <button
                       type="button"
-                      className="flex w-full cursor-pointer gap-2 px-2.5 py-2 text-left transition-colors duration-(--motion-dur-fast) hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-(--color-accent)"
+                      className="flex min-w-0 flex-1 cursor-pointer gap-2 px-2.5 py-2 text-left transition-colors duration-(--motion-dur-fast) hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-(--color-accent)"
                       onClick={() => goTo(x.bid, x.level, x.ids)}
                     >
                       {x.sev === 'err'
@@ -39,6 +51,9 @@ export default function CheckTab({ ctx }: { ctx: EditorCtx }) {
                         <small className="mt-0.5 block text-micro text-(--color-muted)">{b?.name}, {b?.floors.find((f) => f.level === x.level)?.name ?? x.level}</small>
                       </span>
                     </button>
+                    {fixKind(x.key) && (
+                      <Button variant="secondary" size="sm" className="mr-2" title={fixKind(x.key) === 'ip' ? 'Ganti dengan IP bebas di subnet lantainya' : 'Buka ruangan dan isi namanya'} aria-label={`Perbaiki: ${x.text}`} onClick={() => fix(x)}>Perbaiki</Button>
+                    )}
                   </li>
                 )
               })}

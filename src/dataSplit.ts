@@ -1,4 +1,4 @@
-import { distToRing, fitsBuilding, open, pointInRing, type Pt } from './geo'
+import { distToRing, fitsBuilding, floorShape, open, pointInRing, type Pt } from './geo'
 import { newId, poly } from './dataUtil'
 import { splitPolygon } from './split'
 import type { Data, DataState } from './dataStore'
@@ -30,12 +30,12 @@ export const splitOps = ({ get, edit }: Ctx) => ({
     if (!d0) return cuts.map((c) => ({ id: c.id, ok: false, reason: 'Data belum dimuat' }))
     const out: SplitResult[] = []
     const done = new Map<string, { f: Room; pieces: Room[] }>()
+    const names = new Set(d0.rooms.features.map((x) => x.properties.name)) // satu himpunan untuk seluruh batch: dua ruangan senama tidak sama-sama jadi "X (2)"
     for (const c of cuts) {
       const f = d0.rooms.features.find((x) => x.properties.id === c.id)
-      const bd = f && (d0.buildings.find((b) => b.id === f.properties.building) as { outline: Pt[]; holes?: Pt[][] } | undefined)
+      const b0 = f && (d0.buildings.find((b) => b.id === f.properties.building) as { outline: Pt[]; holes?: Pt[][]; floors: { level: number; outline?: Pt[] }[] } | undefined), bd = f && b0 ? floorShape(b0, f.properties.level) : undefined
       const r = plan(f, c, bd)
       if (!f || !r.rings) { out.push({ id: c.id, ok: false, reason: r.reason ?? '' }); continue }
-      const names = new Set(d0.rooms.features.map((x) => x.properties.name))
       const pieces = r.rings.map((ring, i): Room => {
         if (!i) return { ...f, geometry: poly(ring) }
         let n = i + 1

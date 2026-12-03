@@ -1,0 +1,209 @@
+import { MercatorCoordinate } from 'maplibre-gl'
+import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { open, pointInRing, type Pt } from '../geo'
+import type { DeviceType } from '../types'
+import { DEVICE_SIZE } from './deviceModels3d'
+import { SLAB_H, type StoreyFeature } from './storeys3d'
+import { clipRayToPlanes, type PlaneSpec } from './twin3dSection'
+
+// Kerangka lokal RTC gedung: x timur, y utara, z atas (meter skala jangkar) relatif jangkar, supaya float32 tidak bergetar di zoom dekat.
+// Lewat Mercator (bukan mPerDeg) agar persis menempel peta & kabel: model = translate(jangkar)·scale(s, −s, s), s = mercator/meter.
+export type ToLocal = (p: Pt) => Pt
+export function localFrame(anchor: Pt): ToLocal {
+  const o = MercatorCoordinate.fromLngLat(anchor, 0), s = o.meterInMercatorCoordinateUnits()
+  return (p) => { const m = MercatorCoordinate.fromLngLat(p, 0); return [(m.x - o.x) / s, (o.y - m.y) / s] }
+}
+export function fromLocal(anchor: Pt): ToLocal {
+  const o = MercatorCoordinate.fromLngLat(anchor, 0), s = o.meterInMercatorCoordinateUnits()
+  return ([x, y]) => { const ll = new MercatorCoordinate(o.x + x * s, o.y - y * s, 0).toLngLat(); return [ll.lng, ll.lat] }
+}
+
+// Sama dengan localFrame tanpa alokasi (rumus Mercator MapLibre langsung), untuk jalur per frame seret
+export function localInto(anchor: Pt): (p: Pt, out: Pt) => Pt {
+  const o = MercatorCoordinate.fromLngLat(anchor, 0), s = o.meterInMercatorCoordinateUnits()
+  return (p, out) => {
+    const mx = (180 + p[0]) / 360, my = (180 - (180 / Math.PI) * Math.log(Math.tan(Math.PI / 4 + (p[1] * Math.PI) / 360))) / 360
+    out[0] = (mx - o.x) / s
+    out[1] = (o.y - my) / s
+    return out
+  }
+}
+// Garis lng/lat → ruas xyz (6 angka/ruas) di buffer prealokasi mulai ruas `n`, maksimal `max` ruas. Mengembalikan jumlah ruas baru.
+const _wa: Pt = [0, 0], _wb: Pt = [0, 0]
+export function writeLine(line: readonly Pt[], to: (p: Pt, out: Pt) => Pt, z: number, buf: Float32Array, n: number, max: number): number {
+  for (let i = 0; i + 1 < line.length && n < max; i++, n++) {
+    to(line[i], _wa); to(line[i + 1], _wb)
+    buf[n * 6] = _wa[0]; buf[n * 6 + 1] = _wa[1]; buf[n * 6 + 2] = z
+    buf[n * 6 + 3] = _wb[0]; buf[n * 6 + 4] = _wb[1]; buf[n * 6 + 5] = z
+  }
+  return n
+}
+
+type Exp = StoreyFeature['properties']
+// Tinggi verteks pada faktor terurai f: rumus SAMA dengan BASE_EXPR/TOP_EXPR (twin3d.ts); EXPLODE_GLSL = versi shader-nya
+export const zAt = (p: Pick<Exp, 'z0' | 'off' | 'offTop' | 'fh'>, top: boolean, f: number) => p.z0 * f + (top ? p.offTop + p.fh * f : p.off)
+export const EXPLODE_GLSL = 'aExp.x * uF + (aMeta.y > 0.5 ? aExp.z + aExp.w * uF : aExp.y)'
+
+const rings = (ft: StoreyFeature, toLocal: ToLocal) => ft.geometry.coordinates.map((r) => open(r as Pt[]).map(toLocal)).filter((r) => r.length >= 3)
+const v2 = (r: Pt[]) => r.map(([x, y]) => new THREE.Vector2(x, y))
+function expAttrs(g: THREE.BufferGeometry, n: number, p: Exp, top: (i: number) => boolean) {
+  const exp = new Float32Array(n * 4), meta = new Float32Array(n * 2)
+  for (let i = 0; i < n; i++) { exp.set([p.z0, p.off, p.offTop, p.fh], i * 4); meta[i * 2] = p.level; meta[i * 2 + 1] = top(i) ? 1 : 0 }
+  g.setAttribute('aExp', new THREE.BufferAttribute(exp, 4))
+  g.setAttribute('aMeta', new THREE.BufferAttribute(meta, 2))
+}
+
+// Prisma pelat/dinding/anak tangga digabung jadi satu geometri. Lubang (void, halaman dalam) = Shape.holes, tanpa CSG.
+// z di buffer hanya penanda alas (0) / puncak (1); tinggi sebenarnya dihitung shader dari aExp + aMeta.
+export function prismGeometry(feats: StoreyFeature[], toLocal: ToLocal): THREE.BufferGeometry | null {
+  const parts = feats.flatMap((ft) => {
+    const [outer, ...holes] = rings(ft, toLocal)
+    if (!outer) return []
+    const shape = new THREE.Shape(v2(outer))
+    shape.holes = holes.map((h) => new THREE.Path(v2(h)))
+    const g = new THREE.ExtrudeGeometry(shape, { depth: 1, bevelEnabled: false, curveSegments: 1 })
+    g.deleteAttribute('uv')
+    const pos = g.attributes.position.array
+    expAttrs(g, g.attributes.position.count, ft.properties, (i) => pos[i * 3 + 2] > 0.5)
+    return [g]
+  })
+  if (!parts.length) return null
+  const out = mergeGeometries(parts, false)
+  for (const p of parts) p.dispose()
+  return out
+}
+
+// Garis tepi tipis (satu LineSegments): cincin atas+bawah pelat (luar & lubang), cincin atas dinding
+export function edgeGeometry(feats: StoreyFeature[], toLocal: ToLocal): THREE.BufferGeometry | null {
+  const xyz: number[] = [], exp: number[] = [], meta: number[] = []
+  for (const ft of feats) {
+    const p = ft.properties
+    for (const r of rings(ft, toLocal)) for (const top of p.kind === 'slab' ? [false, true] : [true]) {
+      for (let i = 0; i < r.length; i++) {
+        for (const q of [r[i], r[(i + 1) % r.length]]) { xyz.push(q[0], q[1], 0); exp.push(p.z0, p.off, p.offTop, p.fh); meta.push(p.level, top ? 1 : 0) }
+      }
+    }
+  }
+  if (!xyz.length) return null
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(xyz, 3))
+  g.setAttribute('aExp', new THREE.Float32BufferAttribute(exp, 4))
+  g.setAttribute('aMeta', new THREE.Float32BufferAttribute(meta, 2))
+  return g
+}
+
+// Segmen tepi atas pelat untuk garis tebal lantai aktif: pos 6 angka/segmen, seg = (z0, offTop, level); fh pelat = 0
+export function slabTopSegments(feats: StoreyFeature[], toLocal: ToLocal): { pos: Float32Array; seg: Float32Array } {
+  const pos: number[] = [], seg: number[] = []
+  for (const ft of feats) {
+    if (ft.properties.kind !== 'slab') continue
+    for (const r of rings(ft, toLocal)) for (let i = 0; i < r.length; i++) {
+      const a = r[i], b = r[(i + 1) % r.length]
+      pos.push(a[0], a[1], 0, b[0], b[1], 0)
+      seg.push(ft.properties.z0, ft.properties.offTop, ft.properties.level)
+    }
+  }
+  return { pos: new Float32Array(pos), seg: new Float32Array(seg) }
+}
+
+// ── Perangkat: skala nyata, dijepit minimal DEV_MIN_PX piksel dan maksimal DEV_MAX_M meter ──────────
+export const DEV_MIN_PX = 16
+export const DEV_MAX_M = 2.4
+export const WALL_MOUNT = 1.4 // m: tinggi tengah perangkat dinding di atas pelat
+export const pxPerMeter = (zoom: number, mercPerM: number) => mercPerM * 512 * 2 ** zoom // dunia MapLibre = 512·2^zoom px
+export function deviceScale(type: DeviceType, pxPerM: number) {
+  const { w, d, h } = DEVICE_SIZE[type], dim = Math.max(w, d, h)
+  return Math.min(Math.max(1, DEV_MIN_PX / (dim * pxPerM)), Math.max(1, DEV_MAX_M / dim))
+}
+export interface TwinDevice { id: string; type: DeviceType; level: number; pt: Pt; z0: number; ceil: number; body: string; led: string } // ceil = offTop deviceCube (jangkar label)
+// Transform tunggal untuk render DAN pick: posisi alas model (meter lokal) + skala
+export function deviceXform(d: TwinDevice, toLocal: ToLocal, f: number, pxPerM: number) {
+  const { h, mount } = DEVICE_SIZE[d.type], s = deviceScale(d.type, pxPerM), floor = d.z0 * f + SLAB_H
+  const z = mount === 'floor' ? floor : mount === 'ceiling' ? d.z0 * f + d.ceil - h * s : Math.max(floor, floor + WALL_MOUNT - (h * s) / 2)
+  const [x, y] = toLocal(d.pt)
+  return { x, y, z, s }
+}
+// Model +Y ke atas → lokal +Z: putar X 90°; sisi depan model (+Z) menghadap selatan (−y)
+export function deviceBox(d: TwinDevice, toLocal: ToLocal, f: number, pxPerM: number) {
+  const { x, y, z, s } = deviceXform(d, toLocal, f, pxPerM), { w, d: dp, h } = DEVICE_SIZE[d.type]
+  return new THREE.Box3(new THREE.Vector3(x - (w * s) / 2, y - (dp * s) / 2, z), new THREE.Vector3(x + (w * s) / 2, y + (dp * s) / 2, z + h * s))
+}
+
+// ── Pick: sinar di ruang lokal (unproject invers matriks kamera), prioritas perangkat → tangga → pelat → pelat hantu ──
+export type TwinHit = { kind: 'device'; id: string; level: number } | { kind: 'stair' | 'slab' | 'ghost'; level: number; at: Pt }
+export interface PickPoly { kind: 'slab' | 'step'; level: number; p: Exp; rings: Pt[][] }
+export const pickPolys = (feats: StoreyFeature[], toLocal: ToLocal): PickPoly[] =>
+  feats.flatMap((ft) => (ft.properties.kind === 'slab' || ft.properties.kind === 'step' ? [{ kind: ft.properties.kind, level: ft.properties.level, p: ft.properties, rings: rings(ft, toLocal) }] : []))
+
+export function pickTwin(ray: THREE.Ray, devs: { id: string; level: number; box: THREE.Box3 }[], polys: PickPoly[], tier: (lv: number) => number, f: number, planes: readonly PlaneSpec[] = []): TwinHit | null {
+  return pickTwinAt(ray, devs, polys, tier, f, planes)?.hit ?? null
+}
+
+export interface TwinPickAt { hit: TwinHit; x: number; y: number; z0: number; off: number; fh: number }
+export function pickTwinAt(ray: THREE.Ray, devs: { id: string; level: number; z0?: number; box: THREE.Box3 }[], polys: PickPoly[], tier: (lv: number) => number, f: number, planes: readonly PlaneSpec[] = []): TwinPickAt | null {
+  const span = planes.length ? clipRayToPlanes(ray.origin.x, ray.origin.y, ray.origin.z, ray.direction.x, ray.direction.y, ray.direction.z, planes) : null
+  if (planes.length && !span) return null
+  const tMin = span ? span[0] : 0, tMax = span ? span[1] : Infinity
+  const hit = new THREE.Vector3(), tmp = new THREE.Vector3()
+  let best: { t: number; id: string; level: number; z0: number; x: number; y: number; z: number } | null = null
+  for (const d of devs) {
+    if (!ray.intersectBox(d.box, hit)) continue
+    let t = hit.distanceTo(ray.origin), hx = hit.x, hy = hit.y, hz = hit.z
+    if (planes.length) {
+      if (t > tMax + 1e-6) continue
+      if (t < tMin - 1e-6) {
+        tmp.copy(ray.origin).addScaledVector(ray.direction, tMin)
+        if (!d.box.containsPoint(tmp)) continue
+        t = tMin; hx = tmp.x; hy = tmp.y; hz = tmp.z
+      }
+    }
+    if (!best || t < best.t) best = { t, id: d.id, level: d.level, z0: d.z0 ?? 0, x: hx, y: hy, z: hz }
+  }
+  if (best) return { hit: { kind: 'device', id: best.id, level: best.level }, x: best.x, y: best.y, z0: best.z0, off: best.z - best.z0 * f, fh: 0 }
+  // muka atas tiap pelat/anak tangga: potong bidang datar lalu uji titik di dalam poligon (lubang = tidak kena)
+  const cand: { rank: number; t: number; level: number; x: number; y: number; p: Exp }[] = []
+  for (const q of polys) {
+    const tr = tier(q.level)
+    if (tr === 3 || (q.kind === 'step' && tr === 2)) continue
+    const z = zAt(q.p, true, f)
+    if (Math.abs(ray.direction.z) < 1e-9) continue
+    const t = (z - ray.origin.z) / ray.direction.z
+    if (t < 0 || (planes.length && (t < tMin - 1e-6 || t > tMax + 1e-6))) continue
+    const at: Pt = [ray.origin.x + ray.direction.x * t, ray.origin.y + ray.direction.y * t]
+    const [outer, ...holes] = q.rings
+    if (!outer || !pointInRing(at, outer) || holes.some((h) => pointInRing(at, h))) continue
+    cand.push({ rank: q.kind === 'step' ? 0 : tr === 2 ? 2 : 1, t, level: q.level, x: at[0], y: at[1], p: q.p })
+  }
+  // Pelat hantu hanya kena bila tak ada yang lain; selain itu yang terdekat menang (lantai atas menutupi tangga di bawahnya),
+  // anak tangga menang bila hampir sejajar dengan pelatnya sendiri (≤ 5 cm)
+  const pool = cand.some((x) => x.rank < 2) ? cand.filter((x) => x.rank < 2) : cand
+  const near = pool.reduce<(typeof cand)[number] | undefined>((m, x) => (!m || x.t < m.t ? x : m), undefined)
+  const c = near && (pool.find((x) => x.rank === 0 && x.t - near.t <= 0.05) ?? near)
+  return c ? { hit: { kind: c.rank === 0 ? 'stair' : c.rank === 1 ? 'slab' : 'ghost', level: c.level, at: [c.x, c.y] }, x: c.x, y: c.y, z0: c.p.z0, off: c.p.offTop, fh: c.p.fh } : null
+}
+
+// Lantai yang pelatnya dikenai sinar (untuk seret pindah lantai). `prefer` (lantai asal) menang bila ikut kena;
+// selain itu sama dengan pick: pelat hantu hanya bila tak ada pelat lain, lalu yang terdekat. Tanpa alokasi selain potong bidang.
+const _sl: Pt = [0, 0]
+export function slabLevelOnRay(ray: THREE.Ray, polys: readonly PickPoly[], tier: (lv: number) => number, f: number, planes: readonly PlaneSpec[], prefer: number): number | null {
+  if (Math.abs(ray.direction.z) < 1e-9) return null
+  const span = planes.length ? clipRayToPlanes(ray.origin.x, ray.origin.y, ray.origin.z, ray.direction.x, ray.direction.y, ray.direction.z, planes) : null
+  if (planes.length && !span) return null
+  let best: number | null = null, bt = Infinity, ghost: number | null = null, gt = Infinity
+  for (const q of polys) {
+    const tr = tier(q.level)
+    if (q.kind !== 'slab' || tr === 3 || !q.rings[0]) continue
+    const t = (zAt(q.p, true, f) - ray.origin.z) / ray.direction.z
+    if (t < 0 || (span && (t < span[0] - 1e-6 || t > span[1] + 1e-6))) continue
+    _sl[0] = ray.origin.x + ray.direction.x * t
+    _sl[1] = ray.origin.y + ray.direction.y * t
+    if (!pointInRing(_sl, q.rings[0])) continue
+    let hole = false
+    for (let i = 1; i < q.rings.length && !hole; i++) hole = pointInRing(_sl, q.rings[i])
+    if (hole) continue
+    if (q.level === prefer) return prefer
+    if (tr === 2) { if (t < gt) { gt = t; ghost = q.level } } else if (t < bt) { bt = t; best = q.level }
+  }
+  return best ?? ghost
+}

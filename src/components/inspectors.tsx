@@ -2,12 +2,15 @@ import { useState } from 'react'
 import { AlertTriangle } from '../icons'
 import { useDataStore } from '../dataStore'
 import { useEditorStable, wallSnap } from '../editorStore'
-import type { DeviceType, LinkKind } from '../types'
+import type { DeviceType, LinkKind, WifiBand } from '../types'
+import { BAND_CHANNELS } from '../rf'
 import { DEVICES, LINKS, PRESETS } from './editorConsts'
 import { linkMeta, linkScope } from '../links'
+import { defaultPoeDrawW, poeUsage } from '../poe'
 import { runAutoRoute } from '../cableRouteActions'
 import { isIPv4, isMac } from '../checks'
 import PortGrid from './PortGrid'
+import { DeviceRackEditor } from './RackSection'
 import StatusSwitch from './StatusSwitch'
 import { mPerDeg } from '../geo'
 import { check, chk, cx, err, grid2, h2, h3, hint, input, label as labelCls, row, select as selectCls, summary, tools } from '../ui'
@@ -22,10 +25,10 @@ import { unit } from '../format'
 
 // Panel properti objek terpilih di editor: kabel, pintu, perangkat. Ruangan/tangga ada di SelectionInspector.
 // Isian angka: disimpan saat Enter atau keluar dari kotak, Esc = kembalikan
-export function NumField({ label, value, digits = 2, step, min, disabled, onCommit }: { label: string; value: number; digits?: number; step?: string; min?: string; disabled?: boolean; onCommit: (v: number) => void }) {
+export function NumField({ label, value, digits = 2, step, min, max, disabled, onCommit }: { label: string; value: number; digits?: number; step?: string; min?: string; max?: string; disabled?: boolean; onCommit: (v: number) => void }) {
   const txt = value.toFixed(digits)
   return (
-    <label className={labelCls}>{label} <input className={input} type="number" step={step} min={min} disabled={disabled} key={txt} defaultValue={txt}
+    <label className={labelCls}>{label} <input className={input} type="number" step={step} min={min} max={max} disabled={disabled} key={txt} defaultValue={txt}
       onBlur={(e) => { const v = e.target.value.trim() === '' ? NaN : Number(e.target.value); if (Number.isFinite(v) && v.toFixed(digits) !== txt) onCommit(v); else e.target.value = txt }}
       onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.currentTarget.value = txt; e.currentTarget.blur() } }} /></label>
   )
@@ -143,7 +146,7 @@ export function DeviceInspector({ dev }: { dev: Devices['features'][number] }) {
           autoSubmit: false,
         })}
       >
-        <CheckedField key={`n-${dev.properties.id}`} label="Nama" name="name" param={webmcpParamProps('Device hostname or label.')} value={dev.properties.name} valid={(v) => v.trim() !== ''} msg="Nama tidak boleh kosong" onCommit={(v) => updateDevice(dev.properties.id, { name: v })} />
+        <CheckedField key={`n-${dev.properties.id}`} label="Nama" name="name" param={{ ...webmcpParamProps('Device hostname or label.'), 'data-rename': '' }} value={dev.properties.name} valid={(v) => v.trim() !== ''} msg="Nama tidak boleh kosong" onCommit={(v) => updateDevice(dev.properties.id, { name: v })} />
         <div className={grid2}>
           <label className={labelCls}>Jenis
             <select name="type" {...webmcpParamProps('Device type: router, switch, ap, or server.')} className={selectCls} value={dev.properties.type} onChange={(e) => updateDevice(dev.properties.id, { type: e.target.value as DeviceType })}>
@@ -160,7 +163,28 @@ export function DeviceInspector({ dev }: { dev: Devices['features'][number] }) {
             <CheckedField key={`ip-${dev.properties.id}`} label="IP" name="ip" param={webmcpParamProps('IPv4 address (e.g. 192.168.1.10).')} value={dev.properties.ip} placeholder="192.168.1.10" valid={okIp} msg="Format IP tidak valid (contoh: 192.168.1.10)" onCommit={(v) => updateDevice(dev.properties.id, { ip: v })} />
             {dup.length > 0 && <p className={err}>IP sama dengan {dup.map((f) => f.properties.name).join(', ')}</p>}
             <CheckedField key={`mac-${dev.properties.id}`} label="MAC" name="mac" param={webmcpParamProps('MAC address (AA:BB:CC:DD:EE:FF).')} value={dev.properties.mac ?? ''} placeholder="AA:BB:CC:DD:EE:FF" valid={okMac} msg="Format MAC: 6 pasang heksa, mis. AA:BB:CC:DD:EE:FF" onCommit={(v) => updateDevice(dev.properties.id, { mac: v.trim() || undefined })} />
-            {dev.properties.type === 'ap' && <label className={labelCls}>Daya pancar (dBm) <input className={input} type="number" min="0" max="36" placeholder="20" value={dev.properties.txPower ?? ''} onChange={(e) => updateDevice(dev.properties.id, { txPower: e.target.value === '' ? undefined : Number(e.target.value) })} /></label>}
+            {dev.properties.type === 'ap' && <>
+              <label className={labelCls}>Daya pancar (dBm) <input className={input} type="number" min="0" max="36" placeholder="20" value={dev.properties.txPower ?? ''} onChange={(e) => updateDevice(dev.properties.id, { txPower: e.target.value === '' ? undefined : Number(e.target.value) })} /></label>
+              <div className={grid2}>
+                <label className={labelCls}>Pita frekuensi
+                  <select className={selectCls} value={dev.properties.band ?? ''} onChange={(e) => updateDevice(dev.properties.id, { band: (e.target.value || undefined) as WifiBand | undefined })}>
+                    <option value="">Bawaan (2,4 GHz)</option>
+                    <option value="2.4">2,4 GHz</option>
+                    <option value="5">5 GHz</option>
+                    <option value="6">6 GHz</option>
+                  </select>
+                </label>
+                <label className={labelCls}>Kanal
+                  <input className={input} type="number" min="1" max="233" step="1" list="wifi-channels" placeholder="otomatis" value={dev.properties.channel ?? ''} onChange={(e) => {
+                    if (e.target.value === '') return updateDevice(dev.properties.id, { channel: undefined })
+                    const ch = Math.round(Number(e.target.value))
+                    if (Number.isInteger(ch) && ch >= 1 && ch <= 233) updateDevice(dev.properties.id, { channel: ch })
+                  }} />
+                </label>
+              </div>
+              <datalist id="wifi-channels">{BAND_CHANNELS[dev.properties.band ?? '2.4'].map((c) => <option key={c} value={c} />)}</datalist>
+            </>}
+            <label className={labelCls}>Daya PoE (W) <input className={input} type="number" min="0" max="100" placeholder={String(defaultPoeDrawW(dev.properties.type))} value={dev.properties.poeDrawW ?? ''} onChange={(e) => { const v = e.target.value; updateDevice(dev.properties.id, { poeDrawW: v === '' ? undefined : Math.max(0, Math.min(100, Number(v))) }) }} /></label>
           </>
         })()}
         <details className="group mt-2 text-caption">
@@ -180,18 +204,23 @@ export function DeviceInspector({ dev }: { dev: Devices['features'][number] }) {
       {(() => {
         const mine = data.links.filter((l) => l.a === dev.properties.id || l.b === dev.properties.id)
         const used = mine.length, over = dev.properties.ports !== undefined && used > dev.properties.ports
+        const poe = dev.properties.type === 'switch' ? poeUsage(dev.properties.id, data.devices.features, data.links) : null
         return (
-          <details className="group mt-2 text-caption" open={over}>
+          <details className="group mt-2 text-caption" open={over || !!poe?.over}>
             <summary className={summary}>
-              <span>Port{dev.properties.ports !== undefined ? ` · ${used}/${dev.properties.ports} terpakai` : ''}</span>
-              {over && <AlertTriangle aria-hidden="true" className="ml-1 size-4 shrink-0 text-(--color-error)" />}
+              <span>Port{dev.properties.ports !== undefined ? ` · ${used}/${dev.properties.ports} terpakai` : ''}{poe?.budget !== null && poe ? ` · PoE ${Number(poe.used.toFixed(1))}/${poe.budget} W` : ''}</span>
+              {(over || poe?.over) && <AlertTriangle aria-hidden="true" className="ml-1 size-4 shrink-0 text-(--color-error)" />}
             </summary>
             <label className={labelCls}>Jumlah port <input className={input} type="number" min="0" value={dev.properties.ports ?? ''} onChange={(e) => updateDevice(dev.properties.id, { ports: e.target.value === '' ? undefined : Number(e.target.value) })} /></label>
+            {dev.properties.type === 'switch' && (
+              <label className={labelCls}>Anggaran PoE (W) <input className={input} type="number" min="0" max="2000" placeholder="mis. 370" value={dev.properties.poeBudgetW ?? ''} onChange={(e) => { const v = e.target.value; updateDevice(dev.properties.id, { poeBudgetW: v === '' ? undefined : Math.max(0, Math.min(2000, Number(v))) }) }} /></label>
+            )}
             {dev.properties.ports !== undefined && <p className={over ? err : hint}>Port terpakai: {used} / {dev.properties.ports}{over ? ' (kelebihan)' : ''}</p>}
-            <PortGrid dev={dev.properties} links={data.links} names={Object.fromEntries(data.devices.features.map((f) => [f.properties.id, f.properties.name]))} editable />
+            <PortGrid dev={dev.properties} links={data.links} names={Object.fromEntries(data.devices.features.map((f) => [f.properties.id, f.properties.name]))} devices={data.devices.features} editable />
           </details>
         )
       })()}
+      <DeviceRackEditor dev={dev} data={data} onSelectDevice={(d) => select([d.id])} />
       {(() => {
         const mine = data.links.filter((l) => l.a === dev.properties.id || l.b === dev.properties.id)
         const linked = new Set(mine.flatMap((l) => (l.a === dev.properties.id ? [l.b] : [l.a])))

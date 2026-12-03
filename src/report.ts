@@ -1,6 +1,7 @@
 import { bbox, linkPath, mPerDeg, open, type Pt } from './geo'
 import { stairInfo, stairLines } from './stairs'
 import { linkMeta } from './links'
+import { cableBom } from './poe'
 import type { Data } from './dataStore'
 import { effStatus, type LiveState } from './live'
 import { floorName } from './dataUtil'
@@ -31,6 +32,20 @@ function rows(d: Data, live: Record<string, LiveState> = {}) {
 }
 export const DEVICE_HEAD = ['Nama', 'Jenis', 'Gedung', 'Lantai', 'Ruang', 'IP', 'MAC', 'Model', 'Port', 'Status', 'Catatan']
 export const CABLE_HEAD = ['Label', 'Jenis', 'Dari', 'Port', 'Ke', 'Port', 'Panjang (m)', 'Lokasi A', 'Lokasi B']
+export const BOM_HEAD = ['Jenis', 'Jumlah', 'Total Panjang (m)']
+
+/** Baris ringkasan BOM kabel per jenis (UTP, Fiber, Wireless, Total Kabel Fisik). */
+export function bomRows(d: Data, only?: { building: string }): (string | number)[][] {
+  const dev = new Map(d.devices.features.map((f) => [f.properties.id, f]))
+  const links = only ? d.links.filter((l) => dev.get(l.a)?.properties.building === only.building || dev.get(l.b)?.properties.building === only.building) : d.links
+  const bom = cableBom(links, d.devices.features)
+  return [
+    ['UTP', bom.utp.count, Number(bom.utp.meters.toFixed(1))],
+    ['Fiber', bom.fiber.count, Number(bom.fiber.meters.toFixed(1))],
+    ['Wireless', bom.wireless.count, Number(bom.wireless.meters.toFixed(1))],
+    ['Total Kabel Fisik (UTP + Fiber)', bom.utp.count + bom.fiber.count, Number(bom.wiredMeters.toFixed(1))],
+  ]
+}
 
 const download = (blob: Blob, name: string) => {
   const a = document.createElement('a')
@@ -50,6 +65,7 @@ export async function exportXlsx(d: Data, live: Record<string, LiveState> = {}) 
   const blob = await writeXlsxFile([
     { sheet: 'Perangkat', data: [head(DEVICE_HEAD), ...devices.map(cell)], stickyRowsCount: 1, columns: DEVICE_HEAD.map(() => ({ width: 18 })) },
     { sheet: 'Kabel', data: [head(CABLE_HEAD), ...cables.map(cell)], stickyRowsCount: 1, columns: CABLE_HEAD.map(() => ({ width: 18 })) },
+    { sheet: 'BOM Kabel', data: [head(BOM_HEAD), ...bomRows(d).map(cell)], stickyRowsCount: 1, columns: BOM_HEAD.map(() => ({ width: 26 })) },
   ] as never).toBlob()
   download(blob, `netmap-inventaris-${stamp()}.xlsx`)
 }
@@ -196,7 +212,10 @@ export async function exportPdf(d: Data, only?: { building: string }, live: Reco
   autoTable(doc, { head: [DEVICE_HEAD], body: devices.filter(keep).map((x) => x.row.map(String)), startY: M + 8, styles: { font, fontSize: 7 }, headStyles: { fillColor: hex(PDF_PAL.surface.accentFill) }, margin: { left: M, right: M } })
   doc.addPage()
   doc.setFontSize(13); doc.setTextColor(...hex(PDF_PAL.surface.fg)); doc.text('Daftar kabel', M, M + 4)
-  autoTable(doc, { head: [CABLE_HEAD], body: cables.filter(keep).map((x) => x.row.map(String)), startY: M + 8, styles: { font, fontSize: 7 }, headStyles: { fillColor: hex(PDF_PAL.surface.accentFill) }, margin: { left: M, right: M } })
+  const bom = bomRows(d, only)
+  doc.setFontSize(8); doc.setTextColor(...hex(PDF_PAL.surface.muted))
+  doc.text(`BOM: UTP ${bom[0][1]} (${bom[0][2]} m) · Fiber ${bom[1][1]} (${bom[1][2]} m) · Wireless ${bom[2][1]} · Total fisik ${bom[3][2]} m`, M, M + 9)
+  autoTable(doc, { head: [CABLE_HEAD], body: cables.filter(keep).map((x) => x.row.map(String)), startY: M + 13, styles: { font, fontSize: 7 }, headStyles: { fillColor: hex(PDF_PAL.surface.accentFill) }, margin: { left: M, right: M } })
 
   download(doc.output('blob'), `netmap-denah-${stamp()}.pdf`)
 }

@@ -6,7 +6,7 @@ import type { DeviceType, StairShape } from '../types'
 import { SHAPES } from '../stairs'
 import { cx, floating } from '../ui'
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
-import { Cable, CircleHelp, MoreHorizontal, CornerDownRight, Crosshair, DoorOpen, Focus, Footprints, Frame, Hexagon, Magnet, MousePointer2, Redo2, Router, Ruler, Scissors, Server, Square, SquareDashed, Undo2, Waypoints, Wifi, type Icon } from '../icons'
+import { Cable, CircleHelp, MoreHorizontal, CornerDownRight, Crosshair, DoorOpen, Focus, Footprints, Frame, Hexagon, Lock, Magnet, MapPin, MousePointer2, Redo2, Router, Ruler, Scissors, Server, Square, SquareDashed, Undo2, Waypoints, Wifi, type Icon } from '../icons'
 
 // Tombol toolbar: ikon, aktif = aksen. Nama + pintasan muncul sebagai tooltip di bawah tombol.
 const tb = (on = false, toggle = false) => cx(
@@ -73,9 +73,10 @@ export default function Toolbar({ side = 'top' }: { side?: 'top' | 'bottom' }) {
     return () => document.removeEventListener('mousedown', off)
   }, [more])
   const bmode = ed.mode === 'building'
+  const bTarget = ed.shape === 'floor' ? 'Bentuk lantai' : 'Gedung'
   const draw: { id: Tool; label: string; key: string; icon: Icon }[] = [
-    { id: bmode ? 'brect' : 'rect', label: bmode ? 'Gedung kotak' : 'Ruangan kotak', key: 'B', icon: Square },
-    { id: bmode ? 'bpoly' : 'poly', label: bmode ? 'Gedung poligon' : 'Ruangan poligon', key: 'P', icon: Hexagon },
+    { id: bmode ? 'brect' : 'rect', label: bmode ? `${bTarget} kotak` : 'Ruangan kotak', key: 'B', icon: Square },
+    { id: bmode ? 'bpoly' : 'poly', label: bmode ? `${bTarget} poligon` : 'Ruangan poligon', key: 'P', icon: Hexagon },
     ...(bmode ? [] : [{ id: 'stair' as Tool, label: 'Tangga', key: 'T', icon: Footprints }, { id: 'void' as Tool, label: 'Void (bukaan)', key: 'O', icon: SquareDashed }, { id: 'door' as Tool, label: 'Pintu', key: 'D', icon: DoorOpen }, { id: 'split' as Tool, label: 'Potong ruangan', key: 'S', icon: Scissors }]),
   ]
   const devs: { id: DeviceType; label: string; icon: Icon }[] = [{ id: 'router', label: 'Router', icon: Router }, { id: 'switch', label: 'Switch', icon: Waypoints }, { id: 'ap', label: 'Access point', icon: Wifi }, { id: 'server', label: 'Server', icon: Server }]
@@ -109,9 +110,13 @@ export default function Toolbar({ side = 'top' }: { side?: 'top' | 'bottom' }) {
         <Group>
           <TB icon={MousePointer2} label="Pilih" k="V" on={ed.tool === 'select'} onClick={() => ed.setTool('select')} />
           <TB icon={Ruler} label="Ukur" k="M" on={ed.tool === 'ruler'} onClick={() => ed.setTool('ruler')} />
+          <TB icon={MapPin} label="Pin isu" on={ed.tool === 'pin'} onClick={() => ed.setTool('pin')} />
         </Group>
         {sep}
-        <Group>{draw.map((t) => <TB key={t.id} icon={t.icon} label={t.label} k={t.key} on={ed.tool === t.id} onClick={() => ed.setTool(t.id)} />)}</Group>
+        <Group>
+          {draw.map((t) => <TB key={t.id} icon={t.icon} label={t.label} k={t.key} on={ed.tool === t.id} onClick={() => ed.setTool(t.id)} />)}
+          {!bmode && <TB icon={Lock} label="Kunci alat: tetap menggambar sesudah tiap bentuk" toggle k="Q" on={ed.toolLock} onClick={ed.toggleToolLock} />}
+        </Group>
         {!bmode && <>
           {sep}
           <Group>

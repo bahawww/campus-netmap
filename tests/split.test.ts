@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { areaM2, distToRing, mPerDeg, pointInRing, rectRing, type Pt } from '../src/geo'
+import { areaM2, distToRing, mPerDeg, pointInRing, polysOverlap, rectRing, type Pt } from '../src/geo'
 import { cutTargets, splitPolygon, splitPreview } from '../src/split'
 
 vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
@@ -165,4 +165,43 @@ describe('alat pisau', () => {
     act.run()
     expect(useEditor.getState()).toMatchObject({ tool: 'split', selectedIds: ['a'] })
   })
+})
+
+// Regresi: garis potong segaris dengan dinding dalam L → potongan atas dulu berduri nol-luas (titik ganda + sisi balik)
+describe('splitPolygon garis potong menyusuri dinding', () => {
+  // Titik segaris searah boleh tinggal (sambungan-T dengan bagian tetangga); yang dibuang hanya titik ganda dan duri bolak-balik
+  it('potongan bersih tanpa titik ganda/duri, tidak saling menimpa', () => {
+    const L: [number, number][] = [[110.4, -7.02], [110.40005430577096, -7.02], [110.40005430577096, -7.019972867943639], [110.40001357644275, -7.019972867943639], [110.40001357644275, -7.019945737696022], [110.4, -7.019945737696022]]
+    const y = -7.019972867943639
+    const ps = splitPolygon(L, [110.3999, y], [110.4002, y])!
+    expect(ps).toHaveLength(2)
+    expect(ps.map((r) => r.length).sort()).toEqual([4, 5])
+    for (const r of ps) r.forEach((p, i) => {
+      const a = r[(i + r.length - 1) % r.length], b = r[(i + 1) % r.length]
+      expect(Math.hypot(p[0] - a[0], p[1] - a[1])).toBeGreaterThan(1e-9) // tidak ada titik ganda
+      expect((p[0] - a[0]) * (b[0] - p[0]) + (p[1] - a[1]) * (b[1] - p[1])).toBeGreaterThan(-1e-18) // tidak ada duri berbalik arah
+    })
+    expect(polysOverlap(ps[0], ps[1])).toBe(false)
+  })
+})
+
+// fast-check CI (seed 789636317): talang ~0,1 mm (= EPS) dari dinding dalam bentuk L → dulu titik potong disisipkan lalu dibuang clean() di satu bagian saja
+it('REGRESI: talang sejajar dinding dalam sejauh EPS tidak membuat bagian saling menimpa', () => {
+  const poly: [number, number][] = [[110.4, -7.02], [110.40005430577096, -7.02], [110.40005430577096, -7.019972869752383], [110.40001357644275, -7.019972869752383], [110.40001357644275, -7.019945737696022], [110.4, -7.019945737696022]]
+  const y = -7.019972868848011
+  const pieces = splitPolygon(poly, [110.3999, y], [110.4001, y])!
+  expect(pieces.length).toBeGreaterThanOrEqual(2)
+  for (let i = 0; i < pieces.length; i++) for (let j = i + 1; j < pieces.length; j++) expect(polysOverlap(pieces[i], pieces[j])).toBe(false)
+})
+
+// fast-check 30k (seed -1476160700, 322809119): bagian setipis 0,1 mm / talang 0,025 mm dari dinding → dulu dilaporkan menimpa
+it.each([
+  [-7.019986433519633, -7.0199864344240055],
+  [-7.0199864344240055, -7.019986434197913],
+])('REGRESI: talang sangat dekat dinding dalam (dinding %d, talang %d) tidak membuat bagian saling menimpa', (stepY, y) => {
+  const poly: [number, number][] = [[110.4, -7.02], [110.40005430577096, -7.02], [110.40005430577096, stepY], [110.40001357644275, stepY], [110.40001357644275, -7.019945737696022], [110.4, -7.019945737696022]]
+  const pieces = splitPolygon(poly, [110.3999, y], [110.4001, y])!
+  expect(pieces.length).toBeGreaterThanOrEqual(2)
+  for (let i = 0; i < pieces.length; i++) for (let j = i + 1; j < pieces.length; j++) expect(polysOverlap(pieces[i], pieces[j])).toBe(false)
+  expect(pieces.reduce((s, q) => s + areaM2(q), 0)).toBeLessThanOrEqual(areaM2(poly) + 1e-2)
 })

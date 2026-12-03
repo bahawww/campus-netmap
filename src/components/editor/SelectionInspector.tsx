@@ -1,6 +1,8 @@
+import { useEffect } from 'react'
 import { useDataStore } from '../../dataStore'
-import { type Arrange } from '../../editorStore'
-import { type DeviceType } from '../../types'
+import { arrangeItems, type Arrange } from '../../editorStore'
+import { type DeviceType, type WallMaterial } from '../../types'
+import { WALL_MAT_LABEL } from '../../rf'
 import { SHAPES, shapeOf, stairInfo, stairSpec } from '../../stairs'
 import { insideNear, pointInRing, resizeToM, translate, type Pt } from '../../geo'
 import { check, chk, cx, err, grid2, h2, h3, hint, input, label as labelCls, row, select as selectCls, summary, tools } from '../../ui'
@@ -28,6 +30,7 @@ import {
   type Icon,
 } from '../../icons'
 import { DeviceInspector, DoorInspector, LinkInspector, NumField } from '../inspectors'
+import { RoomRackSection } from '../RackSection'
 import { AutoNumber } from './AutoNumber'
 import { type EditorCtx } from './ctx'
 import { RotateFlip, ColorPick } from './shared'
@@ -35,6 +38,12 @@ import { DEF, KINDS } from './consts'
 import { resolveStoredColor } from '../../mapPalette'
 import { num, pct, unit } from '../../format'
 import { runAutoRoute } from '../../cableRouteActions'
+import { useRenameFocus } from '../../inspActions'
+import { BulkDevice } from './BulkDevice'
+import { SideLengths } from './SideLengths'
+import { FloorCopySection } from './FloorCopySection'
+import CablingSection from './CablingSection'
+import ArraySection from './ArraySection'
 
 const ARRANGE: [Arrange, Icon, string][] = [
   ['left', AlignStartVertical, 'Rata kiri'],
@@ -50,17 +59,32 @@ const ARRANGE: [Arrange, Icon, string][] = [
 const QUICK: ['door' | DeviceType, Icon, string][] = [['door', DoorOpen, 'Pintu'], ['ap', Wifi, 'AP'], ['switch', Waypoints, 'Switch'], ['router', RouterIcon, 'Router'], ['server', Server, 'Server']]
 export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
   const { data, updateRoom, setPts, setStairRange, ed, selectedIds, floors, sel, devs, link, dev, door, room, pts, size, c } = ctx
+  // F2: isian nama ([data-rename]) baru ada setelah inspektor tampil, jadi fokus di sini lalu kosongkan permintaan
+  const wantRename = useRenameFocus((s) => s.want)
+  useEffect(() => {
+    if (!wantRename) return
+    const el = document.querySelector<HTMLInputElement>('[data-rename]')
+    if (el) { el.focus(); el.select() }
+    useRenameFocus.getState().clear()
+  }, [wantRename])
   return (
     <>
       {selectedIds.length > 1 && (() => {
-        const nDev = selectedIds.filter((id) => devs.some((f) => f.properties.id === id)).length
+        const devIds = selectedIds.filter((id) => devs.some((f) => f.properties.id === id)), nDev = devIds.length
         const selLinks = data.links.filter((l) => selectedIds.includes(l.id))
         const plain = sel.filter((r) => r.properties.kind !== 'stair')
         const allLocked = sel.length > 0 && sel.every((r) => r.properties.locked)
+        const ar = arrangeItems(selectedIds), nAr = ar.rooms.length + ar.devices.length
         return (
         <div>
-          <h2 className={h2}>{selectedIds.length} item terpilih <small className="ml-1 text-caption text-(--color-muted)">{[sel.length && `${sel.length} ruangan`, nDev && `${nDev} perangkat`, selLinks.length && `${selLinks.length} kabel`].filter(Boolean).join(' · ')}</small></h2>
-          {sel.length > 1 && <>
+          {/* Ringkasan per jenis sebaris dengan judul: klik = pilihan dipersempit ke jenis itu */}
+          <div className="mt-5 mb-1 flex flex-wrap items-center gap-1">
+            <h2 className={cx(h2, 'my-0 mr-1')}>{selectedIds.length} item terpilih</h2>
+            {([[sel.map((r) => r.properties.id), 'ruangan'], [devIds, 'perangkat'], [selLinks.map((l) => l.id), 'kabel']] as [string[], string][]).filter(([ids]) => ids.length).map(([ids, t]) => (
+              <Button key={t} variant="secondary" size="sm" title={`Pilih hanya ${t}`} disabled={ids.length === selectedIds.length} onClick={() => ed.select(ids)}>{ids.length} {t}</Button>
+            ))}
+          </div>
+          {nAr > 1 && <>
             <h3 className={h3}>Rata &amp; sebar</h3>
             <div className="my-2 flex flex-wrap gap-1.5">
               {ARRANGE.map(([k, Ic, t]) => (
@@ -69,12 +93,14 @@ export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
                   label={t}
                   variant="secondary"
                   size="md"
-                  disabled={k.startsWith('dist') && sel.length < 3}
+                  disabled={k.startsWith('dist') && nAr < 3}
                   icon={<Ic aria-hidden="true" className="size-4" />}
                   onClick={() => ed.arrange(k)}
                 />
               ))}
             </div>
+          </>}
+          {sel.length > 1 && <>
             <div className={tools}>
               <Button variant="secondary" size="md" title="Lebar semua = lebar ruangan pertama yang dipilih" onClick={() => ed.matchSize('w')}>Samakan lebar</Button>
               <Button variant="secondary" size="md" title="Panjang semua = panjang ruangan pertama yang dipilih" onClick={() => ed.matchSize('h')}>Samakan panjang</Button>
@@ -112,7 +138,7 @@ export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
             )}
             <label className={chk}><input type="checkbox" className={check} checked={allLocked} onChange={ed.toggleLock} /> Kunci semua · L</label>
           </>}
-          {selLinks.length > 0 && (
+          {selLinks.length === 1 && ( // ≥2 kabel: CablingSection
             <div className={tools}>
               <Button variant="secondary" size="md" onClick={() => runAutoRoute(selLinks.map((l) => l.id))}>Rute lewat koridor</Button>
             </div>
@@ -121,7 +147,14 @@ export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
             <Button variant="secondary" size="md" title="Ctrl+C" onClick={ed.copy}>Salin</Button>
             <Button variant="secondary" size="md" title="Ctrl+D" disabled={!sel.length && !nDev} onClick={ed.duplicate}>Duplikat</Button>
           </div>
-          <AutoNumber ctx={ctx} />
+          {/* Aksi massal: satu kelompok baris tertutup (tanpa garis/jarak per bagian), tiap baris hanya tampil bila pilihan cocok */}
+          <div className="mt-3 border-t border-(--color-border) pt-1 [&>details]:mt-0 [&>details]:border-t-0 [&>details]:pt-2">
+            <BulkDevice ctx={ctx} />
+            <CablingSection ctx={ctx} />
+            <AutoNumber ctx={ctx} />
+            <ArraySection ctx={ctx} />
+            <FloorCopySection ctx={ctx} />
+          </div>
           <Button variant="danger" size="md" className="mt-2" title="Delete" onClick={ed.deleteSelected}>Hapus semua terpilih</Button>
         </div>
         )
@@ -129,6 +162,7 @@ export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
       {link && <LinkInspector link={link} />}
       {door && <DoorInspector door={door} />}
       {dev && <DeviceInspector dev={dev} />}
+      {dev && <CablingSection ctx={ctx} />}
       {room && pts && size && c && (() => {
         const rp = room.properties
         const isStair = rp.kind === 'stair'
@@ -152,7 +186,7 @@ export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
             </small>
           </h2>
           <fieldset disabled={!!rp.locked} className="m-0 min-w-0 border-0 p-0" title={rp.locked ? 'Ruangan terkunci: buka kunci dulu (L)' : undefined}>
-          <div className={row}><input className={input} aria-label="Nama ruangan" value={rp.name} placeholder={isStair ? 'Nama (kosong = otomatis)' : 'Nama ruangan'} onChange={(e) => updateRoom(rp.id, { name: e.target.value })} />
+          <div className={row}><input className={input} data-rename aria-label="Nama ruangan" value={rp.name} placeholder={isStair ? 'Nama (kosong = otomatis)' : 'Nama ruangan'} onChange={(e) => updateRoom(rp.id, { name: e.target.value })} />
             <ColorPick value={resolveStoredColor(rp.color) ?? undefined} fallback={rp.kind === 'corridor' ? DEF.corridor : DEF.room} onChange={(c) => updateRoom(rp.id, { color: c })} /></div>
           <Segmented
             label="Jenis"
@@ -262,7 +296,14 @@ export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
               <label className={labelCls}>Kapasitas (orang) <input className={input} type="number" min="0" value={rp.capacity ?? ''} onChange={(e) => updateRoom(rp.id, { capacity: e.target.value === '' ? undefined : Number(e.target.value) })} /></label>
             </div>
             <label className={labelCls}>Fungsi <input className={input} list="room-uses" value={rp.use ?? ''} placeholder="pilih atau ketik" onChange={(e) => updateRoom(rp.id, { use: e.target.value || undefined })} /></label>
+            <label className={labelCls}>Material tembok
+              <select className={selectCls} value={rp.wallMat ?? ''} onChange={(e) => updateRoom(rp.id, { wallMat: (e.target.value || undefined) as WallMaterial | undefined })}>
+                <option value="">Bawaan (5 dB)</option>
+                {(Object.keys(WALL_MAT_LABEL) as WallMaterial[]).map((k) => <option key={k} value={k}>{WALL_MAT_LABEL[k]}</option>)}
+              </select>
+            </label>
             <datalist id="room-uses">{['Kelas', 'Laboratorium', 'Kantor', 'Ruang dosen', 'Ruang server', 'Ruang rapat', 'Aula', 'Perpustakaan', 'Gudang', 'Toilet', 'Mushola', 'Kantin'].map((u) => <option key={u} value={u} />)}</datalist>
+            <RoomRackSection room={rp} pts={pts} data={data} onSelectDevice={(d) => ed.select([d.id])} />
           </>}
           <h3 className={h3}>Ukuran</h3>
           <div className={grid2}>
@@ -270,6 +311,7 @@ export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
             <NumField label="Panjang (m)" value={size.h} step="0.5" min="0.5" onCommit={(v) => { if (v > 0) setPts([[rp.id, resizeToM(pts, size.w, v)]]) }} />
           </div>
           <p className={hint}>Luas ±{unit((size.w * size.h), 'm', 1)}². Enter = simpan, Esc = batal. Atau seret pegangan ukuran di peta.</p>
+          {!isStair && <SideLengths id={rp.id} pts={pts} locked={rp.locked} />}
           <h3 className={h3}>Putar &amp; balik</h3>
           <RotateFlip title="Putar mengelilingi titik tengah. Pintasan: R / Shift+R = ±90°, , / . = ±15°" />
           <details className="group mt-2 text-caption">
@@ -299,6 +341,12 @@ export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
         </div>
         )
       })()}
+      {selectedIds.length === 1 && (
+        <div className="[&>details]:mt-2 [&>details]:border-t-0 [&>details]:pt-0">
+          <ArraySection ctx={ctx} />
+          <FloorCopySection ctx={ctx} />
+        </div>
+      )}
     </>
   )
 }
