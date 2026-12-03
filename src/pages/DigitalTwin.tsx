@@ -11,8 +11,7 @@ import ReplayBar from '../components/ReplayBar'
 import FloorSwitcher from '../components/FloorSwitcher'
 import MapView from '../components/MapView'
 import { useDataStore } from '../dataStore'
-import { RESTORE_KIND, useDiffStore } from '../diffStore'
-import { usePending } from '../pending'
+import { useDiffStore } from '../diffStore'
 import { useEditor } from '../editorStore'
 import { useMapStore } from '../store'
 import { usePinUi } from '../pins'
@@ -432,8 +431,7 @@ function TwinBody() {
   useEffect(() => () => { if (useAnalysis.getState().sim) useAnalysis.getState().setSim(false) }, [])
   const replay = useReplay((s) => s.on)
   const diffActive = useDiffStore((s) => !!s.active)
-  // Pemulihan tertunda: bar tampil seketika, pratinjau isi menyusul setelah snapshot termuat
-  const restoring = usePending((s) => s.ops.some((o) => o.kind === RESTORE_KIND && o.status === 'pending'))
+  const restoreLocked = useEditor((s) => s.locked) // terkunci = pemulihan tertunda; berubah bersamaan keluar mode edit, jadi tidak menambah render
   useEffect(() => { if (editing) { exitReplay(); usePinUi.getState().setPlacing(false) } }, [editing])
   useEffect(() => exitReplay, [])
   useEffect(() => () => useDiffStore.getState().exit(), [])
@@ -645,7 +643,7 @@ function TwinBody() {
   const inspVisible = !mobile && !inspHidden && (editing ? editSel : viewInspector)
   const padRight = inspVisible ? 396 : 0 // kartu inspektor 320 + jarak 12 + pil lantai 64
   const showFollow = followId !== null && !!followed
-  const showBottomDock = showFollow || editing || (sim && !editing) || (replay && !editing) || (diffActive && !editing)
+  const showBottomDock = showFollow || editing || (sim && !editing) || (replay && !editing) || ((diffActive || restoreLocked) && !editing)
 
   const mainEl = (
     <div key="main" className="relative min-h-0 min-w-0 flex-1 overflow-hidden" style={{ viewTransitionName: 'netmap-map' }}>
@@ -686,7 +684,8 @@ function TwinBody() {
           {editing && <Suspense fallback={null}>{!mobile && <Toolbar side="bottom" />}<Hud /></Suspense>}
           {sim && !editing && <SimPanel data={data} />}
           {replay && !editing && <ReplayBar />}
-          {(diffActive || restoring) && !editing && <DiffBar data={data} />}
+          {/* DiffBar memilih sendiri kapan tampil (banding aktif / pemulihan tertunda) supaya halaman ini tidak render ulang */}
+          {!editing && <DiffBar data={data} />}
         </div>
       )}
       {mobile && editing && <div className="pointer-events-none absolute inset-x-3 top-3 z-6 flex justify-center"><Suspense fallback={null}><Toolbar side="top" /></Suspense></div>}
