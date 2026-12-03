@@ -77,3 +77,15 @@ form:tool-form-active {
   outline-offset: 2px;
   box-shadow: 0 0 0 4px color-mix(in oklch, var(--fw-accent) 25%, transparent);
 }
+
+/* Hairline (figur Router): warna figur dari token Astryx. Dipasang di [data-astryx-theme] (tempat <Theme> menaruh token), bukan :root. */
+@layer astryx-theme {
+  [data-astryx-theme] {
+    --hairline-plate: var(--color-background-body);
+    --hairline-hi: var(--color-text-primary);
+    --hairline-edge: var(--color-border-emphasized);
+    --hairline-mid: var(--color-text-secondary);
+    --hairline-lo: var(--color-border);
+    --hairline-stroke: var(--color-text-primary);
+  }
+}
