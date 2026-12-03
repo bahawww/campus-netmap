@@ -240,7 +240,7 @@ function ThroughputCard({ className }: { className?: string }) {
       subtitle={RANGE_SUB[range]}
       meta={<>{legendBtn('In', 'Masuk', false)}{legendBtn('Out', 'Keluar', true)}</>}
       footer={
-        t && <Meta className="tabular-nums" items={[`Puncak ${t.peak.value} Gbps ${range === '7d' ? `hari ${t.peak.at}` : `pukul ${t.peak.at}`}`, 'Sumbu Y mulai dari 0']} />
+        t && <Meta className="tabular-nums" items={[`Puncak ${num(t.peak.value, 1)}${THIN_SP}Gbps ${range === '7d' ? `hari ${t.peak.at}` : `pukul ${t.peak.at}`}`, 'Sumbu Y mulai dari 0']} />
       }
     >
       {t ? (
