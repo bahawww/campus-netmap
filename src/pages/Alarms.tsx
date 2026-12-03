@@ -13,7 +13,7 @@ import { cx } from '../ui'
 import { PageHeader } from '../components/PageHeader'
 import { TableSkeleton } from '../components/Skeletons'
 import { ListSkeleton } from '../components/SplitPane'
-import { toast } from '../toast'
+import { toast, useToastStore } from '../toast'
 import { num } from '../format'
 import { FMT, anomalyStateLabel, sevDot, sevLabel } from '../alarmView'
 import { AlarmSplit } from './AlarmSplit'
@@ -113,8 +113,7 @@ function MaintForm() {
       },
     })
     setF((prev) => ({ ...prev, title: '' }))
-    setFieldErr({})
-    toast.success('Jadwal maintenance berhasil dibuat.')
+    setFieldErr({}) // baris baru di tabel sudah jadi umpan balik; toast sukses hanya akan bertabrakan dengan toast gagal
   }
 
   const status = (msg?: string) => (msg ? { type: 'error' as const, message: msg } : undefined)
@@ -199,13 +198,19 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
   const buildings = data?.buildings ?? []
   const devices = data?.devices.features ?? []
   const ops = usePending((s) => s.ops)
-  const failed = ops.filter((o) => o.kind.startsWith('maint.') && o.status === 'failed')
+  const failed = ops.filter((o) => o.kind === 'maint.remove' && o.status === 'failed') // gagal buat sudah tampil di form
 
   // Baris hilang seketika; Urungkan membuat ulang window dengan op baru
   const remove = (w: MaintWindow) => {
-    maintAction({ remove: w.id })
-    toast.success(`Window "${w.title}" dihapus.`, {
+    const opId = maintAction({ remove: w.id })
+    const tid = toast.success(`Window "${w.title}" dihapus`, {
       action: { label: 'Urungkan', onClick: () => { maintAction({ create: { title: w.title, scope: w.scope, target: w.target, start: w.start, end: w.end } }) } },
+    })
+    // Server menolak: toast Urungkan ditarik, tinggal toast gagal dengan Coba lagi
+    const off = usePending.subscribe((st) => {
+      const o = st.ops.find((x) => x.id === opId)
+      if (!o) return off()
+      if (o.status === 'failed') { off(); useToastStore.getState().dismiss(tid) }
     })
   }
 

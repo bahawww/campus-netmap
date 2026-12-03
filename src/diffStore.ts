@@ -124,6 +124,17 @@ function showPreview(v: VersionInfo, snap: VersionSnapshot) {
   useDiffStore.setState({ active: { version: v, oldData: snapshotToData(snap.data) }, loadingId: null, error: null })
 }
 function lockFor(op: PendingOp<RestorePatch>) {
+  // Keluar mode edit mahal (editor dibongkar): biarkan baris bergaris putus tergambar dulu, baru kunci
+  if (lockQueued === op.id) return
+  lockQueued = op.id
+  const frame = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (f: () => void) => setTimeout(f, 16)
+  frame(() => frame(() => {
+    lockQueued = null
+    if (!useEditor.getState().locked && usePending.getState().ops.some((o) => o.id === op.id && o.status === 'pending')) lockNow(op)
+  }))
+}
+let lockQueued: string | null = null
+function lockNow(op: PendingOp<RestorePatch>) {
   useEditor.getState().setLocked(true)
   const { version } = op.patch
   const snap = done.get(op.target)
