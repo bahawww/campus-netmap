@@ -52,6 +52,7 @@ function retry(id: string) {
   void flush()
 }
 
+const offline = () => typeof navigator !== 'undefined' && navigator.onLine === false
 const next = () => usePending.getState().ops.find((o) => !o.sent && o.status === 'pending')
 let flushing = false
 // Berurutan: satu request selesai dulu baru yang berikutnya, supaya urutan aksi di server sama dengan urutan klik
@@ -59,7 +60,7 @@ async function flush() {
   if (flushing) return
   flushing = true
   try {
-    while (useSync.getState().status === 'online') {
+    while (useSync.getState().status === 'online' && !offline()) {
       const op = next()
       if (!op) break
       await sendOne(op)
@@ -80,7 +81,11 @@ async function sendOne(op: PendingOp) {
   // Request yang tak pernah selesai tidak boleh menahan antrean: kalah balapan dengan batas waktu = gagal (bisa Coba lagi)
   let stallT: ReturnType<typeof setTimeout> | undefined
   const stall = new Promise<never>((_, no) => { stallT = setTimeout(() => no(new Error('Server tidak menjawab')), TIMEOUT) })
-  try { res = await Promise.race([r.send(op.id), stall]) } catch (e) { return patchOp(op.id, { status: 'failed', error: e instanceof Error ? e.message : 'Jaringan terputus' }) }
+  try { res = await Promise.race([r.send(op.id), stall]) } catch (e) {
+    // Browser offline: aksi kembali ke antrean dan dikirim saat tersambung lagi, bukan gagal
+    if (offline()) { clearTimeout(r.timer); return patchOp(op.id, { sent: false }) }
+    return patchOp(op.id, { status: 'failed', error: e instanceof Error ? e.message : 'Jaringan terputus' })
+  }
   finally { clearTimeout(stallT) }
   if (!res.ok) return patchOp(op.id, { status: 'failed', error: await errorText(res) })
   r.acked = true // 2xx: tetap di overlay sampai poll memuat perubahannya (observe)
@@ -111,6 +116,7 @@ export const pendingCount = (s: { ops: PendingOp[] } = usePending.getState()) =>
 
 // Antrean offline: kirim begitu tersambung lagi; peringatan keluar hanya selama ada yang belum terkirim
 useSync.subscribe((s, prev) => { if (s.status === 'online' && prev.status !== 'online') void flush() })
+if (typeof window !== 'undefined') window.addEventListener('online', () => void flush())
 const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = '' }
 let warning = false
 usePending.subscribe((s) => {

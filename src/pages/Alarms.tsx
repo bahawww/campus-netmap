@@ -18,6 +18,7 @@ import { num } from '../format'
 import { FMT, anomalyStateLabel, sevDot, sevLabel } from '../alarmView'
 import { AlarmSplit } from './AlarmSplit'
 import { usePending } from '../pending'
+import { useShallow } from 'zustand/react/shallow'
 import { Button } from '@astryxdesign/core/Button'
 import { Banner } from '@astryxdesign/core/Banner'
 import { AlertDialog } from '@astryxdesign/core/AlertDialog'
@@ -82,7 +83,7 @@ function MaintForm() {
     return { title: '', scope: 'building' as MaintWindow['scope'], target: '', start: toLocal(t), end: toLocal(t + 2 * 3_600_000) }
   })
   const [fieldErr, setFieldErr] = useState<MaintFormErrors>({})
-  const failed = usePending((s) => s.ops.filter((o) => o.kind === 'maint.create' && o.status === 'failed'))
+  const failed = usePending(useShallow((s) => s.ops.filter((o) => o.kind === 'maint.create' && o.status === 'failed'))) // filter = array baru tiap baca; tanpa useShallow render berulang tanpa henti
 
   const opts = f.scope === 'building'
     ? buildings.map((b) => ({ value: b.id, label: b.name || b.id }))
