@@ -9,6 +9,8 @@ import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { PanelSkeleton } from './components/Skeletons'
 import { MAX_VISIBLE, Toaster } from './toast'
 import { Theme } from '@astryxdesign/core/theme'
+import { InternationalizationProvider } from '@astryxdesign/core/i18n'
+import { idID } from './astryx-id'
 import { LayerProvider } from '@astryxdesign/core/Layer'
 import { themes, defaultThemeSlug } from './astryx-themes'
 import { useTheme } from './theme'
@@ -45,6 +47,8 @@ export default function App() {
   // Toast sekali untuk semua halaman, di luar Suspense supaya tetap ada saat chunk dimuat
   return (
     <Theme theme={themes[defaultThemeSlug]} mode={mode}>
+    {/* Katalog id-ID menerjemahkan string bawaan Astryx (Wajib, tanggal, dialog) */}
+    <InternationalizationProvider locale="id-ID" messages={{ 'id-ID': idID }}>
     <Suspense fallback={fallback}>
       {AstryxSmoke && path === '/__astryx' ? <AstryxSmoke />
         : path === '/' ? <Overview />
@@ -66,6 +70,7 @@ export default function App() {
     <LayerProvider toast={{ maxVisible: MAX_VISIBLE }}>
       <Toaster />
     </LayerProvider>
+    </InternationalizationProvider>
     </Theme>
   )
 }
