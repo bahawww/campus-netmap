@@ -9,6 +9,7 @@ import { fixStairs, stairOps, type NewStair } from './dataStairs'
 import { floorOutlineError } from './dataFloor'
 import { splitOps, type SplitCut, type SplitResult } from './dataSplit'
 import { pinOps } from './dataPins'
+import { bulkOps, type DevicePatch, type MoveItem, type MoveResult, type NewLink } from './dataBulk'
 import { cableGrid, routeOnGrid, type CableGrid } from './cableRoute'
 import { authed } from './live'
 import { LOCAL, SEED, logArr, maps, me, undoManager, whenSynced, ydoc } from './collab'
@@ -68,6 +69,10 @@ export interface DataState {
   moveDevices: (entries: [string, Pt][]) => boolean
   removeItems: (ids: string[]) => void
   addLink: (a: string, b: string, kind: LinkKind) => string | null
+  // Operasi massal (src/dataBulk.ts), masing-masing satu undo
+  moveToLevel: (items: MoveItem[], level: number) => MoveResult // perangkat + ruangan non-tangga satu gedung ke lantai lain; pintu ikut ruangannya
+  updateDevices: (entries: [string, DevicePatch][]) => void
+  addLinks: (items: NewLink[]) => string[] // id kabel yang dibuat, urut masukan; yang dilewati tidak ada
   updateLink: (id: string, patch: Partial<Link>) => void
   straightenLink: (id: string) => void // titik belok yang nyaris lurus (<1,5 m) diluruskan ke sumbu
   routeLinks: (ids: string[], route: 'straight' | 'orth') => void
@@ -441,6 +446,7 @@ export const useDataStore = create<DataState>()((set, get) => {
     ...stairOps({ get, edit }),
     ...splitOps({ get, edit }),
     ...pinOps({ get, edit }),
+    ...bulkOps({ get, edit }),
 
     mergeRooms: (ids) => {
       const d0 = get().data

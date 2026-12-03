@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { redo, undo } from '../collab'
 import { editorActions } from '../editorActions'
+import { matchKeys } from '../editorKeys'
 import { mods, useEditor } from '../editorStore'
 import { togglePlanHidden } from '../planActions'
 import type { DeviceType } from '../types'
@@ -23,6 +24,9 @@ export function useEditorShortcuts() {
       const bm = s.mode === 'building'
       if (e.key === 'F3') { e.preventDefault(); s.toggleSnap(); return }
       if (e.key === 'F8') { e.preventDefault(); s.toggleOrtho(); return }
+      // Aksi registry dengan keys didahulukan; yang tidak aktif jatuh ke pintasan tetap di bawah
+      const hit = editorActions().find((a) => a.keys && matchKeys(e, a.keys) && a.enabled())
+      if (hit) { e.preventDefault(); hit.run(); return }
       if (!mod && !e.altKey) {
         const dev: Record<string, DeviceType> = { '1': 'router', '2': 'switch', '3': 'ap', '4': 'server' }
         if (k === 'v') { s.setTool('select'); return }
