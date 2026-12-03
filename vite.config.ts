@@ -23,8 +23,7 @@ export default defineConfig(async ({ mode, command }) => {
   // Dev server: pra-bundel paket yang hanya dimuat lazy. Tanpa ini Vite menemukannya saat klik "Topologi", lalu bundel ulang & reload (tunggu lama).
   optimizeDeps: { include: ['@xyflow/react', 'jspdf', 'jspdf-autotable', 'write-excel-file/browser'] },
   // Build produksi: pustaka besar dipisah supaya diunduh paralel & tetap ter-cache saat kode aplikasi berubah
-  // login.ts: entri kecil untuk figur halaman login (server/auth.ts). manifest dipakai server untuk mengizinkan aset itu tanpa sesi.
-  build: { manifest: true, rolldownOptions: { input: { main: 'index.html', login: 'src/login.ts' }, output: { codeSplitting: { groups: [
+  build: { rolldownOptions: { output: { codeSplitting: { groups: [
     { name: 'maplibre', test: /node_modules[\\/](maplibre-gl|react-map-gl)/, priority: 30 },
     { name: 'three', test: /node_modules[\\/]three[\\/]/, priority: 30 },
     { name: 'collab', test: /node_modules[\\/](yjs|y-websocket|lib0|y-protocols)/, priority: 20 },
