@@ -154,8 +154,10 @@ describe('diff unit & UI (HistoryPanel + DiffBar)', () => {
 
     // server membalas dengan versi "Sebelum dikembalikan" baru: tanda op sudah terkonfirmasi
     const UNDO: VersionInfo = { ...VERS[0], id: '1700000009999', label: 'Sebelum dikembalikan', t: 1700000009999 }
-    vi.spyOn(api, 'versions').mockResolvedValueOnce(VERS).mockResolvedValue([UNDO, ...VERS])
-    vi.spyOn(api, 'restore').mockResolvedValue(new Response(JSON.stringify({ ok: true }), { status: 200 }))
+    // versi UNDO baru muncul hanya setelah restore terkirim; urutan fetch daftar versi tidak boleh menentukan hasil tes
+    let restored = false
+    vi.spyOn(api, 'versions').mockImplementation(async () => (restored ? [UNDO, ...VERS] : VERS))
+    vi.spyOn(api, 'restore').mockImplementation(async () => { restored = true; return new Response(JSON.stringify({ ok: true }), { status: 200 }) })
 
     render(<HistoryPanel />)
     const details = screen.getByText('Riwayat & versi').closest('details')!
