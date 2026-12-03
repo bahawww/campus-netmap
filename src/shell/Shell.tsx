@@ -361,11 +361,10 @@ const SHORTCUT = IS_APPLE ? '⌘K' : 'Ctrl K'
 
 export default function Shell({ crumbs, actions, mobileActions, children, bleed }: {
   crumbs: Crumb[]; actions?: ReactNode; mobileActions?: ReactNode; children: ReactNode
-  bleed?: boolean | 'split' // isi memenuhi area tanpa padding dan tanpa gulir halaman: true = peta penuh (rail ciut), 'split' = panel terbelah (rail mengikuti pilihan halaman lain)
+  bleed?: boolean | 'split' // isi memenuhi area tanpa padding dan tanpa gulir halaman: true = peta penuh, 'split' = panel terbelah
 }) {
-  // Halaman peta penuh punya pilihan sendiri, bawaan ikon saja: lebar layar untuk peta dan panelnya
-  const railKey = bleed === true ? 'fw.rail.map' : 'fw.rail'
-  const [collapsed, setCollapsed] = useState(() => (lsGet(railKey) ?? (bleed === true ? '1' : '0')) === '1')
+  // Satu pilihan rail untuk semua halaman: buka/ciut tetap sama saat pindah menu
+  const [collapsed, setCollapsed] = useState(() => lsGet('fw.rail') === '1')
   const [paletteOpen, setPaletteOpen] = useState(false)
   const preQuery = useRef('') // ketikan sebelum chunk palette siap; diteruskan ke palette
   const [paletteMounted, setPaletteMounted] = useState(false) // chunk palette baru dipasang saat pertama dibuka
@@ -380,10 +379,10 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
   }, [])
 
   useEffect(() => {
-    lsSet(railKey, collapsed ? '1' : '0')
+    lsSet('fw.rail', collapsed ? '1' : '0')
     const id = requestAnimationFrame(refitMap)
     return () => cancelAnimationFrame(id)
-  }, [collapsed, railKey])
+  }, [collapsed])
 
   // Pintasan global Command Palette: Ctrl+K / Cmd+K
   useEffect(() => {
