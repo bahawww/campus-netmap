@@ -21,7 +21,6 @@ import { usePending } from '../pending'
 import { useShallow } from 'zustand/react/shallow'
 import { Button } from '@astryxdesign/core/Button'
 import { Banner } from '@astryxdesign/core/Banner'
-import { AlertDialog } from '@astryxdesign/core/AlertDialog'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { EmptyFigure } from '../components/EmptyFigure'
 import { FormLayout } from '@astryxdesign/core/FormLayout'
@@ -54,26 +53,7 @@ interface MaintFormErrors {
   end?: string
 }
 
-// Konfirmasi hapus: AlertDialog, bukan tombol merah penuh di setiap baris
 const TAB_LABEL: Record<AlarmTab, string> = { aktif: 'Aktif', riwayat: 'Riwayat', maintenance: 'Pemeliharaan', anomali: 'Anomali' }
-
-function RemoveWindow({ w, onConfirm }: { w: MaintWindow; onConfirm: () => void }) {
-  const [open, setOpen] = useState(false)
-  return (
-    <>
-      <Button label="Hapus" variant="ghost" size="sm" onClick={() => setOpen(true)} />
-      <AlertDialog
-        isOpen={open}
-        onOpenChange={setOpen}
-        title={`Hapus window "${w.title}"?`}
-        description="Alarm perangkat yang tercakup tidak lagi diredam dan notifikasi Telegram aktif kembali."
-        actionLabel="Hapus"
-        cancelLabel="Batal"
-        onAction={() => { setOpen(false); onConfirm() }}
-      />
-    </>
-  )
-}
 
 function MaintForm() {
   const data = useDataStore((s) => s.data)
@@ -281,9 +261,8 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
       ? [{
           key: 'action',
           header: 'Aksi',
-          renderCell: (w: MaintWindow) => (
-            <RemoveWindow w={w} onConfirm={() => remove(w)} />
-          ),
+          // Tanpa dialog konfirmasi: hapus seketika, Urungkan di toast membuat ulang window
+          renderCell: (w: MaintWindow) => <Button label="Hapus" variant="ghost" size="sm" onClick={() => remove(w)} />,
         }]
       : []),
   ]
