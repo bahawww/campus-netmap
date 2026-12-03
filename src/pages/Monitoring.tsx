@@ -48,7 +48,7 @@ const TIER: Record<DeviceType, number> = { router: 0, switch: 1, server: 1, ap: 
 
 const HEALTH_TONE: Record<Health, { tone: Tone; label: string }> = {
   ok: { tone: 'up', label: 'Normal' },
-  degraded: { tone: 'warning', label: 'Sebagian down' },
+  degraded: { tone: 'warning', label: 'Sebagian mati' },
   split: { tone: 'down', label: 'Terputus' },
   down: { tone: 'down', label: 'Mati' },
   unknown: { tone: 'unknown', label: 'Tak diketahui' },
@@ -62,6 +62,7 @@ const BLD_TONE: Record<'online' | 'warning' | 'down' | 'unknown', { tone: Tone; 
 }
 
 const SEV_TONE: Record<string, Tone> = { critical: 'down', warning: 'warning', ok: 'up' }
+const SEV_LABEL: Record<string, string> = { critical: 'Kritis', warning: 'Peringatan', ok: 'Normal' }
 
 const SEV_RANK = (s: string) => {
   const i = ['critical', 'warning', 'ok'].indexOf(s)
@@ -504,7 +505,7 @@ function Monitoring({ data }: { data: Data }) {
                       return (
                         <li key={a.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
                           <div className="flex min-w-0 flex-1 items-start gap-3">
-                            <StatusText tone={SEV_TONE[a.severity] ?? 'neutral'} label={a.severity} />
+                            <StatusText tone={SEV_TONE[a.severity] ?? 'neutral'} label={SEV_LABEL[a.severity] ?? a.severity} />
                             <div className="min-w-0 flex-1">
                               <div className="truncate font-title text-(--color-fg)">{a.name}</div>
                               <div className="truncate">

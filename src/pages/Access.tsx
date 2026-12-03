@@ -101,7 +101,7 @@ const ACTION: Record<string, string> = {
   'versi.pulihkan': 'Pulihkan versi',
   backup: 'Buat backup',
   'backup.gagal': 'Backup gagal',
-  'alarm.ack': 'Ack alarm',
+  'alarm.ack': 'Konfirmasi alarm',
   'alarm.catatan': 'Catat alarm',
   'maintenance.buat': 'Jadwalkan pemeliharaan',
   'maintenance.hapus': 'Hapus pemeliharaan',

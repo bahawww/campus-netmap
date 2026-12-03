@@ -329,7 +329,7 @@ function Ports({ d, className }: { d: Detail; className?: string }) {
             { key: 'util', header: 'Utilisasi', align: 'end', renderCell: (p: PortRow) => <span className="tabular-nums">{pct(p.utilPct, 0)}</span> },
             {
               key: 'errors',
-              header: 'Error',
+              header: 'Galat',
               align: 'end',
               renderCell: (p: PortRow) => <span className={cx('tabular-nums', p.errors === '0' ? 'text-(--color-muted)' : 'text-(--color-error)')}>{p.errors}</span>,
             },

@@ -178,7 +178,7 @@ function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf 
       },
       { key: 'rtt', header: 'RTT rata-rata', align: 'end', sortable: true, renderCell: (r) => <span className="tabular-nums">{r.rtt === null ? '-' : unit(r.rtt, 'ms', 1)}</span> },
       { key: 'incidents', header: 'Insiden', align: 'end', sortable: true, renderCell: (r) => <span className="tabular-nums">{r.incidents}</span> },
-      { key: 'longestDown', header: 'Down terlama', align: 'end', sortable: true, renderCell: (r) => <span className="tabular-nums">{dur(r.longestDown)}</span> },
+      { key: 'longestDown', header: 'Mati terlama', align: 'end', sortable: true, renderCell: (r) => <span className="tabular-nums">{dur(r.longestDown)}</span> },
       {
         key: 'coverage',
         header: 'Cakupan data',
