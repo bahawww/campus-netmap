@@ -44,7 +44,7 @@ import { hitSizes, resolvePick } from './mapPick'
 import { issueRadius, issuesToGeoJSON, useIssues } from '../checks'
 import { useCoarsePointer } from '../splitNav'
 import { stairDir, stairInfo, stairLines, stairParts } from '../stairs'
-import { planCorners, planUrl, shiftPlan, usePlan } from '../plan'
+import { planCorners, planUrl, shiftPlan, usePlan, usePlanUpload } from '../plan'
 import UnderlayLayer from './UnderlayLayer'
 import OnionLayer from './OnionLayer'
 import { cx, mapBtn, stDown, stUp } from '../ui'
@@ -225,6 +225,9 @@ export default function MapView({
     : e
   // Denah latar lantai aktif (mode edit saja); planMove = seret di peta menggeser gambar denah
   const plan = editing && !overview ? building.floors.find((f) => f.level === level)?.plan : undefined
+  // Pratinjau unggahan menggantikan denah server selama upload (file = object URL lokal)
+  const upl = usePlanUpload((st) => (editing && !overview && st.bid === building.id && st.level === level ? st.plan : undefined))
+  const planShown = upl ?? plan
   const planMove = usePlan((st) => st.adjust) && !!plan && !plan.hidden && !plan.locked && !(editing && !isPickable('plan', lay))
   const can3d = canEditIn3d(editing, tool, mode, focusOn, planMove)
   const show3d = is3d && can3d
@@ -1291,9 +1294,9 @@ export default function MapView({
           layout={{ 'text-field': editing && showDims ? ['step', ['zoom'], ['get', 'label'], 19.5, ['format', ['get', 'label'], {}, '\n', {}, ['get', 'dim'], { 'font-scale': 0.8 }]] : ['get', 'label'], 'text-size': 11, 'text-font': ['PlusJakartaSans-Bold'], visibility: showLabels && !show3d ? 'visible' : 'none' }} paint={{ 'text-color': pal.room.text, 'text-halo-color': pal.room.halo, 'text-halo-width': 1.5 }} />
       </Source>
 
-      {plan && !plan.hidden && !hid('plan') && (
-        <Source id="plan" type="image" url={planUrl(plan)} coordinates={planCorners(plan)}>
-          <Layer id="plan-img" type="raster" beforeId="rooms-line" paint={{ 'raster-opacity': plan.opacity, 'raster-fade-duration': 0 }} />
+      {planShown && !planShown.hidden && !hid('plan') && (
+        <Source id="plan" type="image" url={upl ? upl.file : planUrl(planShown)} coordinates={planCorners(planShown)}>
+          <Layer id="plan-img" type="raster" beforeId="rooms-line" paint={{ 'raster-opacity': planShown.opacity, 'raster-fade-duration': 0 }} />
         </Source>
       )}
 
