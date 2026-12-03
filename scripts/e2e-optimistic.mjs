@@ -102,7 +102,7 @@ const ACTIONS = [
     expect: (_b, p) => `catatan uji ${p.n}`,
   },
   {
-    id: 'O4-maint-create', method: 'POST', urlRe: /\/api\/maintenance$/, keepsFailed: true, reason: () => 'Jadwal bentrok dengan window lain (uji)',
+    id: 'O4-maint-create', method: 'POST', urlRe: /\/api\/maintenance$/, reason: () => 'Jadwal bentrok dengan window lain (uji)',
     prepare: (page) => openMaintTab(page),
     changed: (p) => `return document.body.innerText.includes(${JSON.stringify(`E2E jadwal ${p.n}`)})`,
     trigger: async (page, p, arm) => {
@@ -112,7 +112,7 @@ const ACTIONS = [
       await arm()
       await page.getByRole('button', { name: 'Jadwalkan', exact: true }).click()
     },
-    item: (page) => page.getByRole('tabpanel'),
+    item: (page) => page.getByRole('table'), // banner alasan di atas/di form bukan bagian daftar window,
     server: async (page) => rows(await getJson(page, '/api/maintenance'), 'windows').length,
     expect: (before) => before + 1,
   },
