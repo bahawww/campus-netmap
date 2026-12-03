@@ -1,4 +1,8 @@
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { CommandPalette as AstryxCommandPalette, CommandPaletteFooter, CommandPaletteInput, useCommandPaletteContext } from '@astryxdesign/core/CommandPalette'
+import type { SearchSource, SearchableItem } from '@astryxdesign/core/Typeahead'
+import { Kbd } from '@astryxdesign/core/Kbd'
+import { StatusDot } from '@astryxdesign/core/StatusDot'
 import {
   Activity,
   Building2,
@@ -12,41 +16,40 @@ import {
   Monitor,
   MonitorPlay,
   Moon,
-  Search,
   Server,
   Sun,
   TriangleAlert,
   Users,
-  X,
 } from '../icons'
 import { isOpen, useAlarms } from '../alarms'
 import { useMe } from '../collab'
 import { useDataStore } from '../dataStore'
 import { editorActions } from '../editorActions'
 import { useEditor } from '../editorStore'
-import { kbd } from '../ui'
 import { floorName } from '../dataUtil'
 import { effStatus, useLiveDevices, type St } from '../live'
 import { devicePath, navigate } from '../router'
 import { useTheme, type ThemeMode } from '../theme'
-import { Badge } from './ui/Badge'
-import { IconButton } from './ui/Button'
-import { cx } from './ui/cx'
-import { Dialog } from './ui/Dialog'
-import { StatusBadge, type DeviceStatusTone } from './ui/StatusBadge'
 
-interface PaletteItem {
-  id: string
+type Tone = 'success' | 'warning' | 'error' | 'accent' | 'neutral'
+
+// Data satu baris. `run` ikut di auxiliaryData supaya Enter dan klik lewat jalur yang sama.
+interface Aux {
   group: string
-  label: string
-  meta?: string
+  meta?: ReactNode
   icon: ReactNode
-  badge?: ReactNode
-  hint?: string
+  status?: { tone: Tone; text: string }
+  shortcut?: string
   run: (secondary?: boolean) => void
 }
+interface PaletteItem extends SearchableItem<Aux> {}
 
-const ST_TONE: Record<St, DeviceStatusTone> = { up: 'up', down: 'down', none: 'unknown' }
+const ST_TONE: Record<St, { tone: Tone; text: string }> = {
+  up: { tone: 'success', text: 'Normal' },
+  down: { tone: 'error', text: 'Mati' },
+  none: { tone: 'neutral', text: 'Tak diketahui' },
+}
+const MAINT_STATUS = { tone: 'neutral' as Tone, text: 'Pemeliharaan' }
 const THEME_LABEL: Record<ThemeMode, string> = { system: 'Sistem', light: 'Terang', dark: 'Gelap' }
 const THEME_ICON: Record<ThemeMode, typeof Monitor> = { system: Monitor, light: Sun, dark: Moon }
 
@@ -58,21 +61,31 @@ const matches = (q: string, fields: (string | undefined)[]) => {
   return tokens.every((t) => hay.includes(t))
 }
 
+const icon = (I: typeof Server, cls = 'text-(--color-muted)') => <I aria-hidden="true" className={`size-4 shrink-0 ${cls}`} />
+
+// Pesan kosong satu kalimat. Figur Hairline Query (H2) masuk di slot komentar ini.
+const EMPTY_TEXT = (
+  <>
+    {/* slot: figur Hairline Query (H2) */}
+    Tidak ada hasil. Coba nama perangkat, IP, gedung, atau ruang.
+  </>
+)
+
 // Command Palette global (Ctrl+K / Cmd+K): cari lintas perangkat, gedung & ruangan, alarm aktif, halaman, dan aksi cepat.
 export default function CommandPalette({ open, onClose, initialQuery }: { open: boolean; onClose: () => void; initialQuery?: () => string }) {
-  return (
-    <Dialog open={open} onClose={onClose} title="Pencarian cepat" size="md">
-      {open && <CommandPaletteBody onClose={onClose} initialQuery={initialQuery} />}
-    </Dialog>
-  )
+  // Dipasang ulang tiap buka: query awal dibaca sekali, dan fokus kembali ke pemicu saat ditutup.
+  if (!open) return null
+  return <PaletteBody onClose={onClose} initialQuery={initialQuery} />
 }
 
-function CommandPaletteBody({ onClose, initialQuery }: { onClose: () => void; initialQuery?: () => string }) {
-  const [query, setQuery] = useState(() => initialQuery?.() ?? '')
-  const [activeIdx, setActiveIdx] = useState(0)
-  const inputRef = useRef<HTMLInputElement>(null)
-  const listRef = useRef<HTMLDivElement>(null)
-  const listId = useId()
+function PaletteBody({ onClose, initialQuery }: { onClose: () => void; initialQuery?: () => string }) {
+  const [seed] = useState(() => initialQuery?.() ?? '')
+  const [text, setText] = useState(seed)
+  const seedRef = useRef(seed)
+  const shiftRef = useRef(false)
+  const lastRef = useRef<PaletteItem[]>([])
+  const closeRef = useRef(onClose)
+  useEffect(() => { closeRef.current = onClose }, [onClose])
 
   const data = useDataStore((s) => s.data)
   const live = useLiveDevices()
@@ -82,320 +95,268 @@ function CommandPaletteBody({ onClose, initialQuery }: { onClose: () => void; in
   const themeMode = useTheme((s) => s.mode)
   const cycleTheme = useTheme((s) => s.cycle)
 
-  useEffect(() => {
-    const id = requestAnimationFrame(() => inputRef.current?.focus())
-    return () => cancelAnimationFrame(id)
-  }, [])
+  const source = useMemo<SearchSource<PaletteItem>>(() => {
+    const build = (query: string): PaletteItem[] => {
+      const q = norm(query)
+      const out: PaletteItem[] = []
+      const close = () => closeRef.current()
+      const add = ({ id, label, ...aux }: { id: string; label: string } & Aux) => out.push({ id, label, auxiliaryData: aux })
+      const maintSet = new Set(maint)
+      const bMap = new Map((data?.buildings ?? []).map((b) => [b.id, b]))
 
-  const items = useMemo<PaletteItem[]>(() => {
-    const q = norm(query)
-    const out: PaletteItem[] = []
-    const maintSet = new Set(maint)
-    const bMap = new Map((data?.buildings ?? []).map((b) => [b.id, b]))
+      // 1. Perangkat (Enter: peta, Shift+Enter: halaman detail)
+      if (data) {
+        const devLimit = q ? 8 : 4
+        let devCount = 0
+        for (const f of data.devices.features) {
+          const p = f.properties
+          const bName = bMap.get(p.building)?.name ?? p.building
+          if (!matches(q, [p.name, p.ip, p.mac, p.model, p.room, p.type, bName])) continue
+          add({
+            id: `dev:${p.id}`,
+            label: p.name,
+            group: 'Perangkat',
+            meta: [p.ip || 'tanpa IP', bName, p.room].filter(Boolean).join(' / '),
+            icon: icon(Server),
+            status: maintSet.has(p.id) ? MAINT_STATUS : ST_TONE[effStatus(p, live)],
+            run: (secondary) => {
+              close()
+              navigate(secondary ? devicePath(p.id) : `/digital-twin?node=${encodeURIComponent(p.id)}`)
+            },
+          })
+          if (++devCount >= devLimit) break
+        }
 
-    // 1. Perangkat (Enter: peta, Shift+Enter: halaman detail)
-    if (data) {
-      const devLimit = q ? 8 : 4
-      let devCount = 0
-      for (const f of data.devices.features) {
-        const p = f.properties
-        const bName = bMap.get(p.building)?.name ?? p.building
-        if (!matches(q, [p.name, p.ip, p.mac, p.model, p.room, p.type, bName])) continue
-        const tone: DeviceStatusTone = maintSet.has(p.id) ? 'maintenance' : ST_TONE[effStatus(p, live)]
-        out.push({
-          id: `dev:${p.id}`,
-          group: 'Perangkat',
-          label: p.name,
-          meta: [p.ip || 'tanpa IP', bName, p.room].filter(Boolean).join(' / '),
-          icon: <Server aria-hidden="true" className="size-4 shrink-0 text-(--color-muted)" />,
-          badge: <StatusBadge status={tone} compact />,
-          hint: 'Enter: Peta',
-          run: (secondary) => {
-            onClose()
-            navigate(secondary ? devicePath(p.id) : `/digital-twin?node=${encodeURIComponent(p.id)}`)
-          },
-        })
-        if (++devCount >= devLimit) break
+        // 2. Gedung & Ruangan
+        const locLimit = q ? 8 : 3
+        let locCount = 0
+        for (const b of data.buildings) {
+          if (locCount >= locLimit) break
+          if (!matches(q, [b.name, b.id, 'gedung'])) continue
+          add({
+            id: `bld:${b.id}`,
+            label: b.name,
+            group: 'Gedung & Ruangan',
+            meta: `${b.floors.length} lantai`,
+            icon: icon(Building2),
+            run: () => {
+              close()
+              navigate(`/digital-twin?b=${encodeURIComponent(b.id)}`)
+            },
+          })
+          locCount++
+        }
+        for (const f of data.rooms.features) {
+          if (locCount >= locLimit) break
+          const r = f.properties
+          if (!r.name && !r.code) continue
+          if (!q && (r.kind === 'corridor' || r.kind === 'void')) continue
+          const b = bMap.get(r.building)
+          const bName = b?.name ?? r.building
+          const fName = floorName(b, r.level)
+          if (!matches(q, [r.name, r.code, r.use, bName, fName])) continue
+          add({
+            id: `room:${r.id}`,
+            label: r.code && r.name ? `${r.code} ${r.name}` : (r.name || r.code || 'Ruang'),
+            group: 'Gedung & Ruangan',
+            meta: `${bName} / ${fName}`,
+            icon: icon(DoorOpen),
+            run: () => {
+              close()
+              navigate(`/digital-twin?b=${encodeURIComponent(r.building)}&floor=${r.level}`)
+            },
+          })
+          locCount++
+        }
       }
 
-      // 2. Gedung & Ruangan
-      const locLimit = q ? 8 : 3
-      let locCount = 0
-      for (const b of data.buildings) {
-        if (locCount >= locLimit) break
-        if (!matches(q, [b.name, b.id, 'gedung'])) continue
-        out.push({
-          id: `bld:${b.id}`,
-          group: 'Gedung & Ruangan',
-          label: b.name,
-          meta: `${b.floors.length} lantai`,
-          icon: <Building2 aria-hidden="true" className="size-4 shrink-0 text-(--color-muted)" />,
+      // 3. Alarm aktif
+      const alarmLimit = q ? 6 : 3
+      let alarmCount = 0
+      for (const a of alarms) {
+        if (alarmCount >= alarmLimit) break
+        if (!matches(q, [a.name, a.kind, a.device, a.note ?? '', 'alarm', 'insiden'])) continue
+        const openState = isOpen(a)
+        add({
+          id: `alarm:${a.id}`,
+          label: a.name,
+          group: 'Alarm aktif',
+          meta: a.kind,
+          icon: icon(TriangleAlert, 'text-(--color-error)'),
+          status: openState ? { tone: 'error', text: 'Terbuka' } : { tone: 'warning', text: a.state === 'ack' ? 'Diakui' : 'Terdampak' },
           run: () => {
-            onClose()
-            navigate(`/digital-twin?b=${encodeURIComponent(b.id)}`)
+            close()
+            navigate('/alarm')
           },
         })
-        locCount++
+        alarmCount++
       }
-      for (const f of data.rooms.features) {
-        if (locCount >= locLimit) break
-        const r = f.properties
-        if (!r.name && !r.code) continue
-        if (!q && (r.kind === 'corridor' || r.kind === 'void')) continue
-        const b = bMap.get(r.building)
-        const bName = b?.name ?? r.building
-        const fName = floorName(b, r.level)
-        if (!matches(q, [r.name, r.code, r.use, bName, fName])) continue
-        out.push({
-          id: `room:${r.id}`,
-          group: 'Gedung & Ruangan',
-          label: r.code && r.name ? `${r.code} ${r.name}` : (r.name || r.code || 'Ruang'),
-          meta: `${bName} / ${fName}`,
-          icon: <DoorOpen aria-hidden="true" className="size-4 shrink-0 text-(--color-muted)" />,
+
+      // 4. Halaman
+      const pages: { href: string; label: string; keywords: string; icon: typeof LayoutGrid; adminOnly?: boolean }[] = [
+        { href: '/', label: 'Ringkasan', keywords: 'overview home beranda dashboard', icon: LayoutGrid },
+        { href: '/digital-twin', label: 'Digital twin', keywords: 'peta map topologi denah gedung', icon: MapIcon },
+        { href: '/alarm', label: 'Alarm', keywords: 'insiden gangguan alert maintenance', icon: TriangleAlert },
+        { href: '/anomali', label: 'Anomali AI', keywords: 'ai deteksi skor', icon: Activity },
+        { href: '/perangkat', label: 'Perangkat', keywords: 'inventaris device router switch ap server', icon: Server },
+        { href: '/pemantauan', label: 'Pemantauan', keywords: 'monitoring rtt ping librenms telemetri', icon: Gauge },
+        { href: '/laporan', label: 'Laporan', keywords: 'sla uptime ekspor csv pdf excel qr', icon: FileText },
+        { href: '/dinding', label: 'Layar dinding', keywords: 'kiosk tv noc dinding', icon: MonitorPlay },
+        { href: '/akses', label: 'Akses', keywords: 'admin pengguna audit peran', icon: Users, adminOnly: true },
+      ]
+      for (const p of pages) {
+        if (p.adminOnly && role !== 'admin') continue
+        if (!matches(q, [p.label, p.href, p.keywords])) continue
+        const Icon = p.icon
+        add({
+          id: `page:${p.href}`,
+          label: p.label,
+          group: 'Halaman',
+          meta: p.href,
+          icon: icon(Icon),
           run: () => {
-            onClose()
-            navigate(`/digital-twin?b=${encodeURIComponent(r.building)}&floor=${r.level}`)
+            close()
+            navigate(p.href)
           },
         })
-        locCount++
       }
-    }
 
-    // 3. Alarm aktif
-    const alarmLimit = q ? 6 : 3
-    let alarmCount = 0
-    for (const a of alarms) {
-      if (alarmCount >= alarmLimit) break
-      if (!matches(q, [a.name, a.kind, a.device, a.note ?? '', 'alarm', 'insiden'])) continue
-      const openState = isOpen(a)
-      out.push({
-        id: `alarm:${a.id}`,
-        group: 'Alarm aktif',
-        label: a.name,
-        meta: a.kind,
-        icon: <TriangleAlert aria-hidden="true" className="size-4 shrink-0 text-(--color-error)" />,
-        badge: openState
-          ? <Badge tone="error" dot size="sm">Terbuka</Badge>
-          : <Badge tone="warning" dot size="sm">{a.state === 'ack' ? 'Diakui' : 'Terdampak'}</Badge>,
-        run: () => {
-          onClose()
-          navigate('/alarm')
-        },
-      })
-      alarmCount++
-    }
-
-    // 4. Halaman
-    const pages: { href: string; label: string; keywords: string; icon: typeof LayoutGrid; adminOnly?: boolean }[] = [
-      { href: '/', label: 'Ringkasan', keywords: 'overview home beranda dashboard', icon: LayoutGrid },
-      { href: '/digital-twin', label: 'Digital twin', keywords: 'peta map topologi denah gedung', icon: MapIcon },
-      { href: '/alarm', label: 'Alarm', keywords: 'insiden gangguan alert maintenance', icon: TriangleAlert },
-      { href: '/anomali', label: 'Anomali AI', keywords: 'ai deteksi skor', icon: Activity },
-      { href: '/perangkat', label: 'Perangkat', keywords: 'inventaris device router switch ap server', icon: Server },
-      { href: '/pemantauan', label: 'Pemantauan', keywords: 'monitoring rtt ping librenms telemetri', icon: Gauge },
-      { href: '/laporan', label: 'Laporan', keywords: 'sla uptime ekspor csv pdf excel qr', icon: FileText },
-      { href: '/dinding', label: 'Layar dinding', keywords: 'kiosk tv noc dinding', icon: MonitorPlay },
-      { href: '/akses', label: 'Akses', keywords: 'admin pengguna audit peran', icon: Users, adminOnly: true },
-    ]
-    for (const p of pages) {
-      if (p.adminOnly && role !== 'admin') continue
-      if (!matches(q, [p.label, p.href, p.keywords])) continue
-      const Icon = p.icon
-      out.push({
-        id: `page:${p.href}`,
-        group: 'Halaman',
-        label: p.label,
-        meta: p.href,
-        icon: <Icon aria-hidden="true" className="size-4 shrink-0 text-(--color-muted)" />,
-        run: () => {
-          onClose()
-          navigate(p.href)
-        },
-      })
-    }
-
-    // 5. Aksi cepat
-    const ThemeIcon = THEME_ICON[themeMode]
-    const actions: { id: string; label: string; meta: string; keywords: string; icon: ReactNode; run: () => void }[] = [
-      {
-        id: 'act:theme',
-        label: 'Ganti tema',
-        meta: `Saat ini: ${THEME_LABEL[themeMode]}`,
-        keywords: 'tema gelap terang sistem dark light theme',
-        icon: <ThemeIcon aria-hidden="true" className="size-4 shrink-0 text-(--color-muted)" />,
-        run: () => {
-          cycleTheme()
-          onClose()
-        },
-      },
-      {
-        id: 'act:export',
-        label: 'Buka Laporan & ekspor',
-        meta: 'CSV, Excel, PDF denah, Label QR',
-        keywords: 'ekspor export laporan pdf excel xlsx csv qr label cetak',
-        icon: <Download aria-hidden="true" className="size-4 shrink-0 text-(--color-muted)" />,
-        run: () => {
-          onClose()
-          navigate('/laporan#ekspor')
-          requestAnimationFrame(() => document.getElementById('ekspor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
-        },
-      },
-    ]
-    for (const act of actions) {
-      if (!matches(q, [act.label, act.meta, act.keywords])) continue
-      out.push({
-        id: act.id,
-        group: 'Aksi cepat',
-        label: act.label,
-        meta: act.meta,
-        icon: act.icon,
-        run: act.run,
-      })
-    }
-
-    // 6. Aksi editor (hanya saat mode edit; sama dengan menu klik-kanan, plus yang tidak bertanda menu)
-    if (useEditor.getState().editing) {
-      let n = 0
-      for (const a of editorActions()) {
-        if (!q && n >= 6) break
-        if (!a.enabled() || !matches(q, [a.label, a.keywords, a.group])) continue
-        n++
-        out.push({
-          id: `editor:${a.id}`,
-          group: 'Editor',
-          label: a.label,
-          meta: a.group,
-          icon: <MousePointer2 aria-hidden="true" className="size-4 shrink-0 text-(--color-muted)" />,
-          badge: a.shortcut ? <kbd className={kbd}>{a.shortcut}</kbd> : undefined,
+      // 5. Aksi cepat
+      const ThemeIcon = THEME_ICON[themeMode]
+      const actions: { id: string; label: string; meta: string; keywords: string; icon: ReactNode; run: () => void }[] = [
+        {
+          id: 'act:theme',
+          label: 'Ganti tema',
+          meta: `Saat ini: ${THEME_LABEL[themeMode]}`,
+          keywords: 'tema gelap terang sistem dark light theme',
+          icon: icon(ThemeIcon),
           run: () => {
-            onClose()
-            a.run()
+            cycleTheme()
+            close()
           },
-        })
+        },
+        {
+          id: 'act:export',
+          label: 'Buka Laporan & ekspor',
+          meta: 'CSV, Excel, PDF denah, Label QR',
+          keywords: 'ekspor export laporan pdf excel xlsx csv qr label cetak',
+          icon: icon(Download),
+          run: () => {
+            close()
+            navigate('/laporan#ekspor')
+            requestAnimationFrame(() => document.getElementById('ekspor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+          },
+        },
+      ]
+      for (const act of actions) {
+        if (!matches(q, [act.label, act.meta, act.keywords])) continue
+        add({ id: act.id, label: act.label, group: 'Aksi cepat', meta: act.meta, icon: act.icon, run: act.run })
       }
-    }
 
-    return out
-  }, [alarms, cycleTheme, data, live, maint, onClose, query, role, themeMode])
-
-  const safeIdx = items.length ? Math.min(activeIdx, items.length - 1) : 0
-  const activeItem = items[safeIdx]
-
-  useEffect(() => {
-    if (!activeItem) return
-    const el = listRef.current?.querySelector<HTMLElement>(`[data-cmd-id="${CSS.escape(activeItem.id)}"]`)
-    el?.scrollIntoView({ block: 'nearest' })
-  }, [activeItem])
-
-  const grouped = useMemo(() => {
-    const groups: { name: string; entries: { item: PaletteItem; index: number }[] }[] = []
-    const byName = new Map<string, { item: PaletteItem; index: number }[]>()
-    items.forEach((item, index) => {
-      let arr = byName.get(item.group)
-      if (!arr) {
-        arr = []
-        byName.set(item.group, arr)
-        groups.push({ name: item.group, entries: arr })
+      // 6. Aksi editor (hanya saat mode edit; sama dengan menu klik-kanan, plus yang tidak bertanda menu)
+      if (useEditor.getState().editing) {
+        let n = 0
+        for (const a of editorActions()) {
+          if (!q && n >= 6) break
+          if (!a.enabled() || !matches(q, [a.label, a.keywords, a.group])) continue
+          n++
+          add({
+            id: `editor:${a.id}`,
+            label: a.label,
+            group: 'Editor',
+            meta: a.group,
+            icon: icon(MousePointer2),
+            shortcut: a.shortcut,
+            run: () => {
+              close()
+              a.run()
+            },
+          })
+        }
       }
-      arr.push({ item, index })
-    })
-    return groups
-  }, [items])
 
-  const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (!items.length) return
-    if (e.key === 'ArrowDown') {
-      e.preventDefault()
-      setActiveIdx((safeIdx + 1) % items.length)
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault()
-      setActiveIdx((safeIdx - 1 + items.length) % items.length)
-    } else if (e.key === 'Enter' && activeItem) {
-      e.preventDefault()
-      activeItem.run(e.shiftKey)
+      lastRef.current = out
+      return out
     }
+    return {
+      // Query awal dipakai selama pengguna belum mengetik; begitu diubah, seedRef dikosongkan.
+      bootstrap: () => build(seedRef.current),
+      search: (query) => build(query),
+    }
+  }, [alarms, cycleTheme, data, live, maint, role, themeMode])
+
+  // Enter (dan klik) lewat onValueChange; Shift+Enter dicatat di input supaya bisa membuka halaman detail.
+  const onValueChange = (value: string) => {
+    const item = lastRef.current.find((i) => i.id === value)
+    const secondary = shiftRef.current
+    shiftRef.current = false
+    item?.auxiliaryData?.run(secondary)
   }
 
   return (
-    <div className="flex flex-col gap-3">
-        <div className="relative flex items-center">
-          <Search aria-hidden="true" className="pointer-events-none absolute left-3 size-4 text-(--color-subtle)" />
-          <input
-            ref={inputRef}
-            type="search"
-            role="combobox"
-            aria-expanded="true"
-            aria-controls={listId}
-            aria-activedescendant={activeItem ? `${listId}-${safeIdx}` : undefined}
-            aria-autocomplete="list"
-            aria-label="Cari perangkat, gedung, ruangan, alarm, halaman, atau aksi"
-            value={query}
-            onChange={(e) => { setQuery(e.target.value); setActiveIdx(0) }}
-            onKeyDown={onKeyDown}
-            placeholder="Cari perangkat, IP, gedung, ruang, alarm, halaman..."
-            className="h-10 w-full rounded-ctl border border-(--color-border-strong) bg-(--color-bg) pr-9 pl-9 text-body text-(--color-fg) placeholder:text-(--color-subtle) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11"
-          />
-          {query && (
-            <IconButton
-              label="Hapus pencarian"
-              variant="ghost"
-              size="sm"
-              className="absolute right-1.5"
-              icon={<X aria-hidden="true" className="size-4 shrink-0" />}
-              onClick={() => { setQuery(''); setActiveIdx(0); inputRef.current?.focus() }}
-            />
-          )}
-        </div>
-
-        <div ref={listRef} id={listId} role="listbox" aria-label="Hasil pencarian" className="max-h-80 overflow-y-auto border-y border-(--color-border) py-1">
-          {!grouped.length ? (
-            <p className="px-3 py-8 text-center text-body text-(--color-muted)">Tidak ada hasil untuk &ldquo;{query}&rdquo;.</p>
-          ) : (
-            grouped.map((g, gi) => (
-              <div key={g.name} className={cx(gi > 0 && 'mt-2 border-t border-(--color-border) pt-2')}>
-                <div className="px-3 py-1 text-caption text-(--color-subtle)">{g.name}</div>
-                <div className="flex flex-col gap-1">
-                  {g.entries.map(({ item, index }) => {
-                    const active = index === safeIdx
-                    return (
-                      <button
-                        key={item.id}
-                        id={`${listId}-${index}`}
-                        data-cmd-id={item.id}
-                        type="button"
-                        role="option"
-                        tabIndex={-1}
-                        aria-selected={active}
-                        onMouseEnter={() => setActiveIdx(index)}
-                        onClick={(e) => item.run(e.shiftKey)}
-                        className={cx(
-                          'flex min-h-10 w-full cursor-pointer items-center gap-3 rounded-ctl px-3 py-2 text-left transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11',
-                          active ? 'bg-(--color-surface-accent) text-(--color-fg)' : 'text-(--color-fg) hover:bg-(--color-surface)',
-                        )}
-                      >
-                        {item.icon}
-                        <span className="flex min-w-0 flex-1 flex-col">
-                          <span className="truncate text-body font-title text-(--color-fg)">{item.label}</span>
-                          {item.meta && <span className="truncate text-caption text-(--color-muted)">{item.meta}</span>}
-                        </span>
-                        {item.badge}
-                      </button>
-                    )
-                  })}
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2 text-micro text-(--color-subtle)">
-          <span className="flex flex-wrap items-center gap-3">
-            <span><kbd className="rounded-chip border border-(--color-border) bg-(--color-surface) px-1 py-0.5 font-mono text-(--color-fg)">↑↓</kbd> pilih</span>
-            <span><kbd className="rounded-chip border border-(--color-border) bg-(--color-surface) px-1 py-0.5 font-mono text-(--color-fg)">Enter</kbd> buka</span>
-            <span><kbd className="rounded-chip border border-(--color-border) bg-(--color-surface) px-1 py-0.5 font-mono text-(--color-fg)">Shift+Enter</kbd> detail perangkat</span>
+    <AstryxCommandPalette
+      isOpen
+      onOpenChange={(next) => { if (!next) closeRef.current() }}
+      searchSource={source}
+      label="Pencarian cepat"
+      width={640}
+      maxHeight={480}
+      input={
+        <PaletteInput
+          value={text}
+          onText={(v) => { seedRef.current = ''; setText(v) }}
+          onShift={(s) => { shiftRef.current = s }}
+          placeholder="Cari perangkat, IP, gedung, ruang, alarm, halaman..."
+        />
+      }
+      footer={
+        <CommandPaletteFooter>
+          <span className="flex flex-wrap items-center gap-3 text-micro text-(--color-subtle)">
+            <span><Kbd keys="↑↓" /> pilih</span>
+            <span><Kbd keys="Enter" /> buka</span>
+            <span><Kbd keys="Shift+Enter" /> detail perangkat</span>
+            <span><Kbd keys="Esc" /> tutup</span>
           </span>
-          <span><kbd className="rounded-chip border border-(--color-border) bg-(--color-surface) px-1 py-0.5 font-mono text-(--color-fg)">Esc</kbd> tutup</span>
-        </div>
-      </div>
+        </CommandPaletteFooter>
+      }
+      renderItem={(item, isSelected) => <PaletteRow item={item} isSelected={isSelected} />}
+      emptySearchText={EMPTY_TEXT}
+      emptyBootstrapText={EMPTY_TEXT}
+      onValueChange={onValueChange}
+    />
+  )
+}
+
+// Input palet: teks dikendalikan di sini supaya query awal bisa tampil, lalu diteruskan ke pencarian palet.
+function PaletteInput({ value, onText, onShift, placeholder }: { value: string; onText: (v: string) => void; onShift: (s: boolean) => void; placeholder: string }) {
+  const ctx = useCommandPaletteContext()
+  return (
+    <CommandPaletteInput
+      label="Cari perangkat, gedung, ruangan, alarm, halaman, atau aksi"
+      placeholder={placeholder}
+      value={value}
+      onValueChange={(v) => { onText(v); ctx?.setSearch(v) }}
+      onKeyDown={(e) => { if (e.key === 'Enter') onShift(e.shiftKey) }}
+    />
+  )
+}
+
+function PaletteRow({ item, isSelected }: { item: PaletteItem; isSelected: boolean }) {
+  const a = item.auxiliaryData
+  return (
+    <div className={`flex min-h-10 w-full items-center gap-3 px-3 py-2 ${isSelected ? 'text-(--color-fg)' : ''}`}>
+      {a?.icon}
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate text-body font-title text-(--color-fg)">{item.label}</span>
+        {a?.meta && <span className="truncate text-caption text-(--color-muted) tabular-nums">{a.meta}</span>}
+      </span>
+      {a?.shortcut && <Kbd keys={a.shortcut} />}
+      {a?.status && (
+        <span className="flex shrink-0 items-center gap-1.5 text-caption text-(--color-muted)">
+          <StatusDot variant={a.status.tone} label={a.status.text} />
+          <span aria-hidden="true">{a.status.text}</span>
+        </span>
+      )}
+    </div>
   )
 }
