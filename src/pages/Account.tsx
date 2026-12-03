@@ -1,20 +1,20 @@
 // Akun saya: profil, izin peran, ganti kata sandi (WebMCP change_password), dan keluar. Satu-satunya tempat tombol Keluar.
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Check, LogOut, Minus } from '../icons'
+import { Banner } from '@astryxdesign/core/Banner'
+import { Badge } from '@astryxdesign/core/Badge'
+import { Button } from '@astryxdesign/core/Button'
+import { FormLayout } from '@astryxdesign/core/FormLayout'
 import { useMe } from '../collab'
 import { authed } from '../live'
 import Shell from '../shell/Shell'
 import { cx } from '../ui'
-import { Badge } from '../components/ui/Badge'
-import { Button } from '../components/ui/Button'
-import { buttonCls } from '../components/ui/buttonStyles'
-import { Field } from '../components/ui/Field'
 import { Skeleton } from '../components/ui/Skeleton'
 import { PageHeader } from '../components/ui/PageHeader'
 import { toast, useToastStore } from '../components/ui/Toast'
 import { Avatar } from '../account/Avatar'
 import { PasswordInput } from '../account/PasswordInput'
-import { PERMS, ROLE } from '../account/roles'
+import { PERMS, ROLE, toneVariant } from '../account/roles'
 import { SettingRow } from '../account/SettingRow'
 import { webmcpFormProps } from '../webmcp'
 
@@ -80,7 +80,7 @@ export default function Account() {
             <span className="truncate text-page font-title text-(--color-fg)">{name}</span>
             <span className="flex flex-wrap items-center gap-2">
               <span className="font-mono text-caption text-(--color-muted)">@{username || '…'}</span>
-              {role && <Badge tone={ROLE[role].tone} size="sm">{ROLE[role].label}</Badge>}
+              {role && <Badge variant={toneVariant(ROLE[role].tone)} label={ROLE[role].label} />}
             </span>
           </div>
         </div>
@@ -109,28 +109,21 @@ export default function Account() {
                 className="flex max-w-md flex-col gap-3"
                 {...webmcpFormProps({ name: 'change_password', description: "Change the current user's password." })}
               >
-                <Field label="Sandi sekarang" error={errs.old}>
-                  <PasswordInput name="old" autoComplete="current-password" minLength={undefined} required defaultValue={draft?.old} />
-                </Field>
-                <Field label="Sandi baru" error={errs.pass}>
-                  <PasswordInput name="pass" autoComplete="new-password" required defaultValue={draft?.pass} />
-                </Field>
-                <Field label="Ulangi sandi baru" error={errs.confirm}>
-                  <PasswordInput name="confirm" autoComplete="new-password" required defaultValue={draft?.confirm} />
-                </Field>
-                {errs.form && <p role="alert" className="text-caption font-title text-(--color-error)">{errs.form}</p>}
-                <Button type="submit" variant="primary" size="sm" className="self-start">Ganti kata sandi</Button>
+                <FormLayout>
+                  <PasswordInput label="Sandi sekarang" name="old" autoComplete="current-password" defaultValue={draft?.old} error={errs.old} />
+                  <PasswordInput label="Sandi baru" name="pass" autoComplete="new-password" defaultValue={draft?.pass} error={errs.pass} />
+                  <PasswordInput label="Ulangi sandi baru" name="confirm" autoComplete="new-password" defaultValue={draft?.confirm} error={errs.confirm} />
+                </FormLayout>
+                {errs.form && <Banner status="error" title={errs.form} />}
+                <Button type="submit" variant="primary" size="sm" label="Ganti kata sandi" className="self-start" />
               </form>
             ) : (
-              <Button variant="secondary" size="sm" onClick={() => setOpen(true)} className="self-start">Ganti kata sandi</Button>
+              <Button variant="secondary" size="sm" label="Ganti kata sandi" onClick={() => setOpen(true)} className="self-start" />
             )}
           </SettingRow>
 
           <SettingRow title="Sesi" desc="Keluar dari NetTwin di perangkat ini.">
-            <a href="/logout" className={buttonCls({ variant: 'secondary', size: 'sm' })}>
-              <LogOut aria-hidden="true" className="size-4 shrink-0" />
-              Keluar
-            </a>
+            <Button href="/logout" variant="secondary" size="sm" label="Keluar" icon={<LogOut aria-hidden="true" />} />
           </SettingRow>
         </div>
       </div>

@@ -8,7 +8,8 @@ vi.mock('../src/live', () => ({ authed: (r: Response) => r }))
 vi.mock('../src/collab', () => ({ useMe: () => ({ name: 'Budi', username: 'budi', role: 'editor' }) }))
 const { default: Account } = await import('../src/pages/Account')
 
-const fill = (label: string, value: string) => { (screen.getByLabelText(label) as HTMLInputElement).value = value }
+// Input Astryx terkontrol: ubah lewat event change seperti pengguna sungguhan
+const fill = (label: string, value: string) => { fireEvent.change(screen.getByLabelText(label), { target: { value } }) }
 const submit = () => fireEvent.submit(screen.getByRole('button', { name: 'Ganti kata sandi' }).closest('form')!)
 
 beforeEach(() => { useToastStore.setState({ items: [] }) })
@@ -33,8 +34,9 @@ describe('Akun: ganti kata sandi optimistic', () => {
     fill('Sandi baru', 'baru-sekali')
     fill('Ulangi sandi baru', 'baru-sekali')
     submit()
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Kata sandi sekarang salah'))
+    await waitFor(() => expect(screen.getByText('Kata sandi sekarang salah')).toBeTruthy())
     const old = screen.getByLabelText('Sandi sekarang') as HTMLInputElement
+    expect(document.getElementById(old.getAttribute('aria-describedby') ?? '')?.textContent).toBe('Kata sandi sekarang salah')
     expect(old.value).toBe('salah-banget')
     expect((screen.getByLabelText('Sandi baru') as HTMLInputElement).value).toBe('baru-sekali')
     expect(old.getAttribute('aria-invalid')).toBe('true')
