@@ -2,7 +2,7 @@
 // Pusat ekspor). Seleksi di URL: /laporan/:gedung (kampus = /laporan/kampus). Data dari /api/sla; ekspor: CSV, cetak, Excel, PDF denah, Label QR.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AlertTriangle, Download, FileSpreadsheet, FileText, Printer, QrCode } from '../icons'
-import { Badge } from '@astryxdesign/core/Badge'
+import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { Card } from '@astryxdesign/core/Card'
@@ -222,8 +222,8 @@ function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf 
               <a href={hrefOf(r)} onClick={(e) => onLinkClick(e)} className={cx(LINK_CLS, 'flex min-h-11 items-center justify-between gap-2')}>
                 <span className="min-w-0 truncate text-body font-title">{r.name}</span>
                 <span className="flex shrink-0 items-center gap-2">
-                  {low && <Badge variant="warning" label="Di bawah target" />}
-                  <span className={cx('text-body font-title tabular-nums', low && 'text-(--color-warning)')}>{pctOf(r.uptime, 3)}</span>
+                  {low && <span className="flex items-center gap-1.5 text-caption text-(--color-muted)"><StatusDot variant="warning" label="Di bawah target" />Di bawah target</span>}
+                  <span className="text-body font-title tabular-nums">{pctOf(r.uptime, 3)}</span>
                 </span>
               </a>
               <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-caption">
@@ -503,14 +503,14 @@ export default function Laporan({ building }: { building?: string }) {
       {rep && listRows.map((r) => {
         const low = r.uptime !== null && r.uptime < rep.target
         return (
-          <SplitOption key={keyOf(r)} id={keyOf(r)} href={hrefOf(keyOf(r))} selected={effective === keyOf(r)} tabbable={nav.tabbableId === keyOf(r)} rule={low ? 'border-l-(--color-warning)' : undefined}>
+          <SplitOption key={keyOf(r)} id={keyOf(r)} href={hrefOf(keyOf(r))} selected={effective === keyOf(r)} tabbable={nav.tabbableId === keyOf(r)}>
             <span className="flex items-center justify-between gap-2">
               <span className="min-w-0 flex-1 truncate text-body font-title text-(--color-fg)">{r.name}</span>
-              <span className={cx('shrink-0 text-body font-title tabular-nums', low ? 'text-(--color-warning)' : 'text-(--color-fg)')}>{pctOf(r.uptime, 2)}</span>
+              <span className="shrink-0 text-body font-title tabular-nums text-(--color-fg)">{pctOf(r.uptime, 2)}</span>
             </span>
             <span className="mt-0.5 flex items-center justify-between gap-2 text-caption text-(--color-muted)">
               <span className="min-w-0 truncate">{r.devices?.length ?? 0} perangkat, {r.incidents} insiden</span>
-              {low ? <Badge variant="warning" label="Di bawah target" /> : <UptimeBar uptime={r.uptime} target={rep.target} />}
+              {low ? <span className="flex shrink-0 items-center gap-1.5"><StatusDot variant="warning" label="Di bawah target" />Di bawah target</span> : <UptimeBar uptime={r.uptime} target={rep.target} />}
             </span>
           </SplitOption>
         )
