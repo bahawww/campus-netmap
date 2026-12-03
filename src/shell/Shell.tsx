@@ -449,7 +449,7 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
                 >
                   <Search aria-hidden="true" className="size-4 shrink-0" />
                   <span className="max-md:hidden">Cari…</span>
-                  <span className="max-md:hidden"><Kbd keys={SHORTCUT} /></span>
+                  <span className="max-md:hidden"><Kbd keys="mod+k" /></span>
                 </button>
                 <StatusPill />
                 {actions && <span className="hidden items-center gap-2 lg:flex">{actions}</span>}
