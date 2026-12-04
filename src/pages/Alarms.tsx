@@ -644,7 +644,7 @@ export default function Alarms({ id }: { id?: string }) {
                 }
                 listState={
                   // Tunggu riwayat juga: hitungan "N terdampak" ikut anak yang sudah selesai, jadi baris tidak berubah lebar sesudah tampil
-                  (!initTried && now === 0) || (doneLoading && done.length === 0) ? (
+                  (!initTried && now === 0) || (doneLoading && done.length === 0 && tabsWait) ? (
                     <ListSkeleton label="Memuat daftar alarm aktif…" />
                   ) : !ok && now === 0 ? (
                     <div className="px-(--split-x) py-3">

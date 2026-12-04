@@ -9,7 +9,7 @@ import { useOffline } from '../offlineEdits'
 import { useEditor, justDragged, markDragEnd, snapMove, cableSnap, gridPt, snapPoint, devicePt, doorTarget, view, usePointer, onFrame, flushFrame } from '../editorStore'
 import { useDataStore } from '../dataStore'
 import { angleDeg, areaM2, bbox, boxSizeM, center, close, doorSwing, floorShape, mPerDeg, distM, linkPath, open, orthoPt, rectRing, sizeM, squarePt, type Guide, type Pt } from '../geo'
-import { placeLabels } from '../bldLabel'
+import { placeLabels, type LabelAnchor } from '../bldLabel'
 import { guideFeatures } from '../guides'
 import { beginDragUndo, deltaLabel, endDragUndo, parseMove, spaceSnap } from '../dragAssist'
 import type { Building, Devices, Doors, FloorPlan, Link, Rooms } from '../types'
@@ -281,13 +281,18 @@ export default function MapView({
     const ds = devices.features.filter((f) => f.properties.building === bid && (lv === undefined || f.properties.level === lv))
     return floorHealthOf(ds.map((f) => f.properties), live, telemetry)
   }
-  const labelPlaces = useMemo(() => placeLabels(buildings), [buildings])
+  // Posisi pilihan dulu, tengah sebagai cadangan: kalau posisi pilihan bertabrakan dengan label lain, label tetap tampil di tengah, tidak hilang
+  const labelAnchors = useMemo(() => {
+    const em = (a: LabelAnchor, r: number) => (a === 'left' ? [r, 0] : a === 'right' ? [-r, 0] : a === 'top' ? [0, r] : a === 'bottom' ? [0, -r] : [0, 0])
+    const branches = [...placeLabels(buildings)].flatMap(([id, p]) => (p.anchor === 'center' ? [] : [id, ['literal', [p.anchor, em(p.anchor, p.radial), 'center', [0, 0]]]]))
+    const centre = ['literal', ['center', [0, 0]]]
+    return (branches.length ? ['match', ['get', 'id'], ...branches, centre] : centre) as ExpressionSpecification
+  }, [buildings])
   const mkBuildings = (holes: boolean): GeoJSON.FeatureCollection => ({
     type: 'FeatureCollection',
     features: buildings.map((b) => {
       const h = healthOf(b.id)
-      const lp = labelPlaces.get(b.id)
-      return { type: 'Feature' as const, properties: { id: b.id, name: b.name, la: lp?.anchor ?? 'center', lr: lp?.radial ?? 0, health: h.health, downCount: h.down, active: overview || b.id === building.id, sel: showOthers || b.id === building.id, focus: !overview && b.id === building.id, color: editing ? resolveStoredColor(b.color) : null, floorColor: editing ? resolveStoredColor(b.floors.find((f) => f.level === levelOf(b.id))?.color) : null }, geometry: { type: 'Polygon' as const, coordinates: [close(holes ? floorShape(b, levelOf(b.id)).outline : b.outline), ...(b.holes ?? []).map(close), ...(holes ? voidRings(b.id, levelOf(b.id)) : [])] } }
+      return { type: 'Feature' as const, properties: { id: b.id, name: b.name, health: h.health, downCount: h.down, active: overview || b.id === building.id, sel: showOthers || b.id === building.id, focus: !overview && b.id === building.id, color: editing ? resolveStoredColor(b.color) : null, floorColor: editing ? resolveStoredColor(b.floors.find((f) => f.level === levelOf(b.id))?.color) : null }, geometry: { type: 'Polygon' as const, coordinates: [close(holes ? floorShape(b, levelOf(b.id)).outline : b.outline), ...(b.holes ?? []).map(close), ...(holes ? voidRings(b.id, levelOf(b.id)) : [])] } }
     }),
   })
   // Lantai aktif berbentuk sendiri (atau sedang diedit bentuknya): garis putus-putus tipis selubung gedung; mode edit: bayangan bentuk lantai di bawah (onion skin)
@@ -1456,7 +1461,7 @@ export default function MapView({
       <Layer id="bld-3d-mass" source="bld-3d" type="fill-extrusion" filter={['all', ['==', ['get', 'kind'], 'mass'], ['!', ['get', 'sel']]]} layout={{ visibility: show3d ? 'visible' : 'none' }} paint={{ 'fill-extrusion-color': pal.b3d.mass, 'fill-extrusion-base': BASE_EXPR, 'fill-extrusion-height': TOP_EXPR, 'fill-extrusion-opacity': overview ? 1 : 0.28, 'fill-extrusion-vertical-gradient': true }} />
       <Layer id="bld-3d-cap" source="bld-3d" type="fill-extrusion" filter={['all', ['==', ['get', 'kind'], 'cap'], ['!', ['get', 'sel']], ['match', ['get', 'health'], ['warn', 'down'], true, false]]} layout={{ visibility: show3d ? 'visible' : 'none' }} paint={{ 'fill-extrusion-color': ['match', ['get', 'health'], 'down', pal.bld.outlineDown, pal.bld.outlineWarn], 'fill-extrusion-base': BASE_EXPR, 'fill-extrusion-height': TOP_EXPR, 'fill-extrusion-opacity': overview ? 1 : 0.4, 'fill-extrusion-vertical-gradient': false }} />
       {/* Label gedung terakhir: simbol di bawah fill-extrusion tertimpa massing 3D. */}
-      <Layer id="bld-label" source="buildings-top" type="symbol" filter={focusOn ? ['==', ['get', 'sel'], true] : ['has', 'id']} maxzoom={FLOOR_ZOOM} layout={{ 'text-field': ['get', 'name'], 'text-size': ['interpolate', ['linear'], ['zoom'], 16, 11, 18, 14], 'text-max-width': 7, 'text-padding': 4, 'text-font': ['PlusJakartaSans-Bold'], 'symbol-sort-key': ['match', ['get', 'health'], 'down', 0, 'warn', 1, 2], 'text-anchor': ['get', 'la'], 'text-radial-offset': ['get', 'lr'], 'text-justify': 'auto' }} paint={{ 'text-color': pal.room.text, 'text-halo-color': pal.room.halo, 'text-halo-width': 2.5 }} />
+      <Layer id="bld-label" source="buildings-top" type="symbol" filter={focusOn ? ['==', ['get', 'sel'], true] : ['has', 'id']} maxzoom={FLOOR_ZOOM} layout={{ 'text-field': ['get', 'name'], 'text-size': ['interpolate', ['linear'], ['zoom'], 16, 11, 18, 14], 'text-max-width': 7, 'text-padding': 4, 'text-font': ['PlusJakartaSans-Bold'], 'symbol-sort-key': ['match', ['get', 'health'], 'down', 0, 'warn', 1, 2], 'text-variable-anchor-offset': labelAnchors, 'text-justify': 'auto' }} paint={{ 'text-color': pal.room.text, 'text-halo-color': pal.room.halo, 'text-halo-width': 2.5 }} />
       <Layer id="bld-down-chip" source="bld-centroids" type="symbol" maxzoom={FLOOR_ZOOM} layout={{ 'text-field': ['concat', '! ', ['to-string', ['get', 'count']]], 'text-size': 11, 'text-offset': [0, 1.4], 'text-font': ['PlusJakartaSans-Bold'], 'text-allow-overlap': true }} paint={{ 'text-color': pal.surface.onFill, 'text-halo-color': pal.surface.errorFill, 'text-halo-width': 2.5 }} />
     </Map>
     <ContextMenu mapRef={mapRef} />

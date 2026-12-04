@@ -11,6 +11,14 @@ const FONT_PX = 12.5
 const CHAR_EM = 0.6 // lebar rata-rata huruf PlusJakartaSans Bold
 const GAP_PX = 3
 
+// Pecah per kata seperti text-max-width 7em (≈ 12 huruf per baris)
+const wrap = (name: string) => name.split(/\s+/).reduce<string[]>((rows, word) => {
+  const last = rows[rows.length - 1]
+  if (last !== undefined && last.length + 1 + word.length <= 12) rows[rows.length - 1] = `${last} ${word}`
+  else rows.push(word)
+  return rows
+}, [])
+
 type Box = { minX: number; maxX: number; minY: number; maxY: number }
 const hit = (a: Box, b: Box) => a.minX < b.maxX && a.maxX > b.minX && a.minY < b.maxY && a.maxY > b.minY
 
@@ -29,16 +37,17 @@ export function placeLabels(buildings: readonly { id: string; name: string; outl
     const own = boxes[i]
     const cx = (own.minX + own.maxX) / 2
     const cy = (own.minY + own.maxY) / 2
-    const lines = Math.max(1, Math.ceil(b.name.length / 12)) // text-max-width 7em ≈ 12 huruf per baris
-    const w = (Math.min(b.name.length, 12) * CHAR_EM * FONT_PX * mPerPx) / 2
+    const rows = wrap(b.name)
+    const lines = rows.length
+    const w = (Math.max(...rows.map((r) => r.length)) * CHAR_EM * FONT_PX * mPerPx) / 2
     const h = (lines * 1.2 * FONT_PX * mPerPx) / 2
     const g = GAP_PX * mPerPx
     const others = boxes.filter((_, j) => j !== i)
     const free = (box: Box) => !others.some((o) => hit(box, o))
     const centre = { minX: cx - w, maxX: cx + w, minY: cy - h, maxY: cy + h }
-    // Di tengah hanya bila muat di denah sendiri (toleransi 1 huruf) dan tidak menyentuh tetangga; selain itu label menimpa garis tepi
-    const slack = CHAR_EM * FONT_PX * mPerPx
-    const fits = centre.minX >= own.minX - slack && centre.maxX <= own.maxX + slack && centre.minY >= own.minY - slack && centre.maxY <= own.maxY + slack
+    // Di tengah hanya bila muat di denah sendiri (sisa 2px kiri-kanan) dan tidak menyentuh tetangga; selain itu garis tepi menembus huruf
+    const inset = 2 * mPerPx
+    const fits = centre.minX >= own.minX + inset && centre.maxX <= own.maxX - inset && centre.minY >= own.minY && centre.maxY <= own.maxY
     if (fits && free(centre)) return out.set(b.id, { anchor: 'center', radial: 0 })
     // Kandidat di luar denah sendiri, sisi kiri dulu (teks Latin terbaca dari kiri), lalu kanan, bawah, atas
     const hw = (own.maxX - own.minX) / 2, hh = (own.maxY - own.minY) / 2
@@ -49,7 +58,10 @@ export function placeLabels(buildings: readonly { id: string; name: string; outl
       ['top', { minX: cx - w, maxX: cx + w, minY: own.minY - g - 2 * h, maxY: own.minY - g }, em(hh + g)],
       ['bottom', { minX: cx - w, maxX: cx + w, minY: own.maxY + g, maxY: own.maxY + g + 2 * h }, em(hh + g)],
     ]
-    const pick = cands.find(([, box]) => free(box))
+    // Sisi tanpa tabrakan menang; kalau semua sisi tersentuh, ambil yang irisannya paling kecil asal < separuh luas label
+    const area = (x: Box) => (x.maxX - x.minX) * (x.maxY - x.minY)
+    const cut = (x: Box) => others.reduce((s, o) => s + Math.max(0, Math.min(x.maxX, o.maxX) - Math.max(x.minX, o.minX)) * Math.max(0, Math.min(x.maxY, o.maxY) - Math.max(x.minY, o.minY)), 0)
+    const pick = cands.find(([, box]) => free(box)) ?? cands.map((c) => [c, cut(c[1]) / area(c[1])] as const).sort((p, q) => p[1] - q[1]).find(([, f]) => f < 0.5)?.[0]
     out.set(b.id, pick ? { anchor: pick[0], radial: pick[2] } : { anchor: 'center', radial: 0 })
   })
   return out

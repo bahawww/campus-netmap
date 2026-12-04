@@ -32,3 +32,26 @@ describe('placeLabels', () => {
     expect(placeLabels([c, ...ring]).get('c')).toEqual({ anchor: 'center', radial: 0 })
   })
 })
+
+describe('placeLabels: semua sisi tersentuh', () => {
+  it('pilih sisi dengan irisan terkecil, bukan menimpa garis sendiri', () => {
+    const c = { id: 'c', name: 'Kandok', outline: rect(X, Y, 1e-4, 1e-4) }
+    // kiri, kanan, utara tertutup; selatan hanya tersenggol sedikit, jadi label turun ke bawah gedung (anchor top)
+    const ring = [
+      rect(X - 6e-4, Y, 5.9e-4, 1e-4), rect(X + 1.1e-4, Y, 6e-4, 1e-4),
+      rect(X - 2e-4, Y + 1.1e-4, 5e-4, 6e-4), rect(X, Y - 1.2e-4, 1e-4, 0.4e-4),
+    ].map((outline, i) => ({ id: `n${i}`, name: 'N', outline }))
+    expect(placeLabels([c, ...ring]).get('c')?.anchor).toBe('top')
+  })
+})
+
+describe('placeLabels: lebar label', () => {
+  it('nama yang terbungkus dua baris dan muat: tetap di tengah', () => {
+    const p = placeLabels([{ id: 'g', name: 'GKS UPA Bahasa', outline: rect(X, Y, 8e-4, 8e-4) }])
+    expect(p.get('g')?.anchor).toBe('center')
+  })
+  it('label sedikit lebih lebar dari gedung kecil: pindah keluar', () => {
+    const p = placeLabels([{ id: 'a', name: 'Lab AK', outline: rect(X, Y, 2.2e-4, 2.2e-4) }])
+    expect(p.get('a')?.anchor).toBe('right')
+  })
+})

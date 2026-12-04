@@ -1,5 +1,5 @@
 // Frame NetTwin di atas Astryx: AppShell + TopNav + SideNav, MobileNav otomatis di bawah lg. Props halaman (crumbs, actions, bleed) tetap sama.
-import { lazy, Suspense, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import { AppShell } from '@astryxdesign/core/AppShell'
 import { Badge } from '@astryxdesign/core/Badge'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
@@ -264,6 +264,10 @@ function StatusPill() {
     tone = 'success'
   }
 
+  // Label terakhir yang stabil (Live / Data contoh) diingat per peramban untuk cadangan lebar saat muat berikutnya
+  const [lastLabel] = useState(() => { try { return localStorage.getItem('fw.status.label') ?? 'Data contoh' } catch { return 'Data contoh' } })
+  useEffect(() => { if (!pending && (label === 'Live' || label === 'Data contoh')) try { localStorage.setItem('fw.status.label', label) } catch { /* penyimpanan diblokir */ } }, [pending, label])
+
   const liveDetail = dummy
     ? 'Data contoh (dummy)'
     : !liveEnabled
@@ -311,8 +315,8 @@ function StatusPill() {
         )}
       >
         <span className={cx('inline-flex', pending && 'invisible')}><StatusDot variant={tone} label={label} /></span>
-        {/* Lebar dicadangkan untuk label terpanjang ("Data contoh", lewat ::after tanpa teks DOM): pergantian Live/Data contoh tidak menggeser topbar */}
-        <span className="grid max-sm:sr-only after:invisible after:col-start-1 after:row-start-1 after:content-['Data_contoh']">
+        {/* Selama sumber belum diketahui, lebar dicadangkan untuk label kunjungan terakhir (::after tanpa teks DOM), jadi topbar tidak bergeser dan tidak ada celah sesudahnya */}
+        <span className="grid max-sm:sr-only after:invisible after:col-start-1 after:row-start-1 after:content-(--status-rsv)" style={{ '--status-rsv': JSON.stringify(pending ? lastLabel : label) } as CSSProperties}>
           <span className={cx('col-start-1 row-start-1', pending && 'invisible')}>{label}</span>
         </span>
       </button>
