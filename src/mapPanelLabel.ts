@@ -63,17 +63,23 @@ export function calloutSpot(blds: readonly (readonly Ring[])[], own: number, w: 
     .filter(([x, y]) => inside(blds[own], x, y))
   const edges = blds.flatMap((rings, k) => (k === own ? [] : rings.flatMap((r) => r.map((p, i): [Pt, Pt] => [p, r[(i + 1) % r.length]]))))
   const lineOk = (a: Pt, b: Pt) => !taken.some((t) => segHits(t, a, b)) && !leaders.some((l) => parts(l).some(([c, d]) => segCross(a, b, c, d))) && !edges.some(([c, d]) => segCross(a, b, c, d))
-  const boxes: LabelBox[] = []
+  // Garis penunjuk dibatasi ~1/4 sisi pendek peta: lebih panjang dari itu label terbaca milik gedung lain dan garisnya membelah peta (ponsel).
+  // Garis dari kotak ke titik di dalam denah tak lebih pendek dari jarak kotak ke kotak batas gedung: kotak yang lebih jauh dari batas dibuang sebelum uji mahal.
+  const maxLen = Math.max(24, Math.min(view.w, view.h) / 4)
+  const boxes: (LabelBox & { gap: number })[] = []
   for (let d = CALLOUT_STEP; d <= CALLOUT_MAX; d += CALLOUT_STEP) {
     for (let k = 0; k < CALLOUT_DIRS; k++) {
       const a = (k * 2 * Math.PI) / CALLOUT_DIRS, x = cx + Math.cos(a) * ((bx1 - bx0) / 2 + hw + d), y = cy + Math.sin(a) * ((by1 - by0) / 2 + hh + d)
       const box = { x0: x - hw, y0: y - hh, x1: x + hw, y1: y + hh }
-      if (clear(blds, box, view, taken, CALLOUT_MARGIN) && !blds.some((rings) => inside(rings, x, y)) && !leaders.some((l) => parts(l).some(([c, e]) => segHits(box, c, e)))) boxes.push(box)
+      const gap = Math.hypot(Math.max(0, box.x0 - bx1, bx0 - box.x1), Math.max(0, box.y0 - by1, by0 - box.y1))
+      if (gap > maxLen) continue
+      if (clear(blds, box, view, taken, CALLOUT_MARGIN) && !blds.some((rings) => inside(rings, x, y)) && !leaders.some((l) => parts(l).some(([c, e]) => segHits(box, c, e)))) boxes.push({ ...box, gap })
     }
   }
-  // Garis penunjuk dibatasi ~1/4 sisi pendek peta: lebih panjang dari itu label terbaca milik gedung lain dan garisnya membelah peta (ponsel)
-  let best: (Leader & { box: LabelBox }) | null = null, bestLen = Math.max(24, Math.min(view.w, view.h) / 4)
-  for (const box of boxes) {
+  boxes.sort((p, q) => p.gap - q.gap) // terdekat dulu: begitu jarak kotak >= garis terbaik, sisa kotak tak mungkin lebih pendek
+  let best: (Leader & { box: LabelBox }) | null = null, bestLen = maxLen
+  for (const { gap, ...box } of boxes) {
+    if (gap >= bestLen) break
     for (const to of anchors) {
       const from: [number, number] = [Math.min(Math.max(to[0], box.x0), box.x1), Math.min(Math.max(to[1], box.y0), box.y1)]
       const len = Math.hypot(to[0] - from[0], to[1] - from[1])
@@ -81,7 +87,8 @@ export function calloutSpot(blds: readonly (readonly Ring[])[], own: number, w: 
     }
   }
   if (best) return best
-  for (const box of boxes) {
+  for (const { gap, ...box } of boxes) {
+    if (gap >= bestLen) break
     const my = (box.y0 + box.y1) / 2
     for (const to of anchors) {
       const sx = to[0] < box.x0 ? box.x0 : to[0] > box.x1 ? box.x1 : null
