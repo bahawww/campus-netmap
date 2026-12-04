@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@lucasmarkes/hairline/react', () => {
   const stub = (name: string) => () => <i data-figure={name} />
-  return { Router: stub('Router'), Elevator: stub('Elevator'), Query: stub('Query'), Cabinet: stub('Cabinet'), Branches: stub('Branches') }
+  return { Router: stub('Router'), Elevator: stub('Elevator'), Query: stub('Query'), Cabinet: stub('Cabinet'), Branches: stub('Branches'), Relay: stub('Relay'), Lockers: stub('Lockers'), Sieve: stub('Sieve'), Hub: stub('Hub'), Plot: stub('Plot') }
 })
 
 const { EmptyFigure } = await import('../src/components/EmptyFigure')
@@ -19,6 +19,11 @@ describe('EmptyFigure', () => {
     ['Query', 'Query: pencarian tanpa hasil'],
     ['Cabinet', 'Cabinet: rak kosong'],
     ['Branches', 'Branches: belum ada versi'],
+    ['Relay', 'Relay: pilih alarm'],
+    ['Lockers', 'Lockers: pilih pengguna'],
+    ['Sieve', 'Sieve: filter tanpa hasil'],
+    ['Hub', 'Hub: semua normal'],
+    ['Plot', 'Plot: belum ada data'],
   ] as const)('%s tampil sebagai img berlabel setelah lazy dimuat', async (name, label) => {
     const { container } = render(<EmptyFigure name={name} label={label} />)
     expect(screen.getByRole('img', { name: label })).toBeTruthy()

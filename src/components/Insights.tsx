@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowRight } from '../icons'
+import { ArrowRight, Cable, Server } from '../icons'
 import type { Data } from '../dataStore'
 import { buildGraph, impactOf, shortestPath, spofRisks, useAnalysis } from '../analysis'
 import { coverageCached } from '../coverage'
@@ -8,8 +8,9 @@ import { linkMeta } from '../links'
 import { exportLabels, exportPdf, exportXlsx } from '../report'
 import { useMapStore } from '../store'
 import { usePinUi } from '../pins'
-import { check, chip, chk, cx, hint, label, range, select as selectCls, sub } from '../ui'
+import { check, chip, chk, cx, hint, label, range, select as selectCls } from '../ui'
 import { Badge } from '@astryxdesign/core/Badge'
+import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Button } from '@astryxdesign/core/Button'
 import { DeviceHistorySkeleton } from './Skeletons'
 import { DeviceStatus } from './DeviceStatus'
@@ -19,8 +20,12 @@ import { MAP } from '../mapPalette'
 import { useTheme } from '../theme'
 import { pct, unit } from '../format'
 import { TelemetryControls } from './TelemetryControls'
+import { ListRow, Meta } from './Row'
+import { enterCls, enterDelay } from '../formwork/styles'
 
 const secHead = 'mb-2 flex items-center justify-between gap-2 text-micro font-title text-(--color-muted)'
+// Baris daftar yang bisa diklik (D4): padding baris padat + hover 120ms
+export const rowBtn = 'w-full cursor-pointer rounded-ctl px-2 py-2.5 text-left transition-[background-color] duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:-outline-offset-2'
 
 // Uptime & RTT perangkat terpilih: 24 jam dan 7 hari terakhir (agregat per jam dari server)
 export function DeviceHistory({ id, name, layout = 'inline' }: { id: string; name: string; layout?: 'inline' | 'grid' }) {
@@ -35,7 +40,7 @@ export function DeviceHistory({ id, name, layout = 'inline' }: { id: string; nam
   if (layout === 'grid') {
     const h24 = since(24)
     return (
-      <div className="mt-2.5 grid grid-cols-3 divide-x divide-(--color-border) rounded-ctl border border-(--color-border) bg-(--color-bg) py-1.5 text-center tabular-nums">
+      <div className="mt-3 grid grid-cols-3 divide-x divide-(--color-hairline) rounded-ctl border border-(--color-hairline) bg-(--color-bg) py-2 text-center tabular-nums">
         <div>
           <div className="text-micro font-title text-(--color-muted)">Uptime 24j</div>
           <div className="text-caption font-title text-(--color-fg)">{uptimePct(h24)}</div>
@@ -52,8 +57,8 @@ export function DeviceHistory({ id, name, layout = 'inline' }: { id: string; nam
     )
   }
   return (
-    <p className="mt-2 border-t border-(--color-border) pt-2 text-caption leading-relaxed text-(--color-muted) tabular-nums">
-      <span className="font-title text-(--color-fg)">{name}</span>: uptime 24 jam {uptimePct(since(24))} · 7 hari {uptimePct(rows)} · RTT {avg(since(24))}
+    <p className="mt-2 rule-t pt-2 text-caption leading-relaxed text-(--color-muted) tabular-nums">
+      <span className="font-title text-(--color-fg)">{name}</span>: <span className="whitespace-nowrap">uptime 24 jam {uptimePct(since(24))}</span> · <span className="whitespace-nowrap">7 hari {uptimePct(rows)}</span> · <span className="whitespace-nowrap">RTT {avg(since(24))}</span>
     </p>
   )
 }
@@ -127,23 +132,24 @@ export function LiveTab({ data }: { data: Data }) {
         <section>
           <div className={secHead}>
             <span>Perangkat mati</span>
-            <span className="text-(--color-error) tabular-nums">{downList.length}</span>
+            <span className="text-caption text-(--color-error) tabular-nums">{downList.length}</span>
           </div>
-          <div className="divide-y divide-(--color-border)">
+          <div className="-mx-2 divide-rule">
             {downList.slice(0, 50).map((d) => {
               const b = buildings.find((q) => q.id === d.building)
               const fl = b?.floors.find((q) => q.level === d.level)?.name.trim() ?? `L${d.level + 1}`
               return (
-                <button
+                <ListRow
                   key={d.id}
+                  as="button"
                   type="button"
-                  className="flex w-full cursor-pointer items-center gap-2 rounded-ctl px-2 py-1.5 text-left transition-colors duration-(--motion-dur-fast) hover:bg-(--color-surface)"
+                  className={rowBtn}
                   onClick={() => select(d.id, d.level, d.building)}
-                >
-                  <DeviceStatus tone="down" />
-                  <span className="min-w-0 flex-1 truncate font-title text-(--color-fg)">{d.name}</span>
-                  <small className="shrink-0 text-caption text-(--color-muted)">{b?.name ?? ''} · {fl}</small>
-                </button>
+                  lead={<StatusDot variant="error" label="Mati" />}
+                  title={d.name}
+                  emphasis
+                  meta={<Meta items={[b?.name.trim(), fl]} />}
+                />
               )
             })}
           </div>
@@ -155,38 +161,49 @@ export function LiveTab({ data }: { data: Data }) {
           <span>Backbone &amp; antar lantai</span>
           <span className="flex items-center gap-1.5 tabular-nums">
             {bbDown > 0 && <Badge variant="error" label={`${bbDown} terganggu`} />}
-            {bb.length > 0 && <span className="text-(--color-muted)">({bb.length})</span>}
+            {bb.length > 0 && <span className="text-caption text-(--color-muted)">{bb.length}</span>}
           </span>
         </div>
         {bb.length === 0 ? (
           <p className={hint}>Belum ada kabel antar gedung / lantai. Di mode edit: pilih perangkat, lalu sambung kabel antar lantai / gedung.</p>
         ) : (
-          <div className="divide-y divide-(--color-border)">
+          <div className="-mx-2 divide-rule">
             {bb.map((r) => (
-              <button key={r.l.id} type="button" className="flex w-full cursor-pointer flex-col items-start rounded-ctl px-2 py-1.5 text-left transition-colors duration-(--motion-dur-fast) hover:bg-(--color-surface)" onClick={() => select(r.x.properties.id, r.x.properties.level, r.x.properties.building)}>
-                <div className="flex w-full items-center gap-1.5">
-                  {r.down.length ? <Badge variant="error" label="Terganggu" /> : <span className="size-2 shrink-0 rounded-full bg-(--color-success)" role="img" aria-label="Normal" />}
-                  <span className="min-w-0 flex-1 truncate font-title text-(--color-fg)">{r.x.properties.name} ↔ {r.y.properties.name}</span>
-                </div>
-                <small className={cx(sub, 'tabular-nums')}>{r.m.scope === 'backbone' ? 'Backbone' : 'Antar lantai'} · {r.l.kind} · {unit(r.m.meters, 'm', 0)} · {r.where}{r.down.length ? ` · ${r.down.join(', ')} mati` : ''}</small>
-              </button>
+              <ListRow
+                key={r.l.id}
+                as="button"
+                type="button"
+                className={rowBtn}
+                onClick={() => select(r.x.properties.id, r.x.properties.level, r.x.properties.building)}
+                lead={<StatusDot variant={r.down.length ? 'error' : 'success'} label={r.down.length ? 'Terganggu' : 'Normal'} />}
+                title={`${r.x.properties.name} ↔ ${r.y.properties.name}`}
+                emphasis={r.down.length > 0}
+                meta={<Meta items={[r.m.scope === 'backbone' ? 'Backbone' : 'Antar lantai', r.l.kind, r.down.length ? `${r.down.join(', ')} mati` : r.where]} />}
+                trail={unit(r.m.meters, 'm', 0)}
+              />
             ))}
           </div>
         )}
       </section>
 
-      <section className="border-t border-(--color-border) pt-3">
+      <section className="rule-t pt-3">
         <div className={secHead}><span>Kejadian terbaru</span></div>
         {events.length === 0 ? (
           <p className={hint}>Belum ada perubahan status.</p>
         ) : (
-          <div className="divide-y divide-(--color-border)">
+          <div className="-mx-2 divide-rule">
             {[...events].reverse().slice(0, 10).map((e, i) => (
-              <button key={`${e.t}-${e.id}-${i}`} type="button" className="flex w-full cursor-pointer items-center gap-2 rounded-ctl px-2 py-1.5 text-left transition-colors duration-(--motion-dur-fast) hover:bg-(--color-surface)" onClick={() => { const d = devices.features.find((f) => f.properties.id === e.id)?.properties; if (d) select(d.id, d.level, d.building) }}>
-                <DeviceStatus tone={e.status === 'up' ? 'up' : 'down'} />
-                <span className="min-w-0 flex-1 truncate font-title text-(--color-fg)">{e.name}</span>
-                <small className="shrink-0 text-caption text-(--color-muted) tabular-nums">{fmtAgo(e.t)} lalu</small>
-              </button>
+              <ListRow
+                key={`${e.t}-${e.id}-${i}`}
+                as="button"
+                type="button"
+                className={rowBtn}
+                onClick={() => { const d = devices.features.find((f) => f.properties.id === e.id)?.properties; if (d) select(d.id, d.level, d.building) }}
+                lead={<StatusDot variant={e.status === 'up' ? 'success' : 'error'} label={e.status === 'up' ? 'Normal' : 'Mati'} />}
+                title={e.name}
+                meta={<Meta items={[e.status === 'up' ? 'Kembali normal' : 'Mati']} />}
+                trail={<span className="text-caption text-(--color-muted)">{fmtAgo(e.t)} lalu</span>}
+              />
             ))}
           </div>
         )}
@@ -204,15 +221,14 @@ function spofLines(data: Data, g: ReturnType<typeof buildGraph>) {
   return spofRisks(g, data.devices).map((r) => {
     const n = r.impact.affected.length
     if (r.kind === 'device') {
-      return { ...r, text: `${dev.get(r.id)?.properties.name ?? r.id} titik tunggal: ${n} perangkat`, hl: { kind: 'impact' as const, devices: [r.id, ...r.impact.affected], links: r.impact.lostLinks, source: r.id } }
+      return { ...r, n, title: dev.get(r.id)?.properties.name ?? r.id, meta: ['Titik tunggal'], hl: { kind: 'impact' as const, devices: [r.id, ...r.impact.affected], links: r.impact.lostLinks, source: r.id } }
     }
     const l = lk.get(r.id), x = l && dev.get(l.a), y = l && dev.get(l.b)
     const cab = l?.label?.trim() || (x && y ? `${x.properties.name} ↔ ${y.properties.name}` : r.id)
     const cutB = dev.get(r.impact.affected[0])?.properties.building
-    const text = x && y && l && linkMeta(l, x, y).scope === 'backbone' && cutB
-      ? `Gedung ${bName(cutB)} hanya punya 1 uplink (kabel ${cab}): ${n} perangkat`
-      : `Kabel ${cab} tanpa cadangan: ${n} perangkat`
-    return { ...r, text, hl: { kind: 'impact' as const, devices: r.impact.affected, links: r.impact.lostLinks } }
+    const uplink = !!(x && y && l && linkMeta(l, x, y).scope === 'backbone' && cutB)
+    const [title, meta] = uplink ? [`Gedung ${bName(cutB)}`, ['Uplink tunggal', `kabel ${cab}`]] : [cab, ['Tanpa cadangan']]
+    return { ...r, n, title, meta, hl: { kind: 'impact' as const, devices: r.impact.affected, links: r.impact.lostLinks } }
   })
 }
 
@@ -222,22 +238,37 @@ function SpofSection({ data, g }: { data: Data; g: ReturnType<typeof buildGraph>
   const rows = useMemo(() => spofLines(data, g), [data, g])
   const shown = all ? rows : rows.slice(0, 15)
   return (
-    <section className="border-t border-(--color-border) pt-3">
+    <section className="rule-t pt-3">
       <div className={secHead}>
         <span>Risiko redundansi</span>
-        {rows.length > 0 && <span className="text-(--color-warning) tabular-nums">{rows.length} SPOF</span>}
+        {rows.length > 0 && <span className="text-caption text-(--color-warning) tabular-nums">{rows.length} SPOF</span>}
       </div>
       {rows.length === 0 ? (
         <p className={hint}>Tidak ada titik tunggal: setiap perangkat inti dan kabel punya jalur cadangan.</p>
       ) : (
-        <div className="divide-y divide-(--color-border)">
-          {shown.map((r) => (
-            <button key={r.id} type="button" className="flex w-full cursor-pointer items-start gap-2 rounded-ctl px-2 py-1.5 text-left transition-colors duration-(--motion-dur-fast) hover:bg-(--color-surface)" onClick={() => setHl(r.hl)}>
-              <Badge variant="warning" label={r.kind === 'device' ? 'Perangkat' : 'Kabel'} />
-              <span className="min-w-0 flex-1 text-(--color-fg)">{r.text}</span>
-            </button>
+        <div className="-mx-2 divide-rule">
+          {shown.map((r, i) => (
+            <ListRow
+              key={r.id}
+              as="button"
+              type="button"
+              className={cx(rowBtn, i >= 15 && enterCls)}
+              style={i >= 15 ? enterDelay(i - 15) : undefined}
+              onClick={() => setHl(r.hl)}
+              // Lead ikon 16px (bukan badge teks 5rem) supaya nama kabel "Switch 19 ↔ Router 9" muat satu baris; jenis tetap terbaca pembaca layar
+              lead={
+                <span className="inline-flex text-(--color-warning)">
+                  {r.kind === 'device' ? <Server aria-hidden="true" className="size-4" /> : <Cable aria-hidden="true" className="size-4" />}
+                  <span className="sr-only">{r.kind === 'device' ? 'Perangkat' : 'Kabel'}</span>
+                </span>
+              }
+              title={r.title}
+              meta={<Meta items={r.meta} />}
+              trail={<span className="font-title">{r.n}</span>}
+              trailSub="perangkat"
+            />
           ))}
-          {rows.length > shown.length && <span className="inline-flex mt-1"><Button label={`Tampilkan ${rows.length - shown.length} lainnya`} variant="ghost" size="sm" onClick={() => setAll(true)} width="100%" /></span>}
+          {rows.length > shown.length && <span className="flex pt-1"><Button label={`Tampilkan ${rows.length - shown.length} lainnya`} variant="ghost" size="sm" onClick={() => setAll(true)} width="100%" /></span>}
         </div>
       )}
     </section>
@@ -332,7 +363,7 @@ export function ToolsTab({ data }: { data: Data }) {
         )}
       </section>
 
-      <section className="border-t border-(--color-border) pt-3">
+      <section className="rule-t pt-3">
         <div className={secHead}><span>Analisis jaringan</span></div>
         <label className={cx(label, 'mt-0')}>Jalur dari
           <select className={selectCls} value={a} onChange={(e) => setA(e.target.value)}><option value="">(pilih)</option>{list.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
@@ -352,7 +383,7 @@ export function ToolsTab({ data }: { data: Data }) {
 
       <SpofSection data={data} g={g} />
 
-      <section className="border-t border-(--color-border) pt-3">
+      <section className="rule-t pt-3">
         <div className={secHead}><span>Laporan &amp; ekspor</span></div>
         <div className="my-2 flex flex-wrap gap-1.5">
           <Button label={`PDF ${buildingId ? 'gedung ini' : 'semua gedung'}`} variant="secondary" size="sm" isLoading={busy === 'pdf'} isDisabled={!!busy} onClick={() => run('pdf', () => exportPdf(data, buildingId ? { building: buildingId } : undefined, live))} />

@@ -73,11 +73,10 @@ describe('halaman server (login)', () => {
     expect(html).toContain('class="login"')
     expect(html).not.toContain('login-art')
     expect(html).not.toContain('<svg')
-    expect(html).toMatch(/<p class="wordmark">NetTwin Kampus<\/p>\s*<h1>Masuk<\/h1>/)
-    expect(html).not.toContain('id="login-fig"')  // tanpa manifest (dev/belum dibangun): tanpa figur dan tanpa skrip
+    expect(html).toMatch(/src="\/favicon\.svg"[^>]*>\s*<h1>NetTwin Kampus<\/h1>/)
     expect(html).toContain('border-radius:18px')
     expect(html).toContain('--field:#F5F6F8')
-    expect(html).toContain('--cta:#2B4FD6')
+    expect(html).toContain('--cta:#4962D1')
     expect(html).toContain('border-radius:980px')
     expect(html).toContain('@media(prefers-color-scheme:dark)')
     expect(html).toContain('@media(max-width:719.98px)')

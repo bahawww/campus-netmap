@@ -7,6 +7,9 @@ import './theme' // memasang kelas .dark sebelum render
 import './index.css'
 import App from './App.tsx'
 
+// Geist Mono baru diunduh saat teks mono pertama dirender; muat sejak awal supaya swap font tidak menggeser baris daftar (CLS)
+document.fonts?.load('1em "Geist Mono Variable"').catch(() => undefined)
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />

@@ -1,6 +1,7 @@
 import { Trophy } from '../icons'
 import { logArr, useLog, useMe } from '../collab'
 import { cx, hint, section, summary } from '../ui'
+import { ListRow } from './Row'
 
 // Skor = jumlah item yang diubah per orang, dihitung dari log perubahan (maks. ±500 entri terakhir, "N item" dihitung N; seret beruntun sudah digabung jadi satu baris).
 const items = (x: string) => Number(/ (\d+) item$/.exec(x)?.[1] ?? 1)
@@ -26,17 +27,24 @@ export default function Leaderboard() {
         <span>Leaderboard kontributor</span>
       </summary>
       {rows.length === 0 && <p className={cx(hint, 'my-1.5')}>Belum ada perubahan tercatat.</p>}
-      <ol className="my-2 list-none space-y-1.5 p-0 text-body">
+      <ol className="my-2 list-none divide-rule p-0">
         {rows.map((r, i) => (
-          <li key={r.name}>
-            <div className="flex justify-between gap-2">
-              <span className="tabular-nums">{i + 1}. <b className="font-title">{r.name}</b>{r.name === me ? ' (kamu)' : ''}</span>
-              <span className="text-caption whitespace-nowrap text-(--color-muted) tabular-nums">{r.score} item · {r.edits} edit</span>
-            </div>
-            <div className="mt-1 h-1.5 rounded-full bg-(--color-surface-2)">
-              <i className={cx('block h-full rounded-full', r.name === me ? 'bg-(--color-accent-fill)' : 'bg-(--color-chart-2)')} style={{ width: `${(r.score / top) * 100}%` }} />
-            </div>
-          </li>
+          <ListRow
+            key={r.name}
+            as="li"
+            className="py-2"
+            leadWidth="1.5rem"
+            lead={<span className="w-full text-right text-caption text-(--color-muted) tabular-nums">{i + 1}</span>}
+            title={r.name === me ? `${r.name} (kamu)` : r.name}
+            emphasis={r.name === me}
+            meta={(
+              <span className="mt-1.5 block h-1.5 rounded-full bg-(--color-surface-2)">
+                <i className={cx('block h-full rounded-full', r.name === me ? 'bg-(--color-accent-fill)' : 'bg-(--color-chart-2)')} style={{ width: `${(r.score / top) * 100}%` }} />
+              </span>
+            )}
+            trail={<><span className="font-title">{r.score}</span> item</>}
+            trailSub={`${r.edits} edit`}
+          />
         ))}
       </ol>
       <p className={cx(hint, 'my-1.5')}>Fitur sementara. Dihitung dari log perubahan terbaru saja.</p>

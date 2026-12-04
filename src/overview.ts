@@ -4,7 +4,7 @@ import { effStatus, type LiveState } from './live'
 import { devicePath } from './router'
 import type { Building, DeviceProps } from './types'
 import type { Anomaly, DeviceMetric } from './metrics/types'
-import { pct as fmtPct } from './format'
+import { num, pct as fmtPct } from './format'
 
 // Ambang anomali sama dengan tabel "Perangkat bermasalah" lama dan pembangkit data (server/metrics: THRESHOLD)
 export const ANOMALY_SCORE = 0.8
@@ -80,7 +80,7 @@ export function attentionList(buildings: Pick<Building, 'id' | 'name'>[], devs: 
     const alarm = alarmOf.get(d.id)
     rows.push({
       id: d.id, name: d.name, building: bname.get(d.building) ?? d.building, level,
-      detail: level === 'down' ? 'Mati' : level === 'anomaly' ? `Anomali ${score.toFixed(2)}` : `Latensi ${m?.latencyMs} ms`,
+      detail: level === 'down' ? 'Mati' : level === 'anomaly' ? `Anomali ${num(score, 2)}` : `Latensi ${m?.latencyMs} ms`,
       href: alarm !== undefined ? `/alarm/${alarm}` : devicePath(d.id),
       action: alarm !== undefined ? 'Buka alarm' : 'Buka detail',
       key: level === 'anomaly' ? score : level === 'latency' ? m?.latencyMs ?? 0 : 0,

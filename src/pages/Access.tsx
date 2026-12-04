@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type
 import {
   AlertOctagon,
   AlertTriangle,
+  ArrowRight,
   Check,
   Download,
   History,
@@ -36,7 +37,8 @@ import { navigate, onLinkClick, useQueryState, useRoute, userPath } from '../rou
 import { useSplitNav } from '../splitNav'
 import Shell from '../shell/Shell'
 import { cx } from '../ui'
-import { ListSkeleton, SplitOption, SplitPane } from '../components/SplitPane'
+import { ListSkeleton, SplitBand, SplitEmpty, SplitOption, SplitPane } from '../components/SplitPane'
+import { ListRow, Meta } from '../components/Row'
 import { PageHeader } from '../components/PageHeader'
 import { TableSkeleton } from '../components/Skeletons'
 import { toast } from '../toast'
@@ -222,29 +224,59 @@ function submitUserForm(e: FormEvent<HTMLFormElement>, onDone: () => void) {
 }
 
 // Kartu polos dengan judul; dipakai di detail pengguna, tab Log, dan kop tiap bagian
+// Anatomi sama dengan components/Panel (D3): judul 16px, subjudul clamp-2, meta rata kanan yang turun di wadah < 28rem.
 function Panel({ title, subtitle, meta, children }: { title: string; subtitle?: string; meta?: ReactNode; children: ReactNode }) {
   return (
-    <Card variant="transparent">
-      <div className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex min-w-0 flex-col gap-1">
-            <h3 className="text-body font-title text-(--color-fg)">{title}</h3>
-            {subtitle && <p className="text-caption text-(--color-muted)">{subtitle}</p>}
+    <div className="@container min-w-0">
+      <Card variant="transparent">
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-2 @md:flex-row @md:items-start @md:justify-between @md:gap-3">
+            <div className="flex min-w-0 flex-col">
+              <h3 className="text-title font-title text-(--color-fg)">{title}</h3>
+              {subtitle && <p className="line-clamp-2 text-caption text-(--color-muted)" title={subtitle}>{subtitle}</p>}
+            </div>
+            {meta && <div className="flex shrink-0 flex-wrap items-center gap-2">{meta}</div>}
           </div>
-          {meta}
+          {children}
         </div>
-        {children}
-      </div>
-    </Card>
+      </Card>
+    </div>
   )
 }
 
 function InfoRow({ k, v, mono = false }: { k: string; v: string; mono?: boolean }) {
   return (
-    <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-(--color-border) py-2.5 first:pt-0 last:border-b-0 last:pb-0">
+    <div className="grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)] items-baseline gap-x-4 py-2.5 first:pt-0 last:pb-0">
       <dt className="text-caption text-(--color-muted)">{k}</dt>
       <dd className={cx('min-w-0 break-words text-body text-(--color-fg)', mono && 'font-mono')}>{v}</dd>
     </div>
+  )
+}
+
+const TONE_FG: Record<Tone, string> = {
+  success: 'text-(--color-success)',
+  warning: 'text-(--color-warning)',
+  error: 'text-(--color-error)',
+  accent: 'text-(--color-accent)',
+  neutral: 'text-(--color-muted)',
+}
+
+// Satu entri audit sebagai baris D4: ikon aksi di kolom lead, aksi sebagai judul, aktor · target · detail sebagai meta, waktu di kanan.
+// Dipakai di Aktivitas terbaru (detail pengguna) dan di Log aktivitas saat wadah terlalu sempit untuk tabel.
+function AuditRow({ x, refDate, actor = true }: { x: AuditEntry; refDate: string; actor?: boolean }) {
+  const meta = actionMeta(x.action)
+  const Icon = meta.icon
+  const iso = new Date(x.t).toISOString()
+  return (
+    <ListRow
+      as="li"
+      className="py-2.5 first:pt-0 last:pb-0"
+      lead={<Icon aria-hidden="true" className={cx('size-4 shrink-0', TONE_FG[meta.tone])} />}
+      title={meta.label}
+      emphasis={meta.isFail}
+      meta={<Meta items={[actor && <span key="aktor" className="font-mono">{x.user ?? 'sistem'}</span>, x.target, x.detail]} />}
+      trail={<time dateTime={iso} title={iso} className="text-caption text-(--color-muted)">{fmtAuditTime(x.t, refDate)}</time>}
+    />
   )
 }
 
@@ -284,7 +316,7 @@ function UserManage({ u, self, onDone }: { u: AuditUser; self: boolean; onDone: 
     </>
   )
   return (
-    <div className="flex flex-col divide-y divide-(--color-border)">
+    <div className="flex flex-col divide-rule">
       <SettingRow title="Peran" desc="Menentukan apa yang boleh dilakukan akun ini. Sesi aktifnya dimuat ulang dengan izin baru.">
         <form key={`${shownRole}:${roleOp?.id ?? ''}:${roleOp?.status ?? ''}`} onSubmit={submitRole} data-pending={roleOp?.status} className="flex flex-col gap-3" {...webmcpFormProps({ name: 'admin_set_user_role', description: "Change a user's role (viewer, editor, admin)." })}>
           {hidden('role')}
@@ -349,10 +381,10 @@ export function AddUser({ onDone, onCancel, refresh }: { onDone: () => void; onC
     <section
       aria-labelledby="tambah-pengguna-judul"
       onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onCancel() } }}
-      className="rounded-card bg-(--color-surface) p-4 md:p-6"
+      className="flex flex-col gap-5"
     >
-      <div className="mb-5 flex flex-col gap-1">
-        <h2 id="tambah-pengguna-judul" className="text-body font-title text-(--color-fg)">Tambah pengguna</h2>
+      <div className="flex flex-col">
+        <h2 id="tambah-pengguna-judul" className="text-title font-title text-(--color-fg)">Tambah pengguna</h2>
         <p className="text-caption text-(--color-muted)">Akun langsung bisa masuk. Berikan username dan sandi awal lewat jalur yang aman.</p>
       </div>
       <form
@@ -387,9 +419,9 @@ export function AddUser({ onDone, onCancel, refresh }: { onDone: () => void; onC
           <RolePicker defaultValue="editor" label="Peran pengguna baru" />
           <PasswordInput label="Sandi awal" name="pass" description="Minimal 8 karakter. Buat acak menyalin sandi ke clipboard." generate autoComplete="new-password" error={errs.pass} />
         </FormLayout>
-        <div className="flex flex-wrap justify-end gap-2 border-t border-(--color-border) pt-4">
-          <Button variant="ghost" size="sm" label="Batal" onClick={onCancel} />
+        <div className="flex flex-wrap items-center gap-2 rule-t pt-4">
           <Button type="submit" variant="primary" size="sm" label="Tambah pengguna" />
+          <Button variant="ghost" size="sm" label="Batal" onClick={onCancel} />
         </div>
       </form>
     </section>
@@ -403,7 +435,7 @@ function UserDetail({ u, self, now, log, onDone }: { u: AuditUser; self: boolean
   const refDate = log.status === 'ready' ? new Date(log.at).toDateString() : ''
   const recent = mine.slice(0, 8)
   return (
-    <div className="mx-auto flex w-full max-w-[960px] flex-col gap-8 p-4 sm:p-6">
+    <div className="flex w-full max-w-4xl flex-col gap-4 p-4 sm:p-6">
       <PageHeader
         as="h2"
         title={u.name}
@@ -418,7 +450,7 @@ function UserDetail({ u, self, now, log, onDone }: { u: AuditUser; self: boolean
       />
 
       <Panel title="Akun">
-        <dl className="flex flex-col">
+        <dl className="flex flex-col divide-rule">
           <InfoRow k="Username" v={u.username} mono />
           <InfoRow k="Peran" v={ROLE[u.role].label} />
           <InfoRow k="Status" v={u.disabled ? 'Nonaktif, tidak bisa masuk' : 'Aktif'} />
@@ -432,8 +464,8 @@ function UserDetail({ u, self, now, log, onDone }: { u: AuditUser; self: boolean
           {PERMS.map((p) => {
             const ok = p.roles.includes(u.role)
             return (
-              <li key={p.label} className={cx('flex items-start gap-2 text-body', ok ? 'text-(--color-fg)' : 'text-(--color-subtle)')}>
-                {ok ? <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-(--color-success)" /> : <Minus aria-hidden="true" className="mt-0.5 size-4 shrink-0" />}
+              <li key={p.label} className={cx('grid grid-cols-[1rem_minmax(0,1fr)] gap-x-3 text-body', ok ? 'text-(--color-fg)' : 'text-(--color-subtle)')}>
+                <span className="flex h-5 items-center">{ok ? <Check aria-hidden="true" className="size-4 text-(--color-success)" /> : <Minus aria-hidden="true" className="size-4" />}</span>
                 <span>{p.label}<span className="sr-only">{ok ? ' (diizinkan)' : ' (tidak diizinkan)'}</span></span>
               </li>
             )
@@ -444,7 +476,7 @@ function UserDetail({ u, self, now, log, onDone }: { u: AuditUser; self: boolean
       <Panel
         title="Aktivitas terbaru"
         subtitle="Dari log audit: masuk, perubahan akun, alarm, dan edit peta oleh pengguna ini."
-        meta={<Button variant="ghost" size="sm" label="Lihat di log" href={`/akses?tab=log&aktor=${encodeURIComponent(u.username)}`} onClick={(e) => onLinkClick(e)} />}
+        meta={<Button variant="ghost" size="sm" label="Lihat di log" endContent={<ArrowRight aria-hidden="true" className="size-4 shrink-0" />} href={`/akses?tab=log&aktor=${encodeURIComponent(u.username)}`} onClick={(e) => onLinkClick(e)} />}
       >
         {log.status === 'loading' ? (
           <ListSkeleton rows={3} label="Memuat aktivitas pengguna" />
@@ -453,22 +485,8 @@ function UserDetail({ u, self, now, log, onDone }: { u: AuditUser; self: boolean
         ) : recent.length === 0 ? (
           <EmptyState isCompact title="Belum ada aktivitas" description={`Tidak ada entri atas nama ${u.username} di ${log.items.length} entri terbaru yang dimuat.`} />
         ) : (
-          <ul aria-label={`Aktivitas terbaru ${u.username}`} className="flex flex-col">
-            {recent.map((x) => {
-              const meta = actionMeta(x.action)
-              const Icon = meta.icon
-              const iso = new Date(x.t).toISOString()
-              const more = [x.target, x.detail].filter(Boolean).join(' · ')
-              return (
-                <li key={x.seq} className="flex flex-col gap-1 border-b border-(--color-border) py-2.5 first:pt-0 last:border-b-0 last:pb-0">
-                  <span className="flex flex-wrap items-center justify-between gap-2">
-                    <Badge variant={toneVariant(meta.tone)} label={meta.label} icon={<Icon aria-hidden="true" className="size-4 shrink-0" />} />
-                    <time dateTime={iso} title={iso} className="text-caption tabular-nums text-(--color-muted)">{fmtAuditTime(x.t, refDate)}</time>
-                  </span>
-                  {more && <span className="break-words text-caption text-(--color-muted)">{more}</span>}
-                </li>
-              )
-            })}
+          <ul aria-label={`Aktivitas terbaru ${u.username}`} className="fade-in flex flex-col divide-rule">
+            {recent.map((x) => <AuditRow key={x.seq} x={x} refDate={refDate} actor={false} />)}
           </ul>
         )}
       </Panel>
@@ -678,7 +696,7 @@ export default function Access({ user }: { user?: string }) {
   const auditColumns = useMemo<TableColumn<AuditEntry>[]>(
     () => [
       {
-        key: 'time',
+        key: 'time', width: { type: 'pixel', value: 112 },
         header: 'Waktu',
         renderCell: (x) => {
           const iso = new Date(x.t).toISOString()
@@ -690,12 +708,12 @@ export default function Access({ user }: { user?: string }) {
         },
       },
       {
-        key: 'actor',
+        key: 'actor', width: { type: 'pixel', value: 128 },
         header: 'Aktor',
         renderCell: (x) => <span className="font-mono whitespace-nowrap text-(--color-fg)">{x.user ?? 'sistem'}</span>,
       },
       {
-        key: 'action',
+        key: 'action', width: { type: 'pixel', value: 208 },
         header: 'Aksi',
         renderCell: (x) => {
           const meta = actionMeta(x.action)
@@ -742,8 +760,16 @@ export default function Access({ user }: { user?: string }) {
 
   const resetUserFilters = () => { setUserSearch(''); setUserRole('semua') }
 
+  const disabledCount = users.filter((u) => u.disabled).length
   const usersHeader = (
     <>
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="text-body font-title text-(--color-fg)">Daftar pengguna</span>
+        {usersState.status === 'ready' && (
+          // Jumlah per peran sudah di kontrol filter; yang tersisa hanya akun nonaktif (bila ada)
+          <Meta className="shrink-0 tabular-nums" items={[disabledCount > 0 && `${disabledCount} nonaktif`, `${filteredUsers.length} dari ${users.length}`]} />
+        )}
+      </div>
       <TextInput
         type="search"
         label="Cari pengguna"
@@ -755,19 +781,12 @@ export default function Access({ user }: { user?: string }) {
         startIcon="search"
         onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); nav.focusList() } }}
       />
-      <div className="max-w-full scroll-fade-x">
-        <SegmentedControl label="Filter peran pengguna" value={userRole} onChange={(v) => setUserRole(v as 'semua' | Role)}>
-          <SegmentedControlItem value="semua" label={`Semua ${users.length}`} />
-          {[...ROLES].reverse().map((r) => (
-            <SegmentedControlItem key={r} value={r} label={`${ROLE[r].label} ${users.filter((u) => u.role === r).length}`} />
-          ))}
-        </SegmentedControl>
-      </div>
-      {usersState.status === 'ready' && (
-        <p className="text-caption text-(--color-muted) tabular-nums">
-          {filteredUsers.length} dari {users.length} akun, {users.filter((u) => u.role === 'admin' && !u.disabled).length} admin aktif, {users.filter((u) => u.disabled).length} nonaktif
-        </p>
-      )}
+      <SegmentedControl label="Filter peran pengguna" value={userRole} onChange={(v) => setUserRole(v as 'semua' | Role)} layout="fill" size="sm">
+        <SegmentedControlItem value="semua" label={`Semua ${users.length}`} />
+        {[...ROLES].reverse().map((r) => (
+          <SegmentedControlItem key={r} value={r} label={`${ROLE[r].label} ${users.filter((u) => u.role === r).length}`} />
+        ))}
+      </SegmentedControl>
     </>
   )
 
@@ -775,11 +794,11 @@ export default function Access({ user }: { user?: string }) {
     usersState.status === 'loading' ? (
       <ListSkeleton label="Memuat daftar pengguna…" />
     ) : usersState.status === 'denied' ? (
-      <div className="p-3">
+      <div className="px-(--split-x) py-3">
         <EmptyState isCompact icon={<ShieldAlert className="size-5" />} title="Daftar pengguna khusus admin" description="Akun Anda tidak memiliki izin untuk membaca daftar pengguna." />
       </div>
     ) : usersState.status === 'error' ? (
-      <div className="p-3">
+      <div className="px-(--split-x) py-3">
         <Banner
           status="error"
           title="Gagal memuat daftar pengguna"
@@ -788,7 +807,7 @@ export default function Access({ user }: { user?: string }) {
         />
       </div>
     ) : filteredUsers.length === 0 ? (
-      <div className="p-3">
+      <div className="px-(--split-x) py-3">
         <EmptyState
           isCompact
           title={users.length ? 'Pengguna tidak ditemukan' : 'Belum ada pengguna'}
@@ -797,37 +816,45 @@ export default function Access({ user }: { user?: string }) {
         />
       </div>
     ) : (
-      <div ref={listRef} role="listbox" aria-label="Daftar pengguna" onKeyDown={nav.onKeyDown}>
-        {filteredUsers.map((u) => (
-          <SplitOption key={u.username} id={u.username} href={hrefOf(u.username)} selected={u.username === user && !adding} tabbable={u.username === nav.tabbableId}>
-            <span className="flex items-center gap-3" data-pending={userOp(u.username)?.status}>
-              <Avatar name={u.name} seed={u.username} size="sm" />
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="flex min-w-0 items-center gap-2">
-                  <span className={cx('truncate text-body font-title', u.disabled ? 'text-(--color-muted)' : 'text-(--color-fg)')}>{u.name}</span>
-                  {u.username === myUsername && <Badge variant="neutral" label="Anda" />}
-                </span>
-                <span className="truncate font-mono text-caption text-(--color-muted)">@{u.username}</span>
-                {userOp(u.username)?.status === 'failed' && <span role="alert" className="text-caption text-(--color-error)">{userOp(u.username)?.error}</span>}
-              </span>
-              <span className="flex shrink-0 flex-col items-end gap-1">
-                <Badge variant={toneVariant(ROLE[u.role].tone)} label={ROLE[u.role].label} />
-                {u.disabled ? <span className="text-caption text-(--color-muted)">Nonaktif</span> : <span className="text-caption text-(--color-muted) tabular-nums">{u.last ? fmtRelative(u.last, usersAt) : 'Belum tercatat'}</span>}
-              </span>
-            </span>
-          </SplitOption>
-        ))}
+      <div ref={listRef} role="listbox" aria-label="Daftar pengguna" onKeyDown={nav.onKeyDown} className="fade-in">
+        {filteredUsers.map((u) => {
+          const op = userOp(u.username)
+          return (
+            <SplitOption key={u.username} id={u.username} href={hrefOf(u.username)} selected={u.username === user && !adding} tabbable={u.username === nav.tabbableId} pending={op?.status}>
+              <ListRow
+                as="span"
+                leadWidth="2rem"
+                lead={<Avatar name={u.name} seed={u.username} size="sm" />}
+                titleText={u.name}
+                title={
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span className={cx('truncate', u.disabled && 'text-(--color-muted)')}>{u.name}</span>
+                    {u.username === myUsername && <Badge variant="neutral" label="Anda" />}
+                  </span>
+                }
+                meta={
+                  <>
+                    <Meta className="font-mono" items={[`@${u.username}`]} />
+                    {op?.status === 'failed' && <span role="alert" className="text-caption text-(--color-error)">{op.error}</span>}
+                  </>
+                }
+                trail={<Badge variant={toneVariant(ROLE[u.role].tone)} label={ROLE[u.role].label} />}
+                trailSub={u.disabled ? 'Nonaktif' : u.last ? fmtRelative(u.last, usersAt) : 'Belum tercatat'}
+              />
+            </SplitOption>
+          )
+        })}
       </div>
     )
 
   const usersDetail = adding ? (
-    <div className="mx-auto w-full max-w-[960px] p-4 sm:p-6">
+    <div className="w-full max-w-4xl p-4 sm:p-6">
       <AddUser onDone={() => setAdding(false)} onCancel={() => setAdding(false)} refresh={retryUsers} />
     </div>
   ) : selUser ? (
     <UserDetail key={selUser.username} u={selUser} self={selUser.username === myUsername} now={usersAt} log={logState} onDone={retryUsers} />
   ) : user ? (
-    <div className="mx-auto w-full max-w-[960px] p-4 sm:p-6">
+    <div className="w-full max-w-4xl p-4 sm:p-6">
       {usersState.status === 'ready' ? (
         <EmptyState
           title="Pengguna tidak ditemukan"
@@ -841,27 +868,19 @@ export default function Access({ user }: { user?: string }) {
       )}
     </div>
   ) : (
-    <div className="flex h-full items-center justify-center p-6">
-      <EmptyState
-        icon={<Users aria-hidden="true" className="size-6" />}
-        title="Pilih pengguna"
-        description="Pilih akun di daftar untuk melihat peran, izin, aktivitas, dan mengelolanya. Tekan J dan K atau tombol panah untuk berpindah."
-        className="max-w-md"
-      />
-    </div>
+    <SplitEmpty figure="Lockers" label="Loker akun" title="Pilih pengguna" description="Pilih akun di daftar untuk melihat peran, izin, aktivitas, dan mengelolanya." />
   )
 
   return (
     <Shell crumbs={[{ label: 'NetTwin Kampus', href: '/' }, { label: 'Akses', href: user || adding ? `/akses${search}` : undefined }, ...(user && onUsers ? [{ label: selUser?.name ?? user }] : [])]} bleed="split">
       <div className="flex h-full min-h-0 flex-col">
         {/* Di layar sempit, saat detail pengguna terbuka, kop disembunyikan supaya detail (dengan tombol kembali) memenuhi layar */}
-        <div className={cx('flex shrink-0 flex-col gap-3 border-b border-(--color-border) px-4 pt-3 sm:px-6', bothDenied && 'pb-3', showDetail && 'max-lg:hidden')}>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex min-w-0 flex-col">
-              <h1 className="text-title font-title text-(--color-fg)">Akses</h1>
-              <p className="text-caption text-(--color-muted)">Kelola siapa yang bisa masuk ke NetTwin dan apa yang boleh mereka ubah.</p>
-            </div>
-            {usersState.status === 'ready' && (
+        <SplitBand hideNarrow={showDetail}>
+          <PageHeader
+            density="compact"
+            title="Akses"
+            subtitle="Kelola siapa yang bisa masuk ke NetTwin dan apa yang boleh mereka ubah."
+            actions={usersState.status === 'ready' && (
               <Button
                 variant={adding ? 'secondary' : 'primary'}
                 size="sm"
@@ -871,7 +890,7 @@ export default function Access({ user }: { user?: string }) {
                 onClick={() => { setTab('pengguna'); setAdding((v) => !v) }}
               />
             )}
-          </div>
+          />
 
           {!bothDenied && failed24h > 0 && (
             <div role="status">
@@ -890,10 +909,10 @@ export default function Access({ user }: { user?: string }) {
               <Tab value="log" label="Log aktivitas" icon={<History aria-hidden="true" />} />
             </TabList>
           )}
-        </div>
+        </SplitBand>
 
         {bothDenied ? (
-          <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
+          <div className="min-h-0 flex-1 overflow-y-auto px-(--split-x) py-4 sm:py-6">
             <EmptyState
               icon={<ShieldAlert className="size-6" />}
               title="Akses terbatas untuk admin"
@@ -923,35 +942,35 @@ export default function Access({ user }: { user?: string }) {
                 role="region"
                 aria-label={tab === 'peran' ? 'Peran dan izin' : 'Log aktivitas'}
                 tabIndex={0}
-                className="h-full overflow-y-auto p-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--color-accent) sm:p-6"
+                className="h-full overflow-y-auto px-(--split-x) py-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--color-accent) sm:py-6"
               >
-                <div className="mx-auto max-w-[1200px]">
+                <div className="@container max-w-[1200px]">
                   {tab === 'peran' && (
-                    <div className="grid gap-4 md:grid-cols-3">
+                    <div className="grid gap-4 @4xl:grid-cols-3">
                       {ROLES.map((r) => {
                         const members = users.filter((u) => u.role === r)
                         return (
-                          <section key={r} aria-labelledby={`peran-${r}`} className="flex flex-col gap-4 rounded-card border border-(--color-border) p-5">
+                          <section key={r} aria-labelledby={`peran-${r}`} className="flex flex-col gap-3 rounded-card border border-(--color-border) p-4">
                             <div className="flex items-center justify-between gap-2">
                               <h2 id={`peran-${r}`}>
                                 <Badge variant={toneVariant(ROLE[r].tone)} label={ROLE[r].label} />
                               </h2>
                               {usersState.status === 'ready' && <span className="text-caption text-(--color-muted) tabular-nums">{members.length} akun</span>}
                             </div>
-                            <p className="text-caption text-(--color-muted)">{ROLE[r].desc}</p>
-                            <ul className="flex flex-col gap-2 border-t border-(--color-border) pt-4">
+                            <p className="text-caption text-(--color-muted) @4xl:min-h-8">{ROLE[r].desc}</p>
+                            <ul className="flex flex-col gap-2 rule-t pt-3">
                               {PERMS.map((p) => {
                                 const ok = p.roles.includes(r)
                                 return (
-                                  <li key={p.label} className={cx('flex items-start gap-2 text-caption', ok ? 'text-(--color-fg)' : 'text-(--color-subtle)')}>
-                                    {ok ? <Check aria-hidden="true" className="mt-px size-4 shrink-0 text-(--color-success)" /> : <Minus aria-hidden="true" className="mt-px size-4 shrink-0" />}
+                                  <li key={p.label} className={cx('grid grid-cols-[1rem_minmax(0,1fr)] gap-x-2 text-caption', ok ? 'text-(--color-fg)' : 'text-(--color-subtle)')}>
+                                    <span className="flex h-4 items-center">{ok ? <Check aria-hidden="true" className="size-4 text-(--color-success)" /> : <Minus aria-hidden="true" className="size-4" />}</span>
                                     <span>{p.label}<span className="sr-only">{ok ? ' (diizinkan)' : ' (tidak diizinkan)'}</span></span>
                                   </li>
                                 )
                               })}
                             </ul>
                             {members.length > 0 && (
-                              <div className="mt-auto flex items-center gap-2 border-t border-(--color-border) pt-4">
+                              <div className="mt-auto flex items-center gap-2 rule-t pt-3">
                                 <div className="flex -space-x-2">
                                   {members.slice(0, 5).map((u) => <Avatar key={u.id} name={u.name} seed={u.username} size="sm" className="rounded-full ring-2 ring-(--color-bg)" />)}
                                 </div>
@@ -1006,8 +1025,8 @@ export default function Access({ user }: { user?: string }) {
                       ) : (
                         <div className="flex flex-col gap-3">
                           {/* Bilah filter tersinkron URL (?aksi=&aktor=&cari=) */}
-                          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
-                            <div className="lg:col-span-4">
+                          <div className="grid grid-cols-1 gap-3 @lg:grid-cols-2 @4xl:grid-cols-12">
+                            <div className="@4xl:col-span-4">
                               <Selector
                                 label="Aksi"
                                 value={aksi}
@@ -1019,7 +1038,7 @@ export default function Access({ user }: { user?: string }) {
                                 width="100%"
                               />
                             </div>
-                            <div className="lg:col-span-3">
+                            <div className="@4xl:col-span-3">
                               <Selector
                                 label="Aktor"
                                 value={aktor}
@@ -1031,7 +1050,7 @@ export default function Access({ user }: { user?: string }) {
                                 width="100%"
                               />
                             </div>
-                            <div className="flex items-end gap-2 sm:col-span-2 lg:col-span-5">
+                            <div className="flex items-end gap-2 @lg:col-span-2 @4xl:col-span-5">
                               <div className="min-w-0 flex-1">
                                 <TextInput
                                   type="search"
@@ -1061,34 +1080,15 @@ export default function Access({ user }: { user?: string }) {
                               actions={hasAuditFilter ? <Button variant="secondary" size="sm" label="Reset filter" onClick={resetAuditFilters} /> : undefined}
                             />
                           ) : (
-                            <>
-                              <div className="hidden md:block">
+                            <div className="fade-in">
+                              <div className="hidden @3xl:block">
                                 <Table data={filteredLog} idKey={(x) => x.seq} columns={auditColumns} density="compact" />
                               </div>
-                              {/* Layar sempit: satu kartu per entri, tanpa gulir horizontal */}
-                              <ul aria-label="Log audit keamanan" className="flex flex-col gap-3 md:hidden">
-                                {filteredLog.map((x) => {
-                                  const meta = actionMeta(x.action)
-                                  const Icon = meta.icon
-                                  const iso = new Date(x.t).toISOString()
-                                  return (
-                                    <li key={x.seq} className="flex flex-col gap-2 border-b border-(--color-border) pb-3 last:border-b-0">
-                                      <div className="flex flex-wrap items-center justify-between gap-2">
-                                        <Badge variant={toneVariant(meta.tone)} label={meta.label} icon={<Icon aria-hidden="true" className="size-4 shrink-0" />} />
-                                        <time dateTime={iso} title={iso} className="text-caption text-(--color-muted) tabular-nums">
-                                          {fmtAuditTime(x.t, logRefDate)}
-                                        </time>
-                                      </div>
-                                      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-body">
-                                        <span className="font-mono text-caption text-(--color-fg)">{x.user ?? 'sistem'}</span>
-                                        {x.target && <span className="break-words text-caption text-(--color-muted)">{x.target}</span>}
-                                      </div>
-                                      {x.detail && <p className="break-words text-caption text-(--color-muted)">{x.detail}</p>}
-                                    </li>
-                                  )
-                                })}
+                              {/* Wadah sempit: satu baris D4 per entri, tanpa gulir horizontal */}
+                              <ul aria-label="Log audit keamanan" className="flex flex-col divide-rule @3xl:hidden">
+                                {filteredLog.map((x) => <AuditRow key={x.seq} x={x} refDate={logRefDate} />)}
                               </ul>
-                            </>
+                            </div>
                           )}
 
                           {logState.hasMore && (

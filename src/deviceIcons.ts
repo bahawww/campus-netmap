@@ -170,6 +170,21 @@ function drawHatch(color: string, alpha: number): ImageData {
   return ctx.getImageData(0, 0, S, S)
 }
 
+// Pelat label: persegi bulat warna halo, bisa direntang (icon-text-fit) agar kabel tampak berhenti di tepi label, bukan menembus huruf
+function drawPlate(color: string): ImageData {
+  const S = 48, R = 10
+  const canvas = document.createElement('canvas')
+  canvas.width = S
+  canvas.height = S
+  const ctx = canvas.getContext('2d')!
+  ctx.clearRect(0, 0, S, S)
+  ctx.fillStyle = color
+  ctx.beginPath()
+  ctx.roundRect(0, 0, S, S, R)
+  ctx.fill()
+  return ctx.getImageData(0, 0, S, S)
+}
+
 export function ensureMapImages(map: MLMap, pal: MapPalette) {
   for (const kind of SHAPES) {
     const variants: ['solid' | 'hollow' | 'notch', string][] = [
@@ -190,4 +205,7 @@ export function ensureMapImages(map: MLMap, pal: MapPalette) {
     if (map.hasImage(id)) map.updateImage(id, img)
     else map.addImage(id, img, { pixelRatio: 1 })
   }
+  const plate = drawPlate(pal.room.halo)
+  if (map.hasImage('label-plate')) map.updateImage('label-plate', plate)
+  else map.addImage('label-plate', plate, { pixelRatio: 2, stretchX: [[12, 36]], stretchY: [[12, 36]], content: [8, 6, 40, 42] })
 }

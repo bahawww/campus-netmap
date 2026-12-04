@@ -208,5 +208,5 @@ describe('Fase 6c: kontrak halaman Laporan, Access, dan Kiosk', () => {
     expect(kioskHtml).toContain('Perangkat bermasalah')
     expect(kioskHtml).toContain('Data basi')
     expect(kioskHtml).not.toContain('DATA BASI')
-  })
+  }, 30_000) // render halaman memuat seluruh pohon modul Astryx: ~4,5 dtk sendirian, lebih di bawah beban paralel
 })

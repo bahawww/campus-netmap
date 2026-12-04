@@ -65,3 +65,14 @@ export function MonitoringSkeleton() {
     </div>
   )
 }
+
+// Kerangka daftar kartu gedung di bawah peta Ringkasan: memesan tinggi daftar supaya baris panel di bawahnya tidak melompat saat data tiba (CLS)
+export function CardListSkeleton({ count = 6 }: { count?: number }) {
+  return (
+    <div aria-hidden="true" className="@container">
+      <div className="grid grid-cols-1 gap-2 @md:grid-cols-2">
+        {Array.from({ length: count }, (_, i) => <Skeleton key={i} width="100%" height={56} />)}
+      </div>
+    </div>
+  )
+}

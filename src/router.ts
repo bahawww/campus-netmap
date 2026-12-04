@@ -1,6 +1,7 @@
 import { useCallback } from 'react'
 import { flushSync } from 'react-dom'
 import { create } from 'zustand'
+import { durations, easings, prefersReducedMotion } from './formwork/motionTokens'
 
 // Router kecil di atas History API: rute aplikasi sedikit dan datar, jadi tanpa dependensi router.
 // Server sudah menyajikan index.html untuk semua jalur tanpa ekstensi (server/assets.ts, vite preview).
@@ -10,19 +11,59 @@ const here = () =>
     : { path: location.pathname.replace(/\/+$/, '') || '/', search: location.search }
 
 export const useRoute = create<{ path: string; search: string; navSeq: number }>(() => ({ ...here(), navSeq: 0 }))
-if (typeof addEventListener === 'function') addEventListener('popstate', () => useRoute.setState((s) => ({ ...here(), navSeq: s.navSeq + 1 })))
+if (typeof addEventListener === 'function') {
+  addEventListener('popstate', () => {
+    const go = () => useRoute.setState((s) => ({ ...here(), navSeq: s.navSeq + 1 }))
+    if (isSectionChange(useRoute.getState().path, here().path)) withPageTransition(go, here().path)
+    else go()
+  })
+}
 
-const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+// M1: pindah halaman memudar hanya bila segmen jalur pertama berganti (/alarm -> /laporan), bukan /alarm/1 -> /alarm/2,
+// bukan ganti query, dan bukan replace (J/K di panel terbelah memakai replace).
+const section = (path: string) => path.split(/[?#]/)[0].split('/')[1] ?? ''
+export const isSectionChange = (fromPath: string, toPath: string) => section(fromPath) !== section(toPath)
+export function shouldTransition(fromPath: string, to: string, opts: { replace?: boolean; transition?: boolean } = {}) {
+  return opts.transition ?? (!opts.replace && isSectionChange(fromPath, to))
+}
 
-// transition: animasikan pergantian halaman dengan View Transitions API bila didukung dan gerak tidak dikurangi
+type ViewTransitionLike = { finished: Promise<void>; skipTransition: () => void }
+let running: ViewTransitionLike | null = null
+// Morf peta (Ringkasan/detail perangkat <-> digital twin) butuh View Transitions: panel peta membesar ke halaman penuh
+export const isMapMorph = (fromPath: string, toPath: string) => section(fromPath) === 'digital-twin' || section(toPath) === 'digital-twin'
+// Pindah halaman lain: isi baru memudar masuk lewat WAAPI (opacity/transform di compositor). View Transitions memotret halaman lama
+// dan baru dulu; di mesin lemah potretnya saja ratusan milidetik, sebelum animasi pertama tampil.
+function withPageTransition(go: () => void, toPath: string) {
+  const doc = typeof document === 'undefined' ? null : (document as Document & { startViewTransition?: (cb: () => void) => ViewTransitionLike })
+  if (!doc || prefersReducedMotion()) return go()
+  if (!doc.startViewTransition || !isMapMorph(useRoute.getState().path, toPath)) {
+    running?.skipTransition()
+    flushSync(go)
+    const el = doc.querySelector<HTMLElement>('[data-vt-page]')
+    const y = (el && getComputedStyle(el).getPropertyValue('--motion-enter-y').trim()) || '4px'
+    el?.animate([{ opacity: 0, transform: `translateY(${y})` }, { opacity: 1, transform: 'none' }], { duration: parseFloat(durations.base), easing: easings.out })
+    return
+  }
+  running?.skipTransition()
+  const root = doc.documentElement
+  root.classList.add('vt-page')
+  const t = doc.startViewTransition(() => flushSync(go))
+  running = t
+  void t.finished.finally(() => {
+    if (running !== t) return
+    running = null
+    root.classList.remove('vt-page')
+  })
+}
+
+// transition: paksa (true) atau matikan (false) pudar halaman; tanpa nilai berlaku aturan shouldTransition
 export function navigate(to: string, opts: { replace?: boolean; transition?: boolean } = {}) {
   const go = () => {
     history[opts.replace ? 'replaceState' : 'pushState'](null, '', to)
     useRoute.setState((s) => ({ ...here(), navSeq: s.navSeq + 1 }))
     scrollTo(0, 0)
   }
-  const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown }
-  if (opts.transition && doc.startViewTransition && !reduced()) doc.startViewTransition(() => flushSync(go))
+  if (shouldTransition(useRoute.getState().path, to, opts)) withPageTransition(go, to)
   else go()
 }
 

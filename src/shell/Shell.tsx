@@ -1,5 +1,5 @@
 // Frame NetTwin di atas Astryx: AppShell + TopNav + SideNav, MobileNav otomatis di bawah lg. Props halaman (crumbs, actions, bleed) tetap sama.
-import { lazy, Suspense, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
+import { createContext, lazy, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import { AppShell } from '@astryxdesign/core/AppShell'
 import { Badge } from '@astryxdesign/core/Badge'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
@@ -26,11 +26,12 @@ import {
   Users,
 } from '../icons'
 import { isOpen, refreshAlarms, useAlarms } from '../alarms'
-import { useMe, useSync } from '../collab'
+import { cachedRole, useMe, useSync } from '../collab'
 import '../rejectNotice'
 import { fmtAgo, refreshLive, SOURCE_NAME, useLive } from '../live'
 import { fmtAge, refreshMetrics, useMetrics, useSyncAge } from '../metrics/client'
-import { onLinkClick, useRoute } from '../router'
+import { isSectionChange, onLinkClick, useRoute } from '../router'
+import { createPortal } from 'react-dom'
 import { cx, floating } from '../ui'
 import { Avatar } from '../account/Avatar'
 import { ROLE } from '../account/roles'
@@ -87,6 +88,14 @@ const NAV_GROUPS: readonly { label: string; items: readonly NavItem[] }[] = [
 
 const lsGet = (k: string) => { try { return localStorage.getItem(k) } catch { return null } }
 const lsSet = (k: string, v: string) => { try { localStorage.setItem(k, v) } catch { /* abaikan */ } }
+const ssGet = (k: string) => { try { return sessionStorage.getItem(k) } catch { return null } }
+const ssSet = (k: string, v: string) => { try { sessionStorage.setItem(k, v) } catch { /* abaikan */ } }
+
+// D8: di 1024-1279 sidebar otomatis jadi rail. Membuka rail di lebar ini hanya berlaku untuk sesi (fw.rail.narrow),
+// dan tidak menimpa pilihan tetap fw.rail untuk layar lebar. Di bawah lg sidebar berupa laci (AppShell mobileNav).
+const NARROW_MQ = '(min-width: 1024px) and (max-width: 1279.98px)'
+const isNarrow = () => typeof matchMedia === 'function' && matchMedia(NARROW_MQ).matches
+const railCollapsed = (narrow: boolean) => (narrow ? (ssGet('fw.rail.narrow') ?? '1') === '1' : lsGet('fw.rail') === '1')
 const refitMap = () => window.dispatchEvent(new Event('resize')) // MapLibre perlu tahu kontainernya berubah lebar
 
 const isActive = (path: string, href: string) => (href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`))
@@ -127,16 +136,22 @@ function NavSections() {
 // Kaki rail: Akses (admin) dan Layar dinding, lalu akun di paling bawah
 function RailFooter({ collapsed }: { collapsed: boolean }) {
   const path = useRoute((s) => s.path)
-  const role = useMe((s) => s.role)
+  // Sebelum /api/me menjawab: peran tersimpan peramban ini, atau slot kosong setinggi item supaya kaki rail tidak bergeser saat Akses muncul
+  const role = useMe((s) => s.role) ?? cachedRole()
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-col gap-1">
         {role === 'admin' && (
           <SideNavItem href="/akses" label="Akses" icon={<Users aria-hidden="true" className="size-5" />} isSelected={isActive(path, '/akses')} onClick={spa} />
         )}
+        {role === null && (
+          <div aria-hidden="true" inert className="invisible">
+            <SideNavItem href="/akses" label="Akses" icon={<Users aria-hidden="true" className="size-5" />} />
+          </div>
+        )}
         <SideNavItem href="/dinding" label="Layar dinding" icon={<MonitorPlay aria-hidden="true" className="size-5" />} isSelected={isActive(path, '/dinding')} onClick={spa} />
       </div>
-      <div className="border-t border-(--color-border) pt-2">
+      <div className="rule-t pt-2">
         <UserBlock collapsed={collapsed} />
       </div>
     </div>
@@ -192,6 +207,7 @@ function StatusPill() {
   const triggerRef = useRef<HTMLButtonElement>(null)
 
   const dummy = useMetrics((s) => s.summary?.source === 'dummy')
+  const summaryKnown = useMetrics((s) => s.summary !== undefined)
   const metricsErr = useMetrics((s) => s.error)
   const pollSec = useMetrics((s) => s.summary?.pollSec ?? 30)
   const syncAge = useSyncAge()
@@ -228,6 +244,10 @@ function StatusPill() {
 
   const offline = !!metricsErr || (liveEnabled && !liveOk) || collabStatus === 'offline'
   const stale = !offline && liveEnabled && liveStale
+  // Sumber metrik (Live atau Data contoh) belum diketahui: titik dan label disembunyikan (tetap memakan tempat) sampai ringkasan pertama atau galat metrik tiba, maks 1,5 dtk
+  const [waited, setWaited] = useState(false)
+  useEffect(() => { const t = setTimeout(() => setWaited(true), 1500); return () => clearTimeout(t) }, [])
+  const pending = !summaryKnown && !metricsErr && !waited
 
   let label: string
   let tone: Tone
@@ -244,6 +264,10 @@ function StatusPill() {
     label = 'Live'
     tone = 'success'
   }
+
+  // Label terakhir yang stabil (Live / Data contoh) diingat per peramban untuk cadangan lebar saat muat berikutnya
+  const [lastLabel] = useState(() => { try { return localStorage.getItem('fw.status.label') ?? 'Data contoh' } catch { return 'Data contoh' } })
+  useEffect(() => { if (!pending && (label === 'Live' || label === 'Data contoh')) try { localStorage.setItem('fw.status.label', label) } catch { /* penyimpanan diblokir */ } }, [pending, label])
 
   const liveDetail = dummy
     ? 'Data contoh (dummy)'
@@ -291,17 +315,20 @@ function StatusPill() {
           tone === 'error' && 'text-(--color-error)',
         )}
       >
-        <StatusDot variant={tone} label={label} />
-        <span className="max-sm:sr-only">{label}</span>
+        <span className={cx('inline-flex', pending && 'invisible')}><StatusDot variant={tone} label={label} /></span>
+        {/* Selama sumber belum diketahui, lebar dicadangkan untuk label kunjungan terakhir (::after tanpa teks DOM), jadi topbar tidak bergeser dan tidak ada celah sesudahnya */}
+        <span className="grid max-sm:sr-only after:invisible after:col-start-1 after:row-start-1 after:content-(--status-rsv)" style={{ '--status-rsv': JSON.stringify(pending ? lastLabel : label) } as CSSProperties}>
+          <span className={cx('col-start-1 row-start-1', pending && 'invisible')}>{label}</span>
+        </span>
       </button>
 
       {open && (
         <div
           role="dialog"
           aria-label="Rincian status koneksi"
-          className="enter absolute top-full right-0 z-40 mt-2 w-72 max-w-[calc(100vw-24px)] rounded-card border border-(--color-border) bg-(--color-bg) p-4 text-body text-(--color-fg) shadow-float"
+          className="pop absolute top-full right-0 z-40 mt-2 w-72 max-w-[calc(100vw-24px)] rounded-card border border-(--color-border) bg-(--color-bg) p-4 text-body text-(--color-fg) shadow-float"
         >
-          <div className="mb-3 flex items-center justify-between gap-2 border-b border-(--color-border) pb-2">
+          <div className="mb-3 flex items-center justify-between gap-2 rule-b pb-2">
             <span className="font-title text-(--color-fg)">Status koneksi</span>
             <Badge variant={tone} label={label} />
           </div>
@@ -319,7 +346,7 @@ function StatusPill() {
               <dd className={cx('min-w-0 text-right', collabStatus === 'offline' ? 'text-(--color-error)' : 'text-(--color-fg)')}>{collabDetail}</dd>
             </div>
           </dl>
-          <div className="mt-3 border-t border-(--color-border) pt-3">
+          <div className="mt-3 rule-t pt-3">
             <Button
               label="Muat ulang sekarang"
               variant="secondary"
@@ -359,13 +386,61 @@ export interface Crumb { label: string; href?: string }
 const IS_APPLE = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent)
 const SHORTCUT = IS_APPLE ? '⌘K' : 'Ctrl K'
 
+type Bleed = boolean | 'split' // isi memenuhi area tanpa padding dan tanpa gulir halaman: true = peta penuh, 'split' = panel terbelah
+type PageChrome = { crumbs: Crumb[]; bleed?: Bleed }
+type Frame = { setPage: (p: PageChrome) => void; actions: HTMLElement | null; mobileActions: HTMLElement | null }
+const FrameCtx = createContext<Frame | null>(null)
+
+// Props chrome per halaman. Di dalam ShellFrame (App) hanya menyetel crumbs/bleed dan memasang actions lewat portal, sehingga sidebar,
+// topbar, dan palette tetap terpasang saat pindah halaman (dulu dibongkar dan dibangun ulang tiap rute: ~60 ms removeChild + render).
+// Tanpa ShellFrame (halaman dirender sendiri, mis. di tes) Shell membungkus dirinya dengan frame.
 export default function Shell({ crumbs, actions, mobileActions, children, bleed }: {
-  crumbs: Crumb[]; actions?: ReactNode; mobileActions?: ReactNode; children: ReactNode
-  bleed?: boolean | 'split' // isi memenuhi area tanpa padding dan tanpa gulir halaman: true = peta penuh (rail ciut), 'split' = panel terbelah (rail mengikuti pilihan halaman lain)
+  crumbs: Crumb[]; actions?: ReactNode; mobileActions?: ReactNode; children: ReactNode; bleed?: Bleed
 }) {
-  // Halaman peta penuh punya pilihan sendiri, bawaan ikon saja: lebar layar untuk peta dan panelnya
-  const railKey = bleed === true ? 'fw.rail.map' : 'fw.rail'
-  const [collapsed, setCollapsed] = useState(() => (lsGet(railKey) ?? (bleed === true ? '1' : '0')) === '1')
+  const frame = useContext(FrameCtx)
+  const key = JSON.stringify(crumbs)
+  // Layout effect: frame sudah berganti crumbs/padding sebelum lukisan pertama halaman baru (juga di dalam flushSync view transition)
+  useLayoutEffect(() => { frame?.setPage({ crumbs, bleed }) }, [frame, key, bleed]) // eslint-disable-line react-hooks/exhaustive-deps
+  if (!frame) return <ShellFrame><Shell crumbs={crumbs} actions={actions} mobileActions={mobileActions} bleed={bleed}>{children}</Shell></ShellFrame>
+  return (
+    <>
+      {children}
+      {actions && frame.actions && createPortal(actions, frame.actions)}
+      {mobileActions && frame.mobileActions && createPortal(mobileActions, frame.mobileActions)}
+    </>
+  )
+}
+
+// Frame NetTwin, dipasang sekali di App untuk semua halaman ber-Shell
+export function ShellFrame({ children }: { children: ReactNode }) {
+  const [{ crumbs, bleed }, setPage] = useState<PageChrome>({ crumbs: [{ label: 'Jaringan kampus' }] })
+  const [actionsEl, setActionsEl] = useState<HTMLElement | null>(null)
+  const [mobileActionsEl, setMobileActionsEl] = useState<HTMLElement | null>(null)
+  const frame = useMemo(() => ({ setPage, actions: actionsEl, mobileActions: mobileActionsEl }), [actionsEl, mobileActionsEl])
+  // Wadah gulir kini bertahan antarhalaman: pindah seksi mulai dari atas seperti saat frame masih dipasang ulang; item dalam seksi yang sama tidak
+  const path = useRoute((r) => r.path)
+  const slot = useRef<HTMLDivElement>(null)
+  const prevPath = useRef(path)
+  useLayoutEffect(() => {
+    if (!isSectionChange(prevPath.current, path)) { prevPath.current = path; return }
+    prevPath.current = path
+    for (let el = slot.current?.parentElement; el && el !== document.body; el = el.parentElement) if (el.scrollTop) el.scrollTop = 0
+  }, [path])
+  // Satu pilihan rail untuk semua halaman: buka/ciut tetap sama saat pindah menu
+  const [narrow, setNarrow] = useState(isNarrow)
+  const [collapsed, setCollapsedState] = useState(() => railCollapsed(isNarrow()))
+  const setCollapsed = (v: boolean) => {
+    setCollapsedState(v)
+    if (narrow) ssSet('fw.rail.narrow', v ? '1' : '0')
+    else lsSet('fw.rail', v ? '1' : '0')
+  }
+  useEffect(() => {
+    if (typeof matchMedia !== 'function') return
+    const mq = matchMedia(NARROW_MQ)
+    const onChange = () => { setNarrow(mq.matches); setCollapsedState(railCollapsed(mq.matches)) }
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
   const [paletteOpen, setPaletteOpen] = useState(false)
   const preQuery = useRef('') // ketikan sebelum chunk palette siap; diteruskan ke palette
   const [paletteMounted, setPaletteMounted] = useState(false) // chunk palette baru dipasang saat pertama dibuka
@@ -379,11 +454,11 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
     return () => window.clearTimeout(t)
   }, [])
 
+  // Lebar konten berubah seketika (Astryx tidak men-tween lebar rail): MapLibre cukup diberi tahu sekali
   useEffect(() => {
-    lsSet(railKey, collapsed ? '1' : '0')
     const id = requestAnimationFrame(refitMap)
     return () => cancelAnimationFrame(id)
-  }, [collapsed, railKey])
+  }, [collapsed])
 
   // Pintasan global Command Palette: Ctrl+K / Cmd+K
   useEffect(() => {
@@ -403,7 +478,7 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
     i === 0 && c.label === 'Jaringan kampus' ? { ...c, label: 'NetTwin Kampus' } : c,
   )
   const page = normalizedCrumbs[normalizedCrumbs.length - 1]?.label
-  // Judul tab mengikuti halaman aktif; Shell dirender di setiap halaman, jadi cukup di sini
+  // Judul tab mengikuti halaman aktif
   useEffect(() => {
     document.title = page ? `${page} · Campus Netmap` : 'Campus Netmap'
   }, [page])
@@ -452,8 +527,9 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
                   <span className="max-md:hidden"><Kbd keys="mod+k" /></span>
                 </button>
                 <StatusPill />
-                {actions && <span className="hidden items-center gap-2 lg:flex">{actions}</span>}
-                {mobileActions && <span className="flex items-center gap-2 lg:hidden">{mobileActions}</span>}
+                {/* Slot portal actions halaman (Shell); kosong = tidak memakan celah */}
+                <span ref={setActionsEl} className="hidden items-center gap-2 lg:flex lg:empty:hidden" />
+                <span ref={setMobileActionsEl} className="flex items-center gap-2 empty:hidden lg:hidden" />
                 <ThemeCycle />
               </div>
             )}
@@ -470,8 +546,9 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
         )}
       >
         {/* Peta penuh: isi mengisi area main tanpa padding; halaman lain memakai padding standar */}
-        <div className={cx('min-h-0 min-w-0', bleed ? 'h-full' : 'px-5 pt-5 pb-6 sm:px-8 sm:pt-6 sm:pb-8', 'print:h-auto print:p-0')}>
-          {children}
+        {/* data-vt-page: area yang bersilang-pudar saat pindah halaman (M1, tokens.css) */}
+        <div ref={slot} data-vt-page className={cx('min-h-0 min-w-0', bleed ? 'h-full' : 'px-5 pt-4 pb-6 sm:px-8 sm:pt-6 sm:pb-8', 'print:h-auto print:p-0')}>
+          <FrameCtx.Provider value={frame}>{children}</FrameCtx.Provider>
         </div>
       </AppShell>
 

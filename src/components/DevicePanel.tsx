@@ -210,7 +210,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
   return (
     <aside aria-label="Panel perangkat dan eksplorasi" className="flex min-h-0 flex-1 flex-col bg-transparent text-(--color-fg)">
       <h1 className="sr-only">Digital twin jaringan kampus</h1>
-      <div className="flex-none border-b border-(--color-border) px-4 pt-4 pb-3">
+      <div className="flex-none rule-b px-4 pt-4 pb-3">
         <div className="flex items-center gap-2">
           <form
             className="relative min-w-0 flex-1"
@@ -390,7 +390,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
       </div>
 
       {stripActive && (
-        <div className="flex flex-none flex-wrap items-center gap-2 border-b border-(--color-border) bg-(--color-surface) px-4 py-2 text-caption">
+        <div className="flex flex-none flex-wrap items-center gap-2 rule-b bg-(--color-surface) px-4 py-2 text-caption">
           {statusFilter === 'down' && (
             <span className="inline-flex items-center gap-1 rounded-full border border-(--color-error)/40 bg-(--color-surface-error) px-2 py-0.5 font-title text-(--color-error)">
               <span>Hanya Mati</span>
@@ -418,7 +418,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
         </div>
       )}
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+      <div className="scroll-fade-y min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-4">
         {inspecting && selectedDevice ? (
           <DeviceDetail
             device={selectedDevice}
@@ -551,7 +551,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
 
                   {overview ? (
                     <>
-                      <div className="mt-3 grid grid-cols-3 divide-x divide-(--color-border) rounded-ctl bg-(--color-surface) py-2 text-center tabular-nums">
+                      <div className="mt-3 grid grid-cols-3 divide-x divide-(--color-hairline) rounded-ctl bg-(--color-surface) py-2 text-center tabular-nums">
                         <div>
                           <div className="text-micro font-title text-(--color-muted)">Gedung</div>
                           <div className="text-body font-title text-(--color-fg)">{buildings.length}</div>
@@ -600,7 +600,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                         <>
                           <h2 className={cx(h2, 'mt-4')}>Gedung</h2>
                           {/* Baris dipisah garis tipis (hasDividers); bar status hanya untuk gedung yang punya perangkat mati */}
-                          <div className="overflow-hidden rounded-ctl border border-(--color-border)">
+                          <div className="overflow-hidden rounded-ctl border border-(--color-hairline)">
                             <List hasDividers edge="padded">
                               {buildings.map((b) => {
                                 const ds = allProps.filter((d) => d.building === b.id)
@@ -695,7 +695,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
       </div>
 
       {canEdit(role) && onEnterEdit && (
-        <div className="flex-none border-t border-(--color-border) px-4 py-3">
+        <div className="flex-none rule-t px-4 py-3">
           <Button label="Edit peta" variant="secondary" size="sm" icon={<PencilRuler aria-hidden="true" className="size-4 shrink-0" />} onPointerEnter={onPreloadEditor} onFocus={onPreloadEditor} onClick={onEnterEdit} width="100%" />
         </div>
       )}

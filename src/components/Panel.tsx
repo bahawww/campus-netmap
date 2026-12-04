@@ -1,8 +1,7 @@
 // Panel Astryx untuk Ringkasan dan Pemantauan: judul, subjudul, meta kecil, dan footer dalam satu bentuk.
 // Juga status berupa titik + teks (bukan pill merah berulang) dan tautan router yang tetap memakai gaya Button.
-import { forwardRef, type AnchorHTMLAttributes, type ReactNode } from 'react'
+import { forwardRef, useId, type AnchorHTMLAttributes, type ReactNode } from 'react'
 import { Card } from '@astryxdesign/core/Card'
-import { Heading } from '@astryxdesign/core/Heading'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Text } from '@astryxdesign/core/Text'
 import { onLinkClick } from '../router'
@@ -32,6 +31,11 @@ export const RouterLink = forwardRef<HTMLAnchorElement, AnchorHTMLAttributes<HTM
   return <a ref={ref} {...props} onClick={(e) => { props.onClick?.(e); onLinkClick(e) }} />
 })
 
+// Anatomi panel (PLAN D3): kepala [judul+subjudul | meta], meta turun ke bawah judul bila panel < 28rem (@container);
+// subjudul maksimal dua baris; footer berupa strip bergaris rambut dengan tautan rata kiri. Tombol ghost pertama di footer
+// ditarik sebesar padding-nya (12px, ukuran sm) supaya teksnya segaris dengan tepi isi panel.
+// as="section": landmark berlabel judul panel. id: jangkar (#ekspor). container={false}: panel bukan wadah @container,
+// jadi kueri @ di dalamnya mengukur wadah halaman (mis. tabel Laporan yang ambangnya selebar detail, bukan isi kartu).
 export function Panel({
   title,
   subtitle,
@@ -39,6 +43,9 @@ export function Panel({
   footer,
   className,
   children,
+  id,
+  as: As = 'div',
+  container = true,
 }: {
   title: string
   subtitle?: ReactNode
@@ -46,22 +53,28 @@ export function Panel({
   footer?: ReactNode
   className?: string
   children: ReactNode
+  id?: string
+  as?: 'div' | 'section'
+  container?: boolean
 }) {
+  const titleId = useId()
   return (
-    <div className={cx('flex min-w-0 flex-col', className)}>
-      <Card>
-        <div className="flex flex-col gap-4">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex min-w-0 flex-col gap-1">
-              <Heading level={2} weight="semibold">{title}</Heading>
-              {subtitle && <Text as="p" type="supporting" color="secondary">{subtitle}</Text>}
+    <As id={id} aria-labelledby={As === 'section' ? titleId : undefined} className={cx(container && '@container', 'flex min-w-0 flex-col', className)}>
+      <Card padding={4}>
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-2 @md:flex-row @md:items-start @md:justify-between @md:gap-3">
+            <div className="flex min-w-0 flex-col">
+              <h2 id={titleId} className="text-title font-title text-(--color-fg)">{title}</h2>
+              {subtitle && (
+                <p className="line-clamp-2 text-caption text-(--color-muted)" title={typeof subtitle === 'string' ? subtitle : undefined}>{subtitle}</p>
+              )}
             </div>
-            {meta && <div className="flex shrink-0 items-center gap-2">{meta}</div>}
+            {meta && <div className="flex shrink-0 flex-wrap items-center gap-2">{meta}</div>}
           </div>
           {children}
-          {footer && <div className="flex items-center justify-between gap-2 border-t border-(--color-border) pt-3">{footer}</div>}
+          {footer && <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rule-t pt-3 [&>[data-variant=ghost][data-size=sm]:first-child]:-ms-3">{footer}</div>}
         </div>
       </Card>
-    </div>
+    </As>
   )
 }

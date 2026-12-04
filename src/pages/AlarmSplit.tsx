@@ -1,20 +1,20 @@
 // Alarm sebagai panel terbelah: kiri daftar alarm (akar penyebab diikuti alarm terdampak), kanan detail alarm terpilih
 // (perangkat, garis waktu, catatan, dampak, aksi). Seleksi hidup di URL: /alarm/:id.
-import { useMemo, useRef, useState, type ReactNode } from 'react'
-import { MapPin, MessageSquare } from '../icons'
+import { useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import { ArrowRight, MapPin, MessageSquare } from '../icons'
 import { alarmAction, type Alarm } from '../alarms'
 import { usePending } from '../pending'
 import { buildGraph, impactOf, useAnalysis } from '../analysis'
 import { useDataStore } from '../dataStore'
 import { Panel } from '../components/Panel'
-import { MetadataList, MetadataListItem } from '@astryxdesign/core/MetadataList'
+import { ListRow, Meta } from '../components/Row'
 import type { Tone } from '../formwork/styles'
 import { Button } from '@astryxdesign/core/Button'
 import { Banner } from '@astryxdesign/core/Banner'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { TextInput } from '@astryxdesign/core/TextInput'
-import { ListSkeleton, SplitOption, SplitPane } from '../components/SplitPane'
+import { ListSkeleton, SplitEmpty, SplitOption, SplitPane } from '../components/SplitPane'
 import { toast } from '../toast'
 import { cx } from '../ui'
 import { PageHeader } from '../components/PageHeader'
@@ -24,6 +24,7 @@ import { FMT, alarmStatusTone, dur, orderAlarms } from '../alarmView'
 
 // Titik status: hanya alarm terbuka yang merah (severity lewat titik, tanpa garis kiri); ditangani dan diredam tenang
 const dotOf = (a: Alarm) => (a.state === 'open' && !a.suppressed ? 'error' : 'neutral')
+const statusText = (a: Alarm) => `${alarmStatusTone(a).label}${a.ack_by ? ` oleh ${a.ack_by}` : ''}`
 
 function AlarmDetail({ alarm: a, all, edit, now, search, onDone, onManageMaint }: {
   alarm: Alarm
@@ -64,7 +65,7 @@ function AlarmDetail({ alarm: a, all, edit, now, search, onDone, onManageMaint }
 
   const steps: { key: string; label: string; at?: number; tone: Tone }[] = [
     { key: 'open', label: 'Alarm dibuka', at: a.opened, tone: 'error' },
-    ...(a.escalations > 0 ? [{ key: 'esc', label: `Dieskalasi ke Telegram ${a.escalations}x`, tone: 'warning' as const }] : []),
+    ...(a.escalations > 0 ? [{ key: 'esc', label: `Dieskalasi ke Telegram ${a.escalations}×`, tone: 'warning' as const }] : []),
     ...(a.ack_at || a.state === 'ack' ? [{ key: 'ack', label: `Ditangani oleh ${a.ack_by ?? '-'}`, at: a.ack_at ?? undefined, tone: 'accent' as const }] : []),
     a.resolved_at
       ? { key: 'done', label: 'Selesai, perangkat kembali normal', at: a.resolved_at, tone: 'success' }
@@ -108,8 +109,7 @@ function AlarmDetail({ alarm: a, all, edit, now, search, onDone, onManageMaint }
             {st.label}
           </span>
         }
-        subtitle={`Alarm #${a.id}, ${a.kind}`}
-        actions={<Button label="Buka perangkat" variant="secondary" onClick={() => navigate(devicePath(a.device))} />}
+        subtitle={`Alarm #${a.id} · ${a.kind}`}
       />
 
       {failed && <Banner status="error" title="Aksi alarm gagal" description={failed} />}
@@ -123,35 +123,42 @@ function AlarmDetail({ alarm: a, all, edit, now, search, onDone, onManageMaint }
         />
       )}
 
-      {((edit && open) || (kids.length > 0 && open)) && (
-        <div className="flex flex-wrap items-center gap-2">
-          {edit && a.state === 'open' && (
-            // Satu-satunya aksen di panel: aksi utama alarm
-            <Button label="Tangani" variant="primary" onClick={() => { alarmAction(a.id, 'ack'); toast.success(`Alarm ${name} ditangani.`); onDone() }} />
-          )}
-          {edit && !noting && (
-            <Button
-              label={a.note ? 'Ubah catatan' : 'Tambah catatan'}
-              variant="secondary"
-              icon={<MessageSquare aria-hidden="true" className="size-4 shrink-0" />}
-              onClick={() => { setNoting(true); setDraft(a.note ?? '') }}
-            />
-          )}
-          {kids.length > 0 && open && (
-            <Button label="Sorot dampak di peta" variant="secondary" icon={<MapPin aria-hidden="true" className="size-4 shrink-0" />} onClick={highlight} />
-          )}
-        </div>
-      )}
+      {/* Satu baris aksi yang membungkus: utama dulu, navigasi keluar terakhir. Di bawah sm tombol mengisi barisnya dan tautan keluar turun ke barisnya sendiri, jadi tidak ada tombol yatim. */}
+      <div className="flex flex-wrap items-center gap-2 max-sm:[&>button]:grow">
+        {edit && a.state === 'open' && (
+          // Satu-satunya aksen di panel: aksi utama alarm
+          <Button label="Tangani" variant="primary" onClick={() => { alarmAction(a.id, 'ack'); toast.success(`Alarm ${name} ditangani.`); onDone() }} />
+        )}
+        {edit && open && !noting && (
+          <Button
+            label={a.note ? 'Ubah catatan' : 'Tambah catatan'}
+            variant="secondary"
+            icon={<MessageSquare aria-hidden="true" className="size-4 shrink-0" />}
+            onClick={() => { setNoting(true); setDraft(a.note ?? '') }}
+          />
+        )}
+        {kids.length > 0 && open && (
+          <Button label="Sorot dampak" variant="secondary" icon={<MapPin aria-hidden="true" className="size-4 shrink-0" />} onClick={highlight} />
+        )}
+        {/* -ms-3 = padding tombol ghost: teks segaris dengan tepi isi saat tautan memulai baris */}
+        <span className="flex first:-ms-3 max-sm:-ms-3 max-sm:basis-full">
+          <Button label="Buka perangkat" variant="ghost" endContent={<ArrowRight aria-hidden="true" className="size-4 shrink-0" />} onClick={() => navigate(devicePath(a.device))} />
+        </span>
+      </div>
 
-      <Panel title="Garis waktu" meta={<span className="tabular-nums">Durasi {dur((a.resolved_at ?? now) - a.opened)}</span>}>
+      <Panel title="Garis waktu" meta={<span className="whitespace-nowrap text-caption tabular-nums text-(--color-muted)">Durasi {dur((a.resolved_at ?? now) - a.opened)}</span>}>
+        {/* Rel garis rambut lewat pusat titik: tiap langkah menggambar separuh atas (::after) dan separuh bawah (::before) */}
         <ol className="flex flex-col">
           {steps.map((s) => (
-            <li key={s.key} className="relative flex items-baseline justify-between gap-3 border-l border-(--color-border-strong) pb-4 pl-4 last:border-l-transparent last:pb-0">
-              <span className="absolute top-1.5 -left-[4.5px]"><StatusDot variant={s.tone} label={s.label} /></span>
+            <li
+              key={s.key}
+              className="relative grid min-h-9 grid-cols-[1rem_minmax(0,1fr)_auto] items-center gap-x-3 py-1.5 before:absolute before:top-1/2 before:bottom-0 before:left-[calc(0.5rem-var(--rule-w)/2)] before:w-(--rule-w) before:bg-(--color-hairline) after:absolute after:top-0 after:h-1/2 after:left-[calc(0.5rem-var(--rule-w)/2)] after:w-(--rule-w) after:bg-(--color-hairline) first:after:hidden last:before:hidden"
+            >
+              <span className="relative z-10 flex justify-center"><StatusDot variant={s.tone} label={s.label} /></span>
               <span className="min-w-0 text-body text-(--color-fg)">{s.label}</span>
-              {s.at !== undefined && (
-                <time dateTime={new Date(s.at).toISOString()} className="shrink-0 text-caption tabular-nums text-(--color-muted)">{FMT(s.at)}</time>
-              )}
+              {s.at !== undefined
+                ? <time dateTime={new Date(s.at).toISOString()} className="text-caption tabular-nums whitespace-nowrap text-(--color-muted)">{FMT(s.at)}</time>
+                : <span aria-hidden="true" className="text-caption text-(--color-subtle)">–</span>}
             </li>
           ))}
         </ol>
@@ -168,42 +175,45 @@ function AlarmDetail({ alarm: a, all, edit, now, search, onDone, onManageMaint }
           title={parent ? 'Akibat alarm lain' : 'Perangkat terdampak'}
           subtitle={parent ? 'Alarm ini muncul karena perangkat di atasnya mati.' : `${kids.length} perangkat kehilangan jalur karena ${name}.`}
         >
-          <ul className="flex flex-col">
-            {(parent ? [parent] : kids).map((x) => {
-              const xs = alarmStatusTone(x)
-              return (
-                <li key={x.id}>
-                  <a
-                    href={`/alarm/${x.id}${search}`}
-                    onClick={(e) => onLinkClick(e)}
-                    className="flex min-h-11 items-center justify-between gap-3 border-b border-(--color-border) py-2 text-body text-(--color-fg) last:border-b-0 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-accent)"
-                  >
-                    <span className="min-w-0 truncate">{x.name || x.device}</span>
-                    <span className="inline-flex shrink-0 items-center gap-2 text-caption text-(--color-muted)">
-                      <StatusDot variant={dotOf(x)} label={xs.label} />
-                      {xs.label}
-                    </span>
-                  </a>
-                </li>
-              )
-            })}
+          <ul className="flex flex-col divide-rule">
+            {(parent ? [parent] : kids).map((x) => (
+              <li key={x.id}>
+                <ListRow
+                  as="a"
+                  href={`/alarm/${x.id}${search}`}
+                  onClick={(e: MouseEvent<HTMLAnchorElement>) => onLinkClick(e)}
+                  className="-mx-2 min-h-11 rounded-ctl px-2 py-2 transition-[background-color] duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface-2) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--color-accent)"
+                  lead={<StatusDot variant={dotOf(x)} label={alarmStatusTone(x).label} />}
+                  title={x.name || x.device}
+                  meta={<Meta items={[statusText(x), FMT(x.opened)]} />}
+                  trail={<span className="text-caption text-(--color-muted)">{dur((x.resolved_at ?? now) - x.opened)}</span>}
+                />
+              </li>
+            ))}
           </ul>
         </Panel>
       )}
 
       <Panel title="Perangkat">
-        <MetadataList label={{ position: 'start', width: '9rem' }}>
-          <MetadataListItem label="Nama">{name}</MetadataListItem>
-          <MetadataListItem label="IP"><span className="font-mono">{feature?.ip || 'tanpa IP'}</span></MetadataListItem>
-          <MetadataListItem label="Lokasi">{where}</MetadataListItem>
-          <MetadataListItem label="Jenis gangguan">{a.kind}</MetadataListItem>
-        </MetadataList>
+        <dl className="flex flex-col divide-rule">
+          {([
+            ['Nama', name],
+            ['IP', <span key="ip" className="font-mono">{feature?.ip || 'tanpa IP'}</span>],
+            ['Lokasi', where],
+            ['Jenis gangguan', a.kind],
+          ] as const).map(([k, v]) => (
+            <div key={k} className="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)] gap-x-3 py-2.5 first:pt-0 last:pb-0">
+              <dt className="text-body text-(--color-muted)">{k}</dt>
+              <dd className="min-w-0 break-words text-body text-(--color-fg)">{v}</dd>
+            </div>
+          ))}
+        </dl>
       </Panel>
     </div>
   )
 }
 
-export function AlarmSplit({ rows, all, selectedId, edit, now, search, listHeader, listState, empty, loaded, onDone, onManageMaint, onClose }: {
+export function AlarmSplit({ rows, all, selectedId, edit, now, search, listHeader, listState, empty, loaded, listKey, onDone, onManageMaint, onClose }: {
   rows: readonly Alarm[] // daftar tab ini setelah filter
   all: readonly Alarm[] // aktif + riwayat, untuk mencari induk dan anak
   selectedId: number | null
@@ -214,6 +224,7 @@ export function AlarmSplit({ rows, all, selectedId, edit, now, search, listHeade
   listState: ReactNode | null // memuat / galat: menggantikan daftar
   empty: ReactNode // daftar kosong
   loaded: boolean // data cukup untuk menyimpulkan alarm terpilih memang tidak ada
+  listKey?: string // berganti saat filter berganti: daftar dipasang ulang dan memudar masuk
   onDone: () => void
   onManageMaint: () => void
   onClose: () => void
@@ -235,13 +246,17 @@ export function AlarmSplit({ rows, all, selectedId, edit, now, search, listHeade
     detailRef,
   })
 
-  const list = listState ?? (ordered.length === 0 ? <div className="p-3">{empty}</div> : (
-    <div ref={listRef} role="listbox" aria-label="Daftar alarm" onKeyDown={nav.onKeyDown}>
-      {ordered.map(({ alarm: a, child }) => {
-        const st = alarmStatusTone(a)
+  const list = listState ?? (ordered.length === 0 ? <div className="fade-in px-(--split-x) py-3">{empty}</div> : (
+    // fade-in: daftar memudar masuk saat menggantikan kerangka atau saat filter berganti (key)
+    <div key={listKey} ref={listRef} role="listbox" aria-label="Daftar alarm" onKeyDown={nav.onKeyDown} className="@container fade-in">
+      {ordered.map(({ alarm: a, child }, i) => {
         const id = String(a.id)
         const n = all.filter((x) => x.parent === a.id).length
         const open = a.state === 'open' && !a.suppressed
+        const lastChild = child && !ordered[i + 1]?.child
+        const parent = child ? all.find((x) => x.id === a.parent) : undefined
+        const impact = [n > 0 && `${n} terdampak`, a.escalations > 0 && `${a.escalations}× Telegram`]
+        const lastImpact = impact.filter((x): x is string => !!x).pop()
         return (
           <SplitOption
             key={id}
@@ -250,21 +265,26 @@ export function AlarmSplit({ rows, all, selectedId, edit, now, search, listHeade
             selected={a.id === selectedId}
             tabbable={id === nav.tabbableId}
             pending={ops.find((o) => o.target === `alarm:${a.id}`)?.status}
-            className={child ? 'pl-6' : undefined}
+            tree={child ? (lastChild ? 'last' : 'mid') : undefined}
           >
-            <span className="flex items-center gap-2">
-              <span className={cx('min-w-0 flex-1 truncate text-body text-(--color-fg)', open && !child && 'font-title')}>{a.name || a.device}</span>
-              <span className="shrink-0 tabular-nums text-caption text-(--color-muted)">{dur((a.resolved_at ?? now) - a.opened)}</span>
+            {/* Anatomi D4 dengan satu beda: durasi hanya di baris judul, meta membentang di bawahnya supaya "3× Telegram" tidak terpotong */}
+            <span className="grid grid-cols-[1rem_minmax(0,1fr)_auto] items-center gap-x-3">
+              <span className="row-span-3 flex items-center self-center"><StatusDot variant={dotOf(a)} label={alarmStatusTone(a).label} /></span>
+              <span className={cx('truncate text-body text-(--color-fg)', open && !child && 'font-title')} title={a.name || a.device}>{a.name || a.device}</span>
+              <span className="text-caption tabular-nums whitespace-nowrap text-(--color-muted)">{dur((a.resolved_at ?? now) - a.opened)}</span>
+              {/* Daftar < 24rem (1024px, ponsel): meta dua baris, status · waktu lalu dampak · eskalasi; daftar lebar: satu baris */}
+              <span className="col-span-2 flex min-w-0 flex-col @sm:flex-row">
+                <Meta className="tabular-nums @sm:shrink-0" items={[statusText(a), FMT(a.opened)]} />
+                {lastImpact && (
+                  <>
+                    <span aria-hidden="true" className="mx-1.5 hidden shrink-0 text-caption text-(--color-subtle) @sm:inline">·</span>
+                    <Meta className="tabular-nums" items={impact} lastTitle={lastImpact} />
+                  </>
+                )}
+              </span>
+              {child && <span className="sr-only">terdampak oleh {parent ? parent.name || parent.device : 'alarm induk'}</span>}
+              {a.note && <span className="col-span-2 truncate text-caption text-(--color-muted)" title={a.note}>{a.note}</span>}
             </span>
-            <span className="mt-0.5 flex min-w-0 items-center gap-2 text-caption text-(--color-muted)">
-              <StatusDot variant={dotOf(a)} label={st.label} />
-              <span className="shrink-0">{st.label}{a.ack_by ? ` oleh ${a.ack_by}` : ''}</span>
-              <time dateTime={new Date(a.opened).toISOString()} className="shrink-0 tabular-nums">{FMT(a.opened)}</time>
-              {child && <span className="shrink-0">Terdampak</span>}
-              {n > 0 && <span className="shrink-0">{n} terdampak</span>}
-              {a.escalations > 0 && <span className="shrink-0">{a.escalations}x Telegram</span>}
-            </span>
-            {a.note && <span className="mt-1 block truncate text-caption text-(--color-muted)">{a.note}</span>}
           </SplitOption>
         )
       })}
@@ -298,14 +318,12 @@ export function AlarmSplit({ rows, all, selectedId, edit, now, search, listHeade
             )}
           </div>
         ) : (
-          <div className="flex h-full items-center justify-center p-6">
-            <div className="max-w-md">
-              <EmptyState
-                title="Pilih alarm"
-                description="Pilih alarm di daftar untuk melihat garis waktu, perangkat terdampak, dan aksinya. Tekan J dan K atau tombol panah untuk berpindah."
-              />
-            </div>
-          </div>
+          <SplitEmpty
+            figure="Relay"
+            label="Relay: belum ada alarm dipilih"
+            title="Pilih alarm"
+            description="Pilih alarm di daftar untuk melihat garis waktu, perangkat terdampak, dan aksinya."
+          />
         )
       }
     />

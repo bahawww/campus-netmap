@@ -1,7 +1,9 @@
+// @vitest-environment happy-dom
 import { readFileSync } from 'node:fs'
+import { URL as NodeURL, fileURLToPath } from 'node:url'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   alarmCardMeta,
   alertCountTone,
@@ -11,6 +13,10 @@ import {
   rotasiDetik,
   semuaSehat,
 } from '../src/kiosk'
+
+// Modul live/collab membuka koneksi saat diimpor: arahkan ke port mati. Peta (maplibre/WebGL) tidak dibutuhkan.
+vi.stubGlobal('location', Object.assign(window.location, { protocol: 'http:', host: '127.0.0.1:1' }))
+vi.mock('../src/components/MapView', () => ({ default: () => null }))
 
 const stripComments = (src: string) => src.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '')
 
@@ -66,7 +72,7 @@ describe('pemetaan nada status kartu Kiosk', () => {
 })
 
 describe('kontrak keterbacaan Kiosk TV/proyektor (Opsi 0)', () => {
-  const src = readFileSync(new URL('../src/pages/Kiosk.tsx', import.meta.url), 'utf8')
+  const src = readFileSync(fileURLToPath(new NodeURL('../src/pages/Kiosk.tsx', import.meta.url)), 'utf8') // URL Node: global URL di happy-dom milik jendela uji
   const code = stripComments(src)
 
   it('tidak memuat teks di bawah 14px atau text-[Npx]', () => {
@@ -145,5 +151,32 @@ describe('kontrak keterbacaan Kiosk TV/proyektor (Opsi 0)', () => {
     expect(html).toContain('Perangkat bermasalah')
     expect(html).toContain('Data basi')
     expect(html).not.toContain('DATA BASI')
-  })
+  }, 30_000) // render halaman memuat seluruh pohon modul Astryx: ~4,5 dtk sendirian, lebih di bawah beban paralel
+})
+
+describe('DD3: zona alarm menghitung "+N alarm lainnya" dari konstanta SHOWN yang sama dengan slice', () => {
+  it('27 alarm terbuka: tampil SHOWN baris dan +(27 - SHOWN) lainnya', async () => {
+    const { render, cleanup } = await import('@testing-library/react')
+    const { useDataStore } = await import('../src/dataStore')
+    const { useAlarms } = await import('../src/alarms')
+    const { default: Kiosk, SHOWN } = await import('../src/pages/Kiosk')
+    const fc = { type: 'FeatureCollection', features: [] }
+    const active = Array.from({ length: 27 }, (_, i) => ({
+      id: i + 1, device: `ap${i}`, name: `AP ${i}`, kind: 'down', opened: 1_000 + i, state: 'open', ack_by: null, ack_at: null,
+      resolved_at: null, note: null, suppressed: 0, parent: null, escalations: 0,
+    }))
+    useDataStore.setState({ data: { buildings: [], rooms: fc, devices: fc, links: [], doors: fc } as never, error: undefined })
+    useAlarms.setState({ active: active as never })
+    try {
+      const { getByLabelText, container } = render(createElement(Kiosk))
+      expect(SHOWN).toBe(5)
+      expect(getByLabelText('Daftar alarm aktif').querySelectorAll('li')).toHaveLength(SHOWN)
+      expect(container.textContent).toContain(`+${27 - SHOWN} alarm lainnya`)
+      expect(container.textContent).not.toContain('+19 alarm lainnya')
+    } finally {
+      cleanup()
+      useDataStore.setState({ data: null, error: undefined })
+      useAlarms.setState({ active: [] })
+    }
+  }, 30_000) // render halaman memuat seluruh pohon modul Astryx: ~4,5 dtk sendirian, lebih di bawah beban paralel
 })

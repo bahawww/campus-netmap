@@ -2,13 +2,14 @@ import '../maplibreWorker' // harus sebelum peta dibuat; sengaja di sini agar ma
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Map, { Layer, Marker, Popup, Source, type MapLayerMouseEvent, type MapLayerTouchEvent, type MapRef } from 'react-map-gl/maplibre'
 import { ChevronRight, Wrench } from '../icons'
-import { MercatorCoordinate, type ExpressionSpecification, type FilterSpecification, type StyleSpecification } from 'maplibre-gl'
+import { MercatorCoordinate, type ExpressionSpecification, type FilterSpecification } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { useMapStore } from '../store'
 import { useOffline } from '../offlineEdits'
 import { useEditor, justDragged, markDragEnd, snapMove, cableSnap, gridPt, snapPoint, devicePt, doorTarget, view, usePointer, onFrame, flushFrame } from '../editorStore'
 import { useDataStore } from '../dataStore'
 import { angleDeg, areaM2, bbox, boxSizeM, center, close, doorSwing, floorShape, mPerDeg, distM, linkPath, open, orthoPt, rectRing, sizeM, squarePt, type Guide, type Pt } from '../geo'
+import { placeLabels } from '../bldLabel'
 import { guideFeatures } from '../guides'
 import { beginDragUndo, deltaLabel, endDragUndo, parseMove, spaceSnap } from '../dragAssist'
 import type { Building, Devices, Doors, FloorPlan, Link, Rooms } from '../types'
@@ -30,7 +31,7 @@ import { splitPreview } from '../split'
 import { effStatus, useLiveDevices } from '../live'
 import { deviceColor, deviceTelemetryStatus, floorHealthOf, linkTelemetry, useColorMode, useTelemetry } from '../telemetry'
 import { useAlarms } from '../alarms'
-import { muteStyleLayer } from '../basemap'
+import { useBaseStyle } from '../basemap'
 import { useTheme } from '../theme'
 import { EXPLODE_DEFAULT, cableHiddenByFloor, deviceCube, elevation, explodeFactor, linkMeta, riseBetween } from '../links'
 import { buildStoreys3d } from './storeys3d'
@@ -61,61 +62,15 @@ import PinsLayer from './PinsLayer'
 import { PERF_ON, attachPerfStats } from '../perfStats'
 import { pinZParts, usePinUi, type PinView, type SpatialPin } from '../pins'
 
-// Glyph SDF Plus Jakarta Sans Bold di-host sendiri (public/fonts/glyphs, dibuat dari font fontsource dengan build_pbf_glyphs).
-// Absolut karena MapLibre me-resolve URL glyph di worker.
 const TYPE_NAME: Record<string, string> = { router: 'Router', switch: 'Switch', ap: 'Access point', server: 'Server' }
-const glyphsUrl = () => `${window.location.origin}/fonts/glyphs/{fontstack}/{range}.pbf`
-
-// Cahaya 3D: dinding terarah supaya sisi gedung berbeda tingkat terang (anchor map = tetap saat peta diputar)
-const styleLight = (dark: boolean) => { const l = (dark ? MAP.dark : MAP.light).b3d.light; return { anchor: 'map' as const, ...l } }
-// Cadangan kalau style vektor gagal dimuat: raster OSM tipis
-const makeFallbackStyle = (dark: boolean): StyleSpecification => {
-  const pal = dark ? MAP.dark : MAP.light
-  return {
-    version: 8,
-    glyphs: glyphsUrl(),
-    sources: {
-      osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 19, attribution: '© OpenStreetMap' },
-    },
-    light: styleLight(dark),
-    layers: [
-      { id: 'bg', type: 'background', paint: { 'background-color': pal.ground } },
-      { id: 'osm', type: 'raster', source: 'osm', paint: { 'raster-opacity': pal.basemap.rasterOpacity } },
-    ],
-  }
-}
-
-// Basemap vektor OpenFreeMap: semua label dibuang (nama jalan, nama bangunan, POI, ikon, label lain) dan bangunan 3D dibuang
-const STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty'
-const KEEP_LABELS: string[] = [] // semua nama jalan disembunyikan; isi id layer (mis. 'highway-name-major') untuk menampilkan lagi
-function useBaseStyle(dark: boolean) {
-  const [raw, setRaw] = useState<StyleSpecification | null>(null)
-  const [failed, setFailed] = useState(false)
-  useEffect(() => {
-    fetch(STYLE_URL)
-      .then((r) => r.json() as Promise<StyleSpecification>)
-      .then(setRaw)
-      .catch(() => setFailed(true))
-  }, [])
-  // Bangunan 3D (fill-extrusion) dibuang; bangunan 2D dipertahankan di semua zoom (aslinya hanya sampai zoom 14)
-  return useMemo(() => {
-    if (failed) return makeFallbackStyle(dark)
-    const bm = (dark ? MAP.dark : MAP.light).basemap
-    return raw && ({
-      ...raw,
-      light: styleLight(dark),
-      glyphs: glyphsUrl(), // label basemap dibuang; label kita memakai Plus Jakarta Sans
-      layers: raw.layers
-        .filter((l) => l.type !== 'fill-extrusion' && (l.type !== 'symbol' || KEEP_LABELS.includes(l.id)))
-        .map((l) => muteStyleLayer(l.id === 'building' ? ({ ...l, maxzoom: 24, paint: { ...l.paint, 'fill-outline-color': bm.buildingOutline } } as typeof l) : l, dark)),
-    } as StyleSpecification)
-  }, [raw, failed, dark])
-}
 // Di bawah zoom ini yang tampil gedung; makin dekat, lantai/ruangan/perangkat muncul
 const FLOOR_ZOOM = 17.5
 // Peta dikunci dalam radius 800 m dari Politeknik Negeri Semarang (110.43417, -7.05281); batas ini juga membatasi zoom out
 const MAX_BOUNDS: [number, number, number, number] = [110.426927, -7.060045, 110.441413, -7.045575]
 const MIN_ZOOM = 14
+// Label nama gedung tampil mulai LABEL_BANDS[0] sampai FLOOR_ZOOM; di bawahnya kampus terlalu kecil untuk nama.
+// Properti layout simbol dievaluasi per zoom tile bulat, jadi rentang mengikuti bilangan bulat
+const LABEL_BANDS = [16, 17]
 const LOD_ZOOM = 17.5 // 3D: di bawah ini gedung terpilih pun berupa balok massing (lantai < 1 px tebalnya, hanya jadi tirai); di atasnya lantai detail (layer three.js twin3dScene)
 const AUTO_OVERVIEW_ZOOM = 17.2 // zoom out di bawah ini (oleh pengguna, bukan saat edit) = kembali ke ringkasan semua gedung
 const PITCH_3D = 60 // derajat; makin curam, tiap lantai makin terbaca
@@ -133,7 +88,7 @@ const GESTURE_ID = {
 // teksnya menutupi kanvas penuh; tutup sekali, entah sudah terbuka atau baru akan dibuka.
 function foldAttribution(root: HTMLElement) {
   const el = root.querySelector('details.maplibregl-ctrl-attrib')
-  if (!el) return
+  if (!el || el.classList.contains('nm-attrib-ready')) return // peta pratinjau dipakai ulang: kontrol sudah dilipat, jangan pasang observer lagi
   const fold = () => { el.removeAttribute('open'); el.classList.remove('maplibregl-compact-show'); el.classList.add('nm-attrib-ready') }
   if (el.hasAttribute('open')) { fold(); return }
   const mo = new MutationObserver(() => { if (el.hasAttribute('open')) { fold(); mo.disconnect() } })
@@ -329,6 +284,28 @@ export default function MapView({
     const ds = devices.features.filter((f) => f.properties.building === bid && (lv === undefined || f.properties.level === lv))
     return floorHealthOf(ds.map((f) => f.properties), live, telemetry)
   }
+  // Tiap gedung hanya diberi posisi label yang bebas dari garis gedung lain (lihat bldLabel); tanpa posisi bebas, namanya tidak digambar.
+  // Dihitung per rentang zoom karena perbandingan huruf terhadap gedung berubah saat diperbesar.
+  // Kabel backbone (tampil sejak zoom 15) ikut jadi penghalang label; kuncinya string agar perubahan status live tidak menghitung ulang
+  const bbKey = useMemo(() => JSON.stringify(linksData.features.filter((f) => f.properties?.bb && showLinks).map((f) => (f.geometry as GeoJSON.LineString).coordinates)), [linksData, showLinks])
+  const [labelAnchors, labelField, labelPlate] = useMemo(() => {
+    const cables = JSON.parse(bbKey) as Pt[][]
+    const centre = ['literal', ['center', [0, 0]]]
+    const band = (z: number, i: number) => {
+      const places = [...placeLabels(buildings, z, LABEL_BANDS[i + 1] ?? FLOOR_ZOOM, cables)]
+      const branches = places.flatMap(([id, ps]) => (ps.length && !(ps.length === 1 && ps[0].anchor === 'center' && !ps[0].offset[0] && !ps[0].offset[1]) ? [id, ['literal', ps.flatMap((p) => [p.anchor, p.offset])]] : []))
+      const none = places.filter(([, ps]) => !ps.length).map(([id]) => id)
+      const plated = places.filter(([, ps]) => ps[0]?.cable).map(([id]) => id)
+      return [
+        branches.length ? ['match', ['get', 'id'], ...branches, centre] : centre,
+        none.length ? ['case', ['in', ['get', 'id'], ['literal', none]], '', ['get', 'name']] : ['get', 'name'],
+        plated.length ? ['case', ['in', ['get', 'id'], ['literal', plated]], 'label-plate', ''] : '',
+      ]
+    }
+    const zs = LABEL_BANDS.map(band)
+    const step = (k: 0 | 1 | 2) => ['step', ['zoom'], zs[0][k], ...LABEL_BANDS.slice(1).flatMap((z, i) => [z, zs[i + 1][k]])]
+    return [step(0) as ExpressionSpecification, step(1) as ExpressionSpecification, step(2) as ExpressionSpecification] as const
+  }, [buildings, bbKey])
   const mkBuildings = (holes: boolean): GeoJSON.FeatureCollection => ({
     type: 'FeatureCollection',
     features: buildings.map((b) => {
@@ -475,6 +452,35 @@ export default function MapView({
   }, [show3d, twin.section, twin.explode, twinBld])
   const sectionRef = useRef({ section: twin.section, planes: sectionPlanes, anchor: twinBld.anchor })
   useEffect(() => { sectionRef.current = { section: twin.section, planes: sectionPlanes, anchor: twinBld.anchor } })
+  // Label yang terpotong tepi kanvas disembunyikan: nama gedung di semua peta, ruang/perangkat juga di peta kecil (preview).
+  // queryRenderedFeatures pada layer simbol memakai kotak teks yang benar-benar digambar, jadi strip 2px di tiap tepi menangkap label yang menyeberang tepi.
+  // Disembunyikan lewat feature-state + text-opacity (hanya repaint, tanpa tata letak ulang), dan label tak terlihat tetap ikut terkueri,
+  // jadi tiap idle menghitung ulang dari nol tanpa kedip saat peta digeser.
+  const [mapLoaded, setMapLoaded] = useState(false) // mapRef baru terisi setelah peta dibuat; efek di bawah menunggu onLoad
+  const padLeftRef = useRef(padLeft)
+  useEffect(() => { padLeftRef.current = padLeft })
+  useEffect(() => {
+    const m = mapRef.current?.getMap()
+    if (!m || !baseStyle) return
+    let shown = new globalThis.Map<string, { source: string; id: string | number }>()
+    const scan = () => {
+      const layers = (preview ? ['bld-label', 'devices-label', 'rooms-label'] : ['bld-label']).filter((l) => m.getLayer(l))
+      if (!layers.length) return
+      const w = m.getCanvas().clientWidth, h = m.getCanvas().clientHeight
+      const strips: [[number, number], [number, number]][] = [[[0, 0], [2, h]], [[w - 2, 0], [w, h]], [[0, 0], [w, 2]], [[0, h - 2], [w, h]]]
+      // Panel kiri mengambang di atas peta (padLeft = tepi kanannya): label yang menyeberang tepi panel juga terpotong
+      if (padLeftRef.current > 0) strips.push([[padLeftRef.current, 0], [padLeftRef.current + 2, h]])
+      const next = new globalThis.Map<string, { source: string; id: string | number }>()
+      for (const s of strips) for (const f of m.queryRenderedFeatures(s, { layers })) if (f.id !== undefined) next.set(`${f.source}\u0000${f.id}`, { source: f.source, id: f.id })
+      for (const [k, f] of shown) if (!next.has(k) && m.getSource(f.source)) m.setFeatureState(f, { edge: false })
+      for (const [k, f] of next) if (!shown.has(k)) m.setFeatureState(f, { edge: true })
+      shown = next
+    }
+    m.on('idle', scan)
+    if (m.loaded()) scan() // peta bisa sudah idle sebelum efek ini terpasang
+    return () => { m.off('idle', scan) }
+  }, [preview, baseStyle, mapLoaded])
+  const edgeOpacity: ExpressionSpecification = ['case', ['boolean', ['feature-state', 'edge'], false], 0, 1]
   // Kabel 3D memakai three.js; dimuat lazy hanya saat mode 3D aktif
   useEffect(() => {
     const m = mapRef.current?.getMap()
@@ -1201,8 +1207,8 @@ export default function MapView({
       } />
     </span>
     {can3d && (
-      <span className="absolute right-3 top-26 z-2">
-        <ToggleButton label="Tampilan gedung 3D" isPressed={is3d} tooltip={is3d ? 'Tampilan 2D' : 'Tampilan gedung 3D'} onPressedChange={() => { set3d((v) => !v); setCablePopup(null); setHover(null); setHoverPtr(false); setHover3d(false); setHover3dDev(null); hoverDev.current = null; twin.setTraceSel(null) }}>{is3d ? '2D' : '3D'}</ToggleButton>
+      <span className="absolute right-3 top-26 z-2 inline-flex rounded-ctl bg-(--color-neutral)">
+        <ToggleButton label="Tampilan gedung 3D" size="lg" isIconOnly icon={<span className="text-body font-title">{is3d ? '2D' : '3D'}</span>} isPressed={is3d} tooltip={is3d ? 'Tampilan 2D' : 'Tampilan gedung 3D'} onPressedChange={() => { set3d((v) => !v); setCablePopup(null); setHover(null); setHoverPtr(false); setHover3d(false); setHover3dDev(null); hoverDev.current = null; twin.setTraceSel(null) }} />
       </span>
     )}
     {show3d && <Twin3dControls className="top-26 right-16" mode={twin.mode} onMode={twin.setMode} explode={twin.explode} onExplode={(k) => twin.setExplode(k, false)} bookmarks={twin.bookmarks} onSave={twin.saveBookmark} onGo={twin.gotoBookmark} onRemove={twin.removeBookmark} onCapture={twin.captureView} orbiting={twin.orbiting} onOrbit={twin.toggleOrbit} section={twin.section} onSection={twin.setSection} onResetSection={twin.resetSection} rulerActive={twin.rulerActive} onRuler={twin.toggleRuler} />}
@@ -1229,9 +1235,11 @@ export default function MapView({
       boxZoom={false}
       // Pratinjau di dalam halaman yang di-scroll: roda/1 jari menggulir halaman, Ctrl+roda/2 jari menggeser peta
       cooperativeGestures={preview}
+      // Pratinjau sering dipasang-lepas (ganti perangkat, pindah halaman): instance WebGL disimpan dan dipakai ulang, bukan remove()+init shader tiap kali
+      reuseMaps={preview}
       locale={preview ? GESTURE_ID : undefined}
       dragRotate={!focusOn}
-      onLoad={(e) => { ensureMapImages(e.target, pal); if (PERF_ON) void attachPerfStats(e.target); setNearZoom(e.target.getZoom() >= FLOOR_ZOOM); foldAttribution(e.target.getContainer()); if (show3d) { try { e.target.setGlobalStateProperty(EXPLODE_STATE, explodeRef.current) } catch { /* abaikan */ } setCtxEpoch((n) => n + 1) } }}
+      onLoad={(e) => { setMapLoaded(true); ensureMapImages(e.target, pal); if (PERF_ON) void attachPerfStats(e.target); setNearZoom(e.target.getZoom() >= FLOOR_ZOOM); foldAttribution(e.target.getContainer()); if (show3d) { try { e.target.setGlobalStateProperty(EXPLODE_STATE, explodeRef.current) } catch { /* abaikan */ } setCtxEpoch((n) => n + 1) } }}
       onStyleData={(e) => { if (!e.target.hasImage('dev-router')) ensureMapImages(e.target, pal) }}
       onClick={onClick}
       onMouseDown={onMouseDown}
@@ -1287,16 +1295,14 @@ export default function MapView({
         <Layer id="shell-below-line" type="line" minzoom={FLOOR_ZOOM} filter={['==', ['get', 'k'], 'below']} layout={{ visibility: show3d ? 'none' : 'visible' }} paint={{ 'line-color': pal.room.corridorLine, 'line-width': 1.2, 'line-dasharray': [1, 2], 'line-opacity': 0.8 }} />
         <Layer id="shell-line" type="line" minzoom={FLOOR_ZOOM} filter={['==', ['get', 'k'], 'shell']} layout={{ visibility: show3d ? 'none' : 'visible' }} paint={{ 'line-color': pal.bld.outline, 'line-width': 1.2, 'line-dasharray': [4, 3], 'line-opacity': 0.6 }} />
       </Source>
-      <Source id="buildings-top" type="geojson" data={buildingsData}>
+      <Source id="buildings-top" type="geojson" data={buildingsData} promoteId="id">
         <Layer id="bld-line" type="line" filter={focusOn ? ['all', ['==', ['get', 'sel'], true], ['any', ['get', 'focus'], ['!=', ['get', 'health'], 'warn']]] : ['any', ['get', 'focus'], ['!=', ['get', 'health'], 'warn']]} paint={{ 'line-color': ['case', ['get', 'focus'], pal.sig.select, ['match', ['get', 'health'], 'down', pal.bld.outlineDown, 'unknown', pal.bld.outlineUnknown, pal.bld.outline]], 'line-width': ['case', ['get', 'focus'], 3, ['==', ['get', 'health'], 'down'], 3, 1.25] }} />
         <Layer id="bld-line-warn" type="line" filter={focusOn ? ['all', ['==', ['get', 'sel'], true], ['!', ['get', 'focus']], ['==', ['get', 'health'], 'warn']] : ['all', ['!', ['get', 'focus']], ['==', ['get', 'health'], 'warn']]} paint={{ 'line-color': pal.bld.outlineWarn, 'line-width': 2, 'line-dasharray': [4, 2] }} />
-        <Layer id="bld-label" type="symbol" filter={focusOn ? ['==', ['get', 'sel'], true] : ['has', 'id']} maxzoom={FLOOR_ZOOM} layout={{ 'text-field': ['get', 'name'], 'text-size': 14, 'text-font': ['PlusJakartaSans-Bold'] }} paint={{ 'text-color': pal.room.text, 'text-halo-color': pal.room.halo, 'text-halo-width': 1.5 }} />
       </Source>
       <Source id="bld-centroids" type="geojson" data={downCentroids}>
-        <Layer id="bld-down-chip" type="symbol" maxzoom={FLOOR_ZOOM} layout={{ 'text-field': ['concat', '! ', ['to-string', ['get', 'count']]], 'text-size': 11, 'text-offset': [0, 1.4], 'text-font': ['PlusJakartaSans-Bold'], 'text-allow-overlap': true }} paint={{ 'text-color': pal.surface.onFill, 'text-halo-color': pal.surface.errorFill, 'text-halo-width': 2.5 }} />
       </Source>
 
-      <Source id="rooms" type="geojson" data={roomsData}>
+      <Source id="rooms" type="geojson" data={roomsData} promoteId="id">
         <Layer id="rooms-fill" type="fill" minzoom={FLOOR_ZOOM} filter={here}
           paint={{ 'fill-color': ['case', ['to-boolean', ['get', 'color']], D(['to-color', ['get', 'color']]), ['match', ['get', 'kind'], 'corridor', pal.room.corridorFill, 'void', pal.room.voidFill, 'stair', pal.room.stairFill, pal.room.roomFill]], 'fill-opacity': ['case', ['==', ['get', 'kind'], 'void'], 0.12, ['has', 'ghostOf'], 0.55, 0.92] }} />
         <Layer id="rooms-line" type="line" minzoom={FLOOR_ZOOM} filter={here} paint={{ 'line-color': ['match', ['get', 'kind'], 'corridor', pal.room.corridorLine, 'stair', pal.room.stairLine, 'void', pal.room.voidHatch, pal.room.roomLine], 'line-width': 1.2 }} />
@@ -1306,7 +1312,7 @@ export default function MapView({
         <Layer id="rooms-rej" type="line" minzoom={FLOOR_ZOOM} filter={ids(rejected)} paint={{ 'line-color': pal.sig.down, 'line-width': 3 }} />
         <Layer id="rooms-sel" type="line" minzoom={FLOOR_ZOOM} filter={ids(editing ? selectedIds : [])} paint={{ 'line-color': pal.sig.select, 'line-width': 3 }} />
         <Layer id="rooms-label" type="symbol" minzoom={FLOOR_ZOOM} filter={['all', here, ['match', ['get', 'kind'], ['room', 'stair'], true, false]]}
-          layout={{ 'text-field': editing && showDims ? ['step', ['zoom'], ['get', 'label'], 19.5, ['format', ['get', 'label'], {}, '\n', {}, ['get', 'dim'], { 'font-scale': 0.8 }]] : ['get', 'label'], 'text-size': 11, 'text-font': ['PlusJakartaSans-Bold'], visibility: showLabels && !show3d ? 'visible' : 'none' }} paint={{ 'text-color': pal.room.text, 'text-halo-color': pal.room.halo, 'text-halo-width': 1.5 }} />
+          layout={{ 'text-field': editing && showDims ? ['step', ['zoom'], ['get', 'label'], 19.5, ['format', ['get', 'label'], {}, '\n', {}, ['get', 'dim'], { 'font-scale': 0.8 }]] : ['get', 'label'], 'text-size': 11, 'text-font': ['PlusJakartaSans-Bold'], visibility: showLabels && !show3d ? 'visible' : 'none' }} paint={{ 'text-color': pal.room.text, 'text-halo-color': pal.room.halo, 'text-halo-width': 1.5, 'text-opacity': edgeOpacity }} />
       </Source>
 
       {planShown && !planShown.hidden && !hid('plan') && (
@@ -1390,7 +1396,7 @@ export default function MapView({
         <Layer id="door-leaf" type="line" minzoom={FLOOR_ZOOM} filter={['==', ['get', 'k'], 'leaf']} layout={{ 'line-cap': 'butt' }} paint={{ 'line-color': pal.room.door, 'line-width': 3 }} />
       </Source>
 
-      <Source id="devices" type="geojson" data={shownDevices}>
+      <Source id="devices" type="geojson" data={shownDevices} promoteId="id">
         <Layer id="devices-hit" type="circle" minzoom={FLOOR_ZOOM} layout={{ visibility: show3d ? 'none' : 'visible' }} paint={{ 'circle-radius': hitPx.device, 'circle-opacity': 0 }} />
         <Layer id="devices-down-ring" type="circle" minzoom={FLOOR_ZOOM} layout={{ visibility: show3d ? 'none' : 'visible' }} filter={['==', ['get', 'status'], 'down']} paint={{
           'circle-radius': 13,
@@ -1415,7 +1421,7 @@ export default function MapView({
             'icon-halo-color': pal.room.halo,
             'icon-halo-width': 1.5,
           }} />
-        <Layer id="devices-label" type="symbol" minzoom={18.5} layout={{ 'text-field': ['get', 'name'], 'text-size': 11, 'text-offset': [0, 1.4], 'text-font': ['PlusJakartaSans-Bold'], visibility: !show3d && showLabels ? 'visible' : 'none' }} paint={{ 'text-color': pal.surface.fg, 'text-halo-color': pal.room.halo, 'text-halo-width': 1.5 }} />
+        <Layer id="devices-label" type="symbol" minzoom={18.5} layout={{ 'text-field': ['get', 'name'], 'text-size': 11, 'text-offset': [0, 1.4], 'text-font': ['PlusJakartaSans-Bold'], visibility: !show3d && showLabels ? 'visible' : 'none' }} paint={{ 'text-color': pal.surface.fg, 'text-halo-color': pal.room.halo, 'text-halo-width': 1.5, 'text-opacity': edgeOpacity }} />
       </Source>
 
       {diffSession && diffLookupMap && !show3d && (
@@ -1503,6 +1509,9 @@ export default function MapView({
       </Source>
       <Layer id="bld-3d-mass" source="bld-3d" type="fill-extrusion" filter={['all', ['==', ['get', 'kind'], 'mass'], ['!', ['get', 'sel']]]} layout={{ visibility: show3d ? 'visible' : 'none' }} paint={{ 'fill-extrusion-color': pal.b3d.mass, 'fill-extrusion-base': BASE_EXPR, 'fill-extrusion-height': TOP_EXPR, 'fill-extrusion-opacity': overview ? 1 : 0.28, 'fill-extrusion-vertical-gradient': true }} />
       <Layer id="bld-3d-cap" source="bld-3d" type="fill-extrusion" filter={['all', ['==', ['get', 'kind'], 'cap'], ['!', ['get', 'sel']], ['match', ['get', 'health'], ['warn', 'down'], true, false]]} layout={{ visibility: show3d ? 'visible' : 'none' }} paint={{ 'fill-extrusion-color': ['match', ['get', 'health'], 'down', pal.bld.outlineDown, pal.bld.outlineWarn], 'fill-extrusion-base': BASE_EXPR, 'fill-extrusion-height': TOP_EXPR, 'fill-extrusion-opacity': overview ? 1 : 0.4, 'fill-extrusion-vertical-gradient': false }} />
+      {/* Label gedung terakhir: simbol di bawah fill-extrusion tertimpa massing 3D. */}
+      <Layer id="bld-label" source="buildings-top" type="symbol" filter={focusOn ? ['==', ['get', 'sel'], true] : ['has', 'id']} minzoom={LABEL_BANDS[0]} maxzoom={FLOOR_ZOOM} layout={{ 'text-field': labelField, 'text-size': ['interpolate', ['linear'], ['zoom'], 16, 11, 18, 14], 'text-max-width': 7, 'text-padding': 4, 'text-font': ['PlusJakartaSans-Bold'], 'symbol-sort-key': ['match', ['get', 'health'], 'down', 0, 'warn', 1, 2], 'text-variable-anchor-offset': labelAnchors, 'text-justify': 'auto', 'icon-image': labelPlate, 'icon-text-fit': 'both', 'icon-text-fit-padding': [1, 4, 1, 4] }} paint={{ 'text-color': pal.room.text, 'text-halo-color': pal.room.halo, 'text-halo-width': 2.5, 'text-opacity': edgeOpacity, 'icon-opacity': edgeOpacity }} />
+      <Layer id="bld-down-chip" source="bld-centroids" type="symbol" maxzoom={FLOOR_ZOOM} layout={{ 'text-field': ['concat', '! ', ['to-string', ['get', 'count']]], 'text-size': 11, 'text-offset': [0, 1.4], 'text-font': ['PlusJakartaSans-Bold'], 'text-allow-overlap': true }} paint={{ 'text-color': pal.surface.onFill, 'text-halo-color': pal.surface.errorFill, 'text-halo-width': 2.5 }} />
     </Map>
     <ContextMenu mapRef={mapRef} />
     </>

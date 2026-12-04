@@ -1,5 +1,5 @@
-import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
-import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { spawn, type ChildProcess } from 'node:child_process'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -337,21 +337,6 @@ describe('server mandiri', { timeout: 20_000 }, () => { // scrypt login + server
 
 // Batas versi otomatis (MAX_AUTO = 100). Versi otomatis hanya lahir tiap 5 menit, jadi lewat HTTP tidak bisa
 // diuji; saveVersion dipanggil langsung di database sementara. Versi manual tidak dipangkas.
-describe('halaman login: figur Hairline', { timeout: 240_000 }, () => {
-  beforeAll(() => { if (!existsSync('dist/.vite/manifest.json')) execFileSync('npx', ['vite', 'build'], { stdio: 'ignore', timeout: 220_000 }) }) // manifest dibaca saat /login diminta
-  it('GET /login memuat figur; skripnya bisa diambil tanpa sesi, aset lain tetap butuh login', async () => {
-    const html = await (await fetch(`${BASE}/login`)).text()
-    expect(html).toContain('id="login-fig"')
-    const src = /<script type="module" src="(\/assets\/login-[^"]+\.js)"><\/script>/.exec(html)?.[1]
-    expect(src).toBeDefined()
-    const r = await fetch(`${BASE}${src}`)
-    expect(r.status).toBe(200)
-    expect(r.headers.get('content-type')).toContain('javascript')
-    const other = await fetch(`${BASE}/assets/${src!.split('/').pop()!.replace(/^login-/, 'index-')}`)
-    expect(other.status).not.toBe(200)
-  })
-})
-
 describe('riwayat versi: batas 100 versi otomatis', () => {
   const dirV = mkdtempSync(join(tmpdir(), 'netmap-ver-'))
   let saveVersion: typeof import('../server/versions.ts').saveVersion

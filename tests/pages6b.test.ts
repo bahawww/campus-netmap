@@ -76,9 +76,9 @@ describe('pagar kebersihan Fase 6b (Alarm, Anomali, Pemantauan, AreaChart)', () 
   it('Monitoring.tsx dibangun ulang di atas AreaChart dan primitif bersama tanpa HourChart/konstanta lokal', () => {
     const src = read('src/pages/Monitoring.tsx')
     expect(src).toContain('<AreaChart')
-    // Stat tiles polos (label, angka, pembanding) di Section Astryx, tanpa sparkline
-    expect(src).not.toContain('<StatStrip')
-    expect(src).toContain('<Section')
+    // Stat tiles polos (label, angka, catatan) lewat StatStrip bersama, tanpa sparkline
+    expect(src).toContain('<StatStrip')
+    expect(src).not.toMatch(/\bspark\s*:/)
     expect(src).toContain('<SegmentedControl')
     expect(src).toContain('<StatusText')
     expect(src).toContain('<Table')
