@@ -1,10 +1,12 @@
 import { bbox, mPerDeg, type Pt } from './geo'
 
 // Penempatan label nama gedung di peta 2D. Tabrakan simbol MapLibre hanya antar-label, tidak terhadap garis/isi gedung lain,
-// jadi label gedung kecil yang dempet tetangga ("Mushola" di tepi GKT) dipindah ke sisi yang kosong lewat text-anchor + text-radial-offset per fitur.
+// jadi label gedung kecil yang dempet tetangga ("Mushola" di tepi GKT) dipindah ke sisi yang kosong lewat text-variable-anchor-offset per fitur.
+// Aturannya: label tidak pernah menimpa garis gedung. Tiap gedung hanya mendapat posisi yang benar-benar bebas, urut dari yang terbaik;
+// kalau tidak ada (gedung kecil terkepung), labelnya tidak digambar di tampilan kampus, sama seperti MapLibre menjatuhkan label yang bertabrakan.
 // Diukur pada zoom acuan 17 (ukuran huruf bld-label 12,5px di sana).
 export type LabelAnchor = 'center' | 'left' | 'right' | 'top' | 'bottom'
-export type LabelPlace = { anchor: LabelAnchor; radial: number } // radial: jarak em ke arah anchor (text-radial-offset)
+export type LabelPlace = { anchor: LabelAnchor; radial: number } // radial: jarak em ke arah anchor
 
 const REF_ZOOM = 17
 const FONT_PX = 12.5
@@ -25,9 +27,9 @@ const wrap = (name: string) => name.split(/\s+/).reduce<string[]>((rows, word) =
 type Box = { minX: number; maxX: number; minY: number; maxY: number }
 const hit = (a: Box, b: Box) => a.minX < b.maxX && a.maxX > b.minX && a.minY < b.maxY && a.maxY > b.minY
 
-/** Satu entri per gedung (urutan sama dengan masukan). Koordinat keluaran dalam meter lokal, sumbu y ke utara. */
-export function placeLabels(buildings: readonly { id: string; name: string; outline: readonly Pt[] }[]): Map<string, LabelPlace> {
-  const out = new Map<string, LabelPlace>()
+/** Per gedung: posisi bebas urut prioritas; daftar kosong berarti label tidak digambar. Hitungan dalam meter lokal, sumbu y ke utara. */
+export function placeLabels(buildings: readonly { id: string; name: string; outline: readonly Pt[] }[]): Map<string, LabelPlace[]> {
+  const out = new Map<string, LabelPlace[]>()
   if (!buildings.length) return out
   const lat0 = buildings[0].outline[0]?.[1] ?? 0
   const k = mPerDeg(lat0)
@@ -50,7 +52,7 @@ export function placeLabels(buildings: readonly { id: string; name: string; outl
     // Di tengah hanya bila muat di denah sendiri (sisa 2px kiri-kanan) dan tidak menyentuh tetangga; selain itu garis tepi menembus huruf
     const inset = 2 * mPerPx
     const fits = centre.minX >= own.minX + inset && centre.maxX <= own.maxX - inset && centre.minY >= own.minY && centre.maxY <= own.maxY
-    if (fits && free(centre)) return out.set(b.id, { anchor: 'center', radial: 0 })
+    if (fits && free(centre)) return out.set(b.id, [{ anchor: 'center', radial: 0 }])
     // Kandidat di luar denah sendiri, sisi kiri dulu (teks Latin terbaca dari kiri), lalu kanan, bawah, atas
     const hw = (own.maxX - own.minX) / 2, hh = (own.maxY - own.minY) / 2
     const mPerPxMax = mPerPx / 2 ** (MAX_ZOOM - REF_ZOOM)
@@ -63,11 +65,8 @@ export function placeLabels(buildings: readonly { id: string; name: string; outl
       ['top', { minX: cx - w, maxX: cx + w, minY: cy - dy - 2 * h, maxY: cy - dy }, ry],
       ['bottom', { minX: cx - w, maxX: cx + w, minY: cy + dy, maxY: cy + dy + 2 * h }, ry],
     ]
-    // Sisi tanpa tabrakan menang; kalau semua sisi tersentuh, ambil yang irisannya paling kecil asal < separuh luas label
-    const area = (x: Box) => (x.maxX - x.minX) * (x.maxY - x.minY)
-    const cut = (x: Box) => others.reduce((s, o) => s + Math.max(0, Math.min(x.maxX, o.maxX) - Math.max(x.minX, o.minX)) * Math.max(0, Math.min(x.maxY, o.maxY) - Math.max(x.minY, o.minY)), 0)
-    const pick = cands.find(([, box]) => free(box)) ?? cands.map((c) => [c, cut(c[1]) / area(c[1])] as const).sort((p, q) => p[1] - q[1]).find(([, f]) => f < 0.5)?.[0]
-    out.set(b.id, pick ? { anchor: pick[0], radial: pick[2] } : { anchor: 'center', radial: 0 })
+    // Semua sisi bebas ikut, urut prioritas: kalau sisi pertama bertabrakan dengan label lain, MapLibre mencoba sisi berikutnya
+    out.set(b.id, cands.filter(([, box]) => free(box)).map(([anchor, , radial]) => ({ anchor, radial })))
   })
   return out
 }

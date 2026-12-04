@@ -4,62 +4,62 @@ import { placeLabels } from '../src/bldLabel'
 // Kotak persegi panjang (derajat) di sekitar lintang kampus; 1e-5 derajat ≈ 1,1 m
 const rect = (x: number, y: number, w: number, h: number): [number, number][] => [[x, y], [x + w, y], [x + w, y + h], [x, y + h]]
 const X = 112.7, Y = -7.28
+const first = (p: ReturnType<typeof placeLabels>, id: string) => p.get(id)?.[0]
 
 describe('placeLabels', () => {
-  it('gedung lapang: label di tengah', () => {
+  it('gedung lapang: label di tengah saja', () => {
     const p = placeLabels([{ id: 'a', name: 'GKT', outline: rect(X, Y, 6e-4, 4e-4) }])
-    expect(p.get('a')).toEqual({ anchor: 'center', radial: 0 })
+    expect(p.get('a')).toEqual([{ anchor: 'center', radial: 0 }])
   })
-  it('gedung kecil dempet tetangga di kanan: label pindah ke kiri (anchor right)', () => {
+  it('gedung kecil dempet tetangga di kanan: label pindah ke kiri (anchor right), sisi yang tertutup tidak ditawarkan', () => {
     const p = placeLabels([
       { id: 'm', name: 'Mushola', outline: rect(X, Y, 1e-4, 1e-4) },
       { id: 'g', name: 'GKT', outline: rect(X + 1.3e-4, Y - 3e-4, 6e-4, 6e-4) },
     ])
-    expect(p.get('m')?.anchor).toBe('right')
-    expect(p.get('m')?.radial).toBeGreaterThan(0)
-    expect(p.get('g')?.anchor).toBe('center')
+    expect(first(p, 'm')?.anchor).toBe('right')
+    expect(first(p, 'm')?.radial).toBeGreaterThan(0)
+    expect(p.get('m')?.map((x) => x.anchor)).not.toContain('left')
+    expect(p.get('m')?.map((x) => x.anchor)).not.toContain('center')
+    expect(first(p, 'g')?.anchor).toBe('center')
   })
   it('nama lebih lebar dari denah sendiri: label di luar meski tak ada tetangga dempet', () => {
     const p = placeLabels([{ id: 'l', name: 'Gd. AB Lama', outline: rect(X, Y, 2e-4, 1.5e-4) }])
-    expect(p.get('l')?.anchor).toBe('right')
+    expect(p.get('l')?.map((x) => x.anchor)).toEqual(['right', 'left', 'top', 'bottom'])
   })
-  it('terkepung di semua sisi: tetap di tengah', () => {
+  it('terkepung di semua sisi dan nama tak muat di denah: tidak ada posisi, label tidak digambar', () => {
     const c = { id: 'c', name: 'Kandok', outline: rect(X, Y, 1e-4, 1e-4) }
     const ring = [
       rect(X - 6e-4, Y - 6e-4, 5.9e-4, 13e-4), rect(X + 1.1e-4, Y - 6e-4, 6e-4, 13e-4),
       rect(X, Y + 1.1e-4, 1e-4, 6e-4), rect(X, Y - 6.1e-4, 1e-4, 6e-4),
     ].map((outline, i) => ({ id: `n${i}`, name: 'N', outline }))
-    expect(placeLabels([c, ...ring]).get('c')).toEqual({ anchor: 'center', radial: 0 })
+    expect(placeLabels([c, ...ring]).get('c')).toEqual([])
   })
-})
-
-describe('placeLabels: semua sisi tersentuh', () => {
-  it('pilih sisi dengan irisan terkecil, bukan menimpa garis sendiri', () => {
+  it('sisi yang hanya tersenggol sedikit pun tidak dipakai', () => {
     const c = { id: 'c', name: 'Kandok', outline: rect(X, Y, 1e-4, 1e-4) }
-    // kiri, kanan, utara tertutup; selatan hanya tersenggol sedikit, jadi label turun ke bawah gedung (anchor top)
+    // kiri, kanan, utara tertutup; selatan tersenggol sedikit
     const ring = [
       rect(X - 6e-4, Y, 5.9e-4, 1e-4), rect(X + 1.1e-4, Y, 6e-4, 1e-4),
       rect(X - 2e-4, Y + 1.1e-4, 5e-4, 6e-4), rect(X, Y - 1.2e-4, 1e-4, 0.4e-4),
     ].map((outline, i) => ({ id: `n${i}`, name: 'N', outline }))
-    expect(placeLabels([c, ...ring]).get('c')?.anchor).toBe('top')
+    expect(placeLabels([c, ...ring]).get('c')).toEqual([])
   })
 })
 
 describe('placeLabels: lebar label', () => {
   it('nama yang terbungkus dua baris dan muat: tetap di tengah', () => {
     const p = placeLabels([{ id: 'g', name: 'GKS UPA Bahasa', outline: rect(X, Y, 8e-4, 8e-4) }])
-    expect(p.get('g')?.anchor).toBe('center')
+    expect(first(p, 'g')?.anchor).toBe('center')
   })
   it('label sedikit lebih lebar dari gedung kecil: pindah keluar', () => {
     const p = placeLabels([{ id: 'a', name: 'Lab AK', outline: rect(X, Y, 2.2e-4, 2.2e-4) }])
-    expect(p.get('a')?.anchor).toBe('right')
+    expect(first(p, 'a')?.anchor).toBe('right')
   })
 })
 
 describe('placeLabels: jarak tetap di luar denah sampai zoom 17,5', () => {
   it('tepi dalam teks samping tidak masuk ke denah di zoom maksimum label', () => {
     const outline = rect(X, Y, 2.2e-4, 2.2e-4)
-    const r = placeLabels([{ id: 'a', name: 'Lab AK', outline }]).get('a')!.radial
+    const r = first(placeLabels([{ id: 'a', name: 'Lab AK', outline }]), 'a')!.radial
     const halfPx = (2.2e-4 / 2) * 111320 * Math.cos((Y * Math.PI) / 180) / ((156543.03 * Math.cos((Y * Math.PI) / 180)) / 2 ** 17.5 / 2)
     expect(r * 13.25).toBeGreaterThanOrEqual(halfPx)
   })

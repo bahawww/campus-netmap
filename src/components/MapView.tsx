@@ -281,12 +281,17 @@ export default function MapView({
     const ds = devices.features.filter((f) => f.properties.building === bid && (lv === undefined || f.properties.level === lv))
     return floorHealthOf(ds.map((f) => f.properties), live, telemetry)
   }
-  // Posisi pilihan dulu, tengah sebagai cadangan: kalau posisi pilihan bertabrakan dengan label lain, label tetap tampil di tengah, tidak hilang
-  const labelAnchors = useMemo(() => {
+  // Tiap gedung hanya diberi posisi label yang bebas dari garis gedung lain (lihat bldLabel); tanpa posisi bebas, namanya tidak digambar
+  const [labelAnchors, labelField] = useMemo(() => {
     const em = (a: LabelAnchor, r: number) => (a === 'left' ? [r, 0] : a === 'right' ? [-r, 0] : a === 'top' ? [0, r] : a === 'bottom' ? [0, -r] : [0, 0])
-    const branches = [...placeLabels(buildings)].flatMap(([id, p]) => (p.anchor === 'center' ? [] : [id, ['literal', [p.anchor, em(p.anchor, p.radial), 'center', [0, 0]]]]))
+    const places = [...placeLabels(buildings)]
+    const branches = places.flatMap(([id, ps]) => (ps.length && !(ps.length === 1 && ps[0].anchor === 'center') ? [id, ['literal', ps.flatMap((p) => [p.anchor, em(p.anchor, p.radial)])]] : []))
     const centre = ['literal', ['center', [0, 0]]]
-    return (branches.length ? ['match', ['get', 'id'], ...branches, centre] : centre) as ExpressionSpecification
+    const none = places.filter(([, ps]) => !ps.length).map(([id]) => id)
+    return [
+      (branches.length ? ['match', ['get', 'id'], ...branches, centre] : centre) as ExpressionSpecification,
+      (none.length ? ['case', ['in', ['get', 'id'], ['literal', none]], '', ['get', 'name']] : ['get', 'name']) as ExpressionSpecification,
+    ] as const
   }, [buildings])
   const mkBuildings = (holes: boolean): GeoJSON.FeatureCollection => ({
     type: 'FeatureCollection',
@@ -1461,7 +1466,7 @@ export default function MapView({
       <Layer id="bld-3d-mass" source="bld-3d" type="fill-extrusion" filter={['all', ['==', ['get', 'kind'], 'mass'], ['!', ['get', 'sel']]]} layout={{ visibility: show3d ? 'visible' : 'none' }} paint={{ 'fill-extrusion-color': pal.b3d.mass, 'fill-extrusion-base': BASE_EXPR, 'fill-extrusion-height': TOP_EXPR, 'fill-extrusion-opacity': overview ? 1 : 0.28, 'fill-extrusion-vertical-gradient': true }} />
       <Layer id="bld-3d-cap" source="bld-3d" type="fill-extrusion" filter={['all', ['==', ['get', 'kind'], 'cap'], ['!', ['get', 'sel']], ['match', ['get', 'health'], ['warn', 'down'], true, false]]} layout={{ visibility: show3d ? 'visible' : 'none' }} paint={{ 'fill-extrusion-color': ['match', ['get', 'health'], 'down', pal.bld.outlineDown, pal.bld.outlineWarn], 'fill-extrusion-base': BASE_EXPR, 'fill-extrusion-height': TOP_EXPR, 'fill-extrusion-opacity': overview ? 1 : 0.4, 'fill-extrusion-vertical-gradient': false }} />
       {/* Label gedung terakhir: simbol di bawah fill-extrusion tertimpa massing 3D. */}
-      <Layer id="bld-label" source="buildings-top" type="symbol" filter={focusOn ? ['==', ['get', 'sel'], true] : ['has', 'id']} maxzoom={FLOOR_ZOOM} layout={{ 'text-field': ['get', 'name'], 'text-size': ['interpolate', ['linear'], ['zoom'], 16, 11, 18, 14], 'text-max-width': 7, 'text-padding': 4, 'text-font': ['PlusJakartaSans-Bold'], 'symbol-sort-key': ['match', ['get', 'health'], 'down', 0, 'warn', 1, 2], 'text-variable-anchor-offset': labelAnchors, 'text-justify': 'auto' }} paint={{ 'text-color': pal.room.text, 'text-halo-color': pal.room.halo, 'text-halo-width': 2.5 }} />
+      <Layer id="bld-label" source="buildings-top" type="symbol" filter={focusOn ? ['==', ['get', 'sel'], true] : ['has', 'id']} maxzoom={FLOOR_ZOOM} layout={{ 'text-field': labelField, 'text-size': ['interpolate', ['linear'], ['zoom'], 16, 11, 18, 14], 'text-max-width': 7, 'text-padding': 4, 'text-font': ['PlusJakartaSans-Bold'], 'symbol-sort-key': ['match', ['get', 'health'], 'down', 0, 'warn', 1, 2], 'text-variable-anchor-offset': labelAnchors, 'text-justify': 'auto' }} paint={{ 'text-color': pal.room.text, 'text-halo-color': pal.room.halo, 'text-halo-width': 2.5 }} />
       <Layer id="bld-down-chip" source="bld-centroids" type="symbol" maxzoom={FLOOR_ZOOM} layout={{ 'text-field': ['concat', '! ', ['to-string', ['get', 'count']]], 'text-size': 11, 'text-offset': [0, 1.4], 'text-font': ['PlusJakartaSans-Bold'], 'text-allow-overlap': true }} paint={{ 'text-color': pal.surface.onFill, 'text-halo-color': pal.surface.errorFill, 'text-halo-width': 2.5 }} />
     </Map>
     <ContextMenu mapRef={mapRef} />
