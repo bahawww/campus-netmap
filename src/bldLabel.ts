@@ -37,6 +37,7 @@ export function placeLabels(buildings: readonly { id: string; name: string; outl
     const r = bbox(b.outline as Pt[])
     return { minX: r.minX * k.x, maxX: r.maxX * k.x, minY: r.minY * k.y, maxY: r.maxY * k.y }
   })
+  const campus = boxes.reduce((u, x) => ({ minX: Math.min(u.minX, x.minX), maxX: Math.max(u.maxX, x.maxX), minY: Math.min(u.minY, x.minY), maxY: Math.max(u.maxY, x.maxY) }))
   buildings.forEach((b, i) => {
     const own = boxes[i]
     const cx = (own.minX + own.maxX) / 2
@@ -65,7 +66,10 @@ export function placeLabels(buildings: readonly { id: string; name: string; outl
       ['bottom', { minX: cx - w, maxX: cx + w, minY: cy + dy, maxY: cy + dy + 2 * h }, ry],
     ]
     // Semua sisi bebas ikut, urut prioritas: kalau sisi pertama bertabrakan dengan label lain, MapLibre mencoba sisi berikutnya
-    out.set(b.id, cands.filter(([, box]) => free(box)).map(([anchor, , radial]) => ({ anchor, radial })))
+    // Makin jauh keluar dari batas kampus makin belakang: di tepi peta label itu yang pertama terpotong (sort stabil, urutan lain tetap)
+    const spill = (x: Box) => Math.max(0, campus.minX - x.minX) + Math.max(0, x.maxX - campus.maxX) + Math.max(0, campus.minY - x.minY) + Math.max(0, x.maxY - campus.maxY)
+    const ok = cands.filter(([, box]) => free(box)).sort((p, q) => spill(p[1]) - spill(q[1]))
+    out.set(b.id, ok.map(([anchor, , radial]) => ({ anchor, radial })))
   })
   return out
 }

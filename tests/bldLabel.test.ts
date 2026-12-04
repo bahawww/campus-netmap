@@ -24,7 +24,7 @@ describe('placeLabels', () => {
   })
   it('nama lebih lebar dari denah sendiri: label di luar meski tak ada tetangga dempet', () => {
     const p = placeLabels([{ id: 'l', name: 'Gd. AB Lama', outline: rect(X, Y, 2e-4, 1.5e-4) }])
-    expect(p.get('l')?.map((x) => x.anchor)).toEqual(['right', 'left', 'top', 'bottom'])
+    expect(p.get('l')?.map((x) => x.anchor).sort()).toEqual(['bottom', 'left', 'right', 'top'])
   })
   it('terkepung di semua sisi dan nama tak muat di denah: tidak ada posisi, label tidak digambar', () => {
     const c = { id: 'c', name: 'Kandok', outline: rect(X, Y, 1e-4, 1e-4) }
@@ -52,7 +52,7 @@ describe('placeLabels: lebar label', () => {
   })
   it('label sedikit lebih lebar dari gedung kecil: pindah keluar', () => {
     const p = placeLabels([{ id: 'a', name: 'Lab AK', outline: rect(X, Y, 2.2e-4, 2.2e-4) }])
-    expect(first(p, 'a')?.anchor).toBe('right')
+    expect(p.get('a')?.length).toBe(4) // gedung tunggal: tengah tidak dipakai, keempat sisi ditawarkan
   })
 })
 
@@ -70,5 +70,17 @@ describe('placeLabels: rentang zoom', () => {
     const b = [{ id: 'g', name: 'GKS UPA Bahasa', outline: rect(X, Y, 4e-4, 3e-4) }]
     expect(first(placeLabels(b, 17, 17.5), 'g')?.anchor).toBe('center')
     expect(first(placeLabels(b, 16, 17), 'g')?.anchor).not.toBe('center')
+  })
+})
+
+describe('placeLabels: tepi kampus', () => {
+  it('gedung paling timur: posisi yang keluar dari batas kampus dicoba terakhir', () => {
+    const p = placeLabels([
+      { id: 'w', name: 'GKT', outline: rect(X, Y - 8e-4, 6e-4, 6e-4) },
+      { id: 'e', name: 'Direktorat', outline: rect(X + 12e-4, Y + 2e-4, 2e-4, 2e-4) },
+    ])
+    const order = p.get('e')!.map((x) => x.anchor)
+    expect(order[0]).toBe('right') // teks di barat gedung, masih di dalam kampus
+    expect(order[order.length - 1]).toBe('left') // teks di timur paling jauh keluar kampus
   })
 })

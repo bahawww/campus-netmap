@@ -445,18 +445,18 @@ export default function MapView({
   }, [show3d, twin.section, twin.explode, twinBld])
   const sectionRef = useRef({ section: twin.section, planes: sectionPlanes, anchor: twinBld.anchor })
   useEffect(() => { sectionRef.current = { section: twin.section, planes: sectionPlanes, anchor: twinBld.anchor } })
-  // Peta kecil (preview): label ruang/perangkat yang terpotong tepi kanvas disembunyikan. queryRenderedFeatures pada layer simbol
+  // Label yang terpotong tepi kanvas disembunyikan: nama gedung di semua peta, ruang/perangkat juga di peta kecil (preview). queryRenderedFeatures pada layer simbol
   // memakai kotak teks yang benar-benar digambar, jadi strip 2px di tiap tepi menangkap label yang menyeberang tepi.
   // Dikumpulkan per posisi kamera (reset saat mulai bergerak) agar label yang baru disembunyikan tidak muncul lagi saat idle berikutnya.
   const [edgeIds, setEdgeIds] = useState<string[]>([])
   const [mapLoaded, setMapLoaded] = useState(false) // mapRef baru terisi setelah peta dibuat; efek di bawah menunggu onLoad
   useEffect(() => {
     const m = mapRef.current?.getMap()
-    if (!preview || !m || !baseStyle) return
+    if (!m || !baseStyle) return
     let seen = new Set<string>()
     const reset = () => { if (seen.size) { seen = new Set(); setEdgeIds([]) } }
     const scan = () => {
-      const layers = ['devices-label', 'rooms-label'].filter((l) => m.getLayer(l))
+      const layers = (preview ? ['bld-label', 'devices-label', 'rooms-label'] : ['bld-label']).filter((l) => m.getLayer(l))
       if (!layers.length) return
       const w = m.getCanvas().clientWidth, h = m.getCanvas().clientHeight
       const strips: [[number, number], [number, number]][] = [[[0, 0], [2, h]], [[w - 2, 0], [w, h]], [[0, 0], [w, 2]], [[0, h - 2], [w, h]]]
@@ -1500,7 +1500,7 @@ export default function MapView({
       <Layer id="bld-3d-mass" source="bld-3d" type="fill-extrusion" filter={['all', ['==', ['get', 'kind'], 'mass'], ['!', ['get', 'sel']]]} layout={{ visibility: show3d ? 'visible' : 'none' }} paint={{ 'fill-extrusion-color': pal.b3d.mass, 'fill-extrusion-base': BASE_EXPR, 'fill-extrusion-height': TOP_EXPR, 'fill-extrusion-opacity': overview ? 1 : 0.28, 'fill-extrusion-vertical-gradient': true }} />
       <Layer id="bld-3d-cap" source="bld-3d" type="fill-extrusion" filter={['all', ['==', ['get', 'kind'], 'cap'], ['!', ['get', 'sel']], ['match', ['get', 'health'], ['warn', 'down'], true, false]]} layout={{ visibility: show3d ? 'visible' : 'none' }} paint={{ 'fill-extrusion-color': ['match', ['get', 'health'], 'down', pal.bld.outlineDown, pal.bld.outlineWarn], 'fill-extrusion-base': BASE_EXPR, 'fill-extrusion-height': TOP_EXPR, 'fill-extrusion-opacity': overview ? 1 : 0.4, 'fill-extrusion-vertical-gradient': false }} />
       {/* Label gedung terakhir: simbol di bawah fill-extrusion tertimpa massing 3D. */}
-      <Layer id="bld-label" source="buildings-top" type="symbol" filter={focusOn ? ['==', ['get', 'sel'], true] : ['has', 'id']} minzoom={LABEL_BANDS[0]} maxzoom={FLOOR_ZOOM} layout={{ 'text-field': labelField, 'text-size': ['interpolate', ['linear'], ['zoom'], 16, 11, 18, 14], 'text-max-width': 7, 'text-padding': 4, 'text-font': ['PlusJakartaSans-Bold'], 'symbol-sort-key': ['match', ['get', 'health'], 'down', 0, 'warn', 1, 2], 'text-variable-anchor-offset': labelAnchors, 'text-justify': 'auto' }} paint={{ 'text-color': pal.room.text, 'text-halo-color': pal.room.halo, 'text-halo-width': 2.5 }} />
+      <Layer id="bld-label" source="buildings-top" type="symbol" filter={['all', focusOn ? ['==', ['get', 'sel'], true] : ['has', 'id'], notEdge]} minzoom={LABEL_BANDS[0]} maxzoom={FLOOR_ZOOM} layout={{ 'text-field': labelField, 'text-size': ['interpolate', ['linear'], ['zoom'], 16, 11, 18, 14], 'text-max-width': 7, 'text-padding': 4, 'text-font': ['PlusJakartaSans-Bold'], 'symbol-sort-key': ['match', ['get', 'health'], 'down', 0, 'warn', 1, 2], 'text-variable-anchor-offset': labelAnchors, 'text-justify': 'auto' }} paint={{ 'text-color': pal.room.text, 'text-halo-color': pal.room.halo, 'text-halo-width': 2.5 }} />
       <Layer id="bld-down-chip" source="bld-centroids" type="symbol" maxzoom={FLOOR_ZOOM} layout={{ 'text-field': ['concat', '! ', ['to-string', ['get', 'count']]], 'text-size': 11, 'text-offset': [0, 1.4], 'text-font': ['PlusJakartaSans-Bold'], 'text-allow-overlap': true }} paint={{ 'text-color': pal.surface.onFill, 'text-halo-color': pal.surface.errorFill, 'text-halo-width': 2.5 }} />
     </Map>
     <ContextMenu mapRef={mapRef} />

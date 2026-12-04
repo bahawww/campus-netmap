@@ -25,7 +25,9 @@ export function labelSpot(blds: readonly (readonly Ring[])[], own: number, w: nu
   const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1])
   const bx0 = Math.min(...xs), bx1 = Math.max(...xs), by0 = Math.min(...ys), by1 = Math.max(...ys)
   const cx = (bx0 + bx1) / 2, cy = (by0 + by1) / 2, hw = w / 2 + LABEL_INSET, hh = h / 2 + LABEL_INSET
-  const spots: [number, number][] = [[cx, cy], [bx0 - LABEL_GAP - w / 2, cy], [bx1 + LABEL_GAP + w / 2, cy], [cx, by1 + LABEL_GAP + h / 2], [cx, by0 - LABEL_GAP - h / 2]]
+  const spots: [number, number][] = [[cx, cy], [bx0 - LABEL_GAP - w / 2, cy], [bx1 + LABEL_GAP + w / 2, cy], [cx, by1 + LABEL_GAP + h / 2], [cx, by0 - LABEL_GAP - h / 2],
+    // sudut: gedung kecil di gugus rapat sering hanya punya ruang di serong
+    [bx0 - LABEL_GAP - w / 2, by0 - LABEL_GAP - h / 2], [bx1 + LABEL_GAP + w / 2, by0 - LABEL_GAP - h / 2], [bx0 - LABEL_GAP - w / 2, by1 + LABEL_GAP + h / 2], [bx1 + LABEL_GAP + w / 2, by1 + LABEL_GAP + h / 2]]
   for (const [i, [x, y]] of spots.entries()) {
     const q = { x0: x - hw, y0: y - hh, x1: x + hw, y1: y + hh }
     if (q.x0 < 0 || q.y0 < 0 || q.x1 > view.w || q.y1 > view.h) continue

@@ -21,6 +21,11 @@ describe('labelSpot: label gedung peta Ringkasan tidak pernah memotong garis ged
     const ring = [...sq(100, 100, 100, 100), [[130, 130], [170, 130], [170, 170], [130, 170]] as [number, number][]]
     expect(mid(labelSpot([ring], 0, 30, 12, view, []))).toEqual([100 - 3 - 15, 150])
   })
+  it('empat sisi tertutup tetapi serong kosong: label di sudut', () => {
+    // gedung kecil di tengah, tetangga menempel di kiri, kanan, atas, bawah (hanya selebar gedung)
+    const blds = [sq(200, 140, 20, 20), sq(150, 140, 46, 20), sq(224, 140, 46, 20), sq(200, 90, 20, 46), sq(200, 164, 20, 46)]
+    expect(mid(labelSpot(blds, 0, 40, 12, view, []))).toEqual([200 - 3 - 20, 140 - 3 - 6])
+  })
   it('terkepung gedung lain, label lain, dan tepi peta: tidak digambar', () => {
     const blds = [sq(2, 100, 20, 20), sq(26, 60, 100, 100)]
     const taken = [{ x0: 0, y0: 0, x1: 400, y1: 100 }, { x0: 0, y0: 120, x1: 400, y1: 300 }]
