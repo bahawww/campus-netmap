@@ -123,8 +123,8 @@ function AlarmDetail({ alarm: a, all, edit, now, search, onDone, onManageMaint }
         />
       )}
 
-      {/* Satu baris aksi yang membungkus: utama dulu, navigasi keluar terakhir */}
-      <div className="flex flex-wrap items-center gap-2">
+      {/* Satu baris aksi yang membungkus: utama dulu, navigasi keluar terakhir. Di bawah sm tombol mengisi barisnya dan tautan keluar turun ke barisnya sendiri, jadi tidak ada tombol yatim. */}
+      <div className="flex flex-wrap items-center gap-2 max-sm:[&>button]:flex-1">
         {edit && a.state === 'open' && (
           // Satu-satunya aksen di panel: aksi utama alarm
           <Button label="Tangani" variant="primary" onClick={() => { alarmAction(a.id, 'ack'); toast.success(`Alarm ${name} ditangani.`); onDone() }} />
@@ -140,7 +140,10 @@ function AlarmDetail({ alarm: a, all, edit, now, search, onDone, onManageMaint }
         {kids.length > 0 && open && (
           <Button label="Sorot dampak" variant="secondary" icon={<MapPin aria-hidden="true" className="size-4 shrink-0" />} onClick={highlight} />
         )}
-        <Button label="Buka perangkat" variant="ghost" endContent={<ArrowRight aria-hidden="true" className="size-4 shrink-0" />} onClick={() => navigate(devicePath(a.device))} />
+        {/* -ms-3 = padding tombol ghost: teks segaris dengan tepi isi saat tautan memulai baris */}
+        <span className="flex first:-ms-3 max-sm:-ms-3 max-sm:basis-full">
+          <Button label="Buka perangkat" variant="ghost" endContent={<ArrowRight aria-hidden="true" className="size-4 shrink-0" />} onClick={() => navigate(devicePath(a.device))} />
+        </span>
       </div>
 
       <Panel title="Garis waktu" meta={<span className="whitespace-nowrap text-caption tabular-nums text-(--color-muted)">Durasi {dur((a.resolved_at ?? now) - a.opened)}</span>}>
@@ -269,7 +272,7 @@ export function AlarmSplit({ rows, all, selectedId, edit, now, search, listHeade
               <span className="row-span-3 flex items-center self-center"><StatusDot variant={dotOf(a)} label={alarmStatusTone(a).label} /></span>
               <span className={cx('truncate text-body text-(--color-fg)', open && !child && 'font-title')} title={a.name || a.device}>{a.name || a.device}</span>
               <span className="text-caption tabular-nums whitespace-nowrap text-(--color-muted)">{dur((a.resolved_at ?? now) - a.opened)}</span>
-              <Meta className="col-span-2" items={parts} lastTitle={lastPart} />
+              <Meta className="col-span-2 tabular-nums" items={parts} lastTitle={lastPart} />
               {child && <span className="sr-only">terdampak oleh {parent ? parent.name || parent.device : 'alarm induk'}</span>}
               {a.note && <span className="col-span-2 truncate text-caption text-(--color-muted)" title={a.note}>{a.note}</span>}
             </span>

@@ -25,7 +25,8 @@ export function PageHeader({
   const heading = <Heading level={as === 'h2' ? 2 : 1} weight="semibold" className="min-w-0 break-words">{title}</Heading>
   return (
     <header className={cx('flex flex-wrap justify-between', compact ? 'items-center gap-x-4 gap-y-2' : 'items-end gap-3', className)}>
-      <div className={cx('flex min-w-0 flex-col', compact ? 'gap-0' : 'gap-1')}>
+      {/* Blok judul mengisi sisa baris (basis 16rem): subjudul panjang membungkus di bawah judul, aksi tetap di kanan sampai wadah terlalu sempit */}
+      <div className={cx('flex min-w-0 flex-[1_1_16rem] flex-col', compact ? 'gap-0' : 'gap-1')}>
         {badge ? (
           <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
             {heading}

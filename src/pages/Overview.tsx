@@ -12,6 +12,7 @@ import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { Tab, TabList } from '@astryxdesign/core/TabList'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
+import { CardListSkeleton } from '../components/Skeletons'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Text } from '@astryxdesign/core/Text'
 import { useDataStore } from '../dataStore'
@@ -57,6 +58,7 @@ function MapPanelFallback({ className }: { className?: string }) {
         <Skeleton width="100%" height="100%" radius={2} />
         <span className="sr-only">Memuat peta kampus…</span>
       </div>
+      <CardListSkeleton />
     </Panel>
   )
 }

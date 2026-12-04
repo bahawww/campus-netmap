@@ -310,7 +310,7 @@ function Ports({ d, className }: { d: Detail; className?: string }) {
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <Meta className="tabular-nums" items={[`${d.ports.total} port`, `${rows.length} ditampilkan`]} />
           {issueCount > 0 && (
-            <TabList value={filter} onChange={(v) => setFilter(v as 'all' | 'issue')} size="sm">
+            <TabList role="tablist" aria-label="Saring antarmuka" value={filter} onChange={(v) => setFilter(v as 'all' | 'issue')} size="sm">
               <Tab value="all" label="Semua" />
               <Tab value="issue" label={`Bermasalah (${issueCount})`} />
             </TabList>

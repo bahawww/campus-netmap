@@ -8,6 +8,7 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { ErrorState } from '../components/ErrorState'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
+import { CardListSkeleton } from '../components/Skeletons'
 import { Button } from '@astryxdesign/core/Button'
 import { useDataStore } from '../dataStore'
 import { Panel } from '../components/Panel'
@@ -121,7 +122,9 @@ export default function MapPanel({ className }: { className?: string }) {
       if (!el) continue
       const r = el.getBoundingClientRect()
       const q = { x0: r.left - box.left - 2, y0: r.top - box.top - 2, x1: r.right - box.left + 2, y1: r.bottom - box.top + 2 }
-      const hitsLabel = taken.some((t) => q.x0 < t.x1 && t.x0 < q.x1 && q.y0 < t.y1 && t.y0 < q.y1)
+      // Label yang terpotong tepi peta disembunyikan juga (nama tetap di tooltip dan daftar)
+      const outside = q.x0 < 0 || q.y0 < 0 || q.x1 > box.width || q.y1 > box.height
+      const hitsLabel = outside || taken.some((t) => q.x0 < t.x1 && t.x0 < q.x1 && q.y0 < t.y1 && t.y0 < q.y1)
       // Terhadap denah gedung lain kotak dipersempit 2px: menyentuh garis tepi masih boleh, menimpa isi gedung tidak
       const hitsOther = !hitsLabel && fills && m.queryRenderedFeatures([[q.x0 + 4, q.y0 + 4], [q.x1 - 4, q.y1 - 4]], { layers: ['bld-fill'] }).some((f) => f.properties?.id !== b.id)
       if (hitsLabel || hitsOther) hide.add(b.id)
@@ -155,7 +158,10 @@ export default function MapPanel({ className }: { className?: string }) {
       {!data && dataError ? (
         <ErrorState title="Gagal memuat peta kampus" description={dataError} onRetry={() => void loadData()} />
       ) : !data || !ov ? (
-        <MapSkeleton />
+        <>
+          <MapSkeleton />
+          <CardListSkeleton />
+        </>
       ) : !bounds ? (
         <EmptyState isCompact title="Belum ada gedung" description="Tambahkan gedung di editor peta Digital Twin." />
       ) : (

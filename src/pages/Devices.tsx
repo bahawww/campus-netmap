@@ -264,7 +264,7 @@ export default function Devices({ id }: { id?: string }) {
       />
       {/* Ditarik sebesar padding tab supaya teks tab pertama segaris dengan label daftar */}
       <div className="-ms-(--spacing-3) scroll-fade-x">
-        <TabList value={statusFilter} onChange={(v) => setStatusFilter(v as StatusFilter)} size="sm">
+        <TabList role="tablist" aria-label="Saring status" value={statusFilter} onChange={(v) => setStatusFilter(v as StatusFilter)} size="sm">
           <Tab value="all" label="Semua" />
           <Tab value="up" label="Online" />
           <Tab value="down" label="Mati" />

@@ -528,6 +528,10 @@ export default function Alarms({ id }: { id?: string }) {
   const inActive = selectedId !== null && active.some((a) => a.id === selectedId)
   const inDone = selectedId !== null && done.some((a) => a.id === selectedId)
   const loaded = initTried && !doneLoading
+  // Hitungan tab (riwayat, anomali) tiba belakangan dan melebarkan tab: baris tab tampil sekali saat semuanya siap (maks 1,5 dtk), bukan bergeser (CLS)
+  const [tabsWait, setTabsWait] = useState(true)
+  useEffect(() => { const t = setTimeout(() => setTabsWait(false), 1500); return () => clearTimeout(t) }, [])
+  const tabsReady = (loaded && anomalyHist !== undefined) || !tabsWait
 
   // Tautan dalam ke alarm yang sudah selesai (atau sebaliknya) membuka tab yang memuatnya; berlaku saat seleksi atau datanya berubah
   useEffect(() => {
@@ -597,15 +601,15 @@ export default function Alarms({ id }: { id?: string }) {
           )}
 
           {/* Di bawah sm keempat tab muat tanpa gulir: token jarak tab (padding dan inset garis) dirapatkan lokal */}
-          <TabList value={tab} onChange={(v) => onTab(v as AlarmTab)} className="max-sm:[--spacing-3:4px]">
-            <Tab value="aktif" label="Aktif" endContent={active.length > 0 ? <Ticker value={active.length} /> : undefined} />
-            <Tab value="riwayat" label="Riwayat" endContent={!doneLoading && done.length > 0 ? <Ticker value={done.length} /> : undefined} />
-            <Tab value="maintenance" label="Pemeliharaan" endContent={windows.length > 0 ? <Ticker value={windows.length} /> : undefined} />
-            <Tab value="anomali" label="Anomali" endContent={activeAnomalies > 0 ? <Ticker value={activeAnomalies} /> : undefined} />
+          <TabList role="tablist" aria-label="Tampilan alarm" value={tab} onChange={(v) => onTab(v as AlarmTab)} className={cx('max-sm:[--spacing-3:4px]', tabsReady ? 'fade-in' : 'invisible')}>
+            <Tab value="aktif" panelId="alarm-tabpanel" label="Aktif" endContent={active.length > 0 ? <Ticker value={active.length} /> : undefined} />
+            <Tab value="riwayat" panelId="alarm-tabpanel" label="Riwayat" endContent={!doneLoading && done.length > 0 ? <Ticker value={done.length} /> : undefined} />
+            <Tab value="maintenance" panelId="alarm-tabpanel" label="Pemeliharaan" endContent={windows.length > 0 ? <Ticker value={windows.length} /> : undefined} />
+            <Tab value="anomali" panelId="alarm-tabpanel" label="Anomali" endContent={activeAnomalies > 0 ? <Ticker value={activeAnomalies} /> : undefined} />
           </TabList>
         </SplitBand>
 
-        <div role="tabpanel" aria-label={TAB_LABEL[tab]} className="min-h-0 flex-1">
+        <div role="tabpanel" id="alarm-tabpanel" aria-label={TAB_LABEL[tab]} className="min-h-0 flex-1">
           {tab === 'aktif' && (
             <div className="h-full">
               <AlarmSplit
@@ -639,7 +643,8 @@ export default function Alarms({ id }: { id?: string }) {
                   </>
                 }
                 listState={
-                  !initTried && now === 0 ? (
+                  // Tunggu riwayat juga: hitungan "N terdampak" ikut anak yang sudah selesai, jadi baris tidak berubah lebar sesudah tampil
+                  (!initTried && now === 0) || (doneLoading && done.length === 0) ? (
                     <ListSkeleton label="Memuat daftar alarm aktif…" />
                   ) : !ok && now === 0 ? (
                     <div className="px-(--split-x) py-3">

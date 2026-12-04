@@ -122,7 +122,9 @@ describe('Showcase Opsi 0 — kartu polos dan sparkline KPI (keputusan owner 202
   it('Ringkasan dan Pemantauan memakai Card Astryx lewat Panel, tanpa sparkline di stat tile', () => {
     for (const f of ['Overview', 'Monitoring']) {
       const src = readFileSync(new URL(`../src/pages/${f}.tsx`, import.meta.url), 'utf8')
-      expect(src, f).not.toContain('<StatStrip')
+      // Ringkasan tanpa KPI strip sama sekali; Pemantauan memakai StatStrip bersama tanpa sparkline (spark)
+      if (f === 'Overview') expect(src, f).not.toContain('<StatStrip')
+      else expect(src, f).not.toMatch(/\bspark\s*:|<Sparkline/)
       expect(src, f).not.toContain('variant="plain"')
     }
     const panel = readFileSync(new URL('../src/components/Panel.tsx', import.meta.url), 'utf8')

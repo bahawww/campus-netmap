@@ -26,7 +26,7 @@ import {
   Users,
 } from '../icons'
 import { isOpen, refreshAlarms, useAlarms } from '../alarms'
-import { useMe, useSync } from '../collab'
+import { cachedRole, useMe, useSync } from '../collab'
 import '../rejectNotice'
 import { fmtAgo, refreshLive, SOURCE_NAME, useLive } from '../live'
 import { fmtAge, refreshMetrics, useMetrics, useSyncAge } from '../metrics/client'
@@ -135,12 +135,18 @@ function NavSections() {
 // Kaki rail: Akses (admin) dan Layar dinding, lalu akun di paling bawah
 function RailFooter({ collapsed }: { collapsed: boolean }) {
   const path = useRoute((s) => s.path)
-  const role = useMe((s) => s.role)
+  // Sebelum /api/me menjawab: peran tersimpan tab ini, atau slot kosong setinggi item supaya kaki rail tidak bergeser saat Akses muncul
+  const role = useMe((s) => s.role) ?? cachedRole()
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-col gap-1">
         {role === 'admin' && (
           <SideNavItem href="/akses" label="Akses" icon={<Users aria-hidden="true" className="size-5" />} isSelected={isActive(path, '/akses')} onClick={spa} />
+        )}
+        {role === null && (
+          <div aria-hidden="true" inert className="invisible">
+            <SideNavItem href="/akses" label="Akses" icon={<Users aria-hidden="true" className="size-5" />} />
+          </div>
         )}
         <SideNavItem href="/dinding" label="Layar dinding" icon={<MonitorPlay aria-hidden="true" className="size-5" />} isSelected={isActive(path, '/dinding')} onClick={spa} />
       </div>
@@ -200,6 +206,7 @@ function StatusPill() {
   const triggerRef = useRef<HTMLButtonElement>(null)
 
   const dummy = useMetrics((s) => s.summary?.source === 'dummy')
+  const summaryKnown = useMetrics((s) => s.summary !== undefined)
   const metricsErr = useMetrics((s) => s.error)
   const pollSec = useMetrics((s) => s.summary?.pollSec ?? 30)
   const syncAge = useSyncAge()
@@ -236,6 +243,10 @@ function StatusPill() {
 
   const offline = !!metricsErr || (liveEnabled && !liveOk) || collabStatus === 'offline'
   const stale = !offline && liveEnabled && liveStale
+  // Sumber metrik (Live atau Data contoh) belum diketahui: titik dan label disembunyikan (tetap memakan tempat) sampai ringkasan pertama atau galat metrik tiba, maks 1,5 dtk
+  const [waited, setWaited] = useState(false)
+  useEffect(() => { const t = setTimeout(() => setWaited(true), 1500); return () => clearTimeout(t) }, [])
+  const pending = !summaryKnown && !metricsErr && !waited
 
   let label: string
   let tone: Tone
@@ -299,8 +310,11 @@ function StatusPill() {
           tone === 'error' && 'text-(--color-error)',
         )}
       >
-        <StatusDot variant={tone} label={label} />
-        <span className="max-sm:sr-only">{label}</span>
+        <span className={cx('inline-flex', pending && 'invisible')}><StatusDot variant={tone} label={label} /></span>
+        {/* Lebar dicadangkan untuk label terpanjang ("Data contoh", lewat ::after tanpa teks DOM): pergantian Live/Data contoh tidak menggeser topbar */}
+        <span className="grid max-sm:sr-only after:invisible after:col-start-1 after:row-start-1 after:content-['Data_contoh']">
+          <span className={cx('col-start-1 row-start-1', pending && 'invisible')}>{label}</span>
+        </span>
       </button>
 
       {open && (

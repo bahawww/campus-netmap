@@ -25,6 +25,7 @@ import { KIND_NAME, classifyTopology, patternHealth, type Health, type Pattern }
 import type { DeviceProps, DeviceType } from '../types'
 import { floorName } from '../dataUtil'
 import { AreaChart } from '../formwork/AreaChart'
+import { StatStrip } from '../formwork/StatStrip'
 import { PageHeader } from '../components/PageHeader'
 import { MonitoringSkeleton } from '../components/Skeletons'
 import { ErrorState } from '../components/ErrorState'
@@ -34,7 +35,6 @@ import { Button } from '@astryxdesign/core/Button'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
-import { Section } from '@astryxdesign/core/Section'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Table } from '@astryxdesign/core/Table'
@@ -286,23 +286,8 @@ function Monitoring({ data }: { data: Data }) {
           </div>
         )}
 
-        {/* Anatomi sama dengan StatStrip (garis rambut, 4 kolom per wadah, catatan clamp-2); tes Showcase menahan StatStrip di halaman ini */}
-        <Section variant="transparent" padding={0}>
-          <div className="@container">
-            <div role="group" aria-label="Ringkasan telemetri" className="grid grid-cols-2 rule-t rule-b bg-(--color-bg) @2xl:grid-cols-4">
-              {stats4.map((s, i) => (
-                <div
-                  key={s.id}
-                  className={cx('flex min-w-0 flex-col gap-1 p-5', i % 2 === 0 && 'rule-r', i < 2 && 'rule-b @2xl:border-b-0', i === 1 && '@2xl:rule-r', i === 3 && '@2xl:border-r-0')}
-                >
-                  <div className="truncate text-caption text-(--color-muted)" title={s.label}>{s.label}</div>
-                  <div className="text-value font-figure text-(--color-fg) tabular-nums"><Ticker value={s.value} /></div>
-                  <div className="line-clamp-2 break-words text-caption text-(--color-muted)" title={s.note}>{s.note}</div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </Section>
+        {/* Tile polos tanpa sparkline (keputusan Showcase Opsi 0) */}
+        <StatStrip items={stats4} label="Ringkasan telemetri" />
 
         {/* Baris 1: Grafik telemetri 7 col + Perangkat down berdampak 5 col, berdampingan baru di xl (D8) */}
         <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-12">

@@ -524,7 +524,8 @@ export default function Laporan({ building }: { building?: string }) {
   const title = effective === CAMPUS ? 'Seluruh kampus' : (selRow?.name ?? 'Laporan')
   const showReport = effective === CAMPUS || !!selRow
   const reportLabel = effective === CAMPUS ? `SLA dan uptime per gedung, ${days} hari terakhir` : `SLA dan uptime perangkat ${selRow?.name ?? ''}, ${days} hari terakhir`
-  const period = rep && !loading ? `${fmtDate(rep.from)} s.d. ${fmtDate(rep.to)}` : ''
+  // Tanggal tidak terbelah di tengah saat subjudul membungkus
+  const period = rep && !loading ? <><span className="whitespace-nowrap">{fmtDate(rep.from)}</span> s.d. <span className="whitespace-nowrap">{fmtDate(rep.to)}</span></> : null
 
   const detail = !effective ? null : err ? (
     <div className="p-4 sm:p-6">{retryState}</div>
@@ -554,7 +555,7 @@ export default function Laporan({ building }: { building?: string }) {
           as="h2"
           className="print:hidden"
           title={title}
-          subtitle={period ? `Periode ${days} hari, ${period}.` : `Periode ${days} hari.`}
+          subtitle={period ? <>Periode {days} hari, {period}.</> : `Periode ${days} hari.`}
           actions={
             <>
               <Button
