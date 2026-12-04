@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { readQueryParam, reportPath, shouldTransition, userPath, writeQueryParam } from '../src/router'
+import { isMapMorph, readQueryParam, reportPath, shouldTransition, userPath, writeQueryParam } from '../src/router'
 
 describe('query string helpers (useQueryState)', () => {
   it('readQueryParam membaca nilai valid dan mengembalikan default saat kosong atau tidak valid', () => {
@@ -49,5 +49,17 @@ describe('pudar halaman (M1): hanya saat segmen pertama berganti', () => {
   it('opsi transition eksplisit tetap menang (morf peta netmap-map, atau dimatikan)', () => {
     expect(shouldTransition('/perangkat/AP-1', '/perangkat/AP-2', { transition: true })).toBe(true)
     expect(shouldTransition('/', '/alarm', { transition: false })).toBe(false)
+  })
+})
+
+describe('isMapMorph: View Transitions hanya untuk morf peta ke/dari digital twin', () => {
+  it('Ringkasan atau detail perangkat <-> digital twin: morf', () => {
+    expect(isMapMorph('/', '/digital-twin')).toBe(true)
+    expect(isMapMorph('/perangkat/AP-1', '/digital-twin?node=AP-1')).toBe(true)
+    expect(isMapMorph('/digital-twin', '/alarm')).toBe(true)
+  })
+  it('halaman lain: pudar masuk biasa', () => {
+    expect(isMapMorph('/', '/alarm')).toBe(false)
+    expect(isMapMorph('/alarm', '/perangkat')).toBe(false)
   })
 })

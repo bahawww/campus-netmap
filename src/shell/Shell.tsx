@@ -1,5 +1,5 @@
 // Frame NetTwin di atas Astryx: AppShell + TopNav + SideNav, MobileNav otomatis di bawah lg. Props halaman (crumbs, actions, bleed) tetap sama.
-import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
+import { createContext, lazy, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import { AppShell } from '@astryxdesign/core/AppShell'
 import { Badge } from '@astryxdesign/core/Badge'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
@@ -30,7 +30,8 @@ import { cachedRole, useMe, useSync } from '../collab'
 import '../rejectNotice'
 import { fmtAgo, refreshLive, SOURCE_NAME, useLive } from '../live'
 import { fmtAge, refreshMetrics, useMetrics, useSyncAge } from '../metrics/client'
-import { onLinkClick, useRoute } from '../router'
+import { isSectionChange, onLinkClick, useRoute } from '../router'
+import { createPortal } from 'react-dom'
 import { cx, floating } from '../ui'
 import { Avatar } from '../account/Avatar'
 import { ROLE } from '../account/roles'
@@ -385,11 +386,47 @@ export interface Crumb { label: string; href?: string }
 const IS_APPLE = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent)
 const SHORTCUT = IS_APPLE ? '⌘K' : 'Ctrl K'
 
+type Bleed = boolean | 'split' // isi memenuhi area tanpa padding dan tanpa gulir halaman: true = peta penuh, 'split' = panel terbelah
+type PageChrome = { crumbs: Crumb[]; bleed?: Bleed }
+type Frame = { setPage: (p: PageChrome) => void; actions: HTMLElement | null; mobileActions: HTMLElement | null }
+const FrameCtx = createContext<Frame | null>(null)
+
+// Props chrome per halaman. Di dalam ShellFrame (App) hanya menyetel crumbs/bleed dan memasang actions lewat portal, sehingga sidebar,
+// topbar, dan palette tetap terpasang saat pindah halaman (dulu dibongkar dan dibangun ulang tiap rute: ~60 ms removeChild + render).
+// Tanpa ShellFrame (halaman dirender sendiri, mis. di tes) Shell membungkus dirinya dengan frame.
 export default function Shell({ crumbs, actions, mobileActions, children, bleed }: {
-  crumbs: Crumb[]; actions?: ReactNode; mobileActions?: ReactNode; children: ReactNode
-  bleed?: boolean | 'split' // isi memenuhi area tanpa padding dan tanpa gulir halaman: true = peta penuh, 'split' = panel terbelah
+  crumbs: Crumb[]; actions?: ReactNode; mobileActions?: ReactNode; children: ReactNode; bleed?: Bleed
 }) {
-  // Satu pilihan rail untuk semua halaman: buka/ciut tetap sama saat pindah menu (Shell dipasang ulang tiap halaman)
+  const frame = useContext(FrameCtx)
+  const key = JSON.stringify(crumbs)
+  // Layout effect: frame sudah berganti crumbs/padding sebelum lukisan pertama halaman baru (juga di dalam flushSync view transition)
+  useLayoutEffect(() => { frame?.setPage({ crumbs, bleed }) }, [frame, key, bleed]) // eslint-disable-line react-hooks/exhaustive-deps
+  if (!frame) return <ShellFrame><Shell crumbs={crumbs} actions={actions} mobileActions={mobileActions} bleed={bleed}>{children}</Shell></ShellFrame>
+  return (
+    <>
+      {children}
+      {actions && frame.actions && createPortal(actions, frame.actions)}
+      {mobileActions && frame.mobileActions && createPortal(mobileActions, frame.mobileActions)}
+    </>
+  )
+}
+
+// Frame NetTwin, dipasang sekali di App untuk semua halaman ber-Shell
+export function ShellFrame({ children }: { children: ReactNode }) {
+  const [{ crumbs, bleed }, setPage] = useState<PageChrome>({ crumbs: [{ label: 'Jaringan kampus' }] })
+  const [actionsEl, setActionsEl] = useState<HTMLElement | null>(null)
+  const [mobileActionsEl, setMobileActionsEl] = useState<HTMLElement | null>(null)
+  const frame = useMemo(() => ({ setPage, actions: actionsEl, mobileActions: mobileActionsEl }), [actionsEl, mobileActionsEl])
+  // Wadah gulir kini bertahan antarhalaman: pindah seksi mulai dari atas seperti saat frame masih dipasang ulang; item dalam seksi yang sama tidak
+  const path = useRoute((r) => r.path)
+  const slot = useRef<HTMLDivElement>(null)
+  const prevPath = useRef(path)
+  useLayoutEffect(() => {
+    if (!isSectionChange(prevPath.current, path)) { prevPath.current = path; return }
+    prevPath.current = path
+    for (let el = slot.current?.parentElement; el && el !== document.body; el = el.parentElement) if (el.scrollTop) el.scrollTop = 0
+  }, [path])
+  // Satu pilihan rail untuk semua halaman: buka/ciut tetap sama saat pindah menu
   const [narrow, setNarrow] = useState(isNarrow)
   const [collapsed, setCollapsedState] = useState(() => railCollapsed(isNarrow()))
   const setCollapsed = (v: boolean) => {
@@ -441,7 +478,7 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
     i === 0 && c.label === 'Jaringan kampus' ? { ...c, label: 'NetTwin Kampus' } : c,
   )
   const page = normalizedCrumbs[normalizedCrumbs.length - 1]?.label
-  // Judul tab mengikuti halaman aktif; Shell dirender di setiap halaman, jadi cukup di sini
+  // Judul tab mengikuti halaman aktif
   useEffect(() => {
     document.title = page ? `${page} · Campus Netmap` : 'Campus Netmap'
   }, [page])
@@ -490,8 +527,9 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
                   <span className="max-md:hidden"><Kbd keys="mod+k" /></span>
                 </button>
                 <StatusPill />
-                {actions && <span className="hidden items-center gap-2 lg:flex">{actions}</span>}
-                {mobileActions && <span className="flex items-center gap-2 lg:hidden">{mobileActions}</span>}
+                {/* Slot portal actions halaman (Shell); kosong = tidak memakan celah */}
+                <span ref={setActionsEl} className="hidden items-center gap-2 lg:flex lg:empty:hidden" />
+                <span ref={setMobileActionsEl} className="flex items-center gap-2 empty:hidden lg:hidden" />
                 <ThemeCycle />
               </div>
             )}
@@ -509,8 +547,8 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
       >
         {/* Peta penuh: isi mengisi area main tanpa padding; halaman lain memakai padding standar */}
         {/* data-vt-page: area yang bersilang-pudar saat pindah halaman (M1, tokens.css) */}
-        <div data-vt-page className={cx('min-h-0 min-w-0', bleed ? 'h-full' : 'px-5 pt-4 pb-6 sm:px-8 sm:pt-6 sm:pb-8', 'print:h-auto print:p-0')}>
-          {children}
+        <div ref={slot} data-vt-page className={cx('min-h-0 min-w-0', bleed ? 'h-full' : 'px-5 pt-4 pb-6 sm:px-8 sm:pt-6 sm:pb-8', 'print:h-auto print:p-0')}>
+          <FrameCtx.Provider value={frame}>{children}</FrameCtx.Provider>
         </div>
       </AppShell>
 

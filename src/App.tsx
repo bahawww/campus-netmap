@@ -4,7 +4,7 @@ import { startLive } from './live'
 import { useDataStore } from './dataStore'
 import { startMetrics } from './metrics/client'
 import { navigate, useRoute } from './router'
-import Shell from './shell/Shell'
+import Shell, { ShellFrame } from './shell/Shell'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { PanelSkeleton } from './components/Skeletons'
 import { useTabGlide } from './components/Glide'
@@ -70,11 +70,7 @@ export default function App() {
   const userDetail = /^\/akses\/([^/]+)$/.exec(path)
   // Layar dinding tanpa Shell, termasuk saat chunk-nya dimuat
   const fallback = path === '/dinding' ? null : <Shell crumbs={[{ label: 'Jaringan kampus' }]}><PanelSkeleton /></Shell>
-  // Toast sekali untuk semua halaman, di luar Suspense supaya tetap ada saat chunk dimuat
-  return (
-    <Theme theme={themes[defaultThemeSlug]} mode={mode}>
-    {/* Katalog id-ID menerjemahkan string bawaan Astryx (Wajib, tanggal, dialog) */}
-    <InternationalizationProvider locale="id-ID" messages={{ 'id-ID': idID }}>
+  const routes = (
     <Suspense fallback={fallback}>
       {AstryxSmoke && path === '/__astryx' ? <AstryxSmoke />
         : path === '/' ? <Overview />
@@ -93,6 +89,14 @@ export default function App() {
           </Shell>
         )}
     </Suspense>
+  )
+  // Toast sekali untuk semua halaman, di luar Suspense supaya tetap ada saat chunk dimuat
+  return (
+    <Theme theme={themes[defaultThemeSlug]} mode={mode}>
+    {/* Katalog id-ID menerjemahkan string bawaan Astryx (Wajib, tanggal, dialog) */}
+    <InternationalizationProvider locale="id-ID" messages={{ 'id-ID': idID }}>
+    {/* Chrome (sidebar, topbar, palette) dipasang sekali; halaman hanya mengganti isi. Layar dinding dan halaman cek Astryx tanpa frame. */}
+    {path === '/dinding' || path === '/__astryx' ? routes : <ShellFrame>{routes}</ShellFrame>}
     <LayerProvider toast={{ maxVisible: MAX_VISIBLE }}>
       <Toaster />
     </LayerProvider>
