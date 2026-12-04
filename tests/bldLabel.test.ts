@@ -55,3 +55,12 @@ describe('placeLabels: lebar label', () => {
     expect(p.get('a')?.anchor).toBe('right')
   })
 })
+
+describe('placeLabels: jarak tetap di luar denah sampai zoom 17,5', () => {
+  it('tepi dalam teks samping tidak masuk ke denah di zoom maksimum label', () => {
+    const outline = rect(X, Y, 2.2e-4, 2.2e-4)
+    const r = placeLabels([{ id: 'a', name: 'Lab AK', outline }]).get('a')!.radial
+    const halfPx = (2.2e-4 / 2) * 111320 * Math.cos((Y * Math.PI) / 180) / ((156543.03 * Math.cos((Y * Math.PI) / 180)) / 2 ** 17.5 / 2)
+    expect(r * 13.25).toBeGreaterThanOrEqual(halfPx)
+  })
+})

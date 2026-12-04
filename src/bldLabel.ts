@@ -8,6 +8,9 @@ export type LabelPlace = { anchor: LabelAnchor; radial: number } // radial: jara
 
 const REF_ZOOM = 17
 const FONT_PX = 12.5
+// Label tampil sampai zoom 17,5 (FLOOR_ZOOM); di sana gedung relatif paling besar terhadap huruf (13,25px), jadi jarak em dihitung di situ
+const MAX_ZOOM = 17.5
+const MAX_FONT_PX = 13.25
 const CHAR_EM = 0.6 // lebar rata-rata huruf PlusJakartaSans Bold
 const GAP_PX = 3
 
@@ -41,7 +44,6 @@ export function placeLabels(buildings: readonly { id: string; name: string; outl
     const lines = rows.length
     const w = (Math.max(...rows.map((r) => r.length)) * CHAR_EM * FONT_PX * mPerPx) / 2
     const h = (lines * 1.2 * FONT_PX * mPerPx) / 2
-    const g = GAP_PX * mPerPx
     const others = boxes.filter((_, j) => j !== i)
     const free = (box: Box) => !others.some((o) => hit(box, o))
     const centre = { minX: cx - w, maxX: cx + w, minY: cy - h, maxY: cy + h }
@@ -51,12 +53,15 @@ export function placeLabels(buildings: readonly { id: string; name: string; outl
     if (fits && free(centre)) return out.set(b.id, { anchor: 'center', radial: 0 })
     // Kandidat di luar denah sendiri, sisi kiri dulu (teks Latin terbaca dari kiri), lalu kanan, bawah, atas
     const hw = (own.maxX - own.minX) / 2, hh = (own.maxY - own.minY) / 2
-    const em = (m: number) => m / mPerPx / FONT_PX
+    const mPerPxMax = mPerPx / 2 ** (MAX_ZOOM - REF_ZOOM)
+    const em = (half: number) => (half / mPerPxMax + GAP_PX) / MAX_FONT_PX
+    const at = (r: number) => r * FONT_PX * mPerPx // jarak tepi dalam teks dari pusat gedung di zoom acuan
+    const rx = em(hw), ry = em(hh), dx = at(rx), dy = at(ry)
     const cands: [LabelAnchor, Box, number][] = [
-      ['right', { minX: own.minX - g - 2 * w, maxX: own.minX - g, minY: cy - h, maxY: cy + h }, em(hw + g)],
-      ['left', { minX: own.maxX + g, maxX: own.maxX + g + 2 * w, minY: cy - h, maxY: cy + h }, em(hw + g)],
-      ['top', { minX: cx - w, maxX: cx + w, minY: own.minY - g - 2 * h, maxY: own.minY - g }, em(hh + g)],
-      ['bottom', { minX: cx - w, maxX: cx + w, minY: own.maxY + g, maxY: own.maxY + g + 2 * h }, em(hh + g)],
+      ['right', { minX: cx - dx - 2 * w, maxX: cx - dx, minY: cy - h, maxY: cy + h }, rx],
+      ['left', { minX: cx + dx, maxX: cx + dx + 2 * w, minY: cy - h, maxY: cy + h }, rx],
+      ['top', { minX: cx - w, maxX: cx + w, minY: cy - dy - 2 * h, maxY: cy - dy }, ry],
+      ['bottom', { minX: cx - w, maxX: cx + w, minY: cy + dy, maxY: cy + dy + 2 * h }, ry],
     ]
     // Sisi tanpa tabrakan menang; kalau semua sisi tersentuh, ambil yang irisannya paling kecil asal < separuh luas label
     const area = (x: Box) => (x.maxX - x.minX) * (x.maxY - x.minY)
