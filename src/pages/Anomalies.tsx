@@ -400,7 +400,8 @@ export default function Anomalies() {
                           lead={<StatusDot variant={stateDot(x)} label={anomalyStateLabel(x.state)} />}
                           emphasis={x.state === 'aktif'}
                           title={x.title}
-                          meta={<Meta items={[x.deviceName, when(x.t), anomalyStateLabel(x.state), x.handler]} />}
+                          // Dua baris meta: empat butir satu baris meluber ke kolom skor di layar sempit (OVERLAP)
+                          meta={<><Meta items={[x.deviceName, when(x.t)]} /><Meta items={[anomalyStateLabel(x.state), x.handler]} /></>}
                           trail={<span className={scoreCls(x)}>{num(x.score, 2)}</span>}
                           trailSub={dur(x.durationMin)}
                         />

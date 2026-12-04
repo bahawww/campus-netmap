@@ -124,7 +124,7 @@ function AlarmDetail({ alarm: a, all, edit, now, search, onDone, onManageMaint }
       )}
 
       {/* Satu baris aksi yang membungkus: utama dulu, navigasi keluar terakhir. Di bawah sm tombol mengisi barisnya dan tautan keluar turun ke barisnya sendiri, jadi tidak ada tombol yatim. */}
-      <div className="flex flex-wrap items-center gap-2 max-sm:[&>button]:flex-1">
+      <div className="flex flex-wrap items-center gap-2 max-sm:[&>button]:grow">
         {edit && a.state === 'open' && (
           // Satu-satunya aksen di panel: aksi utama alarm
           <Button label="Tangani" variant="primary" onClick={() => { alarmAction(a.id, 'ack'); toast.success(`Alarm ${name} ditangani.`); onDone() }} />

@@ -337,11 +337,14 @@ export default function Devices({ id }: { id?: string }) {
             className="shrink-0"
           />
         </div>
-        <CheckboxInput
-          label="Port hampir penuh"
-          value={portFilter === 'full'}
-          onChange={(checked) => setPortFilter(checked ? 'full' : 'all')}
-        />
+        {/* Label satu baris: di 1024 (rail + daftar sempit) kolomnya ±150px dan label sempat terbelah dua */}
+        <div className="flex min-w-0 items-center whitespace-nowrap">
+          <CheckboxInput
+            label="Port hampir penuh"
+            value={portFilter === 'full'}
+            onChange={(checked) => setPortFilter(checked ? 'full' : 'all')}
+          />
+        </div>
         </div>
       </div>
     </>
