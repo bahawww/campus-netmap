@@ -64,3 +64,11 @@ describe('placeLabels: jarak tetap di luar denah sampai zoom 17,5', () => {
     expect(r * 13.25).toBeGreaterThanOrEqual(halfPx)
   })
 })
+
+describe('placeLabels: rentang zoom', () => {
+  it('muat di tengah pada zoom 17, tetapi di zoom 16 gedung terlalu kecil sehingga label keluar', () => {
+    const b = [{ id: 'g', name: 'GKS UPA Bahasa', outline: rect(X, Y, 4e-4, 3e-4) }]
+    expect(first(placeLabels(b, 17, 17.5), 'g')?.anchor).toBe('center')
+    expect(first(placeLabels(b, 16, 17), 'g')?.anchor).not.toBe('center')
+  })
+})

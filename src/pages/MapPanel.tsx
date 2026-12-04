@@ -22,6 +22,7 @@ import { enterCls, enterDelay } from '../formwork/styles'
 import { navigate, onLinkClick } from '../router'
 import { useTheme } from '../theme'
 import { cx } from '../ui'
+import { labelSpot, type LabelBox } from '../mapPanelLabel'
 
 const twinPath = (id: string) => `/digital-twin?b=${encodeURIComponent(id)}`
 // Penanda daftar = token yang nilainya sama dengan warna isi gedung di peta (mapPalette.bld)
@@ -69,7 +70,8 @@ export default function MapPanel({ className }: { className?: string }) {
   const boxRef = useRef<HTMLDivElement>(null)
   const [hot, setHot] = useState<{ id: string; x: number; y: number; w: number } | null>(null)
   const [listHot, setListHot] = useState<string | null>(null)
-  const [hiddenLabels, setHiddenLabels] = useState<ReadonlySet<string>>(new Set())
+  // Geser label (piksel) dari titik pusat gedung; gedung yang tidak ada di sini labelnya tidak digambar
+  const [labelOffsets, setLabelOffsets] = useState<ReadonlyMap<string, [number, number]>>(new globalThis.Map())
   const [showEmpty, setShowEmpty] = useState(false)
 
   const byId = useMemo(() => new globalThis.Map((ov?.buildings ?? []).map((b) => [b.id, b])), [ov])
@@ -107,30 +109,29 @@ export default function MapPanel({ className }: { className?: string }) {
     return () => ro.disconnect()
   }, [bounds, bearing])
 
-  // Label gedung yang bertabrakan disembunyikan (greedy: status terburuk, lalu gedung terluas dulu); nama tetap ada di tooltip dan daftar.
-  // Kotak label diukur dari span yang dirender (+2px tiap sisi) dan ditolak bila menimpa label lain atau isi denah gedung lain.
+  // Label gedung ditempatkan greedy (status terburuk, lalu gedung terluas dulu) lewat labelSpot: tidak pernah memotong garis gedung mana pun
+  // (termasuk denahnya sendiri); tanpa posisi bebas label tidak digambar, nama tetap ada di tooltip dan daftar. Ukuran diukur dari span yang dirender.
   const placeLabels = () => {
     const m = mapRef.current
     if (!m || !data) return
-    const fills = m.getLayer('bld-fill') !== undefined // gaya belum memuat lapisan: query dengan layers yang tidak ada melempar galat
     const box = m.getContainer().getBoundingClientRect()
-    const taken: { x0: number; y0: number; x1: number; y1: number }[] = []
-    const hide = new Set<string>()
-    const order = [...data.buildings].sort((a, b) => RANK[byId.get(a.id)?.state ?? 'unknown'] - RANK[byId.get(b.id)?.state ?? 'unknown'] || area(b.outline) - area(a.outline))
-    for (const b of order) {
+    const proj = (p: readonly [number, number]): [number, number] => { const s = m.project([p[0], p[1]]); return [s.x, s.y] }
+    const blds = data.buildings.map((b) => [b.outline, ...(b.holes ?? [])].map((r) => r.map(proj)))
+    const taken: LabelBox[] = []
+    const next = new globalThis.Map<string, [number, number]>()
+    const order = [...data.buildings.keys()].sort((i, j) => RANK[byId.get(data.buildings[i].id)?.state ?? 'unknown'] - RANK[byId.get(data.buildings[j].id)?.state ?? 'unknown'] || area(data.buildings[j].outline) - area(data.buildings[i].outline))
+    for (const i of order) {
+      const b = data.buildings[i]
       const el = m.getContainer().querySelector(`[data-bld-label="${CSS.escape(b.id)}"]`)
       if (!el) continue
       const r = el.getBoundingClientRect()
-      const q = { x0: r.left - box.left - 2, y0: r.top - box.top - 2, x1: r.right - box.left + 2, y1: r.bottom - box.top + 2 }
-      // Label yang terpotong tepi peta disembunyikan juga (nama tetap di tooltip dan daftar)
-      const outside = q.x0 < 0 || q.y0 < 0 || q.x1 > box.width || q.y1 > box.height
-      const hitsLabel = outside || taken.some((t) => q.x0 < t.x1 && t.x0 < q.x1 && q.y0 < t.y1 && t.y0 < q.y1)
-      // Terhadap denah gedung lain kotak dipersempit 2px: menyentuh garis tepi masih boleh, menimpa isi gedung tidak
-      const hitsOther = !hitsLabel && fills && m.queryRenderedFeatures([[q.x0 + 4, q.y0 + 4], [q.x1 - 4, q.y1 - 4]], { layers: ['bld-fill'] }).some((f) => f.properties?.id !== b.id)
-      if (hitsLabel || hitsOther) hide.add(b.id)
-      else taken.push(q)
+      const q = labelSpot(blds, i, r.width, r.height, { w: box.width, h: box.height }, taken)
+      if (!q) continue
+      taken.push(q)
+      const [px, py] = proj(b.center)
+      next.set(b.id, [Math.round((q.x0 + q.x1) / 2 - px), Math.round((q.y0 + q.y1) / 2 - py)])
     }
-    setHiddenLabels((prev) => (prev.size === hide.size && [...hide].every((id) => prev.has(id)) ? prev : hide))
+    setLabelOffsets((prev) => (prev.size === next.size && [...next].every(([id, [x, y]]) => prev.get(id)?.[0] === x && prev.get(id)?.[1] === y) ? prev : next))
   }
 
   const onMove = (e: MapLayerMouseEvent) => {
@@ -215,12 +216,12 @@ export default function MapPanel({ className }: { className?: string }) {
               </Source>
               {/* Label tersembunyi tetap dirender (invisible) agar kotaknya bisa diukur ulang tiap peta diam */}
               {data.buildings.map((b) => (
-                <Marker key={b.id} longitude={b.center[0]} latitude={b.center[1]} anchor="center" style={{ pointerEvents: 'none' }}>
+                <Marker key={b.id} longitude={b.center[0]} latitude={b.center[1]} anchor="center" offset={labelOffsets.get(b.id)} style={{ pointerEvents: 'none' }}>
                   {/* Nama panjang turun ke baris kedua (maks 7em); latar per baris (inline + clone) supaya kotaknya selebar teks, bukan selebar 7em */}
                   <span aria-hidden="true" className="block max-w-[7em] text-center text-micro font-title">
                     <span
                       data-bld-label={b.id}
-                      className={cx('rounded-chip bg-(--color-bg)/85 box-decoration-clone px-1 py-px text-(--color-fg)', hiddenLabels.has(b.id) && 'invisible')}
+                      className={cx('rounded-chip bg-(--color-bg)/85 box-decoration-clone px-1 py-px text-(--color-fg)', !labelOffsets.has(b.id) && 'invisible')}
                     >
                       {b.name.trim()}
                     </span>

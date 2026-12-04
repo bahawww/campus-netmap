@@ -261,7 +261,14 @@ export default function Anomalies() {
                 </span>
               </div>
             }
-            footer={<Meta items={['Sumbu Y mulai dari 0', 'Model: isolation forest per perangkat']} />}
+            footer={
+              // Panel < 28rem (ponsel): dua baris tanpa titik, bukan satu baris yang terpotong
+              <span className="flex min-w-0 flex-col @md:flex-row">
+                <Meta items={['Sumbu Y mulai dari 0']} />
+                <span aria-hidden="true" className="mx-1.5 hidden text-caption text-(--color-subtle) @md:inline">·</span>
+                <Meta items={['Model: isolation forest per perangkat']} />
+              </span>
+            }
           >
             {h ? (
               <div className="fade-in">

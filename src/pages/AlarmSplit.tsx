@@ -248,15 +248,15 @@ export function AlarmSplit({ rows, all, selectedId, edit, now, search, listHeade
 
   const list = listState ?? (ordered.length === 0 ? <div className="fade-in px-(--split-x) py-3">{empty}</div> : (
     // fade-in: daftar memudar masuk saat menggantikan kerangka atau saat filter berganti (key)
-    <div key={listKey} ref={listRef} role="listbox" aria-label="Daftar alarm" onKeyDown={nav.onKeyDown} className="fade-in">
+    <div key={listKey} ref={listRef} role="listbox" aria-label="Daftar alarm" onKeyDown={nav.onKeyDown} className="@container fade-in">
       {ordered.map(({ alarm: a, child }, i) => {
         const id = String(a.id)
         const n = all.filter((x) => x.parent === a.id).length
         const open = a.state === 'open' && !a.suppressed
         const lastChild = child && !ordered[i + 1]?.child
         const parent = child ? all.find((x) => x.id === a.parent) : undefined
-        const parts = [statusText(a), FMT(a.opened), n > 0 && `${n} terdampak`, a.escalations > 0 && `${a.escalations}× Telegram`]
-        const lastPart = parts.filter((x): x is string => !!x).pop()
+        const impact = [n > 0 && `${n} terdampak`, a.escalations > 0 && `${a.escalations}× Telegram`]
+        const lastImpact = impact.filter((x): x is string => !!x).pop()
         return (
           <SplitOption
             key={id}
@@ -272,7 +272,16 @@ export function AlarmSplit({ rows, all, selectedId, edit, now, search, listHeade
               <span className="row-span-3 flex items-center self-center"><StatusDot variant={dotOf(a)} label={alarmStatusTone(a).label} /></span>
               <span className={cx('truncate text-body text-(--color-fg)', open && !child && 'font-title')} title={a.name || a.device}>{a.name || a.device}</span>
               <span className="text-caption tabular-nums whitespace-nowrap text-(--color-muted)">{dur((a.resolved_at ?? now) - a.opened)}</span>
-              <Meta className="col-span-2 tabular-nums" items={parts} lastTitle={lastPart} />
+              {/* Daftar < 24rem (1024px, ponsel): meta dua baris, status · waktu lalu dampak · eskalasi; daftar lebar: satu baris */}
+              <span className="col-span-2 flex min-w-0 flex-col @sm:flex-row">
+                <Meta className="tabular-nums @sm:shrink-0" items={[statusText(a), FMT(a.opened)]} />
+                {lastImpact && (
+                  <>
+                    <span aria-hidden="true" className="mx-1.5 hidden shrink-0 text-caption text-(--color-subtle) @sm:inline">·</span>
+                    <Meta className="tabular-nums" items={impact} lastTitle={lastImpact} />
+                  </>
+                )}
+              </span>
               {child && <span className="sr-only">terdampak oleh {parent ? parent.name || parent.device : 'alarm induk'}</span>}
               {a.note && <span className="col-span-2 truncate text-caption text-(--color-muted)" title={a.note}>{a.note}</span>}
             </span>

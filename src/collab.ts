@@ -95,11 +95,11 @@ export type Role = 'viewer' | 'editor' | 'admin'
 export const me = { name: '…', color: COLORS[ydoc.clientID % COLORS.length] }
 export const useMe = create<{ name: string; username: string; role: Role | null }>(() => ({ name: me.name, username: '', role: null }))
 export const canEdit = (role: Role | null) => role === 'editor' || role === 'admin'
-// Peran terakhir dari /api/me di tab ini, hanya untuk tata letak awal (mis. slot Akses di rail) sebelum /api/me menjawab; halaman masuk/keluar menghapusnya. Otorisasi tetap di server.
+// Peran terakhir dari /api/me di peramban ini (localStorage: tab baru pun langsung tahu), hanya untuk tata letak awal (mis. slot Akses di rail) sebelum /api/me menjawab; halaman masuk/keluar menghapusnya. Otorisasi tetap di server.
 export const ROLE_CACHE_KEY = 'fw.me.role'
 const ROLES: readonly Role[] = ['viewer', 'editor', 'admin']
 export const cachedRole = (): Role | null => {
-  try { const r = sessionStorage.getItem(ROLE_CACHE_KEY); return ROLES.includes(r as Role) ? r as Role : null } catch { return null }
+  try { const r = localStorage.getItem(ROLE_CACHE_KEY); return ROLES.includes(r as Role) ? r as Role : null } catch { return null }
 }
 logArr.observe(() => useLog.setState({ log: logArr.toArray().slice(-300).reverse() }))
 provider.awareness.setLocalStateField('user', { ...me })
@@ -107,7 +107,7 @@ fetch('/api/me').then(authed).then((r) => (r.ok ? r.json() : null)).then((u: { n
   if (!u) return
   me.name = u.name
   useMe.setState({ name: u.name, username: u.username, role: u.role })
-  try { sessionStorage.setItem(ROLE_CACHE_KEY, u.role) } catch { /* abaikan */ }
+  try { localStorage.setItem(ROLE_CACHE_KEY, u.role) } catch { /* abaikan */ }
   provider.awareness.setLocalStateField('user', { ...me })
 }).catch(() => undefined)
 provider.awareness.on('change', ({ added, updated, removed }: { added: number[]; updated: number[]; removed: number[] }) => {

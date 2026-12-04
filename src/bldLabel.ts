@@ -4,15 +4,13 @@ import { bbox, mPerDeg, type Pt } from './geo'
 // jadi label gedung kecil yang dempet tetangga ("Mushola" di tepi GKT) dipindah ke sisi yang kosong lewat text-variable-anchor-offset per fitur.
 // Aturannya: label tidak pernah menimpa garis gedung. Tiap gedung hanya mendapat posisi yang benar-benar bebas, urut dari yang terbaik;
 // kalau tidak ada (gedung kecil terkepung), labelnya tidak digambar di tampilan kampus, sama seperti MapLibre menjatuhkan label yang bertabrakan.
-// Diukur pada zoom acuan 17 (ukuran huruf bld-label 12,5px di sana).
+// Huruf bld-label tumbuh lebih lambat dari gedung saat diperbesar, jadi tiap rentang zoom dihitung terpisah:
+// muat/bebas diuji di zoom bawah rentang (gedung paling kecil terhadap huruf), jarak samping di zoom atas (gedung paling besar).
 export type LabelAnchor = 'center' | 'left' | 'right' | 'top' | 'bottom'
 export type LabelPlace = { anchor: LabelAnchor; radial: number } // radial: jarak em ke arah anchor
 
-const REF_ZOOM = 17
-const FONT_PX = 12.5
-// Label tampil sampai zoom 17,5 (FLOOR_ZOOM); di sana gedung relatif paling besar terhadap huruf (13,25px), jadi jarak em dihitung di situ
-const MAX_ZOOM = 17.5
-const MAX_FONT_PX = 13.25
+// Sama dengan text-size bld-label: interpolasi linear 11px di zoom 16 ke 14px di zoom 18
+export const labelFontPx = (zoom: number) => 11 + 1.5 * (Math.min(18, Math.max(16, zoom)) - 16)
 const CHAR_EM = 0.6 // lebar rata-rata huruf PlusJakartaSans Bold
 const GAP_PX = 3
 
@@ -28,12 +26,13 @@ type Box = { minX: number; maxX: number; minY: number; maxY: number }
 const hit = (a: Box, b: Box) => a.minX < b.maxX && a.maxX > b.minX && a.minY < b.maxY && a.maxY > b.minY
 
 /** Per gedung: posisi bebas urut prioritas; daftar kosong berarti label tidak digambar. Hitungan dalam meter lokal, sumbu y ke utara. */
-export function placeLabels(buildings: readonly { id: string; name: string; outline: readonly Pt[] }[]): Map<string, LabelPlace[]> {
+export function placeLabels(buildings: readonly { id: string; name: string; outline: readonly Pt[] }[], fitZoom = 17, offsetZoom = 17.5): Map<string, LabelPlace[]> {
   const out = new Map<string, LabelPlace[]>()
   if (!buildings.length) return out
   const lat0 = buildings[0].outline[0]?.[1] ?? 0
   const k = mPerDeg(lat0)
-  const mPerPx = (156543.03 * Math.cos((lat0 * Math.PI) / 180)) / 2 ** REF_ZOOM / 2 // tile MapLibre 512px
+  const mPerPx = (156543.03 * Math.cos((lat0 * Math.PI) / 180)) / 2 ** fitZoom / 2 // tile MapLibre 512px
+  const FONT_PX = labelFontPx(fitZoom)
   const boxes = buildings.map((b) => {
     const r = bbox(b.outline as Pt[])
     return { minX: r.minX * k.x, maxX: r.maxX * k.x, minY: r.minY * k.y, maxY: r.maxY * k.y }
@@ -55,9 +54,9 @@ export function placeLabels(buildings: readonly { id: string; name: string; outl
     if (fits && free(centre)) return out.set(b.id, [{ anchor: 'center', radial: 0 }])
     // Kandidat di luar denah sendiri, sisi kiri dulu (teks Latin terbaca dari kiri), lalu kanan, bawah, atas
     const hw = (own.maxX - own.minX) / 2, hh = (own.maxY - own.minY) / 2
-    const mPerPxMax = mPerPx / 2 ** (MAX_ZOOM - REF_ZOOM)
-    const em = (half: number) => (half / mPerPxMax + GAP_PX) / MAX_FONT_PX
-    const at = (r: number) => r * FONT_PX * mPerPx // jarak tepi dalam teks dari pusat gedung di zoom acuan
+    const mPerPxMax = mPerPx / 2 ** (offsetZoom - fitZoom)
+    const em = (half: number) => (half / mPerPxMax + GAP_PX) / labelFontPx(offsetZoom)
+    const at = (r: number) => r * FONT_PX * mPerPx // jarak tepi dalam teks dari pusat gedung di zoom uji
     const rx = em(hw), ry = em(hh), dx = at(rx), dy = at(ry)
     const cands: [LabelAnchor, Box, number][] = [
       ['right', { minX: cx - dx - 2 * w, maxX: cx - dx, minY: cy - h, maxY: cy + h }, rx],

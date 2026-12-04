@@ -2,15 +2,15 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-// Item Akses di kaki rail: peran dari /api/me selalu menang atas peran tersimpan tab ini; sebelum /api/me menjawab hanya slot kosong (CLS), tanpa tautan.
+// Item Akses di kaki rail: peran dari /api/me selalu menang atas peran tersimpan peramban ini; sebelum /api/me menjawab hanya slot kosong (CLS), tanpa tautan.
 // collab.ts membuka WebSocket saat diimpor: arahkan ke port mati, store tetap jalan lokal.
 vi.stubGlobal('location', Object.assign(window.location, { protocol: 'http:', host: '127.0.0.1:1' }))
 const { useMe, ROLE_CACHE_KEY } = await import('../src/collab')
 const { default: Shell } = await import('../src/shell/Shell')
 
 const setup = (role: 'viewer' | 'editor' | 'admin' | null, cached: string | null) => {
-  if (cached) sessionStorage.setItem(ROLE_CACHE_KEY, cached)
-  else sessionStorage.removeItem(ROLE_CACHE_KEY)
+  if (cached) localStorage.setItem(ROLE_CACHE_KEY, cached)
+  else localStorage.removeItem(ROLE_CACHE_KEY)
   useMe.setState({ role })
   render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
 }
@@ -19,7 +19,7 @@ const placeholders = () => document.querySelectorAll('[aria-hidden="true"][inert
 
 afterEach(() => {
   cleanup()
-  sessionStorage.removeItem(ROLE_CACHE_KEY)
+  localStorage.removeItem(ROLE_CACHE_KEY)
   useMe.setState({ role: null })
 })
 
