@@ -1,7 +1,7 @@
 // Alarm sebagai panel terbelah: kiri daftar alarm (akar penyebab diikuti alarm terdampak), kanan detail alarm terpilih
 // (perangkat, garis waktu, catatan, dampak, aksi). Seleksi hidup di URL: /alarm/:id.
 import { useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react'
-import { MapPin, MessageSquare } from '../icons'
+import { ArrowRight, MapPin, MessageSquare } from '../icons'
 import { alarmAction, type Alarm } from '../alarms'
 import { usePending } from '../pending'
 import { buildGraph, impactOf, useAnalysis } from '../analysis'
@@ -138,9 +138,9 @@ function AlarmDetail({ alarm: a, all, edit, now, search, onDone, onManageMaint }
           />
         )}
         {kids.length > 0 && open && (
-          <Button label="Sorot dampak di peta" variant="secondary" icon={<MapPin aria-hidden="true" className="size-4 shrink-0" />} onClick={highlight} />
+          <Button label="Sorot dampak" variant="secondary" icon={<MapPin aria-hidden="true" className="size-4 shrink-0" />} onClick={highlight} />
         )}
-        <Button label="Buka perangkat" variant="secondary" onClick={() => navigate(devicePath(a.device))} />
+        <Button label="Buka perangkat" variant="ghost" endContent={<ArrowRight aria-hidden="true" className="size-4 shrink-0" />} onClick={() => navigate(devicePath(a.device))} />
       </div>
 
       <Panel title="Garis waktu" meta={<span className="whitespace-nowrap text-caption tabular-nums text-(--color-muted)">Durasi {dur((a.resolved_at ?? now) - a.opened)}</span>}>
@@ -195,7 +195,7 @@ function AlarmDetail({ alarm: a, all, edit, now, search, onDone, onManageMaint }
         <dl className="flex flex-col divide-rule">
           {([
             ['Nama', name],
-            ['IP', <span className="font-mono">{feature?.ip || 'tanpa IP'}</span>],
+            ['IP', <span key="ip" className="font-mono">{feature?.ip || 'tanpa IP'}</span>],
             ['Lokasi', where],
             ['Jenis gangguan', a.kind],
           ] as const).map(([k, v]) => (
