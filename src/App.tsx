@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect } from 'react'
+import { Suspense, lazy, useEffect, useState, type ComponentType } from 'react'
 import { startAlarms } from './alarms'
 import { startLive } from './live'
 import { useDataStore } from './dataStore'
@@ -16,23 +16,47 @@ import { LayerProvider } from '@astryxdesign/core/Layer'
 import { themes, defaultThemeSlug } from './astryx-themes'
 import { useTheme } from './theme'
 
-const DigitalTwin = lazy(() => import('./pages/DigitalTwin'))
-const Overview = lazy(() => import('./pages/Overview'))
+// Halaman dimuat malas lalu di-prefetch saat idle. Halaman yang chunk-nya sudah ada dirender langsung, bukan lewat React.lazy:
+// lazy tetap suspend sekali pada render pertamanya, dan fallback (Shell + skeleton) ditahan React ~300 ms, jadi tiap halaman yang
+// pertama dibuka berkedip skeleton di tengah transisi walau chunk-nya sudah terunduh.
+function page<P extends object>(load: () => Promise<{ default: ComponentType<P> }>) {
+  let Ready: ComponentType<P> | undefined
+  const preload = () => load().then((m) => { Ready = m.default; return m })
+  const Lazy = lazy(preload)
+  // Dipilih sekali per mount: berganti tipe di tengah jalan akan me-remount halaman dan membuang state-nya
+  function Page(props: P) {
+    const [C] = useState<ComponentType<P>>(() => Ready ?? Lazy)
+    return <C {...props} />
+  }
+  return Object.assign(Page, { preload })
+}
+const DigitalTwin = page(() => import('./pages/DigitalTwin'))
+const Overview = page(() => import('./pages/Overview'))
 // Halaman cek fondasi Astryx: hanya dev, jadi di-tree-shake dari build produksi
 const AstryxSmoke = import.meta.env.DEV ? lazy(() => import('./pages/AstryxSmoke')) : null
-const Devices = lazy(() => import('./pages/Devices'))
-const Anomalies = lazy(() => import('./pages/Anomalies'))
-const Access = lazy(() => import('./pages/Access'))
-const Account = lazy(() => import('./pages/Account'))
-const Monitoring = lazy(() => import('./pages/Monitoring'))
-const Alarms = lazy(() => import('./pages/Alarms'))
-const Laporan = lazy(() => import('./pages/Laporan'))
-const Kiosk = lazy(() => import('./pages/Kiosk'))
+const Devices = page(() => import('./pages/Devices'))
+const Anomalies = page(() => import('./pages/Anomalies'))
+const Access = page(() => import('./pages/Access'))
+const Account = page(() => import('./pages/Account'))
+const Monitoring = page(() => import('./pages/Monitoring'))
+const Alarms = page(() => import('./pages/Alarms'))
+const Laporan = page(() => import('./pages/Laporan'))
+const Kiosk = page(() => import('./pages/Kiosk'))
+const PAGES = [Overview, Alarms, Devices, DigitalTwin, Laporan, Anomalies, Monitoring, Access, Account, Kiosk] // urutan prefetch: yang paling sering dibuka dulu
 
 export default function App() {
   const path = useRoute((s) => s.path)
   const mode = useTheme((s) => s.mode) // light | dark | system, sama dengan kelas .dark di src/theme.ts
   useEffect(() => { void useDataStore.getState().load(); startLive(); startMetrics(); startAlarms() }, [])
+  useEffect(() => {
+    // Satu chunk per jeda idle agar tidak berebut dengan render halaman pertama
+    const queue = PAGES.map((p) => p.preload)
+    let id = 0
+    const next = () => { const load = queue.shift(); if (load) void load().then(schedule, schedule) }
+    const schedule = () => { id = typeof window.requestIdleCallback === 'function' ? window.requestIdleCallback(next, { timeout: 4000 }) : window.setTimeout(next, 300) }
+    schedule()
+    return () => { queue.length = 0; if (typeof window.cancelIdleCallback === 'function') window.cancelIdleCallback(id); else window.clearTimeout(id) }
+  }, [])
   useTabGlide() // M3: garis bawah tab meluncur di semua halaman
   // Tautan lama /d/<id> (label QR yang sudah tercetak): buka perangkat itu di peta penuh
   const legacy = /^\/d\/([^/]+)$/.exec(path)

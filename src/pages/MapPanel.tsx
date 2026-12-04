@@ -22,7 +22,7 @@ import { enterCls, enterDelay } from '../formwork/styles'
 import { navigate, onLinkClick } from '../router'
 import { useTheme } from '../theme'
 import { cx } from '../ui'
-import { labelSpot, type LabelBox } from '../mapPanelLabel'
+import { calloutSpot, labelSpot, type LabelBox, type Leader } from '../mapPanelLabel'
 
 const twinPath = (id: string) => `/digital-twin?b=${encodeURIComponent(id)}`
 // Penanda daftar = token yang nilainya sama dengan warna isi gedung di peta (mapPalette.bld)
@@ -72,6 +72,8 @@ export default function MapPanel({ className }: { className?: string }) {
   const [listHot, setListHot] = useState<string | null>(null)
   // Geser label (piksel) dari titik pusat gedung; gedung yang tidak ada di sini labelnya tidak digambar
   const [labelOffsets, setLabelOffsets] = useState<ReadonlyMap<string, [number, number]>>(new globalThis.Map())
+  // Garis penunjuk callout (piksel kotak peta) untuk label yang ditaruh jauh dari gedungnya
+  const [leaders, setLeaders] = useState<readonly (Leader & { id: string })[]>([])
   const [showEmpty, setShowEmpty] = useState(false)
 
   const byId = useMemo(() => new globalThis.Map((ov?.buildings ?? []).map((b) => [b.id, b])), [ov])
@@ -110,7 +112,8 @@ export default function MapPanel({ className }: { className?: string }) {
   }, [bounds, bearing])
 
   // Label gedung ditempatkan greedy (status terburuk, lalu gedung terluas dulu) lewat labelSpot: tidak pernah memotong garis gedung mana pun
-  // (termasuk denahnya sendiri); tanpa posisi bebas label tidak digambar, nama tetap ada di tooltip dan daftar. Ukuran diukur dari span yang dirender.
+  // (termasuk denahnya sendiri). Tanpa posisi bebas di dekat gedung, label jadi callout (calloutSpot) setelah semua label biasa, dengan garis
+  // penunjuk ke denahnya; bila itu pun gagal label tidak digambar, nama tetap ada di tooltip dan daftar. Ukuran diukur dari span yang dirender.
   const placeLabels = () => {
     const m = mapRef.current
     if (!m || !data) return
@@ -119,6 +122,13 @@ export default function MapPanel({ className }: { className?: string }) {
     const blds = data.buildings.map((b) => [b.outline, ...(b.holes ?? [])].map((r) => r.map(proj)))
     const taken: LabelBox[] = []
     const next = new globalThis.Map<string, [number, number]>()
+    const lines: (Leader & { id: string })[] = []
+    const later: [number, number, number][] = []
+    const put = (i: number, q: LabelBox) => {
+      taken.push(q)
+      const [px, py] = proj(data.buildings[i].center)
+      next.set(data.buildings[i].id, [Math.round((q.x0 + q.x1) / 2 - px), Math.round((q.y0 + q.y1) / 2 - py)])
+    }
     const order = [...data.buildings.keys()].sort((i, j) => RANK[byId.get(data.buildings[i].id)?.state ?? 'unknown'] - RANK[byId.get(data.buildings[j].id)?.state ?? 'unknown'] || area(data.buildings[j].outline) - area(data.buildings[i].outline))
     for (const i of order) {
       const b = data.buildings[i]
@@ -126,12 +136,19 @@ export default function MapPanel({ className }: { className?: string }) {
       if (!el) continue
       const r = el.getBoundingClientRect()
       const q = labelSpot(blds, i, r.width, r.height, { w: box.width, h: box.height }, taken)
-      if (!q) continue
-      taken.push(q)
-      const [px, py] = proj(b.center)
-      next.set(b.id, [Math.round((q.x0 + q.x1) / 2 - px), Math.round((q.y0 + q.y1) / 2 - py)])
+      if (q) put(i, q)
+      else later.push([i, r.width, r.height])
+    }
+    for (const [i, w, h] of later) {
+      const c = calloutSpot(blds, i, w, h, { w: box.width, h: box.height }, taken, lines)
+      if (!c) continue
+      put(i, c.box)
+      lines.push({ id: data.buildings[i].id, from: c.from, via: c.via, to: c.to })
     }
     setLabelOffsets((prev) => (prev.size === next.size && [...next].every(([id, [x, y]]) => prev.get(id)?.[0] === x && prev.get(id)?.[1] === y) ? prev : next))
+    const rnd = (p: [number, number]) => p.map(Math.round) as [number, number]
+    const snapped = lines.map((l) => ({ id: l.id, from: rnd(l.from), via: l.via && rnd(l.via), to: rnd(l.to) }))
+    setLeaders((prev) => (JSON.stringify(prev) === JSON.stringify(snapped) ? prev : snapped))
   }
 
   const onMove = (e: MapLayerMouseEvent) => {
@@ -229,6 +246,17 @@ export default function MapPanel({ className }: { className?: string }) {
                 </Marker>
               ))}
             </Map>
+            {/* Garis rambut callout: label ke titik kecil di denah gedungnya; tidak memotong gedung atau label lain (calloutSpot) */}
+            {leaders.length > 0 && (
+              <svg aria-hidden="true" className="pointer-events-none absolute inset-0 size-full text-(--color-fg)">
+                {leaders.map((l) => (
+                  <g key={l.id} fill="currentColor" stroke="currentColor" opacity={0.55}>
+                    <polyline points={[l.from, l.via, l.to].filter((p) => p).join(' ')} fill="none" style={{ strokeWidth: 'var(--rule-w)' }} />
+                    <circle cx={l.to[0]} cy={l.to[1]} r={1.5} stroke="none" />
+                  </g>
+                ))}
+              </svg>
+            )}
             {bearing !== 0 && (
               <span className="glass rounded-chip absolute top-2 right-2 flex items-center gap-1 px-2 py-0.5 text-micro font-title text-(--color-muted)">
                 <span aria-hidden="true" className="inline-block" style={{ transform: `rotate(${-bearing}deg)` }}>↑</span> Utara
