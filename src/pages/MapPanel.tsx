@@ -47,6 +47,15 @@ const area = (pts: readonly (readonly [number, number])[]) => Math.abs(pts.reduc
 const stateMatch = (pick: (s: BState) => string | number): ExpressionSpecification =>
   ['match', ['get', 'state'], 'down', pick('down'), 'warn', pick('warn'), 'unknown', pick('unknown'), 'empty', pick('empty'), pick('up')] as ExpressionSpecification
 
+function MapSkeleton() {
+  return (
+    <div role="status" aria-label="Memuat peta kampus" className={cx('relative', MAP_HEIGHT)}>
+      <Skeleton width="100%" height="100%" />
+      <span className="sr-only">Memuat peta kampus…</span>
+    </div>
+  )
+}
+
 export default function MapPanel({ className }: { className?: string }) {
   const data = useDataStore((s) => s.data)
   const dataError = useDataStore((s) => s.error)
@@ -102,6 +111,7 @@ export default function MapPanel({ className }: { className?: string }) {
   const placeLabels = () => {
     const m = mapRef.current
     if (!m || !data) return
+    const fills = m.getLayer('bld-fill') !== undefined // gaya belum memuat lapisan: query dengan layers yang tidak ada melempar galat
     const box = m.getContainer().getBoundingClientRect()
     const taken: { x0: number; y0: number; x1: number; y1: number }[] = []
     const hide = new Set<string>()
@@ -113,7 +123,7 @@ export default function MapPanel({ className }: { className?: string }) {
       const q = { x0: r.left - box.left - 2, y0: r.top - box.top - 2, x1: r.right - box.left + 2, y1: r.bottom - box.top + 2 }
       const hitsLabel = taken.some((t) => q.x0 < t.x1 && t.x0 < q.x1 && q.y0 < t.y1 && t.y0 < q.y1)
       // Terhadap denah gedung lain kotak dipersempit 2px: menyentuh garis tepi masih boleh, menimpa isi gedung tidak
-      const hitsOther = !hitsLabel && m.queryRenderedFeatures([[q.x0 + 4, q.y0 + 4], [q.x1 - 4, q.y1 - 4]], { layers: ['bld-fill'] }).some((f) => f.properties?.id !== b.id)
+      const hitsOther = !hitsLabel && fills && m.queryRenderedFeatures([[q.x0 + 4, q.y0 + 4], [q.x1 - 4, q.y1 - 4]], { layers: ['bld-fill'] }).some((f) => f.properties?.id !== b.id)
       if (hitsLabel || hitsOther) hide.add(b.id)
       else taken.push(q)
     }
@@ -144,15 +154,14 @@ export default function MapPanel({ className }: { className?: string }) {
     >
       {!data && dataError ? (
         <ErrorState title="Gagal memuat peta kampus" description={dataError} onRetry={() => void loadData()} />
-      ) : !data || !ov || !style ? (
-        <div role="status" aria-label="Memuat peta kampus" className={cx('relative', MAP_HEIGHT)}>
-          <Skeleton width="100%" height="100%" />
-          <span className="sr-only">Memuat peta kampus…</span>
-        </div>
+      ) : !data || !ov ? (
+        <MapSkeleton />
       ) : !bounds ? (
         <EmptyState isCompact title="Belum ada gedung" description="Tambahkan gedung di editor peta Digital Twin." />
       ) : (
         <>
+          {/* Daftar gedung tidak menunggu style basemap: kerangka hanya di kotak peta, jadi panel tidak memanjang saat peta siap (CLS) */}
+          {!style ? <MapSkeleton /> : (
           <div
             ref={boxRef}
             role="img"
@@ -230,6 +239,7 @@ export default function MapPanel({ className }: { className?: string }) {
               </div>
             )}
           </div>
+          )}
 
           {/* Kolom mengikuti lebar daftar (@container), bukan viewport: dua kolom hanya bila tiap kartu muat meta satu baris */}
           <div className="@container fade-in">

@@ -1,6 +1,5 @@
 // Alarm, Riwayat, Pemeliharaan & Anomali. Alarm aktif dan riwayat berupa panel terbelah (AlarmSplit, /alarm/:id); pemeliharaan dan anomali tetap halaman penuh.
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent } from 'react'
-import { Wrench } from '../icons'
 import { fetchAlarms, isOpen, maintAction, refreshAlarms, useAlarms, type Alarm, type MaintWindow } from '../alarms'
 import { useDataStore } from '../dataStore'
 import { canEdit, useMe } from '../collab'
@@ -294,7 +293,7 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
         {rows.length === 0 ? (
           <EmptyState
             isCompact
-            icon={<Wrench aria-hidden="true" className="size-4 shrink-0" />}
+            icon={<EmptyFigure name="Cabinet" label="Cabinet: belum ada window maintenance" />}
             title="Tidak ada maintenance"
             description="Window aktif dan terjadwal muncul di sini."
           />
@@ -387,7 +386,7 @@ function AnomaliesTab() {
   return (
     <Panel
       title="Anomali AI terkait"
-      subtitle="Deteksi anomali model isolation forest di atas ambang skor 0.80"
+      subtitle={`Deteksi anomali model isolation forest di atas ambang skor ${num(0.8, 2)}`}
       meta={<Button label="Buka halaman Anomali" variant="secondary" size="sm" onClick={() => navigate('/anomali')} />}
     >
       {metricsError && !history ? (

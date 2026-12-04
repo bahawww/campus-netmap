@@ -11,7 +11,8 @@ import { EmptyFigure, type FigureName } from './EmptyFigure'
 // Panel terbelah gaya Linear/Mail: daftar di kiri (gulir sendiri), detail di kanan. Di bawah lg keduanya jadi dua tampilan
 // bergantian (showDetail) dengan tombol kembali. Posisi gulir daftar dijaga saat detail menutupnya.
 // band: pita halaman di atas kedua kolom (PageHeader density="compact" + tab), dipisah garis rambut.
-// Pita, kepala daftar, dan isi baris berbagi satu inset kiri (--split-x, tokens.css), jadi h1, label daftar, dan lead baris segaris.
+// Pita, kepala daftar, dan isi baris berbagi satu inset kiri (--split-x, tokens.css), jadi h1, label daftar, dan lead baris segaris;
+// inset dan padding atas pita sama dengan talang konten Shell, jadi h1 duduk di x/y yang sama dengan halaman bukan terbelah.
 export function SplitPane({
   listLabel,
   detailLabel,
@@ -97,10 +98,11 @@ export function SplitPane({
     <div className="flex h-full min-h-0 w-full min-w-0 flex-col bg-(--color-bg) print:block print:h-auto">
       {band && <SplitBand hideNarrow={showDetail}>{band}</SplitBand>}
       <div className="flex min-h-0 min-w-0 flex-1 print:block">
+        {/* Lebar daftar = 22rem/24rem isi + 2 x 0,75rem: inset 2rem (sm+) tidak memotong meta baris yang muat di inset 1,25rem */}
         <section
           aria-label={listLabel}
           className={cx(
-            'flex min-h-0 min-w-0 flex-1 flex-col lg:w-88 lg:flex-none lg:rule-r xl:w-96',
+            'flex min-h-0 min-w-0 flex-1 flex-col lg:w-94 lg:flex-none lg:rule-r xl:w-102',
             showDetail && 'max-lg:hidden',
             'print:hidden',
           )}
@@ -144,7 +146,7 @@ export function SplitPane({
 // dirapatkan lokal di TabList) supaya teks tab pertama segaris dengan h1. hideNarrow: di bawah lg dengan detail terbuka, pita disembunyikan.
 export function SplitBand({ hideNarrow, children }: { hideNarrow?: boolean; children: ReactNode }) {
   return (
-    <div className={cx('flex shrink-0 flex-col gap-3 rule-b px-(--split-x) pt-4 pb-3 has-[.astryx-tab-list]:pb-0 [&>.astryx-tab-list]:-ms-(--spacing-3)', hideNarrow && 'max-lg:hidden', 'print:border-0')}>
+    <div className={cx('flex shrink-0 flex-col gap-3 rule-b px-(--split-x) pt-4 pb-3 sm:pt-6 has-[.astryx-tab-list]:pb-0 [&>.astryx-tab-list]:-ms-(--spacing-3)', hideNarrow && 'max-lg:hidden', 'print:border-0')}>
       {children}
     </div>
   )

@@ -143,7 +143,7 @@ function AlarmDetail({ alarm: a, all, edit, now, search, onDone, onManageMaint }
         <Button label="Buka perangkat" variant="secondary" onClick={() => navigate(devicePath(a.device))} />
       </div>
 
-      <Panel title="Garis waktu" meta={<span className="tabular-nums whitespace-nowrap">Durasi {dur((a.resolved_at ?? now) - a.opened)}</span>}>
+      <Panel title="Garis waktu" meta={<span className="whitespace-nowrap text-caption tabular-nums text-(--color-muted)">Durasi {dur((a.resolved_at ?? now) - a.opened)}</span>}>
         {/* Rel garis rambut lewat pusat titik: tiap langkah menggambar separuh atas (::after) dan separuh bawah (::before) */}
         <ol className="flex flex-col">
           {steps.map((s) => (

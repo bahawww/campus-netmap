@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { readFileSync } from 'node:fs'
+import { URL as NodeURL, fileURLToPath } from 'node:url'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
@@ -71,7 +72,7 @@ describe('pemetaan nada status kartu Kiosk', () => {
 })
 
 describe('kontrak keterbacaan Kiosk TV/proyektor (Opsi 0)', () => {
-  const src = readFileSync('src/pages/Kiosk.tsx', 'utf8')
+  const src = readFileSync(fileURLToPath(new NodeURL('../src/pages/Kiosk.tsx', import.meta.url)), 'utf8') // URL Node: global URL di happy-dom milik jendela uji
   const code = stripComments(src)
 
   it('tidak memuat teks di bawah 14px atau text-[Npx]', () => {
@@ -150,7 +151,7 @@ describe('kontrak keterbacaan Kiosk TV/proyektor (Opsi 0)', () => {
     expect(html).toContain('Perangkat bermasalah')
     expect(html).toContain('Data basi')
     expect(html).not.toContain('DATA BASI')
-  })
+  }, 30_000) // render halaman memuat seluruh pohon modul Astryx: ~4,5 dtk sendirian, lebih di bawah beban paralel
 })
 
 describe('DD3: zona alarm menghitung "+N alarm lainnya" dari konstanta SHOWN yang sama dengan slice', () => {
@@ -177,5 +178,5 @@ describe('DD3: zona alarm menghitung "+N alarm lainnya" dari konstanta SHOWN yan
       useDataStore.setState({ data: null, error: undefined })
       useAlarms.setState({ active: [] })
     }
-  })
+  }, 30_000) // render halaman memuat seluruh pohon modul Astryx: ~4,5 dtk sendirian, lebih di bawah beban paralel
 })

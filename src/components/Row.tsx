@@ -1,12 +1,13 @@
 // Anatomi baris daftar (PLAN D4) dan sel angka (D5) bersama: satu grid lead | judul+meta | trail untuk semua daftar,
 // supaya badge, judul, dan angka di satu daftar mulai di x yang sama.
-import { Fragment, type ButtonHTMLAttributes, type CSSProperties, type ElementType, type HTMLAttributes, type ReactNode } from 'react'
+import { Fragment, useState, type ButtonHTMLAttributes, type CSSProperties, type ElementType, type HTMLAttributes, type ReactNode } from 'react'
 import { cx } from '../ui'
 
 // Meta baris: item dipisah titik tengah. Item falsy dibuang; semua item tidak menyusut kecuali yang terakhir,
 // yang terpotong dengan title (lastTitle, atau teksnya sendiri bila string). Pemisah sebelum item terakhir adalah teks semu
 // (meta-sep) di dalam elemen yang terpotong: bila baris terlalu sempit, item dan titiknya hilang bersama, tanpa · menggantung.
 export function Meta({ items, lastTitle, className }: { items: readonly ReactNode[]; lastTitle?: string; className?: string }) {
+  // Angka 0 sengaja ikut dibuang (pola `n && '…'`): meta "0 alarm" tidak berguna di baris
   const shown = items.filter((x) => x !== null && x !== undefined && x !== false && x !== '' && x !== 0)
   return (
     <span className={cx('flex min-w-0 items-center text-caption text-(--color-muted)', className)}>
@@ -28,8 +29,14 @@ export function Meta({ items, lastTitle, className }: { items: readonly ReactNod
 }
 
 // Angka yang berganti (M10): span ber-key nilai memutar ulang animasi tick. Bukan untuk jam atau "x dtk lalu".
+// Render pertama tanpa tick, begitu pula data pertama yang menggantikan placeholder ('-'/'—'): animasi hanya saat nilai berganti.
+const PLACEHOLDER = new Set(['', '-', '—'])
 export function Ticker({ value, children, className }: { value: string | number; children?: ReactNode; className?: string }) {
-  return <span key={String(value)} className={cx('tick inline-block tabular-nums', className)}>{children ?? value}</span>
+  const key = String(value)
+  const [prev, setPrev] = useState(key)
+  const [changed, setChanged] = useState(false)
+  if (prev !== key) { setPrev(key); if (!PLACEHOLDER.has(prev)) setChanged(true) }
+  return <span key={key} className={cx(changed && 'tick', 'inline-block tabular-nums', className)}>{children ?? value}</span>
 }
 
 // Sel angka (D5): slot ikon 16px selalu ada di KIRI angka, jadi digit sejajar walau sebagian baris tanpa ikon.

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowRight } from '../icons'
+import { ArrowRight, Cable, Server } from '../icons'
 import type { Data } from '../dataStore'
 import { buildGraph, impactOf, shortestPath, spofRisks, useAnalysis } from '../analysis'
 import { coverageCached } from '../coverage'
@@ -255,10 +255,14 @@ function SpofSection({ data, g }: { data: Data; g: ReturnType<typeof buildGraph>
               className={cx(rowBtn, i >= 15 && enterCls)}
               style={i >= 15 ? enterDelay(i - 15) : undefined}
               onClick={() => setHl(r.hl)}
-              leadWidth="5rem"
-              lead={<Badge variant="warning" label={r.kind === 'device' ? 'Perangkat' : 'Kabel'} />}
-              // nama kabel "Switch 19 ↔ Router 9" boleh dua baris: identitas SPOF tidak boleh terpotong di panel sempit
-              title={<span className="line-clamp-2 whitespace-normal" title={r.title}>{r.title}</span>}
+              // Lead ikon 16px (bukan badge teks 5rem) supaya nama kabel "Switch 19 ↔ Router 9" muat satu baris; jenis tetap terbaca pembaca layar
+              lead={
+                <span className="inline-flex text-(--color-warning)">
+                  {r.kind === 'device' ? <Server aria-hidden="true" className="size-4" /> : <Cable aria-hidden="true" className="size-4" />}
+                  <span className="sr-only">{r.kind === 'device' ? 'Perangkat' : 'Kabel'}</span>
+                </span>
+              }
+              title={r.title}
               meta={<Meta items={r.meta} />}
               trail={<span className="font-title">{r.n}</span>}
               trailSub="perangkat"

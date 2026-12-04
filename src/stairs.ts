@@ -1,4 +1,5 @@
 import { bbox, center, mPerDeg, open, orientStair, rectRing, stairRails, stairRun, stairSteps, type Pt } from './geo'
+import { num } from './format'
 import { riseBetween } from './links'
 import type { Building, Rooms, RoomProps, StairShape } from './types'
 import { uid } from './uid'
@@ -89,10 +90,10 @@ export function stairSpec(p: Pick<RoomProps, 'shape' | 'ramp' | 'axis' | 'rev' |
   const run = stairRun(open(ring as Pt[]), p.axis, p.rev).lenM * FLIGHT[shape]
   if (p.ramp) {
     const slope = rise / run
-    return { rise, run, risers: 0, riser: 0, tread: 0, warn: slope > 1 / 12 ? `Landai ${(slope * 100).toFixed(0)}% (maks. 8%, butuh lajur ${(rise * 12).toFixed(1)} m)` : '' }
+    return { rise, run, risers: 0, riser: 0, tread: 0, warn: slope > 1 / 12 ? `Landai ${num(slope * 100)}% (maks. 8%, butuh lajur ${num(rise * 12, 1)} m)` : '' }
   }
   const risers = Math.max(2, Math.ceil(rise / 0.175)), riser = rise / risers, tread = run / (risers - 1)
-  const warn = riser > 0.18 ? 'Optrede > 18 cm' : tread < 0.25 ? `Terlalu curam: antrede ${(tread * 100).toFixed(0)} cm (butuh lajur ≥ ${(0.25 * (risers - 1)).toFixed(1)} m)` : 2 * riser + tread > 0.66 ? 'Antrede terlalu lebar (2R+G > 66 cm)' : ''
+  const warn = riser > 0.18 ? 'Optrede > 18 cm' : tread < 0.25 ? `Terlalu curam: antrede ${num(tread * 100)} cm (butuh lajur ≥ ${num(0.25 * (risers - 1), 1)} m)` : 2 * riser + tread > 0.66 ? 'Antrede terlalu lebar (2R+G > 66 cm)' : ''
   return { rise, run, risers, riser, tread, warn }
 }
 

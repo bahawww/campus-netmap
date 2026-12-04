@@ -2,6 +2,7 @@ import type { Feature, FeatureCollection, Point } from 'geojson'
 import { create } from 'zustand'
 import { areaM2, center, floorShape, halfwayAlong, linkPath, open, pointInRing, polysOverlap, unionPolys, type Pt } from './geo'
 import { outsideShape, shapeInsideBuilding } from './dataFloor'
+import { num } from './format'
 import { stairInfo, stairSpec } from './stairs'
 import type { Data } from './dataStore'
 import { linkMeta } from './links'
@@ -57,7 +58,7 @@ export function findIssues(d: Data): Issue[] {
       // dinding bersama dengan selisih koordinat sangat kecil juga terdeteksi polysOverlap: hitung luas irisan nyata (A + B − gabungan)
       const u = unionPolys([rings[i], rings[j]])
       const ov = u ? areaM2(rings[i]) + areaM2(rings[j]) - areaM2(u) : 0
-      if (ov >= 0.5) add('warn', `"${rs[i].properties.name || 'tanpa nama'}" menimpa "${rs[j].properties.name || 'tanpa nama'}" (±${ov.toFixed(1)} m²)`, rs[i], [rs[i].properties.id, rs[j].properties.id], `ov-${rs[i].properties.id}-${rs[j].properties.id}`)
+      if (ov >= 0.5) add('warn', `"${rs[i].properties.name || 'tanpa nama'}" menimpa "${rs[j].properties.name || 'tanpa nama'}" (±${num(ov, 1)} m²)`, rs[i], [rs[i].properties.id, rs[j].properties.id], `ov-${rs[i].properties.id}-${rs[j].properties.id}`)
     }
   })
   // perangkat
@@ -75,8 +76,8 @@ export function findIssues(d: Data): Issue[] {
     else if (p.type === 'switch' && u.total === null) add('warn', `${p.name}: data port belum diisi`, f, [p.id], `noport-${p.id}`)
     if (p.type === 'switch' && p.poeBudgetW !== undefined) {
       const poe = poeUsage(p.id, d.devices.features, d.links)
-      if (poe.over) add('err', `${p.name}: pemakaian PoE ${Number(poe.used.toFixed(1))} W melebihi anggaran ${poe.budget} W`, f, [p.id], `poe-${p.id}`)
-      else if (poe.warn) add('warn', `${p.name}: pemakaian PoE ${Number(poe.used.toFixed(1))}/${poe.budget} W (${Math.round(poe.pct ?? 0)}%)`, f, [p.id], `poe-${p.id}`)
+      if (poe.over) add('err', `${p.name}: pemakaian PoE ${num(poe.used, 1)} W melebihi anggaran ${poe.budget} W`, f, [p.id], `poe-${p.id}`)
+      else if (poe.warn) add('warn', `${p.name}: pemakaian PoE ${num(poe.used, 1)}/${poe.budget} W (${Math.round(poe.pct ?? 0)}%)`, f, [p.id], `poe-${p.id}`)
     }
   }
   const devById = new Map(d.devices.features.map((f) => [f.properties.id, f]))
@@ -86,8 +87,8 @@ export function findIssues(d: Data): Issue[] {
     if (!a || !b) continue
     const m = linkMeta(l, a, b).meters
     const label = l.label || `${a.properties.name} ↔ ${b.properties.name}`
-    if (m > 100) out.push({ key: `utp-${l.id}`, sev: 'err', text: `Kabel UTP ${label}: ${m.toFixed(1)} m (> 100 m)`, bid: a.properties.building, level: a.properties.level, ids: [l.id] })
-    else if (m > 90) out.push({ key: `utp-${l.id}`, sev: 'warn', text: `Kabel UTP ${label}: ${m.toFixed(1)} m (> 90 m)`, bid: a.properties.building, level: a.properties.level, ids: [l.id] })
+    if (m > 100) out.push({ key: `utp-${l.id}`, sev: 'err', text: `Kabel UTP ${label}: ${num(m, 1)} m (> 100 m)`, bid: a.properties.building, level: a.properties.level, ids: [l.id] })
+    else if (m > 90) out.push({ key: `utp-${l.id}`, sev: 'warn', text: `Kabel UTP ${label}: ${num(m, 1)} m (> 90 m)`, bid: a.properties.building, level: a.properties.level, ids: [l.id] })
   }
   byIp.forEach((fs, ip) => { if (fs.length > 1) add('err', `IP ${ip} dipakai ${fs.length} perangkat: ${fs.map((f) => f.properties.name).join(', ')}`, fs[0], fs.map((f) => f.properties.id), `dup-${ip}`) })
   out.push(...rackIssues(d.devices.features.map((f) => f.properties)))

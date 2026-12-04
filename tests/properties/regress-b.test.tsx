@@ -144,5 +144,5 @@ describe('regress-b: regresi peta & render alarm', () => {
       }),
       { numRuns: 60 },
     )
-  })
+  }, 30_000) // render halaman memuat seluruh pohon modul Astryx: ~4,5 dtk sendirian, lebih di bawah beban paralel
 })

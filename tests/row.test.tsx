@@ -55,15 +55,25 @@ describe('NumCell', () => {
 })
 
 describe('Ticker', () => {
-  it('span ber-key nilai: nilai baru memasang elemen baru (animasi tick diputar ulang)', () => {
+  it('span ber-key nilai: tanpa tick saat pasang, nilai baru memasang elemen baru dengan tick', () => {
     const { container, rerender } = render(<Ticker value={140} />)
     const first = container.firstElementChild
-    expect(first?.className).toContain('tick')
+    expect(first?.className).not.toContain('tick')
     rerender(<Ticker value={140} />)
     expect(container.firstElementChild).toBe(first)
+    expect(first?.className).not.toContain('tick')
     rerender(<Ticker value={141} />)
     expect(container.firstElementChild).not.toBe(first)
+    expect(container.firstElementChild?.className).toContain('tick')
     expect(container.textContent).toBe('141')
+  })
+
+  it('data pertama yang menggantikan placeholder tidak memutar tick', () => {
+    const { container, rerender } = render(<Ticker value="-" />)
+    rerender(<Ticker value="32 %" />)
+    expect(container.firstElementChild?.className).not.toContain('tick')
+    rerender(<Ticker value="33 %" />)
+    expect(container.firstElementChild?.className).toContain('tick')
   })
 })
 

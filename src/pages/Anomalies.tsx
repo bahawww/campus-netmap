@@ -182,7 +182,7 @@ export default function Anomalies() {
       <div className="mx-auto flex max-w-[1440px] flex-col gap-6">
         <PageHeader
           title="Anomali AI"
-          subtitle="Deteksi perilaku menyimpang per perangkat berbasis model isolation forest (ambang skor 0.80)."
+          subtitle={`Deteksi perilaku menyimpang per perangkat berbasis model isolation forest (ambang skor ${num(0.8, 2)}).`}
           actions={h && (
             <Meta
               className="tabular-nums"
@@ -219,7 +219,7 @@ export default function Anomalies() {
                 id: 'act',
                 label: 'Anomali aktif',
                 value: String(active.length),
-                note: active.length ? `${activeCrit} kritis, ambang 0.80` : 'tidak ada di atas ambang 0.80',
+                note: active.length ? `${activeCrit} kritis, ambang ${num(0.8, 2)}` : `tidak ada di atas ambang ${num(0.8, 2)}`,
               },
               {
                 id: 'week',
@@ -253,7 +253,7 @@ export default function Anomalies() {
               <div className="flex items-center gap-3 text-caption text-(--color-muted)">
                 <span className="inline-flex items-center gap-2">
                   <span aria-hidden="true" className="inline-block size-2 rounded-none bg-(--color-chart-critical)" />
-                  Kritis (0.90+)
+                  Kritis ({num(0.9, 2)}+)
                 </span>
                 <span className="inline-flex items-center gap-2">
                   <span aria-hidden="true" className="inline-block size-2 rounded-none bg-(--color-chart-warning)" />
@@ -283,7 +283,7 @@ export default function Anomalies() {
           <Panel
             className="xl:col-span-4"
             title="Sedang aktif"
-            meta={h ? <span className="text-caption tabular-nums text-(--color-muted)"><Ticker value={active.length} /> aktif</span> : undefined}
+            subtitle={h ? <><Ticker value={active.length} /> aktif</> : undefined}
           >
             {!h ? (
               <div className="flex flex-col gap-2">
@@ -314,7 +314,7 @@ export default function Anomalies() {
               <EmptyState
                 isCompact
                 title="Tidak ada anomali aktif"
-                description="Semua perangkat berada di bawah ambang skor anomali 0.80."
+                description={`Semua perangkat berada di bawah ambang skor anomali ${num(0.8, 2)}.`}
               />
             )}
           </Panel>

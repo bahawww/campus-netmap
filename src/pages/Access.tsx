@@ -435,7 +435,7 @@ function UserDetail({ u, self, now, log, onDone }: { u: AuditUser; self: boolean
   const refDate = log.status === 'ready' ? new Date(log.at).toDateString() : ''
   const recent = mine.slice(0, 8)
   return (
-    <div className="flex w-full max-w-4xl flex-col gap-4 px-5 py-4 sm:px-8 sm:py-6">
+    <div className="flex w-full max-w-4xl flex-col gap-4 p-4 sm:p-6">
       <PageHeader
         as="h2"
         title={u.name}
@@ -760,8 +760,16 @@ export default function Access({ user }: { user?: string }) {
 
   const resetUserFilters = () => { setUserSearch(''); setUserRole('semua') }
 
+  const disabledCount = users.filter((u) => u.disabled).length
   const usersHeader = (
     <>
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="text-body font-title text-(--color-fg)">Daftar pengguna</span>
+        {usersState.status === 'ready' && (
+          // Jumlah per peran sudah di kontrol filter; yang tersisa hanya akun nonaktif (bila ada)
+          <Meta className="shrink-0 tabular-nums" items={[disabledCount > 0 && `${disabledCount} nonaktif`, `${filteredUsers.length} dari ${users.length}`]} />
+        )}
+      </div>
       <TextInput
         type="search"
         label="Cari pengguna"
@@ -779,12 +787,6 @@ export default function Access({ user }: { user?: string }) {
           <SegmentedControlItem key={r} value={r} label={`${ROLE[r].label} ${users.filter((u) => u.role === r).length}`} />
         ))}
       </SegmentedControl>
-      {usersState.status === 'ready' && (
-        <Meta
-          className="tabular-nums"
-          items={[`${filteredUsers.length} dari ${users.length} akun`, `${users.filter((u) => u.role === 'admin' && !u.disabled).length} admin aktif`, `${users.filter((u) => u.disabled).length} nonaktif`]}
-        />
-      )}
     </>
   )
 
@@ -846,13 +848,13 @@ export default function Access({ user }: { user?: string }) {
     )
 
   const usersDetail = adding ? (
-    <div className="w-full max-w-4xl px-5 py-4 sm:px-8 sm:py-6">
+    <div className="w-full max-w-4xl p-4 sm:p-6">
       <AddUser onDone={() => setAdding(false)} onCancel={() => setAdding(false)} refresh={retryUsers} />
     </div>
   ) : selUser ? (
     <UserDetail key={selUser.username} u={selUser} self={selUser.username === myUsername} now={usersAt} log={logState} onDone={retryUsers} />
   ) : user ? (
-    <div className="w-full max-w-4xl px-5 py-4 sm:px-8 sm:py-6">
+    <div className="w-full max-w-4xl p-4 sm:p-6">
       {usersState.status === 'ready' ? (
         <EmptyState
           title="Pengguna tidak ditemukan"

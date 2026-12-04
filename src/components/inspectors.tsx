@@ -21,7 +21,7 @@ import { toast } from '../toast'
 import type { Doors, Devices, Link } from '../types'
 import type { Data } from '../dataStore'
 import { floorLabel } from '../dataUtil'
-import { unit } from '../format'
+import { num, unit } from '../format'
 
 // Panel properti objek terpilih di editor: kabel, pintu, perangkat. Ruangan/tangga ada di SelectionInspector.
 // Isian angka: disimpan saat Enter atau keluar dari kotak, Esc = kembalikan
@@ -208,7 +208,7 @@ export function DeviceInspector({ dev }: { dev: Devices['features'][number] }) {
         return (
           <details className="group mt-2 text-caption" open={over || !!poe?.over}>
             <summary className={summary}>
-              <span>Port{dev.properties.ports !== undefined ? ` · ${used}/${dev.properties.ports} terpakai` : ''}{poe?.budget !== null && poe ? ` · PoE ${Number(poe.used.toFixed(1))}/${poe.budget} W` : ''}</span>
+              <span>Port{dev.properties.ports !== undefined ? ` · ${used}/${dev.properties.ports} terpakai` : ''}{poe?.budget !== null && poe ? ` · PoE ${num(poe.used, 1)}/${poe.budget} W` : ''}</span>
               {(over || poe?.over) && <AlertTriangle aria-hidden="true" className="ml-1 size-4 shrink-0 text-(--color-error)" />}
             </summary>
             <label className={labelCls}>Jumlah port <input className={input} type="number" min="0" value={dev.properties.ports ?? ''} onChange={(e) => updateDevice(dev.properties.id, { ports: e.target.value === '' ? undefined : Number(e.target.value) })} /></label>

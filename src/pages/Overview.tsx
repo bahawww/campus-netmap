@@ -47,7 +47,12 @@ const RANGE_SUB: Record<Range, string> = {
 const MapPanel = lazy(() => import('./MapPanel'))
 function MapPanelFallback({ className }: { className?: string }) {
   return (
-    <Panel title="Peta kampus" subtitle="Warna gedung mengikuti perangkat terburuknya" className={className}>
+    <Panel
+      title="Peta kampus"
+      subtitle="Warna gedung mengikuti perangkat terburuknya"
+      className={className}
+      footer={<span className="text-caption text-(--color-muted)">Klik gedung untuk membuka digital twin dengan gedung itu terpilih</span>}
+    >
       <div role="status" aria-label="Memuat peta kampus" className="h-[340px] sm:h-[420px] lg:h-[480px]">
         <Skeleton width="100%" height="100%" radius={2} />
         <span className="sr-only">Memuat peta kampus…</span>
@@ -241,7 +246,9 @@ function ThroughputCard({ className }: { className?: string }) {
       subtitle={RANGE_SUB[range]}
       meta={<>{legendBtn('In', 'Masuk', false)}{legendBtn('Out', 'Keluar', true)}</>}
       footer={
-        t && <Meta className="tabular-nums" items={[`Puncak ${num(t.peak.value, 1)}${THIN_SP}Gbps ${range === '7d' ? `hari ${t.peak.at}` : `pukul ${t.peak.at}`}`, 'Sumbu Y mulai dari 0']} />
+        // Selagi memuat, strip footer sudah ada setinggi satu baris caption: kartu tidak memanjang saat data tiba (CLS)
+        t ? <Meta className="tabular-nums" items={[`Puncak ${num(t.peak.value, 1)}${THIN_SP}Gbps ${range === '7d' ? `hari ${t.peak.at}` : `pukul ${t.peak.at}`}`, 'Sumbu Y mulai dari 0']} />
+          : <Skeleton width={224} height={16} radius={2} />
       }
     >
       {t ? (

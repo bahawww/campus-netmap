@@ -179,8 +179,12 @@
      .dark ada di elemen yang sama (html), jadi color-mix membaca --fw-fg tema aktif. */
   --rule-w: 1px;
   --rule-color: color-mix(in oklab, var(--fw-fg) 12%, transparent);
-  /* Inset kiri panel terbelah: pita (h1), kepala daftar, dan isi baris mulai di x yang sama (= talang halaman sempit, px-5) */
+  /* Inset kiri panel terbelah: pita (h1), kepala daftar, dan isi baris mulai di x yang sama, sama dengan talang konten
+     Shell (px-5, sm:px-8) supaya h1 halaman terbelah dan bukan terbelah tidak melompat saat berpindah menu */
   --split-x: 1.25rem;
+}
+@media (min-width: 40rem) {
+  :root { --split-x: 2rem; }
 }
 /* Layar 2x: garis 0.5px (satu piksel perangkat), sedikit lebih pekat supaya tetap terbaca */
 @media (min-resolution: 2dppx) {
