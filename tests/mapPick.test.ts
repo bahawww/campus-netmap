@@ -49,6 +49,7 @@ vi.mock('react-map-gl/maplibre', () => {
     once: vi.fn(),
     isMoving: () => false,
     isStyleLoaded: () => true,
+    loaded: () => false, // scan label tepi (MapView) menunggu idle; harness tidak pernah idle
     easeTo: mapMock.easeTo,
     flyTo: vi.fn(),
     fitBounds: vi.fn(),
