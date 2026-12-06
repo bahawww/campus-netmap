@@ -1,4 +1,4 @@
-import type { Building, Rooms } from '../types'
+import type { Building, DeviceProps, Rooms } from '../types'
 import { close, floorShape, mPerDeg, open, stairRails, type Pt } from '../geo'
 import { elevation, floorH, riseBetween } from '../links'
 import { stairInfo, stairParts, stairSpec, type StairInfo } from '../stairs'
@@ -65,6 +65,39 @@ function stairStepFeatures(bid: string, r: Rooms['features'][number], it: StairI
       const box: Pt[] = [lerpPt(l0, l1, t0), lerpPt(l0, l1, t1), lerpPt(r0, r1, t1), lerpPt(r0, r1, t0)]
       out.push({ type: 'Feature', properties: { id: bid, level: L, kind: 'step', z0, off: SLAB_H, offTop, fh: zFrom + t1 * (zTo - zFrom), odd: i % 2 === 1 }, geometry: { type: 'Polygon', coordinates: [close(box)] } })
     }
+  }
+  return out
+}
+
+export type RoomHealth = 'up' | 'warn' | 'down' | 'unknown'
+export interface TwinRoomFloor { level: number; z0: number; ring: Pt[]; health: RoomHealth }
+
+// Lantai ruangan non-void yang berisi perangkat, diwarnai menurut status perangkat di dalamnya (via DeviceProps.room)
+export function buildTwinRoomFloors(
+  rooms: Rooms['features'],
+  devices: readonly DeviceProps[],
+  buildingId: string,
+  healthOf: (devs: readonly DeviceProps[]) => RoomHealth | 'empty',
+): TwinRoomFloor[] {
+  const byKey = new Map<string, DeviceProps[]>()
+  for (const d of devices) {
+    if (d.building !== buildingId || d.level < 0 || !d.room) continue
+    const k = `${d.level}\0${d.room}`
+    const arr = byKey.get(k)
+    if (arr) arr.push(d)
+    else byKey.set(k, [d])
+  }
+  const out: TwinRoomFloor[] = []
+  for (const r of rooms) {
+    const p = r.properties
+    if (p.building !== buildingId || p.level < 0 || (p.kind !== 'room' && p.kind !== 'corridor') || !p.name) continue
+    const ds = byKey.get(`${p.level}\0${p.name}`)
+    if (!ds?.length) continue
+    const health = healthOf(ds)
+    if (health === 'empty') continue
+    const ring = open(r.geometry.coordinates[0] as Pt[])
+    if (ring.length < 3) continue
+    out.push({ level: p.level, z0: elevation(buildingId, p.level), ring, health })
   }
   return out
 }

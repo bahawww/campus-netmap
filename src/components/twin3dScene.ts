@@ -14,7 +14,7 @@ import type { DeviceType } from '../types'
 import { DEVICE_SIZE, deviceGeometries } from './deviceModels3d'
 import { SLAB_H, type StoreyFeature } from './storeys3d'
 import { acquireRenderer, beginFrame, releaseRenderer } from './twin3dRenderer'
-import { EXPLODE_GLSL, depthFogRange, softDisc, deviceBox, deviceXform, edgeGeometry, fromLocal, localFrame, localInto, pickPolys, pickTwin, pickTwinAt, prismGeometry, slabLevelOnRay, pxPerMeter, slabTopSegments, writeLine, zAt, type PickPoly, type ToLocal, type TwinDevice, type TwinHit } from './twin3dGeom'
+import { EXPLODE_GLSL, depthFogRange, roomFloorGeometry, softDisc, deviceBox, deviceXform, edgeGeometry, fromLocal, localFrame, localInto, pickPolys, pickTwin, pickTwinAt, prismGeometry, slabLevelOnRay, pxPerMeter, slabTopSegments, writeLine, zAt, type PickPoly, type ToLocal, type TwinDevice, type TwinHit, type TwinRoomFloor } from './twin3dGeom'
 import { DEFAULT_SECTION, buildPlanes, clipRayToPlanes, computeSectionBounds, sectionGuideSegments, type PlaneSpec, type SectionBounds, type SectionState } from './twin3dSection'
 import { rulerRenderZ, type RulerPt3d } from './twin3dRuler'
 
@@ -27,6 +27,7 @@ export interface TwinPickResult extends RulerPt3d { hit: TwinHit }
 export interface DragPreview3d { ids: string[]; pts: Pt[]; valid: boolean; level?: number } // level = lantai tujuan (pindah lantai)
 export interface Twin3dLayer extends CustomLayerInterface {
   setBuilding: (storeys: StoreyFeature[], anchor: Pt | null) => void
+  setRoomFloors: (rooms: TwinRoomFloor[]) => void
   setDevices: (devs: TwinDevice[]) => void
   setFloors: (cur: number, floors: Map<number, FloorState>) => void
   setExplode: (k: number) => void
@@ -99,8 +100,8 @@ function explodeMat<M extends THREE.MeshStandardMaterial | THREE.LineBasicMateri
 export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: number, id = TWIN_3D_LAYER_ID): Twin3dLayer {
   const camera = new THREE.Camera()
   const scene = new THREE.Scene()
-  const bld = new THREE.Group(), devGroup = new THREE.Group(), shadowGroup = new THREE.Group(), haloGroup = new THREE.Group(), rulerGroup = new THREE.Group()
-  scene.add(bld, shadowGroup, haloGroup, devGroup, rulerGroup)
+  const bld = new THREE.Group(), roomGroup = new THREE.Group(), devGroup = new THREE.Group(), shadowGroup = new THREE.Group(), haloGroup = new THREE.Group(), rulerGroup = new THREE.Group()
+  scene.add(bld, roomGroup, shadowGroup, haloGroup, devGroup, rulerGroup)
   const origin = new THREE.Matrix4(), lastMatrix = new THREE.Matrix4(), inv = new THREE.Matrix4()
   const shared: Shared = { uF: { value: explodeFactor(EXPLODE_DEFAULT) }, uLv: { value: new Float32Array(MAX_LV) }, uCurLv: { value: -1 }, uFog: { value: new THREE.Vector2(0, 0) } }
   const b = pal.b3d
@@ -109,6 +110,26 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
     wall: explodeMat(new THREE.MeshStandardMaterial({ color: b.wall, roughness: 0.6, metalness: 0, transparent: true, depthWrite: false, side: THREE.DoubleSide }), shared, { cur: b.curWall, ghost: b.ghostWall, alpha: A_WALL }, 2),
     step: explodeMat(new THREE.MeshStandardMaterial({ color: b.step, roughness: 0.5, metalness: 0, transparent: true, depthWrite: false, side: THREE.DoubleSide }), shared, { cur: b.step, ghost: b.ghostWall, alpha: A_STEP }, 3),
     edge: explodeMat(new THREE.LineBasicMaterial({ color: b.edge, transparent: true, depthWrite: false }), shared, { cur: b.curEdge, ghost: b.ghostWall, warn: pal.bld.outlineWarn, down: pal.bld.outlineDown, alpha: A_EDGE }, 4),
+  }
+  // Lantai ruangan tipis di atas pelat: warna verteks = status perangkat, ikut terurai, tier lantai, bidang potong, dan kabut kedalaman
+  const roomColors = { up: pal.sig.normal, warn: pal.sig.warn, down: pal.sig.down, unknown: pal.sig.unknown }
+  const roomMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide })
+  roomMat.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, shared)
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec4 aExp;\nattribute vec2 aMeta;\nattribute float aAlpha;\nuniform float uF;\nuniform float uLv[' + MAX_LV + '];\nvarying float vTier;\nvarying float vRoomAlpha;\nvarying float vClipW;\n')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\ntransformed.z = ${EXPLODE_GLSL};\nvTier = mod(uLv[int(clamp(aMeta.x, 0.0, ${MAX_LV - 1}.0))], 4.0);\nvRoomAlpha = aAlpha;`)
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvClipW = gl_Position.w;')
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec2 uFog;\nvarying float vTier;\nvarying float vRoomAlpha;\nvarying float vClipW;\n')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+if (vTier > 2.5) discard;
+diffuseColor.a = vRoomAlpha * (vTier > 1.5 ? 0.35 : vTier > 0.5 ? 1.0 : 0.72);
+if (uFog.y > uFog.x && abs(vTier - 1.0) > 0.1) {
+  float ft = clamp((vClipW - uFog.x) / (uFog.y - uFog.x), 0.0, 1.0);
+  float fogMin = vTier > 1.5 ? 0.6 : 0.35;
+  diffuseColor.a *= mix(1.0, fogMin, ft);
+}`)
   }
   // Garis tebal (LineSegments2) hanya untuk lantai aktif: semua tepi atas pelat ada di buffer, selain lantai aktif dibuang di fragment
   const fat = new LineMaterial({ color: b.curEdge, linewidth: LINE_PX, transparent: true, depthWrite: false })
@@ -179,6 +200,7 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
   let polys: PickPoly[] = [], devs: TwinDevice[] = [], floors = new Map<number, FloorState>(), rulerPts: RulerPt3d[] | null = null
   let shadowMesh: THREE.InstancedMesh | null = null, haloMesh: THREE.InstancedMesh | null = null
   let pendingBld: { storeys: StoreyFeature[]; anchor: Pt | null } = { storeys: [], anchor: null }
+  let pendingRooms: TwinRoomFloor[] = []
   let devKey = '' // zoom + f terakhir saat matriks perangkat dihitung
   let devShape = '' // id|tipe|lantai|titik: sama = cukup ganti warna (polling status), beda = bangun ulang instance
   let boxes: { key: string; list: { id: string; level: number; z0: number; box: ReturnType<typeof deviceBox> }[] } = { key: '', list: [] }
@@ -204,7 +226,7 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
       }
     }
     const cp = threePlanes.length ? threePlanes : null
-    for (const x of [mats.slab.m, mats.wall.m, mats.step.m, mats.edge.m, fat, bodyMat, ledMat, shadowMat, haloMat, rulerDotMat, rulerLineMat, outSet.mat, hoverSet.mat]) x.clippingPlanes = cp
+    for (const x of [mats.slab.m, mats.wall.m, mats.step.m, mats.edge.m, roomMat, fat, bodyMat, ledMat, shadowMat, haloMat, rulerDotMat, rulerLineMat, outSet.mat, hoverSet.mat]) x.clippingPlanes = cp
     if (bounds) {
       const { count } = sectionGuideSegments(section, bounds, guideBuf)
       guideAttr.needsUpdate = true
@@ -247,8 +269,16 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
     map?.triggerRepaint()
   }
 
+  const buildRoomFloors = () => {
+    disposeGroup(roomGroup)
+    if (!toLocal || !pendingRooms.length) return
+    const g = roomFloorGeometry(pendingRooms, toLocal, roomColors)
+    if (g) add(roomGroup, new THREE.Mesh(g, roomMat), 1.2)
+  }
+
   const buildBuilding = () => {
     disposeGroup(bld)
+    disposeGroup(roomGroup)
     polys = []
     const { storeys, anchor } = pendingBld
     if (!anchor || !storeys.length) { toLocal = null; toLngLat = null; toInto = null; applySection(); updateRuler(); updateOutline(); return }
@@ -272,6 +302,7 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
       add(bld, new LineSegments2(lg, fat), 5)
     }
     polys = pickPolys(storeys, toLocal)
+    buildRoomFloors()
     devKey = ''
     boxes = { key: '', list: [] } // jangkar baru → kotak lama di bingkai lokal lama
     applySection()
@@ -455,13 +486,14 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
       for (const u of unsubs) u()
       unsubs = []
       disposeGroup(bld)
+      disposeGroup(roomGroup)
       for (const o of devGroup.children) (o as THREE.InstancedMesh).dispose()
       devGroup.clear()
       shadowMesh?.dispose(); shadowGroup.clear(); shadowMesh = null
       haloMesh?.dispose(); haloGroup.clear(); haloMesh = null
       rulerLineGeo.dispose(); rulerDotGeo.dispose()
       for (const g of Object.values(geos ?? {})) { g.body.dispose(); g.led.dispose() }
-      for (const x of [...Object.values(mats).map((v) => v.m), fat, bodyMat, ledMat, guideMat, shadowMat, haloMat, rulerDotMat, rulerLineMat]) x.dispose()
+      for (const x of [...Object.values(mats).map((v) => v.m), roomMat, fat, bodyMat, ledMat, guideMat, shadowMat, haloMat, rulerDotMat, rulerLineMat]) x.dispose()
       softTex.dispose()
       guideGeo.dispose()
       for (const x of [editSet, outSet, hoverSet]) { x.geo.dispose(); x.mat.dispose() }
@@ -472,6 +504,11 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
     setBuilding(storeys, anchor) {
       pendingBld = { storeys, anchor }
       if (renderer) buildBuilding()
+      map?.triggerRepaint()
+    },
+    setRoomFloors(list) {
+      pendingRooms = list
+      if (renderer) buildRoomFloors()
       map?.triggerRepaint()
     },
     setDevices(list) {

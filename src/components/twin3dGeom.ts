@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { open, pointInRing, type Pt } from '../geo'
 import type { DeviceType } from '../types'
 import { DEVICE_SIZE } from './deviceModels3d'
-import { SLAB_H, type StoreyFeature } from './storeys3d'
+import { SLAB_H, type RoomHealth, type StoreyFeature, type TwinRoomFloor } from './storeys3d'
 import { clipRayToPlanes, type PlaneSpec, type SectionBounds } from './twin3dSection'
 
 // Kerangka lokal RTC gedung: x timur, y utara, z atas (meter skala jangkar) relatif jangkar, supaya float32 tidak bergetar di zoom dekat.
@@ -68,6 +68,47 @@ export function depthFogRange(bounds: SectionBounds | null, m: THREE.Matrix4, ou
   if (!Number.isFinite(lo) || !Number.isFinite(hi) || hi <= 0) return out.set(0, 0)
   const near = Math.max(lo, 1e-6)
   return hi > near + 1e-5 ? out.set(near, hi) : out.set(0, 0)
+}
+
+export type { RoomHealth, TwinRoomFloor }
+export const ROOM_FLOOR_LIFT = 0.003 // m di atas pelat lantai, di bawah bayangan perangkat (0.005)
+const ROOM_ALPHA: Record<RoomHealth, number> = { down: 0.26, warn: 0.2, up: 0.1, unknown: 0.08 }
+
+// Lantai ruangan tipis di atas pelat: satu geometri gabungan dengan warna verteks + aAlpha + aExp/aMeta agar ikut terurai & kabut kedalaman
+export function roomFloorGeometry(list: TwinRoomFloor[], toLocal: ToLocal, colors: Record<RoomHealth, string>): THREE.BufferGeometry | null {
+  const colMap: Record<RoomHealth, THREE.Color> = {
+    up: new THREE.Color(colors.up),
+    warn: new THREE.Color(colors.warn),
+    down: new THREE.Color(colors.down),
+    unknown: new THREE.Color(colors.unknown),
+  }
+  const parts: THREE.BufferGeometry[] = []
+  const off = SLAB_H + ROOM_FLOOR_LIFT
+  for (const r of list) {
+    const pts = r.ring.map(toLocal)
+    if (pts.length < 3) continue
+    const g = new THREE.ShapeGeometry(new THREE.Shape(v2(pts)), 1)
+    g.deleteAttribute('uv')
+    const n = g.attributes.position.count
+    const exp = new Float32Array(n * 4), meta = new Float32Array(n * 2), alpha = new Float32Array(n), col = new Float32Array(n * 3)
+    const c = colMap[r.health], a = ROOM_ALPHA[r.health]
+    for (let i = 0; i < n; i++) {
+      exp.set([r.z0, off, off, 0], i * 4)
+      meta[i * 2] = r.level
+      meta[i * 2 + 1] = 1
+      alpha[i] = a
+      col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b
+    }
+    g.setAttribute('aExp', new THREE.BufferAttribute(exp, 4))
+    g.setAttribute('aMeta', new THREE.BufferAttribute(meta, 2))
+    g.setAttribute('aAlpha', new THREE.BufferAttribute(alpha, 1))
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3))
+    parts.push(g)
+  }
+  if (!parts.length) return null
+  const out = parts.length === 1 ? parts[0] : mergeGeometries(parts, false)
+  if (parts.length > 1) for (const p of parts) p.dispose()
+  return out
 }
 
 // Prisma pelat/dinding/anak tangga digabung jadi satu geometri. Lubang (void, halaman dalam) = Shape.holes, tanpa CSG.

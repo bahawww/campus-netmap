@@ -34,7 +34,7 @@ import { useAlarms } from '../alarms'
 import { useBaseStyle } from '../basemap'
 import { useTheme } from '../theme'
 import { EXPLODE_DEFAULT, cableHiddenByFloor, deviceCube, elevation, explodeFactor, linkMeta, riseBetween } from '../links'
-import { buildStoreys3d } from './storeys3d'
+import { buildStoreys3d, buildTwinRoomFloors } from './storeys3d'
 import { BASE_EXPR, EXPLODE_STATE, TOP_EXPR, clampExplode, floorTier, type CamBookmark, type TwinViewState } from './twin3d'
 import { buildPlanes, computeSectionBounds } from './twin3dSection'
 import { useTwin3d } from './twin3dState'
@@ -385,6 +385,9 @@ export default function MapView({
     storeys: storeys.filter((f) => f.properties.id === building.id && (f.properties.kind === 'slab' || f.properties.kind === 'wall' || f.properties.kind === 'step')),
     anchor: building.outline[0] as Pt, // jangkar RTC: koordinat lokal relatif titik ini
   }), [storeys, overview, building])
+  const twinRoomFloors = useMemo(() => (show3d && !overview
+    ? buildTwinRoomFloors(rooms.features, devices.features.map((f) => f.properties), building.id, (ds) => floorHealthOf(ds, live, telemetry).health)
+    : []), [show3d, overview, rooms, devices, building.id, live, telemetry])
   const toLngLat3d = useMemo(() => (twinBld.anchor ? toLngLatFrame(twinBld.anchor) : null), [twinBld.anchor])
   // Tier (mode tampilan) + kesehatan per lantai gedung terpilih → uniform shader; ganti lantai/mode tanpa bangun ulang geometri
   const twinFloors = useMemo(() => new globalThis.Map<number, FloorState>(overview ? [] : building.floors.map((f) => {
@@ -552,8 +555,8 @@ export default function MapView({
   useEffect(() => { diff3dRef.current?.update(diff3dInput) }, [diff3dInput])
   useEffect(() => { diff3dRef.current?.setExplode(twin.explode) }, [twin.explode])
   // Gedung terpilih + perangkat = satu custom layer three.js (twin3dScene); dimuat lazy hanya saat 3D. Ganti tema = gaya baru → layer dibuat ulang & dibuang (dispose)
-  const twinDataRef = useRef({ bld: twinBld, devs: twinDevices, floors: twinFloors, level, pal, dark })
-  useEffect(() => { twinDataRef.current = { bld: twinBld, devs: twinDevices, floors: twinFloors, level, pal, dark } })
+  const twinDataRef = useRef({ bld: twinBld, roomFloors: twinRoomFloors, devs: twinDevices, floors: twinFloors, level, pal, dark })
+  useEffect(() => { twinDataRef.current = { bld: twinBld, roomFloors: twinRoomFloors, devs: twinDevices, floors: twinFloors, level, pal, dark } })
   useEffect(() => {
     const m = mapRef.current?.getMap()
     if (!show3d || !m || !baseStyle) return
@@ -571,6 +574,7 @@ export default function MapView({
         m.addLayer(layer, m.getLayer('cables-3d') ? 'cables-3d' : m.getLayer('coverage-3d') ? 'coverage-3d' : m.getLayer('bld-3d-mass') ? 'bld-3d-mass' : undefined)
         const c = twinDataRef.current
         layer.setBuilding(c.bld.storeys, c.bld.anchor)
+        layer.setRoomFloors(c.roomFloors)
         layer.setDevices(c.devs)
         layer.setFloors(c.level, c.floors)
         layer.setExplode(explodeRef.current)
@@ -640,6 +644,7 @@ export default function MapView({
     twinBldKey.current = key
     twin3dRef.current?.layer.setBuilding(twinBld.storeys, twinBld.anchor)
   }, [twinBld])
+  useEffect(() => { twin3dRef.current?.layer.setRoomFloors(twinRoomFloors) }, [twinRoomFloors])
   useEffect(() => { twin3dRef.current?.layer.setDevices(twinDevices) }, [twinDevices])
   useEffect(() => { twin3dRef.current?.layer.setFloors(level, twinFloors) }, [level, twinFloors])
   useEffect(() => {
