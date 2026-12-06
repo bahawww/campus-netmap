@@ -5,7 +5,7 @@ import { open, pointInRing, type Pt } from '../geo'
 import type { DeviceType } from '../types'
 import { DEVICE_SIZE } from './deviceModels3d'
 import { SLAB_H, type StoreyFeature } from './storeys3d'
-import { clipRayToPlanes, type PlaneSpec } from './twin3dSection'
+import { clipRayToPlanes, type PlaneSpec, type SectionBounds } from './twin3dSection'
 
 // Kerangka lokal RTC gedung: x timur, y utara, z atas (meter skala jangkar) relatif jangkar, supaya float32 tidak bergetar di zoom dekat.
 // Lewat Mercator (bukan mPerDeg) agar persis menempel peta & kabel: model = translate(jangkar)·scale(s, −s, s), s = mercator/meter.
@@ -52,6 +52,22 @@ function expAttrs(g: THREE.BufferGeometry, n: number, p: Exp, top: (i: number) =
   for (let i = 0; i < n; i++) { exp.set([p.z0, p.off, p.offTop, p.fh], i * 4); meta[i * 2] = p.level; meta[i * 2 + 1] = top(i) ? 1 : 0 }
   g.setAttribute('aExp', new THREE.BufferAttribute(exp, 4))
   g.setAttribute('aMeta', new THREE.BufferAttribute(meta, 2))
+}
+
+// Rentang w ruang-klip (near, far) dari 8 sudut kotak gedung untuk kabut kedalaman per frame; (0, 0) bila tak valid
+export function depthFogRange(bounds: SectionBounds | null, m: THREE.Matrix4, out = new THREE.Vector2()): THREE.Vector2 {
+  if (!bounds) return out.set(0, 0)
+  const e = m.elements
+  let lo = Infinity, hi = -Infinity
+  const xs = [bounds.minX, bounds.maxX], ys = [bounds.minY, bounds.maxY], zs = [bounds.minZ, bounds.maxZ]
+  for (const x of xs) for (const y of ys) for (const z of zs) {
+    const w = e[3] * x + e[7] * y + e[11] * z + e[15]
+    if (w < lo) lo = w
+    if (w > hi) hi = w
+  }
+  if (!Number.isFinite(lo) || !Number.isFinite(hi) || hi <= 0) return out.set(0, 0)
+  const near = Math.max(lo, 1e-6)
+  return hi > near + 1e-5 ? out.set(near, hi) : out.set(0, 0)
 }
 
 // Prisma pelat/dinding/anak tangga digabung jadi satu geometri. Lubang (void, halaman dalam) = Shape.holes, tanpa CSG.

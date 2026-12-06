@@ -14,8 +14,8 @@ import type { DeviceType } from '../types'
 import { DEVICE_SIZE, deviceGeometries } from './deviceModels3d'
 import { SLAB_H, type StoreyFeature } from './storeys3d'
 import { acquireRenderer, beginFrame, releaseRenderer } from './twin3dRenderer'
-import { EXPLODE_GLSL, softDisc, deviceBox, deviceXform, edgeGeometry, fromLocal, localFrame, localInto, pickPolys, pickTwin, pickTwinAt, prismGeometry, slabLevelOnRay, pxPerMeter, slabTopSegments, writeLine, zAt, type PickPoly, type ToLocal, type TwinDevice, type TwinHit } from './twin3dGeom'
-import { DEFAULT_SECTION, buildPlanes, clipRayToPlanes, computeSectionBounds, sectionGuideSegments, type PlaneSpec, type SectionState } from './twin3dSection'
+import { EXPLODE_GLSL, depthFogRange, softDisc, deviceBox, deviceXform, edgeGeometry, fromLocal, localFrame, localInto, pickPolys, pickTwin, pickTwinAt, prismGeometry, slabLevelOnRay, pxPerMeter, slabTopSegments, writeLine, zAt, type PickPoly, type ToLocal, type TwinDevice, type TwinHit } from './twin3dGeom'
+import { DEFAULT_SECTION, buildPlanes, clipRayToPlanes, computeSectionBounds, sectionGuideSegments, type PlaneSpec, type SectionBounds, type SectionState } from './twin3dSection'
 import { rulerRenderZ, type RulerPt3d } from './twin3dRuler'
 
 // Gedung terpilih (lantai detail) + perangkat dalam SATU custom layer three.js: pelat kaca kopong, garis tepi, perangkat instanced.
@@ -52,7 +52,7 @@ const LIFT = 0.03 // m di atas pelat supaya garis tidak berkedip dengan kaca
 // alpha per tier [biasa, aktif, hantu]
 const A_SLAB: [number, number, number] = [0.2, 0.28, 0.06], A_WALL: [number, number, number] = [0.32, 0.42, 0.08], A_STEP: [number, number, number] = [0.6, 0.75, 0.12], A_EDGE: [number, number, number] = [0.55, 0.9, 0.3]
 
-const V_HEAD = 'attribute vec4 aExp;\nattribute vec2 aMeta;\nuniform float uF;\nuniform float uLv[' + MAX_LV + '];\nvarying float vTier;\nvarying float vHealth;\nvarying vec2 vWorldXY;\nvarying float vTop;\n'
+const V_HEAD = 'attribute vec4 aExp;\nattribute vec2 aMeta;\nuniform float uF;\nuniform float uLv[' + MAX_LV + '];\nvarying float vTier;\nvarying float vHealth;\nvarying vec2 vWorldXY;\nvarying float vTop;\nvarying float vClipW;\n'
 const V_BODY = `#include <begin_vertex>
 vWorldXY = position.xy;
 vTop = aMeta.y;
@@ -60,7 +60,7 @@ transformed.z = ${EXPLODE_GLSL};
 float lvCode = uLv[int(clamp(aMeta.x, 0.0, ${MAX_LV - 1}.0))];
 vTier = mod(lvCode, 4.0);
 vHealth = floor(lvCode / 4.0 + 0.01);`
-const F_HEAD = 'uniform vec3 uCur;\nuniform vec3 uGhost;\nuniform vec3 uWarn;\nuniform vec3 uDown;\nuniform vec3 uAlpha;\nuniform float uHealthOn;\nuniform float uGrid;\nuniform vec3 uGridColor;\nvarying float vTier;\nvarying float vHealth;\nvarying vec2 vWorldXY;\nvarying float vTop;\n'
+const F_HEAD = 'uniform vec3 uCur;\nuniform vec3 uGhost;\nuniform vec3 uWarn;\nuniform vec3 uDown;\nuniform vec3 uAlpha;\nuniform float uHealthOn;\nuniform float uGrid;\nuniform vec3 uGridColor;\nuniform vec2 uFog;\nvarying float vTier;\nvarying float vHealth;\nvarying vec2 vWorldXY;\nvarying float vTop;\nvarying float vClipW;\n'
 const F_BODY = `#include <color_fragment>
 if (vTier > 2.5) discard;
 if (uHealthOn > 0.5 && vHealth > 1.5) diffuseColor.rgb = uDown;
@@ -74,15 +74,23 @@ if (uGrid > 0.5 && abs(vTier - 1.0) < 0.1 && vTop > 0.5) {
   float gl = 1.0 - min(min(g.x, g.y), 1.0);
   diffuseColor.rgb = mix(diffuseColor.rgb, uGridColor, gl * 0.35);
   diffuseColor.a = mix(diffuseColor.a, max(diffuseColor.a, 0.42), gl * 0.45);
+}
+if (uFog.y > uFog.x && abs(vTier - 1.0) > 0.1) {
+  float ft = clamp((vClipW - uFog.x) / (uFog.y - uFog.x), 0.0, 1.0);
+  float fogMin = vTier > 1.5 ? 0.6 : 0.35;
+  diffuseColor.a *= mix(1.0, fogMin, ft);
 }`
 
-type Shared = { uF: { value: number }; uLv: { value: Float32Array }; uCurLv: { value: number } }
+type Shared = { uF: { value: number }; uLv: { value: Float32Array }; uCurLv: { value: number }; uFog: { value: THREE.Vector2 } }
 // Material kaca/garis dengan terurai di vertex shader. GLSL sama untuk semua instans (beda hanya uniform), jadi cache program three aman.
 function explodeMat<M extends THREE.MeshStandardMaterial | THREE.LineBasicMaterial>(m: M, shared: Shared, c: { cur: string; ghost: string; warn?: string; down?: string; grid?: string; alpha: [number, number, number] }, order: number) {
   const u = { uCur: { value: new THREE.Color(c.cur) }, uGhost: { value: new THREE.Color(c.ghost) }, uWarn: { value: new THREE.Color(c.warn ?? c.cur) }, uDown: { value: new THREE.Color(c.down ?? c.cur) }, uAlpha: { value: new THREE.Vector3(...c.alpha) }, uHealthOn: { value: c.warn ? 1 : 0 }, uGrid: { value: c.grid ? 1 : 0 }, uGridColor: { value: new THREE.Color(c.grid ?? c.cur) } }
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, shared, u)
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + V_HEAD).replace('#include <begin_vertex>', V_BODY)
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\n' + V_HEAD)
+      .replace('#include <begin_vertex>', V_BODY)
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvClipW = gl_Position.w;')
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + F_HEAD).replace('#include <color_fragment>', F_BODY)
   }
   return { m, order }
@@ -94,7 +102,7 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
   const bld = new THREE.Group(), devGroup = new THREE.Group(), shadowGroup = new THREE.Group(), haloGroup = new THREE.Group(), rulerGroup = new THREE.Group()
   scene.add(bld, shadowGroup, haloGroup, devGroup, rulerGroup)
   const origin = new THREE.Matrix4(), lastMatrix = new THREE.Matrix4(), inv = new THREE.Matrix4()
-  const shared: Shared = { uF: { value: explodeFactor(EXPLODE_DEFAULT) }, uLv: { value: new Float32Array(MAX_LV) }, uCurLv: { value: -1 } }
+  const shared: Shared = { uF: { value: explodeFactor(EXPLODE_DEFAULT) }, uLv: { value: new Float32Array(MAX_LV) }, uCurLv: { value: -1 }, uFog: { value: new THREE.Vector2(0, 0) } }
   const b = pal.b3d
   const mats = {
     slab: explodeMat(new THREE.MeshStandardMaterial({ color: b.slab, roughness: 0.6, metalness: 0, transparent: true, depthWrite: false, side: THREE.DoubleSide }), shared, { cur: b.curSlab, ghost: b.ghostSlab, grid: b.curEdge, alpha: A_SLAB }, 1),
@@ -165,6 +173,7 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
   let unsubs: (() => void)[] = []
   let k = EXPLODE_DEFAULT
   let section: SectionState = DEFAULT_SECTION
+  let bldBounds: SectionBounds | null = null
   let planeSpecs: PlaneSpec[] = []
   let threePlanes: THREE.Plane[] = []
   let polys: PickPoly[] = [], devs: TwinDevice[] = [], floors = new Map<number, FloorState>(), rulerPts: RulerPt3d[] | null = null
@@ -183,6 +192,7 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
 
   const applySection = () => {
     const bounds = toLocal ? computeSectionBounds(pendingBld.storeys, toLocal, explodeFactor(k)) : null
+    bldBounds = bounds
     planeSpecs = bounds ? buildPlanes(section, bounds) : []
     if (threePlanes.length !== planeSpecs.length) {
       threePlanes = planeSpecs.map((p) => new THREE.Plane(new THREE.Vector3(p.nx, p.ny, p.nz), p.c))
@@ -431,6 +441,7 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
       }
       lastMatrix.fromArray(args.defaultProjectionData.mainMatrix).multiply(origin)
       camera.projectionMatrix.copy(lastMatrix)
+      depthFogRange(bldBounds, lastMatrix, shared.uFog.value)
       hasMatrix = true
       placeDevices()
       fat.resolution.set(gl.drawingBufferWidth, gl.drawingBufferHeight)
