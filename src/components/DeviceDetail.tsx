@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, ArrowUpRight, Check, Copy, PencilRuler, QrCode, Route, ZapOff } from '../icons'
+import { ArrowLeft, ArrowUpRight, Check, Copy, Focus, PencilRuler, QrCode, Route, ZapOff } from '../icons'
 import type { Data } from '../dataStore'
 import { buildGraph, impactOf, useAnalysis } from '../analysis'
 import { canEdit, useMe } from '../collab'
@@ -39,6 +39,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
   const enabled = useLive((s) => s.enabled)
   const role = useMe((s) => s.role)
   const select = useMapStore((s) => s.select)
+  const requestFocus3d = useMapStore((s) => s.requestFocus3d)
   const setSideTab = useMapStore((s) => s.setSideTab)
   const hl = useAnalysis((s) => s.hl)
   const setHl = useAnalysis((s) => s.set)
@@ -212,6 +213,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
 
       <section className="space-y-1.5 rule-t pt-3">
         <div className="flex flex-wrap gap-1.5 [&>*]:grow">
+          <Button label="Fokus 3D" variant="secondary" size="sm" icon={<Focus aria-hidden="true" className="size-4 shrink-0" />} onClick={() => requestFocus3d(device.id)} />
           <Button label="Jalur dari sini" variant="secondary" size="sm" icon={<Route aria-hidden="true" className="size-4 shrink-0" />} onClick={runPathFromHere} />
           <Button label="Cek dampak mati" variant="secondary" size="sm" icon={<ZapOff aria-hidden="true" className="size-4 shrink-0" />} onClick={runImpact} />
         </div>

@@ -167,4 +167,27 @@ describe('Twin3dControls lipat desktop & bottom sheet mobile', () => {
     fireEvent.click(pil)
     expect(screen.getByRole('group', { name: 'Kontrol 3D' })).toBeTruthy()
   })
+
+  it('menampilkan tombol Tur insiden dan auto-tutup sheet mobile saat mulai tur', () => {
+    const onTour = vi.fn()
+    stubMobile(false)
+    const { rerender } = render(<Twin3dControls {...baseProps} incidentCount={3} tourActive={false} onTour={onTour} />)
+    const btn = screen.getByRole('button', { name: 'Tur insiden (3)' })
+    expect(btn.getAttribute('aria-pressed')).toBe('false')
+    fireEvent.click(btn)
+    expect(onTour).toHaveBeenCalledTimes(1)
+
+    rerender(<Twin3dControls {...baseProps} incidentCount={3} tourActive={true} onTour={onTour} />)
+    const stopBtn = screen.getByRole('button', { name: 'Hentikan tur' })
+    expect(stopBtn.getAttribute('aria-pressed')).toBe('true')
+    cleanup()
+
+    stubMobile(true)
+    const onTourMob = vi.fn()
+    render(<Twin3dControls {...baseProps} incidentCount={2} tourActive={false} onTour={onTourMob} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Kontrol 3D' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Tur insiden (2)' }))
+    expect(onTourMob).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('group', { name: 'Kontrol 3D' })).toBeNull()
+  })
 })

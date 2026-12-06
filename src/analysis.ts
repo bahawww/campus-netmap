@@ -6,6 +6,98 @@ import { linkMeta } from './links'
 import type { Devices, Link } from './types'
 
 export { impactOf, type Impact }
+
+export interface ImpactWaves {
+  deviceHop: Map<string, number>
+  linkHop: Map<string, number>
+  linkDir: Map<string, boolean>
+  maxHop: number
+}
+
+// BFS gelombang dampak dari sumber simulasi: memberi hop per perangkat/kabel dan arah aliran keluar
+export function impactWaves(
+  g: Graph,
+  links: readonly Link[],
+  simDevices: readonly string[],
+  simLinks: readonly string[],
+  affectedDevices: readonly string[],
+  lostLinks: readonly string[],
+): ImpactWaves {
+  const devSet = new Set([...simDevices, ...affectedDevices])
+  const linkSet = new Set([...simLinks, ...lostLinks])
+  const deviceHop = new Map<string, number>()
+  const linkHop = new Map<string, number>()
+  const linkDir = new Map<string, boolean>()
+
+  const adj = new Map<string, { peer: string; link: Link }[]>()
+  const addEdge = (u: string, peer: string, link: Link) => {
+    const arr = adj.get(u)
+    if (arr) arr.push({ peer, link })
+    else adj.set(u, [{ peer, link }])
+  }
+  const byId = new Map<string, Link>()
+  for (const l of links) {
+    if (!linkSet.has(l.id) && !(devSet.has(l.a) && devSet.has(l.b))) continue
+    byId.set(l.id, l)
+    addEdge(l.a, l.b, l)
+    addEdge(l.b, l.a, l)
+  }
+
+  const queue: string[] = []
+  for (const id of simDevices) {
+    if (!g.hasNode(id) || deviceHop.has(id)) continue
+    deviceHop.set(id, 0)
+    queue.push(id)
+  }
+  for (const lid of simLinks) {
+    linkHop.set(lid, 0)
+    const l = byId.get(lid)
+    if (!l) continue
+    linkDir.set(lid, false)
+    for (const end of [l.a, l.b]) {
+      if (devSet.has(end) && !deviceHop.has(end)) {
+        deviceHop.set(end, 0)
+        queue.push(end)
+      }
+    }
+  }
+
+  let head = 0
+  let maxHop = 0
+  while (head < queue.length) {
+    const u = queue[head++]
+    const h = deviceHop.get(u) ?? 0
+    for (const { peer: v, link: l } of adj.get(u) ?? []) {
+      const nh = h + 1
+      if (!linkHop.has(l.id)) {
+        linkHop.set(l.id, nh)
+        linkDir.set(l.id, l.b === u)
+        if (nh > maxHop) maxHop = nh
+      }
+      if (devSet.has(v) && !deviceHop.has(v)) {
+        deviceHop.set(v, nh)
+        if (nh > maxHop) maxHop = nh
+        queue.push(v)
+      }
+    }
+  }
+
+  const fallback = Math.max(1, maxHop)
+  for (const id of devSet) {
+    if (!deviceHop.has(id)) {
+      deviceHop.set(id, fallback)
+      if (fallback > maxHop) maxHop = fallback
+    }
+  }
+  for (const lid of linkSet) {
+    if (!linkHop.has(lid)) {
+      linkHop.set(lid, fallback)
+      linkDir.set(lid, false)
+      if (fallback > maxHop) maxHop = fallback
+    }
+  }
+  return { deviceHop, linkHop, linkDir, maxHop }
+}
 // Graf jaringan dari kabel (server/graph.ts, satu implementasi dengan server); bobot sisi = panjang jalur kabel dalam meter
 export const buildGraph = (devices: Devices, links: Link[]) => baseGraph(devices, links, (l, a, b) => Math.max(linkMeta(l, a, b).meters, 0.1))
 

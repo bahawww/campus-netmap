@@ -21,7 +21,7 @@ const AXES: { key: SectionAxis; label: string; title: string }[] = [
 
 // Kontrol Digital Twin 3D: mode tampilan lantai, slider terurai, bidang potong X/Y/Z, penggaris 3D, bookmark kamera, putar 360.
 // Di desktop melayang di samping tombol 2D/3D; di mobile (<= 700px) terlipat menjadi pil ringkas dan membuka bottom sheet agar kanvas 3D lega.
-export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, onSave, onGo, onRemove, onCapture, orbiting, onOrbit, section = DEFAULT_SECTION, onSection, onResetSection, rulerActive, onRuler, mobileOffsetTop = false, defaultOpen, className }: {
+export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, onSave, onGo, onRemove, onCapture, orbiting, onOrbit, section = DEFAULT_SECTION, onSection, onResetSection, rulerActive, onRuler, tourActive = false, incidentCount = 0, onTour, mobileOffsetTop = false, defaultOpen, className }: {
   mode: ViewMode; onMode: (m: ViewMode) => void
   explode: number; onExplode: (k: number) => void
   bookmarks: CamBookmark[]; onSave: () => void; onGo: (b: CamBookmark) => void; onRemove: (id: string) => void
@@ -29,6 +29,7 @@ export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, on
   orbiting: boolean; onOrbit: () => void
   section?: SectionState; onSection?: (s: SectionState) => void; onResetSection?: () => void
   rulerActive?: boolean; onRuler?: () => void
+  tourActive?: boolean; incidentCount?: number; onTour?: () => void
   mobileOffsetTop?: boolean
   defaultOpen?: boolean
   className?: string
@@ -64,7 +65,7 @@ export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, on
 
   const upd = (patch: Partial<SectionState>) => onSection?.({ ...section, ...patch })
   const updAxis = (ax: SectionAxis, patch: Partial<SectionState['x']>) => onSection?.({ ...section, [ax]: { ...section[ax], ...patch } })
-  const hasActive = orbiting || section.active || !!rulerActive || mode !== 'terurai'
+  const hasActive = orbiting || section.active || !!rulerActive || tourActive || mode !== 'terurai'
   const handleGo = (b: CamBookmark) => {
     onGo(b)
     if (mobile) setOpen(false)
@@ -131,6 +132,20 @@ export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, on
         >
           {orbiting ? 'Berhenti' : 'Putar 360'}
         </button>
+        {onTour && (
+          <button
+            type="button"
+            className={cx(btn, tourActive && onBtn)}
+            onClick={() => {
+              onTour()
+              if (mobile && !tourActive) setOpen(false)
+            }}
+            aria-pressed={tourActive}
+            title="Tur otomatis kamera ke tiap perangkat bermasalah"
+          >
+            {tourActive ? 'Hentikan tur' : incidentCount ? `Tur insiden (${incidentCount})` : 'Tur insiden'}
+          </button>
+        )}
         {onSection && (
           <button type="button" className={cx(btn, section.active && onBtn)} onClick={() => upd({ active: !section.active })} aria-pressed={section.active} aria-label="Bidang potong" title="Aktifkan bidang potong X/Y/Z (Esc untuk matikan)">Bidang potong</button>
         )}

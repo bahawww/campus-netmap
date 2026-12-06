@@ -76,6 +76,7 @@ const ROOM_ALPHA: Record<RoomHealth, number> = { down: 0.36, warn: 0.28, up: 0.1
 // Alpha per tier [biasa, aktif, hantu] untuk gedung terpilih di twin3dScene
 export const A_SLAB: [number, number, number] = [1, 1, 0.24]
 export const A_WALL: [number, number, number] = [1, 1, 0.36]
+export const A_DOOR: [number, number, number] = [1, 1, 0.4]
 export const A_STEP: [number, number, number] = [1, 1, 0.5]
 export const A_EDGE: [number, number, number] = [0.85, 1, 0.62]
 

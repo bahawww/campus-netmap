@@ -1,5 +1,5 @@
-import type { Building, DeviceProps, Rooms } from '../types'
-import { close, floorShape, mPerDeg, open, stairRails, type Pt } from '../geo'
+import type { Building, DeviceProps, Doors, Rooms } from '../types'
+import { center, close, floorShape, mPerDeg, open, stairRails, type Pt } from '../geo'
 import { elevation, floorH, riseBetween } from '../links'
 import { stairInfo, stairParts, stairSpec, type StairInfo } from '../stairs'
 
@@ -8,8 +8,11 @@ export const SLAB_H = 0.3 // m tebal pelat lantai
 // Puncak dinding = pecahan tinggi lantai (offTop 0, fh = WALL_FRAC·H): selalu di bawah alas pelat berikut untuk semua H > 0 dan faktor terurai f > 0
 export const WALL_FRAC = 0.4
 const WALL_T = 0.18 // m tebal dinding ruangan
+const JAMB_W = 0.07 // m lebar kusen pintu kiri/kanan
+const JAMB_T = WALL_T + 0.05 // m tebal kusen lebih menonjol dari dinding ruangan
+const DOOR_SWING_RAD = (55 * Math.PI) / 180
 
-export type StoreyKind = 'slab' | 'wall' | 'mass' | 'cap' | 'step'
+export type StoreyKind = 'slab' | 'wall' | 'mass' | 'cap' | 'step' | 'door'
 // Untuk animasi slider, style memakai z0/off/offTop/fh:
 //   base = z0*f + off,  top = z0*f + offTop + fh*f  (f = explodeFactor(k), lihat twin3d.ts)
 export interface StoreyFeature { type: 'Feature'; properties: { id: string; level: number; kind: StoreyKind; z0: number; off: number; offTop: number; fh: number; odd?: boolean }; geometry: GeoJSON.Polygon }
@@ -30,6 +33,96 @@ export function wallQuad(a: Pt, b: Pt, tM: number): Pt[] | null {
   return [[a[0] + nx, a[1] + ny], [b[0] + nx, b[1] + ny], [b[0] - nx, b[1] - ny], [a[0] - nx, a[1] - ny]]
 }
 const ringWalls = (ring: Pt[], tM: number) => ring.flatMap((p, i) => { const q = wallQuad(p, ring[(i + 1) % ring.length], tM); return q ? [q] : [] })
+
+// Potong segmen dinding [a, b] pada bukaan pintu sejajar yang menempel (jarak <= 0,28 m, sejajar > 0,85)
+export function splitWallByDoors(a: Pt, b: Pt, levelDoors: readonly [Pt, Pt][]): [Pt, Pt][] {
+  if (!levelDoors.length) return [[a, b]]
+  const k = mPerDeg((a[1] + b[1]) / 2)
+  const dx = (b[0] - a[0]) * k.x, dy = (b[1] - a[1]) * k.y
+  const len = Math.hypot(dx, dy)
+  if (len < 0.05) return []
+  const ux = dx / len, uy = dy / len
+  const cuts: [number, number][] = []
+  for (const [p0, p1] of levelDoors) {
+    const mx = (p0[0] + p1[0]) / 2, my = (p0[1] + p1[1]) / 2
+    const rx = (mx - a[0]) * k.x, ry = (my - a[1]) * k.y
+    if (Math.abs(rx * uy - ry * ux) > 0.28) continue
+    const pdx = (p1[0] - p0[0]) * k.x, pdy = (p1[1] - p0[1]) * k.y
+    const plen = Math.hypot(pdx, pdy)
+    if (plen < 0.05) continue
+    if (Math.abs((pdx / plen) * ux + (pdy / plen) * uy) <= 0.85) continue
+    const t0 = ((p0[0] - a[0]) * k.x * ux + (p0[1] - a[1]) * k.y * uy) / len
+    const t1 = ((p1[0] - a[0]) * k.x * ux + (p1[1] - a[1]) * k.y * uy) / len
+    const lo = Math.max(0, Math.min(t0, t1)), hi = Math.min(1, Math.max(t0, t1))
+    if ((hi - lo) * len > 0.05) cuts.push([lo, hi])
+  }
+  if (!cuts.length) return [[a, b]]
+  cuts.sort((c, d) => c[0] - d[0])
+  const merged: [number, number][] = []
+  for (const [lo, hi] of cuts) {
+    const prev = merged[merged.length - 1]
+    if (prev && lo <= prev[1] + 1e-4) prev[1] = Math.max(prev[1], hi)
+    else merged.push([lo, hi])
+  }
+  const out: [Pt, Pt][] = []
+  let cur = 0
+  for (const [lo, hi] of merged) {
+    if (lo > cur && (lo - cur) * len >= 0.05) out.push([lerpPt(a, b, cur), lerpPt(a, b, lo)])
+    cur = Math.max(cur, hi)
+  }
+  if (cur < 1 && (1 - cur) * len >= 0.05) out.push([lerpPt(a, b, cur), b])
+  return out
+}
+
+// Bangun geometri 3D kusen + daun pintu untuk 1 lantai di dalam tinggi dinding (SLAB_H < leafFh < fh)
+export function doorFeatures(
+  bid: string,
+  level: number,
+  z0: number,
+  fh: number,
+  levelDoors: Doors['features'],
+  roomCenters: ReadonlyMap<string, Pt>,
+): StoreyFeature[] {
+  if (fh <= SLAB_H || !levelDoors.length) return []
+  const leafFh = Math.max(SLAB_H + 0.01, Math.min(fh - 0.01, fh * 0.88))
+  const out: StoreyFeature[] = []
+  const push = (ring: Pt[] | null, h: number) => {
+    if (ring) out.push({ type: 'Feature', properties: { id: bid, level, kind: 'door', z0, off: SLAB_H, offTop: 0, fh: h }, geometry: { type: 'Polygon', coordinates: [close(ring)] } })
+  }
+  for (const d of levelDoors) {
+    const coords = d.geometry.coordinates
+    if (coords.length < 2) continue
+    const p0 = coords[0] as Pt, p1 = coords[1] as Pt
+    const k = mPerDeg((p0[1] + p1[1]) / 2)
+    const dx = (p1[0] - p0[0]) * k.x, dy = (p1[1] - p0[1]) * k.y
+    const dw = Math.hypot(dx, dy)
+    if (dw < 0.15) continue
+    const ux = dx / dw, uy = dy / dw
+    const jt = Math.min(JAMB_W, dw * 0.18) / dw
+    const j0 = lerpPt(p0, p1, jt), j1 = lerpPt(p0, p1, 1 - jt)
+    push(wallQuad(p0, j0, JAMB_T), fh)
+    push(wallQuad(j1, p1, JAMB_T), fh)
+    const lw = Math.max(0.1, dw - 2 * JAMB_W)
+    if (!d.properties.open) {
+      push(wallQuad(j0, j1, 0.06), leafFh)
+      continue
+    }
+    const flip = !!d.properties.flip
+    const h = flip ? j1 : j0
+    const tx = flip ? -ux : ux, ty = flip ? -uy : uy
+    let nx = -uy, ny = ux
+    const rc = roomCenters.get(d.properties.room)
+    if (rc) {
+      const mid = lerpPt(p0, p1, 0.5)
+      if ((rc[0] - mid[0]) * k.x * nx + (rc[1] - mid[1]) * k.y * ny < 0) { nx = -nx; ny = -ny }
+    }
+    if (d.properties.out) { nx = -nx; ny = -ny }
+    const cos = Math.cos(DOOR_SWING_RAD), sin = Math.sin(DOOR_SWING_RAD)
+    const tip: Pt = [h[0] + ((tx * cos + nx * sin) * lw) / k.x, h[1] + ((ty * cos + ny * sin) * lw) / k.y]
+    push(wallQuad(h, tip, 0.05), leafFh)
+  }
+  return out
+}
 
 // Anak tangga 3D dari lantai L ke `above`.
 // Derivasi terhadap TOP_EXPR = z0·f + offTop + fh·f: pelat atas berakhir di (z0 + totalRise)·f + SLAB_H.
@@ -102,10 +195,23 @@ export function buildTwinRoomFloors(
   return out
 }
 
-// Geometri saja (tanpa status): dihitung ulang hanya bila gedung/ruangan/tinggi lantai berubah
-export function buildStoreys3d(buildings: Building[], rooms: Rooms): StoreyFeature[] {
+// Geometri saja (tanpa status): dihitung ulang hanya bila gedung/ruangan/pintu/tinggi lantai berubah
+export function buildStoreys3d(buildings: Building[], rooms: Rooms, doors?: Doors): StoreyFeature[] {
   const out: StoreyFeature[] = []
   const sInfo = stairInfo(rooms.features)
+  const byLevelDoors = new Map<string, Doors['features']>()
+  for (const d of doors?.features ?? []) {
+    if (d.properties.level < 0) continue
+    const k = `${d.properties.building}\0${d.properties.level}`
+    const arr = byLevelDoors.get(k)
+    if (arr) arr.push(d)
+    else byLevelDoors.set(k, [d])
+  }
+  const roomCenters = new Map<string, Pt>()
+  for (const r of rooms.features) {
+    const ring = open(r.geometry.coordinates[0] as Pt[])
+    if (ring.length >= 3) roomCenters.set(r.properties.id, center(ring))
+  }
   // Dinding setinggi c·H·f − SLAB_H; lantai sangat pendek (c·H ≤ SLAB_H) tidak berdinding agar prisma tidak terbalik
   const wall = (id: string, level: number, ring: Pt[]) => { const fh = floorH(id, level) * WALL_FRAC; if (fh > SLAB_H) out.push({ type: 'Feature', properties: { id, level, kind: 'wall', z0: elevation(id, level), off: SLAB_H, offTop: 0, fh }, geometry: { type: 'Polygon', coordinates: [close(ring)] } }) }
   for (const b of buildings) {
@@ -127,7 +233,19 @@ export function buildStoreys3d(buildings: Building[], rooms: Rooms): StoreyFeatu
       // Lubang pelat: halaman dalam gedung + void lantai ini (tembus, tanpa dinding)
       const holes = [...(fs.holes ?? []), ...bVoids.filter((v) => v.properties.level === f.level).map((v) => open(v.geometry.coordinates[0]))]
       out.push({ type: 'Feature', properties: { id: b.id, level: f.level, kind: 'slab', z0, off: 0, offTop: SLAB_H, fh: 0 }, geometry: { type: 'Polygon', coordinates: [close(fs.outline), ...holes.map((h) => close(h as Pt[]))] } })
-      for (const r of bRooms) if (r.properties.level === f.level) for (const q of ringWalls(open(r.geometry.coordinates[0]), WALL_T)) wall(b.id, f.level, q)
+      const lDoors = byLevelDoors.get(`${b.id}\0${f.level}`) ?? []
+      const doorSegs = lDoors.map((d) => d.geometry.coordinates as [Pt, Pt]).filter((c) => c.length >= 2)
+      for (const r of bRooms) if (r.properties.level === f.level) {
+        const rr = open(r.geometry.coordinates[0] as Pt[])
+        for (let i = 0; i < rr.length; i++) {
+          for (const [sa, sb] of splitWallByDoors(rr[i], rr[(i + 1) % rr.length], doorSegs)) {
+            const q = wallQuad(sa, sb, WALL_T)
+            if (q) wall(b.id, f.level, q)
+          }
+        }
+      }
+      const fh = floorH(b.id, f.level) * WALL_FRAC
+      if (lDoors.length && fh > SLAB_H) out.push(...doorFeatures(b.id, f.level, z0, fh, lDoors, roomCenters))
       for (const s of bStairs) if (s.properties.level === f.level) out.push(...stairStepFeatures(b.id, s, sInfo.get(s.properties.id)))
     }
   }

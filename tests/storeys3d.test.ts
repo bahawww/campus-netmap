@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { CAP_H, SLAB_H, STEP_CLEAR, WALL_FRAC, buildStoreys3d, wallQuad } from '../src/components/storeys3d'
+import { CAP_H, SLAB_H, STEP_CLEAR, WALL_FRAC, buildStoreys3d, splitWallByDoors, wallQuad } from '../src/components/storeys3d'
 import { center, distM, open, rectAround, stairRun, type Pt } from '../src/geo'
 import { EXPLODE_MAX, Z_EXAG, elevation, explodeFactor, riseBetween, setFloorHeights } from '../src/links'
 import { stairInfo, stairParts, stairSpec } from '../src/stairs'
-import type { Building, Rooms, StairShape } from '../src/types'
+import type { Building, Doors, Rooms, StairShape } from '../src/types'
 
 const outline = [[110.4, -7.05], [110.4004, -7.05], [110.4004, -7.0504], [110.4, -7.0504]]
 const b = { id: 'A', outline, floors: [{ level: 0, height: 4 }, { level: 1, height: 4 }] } as unknown as Building
@@ -104,6 +104,37 @@ describe('storeys 3D', () => {
     setFloorHeights([b])
     expect(buildStoreys3d([b], rooms).filter((x) => x.properties.level === 0 && x.properties.kind === 'wall')).toHaveLength(0)
     expect(wallQuad([0, 0], [0, 0], 0.2)).toBeNull()
+  })
+  it('pintu 3D memotong dinding sejajar dan menghasilkan kusen+daun dalam batas tinggi lantai', () => {
+    setFloorHeights([b])
+    const segA: Pt = [110.4001, -7.0501], segB: Pt = [110.4002, -7.0501]
+    const doorCoords: [Pt, Pt] = [[110.400145, -7.0501], [110.400155, -7.0501]]
+    expect(splitWallByDoors(segA, segB, [doorCoords])).toHaveLength(2)
+
+    const closedDoors: Doors = {
+      type: 'FeatureCollection',
+      features: [{ type: 'Feature', properties: { id: 'd1', building: 'A', level: 1, room: 'r', width: 1.1 }, geometry: { type: 'LineString', coordinates: doorCoords } }],
+    }
+    const fClosed = buildStoreys3d([b], rooms, closedDoors)
+    expect(fClosed.filter((x) => x.properties.kind === 'wall' && x.properties.level === 1)).toHaveLength(5) // 1 dinding terbelah 2
+    const doorParts = fClosed.filter((x) => x.properties.kind === 'door' && x.properties.level === 1)
+    expect(doorParts).toHaveLength(3) // 2 kusen + 1 daun
+    for (const dp of doorParts) {
+      for (const k of [0, 1, EXPLODE_MAX]) {
+        const fk = explodeFactor(k)
+        const top = topAt(dp.properties, k)
+        const base = dp.properties.z0 * fk + dp.properties.off
+        expect(top).toBeGreaterThan(base)
+        expect(top).toBeLessThan(elevation('A', 2) * fk)
+      }
+    }
+
+    const openDoors: Doors = {
+      type: 'FeatureCollection',
+      features: [{ type: 'Feature', properties: { id: 'd1', building: 'A', level: 1, room: 'r', width: 1.1, open: true }, geometry: { type: 'LineString', coordinates: doorCoords } }],
+    }
+    const fOpen = buildStoreys3d([b], rooms, openDoors)
+    expect(fOpen.filter((x) => x.properties.kind === 'door' && x.properties.level === 1)).toHaveLength(3)
   })
 })
 

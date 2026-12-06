@@ -80,6 +80,12 @@ const glyphsUrl = () => `${window.location.origin}/fonts/glyphs/{fontstack}/{ran
 
 // Cahaya 3D: dinding terarah supaya sisi gedung berbeda tingkat terang (anchor map = tetap saat peta diputar)
 const styleLight = (dark: boolean) => { const l = (dark ? MAP.dark : MAP.light).b3d.light; return { anchor: 'map' as const, ...l } }
+// Langit dan kabut horizon pada pitch miring (MapLibre sky)
+export function styleSky(dark: boolean): StyleSpecification['sky'] {
+  return dark
+    ? { 'sky-color': '#090C14', 'sky-horizon-blend': 0.55, 'horizon-color': '#182032', 'horizon-fog-blend': 0.8, 'fog-color': '#0E121B', 'fog-ground-blend': 0.65 }
+    : { 'sky-color': '#C6D6EA', 'sky-horizon-blend': 0.5, 'horizon-color': '#E6ECF4', 'horizon-fog-blend': 0.75, 'fog-color': '#EEF1F6', 'fog-ground-blend': 0.65 }
+}
 // Cadangan kalau style vektor gagal dimuat: raster OSM tipis
 const makeFallbackStyle = (dark: boolean): StyleSpecification => {
   const pal = dark ? MAP.dark : MAP.light
@@ -90,6 +96,7 @@ const makeFallbackStyle = (dark: boolean): StyleSpecification => {
       osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 19, attribution: '© OpenStreetMap' },
     },
     light: styleLight(dark),
+    sky: styleSky(dark),
     layers: [
       { id: 'bg', type: 'background', paint: { 'background-color': pal.ground } },
       { id: 'osm', type: 'raster', source: 'osm', paint: { 'raster-opacity': pal.basemap.rasterOpacity } },
@@ -116,6 +123,7 @@ export function useBaseStyle(dark: boolean) {
     return raw && ({
       ...raw,
       light: styleLight(dark),
+      sky: styleSky(dark),
       glyphs: glyphsUrl(), // label basemap dibuang; label kita memakai Plus Jakarta Sans
       layers: raw.layers
         .filter((l) => l.type !== 'fill-extrusion' && (l.type !== 'symbol' || KEEP_LABELS.includes(l.id)))
