@@ -159,7 +159,7 @@ export const MAP: Record<'light' | 'dark', MapPalette> = {
       outlineDown: '#C2413A',
       outlineUnknown: '#7B7F89',
     },
-    b3d: { mass: '#E4E7EE', massSel: '#CFD8F2', slab: '#A9B8DA', wall: '#7F8DAA', curSlab: '#4962D1', curWall: '#7D92E4', ghostSlab: '#B8C4E8', ghostWall: '#9AA6C0', step: '#79849C', edge: '#5E6A86', curEdge: '#4962D1', trace: '#4962D1', dim: '#B9BFCB', body: '#4A5368', light: { color: '#FFFFFF', intensity: 0.3, position: [1.5, 215, 45] } },
+    b3d: { mass: '#E4E7EE', massSel: '#CFD8F2', slab: '#D2D8E6', wall: '#707E9E', curSlab: '#C6D2F2', curWall: '#5870C8', ghostSlab: '#B5C2E2', ghostWall: '#7686AD', step: '#6B7898', edge: '#47536E', curEdge: '#4962D1', trace: '#4962D1', dim: '#B9BFCB', body: '#4A5368', light: { color: '#FFFFFF', intensity: 0.3, position: [1.5, 215, 45] } },
     floor: {
       fill: '#FFFFFF',
       outline: '#4962D1',
@@ -257,7 +257,7 @@ export const MAP: Record<'light' | 'dark', MapPalette> = {
       outlineDown: '#F27A72',
       outlineUnknown: '#6A6F7C',
     },
-    b3d: { mass: '#3A4256', massSel: '#34478C', slab: '#8796C0', wall: '#9AA6C8', curSlab: '#6D8BFF', curWall: '#7F9BFF', ghostSlab: '#7C8DB8', ghostWall: '#8A97BA', step: '#8896BA', edge: '#A3ADC8', curEdge: '#7F9BFF', trace: '#8FA8FF', dim: '#454D60', body: '#C3CBDB', light: { color: '#FFFFFF', intensity: 0.4, position: [1.5, 215, 45] } },
+    b3d: { mass: '#3A4256', massSel: '#34478C', slab: '#4C5670', wall: '#8B99BD', curSlab: '#4B63A6', curWall: '#9CB4FF', ghostSlab: '#6E7FA8', ghostWall: '#9AAAD0', step: '#92A0C4', edge: '#B4BED8', curEdge: '#8FA8FF', trace: '#8FA8FF', dim: '#454D60', body: '#C3CBDB', light: { color: '#FFFFFF', intensity: 0.4, position: [1.5, 215, 45] } },
     floor: {
       fill: '#161922',
       outline: '#7A91E6',

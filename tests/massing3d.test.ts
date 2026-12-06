@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
-import { FADE_Z, massEdges, selAlpha, shadeMass } from '../src/components/massing3d'
+import { FADE_Z, NEIGHBOR_ALPHA, NEIGHBOR_SHADOW_SCALE, massEdges, selAlpha, shadeMass } from '../src/components/massing3d'
 import type { StoreyFeature } from '../src/components/storeys3d'
 import { localFrame, prismGeometry } from '../src/components/twin3dGeom'
 import type { Pt } from '../src/geo'
@@ -15,6 +15,12 @@ describe('massing3d', () => {
     expect(selAlpha(17.5 + FADE_Z, 17.5)).toBe(0)
     const mid = selAlpha(17.5 + FADE_Z / 2, 17.5)
     expect(mid).toBeGreaterThan(0.4); expect(mid).toBeLessThan(0.6)
+  })
+  it('NEIGHBOR_ALPHA & NEIGHBOR_SHADOW_SCALE: tetangga cukup samar saat gedung terpilih', () => {
+    expect(NEIGHBOR_ALPHA).toBeGreaterThan(0)
+    expect(NEIGHBOR_ALPHA).toBeLessThanOrEqual(0.12)
+    expect(NEIGHBOR_SHADOW_SCALE).toBeGreaterThan(0)
+    expect(NEIGHBOR_SHADOW_SCALE).toBeLessThan(0.5)
   })
   it('massEdges: atap + alas + rusuk + cincin tiap lantai', () => {
     const g = massEdges([{ id: 'b1', mass, floorZ0: [4, 8] }], tl)!

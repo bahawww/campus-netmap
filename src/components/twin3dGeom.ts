@@ -72,7 +72,12 @@ export function depthFogRange(bounds: SectionBounds | null, m: THREE.Matrix4, ou
 
 export type { RoomHealth, TwinRoomFloor }
 export const ROOM_FLOOR_LIFT = 0.003 // m di atas pelat lantai, di bawah bayangan perangkat (0.005)
-const ROOM_ALPHA: Record<RoomHealth, number> = { down: 0.26, warn: 0.2, up: 0.1, unknown: 0.08 }
+const ROOM_ALPHA: Record<RoomHealth, number> = { down: 0.36, warn: 0.28, up: 0.14, unknown: 0.1 }
+// Alpha per tier [biasa, aktif, hantu] untuk gedung terpilih di twin3dScene
+export const A_SLAB: [number, number, number] = [1, 1, 0.24]
+export const A_WALL: [number, number, number] = [1, 1, 0.36]
+export const A_STEP: [number, number, number] = [1, 1, 0.5]
+export const A_EDGE: [number, number, number] = [0.85, 1, 0.62]
 
 // Lantai ruangan tipis di atas pelat: satu geometri gabungan dengan warna verteks + aAlpha + aExp/aMeta agar ikut terurai & kabut kedalaman
 export function roomFloorGeometry(list: TwinRoomFloor[], toLocal: ToLocal, colors: Record<RoomHealth, string>): THREE.BufferGeometry | null {

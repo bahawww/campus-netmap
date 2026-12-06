@@ -20,6 +20,8 @@ export interface Massing3dLayer extends CustomLayerInterface {
 }
 
 export const FADE_Z = 0.8 // rentang zoom pudar silang massing terpilih → twin detail di atas lodZoom
+export const NEIGHBOR_ALPHA = 0.08
+export const NEIGHBOR_SHADOW_SCALE = 0.25
 // Alpha balok terpilih: pekat di bawah lodZoom, memudar mulus sampai lodZoom + FADE_Z (twin detail sudah tergambar di baliknya)
 export function selAlpha(zoom: number, lodZoom: number): number {
   const t = Math.min(Math.max((zoom - lodZoom) / FADE_Z, 0), 1)
@@ -89,7 +91,8 @@ export function createMassing3dLayer(pal: MapPalette, dark: boolean, lodZoom: nu
   const sets = { rest: { ...mk(), g: new THREE.Group() }, sel: { ...mk(), g: new THREE.Group() } }
   const softTex = softDisc()
   const shadowGeo = new THREE.CircleGeometry(1, 24)
-  const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, depthWrite: false, alphaMap: softTex, opacity: dark ? 0.42 : 0.22 })
+  const baseShadow = dark ? 0.42 : 0.22
+  const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, depthWrite: false, alphaMap: softTex, opacity: baseShadow })
   const shadowG = new THREE.Group()
   scene.add(shadowG, sets.rest.g, sets.sel.g)
 
@@ -161,7 +164,7 @@ export function createMassing3dLayer(pal: MapPalette, dark: boolean, lodZoom: nu
     shadowG.add(sh)
     recolor()
   }
-  // Alpha per set tiap frame: lain = pekat di ringkasan, hantu 0.28 saat ada gedung terpilih; terpilih = pudar silang di atas lodZoom
+  // Alpha per set tiap frame: lain = pekat di ringkasan, samar NEIGHBOR_ALPHA saat ada gedung terpilih; terpilih = pudar silang di atas lodZoom
   const setAlpha = (k: 'rest' | 'sel', a: number) => {
     const s = sets[k], opaque = a >= 0.999
     s.g.visible = a > 0.001
@@ -183,8 +186,9 @@ export function createMassing3dLayer(pal: MapPalette, dark: boolean, lodZoom: nu
     },
     render(gl, args) {
       if (!renderer || !map || !toLocal) return
-      setAlpha('rest', selId ? 0.28 : 1)
+      setAlpha('rest', selId ? NEIGHBOR_ALPHA : 1)
       setAlpha('sel', selAlpha(map.getZoom(), lodZoom))
+      shadowMat.opacity = selId ? baseShadow * NEIGHBOR_SHADOW_SCALE : baseShadow
       camera.projectionMatrix.fromArray(args.defaultProjectionData.mainMatrix).multiply(origin)
       beginFrame(renderer, gl)
       renderer.render(scene, camera)
