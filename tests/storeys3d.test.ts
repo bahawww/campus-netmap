@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CAP_H, SLAB_H, STEP_CLEAR, WALL_FRAC, buildStoreys3d, splitWallByDoors, wallQuad } from '../src/components/storeys3d'
+import { CAP_H, PARAPET_H, ROOF_H, SLAB_H, STEP_CLEAR, WALL_FRAC, buildStoreys3d, splitWallByDoors, wallQuad } from '../src/components/storeys3d'
 import { areaM2, center, distM, mPerDeg, open, rectAround, rectRing, simpleRing, stairRun, subtractPolys, type Pt } from '../src/geo'
 import { EXPLODE_MAX, Z_EXAG, elevation, explodeFactor, riseBetween, setFloorHeights } from '../src/links'
 import { stairInfo, stairParts, stairSpec } from '../src/stairs'
@@ -197,6 +197,53 @@ describe('pemotongan void tepi pelat (storeys3d + geo)', () => {
   })
 })
 
+describe('atap, parapet, kolom struktur, dan fasad kaca 3D', () => {
+  const m = mPerDeg(-7.05)
+  const bx0 = 110.4, by0 = -7.0504
+  const rectM = (x0: number, y0: number, x1: number, y1: number) => rectRing([bx0 + x0 / m.x, by0 + y0 / m.y], [bx0 + x1 / m.x, by0 + y1 / m.y])
+
+  it('atap + parapet ditaruh di topLv + 1 di atas lantai tertinggi; kolom & fasad memenuhi tinggi antar lantai', () => {
+    const b2 = { id: 'R', outline: rectM(0, 0, 30, 10), floors: [{ level: 0, height: 4 }, { level: 1, height: 3.5 }] } as unknown as Building
+    setFloorHeights([b2])
+    const feats = buildStoreys3d([b2], { type: 'FeatureCollection', features: [] })
+    const roofs = feats.filter((x) => x.properties.kind === 'roof')
+    expect(roofs.length).toBeGreaterThanOrEqual(5) // 1 pelat atap + 4 sisi parapet
+    expect(roofs.every((r) => r.properties.level === 2 && r.properties.z0 === 7.5)).toBe(true)
+    const deck = roofs[0]
+    expect(deck.properties.offTop).toBe(ROOF_H)
+    expect(roofs[1].properties.off).toBe(ROOF_H)
+    expect(roofs[1].properties.offTop).toBe(ROOF_H + PARAPET_H)
+
+    const cols0 = feats.filter((x) => x.properties.kind === 'column' && x.properties.level === 0)
+    expect(cols0.length).toBeGreaterThanOrEqual(4) // minimal sudut; rentang > 12 m punya kolom tambahan
+    for (const k of [0, 0.2, 1, EXPLODE_MAX]) {
+      const fk = explodeFactor(k)
+      expect(cols0[0].properties.z0 * fk + cols0[0].properties.off).toBeCloseTo(SLAB_H, 6)
+      expect(topAt(cols0[0].properties, k)).toBeCloseTo(4 * fk, 6)
+    }
+
+    const facades = feats.filter((x) => x.properties.kind === 'facade' && x.properties.level === 1)
+    expect(facades).toHaveLength(4)
+    expect(facades[0].properties.z0).toBe(4)
+    expect(facades[0].properties.fh).toBe(3.5)
+  })
+
+  it('void tepi memotong atap & fasad mengikuti kontur terpotong (tidak ada fasad di dalam void)', () => {
+    const b2 = { id: 'R', outline: rectM(0, 0, 30, 20), floors: [{ level: 0, height: 4 }] } as unknown as Building
+    setFloorHeights([b2])
+    const cut = rectM(10, 0, 20, 6)
+    const rs = {
+      type: 'FeatureCollection',
+      features: [{ type: 'Feature', properties: { id: 'vc', building: 'R', level: 0, kind: 'void' }, geometry: { type: 'Polygon', coordinates: [[...cut, cut[0]]] } }],
+    } as unknown as Rooms
+    const feats = buildStoreys3d([b2], rs)
+    const facades = feats.filter((x) => x.properties.kind === 'facade' && x.properties.level === 0)
+    expect(facades).toHaveLength(8) // bentuk U hasil potongan punya 8 sisi
+    const roofDeck = feats.find((x) => x.properties.kind === 'roof')!
+    expect(areaM2(open(roofDeck.geometry.coordinates[0] as Pt[]))).toBeCloseTo(600 - 60, 0)
+  })
+})
+
 describe('tangga 3D (step)', () => {
   it('tangga lurus 2 lantai: jumlah kotak = risers, tinggi naik monoton, puncak akhir tepat di bawah pelat atas di semua nilai terurai', () => {
     setFloorHeights([b])
@@ -338,5 +385,52 @@ describe('pemotongan void tepi pelat (storeys3d + geo)', () => {
     expect(slabs[0].properties.edgeRings).toBe(2) // outer + 1 courtyard, void dilewati
     expect(slabs[0].geometry.coordinates).toHaveLength(3) // outer + courtyard + interior void
     expect(subtractPolys(rectM(0, 0, 10, 10), [])).toHaveLength(1)
+  })
+})
+
+describe('atap, parapet, kolom struktur, dan fasad kaca 3D', () => {
+  const m = mPerDeg(-7.05)
+  const bx0 = 110.4, by0 = -7.0504
+  const rectM = (x0: number, y0: number, x1: number, y1: number) => rectRing([bx0 + x0 / m.x, by0 + y0 / m.y], [bx0 + x1 / m.x, by0 + y1 / m.y])
+
+  it('atap + parapet ditaruh di topLv + 1 di atas lantai tertinggi; kolom & fasad memenuhi tinggi antar lantai', () => {
+    const b2 = { id: 'R', outline: rectM(0, 0, 30, 10), floors: [{ level: 0, height: 4 }, { level: 1, height: 3.5 }] } as unknown as Building
+    setFloorHeights([b2])
+    const feats = buildStoreys3d([b2], { type: 'FeatureCollection', features: [] })
+    const roofs = feats.filter((x) => x.properties.kind === 'roof')
+    expect(roofs.length).toBeGreaterThanOrEqual(5) // 1 pelat atap + 4 sisi parapet
+    expect(roofs.every((r) => r.properties.level === 2 && r.properties.z0 === 7.5)).toBe(true)
+    const deck = roofs[0]
+    expect(deck.properties.offTop).toBe(ROOF_H)
+    expect(roofs[1].properties.off).toBe(ROOF_H)
+    expect(roofs[1].properties.offTop).toBe(ROOF_H + PARAPET_H)
+
+    const cols0 = feats.filter((x) => x.properties.kind === 'column' && x.properties.level === 0)
+    expect(cols0.length).toBeGreaterThanOrEqual(4) // minimal sudut; rentang > 12 m punya kolom tambahan
+    for (const k of [0, 0.2, 1, EXPLODE_MAX]) {
+      const fk = explodeFactor(k)
+      expect(cols0[0].properties.z0 * fk + cols0[0].properties.off).toBeCloseTo(SLAB_H, 6)
+      expect(topAt(cols0[0].properties, k)).toBeCloseTo(4 * fk, 6)
+    }
+
+    const facades = feats.filter((x) => x.properties.kind === 'facade' && x.properties.level === 1)
+    expect(facades).toHaveLength(4)
+    expect(facades[0].properties.z0).toBe(4)
+    expect(facades[0].properties.fh).toBe(3.5)
+  })
+
+  it('void tepi memotong atap & fasad mengikuti kontur terpotong (tidak ada fasad di dalam void)', () => {
+    const b2 = { id: 'R', outline: rectM(0, 0, 30, 20), floors: [{ level: 0, height: 4 }] } as unknown as Building
+    setFloorHeights([b2])
+    const cut = rectM(10, 0, 20, 6)
+    const rs = {
+      type: 'FeatureCollection',
+      features: [{ type: 'Feature', properties: { id: 'vc', building: 'R', level: 0, kind: 'void' }, geometry: { type: 'Polygon', coordinates: [[...cut, cut[0]]] } }],
+    } as unknown as Rooms
+    const feats = buildStoreys3d([b2], rs)
+    const facades = feats.filter((x) => x.properties.kind === 'facade' && x.properties.level === 0)
+    expect(facades).toHaveLength(8) // bentuk U hasil potongan punya 8 sisi
+    const roofDeck = feats.find((x) => x.properties.kind === 'roof')!
+    expect(areaM2(open(roofDeck.geometry.coordinates[0] as Pt[]))).toBeCloseTo(600 - 60, 0)
   })
 })

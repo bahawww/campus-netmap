@@ -14,8 +14,8 @@ import type { DeviceType } from '../types'
 import { DEVICE_SIZE, deviceGeometries } from './deviceModels3d'
 import { SLAB_H, type StoreyFeature } from './storeys3d'
 import { acquireRenderer, beginFrame, releaseRenderer } from './twin3dRenderer'
-import { A_DOOR, A_EDGE, A_SLAB, A_STEP, A_WALL, EXPLODE_GLSL, depthFogRange, roomFloorGeometry, softDisc, deviceBox, deviceXform, edgeGeometry, fromLocal, localFrame, localInto, pickPolys, pickTwin, pickTwinAt, prismGeometry, slabLevelOnRay, pxPerMeter, slabTopSegments, writeLine, zAt, type PickPoly, type ToLocal, type TwinDevice, type TwinHit, type TwinRoomFloor } from './twin3dGeom'
-export { A_DOOR, A_EDGE, A_SLAB, A_STEP, A_WALL }
+import { A_COLUMN, A_DOOR, A_EDGE, A_ROOF, A_SLAB, A_STEP, A_WALL, A_WALL_EDGE, EXPLODE_GLSL, depthFogRange, roomFloorGeometry, softDisc, deviceBox, deviceXform, edgeGeometry, fromLocal, localFrame, localInto, pickPolys, pickTwin, pickTwinAt, prismGeometry, slabLevelOnRay, pxPerMeter, slabTopSegments, writeLine, zAt, type PickPoly, type ToLocal, type TwinDevice, type TwinHit, type TwinRoomFloor } from './twin3dGeom'
+export { A_COLUMN, A_DOOR, A_EDGE, A_ROOF, A_SLAB, A_STEP, A_WALL, A_WALL_EDGE }
 import { DEFAULT_SECTION, buildPlanes, clipRayToPlanes, computeSectionBounds, sectionGuideSegments, type PlaneSpec, type SectionBounds, type SectionState } from './twin3dSection'
 import { rulerRenderZ, type RulerPt3d } from './twin3dRuler'
 
@@ -47,33 +47,52 @@ export interface Twin3dLayer extends CustomLayerInterface {
 
 // shortcut: tier/kesehatan per lantai di array uniform 32 slot; lantai ≥ 32 memakai slot terakhir. Naikkan bila ada gedung > 32 lantai.
 const MAX_LV = 32
-const LINE_PX = 2.8 // garis tebal lantai aktif
+const LINE_PX = 2.2 // garis tebal lantai aktif
 const MAX_EDIT = 32 // ruas garis bantu seret 3D
 // shortcut: garis tepi ruangan terpilih dibatasi 512 ruas (sisanya tidak tergambar). Naikkan bila pilihan massal ruangan rumit jadi umum.
 const MAX_OUT = 512
 const LIFT = 0.03 // m di atas pelat supaya garis tidak berkedip dengan kaca
 
-const V_HEAD = 'attribute vec4 aExp;\nattribute vec2 aMeta;\nuniform float uF;\nuniform float uLv[' + MAX_LV + '];\nvarying float vTier;\nvarying float vHealth;\nvarying vec2 vWorldXY;\nvarying float vTop;\nvarying float vClipW;\n'
-const V_BODY = `#include <begin_vertex>
+const makeVHead = (isMesh: boolean) =>
+  'attribute vec4 aExp;\nattribute vec2 aMeta;\nuniform float uF;\nuniform float uLv[' + MAX_LV + '];\nvarying float vTier;\nvarying float vHealth;\nvarying vec2 vWorldXY;\nvarying float vTop;\nvarying float vClipW;\n' + (isMesh ? 'varying vec3 vLocalNorm;\n' : '')
+const makeVBody = (isMesh: boolean) => `#include <begin_vertex>
 vWorldXY = position.xy;
 vTop = aMeta.y;
-transformed.z = ${EXPLODE_GLSL};
+${isMesh ? 'vLocalNorm = normal;\n' : ''}transformed.z = ${EXPLODE_GLSL};
 float lvCode = uLv[int(clamp(aMeta.x, 0.0, ${MAX_LV - 1}.0))];
 vTier = mod(lvCode, 4.0);
 vHealth = floor(lvCode / 4.0 + 0.01);`
-const F_HEAD = 'uniform vec3 uCur;\nuniform vec3 uGhost;\nuniform vec3 uWarn;\nuniform vec3 uDown;\nuniform vec3 uAlpha;\nuniform float uHealthOn;\nuniform float uGrid;\nuniform vec3 uGridColor;\nuniform vec2 uFog;\nuniform vec3 uFogColor;\nuniform float uPass;\nuniform float uAo;\nvarying float vTier;\nvarying float vHealth;\nvarying vec2 vWorldXY;\nvarying float vTop;\nvarying float vClipW;\n'
-const F_BODY = `#include <color_fragment>
+const makeFHead = (isMesh: boolean) =>
+  'uniform vec3 uCur;\nuniform vec3 uGhost;\nuniform vec3 uWarn;\nuniform vec3 uDown;\nuniform vec3 uAlpha;\nuniform float uHealthOn;\nuniform float uGrid;\nuniform vec3 uGridColor;\nuniform vec2 uFog;\nuniform vec3 uFogColor;\nuniform float uPass;\nuniform float uAo;\nuniform float uShade;\nvarying float vTier;\nvarying float vHealth;\nvarying vec2 vWorldXY;\nvarying float vTop;\nvarying float vClipW;\n' + (isMesh ? 'varying vec3 vLocalNorm;\n' : '')
+const makeFBody = (isMesh: boolean) => `#include <color_fragment>
 if (vTier > 2.5) discard;
 if (uPass > 0.5 && uPass < 1.5 && vTier > 1.5) discard;
 if (uPass > 1.5 && vTier < 1.5) discard;
-if (uHealthOn > 0.5 && vHealth > 1.5) diffuseColor.rgb = uDown;
-else if (uHealthOn > 0.5 && vHealth > 0.5) diffuseColor.rgb = uWarn;
-else if (vTier > 1.5) diffuseColor.rgb = uGhost;
+if (vTier > 1.5) diffuseColor.rgb = uGhost;
 else if (vTier > 0.5) diffuseColor.rgb = uCur;
+if (uHealthOn > 0.5 && vHealth > 0.5) {
+  vec3 hCol = vHealth > 1.5 ? uDown : uWarn;
+  diffuseColor.rgb = abs(vTier - 1.0) < 0.1 ? hCol : mix(diffuseColor.rgb, hCol, 0.32);
+}
 if (uAo > 0.5) {
   diffuseColor.rgb *= mix(0.66, 1.0, smoothstep(0.0, 0.58, vTop));
 }
-diffuseColor.a = vTier > 1.5 ? uAlpha.z : vTier > 0.5 ? uAlpha.y : uAlpha.x;
+${isMesh ? `if (uShade > 0.5) {
+  if (vLocalNorm.z < -0.5) {
+    diffuseColor.rgb *= 0.62;
+  } else if (abs(vLocalNorm.z) < 0.5) {
+    diffuseColor.rgb *= 0.86;
+  } else {
+    vec2 tc = vWorldXY / 1.2;
+    vec2 fw = max(fwidth(tc), vec2(1e-4));
+    float fade = 1.0 - smoothstep(0.15, 0.7, max(fw.x, fw.y));
+    vec2 cell = floor(tc);
+    float rnd = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
+    vec2 seam = abs(fract(tc - 0.5) - 0.5) / fw;
+    float gl = 1.0 - min(min(seam.x, seam.y), 1.0);
+    diffuseColor.rgb *= 1.0 + ((rnd - 0.5) * 0.06 - gl * 0.045) * fade;
+  }
+}\n` : ''}diffuseColor.a = vTier > 1.5 ? uAlpha.z : vTier > 0.5 ? uAlpha.y : uAlpha.x;
 if (uGrid > 0.5 && abs(vTier - 1.0) < 0.1 && vTop > 0.5) {
   vec2 fw = max(fwidth(vWorldXY), vec2(1e-4));
   vec2 g = abs(fract(vWorldXY - 0.5) - 0.5) / fw;
@@ -92,19 +111,82 @@ if (uFog.y > uFog.x && abs(vTier - 1.0) > 0.1) {
 }`
 
 type Shared = { uF: { value: number }; uLv: { value: Float32Array }; uCurLv: { value: number }; uFog: { value: THREE.Vector2 } }
-// Material padat/kaca/garis dengan terurai di vertex shader. GLSL sama untuk semua instans (beda hanya uniform), jadi cache program three aman.
-function explodeMat<M extends THREE.MeshStandardMaterial | THREE.LineBasicMaterial>(m: M, shared: Shared, c: { cur: string; ghost: string; warn?: string; down?: string; grid?: string; fogColor: string; pass: 0 | 1 | 2; ao?: boolean; alpha: [number, number, number] }, order: number) {
-  const u = { uCur: { value: new THREE.Color(c.cur) }, uGhost: { value: new THREE.Color(c.ghost) }, uWarn: { value: new THREE.Color(c.warn ?? c.cur) }, uDown: { value: new THREE.Color(c.down ?? c.cur) }, uAlpha: { value: new THREE.Vector3(...c.alpha) }, uHealthOn: { value: c.warn ? 1 : 0 }, uGrid: { value: c.grid ? 1 : 0 }, uGridColor: { value: new THREE.Color(c.grid ?? c.cur) }, uFogColor: { value: new THREE.Color(c.fogColor) }, uPass: { value: c.pass }, uAo: { value: c.ao ? 1 : 0 } }
+// Material padat/kaca/garis dengan terurai di vertex shader. GLSL sama untuk semua instans sejenis (beda hanya uniform), jadi cache program three aman.
+function explodeMat<M extends THREE.MeshStandardMaterial | THREE.LineBasicMaterial>(m: M, shared: Shared, c: { cur: string; ghost: string; warn?: string; down?: string; grid?: string; fogColor: string; pass: 0 | 1 | 2; ao?: boolean; shade?: boolean; alpha: [number, number, number] }, order: number) {
+  const isMesh = m instanceof THREE.MeshStandardMaterial
+  const u = { uCur: { value: new THREE.Color(c.cur) }, uGhost: { value: new THREE.Color(c.ghost) }, uWarn: { value: new THREE.Color(c.warn ?? c.cur) }, uDown: { value: new THREE.Color(c.down ?? c.cur) }, uAlpha: { value: new THREE.Vector3(...c.alpha) }, uHealthOn: { value: c.warn ? 1 : 0 }, uGrid: { value: c.grid ? 1 : 0 }, uGridColor: { value: new THREE.Color(c.grid ?? c.cur) }, uFogColor: { value: new THREE.Color(c.fogColor) }, uPass: { value: c.pass }, uAo: { value: c.ao ? 1 : 0 }, uShade: { value: c.shade ? 1 : 0 } }
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, shared, u)
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\n' + V_HEAD)
-      .replace('#include <begin_vertex>', V_BODY)
+      .replace('#include <common>', '#include <common>\n' + makeVHead(isMesh))
+      .replace('#include <begin_vertex>', makeVBody(isMesh))
       .replace('#include <project_vertex>', '#include <project_vertex>\nvClipW = gl_Position.w;')
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + F_HEAD).replace('#include <color_fragment>', F_BODY)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + makeFHead(isMesh)).replace('#include <color_fragment>', makeFBody(isMesh))
   }
   return { m, order }
 }
+
+const FACADE_VERT = `
+attribute vec4 aExp;
+attribute vec2 aMeta;
+uniform float uF;
+uniform float uLv[${MAX_LV}];
+varying float vTier;
+varying float vTop;
+varying vec3 vNorm;
+varying vec3 vLocalPos;
+varying vec2 vWorldXY;
+varying float vClipW;
+void main() {
+  vTop = aMeta.y;
+  vNorm = normal;
+  vWorldXY = position.xy;
+  vec3 pos = position;
+  pos.z = ${EXPLODE_GLSL};
+  vLocalPos = pos;
+  float lvCode = uLv[int(clamp(aMeta.x, 0.0, ${MAX_LV - 1}.0))];
+  vTier = mod(lvCode, 4.0);
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+  vClipW = gl_Position.w;
+}`
+const FACADE_FRAG = `
+uniform vec3 uGlass;
+uniform vec3 uSpec;
+uniform vec3 uViewDir;
+uniform vec2 uFog;
+uniform int uPlaneCount;
+uniform vec4 uPlanes[6];
+varying float vTier;
+varying float vTop;
+varying vec3 vNorm;
+varying vec3 vLocalPos;
+varying vec2 vWorldXY;
+varying float vClipW;
+void main() {
+  for (int i = 0; i < 6; i++) {
+    if (i >= uPlaneCount) break;
+    if (dot(vLocalPos, uPlanes[i].xyz) + uPlanes[i].w < 0.0) discard;
+  }
+  if (abs(vNorm.z) > 0.5) discard;
+  if (abs(vTier - 1.0) < 0.1 || vTier > 2.5) discard;
+  vec3 n = normalize(vNorm);
+  float fresnel = pow(1.0 - clamp(abs(dot(n, uViewDir)), 0.0, 1.0), 2.1);
+  float coord = abs(n.x) > abs(n.y) ? vWorldXY.y : vWorldXY.x;
+  float mc = coord / 2.4;
+  float mfw = max(fwidth(mc), 1e-4);
+  float mf = 1.0 - smoothstep(0.12, 0.55, mfw);
+  float mul = (1.0 - min(abs(fract(mc - 0.5) - 0.5) / mfw, 1.0)) * mf;
+  float spandrel = (vTop < 0.08 || vTop > 0.92) ? 1.0 : 0.0;
+  float baseA = vTier > 1.5
+    ? mix(0.04, 0.13, fresnel) + mul * 0.08
+    : mix(0.08, 0.24, fresnel) + mul * 0.14 + spandrel * 0.10;
+  if (uFog.y > uFog.x) {
+    float ft = clamp((vClipW - uFog.x) / (uFog.y - uFog.x), 0.0, 1.0);
+    baseA *= mix(1.0, vTier > 1.5 ? 0.72 : 0.65, ft);
+  }
+  vec3 col = mix(uGlass, uSpec, clamp(fresnel * 0.45 + mul * 0.25, 0.0, 1.0));
+  gl_FragColor = vec4(col, clamp(baseA, 0.0, 0.45));
+}`
 
 const RIPPLE_VERT = `
 attribute float aHop;
@@ -149,26 +231,71 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
   const scene = new THREE.Scene()
   const keyLight = new THREE.DirectionalLight(0xffffff, dark ? 0.85 : 1.1)
   keyLight.position.set(-40, 60, 80)
+  keyLight.castShadow = true
+  keyLight.shadow.mapSize.set(1024, 1024)
+  keyLight.shadow.bias = -0.0005
+  keyLight.shadow.normalBias = 0.04
+  keyLight.shadow.radius = 2.5
   const fillLight = new THREE.DirectionalLight(0xb8c8f0, dark ? 0.25 : 0.35)
   fillLight.position.set(45, -50, 35)
+  const groundShadowGeo = new THREE.PlaneGeometry(1, 1)
+  const groundShadowMat = new THREE.ShadowMaterial({ opacity: dark ? 0.42 : 0.24, depthWrite: false })
+  const groundShadowMesh = new THREE.Mesh(groundShadowGeo, groundShadowMat)
+  groundShadowMesh.receiveShadow = true
+  groundShadowMesh.frustumCulled = false
+  groundShadowMesh.renderOrder = 0.5
+  groundShadowMesh.visible = false
   const bld = new THREE.Group(), roomGroup = new THREE.Group(), devGroup = new THREE.Group(), shadowGroup = new THREE.Group(), haloGroup = new THREE.Group(), rippleGroup = new THREE.Group(), rulerGroup = new THREE.Group()
-  scene.add(keyLight, fillLight, bld, roomGroup, shadowGroup, haloGroup, rippleGroup, devGroup, rulerGroup)
+  scene.add(keyLight, keyLight.target, fillLight, groundShadowMesh, bld, roomGroup, shadowGroup, haloGroup, rippleGroup, devGroup, rulerGroup)
   const origin = new THREE.Matrix4(), lastMatrix = new THREE.Matrix4(), inv = new THREE.Matrix4()
   const shared: Shared = { uF: { value: explodeFactor(EXPLODE_DEFAULT) }, uLv: { value: new Float32Array(MAX_LV) }, uCurLv: { value: -1 }, uFog: { value: new THREE.Vector2(0, 0) } }
   const b = pal.b3d
   const solidOpts = { roughness: 0.6, metalness: 0, transparent: false, depthWrite: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 } as const
   const ghostOpts = { roughness: 0.6, metalness: 0, transparent: true, depthWrite: false, side: THREE.FrontSide } as const
   const mats = {
-    slab: explodeMat(new THREE.MeshStandardMaterial({ color: b.slab, ...solidOpts }), shared, { cur: b.curSlab, ghost: b.ghostSlab, grid: b.curEdge, fogColor: pal.ground, pass: 1, alpha: A_SLAB }, 1),
+    slab: explodeMat(new THREE.MeshStandardMaterial({ color: b.slab, ...solidOpts, roughness: 0.68 }), shared, { cur: b.curSlab, ghost: b.ghostSlab, grid: b.curEdge, fogColor: pal.ground, pass: 1, shade: true, alpha: A_SLAB }, 1),
+    roof: explodeMat(new THREE.MeshStandardMaterial({ color: b.roof, ...solidOpts, roughness: 0.72 }), shared, { cur: b.roof, ghost: b.roof, fogColor: pal.ground, pass: 1, shade: true, alpha: A_ROOF }, 1.1),
     wall: explodeMat(new THREE.MeshStandardMaterial({ color: b.wall, ...solidOpts }), shared, { cur: b.curWall, ghost: b.ghostWall, fogColor: pal.ground, pass: 1, ao: true, alpha: A_WALL }, 2),
+    column: explodeMat(new THREE.MeshStandardMaterial({ color: b.column, ...solidOpts, roughness: 0.58 }), shared, { cur: b.curWall, ghost: b.ghostWall, fogColor: pal.ground, pass: 1, ao: true, alpha: A_COLUMN }, 2.2),
     door: explodeMat(new THREE.MeshStandardMaterial({ color: b.door, ...solidOpts, roughness: 0.55 }), shared, { cur: b.door, ghost: b.ghostWall, fogColor: pal.ground, pass: 1, ao: true, alpha: A_DOOR }, 2.5),
     step: explodeMat(new THREE.MeshStandardMaterial({ color: b.step, ...solidOpts, roughness: 0.5 }), shared, { cur: b.step, ghost: b.ghostWall, fogColor: pal.ground, pass: 1, ao: true, alpha: A_STEP }, 3),
     slabGhost: explodeMat(new THREE.MeshStandardMaterial({ color: b.slab, ...ghostOpts }), shared, { cur: b.curSlab, ghost: b.ghostSlab, fogColor: pal.ground, pass: 2, alpha: A_SLAB }, 3.2),
+    roofGhost: explodeMat(new THREE.MeshStandardMaterial({ color: b.roof, ...ghostOpts, roughness: 0.72 }), shared, { cur: b.roof, ghost: b.roof, fogColor: pal.ground, pass: 2, alpha: A_ROOF }, 3.25),
     wallGhost: explodeMat(new THREE.MeshStandardMaterial({ color: b.wall, ...ghostOpts }), shared, { cur: b.curWall, ghost: b.ghostWall, fogColor: pal.ground, pass: 2, alpha: A_WALL }, 3.3),
+    columnGhost: explodeMat(new THREE.MeshStandardMaterial({ color: b.column, ...ghostOpts, roughness: 0.58 }), shared, { cur: b.curWall, ghost: b.ghostWall, fogColor: pal.ground, pass: 2, alpha: A_COLUMN }, 3.32),
     doorGhost: explodeMat(new THREE.MeshStandardMaterial({ color: b.door, ...ghostOpts, roughness: 0.55 }), shared, { cur: b.door, ghost: b.ghostWall, fogColor: pal.ground, pass: 2, alpha: A_DOOR }, 3.35),
     stepGhost: explodeMat(new THREE.MeshStandardMaterial({ color: b.step, ...ghostOpts, roughness: 0.5 }), shared, { cur: b.step, ghost: b.ghostWall, fogColor: pal.ground, pass: 2, alpha: A_STEP }, 3.4),
     edge: explodeMat(new THREE.LineBasicMaterial({ color: b.edge, transparent: true, depthWrite: false }), shared, { cur: b.curEdge, ghost: b.ghostWall, warn: pal.bld.outlineWarn, down: pal.bld.outlineDown, fogColor: pal.ground, pass: 0, alpha: A_EDGE }, 4),
+    wallEdge: explodeMat(new THREE.LineBasicMaterial({ color: b.edge, transparent: true, depthWrite: false }), shared, { cur: b.edge, ghost: b.ghostWall, fogColor: pal.ground, pass: 0, alpha: A_WALL_EDGE }, 4.1),
   }
+  // Depth shader kustom untuk bayangan real-time (mengikuti explode & membuang lantai hantu/tersembunyi)
+  const depthMat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide })
+  depthMat.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, shared)
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', `#include <common>\nattribute vec4 aExp;\nattribute vec2 aMeta;\nuniform float uF;\nuniform float uLv[${MAX_LV}];\nvarying float vTier;\n`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\ntransformed.z = ${EXPLODE_GLSL};\nvTier = mod(uLv[int(clamp(aMeta.x, 0.0, ${MAX_LV - 1}.0))], 4.0);`)
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vTier;\n')
+      .replace('#include <clipping_planes_fragment>', 'if (vTier > 1.5) discard;\n#include <clipping_planes_fragment>')
+  }
+  const facadeMat = new THREE.ShaderMaterial({
+    vertexShader: FACADE_VERT,
+    fragmentShader: FACADE_FRAG,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    uniforms: {
+      uF: shared.uF,
+      uLv: shared.uLv,
+      uFog: shared.uFog,
+      uGlass: { value: new THREE.Color(b.glass).convertLinearToSRGB() },
+      uSpec: { value: new THREE.Color(b.curEdge).convertLinearToSRGB() },
+      uViewDir: { value: new THREE.Vector3(0, -0.7, 0.7) },
+      uPlaneCount: { value: 0 },
+      uPlanes: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) },
+    },
+  })
   // Lantai ruangan tipis di atas pelat: warna verteks = status perangkat, ikut terurai, tier lantai, bidang potong, dan kabut kedalaman
   const roomColors = { up: pal.sig.normal, warn: pal.sig.warn, down: pal.sig.down, unknown: pal.sig.unknown }
   const roomMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide })
@@ -273,6 +400,7 @@ if (uFog.y > uFog.x && abs(vTier - 1.0) > 0.1) {
   let shadowMesh: THREE.InstancedMesh | null = null, haloMesh: THREE.InstancedMesh | null = null, rippleMesh: THREE.InstancedMesh | null = null
   let impactMap: ReadonlyMap<string, number> | null = null
   let impactKey = ''
+  let shadowDirty = true
   let pendingBld: { storeys: StoreyFeature[]; anchor: Pt | null } = { storeys: [], anchor: null }
   let pendingRooms: TwinRoomFloor[] = []
   let devKey = '' // zoom + f terakhir saat matriks perangkat dihitung
@@ -281,7 +409,7 @@ if (uFog.y > uFog.x && abs(vTier - 1.0) > 0.1) {
   let hoverId: string | null = null
   let dragPreview: DragPreview3d | null = null
   const _col = new THREE.Color(), _m = new THREE.Matrix4(), _sc = new THREE.Matrix4()
-  const _vA = new THREE.Vector3(), _vDir = new THREE.Vector3(), _ray = new THREE.Ray()
+  const _vA = new THREE.Vector3(), _vDir = new THREE.Vector3(), _camA = new THREE.Vector3(), _camB = new THREE.Vector3(), _ray = new THREE.Ray()
 
   const disposeGroup = (g: THREE.Group) => {
     const seen = new Set<THREE.BufferGeometry>()
@@ -307,11 +435,14 @@ if (uFog.y > uFog.x && abs(vTier - 1.0) > 0.1) {
       }
     }
     const cp = threePlanes.length ? threePlanes : null
-    for (const x of [...Object.values(mats).map((v) => v.m), roomMat, fat, bodyMat, ledMat, shadowMat, haloMat, rulerDotMat, rulerLineMat, outSet.mat, hoverSet.mat]) x.clippingPlanes = cp
+    for (const x of [...Object.values(mats).map((v) => v.m), depthMat, groundShadowMat, roomMat, fat, bodyMat, ledMat, shadowMat, haloMat, rulerDotMat, rulerLineMat, outSet.mat, hoverSet.mat]) x.clippingPlanes = cp
     const rn = Math.min(planeSpecs.length, 6)
     rippleMat.uniforms.uPlaneCount.value = rn
     const rArr = rippleMat.uniforms.uPlanes.value as THREE.Vector4[]
     for (let i = 0; i < rn; i++) rArr[i].set(planeSpecs[i].nx, planeSpecs[i].ny, planeSpecs[i].nz, planeSpecs[i].c)
+    facadeMat.uniforms.uPlaneCount.value = rn
+    const fArr = facadeMat.uniforms.uPlanes.value as THREE.Vector4[]
+    for (let i = 0; i < rn; i++) fArr[i].set(planeSpecs[i].nx, planeSpecs[i].ny, planeSpecs[i].nz, planeSpecs[i].c)
     if (bounds) {
       const { count } = sectionGuideSegments(section, bounds, guideBuf)
       guideAttr.needsUpdate = true
@@ -321,6 +452,29 @@ if (uFog.y > uFog.x && abs(vTier - 1.0) > 0.1) {
       guideGeo.setDrawRange(0, 0)
       guideLine.visible = false
     }
+    shadowDirty = true
+  }
+  const updateShadowBounds = () => {
+    if (!bldBounds) { groundShadowMesh.visible = false; return }
+    const cx = (bldBounds.minX + bldBounds.maxX) / 2
+    const cy = (bldBounds.minY + bldBounds.maxY) / 2
+    const cz = (bldBounds.minZ + bldBounds.maxZ) / 2
+    const rad = Math.hypot(bldBounds.maxX - bldBounds.minX, bldBounds.maxY - bldBounds.minY, bldBounds.maxZ - bldBounds.minZ) * 0.65 + 4
+    keyLight.target.position.set(cx, cy, cz)
+    keyLight.position.set(cx - rad * 0.7, cy + rad * 0.9, cz + rad * 1.4)
+    keyLight.target.updateMatrixWorld()
+    keyLight.updateMatrixWorld()
+    const sc = keyLight.shadow.camera
+    sc.left = -rad
+    sc.right = rad
+    sc.top = rad
+    sc.bottom = -rad
+    sc.near = 1
+    sc.far = rad * 4.5
+    sc.updateProjectionMatrix()
+    groundShadowMesh.position.set(cx, cy, 0.02)
+    groundShadowMesh.scale.set(bldBounds.maxX - bldBounds.minX + 40, bldBounds.maxY - bldBounds.minY + 40, 1)
+    groundShadowMesh.visible = true
   }
   const updateRuler = () => {
     if (!toLocal || !rulerPts?.length) { for (const m of [...rulerDots, rulerLine]) m.visible = false; return }
@@ -374,15 +528,28 @@ if (uFog.y > uFog.x && abs(vTier - 1.0) > 0.1) {
     toLngLat = fromLocal(anchor)
     toInto = localInto(anchor)
     const of = (kind: string) => storeys.filter((f) => f.properties.kind === kind)
-    for (const [kind, solid, ghost] of [['slab', mats.slab, mats.slabGhost], ['wall', mats.wall, mats.wallGhost], ['door', mats.door, mats.doorGhost], ['step', mats.step, mats.stepGhost]] as const) {
+    for (const [kind, solid, ghost] of [['slab', mats.slab, mats.slabGhost], ['wall', mats.wall, mats.wallGhost], ['door', mats.door, mats.doorGhost], ['step', mats.step, mats.stepGhost], ['column', mats.column, mats.columnGhost]] as const) {
       const g = prismGeometry(of(kind), toLocal)
       if (g) {
-        add(bld, new THREE.Mesh(g, solid.m), solid.order)
+        const sm = new THREE.Mesh(g, solid.m)
+        sm.customDepthMaterial = depthMat
+        sm.castShadow = true
+        sm.receiveShadow = true
+        add(bld, sm, solid.order)
         add(bld, new THREE.Mesh(g, ghost.m), ghost.order)
       }
     }
-    const eg = edgeGeometry([...of('slab'), ...of('wall')], toLocal)
+    const rg = prismGeometry(of('roof'), toLocal)
+    if (rg) {
+      add(bld, new THREE.Mesh(rg, mats.roof.m), mats.roof.order)
+      add(bld, new THREE.Mesh(rg, mats.roofGhost.m), mats.roofGhost.order)
+    }
+    const fg = prismGeometry(of('facade'), toLocal)
+    if (fg) add(bld, new THREE.Mesh(fg, facadeMat), 3.6)
+    const eg = edgeGeometry(of('slab'), toLocal)
     if (eg) add(bld, new THREE.LineSegments(eg, mats.edge.m), mats.edge.order)
+    const wg = edgeGeometry(of('wall'), toLocal)
+    if (wg) add(bld, new THREE.LineSegments(wg, mats.wallEdge.m), mats.wallEdge.order)
     const seg = slabTopSegments(of('slab'), toLocal)
     if (seg.pos.length) {
       const lg = new LineSegmentsGeometry().setPositions(seg.pos)
@@ -396,6 +563,7 @@ if (uFog.y > uFog.x && abs(vTier - 1.0) > 0.1) {
     applySection()
     updateRuler()
     updateOutline()
+    shadowDirty = true
   }
 
   const buildRipple = () => {
@@ -448,6 +616,7 @@ if (uFog.y > uFog.x && abs(vTier - 1.0) > 0.1) {
     }
     buildRipple()
     devKey = ''
+    shadowDirty = true
   }
   // Urutan devs sama dengan saat buildDevices (shape sama) → indeks instance per tipe tetap
   const recolor = () => {
@@ -593,6 +762,10 @@ if (uFog.y > uFog.x && abs(vTier - 1.0) > 0.1) {
       }
       lastMatrix.fromArray(args.defaultProjectionData.mainMatrix).multiply(origin)
       camera.projectionMatrix.copy(lastMatrix)
+      inv.copy(lastMatrix).invert()
+      _camA.set(0, 0, -1).applyMatrix4(inv)
+      _camB.set(0, 0, 1).applyMatrix4(inv)
+      if (_camA.sub(_camB).lengthSq() > 1e-9) facadeMat.uniforms.uViewDir.value.copy(_camA.normalize())
       depthFogRange(bldBounds, lastMatrix, shared.uFog.value)
       hasMatrix = true
       placeDevices()
@@ -603,6 +776,11 @@ if (uFog.y > uFog.x && abs(vTier - 1.0) > 0.1) {
       rulerLineMat.resolution.set(gl.drawingBufferWidth, gl.drawingBufferHeight)
       rulerLineMat.linewidth = 2.5 * (window.devicePixelRatio || 1)
       beginFrame(renderer, gl)
+      if (shadowDirty && bldBounds) {
+        updateShadowBounds()
+        renderer.shadowMap.needsUpdate = true
+        shadowDirty = false
+      }
       renderer.render(scene, camera)
       if (rippleMesh && !reduced && !(typeof document !== 'undefined' && document.hidden)) map.triggerRepaint()
     },
@@ -616,10 +794,10 @@ if (uFog.y > uFog.x && abs(vTier - 1.0) > 0.1) {
       shadowMesh?.dispose(); shadowGroup.clear(); shadowMesh = null
       haloMesh?.dispose(); haloGroup.clear(); haloMesh = null
       if (rippleMesh) { rippleMesh.geometry.dispose(); rippleMesh.dispose(); rippleGroup.clear(); rippleMesh = null }
-      rulerLineGeo.dispose(); rulerDotGeo.dispose(); shadowGeo.dispose()
+      rulerLineGeo.dispose(); rulerDotGeo.dispose(); shadowGeo.dispose(); groundShadowGeo.dispose()
       keyLight.dispose(); fillLight.dispose()
       for (const g of Object.values(geos ?? {})) { g.body.dispose(); g.led.dispose() }
-      for (const x of [...Object.values(mats).map((v) => v.m), roomMat, fat, bodyMat, ledMat, guideMat, shadowMat, haloMat, rippleMat, rulerDotMat, rulerLineMat]) x.dispose()
+      for (const x of [...Object.values(mats).map((v) => v.m), depthMat, facadeMat, groundShadowMat, roomMat, fat, bodyMat, ledMat, guideMat, shadowMat, haloMat, rippleMat, rulerDotMat, rulerLineMat]) x.dispose()
       softTex.dispose()
       guideGeo.dispose()
       for (const x of [editSet, outSet, hoverSet]) { x.geo.dispose(); x.mat.dispose() }
@@ -649,6 +827,7 @@ if (uFog.y > uFog.x && abs(vTier - 1.0) > 0.1) {
       shared.uCurLv.value = cur
       writeFloors()
       updateOutline()
+      shadowDirty = true
     },
     setExplode(nk) {
       k = nk

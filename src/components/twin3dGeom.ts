@@ -78,7 +78,10 @@ export const A_SLAB: [number, number, number] = [1, 1, 0.24]
 export const A_WALL: [number, number, number] = [1, 1, 0.36]
 export const A_DOOR: [number, number, number] = [1, 1, 0.4]
 export const A_STEP: [number, number, number] = [1, 1, 0.5]
-export const A_EDGE: [number, number, number] = [0.85, 1, 0.62]
+export const A_EDGE: [number, number, number] = [0.38, 1, 0.22]
+export const A_WALL_EDGE: [number, number, number] = [0.22, 0.36, 0.12]
+export const A_ROOF: [number, number, number] = [0.94, 0.94, 0.28]
+export const A_COLUMN: [number, number, number] = [1, 1, 0.38]
 
 // Lantai ruangan tipis di atas pelat: satu geometri gabungan dengan warna verteks + aAlpha + aExp/aMeta agar ikut terurai & kabut kedalaman
 export function roomFloorGeometry(list: TwinRoomFloor[], toLocal: ToLocal, colors: Record<RoomHealth, string>): THREE.BufferGeometry | null {

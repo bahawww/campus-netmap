@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { buildGraph } from '../src/analysis'
 import { cablePath3d, CABLE_CEIL_Z } from '../src/components/cables3d'
 import { BOOKMARK_MAX, addBookmark, buildIncidentStops, clampExplode, floorTier, loadBookmarks, nextExplodePreset, saveBookmarks, traceCable, tracePath, type CamBookmark } from '../src/components/twin3d'
-import { EXPLODE_MAX, FLOOR_H, Z_EXAG, explodeFactor, renderElevation, setFloorHeights } from '../src/links'
+import { EXPLODE_DEFAULT, EXPLODE_MAX, FLOOR_H, Z_EXAG, explodeFactor, renderElevation, setFloorHeights } from '../src/links'
 import type { Building, Devices, Link } from '../src/types'
 
 const dev = (id: string, type: string, building = 'A', level = 0, x = 110.43) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [x, -7.05] }, properties: { id, type, building, level, name: id, ip: '', status: 'up', room: '' } })
@@ -34,7 +34,7 @@ describe('terurai: matematika tinggi render', () => {
     expect(nextExplodePreset(1.4)).toBe(2)
     expect(clampExplode(9)).toBe(EXPLODE_MAX)
     expect(clampExplode(-1)).toBe(0)
-    expect(clampExplode(NaN)).toBe(1)
+    expect(clampExplode(NaN)).toBe(EXPLODE_DEFAULT)
     expect(FLOOR_H).toBeGreaterThan(0)
   })
 })

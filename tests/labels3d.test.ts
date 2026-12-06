@@ -16,7 +16,7 @@ import {
   type Label3dSource,
   type RoomLabelSource,
 } from '../src/components/labels3d'
-import { FLOOR_H, Z_EXAG, deviceCube, setFloorHeights } from '../src/links'
+import { EXPLODE_DEFAULT, FLOOR_H, deviceCube, explodeFactor, setFloorHeights } from '../src/links'
 import { MAP } from '../src/mapPalette'
 import { SLAB_H } from '../src/components/storeys3d'
 
@@ -41,7 +41,7 @@ describe('label perangkat 3D', () => {
     const cube = deviceCube(pt, 'A', 1)!
     expect(labelPos3d(pt, 'A', 1)).toEqual([pt[0], pt[1], cube.top + LABEL_Z_OFFSET])
     // Gedung B memakai tinggi lantai bawaan FLOOR_H
-    expect(labelPos3d(pt, 'B', 1)).toEqual([pt[0], pt[1], FLOOR_H * Z_EXAG + 4.1 + LABEL_Z_OFFSET])
+    expect(labelPos3d(pt, 'B', 1)).toEqual([pt[0], pt[1], FLOOR_H * explodeFactor(EXPLODE_DEFAULT) + 4.1 + LABEL_Z_OFFSET])
   })
 
   it('melewati perangkat di lantai basement (level < 0)', () => {
@@ -76,7 +76,7 @@ describe('label perangkat 3D', () => {
     })
     expect(labels[0]).toEqual({
       text: 'AP-201',
-      pos: [110.431, -7.051, 7.5 * Z_EXAG + 4.1 + LABEL_Z_OFFSET],
+      pos: [110.431, -7.051, 7.5 * explodeFactor(EXPLODE_DEFAULT) + 4.1 + LABEL_Z_OFFSET],
       z0: 7.5,
       off: 4.1 + LABEL_Z_OFFSET,
       color: MAP.light.sig.down,
@@ -85,6 +85,21 @@ describe('label perangkat 3D', () => {
       room: false,
       dim: false,
     })
+  })
+
+  it('mendukung status degradasi (warn), perangkat lantai lain samar (active: false), dan offset kustom', () => {
+    const f = explodeFactor(EXPLODE_DEFAULT)
+    const items: Label3dSource[] = [
+      { ...src('SW-Warn', 'A', 1, [110.43, -7.05], 'up'), warn: true, active: false, off: 2.5 },
+      { ...src('AP-Other', 'A', 0, [110.431, -7.05], 'up'), active: false },
+      { ...src('AP-Act', 'A', 1, [110.432, -7.05], 'up'), active: true },
+    ]
+    const out = buildLabels3d(items, MAP.dark)
+    expect(out.map((l) => l.text)).toEqual(['SW-Warn', 'AP-Act', 'AP-Other'])
+    expect(out[0]).toMatchObject({ color: MAP.dark.sig.warn, rank: 1.5, dim: false, off: 2.5 })
+    expect(out[0].pos[2]).toBeCloseTo(4 * f + 2.5, 8)
+    expect(out[1]).toMatchObject({ rank: 2, dim: false })
+    expect(out[2]).toMatchObject({ rank: 2.5, dim: true })
   })
 
   it('menyembunyikan label di bawah zoom ambang dan di luar viewport', () => {
@@ -122,11 +137,11 @@ describe('label ruangan 3D', () => {
     expect(ROOM_Z_OFFSET).toBeGreaterThan(SLAB_H)
     expect(l.pos[0]).toBeCloseTo(110.4301, 6)
     expect(l.pos[1]).toBeCloseTo(-7.0499, 6)
-    expect(l.pos[2]).toBeCloseTo(7.5 * Z_EXAG + ROOM_Z_OFFSET, 9)
+    expect(l.pos[2]).toBeCloseTo(7.5 * explodeFactor(EXPLODE_DEFAULT) + ROOM_Z_OFFSET, 9)
     // tangga naik: label diangkat sebesar lift dan tetap ikut skala explode
     const [st] = buildRoomLabels3d([{ ...room('Tangga', 0, true), lift: 2 }], MAP.light)
     expect(st.z0).toBe(2)
-    expect(st.pos[2]).toBeCloseTo(2 * Z_EXAG + ROOM_Z_OFFSET, 9)
+    expect(st.pos[2]).toBeCloseTo(2 * explodeFactor(EXPLODE_DEFAULT) + ROOM_Z_OFFSET, 9)
   })
 
   it('gaya: warna muted palet, halo sama dengan perangkat, lantai bukan aktif samar', () => {

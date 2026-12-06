@@ -33,8 +33,8 @@ import { deviceColor, deviceTelemetryStatus, floorHealthOf, linkTelemetry, useCo
 import { useAlarms } from '../alarms'
 import { useBaseStyle } from '../basemap'
 import { useTheme } from '../theme'
-import { EXPLODE_DEFAULT, cableHiddenByFloor, deviceCube, elevation, explodeFactor, linkMeta, riseBetween } from '../links'
-import { buildStoreys3d, buildTwinRoomFloors } from './storeys3d'
+import { EXPLODE_DEFAULT, cableHiddenByFloor, deviceCube, elevation, explodeFactor, floorH, linkMeta, riseBetween } from '../links'
+import { SLAB_H, buildStoreys3d, buildTwinRoomFloors } from './storeys3d'
 import { BASE_EXPR, EXPLODE_STATE, TOP_EXPR, buildIncidentStops, clampExplode, floorTier, type CamBookmark, type TwinViewState } from './twin3d'
 import { buildPlanes, computeSectionBounds } from './twin3dSection'
 import { useTwin3d } from './twin3dState'
@@ -396,7 +396,7 @@ export default function MapView({
     features: storeys.filter((f) => f.properties.kind === 'mass' || f.properties.kind === 'cap').map((f) => ({ ...f, properties: { ...f.properties, health: healthOf(f.properties.id).health, sel: !overview && f.properties.id === building.id } })),
   }), [storeys, devices, live, telemetry, overview, building.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const twinBld = useMemo(() => (overview ? { storeys: [], anchor: null } : {
-    storeys: storeys.filter((f) => f.properties.id === building.id && (f.properties.kind === 'slab' || f.properties.kind === 'wall' || f.properties.kind === 'step' || f.properties.kind === 'door')),
+    storeys: storeys.filter((f) => f.properties.id === building.id && (f.properties.kind === 'slab' || f.properties.kind === 'wall' || f.properties.kind === 'step' || f.properties.kind === 'door' || f.properties.kind === 'roof' || f.properties.kind === 'column' || f.properties.kind === 'facade')),
     anchor: building.outline[0] as Pt, // jangkar RTC: koordinat lokal relatif titik ini
   }), [storeys, overview, building])
   const impact3d = useMemo(() => {
@@ -422,11 +422,17 @@ export default function MapView({
     ? buildTwinRoomFloors(rooms.features, devices.features.map((f) => f.properties), building.id, (ds) => floorHealthOf(ds, live, telemetry).health)
     : []), [show3d, overview, rooms, devices, building.id, live, telemetry])
   const toLngLat3d = useMemo(() => (twinBld.anchor ? toLngLatFrame(twinBld.anchor) : null), [twinBld.anchor])
-  // Tier (mode tampilan) + kesehatan per lantai gedung terpilih → uniform shader; ganti lantai/mode tanpa bangun ulang geometri
-  const twinFloors = useMemo(() => new globalThis.Map<number, FloorState>(overview ? [] : building.floors.map((f) => {
-    const h = healthOf(building.id, f.level).health
-    return [f.level, { tier: floorTier(twin.mode, true, f.level, level), health: h === 'down' ? 2 : h === 'warn' ? 1 : 0 }]
-  })), [overview, building, level, twin.mode, devices, live, telemetry]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Tier (mode tampilan) + kesehatan per lantai gedung terpilih (+ level atap virtual topLv + 1) → uniform shader; ganti lantai/mode tanpa bangun ulang geometri
+  const twinFloors = useMemo(() => {
+    if (overview) return new globalThis.Map<number, FloorState>()
+    const entries: [number, FloorState][] = building.floors.map((f) => {
+      const h = healthOf(building.id, f.level).health
+      return [f.level, { tier: floorTier(twin.mode, true, f.level, level), health: h === 'down' ? 2 : h === 'warn' ? 1 : 0 }]
+    })
+    const topLv = building.floors.filter((f) => f.level >= 0).reduce((m, f) => Math.max(m, f.level), -1)
+    if (topLv >= 0) entries.push([topLv + 1, { tier: floorTier(twin.mode, true, topLv + 1, level), health: 0 }])
+    return new globalThis.Map<number, FloorState>(entries)
+  }, [overview, building, level, twin.mode, devices, live, telemetry]) // eslint-disable-line react-hooks/exhaustive-deps
   // Mode 3D: daftar perangkat terfilter + penanda (deviceCube = jangkar label), dipakai bersama oleh perangkat three.js dan label 3D
   const dev3dItems = useMemo(() => (show3d ? devices.features.flatMap((f) => {
     const p = f.properties
@@ -449,8 +455,15 @@ export default function MapView({
     const isAff = impact3d?.affected.has(id) ?? false
     const devDim = dim || (!!impact3d && !isAff)
     const led = diffCol ?? (isSrc ? pal.sig.warn : isAff ? pal.sig.down : deviceColor(colorMode, props, live, telemetry, pal, { maint: maint.includes(id), dim: devDim }))
-    return { id, type, level: lv, pt, z0: cube.z0, ceil: cube.offTop, body: diffCol ?? (isSrc ? pal.sig.warn : isAff ? pal.sig.down : devDim ? pal.b3d.dim : sel ? pal.sig.select : pal.b3d.body), led }
+    return { id, type, level: lv, pt, z0: cube.z0, ceil: Math.min(cube.offTop, Math.max(SLAB_H + 0.5, floorH(props.building, lv) * 0.92)), body: diffCol ?? (isSrc ? pal.sig.warn : isAff ? pal.sig.down : devDim ? pal.b3d.dim : sel ? pal.sig.select : pal.b3d.body), led }
   }), [dev3dItems, selectedId, editing, selectedIds, linkFrom, twin.traceDevices, impact3d, maint, pal, diffLookupMap, colorMode, live, telemetry])
+  // Label 3D disaring: hanya perangkat di lantai aktif, perangkat bermasalah (mati/degradasi), terpilih, atau masuk jejak/dampak
+  const labelDev3dItems = useMemo(() => dev3dItems.flatMap((d) => {
+    const warn = d.status !== 'down' && deviceTelemetryStatus(d.props, live, telemetry) === 'warn'
+    const keep = d.level === level || d.status === 'down' || warn || d.id === selectedId || !!twin.traceDevices?.has(d.id) || !!impact3d?.affected.has(d.id)
+    if (!keep) return []
+    return [{ ...d, active: d.level === level, warn, off: Math.min(floorH(d.building, d.level) * 0.78, 2.75) }]
+  }), [dev3dItems, level, live, telemetry, selectedId, twin.traceDevices, impact3d])
   const skip3dCam = useRef(false)
   useEffect(() => {
     const m = mapRef.current
@@ -699,7 +712,7 @@ export default function MapView({
   const issuesData = useMemo(() => issuesToGeoJSON(issues, { buildings, rooms, devices, links }, building.id, level), [issues, buildings, rooms, devices, links, building.id, level])
   const room3dItems = useMemo(() => (show3d && !overview ? rooms.features.flatMap((f) => {
     const p = f.properties
-    if (p.building !== building.id || (p.kind !== 'room' && p.kind !== 'stair') || hiddenFloor(p.building, p.level)) return []
+    if (p.building !== building.id || p.level !== level || (p.kind !== 'room' && p.kind !== 'stair') || hiddenFloor(p.building, p.level)) return []
     const above = p.kind === 'stair' ? stairMeta.get(p.id)?.above : undefined
     // Tangga naik diangkat di atas anak tangga tengah agar label tidak tenggelam di dalam blok tangga 3D
     const lift = above !== undefined ? riseBetween(p.building, above, p.level) * (p.shape === 'u' ? 0.75 : 0.55) : 0
@@ -711,7 +724,7 @@ export default function MapView({
     if (!zp) return []
     return [{ id: p.id, pt: p.pt, z0: zp.z0, off: zp.off, title: p.title, resolved: p.status === 'resolved', selected: p.id === selectedPinId, color: p.status === 'resolved' ? pal.sig.unknown : pal.sig.warn, bg: pal.surface.bg, onClick: (id: string) => usePinUi.getState().selectPin(id) }]
   }) : []), [show3d, showPins, overview, pins, building.id, twin.mode, level, selectedPinId, pal]) // eslint-disable-line react-hooks/exhaustive-deps
-  const labelsDataRef = useRef({ showLabels, dev3dItems, room3dItems, pin3dItems, pal })
+  const labelsDataRef = useRef({ showLabels, dev3dItems: labelDev3dItems, room3dItems, pin3dItems, pal })
   // Label nama perangkat 3D memakai CSS2DRenderer; dimuat lazy hanya saat mode 3D aktif
   useEffect(() => {
     const m = mapRef.current?.getMap()
@@ -741,13 +754,13 @@ export default function MapView({
     }
   }, [show3d, baseStyle, ctxEpoch])
   useEffect(() => {
-    labelsDataRef.current = { showLabels, dev3dItems, room3dItems, pin3dItems, pal }
+    labelsDataRef.current = { showLabels, dev3dItems: labelDev3dItems, room3dItems, pin3dItems, pal }
     const l = labels3dRef.current
     if (show3d && l) {
-      l.layer.update(showLabels ? l.build(dev3dItems, pal, room3dItems) : [])
+      l.layer.update(showLabels ? l.build(labelDev3dItems, pal, room3dItems) : [])
       l.layer.setPins(pin3dItems)
     }
-  }, [show3d, showLabels, dev3dItems, room3dItems, pin3dItems, pal])
+  }, [show3d, showLabels, labelDev3dItems, room3dItems, pin3dItems, pal])
   // Void = bukaan di pelat lantai: yang tampak di bawahnya adalah isi lantai di bawahnya (dimmed), bukan peta dasar. Dasar abu-abu kalau tak ada lantai di bawah.
   const belowData = useMemo<GeoJSON.FeatureCollection>(() => ({
     type: 'FeatureCollection',
