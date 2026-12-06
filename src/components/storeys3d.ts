@@ -1,5 +1,5 @@
 import type { Building, DeviceProps, Doors, Rooms } from '../types'
-import { center, close, floorShape, mPerDeg, open, stairRails, type Pt } from '../geo'
+import { center, close, floorShape, mPerDeg, open, pointInRing, ringNearRingM, stairRails, subtractPolys, type Pt } from '../geo'
 import { elevation, floorH, riseBetween } from '../links'
 import { stairInfo, stairParts, stairSpec, type StairInfo } from '../stairs'
 
@@ -15,7 +15,7 @@ const DOOR_SWING_RAD = (55 * Math.PI) / 180
 export type StoreyKind = 'slab' | 'wall' | 'mass' | 'cap' | 'step' | 'door'
 // Untuk animasi slider, style memakai z0/off/offTop/fh:
 //   base = z0*f + off,  top = z0*f + offTop + fh*f  (f = explodeFactor(k), lihat twin3d.ts)
-export interface StoreyFeature { type: 'Feature'; properties: { id: string; level: number; kind: StoreyKind; z0: number; off: number; offTop: number; fh: number; odd?: boolean }; geometry: GeoJSON.Polygon }
+export interface StoreyFeature { type: 'Feature'; properties: { id: string; level: number; kind: StoreyKind; z0: number; off: number; offTop: number; fh: number; odd?: boolean; edgeRings?: number }; geometry: GeoJSON.Polygon }
 const RIM_T = 0.7 // m: lebar bingkai tutup atap massing
 export const CAP_H = 0.9, CAP_UP = 0.3 // m: tutup atap massing (pembawa status kesehatan gedung) menjorok CAP_UP di atas atap supaya tidak z-fight
 export const STEP_CLEAR = 0.04 // m celah anak tangga teratas di bawah muka atas pelat lantai di atasnya
@@ -230,9 +230,42 @@ export function buildStoreys3d(buildings: Building[], rooms: Rooms, doors?: Door
     for (const f of b.floors) {
       if (f.level < 0) continue // basement dilewati karena elevation() mulai dari 0
       const z0 = elevation(b.id, f.level), fs = floorShape(b, f.level) // bentuk lantai ini (bisa lebih kecil dari denah gedung)
-      // Lubang pelat: halaman dalam gedung + void lantai ini (tembus, tanpa dinding)
-      const holes = [...(fs.holes ?? []), ...bVoids.filter((v) => v.properties.level === f.level).map((v) => open(v.geometry.coordinates[0]))]
-      out.push({ type: 'Feature', properties: { id: b.id, level: f.level, kind: 'slab', z0, off: 0, offTop: SLAB_H, fh: 0 }, geometry: { type: 'Polygon', coordinates: [close(fs.outline), ...holes.map((h) => close(h as Pt[]))] } })
+      // Lubang pelat: halaman dalam gedung + void lantai ini (tembus, tanpa dinding).
+      // Void yang menyentuh/melampaui tepi pelat dipotong langsung dari kontur luar pelat agar tepinya terbuka bersih di 3D.
+      const baseCourtyards = (fs.holes ?? []).filter((h) => h.length >= 3) as Pt[][]
+      const fVoids = bVoids.filter((v) => v.properties.level === f.level).map((v) => open(v.geometry.coordinates[0] as Pt[])).filter((r) => r.length >= 3)
+      if (!fVoids.length) {
+        out.push({ type: 'Feature', properties: { id: b.id, level: f.level, kind: 'slab', z0, off: 0, offTop: SLAB_H, fh: 0, edgeRings: 1 + baseCourtyards.length }, geometry: { type: 'Polygon', coordinates: [close(fs.outline as Pt[]), ...baseCourtyards.map(close)] } })
+      } else {
+        const boundaryVoids: Pt[][] = []
+        let remaining = [...fVoids]
+        let pieces: { outer: Pt[]; holes: Pt[][] }[] = [{ outer: fs.outline as Pt[], holes: [] }]
+        for (let iter = 0; iter <= fVoids.length; iter++) {
+          const nextRemaining: Pt[][] = []
+          let moved = false
+          for (const v of remaining) {
+            if (pieces.some((p) => ringNearRingM(v, p.outer, 0.15)) || !pieces.some((p) => pointInRing(v[0], p.outer))) {
+              boundaryVoids.push(v)
+              moved = true
+            } else {
+              nextRemaining.push(v)
+            }
+          }
+          if (!moved) break
+          remaining = nextRemaining
+          pieces = subtractPolys(fs.outline as Pt[], boundaryVoids, 0.15)
+        }
+        const carved = pieces.length > 1 || boundaryVoids.length > 0
+        for (const piece of pieces) {
+          const courtyards = carved ? baseCourtyards.filter((h) => h.every((pt) => pointInRing(pt, piece.outer))) : baseCourtyards
+          const voidHoles = [...piece.holes, ...(carved ? remaining.filter((v) => v.every((pt) => pointInRing(pt, piece.outer))) : remaining)]
+          out.push({
+            type: 'Feature',
+            properties: { id: b.id, level: f.level, kind: 'slab', z0, off: 0, offTop: SLAB_H, fh: 0, edgeRings: 1 + courtyards.length },
+            geometry: { type: 'Polygon', coordinates: [close(piece.outer), ...courtyards.map(close), ...voidHoles.map(close)] },
+          })
+        }
+      }
       const lDoors = byLevelDoors.get(`${b.id}\0${f.level}`) ?? []
       const doorSegs = lDoors.map((d) => d.geometry.coordinates as [Pt, Pt]).filter((c) => c.length >= 2)
       for (const r of bRooms) if (r.properties.level === f.level) {

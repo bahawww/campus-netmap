@@ -137,14 +137,19 @@ export function prismGeometry(feats: StoreyFeature[], toLocal: ToLocal): THREE.B
   return out
 }
 
-// Garis tepi tipis (satu LineSegments): cincin atas+bawah pelat (luar & lubang), cincin atas dinding
+// Garis tepi tipis (satu LineSegments): cincin atas+bawah pelat (luar & halaman dalam; lubang void dilewati), cincin atas dinding
 export function edgeGeometry(feats: StoreyFeature[], toLocal: ToLocal): THREE.BufferGeometry | null {
   const xyz: number[] = [], exp: number[] = [], meta: number[] = []
   for (const ft of feats) {
     const p = ft.properties
-    for (const r of rings(ft, toLocal)) for (const top of p.kind === 'slab' ? [false, true] : [true]) {
-      for (let i = 0; i < r.length; i++) {
-        for (const q of [r[i], r[(i + 1) % r.length]]) { xyz.push(q[0], q[1], 0); exp.push(p.z0, p.off, p.offTop, p.fh); meta.push(p.level, top ? 1 : 0) }
+    const rs = rings(ft, toLocal)
+    const lim = p.kind === 'slab' ? Math.min(p.edgeRings ?? 1, rs.length) : rs.length
+    for (let ri = 0; ri < lim; ri++) {
+      const r = rs[ri]
+      for (const top of p.kind === 'slab' ? [false, true] : [true]) {
+        for (let i = 0; i < r.length; i++) {
+          for (const q of [r[i], r[(i + 1) % r.length]]) { xyz.push(q[0], q[1], 0); exp.push(p.z0, p.off, p.offTop, p.fh); meta.push(p.level, top ? 1 : 0) }
+        }
       }
     }
   }
@@ -156,15 +161,20 @@ export function edgeGeometry(feats: StoreyFeature[], toLocal: ToLocal): THREE.Bu
   return g
 }
 
-// Segmen tepi atas pelat untuk garis tebal lantai aktif: pos 6 angka/segmen, seg = (z0, offTop, level); fh pelat = 0
+// Segmen tepi atas pelat untuk garis tebal lantai aktif (lubang void dilewati): pos 6 angka/segmen, seg = (z0, offTop, level); fh pelat = 0
 export function slabTopSegments(feats: StoreyFeature[], toLocal: ToLocal): { pos: Float32Array; seg: Float32Array } {
   const pos: number[] = [], seg: number[] = []
   for (const ft of feats) {
     if (ft.properties.kind !== 'slab') continue
-    for (const r of rings(ft, toLocal)) for (let i = 0; i < r.length; i++) {
-      const a = r[i], b = r[(i + 1) % r.length]
-      pos.push(a[0], a[1], 0, b[0], b[1], 0)
-      seg.push(ft.properties.z0, ft.properties.offTop, ft.properties.level)
+    const rs = rings(ft, toLocal)
+    const lim = Math.min(ft.properties.edgeRings ?? 1, rs.length)
+    for (let ri = 0; ri < lim; ri++) {
+      const r = rs[ri]
+      for (let i = 0; i < r.length; i++) {
+        const a = r[i], b = r[(i + 1) % r.length]
+        pos.push(a[0], a[1], 0, b[0], b[1], 0)
+        seg.push(ft.properties.z0, ft.properties.offTop, ft.properties.level)
+      }
     }
   }
   return { pos: new Float32Array(pos), seg: new Float32Array(seg) }

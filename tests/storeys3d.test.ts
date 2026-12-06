@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { CAP_H, SLAB_H, STEP_CLEAR, WALL_FRAC, buildStoreys3d, splitWallByDoors, wallQuad } from '../src/components/storeys3d'
-import { center, distM, open, rectAround, stairRun, type Pt } from '../src/geo'
+import { areaM2, center, distM, mPerDeg, open, rectAround, rectRing, simpleRing, stairRun, subtractPolys, type Pt } from '../src/geo'
 import { EXPLODE_MAX, Z_EXAG, elevation, explodeFactor, riseBetween, setFloorHeights } from '../src/links'
 import { stairInfo, stairParts, stairSpec } from '../src/stairs'
 import type { Building, Doors, Rooms, StairShape } from '../src/types'
@@ -138,6 +138,65 @@ describe('storeys 3D', () => {
   })
 })
 
+describe('pemotongan void tepi pelat (storeys3d + geo)', () => {
+  const m = mPerDeg(-7.05)
+  const bx0 = 110.4, by0 = -7.0504
+  const rectM = (x0: number, y0: number, x1: number, y1: number) => rectRing([bx0 + x0 / m.x, by0 + y0 / m.y], [bx0 + x1 / m.x, by0 + y1 / m.y])
+
+  it('void menempel tepi dengan celah 2 cm & void menjorok keluar memotong pelat bersih tanpa ring void tersisa', () => {
+    const b2 = { id: 'B', outline: rectM(0, 0, 40, 20), floors: [{ level: 0, height: 4 }, { level: 1, height: 4 }] } as unknown as Building
+    setFloorHeights([b2])
+    const rs = {
+      type: 'FeatureCollection',
+      features: [
+        { type: 'Feature', properties: { id: 'v1', building: 'B', level: 0, kind: 'void' }, geometry: { type: 'Polygon', coordinates: [[...rectM(10, 0.02, 20, 5), rectM(10, 0.02, 20, 5)[0]]] } },
+        { type: 'Feature', properties: { id: 'v2', building: 'B', level: 1, kind: 'void' }, geometry: { type: 'Polygon', coordinates: [[...rectM(10, -2, 20, 6), rectM(10, -2, 20, 6)[0]]] } },
+      ],
+    } as unknown as Rooms
+    const slabs = buildStoreys3d([b2], rs).filter((x) => x.properties.kind === 'slab')
+    const s0 = slabs.find((x) => x.properties.level === 0)!
+    const s1 = slabs.find((x) => x.properties.level === 1)!
+    expect(s0.geometry.coordinates).toHaveLength(1)
+    expect(s1.geometry.coordinates).toHaveLength(1)
+    expect(s0.properties.edgeRings).toBe(1)
+    expect(s1.properties.edgeRings).toBe(1)
+    expect(simpleRing(open(s0.geometry.coordinates[0] as Pt[]))).toBe(true)
+    expect(simpleRing(open(s1.geometry.coordinates[0] as Pt[]))).toBe(true)
+    expect(areaM2(open(s0.geometry.coordinates[0] as Pt[]))).toBeCloseTo(800 - 50, 0)
+    expect(areaM2(open(s1.geometry.coordinates[0] as Pt[]))).toBeCloseTo(800 - 60, 0)
+  })
+
+  it('void membelah lantai menjadi 2 pulau terpisah dengan luas masing-masing benar', () => {
+    const b2 = { id: 'B', outline: rectM(0, 0, 40, 20), floors: [{ level: 0, height: 4 }] } as unknown as Building
+    setFloorHeights([b2])
+    const cut = rectM(15, 0, 25, 20)
+    const rs = {
+      type: 'FeatureCollection',
+      features: [{ type: 'Feature', properties: { id: 'vs', building: 'B', level: 0, kind: 'void' }, geometry: { type: 'Polygon', coordinates: [[...cut, cut[0]]] } }],
+    } as unknown as Rooms
+    const slabs = buildStoreys3d([b2], rs).filter((x) => x.properties.kind === 'slab' && x.properties.level === 0)
+    expect(slabs).toHaveLength(2)
+    const totalArea = slabs.reduce((s, x) => s + areaM2(open(x.geometry.coordinates[0] as Pt[])), 0)
+    expect(totalArea).toBeCloseTo(800 - 200, 0)
+  })
+
+  it('void interior menjaga edgeRings = 1 + halaman dalam dan tetap melubangi pelat', () => {
+    const hole = rectM(4, 4, 8, 8)
+    const b2 = { id: 'B', outline: rectM(0, 0, 40, 20), holes: [hole], floors: [{ level: 0, height: 4 }] } as unknown as Building
+    setFloorHeights([b2])
+    const iv = rectM(20, 5, 26, 11)
+    const rs = {
+      type: 'FeatureCollection',
+      features: [{ type: 'Feature', properties: { id: 'vi', building: 'B', level: 0, kind: 'void' }, geometry: { type: 'Polygon', coordinates: [[...iv, iv[0]]] } }],
+    } as unknown as Rooms
+    const slabs = buildStoreys3d([b2], rs).filter((x) => x.properties.kind === 'slab' && x.properties.level === 0)
+    expect(slabs).toHaveLength(1)
+    expect(slabs[0].properties.edgeRings).toBe(2) // outer + 1 courtyard, void dilewati
+    expect(slabs[0].geometry.coordinates).toHaveLength(3) // outer + courtyard + interior void
+    expect(subtractPolys(rectM(0, 0, 10, 10), [])).toHaveLength(1)
+  })
+})
+
 describe('tangga 3D (step)', () => {
   it('tangga lurus 2 lantai: jumlah kotak = risers, tinggi naik monoton, puncak akhir tepat di bawah pelat atas di semua nilai terurai', () => {
     setFloorHeights([b])
@@ -220,5 +279,64 @@ describe('tangga 3D (step)', () => {
         expect(dBottom).toBeLessThan(distM(firstFlightTop, run.bottom))
       }
     }
+  })
+})
+
+describe('pemotongan void tepi pelat (storeys3d + geo)', () => {
+  const m = mPerDeg(-7.05)
+  const bx0 = 110.4, by0 = -7.0504
+  const rectM = (x0: number, y0: number, x1: number, y1: number) => rectRing([bx0 + x0 / m.x, by0 + y0 / m.y], [bx0 + x1 / m.x, by0 + y1 / m.y])
+
+  it('void menempel tepi dengan celah 2 cm & void menjorok keluar memotong pelat bersih tanpa ring void tersisa', () => {
+    const b2 = { id: 'B', outline: rectM(0, 0, 40, 20), floors: [{ level: 0, height: 4 }, { level: 1, height: 4 }] } as unknown as Building
+    setFloorHeights([b2])
+    const rs = {
+      type: 'FeatureCollection',
+      features: [
+        { type: 'Feature', properties: { id: 'v1', building: 'B', level: 0, kind: 'void' }, geometry: { type: 'Polygon', coordinates: [[...rectM(10, 0.02, 20, 5), rectM(10, 0.02, 20, 5)[0]]] } },
+        { type: 'Feature', properties: { id: 'v2', building: 'B', level: 1, kind: 'void' }, geometry: { type: 'Polygon', coordinates: [[...rectM(10, -2, 20, 6), rectM(10, -2, 20, 6)[0]]] } },
+      ],
+    } as unknown as Rooms
+    const slabs = buildStoreys3d([b2], rs).filter((x) => x.properties.kind === 'slab')
+    const s0 = slabs.find((x) => x.properties.level === 0)!
+    const s1 = slabs.find((x) => x.properties.level === 1)!
+    expect(s0.geometry.coordinates).toHaveLength(1)
+    expect(s1.geometry.coordinates).toHaveLength(1)
+    expect(s0.properties.edgeRings).toBe(1)
+    expect(s1.properties.edgeRings).toBe(1)
+    expect(simpleRing(open(s0.geometry.coordinates[0] as Pt[]))).toBe(true)
+    expect(simpleRing(open(s1.geometry.coordinates[0] as Pt[]))).toBe(true)
+    expect(areaM2(open(s0.geometry.coordinates[0] as Pt[]))).toBeCloseTo(800 - 50, 0)
+    expect(areaM2(open(s1.geometry.coordinates[0] as Pt[]))).toBeCloseTo(800 - 60, 0)
+  })
+
+  it('void membelah lantai menjadi 2 pulau terpisah dengan luas masing-masing benar', () => {
+    const b2 = { id: 'B', outline: rectM(0, 0, 40, 20), floors: [{ level: 0, height: 4 }] } as unknown as Building
+    setFloorHeights([b2])
+    const cut = rectM(15, 0, 25, 20)
+    const rs = {
+      type: 'FeatureCollection',
+      features: [{ type: 'Feature', properties: { id: 'vs', building: 'B', level: 0, kind: 'void' }, geometry: { type: 'Polygon', coordinates: [[...cut, cut[0]]] } }],
+    } as unknown as Rooms
+    const slabs = buildStoreys3d([b2], rs).filter((x) => x.properties.kind === 'slab' && x.properties.level === 0)
+    expect(slabs).toHaveLength(2)
+    const totalArea = slabs.reduce((s, x) => s + areaM2(open(x.geometry.coordinates[0] as Pt[])), 0)
+    expect(totalArea).toBeCloseTo(800 - 200, 0)
+  })
+
+  it('void interior menjaga edgeRings = 1 + halaman dalam dan tetap melubangi pelat', () => {
+    const hole = rectM(4, 4, 8, 8)
+    const b2 = { id: 'B', outline: rectM(0, 0, 40, 20), holes: [hole], floors: [{ level: 0, height: 4 }] } as unknown as Building
+    setFloorHeights([b2])
+    const iv = rectM(20, 5, 26, 11)
+    const rs = {
+      type: 'FeatureCollection',
+      features: [{ type: 'Feature', properties: { id: 'vi', building: 'B', level: 0, kind: 'void' }, geometry: { type: 'Polygon', coordinates: [[...iv, iv[0]]] } }],
+    } as unknown as Rooms
+    const slabs = buildStoreys3d([b2], rs).filter((x) => x.properties.kind === 'slab' && x.properties.level === 0)
+    expect(slabs).toHaveLength(1)
+    expect(slabs[0].properties.edgeRings).toBe(2) // outer + 1 courtyard, void dilewati
+    expect(slabs[0].geometry.coordinates).toHaveLength(3) // outer + courtyard + interior void
+    expect(subtractPolys(rectM(0, 0, 10, 10), [])).toHaveLength(1)
   })
 })

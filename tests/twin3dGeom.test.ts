@@ -4,7 +4,7 @@ import { DEVICE_SIZE } from '../src/components/deviceModels3d'
 import { SLAB_H, buildStoreys3d } from '../src/components/storeys3d'
 import { DEV_MAX_M, DEV_MIN_PX, deviceBox, deviceScale, deviceXform, edgeGeometry, localFrame, pickPolys, pickTwin, prismGeometry, slabTopSegments, zAt, type TwinDevice } from '../src/components/twin3dGeom'
 import { EXPLODE_MAX, deviceCube, explodeFactor, setFloorHeights } from '../src/links'
-import { rectAround, type Pt } from '../src/geo'
+import { areaM2, rectAround, rectRing, mPerDeg, type Pt } from '../src/geo'
 import type { Building, Rooms } from '../src/types'
 
 const outline: Pt[] = [[110.4, -7.05], [110.4004, -7.05], [110.4004, -7.0504], [110.4, -7.0504]]
@@ -56,16 +56,56 @@ describe('twin3d geometri GPU', () => {
     expect(area(0) - area(1)).toBeCloseTo(16, 0) // void 4 × 4 m
     expect(st.filter((x) => x.properties.kind === 'wall')).toHaveLength(4) // hanya dinding ruangan lantai 0
   })
-  it('garis tepi: pelat atas+bawah per cincin (termasuk lubang), dinding hanya atas; segmen tebal hanya tepi atas pelat', () => {
+  it('garis tepi: pelat atas+bawah hanya cincin luar & halaman dalam (lubang void dilewati); dinding hanya atas', () => {
     setFloorHeights([b])
     const st = buildStoreys3d([b], feats()).filter((x) => x.properties.kind === 'slab' || x.properties.kind === 'wall')
     const g = edgeGeometry(st, toLocal)!
-    // lantai 0: 4 sisi × 2; lantai 1: (4 + 4 void) × 2; dinding: 4 quad × 4 sisi atas → pasangan verteks
-    expect(g.attributes.position.count / 2).toBe(8 + 16 + 16)
+    // lantai 0: 4 sisi × 2; lantai 1: 4 sisi luar × 2 (lubang void tidak diberi outline); dinding: 4 quad × 4 sisi atas → pasangan verteks
+    expect(g.attributes.position.count / 2).toBe(8 + 8 + 16)
     const seg = slabTopSegments(st, toLocal)
-    expect(seg.pos.length / 6).toBe(4 + 8)
+    expect(seg.pos.length / 6).toBe(4 + 4)
     expect(seg.seg[2 + 3 * 4]).toBe(1) // segmen ke-5 milik lantai 1
     expect(seg.seg[1]).toBeCloseTo(SLAB_H, 6)
+  })
+  it('halaman dalam bangunan tetap mendapat garis tepi pelat, sedangkan lubang void tetap dilewati', () => {
+    const hole = rectAround([110.40008, -7.05008], 2, 2)
+    const bh = { ...b, holes: [hole] } as unknown as Building
+    setFloorHeights([bh])
+    const st = buildStoreys3d([bh], feats()).filter((x) => x.properties.kind === 'slab')
+    expect(st.every((x) => x.properties.edgeRings === 2)).toBe(true)
+    const g = edgeGeometry(st, toLocal)!
+    expect(g.attributes.position.count / 2).toBe(16 + 16) // (4 luar + 4 halaman) × 2 per lantai; void di lantai 1 dilewati
+    expect(slabTopSegments(st, toLocal).pos.length / 6).toBe(8 + 8)
+  })
+  it('void di tepi (dengan selisih 2 cm) memotong pelat bersih tanpa garis melintang & pick tembus ke lantai bawah', () => {
+    setFloorHeights([b])
+    const m = mPerDeg(-7.0504)
+    const bx0 = 110.4, by0 = -7.0504
+    const vBoundary = rectRing([bx0 + 10 / m.x, by0 + 0.02 / m.y], [bx0 + 20 / m.x, by0 + 4 / m.y])
+    const rs = {
+      type: 'FeatureCollection',
+      features: [{ type: 'Feature', properties: { id: 'vb', building: 'A', level: 1, kind: 'void' }, geometry: { type: 'Polygon', coordinates: [[...vBoundary, vBoundary[0]]] } }],
+    } as unknown as Rooms
+    const st = buildStoreys3d([b], rs)
+    const slabs = st.filter((x) => x.properties.kind === 'slab')
+    const s0 = slabs.find((x) => x.properties.level === 0)!
+    const s1 = slabs.find((x) => x.properties.level === 1)!
+    expect(s1.geometry.coordinates).toHaveLength(1) // void tepi terpotong dari outline, bukan lubang terpisah
+    expect(areaM2(s0.geometry.coordinates[0].slice(0, -1) as Pt[]) - areaM2(s1.geometry.coordinates[0].slice(0, -1) as Pt[])).toBeCloseTo(40, 0)
+    // Pastikan tidak ada segmen tepi atas pelat lantai 1 melintang di tengah mulut void tepi selatan (x = 15 m, y = 0 m)
+    const topSeg = slabTopSegments([s1], toLocal)
+    const midVx = toLocal([bx0 + 15 / m.x, by0])[0], southY = toLocal([bx0, by0])[1]
+    for (let i = 0; i < topSeg.pos.length; i += 6) {
+      const x1 = topSeg.pos[i], y1 = topSeg.pos[i + 1], x2 = topSeg.pos[i + 3], y2 = topSeg.pos[i + 4]
+      const spansMouth = Math.abs(y1 - southY) < 0.05 && Math.abs(y2 - southY) < 0.05 && Math.min(x1, x2) < midVx && Math.max(x1, x2) > midVx
+      expect(spansMouth).toBe(false)
+    }
+    // Raycast tepat di tengah void lantai 1 menembus ke lantai 0
+    const rayPt = toLocal([bx0 + 15 / m.x, by0 + 2 / m.y])
+    const polys = pickPolys(st, toLocal)
+    expect(pickTwin(new THREE.Ray(new THREE.Vector3(rayPt[0], rayPt[1], 500), new THREE.Vector3(0, 0, -1)), [], polys, () => 0, explodeFactor(1))).toEqual({
+      kind: 'slab', level: 0, at: [rayPt[0], rayPt[1]],
+    })
   })
 })
 
