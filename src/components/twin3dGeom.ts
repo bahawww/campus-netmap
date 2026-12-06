@@ -207,3 +207,17 @@ export function slabLevelOnRay(ray: THREE.Ray, polys: readonly PickPoly[], tier:
   }
   return best ?? ghost
 }
+
+// Piringan radial lembut (alpha di kanal hijau untuk alphaMap): 1 di tengah, turun mulus ke 0 di tepi
+export function softDisc(n = 64): THREE.DataTexture {
+  const px = new Uint8Array(n * n * 4)
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const dx = (i + 0.5) / n * 2 - 1, dy = (j + 0.5) / n * 2 - 1, t = Math.max(0, 1 - (dx * dx + dy * dy))
+    const v = Math.round(t * t * 255), o = (j * n + i) * 4
+    px[o] = px[o + 1] = px[o + 2] = v
+    px[o + 3] = 255
+  }
+  const tex = new THREE.DataTexture(px, n, n)
+  tex.needsUpdate = true
+  return tex
+}

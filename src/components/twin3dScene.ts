@@ -14,7 +14,7 @@ import type { DeviceType } from '../types'
 import { DEVICE_SIZE, deviceGeometries } from './deviceModels3d'
 import { SLAB_H, type StoreyFeature } from './storeys3d'
 import { acquireRenderer, beginFrame, releaseRenderer } from './twin3dRenderer'
-import { EXPLODE_GLSL, deviceBox, deviceXform, edgeGeometry, fromLocal, localFrame, localInto, pickPolys, pickTwin, pickTwinAt, prismGeometry, slabLevelOnRay, pxPerMeter, slabTopSegments, writeLine, zAt, type PickPoly, type ToLocal, type TwinDevice, type TwinHit } from './twin3dGeom'
+import { EXPLODE_GLSL, softDisc, deviceBox, deviceXform, edgeGeometry, fromLocal, localFrame, localInto, pickPolys, pickTwin, pickTwinAt, prismGeometry, slabLevelOnRay, pxPerMeter, slabTopSegments, writeLine, zAt, type PickPoly, type ToLocal, type TwinDevice, type TwinHit } from './twin3dGeom'
 import { DEFAULT_SECTION, buildPlanes, clipRayToPlanes, computeSectionBounds, sectionGuideSegments, type PlaneSpec, type SectionState } from './twin3dSection'
 import { rulerRenderZ, type RulerPt3d } from './twin3dRuler'
 
@@ -91,8 +91,8 @@ function explodeMat<M extends THREE.MeshStandardMaterial | THREE.LineBasicMateri
 export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: number, id = TWIN_3D_LAYER_ID): Twin3dLayer {
   const camera = new THREE.Camera()
   const scene = new THREE.Scene()
-  const bld = new THREE.Group(), devGroup = new THREE.Group(), shadowGroup = new THREE.Group(), rulerGroup = new THREE.Group()
-  scene.add(bld, shadowGroup, devGroup, rulerGroup)
+  const bld = new THREE.Group(), devGroup = new THREE.Group(), shadowGroup = new THREE.Group(), haloGroup = new THREE.Group(), rulerGroup = new THREE.Group()
+  scene.add(bld, shadowGroup, haloGroup, devGroup, rulerGroup)
   const origin = new THREE.Matrix4(), lastMatrix = new THREE.Matrix4(), inv = new THREE.Matrix4()
   const shared: Shared = { uF: { value: explodeFactor(EXPLODE_DEFAULT) }, uLv: { value: new Float32Array(MAX_LV) }, uCurLv: { value: -1 } }
   const b = pal.b3d
@@ -141,10 +141,13 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
     const show = (n: number) => { attr.needsUpdate = true; geo.setDrawRange(0, n * 2); line.visible = n > 0 }
     return { buf, geo, mat, show }
   }
-  const editSet = lineSet(MAX_EDIT, 9), outSet = lineSet(MAX_OUT, 8)
+  const editSet = lineSet(MAX_EDIT, 9), outSet = lineSet(MAX_OUT, 8), hoverSet = lineSet(12, 11)
   const _p: Pt = [0, 0]
   const shadowGeo = new THREE.CircleGeometry(1, 16)
-  const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, depthWrite: false, opacity: dark ? 0.28 : 0.18 })
+  // Tepi lembut di material saja (bayangan kontak + halo LED): renderer dibagi dengan konteks GL MapLibre, jadi tidak ada pass pascaproses
+  const softTex = softDisc()
+  const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, depthWrite: false, alphaMap: softTex, opacity: dark ? 0.5 : 0.32 })
+  const haloMat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, alphaMap: softTex, toneMapped: false, opacity: dark ? 0.6 : 0.4, blending: dark ? THREE.AdditiveBlending : THREE.NormalBlending })
   const rulerDotGeo = new THREE.SphereGeometry(0.14, 12, 8)
   const rulerDotMat = new THREE.MeshBasicMaterial({ color: pal.sig.select, transparent: true, opacity: 0.95, depthTest: false, depthWrite: false })
   const rulerLineMat = new LineMaterial({ color: pal.sig.select, linewidth: 2.5, transparent: true, opacity: 0.95, depthTest: false, depthWrite: false })
@@ -165,7 +168,7 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
   let planeSpecs: PlaneSpec[] = []
   let threePlanes: THREE.Plane[] = []
   let polys: PickPoly[] = [], devs: TwinDevice[] = [], floors = new Map<number, FloorState>(), rulerPts: RulerPt3d[] | null = null
-  let shadowMesh: THREE.InstancedMesh | null = null
+  let shadowMesh: THREE.InstancedMesh | null = null, haloMesh: THREE.InstancedMesh | null = null
   let pendingBld: { storeys: StoreyFeature[]; anchor: Pt | null } = { storeys: [], anchor: null }
   let devKey = '' // zoom + f terakhir saat matriks perangkat dihitung
   let devShape = '' // id|tipe|lantai|titik: sama = cukup ganti warna (polling status), beda = bangun ulang instance
@@ -191,7 +194,7 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
       }
     }
     const cp = threePlanes.length ? threePlanes : null
-    for (const x of [mats.slab.m, mats.wall.m, mats.step.m, mats.edge.m, fat, bodyMat, ledMat, shadowMat, rulerDotMat, rulerLineMat, outSet.mat]) x.clippingPlanes = cp
+    for (const x of [mats.slab.m, mats.wall.m, mats.step.m, mats.edge.m, fat, bodyMat, ledMat, shadowMat, haloMat, rulerDotMat, rulerLineMat, outSet.mat, hoverSet.mat]) x.clippingPlanes = cp
     if (bounds) {
       const { count } = sectionGuideSegments(section, bounds, guideBuf)
       guideAttr.needsUpdate = true
@@ -272,6 +275,9 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
     shadowMesh?.dispose()
     shadowGroup.clear()
     shadowMesh = null
+    haloMesh?.dispose()
+    haloGroup.clear()
+    haloMesh = null
     if (!geos) return
     const byType = new Map<DeviceType, TwinDevice[]>()
     for (const d of devs) byType.set(d.type, [...(byType.get(d.type) ?? []), d])
@@ -289,6 +295,12 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
       shadowMesh.userData.list = groundDevs
       add(shadowGroup, shadowMesh, 1)
     }
+    if (devs.length) {
+      haloMesh = new THREE.InstancedMesh(shadowGeo, haloMat, devs.length)
+      haloMesh.userData.list = devs
+      devs.forEach((d, i) => haloMesh!.setColorAt(i, c.set(d.led)))
+      add(haloGroup, haloMesh, 1)
+    }
     devKey = ''
   }
   // Urutan devs sama dengan saat buildDevices (shape sama) → indeks instance per tipe tetap
@@ -300,12 +312,18 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
       meshes[j].userData.list = list
       list.forEach((d, i) => {
         const pv = dragPreview && dragPreview.ids.includes(d.id)
-        const bodyCol = pv ? (dragPreview!.valid ? pal.sig.select : pal.sig.down) : d.id === hoverId ? pal.sig.select : d.body
+        const bodyCol = pv ? (dragPreview!.valid ? pal.sig.select : pal.sig.down) : d.body
         meshes[j].setColorAt(i, _col.set(bodyCol))
         meshes[j + 1].setColorAt(i, _col.set(d.led))
       })
       if (meshes[j].instanceColor) meshes[j].instanceColor!.needsUpdate = true
       if (meshes[j + 1].instanceColor) meshes[j + 1].instanceColor!.needsUpdate = true
+    }
+    if (haloMesh) {
+      const list = (haloMesh.userData.list as TwinDevice[]).map((d) => byId.get(d.id) ?? d)
+      haloMesh.userData.list = list
+      list.forEach((d, i) => haloMesh!.setColorAt(i, _col.set(d.led)))
+      if (haloMesh.instanceColor) haloMesh.instanceColor.needsUpdate = true
     }
   }
   const ROT = new THREE.Matrix4().makeRotationX(Math.PI / 2) // model +Y ke atas → lokal +Z
@@ -345,6 +363,35 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
       })
       shadowMesh.instanceMatrix.needsUpdate = true
     }
+    let hovered = false
+    const hb = hoverSet.buf
+    if (haloMesh) {
+      const list = haloMesh.userData.list as TwinDevice[]
+      list.forEach((d, i) => {
+        const idx = dragPreview ? dragPreview.ids.indexOf(d.id) : -1
+        const origPt = d.pt, z0 = idx >= 0 && pz !== undefined && d.level !== dragPreview!.level ? pz : d.z0
+        if (idx >= 0) d.pt = dragPreview!.pts[idx]
+        const origZ = d.z0
+        d.z0 = z0
+        const { x, y, z, s } = deviceXform(d, toLocal!, f, ppm), { w, d: dp, h, mount } = DEVICE_SIZE[d.type]
+        d.pt = origPt; d.z0 = origZ
+        // AP: cincin LED di atas kubah → halo di puncaknya; lainnya: genangan cahaya status di lantai bawah perangkat
+        const r = Math.max(w, dp) * s * (mount === 'ceiling' ? 0.85 : 1)
+        _m.makeTranslation(x, y, mount === 'ceiling' ? z + h * s + 0.004 : z0 * f + SLAB_H + 0.008).multiply(_sc.makeScale(r, r, 1))
+        haloMesh!.setMatrixAt(i, _m)
+        if (d.id !== hoverId || idx >= 0) return
+        // Kotak garis tepi perangkat yang disorot (12 ruas), sedikit lebih besar dari bodinya
+        const pw = (w * s) / 2 + 0.03, pd = (dp * s) / 2 + 0.03, z1 = z - 0.02, z2 = z + h * s + 0.02
+        const xs = [x - pw, x + pw], ys = [y - pd, y + pd]
+        let o = 0
+        const seg = (ax: number, ay: number, az: number, bx: number, by: number, bz: number) => { hb[o++] = ax; hb[o++] = ay; hb[o++] = az; hb[o++] = bx; hb[o++] = by; hb[o++] = bz }
+        for (const zz of [z1, z2]) { seg(xs[0], ys[0], zz, xs[1], ys[0], zz); seg(xs[1], ys[0], zz, xs[1], ys[1], zz); seg(xs[1], ys[1], zz, xs[0], ys[1], zz); seg(xs[0], ys[1], zz, xs[0], ys[0], zz) }
+        for (const xx of xs) for (const yy of ys) seg(xx, yy, z1, xx, yy, z2)
+        hovered = true
+      })
+      haloMesh.instanceMatrix.needsUpdate = true
+    }
+    hoverSet.show(hovered ? 12 : 0)
   }
   const writeFloors = () => {
     const lv = shared.uLv.value
@@ -400,11 +447,13 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
       for (const o of devGroup.children) (o as THREE.InstancedMesh).dispose()
       devGroup.clear()
       shadowMesh?.dispose(); shadowGroup.clear(); shadowMesh = null
+      haloMesh?.dispose(); haloGroup.clear(); haloMesh = null
       rulerLineGeo.dispose(); rulerDotGeo.dispose()
       for (const g of Object.values(geos ?? {})) { g.body.dispose(); g.led.dispose() }
-      for (const x of [...Object.values(mats).map((v) => v.m), fat, bodyMat, ledMat, guideMat, shadowMat, rulerDotMat, rulerLineMat]) x.dispose()
+      for (const x of [...Object.values(mats).map((v) => v.m), fat, bodyMat, ledMat, guideMat, shadowMat, haloMat, rulerDotMat, rulerLineMat]) x.dispose()
+      softTex.dispose()
       guideGeo.dispose()
-      for (const x of [editSet, outSet]) { x.geo.dispose(); x.mat.dispose() }
+      for (const x of [editSet, outSet, hoverSet]) { x.geo.dispose(); x.mat.dispose() }
       envRT?.dispose()
       if (gl0) releaseRenderer(gl0)
       renderer = null; map = null; envRT = null; scene.environment = null; devShape = ''; geos = null; gl0 = null; hasMatrix = false
@@ -447,7 +496,7 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
     setHoverId(id) {
       if (id === hoverId) return
       hoverId = id
-      if (renderer) recolor()
+      devKey = '' // kotak sorot dihitung di placeDevices
       map?.triggerRepaint()
     },
     setDragPreview(preview) {
