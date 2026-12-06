@@ -154,6 +154,7 @@ uniform vec3 uGlass;
 uniform vec3 uSpec;
 uniform vec3 uViewDir;
 uniform vec2 uFog;
+uniform float uShowCur;
 uniform int uPlaneCount;
 uniform vec4 uPlanes[6];
 varying float vTier;
@@ -168,7 +169,7 @@ void main() {
     if (dot(vLocalPos, uPlanes[i].xyz) + uPlanes[i].w < 0.0) discard;
   }
   if (abs(vNorm.z) > 0.5) discard;
-  if (abs(vTier - 1.0) < 0.1 || vTier > 2.5) discard;
+  if ((uShowCur < 0.5 && abs(vTier - 1.0) < 0.1) || vTier > 2.5) discard;
   vec3 n = normalize(vNorm);
   float fresnel = pow(1.0 - clamp(abs(dot(n, uViewDir)), 0.0, 1.0), 2.1);
   float coord = abs(n.x) > abs(n.y) ? vWorldXY.y : vWorldXY.x;
@@ -179,7 +180,9 @@ void main() {
   float spandrel = (vTop < 0.08 || vTop > 0.92) ? 1.0 : 0.0;
   float baseA = vTier > 1.5
     ? mix(0.04, 0.13, fresnel) + mul * 0.08
-    : mix(0.08, 0.24, fresnel) + mul * 0.14 + spandrel * 0.10;
+    : abs(vTier - 1.0) < 0.1
+      ? mix(0.16, 0.38, fresnel) + mul * 0.16 + spandrel * 0.08
+      : mix(0.08, 0.24, fresnel) + mul * 0.14 + spandrel * 0.10;
   if (uFog.y > uFog.x) {
     float ft = clamp((vClipW - uFog.x) / (uFog.y - uFog.x), 0.0, 1.0);
     baseA *= mix(1.0, vTier > 1.5 ? 0.72 : 0.65, ft);
@@ -279,7 +282,7 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
       .replace('#include <common>', '#include <common>\nvarying float vTier;\n')
       .replace('#include <clipping_planes_fragment>', 'if (vTier > 1.5) discard;\n#include <clipping_planes_fragment>')
   }
-  const facadeMat = new THREE.ShaderMaterial({
+  const makeGlassMat = (showCur: number) => new THREE.ShaderMaterial({
     vertexShader: FACADE_VERT,
     fragmentShader: FACADE_FRAG,
     transparent: true,
@@ -289,6 +292,7 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
       uF: shared.uF,
       uLv: shared.uLv,
       uFog: shared.uFog,
+      uShowCur: { value: showCur },
       uGlass: { value: new THREE.Color(b.glass).convertLinearToSRGB() },
       uSpec: { value: new THREE.Color(b.curEdge).convertLinearToSRGB() },
       uViewDir: { value: new THREE.Vector3(0, -0.7, 0.7) },
@@ -296,6 +300,8 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
       uPlanes: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) },
     },
   })
+  const facadeMat = makeGlassMat(0)
+  const glassWallMat = makeGlassMat(1)
   // Lantai ruangan tipis di atas pelat: warna verteks = status perangkat, ikut terurai, tier lantai, bidang potong, dan kabut kedalaman
   const roomColors = { up: pal.sig.normal, warn: pal.sig.warn, down: pal.sig.down, unknown: pal.sig.unknown }
   const roomMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide })
@@ -440,9 +446,11 @@ if (uFog.y > uFog.x && abs(vTier - 1.0) > 0.1) {
     rippleMat.uniforms.uPlaneCount.value = rn
     const rArr = rippleMat.uniforms.uPlanes.value as THREE.Vector4[]
     for (let i = 0; i < rn; i++) rArr[i].set(planeSpecs[i].nx, planeSpecs[i].ny, planeSpecs[i].nz, planeSpecs[i].c)
-    facadeMat.uniforms.uPlaneCount.value = rn
-    const fArr = facadeMat.uniforms.uPlanes.value as THREE.Vector4[]
-    for (let i = 0; i < rn; i++) fArr[i].set(planeSpecs[i].nx, planeSpecs[i].ny, planeSpecs[i].nz, planeSpecs[i].c)
+    for (const gm of [facadeMat, glassWallMat]) {
+      gm.uniforms.uPlaneCount.value = rn
+      const fArr = gm.uniforms.uPlanes.value as THREE.Vector4[]
+      for (let i = 0; i < rn; i++) fArr[i].set(planeSpecs[i].nx, planeSpecs[i].ny, planeSpecs[i].nz, planeSpecs[i].c)
+    }
     if (bounds) {
       const { count } = sectionGuideSegments(section, bounds, guideBuf)
       guideAttr.needsUpdate = true
@@ -544,6 +552,8 @@ if (uFog.y > uFog.x && abs(vTier - 1.0) > 0.1) {
       add(bld, new THREE.Mesh(rg, mats.roof.m), mats.roof.order)
       add(bld, new THREE.Mesh(rg, mats.roofGhost.m), mats.roofGhost.order)
     }
+    const gwg = prismGeometry(of('glassWall'), toLocal)
+    if (gwg) add(bld, new THREE.Mesh(gwg, glassWallMat), 3.55)
     const fg = prismGeometry(of('facade'), toLocal)
     if (fg) add(bld, new THREE.Mesh(fg, facadeMat), 3.6)
     const eg = edgeGeometry(of('slab'), toLocal)
@@ -765,7 +775,11 @@ if (uFog.y > uFog.x && abs(vTier - 1.0) > 0.1) {
       inv.copy(lastMatrix).invert()
       _camA.set(0, 0, -1).applyMatrix4(inv)
       _camB.set(0, 0, 1).applyMatrix4(inv)
-      if (_camA.sub(_camB).lengthSq() > 1e-9) facadeMat.uniforms.uViewDir.value.copy(_camA.normalize())
+      if (_camA.sub(_camB).lengthSq() > 1e-9) {
+        _camA.normalize()
+        facadeMat.uniforms.uViewDir.value.copy(_camA)
+        glassWallMat.uniforms.uViewDir.value.copy(_camA)
+      }
       depthFogRange(bldBounds, lastMatrix, shared.uFog.value)
       hasMatrix = true
       placeDevices()
@@ -797,7 +811,7 @@ if (uFog.y > uFog.x && abs(vTier - 1.0) > 0.1) {
       rulerLineGeo.dispose(); rulerDotGeo.dispose(); shadowGeo.dispose(); groundShadowGeo.dispose()
       keyLight.dispose(); fillLight.dispose()
       for (const g of Object.values(geos ?? {})) { g.body.dispose(); g.led.dispose() }
-      for (const x of [...Object.values(mats).map((v) => v.m), depthMat, facadeMat, groundShadowMat, roomMat, fat, bodyMat, ledMat, guideMat, shadowMat, haloMat, rippleMat, rulerDotMat, rulerLineMat]) x.dispose()
+      for (const x of [...Object.values(mats).map((v) => v.m), depthMat, facadeMat, glassWallMat, groundShadowMat, roomMat, fat, bodyMat, ledMat, guideMat, shadowMat, haloMat, rippleMat, rulerDotMat, rulerLineMat]) x.dispose()
       softTex.dispose()
       guideGeo.dispose()
       for (const x of [editSet, outSet, hoverSet]) { x.geo.dispose(); x.mat.dispose() }

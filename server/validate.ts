@@ -53,7 +53,8 @@ const sectionState = (s: V) =>
 const CHECKS: Record<Kind, Check> = {
   buildings: (v) => first(
     need(id(v.id) && str(v.name) && pt(v.center) && num(v.zoom) && pts(v.outline, 3) && opt(v.holes, (h) => Array.isArray(h) && h.length <= 100 && h.every((r) => pts(r, 3))) &&
-      Array.isArray(v.floors) && v.floors.length >= 1 && v.floors.length <= 200 && v.floors.every(floor) && opt(v.color, color), 'gedung tidak valid'),
+      Array.isArray(v.floors) && v.floors.length >= 1 && v.floors.length <= 200 && v.floors.every(floor) && opt(v.color, color) &&
+      opt(v.facade, oneOf('auto', 'glass', 'none')) && opt(v.columns, oneOf('auto', 'corners', 'none')), 'gedung tidak valid'),
     need(!Array.isArray(v.floors) || new Set(v.floors.map((f) => (isObj(f) ? f.level : f))).size === v.floors.length, 'level lantai ganda')),
   rooms: (v) => {
     const p = props(v), g = v.geometry as Record<string, V> | undefined

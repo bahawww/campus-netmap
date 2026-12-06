@@ -10,6 +10,7 @@ import FloorShape from './FloorShape'
 import { DEF } from './consts'
 import { resolveStoredColor } from '../../mapPalette'
 import { num, unit } from '../../format'
+import type { ColumnMode, FacadeMode } from '../../types'
 
 export default function BuildingSection({ ctx }: { ctx: EditorCtx }) {
   const { setBuilding, data, renameBuilding, removeBuilding, updateBuilding, mergeBuildings, removeHole, ed, tool, setTool, draft, mergeBl, setMergeBl, mergeMsg, setMergeMsg, building, floors, bsize, bmode } = ctx
@@ -107,6 +108,24 @@ export default function BuildingSection({ ctx }: { ctx: EditorCtx }) {
           <Button variant="secondary" size="md" onClick={ed.cancelDraft}>Batal</Button>
         </div>
       )}
+      <details className={section}>
+        <summary className={summary}>Fasad &amp; kolom 3D</summary>
+        <label className={chk}>Fasad kaca 3D
+          <select className={selectCls} value={building.facade ?? 'auto'} onChange={(e) => updateBuilding(building.id, { facade: e.target.value === 'auto' ? undefined : (e.target.value as FacadeMode) })}>
+            <option value="auto">Otomatis (gedung ≥ 3 lantai)</option>
+            <option value="glass">Selalu kaca</option>
+            <option value="none">Tanpa fasad kaca</option>
+          </select>
+        </label>
+        <label className={chk}>Kolom struktur 3D
+          <select className={selectCls} value={building.columns ?? 'auto'} onChange={(e) => updateBuilding(building.id, { columns: e.target.value === 'auto' ? undefined : (e.target.value as ColumnMode) })}>
+            <option value="auto">Otomatis (sudut &amp; bentang)</option>
+            <option value="corners">Sudut utama saja</option>
+            <option value="none">Tanpa kolom</option>
+          </select>
+        </label>
+        <p className={hint}>Ruangan dengan material tembok Kaca tetap dirender berkaca di 3D meski fasad gedung dimatikan.</p>
+      </details>
       <details className={section}>
         <summary className={summary}>Gabung atau hapus gedung</summary>
         {data.buildings.length > 1 ? (

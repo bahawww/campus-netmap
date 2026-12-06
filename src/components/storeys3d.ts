@@ -1,14 +1,15 @@
-import type { Building, DeviceProps, Doors, Rooms } from '../types'
+import type { Building, ColumnMode, DeviceProps, Doors, Rooms } from '../types'
 import { center, close, distM, floorShape, mPerDeg, open, pointInRing, rectAround, ringNearRingM, stairRails, subtractPolys, type Pt } from '../geo'
 import { elevation, floorH, riseBetween } from '../links'
 import { stairInfo, stairParts, stairSpec, type StairInfo } from '../stairs'
 
-// Tampilan 3D per lantai (kopong): pelat berlubang (void + halaman dalam), dinding ruangan, kusen pintu, kolom struktur, fasad kaca, dan atap+parapet
+// Tampilan 3D per lantai (kopong): pelat berlubang (void + halaman dalam), dinding ruangan (padat & kaca), kusen pintu, kolom struktur, fasad kaca, dan atap+parapet
 export const SLAB_H = 0.3 // m tebal pelat lantai
 // Puncak dinding = pecahan tinggi lantai (offTop 0, fh = WALL_FRAC·H): selalu di bawah alas pelat berikut untuk semua H > 0 dan faktor terurai f > 0
 export const WALL_FRAC = 0.72
 const MIN_WALL_H = 0.15
 const WALL_T = 0.18 // m tebal dinding ruangan
+const GLASS_WALL_T = 0.08 // m tebal dinding ruangan bermaterial kaca
 const JAMB_W = 0.07 // m lebar kusen pintu kiri/kanan
 const JAMB_T = WALL_T + 0.05 // m tebal kusen lebih menonjol dari dinding ruangan
 const DOOR_SWING_RAD = (55 * Math.PI) / 180
@@ -16,9 +17,13 @@ export const ROOF_H = 0.22
 export const PARAPET_H = 0.55
 const PARAPET_T = 0.28
 const COL_SIDE = 0.34
+const COL_MIN_GAP = 4.0 // m jarak minimal antar kolom struktur
+const COL_TURN_MIN_DEG = 25 // sudut belok minimal agar simpul lurus tidak memicu kolom/bentang semu
+const COL_MIN_EDGE = 3.0 // m panjang sisi minimal di sudut luar agar takik kecil tidak dipasangi kolom
 const FACADE_T = 0.04
+const MIN_FACADE_SEG = 2.8 // m panjang minimal segmen fasad kaca eksterior
 
-export type StoreyKind = 'slab' | 'wall' | 'mass' | 'cap' | 'step' | 'door' | 'roof' | 'column' | 'facade'
+export type StoreyKind = 'slab' | 'wall' | 'glassWall' | 'mass' | 'cap' | 'step' | 'door' | 'roof' | 'column' | 'facade'
 // Untuk animasi slider, style memakai z0/off/offTop/fh:
 //   base = z0*f + off,  top = z0*f + offTop + fh*f  (f = explodeFactor(k), lihat twin3d.ts)
 export interface StoreyFeature { type: 'Feature'; properties: { id: string; level: number; kind: StoreyKind; z0: number; off: number; offTop: number; fh: number; odd?: boolean; edgeRings?: number }; geometry: GeoJSON.Polygon }
@@ -40,19 +45,19 @@ export function wallQuad(a: Pt, b: Pt, tM: number): Pt[] | null {
 }
 const ringWalls = (ring: Pt[], tM: number) => ring.flatMap((p, i) => { const q = wallQuad(p, ring[(i + 1) % ring.length], tM); return q ? [q] : [] })
 
-// Potong segmen dinding [a, b] pada bukaan pintu sejajar yang menempel (jarak <= 0,28 m, sejajar > 0,85)
-export function splitWallByDoors(a: Pt, b: Pt, levelDoors: readonly [Pt, Pt][]): [Pt, Pt][] {
-  if (!levelDoors.length) return [[a, b]]
+// Potong segmen [a, b] oleh penghalang sejajar yang menempel (jarak <= tolM, sejajar > 0,85)
+function cutSegByParallel(a: Pt, b: Pt, blockers: readonly [Pt, Pt][], tolM = 0.28): [Pt, Pt][] {
+  if (!blockers.length) return [[a, b]]
   const k = mPerDeg((a[1] + b[1]) / 2)
   const dx = (b[0] - a[0]) * k.x, dy = (b[1] - a[1]) * k.y
   const len = Math.hypot(dx, dy)
   if (len < 0.05) return []
   const ux = dx / len, uy = dy / len
   const cuts: [number, number][] = []
-  for (const [p0, p1] of levelDoors) {
+  for (const [p0, p1] of blockers) {
     const mx = (p0[0] + p1[0]) / 2, my = (p0[1] + p1[1]) / 2
     const rx = (mx - a[0]) * k.x, ry = (my - a[1]) * k.y
-    if (Math.abs(rx * uy - ry * ux) > 0.28) continue
+    if (Math.abs(rx * uy - ry * ux) > tolM) continue
     const pdx = (p1[0] - p0[0]) * k.x, pdy = (p1[1] - p0[1]) * k.y
     const plen = Math.hypot(pdx, pdy)
     if (plen < 0.05) continue
@@ -78,6 +83,11 @@ export function splitWallByDoors(a: Pt, b: Pt, levelDoors: readonly [Pt, Pt][]):
   }
   if (cur < 1 && (1 - cur) * len >= 0.05) out.push([lerpPt(a, b, cur), b])
   return out
+}
+
+// Potong segmen dinding [a, b] pada bukaan pintu sejajar yang menempel (jarak <= 0,28 m, sejajar > 0,85)
+export function splitWallByDoors(a: Pt, b: Pt, levelDoors: readonly [Pt, Pt][]): [Pt, Pt][] {
+  return cutSegByParallel(a, b, levelDoors, 0.28)
 }
 
 // Bangun geometri 3D kusen + daun pintu untuk 1 lantai di dalam tinggi dinding (SLAB_H < leafFh < fh)
@@ -201,22 +211,115 @@ export function buildTwinRoomFloors(
   return out
 }
 
-// Kolom struktur di sudut dan rentang panjang pelat luar (menghindari mulut pintu dan jarak terlalu rapat)
+interface SlabPiece { outer: Pt[]; courtyards: Pt[][]; voidHoles: Pt[][] }
+
+const ringSegs = (ring: readonly Pt[]): [Pt, Pt][] => ring.map((p, i) => [p, ring[(i + 1) % ring.length]])
+
+function distToRingM(p: Pt, ring: readonly Pt[]): number {
+  if (!ring.length) return Infinity
+  const k = mPerDeg(p[1])
+  const px = p[0] * k.x, py = p[1] * k.y
+  let min = Infinity
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i], b = ring[(i + 1) % ring.length]
+    const ax = a[0] * k.x, ay = a[1] * k.y
+    const dx = b[0] * k.x - ax, dy = b[1] * k.y - ay
+    const l2 = dx * dx + dy * dy
+    const t = l2 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l2)) : 0
+    min = Math.min(min, Math.hypot(px - ax - t * dx, py - ay - t * dy))
+  }
+  return min
+}
+
+function segOnRingEdgeM(a: Pt, b: Pt, ring: readonly Pt[], tolM = 0.25): boolean {
+  const k = mPerDeg((a[1] + b[1]) / 2)
+  const dx = (b[0] - a[0]) * k.x, dy = (b[1] - a[1]) * k.y
+  const len = Math.hypot(dx, dy)
+  if (len < 0.05) return false
+  const ux = dx / len, uy = dy / len
+  const mx = ((a[0] + b[0]) / 2) * k.x, my = ((a[1] + b[1]) / 2) * k.y
+  for (let i = 0; i < ring.length; i++) {
+    const p = ring[i], q = ring[(i + 1) % ring.length]
+    const px = p[0] * k.x, py = p[1] * k.y
+    const qx = q[0] * k.x - px, qy = q[1] * k.y - py
+    const ql = Math.hypot(qx, qy)
+    if (ql < 0.05) continue
+    const qvx = qx / ql, qvy = qy / ql
+    if (Math.abs(ux * qvx + uy * qvy) <= 0.95) continue
+    const rx = mx - px, ry = my - py
+    if (Math.abs(rx * qvy - ry * qvx) > tolM) continue
+    const along = rx * qvx + ry * qvy
+    if (along >= -tolM && along <= ql + tolM) return true
+  }
+  return false
+}
+
+function onSlabM(p: Pt, sp: SlabPiece, tolM = 0.35): boolean {
+  if (!pointInRing(p, sp.outer) && distToRingM(p, sp.outer) > tolM) return false
+  return ![...sp.courtyards, ...sp.voidHoles].some((h) => pointInRing(p, h) && distToRingM(p, h) > tolM)
+}
+
+// Kandidat titik kolom dari kontur utama: buang simpul segaris (<25°) & sudut takik sempit, lalu isi bentang >14m
+function columnCandidates(outline: readonly Pt[], mode: 'auto' | 'corners'): Pt[] {
+  const n0 = outline.length
+  if (n0 < 3) return []
+  const cosMax = Math.cos((COL_TURN_MIN_DEG * Math.PI) / 180)
+  const simpRaw = outline.filter((cur, i) => {
+    const prev = outline[(i - 1 + n0) % n0], next = outline[(i + 1) % n0]
+    const k = mPerDeg(cur[1])
+    const v1x = (cur[0] - prev[0]) * k.x, v1y = (cur[1] - prev[1]) * k.y
+    const v2x = (next[0] - cur[0]) * k.x, v2y = (next[1] - cur[1]) * k.y
+    const l1 = Math.hypot(v1x, v1y), l2 = Math.hypot(v2x, v2y)
+    if (l1 < 0.05 || l2 < 0.05) return false
+    const dot = Math.max(-1, Math.min(1, (v1x * v2x + v1y * v2y) / (l1 * l2)))
+    return dot <= cosMax
+  })
+  const simp = simpRaw.length >= 3 ? simpRaw : [...outline]
+  const cands: Pt[] = []
+  const sn = simp.length
+  for (let i = 0; i < sn; i++) {
+    const prev = simp[(i - 1 + sn) % sn], cur = simp[i], next = simp[(i + 1) % sn]
+    const prevLen = distM(prev, cur), nextLen = distM(cur, next)
+    if (Math.max(prevLen, nextLen) >= COL_MIN_EDGE) cands.push(cur)
+    if (mode === 'auto' && nextLen > 14) {
+      const m = Math.ceil(nextLen / 12)
+      for (let j = 1; j < m; j++) cands.push(lerpPt(cur, next, j / m))
+    }
+  }
+  const out: Pt[] = []
+  for (const pt of cands) {
+    if (!out.some((p) => distM(pt, p) < COL_MIN_GAP)) out.push(pt)
+  }
+  return out
+}
+
+// Kolom struktur hanya pada sudut utama & bentang struktur yang menumpu di pelat lantai ini + lantai di bawahnya, menjauhi pintu & tangga
 function columnFeatures(
   bid: string,
   level: number,
   z0: number,
   H: number,
-  outer: readonly Pt[],
+  colMode: Exclude<ColumnMode, 'none'>,
+  baseColPts: readonly Pt[],
+  fOutline: readonly Pt[] | undefined,
+  slabPieces: readonly SlabPiece[],
+  prevSlabs: readonly SlabPiece[] | null,
   doorSegs: readonly [Pt, Pt][],
+  stairRings: readonly Pt[][],
 ): StoreyFeature[] {
-  if (H * WALL_FRAC <= SLAB_H + MIN_WALL_H || outer.length < 3) return []
+  if (H * WALL_FRAC <= SLAB_H + MIN_WALL_H) return []
   const doorMids = doorSegs.map(([a, b]): Pt => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2])
+  const floorPts = fOutline && fOutline.length >= 3
+    ? [...baseColPts, ...columnCandidates(fOutline, colMode).filter((pt) => !baseColPts.some((bp) => distM(pt, bp) < COL_MIN_GAP))]
+    : baseColPts
   const placed: Pt[] = []
   const out: StoreyFeature[] = []
-  const tryAdd = (pt: Pt) => {
-    if (doorMids.some((dm) => distM(pt, dm) < 1.2)) return
-    if (placed.some((p) => distM(pt, p) < 2.6)) return
+  for (const pt of floorPts) {
+    if (placed.some((p) => distM(pt, p) < COL_MIN_GAP)) continue
+    if (!slabPieces.some((sp) => distToRingM(pt, sp.outer) <= 0.35)) continue
+    if (prevSlabs && !prevSlabs.some((ps) => onSlabM(pt, ps, 0.35))) continue
+    if (doorMids.some((dm) => distM(pt, dm) < 1.2)) continue
+    if (stairRings.some((sr) => pointInRing(pt, sr) || distToRingM(pt, sr) < 0.45)) continue
     placed.push(pt)
     out.push({
       type: 'Feature',
@@ -224,26 +327,34 @@ function columnFeatures(
       geometry: { type: 'Polygon', coordinates: [close(rectAround(pt, COL_SIDE, COL_SIDE))] },
     })
   }
-  for (let i = 0; i < outer.length; i++) {
-    const a = outer[i], b = outer[(i + 1) % outer.length]
-    const len = distM(a, b)
-    if (len < 0.5) continue
-    tryAdd(a)
-    if (len > 12) {
-      const n = Math.ceil(len / 11)
-      for (let j = 1; j < n; j++) tryAdd(lerpPt(a, b, j / n))
-    }
-  }
   return out
 }
 
-// Kaca fasad eksterior tipis sepanjang perimeter luar pelat lantai
-function facadeFeatures(bid: string, level: number, z0: number, H: number, outer: readonly Pt[]): StoreyFeature[] {
-  if (H * WALL_FRAC <= SLAB_H + MIN_WALL_H || outer.length < 3) return []
+// Kaca fasad eksterior selektif: hanya di tepi asli denah lantai (bukan bekas potongan void), dipotong pada pintu, tangga, dinding masif, dan celah pendek
+function facadeFeatures(
+  bid: string,
+  level: number,
+  z0: number,
+  H: number,
+  fsOutline: readonly Pt[],
+  slabPieces: readonly SlabPiece[],
+  blockers: readonly [Pt, Pt][],
+  stairRings: readonly Pt[][],
+): StoreyFeature[] {
+  if (H * WALL_FRAC <= SLAB_H + MIN_WALL_H) return []
   const out: StoreyFeature[] = []
-  for (let i = 0; i < outer.length; i++) {
-    const q = wallQuad(outer[i], outer[(i + 1) % outer.length], FACADE_T)
-    if (q) out.push({ type: 'Feature', properties: { id: bid, level, kind: 'facade', z0, off: SLAB_H, offTop: 0, fh: H }, geometry: { type: 'Polygon', coordinates: [close(q)] } })
+  for (const sp of slabPieces) {
+    for (let i = 0; i < sp.outer.length; i++) {
+      const a = sp.outer[i], b = sp.outer[(i + 1) % sp.outer.length]
+      if (!segOnRingEdgeM(a, b, fsOutline, 0.25)) continue
+      for (const [sa, sb] of cutSegByParallel(a, b, blockers, 0.45)) {
+        if (distM(sa, sb) < MIN_FACADE_SEG) continue
+        const mid = lerpPt(sa, sb, 0.5)
+        if (stairRings.some((sr) => pointInRing(mid, sr) || distToRingM(mid, sr) < 0.45)) continue
+        const q = wallQuad(sa, sb, FACADE_T)
+        if (q) out.push({ type: 'Feature', properties: { id: bid, level, kind: 'facade', z0, off: SLAB_H, offTop: 0, fh: H }, geometry: { type: 'Polygon', coordinates: [close(q)] } })
+      }
+    }
   }
   return out
 }
@@ -266,14 +377,18 @@ export function buildStoreys3d(buildings: Building[], rooms: Rooms, doors?: Door
     if (ring.length >= 3) roomCenters.set(r.properties.id, center(ring))
   }
   // Dinding setinggi c·H·f − SLAB_H; lantai sangat pendek (c·H ≤ SLAB_H + MIN_WALL_H) tidak berdinding agar prisma tidak terbalik
-  const wall = (id: string, level: number, ring: Pt[]) => { const fh = floorH(id, level) * WALL_FRAC; if (fh > SLAB_H + MIN_WALL_H) out.push({ type: 'Feature', properties: { id, level, kind: 'wall', z0: elevation(id, level), off: SLAB_H, offTop: 0, fh }, geometry: { type: 'Polygon', coordinates: [close(ring)] } }) }
+  const wall = (id: string, level: number, ring: Pt[], kind: 'wall' | 'glassWall' = 'wall') => {
+    const fh = floorH(id, level) * WALL_FRAC
+    if (fh > SLAB_H + MIN_WALL_H) out.push({ type: 'Feature', properties: { id, level, kind, z0: elevation(id, level), off: SLAB_H, offTop: 0, fh }, geometry: { type: 'Polygon', coordinates: [close(ring)] } })
+  }
   for (const b of buildings) {
     const bRooms = rooms.features.filter((r) => r.properties.building === b.id && (r.properties.kind === 'room' || r.properties.kind === 'corridor'))
     const bStairs = rooms.features.filter((r) => r.properties.building === b.id && r.properties.kind === 'stair')
     const bVoids = rooms.features.filter((r) => r.properties.building === b.id && r.properties.kind === 'void')
-    const levels = b.floors.filter((f) => f.level >= 0).map((f) => f.level)
-    const topLv = levels.length ? Math.max(...levels) : -1
-    const topSlabs: { outer: Pt[]; courtyards: Pt[][]; voidHoles: Pt[][] }[] = []
+    const sortedFloors = b.floors.filter((f) => f.level >= 0).sort((x, y) => x.level - y.level)
+    const levels = sortedFloors.map((f) => f.level)
+    const topLv = levels.length ? levels[levels.length - 1] : -1
+    const topSlabs: SlabPiece[] = []
     if (levels.length) {
       // LOD jauh: satu balok utuh dari tanah ke atap. Tinggi lewat z0/fh yang sama dengan lantai, jadi ikut slider terurai (top = fh·f).
       const top = topLv, h = elevation(b.id, top) + floorH(b.id, top)
@@ -282,17 +397,23 @@ export function buildStoreys3d(buildings: Building[], rooms: Rooms, doors?: Door
       // tutup atap = bingkai tipis di tepi atap (bukan seluruh balok), pembawa status kesehatan gedung
       for (const q of ringWalls(b.outline as Pt[], RIM_T)) out.push({ type: 'Feature', properties: { id: b.id, level: 0, kind: 'cap', z0: h, off: -CAP_H, offTop: CAP_UP, fh: 0 }, geometry: { type: 'Polygon', coordinates: [close(q)] } })
     }
-    for (const f of b.floors) {
-      if (f.level < 0) continue // basement dilewati karena elevation() mulai dari 0
+    const facadeMode = b.facade ?? 'auto'
+    const colMode = b.columns ?? 'auto'
+    const useFacade = facadeMode === 'glass' || (facadeMode === 'auto' && levels.length >= 3 && bRooms.length > 0)
+    const useCols = colMode !== 'none' && (colMode !== 'auto' || levels.length >= 2)
+    const baseColPts = useCols ? columnCandidates(b.outline as Pt[], colMode === 'corners' ? 'corners' : 'auto') : []
+    let prevSlabs: SlabPiece[] | null = null
+    for (const f of sortedFloors) {
       const z0 = elevation(b.id, f.level), fs = floorShape(b, f.level) // bentuk lantai ini (bisa lebih kecil dari denah gedung)
       const H = floorH(b.id, f.level)
       const lDoors = byLevelDoors.get(`${b.id}\0${f.level}`) ?? []
       const doorSegs = lDoors.map((d) => d.geometry.coordinates as [Pt, Pt]).filter((c) => c.length >= 2)
+      const fStairRings = bStairs.filter((s) => s.properties.level === f.level).map((s) => open(s.geometry.coordinates[0] as Pt[])).filter((r) => r.length >= 3)
       // Lubang pelat: halaman dalam gedung + void lantai ini (tembus, tanpa dinding).
       // Void yang menyentuh/melampaui tepi pelat dipotong langsung dari kontur luar pelat agar tepinya terbuka bersih di 3D.
       const baseCourtyards = (fs.holes ?? []).filter((h) => h.length >= 3) as Pt[][]
       const fVoids = bVoids.filter((v) => v.properties.level === f.level).map((v) => open(v.geometry.coordinates[0] as Pt[])).filter((r) => r.length >= 3)
-      const slabPieces: { outer: Pt[]; courtyards: Pt[][]; voidHoles: Pt[][] }[] = []
+      const slabPieces: SlabPiece[] = []
       if (!fVoids.length) {
         slabPieces.push({ outer: fs.outline as Pt[], courtyards: baseCourtyards, voidHoles: [] })
       } else {
@@ -327,16 +448,24 @@ export function buildStoreys3d(buildings: Building[], rooms: Rooms, doors?: Door
           properties: { id: b.id, level: f.level, kind: 'slab', z0, off: 0, offTop: SLAB_H, fh: 0, edgeRings: 1 + sp.courtyards.length },
           geometry: { type: 'Polygon', coordinates: [close(sp.outer), ...sp.courtyards.map(close), ...sp.voidHoles.map(close)] },
         })
-        out.push(...columnFeatures(b.id, f.level, z0, H, sp.outer, doorSegs))
-        out.push(...facadeFeatures(b.id, f.level, z0, H, sp.outer))
         if (f.level === topLv) topSlabs.push(sp)
       }
+      if (useCols) out.push(...columnFeatures(b.id, f.level, z0, H, colMode === 'corners' ? 'corners' : 'auto', baseColPts, f.outline as Pt[] | undefined, slabPieces, prevSlabs, doorSegs, fStairRings))
+      if (useFacade) {
+        const solidWallSegs = bRooms
+          .filter((r) => r.properties.level === f.level && (r.properties.wallMat === 'concrete' || r.properties.wallMat === 'brick' || r.properties.wallMat === 'drywall'))
+          .flatMap((r) => ringSegs(open(r.geometry.coordinates[0] as Pt[])))
+        const blockers: [Pt, Pt][] = [...doorSegs, ...fStairRings.flatMap(ringSegs), ...solidWallSegs]
+        out.push(...facadeFeatures(b.id, f.level, z0, H, fs.outline as Pt[], slabPieces, blockers, fStairRings))
+      }
+      prevSlabs = slabPieces
       for (const r of bRooms) if (r.properties.level === f.level) {
         const rr = open(r.geometry.coordinates[0] as Pt[])
+        const isGlass = r.properties.wallMat === 'glass'
         for (let i = 0; i < rr.length; i++) {
           for (const [sa, sb] of splitWallByDoors(rr[i], rr[(i + 1) % rr.length], doorSegs)) {
-            const q = wallQuad(sa, sb, WALL_T)
-            if (q) wall(b.id, f.level, q)
+            const q = wallQuad(sa, sb, isGlass ? GLASS_WALL_T : WALL_T)
+            if (q) wall(b.id, f.level, q, isGlass ? 'glassWall' : 'wall')
           }
         }
       }
