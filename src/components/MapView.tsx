@@ -340,6 +340,7 @@ export default function MapView({
   const cables3dRef = useRef<{ layer: import('./cables3d').Cables3dLayer; build: typeof import('./cables3d').buildCables3d } | null>(null)
   const labels3dRef = useRef<{ layer: import('./labels3d').Labels3dLayer; build: typeof import('./labels3d').buildLabels3d } | null>(null)
   const twin3dRef = useRef<{ layer: Twin3dLayer } | null>(null)
+  const mass3dRef = useRef<import('./massing3d').Massing3dLayer | null>(null)
   const cov3dRef = useRef<{ layer: import('./coverage3d').Coverage3dLayer } | null>(null)
   const explodeRef = useRef(clampExplode(initialTwin?.explode ?? EXPLODE_DEFAULT))
   const was3d = useRef(Boolean(initialTwin?.is3d))
@@ -588,6 +589,49 @@ export default function MapView({
       if (id && m.getLayer(id)) m.removeLayer(id)
     }
   }, [show3d, baseStyle, ctxEpoch])
+  // Balok massing three.js (massing3d.ts): gambar saja; klik tetap lewat fill-extrusion bld-3d-mass(-sel) ber-opacity 0
+  const massList = useMemo(() => {
+    const fz = new globalThis.Map<string, Set<number>>()
+    for (const f of storeys) if (f.properties.kind === 'slab' && f.properties.z0 > 0) { const z = fz.get(f.properties.id) ?? new Set<number>(); z.add(f.properties.z0); fz.set(f.properties.id, z) }
+    return storeys.filter((f) => f.properties.kind === 'mass').map((f) => ({ id: f.properties.id, mass: f, floorZ0: [...(fz.get(f.properties.id) ?? [])].filter((z) => z < f.properties.fh - 0.01) }))
+  }, [storeys])
+  const massHealth = useMemo(() => new globalThis.Map(floors3d.features.map((f) => [f.properties!.id as string, f.properties!.health as string])), [floors3d])
+  const massSel = overview ? null : building.id
+  const massDataRef = useRef({ list: massList, health: massHealth, sel: massSel, pal, dark })
+  useEffect(() => { massDataRef.current = { list: massList, health: massHealth, sel: massSel, pal, dark } })
+  useEffect(() => {
+    const m = mapRef.current?.getMap()
+    if (!show3d || !m || !baseStyle) return
+    let dead = false, id = '', onIdle: (() => void) | null = null
+    void import('./massing3d').then((mod) => {
+      if (dead) return
+      const d = massDataRef.current
+      const layer = mod.createMassing3dLayer(d.pal, d.dark, LOD_ZOOM)
+      id = layer.id
+      mass3dRef.current = layer
+      const add = () => {
+        if (dead || m.getLayer(id)) return
+        // Tepat sesudah bld-3d-cap: sesudah twin/kabel/coverage (yang disisipkan sebelum bld-3d-mass), sebelum label gedung
+        const ids = m.getStyle().layers.map((l) => l.id), i = ids.indexOf('bld-3d-cap')
+        m.addLayer(layer, i >= 0 ? ids[i + 1] : undefined)
+        const c = massDataRef.current
+        layer.setBuildings(c.list)
+        layer.setStatus(c.health, c.sel)
+        layer.setExplode(explodeRef.current)
+      }
+      if (m.isStyleLoaded()) add()
+      else { onIdle = add; m.once('idle', add) }
+    })
+    return () => {
+      dead = true
+      mass3dRef.current = null
+      if (onIdle) m.off('idle', onIdle)
+      if (id && m.getLayer(id)) m.removeLayer(id)
+    }
+  }, [show3d, baseStyle, ctxEpoch])
+  useEffect(() => { mass3dRef.current?.setBuildings(massList) }, [massList])
+  useEffect(() => { mass3dRef.current?.setStatus(massHealth, massSel) }, [massHealth, massSel])
+  useEffect(() => { mass3dRef.current?.setExplode(twin.explode) }, [twin.explode])
   // storeys dibangun ulang untuk SEMUA gedung tiap edit; geometri gedung terpilih hanya dibangun ulang bila isinya berubah
   const twinBldKey = useRef('')
   useEffect(() => {
@@ -1501,14 +1545,14 @@ export default function MapView({
           </div>
         </Popup>
       )}
-      {/* Massing fill-extrusion (gedung lain, ringkasan, gedung terpilih di zoom jauh). Opaque dulu, transparan sesudahnya, karena fill-extrusion transparan tetap menulis depth.
+      {/* Massing fill-extrusion (gedung lain, ringkasan, gedung terpilih di zoom jauh) = target klik saja, opacity 0; gambarnya layer three.js massing-3d (massing3d.ts). Opaque dulu, transparan sesudahnya, karena fill-extrusion transparan tetap menulis depth.
           Gedung terpilih di zoom ≥ LOD_ZOOM + perangkat = layer three.js twin-3d (twin3dScene.ts), disisipkan sebelum coverage-3d. Tinggi dari ekspresi z0/off (slider terurai lewat global-state, tanpa setData). */}
       <Source id="bld-3d" type="geojson" data={floors3d}>
-        <Layer id="bld-3d-mass-sel" type="fill-extrusion" maxzoom={LOD_ZOOM} filter={['all', ['==', ['get', 'kind'], 'mass'], ['get', 'sel']]} layout={{ visibility: show3d ? 'visible' : 'none' }} paint={{ 'fill-extrusion-color': pal.b3d.massSel, 'fill-extrusion-base': BASE_EXPR, 'fill-extrusion-height': TOP_EXPR, 'fill-extrusion-opacity': 1, 'fill-extrusion-vertical-gradient': true }} />
-        <Layer id="bld-3d-cap-sel" maxzoom={LOD_ZOOM} type="fill-extrusion" filter={['all', ['==', ['get', 'kind'], 'cap'], ['get', 'sel'], ['match', ['get', 'health'], ['warn', 'down'], true, false]]} layout={{ visibility: show3d ? 'visible' : 'none' }} paint={{ 'fill-extrusion-color': ['match', ['get', 'health'], 'down', pal.bld.outlineDown, pal.bld.outlineWarn], 'fill-extrusion-base': BASE_EXPR, 'fill-extrusion-height': TOP_EXPR, 'fill-extrusion-opacity': 1, 'fill-extrusion-vertical-gradient': false }} />
+        <Layer id="bld-3d-mass-sel" type="fill-extrusion" maxzoom={LOD_ZOOM} filter={['all', ['==', ['get', 'kind'], 'mass'], ['get', 'sel']]} layout={{ visibility: show3d ? 'visible' : 'none' }} paint={{ 'fill-extrusion-color': pal.b3d.massSel, 'fill-extrusion-base': BASE_EXPR, 'fill-extrusion-height': TOP_EXPR, 'fill-extrusion-opacity': 0, 'fill-extrusion-vertical-gradient': true }} />
+        <Layer id="bld-3d-cap-sel" maxzoom={LOD_ZOOM} type="fill-extrusion" filter={['all', ['==', ['get', 'kind'], 'cap'], ['get', 'sel'], ['match', ['get', 'health'], ['warn', 'down'], true, false]]} layout={{ visibility: 'none' /* status atap digambar massing3d */ }} paint={{ 'fill-extrusion-color': ['match', ['get', 'health'], 'down', pal.bld.outlineDown, pal.bld.outlineWarn], 'fill-extrusion-base': BASE_EXPR, 'fill-extrusion-height': TOP_EXPR, 'fill-extrusion-opacity': 1, 'fill-extrusion-vertical-gradient': false }} />
       </Source>
-      <Layer id="bld-3d-mass" source="bld-3d" type="fill-extrusion" filter={['all', ['==', ['get', 'kind'], 'mass'], ['!', ['get', 'sel']]]} layout={{ visibility: show3d ? 'visible' : 'none' }} paint={{ 'fill-extrusion-color': pal.b3d.mass, 'fill-extrusion-base': BASE_EXPR, 'fill-extrusion-height': TOP_EXPR, 'fill-extrusion-opacity': overview ? 1 : 0.28, 'fill-extrusion-vertical-gradient': true }} />
-      <Layer id="bld-3d-cap" source="bld-3d" type="fill-extrusion" filter={['all', ['==', ['get', 'kind'], 'cap'], ['!', ['get', 'sel']], ['match', ['get', 'health'], ['warn', 'down'], true, false]]} layout={{ visibility: show3d ? 'visible' : 'none' }} paint={{ 'fill-extrusion-color': ['match', ['get', 'health'], 'down', pal.bld.outlineDown, pal.bld.outlineWarn], 'fill-extrusion-base': BASE_EXPR, 'fill-extrusion-height': TOP_EXPR, 'fill-extrusion-opacity': overview ? 1 : 0.4, 'fill-extrusion-vertical-gradient': false }} />
+      <Layer id="bld-3d-mass" source="bld-3d" type="fill-extrusion" filter={['all', ['==', ['get', 'kind'], 'mass'], ['!', ['get', 'sel']]]} layout={{ visibility: show3d ? 'visible' : 'none' }} paint={{ 'fill-extrusion-color': pal.b3d.mass, 'fill-extrusion-base': BASE_EXPR, 'fill-extrusion-height': TOP_EXPR, 'fill-extrusion-opacity': 0, 'fill-extrusion-vertical-gradient': true }} />
+      <Layer id="bld-3d-cap" source="bld-3d" type="fill-extrusion" filter={['all', ['==', ['get', 'kind'], 'cap'], ['!', ['get', 'sel']], ['match', ['get', 'health'], ['warn', 'down'], true, false]]} layout={{ visibility: 'none' /* status atap digambar massing3d */ }} paint={{ 'fill-extrusion-color': ['match', ['get', 'health'], 'down', pal.bld.outlineDown, pal.bld.outlineWarn], 'fill-extrusion-base': BASE_EXPR, 'fill-extrusion-height': TOP_EXPR, 'fill-extrusion-opacity': overview ? 1 : 0.4, 'fill-extrusion-vertical-gradient': false }} />
       {/* Label gedung terakhir: simbol di bawah fill-extrusion tertimpa massing 3D. */}
       <Layer id="bld-label" source="buildings-top" type="symbol" filter={focusOn ? ['==', ['get', 'sel'], true] : ['has', 'id']} minzoom={LABEL_BANDS[0]} maxzoom={FLOOR_ZOOM} layout={{ 'text-field': labelField, 'text-size': ['interpolate', ['linear'], ['zoom'], 16, 11, 18, 14], 'text-max-width': 7, 'text-padding': 4, 'text-font': ['PlusJakartaSans-Bold'], 'symbol-sort-key': ['match', ['get', 'health'], 'down', 0, 'warn', 1, 2], 'text-variable-anchor-offset': labelAnchors, 'text-justify': 'auto', 'icon-image': labelPlate, 'icon-text-fit': 'both', 'icon-text-fit-padding': [1, 4, 1, 4] }} paint={{ 'text-color': pal.room.text, 'text-halo-color': pal.room.halo, 'text-halo-width': 2.5, 'text-opacity': edgeOpacity, 'icon-opacity': edgeOpacity }} />
       <Layer id="bld-down-chip" source="bld-centroids" type="symbol" maxzoom={FLOOR_ZOOM} layout={{ 'text-field': ['concat', '! ', ['to-string', ['get', 'count']]], 'text-size': 11, 'text-offset': [0, 1.4], 'text-font': ['PlusJakartaSans-Bold'], 'text-allow-overlap': true }} paint={{ 'text-color': pal.surface.onFill, 'text-halo-color': pal.surface.errorFill, 'text-halo-width': 2.5 }} />
