@@ -1,8 +1,22 @@
 // @vitest-environment happy-dom
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { Twin3dControls } from '../src/components/twin3dControls'
 import { DEFAULT_SECTION } from '../src/components/twin3dSection'
+
+const stubMobile = (mobile: boolean) => {
+  vi.stubGlobal('matchMedia', (q: string) => ({
+    matches: q === '(max-width: 700px)' && mobile,
+    media: q,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }))
+}
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
 
 describe('Twin3dControls bidang potong 3D', () => {
   const baseProps = {
@@ -91,5 +105,66 @@ describe('Twin3dControls tombol Ukur 3D', () => {
     )
     expect(screen.getByRole('button', { name: 'Ukur 3D' }).getAttribute('aria-pressed')).toBe('true')
     cleanup()
+  })
+})
+
+describe('Twin3dControls lipat desktop & bottom sheet mobile', () => {
+  const baseProps = {
+    mode: 'terurai' as const,
+    onMode: vi.fn(),
+    explode: 1,
+    onExplode: vi.fn(),
+    bookmarks: [],
+    onSave: vi.fn(),
+    onGo: vi.fn(),
+    onRemove: vi.fn(),
+    orbiting: false,
+    onOrbit: vi.fn(),
+  }
+
+  it('di mobile mulai terlipat, bisa dibuka dan ditutup kembali', () => {
+    stubMobile(true)
+    render(<Twin3dControls {...baseProps} />)
+    const openBtn = screen.getByRole('button', { name: 'Kontrol 3D' })
+    expect(openBtn.getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByRole('group', { name: 'Kontrol 3D' })).toBeNull()
+
+    fireEvent.click(openBtn)
+    expect(screen.getByRole('group', { name: 'Kontrol 3D' })).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tutup kontrol 3D' }))
+    expect(screen.getByRole('button', { name: 'Kontrol 3D' }).getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByRole('group', { name: 'Kontrol 3D' })).toBeNull()
+  })
+
+  it('di mobile klik Putar 360 atau Ukur 3D otomatis menutup sheet setelah memicu callback', () => {
+    stubMobile(true)
+    const onOrbit = vi.fn()
+    const onRuler = vi.fn()
+    render(<Twin3dControls {...baseProps} onOrbit={onOrbit} rulerActive={false} onRuler={onRuler} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Kontrol 3D' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Putar 360' }))
+    expect(onOrbit).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('group', { name: 'Kontrol 3D' })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Kontrol 3D' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Ukur 3D' }))
+    expect(onRuler).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('group', { name: 'Kontrol 3D' })).toBeNull()
+  })
+
+  it('di desktop bisa dilipat ke tombol pil dan dibuka lagi', () => {
+    stubMobile(false)
+    render(<Twin3dControls {...baseProps} />)
+    expect(screen.getByRole('group', { name: 'Kontrol 3D' })).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tutup kontrol 3D' }))
+    expect(screen.queryByRole('group', { name: 'Kontrol 3D' })).toBeNull()
+    const pil = screen.getByRole('button', { name: 'Kontrol 3D' })
+    expect(pil.getAttribute('aria-expanded')).toBe('false')
+
+    fireEvent.click(pil)
+    expect(screen.getByRole('group', { name: 'Kontrol 3D' })).toBeTruthy()
   })
 })

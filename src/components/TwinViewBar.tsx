@@ -5,7 +5,7 @@ import { replaceSearch } from '../router'
 import { VIEW_NAME_MAX, mergeTwinViewQuery, type TwinView, type TwinViewState } from '../twinView'
 import { toast } from '../toast'
 
-const btn = 'h-7 rounded-ctl px-2 text-micro font-title text-(--color-fg) hover:bg-(--color-surface-2) focus-visible:outline-2 focus-visible:outline-(--color-accent) disabled:opacity-40'
+const btn = 'h-7 rounded-ctl px-2 text-micro font-title text-(--color-fg) hover:bg-(--color-surface-2) focus-visible:outline-2 focus-visible:outline-(--color-accent) disabled:opacity-40 pointer-coarse:h-9 pointer-coarse:px-2.5'
 
 function copyText(text: string): Promise<boolean> {
   if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
@@ -101,7 +101,7 @@ export function TwinViewBar({ onCapture, onGo }: {
             <span key={v.id} className="inline-flex items-center overflow-hidden rounded-ctl bg-(--color-surface-2)">
               <button type="button" className={btn} onClick={() => onGo(v)} title={`Terapkan preset tim "${v.name}"`}>{v.name}</button>
               {editable && (
-                <button type="button" className="h-7 px-1 text-micro text-(--color-muted) hover:text-(--color-error)" onClick={() => removeView(v.id)} aria-label={`Hapus preset ${v.name}`}>×</button>
+                <button type="button" className="h-7 px-1 text-micro text-(--color-muted) hover:text-(--color-error) pointer-coarse:h-9 pointer-coarse:px-2" onClick={() => removeView(v.id)} aria-label={`Hapus preset ${v.name}`}>×</button>
               )}
             </span>
           ))}

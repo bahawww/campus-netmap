@@ -1260,7 +1260,7 @@ export default function MapView({
         <ToggleButton label="Tampilan gedung 3D" size="lg" isIconOnly icon={<span className="text-body font-title">{is3d ? '2D' : '3D'}</span>} isPressed={is3d} tooltip={is3d ? 'Tampilan 2D' : 'Tampilan gedung 3D'} onPressedChange={() => { set3d((v) => !v); setCablePopup(null); setHover(null); setHoverPtr(false); setHover3d(false); setHover3dDev(null); hoverDev.current = null; twin.setTraceSel(null) }} />
       </span>
     )}
-    {show3d && <Twin3dControls className="top-26 right-16" mode={twin.mode} onMode={twin.setMode} explode={twin.explode} onExplode={(k) => twin.setExplode(k, false)} bookmarks={twin.bookmarks} onSave={twin.saveBookmark} onGo={twin.gotoBookmark} onRemove={twin.removeBookmark} onCapture={twin.captureView} orbiting={twin.orbiting} onOrbit={twin.toggleOrbit} section={twin.section} onSection={twin.setSection} onResetSection={twin.resetSection} rulerActive={twin.rulerActive} onRuler={twin.toggleRuler} />}
+    {show3d && <Twin3dControls className="top-26 right-16" mobileOffsetTop={editing} mode={twin.mode} onMode={twin.setMode} explode={twin.explode} onExplode={(k) => twin.setExplode(k, false)} bookmarks={twin.bookmarks} onSave={twin.saveBookmark} onGo={twin.gotoBookmark} onRemove={twin.removeBookmark} onCapture={twin.captureView} orbiting={twin.orbiting} onOrbit={twin.toggleOrbit} section={twin.section} onSection={twin.setSection} onResetSection={twin.resetSection} rulerActive={twin.rulerActive} onRuler={twin.toggleRuler} />}
     {editing && !overview && show3d && (() => {
       const fl = building.floors.find((f) => f.level === level)
       return (
