@@ -329,4 +329,25 @@ describe('validator: field RF baru (attachValidator)', async () => {
     expect(rooms.get(rid)!.properties.wallMat).toBe('concrete')
     expect(blds.get(bid)!.floors[0].slabDb).toBe(18)
   })
+
+  it('gedung facade dan columns sah bertahan; nilai di luar daftar ditolak', async () => {
+    const blds = doc.getMap<Record<string, unknown>>('buildings')
+    const bid = data.buildings[0].id as string
+
+    for (const [facade, columns] of [['auto', 'auto'], ['glass', 'corners'], ['none', 'none']] as const) {
+      doc.transact(() => {
+        blds.set(bid, { ...blds.get(bid)!, facade, columns })
+      }, conn)
+      await tick()
+      expect(blds.get(bid)!.facade).toBe(facade)
+      expect(blds.get(bid)!.columns).toBe(columns)
+    }
+
+    doc.transact(() => {
+      blds.set(bid, { ...blds.get(bid)!, facade: 'wood', columns: 'all' })
+    }, conn)
+    await tick()
+    expect(blds.get(bid)!.facade).toBe('none')
+    expect(blds.get(bid)!.columns).toBe('none')
+  })
 })

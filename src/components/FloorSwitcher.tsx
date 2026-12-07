@@ -20,7 +20,7 @@ export default function FloorSwitcher({ floors }: { floors: Floor[] }) {
         description: 'Switch the active building floor level on the indoor campus map.',
         autoSubmit: true,
       })}
-      className={cx(floating, 'absolute top-1/2 right-3 z-6 flex max-h-[70%] -translate-y-1/2 flex-col overflow-hidden')}
+      className={cx(floating, 'absolute top-1/2 right-3 z-6 flex max-h-[70%] -translate-y-1/2 flex-col overflow-hidden max-[700px]:top-39 max-[700px]:max-h-[calc(100%-10.5rem)] max-[700px]:translate-y-0')}
     >
       <select
         name="level"

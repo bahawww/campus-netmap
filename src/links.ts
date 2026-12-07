@@ -24,7 +24,7 @@ export const floorH3d = (bid: string, level: number) => floorH(bid, level) * Z_E
 // Faktor render: k = 0 → tinggi asli (tumpuk), k = 1 → Z_EXAG (bawaan "Lantai terurai"), k = 3 → renggang sekali.
 // SEMUA tinggi 3D (pelat, kubus, kabel, label) lewat renderElevation supaya tetap menempel saat slider terurai digeser.
 export const EXPLODE_MAX = 3
-export const EXPLODE_DEFAULT = 1
+export const EXPLODE_DEFAULT = 0.2
 export const explodeFactor = (k: number) => 1 + k * (Z_EXAG - 1)
 export const renderElevation = (bid: string, level: number, k = EXPLODE_DEFAULT) => elevation(bid, level) * explodeFactor(k)
 export const elevation3d = (bid: string, level: number) => renderElevation(bid, level)

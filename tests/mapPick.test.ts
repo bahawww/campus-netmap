@@ -57,6 +57,7 @@ vi.mock('react-map-gl/maplibre', () => {
     getZoom: () => 19,
     getPitch: () => 0,
     getBearing: () => 0,
+    getStyle: () => ({ layers: [] }),
     getLayer: (id: string) => mapMock.layers.get(id),
     addLayer: (l: { id: string }) => { mapMock.layers.set(l.id, l) },
     removeLayer: (id: string) => { mapMock.layers.delete(id) },
@@ -89,11 +90,13 @@ vi.mock('../src/components/twin3dScene', () => ({
     type: 'custom',
     render: () => {},
     setBuilding: () => {},
+    setRoomFloors: () => {},
     setDevices: () => {},
     setFloors: () => {},
     setExplode: () => {},
     setSection: () => {},
     setRuler: () => {},
+    setImpact: () => {},
     setHoverId: mapMock.twinSetHoverId,
     setDragPreview: () => {},
     setEditGuides: () => {},
@@ -114,6 +117,7 @@ vi.mock('../src/components/cables3d', () => ({
     setExplode: () => {},
     setTrace: () => {},
     setSection: () => {},
+    setRipple: () => {},
     pick: mapMock.cablePick,
     meta: mapMock.cableMeta,
   }),
@@ -141,6 +145,17 @@ vi.mock('../src/components/coverage3d', () => ({
     setCoverage: () => {},
     setExplode: () => {},
     setSection: () => {},
+  }),
+}))
+
+vi.mock('../src/components/massing3d', () => ({
+  createMassing3dLayer: () => ({
+    id: 'massing-3d',
+    type: 'custom',
+    render: () => {},
+    setBuildings: () => {},
+    setStatus: () => {},
+    setExplode: () => {},
   }),
 }))
 
