@@ -453,14 +453,15 @@ export function buildStoreys3d(buildings: Building[], rooms: Rooms, doors?: Door
       if (useCols) out.push(...columnFeatures(b.id, f.level, z0, H, colMode === 'corners' ? 'corners' : 'auto', baseColPts, f.outline as Pt[] | undefined, slabPieces, prevSlabs, doorSegs, fStairRings))
       if (useFacade) {
         const solidWallSegs = bRooms
-          .filter((r) => r.properties.level === f.level && (r.properties.wallMat === 'concrete' || r.properties.wallMat === 'brick' || r.properties.wallMat === 'drywall'))
+          .filter((r) => r.properties.level === f.level && r.properties.kind === 'room' && (r.properties.wallMat === 'concrete' || r.properties.wallMat === 'brick' || r.properties.wallMat === 'drywall'))
           .flatMap((r) => ringSegs(open(r.geometry.coordinates[0] as Pt[])))
         const blockers: [Pt, Pt][] = [...doorSegs, ...fStairRings.flatMap(ringSegs), ...solidWallSegs]
         out.push(...facadeFeatures(b.id, f.level, z0, H, fs.outline as Pt[], slabPieces, blockers, fStairRings))
       }
       prevSlabs = slabPieces
-      for (const r of bRooms) if (r.properties.level === f.level) {
-        const rr = open(r.geometry.coordinates[0] as Pt[])
+      // Koridor tanpa tembok: hanya ruangan yang berdinding
+      const walled = bRooms.filter((r) => r.properties.level === f.level && r.properties.kind === 'room').map((r) => ({ r, rr: open(r.geometry.coordinates[0] as Pt[]) }))
+      for (const { r, rr } of walled) {
         const isGlass = r.properties.wallMat === 'glass'
         for (let i = 0; i < rr.length; i++) {
           for (const [sa, sb] of splitWallByDoors(rr[i], rr[(i + 1) % rr.length], doorSegs)) {
@@ -470,7 +471,12 @@ export function buildStoreys3d(buildings: Building[], rooms: Rooms, doors?: Door
         }
       }
       const fh = H * WALL_FRAC
-      if (lDoors.length && fh > SLAB_H + MIN_WALL_H) out.push(...doorFeatures(b.id, f.level, z0, fh, lDoors, roomCenters))
+      // Pintu tanpa dinding ruangan/fasad di belakangnya (mis. di tepi koridor) tidak digambar agar kusen tidak melayang
+      const hung = lDoors.filter((d) => {
+        const [p0, p1] = d.geometry.coordinates as [Pt, Pt]
+        return !!p1 && (walled.some((w) => segOnRingEdgeM(p0, p1, w.rr)) || (useFacade && segOnRingEdgeM(p0, p1, fs.outline as Pt[])))
+      })
+      if (fh > SLAB_H + MIN_WALL_H) out.push(...doorFeatures(b.id, f.level, z0, fh, hung, roomCenters))
       for (const s of bStairs) if (s.properties.level === f.level) out.push(...stairStepFeatures(b.id, s, sInfo.get(s.properties.id)))
     }
     if (topLv >= 0 && topSlabs.length) {

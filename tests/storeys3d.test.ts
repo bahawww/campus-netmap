@@ -20,6 +20,13 @@ const stairColl = (...feats: ReturnType<typeof mkStair>[]) => ({ type: 'FeatureC
 const topAt = (p: { z0: number; offTop: number; fh: number }, k: number) => p.z0 * explodeFactor(k) + p.offTop + p.fh * explodeFactor(k)
 
 describe('storeys 3D', () => {
+  it('koridor tidak berdinding dan pintu di tepinya tidak melayang', () => {
+    setFloorHeights([b])
+    const cor = { ...room, properties: { ...room.properties, id: 'k', kind: 'corridor' } }
+    const doors = { type: 'FeatureCollection', features: [{ type: 'Feature', properties: { id: 'd', building: 'A', level: 1, room: 'k' }, geometry: { type: 'LineString', coordinates: [[110.400145, -7.0501], [110.400155, -7.0501]] } }] } as unknown as Doors
+    const f = buildStoreys3d([b], { type: 'FeatureCollection', features: [cor] } as unknown as Rooms, doors)
+    expect(f.filter((x) => ['wall', 'glassWall', 'door'].includes(x.properties.kind))).toHaveLength(0)
+  })
   it('massing: satu balok per gedung sampai atap + tutup status; tinggi mengikuti terurai', () => {
     setFloorHeights([b])
     const f = buildStoreys3d([b], rooms)
