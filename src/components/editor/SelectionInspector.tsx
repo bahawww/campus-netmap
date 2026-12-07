@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { useDataStore } from '../../dataStore'
 import { arrangeItems, type Arrange } from '../../editorStore'
-import { type DeviceType, type WallMaterial } from '../../types'
+import { type DeviceType, type RoomProps, type WallMaterial } from '../../types'
 import { WALL_MAT_LABEL } from '../../rf'
 import { SHAPES, shapeOf, stairInfo, stairSpec } from '../../stairs'
 import { insideNear, pointInRing, resizeToM, translate, type Pt } from '../../geo'
@@ -31,6 +31,7 @@ import {
 } from '../../icons'
 import { DeviceInspector, DoorInspector, LinkInspector, NumField } from '../inspectors'
 import { RoomRackSection } from '../RackSection'
+import { hasWalls3d } from '../storeys3d'
 import { AutoNumber } from './AutoNumber'
 import { type EditorCtx } from './ctx'
 import { RotateFlip, ColorPick } from './shared'
@@ -57,6 +58,23 @@ const ARRANGE: [Arrange, Icon, string][] = [
 ]
 // Tambah cepat dari panel ruangan: perangkat ditaruh di dalam ruangan, pintu lewat alat Pintu
 const QUICK: ['door' | DeviceType, Icon, string][] = [['door', DoorOpen, 'Pintu'], ['ap', Wifi, 'AP'], ['switch', Waypoints, 'Switch'], ['router', RouterIcon, 'Router'], ['server', Server, 'Server']]
+// Bawaan (ada tembok) tidak disimpan
+function Walls3dToggle({ label, rooms, update }: { label: string; rooms: RoomProps[]; update: (id: string, patch: Partial<RoomProps>) => void }) {
+  const on = hasWalls3d(rooms[0])
+  return (
+    <div className="my-1">
+    <p className={labelCls} aria-hidden="true">Tembok 3D</p>
+    <Segmented
+      label={label}
+      value={rooms.every((r) => hasWalls3d(r) === on) ? (on ? 'on' : 'off') : null}
+      onChange={(k) => rooms.forEach((r) => update(r.id, { walls3d: k === 'on' ? undefined : false }))}
+      size="sm"
+      options={[{ value: 'on', label: 'Ada' }, { value: 'off', label: 'Tanpa' }]}
+    />
+    </div>
+  )
+}
+
 export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
   const { data, updateRoom, setPts, setStairRange, ed, selectedIds, floors, sel, devs, link, dev, door, room, pts, size, c } = ctx
   // F2: isian nama ([data-rename]) baru ada setelah inspektor tampil, jadi fokus di sini lalu kosongkan permintaan
@@ -73,6 +91,7 @@ export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
         const devIds = selectedIds.filter((id) => devs.some((f) => f.properties.id === id)), nDev = devIds.length
         const selLinks = data.links.filter((l) => selectedIds.includes(l.id))
         const plain = sel.filter((r) => r.properties.kind !== 'stair')
+        const walls = sel.map((r) => r.properties).filter((r) => r.kind === 'room' || r.kind === 'corridor')
         const allLocked = sel.length > 0 && sel.every((r) => r.properties.locked)
         const ar = arrangeItems(selectedIds), nAr = ar.rooms.length + ar.devices.length
         return (
@@ -137,6 +156,7 @@ export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
                 }))}
               />
             )}
+            {walls.length > 0 && <Walls3dToggle label="Tembok 3D semua ruangan & koridor terpilih" rooms={walls} update={updateRoom} />}
             <Check checked={allLocked} onChange={ed.toggleLock}>Kunci semua · L</Check>
           </>}
           {selLinks.length === 1 && ( // ≥2 kabel: CablingSection
@@ -303,6 +323,8 @@ export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
                 {(Object.keys(WALL_MAT_LABEL) as WallMaterial[]).map((k) => <option key={k} value={k}>{WALL_MAT_LABEL[k]}</option>)}
               </select>
             </label>
+            <Walls3dToggle label="Tembok 3D" rooms={[rp]} update={updateRoom} />
+            <p className={hint}>Hanya tampilan 3D. Sisi yang berbagi dengan tetangga bertembok tetap terlihat.</p>
             <datalist id="room-uses">{['Kelas', 'Laboratorium', 'Kantor', 'Ruang dosen', 'Ruang server', 'Ruang rapat', 'Aula', 'Perpustakaan', 'Gudang', 'Toilet', 'Mushola', 'Kantin'].map((u) => <option key={u} value={u} />)}</datalist>
             <RoomRackSection room={rp} pts={pts} data={data} onSelectDevice={(d) => ed.select([d.id])} />
           </>}

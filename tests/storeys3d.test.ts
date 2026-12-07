@@ -20,9 +20,22 @@ const stairColl = (...feats: ReturnType<typeof mkStair>[]) => ({ type: 'FeatureC
 const topAt = (p: { z0: number; offTop: number; fh: number }, k: number) => p.z0 * explodeFactor(k) + p.offTop + p.fh * explodeFactor(k)
 
 describe('storeys 3D', () => {
-  it('koridor tidak berdinding dan pintu di tepinya tidak melayang', () => {
+  it('bawaan berdinding untuk ruangan & koridor; walls3d false mematikannya per ruangan', () => {
     setFloorHeights([b])
-    const cor = { ...room, properties: { ...room.properties, id: 'k', kind: 'corridor' } }
+    const door = { type: 'FeatureCollection', features: [{ type: 'Feature', properties: { id: 'd', building: 'A', level: 1, room: 'r' }, geometry: { type: 'LineString', coordinates: [[110.400145, -7.0501], [110.400155, -7.0501]] } }] } as unknown as Doors
+    const count = (...props: Record<string, unknown>[]) => {
+      const features = props.map((p, i) => ({ ...room, properties: { ...room.properties, id: `r${i}`, ...p } }))
+      const f = buildStoreys3d([b], { type: 'FeatureCollection', features } as unknown as Rooms, door)
+      return [f.filter((x) => x.properties.kind === 'wall').length, f.filter((x) => x.properties.kind === 'door').length]
+    }
+    expect(count({ kind: 'room' })).toEqual([5, 3]) // 4 sisi, satu terbelah pintu
+    expect(count({ kind: 'corridor' })).toEqual([5, 3])
+    expect(count({ kind: 'room', walls3d: false })).toEqual([0, 0])
+    expect(count({ kind: 'room', walls3d: false }, { kind: 'corridor' })).toEqual([5, 3])
+  })
+  it('koridor tanpa tembok: pintu di tepinya tidak melayang', () => {
+    setFloorHeights([b])
+    const cor = { ...room, properties: { ...room.properties, id: 'k', kind: 'corridor', walls3d: false } }
     const doors = { type: 'FeatureCollection', features: [{ type: 'Feature', properties: { id: 'd', building: 'A', level: 1, room: 'k' }, geometry: { type: 'LineString', coordinates: [[110.400145, -7.0501], [110.400155, -7.0501]] } }] } as unknown as Doors
     const f = buildStoreys3d([b], { type: 'FeatureCollection', features: [cor] } as unknown as Rooms, doors)
     expect(f.filter((x) => ['wall', 'glassWall', 'door'].includes(x.properties.kind))).toHaveLength(0)

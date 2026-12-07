@@ -1,4 +1,4 @@
-import type { Building, ColumnMode, DeviceProps, Doors, Rooms } from '../types'
+import type { Building, ColumnMode, DeviceProps, Doors, RoomProps, Rooms } from '../types'
 import { center, close, distM, floorShape, mPerDeg, open, pointInRing, rectAround, ringNearRingM, stairRails, subtractPolys, type Pt } from '../geo'
 import { elevation, floorH, riseBetween } from '../links'
 import { stairInfo, stairParts, stairSpec, type StairInfo } from '../stairs'
@@ -33,6 +33,7 @@ export const STEP_CLEAR = 0.04 // m celah anak tangga teratas di bawah muka atas
 const STEP_MAX = 40 // batas kotak per lajur agar render 3D tetap ringan
 const RAMP_SLICES_SINGLE = 8, RAMP_SLICES_SPLIT = 3 // landai dibatasi ≤ 8 irisan per tangga
 const lerpPt = (a: Pt, b: Pt, t: number): Pt => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
+export const hasWalls3d = (p: Pick<RoomProps, 'walls3d'>) => p.walls3d ?? true
 
 // Segmen a→b jadi persegi panjang tipis (tebal t meter) supaya dinding bisa di-extrude tanpa lubang poligon
 export function wallQuad(a: Pt, b: Pt, tM: number): Pt[] | null {
@@ -453,14 +454,14 @@ export function buildStoreys3d(buildings: Building[], rooms: Rooms, doors?: Door
       if (useCols) out.push(...columnFeatures(b.id, f.level, z0, H, colMode === 'corners' ? 'corners' : 'auto', baseColPts, f.outline as Pt[] | undefined, slabPieces, prevSlabs, doorSegs, fStairRings))
       if (useFacade) {
         const solidWallSegs = bRooms
-          .filter((r) => r.properties.level === f.level && r.properties.kind === 'room' && (r.properties.wallMat === 'concrete' || r.properties.wallMat === 'brick' || r.properties.wallMat === 'drywall'))
+          .filter((r) => r.properties.level === f.level && hasWalls3d(r.properties) && (r.properties.wallMat === 'concrete' || r.properties.wallMat === 'brick' || r.properties.wallMat === 'drywall'))
           .flatMap((r) => ringSegs(open(r.geometry.coordinates[0] as Pt[])))
         const blockers: [Pt, Pt][] = [...doorSegs, ...fStairRings.flatMap(ringSegs), ...solidWallSegs]
         out.push(...facadeFeatures(b.id, f.level, z0, H, fs.outline as Pt[], slabPieces, blockers, fStairRings))
       }
       prevSlabs = slabPieces
-      // Koridor tanpa tembok: hanya ruangan yang berdinding
-      const walled = bRooms.filter((r) => r.properties.level === f.level && r.properties.kind === 'room').map((r) => ({ r, rr: open(r.geometry.coordinates[0] as Pt[]) }))
+      // Bawaan: ruangan & koridor berdinding; bisa dimatikan per ruangan (walls3d)
+      const walled = bRooms.filter((r) => r.properties.level === f.level && hasWalls3d(r.properties)).map((r) => ({ r, rr: open(r.geometry.coordinates[0] as Pt[]) }))
       for (const { r, rr } of walled) {
         const isGlass = r.properties.wallMat === 'glass'
         for (let i = 0; i < rr.length; i++) {
