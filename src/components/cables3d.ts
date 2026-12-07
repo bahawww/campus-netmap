@@ -39,6 +39,8 @@ export interface Cable3d {
 
 // Status jejak: kabel di jalur disorot dengan denyut mengalir; sisanya diredupkan. null = tanpa jejak.
 export interface CableTrace { color: string; dir: Map<string, boolean> } // dir: id kabel → true bila aliran dari b ke a
+// Riak dampak simulasi: kabel terdampak berdenyut merah keluar dari sumber sesuai hop
+export interface CableRipple { color: string; sourceColor: string; hop: ReadonlyMap<string, number>; dir: ReadonlyMap<string, boolean>; maxHop: number }
 
 export interface Cables3dLayer extends CustomLayerInterface {
   update: (cables: Cable3d[]) => void
@@ -46,6 +48,7 @@ export interface Cables3dLayer extends CustomLayerInterface {
   meta: (id: string) => { label: string; down: boolean; warn?: boolean } | null
   setExplode: (k: number) => void
   setTrace: (t: CableTrace | null) => void
+  setRipple: (r: CableRipple | null) => void
   setSection: (planes: readonly PlaneSpec[], anchor: Pt | null) => void
 }
 
@@ -224,13 +227,13 @@ void main() {
   vec2 s = c.xy / c.w * res * 0.5, sn = cn.xy / cn.w * res * 0.5, sp = cp.xy / cp.w * res * 0.5;
   vec2 d = sn - sp;
   d = length(d) < 1e-4 ? vec2(1.0, 0.0) : normalize(d);
-  float w = ((mode > 0.5 && mode < 1.5) ? width * 1.7 : width) * widthScale;
+  float w = ((mode > 0.5 && mode < 1.5) || mode > 2.5 ? width * 1.8 : width) * widthScale;
   c.xy += vec2(-d.y, d.x) * side * w * 0.5 / (res * 0.5) * c.w;
   gl_Position = c;
 }`
-// mode 0 biasa, 1 jejak (denyut mengalir sepanjang kabel), 2 diredupkan
+// mode 0 biasa, 1 jejak (denyut mengalir sepanjang kabel), 2 diredupkan, 3 riak dampak
 const FRAG = `
-uniform vec3 color; uniform vec3 hl; uniform float time; uniform float mode; uniform float dir;
+uniform vec3 color; uniform vec3 hl; uniform vec3 uRippleCol; uniform float time; uniform float mode; uniform float dir; uniform float uHop; uniform float uMaxHop;
 uniform vec4 uClip[6]; uniform int uClipCount;
 varying float vD; varying vec3 vBldPos;
 void main() {
@@ -239,13 +242,19 @@ void main() {
     if (dot(vBldPos, uClip[i].xyz) + uClip[i].w < 0.0) discard;
   }
   vec3 c = color; float a = 1.0;
-  if (mode > 1.5) a = 0.12;
+  if (mode > 2.5) {
+    float phase = fract(time * 0.75 - uHop * 0.18 - (vD * dir) * 0.035);
+    float pulse = smoothstep(0.62, 1.0, phase) + smoothstep(0.32, 0.0, phase) * 0.35;
+    c = mix(uRippleCol * 0.65, hl, clamp(pulse, 0.0, 1.0));
+    a = 0.96;
+  } else if (mode > 1.5) a = 0.12;
   else if (mode > 0.5) { float on = step(fract((vD * dir - time * 6.0) / 6.0), 0.45); c = mix(hl * 0.55, hl, on); }
   gl_FragColor = vec4(c, a);
 }`
 // Warna hex → nilai sRGB mentah (shader kustom tidak melewati konversi ruang warna three.js)
 const rawColor = (hex: string) => new THREE.Color(hex).convertLinearToSRGB()
 const CABLE_PX = 2.4
+const reducedMotion = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 // pos = n titik (x, y, z) per kabel; buffer pita = 2n titik. Dipanggil ulang tiap tinggi (z) berubah.
 function fillRibbon(e: { pos: Float32Array; geo: THREE.BufferGeometry }) {
@@ -284,6 +293,7 @@ export function createCables3dLayer(id = CABLES_3D_LAYER_ID): Cables3dLayer {
   let hasMatrix = false
   let k = EXPLODE_DEFAULT
   let trace: CableTrace | null = null
+  let ripple: CableRipple | null = null
   let zScale = 0 // satuan mercator per meter di titik asal
   let cableOx = 0, cableOy = 0
   let clipPlanes: readonly PlaneSpec[] = []
@@ -341,9 +351,25 @@ export function createCables3dLayer(id = CABLES_3D_LAYER_ID): Cables3dLayer {
     }
   }
 
-  const applyTrace = () => {
+  const applyHighlight = () => {
     for (const e of entries) {
       const u = e.mat.uniforms
+      if (ripple) {
+        const hop = ripple.hop.get(e.id)
+        if (hop === undefined) {
+          u.mode.value = 2
+          e.mat.depthTest = true
+        } else {
+          u.mode.value = 3
+          e.mat.depthTest = false
+          u.uHop.value = hop
+          u.uMaxHop.value = Math.max(1, ripple.maxHop)
+          u.dir.value = ripple.dir.get(e.id) ? -1 : 1
+          u.uRippleCol.value = rawColor(ripple.color)
+          u.hl.value = rawColor(ripple.sourceColor)
+        }
+        continue
+      }
       if (!trace) { u.mode.value = 0; e.mat.depthTest = true; continue }
       const d = trace.dir.get(e.id)
       u.mode.value = d === undefined ? 2 : 1
@@ -422,7 +448,7 @@ export function createCables3dLayer(id = CABLES_3D_LAYER_ID): Cables3dLayer {
       const mat = new THREE.ShaderMaterial({
         vertexShader: VERT, fragmentShader: FRAG, transparent: true, side: THREE.DoubleSide,
         uniforms: {
-          color: { value: rawColor(color) }, hl: { value: rawColor(color) }, time: { value: 0 }, mode: { value: 0 }, dir: { value: 1 },
+          color: { value: rawColor(color) }, hl: { value: rawColor(color) }, uRippleCol: { value: rawColor(color) }, time: { value: 0 }, mode: { value: 0 }, dir: { value: 1 }, uHop: { value: 0 }, uMaxHop: { value: 1 },
           res: { value: new THREE.Vector2(1, 1) }, width: { value: CABLE_PX }, widthScale: { value: widthScale ?? 1 },
           uBldOff: { value: new THREE.Vector2(0, 0) }, uInvMerc: { value: 1 },
           uClipCount: { value: 0 }, uClip: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) },
@@ -437,7 +463,7 @@ export function createCables3dLayer(id = CABLES_3D_LAYER_ID): Cables3dLayer {
       metaById.set(cableId, { label, down, warn })
     }
     shapeKey = cableShapeKey(cables)
-    applyTrace()
+    applyHighlight()
     applySection()
   }
 
@@ -456,7 +482,8 @@ export function createCables3dLayer(id = CABLES_3D_LAYER_ID): Cables3dLayer {
       camera.projectionMatrix.copy(lastMainMatrix).multiply(origin)
       hasMatrix = true
       frame++
-      const t = performance.now() / 1000
+      const reduced = reducedMotion()
+      const t = reduced ? 0.35 : performance.now() / 1000
       const cv = map?.getCanvas()
       const dpr = typeof window !== 'undefined' && window.devicePixelRatio ? window.devicePixelRatio : 1
       for (const e of entries) {
@@ -465,7 +492,7 @@ export function createCables3dLayer(id = CABLES_3D_LAYER_ID): Cables3dLayer {
       }
       beginFrame(renderer, gl)
       renderer.render(scene, camera)
-      if (trace) map?.triggerRepaint() // frame loop hanya selama jejak aktif (denyut bergerak)
+      if ((trace || ripple) && !reduced && !(typeof document !== 'undefined' && document.hidden)) map?.triggerRepaint() // frame loop hanya selama jejak/riak aktif
     },
     onRemove(_m, gl) {
       clearGeometry()
@@ -488,7 +515,12 @@ export function createCables3dLayer(id = CABLES_3D_LAYER_ID): Cables3dLayer {
     },
     setTrace(t) {
       trace = t
-      applyTrace()
+      applyHighlight()
+      map?.triggerRepaint()
+    },
+    setRipple(r) {
+      ripple = r
+      applyHighlight()
       map?.triggerRepaint()
     },
     setSection(planes, anchor) {

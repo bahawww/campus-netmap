@@ -1,0 +1,99 @@
+// Anatomi baris daftar (PLAN D4) dan sel angka (D5) bersama: satu grid lead | judul+meta | trail untuk semua daftar,
+// supaya badge, judul, dan angka di satu daftar mulai di x yang sama.
+import { Fragment, useState, type ButtonHTMLAttributes, type CSSProperties, type ElementType, type HTMLAttributes, type ReactNode } from 'react'
+import { cx } from '../ui'
+
+// Meta baris: item dipisah titik tengah. Item falsy dibuang; semua item tidak menyusut kecuali yang terakhir,
+// yang terpotong dengan title (lastTitle, atau teksnya sendiri bila string). Pemisah sebelum item terakhir adalah teks semu
+// (meta-sep) di dalam elemen yang terpotong: bila baris terlalu sempit, item dan titiknya hilang bersama, tanpa · menggantung.
+export function Meta({ items, lastTitle, className }: { items: readonly ReactNode[]; lastTitle?: string; className?: string }) {
+  // Angka 0 sengaja ikut dibuang (pola `n && '…'`): meta "0 alarm" tidak berguna di baris
+  const shown = items.filter((x) => x !== null && x !== undefined && x !== false && x !== '' && x !== 0)
+  return (
+    <span className={cx('flex min-w-0 items-center text-caption text-(--color-muted)', className)}>
+      {shown.map((item, i) => {
+        const last = i === shown.length - 1
+        return last ? (
+          <span key={i} className={cx('min-w-0 truncate', i > 0 && 'meta-sep')} title={lastTitle ?? (typeof item === 'string' ? item : undefined)}>
+            {item}
+          </span>
+        ) : (
+          <Fragment key={i}>
+            {i > 0 && <span aria-hidden="true" className="mx-1.5 shrink-0 text-(--color-subtle)">·</span>}
+            <span className="shrink-0 whitespace-nowrap">{item}</span>
+          </Fragment>
+        )
+      })}
+    </span>
+  )
+}
+
+// Angka yang berganti (M10): span ber-key nilai memutar ulang animasi tick. Bukan untuk jam atau "x dtk lalu".
+// Render pertama tanpa tick, begitu pula data pertama yang menggantikan placeholder ('-'/'—'): animasi hanya saat nilai berganti.
+const PLACEHOLDER = new Set(['', '-', '—'])
+export function Ticker({ value, children, className }: { value: string | number; children?: ReactNode; className?: string }) {
+  const key = String(value)
+  const [prev, setPrev] = useState(key)
+  const [changed, setChanged] = useState(false)
+  if (prev !== key) { setPrev(key); if (!PLACEHOLDER.has(prev)) setChanged(true) }
+  return <span key={key} className={cx(changed && 'tick', 'inline-block tabular-nums', className)}>{children ?? value}</span>
+}
+
+// Sel angka (D5): slot ikon 16px selalu ada di KIRI angka, jadi digit sejajar walau sebagian baris tanpa ikon.
+export function NumCell({ value, icon, className }: { value: ReactNode; icon?: ReactNode; className?: string }) {
+  return (
+    <span className={cx('inline-flex items-center justify-end gap-1 whitespace-nowrap tabular-nums', className)}>
+      <span data-slot="icon" className="inline-flex size-4 shrink-0 items-center justify-center">{icon}</span>
+      <span>{value}</span>
+    </span>
+  )
+}
+
+// type/disabled ikut diterima supaya as="button" type="button" lolos typecheck
+type RowProps = Omit<HTMLAttributes<HTMLElement>, 'title'> & Pick<ButtonHTMLAttributes<HTMLButtonElement>, 'type' | 'disabled'> & {
+  lead?: ReactNode
+  leadWidth?: string // lebar kolom lead tetap: '1rem' untuk titik/ikon (bawaan), '5rem' untuk badge teks
+  title: ReactNode
+  titleText?: string // teks penuh untuk title saat judul terpotong (otomatis bila title berupa string)
+  emphasis?: boolean // semibold hanya untuk item terbuka/belum selesai (D2)
+  meta?: ReactNode // biasanya <Meta items={...} />
+  trail?: ReactNode // nilai utama rata kanan, tabular
+  trailSub?: ReactNode // keterangan kecil di bawah trail
+  tree?: 'mid' | 'last' // anak di bawah induk: siku garis rambut + indentasi 20px
+  as?: ElementType
+  href?: string
+}
+
+// Baris daftar: grid [lead | judul+meta | trail]. Judul terpotong satu baris di elemen teksnya sendiri.
+export function ListRow({ lead, leadWidth = '1rem', title, titleText, emphasis, meta, trail, trailSub, tree, as: As = 'div', className, style, ...rest }: RowProps) {
+  const present = (x: ReactNode) => x !== undefined && x !== null && x !== false && x !== ''
+  const hasLead = present(lead)
+  const hasTrail = present(trail) || present(trailSub)
+  const cols = hasLead
+    ? (hasTrail ? 'grid-cols-[var(--lead)_minmax(0,1fr)_auto]' : 'grid-cols-[var(--lead)_minmax(0,1fr)]')
+    : (hasTrail ? 'grid-cols-[minmax(0,1fr)_auto]' : 'grid-cols-[minmax(0,1fr)]')
+  return (
+    <As
+      {...rest}
+      className={cx('grid items-center gap-x-3', cols, tree && (tree === 'mid' ? 'tree-mid' : 'tree-last'), tree && 'pl-5', className)}
+      style={{ ...(hasLead ? { '--lead': leadWidth } : null), ...style } as CSSProperties}
+    >
+      {hasLead && <span className="flex min-w-0 items-center">{lead}</span>}
+      <span className="flex min-w-0 flex-col">
+        <span
+          className={cx('truncate text-body text-(--color-fg)', emphasis && 'font-title')}
+          title={titleText ?? (typeof title === 'string' ? title : undefined)}
+        >
+          {title}
+        </span>
+        {meta}
+      </span>
+      {hasTrail && (
+        <span className="flex flex-col items-end whitespace-nowrap tabular-nums">
+          {present(trail) && <span className="text-body text-(--color-fg)">{trail}</span>}
+          {present(trailSub) && <span className="text-caption text-(--color-muted)">{trailSub}</span>}
+        </span>
+      )}
+    </As>
+  )
+}

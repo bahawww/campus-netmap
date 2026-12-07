@@ -1,38 +1,39 @@
 // Inventaris perangkat (/perangkat, /perangkat/:id): panel terbelah. Kiri daftar dengan faset tersinkron URL (status, jenis
 // termasuk Server, gedung, port, pencarian, urutan), kanan detail perangkat terpilih (DeviceDetail). Status live dari
 // useDataStore + useLiveDevices; metrik dari /api/metrics.
-import { Suspense, lazy, useId, useMemo, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, RotateCcw, Server } from '../icons'
+import { Fragment, Suspense, lazy, useId, useMemo, useRef, useState, type AnchorHTMLAttributes } from 'react'
+import { ArrowDown, ArrowUp, ChevronRight, RotateCcw, Search } from '../icons'
 import { useAlarms } from '../alarms'
+import { Badge } from '@astryxdesign/core/Badge'
+import { Banner } from '@astryxdesign/core/Banner'
+import { Button } from '@astryxdesign/core/Button'
+import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
+import { EmptyState } from '@astryxdesign/core/EmptyState'
+import { IconButton } from '@astryxdesign/core/IconButton'
+import { Selector } from '@astryxdesign/core/Selector'
+import { Tab, TabList } from '@astryxdesign/core/TabList'
+import { TextInput } from '@astryxdesign/core/TextInput'
 import DeviceIcon from '../components/DeviceIcon'
-import {
-  Button,
-  Checkbox,
-  EmptyState,
-  ErrorState,
-  IconButton,
-  ListSkeleton,
-  PanelSkeleton,
-  SearchInput,
-  Segmented,
-  Select,
-  SplitOption,
-  SplitPane,
-  StatusBadge,
-  buttonCls,
-  type DeviceStatusTone,
-} from '../components/ui'
-import { cx } from '../components/ui/cx'
+import { DeviceStatus, type DeviceStatusTone } from '../components/DeviceStatus'
+import { PageHeader } from '../components/PageHeader'
+import { ListRow, Meta } from '../components/Row'
+import { ListSkeleton, SplitEmpty, SplitOption, SplitPane } from '../components/SplitPane'
+import { PanelSkeleton } from '../components/Skeletons'
+import { cx } from '../ui'
 import { useDataStore } from '../dataStore'
 import { countStatus, effStatus, useLiveDevices, type St } from '../live'
 import { refreshMetrics, useMetrics } from '../metrics/client'
 import { nearlyFull, portUsage, type PortUse } from '../ports'
+import { unit } from '../format'
 import { devicePath, navigate, onLinkClick, useQueryState, useRoute } from '../router'
 import Shell from '../shell/Shell'
 import { useSplitNav } from '../splitNav'
 
 // Detail membawa peta (maplibre): dimuat saat perangkat pertama dipilih, bukan bersama daftar
 const DeviceDetailPane = lazy(() => import('./DeviceDetail'))
+
+// Tautan untuk Button Astryx: tetap navigasi SPA, tanpa muat ulang halaman
+const SpaLink = (props: AnchorHTMLAttributes<HTMLAnchorElement>) => <a {...props} onClick={(e) => onLinkClick(e)} />
 
 const TYPE_LABEL: Record<string, string> = {
   router: 'Router',
@@ -78,6 +79,8 @@ interface DeviceRow {
   building: string
   level: number
   location: string
+  buildingName: string
+  floorName: string
   st: St
   statusTone: DeviceStatusTone
   latencyMs: number | null | undefined
@@ -104,8 +107,8 @@ export default function Devices({ id }: { id?: string }) {
   const [sortDir, setSortDir] = useQueryState<SortOrder>('arah', 'asc', DIR_VALS)
 
   const where = useMemo(() => {
-    const m = new Map<string, string>()
-    for (const b of data?.buildings ?? []) for (const f of b.floors) m.set(`${b.id}:${f.level}`, `${b.name.trim()} ${f.name.trim()}`)
+    const m = new Map<string, { b: string; f: string }>()
+    for (const b of data?.buildings ?? []) for (const f of b.floors) m.set(`${b.id}:${f.level}`, { b: b.name.trim(), f: f.name.trim() })
     return m
   }, [data])
 
@@ -125,6 +128,7 @@ export default function Devices({ id }: { id?: string }) {
         const m = metricsById.get(p.id)
         const score = m?.score ?? null
         const inMaint = maintSet.has(p.id)
+        const at = where.get(`${p.building}:${p.level}`)
         const statusTone: DeviceStatusTone = inMaint
           ? 'maintenance'
           : st === 'down'
@@ -141,7 +145,9 @@ export default function Devices({ id }: { id?: string }) {
           type: p.type,
           building: p.building,
           level: p.level,
-          location: where.get(`${p.building}:${p.level}`) ?? '-',
+          location: at ? `${at.b} ${at.f}` : '-',
+          buildingName: at?.b ?? '-',
+          floorName: at?.f ?? '',
           st,
           statusTone,
           latencyMs: st === 'down' ? null : (m?.latencyMs ?? undefined),
@@ -237,72 +243,93 @@ export default function Devices({ id }: { id?: string }) {
   const listHeader = (
     <>
       <div className="flex items-baseline justify-between gap-2">
-        <h1 className="text-title font-title text-(--color-fg)">Perangkat</h1>
+        <span className="text-body font-title text-(--color-fg)">Daftar perangkat</span>
         {data && (
           <span className="tabular-nums text-caption text-(--color-muted)">
             {rows.length} dari {all.length}
           </span>
         )}
       </div>
-      {data && (
-        <p className="text-caption text-(--color-muted)">
-          {counts.up} online, {counts.down} mati{warn ? `, ${warn} peringatan AI` : ''}
-        </p>
-      )}
-      <SearchInput
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-        onClear={() => setQ('')}
-        onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); nav.focusList() } }}
+      <TextInput
+        type="search"
+        label="Cari hostname, IP, atau lokasi"
+        isLabelHidden
+        startIcon={<Search aria-hidden="true" className="size-4" />}
+        hasClear
+        enterKeyHint="search"
         placeholder="Cari hostname, IP, atau lokasi"
-        aria-label="Cari hostname, IP, atau lokasi"
+        value={q}
+        onChange={setQ}
+        onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); nav.focusList() } }}
       />
-      <div className="max-w-full scroll-fade-x">
-        <Segmented<StatusFilter>
-          label="Filter status"
-          value={statusFilter}
-          onChange={setStatusFilter}
+      {/* Ditarik sebesar padding tab supaya teks tab pertama segaris dengan label daftar */}
+      <div className="-ms-(--spacing-3) scroll-fade-x">
+        <TabList role="tablist" aria-label="Saring status" value={statusFilter} onChange={(v) => setStatusFilter(v as StatusFilter)} size="sm">
+          <Tab value="all" label="Semua" />
+          <Tab value="up" label="Online" />
+          <Tab value="down" label="Mati" />
+          <Tab value="none" label="Tanpa data" />
+        </TabList>
+      </div>
+      {/* Baris disclosure selebar header: hover sampai tepi, garis rambut header tepat di bawahnya */}
+      <div className="-mx-(--split-x) -mb-3 flex flex-col">
+        <div className="flex items-center">
+          <button
+            type="button"
+            aria-expanded={advancedOpen}
+            aria-controls={advancedId}
+            onClick={() => setAdvancedOpen((v) => !v)}
+            className="flex min-h-10 min-w-0 flex-1 items-center gap-2 px-(--split-x) py-2 text-left text-body text-(--color-fg) transition-[background-color] duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--color-accent)"
+          >
+            <ChevronRight
+              aria-hidden="true"
+              className={cx('size-4 shrink-0 text-(--color-muted) transition-[rotate] duration-(--motion-dur-fast) ease-(--motion-ease-out) motion-reduce:transition-none', advancedOpen && 'rotate-90')}
+            />
+            <span className="truncate">Jenis, gedung, urutan</span>
+            {advancedActive > 0 && (
+              <span className="shrink-0">
+                <Badge label={String(advancedActive)} />
+                <span className="sr-only"> filter aktif</span>
+              </span>
+            )}
+          </button>
+          {hasFilters && (
+            <span className="shrink-0 pr-[calc(var(--split-x)_-_0.75rem)]">
+              <Button size="sm" variant="ghost" label="Reset" icon={<RotateCcw aria-hidden="true" className="size-4 shrink-0" />} onClick={resetFilters} />
+            </span>
+          )}
+        </div>
+        <div id={advancedId} hidden={!advancedOpen} className="enter grid grid-cols-2 gap-2 rule-t px-(--split-x) py-3">
+        <Selector
+          label="Filter jenis"
+          isLabelHidden
+          value={typeFilter}
+          onChange={(v) => setTypeFilter((v ?? 'all') as TypeFilter)}
+          options={[{ value: 'all', label: 'Semua jenis' }, ...TYPE_VALS.filter((t) => t !== 'all').map((t) => ({ value: t, label: TYPE_LABEL[t] }))]}
+        />
+        <Selector
+          label="Filter gedung"
+          isLabelHidden
+          isDisabled={!data}
+          value={activeBuilding || 'all'}
+          onChange={(v) => setBuildingFilter(!v || v === 'all' ? '' : v)}
           options={[
-            { value: 'all', label: 'Semua' },
-            { value: 'up', label: 'Online' },
-            { value: 'down', label: 'Down', tone: 'error' },
-            { value: 'none', label: 'Tanpa data' },
+            { value: 'all', label: 'Semua gedung' },
+            ...buildings.map((b) => ({ value: b.id, label: `${b.name} (${b.total}${b.down ? `, ${b.down} mati` : ''})` })),
           ]}
         />
-      </div>
-      <div className="flex items-center justify-between gap-2">
-        <Button
-          size="sm"
-          variant="ghost"
-          aria-expanded={advancedOpen}
-          aria-controls={advancedId}
-          onClick={() => setAdvancedOpen((v) => !v)}
-        >
-          Jenis, gedung, urutan{advancedActive ? ` (${advancedActive})` : ''}
-        </Button>
-        {hasFilters && (
-          <Button size="sm" variant="ghost" icon={<RotateCcw aria-hidden="true" className="size-4 shrink-0" />} onClick={resetFilters}>
-            Reset
-          </Button>
-        )}
-      </div>
-      <div id={advancedId} hidden={!advancedOpen} className="grid grid-cols-2 gap-2">
-        <Select aria-label="Filter jenis" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value as TypeFilter)}>
-          <option value="all">Semua jenis</option>
-          {TYPE_VALS.filter((t) => t !== 'all').map((t) => <option key={t} value={t}>{TYPE_LABEL[t]}</option>)}
-        </Select>
-        <Select aria-label="Filter gedung" value={activeBuilding} onChange={(e) => setBuildingFilter(e.target.value)} disabled={!data}>
-          <option value="">Semua gedung</option>
-          {buildings.map((b) => (
-            <option key={b.id} value={b.id}>
-              {b.name} ({b.total}{b.down ? `, ${b.down} mati` : ''})
-            </option>
-          ))}
-        </Select>
         <div className="flex items-center gap-1">
-          <Select aria-label="Urutkan menurut" value={sortBy} onChange={(e) => { setSortBy(e.target.value as SortKey); setSortDir(e.target.value === 'name' || e.target.value === 'status' ? 'asc' : 'desc') }}>
-            {SORT_VALS.map((k) => <option key={k} value={k}>{SORT_LABEL[k]}</option>)}
-          </Select>
+          <Selector
+            label="Urutkan menurut"
+            isLabelHidden
+            value={sortBy}
+            onChange={(v) => {
+              const k = (v ?? 'name') as SortKey
+              setSortBy(k)
+              setSortDir(k === 'name' || k === 'status' ? 'asc' : 'desc')
+            }}
+            options={SORT_VALS.map((k) => ({ value: k, label: SORT_LABEL[k] }))}
+          />
           <IconButton
             label={sortDir === 'asc' ? 'Urutan naik, ganti ke turun' : 'Urutan turun, ganti ke naik'}
             icon={sortDir === 'asc' ? <ArrowUp aria-hidden="true" className="size-4" /> : <ArrowDown aria-hidden="true" className="size-4" />}
@@ -310,12 +337,15 @@ export default function Devices({ id }: { id?: string }) {
             className="shrink-0"
           />
         </div>
-        <Checkbox
-          label="Port hampir penuh"
-          checked={portFilter === 'full'}
-          onChange={(e) => setPortFilter(e.target.checked ? 'full' : 'all')}
-          className="min-h-8 pointer-coarse:min-h-11"
-        />
+        {/* Label satu baris: di 1024 (rail + daftar sempit) kolomnya ±150px dan label sempat terbelah dua */}
+        <div className="flex min-w-0 items-center whitespace-nowrap">
+          <CheckboxInput
+            label="Port hampir penuh"
+            value={portFilter === 'full'}
+            onChange={(checked) => setPortFilter(checked ? 'full' : 'all')}
+          />
+        </div>
+        </div>
       </div>
     </>
   )
@@ -323,45 +353,48 @@ export default function Devices({ id }: { id?: string }) {
   const list = !data ? (
     <ListSkeleton label="Memuat daftar perangkat" />
   ) : !all.length ? (
-    <div className="p-3">
+    <div className="px-(--split-x) py-3">
       <EmptyState
-        compact
+        isCompact
         title="Belum ada perangkat"
         description="Tambahkan perangkat melalui mode edit pada peta Digital Twin untuk mulai memantau."
-        action={
-          <a href="/digital-twin" onClick={(e) => onLinkClick(e)} className={buttonCls({ variant: 'secondary', size: 'sm' })}>
-            Buka digital twin
-          </a>
-        }
+        actions={<Button size="sm" variant="secondary" label="Buka digital twin" href="/digital-twin" as={SpaLink} />}
       />
     </div>
   ) : !rows.length ? (
-    <div className="p-3">
+    <div className="px-(--split-x) py-3">
       <EmptyState
-        compact
+        isCompact
         title="Tidak ada perangkat yang cocok"
         description="Ubah kombinasi filter status, jenis, gedung, port, atau kata kunci pencarian."
-        actionLabel="Reset semua filter"
-        onAction={resetFilters}
+        actions={<Button size="sm" variant="secondary" label="Reset semua filter" onClick={resetFilters} />}
       />
     </div>
   ) : (
-    <div ref={listRef} role="listbox" aria-label="Daftar perangkat" onKeyDown={nav.onKeyDown}>
+    <div ref={listRef} role="listbox" aria-label="Daftar perangkat" onKeyDown={nav.onKeyDown} className="fade-in">
       {rows.map((d) => (
         <SplitOption key={d.id} id={d.id} href={hrefOf(d.id)} selected={d.id === id} tabbable={d.id === nav.tabbableId}>
-          <span className="flex items-center gap-2">
-            <DeviceIcon type={d.type} />
-            <span className="min-w-0 flex-1 truncate text-body font-title text-(--color-fg)">{d.name}</span>
-            <StatusBadge status={d.statusTone} compact />
-          </span>
-          <span className="mt-0.5 flex items-center justify-between gap-2 pl-6 text-caption text-(--color-muted)">
-            <span className="min-w-0 truncate">
-              <span className="font-mono">{d.ip || 'tanpa IP'}</span> · {d.location}
-            </span>
-            <span className={cx('shrink-0 tabular-nums', d.st === 'down' && 'text-(--color-error)')}>
-              {d.st === 'down' ? 'timeout' : d.latencyMs !== undefined && d.latencyMs !== null ? `${d.latencyMs} ms` : ''}
-            </span>
-          </span>
+          <ListRow
+            lead={<DeviceIcon type={d.type} />}
+            title={d.name}
+            emphasis={d.st === 'down'}
+            meta={
+              <Meta
+                items={[
+                  <Fragment key="ip"><span className="font-mono">{d.ip || 'tanpa IP'}</span></Fragment>,
+                  // gedung + lantai satu item terakhir: nama gedung panjang ikut terpotong, bukan meluber
+                  <Fragment key="at">{d.buildingName}{d.floorName && <><span aria-hidden="true" className="mx-1.5 text-(--color-subtle)">·</span>{d.floorName}</>}</Fragment>,
+                ]}
+                lastTitle={d.location}
+              />
+            }
+            trail={<DeviceStatus tone={d.statusTone} />}
+            trailSub={
+              d.st === 'down' ? <span className="text-(--color-error)">timeout</span>
+                : d.latencyMs !== undefined && d.latencyMs !== null ? unit(d.latencyMs, 'ms', 1)
+                  : undefined
+            }
+          />
         </SplitOption>
       ))}
     </div>
@@ -370,24 +403,33 @@ export default function Devices({ id }: { id?: string }) {
   return (
     <Shell crumbs={crumbs} bleed="split">
       <SplitPane
+        band={
+          <PageHeader
+            density="compact"
+            title="Perangkat"
+            subtitle={data ? [`${counts.up} online`, `${counts.down} mati`, warn ? `${warn} peringatan AI` : ''].filter(Boolean).join(' · ') : undefined}
+          />
+        }
         listLabel="Daftar perangkat"
         detailLabel="Detail perangkat"
         listHeader={
           <>
             {dataErr && (
-              <ErrorState
+              <Banner
+                status="error"
+                collapsible={false}
                 title="Gagal memuat data perangkat"
                 description={dataErr}
-                retryLabel="Muat ulang"
-                onRetry={() => void useDataStore.getState().load()}
+                endContent={<Button size="sm" variant="secondary" label="Muat ulang" onClick={() => void useDataStore.getState().load()} />}
               />
             )}
             {metricsErr && !devs && (
-              <ErrorState
+              <Banner
+                status="warning"
+                collapsible={false}
                 title="Metrik perangkat belum tersedia"
                 description={`Latensi dan skor AI gagal dimuat (${metricsErr}). Status ping live tetap tampil.`}
-                retryLabel="Coba lagi"
-                onRetry={() => void refreshMetrics()}
+                endContent={<Button size="sm" variant="secondary" label="Coba lagi" onClick={() => void refreshMetrics()} />}
               />
             )}
             {listHeader}
@@ -405,15 +447,12 @@ export default function Devices({ id }: { id?: string }) {
               <DeviceDetailPane key={id} id={id} onClose={closeDetail} />
             </Suspense>
           ) : (
-            <div className="flex h-full items-center justify-center p-6">
-              <EmptyState
-                align="center"
-                icon={<Server aria-hidden="true" className="size-6" />}
-                title="Pilih perangkat"
-                description="Pilih perangkat di daftar untuk melihat telemetri, port, dan lokasinya. Tekan J dan K atau tombol panah untuk berpindah."
-                className="max-w-md"
-              />
-            </div>
+            <SplitEmpty
+              figure="Cabinet"
+              label="Lemari perangkat"
+              title="Pilih perangkat"
+              description="Pilih perangkat di daftar untuk melihat telemetri, port, dan lokasinya."
+            />
           )
         }
       />

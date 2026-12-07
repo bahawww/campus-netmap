@@ -4,9 +4,12 @@ import { useIssues } from '../checks'
 import { follow, me, undoAll } from '../collab'
 import { textOn, cx, h3, hint } from '../ui'
 import { ArrowLeft, ArrowRight, Check, CircleHelp, Database, Eye, Layers, MoreVertical, PanelLeftClose, PencilRuler, RotateCcw, Search, ShieldCheck, SlidersHorizontal, X } from '../icons'
-import { Button, IconButton } from './ui/Button'
-import { InlineConfirm } from './ui/InlineConfirm'
-import { Tabs, TabPanel } from './ui/Tabs'
+import { Button } from '@astryxdesign/core/Button'
+import { IconButton } from '@astryxdesign/core/IconButton'
+import { ToggleButton } from '@astryxdesign/core/ToggleButton'
+import { Tab, TabList } from '@astryxdesign/core/TabList'
+import { ConfirmAction } from './ConfirmAction'
+import { TabPanel } from './TabPanel'
 import { useEditorCtx } from './editor/ctx'
 import BuildingSection from './editor/BuildingSection'
 import DataPanel from './editor/DataPanel'
@@ -73,7 +76,7 @@ export default function EditorPanel({ onCollapse, topHost, inspectorHost }: { on
     <section aria-label="Properti pilihan" className="map-float pointer-events-auto flex max-h-full min-h-0 flex-col overflow-hidden">
       <div className="flex flex-none items-center justify-between gap-2 border-b border-(--color-border) py-2 pr-2 pl-4">
         <span className="min-w-0 truncate text-caption font-title text-(--color-fg)">{selSummary}</span>
-        <IconButton label="Lepas pilihan" title="Lepas pilihan (Esc, ] sembunyikan)" variant="ghost" size="sm" icon={<X aria-hidden="true" className="size-4 shrink-0" />} onClick={() => select([])} />
+        <IconButton label="Lepas pilihan" tooltip="Lepas pilihan (Esc, ] sembunyikan)" variant="ghost" size="sm" icon={<X aria-hidden="true" className="size-4 shrink-0" />} onClick={() => select([])} />
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto p-4"><SelectionInspector ctx={ctx} /></div>
     </section>,
@@ -85,12 +88,11 @@ export default function EditorPanel({ onCollapse, topHost, inspectorHost }: { on
           <Button
             variant="primary"
             size="md"
-            className={cx(!topHost && "flex-1")}
+            label="Selesai"
+            width={topHost ? undefined : '100%'}
             icon={<Check aria-hidden="true" className="size-4 shrink-0" />}
             onClick={() => setEditing(false)}
-          >
-            Selesai
-          </Button>
+          />
           <div ref={menuWrapRef} className="relative">
             <button
               ref={menuBtnRef}
@@ -132,7 +134,7 @@ export default function EditorPanel({ onCollapse, topHost, inspectorHost }: { on
   )
   const belowEl = (
     <>
-        <InlineConfirm
+        <ConfirmAction
           open={confirmUndoAll && past}
           onOpenChange={setConfirmUndoAll}
           question="Urungkan semua perubahanmu?"
@@ -201,15 +203,17 @@ export default function EditorPanel({ onCollapse, topHost, inspectorHost }: { on
           <span className="ml-auto flex items-center gap-2">
             {!topHost && <span role="status" className={cx('flex items-center gap-2 text-caption font-title whitespace-nowrap', syncState.textCls)} title={syncState.title}><span aria-hidden="true" className={cx('size-2 rounded-full', syncState.dotCls)} />{syncState.label}</span>}
             {onCollapse && (
-              <IconButton
-                label="Sembunyikan panel"
-                title="Sembunyikan panel ([ atau Ctrl+\)"
-                variant="ghost"
-                size="sm"
-                className="max-[700px]:hidden"
-                icon={<PanelLeftClose aria-hidden="true" className="size-4 shrink-0" />}
-                onClick={onCollapse}
-              />
+              // Tombol sembunyi disembunyikan di layar sempit lewat pembungkus: IconButton Astryx tidak menerima className
+              <span className="max-[700px]:hidden">
+                <IconButton
+                  label="Sembunyikan panel"
+                  tooltip="Sembunyikan panel ([ atau Ctrl+\)"
+                  variant="ghost"
+                  size="sm"
+                  icon={<PanelLeftClose aria-hidden="true" className="size-4 shrink-0" />}
+                  onClick={onCollapse}
+                />
+              </span>
             )}
           </span>
         </div>
@@ -220,30 +224,30 @@ export default function EditorPanel({ onCollapse, topHost, inspectorHost }: { on
           </>
         )}
         {ed.mode !== 'building' && (
-          <Tabs
-            idPrefix="editor-panel"
-            variant="track"
-            layout="stack"
-            label="Tab editor"
-            value={tabActive ? tab : null}
-            onChange={(id) => { setTab(id); setShowData(false); ed.setHelp(false); if (hasSelection) setDismissedSelKey(selKey) }}
+          <TabList
+            role="tablist"
+            aria-label="Tab editor"
+            value={tabActive ? tab : ''}
+            onChange={(id) => { setTab(id as typeof tab); setShowData(false); ed.setHelp(false); if (hasSelection) setDismissedSelKey(selKey) }}
+            layout="fill"
+            size="sm"
             className="mt-3"
-            items={[
-              { id: 'struktur', label: 'Struktur', icon: <Layers className="size-4 shrink-0" aria-hidden="true" /> },
-              { id: 'alat', label: 'Alat', icon: <SlidersHorizontal className="size-4 shrink-0" aria-hidden="true" /> },
-              { id: 'daftar', label: 'Cari', icon: <Search className="size-4 shrink-0" aria-hidden="true" /> },
-              {
-                id: 'periksa',
-                label: 'Periksa',
-                icon: <ShieldCheck className="size-4 shrink-0" aria-hidden="true" />,
-                badge: issues.length > 0 ? (
-                  <span className={cx('absolute top-0.5 right-1 min-w-4 rounded-full px-1 text-center text-micro leading-4 font-figure text-(--color-on-fill) tabular-nums', issues.some((x) => x.sev === 'err') ? 'bg-(--color-error-fill)' : 'bg-(--color-warning-fill)')}>
-                    {issues.length}
-                  </span>
-                ) : undefined,
-              },
-            ]}
-          />
+          >
+            <Tab value="struktur" label="Struktur" panelId="editor-panel-panel-struktur" icon={<Layers className="size-4 shrink-0" aria-hidden="true" />} />
+            <Tab value="alat" label="Alat" panelId="editor-panel-panel-alat" icon={<SlidersHorizontal className="size-4 shrink-0" aria-hidden="true" />} />
+            <Tab value="daftar" label="Cari" panelId="editor-panel-panel-daftar" icon={<Search className="size-4 shrink-0" aria-hidden="true" />} />
+            <Tab
+              value="periksa"
+              label="Periksa"
+              panelId="editor-panel-panel-periksa"
+              icon={<ShieldCheck className="size-4 shrink-0" aria-hidden="true" />}
+              endContent={issues.length > 0 ? (
+                <span className={cx('min-w-4 rounded-full px-1 text-center text-micro leading-4 text-(--color-on-fill) tabular-nums', issues.some((x) => x.sev === 'err') ? 'bg-(--color-error-fill)' : 'bg-(--color-warning-fill)')}>
+                  {issues.length}
+                </span>
+              ) : undefined}
+            />
+          </TabList>
         )}
       </div>
 
@@ -262,12 +266,8 @@ export default function EditorPanel({ onCollapse, topHost, inspectorHost }: { on
         ) : inlineInspector ? (
           <>
             <div className="mb-2 flex items-center justify-between gap-2 border-b border-(--color-border) pb-2">
-              <Button variant="ghost" size="sm" className="-ml-1.5" icon={<ArrowLeft aria-hidden="true" className="size-4 shrink-0" />} onClick={() => setDismissedSelKey(selKey)}>
-                Tab
-              </Button>
-              <Button variant="ghost" size="sm" title="Lepas pilihan (Esc)" icon={<X aria-hidden="true" className="size-4 shrink-0" />} onClick={() => select([])}>
-                Lepas
-              </Button>
+              <Button variant="ghost" size="sm" label="Tab" icon={<ArrowLeft aria-hidden="true" className="size-4 shrink-0" />} onClick={() => setDismissedSelKey(selKey)} />
+              <Button variant="ghost" size="sm" label="Lepas" tooltip="Lepas pilihan (Esc)" icon={<X aria-hidden="true" className="size-4 shrink-0" />} onClick={() => select([])} />
             </div>
             <SelectionInspector ctx={ctx} />
           </>
@@ -279,12 +279,10 @@ export default function EditorPanel({ onCollapse, topHost, inspectorHost }: { on
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="shrink-0 text-(--color-accent)"
-                  iconEnd={<ArrowRight aria-hidden="true" className="size-4 shrink-0" />}
+                  label="Properti"
+                  endContent={<ArrowRight aria-hidden="true" className="size-4 shrink-0" />}
                   onClick={() => setDismissedSelKey('')}
-                >
-                  Properti
-                </Button>
+                />
               </div>
             )}
             {!hasSelection && !draft.length && tab === 'struktur' && (
@@ -302,32 +300,32 @@ export default function EditorPanel({ onCollapse, topHost, inspectorHost }: { on
         <div className="flex items-center gap-2" title="Nama akunmu: terlihat oleh editor lain dan tercatat di riwayat">
           <span
             aria-hidden="true"
-            className="flex size-6 flex-none items-center justify-center rounded-full text-micro font-figure"
+            className="flex size-6 flex-none items-center justify-center rounded-full text-micro font-title"
             style={{ background: me.color, color: textOn(me.color) }}
           >
             {(myName.trim()[0] ?? '?').toUpperCase()}
           </span>
           <span className="min-w-0 flex-1 truncate text-caption font-title text-(--color-fg)">{myName}</span>
-          <Button
-            variant="secondary"
+          <ToggleButton
+            label="Data & riwayat"
             size="sm"
-            pressed={showData && !ed.help}
+            isPressed={showData && !ed.help}
             icon={<Database aria-hidden="true" className="size-4 shrink-0" />}
-            onClick={() => {
+            onPressedChange={() => {
               if (ed.help) { ed.setHelp(false); setShowData(true) }
               else setShowData((v) => !v)
             }}
           >
             Data &amp; riwayat
-          </Button>
-          <IconButton
+          </ToggleButton>
+          <ToggleButton
             label="Bantuan & pintasan"
-            title="Bantuan & pintasan (?)"
-            variant="secondary"
+            tooltip="Bantuan & pintasan (?)"
             size="sm"
-            pressed={ed.help}
+            isIconOnly
+            isPressed={ed.help}
             icon={<CircleHelp aria-hidden="true" className="size-4 shrink-0" />}
-            onClick={() => {
+            onPressedChange={() => {
               if (!ed.help) setShowData(false)
               ed.setHelp(!ed.help)
             }}

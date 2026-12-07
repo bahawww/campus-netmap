@@ -1,3 +1,5 @@
+import { useEffect, useMemo, useState } from 'react'
+import type { StyleSpecification } from 'maplibre-gl'
 import { MAP } from './mapPalette'
 
 // Meredam peta dasar supaya data (gedung, status) yang menonjol: warna dikurangi saturasinya dan dicondongkan ke batu hangat netral (--map-ground).
@@ -70,4 +72,62 @@ export function muteStyleLayer<T extends { paint?: Record<string, unknown> }>(l:
   const road = dark && type === 'line' && !!id && ROAD.test(id) && !/rail|boundary|oneway|arrow|label/.test(id)
   const paint = Object.fromEntries(Object.entries(l.paint).map(([k, v]) => [k, road && k === 'line-color' ? roadColor(id!, dark) : /color$/.test(k) ? walk(v, conv) : v]))
   return { ...l, paint }
+}
+
+// Glyph SDF Plus Jakarta Sans Bold di-host sendiri (public/fonts/glyphs, dibuat dari font fontsource dengan build_pbf_glyphs).
+// Absolut karena MapLibre me-resolve URL glyph di worker.
+const glyphsUrl = () => `${window.location.origin}/fonts/glyphs/{fontstack}/{range}.pbf`
+
+// Cahaya 3D: dinding terarah supaya sisi gedung berbeda tingkat terang (anchor map = tetap saat peta diputar)
+const styleLight = (dark: boolean) => { const l = (dark ? MAP.dark : MAP.light).b3d.light; return { anchor: 'map' as const, ...l } }
+// Langit dan kabut horizon pada pitch miring (MapLibre sky)
+export function styleSky(dark: boolean): StyleSpecification['sky'] {
+  return dark
+    ? { 'sky-color': '#090C14', 'sky-horizon-blend': 0.55, 'horizon-color': '#182032', 'horizon-fog-blend': 0.8, 'fog-color': '#0E121B', 'fog-ground-blend': 0.65 }
+    : { 'sky-color': '#C6D6EA', 'sky-horizon-blend': 0.5, 'horizon-color': '#E6ECF4', 'horizon-fog-blend': 0.75, 'fog-color': '#EEF1F6', 'fog-ground-blend': 0.65 }
+}
+// Cadangan kalau style vektor gagal dimuat: raster OSM tipis
+const makeFallbackStyle = (dark: boolean): StyleSpecification => {
+  const pal = dark ? MAP.dark : MAP.light
+  return {
+    version: 8,
+    glyphs: glyphsUrl(),
+    sources: {
+      osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 19, attribution: '© OpenStreetMap' },
+    },
+    light: styleLight(dark),
+    sky: styleSky(dark),
+    layers: [
+      { id: 'bg', type: 'background', paint: { 'background-color': pal.ground } },
+      { id: 'osm', type: 'raster', source: 'osm', paint: { 'raster-opacity': pal.basemap.rasterOpacity } },
+    ],
+  }
+}
+
+// Basemap vektor OpenFreeMap: semua label dibuang (nama jalan, nama bangunan, POI, ikon, label lain) dan bangunan 3D dibuang
+const STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty'
+const KEEP_LABELS: string[] = [] // semua nama jalan disembunyikan; isi id layer (mis. 'highway-name-major') untuk menampilkan lagi
+export function useBaseStyle(dark: boolean) {
+  const [raw, setRaw] = useState<StyleSpecification | null>(null)
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    fetch(STYLE_URL)
+      .then((r) => r.json() as Promise<StyleSpecification>)
+      .then(setRaw)
+      .catch(() => setFailed(true))
+  }, [])
+  // Bangunan 3D (fill-extrusion) dibuang; bangunan 2D dipertahankan di semua zoom (aslinya hanya sampai zoom 14)
+  return useMemo(() => {
+    if (failed) return makeFallbackStyle(dark)
+    const bm = (dark ? MAP.dark : MAP.light).basemap
+    return raw && ({
+      ...raw,
+      light: styleLight(dark),
+      sky: styleSky(dark),
+      glyphs: glyphsUrl(), // label basemap dibuang; label kita memakai Plus Jakarta Sans
+      layers: raw.layers
+        .filter((l) => l.type !== 'fill-extrusion' && (l.type !== 'symbol' || KEEP_LABELS.includes(l.id)))
+        .map((l) => muteStyleLayer(l.id === 'building' ? ({ ...l, maxzoom: 24, paint: { ...l.paint, 'fill-outline-color': bm.buildingOutline } } as typeof l) : l, dark)),
+    } as StyleSpecification)
+  }, [raw, failed, dark])
 }

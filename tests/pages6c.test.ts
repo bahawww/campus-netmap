@@ -37,7 +37,7 @@ describe('Fase 6c: pagar kebersihan token & anti-slop', () => {
   it('setiap halaman Fase 6c memiliki satu <h1> yang jelas', () => {
     for (const [file, src] of PAGES) {
       // PageHeader as="h2" = judul detail di panel terbelah; h1 dipegang daftar/kop halaman
-      const h1s = [...stripComments(src).matchAll(/<h1\b|<PageHeader\b(?!\s+as="h2")/g)]
+      const h1s = [...stripComments(src).matchAll(/<h1\b|<Heading\s+level=\{1\}|<PageHeader\b(?!\s+as="h2")/g)]
       expect(h1s.length, `${file} wajib memiliki tepat 1 <h1>`).toBe(1)
     }
   })
@@ -81,7 +81,7 @@ describe('W6: pengguna & akun di dalam SPA', () => {
   it('semua Card di Akses polos', () => {
     const cards = [...stripComments(accessSrc).matchAll(/<Card\b[^>]*>/g)].map((m) => m[0])
     expect(cards.length).toBeGreaterThan(0)
-    for (const c of cards) expect(c).toContain('variant="plain"')
+    for (const c of cards) expect(c).toContain('variant="transparent"')
   })
 
   it('daftar pengguna = listbox panel terbelah (/akses/:username), detail kelola dirender sekali (di panel detail)', () => {
@@ -92,7 +92,7 @@ describe('W6: pengguna & akun di dalam SPA', () => {
     expect(code).not.toContain('useWide')
     expect(code.match(/<UserManage\b/g)).toHaveLength(1)
     // peran dipilih lewat kartu radio name="role", tetap terbaca FormData
-    expect(readFileSync(new URL('../src/account/RolePicker.tsx', import.meta.url), 'utf8')).toContain('type="radio" name="role"')
+    expect(readFileSync(new URL('../src/account/RolePicker.tsx', import.meta.url), 'utf8')).toContain('htmlName="role"')
   })
 })
 
@@ -108,8 +108,8 @@ describe('Fase 6c: kontrak halaman Laporan, Access, dan Kiosk', () => {
     }
     expect(laporanSrc).toContain('<TableSkeleton')
     expect(laporanSrc).not.toContain('title="Memuat laporan"')
-    expect(laporanSrc).toContain('<ErrorState')
-    expect(laporanSrc).toContain('onRetry={retry}')
+    expect(laporanSrc).toContain('<Banner')
+    expect(laporanSrc).toContain('onClick={retry}')
     expect(laporanSrc).toContain('@3xl:hidden') // daftar kartu saat wadah detail sempit (bebas gulir horizontal di 390px)
     expect(laporanSrc).toContain('role="listbox"') // daftar gedung panel terbelah (/laporan/:gedung)
   })
@@ -129,8 +129,8 @@ describe('Fase 6c: kontrak halaman Laporan, Access, dan Kiosk', () => {
     expect(accessSrc).toContain('toast.success')
     expect(accessSrc).toContain('toast.error')
     // ErrorState lokal untuk masing-masing sumber + TableSkeleton + CTA Admin + EmptyState non-admin
-    expect(accessSrc).toContain('onRetry={retryUsers}')
-    expect(accessSrc).toContain('onRetry={retryLog}')
+    expect(accessSrc).toContain('onClick={retryUsers}')
+    expect(accessSrc).toContain('onClick={retryLog}')
     expect(accessSrc).toContain('<TableSkeleton')
     // Kelola pengguna di dalam app (tab ?tab=pengguna|log), bukan lagi tautan ke halaman server /admin
     expect(accessSrc).not.toContain('href="/admin"')
@@ -151,7 +151,7 @@ describe('Fase 6c: kontrak halaman Laporan, Access, dan Kiosk', () => {
     expect(kioskSrc).toContain('role="tab"')
     expect(kioskSrc).toContain('Data basi')
     expect(kioskSrc).not.toContain('DATA BASI')
-    expect(kioskSrc).toContain('motion-reduce:animate-none')
+    expect(kioskSrc).toContain("<Hub play")
     expect(kioskSrc).not.toContain('minmax(22rem')
     // Kiosk ikut tema sistem (keputusan owner 2026-11-30, PLAN showcase §8 Q2)
     expect(kioskSrc).not.toContain("document.documentElement.classList.add('dark')")
@@ -171,6 +171,9 @@ describe('Fase 6c: kontrak halaman Laporan, Access, dan Kiosk', () => {
         addEventListener() {},
         removeEventListener() {},
       }
+    }
+    if (typeof g.requestAnimationFrame === 'undefined') {
+      g.requestAnimationFrame = () => 0 // dipakai Astryx saat modul dimuat
     }
     if (typeof g.window === 'undefined') {
       g.window = { addEventListener() {}, removeEventListener() {}, dispatchEvent() {} }
@@ -205,5 +208,5 @@ describe('Fase 6c: kontrak halaman Laporan, Access, dan Kiosk', () => {
     expect(kioskHtml).toContain('Perangkat bermasalah')
     expect(kioskHtml).toContain('Data basi')
     expect(kioskHtml).not.toContain('DATA BASI')
-  })
+  }, 30_000) // render halaman memuat seluruh pohon modul Astryx: ~4,5 dtk sendirian, lebih di bawah beban paralel
 })

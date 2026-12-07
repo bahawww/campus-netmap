@@ -7,6 +7,8 @@ import { LOCAL, maps, undoManager, useMe, useUndo, ydoc } from '../src/collab'
 import { useDataStore, type Data } from '../src/dataStore'
 import { canonicalJson, diffData, snapshotToData } from '../src/diff'
 import { useDiffStore } from '../src/diffStore'
+import { useSync } from '../src/collab'
+import { useToastStore } from '../src/toast'
 import { api, type VersionInfo, type VersionSnapshot } from '../src/live'
 
 const BASE_DATA: Data = {
@@ -70,12 +72,17 @@ const SNAP: VersionSnapshot = {
 }
 
 describe('diff unit & UI (HistoryPanel + DiffBar)', () => {
+  let unpinOnline = () => {}
   beforeEach(() => {
+    useSync.setState({ status: 'online' }) // antrean aksi versi hanya terkirim saat online
+    // websocket tes (127.0.0.1:1) bisa gagal kapan saja di bawah beban dan menandai offline; kunci online supaya antrean tetap terkirim
+    unpinOnline = useSync.subscribe((s) => { if (s.status !== 'online') useSync.setState({ status: 'online' }) })
     useDiffStore.getState().exit()
     useDataStore.setState({ data: CUR_DATA })
   })
 
   afterEach(() => {
+    unpinOnline()
     cleanup()
     vi.restoreAllMocks()
     useDiffStore.getState().exit()
@@ -149,8 +156,12 @@ describe('diff unit & UI (HistoryPanel + DiffBar)', () => {
     expect(useUndo.getState().canUndo).toBe(true)
     expect(useUndo.getState().canRedo).toBe(true)
 
-    vi.spyOn(api, 'versions').mockResolvedValue(VERS)
-    vi.spyOn(api, 'restore').mockResolvedValue(new Response(JSON.stringify({ ok: true }), { status: 200 }))
+    // server membalas dengan versi "Sebelum dikembalikan" baru: tanda op sudah terkonfirmasi
+    const UNDO: VersionInfo = { ...VERS[0], id: '1700000009999', label: 'Sebelum dikembalikan', t: 1700000009999 }
+    // versi UNDO baru muncul hanya setelah restore terkirim; urutan fetch daftar versi tidak boleh menentukan hasil tes
+    let restored = false
+    vi.spyOn(api, 'versions').mockImplementation(async () => (restored ? [UNDO, ...VERS] : VERS))
+    vi.spyOn(api, 'restore').mockImplementation(async () => { restored = true; return new Response(JSON.stringify({ ok: true }), { status: 200 }) })
 
     render(<HistoryPanel />)
     const details = screen.getByText('Riwayat & versi').closest('details')!
@@ -162,8 +173,8 @@ describe('diff unit & UI (HistoryPanel + DiffBar)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Kembalikan' }))
 
     await waitFor(() => {
-      expect(screen.getByText('Data dikembalikan')).toBeTruthy()
-    })
+      expect(useToastStore.getState().items.some((t) => t.message === 'Data dikembalikan')).toBe(true)
+    }, { timeout: 3000 }) // restore lewat beberapa tahap async; tes paralel bisa lambat
     expect(undoManager.undoStack.length).toBe(0)
     expect(undoManager.redoStack.length).toBe(0)
     expect(useUndo.getState().canUndo).toBe(false)
@@ -188,8 +199,8 @@ describe('diff unit & UI (HistoryPanel + DiffBar)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Kembalikan' }))
 
     await waitFor(() => {
-      expect(screen.getByText('Gagal mengembalikan')).toBeTruthy()
-    })
+      expect(screen.getByRole('alert').textContent).toContain('Gagal mengembalikan')
+    }, { timeout: 3000 })
     expect(undoManager.undoStack.length).toBe(1)
   })
 })

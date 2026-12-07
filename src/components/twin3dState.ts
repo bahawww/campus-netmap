@@ -1,30 +1,42 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
 import type { MapRef } from 'react-map-gl/maplibre'
 import { buildGraph } from '../analysis'
+import type { Pt } from '../geo'
 import { EXPLODE_DEFAULT } from '../links'
 import type { Devices, Link } from '../types'
 import type { Cables3dLayer } from './cables3d'
 import type { Coverage3dLayer } from './coverage3d'
 import type { Labels3dLayer } from './labels3d'
 import type { Twin3dLayer } from './twin3dScene'
-import { EXPLODE_STATE, addBookmark, clampExplode, createTween, loadBookmarks, nextExplodePreset, saveBookmarks, startOrbit, tracePath, traceCable, type CamBookmark, type Trace, type TraceSel, type TwinViewState, type ViewMode } from './twin3d'
+import { EXPLODE_STATE, addBookmark, clampExplode, createTween, loadBookmarks, nextExplodePreset, saveBookmarks, startOrbit, tracePath, traceCable, type CamBookmark, type IncidentStop, type Trace, type TraceSel, type TwinViewState, type ViewMode } from './twin3d'
 import { DEFAULT_SECTION, type SectionState } from './twin3dSection'
 import { rulerLabelAnchor, type RulerPt3d } from './twin3dRuler'
 import { normalizeTwinView } from '../twinView'
 import { useColorMode } from '../telemetry'
 import { useMapStore } from '../store'
+import { toast } from '../toast'
 import { uid } from '../uid'
+
+export interface TourState {
+  active: boolean
+  paused: boolean
+  index: number
+  stops: IncidentStop[]
+}
+const EMPTY_TOUR: TourState = { active: false, paused: false, index: 0, stops: [] }
+const TOUR_STEP_MS = 6000
 
 // Cari-tahu apakah fokus ada di kolom isian (jangan bajak tombol E / Esc)
 const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))
 
-// Satu pintu untuk fitur Digital Twin 3D: terurai, mode tampilan, jejak kabel, bookmark kamera, putar 360
-export function useTwin3d({ mapRef, show3d, buildingId, devices, links, traceColor, cables, labels, scene, coverage, explodeRef, initialTwin, onApplyView, onEscape }: {
+// Satu pintu untuk fitur Digital Twin 3D: terurai, mode tampilan, jejak kabel, bookmark kamera, putar 360, fokus & tur insiden
+export function useTwin3d({ mapRef, show3d, buildingId, devices, links, incidentStops = [], traceColor, cables, labels, scene, coverage, explodeRef, initialTwin, onApplyView, onEscape }: {
   mapRef: MutableRefObject<MapRef | null>
   show3d: boolean
   buildingId: string
   devices: Devices
   links: Link[]
+  incidentStops?: IncidentStop[]
   traceColor: string
   cables: MutableRefObject<{ layer: Cables3dLayer } | null>
   labels: MutableRefObject<{ layer: Labels3dLayer } | null>
@@ -46,6 +58,11 @@ export function useTwin3d({ mapRef, show3d, buildingId, devices, links, traceCol
   useEffect(() => { if (initialTwin?.colorMode) useColorMode.getState().setMode(initialTwin.colorMode) }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const [rulerActive, setRulerActive] = useState(false)
   const [rulerPts, setRulerPts] = useState<RulerPt3d[]>([])
+  const [tour, setTour] = useState<TourState>(EMPTY_TOUR)
+  const [hasPrevCam, setHasPrevCam] = useState(false)
+  const prevCamRef = useRef<CamBookmark | null>(null)
+  const tourRef = useRef(tour)
+  tourRef.current = tour
   const stopOrbit = useRef<(() => void) | null>(null)
 
   const apply = useCallback((k: number) => {
@@ -148,10 +165,110 @@ export function useTwin3d({ mapRef, show3d, buildingId, devices, links, traceCol
     const m = mapRef.current?.getMap()
     if (!m) return
     if (stopOrbit.current) { stopOrbit.current(); return }
+    setTour((t) => (t.active ? EMPTY_TOUR : t))
     setOrbiting(true)
     stopOrbit.current = startOrbit(m, () => { stopOrbit.current = null; setOrbiting(false) })
   }, [mapRef])
-  useEffect(() => { if (!show3d) { stopOrbit.current?.(); setRulerActive(false); setRulerPts([]) } }, [show3d])
+
+  const flyToStop = useCallback((stop: IncidentStop, idx: number) => {
+    const m = mapRef.current?.getMap()
+    if (!m) return
+    const br = ((idx * 35) % 360) - 20
+    applyRef.current?.({ id: 'tour', name: stop.name, bid: stop.buildingId, level: stop.level, center: stop.pt, zoom: 19.6, pitch: 62, bearing: br })
+    setTraceSel({ kind: 'dev', id: stop.id })
+    m.flyTo({ center: stop.pt, zoom: 19.6, pitch: 62, bearing: br, duration: 1200, essential: true })
+  }, [mapRef])
+
+  const stopTour = useCallback(() => {
+    setTour((t) => (t.active ? EMPTY_TOUR : t))
+    setTraceSel(null)
+  }, [])
+
+  const toggleTour = useCallback(() => {
+    if (tourRef.current.active) { stopTour(); return }
+    if (!incidentStops.length) {
+      toast.info('Tidak ada perangkat bermasalah untuk tur insiden')
+      return
+    }
+    stopOrbit.current?.()
+    if (!prevCamRef.current) {
+      const snap = captureView()
+      if (snap) { prevCamRef.current = { id: 'prev', name: 'Sebelumnya', ...snap }; setHasPrevCam(true) }
+    }
+    const stops = [...incidentStops]
+    setTour({ active: true, paused: false, index: 0, stops })
+    flyToStop(stops[0], 0)
+  }, [incidentStops, captureView, flyToStop, stopTour])
+
+  const stepTour = useCallback((delta: number) => {
+    const t = tourRef.current
+    if (!t.active || !t.stops.length) return
+    const next = (t.index + delta + t.stops.length) % t.stops.length
+    setTour((cur) => (cur.active ? { ...cur, index: next } : cur))
+    flyToStop(t.stops[next], next)
+  }, [flyToStop])
+  const tourNext = useCallback(() => stepTour(1), [stepTour])
+  const tourPrev = useCallback(() => stepTour(-1), [stepTour])
+  const tourTogglePause = useCallback(() => setTour((t) => (t.active ? { ...t, paused: !t.paused } : t)), [])
+
+  const focusDevice = useCallback((id: string) => {
+    const m = mapRef.current?.getMap()
+    if (!m) return
+    stopOrbit.current?.()
+    setTour((t) => (t.active ? EMPTY_TOUR : t))
+    const f = devices.features.find((x) => x.properties.id === id)
+    if (!f || f.properties.level < 0) return
+    if (!prevCamRef.current) {
+      const snap = captureView()
+      if (snap) { prevCamRef.current = { id: 'prev', name: 'Sebelumnya', ...snap }; setHasPrevCam(true) }
+    }
+    const pt = f.geometry.coordinates as Pt
+    const zoom = Math.min(20.5, Math.max(m.getZoom(), 19.6))
+    const br = m.getBearing()
+    applyRef.current?.({ id: 'focus', name: f.properties.name, bid: f.properties.building, level: f.properties.level, center: pt, zoom, pitch: 64, bearing: br })
+    setTraceSel({ kind: 'dev', id })
+    m.flyTo({ center: pt, zoom, pitch: 64, bearing: br, duration: 900, essential: true })
+  }, [mapRef, devices.features, captureView])
+
+  const returnCamera = useCallback(() => {
+    const prev = prevCamRef.current
+    if (!prev) return
+    prevCamRef.current = null
+    setHasPrevCam(false)
+    setTour(EMPTY_TOUR)
+    gotoBookmark(prev)
+    setTraceSel(prev.traceSel ?? null)
+  }, [gotoBookmark])
+
+  useEffect(() => {
+    if (!tour.active || tour.paused) return
+    const id = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return
+      stepTour(1)
+    }, TOUR_STEP_MS)
+    return () => window.clearInterval(id)
+  }, [tour.active, tour.paused, stepTour])
+
+  useEffect(() => {
+    const m = mapRef.current?.getMap()
+    if (!m || !tour.active || tour.paused) return
+    const el = m.getCanvasContainer()
+    const pause = () => setTour((t) => (t.active && !t.paused ? { ...t, paused: true } : t))
+    const EVENTS = ['pointerdown', 'wheel', 'touchstart'] as const
+    for (const ev of EVENTS) el.addEventListener(ev, pause, { passive: true })
+    return () => { for (const ev of EVENTS) el.removeEventListener(ev, pause) }
+  }, [mapRef, tour.active, tour.paused])
+
+  useEffect(() => {
+    if (!show3d) {
+      stopOrbit.current?.()
+      setTour(EMPTY_TOUR)
+      prevCamRef.current = null
+      setHasPrevCam(false)
+      setRulerActive(false)
+      setRulerPts([])
+    }
+  }, [show3d])
   useEffect(() => { setRulerPts([]) }, [buildingId])
 
   const toggleRuler = useCallback(() => setRulerActive((v) => { if (v) setRulerPts([]); return !v }), [])
@@ -179,14 +296,15 @@ export function useTwin3d({ mapRef, show3d, buildingId, devices, links, traceCol
       if (e.key === 'e' || e.key === 'E') { e.preventDefault(); setExplode(nextExplodePreset(explodeTarget.current)) }
       else if (e.key === 'Escape') {
         setTraceSel(null)
-        if (rulerActive) clearRuler()
+        if (tourRef.current.active) stopTour()
+        else if (rulerActive) clearRuler()
         else resetSection()
         escRef.current?.()
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [show3d, setExplode, rulerActive, clearRuler, resetSection])
+  }, [show3d, setExplode, rulerActive, clearRuler, resetSection, stopTour])
 
-  return { explode, setExplode, mode, setMode, trace, traceDevices, reapplyTrace, traceSel, setTraceSel, bookmarks, saveBookmark, removeBookmark, gotoBookmark, captureView, orbiting, toggleOrbit, section, setSection, resetSection, rulerActive, toggleRuler, rulerPts, addRulerPt, clearRuler, reapplyRuler }
+  return { explode, setExplode, mode, setMode, trace, traceDevices, reapplyTrace, traceSel, setTraceSel, bookmarks, saveBookmark, removeBookmark, gotoBookmark, captureView, orbiting, toggleOrbit, section, setSection, resetSection, rulerActive, toggleRuler, rulerPts, addRulerPt, clearRuler, reapplyRuler, tour, toggleTour, tourNext, tourPrev, tourTogglePause, stopTour, focusDevice, returnCamera, hasPrevCam }
 }

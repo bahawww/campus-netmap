@@ -1,36 +1,36 @@
 // Ringkasan jaringan kampus (/): peta mini gedung berwarna status terburuk + panel kanan (satu kalimat status, 3 angka, "Perlu perhatian"),
 // lalu throughput core dan tekanan infrastruktur (Link | Port | SPOF) sebagai detail di bawahnya.
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
-import { Download } from '../icons'
+import { ArrowRight, Download } from '../icons'
 import { buildGraph, spofRisks } from '../analysis'
 import { isOpen, useAlarms } from '../alarms'
-import {
-  Badge,
-  Button,
-  EmptyState,
-  ErrorState,
-  Segmented,
-  Skeleton,
-  StatusBadge,
-  TabPanel,
-  Tabs,
-  buttonCls,
-  iconButtonCls,
-} from '../components/ui'
+import { ErrorState } from '../components/ErrorState'
+import { ToggleButton } from '@astryxdesign/core/ToggleButton'
+import { TabPanel } from '../components/TabPanel'
+import { Button } from '@astryxdesign/core/Button'
+import { EmptyState } from '@astryxdesign/core/EmptyState'
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
+import { Tab, TabList } from '@astryxdesign/core/TabList'
+import { Skeleton } from '@astryxdesign/core/Skeleton'
+import { CardListSkeleton } from '../components/Skeletons'
+import { StatusDot } from '@astryxdesign/core/StatusDot'
+import { Text } from '@astryxdesign/core/Text'
 import { useDataStore } from '../dataStore'
 import { AreaChart } from '../formwork/AreaChart'
-import { Card, Meter } from '../formwork/ui'
-import { enterCls } from '../formwork/styles'
+import { ProgressBar } from '@astryxdesign/core/ProgressBar'
+import { enterCls, enterDelay } from '../formwork/styles'
 import { refreshMetrics, useMetrics } from '../metrics/client'
 import type { Range } from '../metrics/types'
 import { statusSentence, type Level } from '../overview'
 import { useOverview } from '../overviewHooks'
 import { capacity } from '../ports'
 import { devicePath, onLinkClick, useQueryState } from '../router'
+import { ListRow, Meta, Ticker } from '../components/Row'
 import Shell from '../shell/Shell'
 import { cx } from '../ui'
-import { PageHeader } from '../components/ui/PageHeader'
-import { num } from '../format'
+import { PageHeader } from '../components/PageHeader'
+import { Panel, RouterLink, StatusText } from '../components/Panel'
+import { num, pct, unit, THIN_SP } from '../format'
 
 const RANGE_VALUES = ['1h', '24h', '7d'] as const
 const RANGE_OPTS: { value: Range; label: string }[] = [
@@ -48,12 +48,18 @@ const RANGE_SUB: Record<Range, string> = {
 const MapPanel = lazy(() => import('./MapPanel'))
 function MapPanelFallback({ className }: { className?: string }) {
   return (
-    <Card variant="plain" className={className} title="Peta kampus" subtitle="Warna gedung mengikuti perangkat terburuknya">
+    <Panel
+      title="Peta kampus"
+      subtitle="Warna gedung mengikuti perangkat terburuknya"
+      className={className}
+      footer={<span className="text-caption text-(--color-muted)">Klik gedung untuk membuka digital twin dengan gedung itu terpilih</span>}
+    >
       <div role="status" aria-label="Memuat peta kampus" className="h-[340px] sm:h-[420px] lg:h-[480px]">
-        <Skeleton className="h-full w-full rounded-ctl" />
+        <Skeleton width="100%" height="100%" radius={2} />
         <span className="sr-only">Memuat peta kampus…</span>
       </div>
-    </Card>
+      <CardListSkeleton />
+    </Panel>
   )
 }
 
@@ -71,18 +77,23 @@ export function RangeControl({ block = false }: { block?: boolean }) {
     setStoreRange(next)
   }
 
-  return <Segmented label="Rentang waktu" value={urlRange} onChange={onChange} options={RANGE_OPTS} block={block} />
+  return (
+    <SegmentedControl value={urlRange} onChange={(v) => onChange(v as Range)} label="Rentang waktu" layout={block ? 'fill' : 'hug'}>
+      {RANGE_OPTS.map((o) => <SegmentedControlItem key={o.value} value={o.value} label={o.label} />)}
+    </SegmentedControl>
+  )
 }
 
-const LEVEL_BADGE: Record<Level, { status: 'down' | 'warning'; label: string }> = {
-  down: { status: 'down', label: 'Mati' },
-  anomaly: { status: 'warning', label: 'Anomali' },
-  latency: { status: 'warning', label: 'Latensi' },
+const LEVEL_DOT: Record<Level, { variant: 'error' | 'warning'; label: string }> = {
+  down: { variant: 'error', label: 'Mati' },
+  anomaly: { variant: 'warning', label: 'Anomali' },
+  latency: { variant: 'warning', label: 'Latensi' },
 }
 const MAX_ATTENTION = 6
+const arrow = <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
 
 // Panel kanan: satu kalimat status, tiga angka kunci, lalu antrean "Perlu perhatian" berurutan (mati > anomali > latensi tinggi)
-function AttentionPanel({ className }: { className?: string }) {
+export function AttentionPanel({ className }: { className?: string }) {
   const ov = useOverview()
   const summary = useMetrics((s) => s.summary)
   const alarms = useAlarms((s) => s.active)
@@ -91,80 +102,101 @@ function AttentionPanel({ className }: { className?: string }) {
 
   const c = ov?.counts
   const attention = ov?.attention ?? []
-  const shown = attention.slice(0, MAX_ATTENTION)
+  const [expanded, setExpanded] = useState(false)
+  const shown = expanded ? attention : attention.slice(0, MAX_ATTENTION)
+  const more = attention.length - MAX_ATTENTION
   const sentence = c ? statusSentence(c, attention.length) : ''
   const stats: { label: string; value: string }[] = c
     ? [
         { label: 'Online', value: c.monitored ? `${c.up}/${c.monitored}` : '-' },
         { label: 'Alarm terbuka', value: alarmsOk ? String(openAlarms) : '-' },
-        { label: 'Latensi rata-rata', value: summary ? `${num(summary.latencyMs, 1)} ms` : '-' },
+        { label: 'Latensi rata-rata', value: summary ? unit(summary.latencyMs, 'ms', 1) : '-' },
       ]
     : []
 
   return (
-    <Card
-      variant="plain"
+    <Panel
       className={className}
       title="Status jaringan"
       footer={
-        <div className="flex w-full items-center justify-between gap-2">
-          <a href="/alarm" onClick={(e) => onLinkClick(e)} className={cx(buttonCls({ variant: 'ghost', size: 'sm' }), 'max-sm:min-h-11')}>Semua alarm</a>
-          <a href="/perangkat" onClick={(e) => onLinkClick(e)} className={cx(buttonCls({ variant: 'ghost', size: 'sm' }), 'max-sm:min-h-11')}>Semua perangkat</a>
-        </div>
+        <>
+          <Button label="Semua alarm" variant="ghost" size="sm" href="/alarm" as={RouterLink} endContent={arrow} />
+          <Button label="Semua perangkat" variant="ghost" size="sm" href="/perangkat" as={RouterLink} endContent={arrow} />
+        </>
       }
     >
       {!c ? (
         <div role="status" aria-label="Memuat status jaringan" className="flex flex-col gap-4">
-          <Skeleton className="h-7 w-56" />
-          <Skeleton className="h-14 w-full" />
-          <Skeleton className="h-40 w-full" />
+          <Skeleton width={224} height={28} radius={2} />
+          <Skeleton width="100%" height={56} radius={2} />
+          <Skeleton width="100%" height={160} radius={2} />
           <span className="sr-only">Memuat status jaringan…</span>
         </div>
       ) : (
-        <>
-          <p aria-live="polite" className={cx('text-title font-title tabular-nums', c.down > 0 ? 'text-(--color-error)' : 'text-(--color-fg)')}>{sentence}</p>
+        <div className="fade-in flex flex-col gap-3">
+          <div aria-live="polite" className="flex items-center gap-2">
+            <StatusDot variant={c.down > 0 ? 'error' : 'success'} label={sentence} />
+            <Text type="large" weight="semibold" hasTabularNumbers>{sentence}</Text>
+          </div>
           <dl className="grid grid-cols-3 gap-3">
             {stats.map((s) => (
               <div key={s.label} className="flex min-w-0 flex-col gap-0.5">
-                <dt className="text-caption text-(--color-muted)">{s.label}</dt>
-                <dd className="truncate text-value font-figure tabular-nums text-(--color-fg)">{s.value}</dd>
+                <dt className="truncate text-caption text-(--color-muted)" title={s.label}>{s.label}</dt>
+                <dd className="whitespace-nowrap"><Text type="large" weight="semibold" hasTabularNumbers><Ticker value={s.value} /></Text></dd>
               </div>
             ))}
           </dl>
-          <div className="flex flex-col gap-2 border-t border-(--color-border) pt-4">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-body font-title text-(--color-fg)">Perlu perhatian</h3>
-              {attention.length > 0 && <Badge tone={attention[0].level === 'down' ? 'error' : 'warning'} size="sm">{attention.length}</Badge>}
+          <section aria-labelledby="perlu-perhatian" className="flex flex-col gap-2 rule-t pt-3">
+            <div className="flex items-baseline justify-between gap-3">
+              <h3 id="perlu-perhatian" className="text-body font-title text-(--color-fg)">Perlu perhatian</h3>
+              {attention.length > 0 && <span className="text-caption tabular-nums text-(--color-muted)"><Ticker value={attention.length} /></span>}
             </div>
             {!attention.length ? (
-              <EmptyState compact title="Tidak ada yang perlu perhatian" description="Tidak ada perangkat mati, beranomali AI, atau berlatensi di atas target." />
+              <EmptyState isCompact title="Tidak ada yang perlu perhatian" description="Tidak ada perangkat mati, beranomali AI, atau berlatensi di atas target." />
             ) : (
               <>
-                <ol className="flex flex-col divide-y divide-(--color-border)">
-                  {shown.map((a) => (
-                    <li key={a.id} className="flex items-center justify-between gap-3 py-2 first:pt-0">
-                      <span className="flex min-w-0 flex-1 flex-col gap-1">
-                        <span className="truncate text-body font-title text-(--color-fg)">{a.name}</span>
-                        <span className="flex min-w-0 items-center gap-2 text-caption text-(--color-muted)">
-                          <StatusBadge status={LEVEL_BADGE[a.level].status} label={LEVEL_BADGE[a.level].label} compact />
-                          <span className="truncate">{a.building}{a.level === 'down' ? '' : `, ${a.detail}`}</span>
+                <ol id="perlu-perhatian-list" className="flex flex-col divide-rule">
+                  {shown.map((a, i) => (
+                    <ListRow
+                      key={a.id}
+                      as="li"
+                      className={cx('py-2.5 first:pt-0', i >= MAX_ATTENTION && enterCls)}
+                      style={i >= MAX_ATTENTION ? enterDelay(i - MAX_ATTENTION) : undefined}
+                      lead={<StatusDot variant={LEVEL_DOT[a.level].variant} label={LEVEL_DOT[a.level].label} />}
+                      title={a.name}
+                      emphasis
+                      meta={
+                        // detail sudah memuat tingkatnya ("Mati", "Anomali 0,92", "Latensi 120 ms"), jadi label tingkat tidak diulang
+                        <Meta className="tabular-nums" items={[a.detail, a.building]} />
+                      }
+                      trail={
+                        // Lebar tetap agar "Buka detail" dan "Buka alarm" sama lebar; label = nama aksesibel memuat nama perangkat
+                        <span className="flex w-28">
+                          <Button label={`${a.action} ${a.name}`} variant="secondary" size="sm" width="100%" href={a.href} as={RouterLink}>{a.action}</Button>
                         </span>
-                      </span>
-                      <a href={a.href} onClick={(e) => onLinkClick(e)} aria-label={`${a.action}: ${a.name}`} className={cx(buttonCls({ variant: 'secondary', size: 'sm' }), 'max-sm:min-h-11')}>
-                        {a.action}
-                      </a>
-                    </li>
+                      }
+                    />
                   ))}
                 </ol>
-                {attention.length > shown.length && (
-                  <p className="text-caption text-(--color-muted)">+{attention.length - shown.length} lainnya di <a href="/perangkat" onClick={(e) => onLinkClick(e)} className="text-(--color-accent) hover:underline">Perangkat</a></p>
+                {more > 0 && (
+                  // -ms-3 = padding tombol ghost sm: teks segaris dengan judul baris di atasnya
+                  <span className="-ms-3 flex">
+                    <Button
+                      label={expanded ? 'Tampilkan lebih sedikit' : `Tampilkan ${more} lainnya`}
+                      variant="ghost"
+                      size="sm"
+                      aria-expanded={expanded}
+                      aria-controls="perlu-perhatian-list"
+                      onClick={() => setExpanded((x) => !x)}
+                    />
+                  </span>
                 )}
               </>
             )}
-          </div>
-        </>
+          </section>
+        </div>
       )}
-    </Card>
+    </Panel>
   )
 }
 
@@ -183,63 +215,62 @@ function ThroughputCard({ className }: { className?: string }) {
   }
 
   const legendBtn = (k: 'In' | 'Out', label: string, dashed: boolean) => (
-    <Button
-      size="sm"
-      variant="secondary"
-      pressed={!hide[k]}
-      onClick={() => toggleSeries(k)}
-      className={cx('gap-2 max-sm:min-h-11', hide[k] && 'opacity-55')}
-    >
-      <span
-        aria-hidden="true"
-        className={cx(
-          'inline-block w-3.5 border-t-2',
-          dashed ? 'border-dashed border-(--color-chart-2)' : 'border-(--color-chart-1)',
+    <span className={cx('inline-flex', hide[k] && 'opacity-55')}>
+      <ToggleButton
+        label={label}
+        size="sm"
+        isPressed={!hide[k]}
+        onPressedChange={() => toggleSeries(k)}
+        icon={(
+          <span
+            aria-hidden="true"
+            className={cx(
+              'inline-block w-3.5 border-t-2',
+              dashed ? 'border-dashed border-(--color-chart-2)' : 'border-(--color-chart-1)',
+            )}
+          />
         )}
       />
-      {label}
-    </Button>
+    </span>
   )
 
   const series = t
     ? [
-        { name: 'In', values: t.inbound, tone: 'accent' as const },
-        { name: 'Out', values: t.outbound, tone: 'chart-2' as const },
-      ].filter((s) => !hide[s.name as 'In' | 'Out'])
+        ...(hide.In ? [] : [{ name: 'Masuk', values: t.inbound, tone: 'accent' as const }]),
+        ...(hide.Out ? [] : [{ name: 'Keluar', values: t.outbound, tone: 'chart-2' as const }]),
+      ]
     : []
 
   return (
-    <Card
-      variant="plain"
+    <Panel
       className={className}
       title="Throughput router core"
       subtitle={RANGE_SUB[range]}
-      meta={<>{legendBtn('In', 'Inbound', false)}{legendBtn('Out', 'Outbound', true)}</>}
+      meta={<>{legendBtn('In', 'Masuk', false)}{legendBtn('Out', 'Keluar', true)}</>}
       footer={
-        t && (
-          <>
-            <span className="tabular-nums">Puncak {t.peak.value} Gbps {range === '7d' ? `hari ${t.peak.at}` : `pukul ${t.peak.at}`}</span>
-            <span>Sumbu Y mulai dari 0</span>
-          </>
-        )
+        // Selagi memuat, strip footer sudah ada setinggi satu baris caption: kartu tidak memanjang saat data tiba (CLS)
+        t ? <Meta className="tabular-nums" items={[`Puncak ${num(t.peak.value, 1)}${THIN_SP}Gbps ${range === '7d' ? `hari ${t.peak.at}` : `pukul ${t.peak.at}`}`, 'Sumbu Y mulai dari 0']} />
+          : <Skeleton width={224} height={16} radius={2} />
       }
     >
       {t ? (
-        <AreaChart
-          title="Throughput router core"
-          labels={t.labels}
-          series={series}
-          unit=" Gbps"
-          height={220}
-          fmt={(v) => (Math.round(v * 10) / 10).toString()}
-        />
+        <div className="fade-in">
+          <AreaChart
+            title="Throughput router core"
+            labels={t.labels}
+            series={series}
+            unit={`${THIN_SP}Gbps`}
+            height={220}
+            fmt={(v) => num(v, 1)}
+          />
+        </div>
       ) : (
         <div role="status" aria-label="Memuat grafik throughput">
-          <Skeleton className="h-[220px] w-full rounded-ctl" />
+          <Skeleton width="100%" height={220} radius={2} />
           <span className="sr-only">Memuat grafik throughput…</span>
         </div>
       )}
-    </Card>
+    </Panel>
   )
 }
 
@@ -271,62 +302,60 @@ function InfraPressureCard({ className }: { className?: string }) {
   const spofDevs = risks?.filter((x) => x.kind === 'device').length ?? 0
 
   return (
-    <Card
-      variant="plain"
+    <Panel
       className={className}
       title="Tekanan infrastruktur"
       subtitle="Utilisasi backbone, kapasitas port, dan titik tunggal"
       footer={
-        <div className="flex w-full items-center justify-between gap-2">
-          <span className="text-caption text-(--color-muted)">
+        <>
+          <Button label="Buka peta" variant="ghost" size="sm" href="/digital-twin" as={RouterLink} endContent={arrow} />
+          <Text type="supporting" color="secondary">
             {tab === 'link' ? 'Kapasitas 1 Gbps, mulai dari 0' : tab === 'port' ? 'Dihitung dari kabel di peta' : 'Dari graf kabel digital twin'}
-          </span>
-          <a href="/digital-twin" onClick={(e) => onLinkClick(e)} className={buttonCls({ variant: 'ghost', size: 'sm' })}>
-            Buka peta
-          </a>
-        </div>
+          </Text>
+        </>
       }
     >
-      <Tabs<InfraTab>
+      <TabList
+        role="tablist"
+        aria-label="Kategori tekanan infrastruktur"
         value={tab}
-        onChange={setTab}
-        label="Kategori tekanan infrastruktur"
-        idPrefix="overview-infra"
-        items={[
-          { id: 'link', label: 'Link' },
-          {
-            id: 'port',
-            label: 'Port',
-            badge: cap && cap.tight.length > 0 ? <Badge tone="warning" size="sm">{cap.tight.length}</Badge> : undefined,
-          },
-          {
-            id: 'spof',
-            label: 'SPOF',
-            badge: risks && risks.length > 0 ? <Badge tone="warning" size="sm">{risks.length}</Badge> : undefined,
-          },
-        ]}
-      />
+        onChange={(v) => setTab(v as InfraTab)}
+        size="sm"
+        layout="fill"
+      >
+        <Tab value="link" label="Link" panelId="overview-infra-panel-link" />
+        <Tab
+          value="port"
+          label="Port"
+          panelId="overview-infra-panel-port"
+          endContent={cap && cap.tight.length > 0 ? <Text as="span" type="supporting" color="secondary" hasTabularNumbers>{cap.tight.length}</Text> : undefined}
+        />
+        <Tab
+          value="spof"
+          label="SPOF"
+          panelId="overview-infra-panel-spof"
+          endContent={risks && risks.length > 0 ? <Text as="span" type="supporting" color="secondary" hasTabularNumbers>{risks.length}</Text> : undefined}
+        />
+      </TabList>
 
       <TabPanel id="link" value={tab} idPrefix="overview-infra" className="flex flex-1 flex-col">
         {!links ? (
           <div role="status" aria-label="Memuat utilisasi link" className="flex flex-col gap-3 py-2">
-            {[0, 1, 2].map((i) => <Skeleton key={i} className="h-11 w-full" />)}
+            {[0, 1, 2].map((i) => <Skeleton key={i} width="100%" height={44} radius={2} />)}
             <span className="sr-only">Memuat utilisasi link…</span>
           </div>
         ) : !topLinks.length ? (
-          <EmptyState compact title="Belum ada link backbone" description="Tambahkan koneksi ke router core pada peta." />
+          <EmptyState isCompact title="Belum ada link backbone" description="Tambahkan koneksi ke router core pada peta." />
         ) : (
-          <ul className="flex flex-col gap-4 py-1">
+          <ul className="fade-in flex flex-col gap-4 py-1">
             {topLinks.map((l) => (
               <li key={l.id} className="flex flex-col gap-2">
-                <div className="flex items-center justify-between gap-3 text-body">
-                  <span className="min-w-0 truncate text-(--color-fg)">{l.name}</span>
-                  <span className={cx('tabular-nums font-title', l.utilPct > 85 ? 'text-(--color-warning)' : 'text-(--color-fg)')}>
-                    {l.utilPct}%
-                  </span>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="min-w-0 truncate text-body text-(--color-fg)" title={l.name}>{l.name}</span>
+                  <span className={cx('shrink-0 whitespace-nowrap text-body tabular-nums text-(--color-fg)', l.utilPct > 85 && 'font-title')}><Ticker value={pct(l.utilPct, 0)} /></span>
                 </div>
-                <Meter value={l.utilPct} tone={l.utilPct > 85 ? 'warning' : 'neutral'} label={`Utilisasi ${l.name}`} />
-                <span className="text-caption text-(--color-muted)">{l.note}</span>
+                <ProgressBar value={l.utilPct} variant={l.utilPct > 85 ? 'warning' : 'neutral'} label={`Utilisasi ${l.name}`} isLabelHidden />
+                <Text type="supporting" color="secondary">{l.note}</Text>
               </li>
             ))}
           </ul>
@@ -336,41 +365,41 @@ function InfraPressureCard({ className }: { className?: string }) {
       <TabPanel id="port" value={tab} idPrefix="overview-infra" className="flex flex-1 flex-col gap-3">
         {!cap ? (
           <div role="status" aria-label="Memuat kapasitas port" className="flex flex-col gap-3 py-2">
-            {[0, 1, 2].map((i) => <Skeleton key={i} className="h-10 w-full" />)}
+            {[0, 1, 2].map((i) => <Skeleton key={i} width="100%" height={40} radius={2} />)}
             <span className="sr-only">Memuat kapasitas port…</span>
           </div>
         ) : (
           <>
             {cap.tight.length > 0 ? (
-              <ul className="flex flex-col divide-y divide-(--color-border)">
+              <ul className="fade-in flex flex-col divide-rule">
                 {cap.tight.slice(0, 4).map(({ dev, use }) => (
                   <li key={dev.id} className="py-2 first:pt-0">
                     <a
                       href={devicePath(dev.id)}
                       onClick={(e) => onLinkClick(e)}
-                      className="flex items-center justify-between gap-3 rounded-ctl py-0.5 transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface-2) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
+                      className="flex items-center justify-between gap-3 rounded-ctl py-0.5 transition-[background-color] duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface-2) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
                     >
-                      <span className="min-w-0 flex-1 truncate text-body text-(--color-fg)">{dev.name}</span>
-                      <span className={cx('shrink-0 text-caption tabular-nums', use.over ? 'text-(--color-error)' : 'text-(--color-muted)')}>
+                      <span className="min-w-0 flex-1 truncate text-body text-(--color-fg)" title={dev.name}>{dev.name}</span>
+                      <span className="shrink-0 whitespace-nowrap text-caption tabular-nums text-(--color-muted)">
                         {use.over ? `${use.used}/${use.total} lebih` : `sisa ${use.free}/${use.total}`}
                       </span>
-                      <StatusBadge status={use.over ? 'down' : 'warning'} label={use.over ? 'Penuh' : 'Sempit'} compact />
+                      <StatusText tone={use.over ? 'down' : 'warning'} label={use.over ? 'Penuh' : 'Sempit'} />
                     </a>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="text-body text-(--color-muted)">Semua switch masih memiliki lebih dari 2 port bebas.</p>
+              <Text type="body" color="secondary">Semua switch masih memiliki lebih dari 2 port bebas.</Text>
             )}
 
             {cap.buildings.length > 0 && (
-              <div className="flex flex-col gap-1 border-t border-(--color-border) pt-3">
-                <span className="text-caption text-(--color-muted)">Port bebas per gedung</span>
+              <div className="flex flex-col gap-1 rule-t pt-3">
+                <Text type="supporting" color="secondary">Port bebas per gedung</Text>
                 <dl className="flex flex-col">
                   {cap.buildings.slice(0, 4).map((b) => (
-                    <div key={b.id} className="flex items-center justify-between gap-3 py-1 text-body">
-                      <dt className="min-w-0 truncate text-(--color-fg)">{b.name}</dt>
-                      <dd className="tabular-nums text-(--color-muted)">{b.free}/{b.total}</dd>
+                    <div key={b.id} className="flex items-center justify-between gap-3 py-1">
+                      <dt className="min-w-0 truncate text-body text-(--color-fg)" title={b.name}>{b.name}</dt>
+                      <dd className="shrink-0 whitespace-nowrap text-body tabular-nums text-(--color-muted)">{b.free}/{b.total}</dd>
                     </div>
                   ))}
                 </dl>
@@ -378,10 +407,12 @@ function InfraPressureCard({ className }: { className?: string }) {
             )}
 
             {cap.missing.length > 0 && (
-              <p className="border-t border-(--color-border) pt-3 text-caption text-(--color-muted)">
-                Belum diisi kapasitas port: {cap.missing.slice(0, 3).map((p) => p.name).join(', ')}
-                {cap.missing.length > 3 ? ` (+${cap.missing.length - 3} lainnya)` : ''}
-              </p>
+              <div className="rule-t pt-3">
+                <Text type="supporting" color="secondary">
+                  Belum diisi kapasitas port: {cap.missing.slice(0, 3).map((p) => p.name).join(', ')}
+                  {cap.missing.length > 3 ? ` (+${cap.missing.length - 3} lainnya)` : ''}
+                </Text>
+              </div>
             )}
           </>
         )}
@@ -390,42 +421,42 @@ function InfraPressureCard({ className }: { className?: string }) {
       <TabPanel id="spof" value={tab} idPrefix="overview-infra" className="flex flex-1 flex-col gap-3">
         {!risks ? (
           <div role="status" aria-label="Memuat analisis SPOF" className="flex flex-col gap-3 py-2">
-            <Skeleton className="h-9 w-36" />
-            <Skeleton className="h-10 w-full" />
+            <Skeleton width={144} height={36} radius={2} />
+            <Skeleton width="100%" height={40} radius={2} />
             <span className="sr-only">Memuat analisis SPOF…</span>
           </div>
         ) : !risks.length ? (
           <EmptyState
-            compact
+            isCompact
             title="Tidak ada titik tunggal"
             description="Semua perangkat dan jalur memiliki redundansi pada graf kabel saat ini."
           />
         ) : (
           <>
-            <div className="flex items-baseline gap-3">
-              <span className="text-value font-figure tabular-nums text-(--color-warning)">{risks.length}</span>
-              <span className="text-body text-(--color-muted)">
+            <div className="fade-in flex items-baseline gap-3">
+              <Text type="large" weight="semibold" hasTabularNumbers><Ticker value={risks.length} /></Text>
+              <Text type="body" color="secondary">
                 {spofDevs} perangkat, {risks.length - spofDevs} kabel tanpa jalur cadangan
-              </span>
+              </Text>
             </div>
-            <ul className="flex flex-col divide-y divide-(--color-border)">
+            <ul className="flex flex-col divide-rule">
               {risks.slice(0, 4).map((r) => (
-                <li key={`${r.kind}-${r.id}`} className="flex items-center justify-between gap-3 py-2 text-body">
+                <li key={`${r.kind}-${r.id}`} className="flex items-center justify-between gap-3 py-2">
                   {r.kind === 'device' ? (
-                    <a href={devicePath(r.id)} onClick={(e) => onLinkClick(e)} className="min-w-0 truncate text-(--color-fg) hover:underline">
+                    <a href={devicePath(r.id)} onClick={(e) => onLinkClick(e)} title={r.label} className="min-w-0 truncate text-body text-(--color-fg) hover:underline">
                       {r.label}
                     </a>
                   ) : (
-                    <span className="min-w-0 truncate text-(--color-fg)">{r.label}</span>
+                    <span className="min-w-0 truncate text-body text-(--color-fg)" title={r.label}>{r.label}</span>
                   )}
-                  <Badge tone="warning" size="sm">{r.isolated} terisolasi</Badge>
+                  <span className="shrink-0 whitespace-nowrap text-caption tabular-nums text-(--color-muted)">{r.isolated} terisolasi</span>
                 </li>
               ))}
             </ul>
           </>
         )}
       </TabPanel>
-    </Card>
+    </Panel>
   )
 }
 
@@ -434,23 +465,20 @@ export default function Overview() {
   const has = useMetrics((s) => !!s.summary)
   const dataErr = useDataStore((s) => s.error)
 
+  // Satu aksi sekunder per area: ekspor laporan adalah satu-satunya tombol di header
   const exportLink = (
-    <a href="/laporan#ekspor" onClick={(e) => onLinkClick(e)} className={buttonCls({ variant: 'primary', size: 'md' })}>
-      <Download aria-hidden="true" className="size-4 shrink-0" />
-      Ekspor laporan
-    </a>
+    <Button label="Ekspor laporan" variant="primary" href="/laporan#ekspor" as={RouterLink} icon={<Download aria-hidden="true" className="size-4 shrink-0" />} />
   )
 
   const mobileExportLink = (
-    <a
+    <Button
+      isIconOnly
+      label="Ekspor laporan"
+      variant="secondary"
       href="/laporan#ekspor"
-      onClick={(e) => onLinkClick(e)}
-      className={iconButtonCls({ variant: 'secondary', size: 'md' })}
-      aria-label="Ekspor laporan"
-      title="Ekspor laporan"
-    >
-      <Download aria-hidden="true" className="size-4 shrink-0" />
-    </a>
+      as={RouterLink}
+      icon={<Download aria-hidden="true" className="size-4 shrink-0" />}
+    />
   )
 
   return (
@@ -489,16 +517,18 @@ export default function Overview() {
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
           {/* Panel lebih dulu di DOM: di bawah 1024px ia di atas peta, urutan baca = urutan visual. Dari lg ia pindah ke kolom kanan. */}
-          <AttentionPanel className="lg:col-start-2 lg:row-start-1" />
+          {/* Dari lg panel menempel saat peta + daftar gedung (lebih tinggi) digulir, jadi kolom kanan tidak menyisakan ruang kosong */}
+          <AttentionPanel className="lg:sticky lg:top-4 lg:col-start-2 lg:row-start-1 lg:self-start" />
           {/* Tanpa enter: MapPanel memuat viewTransitionName netmap-map; animasi masuk akan menyembunyikan target morf peta. */}
           <Suspense fallback={<MapPanelFallback className="lg:col-start-1 lg:row-start-1" />}>
             <MapPanel className="lg:col-start-1 lg:row-start-1" />
           </Suspense>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-          <ThroughputCard className={cx(enterCls, '[--i:6] lg:col-span-7')} />
-          <InfraPressureCard className={cx(enterCls, '[--i:7] lg:col-span-5')} />
+        {/* Baris 7/5 terbelah hanya dari xl (D8); di bawahnya kedua panel selebar penuh */}
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+          <ThroughputCard className={cx(enterCls, '[--i:6] xl:col-span-7')} />
+          <InfraPressureCard className={cx(enterCls, '[--i:7] xl:col-span-5')} />
         </div>
       </div>
     </Shell>

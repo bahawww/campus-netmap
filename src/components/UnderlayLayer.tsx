@@ -3,10 +3,10 @@ import { Marker, useMap } from 'react-map-gl/maplibre'
 import { useDataStore } from '../dataStore'
 import { useEditorStable } from '../editorStore'
 import { isPickable, useEditorLayers } from '../editorLayers'
-import { dragCorner, planCorners } from '../plan'
+import { dragCorner, dropPlanUpload, planCorners } from '../plan'
 import { importPlan } from '../planActions'
 import { useMapStore } from '../store'
-import { toast } from './ui/Toast'
+import { toast } from '../toast'
 import { handle } from '../ui'
 import type { Pt } from '../geo'
 
@@ -26,6 +26,8 @@ export default function UnderlayLayer() {
   const plan = building?.floors.find((f) => f.level === level)?.plan
   const on = editing && !!building
 
+  useEffect(() => () => dropPlanUpload(), []) // keluar dari peta: pratinjau lokal dilepas (object URL tidak bocor)
+
   useEffect(() => {
     const el = map?.getCanvasContainer()
     if (!el || !on || !building) return
@@ -37,7 +39,8 @@ export default function UnderlayLayer() {
       e.preventDefault(); setOver(false)
       const f = [...(e.dataTransfer?.files ?? [])].find((x) => IMG.test(x.type))
       if (!f) return void toast.error('Seret gambar PNG, JPG, atau WebP')
-      importPlan(building, level, f).then(() => toast.success('Denah latar dipasang'), (err) => toast.error(err instanceof Error ? err.message : String(err)))
+      const run = () => importPlan(building, level, f).then(() => toast.success('Denah latar dipasang'), (err) => toast.error(err instanceof Error ? err.message : String(err), { action: { label: 'Coba lagi', onClick: run } }))
+      void run()
     }
     el.addEventListener('dragenter', enter); el.addEventListener('dragover', enter); el.addEventListener('dragleave', leave); el.addEventListener('drop', drop)
     return () => { el.removeEventListener('dragenter', enter); el.removeEventListener('dragover', enter); el.removeEventListener('dragleave', leave); el.removeEventListener('drop', drop) }

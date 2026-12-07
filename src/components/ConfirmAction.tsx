@@ -1,0 +1,189 @@
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
+import { Button } from '@astryxdesign/core/Button'
+import { IconButton } from '@astryxdesign/core/IconButton'
+import { cx } from '../ui'
+
+export interface ConfirmActionProps {
+  /** Teks tombol pemicu (juga aria-label bila iconOnly). Opsional bila mode terkontrol (`open`). */
+  label?: string
+  /** Teks pertanyaan konfirmasi yang tampil di tempat. */
+  question: string
+  /** Keterangan singkat opsional di bawah pertanyaan. */
+  body?: string
+  /** Label tombol aksi konfirmasi. */
+  confirmText: string
+  /** Label tombol batal (bawaan: 'Batal'). */
+  cancelText?: string
+  /** Aksi destruktif: tombol konfirmasi memakai gaya destructive dan kontainer diberi tint error. */
+  danger?: boolean
+  /** Dipanggil sekali saat tombol konfirmasi diklik. */
+  onConfirm: () => void | Promise<void>
+  /** Dipanggil saat konfirmasi dibatalkan (klik Batal / Esc). */
+  onCancel?: () => void
+  size?: 'sm' | 'md' | 'lg'
+  variant?: 'primary' | 'cta' | 'secondary' | 'ghost' | 'danger' | 'danger-solid'
+  icon?: ReactNode
+  /** Pemicu berupa IconButton (tanpa teks); label dipakai sebagai aria-label. */
+  iconOnly?: boolean
+  iconVariant?: 'secondary' | 'ghost' | 'map'
+  title?: string
+  disabled?: boolean
+  loading?: boolean
+  /** Mode terkontrol (mis. konfirmasi dipicu setelah pilih file atau dari menu). */
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
+  stopPropagation?: boolean
+  className?: string
+  triggerClassName?: string
+}
+
+const VARIANT = { primary: 'primary', cta: 'primary', secondary: 'secondary', ghost: 'ghost', danger: 'destructive', 'danger-solid': 'destructive' } as const
+
+// Konfirmasi inline di tempat (tanpa modal/popover): klik pertama membuka pertanyaan + [Aksi] [Batal], fokus ke Batal, Esc = batal.
+// Astryx belum punya konfirmasi inline; Popover mengubahnya jadi melayang, jadi strukturnya tetap di sini.
+export function ConfirmAction({
+  label,
+  question,
+  body,
+  confirmText,
+  cancelText = 'Batal',
+  danger = false,
+  onConfirm,
+  onCancel,
+  size = 'md',
+  variant,
+  icon,
+  iconOnly = false,
+  iconVariant = 'ghost',
+  title,
+  disabled = false,
+  loading = false,
+  open,
+  onOpenChange,
+  stopPropagation = false,
+  className,
+  triggerClassName,
+}: ConfirmActionProps) {
+  const controlled = open !== undefined
+  const [internalOpen, setInternalOpen] = useState(false)
+  const isOpen = !disabled && (controlled ? open : internalOpen)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const cancelRef = useRef<HTMLButtonElement>(null)
+  const returnFocusRef = useRef(false)
+
+  const close = (restoreFocus: boolean) => {
+    returnFocusRef.current = restoreFocus && !controlled
+    if (controlled) onOpenChange?.(false)
+    else setInternalOpen(false)
+  }
+
+  const cancel = () => {
+    close(true)
+    onCancel?.()
+  }
+
+  const arm = (e: MouseEvent) => {
+    if (stopPropagation) e.stopPropagation()
+    if (disabled || loading) return
+    if (controlled) onOpenChange?.(true)
+    else setInternalOpen(true)
+  }
+
+  const confirm = () => {
+    if (disabled || loading) return
+    close(true)
+    void onConfirm()
+  }
+
+  useEffect(() => {
+    if (isOpen) {
+      cancelRef.current?.focus()
+    } else if (returnFocusRef.current) {
+      returnFocusRef.current = false
+      triggerRef.current?.focus()
+    }
+  }, [isOpen])
+
+  useEffect(() => {
+    if (!isOpen || typeof window === 'undefined') return
+    const onWinKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      if (typeof document !== 'undefined' && document.querySelector('dialog[open]')) return
+      e.preventDefault()
+      e.stopPropagation()
+      returnFocusRef.current = !controlled
+      if (controlled) onOpenChange?.(false)
+      else setInternalOpen(false)
+      onCancel?.()
+    }
+    window.addEventListener('keydown', onWinKey, true)
+    return () => window.removeEventListener('keydown', onWinKey, true)
+  }, [isOpen, controlled, onCancel, onOpenChange])
+
+  const onBoxKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      e.stopPropagation()
+      e.nativeEvent?.stopPropagation?.()
+      cancel()
+    }
+  }
+
+  if (!isOpen) {
+    if (controlled) return null
+    const trigger = iconOnly && icon
+      ? (
+        <IconButton
+          ref={triggerRef}
+          label={label ?? confirmText}
+          icon={icon}
+          variant={iconVariant === 'map' ? 'secondary' : iconVariant}
+          size={size}
+          tooltip={title}
+          isDisabled={disabled || loading}
+          onClick={arm}
+        />
+      )
+      : (
+        <Button
+          ref={triggerRef}
+          label={label ?? ''}
+          variant={variant ? VARIANT[variant] : danger ? 'destructive' : 'secondary'}
+          size={size}
+          icon={icon}
+          tooltip={title}
+          isDisabled={disabled}
+          isLoading={loading}
+          onClick={arm}
+        />
+      )
+    return <span className={cx('inline-flex', className, triggerClassName)}>{trigger}</span>
+  }
+
+  const actionSize = size === 'lg' ? 'md' : 'sm'
+
+  return (
+    <div
+      role="group"
+      aria-label={question}
+      onClick={stopPropagation ? (e) => e.stopPropagation() : undefined}
+      onKeyDown={onBoxKeyDown}
+      className={cx(
+        'enter flex w-full flex-col gap-2 rounded-card border p-3 text-left',
+        danger
+          ? 'border-(--color-error)/30 bg-(--color-surface-error)'
+          : 'border-(--color-border) bg-(--color-surface)',
+        className,
+      )}
+    >
+      <div aria-live="polite" className="min-w-0">
+        <p className="text-caption font-title text-(--color-fg)">{question}</p>
+        {body && <p className="mt-1 text-caption whitespace-pre-line text-(--color-muted)">{body}</p>}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button label={confirmText} variant={danger ? 'destructive' : 'primary'} size={actionSize} isDisabled={disabled || loading} onClick={confirm} />
+        <Button ref={cancelRef} label={cancelText} variant="secondary" size={actionSize} onClick={cancel} />
+      </div>
+    </div>
+  )
+}

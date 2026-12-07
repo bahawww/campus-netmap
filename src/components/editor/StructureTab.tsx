@@ -3,11 +3,11 @@ import PlanPanel from '../PlanPanel'
 import { FLOOR_H } from '../../links'
 import { DEFAULT_SLAB_DB } from '../../rf'
 import { check, chk, cx, h2, hint, input, list as listCls, row, select as selectCls, tools } from '../../ui'
-import { Button, IconButton } from '../ui/Button'
+import { Button, Check, IconButton } from './controls'
 import { NumField } from '../inspectors'
 import { webmcpFormProps, webmcpParamProps } from '../../webmcp'
-import { toast } from '../ui/Toast'
-import { InlineConfirm } from '../ui/InlineConfirm'
+import { toast } from '../../toast'
+import { ConfirmAction } from '../ConfirmAction'
 import { type EditorCtx } from './ctx'
 import { ColorPick } from './shared'
 import { DEF } from './consts'
@@ -87,7 +87,7 @@ export default function StructureTab({ ctx }: { ctx: EditorCtx }) {
                   if (level === f.level) setLevel(f.level - 1); else if (level === f.level - 1) setLevel(f.level)
                 }}
               />
-              <InlineConfirm
+              <ConfirmAction
                 iconOnly
                 iconVariant="ghost"
                 size="sm"
@@ -115,7 +115,7 @@ export default function StructureTab({ ctx }: { ctx: EditorCtx }) {
         return <>
           <p className={hint}>Centang 2 lantai atau lebih. Isinya pindah ke lantai terendah yang dicentang, lantai lainnya dihapus.</p>
           <div className={cx(row, 'flex-wrap')}>
-            <InlineConfirm
+            <ConfirmAction
               variant="secondary"
               size="md"
               disabled={ls.length < 2}
@@ -185,7 +185,7 @@ export default function StructureTab({ ctx }: { ctx: EditorCtx }) {
           {insertAt === 'below' && level === 0 && <p className={hint}>Lantai baru jadi lantai paling bawah (mis. basement); lantai lain naik satu urutan.</p>}
         </>
       })()}
-      <label className={chk}><input type="checkbox" className={check} checked={copyFloor} onChange={(e) => setCopyFloor(e.target.checked)} /> Salin denah dari {floors.find((f) => f.level === level)?.name ?? 'lantai aktif'}</label>
+      <Check checked={copyFloor} onChange={(v) => setCopyFloor(v)}>Salin denah dari {floors.find((f) => f.level === level)?.name ?? 'lantai aktif'}</Check>
       <label className={chk} title="Lantai baru (tambah atau salin) memakai bentuk, ukuran, dan posisi lantai tepat di bawah posisinya. Matikan = ikut denah gedung."><input type="checkbox" name="sameShape" className={check} checked={sameShape} onChange={(e) => setSameShape(e.target.checked)} /> Samakan ukuran &amp; posisi dengan lantai di bawah</label>
       <PlanPanel building={building} level={level} />
     </>

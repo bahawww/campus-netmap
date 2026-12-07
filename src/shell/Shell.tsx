@@ -1,5 +1,14 @@
-// DashboardShell NetTwin: rail kiri 240px (ciut 56px) dengan 2 grup halus + header 52px + Command Palette + satu pill status terpadu.
-import { Fragment, Suspense, lazy, useEffect, useRef, useState, type ReactNode } from 'react'
+// Frame NetTwin di atas Astryx: AppShell + TopNav + SideNav, MobileNav otomatis di bawah lg. Props halaman (crumbs, actions, bleed) tetap sama.
+import { createContext, lazy, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
+import { AppShell } from '@astryxdesign/core/AppShell'
+import { Badge } from '@astryxdesign/core/Badge'
+import { StatusDot } from '@astryxdesign/core/StatusDot'
+import { Breadcrumbs, BreadcrumbItem } from '@astryxdesign/core/Breadcrumbs'
+import { Button } from '@astryxdesign/core/Button'
+import { IconButton } from '@astryxdesign/core/IconButton'
+import { Kbd } from '@astryxdesign/core/Kbd'
+import { SideNav, SideNavHeading, SideNavItem, SideNavSection } from '@astryxdesign/core/SideNav'
+import { TopNav } from '@astryxdesign/core/TopNav'
 import {
   Activity,
   ChevronRight,
@@ -7,30 +16,27 @@ import {
   Gauge,
   LayoutGrid,
   Map as MapIcon,
-  Menu,
+  Monitor,
   MonitorPlay,
-  PanelLeft,
-  RefreshCw,
+  Moon,
   Search,
   Server,
+  Sun,
   TriangleAlert,
   Users,
-  X,
 } from '../icons'
-import ThemeToggle from '../components/ThemeToggle'
 import { isOpen, refreshAlarms, useAlarms } from '../alarms'
-import { useMe, useSync } from '../collab'
+import { cachedRole, useMe, useSync } from '../collab'
+import '../rejectNotice'
 import { fmtAgo, refreshLive, SOURCE_NAME, useLive } from '../live'
 import { fmtAge, refreshMetrics, useMetrics, useSyncAge } from '../metrics/client'
-import { onLinkClick, useRoute } from '../router'
+import { isSectionChange, onLinkClick, useRoute } from '../router'
+import { createPortal } from 'react-dom'
 import { cx, floating } from '../ui'
-import { Button, IconButton } from '../components/ui/Button'
-import { iconButtonCls } from '../components/ui/buttonStyles'
 import { Avatar } from '../account/Avatar'
 import { ROLE } from '../account/roles'
-import { Drawer } from '../components/ui/Dialog'
-import { BadgeDot, Dot } from '../formwork/ui'
 import type { Tone } from '../formwork/styles'
+import { useTheme, type ThemeMode } from '../theme'
 
 // CommandPalette menarik yjs/editorStore: dimuat malas, di-prefetch saat idle dan saat Ctrl/Cmd+K pertama
 const loadPalette = () => import('../components/CommandPalette')
@@ -82,113 +88,71 @@ const NAV_GROUPS: readonly { label: string; items: readonly NavItem[] }[] = [
 
 const lsGet = (k: string) => { try { return localStorage.getItem(k) } catch { return null } }
 const lsSet = (k: string, v: string) => { try { localStorage.setItem(k, v) } catch { /* abaikan */ } }
+const ssGet = (k: string) => { try { return sessionStorage.getItem(k) } catch { return null } }
+const ssSet = (k: string, v: string) => { try { sessionStorage.setItem(k, v) } catch { /* abaikan */ } }
+
+// D8: di 1024-1279 sidebar otomatis jadi rail. Membuka rail di lebar ini hanya berlaku untuk sesi (fw.rail.narrow),
+// dan tidak menimpa pilihan tetap fw.rail untuk layar lebar. Di bawah lg sidebar berupa laci (AppShell mobileNav).
+const NARROW_MQ = '(min-width: 1024px) and (max-width: 1279.98px)'
+const isNarrow = () => typeof matchMedia === 'function' && matchMedia(NARROW_MQ).matches
+const railCollapsed = (narrow: boolean) => (narrow ? (ssGet('fw.rail.narrow') ?? '1') === '1' : lsGet('fw.rail') === '1')
 const refitMap = () => window.dispatchEvent(new Event('resize')) // MapLibre perlu tahu kontainernya berubah lebar
 
 const isActive = (path: string, href: string) => (href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`))
 
-function NavLink({
-  href,
-  label,
-  icon: Icon,
-  active,
-  badge,
-  collapsed,
-  onPicked,
-}: {
-  href: string
-  label: string
-  icon: typeof LayoutGrid
-  active: boolean
-  badge?: number
-  collapsed: boolean
-  onPicked?: () => void
-}) {
-  const n = badge ?? 0
-  const full = n > 0 ? `${label}, ${n} terbuka` : label
-  return (
-    <a
-      href={href}
-      aria-current={active ? 'page' : undefined}
-      aria-label={collapsed || n > 0 ? full : undefined}
-      title={collapsed ? full : undefined}
-      onClick={(e) => { onLinkClick(e); onPicked?.() }}
-      className={cx(
-        'flex min-h-9 items-center gap-3 rounded-ctl px-3 py-2 text-body transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11',
-        collapsed && 'justify-center px-0',
-        active
-          ? 'bg-(--color-surface-accent) font-title text-(--color-accent)'
-          : 'text-(--color-muted) hover:bg-(--color-surface) hover:text-(--color-fg)',
-      )}
-    >
-      <span className="relative flex shrink-0">
-        <Icon aria-hidden="true" className="size-5 shrink-0" />
-        {n > 0 && collapsed && (
-          <span aria-hidden="true" className="absolute -top-1 -right-1 size-2 rounded-full bg-(--color-error-fill)" />
-        )}
-      </span>
-      {!collapsed && <span className="truncate">{label}</span>}
-      {n > 0 && !collapsed && (
-        <span aria-hidden="true" className="ml-auto rounded-full bg-(--color-error-fill) px-2 py-0.5 text-micro font-figure tabular-nums text-(--color-on-fill)">
-          {n > 99 ? '99+' : n}
-        </span>
-      )}
-    </a>
-  )
-}
+// Pintasan lewat router SPA; SideNavItem/Breadcrumb meneruskan MouseEvent dari tautan yang sama
+const spa = (e: ReactMouseEvent) => onLinkClick(e as ReactMouseEvent<HTMLAnchorElement>)
 
-function Nav({ collapsed, onPicked }: { collapsed: boolean; onPicked?: () => void }) {
+// Item navigasi: ikon satu kolom, badge hanya bila ada hitungan (alarm terbuka)
+function NavSections() {
   const path = useRoute((s) => s.path)
   const openAlarms = useAlarms((s) => s.active.filter(isOpen).length)
   return (
-    <nav aria-label="Menu utama" className="flex flex-col gap-4">
-      {NAV_GROUPS.map((group, idx) => (
-        <div key={group.label} className={cx('flex flex-col gap-1', collapsed && idx > 0 && 'border-t border-(--color-border) pt-3')}>
-          {!collapsed && <span className="px-3 pb-2 text-micro font-title tracking-[0.06em] text-(--color-subtle) uppercase">{group.label}</span>}
-          {group.items.map((item) => (
-            <NavLink
-              key={item.href}
-              href={item.href}
-              label={item.label}
-              icon={item.icon}
-              active={isActive(path, item.href)}
-              badge={item.href === '/alarm' ? openAlarms : 0}
-              collapsed={collapsed}
-              onPicked={onPicked}
-            />
-          ))}
-        </div>
+    <>
+      {NAV_GROUPS.map((group) => (
+        <SideNavSection key={group.label} title={group.label}>
+          {group.items.map((item) => {
+            const Icon = item.icon
+            const n = item.href === '/alarm' ? openAlarms : 0
+            return (
+              <SideNavItem
+                key={item.href}
+                href={item.href}
+                label={item.label}
+                icon={<Icon aria-hidden="true" className="size-5" />}
+                isSelected={isActive(path, item.href)}
+                aria-label={n > 0 ? `${item.label}, ${n} terbuka` : undefined}
+                endContent={n > 0 ? <Badge variant="error" label={n > 99 ? '99+' : String(n)} /> : undefined}
+                onClick={spa}
+              />
+            )
+          })}
+        </SideNavSection>
       ))}
-    </nav>
+    </>
   )
 }
 
-function RailFooter({ collapsed, onPicked }: { collapsed: boolean; onPicked?: () => void }) {
+// Kaki rail: Akses (admin) dan Layar dinding, lalu akun di paling bawah
+function RailFooter({ collapsed }: { collapsed: boolean }) {
   const path = useRoute((s) => s.path)
-  const role = useMe((s) => s.role)
+  // Sebelum /api/me menjawab: peran tersimpan peramban ini, atau slot kosong setinggi item supaya kaki rail tidak bergeser saat Akses muncul
+  const role = useMe((s) => s.role) ?? cachedRole()
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-col gap-1">
         {role === 'admin' && (
-          <NavLink
-            href="/akses"
-            label="Akses"
-            icon={Users}
-            active={isActive(path, '/akses')}
-            collapsed={collapsed}
-            onPicked={onPicked}
-          />
+          <SideNavItem href="/akses" label="Akses" icon={<Users aria-hidden="true" className="size-5" />} isSelected={isActive(path, '/akses')} onClick={spa} />
         )}
-        <NavLink
-          href="/dinding"
-          label="Layar dinding"
-          icon={MonitorPlay}
-          active={isActive(path, '/dinding')}
-          collapsed={collapsed}
-          onPicked={onPicked}
-        />
+        {role === null && (
+          <div aria-hidden="true" inert className="invisible">
+            <SideNavItem href="/akses" label="Akses" icon={<Users aria-hidden="true" className="size-5" />} />
+          </div>
+        )}
+        <SideNavItem href="/dinding" label="Layar dinding" icon={<MonitorPlay aria-hidden="true" className="size-5" />} isSelected={isActive(path, '/dinding')} onClick={spa} />
       </div>
-      <div className="border-t border-(--color-border) pt-2">
-        <UserBlock collapsed={collapsed} onPicked={onPicked} />
+      <div className="rule-t pt-2">
+        <UserBlock collapsed={collapsed} />
       </div>
     </div>
   )
@@ -207,20 +171,8 @@ function LogoMark({ className }: { className?: string }) {
   )
 }
 
-function Brand({ sub }: { sub?: string }) {
-  return (
-    <div className="flex min-w-0 items-center gap-3">
-      <LogoMark className="size-8 shrink-0 text-(--color-accent)" />
-      <span className="flex min-w-0 flex-col">
-        <span className="truncate text-body font-title text-(--color-fg)">NetTwin Kampus</span>
-        <span className="truncate text-caption text-(--color-subtle)">{sub ?? 'Pemantauan jaringan'}</span>
-      </span>
-    </div>
-  )
-}
-
 // Akun ringkas di kaki rail: tautan ke halaman Akun saya (profil, kata sandi, keluar) di dalam app.
-function UserBlock({ collapsed, onPicked }: { collapsed: boolean; onPicked?: () => void }) {
+function UserBlock({ collapsed }: { collapsed: boolean }) {
   const { name, username, role } = useMe()
   const active = useRoute((s) => isActive(s.path, '/akun'))
   return (
@@ -229,28 +181,25 @@ function UserBlock({ collapsed, onPicked }: { collapsed: boolean; onPicked?: () 
       aria-current={active ? 'page' : undefined}
       aria-label={collapsed ? `Akun saya: ${name}` : undefined}
       title={collapsed ? `Akun saya: ${name}` : undefined}
-      onClick={(e) => { onLinkClick(e); onPicked?.() }}
+      onClick={spa}
       className={cx(
         'group flex min-h-11 min-w-0 items-center gap-3 rounded-ctl p-1 pr-3 transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2',
         collapsed && 'justify-center pr-1',
-        active ? 'bg-(--color-surface-accent)' : 'hover:bg-(--color-surface-2)/60',
+        active ? 'bg-(--color-surface-accent)' : 'hover:bg-(--color-surface)',
       )}
     >
       <Avatar name={name} seed={username || name} size="sm" />
       {!collapsed && (
-        <>
-          <span className="flex min-w-0 flex-1 flex-col leading-tight">
-            <span className={cx('truncate text-body font-title', active ? 'text-(--color-accent)' : 'text-(--color-fg)')}>{name}</span>
-            <span className="truncate text-caption text-(--color-muted)">{role ? ROLE[role].label : 'Akun saya'}</span>
-          </span>
-          <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-(--color-subtle) transition-transform duration-(--motion-dur-fast) ease-(--motion-ease-out) group-hover:translate-x-0.5 motion-reduce:transition-none" />
-        </>
+        <span className="flex min-w-0 flex-1 flex-col leading-tight">
+          <span className={cx('truncate text-body font-title', active ? 'text-(--color-accent)' : 'text-(--color-fg)')}>{name}</span>
+          <span className="truncate text-caption text-(--color-muted)">{role ? ROLE[role].label : 'Akun saya'}</span>
+        </span>
       )}
     </a>
   )
 }
 
-// Satu pill status terpadu (menggantikan Data contoh + BadgeDot + SyncNote): klik membuka popover rincian + muat ulang.
+// Status koneksi sebagai teks tenang (S10): klik membuka popover rincian + muat ulang.
 function StatusPill() {
   const [open, setOpen] = useState(false)
   const [reloading, setReloading] = useState(false)
@@ -258,6 +207,7 @@ function StatusPill() {
   const triggerRef = useRef<HTMLButtonElement>(null)
 
   const dummy = useMetrics((s) => s.summary?.source === 'dummy')
+  const summaryKnown = useMetrics((s) => s.summary !== undefined)
   const metricsErr = useMetrics((s) => s.error)
   const pollSec = useMetrics((s) => s.summary?.pollSec ?? 30)
   const syncAge = useSyncAge()
@@ -294,6 +244,10 @@ function StatusPill() {
 
   const offline = !!metricsErr || (liveEnabled && !liveOk) || collabStatus === 'offline'
   const stale = !offline && liveEnabled && liveStale
+  // Sumber metrik (Live atau Data contoh) belum diketahui: titik dan label disembunyikan (tetap memakan tempat) sampai ringkasan pertama atau galat metrik tiba, maks 1,5 dtk
+  const [waited, setWaited] = useState(false)
+  useEffect(() => { const t = setTimeout(() => setWaited(true), 1500); return () => clearTimeout(t) }, [])
+  const pending = !summaryKnown && !metricsErr && !waited
 
   let label: string
   let tone: Tone
@@ -310,6 +264,10 @@ function StatusPill() {
     label = 'Live'
     tone = 'success'
   }
+
+  // Label terakhir yang stabil (Live / Data contoh) diingat per peramban untuk cadangan lebar saat muat berikutnya
+  const [lastLabel] = useState(() => { try { return localStorage.getItem('fw.status.label') ?? 'Data contoh' } catch { return 'Data contoh' } })
+  useEffect(() => { if (!pending && (label === 'Live' || label === 'Data contoh')) try { localStorage.setItem('fw.status.label', label) } catch { /* penyimpanan diblokir */ } }, [pending, label])
 
   const liveDetail = dummy
     ? 'Data contoh (dummy)'
@@ -353,23 +311,26 @@ function StatusPill() {
         title={`Status: ${label}`}
         onClick={() => setOpen((v) => !v)}
         className={cx(
-          'inline-flex h-8 pointer-coarse:h-11 cursor-pointer items-center gap-2 rounded-ctl border border-(--color-border) bg-(--color-bg) px-3 text-caption font-title whitespace-nowrap transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11 max-sm:justify-center',
-          tone === 'error' ? 'text-(--color-error)' : 'text-(--color-fg)',
+          'inline-flex h-8 pointer-coarse:h-11 cursor-pointer items-center gap-2 rounded-ctl px-2 text-caption whitespace-nowrap text-(--color-muted) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11 max-sm:justify-center',
+          tone === 'error' && 'text-(--color-error)',
         )}
       >
-        <Dot tone={tone} />
-        <span className="max-sm:sr-only">{label}</span>
+        <span className={cx('inline-flex', pending && 'invisible')}><StatusDot variant={tone} label={label} /></span>
+        {/* Selama sumber belum diketahui, lebar dicadangkan untuk label kunjungan terakhir (::after tanpa teks DOM), jadi topbar tidak bergeser dan tidak ada celah sesudahnya */}
+        <span className="grid max-sm:sr-only after:invisible after:col-start-1 after:row-start-1 after:content-(--status-rsv)" style={{ '--status-rsv': JSON.stringify(pending ? lastLabel : label) } as CSSProperties}>
+          <span className={cx('col-start-1 row-start-1', pending && 'invisible')}>{label}</span>
+        </span>
       </button>
 
       {open && (
         <div
           role="dialog"
           aria-label="Rincian status koneksi"
-          className="enter absolute top-full right-0 z-40 mt-2 w-72 max-w-[calc(100vw-24px)] rounded-card border border-(--color-border) bg-(--color-bg) p-4 text-body text-(--color-fg) shadow-float"
+          className="pop absolute top-full right-0 z-40 mt-2 w-72 max-w-[calc(100vw-24px)] rounded-card border border-(--color-border) bg-(--color-bg) p-4 text-body text-(--color-fg) shadow-float"
         >
-          <div className="mb-3 flex items-center justify-between gap-2 border-b border-(--color-border) pb-2">
+          <div className="mb-3 flex items-center justify-between gap-2 rule-b pb-2">
             <span className="font-title text-(--color-fg)">Status koneksi</span>
-            <BadgeDot tone={tone}>{label}</BadgeDot>
+            <Badge variant={tone} label={label} />
           </div>
           <dl className="flex flex-col gap-2 text-caption">
             <div className="flex items-start justify-between gap-3">
@@ -385,17 +346,15 @@ function StatusPill() {
               <dd className={cx('min-w-0 text-right', collabStatus === 'offline' ? 'text-(--color-error)' : 'text-(--color-fg)')}>{collabDetail}</dd>
             </div>
           </dl>
-          <div className="mt-3 border-t border-(--color-border) pt-3">
+          <div className="mt-3 rule-t pt-3">
             <Button
+              label="Muat ulang sekarang"
               variant="secondary"
               size="sm"
-              loading={reloading}
-              icon={<RefreshCw aria-hidden="true" className="size-4 shrink-0" />}
-              className="w-full"
+              isLoading={reloading}
+              width="100%"
               onClick={() => void handleReload()}
-            >
-              Muat ulang sekarang
-            </Button>
+            />
           </div>
         </div>
       )}
@@ -403,32 +362,85 @@ function StatusPill() {
   )
 }
 
-export interface Crumb { label: string; href?: string }
-
-function EdgeBlur() {
+// Tema: Sistem, Terang, Gelap; klik memutar. Lewat src/theme.ts, sama dengan pengaturan lama.
+const THEME_ICON = { system: Monitor, light: Sun, dark: Moon } as const
+const THEME_NAME: Record<ThemeMode, string> = { system: 'Sistem', light: 'Terang', dark: 'Gelap' }
+function ThemeCycle() {
+  const mode = useTheme((s) => s.mode)
+  const cycle = useTheme((s) => s.cycle)
+  const I = THEME_ICON[mode]
   return (
-    <div className="p-blur p-blur--top" aria-hidden="true">
-      <div className="l1" />
-      <div className="l2" />
-      <div className="l3" />
-      <div className="l4" />
-      <div className="scrim" />
-    </div>
+    <IconButton
+      label={`Tema: ${THEME_NAME[mode]}. Klik untuk ganti`}
+      variant="ghost"
+      size="md"
+      icon={<I aria-hidden="true" className="size-4" />}
+      onClick={cycle}
+    />
   )
 }
+
+export interface Crumb { label: string; href?: string }
 
 // Kunci pintasan sesuai OS: ⌘K di Mac/iOS, Ctrl K di lainnya
 const IS_APPLE = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent)
 const SHORTCUT = IS_APPLE ? '⌘K' : 'Ctrl K'
 
+type Bleed = boolean | 'split' // isi memenuhi area tanpa padding dan tanpa gulir halaman: true = peta penuh, 'split' = panel terbelah
+type PageChrome = { crumbs: Crumb[]; bleed?: Bleed }
+type Frame = { setPage: (p: PageChrome) => void; actions: HTMLElement | null; mobileActions: HTMLElement | null }
+const FrameCtx = createContext<Frame | null>(null)
+
+// Props chrome per halaman. Di dalam ShellFrame (App) hanya menyetel crumbs/bleed dan memasang actions lewat portal, sehingga sidebar,
+// topbar, dan palette tetap terpasang saat pindah halaman (dulu dibongkar dan dibangun ulang tiap rute: ~60 ms removeChild + render).
+// Tanpa ShellFrame (halaman dirender sendiri, mis. di tes) Shell membungkus dirinya dengan frame.
 export default function Shell({ crumbs, actions, mobileActions, children, bleed }: {
-  crumbs: Crumb[]; actions?: ReactNode; mobileActions?: ReactNode; children: ReactNode
-  bleed?: boolean | 'split' // isi memenuhi area tanpa padding dan tanpa gulir halaman: true = peta penuh (rail ciut), 'split' = panel terbelah (rail mengikuti pilihan halaman lain)
+  crumbs: Crumb[]; actions?: ReactNode; mobileActions?: ReactNode; children: ReactNode; bleed?: Bleed
 }) {
-  // Halaman peta penuh punya pilihan sendiri, bawaan ikon saja: lebar layar untuk peta dan panelnya
-  const railKey = bleed === true ? 'fw.rail.map' : 'fw.rail'
-  const [collapsed, setCollapsed] = useState(() => (lsGet(railKey) ?? (bleed === true ? '1' : '0')) === '1')
-  const [drawer, setDrawer] = useState(false)
+  const frame = useContext(FrameCtx)
+  const key = JSON.stringify(crumbs)
+  // Layout effect: frame sudah berganti crumbs/padding sebelum lukisan pertama halaman baru (juga di dalam flushSync view transition)
+  useLayoutEffect(() => { frame?.setPage({ crumbs, bleed }) }, [frame, key, bleed]) // eslint-disable-line react-hooks/exhaustive-deps
+  if (!frame) return <ShellFrame><Shell crumbs={crumbs} actions={actions} mobileActions={mobileActions} bleed={bleed}>{children}</Shell></ShellFrame>
+  return (
+    <>
+      {children}
+      {actions && frame.actions && createPortal(actions, frame.actions)}
+      {mobileActions && frame.mobileActions && createPortal(mobileActions, frame.mobileActions)}
+    </>
+  )
+}
+
+// Frame NetTwin, dipasang sekali di App untuk semua halaman ber-Shell
+export function ShellFrame({ children }: { children: ReactNode }) {
+  const [{ crumbs, bleed }, setPage] = useState<PageChrome>({ crumbs: [{ label: 'Jaringan kampus' }] })
+  const [actionsEl, setActionsEl] = useState<HTMLElement | null>(null)
+  const [mobileActionsEl, setMobileActionsEl] = useState<HTMLElement | null>(null)
+  const frame = useMemo(() => ({ setPage, actions: actionsEl, mobileActions: mobileActionsEl }), [actionsEl, mobileActionsEl])
+  // Wadah gulir kini bertahan antarhalaman: pindah seksi mulai dari atas seperti saat frame masih dipasang ulang; item dalam seksi yang sama tidak
+  const path = useRoute((r) => r.path)
+  const slot = useRef<HTMLDivElement>(null)
+  const prevPath = useRef(path)
+  useLayoutEffect(() => {
+    if (!isSectionChange(prevPath.current, path)) { prevPath.current = path; return }
+    prevPath.current = path
+    for (let el = slot.current?.parentElement; el && el !== document.body; el = el.parentElement) if (el.scrollTop) el.scrollTop = 0
+  }, [path])
+  // Satu pilihan rail untuk semua halaman: buka/ciut tetap sama saat pindah menu
+  const [narrow, setNarrow] = useState(isNarrow)
+  const [collapsed, setCollapsedState] = useState(() => railCollapsed(isNarrow()))
+  const setCollapsed = (v: boolean) => {
+    setCollapsedState(v)
+    if (narrow) ssSet('fw.rail.narrow', v ? '1' : '0')
+    else lsSet('fw.rail', v ? '1' : '0')
+  }
+  useEffect(() => {
+    if (typeof matchMedia !== 'function') return
+    const mq = matchMedia(NARROW_MQ)
+    const onChange = () => { setNarrow(mq.matches); setCollapsedState(railCollapsed(mq.matches)) }
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
   const [paletteOpen, setPaletteOpen] = useState(false)
   const preQuery = useRef('') // ketikan sebelum chunk palette siap; diteruskan ke palette
   const [paletteMounted, setPaletteMounted] = useState(false) // chunk palette baru dipasang saat pertama dibuka
@@ -442,11 +454,11 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
     return () => window.clearTimeout(t)
   }, [])
 
+  // Lebar konten berubah seketika (Astryx tidak men-tween lebar rail): MapLibre cukup diberi tahu sekali
   useEffect(() => {
-    lsSet(railKey, collapsed ? '1' : '0')
     const id = requestAnimationFrame(refitMap)
     return () => cancelAnimationFrame(id)
-  }, [collapsed, railKey])
+  }, [collapsed])
 
   // Pintasan global Command Palette: Ctrl+K / Cmd+K
   useEffect(() => {
@@ -466,137 +478,85 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
     i === 0 && c.label === 'Jaringan kampus' ? { ...c, label: 'NetTwin Kampus' } : c,
   )
   const page = normalizedCrumbs[normalizedCrumbs.length - 1]?.label
-  // Judul tab mengikuti halaman aktif; Shell dirender di setiap halaman, jadi cukup di sini
+  // Judul tab mengikuti halaman aktif
   useEffect(() => {
     document.title = page ? `${page} · Campus Netmap` : 'Campus Netmap'
   }, [page])
 
+  const last = normalizedCrumbs.length - 1
   return (
-    <div className="flex h-full w-full min-w-0 bg-(--color-bg) font-body text-(--color-fg) print:h-auto">
-      <a
-        href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-ctl focus:border focus:border-(--color-border-strong) focus:bg-(--color-bg) focus:px-3 focus:py-2 focus:text-body focus:font-title focus:text-(--color-fg) focus:shadow-float"
-      >
-        Langsung ke konten
-      </a>
-
-      <aside
-        aria-label="Navigasi"
-        className={cx(
-          'hidden shrink-0 flex-col justify-between gap-4 overflow-y-auto border-r border-(--color-border) bg-(--color-bg) p-3 lg:flex print:hidden', // gulir bila panel akun terbuka di layar pendek (proyektor 720p)
-          collapsed ? 'w-14' : 'w-60',
+    <>
+      <AppShell
+        height="fill"
+        contentPadding={0}
+        mobileNav={{ breakpoint: 'lg' }}
+        topNav={(
+          <TopNav
+            label="Navigasi utama"
+            startContent={(
+              <div className="flex min-w-0 items-center gap-2">
+                {/* Layar sempit: hanya judul halaman; breadcrumb penuh mulai lg */}
+                <span className="min-w-0 truncate font-title text-body text-(--color-fg) lg:hidden">{page ?? 'NetTwin Kampus'}</span>
+                <div className="hidden min-w-0 lg:block">
+                  <Breadcrumbs label="Breadcrumb" separator={<ChevronRight aria-hidden="true" className="size-4 shrink-0 text-(--color-subtle)" />}>
+                    {normalizedCrumbs.map((c, i) => (
+                      <BreadcrumbItem
+                        key={i}
+                        href={c.href && i < last ? c.href : undefined}
+                        isCurrent={i === last}
+                        onClick={c.href && i < last ? spa : undefined}
+                      >
+                        {c.label}
+                      </BreadcrumbItem>
+                    ))}
+                  </Breadcrumbs>
+                </div>
+              </div>
+            )}
+            endContent={(
+              <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+                <button
+                  type="button"
+                  aria-label={`Cari cepat (${SHORTCUT})`}
+                  title={`Cari perangkat, gedung, halaman (${SHORTCUT})`}
+                  onClick={() => { setPaletteMounted(true); setPaletteOpen(true) }}
+                  className="inline-flex h-8 pointer-coarse:h-11 cursor-pointer items-center gap-2 rounded-ctl border border-(--color-border) bg-(--color-surface) pr-2 pl-2.5 text-caption text-(--color-muted) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:border-(--color-border-strong) hover:text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11 max-md:size-8 max-md:justify-center max-md:p-0"
+                >
+                  <Search aria-hidden="true" className="size-4 shrink-0" />
+                  <span className="max-md:hidden">Cari…</span>
+                  <span className="max-md:hidden"><Kbd keys="mod+k" /></span>
+                </button>
+                <StatusPill />
+                {/* Slot portal actions halaman (Shell); kosong = tidak memakan celah */}
+                <span ref={setActionsEl} className="hidden items-center gap-2 lg:flex lg:empty:hidden" />
+                <span ref={setMobileActionsEl} className="flex items-center gap-2 empty:hidden lg:hidden" />
+                <ThemeCycle />
+              </div>
+            )}
+          />
+        )}
+        sideNav={(
+          <SideNav
+            collapsible={{ isCollapsed: collapsed, onCollapsedChange: setCollapsed }}
+            header={<SideNavHeading heading="NetTwin Kampus" subheading="Pemantauan jaringan" icon={<LogoMark className="size-8 text-(--color-accent)" />} />}
+            footer={<RailFooter collapsed={collapsed} />}
+          >
+            <NavSections />
+          </SideNav>
         )}
       >
-        <div className="flex flex-col gap-4">
-          <div className={cx('flex items-center px-1', collapsed ? 'justify-center' : 'justify-between gap-2')}>
-            {!collapsed && <Brand />}
-            <IconButton
-              label={collapsed ? 'Lebarkan menu' : 'Ciutkan menu'}
-              variant="ghost"
-              size="md"
-              aria-expanded={!collapsed}
-              icon={<PanelLeft aria-hidden="true" className="size-4 shrink-0" />}
-              onClick={() => setCollapsed((c) => !c)}
-            />
-          </div>
-          <Nav collapsed={collapsed} />
+        {/* Peta penuh: isi mengisi area main tanpa padding; halaman lain memakai padding standar */}
+        {/* data-vt-page: area yang bersilang-pudar saat pindah halaman (M1, tokens.css) */}
+        <div ref={slot} data-vt-page className={cx('min-h-0 min-w-0', bleed ? 'h-full' : 'px-5 pt-4 pb-6 sm:px-8 sm:pt-6 sm:pb-8', 'print:h-auto print:p-0')}>
+          <FrameCtx.Provider value={frame}>{children}</FrameCtx.Provider>
         </div>
-        <RailFooter collapsed={collapsed} />
-      </aside>
-
-      <div className="relative flex min-w-0 flex-1 flex-col">
-        {/* Halaman gulir: konten lewat di bawah header -> progressive blur tepi atas (spec zona 1). Peta (bleed): header padat. */}
-        {!bleed && <EdgeBlur />}
-        <header
-          className={cx(
-            'z-50 flex h-13 shrink-0 items-center justify-between gap-2 px-4 sm:px-6 print:hidden',
-            // Halaman gulir dipisah oleh pita blur (EdgeBlur), bukan garis; peta (bleed) tetap bergaris karena tanpa blur.
-            bleed ? 'sticky top-0 border-b border-(--color-border) bg-(--color-bg)' : 'absolute inset-x-0 top-0',
-          )}
-        >
-          <div className="flex min-w-0 items-center gap-2">
-            <IconButton
-              label="Buka menu"
-              variant="ghost"
-              size="md"
-              className="lg:hidden"
-              icon={<Menu aria-hidden="true" className="size-4 shrink-0" />}
-              onClick={() => setDrawer(true)}
-            />
-            <span className="min-w-0 truncate text-body font-title text-(--color-fg) lg:hidden">{page ?? 'NetTwin Kampus'}</span>
-            <nav aria-label="Breadcrumb" className="hidden min-w-0 lg:block">
-              <ol className="flex items-center gap-2 text-body">
-                {normalizedCrumbs.map((c, i) => (
-                  <Fragment key={i}>
-                    {i > 0 && <li aria-hidden="true" className="text-(--color-subtle)"><ChevronRight className="size-4 shrink-0" /></li>}
-                    <li className="min-w-0 truncate">
-                      {c.href && i < normalizedCrumbs.length - 1
-                        ? <a href={c.href} onClick={(e) => onLinkClick(e)} className="text-(--color-muted) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:text-(--color-fg)">{c.label}</a>
-                        : <span aria-current={i === normalizedCrumbs.length - 1 ? 'page' : undefined} className={i === normalizedCrumbs.length - 1 ? 'font-title text-(--color-fg)' : 'text-(--color-muted)'}>{c.label}</span>}
-                    </li>
-                  </Fragment>
-                ))}
-              </ol>
-            </nav>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-            <button
-              type="button"
-              aria-label={`Cari cepat (${SHORTCUT})`}
-              title={`Cari perangkat, gedung, halaman (${SHORTCUT})`}
-              onClick={() => { setPaletteMounted(true); setPaletteOpen(true) }}
-              className="inline-flex h-8 pointer-coarse:h-11 cursor-pointer items-center gap-2 rounded-ctl border border-(--color-border) bg-(--color-surface) pr-2 pl-3 text-caption text-(--color-muted) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:border-(--color-border-strong) hover:text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11 max-md:size-8 max-md:justify-center max-md:px-0"
-            >
-              <Search aria-hidden="true" className="size-4 shrink-0" />
-              <span className="max-md:hidden">Cari…</span>
-              <kbd className="rounded-chip border border-(--color-border) bg-(--color-bg) px-2 py-0.5 font-mono text-micro text-(--color-subtle) max-md:hidden">{SHORTCUT}</kbd>
-            </button>
-            <StatusPill />
-            {actions && <span className="hidden items-center gap-2 lg:flex">{actions}</span>}
-            {mobileActions && <span className="flex items-center gap-2 lg:hidden">{mobileActions}</span>}
-            <ThemeToggle className={iconButtonCls({ variant: 'secondary', size: 'md' })} />
-          </div>
-        </header>
-
-        <main
-          id="main-content"
-          tabIndex={-1}
-          className={cx(
-            'relative min-h-0 min-w-0 flex-1 focus:outline-none',
-            bleed
-              ? 'overflow-hidden print:overflow-visible'
-              : 'scroll-pt-20 overflow-y-auto px-5 pt-20 pb-6 sm:px-8 sm:pt-22 sm:pb-8 print:overflow-visible print:p-0',
-          )}
-        >
-          {children}
-        </main>
-      </div>
-
-      <Drawer open={drawer} onClose={() => setDrawer(false)} side="left" label="Menu">
-        <div className="flex min-h-full flex-col justify-between gap-4 p-4">
-          <div className="flex flex-col gap-4">
-            <div className="flex items-center justify-between gap-2 px-1">
-              <Brand />
-              <IconButton
-                label="Tutup menu"
-                variant="ghost"
-                size="md"
-                icon={<X aria-hidden="true" className="size-4 shrink-0" />}
-                onClick={() => setDrawer(false)}
-              />
-            </div>
-            <Nav collapsed={false} onPicked={() => setDrawer(false)} />
-          </div>
-          <RailFooter collapsed={false} onPicked={() => setDrawer(false)} />
-        </div>
-      </Drawer>
+      </AppShell>
 
       {paletteMounted && (
         <Suspense fallback={paletteOpen ? <PaletteFallback onText={(t) => { preQuery.current = t }} onClose={() => setPaletteOpen(false)} /> : null}>
           <CommandPalette open={paletteOpen} onClose={() => { preQuery.current = ''; setPaletteOpen(false) }} initialQuery={() => preQuery.current} />
         </Suspense>
       )}
-    </div>
+    </>
   )
 }

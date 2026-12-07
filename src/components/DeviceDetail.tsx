@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, ArrowUpRight, Check, Copy, PencilRuler, QrCode, Route, ZapOff } from '../icons'
+import { ArrowLeft, ArrowUpRight, Check, Copy, Focus, PencilRuler, QrCode, Route, ZapOff } from '../icons'
 import type { Data } from '../dataStore'
 import { buildGraph, impactOf, useAnalysis } from '../analysis'
 import { canEdit, useMe } from '../collab'
@@ -7,18 +7,19 @@ import { linkMeta } from '../links'
 import { effStatus, fmtAgo, useLive, useLiveFull } from '../live'
 import { useMapStore } from '../store'
 import type { DeviceProps, DeviceType } from '../types'
-import { DeviceHistory } from './Insights'
+import { DeviceHistory, rowBtn } from './Insights'
+import { ListRow, Meta } from './Row'
 import PortGrid from './PortGrid'
 import { LazyRackElevation } from './RackSection'
 import StatusSwitch from './StatusSwitch'
 import { formatRackSummary, rackName } from '../rack'
-import { cx, hint, item, sub } from '../ui'
+import { hint } from '../ui'
 import DeviceIcon from './DeviceIcon'
-import { Badge } from './ui/Badge'
-import { Button, IconButton } from './ui/Button'
-import { buttonCls } from './ui/buttonStyles'
-import { StatusBadge } from './ui/StatusBadge'
-import { toast } from './ui/Toast'
+import { Badge } from '@astryxdesign/core/Badge'
+import { Button } from '@astryxdesign/core/Button'
+import { IconButton } from '@astryxdesign/core/IconButton'
+import { DeviceStatus } from './DeviceStatus'
+import { toast } from '../toast'
 import { floorLabel as floorLabelOf, floorName } from '../dataUtil'
 import { devicePath, onLinkClick } from '../router'
 import { unit } from '../format'
@@ -38,6 +39,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
   const enabled = useLive((s) => s.enabled)
   const role = useMe((s) => s.role)
   const select = useMapStore((s) => s.select)
+  const requestFocus3d = useMapStore((s) => s.requestFocus3d)
   const setSideTab = useMapStore((s) => s.setSideTab)
   const hl = useAnalysis((s) => s.hl)
   const setHl = useAnalysis((s) => s.set)
@@ -105,31 +107,11 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
   return (
     <div className="space-y-3 text-body">
       <div className="flex items-center justify-between gap-2">
-        <Button variant="ghost" size="sm" className="-ml-1.5" icon={<ArrowLeft aria-hidden="true" className="size-4 shrink-0" />} onClick={onBack}>
-          Kembali
-        </Button>
+        <span className="inline-flex -ml-1.5"><Button label="Kembali" variant="ghost" size="sm" icon={<ArrowLeft aria-hidden="true" className="size-4 shrink-0" />} onClick={onBack} /></span>
         <div className="flex items-center gap-1">
-          <Button
-            variant="secondary"
-            size="sm"
-            title="Salin tautan QR perangkat"
-            aria-label="Salin tautan QR perangkat"
-            icon={copied === 'qr' ? <Check aria-hidden="true" className="size-4 shrink-0 text-(--color-success)" /> : <QrCode aria-hidden="true" className="size-4" />}
-            onClick={() => copyText('qr', qrUrl)}
-          >
-            {copied === 'qr' ? 'Tersalin' : 'QR'}
-          </Button>
+          <Button label="Salin tautan QR perangkat" variant="secondary" size="sm" tooltip="Salin tautan QR perangkat" icon={copied === 'qr' ? <Check aria-hidden="true" className="size-4 shrink-0 text-(--color-success)" /> : <QrCode aria-hidden="true" className="size-4" />} onClick={() => copyText('qr', qrUrl)}>{copied === 'qr' ? 'Tersalin' : 'QR'}</Button>
           {canEdit(role) && onEdit && (
-            <Button
-              variant="secondary"
-              size="sm"
-              icon={<PencilRuler aria-hidden="true" className="size-4 shrink-0" />}
-              onPointerEnter={onPreloadEditor}
-              onFocus={onPreloadEditor}
-              onClick={() => onEdit(device.id)}
-            >
-              Edit
-            </Button>
+            <Button label="Edit" variant="secondary" size="sm" icon={<PencilRuler aria-hidden="true" className="size-4 shrink-0" />} onPointerEnter={onPreloadEditor} onFocus={onPreloadEditor} onClick={() => onEdit(device.id)} />
           )}
         </div>
       </div>
@@ -139,17 +121,17 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
           <DeviceIcon type={device.type} className="mt-1 size-4 shrink-0" />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
-              <h2 className="min-w-0 truncate text-title font-title text-(--color-fg)">{device.name}</h2>
-              <Badge variant="outline" size="sm">{TYPE_LABEL[device.type]}</Badge>
+              <h2 className="min-w-0 truncate text-title font-title text-(--color-fg)" title={device.name}>{device.name}</h2>
+              <Badge variant="neutral" label={TYPE_LABEL[device.type]} />
             </div>
-            <p className="mt-0.5 text-caption text-(--color-muted)">{locationText}</p>
+            <p className="mt-0.5 truncate text-caption text-(--color-muted)" title={locationText}>{locationText}</p>
           </div>
         </div>
 
         <div className="mt-2.5 flex flex-wrap items-center gap-2 text-caption tabular-nums">
           {st === 'none'
-            ? <StatusBadge status="unknown" label="Tidak dipantau" compact />
-            : <StatusBadge status={st} compact />}
+            ? <DeviceStatus tone="unknown" label="Tidak dipantau" />
+            : <DeviceStatus tone={st} />}
           <span className="text-(--color-muted)">
             {device.sim
               ? '(simulasi)'
@@ -162,36 +144,31 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
         {enabled && <DeviceHistory id={device.id} name={device.name} layout="grid" />}
 
         {canEdit(role) && (
-          <div className="mt-2.5 border-t border-(--color-border) pt-2">
+          <div className="mt-3 rule-t pt-2">
             <div className="text-micro font-title text-(--color-muted)">Simulasi status</div>
             <StatusSwitch dev={device} />
           </div>
         )}
       </section>
 
-      <a
+      <Button
         href={devicePath(device.id)}
+        label="Buka halaman perangkat"
+        variant="primary"
+        size="sm"
+        width="100%"
+        endContent={<ArrowUpRight aria-hidden="true" className="size-4 shrink-0" />}
         onClick={(e) => onLinkClick(e)}
-        className={cx(buttonCls({ variant: 'primary', size: 'sm' }), 'w-full justify-between')}
-      >
-        <span>Buka halaman perangkat</span>
-        <ArrowUpRight aria-hidden="true" className="size-4 shrink-0" />
-      </a>
+      />
 
-      <section className="border-t border-(--color-border) pt-3 text-caption">
-        <dl className="space-y-1.5">
+      <section className="rule-t pt-3 text-caption">
+        <dl className="divide-rule [&>div]:min-h-8 [&>div]:py-1">
           <div className="flex items-center justify-between gap-2">
             <dt className="text-(--color-muted)">IP</dt>
             <dd className="flex min-w-0 items-center gap-1">
               <code className="truncate font-mono text-(--color-fg)">{device.ip || '–'}</code>
               {device.ip && (
-                <IconButton
-                  label="Salin IP"
-                  variant="ghost"
-                  size="sm"
-                  icon={copied === 'ip' ? <Check aria-hidden="true" className="size-4 shrink-0 text-(--color-success)" /> : <Copy aria-hidden="true" className="size-4" />}
-                  onClick={() => copyText('ip', device.ip)}
-                />
+                <IconButton label="Salin IP" variant="ghost" size="sm" icon={copied === 'ip' ? <Check aria-hidden="true" className="size-4 shrink-0 text-(--color-success)" /> : <Copy aria-hidden="true" className="size-4" />} onClick={() => copyText('ip', device.ip)} />
               )}
             </dd>
           </div>
@@ -200,20 +177,14 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
               <dt className="text-(--color-muted)">MAC</dt>
               <dd className="flex min-w-0 items-center gap-1">
                 <code className="truncate font-mono text-(--color-fg)">{device.mac}</code>
-                <IconButton
-                  label="Salin MAC"
-                  variant="ghost"
-                  size="sm"
-                  icon={copied === 'mac' ? <Check aria-hidden="true" className="size-4 shrink-0 text-(--color-success)" /> : <Copy aria-hidden="true" className="size-4" />}
-                  onClick={() => copyText('mac', device.mac!)}
-                />
+                <IconButton label="Salin MAC" variant="ghost" size="sm" icon={copied === 'mac' ? <Check aria-hidden="true" className="size-4 shrink-0 text-(--color-success)" /> : <Copy aria-hidden="true" className="size-4" />} onClick={() => copyText('mac', device.mac!)} />
               </dd>
             </div>
           )}
           {device.model && (
             <div className="flex items-center justify-between gap-2">
               <dt className="text-(--color-muted)">Model</dt>
-              <dd className="truncate text-right text-(--color-fg)">{device.model}</dd>
+              <dd className="truncate text-right text-(--color-fg)" title={device.model}>{device.model}</dd>
             </div>
           )}
           {rackName(device) && (
@@ -235,24 +206,21 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
             </div>
           )}
           {device.notes && (
-            <div className="border-t border-(--color-border) pt-1.5 text-(--color-muted)">{device.notes}</div>
+            <div className="text-(--color-muted)">{device.notes}</div>
           )}
         </dl>
       </section>
 
-      <section className="space-y-1.5 border-t border-(--color-border) pt-3">
-        <div className="grid grid-cols-2 gap-1.5">
-          <Button variant="secondary" size="sm" icon={<Route aria-hidden="true" className="size-4 shrink-0" />} onClick={runPathFromHere}>
-            Jalur dari sini
-          </Button>
-          <Button variant="secondary" size="sm" icon={<ZapOff aria-hidden="true" className="size-4 shrink-0" />} onClick={runImpact}>
-            Cek dampak mati
-          </Button>
+      <section className="space-y-1.5 rule-t pt-3">
+        <div className="flex flex-wrap gap-1.5 [&>*]:grow">
+          <Button label="Fokus 3D" variant="secondary" size="sm" icon={<Focus aria-hidden="true" className="size-4 shrink-0" />} onClick={() => requestFocus3d(device.id)} />
+          <Button label="Jalur dari sini" variant="secondary" size="sm" icon={<Route aria-hidden="true" className="size-4 shrink-0" />} onClick={runPathFromHere} />
+          <Button label="Cek dampak mati" variant="secondary" size="sm" icon={<ZapOff aria-hidden="true" className="size-4 shrink-0" />} onClick={runImpact} />
         </div>
         {hl?.kind === 'impact' && hl.source === device.id && (
           <div className="flex items-center justify-between gap-2 rounded-card border border-(--color-error)/40 bg-(--color-surface-error) px-2.5 py-1.5 text-caption text-(--color-error) tabular-nums">
             <span>Memutus {Math.max(0, hl.devices.length - 1)} perangkat · {hl.links.length} kabel</span>
-            <Button variant="ghost" size="sm" className="text-(--color-error)" onClick={() => setHl(null)}>Hapus</Button>
+            <Button label="Hapus" variant="destructive" size="sm" onClick={() => setHl(null)} />
           </div>
         )}
       </section>
@@ -260,7 +228,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
       <PortGrid dev={device} links={data.links} names={names} devices={data.devices.features} />
 
       {rackName(device) && (
-        <section className="border-t border-(--color-border) pt-3">
+        <section className="rule-t pt-3">
           <LazyRackElevation
             building={device.building}
             rack={rackName(device)}
@@ -272,28 +240,28 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
         </section>
       )}
 
-      <section className="border-t border-(--color-border) pt-3">
+      <section className="rule-t pt-3">
         <h3 className="mb-1.5 text-micro font-title text-(--color-muted) tabular-nums">Tersambung ({neighbors.length})</h3>
         {neighbors.length === 0 ? (
           <p className={hint}>Belum tersambung ke perangkat lain.</p>
         ) : (
-          <div className="space-y-0.5">
+          <div className="-mx-2 divide-rule">
             {neighbors.map(({ link, peer, myPort, peerPort, meta }) => {
               const peerDown = effStatus(peer, live) === 'down'
+              const where = meta && meta.scope !== 'floor' ? `${meta.scope === 'backbone' ? 'Backbone' : 'Antar lantai'} · ${floorLabel(peer)}` : ''
               return (
-                <button key={link.id} type="button" className={cx(item(), 'block w-full text-left')} onClick={() => select(peer.id, peer.level, peer.building)}>
-                  <span className="flex items-center gap-2 font-title">
-                    <DeviceIcon type={peer.type} />
-                    <span className="min-w-0 flex-1 truncate">{peer.name}</span>
-                    {peerDown && <StatusBadge status="down" compact />}
-                  </span>
-                  <small className={cx(sub, 'ml-4.5 truncate tabular-nums')}>
-                    {link.kind}
-                    {meta ? ` · ${unit(meta.meters, 'm', 1)}` : ''}
-                    {myPort || peerPort ? ` · ${myPort || '?'} → ${peerPort || '?'}` : ''}
-                    {meta && meta.scope !== 'floor' ? ` · ${meta.scope === 'backbone' ? 'Backbone' : 'Antar lantai'} · ${floorLabel(peer)}` : ''}
-                  </small>
-                </button>
+                <ListRow
+                  key={link.id}
+                  as="button"
+                  type="button"
+                  className={rowBtn}
+                  onClick={() => select(peer.id, peer.level, peer.building)}
+                  lead={<DeviceIcon type={peer.type} />}
+                  title={peer.name}
+                  meta={<Meta items={[link.kind, (myPort || peerPort) && `${myPort || '?'} → ${peerPort || '?'}`, where]} />}
+                  trail={peerDown ? <DeviceStatus tone="down" /> : meta ? unit(meta.meters, 'm', 1) : undefined}
+                  trailSub={peerDown && meta ? unit(meta.meters, 'm', 1) : undefined}
+                />
               )
             })}
           </div>

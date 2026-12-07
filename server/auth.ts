@@ -5,6 +5,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { ServerHost, ServerPlugin } from './host.ts'
 import { audit } from './audit.ts'
 import { db } from './db.ts'
+import { idempotent } from './idem.ts'
 
 // Login + peran. Pengguna dan sesi di SQLite (sesi bertahan saat server restart).
 // viewer = lihat & laporan, editor = ubah peta & simpan versi, admin = + pengguna & kembalikan versi.
@@ -129,13 +130,13 @@ const TOPO = (() => {
 })()
 const page = (title: string, body: string) => {
   // sinkron dengan tokens.css
-  const darkVars = '--bg:#12141A;--surface:#191C24;--surface2:#222631;--card:#191C24;--fg:#EEF0F4;--muted:#A3A7B2;--ph:#9B9FAA;--line:#2B2F3B;--line2:#6A6F7C;--acc:#2B4FD6;--acc2:#8CA3F7;--ok:#5FC48A;--warn:#E3A04A;--err:#F0877F;--field:#222631;--hover:#222631;--chip:#222631;--chipadm:#1B2347;--chipon:#15291F;--chipwarn:#2B2012;--chipoff:#3A1E22;--avbg:#1B2347;--pop:#191C24;--ring:rgb(140 163 247/.28);--cta:#2B4FD6;--ctah:#2444BC;--oncta:#FFFFFF;--hero:#12141A;--mapground:#0D0F14;--topo:.14;--elev:0 8px 24px -8px rgb(6 7 10/.6);color-scheme:dark'
-  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="theme-color" content="#2B4FD6"><title>${esc(title)} · NetTwin Kampus</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<script>try{var t=localStorage.getItem('netmap-theme');if(t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark');else if(t==='light')document.documentElement.classList.add('light')}catch(e){}</script>
+  const darkVars = '--bg:#12141A;--surface:#191C24;--surface2:#222631;--card:#191C24;--fg:#EEF0F4;--muted:#A3A7B2;--ph:#9B9FAA;--line:#2B2F3B;--line2:#6A6F7C;--acc:#4962D1;--acc2:#7A91E6;--ok:#5FC48A;--warn:#E3A04A;--err:#F0877F;--field:#222631;--hover:#222631;--chip:#222631;--chipadm:#1B2347;--chipon:#15291F;--chipwarn:#2B2012;--chipoff:#3A1E22;--avbg:#1B2347;--pop:#191C24;--ring:rgb(122 145 230/.28);--cta:#4962D1;--ctah:#3A51B8;--oncta:#FFFFFF;--hero:#12141A;--mapground:#0D0F14;--topo:.14;--elev:0 8px 24px -8px rgb(6 7 10/.6);color-scheme:dark'
+  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="theme-color" content="#4962D1"><title>${esc(title)} · NetTwin Kampus</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<script>try{localStorage.removeItem('fw.me.role')}catch(e){}try{var t=localStorage.getItem('netmap-theme');if(t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark');else if(t==='light')document.documentElement.classList.add('light')}catch(e){}</script>
 <style>/* sinkron dengan tokens.css */
 :root{--topo-img:${TOPO}}
 @font-face{font-family:'Plus Jakarta Sans';src:url(/fonts/plus-jakarta-sans.woff2) format('woff2');font-weight:200 800;font-display:swap}
-:root{--bg:#FFFFFF;--surface:#F5F6F8;--surface2:#EBEDF1;--card:#FFFFFF;--fg:#191C24;--muted:#50545E;--ph:#5A5E68;--line:#DDE0E6;--line2:#6F737D;--acc:#2B4FD6;--acc2:#2B4FD6;--ok:#1F6F48;--warn:#8A5300;--err:#B3362F;--field:#F5F6F8;--hover:#EBEDF1;--chip:#F5F6F8;--chipadm:#E4E9FA;--chipon:#E3EFE3;--chipwarn:#F6EAD0;--chipoff:#F6E1DC;--avbg:#E4E9FA;--pop:#FFFFFF;--ring:rgb(43 79 214/.22);--cta:#2B4FD6;--ctah:#2444BC;--oncta:#FFFFFF;--hero:#F3F4F7;--mapground:#F3F4F7;--topo:.11;--elev:0 1px 2px rgb(25 28 36/.04),0 8px 24px -8px rgb(25 28 36/.12);color-scheme:light}
+:root{--bg:#FFFFFF;--surface:#F5F6F8;--surface2:#EBEDF1;--card:#FFFFFF;--fg:#191C24;--muted:#50545E;--ph:#5A5E68;--line:#DDE0E6;--line2:#6F737D;--acc:#4962D1;--acc2:#4962D1;--ok:#1F6F48;--warn:#8A5300;--err:#B3362F;--field:#F5F6F8;--hover:#EBEDF1;--chip:#F5F6F8;--chipadm:#ECEFFB;--chipon:#E3EFE3;--chipwarn:#F6EAD0;--chipoff:#F6E1DC;--avbg:#ECEFFB;--pop:#FFFFFF;--ring:rgb(73 98 209/.22);--cta:#4962D1;--ctah:#3A51B8;--oncta:#FFFFFF;--hero:#F3F4F7;--mapground:#F3F4F7;--topo:.11;--elev:0 1px 2px rgb(25 28 36/.04),0 8px 24px -8px rgb(25 28 36/.12);color-scheme:light}
 .dark{${darkVars}}
 @media(prefers-color-scheme:dark){:root:not(.light){${darkVars}}}
 *{box-sizing:border-box}html,body{overflow-x:clip}body{font:500 14px/1.5 'Plus Jakarta Sans Variable','Plus Jakarta Sans',system-ui,sans-serif;margin:0;background:var(--hero);color:var(--fg);-webkit-font-smoothing:antialiased}
@@ -324,8 +325,7 @@ export function auth(env: { NETMAP_USER?: string; NETMAP_PASS?: string }): Serve
           if (req.method !== 'POST') return json(res, 405, { ok: false, message: 'Metode tidak didukung' })
           return void jsonFields(req).then((f) => {
             if (!f) return json(res, 400, { ok: false, message: 'Body JSON tidak valid' })
-            const [message, ok] = adminAction(f, user)
-            json(res, ok ? 200 : 400, { ok, message })
+            idempotent(req, res, 'users', () => { const [message, ok] = adminAction(f, user); return [ok ? 200 : 400, { ok, message }] })
           }).catch((e) => fail500(res, e))
         }
         if (path === '/api/account/password') {

@@ -10,6 +10,9 @@ export function acquireRenderer(canvas: HTMLCanvasElement, gl: GL): THREE.WebGLR
     const r = new THREE.WebGLRenderer({ canvas, context: gl, antialias: true })
     r.autoClear = false
     r.localClippingEnabled = true
+    r.shadowMap.enabled = true
+    r.shadowMap.type = THREE.PCFSoftShadowMap
+    r.shadowMap.autoUpdate = false
     e = { r, n: 0 }
     pool.set(gl, e)
   }

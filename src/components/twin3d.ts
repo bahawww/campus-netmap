@@ -2,8 +2,10 @@ import type { ExpressionSpecification } from 'maplibre-gl'
 import type Graph from 'graphology'
 import { shortestPath } from '../analysis'
 import { EXPLODE_DEFAULT, EXPLODE_MAX, Z_EXAG } from '../links'
-import type { ColorMode } from '../telemetry'
+import type { Pt } from '../geo'
+import type { ColorMode, DeviceTelemetryStatus } from '../telemetry'
 import type { TraceSel, TwinView, TwinViewState } from '../twinView'
+import type { Building, DeviceProps, Devices } from '../types'
 import type { SectionState } from './twin3dSection'
 export type { TraceSel, TwinView, TwinViewState }
 
@@ -126,6 +128,50 @@ export function createTween(initial: number, apply: (v: number) => void, ms = 45
     },
     set(v: number) { stop(); cur = v; apply(v) },
   }
+}
+
+// ── Tur Insiden NOC (daftar perangkat down/warn) ─────────────────────────────
+export interface IncidentStop {
+  id: string
+  name: string
+  status: 'down' | 'warn'
+  buildingId: string
+  buildingName: string
+  level: number
+  floorName: string
+  pt: Pt
+}
+
+export function buildIncidentStops(
+  devices: Devices,
+  buildings: readonly Building[],
+  statusOf: (d: DeviceProps) => DeviceTelemetryStatus,
+): IncidentStop[] {
+  const bMap = new Map(buildings.map((b) => [b.id, b]))
+  const stops: IncidentStop[] = []
+  for (const f of devices.features) {
+    const p = f.properties
+    if (p.level < 0) continue
+    const st = statusOf(p)
+    if (st !== 'down' && st !== 'warn') continue
+    const b = bMap.get(p.building)
+    const fl = b?.floors.find((x) => x.level === p.level)
+    stops.push({
+      id: p.id,
+      name: p.name,
+      status: st,
+      buildingId: p.building,
+      buildingName: b?.name ?? p.building,
+      level: p.level,
+      floorName: fl?.name?.trim() || `Lantai ${p.level + 1}`,
+      pt: f.geometry.coordinates as Pt,
+    })
+  }
+  stops.sort((a, b) => {
+    if (a.status !== b.status) return a.status === 'down' ? -1 : 1
+    return a.buildingName.localeCompare(b.buildingName) || a.level - b.level || a.name.localeCompare(b.name)
+  })
+  return stops
 }
 
 // Putar 360°: satu putaran penuh; berhenti saat pengguna menyentuh peta (pointer/roda/sentuh/tombol)

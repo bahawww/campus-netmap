@@ -4,7 +4,10 @@ import { useDataStore } from '../dataStore'
 import type { DeviceProps, Link } from '../types'
 import { portConflict } from '../links'
 import { poeUsage } from '../poe'
-import { cx, inputSm, select } from '../ui'
+import { Selector } from '@astryxdesign/core/Selector'
+import { TextInput } from '@astryxdesign/core/TextInput'
+import { cx } from '../ui'
+import { pct, unit } from '../format'
 
 // Panel port: kotak per port (hijau = terpakai, merah = bentrok/lebih dari satu kabel, abu = kosong). Klik port untuk lihat/ubah VLAN, catatan, dan memasang kabel.
 const num = (s?: string) => { const m = /(\d+)\s*$/.exec(s ?? ''); return m ? Number(m[1]) : null }
@@ -73,16 +76,20 @@ export default function PortGrid({ dev, links, names, devices, editable }: { dev
       {sel !== null && (
         <div className="enter mt-2 flex flex-col gap-2 rounded-ctl bg-(--color-surface) p-3">
           <div><strong className="font-title text-(--color-fg)">Port {sel}</strong> {cur.length === 0 && <small className="text-(--color-muted)">kosong</small>}</div>
-          {cur.map((l) => <div key={l.id}>→ {names[side(l).peer] ?? side(l).peer} <small className="text-(--color-muted)">port {(l.a === dev.id ? l.portB : l.portA) || '?'} · {l.kind}{cur.length > 1 ? ' · BENTROK' : ''}</small></div>)}
+          {cur.map((l) => <div key={l.id}>→ {names[side(l).peer] ?? side(l).peer} <small className="text-(--color-muted)">port {(l.a === dev.id ? l.portB : l.portA) || '?'} · {l.kind}{cur.length > 1 ? ' · bentrok' : ''}</small></div>)}
           {editable ? (
             <>
-              <label className="flex items-center gap-1.5">VLAN <input className={inputSm} value={info?.vlan ?? ''} placeholder="mis. 10" onChange={(e) => setInfo({ vlan: e.target.value })} /></label>
-              <label className="flex items-center gap-1.5">Catatan <input className={inputSm} value={info?.note ?? ''} placeholder="mis. uplink ke gedung B" onChange={(e) => setInfo({ note: e.target.value })} /></label>
+              <TextInput label="VLAN" size="sm" value={info?.vlan ?? ''} placeholder="mis. 10" onChange={(v) => setInfo({ vlan: v })} />
+              <TextInput label="Catatan" size="sm" value={info?.note ?? ''} placeholder="mis. uplink ke gedung B" onChange={(v) => setInfo({ note: v })} />
               {cur.length === 0 && loose.length > 0 && (
-                <select className={select} value="" onChange={(e) => { const l = mine.find((x) => x.id === e.target.value); if (l) updateLink(l.id, l.a === dev.id ? { portA: `${prefix}${sel}` } : { portB: `${prefix}${sel}` }) }}>
-                  <option value="">Pasang kabel ke port ini…</option>
-                  {loose.map((l) => <option key={l.id} value={l.id}>{names[side(l).peer] ?? side(l).peer} ({l.kind})</option>)}
-                </select>
+                <Selector
+                  label="Pasang kabel ke port ini"
+                  size="sm"
+                  placeholder="Pasang kabel ke port ini…"
+                  value={undefined}
+                  onChange={(v) => { const l = mine.find((x) => x.id === v); if (l) updateLink(l.id, l.a === dev.id ? { portA: `${prefix}${sel}` } : { portB: `${prefix}${sel}` }) }}
+                  options={loose.map((l) => ({ value: l.id, label: `${names[side(l).peer] ?? side(l).peer} (${l.kind})` }))}
+                />
               )}
             </>
           ) : (info?.vlan || info?.note) && <div><small className="text-(--color-muted)">{info.vlan ? `VLAN ${info.vlan}` : ''}{info.vlan && info.note ? ' · ' : ''}{info.note ?? ''}</small></div>}
@@ -94,8 +101,8 @@ export default function PortGrid({ dev, links, names, devices, editable }: { dev
             <strong className="font-title text-(--color-fg)">PoE</strong>
             <small className={cx('tabular-nums', poe.over ? 'text-(--color-error)' : poe.warn ? 'text-(--color-warning)' : 'text-(--color-muted)')}>
               {poe.budget !== null
-                ? `${Number(poe.used.toFixed(1))} / ${poe.budget} W (${Math.round(poe.pct ?? 0)}%)${poe.over ? ' · melebihi anggaran' : poe.warn ? ' · hampir penuh' : ''}`
-                : `${Number(poe.used.toFixed(1))} W terpakai`}
+                ? `${unit(poe.used, 'W', 1)} / ${unit(poe.budget, 'W')} (${pct(poe.pct ?? 0, 0)})${poe.over ? ' · melebihi anggaran' : poe.warn ? ' · hampir penuh' : ''}`
+                : `${unit(poe.used, 'W', 1)} terpakai`}
             </small>
           </div>
           {poe.budget !== null && (

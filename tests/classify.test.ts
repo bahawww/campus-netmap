@@ -67,7 +67,7 @@ describe('deteksi pola topologi', () => {
     const e = E('s1-a1', 's1-a2', 's1-a3')
     const p = classifyTopology(N('s1', 'a1', 'a2', 'a3'), e).patterns[0]
     expect(patternHealth(p, e, (id) => (id !== 's1' ? 'up' : 'down')).health).toBe('split')
-    expect(patternHealth(p, e, (id) => (id !== 'a1' ? 'up' : 'down'))).toEqual({ health: 'degraded', detail: '1 DOWN' })
+    expect(patternHealth(p, e, (id) => (id !== 'a1' ? 'up' : 'down'))).toEqual({ health: 'degraded', detail: '1 mati' })
     expect(patternHealth(p, e, () => 'down').health).toBe('down')
     expect(patternHealth(p, e, () => 'up').health).toBe('ok')
     // tidak dipantau = tidak diketahui: bukan ok, bukan down

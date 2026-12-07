@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { readQueryParam, reportPath, userPath, writeQueryParam } from '../src/router'
+import { isMapMorph, readQueryParam, reportPath, shouldTransition, userPath, writeQueryParam } from '../src/router'
 
 describe('query string helpers (useQueryState)', () => {
   it('readQueryParam membaca nilai valid dan mengembalikan default saat kosong atau tidak valid', () => {
@@ -30,5 +30,36 @@ describe('jalur seleksi panel terbelah', () => {
     expect(decodeURIComponent(userPath('rina.prasetyo').split('/')[2])).toBe('rina.prasetyo')
     expect(reportPath('gedung a/b')).toBe('/laporan/gedung%20a%2Fb')
     expect(reportPath('kampus')).toBe('/laporan/kampus')
+  })
+})
+
+describe('pudar halaman (M1): hanya saat segmen pertama berganti', () => {
+  it('ganti segmen memudar; detail di segmen yang sama, query saja, dan replace (J/K) tidak', () => {
+    expect(shouldTransition('/', '/alarm')).toBe(true)
+    expect(shouldTransition('/alarm/218', '/laporan')).toBe(true)
+    expect(shouldTransition('/perangkat/AP-1', '/digital-twin?node=AP-1')).toBe(true)
+    expect(shouldTransition('/alarm', '/alarm/218')).toBe(false)
+    expect(shouldTransition('/alarm/218', '/alarm/219')).toBe(false)
+    expect(shouldTransition('/alarm', '/alarm?tab=riwayat')).toBe(false)
+    expect(shouldTransition('/laporan', '/laporan#ekspor')).toBe(false)
+    expect(shouldTransition('/alarm/218', '/alarm/219', { replace: true })).toBe(false)
+    expect(shouldTransition('/alarm', '/laporan', { replace: true })).toBe(false)
+  })
+
+  it('opsi transition eksplisit tetap menang (morf peta netmap-map, atau dimatikan)', () => {
+    expect(shouldTransition('/perangkat/AP-1', '/perangkat/AP-2', { transition: true })).toBe(true)
+    expect(shouldTransition('/', '/alarm', { transition: false })).toBe(false)
+  })
+})
+
+describe('isMapMorph: View Transitions hanya untuk morf peta ke/dari digital twin', () => {
+  it('Ringkasan atau detail perangkat <-> digital twin: morf', () => {
+    expect(isMapMorph('/', '/digital-twin')).toBe(true)
+    expect(isMapMorph('/perangkat/AP-1', '/digital-twin?node=AP-1')).toBe(true)
+    expect(isMapMorph('/digital-twin', '/alarm')).toBe(true)
+  })
+  it('halaman lain: pudar masuk biasa', () => {
+    expect(isMapMorph('/', '/alarm')).toBe(false)
+    expect(isMapMorph('/alarm', '/perangkat')).toBe(false)
   })
 })

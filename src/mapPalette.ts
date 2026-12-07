@@ -56,7 +56,7 @@ export interface MapPalette {
   }
   // Gedung 3D kopong (three.js): pelat & dinding kaca tembus, tepi = garis tipis (edge) yang berganti warna status; lantai aktif kobalt, lantai di atasnya "hantu"
   // trace = jejak jalur kabel, dim = perangkat di luar jejak, body = badan perangkat netral (status lewat LED), step = anak tangga
-  b3d: { mass: string; massSel: string; slab: string; wall: string; curSlab: string; curWall: string; ghostSlab: string; ghostWall: string; step: string; edge: string; curEdge: string; trace: string; dim: string; body: string; light: { color: string; intensity: number; position: [number, number, number] } }
+  b3d: { mass: string; massSel: string; slab: string; wall: string; door: string; roof: string; column: string; glass: string; curSlab: string; curWall: string; ghostSlab: string; ghostWall: string; step: string; edge: string; curEdge: string; trace: string; dim: string; body: string; light: { color: string; intensity: number; position: [number, number, number] } }
   floor: {
     fill: string
     outline: string
@@ -117,7 +117,7 @@ export const MAP: Record<'light' | 'dark', MapPalette> = {
       maint: '#7A6A8C',
       warn: '#9A5F00',
       down: '#C2413A',
-      select: '#2B4FD6',
+      select: '#4962D1',
     },
     surface: {
       bg: '#FFFFFF',
@@ -132,7 +132,7 @@ export const MAP: Record<'light' | 'dark', MapPalette> = {
       onInk: '#FFFFFF',
       surfaceWarn: '#F6EAD0',
       surfaceError: '#F6E1DC',
-      accentFill: '#2B4FD6',
+      accentFill: '#4962D1',
       errorFill: '#C2413A',
       onFill: '#FFFFFF',
     },
@@ -159,10 +159,10 @@ export const MAP: Record<'light' | 'dark', MapPalette> = {
       outlineDown: '#C2413A',
       outlineUnknown: '#7B7F89',
     },
-    b3d: { mass: '#E4E7EE', massSel: '#CFD8F2', slab: '#A9B8DA', wall: '#7F8DAA', curSlab: '#2B4FD6', curWall: '#4A68DE', ghostSlab: '#B8C4E8', ghostWall: '#9AA6C0', step: '#79849C', edge: '#5E6A86', curEdge: '#2B4FD6', trace: '#2B4FD6', dim: '#B9BFCB', body: '#4A5368', light: { color: '#FFFFFF', intensity: 0.3, position: [1.5, 215, 45] } },
+    b3d: { mass: '#E4E7EE', massSel: '#CFD8F2', slab: '#D2D8E6', wall: '#707E9E', door: '#8C6A4A', roof: '#C2CADB', column: '#8B97B0', glass: '#7EA2D6', curSlab: '#C6D2F2', curWall: '#5870C8', ghostSlab: '#B5C2E2', ghostWall: '#7686AD', step: '#6B7898', edge: '#47536E', curEdge: '#4962D1', trace: '#4962D1', dim: '#B9BFCB', body: '#4A5368', light: { color: '#FFFFFF', intensity: 0.3, position: [1.5, 215, 45] } },
     floor: {
       fill: '#FFFFFF',
-      outline: '#2B4FD6',
+      outline: '#4962D1',
     },
     room: {
       roomFill: '#FFFFFF',
@@ -215,7 +215,7 @@ export const MAP: Record<'light' | 'dark', MapPalette> = {
       maint: '#B79AD0',
       warn: '#E3A04A',
       down: '#F27A72',
-      select: '#8CA3F7',
+      select: '#7A91E6',
     },
     surface: {
       bg: '#12141A',
@@ -230,7 +230,7 @@ export const MAP: Record<'light' | 'dark', MapPalette> = {
       onInk: '#EEF0F4',
       surfaceWarn: '#2B2012',
       surfaceError: '#3A1E22',
-      accentFill: '#2B4FD6',
+      accentFill: '#4962D1',
       errorFill: '#C2413A',
       onFill: '#FFFFFF',
     },
@@ -257,10 +257,10 @@ export const MAP: Record<'light' | 'dark', MapPalette> = {
       outlineDown: '#F27A72',
       outlineUnknown: '#6A6F7C',
     },
-    b3d: { mass: '#3A4256', massSel: '#34478C', slab: '#8796C0', wall: '#9AA6C8', curSlab: '#6D8BFF', curWall: '#7F9BFF', ghostSlab: '#7C8DB8', ghostWall: '#8A97BA', step: '#8896BA', edge: '#A3ADC8', curEdge: '#7F9BFF', trace: '#8FA8FF', dim: '#454D60', body: '#C3CBDB', light: { color: '#FFFFFF', intensity: 0.4, position: [1.5, 215, 45] } },
+    b3d: { mass: '#3A4256', massSel: '#34478C', slab: '#4C5670', wall: '#8B99BD', door: '#C99A6B', roof: '#3C455C', column: '#697694', glass: '#6B88BA', curSlab: '#4B63A6', curWall: '#9CB4FF', ghostSlab: '#6E7FA8', ghostWall: '#9AAAD0', step: '#92A0C4', edge: '#B4BED8', curEdge: '#8FA8FF', trace: '#8FA8FF', dim: '#454D60', body: '#C3CBDB', light: { color: '#FFFFFF', intensity: 0.4, position: [1.5, 215, 45] } },
     floor: {
       fill: '#161922',
-      outline: '#8CA3F7',
+      outline: '#7A91E6',
     },
     room: {
       roomFill: '#1F232D',

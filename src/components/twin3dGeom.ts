@@ -4,8 +4,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { open, pointInRing, type Pt } from '../geo'
 import type { DeviceType } from '../types'
 import { DEVICE_SIZE } from './deviceModels3d'
-import { SLAB_H, type StoreyFeature } from './storeys3d'
-import { clipRayToPlanes, type PlaneSpec } from './twin3dSection'
+import { SLAB_H, type RoomHealth, type StoreyFeature, type TwinRoomFloor } from './storeys3d'
+import { clipRayToPlanes, type PlaneSpec, type SectionBounds } from './twin3dSection'
 
 // Kerangka lokal RTC gedung: x timur, y utara, z atas (meter skala jangkar) relatif jangkar, supaya float32 tidak bergetar di zoom dekat.
 // Lewat Mercator (bukan mPerDeg) agar persis menempel peta & kabel: model = translate(jangkar)·scale(s, −s, s), s = mercator/meter.
@@ -54,6 +54,72 @@ function expAttrs(g: THREE.BufferGeometry, n: number, p: Exp, top: (i: number) =
   g.setAttribute('aMeta', new THREE.BufferAttribute(meta, 2))
 }
 
+// Rentang w ruang-klip (near, far) dari 8 sudut kotak gedung untuk kabut kedalaman per frame; (0, 0) bila tak valid
+export function depthFogRange(bounds: SectionBounds | null, m: THREE.Matrix4, out = new THREE.Vector2()): THREE.Vector2 {
+  if (!bounds) return out.set(0, 0)
+  const e = m.elements
+  let lo = Infinity, hi = -Infinity
+  const xs = [bounds.minX, bounds.maxX], ys = [bounds.minY, bounds.maxY], zs = [bounds.minZ, bounds.maxZ]
+  for (const x of xs) for (const y of ys) for (const z of zs) {
+    const w = e[3] * x + e[7] * y + e[11] * z + e[15]
+    if (w < lo) lo = w
+    if (w > hi) hi = w
+  }
+  if (!Number.isFinite(lo) || !Number.isFinite(hi) || hi <= 0) return out.set(0, 0)
+  const near = Math.max(lo, 1e-6)
+  return hi > near + 1e-5 ? out.set(near, hi) : out.set(0, 0)
+}
+
+export type { RoomHealth, TwinRoomFloor }
+export const ROOM_FLOOR_LIFT = 0.003 // m di atas pelat lantai, di bawah bayangan perangkat (0.005)
+const ROOM_ALPHA: Record<RoomHealth, number> = { down: 0.36, warn: 0.28, up: 0.14, unknown: 0.1 }
+// Alpha per tier [biasa, aktif, hantu] untuk gedung terpilih di twin3dScene
+export const A_SLAB: [number, number, number] = [1, 1, 0.24]
+export const A_WALL: [number, number, number] = [1, 1, 0.36]
+export const A_DOOR: [number, number, number] = [1, 1, 0.4]
+export const A_STEP: [number, number, number] = [1, 1, 0.5]
+export const A_EDGE: [number, number, number] = [0.38, 1, 0.22]
+export const A_WALL_EDGE: [number, number, number] = [0.22, 0.36, 0.12]
+export const A_ROOF: [number, number, number] = [0.94, 0.94, 0.28]
+export const A_COLUMN: [number, number, number] = [1, 1, 0.38]
+
+// Lantai ruangan tipis di atas pelat: satu geometri gabungan dengan warna verteks + aAlpha + aExp/aMeta agar ikut terurai & kabut kedalaman
+export function roomFloorGeometry(list: TwinRoomFloor[], toLocal: ToLocal, colors: Record<RoomHealth, string>): THREE.BufferGeometry | null {
+  const colMap: Record<RoomHealth, THREE.Color> = {
+    up: new THREE.Color(colors.up),
+    warn: new THREE.Color(colors.warn),
+    down: new THREE.Color(colors.down),
+    unknown: new THREE.Color(colors.unknown),
+  }
+  const parts: THREE.BufferGeometry[] = []
+  const off = SLAB_H + ROOM_FLOOR_LIFT
+  for (const r of list) {
+    const pts = r.ring.map(toLocal)
+    if (pts.length < 3) continue
+    const g = new THREE.ShapeGeometry(new THREE.Shape(v2(pts)), 1)
+    g.deleteAttribute('uv')
+    const n = g.attributes.position.count
+    const exp = new Float32Array(n * 4), meta = new Float32Array(n * 2), alpha = new Float32Array(n), col = new Float32Array(n * 3)
+    const c = colMap[r.health], a = ROOM_ALPHA[r.health]
+    for (let i = 0; i < n; i++) {
+      exp.set([r.z0, off, off, 0], i * 4)
+      meta[i * 2] = r.level
+      meta[i * 2 + 1] = 1
+      alpha[i] = a
+      col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b
+    }
+    g.setAttribute('aExp', new THREE.BufferAttribute(exp, 4))
+    g.setAttribute('aMeta', new THREE.BufferAttribute(meta, 2))
+    g.setAttribute('aAlpha', new THREE.BufferAttribute(alpha, 1))
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3))
+    parts.push(g)
+  }
+  if (!parts.length) return null
+  const out = parts.length === 1 ? parts[0] : mergeGeometries(parts, false)
+  if (parts.length > 1) for (const p of parts) p.dispose()
+  return out
+}
+
 // Prisma pelat/dinding/anak tangga digabung jadi satu geometri. Lubang (void, halaman dalam) = Shape.holes, tanpa CSG.
 // z di buffer hanya penanda alas (0) / puncak (1); tinggi sebenarnya dihitung shader dari aExp + aMeta.
 export function prismGeometry(feats: StoreyFeature[], toLocal: ToLocal): THREE.BufferGeometry | null {
@@ -74,14 +140,19 @@ export function prismGeometry(feats: StoreyFeature[], toLocal: ToLocal): THREE.B
   return out
 }
 
-// Garis tepi tipis (satu LineSegments): cincin atas+bawah pelat (luar & lubang), cincin atas dinding
+// Garis tepi tipis (satu LineSegments): cincin atas+bawah pelat (luar & halaman dalam; lubang void dilewati), cincin atas dinding
 export function edgeGeometry(feats: StoreyFeature[], toLocal: ToLocal): THREE.BufferGeometry | null {
   const xyz: number[] = [], exp: number[] = [], meta: number[] = []
   for (const ft of feats) {
     const p = ft.properties
-    for (const r of rings(ft, toLocal)) for (const top of p.kind === 'slab' ? [false, true] : [true]) {
-      for (let i = 0; i < r.length; i++) {
-        for (const q of [r[i], r[(i + 1) % r.length]]) { xyz.push(q[0], q[1], 0); exp.push(p.z0, p.off, p.offTop, p.fh); meta.push(p.level, top ? 1 : 0) }
+    const rs = rings(ft, toLocal)
+    const lim = p.kind === 'slab' ? Math.min(p.edgeRings ?? 1, rs.length) : rs.length
+    for (let ri = 0; ri < lim; ri++) {
+      const r = rs[ri]
+      for (const top of p.kind === 'slab' ? [false, true] : [true]) {
+        for (let i = 0; i < r.length; i++) {
+          for (const q of [r[i], r[(i + 1) % r.length]]) { xyz.push(q[0], q[1], 0); exp.push(p.z0, p.off, p.offTop, p.fh); meta.push(p.level, top ? 1 : 0) }
+        }
       }
     }
   }
@@ -93,15 +164,20 @@ export function edgeGeometry(feats: StoreyFeature[], toLocal: ToLocal): THREE.Bu
   return g
 }
 
-// Segmen tepi atas pelat untuk garis tebal lantai aktif: pos 6 angka/segmen, seg = (z0, offTop, level); fh pelat = 0
+// Segmen tepi atas pelat untuk garis tebal lantai aktif (lubang void dilewati): pos 6 angka/segmen, seg = (z0, offTop, level); fh pelat = 0
 export function slabTopSegments(feats: StoreyFeature[], toLocal: ToLocal): { pos: Float32Array; seg: Float32Array } {
   const pos: number[] = [], seg: number[] = []
   for (const ft of feats) {
     if (ft.properties.kind !== 'slab') continue
-    for (const r of rings(ft, toLocal)) for (let i = 0; i < r.length; i++) {
-      const a = r[i], b = r[(i + 1) % r.length]
-      pos.push(a[0], a[1], 0, b[0], b[1], 0)
-      seg.push(ft.properties.z0, ft.properties.offTop, ft.properties.level)
+    const rs = rings(ft, toLocal)
+    const lim = Math.min(ft.properties.edgeRings ?? 1, rs.length)
+    for (let ri = 0; ri < lim; ri++) {
+      const r = rs[ri]
+      for (let i = 0; i < r.length; i++) {
+        const a = r[i], b = r[(i + 1) % r.length]
+        pos.push(a[0], a[1], 0, b[0], b[1], 0)
+        seg.push(ft.properties.z0, ft.properties.offTop, ft.properties.level)
+      }
     }
   }
   return { pos: new Float32Array(pos), seg: new Float32Array(seg) }
@@ -206,4 +282,18 @@ export function slabLevelOnRay(ray: THREE.Ray, polys: readonly PickPoly[], tier:
     if (tr === 2) { if (t < gt) { gt = t; ghost = q.level } } else if (t < bt) { bt = t; best = q.level }
   }
   return best ?? ghost
+}
+
+// Piringan radial lembut (alpha di kanal hijau untuk alphaMap): 1 di tengah, turun mulus ke 0 di tepi
+export function softDisc(n = 64): THREE.DataTexture {
+  const px = new Uint8Array(n * n * 4)
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const dx = (i + 0.5) / n * 2 - 1, dy = (j + 0.5) / n * 2 - 1, t = Math.max(0, 1 - (dx * dx + dy * dy))
+    const v = Math.round(t * t * 255), o = (j * n + i) * 4
+    px[o] = px[o + 1] = px[o + 2] = v
+    px[o + 3] = 255
+  }
+  const tex = new THREE.DataTexture(px, n, n)
+  tex.needsUpdate = true
+  return tex
 }

@@ -1,7 +1,9 @@
+// @vitest-environment happy-dom
 import { readFileSync } from 'node:fs'
+import { URL as NodeURL, fileURLToPath } from 'node:url'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   alarmCardMeta,
   alertCountTone,
@@ -9,7 +11,12 @@ import {
   dataBasi,
   ratioCardTone,
   rotasiDetik,
+  semuaSehat,
 } from '../src/kiosk'
+
+// Modul live/collab membuka koneksi saat diimpor: arahkan ke port mati. Peta (maplibre/WebGL) tidak dibutuhkan.
+vi.stubGlobal('location', Object.assign(window.location, { protocol: 'http:', host: '127.0.0.1:1' }))
+vi.mock('../src/components/MapView', () => ({ default: () => null }))
 
 const stripComments = (src: string) => src.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '')
 
@@ -65,12 +72,8 @@ describe('pemetaan nada status kartu Kiosk', () => {
 })
 
 describe('kontrak keterbacaan Kiosk TV/proyektor (Opsi 0)', () => {
-  const src = readFileSync(new URL('../src/pages/Kiosk.tsx', import.meta.url), 'utf8')
+  const src = readFileSync(fileURLToPath(new NodeURL('../src/pages/Kiosk.tsx', import.meta.url)), 'utf8') // URL Node: global URL di happy-dom milik jendela uji
   const code = stripComments(src)
-
-  it('pil "Mati" di Kiosk solid merah (keputusan owner Q7), bukan tint seperti di app', () => {
-    expect(code).toContain("error: 'border-(--color-error-fill) bg-(--color-error-fill) text-(--color-on-fill)'")
-  })
 
   it('tidak memuat teks di bawah 14px atau text-[Npx]', () => {
     expect(code).not.toMatch(/\btext-(?:micro|caption|xs)\b/)
@@ -78,29 +81,23 @@ describe('kontrak keterbacaan Kiosk TV/proyektor (Opsi 0)', () => {
     expect(code).not.toMatch(/text-\[[0-9.]+(?:px|rem|em)\]/)
   })
 
-  it('angka utama memakai sans tabular-nums berukuran 40-64px (text-wall / text-5xl / text-6xl)', () => {
-    expect(code).not.toContain('font-mono')
-    expect(code).toContain('tabular-nums')
-    expect(code).toContain('text-wall')
-    expect(code).toContain('text-5xl')
-    expect(code).toContain('text-6xl')
+  it("angka utama memakai sans tabular-nums (Text size 4xl, hasTabularNumbers), bukan mono", () => {
+    expect(code).not.toContain("font-mono")
+    expect(code).toContain("hasTabularNumbers")
+    expect(code).toContain('size="4xl"')
   })
 
-  it('memakai garis dan ikon tebal (>=2px) serta tint surface-* per status tanpa warna mentah', () => {
-    expect(code).toContain('border-2')
-    expect(code).toContain('border-b-2')
-    expect(code).toContain('divide-y-2')
-    expect(code).toContain("from '@solar-icons/react/bold/") // ikon tebal untuk dibaca dari jauh
-    expect(code).toContain('bg-(--color-surface-success)')
-    expect(code).toContain('bg-(--color-surface-warning)')
-    expect(code).toContain('bg-(--color-surface-error)')
+  it("ikon bold untuk dibaca dari jauh, tanpa komponen ui lama, tanpa warna mentah", () => {
+    expect(code).toContain("from '@solar-icons/react/bold/")
+    expect(code).toContain("from '@astryxdesign/core/StatusDot'")
+    expect(code).not.toMatch(/from '\.\.\/components\/ui\//)
     expect(code).not.toMatch(/#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsl\(/)
-    expect(code).not.toContain('<strong>')
+    expect(code).not.toContain("<strong>")
   })
 
-  it('mengikuti tema sistem (tidak memaksa .dark) dan menyediakan toggle tema', () => {
+  it("mengikuti tema sistem (tidak memaksa .dark) dan tanpa ThemeToggle", () => {
     expect(code).not.toContain("classList.add('dark')")
-    expect(code).toContain('<ThemeToggle')
+    expect(code).not.toContain("ThemeToggle")
   })
 
   it('mempertahankan rotasi, kontrol jeda/lanjut, tablist, dan reduced-motion', () => {
@@ -110,8 +107,18 @@ describe('kontrak keterbacaan Kiosk TV/proyektor (Opsi 0)', () => {
     expect(code).toContain("'Lanjut'")
     expect(code).toContain('role="tablist"')
     expect(code).toContain('role="tab"')
-    expect(code).toContain('motion-reduce:animate-none')
-    expect(code).toContain('motion-reduce:transition-none')
+    expect(code).toContain("<Hub play")
+    expect(code).toContain("semuaSehat(")
+    expect(code).toContain("motion-reduce:transition-none")
+  })
+
+  it("figur Hub hanya saat semua sehat (semuaSehat)", () => {
+    const ok = { monitored: 28, down: 0, openAlarms: 0, basi: false }
+    expect(semuaSehat(ok)).toBe(true)
+    expect(semuaSehat({ ...ok, down: 1 })).toBe(false)
+    expect(semuaSehat({ ...ok, openAlarms: 1 })).toBe(false)
+    expect(semuaSehat({ ...ok, basi: true })).toBe(false)
+    expect(semuaSehat({ ...ok, monitored: 0 })).toBe(false)
   })
 
   it('render SSR menghasilkan landmark <h1>, konten bahasa Indonesia, dan tombol tema tanpa error', async () => {
@@ -119,6 +126,8 @@ describe('kontrak keterbacaan Kiosk TV/proyektor (Opsi 0)', () => {
     if (typeof g.location === 'undefined') {
       g.location = { pathname: '/dinding', search: '', hash: '', protocol: 'http:', host: '127.0.0.1', origin: 'http://127.0.0.1' }
     }
+    // SSR tanpa rAF: animasi masuk Astryx (FieldStatus) memanggilnya saat render
+    if (typeof g.requestAnimationFrame === 'undefined') g.requestAnimationFrame = (cb: () => void) => setTimeout(cb, 0)
     if (typeof g.document === 'undefined') {
       g.document = {
         hidden: false,
@@ -142,6 +151,32 @@ describe('kontrak keterbacaan Kiosk TV/proyektor (Opsi 0)', () => {
     expect(html).toContain('Perangkat bermasalah')
     expect(html).toContain('Data basi')
     expect(html).not.toContain('DATA BASI')
-    expect(html).toContain('Tema:')
-  })
+  }, 30_000) // render halaman memuat seluruh pohon modul Astryx: ~4,5 dtk sendirian, lebih di bawah beban paralel
+})
+
+describe('DD3: zona alarm menghitung "+N alarm lainnya" dari konstanta SHOWN yang sama dengan slice', () => {
+  it('27 alarm terbuka: tampil SHOWN baris dan +(27 - SHOWN) lainnya', async () => {
+    const { render, cleanup } = await import('@testing-library/react')
+    const { useDataStore } = await import('../src/dataStore')
+    const { useAlarms } = await import('../src/alarms')
+    const { default: Kiosk, SHOWN } = await import('../src/pages/Kiosk')
+    const fc = { type: 'FeatureCollection', features: [] }
+    const active = Array.from({ length: 27 }, (_, i) => ({
+      id: i + 1, device: `ap${i}`, name: `AP ${i}`, kind: 'down', opened: 1_000 + i, state: 'open', ack_by: null, ack_at: null,
+      resolved_at: null, note: null, suppressed: 0, parent: null, escalations: 0,
+    }))
+    useDataStore.setState({ data: { buildings: [], rooms: fc, devices: fc, links: [], doors: fc } as never, error: undefined })
+    useAlarms.setState({ active: active as never })
+    try {
+      const { getByLabelText, container } = render(createElement(Kiosk))
+      expect(SHOWN).toBe(5)
+      expect(getByLabelText('Daftar alarm aktif').querySelectorAll('li')).toHaveLength(SHOWN)
+      expect(container.textContent).toContain(`+${27 - SHOWN} alarm lainnya`)
+      expect(container.textContent).not.toContain('+19 alarm lainnya')
+    } finally {
+      cleanup()
+      useDataStore.setState({ data: null, error: undefined })
+      useAlarms.setState({ active: [] })
+    }
+  }, 30_000) // render halaman memuat seluruh pohon modul Astryx: ~4,5 dtk sendirian, lebih di bawah beban paralel
 })

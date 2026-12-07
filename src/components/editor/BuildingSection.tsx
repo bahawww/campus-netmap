@@ -1,15 +1,16 @@
 import { Merge, SquareDashed, X } from '../../icons'
 import { sizeM, type Pt } from '../../geo'
 import { check, chk, cx, err, h2, hint, input, list as listCls, row, section, select as selectCls, sub, summary, tools } from '../../ui'
-import { Button, IconButton } from '../ui/Button'
-import { Segmented } from '../ui/Segmented'
-import { InlineConfirm } from '../ui/InlineConfirm'
+import { Button, IconButton } from './controls'
+import { Segmented } from './controls'
+import { ConfirmAction } from '../ConfirmAction'
 import { type EditorCtx } from './ctx'
 import { ColorPick } from './shared'
 import FloorShape from './FloorShape'
 import { DEF } from './consts'
 import { resolveStoredColor } from '../../mapPalette'
 import { num, unit } from '../../format'
+import type { ColumnMode, FacadeMode } from '../../types'
 
 export default function BuildingSection({ ctx }: { ctx: EditorCtx }) {
   const { setBuilding, data, renameBuilding, removeBuilding, updateBuilding, mergeBuildings, removeHole, ed, tool, setTool, draft, mergeBl, setMergeBl, mergeMsg, setMergeMsg, building, floors, bsize, bmode } = ctx
@@ -24,9 +25,9 @@ export default function BuildingSection({ ctx }: { ctx: EditorCtx }) {
         block
         className="my-1"
         options={[
-          { value: 'rooms', label: 'Ruangan', title: 'Gambar dan ubah ruangan, tangga, pintu, perangkat di lantai aktif' },
-          { value: 'building', label: 'Gedung', title: 'Ubah bentuk, ukuran, dan posisi denah gedung' },
-          { value: 'floor', label: 'Lantai', title: 'Ubah bentuk, ukuran, dan posisi lantai aktif di dalam denah gedung (lantai bawah boleh lebih kecil)' },
+          { value: 'rooms', label: 'Ruangan' },
+          { value: 'building', label: 'Gedung' },
+          { value: 'floor', label: 'Lantai' },
         ]}
       />
       <label className={chk}>Gedung aktif
@@ -108,6 +109,24 @@ export default function BuildingSection({ ctx }: { ctx: EditorCtx }) {
         </div>
       )}
       <details className={section}>
+        <summary className={summary}>Fasad &amp; kolom 3D</summary>
+        <label className={chk}>Fasad kaca 3D
+          <select className={selectCls} value={building.facade ?? 'auto'} onChange={(e) => updateBuilding(building.id, { facade: e.target.value === 'auto' ? undefined : (e.target.value as FacadeMode) })}>
+            <option value="auto">Otomatis (gedung ≥ 3 lantai)</option>
+            <option value="glass">Selalu kaca</option>
+            <option value="none">Tanpa fasad kaca</option>
+          </select>
+        </label>
+        <label className={chk}>Kolom struktur 3D
+          <select className={selectCls} value={building.columns ?? 'auto'} onChange={(e) => updateBuilding(building.id, { columns: e.target.value === 'auto' ? undefined : (e.target.value as ColumnMode) })}>
+            <option value="auto">Otomatis (sudut &amp; bentang)</option>
+            <option value="corners">Sudut utama saja</option>
+            <option value="none">Tanpa kolom</option>
+          </select>
+        </label>
+        <p className={hint}>Ruangan dengan material tembok Kaca tetap dirender berkaca di 3D meski fasad gedung dimatikan.</p>
+      </details>
+      <details className={section}>
         <summary className={summary}>Gabung atau hapus gedung</summary>
         {data.buildings.length > 1 ? (
           <>
@@ -119,7 +138,7 @@ export default function BuildingSection({ ctx }: { ctx: EditorCtx }) {
               const ids = mergeBl.filter((id) => data.buildings.some((b) => b.id === id))
               return <>
                 <div className={cx(row, 'flex-wrap')}>
-                  <InlineConfirm
+                  <ConfirmAction
                     variant="secondary"
                     size="md"
                     disabled={!ids.length}
@@ -142,7 +161,7 @@ export default function BuildingSection({ ctx }: { ctx: EditorCtx }) {
             })()}
           </>
         ) : <p className={hint}>Gabung butuh minimal 2 gedung.</p>}
-        <InlineConfirm
+        <ConfirmAction
           variant="danger"
           size="md"
           className="mt-2"

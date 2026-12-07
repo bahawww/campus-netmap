@@ -1,5 +1,5 @@
 import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronDown, ChevronRight, Maximize2 } from '../icons'
+import { ChevronDown, ChevronRight, Maximize2, X } from '../icons'
 import { useShallow } from 'zustand/react/shallow'
 import { Background, BaseEdge, EdgeLabelRenderer, Handle, MiniMap, Position, ReactFlow, ReactFlowProvider, useNodesInitialized, useReactFlow, type Edge, type EdgeProps, type Node, type NodeProps } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
@@ -12,8 +12,10 @@ import type { DeviceProps, DeviceType, LinkKind } from '../types'
 import { NODE_W, NODE_H, layoutTopology, type Layout, type Ring, type Route, type TEdge, type TNode } from '../topology/layout'
 import { KIND_NAME, classifyTopology, patternHealth, type Health, type Pattern, type PatternKind } from '../topology/classify'
 import { useTheme } from '../theme'
-import { btn, check, cx, floating, input } from '../ui'
-import { Segmented } from './ui/Segmented'
+import { check, cx, floating, input } from '../ui'
+import { Button } from '@astryxdesign/core/Button'
+import { IconButton } from '@astryxdesign/core/IconButton'
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { floorName } from '../dataUtil'
 import { MAP } from '../mapPalette'
 import DeviceIcon from './DeviceIcon'
@@ -267,7 +269,7 @@ function Canvas({ layout, devices, data, allLabels, showAp, query, ringHealth, h
       const lit = hl?.links.includes(l.id)
       const backbone = m.scope === 'backbone'
       const text = `${ringEdge.has(l.id) ? 'Ring · ' : ''}${backbone ? 'Backbone · ' : m.scope === 'cross-floor' ? 'Antar lantai · ' : ''}${KIND_LABEL[l.kind]} · ${unit(m.meters, 'm', 0)}${l.portA || l.portB ? ` · ${l.portA ?? '?'} ↔ ${l.portB ?? '?'}` : ''}`
-      const tip = `${a.properties.name} ↔ ${b.properties.name}\n${text}${l.label ? `\n${l.label}` : ''}${down ? '\nSalah satu ujung DOWN' : ''}`
+      const tip = `${a.properties.name} ↔ ${b.properties.name}\n${text}${l.label ? `\n${l.label}` : ''}${down ? '\nSalah satu ujung mati' : ''}`
       return [{
         id: l.id, source: l.a, target: l.b, type: 'wire', selectable: false, focusable: false, zIndex: lit ? 3 : 0,
         data: { d: rounded(r.points), labelPos: midOfLongest(r.points), kind: l.kind, down, backbone, ring: ringEdge.has(l.id), text, tip, hl: lit ? hl!.kind : null, showLabel: allLabels } satisfies WireData,
@@ -362,14 +364,14 @@ function Canvas({ layout, devices, data, allLabels, showAp, query, ringHealth, h
             <DeviceIcon type={selDev.type} className="mt-0.5 size-4 shrink-0" />
             <b className="min-w-0 flex-1 truncate text-body font-title text-(--color-fg)">{selDev.name}</b>
             <span className="flex-none rounded-full border border-(--color-border) bg-(--color-surface) px-1.5 py-px text-micro text-(--color-muted)">{TYPE_LABEL[selDev.type]}</span>
-            <button type="button" className={btn('ghost', 'sm')} aria-label="Tutup" onClick={() => setSel(null)}>✕</button>
+            <IconButton label="Tutup" variant="ghost" size="sm" icon={<X aria-hidden="true" className="size-4 shrink-0" />} onClick={() => setSel(null)} />
           </div>
           <div>{selDev.ip || 'tanpa IP'} · {STATUS_TEXT[effStatus(selDev, live)]}</div>
           <div className="truncate tabular-nums">{where(selDev)} · {usedPorts.get(selDev.id) ?? 0} kabel</div>
           <div className="mt-2 flex flex-wrap gap-1.5">
-            <button type="button" className={btn('primary', 'sm')} onClick={() => goMap(selDev.id)}>Buka di peta</button>
-            <button type="button" className={btn('default', 'sm')} disabled={!nearestRouter} title={nearestRouter ? 'Jalur terpendek ke router terdekat' : 'Tidak ada jalur ke router'} onClick={runPath}>Jejak jalur</button>
-            <button type="button" className={btn('default', 'sm')} onClick={() => runImpact(selDev.id)}>Dampak jika mati</button>
+            <Button label="Buka di peta" variant="primary" size="sm" onClick={() => goMap(selDev.id)} />
+            <Button label="Jejak jalur" size="sm" isDisabled={!nearestRouter} tooltip={nearestRouter ? 'Jalur terpendek ke router terdekat' : 'Tidak ada jalur ke router'} onClick={runPath} />
+            <Button label="Dampak jika mati" size="sm" onClick={() => runImpact(selDev.id)} />
           </div>
         </div>
       )}
@@ -421,7 +423,7 @@ function Inner({ data }: { data: Data }) {
       // jumlah rangkaian UP melingkar = jumlah transisi DOWN→UP
       let runs = 0
       up.forEach((u, i) => { if (u && !up[(i - 1 + up.length) % up.length]) runs++ })
-      out.set(r.id, runs > 1 ? { health: 'split', detail: `${runs} bagian` } : { health: 'degraded', detail: `${downN} DOWN` })
+      out.set(r.id, runs > 1 ? { health: 'split', detail: `${runs} bagian` } : { health: 'degraded', detail: `${downN} mati` })
     }
     return out
   }, [layout, devices, live])
@@ -477,20 +479,14 @@ function Inner({ data }: { data: Data }) {
           <input className={cx(input, 'w-48 py-1')} name="query" aria-label="Cari perangkat di topologi" type="search" placeholder="Cari perangkat, IP, ruang…" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setQuery('') }} />
         </form>
         {q && <small className="text-(--color-muted) tabular-nums">{matches.length} cocok</small>}
-        <Segmented
-          label="Arah tata letak"
-          value={dir}
-          onChange={(v) => { setDir(v); save('netmap-topo-dir', v) }}
-          size="sm"
-          options={[
-            { value: 'DOWN', label: '↓ Atas-bawah', title: 'Atas → bawah' },
-            { value: 'RIGHT', label: '→ Kiri-kanan', title: 'Kiri → kanan' },
-          ]}
-        />
+        <SegmentedControl label="Arah tata letak" value={dir} onChange={(v) => { setDir(v as typeof dir); save('netmap-topo-dir', v) }} size="sm">
+          <SegmentedControlItem value="DOWN" label="↓ Atas-bawah" />
+          <SegmentedControlItem value="RIGHT" label="→ Kiri-kanan" />
+        </SegmentedControl>
         <label className="flex cursor-pointer items-center gap-1.5"><input type="checkbox" className={check} checked={grouped} onChange={(e) => { setGrouped(e.target.checked); save('netmap-topo-group', e.target.checked ? '1' : '0') }} /> Per gedung</label>
         <label className="flex cursor-pointer items-center gap-1.5"><input type="checkbox" className={check} checked={showAp} onChange={(e) => setShowAp(e.target.checked)} /> Tampilkan AP</label>
         <label className="flex cursor-pointer items-center gap-1.5"><input type="checkbox" className={check} checked={allLabels} onChange={(e) => setAllLabels(e.target.checked)} /> Label kabel</label>
-        <button type="button" className={btn('default', 'sm')} onClick={() => rf.fitView({ padding: 0.12, duration: 400, maxZoom: 1.2 })} title="Pas ke layar" aria-label="Pas ke layar"><Maximize2 aria-hidden="true" className="size-4 shrink-0" /></button>
+        <IconButton label="Pas ke layar" size="sm" icon={<Maximize2 aria-hidden="true" className="size-4 shrink-0" />} onClick={() => rf.fitView({ padding: 0.12, duration: 400, maxZoom: 1.2 })} />
         {cls.patterns.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Pola topologi">
             <span className="font-title text-(--color-fg)" title={`Dideteksi otomatis dari semua perangkat dan kabel (termasuk AP).${cls.isolated.length ? `\n${cls.isolated.length} perangkat belum tersambung.` : ''}`}>Topologi: {cls.overall}</span>

@@ -3,6 +3,8 @@ import type { FeatureCollection, LineString, Point, Polygon } from 'geojson'
 export type DeviceType = 'router' | 'switch' | 'ap' | 'server'
 export type WifiBand = '2.4' | '5' | '6'
 export type WallMaterial = 'drywall' | 'brick' | 'concrete' | 'glass'
+export type FacadeMode = 'auto' | 'glass' | 'none'
+export type ColumnMode = 'auto' | 'corners' | 'none'
 
 export interface Floor {
   color?: string // warna lantai (pelat lantai saat lantai ini dibuka)
@@ -29,6 +31,8 @@ export interface FloorPlan {
 
 export interface Building {
   color?: string // warna gedung di tampilan ringkasan/zoom jauh
+  facade?: FacadeMode // fasad kaca eksterior 3D: 'auto' (gedung >= 3 lantai berruangan, skip void/tangga/pintu) | 'glass' | 'none'
+  columns?: ColumnMode // kolom struktur 3D: 'auto' (sudut utama + bentang panjang, >= 2 lantai) | 'corners' | 'none'
   id: string
   name: string
   center: [number, number]

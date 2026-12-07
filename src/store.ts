@@ -3,6 +3,7 @@ import type { DeviceType } from './types'
 
 export type SideTab = 'jelajah' | 'live' | 'alat'
 export type StatusFilter = 'all' | 'down'
+const FLASH_MS = 1500
 
 interface MapState {
   view: 'peta' | 'topologi'
@@ -34,6 +35,10 @@ interface MapState {
   select: (id: string | null, level?: number, buildingId?: string) => void
   toggleType: (t: DeviceType) => void
   setQuery: (q: string) => void
+  rejected: string[] // id entitas yang baru ditolak server (kedip merah di peta, ~1,5 dtk)
+  flashRejected: (ids: string[]) => void
+  focus3d: { id: string; seq: number } | null
+  requestFocus3d: (id: string) => void
 }
 
 export const useMapStore = create<MapState>((set) => ({
@@ -70,4 +75,12 @@ export const useMapStore = create<MapState>((set) => ({
   }),
   toggleType: (t) => set((s) => ({ types: { ...s.types, [t]: !s.types[t] } })),
   setQuery: (query) => set({ query }),
+  rejected: [],
+  // Hanya menghapus kedipnya sendiri: kedip yang lebih baru tidak dipotong timer yang lama
+  flashRejected: (rejected) => {
+    set({ rejected })
+    setTimeout(() => set((s) => (s.rejected === rejected ? { rejected: [] } : s)), FLASH_MS)
+  },
+  focus3d: null,
+  requestFocus3d: (id) => set((s) => ({ focus3d: { id, seq: (s.focus3d?.seq ?? 0) + 1 } })),
 }))

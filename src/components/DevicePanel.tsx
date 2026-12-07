@@ -5,7 +5,7 @@ import type { Data } from '../dataStore'
 import { canEdit, useMe } from '../collab'
 import { countStatus, effStatus, useLive, useLiveDevices } from '../live'
 import { useAnalysis } from '../analysis'
-import { useMapStore } from '../store'
+import { useMapStore, type SideTab } from '../store'
 import DeviceDetail from './DeviceDetail'
 import { LiveTab, ToolsTab } from './Insights'
 import PinsSection from './PinsSection'
@@ -13,10 +13,15 @@ import { chip, cx, h2, hint, input, item, kbd, select as selectCls, sub } from '
 import DeviceIcon from './DeviceIcon'
 import type { Building, DeviceProps, DeviceType, Devices, RoomProps } from '../types'
 import { webmcpFormProps, webmcpParamProps } from '../webmcp'
-import { Button, IconButton } from './ui/Button'
-import { EmptyState } from './ui/EmptyState'
-import { StatusBadge } from './ui/StatusBadge'
-import { Tabs, TabPanel } from './ui/Tabs'
+import { Button } from '@astryxdesign/core/Button'
+import { IconButton } from '@astryxdesign/core/IconButton'
+import { EmptyState as AstryxEmptyState } from '@astryxdesign/core/EmptyState'
+import { Button as AstryxButton } from '@astryxdesign/core/Button'
+import { EmptyFigure } from './EmptyFigure'
+import { DeviceStatus } from './DeviceStatus'
+import { TabPanel } from './TabPanel'
+import { Tab, TabList } from '@astryxdesign/core/TabList'
+import { List, ListItem } from '@astryxdesign/core/List'
 import { floorLabel, floorName as floorNameOf } from '../dataUtil'
 
 const LABEL: Record<DeviceType, string> = { router: 'Router', switch: 'Switch', ap: 'Access point', server: 'Server' }
@@ -65,7 +70,7 @@ function DeviceRow({ d, id, selected, kbdActive, down, name, line2, extra, onSel
       <span className="flex items-center gap-2 font-title">
         <DeviceIcon type={d.type} />
         <span className="min-w-0 flex-1 truncate">{name}</span>
-        {down && <StatusBadge status="down" compact />}
+        {down && <DeviceStatus tone="down" />}
       </span>
       <small className={cx(sub, 'ml-4.5 truncate font-mono')}>{line2}</small>
       {extra}
@@ -205,7 +210,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
   return (
     <aside aria-label="Panel perangkat dan eksplorasi" className="flex min-h-0 flex-1 flex-col bg-transparent text-(--color-fg)">
       <h1 className="sr-only">Digital twin jaringan kampus</h1>
-      <div className="flex-none border-b border-(--color-border) px-4 pt-4 pb-3">
+      <div className="flex-none rule-b px-4 pt-4 pb-3">
         <div className="flex items-center gap-2">
           <form
             className="relative min-w-0 flex-1"
@@ -284,15 +289,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
             )}
           </form>
           {onCollapse && (
-            <IconButton
-              label="Sembunyikan panel"
-              title="Sembunyikan panel (Ctrl+\)"
-              variant="ghost"
-              size="sm"
-              className="max-[700px]:hidden"
-              icon={<PanelLeftClose aria-hidden="true" className="size-4 shrink-0" />}
-              onClick={onCollapse}
-            />
+            <span className="inline-flex max-[700px]:hidden"><IconButton label="Sembunyikan panel" tooltip="Sembunyikan panel (Ctrl+\)" variant="ghost" size="sm" icon={<PanelLeftClose aria-hidden="true" className="size-4 shrink-0" />} onClick={onCollapse} /></span>
           )}
         </div>
 
@@ -358,39 +355,42 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
           <button type="submit">Buka detail perangkat</button>
         </form>
 
-        <Tabs
-          idPrefix="device-panel"
-          variant="track"
-          label="Panel navigasi"
-          value={inspecting ? null : sideTab}
-          onChange={setSideTab}
+        {/* Tiga tab selalu berlabel penuh: layout fill membagi lebar panel rata, tanpa pemotongan */}
+        <TabList
+          role="tablist"
+          aria-label="Panel navigasi"
+          value={inspecting ? '' : sideTab}
+          onChange={(v) => setSideTab(v as SideTab)}
+          layout="fill"
+          size="sm"
           className="mt-3"
-          items={[
-            { id: 'jelajah', label: 'Jelajah', icon: <Building2 className="size-4 flex-none" aria-hidden="true" /> },
-            {
-              id: 'live',
-              label: 'Live',
-              icon: <Activity className="size-4 flex-none" aria-hidden="true" />,
-              badge: downCount > 0 ? (
-                <span className="min-w-4 rounded-full bg-(--color-error-fill) px-1 text-center text-micro leading-4 font-figure text-(--color-on-fill) tabular-nums">{downCount}</span>
-              ) : liveWarn ? (
-                <span className="flex size-4 items-center justify-center rounded-full bg-(--color-warning-fill) text-micro font-figure text-(--color-on-fill)" title="Sumber status live bermasalah">!</span>
-              ) : enabled ? (
-                <span className="size-1.5 rounded-full bg-(--color-success)" />
-              ) : undefined,
-            },
-            {
-              id: 'alat',
-              label: 'Alat',
-              icon: <SlidersHorizontal className="size-4 flex-none" aria-hidden="true" />,
-              badge: toolsActive ? <span className="size-1.5 rounded-full bg-(--color-accent)" /> : undefined,
-            },
-          ]}
-        />
+        >
+          <Tab value="jelajah" label="Jelajah" panelId="device-panel-panel-jelajah" icon={<Building2 className="size-4 flex-none" aria-hidden="true" />} />
+          <Tab
+            value="live"
+            label="Live"
+            panelId="device-panel-panel-live"
+            icon={<Activity className="size-4 flex-none" aria-hidden="true" />}
+            endContent={downCount > 0 ? (
+              <span className="min-w-4 rounded-chip bg-(--color-error-fill) px-1 text-center text-micro leading-4 font-figure text-(--color-on-fill) tabular-nums">{downCount}</span>
+            ) : liveWarn ? (
+              <span className="flex size-4 items-center justify-center rounded-full bg-(--color-warning-fill) text-micro font-figure text-(--color-on-fill)" title="Sumber status live bermasalah">!</span>
+            ) : enabled ? (
+              <span className="size-1.5 rounded-full bg-(--color-success)" />
+            ) : undefined}
+          />
+          <Tab
+            value="alat"
+            label="Alat"
+            panelId="device-panel-panel-alat"
+            icon={<SlidersHorizontal className="size-4 flex-none" aria-hidden="true" />}
+            endContent={toolsActive ? <span className="size-1.5 rounded-full bg-(--color-accent)" /> : undefined}
+          />
+        </TabList>
       </div>
 
       {stripActive && (
-        <div className="flex flex-none flex-wrap items-center gap-2 border-b border-(--color-border) bg-(--color-surface) px-4 py-2 text-caption">
+        <div className="flex flex-none flex-wrap items-center gap-2 rule-b bg-(--color-surface) px-4 py-2 text-caption">
           {statusFilter === 'down' && (
             <span className="inline-flex items-center gap-1 rounded-full border border-(--color-error)/40 bg-(--color-surface-error) px-2 py-0.5 font-title text-(--color-error)">
               <span>Hanya Mati</span>
@@ -418,7 +418,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
         </div>
       )}
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+      <div className="scroll-fade-y min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-4">
         {inspecting && selectedDevice ? (
           <DeviceDetail
             device={selectedDevice}
@@ -443,16 +443,20 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                   </div>
 
                   {!list.length && !rooms.length ? (
-                    <EmptyState
-                      align="center"
-                      compact
+                    <AstryxEmptyState
+                      isCompact
                       title="Tidak ada perangkat atau ruangan yang cocok"
                       description="Coba ubah kata kunci pencarian atau reset filter status."
-                      actionLabel={statusFilter === 'down' ? 'Tampilkan semua status' : 'Reset pencarian'}
-                      onAction={() => {
-                        if (statusFilter === 'down') setStatusFilter('all')
-                        else { setQuery(''); setActiveIdx(0) }
-                      }}
+                      actions={(
+                        <AstryxButton
+                          size="sm"
+                          label={statusFilter === 'down' ? 'Tampilkan semua status' : 'Reset pencarian'}
+                          onClick={() => {
+                            if (statusFilter === 'down') setStatusFilter('all')
+                            else { setQuery(''); setActiveIdx(0) }
+                          }}
+                        />
+                      )}
                     />
                   ) : (
                     <>
@@ -484,9 +488,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                             })}
                           </div>
                           {!showAll && list.length > 100 && (
-                            <Button variant="secondary" size="sm" className="mt-2 w-full" onClick={() => setShowAll(true)}>
-                              Tampilkan semua ({list.length})
-                            </Button>
+                            <span className="inline-flex mt-2"><Button label={`Tampilkan semua (${list.length})`} variant="secondary" size="sm" onClick={() => setShowAll(true)} width="100%" /></span>
                           )}
                         </>
                       )}
@@ -549,7 +551,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
 
                   {overview ? (
                     <>
-                      <div className="mt-3 grid grid-cols-3 divide-x divide-(--color-border) rounded-ctl bg-(--color-surface) py-2 text-center tabular-nums">
+                      <div className="mt-3 grid grid-cols-3 divide-x divide-(--color-hairline) rounded-ctl bg-(--color-surface) py-2 text-center tabular-nums">
                         <div>
                           <div className="text-micro font-title text-(--color-muted)">Gedung</div>
                           <div className="text-body font-title text-(--color-fg)">{buildings.length}</div>
@@ -581,12 +583,10 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                             ))}
                           </div>
                           {overviewDownList.length === 0 ? (
-                            <EmptyState
-                              align="center"
-                              compact
+                            <AstryxEmptyState
+                              isCompact
                               title={downCount === 0 ? 'Tidak ada perangkat mati' : 'Tidak ada perangkat mati untuk filter ini'}
-                              actionLabel="Tampilkan semua"
-                              onAction={() => setStatusFilter('all')}
+                              actions={<AstryxButton size="sm" label="Tampilkan semua" onClick={() => setStatusFilter('all')} />}
                             />
                           ) : (
                             <div className="space-y-0.5">
@@ -599,28 +599,33 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                       ) : (
                         <>
                           <h2 className={cx(h2, 'mt-4')}>Gedung</h2>
-                          <ul className="m-0 list-none space-y-2 p-0">
-                            {buildings.map((b) => {
-                              const ds = allProps.filter((d) => d.building === b.id)
-                              const { up, down, none, total } = countStatus(ds, live)
-                              const upPct = total ? (up / total) * 100 : 0
-                              return (
-                                <li key={b.id}>
-                                  <button type="button" className="block w-full cursor-pointer rounded-ctl border border-(--color-border) bg-(--color-bg) px-3 py-3 text-left transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:border-(--color-border-strong) hover:bg-(--color-surface)" onClick={() => setBuilding(b.id)}>
-                                    <span className="flex items-baseline gap-2">
-                                      <span className="min-w-0 flex-1 truncate text-body font-title text-(--color-fg)">{b.name}</span>
-                                      {down > 0 && <StatusBadge status="down" label={`${down} mati`} compact />}
-                                    </span>
-                                    <span className="mt-0.5 block text-caption text-(--color-muted) tabular-nums">{b.floors.length} lantai, {total} perangkat{none > 0 ? `, ${none} tidak dipantau` : ''}</span>
-                                    <span className="mt-2 flex h-1 overflow-hidden rounded-full bg-(--color-surface-2)" role="img" aria-label={total ? `${up} normal, ${down} mati, ${none} tidak dipantau dari ${total} perangkat` : 'Belum ada perangkat'}>
-                                      <span className="h-full bg-(--color-success)" style={{ width: `${upPct}%` }} />
-                                      <span className="h-full bg-(--color-error)" style={{ width: `${total ? (down / total) * 100 : 0}%` }} />
-                                    </span>
-                                  </button>
-                                </li>
-                              )
-                            })}
-                          </ul>
+                          {/* Baris dipisah garis tipis (hasDividers); bar status hanya untuk gedung yang punya perangkat mati */}
+                          <div className="overflow-hidden rounded-ctl border border-(--color-hairline)">
+                            <List hasDividers edge="padded">
+                              {buildings.map((b) => {
+                                const ds = allProps.filter((d) => d.building === b.id)
+                                const { down, none, total } = countStatus(ds, live)
+                                return (
+                                  <ListItem
+                                    key={b.id}
+                                    label={<span className="block truncate font-title">{b.name}</span>}
+                                    onClick={() => setBuilding(b.id)}
+                                    endContent={down > 0 ? <DeviceStatus tone="down" label={`${down} mati`} /> : undefined}
+                                    description={
+                                      <span className="block">
+                                        <span className="block text-caption text-(--color-muted) tabular-nums">{b.floors.length} lantai, {total} perangkat{none > 0 ? `, ${none} tidak dipantau` : ''}</span>
+                                        {down > 0 && (
+                                          <span className="mt-2 flex h-1 overflow-hidden rounded-full bg-(--color-surface-2)" role="img" aria-label={`${down} mati dari ${total} perangkat`}>
+                                            <span className="h-full bg-(--color-error)" style={{ width: `${(down / total) * 100}%` }} />
+                                          </span>
+                                        )}
+                                      </span>
+                                    }
+                                  />
+                                )
+                              })}
+                            </List>
+                          </div>
                         </>
                       )}
                     </>
@@ -660,19 +665,20 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
 
                       <p className={cx(hint, 'mb-2 tabular-nums')}>Perangkat di {activeFloorLabel} ({list.length})</p>
                       {list.length === 0 ? (
-                        <div className="space-y-2">
-                          <p className={hint}>Tidak ada perangkat yang cocok di lantai ini.</p>
-                          {statusFilter === 'down' && <Button variant="secondary" size="sm" onClick={() => setStatusFilter('all')}>Tampilkan semua</Button>}
-                        </div>
+                        <AstryxEmptyState
+                          isCompact
+                          icon={<EmptyFigure name="Elevator" label="Elevator: lantai ini kosong" surface="var(--color-bg)" />}
+                          title="Tidak ada perangkat di lantai ini"
+                          description="Tidak ada perangkat yang cocok dengan filter di lantai ini."
+                          actions={<Button label="Tampilkan semua" variant="secondary" size="sm" onClick={() => { setStatusFilter('all'); TYPES.forEach((t) => { if (!types[t]) toggleType(t) }) }} />}
+                        />
                       ) : (
                         <div className="space-y-0.5">
                           {(showAll ? list : list.slice(0, 100)).map((d) => (
                             <DeviceRow key={d.id} d={d} selected={d.id === selectedId} down={isDown(d)} name={d.name} line2={<>{d.ip || '–'}{d.room ? ` · ${d.room}` : ''}</>} onSelect={() => select(d.id, d.level, d.building)} />
                           ))}
                           {!showAll && list.length > 100 && (
-                            <Button variant="secondary" size="sm" className="mt-2 w-full" onClick={() => setShowAll(true)}>
-                              Tampilkan semua ({list.length})
-                            </Button>
+                            <span className="inline-flex mt-2"><Button label={`Tampilkan semua (${list.length})`} variant="secondary" size="sm" onClick={() => setShowAll(true)} width="100%" /></span>
                           )}
                         </div>
                       )}
@@ -689,18 +695,8 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
       </div>
 
       {canEdit(role) && onEnterEdit && (
-        <div className="flex-none border-t border-(--color-border) px-4 py-3">
-          <Button
-            variant="secondary"
-            size="sm"
-            className="w-full"
-            icon={<PencilRuler aria-hidden="true" className="size-4 shrink-0" />}
-            onPointerEnter={onPreloadEditor}
-            onFocus={onPreloadEditor}
-            onClick={onEnterEdit}
-          >
-            Edit peta
-          </Button>
+        <div className="flex-none rule-t px-4 py-3">
+          <Button label="Edit peta" variant="secondary" size="sm" icon={<PencilRuler aria-hidden="true" className="size-4 shrink-0" />} onPointerEnter={onPreloadEditor} onFocus={onPreloadEditor} onClick={onEnterEdit} width="100%" />
         </div>
       )}
     </aside>

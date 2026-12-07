@@ -51,6 +51,9 @@ export interface Label3dSource {
   building: string
   level: number
   status: St
+  active?: boolean
+  warn?: boolean
+  off?: number
 }
 
 export interface RoomLabelSource {
@@ -101,9 +104,9 @@ export function labelZParts(building: string, level: number): { z0: number; off:
   return cube ? { z0: cube.z0, off: cube.offTop + LABEL_Z_OFFSET } : null
 }
 
-export function labelStyle3d(status: St, pal: MapPalette): { color: string; halo: string } {
+export function labelStyle3d(status: St, pal: MapPalette, warn = false): { color: string; halo: string } {
   return {
-    color: status === 'down' ? pal.sig.down : pal.surface.fg,
+    color: status === 'down' ? pal.sig.down : warn ? pal.sig.warn : pal.surface.fg,
     halo: pal.room.halo,
   }
 }
@@ -145,15 +148,18 @@ export function buildRoomLabels3d(rooms: readonly RoomLabelSource[], pal: MapPal
   return out
 }
 
-// Urutan hasil = prioritas tabrakan: perangkat mati, perangkat lain, ruangan lantai aktif, ruangan lantai lain
+// Urutan hasil = prioritas tabrakan: perangkat mati, degradasi, lantai aktif, lantai lain bermasalah/terjejak, ruangan lantai aktif
 export function buildLabels3d(items: readonly Label3dSource[], pal: MapPalette, rooms: readonly RoomLabelSource[] = []): Label3d[] {
   const out: Label3d[] = []
   for (const item of items) {
-    const pos = labelPos3d(item.pt, item.building, item.level)
-    if (!pos) continue
-    const { color, halo } = labelStyle3d(item.status, pal)
-    const zp = labelZParts(item.building, item.level)!
-    out.push({ id: item.id, text: item.name, pos, z0: zp.z0, off: zp.off, color, halo, rank: item.status === 'down' ? 1 : 2, room: false, dim: false })
+    const zp = labelZParts(item.building, item.level)
+    if (!zp) continue
+    const { color, halo } = labelStyle3d(item.status, pal, item.warn)
+    const off = item.off ?? zp.off
+    const pos: Pt3 = [item.pt[0], item.pt[1], zp.z0 * explodeFactor(EXPLODE_DEFAULT) + off]
+    const rank = item.status === 'down' ? 1 : item.warn ? 1.5 : item.active !== false ? 2 : 2.5
+    const dim = item.status !== 'down' && !item.warn && item.active === false
+    out.push({ ...(item.id ? { id: item.id } : {}), text: item.name, pos, z0: zp.z0, off, color, halo, rank, room: false, dim })
   }
   // lantai aktif dulu supaya pemangkasan ke ROOM_LABEL_MAX membuang lantai lain lebih dulu
   const rl = buildRoomLabels3d([...rooms].sort((a, b) => Number(b.active) - Number(a.active)), pal).slice(0, ROOM_LABEL_MAX)
@@ -244,6 +250,7 @@ export function createLabels3dLayer(id = LABELS_3D_LAYER_ID): Labels3dLayer {
   let rulerSrc: RulerLabel3d | null = null
   let lastW = 0
   let lastH = 0
+  let ro: ResizeObserver | null = null
   let k = EXPLODE_DEFAULT
   let zScale = 0
   let card: { obj: CSS2DObject; z0: number; off: number } | null = null
@@ -316,6 +323,13 @@ export function createLabels3dLayer(id = LABELS_3D_LAYER_ID): Labels3dLayer {
       else container.appendChild(el)
       syncSize()
       m.on('resize', syncSize)
+      if (typeof ResizeObserver !== 'undefined') {
+        ro = new ResizeObserver(() => {
+          const c = m.getCanvas()
+          if (c.clientWidth !== lastW || c.clientHeight !== lastH) m.triggerRepaint()
+        })
+        ro.observe(m.getCanvas())
+      }
       rebuild(pending)
     },
     render(_gl, args) {
@@ -360,6 +374,8 @@ export function createLabels3dLayer(id = LABELS_3D_LAYER_ID): Labels3dLayer {
     },
     onRemove() {
       clearLabels()
+      ro?.disconnect()
+      ro = null
       if (map) map.off('resize', syncSize)
       renderer?.domElement.remove()
       renderer = null

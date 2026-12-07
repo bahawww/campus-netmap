@@ -396,6 +396,200 @@ export function unionPolys(polys: Pt[][]): Pt[] | null {
   return ring.length >= 3 ? ring.map((p): Pt => [p[0] / m.x, p[1] / m.y]) : null
 }
 
+const signedAreaM = (r: readonly Pt[]) => {
+  let s = 0
+  for (let i = 0; i < r.length; i++) {
+    const a = r[i], b = r[(i + 1) % r.length]
+    s += a[0] * b[1] - b[0] * a[1]
+  }
+  return s / 2
+}
+const segDistM = (p: Pt, a: Pt, b: Pt) => {
+  const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy
+  const t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0
+  return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy)
+}
+const ringDistM = (p: Pt, r: readonly Pt[]) => {
+  let m = Infinity
+  for (let i = 0; i < r.length; i++) m = Math.min(m, segDistM(p, r[i], r[(i + 1) % r.length]))
+  return m
+}
+const cleanRingM = (r: readonly Pt[]): Pt[] => {
+  const out: Pt[] = []
+  for (const p of r) if (!out.length || Math.hypot(p[0] - out[out.length - 1][0], p[1] - out[out.length - 1][1]) > 1e-4) out.push(p)
+  if (out.length > 1 && Math.hypot(out[0][0] - out[out.length - 1][0], out[0][1] - out[out.length - 1][1]) <= 1e-4) out.pop()
+  return out
+}
+
+// Perluas sisi clip CCW yang menempel/melampaui batas outerCCW agar celah tipis (cm) tidak menyisakan pelat tipis di tepi gedung.
+function outsetBoundaryEdges(clipCCW: Pt[], outerCCW: Pt[], snapOutM: number): Pt[] {
+  const r = cleanRingM(clipCCW), n = r.length
+  if (n < 3 || snapOutM <= 0) return r
+  const nearOut = (p: Pt) => !pointInRing(p, outerCCW) || ringDistM(p, outerCCW) < snapOutM
+  const dirs: Pt[] = [], norms: Pt[] = [], off: number[] = []
+  for (let i = 0; i < n; i++) {
+    const a = r[i], b = r[(i + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1])
+    if (L <= 1e-9) return r
+    dirs.push([(b[0] - a[0]) / L, (b[1] - a[1]) / L])
+    norms.push([(b[1] - a[1]) / L, -(b[0] - a[0]) / L])
+    const mid: Pt = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
+    off.push(nearOut(a) && nearOut(b) && nearOut(mid) ? snapOutM : 0)
+  }
+  if (!off.some((x) => x > 0)) return r
+  const res: Pt[] = []
+  for (let i = 0; i < n; i++) {
+    const prev = (i + n - 1) % n, d1 = off[prev], d2 = off[i]
+    if (d1 === 0 && d2 === 0) { res.push(r[i]); continue }
+    const p1: Pt = [r[prev][0] + d1 * norms[prev][0], r[prev][1] + d1 * norms[prev][1]]
+    const p2: Pt = [r[i][0] + d2 * norms[i][0], r[i][1] + d2 * norms[i][1]]
+    const u1 = dirs[prev], u2 = dirs[i], den = u1[0] * u2[1] - u1[1] * u2[0]
+    let pt: Pt | null = null
+    if (Math.abs(den) > 1e-3) {
+      const t = ((p2[0] - p1[0]) * u2[1] - (p2[1] - p1[1]) * u2[0]) / den
+      const cand: Pt = [p1[0] + t * u1[0], p1[1] + t * u1[1]]
+      if (Math.hypot(cand[0] - r[i][0], cand[1] - r[i][1]) <= snapOutM * 4) pt = cand
+    }
+    if (!pt) {
+      const nx = norms[prev][0] + norms[i][0], ny = norms[prev][1] + norms[i][1], nl = Math.hypot(nx, ny) || 1
+      const d = Math.max(d1, d2)
+      pt = [r[i][0] + (nx / nl) * d, r[i][1] + (ny / nl) * d]
+    }
+    res.push(pt)
+  }
+  return signedAreaM(res) > 1e-4 && simpleRing(res) ? res : r
+}
+
+/** True bila ada titik/tengah sisi `inner` di luar atau dalam jarak `tolM` dari batas `outer`, atau sisinya saling silang. */
+export function ringNearRingM(inner: readonly Pt[], outer: readonly Pt[], tolM = 0.15): boolean {
+  if (inner.length < 3 || outer.length < 3) return false
+  const o0 = outer[0], m = mPerDeg(o0[1])
+  const toM = (p: Pt): Pt => [(p[0] - o0[0]) * m.x, (p[1] - o0[1]) * m.y]
+  const inM = inner.map(toM), outM = outer.map(toM)
+  for (let i = 0; i < inM.length; i++) {
+    const a = inM[i], b = inM[(i + 1) % inM.length], mid: Pt = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
+    if (!pointInRing(a, outM) || ringDistM(a, outM) < tolM || !pointInRing(mid, outM) || ringDistM(mid, outM) < tolM) return true
+    for (let j = 0; j < outM.length; j++) if (cross(a, b, outM[j], outM[(j + 1) % outM.length])) return true
+  }
+  return false
+}
+
+/** Potong poligon `outer` dengan daftar `clips` (meter relatif `outer[0]`). `snapOutM` memperluas sisi clip yang menyentuh batas luar. */
+export function subtractPolys(outer: readonly Pt[], clips: readonly Pt[][], snapOutM = 0.15): { outer: Pt[]; holes: Pt[][] }[] {
+  if (outer.length < 3) return []
+  const o0 = outer[0], m = mPerDeg(o0[1])
+  const toM = (p: Pt): Pt => [(p[0] - o0[0]) * m.x, (p[1] - o0[1]) * m.y]
+  const toLL = (p: Pt): Pt => [o0[0] + p[0] / m.x, o0[1] + p[1] / m.y]
+  const ccwM = (r: readonly Pt[]) => { const q = cleanRingM(r.map(toM)); return signedAreaM(q) < 0 ? q.reverse() : q }
+  const A0 = ccwM(outer)
+  if (A0.length < 3) return []
+  const clipsCCW0 = clips.map(ccwM).filter((c) => c.length >= 3).map((c) => outsetBoundaryEdges(c, A0, snapOutM)).filter((c) => c.length >= 3)
+  if (!clipsCCW0.length) return [{ outer: A0.map(toLL), holes: [] }]
+
+  // Kanonisasi simpul dalam 0,5 mm agar pertemuan T/X tidak terpecah oleh pembulatan float
+  const pool: Pt[] = []
+  const ids = new Map<Pt, number>()
+  const snap = (p: Pt): Pt => {
+    for (const q of pool) if (Math.hypot(p[0] - q[0], p[1] - q[1]) < 5e-4) return q
+    ids.set(p, pool.length)
+    pool.push(p)
+    return p
+  }
+  const snapRing = (r: Pt[]) => {
+    const out: Pt[] = []
+    for (const p of r.map(snap)) if (!out.length || out[out.length - 1] !== p) out.push(p)
+    if (out.length > 1 && out[out.length - 1] === out[0]) out.pop()
+    return out
+  }
+  const A = snapRing(A0)
+  const clipsCCW = clipsCCW0.map(snapRing).filter((c) => c.length >= 3)
+  if (A.length < 3) return []
+  const all = [A, ...clipsCCW.map((c) => [...c].reverse())] // A CCW, clips CW → A \ C berada di kiri tiap segmen
+  const edges: { a: Pt; b: Pt }[] = []
+  for (const r of all) for (let k = 0; k < r.length; k++) { const a = r[k], b = r[(k + 1) % r.length]; if (a !== b) edges.push({ a, b }) }
+  const cuts: Pt[][] = edges.map(() => [])
+  const onSeg = (p: Pt, a: Pt, b: Pt) => {
+    const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy
+    if (l2 < 1e-12) return false
+    const t = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2
+    return t > 0 && t < 1 && Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy) < 5e-4
+  }
+  const hit = (a: Pt, b: Pt, c: Pt, d: Pt): Pt | null => {
+    const r = [b[0] - a[0], b[1] - a[1]], s = [d[0] - c[0], d[1] - c[1]], den = r[0] * s[1] - r[1] * s[0]
+    if (Math.abs(den) < 1e-12) return null
+    const t = ((c[0] - a[0]) * s[1] - (c[1] - a[1]) * s[0]) / den, u = ((c[0] - a[0]) * r[1] - (c[1] - a[1]) * r[0]) / den
+    return t > 1e-6 && t < 1 - 1e-6 && u > 1e-6 && u < 1 - 1e-6 ? snap([a[0] + t * r[0], a[1] + t * r[1]]) : null
+  }
+  for (let p = 0; p < edges.length; p++) for (let q = p + 1; q < edges.length; q++) {
+    const ep = edges[p], eq = edges[q]
+    if (onSeg(eq.a, ep.a, ep.b)) cuts[p].push(eq.a)
+    if (onSeg(eq.b, ep.a, ep.b)) cuts[p].push(eq.b)
+    if (onSeg(ep.a, eq.a, eq.b)) cuts[q].push(ep.a)
+    if (onSeg(ep.b, eq.a, eq.b)) cuts[q].push(ep.b)
+    const x = hit(ep.a, ep.b, eq.a, eq.b)
+    if (x) { cuts[p].push(x); cuts[q].push(x) }
+  }
+
+  const inRes = (p: Pt) => pointInRing(p, A) && !clipsCCW.some((c) => pointInRing(p, c))
+  type Seg = { a: Pt; b: Pt; used: boolean }
+  const kept = new Map<string, Seg>()
+  for (let i = 0; i < edges.length; i++) {
+    const { a, b } = edges[i]
+    const along = (p: Pt) => (p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1])
+    const pts = [a, ...cuts[i].sort((p, q) => along(p) - along(q)), b]
+    for (let n = 0; n < pts.length - 1; n++) {
+      const u = pts[n], v = pts[n + 1]
+      if (u === v) continue
+      const L = Math.hypot(v[0] - u[0], v[1] - u[1])
+      if (L <= 5e-4) continue
+      const mid: Pt = [(u[0] + v[0]) / 2, (u[1] + v[1]) / 2]
+      const nL: Pt = [-(v[1] - u[1]) / L, (v[0] - u[0]) / L]
+      const pr = Math.min(2e-3, L * 0.15)
+      if (inRes([mid[0] + pr * nL[0], mid[1] + pr * nL[1]]) && !inRes([mid[0] - pr * nL[0], mid[1] - pr * nL[1]])) {
+        const k = `${ids.get(u)}>${ids.get(v)}`
+        if (!kept.has(k)) kept.set(k, { a: u, b: v, used: false })
+      }
+    }
+  }
+
+  const adj = new Map<Pt, Seg[]>()
+  for (const s of kept.values()) { const arr = adj.get(s.a); if (arr) arr.push(s); else adj.set(s.a, [s]) }
+  const loops: Pt[][] = []
+  for (const s0 of kept.values()) {
+    if (s0.used) continue
+    const loop: Pt[] = []
+    let cur: Seg | undefined = s0, guard = 0
+    while (cur && !cur.used && guard++ <= kept.size) {
+      cur.used = true
+      loop.push(cur.a)
+      const nexts: Seg[] = (adj.get(cur.b) ?? []).filter((x) => !x.used)
+      if (!nexts.length) break
+      if (nexts.length === 1) { cur = nexts[0]; continue }
+      const backA = Math.atan2(cur.a[1] - cur.b[1], cur.a[0] - cur.b[0])
+      let best: Seg = nexts[0], bestAng = Infinity
+      for (const nx of nexts) {
+        const outA = Math.atan2(nx.b[1] - nx.a[1], nx.b[0] - nx.a[0])
+        let cw = (backA - outA) % (Math.PI * 2)
+        if (cw <= 1e-9) cw += Math.PI * 2
+        if (cw < bestAng) { bestAng = cw; best = nx }
+      }
+      cur = best
+    }
+    const simp = loop.filter((p, i, r) => {
+      const a = r[(i + r.length - 1) % r.length], b = r[(i + 1) % r.length]
+      return Math.abs((p[0] - a[0]) * (b[1] - p[1]) - (p[1] - a[1]) * (b[0] - p[0])) > 1e-5
+    })
+    if (simp.length >= 3 && Math.abs(signedAreaM(simp)) > 0.01) loops.push(simp)
+  }
+
+  const outers = loops.filter((l) => signedAreaM(l) > 0).map((outer) => ({ outer, holes: [] as Pt[][], area: signedAreaM(outer) }))
+  for (const h of loops.filter((l) => signedAreaM(l) < 0)) {
+    let best: (typeof outers)[number] | null = null
+    for (const o of outers) if ((!best || o.area < best.area) && pointInRing(h[0], o.outer)) best = o
+    if (best) best.holes.push(h)
+  }
+  return outers.map((o) => ({ outer: o.outer.map(toLL), holes: o.holes.map((h) => h.map(toLL)) }))
+}
+
 // Gedung bisa berlubang (halaman dalam): titik/ruangan harus di dalam denah dan tidak di dalam lubang (menempel di tepi lubang boleh)
 type HoleyBuilding = { outline: Pt[]; holes?: Pt[][] }
 export const inBuilding = (p: Pt, b: HoleyBuilding) => inRing(p, b.outline) && !(b.holes ?? []).some((h) => pointInRing(p, h) && distToRing(p, h) > 2e-7)

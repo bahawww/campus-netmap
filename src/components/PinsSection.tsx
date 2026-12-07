@@ -7,9 +7,9 @@ import { fmtAgo } from '../live'
 import { filterPins, usePinUi, type SpatialPin } from '../pins'
 import { useMapStore } from '../store'
 import { cx, hint, item, sub } from '../ui'
-import { Badge } from './ui/Badge'
+import { Badge } from '@astryxdesign/core/Badge'
 import PinEditForm from './PinEditForm'
-import { Button } from './ui/Button'
+import { Button } from '@astryxdesign/core/Button'
 
 const NO_PINS: SpatialPin[] = []
 
@@ -35,12 +35,12 @@ export default function PinsSection({ data }: { data: Data }) {
   )
 
   return (
-    <section aria-label="Daftar pin isu" className="mt-4 border-t border-(--color-border) pt-3">
+    <section aria-label="Daftar pin isu" className="mt-4 rule-t pt-3">
       <div className="mb-2 flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 text-micro font-title text-(--color-muted)">
           <MapPin aria-hidden="true" className="size-3.5 shrink-0" />
           <span>Pin isu</span>
-          {openCount > 0 && <Badge size="sm" tone="warning">{openCount} aktif</Badge>}
+          {openCount > 0 && <Badge variant="warning" label={`${openCount} aktif`} />}
         </div>
         <div className="flex items-center gap-1">
           {totalScope > openCount && (
@@ -112,31 +112,9 @@ export default function PinsSection({ data }: { data: Data }) {
                         {p.note && <p className="m-0 text-micro leading-snug break-words text-(--color-fg)">{p.note}</p>}
                         {editable && (
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <Button
-                              type="button"
-                              variant="secondary"
-                              size="sm"
-                              onClick={() => setEditingPinId(p.id)}
-                            >
-                              Ubah
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="secondary"
-                              size="sm"
-                              onClick={() => useDataStore.getState().resolvePin(p.id, !resolved)}
-                            >
-                              {resolved ? 'Buka lagi' : 'Tandai selesai'}
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              className="text-(--color-error)"
-                              onClick={() => { useDataStore.getState().removePin(p.id); selectPin(null) }}
-                            >
-                              Hapus
-                            </Button>
+                            <Button label="Ubah" type="button" variant="secondary" size="sm" onClick={() => setEditingPinId(p.id)} />
+                            <Button label={resolved ? 'Buka lagi' : 'Tandai selesai'} type="button" variant="secondary" size="sm" onClick={() => useDataStore.getState().resolvePin(p.id, !resolved)} />
+                            <Button label="Hapus" type="button" variant="destructive" size="sm" onClick={() => { useDataStore.getState().removePin(p.id); selectPin(null) }} />
                           </div>
                         )}
                       </>

@@ -4,8 +4,8 @@ import { useApPlannerOpen } from '../../apPlannerActions'
 import { DEFAULT_TX } from '../../coverage'
 import { useMapStore } from '../../store'
 import { cx, grid2, hint, input, label as labelCls, row, section, summary } from '../../ui'
-import { Button } from '../ui/Button'
-import { toast } from '../ui/Toast'
+import { Button } from './controls'
+import { toast } from '../../toast'
 import type { EditorCtx } from './ctx'
 
 const clamp = (v: number, lo: number, hi: number, fallback: number) =>
@@ -128,11 +128,11 @@ export default function ApPlannerSection({ ctx }: { ctx: EditorCtx }) {
                   {activePreview.items.map((it, idx) => (
                     <li key={it.name} className="flex items-center justify-between gap-2 rounded-ctl bg-(--color-bg) px-2 py-1">
                       <span className="min-w-0 truncate text-(--color-fg)">
-                        <span className="mr-1.5 font-mono text-(--color-accent) tabular-nums">{idx + 1}.</span>
+                        <span className="mr-1.5 text-(--color-accent) tabular-nums">{idx + 1}.</span>
                         <span className="font-title">{it.name}</span>
                         {it.room && <span className="text-(--color-muted)"> · {it.room}</span>}
                       </span>
-                      <span className="shrink-0 font-mono text-micro text-(--color-muted) tabular-nums">
+                      <span className="shrink-0 text-micro text-(--color-muted) tabular-nums">
                         {Math.round(it.deadPct)}%
                       </span>
                     </li>

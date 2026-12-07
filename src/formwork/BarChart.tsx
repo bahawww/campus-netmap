@@ -34,7 +34,7 @@ export function StackedBars({ title, labels, a, b, aName, bName, height = 180 }:
   return (
     <figure className="m-0" aria-label={`${title}: ${data.map((r) => `${r.label} ${aName} ${r.a}, ${bName} ${r.b}`).join('; ')}`}>
       <ResponsiveContainer width="100%" height={height}>
-        <BarChart data={data} margin={{ top: 18, right: 4, left: -24, bottom: 0 }} barCategoryGap="32%" accessibilityLayer>
+        <BarChart data={data} margin={{ top: 18, right: 4, left: -16, bottom: 0 }} barCategoryGap="32%" accessibilityLayer>
           <CartesianGrid vertical={false} stroke="var(--color-border)" strokeOpacity={0.45} />
           <XAxis dataKey="label" tickLine={false} axisLine={false} tick={tick} tickMargin={6} minTickGap={24} />
           <YAxis tickLine={false} axisLine={false} tick={tick} tickMargin={4} allowDecimals={false} tickCount={3} width={40} />

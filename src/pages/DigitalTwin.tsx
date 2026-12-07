@@ -16,12 +16,14 @@ import { useEditor } from '../editorStore'
 import { useMapStore } from '../store'
 import { usePinUi } from '../pins'
 import { rectAround } from '../geo'
-import { cx } from '../ui'
-import { Button, IconButton } from '../components/ui/Button'
-import { ConnectionStatus } from '../components/ui/ConnectionStatus'
-import { ErrorState } from '../components/ui/ErrorState'
-import { PanelSkeleton } from '../components/ui/Skeleton'
-import { Segmented } from '../formwork/ui'
+import { cx, floating } from '../ui'
+import { Button } from '@astryxdesign/core/Button'
+import { IconButton } from '@astryxdesign/core/IconButton'
+import { ToggleButton } from '@astryxdesign/core/ToggleButton'
+import { ConnectionStatus } from '../components/ConnectionStatus'
+import { ErrorState } from '../components/ErrorState'
+import { PanelSkeleton } from '../components/Skeletons'
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import type { Data } from '../dataStore'
 import Shell from '../shell/Shell'
 import { devicePath, navigate, useQueryState, useRoute } from '../router'
@@ -135,7 +137,10 @@ function ViewSwitch() {
   }
   return (
     <span onPointerEnter={() => void loadTopology()} onFocus={() => void loadTopology()}>
-      <Segmented label="Tampilan" size="sm" value={view} onChange={onChange} options={[{ value: 'peta', label: 'Peta' }, { value: 'topologi', label: 'Topologi' }]} />
+      <SegmentedControl label="Tampilan" size="sm" value={view} onChange={(v) => onChange(v as 'peta' | 'topologi')}>
+        <SegmentedControlItem value="peta" label="Peta" />
+        <SegmentedControlItem value="topologi" label="Topologi" />
+      </SegmentedControl>
     </span>
   )
 }
@@ -146,17 +151,7 @@ function SimSwitch() {
   const editing = useEditor((s) => s.editing)
   if (editing) return null
   return (
-    <Button
-      size="sm"
-      variant="secondary"
-      pressed={sim}
-      title="Klik perangkat atau kabel untuk menganggapnya mati; tidak mengubah data peta"
-      icon={<FlaskConical aria-hidden="true" className="size-4 shrink-0" />}
-      className={cx(sim && 'border-(--color-warning) bg-(--color-surface-warning) text-(--color-warning)')}
-      onClick={() => { if (!sim) exitReplay(); setSim(!sim) }}
-    >
-      Simulasi
-    </Button>
+    <ToggleButton label="Simulasi" size="sm" isPressed={sim} tooltip="Klik perangkat atau kabel untuk menganggapnya mati; tidak mengubah data peta" icon={<FlaskConical aria-hidden="true" className="size-4 shrink-0" />} onPressedChange={() => { if (!sim) exitReplay(); setSim(!sim) }} />
   )
 }
 
@@ -167,17 +162,7 @@ function PinSwitch() {
   const role = useMe((s) => s.role)
   if (editing || !canEdit(role)) return null
   return (
-    <Button
-      size="sm"
-      variant="secondary"
-      pressed={placing}
-      title="Klik titik di peta 2D/3D untuk menaruh pin isu bersama"
-      icon={<MapPin aria-hidden="true" className="size-4 shrink-0" />}
-      className={cx(placing && 'border-(--color-warning) bg-(--color-surface-warning) text-(--color-warning)')}
-      onClick={() => { if (!placing) { exitReplay(); useAnalysis.getState().setSim(false) } togglePlacing() }}
-    >
-      Pin isu
-    </Button>
+    <ToggleButton label="Pin isu" size="sm" isPressed={placing} tooltip="Klik titik di peta 2D/3D untuk menaruh pin isu bersama" icon={<MapPin aria-hidden="true" className="size-4 shrink-0" />} onPressedChange={() => { if (!placing) { exitReplay(); useAnalysis.getState().setSim(false) } togglePlacing() }} />
   )
 }
 
@@ -188,16 +173,7 @@ function ReplaySwitch() {
   const editing = useEditor((s) => s.editing)
   if (editing) return null
   return (
-    <Button
-      size="sm"
-      variant="secondary"
-      pressed={on}
-      title="Lihat status perangkat pada waktu lampau"
-      icon={<History aria-hidden="true" className="size-4 shrink-0" />}
-      onClick={() => { if (on) exitReplay(); else { useAnalysis.getState().setSim(false); useReplay.setState({ on: true }) } }}
-    >
-      Putar ulang
-    </Button>
+    <ToggleButton label="Putar ulang" size="sm" isPressed={on} tooltip="Lihat status perangkat pada waktu lampau" icon={<History aria-hidden="true" className="size-4 shrink-0" />} onPressedChange={() => { if (on) exitReplay(); else { useAnalysis.getState().setSim(false); useReplay.setState({ on: true }) } }} />
   )
 }
 
@@ -360,14 +336,14 @@ function SimPanel({ data }: { data: Data }) {
     return new Set([...simDevices, ...imp.affected].map((id) => b.get(id))).size
   }, [imp, simDevices, data.devices])
   return (
-    <div role="status" className="enter pointer-events-auto flex max-w-full flex-wrap items-center gap-x-3 gap-y-2 rounded-card border border-(--color-warning)/45 bg-(--color-surface-warning) px-3 py-2 text-caption text-(--color-fg) shadow-float">
+    <div role="status" className={cx(floating, 'enter pointer-events-auto flex max-w-full flex-wrap items-center gap-x-3 gap-y-2 border-(--color-warning)/45 px-3 py-2 text-caption text-(--color-fg)')}>
       <span className="font-title text-(--color-warning)">Mode simulasi</span>
       {imp ? (
         <span className="tabular-nums">{simDevices.length} mati, {simLinks.length} kabel putus, <span className="font-title">{imp.affected.length}</span> perangkat terdampak, {buildings} gedung, {imp.lostLinks.length} kabel hilang</span>
       ) : <span>Klik perangkat atau kabel untuk menganggapnya mati. Bukan insiden nyata.</span>}
       <span className="ml-auto flex gap-2">
-        <Button size="sm" variant="secondary" disabled={!imp} onClick={resetSim}>Reset</Button>
-        <Button size="sm" variant="secondary" onClick={() => setSim(false)}>Keluar</Button>
+        <Button label="Reset" size="sm" variant="secondary" isDisabled={!imp} onClick={resetSim} />
+        <Button label="Keluar" size="sm" variant="secondary" onClick={() => setSim(false)} />
       </span>
     </div>
   )
@@ -455,6 +431,7 @@ function TwinBody() {
   useEffect(() => () => { if (useAnalysis.getState().sim) useAnalysis.getState().setSim(false) }, [])
   const replay = useReplay((s) => s.on)
   const diffActive = useDiffStore((s) => !!s.active)
+  const restoreLocked = useEditor((s) => s.locked) // terkunci = pemulihan tertunda; berubah bersamaan keluar mode edit, jadi tidak menambah render
   useEffect(() => { if (editing) { exitReplay(); usePinUi.getState().setPlacing(false) } }, [editing])
   useEffect(() => exitReplay, [])
   useEffect(() => () => useDiffStore.getState().exit(), [])
@@ -552,7 +529,7 @@ function TwinBody() {
       <div className="flex items-center gap-2 p-4 text-body text-(--color-muted)">
         <h1 className="sr-only">Digital twin jaringan kampus</h1>
         <span>Belum ada gedung.</span>
-        <Button variant="primary" onClick={() => useDataStore.getState().addBuilding('Gedung 1', rectAround([110.43417, -7.05281], 40, 30))}>Buat gedung</Button>
+        <Button label="Buat gedung" variant="primary" onClick={() => useDataStore.getState().addBuilding('Gedung 1', rectAround([110.43417, -7.05281], 40, 30))} />
       </div>
     )
   }
@@ -613,7 +590,7 @@ function TwinBody() {
         style={{ '--side-w': `${side.width}px`, '--sheet-h': side.sheetHeightCss } as React.CSSProperties}
       >
         <div
-          className={cx('hidden touch-none flex-col bg-(--color-bg) px-4 select-none max-[700px]:flex', side.sheet === 'peek' ? 'h-14 justify-center gap-1' : 'h-7 items-center justify-center border-b border-(--color-border)')}
+          className={cx('hidden touch-none flex-col bg-(--color-bg) px-4 select-none max-[700px]:flex', side.sheet === 'peek' ? 'h-14 justify-center gap-1' : 'h-7 items-center justify-center rule-b')}
           onPointerDown={side.startSheetDrag}
         >
           <span className="mx-auto h-1 w-10 rounded-full bg-(--color-border-strong)" />
@@ -622,24 +599,9 @@ function TwinBody() {
               <span className="min-w-0 flex-1 truncate font-title text-(--color-fg)">{peekLabel}</span>
               {downCount > 0 && <span className="shrink-0 rounded-full bg-(--color-error-fill) px-1.5 py-0.5 text-micro font-figure text-(--color-on-fill) tabular-nums">{downCount} Mati</span>}
               {!editing && canEdit(role) && (
-                <IconButton
-                  label="Edit peta"
-                  variant="secondary"
-                  size="sm"
-                  icon={<PencilRuler aria-hidden="true" className="size-4 shrink-0" />}
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onPointerEnter={() => void loadEditor()}
-                  onClick={enterEdit}
-                />
+                <IconButton label="Edit peta" variant="secondary" size="sm" icon={<PencilRuler aria-hidden="true" className="size-4 shrink-0" />} onPointerDown={(e) => e.stopPropagation()} onPointerEnter={() => void loadEditor()} onClick={enterEdit} />
               )}
-              <IconButton
-                label="Perluas panel"
-                variant="ghost"
-                size="sm"
-                icon={<ChevronUp aria-hidden="true" className="size-4 shrink-0" />}
-                onPointerDown={(e) => e.stopPropagation()}
-                onClick={side.cycleSheet}
-              />
+              <IconButton label="Perluas panel" variant="ghost" size="sm" icon={<ChevronUp aria-hidden="true" className="size-4 shrink-0" />} onPointerDown={(e) => e.stopPropagation()} onClick={side.cycleSheet} />
             </div>
           )}
           {side.sheet !== 'peek' && (
@@ -681,7 +643,7 @@ function TwinBody() {
   const inspVisible = !mobile && !inspHidden && (editing ? editSel : viewInspector)
   const padRight = inspVisible ? 396 : 0 // kartu inspektor 320 + jarak 12 + pil lantai 64
   const showFollow = followId !== null && !!followed
-  const showBottomDock = showFollow || editing || (sim && !editing) || (replay && !editing) || (diffActive && !editing)
+  const showBottomDock = showFollow || editing || (sim && !editing) || (replay && !editing) || ((diffActive || restoreLocked) && !editing)
 
   const mainEl = (
     <div key="main" className="relative min-h-0 min-w-0 flex-1 overflow-hidden" style={{ viewTransitionName: 'netmap-map' }}>
@@ -695,17 +657,7 @@ function TwinBody() {
         </div>
       )}
       {side.hidden && !mobile && (
-        <Button
-          variant="secondary"
-          size="md"
-          title="Tampilkan panel (Ctrl+\)"
-          icon={<PanelLeftOpen aria-hidden="true" className="size-4 shrink-0" />}
-          className="absolute top-3 left-3 z-6 shadow-float"
-          onClick={() => side.setHidden(false)}
-        >
-          <span>{editing ? 'Panel editor' : 'Panel'}</span>
-          {downCount > 0 && <span className="rounded-full bg-(--color-error-fill) px-1.5 py-0.5 text-micro font-figure text-(--color-on-fill) tabular-nums">{downCount} Mati</span>}
-        </Button>
+        <span className="inline-flex absolute top-3 left-3 z-6 shadow-float"><Button label={editing ? 'Panel editor' : 'Panel'} variant="secondary" size="md" tooltip="Tampilkan panel (Ctrl+\)" icon={<PanelLeftOpen aria-hidden="true" className="size-4 shrink-0" />} onClick={() => side.setHidden(false)}><span>{editing ? 'Panel editor' : 'Panel'}</span>{downCount > 0 && <span className="rounded-full bg-(--color-error-fill) px-1.5 py-0.5 text-micro font-figure text-(--color-on-fill) tabular-nums">{downCount} Mati</span>}</Button></span>
       )}
       {showBottomDock && (
         <div
@@ -732,7 +684,8 @@ function TwinBody() {
           {editing && <Suspense fallback={null}>{!mobile && <Toolbar side="bottom" />}<Hud /></Suspense>}
           {sim && !editing && <SimPanel data={data} />}
           {replay && !editing && <ReplayBar />}
-          {diffActive && !editing && <DiffBar data={data} />}
+          {/* DiffBar memilih sendiri kapan tampil (banding aktif / pemulihan tertunda) supaya halaman ini tidak render ulang */}
+          {!editing && <DiffBar data={data} />}
         </div>
       )}
       {mobile && editing && <div className="pointer-events-none absolute inset-x-3 top-3 z-6 flex justify-center"><Suspense fallback={null}><Toolbar side="top" /></Suspense></div>}
@@ -744,7 +697,7 @@ function TwinBody() {
           <div ref={setInspHost} className={cx('pointer-events-none absolute top-3 right-16 bottom-36 z-6 flex w-80 flex-col', inspHidden && 'hidden')}>
             {viewInspector && selectedDevice && (
               <section aria-label="Detail perangkat" className="map-float pointer-events-auto flex max-h-full min-h-0 flex-col overflow-hidden">
-                <div className="min-h-0 flex-1 overflow-y-auto p-4">
+                <div className="scroll-fade-y min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-4">
                   <DeviceDetail device={selectedDevice} data={data} onBack={() => useMapStore.getState().select(null)} onEdit={enterEditDevice} onPreloadEditor={() => void loadEditor()} />
                 </div>
               </section>

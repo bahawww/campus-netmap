@@ -25,47 +25,53 @@ import { KIND_NAME, classifyTopology, patternHealth, type Health, type Pattern }
 import type { DeviceProps, DeviceType } from '../types'
 import { floorName } from '../dataUtil'
 import { AreaChart } from '../formwork/AreaChart'
-import { Card } from '../formwork/ui'
 import { StatStrip } from '../formwork/StatStrip'
-import { PageHeader } from '../components/ui/PageHeader'
-import {
-  Badge,
-  Button,
-  EmptyState,
-  ErrorState,
-  MonitoringSkeleton,
-  Segmented,
-  Skeleton,
-  StatusBadge,
-  DataTable,
-  buttonCls,
-  toast,
-  type DeviceStatusTone,
-} from '../components/ui'
-import { pct, unit } from '../format'
+import { PageHeader } from '../components/PageHeader'
+import { MonitoringSkeleton } from '../components/Skeletons'
+import { ErrorState } from '../components/ErrorState'
+import { toast } from '../toast'
+import { Panel, RouterLink, StatusText, type Tone } from '../components/Panel'
+import { Button } from '@astryxdesign/core/Button'
+import { IconButton } from '@astryxdesign/core/IconButton'
+import { StatusDot } from '@astryxdesign/core/StatusDot'
+import { EmptyState } from '@astryxdesign/core/EmptyState'
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
+import { Skeleton } from '@astryxdesign/core/Skeleton'
+import { Table } from '@astryxdesign/core/Table'
+import { Text } from '@astryxdesign/core/Text'
+import { num, pct, unit, THIN_SP } from '../format'
+import { flatNote, hhmm } from '../availNote'
+import { ListRow, Meta, Ticker } from '../components/Row'
+import { EmptyFigure } from '../components/EmptyFigure'
+import { enterDelay } from '../formwork/styles'
+import { cx } from '../ui'
 
 type ChartMode = 'avail' | 'rtt'
 type EventFilter = 'semua' | 'down' | 'up'
 
 const CHART_MODES: readonly ChartMode[] = ['avail', 'rtt']
 const EVENT_FILTERS: readonly EventFilter[] = ['semua', 'down', 'up']
+const EVENTS_SHOWN = 8 // sisanya lewat "Tampilkan semua" (M11), tanpa scroll dalam panel
 
 const TIER: Record<DeviceType, number> = { router: 0, switch: 1, server: 1, ap: 2 }
 
-const HEALTH_BADGE: Record<Health, { status: DeviceStatusTone; label: string }> = {
-  ok: { status: 'up', label: 'Normal' },
-  degraded: { status: 'warning', label: 'Sebagian down' },
-  split: { status: 'down', label: 'Terputus' },
-  down: { status: 'down', label: 'Mati' },
-  unknown: { status: 'unknown', label: 'Tak diketahui' },
+const HEALTH_TONE: Record<Health, { tone: Tone; label: string }> = {
+  ok: { tone: 'up', label: 'Normal' },
+  degraded: { tone: 'warning', label: 'Sebagian mati' },
+  split: { tone: 'down', label: 'Terputus' },
+  down: { tone: 'down', label: 'Mati' },
+  unknown: { tone: 'unknown', label: 'Tak diketahui' },
 }
 
-const BLD_BADGE: Record<'online' | 'warning' | 'down' | 'unknown', { status: DeviceStatusTone; label: string }> = {
-  online: { status: 'up', label: 'Normal' },
-  warning: { status: 'warning', label: 'Peringatan' },
-  down: { status: 'down', label: 'Mati' },
-  unknown: { status: 'unknown', label: 'Tak diketahui' },
+const BLD_TONE: Record<'online' | 'warning' | 'down' | 'unknown', { tone: Tone; label: string }> = {
+  online: { tone: 'up', label: 'Normal' },
+  warning: { tone: 'warning', label: 'Peringatan' },
+  down: { tone: 'down', label: 'Mati' },
+  unknown: { tone: 'unknown', label: 'Tak diketahui' },
 }
+
+const SEV_TONE: Record<string, Tone> = { critical: 'down', warning: 'warning', ok: 'up' }
+const SEV_LABEL: Record<string, string> = { critical: 'Kritis', warning: 'Peringatan', ok: 'Normal' }
 
 const SEV_RANK = (s: string) => {
   const i = ['critical', 'warning', 'ok'].indexOf(s)
@@ -77,11 +83,6 @@ const pctOf = (v: number | null | undefined) =>
 
 const ms = (v: number | null | undefined) =>
   v === null || v === undefined ? '-' : unit(v < 10 ? v : Math.round(v), 'ms', v < 10 ? 1 : 0)
-
-const hhmm = (t: number) => {
-  const d = new Date(t)
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
-}
 
 function Monitoring({ data }: { data: Data }) {
   const live = useLiveDevices()
@@ -95,6 +96,7 @@ function Monitoring({ data }: { data: Data }) {
   const [nmsErr, setNmsErr] = useState(false)
   const [lnmsErr, setLnmsErr] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [allEvents, setAllEvents] = useState(false)
 
   const [mode, setMode] = useQueryState<ChartMode>('mode', 'avail', CHART_MODES)
   const [eventFilter, setEventFilter] = useQueryState<EventFilter>('kejadian', 'semua', EVENT_FILTERS)
@@ -129,9 +131,9 @@ function Monitoring({ data }: { data: Data }) {
   const devs = useMemo(() => devFc.features.map((f) => f.properties), [devFc])
   const stOf = useCallback((d: DeviceProps) => effStatus(d, live), [live])
   const bName = (id: string) => data.buildings.find((b) => b.id === id)?.name ?? id
-  const where = (d: DeviceProps) => {
+  const placeOf = (d: DeviceProps) => {
     const b = data.buildings.find((x) => x.id === d.building)
-    return `${b?.name ?? '?'}, ${floorName(b, d.level)}${d.room ? `, ${d.room}` : ''}`
+    return [b?.name ?? '?', floorName(b, d.level), d.room].filter(Boolean) as string[]
   }
   const openMap = (d: DeviceProps) => navigate(`/digital-twin?node=${encodeURIComponent(d.id)}`)
 
@@ -157,9 +159,8 @@ function Monitoring({ data }: { data: Data }) {
     [hours],
   )
   const rttSeries = useMemo(() => hours.map((h) => h.avg), [hours])
-  const availSpark = useMemo(() => availSeries.filter((v): v is number => v !== null), [availSeries])
-  const rttSpark = useMemo(() => rttSeries.filter((v): v is number => v !== null), [rttSeries])
   const hourLabels = useMemo(() => hours.map((h) => hhmm(h.t)), [hours])
+  const flat = useMemo(() => (mode === 'avail' ? flatNote(hours) : null), [hours, mode])
 
   const worst = hours.reduce<HourPoint | null>((a, h) => (h.n && (!a || h.up / h.n < a.up / a.n) ? h : a), null)
   const peakRtt = hours.reduce<HourPoint | null>((a, h) => (h.avg !== null && (!a || h.avg > a.avg!) ? h : a), null)
@@ -208,9 +209,10 @@ function Monitoring({ data }: { data: Data }) {
 
   const exportBtn = (
     <Button
+      label={busy ? 'Menyiapkan…' : 'Ekspor Excel'}
       variant="secondary"
       size="md"
-      loading={busy}
+      isLoading={busy}
       icon={<Download aria-hidden="true" className="size-4 shrink-0" />}
       onClick={() => {
         setBusy(true)
@@ -219,9 +221,7 @@ function Monitoring({ data }: { data: Data }) {
           .catch(() => toast.error('Gagal mengekspor laporan Excel.'))
           .finally(() => setBusy(false))
       }}
-    >
-      <span className="max-sm:sr-only">{busy ? 'Menyiapkan…' : 'Ekspor Excel'}</span>
-    </Button>
+    />
   )
 
   const staleMsg = L?.error
@@ -234,24 +234,47 @@ function Monitoring({ data }: { data: Data }) {
           ? 'Data LibreNMS sudah lama (server gagal menyegarkan).'
           : null
 
+  const stats4 = [
+    {
+      id: 'online',
+      label: 'Perangkat terpantau',
+      value: `${counts.up}/${counts.monitored}`,
+      note: `${counts.down ? `${counts.down} perangkat offline` : 'semua terpantau online'}${counts.none ? `, ${counts.none} tanpa data` : ''}`,
+    },
+    {
+      id: 'avail',
+      label: 'Ketersediaan 24 jam',
+      value: stats ? pctOf(tot.n ? tot.up / tot.n : null) : '-',
+      note: 'semua hasil ping per jam',
+    },
+    {
+      id: 'rtt',
+      label: 'Rata-rata latensi',
+      value: stats ? ms(avgRtt) : '-',
+      note: peakRtt ? `puncak ${ms(peakRtt.avg)} pukul ${hhmm(peakRtt.t)}` : 'belum ada sampel RTT',
+    },
+    L
+      ? {
+          id: 'lnms',
+          label: 'Alert LibreNMS',
+          value: String(lAlerts.length),
+          note: `${lAlerts.filter((a) => a.severity === 'critical').length} kritis`,
+        }
+      : {
+          id: 'topo',
+          label: 'Pola topologi',
+          value: String(cls.patterns.length),
+          note: cls.overall,
+        },
+  ]
+
   return (
     <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Pemantauan' }]} actions={exportBtn} mobileActions={exportBtn}>
       <div className="mx-auto flex max-w-[1440px] flex-col gap-6 text-body text-(--color-fg)">
+        {/* Satu aksi sekunder per area: tautan ke alarm dan perangkat ada di kartu masing-masing, bukan di header */}
         <PageHeader
           title="Pemantauan telemetri"
           subtitle="Telemetri ping/RTT per jam, pola kesehatan topologi, dan sinkronisasi NMS."
-          actions={
-            <>
-              <a href="/alarm" onClick={(e) => onLinkClick(e)} className={buttonCls({ variant: 'secondary', size: 'sm' })}>
-                Buka alarm
-                <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
-              </a>
-              <a href="/perangkat" onClick={(e) => onLinkClick(e)} className={buttonCls({ variant: 'secondary', size: 'sm' })}>
-                Semua perangkat
-                <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
-              </a>
-            </>
-          }
         />
 
         {staleMsg && (
@@ -263,79 +286,35 @@ function Monitoring({ data }: { data: Data }) {
           </div>
         )}
 
-        <StatStrip
-          label="Ringkasan telemetri"
-          items={[
-            {
-              id: 'online',
-              label: 'Perangkat terpantau',
-              value: `${counts.up}/${counts.monitored}`,
-              note: `${counts.down ? `${counts.down} perangkat offline` : 'semua terpantau online'}${counts.none ? `, ${counts.none} tanpa data` : ''}`,
-              tone: counts.down ? 'negative' : 'positive',
-              spark: availSpark,
-            },
-            {
-              id: 'avail',
-              label: 'Availability 24 jam',
-              value: stats ? pctOf(tot.n ? tot.up / tot.n : null) : '-',
-              note: 'semua hasil ping per jam',
-              tone: tot.n && tot.up / tot.n < 0.9 ? 'negative' : 'neutral',
-              spark: availSpark,
-            },
-            {
-              id: 'rtt',
-              label: 'Rata-rata latensi',
-              value: stats ? ms(avgRtt) : '-',
-              note: peakRtt ? `puncak ${ms(peakRtt.avg)} pukul ${hhmm(peakRtt.t)}` : 'belum ada sampel RTT',
-              spark: rttSpark,
-            },
-            L
-              ? {
-                  id: 'lnms',
-                  label: 'Alert LibreNMS',
-                  value: String(lAlerts.length),
-                  note: `${lAlerts.filter((a) => a.severity === 'critical').length} kritis`,
-                  tone: lAlerts.some((a) => a.severity === 'critical') ? 'negative' : 'neutral',
-                }
-              : {
-                  id: 'topo',
-                  label: 'Pola topologi',
-                  value: String(cls.patterns.length),
-                  note: cls.overall,
-                },
-          ]}
-        />
+        {/* Tile polos tanpa sparkline (keputusan Showcase Opsi 0) */}
+        <StatStrip items={stats4} label="Ringkasan telemetri" />
 
-        {/* Baris 1: Grafik telemetri 8 col + Perangkat down berdampak 4 col */}
-        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
-          <Card variant="plain"
-            className="lg:col-span-8"
-            title={mode === 'avail' ? 'Availability jaringan' : 'Latensi jaringan'}
+        {/* Baris 1: Grafik telemetri 7 col + Perangkat down berdampak 5 col, berdampingan baru di xl (D8) */}
+        <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-12">
+          <Panel
+            className="xl:col-span-7"
+            title={mode === 'avail' ? 'Ketersediaan jaringan' : 'Latensi jaringan'}
             subtitle={mode === 'avail' ? 'Persen hasil ping normal per jam, 24 jam terakhir' : 'Rata-rata RTT (ms) per jam, 24 jam terakhir'}
             meta={
-              <Segmented
-                label="Mode grafik telemetri"
-                value={mode}
-                onChange={setMode}
-                options={[
-                  { value: 'avail', label: 'Availability' },
-                  { value: 'rtt', label: 'Latensi' },
+              <SegmentedControl size="sm" value={mode} onChange={(v) => setMode(v as ChartMode)} label="Mode grafik telemetri">
+                <SegmentedControlItem value="avail" label="Ketersediaan" />
+                <SegmentedControlItem value="rtt" label="Latensi" />
+              </SegmentedControl>
+            }
+            footer={
+              <Meta
+                className="tabular-nums"
+                items={[
+                  mode === 'avail'
+                    ? (worst ? `Terendah ${pctOf(worst.up / worst.n)} pukul ${hhmm(worst.t)}` : 'Belum ada data')
+                    : (peakRtt ? `Puncak ${ms(peakRtt.avg)} pukul ${hhmm(peakRtt.t)}` : 'Belum ada data'),
+                  'Sumbu Y mulai dari 0',
                 ]}
               />
             }
-            footer={
-              <>
-                <span>
-                  {mode === 'avail'
-                    ? (worst ? `Terendah ${pctOf(worst.up / worst.n)} pukul ${hhmm(worst.t)}` : 'Belum ada data')
-                    : (peakRtt ? `Puncak ${ms(peakRtt.avg)} pukul ${hhmm(peakRtt.t)}` : 'Belum ada data')}
-                </span>
-                <span>Sumbu Y mulai dari 0</span>
-              </>
-            }
           >
             {!stats && !nmsErr ? (
-              <Skeleton className="h-[220px] w-full" />
+              <Skeleton width="100%" height={220} radius={2} />
             ) : nmsErr && !stats ? (
               <ErrorState
                 title="Gagal memuat statistik per jam"
@@ -343,246 +322,280 @@ function Monitoring({ data }: { data: Data }) {
                 onRetry={() => { loadTelemetry() }}
               />
             ) : (
-              <AreaChart
-                title={mode === 'avail' ? 'Availability jaringan per jam' : 'Rata-rata latensi per jam'}
-                labels={hourLabels}
-                height={220}
-                domain={mode === 'avail' ? [0, 100] : undefined}
-                unit={mode === 'avail' ? '%' : ' ms'}
-                fmt={(v) => (mode === 'avail' ? String(Math.round(v)) : String(Math.round(v * 10) / 10))}
-                emptyText="Belum ada data pemantauan 24 jam terakhir."
-                series={[
-                  mode === 'avail'
-                    ? { name: 'Availability', values: availSeries, tone: 'chart-1' }
-                    : { name: 'Latensi', values: rttSeries, tone: 'chart-2' },
-                ]}
-              />
+              <div className="flex flex-col gap-2 fade-in">
+                {flat && <Text type="supporting" color="secondary" hasTabularNumbers>{flat}</Text>}
+                <AreaChart
+                  title={mode === 'avail' ? 'Ketersediaan jaringan per jam' : 'Rata-rata latensi per jam'}
+                  labels={hourLabels}
+                  height={220}
+                  domain={mode === 'avail' ? [0, 100] : undefined}
+                  unit={mode === 'avail' ? `${THIN_SP}%` : `${THIN_SP}ms`}
+                  fmt={(v) => num(v, mode === 'avail' ? 0 : 1)}
+                  emptyText="Belum ada data pemantauan 24 jam terakhir."
+                  series={[
+                    mode === 'avail'
+                      ? { name: 'Ketersediaan', values: availSeries, tone: 'chart-1' }
+                      : { name: 'Latensi', values: rttSeries, tone: 'chart-2' },
+                  ]}
+                />
+              </div>
             )}
-          </Card>
+          </Panel>
 
-          <Card variant="plain"
-            className="lg:col-span-4"
+          <Panel
+            className="xl:col-span-5"
             title="Perangkat tidak merespons"
             subtitle="Diurutkan menurut jumlah perangkat terdampak"
-            meta={<span className="tabular-nums">{downDevices.length} mati</span>}
+            meta={<Text type="supporting" color="secondary" hasTabularNumbers><Ticker value={downDevices.length} /> mati</Text>}
             footer={
-              <>
-                <a href="/alarm" onClick={(e) => onLinkClick(e)} className="text-caption font-title text-(--color-accent) hover:underline">
-                  Triase di Alarm
-                </a>
-                <a href="/perangkat" onClick={(e) => onLinkClick(e)} className="text-caption font-title text-(--color-accent) hover:underline">
-                  Inventaris perangkat
-                </a>
-              </>
+              <Button
+                label="Triase di Alarm"
+                variant="ghost"
+                size="sm"
+                href="/alarm"
+                as={RouterLink}
+                endContent={<ArrowRight aria-hidden="true" className="size-4 shrink-0" />}
+              />
             }
           >
             {!downDevices.length ? (
               <EmptyState
-                compact
+                isCompact
+                icon={<EmptyFigure name="Hub" label="Hub: semua perangkat normal" />}
                 title="Semua perangkat terpantau normal"
                 description="Tidak ada perangkat down yang memicu dampak topologi."
               />
             ) : (
-              <ul className="flex flex-col divide-y divide-(--color-border)">
+              <ul className="flex flex-col divide-rule">
                 {downDevices.slice(0, 5).map((d) => {
                   const aff = impactEach.get(d.id) ?? 0
+                  const place = placeOf(d)
                   return (
-                    <li key={d.id} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <StatusBadge status="down" compact />
-                          <a href={`/perangkat/${encodeURIComponent(d.id)}`} onClick={(e) => onLinkClick(e)} className="truncate font-title text-(--color-fg) hover:underline">
+                    <li key={d.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+                      <ListRow
+                        className="min-w-0 flex-1"
+                        lead={<StatusDot variant="error" label="Mati" />}
+                        emphasis
+                        title={
+                          <a href={`/perangkat/${encodeURIComponent(d.id)}`} onClick={(e) => onLinkClick(e)} className="text-(--color-fg) hover:underline">
                             {d.name}
                           </a>
-                        </div>
-                        <div className="mt-0.5 truncate text-caption text-(--color-muted)">
-                          {where(d)}, {live[d.id] ? `${fmtAgo(live[d.id].since)} lalu` : 'status manual'}
-                        </div>
-                      </div>
-                      <div className="flex shrink-0 items-center gap-2">
-                        {aff > 0 && (
-                          <Badge tone="error" size="sm">+{aff}</Badge>
-                        )}
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          className="max-sm:min-h-11"
-                          icon={<MapPin aria-hidden="true" className="size-4 shrink-0" />}
-                          onClick={() => openMap(d)}
-                        >
-                          Peta
-                        </Button>
-                      </div>
+                        }
+                        titleText={d.name}
+                        meta={
+                          <Meta
+                            items={[
+                              live[d.id] ? `Mati ${fmtAgo(live[d.id].since)} lalu` : 'Status manual',
+                              // Lokasi satu teks utuh di item terakhir: hanya item terakhir Meta yang boleh terpotong, dan ruang bisa panjang
+                              place.join(' · '),
+                            ]}
+                          />
+                        }
+                        trail={aff > 0 ? <Ticker value={aff}>+{aff}</Ticker> : undefined}
+                        trailSub={aff > 0 ? 'terdampak' : undefined}
+                      />
+                      <IconButton
+                        label={`Buka ${d.name} di peta`}
+                        variant="secondary"
+                        size="sm"
+                        icon={<MapPin aria-hidden="true" className="size-4 shrink-0" />}
+                        onClick={() => openMap(d)}
+                      />
                     </li>
                   )
                 })}
               </ul>
             )}
-          </Card>
+          </Panel>
         </div>
 
         {/* Baris 2: Pola topologi 6 col + Kejadian terbaru 6 col (selalu seimbang tanpa sel yatim) */}
-        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
-          <Card variant="plain" className="lg:col-span-6" title="Pola topologi" subtitle={cls.overall} meta={<span className="tabular-nums">{patterns.length} pola</span>}>
+        <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-12">
+          <Panel className="xl:col-span-6" title="Pola topologi" subtitle={cls.overall} meta={<Text type="supporting" color="secondary" hasTabularNumbers><Ticker value={patterns.length} /> pola</Text>}>
             {!patterns.length ? (
               <EmptyState
-                compact
+                isCompact
                 title="Belum ada pola topologi"
                 description="Tambahkan kabel antar perangkat di mode edit Digital Twin."
               />
             ) : (
-              <DataTable
-                caption="Daftar pola topologi jaringan"
-                density="compact"
-                rows={patterns}
-                rowKey={({ p }) => p.id}
-                columns={[
-                  { key: 'pola', header: 'Pola', cell: ({ p }) => <span className="font-title whitespace-nowrap">{KIND_NAME[p.kind]}</span> },
-                  { key: 'anggota', header: 'Anggota', muted: true, truncate: true, cell: ({ p }) => <span className="text-caption">{describe(p)}</span> },
-                  {
-                    key: 'kesehatan',
-                    header: 'Kesehatan',
-                    align: 'right',
-                    cell: ({ h }) => {
-                      const hb = HEALTH_BADGE[h.health]
-                      return <StatusBadge status={hb.status} label={h.detail ? `${hb.label}: ${h.detail}` : hb.label} compact />
-                    },
-                  },
-                ]}
-              />
+              <>
+                {/* Tabel hanya bila panel >= 48rem (D5); di bawahnya baris daftar supaya kolom tidak membungkus tak rata */}
+                <div className="hidden @3xl:block">
+                  <Table
+                    data={patterns}
+                    idKey={({ p }) => p.id}
+                    density="compact"
+                    columns={[
+                      { key: 'pola', header: 'Pola', renderCell: ({ p }) => <Text type="body" weight="semibold">{KIND_NAME[p.kind]}</Text> },
+                      { key: 'anggota', header: 'Anggota', renderCell: ({ p }) => <span className="block truncate text-caption text-(--color-muted)" title={describe(p)}>{describe(p)}</span> },
+                      {
+                        key: 'kesehatan',
+                        header: 'Kesehatan',
+                        renderCell: ({ h }) => {
+                          const hb = HEALTH_TONE[h.health]
+                          return <StatusText tone={hb.tone} label={h.detail ? `${hb.label}: ${h.detail}` : hb.label} />
+                        },
+                      },
+                    ]}
+                  />
+                </div>
+                <ul aria-label="Daftar pola topologi" className="flex flex-col divide-rule @3xl:hidden">
+                  {patterns.map(({ p, h }) => {
+                    const hb = HEALTH_TONE[h.health]
+                    return (
+                      <ListRow
+                        as="li"
+                        key={p.id}
+                        className="py-2.5 first:pt-0 last:pb-0"
+                        title={KIND_NAME[p.kind]}
+                        emphasis
+                        meta={<Meta items={[describe(p)]} />}
+                        trail={<StatusText tone={hb.tone} label={hb.label} />}
+                        trailSub={h.detail || undefined}
+                      />
+                    )
+                  })}
+                </ul>
+              </>
             )}
-          </Card>
+          </Panel>
 
-          <Card variant="plain"
-            className="lg:col-span-6"
+          <Panel
+            className="xl:col-span-6"
             title="Kejadian status terbaru"
             subtitle="Sesi server ini, maksimal 30 kejadian"
             meta={
               <div className="flex flex-wrap items-center gap-2">
-                <Segmented
+                <SegmentedControl
                   label="Filter kejadian"
                   size="sm"
                   value={eventFilter}
-                  onChange={setEventFilter}
-                  options={[
-                    { value: 'semua', label: 'Semua' },
-                    { value: 'down', label: 'Mati', tone: 'error' },
-                    { value: 'up', label: 'Pulih', tone: 'success' },
-                  ]}
-                />
+                  onChange={(v) => setEventFilter(v as EventFilter)}
+                >
+                  <SegmentedControlItem value="semua" label="Semua" />
+                  <SegmentedControlItem value="down" label="Mati" />
+                  <SegmentedControlItem value="up" label="Pulih" />
+                </SegmentedControl>
                 {events.length > 0 && (
-                  <Button size="sm" variant="secondary" className="max-sm:min-h-11" onClick={() => exportEventsCsv(events)}>
-                    CSV
-                  </Button>
+                  <Button label="CSV" size="sm" variant="secondary" onClick={() => exportEventsCsv(events)} />
                 )}
               </div>
+            }
+            footer={
+              filteredEvents.length > EVENTS_SHOWN ? (
+                <Button
+                  label={allEvents ? 'Tampilkan lebih sedikit' : `Tampilkan semua (${filteredEvents.length})`}
+                  variant="ghost"
+                  size="sm"
+                  aria-expanded={allEvents}
+                  onClick={() => setAllEvents((v) => !v)}
+                />
+              ) : undefined
             }
           >
             {!filteredEvents.length ? (
               <EmptyState
-                compact
+                isCompact
                 title="Belum ada perubahan status"
                 description={events.length > 0 ? 'Tidak ada kejadian yang cocok dengan filter ini.' : 'Transisi perangkat mati atau pulih akan tercatat di sini.'}
               />
             ) : (
-              <div tabIndex={0} role="region" aria-label="Daftar kejadian terbaru" className="max-h-80 overflow-y-auto">
-                <ul className="flex flex-col divide-y divide-(--color-border)">
-                  {filteredEvents.map((e, i) => {
-                    const d = devs.find((x) => x.id === e.id)
-                    return (
-                      <li key={`${e.t}-${e.id}-${i}`} className="flex items-start justify-between gap-3 py-2 first:pt-0 last:pb-0">
-                        <div className="flex min-w-0 items-start gap-3">
-                          <time dateTime={new Date(e.t).toISOString()} className="w-11 shrink-0 pt-0.5 text-caption tabular-nums text-(--color-subtle)">
-                            {hhmm(e.t)}
-                          </time>
-                          <div className="min-w-0">
-                            <div className="text-body text-(--color-fg)">
-                              {e.name} {e.status === 'up' ? 'kembali normal' : 'tidak merespons'}
-                            </div>
-                            {d && <div className="text-caption text-(--color-muted)">{bName(d.building)}</div>}
-                          </div>
-                        </div>
-                        <StatusBadge status={e.status === 'up' ? 'up' : 'down'} compact />
-                      </li>
-                    )
-                  })}
-                </ul>
-              </div>
+              <ul aria-label="Daftar kejadian terbaru" className="flex flex-col divide-rule">
+                {(allEvents ? filteredEvents : filteredEvents.slice(0, EVENTS_SHOWN)).map((e, i) => {
+                  const d = devs.find((x) => x.id === e.id)
+                  const extra = i >= EVENTS_SHOWN
+                  return (
+                    <ListRow
+                      as="li"
+                      key={`${e.t}-${e.id}-${i}`}
+                      className={cx('py-2.5 first:pt-0 last:pb-0', extra && 'enter')}
+                      style={extra ? enterDelay(i - EVENTS_SHOWN) : undefined}
+                      leadWidth="2.75rem"
+                      lead={
+                        <time dateTime={new Date(e.t).toISOString()} className="text-caption tabular-nums text-(--color-subtle)">
+                          {hhmm(e.t)}
+                        </time>
+                      }
+                      title={`${e.name} ${e.status === 'up' ? 'kembali normal' : 'tidak merespons'}`}
+                      meta={d ? <Meta items={[bName(d.building)]} /> : undefined}
+                      trail={<StatusText tone={e.status === 'up' ? 'up' : 'down'} label={e.status === 'up' ? 'Pulih' : 'Mati'} />}
+                    />
+                  )
+                })}
+              </ul>
             )}
-          </Card>
+          </Panel>
         </div>
 
         {/* Baris 3 (kondisional LibreNMS): Alert 7 col + Pencocokan 5 col */}
         {L && (
-          <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
-            <Card variant="plain"
-              className="lg:col-span-7"
+          <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-12">
+            <Panel
+              className="xl:col-span-7"
               title="Alert LibreNMS"
               subtitle={`${lAlerts.length} alert aktif dari server LibreNMS`}
               meta={
-                <a
+                <Button
+                  label="Buka LibreNMS"
+                  variant="secondary"
+                  size="sm"
                   href={`${L.url}/alerts`}
                   target="_blank"
                   rel="noreferrer"
-                  className={buttonCls({ variant: 'secondary', size: 'sm' })}
-                >
-                  Buka LibreNMS
-                  <ExternalLink aria-hidden="true" className="size-4 shrink-0" />
-                </a>
+                  icon={<ExternalLink aria-hidden="true" className="size-4 shrink-0" />}
+                />
               }
             >
               {!lAlerts.length ? (
-                <EmptyState compact title="Tidak ada alert LibreNMS" description="Semua rule alert pada server LibreNMS berada dalam keadaan normal." />
+                <EmptyState isCompact title="Tidak ada alert LibreNMS" description="Semua rule alert pada server LibreNMS berada dalam keadaan normal." />
               ) : (
                 <div tabIndex={0} role="region" aria-label="Daftar alert LibreNMS" className="max-h-80 overflow-y-auto">
-                  <ul className="flex flex-col divide-y divide-(--color-border)">
+                  <ul className="flex flex-col divide-rule">
                     {lAlerts.map((a) => {
                       const d = a.netmap ? devs.find((x) => x.id === a.netmap) : undefined
-                      const sevTone = a.severity === 'critical' ? 'error' : a.severity === 'warning' ? 'warning' : a.severity === 'ok' ? 'success' : 'neutral'
                       return (
                         <li key={a.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
                           <div className="flex min-w-0 flex-1 items-start gap-3">
-                            <Badge tone={sevTone} dot size="sm">{a.severity}</Badge>
+                            <StatusText tone={SEV_TONE[a.severity] ?? 'neutral'} label={SEV_LABEL[a.severity] ?? a.severity} />
                             <div className="min-w-0 flex-1">
                               <div className="truncate font-title text-(--color-fg)">{a.name}</div>
-                              <div className="truncate text-caption text-(--color-muted)">
-                                {d?.name ?? a.hostname}{d ? '' : ' (belum di peta)'}, {a.timestamp}
+                              <div className="truncate">
+                                <Text type="supporting" color="secondary">
+                                  {d?.name ?? a.hostname}{d ? '' : ' (belum di peta)'}, {a.timestamp}
+                                </Text>
                               </div>
                             </div>
                           </div>
-                          {d && (
-                            <Button size="sm" variant="secondary" className="max-sm:min-h-11" onClick={() => openMap(d)}>
-                              Peta
-                            </Button>
-                          )}
+                          {d && <Button label="Peta" variant="secondary" size="sm" onClick={() => openMap(d)} />}
                         </li>
                       )
                     })}
                   </ul>
                 </div>
               )}
-            </Card>
+            </Panel>
 
-            <Card variant="plain"
-              className="lg:col-span-5"
+            <Panel
+              className="xl:col-span-5"
               title="Pencocokan LibreNMS"
               subtitle="Dicocokkan lewat kolom LibreNMS, IP, atau sysName/hostname"
-              meta={<span className="tabular-nums">{lMatched} dari {devs.length} cocok</span>}
+              meta={<Text type="supporting" color="secondary" hasTabularNumbers>{lMatched} dari {devs.length} cocok</Text>}
             >
               {!L.unmatchedLnms.length && !L.unmatchedNet.length ? (
-                <EmptyState compact title="Semua perangkat cocok" description="Seluruh perangkat peta dan LibreNMS telah terhubung." />
+                <EmptyState isCompact title="Semua perangkat cocok" description="Seluruh perangkat peta dan LibreNMS telah terhubung." />
               ) : (
                 <div className="flex flex-col gap-3">
                   {L.unmatchedLnms.length > 0 && (
                     <div>
-                      <h3 className="mb-2 text-caption font-title text-(--color-fg)">
-                        Di LibreNMS, belum di peta ({L.unmatchedLnms.length})
+                      <h3 className="mb-2">
+                        <Text type="supporting" weight="semibold" color="primary">Di LibreNMS, belum di peta ({L.unmatchedLnms.length})</Text>
                       </h3>
-                      <ul className="max-h-36 divide-y divide-(--color-border) overflow-y-auto text-caption">
+                      <ul className="max-h-36 divide-rule overflow-y-auto">
                         {L.unmatchedLnms.map((d) => (
                           <li key={d.device_id} className="flex items-center justify-between gap-2 py-2">
-                            <span className="truncate text-(--color-fg)">{d.sysName || d.hostname}</span>
-                            <span className="shrink-0 font-mono text-(--color-muted)">{d.ip ?? '-'}</span>
+                            <span className="truncate"><Text type="supporting">{d.sysName || d.hostname}</Text></span>
+                            <span className="shrink-0 font-mono text-caption text-(--color-muted)">{d.ip ?? '-'}</span>
                           </li>
                         ))}
                       </ul>
@@ -590,16 +603,16 @@ function Monitoring({ data }: { data: Data }) {
                   )}
                   {L.unmatchedNet.length > 0 && (
                     <div>
-                      <h3 className="mb-2 text-caption font-title text-(--color-fg)">
-                        Di peta, belum ada di LibreNMS ({L.unmatchedNet.length})
+                      <h3 className="mb-2">
+                        <Text type="supporting" weight="semibold" color="primary">Di peta, belum ada di LibreNMS ({L.unmatchedNet.length})</Text>
                       </h3>
-                      <ul className="max-h-36 divide-y divide-(--color-border) overflow-y-auto text-caption">
+                      <ul className="max-h-36 divide-rule overflow-y-auto">
                         {L.unmatchedNet.map((id) => {
                           const d = devs.find((x) => x.id === id)
                           return d ? (
                             <li key={id} className="flex items-center justify-between gap-2 py-2">
-                              <span className="truncate text-(--color-fg)">{d.name}</span>
-                              <span className="shrink-0 font-mono text-(--color-muted)">{d.ip || 'tanpa IP'}</span>
+                              <span className="truncate"><Text type="supporting">{d.name}</Text></span>
+                              <span className="shrink-0 font-mono text-caption text-(--color-muted)">{d.ip || 'tanpa IP'}</span>
                             </li>
                           ) : null
                         })}
@@ -608,50 +621,45 @@ function Monitoring({ data }: { data: Data }) {
                   )}
                 </div>
               )}
-            </Card>
+            </Panel>
           </div>
         )}
 
         {/* Baris bawah penuh: Ringkasan per gedung (tanpa sel bento yatim) */}
-        <Card variant="plain"
+        <Panel
           title="Status per gedung"
           subtitle="Klik gedung untuk membuka fokus area pada peta Digital Twin"
-          meta={
-            <a href="/perangkat" onClick={(e) => onLinkClick(e)} className={buttonCls({ variant: 'secondary', size: 'sm' })}>
-              Tabel perangkat
-              <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
-            </a>
-          }
+          meta={<Button label="Tabel perangkat" variant="secondary" size="sm" href="/perangkat" as={RouterLink} />}
         >
           {!perBuilding.length ? (
-            <EmptyState compact title="Belum ada perangkat" description="Tambahkan gedung dan perangkat pada peta Digital Twin." />
+            <EmptyState isCompact title="Belum ada perangkat" description="Tambahkan gedung dan perangkat pada peta Digital Twin." />
           ) : (
-            <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            <ul className="grid grid-cols-1 gap-2 @lg:grid-cols-2 @4xl:grid-cols-3">
               {perBuilding.map((r) => {
-                const bBadge = BLD_BADGE[r.health]
+                const bBadge = BLD_TONE[r.health]
                 return (
                   <li key={r.b.id}>
                     <button
                       type="button"
                       onClick={() => navigate(`/digital-twin?b=${encodeURIComponent(r.b.id)}`)}
-                      className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-ctl bg-(--color-bg) px-3 py-2 text-left transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface-2) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
+                      className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-ctl bg-(--color-bg) px-3 py-2 text-left transition-[background-color] duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface-2) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
                     >
                       <div className="min-w-0 flex-1">
                         <div className="truncate font-title text-(--color-fg)">{r.b.name}</div>
-                        <div className="text-caption tabular-nums text-(--color-muted)">
+                        <div className="tabular-nums text-caption text-(--color-muted)">
                           {r.c.monitored ? `${r.c.up}/${r.c.monitored} normal${r.c.none ? `, ${r.c.none} tanpa data` : ''}` : 'tanpa data'}
                         </div>
                       </div>
-                      <StatusBadge status={bBadge.status} label={bBadge.label} compact />
+                      <StatusText tone={bBadge.tone} label={bBadge.label} />
                     </button>
                   </li>
                 )
               })}
             </ul>
           )}
-        </Card>
+        </Panel>
 
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-(--color-border) pt-3 text-caption text-(--color-subtle)">
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 rule-t pt-3 text-caption text-(--color-subtle)">
           <span>
             Sumber status: {SOURCE_NAME[source]}
             {seen && source !== 'server' ? `, data terakhir ${fmtAgo(seen)} lalu` : ''}. Status diperbarui tiap 10 dtk, telemetri tiap 30 dtk.

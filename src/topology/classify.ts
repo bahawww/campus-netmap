@@ -123,5 +123,5 @@ export function patternHealth(p: Pattern, edges: TEdge[], statusOf: (id: string)
     const q = [s]; seen.add(s)
     while (q.length) for (const v of adj.get(q.pop()!)!) if (!seen.has(v)) { seen.add(v); q.push(v) }
   }
-  return parts > 1 ? { health: 'split', detail: `${parts} bagian · ${downN} DOWN` } : { health: 'degraded', detail: `${downN} DOWN` }
+  return parts > 1 ? { health: 'split', detail: `${parts} bagian · ${downN} mati` } : { health: 'degraded', detail: `${downN} mati` }
 }

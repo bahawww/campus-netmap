@@ -1,7 +1,6 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { buttonCls, iconButtonCls } from '../src/components/ui/buttonStyles'
 
 // Penjaga aturan sudut (docs/ui-radius.md): hanya skala token, tanpa arbitrer dan tanpa bawaan Tailwind
 const SCALE = ['none', 'chip', 'inset', 'ctl', 'card', 'frame', 'full']
@@ -50,7 +49,7 @@ describe('aturan sudut (docs/ui-radius.md)', () => {
     expect(violations('scale')).toEqual([])
   })
 
-  it('rounded-full tidak dipakai di button/a/input/select atau buttonCls/iconButtonCls (kecuali pengecualian)', () => {
+  it('rounded-full tidak dipakai di button/a/input/select (kecuali pengecualian)', () => {
     expect(violations('full')).toEqual([])
   })
 
@@ -58,18 +57,5 @@ describe('aturan sudut (docs/ui-radius.md)', () => {
     const all = [...violations('scale', false), ...violations('full', false)]
     const stale = PENDING_OTHER_SLICES.filter((f) => !all.some((v) => v.startsWith(`${f}:`)))
     expect(stale).toEqual([])
-  })
-  // Kelas bisa terpisah baris dari nama fungsinya, jadi cek keluaran fungsi tombol langsung (aturan 5)
-  it('semua varian dan ukuran tombol memakai rounded-ctl, bukan kapsul', () => {
-    const sizes = ['sm', 'md', 'lg'] as const
-    const outs = [
-      ...(['primary', 'cta', 'secondary', 'ghost', 'danger', 'danger-solid'] as const).flatMap((variant) => sizes.map((size) => buttonCls({ variant, size }))),
-      ...(['secondary', 'ghost', 'map'] as const).flatMap((variant) => sizes.map((size) => iconButtonCls({ variant, size }))),
-      buttonCls({ pressed: true }), iconButtonCls({ pressed: true }),
-    ]
-    for (const c of outs) {
-      expect(c).toMatch(/\brounded-ctl\b/)
-      expect(c).not.toMatch(/\brounded-full\b/)
-    }
   })
 })

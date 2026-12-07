@@ -5,6 +5,7 @@ import { create } from 'zustand'
 import type { Pt } from './geo'
 import { authed } from './live'
 import { MAP } from './mapPalette'
+import { noteOfflineEdit, resetOffline } from './offlineEdits'
 
 // Dokumen bersama (CRDT Yjs): satu Y.Map per jenis data, isinya objek JSON per entitas (id -> objek).
 // Dua orang mengedit entitas yang berbeda = digabung otomatis; entitas yang sama = yang terakhir menang.
@@ -20,7 +21,8 @@ export const maps = {
 }
 
 // Log perubahan (siapa mengubah apa, kapan): Y.Array bersama, tidak ikut undo
-export interface LogEntry { t: number; u: string; x: string }
+// by + k hanya ada di entri penolakan server: username pengirim dan entitas yang direvert
+export interface LogEntry { t: number; u: string; x: string; by?: string; k?: [string, string][] }
 export const logArr = ydoc.getArray<LogEntry>('log')
 export const useLog = create<{ log: LogEntry[] }>(() => ({ log: [] }))
 
@@ -66,7 +68,14 @@ export const undoAll = () => { undoManager.stopCapturing(); while (undoManager.u
 export const provider = new WebsocketProvider(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`, 'collab', ydoc)
 export const useSync = create<{ status: 'connecting' | 'online' | 'offline'; synced: boolean }>(() => ({ status: 'connecting', synced: false }))
 provider.on('status', (e: { status: string }) => useSync.setState({ status: e.status === 'connected' ? 'online' : e.status === 'connecting' ? 'connecting' : 'offline' }))
-provider.on('sync', (synced: boolean) => useSync.setState({ synced }))
+provider.on('sync', (synced: boolean) => { useSync.setState({ synced }); if (synced) resetOffline() })
+// Edit lokal yang terjadi saat tidak online: dihitung untuk ConnectionStatus dan garis putus di peta (origin undoManager = undo lokal)
+ydoc.on('afterTransaction', (tr: Y.Transaction) => {
+  if ((tr.origin !== LOCAL && tr.origin !== undoManager) || useSync.getState().status === 'online') return
+  const keys: string[] = []
+  for (const [t, subs] of tr.changed) if (Object.values(maps).some((m) => m === (t as unknown))) subs.forEach((k) => { if (k) keys.push(k) })
+  noteOfflineEdit(keys)
+})
 
 // Kehadiran (awareness): siapa yang online, kursor, dan pilihan masing-masing
 const COLORS = MAP.light.peer
@@ -86,12 +95,19 @@ export type Role = 'viewer' | 'editor' | 'admin'
 export const me = { name: '…', color: COLORS[ydoc.clientID % COLORS.length] }
 export const useMe = create<{ name: string; username: string; role: Role | null }>(() => ({ name: me.name, username: '', role: null }))
 export const canEdit = (role: Role | null) => role === 'editor' || role === 'admin'
+// Peran terakhir dari /api/me di peramban ini (localStorage: tab baru pun langsung tahu), hanya untuk tata letak awal (mis. slot Akses di rail) sebelum /api/me menjawab; halaman masuk/keluar menghapusnya. Otorisasi tetap di server.
+export const ROLE_CACHE_KEY = 'fw.me.role'
+const ROLES: readonly Role[] = ['viewer', 'editor', 'admin']
+export const cachedRole = (): Role | null => {
+  try { const r = localStorage.getItem(ROLE_CACHE_KEY); return ROLES.includes(r as Role) ? r as Role : null } catch { return null }
+}
 logArr.observe(() => useLog.setState({ log: logArr.toArray().slice(-300).reverse() }))
 provider.awareness.setLocalStateField('user', { ...me })
 fetch('/api/me').then(authed).then((r) => (r.ok ? r.json() : null)).then((u: { name: string; username: string; role: Role } | null) => {
   if (!u) return
   me.name = u.name
   useMe.setState({ name: u.name, username: u.username, role: u.role })
+  try { localStorage.setItem(ROLE_CACHE_KEY, u.role) } catch { /* abaikan */ }
   provider.awareness.setLocalStateField('user', { ...me })
 }).catch(() => undefined)
 provider.awareness.on('change', ({ added, updated, removed }: { added: number[]; updated: number[]; removed: number[] }) => {

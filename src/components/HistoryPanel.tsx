@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { clearUndo, useLog, useMe } from '../collab'
+import { useLog, useMe } from '../collab'
 import { useDataStore } from '../dataStore'
 import { diffData, formatDiffBreakdown } from '../diff'
-import { useDiffStore } from '../diffStore'
-import { api, type VersionInfo } from '../live'
+import { overlayVersions, prefetchVersion, refreshVersions, RESTORE_KIND, restoreVersion, SAVE_KIND, saveVersion, type SavePatch, useDiffStore, useVersions } from '../diffStore'
 import { MAP } from '../mapPalette'
+import { usePending } from '../pending'
 import { useTheme } from '../theme'
-import { Badge } from './ui/Badge'
-import { Button } from './ui/Button'
-import { InlineConfirm } from './ui/InlineConfirm'
-import { toast } from './ui/Toast'
-import { Skeleton } from './ui/Skeleton'
+import { EmptyState } from '@astryxdesign/core/EmptyState'
+import { EmptyFigure } from './EmptyFigure'
+import { Badge } from '@astryxdesign/core/Badge'
+import { Button } from '@astryxdesign/core/Button'
+import { ConfirmAction } from './ConfirmAction'
+import { toast } from '../toast'
+import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { h3, hint, input, row, section, summary } from '../ui'
 import { dateTime } from '../format'
 
@@ -31,11 +33,16 @@ export default function HistoryPanel() {
   const dark = useTheme((s) => s.dark)
   const pal = dark ? MAP.dark : MAP.light
   const diff = useMemo(() => (diffActive && curData ? diffData(diffActive.oldData, curData) : null), [diffActive, curData])
-  const [vers, setVers] = useState<VersionInfo[] | null>(null) // null = masih memuat
+  const list = useVersions((s) => s.list) // null = masih memuat
+  const ops = usePending((s) => s.ops)
+  const rows = overlayVersions(list, ops)
+  const pendingIds = new Set(ops.map((o) => o.id))
+  const failedSaves = ops.filter((o) => o.kind === SAVE_KIND && o.status === 'failed')
+  const failedRestore = (id: string) => ops.find((o) => o.kind === RESTORE_KIND && o.target === id && o.status === 'failed')
   const [label, setLabel] = useState('')
   const [msg, setMsg] = useState('')
   const [open, setOpen] = useState(false)
-  const reload = useCallback(() => { api.versions().then(setVers).catch(() => { setVers((v) => v ?? []); setMsg('Gagal memuat versi') }) }, [])
+  const reload = useCallback(() => { refreshVersions().catch(() => { useVersions.setState((s) => ({ list: s.list ?? [] })); setMsg('Gagal memuat versi') }) }, [])
   useEffect(() => { if (open) reload() }, [open, reload])
 
   return (
@@ -45,13 +52,7 @@ export default function HistoryPanel() {
       <h3 className={h3}>Versi data</h3>
       <div className={row}>
         <input className={input} aria-label="Nama versi" value={label} placeholder="Nama versi (mis. sebelum bimbingan)" onChange={(e) => setLabel(e.target.value)} />
-        <Button variant="secondary" size="md" onClick={async () => {
-          try {
-            const r = await api.save(label.trim() || 'Manual')
-            if (!r.ok) throw new Error(String(r.status))
-            setLabel(''); setMsg('Versi disimpan'); reload()
-          } catch { toast.error('Gagal menyimpan versi') }
-        }}>Simpan versi</Button>
+        <Button label="Simpan versi" variant="secondary" size="md" onClick={() => { saveVersion(label.trim() || 'Manual'); setLabel('') }} />
       </div>
       {msg && <p className={hint}>{msg}</p>}
       {diffError && <p className={hint} role="alert">{diffError}</p>}
@@ -59,7 +60,7 @@ export default function HistoryPanel() {
         <div role="status" className="my-2 flex flex-col gap-1.5 rounded-ctl border border-(--color-border-strong) bg-(--color-surface) p-2.5 text-caption">
           <div className="flex items-center justify-between gap-2">
             <strong className="truncate font-title text-(--color-fg)">Bandingkan: {diffActive.version.label}</strong>
-            <Button variant="secondary" size="sm" onClick={exitDiff}>Keluar banding</Button>
+            <Button label="Keluar banding" variant="secondary" size="sm" onClick={exitDiff} />
           </div>
           {diff.counts.total === 0 ? (
             <span className="text-(--color-muted)">Tidak ada perubahan dibanding kondisi sekarang.</span>
@@ -82,35 +83,48 @@ export default function HistoryPanel() {
         </div>
       )}
       <ul className={versList}>
-        {vers === null && <li role="status" aria-label="Memuat versi…" className="space-y-2 py-2"><Skeleton className="h-9 w-full" /><Skeleton className="h-9 w-full" /></li>}
-        {vers?.length === 0 && <li className="py-2 text-(--color-muted)">Belum ada versi. Versi otomatis dibuat tiap ±5 menit ada perubahan.</li>}
-        {vers?.slice(0, 30).map((v) => {
+        {list === null && <li role="status" aria-label="Memuat versi…" className="space-y-2 py-2"><Skeleton width="100%" height={36} /><Skeleton width="100%" height={36} /></li>}
+        {list?.length === 0 && failedSaves.length === 0 && (
+          <li className="py-2">
+            <EmptyState isCompact icon={<EmptyFigure name="Branches" label="Branches: belum ada versi" />} title="Belum ada versi" description="Versi otomatis dibuat tiap ±5 menit ada perubahan." actions={<Button label="Simpan versi" variant="secondary" size="md" onClick={() => saveVersion('Manual')} />} />
+          </li>
+        )}
+        {failedSaves.map((o) => (
+          <li key={o.id} data-pending="failed" className="flex flex-col items-start gap-1 py-2">
+            <strong className="font-title text-(--color-fg)">{(o.patch as SavePatch).label}</strong>
+            <small role="alert" className={hint}>Gagal menyimpan: {o.error}</small>
+          </li>
+        ))}
+        {rows.slice(0, 30).map((v) => {
+          const isTemp = pendingIds.has(v.id) // versi baru yang belum dikonfirmasi server (id = id op)
+          const failed = failedRestore(v.id)
+          const restoring = ops.some((o) => o.kind === RESTORE_KIND && o.target === v.id && o.status === 'pending')
           const isComparing = diffActive?.version.id === v.id
           return (
-          <li key={v.id} className="flex flex-col items-start gap-1 py-2">
+          <li
+            key={v.id}
+            data-pending={isTemp || restoring ? 'pending' : failed ? 'failed' : undefined}
+            onMouseEnter={() => void prefetchVersion(v.id)}
+            onFocus={() => void prefetchVersion(v.id)}
+            className="flex flex-col items-start gap-1 py-2"
+          >
             <div className="flex flex-wrap items-center gap-2">
               <strong className="font-title text-(--color-fg)">{v.label}</strong>
-              {!v.auto && <Badge size="sm" tone="accent">Manual</Badge>}
-              {isComparing && <Badge size="sm" tone="warning">Dibandingkan</Badge>}
-              <small className="text-(--color-subtle) tabular-nums">{time(v.t)}</small>
+              {!v.auto && <Badge variant="info" label="Manual" />}
+              {isComparing && <Badge variant="warning" label="Dibandingkan" />}
+              <small className="text-(--color-subtle) tabular-nums">{isTemp ? 'menunggu server' : time(v.t)}</small>
             </div>
             <small className="text-(--color-muted) tabular-nums">{v.counts.buildings} gedung · {v.counts.rooms} ruangan · {v.counts.devices} perangkat · {v.counts.links} kabel</small>
+            {failed && <small role="alert" className={hint}>Gagal mengembalikan: {failed.error}</small>}
+            {!isTemp && (
             <div className="flex flex-wrap items-center gap-1.5">
-              <Button
-                variant="secondary"
-                size="sm"
-                pressed={isComparing}
-                disabled={diffLoadingId === v.id}
-                onClick={async () => {
+              <Button label={diffLoadingId === v.id ? 'Memuat…' : isComparing ? 'Keluar banding' : 'Bandingkan dengan sekarang'} variant={isComparing ? 'primary' : 'secondary'} size="sm" isDisabled={diffLoadingId === v.id} onClick={async () => {
                   if (isComparing) { exitDiff(); return }
                   const ok = await compare(v)
                   if (!ok) toast.error('Gagal memuat snapshot versi')
-                }}
-              >
-                {diffLoadingId === v.id ? 'Memuat…' : isComparing ? 'Keluar banding' : 'Bandingkan dengan sekarang'}
-              </Button>
+                }} />
               {isAdmin && (
-                <InlineConfirm
+                <ConfirmAction
                   variant="secondary"
                   size="sm"
                   label="Kembalikan"
@@ -118,16 +132,11 @@ export default function HistoryPanel() {
                   body={`Versi ${time(v.t)}.\nKondisi sekarang disimpan dulu sebagai versi baru, dan semua editor yang online ikut berubah.`}
                   confirmText="Kembalikan"
                   danger
-                  onConfirm={async () => {
-                    try {
-                      const r = await api.restore(v.id)
-                      if (r.ok) clearUndo()
-                      setMsg(r.ok ? 'Data dikembalikan' : 'Gagal mengembalikan'); reload()
-                    } catch { toast.error('Gagal mengembalikan versi') }
-                  }}
+                  onConfirm={() => restoreVersion(v)}
                 />
               )}
             </div>
+            )}
           </li>
           )
         })}

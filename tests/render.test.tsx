@@ -65,10 +65,49 @@ describe('caafcfb shell: badge Live mengikuti status sinkron', () => {
   it('kolaborasi terputus: Offline', () => { setup({}, { ok: true, enabled: true }, 'offline'); expect(pill()).toBe('Offline') })
 })
 
-describe('e3ad5b6 shell: main jadi containing block', () => {
-  it.each([[false], [true], ['split' as const]])('main punya class relative (bleed=%s)', (bleed) => {
+describe('e3ad5b6 shell: isi halaman ada di <main> Astryx di semua mode bleed', () => {
+  it.each([[false], [true], ['split' as const]])('isi dirender di dalam main (bleed=%s)', (bleed) => {
     render(<Shell crumbs={[{ label: 'X' }]} bleed={bleed}>isi</Shell>)
-    expect(document.getElementById('main-content')!.classList.contains('relative')).toBe(true)
+    expect(screen.getByRole('main').textContent).toContain('isi')
+  })
+})
+
+describe('M1 shell: rute aktif ditandai current dan badge alarm menampilkan hitungan', () => {
+  it('item rute aktif memakai aria-current=page; item lain tidak', async () => {
+    const { useRoute } = await import('../src/router')
+    useRoute.setState({ path: '/alarm' })
+    render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
+    expect(screen.getByRole('link', { name: /^Alarm/ }).getAttribute('aria-current')).toBe('page')
+    expect(screen.getByRole('link', { name: /^Perangkat/ }).getAttribute('aria-current')).toBeNull()
+    useRoute.setState({ path: '/' })
+  })
+  it('badge alarm menampilkan jumlah alarm terbuka', () => {
+    useAlarms.setState({ active: [alarm({ id: 1 }), alarm({ id: 2 }), alarm({ id: 3, state: 'resolved' })] })
+    // Jendela happy-dom selebar 1024: Shell otomatis jadi rail (D8). Badge hanya tampil di sidebar terbuka, jadi buka untuk sesi ini.
+    sessionStorage.setItem('fw.rail.narrow', '0')
+    render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
+    expect(screen.getByRole('link', { name: 'Alarm, 2 terbuka' }).textContent).toContain('2')
+    sessionStorage.removeItem('fw.rail.narrow')
+    useAlarms.setState({ active: [] })
+  })
+})
+
+describe('D8 sidebar otomatis rail di 1024-1279', () => {
+  it('jendela 1024: rail tertutup tanpa menulis fw.rail; fw.rail.narrow=0 membukanya untuk sesi saja', () => {
+    localStorage.removeItem('fw.rail')
+    sessionStorage.removeItem('fw.rail.narrow')
+    expect(matchMedia('(min-width: 1024px) and (max-width: 1279.98px)').matches).toBe(true)
+    useAlarms.setState({ active: [alarm({ id: 1 })] })
+    render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
+    expect(screen.getByRole('link', { name: 'Alarm, 1 terbuka' }).textContent).not.toContain('1') // rail: badge tersembunyi
+    expect(localStorage.getItem('fw.rail')).toBeNull()
+    cleanup()
+    sessionStorage.setItem('fw.rail.narrow', '0')
+    render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
+    expect(screen.getByRole('link', { name: 'Alarm, 1 terbuka' }).textContent).toContain('1')
+    expect(localStorage.getItem('fw.rail')).toBeNull()
+    sessionStorage.removeItem('fw.rail.narrow')
+    useAlarms.setState({ active: [] })
   })
 })
 

@@ -1,24 +1,30 @@
-// Peta mini Ringkasan: denah gedung 2D diwarnai status terburuk per gedung, statis (tanpa geser/zoom), tanpa tile eksternal.
+// Peta mini Ringkasan: denah gedung 2D diwarnai status terburuk per gedung di atas basemap yang sama dengan Digital Twin, statis (tanpa geser/zoom).
 // Dimuat malas dari Overview supaya maplibre tidak masuk muatan awal. Daftar gedung di bawah peta = jalur papan ketik yang setara.
 import '../maplibreWorker' // harus sebelum peta dibuat; sengaja di sini agar maplibre tidak ikut entry
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Map, { Layer, Marker, Source, type MapLayerMouseEvent, type MapRef } from 'react-map-gl/maplibre'
-import type { ExpressionSpecification, StyleSpecification } from 'maplibre-gl'
+import type { ExpressionSpecification } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { Badge, EmptyState, ErrorState, Skeleton, StatusBadge, buttonCls, type DeviceStatusTone } from '../components/ui'
+import { EmptyState } from '@astryxdesign/core/EmptyState'
+import { ErrorState } from '../components/ErrorState'
+import { Skeleton } from '@astryxdesign/core/Skeleton'
+import { CardListSkeleton } from '../components/Skeletons'
+import { Button } from '@astryxdesign/core/Button'
 import { useDataStore } from '../dataStore'
-import { Card } from '../formwork/ui'
+import { Panel } from '../components/Panel'
+import { useBaseStyle } from '../basemap'
 import { bbox, close } from '../geo'
 import { MAP } from '../mapPalette'
 import { useMetrics } from '../metrics/client'
 import { STATE_LABEL, countsText, type BState } from '../overview'
 import { useOverview } from '../overviewHooks'
+import { enterCls, enterDelay } from '../formwork/styles'
 import { navigate, onLinkClick } from '../router'
 import { useTheme } from '../theme'
 import { cx } from '../ui'
+import { calloutSpot, labelSpot, type LabelBox, type Leader } from '../mapPanelLabel'
 
 const twinPath = (id: string) => `/digital-twin?b=${encodeURIComponent(id)}`
-const TONE: Record<BState, DeviceStatusTone> = { down: 'down', warn: 'warning', up: 'up', unknown: 'unknown', empty: 'unknown' }
 // Penanda daftar = token yang nilainya sama dengan warna isi gedung di peta (mapPalette.bld)
 const SWATCH: Record<BState, string> = {
   down: 'border-(--color-sig-down) bg-(--color-surface-error)',
@@ -37,9 +43,20 @@ export const campusBearing = (bounds: [[number, number], [number, number]] | nul
   return y1 - y0 > 1.4 * dx ? 90 : 0
 }
 const RANK: Record<BState, number> = { down: 0, warn: 1, up: 2, unknown: 3, empty: 4 }
+// Luas denah (shoelace, derajat²): dalam status yang sama, gedung besar lebih dulu mendapat label
+const area = (pts: readonly (readonly [number, number])[]) => Math.abs(pts.reduce((sum, [x, y], i) => { const [nx, ny] = pts[(i + 1) % pts.length]; return sum + x * ny - nx * y }, 0)) / 2
 
 const stateMatch = (pick: (s: BState) => string | number): ExpressionSpecification =>
   ['match', ['get', 'state'], 'down', pick('down'), 'warn', pick('warn'), 'unknown', pick('unknown'), 'empty', pick('empty'), pick('up')] as ExpressionSpecification
+
+function MapSkeleton() {
+  return (
+    <div role="status" aria-label="Memuat peta kampus" className={cx('relative', MAP_HEIGHT)}>
+      <Skeleton width="100%" height="100%" />
+      <span className="sr-only">Memuat peta kampus…</span>
+    </div>
+  )
+}
 
 export default function MapPanel({ className }: { className?: string }) {
   const data = useDataStore((s) => s.data)
@@ -53,9 +70,18 @@ export default function MapPanel({ className }: { className?: string }) {
   const boxRef = useRef<HTMLDivElement>(null)
   const [hot, setHot] = useState<{ id: string; x: number; y: number; w: number } | null>(null)
   const [listHot, setListHot] = useState<string | null>(null)
-  const [hiddenLabels, setHiddenLabels] = useState<ReadonlySet<string>>(new Set())
+  // Geser label (piksel) dari titik pusat gedung; gedung yang tidak ada di sini labelnya tidak digambar
+  const [labelOffsets, setLabelOffsets] = useState<ReadonlyMap<string, [number, number]>>(new globalThis.Map())
+  // Garis penunjuk callout (piksel kotak peta) untuk label yang ditaruh jauh dari gedungnya
+  const [leaders, setLeaders] = useState<readonly (Leader & { id: string })[]>([])
+  const [showEmpty, setShowEmpty] = useState(false)
 
   const byId = useMemo(() => new globalThis.Map((ov?.buildings ?? []).map((b) => [b.id, b])), [ov])
+  // Daftar gedung: terburuk dulu (lalu isu terbanyak, lalu nama); gedung kosong (tanpa perangkat) dilipat di balik satu tombol
+  // supaya daftar tidak memanjang jauh melewati panel samping. Gedung kosong tetap terlihat di peta dan bisa dibuka.
+  const listed = useMemo(() => [...(ov?.buildings ?? [])].sort((a, b) => RANK[a.state] - RANK[b.state] || b.issues - a.issues || a.name.localeCompare(b.name, 'id')), [ov])
+  const emptyCount = listed.filter((b) => b.state === 'empty').length
+  const firstEmpty = listed.length - emptyCount
   const bounds = useMemo(() => {
     const pts = (data?.buildings ?? []).flatMap((b) => b.outline)
     if (!pts.length) return null
@@ -73,8 +99,8 @@ export default function MapPanel({ className }: { className?: string }) {
       geometry: { type: 'Polygon' as const, coordinates: [close(b.outline), ...(b.holes ?? []).map(close)] },
     })),
   }), [data, byId, hotId])
-  // Tanpa sumber tile: peta tetap jalan offline dan tangkapan layar deterministik
-  const style = useMemo<StyleSpecification>(() => ({ version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': pal.basemap.land } }] }), [pal])
+  // Basemap sama dengan Digital Twin (null selama style vektor dimuat; gagal = cadangan raster OSM)
+  const style = useBaseStyle(dark)
 
   // Peta statis: bingkai ulang saat wadah berubah ukuran (rotasi layar, lebar jendela)
   useEffect(() => {
@@ -85,19 +111,44 @@ export default function MapPanel({ className }: { className?: string }) {
     return () => ro.disconnect()
   }, [bounds, bearing])
 
-  // Label gedung yang bertabrakan di layar disembunyikan (greedy: status terburuk dulu); nama tetap ada di tooltip dan daftar
+  // Label gedung ditempatkan greedy (status terburuk, lalu gedung terluas dulu) lewat labelSpot: tidak pernah memotong garis gedung mana pun
+  // (termasuk denahnya sendiri). Tanpa posisi bebas di dekat gedung, label jadi callout (calloutSpot) setelah semua label biasa, dengan garis
+  // penunjuk ke denahnya; bila itu pun gagal label tidak digambar, nama tetap ada di tooltip dan daftar. Ukuran diukur dari span yang dirender.
   const placeLabels = () => {
     const m = mapRef.current
     if (!m || !data) return
-    const taken: { x: number; y: number; w: number }[] = []
-    const hide = new Set<string>()
-    const order = [...data.buildings].sort((a, b) => RANK[byId.get(a.id)?.state ?? 'unknown'] - RANK[byId.get(b.id)?.state ?? 'unknown'] || a.name.localeCompare(b.name))
-    for (const b of order) {
-      const p = m.project(b.center), w = b.name.trim().length * 6.5 + 12
-      if (taken.some((t) => Math.abs(t.x - p.x) < (t.w + w) / 2 && Math.abs(t.y - p.y) < 18)) hide.add(b.id)
-      else taken.push({ x: p.x, y: p.y, w })
+    const box = m.getContainer().getBoundingClientRect()
+    const proj = (p: readonly [number, number]): [number, number] => { const s = m.project([p[0], p[1]]); return [s.x, s.y] }
+    const blds = data.buildings.map((b) => [b.outline, ...(b.holes ?? [])].map((r) => r.map(proj)))
+    const taken: LabelBox[] = []
+    const next = new globalThis.Map<string, [number, number]>()
+    const lines: (Leader & { id: string })[] = []
+    const later: [number, number, number][] = []
+    const put = (i: number, q: LabelBox) => {
+      taken.push(q)
+      const [px, py] = proj(data.buildings[i].center)
+      next.set(data.buildings[i].id, [Math.round((q.x0 + q.x1) / 2 - px), Math.round((q.y0 + q.y1) / 2 - py)])
     }
-    setHiddenLabels((prev) => (prev.size === hide.size && [...hide].every((id) => prev.has(id)) ? prev : hide))
+    const order = [...data.buildings.keys()].sort((i, j) => RANK[byId.get(data.buildings[i].id)?.state ?? 'unknown'] - RANK[byId.get(data.buildings[j].id)?.state ?? 'unknown'] || area(data.buildings[j].outline) - area(data.buildings[i].outline))
+    for (const i of order) {
+      const b = data.buildings[i]
+      const el = m.getContainer().querySelector(`[data-bld-label="${CSS.escape(b.id)}"]`)
+      if (!el) continue
+      const r = el.getBoundingClientRect()
+      const q = labelSpot(blds, i, r.width, r.height, { w: box.width, h: box.height }, taken)
+      if (q) put(i, q)
+      else later.push([i, r.width, r.height])
+    }
+    for (const [i, w, h] of later) {
+      const c = calloutSpot(blds, i, w, h, { w: box.width, h: box.height }, taken, lines)
+      if (!c) continue
+      put(i, c.box)
+      lines.push({ id: data.buildings[i].id, from: c.from, via: c.via, to: c.to })
+    }
+    setLabelOffsets((prev) => (prev.size === next.size && [...next].every(([id, [x, y]]) => prev.get(id)?.[0] === x && prev.get(id)?.[1] === y) ? prev : next))
+    const rnd = (p: [number, number]) => p.map(Math.round) as [number, number]
+    const snapped = lines.map((l) => ({ id: l.id, from: rnd(l.from), via: l.via && rnd(l.via), to: rnd(l.to) }))
+    setLeaders((prev) => (JSON.stringify(prev) === JSON.stringify(snapped) ? prev : snapped))
   }
 
   const onMove = (e: MapLayerMouseEvent) => {
@@ -108,34 +159,33 @@ export default function MapPanel({ className }: { className?: string }) {
   const tip = hot ? byId.get(hot.id) : undefined
 
   return (
-    <Card
-      variant="plain"
+    <Panel
       className={className}
       title="Peta kampus"
       subtitle="Warna gedung mengikuti perangkat terburuknya"
       meta={
-        <a href="/digital-twin" onClick={(e) => onLinkClick(e, { transition: true })} className={cx(buttonCls({ variant: 'secondary', size: 'sm' }), 'max-sm:min-h-11')}>
-          Buka digital twin
-        </a>
+        <Button href="/digital-twin" label="Buka digital twin" variant="secondary" size="sm" onClick={(e) => onLinkClick(e, { transition: true })} />
       }
       footer={
         <>
-          <span>Klik gedung untuk membuka digital twin dengan gedung itu terpilih</span>
-          {dummy && <Badge tone="neutral" size="sm">Data contoh</Badge>}
+          <span className="text-caption text-(--color-muted)">Klik gedung untuk membuka digital twin dengan gedung itu terpilih</span>
+          {dummy && <span className="text-caption text-(--color-muted)">Data contoh</span>}
         </>
       }
     >
       {!data && dataError ? (
         <ErrorState title="Gagal memuat peta kampus" description={dataError} onRetry={() => void loadData()} />
       ) : !data || !ov ? (
-        <div role="status" aria-label="Memuat peta kampus" className={cx('relative', MAP_HEIGHT)}>
-          <Skeleton className="h-full w-full rounded-ctl" />
-          <span className="sr-only">Memuat peta kampus…</span>
-        </div>
+        <>
+          <MapSkeleton />
+          <CardListSkeleton />
+        </>
       ) : !bounds ? (
-        <EmptyState compact title="Belum ada gedung" description="Tambahkan gedung di editor peta Digital Twin." />
+        <EmptyState isCompact title="Belum ada gedung" description="Tambahkan gedung di editor peta Digital Twin." />
       ) : (
         <>
+          {/* Daftar gedung tidak menunggu style basemap: kerangka hanya di kotak peta, jadi panel tidak memanjang saat peta siap (CLS) */}
+          {!style ? <MapSkeleton /> : (
           <div
             ref={boxRef}
             role="img"
@@ -181,12 +231,32 @@ export default function MapPanel({ className }: { className?: string }) {
                   'line-dasharray': [4, 2],
                 }} />
               </Source>
-              {data.buildings.filter((b) => !hiddenLabels.has(b.id)).map((b) => (
-                <Marker key={b.id} longitude={b.center[0]} latitude={b.center[1]} anchor="center" style={{ pointerEvents: 'none' }}>
-                  <span className="rounded-chip bg-(--color-bg)/85 px-1 py-px text-micro font-title whitespace-nowrap text-(--color-fg)">{b.name.trim()}</span>
+              {/* Label tersembunyi tetap dirender (invisible) agar kotaknya bisa diukur ulang tiap peta diam */}
+              {data.buildings.map((b) => (
+                <Marker key={b.id} longitude={b.center[0]} latitude={b.center[1]} anchor="center" offset={labelOffsets.get(b.id)} style={{ pointerEvents: 'none' }}>
+                  {/* Nama panjang turun ke baris kedua (maks 7em); latar per baris (inline + clone) supaya kotaknya selebar teks, bukan selebar 7em */}
+                  <span aria-hidden="true" className="block max-w-[7em] text-center text-micro font-title">
+                    <span
+                      data-bld-label={b.id}
+                      className={cx('rounded-chip bg-(--color-bg)/85 box-decoration-clone px-1 py-px text-(--color-fg)', !labelOffsets.has(b.id) && 'invisible')}
+                    >
+                      {b.name.trim()}
+                    </span>
+                  </span>
                 </Marker>
               ))}
             </Map>
+            {/* Garis rambut callout: label ke titik kecil di denah gedungnya; tidak memotong gedung atau label lain (calloutSpot) */}
+            {leaders.length > 0 && (
+              <svg aria-hidden="true" className="pointer-events-none absolute inset-0 size-full text-(--color-fg)">
+                {leaders.map((l) => (
+                  <g key={l.id} fill="currentColor" stroke="currentColor" opacity={0.55}>
+                    <polyline points={[l.from, l.via, l.to].filter((p) => p).join(' ')} fill="none" style={{ strokeWidth: 'var(--rule-w)' }} />
+                    <circle cx={l.to[0]} cy={l.to[1]} r={1.5} stroke="none" />
+                  </g>
+                ))}
+              </svg>
+            )}
             {bearing !== 0 && (
               <span className="glass rounded-chip absolute top-2 right-2 flex items-center gap-1 px-2 py-0.5 text-micro font-title text-(--color-muted)">
                 <span aria-hidden="true" className="inline-block" style={{ transform: `rotate(${-bearing}deg)` }}>↑</span> Utara
@@ -204,31 +274,49 @@ export default function MapPanel({ className }: { className?: string }) {
               </div>
             )}
           </div>
+          )}
 
-          <ul aria-label="Daftar gedung" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            {ov.buildings.map((b) => (
-              <li key={b.id}>
-                <a
-                  href={twinPath(b.id)}
-                  onClick={(e) => onLinkClick(e, { transition: true })}
-                  onMouseEnter={() => setListHot(b.id)}
-                  onMouseLeave={() => setListHot(null)}
-                  onFocus={() => setListHot(b.id)}
-                  onBlur={() => setListHot(null)}
-                  className="flex min-h-11 items-center gap-3 rounded-ctl bg-(--color-bg) px-3 py-1.5 hover:bg-(--color-surface-2) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
-                >
-                  <span aria-hidden="true" className={cx('size-3.5 shrink-0 rounded-chip border-2', SWATCH[b.state])} />
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate text-body font-title text-(--color-fg)">{b.name}</span>
-                    <span className="truncate text-caption text-(--color-muted)">{countsText(b)}</span>
-                  </span>
-                  <StatusBadge status={TONE[b.state]} label={STATE_LABEL[b.state]} compact />
-                </a>
-              </li>
-            ))}
-          </ul>
+          {/* Kolom mengikuti lebar daftar (@container), bukan viewport: dua kolom hanya bila tiap kartu muat meta satu baris */}
+          <div className="@container fade-in">
+            <ul id="daftar-gedung" aria-label="Daftar gedung" className="grid grid-cols-1 gap-2 @md:grid-cols-2">
+              {(showEmpty ? listed : listed.slice(0, firstEmpty)).map((b, i) => (
+                <li key={b.id} className={i >= firstEmpty ? enterCls : undefined} style={i >= firstEmpty ? enterDelay(Math.min(i - firstEmpty, 8)) : undefined}>
+                  <a
+                    href={twinPath(b.id)}
+                    onClick={(e) => onLinkClick(e, { transition: true })}
+                    onMouseEnter={() => setListHot(b.id)}
+                    onMouseLeave={() => setListHot(null)}
+                    onFocus={() => setListHot(b.id)}
+                    onBlur={() => setListHot(null)}
+                    className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 rounded-ctl bg-(--color-bg) px-3 py-2.5 transition-[background-color] duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface-2) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
+                  >
+                    <span className="truncate text-body font-title text-(--color-fg)" title={b.name}>{b.name}</span>
+                    {/* Penanda = warna isi gedung di peta, jadi sekaligus legenda; labelnya teks agar status tidak hanya warna */}
+                    <span className="flex items-center gap-1.5 whitespace-nowrap text-caption text-(--color-muted)">
+                      <span aria-hidden="true" className={cx('size-3 shrink-0 rounded-chip border-2', SWATCH[b.state])} />
+                      {STATE_LABEL[b.state]}
+                    </span>
+                    <span className="col-span-2 truncate text-caption text-(--color-muted) tabular-nums" title={countsText(b)}>{countsText(b)}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+            {emptyCount > 0 && (
+              // -ms-3 = padding tombol ghost sm: teks segaris dengan tepi isi panel
+              <span className="mt-2 -ms-3 flex">
+                <Button
+                  label={showEmpty ? 'Sembunyikan gedung kosong' : `Tampilkan ${emptyCount} gedung kosong`}
+                  variant="ghost"
+                  size="sm"
+                  aria-expanded={showEmpty}
+                  aria-controls="daftar-gedung"
+                  onClick={() => setShowEmpty((v) => !v)}
+                />
+              </span>
+            )}
+          </div>
         </>
       )}
-    </Card>
+    </Panel>
   )
 }
