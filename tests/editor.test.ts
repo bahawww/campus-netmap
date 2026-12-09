@@ -145,10 +145,12 @@ describe('editor store', () => {
     expect(copies()).toEqual(before)
   })
 
-  it('bantuan editor tampil di dalam panel editor (tanpa Dialog di Toolbar)', async () => {
+  it('bantuan editor tampil di dalam panel editor (tanpa Dialog di dok/bilah status)', async () => {
     const toolbarSrc = readFileSync(new URL('../src/components/Toolbar.tsx', import.meta.url), 'utf8')
     expect(toolbarSrc).not.toContain('<Dialog')
-    expect(toolbarSrc).toContain('ed.setHelp(!ed.help)')
+    const hudSrc = readFileSync(new URL('../src/components/Hud.tsx', import.meta.url), 'utf8')
+    expect(hudSrc).not.toContain('<Dialog')
+    expect(hudSrc).toContain('ed.setHelp(!ed.help)')
 
     const panelSrc = readFileSync(new URL('../src/components/EditorPanel.tsx', import.meta.url), 'utf8')
     expect(panelSrc).toContain('ed.help ?')
