@@ -1,0 +1,91 @@
+import { arrangeItems, type Arrange } from '../../../editorStore'
+import {
+  AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignHorizontalSpaceAround,
+  AlignStartHorizontal, AlignStartVertical, AlignVerticalSpaceAround, LayoutGrid, type Icon,
+} from '../../../icons'
+import { hasWalls3d } from '../../storeys3d'
+import { ChipButton, OptionSegment, PropRow, PropSection, Swatches, SwitchRow } from '../kit'
+import { type EditorCtx } from '../ctx'
+import { DEF, KINDS } from '../consts'
+import { RotateFlip } from '../shared'
+import { BulkDevice } from '../BulkDevice'
+import CablingSection from '../CablingSection'
+import { AutoNumber } from '../AutoNumber'
+import ArraySection from '../ArraySection'
+import { FloorCopySection } from '../FloorCopySection'
+import { Header } from './Header'
+import { RegRow } from './RegRow'
+import { FLOOR_SWATCHES, narrowChips, swatchValue } from './logic'
+
+const ARRANGE: [Arrange, Icon, string][] = [
+  ['left', AlignStartVertical, 'Rata kiri'],
+  ['cx', AlignCenterVertical, 'Tengah horizontal'],
+  ['right', AlignEndVertical, 'Rata kanan'],
+  ['top', AlignStartHorizontal, 'Rata atas'],
+  ['cy', AlignCenterHorizontal, 'Tengah vertikal'],
+  ['bottom', AlignEndHorizontal, 'Rata bawah'],
+  ['distH', AlignHorizontalSpaceAround, 'Sebar horizontal (min 3)'],
+  ['distV', AlignVerticalSpaceAround, 'Sebar vertikal (min 3)'],
+]
+const iconBtn = 'grid size-[30px] shrink-0 cursor-pointer place-items-center rounded-ctl text-(--color-fg) transition-colors duration-(--motion-dur-fast) enabled:hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-(--color-accent) disabled:cursor-default disabled:opacity-40 motion-reduce:transition-none pointer-coarse:size-11'
+
+export function MultiProps({ ctx }: { ctx: EditorCtx }) {
+  const { data, updateRoom, ed, selectedIds, sel, devs } = ctx
+  const devIds = selectedIds.filter((id) => devs.some((f) => f.properties.id === id))
+  const selLinks = data.links.filter((l) => selectedIds.includes(l.id))
+  const plain = sel.filter((r) => r.properties.kind !== 'stair')
+  const walls = sel.map((r) => r.properties).filter((r) => r.kind === 'room' || r.kind === 'corridor')
+  const ar = arrangeItems(selectedIds), nAr = ar.rooms.length + ar.devices.length
+  const chips = narrowChips([['ruangan', sel.map((r) => r.properties.id)], ['perangkat', devIds], ['kabel', selLinks.map((l) => l.id)]], selectedIds.length)
+  const kindNow = KINDS.filter(([k]) => k !== 'stair').find(([k]) => plain.every((r) => r.properties.kind === k))?.[0] ?? ''
+  return (
+    <>
+      <Header icon={LayoutGrid} name={`${selectedIds.length} item`} onClose={() => ed.select([])} extra={chips.length > 1 && (
+        <div role="group" aria-label="Persempit pilihan" className="mt-1.5 flex flex-wrap gap-1">
+          {chips.map(({ name, ids, current }) => <ChipButton key={name} label={`${ids.length} ${name}`} disabled={current} onClick={() => ed.select(ids)} />)}
+        </div>
+      )} />
+      {nAr > 1 && (
+        <PropSection title="Rata & sebar">
+          <div role="group" aria-label="Rata & sebar" className="flex flex-nowrap items-center justify-between">
+            {ARRANGE.map(([k, Ic, t]) => (
+              <button key={k} type="button" aria-label={t} title={t} disabled={k.startsWith('dist') && nAr < 3} onClick={() => ed.arrange(k)} className={iconBtn}><Ic aria-hidden className="size-4" /></button>
+            ))}
+          </div>
+          {sel.length > 1 && <>
+            <RegRow id="match-w" />
+            <RegRow id="match-h" />
+          </>}
+        </PropSection>
+      )}
+      {sel.length > 0 && (
+        <PropSection title={`${sel.length} ruangan`}>
+          <PropRow label="Putar">
+            <RotateFlip />
+          </PropRow>
+          {plain.length > 0 && (
+            <OptionSegment label="Jenis semua ruangan terpilih (tangga tidak ikut)" size="sm" value={kindNow} onChange={(k) => plain.forEach((r) => updateRoom(r.properties.id, { kind: k as typeof r.properties.kind }))}
+              options={KINDS.filter(([k]) => k !== 'stair').map(([k, Ic, t]) => ({ value: k, label: t, icon: Ic }))} />
+          )}
+          <PropRow label="Warna"><Swatches label="Warna semua ruangan terpilih" colors={FLOOR_SWATCHES(DEF.room)} onChange={(h) => sel.forEach((r) => updateRoom(r.properties.id, { color: swatchValue(h, DEF.room) }))} /></PropRow>
+          {walls.length > 0 && <SwitchRow label="Tembok 3D" value={walls.every(hasWalls3d)} onChange={(v) => walls.forEach((r) => updateRoom(r.id, { walls3d: v ? undefined : false }))} />}
+          <SwitchRow label="Kunci semua" kbd="L" value={sel.every((r) => r.properties.locked)} onChange={ed.toggleLock} />
+        </PropSection>
+      )}
+      <div className="border-b border-(--color-border) px-3.5 py-1">
+        <BulkDevice ctx={ctx} />
+        <CablingSection ctx={ctx} />
+        <AutoNumber ctx={ctx} />
+        <ArraySection ctx={ctx} />
+        <FloorCopySection ctx={ctx} />
+      </div>
+      <PropSection title="Aksi">
+        {sel.length > 1 && <RegRow id="merge-rooms" />}
+        {selLinks.length === 1 && <RegRow id="link-autoroute" />}
+        <RegRow id="copy" />
+        <RegRow id="duplicate" />
+        <RegRow id="delete" danger label="Hapus semua terpilih" />
+      </PropSection>
+    </>
+  )
+}

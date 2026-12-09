@@ -11,7 +11,7 @@ const { useMapStore } = await import('../src/store')
 const { useEditor } = await import('../src/editorStore')
 const { maps, provider, undoManager, ydoc, SEED } = await import('../src/collab')
 const { useEditorCtx } = await import('../src/components/editor/ctx')
-const { default: SelectionInspector } = await import('../src/components/editor/SelectionInspector')
+const { default: SelectionInspector } = await import('../src/components/editor/Properti')
 const { inspActions, useRenameFocus } = await import('../src/inspActions')
 
 const m = mPerDeg(-7.05)
