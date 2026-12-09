@@ -49,12 +49,13 @@ export const cableRouteActions: EditorAction[] = [
     label: 'Rute lewat koridor',
     group: 'Jaringan',
     keywords: 'kabel rute koridor otomatis autoroute',
-    menu: true,
+    surfaces: ['menu', 'palette'],
     enabled: () => selectedRoutable().length > 0, // kabel antar lantai/gedung saja: tidak ada yang bisa dirutekan
     run: () => runAutoRoute(selectedRoutable()),
   },
   {
     id: 'link-autoroute-floor',
+    surfaces: ['palette'],
     label: 'Rutekan semua kabel di lantai ini',
     group: 'Jaringan',
     keywords: 'kabel rute koridor semua lantai autoroute',

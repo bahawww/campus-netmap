@@ -155,8 +155,9 @@ describe('editor store', () => {
     expect(panelSrc).toContain('<HelpPanel')
 
     const shortcutsSrc = readFileSync(new URL('../src/components/editorShortcuts.ts', import.meta.url), 'utf8')
-    expect(shortcutsSrc).toContain("e.key === '?'")
-    expect(shortcutsSrc).toContain('s.setHelp(!s.help)')
+    const toolsSrc = readFileSync(new URL('../src/editorTools.ts', import.meta.url), 'utf8')
+    expect(toolsSrc).toContain("['?']")
+    expect(toolsSrc).toContain('ed().setHelp(!ed().help)')
     expect(shortcutsSrc).toContain('if (s.help) s.setHelp(false)')
 
     useEditor.setState({ editing: true, help: false })
@@ -169,7 +170,7 @@ describe('editor store', () => {
     expect(helpHtml).toContain('Fitur penting')
     expect(helpHtml).toContain('Pintasan keyboard')
     expect(helpHtml).toContain('Kembali')
-    expect(helpHtml).toContain('Buka lembar ini')
+    expect(helpHtml).toContain('Bantuan &amp; pintasan')
     expect(helpHtml).not.toContain('<dialog')
 
     // Keluar mode edit mereset state bantuan

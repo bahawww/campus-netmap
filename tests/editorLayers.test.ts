@@ -126,6 +126,6 @@ describe('setLayer & aksi', () => {
     expect(byId['layers-lock-rooms'].label).toBe('Buka layer ruangan')
     byId['layers-show-all'].run()
     expect(L.CATS.every((c) => L.isPickable(c))).toBe(true)
-    expect(A.layerActions.filter((a) => a.menu).map((a) => a.id)).toEqual(['layers-show-all'])
+    expect(A.layerActions.filter((a) => a.surfaces.includes('menu')).map((a) => a.id)).toEqual(['layers-show-all'])
   })
 })

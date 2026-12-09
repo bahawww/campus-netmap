@@ -1,22 +1,20 @@
 import { ArrowLeft } from '../../icons'
-import { editorActions } from '../../editorActions'
-import { extraShortcuts } from '../../editorKeys'
+import { editorActions, type ActionGroup } from '../../editorActions'
 import { cx, kbd } from '../../ui'
 import { Button } from './controls'
 
-const SHORTCUTS: [string, string][] = [
-  ['V', 'Pilih'], ['B', 'Kotak (di mode gedung: denah gedung baru)'], ['P', 'Poligon'], ['T', 'Tangga; T lagi = ganti bentuk: lurus, bordes tengah, U'], ['O', 'Void: kotak ber-X = bukaan tanpa lantai'], ['D', 'Pintu (klik di sisi ruangan)'], ['S', 'Potong ruangan: klik dua titik garis potong (ruangan cekung bisa jadi 3+ bagian)'], ['M', 'Penggaris'], ['K', 'Kabel'], ['1-4', 'Router / Switch / AP / Server'],
-  ['X', 'Mode fokus (grid + penggaris, peta disembunyikan)'], ['F', 'Zoom ke pilihan / gedung'], ['L', 'Kunci / buka kunci ruangan'], ['U', 'Tampil / sembunyikan denah latar lantai ini'], ['R / Shift+R', 'Putar ±90°'],
-  ['Ctrl+C / V / D', 'Salin / tempel / duplikat'], ['Ctrl+J', 'Gabungkan ruangan terpilih jadi satu'], ['Ctrl+Z / Y', 'Undo / redo (hanya perubahanmu)'], ['Ctrl+A', 'Pilih semua'], ['Ctrl+Shift+A', 'Pilih yang serupa (jenis/tipe sama di lantai ini)'], ['Klik kanan / tahan lama / Shift+F10', 'Menu aksi di peta (fokus di peta untuk Shift+F10)'], ['Tab / Shift+Tab (fokus di peta)', 'Pilih objek berikutnya / sebelumnya di lantai ini'], ['Delete', 'Hapus pilihan'], ['Panah (Shift)', 'Geser 0,5 m (5 m); grid aktif = 1 langkah grid (10×)'],
-  ['Q', 'Kunci alat gambar: tetap aktif sesudah tiap bentuk'], ['Ctrl+X', 'Potong'], ['Ctrl+Shift+V', 'Tempel di tempat (koordinat sama)'], ['Ctrl+I', 'Balik pilihan'], ['F2', 'Ganti nama pilihan'], ['G', 'Taruh stamp aktif di kursor (2D)'],
-  ['PageUp / PageDown', 'Ke lantai atas / bawah'], ['Alt+PageUp / PageDown', 'Pindahkan pilihan ke lantai atas / bawah'],
-  ['Shift+klik / Shift+seret', 'Tambah pilihan / kotak pilih (ke kanan = terlingkup penuh, ke kiri = ikut yang tersentuh, Shift+Alt = kurangi)'], ['Shift saat gambar', 'Ortho 45° (kotak: persegi)'], ['Alt (tahan)', 'Matikan snap sementara'], ['F3 / F8', 'Snap / ortho on-off'],
-  ['Ketik angka saat gambar', '5x3 + Enter (kotak), 4 atau 4a90 + Enter (poligon/ukur)'], ['Enter / Esc', 'Selesai poligon / batal'], ['?', 'Buka lembar ini'],
+// Tombol dan gestur yang bukan aksi registry; pintasan aksi digenerate dari registry (KeyTable di bawah)
+const SPECIAL: [string, string][] = [
+  ['Ctrl+Z / Y', 'Undo / redo (hanya perubahanmu)'], ['Klik kanan / tahan lama / Shift+F10', 'Menu aksi di peta (fokus di peta untuk Shift+F10)'], ['Tab / Shift+Tab (fokus di peta)', 'Pilih objek berikutnya / sebelumnya di lantai ini'], ['Panah (Shift)', 'Geser 0,5 m (5 m); grid aktif = 1 langkah grid (10×)'],
+  ['Shift+klik / Shift+seret', 'Tambah pilihan / kotak pilih (ke kanan = terlingkup penuh, ke kiri = ikut yang tersentuh, Shift+Alt = kurangi)'], ['Shift saat gambar', 'Ortho 45° (kotak: persegi)'], ['Alt (tahan)', 'Matikan snap sementara'],
+  ['Ketik angka saat gambar', '5x3 + Enter (kotak), 4 atau 4a90 + Enter (poligon/ukur)'], ['Enter / Esc', 'Selesai poligon / batal'],
 ]
+
+const GROUPS: ActionGroup[] = ['Alat', 'Pilih', 'Ubah', 'Susun', 'Ruangan', 'Jaringan', 'Tampilan']
 
 const FEATURES: [string, string][] = [
   ['Seret presisi', 'Satu seretan = satu langkah undo; Esc saat menyeret = batal. Ketik jarak sambil menyeret (3, 3x-2, 3a45) lalu lepas/Enter. Panduan jarak sama muncul di antara objek. Seret titik tengah sisi ruangan = dorong dinding.'],
-  ['Kunci alat & papan klip', 'Q mengunci alat gambar supaya tetap aktif sesudah tiap bentuk. Ctrl+X potong, Ctrl+Shift+V tempel di tempat (koordinat sama, kabel antar perangkat ikut). Kotak pilih kanan→kiri ikut memilih yang tersentuh.'],
+  ['Tahan alat & papan klip', 'Q menahan alat gambar supaya tetap aktif sesudah tiap bentuk. Ctrl+X potong, Ctrl+Shift+V tempel di tempat (koordinat sama, kabel antar perangkat ikut). Kotak pilih kanan→kiri ikut memilih yang tersentuh.'],
   ['Stamp & larik', 'Tab Alat > Stamp: pilih templat (atau simpan pilihan sebagai stamp), lalu G menaruhnya di kursor. Panel pilihan > "Ulangi (larik)": N salinan berjarak tetap; koridor tunggal: AP tiap X m.'],
   ['Kabel cepat', 'Pilih perangkat tanpa uplink > "Sambung ke switch terdekat": pratinjau lalu satu kali undo. Pilih ≥2 kabel > "Ubah N kabel": jenis, rute, isi port kosong.'],
   ['Ubah massal & validasi', 'Pilih ≥2 perangkat > "Ubah semua perangkat terpilih". Ruangan: "Panjang sisi" untuk ketik panjang tiap sisi. F2 = ganti nama. Tab Periksa: tombol Perbaiki untuk masalah yang bisa dibetulkan otomatis.'],
@@ -27,7 +25,7 @@ const FEATURES: [string, string][] = [
   ['Overview', 'Awal: semua gedung tersorot. Zoom dekat = langsung terlihat isi lantai dasar semua gedung. Klik gedung (di peta atau daftar) untuk masuk; zoom out manual = kembali ke overview.'],
   ['Mode fokus', 'Peta dasar diganti kanvas netral berisi grid per meter dan penggaris (titik nol di pojok kiri-bawah gedung). Di luar denah gedung diredam. Garis bidik mengikuti kursor.'],
   ['Tangga', 'Pilih bentuk (lurus, bordes tengah, U) dan lantai tujuan di toolbar, lalu gambar kotaknya mulai dari ujung bawah: tangga tampil di semua lantai dari asal sampai tujuan dengan jejak yang sama. Geser, ubah ukuran, atau ganti bentuk di satu lantai = semua lantai ikut. Klik tangga untuk melihat jumlah anak tangga dan peringatan kenyamanan; ubah rentang lantai (Dari / Sampai), bentuk, atau arah di panel kiri.'],
-  ['Potong ruangan', 'Alat pisau (S): garis dua klik memotong ruangan terpilih, atau semua ruangan yang ditembus penuh. Hasil potongan memakai nama "Nama (2)"; kode dikosongkan, pintu dan perangkat ikut ke bagian yang sesuai. Satu Undo membatalkan semuanya. Tangga, void, dan ruangan terkunci tidak bisa dipotong.'],
+  ['Belah ruangan', 'Alat pisau (S): garis dua klik membelah ruangan terpilih, atau semua ruangan yang ditembus penuh. Hasil belahan memakai nama "Nama (2)"; kode dikosongkan, pintu dan perangkat ikut ke bagian yang sesuai. Satu Undo membatalkan semuanya. Tangga, void, dan ruangan terkunci tidak bisa dibelah.'],
   ['Layer', 'Tab Alat > Layer: sembunyikan atau kunci per kategori (ruangan, koridor, tangga, void, pintu, perangkat, kabel, label, denah latar). Objek di layer tersembunyi/terkunci tidak ikut klik, Ctrl+A, Tab, atau kotak pilih. Hanya tampilanmu, tersimpan di browser.'],
   ['Pintu', 'Menempel di sisi ruangan, bisa digeser sepanjang sisi, lebar bisa diatur. Ikut bergerak/terhapus bersama ruangannya.'],
   ['Perangkat & kabel', 'Router/switch/AP/server dengan model, MAC, port, preset. Kabel UTP/fiber/wireless, rute siku otomatis, belokan manual, panjang otomatis, peringatan port kelebihan.'],
@@ -58,7 +56,7 @@ const FEATURES: [string, string][] = [
 
 // Bantuan & pintasan editor yang menyatu di dalam panel editor (bukan overlay/modal).
 export default function HelpPanel({ onClose }: { onClose: () => void }) {
-  const extra = extraShortcuts(editorActions(), SHORTCUTS.map(([k]) => k))
+  const shown = editorActions().filter((a) => a.shortcut)
   return (
     <section aria-label="Bantuan & pintasan editor">
       <div className="mb-3 flex items-center justify-between gap-2 border-b border-(--color-border) pb-2">
@@ -77,11 +75,12 @@ export default function HelpPanel({ onClose }: { onClose: () => void }) {
         ))}
       </dl>
       <h3 className="mt-5 mb-1 text-micro font-title text-(--color-muted)">Pintasan keyboard</h3>
-      <KeyTable rows={SHORTCUTS} />
-      {extra.length > 0 && <>
-        <h3 className="mt-5 mb-1 text-micro font-title text-(--color-muted)">Pintasan lain</h3>
-        <KeyTable rows={extra} />
-      </>}
+      {GROUPS.map((g) => {
+        const rows = shown.filter((a) => a.group === g).map((a): [string, string] => [a.shortcut!, a.label])
+        return rows.length > 0 && <div key={g}><h4 className="mt-3 mb-0.5 text-micro text-(--color-muted)">{g}</h4><KeyTable rows={rows} /></div>
+      })}
+      <h4 className="mt-3 mb-0.5 text-micro text-(--color-muted)">Tombol dan gestur lain</h4>
+      <KeyTable rows={SPECIAL} />
     </section>
   )
 }

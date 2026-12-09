@@ -3,7 +3,8 @@ import { cleanup, renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
-vi.mock('../src/editorActions', () => ({ editorActions: () => [] }))
+// Registry hanya berisi alat/sakelar nyata: X (mode fokus) harus tetap jalan lewat dispatch registry
+vi.mock('../src/editorActions', async () => { const { toolActions } = await import('../src/editorTools'); return { editorActions: () => toolActions } })
 const { useEditorShortcuts } = await import('../src/components/editorShortcuts')
 const { useEditor } = await import('../src/editorStore')
 

@@ -5,9 +5,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
 // Registry tiruan: satu aksi ber-keys untuk menguji dispatcher tanpa menyentuh ALL
 const state = { on: true, runs: 0 }
-vi.mock('../src/editorActions', () => ({
-  editorActions: () => [{ id: 'uji', label: 'Uji', group: 'Ubah', keys: ['q', 'Mod+x'], enabled: () => state.on, run: () => { state.runs++ } }],
-}))
+vi.mock('../src/editorActions', async () => {
+  const { toolActions } = await import('../src/editorTools')
+  return { editorActions: () => [{ id: 'uji', label: 'Uji', group: 'Ubah', surfaces: ['palette'], keys: ['q', 'Mod+x'], enabled: () => state.on, run: () => { state.runs++ } }, ...toolActions] }
+})
 const { useEditorShortcuts } = await import('../src/components/editorShortcuts')
 const { useEditor } = await import('../src/editorStore')
 

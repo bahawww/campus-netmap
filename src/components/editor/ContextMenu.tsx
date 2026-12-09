@@ -11,7 +11,7 @@ import { kbd } from '../../ui'
 import { cx } from '../../ui'
 import { getTwinPicker } from '../twin3dEdit'
 
-const ORDER: ActionGroup[] = ['Pilih', 'Ubah', 'Susun', 'Ruangan', 'Jaringan', 'Tampilan']
+const ORDER: ActionGroup[] = ['Alat', 'Pilih', 'Ubah', 'Susun', 'Ruangan', 'Jaringan', 'Tampilan']
 const HIT = ['devices-hit', 'devices', 'doors-hit', 'links-hit', 'rooms-fill'] // urutan sama dengan klik biasa di MapView
 const DRAG_PX = 4 // klik-kanan + geser = putar peta (MapLibre), bukan menu
 const LONG_MS = 500
@@ -33,7 +33,7 @@ export default function ContextMenu({ mapRef }: { mapRef: RefObject<MapRef | nul
     const onMap = (t: EventTarget | null) => isCanvas(t) || (t instanceof Element && !!t.closest('.maplibregl-marker'))
 
     const show = (x: number, y: number) => {
-      const list = editorActions().filter((a) => a.menu && a.enabled()).sort((a, b) => ORDER.indexOf(a.group) - ORDER.indexOf(b.group)) // sort stabil: urutan registry terjaga per grup
+      const list = editorActions().filter((a) => a.surfaces.includes('menu') && a.enabled()).sort((a, b) => ORDER.indexOf(a.group) - ORDER.indexOf(b.group)) // sort stabil: urutan registry terjaga per grup
       if (!list.length) return
       setItems(list)
       setAt({ x, y })
