@@ -37,6 +37,7 @@ import { Avatar } from '../account/Avatar'
 import { ROLE } from '../account/roles'
 import type { Tone } from '../formwork/styles'
 import { useTheme, type ThemeMode } from '../theme'
+import { useEditRail } from './editRail'
 
 // CommandPalette menarik yjs/editorStore: dimuat malas, di-prefetch saat idle dan saat Ctrl/Cmd+K pertama
 const loadPalette = () => import('../components/CommandPalette')
@@ -441,6 +442,9 @@ export function ShellFrame({ children }: { children: ReactNode }) {
     mq.addEventListener('change', onChange)
     return () => mq.removeEventListener('change', onChange)
   }, [])
+  // Saat mengedit rail ikon dipaksa tanpa menyentuh pilihan tersimpan pengguna
+  const editing = useEditRail((s) => s.on)
+  const railed = collapsed || editing
   const [paletteOpen, setPaletteOpen] = useState(false)
   const preQuery = useRef('') // ketikan sebelum chunk palette siap; diteruskan ke palette
   const [paletteMounted, setPaletteMounted] = useState(false) // chunk palette baru dipasang saat pertama dibuka
@@ -458,7 +462,7 @@ export function ShellFrame({ children }: { children: ReactNode }) {
   useEffect(() => {
     const id = requestAnimationFrame(refitMap)
     return () => cancelAnimationFrame(id)
-  }, [collapsed])
+  }, [railed])
 
   // Pintasan global Command Palette: Ctrl+K / Cmd+K
   useEffect(() => {
@@ -537,9 +541,9 @@ export function ShellFrame({ children }: { children: ReactNode }) {
         )}
         sideNav={(
           <SideNav
-            collapsible={{ isCollapsed: collapsed, onCollapsedChange: setCollapsed }}
+            collapsible={{ isCollapsed: railed, onCollapsedChange: (v) => { if (!editing) setCollapsed(v) } }}
             header={<SideNavHeading heading="NetTwin Kampus" subheading="Pemantauan jaringan" icon={<LogoMark className="size-8 text-(--color-accent)" />} />}
-            footer={<RailFooter collapsed={collapsed} />}
+            footer={<RailFooter collapsed={railed} />}
           >
             <NavSections />
           </SideNav>
