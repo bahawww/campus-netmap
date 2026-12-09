@@ -1,7 +1,7 @@
 import { arrangeItems, type Arrange } from '../../../editorStore'
 import {
   AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignHorizontalSpaceAround,
-  AlignStartHorizontal, AlignStartVertical, AlignVerticalSpaceAround, LayoutGrid, type Icon,
+  AlignStartHorizontal, AlignStartVertical, AlignVerticalSpaceAround, ArrowUpDown, Copy, LayoutGrid, Merge, MoveHorizontal, Route, Trash, type Icon,
 } from '../../../icons'
 import { hasWalls3d } from '../../storeys3d'
 import { ChipButton, OptionSegment, PropRow, PropSection, Swatches, SwitchRow } from '../kit'
@@ -53,8 +53,8 @@ export function MultiProps({ ctx }: { ctx: EditorCtx }) {
             ))}
           </div>
           {sel.length > 1 && <>
-            <RegRow id="match-w" />
-            <RegRow id="match-h" />
+            <RegRow id="match-w" icon={MoveHorizontal} />
+            <RegRow id="match-h" icon={ArrowUpDown} />
           </>}
         </PropSection>
       )}
@@ -80,11 +80,11 @@ export function MultiProps({ ctx }: { ctx: EditorCtx }) {
         <FloorCopySection ctx={ctx} />
       </div>
       <PropSection title="Aksi">
-        {sel.length > 1 && <RegRow id="merge-rooms" />}
-        {selLinks.length === 1 && <RegRow id="link-autoroute" />}
-        <RegRow id="copy" />
-        <RegRow id="duplicate" />
-        <RegRow id="delete" danger label="Hapus semua terpilih" />
+        {sel.length > 1 && <RegRow id="merge-rooms" icon={Merge} />}
+        {selLinks.length === 1 && <RegRow id="link-autoroute" icon={Route} />}
+        <RegRow id="copy" icon={Copy} />
+        <RegRow id="duplicate" icon={Copy} />
+        <RegRow id="delete" danger label="Hapus semua terpilih" icon={Trash} />
       </PropSection>
     </>
   )

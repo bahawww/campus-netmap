@@ -1,6 +1,6 @@
 import { Selector } from '@astryxdesign/core/Selector'
 import { useDataStore } from '../../../dataStore'
-import { AlertTriangle, ArrowUpDown, DoorOpen, Footprints, RotateCw, Router as RouterIcon, Server, Waypoints, Wifi, type Icon } from '../../../icons'
+import { AlertTriangle, ArrowUpDown, Trash, DoorOpen, Footprints, RotateCw, Router as RouterIcon, Server, Waypoints, Wifi, Copy, Merge, type Icon } from '../../../icons'
 import { insideNear, pointInRing, resizeToM, translate, type Pt } from '../../../geo'
 import { num, pct, unit } from '../../../format'
 import { resolveStoredColor } from '../../../mapPalette'
@@ -135,9 +135,9 @@ export function RoomProps({ ctx }: { ctx: EditorCtx }) {
       </div>
       <PropSection title="Aksi">
         {!isStair && <RegRow id="room-split" />}
-        <RegRow id="merge-rooms" label="Gabung dengan ruangan lain" />
-        <RegRow id="duplicate" />
-        <RegRow id="delete" danger label={isStair && segs.length > 1 ? `Hapus tangga (${segs.length} lantai)` : `Hapus ${kindLabel.toLowerCase()}`} />
+        <RegRow id="merge-rooms" label="Gabung dengan ruangan lain" icon={Merge} />
+        <RegRow id="duplicate" icon={Copy} />
+        <RegRow id="delete" danger label={isStair && segs.length > 1 ? `Hapus tangga (${segs.length} lantai)` : `Hapus ${kindLabel.toLowerCase()}`} icon={Trash} />
       </PropSection>
     </>
   )
