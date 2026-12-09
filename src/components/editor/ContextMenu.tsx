@@ -2,25 +2,25 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObje
 import { createPortal } from 'react-dom'
 import type { MapRef } from 'react-map-gl/maplibre'
 import { useDataStore } from '../../dataStore'
-import { editorActions, type ActionGroup, type EditorAction } from '../../editorActions'
+import { editorActions } from '../../editorActions'
+import { useUndo } from '../../collab'
+import { menuItems, menuKind, type MenuItem, type MenuKind } from '../../editorMenu'
+import { ActionRow } from './kit'
 import { useEditor } from '../../editorStore'
 import { pickableHit } from '../../editorLayers'
 import { useMapStore } from '../../store'
 import { open as openRing, type Pt } from '../../geo'
-import { kbd } from '../../ui'
-import { cx } from '../../ui'
 import { getTwinPicker } from '../twin3dEdit'
 
-const ORDER: ActionGroup[] = ['Alat', 'Pilih', 'Ubah', 'Susun', 'Ruangan', 'Jaringan', 'Tampilan']
 const HIT = ['devices-hit', 'devices', 'doors-hit', 'links-hit', 'rooms-fill'] // urutan sama dengan klik biasa di MapView
 const DRAG_PX = 4 // klik-kanan + geser = putar peta (MapLibre), bukan menu
 const LONG_MS = 500
 
-// Menu klik-kanan editor: aksi `menu: true` dari registry yang sedang aktif, dikelompokkan per grup.
+// Menu klik-kanan editor (2D dan 3D): aksi `menu` dari registry yang berlaku, dikelompokkan sesuai Properti.
 export default function ContextMenu({ mapRef }: { mapRef: RefObject<MapRef | null> }) {
   const editing = useEditor((s) => s.editing)
   const [at, setAt] = useState<{ x: number; y: number } | null>(null)
-  const [items, setItems] = useState<EditorAction[]>([])
+  const [kind, setKind] = useState<MenuKind>('empty')
   const close = useCallback(() => { setAt(null); mapRef.current?.getMap().getCanvas().focus() }, [mapRef])
 
   useEffect(() => {
@@ -33,9 +33,7 @@ export default function ContextMenu({ mapRef }: { mapRef: RefObject<MapRef | nul
     const onMap = (t: EventTarget | null) => isCanvas(t) || (t instanceof Element && !!t.closest('.maplibregl-marker'))
 
     const show = (x: number, y: number) => {
-      const list = editorActions().filter((a) => a.surfaces.includes('menu') && a.enabled()).sort((a, b) => ORDER.indexOf(a.group) - ORDER.indexOf(b.group)) // sort stabil: urutan registry terjaga per grup
-      if (!list.length) return
-      setItems(list)
+      setKind(menuKind(useEditor.getState().selectedIds, useDataStore.getState().data))
       setAt({ x, y })
     }
     // Klik-kanan di objek yang belum terpilih memilihnya dulu (hit-test sama dengan onClick)
@@ -120,20 +118,26 @@ export default function ContextMenu({ mapRef }: { mapRef: RefObject<MapRef | nul
   }, [editing, mapRef])
 
   if (!editing || !at) return null
-  return createPortal(<Menu at={at} items={items} onClose={close} />, document.body)
+  return createPortal(<Menu at={at} kind={kind} onClose={close} />, document.body)
 }
 
-function Menu({ at, items, onClose }: { at: { x: number; y: number }; items: EditorAction[]; onClose: () => void }) {
+function Menu({ at, kind, onClose }: { at: { x: number; y: number }; kind: MenuKind; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
   const [pos, setPos] = useState(at)
-  const [idx, setIdx] = useState(0)
+  const canUndo = useUndo((s) => s.canUndo)
+  const canRedo = useUndo((s) => s.canRedo)
+  const items = menuItems(kind, editorActions(), { undo: canUndo, redo: canRedo })
+  const live = items.flatMap((a, i) => (a.disabled ? [] : [i])) // navigasi panah melewati baris nonaktif
+  const [idx, setIdx] = useState(() => live[0] ?? -1)
 
-  // Jepit ke dalam viewport setelah ukuran diketahui
+  // Balik arah di tepi layar (seperti menu OS), jepit bila tetap tidak muat
   useLayoutEffect(() => {
     const r = ref.current?.getBoundingClientRect()
-    if (r) setPos({ x: Math.max(4, Math.min(at.x, window.innerWidth - r.width - 4)), y: Math.max(4, Math.min(at.y, window.innerHeight - r.height - 4)) })
+    if (!r) return
+    const fit = (p: number, size: number, max: number) => Math.max(4, Math.min(p + size > max - 4 ? p - size : p, max - size - 4))
+    setPos({ x: fit(at.x, r.width, window.innerWidth), y: fit(at.y, r.height, window.innerHeight) })
   }, [at])
-  useEffect(() => { ref.current?.querySelectorAll<HTMLElement>('[role=menuitem]')[idx]?.focus() }, [idx])
+  useEffect(() => { if (idx >= 0) ref.current?.querySelectorAll<HTMLElement>('[role=menuitem]')[idx]?.focus() }, [idx])
   useEffect(() => {
     const out = (e: Event) => { if (!ref.current?.contains(e.target as Node)) onClose() }
     document.addEventListener('pointerdown', out, true)
@@ -142,33 +146,23 @@ function Menu({ at, items, onClose }: { at: { x: number; y: number }; items: Edi
     return () => { document.removeEventListener('pointerdown', out, true); window.removeEventListener('blur', onClose); window.removeEventListener('resize', onClose) }
   }, [onClose])
 
-  const run = (a: EditorAction) => { onClose(); a.run() }
-  const n = items.length
+  const run = (a: MenuItem) => { if (a.disabled) return; onClose(); a.run() }
   const onKey = (e: React.KeyboardEvent) => {
     e.stopPropagation() // tombol di menu tidak boleh sampai ke pintasan editor (panah = geser, Delete = hapus)
     if (e.key === 'Escape') { e.preventDefault(); return onClose() }
     if (e.key === 'Tab') return e.preventDefault()
-    const to = e.key === 'ArrowDown' ? (idx + 1) % n : e.key === 'ArrowUp' ? (idx - 1 + n) % n : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : null
-    if (to !== null) { e.preventDefault(); setIdx(to) }
-    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); run(items[idx]) }
+    const n = live.length, k = live.indexOf(idx)
+    const to = !n ? null : e.key === 'ArrowDown' ? live[(k + 1) % n] : e.key === 'ArrowUp' ? live[(k - 1 + n) % n] : e.key === 'Home' ? live[0] : e.key === 'End' ? live[n - 1] : null
+    if (to != null) { e.preventDefault(); setIdx(to) }
+    else if ((e.key === 'Enter' || e.key === ' ') && items[idx]) { e.preventDefault(); run(items[idx]) }
   }
 
   return (
-    <div ref={ref} role="menu" aria-label="Aksi editor" onKeyDown={onKey} onContextMenu={(e) => e.preventDefault()} style={{ left: pos.x, top: pos.y }} className="enter fixed z-50 min-w-52 rounded-card border border-(--color-border) bg-(--color-bg) p-1 shadow-float">
+    <div ref={ref} role="menu" aria-label="Aksi editor" onKeyDown={onKey} onContextMenu={(e) => e.preventDefault()} style={{ left: pos.x, top: pos.y }} className="enter fixed z-50 w-64 rounded-card border border-(--color-border) bg-(--color-bg) p-1 shadow-float">
       {items.map((a, i) => (
-        <div key={a.id}>
+        <div key={a.id} onMouseEnter={() => !a.disabled && setIdx(i)}>
           {i > 0 && a.group !== items[i - 1].group && <div role="separator" className="mx-2 my-1 h-px bg-(--color-border)" />}
-          <button
-            type="button"
-            role="menuitem"
-            tabIndex={i === idx ? 0 : -1}
-            onClick={() => run(a)}
-            onMouseEnter={() => setIdx(i)}
-            className={cx('flex w-full cursor-pointer items-center justify-between gap-6 rounded-ctl px-3 py-1.5 text-left text-caption text-(--color-fg) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface) focus-visible:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-(--color-accent) pointer-coarse:min-h-11')}
-          >
-            <span>{a.label}</span>
-            {a.shortcut && <kbd className={kbd}>{a.shortcut}</kbd>}
-          </button>
+          <ActionRow role="menuitem" icon={a.icon} label={a.label} kbd={a.kbd} danger={a.danger} disabled={a.disabled} tabIndex={i === idx ? 0 : -1} onClick={() => run(a)} />
         </div>
       ))}
     </div>

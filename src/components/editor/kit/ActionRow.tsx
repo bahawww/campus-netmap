@@ -14,14 +14,17 @@ export interface ActionRowProps {
   expanded?: boolean
   /** role=menuitem untuk menu klik kanan; bawaan tombol biasa */
   role?: 'menuitem'
+  /** roving tabindex di menu */
+  tabIndex?: number
   onClick: (e: MouseEvent<HTMLButtonElement>) => void
 }
 
-export function ActionRow({ icon: Ic, label, kbd, danger, disabled, expanded, role, onClick }: ActionRowProps) {
+export function ActionRow({ icon: Ic, label, kbd, danger, disabled, expanded, role, tabIndex, onClick }: ActionRowProps) {
   return (
     <button
       type="button"
       role={role}
+      tabIndex={tabIndex}
       disabled={disabled}
       aria-keyshortcuts={kbd}
       aria-expanded={expanded}

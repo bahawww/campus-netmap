@@ -35,3 +35,6 @@ export const RESERVED: readonly string[] = [
   ...shiftToo(['Mod+z', 'Mod+y', 'Mod+c', 'Mod+d', 'Mod+a', 'Mod+j']), 'Mod+v', 'Mod+k', 'Mod+\\',
   ...shiftToo(['Tab', 'Escape', 'Enter', 'Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']),
 ]
+
+// Pintasan aksi registry dalam format Kbd Astryx ("ctrl+j"): satu sumber untuk Properti, menu klik-kanan, dan palette
+export const actionKbd = (a: { shortcut?: string; keys?: string[] }) => (a.shortcut ?? a.keys?.[0])?.toLowerCase()

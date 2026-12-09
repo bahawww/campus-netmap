@@ -26,6 +26,7 @@ import { isOpen, useAlarms } from '../alarms'
 import { useMe } from '../collab'
 import { useDataStore } from '../dataStore'
 import { editorActions } from '../editorActions'
+import { actionKbd } from '../editorKeys'
 import { useEditor } from '../editorStore'
 import { floorName } from '../dataUtil'
 import { effStatus, useLiveDevices, type St } from '../live'
@@ -266,7 +267,7 @@ function PaletteBody({ onClose, initialQuery }: { onClose: () => void; initialQu
             group: 'Editor',
             meta: a.group,
             icon: icon(a.icon ?? MousePointer2),
-            shortcut: a.shortcut,
+            shortcut: actionKbd(a),
             run: () => {
               close()
               a.run()

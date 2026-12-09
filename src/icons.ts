@@ -32,6 +32,7 @@ export { AltArrowUpIcon as ChevronUp } from '@solar-icons/react/linear/alt-arrow
 export { DangerCircleIcon as CircleAlert } from '@solar-icons/react/linear/danger-circle'
 export { QuestionCircleIcon as CircleHelp } from '@solar-icons/react/linear/question-circle'
 export { CompassIcon as Compass } from '@solar-icons/react/linear/compass'
+export { ClipboardIcon as Clipboard } from '@solar-icons/react/linear/clipboard'
 export { CopyIcon as Copy } from '@solar-icons/react/linear/copy'
 export { RulerAngularIcon as CornerDownRight } from '@solar-icons/react/linear/ruler-angular'
 export { TargetIcon as Crosshair } from '@solar-icons/react/linear/target'
