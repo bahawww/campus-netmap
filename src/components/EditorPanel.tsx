@@ -71,7 +71,7 @@ export default function EditorPanel({ mobile, topHost, lapisanHidden, propsHidde
             <span className="[writing-mode:vertical-rl]">Lapisan</span>
           </button>
         ) : (
-          <section aria-label="Lapisan" className={`${card} relative flex-1 p-3`}>
+          <section aria-label="Lapisan" className={`${card} relative flex-1 p-3 ${narrow ? 'pt-10' : ''}`}>
             {narrow && (
               <span className="absolute top-2 right-2 z-1">
                 <IconButton label="Tutup Lapisan" tooltip="Tutup Lapisan" variant="ghost" size="sm" icon={<X aria-hidden="true" className="size-4 shrink-0" />} onClick={() => setLapOpen(false)} />
