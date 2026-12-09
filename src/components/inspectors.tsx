@@ -152,7 +152,7 @@ export function DeviceInspector({ dev }: { dev: Devices['features'][number] }) {
             <CheckedField key={`mac-${dev.properties.id}`} label="MAC" name="mac" param={webmcpParamProps('MAC address (AA:BB:CC:DD:EE:FF).')} value={dev.properties.mac ?? ''} placeholder="AA:BB:CC:DD:EE:FF" valid={okMac} msg="Format MAC: 6 pasang heksa, mis. AA:BB:CC:DD:EE:FF" onCommit={(v) => updateDevice(dev.properties.id, { mac: v.trim() || undefined })} />
             {dev.properties.type === 'ap' && <>
               <label className={labelCls}>Daya pancar (dBm) <input className={input} type="number" min="0" max="36" placeholder="20" value={dev.properties.txPower ?? ''} onChange={(e) => updateDevice(dev.properties.id, { txPower: e.target.value === '' ? undefined : Number(e.target.value) })} /></label>
-              <div className={grid2}>
+              <div>
                 <Selector label="Pita frekuensi" size="sm" value={dev.properties.band ?? ''} onChange={(v) => updateDevice(dev.properties.id, { band: (v || undefined) as WifiBand | undefined })}
                   options={[{ value: '', label: 'Bawaan (2,4 GHz)' }, { value: '2.4', label: '2,4 GHz' }, { value: '5', label: '5 GHz' }, { value: '6', label: '6 GHz' }]} />
                 <label className={labelCls}>Kanal

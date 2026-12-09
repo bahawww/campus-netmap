@@ -61,6 +61,15 @@ describe('dblRename', () => {
     expect(dblRename('select', document.createElement('canvas'))).toBe(true)
     expect(useRenameFocus.getState().want).toBe(true)
   })
+  it('klik kedua mengenai pegangan geser perangkat yang baru muncul: tetap ganti nama; pegangan titik tidak', () => {
+    useDataStore.setState({ data } as never)
+    useEditor.setState({ selectedIds: ['r1'] })
+    const marker = document.createElement('div'); marker.className = 'maplibregl-marker'
+    const move = document.createElement('div'); move.className = 'cursor-move'; marker.appendChild(move)
+    const vertex = document.createElement('div'); vertex.className = 'cursor-grab'; marker.appendChild(vertex)
+    expect(dblRename('select', vertex)).toBe(false)
+    expect(dblRename('select', move)).toBe(true)
+  })
   it('alat lain, target bukan kanvas, atau tanpa pilihan: biarkan (zoom/titik poligon tetap)', () => {
     useDataStore.setState({ data } as never)
     useEditor.setState({ selectedIds: ['r1'] })

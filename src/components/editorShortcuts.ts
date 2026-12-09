@@ -31,7 +31,9 @@ export function focusHop(e: Pick<KeyboardEvent, 'key' | 'target' | 'ctrlKey' | '
 
 /** Klik dua kali objek di kanvas dengan alat Pilih = ganti nama (F2). Pegangan titik/belokan (DOM di atas kanvas) punya klik dua kalinya sendiri. true = dipakai, cegah zoom. */
 export function dblRename(tool: string, target: EventTarget | null): boolean {
-  if (tool !== 'select' || !(target instanceof HTMLCanvasElement)) return false
+  // klik pertama memilih perangkat lalu pegangan geser (ui.handle.move/dev, cursor-move) muncul di bawah kursor: klik kedua mengenai pegangan itu
+  const moveHandle = target instanceof HTMLElement && target.classList.contains('cursor-move') && !!target.closest('.maplibregl-marker')
+  if (tool !== 'select' || !(target instanceof HTMLCanvasElement || moveHandle)) return false
   const rename = inspActions.find((a) => a.id === 'insp-rename')
   if (!rename?.enabled()) return false
   rename.run()
