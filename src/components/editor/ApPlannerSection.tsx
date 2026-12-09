@@ -4,7 +4,7 @@ import { useApPlannerOpen } from '../../apPlannerActions'
 import { DEFAULT_TX } from '../../coverage'
 import { useMapStore } from '../../store'
 import { cx, hint, row } from '../../ui'
-import { Button } from './controls'
+import { Button } from '@astryxdesign/core/Button'
 import { toast } from '../../toast'
 import type { EditorCtx } from './ctx'
 import { NumScrub, PropRow } from './kit'
@@ -71,9 +71,7 @@ export default function ApPlannerSection({ ctx }: { ctx: EditorCtx }) {
         <PropRow label="Maks AP baru"><NumScrub label="" ariaLabel="Maks AP baru" value={maxNew} min={1} max={20} onCommit={setMaxNew} /></PropRow>
         <PropRow label="Area mati ≤"><NumScrub label="" ariaLabel="Target area tanpa sinyal (%)" value={targetDeadPct} min={0} max={100} unit="%" onCommit={setTargetDeadPct} /></PropRow>
         <PropRow label="Daya pancar"><NumScrub label="" ariaLabel="Daya pancar (dBm)" value={txPower} min={0} max={30} unit="dBm" onCommit={setTxPower} /></PropRow>
-        <Button type="button" variant="secondary" size="sm" className="w-full" onClick={runPlan}>
-          Hitung
-        </Button>
+        <Button label="Hitung" variant="secondary" size="sm" width="100%" onClick={runPlan} />
 
         {activePreview && (
           <div className="space-y-2 rounded-ctl bg-(--color-surface) p-2.5">
@@ -100,12 +98,8 @@ export default function ApPlannerSection({ ctx }: { ctx: EditorCtx }) {
                   ))}
                 </ol>
                 <div className={cx(row, 'my-0')}>
-                  <Button type="button" variant="primary" size="sm" className="flex-1" onClick={applyPlan}>
-                    Terapkan {activePreview.items.length} AP
-                  </Button>
-                  <Button type="button" variant="secondary" size="sm" onClick={clear}>
-                    Batal
-                  </Button>
+                  <Button label={`Terapkan ${activePreview.items.length} AP`} variant="primary" size="sm" className="flex-1" onClick={applyPlan} />
+                  <Button label="Batal" variant="secondary" size="sm" onClick={clear} />
                 </div>
               </>
             ) : (
@@ -115,9 +109,7 @@ export default function ApPlannerSection({ ctx }: { ctx: EditorCtx }) {
                     ? 'Target sinyal sudah tercapai tanpa AP baru.'
                     : 'Tidak ada titik kandidat AP di ruangan atau koridor lantai ini.'}
                 </p>
-                <Button type="button" variant="secondary" size="sm" className="w-full" onClick={clear}>
-                  Batal
-                </Button>
+                <Button label="Batal" variant="secondary" size="sm" width="100%" onClick={clear} />
               </>
             )}
           </div>

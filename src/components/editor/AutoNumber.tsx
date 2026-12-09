@@ -5,8 +5,8 @@ import { duplicates, planNumbering, readingOrder } from '../../autoNumber'
 import { useAutoNumberOpen } from '../../autoNumberActions'
 import { center, open, type Pt } from '../../geo'
 import { hint } from '../../ui'
-import { Button } from './controls'
-import { Segmented } from './controls'
+import { Button } from '@astryxdesign/core/Button'
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { type EditorCtx } from './ctx'
 import { NumScrub, PropRow } from './kit'
 
@@ -77,12 +77,12 @@ export default function AutoNumber({ ctx }: { ctx: EditorCtx }) {
   return (
     <div ref={ref} className="flex flex-col gap-1.5">
         {hasRooms
-          ? <Segmented label="Target" value={eff} onChange={setTarget2} block options={[{ value: 'code', label: 'Kode ruangan' }, { value: 'name', label: 'Nama' }]} />
+          ? <SegmentedControl label="Target" value={eff} onChange={(v) => setTarget2(v as typeof eff)} size="sm" layout="fill"><SegmentedControlItem value="code" label="Kode ruangan" /><SegmentedControlItem value="name" label="Nama" /></SegmentedControl>
           : <p className={hint}>Perangkat hanya bisa diberi nama.</p>}
         <TextInput label="Pola" size="sm" value={pattern} onChange={setPat} description={`Token: ${TOKENS}`} />
         <PropRow label="Mulai"><NumScrub label="" ariaLabel="Mulai" value={start} min={0} onCommit={(v) => setStart(Math.round(v))} /></PropRow>
         <PropRow label="Langkah"><NumScrub label="" ariaLabel="Langkah" value={step} min={1} onCommit={(v) => setStep(Math.round(v))} /></PropRow>
-        <Segmented label="Urutan" value={order} onChange={setOrder} block options={[{ value: 'pos', label: 'Posisi di denah' }, { value: 'pick', label: 'Urutan pilih' }]} />
+        <SegmentedControl label="Urutan" value={order} onChange={(v) => setOrder(v as typeof order)} size="sm" layout="fill"><SegmentedControlItem value="pos" label="Posisi di denah" /><SegmentedControlItem value="pick" label="Urutan pilih" /></SegmentedControl>
         {lockedN > 0 && <p className={hint}>{lockedN} ruangan terkunci dilewati.</p>}
         {eff === 'code' && selDevs.length > 0 && <p className={hint}>Perangkat tidak punya kode; hanya ruangan yang diberi nomor.</p>}
         {items.length === 0 && <p className={hint}>Tidak ada objek yang bisa diberi nomor.</p>}
@@ -106,7 +106,7 @@ export default function AutoNumber({ ctx }: { ctx: EditorCtx }) {
           </table>
         )}
         {dup.length > 0 && <p className="text-caption text-(--color-warning)">Bentrok dengan nilai yang sudah ada atau sesama dalam rencana: {dup.join(', ')}.</p>}
-        <Button variant="primary" size="sm" disabled={changed.length === 0} onClick={apply}>Terapkan ke {changed.length} objek</Button>
+        <Button label={`Terapkan ke ${changed.length} objek`} variant="primary" size="sm" isDisabled={changed.length === 0} onClick={apply} />
     </div>
   )
 }

@@ -13,9 +13,9 @@ import PortGrid from './PortGrid'
 import { DeviceRackEditor } from './RackSection'
 import StatusSwitch from './StatusSwitch'
 import { mPerDeg } from '../geo'
-import { cx, err, grid2, h3, hint, input, label as labelCls, row, select as selectCls, summary } from '../ui'
+import { cx, err, grid2, h3, hint, input, label as labelCls, row, summary } from '../ui'
 import { webmcpFormProps, webmcpParamProps } from '../webmcp'
-import { Button } from './editor/controls'
+import { Button } from '@astryxdesign/core/Button'
 import { ActionRow, NumScrub, PropRow, SwitchRow } from './editor/kit'
 import { Selector } from '@astryxdesign/core/Selector'
 import { toast } from '../toast'
@@ -153,14 +153,8 @@ export function DeviceInspector({ dev }: { dev: Devices['features'][number] }) {
             {dev.properties.type === 'ap' && <>
               <label className={labelCls}>Daya pancar (dBm) <input className={input} type="number" min="0" max="36" placeholder="20" value={dev.properties.txPower ?? ''} onChange={(e) => updateDevice(dev.properties.id, { txPower: e.target.value === '' ? undefined : Number(e.target.value) })} /></label>
               <div className={grid2}>
-                <label className={labelCls}>Pita frekuensi
-                  <select className={selectCls} value={dev.properties.band ?? ''} onChange={(e) => updateDevice(dev.properties.id, { band: (e.target.value || undefined) as WifiBand | undefined })}>
-                    <option value="">Bawaan (2,4 GHz)</option>
-                    <option value="2.4">2,4 GHz</option>
-                    <option value="5">5 GHz</option>
-                    <option value="6">6 GHz</option>
-                  </select>
-                </label>
+                <Selector label="Pita frekuensi" size="sm" value={dev.properties.band ?? ''} onChange={(v) => updateDevice(dev.properties.id, { band: (v || undefined) as WifiBand | undefined })}
+                  options={[{ value: '', label: 'Bawaan (2,4 GHz)' }, { value: '2.4', label: '2,4 GHz' }, { value: '5', label: '5 GHz' }, { value: '6', label: '6 GHz' }]} />
                 <label className={labelCls}>Kanal
                   <input className={input} type="number" min="1" max="233" step="1" list="wifi-channels" placeholder="otomatis" value={dev.properties.channel ?? ''} onChange={(e) => {
                     if (e.target.value === '') return updateDevice(dev.properties.id, { channel: undefined })
@@ -176,12 +170,8 @@ export function DeviceInspector({ dev }: { dev: Devices['features'][number] }) {
         })()}
         <details className="group mt-2 text-caption">
           <summary className={summary}>Model &amp; catatan{dev.properties.model ? ` · ${dev.properties.model}` : ''}</summary>
-          <label className={labelCls}>Preset model
-            <select className={selectCls} value="" onChange={(e) => { const pr = PRESETS[Number(e.target.value)]; if (pr) updateDevice(dev.properties.id, { type: pr.type, model: pr.model, ports: pr.ports, notes: pr.notes }) }}>
-              <option value="">pilih untuk mengisi otomatis...</option>
-              {PRESETS.map((pr, i) => <option key={pr.label} value={i}>{pr.label}</option>)}
-            </select>
-          </label>
+          <Selector label="Preset model" size="sm" value="" placeholder="pilih untuk mengisi otomatis..." onChange={(v) => { const pr = PRESETS[Number(v)]; if (pr) updateDevice(dev.properties.id, { type: pr.type, model: pr.model, ports: pr.ports, notes: pr.notes }) }}
+            options={PRESETS.map((pr, i) => ({ value: String(i), label: pr.label }))} />
           <label className={labelCls}>Model <input name="model" className={input} value={dev.properties.model ?? ''} onChange={(e) => updateDevice(dev.properties.id, { model: e.target.value })} /></label>
           <label className={labelCls}>Catatan <input name="notes" className={input} value={dev.properties.notes ?? ''} onChange={(e) => updateDevice(dev.properties.id, { notes: e.target.value })} /></label>
           <label className={labelCls} title="Kosong = dicocokkan otomatis lewat IP, lalu nama (sysName/hostname)">LibreNMS (hostname / device ID) <input className={input} value={dev.properties.librenms ?? ''} placeholder="otomatis dari IP / nama" onChange={(e) => updateDevice(dev.properties.id, { librenms: e.target.value || undefined })} /></label>
@@ -218,17 +208,13 @@ export function DeviceInspector({ dev }: { dev: Devices['features'][number] }) {
           <details className="group mt-2 text-caption">
             <summary className={summary}>Kabel · {mine.length} tersambung</summary>
             {mine.map((l) => (
-              <p key={l.id} className={hint}>{l.kind}: {devName(l.a === dev.properties.id ? l.b : l.a)}{(l.a === dev.properties.id ? l.portA : l.portB) ? ` (${l.a === dev.properties.id ? l.portA : l.portB})` : ''} <Button variant="secondary" size="sm" onClick={() => select([l.id])}>pilih</Button></p>
+              <p key={l.id} className={hint}>{l.kind}: {devName(l.a === dev.properties.id ? l.b : l.a)}{(l.a === dev.properties.id ? l.portA : l.portB) ? ` (${l.a === dev.properties.id ? l.portA : l.portB})` : ''} <Button label="pilih" variant="secondary" size="sm" onClick={() => select([l.id])} /></p>
             ))}
-            <label className={labelCls}>Sambung kabel ke perangkat (lantai / gedung lain)
-              <div className={row}>
-                <select className={selectCls} value={ed.linkKind} onChange={(e) => ed.setLinkKind(e.target.value as LinkKind)}>{LINKS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}</select>
-                <select className={selectCls} value="" onChange={(e) => { if (!e.target.value) return; const lid = addLink(dev.properties.id, e.target.value, ed.linkKind); if (lid) select([lid]) }}>
-                  <option value="">(pilih tujuan)</option>
-                  {[...groups].map(([g, fs]) => <optgroup key={g} label={g}>{fs.map((f) => <option key={f.properties.id} value={f.properties.id}>{f.properties.name}</option>)}</optgroup>)}
-                </select>
-              </div>
-            </label>
+            <div className={row}>
+              <Selector label="Jenis kabel baru" size="sm" value={ed.linkKind} onChange={(v) => ed.setLinkKind(v as LinkKind)} options={LINKS.map((k) => ({ value: k.id, label: k.label }))} />
+              <Selector label="Sambung ke (lantai / gedung lain)" size="sm" value="" placeholder="pilih tujuan" hasSearch onChange={(v) => { if (!v) return; const lid = addLink(dev.properties.id, v, ed.linkKind); if (lid) select([lid]) }}
+                options={[...groups].map(([g, fs]) => ({ type: 'section' as const, title: g, options: fs.map((f) => ({ value: f.properties.id, label: f.properties.name })) }))} />
+            </div>
             <p className={hint}>Di lantai yang sama: alat Kabel (K) di toolbar, klik perangkat asal lalu tujuan.</p>
           </details>
         )

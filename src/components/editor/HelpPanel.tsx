@@ -1,7 +1,7 @@
 import { ArrowLeft } from '../../icons'
 import { editorActions, type ActionGroup } from '../../editorActions'
 import { cx, kbd } from '../../ui'
-import { Button } from './controls'
+import { Button } from '@astryxdesign/core/Button'
 
 // Tombol dan gestur yang bukan aksi registry; pintasan aksi digenerate dari registry (KeyTable di bawah)
 const SPECIAL: [string, string][] = [
@@ -60,9 +60,7 @@ export default function HelpPanel({ onClose }: { onClose: () => void }) {
   return (
     <section aria-label="Bantuan & pintasan editor">
       <div className="mb-3 flex items-center justify-between gap-2 border-b border-(--color-border) pb-2">
-        <Button variant="ghost" size="sm" className="-ml-1.5" icon={<ArrowLeft aria-hidden="true" className="size-4 shrink-0" />} onClick={onClose}>
-          Kembali
-        </Button>
+        <Button label="Kembali" variant="ghost" size="sm" className="-ml-1.5" icon={<ArrowLeft aria-hidden="true" className="size-4 shrink-0" />} onClick={onClose} />
         <h2 className="text-caption font-title text-(--color-fg)">Bantuan &amp; pintasan editor</h2>
       </div>
       <h3 className="mb-1 text-micro font-title text-(--color-muted)">Fitur penting</h3>
