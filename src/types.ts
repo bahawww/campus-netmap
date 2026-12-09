@@ -85,6 +85,7 @@ export interface RoomProps {
   use?: string // fungsi ruang, mis. Lab, Kelas, Ruang server
   capacity?: number // kapasitas orang
   wallMat?: WallMaterial // material tembok untuk redaman RF
+  walls3d?: boolean // tembok di 3D; kosong = ada (ruangan & koridor). Tidak memengaruhi redaman RF
   name: string
 }
 

@@ -330,6 +330,22 @@ describe('validator: field RF baru (attachValidator)', async () => {
     expect(blds.get(bid)!.floors[0].slabDb).toBe(18)
   })
 
+  it('ruangan walls3d boolean bertahan; nilai lain ditolak', async () => {
+    const rooms = doc.getMap<{ properties: Record<string, unknown> }>('rooms')
+    const [rid] = rooms.keys()
+    const set = async (walls3d: unknown) => {
+      doc.transact(() => {
+        const r = rooms.get(rid)!
+        rooms.set(rid, { ...r, properties: { ...r.properties, walls3d } })
+      }, conn)
+      await tick()
+      return rooms.get(rid)!.properties.walls3d
+    }
+    expect(await set(true)).toBe(true)
+    expect(await set(false)).toBe(false)
+    expect(await set('yes')).toBe(false)
+  })
+
   it('gedung facade dan columns sah bertahan; nilai di luar daftar ditolak', async () => {
     const blds = doc.getMap<Record<string, unknown>>('buildings')
     const bid = data.buildings[0].id as string
