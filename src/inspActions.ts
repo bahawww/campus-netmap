@@ -24,7 +24,7 @@ export const inspActions: EditorAction[] = [{
   shortcut: 'F2',
   keys: ['F2'],
   keywords: 'rename nama ubah nama ruangan perangkat',
-  menu: true,
+  surfaces: ['menu', 'palette'],
   enabled: () => renamable(useEditor.getState().selectedIds),
   run: () => useRenameFocus.getState().request(),
 }]

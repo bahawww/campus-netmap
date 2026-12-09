@@ -3,8 +3,6 @@ import { redo, undo } from '../collab'
 import { editorActions } from '../editorActions'
 import { matchKeys } from '../editorKeys'
 import { mods, nudgeStep, useEditor } from '../editorStore'
-import { togglePlanHidden } from '../planActions'
-import type { DeviceType } from '../types'
 
 // Pintasan keyboard editor (gaya CAD): dipasang selama panel editor terbuka
 export function useEditorShortcuts() {
@@ -24,29 +22,9 @@ export function useEditorShortcuts() {
         if (e.key === 'Enter' && s.numInput) { e.preventDefault(); s.commitTyped(); return }
       }
       const bm = s.mode === 'building'
-      if (e.key === 'F3') { e.preventDefault(); s.toggleSnap(); return }
-      if (e.key === 'F8') { e.preventDefault(); s.toggleOrtho(); return }
-      // Aksi registry dengan keys didahulukan; yang tidak aktif jatuh ke pintasan tetap di bawah
-      const hit = editorActions().find((a) => a.keys && matchKeys(e, a.keys) && a.enabled())
+      // Alat, sakelar, dan pintasan huruf lain: dispatch dari registry (src/editorActions.ts, src/editorTools.ts); yang tidak aktif/tidak berlaku di mode ini jatuh ke kasus khusus di bawah
+      const hit = editorActions().find((a) => a.keys && (a.when ?? 'both') !== (bm ? 'rooms' : 'building') && matchKeys(e, a.keys) && a.enabled())
       if (hit) { e.preventDefault(); hit.run(); return }
-      if (!mod && !e.altKey) {
-        const dev: Record<string, DeviceType> = { '1': 'router', '2': 'switch', '3': 'ap', '4': 'server' }
-        if (k === 'v') { s.setTool('select'); return }
-        if (k === 'b') { s.setTool(bm ? 'brect' : 'rect'); return }
-        if (k === 'p') { s.setTool(bm ? 'bpoly' : 'poly'); return }
-        if (k === 'm') { s.setTool('ruler'); return }
-        if (!bm && k === 'd') { s.setTool('door'); return }
-        if (!bm && k === 'o') { s.setTool('void'); return }
-        if (!bm && k === 't') { if (s.tool === 'stair') s.setStairKind(s.stairKind === 'straight' ? 'landing' : s.stairKind === 'landing' ? 'u' : 'straight'); else s.setTool('stair'); return } // T lagi = ganti bentuk
-        if (!bm && k === 's') { const ids = s.selectedIds; s.setTool('split'); s.select(ids); return } // pilihan dibawa: hanya ruangan itu yang dipotong
-        if (k === 'u') { togglePlanHidden(); return }
-        if (k === 'x') { s.toggleFocus(); return }
-        if (k === 'f') { s.requestFit(); return }
-        if (k === 'l') { s.toggleLock(); return }
-        if (e.key === '?') { s.setHelp(!s.help); return }
-        if (!bm && k === 'k') { s.setTool('link'); return }
-        if (!bm && dev[k]) { s.setTool('device', dev[k]); return }
-      }
       if (mod && k === 'z') { e.preventDefault(); (e.shiftKey ? redo : undo)() }
       else if (mod && k === 'y') { e.preventDefault(); redo() }
       else if (!mod && k === 'r' && s.selectedIds.length) s.rotate(e.shiftKey ? -90 : 90)

@@ -22,7 +22,7 @@ export const autoNumberActions: EditorAction[] = [{
   label: 'Penomoran otomatis',
   group: 'Ubah',
   keywords: 'penomoran nama kode ruangan perangkat urut massal',
-  menu: true,
+  surfaces: ['menu', 'palette'],
   enabled: () => hasNumberable(useEditor.getState().selectedIds),
   run: () => useAutoNumberOpen.getState().request(),
 }]

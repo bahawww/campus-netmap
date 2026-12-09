@@ -2,6 +2,7 @@ import { useDataStore } from './dataStore'
 import { matchingIds } from './editorSimilar'
 import { arrangeItems, devicesHere, roomsHere, useEditor, type Arrange } from './editorStore'
 import type { EditorAction } from './editorActions'
+import { Focus, Lock } from './icons'
 import { useMapStore } from './store'
 
 // Pembungkus operasi useEditor yang sudah ada. enabled() meniru prasyarat asli operasinya
@@ -17,7 +18,7 @@ const live = () => ed().editing
 // Item susun independen: ruangan + perangkat yang tidak di dalam ruangan terpilih
 const nArrange = () => { const a = arrangeItems(ed().selectedIds); return a.rooms.length + a.devices.length }
 
-const act = (a: Omit<EditorAction, 'menu'> & { menu?: boolean }): EditorAction => ({ menu: true, ...a })
+const act = (a: Omit<EditorAction, 'surfaces'> & Partial<Pick<EditorAction, 'surfaces'>>): EditorAction => ({ surfaces: ['menu', 'palette'], ...a })
 const arrange = (id: string, label: string, k: Arrange, min = 2): EditorAction =>
   act({ id: `arrange-${id}`, label, group: 'Susun', keywords: 'rata sejajar align distribute sebar', enabled: () => live() && nArrange() >= min, run: () => ed().arrange(k) })
 
@@ -30,7 +31,7 @@ export const coreActions: EditorAction[] = [
   act({ id: 'rotate-ccw', label: 'Putar 90° berlawanan jarum jam', group: 'Ubah', shortcut: 'Shift+R', keywords: 'rotate putar', enabled: () => live() && anySel(), run: () => ed().rotate(-90) }),
   act({ id: 'flip-h', label: 'Balik horizontal', group: 'Ubah', keywords: 'flip mirror cermin', enabled: () => live() && anySel(), run: () => ed().flip('h') }),
   act({ id: 'flip-v', label: 'Balik vertikal', group: 'Ubah', keywords: 'flip mirror cermin', enabled: () => live() && anySel(), run: () => ed().flip('v') }),
-  act({ id: 'lock', label: 'Kunci / buka kunci ruangan', group: 'Ubah', shortcut: 'L', keywords: 'lock unlock kunci', enabled: () => live() && nRooms() > 0, run: () => ed().toggleLock() }),
+  act({ id: 'lock', label: 'Kunci / buka kunci ruangan', group: 'Ubah', shortcut: 'L', keys: ['l', 'Shift+l'], icon: Lock, when: 'both', surfaces: ['props', 'menu', 'palette'], keywords: 'lock unlock kunci', enabled: () => live() && nRooms() > 0, run: () => ed().toggleLock() }),
   act({ id: 'merge-rooms', label: 'Gabungkan ruangan', group: 'Ruangan', shortcut: 'Ctrl+J', keywords: 'merge gabung satukan', enabled: () => live() && nRooms() >= 2, run: () => ed().mergeRooms() }),
   act({ id: 'select-all', label: 'Pilih semua di lantai ini', group: 'Pilih', shortcut: 'Ctrl+A', keywords: 'select all', enabled: live, run: () => ed().selectAll() }),
   act({
@@ -43,7 +44,7 @@ export const coreActions: EditorAction[] = [
       ed().select(matchingIds(ed().selectedIds, d.rooms.features, d.devices.features, d.links, buildingId, level))
     },
   }),
-  act({ id: 'zoom-selection', label: 'Zoom ke pilihan', group: 'Tampilan', shortcut: 'F', keywords: 'fit zoom sorot', enabled: live, run: () => ed().requestFit() }),
+  act({ id: 'zoom-selection', label: 'Zoom ke pilihan', group: 'Tampilan', shortcut: 'F', keys: ['f', 'Shift+f'], icon: Focus, when: 'both', surfaces: ['status', 'menu', 'palette'], keywords: 'fit zoom sorot', enabled: live, run: () => ed().requestFit() }),
   arrange('left', 'Rata kiri', 'left'),
   arrange('cx', 'Rata tengah horizontal', 'cx'),
   arrange('right', 'Rata kanan', 'right'),
@@ -53,12 +54,12 @@ export const coreActions: EditorAction[] = [
   arrange('dist-h', 'Sebar horizontal', 'distH', 3),
   arrange('dist-v', 'Sebar vertikal', 'distV', 3),
   act({ id: 'match-w', label: 'Samakan lebar', group: 'Susun', keywords: 'match width ukuran', enabled: () => live() && nRooms() >= 2, run: () => ed().matchSize('w') }),
-  act({ id: 'match-h', label: 'Samakan tinggi', group: 'Susun', keywords: 'match height ukuran', enabled: () => live() && nRooms() >= 2, run: () => ed().matchSize('h') }),
+  act({ id: 'match-h', label: 'Samakan panjang', group: 'Susun', keywords: 'match height tinggi ukuran', enabled: () => live() && nRooms() >= 2, run: () => ed().matchSize('h') }),
 ]
 
 // Slice S3: pilihan, papan klip, keyboard. Didaftarkan di ALL (src/editorActions.ts) oleh integrasi.
 export const selActions: EditorAction[] = [
-  act({ id: 'sel-tool-lock', label: 'Kunci alat gambar (tetap aktif sesudah tiap bentuk)', group: 'Ubah', shortcut: 'Q', keys: ['q'], keywords: 'tool lock kunci alat ulang terus', menu: false, enabled: live, run: () => ed().toggleToolLock() }),
+  act({ id: 'sel-tool-lock', label: 'Tahan alat', group: 'Alat', shortcut: 'Q', keys: ['q'], icon: Lock, when: 'both', hint: 'Alat gambar tetap aktif sesudah tiap bentuk', surfaces: ['options', 'palette'], keywords: 'tool lock kunci alat ulang terus tahan', enabled: live, run: () => ed().toggleToolLock() }),
   act({ id: 'sel-cut', label: 'Potong', group: 'Ubah', shortcut: 'Ctrl+X', keys: ['Mod+x'], keywords: 'cut gunting pindah', enabled: () => live() && anySel(), run: () => ed().cut() }),
   act({ id: 'sel-paste-in-place', label: 'Tempel di tempat', group: 'Ubah', shortcut: 'Ctrl+Shift+V', keys: ['Mod+Shift+v'], keywords: 'paste in place tempel posisi sama', enabled: () => { const c = ed().clipboard; return live() && c.rooms.length + c.devices.length > 0 }, run: () => ed().pasteInPlace() }),
   // Mod+i juga Page Info di Firefox: dispatcher hanya preventDefault bila enabled, jadi hanya saat mengedit

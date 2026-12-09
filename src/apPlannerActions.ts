@@ -18,6 +18,7 @@ export const apPlannerActions: EditorAction[] = [
     label: 'Rencanakan AP otomatis',
     group: 'Jaringan',
     keywords: 'wifi ap planner otomatis coverage sinyal',
+    surfaces: ['palette'],
     enabled: () => {
       const { buildingId, level } = useMapStore.getState()
       const b = useDataStore.getState().data?.buildings.find((x) => x.id === buildingId)
