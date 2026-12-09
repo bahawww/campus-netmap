@@ -455,6 +455,15 @@ function TwinBody() {
     ro.observe(el)
     return () => ro.disconnect()
   }, [ready])
+  // Tinggi dok+status editor sebagai --ed-dock-h: Lapisan yang dibuka dari strip sempit berakhir di atas dok
+  const [dockEl, setDockEl] = useState<HTMLElement | null>(null)
+  useEffect(() => {
+    const host = mainRef.current
+    if (!dockEl || !host) return
+    const ro = new ResizeObserver(([e]) => host.style.setProperty('--ed-dock-h', `${Math.round(e.contentRect.height)}px`))
+    ro.observe(dockEl)
+    return () => ro.disconnect()
+  }, [dockEl])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -679,6 +688,7 @@ function TwinBody() {
       )}
       {showBottomDock && (
         <div
+          ref={edDesk ? setDockEl : undefined}
           className="pointer-events-none absolute bottom-3 z-6 flex flex-col items-center gap-2 px-3 right-0 max-[700px]:bottom-8"
           style={{ left: padLeft, right: edDesk ? padRight : 0 }}
         >

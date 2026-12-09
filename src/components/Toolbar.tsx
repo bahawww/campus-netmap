@@ -7,6 +7,7 @@ import type { DeviceType, LinkKind, StairShape } from '../types'
 import { SHAPES } from '../stairs'
 import { cx, floating } from '../ui'
 import { LINKS } from './editorConsts'
+import { EDIT_3D_TOOLS, useEdit3d } from './twin3dEdit'
 import { Dock, NumScrub, OptionSegment, StatusToggle, ToolButton, ToolGroup } from './editor/kit'
 
 const NO_FLOORS: { level: number; name: string }[] = []
@@ -84,8 +85,9 @@ const DEVICES = () => editorActions().filter((a) => a.id.startsWith('tool:device
 export default function Toolbar({ side = 'top' }: { side?: 'top' | 'bottom' }) {
   const ed = useEditorStable()
   const bmode = ed.mode === 'building'
+  const in3d = useEdit3d((s) => s.on) // edit 3D: hanya alat yang tetap di 3D (alat gambar lain memaksa 2D)
   const all = editorActions()
-  const tools = all.filter((a) => a.surfaces.includes('dock') && a.id.startsWith('tool:') && !a.id.startsWith('tool:device-') && (a.when ?? 'both') !== (bmode ? 'rooms' : 'building'))
+  const tools = all.filter((a) => a.surfaces.includes('dock') && a.id.startsWith('tool:') && !a.id.startsWith('tool:device-') && (a.when ?? 'both') !== (bmode ? 'rooms' : 'building') && (!in3d || EDIT_3D_TOOLS.has(a.id.slice('tool:'.length) as Tool)))
   const byId = (id: string) => tools.find((a) => a.id === `tool:${id}`)
   const lockAction = all.find((a) => a.id === 'sel-tool-lock')
   const bTarget = ed.shape === 'floor' ? 'Bentuk lantai' : 'Gedung'
@@ -104,11 +106,11 @@ export default function Toolbar({ side = 'top' }: { side?: 'top' | 'bottom' }) {
       <div className={cx(floating, 'pointer-events-auto flex w-max max-w-full flex-wrap items-center gap-y-1 p-1 max-[700px]:w-full max-[700px]:overflow-x-auto', side === 'bottom' && '@max-[699px]:justify-center')}>
         <Dock label="Alat gambar" className="min-w-0 flex-wrap max-[700px]:flex-nowrap">
           <ToolGroup>{btn('select')}</ToolGroup>
-          <ToolGroup>
+          {!in3d && <ToolGroup>
             {shapeAct && <ToolButton icon={shapeAct.icon!} label={bmode ? bTarget : 'Ruangan'} kbd="B" hasVariants active={SHAPE_TOOLS.includes(ed.tool)} onClick={shapeAct.run} />}
             {!bmode && drawIds.map(btn)}
             {extra.map((a) => btn(a.id.slice('tool:'.length)))}
-          </ToolGroup>
+          </ToolGroup>}
           {!bmode && (
             <ToolGroup>
               {dev && <ToolButton icon={dev[2]} label="Perangkat" kbd="1–4" hasVariants active={ed.tool === 'device'} onClick={() => ed.setTool('device', ed.deviceType)} />}

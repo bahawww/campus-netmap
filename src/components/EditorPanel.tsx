@@ -57,7 +57,7 @@ export default function EditorPanel({ mobile, topHost, lapisanHidden, propsHidde
   const showLap = rooms && !lapisanHidden
   return (
     <>
-      <div className="pointer-events-none absolute top-3 bottom-3 left-3 z-6 flex w-[264px] flex-col gap-3">
+      <div className="pointer-events-none absolute top-3 bottom-3 left-3 z-6 flex w-[264px] flex-col gap-3" style={narrow && lapOpen ? { bottom: 'calc(var(--ed-dock-h, 0px) + 24px)' } : undefined}>
         <TopLeft />
         {showLap && (narrow && !lapOpen ? (
           <button
@@ -71,7 +71,7 @@ export default function EditorPanel({ mobile, topHost, lapisanHidden, propsHidde
             <span className="[writing-mode:vertical-rl]">Lapisan</span>
           </button>
         ) : (
-          <section aria-label="Lapisan" className={`${card} relative flex-1 p-3`}>
+          <section aria-label="Lapisan" className={`${card} relative flex-1 p-3 ${narrow ? 'pt-10' : ''}`}>
             {narrow && (
               <span className="absolute top-2 right-2 z-1">
                 <IconButton label="Tutup Lapisan" tooltip="Tutup Lapisan" variant="ghost" size="sm" icon={<X aria-hidden="true" className="size-4 shrink-0" />} onClick={() => setLapOpen(false)} />
