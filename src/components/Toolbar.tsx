@@ -65,7 +65,7 @@ function ToolOptions({ lockAction, bmode }: { lockAction?: EditorAction; bmode: 
       role="group"
       aria-label="Opsi alat"
       className={cx(
-        'flex min-w-0 items-center gap-2',
+        'flex min-w-0 items-center gap-2 *:shrink-0', // opsi tidak dipadatkan sampai labelnya terpotong; baris bergulir di ponsel
         wide
           ? 'basis-full border-t border-(--color-border) pt-1.5 max-[700px]:overflow-x-auto'
           : '@max-[699px]:basis-full @max-[699px]:border-t @max-[699px]:border-(--color-border) @max-[699px]:pt-1.5 @min-[700px]:ml-1 @min-[700px]:border-l @min-[700px]:border-(--color-border) @min-[700px]:pl-2 max-[700px]:basis-full max-[700px]:overflow-x-auto',
