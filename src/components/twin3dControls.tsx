@@ -82,7 +82,7 @@ export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, on
         onClick={() => setOpen(true)}
         className={cx(
           'map-float inline-flex h-10 cursor-pointer items-center gap-1.5 px-3 text-caption font-title text-(--color-fg) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-(--color-accent) pointer-coarse:min-h-11',
-          mobile ? cx('absolute left-3 z-6', mobileOffsetTop ? 'top-70' : 'top-3') : cx('absolute z-2', className),
+          mobile ? cx('absolute z-6', mobileOffsetTop ? 'top-45 left-39' : 'top-3 left-3') : cx('absolute z-2', className),
           hasActive && 'border-(--color-accent)',
         )}
         style={mobile ? undefined : style}
