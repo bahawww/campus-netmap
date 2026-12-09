@@ -32,5 +32,5 @@ const TINTS = [L.diff.addedFill, L.diff.modifiedFill, L.diff.removedFill, L.room
 export const FLOOR_SWATCHES = (def: string) => [def, ...TINTS]
 export const swatchValue = (hex: string, def: string) => (hex.toLowerCase() === def.toLowerCase() ? undefined : hex)
 
-// Bagian lipat lama (<details> bergaya section) dirapatkan saat ditumpuk di Properti: tanpa garis & jarak per bagian
+// Tumpukan lipatan (Fold) di Properti: satu garis bawah untuk sekelompok bagian
 export const stack = 'border-b border-(--color-border) px-3.5 py-1'
