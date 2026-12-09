@@ -19,7 +19,7 @@ import ArraySection from '../ArraySection'
 import { FloorCopySection } from '../FloorCopySection'
 import { Header } from './Header'
 import { RegRow } from './RegRow'
-import { FLOOR_SWATCHES, joinMeta, moveToM, posM, swatchValue } from './logic'
+import { FLOOR_SWATCHES, joinMeta, moveToM, posM, swatchValue, stack } from './logic'
 
 // Tambah cepat dari Properti ruangan: perangkat ditaruh di dalam ruangan, pintu & tangga lewat alatnya
 const QUICK: ['door' | 'stair' | DeviceType, Icon, string][] = [['ap', Wifi, 'AP'], ['switch', Waypoints, 'Switch'], ['router', RouterIcon, 'Router'], ['server', Server, 'Server'], ['door', DoorOpen, 'Pintu'], ['stair', Footprints, 'Tangga']]
@@ -96,7 +96,7 @@ export function RoomProps({ ctx }: { ctx: EditorCtx }) {
             <RotateFlip />
           </div>
         </PropSection>
-        {!isStair && <div className="border-b border-(--color-border) px-3.5 py-1"><SideLengths id={rp.id} pts={pts} locked={rp.locked} /></div>}
+        {!isStair && <div className={stack}><SideLengths id={rp.id} pts={pts} locked={rp.locked} /></div>}
         <PropSection title="Koordinat" collapsible open={false}>
           <PropRow label="Bujur"><NumScrub label="" ariaLabel="Bujur (tengah)" value={c[0]} digits={7} step={0.00001} onCommit={(v) => setPts([[rp.id, translate(pts, v - c[0], 0)]])} /></PropRow>
           <PropRow label="Lintang"><NumScrub label="" ariaLabel="Lintang (tengah)" value={c[1]} digits={7} step={0.00001} onCommit={(v) => setPts([[rp.id, translate(pts, 0, v - c[1])]])} /></PropRow>
@@ -127,9 +127,9 @@ export function RoomProps({ ctx }: { ctx: EditorCtx }) {
           <Selector label="Material tembok" size="sm" value={rp.wallMat ?? ''} onChange={(v) => updateRoom(rp.id, { wallMat: (v || undefined) as WallMaterial | undefined })}
             options={[{ value: '', label: 'Bawaan (5 dB)' }, ...(Object.keys(WALL_MAT_LABEL) as WallMaterial[]).map((k) => ({ value: k, label: WALL_MAT_LABEL[k] }))]} />
         </PropSection>
-        <div className="border-b border-(--color-border) px-3.5 py-1"><RoomRackSection room={rp} pts={pts} data={data} onSelectDevice={(d) => ed.select([d.id])} /></div>
+        <div className={stack}><RoomRackSection room={rp} pts={pts} data={data} onSelectDevice={(d) => ed.select([d.id])} /></div>
       </>}
-      <div className="border-b border-(--color-border) px-3.5 py-1">
+      <div className={stack}>
         <ArraySection ctx={ctx} />
         <FloorCopySection ctx={ctx} />
       </div>

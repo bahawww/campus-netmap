@@ -16,7 +16,7 @@ import { FloorProps } from './props/FloorProps'
 import { BuildingModeProps } from './props/BuildingProps'
 import { RoomProps } from './props/RoomProps'
 import { MultiProps } from './props/MultiProps'
-import { joinMeta } from './props/logic'
+import { joinMeta, stack } from './props/logic'
 
 const DEV_ICON = { router: Router, switch: Waypoints, ap: Wifi, server: Server } as const
 const DEV_LABEL = { router: 'Router', switch: 'Switch', ap: 'AP', server: 'Server' } as const
@@ -56,7 +56,7 @@ export default function Properti({ ctx }: { ctx: EditorCtx }) {
     <Header icon={DEV_ICON[dev.properties.type]} name={dev.properties.name} onName={(v) => useDataStore.getState().updateDevice(dev.properties.id, { name: v })} valid={(v) => v.trim() !== ''} rename nameLabel="Nama perangkat" form={DEVICE_FORM}
       meta={joinMeta(DEV_LABEL[dev.properties.type], floorLabel(dev), dev.properties.room || 'di luar ruangan', dev.properties.ip)} onClose={close} />
     <div className={body}><DeviceInspector dev={dev} /></div>
-    <div className="border-b border-(--color-border) px-3.5 py-1">
+    <div className={stack}>
       <CablingSection ctx={ctx} />
       <ArraySection ctx={ctx} />
       <FloorCopySection ctx={ctx} />

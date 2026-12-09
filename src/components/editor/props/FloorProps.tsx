@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Selector } from '@astryxdesign/core/Selector'
 import { Button } from '@astryxdesign/core/Button'
-import { ChevronDown, ChevronUp, Layers, Merge, Plus, Router, Trash } from '../../../icons'
+import { ChevronDown, ChevronUp, Layers, Merge, Plus, Route, Router, Trash } from '../../../icons'
 import { FLOOR_H } from '../../../links'
 import { DEFAULT_SLAB_DB } from '../../../rf'
 import { useDataStore } from '../../../dataStore'
@@ -45,11 +45,13 @@ export function FloorProps({ ctx }: { ctx: EditorCtx }) {
       <FloorSection ctx={ctx} />
       <AddFloorForm ctx={ctx} />
       <PropSection title="Isi lantai">
-        <ApPlannerSection ctx={ctx} />
-        <RegRow id="link-autoroute-floor" />
-        <StampsSection ctx={ctx} />
-        <PlanPanel building={building} level={level} />
-        <AddDevice ctx={ctx} />
+        <div className="[&>details]:mt-0 [&>details]:border-t-0 [&>details]:py-1.5">
+          <ApPlannerSection ctx={ctx} />
+          <RegRow id="link-autoroute-floor" icon={Route} />
+          <StampsSection ctx={ctx} />
+          <PlanPanel building={building} level={level} />
+          <AddDevice ctx={ctx} />
+        </div>
       </PropSection>
       <BuildingProps ctx={ctx} />
     </>

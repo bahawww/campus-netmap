@@ -15,7 +15,7 @@ import ArraySection from '../ArraySection'
 import { FloorCopySection } from '../FloorCopySection'
 import { Header } from './Header'
 import { RegRow } from './RegRow'
-import { FLOOR_SWATCHES, narrowChips, swatchValue } from './logic'
+import { FLOOR_SWATCHES, narrowChips, swatchValue, stack } from './logic'
 
 const ARRANGE: [Arrange, Icon, string][] = [
   ['left', AlignStartVertical, 'Rata kiri'],
@@ -72,7 +72,7 @@ export function MultiProps({ ctx }: { ctx: EditorCtx }) {
           <SwitchRow label="Kunci semua" kbd="L" value={sel.every((r) => r.properties.locked)} onChange={ed.toggleLock} />
         </PropSection>
       )}
-      <div className="border-b border-(--color-border) px-3.5 py-1">
+      <div className={stack}>
         <BulkDevice ctx={ctx} />
         <CablingSection ctx={ctx} />
         <AutoNumber ctx={ctx} />
