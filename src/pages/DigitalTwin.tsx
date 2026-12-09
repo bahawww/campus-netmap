@@ -397,7 +397,7 @@ function TwinBody() {
   const help = useEditor((s) => s.help)
   const { setHidden: setSideHidden, setSheet: setSideSheet } = side
   // Bantuan editor tampil di panel samping: buka panel/sheet bila sedang tersembunyi
-  useEffect(() => { if (!help) return; setInspHidden(false); setSideHidden(false); setSideSheet((s) => (s === 'peek' ? 'half' : s)) }, [help, setSideHidden, setSideSheet])
+  useEffect(() => { if (!help) return; setSideHidden(false); setSideSheet((s) => (s === 'peek' ? 'half' : s)) }, [help, setSideHidden, setSideSheet])
   // Sidebar aplikasi jadi rail ikon selama mengedit di desktop; pilihan tersimpan pengguna tidak disentuh
   useEffect(() => {
     useEditRail.setState({ on: editing && !mobile })
@@ -658,7 +658,7 @@ function TwinBody() {
   const narrow = mainW - 288 - 320 < 700
   const padLeft = edDesk ? (edRooms && !side.hidden ? (narrow ? 68 : 288) : 0) : !mobile && !side.hidden ? side.width + 12 : 0
   const inspVisible = !mobile && !inspHidden && !editing && viewInspector
-  const padRight = edDesk ? (inspHidden ? 0 : 320) : inspVisible ? 396 : 0 // kartu inspektor 320 + jarak 12 + pil lantai 64
+  const padRight = edDesk ? (inspHidden && !help ? 0 : 320) : inspVisible ? 396 : 0 // kartu inspektor 320 + jarak 12 + pil lantai 64
   const showFollow = followId !== null && !!followed
   const showBottomDock = showFollow || editing || (sim && !editing) || (replay && !editing) || ((diffActive || restoreLocked) && !editing)
 
