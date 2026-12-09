@@ -13,6 +13,12 @@ export interface TreeRowProps {
   /** undefined = daun; boolean = baris induk */
   expanded?: boolean
   dim?: boolean
+  /** penanda keadaan yang selalu tampil (titik peringatan, gembok, mata tertutup) */
+  status?: ReactNode
+  /** roving tabindex: pemakai memberi 0 pada satu baris saja; bawaan 0 */
+  tabIndex?: 0 | -1
+  /** kunci baris untuk pemakai yang memindahkan fokus lewat DOM */
+  rowKey?: string
   /** aksi hover/fokus (mata, gembok): IconButton kecil; tampil saat hover atau fokus di dalam baris */
   actions?: ReactNode
   onSelect: (e: MouseEvent | KeyboardEvent) => void
@@ -20,7 +26,7 @@ export interface TreeRowProps {
 }
 
 // Satu baris Lapisan: 30 px, indent 14 px per level. Panah kanan/kiri membuka/menutup, Enter/Spasi memilih.
-export function TreeRow({ level, icon: Ic, label, meta, selected = false, expanded, dim, actions, onSelect, onToggle }: TreeRowProps) {
+export function TreeRow({ level, icon: Ic, label, meta, selected = false, expanded, dim, status, tabIndex = 0, rowKey, actions, onSelect, onToggle }: TreeRowProps) {
   const parent = expanded !== undefined
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.target !== e.currentTarget) return
@@ -30,7 +36,8 @@ export function TreeRow({ level, icon: Ic, label, meta, selected = false, expand
   return (
     <div
       role="treeitem"
-      tabIndex={0}
+      tabIndex={tabIndex}
+      data-key={rowKey}
       aria-level={level}
       aria-selected={selected}
       aria-expanded={parent ? expanded : undefined}
@@ -47,6 +54,7 @@ export function TreeRow({ level, icon: Ic, label, meta, selected = false, expand
         : <span aria-hidden className="size-4 shrink-0" />}
       {Ic && <Ic aria-hidden className={cx('size-4 shrink-0', selected ? 'text-(--color-accent)' : 'text-(--color-muted)')} />}
       <span className="min-w-0 flex-1 truncate" title={label}>{label}</span>
+      {status}
       {actions && <span onClick={(e) => e.stopPropagation()} className="hidden shrink-0 items-center gap-0.5 text-(--color-muted) group-hover/row:flex group-focus-within/row:flex">{actions}</span>}
       {meta && <span className={cx('shrink-0 font-mono text-micro tabular-nums text-(--color-muted)', !!actions && 'group-hover/row:hidden group-focus-within/row:hidden')}>{meta}</span>}
     </div>
