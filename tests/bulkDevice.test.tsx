@@ -181,3 +181,20 @@ describe('F24 panjang sisi di inspektor ruangan', () => {
     expect((screen.getByLabelText('Sisi 1 (m)') as HTMLInputElement).disabled).toBe(true)
   })
 })
+
+describe('Properti tanpa pilihan', () => {
+  it('menampilkan bagian lantai, isi lantai, gedung; formulir tambah lantai dibuka dari useAddFloor', async () => {
+    const { useAddFloor } = await import('../src/addFloorActions')
+    show([])
+    expect(screen.getByText('Lantai')).toBeTruthy()
+    expect(screen.getByText('Isi lantai')).toBeTruthy()
+    expect(screen.getByText('Gedung G')).toBeTruthy()
+    expect(screen.queryByLabelText('Nama lantai baru')).toBeNull()
+    act(() => useAddFloor.getState().open())
+    const name = screen.getByLabelText('Nama lantai baru') as HTMLInputElement
+    fireEvent.change(name, { target: { value: 'L2' } })
+    fireEvent.submit(name.form!)
+    expect(D().buildings[0].floors.map((f) => f.name)).toContain('L2')
+    expect(useAddFloor.getState().want).toBe(false)
+  })
+})

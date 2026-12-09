@@ -36,6 +36,7 @@ export function FloorProps({ ctx }: { ctx: EditorCtx }) {
     <>
       <Header
         icon={Layers}
+        nameLabel="Nama lantai"
         name={act?.name ?? ''}
         placeholder={`Lantai ${level + 1}`}
         onName={(v) => renameFloor(building.id, level, v)}
@@ -157,7 +158,7 @@ function AddFloorForm({ ctx }: { ctx: EditorCtx }) {
         {...webmcpFormProps({ name: 'add_floor', description: 'Add a new floor to the currently active building.', autoSubmit: false })}
       >
         <PropRow label="Nama" htmlFor="add-floor-name">
-          <input id="add-floor-name" name="name" autoFocus {...webmcpParamProps('Name for the new floor (e.g. Lantai 3).')} className={input} placeholder={`Lantai ${floors.length + 1}`} value={newFloor} onChange={(e) => setNewFloor(e.target.value)} />
+          <input id="add-floor-name" aria-label="Nama lantai baru" name="name" autoFocus {...webmcpParamProps('Name for the new floor (e.g. Lantai 3).')} className={input} placeholder={`Lantai ${floors.length + 1}`} value={newFloor} onChange={(e) => setNewFloor(e.target.value)} />
         </PropRow>
         <input type="hidden" name="position" value={insertAt} {...webmcpParamProps('Insert position: top or below current floor.')} />
         <PropRow label="Posisi">
