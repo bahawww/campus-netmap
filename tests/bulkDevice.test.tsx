@@ -198,3 +198,11 @@ describe('Properti tanpa pilihan', () => {
     expect(useAddFloor.getState().want).toBe(false)
   })
 })
+
+describe('Properti kabel & pintu', () => {
+  it('kabel terpilih: kepala, jalur, hapus dari registry', () => {
+    show(['l1'])
+    expect(screen.getByText('Kabel')).toBeTruthy()
+    for (const t of ['Lurus', 'Siku otomatis', 'Rute lewat koridor', 'Tempel ke tembok', 'Rapikan miring', 'Hapus kabel']) expect(screen.getByRole('button', { name: new RegExp(t) })).toBeTruthy()
+  })
+})

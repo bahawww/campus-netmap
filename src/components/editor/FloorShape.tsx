@@ -27,7 +27,7 @@ export default function FloorShape({ ctx }: { ctx: EditorCtx }) {
   return (
     <>
       <PropRow label="Bentuk">
-        <span className="min-w-0 flex-1 truncate text-caption text-(--color-fg)" title={own ? 'Garis putus-putus = denah gedung (selubung), bayangan = lantai di bawah.' : 'Lantai ini seluas denah gedung. Buat bentuk sendiri bila lantai ini lebih kecil atau beda bentuk (mis. podium).'}>{own ? 'Bentuk sendiri' : 'Ikut denah gedung'}</span>
+        <span className="min-w-0 flex-1 truncate text-caption text-(--color-fg)" title={own ? 'Garis putus-putus = denah gedung (selubung), bayangan = lantai di bawah.' : 'Lantai ini seluas denah gedung. Buat bentuk sendiri bila lantai ini lebih kecil atau beda bentuk (mis. podium).'}>{own ? 'Bentuk sendiri' : 'Ikut gedung'}</span>
         {fmode
           ? <ChipButton label="Selesai" onClick={() => ed.setMode('rooms')} />
           : <ChipButton icon={PencilRuler} label="Ubah" onClick={() => { ed.setMode('building'); ed.setShape('floor') }} />}
