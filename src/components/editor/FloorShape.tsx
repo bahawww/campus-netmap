@@ -1,13 +1,13 @@
 import { useState } from 'react'
-import { PencilRuler, Plus, SquareDashed } from '../../icons'
+import { Building2, Copy, PencilRuler, Plus, SquareDashed } from '../../icons'
 import { currentShape, floorAbove, floorBelow, floorOutlineError } from '../../dataFloor'
 import type { Pt } from '../../geo'
-import { err, h3, hint, row, sub, tools } from '../../ui'
-import { Button } from './controls'
+import { err, hint } from '../../ui'
+import { ActionRow, ChipButton, PropRow } from './kit'
 import { type EditorCtx } from './ctx'
 
 // Bentuk lantai aktif (Floor.outline): status, ubah, samakan dengan lantai tetangga, kembali ikut denah gedung.
-// Dipakai di tab Struktur (mode lantai & ruangan) dan di mode Bentuk lantai (+ alat gambar).
+// Dipakai di Properti lantai (mode ruangan) dan di mode Bentuk lantai (+ alat gambar).
 export default function FloorShape({ ctx }: { ctx: EditorCtx }) {
   const { building, level, floors, data, ed, tool, setTool, draft, setFloorOutline } = ctx
   const [msg, setMsg] = useState('')
@@ -26,49 +26,31 @@ export default function FloorShape({ ctx }: { ctx: EditorCtx }) {
   }
   return (
     <>
-      <h3 className={h3}>Bentuk {cur?.name ?? 'lantai'}</h3>
-      <p className={hint}>
-        <strong>{own ? 'Bentuk sendiri' : 'Ikut denah gedung'}</strong>
-        {own ? ' · garis putus-putus = denah gedung (selubung), bayangan = lantai di bawah.' : ' · lantai ini seluas denah gedung. Buat bentuk sendiri bila lantai ini lebih kecil atau beda bentuk (mis. podium).'}
-      </p>
-      <div className={tools}>
-        {fmode ? (
-          <Button variant="secondary" size="md" onClick={() => ed.setMode('rooms')}>Selesai</Button>
-        ) : (
-          <Button variant="secondary" size="md" icon={<PencilRuler aria-hidden="true" className="size-4 shrink-0" />} title="Gambar atau seret sudut bentuk lantai ini di peta" onClick={() => { ed.setMode('building'); ed.setShape('floor') }}>Ubah bentuk lantai</Button>
-        )}
-        <Button
-          variant="secondary"
-          size="md"
-          disabled={near === undefined}
-          title={near === undefined ? 'Gedung ini hanya punya satu lantai' : `Bentuk & posisi sama dengan ${nearName}`}
-          onClick={() => apply((floors.find((f) => f.level === near)?.outline as Pt[] | undefined) ?? null)}
-        >
-          Samakan dengan lantai {nearWord}
-        </Button>
-        <Button variant="secondary" size="md" disabled={!own} title="Hapus bentuk sendiri: lantai ini seluas denah gedung lagi" onClick={() => apply(null)}>Ikuti denah gedung</Button>
-      </div>
+      <PropRow label="Bentuk">
+        <span className="min-w-0 flex-1 truncate text-caption text-(--color-fg)" title={own ? 'Garis putus-putus = denah gedung (selubung), bayangan = lantai di bawah.' : 'Lantai ini seluas denah gedung. Buat bentuk sendiri bila lantai ini lebih kecil atau beda bentuk (mis. podium).'}>{own ? 'Bentuk sendiri' : 'Ikut gedung'}</span>
+        {fmode
+          ? <ChipButton label="Selesai" onClick={() => ed.setMode('rooms')} />
+          : <ChipButton icon={PencilRuler} label="Ubah" onClick={() => { ed.setMode('building'); ed.setShape('floor') }} />}
+      </PropRow>
+      {near !== undefined && <ActionRow icon={Copy} label={`Samakan dengan ${nearName || `lantai ${nearWord}`}`} onClick={() => apply((floors.find((f) => f.level === near)?.outline as Pt[] | undefined) ?? null)} />}
+      {own && <ActionRow icon={Building2} label="Ikuti denah gedung" onClick={() => apply(null)} />}
       {msg && <p className={err}>{msg}</p>}
       {fmode && (
         <>
-          <div className={tools}>
-            <Button variant="secondary" size="md" pressed={tool === 'brect'} icon={own ? undefined : <Plus aria-hidden="true" className="size-4 shrink-0" />} onClick={() => setTool('brect')}>{own ? 'Gambar ulang (kotak)' : 'Bentuk (kotak)'}</Button>
-            <Button variant="secondary" size="md" pressed={tool === 'bpoly'} icon={own ? undefined : <Plus aria-hidden="true" className="size-4 shrink-0" />} onClick={() => setTool('bpoly')}>{own ? 'Gambar ulang (poligon)' : 'Bentuk (poligon)'}</Button>
-          </div>
-          {!own && (
-            <div className={tools}>
-              <Button variant="secondary" size="md" icon={<SquareDashed aria-hidden="true" className="size-4 shrink-0" />} title="Salin denah gedung jadi bentuk lantai ini, lalu ubah sudutnya" onClick={() => apply(currentShape(building, level))}>Mulai dari denah gedung</Button>
-            </div>
-          )}
+          <PropRow label={own ? 'Gambar ulang' : 'Gambar'}>
+            <ChipButton icon={Plus} label="Kotak" pressed={tool === 'brect'} onClick={() => setTool('brect')} />
+            <ChipButton icon={Plus} label="Poligon" pressed={tool === 'bpoly'} onClick={() => setTool('bpoly')} />
+          </PropRow>
+          {!own && <ActionRow icon={SquareDashed} label="Mulai dari denah gedung" onClick={() => apply(currentShape(building, level))} />}
           {tool === 'bpoly' && (
-            <div className={row}>
-              <Button variant="secondary" size="md" disabled={draft.length < 3} onClick={ed.finishPoly}>Selesai ({draft.length} titik)</Button>
-              <Button variant="secondary" size="md" onClick={ed.cancelDraft}>Batal</Button>
+            <div className="flex gap-1.5">
+              <ChipButton label={`Selesai (${draft.length} titik)`} disabled={draft.length < 3} onClick={ed.finishPoly} />
+              <ChipButton label="Batal" onClick={ed.cancelDraft} />
             </div>
           )}
           <p className={hint}>
             {tool === 'brect' ? 'Klik dua sudut bentuk lantai.' : tool === 'bpoly' ? 'Klik tiap sudut. Enter atau klik dua kali = selesai.' : own ? 'Seret titik bulat = bentuk, kotak aksen = ukuran, lingkaran tengah = geser.' : 'Pilih cara membuat bentuk lantai.'}
-            <small className={sub}>Bentuk harus di dalam denah gedung dan memuat semua ruangan, tangga, dan perangkat lantai ini. Ruangan tidak ikut bergeser.</small>
+            {' '}Bentuk harus di dalam denah gedung dan memuat semua ruangan, tangga, dan perangkat lantai ini. Ruangan tidak ikut bergeser.
           </p>
         </>
       )}

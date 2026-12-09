@@ -7,7 +7,7 @@ import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/Segme
 import { follow, redo, undo, undoAll, useUndo } from '../../collab'
 import { useDataStore } from '../../dataStore'
 import { useMapStore } from '../../store'
-import { useAddFloorOpen } from '../../addFloorActions'
+import { useAddFloor } from '../../addFloorActions'
 import { Check, Database, Eye, MoreVertical, Plus, Redo2, RotateCcw, Search, Undo2 } from '../../icons'
 import { cx, textOn } from '../../ui'
 import { ConfirmAction } from '../ConfirmAction'
@@ -58,7 +58,7 @@ function BuildingFloor({ compact }: { compact?: boolean }) {
           {(b?.floors ?? []).map((f) => <Tooltip key={f.level} content={f.name.trim()}><SegmentedControlItem value={String(f.level)} label={`L${f.level + 1}`} /></Tooltip>)}
         </SegmentedControl>
       </div>
-      <IconButton label="Tambah lantai" tooltip="Tambah lantai" variant="ghost" size="sm" icon={<Plus aria-hidden="true" className="size-4 shrink-0" />} onClick={() => useAddFloorOpen.getState().request()} />
+      <IconButton label="Tambah lantai" tooltip="Tambah lantai" variant="ghost" size="sm" icon={<Plus aria-hidden="true" className="size-4 shrink-0" />} onClick={() => useAddFloor.getState().open()} />
     </>
   )
 }

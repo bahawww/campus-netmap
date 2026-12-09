@@ -11,7 +11,7 @@ const { useMapStore } = await import('../src/store')
 const { useEditor } = await import('../src/editorStore')
 const { maps, provider, undoManager, ydoc, SEED } = await import('../src/collab')
 const { useEditorCtx } = await import('../src/components/editor/ctx')
-const { default: SelectionInspector } = await import('../src/components/editor/SelectionInspector')
+const { default: SelectionInspector } = await import('../src/components/editor/Properti')
 const { inspActions, useRenameFocus } = await import('../src/inspActions')
 
 const m = mPerDeg(-7.05)
@@ -179,5 +179,30 @@ describe('F24 panjang sisi di inspektor ruangan', () => {
     act(() => useDataStore.getState().updateRoom('r1', { locked: true }))
     show(['r1'])
     expect((screen.getByLabelText('Sisi 1 (m)') as HTMLInputElement).disabled).toBe(true)
+  })
+})
+
+describe('Properti tanpa pilihan', () => {
+  it('menampilkan bagian lantai, isi lantai, gedung; formulir tambah lantai dibuka dari useAddFloor', async () => {
+    const { useAddFloor } = await import('../src/addFloorActions')
+    show([])
+    expect(screen.getByText('Lantai')).toBeTruthy()
+    expect(screen.getByText('Isi lantai')).toBeTruthy()
+    expect(screen.getByText('Gedung G')).toBeTruthy()
+    expect(screen.queryByLabelText('Nama lantai baru')).toBeNull()
+    act(() => useAddFloor.getState().open())
+    const name = screen.getByLabelText('Nama lantai baru') as HTMLInputElement
+    fireEvent.change(name, { target: { value: 'L2' } })
+    fireEvent.submit(name.form!)
+    expect(D().buildings[0].floors.map((f) => f.name)).toContain('L2')
+    expect(useAddFloor.getState().want).toBe(false)
+  })
+})
+
+describe('Properti kabel & pintu', () => {
+  it('kabel terpilih: kepala, jalur, hapus dari registry', () => {
+    show(['l1'])
+    expect(screen.getByText('Kabel')).toBeTruthy()
+    for (const t of ['Lurus', 'Siku otomatis', 'Rute lewat koridor', 'Tempel ke tembok', 'Rapikan miring', 'Hapus kabel']) expect(screen.getByRole('button', { name: new RegExp(t) })).toBeTruthy()
   })
 })

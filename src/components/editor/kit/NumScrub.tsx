@@ -3,7 +3,7 @@ import { num } from '../../../format'
 import { cx } from '../../../ui'
 
 export interface NumScrubProps {
-  /** label pendek di kiri (mis. "L", "X", "Sudut"); seret ke kiri/kanan untuk mengubah nilai */
+  /** label pendek di kiri (mis. "L", "X", "Sudut"); seret ke kiri/kanan untuk mengubah nilai. Kosong = tanpa label (baris PropRow sudah berlabel), tetap bisa diubah lewat ketik/panah */
   label: string
   /** nama lengkap untuk pembaca layar; bawaan = label */
   ariaLabel?: string
@@ -77,7 +77,9 @@ export function NumScrub({ label, ariaLabel, value, onCommit, onPreview, step = 
 
   return (
     <div className={cx('flex h-[30px] min-w-0 items-center rounded-ctl border border-transparent bg-(--color-surface) tabular-nums transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) motion-reduce:transition-none hover:border-(--color-border) focus-within:border-(--color-accent) focus-within:bg-(--color-bg) focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-(--color-accent) pointer-coarse:h-11', disabled && 'opacity-50')}>
-      <label htmlFor={id} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; setLive(null) }} className={cx('w-[26px] shrink-0 touch-none text-center text-caption font-title text-(--color-muted) select-none', !disabled && 'cursor-ew-resize')}>{label}</label>
+      {label ? (
+        <label htmlFor={id} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; setLive(null) }} className={cx('min-w-[26px] shrink-0 touch-none px-1.5 text-center text-caption font-title text-(--color-muted) select-none', !disabled && 'cursor-ew-resize')}>{label}</label>
+      ) : <span aria-hidden className="w-2 shrink-0" />}
       <input
         id={id}
         type="text"
