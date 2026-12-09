@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useDataStore } from '../dataStore'
 import { PIN_NOTE_MAX, PIN_TITLE_MAX, clampPinNote, clampPinTitle, type SpatialPin } from '../pins'
 import { cx, input } from '../ui'
-import { Button } from './editor/controls'
+import { Button } from '@astryxdesign/core/Button'
 
 /** Form edit judul dan catatan untuk pin isu yang sudah ada (khusus editor/admin). */
 export default function PinEditForm({ pin, onDone }: { pin: SpatialPin; onDone: () => void }) {
@@ -41,8 +41,8 @@ export default function PinEditForm({ pin, onDone }: { pin: SpatialPin; onDone: 
         onChange={(e) => setNote(e.target.value)}
       />
       <div className="flex items-center gap-1.5 pt-0.5">
-        <Button type="submit" variant="primary" size="sm" disabled={!title.trim()}>Simpan</Button>
-        <Button type="button" variant="secondary" size="sm" onClick={onDone}>Batal</Button>
+        <Button label="Simpan" type="submit" variant="primary" size="sm" isDisabled={!title.trim()} />
+        <Button label="Batal" variant="secondary" size="sm" onClick={onDone} />
       </div>
     </form>
   )

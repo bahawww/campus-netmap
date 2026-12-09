@@ -6,7 +6,7 @@ import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Selector } from '@astryxdesign/core/Selector'
 import { Router } from '../../icons'
 import { err, grid2, input, label as labelCls } from '../../ui'
-import { Segmented } from './controls'
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { DEVICES } from '../editorConsts'
 import { type EditorCtx } from './ctx'
 import { Fold, PropRow } from './kit'
@@ -64,18 +64,11 @@ export function BulkDevice({ ctx }: { ctx: EditorCtx }) {
       <PropRow label="Jenis"><Selector label="Jenis" isLabelHidden size="sm" width="100%" placeholder={MIX} value={type ?? undefined} onChange={(v) => put({ type: v as DeviceType })} options={DEVICES.map((d) => ({ value: d.id, label: d.label }))} /></PropRow>
       <BulkField label="Model" shown={same(devs, (p) => p.model)} parse={text(200)} onCommit={(v) => put({ model: v as string | undefined })} onError={setMsg} />
       <div className="text-caption font-title text-(--color-muted)">Status (simulasi){sim === null && <span className="ml-1 font-normal">{MIX}</span>}
-        <Segmented
-          label="Status semua perangkat terpilih (simulasi)"
-          value={sim}
-          onChange={(m) => put(m === 'ping' ? { sim: undefined } : { sim: true, status: m })}
-          size="sm"
-          className="my-1"
-          options={[
-            { value: 'ping', label: 'Ping' },
-            { value: 'up', label: 'Normal', icon: <StatusDot variant="success" label="Normal" /> },
-            { value: 'down', label: 'Mati', icon: <StatusDot variant="error" label="Mati" /> },
-          ]}
-        />
+        <SegmentedControl label="Status semua perangkat terpilih (simulasi)" value={sim ?? ''} onChange={(m) => put(m === 'ping' ? { sim: undefined } : { sim: true, status: m as 'up' | 'down' })} size="sm" layout="hug" className="my-1">
+          <SegmentedControlItem value="ping" label="Ping" />
+          <SegmentedControlItem value="up" label="Normal" icon={<StatusDot variant="success" label="Normal" />} />
+          <SegmentedControlItem value="down" label="Mati" icon={<StatusDot variant="error" label="Mati" />} />
+        </SegmentedControl>
       </div>
       <div className={grid2}>
         <BulkField label="Daya PoE (W)" type="number" shown={same(devs, (p) => p.poeDrawW)} parse={numIn(0, 100)} onCommit={(v) => put({ poeDrawW: v as number | undefined })} onError={setMsg} />

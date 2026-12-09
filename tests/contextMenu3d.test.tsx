@@ -78,4 +78,24 @@ describe('ContextMenu di 3D', () => {
     expect(screen.queryByRole('menu')).toBeNull()
     expect(document.activeElement).toBe(canvas)
   })
+
+  it('dibuka mouse: fokus di wadah menu, bukan baris (tanpa cincin); panah turun masuk ke baris aktif pertama', () => {
+    const { canvas } = mount()
+    act(() => { fireEvent.mouseDown(canvas, { button: 2, clientX: 130, clientY: 80 }); fireEvent.contextMenu(canvas, { clientX: 130, clientY: 80 }) })
+    const menu = screen.getByRole('menu', { name: 'Aksi editor' })
+    expect(document.activeElement).toBe(menu)
+    act(() => { fireEvent.keyDown(menu, { key: 'ArrowDown' }) })
+    const first = screen.getAllByRole('menuitem').find((b) => !(b as HTMLButtonElement).disabled)
+    expect(document.activeElement).toBe(first)
+  })
+
+  it('Shift+F10 di peta: menu terbuka dengan fokus di baris aktif pertama', () => {
+    const { canvas } = mount()
+    act(() => { fireEvent.keyDown(canvas, { key: 'F10', shiftKey: true }) })
+    const first = screen.getAllByRole('menuitem').find((b) => !(b as HTMLButtonElement).disabled)
+    expect(document.activeElement).toBe(first)
+    // menu muncul di bawah kursor diam: mouseenter tanpa gerak tidak memindah fokus
+    act(() => { fireEvent.mouseEnter(screen.getAllByRole('menuitem').at(-1)!.parentElement!) })
+    expect(document.activeElement).toBe(first)
+  })
 })

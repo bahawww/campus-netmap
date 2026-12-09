@@ -5,7 +5,7 @@ import { placeArmedAt, saveSelectionAsStamp } from '../../stampActions'
 import { BUILTIN_STAMPS, useStamps, type Stamp } from '../../stamps'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { cx, hint, item, kbd, sub } from '../../ui'
-import { Button } from './controls'
+import { Button } from '@astryxdesign/core/Button'
 import { ConfirmAction } from '../ConfirmAction'
 import type { EditorCtx } from './ctx'
 
@@ -44,11 +44,11 @@ export default function StampsSection({ ctx }: { ctx: EditorCtx }) {
     <div className="flex flex-col gap-1.5">
       <p className={hint}>Klik untuk memilih, klik lagi untuk menaruh di tengah tampilan. <kbd className={kbd}>G</kbd> menaruh di posisi kursor.</p>
       <ul className="m-0 grid list-none grid-cols-1 gap-1.5 p-0">{[...BUILTIN_STAMPS, ...custom].map(card)}</ul>
-      {armed && <Button variant="ghost" size="sm" className="w-full" onClick={() => arm(null)}>Lepas stamp</Button>}
+      {armed && <Button label="Lepas stamp" variant="ghost" size="sm" width="100%" onClick={() => arm(null)} />}
       {canSave && (
         <form className="flex flex-col gap-1.5" onSubmit={(e) => { e.preventDefault(); if (saveSelectionAsStamp(name.trim())) setName('') }}>
           <TextInput label="Nama stamp baru" isLabelHidden size="sm" placeholder="Nama stamp" value={name} onChange={(v) => setName(v.slice(0, 40))} />
-          <Button type="submit" variant="secondary" size="sm" className="w-full">Simpan pilihan sebagai stamp</Button>
+          <Button label="Simpan pilihan sebagai stamp" type="submit" variant="secondary" size="sm" width="100%" />
         </form>
       )}
     </div>

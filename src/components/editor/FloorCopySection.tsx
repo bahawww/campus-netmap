@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Copy } from '../../icons'
 import { copyToFloors } from '../../floorOps'
 import { hint } from '../../ui'
-import { Button } from './controls'
+import { Button } from '@astryxdesign/core/Button'
 import { type EditorCtx } from './ctx'
 import { Fold, SwitchRow } from './kit'
 
@@ -26,9 +26,7 @@ export function FloorCopySection({ ctx }: { ctx: EditorCtx }) {
       {others.map((f) => (
         <SwitchRow key={f.level} label={f.name} value={picked.includes(f.level)} onChange={(v) => { setMsg(''); setWant(v ? [...picked, f.level] : picked.filter((l) => l !== f.level)) }} />
       ))}
-      <Button variant="secondary" size="sm" className="w-full" disabled={!picked.length} onClick={run}>
-        Salin ke {picked.length} lantai
-      </Button>
+      <Button label={`Salin ke ${picked.length} lantai`} variant="secondary" size="sm" width="100%" isDisabled={!picked.length} onClick={run} />
       {msg && <p role="status" className={hint}>{msg}</p>}
     </Fold>
   )

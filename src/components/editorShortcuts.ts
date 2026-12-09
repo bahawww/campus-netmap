@@ -31,7 +31,9 @@ export function focusHop(e: Pick<KeyboardEvent, 'key' | 'target' | 'ctrlKey' | '
 
 /** Klik dua kali objek di kanvas dengan alat Pilih = ganti nama (F2). Pegangan titik/belokan (DOM di atas kanvas) punya klik dua kalinya sendiri. true = dipakai, cegah zoom. */
 export function dblRename(tool: string, target: EventTarget | null): boolean {
-  if (tool !== 'select' || !(target instanceof HTMLCanvasElement)) return false
+  // klik pertama memilih perangkat lalu pegangan geser (ui.handle.move/dev, cursor-move) muncul di bawah kursor: klik kedua mengenai pegangan itu
+  const moveHandle = target instanceof HTMLElement && target.classList.contains('cursor-move') && !!target.closest('.maplibregl-marker')
+  if (tool !== 'select' || !(target instanceof HTMLCanvasElement || moveHandle)) return false
   const rename = inspActions.find((a) => a.id === 'insp-rename')
   if (!rename?.enabled()) return false
   rename.run()
@@ -71,8 +73,8 @@ export function useEditorShortcuts() {
       else if (mod && e.shiftKey && k === 'a') { e.preventDefault(); const m = editorActions().find((x) => x.id === 'select-matching'); if (m?.enabled()) m.run() }
       else if (mod && k === 'a') { e.preventDefault(); s.selectAll() }
       else if (mod && k === 'j') { e.preventDefault(); s.mergeRooms() }
-      // Tab hanya diambil alih saat fokus di peta/halaman; di panel tetap pindah fokus seperti biasa
-      else if (e.key === 'Tab' && !mod && !bm && isMap(e.target)) { e.preventDefault(); s.selectNext(e.shiftKey ? -1 : 1) }
+      // Tab diambil alih hanya di kanvas peta dengan pilihan; dari body/panel, atau kanvas tanpa pilihan (Esc dulu), fokus tetap pindah supaya pengguna keyboard tidak terjebak
+      else if (e.key === 'Tab' && !mod && !bm && s.selectedIds.length && e.target instanceof HTMLElement && e.target.classList.contains('maplibregl-canvas')) { e.preventDefault(); s.selectNext(e.shiftKey ? -1 : 1) }
       else if (e.key === 'Escape') { if (s.help) s.setHelp(false); else if (s.draft.length) s.cancelDraft(); else if (s.tool !== 'select') s.setTool('select'); else s.select([]) }
       else if (e.key === 'Enter' && (s.tool === 'poly' || s.tool === 'bpoly')) s.finishPoly()
       else if (e.key === 'Backspace' && s.draft.length) s.popDraft()

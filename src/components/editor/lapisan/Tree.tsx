@@ -1,6 +1,6 @@
 import { useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { Eye, EyeOff, Lock, Unlock } from '../../../icons'
-import { IconButton } from '../controls'
+import { ToggleButton } from '@astryxdesign/core/ToggleButton'
 import { TreeRow } from '../kit'
 import { ICONS } from './icons'
 import type { TNode } from './model'
@@ -61,8 +61,8 @@ export function Tree({ label, nodes, selected, onActivate, onToggle, onEye, onLo
         const canLock = canEye || (n.kind === 'room' && n.cat !== undefined)
         const actions = onEye && onLock && canLock ? (
           <>
-            {canEye && <IconButton size="sm" variant="ghost" pressed={!n.hidden} label={`Tampilkan ${n.label}`} title={HINT_VIEW} icon={n.hidden ? <EyeOff aria-hidden className="size-4" /> : <Eye aria-hidden className="size-4" />} onClick={() => onEye(n)} />}
-            <IconButton size="sm" variant="ghost" pressed={!!n.locked} label={`Kunci ${n.label}`} title={n.kind === 'room' ? 'Kunci ruangan (L), ikut data' : HINT_VIEW} icon={n.locked ? <Lock aria-hidden className="size-4" /> : <Unlock aria-hidden className="size-4" />} onClick={() => onLock(n)} />
+            {canEye && <ToggleButton size="sm" isIconOnly isPressed={!n.hidden} label={`Tampilkan ${n.label}`} tooltip={HINT_VIEW} icon={n.hidden ? <EyeOff aria-hidden className="size-4" /> : <Eye aria-hidden className="size-4" />} onPressedChange={() => onEye(n)} />}
+            <ToggleButton size="sm" isIconOnly isPressed={!!n.locked} label={`Kunci ${n.label}`} tooltip={n.kind === 'room' ? 'Kunci ruangan (L), ikut data' : HINT_VIEW} icon={n.locked ? <Lock aria-hidden className="size-4" /> : <Unlock aria-hidden className="size-4" />} onPressedChange={() => onLock(n)} />
           </>
         ) : undefined
         return (
