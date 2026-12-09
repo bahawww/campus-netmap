@@ -15,7 +15,7 @@ export function Swatches({ label, colors, value, onChange }: SwatchesProps) {
   const box = 'size-[22px] shrink-0 cursor-pointer rounded-chip border border-(--color-border-strong)/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-accent) pointer-coarse:size-11'
   const sel = 'outline-2 outline-offset-2 outline-(--color-accent)'
   return (
-    <div role="group" aria-label={label} className="flex flex-wrap items-center gap-1.5">
+    <div role="group" aria-label={label} className="flex flex-wrap items-center gap-1">
       {colors.map((c) => (
         <button key={c} type="button" aria-label={c} aria-pressed={c === value} onClick={() => onChange(c)} className={cx(box, c === value && sel)} style={{ background: c }} />
       ))}

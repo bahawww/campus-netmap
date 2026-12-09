@@ -1,21 +1,25 @@
+import { lazy, useState } from 'react'
+import { useAutoNumberOpen } from '../../../autoNumberActions'
 import { arrangeItems, type Arrange } from '../../../editorStore'
 import {
   AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignHorizontalSpaceAround,
   AlignStartHorizontal, AlignStartVertical, AlignVerticalSpaceAround, ArrowUpDown, Copy, LayoutGrid, Merge, MoveHorizontal, Route, Trash, type Icon,
 } from '../../../icons'
 import { hasWalls3d } from '../../storeys3d'
-import { ChipButton, OptionSegment, PropRow, PropSection, Swatches, SwitchRow } from '../kit'
+import { ChipButton, Fold, OptionSegment, PropRow, PropSection, Swatches, SwitchRow } from '../kit'
 import { type EditorCtx } from '../ctx'
 import { DEF, KINDS } from '../consts'
 import { RotateFlip } from '../shared'
 import { BulkDevice } from '../BulkDevice'
 import CablingSection from '../CablingSection'
-import { AutoNumber } from '../AutoNumber'
 import ArraySection from '../ArraySection'
 import { FloorCopySection } from '../FloorCopySection'
 import { Header } from './Header'
 import { RegRow } from './RegRow'
 import { FLOOR_SWATCHES, narrowChips, swatchValue, stack } from './logic'
+
+// Jarang dibuka: dimuat saat lipatannya dibuka pertama kali
+const AutoNumber = lazy(() => import('../AutoNumber'))
 
 const ARRANGE: [Arrange, Icon, string][] = [
   ['left', AlignStartVertical, 'Rata kiri'],
@@ -37,6 +41,9 @@ export function MultiProps({ ctx }: { ctx: EditorCtx }) {
   const walls = sel.map((r) => r.properties).filter((r) => r.kind === 'room' || r.kind === 'corridor')
   const ar = arrangeItems(selectedIds), nAr = ar.rooms.length + ar.devices.length
   const chips = narrowChips([['ruangan', sel.map((r) => r.properties.id)], ['perangkat', devIds], ['kabel', selLinks.map((l) => l.id)]], selectedIds.length)
+  const wantNum = useAutoNumberOpen((s) => s.want)
+  const [numOpen, setNumOpen] = useState(false)
+  if (wantNum && !numOpen) setNumOpen(true) // dibuka dari menu/palette
   const kindNow = KINDS.filter(([k]) => k !== 'stair').find(([k]) => plain.every((r) => r.properties.kind === k))?.[0] ?? ''
   return (
     <>
@@ -75,7 +82,7 @@ export function MultiProps({ ctx }: { ctx: EditorCtx }) {
       <div className={stack}>
         <BulkDevice ctx={ctx} />
         <CablingSection ctx={ctx} />
-        <AutoNumber ctx={ctx} />
+        <Fold icon={ArrowUpDown} label="Penomoran otomatis" open={numOpen} onOpenChange={setNumOpen}><AutoNumber ctx={ctx} /></Fold>
         <ArraySection ctx={ctx} />
         <FloorCopySection ctx={ctx} />
       </div>

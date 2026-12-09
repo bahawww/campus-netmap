@@ -1,8 +1,10 @@
 import { useState } from 'react'
+import { Copy } from '../../icons'
 import { copyToFloors } from '../../floorOps'
-import { check, chk, cx, hint, section, sectionBody, summary } from '../../ui'
+import { hint } from '../../ui'
 import { Button } from './controls'
 import { type EditorCtx } from './ctx'
+import { Fold, SwitchRow } from './kit'
 
 // Salin pilihan (ruangan + perangkat lantai ini) ke beberapa lantai sekaligus, posisi sama. Tertutup bawaan.
 export function FloorCopySection({ ctx }: { ctx: EditorCtx }) {
@@ -19,23 +21,15 @@ export function FloorCopySection({ ctx }: { ctx: EditorCtx }) {
     setWant([])
   }
   return (
-    <details className={section}>
-      <summary className={cx(summary, 'pointer-coarse:min-h-11')}>Salin ke lantai…</summary>
-      <div className={sectionBody}>
-        <fieldset>
-          <legend className={hint}>Posisi sama; tangga tidak ikut; kabel antar perangkat tersalin ikut dibuat</legend>
-          {others.map((f) => (
-            <label key={f.level} className={`${chk} pointer-coarse:min-h-11`}>
-              <input type="checkbox" className={check} checked={picked.includes(f.level)} onChange={(e) => { setMsg(''); setWant(e.target.checked ? [...picked, f.level] : picked.filter((l) => l !== f.level)) }} />
-              {f.name}
-            </label>
-          ))}
-        </fieldset>
-        <Button variant="secondary" size="md" className="mt-1 w-full pointer-coarse:min-h-11" disabled={!picked.length} onClick={run}>
-          Salin ke {picked.length} lantai
-        </Button>
-        {msg && <p role="status" className={`${hint} mt-1`}>{msg}</p>}
-      </div>
-    </details>
+    <Fold icon={Copy} label="Salin ke lantai…">
+      <p className={hint}>Posisi sama; tangga tidak ikut; kabel antar perangkat tersalin ikut dibuat</p>
+      {others.map((f) => (
+        <SwitchRow key={f.level} label={f.name} value={picked.includes(f.level)} onChange={(v) => { setMsg(''); setWant(v ? [...picked, f.level] : picked.filter((l) => l !== f.level)) }} />
+      ))}
+      <Button variant="secondary" size="sm" className="w-full" disabled={!picked.length} onClick={run}>
+        Salin ke {picked.length} lantai
+      </Button>
+      {msg && <p role="status" className={hint}>{msg}</p>}
+    </Fold>
   )
 }

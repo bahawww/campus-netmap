@@ -1299,15 +1299,17 @@ export default function MapView({
 
   if (!baseStyle) return <p style={{ padding: 16 }}>Memuat peta...</p>
 
+  // Saat edit, panel Properti menutupi kanan peta: kontrol peta pindah ke kiri panel
+  const ctlRight = editing && padRight ? { right: padRight } : undefined
   return (
     <>
     {!preview && <>
-    <span className={cx('absolute right-3 z-2', focusOn ? 'top-9' : 'top-3')}>
+    <span style={ctlRight} className={cx('absolute right-3 z-2', focusOn ? 'top-9' : 'top-3')}>
       <IconButton label="Kembali ke kampus Polines" variant="secondary" size="lg" onClick={() => { if (!editing && buildingId) { skipFly.current = true; setBuilding('') } mapRef.current?.flyTo({ ...HOME, duration: 1200 }) }} icon={
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 11.5 12 4l9 7.5" /><path d="M5.5 10v9.5h5v-6h3v6h5V10" /></svg>
       } />
     </span>
-    <span className={cx('absolute right-3 z-2', focusOn ? 'top-[82px]' : 'top-14.5')}>
+    <span style={ctlRight} className={cx('absolute right-3 z-2', focusOn ? 'top-[82px]' : 'top-14.5')}>
       <IconButton label="Putar peta ke utara" variant="secondary" size="lg" onClick={() => mapRef.current?.easeTo({ bearing: 0, pitch: show3d ? PITCH_3D : 0, duration: 500 })} icon={
         <svg viewBox="0 0 24 24" width="26" height="26" style={{ transform: `rotate(${-bearing}deg)`, transition: 'transform 0.1s' }}>
         <circle cx="12" cy="12" r="10.5" fill="none" stroke="currentColor" strokeWidth="1.2" opacity="0.35" />
@@ -1319,7 +1321,7 @@ export default function MapView({
       } />
     </span>
     {can3d && (
-      <span className="absolute right-3 top-26 z-2 inline-flex rounded-ctl bg-(--color-neutral)">
+      <span style={ctlRight} className="absolute right-3 top-26 z-2 inline-flex rounded-ctl bg-(--color-neutral)">
         <ToggleButton label="Tampilan gedung 3D" size="lg" isIconOnly icon={<span className="text-body font-title">{is3d ? '2D' : '3D'}</span>} isPressed={is3d} tooltip={is3d ? 'Tampilan 2D' : 'Tampilan gedung 3D'} onPressedChange={() => { set3d((v) => !v); setCablePopup(null); setHover(null); setHoverPtr(false); setHover3d(false); setHover3dDev(null); hoverDev.current = null; twin.setTraceSel(null) }} />
       </span>
     )}

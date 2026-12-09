@@ -84,13 +84,8 @@ export default function EditorPanel({ mobile, topHost, lapisanHidden, propsHidde
       <div className="pointer-events-none absolute top-3 right-3 bottom-3 z-6 flex w-[296px] flex-col gap-3">
         <TopRight ctx={ctx} />
         {(!propsHidden || ctx.ed.help) && (
-          <section aria-label={ctx.ed.help ? 'Bantuan' : ctx.showData ? 'Data & riwayat' : 'Properti'} className={`${card} relative flex-1 p-4`}>
-            {/* Lepas pilihan dari panel (Esc di dalam isian tidak melepas pilihan) */}
-            {ctx.hasSelection && rooms && !ctx.ed.help && !ctx.showData && (
-              <span className="absolute top-2 right-2 z-1">
-                <IconButton label="Lepas pilihan" tooltip="Lepas pilihan (Esc di peta)" variant="ghost" size="sm" icon={<X aria-hidden="true" className="size-4 shrink-0" />} onClick={() => ctx.select([])} />
-              </span>
-            )}
+          // Properti punya kepala & bagian ber-padding sendiri; tombol lepas pilihan ada di kepalanya
+          <section aria-label={ctx.ed.help ? 'Bantuan' : ctx.showData ? 'Data & riwayat' : 'Properti'} className={`${card} relative flex-1 ${ctx.ed.help || ctx.showData ? 'p-4' : 'p-1'}`}>
             <RightBody ctx={ctx} />
           </section>
         )}

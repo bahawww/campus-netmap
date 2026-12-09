@@ -1,5 +1,5 @@
-import { useId, type ReactNode } from 'react'
-import { Collapsible } from '@astryxdesign/core/Collapsible'
+import { useId, useState, type ReactNode } from 'react'
+import { ChevronDown } from '../../../icons'
 import { cx } from '../../../ui'
 
 export interface PropRowProps {
@@ -32,12 +32,18 @@ const titleCls = 'text-caption font-title text-(--color-fg)'
 
 export function PropSection({ title, children, action, collapsible, open = true }: PropSectionProps) {
   const id = useId()
+  const [isOpen, setOpen] = useState(open)
   if (collapsible) {
+    // chevron kanan sama dengan ActionRow `expanded` (Fold), supaya semua lipatan terlihat satu jenis
     return (
       <section aria-labelledby={id} className={wrap}>
-        <Collapsible defaultIsOpen={open} trigger={<span id={id} className={titleCls}>{title}</span>}>
-          <div className="flex flex-col gap-1.5 pt-2">{children}</div>
-        </Collapsible>
+        <h3>
+          <button type="button" id={id} aria-expanded={isOpen} onClick={() => setOpen(!isOpen)} className={cx(titleCls, 'flex h-6 w-full cursor-pointer items-center justify-between gap-2 rounded-ctl text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-accent) pointer-coarse:h-11')}>
+            {title}
+            <ChevronDown aria-hidden className={cx('size-4 shrink-0 text-(--color-muted) transition-transform motion-reduce:transition-none', isOpen && 'rotate-180')} />
+          </button>
+        </h3>
+        {isOpen && <div className="flex flex-col gap-1.5 pt-2">{children}</div>}
       </section>
     )
   }

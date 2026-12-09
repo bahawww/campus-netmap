@@ -1,3 +1,4 @@
+import { TextInput } from '@astryxdesign/core/TextInput'
 import { Selector } from '@astryxdesign/core/Selector'
 import { useDataStore } from '../../../dataStore'
 import { AlertTriangle, ArrowUpDown, Trash, DoorOpen, Footprints, RotateCw, Router as RouterIcon, Server, Waypoints, Wifi, Copy, Merge, type Icon } from '../../../icons'
@@ -120,8 +121,8 @@ export function RoomProps({ ctx }: { ctx: EditorCtx }) {
           </div>
         </PropSection>
         <PropSection title="Info ruangan" collapsible open={false}>
-          <PropRow label="Kode" htmlFor="room-code"><input id="room-code" className={input} value={rp.code ?? ''} placeholder="mis. B.201" onChange={(e) => updateRoom(rp.id, { code: e.target.value || undefined })} /></PropRow>
-          <PropRow label="Kapasitas" htmlFor="room-cap"><input id="room-cap" className={input} type="number" min="0" value={rp.capacity ?? ''} onChange={(e) => updateRoom(rp.id, { capacity: e.target.value === '' ? undefined : Number(e.target.value) })} /></PropRow>
+          <PropRow label="Kode"><TextInput label="Kode ruangan" isLabelHidden size="sm" value={rp.code ?? ''} placeholder="mis. B.201" onChange={(v) => updateRoom(rp.id, { code: v || undefined })} /></PropRow>
+          <PropRow label="Kapasitas"><NumScrub label="" ariaLabel="Kapasitas (orang)" value={rp.capacity ?? 0} min={0} onCommit={(v) => updateRoom(rp.id, { capacity: Math.round(v) || undefined })} /></PropRow>
           <PropRow label="Fungsi" htmlFor="room-use"><input id="room-use" className={input} list="room-uses" value={rp.use ?? ''} placeholder="pilih atau ketik" onChange={(e) => updateRoom(rp.id, { use: e.target.value || undefined })} /></PropRow>
           <datalist id="room-uses">{USES.map((u) => <option key={u} value={u} />)}</datalist>
           <Selector label="Material tembok" size="sm" value={rp.wallMat ?? ''} onChange={(v) => updateRoom(rp.id, { wallMat: (v || undefined) as WallMaterial | undefined })}

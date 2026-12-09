@@ -42,7 +42,7 @@ export function Header({ icon: Ic, name, nameLabel = 'Nama', placeholder, onName
             className={cx('-mx-1 h-[30px] w-[calc(100%+0.5rem)] rounded-ctl border border-transparent bg-transparent px-1 font-title text-body text-(--color-fg) transition-colors duration-(--motion-dur-fast) hover:border-(--color-border) focus:border-(--color-accent) aria-invalid:border-(--color-error) focus:bg-(--color-bg) focus-visible:outline-2 focus-visible:outline-(--color-accent) motion-reduce:transition-none pointer-coarse:h-11')}
           />
         ) : <h2 className="truncate py-1 font-title text-body text-(--color-fg)" title={name}>{name}</h2>}
-        {meta && <p className="truncate text-caption text-(--color-muted) tabular-nums" title={meta}>{meta}</p>}
+        {meta && <p className="text-caption text-pretty break-words text-(--color-muted) tabular-nums">{meta}</p>}
         {extra}
       </div>
       {onClose && (

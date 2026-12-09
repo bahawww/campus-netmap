@@ -3,15 +3,15 @@ import { Check, Move, Upload } from '../icons'
 import { useDataStore } from '../dataStore'
 import { Button } from '@astryxdesign/core/Button'
 import { ConfirmAction } from './ConfirmAction'
-import { NumField } from './inspectors'
+import { NumScrub, PropRow, SwitchRow } from './editor/kit'
 import { fitPlan, unpin, usePlan, usePlanUpload } from '../plan'
 import { importPlan } from '../planActions'
 import type { Pt } from '../geo'
 import type { Building, FloorPlan } from '../types'
-import { check, chk, cx, err as errCls, grid2, hint, input as inputCls, label, range, section, summary, tools } from '../ui'
+import { err as errCls, hint, label, range, tools } from '../ui'
 import { num } from '../format'
 
-// Denah latar per lantai: impor gambar denah, atur posisi/skala/putaran/transparansi, lalu jiplak ruangan di atasnya
+// Isi bagian "Denah latar" (lipatan + lazy-load di Properti lantai). Denah latar per lantai: impor gambar denah, atur posisi/skala/putaran/transparansi, lalu jiplak ruangan di atasnya
 export default function PlanPanel({ building, level }: { building: Building; level: number }) {
   const updateFloor = useDataStore((s) => s.updateFloor)
   const { adjust, setAdjust } = usePlan()
@@ -19,7 +19,7 @@ export default function PlanPanel({ building, level }: { building: Building; lev
   // Alasan gagal dan status unggah datang dari pratinjau (plan.ts), jadi panel tidak menunggu server
   const err = usePlanUpload((s) => (s.bid === building.id && s.level === level ? s.error : undefined))
   const uploading = usePlanUpload((s) => s.bid === building.id && s.level === level && !!s.plan)
-  const [measured, setMeasured] = useState(''), [real, setReal] = useState('')
+  const [m, setMeasured] = useState(0), [r, setReal] = useState(0)
   const floor = building.floors.find((f) => f.level === level)
   const plan = floor?.plan
   useEffect(() => { if (!plan || plan.hidden) setAdjust(false) }, [plan, setAdjust])
@@ -34,37 +34,31 @@ export default function PlanPanel({ building, level }: { building: Building; lev
     <Button label={text} variant="secondary" size="md" icon={withIcon ? <Upload aria-hidden="true" className="size-4 shrink-0" /> : undefined} onClick={() => input.current?.click()} />
   )
 
-  const m = Number(measured), r = Number(real)
   const scaleOk = m > 0 && r > 0 && Number.isFinite(m / r)
 
   return (
-    <details className={section} open={!!plan} data-pending={uploading ? 'pending' : undefined}>
-      <summary className={summary}>Denah latar {floor?.name ?? ''}{plan ? '' : ' (impor gambar)'}</summary>
+    <div className="flex flex-col gap-1.5" data-pending={uploading ? 'pending' : undefined}>
       {!plan ? <>
-        <p className={cx(hint, 'my-2')}>Impor gambar denah (PNG, JPG, WebP) lalu jiplak ruangan di atasnya. Gambar hanya tampil di mode edit. PDF: ekspor dulu halamannya ke PNG.</p>
+        <p className={hint}>Impor gambar denah (PNG, JPG, WebP) lalu jiplak ruangan di atasnya. Gambar hanya tampil di mode edit. PDF: ekspor dulu halamannya ke PNG.</p>
         <div className={tools}>{fileBtn('Impor denah…', true)}</div>
       </> : <>
-        <label className={chk}><input type="checkbox" className={check} checked={!plan.hidden} onChange={(e) => set({ hidden: !e.target.checked })} /> Tampilkan (U)</label>
-        <label className={chk}><input type="checkbox" className={check} checked={!!plan.locked} onChange={(e) => set({ locked: e.target.checked })} /> Kunci (tanpa handle sudut)</label>
+        <SwitchRow label="Tampilkan" kbd="U" value={!plan.hidden} onChange={(v) => set({ hidden: !v })} />
+        <SwitchRow label="Kunci sudut" value={!!plan.locked} onChange={(v) => set({ locked: v })} />
         <label className={label}>Transparansi: {Math.round(plan.opacity * 100)}% <input type="range" className={range} min={10} max={100} value={Math.round(plan.opacity * 100)} onChange={(e) => set({ opacity: Number(e.target.value) / 100 })} /></label>
         <div className={tools}>
           <Button label={adjust ? 'Selesai geser' : 'Geser denah'} variant={adjust ? 'primary' : 'secondary'} size="md" isDisabled={plan.hidden || plan.locked} icon={adjust ? <Check aria-hidden="true" className="size-4 shrink-0" /> : <Move aria-hidden="true" className="size-4" />} onClick={() => setAdjust(!adjust)} />
           <Button label="Pas ke gedung" variant="secondary" size="md" isDisabled={plan.locked} onClick={() => setRect(fitPlan(building.outline as Pt[], plan.ratio))} />
         </div>
         {plan.corners && <div className={tools}><Button label="Lepas pin sudut" variant="secondary" size="md" isDisabled={plan.locked} onClick={() => setRect({})} /></div>}
-        <p className={cx(hint, 'my-2')}>Seret empat titik sudut di peta untuk menyelaraskan gambar (pin sudut). Atau seret berkas gambar ke peta.</p>
-        {adjust && <p className={cx(hint, 'my-2')}>Seret di peta untuk menggeser gambar. Objek lain tidak bisa dipilih selama mode ini.</p>}
-        <div className={grid2}>
-          <NumField label="Lebar (m)" value={plan.width} digits={2} step="0.1" disabled={plan.locked} onCommit={(v) => { if (v > 0.5 && v < 5000) setRect({ width: v }) }} />
-          <NumField label="Putar (°)" value={plan.rot} digits={1} step="0.5" disabled={plan.locked} onCommit={(v) => setRect({ rot: ((v % 360) + 540) % 360 - 180 })} />
-        </div>
-        <p className={cx(hint, 'my-2')}>Kalibrasi skala: ukur satu dinding di gambar dengan penggaris, lalu isi panjang sebenarnya.</p>
-        <div className={grid2}>
-          <label className={label}>Terukur (m) <input className={inputCls} type="number" step="0.01" disabled={plan.locked} value={measured} onChange={(e) => setMeasured(e.target.value)} /></label>
-          <label className={label}>Sebenarnya (m) <input className={inputCls} type="number" step="0.01" disabled={plan.locked} value={real} onChange={(e) => setReal(e.target.value)} /></label>
-        </div>
+        <p className={hint}>Seret empat titik sudut di peta untuk menyelaraskan gambar (pin sudut). Atau seret berkas gambar ke peta.</p>
+        {adjust && <p className={hint}>Seret di peta untuk menggeser gambar. Objek lain tidak bisa dipilih selama mode ini.</p>}
+        <PropRow label="Lebar"><NumScrub label="" ariaLabel="Lebar denah (m)" value={plan.width} digits={2} step={0.1} unit="m" disabled={plan.locked} onCommit={(v) => { if (v > 0.5 && v < 5000) setRect({ width: v }) }} /></PropRow>
+        <PropRow label="Putar"><NumScrub label="" ariaLabel="Putar denah (°)" value={plan.rot} digits={1} step={0.5} unit="°" disabled={plan.locked} onCommit={(v) => setRect({ rot: ((v % 360) + 540) % 360 - 180 })} /></PropRow>
+        <p className={hint}>Kalibrasi skala: ukur satu dinding di gambar dengan penggaris, lalu isi panjang sebenarnya.</p>
+        <PropRow label="Terukur"><NumScrub label="" ariaLabel="Panjang terukur (m)" value={m} digits={2} step={0.01} min={0} unit="m" disabled={plan.locked} onCommit={setMeasured} /></PropRow>
+        <PropRow label="Sebenarnya"><NumScrub label="" ariaLabel="Panjang sebenarnya (m)" value={r} digits={2} step={0.01} min={0} unit="m" disabled={plan.locked} onCommit={setReal} /></PropRow>
         <div className={tools}>
-          <Button label={`Terapkan skala${scaleOk ? ` (×${num((r / m), 3)})` : ''}`} variant="secondary" size="md" isDisabled={!scaleOk || plan.locked} onClick={() => { setRect({ width: plan.width * (r / m) }); setMeasured(''); setReal('') }} />
+          <Button label={`Terapkan skala${scaleOk ? ` (×${num((r / m), 3)})` : ''}`} variant="secondary" size="md" isDisabled={!scaleOk || plan.locked} onClick={() => { setRect({ width: plan.width * (r / m) }); setMeasured(0); setReal(0) }} />
         </div>
         <div className={tools}>
           {fileBtn('Ganti gambar…')}
@@ -81,7 +75,7 @@ export default function PlanPanel({ building, level }: { building: Building; lev
         </div>
       </>}
       <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = '' }} />
-      {err && <p className={cx(errCls, 'my-2')}>{err}</p>}
-    </details>
+      {err && <p className={errCls}>{err}</p>}
+    </div>
   )
 }

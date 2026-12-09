@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { lazy, useState } from 'react'
 import { Selector } from '@astryxdesign/core/Selector'
 import { Button } from '@astryxdesign/core/Button'
-import { ChevronDown, ChevronUp, Layers, Merge, Plus, Route, Router } from '../../../icons'
+import { ChevronDown, ChevronUp, Frame, Layers, Map as MapIcon, Merge, Plus, Route, Router, Wifi } from '../../../icons'
 import { FLOOR_H } from '../../../links'
 import { DEFAULT_SLAB_DB } from '../../../rf'
 import { useDataStore } from '../../../dataStore'
@@ -14,26 +14,33 @@ import { num } from '../../../format'
 import { toast } from '../../../toast'
 import { webmcpFormProps, webmcpParamProps } from '../../../webmcp'
 import { input, hint } from '../../../ui'
-import type { DeviceType, LinkKind } from '../../../types'
-import { LINKS } from '../../editorConsts'
+import type { DeviceType } from '../../../types'
+import { useApPlannerOpen } from '../../../apPlannerActions'
+import { useStamps } from '../../../stamps'
 import { ConfirmAction } from '../../ConfirmAction'
-import PlanPanel from '../../PlanPanel'
-import { ActionRow, NumScrub, OptionSegment, PropRow, PropSection, Swatches, SwitchRow } from '../kit'
+import { ActionRow, Fold, NumScrub, OptionSegment, PropRow, PropSection, Swatches, SwitchRow } from '../kit'
 import { type EditorCtx } from '../ctx'
 import { DEF } from '../consts'
 import FloorShape from '../FloorShape'
-import ApPlannerSection from '../ApPlannerSection'
-import StampsSection from '../StampsSection'
 import { Header } from './Header'
 import { DangerRow } from './DangerRow'
 import { RegRow } from './RegRow'
 import { BuildingProps } from './BuildingProps'
 import { FLOOR_SWATCHES, joinMeta, swatchValue } from './logic'
 
+// Bagian berat yang jarang dibuka: dimuat saat lipatannya dibuka pertama kali
+const ApPlannerSection = lazy(() => import('../ApPlannerSection'))
+const StampsSection = lazy(() => import('../StampsSection'))
+const PlanPanel = lazy(() => import('../../PlanPanel'))
+
 // Properti tanpa pilihan (mode ruangan): lantai aktif, isi lantai, gedung
 export function FloorProps({ ctx }: { ctx: EditorCtx }) {
   const { level, building, floors, rooms, devs, renameFloor, bsize } = ctx
   const act = floors.find((f) => f.level === level)
+  const armed = useStamps((s) => s.armed)
+  const wantAp = useApPlannerOpen((s) => s.want)
+  const [apOpen, setApOpen] = useState(false)
+  if (wantAp && !apOpen) setApOpen(true) // dibuka dari palette
   return (
     <>
       <Header
@@ -44,37 +51,24 @@ export function FloorProps({ ctx }: { ctx: EditorCtx }) {
         onName={(v) => renameFloor(building.id, level, v)}
         meta={joinMeta(building.name, `${num(bsize.w, 1)} × ${num(bsize.h, 1)} m`, `${rooms.length} ruangan`, `${devs.length} perangkat`)}
       />
-      <ToolOptions ctx={ctx} />
       <FloorSection ctx={ctx} />
       <AddFloorForm ctx={ctx} />
       <PropSection title="Isi lantai">
-        <div className="[&>details]:mt-0 [&>details]:border-t-0 [&>details]:py-1.5">
+        <Fold icon={Wifi} label="Rencana AP otomatis" open={apOpen} onOpenChange={setApOpen}>
           <ApPlannerSection ctx={ctx} />
-          <RegRow id="link-autoroute-floor" icon={Route} />
+        </Fold>
+        <RegRow id="link-autoroute-floor" icon={Route} />
+        <Fold icon={Frame} label={armed ? 'Stamp · aktif' : 'Stamp'}>
           <StampsSection ctx={ctx} />
+        </Fold>
+        <Fold key={`${building.id}:${level}`} icon={MapIcon} label={act?.plan ? 'Denah latar' : 'Denah latar (impor gambar)'} defaultOpen={!!act?.plan}>
           <PlanPanel building={building} level={level} />
-          <AddDevice key={building.id} ctx={ctx} />
-        </div>
+        </Fold>
+        <AddDevice key={building.id} ctx={ctx} />
       </PropSection>
       <BuildingProps ctx={ctx} />
     </>
   )
-}
-
-// Opsi alat aktif (pindahan tab Alat) sampai opsi sebaris di dok tersedia
-function ToolOptions({ ctx }: { ctx: EditorCtx }) {
-  const { tool, ed } = ctx
-  if (tool === 'door') return (
-    <PropSection title="Alat pintu">
-      <PropRow label="Lebar baru"><NumScrub label="" ariaLabel="Lebar pintu baru (m)" value={ed.doorWidth} digits={2} step={0.1} min={0.4} unit="m" onCommit={ed.setDoorWidth} /></PropRow>
-    </PropSection>
-  )
-  if (tool === 'link') return (
-    <PropSection title="Alat kabel">
-      <Selector label="Jenis kabel baru" size="sm" value={ed.linkKind} onChange={(v) => ed.setLinkKind(v as LinkKind)} options={LINKS.map((l) => ({ value: l.id, label: l.label }))} />
-    </PropSection>
-  )
-  return null
 }
 
 function FloorSection({ ctx }: { ctx: EditorCtx }) {
@@ -187,7 +181,6 @@ const TYPES: { value: DeviceType; label: string }[] = [{ value: 'ap', label: 'AP
 // Pengganti formulir "Tambah perangkat cepat": pilih gedung + ruangan dari daftar (tanpa seret di peta)
 function AddDevice({ ctx }: { ctx: EditorCtx }) {
   const { data, building, level, goTo } = ctx
-  const [openForm, setOpen] = useState(false)
   const [bid, setBid] = useState('')
   const [roomId, setRoomId] = useState('')
   const [type, setType] = useState<DeviceType>('switch')
@@ -200,11 +193,9 @@ function AddDevice({ ctx }: { ctx: EditorCtx }) {
     return rs.length ? [{ type: 'section' as const, title: fl.name.trim(), options: rs.map((f) => ({ value: f.properties.id, label: f.properties.name || (f.properties.kind === 'corridor' ? 'Koridor' : 'Tanpa nama') })) }] : []
   })]
   return (
-    <>
-      <ActionRow icon={Router} label="Tambah perangkat ke ruangan…" expanded={openForm} onClick={() => setOpen(!openForm)} />
-      {openForm && (
+    <Fold icon={Router} label="Tambah perangkat ke ruangan…">
         <form
-          className="flex flex-col gap-1.5 py-1 pl-2"
+          className="flex flex-col gap-1.5"
           onSubmit={(e) => {
             e.preventDefault()
             const fd = new FormData(e.currentTarget)
@@ -239,7 +230,6 @@ function AddDevice({ ctx }: { ctx: EditorCtx }) {
           <PropRow label="MAC" htmlFor="add-dev-mac"><input id="add-dev-mac" name="mac" placeholder="AA:BB:CC:DD:EE:FF" className={input} {...webmcpParamProps('Optional MAC address.')} /></PropRow>
           <div className="flex justify-end pt-1"><Button label="Tambah perangkat" type="submit" variant="secondary" size="sm" icon={<Plus aria-hidden className="size-4" />} /></div>
         </form>
-      )}
-    </>
+    </Fold>
   )
 }

@@ -12,22 +12,23 @@ import { toolHint } from '../editorTools'
 // Kalimat panduan sesuai alat dan langkah yang sedang berjalan
 function hint(ed: ReturnType<typeof useEditor.getState>, nSel: number): string {
   const n = ed.draft.length
+  // muat satu baris di 1280–1920; rincian lengkap ada di bantuan (?)
   switch (ed.tool) {
-    case 'stair': return n ? `Klik sudut seberang ${ed.stairKind === 'u' ? 'tangga U (dua lajur + bordes di ujung jauh)' : ed.stairKind === 'landing' ? 'tangga + bordes di tengah' : 'tangga'} (salinan di lantai tujuan dan lantai antara dibuat otomatis) · ketik ukuran mis. 1.2x3 · Shift = persegi · Esc batal` : toolHint('tool:stair')
-    case 'void': return n ? 'Klik sudut seberang void (bukaan tanpa lantai) · Esc batal' : toolHint('tool:void')
+    case 'stair': return n ? 'Klik sudut seberang · ketik 1.2x3 · Shift persegi · Esc batal' : toolHint('tool:stair')
+    case 'void': return n ? 'Klik sudut seberang void · Esc batal' : toolHint('tool:void')
     case 'rect': case 'brect':
-      return n ? 'Klik sudut seberang · ketik ukuran (mis. 5x3) lalu Enter · Shift = persegi · Esc batal' : ed.tool === 'brect' && ed.shape === 'floor' ? 'Klik sudut pertama bentuk lantai · snap ke titik sudut/tengah/garis sejajar' : toolHint(`tool:${ed.tool}`)
+      return n ? 'Sudut seberang · ketik 5x3 Enter · Shift persegi · Esc batal' : ed.tool === 'brect' && ed.shape === 'floor' ? 'Klik sudut pertama bentuk lantai · snap sudut/tengah' : toolHint(`tool:${ed.tool}`)
     case 'poly': case 'bpoly':
-      return n ? `Titik ${n + 1}: klik, atau ketik panjang (4) / panjang+sudut (4a90) lalu Enter · Shift/F8 = ortho · ${n >= 3 ? 'Enter/dobel klik = selesai · ' : ''}Backspace = undo titik` : toolHint(`tool:${ed.tool}`)
-    case 'split': return n ? 'Klik titik akhir garis belah (harus menembus ruangan) · ketik panjang atau panjang+sudut lalu Enter · Shift/F8 = ortho · Esc batal' : toolHint('tool:split')
+      return n ? `Titik ${n + 1}: klik/ketik 4 atau 4a90 · ${n >= 3 ? 'Enter selesai · ' : ''}Backspace undo` : toolHint(`tool:${ed.tool}`)
+    case 'split': return n ? 'Klik akhir garis belah · ketik 4 atau 4a90 · Esc batal' : toolHint('tool:split')
     case 'door': return toolHint('tool:door')
     case 'device': return toolHint(`tool:device-${ed.deviceType}`)
-    case 'link': return ed.linkFrom ? 'Klik perangkat tujuan kabel · Shift+klik = tetap dari perangkat asal (banyak kabel sekaligus) · boleh ganti lantai / gedung dulu · klik perangkat sama = selesai' : toolHint('tool:link')
+    case 'link': return ed.linkFrom ? 'Klik tujuan · Shift+klik banyak kabel · klik asal selesai' : toolHint('tool:link')
     case 'ruler': return n === 1 ? 'Klik titik kedua · atau ketik jarak lalu Enter' : toolHint('tool:ruler')
     case 'pin': return toolHint('tool:pin')
     default:
-      return ed.mode === 'building' ? (ed.shape === 'floor' ? 'Bentuk lantai: seret handle untuk ubah bentuk · B/P gambar ulang · harus memuat isi lantai dan di dalam denah gedung · F = zoom' : 'Mode gedung: seret handle untuk ubah denah · klik gedung lain untuk memilih · F = zoom ke gedung')
-        : nSel ? `${nSel} terpilih · panah geser · R putar · L kunci · Ctrl+D duplikat · Delete hapus · F zoom ke pilihan` : toolHint('tool:select') // rincian arah kotak pilih ada di bantuan (?): petunjuk tetap satu baris di ponsel
+      return ed.mode === 'building' ? (ed.shape === 'floor' ? 'Bentuk lantai: seret handle · B/P gambar ulang · F zoom' : 'Mode gedung: seret handle denah · klik gedung lain · F zoom')
+        : nSel ? `${nSel} terpilih · panah geser · R putar · L kunci · Delete hapus` : toolHint('tool:select')
   }
 }
 
