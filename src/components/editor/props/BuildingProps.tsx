@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Selector } from '@astryxdesign/core/Selector'
-import { Building2, LayoutGrid, Merge, PencilRuler, Plus, SquareDashed, Trash, X } from '../../../icons'
+import { Building2, LayoutGrid, Merge, PencilRuler, Plus, SquareDashed, X } from '../../../icons'
 import { sizeM, type Pt } from '../../../geo'
 import { num, unit } from '../../../format'
 import { resolveStoredColor } from '../../../mapPalette'
@@ -13,6 +13,7 @@ import { DEF } from '../consts'
 import FloorShape from '../FloorShape'
 import { RotateFlip } from '../shared'
 import { Header } from './Header'
+import { DangerRow } from './DangerRow'
 import { FLOOR_SWATCHES, joinMeta, swatchValue } from './logic'
 
 // Bagian "Gedung <nama>" di Properti tanpa pilihan (mode ruangan)
@@ -82,24 +83,11 @@ function MergeDelete({ ctx }: { ctx: EditorCtx }) {
         />
         {mergeMsg && <p className={err}>{mergeMsg}</p>}
       </> : <p className={hint}>Gabung butuh minimal 2 gedung.</p>}
-      <ConfirmAction
-        variant="ghost"
-        size="sm"
-        triggerClassName="w-full justify-start text-(--color-error)"
-        icon={<Trash aria-hidden="true" className="size-4 shrink-0" />}
-        disabled={data.buildings.length < 2}
-        title={data.buildings.length < 2 ? 'Gedung terakhir tidak bisa dihapus' : undefined}
-        label={`Hapus gedung “${building.name}”`}
-        question={`Hapus gedung "${building.name}"?`}
-        body="Beserta semua lantai, ruangan, dan perangkatnya."
-        confirmText="Hapus"
-        danger
-        onConfirm={() => {
+      <DangerRow label={`Hapus gedung “${building.name}”`} disabled={data.buildings.length < 2} question={`Hapus gedung "${building.name}"?`} body="Beserta semua lantai, ruangan, dan perangkatnya." confirmText="Hapus" onConfirm={() => {
           const next = data.buildings.find((b) => b.id !== building.id)!
           removeBuilding(building.id)
           setBuilding(next.id)
-        }}
-      />
+        }} />
     </div>
   )
 }

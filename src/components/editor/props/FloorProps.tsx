@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Selector } from '@astryxdesign/core/Selector'
 import { Button } from '@astryxdesign/core/Button'
-import { ChevronDown, ChevronUp, Layers, Merge, Plus, Route, Router, Trash } from '../../../icons'
+import { ChevronDown, ChevronUp, Layers, Merge, Plus, Route, Router } from '../../../icons'
 import { FLOOR_H } from '../../../links'
 import { DEFAULT_SLAB_DB } from '../../../rf'
 import { useDataStore } from '../../../dataStore'
@@ -14,7 +14,8 @@ import { num } from '../../../format'
 import { toast } from '../../../toast'
 import { webmcpFormProps, webmcpParamProps } from '../../../webmcp'
 import { input, hint } from '../../../ui'
-import type { DeviceType } from '../../../types'
+import type { DeviceType, LinkKind } from '../../../types'
+import { LINKS } from '../../editorConsts'
 import { ConfirmAction } from '../../ConfirmAction'
 import PlanPanel from '../../PlanPanel'
 import { ActionRow, NumScrub, OptionSegment, PropRow, PropSection, Swatches, SwitchRow } from '../kit'
@@ -24,6 +25,7 @@ import FloorShape from '../FloorShape'
 import ApPlannerSection from '../ApPlannerSection'
 import StampsSection from '../StampsSection'
 import { Header } from './Header'
+import { DangerRow } from './DangerRow'
 import { RegRow } from './RegRow'
 import { BuildingProps } from './BuildingProps'
 import { FLOOR_SWATCHES, joinMeta, swatchValue } from './logic'
@@ -42,6 +44,7 @@ export function FloorProps({ ctx }: { ctx: EditorCtx }) {
         onName={(v) => renameFloor(building.id, level, v)}
         meta={joinMeta(building.name, `${num(bsize.w, 1)} × ${num(bsize.h, 1)} m`, `${rooms.length} ruangan`, `${devs.length} perangkat`)}
       />
+      <ToolOptions ctx={ctx} />
       <FloorSection ctx={ctx} />
       <AddFloorForm ctx={ctx} />
       <PropSection title="Isi lantai">
@@ -50,12 +53,28 @@ export function FloorProps({ ctx }: { ctx: EditorCtx }) {
           <RegRow id="link-autoroute-floor" icon={Route} />
           <StampsSection ctx={ctx} />
           <PlanPanel building={building} level={level} />
-          <AddDevice ctx={ctx} />
+          <AddDevice key={building.id} ctx={ctx} />
         </div>
       </PropSection>
       <BuildingProps ctx={ctx} />
     </>
   )
+}
+
+// Opsi alat aktif (pindahan tab Alat) sampai opsi sebaris di dok tersedia
+function ToolOptions({ ctx }: { ctx: EditorCtx }) {
+  const { tool, ed } = ctx
+  if (tool === 'door') return (
+    <PropSection title="Alat pintu">
+      <PropRow label="Lebar baru"><NumScrub label="" ariaLabel="Lebar pintu baru (m)" value={ed.doorWidth} digits={2} step={0.1} min={0.4} unit="m" onCommit={ed.setDoorWidth} /></PropRow>
+    </PropSection>
+  )
+  if (tool === 'link') return (
+    <PropSection title="Alat kabel">
+      <Selector label="Jenis kabel baru" size="sm" value={ed.linkKind} onChange={(v) => ed.setLinkKind(v as LinkKind)} options={LINKS.map((l) => ({ value: l.id, label: l.label }))} />
+    </PropSection>
+  )
+  return null
 }
 
 function FloorSection({ ctx }: { ctx: EditorCtx }) {
@@ -112,20 +131,7 @@ function FloorSection({ ctx }: { ctx: EditorCtx }) {
             />
           </div>
         )}
-        <ConfirmAction
-          variant="ghost"
-          size="sm"
-          triggerClassName="w-full justify-start text-(--color-error)"
-          icon={<Trash aria-hidden="true" className="size-4 shrink-0" />}
-          label={`Hapus ${name}`}
-          title={floors.length < 2 ? 'Lantai terakhir tidak bisa dihapus' : undefined}
-          disabled={floors.length < 2}
-          question={`Hapus "${name}"?`}
-          body={`Beserta ${nr} ruangan dan ${nd} perangkatnya.`}
-          confirmText="Hapus"
-          danger
-          onConfirm={() => { removeFloor(building.id, level); setLevel(Math.max(0, level - 1)) }}
-        />
+        <DangerRow label={`Hapus ${name}`} disabled={floors.length < 2} question={`Hapus "${name}"?`} body={`Beserta ${nr} ruangan dan ${nd} perangkatnya.`} confirmText="Hapus" onConfirm={() => { removeFloor(building.id, level); setLevel(Math.max(0, level - 1)) }} />
       </div>
     </PropSection>
   )
@@ -187,7 +193,6 @@ function AddDevice({ ctx }: { ctx: EditorCtx }) {
   const [bid, setBid] = useState('')
   const [roomId, setRoomId] = useState('')
   const [type, setType] = useState<DeviceType>('switch')
-  useEffect(() => { setBid(''); setRoomId('') }, [building.id])
   const tb = data.buildings.find((b) => b.id === bid) ?? building
   const tRooms = data.rooms.features
     .filter((f) => f.properties.building === tb.id && (f.properties.kind === 'room' || f.properties.kind === 'corridor'))

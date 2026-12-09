@@ -55,7 +55,7 @@ export function RoomProps({ ctx }: { ctx: EditorCtx }) {
       <fieldset disabled={!!rp.locked} className="m-0 min-w-0 border-0 p-0" title={rp.locked ? 'Ruangan terkunci: buka kunci dulu (L)' : undefined}>
         <PropSection title="Jenis">
           <OptionSegment label="Jenis" size="sm" value={rp.kind} onChange={(k) => { if (k !== rp.kind) updateRoom(rp.id, { kind: k as typeof rp.kind }) }}
-            options={KINDS.filter(([k]) => k !== 'stair' || isStair).map(([k, Ic, t]) => ({ value: k, label: t, icon: Ic }))} />
+            options={KINDS.filter(([k]) => k !== 'stair' || isStair).map(([k, Ic, t]) => ({ value: k, label: k === 'room' ? 'Ruangan' : t, icon: Ic }))} />
         </PropSection>
         {isStair && it && (() => {
           const lv = it.levels, lo = lv[0], hi = lv[lv.length - 1]
