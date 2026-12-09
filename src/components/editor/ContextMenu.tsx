@@ -163,7 +163,8 @@ function Menu({ at, kind, onClose }: { at: { x: number; y: number; key?: boolean
   return (
     <div ref={ref} role="menu" aria-label="Aksi editor" tabIndex={-1} onKeyDown={onKey} onContextMenu={(e) => e.preventDefault()} style={{ left: pos.x, top: pos.y }} className="enter fixed z-50 max-h-[calc(100dvh-8px)] w-max max-w-[calc(100vw-8px)] min-w-60 overflow-y-auto overscroll-contain rounded-card outline-none border border-(--color-border) bg-(--color-bg) p-1 shadow-float">
       {items.map((a, i) => (
-        <div key={a.id} onMouseEnter={() => !a.disabled && setIdx(i)}>
+        // pointermove bergerak, bukan mouseenter: menu dari keyboard bisa muncul di bawah kursor diam dan mencuri fokus baris
+        <div key={a.id} onPointerMove={(e) => (e.movementX || e.movementY) && !a.disabled && idx !== i && setIdx(i)}>
           {i > 0 && a.group !== items[i - 1].group && <div role="separator" className="mx-2 my-1 h-px bg-(--color-border)" />}
           <ActionRow role="menuitem" icon={a.icon ?? Blank} label={a.label} kbd={a.kbd} danger={a.danger} disabled={a.disabled} tabIndex={i === idx ? 0 : -1} onClick={() => run(a)} />
         </div>

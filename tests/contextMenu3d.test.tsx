@@ -94,5 +94,8 @@ describe('ContextMenu di 3D', () => {
     act(() => { fireEvent.keyDown(canvas, { key: 'F10', shiftKey: true }) })
     const first = screen.getAllByRole('menuitem').find((b) => !(b as HTMLButtonElement).disabled)
     expect(document.activeElement).toBe(first)
+    // menu muncul di bawah kursor diam: mouseenter tanpa gerak tidak memindah fokus
+    act(() => { fireEvent.mouseEnter(screen.getAllByRole('menuitem').at(-1)!.parentElement!) })
+    expect(document.activeElement).toBe(first)
   })
 })
