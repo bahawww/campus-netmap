@@ -35,7 +35,7 @@ export const toolActions: EditorAction[] = [
     run: () => { const s = ed(); if (s.tool === 'stair') s.setStairKind(s.stairKind === 'straight' ? 'landing' : s.stairKind === 'landing' ? 'u' : 'straight'); else s.setTool('stair') },
   },
   tool('void', 'Void (bukaan)', 'O', SquareDashed, 'Klik sudut pertama void (ruang kosong tanpa lantai)', 'rooms'),
-  tool('door', 'Pintu', 'D', DoorOpen, 'Klik di sisi ruangan untuk menaruh pintu (lebar diatur di panel Gambar) · seret tanda untuk menggeser · Esc selesai', 'rooms'),
+  tool('door', 'Pintu', 'D', DoorOpen, 'Klik di sisi ruangan untuk menaruh pintu (lebar di opsi dok) · seret tanda untuk menggeser · Esc selesai', 'rooms'),
   {
     ...tool('split', 'Belah ruangan', 'S', Scissors, 'Klik titik awal garis belah · ruangan terpilih saja yang dibelah, tanpa pilihan = semua ruangan yang ditembus', 'rooms'),
     keywords: 'alat tool bagi potong pisau split cut',
