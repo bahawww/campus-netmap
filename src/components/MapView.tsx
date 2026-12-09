@@ -1378,6 +1378,8 @@ export default function MapView({
       maxPitch={75}
       interactiveLayerIds={(editing ? (bmode && tool === 'select' ? ['bld-fill', 'bld-fill-near'] : [...(show3d || overview ? [] : ['issues-hit']), 'pins-hit', 'devices-hit', 'devices', 'riser-dot', 'doors-hit', 'links-hit', 'rooms-fill', 'bld-fill', 'bld-fill-near']) : (sim ? ['devices-hit', 'devices', 'links-hit'] : ['pins-hit', 'devices-hit', 'devices', 'riser-dot', 'bld-fill', 'bld-fill-near', ...(show3d ? ['bld-3d-mass', 'bld-3d-mass-sel'] : [])])).filter((id) => !editing || id === 'pins-hit' || pickableLayer(id, lay))}
       boxZoom={false}
+      // Panah menggeser pilihan di editor (editorShortcuts); tanpa ini peta ikut menggeser kamera tiap tekan dan render ulang seluruh basemap
+      keyboard={!(editing && selectedIds.length > 0)}
       // Pratinjau di dalam halaman yang di-scroll: roda/1 jari menggulir halaman, Ctrl+roda/2 jari menggeser peta
       cooperativeGestures={preview}
       // Pratinjau sering dipasang-lepas (ganti perangkat, pindah halaman): instance WebGL disimpan dan dipakai ulang, bukan remove()+init shader tiap kali
