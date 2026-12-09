@@ -2,34 +2,21 @@ import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { IconButton } from '@astryxdesign/core/IconButton'
-import { hint, h3 } from '../ui'
 import { Layers, X } from '../icons'
 import { useEditorCtx, type EditorCtx } from './editor/ctx'
-import BuildingSection from './editor/BuildingSection'
 import DataPanel from './editor/DataPanel'
 import HelpPanel from './editor/HelpPanel'
 import Lapisan from './editor/Lapisan'
 import Properti from './editor/Properti'
-import { RotateFlip } from './editor/shared'
 import { TopLeft, TopRight } from './editor/TopBar'
 
 const card = 'map-float pointer-events-auto min-h-0 overflow-y-auto'
 
-// Isi kolom kanan: bantuan > data & riwayat > properti (mode gedung: bentuk gedung)
+// Isi kolom kanan: bantuan > data & riwayat > properti (Properti juga menangani mode gedung)
 function RightBody({ ctx }: { ctx: EditorCtx }) {
   const { ed, showData } = ctx
   if (ed.help) return <HelpPanel onClose={() => ed.setHelp(false)} />
   if (showData) return <DataPanel ctx={ctx} />
-  if (ed.mode === 'building') {
-    return (
-      <>
-        <BuildingSection ctx={ctx} />
-        <h3 className={h3}>Putar &amp; balik</h3>
-        <RotateFlip title="Putar denah gedung (seluruh lantai ikut) mengelilingi titik tengah" />
-        <p className={hint}>Mode gedung: seret titik bulat = bentuk, kotak aksen = ukuran, lingkaran tengah = geser (seluruh lantai ikut). Klik gedung lain untuk memilihnya. Ukuran/bentuk tidak boleh lebih kecil dari isi gedung.</p>
-      </>
-    )
-  }
   return <Properti ctx={ctx} />
 }
 
