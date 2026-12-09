@@ -57,7 +57,7 @@ export default function EditorPanel({ mobile, topHost, lapisanHidden, propsHidde
   const showLap = rooms && !lapisanHidden
   return (
     <>
-      <div className="pointer-events-none absolute top-3 bottom-3 left-3 z-6 flex w-[264px] flex-col gap-3">
+      <div className="pointer-events-none absolute top-3 bottom-3 left-3 z-6 flex w-[264px] flex-col gap-3" style={narrow && lapOpen ? { bottom: 'calc(var(--ed-dock-h, 0px) + 24px)' } : undefined}>
         <TopLeft />
         {showLap && (narrow && !lapOpen ? (
           <button
