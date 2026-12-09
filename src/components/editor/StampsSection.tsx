@@ -32,7 +32,7 @@ export default function StampsSection({ ctx }: { ctx: EditorCtx }) {
         onClick={() => (armed === s.id ? placeArmedAt(view.center) : arm(s.id))}
       >
         <span className="block truncate font-title">{s.name}</span>
-        <span className={cx(sub, 'truncate')}>{contents(s) || 'ruangan'}</span>
+        <span className={sub}>{contents(s) || 'ruangan'}</span>
       </button>
       {!s.builtin && (
         <ConfirmAction iconOnly iconVariant="ghost" size="sm" danger label={`Hapus stamp ${s.name}`} icon={<X aria-hidden="true" className="size-4 shrink-0" />}

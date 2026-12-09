@@ -47,7 +47,7 @@ const show = (ids: string[]) => {
   act(() => useEditor.getState().select(ids))
   return r
 }
-const openBulk = () => fireEvent.click(screen.getByText(/Ubah semua perangkat terpilih/))
+const openBulk = () => fireEvent.click(screen.getByText(/^Ubah \d+ perangkat$/))
 const field = (name: string) => screen.getByLabelText(name) as HTMLInputElement
 const idNum = (s: string) => Number(s.replace(',', '.')) // NumScrub menampilkan koma Indonesia
 const jenis = () => screen.getByRole('combobox', { name: /Jenis/ })
@@ -128,15 +128,15 @@ describe('F03 ubah massal perangkat', () => {
 describe('F26 ringkasan pilihan dan F2', () => {
   it('tombol kategori mempersempit pilihan', () => {
     show(['r1', 'd1', 'd2', 'l1'])
-    fireEvent.click(screen.getByRole('button', { name: /2 perangkat/ }))
+    fireEvent.click(screen.getByRole('button', { name: '2 perangkat' }))
     expect(useEditor.getState().selectedIds).toEqual(['d1', 'd2'])
     cleanup()
     show(['r1', 'd1', 'l1'])
-    fireEvent.click(screen.getByRole('button', { name: /1 kabel/ }))
+    fireEvent.click(screen.getByRole('button', { name: '1 kabel' }))
     expect(useEditor.getState().selectedIds).toEqual(['l1'])
     cleanup()
     show(['r1', 'd1'])
-    fireEvent.click(screen.getByRole('button', { name: /1 ruangan/ }))
+    fireEvent.click(screen.getByRole('button', { name: '1 ruangan' }))
     expect(useEditor.getState().selectedIds).toEqual(['r1'])
   })
 

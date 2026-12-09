@@ -9,10 +9,10 @@ import { err, grid2, input, label as labelCls } from '../../ui'
 import { Segmented } from './controls'
 import { DEVICES } from '../editorConsts'
 import { type EditorCtx } from './ctx'
-import { Fold } from './kit'
+import { Fold, PropRow } from './kit'
 
 const MIX = '— campuran —'
-const BANDS = [{ value: 'def', label: 'Bawaan (2,4 GHz)' }, { value: '2.4', label: '2,4 GHz' }, { value: '5', label: '5 GHz' }, { value: '6', label: '6 GHz' }]
+const BANDS = [{ value: 'def', label: 'Bawaan' }, { value: '2.4', label: '2,4 GHz' }, { value: '5', label: '5 GHz' }, { value: '6', label: '6 GHz' }]
 type Parsed = { v: string | number | undefined } | { err: string }
 
 // Batas sama dengan server/validate.ts (properti perangkat); kosong = hapus nilai
@@ -59,13 +59,11 @@ export function BulkDevice({ ctx }: { ctx: EditorCtx }) {
   const sim = same(devs, (p) => (p.sim ? p.status : 'ping')) as 'ping' | 'up' | 'down' | null
   const band = aps.length ? same(aps, (p) => p.band) : ''
   return (
-    <Fold icon={Router} label={`Ubah semua perangkat terpilih (${devs.length})`}>
+    <Fold icon={Router} label={`Ubah ${devs.length} perangkat`}>
       {/* nilai berbeda-beda = tanpa nilai + placeholder "campuran" */}
-      <div className={grid2}>
-        <Selector label="Jenis" size="sm" placeholder={MIX} value={type ?? undefined} onChange={(v) => put({ type: v as DeviceType })} options={DEVICES.map((d) => ({ value: d.id, label: d.label }))} />
-        <BulkField label="Model" shown={same(devs, (p) => p.model)} parse={text(200)} onCommit={(v) => put({ model: v as string | undefined })} onError={setMsg} />
-      </div>
-      <div className="mt-2 text-caption font-title text-(--color-muted)">Status (simulasi){sim === null && <span className="ml-1 font-normal">{MIX}</span>}
+      <PropRow label="Jenis"><Selector label="Jenis" isLabelHidden size="sm" width="100%" placeholder={MIX} value={type ?? undefined} onChange={(v) => put({ type: v as DeviceType })} options={DEVICES.map((d) => ({ value: d.id, label: d.label }))} /></PropRow>
+      <BulkField label="Model" shown={same(devs, (p) => p.model)} parse={text(200)} onCommit={(v) => put({ model: v as string | undefined })} onError={setMsg} />
+      <div className="text-caption font-title text-(--color-muted)">Status (simulasi){sim === null && <span className="ml-1 font-normal">{MIX}</span>}
         <Segmented
           label="Status semua perangkat terpilih (simulasi)"
           value={sim}
@@ -84,9 +82,9 @@ export function BulkDevice({ ctx }: { ctx: EditorCtx }) {
         <BulkField label="Rak" shown={same(devs, (p) => p.rack)} parse={text(40)} onCommit={(v) => put({ rack: v as string | undefined })} onError={setMsg} />
       </div>
       {aps.length > 0 && <>
-        <p className="mt-2 text-micro text-(--color-muted)">WiFi · hanya {aps.length} AP</p>
+        <p className="text-micro text-(--color-muted)">WiFi · hanya {aps.length} AP</p>
+        <PropRow label="Pita"><Selector label="Pita frekuensi" isLabelHidden size="sm" width="100%" placeholder={MIX} value={band === null ? undefined : band || 'def'} onChange={(v) => put({ band: (v === 'def' ? undefined : v) as WifiBand | undefined }, aps)} options={BANDS} /></PropRow>
         <div className={grid2}>
-          <Selector label="Pita frekuensi" size="sm" placeholder={MIX} value={band === null ? undefined : band || 'def'} onChange={(v) => put({ band: (v === 'def' ? undefined : v) as WifiBand | undefined }, aps)} options={BANDS} />
           <BulkField label="Kanal" type="number" shown={same(aps, (p) => p.channel)} parse={numIn(1, 233, true)} onCommit={(v) => put({ channel: v as number | undefined }, aps)} onError={setMsg} />
           <BulkField label="Daya pancar (dBm)" type="number" shown={same(aps, (p) => p.txPower)} parse={finite} onCommit={(v) => put({ txPower: v as number | undefined }, aps)} onError={setMsg} />
         </div>
