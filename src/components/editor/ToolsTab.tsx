@@ -2,6 +2,7 @@ import { useDataStore } from '../../dataStore'
 import { useEditor, type Tool } from '../../editorStore'
 import { type DeviceType, type LinkKind } from '../../types'
 import { useState } from 'react'
+import { Plus } from '../../icons'
 import { center, distM, floorShape, insideNear, open, pointInBuilding, pointInRing, type Pt } from '../../geo'
 import { cx, grid2, h2, hint, input, label as labelCls, row, section, select as selectCls, summary, tools } from '../../ui'
 import { Button } from './controls'
@@ -108,7 +109,7 @@ export default function ToolsTab({ ctx }: { ctx: EditorCtx }) {
             <label className={labelCls}>IP <input name="ip" placeholder="192.168.1.10" className={input} {...webmcpParamProps('Optional IPv4 address.')} /></label>
           </div>
           <label className={labelCls}>MAC <input name="mac" placeholder="AA:BB:CC:DD:EE:FF" className={input} {...webmcpParamProps('Optional MAC address.')} /></label>
-          <Button type="submit" variant="secondary" size="sm" className="w-full">+ Tambah perangkat</Button>
+          <Button type="submit" variant="secondary" size="sm" className="w-full" icon={<Plus aria-hidden="true" className="size-4 shrink-0" />}>Tambah perangkat</Button>
         </form>
       </details>
       <ApPlannerSection ctx={ctx} />

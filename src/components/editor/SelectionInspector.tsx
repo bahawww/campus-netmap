@@ -291,7 +291,7 @@ export default function SelectionInspector({ ctx }: { ctx: EditorCtx }) {
           })()}
           {(rp.kind === 'room' || rp.kind === 'corridor') && !rp.locked && <>
             <h3 className={h3}>Tambah di {rp.kind === 'room' ? 'ruangan' : 'koridor'} ini</h3>
-            <div className="grid grid-cols-5 gap-1">
+            <div className="grid grid-cols-3 gap-1">
               {QUICK.map(([t, I, text]) => (
                 <Button
                   key={t}

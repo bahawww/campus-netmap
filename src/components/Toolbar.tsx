@@ -57,7 +57,7 @@ function StairOptions() {
   )
 }
 
-// Dock editor melayang di tengah bawah peta, tepat di atas bar status (Hud). Tombol Bantu/Tampilan masuk menu "Lainnya" di bawah 1200px.
+// Dock editor melayang di tengah bawah peta, tepat di atas bar status (Hud). Tombol Bantu/Tampilan masuk menu "Lainnya" bila lebar area peta (container query, bukan viewport) < 1040px; di bawah ~740px dok membungkus ke baris kedua.
 export default function Toolbar({ side = 'top' }: { side?: 'top' | 'bottom' }) {
   // side = posisi dock di layar: 'bottom' (desktop) membuka menu ke atas, 'top' (ponsel) ke bawah
   const below = side === 'top'
@@ -98,7 +98,7 @@ export default function Toolbar({ side = 'top' }: { side?: 'top' | 'bottom' }) {
 
   return (
     <DockBelow.Provider value={below}>
-    <div className="pointer-events-none flex w-full flex-col items-center gap-1.5">
+    <div className="@container pointer-events-none flex w-full flex-col items-center gap-1.5">
       {ed.tool === 'stair' && (
         <div className={cx(floating, 'pointer-events-auto flex w-max max-w-full flex-wrap items-center gap-1.5 p-1')}>
           <span className="px-1 text-caption font-title text-(--color-muted)">Tangga</span>
@@ -106,7 +106,7 @@ export default function Toolbar({ side = 'top' }: { side?: 'top' | 'bottom' }) {
         </div>
       )}
       <div ref={dockRef} className="pointer-events-auto relative w-max max-w-full">
-      <div role="toolbar" aria-label="Alat gambar" className={cx(floating, 'flex w-max max-w-full items-center gap-0.5 p-1 max-[700px]:overflow-x-auto')}>
+      <div role="toolbar" aria-label="Alat gambar" className={cx(floating, 'flex w-max max-w-full items-center gap-0.5 p-1 max-[700px]:overflow-x-auto', !below && '@max-[740px]:flex-wrap @max-[740px]:justify-center')}>
         <Group>
           <TB icon={MousePointer2} label="Pilih" k="V" on={ed.tool === 'select'} onClick={() => ed.setTool('select')} />
           <TB icon={Ruler} label="Ukur" k="M" on={ed.tool === 'ruler'} onClick={() => ed.setTool('ruler')} />
@@ -125,15 +125,15 @@ export default function Toolbar({ side = 'top' }: { side?: 'top' | 'bottom' }) {
           </Group>
         </>}
         {sep}
-        <div className="hidden items-center gap-0.5 min-[1200px]:flex">{helpers}{sep}</div>
+        <div className="hidden items-center gap-0.5 @[1040px]:flex">{helpers}{sep}</div>
         <Group>
           <TB icon={Undo2} label="Urungkan" k="Ctrl+Z" disabled={!past} onClick={() => undo()} />
           <TB icon={Redo2} label="Ulangi" k="Ctrl+Y" disabled={!future} onClick={() => redo()} />
         </Group>
-        <div className="min-[1200px]:hidden">
+        <div className="@[1040px]:hidden">
           {sep}
         </div>
-        <div className="min-[1200px]:hidden">
+        <div className="@[1040px]:hidden">
           <TB icon={MoreHorizontal} label="Lainnya: snap, ortho, grid, fokus, bantuan" toggle on={more} aria-expanded={more} aria-haspopup="true" onClick={() => setMore((v) => !v)} />
         </div>
       </div>
@@ -142,7 +142,7 @@ export default function Toolbar({ side = 'top' }: { side?: 'top' | 'bottom' }) {
           role="group"
           aria-label="Alat bantu"
           onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setMore(false) } }}
-          className={cx(floating, 'enter absolute right-0 z-20 flex w-max max-w-[calc(100vw-2rem)] flex-wrap items-center gap-0.5 p-1 min-[1200px]:hidden', below ? 'top-full mt-2' : 'bottom-full mb-2')}
+          className={cx(floating, 'enter absolute right-0 z-20 flex w-max max-w-[calc(100vw-2rem)] flex-wrap items-center gap-0.5 p-1 @[1040px]:hidden', below ? 'top-full mt-2' : 'bottom-full mb-2')}
         >
           {helpers}
         </div>

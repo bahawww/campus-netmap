@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { PencilRuler, SquareDashed } from '../../icons'
+import { PencilRuler, Plus, SquareDashed } from '../../icons'
 import { currentShape, floorAbove, floorBelow, floorOutlineError } from '../../dataFloor'
 import type { Pt } from '../../geo'
 import { err, h3, hint, row, sub, tools } from '../../ui'
@@ -52,8 +52,8 @@ export default function FloorShape({ ctx }: { ctx: EditorCtx }) {
       {fmode && (
         <>
           <div className={tools}>
-            <Button variant="secondary" size="md" pressed={tool === 'brect'} onClick={() => setTool('brect')}>{own ? 'Gambar ulang (kotak)' : '+ Bentuk (kotak)'}</Button>
-            <Button variant="secondary" size="md" pressed={tool === 'bpoly'} onClick={() => setTool('bpoly')}>{own ? 'Gambar ulang (poligon)' : '+ Bentuk (poligon)'}</Button>
+            <Button variant="secondary" size="md" pressed={tool === 'brect'} icon={own ? undefined : <Plus aria-hidden="true" className="size-4 shrink-0" />} onClick={() => setTool('brect')}>{own ? 'Gambar ulang (kotak)' : 'Bentuk (kotak)'}</Button>
+            <Button variant="secondary" size="md" pressed={tool === 'bpoly'} icon={own ? undefined : <Plus aria-hidden="true" className="size-4 shrink-0" />} onClick={() => setTool('bpoly')}>{own ? 'Gambar ulang (poligon)' : 'Bentuk (poligon)'}</Button>
           </div>
           {!own && (
             <div className={tools}>

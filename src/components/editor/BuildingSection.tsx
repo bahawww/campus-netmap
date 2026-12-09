@@ -1,4 +1,4 @@
-import { Merge, SquareDashed, X } from '../../icons'
+import { Merge, Plus, SquareDashed, X } from '../../icons'
 import { sizeM, type Pt } from '../../geo'
 import { check, chk, cx, err, h2, hint, input, list as listCls, row, section, select as selectCls, sub, summary, tools } from '../../ui'
 import { Button, IconButton } from './controls'
@@ -45,8 +45,8 @@ export default function BuildingSection({ ctx }: { ctx: EditorCtx }) {
       ) : bmode ? (
         <>
           <div className={tools}>
-            <Button variant="secondary" size="md" pressed={tool === 'brect' && !ed.holeMode} onClick={() => setTool('brect')}>+ Gedung baru (kotak)</Button>
-            <Button variant="secondary" size="md" pressed={tool === 'bpoly' && !ed.holeMode} onClick={() => setTool('bpoly')}>+ Gedung baru (poligon)</Button>
+            <Button variant="secondary" size="md" pressed={tool === 'brect' && !ed.holeMode} icon={<Plus aria-hidden="true" className="size-4 shrink-0" />} onClick={() => setTool('brect')}>Gedung baru (kotak)</Button>
+            <Button variant="secondary" size="md" pressed={tool === 'bpoly' && !ed.holeMode} icon={<Plus aria-hidden="true" className="size-4 shrink-0" />} onClick={() => setTool('bpoly')}>Gedung baru (poligon)</Button>
           </div>
           <div className={tools}>
             <Button
@@ -73,8 +73,8 @@ export default function BuildingSection({ ctx }: { ctx: EditorCtx }) {
         </>
       ) : (
         <div className={tools}>
-          <Button variant="secondary" size="md" title="Pindah ke mode Bentuk gedung lalu gambar denah gedung baru" onClick={() => { ed.setMode('building'); setTool('brect') }}>
-            + Gedung baru…
+          <Button variant="secondary" size="md" icon={<Plus aria-hidden="true" className="size-4 shrink-0" />} title="Pindah ke mode Bentuk gedung lalu gambar denah gedung baru" onClick={() => { ed.setMode('building'); setTool('brect') }}>
+            Gedung baru…
           </Button>
         </div>
       )}

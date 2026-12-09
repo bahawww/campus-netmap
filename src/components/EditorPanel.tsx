@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { useIssues } from '../checks'
 import { follow, me, undoAll } from '../collab'
 import { textOn, cx, h3, hint } from '../ui'
-import { ArrowLeft, ArrowRight, Check, CircleHelp, Database, Eye, Layers, MoreVertical, PanelLeftClose, PencilRuler, RotateCcw, Search, ShieldCheck, SlidersHorizontal, X } from '../icons'
+import { ArrowLeft, ArrowRight, Check, Database, Eye, Layers, MoreVertical, PanelLeftClose, PencilRuler, RotateCcw, Search, ShieldCheck, SlidersHorizontal, X } from '../icons'
 import { Button } from '@astryxdesign/core/Button'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { ToggleButton } from '@astryxdesign/core/ToggleButton'
@@ -233,12 +233,14 @@ export default function EditorPanel({ onCollapse, topHost, inspectorHost }: { on
             size="sm"
             className="mt-3"
           >
-            <Tab value="struktur" label="Struktur" panelId="editor-panel-panel-struktur" icon={<Layers className="size-4 shrink-0" aria-hidden="true" />} />
-            <Tab value="alat" label="Alat" panelId="editor-panel-panel-alat" icon={<SlidersHorizontal className="size-4 shrink-0" aria-hidden="true" />} />
-            <Tab value="daftar" label="Cari" panelId="editor-panel-panel-daftar" icon={<Search className="size-4 shrink-0" aria-hidden="true" />} />
+            {/* Panel 310 px: hanya tab aktif yang berlabel, sisanya ikon (label tetap jadi aria-label) */}
+            <Tab value="struktur" label="Struktur" isLabelHidden={!(tabActive && tab === 'struktur')} panelId="editor-panel-panel-struktur" icon={<Layers className="size-4 shrink-0" aria-hidden="true" />} />
+            <Tab value="alat" label="Alat" isLabelHidden={!(tabActive && tab === 'alat')} panelId="editor-panel-panel-alat" icon={<SlidersHorizontal className="size-4 shrink-0" aria-hidden="true" />} />
+            <Tab value="daftar" label="Cari" isLabelHidden={!(tabActive && tab === 'daftar')} panelId="editor-panel-panel-daftar" icon={<Search className="size-4 shrink-0" aria-hidden="true" />} />
             <Tab
               value="periksa"
               label="Periksa"
+              isLabelHidden={!(tabActive && tab === 'periksa')}
               panelId="editor-panel-panel-periksa"
               icon={<ShieldCheck className="size-4 shrink-0" aria-hidden="true" />}
               endContent={issues.length > 0 ? (
@@ -318,18 +320,6 @@ export default function EditorPanel({ onCollapse, topHost, inspectorHost }: { on
           >
             Data &amp; riwayat
           </ToggleButton>
-          <ToggleButton
-            label="Bantuan & pintasan"
-            tooltip="Bantuan & pintasan (?)"
-            size="sm"
-            isIconOnly
-            isPressed={ed.help}
-            icon={<CircleHelp aria-hidden="true" className="size-4 shrink-0" />}
-            onPressedChange={() => {
-              if (!ed.help) setShowData(false)
-              ed.setHelp(!ed.help)
-            }}
-          />
         </div>
       </div>
     </aside>
