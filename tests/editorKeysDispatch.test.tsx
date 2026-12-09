@@ -46,4 +46,13 @@ describe('dispatcher keys registry', () => {
     expect(useEditor.getState().numInput).toBe('5')
     useEditor.setState({ tool: 'select', draft: [], numInput: '' })
   })
+  it('Tab dari body tidak dibajak (fokus keyboard bisa keluar); dari kanvas memilih objek berikutnya', () => {
+    renderHook(() => useEditorShortcuts())
+    useEditor.setState({ tool: 'select', draft: [], mode: 'rooms' })
+    const tab = (t: EventTarget) => { const e = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }); t.dispatchEvent(e); return e }
+    expect(tab(document.body).defaultPrevented).toBe(false)
+    const canvas = document.createElement('canvas'); canvas.className = 'maplibregl-canvas'; document.body.appendChild(canvas)
+    expect(tab(canvas).defaultPrevented).toBe(true)
+    canvas.remove()
+  })
 })
