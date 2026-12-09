@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { mPerDeg, rectRing, type Pt } from '../src/geo'
-import { FLOOR_SWATCHES, joinMeta, kbdOf, moveToM, narrowChips, posM, swatchValue } from '../src/components/editor/props/logic'
+import { FLOOR_SWATCHES, joinMeta, moveToM, narrowChips, posM, swatchValue } from '../src/components/editor/props/logic'
 
 const m = mPerDeg(-7.05)
 const P = (x: number, y: number): Pt => [110.43 + x / m.x, -7.05 + y / m.y]
@@ -27,6 +27,5 @@ describe('logika Properti', () => {
     expect(swatchValue('#ffffff', def)).toBeUndefined()
     expect(swatchValue('#123456', def)).toBe('#123456')
     expect(joinMeta('Ruang', false, '', 'L1')).toBe('Ruang · L1')
-    expect(kbdOf('Ctrl+Shift+V')).toBe('ctrl+shift+v')
   })
 })

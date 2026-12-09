@@ -1,9 +1,6 @@
 import { MAP } from '../../../mapPalette'
 import { bbox, mPerDeg, translate, type Pt } from '../../../geo'
 
-// "Ctrl+Shift+V" → "ctrl+shift+v": format Kbd Astryx dari teks pintasan registry
-export const kbdOf = (shortcut?: string) => shortcut?.toLowerCase()
-
 // Baris ringkasan di bawah nama: bagian kosong dibuang
 export const joinMeta = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(' · ')
 
