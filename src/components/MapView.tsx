@@ -61,6 +61,7 @@ import { num, unit } from '../format'
 import PinsLayer from './PinsLayer'
 import { PERF_ON, attachPerfStats } from '../perfStats'
 import { pinZParts, usePinUi, type PinView, type SpatialPin } from '../pins'
+import { dblRename } from './editorShortcuts'
 
 const TYPE_NAME: Record<string, string> = { router: 'Router', switch: 'Switch', ap: 'Access point', server: 'Server' }
 // Di bawah zoom ini yang tampil gedung; makin dekat, lantai/ruangan/perangkat muncul
@@ -869,6 +870,10 @@ export default function MapView({
   // Fitur di layer terkunci/tersembunyi (panel layer) diabaikan saat mengedit, termasuk ruangan per jenis
   const hits = (e: MapLayerMouseEvent | MapLayerTouchEvent) => (editing ? (e.features ?? []).filter((x) => pickableHit(x, lay)) : e.features ?? [])
   const pickCtx = { editing, tool, sim, show3d, overview, bmode, buildingId: building.id, level, selectedIds, toLngLat3d: !!toLngLat3d }
+  const onDblClick = (e: MapLayerMouseEvent) => {
+    if (drawing && poly) { e.preventDefault(); finishPoly(); return }
+    if (editing && !bmode && dblRename(tool, e.originalEvent.target)) e.preventDefault()
+  }
   const onClick = (e: MapLayerMouseEvent) => {
     if (show3d && twin.rulerActive) {
       const hit = twin3dRef.current?.layer.pickAt(e.point)
@@ -1405,7 +1410,7 @@ export default function MapView({
         // Zoom out manual cukup jauh dari gedung terpilih = otomatis ke ringkasan (kecuali sedang edit)
         if (!editing && buildingId && e.originalEvent && e.viewState.zoom < AUTO_OVERVIEW_ZOOM) { skipFly.current = true; setBuilding('') }
       }}
-      onDblClick={drawing && poly ? (e) => { e.preventDefault(); finishPoly() } : undefined}
+      onDblClick={onDblClick}
       doubleClickZoom={!(drawing && poly)}
       cursor={planMove ? 'move' : drawing || placing || linking || (!editing && pinPlacing) || (editing && (tool === 'door' || tool === 'pin')) || (show3d && twin.rulerActive) ? 'crosshair' : (!show3d && editing && tool === 'select' && hover) || (show3d && editing && tool === 'select' && hover3dDev) ? 'grab' : (!show3d && editing && tool === 'select' && hoverPtr) || (show3d && hover3d) ? 'pointer' : undefined}
       style={{ width: '100%', height: '100%' }}
