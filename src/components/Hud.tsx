@@ -48,8 +48,10 @@ export default function Hud() {
   const local = ed.focus && p && outline?.length ? (() => { const b = bbox(outline), m = mPerDeg((b.minY + b.maxY) / 2); return [(p[0] - b.minX) * m.x, (p[1] - b.minY) * m.y] })() : null
   const text = hint(ed, nSel)
   return (
-    <div className={cx(floating, 'enter pointer-events-auto flex h-10 w-full items-center gap-3 pr-1.5 pl-3 text-caption')}>
-      <span className="min-w-0 flex-1 truncate" title={text}>{text}</span>
+    // Bilah sempit (ponsel/tablet): petunjuk dapat baris sendiri, tidak dipotong jadi "Klik p…"
+    <div className="@container pointer-events-auto w-full">
+    <div className={cx(floating, 'enter flex min-h-10 w-full flex-wrap items-center gap-x-3 pr-1.5 pl-3 text-caption @max-[519px]:py-1')}>
+      <span className="min-w-0 flex-1 truncate @max-[519px]:basis-full @max-[519px]:whitespace-normal" title={text}>{text}</span>
       {ed.numInput && (
         <span className="inline-flex flex-none items-center gap-1 rounded-chip bg-(--color-accent-fill) px-2 py-0.5 text-body font-title text-(--color-on-fill)">
           <Keyboard aria-hidden="true" className="size-4 shrink-0" />
@@ -92,6 +94,7 @@ export default function Hud() {
           ?
         </button>
       </div>
+    </div>
     </div>
   )
 }

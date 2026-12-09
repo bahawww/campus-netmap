@@ -41,7 +41,7 @@ import { useTwin3d } from './twin3dState'
 import { Twin3dControls } from './twin3dControls'
 import type { FloorState, Twin3dLayer } from './twin3dScene'
 import type { TwinDevice, TwinHit } from './twin3dGeom'
-import { canEditIn3d, drag3dEnd, drag3dFrame, mapTwin3dClick, setTwinPicker, toLngLatFrame } from './twin3dEdit'
+import { canEditIn3d, useEdit3d, drag3dEnd, drag3dFrame, mapTwin3dClick, setTwinPicker, toLngLatFrame } from './twin3dEdit'
 import { hitSizes, resolvePick } from './mapPick'
 import { issueRadius, issuesToGeoJSON, useIssues } from '../checks'
 import { useCoarsePointer } from '../splitNav'
@@ -202,6 +202,10 @@ export default function MapView({
     }
     wasCan3d.current = can3d
   }, [is3d, editing, can3d])
+  useEffect(() => {
+    useEdit3d.setState({ on: editing && show3d })
+    return () => useEdit3d.setState({ on: false })
+  }, [editing, show3d])
 
   // Pindah gedung: terbang ke gedung itu
   const first = useRef(true)
@@ -1301,15 +1305,17 @@ export default function MapView({
 
   // Saat edit, panel Properti menutupi kanan peta: kontrol peta pindah ke kiri panel
   const ctlRight = editing && padRight ? { right: padRight } : undefined
+  // Edit ponsel: bilah atas + dok editor menutupi pojok kanan atas, kontrol peta turun ke kiri di bawah dok
+  const mEdit = (top: string) => editing && `max-[700px]:left-3 max-[700px]:right-auto ${top}`
   return (
     <>
     {!preview && <>
-    <span style={ctlRight} className={cx('absolute right-3 z-2', focusOn ? 'top-9' : 'top-3')}>
+    <span style={ctlRight} className={cx('absolute right-3 z-2', focusOn ? 'top-9' : 'top-3', mEdit('max-[700px]:top-34'))}>
       <IconButton label="Kembali ke kampus Polines" variant="secondary" size="lg" onClick={() => { if (!editing && buildingId) { skipFly.current = true; setBuilding('') } mapRef.current?.flyTo({ ...HOME, duration: 1200 }) }} icon={
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 11.5 12 4l9 7.5" /><path d="M5.5 10v9.5h5v-6h3v6h5V10" /></svg>
       } />
     </span>
-    <span style={ctlRight} className={cx('absolute right-3 z-2', focusOn ? 'top-[82px]' : 'top-14.5')}>
+    <span style={ctlRight} className={cx('absolute right-3 z-2', focusOn ? 'top-[82px]' : 'top-14.5', mEdit('max-[700px]:top-[182px]'))}>
       <IconButton label="Putar peta ke utara" variant="secondary" size="lg" onClick={() => mapRef.current?.easeTo({ bearing: 0, pitch: show3d ? PITCH_3D : 0, duration: 500 })} icon={
         <svg viewBox="0 0 24 24" width="26" height="26" style={{ transform: `rotate(${-bearing}deg)`, transition: 'transform 0.1s' }}>
         <circle cx="12" cy="12" r="10.5" fill="none" stroke="currentColor" strokeWidth="1.2" opacity="0.35" />
@@ -1321,11 +1327,11 @@ export default function MapView({
       } />
     </span>
     {can3d && (
-      <span style={ctlRight} className="absolute right-3 top-26 z-2 inline-flex rounded-ctl bg-(--color-neutral)">
+      <span style={ctlRight} className={cx('absolute right-3 top-26 z-2 inline-flex rounded-ctl bg-(--color-neutral)', mEdit('max-[700px]:top-57'))}>
         <ToggleButton label="Tampilan gedung 3D" size="lg" isIconOnly icon={<span className="text-body font-title">{is3d ? '2D' : '3D'}</span>} isPressed={is3d} tooltip={is3d ? 'Tampilan 2D' : 'Tampilan gedung 3D'} onPressedChange={() => { set3d((v) => !v); setCablePopup(null); setHover(null); setHoverPtr(false); setHover3d(false); setHover3dDev(null); hoverDev.current = null; twin.setTraceSel(null) }} />
       </span>
     )}
-    {show3d && <Twin3dControls className="top-26 right-16" mobileOffsetTop={editing} mode={twin.mode} onMode={twin.setMode} explode={twin.explode} onExplode={(k) => twin.setExplode(k, false)} bookmarks={twin.bookmarks} onSave={twin.saveBookmark} onGo={twin.gotoBookmark} onRemove={twin.removeBookmark} onCapture={twin.captureView} orbiting={twin.orbiting} onOrbit={twin.toggleOrbit} section={twin.section} onSection={twin.setSection} onResetSection={twin.resetSection} rulerActive={twin.rulerActive} onRuler={twin.toggleRuler} tourActive={twin.tour.active} incidentCount={incidentStops.length} onTour={twin.toggleTour} />}
+    {show3d && <Twin3dControls className="top-26 right-16" style={ctlRight && { right: padRight + 52 }} mobileOffsetTop={editing} mode={twin.mode} onMode={twin.setMode} explode={twin.explode} onExplode={(k) => twin.setExplode(k, false)} bookmarks={twin.bookmarks} onSave={twin.saveBookmark} onGo={twin.gotoBookmark} onRemove={twin.removeBookmark} onCapture={twin.captureView} orbiting={twin.orbiting} onOrbit={twin.toggleOrbit} section={twin.section} onSection={twin.setSection} onResetSection={twin.resetSection} rulerActive={twin.rulerActive} onRuler={twin.toggleRuler} tourActive={twin.tour.active} incidentCount={incidentStops.length} onTour={twin.toggleTour} />}
     {!preview && show3d && twin.hasPrevCam && !twin.tour.active && (
       <button
         type="button"

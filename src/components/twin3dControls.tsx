@@ -21,7 +21,7 @@ const AXES: { key: SectionAxis; label: string; title: string }[] = [
 
 // Kontrol Digital Twin 3D: mode tampilan lantai, slider terurai, bidang potong X/Y/Z, penggaris 3D, bookmark kamera, putar 360.
 // Di desktop melayang di samping tombol 2D/3D; di mobile (<= 700px) terlipat menjadi pil ringkas dan membuka bottom sheet agar kanvas 3D lega.
-export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, onSave, onGo, onRemove, onCapture, orbiting, onOrbit, section = DEFAULT_SECTION, onSection, onResetSection, rulerActive, onRuler, tourActive = false, incidentCount = 0, onTour, mobileOffsetTop = false, defaultOpen, className }: {
+export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, onSave, onGo, onRemove, onCapture, orbiting, onOrbit, section = DEFAULT_SECTION, onSection, onResetSection, rulerActive, onRuler, tourActive = false, incidentCount = 0, onTour, mobileOffsetTop = false, defaultOpen, className, style }: {
   mode: ViewMode; onMode: (m: ViewMode) => void
   explode: number; onExplode: (k: number) => void
   bookmarks: CamBookmark[]; onSave: () => void; onGo: (b: CamBookmark) => void; onRemove: (id: string) => void
@@ -33,6 +33,7 @@ export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, on
   mobileOffsetTop?: boolean
   defaultOpen?: boolean
   className?: string
+  style?: React.CSSProperties // geser kiri panel Properti saat edit (desktop)
 }) {
   const [mobile, setMobile] = useState(isMobileViewport)
   const [open, setOpen] = useState(() => defaultOpen ?? !isMobileViewport())
@@ -81,9 +82,10 @@ export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, on
         onClick={() => setOpen(true)}
         className={cx(
           'map-float inline-flex h-10 cursor-pointer items-center gap-1.5 px-3 text-caption font-title text-(--color-fg) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-(--color-accent) pointer-coarse:min-h-11',
-          mobile ? cx('absolute left-3 z-6', mobileOffsetTop ? 'top-16' : 'top-3') : cx('absolute z-2', className),
+          mobile ? cx('absolute left-3 z-6', mobileOffsetTop ? 'top-70' : 'top-3') : cx('absolute z-2', className),
           hasActive && 'border-(--color-accent)',
         )}
+        style={mobile ? undefined : style}
       >
         <SlidersHorizontal aria-hidden="true" className="size-4 shrink-0" />
         <span>Kontrol 3D</span>
@@ -97,6 +99,7 @@ export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, on
       className={mobile
         ? 'map-float enter absolute inset-x-2 bottom-2 z-10 flex max-h-[min(65dvh,calc(100%-1rem))] flex-col gap-2 overflow-y-auto p-3 text-caption text-(--color-fg)'
         : cx('map-float absolute z-2 flex max-h-[calc(100%-7.5rem)] max-w-[calc(100%-5rem)] flex-col gap-1.5 overflow-y-auto p-2 text-caption text-(--color-fg)', className)}
+      style={mobile ? undefined : style}
       role="group"
       aria-label="Kontrol 3D"
     >
