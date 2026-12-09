@@ -7,5 +7,5 @@ import { kbdOf } from './logic'
 export function RegRow({ id, danger, label, icon }: { id: string; danger?: boolean; label?: string; icon?: Icon }) {
   const a = editorActions().find((x) => x.id === id)
   if (!a) return null
-  return <ActionRow icon={a.icon ?? icon} label={label ?? a.label} kbd={kbdOf(a.shortcut)} danger={danger} disabled={!a.enabled()} onClick={() => a.run()} />
+  return <ActionRow icon={a.icon ?? icon} label={label ?? a.label} kbd={kbdOf(a.shortcut ?? a.keys?.[0])} danger={danger} disabled={!a.enabled()} onClick={() => a.run()} />
 }

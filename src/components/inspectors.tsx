@@ -139,14 +139,9 @@ export function DeviceInspector({ dev }: { dev: Devices['features'][number] }) {
           autoSubmit: false,
         })}
       >
-        <div className={grid2}>
-          <label className={labelCls}>Jenis
-            <select name="type" {...webmcpParamProps('Device type: router, switch, ap, or server.')} className={selectCls} value={dev.properties.type} onChange={(e) => updateDevice(dev.properties.id, { type: e.target.value as DeviceType })}>
-              {DEVICES.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
-            </select>
-          </label>
-          <div className="mt-2 text-caption font-title text-(--color-muted)">Status (simulasi)<StatusSwitch dev={dev.properties} /></div>
-        </div>
+        <input type="hidden" name="type" value={dev.properties.type} {...webmcpParamProps('Device type: router, switch, ap, or server.')} />
+        <Selector label="Jenis" size="sm" value={dev.properties.type} onChange={(v) => updateDevice(dev.properties.id, { type: v as DeviceType })} options={DEVICES.map((d) => ({ value: d.id, label: d.label }))} />
+        <div className="mt-2 text-caption font-title text-(--color-muted)">Status (simulasi)<StatusSwitch dev={dev.properties} /></div>
         {(() => {
           const ip = dev.properties.ip?.trim() ?? ''
           const dup = ip ? data.devices.features.filter((f) => f.properties.id !== dev.properties.id && f.properties.ip?.trim() === ip) : []

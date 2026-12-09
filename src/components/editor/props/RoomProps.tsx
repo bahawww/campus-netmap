@@ -91,10 +91,10 @@ export function RoomProps({ ctx }: { ctx: EditorCtx }) {
             <NumScrub label="X" ariaLabel="Posisi X dari sisi barat denah (m)" value={pos.x} step={0.5} digits={2} unit="m" onCommit={(v) => setPts([[rp.id, moveToM(pts, building.outline as Pt[], 'x', v)]])} />
             <NumScrub label="Y" ariaLabel="Posisi Y dari sisi selatan denah (m)" value={pos.y} step={0.5} digits={2} unit="m" onCommit={(v) => setPts([[rp.id, moveToM(pts, building.outline as Pt[], 'y', v)]])} />
           </div>
-          <div className="flex items-center gap-1.5">
-            <div className="w-[120px] shrink-0"><NumScrub label="Sudut" ariaLabel="Putar (derajat)" value={0} step={1} unit="°" onCommit={(v) => { if (v) ed.rotate(v) }} /></div>
-            <RotateFlip />
+          <div className="grid grid-cols-2 gap-1.5">
+            <div><NumScrub label="Sudut" ariaLabel="Putar (derajat)" value={0} step={1} unit="°" onCommit={(v) => { if (v) ed.rotate(v) }} /></div>
           </div>
+          <RotateFlip />
         </PropSection>
         {!isStair && <div className={stack}><SideLengths id={rp.id} pts={pts} locked={rp.locked} /></div>}
         <PropSection title="Koordinat" collapsible open={false}>
