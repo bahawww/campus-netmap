@@ -2,12 +2,48 @@ import { useEffect } from 'react'
 import { redo, undo } from '../collab'
 import { editorActions } from '../editorActions'
 import { matchKeys } from '../editorKeys'
+import { inspActions } from '../inspActions'
 import { mods, nudgeStep, useEditor } from '../editorStore'
+
+const PROPS = '[role=region][aria-label=Properti]'
+const FIELD = 'input:not([type=hidden]):not([disabled]),textarea:not([disabled]),select:not([disabled])'
+const OPEN_POPUP = '[role=listbox],[role=combobox][aria-expanded=true],[aria-haspopup][aria-expanded=true]'
+const isMap = (t: EventTarget | null) => t === document.body || (t instanceof HTMLElement && t.classList.contains('maplibregl-canvas'))
+
+/** Lompat fokus peta <-> Properti. Enter di peta dengan pilihan = isian pertama Properti; Esc di Properti = kembali ke peta, pilihan tetap. true = tombol dipakai. */
+export function focusHop(e: Pick<KeyboardEvent, 'key' | 'target' | 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey'>, hasSel: boolean): boolean {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return false
+  const t = e.target
+  if (e.key === 'Escape' && t instanceof Element && t.closest(PROPS) && !t.closest(OPEN_POPUP)) {
+    if (t instanceof HTMLElement) t.blur()
+    document.querySelector<HTMLElement>('.maplibregl-canvas')?.focus()
+    return true
+  }
+  if (e.key === 'Enter' && hasSel && isMap(t)) {
+    const el = document.querySelector(PROPS)?.querySelector<HTMLElement>(FIELD)
+    if (!el) return false
+    el.focus()
+    if (el instanceof HTMLInputElement) el.select()
+    return true
+  }
+  return false
+}
+
+/** Klik dua kali objek di kanvas dengan alat Pilih = ganti nama (F2). Pegangan titik/belokan (DOM di atas kanvas) punya klik dua kalinya sendiri. true = dipakai, cegah zoom. */
+export function dblRename(tool: string, target: EventTarget | null): boolean {
+  if (tool !== 'select' || !(target instanceof HTMLCanvasElement)) return false
+  const rename = inspActions.find((a) => a.id === 'insp-rename')
+  if (!rename?.enabled()) return false
+  rename.run()
+  return true
+}
 
 // Pintasan keyboard editor (gaya CAD): dipasang selama panel editor terbuka
 export function useEditorShortcuts() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      const s0 = useEditor.getState()
+      if (!s0.draft.length && focusHop(e, s0.selectedIds.length > 0)) { e.preventDefault(); return }
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return
       if (e.target instanceof Element && e.target.closest('[role=menu]')) return // menu klik-kanan menangani tombolnya sendiri
       // Kontrol Astryx (grup segmen, tab, pemilih terbuka) memakai panah/Esc sendiri; kunci ini mencegah tombol itu ikut mengubah editor
@@ -36,7 +72,7 @@ export function useEditorShortcuts() {
       else if (mod && k === 'a') { e.preventDefault(); s.selectAll() }
       else if (mod && k === 'j') { e.preventDefault(); s.mergeRooms() }
       // Tab hanya diambil alih saat fokus di peta/halaman; di panel tetap pindah fokus seperti biasa
-      else if (e.key === 'Tab' && !mod && !bm && (e.target === document.body || (e.target instanceof HTMLElement && e.target.classList.contains('maplibregl-canvas')))) { e.preventDefault(); s.selectNext(e.shiftKey ? -1 : 1) }
+      else if (e.key === 'Tab' && !mod && !bm && isMap(e.target)) { e.preventDefault(); s.selectNext(e.shiftKey ? -1 : 1) }
       else if (e.key === 'Escape') { if (s.help) s.setHelp(false); else if (s.draft.length) s.cancelDraft(); else if (s.tool !== 'select') s.setTool('select'); else s.select([]) }
       else if (e.key === 'Enter' && (s.tool === 'poly' || s.tool === 'bpoly')) s.finishPoly()
       else if (e.key === 'Backspace' && s.draft.length) s.popDraft()
