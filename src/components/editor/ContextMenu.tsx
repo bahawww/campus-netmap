@@ -5,6 +5,7 @@ import { useDataStore } from '../../dataStore'
 import { editorActions } from '../../editorActions'
 import { useUndo } from '../../collab'
 import { menuItems, menuKind, type MenuItem, type MenuKind } from '../../editorMenu'
+import type { Icon } from '../../icons'
 import { ActionRow } from './kit'
 import { useEditor } from '../../editorStore'
 import { pickableHit } from '../../editorLayers'
@@ -13,6 +14,7 @@ import { open as openRing, type Pt } from '../../geo'
 import { getTwinPicker } from '../twin3dEdit'
 
 const HIT = ['devices-hit', 'devices', 'doors-hit', 'links-hit', 'rooms-fill'] // urutan sama dengan klik biasa di MapView
+const Blank: Icon = (p) => <svg {...p} /> // jaga kolom ikon untuk aksi tanpa ikon supaya label sejajar
 const DRAG_PX = 4 // klik-kanan + geser = putar peta (MapLibre), bukan menu
 const LONG_MS = 500
 
@@ -158,11 +160,11 @@ function Menu({ at, kind, onClose }: { at: { x: number; y: number }; kind: MenuK
   }
 
   return (
-    <div ref={ref} role="menu" aria-label="Aksi editor" onKeyDown={onKey} onContextMenu={(e) => e.preventDefault()} style={{ left: pos.x, top: pos.y }} className="enter fixed z-50 w-64 rounded-card border border-(--color-border) bg-(--color-bg) p-1 shadow-float">
+    <div ref={ref} role="menu" aria-label="Aksi editor" onKeyDown={onKey} onContextMenu={(e) => e.preventDefault()} style={{ left: pos.x, top: pos.y }} className="enter fixed z-50 max-h-[calc(100dvh-8px)] w-max max-w-[calc(100vw-8px)] min-w-60 overflow-y-auto overscroll-contain rounded-card border border-(--color-border) bg-(--color-bg) p-1 shadow-float">
       {items.map((a, i) => (
         <div key={a.id} onMouseEnter={() => !a.disabled && setIdx(i)}>
           {i > 0 && a.group !== items[i - 1].group && <div role="separator" className="mx-2 my-1 h-px bg-(--color-border)" />}
-          <ActionRow role="menuitem" icon={a.icon} label={a.label} kbd={a.kbd} danger={a.danger} disabled={a.disabled} tabIndex={i === idx ? 0 : -1} onClick={() => run(a)} />
+          <ActionRow role="menuitem" icon={a.icon ?? Blank} label={a.label} kbd={a.kbd} danger={a.danger} disabled={a.disabled} tabIndex={i === idx ? 0 : -1} onClick={() => run(a)} />
         </div>
       ))}
     </div>

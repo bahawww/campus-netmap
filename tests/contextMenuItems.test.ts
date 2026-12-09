@@ -4,6 +4,7 @@ import type { EditorAction } from '../src/editorActions'
 
 vi.stubGlobal('location', Object.assign(window.location, { protocol: 'http:', host: '127.0.0.1:1' }))
 const { menuItems, menuKind } = await import('../src/editorMenu')
+const { actionKbd } = await import('../src/editorKeys')
 
 const a = (id: string, group: EditorAction['group'], on = true): EditorAction => ({ id, label: id, group, surfaces: ['menu'], enabled: () => on, run: () => {} })
 const REG = [a('delete', 'Ubah'), a('duplicate', 'Ubah'), a('split', 'Ruangan'), a('cable', 'Jaringan'), a('arrange', 'Susun'), a('zoom', 'Tampilan'), a('all', 'Pilih'), a('off', 'Ubah', false),
@@ -40,5 +41,12 @@ describe('menu klik-kanan: isi kontekstual', () => {
     const del = m.at(-1)!
     expect(del).toMatchObject({ id: 'delete', danger: true })
     expect(del.group).not.toBe(m.at(-2)!.group)
+  })
+
+  it('pintasan registry ke format Kbd, nama tombol panjang disingkat', () => {
+    expect(actionKbd({ shortcut: 'Ctrl+Shift+V' })).toBe('ctrl+shift+v')
+    expect(actionKbd({ shortcut: 'Delete' })).toBe('del')
+    expect(actionKbd({ keys: ['Alt+PageUp'] })).toBe('alt+pgup')
+    expect(actionKbd({})).toBeUndefined()
   })
 })

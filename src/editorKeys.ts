@@ -37,4 +37,5 @@ export const RESERVED: readonly string[] = [
 ]
 
 // Pintasan aksi registry dalam format Kbd Astryx ("ctrl+j"): satu sumber untuk Properti, menu klik-kanan, dan palette
-export const actionKbd = (a: { shortcut?: string; keys?: string[] }) => (a.shortcut ?? a.keys?.[0])?.toLowerCase()
+const SHORT: Record<string, string> = { delete: 'del', pageup: 'pgup', pagedown: 'pgdn' } // Kbd menulis kapital nama utuh tombol yang tak dikenalnya
+export const actionKbd = (a: { shortcut?: string; keys?: string[] }) => (a.shortcut ?? a.keys?.[0])?.toLowerCase().split('+').map((k) => SHORT[k] ?? k).join('+')
