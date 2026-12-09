@@ -71,8 +71,8 @@ export function useEditorShortcuts() {
       else if (mod && e.shiftKey && k === 'a') { e.preventDefault(); const m = editorActions().find((x) => x.id === 'select-matching'); if (m?.enabled()) m.run() }
       else if (mod && k === 'a') { e.preventDefault(); s.selectAll() }
       else if (mod && k === 'j') { e.preventDefault(); s.mergeRooms() }
-      // Tab hanya diambil alih saat fokus di kanvas peta; dari body/panel tetap pindah fokus (kalau tidak, pengguna keyboard terjebak)
-      else if (e.key === 'Tab' && !mod && !bm && e.target instanceof HTMLElement && e.target.classList.contains('maplibregl-canvas')) { e.preventDefault(); s.selectNext(e.shiftKey ? -1 : 1) }
+      // Tab diambil alih hanya di kanvas peta dengan pilihan; dari body/panel, atau kanvas tanpa pilihan (Esc dulu), fokus tetap pindah supaya pengguna keyboard tidak terjebak
+      else if (e.key === 'Tab' && !mod && !bm && s.selectedIds.length && e.target instanceof HTMLElement && e.target.classList.contains('maplibregl-canvas')) { e.preventDefault(); s.selectNext(e.shiftKey ? -1 : 1) }
       else if (e.key === 'Escape') { if (s.help) s.setHelp(false); else if (s.draft.length) s.cancelDraft(); else if (s.tool !== 'select') s.setTool('select'); else s.select([]) }
       else if (e.key === 'Enter' && (s.tool === 'poly' || s.tool === 'bpoly')) s.finishPoly()
       else if (e.key === 'Backspace' && s.draft.length) s.popDraft()
