@@ -5,7 +5,7 @@ import type { EditorAction } from './editorActions'
 import { useEditor } from './editorStore'
 import { useMapStore } from './store'
 
-// Permintaan buka dari menu/palette: ctx pindah ke tab Alat, panel di ToolsTab membuka dirinya lalu mengosongkan flag
+// Permintaan buka dari menu/palette: ctx melepas pilihan, Properti lantai membuka lipatan Rencana AP; isinya fokus lalu mengosongkan flag
 export const useApPlannerOpen = create<{ want: boolean; request: () => void; clear: () => void }>((set) => ({
   want: false,
   request: () => set({ want: true }),

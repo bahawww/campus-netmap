@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Building2, Copy, PencilRuler, Plus, SquareDashed } from '../../icons'
+import { Building2, Check, Copy, PencilRuler, Plus, SquareDashed } from '../../icons'
 import { currentShape, floorAbove, floorBelow, floorOutlineError } from '../../dataFloor'
 import type { Pt } from '../../geo'
 import { err, hint } from '../../ui'
@@ -27,11 +27,12 @@ export default function FloorShape({ ctx }: { ctx: EditorCtx }) {
   return (
     <>
       <PropRow label="Bentuk">
-        <span className="min-w-0 flex-1 truncate text-caption text-(--color-fg)" title={own ? 'Garis putus-putus = denah gedung (selubung), bayangan = lantai di bawah.' : 'Lantai ini seluas denah gedung. Buat bentuk sendiri bila lantai ini lebih kecil atau beda bentuk (mis. podium).'}>{own ? 'Bentuk sendiri' : 'Ikut gedung'}</span>
-        {fmode
-          ? <ChipButton label="Selesai" onClick={() => ed.setMode('rooms')} />
-          : <ChipButton icon={PencilRuler} label="Ubah" onClick={() => { ed.setMode('building'); ed.setShape('floor') }} />}
+        <span className="text-caption text-(--color-fg)" title={own ? 'Garis putus-putus = denah gedung (selubung), bayangan = lantai di bawah.' : 'Lantai ini seluas denah gedung. Buat bentuk sendiri bila lantai ini lebih kecil atau beda bentuk (mis. podium).'}>{own ? 'Bentuk sendiri' : 'Ikut gedung'}</span>
       </PropRow>
+      {/* aksi di baris sendiri: status + tombol dalam satu baris terpotong di lebar panel */}
+      {fmode
+        ? <ActionRow icon={Check} label="Selesai ubah bentuk" onClick={() => ed.setMode('rooms')} />
+        : <ActionRow icon={PencilRuler} label="Ubah bentuk lantai" onClick={() => { ed.setMode('building'); ed.setShape('floor') }} />}
       {near !== undefined && <ActionRow icon={Copy} label={`Samakan dengan ${nearName || `lantai ${nearWord}`}`} onClick={() => apply((floors.find((f) => f.level === near)?.outline as Pt[] | undefined) ?? null)} />}
       {own && <ActionRow icon={Building2} label="Ikuti denah gedung" onClick={() => apply(null)} />}
       {msg && <p className={err}>{msg}</p>}

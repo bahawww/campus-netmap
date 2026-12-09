@@ -4,7 +4,7 @@ import { useDataStore } from './dataStore'
 import { useEditor } from './editorStore'
 import { type EditorAction } from './editorActions'
 
-// Permintaan buka dari menu/palette: panel Penomoran di SelectionInspector membukanya lalu mengosongkan flag
+// Permintaan buka dari menu/palette: Properti multi membuka lipatan Penomoran, isinya fokus lalu mengosongkan flag
 export const useAutoNumberOpen = create<{ want: boolean; request: () => void; clear: () => void }>((set) => ({
   want: false,
   request: () => set({ want: true }),

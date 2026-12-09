@@ -22,22 +22,22 @@ const toggle = (id: string, label: string, shortcut: string | undefined, keys: s
 const DEVICES: [DeviceType, string, string, Icon][] = [['router', 'Router', '1', Router], ['switch', 'Switch', '2', Waypoints], ['ap', 'Access point', '3', Wifi], ['server', 'Server', '4', Server]]
 
 export const toolActions: EditorAction[] = [
-  tool('select', 'Pilih', 'V', MousePointer2, 'Klik objek untuk memilih · Shift+klik tambah · Shift+seret = kotak pilih · ? = pintasan', 'both'),
+  tool('select', 'Pilih', 'V', MousePointer2, 'Klik pilih · Shift+klik tambah · Shift+seret kotak pilih', 'both'),
   tool('ruler', 'Ukur', 'M', Ruler, 'Klik titik pertama untuk mengukur', 'both'),
   tool('pin', 'Pin isu', 'I', MapPin, 'Klik peta untuk menaruh pin isu · Esc selesai', 'both'),
-  tool('rect', 'Ruangan kotak', 'B', Square, 'Klik sudut pertama ruangan · snap ke titik sudut/tengah/garis sejajar', 'rooms'),
-  tool('brect', 'Gedung kotak', 'B', Square, 'Klik sudut pertama denah gedung · snap ke titik sudut/tengah/garis sejajar', 'building'),
+  tool('rect', 'Ruangan kotak', 'B', Square, 'Klik sudut pertama ruangan · snap sudut/tengah/sejajar', 'rooms'),
+  tool('brect', 'Gedung kotak', 'B', Square, 'Klik sudut pertama denah gedung · snap sudut/tengah', 'building'),
   tool('poly', 'Ruangan poligon', 'P', Hexagon, 'Klik titik pertama poligon', 'rooms'),
   tool('bpoly', 'Gedung poligon', 'P', Hexagon, 'Klik titik pertama poligon', 'building'),
   {
-    ...tool('stair', 'Tangga', 'T', Footprints, 'Klik sudut pertama (ujung bawah tangga) · bentuk, lantai tujuan, landai dipilih di toolbar · T lagi = ganti bentuk', 'rooms'),
+    ...tool('stair', 'Tangga', 'T', Footprints, 'Klik ujung bawah tangga · T lagi = ganti bentuk', 'rooms'),
     // T lagi = ganti bentuk
     run: () => { const s = ed(); if (s.tool === 'stair') s.setStairKind(s.stairKind === 'straight' ? 'landing' : s.stairKind === 'landing' ? 'u' : 'straight'); else s.setTool('stair') },
   },
   tool('void', 'Void (bukaan)', 'O', SquareDashed, 'Klik sudut pertama void (ruang kosong tanpa lantai)', 'rooms'),
-  tool('door', 'Pintu', 'D', DoorOpen, 'Klik di sisi ruangan untuk menaruh pintu (lebar di opsi dok) · seret tanda untuk menggeser · Esc selesai', 'rooms'),
+  tool('door', 'Pintu', 'D', DoorOpen, 'Klik sisi ruangan untuk pintu · seret tanda = geser', 'rooms'),
   {
-    ...tool('split', 'Belah ruangan', 'S', Scissors, 'Klik titik awal garis belah · ruangan terpilih saja yang dibelah, tanpa pilihan = semua ruangan yang ditembus', 'rooms'),
+    ...tool('split', 'Belah ruangan', 'S', Scissors, 'Klik awal garis belah · tanpa pilihan = semua ruangan', 'rooms'),
     keywords: 'alat tool bagi potong pisau split cut',
     run: () => { const ids = ed().selectedIds; ed().setTool('split'); ed().select(ids) }, // pilihan dibawa: hanya ruangan itu yang dibelah
   },

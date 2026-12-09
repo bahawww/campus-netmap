@@ -3,13 +3,16 @@ import { useDataStore } from '../../dataStore'
 import type { DevicePatch } from '../../dataBulk'
 import type { DeviceProps, DeviceType, WifiBand } from '../../types'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
-import { cx, err, grid2, input, label as labelCls, select as selectCls, summary } from '../../ui'
+import { Selector } from '@astryxdesign/core/Selector'
+import { Router } from '../../icons'
+import { err, grid2, input, label as labelCls } from '../../ui'
 import { Segmented } from './controls'
 import { DEVICES } from '../editorConsts'
 import { type EditorCtx } from './ctx'
+import { Fold } from './kit'
 
 const MIX = '— campuran —'
-const MIXV = '~' // nilai <select> saat isinya berbeda-beda
+const BANDS = [{ value: 'def', label: 'Bawaan (2,4 GHz)' }, { value: '2.4', label: '2,4 GHz' }, { value: '5', label: '5 GHz' }, { value: '6', label: '6 GHz' }]
 type Parsed = { v: string | number | undefined } | { err: string }
 
 // Batas sama dengan server/validate.ts (properti perangkat); kosong = hapus nilai
@@ -56,15 +59,10 @@ export function BulkDevice({ ctx }: { ctx: EditorCtx }) {
   const sim = same(devs, (p) => (p.sim ? p.status : 'ping')) as 'ping' | 'up' | 'down' | null
   const band = aps.length ? same(aps, (p) => p.band) : ''
   return (
-    <details className="group mt-2 text-caption">
-      <summary className={cx(summary, 'pointer-coarse:min-h-11')}>Ubah semua perangkat terpilih ({devs.length})</summary>
+    <Fold icon={Router} label={`Ubah semua perangkat terpilih (${devs.length})`}>
+      {/* nilai berbeda-beda = tanpa nilai + placeholder "campuran" */}
       <div className={grid2}>
-        <label className={labelCls}>Jenis
-          <select className={selectCls} value={type ?? MIXV} onChange={(e) => { if (e.target.value !== MIXV) put({ type: e.target.value as DeviceType }) }}>
-            {type === null && <option value={MIXV} disabled>{MIX}</option>}
-            {DEVICES.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
-          </select>
-        </label>
+        <Selector label="Jenis" size="sm" placeholder={MIX} value={type ?? undefined} onChange={(v) => put({ type: v as DeviceType })} options={DEVICES.map((d) => ({ value: d.id, label: d.label }))} />
         <BulkField label="Model" shown={same(devs, (p) => p.model)} parse={text(200)} onCommit={(v) => put({ model: v as string | undefined })} onError={setMsg} />
       </div>
       <div className="mt-2 text-caption font-title text-(--color-muted)">Status (simulasi){sim === null && <span className="ml-1 font-normal">{MIX}</span>}
@@ -88,20 +86,12 @@ export function BulkDevice({ ctx }: { ctx: EditorCtx }) {
       {aps.length > 0 && <>
         <p className="mt-2 text-micro text-(--color-muted)">WiFi · hanya {aps.length} AP</p>
         <div className={grid2}>
-          <label className={labelCls}>Pita frekuensi
-            <select className={selectCls} value={band ?? MIXV} onChange={(e) => { if (e.target.value !== MIXV) put({ band: (e.target.value || undefined) as WifiBand | undefined }, aps) }}>
-              {band === null && <option value={MIXV} disabled>{MIX}</option>}
-              <option value="">Bawaan (2,4 GHz)</option>
-              <option value="2.4">2,4 GHz</option>
-              <option value="5">5 GHz</option>
-              <option value="6">6 GHz</option>
-            </select>
-          </label>
+          <Selector label="Pita frekuensi" size="sm" placeholder={MIX} value={band === null ? undefined : band || 'def'} onChange={(v) => put({ band: (v === 'def' ? undefined : v) as WifiBand | undefined }, aps)} options={BANDS} />
           <BulkField label="Kanal" type="number" shown={same(aps, (p) => p.channel)} parse={numIn(1, 233, true)} onCommit={(v) => put({ channel: v as number | undefined }, aps)} onError={setMsg} />
           <BulkField label="Daya pancar (dBm)" type="number" shown={same(aps, (p) => p.txPower)} parse={finite} onCommit={(v) => put({ txPower: v as number | undefined }, aps)} onError={setMsg} />
         </div>
       </>}
       {msg && <p className={err} role="alert">{msg}</p>}
-    </details>
+    </Fold>
   )
 }

@@ -1,10 +1,11 @@
+import { TextInput } from '@astryxdesign/core/TextInput'
 import { useState } from 'react'
 import { Selector } from '@astryxdesign/core/Selector'
-import { Building2, LayoutGrid, Merge, PencilRuler, Plus, SquareDashed, X } from '../../../icons'
+import { Building2, LayoutGrid, Merge, Plus, SquareDashed, X } from '../../../icons'
 import { sizeM, type Pt } from '../../../geo'
 import { num, unit } from '../../../format'
 import { resolveStoredColor } from '../../../mapPalette'
-import { err, hint, input } from '../../../ui'
+import { err, hint } from '../../../ui'
 import type { ColumnMode, FacadeMode } from '../../../types'
 import { ConfirmAction } from '../../ConfirmAction'
 import { ActionRow, ChipButton, OptionSegment, PropRow, PropSection, Swatches, SwitchRow } from '../kit'
@@ -23,8 +24,8 @@ export function BuildingProps({ ctx }: { ctx: EditorCtx }) {
   const toggle = (k: 'facade' | 'merge') => setMore(more === k ? '' : k)
   return (
     <PropSection title={`Gedung ${building.name}`}>
-      <PropRow label="Nama" htmlFor="bld-name">
-        <input id="bld-name" className={input} value={building.name} placeholder="Nama gedung" onChange={(e) => renameBuilding(building.id, e.target.value)} />
+      <PropRow label="Nama">
+        <TextInput label="Nama gedung" isLabelHidden size="sm" value={building.name} placeholder="Nama gedung" onChange={(v) => renameBuilding(building.id, v)} />
       </PropRow>
       <PropRow label="Warna">
         <Swatches label="Warna gedung" colors={FLOOR_SWATCHES(DEF.building)} value={resolveStoredColor(building.color) ?? DEF.building} onChange={(c) => updateBuilding(building.id, { color: swatchValue(c, DEF.building) })} />
@@ -32,7 +33,6 @@ export function BuildingProps({ ctx }: { ctx: EditorCtx }) {
       <div className="mt-1 flex flex-col">
         <ActionRow icon={Plus} label="Gedung baru" onClick={() => { ed.setMode('building'); setTool('brect') }} />
         <ActionRow icon={Building2} label="Ubah bentuk gedung" onClick={() => ed.setMode('building')} />
-        <ActionRow icon={PencilRuler} label="Ubah bentuk lantai" onClick={() => { ed.setMode('building'); ed.setShape('floor') }} />
         <ActionRow icon={LayoutGrid} label="Fasad & kolom 3D" expanded={more === 'facade'} onClick={() => toggle('facade')} />
         {more === 'facade' && <Facade ctx={ctx} />}
         <ActionRow icon={Merge} label="Gabung atau hapus gedung" expanded={more === 'merge'} onClick={() => toggle('merge')} />

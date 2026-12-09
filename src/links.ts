@@ -18,7 +18,7 @@ export function elevation(bid: string, level: number) {
   return z
 }
 // Eksagerasi vertikal HANYA untuk render 3D (balok lantai, kubus perangkat, kabel, label) supaya tingkat terbaca di zoom kampus.
-// Tinggi tersimpan (StructureTab) dan panjang kabel (linkMeta) tetap memakai elevation()/floorH() asli.
+// Tinggi tersimpan (Properti lantai) dan panjang kabel (linkMeta) tetap memakai elevation()/floorH() asli.
 export const Z_EXAG = 2
 export const floorH3d = (bid: string, level: number) => floorH(bid, level) * Z_EXAG
 // Faktor render: k = 0 → tinggi asli (tumpuk), k = 1 → Z_EXAG (bawaan "Lantai terurai"), k = 3 → renggang sekali.
