@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp, Merge, X } from '../../icons'
+import { ChevronDown, ChevronUp, Merge, Plus, X } from '../../icons'
 import PlanPanel from '../PlanPanel'
 import { FLOOR_H } from '../../links'
 import { DEFAULT_SLAB_DB } from '../../rf'
@@ -59,7 +59,7 @@ export default function StructureTab({ ctx }: { ctx: EditorCtx }) {
                 onClick={(e) => e.stopPropagation()}
                 onChange={(e) => renameFloor(building.id, f.level, e.target.value)}
               />
-              <small className="flex-none text-caption whitespace-nowrap text-(--color-muted) tabular-nums" title={`${nr} ruangan, ${nd} perangkat`}>{nr}r·{nd}p</small>
+              <small className="order-last basis-full px-1.5 text-micro text-(--color-muted) tabular-nums">{nr} ruangan · {nd} perangkat</small>
               <ColorPick value={resolveStoredColor(f.color) ?? undefined} fallback={DEF.floor} onChange={(c) => updateFloor(building.id, f.level, { color: c })} />
               <IconButton
                 label={`Naikkan ${f.name}`}
@@ -180,7 +180,7 @@ export default function StructureTab({ ctx }: { ctx: EditorCtx }) {
               <option value="top">paling atas</option>
               <option value="below">di bawah {act?.name ?? 'lantai aktif'}</option>
             </select>
-            <Button type="submit" variant="secondary" size="md" className="ml-auto">+ Tambah lantai</Button>
+            <Button type="submit" variant="secondary" size="md" className="ml-auto" icon={<Plus aria-hidden="true" className="size-4 shrink-0" />}>Tambah lantai</Button>
           </form>
           {insertAt === 'below' && level === 0 && <p className={hint}>Lantai baru jadi lantai paling bawah (mis. basement); lantai lain naik satu urutan.</p>}
         </>

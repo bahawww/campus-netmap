@@ -109,11 +109,13 @@ export function Segmented<T extends string>({ label, value, onChange, options, s
   block?: boolean
   className?: string
 }) {
+  // 4+ segmen berikon tidak muat di panel 310 px tanpa memotong label: ikon dibuang, label penuh
+  const showIcons = !(block && options.length > 3)
   return (
-    <span className={wrapCls(className)}>
+    <span className={block ? cx('flex w-full min-w-0', className) : wrapCls(className)}>
       <SegmentedControl label={label} value={value ?? ''} onChange={(v) => onChange(v as T)} size={size} layout={block ? 'fill' : 'hug'}>
         {options.map((o) => (
-          <SegmentedControlItem key={o.value} value={o.value} label={o.label} icon={o.icon as ReactElement} />
+          <SegmentedControlItem key={o.value} value={o.value} label={o.label} icon={showIcons ? (o.icon as ReactElement) : undefined} />
         ))}
       </SegmentedControl>
     </span>
