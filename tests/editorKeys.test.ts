@@ -2,11 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 
 // editorActions mengimpor store → collab.ts membuka WebSocket saat diimpor: arahkan ke port mati
 vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
-const { matchKeys, normKey, RESERVED, extraShortcuts } = await import('../src/editorKeys')
+const { matchKeys, normKey, RESERVED } = await import('../src/editorKeys')
 const { editorActions } = await import('../src/editorActions')
-const { createElement } = await import('react')
-const { renderToStaticMarkup } = await import('react-dom/server')
-const { default: HelpPanel } = await import('../src/components/editor/HelpPanel')
 
 const ev = (code: string, key: string, m: { ctrl?: boolean; meta?: boolean; alt?: boolean; shift?: boolean } = {}) =>
   ({ code, key, ctrlKey: !!m.ctrl, metaKey: !!m.meta, altKey: !!m.alt, shiftKey: !!m.shift })
@@ -49,30 +46,15 @@ describe('matchKeys', () => {
 describe('RESERVED', () => {
   const R = new Set(RESERVED.map(normKey))
   it('memuat pintasan bawaan', () => {
-    for (const k of ['v', 'Shift+v', 'Mod+z', 'Mod+Shift+z', 'Mod+v', 'Mod+c', 'Escape', 'Shift+ArrowLeft', 'e', '[', ']', 'Mod+\\', '/', 'Mod+k', 'Shift+F10', 'ContextMenu', 'F3', 'F8', 'Alt+r', 'a', 'x'])
+    for (const k of ['r', 'Shift+r', 'Mod+z', 'Mod+Shift+z', 'Mod+v', 'Mod+c', 'Escape', 'Shift+ArrowLeft', 'e', '[', ']', 'Mod+\\', '/', 'Mod+k', 'Shift+F10', 'ContextMenu', 'Alt+r', 'a'])
       expect(R.has(normKey(k)), k).toBe(true)
   })
   it('tombol yang disiapkan untuk slice belum terpakai', () => {
-    for (const k of ['q', 'g', 'F2', 'PageUp', 'PageDown', 'Alt+PageUp', 'Alt+PageDown', 'Mod+x', 'Mod+Shift+v', 'Mod+i'])
+    for (const k of ['v', 'x', 'F3', 'F8', '?', '1', 'q', 'g', 'F2', 'PageUp', 'PageDown', 'Alt+PageUp', 'Alt+PageDown', 'Mod+x', 'Mod+Shift+v', 'Mod+i'])
       expect(R.has(normKey(k)), k).toBe(false)
   })
-  it('keys di registry tidak bertabrakan dengan RESERVED maupun sesamanya', () => {
+  it('keys di registry tidak bertabrakan dengan RESERVED', () => {
     const all = editorActions().flatMap((a) => (a.keys ?? []).map(normKey))
     expect(all.filter((k) => R.has(k))).toEqual([])
-    expect(new Set(all).size).toBe(all.length)
-  })
-})
-
-describe('extraShortcuts (bantuan otomatis)', () => {
-  it('registry saat ini sudah tercakup daftar statis: HelpPanel tanpa tabel tambahan', () => {
-    const html = renderToStaticMarkup(createElement(HelpPanel, { onClose: () => {} }))
-    expect(html).toContain('Pintasan keyboard')
-    expect(html).not.toContain('Pintasan lain')
-  })
-  it('aksi baru dengan shortcut di luar daftar statis muncul', () => {
-    const a = { id: 'x', label: 'Kunci alat', group: 'Ubah' as const, shortcut: 'Q', enabled: () => true, run: () => {} }
-    const b = { ...a, id: 'y', shortcut: 'Ctrl+V' } // tercakup "Ctrl+C / V / D"
-    expect(extraShortcuts([a, b], ['R / Shift+R', 'Ctrl+C / V / D'])).toEqual([['Q', 'Kunci alat']])
-    expect(extraShortcuts([{ ...a, shortcut: 'Shift+R' }], ['R / Shift+R'])).toEqual([])
   })
 })

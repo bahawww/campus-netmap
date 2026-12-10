@@ -1,40 +1,39 @@
 import { useRef, useEffect, useState } from 'react'
+import { TextInput } from '@astryxdesign/core/TextInput'
 import { useDataStore } from '../../dataStore'
 import { duplicates, planNumbering, readingOrder } from '../../autoNumber'
 import { useAutoNumberOpen } from '../../autoNumberActions'
 import { center, open, type Pt } from '../../geo'
-import { err, hint, input, label as labelCls, section, sectionBody, summary } from '../../ui'
-import { Button } from './controls'
-import { Segmented } from './controls'
+import { hint } from '../../ui'
+import { Button } from '@astryxdesign/core/Button'
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { type EditorCtx } from './ctx'
+import { NumScrub, PropRow } from './kit'
 
 type Target = 'code' | 'name'
 type Order = 'pos' | 'pick'
 const PREVIEW = 8
 const TOKENS = '{n} {nn} {nnn} {l} {lantai} {gedung}'
-const ONLY_DIGITS = /^\d+$/
 
 interface Item { id: string; c: Pt; old: string }
 
-export function AutoNumber({ ctx }: { ctx: EditorCtx }) {
+// Isi bagian "Penomoran otomatis"; lipatan + lazy-load di Properti multi (MultiProps)
+export default function AutoNumber({ ctx }: { ctx: EditorCtx }) {
   const { sel, devs, selectedIds, floors, level, building, rooms } = ctx
   const renameMany = useDataStore((s) => s.renameMany)
-  const ref = useRef<HTMLDetailsElement>(null)
+  const ref = useRef<HTMLDivElement>(null)
   const want = useAutoNumberOpen((s) => s.want)
   const [target, setTarget] = useState<Target>('code')
   const [pat, setPat] = useState<string | null>(null) // null = pola default untuk target
-  const [start, setStart] = useState('1')
-  const [step, setStep] = useState('1')
+  const [start, setStart] = useState(1)
+  const [step, setStep] = useState(1)
   const [order, setOrder] = useState<Order>('pos')
 
   useEffect(() => {
     if (!want) return
     const el = ref.current
-    if (el) {
-      el.open = true
-      // dibuka dari menu/palette: bagian ini di ujung bawah inspektor, jadi bawa ke layar dan fokuskan polanya
-      requestAnimationFrame(() => { el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); el.querySelector<HTMLInputElement>('input[type=text], input:not([type])')?.focus({ preventScroll: true }) })
-    }
+    // dibuka dari menu/palette: bagian ini di ujung bawah Properti, jadi bawa ke layar dan fokuskan polanya
+    if (el) requestAnimationFrame(() => { el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); el.querySelector('input')?.focus({ preventScroll: true }) })
     useAutoNumberOpen.getState().clear()
   }, [want])
 
@@ -58,10 +57,9 @@ export function AutoNumber({ ctx }: { ctx: EditorCtx }) {
   ]
   const byId = new Map(items.map((i) => [i.id, i]))
   const ordered = order === 'pos' ? readingOrder(items) : selectedIds.filter((id) => byId.has(id))
-  const okNums = ONLY_DIGITS.test(start) && ONLY_DIGITS.test(step) && Number(step) >= 1
   const floorName = floors.find((f) => f.level === level)?.name ?? ''
-  const plan = okNums && pattern.trim() && ordered.length
-    ? planNumbering(ordered, { pattern, start: Number(start), step: Number(step), ctx: { level, floor: floorName, building: building.name } })
+  const plan = pattern.trim() && ordered.length
+    ? planNumbering(ordered, { pattern, start, step, ctx: { level, floor: floorName, building: building.name } })
     : []
   const changed = plan.filter((p) => p.next !== byId.get(p.id)?.old)
 
@@ -77,29 +75,14 @@ export function AutoNumber({ ctx }: { ctx: EditorCtx }) {
   const apply = () => renameMany(changed.map((p) => ({ id: p.id, field: eff, value: p.next })))
 
   return (
-    <details ref={ref} className={section}>
-      <summary className={summary}>Penomoran otomatis</summary>
-      <div className={sectionBody}>
+    <div ref={ref} className="flex flex-col gap-1.5">
         {hasRooms
-          ? <Segmented label="Target" value={eff} onChange={setTarget2} block options={[{ value: 'code', label: 'Kode ruangan' }, { value: 'name', label: 'Nama' }]} />
+          ? <SegmentedControl label="Target" value={eff} onChange={(v) => setTarget2(v as typeof eff)} size="sm" layout="fill"><SegmentedControlItem value="code" label="Kode ruangan" /><SegmentedControlItem value="name" label="Nama" /></SegmentedControl>
           : <p className={hint}>Perangkat hanya bisa diberi nama.</p>}
-        <label className={labelCls}>
-          Pola
-          <input className={input} value={pattern} onChange={(e) => setPat(e.target.value)} aria-describedby="an-token" />
-        </label>
-        <p id="an-token" className={hint}>Token: {TOKENS}</p>
-        <div className="grid grid-cols-2 gap-x-2">
-          <label className={labelCls}>
-            Mulai
-            <input className={input} type="number" min={0} value={start} onChange={(e) => setStart(e.target.value)} />
-          </label>
-          <label className={labelCls}>
-            Langkah
-            <input className={input} type="number" min={1} value={step} onChange={(e) => setStep(e.target.value)} />
-          </label>
-        </div>
-        <Segmented label="Urutan" value={order} onChange={setOrder} block options={[{ value: 'pos', label: 'Posisi di denah' }, { value: 'pick', label: 'Urutan pilih' }]} />
-        {!okNums && <p className={err}>Mulai bilangan bulat ≥ 0, langkah bilangan bulat ≥ 1.</p>}
+        <TextInput label="Pola" size="sm" value={pattern} onChange={setPat} description={`Token: ${TOKENS}`} />
+        <PropRow label="Mulai"><NumScrub label="" ariaLabel="Mulai" value={start} min={0} onCommit={(v) => setStart(Math.round(v))} /></PropRow>
+        <PropRow label="Langkah"><NumScrub label="" ariaLabel="Langkah" value={step} min={1} onCommit={(v) => setStep(Math.round(v))} /></PropRow>
+        <SegmentedControl label="Urutan" value={order} onChange={(v) => setOrder(v as typeof order)} size="sm" layout="fill"><SegmentedControlItem value="pos" label="Posisi di denah" /><SegmentedControlItem value="pick" label="Urutan pilih" /></SegmentedControl>
         {lockedN > 0 && <p className={hint}>{lockedN} ruangan terkunci dilewati.</p>}
         {eff === 'code' && selDevs.length > 0 && <p className={hint}>Perangkat tidak punya kode; hanya ruangan yang diberi nomor.</p>}
         {items.length === 0 && <p className={hint}>Tidak ada objek yang bisa diberi nomor.</p>}
@@ -123,8 +106,7 @@ export function AutoNumber({ ctx }: { ctx: EditorCtx }) {
           </table>
         )}
         {dup.length > 0 && <p className="text-caption text-(--color-warning)">Bentrok dengan nilai yang sudah ada atau sesama dalam rencana: {dup.join(', ')}.</p>}
-        <Button variant="primary" size="md" disabled={changed.length === 0} onClick={apply}>Terapkan ke {changed.length} objek</Button>
-      </div>
-    </details>
+        <Button label={`Terapkan ke ${changed.length} objek`} variant="primary" size="sm" isDisabled={changed.length === 0} onClick={apply} />
+    </div>
   )
 }

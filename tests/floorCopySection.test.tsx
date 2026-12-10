@@ -20,6 +20,7 @@ describe('FloorCopySection', () => {
   })
   it('centang lantai lain → "Salin ke N lantai" → laporan dilewati', () => {
     render(<FloorCopySection ctx={ctx(['r1', 'd1'])} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Salin ke lantai…' })) // lipatan tertutup bawaan
     expect(screen.queryByLabelText('L1')).toBeNull() // lantai aktif tidak ditawarkan
     const btn = screen.getByRole('button', { name: 'Salin ke 0 lantai' })
     expect(btn.getAttribute('aria-disabled')).toBe('true') // Astryx memakai aria-disabled, bukan disabled native

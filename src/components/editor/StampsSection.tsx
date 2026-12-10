@@ -3,8 +3,9 @@ import { X } from '../../icons'
 import { view } from '../../editorStore'
 import { placeArmedAt, saveSelectionAsStamp } from '../../stampActions'
 import { BUILTIN_STAMPS, useStamps, type Stamp } from '../../stamps'
-import { cx, hint, input, item, kbd, section, sub, summary } from '../../ui'
-import { Button } from './controls'
+import { TextInput } from '@astryxdesign/core/TextInput'
+import { cx, hint, item, kbd, sub } from '../../ui'
+import { Button } from '@astryxdesign/core/Button'
 import { ConfirmAction } from '../ConfirmAction'
 import type { EditorCtx } from './ctx'
 
@@ -16,7 +17,7 @@ const contents = (s: Stamp) => [
   s.links.length > 0 && `${s.links.length} kabel`,
 ].filter(Boolean).join(' + ')
 
-// Stamp: klik kartu = pilih (G taruh di kursor), klik lagi = taruh di tengah tampilan
+// Isi bagian "Stamp" (lipatan + lazy-load di Properti lantai). Klik kartu = pilih (G taruh di kursor), klik lagi = taruh di tengah tampilan
 export default function StampsSection({ ctx }: { ctx: EditorCtx }) {
   const { custom, armed, arm, remove } = useStamps()
   const [name, setName] = useState('')
@@ -31,7 +32,7 @@ export default function StampsSection({ ctx }: { ctx: EditorCtx }) {
         onClick={() => (armed === s.id ? placeArmedAt(view.center) : arm(s.id))}
       >
         <span className="block truncate font-title">{s.name}</span>
-        <span className={cx(sub, 'truncate')}>{contents(s) || 'ruangan'}</span>
+        <span className={sub}>{contents(s) || 'ruangan'}</span>
       </button>
       {!s.builtin && (
         <ConfirmAction iconOnly iconVariant="ghost" size="sm" danger label={`Hapus stamp ${s.name}`} icon={<X aria-hidden="true" className="size-4 shrink-0" />}
@@ -40,19 +41,16 @@ export default function StampsSection({ ctx }: { ctx: EditorCtx }) {
     </li>
   )
   return (
-    <details className={section}>
-      <summary className={cx(summary, 'pointer-coarse:min-h-11')}>Stamp{armed && <span className="ml-auto text-caption text-(--color-accent)">aktif</span>}</summary>
-      <div className="mt-2 space-y-2">
-        <p className={hint}>Klik untuk memilih, klik lagi untuk menaruh di tengah tampilan. <kbd className={kbd}>G</kbd> menaruh di posisi kursor.</p>
-        <ul className="m-0 grid list-none grid-cols-1 gap-1.5 p-0">{[...BUILTIN_STAMPS, ...custom].map(card)}</ul>
-        {armed && <Button variant="ghost" size="sm" className="w-full" onClick={() => arm(null)}>Lepas stamp</Button>}
-        {canSave && (
-          <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); if (saveSelectionAsStamp(name.trim())) setName('') }}>
-            <input aria-label="Nama stamp baru" placeholder="Nama stamp" maxLength={40} className={input} value={name} onChange={(e) => setName(e.target.value)} />
-            <Button type="submit" variant="secondary" size="md" className="w-full">Simpan pilihan sebagai stamp</Button>
-          </form>
-        )}
-      </div>
-    </details>
+    <div className="flex flex-col gap-1.5">
+      <p className={hint}>Klik untuk memilih, klik lagi untuk menaruh di tengah tampilan. <kbd className={kbd}>G</kbd> menaruh di posisi kursor.</p>
+      <ul className="m-0 grid list-none grid-cols-1 gap-1.5 p-0">{[...BUILTIN_STAMPS, ...custom].map(card)}</ul>
+      {armed && <Button label="Lepas stamp" variant="ghost" size="sm" width="100%" onClick={() => arm(null)} />}
+      {canSave && (
+        <form className="flex flex-col gap-1.5" onSubmit={(e) => { e.preventDefault(); if (saveSelectionAsStamp(name.trim())) setName('') }}>
+          <TextInput label="Nama stamp baru" isLabelHidden size="sm" placeholder="Nama stamp" value={name} onChange={(v) => setName(v.slice(0, 40))} />
+          <Button label="Simpan pilihan sebagai stamp" type="submit" variant="secondary" size="sm" width="100%" />
+        </form>
+      )}
+    </div>
   )
 }

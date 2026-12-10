@@ -1,9 +1,10 @@
 import { corridorApPoints } from '../../editorArray'
 import { open, type Pt } from '../../geo'
 import { runCorridorAps, runRepeat, useArrayParams } from '../../stampActions'
-import { cx, grid2, hint, section, summary } from '../../ui'
-import { NumField } from '../inspectors'
-import { Button } from './controls'
+import { LayoutGrid } from '../../icons'
+import { hint } from '../../ui'
+import { Fold, NumScrub, PropRow } from './kit'
+import { Button } from '@astryxdesign/core/Button'
 import type { EditorCtx } from './ctx'
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
@@ -18,25 +19,18 @@ export default function ArraySection({ ctx }: { ctx: EditorCtx }) {
   const aps = corridor ? data.devices.features.filter((f) => f.properties.building === building.id && f.properties.level === level && f.properties.type === 'ap').map((f) => f.geometry.coordinates as Pt) : []
   const nAp = corridor ? corridorApPoints(open(corridor.geometry.coordinates[0] as Pt[]), p.apStep, aps).length : 0
   return (
-    <details className={section}>
-      <summary className={cx(summary, 'pointer-coarse:min-h-11')}>Ulangi (larik)</summary>
-      <div className="mt-2 space-y-2">
-        {canCopy && <>
-          <div className="grid grid-cols-3 gap-x-2">
-            <NumField label="Jumlah" value={p.n} digits={0} step="1" min="1" max="100" onCommit={(v) => p.set({ n: Math.round(clamp(v, 1, 100)) })} />
-            <NumField label="Geser X (m)" value={p.dx} digits={1} step="0.5" onCommit={(v) => p.set({ dx: clamp(v, -500, 500) })} />
-            <NumField label="Geser Y (m)" value={p.dy} digits={1} step="0.5" onCommit={(v) => p.set({ dy: clamp(v, -500, 500) })} />
-          </div>
-          <Button variant="secondary" size="md" className="w-full" disabled={!p.dx && !p.dy} onClick={runRepeat}>Ulangi {p.n}×</Button>
-          <p className={hint}>Salinan ke-k bergeser k × (X, Y); kabel antar perangkat terpilih ikut tiap salinan. Satu Ctrl+Z membatalkan semuanya.</p>
-        </>}
-        {corridor && <>
-          <div className={grid2}>
-            <NumField label="AP tiap (m)" value={p.apStep} digits={1} step="1" min="2" max="100" onCommit={(v) => p.set({ apStep: clamp(v, 2, 100) })} />
-          </div>
-          <Button variant="secondary" size="md" className="w-full" disabled={!nAp} onClick={runCorridorAps}>{nAp ? `Tambah ${nAp} AP di koridor` : 'Tidak ada titik AP baru'}</Button>
-        </>}
-      </div>
-    </details>
+    <Fold icon={LayoutGrid} label="Ulangi (larik)">
+      {canCopy && <>
+        <PropRow label="Jumlah"><NumScrub label="" ariaLabel="Jumlah" value={p.n} min={1} max={100} onCommit={(v) => p.set({ n: Math.round(clamp(v, 1, 100)) })} /></PropRow>
+        <PropRow label="Geser X"><NumScrub label="" ariaLabel="Geser X (m)" value={p.dx} digits={1} step={0.5} unit="m" onCommit={(v) => p.set({ dx: clamp(v, -500, 500) })} /></PropRow>
+        <PropRow label="Geser Y"><NumScrub label="" ariaLabel="Geser Y (m)" value={p.dy} digits={1} step={0.5} unit="m" onCommit={(v) => p.set({ dy: clamp(v, -500, 500) })} /></PropRow>
+        <Button label={`Ulangi ${p.n}×`} variant="secondary" size="sm" width="100%" isDisabled={!p.dx && !p.dy} onClick={runRepeat} />
+        <p className={hint}>Salinan ke-k bergeser k × (X, Y); kabel antar perangkat terpilih ikut tiap salinan. Satu Ctrl+Z membatalkan semuanya.</p>
+      </>}
+      {corridor && <>
+        <PropRow label="AP tiap"><NumScrub label="" ariaLabel="AP tiap (m)" value={p.apStep} digits={1} min={2} max={100} unit="m" onCommit={(v) => p.set({ apStep: clamp(v, 2, 100) })} /></PropRow>
+        <Button label={nAp ? `Tambah ${nAp} AP di koridor` : 'Tidak ada titik AP baru'} variant="secondary" size="sm" width="100%" isDisabled={!nAp} onClick={runCorridorAps} />
+      </>}
+    </Fold>
   )
 }

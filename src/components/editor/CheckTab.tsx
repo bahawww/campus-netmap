@@ -2,7 +2,7 @@ import { useIssues, type Issue } from '../../checks'
 import { fixKind, ipFixes } from '../../checkFixes'
 import { useDataStore } from '../../dataStore'
 import { useRenameFocus } from '../../inspActions'
-import { Button } from './controls'
+import { Button } from '@astryxdesign/core/Button'
 import { CheckCircle2, CircleAlert, TriangleAlert } from '../../icons'
 import { cx, h2, h3, hint } from '../../ui'
 import { type EditorCtx } from './ctx'
@@ -52,7 +52,7 @@ export default function CheckTab({ ctx }: { ctx: EditorCtx }) {
                       </span>
                     </button>
                     {fixKind(x.key) && (
-                      <Button variant="secondary" size="sm" className="mr-2" title={fixKind(x.key) === 'ip' ? 'Ganti dengan IP bebas di subnet lantainya' : 'Buka ruangan dan isi namanya'} aria-label={`Perbaiki: ${x.text}`} onClick={() => fix(x)}>Perbaiki</Button>
+                      <Button label={`Perbaiki: ${x.text}`} variant="secondary" size="sm" className="mr-2" tooltip={fixKind(x.key) === 'ip' ? 'Ganti dengan IP bebas di subnet lantainya' : 'Buka ruangan dan isi namanya'} onClick={() => fix(x)}>Perbaiki</Button>
                     )}
                   </li>
                 )

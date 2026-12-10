@@ -64,17 +64,17 @@ export function runCorridorAps() {
 }
 
 export const stampActions: EditorAction[] = [
-  { id: 'stamp-place', label: 'Taruh stamp di kursor', group: 'Ruangan', shortcut: 'G', keys: ['g'], keywords: 'stamp cap templat ruangan kelas', menu: false, enabled: () => live() && !!armedStamp() && !!usePointer.getState().p, run: () => {
+  { id: 'stamp-place', label: 'Taruh stamp di kursor', group: 'Ruangan', shortcut: 'G', keys: ['g'], keywords: 'stamp cap templat ruangan kelas', surfaces: ['palette'], enabled: () => live() && !!armedStamp() && !!usePointer.getState().p, run: () => {
     // kursor 3D di lantai atas tidak sama dengan titik peta 2D: taruh di 2D atau lewat kartu (tengah tampilan)
     if (getTwinPicker()) return ed().setNotice('G hanya di 2D; di 3D klik kartu stamp lagi untuk menaruh di tengah tampilan')
     const p = usePointer.getState().p; if (p) placeArmedAt(p)
   } },
-  { id: 'stamp-place-center', label: 'Taruh stamp di tengah tampilan', group: 'Ruangan', keywords: 'stamp cap templat', menu: false, enabled: () => live() && !!armedStamp(), run: () => placeArmedAt(view.center) },
-  { id: 'stamp-save', label: 'Simpan pilihan sebagai stamp', group: 'Ruangan', keywords: 'stamp cap templat simpan', menu: true, enabled: () => live() && canCopy(), run: () => { saveSelectionAsStamp('') } },
-  { id: 'stamp-disarm', label: 'Lepas stamp', group: 'Ruangan', keywords: 'stamp batal', menu: false, enabled: () => !!useStamps.getState().armed, run: () => useStamps.getState().arm(null) },
+  { id: 'stamp-place-center', label: 'Taruh stamp di tengah tampilan', group: 'Ruangan', keywords: 'stamp cap templat', surfaces: ['palette'], enabled: () => live() && !!armedStamp(), run: () => placeArmedAt(view.center) },
+  { id: 'stamp-save', label: 'Simpan pilihan sebagai stamp', group: 'Ruangan', keywords: 'stamp cap templat simpan', surfaces: ['menu', 'palette'], enabled: () => live() && canCopy(), run: () => { saveSelectionAsStamp('') } },
+  { id: 'stamp-disarm', label: 'Lepas stamp', group: 'Ruangan', keywords: 'stamp batal', surfaces: ['palette'], enabled: () => !!useStamps.getState().armed, run: () => useStamps.getState().arm(null) },
 ]
 
 export const arrayActions: EditorAction[] = [
-  { id: 'stamp-array', label: 'Ulangi pilihan (larik)', group: 'Susun', keywords: 'array larik ulangi deret salin berulang', menu: true, enabled: () => live() && canCopy(), run: runRepeat },
-  { id: 'stamp-corridor-aps', label: 'AP berjarak tetap di koridor', group: 'Jaringan', keywords: 'ap koridor wifi deret jarak', menu: true, enabled: () => live() && !!selCorridor(), run: runCorridorAps },
+  { id: 'stamp-array', label: 'Ulangi pilihan (larik)', group: 'Susun', keywords: 'array larik ulangi deret salin berulang', surfaces: ['menu', 'palette'], enabled: () => live() && canCopy(), run: runRepeat },
+  { id: 'stamp-corridor-aps', label: 'AP berjarak tetap di koridor', group: 'Jaringan', keywords: 'ap koridor wifi deret jarak', surfaces: ['menu', 'palette'], enabled: () => live() && !!selCorridor(), run: runCorridorAps },
 ]

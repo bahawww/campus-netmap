@@ -20,11 +20,13 @@ import {
   Sun,
   TriangleAlert,
   Users,
+  type Icon,
 } from '../icons'
 import { isOpen, useAlarms } from '../alarms'
 import { useMe } from '../collab'
 import { useDataStore } from '../dataStore'
 import { editorActions } from '../editorActions'
+import { actionKbd } from '../editorKeys'
 import { useEditor } from '../editorStore'
 import { floorName } from '../dataUtil'
 import { effStatus, useLiveDevices, type St } from '../live'
@@ -63,7 +65,7 @@ const matches = (q: string, fields: (string | undefined)[]) => {
   return tokens.every((t) => hay.includes(t))
 }
 
-const icon = (I: typeof Server, cls = 'text-(--color-muted)') => <I aria-hidden="true" className={`size-4 shrink-0 ${cls}`} />
+const icon = (I: Icon, cls = 'text-(--color-muted)') => <I aria-hidden="true" className={`size-4 shrink-0 ${cls}`} />
 
 // Pesan kosong satu kalimat dengan figur Query; palette Astryx tidak punya slot aksi di sini.
 const EMPTY_TEXT = (
@@ -257,15 +259,15 @@ function PaletteBody({ onClose, initialQuery }: { onClose: () => void; initialQu
         let n = 0
         for (const a of editorActions()) {
           if (!q && n >= 6) break
-          if (!a.enabled() || !matches(q, [a.label, a.keywords, a.group])) continue
+          if (!a.surfaces.includes('palette') || !a.enabled() || !matches(q, [a.label, a.keywords, a.group])) continue
           n++
           add({
             id: `editor:${a.id}`,
             label: a.label,
             group: 'Editor',
             meta: a.group,
-            icon: icon(MousePointer2),
-            shortcut: a.shortcut,
+            icon: icon(a.icon ?? MousePointer2),
+            shortcut: actionKbd(a),
             run: () => {
               close()
               a.run()

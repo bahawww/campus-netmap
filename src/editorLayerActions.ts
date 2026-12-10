@@ -22,13 +22,13 @@ const lay = () => useEditorLayers.getState().layers
 const ROOM_CATS: LayerCat[] = ['room', 'corridor', 'stair', 'void']
 
 export const layerActions: EditorAction[] = [
-  { id: 'layers-show-all', label: 'Tampilkan & buka semua layer', group: 'Tampilan', keywords: 'layer buka kunci reset tampil', menu: true, enabled: () => Object.values(lay()).some((s) => !s.visible || s.locked), run: resetLayers },
+  { id: 'layers-show-all', label: 'Tampilkan & buka semua layer', group: 'Tampilan', keywords: 'layer buka kunci reset tampil', surfaces: ['menu', 'palette'], enabled: () => Object.values(lay()).some((s) => !s.visible || s.locked), run: resetLayers },
   {
     id: 'layers-hide-links', get label() { return lay().link.visible ? 'Sembunyikan kabel' : 'Tampilkan kabel' }, group: 'Tampilan', keywords: 'layer kabel link sembunyi',
-    menu: false, enabled: () => useEditor.getState().editing, run: () => setLayer('link', { visible: !lay().link.visible }),
+    surfaces: ['palette'], enabled: () => useEditor.getState().editing, run: () => setLayer('link', { visible: !lay().link.visible }),
   },
   {
     id: 'layers-lock-rooms', get label() { return ROOM_CATS.every((c) => lay()[c].locked) ? 'Buka layer ruangan' : 'Kunci layer ruangan' }, group: 'Tampilan', keywords: 'layer ruangan kunci',
-    menu: false, enabled: () => useEditor.getState().editing, run: () => { const lock = !ROOM_CATS.every((c) => lay()[c].locked); ROOM_CATS.forEach((c) => setLayer(c, { locked: lock })) },
+    surfaces: ['palette'], enabled: () => useEditor.getState().editing, run: () => { const lock = !ROOM_CATS.every((c) => lay()[c].locked); ROOM_CATS.forEach((c) => setLayer(c, { locked: lock })) },
   },
 ]
