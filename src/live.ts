@@ -75,7 +75,7 @@ export function startLive() {
 export type St = 'up' | 'down' | 'none'
 export const effStatus = (d: Pick<DeviceProps, 'id' | 'status' | 'sim'>, live: Record<string, LiveState>): St => (d.sim ? d.status : live[d.id]?.status ?? 'none')
 
-// Satu definisi hitungan untuk semua halaman (Ringkasan, Pemantauan, Kiosk, peta). "Online x/y": y = yang dipantau
+// Satu definisi hitungan untuk semua halaman (Ringkasan, Pemantauan, peta). "Online x/y": y = yang dipantau
 // (up + down); perangkat tanpa data dihitung terpisah, bukan dianggap offline.
 export interface StatusCount { up: number; down: number; none: number; total: number; monitored: number }
 export function countStatus(devs: Pick<DeviceProps, 'id' | 'status' | 'sim'>[], live: Record<string, LiveState>): StatusCount {
