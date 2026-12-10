@@ -76,7 +76,6 @@ export { ChatSquareIcon as MessageSquare } from '@solar-icons/react/linear/chat-
 export { QuitFullScreenIcon as Minimize } from '@solar-icons/react/linear/quit-full-screen'
 export { MinusIcon as Minus } from '@solar-icons/react/linear/minus'
 export { MonitorIcon as Monitor } from '@solar-icons/react/linear/monitor'
-export { TvIcon as MonitorPlay } from '@solar-icons/react/linear/tv'
 export { MoonIcon as Moon } from '@solar-icons/react/linear/moon'
 export { MenuDotsIcon as MoreHorizontal } from '@solar-icons/react/linear/menu-dots'
 export { MenuDotsVerticalIcon as MoreVertical } from '@solar-icons/react/linear/menu-dots-vertical'
