@@ -667,7 +667,9 @@ function TwinBody() {
   const narrow = mainW - 288 - 320 < 700
   const padLeft = edDesk ? (edRooms && !side.hidden ? (narrow ? 68 : 288) : 0) : !mobile && !side.hidden ? side.width + 12 : 0
   const inspVisible = !mobile && !inspHidden && !editing && viewInspector
-  const padRight = edDesk ? (inspHidden && !help ? 0 : 320) : inspVisible ? 396 : 0 // kartu inspektor 320 + jarak 12 + pil lantai 64
+  // Editor desktop: rail lantai (44) di kiri kolom Properti (atau di tepi bila Properti disembunyikan) + jarak 12
+  const edRailRight = inspHidden && !help ? 12 : 320
+  const padRight = edDesk ? (buildingId ? edRailRight + 56 : edRailRight - 12) : inspVisible ? 396 : 0 // kartu inspektor 320 + jarak 12 + pil lantai 64
   const showFollow = followId !== null && !!followed
   const showBottomDock = showFollow || editing || (sim && !editing) || (replay && !editing) || ((diffActive || restoreLocked) && !editing)
 
@@ -738,7 +740,7 @@ function TwinBody() {
           </div>
         </>
       )}
-      {buildingId && !edDesk && <FloorSwitcher floors={(data.buildings.find((b) => b.id === buildingId) ?? data.buildings[0]).floors} />}
+      {buildingId && <FloorSwitcher floors={(data.buildings.find((b) => b.id === buildingId) ?? data.buildings[0]).floors} right={edDesk ? edRailRight : undefined} />}
     </div>
   )
 

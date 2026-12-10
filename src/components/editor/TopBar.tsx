@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@astryxdesign/core/Button'
 import { IconButton } from '@astryxdesign/core/IconButton'
-import { Tooltip } from '@astryxdesign/core/Tooltip'
 import { Selector } from '@astryxdesign/core/Selector'
-import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { follow, redo, undo, undoAll, useUndo } from '../../collab'
 import { useDataStore } from '../../dataStore'
 import { useMapStore } from '../../store'
@@ -38,32 +36,35 @@ function BuildingFloor({ compact }: { compact?: boolean }) {
         onChange={(v) => { const [bid, l] = v.split('|'); if (bid !== buildingId) setBuilding(bid); setLevel(Number(l)) }}
         options={buildings.flatMap((x) => x.floors.map((f) => ({ value: `${x.id}|${f.level}`, label: `${x.name} · ${f.name.trim()}` })))}
         renderValue={() => <span className="truncate">{b?.name} · L{level + 1}</span>}
+        hasSearch
+        searchPlaceholder="Cari gedung atau lantai…"
+        emptySearchText="Tidak ditemukan"
       />
     )
   }
+  // Lantai dipilih lewat rail FloorSwitcher di tepi kanan peta (sama dengan mode lihat)
   return (
     <>
-      <Selector
-        label="Gedung"
-        isLabelHidden
-        variant="ghost"
-        size="sm"
-        value={buildingId ?? ''}
-        onChange={(v) => setBuilding(v)}
-        options={buildings.map((x) => ({ value: x.id, label: x.name }))}
-        width={84}
-      />
-      <div className="min-w-0 flex-1 overflow-x-auto">
-        <SegmentedControl label="Lantai" size="sm" layout="hug" value={String(level)} onChange={(v) => setLevel(Number(v))}>
-          {(b?.floors ?? []).map((f) => <Tooltip key={f.level} content={f.name.trim()}><SegmentedControlItem value={String(f.level)} label={`L${f.level + 1}`} /></Tooltip>)}
-        </SegmentedControl>
+      <div className="min-w-0 flex-1">
+        <Selector
+          label="Gedung"
+          isLabelHidden
+          variant="ghost"
+          size="sm"
+          value={buildingId ?? ''}
+          onChange={(v) => setBuilding(v)}
+          options={buildings.map((x) => ({ value: x.id, label: x.name }))}
+          hasSearch
+          searchPlaceholder="Cari gedung…"
+          emptySearchText="Gedung tidak ditemukan"
+        />
       </div>
       <IconButton label="Tambah lantai" tooltip="Tambah lantai" variant="ghost" size="sm" icon={<Plus aria-hidden="true" className="size-4 shrink-0" />} onClick={() => useAddFloor.getState().open()} />
     </>
   )
 }
 
-// Atas kiri (264 px): di mana saya = gedung, lantai, cari aksi
+// Atas kiri (264 px): di mana saya = gedung, tambah lantai, cari aksi
 export function TopLeft() {
   return (
     <div className={cx(card, 'flex h-[52px] items-center gap-1 p-1.5')}>
