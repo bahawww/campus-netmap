@@ -11,7 +11,7 @@ Satu sumber kebenaran untuk sudut semua elemen di campus-netmap. Token ada di `s
 | `rounded-inset` | 6px | Item di dalam wadah `ctl` yang berjarak `p-0.5` (2px): isi Segmented, Tabs, `seg` |
 | `rounded-ctl` | 8px | Semua kontrol interaktif: tombol teks, tombol ikon, tombol peta, input, select, menu item, item navigasi, chip filter; juga blok isi di dalam kartu (peta pratinjau, grafik, daftar kelompok, skeleton) |
 | `rounded-card` | 12px | Permukaan setara kartu: kartu, KPI tile, panel, popover, menu dropdown, banner/peringatan, empty/error state, panel kaca di atas peta, popup MapLibre |
-| `rounded-frame` | 16px | Permukaan paling luar yang membungkus kartu: dialog/modal, bingkai halaman Kiosk |
+| `rounded-frame` | 16px | Permukaan paling luar yang membungkus kartu: dialog/modal |
 | `rounded-full` | kapsul/lingkaran | Hanya elemen non-interaktif yang bentuknya mengikuti tinggi: badge status, penghitung, titik status, avatar, progress/meter bar, toast, indikator koneksi, handle editor bulat |
 
 Nilai arbitrer (`rounded-[…]`) dan skala bawaan Tailwind (`rounded`, `rounded-sm/md/lg/xl/2xl/3xl`) dilarang.

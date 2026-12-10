@@ -41,8 +41,7 @@ const Account = page(() => import('./pages/Account'))
 const Monitoring = page(() => import('./pages/Monitoring'))
 const Alarms = page(() => import('./pages/Alarms'))
 const Laporan = page(() => import('./pages/Laporan'))
-const Kiosk = page(() => import('./pages/Kiosk'))
-const PAGES = [Overview, Alarms, Devices, DigitalTwin, Laporan, Anomalies, Monitoring, Access, Account, Kiosk] // urutan prefetch: yang paling sering dibuka dulu
+const PAGES = [Overview, Alarms, Devices, DigitalTwin, Laporan, Anomalies, Monitoring, Access, Account] // urutan prefetch: yang paling sering dibuka dulu
 
 export default function App() {
   const path = useRoute((s) => s.path)
@@ -68,8 +67,7 @@ export default function App() {
   const alarmDetail = /^\/alarm\/([^/]+)$/.exec(path)
   const reportDetail = /^\/laporan\/([^/]+)$/.exec(path)
   const userDetail = /^\/akses\/([^/]+)$/.exec(path)
-  // Layar dinding tanpa Shell, termasuk saat chunk-nya dimuat
-  const fallback = path === '/dinding' ? null : <Shell crumbs={[{ label: 'Jaringan kampus' }]}><PanelSkeleton /></Shell>
+  const fallback = <Shell crumbs={[{ label: 'Jaringan kampus' }]}><PanelSkeleton /></Shell>
   const routes = (
     <Suspense fallback={fallback}>
       {AstryxSmoke && path === '/__astryx' ? <AstryxSmoke />
@@ -82,7 +80,6 @@ export default function App() {
         : path === '/pemantauan' ? <Monitoring />
         : path === '/alarm' || alarmDetail ? <Alarms id={alarmDetail ? decodeURIComponent(alarmDetail[1]) : undefined} />
         : path === '/laporan' || reportDetail ? <Laporan building={reportDetail ? decodeURIComponent(reportDetail[1]) : undefined} />
-        : path === '/dinding' ? <Kiosk />
         : (
           <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Tidak ditemukan' }]}>
             <div className="mx-auto max-w-[1280px]"><EmptyState title="Halaman tidak ditemukan" description={`Tidak ada halaman di ${path}.`} actions={<a href="/" onClick={(e) => { e.preventDefault(); navigate('/') }} className="text-body text-(--color-accent) hover:underline">Kembali ke Ringkasan</a>} /></div>
@@ -95,8 +92,8 @@ export default function App() {
     <Theme theme={themes[defaultThemeSlug]} mode={mode}>
     {/* Katalog id-ID menerjemahkan string bawaan Astryx (Wajib, tanggal, dialog) */}
     <InternationalizationProvider locale="id-ID" messages={{ 'id-ID': idID }}>
-    {/* Chrome (sidebar, topbar, palette) dipasang sekali; halaman hanya mengganti isi. Layar dinding dan halaman cek Astryx tanpa frame. */}
-    {path === '/dinding' || path === '/__astryx' ? routes : <ShellFrame>{routes}</ShellFrame>}
+    {/* Chrome (sidebar, topbar, palette) dipasang sekali; halaman hanya mengganti isi. Halaman cek Astryx tanpa frame. */}
+    {path === '/__astryx' ? routes : <ShellFrame>{routes}</ShellFrame>}
     <LayerProvider toast={{ maxVisible: MAX_VISIBLE }}>
       <Toaster />
     </LayerProvider>

@@ -17,7 +17,6 @@ import {
   LayoutGrid,
   Map as MapIcon,
   Monitor,
-  MonitorPlay,
   Moon,
   Search,
   Server,
@@ -134,7 +133,7 @@ function NavSections() {
   )
 }
 
-// Kaki rail: Akses (admin) dan Layar dinding, lalu akun di paling bawah
+// Kaki rail: Akses (admin), lalu akun di paling bawah
 function RailFooter({ collapsed }: { collapsed: boolean }) {
   const path = useRoute((s) => s.path)
   // Sebelum /api/me menjawab: peran tersimpan peramban ini, atau slot kosong setinggi item supaya kaki rail tidak bergeser saat Akses muncul
@@ -150,7 +149,6 @@ function RailFooter({ collapsed }: { collapsed: boolean }) {
             <SideNavItem href="/akses" label="Akses" icon={<Users aria-hidden="true" className="size-5" />} />
           </div>
         )}
-        <SideNavItem href="/dinding" label="Layar dinding" icon={<MonitorPlay aria-hidden="true" className="size-5" />} isSelected={isActive(path, '/dinding')} onClick={spa} />
       </div>
       <div className="rule-t pt-2">
         <UserBlock collapsed={collapsed} />

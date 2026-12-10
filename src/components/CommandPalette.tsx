@@ -14,7 +14,6 @@ import {
   MousePointer2,
   Map as MapIcon,
   Monitor,
-  MonitorPlay,
   Moon,
   Server,
   Sun,
@@ -202,7 +201,6 @@ function PaletteBody({ onClose, initialQuery }: { onClose: () => void; initialQu
         { href: '/perangkat', label: 'Perangkat', keywords: 'inventaris device router switch ap server', icon: Server },
         { href: '/pemantauan', label: 'Pemantauan', keywords: 'monitoring rtt ping librenms telemetri', icon: Gauge },
         { href: '/laporan', label: 'Laporan', keywords: 'sla uptime ekspor csv pdf excel qr', icon: FileText },
-        { href: '/dinding', label: 'Layar dinding', keywords: 'kiosk tv noc dinding', icon: MonitorPlay },
         { href: '/akses', label: 'Akses', keywords: 'admin pengguna audit peran', icon: Users, adminOnly: true },
       ]
       for (const p of pages) {
