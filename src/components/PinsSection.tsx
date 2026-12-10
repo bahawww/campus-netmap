@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Check, MapPin, Plus } from '../icons'
+import { Check, MapPin } from '../icons'
 import { canEdit, useMe } from '../collab'
 import { useDataStore, type Data } from '../dataStore'
 import { floorLabel } from '../dataUtil'
@@ -21,7 +21,6 @@ export default function PinsSection({ data }: { data: Data }) {
   const editable = canEdit(role)
   const placing = usePinUi((s) => s.placing)
   const selectedPinId = usePinUi((s) => s.selectedPinId)
-  const togglePlacing = usePinUi((s) => s.togglePlacing)
   const flyToPin = usePinUi((s) => s.flyToPin)
   const selectPin = usePinUi((s) => s.selectPin)
   const [showResolved, setShowResolved] = useState(false)
@@ -50,22 +49,6 @@ export default function PinsSection({ data }: { data: Data }) {
               onClick={() => setShowResolved((v) => !v)}
             >
               {showResolved ? 'Aktif saja' : `Semua (${totalScope})`}
-            </button>
-          )}
-          {editable && (
-            <button
-              type="button"
-              aria-pressed={placing}
-              className={cx(
-                'inline-flex cursor-pointer items-center gap-1 rounded-ctl border px-2 py-0.5 text-micro font-title transition-colors duration-(--motion-dur-fast)',
-                placing
-                  ? 'border-(--color-warning) bg-(--color-surface-warning) text-(--color-warning)'
-                  : 'border-(--color-border) bg-(--color-bg) text-(--color-fg) hover:bg-(--color-surface)',
-              )}
-              onClick={togglePlacing}
-            >
-              <Plus aria-hidden="true" className="size-3 shrink-0" />
-              <span>{placing ? 'Batal' : 'Pin'}</span>
             </button>
           )}
         </div>

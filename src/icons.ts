@@ -29,6 +29,7 @@ export { CheckCircleIcon as CheckCircle2 } from '@solar-icons/react/linear/check
 export { AltArrowDownIcon as ChevronDown } from '@solar-icons/react/linear/alt-arrow-down'
 export { AltArrowRightIcon as ChevronRight } from '@solar-icons/react/linear/alt-arrow-right'
 export { AltArrowUpIcon as ChevronUp } from '@solar-icons/react/linear/alt-arrow-up'
+export { AltArrowLeftIcon as ChevronLeft } from '@solar-icons/react/linear/alt-arrow-left'
 export { DangerCircleIcon as CircleAlert } from '@solar-icons/react/linear/danger-circle'
 export { QuestionCircleIcon as CircleHelp } from '@solar-icons/react/linear/question-circle'
 export { CompassIcon as Compass } from '@solar-icons/react/linear/compass'

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ArrowUpRight, Check, Copy, Focus, PencilRuler, QrCode, Route, ZapOff } from '../icons'
 import type { Data } from '../dataStore'
-import { buildGraph, impactOf, useAnalysis } from '../analysis'
+import { buildGraph, impactOf, shortestPath, useAnalysis } from '../analysis'
 import { canEdit, useMe } from '../collab'
 import { linkMeta } from '../links'
 import { effStatus, fmtAgo, useLive, useLiveFull } from '../live'
@@ -13,7 +13,7 @@ import PortGrid from './PortGrid'
 import { LazyRackElevation } from './RackSection'
 import StatusSwitch from './StatusSwitch'
 import { formatRackSummary, rackName } from '../rack'
-import { hint } from '../ui'
+import { cx, hint, label, select as selectCls } from '../ui'
 import DeviceIcon from './DeviceIcon'
 import { Badge } from '@astryxdesign/core/Badge'
 import { Button } from '@astryxdesign/core/Button'
@@ -40,10 +40,12 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
   const role = useMe((s) => s.role)
   const select = useMapStore((s) => s.select)
   const requestFocus3d = useMapStore((s) => s.requestFocus3d)
-  const setSideTab = useMapStore((s) => s.setSideTab)
   const hl = useAnalysis((s) => s.hl)
   const setHl = useAnalysis((s) => s.set)
+  const pathFrom = useAnalysis((s) => s.pathFrom)
+  const pathTo = useAnalysis((s) => s.pathTo)
   const setPathFrom = useAnalysis((s) => s.setPathFrom)
+  const setPathTo = useAnalysis((s) => s.setPathTo)
   const setImpactId = useAnalysis((s) => s.setImpactId)
 
   const [copied, setCopied] = useState<'ip' | 'mac' | 'qr' | null>(null)
@@ -97,10 +99,21 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
     setHl({ kind: 'impact', devices: [device.id, ...imp.affected], links: imp.lostLinks, source: device.id })
   }
 
-  const runPathFromHere = () => {
-    setPathFrom(device.id)
-    setSideTab('alat')
+  // Jalur dari perangkat ini: tombol membuka pilihan tujuan di bawahnya, memilih tujuan langsung menyorot jalur
+  const pathOpen = pathFrom === device.id
+  const togglePath = () => {
+    setPathFrom(pathOpen ? '' : device.id)
+    setPathTo('')
+    if (hl?.kind === 'path') setHl(null)
   }
+  const pathTargets = useMemo(() => data.devices.features.map((f) => f.properties).filter((d) => d.id !== device.id).sort((x, y) => x.name.localeCompare(y.name)), [data.devices, device.id])
+  const path = useMemo(() => (pathOpen && pathTo ? shortestPath(buildGraph(data.devices, data.links), device.id, pathTo) : null), [pathOpen, pathTo, data.devices, data.links, device.id])
+  const pickPathTo = (id: string) => {
+    setPathTo(id)
+    const p = id ? shortestPath(buildGraph(data.devices, data.links), device.id, id) : null
+    setHl(p ? { kind: 'path', devices: p.nodes, links: p.links } : null)
+  }
+  const nameOf = (id: string) => data.devices.features.find((f) => f.properties.id === id)?.properties.name ?? id
 
   const qrUrl = `${location.origin}/d/${encodeURIComponent(device.id)}`
 
@@ -214,13 +227,26 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
       <section className="space-y-1.5 rule-t pt-3">
         <div className="flex flex-wrap gap-1.5 [&>*]:grow">
           <Button label="Fokus 3D" variant="secondary" size="sm" icon={<Focus aria-hidden="true" className="size-4 shrink-0" />} onClick={() => requestFocus3d(device.id)} />
-          <Button label="Jalur dari sini" variant="secondary" size="sm" icon={<Route aria-hidden="true" className="size-4 shrink-0" />} onClick={runPathFromHere} />
+          <Button label="Jalur dari sini" variant={pathOpen ? 'primary' : 'secondary'} size="sm" icon={<Route aria-hidden="true" className="size-4 shrink-0" />} onClick={togglePath} />
           <Button label="Cek dampak mati" variant="secondary" size="sm" icon={<ZapOff aria-hidden="true" className="size-4 shrink-0" />} onClick={runImpact} />
         </div>
         {hl?.kind === 'impact' && hl.source === device.id && (
           <div className="flex items-center justify-between gap-2 rounded-card border border-(--color-error)/40 bg-(--color-surface-error) px-2.5 py-1.5 text-caption text-(--color-error) tabular-nums">
             <span>Memutus {Math.max(0, hl.devices.length - 1)} perangkat · {hl.links.length} kabel</span>
             <Button label="Hapus" variant="destructive" size="sm" onClick={() => setHl(null)} />
+          </div>
+        )}
+        {pathOpen && (
+          <div>
+            <label className={cx(label, 'mt-0')}>Jalur ke
+              <select className={selectCls} value={pathTo} onChange={(e) => pickPathTo(e.target.value)}>
+                <option value="">(pilih perangkat tujuan)</option>
+                {pathTargets.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+              </select>
+            </label>
+            {pathTo && (path
+              ? <p className={cx(hint, 'my-1.5 tabular-nums')}><strong className="font-title text-(--color-fg)">{unit(path.meters, 'm', 1)}</strong> · {path.links.length} kabel · {path.nodes.map(nameOf).join(' → ')}</p>
+              : <p className={cx(hint, 'my-1.5')}>Tidak ada jalur kabel antara keduanya.</p>)}
           </div>
         )}
       </section>

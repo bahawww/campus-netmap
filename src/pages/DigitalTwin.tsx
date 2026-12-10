@@ -187,6 +187,8 @@ function MapActionsMenu() {
   const sim = useAnalysis((s) => s.sim), setSim = useAnalysis((s) => s.setSim)
   const replayOn = useReplay((s) => s.on)
   const editing = useEditor((s) => s.editing)
+  const placing = usePinUi((s) => s.placing)
+  const role = useMe((s) => s.role)
   const [viewParam, setViewParam] = useQueryState<'peta' | 'topologi'>('view', 'peta', VIEW_OPTS)
   const setView = useMapStore((s) => s.setView)
 
@@ -228,6 +230,14 @@ function MapActionsMenu() {
     triggerRef.current?.focus()
   }
 
+  // Sama dengan PinSwitch di header lebar: hanya editor/admin
+  const togglePin = () => {
+    if (!placing) { exitReplay(); setSim(false) }
+    usePinUi.getState().togglePlacing()
+    setOpen(false)
+    triggerRef.current?.focus()
+  }
+
   const toggleView = () => {
     const next = viewParam === 'peta' ? 'topologi' : 'peta'
     if (next === 'topologi') void loadTopology()
@@ -256,14 +266,14 @@ function MapActionsMenu() {
       <button
         ref={triggerRef}
         type="button"
-        aria-label={sim || replayOn ? 'Aksi peta lainnya (aktif)' : 'Aksi peta lainnya'}
+        aria-label={sim || replayOn || placing ? 'Aksi peta lainnya (aktif)' : 'Aksi peta lainnya'}
         title="Aksi peta lainnya"
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
         className={cx(
           'inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-ctl border transition-[background-color,border-color,color] duration-(--motion-dur-fast) ease-(--motion-ease-out) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:size-11',
-          sim || replayOn
+          sim || replayOn || placing
             ? 'border-(--color-accent) bg-(--color-surface-accent) text-(--color-accent)'
             : 'border-(--color-border) bg-(--color-bg) text-(--color-fg) hover:bg-(--color-surface)',
         )}
@@ -291,6 +301,22 @@ function MapActionsMenu() {
             <span className="flex-1">Tampilan Topologi</span>
             {viewParam === 'topologi' && <span className="text-micro">Aktif</span>}
           </button>
+          {canEdit(role) && (
+            <button
+              type="button"
+              role="menuitemcheckbox"
+              aria-checked={placing}
+              onClick={togglePin}
+              className={cx(
+                'flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-ctl px-3 py-2 text-left text-body transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11',
+                placing ? 'bg-(--color-surface-warning) font-title text-(--color-warning)' : 'text-(--color-fg) hover:bg-(--color-surface)',
+              )}
+            >
+              <MapPin aria-hidden="true" className="size-4 shrink-0" />
+              <span className="flex-1">Pin isu</span>
+              {placing && <span className="text-micro">Aktif</span>}
+            </button>
+          )}
           <button
             type="button"
             role="menuitemcheckbox"
