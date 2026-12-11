@@ -1,7 +1,7 @@
 // Editor peta: tambah, pindah, hapus perangkat, tambah kabel, urungkan, simpan versi + kembalikan.
 // Setiap perubahan dicek di dua tempat: tampilan editor dan data yang tersimpan di server (snapshot()).
 // Tes dalam file ini berjalan berurutan dan mengubah database tes sekali pakai milik project ini.
-import { test, expect, LTT, SEED, openTwin, enterEditor, focusMap, centerOn, clickMap, dragMap, snapshot, meters, isMobile, visibleButton, type MapData, type Page, type Pt } from './fixtures'
+import { test, expect, LTT, openTwin, enterEditor, focusMap, centerOn, clickMap, dragMap, snapshot, meters, isMobile, visibleButton, type MapData, type Page, type Pt } from './fixtures'
 
 test.describe.configure({ mode: 'serial' })
 
@@ -37,9 +37,9 @@ async function undoOnce(page: Page) {
 
 test('tambah, pindah, kabel, urungkan, hapus perangkat', async ({ page }) => {
   await openTwin(page, { b: LTT.id, floor: 0 })
+  // Patokan = isi server saat tes mulai (bukan angka seed), supaya percobaan ulang di CI tetap benar
   const start = await snapshot(page.request)
-  expect(start.devices.length).toBe(SEED.devices)
-  expect(start.links.length).toBe(SEED.links)
+  const N = { devices: start.devices.length, links: start.links.length }
   const before = new Set(start.devices.map((f) => f.properties.id))
 
   await enterEditor(page)
@@ -51,7 +51,7 @@ test('tambah, pindah, kabel, urungkan, hapus perangkat', async ({ page }) => {
     await press(page, '3')
     await clickMap(page, A)
     await press(page, 'Escape')
-    await expect.poll(() => devCount(page), poll).toBe(SEED.devices + 1)
+    await expect.poll(() => devCount(page), poll).toBe(N.devices + 1)
     const dev = newDevice(await snapshot(page.request), before)!
     expect(dev.properties.type).toBe('ap')
     expect(dev.properties.building).toBe(LTT.id)
@@ -84,7 +84,7 @@ test('tambah, pindah, kabel, urungkan, hapus perangkat', async ({ page }) => {
     await press(page, 'k')
     await clickMap(page, A)
     await clickMap(page, SW2)
-    await expect.poll(() => linkCount(page), poll).toBe(SEED.links + 1)
+    await expect.poll(() => linkCount(page), poll).toBe(N.links + 1)
     const link = (await snapshot(page.request)).links.find((l) => [l.a, l.b].includes(id))
     expect(link, 'kabel baru harus terhubung ke AP baru').toBeTruthy()
     expect([link!.a, link!.b]).toContain('SW-2')
@@ -93,7 +93,7 @@ test('tambah, pindah, kabel, urungkan, hapus perangkat', async ({ page }) => {
 
   await test.step('urungkan kabel', async () => {
     await undoOnce(page)
-    await expect.poll(() => linkCount(page), poll).toBe(SEED.links)
+    await expect.poll(() => linkCount(page), poll).toBe(N.links)
   })
 
   await test.step('hapus perangkat', async () => {
@@ -103,7 +103,7 @@ test('tambah, pindah, kabel, urungkan, hapus perangkat', async ({ page }) => {
     await page.waitForTimeout(UNDO_GAP)
     await clickMap(page, A)
     await press(page, 'Delete')
-    await expect.poll(() => devCount(page), poll).toBe(SEED.devices)
+    await expect.poll(() => devCount(page), poll).toBe(N.devices)
     const end = await snapshot(page.request)
     expect(end.devices.some((f) => f.properties.id === id)).toBe(false)
   })
@@ -124,7 +124,8 @@ test('simpan versi lalu kembalikan', async ({ page }) => {
       await visibleButton(page, 'Data & riwayat').click()
     } else {
       await visibleButton(page, 'Opsi sesi edit').click()
-      await page.getByRole('menuitem', { name: 'Data & riwayat' }).click()
+      // Keyboard, bukan klik: di desktop menu ini tertutup panel Properti (lihat tes "menu Opsi sesi edit bisa diklik")
+      await page.getByRole('menuitem', { name: 'Data & riwayat' }).press('Enter')
     }
     const summary = page.locator('summary', { hasText: 'Riwayat & versi' }).filter({ visible: true }).first()
     await summary.click()
@@ -160,4 +161,17 @@ test('simpan versi lalu kembalikan', async ({ page }) => {
     const end = await snapshot(page.request)
     expect(end.links.length).toBe(start.links.length)
   })
+})
+
+// Bug yang diketahui (desktop): menu "Opsi sesi edit" tergambar di belakang panel Properti, jadi item menu tidak bisa diklik
+// dengan mouse. Penyebab: kartu TopRight memakai map-float (backdrop-filter = stacking context), z-30 menu terkurung di dalamnya.
+// Perbaikan ada di src/components/editor/TopBar.tsx (di luar cakupan branch ini). Saat bug diperbaiki, tes ini akan
+// "lulus padahal ditandai gagal": hapus test.fail() di bawah.
+test('menu Opsi sesi edit bisa diklik di desktop', async ({ page }) => {
+  test.skip(isMobile(page), 'hanya desktop')
+  test.fail(true, 'bug diketahui: menu tertutup panel Properti')
+  await openTwin(page, { b: LTT.id, floor: 0 })
+  await enterEditor(page)
+  await visibleButton(page, 'Opsi sesi edit').click()
+  await page.getByRole('menuitem', { name: 'Data & riwayat' }).click({ trial: true, timeout: 3_000 })
 })

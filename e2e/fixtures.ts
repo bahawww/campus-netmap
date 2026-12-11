@@ -34,7 +34,6 @@ export const test = base.extend<object, { workerStorageState: string }>({
 
 // ---- Data seed (public/data) yang dipakai tes
 export const LTT = { id: 'gedung-a', center: [110.43469812282046, -7.053708758088767] as Pt }
-export const SEED = { devices: 28, links: 29 }
 
 export const isMobile = (page: Page) => (page.viewportSize()?.width ?? 1440) < 701
 
@@ -110,13 +109,27 @@ export async function screenOf(page: Page, pt: Pt): Promise<{ x: number; y: numb
   return { x: r.x, y: r.y }
 }
 
+const mapZoom = (page: Page) => page.evaluate<number>(`(() => { const m = ${FIND_MAP}; return m ? m.getZoom() : 20 })()`)
+
+/** Seperti screenOf, tapi bila titik tertutup panel (mis. dok alat di ponsel), kamera dipusatkan ke titik itu dulu. */
+export async function visiblePoint(page: Page, pt: Pt) {
+  try {
+    return await screenOf(page, pt)
+  } catch {
+    await centerOn(page, pt, await mapZoom(page))
+    return screenOf(page, pt)
+  }
+}
+
 export async function clickMap(page: Page, pt: Pt) {
-  const s = await screenOf(page, pt)
+  const s = await visiblePoint(page, pt)
   await page.mouse.click(s.x, s.y)
 }
 
 /** Seret dari a ke b dalam dua langkah cepat (pola scripts/e2e-interact.mjs: satu transaksi undo). */
 export async function dragMap(page: Page, a: Pt, b: Pt) {
+  // Kedua titik harus terlihat bersamaan: pusatkan kamera di tengah-tengahnya
+  await centerOn(page, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], await mapZoom(page))
   const s = await screenOf(page, a)
   const t = await screenOf(page, b)
   await page.mouse.move(s.x, s.y)

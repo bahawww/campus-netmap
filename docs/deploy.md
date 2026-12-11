@@ -50,7 +50,11 @@ Saat ini belum ada registry image. Workflow punya dua pilihan (input `image_sour
 
 Mulai dengan `build-on-vps`. Pindah ke `ghcr` bila build di VPS terlalu lama atau VPS kekurangan RAM.
 
-### 4. Opsional: persetujuan sebelum deploy
+### 4. Deploy ke folder data kosong
+
+Server berhenti saat start bila database belum punya pengguna. Untuk deploy pertama ke `data_dir` kosong, buat file env di VPS (izin 600) berisi `NETMAP_USER=...` dan `NETMAP_PASS=...`, lalu isi input `env_file` dengan path file itu. Deploy ke folder data yang sudah ada tidak butuh ini.
+
+### 5. Opsional: persetujuan sebelum deploy
 
 Di **Settings > Environments > alpha**, aktifkan **Required reviewers**. Setiap deploy lalu menunggu klik setuju.
 

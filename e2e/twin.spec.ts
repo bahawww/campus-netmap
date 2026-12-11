@@ -19,14 +19,15 @@ test('ganti lantai gedung LTT', async ({ page }) => {
   await waitMap(page)
 })
 
-test('cari perangkat lewat IP lalu tampil di peta', async ({ page }) => {
+test('cari perangkat lalu tampil di peta', async ({ page }) => {
   await openTwin(page, { b: LTT.id, floor: 0 })
   // Ponsel: panel bawah mulai di posisi intip, kolom cari baru terlihat setelah panel diperluas
   if (isMobile(page)) await visibleButton(page, 'Perluas panel').click()
   const cari = page.getByRole('searchbox', { name: 'Cari perangkat, IP, MAC, atau ruangan' }).filter({ visible: true }).first()
-  await cari.fill('10.0.1.13')
-  const hit = page.locator('#search-hit-0')
-  await expect(hit).toContainText('AP 6')
+  await cari.fill('AP 6')
+  // Data seed punya beberapa perangkat dengan IP sama, jadi cari lewat nama dan pilih hasil yang tepat
+  const hit = page.locator('[id^="search-hit-"]', { hasText: /AP 6(?!\d)/ }).first()
+  await expect(hit).toContainText('10.0.1.13')
   await hit.click()
   // Popup peta menampilkan nama perangkat terpilih (desktop dan ponsel)
   await expect(page.locator('.maplibregl-popup')).toContainText('AP 6')

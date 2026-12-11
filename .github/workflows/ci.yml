@@ -81,7 +81,9 @@ jobs:
         run: docker build -t campus-netmap:ci .
       - name: Smoke test /healthz
         run: |
-          docker run -d --name netmap-smoke -p 127.0.0.1:5173:5173 campus-netmap:ci
+          # Database kosong butuh admin pertama, kalau tidak server berhenti saat start
+          docker run -d --name netmap-smoke -p 127.0.0.1:5173:5173 \
+            -e NETMAP_USER=smoke-admin -e NETMAP_PASS="$(openssl rand -hex 16)" campus-netmap:ci
           for i in $(seq 1 30); do
             if curl -fsS http://127.0.0.1:5173/healthz; then echo; echo "healthz ok"; exit 0; fi
             sleep 2
