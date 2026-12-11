@@ -64,12 +64,13 @@ function touchSteps(ed: Ed): Step[] {
   ]
   if (!n) return []
   if (ed.tool === 'poly' || ed.tool === 'bpoly') return [
-    { label: 'Undo titik', run: () => ed.popDraft() },
-    { label: 'Buat', primary: true, disabled: n < 3, run: () => ed.finishPoly() },
+    { label: 'Undo titik', run: () => { ed.setNumInput(''); ed.popDraft() } },
+    // ukuran yang sudah diketik dijadikan titik dulu (seperti Enter), lalu bentuk ditutup
+    { label: 'Buat', primary: true, disabled: n < 3, run: () => { if (useEditor.getState().numInput) useEditor.getState().commitTyped(); useEditor.getState().finishPoly() } },
     { label: 'Batal', run: () => ed.cancelDraft() },
   ]
   if (ed.tool === 'split' || ed.tool === 'ruler') return [
-    { label: 'Undo titik', run: () => ed.popDraft() },
+    { label: 'Undo titik', run: () => { ed.setNumInput(''); ed.popDraft() } },
     { label: 'Batal', run: () => ed.cancelDraft() },
   ]
   return [{ label: 'Batal', run: () => ed.cancelDraft() }] // rect, brect, stair, void: baru satu sudut

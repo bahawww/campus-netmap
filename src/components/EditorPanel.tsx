@@ -25,10 +25,19 @@ function MobileSheet({ ctx, topHost }: { ctx: EditorCtx; topHost?: HTMLElement |
   const { ed, showData, setShowData } = ctx
   // Bantuan / Data & riwayat dibuka dari menu ⋮ atau palette: tampil di tab Lainnya
   useEffect(() => { if (ed.help || showData) setTab('lainnya') }, [ed.help, showData, setTab])
-  // Pindah dari Lainnya: tutup bantuan/data supaya tab lain tidak tertimpa
-  useEffect(() => { if (tab !== 'lainnya') { if (useEditor.getState().help) useEditor.getState().setHelp(false); setShowData(false) } }, [tab, setShowData])
+  // Pindah DARI Lainnya: tutup bantuan/data supaya tab lain tidak tertimpa (bukan saat pasang pertama)
+  const prevTab = useRef(tab)
+  useEffect(() => {
+    if (prevTab.current === 'lainnya' && tab !== 'lainnya') { if (useEditor.getState().help) useEditor.getState().setHelp(false); setShowData(false) }
+    prevTab.current = tab
+  }, [tab, setShowData])
+  // Mode gedung tidak punya pohon Lapisan
+  const rooms = ed.mode !== 'building'
+  useEffect(() => { if (!rooms && tab === 'lapisan') setTab(null) }, [rooms, tab, setTab])
   useEffect(() => { if (!tab) setFull(false); requestAnimationFrame(refitMap) }, [tab, full])
-  if (!tab) return topHost ? createPortal(<TopRight ctx={ctx} mobile />, topHost) : null
+  // Bilah atas selalu di posisi pohon yang sama: membuka/menutup lembar tidak me-remount-nya (menu ⋮ dan konfirmasi tetap)
+  const top = topHost && createPortal(<TopRight ctx={ctx} mobile />, topHost)
+  if (!tab) return <>{top}</>
 
   const startDrag = (e: React.PointerEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).closest('button') || window.matchMedia('(max-height: 500px)').matches) return
@@ -57,7 +66,7 @@ function MobileSheet({ ctx, topHost }: { ctx: EditorCtx; topHost?: HTMLElement |
     : <MobileMore ctx={ctx} />
   return (
     <>
-      {topHost && createPortal(<TopRight ctx={ctx} mobile />, topHost)}
+      {top}
       <section
         ref={ref}
         aria-label={title}

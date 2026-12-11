@@ -165,6 +165,7 @@ export function TopRight({ ctx, mobile }: { ctx: EditorCtx; mobile?: boolean }) 
           // tersimpan = keadaan biasa, cukup dibacakan; ikon hanya muncul saat menyambung / offline supaya pemilih gedung lega
           <span role="status" aria-label={st.label} title={st.title} className={cx('grid shrink-0 place-items-center', st.textCls, st.label === 'Tersimpan' ? 'sr-only' : 'size-6')}>
             <st.Icon aria-hidden="true" className={cx('size-4', st.iconCls)} />
+            <span className="sr-only">{st.label}</span>
           </span>
         ) : (
           <span role="status" aria-label={st.label} className={cx('flex items-center gap-1.5 text-caption font-title whitespace-nowrap', st.textCls, 'mr-auto')} title={st.title}>

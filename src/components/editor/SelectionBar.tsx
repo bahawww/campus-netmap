@@ -1,10 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useUndo } from '../../collab'
 import { useDataStore } from '../../dataStore'
 import { editorActions } from '../../editorActions'
 import { menuItems, menuKind } from '../../editorMenu'
 import { useEditor } from '../../editorStore'
-import { Copy, Lock, MoreHorizontal, MousePointer2, RotateCw, Trash, X, type Icon } from '../../icons'
+import { Copy, ListChecks, MoreHorizontal, RotateCw, Trash, X, type Icon } from '../../icons'
 import { cx, floating } from '../../ui'
 import { ActionRow } from './kit'
 
@@ -13,7 +13,6 @@ const QUICK: { id: string; label: string; icon: Icon; danger?: boolean }[] = [
   { id: 'delete', label: 'Hapus', icon: Trash, danger: true },
   { id: 'duplicate', label: 'Duplikat', icon: Copy },
   { id: 'rotate-cw', label: 'Putar', icon: RotateCw },
-  { id: 'lock', label: 'Kunci', icon: Lock },
 ]
 
 const btn = 'grid size-11 flex-none cursor-pointer place-items-center rounded-ctl transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) enabled:hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-accent) disabled:cursor-default disabled:opacity-40'
@@ -27,11 +26,13 @@ export default function SelectionBar() {
   const canUndo = useUndo((s) => s.canUndo)
   const canRedo = useUndo((s) => s.canRedo)
   const data = useDataStore((s) => s.data)
-  if (!editing || !ids.length) return null
+  const empty = !editing || !ids.length
+  useEffect(() => { if (empty) setMore(false) }, [empty]) // pilihan berikutnya mulai tertutup
+  if (empty) return null
 
   const all = editorActions()
   const quick = QUICK.map((q) => ({ ...q, act: all.find((a) => a.id === q.id) }))
-  const rest = menuItems(menuKind(ids, data), all, { undo: canUndo, redo: canRedo }).filter((i) => !i.disabled)
+  const rest = menuItems(menuKind(ids, data), all, { undo: canUndo, redo: canRedo }).filter((i) => !i.disabled && i.id !== 'undo' && i.id !== 'redo' && !QUICK.some((q) => q.id === i.id)) // urungkan/ulangi ada di bilah atas
 
   return (
     <div className="pointer-events-auto w-full">
@@ -44,7 +45,7 @@ export default function SelectionBar() {
             </button>
           ))}
           <button type="button" aria-label="Pilih banyak" aria-pressed={multiTap} title="Ketuk objek untuk menambah atau mengurangi pilihan" onClick={() => useEditor.getState().setMultiTap(!multiTap)} className={cx(btn, multiTap ? 'bg-(--color-surface-accent) text-(--color-accent)' : 'text-(--color-fg)')}>
-            <MousePointer2 aria-hidden="true" className="size-5" />
+            <ListChecks aria-hidden="true" className="size-5" />
           </button>
           <button type="button" aria-label="Aksi lain" aria-expanded={more} title="Aksi lain" onClick={() => setMore((m) => !m)} className={cx(btn, more ? 'bg-(--color-surface-accent) text-(--color-accent)' : 'text-(--color-fg)')}>
             <MoreHorizontal aria-hidden="true" className="size-5" />

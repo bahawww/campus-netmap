@@ -848,6 +848,9 @@ export const useEditorStable = () => useEditor(useShallow((s): Stable => {
   return rest
 }))
 
+// "Pilih banyak" (ponsel) mati setiap kali pilihan jadi kosong, dari jalur mana pun (hapus, toggle terakhir, prune di bawah)
+useEditor.subscribe((s) => { if (s.multiTap && !s.selectedIds.length) useEditor.setState({ multiTap: false }) })
+
 // Data berubah (undo, hapus oleh orang lain, potong/gabung): buang id terpilih yang objeknya sudah tidak ada
 useDataStore.subscribe((s, prev) => {
   const d = s.data, sel = useEditor.getState().selectedIds

@@ -1,4 +1,4 @@
-import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { ChevronDown, ChevronUp, Eye, FlaskConical, History, MapPin, MoreHorizontal, PanelLeftOpen, PencilRuler } from '../icons'
 import { useShallow } from 'zustand/react/shallow'
 import { buildGraph, impactOf, useAnalysis } from '../analysis'
@@ -120,15 +120,9 @@ function useSidebar() {
 const VIEW_MQ = '(max-width: 700px)'
 const EDIT_MQ = '(max-width: 700px), (pointer: coarse) and (max-height: 500px)'
 function useMobile(q = VIEW_MQ) {
-  const [m, setM] = useState(() => window.matchMedia(q).matches)
-  useEffect(() => {
-    const mq = window.matchMedia(q)
-    setM(mq.matches)
-    const on = () => setM(mq.matches)
-    mq.addEventListener('change', on)
-    return () => mq.removeEventListener('change', on)
-  }, [q])
-  return m
+  // dibaca sinkron: saat query berganti (masuk/keluar edit) render pertama sudah memakai hasil query baru
+  const sub = useCallback((cb: () => void) => { const mq = window.matchMedia(q); mq.addEventListener('change', cb); return () => mq.removeEventListener('change', cb) }, [q])
+  return useSyncExternalStore(sub, () => window.matchMedia(q).matches)
 }
 
 const VIEW_OPTS = ['peta', 'topologi'] as const
@@ -728,7 +722,7 @@ function TwinBody() {
       {showBottomDock && (
         <div
           ref={edDesk ? setDockEl : undefined}
-          className={cx('pointer-events-none absolute bottom-3 z-6 flex flex-col items-center gap-2 px-3 right-0', !editing && 'max-[700px]:bottom-8')}
+          className={cx('pointer-events-none absolute bottom-3 flex flex-col items-center gap-2 px-3 right-0', !editing && 'max-[700px]:bottom-8', editing && mobile ? 'z-7 [@media(max-height:500px)]:pr-19' : 'z-6')}
           style={{ left: padLeft, right: edDesk ? padRight : 0 }}
         >
           {showFollow && (

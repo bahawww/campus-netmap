@@ -59,6 +59,7 @@ export {
   Keyboard,
   KeyRound,
   Layers,
+  ListChecks,
   LayoutGrid,
   Loader2,
   Lock,

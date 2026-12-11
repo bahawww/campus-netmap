@@ -68,7 +68,7 @@ function ToolOptions({ lockAction, bmode, mobile = false }: { lockAction?: Edito
       aria-label="Opsi alat"
       className={mobile
         // baris sendiri di atas strip alat, bergulir horizontal; kontrol ≥44 px (input/tombol di dalamnya)
-        ? 'flex w-full min-w-0 snap-x items-center gap-2 overflow-x-auto border-b border-(--color-border) px-2 py-1.5 [scrollbar-width:none] *:shrink-0 *:snap-start [&_button]:min-h-11 [&_input]:min-h-11'
+        ? 'flex w-full min-w-0 snap-x items-center gap-2 overflow-x-auto border-b border-(--color-border) px-2 py-1.5 [scrollbar-width:none] *:shrink-0 *:snap-start [&_button]:min-h-11 [&_input]:min-h-11 [@media(max-height:500px)]:w-auto [@media(max-height:500px)]:max-w-[55%] [@media(max-height:500px)]:border-b-0 [@media(max-height:500px)]:border-l'
         : cx(
           'flex min-w-0 items-center gap-2 *:shrink-0', // opsi tidak dipadatkan sampai labelnya terpotong; baris bergulir di ponsel
           wide
@@ -130,9 +130,9 @@ export default function Toolbar({ side = 'top', mobile = false }: { side?: 'top'
   if (mobile) {
     return (
       <div className="@container pointer-events-none flex w-full flex-col items-center">
-        <div className={cx(floating, 'pointer-events-auto flex w-full min-w-0 flex-col overflow-hidden')}>
+        <div className={cx(floating, 'pointer-events-auto flex w-full min-w-0 flex-col overflow-hidden [@media(max-height:500px)]:flex-row-reverse [@media(max-height:500px)]:items-center')}>
           <ToolOptions lockAction={lockAction} bmode={bmode} mobile />
-          <div ref={scrollRef} className="w-full snap-x overflow-x-auto px-1 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">{dock}</div>
+          <div ref={scrollRef} className="w-full min-w-0 snap-x overflow-x-auto px-1 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [@media(max-height:500px)]:flex-1">{dock}</div>
         </div>
       </div>
     )
