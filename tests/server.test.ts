@@ -14,7 +14,7 @@ const dir = mkdtempSync(join(tmpdir(), 'netmap-test-'))
 let proc: ChildProcess
 
 const start = () => new Promise<void>((ok, bad) => {
-  proc = spawn(process.execPath, ['server/index.ts'], { env: { ...process.env, NETMAP_DATA: dir, PORT: String(PORT), HOST: '127.0.0.1', NETMAP_USER: 'admin', NETMAP_PASS: 'adminpass123', NETMAP_PROBE_TOKEN: 'probe-token-0123456789' }, stdio: ['ignore', 'pipe', 'pipe'] })
+  proc = spawn(process.execPath, ['server/index.ts'], { env: { ...process.env, NETMAP_DATA: dir, PORT: String(PORT), HOST: '127.0.0.1', NETMAP_USER: 'admin', NETMAP_PASS: 'adminpass123', NETMAP_PROBE_TOKEN: 'probe-token-0123456789', NETMAP_COLLAB_RECHECK_MS: '200' }, stdio: ['ignore', 'pipe', 'pipe'] })
   const t = setTimeout(() => bad(new Error('server tidak start')), 15_000)
   proc.stdout!.on('data', (d) => { if (String(d).includes('netmap: http')) { clearTimeout(t); ok() } })
   proc.stderr!.on('data', (d) => { if (!/ExperimentalWarning|trace-warnings|tolak/.test(String(d))) process.stderr.write(d) })
@@ -84,6 +84,23 @@ describe('server mandiri', { timeout: 20_000 }, () => { // scrypt login + server
     await Promise.race([closed, wait(3000).then(() => { throw new Error('socket tidak ditutup') })])
     c.provider.destroy()
     expect((await fetch(`${BASE}/api/status`, { headers: cookieOf(sid) })).status).toBe(401)
+  })
+
+  it('sesi kedaluwarsa (tanpa logout) menutup socket /collab dalam satu putaran cek ulang (audit S5)', async () => {
+    expect((await usersPost(admin, { op: 'add', username: 'kedaluwarsa', name: 'Exp', role: 'editor', pass: 'password123' })).status).toBe(200)
+    const sid = (await login('kedaluwarsa', 'password123'))!
+    const c = connect(sid)
+    await c.synced
+    const closed = new Promise<void>((ok) => c.provider.on('connection-close', (e: { code?: number } | null) => { if (e?.code === 4401) ok() }))
+    await wait(500)
+    expect(c.provider.wsconnected).toBe(true) // sesi masih sah: tetap tersambung melewati beberapa cek ulang
+    const { DatabaseSync } = await import('node:sqlite')
+    const sq = new DatabaseSync(join(dir, 'netmap.db'))
+    sq.prepare("UPDATE sessions SET expires = 0 WHERE user_id = (SELECT id FROM users WHERE username = 'kedaluwarsa')").run()
+    sq.close()
+    await Promise.race([closed, wait(3000).then(() => { throw new Error('socket tidak ditutup setelah sesi kedaluwarsa') })])
+    c.provider.destroy()
+    expect((await usersPost(admin, { op: 'delete', id: await idOf('kedaluwarsa') })).status).toBe(200)
   })
 
   it('POST dari origin lain ditolak', async () => {

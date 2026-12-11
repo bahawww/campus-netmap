@@ -75,6 +75,8 @@ Variabel lingkungan:
 | `NETMAP_DATA` | Folder data (di image: `/data`) |
 | `NETMAP_USER`, `NETMAP_PASS` | Admin pertama, hanya dipakai saat tabel pengguna kosong |
 | `NETMAP_PROBE_TOKEN` | Token probe (≥ 16 karakter). Diisi = mode probe |
+| `NETMAP_COOKIE_SECURE` | `1` = cookie sesi selalu ber-flag `Secure` (pasang di produksi yang diakses lewat HTTPS). Kosong = `Secure` hanya bila proxy mengirim `X-Forwarded-Proto: https` |
+| `NETMAP_COLLAB_RECHECK_MS` | Selang cek ulang sesi untuk socket `/collab` yang terbuka (bawaan 60000). Sesi kedaluwarsa, dihapus, atau berganti peran = socket ditutup |
 | `NETMAP_TELEGRAM_TOKEN`, `NETMAP_TELEGRAM_CHAT` | Notifikasi UP/DOWN (opsional) |
 | `NETMAP_ESCALATE_MIN` | Alarm open yang belum di-ack dikirim ulang tiap N menit, maks 3 kali (bawaan 15, 0 = mati) |
 | `NETMAP_TELEGRAM_ESCALATE_CHAT` | Chat Telegram khusus eskalasi (opsional; kosong = chat biasa) |

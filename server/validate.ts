@@ -54,7 +54,7 @@ const sectionState = (s: V) =>
 
 const CHECKS: Record<Kind, Check> = {
   buildings: (v) => first(
-    need(id(v.id) && str(v.name) && pt(v.center) && num(v.zoom) && pts(v.outline, 3) && opt(v.holes, (h) => Array.isArray(h) && h.length <= 100 && h.every((r) => pts(r, 3))) &&
+    need(id(v.id) && str(v.name) && pt(v.center) && inRange(1, 22)(v.zoom) && pts(v.outline, 3) && opt(v.holes, (h) => Array.isArray(h) && h.length <= 100 && h.every((r) => pts(r, 3))) &&
       Array.isArray(v.floors) && v.floors.length >= 1 && v.floors.length <= 200 && v.floors.every(floor) && opt(v.color, color) &&
       opt(v.facade, oneOf('auto', 'glass', 'none')) && opt(v.columns, oneOf('auto', 'corners', 'none')), 'gedung tidak valid'),
     need(!Array.isArray(v.floors) || new Set(v.floors.map((f) => (isObj(f) ? f.level : f))).size === v.floors.length, 'level lantai ganda')),
@@ -62,7 +62,7 @@ const CHECKS: Record<Kind, Check> = {
     const p = props(v), g = v.geometry as Record<string, V> | undefined
     return first(feature(v, 'Polygon'), placed(p),
       need(Array.isArray(g?.coordinates) && (g.coordinates as V[]).length >= 1 && (g.coordinates as V[]).length <= 100 && (g.coordinates as V[]).every((r) => pts(r, 4)), 'poligon tidak valid'),
-      need(oneOf('room', 'corridor', 'stair', 'void')(p.kind) && str(p.name) && opt(p.stair, id) && opt(p.seq, int) && opt(p.shape, oneOf('straight', 'landing', 'u')) && opt(p.code, (x) => str(x, 40)) && opt(p.use, (x) => str(x, 100)) && opt(p.capacity, num) && opt(p.color, color) && opt(p.wallMat, oneOf('drywall', 'brick', 'concrete', 'glass')) && opt(p.walls3d, (x) => typeof x === 'boolean'), 'properti ruangan tidak valid'))
+      need(oneOf('room', 'corridor', 'stair', 'void')(p.kind) && str(p.name) && opt(p.stair, id) && opt(p.seq, int) && opt(p.shape, oneOf('straight', 'landing', 'u')) && opt(p.code, (x) => str(x, 40)) && opt(p.use, (x) => str(x, 100)) && opt(p.capacity, inRange(0, 100_000)) && opt(p.color, color) && opt(p.wallMat, oneOf('drywall', 'brick', 'concrete', 'glass')) && opt(p.walls3d, (x) => typeof x === 'boolean'), 'properti ruangan tidak valid'))
   },
   devices: (v) => {
     const p = props(v), g = v.geometry as Record<string, V> | undefined
@@ -96,7 +96,14 @@ const CHECKS: Record<Kind, Check> = {
 // Relasi: entitas harus menunjuk ke gedung/perangkat/ruangan yang ada (dicek terhadap isi dokumen setelah transaksi)
 function relation(doc: Doc, kind: Kind, v: Record<string, V>, old?: V): string | null {
   const has = (k: Kind, key: V) => doc.getMap(k).has(String(key))
-  if (kind === 'views') return v.bid ? need(has('buildings', v.bid), 'gedung tampilan tidak ada') : null
+  if (kind === 'views') {
+    if (!v.bid) return null
+    const vb = doc.getMap('buildings').get(String(v.bid))
+    // lantai preset harus ada di gedungnya (audit S7); preset lama yang levelnya tidak berubah tetap boleh diedit (ganti nama)
+    const vo = isObj(old) && old.bid === v.bid && old.level === v.level
+    const lvOk = vo || !isObj(vb) || !Array.isArray(vb.floors) || vb.floors.some((f) => isObj(f) && f.level === v.level)
+    return first(need(has('buildings', v.bid), 'gedung tampilan tidak ada'), need(lvOk, 'lantai tampilan tidak ada di gedung'))
+  }
   if (kind === 'links') return first(need(has('devices', v.a) && has('devices', v.b), 'ujung kabel tidak ada'), need(String(v.a) !== String(v.b), 'kabel ke perangkat itu sendiri'))
   if (kind === 'buildings') {
     // unik + semuanya di [0, n) = tepat 0..n-1 (pigeonhole). Gedung lama yang belum kontigu (data/restore lama) tetap boleh diedit:
