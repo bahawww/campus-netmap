@@ -7,9 +7,10 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 let clientIp: typeof import('../server/auth.ts').clientIp
 let safeReturnTo: typeof import('../server/auth.ts').safeReturnTo
 let loginPage: typeof import('../server/auth.ts').loginPage
+let ICON_V: string
 beforeAll(async () => {
   process.env.NETMAP_DATA = mkdtempSync(join(tmpdir(), 'netmap-auth-'))
-  ;({ clientIp, safeReturnTo, loginPage } = await import('../server/auth.ts'))
+  ;({ clientIp, safeReturnTo, loginPage, ICON_V } = await import('../server/auth.ts'))
 })
 afterEach(() => { delete process.env.NETMAP_TRUST_PROXY })
 
@@ -72,12 +73,21 @@ describe('halaman server (login)', () => {
     expect(html).toContain('sinkron dengan tokens.css')
     expect(html).toContain('class="login"')
     expect(html).not.toContain('login-art')
-    // Opsi F: satu-satunya SVG adalah deretan gedung isometrik (hiasan) di dasar halaman, di luar form
-    expect(html.match(/<svg/g)?.length).toBe(1)
+    // Opsi F: dua SVG saja, logo Cermin Kembar di judul dan deretan gedung isometrik (hiasan) di dasar halaman
+    expect(html.match(/<svg/g)?.length).toBe(2)
     expect(html).toMatch(/<\/form><svg class="skyline" viewBox="0 0 1200 200" aria-hidden="true" focusable="false">/)
     expect(html).not.toContain('class="eye"')
     expect(html).not.toContain('topo-img')
-    expect(html).toMatch(/<div class="brand"><img class="brand-logo" src="\/favicon\.svg"[^>]*><h1>NetTwin Kampus<\/h1>/)
+    // Logo ditanam langsung (bukan /favicon.svg) supaya cache browser tidak menampilkan logo kubus lama
+    expect(html).toMatch(/<div class="brand"><svg class="brand-logo" viewBox="0 0 64 64" width="40" height="40" aria-hidden="true" focusable="false">[^]*?<\/svg><h1>NetTwin Kampus<\/h1>/)
+    expect(html).toContain('M29.6 5.4L29.6 58.6L7.75 46L7.75 18Z')
+    expect(html).toContain('M34.4 5.4L56.25 18L56.25 46L34.4 58.6ZM39.86 45.3L50.79 39L50.79 25L39.86 18.7Z')
+    expect(html).not.toContain('<img class="brand-logo"')
+    expect(html).toContain('.brand-logo{width:40px;height:40px;display:block;flex:none;fill:var(--acc)}')
+    // Ikon tab memakai ?v= agar browser mengambil logo baru, bukan salinan lama di cache
+    expect(html).toContain(`href="/favicon.svg?v=${ICON_V}"`)
+    expect(html).toContain(`href="/favicon.ico?v=${ICON_V}"`)
+    expect(html).toContain(`href="/apple-touch-icon.png?v=${ICON_V}"`)
     expect(html).toContain('border-radius:16px')
     expect(html).toContain('--field:#F5F6F8')
     expect(html).toContain('--cta:#4962D1')
