@@ -1,5 +1,6 @@
 import { bbox, linkPath, mPerDeg, open, type Pt } from './geo'
-import { stairInfo, stairLines } from './stairs'
+import { stairInfo } from './stairs'
+import { stairPlan2d } from './stairPlan2d'
 import { linkMeta } from './links'
 import { cableBom } from './poe'
 import type { Data } from './dataStore'
@@ -166,14 +167,22 @@ export async function exportPdf(d: Data, only?: { building: string }, live: Reco
         if (p.kind === 'void') { doc.setDrawColor(...hex(PDF_PAL.room.voidHatch)); doc.line(X([bb.minX, 0]), Y([0, bb.maxY]), X([bb.maxX, 0]), Y([0, bb.minY])); doc.line(X([bb.minX, 0]), Y([0, bb.minY]), X([bb.maxX, 0]), Y([0, bb.maxY])) }
         else if (p.kind !== 'corridor' && p.name) { doc.setFontSize(6); doc.setTextColor(...hex(PDF_PAL.room.text)); doc.text(p.name, cx, cy, { align: 'center', maxWidth: Math.abs(X([bb.maxX, 0]) - X([bb.minX, 0])) }) }
       }
-      // Anak tangga + panah arah dari lantai ini (bagian bordes tanpa garis)
-      doc.setLineWidth(0.15)
+      // Simbol denah tangga (src/stairPlan2d.ts): injakan, garis potong, garis jalan + panah, bagian di atas bidang potong putus-putus, teks NAIK/TURUN
       for (const f of d.rooms.features.filter(here)) {
         const p = f.properties, it = info.get(p.id)
         if (p.kind !== 'stair') continue
+        const plan = stairPlan2d(f, it)
         doc.setDrawColor(...hex(PDF_PAL.room.stairLine))
-        for (const line of stairLines(f, it)) line.slice(1).forEach((q, i) => doc.line(X(line[i]), Y(line[i]), X(q), Y(q)))
+        for (const l of plan.lines) {
+          doc.setLineWidth(l.role === 'walk' || l.role === 'head' ? 0.22 : 0.15)
+          doc.setLineDashPattern(l.role === 'hidden' ? [0.6, 0.4] : [], 0)
+          l.coords.slice(1).forEach((q, i) => doc.line(X(l.coords[i]), Y(l.coords[i]), X(q), Y(q)))
+        }
+        doc.setLineDashPattern([], 0)
+        doc.setFontSize(Math.min(5, Math.max(2.5, 0.28 * s * 2.835))); doc.setTextColor(...hex(PDF_PAL.room.stairLine)) // ±28 cm di kertas (1 mm = 2,835 pt)
+        for (const t of plan.labels) doc.text(t.text, X(t.pt), Y(t.pt), { align: 'center', baseline: 'middle', angle: -t.angleDeg })
       }
+      doc.setLineWidth(0.15)
       // Pintu
       doc.setDrawColor(...hex(PDF_PAL.room.door)); doc.setLineWidth(0.7)
       for (const f of d.doors.features.filter(here)) { const [a, c] = f.geometry.coordinates as Pt[]; doc.line(X(a), Y(a), X(c), Y(c)) }

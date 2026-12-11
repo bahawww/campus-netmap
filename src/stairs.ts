@@ -1,5 +1,6 @@
-import { bbox, center, mPerDeg, open, orientStair, rectRing, stairRails, stairRun, stairSteps, type Pt } from './geo'
+import { bbox, center, mPerDeg, open, orientStair, rectRing, stairRails, stairRun, type Pt } from './geo'
 import { floorH, riseBetween } from './links'
+import { stairPlan2d } from './stairPlan2d'
 import { stairLayout, stairNote, type Flight, type Landing, type StairLayout, type StairPref } from '../server/stairCalc.ts'
 import type { Building, Rooms, RoomProps, StairShape } from './types'
 import { uid } from './uid'
@@ -117,10 +118,10 @@ export function stairSpec(p: Pick<RoomProps, 'shape' | 'ramp' | 'axis' | 'rev' |
 
 // Arah dari lantai ini: naik kalau masih ada lantai di atas, turun kalau ini ujung atas
 export const stairDir = (it: StairInfo | undefined) => (it?.above !== undefined ? 'up' as const : it?.below !== undefined ? 'down' as const : 'none' as const)
-// Garis anak tangga + panah semua lajur salinan ini (peta & PDF)
+// Garis denah tangga salinan ini yang tampak (garis penuh): injakan, tepi, celah, garis potong, garis jalan + panah (PDF, pemanggil lama).
+// Simbol lengkap (termasuk bagian putus-putus di atas bidang potong dan teks NAIK/TURUN): stairPlan2d di src/stairPlan2d.ts.
 export function stairLines(f: Room, it: StairInfo | undefined): Pt[][] {
-  const g = stairGeoOf(f, it), dir = stairDir(it)
-  return g.flights.flatMap((q) => stairSteps(q.pts, { ramp: f.properties.ramp, axis: alongFirst(q.pts), dir, n: q.f.risers ? Math.max(q.f.risers - 1, 1) : undefined }))
+  return stairPlan2d(f, it).lines.filter((l) => l.role !== 'hidden').map((l) => l.coords)
 }
 
 // ---- Migrasi v2: rantai segmen (`seq`, bordes `flat` terpisah) → jejak + rentang + bentuk. Deterministik (hanya dari data).
