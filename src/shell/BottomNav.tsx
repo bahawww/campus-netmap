@@ -27,7 +27,8 @@ export function BottomNav() {
   const openAlarms = useAlarms((s) => s.active.filter(isOpen).length)
   return (
     <nav aria-label="Navigasi utama ponsel" className="relative z-7 flex-none border-t border-(--color-border) bg-(--color-bg) pb-[env(safe-area-inset-bottom)] lg:hidden">
-      <ul className="grid h-14 grid-cols-5">
+      {/* Layar pendek (ponsel miring): ringkas tanpa label, sama dengan predikat max-height:500px editor */}
+      <ul className="grid h-14 grid-cols-5 [@media(max-height:500px)]:h-11">
         {ITEMS.map(({ href, label, icon: Ic, on }) => {
           const active = on.some((p) => isActive(path, p))
           const n = href === '/alarm' ? openAlarms : 0
@@ -46,7 +47,7 @@ export function BottomNav() {
                 <span className={cx('grid h-7 w-14 place-items-center rounded-full transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out)', active && 'bg-(--color-surface-accent)')}>
                   <Ic aria-hidden="true" className="size-5" />
                 </span>
-                <span>{label}</span>
+                <span className="[@media(max-height:500px)]:sr-only">{label}</span>
                 {n > 0 && (
                   <span aria-hidden="true" className="absolute top-1.5 left-[calc(50%+10px)] min-w-4 rounded-full bg-(--color-error-fill) px-1 text-center text-micro leading-4 text-(--color-on-fill) tabular-nums">{n > 99 ? '99+' : n}</span>
                 )}
