@@ -1,125 +1,131 @@
-// Semua ikon app: Solar (gaya Linear), diekspor dengan nama lama dari lucide supaya pemanggil cukup ganti path impor.
-// Ganti ikon cukup di sini. Nama Solar: https://solar-icons.vercel.app
+// Semua ikon app: Lucide. Ganti ikon cukup di sini. Nama: https://lucide.dev/icons
 import type { ComponentType, SVGProps } from 'react'
 
 export type Icon = ComponentType<SVGProps<SVGSVGElement>>
 
-export { PulseIcon as Activity } from '@solar-icons/react/linear/pulse'
-export { DangerCircleIcon as AlertCircle } from '@solar-icons/react/linear/danger-circle'
-export { DangerIcon as AlertOctagon } from '@solar-icons/react/linear/danger'
-export { DangerTriangleIcon as AlertTriangle } from '@solar-icons/react/linear/danger-triangle'
-export { AlignHorizontalCenterIcon as AlignCenterHorizontal } from '@solar-icons/react/linear/align-horizontal-center'
-export { AlignVerticalCenterIcon as AlignCenterVertical } from '@solar-icons/react/linear/align-vertical-center'
-export { AlignBottomIcon as AlignEndHorizontal } from '@solar-icons/react/linear/align-bottom'
-export { AlignRightIcon as AlignEndVertical } from '@solar-icons/react/linear/align-right'
-export { AlignHorizontalSpacingIcon as AlignHorizontalSpaceAround } from '@solar-icons/react/linear/align-horizontal-spacing'
-export { AlignTopIcon as AlignStartHorizontal } from '@solar-icons/react/linear/align-top'
-export { AlignLeftIcon as AlignStartVertical } from '@solar-icons/react/linear/align-left'
-export { AlignVerticalSpacingIcon as AlignVerticalSpaceAround } from '@solar-icons/react/linear/align-vertical-spacing'
-export { ArrowDownIcon as ArrowDown } from '@solar-icons/react/linear/arrow-down'
-export { ArrowLeftIcon as ArrowLeft } from '@solar-icons/react/linear/arrow-left'
-export { ArrowRightIcon as ArrowRight } from '@solar-icons/react/linear/arrow-right'
-export { ArrowUpIcon as ArrowUp } from '@solar-icons/react/linear/arrow-up'
-export { SortVerticalIcon as ArrowUpDown } from '@solar-icons/react/linear/sort-vertical'
-export { ArrowRightUpIcon as ArrowUpRight } from '@solar-icons/react/linear/arrow-right-up'
-export { Buildings2Icon as Building2 } from '@solar-icons/react/linear/buildings-2'
-export { PlugIcon as Cable } from '@solar-icons/react/linear/plug'
-export { CheckIcon as Check } from '@solar-icons/react/linear/check'
-export { CheckCircleIcon as CheckCircle2 } from '@solar-icons/react/linear/check-circle'
-export { AltArrowDownIcon as ChevronDown } from '@solar-icons/react/linear/alt-arrow-down'
-export { AltArrowRightIcon as ChevronRight } from '@solar-icons/react/linear/alt-arrow-right'
-export { AltArrowUpIcon as ChevronUp } from '@solar-icons/react/linear/alt-arrow-up'
-export { DangerCircleIcon as CircleAlert } from '@solar-icons/react/linear/danger-circle'
-export { QuestionCircleIcon as CircleHelp } from '@solar-icons/react/linear/question-circle'
-export { CompassIcon as Compass } from '@solar-icons/react/linear/compass'
-export { CopyIcon as Copy } from '@solar-icons/react/linear/copy'
-export { RulerAngularIcon as CornerDownRight } from '@solar-icons/react/linear/ruler-angular'
-export { TargetIcon as Crosshair } from '@solar-icons/react/linear/target'
-export { DatabaseIcon as Database } from '@solar-icons/react/linear/database'
-export { DoorClosedIcon as DoorOpen } from '@solar-icons/react/linear/door-closed'
-export { DownloadIcon as Download } from '@solar-icons/react/linear/download'
-export { SquareArrowRightUpIcon as ExternalLink } from '@solar-icons/react/linear/square-arrow-right-up'
-export { EyeIcon as Eye } from '@solar-icons/react/linear/eye'
-export { EyeClosedIcon as EyeOff } from '@solar-icons/react/linear/eye-closed'
-export { FileSpreadsheetIcon as FileSpreadsheet } from '@solar-icons/react/linear/file-spreadsheet'
-export { FileTextIcon as FileText } from '@solar-icons/react/linear/file-text'
-export { TestTubeIcon as FlaskConical } from '@solar-icons/react/linear/test-tube'
-export { FlipHorizontalIcon as FlipHorizontal2 } from '@solar-icons/react/linear/flip-horizontal'
-export { FlipVerticalIcon as FlipVertical2 } from '@solar-icons/react/linear/flip-vertical'
-export { ObjectScanIcon as Focus } from '@solar-icons/react/linear/object-scan'
-export { FootprintsIcon as Footprints } from '@solar-icons/react/linear/footprints'
-export { FrameIcon as Frame } from '@solar-icons/react/linear/frame'
-export { SpeedometerMiddleIcon as Gauge } from '@solar-icons/react/linear/speedometer-middle'
-export { QuestionCircleIcon as HelpCircle } from '@solar-icons/react/linear/question-circle'
-export { PenToolIcon as Hexagon } from '@solar-icons/react/linear/pen-tool'
-export { HistoryIcon as History } from '@solar-icons/react/linear/history'
-export { InfoCircleIcon as Info } from '@solar-icons/react/linear/info-circle'
-export { KeyboardIcon as Keyboard } from '@solar-icons/react/linear/keyboard'
-export { KeyIcon as KeyRound } from '@solar-icons/react/linear/key'
-export { LayersIcon as Layers } from '@solar-icons/react/linear/layers'
-export { WidgetIcon as LayoutGrid } from '@solar-icons/react/linear/widget'
-export { RefreshIcon as Loader2 } from '@solar-icons/react/linear/refresh'
-export { LockIcon as Lock } from '@solar-icons/react/linear/lock'
-export { LockUnlockedIcon as Unlock } from '@solar-icons/react/linear/lock-unlocked'
-export { LoginIcon as LogIn } from '@solar-icons/react/linear/login'
-export { LogoutIcon as LogOut } from '@solar-icons/react/linear/logout'
-export { MagnetIcon as Magnet } from '@solar-icons/react/linear/magnet'
-export { MapIcon as Map } from '@solar-icons/react/linear/map'
-export { MapPointIcon as MapPin } from '@solar-icons/react/linear/map-point'
-export { FullScreenIcon as Maximize } from '@solar-icons/react/linear/full-screen'
-export { MaximizeSquareIcon as Maximize2 } from '@solar-icons/react/linear/maximize-square'
-export { HamburgerMenuIcon as Menu } from '@solar-icons/react/linear/hamburger-menu'
-export { TableCellsMergeIcon as Merge } from '@solar-icons/react/linear/table-cells-merge'
-export { ChatSquareIcon as MessageSquare } from '@solar-icons/react/linear/chat-square'
-export { QuitFullScreenIcon as Minimize } from '@solar-icons/react/linear/quit-full-screen'
-export { MinusIcon as Minus } from '@solar-icons/react/linear/minus'
-export { MonitorIcon as Monitor } from '@solar-icons/react/linear/monitor'
-export { TvIcon as MonitorPlay } from '@solar-icons/react/linear/tv'
-export { MoonIcon as Moon } from '@solar-icons/react/linear/moon'
-export { MenuDotsIcon as MoreHorizontal } from '@solar-icons/react/linear/menu-dots'
-export { MenuDotsVerticalIcon as MoreVertical } from '@solar-icons/react/linear/menu-dots-vertical'
-export { CursorIcon as MousePointer2 } from '@solar-icons/react/linear/cursor'
-export { MoveIcon as Move } from '@solar-icons/react/linear/move'
-export { MoveHorizontalIcon as MoveHorizontal } from '@solar-icons/react/linear/move-horizontal'
-export { SidebarMinimalisticIcon as PanelLeft } from '@solar-icons/react/linear/sidebar-minimalistic'
-export { SidebarCloseIcon as PanelLeftClose } from '@solar-icons/react/linear/sidebar-close'
-export { SidebarOpenIcon as PanelLeftOpen } from '@solar-icons/react/linear/sidebar-open'
-export { PauseIcon as Pause } from '@solar-icons/react/linear/pause'
-export { RulerPenIcon as PencilRuler } from '@solar-icons/react/linear/ruler-pen'
-export { PlayIcon as Play } from '@solar-icons/react/linear/play'
-export { AddIcon as Plus } from '@solar-icons/react/linear/add'
-export { PrinterIcon as Printer } from '@solar-icons/react/linear/printer'
-export { QrCodeIcon as QrCode } from '@solar-icons/react/linear/qr-code'
-export { UndoRightIcon as Redo2 } from '@solar-icons/react/linear/undo-right'
-export { RefreshIcon as RefreshCw } from '@solar-icons/react/linear/refresh'
-export { RotateAnticlockwiseIcon as RotateCcw } from '@solar-icons/react/linear/rotate-anticlockwise'
-export { RotateClockwiseIcon as RotateCw } from '@solar-icons/react/linear/rotate-clockwise'
-export { RouteIcon as Route } from '@solar-icons/react/linear/route'
-export { WiFiRouterIcon as Router } from '@solar-icons/react/linear/wi-fi-router'
-export { ScissorsIcon as Scissors } from '@solar-icons/react/linear/scissors'
-export { RulerIcon as Ruler } from '@solar-icons/react/linear/ruler'
-export { MagnifierIcon as Search } from '@solar-icons/react/linear/magnifier'
-export { ServerIcon as Server } from '@solar-icons/react/linear/server'
-export { ShieldWarningIcon as ShieldAlert } from '@solar-icons/react/linear/shield-warning'
-export { ShieldCheckIcon as ShieldCheck } from '@solar-icons/react/linear/shield-check'
-export { TuningIcon as SlidersHorizontal } from '@solar-icons/react/linear/tuning'
-export { SparklesIcon as Sparkles } from '@solar-icons/react/linear/sparkles'
-export { RectangleIcon as Square } from '@solar-icons/react/linear/rectangle'
-export { SquareDashedIcon as SquareDashed } from '@solar-icons/react/linear/square-dashed'
-export { CloseSquareIcon as SquareX } from '@solar-icons/react/linear/close-square'
-export { SunIcon as Sun } from '@solar-icons/react/linear/sun'
-export { GraphDownIcon as TrendingDown } from '@solar-icons/react/linear/graph-down'
-export { GraphUpIcon as TrendingUp } from '@solar-icons/react/linear/graph-up'
-export { DangerTriangleIcon as TriangleAlert } from '@solar-icons/react/linear/danger-triangle'
-export { CupIcon as Trophy } from '@solar-icons/react/linear/cup'
-export { UndoLeftIcon as Undo2 } from '@solar-icons/react/linear/undo-left'
-export { UploadIcon as Upload } from '@solar-icons/react/linear/upload'
-export { UserPlusIcon as UserPlus } from '@solar-icons/react/linear/user-plus'
-export { UsersGroupRoundedIcon as Users } from '@solar-icons/react/linear/users-group-rounded'
-export { StructureIcon as Waypoints } from '@solar-icons/react/linear/structure'
-export { WiFiIcon as Wifi } from '@solar-icons/react/linear/wi-fi'
-export { WiFiOffIcon as WifiOff } from '@solar-icons/react/linear/wi-fi-off'
-export { WrenchIcon as Wrench } from '@solar-icons/react/linear/wrench'
-export { CloseIcon as X } from '@solar-icons/react/linear/close'
-export { CloseCircleIcon as XCircle } from '@solar-icons/react/linear/close-circle'
-export { LightningIcon as ZapOff } from '@solar-icons/react/linear/lightning'
+export {
+  Activity,
+  AlertCircle,
+  AlertOctagon,
+  AlertTriangle,
+  AlignCenterHorizontal,
+  AlignCenterVertical,
+  AlignEndHorizontal,
+  AlignEndVertical,
+  AlignHorizontalSpaceAround,
+  AlignStartHorizontal,
+  AlignStartVertical,
+  AlignVerticalSpaceAround,
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  ArrowUpDown,
+  ArrowUpRight,
+  Building2,
+  Cable,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  ChevronUp,
+  ChevronLeft,
+  CircleAlert,
+  CircleHelp,
+  Compass,
+  Clipboard,
+  Copy,
+  CornerDownRight,
+  Crosshair,
+  Database,
+  DoorOpen,
+  Download,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  FileSpreadsheet,
+  FileText,
+  FlaskConical,
+  FlipHorizontal2,
+  FlipVertical2,
+  Focus,
+  Footprints,
+  Frame,
+  Gauge,
+  HelpCircle,
+  Hexagon,
+  History,
+  Info,
+  Keyboard,
+  KeyRound,
+  Layers,
+  ListChecks,
+  LayoutGrid,
+  Loader2,
+  Lock,
+  Unlock,
+  LogIn,
+  LogOut,
+  Magnet,
+  Map,
+  MapPin,
+  Maximize,
+  Maximize2,
+  Menu,
+  Merge,
+  MessageSquare,
+  Minimize,
+  Minus,
+  Monitor,
+  Moon,
+  MoreHorizontal,
+  MoreVertical,
+  MousePointer2,
+  Move,
+  MoveHorizontal,
+  PanelLeft,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Pause,
+  PencilRuler,
+  Play,
+  Plus,
+  Printer,
+  QrCode,
+  Redo2,
+  RefreshCw,
+  RotateCcw,
+  RotateCw,
+  RotateCcwSquare as UndoLeftRound,
+  RotateCwSquare as UndoRightRound,
+  Route,
+  Router,
+  Scissors,
+  Ruler,
+  Search,
+  Server,
+  ShieldAlert,
+  ShieldCheck,
+  SlidersHorizontal,
+  Sparkles,
+  Square,
+  SquareDashed,
+  SquareX,
+  Sun,
+  TrendingDown,
+  TrendingUp,
+  TriangleAlert,
+  Trash,
+  Trophy,
+  Undo2,
+  Upload,
+  UserPlus,
+  Users,
+  Waypoints,
+  Wifi,
+  WifiOff,
+  Wrench,
+  X,
+  XCircle,
+  ZapOff,
+} from 'lucide-react'

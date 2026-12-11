@@ -10,7 +10,7 @@ const { BASE_URL, OUT, GATE_USER, GATE_PASS, AXE_BASELINE } = process.env
 if (!BASE_URL || !OUT || !GATE_USER || !GATE_PASS) throw new Error('BASE_URL, OUT, GATE_USER, GATE_PASS wajib')
 mkdirSync(OUT, { recursive: true })
 
-const ROUTES = ['/', '/perangkat', 'DETAIL', '/alarm', '/anomali', '/pemantauan', '/laporan', '/akses', '/akun', '/digital-twin', '/dinding']
+const ROUTES = ['/', '/perangkat', 'DETAIL', '/alarm', '/anomali', '/pemantauan', '/laporan', '/akses', '/akun', '/digital-twin']
 const SIZES = [{ width: 1440, height: 900 }, { width: 375, height: 812 }]
 const settle = (page) => page.waitForTimeout(2500) // polling + WebSocket: networkidle tidak pernah tercapai
 

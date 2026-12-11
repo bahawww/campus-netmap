@@ -6,13 +6,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 // Regresi perbaikan lama yang logikanya ada di komponen (lihat docs/invariants.md, "Regresi dari perbaikan lama").
 // collab.ts membuka WebSocket saat diimpor: arahkan ke port mati, store tetap jalan lokal.
 vi.stubGlobal('location', Object.assign(window.location, { protocol: 'http:', host: '127.0.0.1:1' }))
-// MapView menarik maplibre/WebGL; Kiosk hanya perlu penampung
+// MapView menarik maplibre/WebGL; cukup penampung
 vi.mock('../src/components/MapView', () => ({ default: () => null }))
 const { useMetrics } = await import('../src/metrics/client')
 const { useLive } = await import('../src/live')
 const { useSync } = await import('../src/collab')
 const { default: Shell } = await import('../src/shell/Shell')
-const { default: Kiosk } = await import('../src/pages/Kiosk')
 const { default: ContextMenu } = await import('../src/components/editor/ContextMenu')
 const { useEditor } = await import('../src/editorStore')
 const { useDataStore } = await import('../src/dataStore')
@@ -77,8 +76,8 @@ describe('M1 shell: rute aktif ditandai current dan badge alarm menampilkan hitu
     const { useRoute } = await import('../src/router')
     useRoute.setState({ path: '/alarm' })
     render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
-    expect(screen.getByRole('link', { name: /^Alarm/ }).getAttribute('aria-current')).toBe('page')
-    expect(screen.getByRole('link', { name: /^Perangkat/ }).getAttribute('aria-current')).toBeNull()
+    expect(screen.getAllByRole('link', { name: /^Alarm/ })[0].getAttribute('aria-current')).toBe('page')
+    expect(screen.getAllByRole('link', { name: /^Perangkat/ })[0].getAttribute('aria-current')).toBeNull()
     useRoute.setState({ path: '/' })
   })
   it('badge alarm menampilkan jumlah alarm terbuka', () => {
@@ -86,7 +85,7 @@ describe('M1 shell: rute aktif ditandai current dan badge alarm menampilkan hitu
     // Jendela happy-dom selebar 1024: Shell otomatis jadi rail (D8). Badge hanya tampil di sidebar terbuka, jadi buka untuk sesi ini.
     sessionStorage.setItem('fw.rail.narrow', '0')
     render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
-    expect(screen.getByRole('link', { name: 'Alarm, 2 terbuka' }).textContent).toContain('2')
+    expect(screen.getAllByRole('link', { name: 'Alarm, 2 terbuka' })[0].textContent).toContain('2')
     sessionStorage.removeItem('fw.rail.narrow')
     useAlarms.setState({ active: [] })
   })
@@ -99,53 +98,15 @@ describe('D8 sidebar otomatis rail di 1024-1279', () => {
     expect(matchMedia('(min-width: 1024px) and (max-width: 1279.98px)').matches).toBe(true)
     useAlarms.setState({ active: [alarm({ id: 1 })] })
     render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
-    expect(screen.getByRole('link', { name: 'Alarm, 1 terbuka' }).textContent).not.toContain('1') // rail: badge tersembunyi
+    expect(screen.getAllByRole('link', { name: 'Alarm, 1 terbuka' })[0].textContent).not.toContain('1') // rail: badge tersembunyi
     expect(localStorage.getItem('fw.rail')).toBeNull()
     cleanup()
     sessionStorage.setItem('fw.rail.narrow', '0')
     render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
-    expect(screen.getByRole('link', { name: 'Alarm, 1 terbuka' }).textContent).toContain('1')
+    expect(screen.getAllByRole('link', { name: 'Alarm, 1 terbuka' })[0].textContent).toContain('1')
     expect(localStorage.getItem('fw.rail')).toBeNull()
     sessionStorage.removeItem('fw.rail.narrow')
     useAlarms.setState({ active: [] })
-  })
-})
-
-describe('dfddb2b + eaa1e79 kiosk: tab, tabpanel, dan daftar alarm bisa dijangkau keyboard', () => {
-  const mountKiosk = () => {
-    const fc = { type: 'FeatureCollection', features: [] }
-    useDataStore.setState({ data: { buildings: [], rooms: fc, devices: fc, links: [], doors: fc } as never, error: undefined })
-    useAlarms.setState({ active: [alarm({ id: 1, state: 'open' })] })
-    render(<Kiosk />)
-  }
-  const tabs = () => screen.getAllByRole('tab')
-  it('dfddb2b: tiap tab punya aria-controls ke tabpanel yang aria-labelledby-nya menunjuk balik', () => {
-    mountKiosk()
-    for (const t of tabs()) {
-      const panel = document.getElementById(t.getAttribute('aria-controls')!)
-      expect(panel?.getAttribute('role')).toBe('tabpanel')
-      expect(panel?.getAttribute('aria-labelledby')).toBe(t.id)
-    }
-  })
-  it('dfddb2b: panah kanan/kiri, Home, End memindahkan fokus ke tab tujuan', () => {
-    mountKiosk()
-    tabs()[0].focus()
-    fireEvent.keyDown(tabs()[0], { key: 'ArrowRight' })
-    expect(document.activeElement).toBe(tabs()[1])
-    fireEvent.keyDown(tabs()[1], { key: 'End' })
-    expect(document.activeElement).toBe(tabs().at(-1))
-    fireEvent.keyDown(tabs().at(-1)!, { key: 'ArrowRight' })
-    expect(document.activeElement).toBe(tabs()[0])
-    fireEvent.keyDown(tabs()[0], { key: 'ArrowLeft' })
-    expect(document.activeElement).toBe(tabs().at(-1))
-  })
-  it('eaa1e79: daftar alarm aktif fokusable dan bernama; tabpanel gulir yang aktif tabIndex 0, yang lain -1', () => {
-    mountKiosk()
-    const list = screen.getByLabelText('Daftar alarm aktif')
-    expect(list.getAttribute('tabindex')).toBe('0')
-    const panels = screen.getAllByRole('tabpanel', { hidden: true })
-    expect(panels.map((p) => p.getAttribute('tabindex'))).toContain('0')
-    for (const p of panels) if (p.getAttribute('tabindex') !== '0') expect(['-1', null]).toContain(p.getAttribute('tabindex'))
   })
 })
 

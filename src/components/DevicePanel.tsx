@@ -1,15 +1,16 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { Activity, Building2, PanelLeftClose, PencilRuler, Search, SlidersHorizontal, X } from '../icons'
+import { ChevronLeft, Layers, PanelLeftClose, PencilRuler, Search, X } from '../icons'
 import type { Data } from '../dataStore'
 import { canEdit, useMe } from '../collab'
-import { countStatus, effStatus, useLive, useLiveDevices } from '../live'
+import { countStatus, effStatus, fmtAgo, useLive, useLiveDevices } from '../live'
 import { useAnalysis } from '../analysis'
-import { useMapStore, type SideTab } from '../store'
+import { useMapStore } from '../store'
 import DeviceDetail from './DeviceDetail'
-import { LiveTab, ToolsTab } from './Insights'
+import { MapDisplay } from './Insights'
+import { Fold } from './editor/kit/Fold'
 import PinsSection from './PinsSection'
-import { chip, cx, h2, hint, input, item, kbd, select as selectCls, sub } from '../ui'
+import { chip, cx, hint, input, item, kbd, select as selectCls, sub } from '../ui'
 import DeviceIcon from './DeviceIcon'
 import type { Building, DeviceProps, DeviceType, Devices, RoomProps } from '../types'
 import { webmcpFormProps, webmcpParamProps } from '../webmcp'
@@ -19,8 +20,6 @@ import { EmptyState as AstryxEmptyState } from '@astryxdesign/core/EmptyState'
 import { Button as AstryxButton } from '@astryxdesign/core/Button'
 import { EmptyFigure } from './EmptyFigure'
 import { DeviceStatus } from './DeviceStatus'
-import { TabPanel } from './TabPanel'
-import { Tab, TabList } from '@astryxdesign/core/TabList'
 import { List, ListItem } from '@astryxdesign/core/List'
 import { floorLabel, floorName as floorNameOf } from '../dataUtil'
 
@@ -83,14 +82,20 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
   const ok = useLive((s) => s.ok)
   const enabled = useLive((s) => s.enabled)
   const stale = useLive((s) => s.stale)
+  const source = useLive((s) => s.source)
+  const seen = useLive((s) => s.seen)
   const hl = useAnalysis((s) => s.hl)
   const setHl = useAnalysis((s) => s.set)
   const role = useMe((s) => s.role)
-  const { view, setView, sideTab, setSideTab, inspecting: inspectingRaw, searchFocusTick, level, buildingId, types, statusFilter, setStatusFilter, toggleDownOnly, query, selectedId, toggleType, setQuery, select, setBuilding, setLevel, showCoverage, wallDb, setCoverage } = useMapStore(useShallow((s) => ({ view: s.view, setView: s.setView, sideTab: s.sideTab, setSideTab: s.setSideTab, inspecting: s.inspecting, searchFocusTick: s.searchFocusTick, level: s.level, buildingId: s.buildingId, types: s.types, statusFilter: s.statusFilter, setStatusFilter: s.setStatusFilter, toggleDownOnly: s.toggleDownOnly, query: s.query, selectedId: s.selectedId, toggleType: s.toggleType, setQuery: s.setQuery, select: s.select, setBuilding: s.setBuilding, setLevel: s.setLevel, showCoverage: s.showCoverage, wallDb: s.wallDb, setCoverage: s.setCoverage })))
+  const { view, setView, closeInspector, inspecting: inspectingRaw, searchFocusTick, level, buildingId, types, statusFilter, setStatusFilter, toggleDownOnly, query, selectedId, toggleType, setQuery, select, setBuilding, setLevel, showCoverage, wallDb, setCoverage } = useMapStore(useShallow((s) => ({ view: s.view, setView: s.setView, closeInspector: s.closeInspector, inspecting: s.inspecting, searchFocusTick: s.searchFocusTick, level: s.level, buildingId: s.buildingId, types: s.types, statusFilter: s.statusFilter, setStatusFilter: s.setStatusFilter, toggleDownOnly: s.toggleDownOnly, query: s.query, selectedId: s.selectedId, toggleType: s.toggleType, setQuery: s.setQuery, select: s.select, setBuilding: s.setBuilding, setLevel: s.setLevel, showCoverage: s.showCoverage, wallDb: s.wallDb, setCoverage: s.setCoverage })))
 
   const searchRef = useRef<HTMLInputElement>(null)
+  const bodyRef = useRef<HTMLDivElement>(null)
   const [activeIdx, setActiveIdx] = useState(0)
   const [showAll, setShowAll] = useState(false)
+
+  // Ganti gedung/lantai/saringan = isi baru: mulai dari atas, bukan posisi gulir daftar sebelumnya
+  useEffect(() => { bodyRef.current?.scrollTo({ top: 0 }) }, [buildingId, level, statusFilter])
 
   useEffect(() => {
     if (searchFocusTick > 0) requestAnimationFrame(() => { searchRef.current?.focus(); searchRef.current?.select() })
@@ -98,10 +103,9 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
 
   const allProps = useMemo(() => devices.features.map((f) => f.properties), [devices])
   const isDown = (d: { id: string; status: 'up' | 'down'; sim?: boolean }) => effStatus(d, live) === 'down'
-  const downCount = useMemo(() => countStatus(allProps, live).down, [allProps, live])
-  const liveWarn = !ok || (enabled && stale)
+  const counts = useMemo(() => countStatus(allProps, live), [allProps, live])
+  const downCount = counts.down
   const toolsActive = (view === 'peta' && showCoverage) || !!hl
-  const stripActive = toolsActive || statusFilter === 'down'
 
   const building = buildings.find((b) => b.id === buildingId) ?? buildings[0]
   const overview = !buildingId
@@ -113,8 +117,6 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
     if (!q) return []
     return allProps.filter((d) => `${d.name} ${d.ip} ${d.room} ${d.mac ?? ''} ${d.model ?? ''} ${d.notes ?? ''}`.toLowerCase().includes(q))
   }, [allProps, q])
-
-  const searchDownCount = useMemo(() => searchMatchedAll.filter((d) => effStatus(d, live) === 'down').length, [searchMatchedAll, live])
 
   const searchTypeCounts = useMemo(() => {
     const counts: Record<DeviceType, number> = { router: 0, switch: 0, ap: 0, server: 0 }
@@ -128,8 +130,6 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
     () => allProps.filter((d) => d.building === building.id && d.level === level),
     [allProps, building.id, level],
   )
-
-  const floorDownCount = useMemo(() => floorDevicesAll.filter((d) => effStatus(d, live) === 'down').length, [floorDevicesAll, live])
 
   const floorCounts = useMemo(() => {
     const counts: Record<DeviceType, number> = { router: 0, switch: 0, ap: 0, server: 0 }
@@ -151,14 +151,6 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
 
   const floorName = (d: { building: string; level: number }) => floorLabel(buildings, d, true)
 
-  const floorDown = useMemo(() => {
-    const set = new Set<number>()
-    for (const f of devices.features) {
-      if (f.properties.building === building.id && effStatus(f.properties, live) === 'down') set.add(f.properties.level)
-    }
-    return set
-  }, [devices, building.id, live])
-
   const rooms = useMemo(() => {
     if (!q || statusFilter === 'down') return []
     return data.rooms.features.map((f) => f.properties).filter((r) => r.kind !== 'stair' && `${r.name} ${r.code ?? ''} ${r.use ?? ''}`.toLowerCase().includes(q)).slice(0, 30)
@@ -172,10 +164,10 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
   const clampedIdx = searchHits.length ? Math.min(activeIdx, searchHits.length - 1) : -1
 
   useEffect(() => {
-    if (q && clampedIdx >= 0 && !inspecting && sideTab === 'jelajah') {
+    if (q && clampedIdx >= 0 && !inspecting) {
       document.getElementById(`search-hit-${clampedIdx}`)?.scrollIntoView({ block: 'nearest' })
     }
-  }, [q, clampedIdx, inspecting, sideTab])
+  }, [q, clampedIdx, inspecting])
 
   const activateHit = (hit: SearchHit) => {
     if (hit.kind === 'device') select(hit.d.id, hit.d.level, hit.d.building)
@@ -186,26 +178,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
     }
   }
 
-  const orderedFloors = useMemo(() => [...building.floors].sort((a, b) => a.level - b.level), [building.floors])
   const activeFloorLabel = floorNameOf(building, level)
-
-  const downPill = (count: number) => (
-    <button
-      type="button"
-      className={cx(
-        'inline-flex cursor-pointer items-center gap-2 rounded-ctl border px-3 py-1 text-caption font-title transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) tabular-nums focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11',
-        statusFilter === 'down'
-          ? 'border-(--color-error)/45 bg-(--color-surface-error) text-(--color-error)'
-          : 'border-(--color-border) bg-(--color-bg) text-(--color-fg) hover:bg-(--color-surface)',
-      )}
-      aria-pressed={statusFilter === 'down'}
-      onClick={toggleDownOnly}
-    >
-      <span aria-hidden="true" className={cx('size-2 rounded-full', count > 0 ? 'bg-(--color-error-fill)' : 'bg-(--color-neutral)')} />
-      <span>Mati</span>
-      <span className={statusFilter === 'down' ? 'text-(--color-error)' : 'text-(--color-muted)'}>{count}</span>
-    </button>
-  )
 
   return (
     <aside aria-label="Panel perangkat dan eksplorasi" className="flex min-h-0 flex-1 flex-col bg-transparent text-(--color-fg)">
@@ -220,7 +193,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
               const v = String(fd.get('query') ?? '')
               setQuery(v)
               setActiveIdx(0)
-              if (inspecting || (v.trim() && sideTab !== 'jelajah')) setSideTab('jelajah')
+              if (inspecting) closeInspector()
             }}
             {...webmcpFormProps({
               name: 'search_device',
@@ -237,16 +210,16 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
               className={cx(input, 'pr-8 pl-8 [&::-webkit-search-cancel-button]:appearance-none')}
               type="search"
               placeholder="Cari perangkat, IP, MAC, ruangan…"
-              aria-activedescendant={q && !inspecting && sideTab === 'jelajah' && clampedIdx >= 0 ? `search-hit-${clampedIdx}` : undefined}
+              aria-activedescendant={q && !inspecting && clampedIdx >= 0 ? `search-hit-${clampedIdx}` : undefined}
               value={query}
               onChange={(e) => {
                 const v = e.target.value
                 setQuery(v)
                 setActiveIdx(0)
-                if (inspecting || (v.trim() && sideTab !== 'jelajah')) setSideTab('jelajah')
+                if (inspecting) closeInspector()
               }}
               onKeyDown={(e) => {
-                if (q && !inspecting && sideTab === 'jelajah' && searchHits.length > 0) {
+                if (q && !inspecting && searchHits.length > 0) {
                   if (e.key === 'ArrowDown') {
                     e.preventDefault()
                     setActiveIdx((i) => (i + 1) % searchHits.length)
@@ -280,7 +253,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                 className="absolute top-1/2 right-1.5 flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-chip text-(--color-muted) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface) hover:text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent)"
                 title="Bersihkan pencarian"
                 aria-label="Bersihkan pencarian"
-                onClick={() => { setQuery(''); setActiveIdx(0); if (inspecting) setSideTab('jelajah') }}
+                onClick={() => { setQuery(''); setActiveIdx(0); if (inspecting) closeInspector() }}
               >
                 <X aria-hidden="true" className="size-4 shrink-0" />
               </button>
@@ -300,7 +273,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
             e.preventDefault()
             const st = String(new FormData(e.currentTarget).get('status') ?? 'all')
             setStatusFilter(st === 'down' ? 'down' : 'all')
-            setSideTab('jelajah')
+            closeInspector()
           }}
           {...webmcpFormProps({
             name: 'filter_devices_by_status',
@@ -355,50 +328,36 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
           <button type="submit">Buka detail perangkat</button>
         </form>
 
-        {/* Tiga tab selalu berlabel penuh: layout fill membagi lebar panel rata, tanpa pemotongan */}
-        <TabList
-          role="tablist"
-          aria-label="Panel navigasi"
-          value={inspecting ? '' : sideTab}
-          onChange={(v) => setSideTab(v as SideTab)}
-          layout="fill"
-          size="sm"
-          className="mt-3"
-        >
-          <Tab value="jelajah" label="Jelajah" panelId="device-panel-panel-jelajah" icon={<Building2 className="size-4 flex-none" aria-hidden="true" />} />
-          <Tab
-            value="live"
-            label="Live"
-            panelId="device-panel-panel-live"
-            icon={<Activity className="size-4 flex-none" aria-hidden="true" />}
-            endContent={downCount > 0 ? (
-              <span className="min-w-4 rounded-chip bg-(--color-error-fill) px-1 text-center text-micro leading-4 font-figure text-(--color-on-fill) tabular-nums">{downCount}</span>
-            ) : liveWarn ? (
-              <span className="flex size-4 items-center justify-center rounded-full bg-(--color-warning-fill) text-micro font-figure text-(--color-on-fill)" title="Sumber status live bermasalah">!</span>
-            ) : enabled ? (
-              <span className="size-1.5 rounded-full bg-(--color-success)" />
-            ) : undefined}
-          />
-          <Tab
-            value="alat"
-            label="Alat"
-            panelId="device-panel-panel-alat"
-            icon={<SlidersHorizontal className="size-4 flex-none" aria-hidden="true" />}
-            endContent={toolsActive ? <span className="size-1.5 rounded-full bg-(--color-accent)" /> : undefined}
-          />
-        </TabList>
+        {/* Ringkasan status satu baris; chip "mati" menyaring daftar (dan peta) ke perangkat mati */}
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-caption text-(--color-muted) tabular-nums">
+          <span>{enabled ? `${counts.up}/${counts.total} normal` : `${counts.total} perangkat · ping dimatikan`}</span>
+          <button
+            type="button"
+            aria-pressed={statusFilter === 'down'}
+            title={statusFilter === 'down' ? 'Tampilkan semua perangkat' : 'Tampilkan hanya perangkat mati'}
+            onClick={() => { if (inspecting) closeInspector(); toggleDownOnly() }}
+            className={cx(
+              'inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-title transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11',
+              statusFilter === 'down'
+                ? 'border-(--color-error)/45 bg-(--color-surface-error) text-(--color-error)'
+                : 'border-(--color-border) text-(--color-fg) hover:bg-(--color-surface)',
+            )}
+          >
+            <span aria-hidden="true" className={cx('size-2 rounded-full', downCount > 0 ? 'bg-(--color-error-fill)' : 'bg-(--color-neutral)')} />
+            {downCount} mati
+          </button>
+        </div>
+        {!ok ? (
+          <p className="mt-2 rounded-card border border-(--color-error)/40 bg-(--color-surface-error) px-2.5 py-1.5 text-caption text-(--color-error)">Server pemantau tidak merespons.</p>
+        ) : enabled && stale && (
+          <p className="mt-2 rounded-card border border-(--color-warning)/40 bg-(--color-surface-warning) px-2.5 py-1.5 text-caption text-(--color-warning)">
+            {source === 'librenms' ? 'LibreNMS tidak bisa diakses' : 'Probe kampus tidak melapor'}{seen ? ` sejak ${fmtAgo(seen)} lalu` : ''}. Status yang tampil adalah status terakhir yang diterima.
+          </p>
+        )}
       </div>
 
-      {stripActive && (
+      {toolsActive && (
         <div className="flex flex-none flex-wrap items-center gap-2 rule-b bg-(--color-surface) px-4 py-2 text-caption">
-          {statusFilter === 'down' && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-(--color-error)/40 bg-(--color-surface-error) px-2 py-0.5 font-title text-(--color-error)">
-              <span>Hanya Mati</span>
-              <button type="button" className="cursor-pointer rounded-full p-0.5 text-(--color-error) hover:bg-(--color-error)/15" title="Tampilkan semua status" aria-label="Tampilkan semua status" onClick={() => setStatusFilter('all')}>
-                <X aria-hidden="true" className="size-4 shrink-0" />
-              </button>
-            </span>
-          )}
           {view === 'peta' && showCoverage && (
             <span className="inline-flex items-center gap-1 rounded-full border border-(--color-border) bg-(--color-bg) px-2 py-0.5 font-title text-(--color-fg) tabular-nums">
               <span>Coverage WiFi · {wallDb} dB</span>
@@ -418,7 +377,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
         </div>
       )}
 
-      <div className="scroll-fade-y min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-4">
+      <div ref={bodyRef} className="scroll-fade-y min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-4">
         {inspecting && selectedDevice ? (
           <DeviceDetail
             device={selectedDevice}
@@ -429,11 +388,9 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
           />
         ) : (
           <>
-            <TabPanel id="jelajah" value={sideTab} idPrefix="device-panel">
               {q ? (
                 <>
                   <div className="mb-3 flex flex-wrap gap-2">
-                    {downPill(searchDownCount)}
                     {TYPES.map((t) => (
                       <label key={t} className={cx(chip, 'tabular-nums')}>
                         <input type="checkbox" className="sr-only" checked={types[t]} onChange={() => toggleType(t)} />
@@ -524,7 +481,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
               ) : (
                 <>
                   <form
-                    className={overview ? 'sr-only' : undefined}
+                    className="sr-only"
                     onSubmit={(e) => {
                       e.preventDefault()
                       const bId = String(new FormData(e.currentTarget).get('buildingId') ?? '')
@@ -551,30 +508,9 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
 
                   {overview ? (
                     <>
-                      <div className="mt-3 grid grid-cols-3 divide-x divide-(--color-hairline) rounded-ctl bg-(--color-surface) py-2 text-center tabular-nums">
-                        <div>
-                          <div className="text-micro font-title text-(--color-muted)">Gedung</div>
-                          <div className="text-body font-title text-(--color-fg)">{buildings.length}</div>
-                        </div>
-                        <div>
-                          <div className="text-micro font-title text-(--color-muted)">Perangkat</div>
-                          <div className="text-body font-title text-(--color-fg)">{devices.features.length}</div>
-                        </div>
-                        <button
-                          type="button"
-                          className={cx('cursor-pointer transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface-2)', statusFilter === 'down' && 'bg-(--color-surface-error) ring-1 ring-(--color-error)/40 ring-inset')}
-                          title={statusFilter === 'down' ? 'Tampilkan semua gedung' : 'Tampilkan hanya perangkat mati'}
-                          onClick={toggleDownOnly}
-                        >
-                          <div className="text-micro font-title text-(--color-muted)">Mati</div>
-                          <div className={cx('text-body font-title', downCount > 0 ? 'text-(--color-error)' : 'text-(--color-fg)')}>{downCount}</div>
-                        </button>
-                      </div>
-
                       {statusFilter === 'down' ? (
                         <>
                           <div className="my-3 flex flex-wrap gap-2">
-                            {downPill(downCount)}
                             {TYPES.map((t) => (
                               <label key={t} className={chip}>
                                 <input type="checkbox" className="sr-only" checked={types[t]} onChange={() => toggleType(t)} />
@@ -598,7 +534,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                         </>
                       ) : (
                         <>
-                          <h2 className={cx(h2, 'mt-4')}>Gedung</h2>
+                          <h2 className="mb-2 text-caption font-title text-(--color-fg)">Gedung</h2>
                           {/* Baris dipisah garis tipis (hasDividers); bar status hanya untuk gedung yang punya perangkat mati */}
                           <div className="overflow-hidden rounded-ctl border border-(--color-hairline)">
                             <List hasDividers edge="padded">
@@ -631,30 +567,19 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                     </>
                   ) : (
                     <>
-                      <div className="mt-3 flex flex-wrap gap-1" role="group" aria-label="Pilih lantai">
-                        {orderedFloors.map((f) => {
-                          const on = f.level === level
-                          const hasDown = floorDown.has(f.level)
-                          return (
-                            <button
-                              key={f.level}
-                              type="button"
-                              aria-pressed={on}
-                              className={cx(
-                                'inline-flex cursor-pointer items-center gap-2 rounded-ctl border px-3 py-1 text-caption font-title transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) pointer-coarse:min-h-11',
-                                on ? 'border-(--color-accent) bg-(--color-accent-fill) text-(--color-on-fill)' : 'border-(--color-border) bg-(--color-bg) text-(--color-fg) hover:bg-(--color-surface)',
-                              )}
-                              onClick={() => setLevel(f.level)}
-                            >
-                              <span>{f.name.trim()}</span>
-                              {hasDown && <span className={cx('size-1.5 rounded-full', on ? 'bg-(--color-on-fill)' : 'bg-(--color-error-fill)')} title="Ada perangkat mati di lantai ini" />}
-                            </button>
-                          )
-                        })}
-                      </div>
+                      {/* Lantai dipilih lewat rail di peta; di sini cukup gedung aktif dan jalan kembali */}
+                      <button
+                        type="button"
+                        className="-ml-1 flex w-full cursor-pointer items-center gap-1 rounded-ctl px-1 py-1 text-left transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-(--color-accent)"
+                        title="Kembali ke semua gedung"
+                        onClick={() => setBuilding('')}
+                      >
+                        <ChevronLeft aria-hidden="true" className="size-4 shrink-0 text-(--color-muted)" />
+                        <span className="truncate font-title">{building.name}</span>
+                        <span className="truncate text-caption text-(--color-muted)">· {activeFloorLabel}</span>
+                      </button>
 
                       <div className="my-3 flex flex-wrap gap-2">
-                        {downPill(floorDownCount)}
                         {TYPES.map((t) => (
                           <label key={t} className={cx(chip, 'tabular-nums')}>
                             <input type="checkbox" className="sr-only" checked={types[t]} onChange={() => toggleType(t)} />
@@ -687,13 +612,16 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                   <PinsSection data={data} />
                 </>
               )}
-            </TabPanel>
-            <TabPanel id="live" value={sideTab} idPrefix="device-panel"><LiveTab data={data} /></TabPanel>
-            <TabPanel id="alat" value={sideTab} idPrefix="device-panel"><ToolsTab data={data} /></TabPanel>
           </>
         )}
       </div>
 
+      {/* Lapisan, pewarnaan, sumber status: dilipat supaya daftar tetap jadi isi utama */}
+      <div className="max-h-[45%] flex-none overflow-y-auto rule-t px-3 py-1">
+        <Fold icon={Layers} label="Tampilan peta">
+          <MapDisplay data={data} />
+        </Fold>
+      </div>
       {canEdit(role) && onEnterEdit && (
         <div className="flex-none rule-t px-4 py-3">
           <Button label="Edit peta" variant="secondary" size="sm" icon={<PencilRuler aria-hidden="true" className="size-4 shrink-0" />} onPointerEnter={onPreloadEditor} onFocus={onPreloadEditor} onClick={onEnterEdit} width="100%" />

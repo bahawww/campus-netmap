@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { useDataStore } from '../../dataStore'
 import { distM, simpleRing, type Pt } from '../../geo'
-import { cx, err, grid2, hint, summary } from '../../ui'
-import { NumField } from '../inspectors'
+import { Ruler } from '../../icons'
+import { err, hint } from '../../ui'
+import { Fold, NumScrub, PropRow } from './kit'
 
 // Sisi i (titik i → i+1) dibuat sepanjang len meter: titik ujung digeser searah sisi. null = panjang ≤ 0 atau ring jadi bersilang.
 export function withSideLength(pts: Pt[], i: number, len: number): Pt[] | null {
@@ -20,25 +21,23 @@ export function withSideLength(pts: Pt[], i: number, len: number): Pt[] | null {
 // Panjang tiap sisi ruangan sebagai isian angka; tertutup bawaan supaya panel tetap ringkas
 export function SideLengths({ id, pts, locked }: { id: string; pts: Pt[]; locked?: boolean }) {
   const [msg, setMsg] = useState('')
-  const [rev, setRev] = useState(0) // remount isian yang ditolak supaya kembali ke nilai lama
   const commit = (i: number, v: number) => {
     const next = withSideLength(pts, i, v)
     const ds = useDataStore.getState()
     const why = !(v > 0) ? 'panjang harus lebih dari 0' : !next ? 'bentuk ruangan jadi bersilang' : !ds.canPlace([[id, next]]) ? 'ruangan keluar dari bentuk lantai' : ''
-    if (why) { setMsg(`Sisi ${i + 1} tidak diubah: ${why}.`); setRev((r) => r + 1); return }
+    if (why) { setMsg(`Sisi ${i + 1} tidak diubah: ${why}.`); return }
     ds.setPts([[id, next!]])
     setMsg('')
   }
   return (
-    <details className="group mt-2 text-caption">
-      <summary className={cx(summary, 'pointer-coarse:min-h-11')}>Panjang sisi ({pts.length})</summary>
-      <div className={grid2}>
-        {pts.map((p, i) => (
-          <NumField key={`${i}-${rev}`} label={`Sisi ${i + 1} (m)`} value={distM(p, pts[(i + 1) % pts.length])} step="0.1" min="0.1" disabled={locked} onCommit={(v) => commit(i, v)} />
-        ))}
-      </div>
+    <Fold icon={Ruler} label={`Panjang sisi (${pts.length})`}>
+      {pts.map((p, i) => (
+        <PropRow key={i} label={`Sisi ${i + 1}`}>
+          <NumScrub label="" ariaLabel={`Sisi ${i + 1} (m)`} value={distM(p, pts[(i + 1) % pts.length])} digits={2} step={0.1} min={0.1} unit="m" disabled={locked} onCommit={(v) => commit(i, v)} />
+        </PropRow>
+      ))}
       {msg && <p className={err} role="alert">{msg}</p>}
       <p className={hint}>Titik ujung sisi digeser searah sisinya; titik lain tetap.</p>
-    </details>
+    </Fold>
   )
 }

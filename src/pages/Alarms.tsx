@@ -5,6 +5,7 @@ import { useDataStore } from '../dataStore'
 import { canEdit, useMe } from '../collab'
 import { refreshMetrics, useMetrics, useMetricsGet } from '../metrics/client'
 import type { AnomalyHistory, AnomalyRecord } from '../metrics/types'
+import { usePhone } from '../shell/phone'
 import { devicePath, navigate, onLinkClick, useQueryState, useRoute, writeQueryParam } from '../router'
 import Shell from '../shell/Shell'
 import { Panel } from '../components/Panel'
@@ -444,6 +445,9 @@ export default function Alarms({ id }: { id?: string }) {
   const search = useRoute((s) => s.search)
 
   const [tab, setTab] = useQueryState<AlarmTab>('tab', 'aktif', TABS)
+  // Ponsel: Anomali AI sudah jadi sub-menu navbar bawah, jadi tab Anomali di sini disembunyikan dan tautannya dialihkan ke halamannya
+  const phone = usePhone()
+  useEffect(() => { if (phone && tab === 'anomali') navigate('/anomali', { replace: true }) }, [phone, tab])
   const [statusFilter, setStatusFilter] = useQueryState<TriageFilter>('status', 'semua', TRIAGE_FILTERS)
   const [q, setQ] = useQueryState<string>('q', '')
 
@@ -605,7 +609,7 @@ export default function Alarms({ id }: { id?: string }) {
             <Tab value="aktif" panelId="alarm-tabpanel" label="Aktif" endContent={active.length > 0 ? <Ticker value={active.length} /> : undefined} />
             <Tab value="riwayat" panelId="alarm-tabpanel" label="Riwayat" endContent={!doneLoading && done.length > 0 ? <Ticker value={done.length} /> : undefined} />
             <Tab value="maintenance" panelId="alarm-tabpanel" label="Pemeliharaan" endContent={windows.length > 0 ? <Ticker value={windows.length} /> : undefined} />
-            <Tab value="anomali" panelId="alarm-tabpanel" label="Anomali" endContent={activeAnomalies > 0 ? <Ticker value={activeAnomalies} /> : undefined} />
+            {!phone && <Tab value="anomali" panelId="alarm-tabpanel" label="Anomali" endContent={activeAnomalies > 0 ? <Ticker value={activeAnomalies} /> : undefined} />}
           </TabList>
         </SplitBand>
 

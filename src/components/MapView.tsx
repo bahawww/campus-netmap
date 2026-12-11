@@ -31,7 +31,7 @@ import { splitPreview } from '../split'
 import { effStatus, useLiveDevices } from '../live'
 import { deviceColor, deviceTelemetryStatus, floorHealthOf, linkTelemetry, useColorMode, useTelemetry } from '../telemetry'
 import { useAlarms } from '../alarms'
-import { useBaseStyle } from '../basemap'
+import { basemapLayerHidden, useBaseStyle } from '../basemap'
 import { useTheme } from '../theme'
 import { EXPLODE_DEFAULT, cableHiddenByFloor, deviceCube, elevation, explodeFactor, floorH, linkMeta, riseBetween } from '../links'
 import { SLAB_H, buildStoreys3d, buildTwinRoomFloors } from './storeys3d'
@@ -41,7 +41,7 @@ import { useTwin3d } from './twin3dState'
 import { Twin3dControls } from './twin3dControls'
 import type { FloorState, Twin3dLayer } from './twin3dScene'
 import type { TwinDevice, TwinHit } from './twin3dGeom'
-import { canEditIn3d, drag3dEnd, drag3dFrame, mapTwin3dClick, setTwinPicker, toLngLatFrame } from './twin3dEdit'
+import { canEditIn3d, useEdit3d, drag3dEnd, drag3dFrame, mapTwin3dClick, setTwinPicker, toLngLatFrame } from './twin3dEdit'
 import { hitSizes, resolvePick } from './mapPick'
 import { issueRadius, issuesToGeoJSON, useIssues } from '../checks'
 import { useCoarsePointer } from '../splitNav'
@@ -61,6 +61,7 @@ import { num, unit } from '../format'
 import PinsLayer from './PinsLayer'
 import { PERF_ON, attachPerfStats } from '../perfStats'
 import { pinZParts, usePinUi, type PinView, type SpatialPin } from '../pins'
+import { dblRename } from './editorShortcuts'
 
 const TYPE_NAME: Record<string, string> = { router: 'Router', switch: 'Switch', ap: 'Access point', server: 'Server' }
 // Di bawah zoom ini yang tampil gedung; makin dekat, lantai/ruangan/perangkat muncul
@@ -98,7 +99,7 @@ function foldAttribution(root: HTMLElement) {
 }
 
 export default function MapView({
-  buildings, rooms, devices, links, doors, pins = [], detailCta = 'none', onOpenDetail, initialCamera, initialTwin, onDeviceDetail, preview, padLeft = 0, padRight = 0,
+  buildings, rooms, devices, links, doors, pins = [], detailCta = 'none', onOpenDetail, initialCamera, initialTwin, onDeviceDetail, preview, padLeft = 0, padRight = 0, ctlInset, mobileEdit = false,
 }: {
   buildings: Building[]; rooms: Rooms; devices: Devices; links: Link[]; doors: Doors; pins?: SpatialPin[]
   detailCta?: 'always' | 'desktop' | 'mobile' | 'none'; onOpenDetail?: () => void
@@ -107,6 +108,8 @@ export default function MapView({
   onDeviceDetail?: (id: string) => void // tautan "Buka detail perangkat" di popup
   padLeft?: number // lebar panel melayang di kiri (px): pusat kamera digeser ke area peta yang terlihat
   padRight?: number // lebar kartu inspektur di kanan (px), 0 bila tersembunyi
+  ctlInset?: number // editor desktop: jarak kanan kontrol kamera (px), default padRight
+  mobileEdit?: boolean // editor ponsel (tegak/miring): kontrol kamera sebaris di kiri, di bawah bilah atas
   preview?: boolean // panel peta di dashboard: kontrol kamera disediakan kartu pembungkus (useMap id "netmap")
 }) {
   const hitPx = hitSizes(useCoarsePointer())
@@ -142,7 +145,7 @@ export default function MapView({
   const diffLookupMap = useMemo(() => (diffSession ? diffLookup(diffData(diffSession.oldData, curData)) : null), [diffSession, curData])
   const building = buildings.find((b) => b.id === buildingId) ?? buildings[0]
   const overview = !buildingId // ringkasan: semua gedung disorot, belum ada yang dipilih
-  const { editing, mode, shape, tool, draft, cursor, selectedIds, guides, select: selectRooms, toggle, mapClick, setCursor, setGuides, finishPoly, linkFrom, linkClick, snapMark, fit, setSnap, showDims } = useEditor()
+  const { editing, mode, shape, tool, draft, cursor, selectedIds, guides, select: selectRooms, toggle, mapClick, setCursor, setGuides, finishPoly, linkFrom, linkClick, snapMark, fit, setSnap, showDims, multiTap } = useEditor()
   const sim = useAnalysis((s) => s.sim) && !editing
   // Panel layer editor (src/editorLayers.ts): hanya berlaku saat mengedit
   const lay = useEditorLayers((s) => s.layers)
@@ -201,6 +204,10 @@ export default function MapView({
     }
     wasCan3d.current = can3d
   }, [is3d, editing, can3d])
+  useEffect(() => {
+    useEdit3d.setState({ on: editing && show3d })
+    return () => useEdit3d.setState({ on: false })
+  }, [editing, show3d])
 
   // Pindah gedung: terbang ke gedung itu
   const first = useRef(true)
@@ -869,6 +876,10 @@ export default function MapView({
   // Fitur di layer terkunci/tersembunyi (panel layer) diabaikan saat mengedit, termasuk ruangan per jenis
   const hits = (e: MapLayerMouseEvent | MapLayerTouchEvent) => (editing ? (e.features ?? []).filter((x) => pickableHit(x, lay)) : e.features ?? [])
   const pickCtx = { editing, tool, sim, show3d, overview, bmode, buildingId: building.id, level, selectedIds, toLngLat3d: !!toLngLat3d }
+  const onDblClick = (e: MapLayerMouseEvent) => {
+    if (drawing && poly) { e.preventDefault(); finishPoly(); return }
+    if (editing && !bmode && dblRename(tool, e.originalEvent.target)) e.preventDefault()
+  }
   const onClick = (e: MapLayerMouseEvent) => {
     if (show3d && twin.rulerActive) {
       const hit = twin3dRef.current?.layer.pickAt(e.point)
@@ -941,7 +952,7 @@ export default function MapView({
         : pick.kind === 'floor'
           ? { kind: pick.floorKind, level: pick.level, at: pick.at }
           : null
-      const act = mapTwin3dClick({ tool, hit, cableId: pick.kind === 'cable' ? pick.id : null, buildingId: building.id, shiftKey: e.originalEvent.shiftKey, toLngLat: toLngLat3d, rooms: rooms.features.filter((f) => pickableHit({ layer: { id: 'rooms-fill' }, properties: f.properties }, lay)) })
+      const act = mapTwin3dClick({ tool, hit, cableId: pick.kind === 'cable' ? pick.id : null, buildingId: building.id, shiftKey: e.originalEvent.shiftKey || multiTap, toLngLat: toLngLat3d, rooms: rooms.features.filter((f) => pickableHit({ layer: { id: 'rooms-fill' }, properties: f.properties }, lay)) })
       if (act.type === 'linkClick') return linkClick(act.deviceId)
       if (act.type === 'addDevice') {
         const ids = useDataStore.getState().addDevices(act.buildingId, act.level, [{ type: useEditor.getState().deviceType, pt: act.pt }])
@@ -962,7 +973,7 @@ export default function MapView({
     if (linking) return pick.kind === 'device' ? linkClick(pick.id) : undefined
     if (tool === 'select') {
       const id = pick.kind === 'device' || pick.kind === 'door' || pick.kind === 'cable' || pick.kind === 'room' ? pick.id : undefined
-      if (e.originalEvent.shiftKey && id) toggle(id)
+      if ((e.originalEvent.shiftKey || multiTap) && id) toggle(id) // Pilih banyak (ponsel) = Shift+klik
       else selectRooms(id ? [id] : [])
     } else mapClick(aim(e).p)
   }
@@ -992,7 +1003,8 @@ export default function MapView({
   }, [padLeft, padRight])
   // Tekan di objek terpilih lalu seret = pindah. Mouse (tombol kiri tanpa Shift) dan satu jari di layar sentuh memakai jalur yang sama.
   const onMouseDown = (e: MapLayerMouseEvent) => { if (e.originalEvent.button === 0 && !e.originalEvent.shiftKey) startGrab(e) }
-  const onTouchStart = (e: MapLayerTouchEvent) => { if (e.originalEvent.touches.length === 1) startGrab(e) }
+  // Pilih banyak: ketuk menambah/mengurangi pilihan, tidak menyeret (sama seperti Shift menonaktifkan seret mouse)
+  const onTouchStart = (e: MapLayerTouchEvent) => { if (e.originalEvent.touches.length === 1 && !multiTap) startGrab(e) }
   const onTouchMove = (e: MapLayerTouchEvent) => { if (grab.current) dragGrab(e) }
   const startGrab = (e: MapLayerMouseEvent | MapLayerTouchEvent) => {
     // maplibre meneruskan mousedown di marker ke peta: handle bentuk (dorong dinding, titik, sudut, putar) jangan ikut menyeret badan
@@ -1284,25 +1296,36 @@ export default function MapView({
     const bg = baseStyle.layers.find((l) => l.type === 'background')
     const apply = () => {
       ensureMapImages(m, pal)
-      baseStyle.layers.forEach((l) => { if (l.type !== 'background' && m.getLayer(l.id)) m.setLayoutProperty(l.id, 'visibility', focusOn ? 'none' : 'visible') })
       if (bg && m.getLayer(bg.id)) m.setPaintProperty(bg.id, 'background-color', focusOn ? pal.focusGround : ((bg.paint as Record<string, string> | undefined)?.['background-color'] ?? pal.ground))
       if (focusOn) { const b = bbox(building.outline as Pt[]); m.fitBounds([[b.minX, b.minY], [b.maxX, b.maxY]], { padding: { top: 70, left: 90, right: 70, bottom: 80 }, bearing: 0, pitch: 0, maxZoom: 21, duration: 600 }) }
     }
     if (m.isStyleLoaded()) apply(); else m.once('idle', apply)
     return () => { m.off('idle', apply) }
   }, [focusOn, baseStyle, dark]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Visibilitas peta dasar: satu penulis untuk fokus dan 3D (K8). Tema baru memuat ulang style, jadi efek ikut jalan lagi.
+  useEffect(() => {
+    const m = mapRef.current?.getMap()
+    if (!m || !baseStyle || !mapLoaded) return
+    const apply = () => baseStyle.layers.forEach((l) => { if (l.type !== 'background' && m.getLayer(l.id)) m.setLayoutProperty(l.id, 'visibility', basemapLayerHidden(l.id, { focus: focusOn, show3d }) ? 'none' : 'visible') })
+    if (m.isStyleLoaded()) apply(); else m.once('idle', apply)
+    return () => { m.off('idle', apply) }
+  }, [focusOn, show3d, baseStyle, dark, mapLoaded]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!baseStyle) return <p style={{ padding: 16 }}>Memuat peta...</p>
 
+  // Saat edit, panel Properti menutupi kanan peta: kontrol peta pindah ke kiri panel
+  const ctlRight = editing && padRight ? { right: ctlInset ?? padRight } : undefined
+  // Edit ponsel: bilah atas + dok editor menutupi pojok kanan atas, kontrol peta jadi satu baris kiri di bawah dok
+  const mEdit = (left: string) => mobileEdit && `top-19! right-auto! ${left}`
   return (
     <>
     {!preview && <>
-    <span className={cx('absolute right-3 z-2', focusOn ? 'top-9' : 'top-3')}>
+    <span style={ctlRight} className={cx('absolute right-3 z-2', focusOn ? 'top-9' : 'top-3', mEdit('left-3'))}>
       <IconButton label="Kembali ke kampus Polines" variant="secondary" size="lg" onClick={() => { if (!editing && buildingId) { skipFly.current = true; setBuilding('') } mapRef.current?.flyTo({ ...HOME, duration: 1200 }) }} icon={
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 11.5 12 4l9 7.5" /><path d="M5.5 10v9.5h5v-6h3v6h5V10" /></svg>
       } />
     </span>
-    <span className={cx('absolute right-3 z-2', focusOn ? 'top-[82px]' : 'top-14.5')}>
+    <span style={ctlRight} className={cx('absolute right-3 z-2', focusOn ? 'top-[82px]' : 'top-14.5', mEdit('left-15'))}>
       <IconButton label="Putar peta ke utara" variant="secondary" size="lg" onClick={() => mapRef.current?.easeTo({ bearing: 0, pitch: show3d ? PITCH_3D : 0, duration: 500 })} icon={
         <svg viewBox="0 0 24 24" width="26" height="26" style={{ transform: `rotate(${-bearing}deg)`, transition: 'transform 0.1s' }}>
         <circle cx="12" cy="12" r="10.5" fill="none" stroke="currentColor" strokeWidth="1.2" opacity="0.35" />
@@ -1314,11 +1337,11 @@ export default function MapView({
       } />
     </span>
     {can3d && (
-      <span className="absolute right-3 top-26 z-2 inline-flex rounded-ctl bg-(--color-neutral)">
+      <span style={ctlRight} className={cx('absolute right-3 top-26 z-2 inline-flex rounded-ctl bg-(--color-neutral)', mEdit('left-27'))}>
         <ToggleButton label="Tampilan gedung 3D" size="lg" isIconOnly icon={<span className="text-body font-title">{is3d ? '2D' : '3D'}</span>} isPressed={is3d} tooltip={is3d ? 'Tampilan 2D' : 'Tampilan gedung 3D'} onPressedChange={() => { set3d((v) => !v); setCablePopup(null); setHover(null); setHoverPtr(false); setHover3d(false); setHover3dDev(null); hoverDev.current = null; twin.setTraceSel(null) }} />
       </span>
     )}
-    {show3d && <Twin3dControls className="top-26 right-16" mobileOffsetTop={editing} mode={twin.mode} onMode={twin.setMode} explode={twin.explode} onExplode={(k) => twin.setExplode(k, false)} bookmarks={twin.bookmarks} onSave={twin.saveBookmark} onGo={twin.gotoBookmark} onRemove={twin.removeBookmark} onCapture={twin.captureView} orbiting={twin.orbiting} onOrbit={twin.toggleOrbit} section={twin.section} onSection={twin.setSection} onResetSection={twin.resetSection} rulerActive={twin.rulerActive} onRuler={twin.toggleRuler} tourActive={twin.tour.active} incidentCount={incidentStops.length} onTour={twin.toggleTour} />}
+    {show3d && <Twin3dControls className="top-26 right-16" style={ctlRight && { right: ctlRight.right + 52 }} mobileOffsetTop={editing} mode={twin.mode} onMode={twin.setMode} explode={twin.explode} onExplode={(k) => twin.setExplode(k, false)} bookmarks={twin.bookmarks} onSave={twin.saveBookmark} onGo={twin.gotoBookmark} onRemove={twin.removeBookmark} onCapture={twin.captureView} orbiting={twin.orbiting} onOrbit={twin.toggleOrbit} section={twin.section} onSection={twin.setSection} onResetSection={twin.resetSection} rulerActive={twin.rulerActive} onRuler={twin.toggleRuler} tourActive={twin.tour.active} incidentCount={incidentStops.length} onTour={twin.toggleTour} />}
     {!preview && show3d && twin.hasPrevCam && !twin.tour.active && (
       <button
         type="button"
@@ -1378,6 +1401,8 @@ export default function MapView({
       maxPitch={75}
       interactiveLayerIds={(editing ? (bmode && tool === 'select' ? ['bld-fill', 'bld-fill-near'] : [...(show3d || overview ? [] : ['issues-hit']), 'pins-hit', 'devices-hit', 'devices', 'riser-dot', 'doors-hit', 'links-hit', 'rooms-fill', 'bld-fill', 'bld-fill-near']) : (sim ? ['devices-hit', 'devices', 'links-hit'] : ['pins-hit', 'devices-hit', 'devices', 'riser-dot', 'bld-fill', 'bld-fill-near', ...(show3d ? ['bld-3d-mass', 'bld-3d-mass-sel'] : [])])).filter((id) => !editing || id === 'pins-hit' || pickableLayer(id, lay))}
       boxZoom={false}
+      // Panah menggeser pilihan di editor (editorShortcuts); tanpa ini peta ikut menggeser kamera tiap tekan dan render ulang seluruh basemap
+      keyboard={!(editing && selectedIds.length > 0)}
       // Pratinjau di dalam halaman yang di-scroll: roda/1 jari menggulir halaman, Ctrl+roda/2 jari menggeser peta
       cooperativeGestures={preview}
       // Pratinjau sering dipasang-lepas (ganti perangkat, pindah halaman): instance WebGL disimpan dan dipakai ulang, bukan remove()+init shader tiap kali
@@ -1403,7 +1428,7 @@ export default function MapView({
         // Zoom out manual cukup jauh dari gedung terpilih = otomatis ke ringkasan (kecuali sedang edit)
         if (!editing && buildingId && e.originalEvent && e.viewState.zoom < AUTO_OVERVIEW_ZOOM) { skipFly.current = true; setBuilding('') }
       }}
-      onDblClick={drawing && poly ? (e) => { e.preventDefault(); finishPoly() } : undefined}
+      onDblClick={onDblClick}
       doubleClickZoom={!(drawing && poly)}
       cursor={planMove ? 'move' : drawing || placing || linking || (!editing && pinPlacing) || (editing && (tool === 'door' || tool === 'pin')) || (show3d && twin.rulerActive) ? 'crosshair' : (!show3d && editing && tool === 'select' && hover) || (show3d && editing && tool === 'select' && hover3dDev) ? 'grab' : (!show3d && editing && tool === 'select' && hoverPtr) || (show3d && hover3d) ? 'pointer' : undefined}
       style={{ width: '100%', height: '100%' }}

@@ -1,15 +1,13 @@
 import { create } from 'zustand'
 import type { DeviceType } from './types'
 
-export type SideTab = 'jelajah' | 'live' | 'alat'
 export type StatusFilter = 'all' | 'down'
 const FLASH_MS = 1500
 
 interface MapState {
   view: 'peta' | 'topologi'
   setView: (v: 'peta' | 'topologi') => void
-  sideTab: SideTab
-  setSideTab: (sideTab: SideTab) => void
+  closeInspector: () => void
   inspecting: boolean
   openInspector: () => void
   statusFilter: StatusFilter
@@ -44,15 +42,14 @@ interface MapState {
 export const useMapStore = create<MapState>((set) => ({
   view: 'peta',
   setView: (view) => set({ view }),
-  sideTab: 'jelajah',
-  setSideTab: (sideTab) => set({ sideTab, inspecting: false }),
+  closeInspector: () => set({ inspecting: false }),
   inspecting: false,
   openInspector: () => set({ inspecting: true }),
   statusFilter: 'all',
   setStatusFilter: (statusFilter) => set({ statusFilter }),
   toggleDownOnly: () => set((s) => ({ statusFilter: s.statusFilter === 'down' ? 'all' : 'down' })),
   searchFocusTick: 0,
-  focusSearch: () => set((s) => ({ sideTab: 'jelajah', inspecting: false, searchFocusTick: s.searchFocusTick + 1 })),
+  focusSearch: () => set((s) => ({ inspecting: false, searchFocusTick: s.searchFocusTick + 1 })),
   showCoverage: false,
   wallDb: 5,
   setCoverage: (showCoverage) => set({ showCoverage }),

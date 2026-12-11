@@ -20,6 +20,14 @@ let push: { pts: Pt[]; i: number } | null = null
 // Seret handle sedang berjalan. Handle bisa hilang di tengah seretan (pilihan/alat berubah) tanpa dragend: kurung undo ditutup di sini.
 let handleDrag = false
 const begin = () => { handleDrag = true; beginDragUndo() }
+// Ketuk dua kali pegangan titik di layar sentuh = klik dua kali (hapus titik); mouse tetap pakai dblclick
+const touchOnly = () => matchMedia('(pointer: coarse)').matches
+let lastVertexTap = { key: '', t: 0 }
+const twiceTapped = (key: string) => {
+  const now = Date.now(), hit = lastVertexTap.key === key && now - lastVertexTap.t < 350
+  lastVertexTap = hit ? { key: '', t: 0 } : { key, t: now }
+  return hit
+}
 // Esc menutup kurung (batal); frame sesudahnya dari marker yang masih diseret tidak boleh menulis lagi
 const frame = (fn: () => void) => onFrame(() => { if (dragUndoOpen()) fn() })
 // data-nograb: handle bentuk (sisi, titik, sudut, putar) tidak boleh ikut memulai seret badan ruangan di MapView.
@@ -248,8 +256,13 @@ export default function EditorLayer() {
             apply([[id, pts.map((r, j) => (j === i ? s.p : r))]])
           })
         }}>
-          <div data-nograb className={handle.vertex} title="Seret: ubah bentuk. Klik dua kali: hapus titik" onDoubleClick={(e) => {
+          <div data-nograb className={handle.vertex} title="Seret: ubah bentuk. Klik dua kali: hapus titik" onClick={(e) => {
+            if (!touchOnly() || justDragged() || !twiceTapped(`${id}:${i}`)) return
             e.stopPropagation()
+            if (pts.length > 3) apply([[id, pts.filter((_, j) => j !== i)]])
+          }} onDoubleClick={(e) => {
+            e.stopPropagation()
+            if (touchOnly()) return // ketuk dua kali di sentuh sudah ditangani onClick di atas
             if (pts.length > 3) apply([[id, pts.filter((_, j) => j !== i)]])
           }} />
         </Marker>

@@ -45,7 +45,6 @@ export const sub = 'mt-0.5 block text-caption text-(--color-muted)'
 // Bagian lipat (details)
 export const section = 'group mt-4 border-t border-(--color-border) pt-3'
 export const summary = 'flex cursor-pointer list-none items-center gap-2 text-body font-title text-(--color-muted) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) select-none hover:text-(--color-fg) [&::-webkit-details-marker]:hidden before:inline-block before:text-micro before:text-(--color-subtle) before:transition-transform before:duration-(--motion-dur-fast) before:ease-(--motion-ease-out) before:content-["▶"] group-open:before:rotate-90'
-export const sectionBody = 'mt-2'
 
 // Chip filter (checkbox berlabel)
 export const chip = 'inline-flex cursor-pointer items-center gap-2 rounded-ctl border border-(--color-border) bg-(--color-bg) px-3 py-1 text-caption font-title text-(--color-fg) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface) has-checked:border-(--color-accent)/40 has-checked:bg-(--color-surface-accent) has-checked:text-(--color-accent)'
@@ -53,16 +52,6 @@ export const chip = 'inline-flex cursor-pointer items-center gap-2 rounded-ctl b
 // Status UP / DOWN
 export const stUp = 'font-title text-(--color-success)'
 export const stDown = 'font-title text-(--color-error)'
-
-// Tombol segmen (legacy helper; pemanggil utama memakai primitif <Segmented>)
-export const seg = 'inline-flex gap-0.5 rounded-ctl bg-(--color-surface-2) p-0.5'
-export const segBtn = (on: boolean, tone: 'primary' | 'up' | 'down' = 'primary') =>
-  cx(
-    'flex min-h-7 cursor-pointer items-center justify-center rounded-inset border px-3 text-caption font-title transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out)',
-    on
-      ? (tone === 'up' ? 'border-(--color-border) bg-(--color-surface-success) text-(--color-success)' : tone === 'down' ? 'border-(--color-border) bg-(--color-surface-error) text-(--color-error)' : 'border-(--color-border) bg-(--color-bg) text-(--color-fg)')
-      : 'border-transparent text-(--color-muted) hover:text-(--color-fg)',
-  )
 
 // Pegangan edit di atas peta (Marker): area sentuh diperbesar lewat ::after, layar sentuh lebih besar lagi
 const H = 'relative touch-none after:absolute after:-inset-2 after:rounded-full after:content-[""] pointer-coarse:after:-inset-4'

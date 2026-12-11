@@ -3,14 +3,16 @@ import { applyPlannedAps, buildApPlanPreview, DEFAULT_MAX_NEW, DEFAULT_TARGET_DE
 import { useApPlannerOpen } from '../../apPlannerActions'
 import { DEFAULT_TX } from '../../coverage'
 import { useMapStore } from '../../store'
-import { cx, grid2, hint, input, label as labelCls, row, section, summary } from '../../ui'
-import { Button } from './controls'
+import { cx, hint, row } from '../../ui'
+import { Button } from '@astryxdesign/core/Button'
 import { toast } from '../../toast'
 import type { EditorCtx } from './ctx'
+import { NumScrub, PropRow } from './kit'
 
 const clamp = (v: number, lo: number, hi: number, fallback: number) =>
   Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : fallback
 
+// Isi bagian "Rencana AP otomatis"; lipatan + lazy-load di Properti lantai (FloorProps)
 export default function ApPlannerSection({ ctx }: { ctx: EditorCtx }) {
   const { building, level, data, ed } = ctx
   const wallDb = useMapStore((s) => s.wallDb)
@@ -23,16 +25,13 @@ export default function ApPlannerSection({ ctx }: { ctx: EditorCtx }) {
   const [targetDeadPct, setTargetDeadPct] = useState(DEFAULT_TARGET_DEAD_PCT)
   const [txPower, setTxPower] = useState(DEFAULT_TX)
 
-  const detailsRef = useRef<HTMLDetailsElement>(null)
-  const firstInputRef = useRef<HTMLInputElement>(null)
+  const ref = useRef<HTMLDivElement>(null)
 
+  // Dibuka dari palette: bawa ke layar, fokus isian pertama, kosongkan permintaan
   useEffect(() => {
     if (!want) return
-    if (detailsRef.current) {
-      detailsRef.current.open = true
-      detailsRef.current.scrollIntoView({ block: 'nearest' })
-    }
-    firstInputRef.current?.focus()
+    ref.current?.scrollIntoView({ block: 'nearest' })
+    ref.current?.querySelector('input')?.focus()
     useApPlannerOpen.getState().clear()
   }, [want])
 
@@ -68,51 +67,11 @@ export default function ApPlannerSection({ ctx }: { ctx: EditorCtx }) {
   }
 
   return (
-    <details ref={detailsRef} className={section}>
-      <summary className={summary}>Rencana AP otomatis</summary>
-      <div className="mt-2 space-y-2">
-        <div className={grid2}>
-          <label className={labelCls}>
-            Maks AP baru
-            <input
-              ref={firstInputRef}
-              type="number"
-              min={1}
-              max={20}
-              step={1}
-              value={maxNew}
-              onChange={(e) => setMaxNew(Number(e.target.value))}
-              className={input}
-            />
-          </label>
-          <label className={labelCls}>
-            Target area tanpa sinyal ≤ %
-            <input
-              type="number"
-              min={0}
-              max={100}
-              step={1}
-              value={targetDeadPct}
-              onChange={(e) => setTargetDeadPct(Number(e.target.value))}
-              className={input}
-            />
-          </label>
-        </div>
-        <label className={labelCls}>
-          Daya pancar (dBm)
-          <input
-            type="number"
-            min={0}
-            max={30}
-            step={1}
-            value={txPower}
-            onChange={(e) => setTxPower(Number(e.target.value))}
-            className={input}
-          />
-        </label>
-        <Button type="button" variant="secondary" size="sm" className="w-full" onClick={runPlan}>
-          Hitung
-        </Button>
+    <div ref={ref} className="flex flex-col gap-1.5">
+        <PropRow label="Maks AP baru"><NumScrub label="" ariaLabel="Maks AP baru" value={maxNew} min={1} max={20} onCommit={setMaxNew} /></PropRow>
+        <PropRow label="Area mati ≤"><NumScrub label="" ariaLabel="Target area tanpa sinyal (%)" value={targetDeadPct} min={0} max={100} unit="%" onCommit={setTargetDeadPct} /></PropRow>
+        <PropRow label="Daya pancar"><NumScrub label="" ariaLabel="Daya pancar (dBm)" value={txPower} min={0} max={30} unit="dBm" onCommit={setTxPower} /></PropRow>
+        <Button className="pointer-coarse:min-h-11" label="Hitung" variant="secondary" size="sm" width="100%" onClick={runPlan} />
 
         {activePreview && (
           <div className="space-y-2 rounded-ctl bg-(--color-surface) p-2.5">
@@ -139,12 +98,8 @@ export default function ApPlannerSection({ ctx }: { ctx: EditorCtx }) {
                   ))}
                 </ol>
                 <div className={cx(row, 'my-0')}>
-                  <Button type="button" variant="primary" size="sm" className="flex-1" onClick={applyPlan}>
-                    Terapkan {activePreview.items.length} AP
-                  </Button>
-                  <Button type="button" variant="secondary" size="sm" onClick={clear}>
-                    Batal
-                  </Button>
+                  <Button label={`Terapkan ${activePreview.items.length} AP`} variant="primary" size="sm" className="flex-1" onClick={applyPlan} />
+                  <Button className="pointer-coarse:min-h-11" label="Batal" variant="secondary" size="sm" onClick={clear} />
                 </div>
               </>
             ) : (
@@ -154,14 +109,11 @@ export default function ApPlannerSection({ ctx }: { ctx: EditorCtx }) {
                     ? 'Target sinyal sudah tercapai tanpa AP baru.'
                     : 'Tidak ada titik kandidat AP di ruangan atau koridor lantai ini.'}
                 </p>
-                <Button type="button" variant="secondary" size="sm" className="w-full" onClick={clear}>
-                  Batal
-                </Button>
+                <Button className="pointer-coarse:min-h-11" label="Batal" variant="secondary" size="sm" width="100%" onClick={clear} />
               </>
             )}
           </div>
         )}
-      </div>
-    </details>
+    </div>
   )
 }

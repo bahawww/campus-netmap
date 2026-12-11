@@ -28,10 +28,10 @@ describe('UI RF di inspektur perangkat', () => {
     })
 
     render(<DeviceInspector dev={dev} />)
-    const bandSelect = screen.getByLabelText('Pita frekuensi') as HTMLSelectElement
     const chanInput = screen.getByLabelText('Kanal') as HTMLInputElement
 
-    fireEvent.change(bandSelect, { target: { value: '5' } })
+    fireEvent.click(screen.getByRole('combobox', { name: 'Pita frekuensi' }))
+    fireEvent.click(screen.getByRole('option', { name: '5 GHz' }))
     fireEvent.change(chanInput, { target: { value: '36' } })
 
     expect(updateSpy).toHaveBeenCalledWith('ap-test', { band: '5' })

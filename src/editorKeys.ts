@@ -1,5 +1,3 @@
-import type { EditorAction } from './editorActions'
-
 // Format keys: pengubah 'Mod' (Ctrl/Cmd), 'Alt', 'Shift' + satu tombol, digabung '+', mis. 'q', 'Mod+x', 'Alt+PageUp', 'F2'.
 // Huruf lewat e.key (AZERTY dll. ikut tata letak, sama dengan pintasan tetap); e.code hanya bila Alt mengubah e.key
 // (Mac: Alt+q = 'œ'). Angka lewat e.code (baris angka AZERTY butuh Shift).
@@ -27,24 +25,17 @@ export function matchKeys(e: KeyEv, keys: readonly string[]): boolean {
 }
 
 const shiftToo = (ks: string[]) => ks.flatMap((k) => [k, `Shift+${k}`])
-// Tombol yang sudah dipegang penangan tetap (editorShortcuts.ts, twin3dState.ts, DigitalTwin.tsx, Shell.tsx, ContextMenu.tsx).
-// keys di registry tidak boleh memakai ini (diuji di tests/editorKeys.test.ts).
+// Tombol yang dipegang penangan tetap (kasus khusus di editorShortcuts.ts, twin3dState.ts, DigitalTwin.tsx, Shell.tsx, ContextMenu.tsx), bukan registry.
+// keys di registry tidak boleh memakai ini (diuji di tests/editorKeys.test.ts). Alat dan sakelar (V B P M D O T S U X F L K I, 1-4, ?, F3, F8) kini keys registry.
 // Mod+Shift+v sengaja tidak masuk: kini jatuh ke tempel biasa, dicadangkan untuk "tempel di tempat".
 export const RESERVED: readonly string[] = [
-  ...shiftToo(['v', 'b', 'p', 'm', 'd', 'o', 't', 's', 'u', 'x', 'f', 'l', 'k', 'r', 'a', 'e']),
-  '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '.', ',', '?', '/', '[', ']',
-  'Alt+r', 'Alt+Shift+r', 'F3', 'F8', 'Shift+F10', 'ContextMenu',
+  ...shiftToo(['r', 'a', 'e']),
+  '0', '5', '6', '7', '8', '9', '.', ',', '/', '[', ']',
+  'Alt+r', 'Alt+Shift+r', 'Shift+F10', 'ContextMenu',
   ...shiftToo(['Mod+z', 'Mod+y', 'Mod+c', 'Mod+d', 'Mod+a', 'Mod+j']), 'Mod+v', 'Mod+k', 'Mod+\\',
   ...shiftToo(['Tab', 'Escape', 'Enter', 'Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']),
 ]
 
-// Daftar statis bantuan memakai ringkasan "Ctrl+C / V / D": token tanpa pengubah mewarisi pengubah token pertama
-const expand = (k: string) => {
-  const t = k.split(' / ').map((x) => x.trim()), pre = t[0].includes('+') ? t[0].slice(0, t[0].lastIndexOf('+') + 1) : ''
-  return t.map((x, i) => (i && !x.includes('+') ? pre + x : x))
-}
-// Baris bantuan untuk aksi registry yang shortcut-nya belum tercantum di daftar statis
-export function extraShortcuts(actions: readonly EditorAction[], staticKeys: readonly string[]): [string, string][] {
-  const have = new Set(staticKeys.flatMap(expand).map(normKey))
-  return actions.filter((a) => a.shortcut && !have.has(normKey(a.shortcut))).map((a) => [a.shortcut!, a.label])
-}
+// Pintasan aksi registry dalam format Kbd Astryx ("ctrl+j"): satu sumber untuk Properti, menu klik-kanan, dan palette
+const SHORT: Record<string, string> = { delete: 'del', pageup: 'pgup', pagedown: 'pgdn' } // Kbd menulis kapital nama utuh tombol yang tak dikenalnya
+export const actionKbd = (a: { shortcut?: string; keys?: string[] }) => (a.shortcut ?? a.keys?.[0])?.toLowerCase().split('+').map((k) => SHORT[k] ?? k).join('+')

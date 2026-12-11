@@ -6,7 +6,6 @@ import { describe, expect, it } from 'vitest'
 const PAGES = [
   ['src/pages/Laporan.tsx', readFileSync(new URL('../src/pages/Laporan.tsx', import.meta.url), 'utf8')],
   ['src/pages/Access.tsx', readFileSync(new URL('../src/pages/Access.tsx', import.meta.url), 'utf8')],
-  ['src/pages/Kiosk.tsx', readFileSync(new URL('../src/pages/Kiosk.tsx', import.meta.url), 'utf8')],
 ] as const
 
 const stripComments = (src: string) => src.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '')
@@ -22,7 +21,7 @@ describe('Fase 6c: pagar kebersihan token & anti-slop', () => {
     ['emoji atau glif panah/segitiga Unicode', /[⚠👁▾▸↗]/],
   ]
 
-  it('Laporan.tsx, Access.tsx, dan Kiosk.tsx bersih dari warna mentah dan slop', () => {
+  it('Laporan.tsx dan Access.tsx bersih dari warna mentah dan slop', () => {
     const hits: string[] = []
     for (const [file, src] of PAGES) {
       const code = stripComments(src)
@@ -96,10 +95,9 @@ describe('W6: pengguna & akun di dalam SPA', () => {
   })
 })
 
-describe('Fase 6c: kontrak halaman Laporan, Access, dan Kiosk', () => {
+describe('Fase 6c: kontrak halaman Laporan dan Access', () => {
   const laporanSrc = PAGES[0][1]
   const accessSrc = PAGES[1][1]
-  const kioskSrc = PAGES[2][1]
 
   it('Laporan.tsx mempertahankan Pusat ekspor Fase 5, ?hari=7|30, TableSkeleton loading, dan ErrorState onRetry', () => {
     expect(laporanSrc).toContain("useQueryState<Days>('hari', '7', DAY_OPTS)")
@@ -140,24 +138,7 @@ describe('Fase 6c: kontrak halaman Laporan, Access, dan Kiosk', () => {
     expect(accessSrc).not.toContain('opacity-60')
   })
 
-  it('Kiosk.tsx memakai 2 zona tetap, kontrol Jeda/Lanjut, indikator slide klik, sentence case Data basi, dan reduced-motion', () => {
-    expect(kioskSrc).toContain('Alarm aktif')
-    expect(kioskSrc).toContain('Status gedung')
-    expect(kioskSrc).toContain('Ringkasan jaringan')
-    expect(kioskSrc).toContain('Perangkat bermasalah')
-    expect(kioskSrc).toContain("'Jeda'")
-    expect(kioskSrc).toContain("'Lanjut'")
-    expect(kioskSrc).toContain('role="tablist"')
-    expect(kioskSrc).toContain('role="tab"')
-    expect(kioskSrc).toContain('Data basi')
-    expect(kioskSrc).not.toContain('DATA BASI')
-    expect(kioskSrc).toContain("<Hub play")
-    expect(kioskSrc).not.toContain('minmax(22rem')
-    // Kiosk ikut tema sistem (keputusan owner 2026-11-30, PLAN showcase §8 Q2)
-    expect(kioskSrc).not.toContain("document.documentElement.classList.add('dark')")
-  })
-
-  it('render SSR Laporan & Kiosk menghasilkan landmark <h1> dan state awal tanpa error', async () => {
+  it('render SSR Laporan & Access menghasilkan landmark <h1> dan state awal tanpa error', async () => {
     // Minimal shim untuk modul browser-only saat SSR di Node
     const g = globalThis as Record<string, unknown>
     if (typeof g.location === 'undefined') {
@@ -197,16 +178,5 @@ describe('Fase 6c: kontrak halaman Laporan, Access, dan Kiosk', () => {
     expect(accessHtml).toContain('role="tablist"')
     expect(accessHtml).toContain('Log aktivitas')
     expect(accessHtml).not.toContain('Memuat tabel log audit')
-
-    const { default: Kiosk } = await import('../src/pages/Kiosk')
-    const kioskHtml = renderToStaticMarkup(createElement(Kiosk))
-    expect(kioskHtml).toContain('<h1')
-    expect(kioskHtml).toContain('Layar dinding NetTwin')
-    expect(kioskHtml).toContain('Alarm aktif')
-    expect(kioskHtml).toContain('Status gedung')
-    expect(kioskHtml).toContain('Ringkasan jaringan')
-    expect(kioskHtml).toContain('Perangkat bermasalah')
-    expect(kioskHtml).toContain('Data basi')
-    expect(kioskHtml).not.toContain('DATA BASI')
   }, 30_000) // render halaman memuat seluruh pohon modul Astryx: ~4,5 dtk sendirian, lebih di bawah beban paralel
 })

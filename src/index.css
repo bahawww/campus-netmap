@@ -29,6 +29,11 @@
   }
 }
 
+/* Layar sentuh: kolom isian minimal 16 px supaya Safari iOS tidak memperbesar halaman saat fokus. Di luar layer agar menang dari utilitas ukuran teks. */
+@media (pointer: coarse) {
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select, textarea { font-size: max(16px, 1em); }
+}
+
 @layer base {
   .dark {
     color-scheme: dark;

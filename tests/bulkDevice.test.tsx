@@ -11,7 +11,7 @@ const { useMapStore } = await import('../src/store')
 const { useEditor } = await import('../src/editorStore')
 const { maps, provider, undoManager, ydoc, SEED } = await import('../src/collab')
 const { useEditorCtx } = await import('../src/components/editor/ctx')
-const { default: SelectionInspector } = await import('../src/components/editor/SelectionInspector')
+const { default: SelectionInspector } = await import('../src/components/editor/Properti')
 const { inspActions, useRenameFocus } = await import('../src/inspActions')
 
 const m = mPerDeg(-7.05)
@@ -47,8 +47,10 @@ const show = (ids: string[]) => {
   act(() => useEditor.getState().select(ids))
   return r
 }
-const openBulk = () => fireEvent.click(screen.getByText(/Ubah semua perangkat terpilih/))
+const openBulk = () => fireEvent.click(screen.getByText(/^Ubah \d+ perangkat$/))
 const field = (name: string) => screen.getByLabelText(name) as HTMLInputElement
+const idNum = (s: string) => Number(s.replace(',', '.')) // NumScrub menampilkan koma Indonesia
+const jenis = () => screen.getByRole('combobox', { name: /Jenis/ })
 
 beforeEach(() => {
   seed()
@@ -64,12 +66,11 @@ describe('F03 ubah massal perangkat', () => {
     openBulk()
     expect(field('Model').value).toBe('')
     expect(field('Model').placeholder).toBe('— campuran —')
-    expect((screen.getByLabelText('Jenis') as HTMLSelectElement).value).toBe('~')
-    expect(screen.getByRole('option', { name: '— campuran —', selected: true })).toBeTruthy()
+    expect(jenis().textContent).toContain('— campuran —')
     cleanup()
     show(['d1', 'd2'])
     openBulk()
-    expect((screen.getByLabelText('Jenis') as HTMLSelectElement).value).toBe('ap')
+    expect(jenis().textContent).toContain('AP')
   })
 
   it('satu simpan = satu langkah undo untuk semua perangkat', () => {
@@ -84,11 +85,12 @@ describe('F03 ubah massal perangkat', () => {
     expect(['d1', 'd2', 'd3'].map((id) => props(id).model)).toEqual(['U6', 'cAP', undefined])
   })
 
-  it('jenis lewat select dan status lewat segmen: masing-masing satu undo', () => {
+  it('jenis lewat Selector dan status lewat segmen: masing-masing satu undo', () => {
     show(['d1', 'd2', 'd3'])
     openBulk()
     const before = undos()
-    fireEvent.change(screen.getByLabelText('Jenis'), { target: { value: 'server' } })
+    fireEvent.click(jenis())
+    fireEvent.click(screen.getByRole('option', { name: 'Server' }))
     expect(['d1', 'd2', 'd3'].every((id) => props(id).type === 'server')).toBe(true)
     expect(undos()).toBe(before + 1)
     undoManager.stopCapturing() // dua klik nyata berjarak > captureTimeout
@@ -126,15 +128,15 @@ describe('F03 ubah massal perangkat', () => {
 describe('F26 ringkasan pilihan dan F2', () => {
   it('tombol kategori mempersempit pilihan', () => {
     show(['r1', 'd1', 'd2', 'l1'])
-    fireEvent.click(screen.getByRole('button', { name: /2 perangkat/ }))
+    fireEvent.click(screen.getByRole('button', { name: '2 perangkat' }))
     expect(useEditor.getState().selectedIds).toEqual(['d1', 'd2'])
     cleanup()
     show(['r1', 'd1', 'l1'])
-    fireEvent.click(screen.getByRole('button', { name: /1 kabel/ }))
+    fireEvent.click(screen.getByRole('button', { name: '1 kabel' }))
     expect(useEditor.getState().selectedIds).toEqual(['l1'])
     cleanup()
     show(['r1', 'd1'])
-    fireEvent.click(screen.getByRole('button', { name: /1 ruangan/ }))
+    fireEvent.click(screen.getByRole('button', { name: '1 ruangan' }))
     expect(useEditor.getState().selectedIds).toEqual(['r1'])
   })
 
@@ -163,7 +165,7 @@ describe('F24 panjang sisi di inspektor ruangan', () => {
     show(['r1'])
     fireEvent.click(screen.getByText(/Panjang sisi/))
     const s1 = screen.getByLabelText('Sisi 1 (m)') as HTMLInputElement
-    expect(Number(s1.value)).toBeCloseTo(6, 2)
+    expect(idNum(s1.value)).toBeCloseTo(6, 2)
     const before = JSON.stringify(ring()), u = undos()
     fireEvent.change(s1, { target: { value: '40' } })
     fireEvent.blur(s1)
@@ -171,13 +173,39 @@ describe('F24 panjang sisi di inspektor ruangan', () => {
     expect(JSON.stringify(ring())).toBe(before)
     fireEvent.change(screen.getByLabelText('Sisi 1 (m)'), { target: { value: '7.5' } })
     fireEvent.blur(screen.getByLabelText('Sisi 1 (m)'))
-    expect(Number((screen.getByLabelText('Sisi 1 (m)') as HTMLInputElement).value)).toBeCloseTo(7.5, 2)
+    expect(idNum((screen.getByLabelText('Sisi 1 (m)') as HTMLInputElement).value)).toBeCloseTo(7.5, 2)
     expect(undos()).toBe(u + 1)
   })
 
   it('ruangan terkunci: isian sisi hanya baca', () => {
     act(() => useDataStore.getState().updateRoom('r1', { locked: true }))
     show(['r1'])
+    fireEvent.click(screen.getByText(/Panjang sisi/))
     expect((screen.getByLabelText('Sisi 1 (m)') as HTMLInputElement).disabled).toBe(true)
+  })
+})
+
+describe('Properti tanpa pilihan', () => {
+  it('menampilkan bagian lantai, isi lantai, gedung; formulir tambah lantai dibuka dari useAddFloor', async () => {
+    const { useAddFloor } = await import('../src/addFloorActions')
+    show([])
+    expect(screen.getByText('Lantai')).toBeTruthy()
+    expect(screen.getByText('Isi lantai')).toBeTruthy()
+    expect(screen.getByText('Gedung G')).toBeTruthy()
+    expect(screen.queryByLabelText('Nama lantai baru')).toBeNull()
+    act(() => useAddFloor.getState().open())
+    const name = screen.getByLabelText('Nama lantai baru') as HTMLInputElement
+    fireEvent.change(name, { target: { value: 'L2' } })
+    fireEvent.submit(name.form!)
+    expect(D().buildings[0].floors.map((f) => f.name)).toContain('L2')
+    expect(useAddFloor.getState().want).toBe(false)
+  })
+})
+
+describe('Properti kabel & pintu', () => {
+  it('kabel terpilih: kepala, jalur, hapus dari registry', () => {
+    show(['l1'])
+    expect(screen.getByText('Kabel')).toBeTruthy()
+    for (const t of ['Lurus', 'Siku otomatis', 'Rute lewat koridor', 'Tempel ke tembok', 'Rapikan miring', 'Hapus kabel']) expect(screen.getByRole('button', { name: new RegExp(t) })).toBeTruthy()
   })
 })

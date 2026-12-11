@@ -1,10 +1,10 @@
-// Aksi inspektor untuk registry editor (F2 ganti nama); isian nama ditandai [data-rename] di SelectionInspector/inspectors
+// Aksi inspektor untuk registry editor (F2 ganti nama); isian nama ditandai [data-rename] di kepala Properti
 import { create } from 'zustand'
 import { useDataStore } from './dataStore'
 import { useEditor } from './editorStore'
 import { type EditorAction } from './editorActions'
 
-// Permintaan fokus ke isian nama: ctx membuka inspektor lagi, SelectionInspector memfokuskan lalu mengosongkan flag
+// Permintaan fokus ke isian nama: ctx menutup Data & riwayat, Properti memfokuskan lalu mengosongkan flag
 export const useRenameFocus = create<{ want: boolean; request: () => void; clear: () => void }>((set) => ({
   want: false,
   request: () => set({ want: true }),
@@ -24,7 +24,7 @@ export const inspActions: EditorAction[] = [{
   shortcut: 'F2',
   keys: ['F2'],
   keywords: 'rename nama ubah nama ruangan perangkat',
-  menu: true,
+  surfaces: ['menu', 'palette'],
   enabled: () => renamable(useEditor.getState().selectedIds),
   run: () => useRenameFocus.getState().request(),
 }]

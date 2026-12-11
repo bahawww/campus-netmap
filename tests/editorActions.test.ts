@@ -35,9 +35,11 @@ describe('registry editorActions', () => {
     for (const a of all) expect(() => a.enabled(), a.id).not.toThrow()
     expect(all.filter((a) => a.enabled()).map((a) => a.id)).toEqual([]) // belum mode edit: semua nonaktif
   })
-  it('mode edit tanpa data: hanya yang tanpa pilihan aktif', () => {
+  it('mode edit tanpa data: hanya yang tanpa pilihan aktif', async () => {
     useEditor.setState({ editing: true, selectedIds: [] })
-    expect(all.filter((a) => a.enabled()).map((a) => a.id).sort()).toEqual(['floor-onion', 'layers-hide-links', 'layers-lock-rooms', 'sel-invert', 'sel-tool-lock', 'select-all', 'zoom-selection']) // toggle layer = tampilan, tak butuh data
+    const { toolActions } = await import('../src/editorTools')
+    const noSel = ['floor-onion', 'layers-hide-links', 'layers-lock-rooms', 'sel-invert', 'sel-tool-lock', 'select-all', 'zoom-selection'] // toggle layer = tampilan, tak butuh data
+    expect(all.filter((a) => a.enabled()).map((a) => a.id).sort()).toEqual([...noSel, ...toolActions.map((a) => a.id)].sort()) // alat/sakelar aktif sepanjang mode edit
     useEditor.setState({ editing: false })
   })
 })

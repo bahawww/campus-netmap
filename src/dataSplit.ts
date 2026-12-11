@@ -22,7 +22,7 @@ function plan(f: Room | undefined, c: SplitCut, bd: { outline: Pt[]; holes?: Pt[
   return { rings }
 }
 
-// Potong ruangan (semua dalam SATU edit = satu undo). Bagian pertama mempertahankan id & semua sifat; bagian lain id baru,
+// Belah ruangan (semua dalam SATU edit = satu undo). Bagian pertama mempertahankan id & semua sifat; bagian lain id baru,
 // nama "X (2)", kode dikosongkan (hindari kode ganda). Pintu → bagian yang tepinya terdekat; perangkat bernama-ruang itu → bagian yang memuat titiknya.
 export const splitOps = ({ get, edit }: Ctx) => ({
   splitRooms: (cuts: SplitCut[]): SplitResult[] => {
