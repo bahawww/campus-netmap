@@ -112,7 +112,7 @@ Aturan perakitan (tanpa menulis data; editor, 2D, 3D, PDF, dan validator server 
 - Pola C (MST): tiap lajur digambar sebagai tangga satu lantai, "Lantai 1 – Lantai 2" di samping "Lantai 2 – Lantai 3" (sejajar, panjang hampir sama, celah ≤ 30 cm, bentuk Otomatis). Lajur cukup panjang untuk tangga lurus berbordes: tiap tangga tetap di lajurnya, arah bergantian. Lajur pendek: dua lajur jadi satu tangga U per lantai, lajur pertama = lajur tangga bawah. Lajur kembar (digambar dua kali) ikut diserap.
 - Tangga kembar (rentang lantai bertumpuk dengan jejak sama, mis. "Lantai 5–6" di [4,5,6] dan [5,6]) digambar sekali per lantai.
 - Panel editor menulis "Bagian dari tangga di sebelahnya" pada potongan yang diserap.
-- Memindah jejak tangga lewat MCP: op `move_stair` (semua salinan per lantai, nama/bentuk/landai tetap). Contoh: `scripts/stair-data-fix.mjs` memindah bordes inti barat dan tengah GKT ke ujung timur dan melaporkan tangga gedung lain (`--dry-run` dulu, lalu tanpa flag).
+`scripts/stair-data-fix.mjs` merancang ulang data tangga live lewat MCP (dry run dengan `--dry-run`, versi rollback otomatis): tiap inti tangga yang terpotong-potong, punya bordes landai, atau jauh terlalu besar diganti satu tangga U (lajur 1,5 m, celah 20 cm, injakan 30 cm) di dalam jejak lama. Lari timur–barat naik dari lajur selatan dengan bordes di timur; lari utara–selatan naik dari lajur barat dengan bordes di utara. Op MCP `move_stair` menggeser jejak satu tangga di semua lantainya.
 
 Cek pada data live GKT: 21 tangga rakitan, 0 pasangan lantai yang tidak layak (sebelumnya 72 peringatan `stair_size`).
 
