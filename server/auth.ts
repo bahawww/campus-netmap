@@ -378,8 +378,11 @@ export function auth(env: { NETMAP_USER?: string; NETMAP_PASS?: string }): Serve
           if (req.method !== 'POST') return json(res, 405, { ok: false, message: 'Metode tidak didukung' })
           return void jsonFields(req).then(async (f) => {
             if (!f) return json(res, 400, { ok: false, message: 'Body JSON tidak valid' })
-            const full = users.byName(user.username)!
+            const full = users.byName(user.username)!, pk = `pw:${user.id}` // sesi curian tidak boleh menebak sandi lama tanpa batas
+            if (blocked(pk)) return json(res, 429, { ok: false, message: 'Terlalu banyak percobaan. Coba lagi 15 menit lagi.' })
+            fail(pk) // dihitung sebelum await, sama seperti login
             if (!(await checkPass(f.get('old') ?? '', full.hash))) return json(res, 400, { ok: false, message: 'Kata sandi sekarang salah' })
+            fails.delete(pk)
             const pass = f.get('pass') ?? ''
             if (pass.length < 8) return json(res, 400, { ok: false, message: 'Kata sandi minimal 8 karakter' })
             users.setPass(user.id, pass)
