@@ -8,9 +8,11 @@ let clientIp: typeof import('../server/auth.ts').clientIp
 let safeReturnTo: typeof import('../server/auth.ts').safeReturnTo
 let loginPage: typeof import('../server/auth.ts').loginPage
 let ICON_V: string
+let pruneFails: typeof import('../server/auth.ts').pruneFails
+let noteFail: typeof import('../server/auth.ts').noteFail
 beforeAll(async () => {
   process.env.NETMAP_DATA = mkdtempSync(join(tmpdir(), 'netmap-auth-'))
-  ;({ clientIp, safeReturnTo, loginPage, ICON_V } = await import('../server/auth.ts'))
+  ;({ clientIp, safeReturnTo, loginPage, ICON_V, pruneFails, noteFail } = await import('../server/auth.ts'))
 })
 afterEach(() => { delete process.env.NETMAP_TRUST_PROXY })
 
@@ -149,5 +151,27 @@ describe('halaman server (login)', () => {
     expect(used.length).toBeGreaterThan(0)
     const stray = used.filter((h) => !tokenHexes.has(h))
     expect(stray).toEqual([])
+  })
+})
+
+describe('hitungan login gagal', () => {
+  it('entri yang jendelanya lewat dibersihkan, yang masih berjalan tetap', () => {
+    const base = pruneFails(Number.MAX_SAFE_INTEGER) // kosongkan sisa test lain
+    expect(base).toBe(0)
+    for (let i = 0; i < 50; i++) noteFail(`u:uji-${i}`)
+    expect(pruneFails()).toBe(50) // jendela 15 menit masih berjalan
+    expect(pruneFails(Date.now() + 15 * 60_000 + 1)).toBe(0)
+  })
+
+  it('map tidak tumbuh tanpa batas: entri kedaluwarsa disapu saat lewat 10.000', () => {
+    const real = Date.now
+    try {
+      Date.now = () => 0
+      for (let i = 0; i < 10_000; i++) noteFail(`ip:lama-${i}`)
+      Date.now = () => 16 * 60_000 // semua entri di atas sudah kedaluwarsa
+      noteFail('ip:baru-1') // entri ke-10.001 memicu pembersihan
+      expect(pruneFails(0)).toBe(1) // pruneFails(0) tidak menghapus apa pun di sini, hanya membaca ukuran
+    } finally { Date.now = real }
+    pruneFails(Number.MAX_SAFE_INTEGER)
   })
 })
