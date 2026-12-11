@@ -1,12 +1,23 @@
 name: CI
 on:
   push:
-    branches: [main, beta]
+    branches: [main, beta, alpha]
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Push baru ke branch/PR yang sama membatalkan run lama
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   check:
+    name: Typecheck, lint, vitest, build
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -18,3 +29,66 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+
+  e2e:
+    name: Playwright (desktop 1440 + mobile 375)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Versi Playwright
+        id: pw
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Cache browser Playwright
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-chromium
+      - name: Pasang Chromium + dependensi sistem
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+      - name: Pasang dependensi sistem saja (browser dari cache)
+        if: steps.pw-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+      - run: npm run build
+      # Server tes dibuat oleh playwright.config.ts (e2e/serve.ts): satu per viewport, database seed di folder tmp
+      - name: Tes E2E
+        run: npx playwright test
+      - name: Unggah laporan, trace, dan screenshot (bila gagal)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  docker:
+    name: Docker build + smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t campus-netmap:ci .
+      - name: Smoke test /healthz
+        run: |
+          docker run -d --name netmap-smoke -p 127.0.0.1:5173:5173 campus-netmap:ci
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:5173/healthz; then echo; echo "healthz ok"; exit 0; fi
+            sleep 2
+          done
+          echo "healthz gagal setelah 60 detik"
+          docker logs netmap-smoke
+          exit 1
+      - name: Hapus container smoke
+        if: always()
+        run: docker rm -f netmap-smoke || true

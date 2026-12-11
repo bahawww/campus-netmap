@@ -1,0 +1,199 @@
+name: Deploy (manual)
+# Deploy ke VPS lewat SSH. Hanya dijalankan manual (Actions -> Deploy (manual) -> Run workflow).
+# Semua alamat dan kunci datang dari GitHub Secrets. Panduan lengkap: docs/deploy.md.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch, tag, atau commit yang dideploy
+        default: alpha
+        required: true
+      image_source:
+        description: Cara VPS mendapat image
+        type: choice
+        options: [build-on-vps, ghcr]
+        default: build-on-vps
+      container:
+        description: Nama container di VPS
+        default: campus-netmap-alpha
+        required: true
+      host_port:
+        description: Port host yang dipetakan ke 5173 di container
+        default: '5175'
+        required: true
+      app_dir:
+        description: Folder clone repo di VPS (dipakai build-on-vps)
+        default: /opt/campus-netmap
+        required: true
+      data_dir:
+        description: Folder data di VPS (volume /data)
+        default: /opt/campus-netmap-formwork-data
+        required: true
+      env_file:
+        description: File env di VPS untuk docker run (kosongkan bila tidak ada)
+        default: ''
+        required: false
+
+permissions:
+  contents: read
+
+# Satu deploy per container dalam satu waktu; deploy yang berjalan tidak dibatalkan
+concurrency:
+  group: deploy-${{ inputs.container }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Cek input + tentukan commit
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      sha: ${{ steps.sha.outputs.sha }}
+      image: ${{ steps.sha.outputs.image }}
+    steps:
+      - name: Validasi input
+        env:
+          IN_REF: ${{ inputs.ref }}
+          IN_CONTAINER: ${{ inputs.container }}
+          IN_PORT: ${{ inputs.host_port }}
+          IN_APP_DIR: ${{ inputs.app_dir }}
+          IN_DATA_DIR: ${{ inputs.data_dir }}
+          IN_ENV_FILE: ${{ inputs.env_file }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::$*"; exit 1; }
+          [[ $IN_REF =~ ^[A-Za-z0-9._/-]{1,100}$ ]] || fail "ref tidak sah"
+          [[ $IN_CONTAINER =~ ^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$ ]] || fail "nama container tidak sah"
+          [[ $IN_PORT =~ ^[0-9]{2,5}$ ]] && [ "$IN_PORT" -ge 1024 ] && [ "$IN_PORT" -le 65535 ] || fail "host_port harus 1024-65535"
+          for d in "$IN_APP_DIR" "$IN_DATA_DIR"; do
+            [[ $d =~ ^/[A-Za-z0-9._/-]+$ && $d != *..* ]] || fail "path tidak sah: $d"
+          done
+          if [ -n "$IN_ENV_FILE" ]; then [[ $IN_ENV_FILE =~ ^/[A-Za-z0-9._/-]+$ && $IN_ENV_FILE != *..* ]] || fail "env_file tidak sah"; fi
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Commit yang dideploy
+        id: sha
+        env:
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          sha=$(git rev-parse HEAD)
+          owner=$(echo "$OWNER" | tr '[:upper:]' '[:lower:]')
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "image=ghcr.io/$owner/campus-netmap:sha-$sha" >> "$GITHUB_OUTPUT"
+          echo "Commit: \`$sha\` ($(git log -1 --format=%s))" >> "$GITHUB_STEP_SUMMARY"
+
+  image:
+    name: Build + push image ke GHCR
+    needs: prepare
+    if: inputs.image_source == 'ghcr'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          persist-credentials: false
+      - name: Login GHCR (token job, bukan secret buatan)
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: echo "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+      - name: Build + push
+        env:
+          IMAGE: ${{ needs.prepare.outputs.image }}
+          SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          docker build --label "org.opencontainers.image.source=$SOURCE_URL" -t "$IMAGE" .
+          docker push "$IMAGE"
+      - if: always()
+        run: docker logout ghcr.io || true
+
+  deploy:
+    name: Deploy lewat SSH
+    needs: [prepare, image]
+    if: always() && needs.prepare.result == 'success' && (needs.image.result == 'success' || needs.image.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Environment "alpha": tempat secret VPS_* (atau di secret repo) dan aturan persetujuan bila diaktifkan
+    environment: alpha
+    permissions:
+      contents: read
+      packages: read
+    env:
+      SHA: ${{ needs.prepare.outputs.sha }}
+      IMAGE_REF: ${{ needs.prepare.outputs.image }}
+      SOURCE: ${{ inputs.image_source == 'ghcr' && 'registry' || 'build-on-vps' }}
+      CONTAINER: ${{ inputs.container }}
+      HOST_PORT: ${{ inputs.host_port }}
+      APP_DIR: ${{ inputs.app_dir }}
+      DATA_DIR: ${{ inputs.data_dir }}
+      ENV_FILE: ${{ inputs.env_file }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          persist-credentials: false
+          sparse-checkout: scripts/deploy-remote.sh
+          sparse-checkout-cone-mode: false
+      - name: Siapkan kunci SSH
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          for v in VPS_HOST VPS_USER VPS_SSH_KEY VPS_KNOWN_HOSTS; do
+            [ -n "${!v}" ] || { echo "::error::Secret $v belum diisi (lihat docs/deploy.md)"; exit 1; }
+          done
+          d="$RUNNER_TEMP/ssh"; mkdir -m 700 -p "$d"
+          printf '%s\n' "$VPS_SSH_KEY" > "$d/key"; chmod 600 "$d/key"
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > "$d/known_hosts"; chmod 600 "$d/known_hosts"
+          cat > "$d/config" <<EOF
+          Host vps
+            HostName $VPS_HOST
+            User $VPS_USER
+            Port ${VPS_PORT:-22}
+            IdentityFile $d/key
+            IdentitiesOnly yes
+            UserKnownHostsFile $d/known_hosts
+            StrictHostKeyChecking yes
+            BatchMode yes
+            ConnectTimeout 15
+            ServerAliveInterval 20
+          EOF
+          echo "SSH_CONFIG=$d/config" >> "$GITHUB_ENV"
+      - name: Cek koneksi
+        run: ssh -F "$SSH_CONFIG" vps 'docker version --format "docker {{.Server.Version}}"'
+      - name: Login GHCR di VPS (sementara)
+        if: env.SOURCE == 'registry'
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: printf '%s\n' "$TOKEN" | ssh -F "$SSH_CONFIG" vps "docker login ghcr.io -u '$ACTOR' --password-stdin"
+      - name: Deploy (backup, ganti container, cek health, rollback bila gagal)
+        run: |
+          set -o pipefail
+          ssh -F "$SSH_CONFIG" vps "bash -s -- '$SOURCE' '$SHA' '$CONTAINER' '$HOST_PORT' '$APP_DIR' '$DATA_DIR' '$IMAGE_REF' '${ENV_FILE:--}'" < scripts/deploy-remote.sh
+      - name: Logout GHCR di VPS
+        if: always() && env.SOURCE == 'registry'
+        run: ssh -F "$SSH_CONFIG" vps 'docker logout ghcr.io' || true
+      - name: Ringkasan
+        if: always()
+        run: |
+          {
+            echo "### Deploy ${{ job.status }}"
+            echo "- Commit: \`$SHA\`"
+            echo "- Sumber image: $SOURCE"
+            echo "- Container: $CONTAINER (port $HOST_PORT)"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Hapus kunci SSH
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/ssh"
