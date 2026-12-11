@@ -70,14 +70,3 @@ export function useSyncAge() {
 
 export const fmtAge = (s: number) => (s < 60 ? `${s} dtk` : s < 3600 ? `${Math.floor(s / 60)} mnt` : `${Math.floor(s / 3600)} jam`)
 
-// Endpoint tambahan (riwayat anomali, akses): diambil saat halaman dibuka dan tiap sinkron
-export function useMetricsGet<T>(path: string) {
-  const at = useMetrics((s) => s.at)
-  const [data, setData] = useState<{ path: string; v: T } | null>(null)
-  useEffect(() => {
-    let live = true
-    get<T>(path).then((v) => { if (live) setData({ path, v }) }, () => { /* sinkron berikut mencoba lagi */ })
-    return () => { live = false }
-  }, [path, at])
-  return data?.path === path ? data.v : undefined
-}

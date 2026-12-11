@@ -32,8 +32,3 @@ export interface DeviceDetail {
   recommendations: { title: string; detail: string }[]
 }
 
-export interface AnomalyRecord extends Anomaly { state: 'aktif' | 'ditangani' | 'ditutup'; handler?: string; durationMin: number }
-export interface AnomalyHistory { days: { label: string; critical: number; warning: number }[]; items: AnomalyRecord[]; mttrMin: number; falsePositivePct: number }
-export type Role = 'admin' | 'editor' | 'viewer'
-export interface AccessUser { id: string; name: string; username: string; role: Role; team: string; lastSeen: number; mfa: boolean; active: boolean }
-export interface AccessData { users: AccessUser[]; roles: { role: Role; label: string; count: number; perms: string[] }[]; activity: { id: string; t: number; user: string; action: string; target: string }[] }

@@ -51,13 +51,4 @@ describe('DummyMetricsProvider', () => {
     expect(d?.anomaly?.series).toHaveLength(d?.anomaly?.labels.length ?? -1)
     expect(dummyProvider.device(input(), 'tidak-ada')).toBeNull()
   })
-
-  it('F6: riwayat anomali, jumlah per hari di grafik sama dengan jumlah kejadian (H10)', () => {
-    // Jam UTC awal dan akhir hari: dulu kejadian bisa jatuh sebelum tengah malam 6 hari lalu
-    for (const h of [0, 1, 5, 12, 23]) {
-      const hist = dummyProvider.anomalyHistory(input({}, Date.UTC(2026, 10, 28, h, 30)))
-      const perDay = hist.days.reduce((s, d) => s + d.critical + d.warning, 0)
-      expect(perDay).toBe(hist.items.length)
-    }
-  })
 })
