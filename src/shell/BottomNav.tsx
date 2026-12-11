@@ -4,10 +4,10 @@
 import { useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
 import { BottomSheet } from '@astryxdesign/core/BottomSheet'
 import { Activity, Check, FileText, Gauge, LayoutGrid, LogOut, Map as MapIcon, MoreHorizontal, Server, TriangleAlert, UserRound, Users, type Icon } from '../icons'
-import { isOpen, useAlarms, type Alarm } from '../alarms'
+import { useAlarms, type Alarm } from '../alarms'
+import { countCritical } from '../incidents'
 import { cachedRole, useMe } from '../collab'
 import { onLinkClick, useRoute } from '../router'
-import { severities } from '../severity'
 import { useTheme, type ThemeMode } from '../theme'
 import { cx } from '../ui'
 
@@ -31,10 +31,7 @@ export const MORE_ITEMS: { href: string; label: string; icon: Icon; admin?: bool
 export const isMoreActive = (path: string) => MORE_ITEMS.some((i) => isActive(path, i.href))
 
 /** Jumlah alarm terbuka berkeparahan Kritis: satu-satunya angka di navbar ponsel (pola badge Apple HIG). */
-export function criticalOpen(active: readonly Alarm[]): number {
-  const sev = severities(active)
-  return active.filter((a) => isOpen(a) && sev.get(a.id) === 'krit').length
-}
+export const criticalOpen = (active: readonly Alarm[]) => countCritical(active)
 
 const THEME_ORDER: ThemeMode[] = ['system', 'light', 'dark']
 const THEME_NAME: Record<ThemeMode, string> = { system: 'Sistem', light: 'Terang', dark: 'Gelap' }
