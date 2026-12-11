@@ -413,6 +413,8 @@ export default function Devices({ id }: { id?: string }) {
       <SplitPane
         band={
           <PageHeader
+            // L8/H15: saat detail terbuka, h1 dipegang nama perangkat di panel detail
+            as={id ? 'h2' : 'h1'}
             density="compact"
             title="Perangkat"
             subtitle={data ? [`${counts.up} online`, `${counts.down} mati`, warn ? `${warn} peringatan AI` : ''].filter(Boolean).join(' · ') : undefined}

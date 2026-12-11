@@ -779,6 +779,7 @@ function TwinBody() {
   // Editor ponsel: peta, lembar tab (bila terbuka), navbar bawah
   if (editing && mobile) return (
     <div className="relative flex h-full w-full min-w-0 flex-col overflow-hidden overscroll-none">
+      <h1 className="sr-only">Digital twin jaringan kampus</h1>
       {mainEl}
       <Suspense fallback={null}><EditorPanel mobile topHost={topHost} /></Suspense>
       <MobileNav />
@@ -786,6 +787,7 @@ function TwinBody() {
   )
   return (
     <div className="relative flex h-full w-full min-w-0 overflow-hidden max-[700px]:flex-col">
+      <h1 className="sr-only">Digital twin jaringan kampus</h1>
       {mobile ? [mainEl, sideEl] : editing ? mainEl : [sideEl, mainEl]}
     </div>
   )
