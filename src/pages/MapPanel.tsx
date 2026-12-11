@@ -6,12 +6,12 @@ import Map, { Layer, Marker, Source, type MapLayerMouseEvent, type MapRef } from
 import type { ExpressionSpecification } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
-import { ErrorState } from '../components/ErrorState'
+import { DataState } from '../components/DataState'
 import { CONNECTION } from '../connection'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { CardListSkeleton } from '../components/Skeletons'
 import { Button } from '@astryxdesign/core/Button'
-import { useDataStore } from '../dataStore'
+import { retryData, useDataStore } from '../dataStore'
 import { Panel } from '../components/Panel'
 import { useBaseStyle } from '../basemap'
 import { bbox, close } from '../geo'
@@ -62,7 +62,6 @@ function MapSkeleton() {
 export default function MapPanel({ className }: { className?: string }) {
   const data = useDataStore((s) => s.data)
   const dataError = useDataStore((s) => s.error)
-  const loadData = useDataStore((s) => s.load)
   const dummy = useMetrics((s) => s.summary?.source === 'dummy')
   const ov = useOverview()
   const dark = useTheme((s) => s.dark)
@@ -174,13 +173,15 @@ export default function MapPanel({ className }: { className?: string }) {
         </>
       }
     >
-      {!data && dataError ? (
-        <ErrorState title="Gagal memuat peta kampus" description={dataError} onRetry={() => void loadData()} />
-      ) : !data || !ov ? (
-        <>
-          <MapSkeleton />
-          <CardListSkeleton />
-        </>
+      {!data || !ov ? (
+        // H1: kartu peta berakhir di pesan dengan Coba lagi bila server tidak menjawab dalam 10 detik, bukan kerangka tanpa akhir
+        <DataState
+          label="peta kampus"
+          loading
+          error={dataError}
+          onRetry={retryData}
+          skeleton={<><MapSkeleton /><CardListSkeleton /></>}
+        />
       ) : !bounds ? (
         <EmptyState isCompact title="Belum ada gedung" description="Tambahkan gedung di editor peta Digital Twin." />
       ) : (

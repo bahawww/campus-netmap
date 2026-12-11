@@ -20,14 +20,16 @@ export interface ConnectionState {
   label: string
   tone: ConnectionTone
   description: string
+  // Label pendek untuk layar sempit; selalu bagian dari label penuh agar nama aksesibel tetap memuatnya (WCAG 2.5.3)
+  short: string
 }
 
 export const CONNECTION: Record<ConnectionKey, Omit<ConnectionState, 'key'>> = {
-  checking: { label: 'Memeriksa', tone: 'neutral', description: 'Memeriksa koneksi ke server' },
-  offline: { label: 'Offline', tone: 'error', description: 'Tidak tersambung ke server, data bisa tertinggal' },
-  delayed: { label: 'Tertunda', tone: 'warning', description: 'Status perangkat belum diperbarui sesuai jadwal' },
-  demo: { label: 'Data contoh', tone: 'neutral', description: 'Data contoh, tidak dari perangkat asli' },
-  live: { label: 'Live', tone: 'success', description: 'Data langsung dari perangkat' },
+  checking: { label: 'Memeriksa', short: 'Memeriksa', tone: 'neutral', description: 'Memeriksa koneksi ke server' },
+  offline: { label: 'Offline', short: 'Offline', tone: 'error', description: 'Tidak tersambung ke server, data bisa tertinggal' },
+  delayed: { label: 'Tertunda', short: 'Tertunda', tone: 'warning', description: 'Status perangkat belum diperbarui sesuai jadwal' },
+  demo: { label: 'Data contoh', short: 'Contoh', tone: 'neutral', description: 'Data contoh, tidak dari perangkat asli' },
+  live: { label: 'Live', short: 'Live', tone: 'success', description: 'Data langsung dari perangkat' },
 }
 
 export function connectionState(i: ConnectionInput): ConnectionState {

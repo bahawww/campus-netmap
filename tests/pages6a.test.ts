@@ -56,7 +56,8 @@ describe('Fase 6a — kontrak fungsional Ringkasan, Perangkat, Detail, dan MapPa
     expect(src).toContain('Perlu perhatian')
     expect(src).not.toContain('variant="hero"')
     expect(src).not.toContain('<StatStrip')
-    for (const sym of ['StatusText', 'Button', 'EmptyState', 'ErrorState', 'Skeleton']) {
+    // L2: error per kartu lewat DataState (F4), tidak ada lagi ErrorState di level halaman
+    for (const sym of ['StatusText', 'Button', 'EmptyState', 'DataState', 'Skeleton']) {
       expect(src).toContain(sym)
     }
   })

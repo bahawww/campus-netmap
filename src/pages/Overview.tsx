@@ -4,11 +4,10 @@ import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import { ArrowRight, Download } from '../icons'
 import { buildGraph, spofRisks } from '../analysis'
 import { isOpen, useAlarms } from '../alarms'
-import { ErrorState } from '../components/ErrorState'
 import { DataState } from '../components/DataState'
-import { ToggleButton } from '@astryxdesign/core/ToggleButton'
 import { TabPanel } from '../components/TabPanel'
 import { Button } from '@astryxdesign/core/Button'
+import { Tooltip } from '@astryxdesign/core/Tooltip'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { Tab, TabList } from '@astryxdesign/core/TabList'
@@ -32,6 +31,9 @@ import { cx } from '../ui'
 import { PageHeader } from '../components/PageHeader'
 import { Panel, RouterLink, StatusText } from '../components/Panel'
 import { num, pct, unit, THIN_SP } from '../format'
+
+// Ambang utilisasi link backbone yang dianggap padat (persen)
+const LINK_WARN_PCT = 85
 
 const RANGE_VALUES = ['1h', '24h', '7d'] as const
 const RANGE_OPTS: { value: Range; label: string }[] = [
@@ -213,41 +215,15 @@ export function AttentionPanel({ className }: { className?: string }) {
 function ThroughputCard({ className }: { className?: string }) {
   const range = useMetrics((s) => s.range)
   const t = useMetrics((s) => s.throughput[range])
-  const [hide, setHide] = useState<Record<'In' | 'Out', boolean>>({ In: false, Out: false })
-
-  const toggleSeries = (k: 'In' | 'Out') => {
-    setHide((h) => {
-      const next = { ...h, [k]: !h[k] }
-      // Pastikan minimal 1 seri tetap tampil agar grafik tidak pernah kosong
-      if (next.In && next.Out) return h
-      return next
-    })
-  }
-
-  const legendBtn = (k: 'In' | 'Out', label: string, dashed: boolean) => (
-    <span className={cx('inline-flex', hide[k] && 'opacity-55')}>
-      <ToggleButton
-        label={label}
-        size="sm"
-        isPressed={!hide[k]}
-        onPressedChange={() => toggleSeries(k)}
-        icon={(
-          <span
-            aria-hidden="true"
-            className={cx(
-              'inline-block w-3.5 border-t-2',
-              dashed ? 'border-dashed border-(--color-chart-2)' : 'border-(--color-chart-1)',
-            )}
-          />
-        )}
-      />
-    </span>
-  )
+  const metricsErr = useMetrics((s) => s.error)
+  // H2: satu pilihan Keduanya, Unduh, Unggah dengan keadaan aktif yang jelas; legenda nilai sudah ada di grafik.
+  // "Masuk/Keluar" diganti agar tidak tertukar dengan Masuk (login) dan Keluar (logout).
+  const [dir, setDir] = useState<'both' | 'in' | 'out'>('both')
 
   const series = t
     ? [
-        ...(hide.In ? [] : [{ name: 'Masuk', values: t.inbound, tone: 'accent' as const }]),
-        ...(hide.Out ? [] : [{ name: 'Keluar', values: t.outbound, tone: 'chart-2' as const }]),
+        ...(dir === 'out' ? [] : [{ name: 'Unduh', values: t.inbound, tone: 'accent' as const }]),
+        ...(dir === 'in' ? [] : [{ name: 'Unggah', values: t.outbound, tone: 'chart-2' as const }]),
       ]
     : []
 
@@ -256,7 +232,13 @@ function ThroughputCard({ className }: { className?: string }) {
       className={className}
       title="Throughput router core"
       subtitle={RANGE_SUB[range]}
-      meta={<>{legendBtn('In', 'Masuk', false)}{legendBtn('Out', 'Keluar', true)}</>}
+      meta={
+        <SegmentedControl label="Arah trafik" size="sm" value={dir} onChange={(v) => setDir(v as 'both' | 'in' | 'out')}>
+          <SegmentedControlItem value="both" label="Keduanya" />
+          <SegmentedControlItem value="in" label="Unduh" />
+          <SegmentedControlItem value="out" label="Unggah" />
+        </SegmentedControl>
+      }
       footer={
         // Selagi memuat, strip footer sudah ada setinggi satu baris caption: kartu tidak memanjang saat data tiba (CLS)
         t ? <Meta className="tabular-nums" items={[`Puncak ${num(t.peak.value, 1)}${THIN_SP}Gbps ${range === '7d' ? `hari ${t.peak.at}` : `pukul ${t.peak.at}`}`, 'Sumbu Y mulai dari 0']} />
@@ -275,10 +257,18 @@ function ThroughputCard({ className }: { className?: string }) {
           />
         </div>
       ) : (
-        <div role="status" aria-label="Memuat grafik throughput">
-          <Skeleton width="100%" height={220} radius={2} />
-          <span className="sr-only">Memuat grafik throughput…</span>
-        </div>
+        <DataState
+          label="grafik throughput"
+          loading
+          error={metricsErr}
+          onRetry={() => void refreshMetrics()}
+          skeleton={
+            <div role="status" aria-label="Memuat grafik throughput">
+              <Skeleton width="100%" height={220} radius={2} />
+              <span className="sr-only">Memuat grafik throughput…</span>
+            </div>
+          }
+        />
       )}
     </Panel>
   )
@@ -368,13 +358,18 @@ function InfraPressureCard({ className }: { className?: string }) {
           <EmptyState isCompact title="Belum ada link backbone" description="Tambahkan koneksi ke router core pada peta." />
         ) : (
           <ul className="fade-in flex flex-col gap-4 py-1">
+            {/* H3: ambang ditulis sekali di sini dan digambar sebagai garis tipis di setiap bar, bukan diulang di tiap baris */}
+            <li className="text-caption text-(--color-muted)">Garis tegak pada bar = ambang peringatan {pct(LINK_WARN_PCT, 0)}</li>
             {topLinks.map((l) => (
               <li key={l.id} className="flex flex-col gap-2">
                 <div className="flex items-center justify-between gap-3">
                   <span className="min-w-0 truncate text-body text-(--color-fg)" title={l.name}>{l.name}</span>
-                  <span className={cx('shrink-0 whitespace-nowrap text-body tabular-nums text-(--color-fg)', l.utilPct > 85 && 'font-title')}><Ticker value={pct(l.utilPct, 0)} /></span>
+                  <span className={cx('shrink-0 whitespace-nowrap text-body tabular-nums text-(--color-fg)', l.utilPct > LINK_WARN_PCT && 'font-title')}><Ticker value={pct(l.utilPct, 0)} /></span>
                 </div>
-                <ProgressBar value={l.utilPct} variant={l.utilPct > 85 ? 'warning' : 'neutral'} label={`Utilisasi ${l.name}`} isLabelHidden />
+                <div className="relative">
+                  <ProgressBar value={l.utilPct} variant={l.utilPct > LINK_WARN_PCT ? 'warning' : 'neutral'} label={`Utilisasi ${l.name}${l.utilPct > LINK_WARN_PCT ? ', di atas ambang' : ''}`} isLabelHidden />
+                  <span aria-hidden="true" className="pointer-events-none absolute -inset-y-0.5 left-[85%] w-px bg-(--color-fg)" />
+                </div>
                 <Text type="supporting" color="secondary">{l.note}</Text>
               </li>
             ))}
@@ -497,15 +492,15 @@ function InfraPressureCard({ className }: { className?: string }) {
 }
 
 export default function Overview() {
-  const err = useMetrics((s) => s.error)
-  const has = useMetrics((s) => !!s.summary)
 
   // Satu aksi sekunder per area: ekspor laporan adalah satu-satunya tombol di header
   const exportLink = (
     <Button label="Ekspor laporan" variant="primary" href="/laporan#ekspor" as={RouterLink} icon={<Download aria-hidden="true" className="size-4 shrink-0" />} />
   )
 
+  // M6: ikon unduh di header ponsel diberi tooltip; nama aksesibelnya dari label tombol
   const mobileExportLink = (
+    <Tooltip content="Ekspor laporan">
     <Button
       isIconOnly
       label="Ekspor laporan"
@@ -514,6 +509,7 @@ export default function Overview() {
       as={RouterLink}
       icon={<Download aria-hidden="true" className="size-4 shrink-0" />}
     />
+    </Tooltip>
   )
 
   return (
@@ -532,14 +528,7 @@ export default function Overview() {
           <RangeControl block />
         </div>
 
-        {err && !has && (
-          <ErrorState
-            title="Gagal memuat metrik jaringan"
-            description={`Server tidak menjawab (${err}). Sinkronisasi dicoba lagi tiap 30 detik.`}
-            retryLabel="Coba lagi"
-            onRetry={() => void refreshMetrics()}
-          />
-        )}
+        {/* L2: tidak ada banner error halaman; setiap kartu menampilkan error dan Coba lagi-nya sendiri lewat DataState */}
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
           {/* Panel lebih dulu di DOM: di bawah 1024px ia di atas peta, urutan baca = urutan visual. Dari lg ia pindah ke kolom kanan. */}

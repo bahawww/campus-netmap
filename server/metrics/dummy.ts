@@ -88,7 +88,7 @@ function links(i: MetricsInput): LinkMetric[] {
     const backbone = !!core || l.kind === 'fiber'
     const utilPct = Math.round(backbone ? between(r, 18, 94) : between(r, 3, 60))
     const name = core ? `${core.name} ke ${other.name}` : `${a.name} ke ${b.name}`
-    return [{ id: l.id, a: l.a, b: l.b, name, utilPct, capacityGbps: backbone ? 1 : 1, backbone, note: utilPct > 85 ? 'Di atas ambang 85%' : utilPct > 70 ? 'Jam kuliah pagi' : 'Normal' }]
+    return [{ id: l.id, a: l.a, b: l.b, name, utilPct, capacityGbps: backbone ? 1 : 1, backbone, note: utilPct > 85 ? 'Padat' : utilPct > 70 ? 'Jam kuliah pagi' : 'Normal' }]
   }).sort((x, y) => Number(y.backbone) - Number(x.backbone) || y.utilPct - x.utilPct)
 }
 

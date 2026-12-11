@@ -329,8 +329,10 @@ function StatusPill() {
       >
         <span className={cx('inline-flex', pending && 'invisible')}><StatusDot variant={tone} label={label} /></span>
         {/* Selama sumber belum diketahui, lebar dicadangkan untuk label kunjungan terakhir (::after tanpa teks DOM), jadi topbar tidak bergeser dan tidak ada celah sesudahnya */}
-        <span className="grid max-sm:sr-only after:invisible after:col-start-1 after:row-start-1 after:content-(--status-rsv)" style={{ '--status-rsv': JSON.stringify(pending ? lastLabel : label) } as CSSProperties}>
-          <span className={cx('col-start-1 row-start-1', pending && 'invisible')}>{label}</span>
+        <span className="grid after:invisible after:col-start-1 after:row-start-1 after:content-(--status-rsv) max-sm:after:hidden" style={{ '--status-rsv': JSON.stringify(pending ? lastLabel : label) } as CSSProperties}>
+          <span className={cx('col-start-1 row-start-1 max-sm:hidden', pending && 'invisible')}>{label}</span>
+          {/* M6: di ponsel titik tetap diberi teks pendek (Live, Contoh), bukan titik saja */}
+          <span aria-hidden="true" className={cx('col-start-1 row-start-1 sm:hidden', pending && 'invisible')}>{conn.short}</span>
         </span>
       </button>
 

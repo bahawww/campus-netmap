@@ -47,7 +47,13 @@ describe('b8fd241 alarm: angka 0 tidak nyasar di detail', () => {
 })
 
 describe('caafcfb shell: badge Live mengikuti status sinkron', () => {
-  const pill = () => screen.getByRole('button', { name: /Status koneksi/ }).textContent
+  // Teks terlihat di layar lebar; label pendek ponsel (M6) aria-hidden dan tidak dihitung
+  const visibleText = (el: Element) => {
+    const c = el.cloneNode(true) as Element
+    c.querySelectorAll('[aria-hidden="true"]').forEach((n) => n.remove())
+    return c.textContent
+  }
+  const pill = () => visibleText(screen.getByRole('button', { name: /Status koneksi/ }))
   const setup = (m: { error?: string }, l: { ok: boolean; enabled: boolean }, sync: 'online' | 'offline') => {
     useMetrics.setState({ error: m.error, summary: { source: 'snmp' } as never })
     useLive.setState({ ...l, stale: false })
@@ -68,7 +74,7 @@ describe('caafcfb shell: badge Live mengikuti status sinkron', () => {
     useSync.setState({ status: 'online' })
     render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
     const btn = screen.getByRole('button', { name: /Status koneksi/ })
-    expect(btn.textContent).toBe('Memeriksa')
+    expect(visibleText(btn)).toBe('Memeriksa')
     expect(btn.getAttribute('aria-label')).toContain('Memeriksa')
   })
 })

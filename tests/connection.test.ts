@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { connectionState, type ConnectionInput } from '../src/connectionState'
+import { CONNECTION, connectionState, type ConnectionInput } from '../src/connectionState'
 
 const base: ConnectionInput = { summaryKnown: true, dummy: false, metricsError: false, liveEnabled: true, liveOk: true, liveStale: false, collab: 'online', waited: true }
 
@@ -29,5 +29,12 @@ describe('connectionState (F5)', () => {
   })
   it('offline mengalahkan Memeriksa', () => {
     expect(connectionState({ ...base, summaryKnown: false, waited: false, metricsError: true }).key).toBe('offline')
+  })
+})
+
+describe('M6: label pendek status untuk ponsel', () => {
+  it('label pendek selalu bagian dari label penuh (nama aksesibel memuat teks terlihat)', () => {
+    for (const c of Object.values(CONNECTION)) expect(c.label.toLowerCase()).toContain(c.short.toLowerCase())
+    expect(CONNECTION.demo.short).toBe('Contoh')
   })
 })
