@@ -73,6 +73,7 @@ describe('validator server: Y.Map views (preset tim)', () => {
       ['nama-panjang', mkView({ id: 'nama-panjang', name: 'x'.repeat(81) })],
       ['nama-kosong', mkView({ id: 'nama-kosong', name: '   ' })],
       ['gedung-hilang', mkView({ id: 'gedung-hilang', bid: 'tidak-ada' })],
+      ['lantai-hilang', mkView({ id: 'lantai-hilang', level: 2 })], // audit S7: gedung b1 hanya punya lantai 0 dan 1
       ['mode-asing', mkView({ id: 'mode-asing', mode: 'xray' })],
       ['explode-besar', mkView({ id: 'explode-besar', explode: 4 })],
       ['zoom-besar', mkView({ id: 'zoom-besar', zoom: 25 })],

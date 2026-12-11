@@ -73,6 +73,9 @@ export function userOf(req: IncomingMessage): User | null {
   if (!sid) return null
   return (db.prepare('SELECT u.id, u.username, u.name, u.role FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.sid = ? AND s.expires > ? AND u.disabled = 0').get(sha(sid), Date.now()) as User | undefined) ?? null
 }
+// Flag Secure cookie sesi (audit S4): NETMAP_COOKIE_SECURE=1 selalu memasangnya (produksi di balik HTTPS),
+// tanpa env tetap mengikuti X-Forwarded-Proto dari proxy supaya akses HTTP lokal (dev, port langsung) tetap bisa login
+export const cookieSecure = (req: Pick<IncomingMessage, 'headers'>) => process.env.NETMAP_COOKIE_SECURE === '1' || req.headers['x-forwarded-proto'] === 'https'
 export const reqUser = (req: IncomingMessage) => (req as IncomingMessage & { user?: User | null }).user ?? null
 
 // ---- Batas login gagal per 15 menit (di memori): 10 per username, 50 per IP (di balik proxy banyak orang bisa berbagi satu IP)
@@ -353,7 +356,7 @@ export function auth(env: { NETMAP_USER?: string; NETMAP_PASS?: string }): Serve
           db.prepare('INSERT INTO sessions (sid, user_id, created, expires) VALUES (?, ?, ?, ?)').run(sha(sid), u.id, now, now + SESSION_MS)
           fails.delete(`u:${name.toLowerCase()}`)
           audit(u, 'login', null, ip)
-          const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : ''
+          const secure = cookieSecure(req) ? '; Secure' : ''
           redirect(res, returnTo, `${COOKIE}=${sid}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${SESSION_MS / 1000}${secure}`)
          } catch (e) { fail500(res, e) }
         }, 1000))
