@@ -122,6 +122,8 @@ export function SplitPane({
               />
               {list}
             </div>
+            {/* M2: ruang di bawah daftar setinggi tombol bulat bar bawah yang naik, supaya baris terakhir tidak tertutup */}
+            <div aria-hidden="true" className="h-8 lg:hidden" />
           </div>
         </section>
         <section
@@ -134,6 +136,7 @@ export function SplitPane({
             <Button label={backLabel} variant="ghost" icon={<ArrowLeft aria-hidden="true" className="size-4" />} onClick={onBack} />
           </div>
           {detail}
+          <div aria-hidden="true" className="h-8 lg:hidden print:hidden" />
         </section>
       </div>
     </div>

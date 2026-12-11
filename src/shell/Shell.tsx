@@ -576,7 +576,7 @@ export function ShellFrame({ children }: { children: ReactNode }) {
           >
             {/* Peta penuh: isi mengisi area main tanpa padding; halaman lain memakai padding standar */}
             {/* data-vt-page: area yang bersilang-pudar saat pindah halaman (M1, tokens.css) */}
-            <div ref={slot} data-vt-page className={cx('min-h-0 min-w-0', sub && 'max-lg:flex max-lg:flex-col', bleed ? 'h-full' : 'px-5 pt-4 pb-6 sm:px-8 sm:pt-6 sm:pb-8', 'print:h-auto print:p-0')}>
+            <div ref={slot} data-vt-page className={cx('min-h-0 min-w-0', sub && 'max-lg:flex max-lg:flex-col', bleed ? 'h-full' : 'px-5 pt-4 pb-12 sm:px-8 sm:pt-6 lg:pb-8', 'print:h-auto print:p-0')}>
               {sub && <SubSwitch inset={!!bleed} />}
               {/* Pembungkus flex hanya di ponsel saat ada sub-menu; di desktop display:contents, DOM efektif sama seperti sebelumnya */}
               <FrameCtx.Provider value={frame}>{sub ? <div className="min-h-0 flex-1 lg:contents">{children}</div> : children}</FrameCtx.Provider>

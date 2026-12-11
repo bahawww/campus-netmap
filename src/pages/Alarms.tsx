@@ -609,12 +609,15 @@ export default function Alarms({ id }: { id?: string }) {
           )}
 
           {/* Di bawah sm keempat tab muat tanpa gulir: token jarak tab (padding dan inset garis) dirapatkan lokal */}
-          <TabList role="tablist" aria-label="Tampilan alarm" value={tab} onChange={(v) => onTab(v as AlarmTab)} className={cx('max-sm:[--spacing-3:4px]', tabsReady ? 'fade-in' : 'invisible')}>
+          {/* M4: bila tab tetap tidak muat (layar sempit), tab bisa digeser horizontal, tidak terpotong */}
+          <div className="-mx-1 overflow-x-auto px-1 [scrollbar-width:none]">
+          <TabList role="tablist" aria-label="Tampilan alarm" value={tab} onChange={(v) => onTab(v as AlarmTab)} className={cx('w-max min-w-full max-sm:[--spacing-3:4px]', tabsReady ? 'fade-in' : 'invisible')}>
             <Tab value="aktif" panelId="alarm-tabpanel" label="Aktif" endContent={counts.semua > 0 ? <Ticker value={counts.semua} /> : undefined} />
             <Tab value="riwayat" panelId="alarm-tabpanel" label="Riwayat" endContent={!doneLoading && done.length > 0 ? <Ticker value={done.length} /> : undefined} />
             <Tab value="maintenance" panelId="alarm-tabpanel" label="Pemeliharaan" endContent={windows.length > 0 ? <Ticker value={windows.length} /> : undefined} />
             {!phone && <Tab value="anomali" panelId="alarm-tabpanel" label="Anomali" endContent={activeAnomalies > 0 ? <Ticker value={activeAnomalies} /> : undefined} />}
           </TabList>
+          </div>
         </SplitBand>
 
         <div role="tabpanel" id="alarm-tabpanel" aria-label={TAB_LABEL[tab]} className="min-h-0 flex-1">
