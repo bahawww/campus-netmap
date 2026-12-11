@@ -130,6 +130,48 @@ describe('editor store', () => {
     expect(copies()).toEqual([])
   })
 
+  it('tangga pintar: klik ganda = ukuran ideal, kotak kecil diperbesar sendiri, Otomatis tidak disimpan, straight disimpan, tanpa peringatan ukuran', async () => {
+    const { stairInfo, stairSpec } = await import('../src/stairs')
+    const { findIssues } = await import('../src/checks')
+    seed()
+    const ds = useDataStore.getState()
+    ds.updateBuilding('b1', { floors: [{ level: 0, name: 'L1' }, { level: 1, name: 'L2' }] })
+    useMapStore.setState({ buildingId: 'b1', level: 0 })
+    const stairsNow = () => D().rooms.features.filter((f) => f.properties.kind === 'stair')
+    const fitOf = (f: ReturnType<typeof stairsNow>[number]) => stairSpec(f.properties, f.geometry.coordinates[0], stairInfo(D().rooms.features).get(f.properties.id))!.layout.fit
+    const ed = useEditor.getState
+    ed().setTool('stair')
+    expect(ed().stairKind).toBe('auto')
+    const a: Pt = [0.0003, 0.0018]
+    ed().mapClick(a); ed().mapClick(a) // klik ganda di titik yang sama
+    expect(ed().notice).toBe('')
+    const one = stairsNow()
+    expect(one).toHaveLength(2)
+    expect(one[0].properties.shape).toBeUndefined()
+    expect(fitOf(one[0])).toBe('ok')
+    // klik lalu Enter (finishPoly) juga menaruh tangga ukuran ideal
+    ed().setTool('stair'); ed().mapClick([0.0003, 0.0004]); ed().finishPoly()
+    expect(stairsNow()).toHaveLength(4)
+    // kotak ±1 × 1 m: terlalu kecil → diperbesar dari klik pertama, tetap di dalam denah
+    ed().setTool('stair')
+    const b: Pt = [0.0017, 0.0002]
+    ed().mapClick(b); ed().mapClick([b[0] + 0.000009, b[1] + 0.000009])
+    const drawn = stairsNow().filter((f) => !one.concat(stairsNow().slice(2, 4)).includes(f))
+    expect(drawn).toHaveLength(2)
+    expect(fitOf(drawn[0])).toBe('ok')
+    expect(drawn[0].geometry.coordinates[0].some((p) => Math.abs(p[0] - b[0]) < 1e-12 && Math.abs(p[1] - b[1]) < 1e-12)).toBe(true) // sudut klik pertama tetap
+    // bentuk eksplisit disimpan, termasuk straight; tangga sempit tidak memberi peringatan ukuran di tab Periksa
+    ds.addStair('b1', 0, 1, { pts: rectRing([0.0019, 0.0016], [0.00191, 0.00161]), shape: 'straight' })
+    expect(stairsNow().filter((f) => f.properties.shape === 'straight')).toHaveLength(2)
+    expect(findIssues(D()).filter((i) => i.text.startsWith('Tangga'))).toEqual([])
+    // tidak ada ruang: klik ganda di sudut sempit → pesan ramah, tidak ada tangga baru
+    const n = stairsNow().length
+    ds.updateBuilding('b1', { floors: [{ level: 0, name: 'L1', outline: rectRing([0, 0], [0.00002, 0.00002]) }, { level: 1, name: 'L2' }] })
+    ed().setTool('stair'); ed().mapClick([0.00001, 0.00001]); ed().mapClick([0.00001, 0.00001])
+    expect(stairsNow()).toHaveLength(n)
+    expect(ed().notice).toMatch(/tidak muat/)
+  })
+
   // Dulu setStairRange tidak memeriksa `locked`: mempersempit rentang menghapus salinan tangga terkunci dan mengganti namanya.
   it('REGRESI: setStairRange tidak mengubah tangga terkunci (invarian 16)', () => {
     seed()

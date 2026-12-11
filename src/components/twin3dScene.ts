@@ -536,7 +536,7 @@ if (uFog.y > uFog.x && abs(vTier - 1.0) > 0.1) {
     toLngLat = fromLocal(anchor)
     toInto = localInto(anchor)
     const of = (kind: string) => storeys.filter((f) => f.properties.kind === kind)
-    for (const [kind, solid, ghost] of [['slab', mats.slab, mats.slabGhost], ['wall', mats.wall, mats.wallGhost], ['door', mats.door, mats.doorGhost], ['step', mats.step, mats.stepGhost], ['column', mats.column, mats.columnGhost]] as const) {
+    for (const [kind, solid, ghost] of [['slab', mats.slab, mats.slabGhost], ['wall', mats.wall, mats.wallGhost], ['door', mats.door, mats.doorGhost], ['step', mats.step, mats.stepGhost], ['rail', mats.column, mats.columnGhost], ['column', mats.column, mats.columnGhost]] as const) {
       const g = prismGeometry(of(kind), toLocal)
       if (g) {
         const sm = new THREE.Mesh(g, solid.m)

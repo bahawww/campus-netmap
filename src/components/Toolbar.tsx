@@ -4,7 +4,8 @@ import { useDataStore } from '../dataStore'
 import { useMapStore } from '../store'
 import { useEditorStable, type Tool } from '../editorStore'
 import { editorActions, type EditorAction } from '../editorActions'
-import type { DeviceType, LinkKind, StairShape } from '../types'
+import type { DeviceType, LinkKind } from '../types'
+import type { StairPref } from '../../server/stairCalc.ts'
 import { SHAPES } from '../stairs'
 import { cx, floating } from '../ui'
 import { LINKS } from './editorConsts'
@@ -15,7 +16,7 @@ const NO_FLOORS: { level: number; name: string }[] = []
 const SHAPE_TOOLS: Tool[] = ['rect', 'poly', 'brect', 'bpoly']
 const DEVICE_SHORT: Partial<Record<DeviceType, string>> = { ap: 'AP' }
 
-// Opsi tangga baru: bentuk, lantai tujuan (lantai di antaranya ikut), landai. Tujuan "Otomatis" = lantai di atas (atau di bawah kalau ini lantai teratas).
+// Opsi tangga baru: bentuk (bawaan Otomatis: dipilih dari ukuran jejak), lantai tujuan (lantai di antaranya ikut), landai. Tujuan "Otomatis" = lantai di atas (atau di bawah kalau ini lantai teratas).
 function StairOptions({ mobile = false }: { mobile?: boolean }) {
   const ed = useEditorStable()
   const level = useMapStore((s) => s.level)
@@ -23,7 +24,7 @@ function StairOptions({ mobile = false }: { mobile?: boolean }) {
   const auto = [level + 1, level - 1].map((l) => floors.find((f) => f.level === l)).find(Boolean) // lantai yang dipakai bila tujuan otomatis
   return (
     <>
-      <Selector label="Bentuk tangga (T = ganti)" isLabelHidden size={mobile ? 'md' : 'sm'} variant="input" width={150} value={ed.stairKind} onChange={(v) => ed.setStairKind(v as StairShape)} options={SHAPES.map(([k, t]) => ({ value: k, label: `Tangga ${t.toLowerCase()}` }))} />
+      <Selector label="Bentuk tangga (T = ganti)" isLabelHidden size={mobile ? 'md' : 'sm'} variant="input" width={150} value={ed.stairKind} onChange={(v) => ed.setStairKind(v as StairPref)} options={SHAPES.map(([k, t]) => ({ value: k, label: `Tangga ${t.toLowerCase()}` }))} />
       <Selector
         label="Lantai tujuan tangga"
         isLabelHidden

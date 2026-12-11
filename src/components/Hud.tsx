@@ -14,7 +14,7 @@ function hint(ed: ReturnType<typeof useEditor.getState>, nSel: number): string {
   const n = ed.draft.length
   // muat satu baris di 1280–1920; rincian lengkap ada di bantuan (?)
   switch (ed.tool) {
-    case 'stair': return n ? 'Klik sudut seberang · ketik 1.2x3 · Shift persegi · Esc batal' : toolHint('tool:stair')
+    case 'stair': return n ? 'Klik lagi di titik sama / Enter = ukuran pas · atau klik sudut seberang · Esc batal' : toolHint('tool:stair')
     case 'void': return n ? 'Klik sudut seberang void · Esc batal' : toolHint('tool:void')
     case 'rect': case 'brect':
       return n ? 'Sudut seberang · ketik 5x3 Enter · Shift persegi · Esc batal' : ed.tool === 'brect' && ed.shape === 'floor' ? 'Klik sudut pertama bentuk lantai · snap sudut/tengah' : toolHint(`tool:${ed.tool}`)
@@ -36,7 +36,7 @@ function hint(ed: ReturnType<typeof useEditor.getState>, nSel: number): string {
 function hintTouch(ed: ReturnType<typeof useEditor.getState>, nSel: number): string {
   const n = ed.draft.length
   switch (ed.tool) {
-    case 'stair': return n ? 'Ketuk sudut seberang, atau ketik ukuran 1.2x3' : 'Ketuk sudut pertama tangga'
+    case 'stair': return n ? 'Ketuk Taruh di sini untuk ukuran pas, atau ketuk sudut seberang' : 'Ketuk ujung bawah tangga'
     case 'void': return n ? 'Ketuk sudut seberang void' : 'Ketuk sudut pertama void'
     case 'rect': case 'brect':
       return n ? 'Ketuk sudut seberang, atau ketik ukuran 5x3' : ed.tool === 'brect' && ed.shape === 'floor' ? 'Ketuk sudut pertama bentuk lantai' : 'Ketuk sudut pertama ruangan'
@@ -73,7 +73,11 @@ function touchSteps(ed: Ed): Step[] {
     { label: 'Undo titik', run: () => { ed.setNumInput(''); ed.popDraft() } },
     { label: 'Batal', run: () => ed.cancelDraft() },
   ]
-  return [{ label: 'Batal', run: () => ed.cancelDraft() }] // rect, brect, stair, void: baru satu sudut
+  if (ed.tool === 'stair') return [
+    { label: 'Taruh di sini', primary: true, run: () => useEditor.getState().finishPoly() }, // tangga ukuran pas di titik pertama
+    { label: 'Batal', run: () => ed.cancelDraft() },
+  ]
+  return [{ label: 'Batal', run: () => ed.cancelDraft() }] // rect, brect, void: baru satu sudut
 }
 // Alat yang menerima ukuran ketikan (sama dengan daftar di editorStore.typeKey)
 const NUMERIC = ['rect', 'brect', 'stair', 'void', 'poly', 'bpoly', 'ruler', 'split']

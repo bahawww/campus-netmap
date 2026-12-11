@@ -120,16 +120,20 @@ describe('properti tangga & migrasi (src/stairs.ts)', () => {
             const p0 = stairParts(ring, { shape, axis, rev: false })
             const p1 = stairParts(ring, { shape, axis, rev: true })
             expect(p1).not.toEqual(p0)
+            // stairParts: lajur dulu, lalu bidang datar (bordes antara / sisa jejak setinggi lantai atas)
+            const lanes = (ps: typeof p0) => ps.filter((p) => !p.flat).length
+            const flatAfter = (ps: typeof p0) => ps.findIndex((p) => p.flat) === -1 || ps.slice(ps.findIndex((p) => p.flat)).every((p) => p.flat)
+            expect(flatAfter(p0) && flatAfter(p1)).toBe(true)
             if (shape === 'straight') {
-              expect(p0).toHaveLength(1)
+              expect(lanes(p0)).toBe(1)
               expect(p0[0].flat).toBeFalsy()
               const s0 = stairSteps(p0[0].pts, { axis: p0[0].axis, dir: 'up', n: 6 })
               const s1 = stairSteps(p1[0].pts, { axis: p1[0].axis, dir: 'up', n: 6 })
               // Ujung panah naik berbalik
               expect(s0[s0.length - 2][1]).not.toEqual(s1[s1.length - 2][1])
             } else {
-              expect(p0.map((p) => !!p.flat)).toEqual([false, true, false])
-              expect(p1.map((p) => !!p.flat)).toEqual([false, true, false])
+              expect([lanes(p0), lanes(p1)]).toEqual([2, 2])
+              expect(p0.some((p) => p.flat && p.pts.length === 4)).toBe(true) // ada bordes
             }
           }
         }
@@ -206,7 +210,9 @@ describe('properti tangga & migrasi (src/stairs.ts)', () => {
             expect(sp.run).toBeGreaterThan(0)
             expect(sp.risers).toBeGreaterThanOrEqual(2)
             expect(sp.risers * sp.riser).toBeCloseTo(sp.rise, 8)
-            expect((sp.risers - 1) * sp.tread).toBeCloseTo(sp.run, 8)
+            // run = lajur terpanjang: (tanjakan lajur itu − 1) × injakan
+            expect((Math.max(...sp.layout.flights.map((q) => q.risers)) - 1) * sp.tread).toBeCloseTo(sp.run, 8)
+            expect(sp.layout.flights.reduce((n, q) => n + q.risers, 0)).toBe(sp.risers)
             expect(stairLines(f, it).length).toBeGreaterThan(0)
           }
         },

@@ -9,7 +9,9 @@ import { floorBelow, floorOutlineError } from './dataFloor'
 import { cutTargets } from './split'
 import { categoryOf, isPickable } from './editorLayers'
 import { useMapStore } from './store'
-import type { DeviceType, LinkKind, StairShape } from './types'
+import type { DeviceType, LinkKind } from './types'
+import type { StairPref } from '../server/stairCalc.ts'
+import { comfortBox, idealStairAt, stairRiseMax } from './dataStairs'
 
 export type Tool = 'select' | 'rect' | 'poly' | 'device' | 'link' | 'brect' | 'bpoly' | 'ruler' | 'door' | 'stair' | 'void' | 'split' | 'pin' // brect/bpoly = gambar denah gedung baru
 export type Mode = 'rooms' | 'building'
@@ -33,12 +35,15 @@ interface EditorState {
   focus: boolean // mode fokus: peta dasar diganti kanvas gambar (grid + penggaris) untuk satu gedung
   toggleFocus: () => void
   gridAuto: boolean // grid dinyalakan otomatis oleh mode fokus (dimatikan lagi saat keluar)
-  stairKind: StairShape // bentuk tangga baru
+  stairKind: StairPref // bentuk tangga baru; 'auto' = dipilih sendiri dari ukuran jejak
   stairRamp: boolean // tangga baru berupa landai (ramp)
   setStairRamp: (v: boolean) => void
   stairTo: number | null // lantai tujuan tangga baru; null = otomatis (lantai atas, kalau tidak ada lantai bawah)
   setStairTo: (l: number | null) => void
-  setStairKind: (k: StairShape) => void
+  setStairKind: (k: StairPref) => void
+  // Tangga baru dari lantai ini ke lantai tujuan. b kosong = satu klik: jejak ukuran ideal, ujung bawah di a.
+  // b ada = kotak a–b (diperbesar sendiri dari a kalau terlalu kecil untuk tangga yang nyaman).
+  stairHere: (a: Pt, b?: Pt) => void
   doorWidth: number // lebar pintu baru (m)
   setDoorWidth: (w: number) => void
   linkKind: LinkKind
@@ -486,7 +491,7 @@ export const useEditor = create<EditorState>((set, get) => {
     gridAuto: false,
     // Masuk mode fokus dengan grid mati = grid 1 m dinyalakan (sesuai garis grid yang tampil); keluar = dikembalikan
     toggleFocus: () => set((s) => (!s.editing ? s : !s.focus ? { focus: true, ...(s.grid ? {} : { grid: 1, gridAuto: true }) } : { focus: false, gridAuto: false, ...(s.gridAuto && s.grid === 1 ? { grid: 0 } : {}) })),
-    stairKind: 'straight',
+    stairKind: 'auto',
     stairRamp: false,
     setStairRamp: (stairRamp) => set({ stairRamp }),
     stairTo: null,
@@ -630,20 +635,13 @@ export const useEditor = create<EditorState>((set, get) => {
       } else if (tool === 'rect' || tool === 'brect' || tool === 'stair' || tool === 'void') {
         if (!draft.length) return set({ draft: [p], notice: '' })
         const [a] = draft
+        // Tangga: klik kedua di titik yang sama (klik ganda) = tangga ukuran ideal di titik itu
+        if (tool === 'stair' && Math.hypot((p[0] - a[0]) * mPerDeg(a[1]).x, (p[1] - a[1]) * mPerDeg(a[1]).y) < 0.25) return get().stairHere(a)
         if (Math.abs(p[0] - a[0]) < MIN_GAP || Math.abs(p[1] - a[1]) < MIN_GAP) return
         if (isBld) {
           return get().newBuilding(rectRing(a, p))
         }
-        if (tool === 'stair') {
-          // Tangga dari lantai ini sampai lantai tujuan (bawaan: lantai di atas, atau di bawah kalau ini lantai teratas); lantai di antaranya ikut
-          const floors = activeBuilding()?.floors ?? []
-          const want = get().stairTo
-          const to = want !== null && want !== level && floors.some((f) => f.level === want) ? want : [level + 1, level - 1].find((l) => floors.some((f) => f.level === l))
-          if (to === undefined) return set({ draft: [], cursor: null, guides: [], notice: 'Tambah lantai lain dulu supaya tangga punya tujuan' })
-          const pts = rectRing(a, p)
-          const sid = data.addStair(bid, level, to, { pts, shape: get().stairKind, ramp: get().stairRamp, ...orientStair(pts, null, to > level ? a : p) }) // naik dari klik pertama ke seberang
-          return set({ draft: [], cursor: null, guides: [], ...done(), selectedIds: sid ? [sid] : [], notice: sid ? '' : OUT })
-        }
+        if (tool === 'stair') return get().stairHere(a, p)
         const [id] = data.addRooms(bid, level, [{ pts: rectRing(a, p), ...(tool === 'void' ? { kind: 'void' as const, name: 'Void' } : {}) }])
         if (!id) return set({ draft: [], cursor: null, guides: [], notice: OUT })
         set({ draft: [], cursor: null, guides: [], ...done(), selectedIds: [id] })
@@ -654,8 +652,35 @@ export const useEditor = create<EditorState>((set, get) => {
       }
     },
 
+    stairHere: (a, b) => {
+      const { bid, level } = here()
+      const data = useDataStore.getState()
+      const bd = activeBuilding()
+      const clear = { draft: [], cursor: null, guides: [] }
+      // Lantai tujuan (bawaan: lantai di atas, atau di bawah kalau ini lantai teratas); lantai di antaranya ikut
+      const floors = bd?.floors ?? []
+      const want = get().stairTo
+      const to = want !== null && want !== level && floors.some((f) => f.level === want) ? want : [level + 1, level - 1].find((l) => floors.some((f) => f.level === l))
+      if (to === undefined) return set({ ...clear, notice: 'Tambah lantai lain dulu supaya tangga punya tujuan' })
+      const levels = floors.map((f) => f.level).filter((l) => l >= Math.min(level, to) && l <= Math.max(level, to)).sort((x, y) => x - y)
+      const rise = stairRiseMax(bid, levels), pref = get().stairKind, ramp = get().stairRamp
+      let item: { pts: Pt[]; axis?: boolean; rev?: boolean }
+      if (!b) {
+        const at = idealStairAt(bd, levels, a, rise, pref, ramp)
+        if (!at) return set({ ...clear, notice: 'Tangga ukuran nyaman tidak muat di sini. Klik di tempat yang lebih lapang, atau seret kotak sendiri.' })
+        // tangga turun dari lantai ini: titik klik = ujung atas (orang turun mulai dari sini)
+        item = to > level ? { pts: at.pts, axis: at.axis } : { pts: at.pts, axis: at.axis, rev: true }
+      } else {
+        const pts = rectRing(a, b), o = orientStair(pts, null, to > level ? a : b) // naik dari klik pertama ke seberang
+        item = { pts: comfortBox(bd, levels, pts, o, rise, pref, ramp, a), ...o }
+      }
+      const sid = data.addStair(bid, level, to, { ...item, shape: pref, ramp })
+      set({ ...clear, ...done(), selectedIds: sid ? [sid] : [], notice: sid ? '' : OUT })
+    },
+
     finishPoly: () => {
       const { draft, tool } = get()
+      if (tool === 'stair' && draft.length === 1) return get().stairHere(draft[0]) // klik lalu Enter = tangga ukuran ideal
       if (draft.length < 3) return
       const { bid, level } = here()
       const data = useDataStore.getState()

@@ -3,6 +3,7 @@ import type { Doc } from 'yjs'
 import { z } from 'zod'
 import { KINDS, type Kind } from './kinds.ts'
 import { checkEntity } from './validate.ts'
+import { idealFootprint, stairLayout, stairNote, type StairLayout, type StairPref } from './stairCalc.ts'
 
 // Logika peta untuk MCP (server/mcp.ts): baca peta dengan satuan eksplisit, dan rencanakan suntingan tanpa menyentuh dokumen.
 // Server tidak bisa meng-import src/geo.ts (impor tanpa ekstensi), jadi rumus geometri di sini disalin dari sana dan harus tetap sama:
@@ -143,26 +144,46 @@ type Floor = { level: number; name: string; outline?: Pt[]; height?: number }
 type Building = { id: string; name: string; center: Pt; outline: Pt[]; holes?: Pt[][]; floors: Floor[] }
 const roomRing = (r: unknown) => openRing(((geom(r).coordinates as Pt[][] | undefined)?.[0] ?? []) as Pt[])
 
-// ---- Ukuran anak tangga, sama dengan src/stairs.ts stairSpec (tab Cek di editor). Hanya jejak 4 titik (kotak) yang dihitung.
-const FLOOR_H = 3.5, FLIGHT = { straight: 1, landing: 0.4, u: 0.8 } as const
-// Sama dengan elevation() di src/links.ts: jumlah tinggi lantai 0..level-1 (lantai yang tidak ada = 3,5 m, basement = 0)
+// ---- Tangga pintar: rumus satu sumber di server/stairCalc.ts (sama dengan editor, src/stairs.ts stairSpec)
+const FLOOR_H = 3.5
+const floorHOf = (b: Building, level: number) => { const h = Number(b.floors.find((f) => f.level === level)?.height); return h > 0 ? h : FLOOR_H }
+// Sama dengan levelZ() di src/links.ts: lantai ≥ 0 = jumlah tinggi lantai 0..level-1; basement (level < 0) = minus jumlah tinggi level..-1
 const elevationOf = (b: Building, level: number) => {
   let z = 0
-  for (let l = 0; l < level; l++) { const h = Number(b.floors.find((f) => f.level === l)?.height); z += h > 0 ? h : FLOOR_H }
+  if (level >= 0) for (let l = 0; l < level; l++) z += floorHOf(b, l)
+  else for (let l = level; l < 0; l++) z -= floorHOf(b, l)
   return z
 }
+// Kotak terorientasi untuk poligon selain kotak (sama dengan orientedBox di src/geo.ts)
+function orientedBox(ring: Pt[]): Pt[] {
+  const m = mPerDeg(ring[0][1]), o = ring[0]
+  const M = (p: Pt): Pt => [(p[0] - o[0]) * m.x, (p[1] - o[1]) * m.y]
+  let th = 0, best = -1
+  ring.forEach((p, i) => { const a = M(p), c = M(ring[(i + 1) % ring.length]), l = Math.hypot(c[0] - a[0], c[1] - a[1]); if (l > best) { best = l; th = Math.atan2(c[1] - a[1], c[0] - a[0]) } })
+  const c = Math.cos(th), s = Math.sin(th)
+  const uv = ring.map((p) => { const q = M(p); return [q[0] * c + q[1] * s, -q[0] * s + q[1] * c] })
+  const [u0, u1, v0, v1] = [Math.min(...uv.map((x) => x[0])), Math.max(...uv.map((x) => x[0])), Math.min(...uv.map((x) => x[1])), Math.max(...uv.map((x) => x[1]))]
+  const back = (u: number, v: number): Pt => [o[0] + (u * c - v * s) / m.x, o[1] + (u * s + v * c) / m.y]
+  return [back(u0, v0), back(u1, v0), back(u1, v1), back(u0, v1)]
+}
+// Panjang (arah lari) dan lebar jejak, sama dengan stairRails di src/geo.ts: sisi terpanjang = arah lari kecuali axis
+function stairDimsOf(ring: Pt[], axis?: unknown): { lenM: number; widthM: number } {
+  const r = ring.length === 4 ? ring : orientedBox(ring)
+  const m = mPerDeg(r[0][1]), len = (a: Pt, c: Pt) => Math.hypot((c[0] - a[0]) * m.x, (c[1] - a[1]) * m.y)
+  const a = len(r[0], r[1]), c = len(r[1], r[2])
+  return (a >= c) !== !!axis ? { lenM: a, widthM: c } : { lenM: c, widthM: a }
+}
 const fmt = (x: number, d = 0) => x.toFixed(d).replace('.', ',')
+const prefOf = (shape: unknown): StairPref => (shape === 'straight' || shape === 'landing' || shape === 'u' ? shape : 'auto')
+export function stairLayoutOf(b: Building, ring: Pt[], p: { shape?: unknown; ramp?: unknown; axis?: unknown }, level: number, to: number): StairLayout | null {
+  if (ring.length < 3) return null
+  const d = stairDimsOf(ring, p.axis)
+  return stairLayout(d.lenM, d.widthM, Math.abs(elevationOf(b, to) - elevationOf(b, level)), prefOf(p.shape), !!p.ramp)
+}
+// Catatan untuk agen: kosong kecuali jejak benar-benar terlalu kecil (sama dengan stairNote(stairSpec(...).layout) di editor)
 export function stairWarning(b: Building, ring: Pt[], p: { shape?: unknown; ramp?: unknown; axis?: unknown; rev?: unknown }, level: number, to: number): string {
-  if (ring.length !== 4) return ''
-  const shape = p.shape === 'landing' || p.shape === 'u' ? p.shape : 'straight'
-  const m = mPerDeg(ring[0][1]), len = (a: Pt, c: Pt) => Math.hypot((c[0] - a[0]) * m.x, (c[1] - a[1]) * m.y)
-  const long = len(ring[0], ring[1]) >= len(ring[1], ring[2])
-  const lenM = long !== !!p.axis ? len(ring[0], ring[1]) : len(ring[1], ring[2])
-  const rise = Math.abs(elevationOf(b, to) - elevationOf(b, level)) / (shape === 'straight' ? 1 : 2), run = lenM * FLIGHT[shape]
-  if (!(rise > 0) || !(run > 0)) return ''
-  if (p.ramp) return rise / run > 1 / 12 ? `Landai ${fmt((rise / run) * 100)}% (maks. 8%, butuh lajur ${fmt(rise * 12, 1)} m)` : ''
-  const risers = Math.max(2, Math.ceil(rise / 0.175)), riser = rise / risers, tread = run / (risers - 1)
-  return riser > 0.18 ? 'Optrede > 18 cm' : tread < 0.25 ? `Terlalu curam: antrede ${fmt(tread * 100)} cm (butuh lajur ≥ ${fmt(0.25 * (risers - 1), 1)} m)` : 2 * riser + tread > 0.66 ? 'Antrede terlalu lebar (2R+G > 66 cm)' : ''
+  const l = stairLayoutOf(b, ring, p, level, to)
+  return l ? stairNote(l) : ''
 }
 const roomHoles = (r: unknown) => (((geom(r).coordinates as Pt[][] | undefined) ?? []).slice(1) as Pt[][]).map(openRing)
 const inRoom = (p: Pt, r: unknown) => inRing(p, roomRing(r)) && !roomHoles(r).some((h) => pointInRing(p, h))
@@ -320,9 +341,12 @@ export const OpSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('add_floor'), building: ref, name: z.string().min(1).max(100).optional().describe('bawaan "Lantai <n>"'), heightM: z.number().min(2).max(20).optional() }).describe('tambah satu lantai di atas lantai teratas'),
   z.object({
     op: z.literal('add_stair'), building: ref, fromLevel: levelRef, toLevel: levelRef, name: z.string().min(1).max(200).optional(),
-    shape: z.enum(['straight', 'landing', 'u']).optional(),
-    polygon: z.array(lngLat).min(3).max(100).optional(), polygonM: z.array(localM).min(3).max(100).optional(),
-  }).describe('tangga: satu salinan ruangan "stair" per lantai dari fromLevel sampai toLevel, jejak sama'),
+    shape: z.enum(['auto', 'straight', 'landing', 'u']).optional().describe('bawaan auto: bentuk, jumlah anak tangga, tanjakan, injakan, dan bordes dihitung sendiri dari jejak dan tinggi lantai. Bentuk lain disimpan tetap'),
+    polygon: z.array(lngLat).min(3).max(100).optional().describe('jejak tangga, ring terbuka [bujur, lintang]; jejak yang terlalu kecil diperbesar sendiri bila muat'),
+    polygonM: z.array(localM).min(3).max(100).optional().describe('jejak tangga dalam meter lokal gedung'),
+    atM: localM.optional().describe('alternatif polygon: titik [x, y] meter lokal di tengah ujung bawah tangga; jejak ukuran ideal dibuat sendiri'),
+    dir: z.enum(['n', 's', 'e', 'w']).optional().describe('dengan atM: arah naik (utara/selatan/timur/barat); bawaan = arah pertama yang muat, menuju tengah denah dulu'),
+  }).describe('tangga: satu salinan ruangan "stair" per lantai dari fromLevel sampai toLevel, jejak sama. Isi polygon, polygonM, ATAU atM'),
   z.object({
     op: z.literal('update_room'), room: ref, building: ref.optional(), level: levelRef.optional(),
     set: z.object({ code: z.string().max(40).optional(), use: z.string().max(100).optional(), capacity: z.number().int().min(0).max(100_000).optional(), kind: z.enum(['room', 'corridor']).optional() }).strict(),
@@ -420,7 +444,7 @@ function cableM(w: Work, l: Obj): { flat: number; total: number } | null {
   const path = via.length ? [pa, ...via, pb] : l.route === 'orth' && Math.abs(pa[0] - pb[0]) > 1e-7 && Math.abs(pa[1] - pb[1]) > 1e-7 ? [pa, [(pa[0] + pb[0]) / 2, pa[1]] as Pt, [(pa[0] + pb[0]) / 2, pb[1]] as Pt, pb] : [pa, pb]
   const flat = path.slice(1).reduce((x, q, i) => x + distM(path[i], q), 0)
   const pa_ = props(a), pb_ = props(b), ba = w.get('buildings', S(pa_.building)) as Building | undefined, bb = w.get('buildings', S(pb_.building)) as Building | undefined
-  const rise = !ba || !bb ? 0 : pa_.building === pb_.building ? Math.abs(elevationOf(ba, Number(pa_.level)) - elevationOf(ba, Number(pb_.level))) : elevationOf(ba, Number(pa_.level)) + elevationOf(bb, Number(pb_.level))
+  const rise = !ba || !bb ? 0 : pa_.building === pb_.building ? Math.abs(elevationOf(ba, Number(pa_.level)) - elevationOf(ba, Number(pb_.level))) : Math.max(0, elevationOf(ba, Number(pa_.level))) + Math.max(0, elevationOf(bb, Number(pb_.level)))
   return { flat, total: flat + rise }
 }
 const utpWarning = (m: number) => (m > 100 ? `${fmt(m, 1)} m, lewat batas UTP 100 m (pakai fiber atau tambah switch di tengah)` : m > 90 ? `${fmt(m, 1)} m, mendekati batas UTP 100 m` : '')
@@ -476,6 +500,56 @@ function fitFloor(b: Building, f: Floor, ring: Pt[]) {
     throw new RefError(out.length ? `${out.length} titik poligon di luar ${where}: ${JSON.stringify(out.slice(0, 3).map((q) => fr.toM(q)))} (localM)` : `Sisi poligon keluar dari ${where}`)
   }
   if (holes.some((h) => polysOverlap(ring, h))) throw new RefError(`Poligon menimpa halaman dalam gedung ${S(b.name).trim()}`)
+}
+// ---- Jejak tangga pintar untuk add_stair (sama dengan src/dataStairs.ts: stairBox, idealStairAt, comfortSize, growStair)
+const STAIR_DIRS: Record<'n' | 's' | 'e' | 'w', Pt> = { n: [0, 1], s: [0, -1], e: [1, 0], w: [-1, 0] }
+// Kotak meter lokal → bujur/lintang. Sisi pertama searah jalan naik dari tengah ujung bawah `at`; axis bila panjang < lebar.
+function stairBoxM(b: Building, at: Pt, u: Pt, lenM: number, widthM: number, side = 0): { ring: Pt[]; axis?: true } {
+  const fr = frameOf(b), v: Pt = [-u[1], u[0]]
+  const P = (t: number, s: number): Pt => ll(fr.fromM([at[0] + u[0] * t + v[0] * (s + side), at[1] + u[1] * t + v[1] * (s + side)]))
+  return { ring: [P(0, -widthM / 2), P(lenM, -widthM / 2), P(lenM, widthM / 2), P(0, widthM / 2)], ...(lenM < widthM ? { axis: true as const } : {}) }
+}
+function stairAt(b: Building, at: Pt, dir: 'n' | 's' | 'e' | 'w' | undefined, rise: number, pref: StairPref, fits: (q: Pt[]) => boolean) {
+  const fr = frameOf(b), c = fr.toM(centerOf(openRing(b.outline))), toC: Pt = [c[0] - at[0], c[1] - at[1]]
+  const dot = (d: keyof typeof STAIR_DIRS) => STAIR_DIRS[d][0] * toC[0] + STAIR_DIRS[d][1] * toC[1]
+  const dirs = dir ? [dir] : (Object.keys(STAIR_DIRS) as (keyof typeof STAIR_DIRS)[]).sort((x, y) => dot(y) - dot(x))
+  for (const s of pref === 'auto' ? (['u', 'landing', 'straight'] as const) : [pref]) {
+    const f = idealFootprint(rise, s)
+    for (const side of [0, f.widthM / 2, -f.widthM / 2]) for (const d of dirs) {
+      const box = stairBoxM(b, at, STAIR_DIRS[d], f.lenM, f.widthM, side)
+      if (fits(box.ring.map((q) => [q[0], q[1]] as Pt))) return box
+    }
+  }
+  return null
+}
+function comfortSize(d: { lenM: number; widthM: number }, rise: number, pref: StairPref) {
+  let L = d.lenM, W = d.widthM
+  for (let i = 0; i < 12; i++) {
+    const l = stairLayout(L, W, rise, pref)
+    if (l.fit === 'ok') break
+    const nL = Math.max(L, l.need.lenM), nW = Math.max(W, l.need.widthM)
+    if (nL - L < 1e-3 && nW - W < 1e-3) L *= 1.08; else { L = nL; W = nW }
+  }
+  return { lenM: L, widthM: W }
+}
+// Perbesar jejak (tanpa axis/rev: sisi terpanjang = arah lari, ujung bawah di sisi titik pertama) dengan sisi ujung bawah tetap;
+// dicoba makin kecil bila tidak muat. Hasil: sisi pertama searah lari, axis bila panjang < lebar.
+function growRing(ring: Pt[], target: { lenM: number; widthM: number }, fits: (q: Pt[]) => boolean): { ring: Pt[]; axis?: true } | null {
+  const r = ring.length === 4 ? ring : orientedBox(ring), m = mPerDeg(r[0][1])
+  const len = (a: Pt, c: Pt) => Math.hypot((c[0] - a[0]) * m.x, (c[1] - a[1]) * m.y)
+  const [l0, l1, r0] = len(r[0], r[1]) >= len(r[1], r[2]) ? [r[0], r[1], r[3]] : [r[1], r[2], r[0]] // rel kiri bawah→atas, kanan bawah (stairRails)
+  const a = [(l1[0] - l0[0]) * m.x, (l1[1] - l0[1]) * m.y], c = [(r0[0] - l0[0]) * m.x, (r0[1] - l0[1]) * m.y]
+  const L = Math.hypot(a[0], a[1]), W = Math.hypot(c[0], c[1])
+  const tL = Math.max(L, target.lenM), tW = Math.max(W, target.widthM)
+  if (!(L > 0) || !(W > 0) || (tL - L < 0.01 && tW - W < 0.01)) return null
+  const u = [a[0] / L, a[1] / L], v = [c[0] / W, c[1] / W]
+  for (let f = 1; f > 0.05; f -= 0.1) for (const wa of [0.5, 0, 1]) { // melebar ke dua sisi, atau ke satu sisi bila menempel tembok
+    const nL = L + (tL - L) * f, nW = W + (tW - W) * f
+    const P = (t: number, s: number): Pt => { const y = wa * W + (s - wa) * nW; return ll([l0[0] + (u[0] * t * nL + v[0] * y) / m.x, l0[1] + (u[1] * t * nL + v[1] * y) / m.y]) }
+    const q = [P(0, 0), P(1, 0), P(1, 1), P(0, 1)]
+    if (fits(q.map((x) => [x[0], x[1]] as Pt))) return { ring: q, ...(nL < nW ? { axis: true as const } : {}) }
+  }
+  return null
 }
 function roomByRef(w: Work, ref: string, building?: string, level?: number | string) {
   const b = building ? resolveBuilding(w, building) : undefined
@@ -601,18 +675,36 @@ function applyOp(w: Work, op: Op, warn: (s: string) => void) {
     case 'add_stair': {
       const b = resolveBuilding(w, op.building), lo = resolveLevel(b, op.fromLevel), hi = resolveLevel(b, op.toLevel)
       if (lo.level >= hi.level) throw new RefError('fromLevel harus di bawah toLevel (tangga minimal 2 lantai)')
-      const ring = shapeRing(b, op.polygon, op.polygonM)
       const floors = [...b.floors].filter((x) => x.level >= lo.level && x.level <= hi.level).sort((x, y) => x.level - y.level)
-      for (const f of floors) fitFloor(b, f, ring)
-      const sid = uid('s'), name = op.name ?? `Tangga ${S(lo.name).trim()} – ${S(hi.name).trim()}`
+      const pref = prefOf(op.shape), name = op.name ?? `Tangga ${S(lo.name).trim()} – ${S(hi.name).trim()}`
+      const rise = Math.max(0, ...floors.slice(1).map((f, i) => Math.abs(elevationOf(b, f.level) - elevationOf(b, floors[i].level))))
+      const fits = (q: Pt[]) => { try { for (const f of floors) fitFloor(b, f, q); return true } catch { return false } }
+      let ring: Pt[], axis: true | undefined
+      if (op.atM) {
+        if (op.polygon || op.polygonM) throw new RefError('Isi polygon/polygonM ATAU atM, bukan keduanya')
+        const found = stairAt(b, op.atM, op.dir, rise, pref, fits)
+        if (!found) throw new RefError(`Tangga ukuran ideal di ${JSON.stringify(op.atM)} (localM) tidak muat ke arah ${op.dir ?? 'mana pun'} di semua lantai ${S(lo.name).trim()}–${S(hi.name).trim()}; pilih titik lain atau isi polygonM`)
+        ring = found.ring; axis = found.axis
+      } else {
+        if (op.dir) throw new RefError('dir hanya dipakai bersama atM')
+        ring = shapeRing(b, op.polygon, op.polygonM)
+        for (const f of floors) fitFloor(b, f, ring)
+        const d = stairDimsOf(ring), l = stairLayout(d.lenM, d.widthM, rise, pref)
+        if (l.fit === 'tight') {
+          const big = growRing(ring, comfortSize(d, rise, pref), fits)
+          if (big) { ring = big.ring; axis = big.axis }
+        }
+      }
+      for (const f of floors) fitFloor(b, f, ring) // rapatkan titik ke tepi denah
+      const dims = stairDimsOf(ring, axis), lf = stairLayout(dims.lenM, dims.widthM, rise, pref)
+      if (lf.fit === 'tight') warn(`Tangga ${name}: ${stairNote(lf)}; ruang di denah tidak cukup untuk memperbesarnya`)
+      const sid = uid('s')
       for (const f of floors) {
         const clash = w.values('rooms').filter((r) => props(r).building === b.id && props(r).level === f.level && props(r).kind === 'stair' && polysOverlap(ring, roomRing(r)))
         if (clash.length) throw new RefError(`Tangga menimpa tangga lain di lantai ${S(f.name).trim()}`, clash.slice(0, 5).map(roomCand(w)))
         const id = uid('r')
-        w.set('rooms', id, { type: 'Feature', properties: clean({ id, building: b.id, level: f.level, kind: 'stair', name, stair: sid, shape: op.shape && op.shape !== 'straight' ? op.shape : undefined }), geometry: { type: 'Polygon', coordinates: [closeRing(ring.map(ll))] } })
+        w.set('rooms', id, { type: 'Feature', properties: clean({ id, building: b.id, level: f.level, kind: 'stair', name, stair: sid, shape: pref === 'auto' ? undefined : pref, axis }), geometry: { type: 'Polygon', coordinates: [closeRing(ring.map(ll))] } })
       }
-      const sws = new Set(floors.map((f, i) => stairWarning(b, ring, { shape: op.shape }, f.level, (floors[i + 1] ?? floors[i - 1]).level)).filter(Boolean))
-      for (const sw of sws) warn(`Tangga ${name}: ${sw}. Perpanjang jejak atau pilih bentuk lain (lajur u = 0,8× panjang jejak, landing = 0,4×, straight = 1×)`)
       return
     }
     case 'update_room': {
@@ -811,7 +903,7 @@ export function getFloor(doc: Doc, building: string, level: number | string) {
     bbox: { lngLat: [r8(bb.minX), r8(bb.minY), r8(bb.maxX), r8(bb.maxY)], localM: [...fr.toM([bb.minX, bb.minY]), ...fr.toM([bb.maxX, bb.maxY])] },
     rooms: rooms.map((r) => {
       const p = props(r), ring = roomRing(r)
-      return clean({ id: S(p.id), name: S(p.name).trim(), code: p.code, kind: p.kind, ...(p.kind === 'stair' ? { shape: p.shape ?? 'straight' } : {}), use: p.use, areaM2: r2(areaM2(ring)), polygon: ring.map(ll), polygonM: ring.map(fr.toM), insidePoint: ll(interiorPoint(ring)) })
+      return clean({ id: S(p.id), name: S(p.name).trim(), code: p.code, kind: p.kind, ...(p.kind === 'stair' ? { shape: p.shape ?? 'auto' } : {}), use: p.use, areaM2: r2(areaM2(ring)), polygon: ring.map(ll), polygonM: ring.map(fr.toM), insidePoint: ll(interiorPoint(ring)) })
     }),
     devices: devices.map((d) => {
       const p = props(d), pt = pointOf(d), inside = roomsAt(w, b.id, f.level, pt)[0]
@@ -885,7 +977,8 @@ export function validateMap(doc: Doc, opts: { building?: string } = {}) {
   for (const copies of flights.values()) {
     copies.sort((a, z) => Number(props(a).level) - Number(props(z).level))
     copies.forEach((r, i) => {
-      const p = props(r), b = w.get('buildings', S(p.building)) as Building | undefined, to = copies[i + 1] ?? copies[i - 1]
+      // satu peringatan per pasangan lantai: salinan teratas tidak dihitung lagi
+      const p = props(r), b = w.get('buildings', S(p.building)) as Building | undefined, to = copies[i + 1]
       const sw = b && to ? stairWarning(b, roomRing(r), p, Number(p.level), Number(props(to).level)) : ''
       if (sw) warnings.push({ kind: 'rooms', id: S(p.id), name: S(p.name), warning: `tangga: ${sw}`, type: 'stair_size' })
     })

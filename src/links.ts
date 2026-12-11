@@ -26,7 +26,14 @@ export const EXPLODE_MAX = 3
 export const EXPLODE_DEFAULT = 0.2
 export const explodeFactor = (k: number) => 1 + k * (Z_EXAG - 1)
 export const renderElevation = (bid: string, level: number, k = EXPLODE_DEFAULT) => elevation(bid, level) * explodeFactor(k)
-export const riseBetween = (bid: string, a: number, b: number) => Math.abs(elevation(bid, a) - elevation(bid, b))
+// Ketinggian bertanda: basement (level < 0) di bawah nol, jadi tangga/kabel basement ↔ lantai dasar punya tinggi yang benar
+export function levelZ(bid: string, level: number) {
+  if (level >= 0) return elevation(bid, level)
+  let z = 0
+  for (let l = level; l < 0; l++) z -= floorH(bid, l)
+  return z
+}
+export const riseBetween = (bid: string, a: number, b: number) => Math.abs(levelZ(bid, a) - levelZ(bid, b))
 // Penanda perangkat 3D: tiang tipis + kepala kubus (~sideM m) di ketinggian lantai; basement (level < 0) dilewati karena elevation() mulai dari 0.
 // z0 = tinggi lantai asli, off* = tinggi relatif ke pelat (m); base/top = hasil pada k tertentu.
 export const STEM_H = 1.8, HEAD_H = 2.0, STEM_SIDE = 0.4
