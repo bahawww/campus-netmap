@@ -31,7 +31,7 @@ const ARRANGE: [Arrange, Icon, string][] = [
   ['distH', AlignHorizontalSpaceAround, 'Sebar horizontal (min 3)'],
   ['distV', AlignVerticalSpaceAround, 'Sebar vertikal (min 3)'],
 ]
-const iconBtn = 'grid size-[30px] shrink-0 cursor-pointer place-items-center rounded-ctl text-(--color-fg) transition-colors duration-(--motion-dur-fast) enabled:hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-(--color-accent) disabled:cursor-default disabled:opacity-40 motion-reduce:transition-none pointer-coarse:size-11'
+const iconBtn = 'grid size-[30px] pointer-coarse:size-11 shrink-0 cursor-pointer place-items-center rounded-ctl text-(--color-fg) transition-colors duration-(--motion-dur-fast) enabled:hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-(--color-accent) disabled:cursor-default disabled:opacity-40 motion-reduce:transition-none pointer-coarse:size-11'
 
 export function MultiProps({ ctx }: { ctx: EditorCtx }) {
   const { data, updateRoom, ed, selectedIds, sel, devs } = ctx

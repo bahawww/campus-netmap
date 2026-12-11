@@ -1,14 +1,94 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { IconButton } from '@astryxdesign/core/IconButton'
-import { Layers, X } from '../icons'
+import { ChevronDown, ChevronUp, Layers, X } from '../icons'
+import { useEditor } from '../editorStore'
+import { cx } from '../ui'
 import { useEditorCtx, type EditorCtx } from './editor/ctx'
 import DataPanel from './editor/DataPanel'
 import HelpPanel from './editor/HelpPanel'
 import Lapisan from './editor/Lapisan'
 import Properti from './editor/Properti'
 import { TopLeft, TopRight } from './editor/TopBar'
+import MobileMore from './editor/MobileMore'
+import { useMobileEdit } from './editor/mobileTab'
+
+const refitMap = () => window.dispatchEvent(new Event('resize'))
+
+// Ponsel: lembar di atas navbar bawah, isinya mengikuti tab (Lapisan | Properti | Lainnya). Tab Alat (null) = lembar tertutup.
+// Tegak: tinggi setengah/penuh, seret pegangan untuk mengubah, seret jauh ke bawah = tutup. Miring (tinggi <= 500): panel kanan.
+function MobileSheet({ ctx, topHost }: { ctx: EditorCtx; topHost?: HTMLElement | null }) {
+  const tab = useMobileEdit((s) => s.tab), setTab = useMobileEdit((s) => s.setTab)
+  const [full, setFull] = useState(false)
+  const [dragH, setDragH] = useState<number | null>(null)
+  const ref = useRef<HTMLElement>(null)
+  const { ed, showData, setShowData } = ctx
+  // Bantuan / Data & riwayat dibuka dari menu ⋮ atau palette: tampil di tab Lainnya
+  useEffect(() => { if (ed.help || showData) setTab('lainnya') }, [ed.help, showData, setTab])
+  // Pindah DARI Lainnya: tutup bantuan/data supaya tab lain tidak tertimpa (bukan saat pasang pertama)
+  const prevTab = useRef(tab)
+  useEffect(() => {
+    if (prevTab.current === 'lainnya' && tab !== 'lainnya') { if (useEditor.getState().help) useEditor.getState().setHelp(false); setShowData(false) }
+    prevTab.current = tab
+  }, [tab, setShowData])
+  // Mode gedung tidak punya pohon Lapisan
+  const rooms = ed.mode !== 'building'
+  useEffect(() => { if (!rooms && tab === 'lapisan') setTab(null) }, [rooms, tab, setTab])
+  useEffect(() => { if (!tab) setFull(false); requestAnimationFrame(refitMap) }, [tab, full])
+  // Bilah atas selalu di posisi pohon yang sama: membuka/menutup lembar tidak me-remount-nya (menu ⋮ dan konfirmasi tetap)
+  const top = topHost && createPortal(<TopRight ctx={ctx} mobile />, topHost)
+  if (!tab) return <>{top}</>
+
+  const startDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    if ((e.target as HTMLElement).closest('button') || window.matchMedia('(max-height: 500px)').matches) return
+    const el = e.currentTarget, box = ref.current?.parentElement
+    if (!box || !ref.current) return
+    e.preventDefault()
+    el.setPointerCapture(e.pointerId)
+    const y0 = e.clientY, h0 = ref.current.getBoundingClientRect().height, max = box.getBoundingClientRect().height
+    let h = h0, moved = false
+    const move = (ev: PointerEvent) => { const dy = y0 - ev.clientY; if (!moved && Math.abs(dy) < 6) return; moved = true; h = Math.min(max * 0.92, Math.max(0, h0 + dy)); setDragH(h) }
+    const up = () => {
+      el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up)
+      setDragH(null)
+      if (!moved) setFull((f) => !f)
+      else if (h < max * 0.25) setTab(null)
+      else setFull(h > max * 0.62)
+    }
+    el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up)
+  }
+
+  const title = tab === 'lapisan' ? 'Lapisan' : tab === 'properti' ? 'Properti' : ed.help ? 'Bantuan' : showData ? 'Data & riwayat' : 'Lainnya'
+  const body = tab === 'lapisan' ? <Lapisan ctx={ctx} />
+    : tab === 'properti' ? <Properti ctx={ctx} />
+    : ed.help ? <HelpPanel mobile onClose={() => ed.setHelp(false)} />
+    : showData ? <DataPanel ctx={ctx} />
+    : <MobileMore ctx={ctx} />
+  return (
+    <>
+      {top}
+      <section
+        ref={ref}
+        aria-label={title}
+        style={{ height: dragH !== null ? `${dragH}px` : undefined }}
+        className={cx(
+          'enter relative z-6 flex flex-none flex-col overflow-hidden border-t border-(--color-border) bg-(--color-bg) text-(--color-fg) shadow-float',
+          dragH === null && (full ? 'h-[88%]' : 'h-[48%]'),
+          // ponsel miring: panel kanan setinggi peta, tanpa pegangan seret
+          '[@media(max-height:500px)]:absolute [@media(max-height:500px)]:top-0 [@media(max-height:500px)]:right-0 [@media(max-height:500px)]:bottom-[calc(3.5rem+env(safe-area-inset-bottom))] [@media(max-height:500px)]:h-auto! [@media(max-height:500px)]:w-[min(380px,55vw)] [@media(max-height:500px)]:border-t-0 [@media(max-height:500px)]:border-l',
+        )}
+      >
+        <div onPointerDown={startDrag} className="flex h-11 flex-none touch-none items-center gap-2 pr-1 pl-4 select-none [@media(max-height:500px)]:touch-auto">
+          <span aria-hidden="true" className="absolute top-1.5 left-1/2 h-1 w-10 -translate-x-1/2 rounded-full bg-(--color-border-strong) [@media(max-height:500px)]:hidden" />
+          <h2 className="min-w-0 flex-1 truncate pt-1 text-body font-title">{title}</h2>
+          <span className="[@media(max-height:500px)]:hidden"><IconButton label={full ? 'Perkecil panel' : 'Perbesar panel'} variant="ghost" size="md" icon={full ? <ChevronDown aria-hidden="true" className="size-5 shrink-0" /> : <ChevronUp aria-hidden="true" className="size-5 shrink-0" />} onClick={() => setFull((f) => !f)} /></span>
+          <IconButton label="Tutup panel" variant="ghost" size="md" icon={<X aria-hidden="true" className="size-5 shrink-0" />} onClick={() => setTab(null)} />
+        </div>
+        <div className={cx('min-h-0 flex-1 overflow-y-auto overscroll-contain pb-4', tab === 'properti' ? 'px-1' : 'px-4')}>{body}</div>
+      </section>
+    </>
+  )
+}
 
 const card = 'map-float pointer-events-auto min-h-0 overflow-y-auto'
 
@@ -31,28 +111,10 @@ export default function EditorPanel({ mobile, topHost, lapisanHidden, propsHidde
 }) {
   const ctx = useEditorCtx()
   const [lapOpen, setLapOpen] = useState(false) // strip sempit: panel Lapisan dibuka di slot yang sama
-  const [sheetTab, setSheetTab] = useState<'props' | 'layers'>('props')
   if (!ctx) return null
   const rooms = ctx.ed.mode !== 'building'
 
-  if (mobile) {
-    return (
-      <aside aria-label="Panel editor peta" className="flex min-h-0 flex-1 flex-col text-(--color-fg)">
-        {topHost && createPortal(<TopRight ctx={ctx} mobile />, topHost)}
-        {rooms && !ctx.ed.help && !ctx.showData && (
-          <div className="flex-none px-4 pt-2">
-            <SegmentedControl label="Isi panel" size="sm" layout="fill" value={sheetTab} onChange={(v) => setSheetTab(v as typeof sheetTab)}>
-              <SegmentedControlItem value="props" label="Properti" />
-              <SegmentedControlItem value="layers" label="Lapisan" />
-            </SegmentedControl>
-          </div>
-        )}
-        <div className="min-h-0 flex-1 overflow-y-auto p-4">
-          {rooms && sheetTab === 'layers' && !ctx.ed.help && !ctx.showData ? <Lapisan ctx={ctx} /> : <RightBody ctx={ctx} />}
-        </div>
-      </aside>
-    )
-  }
+  if (mobile) return <MobileSheet ctx={ctx} topHost={topHost} />
 
   const showLap = rooms && !lapisanHidden
   return (

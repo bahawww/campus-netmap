@@ -133,8 +133,8 @@ function NavSections() {
   )
 }
 
-// Kaki rail: Akses (admin), lalu akun di paling bawah
-function RailFooter({ collapsed }: { collapsed: boolean }) {
+// Kaki rail: Akses (admin). Akun pindah ke topbar kanan, di samping tombol tema.
+function RailFooter() {
   const path = useRoute((s) => s.path)
   // Sebelum /api/me menjawab: peran tersimpan peramban ini, atau slot kosong setinggi item supaya kaki rail tidak bergeser saat Akses muncul
   const role = useMe((s) => s.role) ?? cachedRole()
@@ -149,9 +149,6 @@ function RailFooter({ collapsed }: { collapsed: boolean }) {
             <SideNavItem href="/akses" label="Akses" icon={<Users aria-hidden="true" className="size-5" />} />
           </div>
         )}
-      </div>
-      <div className="rule-t pt-2">
-        <UserBlock collapsed={collapsed} />
       </div>
     </div>
   )
@@ -170,35 +167,28 @@ function LogoMark({ className }: { className?: string }) {
   )
 }
 
-// Akun ringkas di kaki rail: tautan ke halaman Akun saya (profil, kata sandi, keluar) di dalam app.
-function UserBlock({ collapsed }: { collapsed: boolean }) {
+// Akun di topbar kanan: avatar saja, tautan ke halaman Akun saya (profil, kata sandi, keluar) di dalam app.
+function UserBlock() {
   const { name, username, role } = useMe()
   const active = useRoute((s) => isActive(s.path, '/akun'))
+  const label = `Akun saya: ${name}${role ? ` (${ROLE[role].label})` : ''}`
   return (
     <a
       href="/akun"
       aria-current={active ? 'page' : undefined}
-      aria-label={collapsed ? `Akun saya: ${name}` : undefined}
-      title={collapsed ? `Akun saya: ${name}` : undefined}
+      aria-label={label}
+      title={label}
       onClick={spa}
       className={cx(
-        'group flex min-h-11 min-w-0 items-center gap-3 rounded-ctl p-1 pr-3 transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2',
-        collapsed && 'justify-center pr-1',
-        active ? 'bg-(--color-surface-accent)' : 'hover:bg-(--color-surface)',
+        'inline-flex size-8 shrink-0 items-center justify-center rounded-full transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:size-11',
+        active ? 'ring-2 ring-(--color-accent)' : 'hover:bg-(--color-surface)',
       )}
     >
       <Avatar name={name} seed={username || name} size="sm" />
-      {!collapsed && (
-        <span className="flex min-w-0 flex-1 flex-col leading-tight">
-          <span className={cx('truncate text-body font-title', active ? 'text-(--color-accent)' : 'text-(--color-fg)')}>{name}</span>
-          <span className="truncate text-caption text-(--color-muted)">{role ? ROLE[role].label : 'Akun saya'}</span>
-        </span>
-      )}
     </a>
   )
 }
 
-// Status koneksi sebagai teks tenang (S10): klik membuka popover rincian + muat ulang.
 function StatusPill() {
   const [open, setOpen] = useState(false)
   const [reloading, setReloading] = useState(false)
@@ -533,6 +523,7 @@ export function ShellFrame({ children }: { children: ReactNode }) {
                 <span ref={setActionsEl} className="hidden items-center gap-2 lg:flex lg:empty:hidden" />
                 <span ref={setMobileActionsEl} className="flex items-center gap-2 empty:hidden lg:hidden" />
                 <ThemeCycle />
+                <UserBlock />
               </div>
             )}
           />
@@ -541,7 +532,7 @@ export function ShellFrame({ children }: { children: ReactNode }) {
           <SideNav
             collapsible={{ isCollapsed: railed, onCollapsedChange: (v) => { if (!editing) setCollapsed(v) } }}
             header={<SideNavHeading heading="NetTwin Kampus" subheading="Pemantauan jaringan" icon={<LogoMark className="size-8 text-(--color-accent)" />} />}
-            footer={<RailFooter collapsed={railed} />}
+            footer={<RailFooter />}
           >
             <NavSections />
           </SideNav>

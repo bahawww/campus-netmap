@@ -160,7 +160,7 @@ function AddFloorForm({ ctx }: { ctx: EditorCtx }) {
         {...webmcpFormProps({ name: 'add_floor', description: 'Add a new floor to the currently active building.', autoSubmit: false })}
       >
         <PropRow label="Nama" htmlFor="add-floor-name">
-          <input id="add-floor-name" aria-label="Nama lantai baru" name="name" autoFocus {...webmcpParamProps('Name for the new floor (e.g. Lantai 3).')} className={input} placeholder={`Lantai ${floors.length + 1}`} value={newFloor} onChange={(e) => setNewFloor(e.target.value)} />
+          <input id="add-floor-name" aria-label="Nama lantai baru" name="name" autoFocus {...webmcpParamProps('Name for the new floor (e.g. Lantai 3).')} className={`${input}`} placeholder={`Lantai ${floors.length + 1}`} value={newFloor} onChange={(e) => setNewFloor(e.target.value)} />
         </PropRow>
         <input type="hidden" name="position" value={insertAt} {...webmcpParamProps('Insert position: top or below current floor.')} />
         <OptionSegment label="Posisi lantai baru" size="sm" value={insertAt} onChange={(v) => setInsertAt(v as 'top' | 'below')} options={[{ value: 'top', label: 'Paling atas' }, { value: 'below', label: `Di bawah ${actName}` }]} />
@@ -168,7 +168,7 @@ function AddFloorForm({ ctx }: { ctx: EditorCtx }) {
         <SwitchRow label={`Salin denah ${actName}`} value={copyFloor} onChange={setCopyFloor} />
         <SwitchRow label="Samakan ukuran" value={sameShape} onChange={setSameShape} />
         <div className="flex justify-end gap-1.5 pt-1">
-          <Button label="Batal" variant="ghost" size="sm" onClick={() => useAddFloor.getState().clear()} />
+          <Button className="pointer-coarse:min-h-11" label="Batal" variant="ghost" size="sm" onClick={() => useAddFloor.getState().clear()} />
           <Button label="Tambah lantai" type="submit" variant="secondary" size="sm" icon={<Plus aria-hidden className="size-4" />} />
         </div>
       </form>
@@ -225,9 +225,9 @@ function AddDevice({ ctx }: { ctx: EditorCtx }) {
           <Selector label="Ruangan" size="sm" hasSearch value={roomId} onChange={setRoomId} options={roomOpts} />
           <input type="hidden" name="type" value={type} {...webmcpParamProps('Device type: router, switch, ap, or server.')} />
           <OptionSegment label="Jenis perangkat" size="sm" value={type} onChange={(v) => setType(v as DeviceType)} options={TYPES} />
-          <PropRow label="Nama" htmlFor="add-dev-name"><input id="add-dev-name" name="name" required placeholder="SW-L1-01" className={input} {...webmcpParamProps('Device hostname or label.')} /></PropRow>
-          <PropRow label="IP" htmlFor="add-dev-ip"><input id="add-dev-ip" name="ip" placeholder="192.168.1.10" className={input} {...webmcpParamProps('Optional IPv4 address.')} /></PropRow>
-          <PropRow label="MAC" htmlFor="add-dev-mac"><input id="add-dev-mac" name="mac" placeholder="AA:BB:CC:DD:EE:FF" className={input} {...webmcpParamProps('Optional MAC address.')} /></PropRow>
+          <PropRow label="Nama" htmlFor="add-dev-name"><input id="add-dev-name" name="name" required placeholder="SW-L1-01" className={`${input}`} {...webmcpParamProps('Device hostname or label.')} /></PropRow>
+          <PropRow label="IP" htmlFor="add-dev-ip"><input id="add-dev-ip" name="ip" placeholder="192.168.1.10" className={`${input}`} {...webmcpParamProps('Optional IPv4 address.')} /></PropRow>
+          <PropRow label="MAC" htmlFor="add-dev-mac"><input id="add-dev-mac" name="mac" placeholder="AA:BB:CC:DD:EE:FF" className={`${input}`} {...webmcpParamProps('Optional MAC address.')} /></PropRow>
           <div className="flex justify-end pt-1"><Button label="Tambah perangkat" type="submit" variant="secondary" size="sm" icon={<Plus aria-hidden className="size-4" />} /></div>
         </form>
     </Fold>

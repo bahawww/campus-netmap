@@ -36,7 +36,7 @@ export function ActionRow({ icon: Ic, label, kbd, danger, disabled, expanded, ro
     >
       {Ic && <Ic className={cx('size-4 shrink-0', !danger && 'text-(--color-muted)')} aria-hidden />}
       <span className="min-w-0 flex-1 truncate" title={label}>{label}</span>
-      {kbd && <Kbd keys={kbd} />}
+      {kbd && <span className="pointer-coarse:hidden"><Kbd keys={kbd} /></span>}
       {expanded !== undefined && <ChevronDown aria-hidden className={cx('size-4 shrink-0 text-(--color-muted) transition-transform motion-reduce:transition-none', expanded && 'rotate-180')} />}
     </button>
   )

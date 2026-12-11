@@ -77,12 +77,12 @@ export default function AutoNumber({ ctx }: { ctx: EditorCtx }) {
   return (
     <div ref={ref} className="flex flex-col gap-1.5">
         {hasRooms
-          ? <SegmentedControl label="Target" value={eff} onChange={(v) => setTarget2(v as typeof eff)} size="sm" layout="fill"><SegmentedControlItem value="code" label="Kode ruangan" /><SegmentedControlItem value="name" label="Nama" /></SegmentedControl>
+          ? <SegmentedControl className="pointer-coarse:[&_button]:min-h-11 pointer-coarse:[&_[role=radio]]:min-h-11" label="Target" value={eff} onChange={(v) => setTarget2(v as typeof eff)} size="sm" layout="fill"><SegmentedControlItem value="code" label="Kode ruangan" /><SegmentedControlItem value="name" label="Nama" /></SegmentedControl>
           : <p className={hint}>Perangkat hanya bisa diberi nama.</p>}
         <TextInput label="Pola" size="sm" value={pattern} onChange={setPat} description={`Token: ${TOKENS}`} />
         <PropRow label="Mulai"><NumScrub label="" ariaLabel="Mulai" value={start} min={0} onCommit={(v) => setStart(Math.round(v))} /></PropRow>
         <PropRow label="Langkah"><NumScrub label="" ariaLabel="Langkah" value={step} min={1} onCommit={(v) => setStep(Math.round(v))} /></PropRow>
-        <SegmentedControl label="Urutan" value={order} onChange={(v) => setOrder(v as typeof order)} size="sm" layout="fill"><SegmentedControlItem value="pos" label="Posisi di denah" /><SegmentedControlItem value="pick" label="Urutan pilih" /></SegmentedControl>
+        <SegmentedControl className="pointer-coarse:[&_button]:min-h-11 pointer-coarse:[&_[role=radio]]:min-h-11" label="Urutan" value={order} onChange={(v) => setOrder(v as typeof order)} size="sm" layout="fill"><SegmentedControlItem value="pos" label="Posisi di denah" /><SegmentedControlItem value="pick" label="Urutan pilih" /></SegmentedControl>
         {lockedN > 0 && <p className={hint}>{lockedN} ruangan terkunci dilewati.</p>}
         {eff === 'code' && selDevs.length > 0 && <p className={hint}>Perangkat tidak punya kode; hanya ruangan yang diberi nomor.</p>}
         {items.length === 0 && <p className={hint}>Tidak ada objek yang bisa diberi nomor.</p>}
@@ -106,7 +106,7 @@ export default function AutoNumber({ ctx }: { ctx: EditorCtx }) {
           </table>
         )}
         {dup.length > 0 && <p className="text-caption text-(--color-warning)">Bentrok dengan nilai yang sudah ada atau sesama dalam rencana: {dup.join(', ')}.</p>}
-        <Button label={`Terapkan ke ${changed.length} objek`} variant="primary" size="sm" isDisabled={changed.length === 0} onClick={apply} />
+        <Button className="pointer-coarse:min-h-11" label={`Terapkan ke ${changed.length} objek`} variant="primary" size="sm" isDisabled={changed.length === 0} onClick={apply} />
     </div>
   )
 }

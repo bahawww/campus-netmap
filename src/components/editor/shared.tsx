@@ -1,7 +1,7 @@
 import { useEditorStable } from '../../editorStore'
 import { FlipHorizontal2, FlipVertical2, RotateCcw, RotateCw, UndoLeftRound, UndoRightRound, type Icon } from '../../icons'
 
-const btn = 'grid size-[30px] shrink-0 cursor-pointer place-items-center rounded-ctl text-(--color-fg) transition-colors duration-(--motion-dur-fast) hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-(--color-accent) motion-reduce:transition-none pointer-coarse:size-11'
+const btn = 'grid size-[30px] shrink-0 cursor-pointer place-items-center rounded-ctl text-(--color-fg) transition-colors duration-(--motion-dur-fast) hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-(--color-accent) motion-reduce:transition-none pointer-coarse:size-11 pointer-coarse:size-11'
 
 // Satu baris ikon putar & balik untuk pilihan aktif (ruangan terpilih, atau denah gedung di mode gedung); ikon tiap arah beda
 export function RotateFlip({ title }: { title?: string }) {

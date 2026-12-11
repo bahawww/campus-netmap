@@ -123,7 +123,7 @@ export function RoomProps({ ctx }: { ctx: EditorCtx }) {
         <PropSection title="Info ruangan" collapsible open={false}>
           <PropRow label="Kode"><TextInput label="Kode ruangan" isLabelHidden size="sm" value={rp.code ?? ''} placeholder="mis. B.201" onChange={(v) => updateRoom(rp.id, { code: v || undefined })} /></PropRow>
           <PropRow label="Kapasitas"><NumScrub label="" ariaLabel="Kapasitas (orang)" value={rp.capacity ?? 0} min={0} onCommit={(v) => updateRoom(rp.id, { capacity: Math.round(v) || undefined })} /></PropRow>
-          <PropRow label="Fungsi" htmlFor="room-use"><input id="room-use" className={input} list="room-uses" value={rp.use ?? ''} placeholder="pilih atau ketik" onChange={(e) => updateRoom(rp.id, { use: e.target.value || undefined })} /></PropRow>
+          <PropRow label="Fungsi" htmlFor="room-use"><input id="room-use" className={`${input}`} list="room-uses" value={rp.use ?? ''} placeholder="pilih atau ketik" onChange={(e) => updateRoom(rp.id, { use: e.target.value || undefined })} /></PropRow>
           <datalist id="room-uses">{USES.map((u) => <option key={u} value={u} />)}</datalist>
           <Selector label="Material tembok" size="sm" value={rp.wallMat ?? ''} onChange={(v) => updateRoom(rp.id, { wallMat: (v || undefined) as WallMaterial | undefined })}
             options={[{ value: '', label: 'Bawaan (5 dB)' }, ...(Object.keys(WALL_MAT_LABEL) as WallMaterial[]).map((k) => ({ value: k, label: WALL_MAT_LABEL[k] }))]} />

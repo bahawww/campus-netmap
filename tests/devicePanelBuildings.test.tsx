@@ -32,15 +32,30 @@ beforeEach(() => {
     error: null,
   })
   useLive.setState({ enabled: true, stable: { d2: { status: 'down', since: 0, last: 0 } } } as never)
-  useMapStore.setState({ sideTab: 'jelajah', inspecting: false, buildingId: null } as never)
+  useMapStore.setState({ inspecting: false, buildingId: null, statusFilter: 'all' } as never)
 })
 
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
 
-describe('DevicePanel: Jelajah dan tab', () => {
-  it('tiga tab berlabel penuh', () => {
+describe('DevicePanel: daftar gedung tanpa tab', () => {
+  it('tanpa tab; satu chip "mati" menyaring ke perangkat mati', () => {
     render(<DevicePanel buildings={buildings} devices={devices} data={useDataStore.getState().data!} />)
-    for (const name of ['Jelajah', 'Live', 'Alat']) expect(screen.getByRole('tab', { name: new RegExp(name) })).toBeTruthy()
+    expect(screen.queryAllByRole('tab')).toHaveLength(0)
+    const chip = screen.getByRole('button', { name: '1 mati' })
+    expect(chip.getAttribute('aria-pressed')).toBe('false')
+    fireEvent.click(chip)
+    expect(useMapStore.getState().statusFilter).toBe('down')
+    expect(screen.getByRole('button', { name: /SW d2/ })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /SW d1/ })).toBeNull()
+    fireEvent.click(chip)
+    expect(useMapStore.getState().statusFilter).toBe('all')
+  })
+
+  it('gedung terpilih: tombol kembali ke semua gedung', () => {
+    useMapStore.setState({ buildingId: 'a', level: 0 } as never)
+    render(<DevicePanel buildings={buildings} devices={devices} data={useDataStore.getState().data!} />)
+    fireEvent.click(screen.getByTitle('Kembali ke semua gedung'))
+    expect(useMapStore.getState().buildingId).toBe('')
   })
 
   it('bar status hanya untuk gedung yang punya perangkat mati', () => {

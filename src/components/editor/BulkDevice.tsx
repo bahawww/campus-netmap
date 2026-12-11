@@ -35,7 +35,7 @@ function BulkField({ label, shown, type = 'text', parse, onCommit, onError }: { 
   const txt = shown ?? ''
   return (
     <label className={labelCls}>{label}
-      <input className={input} type={type} key={txt} defaultValue={txt} placeholder={shown === null ? MIX : undefined}
+      <input className={`${input}`} type={type} key={txt} defaultValue={txt} placeholder={shown === null ? MIX : undefined}
         onBlur={(e) => {
           if (e.target.value === txt) return
           const r = parse(e.target.value)
@@ -64,7 +64,7 @@ export function BulkDevice({ ctx }: { ctx: EditorCtx }) {
       <PropRow label="Jenis"><Selector label="Jenis" isLabelHidden size="sm" width="100%" placeholder={MIX} value={type ?? undefined} onChange={(v) => put({ type: v as DeviceType })} options={DEVICES.map((d) => ({ value: d.id, label: d.label }))} /></PropRow>
       <BulkField label="Model" shown={same(devs, (p) => p.model)} parse={text(200)} onCommit={(v) => put({ model: v as string | undefined })} onError={setMsg} />
       <div className="text-caption font-title text-(--color-muted)">Status (simulasi){sim === null && <span className="ml-1 font-normal">{MIX}</span>}
-        <SegmentedControl label="Status semua perangkat terpilih (simulasi)" value={sim ?? ''} onChange={(m) => put(m === 'ping' ? { sim: undefined } : { sim: true, status: m as 'up' | 'down' })} size="sm" layout="hug" className="my-1">
+        <SegmentedControl label="Status semua perangkat terpilih (simulasi)" value={sim ?? ''} onChange={(m) => put(m === 'ping' ? { sim: undefined } : { sim: true, status: m as 'up' | 'down' })} size="sm" layout="hug" className="my-1 pointer-coarse:[&_button]:min-h-11 pointer-coarse:[&_[role=radio]]:min-h-11">
           <SegmentedControlItem value="ping" label="Ping" />
           <SegmentedControlItem value="up" label="Normal" icon={<StatusDot variant="success" label="Normal" />} />
           <SegmentedControlItem value="down" label="Mati" icon={<StatusDot variant="error" label="Mati" />} />

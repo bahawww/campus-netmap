@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { ArrowLeft } from '../../icons'
 import { editorActions, type ActionGroup } from '../../editorActions'
 import { cx, kbd } from '../../ui'
@@ -54,15 +55,51 @@ const FEATURES: [string, string][] = [
   ['Gabung gedung', 'Di bagian "Gabungkan gedung ke …", centang gedung lain lalu klik tombol gabung. Denah disatukan dan lantai selevel digabung (nama dan warna lantai gedung aktif yang dipakai); level yang hanya ada di gedung lain ditambahkan. Isi gedung lain pindah ke gedung aktif, lalu gedung itu dihapus. Gagal kalau denah tidak bersentuhan, atau hasil gabungan menimpa gedung lain.'],
 ]
 
+// Gerakan sentuh: hanya untuk perangkat dengan layar sentuh (coarse pointer) atau `mobile`
+const TOUCH: [string, string][] = [
+  ['Ketuk', 'Pilih objek. Ketuk tempat kosong di peta untuk membatalkan pilihan.'],
+  ['Pilih banyak', 'Di bilah pilihan, ketuk "Pilih banyak", lalu ketuk objek satu per satu untuk memilih beberapa.'],
+  ['Tekan lama', 'Tahan jari di objek sebentar untuk membuka menu aksi.'],
+  ['Seret', 'Seret titik atau perangkat yang terpilih untuk memindahkannya.'],
+  ['Cubit', 'Dua jari untuk zoom dan geser peta. Dua jari memutar atau memiringkan peta.'],
+  ['Saat menggambar', 'Pakai tombol Buat, Undo titik, atau Batal di bilah petunjuk. Ukuran bisa diketik di kolom ukuran.'],
+  ['Navbar bawah', 'Alat, Lapisan, Properti, dan Lainnya. Lainnya berisi Snap, Grid, Ortho, Magnet, dan Data & riwayat.'],
+]
+
 // Bantuan & pintasan editor yang menyatu di dalam panel editor (bukan overlay/modal).
-export default function HelpPanel({ onClose }: { onClose: () => void }) {
+export default function HelpPanel({ onClose, mobile }: { onClose: () => void; mobile?: boolean }) {
+  const [coarse] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches)
+  const touch = mobile ?? coarse
   const shown = editorActions().filter((a) => a.shortcut)
+  const keys = (
+    <>
+      {GROUPS.map((g) => {
+        const rows = shown.filter((a) => a.group === g).map((a): [string, string] => [a.shortcut!, a.label])
+        return rows.length > 0 && <div key={g}><h4 className="mt-3 mb-0.5 text-micro text-(--color-muted)">{g}</h4><KeyTable rows={rows} /></div>
+      })}
+      <h4 className="mt-3 mb-0.5 text-micro text-(--color-muted)">Tombol dan gestur lain</h4>
+      <KeyTable rows={SPECIAL} />
+    </>
+  )
   return (
     <section aria-label="Bantuan & pintasan editor">
       <div className="mb-3 flex items-center justify-between gap-2 border-b border-(--color-border) pb-2">
-        <Button label="Kembali" variant="ghost" size="sm" className="-ml-1.5" icon={<ArrowLeft aria-hidden="true" className="size-4 shrink-0" />} onClick={onClose} />
+        <Button label="Kembali" variant="ghost" size="sm" className={cx('-ml-1.5', touch && 'min-h-11')} icon={<ArrowLeft aria-hidden="true" className="size-4 shrink-0" />} onClick={onClose} />
         <h2 className="text-caption font-title text-(--color-fg)">Bantuan &amp; pintasan editor</h2>
       </div>
+      {touch && (
+        <>
+          <h3 className="mb-1 text-micro font-title text-(--color-muted)">Gerakan sentuh</h3>
+          <dl className="mb-5 space-y-2">
+            {TOUCH.map(([t, d]) => (
+              <div key={t}>
+                <dt className="text-body font-title text-(--color-fg)">{t}</dt>
+                <dd className="text-caption leading-relaxed text-(--color-muted)">{d}</dd>
+              </div>
+            ))}
+          </dl>
+        </>
+      )}
       <h3 className="mb-1 text-micro font-title text-(--color-muted)">Fitur penting</h3>
       <dl className="space-y-2">
         {FEATURES.map(([t, d]) => (
@@ -72,13 +109,17 @@ export default function HelpPanel({ onClose }: { onClose: () => void }) {
           </div>
         ))}
       </dl>
-      <h3 className="mt-5 mb-1 text-micro font-title text-(--color-muted)">Pintasan keyboard</h3>
-      {GROUPS.map((g) => {
-        const rows = shown.filter((a) => a.group === g).map((a): [string, string] => [a.shortcut!, a.label])
-        return rows.length > 0 && <div key={g}><h4 className="mt-3 mb-0.5 text-micro text-(--color-muted)">{g}</h4><KeyTable rows={rows} /></div>
-      })}
-      <h4 className="mt-3 mb-0.5 text-micro text-(--color-muted)">Tombol dan gestur lain</h4>
-      <KeyTable rows={SPECIAL} />
+      {touch ? (
+        <details className="mt-5">
+          <summary className="flex min-h-11 cursor-pointer items-center text-micro font-title text-(--color-muted)">Pintasan keyboard (keyboard fisik)</summary>
+          {keys}
+        </details>
+      ) : (
+        <>
+          <h3 className="mt-5 mb-1 text-micro font-title text-(--color-muted)">Pintasan keyboard</h3>
+          {keys}
+        </>
+      )}
     </section>
   )
 }
