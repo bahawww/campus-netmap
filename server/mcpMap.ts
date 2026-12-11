@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { KINDS, type Kind } from './kinds.ts'
 import { checkEntity } from './validate.ts'
 import { idealFootprint, stairLayout, stairNote, type StairLayout, type StairPref } from './stairCalc.ts'
+import { assembleStairs } from './stairMerge.ts'
 
 // Logika peta untuk MCP (server/mcp.ts): baca peta dengan satuan eksplisit, dan rencanakan suntingan tanpa menyentuh dokumen.
 // Server tidak bisa meng-import src/geo.ts (impor tanpa ekstensi), jadi rumus geometri di sini disalin dari sana dan harus tetap sama:
@@ -175,14 +176,14 @@ function stairDimsOf(ring: Pt[], axis?: unknown): { lenM: number; widthM: number
 }
 const fmt = (x: number, d = 0) => x.toFixed(d).replace('.', ',')
 const prefOf = (shape: unknown): StairPref => (shape === 'straight' || shape === 'landing' || shape === 'u' ? shape : 'auto')
-export function stairLayoutOf(b: Building, ring: Pt[], p: { shape?: unknown; ramp?: unknown; axis?: unknown }, level: number, to: number): StairLayout | null {
+export function stairLayoutOf(b: Building, ring: Pt[], p: { shape?: unknown; ramp?: unknown; axis?: unknown }, level: number, to: number, well?: number): StairLayout | null {
   if (ring.length < 3) return null
   const d = stairDimsOf(ring, p.axis)
-  return stairLayout(d.lenM, d.widthM, Math.abs(elevationOf(b, to) - elevationOf(b, level)), prefOf(p.shape), !!p.ramp)
+  return stairLayout(d.lenM, d.widthM, Math.abs(elevationOf(b, to) - elevationOf(b, level)), prefOf(p.shape), !!p.ramp, well)
 }
 // Catatan untuk agen: kosong kecuali jejak benar-benar terlalu kecil (sama dengan stairNote(stairSpec(...).layout) di editor)
-export function stairWarning(b: Building, ring: Pt[], p: { shape?: unknown; ramp?: unknown; axis?: unknown; rev?: unknown }, level: number, to: number): string {
-  const l = stairLayoutOf(b, ring, p, level, to)
+export function stairWarning(b: Building, ring: Pt[], p: { shape?: unknown; ramp?: unknown; axis?: unknown; rev?: unknown }, level: number, to: number, well?: number): string {
+  const l = stairLayoutOf(b, ring, p, level, to, well)
   return l ? stairNote(l) : ''
 }
 const roomHoles = (r: unknown) => (((geom(r).coordinates as Pt[][] | undefined) ?? []).slice(1) as Pt[][]).map(openRing)
@@ -974,12 +975,17 @@ export function validateMap(doc: Doc, opts: { building?: string } = {}) {
   }
   const flights = new Map<string, Obj[]>()
   for (const r of w.values('rooms')) { const p = props(r); if (p.kind === 'stair' && p.stair) flights.set(S(p.stair), [...(flights.get(S(p.stair)) ?? []), r as Obj]) }
-  for (const copies of flights.values()) {
+  // lajur + bordes yang digambar terpisah dirakit jadi satu tangga (sama dengan editor, server/stairMerge.ts)
+  const bOf = (id: string) => w.get('buildings', id) as Building | undefined
+  const asm = assembleStairs([...flights.values()].flat().map((r) => { const p = props(r); return { ...p, id: S(p.id), stair: S(p.stair), building: S(p.building), level: Number(p.level), ring: roomRing(r) } }),
+    (bid, a, z) => { const b = bOf(bid); return b ? Math.abs(elevationOf(b, z) - elevationOf(b, a)) : 0 })
+  for (const [sid, copies] of flights) {
     copies.sort((a, z) => Number(props(a).level) - Number(props(z).level))
+    const fp = asm.fp.get(sid)
     copies.forEach((r, i) => {
       // satu peringatan per pasangan lantai: salinan teratas tidak dihitung lagi
-      const p = props(r), b = w.get('buildings', S(p.building)) as Building | undefined, to = copies[i + 1]
-      const sw = b && to ? stairWarning(b, roomRing(r), p, Number(p.level), Number(props(to).level)) : ''
+      const p = props(r), b = bOf(S(p.building)), to = copies[i + 1]
+      const sw = b && to && !asm.absorbed.has(S(p.id)) ? stairWarning(b, fp ? fp.ring : roomRing(r), fp ? { ...p, axis: fp.axis, rev: undefined, ...(fp.shape ? { shape: fp.shape, ramp: undefined } : {}) } : p, Number(p.level), Number(props(to).level), fp?.well) : ''
       if (sw) warnings.push({ kind: 'rooms', id: S(p.id), name: S(p.name), warning: `tangga: ${sw}`, type: 'stair_size' })
     })
   }

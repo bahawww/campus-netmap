@@ -51,7 +51,7 @@ const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x))
 // Bagi tanjakan ke dua lajur: lajur pertama mendapat sisa ganjil
 const split2 = (n: number): [number, number] => (n <= 1 ? [Math.max(n, 1), 0] : [Math.ceil(n / 2), Math.floor(n / 2)])
 
-function build(shape: StairShape, lenM: number, widthM: number, rise: number, ramp: boolean): StairLayout {
+function build(shape: StairShape, lenM: number, widthM: number, rise: number, ramp: boolean, wellM?: number): StairLayout {
   const L = Math.max(lenM, 0.01), W = Math.max(widthM, 0.01)
   const n = ramp ? 0 : riserCount(rise)
   const r = n ? rise / n : 0
@@ -59,7 +59,7 @@ function build(shape: StairShape, lenM: number, widthM: number, rise: number, ra
   const T = (m: number) => m / L // meter sepanjang jejak → pecahan
   let g = 0, laneM = W, needLen = 0, needW = 0
   if (shape === 'u') {
-    const well = Math.min(STAIR.WELL, W * 0.06), wl = (W - well) / 2
+    const well = wellM !== undefined ? clamp(wellM, 0, W * 0.6) : Math.min(STAIR.WELL, W * 0.06), wl = (W - well) / 2
     laneM = wl
     const [n1, n2] = ramp ? [0, 0] : split2(n)
     const lane = W > 0 ? wl / W : 0.5
@@ -139,11 +139,12 @@ function penaltyIn(l: StairLayout): number {
 const ORDER: StairShape[] = ['u', 'landing', 'straight'] // seri: U paling hemat tempat dan menumpuk rapi antar lantai
 
 // Tata letak satu lantai tangga. pref 'auto' = pilih bentuk dengan nilai kenyamanan terbaik.
-export function stairLayout(lenM: number, widthM: number, rise: number, pref: StairPref = 'auto', ramp = false): StairLayout {
-  if (pref !== 'auto') return build(pref, lenM, widthM, rise, ramp)
+// wellM = lebar celah tengah tangga U yang sudah digambar (tangga dirakit dari potongan, server/stairMerge.ts); kosong = celah 10 cm.
+export function stairLayout(lenM: number, widthM: number, rise: number, pref: StairPref = 'auto', ramp = false, wellM?: number): StairLayout {
+  if (pref !== 'auto') return build(pref, lenM, widthM, rise, ramp, wellM)
   let best: StairLayout | null = null, bp = Infinity
   for (const s of ORDER) {
-    const l = build(s, lenM, widthM, rise, ramp), p = penalty(l)
+    const l = build(s, lenM, widthM, rise, ramp, wellM), p = penalty(l)
     if (p < bp - 1e-6) { best = l; bp = p }
   }
   return { ...best!, pref: 'auto' }

@@ -94,6 +94,26 @@ Tangga lama yang tersimpan tanpa `shape` otomatis menjadi Otomatis begitu kode i
 - Pelat lantai atas dilubangi di atas tangga, jadi anak tangga teratas tidak lagi tertanam di pelat.
 - Test: `tests/stairs3d.test.ts`, `tests/storeys3d.test.ts`.
 
+## Tangga yang digambar terpotong (server/stairMerge.ts)
+
+Data live GKT (12 Des 2026) menggambar satu tangga U sebagai beberapa tangga terpisah dengan rentang lantai yang sama.
+Tiap potongan lalu dianggap naik satu lantai penuh sendiri, jadi tampilannya janggal.
+
+| Pola | Contoh | Hasil sebelum | Dirakit menjadi |
+|---|---|---|---|
+| A: lajur 2 lantai + "Bordes" 1 lantai | GKT data awal: lajur 3,81 × 1,65 m, bordes 0,9 × 3,29 m | U mini 2 lajur 0,78 m di dalam lajur; bordes tidak tergambar | U 4,71 × 3,29 m, lajur 1,59 m, injakan 32 cm |
+| B: 2–3 lajur + bordes digambar sebagai landai (ramp), lantai sama | GKT live, 3 inti × 7 pasang lantai | Landai 2,1 × 7,7 m naik 3,5 m (45%), U mini di tiap lajur, 72 peringatan ukuran | U per inti, celah tengah sesuai gambar (1,5–4,6 m), lajur 2,3–3,1 m |
+
+Aturan perakitan (tanpa menulis data; editor, 2D, 3D, PDF, dan validator server memakai fungsi yang sama):
+- Potongan harus di gedung dan lantai yang sama, saling menempel (celah ≤ 30 cm), dan sejajar.
+- Pola B butuh ≥ 2 lajur, ≥ 1 bordes landai di satu ujung, dua pita lajur dengan celah di tengah, dan mengisi ≥ 70% kotak pembungkus.
+- Dirakit hanya bila hasilnya lebih nyaman (kelas fit lebih baik) daripada potongan terburuk. Tangga yang sudah benar tidak berubah.
+- Lajur yang digambar menjadi lajur pertama; tangga naik menjauhi bordes. Potongan lain tidak digambar sendiri dan tidak diberi peringatan.
+- Tangga kembar (rentang lantai bertumpuk dengan jejak sama, mis. "Lantai 5–6" di [4,5,6] dan [5,6]) digambar sekali per lantai.
+- Panel editor menulis "Bagian dari tangga di sebelahnya" pada potongan yang diserap.
+
+Cek pada data live GKT: 21 tangga rakitan, 0 pasangan lantai yang tidak layak (sebelumnya 72 peringatan `stair_size`).
+
 ## Belum dikerjakan
 
 - Pagar keliling lubang tangga di lantai paling atas.
