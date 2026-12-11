@@ -108,7 +108,7 @@ Aturan perakitan (tanpa menulis data; editor, 2D, 3D, PDF, dan validator server 
 - Potongan harus di gedung dan lantai yang sama, saling menempel (celah ≤ 30 cm), dan sejajar.
 - Pola B butuh ≥ 2 lajur, ≥ 1 bordes landai di satu ujung, dua pita lajur dengan celah di tengah, dan mengisi ≥ 70% kotak pembungkus.
 - Dirakit hanya bila hasilnya lebih nyaman (kelas fit lebih baik) daripada potongan terburuk. Tangga yang sudah benar tidak berubah.
-- Lajur yang digambar menjadi lajur pertama; tangga naik menjauhi bordes. Potongan lain tidak digambar sendiri dan tidak diberi peringatan.
+- Pola A: lajur yang digambar menjadi lajur pertama dan naik menuju bordes. Pola B: arah naik ikut mata angin, sama di semua lantai. Lari timur–barat mulai di lajur selatan, naik ke bordes setengah lantai, lalu lajur utara ke lantai berikutnya. Lari utara–selatan mulai di lajur barat. Potongan lain tidak digambar sendiri dan tidak diberi peringatan.
 - Tangga kembar (rentang lantai bertumpuk dengan jejak sama, mis. "Lantai 5–6" di [4,5,6] dan [5,6]) digambar sekali per lantai.
 - Panel editor menulis "Bagian dari tangga di sebelahnya" pada potongan yang diserap.
 

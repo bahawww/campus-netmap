@@ -104,6 +104,11 @@ describe('assembleStairs: inti tangga dari potongan (pola B)', () => {
     expect(len).toBeCloseTo(5.3, 1)
     expect(wid).toBeCloseTo(7.71, 1)
     expect(toM(l1)[0]).toBeCloseTo(7.0, 1) // naik menuju bordes (x 7)
+    // lajur pertama di selatan (y 2,52), lajur kedua di utara (y 10,23): mulai dari ujung barat lajur selatan
+    expect(sid).toBe('A')
+    expect(toM(l0)[0]).toBeCloseTo(1.7, 1)
+    expect(toM(l0)[1]).toBeCloseTo(2.52, 1)
+    expect(toM(r0)[1]).toBeCloseTo(10.23, 1)
     const l = stairLayout(len, wid, 3.5, 'u', false, fp.well)
     expect(l.fit).toBe('ok')
     expect(l.laneM).toBeCloseTo(3.09, 1)
@@ -112,6 +117,22 @@ describe('assembleStairs: inti tangga dari potongan (pola B)', () => {
     // potongan lain diserap (4 salinan), lajur utama tidak
     expect(a.absorbed.size).toBe(4)
     for (const c of core([0, 1], '')) if (c.stair !== sid) expect(a.absorbed.get(c.id)).toBe(sid)
+  })
+
+  it('arah naik ikut mata angin: lari timur–barat mulai di lajur selatan, lari utara–selatan mulai di lajur barat', () => {
+    const start = (ps: StairPieceIn[]) => { const fp = [...assembleStairs(ps, rise).fp.values()][0]; const [[l0, l1]] = railsOf(fp.ring, fp.axis); return [toM(l0), toM(l1)] }
+    // bordes di ujung barat, lajur selatan digambar sebagai potongan "B": tetap mulai di selatan, naik ke barat
+    const west = [...[0, 1].map((l) => piece(`n${l}`, 'N', l, box(3.78, 7.14, 7.0, 10.23))), ...[0, 1].map((l) => piece(`s${l}`, 'S', l, box(3.78, 2.52, 7.0, 5.61))), ...[0, 1].map((l) => piece(`w${l}`, 'W', l, box(1.7, 2.52, 3.78, 10.23), { ramp: true }))]
+    const [w0, w1] = start(west)
+    expect(w0[0]).toBeCloseTo(7.0, 1)
+    expect(w0[1]).toBeCloseTo(2.52, 1)
+    expect(w1[0]).toBeCloseTo(1.7, 1)
+    // inti diputar 90°: lari utara–selatan, bordes di utara → mulai di lajur barat dari ujung selatan
+    const rot = [...[0, 1].map((l) => piece(`e${l}`, 'E', l, box(7.14, 1.7, 10.23, 4.92))), ...[0, 1].map((l) => piece(`v${l}`, 'V', l, box(2.52, 1.7, 5.61, 4.92))), ...[0, 1].map((l) => piece(`t${l}`, 'T', l, box(2.52, 4.92, 10.23, 7.0), { ramp: true }))]
+    const [n0, n1] = start(rot)
+    expect(n0[0]).toBeCloseTo(2.52, 1)
+    expect(n0[1]).toBeCloseTo(1.7, 1)
+    expect(n1[1]).toBeCloseTo(7.0, 1)
   })
 
   it('tanpa bordes landai, atau satu lajur saja: tidak dirakit', () => {

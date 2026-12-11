@@ -209,11 +209,17 @@ function assembleCores(groups: Map<string, StairPieceIn[]>, levelsOf: (g: StairP
       const before = Math.max(...ps.map((b) => RANK[stairLayout(b.u1 - b.u0, b.v1 - b.v0, h, prefOf(b.base.shape), b.ramp).fit]))
       const L = T1 - T0, W = S1 - S0, after = stairLayout(L, W, h, 'u', false, Math.max(well, 0))
       if (RANK[after.fit] >= before || after.fit === 'tight') continue
-      // lajur pertama: pita bawah (s kecil); naik menjauhi bordes
-      const lead = flights.find((b) => S(b)[0] === lo[0] && S(b)[1] === lo[1])!
       const [ta, tb] = landAtHi ? [T0, T1] : [T1, T0]
       const P = (t: number, sv: number): Pt => { const [u, v] = alongU ? [t, sv] : [sv, t]; return [o[0] + (u * eu[0] + v * ev[0]) / m.x, o[1] + (u * eu[1] + v * ev[1]) / m.y] }
-      out.fp.set(lead.sid, { ring: [P(ta, S0), P(tb, S0), P(tb, S1), P(ta, S1)], ...(L < W ? { axis: true as const } : {}), shape: 'u', well: Math.max(well, 0) })
+      // lajur pertama (naik dari lantai bawah ke bordes) menurut arah mata angin, sama di semua lantai:
+      // lari timur–barat → mulai di lajur selatan, selesai di lajur utara; lari utara–selatan → mulai di lajur barat.
+      const run = alongU ? eu : ev
+      const ew = Math.abs(run[0]) >= Math.abs(run[1])
+      const tm = (T0 + T1) / 2, key = (sv: number) => { const q = M(P(tm, sv)); return ew ? q[1] : q[0] }
+      const loFirst = key((lo[0] + lo[1]) / 2) <= key((hi[0] + hi[1]) / 2)
+      const first = loFirst ? lo : hi, [va, vb] = loFirst ? [S0, S1] : [S1, S0]
+      const lead = flights.find((b) => S(b)[0] === first[0] && S(b)[1] === first[1])!
+      out.fp.set(lead.sid, { ring: [P(ta, va), P(tb, va), P(tb, vb), P(ta, vb)], ...(L < W ? { axis: true as const } : {}), shape: 'u', well: Math.max(well, 0) })
       for (const b of ps) if (b !== lead) for (const c of b.copies) out.absorbed.set(c.id, lead.sid)
     }
   }
