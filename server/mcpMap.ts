@@ -720,7 +720,7 @@ function applyOp(w: Work, op: Op, warn: (s: string) => void) {
       const b = resolveBuilding(w, S(rp.building)), ring = shapeRing(b, op.polygon, op.polygonM)
       const copies = rp.stair ? w.values('rooms').filter((x) => props(x).kind === 'stair' && props(x).stair === rp.stair) : [r]
       for (const c of copies) fitFloor(b, resolveLevel(b, Number(props(c).level)), ring)
-      for (const c of copies) w.set('rooms', S(props(c).id), { ...c, geometry: { type: 'Polygon', coordinates: [closeRing(ring.map(ll))] } })
+      for (const c of copies) w.set('rooms', S(props(c).id), { ...(c as Obj), geometry: { type: 'Polygon', coordinates: [closeRing(ring.map(ll))] } })
       const doors = w.values('doors').filter((d) => copies.some((c) => props(c).id === props(d).room))
       if (doors.length) warn(`Tangga ${S(rp.name).trim()}: ${doors.length} pintu menempel tidak ikut dipindah`)
       return
