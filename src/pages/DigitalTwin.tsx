@@ -116,9 +116,9 @@ function useSidebar() {
 }
 
 // Ponsel (<= 700px): peta di atas, panel jadi bottom sheet di bawah. Urutan DOM mengikuti urutan visual supaya Tab tidak melompat.
-// Mode edit memakai EDIT_MQ: ponsel miring (layar pendek + jari) juga dapat tata letak ponsel, bukan dua kolom desktop.
+// Mode edit memakai EDIT_MQ: ponsel miring (layar pendek + jari) dan tablet tegak (jari, <= 900 px) juga dapat tata letak ponsel, bukan dua kolom desktop.
 const VIEW_MQ = '(max-width: 700px)'
-const EDIT_MQ = '(max-width: 700px), (pointer: coarse) and (max-height: 500px)'
+const EDIT_MQ = '(max-width: 700px), (pointer: coarse) and (max-width: 900px), (pointer: coarse) and (max-height: 500px)'
 function useMobile(q = VIEW_MQ) {
   // dibaca sinkron: saat query berganti (masuk/keluar edit) render pertama sudah memakai hasil query baru
   const sub = useCallback((cb: () => void) => { const mq = window.matchMedia(q); mq.addEventListener('change', cb); return () => mq.removeEventListener('change', cb) }, [q])

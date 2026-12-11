@@ -21,8 +21,7 @@ export interface ToolButtonProps {
 // Tombol dok 42 px (44 di layar sentuh): aktif = isi aksen + ikon putih
 export function ToolButton({ icon: Ic, label, kbd, active = false, hasVariants, disabled, mobile = false, onClick }: ToolButtonProps) {
   const showKbd = !mobile && kbd
-  return (
-    <Tooltip content={<span className="inline-flex items-center gap-2">{label}{showKbd && <Kbd keys={kbd} />}</span>}>
+  const button = (
       <button
         type="button"
         data-kit-tool=""
@@ -41,6 +40,8 @@ export function ToolButton({ icon: Ic, label, kbd, active = false, hasVariants, 
         {showKbd && <span aria-hidden className={cx('absolute right-[3px] bottom-[2px] font-mono leading-none', active ? 'text-(--color-on-fill)/80' : 'text-(--color-subtle)')} style={{ fontSize: 9 }}>{kbd}</span>}
         {hasVariants && <span aria-hidden className="absolute top-[3px] right-[3px] border-[3px] border-transparent border-t-current border-r-current opacity-55" />}
       </button>
-    </Tooltip>
   )
+  // sentuh: tanpa tooltip hover (di iOS tertinggal menempel setelah diketuk); nama tetap lewat aria-label
+  if (mobile) return button
+  return <Tooltip content={<span className="inline-flex items-center gap-2">{label}{showKbd && <Kbd keys={kbd} />}</span>}>{button}</Tooltip>
 }

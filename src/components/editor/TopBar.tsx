@@ -131,7 +131,7 @@ function SessionMenu({ ctx, onConfirm, mobile }: { ctx: EditorCtx; onConfirm: (o
   const itemCls = cx(item, mobile && 'min-h-11')
   return (
     <div ref={wrap} className="relative">
-      <IconButton ref={btn} label="Opsi sesi edit" tooltip="Opsi sesi edit" variant="ghost" size="sm" className={big} aria-haspopup="menu" aria-expanded={open} icon={<MoreVertical aria-hidden="true" className="size-4 shrink-0" />} onClick={() => setOpen((v) => !v)} />
+      <IconButton ref={btn} label="Opsi sesi edit" tooltip={mobile ? undefined : 'Opsi sesi edit'} variant="ghost" size="sm" className={big} aria-haspopup="menu" aria-expanded={open} icon={<MoreVertical aria-hidden="true" className="size-4 shrink-0" />} onClick={() => setOpen((v) => !v)} />
       {open && (
         <div role="menu" aria-label="Opsi sesi edit" style={mobile ? { maxWidth: 'calc(100vw - 24px)' } : undefined} className="enter absolute top-full right-0 z-30 mt-2 w-56 rounded-card border border-(--color-border) bg-(--color-bg) p-1 shadow-float">
           <button type="button" role="menuitem" className={itemCls} onClick={() => { setOpen(false); ed.setHelp(false); setShowData(true) }}>
@@ -173,8 +173,8 @@ export function TopRight({ ctx, mobile }: { ctx: EditorCtx; mobile?: boolean }) 
             <span>{st.label}</span>
           </span>
         )}
-        <IconButton label="Urungkan" tooltip="Urungkan (Ctrl+Z)" variant="ghost" size="sm" className={big} isDisabled={!canUndo} icon={<Undo2 aria-hidden="true" className="size-4 shrink-0" />} onClick={() => undo()} />
-        <IconButton label="Ulangi" tooltip="Ulangi (Ctrl+Y)" variant="ghost" size="sm" className={big} isDisabled={!canRedo} icon={<Redo2 aria-hidden="true" className="size-4 shrink-0" />} onClick={() => redo()} />
+        <IconButton label="Urungkan" tooltip={mobile ? undefined : 'Urungkan (Ctrl+Z)'} variant="ghost" size="sm" className={big} isDisabled={!canUndo} icon={<Undo2 aria-hidden="true" className="size-4 shrink-0" />} onClick={() => undo()} />
+        <IconButton label="Ulangi" tooltip={mobile ? undefined : 'Ulangi (Ctrl+Y)'} variant="ghost" size="sm" className={big} isDisabled={!canRedo} icon={<Redo2 aria-hidden="true" className="size-4 shrink-0" />} onClick={() => redo()} />
         {mobile
           ? <Button variant="primary" size="sm" label="Selesai" className="min-h-11 shrink-0 px-3" onClick={() => setEditing(false)} />
           : <Button variant="primary" size="sm" label="Selesai" icon={<Check aria-hidden="true" className="size-4 shrink-0" />} onClick={() => setEditing(false)} />}
