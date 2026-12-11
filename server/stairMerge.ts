@@ -42,10 +42,11 @@ export interface StairPieceIn {
 }
 // Jejak semu satu tangga: ring 4 titik [bawah·lajur1, atas·lajur1, atas·lajur2, bawah·lajur2]; axis seperti di properti tangga
 // shape/well: tangga yang dirakit dari beberapa lajur (pola B) selalu U dengan celah tengah selebar yang digambar
-export interface StairFootprint { ring: Pt[]; axis?: true; shape?: 'u'; well?: number }
+export interface StairFootprint { ring: Pt[]; axis?: true; shape?: 'u' | 'landing'; well?: number }
 export interface StairAssembly {
   fp: Map<string, StairFootprint> // id tangga (stair) → jejak semu, untuk semua salinannya
   absorbed: Map<string, string> // id ruangan potongan → id tangga yang menyerapnya (tidak digambar sendiri di 2D/3D, tanpa peringatan)
+  below: Map<string, number> // id ruangan → lantai bawah pengganti (tangga lanjutan pola C: lubang pelat + panah TURUN di salinan ini)
 }
 
 const GAP = 0.3 // m: potongan dianggap menempel bila celahnya ≤ 30 cm
@@ -62,7 +63,7 @@ export function assembleStairs(pieces: StairPieceIn[], rise: (building: string, 
   for (const p of pieces) groups.set(p.stair, [...(groups.get(p.stair) ?? []), p])
   const levelsOf = (g: StairPieceIn[]) => [...new Set(g.map((x) => x.level))].sort((a, b) => a - b)
   const singles = [...groups.values()].filter((g) => levelsOf(g).length === 1).flat().sort((a, b) => a.id.localeCompare(b.id))
-  const out: StairAssembly = { fp: new Map(), absorbed: new Map() }
+  const out: StairAssembly = { fp: new Map(), absorbed: new Map(), below: new Map() }
   for (const [sid, g] of [...groups].sort((a, b) => a[0].localeCompare(b[0]))) {
     const levels = levelsOf(g)
     if (levels.length < 2) continue
@@ -108,6 +109,7 @@ export function assembleStairs(pieces: StairPieceIn[], rise: (building: string, 
     for (const s of took) out.absorbed.set(s.id, sid)
   }
   assembleCores(groups, levelsOf, rise, out)
+  assemblePairs(groups, levelsOf, rise, out)
   dedupe(groups, levelsOf, out)
   return out
 }
@@ -221,6 +223,79 @@ function assembleCores(groups: Map<string, StairPieceIn[]>, levelsOf: (g: StairP
       const lead = flights.find((b) => S(b)[0] === first[0] && S(b)[1] === first[1])!
       out.fp.set(lead.sid, { ring: [P(ta, va), P(tb, va), P(tb, vb), P(ta, vb)], ...(L < W ? { axis: true as const } : {}), shape: 'u', well: Math.max(well, 0) })
       for (const b of ps) if (b !== lead) for (const c of b.copies) out.absorbed.set(c.id, lead.sid)
+    }
+  }
+}
+// Pola C (MST di data live): tiap lajur digambar sebagai tangga satu lantai sendiri, berdampingan:
+// "Lantai 1 – Lantai 2" [a, b] dan di sebelahnya "Lantai 2 – Lantai 3" [b, c], sejajar, panjang hampir sama, celah ≤ 30 cm.
+// Sendiri-sendiri rumus memilih U mini di tiap lajur (lajur 0,9–1,5 m) atau tangga yang terlalu curam.
+// - Lajur cukup panjang untuk satu lantai lurus berbordes: tiap tangga tetap di lajurnya, bentuk bordes tengah, arah bergantian
+//   (tangga atas mulai di ujung tempat tangga bawah tiba).
+// - Tidak cukup: dua lajur = satu tangga U per lantai (lajur pertama = lajur tangga bawah, bordes di ujung atas lajur itu);
+//   salinan tangga bawah di lantai b diserap, salinan tangga atas di lantai b mendapat lantai bawah a (lubang pelat, panah TURUN).
+// Tangga dengan bentuk dipilih manual (lurus/bordes/U), landai, atau yang sudah dirakit tidak disentuh.
+function assemblePairs(groups: Map<string, StairPieceIn[]>, levelsOf: (g: StairPieceIn[]) => number[], rise: (b: string, a: number, c: number) => number, out: StairAssembly) {
+  type G = { sid: string; base: StairPieceIn; ring: Pt[]; lv: number[]; copies: StairPieceIn[] }
+  const cand: G[] = []
+  for (const [sid, g] of [...groups].sort((a, b) => a[0].localeCompare(b[0]))) {
+    const lv = levelsOf(g)
+    if (lv.length !== 2 || out.fp.has(sid) || g.some((c) => out.absorbed.has(c.id))) continue
+    const base = [...g].sort((a, b) => a.level - b.level || a.id.localeCompare(b.id))[0], ring = openRing(base.ring)
+    if (ring.length < 3 || base.ramp || prefOf(base.shape) !== 'auto') continue
+    if ([...out.absorbed.values()].includes(sid)) continue
+    cand.push({ sid, base, ring, lv, copies: g })
+  }
+  const used = new Set<string>()
+  for (const A of cand) {
+    if (used.has(A.sid)) continue
+    const [[l0, l1], [r0]] = railsOf(A.ring, A.base.axis, A.base.rev)
+    const m = mPerDeg(l0[1])
+    const M = (p: Pt): [number, number] => [(p[0] - l0[0]) * m.x, (p[1] - l0[1]) * m.y]
+    const a = M(l1), b = M(r0), len = Math.hypot(a[0], a[1]), wid = Math.hypot(b[0], b[1])
+    if (!(len > 0.6 && wid > 0.6)) continue
+    const eu: Pt = [a[0] / len, a[1] / len], ev: Pt = [b[0] / wid, b[1] / wid]
+    const uv = (p: Pt): Pt => { const q = M(p); return [q[0] * eu[0] + q[1] * eu[1], q[0] * ev[0] + q[1] * ev[1]] }
+    if (areaM2(A.ring.map(uv)) < 0.9 * len * wid) continue
+    for (const B of cand) {
+      if (B === A || used.has(B.sid) || B.base.building !== A.base.building || B.lv[0] !== A.lv[1]) continue
+      const q = B.ring.map(uv), bb = { u0: Math.min(...q.map((x) => x[0])), u1: Math.max(...q.map((x) => x[0])), v0: Math.min(...q.map((x) => x[1])), v1: Math.max(...q.map((x) => x[1])) }
+      const bl = bb.u1 - bb.u0, bw = bb.v1 - bb.v0
+      if (areaM2(q) < 0.9 * bl * bw || bw < 0.6) continue // tidak sejajar
+      const ov = Math.min(len, bb.u1) - Math.max(0, bb.u0)
+      if (ov < 0.8 * Math.max(len, bl)) continue // panjang & letak lajur harus hampir sama
+      const side = bb.v0 >= wid - 0.05 ? 1 : bb.v1 <= 0.05 ? -1 : 0 // B di sisi mana (melintang) dari A
+      const gap = side > 0 ? bb.v0 - wid : -bb.v1
+      if (!side || gap > GAP) continue
+      const h1 = rise(A.base.building, A.lv[0], A.lv[1]), h2 = rise(A.base.building, B.lv[0], B.lv[1])
+      if (!(h1 > 0 && h2 > 0)) continue
+      const P = (u: number, v: number): Pt => [l0[0] + (u * eu[0] + v * ev[0]) / m.x, l0[1] + (u * eu[1] + v * ev[1]) / m.y]
+      const fitOf = (L: number, W: number, s: StairPref) => Math.max(RANK[stairLayout(L, W, h1, s).fit], RANK[stairLayout(L, W, h2, s).fit])
+      const box = (L: number, W: number, fn: (L: number, W: number) => Pt[]): StairFootprint => ({ ring: fn(L, W), ...(L < W ? { axis: true as const } : {}) })
+      if (fitOf(len, wid, 'landing') === 0 && fitOf(bl, bw, 'landing') === 0) {
+        // lurus berbordes per lajur: A naik searah gambarnya, B mulai di ujung tempat A tiba
+        out.fp.set(A.sid, { ...box(len, wid, () => [P(0, 0), P(len, 0), P(len, wid), P(0, wid)]), shape: 'landing' })
+        out.fp.set(B.sid, { ...box(bl, bw, () => [P(bb.u1, bb.v0), P(bb.u0, bb.v0), P(bb.u0, bb.v1), P(bb.u1, bb.v1)]), shape: 'landing' })
+      } else {
+        const t0 = Math.min(0, bb.u0), t1 = Math.max(len, bb.u1), L = t1 - t0
+        const [va, vb] = side > 0 ? [0, bb.v1] : [wid, bb.v0], W = Math.abs(vb - va)
+        if (fitOf(L, W, 'u') === 2) continue
+        const fp: StairFootprint = { ...box(L, W, () => [P(t0, va), P(t1, va), P(t1, vb), P(t0, vb)]), shape: 'u', well: Math.max(gap, 0) }
+        out.fp.set(A.sid, fp); out.fp.set(B.sid, fp)
+        for (const c of A.copies) if (c.level === A.lv[1]) out.absorbed.set(c.id, B.sid)
+        for (const c of B.copies) if (c.level === B.lv[0]) out.below.set(c.id, A.lv[0])
+      }
+      used.add(A.sid); used.add(B.sid)
+      // lajur yang digambar dua kali (rentang & jejak sama dengan A atau B): ikut diserap supaya tidak ada U mini di atasnya
+      const bx = (r: Pt[]) => { const z = r.map(uv); return [Math.min(...z.map((x) => x[0])), Math.max(...z.map((x) => x[0])), Math.min(...z.map((x) => x[1])), Math.max(...z.map((x) => x[1]))] }
+      const twins: [G, number[]][] = [[A, [0, len, 0, wid]], [B, [bb.u0, bb.u1, bb.v0, bb.v1]]]
+      for (const X of cand) {
+        if (used.has(X.sid) || X.base.building !== A.base.building) continue
+        const xb = bx(X.ring), hit = twins.find(([T, tb]) => T.lv.join() === X.lv.join() && tb.every((v, i) => Math.abs(v - xb[i]) <= 0.15))
+        if (!hit) continue
+        for (const c of X.copies) out.absorbed.set(c.id, hit[0].sid)
+        used.add(X.sid)
+      }
+      break
     }
   }
 }

@@ -36,7 +36,7 @@ export function stairInfo(rooms: Room[]): Map<string, StairInfo> {
     const fp = asm.fp.get(sid)
     for (const f of segs) {
       const l = f.properties.level, absorbed = asm.absorbed.get(f.properties.id)
-      out.set(f.properties.id, { segs, levels, below: levels.filter((x) => x < l).pop(), above: levels.find((x) => x > l), ...(fp ? { fp } : {}), ...(absorbed ? { absorbed } : {}) })
+      out.set(f.properties.id, { segs, levels, below: asm.below.get(f.properties.id) ?? levels.filter((x) => x < l).pop(), above: levels.find((x) => x > l), ...(fp ? { fp } : {}), ...(absorbed ? { absorbed } : {}) })
     }
   })
   return out
