@@ -139,9 +139,26 @@ const props = (v: unknown) => (isObj(v) && isObj(v.properties) ? v.properties : 
 const geom = (v: unknown) => (isObj(v) && isObj(v.geometry) ? v.geometry : {}) as Obj
 const S = (v: unknown) => (v === undefined || v === null ? '' : String(v))
 const norm = (s: unknown) => S(s).trim().toLowerCase()
-type Floor = { level: number; name: string; outline?: Pt[] }
+type Floor = { level: number; name: string; outline?: Pt[]; height?: number }
 type Building = { id: string; name: string; center: Pt; outline: Pt[]; holes?: Pt[][]; floors: Floor[] }
 const roomRing = (r: unknown) => openRing(((geom(r).coordinates as Pt[][] | undefined)?.[0] ?? []) as Pt[])
+
+// ---- Ukuran anak tangga, sama dengan src/stairs.ts stairSpec (tab Cek di editor). Hanya jejak 4 titik (kotak) yang dihitung.
+const FLOOR_H = 3.5, FLIGHT = { straight: 1, landing: 0.4, u: 0.8 } as const
+const elevationOf = (b: Building, level: number) => [...b.floors].filter((f) => f.level < level).reduce((z, f) => z + (Number(f.height) > 0 ? Number(f.height) : FLOOR_H), 0)
+const fmt = (x: number, d = 0) => x.toFixed(d).replace('.', ',')
+export function stairWarning(b: Building, ring: Pt[], p: { shape?: unknown; ramp?: unknown; axis?: unknown; rev?: unknown }, level: number, to: number): string {
+  if (ring.length !== 4) return ''
+  const shape = p.shape === 'landing' || p.shape === 'u' ? p.shape : 'straight'
+  const m = mPerDeg(ring[0][1]), len = (a: Pt, c: Pt) => Math.hypot((c[0] - a[0]) * m.x, (c[1] - a[1]) * m.y)
+  const long = len(ring[0], ring[1]) >= len(ring[1], ring[2])
+  const lenM = long !== !!p.axis ? len(ring[0], ring[1]) : len(ring[1], ring[2])
+  const rise = Math.abs(elevationOf(b, to) - elevationOf(b, level)) / (shape === 'straight' ? 1 : 2), run = lenM * FLIGHT[shape]
+  if (!(rise > 0) || !(run > 0)) return ''
+  if (p.ramp) return rise / run > 1 / 12 ? `Landai ${fmt((rise / run) * 100)}% (maks. 8%, butuh lajur ${fmt(rise * 12, 1)} m)` : ''
+  const risers = Math.max(2, Math.ceil(rise / 0.175)), riser = rise / risers, tread = run / (risers - 1)
+  return riser > 0.18 ? 'Optrede > 18 cm' : tread < 0.25 ? `Terlalu curam: antrede ${fmt(tread * 100)} cm (butuh lajur ≥ ${fmt(0.25 * (risers - 1), 1)} m)` : 2 * riser + tread > 0.66 ? 'Antrede terlalu lebar (2R+G > 66 cm)' : ''
+}
 const roomHoles = (r: unknown) => (((geom(r).coordinates as Pt[][] | undefined) ?? []).slice(1) as Pt[][]).map(openRing)
 const inRoom = (p: Pt, r: unknown) => inRing(p, roomRing(r)) && !roomHoles(r).some((h) => pointInRing(p, h))
 const pointOf = (d: unknown) => (geom(d).coordinates as Pt | undefined) ?? [0, 0]
@@ -539,6 +556,8 @@ function applyOp(w: Work, op: Op, warn: (s: string) => void) {
         const id = uid('r')
         w.set('rooms', id, { type: 'Feature', properties: clean({ id, building: b.id, level: f.level, kind: 'stair', name, stair: sid, shape: op.shape && op.shape !== 'straight' ? op.shape : undefined }), geometry: { type: 'Polygon', coordinates: [closeRing(ring.map(ll))] } })
       }
+      const sws = new Set(floors.map((f, i) => stairWarning(b, ring, { shape: op.shape }, f.level, (floors[i + 1] ?? floors[i - 1]).level)).filter(Boolean))
+      for (const sw of sws) warn(`Tangga ${name}: ${sw}. Perpanjang jejak atau pilih bentuk lain (lajur u = 0,8× panjang jejak, landing = 0,4×, straight = 1×)`)
       return
     }
     case 'update_room': {
@@ -728,7 +747,7 @@ export function getFloor(doc: Doc, building: string, level: number | string) {
     bbox: { lngLat: [r8(bb.minX), r8(bb.minY), r8(bb.maxX), r8(bb.maxY)], localM: [...fr.toM([bb.minX, bb.minY]), ...fr.toM([bb.maxX, bb.maxY])] },
     rooms: rooms.map((r) => {
       const p = props(r), ring = roomRing(r)
-      return clean({ id: S(p.id), name: S(p.name).trim(), code: p.code, kind: p.kind, use: p.use, areaM2: r2(areaM2(ring)), polygon: ring.map(ll), polygonM: ring.map(fr.toM), insidePoint: ll(interiorPoint(ring)) })
+      return clean({ id: S(p.id), name: S(p.name).trim(), code: p.code, kind: p.kind, ...(p.kind === 'stair' ? { shape: p.shape ?? 'straight' } : {}), use: p.use, areaM2: r2(areaM2(ring)), polygon: ring.map(ll), polygonM: ring.map(fr.toM), insidePoint: ll(interiorPoint(ring)) })
     }),
     devices: devices.map((d) => {
       const p = props(d), pt = pointOf(d), inside = roomsAt(w, b.id, f.level, pt)[0]
@@ -792,6 +811,16 @@ export function validateMap(doc: Doc) {
   for (const k of KINDS) for (const [key, v] of w.maps[k]) {
     const e = checkEntity(doc, k, key, v, v)
     if (e && errors.length < CAP) errors.push({ kind: k, id: key, name: label(k, v), error: e })
+  }
+  const flights = new Map<string, Obj[]>()
+  for (const r of w.values('rooms')) { const p = props(r); if (p.kind === 'stair' && p.stair) flights.set(S(p.stair), [...(flights.get(S(p.stair)) ?? []), r as Obj]) }
+  for (const copies of flights.values()) {
+    copies.sort((a, z) => Number(props(a).level) - Number(props(z).level))
+    copies.forEach((r, i) => {
+      const p = props(r), b = w.get('buildings', S(p.building)) as Building | undefined, to = copies[i + 1] ?? copies[i - 1]
+      const sw = b && to ? stairWarning(b, roomRing(r), p, Number(p.level), Number(props(to).level)) : ''
+      if (sw) warnings.push({ kind: 'rooms', id: S(p.id), name: S(p.name), warning: `tangga: ${sw}` })
+    })
   }
   const seenIp = new Map<string, string>(), seenName = new Map<string, string>()
   for (const d of w.values('devices')) {

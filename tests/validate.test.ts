@@ -27,6 +27,14 @@ describe('validator server', () => {
     expect(checkEntity(doc as never, 'links', l.id, { ...l, b: 'hilang' })).toMatch(/ujung/)
     expect(checkEntity(doc as never, 'rooms', data.rooms[0].properties.id, { ...data.rooms[0], properties: { ...data.rooms[0].properties, name: 'x'.repeat(5000) } })).toBeTruthy()
   })
+
+  it('angka di luar rentang ditolak: zoom gedung, kapasitas ruangan (audit R7)', () => {
+    const b = data.buildings[0], r = data.rooms[0]
+    for (const zoom of [1e300, 0, 23, -1]) expect(checkEntity(doc as never, 'buildings', b.id, { ...b, zoom })).toBeTruthy()
+    expect(checkEntity(doc as never, 'buildings', b.id, { ...b, zoom: 18.5 })).toBeNull()
+    for (const capacity of [-5, 1e9]) expect(checkEntity(doc as never, 'rooms', r.properties.id, { ...r, properties: { ...r.properties, capacity } })).toBeTruthy()
+    expect(checkEntity(doc as never, 'rooms', r.properties.id, { ...r, properties: { ...r.properties, capacity: 40 } })).toBeNull()
+  })
 })
 
 describe('validator: denah latar', () => {

@@ -92,6 +92,10 @@ export interface DataState {
   importAll: (d: Data) => void
 }
 
+// Preset tampilan milik gedung `bid` dipindah ke level baru (operasi lantai); preset gedung lain tidak disentuh
+const viewsAt = (views: TwinView[] | undefined, bid: string, to: (l: number) => number): TwinView[] | undefined =>
+  views?.map((v) => (v.bid === bid && to(v.level) !== v.level ? { ...v, level: to(v.level) } : v))
+
 const url = (f: string) => `${import.meta.env.BASE_URL}data/${f}`
 // Buang kabel yang salah satu ujungnya sudah tidak ada
 const prune = (d: Data): Data => {
@@ -390,6 +394,7 @@ export const useDataStore = create<DataState>()((set, get) => {
           devices: { ...d.devices, features: d.devices.features.map(up) },
           doors: { ...d.doors, features: d.doors.features.map(up) },
           pins: (d.pins ?? []).map((p) => (p.building === bid && p.level >= level ? { ...p, level: p.level + 1 } : p)),
+          views: viewsAt(d.views, bid, (l) => (l >= level ? l + 1 : l)),
         }, bid)
         if (!next) return d
         ok = true
@@ -412,6 +417,7 @@ export const useDataStore = create<DataState>()((set, get) => {
           devices: { ...d.devices, features: d.devices.features.map(mv) },
           doors: { ...d.doors, features: d.doors.features.map(mv) },
           pins: (d.pins ?? []).map((p) => (p.building === bid && (p.level === a || p.level === b) ? { ...p, level: sw(p.level) } : p)),
+          views: viewsAt(d.views, bid, sw),
         }, bid)
         if (!next) return d
         ok = true
@@ -440,7 +446,8 @@ export const useDataStore = create<DataState>()((set, get) => {
           devices: { ...d.devices, features: d.devices.features.filter(keep).map(down) },
           doors: { ...d.doors, features: d.doors.features.filter(keep).map(down) },
           pins: (d.pins ?? []).filter((p) => !(p.building === bid && p.level === level)).map((p) => (p.building === bid && p.level > level ? { ...p, level: p.level - 1 } : p)),
-          views: d.views,
+          // preset di lantai yang dihapus pindah ke lantai di bawahnya (lantai 0: tetap 0), di atasnya turun satu
+          views: viewsAt(d.views, bid, (l) => (l > level ? l - 1 : l === level ? Math.max(0, l - 1) : l)),
         }), bid) ?? d
       })
     },
@@ -513,6 +520,7 @@ export const useDataStore = create<DataState>()((set, get) => {
         devices: { ...d.devices, features: d.devices.features.map(lv) },
         doors: { ...d.doors, features: d.doors.features.map(lv) },
         pins: (d.pins ?? []).map((p) => (p.building === bid ? { ...p, level: map(p.level) } : p)),
+        views: viewsAt(d.views, bid, map),
       }, bid) ?? d)
       return map(target)
     },
