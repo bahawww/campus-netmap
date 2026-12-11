@@ -10,7 +10,9 @@ const MAX_KEY = 128
 export function idempotent(req: IncomingMessage, res: ServerResponse, route: string, write: () => [number, unknown]) {
   const h = req.headers['idempotency-key']
   if (h !== undefined && (typeof h !== 'string' || !h || h.length > MAX_KEY)) return void send(res, 400, { error: 'Idempotency-Key tidak valid' })
-  const key = typeof h === 'string' ? `${route} ${h}` : null
+  // Kunci dicakup per pengguna: kunci yang sama dari akun lain tidak boleh memutar ulang respons akun ini.
+  const uid = (req as { user?: { id?: number } }).user?.id ?? 0
+  const key = typeof h === 'string' ? `${route} ${uid} ${h}` : null
   if (key) {
     const hit = db.prepare('SELECT status, body FROM idem WHERE k = ? AND t > ?').get(key, Date.now() - TTL) as { status: number; body: string } | undefined
     if (hit) { res.writeHead(hit.status, { 'content-type': 'application/json', 'cache-control': 'no-store', 'idempotent-replayed': 'true' }); return void res.end(hit.body) }
