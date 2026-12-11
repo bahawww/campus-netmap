@@ -206,7 +206,7 @@ const makePinEl = (p: Pin3d): HTMLButtonElement => {
   btn.setAttribute('aria-label', `Pin isu: ${p.title}`)
   btn.style.width = '16px'
   btn.style.height = '16px'
-  btn.style.borderRadius = '9999px'
+  btn.style.borderRadius = 'var(--radius-full, 9999px)'
   btn.style.border = `2px solid ${p.bg}`
   btn.style.background = p.color
   btn.style.boxShadow = p.selected ? '0 0 0 2px var(--color-accent)' : 'var(--shadow-float)'
@@ -220,7 +220,7 @@ const makePinEl = (p: Pin3d): HTMLButtonElement => {
   const dot = document.createElement('span')
   dot.style.width = '4px'
   dot.style.height = '4px'
-  dot.style.borderRadius = '9999px'
+  dot.style.borderRadius = 'var(--radius-full, 9999px)'
   dot.style.background = p.bg
   btn.appendChild(dot)
   btn.addEventListener('click', (e) => { e.stopPropagation(); p.onClick?.(p.id) })

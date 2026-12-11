@@ -39,10 +39,10 @@ function violations(kind: 'scale' | 'full', skipPending = true): string[] {
 }
 
 describe('aturan sudut (docs/ui-radius.md)', () => {
-  it('token radius di tokens.css tepat chip 4, inset 6, ctl 8, card 12, frame 16', () => {
+  it('token radius di tokens.css tepat chip 4, inset 8, ctl 10, card 16, frame 20', () => {
     const css = readFileSync('src/formwork/tokens.css', 'utf8')
     const defs = Object.fromEntries([...css.matchAll(/--radius-([a-z0-9]+):\s*([\d.]+px)/g)].map((m) => [m[1], m[2]]))
-    expect(defs).toEqual({ chip: '4px', inset: '6px', ctl: '8px', card: '12px', frame: '16px' })
+    expect(defs).toEqual({ chip: '4px', inset: '8px', ctl: '10px', card: '16px', frame: '20px' })
   })
 
   it('tidak ada rounded-[...] arbitrer, bawaan Tailwind (rounded, sm..3xl), atau varian sisi/sudut', () => {

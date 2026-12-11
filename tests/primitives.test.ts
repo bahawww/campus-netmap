@@ -28,12 +28,12 @@ const ALL_PRIMITIVE_FILES = [
 ]
 
 describe('kontrak kelas isian native & helper jembatan (src/ui.ts)', () => {
-  it('input/inputSm/select memakai token peran dan tinggi 8/7; select menambah kursor pointer', () => {
-    expect(legacyUi.input).toContain('h-8')
+  it('input/inputSm/select memakai token peran dan tinggi token ctl/ctl-sm; select menambah kursor pointer', () => {
+    expect(legacyUi.input).toContain('h-ctl')
     expect(legacyUi.input).toContain('border-(--color-border-strong)')
     expect(legacyUi.input).toContain('focus-visible:outline-2')
     expect(legacyUi.input).toContain('pointer-coarse:min-h-11')
-    expect(legacyUi.inputSm).toContain('h-7')
+    expect(legacyUi.inputSm).toContain('h-ctl-sm')
     expect(legacyUi.select).toContain(legacyUi.input)
     expect(legacyUi.select).toContain('cursor-pointer')
   })

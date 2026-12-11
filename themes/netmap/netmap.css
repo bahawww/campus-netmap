@@ -280,9 +280,9 @@
     --color-icon-gray: light-dark(#474747, #9e9e9e);
     --color-text-gray: light-dark(#1b1b1b, #d4d4d4);
     --radius-none: 0px;
-    --radius-inner: 5px;
-    --radius-element: 8px;
-    --radius-container: 10px;
+    --radius-inner: 8px;
+    --radius-element: 10px;
+    --radius-container: 16px;
     --radius-page: 22px;
     --radius-chat: var(--radius-container);
     --radius-full: 9999px;
@@ -438,6 +438,10 @@
   .astryx-button[data-variant="destructive"] {
     background-color: var(--color-error-muted);
     color: var(--color-on-error-muted);
+  }
+
+  .astryx-button {
+    --size-element-md: 40px;
   }
 
   .astryx-badge[data-variant="neutral"] {
@@ -635,6 +639,66 @@
 
   .astryx-banner-frame {
     background-color: var(--color-background-muted);
+  }
+
+  .astryx-text-input {
+    --size-element-md: 40px;
+    --size-element-sm: 36px;
+  }
+
+  .astryx-text-area {
+    --size-element-md: 40px;
+    --size-element-sm: 36px;
+  }
+
+  .astryx-number-input {
+    --size-element-md: 40px;
+    --size-element-sm: 36px;
+  }
+
+  .astryx-date-input {
+    --size-element-md: 40px;
+    --size-element-sm: 36px;
+  }
+
+  .astryx-time-input {
+    --size-element-md: 40px;
+    --size-element-sm: 36px;
+  }
+
+  .astryx-date-time-input {
+    --size-element-md: 40px;
+    --size-element-sm: 36px;
+  }
+
+  .astryx-date-range-input {
+    --size-element-md: 40px;
+    --size-element-sm: 36px;
+  }
+
+  .astryx-selector {
+    --size-element-md: 40px;
+    --size-element-sm: 36px;
+  }
+
+  .astryx-multi-selector {
+    --size-element-md: 40px;
+    --size-element-sm: 36px;
+  }
+
+  .astryx-complex-selector {
+    --size-element-md: 40px;
+    --size-element-sm: 36px;
+  }
+
+  .astryx-typeahead {
+    --size-element-md: 40px;
+    --size-element-sm: 36px;
+  }
+
+  .astryx-tokenizer {
+    --size-element-md: 40px;
+    --size-element-sm: 36px;
   }
 
   .astryx-text[data-color="primary"] { color: var(--color-text-primary); }

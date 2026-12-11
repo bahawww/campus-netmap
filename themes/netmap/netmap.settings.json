@@ -54,6 +54,39 @@
       "value": "\"Geist Mono Variable\", ui-monospace, monospace",
       "source": "dial",
       "on": "code"
+    },
+    {
+      "thing": "--size-element-md",
+      "value": "40px",
+      "source": "token",
+      "on": "inputs"
+    },
+    {
+      "thing": "--size-element-sm",
+      "value": "36px",
+      "source": "token",
+      "on": "inputs"
+    },
+    {
+      "thing": "--size-element-md",
+      "value": "40px",
+      "source": "token",
+      "on": "button"
+    },
+    {
+      "thing": "--radius-element",
+      "value": "10px",
+      "source": "token"
+    },
+    {
+      "thing": "--radius-container",
+      "value": "16px",
+      "source": "token"
+    },
+    {
+      "thing": "--radius-inner",
+      "value": "8px",
+      "source": "token"
     }
   ],
   "lifted": [],

@@ -29,12 +29,16 @@
   --text-wall--line-height: 44px;
   --text-wall--letter-spacing: -0.025em;
 
-  /* Skala radius (aturan lengkap: docs/ui-radius.md). Konsentris: isi = wadah - jarak; inset (6) = ctl (8) - p-0.5 (2). */
+  /* Skala radius (aturan lengkap: docs/ui-radius.md). Konsentris: isi = wadah - jarak; inset (8) = ctl (10) - p-0.5 (2). */
   --radius-chip: 4px;
-  --radius-inset: 6px;
-  --radius-ctl: 8px;
-  --radius-card: 12px;
-  --radius-frame: 16px;
+  --radius-inset: 8px;
+  --radius-ctl: 10px;
+  --radius-card: 16px;
+  --radius-frame: 20px;
+
+  /* Tinggi kontrol isian dan tombol utama: 40 px desktop, 44 px layar sentuh (lihat @media pointer: coarse di bawah) */
+  --spacing-ctl: 40px;
+  --spacing-ctl-sm: 32px; /* isian padat di panel editor */
 }
 
 /* Jembatan ke Astryx: nama --color-accent, -border, -error, -neutral, -success, -warning juga didefinisikan Astryx
@@ -84,6 +88,20 @@
   --color-sig-warn: var(--sig-warn);
   --color-sig-down: var(--sig-down);
   --color-sig-select: var(--sig-select);
+  /* Status perangkat (Normal, Peringatan, Mati, Tidak diketahui) untuk titik/chip; peta tetap memakai --sig-* yang tenang */
+  --color-status-normal: var(--fw-success);
+  --color-status-warning: var(--fw-warning);
+  --color-status-down: var(--fw-error);
+  --color-status-unknown: var(--sig-unknown);
+  /* Skala keparahan alarm/anomali (Kritis, Tinggi, Sedang, Rendah, Info); kontras >= 4,5:1 di semua permukaan (tests/severity.test.ts) */
+  --color-sev-critical: var(--fw-sev-critical);
+  --color-sev-high: var(--fw-sev-high);
+  --color-sev-medium: var(--fw-sev-medium);
+  --color-sev-low: var(--fw-sev-low);
+  --color-sev-info: var(--fw-sev-info);
+  /* Badge netral (peran, jenis): latar permukaan, teks redup, garis biasa */
+  --color-badge-neutral-bg: var(--fw-surface-2);
+  --color-badge-neutral-fg: var(--fw-muted);
   --shadow-float: var(--elev-float);
   --shadow-modal: var(--elev-modal);
 }
@@ -132,6 +150,11 @@
   --sig-warn: #9A5F00;
   --sig-down: #C2413A;
   --sig-select: #4962D1;
+  --fw-sev-critical: #B3362F;
+  --fw-sev-high: #A34700;
+  --fw-sev-medium: #8A5300;
+  --fw-sev-low: #2F6690;
+  --fw-sev-info: #5A5E68;
 
   --elev-float: 0 1px 2px rgb(25 28 36 / 0.04), 0 8px 24px -8px rgb(25 28 36 / 0.12);
   --elev-modal: 0 24px 48px -12px rgb(25 28 36 / 0.18);
@@ -339,6 +362,11 @@ dialog::backdrop {
   --sig-warn: #E3A04A;
   --sig-down: #F27A72;
   --sig-select: #7A91E6;
+  --fw-sev-critical: #F0877F;
+  --fw-sev-high: #F29B5C;
+  --fw-sev-medium: #E3A04A;
+  --fw-sev-low: #82B4E3;
+  --fw-sev-info: #A3A7B2;
 
   --elev-float: 0 8px 24px -8px rgb(6 7 10 / 0.6);
   --elev-modal: 0 24px 48px -12px rgb(6 7 10 / 0.7);
@@ -473,3 +501,8 @@ dialog::backdrop {
 
 /* M3 tab-glide: garis bawah tab Astryx diluncurkan oleh src/components/Glide.tsx (WAAPI transform pada
    .astryx-tab-indicator bawaan). Tidak ada gaya bawaan yang ditimpa. */
+
+/* Layar sentuh: kontrol 44 px (target sentuh WCAG 2.5.5) */
+@media (pointer: coarse) {
+  :root { --spacing-ctl: 44px; }
+}

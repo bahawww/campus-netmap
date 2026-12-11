@@ -202,9 +202,9 @@ export const netmapTheme = {
     "--color-icon-gray": "light-dark(#474747, #9e9e9e)",
     "--color-text-gray": "light-dark(#1b1b1b, #d4d4d4)",
     "--radius-none": "0px",
-    "--radius-inner": "5px",
-    "--radius-element": "8px",
-    "--radius-container": "10px",
+    "--radius-inner": "8px",
+    "--radius-element": "10px",
+    "--radius-container": "16px",
     "--radius-page": "22px",
     "--radius-chat": "var(--radius-container)",
     "--radius-full": "9999px",
@@ -351,6 +351,9 @@ export const netmapTheme = {
       "variant:destructive": {
         "backgroundColor": "var(--color-error-muted)",
         "color": "var(--color-on-error-muted)"
+      },
+      "base": {
+        "--size-element-md": "40px"
       }
     },
     "badge": {
@@ -539,6 +542,78 @@ export const netmapTheme = {
     "banner-frame": {
       "base": {
         "backgroundColor": "var(--color-background-muted)"
+      }
+    },
+    "text-input": {
+      "base": {
+        "--size-element-md": "40px",
+        "--size-element-sm": "36px"
+      }
+    },
+    "text-area": {
+      "base": {
+        "--size-element-md": "40px",
+        "--size-element-sm": "36px"
+      }
+    },
+    "number-input": {
+      "base": {
+        "--size-element-md": "40px",
+        "--size-element-sm": "36px"
+      }
+    },
+    "date-input": {
+      "base": {
+        "--size-element-md": "40px",
+        "--size-element-sm": "36px"
+      }
+    },
+    "time-input": {
+      "base": {
+        "--size-element-md": "40px",
+        "--size-element-sm": "36px"
+      }
+    },
+    "date-time-input": {
+      "base": {
+        "--size-element-md": "40px",
+        "--size-element-sm": "36px"
+      }
+    },
+    "date-range-input": {
+      "base": {
+        "--size-element-md": "40px",
+        "--size-element-sm": "36px"
+      }
+    },
+    "selector": {
+      "base": {
+        "--size-element-md": "40px",
+        "--size-element-sm": "36px"
+      }
+    },
+    "multi-selector": {
+      "base": {
+        "--size-element-md": "40px",
+        "--size-element-sm": "36px"
+      }
+    },
+    "complex-selector": {
+      "base": {
+        "--size-element-md": "40px",
+        "--size-element-sm": "36px"
+      }
+    },
+    "typeahead": {
+      "base": {
+        "--size-element-md": "40px",
+        "--size-element-sm": "36px"
+      }
+    },
+    "tokenizer": {
+      "base": {
+        "--size-element-md": "40px",
+        "--size-element-sm": "36px"
       }
     }
   },

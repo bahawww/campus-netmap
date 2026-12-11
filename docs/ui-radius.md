@@ -8,10 +8,10 @@ Satu sumber kebenaran untuk sudut semua elemen di campus-netmap. Token ada di `s
 |---|---|---|
 | `rounded-none` | 0 | Elemen yang menempel ke tepi wadahnya (sel tabel, isi yang di-clip wadah) |
 | `rounded-chip` | 4px | Elemen kecil di dalam teks atau kontrol: `kbd`, checkbox, tag/kode inline, tombol ikon kecil di dalam input, link fokus |
-| `rounded-inset` | 6px | Item di dalam wadah `ctl` yang berjarak `p-0.5` (2px): isi Segmented, Tabs, `seg` |
-| `rounded-ctl` | 8px | Semua kontrol interaktif: tombol teks, tombol ikon, tombol peta, input, select, menu item, item navigasi, chip filter; juga blok isi di dalam kartu (peta pratinjau, grafik, daftar kelompok, skeleton) |
-| `rounded-card` | 12px | Permukaan setara kartu: kartu, KPI tile, panel, popover, menu dropdown, banner/peringatan, empty/error state, panel kaca di atas peta, popup MapLibre |
-| `rounded-frame` | 16px | Permukaan paling luar yang membungkus kartu: dialog/modal |
+| `rounded-inset` | 8px | Item di dalam wadah `ctl` yang berjarak `p-0.5` (2px): isi Segmented, Tabs, `seg` |
+| `rounded-ctl` | 10px | Semua kontrol interaktif: tombol teks, tombol ikon, tombol peta, input, select, menu item, item navigasi, chip filter; juga blok isi di dalam kartu (peta pratinjau, grafik, daftar kelompok, skeleton) |
+| `rounded-card` | 16px | Permukaan setara kartu: kartu, KPI tile, panel, popover, menu dropdown, banner/peringatan, empty/error state, panel kaca di atas peta, popup MapLibre |
+| `rounded-frame` | 20px | Permukaan paling luar yang membungkus kartu: dialog/modal |
 | `rounded-full` | kapsul/lingkaran | Hanya elemen non-interaktif yang bentuknya mengikuti tinggi: badge status, penghitung, titik status, avatar, progress/meter bar, toast, indikator koneksi, handle editor bulat |
 
 Nilai arbitrer (`rounded-[…]`) dan skala bawaan Tailwind (`rounded`, `rounded-sm/md/lg/xl/2xl/3xl`) dilarang.
@@ -25,7 +25,7 @@ Nilai arbitrer (`rounded-[…]`) dan skala bawaan Tailwind (`rounded`, `rounded-
 5. **Kontrol interaktif tidak memakai kapsul.** Tombol, input, dan pill yang bisa diklik memakai `ctl` (atau `chip`/`inset` sesuai aturan 2), supaya semua kontrol punya sudut yang sama. Kapsul dipakai untuk status, bukan aksi. Pengecualian: tombol × kecil di dalam badge kapsul ikut kapsul (konsentris).
 6. **Ukuran ikut skala.** Elemen ≤ 20px tinggi memakai `chip` atau `full`; kontrol 28–44px memakai `ctl`; permukaan memakai `card`/`frame`.
 7. **Fokus mengikuti bentuk.** Outline fokus mengikuti radius elemen (bawaan browser); jangan beri radius khusus pada outline.
-8. **Menu dan dropdown.** Wadah `card` dengan jarak `p-1`, item `ctl` (12 − 4 = 8). Jangan pakai `p-2` + item `chip`, supaya semua menu sama.
+8. **Menu dan dropdown.** Wadah `card` dengan jarak `p-1`, item `ctl` (card 16 − p-1 4 = 12, dibulatkan ke ctl 10). Jangan pakai `p-2` + item `chip`, supaya semua menu sama.
 9. **Swatch legenda persegi** memakai `rounded-none`; `chip` pada kotak 8px membuatnya jadi lingkaran.
 10. **Satu radius per elemen.** Jangan campur radius per sudut kecuali elemen menempel ke sisi wadah (misal header kartu yang di-clip: pakai `overflow-hidden` pada wadah, bukan radius per sudut).
 
