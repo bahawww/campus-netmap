@@ -10,10 +10,9 @@ export interface Summary {
   source: string // 'dummy' | 'snmp'
   at: number // waktu sinkron terakhir (ms)
   pollSec: number
-  online: number; total: number; offline: number; onlineSpark: number[]
-  latencyMs: number; latencyDelta: number; latencySpark: number[]; latencyTarget: number
-  peakGbps: number; peakDeltaPct: number; peakAt: string; throughputSpark: number[]
-  anomalies: number; critical: number; warnings: number; anomalyDelta: number; anomalySpark: number[]
+  online: number; total: number; offline: number
+  latencyMs: number; latencyDelta: number; latencyTarget: number
+  anomalies: number; critical: number
   buildings: BuildingHealth[]
   nodes: number; links: number
 }

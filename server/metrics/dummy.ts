@@ -104,10 +104,9 @@ function events(i: MetricsInput): MetricEvent[] {
   return out.sort((a, b) => b.t - a.t).slice(0, 6)
 }
 
-const spark = (key: string, n: number, lo: number, hi: number, trend = 0) => { const r = rng(key); return Array.from({ length: n }, (_, k) => round(between(r, lo, hi) + trend * k, 2)) }
 
 function summary(i: MetricsInput): Summary {
-  const devs = deviceMetrics(i), an = pickAnomalies(i), tp = throughput(i, '24h')
+  const devs = deviceMetrics(i), an = pickAnomalies(i)
   const online = devs.filter((d) => d.health !== 'down').length
   const lat = devs.filter((d) => d.latencyMs !== null).map((d) => d.latencyMs as number)
   const latencyMs = lat.length ? round(lat.reduce((s, v) => s + v, 0) / lat.length) : 0
@@ -120,10 +119,9 @@ function summary(i: MetricsInput): Summary {
   const critical = an.filter((a) => a.severity === 'critical').length
   return {
     source: 'dummy', at: i.now, pollSec: 30,
-    online, total: devs.length, offline: devs.length - online, onlineSpark: spark('s-on', 8, online - 2, online + 0.5),
-    latencyMs, latencyDelta: -1.2, latencySpark: spark('s-lat', 8, latencyMs, latencyMs + 2, -0.2), latencyTarget: 20,
-    peakGbps: tp.peak.value, peakDeltaPct: 12, peakAt: tp.peak.at, throughputSpark: tp.inbound.slice(-8),
-    anomalies: an.length, critical, warnings: an.length - critical, anomalyDelta: 2, anomalySpark: spark('s-an', 8, 0, 2, 0.15),
+    online, total: devs.length, offline: devs.length - online,
+    latencyMs, latencyDelta: -1.2, latencyTarget: 20,
+    anomalies: an.length, critical,
     buildings, nodes: i.topo.devices.length, links: i.topo.links.length,
   }
 }
