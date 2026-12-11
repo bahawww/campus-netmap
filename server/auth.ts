@@ -79,7 +79,11 @@ export const reqUser = (req: IncomingMessage) => (req as IncomingMessage & { use
 const WINDOW = 15 * 60_000
 const fails = new Map<string, { n: number; until: number }>()
 const blocked = (k: string) => { const f = fails.get(k); return !!f && f.until > Date.now() && f.n >= (k.startsWith('ip:') ? 50 : 10) }
-const fail = (k: string) => { const f = fails.get(k), now = Date.now(); fails.set(k, f && f.until > now ? { n: f.n + 1, until: f.until } : { n: 1, until: now + WINDOW }) }
+const MAX_FAILS = 10_000 // tiap username/IP baru menambah entri; tanpa pembersihan map tumbuh terus selama server hidup
+const fail = (k: string) => { const f = fails.get(k), now = Date.now(); fails.set(k, f && f.until > now ? { n: f.n + 1, until: f.until } : { n: 1, until: now + WINDOW }); if (fails.size > MAX_FAILS) pruneFails(now) }
+// Hapus hitungan yang jendelanya sudah lewat; mengembalikan sisa entri (dipakai test)
+export function pruneFails(now = Date.now()) { for (const [k, f] of fails) if (f.until <= now) fails.delete(k); return fails.size }
+export const noteFail = fail // untuk test: catat satu kegagalan tanpa lewat HTTP
 // Alamat loopback/privat (127/8, ::1, 10/8, 172.16/12, 192.168/16, fc00::/7), termasuk bentuk ::ffff:a.b.c.d
 export function isPrivateAddr(addr: string) {
   const a = addr.toLowerCase().replace(/^::ffff:/, '')
