@@ -18,6 +18,7 @@ import { PERMS, ROLE, toneVariant } from '../account/roles'
 import { SettingRow } from '../account/SettingRow'
 import { firstInvalid, pwErrors } from '../account/validate'
 import { webmcpFormProps } from '../webmcp'
+import { onLinkClick } from '../router'
 
 type PwDraft = { old: string; pass: string; confirm: string }
 type PwErr = { old?: string; pass?: string; confirm?: string; form?: string }
@@ -137,6 +138,12 @@ export default function Account() {
               </span>
             )}
           </SettingRow>
+
+          {role === 'admin' && (
+            <SettingRow className="lg:hidden" title="Akses" desc="Kelola pengguna dan peran.">
+              <Button href="/akses" onClick={onLinkClick} variant="secondary" size="sm" label="Buka Akses" />
+            </SettingRow>
+          )}
 
           <SettingRow title="Sesi" desc="Keluar dari NetTwin di perangkat ini.">
             <Button href="/logout" variant="secondary" size="sm" label="Keluar" icon={<LogOut aria-hidden="true" />} />

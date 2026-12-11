@@ -1,5 +1,5 @@
 // Frame NetTwin di atas Astryx: AppShell + TopNav + SideNav, MobileNav otomatis di bawah lg. Props halaman (crumbs, actions, bleed) tetap sama.
-import { createContext, lazy, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
+import { createContext, lazy, Suspense, useContext, useSyncExternalStore, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import { AppShell } from '@astryxdesign/core/AppShell'
 import { Badge } from '@astryxdesign/core/Badge'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
@@ -37,6 +37,7 @@ import { ROLE } from '../account/roles'
 import type { Tone } from '../formwork/styles'
 import { useTheme, type ThemeMode } from '../theme'
 import { useEditRail } from './editRail'
+import { BottomNav, isActive, subGroupFor, SubSwitch } from './BottomNav'
 
 // CommandPalette menarik yjs/editorStore: dimuat malas, di-prefetch saat idle dan saat Ctrl/Cmd+K pertama
 const loadPalette = () => import('../components/CommandPalette')
@@ -96,9 +97,11 @@ const ssSet = (k: string, v: string) => { try { sessionStorage.setItem(k, v) } c
 const NARROW_MQ = '(min-width: 1024px) and (max-width: 1279.98px)'
 const isNarrow = () => typeof matchMedia === 'function' && matchMedia(NARROW_MQ).matches
 const railCollapsed = (narrow: boolean) => (narrow ? (ssGet('fw.rail.narrow') ?? '1') === '1' : lsGet('fw.rail') === '1')
+// Di bawah lg AppShell memakai bilah ponsel yang hanya menampilkan `heading`, bukan startContent: judul halaman lewat heading
+const PHONE_MQ = '(max-width: 1023.98px)'
+const subPhone = (cb: () => void) => { if (typeof matchMedia !== 'function') return () => {}; const mq = matchMedia(PHONE_MQ); mq.addEventListener('change', cb); return () => mq.removeEventListener('change', cb) }
+const isPhone = () => typeof matchMedia === 'function' && matchMedia(PHONE_MQ).matches
 const refitMap = () => window.dispatchEvent(new Event('resize')) // MapLibre perlu tahu kontainernya berubah lebar
-
-const isActive = (path: string, href: string) => (href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`))
 
 // Pintasan lewat router SPA; SideNavItem/Breadcrumb meneruskan MouseEvent dari tautan yang sama
 const spa = (e: ReactMouseEvent) => onLinkClick(e as ReactMouseEvent<HTMLAnchorElement>)
@@ -408,6 +411,7 @@ export function ShellFrame({ children }: { children: ReactNode }) {
   const frame = useMemo(() => ({ setPage, actions: actionsEl, mobileActions: mobileActionsEl }), [actionsEl, mobileActionsEl])
   // Wadah gulir kini bertahan antarhalaman: pindah seksi mulai dari atas seperti saat frame masih dipasang ulang; item dalam seksi yang sama tidak
   const path = useRoute((r) => r.path)
+  const sub = !!subGroupFor(path) // rute gabungan: sub-menu ponsel di atas isi
   const slot = useRef<HTMLDivElement>(null)
   const prevPath = useRef(path)
   useLayoutEffect(() => {
@@ -432,6 +436,7 @@ export function ShellFrame({ children }: { children: ReactNode }) {
   }, [])
   // Saat mengedit rail ikon dipaksa tanpa menyentuh pilihan tersimpan pengguna
   const editing = useEditRail((s) => s.on)
+  const phoneEditing = useEditRail((s) => s.phone) // editor ponsel punya navbar sendiri
   const railed = collapsed || editing
   const [paletteOpen, setPaletteOpen] = useState(false)
   const preQuery = useRef('') // ketikan sebelum chunk palette siap; diteruskan ke palette
@@ -476,74 +481,84 @@ export function ShellFrame({ children }: { children: ReactNode }) {
   }, [page])
 
   const last = normalizedCrumbs.length - 1
+  const phone = useSyncExternalStore(subPhone, isPhone, () => false)
   return (
     <>
-      <AppShell
-        height="fill"
-        contentPadding={0}
-        mobileNav={{ breakpoint: 'lg' }}
-        topNav={(
-          <TopNav
-            label="Navigasi utama"
-            startContent={(
-              <div className="flex min-w-0 items-center gap-2">
-                {/* Layar sempit: hanya judul halaman; breadcrumb penuh mulai lg */}
-                <span className="min-w-0 truncate font-title text-body text-(--color-fg) lg:hidden">{page ?? 'NetTwin Kampus'}</span>
-                <div className="hidden min-w-0 lg:block">
-                  <Breadcrumbs label="Breadcrumb" separator={<ChevronRight aria-hidden="true" className="size-4 shrink-0 text-(--color-subtle)" />}>
-                    {normalizedCrumbs.map((c, i) => (
-                      <BreadcrumbItem
-                        key={i}
-                        href={c.href && i < last ? c.href : undefined}
-                        isCurrent={i === last}
-                        onClick={c.href && i < last ? spa : undefined}
-                      >
-                        {c.label}
-                      </BreadcrumbItem>
-                    ))}
-                  </Breadcrumbs>
-                </div>
-              </div>
+      {/* Navbar bawah dalam alur normal: AppShell mengisi sisa tinggi, bukan 100dvh penuh */}
+      <div className="flex h-dvh flex-col">
+        <div className="min-h-0 flex-1">
+          <AppShell
+            height="fill"
+            style={{ height: '100%' }}
+            contentPadding={0}
+            mobileNav={{ breakpoint: 'lg', hasToggle: false }}
+            topNav={(
+              <TopNav
+                label="Navigasi utama"
+                heading={phone ? <span className="min-w-0 truncate font-title text-body text-(--color-fg)">{page ?? 'NetTwin Kampus'}</span> : undefined}
+                startContent={(
+                  <div className="flex min-w-0 items-center gap-2">
+                    {/* Breadcrumb penuh mulai lg; di bawahnya judul halaman lewat heading */}
+                    <div className="hidden min-w-0 lg:block">
+                      <Breadcrumbs label="Breadcrumb" separator={<ChevronRight aria-hidden="true" className="size-4 shrink-0 text-(--color-subtle)" />}>
+                        {normalizedCrumbs.map((c, i) => (
+                          <BreadcrumbItem
+                            key={i}
+                            href={c.href && i < last ? c.href : undefined}
+                            isCurrent={i === last}
+                            onClick={c.href && i < last ? spa : undefined}
+                          >
+                            {c.label}
+                          </BreadcrumbItem>
+                        ))}
+                      </Breadcrumbs>
+                    </div>
+                  </div>
+                )}
+                endContent={(
+                  <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+                    <button
+                      type="button"
+                      aria-label={`Cari cepat (${SHORTCUT})`}
+                      title={`Cari perangkat, gedung, halaman (${SHORTCUT})`}
+                      onClick={() => { setPaletteMounted(true); setPaletteOpen(true) }}
+                      className="inline-flex h-8 pointer-coarse:h-11 cursor-pointer items-center gap-2 rounded-ctl border border-(--color-border) bg-(--color-surface) pr-2 pl-2.5 text-caption text-(--color-muted) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:border-(--color-border-strong) hover:text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11 max-md:size-8 max-md:justify-center max-md:p-0"
+                    >
+                      <Search aria-hidden="true" className="size-4 shrink-0" />
+                      <span className="max-md:hidden">Cari…</span>
+                      <span className="max-md:hidden"><Kbd keys="mod+k" /></span>
+                    </button>
+                    <StatusPill />
+                    {/* Slot portal actions halaman (Shell); kosong = tidak memakan celah */}
+                    <span ref={setActionsEl} className="hidden items-center gap-2 lg:flex lg:empty:hidden" />
+                    <span ref={setMobileActionsEl} className="flex items-center gap-2 empty:hidden lg:hidden" />
+                    <ThemeCycle />
+                    <UserBlock />
+                  </div>
+                )}
+              />
             )}
-            endContent={(
-              <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-                <button
-                  type="button"
-                  aria-label={`Cari cepat (${SHORTCUT})`}
-                  title={`Cari perangkat, gedung, halaman (${SHORTCUT})`}
-                  onClick={() => { setPaletteMounted(true); setPaletteOpen(true) }}
-                  className="inline-flex h-8 pointer-coarse:h-11 cursor-pointer items-center gap-2 rounded-ctl border border-(--color-border) bg-(--color-surface) pr-2 pl-2.5 text-caption text-(--color-muted) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:border-(--color-border-strong) hover:text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11 max-md:size-8 max-md:justify-center max-md:p-0"
-                >
-                  <Search aria-hidden="true" className="size-4 shrink-0" />
-                  <span className="max-md:hidden">Cari…</span>
-                  <span className="max-md:hidden"><Kbd keys="mod+k" /></span>
-                </button>
-                <StatusPill />
-                {/* Slot portal actions halaman (Shell); kosong = tidak memakan celah */}
-                <span ref={setActionsEl} className="hidden items-center gap-2 lg:flex lg:empty:hidden" />
-                <span ref={setMobileActionsEl} className="flex items-center gap-2 empty:hidden lg:hidden" />
-                <ThemeCycle />
-                <UserBlock />
-              </div>
+            sideNav={(
+              <SideNav
+                collapsible={{ isCollapsed: railed, onCollapsedChange: (v) => { if (!editing) setCollapsed(v) } }}
+                header={<SideNavHeading heading="NetTwin Kampus" subheading="Pemantauan jaringan" icon={<LogoMark className="size-8 text-(--color-accent)" />} />}
+                footer={<RailFooter />}
+              >
+                <NavSections />
+              </SideNav>
             )}
-          />
-        )}
-        sideNav={(
-          <SideNav
-            collapsible={{ isCollapsed: railed, onCollapsedChange: (v) => { if (!editing) setCollapsed(v) } }}
-            header={<SideNavHeading heading="NetTwin Kampus" subheading="Pemantauan jaringan" icon={<LogoMark className="size-8 text-(--color-accent)" />} />}
-            footer={<RailFooter />}
           >
-            <NavSections />
-          </SideNav>
-        )}
-      >
-        {/* Peta penuh: isi mengisi area main tanpa padding; halaman lain memakai padding standar */}
-        {/* data-vt-page: area yang bersilang-pudar saat pindah halaman (M1, tokens.css) */}
-        <div ref={slot} data-vt-page className={cx('min-h-0 min-w-0', bleed ? 'h-full' : 'px-5 pt-4 pb-6 sm:px-8 sm:pt-6 sm:pb-8', 'print:h-auto print:p-0')}>
-          <FrameCtx.Provider value={frame}>{children}</FrameCtx.Provider>
+            {/* Peta penuh: isi mengisi area main tanpa padding; halaman lain memakai padding standar */}
+            {/* data-vt-page: area yang bersilang-pudar saat pindah halaman (M1, tokens.css) */}
+            <div ref={slot} data-vt-page className={cx('min-h-0 min-w-0', sub && 'max-lg:flex max-lg:flex-col', bleed ? 'h-full' : 'px-5 pt-4 pb-6 sm:px-8 sm:pt-6 sm:pb-8', 'print:h-auto print:p-0')}>
+              {sub && <SubSwitch inset={!!bleed} />}
+              {/* Pembungkus flex hanya di ponsel saat ada sub-menu; di desktop display:contents, DOM efektif sama seperti sebelumnya */}
+              <FrameCtx.Provider value={frame}>{sub ? <div className="min-h-0 flex-1 lg:contents">{children}</div> : children}</FrameCtx.Provider>
+            </div>
+          </AppShell>
         </div>
-      </AppShell>
+        {!phoneEditing && <BottomNav />}
+      </div>
 
       {paletteMounted && (
         <Suspense fallback={paletteOpen ? <PaletteFallback onText={(t) => { preQuery.current = t }} onClose={() => setPaletteOpen(false)} /> : null}>

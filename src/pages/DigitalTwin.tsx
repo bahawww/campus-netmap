@@ -431,8 +431,8 @@ function TwinBody() {
   useEffect(() => { if (!help) return; setSideHidden(false); setSideSheet((s) => (s === 'peek' ? 'half' : s)) }, [help, setSideHidden, setSideSheet])
   // Sidebar aplikasi jadi rail ikon selama mengedit di desktop; pilihan tersimpan pengguna tidak disentuh
   useEffect(() => {
-    useEditRail.setState({ on: editing && !mobile })
-    return () => useEditRail.setState({ on: false })
+    useEditRail.setState({ on: editing && !mobile, phone: editing && mobile })
+    return () => useEditRail.setState({ on: false, phone: false })
   }, [editing, mobile])
   const live = useLiveDevices()
   const followId = useFollow((s) => s.id)
