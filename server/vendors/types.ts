@@ -93,4 +93,3 @@ export interface VendorAdapter {
 }
 
 export const emptyIdentity = (): DeviceIdentity => ({ sysName: null, manufacturer: null, model: null, os: null, version: null, serial: null, description: null, uptimeSec: null, mgmtIp: null })
-export const emptyResources = (): ResourceUsage => ({ cpuPct: null, memUsedBytes: null, memTotalBytes: null, memPct: null })

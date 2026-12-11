@@ -20,14 +20,12 @@ export function elevation(bid: string, level: number) {
 // Eksagerasi vertikal HANYA untuk render 3D (balok lantai, kubus perangkat, kabel, label) supaya tingkat terbaca di zoom kampus.
 // Tinggi tersimpan (Properti lantai) dan panjang kabel (linkMeta) tetap memakai elevation()/floorH() asli.
 export const Z_EXAG = 2
-export const floorH3d = (bid: string, level: number) => floorH(bid, level) * Z_EXAG
 // Faktor render: k = 0 → tinggi asli (tumpuk), k = 1 → Z_EXAG (bawaan "Lantai terurai"), k = 3 → renggang sekali.
 // SEMUA tinggi 3D (pelat, kubus, kabel, label) lewat renderElevation supaya tetap menempel saat slider terurai digeser.
 export const EXPLODE_MAX = 3
 export const EXPLODE_DEFAULT = 0.2
 export const explodeFactor = (k: number) => 1 + k * (Z_EXAG - 1)
 export const renderElevation = (bid: string, level: number, k = EXPLODE_DEFAULT) => elevation(bid, level) * explodeFactor(k)
-export const elevation3d = (bid: string, level: number) => renderElevation(bid, level)
 export const riseBetween = (bid: string, a: number, b: number) => Math.abs(elevation(bid, a) - elevation(bid, b))
 // Penanda perangkat 3D: tiang tipis + kepala kubus (~sideM m) di ketinggian lantai; basement (level < 0) dilewati karena elevation() mulai dari 0.
 // z0 = tinggi lantai asli, off* = tinggi relatif ke pelat (m); base/top = hasil pada k tertentu.

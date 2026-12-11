@@ -15,10 +15,6 @@ export function num(v: number, digits = 0): string {
 
 /** `v` sudah dalam persen (0–100): pct(99.9) -> `99,9%`. Tanda persen menempel ke angka (gaya id-ID di UI). */
 export const pct = (v: number, digits = 1) => `${num(v, digits)}%`
-/** Nama lain pct, sesuai nama di rencana UI (formatPercent). */
-export const formatPercent = pct
-/** Nama lain num, sesuai nama di rencana UI (formatNumber). */
-export const formatNumber = num
 
 /**
  * Durasi dalam kata lengkap, dua satuan terbesar: `45 menit`, `2 jam 5 menit`, `5 hari 21 jam`.
