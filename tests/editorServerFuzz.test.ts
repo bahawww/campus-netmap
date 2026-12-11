@@ -9,7 +9,7 @@ import { rectRing, type Pt } from '../src/geo'
 // ke Y.Doc "server" dengan validator asli, lalu memeriksa tidak ada satu pun penolakan.
 vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
 const { useDataStore } = await import('../src/dataStore')
-const { maps, ydoc, provider } = await import('../src/collab')
+const { maps, ydoc, provider, undo, redo, undoManager, me } = await import('../src/collab')
 provider.synced = true
 provider.disconnect()
 
@@ -22,7 +22,9 @@ const S = () => useDataStore.getState()
 // server: Y.Doc kedua dengan validator asli; update klien masuk dengan origin 'klien' (editor), balasan server kembali ke klien
 const srv = new Y.Doc()
 const rejects: string[] = []
-attachValidator(srv as never, (o) => (o === 'klien' ? { name: 'uji', role: 'editor', username: 'uji' } : null), (s) => rejects.push(s))
+// nama sesi = me.name klien, seperti aplikasi asli (me.name diisi dari /api/me), jadi server tidak menulis ulang penulis pin
+me.name = 'Penguji'
+attachValidator(srv as never, (o) => (o === 'klien' ? { name: me.name, role: 'editor', username: 'uji' } : null), (s) => rejects.push(s))
 ydoc.on('update', (u: Uint8Array, origin: unknown) => { if (origin !== 'srv') Y.applyUpdate(srv, u, 'klien') })
 srv.on('update', (u: Uint8Array, origin: unknown) => { if (origin !== 'klien') Y.applyUpdate(ydoc, u, 'srv') })
 const settle = async () => { for (let i = 0; i < 4; i++) await new Promise((r) => setTimeout(r, 0)) }
@@ -81,6 +83,9 @@ function actions(r: ReturnType<typeof rng>): Act[] {
     ['addPin', () => { const b = bld(); if (!b) return; return S().addPin({ building: b.id, level: lvl(b.id), pt: at(origin(b.id) + 10, 10), title: r.pick(names)! } as never) }],
     ['routeLinks', () => { const l = r.pick(d().links); if (!l) return; S().routeLinks([l.id], r.pick(['straight', 'orth'] as const)!) }],
     ['autoRouteLinks', () => { const ls = d().links.slice(0, 3).map((l) => l.id); if (!ls.length) return; return S().autoRouteLinks(ls) }],
+    ['undo', () => undo()],
+    ['undo', () => undo()],
+    ['redo', () => redo()],
     ['updateLink', () => { const l = r.pick(d().links); if (!l) return; S().updateLink(l.id, r.pick([{ portA: 'ge-0/0/1' }, { label: 'uplink' }, { kind: 'fiber' }]) as never) }],
   ]
 }
@@ -91,6 +96,7 @@ describe('editor peta: semua aksi diterima validator server', () => {
       seed()
       await S().load()
       await settle()
+      undoManager.clear()
       rejects.length = 0
       const r = rng(seedN), acts = actions(r), trail: string[] = []
       for (let step = 0; step < (Number(process.env.FUZZ_STEPS) || 150); step++) {
