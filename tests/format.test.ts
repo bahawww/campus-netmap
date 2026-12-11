@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dateTime, formatDuration, formatDurationMin, num, pct, relTime, time, unit } from '../src/format'
+import { dateTime, formatDuration, num, pct, relTime, time, unit } from '../src/format'
 
 const THIN = ' '
 
@@ -22,8 +22,6 @@ describe('format helper (id-ID)', () => {
     expect(formatDuration(125 * 60_000)).toBe('2 jam 5 menit')
     expect(formatDuration((5 * 24 + 21) * 3_600_000)).toBe('5 hari 21 jam')
     expect(formatDuration(2 * 86_400_000)).toBe('2 hari')
-    expect(formatDurationMin(1446)).toBe('1 hari')
-    expect(formatDurationMin(1506)).toBe('1 hari 1 jam')
   })
   it('satuan memakai thin space', () => {
     expect(unit(12.5, 'Mbps', 1)).toBe(`12,5${THIN}Mbps`)

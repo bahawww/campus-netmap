@@ -133,7 +133,7 @@ describe('Showcase Opsi 0 — kartu polos dan sparkline KPI (keputusan owner 202
   })
 
   it('kartu di halaman showcase memakai Panel (Card Astryx berjudul) atau Card Astryx tanpa variant plain', () => {
-    for (const f of ['MapPanel', 'Alarms', 'AlarmSplit', 'Anomalies', 'DeviceDetail', 'Laporan']) {
+    for (const f of ['MapPanel', 'Alarms', 'AlarmSplit', 'DeviceDetail', 'Laporan']) {
       const src = readFileSync(new URL(`../src/pages/${f}.tsx`, import.meta.url), 'utf8')
       const panels = src.match(/<Panel(?=[\s>])/g) ?? []
       const cards = src.match(/<Card(?=[\s>])[^>]*/g) ?? []

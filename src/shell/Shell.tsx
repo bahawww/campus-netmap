@@ -12,7 +12,6 @@ import { Kbd } from '@astryxdesign/core/Kbd'
 import { SideNav, SideNavHeading, SideNavItem, SideNavSection } from '@astryxdesign/core/SideNav'
 import { TopNav } from '@astryxdesign/core/TopNav'
 import {
-  Activity,
   ChevronRight,
   FileText,
   Gauge,
@@ -81,7 +80,6 @@ const NAV_GROUPS: readonly { label: string; items: readonly NavItem[] }[] = [
       { href: '/', label: 'Ringkasan', icon: LayoutGrid },
       { href: '/digital-twin', label: 'Digital twin', icon: MapIcon },
       { href: '/alarm', label: 'Alarm', icon: TriangleAlert },
-      { href: '/anomali', label: 'Anomali', icon: Activity },
     ],
   },
   {

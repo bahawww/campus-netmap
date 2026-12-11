@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest'
-import { alarmBucket, alarmCounts, anomalyCounts, matchesTriage, type TriageFilter } from '../src/alarmCounts'
+import { alarmBucket, alarmCounts, matchesTriage, type TriageFilter } from '../src/alarmCounts'
 import { isOpen } from '../src/alarms'
 
 const a = (state: 'open' | 'ack', suppressed = 0, parent: number | null = null) => ({ state, suppressed, parent })
@@ -28,13 +28,3 @@ describe('alarmCounts (F6)', () => {
   })
 })
 
-describe('anomalyCounts (F6)', () => {
-  it('total, kritis, dan peringatan dari daftar yang sama', () => {
-    const items = [
-      { state: 'aktif' as const, severity: 'critical' as const },
-      { state: 'ditutup' as const, severity: 'warning' as const },
-      { state: 'ditangani' as const, severity: 'critical' as const },
-    ]
-    expect(anomalyCounts(items)).toEqual({ aktif: 1, total: 3, kritis: 2, peringatan: 1 })
-  })
-})

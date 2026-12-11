@@ -4,7 +4,6 @@ import type { SearchSource, SearchableItem } from '@astryxdesign/core/Typeahead'
 import { Kbd } from '@astryxdesign/core/Kbd'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
 import {
-  Activity,
   Building2,
   DoorOpen,
   Download,
@@ -199,7 +198,6 @@ function PaletteBody({ onClose, initialQuery }: { onClose: () => void; initialQu
         { href: '/', label: 'Ringkasan', keywords: 'overview home beranda dashboard', icon: LayoutGrid },
         { href: '/digital-twin', label: 'Digital twin', keywords: 'peta map topologi denah gedung', icon: MapIcon },
         { href: '/alarm', label: 'Alarm', keywords: 'insiden gangguan alert maintenance', icon: TriangleAlert },
-        { href: '/anomali', label: 'Anomali', keywords: 'ai deteksi skor', icon: Activity },
         { href: '/perangkat', label: 'Perangkat', keywords: 'inventaris device router switch ap server', icon: Server },
         { href: '/pemantauan', label: 'Pemantauan', keywords: 'monitoring rtt ping librenms telemetri', icon: Gauge },
         { href: '/laporan', label: 'Laporan', keywords: 'sla uptime ekspor csv pdf excel qr', icon: FileText },

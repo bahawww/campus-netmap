@@ -30,7 +30,3 @@ export function orderAlarms(rows: readonly Alarm[]): { alarm: Alarm; child: bool
   return top.flatMap((r) => [{ alarm: r, child: false }, ...(kids.get(r.id) ?? []).map((c) => ({ alarm: c, child: true }))])
 }
 
-// Anomali: titik dan label tenang (S5). Merah hanya untuk keparahan kritis yang masih aktif
-export const sevLabel = (severity: 'critical' | 'warning') => (severity === 'critical' ? 'Kritis' : 'Peringatan')
-export const sevDot = (severity: 'critical' | 'warning'): 'error' | 'warning' => (severity === 'critical' ? 'error' : 'warning')
-export const anomalyStateLabel = (state: 'aktif' | 'ditangani' | 'ditutup') => (state === 'aktif' ? 'Aktif' : state === 'ditangani' ? 'Ditangani' : 'Ditutup')

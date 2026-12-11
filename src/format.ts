@@ -23,7 +23,7 @@ export const formatNumber = num
 /**
  * Durasi dalam kata lengkap, dua satuan terbesar: `45 menit`, `2 jam 5 menit`, `5 hari 21 jam`.
  * Satuan yang nol di belakang dibuang (`3 jam`, `2 hari`). Di bawah 1 menit: `< 1 menit`.
- * Input dalam milidetik; pakai formatDurationMin untuk menit.
+ * Input dalam milidetik.
  */
 export function formatDuration(ms: number): string {
   const m = Math.max(0, Math.round(ms / 60_000))
@@ -33,8 +33,6 @@ export function formatDuration(ms: number): string {
   if (d > 0) return h ? `${num(d)} hari ${h} jam` : `${num(d)} hari`
   return mm ? `${h} jam ${mm} menit` : `${h} jam`
 }
-/** formatDuration untuk nilai dalam menit (mis. AnomalyRecord.durationMin). */
-export const formatDurationMin = (min: number) => formatDuration(min * 60_000)
 
 /** Nilai dengan satuan: unit(12.5, 'Mbps', 1) -> `12,5 Mbps`. */
 export const unit = (v: number, u: string, digits = 0) => `${num(v, digits)}${THIN}${u}`

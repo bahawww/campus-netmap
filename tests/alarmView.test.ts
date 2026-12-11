@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Alarm } from '../src/alarms'
-import { alarmStatusTone, anomalyStateLabel, dur, orderAlarms, sevDot, sevLabel } from '../src/alarmView'
+import { alarmStatusTone, dur, orderAlarms } from '../src/alarmView'
 
 const mk = (id: number, o: Partial<Alarm> = {}): Alarm => ({
   id, device: `d${id}`, name: `Perangkat ${id}`, kind: 'down', opened: id * 1000, state: 'open',
@@ -46,15 +46,5 @@ describe('alarmStatusTone & dur', () => {
     expect(dur(90 * 60_000)).toBe('1 jam 30 menit')
     expect(dur(26 * 3_600_000)).toBe('1 hari 2 jam')
     expect(dur(-5)).toBe('0 menit')
-  })
-})
-
-describe('anomali: titik dan label tenang (S5)', () => {
-  it('hanya anomali kritis yang aktif merah; sisanya tidak', () => {
-    expect(sevDot('critical')).toBe('error')
-    expect(sevDot('warning')).toBe('warning')
-    expect(sevLabel('critical')).toBe('Kritis')
-    expect(anomalyStateLabel('ditangani')).toBe('Ditangani')
-    expect(anomalyStateLabel('ditutup')).toBe('Ditutup')
   })
 })

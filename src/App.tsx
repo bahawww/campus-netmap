@@ -35,13 +35,12 @@ const Overview = page(() => import('./pages/Overview'))
 // Halaman cek fondasi Astryx: hanya dev, jadi di-tree-shake dari build produksi
 const AstryxSmoke = import.meta.env.DEV ? lazy(() => import('./pages/AstryxSmoke')) : null
 const Devices = page(() => import('./pages/Devices'))
-const Anomalies = page(() => import('./pages/Anomalies'))
 const Access = page(() => import('./pages/Access'))
 const Account = page(() => import('./pages/Account'))
 const Monitoring = page(() => import('./pages/Monitoring'))
 const Alarms = page(() => import('./pages/Alarms'))
 const Laporan = page(() => import('./pages/Laporan'))
-const PAGES = [Overview, Alarms, Devices, DigitalTwin, Laporan, Anomalies, Monitoring, Access, Account] // urutan prefetch: yang paling sering dibuka dulu
+const PAGES = [Overview, Alarms, Devices, DigitalTwin, Laporan, Monitoring, Access, Account] // urutan prefetch: yang paling sering dibuka dulu
 
 export default function App() {
   const path = useRoute((s) => s.path)
@@ -60,7 +59,10 @@ export default function App() {
   // Tautan lama /d/<id> (label QR yang sudah tercetak): buka perangkat itu di peta penuh
   const legacy = /^\/d\/([^/]+)$/.exec(path)
   useEffect(() => { if (legacy) navigate(`/digital-twin?node=${legacy[1]}`, { replace: true }) }, [legacy?.[1]]) // eslint-disable-line react-hooks/exhaustive-deps
-  if (legacy) return null
+  // Halaman Anomali sudah dihapus (2026-12-11): tautan lama /anomali dialihkan ke Digital twin
+  const goneAnomali = path === '/anomali'
+  useEffect(() => { if (goneAnomali) navigate('/digital-twin', { replace: true }) }, [goneAnomali])
+  if (legacy || goneAnomali) return null
 
   // Perangkat, Alarm, Laporan, Akses: panel terbelah, /perangkat/:id, /alarm/:id, /laporan/:gedung, /akses/:pengguna membuka halaman yang sama dengan item terpilih
   const detail = /^\/perangkat\/([^/]+)$/.exec(path)
@@ -74,7 +76,6 @@ export default function App() {
         : path === '/' ? <Overview />
         : path === '/digital-twin' ? <DigitalTwin />
         : path === '/perangkat' || detail ? <Devices id={detail ? decodeURIComponent(detail[1]) : undefined} />
-        : path === '/anomali' ? <Anomalies />
         : path === '/akses' || userDetail ? <Access user={userDetail ? decodeURIComponent(userDetail[1]) : undefined} />
         : path === '/akun' ? <Account />
         : path === '/pemantauan' ? <Monitoring />

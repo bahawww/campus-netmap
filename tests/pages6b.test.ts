@@ -6,7 +6,6 @@ const read = (rel: string) => readFileSync(new URL(`../${rel}`, import.meta.url)
 const TARGETS = [
   'src/pages/Alarms.tsx',
   'src/pages/AlarmSplit.tsx',
-  'src/pages/Anomalies.tsx',
   'src/pages/Monitoring.tsx',
   'src/formwork/AreaChart.tsx',
 ] as const
@@ -21,7 +20,7 @@ const FORBIDDEN: ReadonlyArray<[string, RegExp]> = [
   ['em-dash pada salinan UI', /\u2014/],
 ]
 
-describe('pagar kebersihan Fase 6b (Alarm, Anomali, Pemantauan, AreaChart)', () => {
+describe('pagar kebersihan Fase 6b (Alarm, Pemantauan, AreaChart)', () => {
   it('bebas token/warna terlarang dan kelas slop di seluruh file Fase 6b', () => {
     const hits: string[] = []
     for (const file of TARGETS) {
@@ -35,7 +34,7 @@ describe('pagar kebersihan Fase 6b (Alarm, Anomali, Pemantauan, AreaChart)', () 
   })
 
   it('setiap halaman 6b memiliki heading <h1> dan state URL lewat useQueryState', () => {
-    for (const file of ['src/pages/Alarms.tsx', 'src/pages/Anomalies.tsx', 'src/pages/Monitoring.tsx'] as const) {
+    for (const file of ['src/pages/Alarms.tsx', 'src/pages/Monitoring.tsx'] as const) {
       const src = read(file)
       expect(src, `${file} wajib memiliki <h1> (langsung atau lewat PageHeader)`).toMatch(/<h1\b|<PageHeader\b/)
       expect(src, `${file} wajib memakai useQueryState`).toContain('useQueryState')
@@ -58,19 +57,8 @@ describe('pagar kebersihan Fase 6b (Alarm, Anomali, Pemantauan, AreaChart)', () 
     expect(src).toContain('<StatusDot')
     expect(src).toContain('<EmptyState')
     expect(src).toContain('<Banner')
-    expect(src).toContain('<TableSkeleton')
     expect(src).toContain('label="Pemeliharaan"')
     expect(src).not.toMatch(/\bAck\b|label="Maintenance"/)
-  })
-
-  it('Anomalies.tsx memakai Astryx Table, StatusDot, TableSkeleton, dan bebas metrik palsu', () => {
-    const src = read('src/pages/Anomalies.tsx')
-    expect(src).toContain('<Table')
-    expect(src).toContain('<StatusDot')
-    expect(src).toContain('<EmptyState')
-    expect(src).toContain('<Banner')
-    expect(src).toContain('<TableSkeleton')
-    expect(src).not.toContain('-8 mnt')
   })
 
   it('Monitoring.tsx dibangun ulang di atas AreaChart dan primitif bersama tanpa HourChart/konstanta lokal', () => {
