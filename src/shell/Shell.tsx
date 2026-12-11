@@ -9,9 +9,11 @@ import { IconButton } from '@astryxdesign/core/IconButton'
 import { DropdownMenu } from '@astryxdesign/core/DropdownMenu'
 import { Tooltip } from '@astryxdesign/core/Tooltip'
 import { Kbd } from '@astryxdesign/core/Kbd'
-import { SideNav, SideNavHeading, SideNavItem, SideNavSection } from '@astryxdesign/core/SideNav'
+import { SideNav, SideNavCollapseButton, SideNavItem, SideNavSection, useSideNavCollapse } from '@astryxdesign/core/SideNav'
 import { TopNav } from '@astryxdesign/core/TopNav'
 import {
+  Building2,
+  ChevronDown,
   ChevronRight,
   FileText,
   Gauge,
@@ -19,6 +21,9 @@ import {
   Map as MapIcon,
   Monitor,
   Moon,
+  MoreHorizontal,
+  PanelLeftClose,
+  PanelLeftOpen,
   Search,
   Server,
   Sun,
@@ -35,7 +40,8 @@ import { fmtAgo, refreshLive, SOURCE_NAME, useLive } from '../live'
 import { fmtAge, refreshMetrics, useMetrics, useSyncAge } from '../metrics/client'
 import { CONNECTION, useConnection } from '../connection'
 import { isSectionChange, navigate, onLinkClick, useRoute } from '../router'
-import { PRODUCT_NAME } from '../labels'
+import { CAMPUS, PRODUCT_NAME } from '../labels'
+import { useDataStore } from '../dataStore'
 import { createPortal } from 'react-dom'
 import { cx, floating } from '../ui'
 import { Avatar } from '../account/Avatar'
@@ -73,24 +79,33 @@ interface NavItem {
   icon: typeof LayoutGrid
 }
 
+// Opsi A: menu dikelompokkan menurut tugas. Akses ada di kaki sidebar, Akun di menu pengguna.
 const NAV_GROUPS: readonly { label: string; items: readonly NavItem[] }[] = [
   {
-    label: 'Operasi',
+    label: 'Pantau',
     items: [
       { href: '/', label: 'Ringkasan', icon: LayoutGrid },
       { href: '/digital-twin', label: 'Digital twin', icon: MapIcon },
+      { href: '/pemantauan', label: 'Pemantauan', icon: Gauge },
+    ],
+  },
+  {
+    label: 'Insiden',
+    items: [
       { href: '/alarm', label: 'Alarm', icon: TriangleAlert },
     ],
   },
   {
-    label: 'Data',
+    label: 'Aset dan laporan',
     items: [
       { href: '/perangkat', label: 'Perangkat', icon: Server },
-      { href: '/pemantauan', label: 'Pemantauan', icon: Gauge },
       { href: '/laporan', label: 'Laporan', icon: FileText },
     ],
   },
 ]
+
+// Lebar sidebar opsi A: 240 terbuka, rail ikon 56
+const SIDE_OPEN = 240, SIDE_RAIL = 56
 
 const lsGet = (k: string) => { try { return localStorage.getItem(k) } catch { return null } }
 const lsSet = (k: string, v: string) => { try { localStorage.setItem(k, v) } catch { /* abaikan */ } }
@@ -108,10 +123,12 @@ const refitMap = () => window.dispatchEvent(new Event('resize')) // MapLibre per
 // Pintasan lewat router SPA; SideNavItem/Breadcrumb meneruskan MouseEvent dari tautan yang sama
 const spa = (e: ReactMouseEvent) => onLinkClick(e as ReactMouseEvent<HTMLAnchorElement>)
 
-// Item navigasi: ikon satu kolom, badge hanya bila ada hitungan (alarm terbuka)
+// Item navigasi: ikon satu kolom. Alarm: jumlah alarm terbuka (merah), juga di atas ikon saat rail. Perangkat: jumlah perangkat (abu).
 function NavSections() {
   const path = useRoute((s) => s.path)
   const openAlarms = useAlarms((s) => s.active.filter(isOpen).length)
+  const devices = useDataStore((s) => s.data?.devices.features.length ?? 0)
+  const { isCollapsed } = useSideNavCollapse()
   return (
     <>
       {NAV_GROUPS.map((group) => (
@@ -119,15 +136,26 @@ function NavSections() {
           {group.items.map((item) => {
             const Icon = item.icon
             const n = item.href === '/alarm' ? openAlarms : 0
+            const count = item.href === '/perangkat' ? devices : 0
+            const badge = n > 99 ? '99+' : String(n)
             return (
               <SideNavItem
                 key={item.href}
                 href={item.href}
                 label={item.label}
-                icon={<Icon aria-hidden="true" className="size-5" />}
+                icon={(
+                  <span className="relative inline-flex">
+                    <Icon aria-hidden="true" className="size-5" />
+                    {isCollapsed && n > 0 && (
+                      <span aria-hidden="true" className="absolute -top-1.5 left-3 min-w-4 rounded-full bg-(--color-error-fill) px-1 text-center text-micro leading-4 text-(--color-on-fill) tabular-nums">{badge}</span>
+                    )}
+                  </span>
+                )}
                 isSelected={isActive(path, item.href)}
-                aria-label={n > 0 ? `${item.label}, ${n} terbuka` : undefined}
-                endContent={n > 0 ? <Badge variant="error" label={n > 99 ? '99+' : String(n)} /> : undefined}
+                aria-label={n > 0 ? `${item.label}, ${n} terbuka` : count > 0 ? `${item.label}, ${count}` : undefined}
+                endContent={n > 0
+                  ? <Badge variant="error" label={badge} />
+                  : count > 0 ? <span className="text-caption text-(--color-muted) tabular-nums">{count}</span> : undefined}
                 onClick={spa}
               />
             )
@@ -135,6 +163,83 @@ function NavSections() {
         </SideNavSection>
       ))}
     </>
+  )
+}
+
+// Kepala sidebar: pemilih kampus (logo, nama produk, kampus) dan tombol ciutkan. Data baru punya satu kampus, jadi menu hanya menampilkannya.
+function CampusSwitcher() {
+  const { isCollapsed } = useSideNavCollapse()
+  const label = `Kampus: ${CAMPUS.name}. Buka pilihan kampus`
+  return (
+    <div className={cx('flex items-center gap-1', isCollapsed ? 'flex-col' : 'pb-1')}>
+      <DropdownMenu
+        placement="below"
+        alignment="start"
+        menuWidth={260}
+        header={<p className="px-3 pt-2 pb-1 text-caption text-(--color-muted)">Kampus</p>}
+        items={[
+          {
+            id: 'kampus',
+            label: CAMPUS.name,
+            description: 'Satu-satunya kampus di data saat ini',
+            icon: <Building2 aria-hidden="true" className="size-4" />,
+            endContent: <Check aria-label="dipakai" className="size-4" />,
+          },
+        ]}
+        renderTrigger={(p) => (
+          <button
+            {...p}
+            type="button"
+            aria-label={label}
+            title={label}
+            className={cx(
+              'inline-flex min-w-0 cursor-pointer items-center gap-2 rounded-ctl text-left transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2',
+              isCollapsed ? 'size-10 justify-center' : 'flex-1 p-1',
+            )}
+          >
+            <LogoMark className="size-8 shrink-0 text-(--color-accent)" />
+            {!isCollapsed && (
+              <>
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate font-title text-body text-(--color-fg)">{PRODUCT_NAME}</span>
+                  <span className="truncate text-caption text-(--color-muted)">{CAMPUS.short}</span>
+                </span>
+                <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-(--color-muted)" />
+              </>
+            )}
+          </button>
+        )}
+      />
+      <SideNavCollapseButton label={isCollapsed ? 'Lebarkan sidebar' : 'Ciutkan sidebar'}>
+        {isCollapsed ? <PanelLeftOpen aria-hidden="true" className="size-4" /> : <PanelLeftClose aria-hidden="true" className="size-4" />}
+      </SideNavCollapseButton>
+    </div>
+  )
+}
+
+// Cari di sidebar: satu tombol ke palette Ctrl K. Saat rail hanya ikon.
+function SidebarSearch({ onOpen }: { onOpen: () => void }) {
+  const { isCollapsed } = useSideNavCollapse()
+  const label = `Cari atau lompat (${SHORTCUT})`
+  if (isCollapsed) {
+    return (
+      <Tooltip content={label}>
+        <IconButton label={label} variant="ghost" size="md" icon={<Search aria-hidden="true" className="size-5" />} onClick={onOpen} />
+      </Tooltip>
+    )
+  }
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={`Cari perangkat, gedung, halaman (${SHORTCUT})`}
+      onClick={onOpen}
+      className="flex h-8 w-full cursor-pointer items-center gap-2 rounded-ctl border border-(--color-border) bg-(--color-surface) pr-2 pl-2.5 text-caption text-(--color-muted) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:border-(--color-border-strong) hover:text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
+    >
+      <Search aria-hidden="true" className="size-4 shrink-0" />
+      <span className="min-w-0 flex-1 truncate text-left">Cari atau lompat</span>
+      <Kbd keys="mod+k" />
+    </button>
   )
 }
 
@@ -172,8 +277,11 @@ function LogoMark({ className }: { className?: string }) {
 // Akun di topbar kanan: avatar saja, tautan ke halaman Akun saya (profil, kata sandi, keluar) di dalam app.
 // H26: avatar membuka menu akun (Akun saya, Akses untuk admin, Tema, Keluar), juga jalan ke Akses dan Akun di ponsel (M1)
 const THEME_ORDER: ThemeMode[] = ['light', 'dark', 'system']
-function UserBlock() {
+// place 'top' = avatar di topbar (ponsel); 'side' = baris pengguna di kaki sidebar desktop (avatar saja saat rail)
+function UserBlock({ place = 'top' }: { place?: 'top' | 'side' }) {
   const { name, username, role } = useMe()
+  const { isCollapsed } = useSideNavCollapse()
+  const row = place === 'side' && !isCollapsed
   const active = useRoute((s) => isActive(s.path, '/akun') || isActive(s.path, '/akses'))
   const mode = useTheme((s) => s.mode)
   const setMode = useTheme((s) => s.setMode)
@@ -181,8 +289,8 @@ function UserBlock() {
   const label = `Menu akun: ${name}${roleLabel ? ` (${roleLabel})` : ''}`
   return (
     <DropdownMenu
-      placement="below"
-      alignment="end"
+      placement={place === 'side' ? 'above' : 'below'}
+      alignment={place === 'side' ? 'start' : 'end'}
       menuWidth={240}
       header={
         <div className="px-3 pt-2 pb-1">
@@ -216,11 +324,22 @@ function UserBlock() {
           aria-label={label}
           title={label}
           className={cx(
-            'inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:size-11',
-            active ? 'ring-2 ring-(--color-accent)' : 'hover:bg-(--color-surface)',
+            'inline-flex shrink-0 cursor-pointer items-center transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2',
+            row ? 'w-full gap-2 rounded-ctl p-1.5 text-left hover:bg-(--color-surface)' : 'size-8 justify-center rounded-full pointer-coarse:size-11',
+            !row && (active ? 'ring-2 ring-(--color-accent)' : 'hover:bg-(--color-surface)'),
+            row && active && 'bg-(--color-surface-accent)',
           )}
         >
           <Avatar name={name} seed={username || name} size="sm" />
+          {row && (
+            <>
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="truncate font-title text-body text-(--color-fg)">{name}</span>
+                {roleLabel && <span className="truncate text-caption text-(--color-muted)">{roleLabel}</span>}
+              </span>
+              <MoreHorizontal aria-hidden="true" className="size-4 shrink-0 text-(--color-muted)" />
+            </>
+          )}
         </button>
       )}
     />
@@ -445,7 +564,11 @@ export function ShellFrame({ children }: { children: ReactNode }) {
   // Satu pilihan rail untuk semua halaman: buka/ciut tetap sama saat pindah menu
   const [narrow, setNarrow] = useState(isNarrow)
   const [collapsed, setCollapsedState] = useState(() => railCollapsed(isNarrow()))
+  // Digital twin: sidebar mulai sebagai rail supaya peta dan panel gedung tetap lebar; pilihan sendiri (fw.rail.twin), tidak mengubah halaman lain
+  const onTwin = isActive(path, '/digital-twin')
+  const [twinCollapsed, setTwinCollapsed] = useState(() => lsGet('fw.rail.twin') !== '0')
   const setCollapsed = (v: boolean) => {
+    if (onTwin) { setTwinCollapsed(v); lsSet('fw.rail.twin', v ? '1' : '0'); return }
     setCollapsedState(v)
     if (narrow) ssSet('fw.rail.narrow', v ? '1' : '0')
     else lsSet('fw.rail', v ? '1' : '0')
@@ -460,7 +583,7 @@ export function ShellFrame({ children }: { children: ReactNode }) {
   // Saat mengedit rail ikon dipaksa tanpa menyentuh pilihan tersimpan pengguna
   const editing = useEditRail((s) => s.on)
   const phoneEditing = useEditRail((s) => s.phone) // editor ponsel punya navbar sendiri
-  const railed = collapsed || editing
+  const railed = (onTwin ? twinCollapsed : collapsed) || editing
   const [paletteOpen, setPaletteOpen] = useState(false)
   const preQuery = useRef('') // ketikan sebelum chunk palette siap; diteruskan ke palette
   const [paletteMounted, setPaletteMounted] = useState(false) // chunk palette baru dipasang saat pertama dibuka
@@ -505,6 +628,7 @@ export function ShellFrame({ children }: { children: ReactNode }) {
 
   const last = normalizedCrumbs.length - 1
   const phone = usePhone()
+  const openPalette = () => { setPaletteMounted(true); setPaletteOpen(true) }
   return (
     <>
       {/* Navbar bawah dalam alur normal: AppShell mengisi sisa tinggi, bukan 100dvh penuh */}
@@ -540,32 +664,43 @@ export function ShellFrame({ children }: { children: ReactNode }) {
                 )}
                 endContent={(
                   <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-                    <button
-                      type="button"
-                      aria-label={`Cari cepat (${SHORTCUT})`}
-                      title={`Cari perangkat, gedung, halaman (${SHORTCUT})`}
-                      onClick={() => { setPaletteMounted(true); setPaletteOpen(true) }}
-                      className="inline-flex h-8 pointer-coarse:h-11 cursor-pointer items-center gap-2 rounded-ctl border border-(--color-border) bg-(--color-surface) pr-2 pl-2.5 text-caption text-(--color-muted) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:border-(--color-border-strong) hover:text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11 max-md:size-8 max-md:justify-center max-md:p-0"
-                    >
-                      <Search aria-hidden="true" className="size-4 shrink-0" />
-                      <span className="max-md:hidden">Cari atau tekan</span>
-                      <span className="max-md:hidden"><Kbd keys="mod+k" /></span>
-                    </button>
+                    {/* Desktop: cari ada di sidebar (opsi A). Ponsel: tetap di topbar seperti sebelumnya */}
+                    {phone && (
+                      <button
+                        type="button"
+                        aria-label={`Cari cepat (${SHORTCUT})`}
+                        title={`Cari perangkat, gedung, halaman (${SHORTCUT})`}
+                        onClick={openPalette}
+                        className="inline-flex h-8 pointer-coarse:h-11 cursor-pointer items-center gap-2 rounded-ctl border border-(--color-border) bg-(--color-surface) pr-2 pl-2.5 text-caption text-(--color-muted) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:border-(--color-border-strong) hover:text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11 max-md:size-8 max-md:justify-center max-md:p-0"
+                      >
+                        <Search aria-hidden="true" className="size-4 shrink-0" />
+                        <span className="max-md:hidden">Cari atau tekan</span>
+                        <span className="max-md:hidden"><Kbd keys="mod+k" /></span>
+                      </button>
+                    )}
                     <StatusPill />
                     {/* Slot portal actions halaman (Shell); kosong = tidak memakan celah */}
                     <span ref={setActionsEl} className="hidden items-center gap-2 lg:flex lg:empty:hidden" />
                     <span ref={setMobileActionsEl} className="flex items-center gap-2 empty:hidden lg:hidden" />
-                    <ThemeCycle />
-                    <UserBlock />
+                    {/* Desktop: tema dan akun pindah ke menu pengguna di kaki sidebar */}
+                    {phone && <ThemeCycle />}
+                    {phone && <UserBlock />}
                   </div>
                 )}
               />
             )}
             sideNav={(
               <SideNav
-                collapsible={{ isCollapsed: railed, onCollapsedChange: (v) => { if (!editing) setCollapsed(v) } }}
-                header={<SideNavHeading heading={PRODUCT_NAME} subheading="Pemantauan jaringan" icon={<LogoMark className="size-8 text-(--color-accent)" />} />}
-                footer={<RailFooter />}
+                style={{ width: railed ? SIDE_RAIL : SIDE_OPEN }}
+                collapsible={{ isCollapsed: railed, onCollapsedChange: (v) => { if (!editing) setCollapsed(v) }, hasButton: false }}
+                header={<CampusSwitcher />}
+                topContent={<SidebarSearch onOpen={openPalette} />}
+                footer={(
+                  <>
+                    <RailFooter />
+                    {!phone && <div className="rule-t pt-2"><UserBlock place="side" /></div>}
+                  </>
+                )}
               >
                 <NavSections />
               </SideNav>

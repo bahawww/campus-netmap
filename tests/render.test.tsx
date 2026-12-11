@@ -134,11 +134,14 @@ describe('D8 sidebar otomatis rail di 1024-1279', () => {
     expect(matchMedia('(min-width: 1024px) and (max-width: 1279.98px)').matches).toBe(true)
     useAlarms.setState({ active: [alarm({ id: 1 })] })
     render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
-    expect(screen.getAllByRole('link', { name: 'Alarm, 1 terbuka' })[0].textContent).not.toContain('1') // rail: badge tersembunyi
+    // Rail 56px (opsi A); jumlah alarm tetap terlihat di atas ikon
+    expect(document.querySelector('nav[style*="width: 56px"]')).not.toBeNull()
+    expect(screen.getAllByRole('link', { name: 'Alarm, 1 terbuka' })[0].textContent).toContain('1')
     expect(localStorage.getItem('fw.rail')).toBeNull()
     cleanup()
     sessionStorage.setItem('fw.rail.narrow', '0')
     render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
+    expect(document.querySelector('nav[style*="width: 240px"]')).not.toBeNull()
     expect(screen.getAllByRole('link', { name: 'Alarm, 1 terbuka' })[0].textContent).toContain('1')
     expect(localStorage.getItem('fw.rail')).toBeNull()
     sessionStorage.removeItem('fw.rail.narrow')

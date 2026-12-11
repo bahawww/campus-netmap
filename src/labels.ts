@@ -4,6 +4,9 @@
 /** Nama produk tunggal: judul tab, logo, login, breadcrumb (L4). */
 export const PRODUCT_NAME = 'NetTwin Kampus'
 
+/** Kampus di data ini. Data belum mengenal banyak kampus: pemilih kampus di sidebar hanya berisi satu pilihan. */
+export const CAMPUS = { short: 'Polines', name: 'Politeknik Negeri Semarang' } as const
+
 /** Status perangkat efektif (live.ts St) dan status ping mentah. */
 const STATUS: Record<string, string> = { up: 'Normal', down: 'Mati', none: 'Tidak diketahui', unknown: 'Tidak diketahui', warning: 'Peringatan', maintenance: 'Pemeliharaan' }
 export const statusLabel = (raw: string | null | undefined) => (raw ? STATUS[raw] ?? sentence(raw) : STATUS.none)

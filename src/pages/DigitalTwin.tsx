@@ -5,6 +5,8 @@ import { buildGraph, impactOf, useAnalysis } from '../analysis'
 import { countStatus, useLiveDevices, useReplay } from '../live'
 import { canEdit, follow, useFollow, useMe, usePeerList } from '../collab'
 import DevicePanel from '../components/DevicePanel'
+import TwinNav, { TwinNavToggle } from '../components/TwinNav'
+import { useTwinNav } from '../components/twinNavStore'
 import DeviceDetail from '../components/DeviceDetail'
 import DiffBar from '../components/DiffBar'
 import ReplayBar from '../components/ReplayBar'
@@ -27,6 +29,7 @@ import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/Segme
 import type { Data } from '../dataStore'
 import Shell from '../shell/Shell'
 import { useEditRail } from '../shell/editRail'
+import { usePhone } from '../shell/phone'
 import MobileNav from '../components/editor/MobileNav'
 import { useMobileEdit } from '../components/editor/mobileTab'
 import { devicePath, navigate, useQueryState, useRoute } from '../router'
@@ -408,13 +411,20 @@ export default function DigitalTwin() {
   return (
     <Shell
       crumbs={[{ label: 'NetTwin Kampus', href: '/' }, { label: 'Digital twin' }]}
-      actions={<><PinSwitch /><ReplaySwitch /><SimSwitch /><ViewSwitch /></>}
+      actions={<><TwinNavSwitch /><PinSwitch /><ReplaySwitch /><SimSwitch /><ViewSwitch /></>}
       mobileActions={<><span className="hidden sm:inline-flex"><ViewSwitch /></span><MapActionsMenu /></>}
       bleed
     >
       <TwinBody />
     </Shell>
   )
+}
+
+// Tombol panel gedung di aksi halaman desktop; disembunyikan saat mengedit (editor punya panel sendiri)
+function TwinNavSwitch() {
+  const editing = useEditor((s) => s.editing)
+  if (editing) return null
+  return <TwinNavToggle />
 }
 
 function TwinBody() {
@@ -431,6 +441,8 @@ function TwinBody() {
   const { view, setView, focusSearch, openInspector } = useMapStore(useShallow((s) => ({ view: s.view, setView: s.setView, focusSearch: s.focusSearch, openInspector: s.openInspector })))
   const [viewParam, setViewParam] = useQueryState<'peta' | 'topologi'>('view', 'peta', VIEW_OPTS)
   const side = useSidebar()
+  const phone = usePhone()
+  const twinNavHidden = useTwinNav((s) => s.hidden)
   const [topHost, setTopHost] = useState<HTMLElement | null>(null) // ponsel: slot bilah atas editor
   const [mainW, setMainW] = useState(1440)
   const mainRef = useRef<HTMLDivElement>(null)
@@ -802,10 +814,18 @@ function TwinBody() {
       <MobileNav />
     </div>
   )
+  // Desktop (lg ke atas, mode lihat): panel gedung opsi C di kiri; panel perangkat dan peta di wadah sendiri supaya panel melayang tidak menimpanya
+  const twinNav = !phone && !mobile && !editing && !twinNavHidden
   return (
     <div className="relative flex h-full w-full min-w-0 overflow-hidden max-[700px]:flex-col">
       <h1 className="sr-only">Digital twin jaringan kampus</h1>
-      {mobile ? [mainEl, sideEl] : editing ? mainEl : [sideEl, mainEl]}
+      {mobile ? [mainEl, sideEl] : (
+        <>
+          {twinNav && <TwinNav data={data} />}
+          {/* Wadah tetap ada (juga saat mengedit dan saat panel gedung ditutup), jadi peta tidak dipasang ulang ketika panel dibuka atau ditutup */}
+          <div className="relative flex min-w-0 flex-1 overflow-hidden">{editing ? mainEl : [sideEl, mainEl]}</div>
+        </>
+      )}
     </div>
   )
 }
