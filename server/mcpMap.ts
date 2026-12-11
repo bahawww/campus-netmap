@@ -63,6 +63,72 @@ function interiorPoint(ring: Pt[]): Pt {
   }
   return best
 }
+// polysOverlap, ringInRing, simpleRing: salinan src/geo.ts (aturan sama dengan editor)
+const orient = (a: Pt, b: Pt, c: Pt) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+const segCross = (a: Pt, b: Pt, c: Pt, d: Pt) => orient(a, b, c) * orient(a, b, d) < 0 && orient(c, d, a) * orient(c, d, b) < 0
+const EPS_SEG = 1e-12
+function segProj(p: Pt, a: Pt, b: Pt) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy
+  const t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0
+  return { t, d: Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy) }
+}
+const centerOf = (pts: Pt[]): Pt => { const b = bbox(pts); return [(b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2] }
+function inwardPts(r: Pt[]): Pt[] {
+  let s = 0
+  for (let i = 0; i < r.length; i++) { const p = r[i], q = r[(i + 1) % r.length]; s += p[0] * q[1] - q[0] * p[1] }
+  const sign = s > 0 ? 1 : -1, d = 5e-7
+  return r.flatMap((p, i) => {
+    const q = r[(i + 1) % r.length], dx = q[0] - p[0], dy = q[1] - p[1], len = Math.hypot(dx, dy)
+    return len ? [[(p[0] + q[0]) / 2 - (sign * dy * d) / len, (p[1] + q[1]) / 2 + (sign * dx * d) / len] as Pt] : []
+  }).filter((p) => pointInRing(p, r))
+}
+/** Dua poligon saling menimpa (menempel di tepi tidak dihitung) */
+export function polysOverlap(a: Pt[], b: Pt[]) {
+  const strictIn = (p: Pt, r: Pt[]) => pointInRing(p, r) && distToRing(p, r) > 2e-7
+  if (a.some((p) => strictIn(p, b)) || b.some((p) => strictIn(p, a))) return true
+  for (let i = 0; i < a.length; i++) for (let j = 0; j < b.length; j++) if (segCross(a[i], a[(i + 1) % a.length], b[j], b[(j + 1) % b.length])) return true
+  const c = centerOf(a), cb = centerOf(b)
+  if ((pointInRing(c, a) && strictIn(c, b)) || (pointInRing(cb, b) && strictIn(cb, a))) return true
+  return inwardPts(a).some((p) => strictIn(p, b)) || inwardPts(b).some((p) => strictIn(p, a))
+}
+/** Cincin inner seluruhnya di dalam outer (menempel tepi boleh), juga untuk outer cekung */
+export function ringInRing(inner: Pt[], outer: Pt[]): boolean {
+  for (let i = 0; i < inner.length; i++) {
+    const p = inner[i], q = inner[(i + 1) % inner.length]
+    if (!inRing(p, outer)) return false
+    const ts = [0, 1]
+    for (let j = 0; j < outer.length; j++) {
+      const c = outer[j], d = outer[(j + 1) % outer.length]
+      // Silangan karena pembulatan koordinat (ujung sisi ~1 mm di luar tepi) bukan silangan sungguhan
+      if (segCross(p, q, c, d) && segProj(p, c, d).d > 2e-7 && segProj(q, c, d).d > 2e-7) return false
+      const s = segProj(c, p, q)
+      if (s.t > 0 && s.t < 1 && s.d <= 2e-7) ts.push(s.t)
+    }
+    ts.sort((a, b) => a - b)
+    for (let k = 0; k + 1 < ts.length; k++) {
+      if (ts[k + 1] - ts[k] <= EPS_SEG) continue
+      const m = (ts[k] + ts[k + 1]) / 2
+      if (!inRing([p[0] + (q[0] - p[0]) * m, p[1] + (q[1] - p[1]) * m], outer)) return false
+    }
+  }
+  return true
+}
+/** Ring sederhana: tanpa sisi bersilang, tanpa titik ganda, tanpa lipat balik */
+export function simpleRing(r: Pt[]): boolean {
+  const n = r.length
+  if (n < 3) return false
+  for (let i = 0; i < n; i++) {
+    const a = r[i], b = r[(i + 1) % n], c = r[(i + 2) % n]
+    if (segProj(c, a, b).d <= EPS_SEG || segProj(a, b, c).d <= EPS_SEG) return false
+    for (let j = i + 2; j < n; j++) {
+      if (i === 0 && j === n - 1) continue
+      const u = r[j], v = r[(j + 1) % n]
+      if (segCross(a, b, u, v) || segProj(u, a, b).d <= EPS_SEG || segProj(v, a, b).d <= EPS_SEG || segProj(a, u, v).d <= EPS_SEG || segProj(b, u, v).d <= EPS_SEG) return false
+    }
+  }
+  return true
+}
+
 const r8 = (n: number) => Math.round(n * 1e8) / 1e8 // ~1 mm
 const r2 = (n: number) => Math.round(n * 100) / 100
 const ll = (p: Pt): Pt => [r8(p[0]), r8(p[1])]
@@ -216,6 +282,37 @@ export const OpSchema = z.discriminatedUnion('op', [
     polygonM: z.array(localM).min(3).max(500).optional().describe('ring terbuka dalam meter lokal gedung'),
   }),
   z.object({ op: z.literal('rename'), kind: z.enum(['device', 'room', 'building']), ref, name: z.string().min(1).max(200), building: ref.optional(), level: levelRef.optional() }),
+  z.object({
+    op: z.literal('add_building'), name: z.string().min(1).max(200),
+    outline: z.array(lngLat).min(3).max(500).optional().describe('denah gedung, ring terbuka [bujur, lintang]'),
+    rect: z.object({
+      center: lngLat.describe('titik tengah denah [bujur, lintang]'),
+      widthM: z.number().min(2).max(1000).describe('lebar arah timur-barat (m) sebelum diputar'),
+      depthM: z.number().min(2).max(1000).describe('panjang arah utara-selatan (m) sebelum diputar'),
+      rotationDeg: z.number().min(-360).max(360).optional().describe('putaran berlawanan arah jarum jam (derajat), bawaan 0'),
+    }).optional().describe('denah persegi panjang; isi outline ATAU rect'),
+    floors: z.union([z.number().int().min(1).max(60), z.array(z.string().min(1).max(100)).min(1).max(60)]).describe('jumlah lantai (nama otomatis "Lantai 1"..) atau daftar nama lantai dari bawah'),
+    floorHeightM: z.number().min(2).max(20).optional().describe('tinggi lantai ke lantai (m), bawaan editor 3,5'),
+    color: z.string().max(32).optional(),
+  }),
+  z.object({ op: z.literal('add_floor'), building: ref, name: z.string().min(1).max(100).optional().describe('bawaan "Lantai <n>"'), heightM: z.number().min(2).max(20).optional() }).describe('tambah satu lantai di atas lantai teratas'),
+  z.object({
+    op: z.literal('add_stair'), building: ref, fromLevel: levelRef, toLevel: levelRef, name: z.string().min(1).max(200).optional(),
+    shape: z.enum(['straight', 'landing', 'u']).optional(),
+    polygon: z.array(lngLat).min(3).max(100).optional(), polygonM: z.array(localM).min(3).max(100).optional(),
+  }).describe('tangga: satu salinan ruangan "stair" per lantai dari fromLevel sampai toLevel, jejak sama'),
+  z.object({
+    op: z.literal('update_room'), room: ref, building: ref.optional(), level: levelRef.optional(),
+    set: z.object({ code: z.string().max(40).optional(), use: z.string().max(100).optional(), capacity: z.number().int().min(0).max(100_000).optional(), kind: z.enum(['room', 'corridor']).optional() }).strict(),
+  }),
+  z.object({
+    op: z.literal('delete_room'), room: ref, building: ref.optional(), level: levelRef.optional(),
+    withDevices: z.boolean().optional().describe('true = ikut hapus perangkat di dalamnya (dan kabelnya). Tanpa ini ruangan berperangkat ditolak'),
+  }),
+  z.object({
+    op: z.literal('delete_building'), building: ref,
+    withContents: z.boolean().optional().describe('true = ikut hapus semua ruangan, pintu, perangkat, kabel, pin, dan tampilan gedung ini. Tanpa ini gedung berisi ditolak'),
+  }),
 ])
 export type Op = z.infer<typeof OpSchema>
 export const MAX_OPS = 200
@@ -233,9 +330,25 @@ function deviceId(w: Work, type: string) {
 // IP otomatis seperti freeIp di src/dataUtil.ts: host bebas pertama 10.0.<lantai+1>.10..
 function freeIp(w: Work, level: number) {
   const used = new Set(w.values('devices').map((d) => S(props(d).ip)))
-  let h = 10
-  while (used.has(`10.0.${level + 1}.${h}`) && h < 254) h++
-  return `10.0.${level + 1}.${h}`
+  if (level + 1 > 255) throw new RefError(`IP otomatis tidak bisa untuk lantai level ${level}. Isi ip sendiri.`)
+  for (let h = 10; h <= 254; h++) if (!used.has(`10.0.${level + 1}.${h}`)) return `10.0.${level + 1}.${h}`
+  throw new RefError(`Semua IP otomatis 10.0.${level + 1}.10-254 sudah dipakai. Isi ip sendiri.`)
+}
+// Titik dalam ruangan untuk perangkat tanpa titik eksplisit: tengah ruangan bila kosong,
+// kalau sudah ada perangkat, titik grid yang paling jauh dari perangkat lain (ikon tidak menumpuk)
+function freeSpot(w: Work, r: unknown): Pt {
+  const ring = roomRing(r), c = interiorPoint(ring), rp = props(r)
+  const others = w.values('devices').filter((d) => props(d).building === rp.building && props(d).level === rp.level && inRoom(pointOf(d), r)).map(pointOf)
+  if (!others.some((o) => distM(o, c) < 0.5)) return c
+  const b = bbox(ring), m = mPerDeg(c[1]), margin = Math.min(0.4, Math.min((b.maxX - b.minX) * m.x, (b.maxY - b.minY) * m.y) / 6) / m.y
+  let best = c, bestD = -1
+  for (let i = 1; i < 12; i++) for (let j = 1; j < 12; j++) {
+    const p: Pt = [b.minX + ((b.maxX - b.minX) * i) / 12, b.minY + ((b.maxY - b.minY) * j) / 12]
+    if (!inRoom(p, r) || distToRing(p, ring) < margin) continue
+    const d = Math.min(...others.map((o) => distM(o, p))) - distM(p, c) * 0.01
+    if (d > bestD) { bestD = d; best = p }
+  }
+  return best
 }
 
 // ---- Satu op diterapkan ke salinan kerja. Galat = throw RefError.
@@ -247,7 +360,7 @@ function place(w: Work, b: Building, level: number, a: z.infer<typeof at>): { p:
     const r = resolveRoom(w, a.room, b.id, level)
     const rp = props(r)
     if (rp.kind === 'stair' || rp.kind === 'void') throw new RefError(`Ruangan ${S(rp.name)} berjenis ${S(rp.kind)}: perangkat tidak boleh di sana`)
-    p ??= interiorPoint(roomRing(r))
+    p ??= freeSpot(w, r)
     if (!inRoom(p, r)) throw new RefError(`Titik ${JSON.stringify(ll(p))} (localM ${JSON.stringify(f.toM(p))}) di luar poligon ruangan ${S(rp.name).trim()}`)
     return { p, room: S(rp.name) }
   }
@@ -264,16 +377,59 @@ const nameTaken = (w: Work, name: string, exceptId?: string) => w.values('device
 const ipTaken = (w: Work, ip: string, exceptId?: string) => (ip ? w.values('devices').find((d) => S(props(d).ip) === ip && props(d).id !== exceptId) : undefined)
 const clean = (o: Obj) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined))
 
+// Poligon dari op (bujur/lintang atau meter lokal), dibersihkan dan dicek bentuknya
+function shapeRing(b: Building, polygon?: [number, number][], polygonM?: [number, number][]): Pt[] {
+  if (!!polygon === !!polygonM) throw new RefError('Isi tepat satu: polygon (bujur/lintang) atau polygonM (meter lokal)')
+  const fr = frameOf(b)
+  const ring = openRing(polygon ? polygon.map((q) => [q[0], q[1]] as Pt) : polygonM!.map((q) => fr.fromM(q))).map(ll)
+  if (ring.length < 3) throw new RefError('Poligon butuh minimal 3 titik berbeda')
+  if (!simpleRing(ring)) throw new RefError('Poligon tidak valid: sisi saling silang, titik ganda, atau lipat balik')
+  const area = areaM2(ring)
+  if (area < 0.5) throw new RefError(`Luas poligon ${r2(area)} m² terlalu kecil (min 0,5 m²)`)
+  return ring
+}
+function snapTo(p: Pt, outline: Pt[]): Pt {
+  if (pointInRing(p, outline) && distToRing(p, outline) >= 2e-7) return p
+  const v = outline.find((c) => Math.hypot(c[0] - p[0], c[1] - p[1]) < 2e-7)
+  if (v) return [v[0], v[1]]
+  for (let i = 0; i < outline.length; i++) {
+    const a = outline[i], b = outline[(i + 1) % outline.length], s = segProj(p, a, b)
+    if (s.d < 2e-7) return ll([a[0] + (b[0] - a[0]) * s.t, a[1] + (b[1] - a[1]) * s.t])
+  }
+  return p
+}
+// Poligon harus seluruhnya di dalam bentuk lantai (atau denah gedung) dan tidak menimpa halaman dalam
+function fitFloor(b: Building, f: Floor, ring: Pt[]) {
+  const outline = openRing(f.outline && f.outline.length >= 3 ? f.outline : b.outline), holes = (b.holes ?? []).map(openRing), fr = frameOf(b)
+  const where = `denah ${f.outline ? 'lantai' : 'gedung'} ${S(b.name).trim()} (${S(f.name).trim()})`
+  // Titik yang menempel tepi (< 2 cm) dirapatkan ke titik sudut atau sisi denah, supaya ruangan yang digambar pas tepi tidak ditolak karena pembulatan
+  for (let i = 0; i < ring.length; i++) ring[i] = snapTo(ring[i], outline)
+  if (!ringInRing(ring, outline)) {
+    const out = ring.filter((q) => !inRing(q, outline))
+    throw new RefError(out.length ? `${out.length} titik poligon di luar ${where}: ${JSON.stringify(out.slice(0, 3).map((q) => fr.toM(q)))} (localM)` : `Sisi poligon keluar dari ${where}`)
+  }
+  if (holes.some((h) => polysOverlap(ring, h))) throw new RefError(`Poligon menimpa halaman dalam gedung ${S(b.name).trim()}`)
+}
+function roomByRef(w: Work, ref: string, building?: string, level?: number | string) {
+  const b = building ? resolveBuilding(w, building) : undefined
+  return resolveRoom(w, ref, b?.id, b && level !== undefined ? resolveLevel(b, level).level : undefined)
+}
+// Hapus perangkat beserta kabelnya
+function dropDevice(w: Work, id: string) {
+  for (const l of w.values('links')) if (isObj(l) && (l.a === id || l.b === id)) w.del('links', S(l.id))
+  w.del('devices', id)
+}
+
 function applyOp(w: Work, op: Op, warn: (s: string) => void) {
   switch (op.op) {
     case 'add_device': {
       const b = resolveBuilding(w, op.building), f = resolveLevel(b, op.level)
       if (nameTaken(w, op.name)) throw new RefError(`Nama perangkat "${op.name}" sudah dipakai. Nama harus unik supaya bisa dirujuk.`, [devCand(w)(nameTaken(w, op.name))])
-      if (op.ip && ipTaken(w, op.ip)) throw new RefError(`IP ${op.ip} sudah dipakai`, [devCand(w)(ipTaken(w, op.ip))])
+      if (op.ip?.trim() && ipTaken(w, op.ip.trim())) throw new RefError(`IP ${op.ip.trim()} sudah dipakai`, [devCand(w)(ipTaken(w, op.ip.trim()))])
       const { p, room } = place(w, b, f.level, op.at)
       const id = deviceId(w, op.type)
       const { op: _o, name, type, building: _b, level: _l, at: _a, ip, status, ...rest } = op
-      w.set('devices', id, { type: 'Feature', properties: clean({ id, building: b.id, level: f.level, type, name, ip: ip ?? freeIp(w, f.level), status: status ?? 'up', room, ...rest }), geometry: { type: 'Point', coordinates: p } })
+      w.set('devices', id, { type: 'Feature', properties: clean({ id, building: b.id, level: f.level, type, name, ip: ip?.trim() ? ip.trim() : freeIp(w, f.level), status: status ?? 'up', room, ...rest }), geometry: { type: 'Point', coordinates: p } })
       return
     }
     case 'move_device': {
@@ -322,29 +478,111 @@ function applyOp(w: Work, op: Op, warn: (s: string) => void) {
       return
     }
     case 'add_room': {
-      const b = resolveBuilding(w, op.building), f = resolveLevel(b, op.level), fr = frameOf(b)
-      if (!!op.polygon === !!op.polygonM) throw new RefError('Isi tepat satu: polygon (bujur/lintang) atau polygonM (meter lokal)')
-      const ring = openRing(op.polygon ? op.polygon.map((q) => [q[0], q[1]] as Pt) : op.polygonM!.map((q) => fr.fromM(q)))
-      if (ring.length < 3) throw new RefError('Poligon butuh minimal 3 titik berbeda')
-      const area = areaM2(ring)
-      if (area < 0.5) throw new RefError(`Luas poligon ${r2(area)} m² terlalu kecil (min 0,5 m²)`)
-      const outline = openRing(f.outline ?? b.outline), holes = (b.holes ?? []).map(openRing)
-      const out = ring.filter((q) => !inRing(q, outline) || holes.some((h) => pointInRing(q, h)))
-      if (out.length) throw new RefError(`${out.length} titik poligon di luar denah ${f.outline ? 'lantai' : 'gedung'} ${S(b.name).trim()}: ${JSON.stringify(out.slice(0, 3).map((q) => fr.toM(q)))} (localM)`)
+      const b = resolveBuilding(w, op.building), f = resolveLevel(b, op.level)
+      const ring = shapeRing(b, op.polygon, op.polygonM)
+      fitFloor(b, f, ring)
       const kind = op.kind ?? 'room'
+      if (kind === 'stair') throw new RefError('Tangga dibuat dengan op add_stair (satu salinan per lantai), bukan add_room')
       if (kind === 'room') {
-        const clash = w.values('rooms').filter((r) => props(r).building === b.id && props(r).level === f.level && props(r).kind === 'room' &&
-          (ring.some((q) => pointInRing(q, roomRing(r)) && distToRing(q, roomRing(r)) > 2e-7) || roomRing(r).some((q) => pointInRing(q, ring) && distToRing(q, ring) > 2e-7)))
+        const clash = w.values('rooms').filter((r) => props(r).building === b.id && props(r).level === f.level && props(r).kind !== 'void' && polysOverlap(ring, roomRing(r)))
         if (clash.length) warn(`Ruangan baru ${op.name} tumpang tindih dengan ${clash.map((r) => S(props(r).name).trim()).slice(0, 5).join(', ')}`)
       }
       if (w.values('rooms').some((r) => props(r).building === b.id && props(r).level === f.level && norm(props(r).name) === norm(op.name))) warn(`Nama ruangan ${op.name} sudah ada di lantai ini`)
       const id = uid('r')
-      w.set('rooms', id, { type: 'Feature', properties: clean({ id, building: b.id, level: f.level, kind, name: op.name, code: op.code, use: op.use }), geometry: { type: 'Polygon', coordinates: [closeRing(ring)] } })
+      w.set('rooms', id, { type: 'Feature', properties: clean({ id, building: b.id, level: f.level, kind, name: op.name, code: op.code, use: op.use }), geometry: { type: 'Polygon', coordinates: [closeRing(ring.map(ll))] } })
+      return
+    }
+    case 'add_building': {
+      if (!!op.outline === !!op.rect) throw new RefError('Isi tepat satu: outline (bujur/lintang) atau rect')
+      let ring: Pt[]
+      if (op.outline) ring = openRing(op.outline.map((q) => [q[0], q[1]] as Pt))
+      else {
+        const { center, widthM, depthM, rotationDeg = 0 } = op.rect!, m = mPerDeg(center[1]), t = (rotationDeg * Math.PI) / 180
+        ring = ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as Pt[]).map(([sx, sy]) => {
+          const x = (sx * widthM) / 2, y = (sy * depthM) / 2
+          return [center[0] + (x * Math.cos(t) - y * Math.sin(t)) / m.x, center[1] + (x * Math.sin(t) + y * Math.cos(t)) / m.y] as Pt
+        })
+      }
+      ring = ring.map(ll)
+      if (!simpleRing(ring)) throw new RefError('Denah gedung tidak valid: sisi saling silang atau titik ganda')
+      const area = areaM2(ring)
+      if (area < 4) throw new RefError(`Luas denah ${r2(area)} m² terlalu kecil (min 4 m²)`)
+      const same = (w.values('buildings') as Building[]).find((x) => norm(x.name) === norm(op.name))
+      if (same) throw new RefError(`Nama gedung "${op.name}" sudah dipakai. Nama gedung harus unik.`, [{ id: same.id, name: S(same.name).trim() }])
+      const hit = (w.values('buildings') as Building[]).filter((x) => polysOverlap(ring, openRing(x.outline)))
+      if (hit.length) throw new RefError(`Denah gedung ${op.name} menimpa gedung lain`, hit.slice(0, 5).map((x) => ({ id: x.id, name: S(x.name).trim() })))
+      const names = typeof op.floors === 'number' ? Array.from({ length: op.floors }, (_, i) => `Lantai ${i + 1}`) : op.floors
+      if (new Set(names.map(norm)).size !== names.length) throw new RefError('Nama lantai harus unik')
+      const id = uid('r')
+      w.set('buildings', id, clean({ id, name: op.name, center: ll(centerOf(ring)), outline: ring, zoom: 19, color: op.color, floors: names.map((name, level) => clean({ level, name, height: op.floorHeightM })) }))
+      return
+    }
+    case 'add_floor': {
+      const b = resolveBuilding(w, op.building)
+      if (b.floors.length >= 200) throw new RefError('Gedung sudah 200 lantai')
+      const level = b.floors.reduce((m, x) => Math.max(m, x.level), -1) + 1
+      const name = op.name ?? `Lantai ${b.floors.length + 1}`
+      if (b.floors.some((x) => norm(x.name) === norm(name))) throw new RefError(`Lantai "${name}" sudah ada di gedung ${S(b.name).trim()}`)
+      w.set('buildings', b.id, { ...b, floors: [...b.floors, clean({ level, name, height: op.heightM })] })
+      return
+    }
+    case 'add_stair': {
+      const b = resolveBuilding(w, op.building), lo = resolveLevel(b, op.fromLevel), hi = resolveLevel(b, op.toLevel)
+      if (lo.level >= hi.level) throw new RefError('fromLevel harus di bawah toLevel (tangga minimal 2 lantai)')
+      const ring = shapeRing(b, op.polygon, op.polygonM)
+      const floors = [...b.floors].filter((x) => x.level >= lo.level && x.level <= hi.level).sort((x, y) => x.level - y.level)
+      for (const f of floors) fitFloor(b, f, ring)
+      const sid = uid('s'), name = op.name ?? `Tangga ${S(lo.name).trim()} – ${S(hi.name).trim()}`
+      for (const f of floors) {
+        const clash = w.values('rooms').filter((r) => props(r).building === b.id && props(r).level === f.level && props(r).kind === 'stair' && polysOverlap(ring, roomRing(r)))
+        if (clash.length) throw new RefError(`Tangga menimpa tangga lain di lantai ${S(f.name).trim()}`, clash.slice(0, 5).map(roomCand(w)))
+        const id = uid('r')
+        w.set('rooms', id, { type: 'Feature', properties: clean({ id, building: b.id, level: f.level, kind: 'stair', name, stair: sid, shape: op.shape && op.shape !== 'straight' ? op.shape : undefined }), geometry: { type: 'Polygon', coordinates: [closeRing(ring.map(ll))] } })
+      }
+      return
+    }
+    case 'update_room': {
+      const r = roomByRef(w, op.room, op.building, op.level), rp = props(r)
+      if (!Object.keys(clean(op.set)).length) throw new RefError('set kosong')
+      if (op.set.kind && (rp.kind === 'stair' || rp.kind === 'void')) throw new RefError(`Jenis ruangan ${S(rp.name).trim()} (${S(rp.kind)}) tidak bisa diubah lewat MCP`)
+      w.set('rooms', S(rp.id), { ...r, properties: { ...rp, ...clean(op.set) } })
+      return
+    }
+    case 'delete_room': {
+      const r = roomByRef(w, op.room, op.building, op.level), rp = props(r)
+      const copies = rp.kind === 'stair' && rp.stair ? w.values('rooms').filter((x) => props(x).kind === 'stair' && props(x).stair === rp.stair) : [r]
+      for (const c of copies) {
+        const cp = props(c)
+        w.del('rooms', S(cp.id))
+        for (const d of w.values('doors')) if (props(d).room === cp.id) w.del('doors', S(props(d).id))
+      }
+      // perangkat yang setelah ruangan dihapus tidak lagi berada di ruangan/koridor mana pun
+      const orphans = w.values('devices').filter((d) => props(d).building === rp.building && props(d).level === rp.level && inRoom(pointOf(d), r) &&
+        !roomsAt(w, S(rp.building), Number(rp.level), pointOf(d)).some((x) => props(x).kind === 'room' || props(x).kind === 'corridor'))
+      if (orphans.length && !op.withDevices) throw new RefError(`Ruangan ${S(rp.name).trim()} masih berisi ${orphans.length} perangkat. Pindahkan dulu atau isi withDevices: true.`, orphans.slice(0, 20).map(devCand(w)))
+      for (const d of orphans) dropDevice(w, S(props(d).id))
+      return
+    }
+    case 'delete_building': {
+      const b = resolveBuilding(w, op.building)
+      const mine = (k: 'rooms' | 'devices' | 'doors') => w.values(k).filter((v) => props(v).building === b.id)
+      const pins = w.values('pins').filter((v) => isObj(v) && v.building === b.id) as Obj[]
+      const views = w.values('views').filter((v) => isObj(v) && v.bid === b.id) as Obj[]
+      const n = { ruangan: mine('rooms').length, perangkat: mine('devices').length, pintu: mine('doors').length, pin: pins.length, tampilan: views.length }
+      const total = Object.values(n).reduce((a, x) => a + x, 0)
+      if (total && !op.withContents) throw new RefError(`Gedung ${S(b.name).trim()} masih berisi ${Object.entries(n).filter(([, x]) => x).map(([k, x]) => `${x} ${k}`).join(', ')}. Isi withContents: true untuk ikut menghapus.`)
+      for (const d of mine('devices')) dropDevice(w, S(props(d).id))
+      for (const k of ['doors', 'rooms'] as const) for (const v of mine(k)) w.del(k, S(props(v).id))
+      for (const p of pins) w.del('pins', S(p.id))
+      for (const v of views) w.del('views', S(v.id))
+      w.del('buildings', b.id)
       return
     }
     case 'rename': {
       if (op.kind === 'building') {
         const b = resolveBuilding(w, op.ref)
+        const same = (w.values('buildings') as Building[]).find((x) => x.id !== b.id && norm(x.name) === norm(op.name))
+        if (same) throw new RefError(`Nama gedung "${op.name}" sudah dipakai`, [{ id: same.id, name: S(same.name).trim() }])
         w.set('buildings', b.id, { ...b, name: op.name })
         return
       }
@@ -356,7 +594,9 @@ function applyOp(w: Work, op: Op, warn: (s: string) => void) {
       }
       const b = op.building ? resolveBuilding(w, op.building) : undefined
       const r = resolveRoom(w, op.ref, b?.id, b && op.level !== undefined ? resolveLevel(b, op.level).level : undefined), rp = props(r)
-      w.set('rooms', S(rp.id), { ...r, properties: { ...rp, name: op.name } })
+      // tangga: nama sama di semua salinan lantainya
+      const copies = rp.kind === 'stair' && rp.stair ? w.values('rooms').filter((x) => props(x).kind === 'stair' && props(x).stair === rp.stair) : [r]
+      for (const c of copies) w.set('rooms', S(props(c).id), { ...(c as Obj), properties: { ...props(c), name: op.name } })
       // perangkat menyimpan NAMA ruangannya: ikut diganti untuk perangkat yang memang berada di dalam ruangan ini
       for (const d of w.values('devices')) {
         const p = props(d)
@@ -404,10 +644,21 @@ export function checkChanges(w: Work, changes: Change[]) {
         const p = props(c.after)
         const moved = c.before === undefined || JSON.stringify(geom(c.before).coordinates) !== JSON.stringify(geom(c.after).coordinates) || props(c.before).level !== p.level || props(c.before).building !== p.building
         if (moved && !roomsAt(w, S(p.building), Number(p.level), pointOf(c.after)).some((r) => props(r).kind === 'room' || props(r).kind === 'corridor')) errors.push({ kind: c.kind, id: c.key, name: S(p.name), error: 'titik perangkat di luar poligon ruangan' })
+        // unik juga dicek di sini: dua rencana yang dibuat bersamaan bisa memakai nama/IP yang sama
+        const named = c.before === undefined || norm(props(c.before).name) !== norm(p.name)
+        if (named && nameTaken(w, S(p.name), c.key)) errors.push({ kind: c.kind, id: c.key, name: S(p.name), error: `nama perangkat "${S(p.name)}" sudah dipakai perangkat lain` })
+        const ipNew = c.before === undefined || S(props(c.before).ip) !== S(p.ip)
+        if (ipNew && ipTaken(w, S(p.ip), c.key)) errors.push({ kind: c.kind, id: c.key, name: S(p.name), error: `IP ${S(p.ip)} sudah dipakai perangkat lain` })
+      }
+      if (c.kind === 'buildings') {
+        const b = c.after as Building
+        if ((c.before === undefined || norm((c.before as Building).name) !== norm(b.name)) && (w.values('buildings') as Building[]).some((x) => x.id !== c.key && norm(x.name) === norm(b.name))) errors.push({ kind: c.kind, id: c.key, name: S(b.name), error: `nama gedung "${S(b.name)}" sudah dipakai` })
+        if (c.before === undefined && (w.values('buildings') as Building[]).some((x) => x.id !== c.key && polysOverlap(openRing(b.outline), openRing(x.outline)))) errors.push({ kind: c.kind, id: c.key, name: S(b.name), error: 'denah gedung menimpa gedung lain' })
       }
     } else {
       if (c.kind === 'devices' && w.values('links').some((l) => isObj(l) && (l.a === c.key || l.b === c.key))) errors.push({ kind: c.kind, id: c.key, name: label(c.kind, c.before), error: 'masih dirujuk kabel' })
       if (c.kind === 'rooms' && w.values('doors').some((x) => props(x).room === c.key)) errors.push({ kind: c.kind, id: c.key, name: label(c.kind, c.before), error: 'masih dirujuk pintu' })
+      if (c.kind === 'buildings' && (['rooms', 'devices', 'doors'] as const).some((k) => w.values(k).some((x) => props(x).building === c.key))) errors.push({ kind: c.kind, id: c.key, name: label(c.kind, c.before), error: 'gedung masih berisi ruangan/perangkat/pintu' })
     }
   }
   return errors

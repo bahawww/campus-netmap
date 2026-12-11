@@ -108,12 +108,18 @@ Jenis op:
 | `delete_device` | `device`, opsional `withLinks: true` | Perangkat berkabel ditolak tanpa `withLinks`. |
 | `add_link` | `a`, `b`, `kind` (utp/fiber/wireless), opsional `portA`, `portB`, `label` | Kabel ganda antar pasangan yang sama = peringatan. |
 | `delete_link` | `link` (ID), atau `a` + `b` | |
-| `add_room` | `building`, `level`, `name`, `polygon` (`[bujur, lintang]`) atau `polygonM` (meter lokal), opsional `kind`, `code`, `use` | Ring terbuka. Semua titik harus di dalam denah lantai/gedung. Luas minimal 0,5 m². Tumpang tindih = peringatan. |
+| `add_room` | `building`, `level`, `name`, `polygon` (`[bujur, lintang]`) atau `polygonM` (meter lokal), opsional `kind` (room/corridor/void), `code`, `use` | Ring terbuka dan sederhana (sisi tidak bersilang, tanpa titik ganda). Seluruh poligon, termasuk sisinya, harus di dalam denah lantai/gedung, juga untuk denah cekung. Titik yang menempel tepi denah (< 2 cm) dirapatkan ke tepi. Luas minimal 0,5 m². Tumpang tindih dengan ruangan lain = peringatan. Tangga pakai `add_stair`. |
+| `update_room` | `room`, `set` (`code`, `use`, `capacity`, `kind` room/corridor), opsional `building`, `level` | Jenis tangga dan void tidak bisa diubah lewat op ini. |
+| `delete_room` | `room`, opsional `building`, `level`, `withDevices: true` | Ruangan berisi perangkat ditolak tanpa `withDevices` (perangkat dan kabelnya ikut dihapus). Pintu ruangan ikut dihapus. Tangga: semua salinannya dihapus. |
+| `add_stair` | `building`, `fromLevel`, `toLevel`, `polygon`/`polygonM`, opsional `name`, `shape` (straight/landing/u) | Satu salinan per lantai dari `fromLevel` sampai `toLevel`, berbagi satu ID tangga (`s-…`), seperti editor. Tangga tidak boleh menimpa tangga lain. |
+| `add_building` | `name`, `outline` (`[bujur, lintang]`, ring terbuka) atau `rect` (`center`, `widthM`, `depthM`, opsional `rotationDeg`), `floors` (jumlah atau daftar nama), opsional `floorHeightM`, `color` | Nama gedung unik. Denah tidak boleh menimpa gedung lain. Op berikutnya dalam rencana yang sama boleh langsung memakai nama gedung baru. |
+| `add_floor` | `building`, opsional `name`, `heightM` | Lantai baru di atas lantai teratas. |
+| `delete_building` | `building`, opsional `withContents: true` | Gedung berisi ditolak tanpa `withContents` (ruangan, perangkat, kabel, pintu, pin, dan tampilan tersimpan ikut dihapus). |
 | `rename` | `kind` (device/room/building), `ref`, `name`, opsional `building`, `level` | Rename ruangan juga memperbarui nama ruangan di perangkat yang ada di dalamnya. |
 
 Field `at` (posisi perangkat):
 
-- `{ "room": "<ID/kode/nama>" }`: perangkat ditaruh di titik dalam ruangan itu.
+- `{ "room": "<ID/kode/nama>" }`: perangkat ditaruh di tengah ruangan, atau di titik kosong terjauh dari perangkat lain di ruangan itu (tidak menumpuk).
 - `{ "lngLat": [bujur, lintang] }` atau `{ "localM": [x, y] }`: titik eksplisit. Ruangan dicari dari titik.
 - `{ "room": "...", "localM": [x, y] }`: titik eksplisit, dan titik itu wajib di dalam ruangan yang disebut.
 
@@ -130,6 +136,8 @@ Field `at` (posisi perangkat):
 Idempotensi: `server/idem.ts`, kuncinya token rencana. Panggilan ulang dengan token yang sama dalam 10 menit mengembalikan hasil yang sama (`replayed: true`) tanpa menulis lagi dan tanpa versi baru.
 
 Rencana disimpan di memori server. Restart server menghapus rencana yang belum diterapkan.
+
+Dua rencana yang dibuat bersamaan bisa sama-sama lolos dry run. Saat apply, nama perangkat, IP, dan nama gedung diperiksa lagi terhadap isi peta sekarang, jadi rencana kedua yang membuat duplikat ditolak.
 
 ## Contoh alur
 
@@ -199,3 +207,12 @@ Contoh penolakan (titik di luar ruangan):
 
 - `tests/mcp.test.ts`: server nyata + klien MCP resmi + klien Yjs editor. Menguji dry run tanpa perubahan, token viewer dan baca saja ditolak, op invalid ditolak, apply membuat versi dan audit, editor online menerima perubahan, konflik, replay idempoten, dan token dicabut.
 - `tests/agentTokens.test.tsx`: UI token di Akun saya.
+- `tests/mcpOps.test.ts`: op gedung, lantai, tangga, hapus/ubah ruangan, geometri (denah cekung, poligon bersilang, tepi gedung), perangkat tidak menumpuk, nama/IP unik saat apply.
+
+### Cek langsung ke server: `scripts/mcp-live-check.mjs`
+
+```bash
+NETMAP_URL=https://alamat-server NETMAP_TOKEN=nmt_… node scripts/mcp-live-check.mjs
+```
+
+Script ini membangun kampus demo lewat MCP (gedung `Demo Data Center`, `Demo Gedung Riset` 3 lantai, `Demo Perpustakaan` 2 lantai, lengkap dengan ruangan, tangga, perangkat, dan kabel uplink) di sebelah timur gedung yang sudah ada, lalu membaca balik dan menjalankan `validate_map`. Script idempoten: yang sudah ada tidak dibuat lagi, jadi run kedua tidak mengubah apa pun. Token butuh peran editor atau admin dan tidak pernah dicetak. Exit 0 kalau lulus, 1 kalau ada cek yang gagal. Untuk membuang kampus demo, pakai `delete_building` dengan `withContents: true` atau kembalikan versi "Sebelum edit AI" dari menu Versi.
