@@ -149,20 +149,25 @@ input::placeholder{color:var(--ph)}input:focus,select:focus{outline:none;border-
 button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 button{cursor:pointer;font-weight:600;border-radius:980px;padding:8px 18px;background:var(--card);color:var(--fg);transition:background-color .15s,border-color .15s,transform .15s}
 button:hover:not(:disabled){background:var(--hover)}button:active:not(:disabled){transform:scale(.98)}button:disabled{opacity:.5;cursor:default}
-form.box button,form.row>button:last-child,.add button{background:var(--cta);border-color:transparent;color:var(--oncta);box-shadow:none}
-form.box button:hover:not(:disabled),form.row>button:last-child:hover:not(:disabled),.add button:hover:not(:disabled){background:var(--ctah);border-color:transparent}
+form.box button[type=submit],form.row>button:last-child,.add button{background:var(--cta);border-color:transparent;color:var(--oncta);box-shadow:none}
+form.box button[type=submit]:hover:not(:disabled),form.row>button:last-child:hover:not(:disabled),.add button:hover:not(:disabled){background:var(--ctah);border-color:transparent}
 button.danger{color:var(--err);border-color:var(--err);background:var(--card)}button.danger:hover:not(:disabled){background:var(--chipoff)}
 main.login{position:relative;isolation:isolate;display:grid;place-items:center;max-width:none;min-height:100dvh;margin:0;padding:40px 20px;background:var(--hero)}
 main.login::before{content:'';position:absolute;inset:0;z-index:-1;background:var(--acc2);opacity:var(--topo);-webkit-mask:var(--topo-img) center/cover no-repeat;mask:var(--topo-img) center/cover no-repeat;pointer-events:none}
 form.box .field-err{margin:8px 0 0;font-size:13px;font-weight:600;color:var(--err)}
 form.box input[aria-invalid=true]{border-color:var(--err)}
-form.box button[disabled]{opacity:.7;cursor:progress}
-form.box{width:min(392px,100%);margin:0;padding:36px 32px;background:var(--card);border-radius:18px;border:1px solid var(--line);box-shadow:var(--elev)}
-form.box .brand-logo{width:44px;height:44px;display:block}
-form.box h1{margin:18px 0 6px}form.box>p.muted{margin:0 0 22px;font-size:14px}
+form.box button[type=submit][disabled]{opacity:.7;cursor:progress}
+form.box{width:min(392px,100%);margin:0;padding:36px 32px;background:var(--card);border-radius:16px;border:1px solid var(--line);box-shadow:var(--elev)}
+form.box .brand{display:flex;align-items:center;gap:12px;margin:0 0 6px}form.box .brand-logo{width:40px;height:40px;display:block;flex:none}
+form.box h1{margin:0}form.box .stage{display:inline-flex;align-items:center;margin-left:auto;padding:2px 8px;border-radius:4px;font-size:12px;font-weight:600;background:var(--chipwarn);color:var(--warn)}form.box .stage[hidden]{display:none}
+form.box>p.muted{margin:12px 0 22px;font-size:14px;text-wrap:balance}
+form.box .pw{position:relative;display:block}form.box .pw input{padding-right:52px}
+form.box .pw .eye{position:absolute;right:0;bottom:0;width:44px;min-height:44px;height:44px;margin:0;padding:0;display:grid;place-items:center;border:0;border-radius:10px;background:transparent;color:var(--muted)}
+form.box .pw .eye:hover:not(:disabled){background:transparent;color:var(--fg)}form.box .pw .eye svg{width:18px;height:18px}
+form.box .help{margin:14px 0 0;text-align:center;font-size:13px;color:var(--muted)}
 form.box label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-top:14px}
-form.box input{width:100%;min-height:44px;padding:10px 14px;margin-top:6px}
-form.box button{width:100%;min-height:44px;margin-top:24px;padding:10px 20px}
+form.box input{width:100%;min-height:44px;padding:10px 14px;margin-top:6px;border-radius:10px;background:var(--card)}
+form.box button[type=submit]{width:100%;min-height:44px;margin-top:24px;padding:10px 20px;border-radius:10px}
 .err{color:var(--err);font-weight:600}.ok{color:var(--ok);font-weight:600}
 .banner{margin:0 0 16px;padding:10px 14px;border-radius:12px;font-size:13px;line-height:1.45}
 .banner.err{background:var(--chipoff);color:var(--err)}.banner.ok{background:var(--chipon);color:var(--ok)}
@@ -193,14 +198,18 @@ details.more summary{cursor:pointer;list-style:none;display:inline-flex;align-it
 details.more summary::-webkit-details-marker{display:none}details.more summary:hover,details.more[open] summary{background:var(--hover)}
 details.more .pop{position:absolute;right:0;z-index:5;margin-top:8px;width:276px;padding:14px;background:var(--pop);border-radius:14px;border:1px solid var(--line);box-shadow:var(--elev);display:flex;flex-direction:column;gap:10px;text-align:left}
 details.more .pop form{display:flex;gap:8px;margin:0}details.more .pop input{flex:1;min-width:0}
-@media(max-width:719.98px){main{padding:24px 16px 40px}main.login{padding:24px 16px 40px}form.box{max-width:400px;padding:28px 22px}.card{padding:20px 16px}.card.flush{overflow-x:auto}table{min-width:560px}details.more .pop{right:0}}
+@media(max-width:719.98px){main{padding:24px 16px 40px}main.login{padding:24px 16px 40px}form.box{max-width:400px;padding:28px 22px}form.box input,form.box button[type=submit]{min-height:48px}form.box .pw .eye{height:48px;min-height:48px;width:48px}.card{padding:20px 16px}.card.flush{overflow-x:auto}table{min-width:560px}details.more .pop{right:0}}
+@media(max-width:639.98px){main.login{place-items:start center;padding:48px 16px 40px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.pulse-ring{opacity:.28;transform:none}}</style></head><body>${body}</body></html>`
 }
 export const loginPage = (err: string, returnTo = '/') => {
   const safe = safeReturnTo(returnTo)
   const hidden = safe !== '/' ? `<input type="hidden" name="returnTo" value="${esc(safe)}">` : ''
   const bad = err ? ' aria-invalid="true" aria-describedby="login-err"' : ''
-  return page('Masuk', `<main class="login"><form class="box" method="post" action="/login" toolname="login" tooldescription="Sign in to NetTwin Kampus with username and password." onsubmit="var b=this.querySelector('button');b.disabled=true;b.textContent='Memeriksa…'">${hidden}<img class="brand-logo" src="/favicon.svg" alt="" width="44" height="44"><h1>NetTwin Kampus</h1><p class="muted">Masuk untuk membuka pemantauan jaringan kampus.</p><label>Pengguna<input name="user" autocomplete="username" autofocus required${bad}></label><label>Kata sandi<input name="pass" type="password" autocomplete="current-password" required${bad}></label>${err ? `<p id="login-err" class="field-err" role="alert">${esc(err)}</p>` : ''}<button>Masuk</button></form></main>`)
+  const eye = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>'
+  // Tampilkan kata sandi (login 3), bantuan lupa akun (login 4), badge Alpha bila alamat alpha.* (login 7), Nama pengguna + contoh (login 8)
+  const toggle = "var i=this.previousElementSibling,s=i.type==='password';i.type=s?'text':'password';this.setAttribute('aria-pressed',s);this.setAttribute('aria-label',s?'Sembunyikan kata sandi':'Tampilkan kata sandi')"
+  return page('Masuk', `<main class="login"><form class="box" method="post" action="/login" toolname="login" tooldescription="Sign in to NetTwin Kampus with username and password." onsubmit="var b=this.querySelector('button[type=submit]');b.disabled=true;b.textContent='Memeriksa…'">${hidden}<div class="brand"><img class="brand-logo" src="/favicon.svg" alt="" width="40" height="40"><h1>NetTwin Kampus</h1><span class="stage" id="stage" hidden>Alpha</span></div><script>if(/^alpha[.-]/.test(location.hostname))document.getElementById('stage').hidden=false</script><p class="muted">Masuk untuk memantau jaringan kampus.</p><label>Nama pengguna<input name="user" autocomplete="username" autofocus required placeholder="mis. budi"${bad}></label><label for="login-pass">Kata sandi</label><span class="pw"><input id="login-pass" name="pass" type="password" autocomplete="current-password" required${bad}><button type="button" class="eye" aria-label="Tampilkan kata sandi" aria-pressed="false" onclick="${toggle}">${eye}</button></span>${err ? `<p id="login-err" class="field-err" role="alert">${esc(err)}</p>` : ''}<button type="submit">Masuk</button><p class="help">Lupa akun atau kata sandi? Hubungi admin jaringan.</p></form></main>`)
 }
 const html = (res: ServerResponse, code: number, body: string) => { res.writeHead(code, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY' }); res.end(body) }
 const fail500 = (res: ServerResponse, e: unknown) => { console.error('netmap: auth', e); if (!res.headersSent) { res.writeHead(500, { 'content-type': 'text/plain' }) } res.end('Kesalahan server') }
@@ -297,7 +306,7 @@ export function auth(env: { NETMAP_USER?: string; NETMAP_PASS?: string }): Serve
           fail(`ip:${ip}`); fail(`u:${name.toLowerCase()}`) // dihitung sebelum await: tebakan paralel tak lolos cek blocked bersamaan
           const good = (await checkPass(f.get('pass') ?? '', u?.hash ?? DUMMY)) && !!u && !u.disabled
           // Hanya username (yang berbentuk username sah, supaya sandi yang salah ketik di kolom user tidak tersimpan), tidak pernah sandi
-          if (!good) { audit(USERNAME.test(name) ? name : '(tidak valid)', 'login.gagal', null, ip); return html(res, 401, loginPage('User atau password salah', returnTo)) }
+          if (!good) { audit(USERNAME.test(name) ? name : '(tidak valid)', 'login.gagal', null, ip); return html(res, 401, loginPage('Nama pengguna atau kata sandi salah', returnTo)) }
           const f2 = fails.get(`ip:${ip}`); if (f2 && --f2.n <= 0) fails.delete(`ip:${ip}`) // berhasil: hitungan IP dikembalikan
           const sid = randomBytes(24).toString('hex'), now = Date.now()
           db.prepare('INSERT INTO sessions (sid, user_id, created, expires) VALUES (?, ?, ?, ?)').run(sha(sid), u.id, now, now + SESSION_MS)

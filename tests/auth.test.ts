@@ -67,14 +67,16 @@ describe('clientIp', () => {
 })
 
 describe('halaman server (login)', () => {
-  it('loginPage: satu kolom tengah, logo di atas judul, error terkait lewat aria-describedby, responsif & reduced-motion', () => {
-    const html = loginPage('User atau password salah', '/alarm?state=open')
+  it('loginPage: satu kolom tengah, logo di kiri judul, error terkait lewat aria-describedby, responsif & reduced-motion', () => {
+    const html = loginPage('Nama pengguna atau kata sandi salah', '/alarm?state=open')
     expect(html).toContain('sinkron dengan tokens.css')
     expect(html).toContain('class="login"')
     expect(html).not.toContain('login-art')
-    expect(html).not.toContain('<svg')
-    expect(html).toMatch(/src="\/favicon\.svg"[^>]*>\s*<h1>NetTwin Kampus<\/h1>/)
-    expect(html).toContain('border-radius:18px')
+    // Satu-satunya SVG adalah ikon mata di tombol lihat kata sandi (tanpa ilustrasi)
+    expect(html.match(/<svg/g)?.length).toBe(1)
+    expect(html).toMatch(/class="eye"[^>]*><svg[^>]*aria-hidden="true"/)
+    expect(html).toMatch(/<div class="brand"><img class="brand-logo" src="\/favicon\.svg"[^>]*><h1>NetTwin Kampus<\/h1>/)
+    expect(html).toContain('border-radius:16px')
     expect(html).toContain('--field:#F5F6F8')
     expect(html).toContain('--cta:#4962D1')
     expect(html).toContain('border-radius:980px')
@@ -88,10 +90,18 @@ describe('halaman server (login)', () => {
     expect(html).toContain('tooldescription="Sign in to NetTwin Kampus with username and password."')
     expect(html).toContain('name="user" autocomplete="username" autofocus required')
     expect(html).toContain('name="pass" type="password" autocomplete="current-password" required')
+    // P16: lihat kata sandi, bantuan, badge Alpha, kartu di atas dan 48px di mobile
+    expect(html).toContain('aria-label="Tampilkan kata sandi" aria-pressed="false"')
+    expect(html).toContain('Lupa akun atau kata sandi? Hubungi admin jaringan.')
+    expect(html).toContain('<span class="stage" id="stage" hidden>Alpha</span>')
+    expect(html).toContain('>Nama pengguna<input')
+    expect(html).toContain('@media(max-width:639.98px){main.login{place-items:start center;padding:48px 16px 40px}}')
+    expect(html).toContain('form.box input,form.box button[type=submit]{min-height:48px}')
+    expect(html).toContain('<button type="submit">Masuk</button>')
     expect(html).toContain('role="alert"')
     expect(html).toContain('id="login-err"')
     expect(html).toContain('aria-describedby="login-err"')
-    expect(html).toContain("onsubmit=\"var b=this.querySelector('button');b.disabled=true")
+    expect(html).toContain("onsubmit=\"var b=this.querySelector('button[type=submit]');b.disabled=true")
     expect(html).toContain('name="returnTo" value="/alarm?state=open"')
   })
 
