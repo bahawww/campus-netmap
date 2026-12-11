@@ -5,6 +5,7 @@ import { ArrowRight, Download } from '../icons'
 import { buildGraph, spofRisks } from '../analysis'
 import { isOpen, useAlarms } from '../alarms'
 import { ErrorState } from '../components/ErrorState'
+import { DataState } from '../components/DataState'
 import { ToggleButton } from '@astryxdesign/core/ToggleButton'
 import { TabPanel } from '../components/TabPanel'
 import { Button } from '@astryxdesign/core/Button'
@@ -15,7 +16,7 @@ import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { CardListSkeleton } from '../components/Skeletons'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Text } from '@astryxdesign/core/Text'
-import { useDataStore } from '../dataStore'
+import { retryData, useDataStore } from '../dataStore'
 import { AreaChart } from '../formwork/AreaChart'
 import { ProgressBar } from '@astryxdesign/core/ProgressBar'
 import { enterCls, enterDelay } from '../formwork/styles'
@@ -99,6 +100,7 @@ export function AttentionPanel({ className }: { className?: string }) {
   const alarms = useAlarms((s) => s.active)
   const alarmsOk = useAlarms((s) => s.ok)
   const openAlarms = useMemo(() => alarms.filter(isOpen).length, [alarms])
+  const dataErr = useDataStore((s) => s.error)
 
   const c = ov?.counts
   const attention = ov?.attention ?? []
@@ -126,12 +128,20 @@ export function AttentionPanel({ className }: { className?: string }) {
       }
     >
       {!c ? (
-        <div role="status" aria-label="Memuat status jaringan" className="flex flex-col gap-4">
-          <Skeleton width={224} height={28} radius={2} />
-          <Skeleton width="100%" height={56} radius={2} />
-          <Skeleton width="100%" height={160} radius={2} />
-          <span className="sr-only">Memuat status jaringan…</span>
-        </div>
+        <DataState
+          label="status jaringan"
+          loading
+          error={dataErr}
+          onRetry={retryData}
+          skeleton={
+            <div role="status" aria-label="Memuat status jaringan" className="flex flex-col gap-4">
+              <Skeleton width={224} height={28} radius={2} />
+              <Skeleton width="100%" height={56} radius={2} />
+              <Skeleton width="100%" height={160} radius={2} />
+              <span className="sr-only">Memuat status jaringan…</span>
+            </div>
+          }
+        />
       ) : (
         <div className="fade-in flex flex-col gap-3">
           <div aria-live="polite" className="flex items-center gap-2">
@@ -280,7 +290,9 @@ type InfraTab = 'link' | 'port' | 'spof'
 function InfraPressureCard({ className }: { className?: string }) {
   const [tab, setTab] = useState<InfraTab>('link')
   const links = useMetrics((s) => s.links)
+  const metricsErr = useMetrics((s) => s.error)
   const data = useDataStore((s) => s.data)
+  const dataErr = useDataStore((s) => s.error)
 
   const topLinks = useMemo(() => (links ?? []).filter((l) => l.backbone).slice(0, 4), [links])
   const cap = useMemo(() => (data ? capacity(data) : null), [data])
@@ -340,10 +352,18 @@ function InfraPressureCard({ className }: { className?: string }) {
 
       <TabPanel id="link" value={tab} idPrefix="overview-infra" className="flex flex-1 flex-col">
         {!links ? (
-          <div role="status" aria-label="Memuat utilisasi link" className="flex flex-col gap-3 py-2">
-            {[0, 1, 2].map((i) => <Skeleton key={i} width="100%" height={44} radius={2} />)}
-            <span className="sr-only">Memuat utilisasi link…</span>
-          </div>
+          <DataState
+            label="utilisasi link"
+            loading
+            error={metricsErr}
+            onRetry={() => void refreshMetrics()}
+            skeleton={
+              <div role="status" aria-label="Memuat utilisasi link" className="flex flex-col gap-3 py-2">
+                {[0, 1, 2].map((i) => <Skeleton key={i} width="100%" height={44} radius={2} />)}
+                <span className="sr-only">Memuat utilisasi link…</span>
+              </div>
+            }
+          />
         ) : !topLinks.length ? (
           <EmptyState isCompact title="Belum ada link backbone" description="Tambahkan koneksi ke router core pada peta." />
         ) : (
@@ -364,10 +384,18 @@ function InfraPressureCard({ className }: { className?: string }) {
 
       <TabPanel id="port" value={tab} idPrefix="overview-infra" className="flex flex-1 flex-col gap-3">
         {!cap ? (
-          <div role="status" aria-label="Memuat kapasitas port" className="flex flex-col gap-3 py-2">
-            {[0, 1, 2].map((i) => <Skeleton key={i} width="100%" height={40} radius={2} />)}
-            <span className="sr-only">Memuat kapasitas port…</span>
-          </div>
+          <DataState
+            label="kapasitas port"
+            loading
+            error={dataErr}
+            onRetry={retryData}
+            skeleton={
+              <div role="status" aria-label="Memuat kapasitas port" className="flex flex-col gap-3 py-2">
+                {[0, 1, 2].map((i) => <Skeleton key={i} width="100%" height={40} radius={2} />)}
+                <span className="sr-only">Memuat kapasitas port…</span>
+              </div>
+            }
+          />
         ) : (
           <>
             {cap.tight.length > 0 ? (
@@ -420,11 +448,19 @@ function InfraPressureCard({ className }: { className?: string }) {
 
       <TabPanel id="spof" value={tab} idPrefix="overview-infra" className="flex flex-1 flex-col gap-3">
         {!risks ? (
-          <div role="status" aria-label="Memuat analisis SPOF" className="flex flex-col gap-3 py-2">
-            <Skeleton width={144} height={36} radius={2} />
-            <Skeleton width="100%" height={40} radius={2} />
-            <span className="sr-only">Memuat analisis SPOF…</span>
-          </div>
+          <DataState
+            label="analisis SPOF"
+            loading
+            error={dataErr}
+            onRetry={retryData}
+            skeleton={
+              <div role="status" aria-label="Memuat analisis SPOF" className="flex flex-col gap-3 py-2">
+                <Skeleton width={144} height={36} radius={2} />
+                <Skeleton width="100%" height={40} radius={2} />
+                <span className="sr-only">Memuat analisis SPOF…</span>
+              </div>
+            }
+          />
         ) : !risks.length ? (
           <EmptyState
             isCompact
@@ -463,7 +499,6 @@ function InfraPressureCard({ className }: { className?: string }) {
 export default function Overview() {
   const err = useMetrics((s) => s.error)
   const has = useMetrics((s) => !!s.summary)
-  const dataErr = useDataStore((s) => s.error)
 
   // Satu aksi sekunder per area: ekspor laporan adalah satu-satunya tombol di header
   const exportLink = (
@@ -496,15 +531,6 @@ export default function Overview() {
         <div className="lg:hidden">
           <RangeControl block />
         </div>
-
-        {dataErr && (
-          <ErrorState
-            title="Gagal memuat data peta"
-            description={dataErr}
-            retryLabel="Muat ulang"
-            onRetry={() => void useDataStore.getState().load()}
-          />
-        )}
 
         {err && !has && (
           <ErrorState

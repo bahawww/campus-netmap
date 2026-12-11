@@ -52,7 +52,7 @@ export function DeviceHistorySkeleton() {
 
 export function MonitoringSkeleton() {
   return (
-    <div role="status" aria-label="Memuat dashboard monitoring" className="space-y-4 p-6 pt-16">
+    <div role="status" aria-label="Memuat dashboard monitoring" className="space-y-4">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Skeleton width="100%" height={96} />
         <Skeleton width="100%" height={96} />

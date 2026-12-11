@@ -19,8 +19,9 @@ import { PageHeader } from '../components/PageHeader'
 import { ListRow, Meta } from '../components/Row'
 import { ListSkeleton, SplitEmpty, SplitOption, SplitPane } from '../components/SplitPane'
 import { PanelSkeleton } from '../components/Skeletons'
+import { DataState } from '../components/DataState'
 import { cx } from '../ui'
-import { useDataStore } from '../dataStore'
+import { retryData, useDataStore } from '../dataStore'
 import { countStatus, effStatus, useLiveDevices, type St } from '../live'
 import { refreshMetrics, useMetrics } from '../metrics/client'
 import { nearlyFull, portUsage, type PortUse } from '../ports'
@@ -351,7 +352,14 @@ export default function Devices({ id }: { id?: string }) {
   )
 
   const list = !data ? (
-    <ListSkeleton label="Memuat daftar perangkat" />
+    <DataState
+      label="daftar perangkat"
+      loading
+      error={dataErr}
+      onRetry={retryData}
+      className="mx-(--split-x) my-3"
+      skeleton={<ListSkeleton label="Memuat daftar perangkat" />}
+    />
   ) : !all.length ? (
     <div className="px-(--split-x) py-3">
       <EmptyState
@@ -414,7 +422,7 @@ export default function Devices({ id }: { id?: string }) {
         detailLabel="Detail perangkat"
         listHeader={
           <>
-            {dataErr && (
+            {dataErr && data && (
               <Banner
                 status="error"
                 collapsible={false}

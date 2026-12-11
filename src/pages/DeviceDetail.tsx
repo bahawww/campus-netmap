@@ -1,6 +1,7 @@
 // Detail perangkat kanonis, dirender di panel kanan halaman Perangkat (/perangkat/:id): identitas, status alarm aktif,
 // telemetri, analisis AI adaptif, lokasi di digital twin (tanpa membocorkan seleksi global ke /digital-twin), info perangkat,
 // port SNMP, dan rekomendasi. Satu kolom: lebar panel tergantung layar, bukan tata letak 12 kolom.
+import { DataState } from '../components/DataState'
 import { Fragment, useCallback, useEffect, useState, type AnchorHTMLAttributes } from 'react'
 import { MapProvider } from 'react-map-gl/maplibre'
 import { ArrowRight, Check, Copy, Map as MapIcon } from '../icons'
@@ -22,7 +23,7 @@ import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Table } from '@astryxdesign/core/Table'
 import { Tab, TabList } from '@astryxdesign/core/TabList'
 import { toast } from '../toast'
-import { useDataStore } from '../dataStore'
+import { retryData, useDataStore } from '../dataStore'
 import { AreaChart } from '../formwork/AreaChart'
 import { type Tone } from '../formwork/styles'
 import { Panel } from '../components/Panel'
@@ -108,6 +109,7 @@ function useSettled(key: string, ms: number) {
 
 function Location({ id, d }: { id: string; d: Detail }) {
   const data = useDataStore((s) => s.data)
+  const dataErr = useDataStore((s) => s.error)
   const settled = useSettled(id, 250)
   const f = data?.devices.features.find((x) => x.properties.id === id)
   const fId = f?.properties.id
@@ -155,10 +157,19 @@ function Location({ id, d }: { id: string; d: Detail }) {
         style={{ viewTransitionName: 'netmap-map' }}
       >
         {!data || !settled ? (
-          <div role="status" aria-label="Memuat lokasi peta" className="h-full w-full">
-            <Skeleton height="100%" radius={2} />
-            <span className="sr-only">Memuat lokasi peta…</span>
-          </div>
+          <DataState
+            label="lokasi peta"
+            loading
+            error={dataErr}
+            onRetry={retryData}
+            className="m-3"
+            skeleton={
+              <div role="status" aria-label="Memuat lokasi peta" className="h-full w-full">
+                <Skeleton height="100%" radius={2} />
+                <span className="sr-only">Memuat lokasi peta…</span>
+              </div>
+            }
+          />
         ) : f ? (
           <MapProvider>
             <MapView {...data} preview initialCamera={{ center: f.geometry.coordinates as [number, number], zoom: 19.5 }} />

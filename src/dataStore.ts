@@ -12,7 +12,7 @@ import { pinOps } from './dataPins'
 import { bulkOps, type DevicePatch, type MoveItem, type MoveResult, type NewLink } from './dataBulk'
 import { cableGrid, routeOnGrid, type CableGrid } from './cableRoute'
 import { authed } from './live'
-import { LOCAL, SEED, logArr, maps, me, undoManager, whenSynced, ydoc } from './collab'
+import { LOCAL, SEED, logArr, maps, me, provider, undoManager, whenSynced, ydoc } from './collab'
 import { uid } from './uid'
 import { VIEW_NAME_MAX, normalizeTwinView, type TwinView, type TwinViewState } from './twinView'
 
@@ -785,3 +785,12 @@ export const useDataStore = create<DataState>()((set, get) => {
     }), // lengkapi id/denah data lama
   }
 })
+
+// Coba lagi dari layar (DataState): kalau galat, muat ulang; kalau masih menunggu sinkron, sambung ulang
+// WebSocket supaya sinkron dimulai lagi (load() yang sedang berjalan tetap menunggu hasilnya)
+export const retryData = () => {
+  const s = useDataStore.getState()
+  if (s.error || !started) { void s.load(); return }
+  provider.disconnect()
+  provider.connect()
+}
