@@ -1,5 +1,5 @@
 // Frame NetTwin di atas Astryx: AppShell + TopNav + SideNav, MobileNav otomatis di bawah lg. Props halaman (crumbs, actions, bleed) tetap sama.
-import { createContext, lazy, Suspense, useContext, useSyncExternalStore, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
+import { createContext, lazy, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import { AppShell } from '@astryxdesign/core/AppShell'
 import { Badge } from '@astryxdesign/core/Badge'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
@@ -37,6 +37,7 @@ import { ROLE } from '../account/roles'
 import type { Tone } from '../formwork/styles'
 import { useTheme, type ThemeMode } from '../theme'
 import { useEditRail } from './editRail'
+import { usePhone } from './phone'
 import { BottomNav, isActive, subGroupFor, SubSwitch } from './BottomNav'
 
 // CommandPalette menarik yjs/editorStore: dimuat malas, di-prefetch saat idle dan saat Ctrl/Cmd+K pertama
@@ -97,10 +98,7 @@ const ssSet = (k: string, v: string) => { try { sessionStorage.setItem(k, v) } c
 const NARROW_MQ = '(min-width: 1024px) and (max-width: 1279.98px)'
 const isNarrow = () => typeof matchMedia === 'function' && matchMedia(NARROW_MQ).matches
 const railCollapsed = (narrow: boolean) => (narrow ? (ssGet('fw.rail.narrow') ?? '1') === '1' : lsGet('fw.rail') === '1')
-// Di bawah lg AppShell memakai bilah ponsel yang hanya menampilkan `heading`, bukan startContent: judul halaman lewat heading
-const PHONE_MQ = '(max-width: 1023.98px)'
-const subPhone = (cb: () => void) => { if (typeof matchMedia !== 'function') return () => {}; const mq = matchMedia(PHONE_MQ); mq.addEventListener('change', cb); return () => mq.removeEventListener('change', cb) }
-const isPhone = () => typeof matchMedia === 'function' && matchMedia(PHONE_MQ).matches
+// Di bawah lg AppShell memakai bilah ponsel yang hanya menampilkan `heading`, bukan startContent: judul halaman lewat heading (usePhone)
 const refitMap = () => window.dispatchEvent(new Event('resize')) // MapLibre perlu tahu kontainernya berubah lebar
 
 // Pintasan lewat router SPA; SideNavItem/Breadcrumb meneruskan MouseEvent dari tautan yang sama
@@ -481,7 +479,7 @@ export function ShellFrame({ children }: { children: ReactNode }) {
   }, [page])
 
   const last = normalizedCrumbs.length - 1
-  const phone = useSyncExternalStore(subPhone, isPhone, () => false)
+  const phone = usePhone()
   return (
     <>
       {/* Navbar bawah dalam alur normal: AppShell mengisi sisa tinggi, bukan 100dvh penuh */}

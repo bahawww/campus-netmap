@@ -32,6 +32,7 @@ export function BottomNav() {
         {ITEMS.map(({ href, label, icon: Ic, on }) => {
           const active = on.some((p) => isActive(path, p))
           const n = href === '/alarm' ? openAlarms : 0
+          const center = href === '/digital-twin'
           return (
             <li key={href} className="flex">
               <a
@@ -40,13 +41,20 @@ export function BottomNav() {
                 aria-current={active ? 'page' : undefined}
                 aria-label={n > 0 ? `${label}, ${n} terbuka` : undefined}
                 className={cx(
-                  'relative flex flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 text-micro font-title transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) select-none [-webkit-tap-highlight-color:transparent] focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-(--color-accent)',
+                  'group relative flex flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 text-micro font-title transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) select-none [-webkit-tap-highlight-color:transparent] focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-(--color-accent)',
                   active ? 'text-(--color-accent)' : 'text-(--color-muted) active:text-(--color-fg)',
                 )}
               >
-                <span className={cx('grid h-7 w-14 place-items-center rounded-full transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out)', active && 'bg-(--color-surface-accent)')}>
-                  <Ic aria-hidden="true" className="size-5" />
-                </span>
+                {center ? (
+                  // Digital twin: tombol bulat aksen yang naik dari navbar, cincin warna latar memisahkannya dari garis atas
+                  <span className={cx('-mt-6 grid size-13 place-items-center rounded-full bg-(--color-accent-fill) text-(--color-on-fill) shadow-float ring-4 ring-(--color-bg) transition-transform duration-(--motion-dur-fast) ease-(--motion-ease-out) group-active:scale-95 [@media(max-height:500px)]:-mt-3 [@media(max-height:500px)]:size-10')}>
+                    <Ic aria-hidden="true" className="size-6 [@media(max-height:500px)]:size-5" />
+                  </span>
+                ) : (
+                  <span className={cx('grid h-7 w-14 place-items-center rounded-full transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out)', active && 'bg-(--color-surface-accent)')}>
+                    <Ic aria-hidden="true" className="size-5" />
+                  </span>
+                )}
                 <span className="[@media(max-height:500px)]:sr-only">{label}</span>
                 {n > 0 && (
                   <span aria-hidden="true" className="absolute top-1.5 left-[calc(50%+10px)] min-w-4 rounded-full bg-(--color-error-fill) px-1 text-center text-micro leading-4 text-(--color-on-fill) tabular-nums">{n > 99 ? '99+' : n}</span>
