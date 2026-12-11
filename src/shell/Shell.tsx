@@ -29,12 +29,12 @@ import { cachedRole, useMe, useSync } from '../collab'
 import '../rejectNotice'
 import { fmtAgo, refreshLive, SOURCE_NAME, useLive } from '../live'
 import { fmtAge, refreshMetrics, useMetrics, useSyncAge } from '../metrics/client'
+import { CONNECTION, useConnection } from '../connection'
 import { isSectionChange, onLinkClick, useRoute } from '../router'
 import { createPortal } from 'react-dom'
 import { cx, floating } from '../ui'
 import { Avatar } from '../account/Avatar'
 import { ROLE } from '../account/roles'
-import type { Tone } from '../formwork/styles'
 import { useTheme, type ThemeMode } from '../theme'
 import { useEditRail } from './editRail'
 import { usePhone } from './phone'
@@ -196,8 +196,7 @@ function StatusPill() {
   const wrapRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
 
-  const dummy = useMetrics((s) => s.summary?.source === 'dummy')
-  const summaryKnown = useMetrics((s) => s.summary !== undefined)
+  const conn = useConnection()
   const metricsErr = useMetrics((s) => s.error)
   const pollSec = useMetrics((s) => s.summary?.pollSec ?? 30)
   const syncAge = useSyncAge()
@@ -232,41 +231,22 @@ function StatusPill() {
     }
   }, [open])
 
-  const offline = !!metricsErr || (liveEnabled && !liveOk) || collabStatus === 'offline'
-  const stale = !offline && liveEnabled && liveStale
-  // Sumber metrik (Live atau Data contoh) belum diketahui: titik dan label disembunyikan (tetap memakan tempat) sampai ringkasan pertama atau galat metrik tiba, maks 1,5 dtk
-  const [waited, setWaited] = useState(false)
-  useEffect(() => { const t = setTimeout(() => setWaited(true), 1500); return () => clearTimeout(t) }, [])
-  const pending = !summaryKnown && !metricsErr && !waited
-
-  let label: string
-  let tone: Tone
-  if (offline) {
-    label = 'Offline'
-    tone = 'error'
-  } else if (stale) {
-    label = 'Data basi'
-    tone = 'warning'
-  } else if (dummy) {
-    label = 'Data contoh'
-    tone = 'neutral'
-  } else {
-    label = 'Live'
-    tone = 'success'
-  }
+  // Label, nada, dan teks pembaca layar dari satu store (F5); selama memeriksa titik disembunyikan tapi lebarnya dicadangkan
+  const { label, tone } = conn
+  const pending = conn.key === 'checking'
 
   // Label terakhir yang stabil (Live / Data contoh) diingat per peramban untuk cadangan lebar saat muat berikutnya
   const [lastLabel] = useState(() => { try { return localStorage.getItem('fw.status.label') ?? 'Data contoh' } catch { return 'Data contoh' } })
-  useEffect(() => { if (!pending && (label === 'Live' || label === 'Data contoh')) try { localStorage.setItem('fw.status.label', label) } catch { /* penyimpanan diblokir */ } }, [pending, label])
+  useEffect(() => { if (label === 'Live' || label === 'Data contoh') try { localStorage.setItem('fw.status.label', label) } catch { /* penyimpanan diblokir */ } }, [label])
 
-  const liveDetail = dummy
-    ? 'Data contoh (dummy)'
+  const liveDetail = conn.key === 'demo'
+    ? CONNECTION.demo.description
     : !liveEnabled
       ? `${SOURCE_NAME[liveSource]} (dimatikan)`
       : !liveOk
         ? `${SOURCE_NAME[liveSource]} (terputus)`
         : liveStale
-          ? `${SOURCE_NAME[liveSource]} (basi)`
+          ? `${SOURCE_NAME[liveSource]} (tertunda)`
           : `${SOURCE_NAME[liveSource]} (${liveSeen ? `${fmtAgo(liveSeen)} lalu` : 'aktif'})`
 
   const metricsDetail = metricsErr
@@ -322,9 +302,10 @@ function StatusPill() {
             <span className="font-title text-(--color-fg)">Status koneksi</span>
             <Badge variant={tone} label={label} />
           </div>
+          <p className="mb-3 text-caption text-(--color-muted)">{conn.description}</p>
           <dl className="flex flex-col gap-2 text-caption">
             <div className="flex items-start justify-between gap-3">
-              <dt className="shrink-0 text-(--color-muted)">Ping live</dt>
+              <dt className="shrink-0 text-(--color-muted)">Status perangkat</dt>
               <dd className="min-w-0 text-right text-(--color-fg)">{liveDetail}</dd>
             </div>
             <div className="flex items-start justify-between gap-3">
@@ -332,7 +313,7 @@ function StatusPill() {
               <dd className={cx('min-w-0 text-right tabular-nums', metricsErr ? 'text-(--color-error)' : 'text-(--color-fg)')}>{metricsDetail}</dd>
             </div>
             <div className="flex items-start justify-between gap-3">
-              <dt className="shrink-0 text-(--color-muted)">Kolaborasi Yjs</dt>
+              <dt className="shrink-0 text-(--color-muted)">Sinkronisasi tim</dt>
               <dd className={cx('min-w-0 text-right', collabStatus === 'offline' ? 'text-(--color-error)' : 'text-(--color-fg)')}>{collabDetail}</dd>
             </div>
           </dl>

@@ -49,7 +49,7 @@ describe('b8fd241 alarm: angka 0 tidak nyasar di detail', () => {
 describe('caafcfb shell: badge Live mengikuti status sinkron', () => {
   const pill = () => screen.getByRole('button', { name: /Status koneksi/ }).textContent
   const setup = (m: { error?: string }, l: { ok: boolean; enabled: boolean }, sync: 'online' | 'offline') => {
-    useMetrics.setState({ error: m.error, summary: undefined })
+    useMetrics.setState({ error: m.error, summary: { source: 'snmp' } as never })
     useLive.setState({ ...l, stale: false })
     useSync.setState({ status: sync })
     render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
@@ -62,6 +62,15 @@ describe('caafcfb shell: badge Live mengikuti status sinkron', () => {
     setup({}, { ok: false, enabled: false }, 'online'); expect(pill()).toBe('Live')
   })
   it('kolaborasi terputus: Offline', () => { setup({}, { ok: true, enabled: true }, 'offline'); expect(pill()).toBe('Offline') })
+  it('F5: sumber belum diketahui, teks terlihat dan teks pembaca layar sama (Memeriksa)', () => {
+    useMetrics.setState({ error: undefined, summary: undefined })
+    useLive.setState({ ok: true, enabled: true, stale: false })
+    useSync.setState({ status: 'online' })
+    render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
+    const btn = screen.getByRole('button', { name: /Status koneksi/ })
+    expect(btn.textContent).toBe('Memeriksa')
+    expect(btn.getAttribute('aria-label')).toContain('Memeriksa')
+  })
 })
 
 describe('e3ad5b6 shell: isi halaman ada di <main> Astryx di semua mode bleed', () => {

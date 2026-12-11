@@ -7,6 +7,7 @@ import type { ExpressionSpecification } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { ErrorState } from '../components/ErrorState'
+import { CONNECTION } from '../connection'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { CardListSkeleton } from '../components/Skeletons'
 import { Button } from '@astryxdesign/core/Button'
@@ -169,7 +170,7 @@ export default function MapPanel({ className }: { className?: string }) {
       footer={
         <>
           <span className="text-caption text-(--color-muted)">Klik gedung untuk membuka digital twin dengan gedung itu terpilih</span>
-          {dummy && <span className="text-caption text-(--color-muted)">Data contoh</span>}
+          {dummy && <span className="text-caption text-(--color-muted)">{CONNECTION.demo.label}</span>}
         </>
       }
     >
