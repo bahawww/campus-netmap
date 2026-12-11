@@ -115,9 +115,46 @@ describe('MCP: gedung, lantai, tangga', () => {
     ok(doc, [{ op: 'delete_room', room: stairs()[1].id as string }])
     expect(stairs()).toEqual([])
   })
+
+  it('move_stair: jejak baru di semua salinan, sifat tetap; dua tangga boleh bertukar tempat dalam satu rencana', () => {
+    const doc = baseDoc()
+    ok(doc, [{ op: 'add_building', name: 'T', rect: { center: at(100, 100), widthM: 20, depthM: 20 }, floors: 3 }])
+    // dua potongan tangga bersebelahan seperti data GKT: lajur 4 × 3 m dan bordes landai 2 × 3 m, di lantai 0..2
+    const bid = bld(doc, 'T').id, o: Pt = [90, 90]
+    const put = (sid: string, name: string, x0: number, x1: number, extra: Record<string, unknown> = {}) => doc.transact(() => {
+      for (const level of [0, 1, 2]) {
+        const id = `${sid}-${level}`, pts = [at(o[0] + x0, o[1]), at(o[0] + x1, o[1]), at(o[0] + x1, o[1] + 3), at(o[0] + x0, o[1] + 3)]
+        doc.getMap('rooms').set(id, { type: 'Feature', properties: { id, building: bid, level, kind: 'stair', name, stair: sid, ...extra }, geometry: { type: 'Polygon', coordinates: [[...pts, pts[0]]] } })
+      }
+    })
+    put('sL', 'Lajur', 0, 4)
+    put('sB', 'Bordes', 4, 6, { ramp: true })
+    const rooms = () => [...doc.getMap('rooms').values()] as { properties: Record<string, unknown>; geometry: { coordinates: Pt[][] } }[]
+    const of = (name: string) => rooms().filter((r) => r.properties.name === name)
+    const x0 = (name: string) => of(name).map((r) => Math.min(...r.geometry.coordinates[0].map((q) => q[0])))
+    const before = x0('Lajur')[0]
+    const r = ok(doc, [
+      { op: 'move_stair', stair: 'sB-1', polygon: [at(90, 90), at(92, 90), at(92, 93), at(90, 93)] },
+      { op: 'move_stair', stair: 'sL-0', polygon: [at(92, 90), at(96, 90), at(96, 93), at(92, 93)] },
+    ])
+    expect(r.changes.length).toBe(6)
+    expect(new Set(x0('Bordes').map((x) => x.toFixed(9))).size).toBe(1)
+    expect(x0('Bordes')[0]).toBeLessThan(x0('Lajur')[0])
+    expect(x0('Lajur')[0]).toBeGreaterThan(before)
+    expect(of('Bordes').every((b) => b.properties.ramp === true && b.properties.kind === 'stair')).toBe(true)
+    expect(of('Lajur').map((b) => b.properties.level).sort()).toEqual([0, 1, 2])
+    expect(errOf(doc, [{ op: 'move_stair', stair: 'R1', polygonM: [[0, 0], [2, 0], [2, 2], [0, 2]] }])).toContain('bukan tangga')
+    expect(errOf(doc, [{ op: 'move_stair', stair: 'sL-2', polygon: [at(105, 105), at(130, 105), at(130, 108), at(105, 108)] }])).toContain('di luar denah')
+  })
 })
 
 describe('MCP: geometri ruangan', () => {
+  it('sisi ruangan yang lewat tepat di titik sudut cekung denah (selisih pembulatan < 1 mm) diterima, yang keluar tetap ditolak', () => {
+    const doc = baseDoc()
+    // sisi atas y ≈ 10 melewati sudut cekung (10, 10): kanan menempel tepi bawah, kiri masuk kaki atas gedung L
+    ok(doc, [{ op: 'add_room', building: 'B1', level: 0, name: 'Pas Sudut', kind: 'corridor', polygonM: [[12, 2], [18, 2], [18, 10.0005], [12.5, 10.0005], [8, 10.0005], [8, 6]] }])
+    expect(errOf(doc, [{ op: 'add_room', building: 'B1', level: 0, name: 'Keluar', kind: 'corridor', polygonM: [[22, 2], [28, 2], [28, 12], [22, 12]] }])).toMatch(/di luar|keluar/)
+  })
   it('ruangan yang memotong lekuk gedung cekung ditolak walau semua sudutnya di dalam', () => {
     const doc = baseDoc()
     // sudut (2,8), (38,8), (38,9)... semua di dalam L, tapi sisi (8,28)->... memotong takik? pakai segitiga dari kaki bawah ke kaki atas
