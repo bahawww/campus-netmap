@@ -24,6 +24,12 @@ import { Table, pixel, proportional, useTableSortable } from '@astryxdesign/core
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { ListRow, Meta, Ticker } from '../components/Row'
 import { EmptyFigure } from '../components/EmptyFigure'
+import { IconButton } from '@astryxdesign/core/IconButton'
+import { Tooltip } from '@astryxdesign/core/Tooltip'
+import { Info } from '../icons'
+
+// H11: rincian model di tooltip, bukan di subjudul
+const MODEL_HINT = `Model isolation forest per perangkat. Skor 0 sampai 1, ditandai anomali mulai ${num(0.8, 2)}. Kritis mulai ${num(0.9, 2)}.`
 
 type SevFilter = 'semua' | 'critical' | 'warning'
 type StateFilter = 'semua' | 'aktif' | 'ditangani' | 'ditutup'
@@ -136,7 +142,7 @@ export default function Anomalies() {
       width: pixel(104),
       renderCell: (x: AnomalyRecord) => (
         <span className="inline-flex items-center gap-2 text-caption text-(--color-fg)">
-          <StatusDot variant={sevDot(x.severity)} label={sevLabel(x.severity)} />
+          <span aria-hidden="true" className="inline-flex"><StatusDot variant={sevDot(x.severity)} label={sevLabel(x.severity)} /></span>
           {sevLabel(x.severity)}
         </span>
       ),
@@ -159,7 +165,7 @@ export default function Anomalies() {
       width: pixel(96),
       renderCell: (x: AnomalyRecord) => (
         <span className="inline-flex items-center gap-2 text-caption text-(--color-fg)">
-          <StatusDot variant={stateDot(x)} label={anomalyStateLabel(x.state)} />
+          <span aria-hidden="true" className="inline-flex"><StatusDot variant={stateDot(x)} label={anomalyStateLabel(x.state)} /></span>
           {anomalyStateLabel(x.state)}
         </span>
       ),
@@ -185,7 +191,14 @@ export default function Anomalies() {
       <div className="mx-auto flex max-w-[1440px] flex-col gap-6">
         <PageHeader
           title="Anomali AI"
-          subtitle={`Deteksi perilaku menyimpang per perangkat berbasis model isolation forest (ambang skor ${num(0.8, 2)}).`}
+          subtitle={
+            <span className="inline-flex items-center gap-1">
+              Perangkat yang perilakunya menyimpang dari kebiasaan, dideteksi otomatis.
+              <Tooltip content={MODEL_HINT}>
+                <IconButton label="Tentang model deteksi" variant="ghost" size="sm" icon={<Info aria-hidden="true" className="size-4" />} />
+              </Tooltip>
+            </span>
+          }
           actions={h && (
             <Meta
               className="tabular-nums"
@@ -266,11 +279,7 @@ export default function Anomalies() {
             }
             footer={
               // Panel < 28rem (ponsel): dua baris tanpa titik, bukan satu baris yang terpotong
-              <span className="flex min-w-0 flex-col @md:flex-row">
-                <Meta items={['Sumbu Y mulai dari 0']} />
-                <span aria-hidden="true" className="mx-1.5 hidden text-caption text-(--color-subtle) @md:inline">·</span>
-                <Meta items={['Model: isolation forest per perangkat']} />
-              </span>
+              <Meta items={['Sumbu Y mulai dari 0']} />
             }
           >
             {h ? (
@@ -310,10 +319,10 @@ export default function Anomalies() {
                       href={devicePath(a.device)}
                       onClick={(e) => onLinkClick(e)}
                       className="-mx-2 rounded-ctl px-2 py-3 transition-[background-color] duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface-2)/60"
-                      lead={<StatusDot variant={sevDot(a.severity)} label={sevLabel(a.severity)} />}
+                      lead={<span aria-hidden="true" className="inline-flex"><StatusDot variant={sevDot(a.severity)} label={sevLabel(a.severity)} /></span>}
                       emphasis
-                      title={a.title}
-                      meta={<Meta items={[a.deviceName, `${formatDurationMin(a.durationMin)} berjalan`]} />}
+                      title={`${a.title} di ${a.deviceName}`}
+                      meta={<Meta items={[`${formatDurationMin(a.durationMin)} berjalan`]} />}
                       trail={<span className={cx('font-figure', scoreCls(a))}>{num(a.score, 2)}</span>}
                       trailSub={sevLabel(a.severity)}
                     />
@@ -407,11 +416,11 @@ export default function Anomalies() {
                           href={devicePath(x.device)}
                           onClick={(e) => onLinkClick(e)}
                           className="-mx-2 rounded-ctl px-2 py-3 transition-[background-color] duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface-2)/60"
-                          lead={<StatusDot variant={stateDot(x)} label={anomalyStateLabel(x.state)} />}
+                          lead={<span aria-hidden="true" className="inline-flex"><StatusDot variant={stateDot(x)} label={anomalyStateLabel(x.state)} /></span>}
                           emphasis={x.state === 'aktif'}
-                          title={x.title}
+                          title={`${x.title} di ${x.deviceName}`}
                           // Dua baris meta: empat butir satu baris meluber ke kolom skor di layar sempit (OVERLAP)
-                          meta={<><Meta items={[x.deviceName, when(x.t)]} /><Meta items={[anomalyStateLabel(x.state), personName(x.handler)]} /></>}
+                          meta={<><Meta items={[when(x.t)]} /><Meta items={[anomalyStateLabel(x.state), personName(x.handler)]} /></>}
                           trail={<span className={scoreCls(x)}>{num(x.score, 2)}</span>}
                           trailSub={formatDurationMin(x.durationMin)}
                         />
