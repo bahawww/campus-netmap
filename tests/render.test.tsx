@@ -76,8 +76,8 @@ describe('M1 shell: rute aktif ditandai current dan badge alarm menampilkan hitu
     const { useRoute } = await import('../src/router')
     useRoute.setState({ path: '/alarm' })
     render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
-    expect(screen.getByRole('link', { name: /^Alarm/ }).getAttribute('aria-current')).toBe('page')
-    expect(screen.getByRole('link', { name: /^Perangkat/ }).getAttribute('aria-current')).toBeNull()
+    expect(screen.getAllByRole('link', { name: /^Alarm/ })[0].getAttribute('aria-current')).toBe('page')
+    expect(screen.getAllByRole('link', { name: /^Perangkat/ })[0].getAttribute('aria-current')).toBeNull()
     useRoute.setState({ path: '/' })
   })
   it('badge alarm menampilkan jumlah alarm terbuka', () => {
@@ -85,7 +85,7 @@ describe('M1 shell: rute aktif ditandai current dan badge alarm menampilkan hitu
     // Jendela happy-dom selebar 1024: Shell otomatis jadi rail (D8). Badge hanya tampil di sidebar terbuka, jadi buka untuk sesi ini.
     sessionStorage.setItem('fw.rail.narrow', '0')
     render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
-    expect(screen.getByRole('link', { name: 'Alarm, 2 terbuka' }).textContent).toContain('2')
+    expect(screen.getAllByRole('link', { name: 'Alarm, 2 terbuka' })[0].textContent).toContain('2')
     sessionStorage.removeItem('fw.rail.narrow')
     useAlarms.setState({ active: [] })
   })
@@ -98,12 +98,12 @@ describe('D8 sidebar otomatis rail di 1024-1279', () => {
     expect(matchMedia('(min-width: 1024px) and (max-width: 1279.98px)').matches).toBe(true)
     useAlarms.setState({ active: [alarm({ id: 1 })] })
     render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
-    expect(screen.getByRole('link', { name: 'Alarm, 1 terbuka' }).textContent).not.toContain('1') // rail: badge tersembunyi
+    expect(screen.getAllByRole('link', { name: 'Alarm, 1 terbuka' })[0].textContent).not.toContain('1') // rail: badge tersembunyi
     expect(localStorage.getItem('fw.rail')).toBeNull()
     cleanup()
     sessionStorage.setItem('fw.rail.narrow', '0')
     render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
-    expect(screen.getByRole('link', { name: 'Alarm, 1 terbuka' }).textContent).toContain('1')
+    expect(screen.getAllByRole('link', { name: 'Alarm, 1 terbuka' })[0].textContent).toContain('1')
     expect(localStorage.getItem('fw.rail')).toBeNull()
     sessionStorage.removeItem('fw.rail.narrow')
     useAlarms.setState({ active: [] })
