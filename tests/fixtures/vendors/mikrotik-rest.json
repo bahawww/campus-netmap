@@ -1,0 +1,29 @@
+{
+  "_catatan": "Respons RouterOS v7 REST API tiruan (GET /rest/<menu>). Semua nilai berupa string, seperti aslinya.",
+  "system/identity": { "name": "RT-CORE" },
+  "system/resource": {
+    "architecture-name": "arm64", "board-name": "CCR2004-1G-12S+2XS", "cpu": "ARM64", "cpu-count": "4", "cpu-load": "7",
+    "free-memory": "3221225472", "total-memory": "4294967296", "uptime": "2w3d04:05:06", "version": "7.16.2 (stable)",
+    "platform": "MikroTik"
+  },
+  "system/routerboard": { "routerboard": "true", "model": "CCR2004-1G-12S+2XS", "serial-number": "HE10ABCDEF1", "current-firmware": "7.16.2" },
+  "interface": [
+    { ".id": "*1", "name": "ether1", "default-name": "ether1", "type": "ether", "running": "true", "disabled": "false", "comment": "uplink ISP",
+      "rx-byte": "1000000", "tx-byte": "500000", "rx-error": "0", "tx-error": "0" },
+    { ".id": "*2", "name": "sfp-sfpplus1", "default-name": "sfp-sfpplus1", "type": "ether", "running": "true", "disabled": "false",
+      "rx-byte": "2000000", "tx-byte": "4000000", "rx-error": "2", "tx-error": "0" },
+    { ".id": "*3", "name": "sfp-sfpplus2", "default-name": "sfp-sfpplus2", "type": "ether", "running": "false", "disabled": "true",
+      "rx-byte": "0", "tx-byte": "0", "rx-error": "0", "tx-error": "0" }
+  ],
+  "interface/ethernet": [
+    { ".id": "*1", "name": "ether1", "speed": "1Gbps" },
+    { ".id": "*2", "name": "sfp-sfpplus1", "speed": "10G-baseSR-LR" },
+    { ".id": "*3", "name": "sfp-sfpplus2", "speed": "10G-baseSR-LR" }
+  ],
+  "ip/neighbor": [
+    { ".id": "*A", "interface": "sfp-sfpplus1,bridge", "address4": "10.0.0.2", "mac-address": "D4:CA:6D:11:22:33", "identity": "SW-LAB-1",
+      "platform": "HPE", "interface-name": "Gi1/0/1", "discovered-by": "lldp", "system-description": "HPE OfficeConnect Switch 1920S" },
+    { ".id": "*B", "interface": "ether1", "address4": "10.0.0.3", "mac-address": "48:8F:5A:00:00:01", "identity": "RT-CABANG",
+      "platform": "MikroTik", "board": "RB4011iGS+", "version": "7.15", "interface-name": "ether1", "discovered-by": "mndp,cdp" }
+  ]
+}
