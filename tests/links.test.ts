@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { open, sizeM, type Pt } from '../src/geo'
-import { EXPLODE_DEFAULT, deviceCube, elevation, elevation3d, explodeFactor, floorH3d, FLOOR_H, Z_EXAG, linkScope, riseBetween, setFloorHeights } from '../src/links'
+import { EXPLODE_DEFAULT, deviceCube, elevation, explodeFactor, FLOOR_H, linkScope, renderElevation, riseBetween, setFloorHeights } from '../src/links'
 
 describe('panjang vertikal kabel', () => {
   it('memakai tinggi lantai bawaan 3,5 m', () => {
@@ -18,12 +18,11 @@ describe('panjang vertikal kabel', () => {
     expect(linkScope(d('a', 0), d('a', 1))).toBe('cross-floor')
     expect(linkScope(d('a', 0), d('b', 0))).toBe('backbone')
   })
-  it('eksagerasi 3D hanya di render: elevation asli tetap, elevation3d = asli x faktor default', () => {
+  it('eksagerasi 3D hanya di render: elevation asli tetap, renderElevation = asli x faktor default', () => {
     setFloorHeights([{ id: 'b', floors: [{ level: 0, height: 4 }, { level: 1 }] }])
     expect(elevation('b', 1)).toBe(4)
-    expect(elevation3d('b', 1)).toBeCloseTo(4 * explodeFactor(EXPLODE_DEFAULT))
-    expect(floorH3d('b', 1)).toBe(FLOOR_H * Z_EXAG)
-    expect(elevation3d('b', 0)).toBe(0)
+    expect(renderElevation('b', 1)).toBeCloseTo(4 * explodeFactor(EXPLODE_DEFAULT))
+    expect(renderElevation('b', 0)).toBe(0)
   })
   it('deviceCube: tiang + kepala ~2,2 m di ketinggian lantai, skip basement', () => {
     setFloorHeights([{ id: 'b', floors: [{ level: 0, height: 4 }, { level: 1 }] }])
