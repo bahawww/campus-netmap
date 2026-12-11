@@ -9,8 +9,9 @@
     "start": "node server/index.ts",
     "lint": "oxlint",
     "test": "vitest run && node scripts/check-topology.mts",
+    "test:e2e": "playwright test",
     "test:visual": "SKIP_STATIC=1 bash scripts/ui-gate.sh .scratch/ui-overhaul/baseline-2026-12-01",
-    "typecheck": "tsc -p tsconfig.app.json --noEmit --incremental false && tsc -p tsconfig.node.json --noEmit --incremental false",
+    "typecheck": "tsc -p tsconfig.app.json --noEmit --incremental false && tsc -p tsconfig.node.json --noEmit --incremental false && tsc -p tsconfig.e2e.json --noEmit --incremental false",
     "preview": "vite preview",
     "serve": "vite build && vite preview"
   },
@@ -34,6 +35,7 @@
   },
   "devDependencies": {
     "@astryxdesign/cli": "0.7.17",
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/vite": "^4.3.3",
     "@testing-library/dom": "10.4.1",
     "@testing-library/react": "16.3.2",
