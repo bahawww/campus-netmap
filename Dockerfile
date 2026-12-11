@@ -15,7 +15,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=build /app/dist ./dist
 COPY server ./server
-COPY scripts/probe.mjs ./scripts/probe.mjs
+COPY scripts/probe.mjs scripts/stair-data-fix.mjs ./scripts/
 COPY public/data ./public/data
 RUN mkdir -p /data && chown node:node /data
 USER node

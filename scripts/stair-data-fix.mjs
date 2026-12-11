@@ -1,20 +1,25 @@
 #!/usr/bin/env node
-// Satu kali: pindahkan bordes tangga U inti barat dan inti tengah gedung GKT dari ujung barat ke ujung timur,
-// supaya sama dengan inti timur: naik dari lajur selatan, bordes setengah lantai di timur, lanjut lajur utara.
-// Caranya: setiap potongan tangga inti itu dicerminkan terhadap garis utara-selatan di tengah inti (kotak inti tidak berubah).
-// Hanya tangga yang ID-nya tertulis di bawah yang disentuh, lewat MCP move_stair (semua salinan per lantai ikut).
+// Perbaikan data tangga live lewat MCP (plan_changes lalu apply_changes; server menyimpan versi sebelum menulis, bisa dikembalikan di menu Versi).
+// 1) GKT: bordes tangga U inti barat dan inti tengah dipindah dari ujung barat ke ujung timur, sama dengan inti timur:
+//    naik dari lajur selatan, bordes setengah lantai di timur, lanjut lajur utara. Potongan tangga inti itu dicerminkan
+//    terhadap garis utara-selatan di tengah inti (kotak inti tidak berubah). Hanya ID tangga yang tertulis di bawah yang disentuh.
+// 2) Gedung lain: laporan tangga (lantai, ukuran, landai, peringatan validator). Tidak ditulis.
+// Idempoten: run kedua tidak mengubah apa pun.
 //
-// Pakai:  NETMAP_URL=https://host NETMAP_TOKEN=nmt_… node scripts/gkt-move-landings.mjs            (dry run, tidak menulis)
-//         NETMAP_URL=https://host NETMAP_TOKEN=nmt_… node scripts/gkt-move-landings.mjs --apply    (tulis; server simpan versi dulu)
-// Exit 0 = beres (atau sudah dipindah sebelumnya), 1 = cek gagal, tidak ada yang ditulis, 2 = konfigurasi salah. Token tidak dicetak.
-
-const URL_ = (process.env.NETMAP_URL ?? '').replace(/\/+$/, '')
-const TOKEN = process.env.NETMAP_TOKEN ?? ''
+// Pakai (di dalam kontainer):  NETMAP_MCP_TOKEN=nmt_… node scripts/stair-data-fix.mjs --dry-run   (tidak menulis)
+//                              NETMAP_MCP_TOKEN=nmt_… node scripts/stair-data-fix.mjs             (tulis)
+// NETMAP_URL bawaan http://127.0.0.1:5173. Token juga dari NETMAP_TOKEN atau file NETMAP_MCP_TOKEN_FILE. Token tidak dicetak.
+// Exit 0 = beres, 1 = cek gagal (tidak ada yang ditulis bila gagal sebelum apply), 2 = konfigurasi salah.
+import { readFileSync } from 'node:fs'
+const URL_ = (process.env.NETMAP_URL || 'http://127.0.0.1:5173').replace(/\/+$/, '')
+const tokenFile = process.env.NETMAP_MCP_TOKEN_FILE
+const TOKEN = (process.env.NETMAP_MCP_TOKEN || process.env.NETMAP_TOKEN || (tokenFile ? readFileSync(tokenFile, 'utf8') : '')).trim()
 const BUILDING = process.env.GKT_ID ?? 'r-mx71kpiq7szn'
-const APPLY = process.argv.includes('--apply')
-if (!URL_ || !TOKEN) { console.error('NETMAP_URL dan NETMAP_TOKEN wajib diisi (env)'); process.exit(2) }
+const APPLY = !process.argv.includes('--dry-run')
+if (!TOKEN) { console.error('Token MCP wajib: NETMAP_MCP_TOKEN, NETMAP_TOKEN, atau NETMAP_MCP_TOKEN_FILE (env)'); process.exit(2) }
 const hide = (s) => String(s).split(TOKEN).join('[token]')
 const log = (...a) => console.log(...a.map(hide))
+log(`mode: ${APPLY ? 'TULIS' : 'dry run (tidak menulis)'}, server ${URL_}`)
 const die = (msg) => { console.error(hide(`GAGAL: ${msg}`)); process.exit(1) }
 
 // Tangga GKT per inti (ID dari data live 11 Des 2026). Inti barat lebar 5,84 m, inti tengah 6,41 m.
@@ -55,19 +60,19 @@ async function tool(name, args = {}) {
 }
 
 // ---- Baca tangga GKT di semua lantai
-async function readStairs() {
+async function readStairs(bid = BUILDING) {
   const { data: lb } = await tool('list_buildings')
-  const b = lb.buildings?.find((x) => x.id === BUILDING)
-  if (!b) die(`gedung ${BUILDING} tidak ada`)
+  const b = lb.buildings?.find((x) => x.id === bid)
+  if (!b) die(`gedung ${bid} tidak ada`)
   const groups = new Map() // id tangga → { rooms: [{id, level, polygon}], ramp }
   for (const f of b.floors) {
-    const { isError, data } = await tool('get_floor', { buildingId: BUILDING, level: f.level })
+    const { isError, data } = await tool('get_floor', { buildingId: bid, level: f.level })
     if (isError) die(`get_floor ${f.level}: ${JSON.stringify(data).slice(0, 300)}`)
     for (const r of data.rooms ?? []) {
       if (r.kind !== 'stair') continue
       if (!r.stair) die('server belum memberi id tangga di get_floor: deploy alpha terbaru dulu')
       const g = groups.get(r.stair) ?? { rooms: [], ramp: false }
-      g.rooms.push({ id: r.id, level: f.level, polygon: r.polygon })
+      g.rooms.push({ id: r.id, level: f.level, polygon: r.polygon, polygonM: r.polygonM, name: r.name, shape: r.shape })
       g.ramp ||= !!r.ramp
       groups.set(r.stair, g)
     }
@@ -104,41 +109,68 @@ function inspect(name, core, groups) {
   return { rings, bb, wM, landsAt: cx < mid ? 'barat' : 'timur', landM: ((cx - bb.x0) * mx(lat)).toFixed(2), lands: lands.length }
 }
 
-const { groups } = await readStairs()
-const ops = [], cores = {}
-for (const [name, core] of Object.entries(CORES)) {
-  const c = inspect(name, core, groups)
-  cores[name] = c
-  log(`inti ${name}: ${core.ids.length} tangga, ${c.lands} potongan bordes, lebar ${c.wM.toFixed(2)} m, bordes sekarang di ujung ${c.landsAt} (titik berat ${c.landM} m dari tepi barat)`)
-  if (c.landsAt === 'timur') continue
-  for (const [id, ring] of c.rings) {
-    const roomId = groups.get(id).rooms[0].id
-    ops.push({ op: 'move_stair', stair: roomId, polygon: ring.map((p) => [c.bb.x0 + c.bb.x1 - p[0], p[1]]) })
+// ---- Laporan tangga gedung lain (baca saja)
+async function report() {
+  const { data: lb } = await tool('list_buildings')
+  for (const b of lb.buildings ?? []) {
+    if (b.id === BUILDING) continue
+    const { groups } = await readStairs(b.id)
+    if (!groups.size) continue
+    const v = await tool('validate_map', { building: b.id })
+    const warn = (v.data.warnings ?? []).filter((x) => x.type === 'stair_size')
+    log(`laporan ${b.name}: ${groups.size} tangga, ${warn.length} peringatan ukuran tangga`)
+    for (const [id, g] of groups) {
+      const q = g.rooms[0].polygonM ?? [], xs = q.map((p) => p[0]), ys = q.map((p) => p[1])
+      const size = q.length ? `${(Math.max(...xs) - Math.min(...xs)).toFixed(2)} × ${(Math.max(...ys) - Math.min(...ys)).toFixed(2)} m` : '?'
+      const lv = [...new Set(g.rooms.map((r) => r.level))].sort((a, c) => a - c).join(',')
+      const w = warn.filter((x) => g.rooms.some((r) => r.id === x.id)).map((x) => x.warning)
+      log(`  ${id} "${g.rooms[0].name}" lantai [${lv}] ${size} ${g.rooms[0].shape ?? ''}${g.ramp ? ' landai' : ''}${w.length ? ` | ${w[0]}` : ''}`)
+    }
   }
 }
-if (!ops.length) { log('Semua bordes sudah di ujung timur. Tidak ada yang diubah.'); process.exit(0) }
 
-const p = await tool('plan_changes', { ops })
-if (p.isError || !p.data.planToken) die(`plan_changes: ${JSON.stringify(p.data.errors ?? p.data).slice(0, 1500)}`)
-const moved = (p.data.diff ?? []).filter((d) => d.kind === 'rooms' && d.action === 'ubah').length
-log(`dry run: ${ops.length} op move_stair, ${moved} salinan ruangan tangga berubah. Ringkasan: ${p.data.summary}`)
-for (const w of p.data.warnings ?? []) log(`  peringatan: ${w}`)
-if ((p.data.diff ?? []).some((d) => d.kind !== 'rooms' || d.action !== 'ubah')) die('dry run menyentuh selain ruangan tangga; dibatalkan')
-if (!APPLY) { log('Dry run saja. Jalankan lagi dengan --apply untuk menulis.'); process.exit(0) }
+// ---- GKT: pindah bordes inti barat dan tengah ke ujung timur
+async function gkt() {
+  const { groups } = await readStairs()
+  const ops = [], cores = {}
+  for (const [name, core] of Object.entries(CORES)) {
+    const c = inspect(name, core, groups)
+    cores[name] = c
+    log(`inti ${name}: ${core.ids.length} tangga, ${c.lands} potongan bordes, lebar ${c.wM.toFixed(2)} m, bordes sekarang di ujung ${c.landsAt} (titik berat ${c.landM} m dari tepi barat)`)
+    if (c.landsAt === 'timur') continue
+    for (const [id, ring] of c.rings) {
+      const roomId = groups.get(id).rooms[0].id
+      ops.push({ op: 'move_stair', stair: roomId, polygon: ring.map((p) => [c.bb.x0 + c.bb.x1 - p[0], p[1]]) })
+    }
+  }
+  if (!ops.length) { log('Semua bordes sudah di ujung timur. Tidak ada yang diubah.'); return 0 }
 
-const a = await tool('apply_changes', { planToken: p.data.planToken })
-if (a.isError) die(`apply_changes: ${JSON.stringify(a.data).slice(0, 1500)}`)
-log(`diterapkan: ${a.data.applied} perubahan. Versi sebelum edit: ${a.data.versionId} (bisa dikembalikan di menu Versi).`)
+  const p = await tool('plan_changes', { ops })
+  if (p.isError || !p.data.planToken) die(`plan_changes: ${JSON.stringify(p.data.errors ?? p.data).slice(0, 1500)}`)
+  const moved = (p.data.diff ?? []).filter((d) => d.kind === 'rooms' && d.action === 'ubah').length
+  log(`dry run: ${ops.length} op move_stair, ${moved} salinan ruangan tangga berubah. Ringkasan: ${p.data.summary}`)
+  for (const w of p.data.warnings ?? []) log(`  peringatan: ${w}`)
+  if ((p.data.diff ?? []).some((d) => d.kind !== 'rooms' || d.action !== 'ubah')) die('dry run menyentuh selain ruangan tangga; dibatalkan')
+  if (!APPLY) { log('Dry run saja. Jalankan lagi tanpa --dry-run untuk menulis.'); return 0 }
 
-// Baca balik: bordes kedua inti sekarang di ujung timur, kotak inti tidak berubah
-const after = (await readStairs()).groups
-let bad = 0
-for (const [name, core] of Object.entries(CORES)) {
-  const c = inspect(name, core, after)
-  const sameBox = ['x0', 'x1', 'y0', 'y1'].every((k) => Math.abs(c.bb[k] - cores[name].bb[k]) < 1e-8)
-  log(`sesudah: inti ${name}: bordes di ujung ${c.landsAt}, kotak inti ${sameBox ? 'sama' : 'BERUBAH'}`)
-  if (c.landsAt !== 'timur' || !sameBox) bad++
+  const a = await tool('apply_changes', { planToken: p.data.planToken })
+  if (a.isError) die(`apply_changes: ${JSON.stringify(a.data).slice(0, 1500)}`)
+  log(`diterapkan: ${a.data.applied} perubahan. Versi sebelum edit: ${a.data.versionId} (bisa dikembalikan di menu Versi).`)
+
+  // Baca balik: bordes kedua inti sekarang di ujung timur, kotak inti tidak berubah
+  const after = (await readStairs()).groups
+  let bad = 0
+  for (const [name, core] of Object.entries(CORES)) {
+    const c = inspect(name, core, after)
+    const sameBox = ['x0', 'x1', 'y0', 'y1'].every((k) => Math.abs(c.bb[k] - cores[name].bb[k]) < 1e-8)
+    log(`sesudah: inti ${name}: bordes di ujung ${c.landsAt}, kotak inti ${sameBox ? 'sama' : 'BERUBAH'}`)
+    if (c.landsAt !== 'timur' || !sameBox) bad++
+  }
+  const v = await tool('validate_map', { building: BUILDING })
+  log(`validate_map GKT: ${JSON.stringify(v.data.summary ?? {})}`)
+  return bad ? 1 : 0
 }
-const v = await tool('validate_map', { building: BUILDING })
-log(`validate_map GKT: ${JSON.stringify(v.data.summary ?? {})}`)
-process.exit(bad ? 1 : 0)
+
+const code = await gkt()
+await report()
+process.exit(code)
