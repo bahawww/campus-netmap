@@ -1,0 +1,884 @@
+npm notice run campus-netmap@0.0.0 npx
+npm notice run 'vitest' run
+
+ RUN  v5.0.5 /opt/campus-netmap/.claude/worktrees/opt-m9
+
+Error: connect ECONNREFUSED 127.0.0.1:1
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:2083:16) {
+  errno: -111,
+  code: 'ECONNREFUSED',
+  syscall: 'connect',
+  address: '127.0.0.1',
+  port: 1
+}
+Error: connect ECONNREFUSED 127.0.0.1:1
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:2083:16) {
+  errno: -111,
+  code: 'ECONNREFUSED',
+  syscall: 'connect',
+  address: '127.0.0.1',
+  port: 1
+}
+Error: connect ECONNREFUSED 127.0.0.1:1
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:2083:16) {
+  errno: -111,
+  code: 'ECONNREFUSED',
+  syscall: 'connect',
+  address: '127.0.0.1',
+  port: 1
+}
+ ❯ tests/kiosk.test.ts (15 tests | 1 failed) 2161ms
+   ❯ kontrak keterbacaan Kiosk TV/proyektor (Opsi 0) (7)
+     × render SSR menghasilkan landmark <h1>, konten bahasa Indonesia, dan tombol tema tanpa error 2131ms
+Error: connect ECONNREFUSED 127.0.0.1:1
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:2083:16) {
+  errno: -111,
+  code: 'ECONNREFUSED',
+  syscall: 'connect',
+  address: '127.0.0.1',
+  port: 1
+}
+DOMException [AbortError]: The operation was aborted.
+    at Fetch.onAsyncTaskManagerAbort (file:///opt/campus-netmap/.claude/worktrees/opt-int/node_modules/happy-dom/lib/fetch/Fetch.js:546:23)
+    at Object.<anonymous> (file:///opt/campus-netmap/.claude/worktrees/opt-int/node_modules/happy-dom/lib/fetch/Fetch.js:416:101)
+    at AsyncTaskManager.abortAll (file:///opt/campus-netmap/.claude/worktrees/opt-int/node_modules/happy-dom/lib/async-task-manager/AsyncTaskManager.js:292:30)
+    at AsyncTaskManager.abort (file:///opt/campus-netmap/.claude/worktrees/opt-int/node_modules/happy-dom/lib/async-task-manager/AsyncTaskManager.js:52:21)
+    at DetachedBrowserFrame.abort (file:///opt/campus-netmap/.claude/worktrees/opt-int/node_modules/happy-dom/lib/browser/detached-browser/DetachedBrowserFrame.js:112:58)
+    at DetachedWindowAPI.abort (file:///opt/campus-netmap/.claude/worktrees/opt-int/node_modules/happy-dom/lib/window/DetachedWindowAPI.js:51:35)
+    at teardownWindow (file:///opt/campus-netmap/.claude/worktrees/opt-int/node_modules/vitest/dist/chunks/index.CK-t0WMg.js:1179:22)
+    at Object.teardown (file:///opt/campus-netmap/.claude/worktrees/opt-int/node_modules/vitest/dist/chunks/index.CK-t0WMg.js:1241:10)
+    at file:///opt/campus-netmap/.claude/worktrees/opt-int/node_modules/vitest/dist/chunks/base.CzXt2BO_.js:187:65
+    at Traces.$ (file:///opt/campus-netmap/.claude/worktrees/opt-int/node_modules/vitest/dist/traces.js:143:27)
+GET http://localhost:3000/api/me 401 (Unauthorized)
+GET http://localhost:3000/api/me 401 (Unauthorized)
+Error: connect ECONNREFUSED 127.0.0.1:1
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:2083:16) {
+  errno: -111,
+  code: 'ECONNREFUSED',
+  syscall: 'connect',
+  address: '127.0.0.1',
+  port: 1
+}
+GET http://localhost:3000/api/me 401 (Unauthorized)
+ ❯ tests/floorCopySection.test.tsx (2 tests | 1 failed) 107ms
+   ❯ FloorCopySection (2)
+     × centang lantai lain → "Salin ke N lantai" → laporan dilewati 73ms
+GET http://localhost:3000/api/me 401 (Unauthorized)
+Error: connect ECONNREFUSED 127.0.0.1:1
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:2083:16) {
+  errno: -111,
+  code: 'ECONNREFUSED',
+  syscall: 'connect',
+  address: '127.0.0.1',
+  port: 1
+}
+GET http://localhost:3000/api/me 401 (Unauthorized)
+Error: connect ECONNREFUSED 127.0.0.1:1
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:2083:16) {
+  errno: -111,
+  code: 'ECONNREFUSED',
+  syscall: 'connect',
+  address: '127.0.0.1',
+  port: 1
+}
+GET http://localhost:3000/api/me 401 (Unauthorized)
+ ❯ tests/diff.test.tsx (5 tests | 1 failed) 3228ms
+   ❯ diff unit & UI (HistoryPanel + DiffBar) (5)
+     × HistoryPanel: pemulihan versi yang gagal tidak mengosongkan tumpukan undo klien 3056ms
+DOMException [AbortError]: The operation was aborted.
+    at Fetch.onAsyncTaskManagerAbort (file:///opt/campus-netmap/.claude/worktrees/opt-int/node_modules/happy-dom/lib/fetch/Fetch.js:546:23)
+    at Object.<anonymous> (file:///opt/campus-netmap/.claude/worktrees/opt-int/node_modules/happy-dom/lib/fetch/Fetch.js:416:101)
+    at AsyncTaskManager.abortAll (file:///opt/campus-netmap/.claude/worktrees/opt-int/node_modules/happy-dom/lib/async-task-manager/AsyncTaskManager.js:292:30)
+    at AsyncTaskManager.abort (file:///opt/campus-netmap/.claude/worktrees/opt-int/node_modules/happy-dom/lib/async-task-manager/AsyncTaskManager.js:52:21)
+    at DetachedBrowserFrame.abort (file:///opt/campus-netmap/.claude/worktrees/opt-int/node_modules/happy-dom/lib/browser/detached-browser/DetachedBrowserFrame.js:112:58)
+    at DetachedWindowAPI.abort (file:///opt/campus-netmap/.claude/worktrees/opt-int/node_modules/happy-dom/lib/window/DetachedWindowAPI.js:51:35)
+    at teardownWindow (file:///opt/campus-netmap/.claude/worktrees/opt-int/node_modules/vitest/dist/chunks/index.CK-t0WMg.js:1179:22)
+    at Object.teardown (file:///opt/campus-netmap/.claude/worktrees/opt-int/node_modules/vitest/dist/chunks/index.CK-t0WMg.js:1241:10)
+    at file:///opt/campus-netmap/.claude/worktrees/opt-int/node_modules/vitest/dist/chunks/base.CzXt2BO_.js:187:65
+    at Traces.$ (file:///opt/campus-netmap/.claude/worktrees/opt-int/node_modules/vitest/dist/traces.js:143:27)
+ ❯ tests/phase7.test.ts (6 tests | 1 failed) 26ms
+   ❯ kontrak Fase 7: layar peta & editor (6)
+     × EditorPanel memisahkan tombol "Selesai" dari "Urungkan semua" dan tidak memakai label "Batal edit" 11ms
+GET http://localhost:3000/api/me 401 (Unauthorized)
+GET http://localhost:3000/api/me 401 (Unauthorized)
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/diff.test.tsx > diff unit & UI (HistoryPanel + DiffBar) > HistoryPanel: pemulihan versi yang gagal tidak mengosongkan tumpukan undo klien
+TestingLibraryElementError: Unable to find role="alert"
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<details[39m
+      [33mclass[39m=[32m"group mt-4 border-t border-(--color-border) pt-3"[39m
+      [33mopen[39m=[32m""[39m
+    [36m>[39m
+      [36m<summary[39m
+        [33mclass[39m=[32m"flex cursor-pointer list-none items-center gap-2 text-body font-title text-(--color-muted) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) select-none hover:text-(--color-fg) [&::-webkit-details-marker]:hidden before:inline-block before:text-micro before:text-(--color-subtle) before:transition-transform before:duration-(--motion-dur-fast) before:ease-(--motion-ease-out) before:content-[\"▶\"] group-open:before:rotate-90"[39m
+      [36m>[39m
+        [0mRiwayat & versi[0m
+      [36m</summary>[39m
+      [36m<h3[39m
+        [33mclass[39m=[32m"mt-3 mb-1 text-caption font-title text-(--color-muted)"[39m
+      [36m>[39m
+        [0mVersi data[0m
+      [36m</h3>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"my-2 flex items-center gap-2"[39m
+      [36m>[39m
+        [36m<input[39m
+          [33maria-label[39m=[32m"Nama versi"[39m
+          [33mclass[39m=[32m"min-w-0 w-full rounded-ctl border bg-(--color-bg) text-(--color-fg) placeholder:text-(--color-subtle) transition-[background-color,border-color,color] duration-(--motion-dur-fast) ease-(--motion-ease-out) motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:border-(--color-border) disabled:bg-(--color-surface) disabled:text-(--color-subtle) disabled:opacity-70 pointer-coarse:min-h-11 border-(--color-border-strong) enabled:hover:border-(--color-fg)/70 focus-visible:border-(--color-accent) focus-visible:outline-(--color-accent) aria-invalid:border-(--color-error) aria-invalid:bg-(--color-surface-error)/30 aria-invalid:focus-visible:outline-(--color-error) h-8 px-3 text-body"[39m
+          [33mplaceholder[39m=[32m"Nama versi (mis. sebelum bimbingan)"[39m
+          [33mvalue[39m=[32m""[39m
+        [36m/>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"inline-flex cursor-pointer items-center justify-center rounded-ctl border font-title whitespace-nowrap select-none transition-[background-color,border-color,color,opacity,transform] duration-(--motion-dur-fast) ease-(--motion-ease-out) motion-reduce:transition-none enabled:active:scale-[0.98] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 disabled:cursor-default disabled:opacity-50 pointer-coarse:min-h-11 [&_svg]:shrink-0 border-(--color-border-strong) bg-(--color-bg) text-(--color-fg) enabled:hover:border-(--color-fg)/50 enabled:hover:bg-(--color-surface) enabled:active:bg-(--color-surface-2) h-8 gap-2 px-3 text-body [&_svg]:size-4"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [0mSimpan versi[0m
+        [36m</button>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"my-2 flex flex-col gap-1.5 rounded-ctl border border-(--color-border-strong) bg-(--color-surface) p-2.5 text-caption"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"flex items-center justify-between gap-2"[39m
+        [36m>[39m
+          [36m<strong[39m
+            [33mclass[39m=[32m"truncate font-title text-(--color-fg)"[39m
+          [36m>[39m
+            [0mBandingkan: [0m
+            [0mSebelum audit[0m
+          [36m</strong>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"inline-flex cursor-pointer items-center justify-center rounded-ctl border font-title whitespace-nowrap select-none transition-[background-color,border-color,color,opacity,transform] duration-(--motion-dur-fast) ease-(--motion-ease-out) motion-reduce:transition-none enabled:active:scale-[0.98] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 disabled:cursor-default disabled:opacity-50 pointer-coarse:min-h-11 [&_svg]:shrink-0 border-(--color-border-strong) bg-(--color-bg) text-(--color-fg) enabled:hover:border-(--color-fg)/50 enabled:hover:bg-(--color-surface) enabled:active:bg-(--color-surface-2) h-7 gap-1.5 px-2.5 text-caption [&_svg]:size-3.5"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mKeluar banding[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums"[39m
+        [36m>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"inline-flex items-center gap-1 font-title"[39m
+            [33mstyle[39m=[32m"color: #1F6F48;"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"size-2 rounded-full"[39m
+              [33mstyle[39m=[32m"background: #1F6F48;"[39m
+            [36m/>[39m
+            [0m+[0m
+            [0m1[0m
+            [0m ditambah[0m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"inline-flex items-center gap-1 font-title"[39m
+            [33mstyle[39m=[32m"color: #9A5F00;"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"size-2 rounded-full"[39m
+              [33mstyle[39m=[32m"background: #9A5F00;"[39m
+            [36m/>[39m
+            [0m~[0m
+            [0m1[0m
+            [0m diubah[0m
+          [36m</span>[39m
+          [36m<span[39m
+            [33mclass[39m=[32m"inline-flex items-center gap-1 font-title"[39m
+            [33mstyle[39m=[32m"color: #C2413A;"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"size-2 rounded-full"[39m
+              [33mstyle[39m=[32m"background: #C2413A;"[39m
+            [36m/>[39m
+            [0m-[0m
+            [0m2[0m
+            [0m dihapus[0m
+          [36m</span>[39m
+        [36m</div>[39m
+        [36m<small[39m
+          [33mclass[39m=[32m"text-(--color-muted) tabular-nums"[39m
+        [36m>[39m
+          [0m3 perangkat · 1 kabel[0m
+        [36m</small>[39m
+      [36m</div>[39m
+      [36m<ul[39m
+        [33mclass[39m=[32m"my-1 mb-2 max-h-60 list-none divide-y divide-(--color-border) overflow-auto p-0 text-caption"[39m
+      [36m>[39m
+        [36m<li[39m
+          [33mclass[39m=[32m"flex flex-col items-start gap-1 py-2"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"flex flex-wrap items-center gap-2"[39m
+          [36m>[39m
+            [36m<strong[39m
+              [33mclass[39m=[32m"font-title text-(--color-fg)"[39m
+            [36m>[39m
+              [0mSebelum audit[0m
+            [36m</strong>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"inline-flex shrink-0 items-center rounded-full font-title whitespace-nowrap tabular-nums gap-1 px-1.5 py-0.5 text-micro bg-(--color-surface-2) text-(--color-accent)"[39m
+            [36m>[39m
+              [0mManual[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"inline-flex shrink-0 items-center rounded-full font-title whitespace-nowrap tabular-nums gap-1 px-1.5 py-0.5 text-micro bg-(--color-surface-2) text-(--color-warning)"[39m
+            [36m>[39m
+              [0mDibandingkan[0m
+            [36m</span>[39m
+            [36m<small[39m
+              [33mclass[39m=[32m"text-(--color-subtle) tabular-nums"[39m
+            [36m>[39m
+              [0m15 Nov, 05.13[0m
+            [36m</small>[39m
+          [36m</div>[39m
+          [36m<small[39m
+            [33mclass[39m=[32m"text-(--color-muted) tabular-nums"[39m
+          [36m>[39m
+            [0m1[0m
+            [0m gedung · [0m
+            [0m1[0m
+            [0m ruangan · [0m
+            [0m2[0m
+            [0m perangkat · [0m
+            [0m1[0m
+            [0m kabel[0m
+          [36m</small>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"flex flex-wrap items-center gap-1.5"[39m
+          [36m>[39m
+            [36m<button[39m
+              [33maria-pressed[39m=[32m"true"[39m
+              [33mclass[39m=[32m"inline-flex cursor-pointer items-center justify-center rounded-ctl border font-title whitespace-nowrap select-none transition-[background-color,border-color,color,opacity,transform] duration-(--motion-dur-fast) ease-(--motion-ease-out) motion-reduce:transition-none enabled:active:scale-[0.98] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 disabled:cursor-default disabled:opacity-50 pointer-coarse:min-h-11 [&_svg]:shrink-0 border-(--color-accent) bg-(--color-surface-accent) text-(--color-accent) enabled:hover:bg-(--color-surface-accent)/80 h-7 gap-1.5 px-2.5 text-caption [&_svg]:size-3.5"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [0mKeluar banding[0m
+            [36m</button>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"inline-flex cursor-pointer items-center justify-center rounded-ctl border font-title whitespace-nowrap select-none transition-[background-color,border-color,color,opacity,transform] duration-(--motion-dur-fast) ease-(--motion-ease-out) motion-reduce:transition-none enabled:active:scale-[0.98] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 disabled:cursor-default disabled:opacity-50 pointer-coarse:min-h-11 [&_svg]:shrink-0 border-(--color-border-strong) bg-(--color-bg) text-(--color-fg) enabled:hover:border-(--color-fg)/50 enabled:hover:bg-(--color-surface) enabled:active:bg-(--color-surface-2) h-7 gap-1.5 px-2.5 text-caption [&_svg]:size-3.5"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [0mKembalikan[0m
+            [36m</button>[39m
+          [36m</div>[39m
+        [36m</li>[39m
+      [36m</ul>[39m
+      [36m<h3[39m
+        [33mclass[39m=[32m"mt-3 mb-1 text-caption font-title text-(--color-muted)"[39m
+      [36m>[39m
+        [0mLog perubahan[0m
+      [36m</h3>[39m
+      [36m<ul[39m
+        [33mclass[39m=[32m"my-1 mb-2 max-h-60 list-none divide-y divide-(--color-border) overflow-auto p-0 text-caption"[39m
+      [36m>[39m
+        [36m<li[39m
+          [33mclass[39m=[32m"py-2 text-(--color-muted)"[39m
+        [36m>[39m
+          [0mBelum ada perubahan sejak log dinyalakan.[0m
+        [36m</li>[39m
+      [36m</ul>[39m
+    [36m</details>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<html[39m
+  [33mclass[39m=[32m""[39m
+[36m>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<details[39m
+        [33mclass[39m=[32m"group mt-4 border-t border-(--color-border) pt-3"[39m
+        [33mopen[39m=[32m""[39m
+      [36m>[39m
+        [36m<summary[39m
+          [33mclass[39m=[32m"flex cursor-pointer list-none items-center gap-2 text-body font-title text-(--color-muted) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) select-none hover:text-(--color-fg) [&::-webkit-details-marker]:hidden before:inline-block before:text-micro before:text-(--color-subtle) before:transition-transform before:duration-(--motion-dur-fast) before:ease-(--motion-ease-out) before:content-[\"▶\"] group-open:before:rotate-90"[39m
+        [36m>[39m
+          [0mRiwayat & versi[0m
+        [36m</summary>[39m
+        [36m<h3[39m
+          [33mclass[39m=[32m"mt-3 mb-1 text-caption font-title text-(--color-muted)"[39m
+        [36m>[39m
+          [0mVersi data[0m
+        [36m</h3>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"my-2 flex items-center gap-2"[39m
+        [36m>[39m
+          [36m<input[39m
+            [33maria-label[39m=[32m"Nama versi"[39m
+            [33mclass[39m=[32m"min-w-0 w-full rounded-ctl border bg-(--color-bg) text-(--color-fg) placeholder:text-(--color-subtle) transition-[background-color,border-color,color] duration-(--motion-dur-fast) ease-(--motion-ease-out) motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:border-(--color-border) disabled:bg-(--color-surface) disabled:text-(--color-subtle) disabled:opacity-70 pointer-coarse:min-h-11 border-(--color-border-strong) enabled:hover:border-(--color-fg)/70 focus-visible:border-(--color-accent) focus-visible:outline-(--color-accent) aria-invalid:border-(--color-error) aria-invalid:bg-(--color-surface-error)/30 aria-invalid:focus-visible:outline-(--color-error) h-8 px-3 text-body"[39m
+            [33mplaceholder[39m=[32m"Nama versi (mis. sebelum bimbingan)"[39m
+            [33mvalue[39m=[32m""[39m
+          [36m/>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"inline-flex cursor-pointer items-center justify-center rounded-ctl border font-title whitespace-nowrap select-none transition-[background-color,border-color,color,opacity,transform] duration-(--motion-dur-fast) ease-(--motion-ease-out) motion-reduce:transition-none enabled:active:scale-[0.98] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 disabled:cursor-default disabled:opacity-50 pointer-coarse:min-h-11 [&_svg]:shrink-0 border-(--color-border-strong) bg-(--color-bg) text-(--color-fg) enabled:hover:border-(--color-fg)/50 enabled:hover:bg-(--color-surface) enabled:active:bg-(--color-surface-2) h-8 gap-2 px-3 text-body [&_svg]:size-4"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [0mSimpan versi[0m
+          [36m</button>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"my-2 flex flex-col gap-1.5 rounded-ctl border border-(--color-border-strong) bg-(--color-surface) p-2.5 text-caption"[39m
+          [33mrole[39m=[32m"status"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"flex items-center justify-between gap-2"[39m
+          [36m>[39m
+            [36m<strong[39m
+              [33mclass[39m=[32m"truncate font-title text-(--color-fg)"[39m
+            [36m>[39m
+              [0mBandingkan: [0m
+              [0mSebelum audit[0m
+            [36m</strong>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"inline-flex cursor-pointer items-center justify-center rounded-ctl border font-title whitespace-nowrap select-none transition-[background-color,border-color,color,opacity,transform] duration-(--motion-dur-fast) ease-(--motion-ease-out) motion-reduce:transition-none enabled:active:scale-[0.98] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 disabled:cursor-default disabled:opacity-50 pointer-coarse:min-h-11 [&_svg]:shrink-0 border-(--color-border-strong) bg-(--color-bg) text-(--color-fg) enabled:hover:border-(--color-fg)/50 enabled:hover:bg-(--color-surface) enabled:active:bg-(--color-surface-2) h-7 gap-1.5 px-2.5 text-caption [&_svg]:size-3.5"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [0mKeluar banding[0m
+            [36m</button>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"inline-flex items-center gap-1 font-title"[39m
+              [33mstyle[39m=[32m"color: #1F6F48;"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"size-2 rounded-full"[39m
+                [33mstyle[39m=[32m"background: #1F6F48;"[39m
+              [36m/>[39m
+              [0m+[0m
+              [0m1[0m
+              [0m ditambah[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"inline-flex items-center gap-1 font-title"[39m
+              [33mstyle[39m=[32m"color: #9A5F00;"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"size-2 rounded-full"[39m
+                [33mstyle[39m=[32m"background: #9A5F00;"[39m
+              [36m/>[39m
+              [0m~[0m
+              [0m1[0m
+              [0m diubah[0m
+            [36m</span>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"inline-flex items-center gap-1 font-title"[39m
+              [33mstyle[39m=[32m"color: #C2413A;"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"size-2 rounded-full"[39m
+                [33mstyle[39m=[32m"background: #C2413A;"[39m
+              [36m/>[39m
+              [0m-[0m
+              [0m2[0m
+              [0m dihapus[0m
+            [36m</span>[39m
+          [36m</div>[39m
+          [36m<small[39m
+            [33mclass[39m=[32m"text-(--color-muted) tabular-nums"[39m
+          [36m>[39m
+            [0m3 perangkat · 1 kabel[0m
+          [36m</small>[39m
+        [36m</div>[39m
+        [36m<ul[39m
+          [33mclass[39m=[32m"my-1 mb-2 max-h-60 list-none divide-y divide-(--color-border) overflow-auto p-0 text-caption"[39m
+        [36m>[39m
+          [36m<li[39m
+            [33mclass[39m=[32m"flex flex-col items-start gap-1 py-2"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"flex flex-wrap items-center gap-2"[39m
+            [36m>[39m
+              [36m<strong[39m
+                [33mclass[39m=[32m"font-title text-(--color-fg)"[39m
+              [36m>[39m
+                [0mSebelum audit[0m
+              [36m</strong>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"inline-flex shrink-0 items-center rounded-full font-title whitespace-nowrap tabular-nums gap-1 px-1.5 py-0.5 text-micro bg-(--color-surface-2) text-(--color-accent)"[39m
+              [36m>[39m
+                [0mManual[0m
+              [36m</span>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"inline-flex shrink-0 items-center rounded-full font-title whitespace-nowrap tabular-nums gap-1 px-1.5 py-0.5 text-micro bg-(--color-surface-2) text-(--color-warning)"[39m
+              [36m>[39m
+                [0mDibandingkan[0m
+              [36m</span>[39m
+              [36m<small[39m
+                [33mclass[39m=[32m"text-(--color-subtle) tabular-nums"[39m
+              [36m>[39m
+                [0m15 Nov, 05.13[0m
+              [36m</small>[39m
+            [36m</div>[39m
+            [36m<small[39m
+              [33mclass[39m=[32m"text-(--color-muted) tabular-nums"[39m
+            [36m>[39m
+              [0m1[0m
+              [0m gedung · [0m
+              [0m1[0m
+              [0m ruangan · [0m
+              [0m2[0m
+              [0m perangkat · [0m
+              [0m1[0m
+              [0m kabel[0m
+            [36m</small>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"flex flex-wrap items-center gap-1.5"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33maria-pressed[39m=[32m"true"[39m
+                [33mclass[39m=[32m"inline-flex cursor-pointer items-center justify-center rounded-ctl border font-title whitespace-nowrap select-none transition-[background-color,border-color,color,opacity,transform] duration-(--motion-dur-fast) ease-(--motion-ease-out) motion-reduce:transition-none enabled:active:scale-[0.98] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 disabled:cursor-default disabled:opacity-50 pointer-coarse:min-h-11 [&_svg]:shrink-0 border-(--color-accent) bg-(--color-surface-accent) text-(--color-accent) enabled:hover:bg-(--color-surface-accent)/80 h-7 gap-1.5 px-2.5 text-caption [&_svg]:size-3.5"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mKeluar banding[0m
+              [36m</button>[39m
+              [36m<button[39m
+                [33mclass[39m=[32m"inline-flex cursor-pointer items-center justify-center rounded-ctl border font-title whitespace-nowrap select-none transition-[background-color,border-color,color,opacity,transform] duration-(--motion-dur-fast) ease-(--motion-ease-out) motion-reduce:transition-none enabled:active:scale-[0.98] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 disabled:cursor-default disabled:opacity-50 pointer-coarse:min-h-11 [&_svg]:shrink-0 border-(--color-border-strong) bg-(--color-bg) text-(--color-fg) enabled:hover:border-(--color-fg)/50 enabled:hover:bg-(--color-surface) enabled:active:bg-(--color-surface-2) h-7 gap-1.5 px-2.5 text-caption [&_svg]:size-3.5"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mKembalikan[0m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</li>[39m
+        [36m</ul>[39m
+        [36m<h3[39m
+          [33mclass[39m=[32m"mt-3 mb-1 text-caption font-title text-(--color-muted)"[39m
+        [36m>[39m
+          [0mLog perubahan[0m
+        [36m</h3>[39m
+        [36m<ul[39m
+          [33mclass[39m=[32m"my-1 mb-2 max-h-60 list-none divide-y divide-(--color-border) overflow-auto p-0 text-caption"[39m
+        [36m>[39m
+          [36m<li[39m
+            [33mclass[39m=[32m"py-2 text-(--color-muted)"[39m
+          [36m>[39m
+            [0mBelum ada perubahan sejak log dinyalakan.[0m
+          [36m</li>[39m
+        [36m</ul>[39m
+      [36m</details>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+ ❯ waitForWrapper ../opt-int/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ tests/diff.test.tsx:195:11
+    193|     fireEvent.click(screen.getByRole('button', { name: 'Kembalikan' }))
+    194|
+    195|     await waitFor(() => {
+       |           ^
+    196|       expect(screen.getByRole('alert').textContent).toContain('Gagal m…
+    197|     }, { timeout: 3000 })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  tests/floorCopySection.test.tsx > FloorCopySection > centang lantai lain → "Salin ke N lantai" → laporan dilewati
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ tests/floorCopySection.test.tsx:25:26
+     23|     expect(screen.queryByLabelText('L1')).toBeNull() // lantai aktif t…
+     24|     const btn = screen.getByRole('button', { name: 'Salin ke 0 lantai'…
+     25|     expect(btn.disabled).toBe(true)
+       |                          ^
+     26|     fireEvent.click(screen.getByLabelText('L2'))
+     27|     fireEvent.click(screen.getByLabelText('L3'))
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  tests/kiosk.test.ts > kontrak keterbacaan Kiosk TV/proyektor (Opsi 0) > render SSR menghasilkan landmark <h1>, konten bahasa Indonesia, dan tombol tema tanpa error
+ReferenceError: requestAnimationFrame is not defined
+ ❯ ../opt-int/node_modules/@astryxdesign/core/dist/hooks/useEntryAnimation.js:27:3
+ ❯ src/components/editor/controls.tsx:6:1
+      4| import { ToggleButton } from '@astryxdesign/core/ToggleButton'
+      5| import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/…
+      6| import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
+       | ^
+      7| import { cx } from '../ui/cx'
+      8|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  tests/phase7.test.ts > kontrak Fase 7: layar peta & editor > EditorPanel memisahkan tombol "Selesai" dari "Urungkan semua" dan tidak memakai label "Batal edit"
+AssertionError: expected 'import { useEffect, useRef, useState …' to match />\s*Selesai\s*</
+
+- Expected:
+/>\s*Selesai\s*</
+
++ Received:
+"import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { useIssues } from '../checks'
+import { follow, me, undoAll } from '../collab'
+import { textOn, cx, h3, hint } from '../ui'
+import { ArrowLeft, ArrowRight, Check, CircleHelp, Database, Eye, Layers, MoreVertical, PanelLeftClose, PencilRuler, RotateCcw, Search, ShieldCheck, SlidersHorizontal, X } from '../icons'
+import { Button } from '@astryxdesign/core/Button'
+import { IconButton } from '@astryxdesign/core/IconButton'
+import { ToggleButton } from '@astryxdesign/core/ToggleButton'
+import { Tab, TabList } from '@astryxdesign/core/TabList'
+import { InlineConfirm } from './ui/InlineConfirm'
+import { TabPanel } from './ui/Tabs'
+import { useEditorCtx } from './editor/ctx'
+import BuildingSection from './editor/BuildingSection'
+import DataPanel from './editor/DataPanel'
+import HelpPanel from './editor/HelpPanel'
+import SelectionInspector from './editor/SelectionInspector'
+import StructureTab from './editor/StructureTab'
+import ToolsTab from './editor/ToolsTab'
+import CheckTab from './editor/CheckTab'
+import ListTab from './editor/ListTab'
+import { RotateFlip } from './editor/shared'
+
+// Cangkang panel editor: header, tab, dan kaki. Isi tiap tab ada di ./editor/*; state & turunan data bersama di ./editor/ctx.
+// topHost / inspectorHost: slot di atas peta (desktop). Kosong (ponsel) = Selesai, status, dan inspektor tetap di dalam panel/sheet.
+export default function EditorPanel({ onCollapse, topHost, inspectorHost }: { onCollapse?: () => void; topHost?: HTMLElement | null; inspectorHost?: HTMLElement | null }) {
+  const ctx = useEditorCtx()
+  const issues = useIssues((s) => s.issues)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [confirmUndoAll, setConfirmUndoAll] = useState(false)
+  const menuWrapRef = useRef<HTMLDivElement>(null)
+  const menuBtnRef = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    if (!menuOpen) return
+    const onDown = (e: MouseEvent) => {
+      if (menuWrapRef.current && !menuWrapRef.current.contains(e.target as Node)) setMenuOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        e.stopPropagation()
+        setMenuOpen(false)
+        menuBtnRef.current?.focus()
+      }
+    }
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [menuOpen])
+
+  // Konfirmasi \"Urungkan semua\" batal sendiri bila riwayat sesi habis, agar tidak muncul lagi tanpa diminta
+  const hasPast = !!ctx?.past
+  useEffect(() => { if (!hasPast) setConfirmUndoAll(false) }, [hasPast])
+
+  if (!ctx) return null
+  const { ed, select, setEditing, draft, past, sync, synced, peers, following, myName, tab, setTab, setDismissedSelKey, showData, setShowData, hasSelection, selKey, showInspector, selSummary } = ctx
+  const inlineInspector = showInspector && !inspectorHost
+  const tabActive = !inlineInspector && !showData && !ed.help
+
+  const syncState = sync === 'offline'
+    ? { label: 'Offline', textCls: 'text-(--color-error)', dotCls: 'bg-(--color-error)', title: 'Offline: perubahan tersimpan di browser dan dikirim saat tersambung lagi' }
+    : sync === 'online' && synced
+      ? { label: 'Tersimpan', textCls: 'text-(--color-success)', dotCls: 'bg-(--color-success)', title: 'Perubahan langsung dikirim ke semua orang yang membuka peta ini dan disimpan otomatis di server' }
+      : { label: 'Menyambung', textCls: 'text-(--color-muted)', dotCls: 'animate-pulse bg-(--color-muted) motion-reduce:animate-none', title: 'Menyambung dan menyinkronkan ke server…' }
+
+  const startUndoAll = () => {
+    setMenuOpen(false)
+    setConfirmUndoAll(true)
+  }
+
+  const inspectorPortal = inspectorHost && hasSelection ? createPortal(
+    <section aria-label=\"Properti pilihan\" className=\"map-float pointer-events-auto flex max-h-full min-h-0 flex-col overflow-hidden\">
+      <div className=\"flex flex-none items-center justify-between gap-2 border-b border-(--color-border) py-2 pr-2 pl-4\">
+        <span className=\"min-w-0 truncate text-caption font-title text-(--color-fg)\">{selSummary}</span>
+        <IconButton label=\"Lepas pilihan\" tooltip=\"Lepas pilihan (Esc, ] sembunyikan)\" variant=\"ghost\" size=\"sm\" icon={<X aria-hidden=\"true\" className=\"size-4 shrink-0\" />} onClick={() => select([])} />
+      </div>
+      <div className=\"min-h-0 flex-1 overflow-y-auto p-4\"><SelectionInspector ctx={ctx} /></div>
+    </section>,
+    inspectorHost,
+  ) : null
+
+  const rowEl = (
+        <div className=\"flex items-center gap-2\">
+          <Button
+            variant=\"primary\"
+            size=\"md\"
+            label=\"Selesai\"
+            width={topHost ? undefined : '100%'}
+            icon={<Check aria-hidden=\"true\" className=\"size-4 shrink-0\" />}
+            onClick={() => setEditing(false)}
+          />
+          <div ref={menuWrapRef} className=\"relative\">
+            <button
+              ref={menuBtnRef}
+              type=\"button\"
+              aria-label=\"Opsi sesi edit\"
+              title=\"Opsi sesi edit\"
+              aria-haspopup=\"menu\"
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen((v) => !v)}
+              className=\"inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-ctl border border-(--color-border-strong) bg-(--color-bg) text-(--color-fg) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:size-11\"
+            >
+              <MoreVertical aria-hidden=\"true\" className=\"size-4 shrink-0\" />
+            </button>
+            {menuOpen && (
+              <div
+                role=\"menu\"
+                aria-label=\"Opsi sesi edit\"
+                className=\"enter absolute top-full right-0 z-30 mt-2 w-60 rounded-card border border-(--color-border) bg-(--color-bg) p-1 shadow-float\"
+              >
+                <button
+                  type=\"button\"
+                  role=\"menuitem\"
+                  disabled={!past}
+                  onClick={startUndoAll}
+                  className=\"flex w-full cursor-pointer items-start gap-2 rounded-ctl px-3 py-2 text-left text-caption text-(--color-error) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface-error) focus-visible:outline-2 focus-visible:outline-(--color-accent) disabled:cursor-default disabled:opacity-45 pointer-coarse:min-h-11\"
+                >
+                  <RotateCcw aria-hidden=\"true\" className=\"mt-0.5 size-4 shrink-0\" />
+                  <span className=\"min-w-0 flex-1\">
+                    <span className=\"block font-title\">Urungkan semua</span>
+                    <span className=\"block text-micro text-(--color-muted)\">
+                      {past ? 'Kembalikan seluruh edit sesi ini; edit kolaborator tetap.' : 'Belum ada perubahan di sesi ini.'}
+                    </span>
+                  </span>
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+  )
+  const belowEl = (
+    <>
+        <InlineConfirm
+          open={confirmUndoAll && past}
+          onOpenChange={setConfirmUndoAll}
+          question=\"Urungkan semua perubahanmu?\"
+          body=\"Semua perubahan yang kamu buat di sesi ini akan dikembalikan. Perubahan kolaborator lain tidak ikut terhapus.\"
+          confirmText=\"Urungkan semua\"
+          danger
+          size=\"sm\"
+          className=\"mt-2 w-full\"
+          onConfirm={() => {
+            undoAll()
+            setEditing(false)
+          }}
+          onCancel={() => menuBtnRef.current?.focus()}
+        />
+        {peers.length > 0 && (
+          <div className=\"mt-2 flex flex-wrap justify-end gap-2\">
+            {peers.map((p) => (
+              <button
+                key={p.id}
+                type=\"button\"
+                aria-pressed={following === p.id}
+                className={cx(
+                  'inline-flex cursor-pointer items-center gap-1 rounded-ctl border px-3 py-0.5 text-caption font-title transition-opacity duration-(--motion-dur-fast) ease-(--motion-ease-out) focus-visible:outline-2 focus-visible:outline-(--color-accent) pointer-coarse:min-h-11',
+                  following === p.id
+                    ? 'border-(--color-accent) ring-2 ring-(--color-accent) ring-offset-2 ring-offset-(--color-bg)'
+                    : 'border-transparent opacity-90 hover:opacity-100',
+                )}
+                style={{ background: p.user.color, color: textOn(p.user.color) }}
+                title={following === p.id ? 'Berhenti menonton' : `Tonton ${p.user.name}: kamera mengikuti dia`}
+                onClick={() => follow(following === p.id ? null : p.id)}
+              >
+                {following === p.id && <Eye aria-hidden=\"true\" className=\"size-4 shrink-0\" />}
+                <span>{p.user.name}</span>
+              </button>
+            ))}
+          </div>
+        )}
+    </>
+  )
+  const topPortal = topHost ? createPortal(
+    <div className=\"pointer-events-auto relative flex items-center gap-3\">
+        <span
+          role=\"status\"
+          className={cx('flex items-center gap-2 text-caption font-title whitespace-nowrap', syncState.textCls)}
+          title={syncState.title}
+        >
+          <span aria-hidden=\"true\" className={cx('size-2 rounded-full', syncState.dotCls)} />
+          <span className=\"max-[1100px]:sr-only\">{syncState.label}</span>
+        </span>
+      {rowEl}
+      <div className=\"absolute top-full right-0 mt-2 w-80 empty:hidden\">{belowEl}</div>
+    </div>,
+    topHost,
+  ) : null
+
+  return (
+    <aside aria-label=\"Panel editor peta\" className=\"flex min-h-0 flex-1 flex-col bg-transparent text-(--color-fg)\">
+      {topPortal}
+      {inspectorPortal}
+      <div className=\"flex-none border-b border-(--color-border) px-4 pt-4 pb-3\">
+        <div className=\"mb-3 flex items-center gap-2\">
+          <span className=\"flex size-7 items-center justify-center rounded-ctl bg-(--color-surface-2) text-(--color-fg)\">
+            <PencilRuler aria-hidden=\"true\" className=\"size-4 shrink-0\" />
+          </span>
+          <h1 className=\"text-title font-title whitespace-nowrap text-(--color-fg)\">Editor peta</h1>
+          <span className=\"ml-auto flex items-center gap-2\">
+            {!topHost && <span role=\"status\" className={cx('flex items-center gap-2 text-caption font-title whitespace-nowrap', syncState.textCls)} title={syncState.title}><span aria-hidden=\"true\" className={cx('size-2 rounded-full', syncState.dotCls)} />{syncState.label}</span>}
+            {onCollapse && (
+              // Tombol sembunyi disembunyikan di layar sempit lewat pembungkus: IconButton Astryx tidak menerima className
+              <span className=\"max-[700px]:hidden\">
+                <IconButton
+                  label=\"Sembunyikan panel\"
+                  tooltip=\"Sembunyikan panel ([ atau Ctrl+\\)\"
+                  variant=\"ghost\"
+                  size=\"sm\"
+                  icon={<PanelLeftClose aria-hidden=\"true\" className=\"size-4 shrink-0\" />}
+                  onClick={onCollapse}
+                />
+              </span>
+            )}
+          </span>
+        </div>
+        {!topHost && (
+          <>
+            {rowEl}
+            {belowEl}
+          </>
+        )}
+        {ed.mode !== 'building' && (
+          <TabList
+            role=\"tablist\"
+            aria-label=\"Tab editor\"
+            value={tabActive ? tab : ''}
+            onChange={(id) => { setTab(id as typeof tab); setShowData(false); ed.setHelp(false); if (hasSelection) setDismissedSelKey(selKey) }}
+            layout=\"fill\"
+            size=\"sm\"
+            className=\"mt-3\"
+          >
+            <Tab value=\"struktur\" label=\"Struktur\" panelId=\"editor-panel-panel-struktur\" icon={<Layers className=\"size-4 shrink-0\" aria-hidden=\"true\" />} />
+            <Tab value=\"alat\" label=\"Alat\" panelId=\"editor-panel-panel-alat\" icon={<SlidersHorizontal className=\"size-4 shrink-0\" aria-hidden=\"true\" />} />
+            <Tab value=\"daftar\" label=\"Cari\" panelId=\"editor-panel-panel-daftar\" icon={<Search className=\"size-4 shrink-0\" aria-hidden=\"true\" />} />
+            <Tab
+              value=\"periksa\"
+              label=\"Periksa\"
+              panelId=\"editor-panel-panel-periksa\"
+              icon={<ShieldCheck className=\"size-4 shrink-0\" aria-hidden=\"true\" />}
+              endContent={issues.length > 0 ? (
+                <span className={cx('min-w-4 rounded-full px-1 text-center text-micro leading-4 text-(--color-on-fill) tabular-nums', issues.some((x) => x.sev === 'err') ? 'bg-(--color-error-fill)' : 'bg-(--color-warning-fill)')}>
+                  {issues.length}
+                </span>
+              ) : undefined}
+            />
+          </TabList>
+        )}
+      </div>
+
+      <div className=\"min-h-0 flex-1 overflow-y-auto px-4 py-4\">
+        {ed.help ? (
+          <HelpPanel onClose={() => ed.setHelp(false)} />
+        ) : showData ? (
+          <DataPanel ctx={ctx} />
+        ) : ed.mode === 'building' ? (
+          <>
+            <BuildingSection ctx={ctx} />
+            <h3 className={h3}>Putar &amp; balik</h3>
+            <RotateFlip title=\"Putar denah gedung (seluruh lantai ikut) mengelilingi titik tengah\" />
+            <p className={hint}>Mode gedung: seret titik bulat = bentuk, kotak aksen = ukuran, lingkaran tengah = geser (seluruh lantai ikut). Klik gedung lain untuk memilihnya. Ukuran/bentuk tidak boleh lebih kecil dari isi gedung. Zoom jauh menampilkan gedung, zoom dekat menampilkan lantai.</p>
+          </>
+        ) : inlineInspector ? (
+          <>
+            <div className=\"mb-2 flex items-center justify-between gap-2 border-b border-(--color-border) pb-2\">
+              <Button variant=\"ghost\" size=\"sm\" label=\"Tab\" icon={<ArrowLeft aria-hidden=\"true\" className=\"size-4 shrink-0\" />} onClick={() => setDismissedSelKey(selKey)} />
+              <Button variant=\"ghost\" size=\"sm\" label=\"Lepas\" tooltip=\"Lepas pilihan (Esc)\" icon={<X aria-hidden=\"true\" className=\"size-4 shrink-0\" />} onClick={() => select([])} />
+            </div>
+            <SelectionInspector ctx={ctx} />
+          </>
+        ) : (
+          <>
+            {hasSelection && !inspectorHost && (
+              <div className=\"mb-3 flex items-center justify-between gap-2 rounded-card border border-(--color-accent)/35 bg-(--color-surface-accent) px-3 py-2 text-caption text-(--color-fg)\">
+                <span className=\"min-w-0 truncate\">Terpilih: <strong className=\"font-title\">{selSummary}</strong></span>
+                <Button
+                  variant=\"ghost\"
+                  size=\"sm\"
+                  label=\"Properti\"
+                  endContent={<ArrowRight aria-hidden=\"true\" className=\"size-4 shrink-0\" />}
+                  onClick={() => setDismissedSelKey('')}
+                />
+              </div>
+            )}
+            {!hasSelection && !draft.length && tab === 'struktur' && (
+              <p className={cx(hint, 'mb-3 rounded-card border border-dashed border-(--color-border-strong) bg-(--color-surface) px-3 py-3')}>Klik ruangan, tangga, pintu, kabel, atau perangkat di peta untuk mengubahnya. Gambar baru lewat toolbar di atas peta (B kotak, P poligon, T tangga · ? = bantuan).</p>
+            )}
+            <TabPanel id=\"struktur\" value={tab} idPrefix=\"editor-panel\"><StructureTab ctx={ctx} /></TabPanel>
+            <TabPanel id=\"alat\" value={tab} idPrefix=\"editor-panel\"><ToolsTab ctx={ctx} /></TabPanel>
+            <TabPanel id=\"periksa\" value={tab} idPrefix=\"editor-panel\"><CheckTab ctx={ctx} /></TabPanel>
+            <TabPanel id=\"daftar\" value={tab} idPrefix=\"editor-panel\"><ListTab ctx={ctx} /></TabPanel>
+          </>
+        )}
+      </div>
+
+      <div className=\"flex-none border-t border-(--color-border) bg-(--color-surface) px-4 py-3\">
+        <div className=\"flex items-center gap-2\" title=\"Nama akunmu: terlihat oleh editor lain dan tercatat di riwayat\">
+          <span
+            aria-hidden=\"true\"
+            className=\"flex size-6 flex-none items-center justify-center rounded-full text-micro font-title\"
+            style={{ background: me.color, color: textOn(me.color) }}
+          >
+            {(myName.trim()[0] ?? '?').toUpperCase()}
+          </span>
+          <span className=\"min-w-0 flex-1 truncate text-caption font-title text-(--color-fg)\">{myName}</span>
+          <ToggleButton
+            label=\"Data & riwayat\"
+            size=\"sm\"
+            isPressed={showData && !ed.help}
+            icon={<Database aria-hidden=\"true\" className=\"size-4 shrink-0\" />}
+            onPressedChange={() => {
+              if (ed.help) { ed.setHelp(false); setShowData(true) }
+              else setShowData((v) => !v)
+            }}
+          >
+            Data &amp; riwayat
+          </ToggleButton>
+          <ToggleButton
+            label=\"Bantuan & pintasan\"
+            tooltip=\"Bantuan & pintasan (?)\"
+            size=\"sm\"
+            isIconOnly
+            isPressed={ed.help}
+            icon={<CircleHelp aria-hidden=\"true\" className=\"size-4 shrink-0\" />}
+            onPressedChange={() => {
+              if (!ed.help) setShowData(false)
+              ed.setHelp(!ed.help)
+            }}
+          />
+        </div>
+      </div>
+    </aside>
+  )
+}
+"
+
+ ❯ tests/phase7.test.ts:31:17
+     29|   it('EditorPanel memisahkan tombol "Selesai" dari "Urungkan semua" da…
+     30|     const src = read('src/components/EditorPanel.tsx')
+     31|     expect(src).toMatch(/>\s*Selesai\s*</)
+       |                 ^
+     32|     expect(src).toContain('Urungkan semua')
+     33|     expect(src).not.toContain('Batal edit')
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  4 failed | 148 passed (152)
+      Tests  4 failed | 1087 passed (1091)
+   Start at  23:19:27
+   Duration  20.65s (tests 49%, import 37%, environment 9%, transform 3%, setup 1%, worker 1%)
+
+    Isolate  152 workers spawned · ~254ms startup each (spawn + environment, per file)
+             at least ~2.32s faster with isolate: false — reuses workers across files instead of one per file
+
+EXIT 1
