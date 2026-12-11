@@ -75,10 +75,10 @@ Saat dev (`npm run dev`), alamatnya `http://localhost:5173/mcp`.
 | Tool | Input | Isi jawaban |
 |---|---|---|
 | `list_buildings` | (tidak ada) | Semua gedung: id, nama, titik tengah, kotak batas, ukuran (m), titik asal `localM`, daftar lantai dengan jumlah ruangan, perangkat, dan pintu. |
-| `get_floor` | `buildingId` (ID atau nama), `level` (angka atau nama lantai) | `coords`, denah lantai, bbox, ruangan (poligon `[bujur, lintang]` dan meter, luas, `insidePoint`), perangkat (titik, `roomId`), pintu, dan kabel yang menyentuh lantai. |
+| `get_floor` | `buildingId` (ID atau nama), `level` (angka atau nama lantai) | `coords`, denah lantai, bbox, ruangan (poligon `[bujur, lintang]` dan meter, luas, `insidePoint`, dan `shape` untuk tangga), perangkat (titik, `roomId`), pintu, dan kabel yang menyentuh lantai. |
 | `find_devices` | `query`, opsional `building`, `type`, `limit` | Perangkat yang cocok dengan ID, nama, IP, MAC, model, atau nama ruangan. Cocok persis diurutkan dulu. |
 | `get_links` | `deviceId` (ID, nama, atau IP) | Kabel perangkat: lawan sambungan, port kedua sisi, jenis, panjang horizontal (m). |
-| `validate_map` | (tidak ada) | Error validator server untuk seluruh peta, ditambah peringatan: perangkat di luar ruangan, nama ruangan perangkat tidak cocok, IP ganda, nama ganda. |
+| `validate_map` | (tidak ada) | Error validator server untuk seluruh peta, ditambah peringatan: perangkat di luar ruangan, nama ruangan perangkat tidak cocok, IP ganda, nama ganda, dan ukuran anak tangga (rumus sama dengan tab Cek di editor: optrede ≤ 18 cm, antrede ≥ 25 cm, 2R+G ≤ 66 cm, landai ≤ 8%). |
 
 ## Tool tulis: plan, lalu apply
 
@@ -111,7 +111,7 @@ Jenis op:
 | `add_room` | `building`, `level`, `name`, `polygon` (`[bujur, lintang]`) atau `polygonM` (meter lokal), opsional `kind` (room/corridor/void), `code`, `use` | Ring terbuka dan sederhana (sisi tidak bersilang, tanpa titik ganda). Seluruh poligon, termasuk sisinya, harus di dalam denah lantai/gedung, juga untuk denah cekung. Titik yang menempel tepi denah (< 2 cm) dirapatkan ke tepi. Luas minimal 0,5 m². Tumpang tindih dengan ruangan lain = peringatan. Tangga pakai `add_stair`. |
 | `update_room` | `room`, `set` (`code`, `use`, `capacity`, `kind` room/corridor), opsional `building`, `level` | Jenis tangga dan void tidak bisa diubah lewat op ini. |
 | `delete_room` | `room`, opsional `building`, `level`, `withDevices: true` | Ruangan berisi perangkat ditolak tanpa `withDevices` (perangkat dan kabelnya ikut dihapus). Pintu ruangan ikut dihapus. Tangga: semua salinannya dihapus. |
-| `add_stair` | `building`, `fromLevel`, `toLevel`, `polygon`/`polygonM`, opsional `name`, `shape` (straight/landing/u) | Satu salinan per lantai dari `fromLevel` sampai `toLevel`, berbagi satu ID tangga (`s-…`), seperti editor. Tangga tidak boleh menimpa tangga lain. |
+| `add_stair` | `building`, `fromLevel`, `toLevel`, `polygon`/`polygonM`, opsional `name`, `shape` (straight/landing/u) | Satu salinan per lantai dari `fromLevel` sampai `toLevel`, berbagi satu ID tangga (`s-…`), seperti editor. Tangga tidak boleh menimpa tangga lain. Jejak yang terlalu pendek untuk tinggi lantainya jadi peringatan rencana (contoh: naik 4 m butuh lajur ±2,8 m; lajur = panjang jejak × 1 untuk straight, × 0,4 untuk landing, × 0,8 untuk u). |
 | `add_building` | `name`, `outline` (`[bujur, lintang]`, ring terbuka) atau `rect` (`center`, `widthM`, `depthM`, opsional `rotationDeg`), `floors` (jumlah atau daftar nama), opsional `floorHeightM`, `color` | Nama gedung unik. Denah tidak boleh menimpa gedung lain. Op berikutnya dalam rencana yang sama boleh langsung memakai nama gedung baru. |
 | `add_floor` | `building`, opsional `name`, `heightM` | Lantai baru di atas lantai teratas. |
 | `delete_building` | `building`, opsional `withContents: true` | Gedung berisi ditolak tanpa `withContents` (ruangan, perangkat, kabel, pintu, pin, dan tampilan tersimpan ikut dihapus). |
@@ -215,4 +215,4 @@ Contoh penolakan (titik di luar ruangan):
 NETMAP_URL=https://alamat-server NETMAP_TOKEN=nmt_… node scripts/mcp-live-check.mjs
 ```
 
-Script ini membangun kampus demo lewat MCP (gedung `Demo Data Center`, `Demo Gedung Riset` 3 lantai, `Demo Perpustakaan` 2 lantai, lengkap dengan ruangan, tangga, perangkat, dan kabel uplink) di sebelah timur gedung yang sudah ada, lalu membaca balik dan menjalankan `validate_map`. Script idempoten: yang sudah ada tidak dibuat lagi, jadi run kedua tidak mengubah apa pun. Token butuh peran editor atau admin dan tidak pernah dicetak. Exit 0 kalau lulus, 1 kalau ada cek yang gagal. Untuk membuang kampus demo, pakai `delete_building` dengan `withContents: true` atau kembalikan versi "Sebelum edit AI" dari menu Versi.
+Script ini membangun kampus demo lewat MCP (gedung `Demo Data Center`, `Demo Gedung Riset` 3 lantai, `Demo Perpustakaan` 2 lantai, lengkap dengan ruangan, tangga, perangkat, dan kabel uplink) di sebelah timur gedung yang sudah ada, lalu membaca balik dan menjalankan `validate_map`. Script idempoten: yang sudah ada tidak dibuat lagi, jadi run kedua tidak mengubah apa pun. Tangga demo yang bentuk atau jejaknya beda dari spesifikasi script (misalnya dari versi script lama) dihapus lalu dibuat ulang. Token butuh peran editor atau admin dan tidak pernah dicetak. Exit 0 kalau lulus, 1 kalau ada cek yang gagal. Untuk membuang kampus demo, pakai `delete_building` dengan `withContents: true` atau kembalikan versi "Sebelum edit AI" dari menu Versi.

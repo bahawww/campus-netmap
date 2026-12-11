@@ -127,7 +127,8 @@ const DEMO = [
   },
   {
     name: 'Demo Perpustakaan', offset: [20, -5], w: 30, d: 20, floors: ['Lantai 1', 'Lantai 2'], heightM: 4, color: '#C27803',
-    stairs: [{ name: 'Tangga Perpustakaan', from: 0, to: 1, shape: 'landing', box: [0, 12, 4, 16] }],
+    // u: lajur 0,8 × 4 m = 3,2 m, cukup untuk naik 4 m (dua lajur @ 2 m, antrede ±29 cm). Bordes tengah di jejak 4 m terlalu curam.
+    stairs: [{ name: 'Tangga Perpustakaan', from: 0, to: 1, shape: 'u', box: [0, 12, 4, 16] }],
     rooms: [
       { level: 0, name: 'Lobi Perpustakaan', code: 'PS1.01', box: [0, 0, 10, 12] },
       { level: 0, name: 'Ruang Baca Umum', code: 'PS1.02', box: [10, 0, 30, 12] },
@@ -193,6 +194,7 @@ async function main() {
   check(neg3.isError && JSON.stringify(neg3.data).includes('menimpa'), 'gedung yang menimpa gedung lain tidak ditolak')
 
   const added = { gedung: 0, lantai: 0, ruangan: 0, tangga: 0, perangkat: 0, kabel: 0 }
+  let diperbaiki = 0
   for (const spec of DEMO) {
     lb = await mustTool('list_buildings')
     const existing = lb.buildings.find((b) => norm(b.name) === norm(spec.name))
@@ -210,8 +212,17 @@ async function main() {
     if (existing) for (const f of existing.floors) floorsNow[f.level] = await mustTool('get_floor', { buildingId: existing.id, level: f.level })
     const roomNames = (l) => new Set((floorsNow[l]?.rooms ?? []).map((r) => norm(r.name)))
     for (const st of spec.stairs ?? []) {
-      if (roomNames(st.from).has(norm(st.name))) continue
       const [x0, y0, x1, y1] = st.box
+      const have = floorsNow[st.from]?.rooms.find((r) => r.kind === 'stair' && norm(r.name) === norm(st.name))
+      if (have) {
+        // tangga demo lama (bentuk/jejak lain) dibuat ulang; yang sudah sesuai dibiarkan
+        const xs = have.polygonM.map((q) => q[0]), ys = have.polygonM.map((q) => q[1])
+        const sameBox = Math.abs(Math.min(...xs) - x0) < 0.05 && Math.abs(Math.min(...ys) - y0) < 0.05 && Math.abs(Math.max(...xs) - x1) < 0.05 && Math.abs(Math.max(...ys) - y1) < 0.05
+        const sameLevels = [...Array(st.to - st.from + 1).keys()].every((i) => floorsNow[st.from + i]?.rooms.some((r) => r.kind === 'stair' && norm(r.name) === norm(st.name)))
+        if (have.shape === st.shape && sameBox && sameLevels) continue
+        ops.push({ op: 'delete_room', room: have.id })
+        diperbaiki++
+      }
       ops.push({ op: 'add_stair', building: bref, fromLevel: st.from, toLevel: st.to, name: st.name, shape: st.shape, polygonM: R(x0, y0, x1, y1) })
       added.tangga++
     }
@@ -267,12 +278,16 @@ async function main() {
     for (const r of spec.rooms) {
       const got = floors[r.level]?.rooms.find((x) => norm(x.name) === norm(r.name))
       if (!check(!!got, `${spec.name}: ruangan ${r.name} lantai ${r.level} tidak ada`)) continue
+      demoIds.add(got.id)
       const area = (r.box[2] - r.box[0]) * (r.box[3] - r.box[1])
       check(Math.abs(got.areaM2 - area) < 0.5, `${spec.name}: luas ${r.name} ${got.areaM2} m², harusnya ${area}`)
       tally.ruangan++
     }
     for (const st of spec.stairs ?? []) {
-      for (let l = st.from; l <= st.to; l++) check(floors[l]?.rooms.some((x) => x.kind === 'stair' && norm(x.name) === norm(st.name)), `${spec.name}: ${st.name} tidak ada di lantai ${l}`)
+      for (let l = st.from; l <= st.to; l++) {
+        const got = floors[l]?.rooms.find((x) => x.kind === 'stair' && norm(x.name) === norm(st.name))
+        if (check(!!got, `${spec.name}: ${st.name} tidak ada di lantai ${l}`) && demoIds.add(got.id)) check(got.shape === st.shape, `${spec.name}: ${st.name} lantai ${l} berbentuk ${got.shape}, harusnya ${st.shape}`)
+      }
       tally.tangga++
     }
     for (const d of spec.devices) {
@@ -304,7 +319,7 @@ async function main() {
   check(!demoWarn.length, `validate_map: peringatan di entitas demo ${JSON.stringify(demoWarn).slice(0, 1000)}`)
 
   log('')
-  log('Ditambahkan run ini: ' + Object.entries(added).map(([k, n]) => `${n} ${k}`).join(', '))
+  log('Ditambahkan run ini: ' + Object.entries(added).map(([k, n]) => `${n} ${k}`).join(', ') + (diperbaiki ? `; ${diperbaiki} tangga demo lama dibuat ulang` : ''))
   log('Kampus demo sekarang: ' + Object.entries(tally).map(([k, n]) => `${n} ${k}`).join(', '))
   log(`validate_map seluruh peta: ${v.ok ? 'ok' : `${v.errors.length} error`}, ${v.warnings.length} peringatan${v.truncated ? ' (dipotong)' : ''}; entitas demo: ${demoErr.length} error, ${demoWarn.length} peringatan`)
   log(`Isi peta: ${Object.entries(v.counts).map(([k, n]) => `${k} ${n}`).join(', ')}`)
