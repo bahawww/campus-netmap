@@ -64,7 +64,7 @@ describe('assembleStairs', () => {
     expect(toM(l1)[0]).toBeCloseTo(-0.9, 1)
   })
 
-  it('data awal: GKT dirakit, MST (lajur sudah nyaman) tidak diubah', () => {
+  it('data awal: GKT dirakit, MST dirakit per pasangan lajur (pola C)', () => {
     const rooms = JSON.parse(readFileSync('public/data/rooms.geojson', 'utf8')) as Rooms
     const buildings = JSON.parse(readFileSync('public/data/building.json', 'utf8')) as Building[]
     setFloorHeights(buildings)
@@ -80,7 +80,15 @@ describe('assembleStairs', () => {
     expect(geo.layout.fit).toBe('ok')
     expect(geo.layout.laneM).toBeGreaterThan(1.5)
     expect(stairPlan2d(bordes, info.get(bordes.properties.id)).lines).toEqual([])
-    expect(of(mst).some((f) => info.get(f.properties.id)?.fp)).toBe(false)
+    // MST: lajur "Lantai 1 – Lantai 2" dan "Lantai 2 – Lantai 3" berdampingan → tidak ada lagi U mini di satu lajur
+    for (const f of of(mst)) {
+      const it = info.get(f.properties.id)
+      if (it?.absorbed || it?.above === undefined) continue
+      const lay = stairGeoOf(f, it).layout
+      expect(it.fp).toBeDefined()
+      expect(lay.fit).not.toBe('tight')
+      expect(lay.laneM).toBeGreaterThan(1.5)
+    }
   })
 })
 
@@ -186,5 +194,76 @@ describe('assembleStairs: inti tangga dari potongan (pola B)', () => {
     lone.getMap('buildings').set('B', bld)
     for (const f of feats.filter((f) => f.properties.ramp)) lone.getMap('rooms').set(f.properties.id, f)
     expect((validateMap(lone) as { warnings: { type?: string }[] }).warnings.filter((w) => w.type === 'stair_size').length).toBe(1)
+  })
+})
+
+// Pola C (MST di data live): tiap lajur digambar sebagai tangga satu lantai, "Lantai 1 – Lantai 2" di samping "Lantai 2 – Lantai 3"
+describe('assembleStairs: lajur berdampingan per lantai (pola C)', () => {
+  const lenOf = (fp: { ring: Pt[]; axis?: true }) => { const [[l0, l1], [r0]] = railsOf(fp.ring, fp.axis); return { l0: toM(l0), l1: toM(l1), r0: toM(r0) } }
+  it('lajur panjang (MST barat 11,3 × 3 m): tiap tangga lurus berbordes di lajurnya, arah bergantian', () => {
+    const A = box(3.02, -22.85, 6.04, -34.15), B = box(0, -22.84, 3.02, -34.14)
+    const a = assembleStairs([piece('a0', 'A', 0, A), piece('a1', 'A', 1, A), piece('b1', 'B', 1, B), piece('b2', 'B', 2, B)], rise)
+    expect(a.fp.get('A')?.shape).toBe('landing')
+    expect(a.fp.get('B')?.shape).toBe('landing')
+    expect(a.absorbed.size).toBe(0)
+    const ra = lenOf(a.fp.get('A')!), rb = lenOf(a.fp.get('B')!)
+    // B mulai di ujung tempat A tiba
+    expect(Math.abs(rb.l0[1] - ra.l1[1])).toBeLessThan(0.05)
+    expect(Math.abs(rb.l1[1] - ra.l0[1])).toBeLessThan(0.05)
+    expect(stairLayout(11.3, 3.02, 3.5, 'landing').fit).toBe('ok')
+  })
+  it('lajur pendek (MST timur 4,2 × 1,9 m): dua lajur = satu U per lantai, salinan bawah di lantai 2 diserap', () => {
+    const A = box(30.57, -15.33, 34.75, -17.27), B = box(30.52, -17.29, 34.65, -19.22)
+    const a = assembleStairs([piece('a0', 'A', 0, A), piece('a1', 'A', 1, A), piece('b1', 'B', 1, B), piece('b2', 'B', 2, B)], rise)
+    const fp = a.fp.get('A')!
+    expect(fp.shape).toBe('u')
+    expect(a.fp.get('B')).toBe(fp)
+    expect(a.absorbed.get('a1')).toBe('B')
+    expect(a.below.get('b1')).toBe(0)
+    const r = lenOf(fp)
+    // lajur pertama = lajur tangga bawah (utara, y −15,33), bordes di ujung atas gambarnya (timur)
+    expect(r.l0[1]).toBeCloseTo(-15.33, 1)
+    expect(r.l1[0]).toBeGreaterThan(r.l0[0])
+    expect(r.r0[1]).toBeCloseTo(-19.22, 1)
+    const lay = stairLayout(4.23, 3.89, 3.5, 'u', false, fp.well)
+    expect(lay.fit).not.toBe('tight')
+    expect(lay.laneM).toBeGreaterThan(1.8)
+  })
+  it('tidak dirakit: bentuk dipilih manual, celah lebar, panjang beda, lantai tidak bersambung', () => {
+    const A = box(30.57, -15.33, 34.75, -17.27)
+    const run = (B: Pt[], bl: [number, number], o: Partial<StairPieceIn> = {}) => assembleStairs([piece('a0', 'A', 0, A, o), piece('a1', 'A', 1, A, o), piece('b1', 'B', bl[0], B), piece('b2', 'B', bl[1], B)], rise)
+    expect(run(box(30.52, -17.29, 34.65, -19.22), [1, 2], { shape: 'u' }).fp.size).toBe(0)
+    expect(run(box(30.52, -17.9, 34.65, -19.8), [1, 2]).fp.size).toBe(0)
+    expect(run(box(30.52, -17.29, 32.4, -19.22), [1, 2]).fp.size).toBe(0)
+    expect(run(box(30.52, -17.29, 34.65, -19.22), [0, 1]).fp.size).toBe(0)
+  })
+  it('2D, 3D, dan validator: satu U per lantai, lubang dan panah TURUN di lantai 2 dari tangga atas', async () => {
+    const { buildStoreys3d } = await import('../src/components/storeys3d')
+    const { validateMap } = await import('../server/mcpMap.ts')
+    const Y = await import('yjs')
+    const bld = { id: 'B', name: 'MST', center: at(30, -18), zoom: 19, outline: box(25, -10, 40, -25), floors: [0, 1, 2].map((level) => ({ level, name: `L${level + 1}` })) } as unknown as Building
+    setFloorHeights([bld])
+    const A = box(30.57, -15.33, 34.75, -17.27), B = box(30.52, -17.29, 34.65, -19.22)
+    const f = (id: string, stair: string, level: number, ring: Pt[]) => ({ type: 'Feature' as const, properties: { id, building: 'B', level, kind: 'stair' as const, stair, name: 'Tangga' }, geometry: { type: 'Polygon' as const, coordinates: [[...ring, ring[0]]] } })
+    const feats = [f('a0', 'A', 0, A), f('a1', 'A', 1, A), f('b1', 'B', 1, B), f('b2', 'B', 2, B)]
+    const rooms = { type: 'FeatureCollection', features: feats } as unknown as Rooms
+    const info = stairInfo(rooms.features)
+    expect(stairPlan2d(feats[1], info.get('a1')).lines).toEqual([])
+    const mid = stairPlan2d(feats[2], info.get('b1'))
+    expect(mid.labels.map((l) => l.text).sort()).toEqual(['NAIK', 'TURUN'])
+    const all = buildStoreys3d([bld], rooms)
+    const steps = all.filter((x) => x.properties.kind === 'step')
+    expect(new Set(steps.map((s) => s.properties.level))).toEqual(new Set([0, 1]))
+    const ring = info.get('a0')!.fp!.ring, xs = ring.map((p) => toM(p)[0]), ys = ring.map((p) => toM(p)[1])
+    for (const s of steps) for (const p of s.geometry.coordinates[0] as Pt[]) {
+      expect(toM(p)[0]).toBeGreaterThan(Math.min(...xs) - 0.05)
+      expect(toM(p)[0]).toBeLessThan(Math.max(...xs) + 0.05)
+      expect(toM(p)[1]).toBeGreaterThan(Math.min(...ys) - 0.05)
+      expect(toM(p)[1]).toBeLessThan(Math.max(...ys) + 0.05)
+    }
+    const doc = new Y.Doc()
+    doc.getMap('buildings').set('B', bld)
+    for (const x of feats) doc.getMap('rooms').set(x.properties.id, x)
+    expect((validateMap(doc) as { warnings: { type?: string }[] }).warnings.filter((w) => w.type === 'stair_size')).toEqual([])
   })
 })
