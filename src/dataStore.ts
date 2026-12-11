@@ -9,6 +9,7 @@ import { fixStairs, stairOps, type NewStair } from './dataStairs'
 import { floorOutlineError } from './dataFloor'
 import { splitOps, type SplitCut, type SplitResult } from './dataSplit'
 import { pinOps } from './dataPins'
+import { fitServer } from './serverFit'
 import { bulkOps, type DevicePatch, type MoveItem, type MoveResult, type NewLink } from './dataBulk'
 import { cableGrid, routeOnGrid, type CableGrid } from './cableRoute'
 import { authed } from './live'
@@ -130,7 +131,7 @@ function pushDiff<T>(m: (typeof maps)['rooms'], prev: T[], next: T[], key: (x: T
     const k = key(x)
     seen.add(k)
     const old = before.get(k)
-    if (old !== x) { m.set(k, x); changes.push({ op: old === undefined ? 'tambah' : 'ubah', kind, name: name(x) }) }
+    if (old !== x) { m.set(k, fitServer(kind, x)); changes.push({ op: old === undefined ? 'tambah' : 'ubah', kind, name: name(x) }) }
   }
   before.forEach((x, k) => { if (!seen.has(k)) { m.delete(k); changes.push({ op: 'hapus', kind, name: name(x) }) } })
 }
