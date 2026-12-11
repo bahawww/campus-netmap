@@ -10,7 +10,7 @@ import DiffBar from '../components/DiffBar'
 import ReplayBar from '../components/ReplayBar'
 import FloorSwitcher from '../components/FloorSwitcher'
 import MapView from '../components/MapView'
-import { useDataStore } from '../dataStore'
+import { retryData, useDataStore } from '../dataStore'
 import { useDiffStore } from '../diffStore'
 import { useEditor } from '../editorStore'
 import { useMapStore } from '../store'
@@ -21,7 +21,7 @@ import { Button } from '@astryxdesign/core/Button'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { ToggleButton } from '@astryxdesign/core/ToggleButton'
 import { ConnectionStatus } from '../components/ConnectionStatus'
-import { ErrorState } from '../components/ErrorState'
+import { DataState } from '../components/DataState'
 import { PanelSkeleton } from '../components/Skeletons'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import type { Data } from '../dataStore'
@@ -127,11 +127,16 @@ function useMobile(q = VIEW_MQ) {
 
 const VIEW_OPTS = ['peta', 'topologi'] as const
 
+// L9/H6: alat di header baru aktif setelah data peta ada; sebelum itu dinonaktifkan dengan alasan di tooltip
+const NOT_READY_TIP = 'Tersedia setelah peta selesai dimuat'
+const useMapReady = () => useDataStore((s) => !!s.data && s.data.buildings.length > 0)
+
 // Peta/Topologi di header shell: tampilan halaman ini tersinkron ke ?view=peta|topologi (tanpa mengganggu ?node=). Disembunyikan saat mengedit.
 function ViewSwitch() {
   const [view, setViewParam] = useQueryState<'peta' | 'topologi'>('view', 'peta', VIEW_OPTS)
   const setView = useMapStore((s) => s.setView)
   const editing = useEditor((s) => s.editing)
+  const ready = useMapReady()
   if (editing) return null
   const onChange = (next: 'peta' | 'topologi') => {
     setViewParam(next)
@@ -139,7 +144,7 @@ function ViewSwitch() {
   }
   return (
     <span onPointerEnter={() => void loadTopology()} onFocus={() => void loadTopology()}>
-      <SegmentedControl label="Tampilan" size="sm" value={view} onChange={(v) => onChange(v as 'peta' | 'topologi')}>
+      <SegmentedControl label="Tampilan" size="sm" value={view} isDisabled={!ready} disabledMessage={NOT_READY_TIP} onChange={(v) => onChange(v as 'peta' | 'topologi')}>
         <SegmentedControlItem value="peta" label="Peta" />
         <SegmentedControlItem value="topologi" label="Topologi" />
       </SegmentedControl>
@@ -151,9 +156,10 @@ function ViewSwitch() {
 function SimSwitch() {
   const sim = useAnalysis((s) => s.sim), setSim = useAnalysis((s) => s.setSim)
   const editing = useEditor((s) => s.editing)
+  const ready = useMapReady()
   if (editing) return null
   return (
-    <ToggleButton label="Simulasi" size="sm" isPressed={sim} tooltip="Klik perangkat atau kabel untuk menganggapnya mati; tidak mengubah data peta" icon={<FlaskConical aria-hidden="true" className="size-4 shrink-0" />} onPressedChange={() => { if (!sim) exitReplay(); setSim(!sim) }} />
+    <ToggleButton label="Simulasi" size="sm" isPressed={sim} isDisabled={!ready} tooltip={ready ? 'Klik perangkat atau kabel untuk menganggapnya mati; tidak mengubah data peta' : NOT_READY_TIP} icon={<FlaskConical aria-hidden="true" className="size-4 shrink-0" />} onPressedChange={() => { if (!sim) exitReplay(); setSim(!sim) }} />
   )
 }
 
@@ -162,9 +168,10 @@ function PinSwitch() {
   const placing = usePinUi((s) => s.placing), togglePlacing = usePinUi((s) => s.togglePlacing)
   const editing = useEditor((s) => s.editing)
   const role = useMe((s) => s.role)
+  const ready = useMapReady()
   if (editing || !canEdit(role)) return null
   return (
-    <ToggleButton label="Pin isu" size="sm" isPressed={placing} tooltip="Klik titik di peta 2D/3D untuk menaruh pin isu bersama" icon={<MapPin aria-hidden="true" className="size-4 shrink-0" />} onPressedChange={() => { if (!placing) { exitReplay(); useAnalysis.getState().setSim(false) } togglePlacing() }} />
+    <ToggleButton label="Pin isu" size="sm" isPressed={placing} isDisabled={!ready} tooltip={ready ? 'Klik titik di peta 2D/3D untuk menaruh pin isu bersama' : NOT_READY_TIP} icon={<MapPin aria-hidden="true" className="size-4 shrink-0" />} onPressedChange={() => { if (!placing) { exitReplay(); useAnalysis.getState().setSim(false) } togglePlacing() }} />
   )
 }
 
@@ -173,9 +180,10 @@ const exitReplay = () => useReplay.setState({ on: false, t: null, devices: {} })
 function ReplaySwitch() {
   const on = useReplay((s) => s.on)
   const editing = useEditor((s) => s.editing)
+  const ready = useMapReady()
   if (editing) return null
   return (
-    <ToggleButton label="Putar ulang" size="sm" isPressed={on} tooltip="Lihat status perangkat pada waktu lampau" icon={<History aria-hidden="true" className="size-4 shrink-0" />} onPressedChange={() => { if (on) exitReplay(); else { useAnalysis.getState().setSim(false); useReplay.setState({ on: true }) } }} />
+    <ToggleButton label="Putar ulang" size="sm" isPressed={on} isDisabled={!ready} tooltip={ready ? 'Lihat status perangkat pada waktu lampau' : NOT_READY_TIP} icon={<History aria-hidden="true" className="size-4 shrink-0" />} onPressedChange={() => { if (on) exitReplay(); else { useAnalysis.getState().setSim(false); useReplay.setState({ on: true }) } }} />
   )
 }
 
@@ -192,6 +200,7 @@ function MapActionsMenu() {
   const role = useMe((s) => s.role)
   const [viewParam, setViewParam] = useQueryState<'peta' | 'topologi'>('view', 'peta', VIEW_OPTS)
   const setView = useMapStore((s) => s.setView)
+  const ready = useMapReady()
 
   useEffect(() => {
     if (!open) return
@@ -268,12 +277,14 @@ function MapActionsMenu() {
         ref={triggerRef}
         type="button"
         aria-label={sim || replayOn || placing ? 'Aksi peta lainnya (aktif)' : 'Aksi peta lainnya'}
-        title="Aksi peta lainnya"
+        aria-describedby={ready ? undefined : 'twin-not-ready'}
+        title={ready ? 'Aksi peta lainnya' : NOT_READY_TIP}
         aria-haspopup="menu"
         aria-expanded={open}
+        disabled={!ready}
         onClick={() => setOpen((v) => !v)}
         className={cx(
-          'inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-ctl border transition-[background-color,border-color,color] duration-(--motion-dur-fast) ease-(--motion-ease-out) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:size-11',
+          'inline-flex size-8 shrink-0 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 items-center justify-center rounded-ctl border transition-[background-color,border-color,color] duration-(--motion-dur-fast) ease-(--motion-ease-out) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:size-11',
           sim || replayOn || placing
             ? 'border-(--color-accent) bg-(--color-surface-accent) text-(--color-accent)'
             : 'border-(--color-border) bg-(--color-bg) text-(--color-fg) hover:bg-(--color-surface)',
@@ -281,6 +292,7 @@ function MapActionsMenu() {
       >
         <MoreHorizontal aria-hidden="true" className="size-4 shrink-0" />
       </button>
+      {!ready && <span id="twin-not-ready" className="sr-only">{NOT_READY_TIP}</span>}
       {open && (
         <div
           ref={menuRef}
@@ -406,7 +418,7 @@ export default function DigitalTwin() {
 }
 
 function TwinBody() {
-  const data = useDataStore((s) => s.data), load = useDataStore((s) => s.load), error = useDataStore((s) => s.error)
+  const data = useDataStore((s) => s.data), error = useDataStore((s) => s.error)
   const editing = useEditor((s) => s.editing), setEditing = useEditor((s) => s.setEditing)
   const mobile = useMobile(editing ? EDIT_MQ : VIEW_MQ)
   const edTab = useMobileEdit((s) => s.tab)
@@ -560,20 +572,25 @@ function TwinBody() {
     }
   }, [ready, search, navSeq])
 
-  if (!data && error) {
-    return (
-      <div className="flex h-full items-center justify-center p-4">
-        <h1 className="sr-only">Digital twin jaringan kampus</h1>
-        <ErrorState className="w-full max-w-md" title="Gagal memuat data peta" description={error} retryLabel="Coba lagi" onRetry={() => void load()} />
-      </div>
-    )
-  }
+  // H6: memuat dan gagal lewat DataState: ada alasan, batas tunggu 10 detik, dan hitungan percobaan
+  // (setelah 3 kali Coba lagi, tombol berganti Muat ulang halaman), bukan kembali ke kerangka tanpa akhir.
   if (!data) {
     return (
       <div className="flex h-full">
         <h1 className="sr-only">Digital twin jaringan kampus</h1>
-        <div className="w-80 border-r border-(--color-border) bg-(--color-bg) max-[700px]:hidden"><PanelSkeleton /></div>
-        <div className="flex-1 bg-(--color-surface)" />
+        <DataState
+          label="data peta"
+          loading
+          error={error}
+          onRetry={retryData}
+          className="m-auto w-full max-w-md p-4"
+          skeleton={
+            <>
+              <div className="w-80 border-r border-(--color-border) bg-(--color-bg) max-[700px]:hidden"><PanelSkeleton /></div>
+              <div className="flex-1 bg-(--color-surface)" />
+            </>
+          }
+        />
       </div>
     )
   }
