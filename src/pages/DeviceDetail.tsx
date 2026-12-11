@@ -259,7 +259,7 @@ function Why({ d }: { d: Detail }) {
   const max = Math.max(...a.features.map((f) => f.value), 0.5)
   return (
     <Panel
-      title="Kenapa AI menandai perangkat ini?"
+      title="Kenapa perangkat ini ditandai?"
       subtitle={a.detail}
       meta={
         <span className="flex flex-col items-start @md:items-end">
@@ -611,9 +611,9 @@ export default function DeviceDetailPane({ id, onClose }: { id: string; onClose:
         <ListRow
           role="status"
           className="rounded-card bg-(--color-surface) px-4 py-3"
-          lead={<StatusDot variant="success" label="AI normal" />}
+          lead={<StatusDot variant="success" label="Pola normal" />}
           title={`Tidak ada anomali di atas ambang ${num(0.8, 2)}`}
-          meta={<Meta items={['AI normal', 'Pemantauan trafik, latensi, dan pola klien aktif']} />}
+          meta={<Meta items={['Pola normal', 'Pemantauan trafik, latensi, dan pola klien aktif']} />}
         />
       )}
 

@@ -54,7 +54,7 @@ const SORT_LABEL: Record<SortKey, string> = {
   status: 'Status',
   latency: 'Latensi',
   loss: 'Packet loss',
-  score: 'Skor AI',
+  score: 'Skor anomali',
   port: 'Port',
 }
 
@@ -417,7 +417,7 @@ export default function Devices({ id }: { id?: string }) {
             as={id ? 'h2' : 'h1'}
             density="compact"
             title="Perangkat"
-            subtitle={data ? [`${counts.up} online`, `${counts.down} mati`, warn ? `${warn} peringatan AI` : ''].filter(Boolean).join(' · ') : undefined}
+            subtitle={data ? [`${counts.up} online`, `${counts.down} mati`, warn ? `${warn} peringatan anomali` : ''].filter(Boolean).join(' · ') : undefined}
           />
         }
         listLabel="Daftar perangkat"
@@ -438,7 +438,7 @@ export default function Devices({ id }: { id?: string }) {
                 status="warning"
                 collapsible={false}
                 title="Metrik perangkat belum tersedia"
-                description={`Latensi dan skor AI gagal dimuat (${metricsErr}). Status ping live tetap tampil.`}
+                description={`Latensi dan skor anomali gagal dimuat (${metricsErr}). Status ping live tetap tampil.`}
                 endContent={<Button size="sm" variant="secondary" label="Coba lagi" onClick={() => void refreshMetrics()} />}
               />
             )}
