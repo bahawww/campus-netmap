@@ -97,5 +97,8 @@ form:tool-form-active {
     --hairline-mid: var(--color-text-secondary);
     --hairline-lo: var(--color-border);
     --hairline-stroke: var(--color-text-primary);
+    /* Redesign 2026-12: kanvas abu muda di belakang, kartu putih di atasnya (gelap: kanvas paling gelap, kartu sedikit lebih terang) */
+    --color-background-body: var(--fw-canvas);
+    --color-background-card: var(--fw-card);
   }
 }

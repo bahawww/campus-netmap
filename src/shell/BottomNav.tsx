@@ -1,100 +1,151 @@
-// Navbar bawah ponsel (di bawah lg) dan sub-menu untuk rute gabungan. Di desktop keduanya disembunyikan; sidebar tetap jadi navigasi.
-import { Gauge, LayoutGrid, Map as MapIcon, Server, TriangleAlert, type Icon } from '../icons'
-import { useAlarms, isOpen } from '../alarms'
+// Navbar bawah ponsel (di bawah lg), redesign 2026-12: Ringkasan, Peta, Alarm, Perangkat, Lainnya.
+// Lainnya membuka sheet modal berisi halaman lain (Anomali AI, Pemantauan, Laporan SLA, Akses, Akun saya), Tema, dan Keluar.
+// Di desktop navbar disembunyikan; sidebar tetap jadi navigasi.
+import { useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
+import { BottomSheet } from '@astryxdesign/core/BottomSheet'
+import { Activity, Check, FileText, Gauge, LayoutGrid, LogOut, Map as MapIcon, MoreHorizontal, Server, TriangleAlert, UserRound, Users, type Icon } from '../icons'
+import { isOpen, useAlarms, type Alarm } from '../alarms'
+import { cachedRole, useMe } from '../collab'
 import { onLinkClick, useRoute } from '../router'
+import { severities } from '../severity'
+import { useTheme, type ThemeMode } from '../theme'
 import { cx } from '../ui'
 
 export const isActive = (path: string, href: string) => (href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`))
 
-// `on`: awalan rute yang menyalakan item (Alarm juga untuk Anomali AI, Pemantauan juga untuk Laporan)
-const ITEMS: { href: string; label: string; icon: Icon; on: readonly string[] }[] = [
-  { href: '/', label: 'Ringkasan', icon: LayoutGrid, on: ['/'] },
-  { href: '/alarm', label: 'Alarm', icon: TriangleAlert, on: ['/alarm', '/anomali'] },
-  { href: '/digital-twin', label: 'Digital twin', icon: MapIcon, on: ['/digital-twin'] },
-  { href: '/perangkat', label: 'Perangkat', icon: Server, on: ['/perangkat'] },
-  { href: '/pemantauan', label: 'Pemantauan', icon: Gauge, on: ['/pemantauan', '/laporan'] },
+const ITEMS: { href: string; label: string; icon: Icon }[] = [
+  { href: '/', label: 'Ringkasan', icon: LayoutGrid },
+  { href: '/digital-twin', label: 'Peta', icon: MapIcon },
+  { href: '/alarm', label: 'Alarm', icon: TriangleAlert },
+  { href: '/perangkat', label: 'Perangkat', icon: Server },
 ]
 
-// Rute yang digabung di satu item navbar: sub-menu kecil menggantikan sidebar di ponsel
-const SUB_GROUPS: readonly { href: string; label: string }[][] = [
-  [{ href: '/alarm', label: 'Alarm' }, { href: '/anomali', label: 'Anomali AI' }],
-  [{ href: '/pemantauan', label: 'Pemantauan' }, { href: '/laporan', label: 'Laporan' }],
+// Halaman di sheet Lainnya; Akses hanya untuk admin
+export const MORE_ITEMS: { href: string; label: string; icon: Icon; admin?: boolean }[] = [
+  { href: '/anomali', label: 'Anomali AI', icon: Activity },
+  { href: '/pemantauan', label: 'Pemantauan', icon: Gauge },
+  { href: '/laporan', label: 'Laporan SLA', icon: FileText },
+  { href: '/akses', label: 'Akses', icon: Users, admin: true },
+  { href: '/akun', label: 'Akun saya', icon: UserRound },
 ]
-export const subGroupFor = (path: string) => SUB_GROUPS.find((g) => g.some((i) => isActive(path, i.href)))
+export const isMoreActive = (path: string) => MORE_ITEMS.some((i) => isActive(path, i.href))
+
+/** Jumlah alarm terbuka berkeparahan Kritis: satu-satunya angka di navbar ponsel (pola badge Apple HIG). */
+export function criticalOpen(active: readonly Alarm[]): number {
+  const sev = severities(active)
+  return active.filter((a) => isOpen(a) && sev.get(a.id) === 'krit').length
+}
+
+const THEME_ORDER: ThemeMode[] = ['system', 'light', 'dark']
+const THEME_NAME: Record<ThemeMode, string> = { system: 'Sistem', light: 'Terang', dark: 'Gelap' }
+
+const itemCls = (active: boolean) => cx(
+  'group relative flex flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 text-micro font-title transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) select-none [-webkit-tap-highlight-color:transparent] focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-(--color-accent)',
+  active ? 'text-(--color-accent-text)' : 'text-(--color-muted) active:text-(--color-fg)',
+)
+const pillCls = (active: boolean) => cx('grid h-7.5 w-14 place-items-center rounded-full transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) [@media(max-height:500px)]:h-6', active && 'bg-(--color-surface-accent)')
 
 export function BottomNav() {
   const path = useRoute((s) => s.path)
-  const openAlarms = useAlarms((s) => s.active.filter(isOpen).length)
+  const krit = useAlarms((s) => criticalOpen(s.active))
+  const [open, setOpen] = useState(false)
+  const [mounted, setMounted] = useState(false) // sheet dipasang saat pertama dibuka
+  const moreRef = useRef<HTMLButtonElement>(null)
+  const moreActive = isMoreActive(path)
   return (
-    <nav aria-label="Navigasi utama ponsel" className="relative z-7 flex-none border-t border-(--color-border) bg-(--color-bg) pb-[env(safe-area-inset-bottom)] lg:hidden">
+    <nav aria-label="Navigasi utama ponsel" className="relative z-7 flex-none border-t border-(--color-border) bg-(--color-card) pb-[env(safe-area-inset-bottom)] lg:hidden">
       {/* Layar pendek (ponsel miring): ringkas tanpa label, sama dengan predikat max-height:500px editor */}
-      <ul className="grid h-14 grid-cols-5 [@media(max-height:500px)]:h-11">
-        {ITEMS.map(({ href, label, icon: Ic, on }) => {
-          const active = on.some((p) => isActive(path, p))
-          const n = href === '/alarm' ? openAlarms : 0
-          const center = href === '/digital-twin'
+      <ul className="grid h-15 grid-cols-5 [@media(max-height:500px)]:h-11">
+        {ITEMS.map(({ href, label, icon: Ic }) => {
+          const active = isActive(path, href)
+          const n = href === '/alarm' ? krit : 0
           return (
             <li key={href} className="flex">
               <a
                 href={href}
                 onClick={(e) => onLinkClick(e)}
                 aria-current={active ? 'page' : undefined}
-                aria-label={n > 0 ? `${label}, ${n} terbuka` : undefined}
-                className={cx(
-                  'group relative flex flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 text-micro font-title transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) select-none [-webkit-tap-highlight-color:transparent] focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-(--color-accent)',
-                  active ? 'text-(--color-accent)' : 'text-(--color-muted) active:text-(--color-fg)',
-                )}
+                aria-label={n > 0 ? `${label}, ${n} kritis` : undefined}
+                className={itemCls(active)}
               >
-                {center ? (
-                  // Digital twin: tombol bulat aksen yang naik dari navbar, cincin warna latar memisahkannya dari garis atas
-                  <span className={cx('-mt-6 grid size-13 place-items-center rounded-full bg-(--color-accent-fill) text-(--color-on-fill) shadow-float ring-4 ring-(--color-bg) transition-transform duration-(--motion-dur-fast) ease-(--motion-ease-out) group-active:scale-95 [@media(max-height:500px)]:-mt-3 [@media(max-height:500px)]:size-10')}>
-                    <Ic aria-hidden="true" className="size-6 [@media(max-height:500px)]:size-5" />
-                  </span>
-                ) : (
-                  <span className={cx('grid h-7 w-14 place-items-center rounded-full transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out)', active && 'bg-(--color-surface-accent)')}>
-                    <Ic aria-hidden="true" className="size-5" />
-                  </span>
-                )}
+                <span className={pillCls(active)}><Ic aria-hidden="true" className="size-5.5 [@media(max-height:500px)]:size-5" /></span>
                 <span className="[@media(max-height:500px)]:sr-only">{label}</span>
                 {n > 0 && (
-                  <span aria-hidden="true" className="absolute top-1.5 left-[calc(50%+10px)] min-w-4 rounded-full bg-(--color-error-fill) px-1 text-center text-micro leading-4 text-(--color-on-fill) tabular-nums">{n > 99 ? '99+' : n}</span>
+                  <span aria-hidden="true" className="absolute top-1 left-[calc(50%+8px)] min-w-4 rounded-full bg-(--color-error-fill) px-1 text-center text-micro leading-4 text-(--color-on-fill) tabular-nums">{n > 99 ? '99+' : n}</span>
                 )}
               </a>
             </li>
           )
         })}
+        <li className="flex">
+          <button
+            ref={moreRef}
+            type="button"
+            aria-haspopup="dialog"
+            aria-expanded={open}
+            aria-current={moreActive ? 'page' : undefined}
+            onClick={() => { setMounted(true); setOpen(true) }}
+            className={itemCls(moreActive)}
+          >
+            <span className={pillCls(moreActive)}><MoreHorizontal aria-hidden="true" className="size-5.5 [@media(max-height:500px)]:size-5" /></span>
+            <span className="[@media(max-height:500px)]:sr-only">Lainnya</span>
+          </button>
+        </li>
       </ul>
+      {mounted && (
+        <BottomSheet label="Lainnya" isOpen={open} onOpenChange={setOpen} finalFocusRef={moreRef} padding={0}>
+          <MoreSheet path={path} onClose={() => setOpen(false)} />
+        </BottomSheet>
+      )}
     </nav>
   )
 }
 
-// Pilihan Alarm | Anomali AI dan Pemantauan | Laporan. Di luar rute gabungan tidak ada yang dirender.
-// inset: halaman bleed tanpa padding, jadi sub-menu memberi jarak sendiri; halaman biasa sudah ber-padding
-export function SubSwitch({ inset }: { inset: boolean }) {
-  const path = useRoute((s) => s.path)
-  const group = subGroupFor(path)
-  if (!group) return null
+const rowCls = 'flex h-13 w-full items-center gap-3 px-5 text-body-lg transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) active:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-(--color-accent)'
+
+export function MoreSheet({ path, onClose }: { path: string; onClose: () => void }) {
+  const role = useMe((s) => s.role) ?? cachedRole()
+  const mode = useTheme((s) => s.mode)
+  const setMode = useTheme((s) => s.setMode)
+  const go = (e: ReactMouseEvent<HTMLAnchorElement>) => { onLinkClick(e); onClose() }
   return (
-    <nav aria-label="Sub-menu" className={cx(inset ? 'px-4 pt-3 pb-1' : 'pb-4', 'lg:hidden')}>
-      <div className="inline-flex rounded-full border border-(--color-border) bg-(--color-surface) p-0.5">
-        {group.map((item) => {
-          const active = isActive(path, item.href)
+    <div className="pb-[calc(env(safe-area-inset-bottom)+8px)]">
+      <p className="px-5 pt-1 pb-2 font-title text-title text-(--color-fg)">Lainnya</p>
+      <ul>
+        {MORE_ITEMS.filter((i) => !i.admin || role === 'admin').map(({ href, label, icon: Ic }) => {
+          const active = isActive(path, href)
           return (
-            <a
-              key={item.href}
-              href={item.href}
-              onClick={(e) => onLinkClick(e)}
-              aria-current={active ? 'page' : undefined}
-              className={cx(
-                'inline-flex h-8 items-center rounded-full px-3 text-caption font-title transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) pointer-coarse:h-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-accent)',
-                active ? 'bg-(--color-bg) text-(--color-fg) shadow-sm' : 'text-(--color-muted) hover:text-(--color-fg)',
-              )}
-            >
-              {item.label}
-            </a>
+            <li key={href}>
+              <a href={href} onClick={go} aria-current={active ? 'page' : undefined} className={cx(rowCls, active ? 'font-title text-(--color-accent-text)' : 'text-(--color-fg)')}>
+                <Ic aria-hidden="true" className="size-5 shrink-0 text-(--color-muted)" />
+                <span className="min-w-0 flex-1 truncate">{label}</span>
+                {active && <Check aria-hidden="true" className="size-4 shrink-0" />}
+              </a>
+            </li>
           )
         })}
+      </ul>
+      <div className="mx-5 my-1 h-px bg-(--color-border)" />
+      <div className="flex h-13 items-center gap-3 px-5">
+        <span className="flex-1 text-body-lg text-(--color-fg)">Tema</span>
+        <div role="group" aria-label="Tema" className="inline-flex rounded-ctl border border-(--color-border) bg-(--color-surface) p-0.5">
+          {THEME_ORDER.map((m) => (
+            <button
+              key={m}
+              type="button"
+              aria-pressed={mode === m}
+              onClick={() => setMode(m)}
+              className={cx('h-9 cursor-pointer rounded-inset px-3 text-caption font-title focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-(--color-accent)', mode === m ? 'bg-(--color-card) text-(--color-fg)' : 'text-(--color-muted)')}
+            >
+              {THEME_NAME[m]}
+            </button>
+          ))}
+        </div>
       </div>
-    </nav>
+      <a href="/logout" className={cx(rowCls, 'text-(--color-error)')}>
+        <LogOut aria-hidden="true" className="size-5 shrink-0" />
+        <span>Keluar</span>
+      </a>
+    </div>
   )
 }
