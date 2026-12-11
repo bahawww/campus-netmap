@@ -571,7 +571,7 @@ export default function Alarms({ id }: { id?: string }) {
 
   return (
     <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Alarm', href: selectedId !== null ? `/alarm${search}` : undefined }, ...(selectedId !== null ? [{ label: `Alarm #${selectedId}` }] : [])]} bleed="split">
-      <div className="flex h-full min-h-0 flex-col">
+      <div className="flex min-h-0 flex-col lg:h-full">
         {/* Pita di luar SplitPane agar TabList tetap terpasang lintas tab (garis tab meluncur). Layar sempit dengan detail terbuka: seluruh tinggi untuk detail. */}
         <SplitBand hideNarrow={selectedId !== null}>
           <PageHeader

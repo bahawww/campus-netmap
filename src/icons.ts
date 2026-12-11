@@ -103,6 +103,7 @@ export {
   Scissors,
   Ruler,
   Search,
+  Send,
   Server,
   ShieldAlert,
   ShieldCheck,

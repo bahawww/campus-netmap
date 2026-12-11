@@ -873,7 +873,7 @@ export default function Access({ user }: { user?: string }) {
 
   return (
     <Shell crumbs={[{ label: 'NetTwin Kampus', href: '/' }, { label: 'Akses', href: user || adding ? `/akses${search}` : undefined }, ...(user && onUsers ? [{ label: selUser?.name ?? user }] : [])]} bleed="split">
-      <div className="flex h-full min-h-0 flex-col">
+      <div className="flex min-h-0 flex-col lg:h-full">
         {/* Di layar sempit, saat detail pengguna terbuka, kop disembunyikan supaya detail (dengan tombol kembali) memenuhi layar */}
         <SplitBand hideNarrow={showDetail}>
           <PageHeader
@@ -921,9 +921,9 @@ export default function Access({ user }: { user?: string }) {
             />
           </div>
         ) : (
-          <div className="min-h-0 flex-1">
-            {/* Tetap terpasang saat tab lain dibuka, supaya posisi gulir daftar terjaga */}
-            <div className={cx('h-full', !onUsers && 'hidden')}>
+          <div className="flex-1 lg:min-h-0">
+            {/* M3: di bawah lg tanpa scroll bersarang, isi ikut scroll halaman. Tetap terpasang saat tab lain dibuka, supaya posisi gulir daftar terjaga */}
+            <div className={cx('lg:h-full', !onUsers && 'hidden')}>
               <SplitPane
                 listLabel="Daftar pengguna"
                 detailLabel="Detail pengguna"
@@ -942,7 +942,7 @@ export default function Access({ user }: { user?: string }) {
                 role="region"
                 aria-label={tab === 'peran' ? 'Peran dan izin' : 'Log aktivitas'}
                 tabIndex={0}
-                className="h-full overflow-y-auto px-(--split-x) py-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--color-accent) sm:py-6"
+                className="px-(--split-x) py-4 lg:h-full lg:overflow-y-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--color-accent) sm:py-6"
               >
                 <div className="@container max-w-[1200px]">
                   {tab === 'peran' && (
