@@ -145,7 +145,12 @@ const roomRing = (r: unknown) => openRing(((geom(r).coordinates as Pt[][] | unde
 
 // ---- Ukuran anak tangga, sama dengan src/stairs.ts stairSpec (tab Cek di editor). Hanya jejak 4 titik (kotak) yang dihitung.
 const FLOOR_H = 3.5, FLIGHT = { straight: 1, landing: 0.4, u: 0.8 } as const
-const elevationOf = (b: Building, level: number) => [...b.floors].filter((f) => f.level < level).reduce((z, f) => z + (Number(f.height) > 0 ? Number(f.height) : FLOOR_H), 0)
+// Sama dengan elevation() di src/links.ts: jumlah tinggi lantai 0..level-1 (lantai yang tidak ada = 3,5 m, basement = 0)
+const elevationOf = (b: Building, level: number) => {
+  let z = 0
+  for (let l = 0; l < level; l++) { const h = Number(b.floors.find((f) => f.level === l)?.height); z += h > 0 ? h : FLOOR_H }
+  return z
+}
 const fmt = (x: number, d = 0) => x.toFixed(d).replace('.', ',')
 export function stairWarning(b: Building, ring: Pt[], p: { shape?: unknown; ramp?: unknown; axis?: unknown; rev?: unknown }, level: number, to: number): string {
   if (ring.length !== 4) return ''
@@ -391,6 +396,51 @@ function place(w: Work, b: Building, level: number, a: z.infer<typeof at>): { p:
   return { p, room: S(props(hit[0]).name) }
 }
 const nameTaken = (w: Work, name: string, exceptId?: string) => w.values('devices').find((d) => norm(props(d).name) === norm(name) && props(d).id !== exceptId)
+// ---- Aturan perangkat & kabel yang sama dengan tab Cek di editor (src/checks.ts, src/ports.ts, src/links.ts linkMeta)
+export const isIPv4 = (x: string) => /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/.test(x.trim())
+const isMac = (x: string) => /^[0-9a-f]{2}([:-][0-9a-f]{2}){5}$/i.test(x.trim())
+const portKey = (x: unknown) => S(x).trim().toLowerCase().replace(/\s+/g, ' ')
+/** Port terpakai kabel (wireless tidak memakan port; label port sama = satu port; kabel tanpa label = satu port per kabel) */
+function portUse(w: Work, d: unknown) {
+  const p = props(d), id = S(p.id), keys = new Set<string>()
+  let loose = 0
+  for (const l of w.values('links') as Obj[]) {
+    if (l.kind === 'wireless' || (l.a !== id && l.b !== id)) continue
+    const k = portKey(l.a === id ? l.portA : l.portB)
+    if (k) keys.add(k); else loose++
+  }
+  const total = Number(p.ports) > 0 ? Number(p.ports) : null
+  return { used: keys.size + loose, total, over: total !== null && keys.size + loose > total }
+}
+/** Panjang kabel seperti editor: jalur mendatar + naik/turun (antar lantai: selisih ketinggian; antar gedung: turun ke dasar di kedua ujung) */
+function cableM(w: Work, l: Obj): { flat: number; total: number } | null {
+  const a = w.get('devices', S(l.a)), b = w.get('devices', S(l.b))
+  if (!a || !b) return null
+  const via = (Array.isArray(l.via) ? l.via : []) as Pt[], pa = pointOf(a), pb = pointOf(b)
+  const path = via.length ? [pa, ...via, pb] : l.route === 'orth' && Math.abs(pa[0] - pb[0]) > 1e-7 && Math.abs(pa[1] - pb[1]) > 1e-7 ? [pa, [(pa[0] + pb[0]) / 2, pa[1]] as Pt, [(pa[0] + pb[0]) / 2, pb[1]] as Pt, pb] : [pa, pb]
+  const flat = path.slice(1).reduce((x, q, i) => x + distM(path[i], q), 0)
+  const pa_ = props(a), pb_ = props(b), ba = w.get('buildings', S(pa_.building)) as Building | undefined, bb = w.get('buildings', S(pb_.building)) as Building | undefined
+  const rise = !ba || !bb ? 0 : pa_.building === pb_.building ? Math.abs(elevationOf(ba, Number(pa_.level)) - elevationOf(ba, Number(pb_.level))) : elevationOf(ba, Number(pa_.level)) + elevationOf(bb, Number(pb_.level))
+  return { flat, total: flat + rise }
+}
+const utpWarning = (m: number) => (m > 100 ? `${fmt(m, 1)} m, lewat batas UTP 100 m (pakai fiber atau tambah switch di tengah)` : m > 90 ? `${fmt(m, 1)} m, mendekati batas UTP 100 m` : '')
+/** Peringatan port penuh dan kabel UTP terlalu panjang untuk perangkat/kabel tertentu */
+function deviceLinkWarnings(w: Work, devIds: Set<string>, linkIds: Set<string>) {
+  const out: { kind: Kind; id: string; name: string; warning: string; type: string }[] = []
+  for (const id of devIds) {
+    const d = w.get('devices', id)
+    if (!d) continue
+    const u = portUse(w, d)
+    if (u.over) out.push({ kind: 'devices', id, name: S(props(d).name), warning: `${u.used} port terpakai kabel, padahal hanya ${u.total} port`, type: 'ports_over' })
+  }
+  for (const id of linkIds) {
+    const l = w.get('links', id) as Obj | undefined
+    if (!l || l.kind !== 'utp') continue
+    const m = cableM(w, l), why = m ? utpWarning(m.total) : ''
+    if (why) out.push({ kind: 'links', id, name: S(l.label) || `${S(props(w.get('devices', S(l.a))).name)} ↔ ${S(props(w.get('devices', S(l.b))).name)}`, warning: `kabel UTP ${why}`, type: 'utp_length' })
+  }
+  return out
+}
 const ipTaken = (w: Work, ip: string, exceptId?: string) => (ip ? w.values('devices').find((d) => S(props(d).ip) === ip && props(d).id !== exceptId) : undefined)
 const clean = (o: Obj) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined))
 
@@ -442,7 +492,9 @@ function applyOp(w: Work, op: Op, warn: (s: string) => void) {
     case 'add_device': {
       const b = resolveBuilding(w, op.building), f = resolveLevel(b, op.level)
       if (nameTaken(w, op.name)) throw new RefError(`Nama perangkat "${op.name}" sudah dipakai. Nama harus unik supaya bisa dirujuk.`, [devCand(w)(nameTaken(w, op.name))])
+      if (op.ip?.trim() && !isIPv4(op.ip)) throw new RefError(`IP "${op.ip.trim()}" tidak valid. Pakai IPv4 seperti 10.0.1.20, atau kosongkan supaya diisi otomatis.`)
       if (op.ip?.trim() && ipTaken(w, op.ip.trim())) throw new RefError(`IP ${op.ip.trim()} sudah dipakai`, [devCand(w)(ipTaken(w, op.ip.trim()))])
+      if (op.mac && !isMac(op.mac)) warn(`MAC "${op.mac}" untuk ${op.name} tidak valid (contoh benar: 00:1a:2b:3c:4d:5e)`)
       const { p, room } = place(w, b, f.level, op.at)
       const id = deviceId(w, op.type)
       const { op: _o, name, type, building: _b, level: _l, at: _a, ip, status, ...rest } = op
@@ -460,9 +512,12 @@ function applyOp(w: Work, op: Op, warn: (s: string) => void) {
     }
     case 'update_device': {
       const d = resolveDevice(w, op.device), p = props(d)
-      if (op.set.ip && ipTaken(w, op.set.ip, S(p.id))) throw new RefError(`IP ${op.set.ip} sudah dipakai`, [devCand(w)(ipTaken(w, op.set.ip, S(p.id)))])
-      if (!Object.keys(clean(op.set)).length) throw new RefError('set kosong')
-      w.set('devices', S(p.id), { ...d, properties: { ...p, ...clean(op.set) } })
+      const set = op.set.ip === undefined ? op.set : { ...op.set, ip: op.set.ip.trim() }
+      if (set.ip && !isIPv4(set.ip)) throw new RefError(`IP "${set.ip}" tidak valid. Pakai IPv4 seperti 10.0.1.20.`)
+      if (set.ip && ipTaken(w, set.ip, S(p.id))) throw new RefError(`IP ${set.ip} sudah dipakai`, [devCand(w)(ipTaken(w, set.ip, S(p.id)))])
+      if (set.mac && !isMac(set.mac)) warn(`MAC "${set.mac}" untuk ${S(p.name)} tidak valid (contoh benar: 00:1a:2b:3c:4d:5e)`)
+      if (!Object.keys(clean(set)).length) throw new RefError('set kosong')
+      w.set('devices', S(p.id), { ...d, properties: { ...p, ...clean(set) } })
       return
     }
     case 'delete_device': {
@@ -700,6 +755,15 @@ export function plan(doc: Doc, ops: Op[]): PlanResult {
   })
   const changes = w.changes()
   if (!errors.length) errors.push(...checkChanges(w, changes))
+  if (!errors.length) {
+    // kabel dan perangkat yang disentuh: port penuh, kabel UTP terlalu panjang (perangkat dipindah ikut memeriksa kabelnya)
+    const devIds = new Set<string>(), linkIds = new Set<string>()
+    for (const c of changes) {
+      if (c.kind === 'devices' && c.after !== undefined) { devIds.add(c.key); for (const l of w.values('links') as Obj[]) if (l.a === c.key || l.b === c.key) linkIds.add(S(l.id)) }
+      if (c.kind === 'links' && c.after !== undefined) { linkIds.add(c.key); devIds.add(S((c.after as Obj).a)); devIds.add(S((c.after as Obj).b)) }
+    }
+    for (const x of deviceLinkWarnings(w, devIds, linkIds)) warnings.push(`${x.name}: ${x.warning}`)
+  }
   if (!errors.length && !changes.length) errors.push({ error: 'Rencana tidak mengubah apa pun' })
   return { ok: !errors.length, errors, warnings, changes }
 }
@@ -767,14 +831,10 @@ function linkInfo(w: Work, l: Obj, from?: string) {
     return d ? { id: S(p.id), name: S(p.name), type: p.type, building: bname(w, p.building), level: p.level, room: p.room } : { id: S(id), missing: true }
   }
   const a = w.get('devices', S(l.a)), b = w.get('devices', S(l.b))
-  let lengthM: number | null = null
-  if (a && b) {
-    const via = (Array.isArray(l.via) ? l.via : []) as Pt[], pa = pointOf(a), pb = pointOf(b)
-    const path = via.length ? [pa, ...via, pb] : l.route === 'orth' && Math.abs(pa[0] - pb[0]) > 1e-7 && Math.abs(pa[1] - pb[1]) > 1e-7 ? [pa, [(pa[0] + pb[0]) / 2, pa[1]] as Pt, [(pa[0] + pb[0]) / 2, pb[1]] as Pt, pb] : [pa, pb]
-    lengthM = r2(path.slice(1).reduce((s, q, i) => s + distM(path[i], q), 0))
-  }
+  const m = cableM(w, l)
   const crossFloor = !!a && !!b && (props(a).building !== props(b).building || props(a).level !== props(b).level)
-  const base = clean({ id: S(l.id), kind: l.kind, portA: l.portA, portB: l.portB, label: l.label, lengthM, lengthNote: crossFloor ? 'panjang horizontal di peta saja, tanpa naik/turun lantai' : undefined, crossFloor })
+  // lengthM = jalur mendatar di peta; cableM = panjang kabel seperti editor (ditambah naik/turun lantai), dipakai batas UTP 100 m
+  const base = clean({ id: S(l.id), kind: l.kind, portA: l.portA, portB: l.portB, label: l.label, lengthM: m ? r2(m.flat) : null, cableM: m ? r2(m.total) : null, lengthNote: crossFloor ? 'lengthM = jalur mendatar di peta; cableM = ditambah naik/turun lantai (antar gedung: turun ke lantai dasar di kedua ujung)' : undefined, crossFloor })
   if (from) {
     const mine = l.a === from ? 'a' : 'b'
     return { ...base, localPort: mine === 'a' ? l.portA : l.portB, peer: end(mine === 'a' ? l.b : l.a), peerPort: mine === 'a' ? l.portB : l.portA }
@@ -806,11 +866,19 @@ export function getLinks(doc: Doc, device: string) {
 }
 
 /** Periksa seluruh peta: aturan validator server, perangkat di luar ruangan, nama ruangan perangkat tidak cocok, IP/nama ganda. */
-export function validateMap(doc: Doc) {
+// Entitas milik gedung `bid`: gedung itu sendiri, ruangan/perangkat/pintu/pin/tampilan dengan building = bid, kabel bila salah satu ujungnya di gedung itu
+function inBuilding(w: Work, k: Kind, key: string, v: unknown, bid: string) {
+  if (k === 'buildings') return key === bid
+  if (k === 'links') { const l = v as Obj; return [l?.a, l?.b].some((id) => props(w.get('devices', S(id))).building === bid) }
+  const o = v as Obj
+  return props(v).building === bid || o?.building === bid
+}
+export function validateMap(doc: Doc, opts: { building?: string } = {}) {
   const w = new Work(doc), errors: Obj[] = [], warnings: Obj[] = [], CAP = 200
+  const only = opts.building ? S(resolveBuilding(w, opts.building).id) : undefined
   for (const k of KINDS) for (const [key, v] of w.maps[k]) {
     const e = checkEntity(doc, k, key, v, v)
-    if (e && errors.length < CAP) errors.push({ kind: k, id: key, name: label(k, v), error: e })
+    if (e && (!only || inBuilding(w, k, key, v, only)) && errors.length < CAP) errors.push({ kind: k, id: key, name: label(k, v), error: e })
   }
   const flights = new Map<string, Obj[]>()
   for (const r of w.values('rooms')) { const p = props(r); if (p.kind === 'stair' && p.stair) flights.set(S(p.stair), [...(flights.get(S(p.stair)) ?? []), r as Obj]) }
@@ -819,19 +887,26 @@ export function validateMap(doc: Doc) {
     copies.forEach((r, i) => {
       const p = props(r), b = w.get('buildings', S(p.building)) as Building | undefined, to = copies[i + 1] ?? copies[i - 1]
       const sw = b && to ? stairWarning(b, roomRing(r), p, Number(p.level), Number(props(to).level)) : ''
-      if (sw) warnings.push({ kind: 'rooms', id: S(p.id), name: S(p.name), warning: `tangga: ${sw}` })
+      if (sw) warnings.push({ kind: 'rooms', id: S(p.id), name: S(p.name), warning: `tangga: ${sw}`, type: 'stair_size' })
     })
   }
   const seenIp = new Map<string, string>(), seenName = new Map<string, string>()
   for (const d of w.values('devices')) {
     const p = props(d), id = S(p.id)
     const hit = roomsAt(w, S(p.building), Number(p.level), pointOf(d))
-    if (!hit.length) warnings.push({ kind: 'devices', id, name: S(p.name), warning: 'perangkat di luar poligon ruangan mana pun' })
-    else if (!hit.some((r) => S(props(r).name) === S(p.room))) warnings.push({ kind: 'devices', id, name: S(p.name), warning: `room "${S(p.room)}" tidak cocok dengan ruangan di titiknya ("${S(props(hit[0]).name).trim()}")` })
+    if (!hit.length) warnings.push({ kind: 'devices', id, name: S(p.name), warning: 'perangkat di luar poligon ruangan mana pun', type: 'outside_room' })
+    else if (!hit.some((r) => S(props(r).name) === S(p.room))) warnings.push({ kind: 'devices', id, name: S(p.name), warning: `room "${S(p.room)}" tidak cocok dengan ruangan di titiknya ("${S(props(hit[0]).name).trim()}")`, type: 'room_mismatch' })
     const ip = S(p.ip)
-    if (ip && seenIp.has(ip)) warnings.push({ kind: 'devices', id, name: S(p.name), warning: `IP ${ip} sama dengan ${seenIp.get(ip)}` }); else seenIp.set(ip, S(p.name))
+    if (ip && seenIp.has(ip)) warnings.push({ kind: 'devices', id, name: S(p.name), warning: `IP ${ip} sama dengan ${seenIp.get(ip)}`, type: 'duplicate_ip' }); else seenIp.set(ip, S(p.name))
+    if (ip && !isIPv4(ip)) warnings.push({ kind: 'devices', id, name: S(p.name), warning: `IP "${ip}" tidak valid (bukan IPv4)`, type: 'invalid_ip' })
+    if (p.mac && !isMac(S(p.mac))) warnings.push({ kind: 'devices', id, name: S(p.name), warning: `MAC "${S(p.mac)}" tidak valid`, type: 'invalid_mac' })
     const n = norm(p.name)
-    if (seenName.has(n)) warnings.push({ kind: 'devices', id, name: S(p.name), warning: `nama sama dengan perangkat ${seenName.get(n)} (rujuk dengan ID)` }); else seenName.set(n, id)
+    if (seenName.has(n)) warnings.push({ kind: 'devices', id, name: S(p.name), warning: `nama sama dengan perangkat ${seenName.get(n)} (rujuk dengan ID)`, type: 'duplicate_name' }); else seenName.set(n, id)
   }
-  return { ok: !errors.length, counts: Object.fromEntries(KINDS.map((k) => [k, w.maps[k].size])), errors, warnings: warnings.slice(0, CAP), truncated: warnings.length > CAP }
+  warnings.push(...deviceLinkWarnings(w, new Set(w.maps.devices.keys()), new Set(w.maps.links.keys())))
+  const shown = only ? warnings.filter((x) => inBuilding(w, x.kind as Kind, S(x.id), w.get(x.kind as Kind, S(x.id)), only)) : warnings
+  // ringkasan per jenis dihitung sebelum dipotong, supaya agen tahu apa saja yang ada walau daftar dipotong 200
+  const summary: Record<string, number> = {}
+  for (const x of shown) summary[S(x.type)] = (summary[S(x.type)] ?? 0) + 1
+  return { ok: !errors.length, ...(only ? { building: only } : {}), counts: Object.fromEntries(KINDS.map((k) => [k, w.maps[k].size])), errors, warningCount: shown.length, summary, warnings: shown.slice(0, CAP), truncated: shown.length > CAP }
 }

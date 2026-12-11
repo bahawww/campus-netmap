@@ -311,17 +311,23 @@ async function main() {
     }
   }
 
-  // ---- Validasi seluruh peta: entitas demo tidak boleh punya error atau peringatan
-  const v = await mustTool('validate_map')
-  const demoErr = v.errors.filter((e) => demoIds.has(e.id) || String(e.name ?? '').startsWith('Demo '))
-  const demoWarn = v.warnings.filter((e) => demoIds.has(e.id) || String(e.name ?? '').startsWith('Demo '))
+  // ---- Validasi: tiap gedung demo diperiksa sendiri (daftar seluruh peta dipotong 200, jadi peringatan demo bisa tersembunyi)
+  const demoErr = [], demoWarn = []
+  for (const spec of DEMO) {
+    const vb = await mustTool('validate_map', { building: spec.name })
+    demoErr.push(...vb.errors)
+    demoWarn.push(...vb.warnings)
+    check(!vb.truncated, `validate_map ${spec.name}: daftar peringatan terpotong`)
+  }
   check(!demoErr.length, `validate_map: error di entitas demo ${JSON.stringify(demoErr).slice(0, 1000)}`)
   check(!demoWarn.length, `validate_map: peringatan di entitas demo ${JSON.stringify(demoWarn).slice(0, 1000)}`)
+  const v = await mustTool('validate_map')
+  const perJenis = Object.entries(v.summary ?? {}).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ')
 
   log('')
   log('Ditambahkan run ini: ' + Object.entries(added).map(([k, n]) => `${n} ${k}`).join(', ') + (diperbaiki ? `; ${diperbaiki} tangga demo lama dibuat ulang` : ''))
   log('Kampus demo sekarang: ' + Object.entries(tally).map(([k, n]) => `${n} ${k}`).join(', '))
-  log(`validate_map seluruh peta: ${v.ok ? 'ok' : `${v.errors.length} error`}, ${v.warnings.length} peringatan${v.truncated ? ' (dipotong)' : ''}; entitas demo: ${demoErr.length} error, ${demoWarn.length} peringatan`)
+  log(`validate_map seluruh peta: ${v.ok ? 'ok' : `${v.errors.length} error`}, ${v.warningCount ?? v.warnings.length} peringatan${perJenis ? ` (${perJenis})` : ''}; gedung demo: ${demoErr.length} error, ${demoWarn.length} peringatan`)
   log(`Isi peta: ${Object.entries(v.counts).map(([k, n]) => `${k} ${n}`).join(', ')}`)
 }
 

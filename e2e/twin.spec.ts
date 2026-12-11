@@ -25,10 +25,9 @@ test('cari perangkat lalu tampil di peta', async ({ page }) => {
   if (isMobile(page)) await visibleButton(page, 'Perluas panel').click()
   const cari = page.getByRole('searchbox', { name: 'Cari perangkat, IP, MAC, atau ruangan' }).filter({ visible: true }).first()
   await cari.fill('AP 6')
-  // Data seed punya beberapa perangkat dengan IP sama, jadi cari lewat nama lalu pilih baris
-  // yang memuat nama dan IP yang tepat. Teks baris tergabung tanpa spasi ("AP 610.0.1.13"),
-  // jadi cocokkan dua bagian itu terpisah, bukan dengan satu regex.
-  const hit = page.locator('[id^="search-hit-"]').filter({ hasText: 'AP 6' }).filter({ hasText: '10.0.1.13' })
+  // Cari lewat nama lalu pilih baris yang memuat nama dan IP yang tepat. Teks baris tergabung tanpa spasi
+  // ("AP 610.0.1.20"), jadi cocokkan dua bagian itu terpisah, bukan dengan satu regex.
+  const hit = page.locator('[id^="search-hit-"]').filter({ hasText: 'AP 6' }).filter({ hasText: '10.0.1.20' })
   await expect(hit).toHaveCount(1)
   await hit.click()
   // Popup peta menampilkan nama perangkat terpilih (desktop dan ponsel)

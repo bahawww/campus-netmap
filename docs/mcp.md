@@ -77,8 +77,8 @@ Saat dev (`npm run dev`), alamatnya `http://localhost:5173/mcp`.
 | `list_buildings` | (tidak ada) | Semua gedung: id, nama, titik tengah, kotak batas, ukuran (m), titik asal `localM`, daftar lantai dengan jumlah ruangan, perangkat, dan pintu. |
 | `get_floor` | `buildingId` (ID atau nama), `level` (angka atau nama lantai) | `coords`, denah lantai, bbox, ruangan (poligon `[bujur, lintang]` dan meter, luas, `insidePoint`, dan `shape` untuk tangga), perangkat (titik, `roomId`), pintu, dan kabel yang menyentuh lantai. |
 | `find_devices` | `query`, opsional `building`, `type`, `limit` | Perangkat yang cocok dengan ID, nama, IP, MAC, model, atau nama ruangan. Cocok persis diurutkan dulu. |
-| `get_links` | `deviceId` (ID, nama, atau IP) | Kabel perangkat: lawan sambungan, port kedua sisi, jenis, panjang horizontal (m). |
-| `validate_map` | (tidak ada) | Error validator server untuk seluruh peta, ditambah peringatan: perangkat di luar ruangan, nama ruangan perangkat tidak cocok, IP ganda, nama ganda, dan ukuran anak tangga (rumus sama dengan tab Cek di editor: optrede ≤ 18 cm, antrede ≥ 25 cm, 2R+G ≤ 66 cm, landai ≤ 8%). |
+| `get_links` | `deviceId` (ID, nama, atau IP) | Kabel perangkat: lawan sambungan, port kedua sisi, jenis, `lengthM` (jalur mendatar di peta, m) dan `cableM` (panjang kabel seperti editor: ditambah naik/turun lantai; antar gedung turun ke lantai dasar di kedua ujung). |
+| `validate_map` | opsional `building` (ID atau nama gedung) | Error validator server untuk seluruh peta, ditambah peringatan: perangkat di luar ruangan, nama ruangan perangkat tidak cocok, IP ganda, nama ganda, IP bukan IPv4, MAC salah, port terpakai lebih dari jumlah port, kabel UTP lebih dari 90 m atau 100 m (pakai `cableM`), dan ukuran anak tangga (rumus sama dengan tab Cek di editor: optrede ≤ 18 cm, antrede ≥ 25 cm, 2R+G ≤ 66 cm, landai ≤ 8%). Tiap peringatan punya `type` (`outside_room`, `room_mismatch`, `duplicate_ip`, `duplicate_name`, `invalid_ip`, `invalid_mac`, `ports_over`, `utp_length`, `stair_size`). `warningCount` dan `summary` (jumlah per `type`) dihitung sebelum daftar dipotong 200; isi `building` untuk melihat satu gedung secara utuh. |
 
 ## Tool tulis: plan, lalu apply
 
@@ -94,7 +94,9 @@ Aturan:
 - Nama di-resolve ke ID. Urutan cocok: ID, lalu nama (tanpa beda huruf besar/kecil), lalu IP untuk perangkat, atau kode untuk ruangan. Kalau lebih dari satu cocok, op ditolak dan semua kandidat dikembalikan. Pakai ID dari daftar itu.
 - Perangkat wajib di dalam poligon ruangan berjenis `room` atau `corridor` (point-in-polygon, tepi ruangan dihitung di dalam). Tangga dan void ditolak.
 - Kabel hanya antar perangkat yang ada, dan tidak ke perangkat itu sendiri.
-- Nama perangkat harus unik. IP harus unik. IP kosong diisi otomatis seperti di editor (`10.0.<lantai+1>.10` dan seterusnya).
+- Nama perangkat harus unik. IP harus unik dan berupa IPv4 (`10.0.1.20`); IP lain ditolak, sama dengan tab Cek di editor. MAC yang formatnya salah hanya diperingatkan.
+- `plan_changes` juga memperingatkan perangkat dan kabel yang disentuh rencana: port terpakai lebih dari jumlah `ports` (kabel wireless tidak dihitung, label port sama = satu port) dan kabel UTP lebih dari 90 m atau 100 m. Memindah perangkat ikut memeriksa kabelnya. Peringatan tidak menahan apply.
+- IP kosong diisi otomatis seperti di editor (`10.0.<lantai+1>.10` dan seterusnya).
 - Semua hasil akhir juga diperiksa dengan `checkEntity` dari validator server.
 - Peran viewer dan token baca saja ditolak.
 
@@ -207,6 +209,7 @@ Contoh penolakan (titik di luar ruangan):
 
 - `tests/mcp.test.ts`: server nyata + klien MCP resmi + klien Yjs editor. Menguji dry run tanpa perubahan, token viewer dan baca saja ditolak, op invalid ditolak, apply membuat versi dan audit, editor online menerima perubahan, konflik, replay idempoten, dan token dicabut.
 - `tests/agentTokens.test.tsx`: UI token di Akun saya.
+- `tests/mcpDeviceChecks.test.ts`: IP IPv4, MAC, port penuh, panjang kabel UTP antar lantai, dan uji acak 40 peta (dengan basement) yang memastikan `validate_map` menandai port dan kabel yang sama persis dengan tab Cek editor.
 - `tests/mcpOps.test.ts`: op gedung, lantai, tangga, hapus/ubah ruangan, geometri (denah cekung, poligon bersilang, tepi gedung), perangkat tidak menumpuk, nama/IP unik saat apply.
 
 ### Cek langsung ke server: `scripts/mcp-live-check.mjs`
@@ -215,4 +218,4 @@ Contoh penolakan (titik di luar ruangan):
 NETMAP_URL=https://alamat-server NETMAP_TOKEN=nmt_… node scripts/mcp-live-check.mjs
 ```
 
-Script ini membangun kampus demo lewat MCP (gedung `Demo Data Center`, `Demo Gedung Riset` 3 lantai, `Demo Perpustakaan` 2 lantai, lengkap dengan ruangan, tangga, perangkat, dan kabel uplink) di sebelah timur gedung yang sudah ada, lalu membaca balik dan menjalankan `validate_map`. Script idempoten: yang sudah ada tidak dibuat lagi, jadi run kedua tidak mengubah apa pun. Tangga demo yang bentuk atau jejaknya beda dari spesifikasi script (misalnya dari versi script lama) dihapus lalu dibuat ulang. Token butuh peran editor atau admin dan tidak pernah dicetak. Exit 0 kalau lulus, 1 kalau ada cek yang gagal. Untuk membuang kampus demo, pakai `delete_building` dengan `withContents: true` atau kembalikan versi "Sebelum edit AI" dari menu Versi.
+Script ini membangun kampus demo lewat MCP (gedung `Demo Data Center`, `Demo Gedung Riset` 3 lantai, `Demo Perpustakaan` 2 lantai, lengkap dengan ruangan, tangga, perangkat, dan kabel uplink) di sebelah timur gedung yang sudah ada, lalu membaca balik dan menjalankan `validate_map` untuk tiap gedung demo (supaya peringatan demo tidak tersembunyi di daftar seluruh peta yang dipotong 200). Script idempoten: yang sudah ada tidak dibuat lagi, jadi run kedua tidak mengubah apa pun. Tangga demo yang bentuk atau jejaknya beda dari spesifikasi script (misalnya dari versi script lama) dihapus lalu dibuat ulang. Token butuh peran editor atau admin dan tidak pernah dicetak. Exit 0 kalau lulus, 1 kalau ada cek yang gagal. Untuk membuang kampus demo, pakai `delete_building` dengan `withContents: true` atau kembalikan versi "Sebelum edit AI" dari menu Versi.

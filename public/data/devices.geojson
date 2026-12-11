@@ -109,7 +109,7 @@
     "level": 0,
     "type": "switch",
     "name": "Switch 2",
-    "ip": "10.0.1.10",
+    "ip": "10.0.1.17",
     "status": "up",
     "room": "LTT.I.02",
     "sim": true
@@ -130,7 +130,7 @@
     "level": 0,
     "type": "ap",
     "name": "AP 4",
-    "ip": "10.0.1.11",
+    "ip": "10.0.1.18",
     "status": "up",
     "room": "LTT.I.02"
    },
@@ -150,7 +150,7 @@
     "level": 0,
     "type": "ap",
     "name": "AP 5",
-    "ip": "10.0.1.12",
+    "ip": "10.0.1.19",
     "status": "up",
     "room": "Ruang Dosen"
    },
@@ -170,7 +170,7 @@
     "level": 0,
     "type": "ap",
     "name": "AP 6",
-    "ip": "10.0.1.13",
+    "ip": "10.0.1.20",
     "status": "up",
     "room": "LTT.I.01 "
    },
@@ -230,7 +230,7 @@
     "level": 0,
     "type": "ap",
     "name": "AP 9",
-    "ip": "10.0.1.14",
+    "ip": "10.0.1.21",
     "status": "up",
     "room": "R. Kaprodi",
     "sim": true
@@ -352,7 +352,7 @@
     "level": 1,
     "type": "router",
     "name": "Router 3",
-    "ip": "10.0.2.10",
+    "ip": "10.0.2.11",
     "status": "up",
     "room": "Ruang 2.1 (salin) (salin)",
     "sim": true
@@ -373,7 +373,7 @@
     "level": 1,
     "type": "ap",
     "name": "AP 15",
-    "ip": "10.0.2.12",
+    "ip": "10.0.2.16",
     "status": "up",
     "room": "Ruang 2.12"
    },
@@ -433,7 +433,7 @@
     "level": 0,
     "type": "switch",
     "name": "Switch 3",
-    "ip": "10.0.1.10",
+    "ip": "10.0.1.22",
     "status": "down",
     "room": "Ruang 1.13",
     "sim": true
@@ -454,7 +454,7 @@
     "level": 0,
     "type": "ap",
     "name": "AP 24",
-    "ip": "10.0.1.11",
+    "ip": "10.0.1.23",
     "status": "up",
     "room": "Ruang 1.13"
    },
@@ -474,7 +474,7 @@
     "level": 0,
     "type": "ap",
     "name": "AP 25",
-    "ip": "10.0.1.12",
+    "ip": "10.0.1.24",
     "status": "up",
     "room": "Ruang 1.13",
     "sim": true
@@ -495,7 +495,7 @@
     "level": 0,
     "type": "ap",
     "name": "AP 26",
-    "ip": "10.0.1.13",
+    "ip": "10.0.1.25",
     "status": "up",
     "room": "Ruang 1.13"
    },
@@ -515,7 +515,7 @@
     "level": 0,
     "type": "ap",
     "name": "AP 28",
-    "ip": "10.0.1.15",
+    "ip": "10.0.1.26",
     "status": "up",
     "room": "Ruang Dosen & Kaprodi"
    },
@@ -535,7 +535,7 @@
     "level": 1,
     "type": "switch",
     "name": "Switch 4",
-    "ip": "10.0.2.15",
+    "ip": "10.0.2.18",
     "status": "up",
     "room": "Ruang 2.1 (salin) (salin)"
    },
@@ -555,7 +555,7 @@
     "level": 1,
     "type": "switch",
     "name": "Switch 5",
-    "ip": "10.0.2.13",
+    "ip": "10.0.2.20",
     "status": "up",
     "room": "LTT.II.01 "
    },
