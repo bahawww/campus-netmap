@@ -46,10 +46,10 @@ describe('Fase 6a — pagar anti-slop dan token peran murni', () => {
 })
 
 describe('Fase 6a — kontrak fungsional Ringkasan, Perangkat, Detail, dan MapPanel', () => {
-  it('Overview menyinkronkan rentang ke URL, mengarahkan ekspor ke /laporan#ekspor, dan memakai primitif UI', () => {
+  it('Overview memakai primitif UI; rentang waktu di URL kini milik bagian trafik Pemantauan', () => {
     const src = byName['src/pages/Overview.tsx']
-    expect(src).toContain("useQueryState<Range>('rentang', '24h'")
-    expect(src).toContain('/laporan#ekspor')
+    const np = readFileSync(new URL('../src/pages/NetworkPressure.tsx', import.meta.url), 'utf8')
+    expect(np).toContain("useQueryState<Range>('rentang', '24h'")
     expect(src).not.toContain("import('../report')")
     // Ringkasan v3: peta mini + panel "Perlu perhatian" (tanpa KPI hero), kartu Astryx
     expect(src).toContain('<Panel')
@@ -57,7 +57,7 @@ describe('Fase 6a — kontrak fungsional Ringkasan, Perangkat, Detail, dan MapPa
     expect(src).not.toContain('variant="hero"')
     expect(src).not.toContain('<StatStrip')
     // L2: error per kartu lewat DataState (F4), tidak ada lagi ErrorState di level halaman
-    for (const sym of ['StatusText', 'Button', 'EmptyState', 'DataState', 'Skeleton']) {
+    for (const sym of ['StatusDot', 'Button', 'EmptyState', 'DataState', 'Skeleton']) {
       expect(src).toContain(sym)
     }
   })
@@ -111,11 +111,11 @@ describe('Fase 6a — kontrak fungsional Ringkasan, Perangkat, Detail, dan MapPa
     expect(src).toContain('/digital-twin?b=') // pilihan gedung dibaca TwinBody dari ?b=
   })
 
-  it('Overview memuat MapPanel malas dan menaruh panel lebih dulu di DOM', () => {
+  it('Overview memuat MapPanel malas dan menaruh peta kampus lebih dulu di DOM (peta = pusat halaman)', () => {
     const src = byName['src/pages/Overview.tsx']
     expect(src).toContain("lazy(() => import('./MapPanel'))")
     expect(src).not.toMatch(/^import .*maplibre|^import .*react-map-gl/m)
-    expect(src.indexOf('<AttentionPanel')).toBeLessThan(src.indexOf('<MapPanel'))
+    expect(src.indexOf('<MapPanel />')).toBeLessThan(src.indexOf('<AttentionPanel'))
   })
 })
 

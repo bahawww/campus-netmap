@@ -59,7 +59,8 @@ const NEXT_SHEET: Record<SheetSnap, SheetSnap> = { peek: 'half', half: 'full', f
 function useSidebar() {
   const [width, setWidth] = useState(() => Math.min(sideMax(), Math.max(SIDE_MIN, Number(lsGet('side.w')) || SIDE_DEFAULT)))
   const [hidden, setHidden] = useState(() => lsGet('side.hidden') === '1')
-  const [sheet, setSheet] = useState<SheetSnap>('half')
+  // Ponsel: peta jadi pusat layar, panel mulai sebagai strip ringkas (peek); memilih gedung atau mencari membukanya ke setengah
+  const [sheet, setSheet] = useState<SheetSnap>('peek')
   const [dragH, setDragH] = useState<number | null>(null)
   useEffect(() => { if (window.innerWidth > 700) lsSet('side.w', String(width)) }, [width])
   useEffect(() => { lsSet('side.hidden', hidden ? '1' : '0'); refitMap() }, [hidden])

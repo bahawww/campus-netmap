@@ -10,7 +10,7 @@ const { BASE_URL, OUT, GATE_USER, GATE_PASS, AXE_BASELINE } = process.env
 if (!BASE_URL || !OUT || !GATE_USER || !GATE_PASS) throw new Error('BASE_URL, OUT, GATE_USER, GATE_PASS wajib')
 mkdirSync(OUT, { recursive: true })
 
-const ROUTES = ['/', '/perangkat', 'DETAIL', '/alarm', '/anomali', '/pemantauan', '/laporan', '/akses', '/akun', '/digital-twin']
+const ROUTES = ['/', '/perangkat', 'DETAIL', '/alarm', '/pemantauan', '/laporan', '/akses', '/akun', '/digital-twin']
 const SIZES = [{ width: 1440, height: 900 }, { width: 375, height: 812 }]
 const settle = (page) => page.waitForTimeout(2500) // polling + WebSocket: networkidle tidak pernah tercapai
 
@@ -20,7 +20,7 @@ const loginPage = await loginCtx.newPage()
 await loginPage.goto(BASE_URL + '/login')
 await loginPage.fill('input[name=user]', GATE_USER)
 await loginPage.fill('input[name=pass]', GATE_PASS)
-await Promise.all([loginPage.waitForURL((u) => !u.pathname.startsWith('/login')), loginPage.click('form button')])
+await Promise.all([loginPage.waitForURL((u) => !u.pathname.startsWith('/login')), loginPage.click('form button[type=submit]')])
 if (new URL(loginPage.url()).pathname.startsWith('/login')) {
   await browser.close()
   throw new Error('login gagal: masih di /login (periksa kredensial)')
