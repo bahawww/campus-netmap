@@ -329,7 +329,7 @@ function Monitoring({ data }: { data: Data }) {
                   labels={hourLabels}
                   height={220}
                   domain={mode === 'avail' ? [0, 100] : undefined}
-                  unit={mode === 'avail' ? `${THIN_SP}%` : `${THIN_SP}ms`}
+                  unit={mode === 'avail' ? '%' : `${THIN_SP}ms`}
                   fmt={(v) => num(v, mode === 'avail' ? 0 : 1)}
                   emptyText="Belum ada data pemantauan 24 jam terakhir."
                   series={[

@@ -42,10 +42,10 @@ describe('alarmStatusTone & dur', () => {
   })
 
   it('dur: menit, jam, hari', () => {
-    expect(dur(5 * 60_000)).toBe('5 mnt')
-    expect(dur(90 * 60_000)).toBe('1 j 30 mnt')
-    expect(dur(26 * 3_600_000)).toBe('1 hari 2 j')
-    expect(dur(-5)).toBe('0 mnt')
+    expect(dur(5 * 60_000)).toBe('5 menit')
+    expect(dur(90 * 60_000)).toBe('1 jam 30 menit')
+    expect(dur(26 * 3_600_000)).toBe('1 hari 2 jam')
+    expect(dur(-5)).toBe('0 menit')
   })
 })
 

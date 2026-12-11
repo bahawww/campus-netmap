@@ -1,13 +1,10 @@
 // Tampilan murni alarm (format waktu, nada status, urutan daftar); dipakai AlarmSplit dan dites di tests/alarmView.test.ts.
 import type { Alarm } from './alarms'
 import type { DeviceStatusTone } from './components/DeviceStatus'
-import { dateTime } from './format'
+import { dateTime, formatDuration } from './format'
 
 export const FMT = (t: number) => dateTime(t, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })
-export const dur = (ms: number) => {
-  const m = Math.max(0, Math.round(ms / 60_000))
-  return m < 60 ? `${m} mnt` : m < 1440 ? `${Math.floor(m / 60)} j ${m % 60} mnt` : `${Math.floor(m / 1440)} hari ${Math.floor((m % 1440) / 60)} j`
-}
+export const dur = formatDuration
 
 export function alarmStatusTone(a: Alarm): { status: DeviceStatusTone; label: string } {
   if (a.suppressed && a.state !== 'resolved') return { status: 'maintenance', label: 'Diredam' }

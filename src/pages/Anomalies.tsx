@@ -11,7 +11,7 @@ import { cx } from '../ui'
 import { PageHeader } from '../components/PageHeader'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { TableSkeleton } from '../components/Skeletons'
-import { num, pct, dateTime } from '../format'
+import { num, pct, dateTime, formatDurationMin } from '../format'
 import { anomalyStateLabel, sevDot, sevLabel } from '../alarmView'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
@@ -35,7 +35,6 @@ const STATE_FILTERS: readonly StateFilter[] = ['semua', 'aktif', 'ditangani', 'd
 const when = (t: number) =>
   dateTime(t, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })
 
-const dur = (m: number) => (m < 60 ? `${m} mnt` : `${Math.floor(m / 60)} j ${m % 60} mnt`)
 
 // Tabel 8 kolom hanya bila panel cukup lebar (D5); di bawahnya baris kartu. Ambang = jumlah lebar minimum kolom + padding kartu.
 const TABLE_AT = '@min-[58rem]:block'
@@ -173,7 +172,7 @@ export default function Anomalies() {
       sortable: true,
       width: pixel(88),
       align: 'end' as const,
-      renderCell: (x: AnomalyRecord) => <span className="whitespace-nowrap tabular-nums">{dur(x.durationMin)}</span>,
+      renderCell: (x: AnomalyRecord) => <span className="whitespace-nowrap tabular-nums">{formatDurationMin(x.durationMin)}</span>,
     },
   ]
 
@@ -230,7 +229,7 @@ export default function Anomalies() {
               {
                 id: 'mttr',
                 label: 'Rata-rata penanganan',
-                value: dur(h.mttrMin),
+                value: formatDurationMin(h.mttrMin),
                 note: 'dari terdeteksi sampai ditutup',
               },
               {
@@ -310,7 +309,7 @@ export default function Anomalies() {
                       lead={<StatusDot variant={sevDot(a.severity)} label={sevLabel(a.severity)} />}
                       emphasis
                       title={a.title}
-                      meta={<Meta items={[a.deviceName, `${dur(a.durationMin)} berjalan`]} />}
+                      meta={<Meta items={[a.deviceName, `${formatDurationMin(a.durationMin)} berjalan`]} />}
                       trail={<span className={cx('font-figure', scoreCls(a))}>{num(a.score, 2)}</span>}
                       trailSub={sevLabel(a.severity)}
                     />
@@ -410,7 +409,7 @@ export default function Anomalies() {
                           // Dua baris meta: empat butir satu baris meluber ke kolom skor di layar sempit (OVERLAP)
                           meta={<><Meta items={[x.deviceName, when(x.t)]} /><Meta items={[anomalyStateLabel(x.state), x.handler]} /></>}
                           trail={<span className={scoreCls(x)}>{num(x.score, 2)}</span>}
-                          trailSub={dur(x.durationMin)}
+                          trailSub={formatDurationMin(x.durationMin)}
                         />
                       </li>
                     ))}

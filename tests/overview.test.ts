@@ -104,9 +104,9 @@ describe('kalimat status', () => {
   it('persentase dan kalimat', () => {
     expect(onlinePct(248, 250)).toBe(99.2)
     expect(onlinePct(0, 0)).toBeNull()
-    expect(statusSentence({ up: 248, down: 2, monitored: 250, total: 250 }, 5)).toBe('2 mati · 99,2 % online')
+    expect(statusSentence({ up: 248, down: 2, monitored: 250, total: 250 }, 5)).toBe('2 mati · 99,2% online')
     expect(statusSentence({ up: 10, down: 0, monitored: 10, total: 10 }, 3)).toBe('Semua online · 3 perlu dicek')
-    expect(statusSentence({ up: 10, down: 0, monitored: 10, total: 10 }, 0)).toBe('Semua normal · 100 % online')
+    expect(statusSentence({ up: 10, down: 0, monitored: 10, total: 10 }, 0)).toBe('Semua normal · 100% online')
     expect(statusSentence({ up: 0, down: 0, monitored: 0, total: 4 }, 0)).toBe('Belum ada perangkat yang dipantau')
     expect(statusSentence({ up: 0, down: 0, monitored: 0, total: 0 }, 0)).toBe('Belum ada perangkat di peta')
   })

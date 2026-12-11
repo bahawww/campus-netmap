@@ -13,8 +13,28 @@ export function num(v: number, digits = 0): string {
   return f.format(v)
 }
 
-/** `v` sudah dalam persen (0–100): pct(99.9) -> `99,9 %`. */
-export const pct = (v: number, digits = 1) => `${num(v, digits)}${THIN}%`
+/** `v` sudah dalam persen (0–100): pct(99.9) -> `99,9%`. Tanda persen menempel ke angka (gaya id-ID di UI). */
+export const pct = (v: number, digits = 1) => `${num(v, digits)}%`
+/** Nama lain pct, sesuai nama di rencana UI (formatPercent). */
+export const formatPercent = pct
+/** Nama lain num, sesuai nama di rencana UI (formatNumber). */
+export const formatNumber = num
+
+/**
+ * Durasi dalam kata lengkap, dua satuan terbesar: `45 menit`, `2 jam 5 menit`, `5 hari 21 jam`.
+ * Satuan yang nol di belakang dibuang (`3 jam`, `2 hari`). Di bawah 1 menit: `< 1 menit`.
+ * Input dalam milidetik; pakai formatDurationMin untuk menit.
+ */
+export function formatDuration(ms: number): string {
+  const m = Math.max(0, Math.round(ms / 60_000))
+  if (ms > 0 && m === 0) return '< 1 menit'
+  if (m < 60) return `${num(m)} menit`
+  const d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), mm = m % 60
+  if (d > 0) return h ? `${num(d)} hari ${h} jam` : `${num(d)} hari`
+  return mm ? `${h} jam ${mm} menit` : `${h} jam`
+}
+/** formatDuration untuk nilai dalam menit (mis. AnomalyRecord.durationMin). */
+export const formatDurationMin = (min: number) => formatDuration(min * 60_000)
 
 /** Nilai dengan satuan: unit(12.5, 'Mbps', 1) -> `12,5 Mbps`. */
 export const unit = (v: number, u: string, digits = 0) => `${num(v, digits)}${THIN}${u}`

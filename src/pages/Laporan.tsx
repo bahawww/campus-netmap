@@ -23,7 +23,7 @@ import { EmptyFigure } from '../components/EmptyFigure'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { TableSkeleton } from '../components/Skeletons'
 import { toast } from '../toast'
-import { pct, unit, dateTime } from '../format'
+import { pct, unit, dateTime, formatDuration } from '../format'
 
 type SortDir = 'asc' | 'desc'
 
@@ -60,15 +60,7 @@ const pctOf = (v: number | null, d = 2) => (v === null ? '-' : pct(v, d))
 // Uptime tampil 2 desimal; di bawah target dibulatkan ke bawah agar 99,996 tidak tercetak "100,00 %" di samping "Di bawah target".
 // Presisi ekspor (CSV/PDF) tidak ikut berubah.
 const upPct = (v: number | null, target: number) => (v === null ? '-' : pct(v < target ? Math.floor(v * 100 + 1e-9) / 100 : v, 2))
-const dur = (ms: number) => {
-  if (!ms) return '-'
-  const m = Math.round(ms / 60_000)
-  return m < 60
-    ? `${m} mnt`
-    : m < 1440
-      ? `${Math.floor(m / 60)} j ${m % 60} mnt`
-      : `${Math.floor(m / 1440)} hari ${Math.floor((m % 1440) / 60)} j`
-}
+const dur = (ms: number) => (ms ? formatDuration(ms) : '-')
 
 function UptimeBar({ uptime, target }: { uptime: number | null; target: number }) {
   if (uptime === null) return null

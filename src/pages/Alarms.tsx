@@ -15,7 +15,7 @@ import { ListRow, Meta, Ticker } from '../components/Row'
 import { TableSkeleton } from '../components/Skeletons'
 import { ListSkeleton, SplitBand } from '../components/SplitPane'
 import { toast, useToastStore } from '../toast'
-import { num } from '../format'
+import { formatDurationMin, num } from '../format'
 import { FMT, anomalyStateLabel, sevDot, sevLabel } from '../alarmView'
 import { AlarmSplit } from './AlarmSplit'
 import { usePending } from '../pending'
@@ -380,7 +380,7 @@ function AnomaliesTab() {
         </span>
       ),
     },
-    { key: 'dur', header: 'Durasi', width: pixel(96), align: 'end' as const, renderCell: (a: AnomalyRecord) => <span className="tabular-nums whitespace-nowrap">{a.durationMin} mnt</span> },
+    { key: 'dur', header: 'Durasi', width: pixel(128), align: 'end' as const, renderCell: (a: AnomalyRecord) => <span className="tabular-nums whitespace-nowrap">{formatDurationMin(a.durationMin)}</span> },
     { key: 'state', header: 'Status', width: pixel(112), renderCell: (a: AnomalyRecord) => anomalyStateLabel(a.state) },
   ]
 
@@ -421,7 +421,7 @@ function AnomaliesTab() {
                   meta={
                     <>
                       <span className="line-clamp-2 text-caption text-(--color-fg)" title={a.title}>{a.title}</span>
-                      <Meta items={[sevLabel(a.severity), anomalyStateLabel(a.state), `${a.durationMin} mnt`]} />
+                      <Meta items={[sevLabel(a.severity), anomalyStateLabel(a.state), formatDurationMin(a.durationMin)]} />
                     </>
                   }
                   trail={<span className={a.severity === 'critical' ? 'text-(--color-error)' : 'text-(--color-warning)'}>{num(a.score, 2)}</span>}
