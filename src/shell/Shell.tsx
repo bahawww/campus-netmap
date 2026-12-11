@@ -25,9 +25,6 @@ import {
   Sun,
   TriangleAlert,
   Check,
-  ChevronLeft,
-  Bell,
-  ChevronDown,
   LogOut,
   UserRound,
   Users,
@@ -47,8 +44,7 @@ import { ROLE } from '../account/roles'
 import { useTheme, type ThemeMode } from '../theme'
 import { useEditRail } from './editRail'
 import { usePhone } from './phone'
-import { BottomNav, isActive } from './BottomNav'
-import { HealthCard } from './HealthCard'
+import { BottomNav, isActive, subGroupFor, SubSwitch } from './BottomNav'
 
 // CommandPalette menarik yjs/editorStore: dimuat malas, di-prefetch saat idle dan saat Ctrl/Cmd+K pertama
 const loadPalette = () => import('../components/CommandPalette')
@@ -89,15 +85,12 @@ const NAV_GROUPS: readonly { label: string; items: readonly NavItem[] }[] = [
     ],
   },
   {
-    label: 'Inventaris',
+    label: 'Data',
     items: [
       { href: '/perangkat', label: 'Perangkat', icon: Server },
       { href: '/pemantauan', label: 'Pemantauan', icon: Gauge },
+      { href: '/laporan', label: 'Laporan', icon: FileText },
     ],
-  },
-  {
-    label: 'Pelaporan',
-    items: [{ href: '/laporan', label: 'Laporan SLA', icon: FileText }],
   },
 ]
 
@@ -117,27 +110,17 @@ const refitMap = () => window.dispatchEvent(new Event('resize')) // MapLibre per
 // Pintasan lewat router SPA; SideNavItem/Breadcrumb meneruskan MouseEvent dari tautan yang sama
 const spa = (e: ReactMouseEvent) => onLinkClick(e as ReactMouseEvent<HTMLAnchorElement>)
 
-// Item navigasi berkelompok (redesign 2026-12): Operasi, Inventaris, Pelaporan, lalu Admin (Akses, hanya peran admin).
-// Badge Alarm = alarm terbuka (merah), badge Anomali AI = anomali aktif (abu-abu), dari store yang sama dengan halamannya.
+// Item navigasi: ikon satu kolom, badge hanya bila ada hitungan (alarm terbuka)
 function NavSections() {
   const path = useRoute((s) => s.path)
   const openAlarms = useAlarms((s) => s.active.filter(isOpen).length)
-  const anomalies = useMetrics((s) => s.anomalies?.length ?? 0)
-  // Sebelum /api/me menjawab: peran tersimpan peramban ini, atau slot kosong setinggi item supaya sidebar tidak bergeser saat Akses muncul
-  const role = useMe((s) => s.role) ?? cachedRole()
-  const aksesItem = (inert?: boolean) => (
-    <SideNavSection title="Admin">
-      <SideNavItem href="/akses" label="Akses" icon={<Users aria-hidden="true" className="size-5" />} isSelected={!inert && isActive(path, '/akses')} onClick={inert ? undefined : spa} />
-    </SideNavSection>
-  )
   return (
     <>
       {NAV_GROUPS.map((group) => (
         <SideNavSection key={group.label} title={group.label}>
           {group.items.map((item) => {
             const Icon = item.icon
-            const alarm = item.href === '/alarm' ? openAlarms : 0
-            const anom = item.href === '/anomali' ? anomalies : 0
+            const n = item.href === '/alarm' ? openAlarms : 0
             return (
               <SideNavItem
                 key={item.href}
@@ -145,42 +128,35 @@ function NavSections() {
                 label={item.label}
                 icon={<Icon aria-hidden="true" className="size-5" />}
                 isSelected={isActive(path, item.href)}
-                aria-label={alarm > 0 ? `${item.label}, ${alarm} terbuka` : anom > 0 ? `${item.label}, ${anom} aktif` : undefined}
-                endContent={alarm > 0 ? <Badge variant="error" label={alarm > 99 ? '99+' : String(alarm)} /> : anom > 0 ? <Badge variant="neutral" label={anom > 99 ? '99+' : String(anom)} /> : undefined}
+                aria-label={n > 0 ? `${item.label}, ${n} terbuka` : undefined}
+                endContent={n > 0 ? <Badge variant="error" label={n > 99 ? '99+' : String(n)} /> : undefined}
                 onClick={spa}
               />
             )
           })}
         </SideNavSection>
       ))}
-      {role === 'admin' && aksesItem()}
-      {role === null && <div aria-hidden="true" inert className="invisible">{aksesItem(true)}</div>}
     </>
   )
 }
 
-// Kaki sidebar: kartu Kesehatan jaringan lalu tombol Cari (Ctrl K). Saat rail tertutup hanya tombol ikon.
-function RailFooter({ railed, onSearch }: { railed: boolean; onSearch: () => void }) {
-  if (railed) {
-    return (
-      <Tooltip content={`Cari (${SHORTCUT})`}>
-        <IconButton label={`Cari cepat (${SHORTCUT})`} variant="ghost" size="md" icon={<Search aria-hidden="true" className="size-5" />} onClick={onSearch} />
-      </Tooltip>
-    )
-  }
+// Kaki rail: Akses (admin). Akun pindah ke topbar kanan, di samping tombol tema.
+function RailFooter() {
+  const path = useRoute((s) => s.path)
+  // Sebelum /api/me menjawab: peran tersimpan peramban ini, atau slot kosong setinggi item supaya kaki rail tidak bergeser saat Akses muncul
+  const role = useMe((s) => s.role) ?? cachedRole()
   return (
     <div className="flex flex-col gap-2">
-      <HealthCard />
-      <button
-        type="button"
-        onClick={onSearch}
-        aria-label={`Cari cepat (${SHORTCUT})`}
-        className="inline-flex h-9 w-full cursor-pointer items-center gap-2 rounded-ctl border border-(--color-border) bg-(--color-card) px-3 text-caption text-(--color-muted) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:border-(--color-border-strong) hover:text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
-      >
-        <Search aria-hidden="true" className="size-4 shrink-0" />
-        <span>Cari</span>
-        <span className="ml-auto"><Kbd keys="mod+k" /></span>
-      </button>
+      <div className="flex flex-col gap-1">
+        {role === 'admin' && (
+          <SideNavItem href="/akses" label="Akses" icon={<Users aria-hidden="true" className="size-5" />} isSelected={isActive(path, '/akses')} onClick={spa} />
+        )}
+        {role === null && (
+          <div aria-hidden="true" inert className="invisible">
+            <SideNavItem href="/akses" label="Akses" icon={<Users aria-hidden="true" className="size-5" />} />
+          </div>
+        )}
+      </div>
     </div>
   )
 }
@@ -245,12 +221,11 @@ function UserBlock() {
           aria-label={label}
           title={label}
           className={cx(
-            'inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-ctl pr-1 pl-0.5 transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:h-11 pointer-coarse:min-w-11 hover:bg-(--color-surface)',
-            active && 'bg-(--color-surface-accent)',
+            'inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:size-11',
+            active ? 'ring-2 ring-(--color-accent)' : 'hover:bg-(--color-surface)',
           )}
         >
           <Avatar name={name} seed={username || name} size="sm" />
-          <ChevronDown aria-hidden="true" className="size-3.5 text-(--color-muted) max-sm:hidden" />
         </button>
       )}
     />
@@ -402,28 +377,6 @@ function StatusPill() {
   )
 }
 
-// Lonceng: pintasan ke Alarm. Titik merah selama ada alarm terbuka (belum ditangani); label menyebut jumlahnya.
-function AlarmBell() {
-  const open = useAlarms((s) => s.active.filter(isOpen).length)
-  const active = useRoute((s) => isActive(s.path, '/alarm'))
-  const label = open > 0 ? `Notifikasi: ${open} alarm belum ditangani` : 'Notifikasi: tidak ada alarm baru'
-  return (
-    <a
-      href="/alarm"
-      onClick={(e) => onLinkClick(e)}
-      aria-label={label}
-      title={label}
-      className={cx(
-        'relative inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-ctl text-(--color-muted) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface) hover:text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:size-11',
-        active && 'text-(--color-fg)',
-      )}
-    >
-      <Bell aria-hidden="true" className="size-4" />
-      {open > 0 && <span aria-hidden="true" data-dot="" className="absolute top-1.5 right-1.5 size-2 rounded-full bg-(--color-error-fill) ring-2 ring-(--color-bg) pointer-coarse:top-2.5 pointer-coarse:right-2.5" />}
-    </a>
-  )
-}
-
 // Tema: Sistem, Terang, Gelap; klik memutar. Lewat src/theme.ts, sama dengan pengaturan lama.
 const THEME_ICON = { system: Monitor, light: Sun, dark: Moon } as const
 const THEME_NAME: Record<ThemeMode, string> = { system: 'Sistem', light: 'Terang', dark: 'Gelap' }
@@ -452,8 +405,6 @@ export interface Crumb { label: string; href?: string }
 // Kunci pintasan sesuai OS: ⌘K di Mac/iOS, Ctrl K di lainnya
 const IS_APPLE = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent)
 const SHORTCUT = IS_APPLE ? '⌘K' : 'Ctrl K'
-// Pil ALPHA di merek hanya di alpha.louvre.my.id (cabang uji), bukan di produksi
-const IS_ALPHA = typeof location !== 'undefined' && String(location.hostname ?? '').startsWith('alpha.')
 
 type Bleed = boolean | 'split' // isi memenuhi area tanpa padding dan tanpa gulir halaman: true = peta penuh, 'split' = panel terbelah
 type PageChrome = { crumbs: Crumb[]; bleed?: Bleed }
@@ -488,6 +439,7 @@ export function ShellFrame({ children }: { children: ReactNode }) {
   const frame = useMemo(() => ({ setPage, actions: actionsEl, mobileActions: mobileActionsEl }), [actionsEl, mobileActionsEl])
   // Wadah gulir kini bertahan antarhalaman: pindah seksi mulai dari atas seperti saat frame masih dipasang ulang; item dalam seksi yang sama tidak
   const path = useRoute((r) => r.path)
+  const sub = !!subGroupFor(path) // rute gabungan: sub-menu ponsel di atas isi
   const slot = useRef<HTMLDivElement>(null)
   const prevPath = useRef(path)
   useLayoutEffect(() => {
@@ -558,10 +510,6 @@ export function ShellFrame({ children }: { children: ReactNode }) {
 
   const last = normalizedCrumbs.length - 1
   const phone = usePhone()
-  // Ponsel: tombol kembali hanya di halaman detail, ke crumb bertautan terakhir sebelum halaman ini
-  const backCrumb = [...normalizedCrumbs.slice(0, last)].reverse().find((c) => c.href)
-  const backHref = backCrumb?.href
-  const backLabel = backCrumb?.label ?? ''
   return (
     <>
       {/* Navbar bawah dalam alur normal: AppShell mengisi sisa tinggi, bukan 100dvh penuh */}
@@ -575,16 +523,7 @@ export function ShellFrame({ children }: { children: ReactNode }) {
             topNav={(
               <TopNav
                 label="Navigasi utama"
-                heading={phone ? (
-                  <span className="flex min-w-0 items-center gap-1">
-                    {backHref && (
-                      <a href={backHref} onClick={spa} aria-label={`Kembali ke ${backLabel}`} className="-ml-2 inline-flex size-11 shrink-0 items-center justify-center rounded-ctl text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2">
-                        <ChevronLeft aria-hidden="true" className="size-5" />
-                      </a>
-                    )}
-                    <span className="min-w-0 truncate font-figure text-title text-(--color-fg)">{page ?? PRODUCT_NAME}</span>
-                  </span>
-                ) : undefined}
+                heading={phone ? <span className="min-w-0 truncate font-title text-body text-(--color-fg)">{page ?? PRODUCT_NAME}</span> : undefined}
                 startContent={(
                   <div className="flex min-w-0 items-center gap-2">
                     {/* Breadcrumb penuh mulai lg; di bawahnya judul halaman lewat heading */}
@@ -611,15 +550,13 @@ export function ShellFrame({ children }: { children: ReactNode }) {
                       aria-label={`Cari cepat (${SHORTCUT})`}
                       title={`Cari perangkat, gedung, halaman (${SHORTCUT})`}
                       onClick={() => { setPaletteMounted(true); setPaletteOpen(true) }}
-                      className="inline-flex h-8 pointer-coarse:h-11 cursor-pointer items-center gap-2 rounded-ctl border border-(--color-border) bg-(--color-surface) pr-2 pl-2.5 text-caption text-(--color-muted) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:border-(--color-border-strong) hover:text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11 max-md:size-8 max-md:justify-center max-md:p-0 xl:w-75"
+                      className="inline-flex h-8 pointer-coarse:h-11 cursor-pointer items-center gap-2 rounded-ctl border border-(--color-border) bg-(--color-surface) pr-2 pl-2.5 text-caption text-(--color-muted) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:border-(--color-border-strong) hover:text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11 max-md:size-8 max-md:justify-center max-md:p-0"
                     >
                       <Search aria-hidden="true" className="size-4 shrink-0" />
-                      <span className="truncate max-md:hidden">Cari perangkat, gedung, halaman</span>
-                      <span className="ml-auto max-md:hidden"><Kbd keys="mod+k" /></span>
+                      <span className="max-md:hidden">Cari atau tekan</span>
+                      <span className="max-md:hidden"><Kbd keys="mod+k" /></span>
                     </button>
                     <StatusPill />
-                    <span aria-hidden="true" className="mx-0.5 h-5 w-px bg-(--color-border) max-sm:hidden" />
-                    <AlarmBell />
                     {/* Slot portal actions halaman (Shell); kosong = tidak memakan celah */}
                     <span ref={setActionsEl} className="hidden items-center gap-2 lg:flex lg:empty:hidden" />
                     <span ref={setMobileActionsEl} className="flex items-center gap-2 empty:hidden lg:hidden" />
@@ -632,15 +569,8 @@ export function ShellFrame({ children }: { children: ReactNode }) {
             sideNav={(
               <SideNav
                 collapsible={{ isCollapsed: railed, onCollapsedChange: (v) => { if (!editing) setCollapsed(v) } }}
-                header={(
-                  <SideNavHeading
-                    heading={PRODUCT_NAME}
-                    subheading="Jaringan kampus"
-                    icon={<span className="grid size-7.5 shrink-0 place-items-center rounded-ctl bg-(--color-accent-fill) text-(--color-on-fill)"><LogoMark className="size-5" /></span>}
-                    headerEndContent={IS_ALPHA ? <span className="rounded-full bg-(--color-surface-accent) px-1.5 text-micro font-figure text-(--color-accent-text)">ALPHA</span> : undefined}
-                  />
-                )}
-                footer={<RailFooter railed={railed} onSearch={() => { setPaletteMounted(true); setPaletteOpen(true) }} />}
+                header={<SideNavHeading heading={PRODUCT_NAME} subheading="Pemantauan jaringan" icon={<LogoMark className="size-8 text-(--color-accent)" />} />}
+                footer={<RailFooter />}
               >
                 <NavSections />
               </SideNav>
@@ -648,8 +578,10 @@ export function ShellFrame({ children }: { children: ReactNode }) {
           >
             {/* Peta penuh: isi mengisi area main tanpa padding; halaman lain memakai padding standar */}
             {/* data-vt-page: area yang bersilang-pudar saat pindah halaman (M1, tokens.css) */}
-            <div ref={slot} data-vt-page className={cx('min-h-0 min-w-0', bleed ? 'h-full' : 'px-4 pt-4 pb-12 sm:px-7 sm:pt-6 lg:pb-8', 'print:h-auto print:p-0')}>
-              <FrameCtx.Provider value={frame}>{children}</FrameCtx.Provider>
+            <div ref={slot} data-vt-page className={cx('min-h-0 min-w-0', sub && 'max-lg:flex max-lg:flex-col', bleed ? 'h-full' : 'px-5 pt-4 pb-12 sm:px-8 sm:pt-6 lg:pb-8', 'print:h-auto print:p-0')}>
+              {sub && <SubSwitch inset={!!bleed} />}
+              {/* Pembungkus flex hanya di ponsel saat ada sub-menu; di desktop display:contents, DOM efektif sama seperti sebelumnya */}
+              <FrameCtx.Provider value={frame}>{sub ? <div className="min-h-0 flex-1 lg:contents">{children}</div> : children}</FrameCtx.Provider>
             </div>
           </AppShell>
         </div>

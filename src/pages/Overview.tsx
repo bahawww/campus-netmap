@@ -1,7 +1,7 @@
-// Ringkasan jaringan kampus (/), redesign 2026-12: banner insiden Kritis, judul + satu kalimat temuan, KpiStrip 5 angka,
-// peta mini gedung berwarna status terburuk + panel "Perlu perhatian", lalu throughput core dan tekanan infrastruktur (Link | Port | SPOF).
+// Ringkasan jaringan kampus (/): peta mini gedung berwarna status terburuk + panel kanan (satu kalimat status, 3 angka, "Perlu perhatian"),
+// lalu throughput core dan tekanan infrastruktur (Link | Port | SPOF) sebagai detail di bawahnya.
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
-import { Activity, ArrowRight, Download, Gauge, Server, ShieldCheck, TriangleAlert } from '../icons'
+import { ArrowRight, Download } from '../icons'
 import { buildGraph, spofRisks } from '../analysis'
 import { isOpen, useAlarms } from '../alarms'
 import { DataState } from '../components/DataState'
@@ -19,13 +19,9 @@ import { retryData, useDataStore } from '../dataStore'
 import { AreaChart } from '../formwork/AreaChart'
 import { ProgressBar } from '@astryxdesign/core/ProgressBar'
 import { enterCls, enterDelay } from '../formwork/styles'
-import { refreshMetrics, useMetrics, useMetricsGet } from '../metrics/client'
-import type { AnomalyHistory, Range } from '../metrics/types'
-import { findingSentence, statusSentence, type Level } from '../overview'
-import { countCritical, topCritical } from '../incidents'
-import { authed } from '../live'
-import { KpiStrip, type Kpi } from '../formwork/KpiStrip'
-import { IncidentBanner } from '../components/IncidentBanner'
+import { refreshMetrics, useMetrics } from '../metrics/client'
+import type { Range } from '../metrics/types'
+import { statusSentence, type Level } from '../overview'
 import { useOverview } from '../overviewHooks'
 import { capacity } from '../ports'
 import { devicePath, onLinkClick, useQueryState } from '../router'
@@ -34,7 +30,7 @@ import Shell from '../shell/Shell'
 import { cx } from '../ui'
 import { PageHeader } from '../components/PageHeader'
 import { Panel, RouterLink, StatusText } from '../components/Panel'
-import { formatDuration, num, pct, THIN_SP } from '../format'
+import { num, pct, unit, THIN_SP } from '../format'
 
 // Ambang utilisasi link backbone yang dianggap padat (persen)
 const LINK_WARN_PCT = 85
@@ -102,6 +98,10 @@ const arrow = <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
 // Panel kanan: satu kalimat status, tiga angka kunci, lalu antrean "Perlu perhatian" berurutan (mati > anomali > latensi tinggi)
 export function AttentionPanel({ className }: { className?: string }) {
   const ov = useOverview()
+  const summary = useMetrics((s) => s.summary)
+  const alarms = useAlarms((s) => s.active)
+  const alarmsOk = useAlarms((s) => s.ok)
+  const openAlarms = useMemo(() => alarms.filter(isOpen).length, [alarms])
   const dataErr = useDataStore((s) => s.error)
 
   const c = ov?.counts
@@ -110,6 +110,13 @@ export function AttentionPanel({ className }: { className?: string }) {
   const shown = expanded ? attention : attention.slice(0, MAX_ATTENTION)
   const more = attention.length - MAX_ATTENTION
   const sentence = c ? statusSentence(c, attention.length) : ''
+  const stats: { label: string; value: string }[] = c
+    ? [
+        { label: 'Online', value: c.monitored ? `${c.up}/${c.monitored}` : '-' },
+        { label: 'Alarm terbuka', value: alarmsOk ? String(openAlarms) : '-' },
+        { label: 'Latensi rata-rata', value: summary ? unit(summary.latencyMs, 'ms', 1) : '-' },
+      ]
+    : []
 
   return (
     <Panel
@@ -143,6 +150,14 @@ export function AttentionPanel({ className }: { className?: string }) {
             <StatusDot variant={c.down > 0 ? 'error' : 'success'} label={sentence} />
             <Text type="large" weight="semibold" hasTabularNumbers>{sentence}</Text>
           </div>
+          <dl className="grid grid-cols-3 gap-3">
+            {stats.map((s) => (
+              <div key={s.label} className="flex min-w-0 flex-col gap-0.5">
+                <dt className="truncate text-caption text-(--color-muted)" title={s.label}>{s.label}</dt>
+                <dd className="whitespace-nowrap"><Text type="large" weight="semibold" hasTabularNumbers><Ticker value={s.value} /></Text></dd>
+              </div>
+            ))}
+          </dl>
           <section aria-labelledby="perlu-perhatian" className="flex flex-col gap-2 rule-t pt-3">
             <div className="flex items-baseline justify-between gap-3">
               <h3 id="perlu-perhatian" className="text-body font-title text-(--color-fg)">Perlu perhatian</h3>
@@ -476,98 +491,6 @@ function InfraPressureCard({ className }: { className?: string }) {
   )
 }
 
-// Uptime kampus 30 hari dari /api/sla (sumber yang sama dengan Laporan SLA): rata-rata gedung yang punya data
-type Sla30 = { uptime: number | null; target: number } | 'error' | null
-function useSla30(): Sla30 {
-  const [v, setV] = useState<Sla30>(null)
-  useEffect(() => {
-    let live = true
-    fetch('/api/sla?days=30&by=building')
-      .then(authed)
-      .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json() as Promise<{ target: number; rows: { uptime: number | null }[] }> })
-      .then((r) => {
-        if (!live) return
-        const ups = r.rows.map((x) => x.uptime).filter((x): x is number => x !== null)
-        setV({ uptime: ups.length ? ups.reduce((a, b) => a + b, 0) / ups.length : null, target: r.target })
-      }, () => { if (live) setV('error') })
-    return () => { live = false }
-  }, [])
-  return v
-}
-
-const DASH = '–'
-
-// KpiStrip 5 (spesifikasi redesign): Perangkat terhubung, Insiden terbuka, Uptime 30 hari, Anomali 7 hari, Latensi rata-rata.
-// Klien Wi-Fi diganti latensi karena belum ada sumber data klien. null = memuat (skeleton), "–" = sumber gagal atau kosong.
-export function OverviewKpis() {
-  const ov = useOverview()
-  const dataErr = useDataStore((s) => s.error)
-  const alarms = useAlarms((s) => s.active)
-  const alarmsOk = useAlarms((s) => s.ok)
-  const summary = useMetrics((s) => s.summary)
-  const metricsErr = useMetrics((s) => s.error)
-  const hist = useMetricsGet<AnomalyHistory>('anomalies/history')
-  const sla = useSla30()
-  const open = useMemo(() => alarms.filter(isOpen).length, [alarms])
-  const krit = useMemo(() => countCritical(alarms), [alarms])
-  const c = ov?.counts
-  const items: Kpi[] = [
-    {
-      id: 'perangkat', label: 'Perangkat terhubung', icon: <Server />, href: '/perangkat',
-      value: c ? String(c.up) : dataErr ? DASH : null, unit: c ? `/ ${c.total}` : undefined,
-      ...(c ? (c.down ? { delta: `${c.down} mati`, tone: 'bad' as const } : c.none ? { delta: `${c.none} tanpa data`, tone: 'neutral' as const } : { delta: 'Semua hidup', tone: 'good' as const }) : {}),
-    },
-    {
-      id: 'insiden', label: 'Insiden terbuka', icon: <TriangleAlert />, href: '/alarm',
-      value: alarmsOk ? String(open) : null,
-      ...(alarmsOk ? (krit ? { delta: `${krit} kritis`, tone: 'bad' as const } : { delta: 'Tidak ada yang kritis', tone: 'good' as const }) : {}),
-    },
-    {
-      id: 'uptime', label: 'Uptime 30 hari', icon: <ShieldCheck />, href: '/laporan',
-      value: sla === null ? null : sla === 'error' || sla.uptime === null ? DASH : pct(sla.uptime, 2),
-      ...(sla && sla !== 'error' && sla.uptime !== null ? { delta: `Target ${pct(sla.target, 1)}`, tone: sla.uptime >= sla.target ? 'good' as const : 'bad' as const } : sla === 'error' ? { delta: 'Gagal memuat', tone: 'neutral' as const } : {}),
-    },
-    {
-      id: 'anomali', label: 'Anomali 7 hari', icon: <Activity />, href: '/anomali',
-      value: hist ? String(hist.items.length) : metricsErr ? DASH : null,
-      ...(hist ? { delta: `${hist.items.filter((x) => x.state === 'aktif').length} masih aktif`, tone: 'neutral' as const } : {}),
-    },
-    {
-      id: 'latensi', label: 'Latensi rata-rata', icon: <Gauge />, href: '/pemantauan',
-      value: summary ? num(summary.latencyMs, 1) : metricsErr ? DASH : null, unit: summary ? 'ms' : undefined,
-      ...(summary ? { delta: `Target ${num(summary.latencyTarget)} ms`, tone: summary.latencyMs > summary.latencyTarget ? 'bad' as const : 'good' as const } : {}),
-    },
-  ]
-  return <KpiStrip label="Angka utama jaringan" items={items} />
-}
-
-// Banner hanya saat ada insiden Kritis terbuka; "sekarang" dari waktu poll alarm terakhir (render tidak memanggil Date.now)
-export function CriticalBanner() {
-  const alarms = useAlarms((s) => s.active)
-  const at = useAlarms((s) => s.at)
-  const top = useMemo(() => topCritical(alarms), [alarms])
-  if (!top) return null
-  return (
-    <IncidentBanner
-      title={`${top.alarm.name} mati`}
-      since={formatDuration(Math.max(0, at - top.alarm.opened))}
-      impacted={top.impacted}
-      more={top.more}
-      href={`/alarm/${top.alarm.id}`}
-    />
-  )
-}
-
-// Kalimat temuan di bawah judul: gedung bermasalah dan jumlah insiden, dari data yang sama dengan peta dan KPI
-function Finding() {
-  const ov = useOverview()
-  const alarms = useAlarms((s) => s.active)
-  const ok = useAlarms((s) => s.ok)
-  const text = useMemo(() => (ov ? findingSentence(ov.buildings, alarms.filter(isOpen).length, countCritical(alarms)) : null), [ov, alarms])
-  if (!text || !ok) return <span className="inline-block align-middle"><Skeleton width={280} height={16} radius={2} /></span>
-  return <span aria-live="polite">{text}</span>
-}
-
 export default function Overview() {
 
   // Satu aksi sekunder per area: ekspor laporan adalah satu-satunya tombol di header
@@ -595,10 +518,11 @@ export default function Overview() {
       actions={<><RangeControl />{exportLink}</>}
       mobileActions={mobileExportLink}
     >
-      <div className="mx-auto flex max-w-[1360px] flex-col gap-4 lg:gap-5">
-        <CriticalBanner />
-        <PageHeader title="Ringkasan" subtitle={<Finding />} />
-        <OverviewKpis />
+      <div className="mx-auto flex max-w-[1280px] flex-col gap-6">
+        <PageHeader
+          title="Ringkasan jaringan"
+          subtitle="Status live dari pemantau ping dan alarm, kapasitas dari denah peta."
+        />
 
         <div className="lg:hidden">
           <RangeControl block />

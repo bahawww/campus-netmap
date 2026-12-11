@@ -102,18 +102,3 @@ export function statusSentence(c: { up: number; down: number; monitored: number;
   if (attention > 0) return `Semua online · ${attention} perlu dicek`
   return `Semua normal · ${online} online`
 }
-
-// ---- Redesign 2026-12: kalimat temuan header Ringkasan dan insiden kritis untuk banner ----
-
-const joinNames = (names: string[]) => (names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} dan ${names[names.length - 1]}`)
-
-/** Satu kalimat temuan dari data, mis. "2 gedung bermasalah: LTB dan SB. 8 insiden terbuka, 1 kritis." */
-export function findingSentence(buildings: readonly Pick<BuildingStatus, 'name' | 'state'>[], open: number, krit: number): string {
-  const bad = buildings.filter((b) => b.state === 'down' || b.state === 'warn')
-  // Gedung mati lebih dulu, lalu yang perlu dicek; maksimal tiga nama, sisanya dihitung
-  const ordered = [...bad.filter((b) => b.state === 'down'), ...bad.filter((b) => b.state === 'warn')].map((b) => b.name)
-  const names = ordered.length > 3 ? [...ordered.slice(0, 3), `${ordered.length - 3} lainnya`] : ordered
-  const first = !buildings.length ? 'Belum ada gedung di peta.' : bad.length ? `${bad.length} gedung bermasalah: ${joinNames(names)}.` : 'Semua gedung normal.'
-  const second = open ? `${open} insiden terbuka${krit ? `, ${krit} kritis` : ''}.` : 'Tidak ada insiden terbuka.'
-  return `${first} ${second}`
-}
