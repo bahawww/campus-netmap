@@ -28,7 +28,7 @@ import { editorActions } from '../editorActions'
 import { actionKbd } from '../editorKeys'
 import { useEditor } from '../editorStore'
 import { floorName } from '../dataUtil'
-import { alarmKindLabel, PAGES } from '../labels'
+import { alarmKindLabel, deviceTypeLabel, PAGES } from '../labels'
 import { effStatus, useLiveDevices, type St } from '../live'
 import { devicePath, navigate } from '../router'
 import { useTheme, type ThemeMode } from '../theme'
@@ -117,7 +117,8 @@ function PaletteBody({ onClose, initialQuery }: { onClose: () => void; initialQu
             id: `dev:${p.id}`,
             label: p.name,
             group: 'Perangkat',
-            meta: [p.ip || 'tanpa IP', bName, p.room].filter(Boolean).join(' / '),
+            // Subjudul: jenis dan lokasi (H27). IP tetap bisa dicari, tidak ditulis di subjudul
+            meta: [deviceTypeLabel(p.type), [bName, p.room].filter(Boolean).join(' / ')].filter(Boolean).join(' · '),
             icon: icon(Server),
             status: maintSet.has(p.id) ? MAINT_STATUS : ST_TONE[effStatus(p, live)],
             run: (secondary) => {
@@ -344,7 +345,8 @@ function PaletteInput({ value, onText, onShift, placeholder }: { value: string; 
 function PaletteRow({ item, isSelected }: { item: PaletteItem; isSelected: boolean }) {
   const a = item.auxiliaryData
   return (
-    <div className={`flex min-h-10 w-full items-center gap-3 px-3 py-2 ${isSelected ? 'text-(--color-fg)' : ''}`}>
+    // Item Astryx sudah memberi padding 8px/12px; baris ini tanpa padding sendiri supaya tinggi total sekitar 44 sampai 52px (H27)
+    <div className={`flex min-h-9 w-full items-center gap-3 ${isSelected ? 'text-(--color-fg)' : ''}`}>
       {a?.icon}
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-body font-title text-(--color-fg)">{item.label}</span>
