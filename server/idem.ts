@@ -5,7 +5,8 @@ import { db } from './db.ts'
 const TTL = 10 * 60_000
 const MAX_KEY = 128
 
-// Inti idempotensi tanpa HTTP (dipakai juga MCP apply_changes dengan token rencana sebagai kunci).
+// Inti idempotensi tanpa HTTP (dipakai juga MCP apply_changes dengan "<id pengguna> <token rencana>" sebagai kunci).
+// Pemanggil wajib memasukkan id pengguna ke key supaya kunci yang sama dari akun lain tidak memutar ulang respons.
 // key null = tanpa idempotensi. Hasil: [status, body, replayed]; replayed = jawaban tersimpan, tanpa menulis lagi.
 // write harus sinkron (node:sqlite sinkron): cek kunci dan tulis tidak bisa disela request lain.
 // write mengembalikan [status, body]; status >= 300 (galat validasi, izin) tidak disimpan supaya retry dievaluasi ulang.
@@ -27,7 +28,9 @@ export function idemRun(route: string, key: string | null, write: () => [number,
 export function idempotent(req: IncomingMessage, res: ServerResponse, route: string, write: () => [number, unknown]) {
   const h = req.headers['idempotency-key']
   if (h !== undefined && (typeof h !== 'string' || !h || h.length > MAX_KEY)) return void send(res, 400, { error: 'Idempotency-Key tidak valid' })
-  const [status, out, replayed] = idemRun(route, typeof h === 'string' ? h : null, write)
+  // Kunci dicakup per pengguna: kunci yang sama dari akun lain tidak boleh memutar ulang respons akun ini.
+  const uid = (req as { user?: { id?: number } }).user?.id ?? 0
+  const [status, out, replayed] = idemRun(route, typeof h === 'string' ? `${uid} ${h}` : null, write)
   if (replayed) { res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store', 'idempotent-replayed': 'true' }); return void res.end(JSON.stringify(out)) }
   send(res, status, out)
 }

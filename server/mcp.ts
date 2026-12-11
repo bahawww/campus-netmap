@@ -113,7 +113,7 @@ function server(user: TokenUser) {
       const versionId = saveVersion(`Sebelum edit AI: ${p.summary}`.slice(0, 120), false)
       doc.transact(() => {
         for (const c of p.changes) { const m = doc.getMap(c.kind); if (c.after === undefined) m.delete(c.key); else m.set(c.key, c.after) }
-        doc.getArray('log').push([{ t: Date.now(), u: user.name, x: `Agen MCP: ${p.summary}` }])
+        doc.getArray('log').push([{ t: Date.now(), u: user.name, x: `Agen MCP: ${p.summary}`.slice(0, 400) }])
       }, agentOrigin(user, 'mcp'))
       audit(user, 'peta.edit.ai', p.summary, `versi ${versionId}, ${p.ops} op, ${p.changes.length} entitas`)
       plans.delete(planToken)

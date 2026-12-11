@@ -5,7 +5,7 @@ const num = (v: V) => typeof v === 'number' && Number.isFinite(v)
 const int = (v: V) => Number.isInteger(v) && Math.abs(v as number) <= 1000
 const str = (v: V, max: number) => typeof v === 'string' && v.length <= max
 const id = (v: V) => typeof v === 'string' && v.length > 0 && v.length <= 80
-const pt = (v: V) => Array.isArray(v) && v.length >= 2 && v.length <= 3 && num(v[0]) && num(v[1]) && Math.abs(v[0] as number) <= 180 && Math.abs(v[1] as number) <= 90
+const pt = (v: V) => Array.isArray(v) && (v.length === 2 || (v.length === 3 && num(v[2]))) && num(v[0]) && num(v[1]) && Math.abs(v[0] as number) <= 180 && Math.abs(v[1] as number) <= 90 // elemen ke-3 (ketinggian) opsional, wajib angka
 const opt = (v: V, f: (x: V) => boolean) => v === undefined || v === null || f(v)
 const inRange = (lo: number, hi: number) => (x: V) => num(x) && (x as number) >= lo && (x as number) <= hi
 
