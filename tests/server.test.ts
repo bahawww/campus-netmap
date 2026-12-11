@@ -160,6 +160,16 @@ describe('server mandiri', { timeout: 20_000 }, () => { // scrypt login + server
     expect((await usersPost(admin, { op: 'delete', id: await idOf('w6pw') })).status).toBe(200)
   })
 
+  it('/api/account/password: tebakan sandi lama dibatasi 10 per 15 menit per akun', async () => {
+    expect(await (await usersPost(admin, { op: 'add', username: 'w6rl', name: 'Uji Batas', role: 'viewer', pass: 'password123' })).json()).toMatchObject({ ok: true })
+    const sid = (await login('w6rl', 'password123'))!
+    const change = (old: string) => fetch(`${BASE}/api/account/password`, { method: 'POST', headers: { ...H, ...cookieOf(sid), 'content-type': 'application/json' }, body: JSON.stringify({ old, pass: 'sandibaru123' }) })
+    for (let i = 0; i < 10; i++) expect((await change(`salah-${i}`)).status).toBe(400)
+    expect((await change('salah-lagi')).status).toBe(429)
+    expect((await change('password123')).status).toBe(429) // sandi benar pun ditahan selama jendela berjalan
+    expect((await usersPost(admin, { op: 'delete', id: await idOf('w6rl') })).status).toBe(200)
+  })
+
   it('izin API per peran', async () => {
     const post = (sid: string, path: string, body: unknown) => fetch(`${BASE}${path}`, { method: 'POST', headers: { ...H, ...cookieOf(sid) }, body: JSON.stringify(body) })
     expect((await post(viewer, '/api/versions', { label: 'x' })).status).toBe(403)

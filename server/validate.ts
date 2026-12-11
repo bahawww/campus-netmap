@@ -9,6 +9,8 @@ import { checkPin, expectedPinAuthor } from './pins.ts'
 const MAX_ENTITIES: Record<Kind, number> = { buildings: 500, rooms: 50_000, devices: 20_000, links: 40_000, doors: 50_000, pins: 5_000, views: 500 }
 const MAX_JSON = 256 * 1024 // satu entitas (outline/denah besar masih muat)
 const MAX_PTS = 5000
+const MAX_LOG_X = 500 // teks satu entri log dari klien
+const MAX_LOG_ENTRY = 1024 // satu entri log dari klien (JSON)
 
 type V = unknown
 const isObj = (v: V): v is Record<string, V> => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -16,7 +18,7 @@ const num = (v: V) => typeof v === 'number' && Number.isFinite(v)
 const int = (v: V) => Number.isInteger(v) && Math.abs(v as number) <= 1000
 const str = (v: V, max = 200) => typeof v === 'string' && v.length <= max
 const id = (v: V) => typeof v === 'string' && v.length > 0 && v.length <= 80
-const pt = (v: V) => Array.isArray(v) && v.length >= 2 && v.length <= 3 && num(v[0]) && num(v[1]) && Math.abs(v[0] as number) <= 180 && Math.abs(v[1] as number) <= 90
+const pt = (v: V) => Array.isArray(v) && (v.length === 2 || (v.length === 3 && num(v[2]))) && num(v[0]) && num(v[1]) && Math.abs(v[0] as number) <= 180 && Math.abs(v[1] as number) <= 90 // elemen ke-3 (ketinggian) opsional, wajib angka
 const pts = (v: V, min: number) => Array.isArray(v) && v.length >= min && v.length <= MAX_PTS && v.every(pt)
 const opt = (v: V, f: (x: V) => boolean) => v === undefined || v === null || f(v)
 const oneOf = (...xs: string[]) => (v: V) => typeof v === 'string' && xs.includes(v)
@@ -174,6 +176,12 @@ export function attachValidator(doc: Doc, whoOf: (origin: unknown) => Who | null
   let logBad: string | null = null // pengirim yang menghapus / menyisipkan di tengah log
   let logTrim = false
   const MAX_LOG = 500, KEEP_LOG = 400 // dipangkas di sini (bukan oleh klien) supaya penghapusan dari klien bisa ditolak
+  // Entri log dari klien: objek kecil { t, u, x }. Teks klien terpanjang ("hapus perangkat "<nama 200>") jauh di bawah batas ini.
+  // Entri lain (bukan objek, x bukan teks, atau besar) ditolak seperti sisipan di tengah: log dipulihkan dari shadow.
+  const logEntryOk = (e: unknown) => {
+    if (!isObj(e) || !num(e.t) || typeof e.x !== 'string' || e.x.length > MAX_LOG_X) return false
+    try { return JSON.stringify(e).length <= MAX_LOG_ENTRY } catch { return false }
+  }
   const flush = () => {
     const fx = fixes, lf = logFix, pf = pinFix, bad = logBad, trim = logTrim
     fixes = []; logFix = []; pinFix = []; logBad = null; logTrim = false
@@ -256,7 +264,7 @@ export function attachValidator(doc: Doc, whoOf: (origin: unknown) => Who | null
     let i = 0
     for (const d of delta) {
       if (d.retain) i += d.retain
-      else if (d.insert) for (const e of d.insert as { u: string }[]) { if (e?.u !== who.name) logFix.push({ idx: i, who: who.name }); i++ }
+      else if (d.insert) for (const e of d.insert as { u: string }[]) { if (!logEntryOk(e)) logBad ??= who.name; else if (e.u !== who.name) logFix.push({ idx: i, who: who.name }); i++ }
     }
     // sah = satu sisipan yang berakhir di ujung log, tanpa penghapusan (delta tidak memuat retain penutup, jadi bandingkan dengan panjang log)
     if (delta.some((d) => d.delete) || delta.filter((d) => d.insert).length > 1 || (delta.length && i !== logArr.length)) logBad ??= who.name
