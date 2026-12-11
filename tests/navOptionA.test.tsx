@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// Navigasi opsi A (desktop): sidebar berkelompok, pemilih kampus, jumlah di menu, rail 56px, cari dan akun di sidebar.
+// Navigasi opsi A (desktop), revisi: sidebar hanya menu berkelompok dengan jumlah, rail 56px. Logo (tombol ciut), judul, cari, tema, dan avatar di topbar.
 // Opsi C khusus Digital twin: panel gedung, lantai, dan lapisan peta. Ponsel tetap memakai navigasi lama.
 import { join } from 'node:path'
 import { readFileSync } from 'node:fs'
@@ -57,24 +57,34 @@ describe('opsi A: sidebar berkelompok di desktop', () => {
     expect(screen.getByRole('link', { name: 'Perangkat, 4' }).textContent).toContain('4')
     useDataStore.setState({ data: null })
   })
-  it('pemilih kampus berisi satu kampus, Polines', async () => {
+  it('revisi: satu kampus tanpa pemilih; logo di topbar dengan NetTwin Kampus dan Polines kecil', () => {
     open()
     render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
-    const trigger = screen.getByRole('button', { name: /^Kampus: Politeknik Negeri Semarang/ })
-    expect(trigger.textContent).toContain('Polines')
-    act(() => { fireEvent.click(trigger) })
-    expect(await screen.findByText('Satu-satunya kampus di data saat ini')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /^Kampus:/ })).toBeNull()
+    expect(screen.queryByText('Satu-satunya kampus di data saat ini')).toBeNull()
+    const banner = screen.getByRole('banner')
+    const brand = within(banner).getByRole('button', { name: 'NetTwin Kampus Polines, ciutkan sidebar' })
+    expect(brand.textContent).toBe('NetTwin KampusPolines')
+    expect(brand.getAttribute('aria-expanded')).toBe('true')
+    expect(brand.querySelector('svg path[d^="M29.6 5.4"]')).not.toBeNull() // logo Cermin Kembar
   })
-  it('cari dan menu akun pindah ke sidebar: satu tombol masing-masing, tidak di topbar', () => {
+  it('revisi: sidebar hanya berisi menu; cari di tengah topbar, tema lalu avatar di kanan atas', () => {
     open()
     useMe.setState({ name: 'Bahar', username: 'bahar', role: 'admin' })
     render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
-    expect(screen.getAllByRole('button', { name: /Menu akun: Bahar/ })).toHaveLength(1)
-    expect(screen.getAllByRole('button', { name: /^Cari atau lompat/ })).toHaveLength(1)
+    const nav = document.querySelector('nav[style*="width: 240px"]') as HTMLElement
+    expect(within(nav).queryAllByRole('button')).toHaveLength(0)
+    expect(within(nav).getAllByRole('link').map((l) => l.textContent)).toEqual(['Ringkasan', 'Digital twin', 'Pemantauan', 'Alarm', 'Perangkat', 'Laporan', 'Akses'])
+    const banner = screen.getByRole('banner')
+    expect(within(banner).getAllByRole('button', { name: /^Cari atau lompat/ })).toHaveLength(1)
+    expect(within(banner).getAllByRole('button', { name: /Menu akun: Bahar/ })).toHaveLength(1)
     expect(screen.queryByRole('button', { name: /^Cari cepat/ })).toBeNull()
     expect(screen.queryByRole('button', { name: /^Tema:/ })).toBeNull()
-    const nav = document.querySelector('nav[style*="width: 240px"]') as HTMLElement
-    expect(within(nav).getByRole('button', { name: /Menu akun: Bahar/ }).textContent).toContain('Bahar')
+    // Urutan kanan atas: tombol tema tepat di kiri avatar
+    const btns = within(banner).getAllByRole('button')
+    const theme = btns.findIndex((b) => /^Ganti ke mode/.test(b.getAttribute('aria-label') ?? ''))
+    expect(btns[theme + 1].getAttribute('aria-label')).toMatch(/^Menu akun: Bahar/)
+    expect(theme).toBe(btns.length - 2)
   })
   it('Digital twin mulai sebagai rail 56px dengan pilihan sendiri (fw.rail.twin)', () => {
     open()
@@ -140,5 +150,67 @@ describe('opsi C di Digital twin: panel gedung, lantai, dan lapisan peta', () =>
     const src = read('src/pages/DigitalTwin.tsx')
     expect(src).toContain('const twinNav = !phone && !mobile && !editing && !twinNavHidden')
     expect(src).toContain('{twinNav && <TwinNav data={data} />}')
+  })
+})
+
+describe('revisi topbar dan sidebar (desktop)', () => {
+  const brand = () => screen.getByRole('button', { name: /^NetTwin Kampus Polines, (ciutkan|lebarkan) sidebar$/ })
+  afterEach(() => { localStorage.removeItem('fw.rail'); useMe.setState({ role: null }) })
+
+  it('logo menciutkan dan melebarkan sidebar; saat ciut hanya logo yang tampil; pilihan diingat', () => {
+    open()
+    render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
+    act(() => { fireEvent.click(brand()) })
+    expect(document.querySelector('nav[style*="width: 56px"]')).not.toBeNull()
+    expect(brand().getAttribute('aria-label')).toBe('NetTwin Kampus Polines, lebarkan sidebar')
+    expect(brand().textContent).toBe('')
+    expect(sessionStorage.getItem('fw.rail.narrow')).toBe('1') // jendela tes 1024: pilihan sesi lebar sempit
+    act(() => { fireEvent.click(brand()) })
+    expect(document.querySelector('nav[style*="width: 240px"]')).not.toBeNull()
+    expect(sessionStorage.getItem('fw.rail.narrow')).toBe('0')
+  })
+  it('Ctrl B mengubah sidebar, tapi tidak saat mengetik di kolom isian', () => {
+    open()
+    render(<><input aria-label="kolom" /><Shell crumbs={[{ label: 'X' }]}>isi</Shell></>)
+    act(() => { fireEvent.keyDown(window, { key: 'b', ctrlKey: true }) })
+    expect(document.querySelector('nav[style*="width: 56px"]')).not.toBeNull()
+    act(() => { fireEvent.keyDown(screen.getByLabelText('kolom'), { key: 'b', ctrlKey: true }) })
+    expect(document.querySelector('nav[style*="width: 56px"]')).not.toBeNull()
+    act(() => { fireEvent.keyDown(window, { key: 'B', metaKey: true }) })
+    expect(document.querySelector('nav[style*="width: 240px"]')).not.toBeNull()
+  })
+  it('judul halaman di topbar, di samping logo', () => {
+    render(<Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Ringkasan' }]}>isi</Shell>)
+    const banner = screen.getByRole('banner')
+    expect(within(banner).getByRole('navigation', { name: 'Breadcrumb' }).textContent).toBe('Ringkasan')
+  })
+  it('status Live ada di baris atas konten, bukan di topbar; aksi halaman ikut di baris itu', () => {
+    render(<Shell crumbs={[{ label: 'X' }]} actions={<button type="button">Ekspor</button>}>isi</Shell>)
+    const main = screen.getByRole('main')
+    expect(within(main).getByRole('button', { name: /Status koneksi/ })).toBeTruthy()
+    expect(within(main).getByRole('button', { name: 'Ekspor' })).toBeTruthy()
+    expect(within(screen.getByRole('banner')).queryByRole('button', { name: /Status koneksi/ })).toBeNull()
+  })
+  it('halaman penuh (peta): baris atas tetap ada, isi mengisi sisa tinggi', () => {
+    render(<Shell crumbs={[{ label: 'X' }]} bleed>isi peta</Shell>)
+    const filler = screen.getByText('isi peta')
+    expect(filler.className).toContain('flex-1')
+    expect(within(screen.getByRole('main')).getByRole('button', { name: /Status koneksi/ })).toBeTruthy()
+  })
+  it('tombol tema: bulan di mode terang, matahari di mode gelap; satu klik ganti tema', async () => {
+    const { useTheme } = await import('../src/theme')
+    act(() => { useTheme.getState().setMode('light') })
+    render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
+    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Ganti ke mode gelap' })) })
+    expect(useTheme.getState().mode).toBe('dark')
+    expect(screen.getByRole('button', { name: 'Ganti ke mode terang' })).toBeTruthy()
+    act(() => { useTheme.getState().setMode('system') })
+  })
+  it('Akses tepat di bawah Laporan, hanya untuk admin', () => {
+    open()
+    useMe.setState({ role: 'admin' })
+    render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
+    const links = within(document.querySelector('nav[style*="width: 240px"]') as HTMLElement).getAllByRole('link').map((l) => l.textContent)
+    expect(links.indexOf('Akses')).toBe(links.indexOf('Laporan') + 1)
   })
 })

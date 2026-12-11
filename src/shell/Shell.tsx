@@ -1,4 +1,4 @@
-// Frame NetTwin di atas Astryx: AppShell + TopNav + SideNav, MobileNav otomatis di bawah lg. Props halaman (crumbs, actions, bleed) tetap sama.
+// Frame NetTwin di atas Astryx: AppShell + TopNav + SideNav, MobileNav otomatis di bawah lg. Revisi nav: logo (tombol ciut), judul, cari, tema, avatar di topbar; sidebar hanya menu.
 import { createContext, lazy, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import { AppShell } from '@astryxdesign/core/AppShell'
 import { Badge } from '@astryxdesign/core/Badge'
@@ -9,11 +9,9 @@ import { IconButton } from '@astryxdesign/core/IconButton'
 import { DropdownMenu } from '@astryxdesign/core/DropdownMenu'
 import { Tooltip } from '@astryxdesign/core/Tooltip'
 import { Kbd } from '@astryxdesign/core/Kbd'
-import { SideNav, SideNavCollapseButton, SideNavItem, SideNavSection, useSideNavCollapse } from '@astryxdesign/core/SideNav'
+import { SideNav, SideNavItem, SideNavSection, useSideNavCollapse } from '@astryxdesign/core/SideNav'
 import { TopNav } from '@astryxdesign/core/TopNav'
 import {
-  Building2,
-  ChevronDown,
   ChevronRight,
   FileText,
   Gauge,
@@ -21,7 +19,6 @@ import {
   Map as MapIcon,
   Monitor,
   Moon,
-  MoreHorizontal,
   PanelLeftClose,
   PanelLeftOpen,
   Search,
@@ -79,7 +76,7 @@ interface NavItem {
   icon: typeof LayoutGrid
 }
 
-// Opsi A: menu dikelompokkan menurut tugas. Akses ada di kaki sidebar, Akun di menu pengguna.
+// Opsi A, revisi: menu dikelompokkan menurut tugas. Akses (admin) tepat di bawah Laporan, Akun di menu avatar topbar.
 const NAV_GROUPS: readonly { label: string; items: readonly NavItem[] }[] = [
   {
     label: 'Pantau',
@@ -129,9 +126,11 @@ function NavSections() {
   const openAlarms = useAlarms((s) => s.active.filter(isOpen).length)
   const devices = useDataStore((s) => s.data?.devices.features.length ?? 0)
   const { isCollapsed } = useSideNavCollapse()
+  // Sebelum /api/me menjawab: peran tersimpan peramban ini, atau slot kosong setinggi item supaya menu tidak bergeser saat Akses muncul
+  const role = useMe((s) => s.role) ?? cachedRole()
   return (
     <>
-      {NAV_GROUPS.map((group) => (
+      {NAV_GROUPS.map((group, gi) => (
         <SideNavSection key={group.label} title={group.label}>
           {group.items.map((item) => {
             const Icon = item.icon
@@ -160,107 +159,70 @@ function NavSections() {
               />
             )
           })}
+          {gi === NAV_GROUPS.length - 1 && role === 'admin' && (
+            <SideNavItem href="/akses" label="Akses" icon={<Users aria-hidden="true" className="size-5" />} isSelected={isActive(path, '/akses')} onClick={spa} />
+          )}
+          {gi === NAV_GROUPS.length - 1 && role === null && (
+            <div aria-hidden="true" inert className="invisible">
+              <SideNavItem href="/akses" label="Akses" icon={<Users aria-hidden="true" className="size-5" />} />
+            </div>
+          )}
         </SideNavSection>
       ))}
     </>
   )
 }
 
-// Kepala sidebar: pemilih kampus (logo, nama produk, kampus) dan tombol ciutkan. Data baru punya satu kampus, jadi menu hanya menampilkannya.
-function CampusSwitcher() {
-  const { isCollapsed } = useSideNavCollapse()
-  const label = `Kampus: ${CAMPUS.name}. Buka pilihan kampus`
+// Revisi: logo di kiri topbar juga tombol ciutkan sidebar. Lebarnya sama dengan sidebar (240 terbuka, 56 rail), jadi garis kanannya
+// segaris dengan sidebar. Saat kursor atau fokus di atasnya, logo berganti ikon panel. Satu kampus saja: Polines teks kecil, tanpa pemilih.
+function BrandToggle({ railed, disabled, onToggle }: { railed: boolean; disabled: boolean; onToggle: () => void }) {
+  const act = railed ? 'Lebarkan sidebar' : 'Ciutkan sidebar'
+  const Panel = railed ? PanelLeftOpen : PanelLeftClose
   return (
-    <div className={cx('flex items-center gap-1', isCollapsed ? 'flex-col' : 'pb-1')}>
-      <DropdownMenu
-        placement="below"
-        alignment="start"
-        menuWidth={260}
-        header={<p className="px-3 pt-2 pb-1 text-caption text-(--color-muted)">Kampus</p>}
-        items={[
-          {
-            id: 'kampus',
-            label: CAMPUS.name,
-            description: 'Satu-satunya kampus di data saat ini',
-            icon: <Building2 aria-hidden="true" className="size-4" />,
-            endContent: <Check aria-label="dipakai" className="size-4" />,
-          },
-        ]}
-        renderTrigger={(p) => (
-          <button
-            {...p}
-            type="button"
-            aria-label={label}
-            title={label}
-            className={cx(
-              'inline-flex min-w-0 cursor-pointer items-center gap-2 rounded-ctl text-left transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2',
-              isCollapsed ? 'size-10 justify-center' : 'flex-1 p-1',
-            )}
-          >
-            <LogoMark className="size-8 shrink-0 text-(--color-accent)" />
-            {!isCollapsed && (
-              <>
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate font-title text-body text-(--color-fg)">{PRODUCT_NAME}</span>
-                  <span className="truncate text-caption text-(--color-muted)">{CAMPUS.short}</span>
-                </span>
-                <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-(--color-muted)" />
-              </>
-            )}
-          </button>
-        )}
-      />
-      <SideNavCollapseButton label={isCollapsed ? 'Lebarkan sidebar' : 'Ciutkan sidebar'}>
-        {isCollapsed ? <PanelLeftOpen aria-hidden="true" className="size-4" /> : <PanelLeftClose aria-hidden="true" className="size-4" />}
-      </SideNavCollapseButton>
+    <div className="box-border flex h-13 shrink-0 items-center rule-r px-2" style={{ width: railed ? SIDE_RAIL : SIDE_OPEN }}>
+      <Tooltip content={`${act} (${TOGGLE_KEY})`}>
+        <button
+          type="button"
+          aria-label={`${PRODUCT_NAME} ${CAMPUS.short}, ${act.toLowerCase()}`}
+          aria-keyshortcuts={IS_APPLE ? 'Meta+B' : 'Control+B'}
+          aria-expanded={!railed}
+          disabled={disabled}
+          onClick={onToggle}
+          className={cx(
+            'group inline-flex min-w-0 cursor-pointer items-center gap-2 rounded-ctl text-left transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface-accent) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 disabled:cursor-default disabled:hover:bg-transparent',
+            railed ? 'size-10 justify-center' : 'p-1 pr-2',
+          )}
+        >
+          <span className="relative inline-flex size-8 shrink-0 items-center justify-center text-(--color-accent)">
+            <LogoMark className={cx('size-8 transition-opacity duration-(--motion-dur-fast)', !disabled && 'group-hover:opacity-0 group-focus-visible:opacity-0')} />
+            {!disabled && <Panel aria-hidden="true" className="absolute size-5 opacity-0 transition-opacity duration-(--motion-dur-fast) group-hover:opacity-100 group-focus-visible:opacity-100" />}
+          </span>
+          {!railed && (
+            <span className="flex min-w-0 flex-col">
+              <span className="truncate font-title text-body text-(--color-fg)">{PRODUCT_NAME}</span>
+              <span className="truncate text-caption text-(--color-muted)">{CAMPUS.short}</span>
+            </span>
+          )}
+        </button>
+      </Tooltip>
     </div>
   )
 }
 
-// Cari di sidebar: satu tombol ke palette Ctrl K. Saat rail hanya ikon.
-function SidebarSearch({ onOpen }: { onOpen: () => void }) {
-  const { isCollapsed } = useSideNavCollapse()
-  const label = `Cari atau lompat (${SHORTCUT})`
-  if (isCollapsed) {
-    return (
-      <Tooltip content={label}>
-        <IconButton label={label} variant="ghost" size="md" icon={<Search aria-hidden="true" className="size-5" />} onClick={onOpen} />
-      </Tooltip>
-    )
-  }
+// Cari di tengah topbar: satu tombol ke palette Ctrl K
+function TopSearch({ onOpen }: { onOpen: () => void }) {
   return (
     <button
       type="button"
-      aria-label={label}
-      title={`Cari perangkat, gedung, halaman (${SHORTCUT})`}
+      aria-label={`Cari atau lompat (${SHORTCUT})`}
+      title={`Cari halaman, perangkat, atau alarm (${SHORTCUT})`}
       onClick={onOpen}
-      className="flex h-8 w-full cursor-pointer items-center gap-2 rounded-ctl border border-(--color-border) bg-(--color-surface) pr-2 pl-2.5 text-caption text-(--color-muted) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:border-(--color-border-strong) hover:text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
+      className="flex h-9 w-96 max-w-full cursor-pointer items-center gap-2 rounded-ctl border border-(--color-border) bg-(--color-surface) pr-2 pl-2.5 text-caption text-(--color-muted) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:border-(--color-border-strong) hover:text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
     >
       <Search aria-hidden="true" className="size-4 shrink-0" />
-      <span className="min-w-0 flex-1 truncate text-left">Cari atau lompat</span>
+      <span className="min-w-0 flex-1 truncate text-left">Cari halaman, perangkat, atau alarm</span>
       <Kbd keys="mod+k" />
     </button>
-  )
-}
-
-// Kaki rail: Akses (admin). Akun pindah ke topbar kanan, di samping tombol tema.
-function RailFooter() {
-  const path = useRoute((s) => s.path)
-  // Sebelum /api/me menjawab: peran tersimpan peramban ini, atau slot kosong setinggi item supaya kaki rail tidak bergeser saat Akses muncul
-  const role = useMe((s) => s.role) ?? cachedRole()
-  return (
-    <div className="flex flex-col gap-2">
-      <div className="flex flex-col gap-1">
-        {role === 'admin' && (
-          <SideNavItem href="/akses" label="Akses" icon={<Users aria-hidden="true" className="size-5" />} isSelected={isActive(path, '/akses')} onClick={spa} />
-        )}
-        {role === null && (
-          <div aria-hidden="true" inert className="invisible">
-            <SideNavItem href="/akses" label="Akses" icon={<Users aria-hidden="true" className="size-5" />} />
-          </div>
-        )}
-      </div>
-    </div>
   )
 }
 
@@ -277,11 +239,8 @@ function LogoMark({ className }: { className?: string }) {
 // Akun di topbar kanan: avatar saja, tautan ke halaman Akun saya (profil, kata sandi, keluar) di dalam app.
 // H26: avatar membuka menu akun (Akun saya, Akses untuk admin, Tema, Keluar), juga jalan ke Akses dan Akun di ponsel (M1)
 const THEME_ORDER: ThemeMode[] = ['light', 'dark', 'system']
-// place 'top' = avatar di topbar (ponsel); 'side' = baris pengguna di kaki sidebar desktop (avatar saja saat rail)
-function UserBlock({ place = 'top' }: { place?: 'top' | 'side' }) {
+function UserBlock() {
   const { name, username, role } = useMe()
-  const { isCollapsed } = useSideNavCollapse()
-  const row = place === 'side' && !isCollapsed
   const active = useRoute((s) => isActive(s.path, '/akun') || isActive(s.path, '/akses'))
   const mode = useTheme((s) => s.mode)
   const setMode = useTheme((s) => s.setMode)
@@ -289,8 +248,8 @@ function UserBlock({ place = 'top' }: { place?: 'top' | 'side' }) {
   const label = `Menu akun: ${name}${roleLabel ? ` (${roleLabel})` : ''}`
   return (
     <DropdownMenu
-      placement={place === 'side' ? 'above' : 'below'}
-      alignment={place === 'side' ? 'start' : 'end'}
+      placement="below"
+      alignment="end"
       menuWidth={240}
       header={
         <div className="px-3 pt-2 pb-1">
@@ -324,22 +283,11 @@ function UserBlock({ place = 'top' }: { place?: 'top' | 'side' }) {
           aria-label={label}
           title={label}
           className={cx(
-            'inline-flex shrink-0 cursor-pointer items-center transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2',
-            row ? 'w-full gap-2 rounded-ctl p-1.5 text-left hover:bg-(--color-surface)' : 'size-8 justify-center rounded-full pointer-coarse:size-11',
-            !row && (active ? 'ring-2 ring-(--color-accent)' : 'hover:bg-(--color-surface)'),
-            row && active && 'bg-(--color-surface-accent)',
+            'inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:size-11',
+            active ? 'ring-2 ring-(--color-accent)' : 'hover:bg-(--color-surface)',
           )}
         >
           <Avatar name={name} seed={username || name} size="sm" />
-          {row && (
-            <>
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate font-title text-body text-(--color-fg)">{name}</span>
-                {roleLabel && <span className="truncate text-caption text-(--color-muted)">{roleLabel}</span>}
-              </span>
-              <MoreHorizontal aria-hidden="true" className="size-4 shrink-0 text-(--color-muted)" />
-            </>
-          )}
         </button>
       )}
     />
@@ -514,11 +462,25 @@ function ThemeCycle() {
   )
 }
 
+// Revisi desktop: satu tombol ikon di kiri avatar. Ikonnya mode tujuan: bulan di mode terang, matahari di mode gelap. Sistem tetap ada di menu avatar.
+function ThemeToggle() {
+  const dark = useTheme((s) => s.dark)
+  const setMode = useTheme((s) => s.setMode)
+  const label = dark ? 'Ganti ke mode terang' : 'Ganti ke mode gelap'
+  const I = dark ? Sun : Moon
+  return (
+    <Tooltip content={label}>
+      <IconButton label={label} variant="secondary" size="md" icon={<I aria-hidden="true" className="size-4" />} onClick={() => setMode(dark ? 'light' : 'dark')} />
+    </Tooltip>
+  )
+}
+
 export interface Crumb { label: string; href?: string }
 
 // Kunci pintasan sesuai OS: ⌘K di Mac/iOS, Ctrl K di lainnya
 const IS_APPLE = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent)
 const SHORTCUT = IS_APPLE ? '⌘K' : 'Ctrl K'
+const TOGGLE_KEY = IS_APPLE ? '⌘B' : 'Ctrl B'
 
 type Bleed = boolean | 'split' // isi memenuhi area tanpa padding dan tanpa gulir halaman: true = peta penuh, 'split' = panel terbelah
 type PageChrome = { crumbs: Crumb[]; bleed?: Bleed }
@@ -603,6 +565,23 @@ export function ShellFrame({ children }: { children: ReactNode }) {
     return () => cancelAnimationFrame(id)
   }, [railed])
 
+  // Revisi: Ctrl B / Cmd B membuka dan menciutkan sidebar (desktop). Tidak di kolom isian (tebal di editor teks) dan tidak saat mengedit.
+  const phone = usePhone()
+  const toggleRail = () => { if (!editing) setCollapsed(!railed) }
+  useEffect(() => {
+    if (phone || editing) return
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== 'b' || e.defaultPrevented) return
+      const t = e.target as HTMLElement | null
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return
+      if (document.querySelector('dialog[open]')) return
+      e.preventDefault()
+      toggleRail()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+
   // Pintasan global Command Palette: Ctrl+K / Cmd+K
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -627,8 +606,8 @@ export function ShellFrame({ children }: { children: ReactNode }) {
   }, [page])
 
   const last = normalizedCrumbs.length - 1
-  const phone = usePhone()
   const openPalette = () => { setPaletteMounted(true); setPaletteOpen(true) }
+  const fillTop = !!bleed && !phone
   return (
     <>
       {/* Navbar bawah dalam alur normal: AppShell mengisi sisa tinggi, bukan 100dvh penuh */}
@@ -642,11 +621,15 @@ export function ShellFrame({ children }: { children: ReactNode }) {
             topNav={(
               <TopNav
                 label="Navigasi utama"
-                heading={phone ? <span className="min-w-0 truncate font-title text-body text-(--color-fg)">{page ?? PRODUCT_NAME}</span> : undefined}
+                style={phone ? undefined : { padding: 0, paddingInlineEnd: 16 }}
+                heading={phone
+                  ? <span className="min-w-0 truncate font-title text-body text-(--color-fg)">{page ?? PRODUCT_NAME}</span>
+                  : <BrandToggle railed={railed} disabled={editing} onToggle={toggleRail} />}
+                centerContent={phone ? undefined : <TopSearch onOpen={openPalette} />}
                 startContent={(
                   <div className="flex min-w-0 items-center gap-2">
-                    {/* Breadcrumb penuh mulai lg; di bawahnya judul halaman lewat heading */}
-                    <div className="hidden min-w-0 lg:block">
+                    {/* Revisi: judul halaman (breadcrumb) di samping logo mulai lg; di bawahnya judul lewat heading */}
+                    <div className="hidden min-w-0 font-title lg:block">
                       <Breadcrumbs label="Breadcrumb" separator={<ChevronRight aria-hidden="true" className="size-4 shrink-0 text-(--color-subtle)" />}>
                         {normalizedCrumbs.map((c, i) => (
                           <BreadcrumbItem
@@ -664,7 +647,7 @@ export function ShellFrame({ children }: { children: ReactNode }) {
                 )}
                 endContent={(
                   <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-                    {/* Desktop: cari ada di sidebar (opsi A). Ponsel: tetap di topbar seperti sebelumnya */}
+                    {/* Desktop: cari di tengah topbar. Ponsel: tetap seperti sebelumnya */}
                     {phone && (
                       <button
                         type="button"
@@ -678,13 +661,13 @@ export function ShellFrame({ children }: { children: ReactNode }) {
                         <span className="max-md:hidden"><Kbd keys="mod+k" /></span>
                       </button>
                     )}
-                    <StatusPill />
-                    {/* Slot portal actions halaman (Shell); kosong = tidak memakan celah */}
-                    <span ref={setActionsEl} className="hidden items-center gap-2 lg:flex lg:empty:hidden" />
+                    {phone && <StatusPill />}
+                    {/* Ponsel: slot actions halaman tetap terpasang tapi tersembunyi; di desktop slot ada di baris atas konten */}
+                    {phone && <span ref={setActionsEl} className="hidden" />}
                     <span ref={setMobileActionsEl} className="flex items-center gap-2 empty:hidden lg:hidden" />
-                    {/* Desktop: tema dan akun pindah ke menu pengguna di kaki sidebar */}
-                    {phone && <ThemeCycle />}
-                    {phone && <UserBlock />}
+                    {/* Desktop: kanan atas hanya tombol tema lalu avatar; ruang di kirinya sengaja kosong */}
+                    {phone ? <ThemeCycle /> : <ThemeToggle />}
+                    <UserBlock />
                   </div>
                 )}
               />
@@ -693,14 +676,6 @@ export function ShellFrame({ children }: { children: ReactNode }) {
               <SideNav
                 style={{ width: railed ? SIDE_RAIL : SIDE_OPEN }}
                 collapsible={{ isCollapsed: railed, onCollapsedChange: (v) => { if (!editing) setCollapsed(v) }, hasButton: false }}
-                header={<CampusSwitcher />}
-                topContent={<SidebarSearch onOpen={openPalette} />}
-                footer={(
-                  <>
-                    <RailFooter />
-                    {!phone && <div className="rule-t pt-2"><UserBlock place="side" /></div>}
-                  </>
-                )}
               >
                 <NavSections />
               </SideNav>
@@ -708,10 +683,18 @@ export function ShellFrame({ children }: { children: ReactNode }) {
           >
             {/* Peta penuh: isi mengisi area main tanpa padding; halaman lain memakai padding standar */}
             {/* data-vt-page: area yang bersilang-pudar saat pindah halaman (M1, tokens.css) */}
-            <div ref={slot} data-vt-page className={cx('min-h-0 min-w-0', sub && 'max-lg:flex max-lg:flex-col', bleed ? 'h-full' : 'px-5 pt-4 pb-12 sm:px-8 sm:pt-6 lg:pb-8', 'print:h-auto print:p-0')}>
+            <div ref={slot} data-vt-page className={cx('min-h-0 min-w-0', sub && 'max-lg:flex max-lg:flex-col', fillTop && 'flex flex-col', bleed ? 'h-full' : 'px-5 pt-4 pb-12 sm:px-8 sm:pt-6 lg:pb-8', 'print:h-auto print:p-0')}>
               {sub && <SubSwitch inset={!!bleed} />}
-              {/* Pembungkus flex hanya di ponsel saat ada sub-menu; di desktop display:contents, DOM efektif sama seperti sebelumnya */}
-              <FrameCtx.Provider value={frame}>{sub ? <div className="min-h-0 flex-1 lg:contents">{children}</div> : children}</FrameCtx.Provider>
+              {/* Revisi desktop: baris atas konten memegang status Live dan aksi halaman (dulu di topbar) */}
+              {!phone && (
+                <div className={cx('flex min-h-10 flex-wrap items-center gap-2 print:hidden', bleed ? 'shrink-0 rule-b bg-(--color-bg) px-3 py-1' : 'mb-4')}>
+                  <StatusPill />
+                  <span className="flex-1" />
+                  <span ref={setActionsEl} className="flex flex-wrap items-center gap-2 empty:hidden" />
+                </div>
+              )}
+              {/* Pembungkus flex: di ponsel saat ada sub-menu; di desktop untuk halaman penuh supaya peta mengisi sisa tinggi di bawah baris atas */}
+              <FrameCtx.Provider value={frame}>{fillTop ? <div className="relative min-h-0 flex-1">{children}</div> : sub ? <div className="min-h-0 flex-1 lg:contents">{children}</div> : children}</FrameCtx.Provider>
             </div>
           </AppShell>
         </div>
