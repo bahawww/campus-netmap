@@ -74,7 +74,7 @@ Setelah mengubah kode `src/` atau `server/`, jalankan `npm run build` lagi sebel
 
 ## Bug yang diketahui
 
-- Desktop, editor: menu **Opsi sesi edit** tergambar di belakang panel Properti, jadi item **Data & riwayat** tidak bisa diklik dengan mouse. Keyboard (Tab lalu Enter) masih bisa. Penyebab: kartu bilah atas memakai `map-float` (backdrop-filter membuat stacking context), sehingga `z-30` menu terkurung. Perbaikan di `src/components/editor/TopBar.tsx`. Tes `menu Opsi sesi edit bisa diklik di desktop` ditandai `test.fail`. Setelah bug diperbaiki, tes itu akan dilaporkan gagal; hapus `test.fail` di tes itu.
+- Desktop, editor: menu **Opsi sesi edit** tergambar di belakang panel Properti, jadi item **Data & riwayat** tidak bisa diklik dengan mouse. Keyboard (Tab lalu Enter) masih bisa. Penyebab: kartu bilah atas memakai `map-float` (backdrop-filter membuat stacking context), sehingga `z-30` menu terkurung. Perbaikan di `src/components/editor/TopBar.tsx`. Tes `menu Opsi sesi edit bisa diklik di desktop` ditandai `test.fail`. Di laporan `list` tes ini tampil dengan tanda ✘ tapi dihitung lulus, karena gagalnya memang diharapkan. Setelah bug diperbaiki, tes itu akan dilaporkan gagal; hapus `test.fail` di tes itu.
 - Data seed: `AP 3`, `AP 6`, dan `AP 26` memakai IP yang sama (`10.0.1.13`).
 
 ## CI
