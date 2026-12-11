@@ -387,7 +387,7 @@ function AnomaliesTab() {
 
   return (
     <Panel
-      title="Anomali AI terkait"
+      title="Anomali terkait"
       subtitle={`Deteksi anomali model isolation forest di atas ambang skor ${num(0.8, 2)}`}
       meta={<Button label="Buka halaman Anomali" variant="secondary" size="sm" onClick={() => navigate('/anomali')} />}
     >
@@ -399,9 +399,9 @@ function AnomaliesTab() {
           endContent={<Button label="Coba lagi" variant="secondary" onClick={() => void refreshMetrics()} />}
         />
       ) : !history ? (
-        <TableSkeleton rows={4} cols={6} label="Memuat data anomali AI…" />
+        <TableSkeleton rows={4} cols={6} label="Memuat data anomali…" />
       ) : rows.length === 0 ? (
-        <div className="fade-in"><EmptyState isCompact title="Tidak ada anomali AI" description="Belum ada perangkat yang melampaui ambang skor anomali 0.80." /></div>
+        <div className="fade-in"><EmptyState isCompact title="Tidak ada anomali" description="Belum ada perangkat yang melampaui ambang skor anomali 0.80." /></div>
       ) : (
         // D5: tabel enam kolom hanya bila wadah >= 48rem; di bawahnya baris bertumpuk. fade-in: menggantikan kerangka (M9)
         <div className="@container fade-in">
@@ -446,7 +446,7 @@ export default function Alarms({ id }: { id?: string }) {
   const search = useRoute((s) => s.search)
 
   const [tab, setTab] = useQueryState<AlarmTab>('tab', 'aktif', TABS)
-  // Ponsel: Anomali AI sudah jadi sub-menu navbar bawah, jadi tab Anomali di sini disembunyikan dan tautannya dialihkan ke halamannya
+  // Ponsel: Anomali sudah jadi sub-menu navbar bawah, jadi tab Anomali di sini disembunyikan dan tautannya dialihkan ke halamannya
   const phone = usePhone()
   useEffect(() => { if (phone && tab === 'anomali') navigate('/anomali', { replace: true }) }, [phone, tab])
   const [statusFilter, setStatusFilter] = useQueryState<TriageFilter>('status', 'semua', TRIAGE_FILTERS)

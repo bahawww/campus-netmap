@@ -17,7 +17,7 @@ export const PAGES: readonly { href: string; label: string; description: string 
   { href: '/', label: 'Ringkasan', description: 'Kondisi jaringan saat ini' },
   { href: '/digital-twin', label: 'Digital twin', description: 'Peta dan denah gedung' },
   { href: '/alarm', label: 'Alarm', description: 'Insiden dan pemeliharaan' },
-  { href: '/anomali', label: 'Anomali AI', description: 'Perilaku perangkat yang tidak wajar' },
+  { href: '/anomali', label: 'Anomali', description: 'Perilaku perangkat yang tidak wajar' },
   { href: '/perangkat', label: 'Perangkat', description: 'Daftar perangkat jaringan' },
   { href: '/pemantauan', label: 'Pemantauan', description: 'Ketersediaan dan latensi' },
   { href: '/laporan', label: 'Laporan', description: 'Uptime gedung dan ekspor' },

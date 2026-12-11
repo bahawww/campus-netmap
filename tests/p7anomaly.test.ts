@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest'
 
 const an = readFileSync(new URL('../src/pages/Anomalies.tsx', import.meta.url), 'utf8')
 
-// P7 Anomali AI (H11, H13)
-describe('P7: Anomali AI', () => {
+// P7 Anomali (H11, H13)
+describe('P7: Anomali', () => {
   it('H11: istilah model pindah ke tooltip, subjudul memakai bahasa sehari-hari', () => {
     expect(an).toContain('Perangkat yang perilakunya menyimpang dari kebiasaan')
     expect(an).not.toMatch(/subtitle=\{`Deteksi perilaku menyimpang per perangkat berbasis model isolation forest/)

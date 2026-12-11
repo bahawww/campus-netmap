@@ -164,7 +164,7 @@ export function AttentionPanel({ className }: { className?: string }) {
               {attention.length > 0 && <span className="text-caption tabular-nums text-(--color-muted)"><Ticker value={attention.length} /></span>}
             </div>
             {!attention.length ? (
-              <EmptyState isCompact title="Tidak ada yang perlu perhatian" description="Tidak ada perangkat mati, beranomali AI, atau berlatensi di atas target." />
+              <EmptyState isCompact title="Tidak ada yang perlu perhatian" description="Tidak ada perangkat mati, beranomali, atau berlatensi di atas target." />
             ) : (
               <>
                 <ol id="perlu-perhatian-list" className="flex flex-col divide-rule">

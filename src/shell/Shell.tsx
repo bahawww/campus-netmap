@@ -81,7 +81,7 @@ const NAV_GROUPS: readonly { label: string; items: readonly NavItem[] }[] = [
       { href: '/', label: 'Ringkasan', icon: LayoutGrid },
       { href: '/digital-twin', label: 'Digital twin', icon: MapIcon },
       { href: '/alarm', label: 'Alarm', icon: TriangleAlert },
-      { href: '/anomali', label: 'Anomali AI', icon: Activity },
+      { href: '/anomali', label: 'Anomali', icon: Activity },
     ],
   },
   {

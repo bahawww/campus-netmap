@@ -6,7 +6,7 @@ import { cx } from '../ui'
 
 export const isActive = (path: string, href: string) => (href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`))
 
-// `on`: awalan rute yang menyalakan item (Alarm juga untuk Anomali AI, Pemantauan juga untuk Laporan)
+// `on`: awalan rute yang menyalakan item (Alarm juga untuk Anomali, Pemantauan juga untuk Laporan)
 const ITEMS: { href: string; label: string; icon: Icon; on: readonly string[] }[] = [
   { href: '/', label: 'Ringkasan', icon: LayoutGrid, on: ['/'] },
   { href: '/alarm', label: 'Alarm', icon: TriangleAlert, on: ['/alarm', '/anomali'] },
@@ -17,7 +17,7 @@ const ITEMS: { href: string; label: string; icon: Icon; on: readonly string[] }[
 
 // Rute yang digabung di satu item navbar: sub-menu kecil menggantikan sidebar di ponsel
 const SUB_GROUPS: readonly { href: string; label: string }[][] = [
-  [{ href: '/alarm', label: 'Alarm' }, { href: '/anomali', label: 'Anomali AI' }],
+  [{ href: '/alarm', label: 'Alarm' }, { href: '/anomali', label: 'Anomali' }],
   [{ href: '/pemantauan', label: 'Pemantauan' }, { href: '/laporan', label: 'Laporan' }],
 ]
 export const subGroupFor = (path: string) => SUB_GROUPS.find((g) => g.some((i) => isActive(path, i.href)))
@@ -68,7 +68,7 @@ export function BottomNav() {
   )
 }
 
-// Pilihan Alarm | Anomali AI dan Pemantauan | Laporan. Di luar rute gabungan tidak ada yang dirender.
+// Pilihan Alarm | Anomali dan Pemantauan | Laporan. Di luar rute gabungan tidak ada yang dirender.
 // inset: halaman bleed tanpa padding, jadi sub-menu memberi jarak sendiri; halaman biasa sudah ber-padding
 export function SubSwitch({ inset }: { inset: boolean }) {
   const path = useRoute((s) => s.path)

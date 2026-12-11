@@ -1,4 +1,4 @@
-// Anomali AI: tren 7 hari, antrean anomali aktif, dan riwayat deteksi dengan filter keparahan/status tersinkron ke URL.
+// Anomali: tren 7 hari, antrean anomali aktif, dan riwayat deteksi dengan filter keparahan/status tersinkron ke URL.
 import { anomalyCounts } from '../alarmCounts'
 import { useMemo, useState } from 'react'
 import { refreshMetrics, useMetrics, useMetricsGet } from '../metrics/client'
@@ -187,10 +187,10 @@ export default function Anomalies() {
   ]
 
   return (
-    <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Anomali AI' }]}>
+    <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Anomali' }]}>
       <div className="mx-auto flex max-w-[1440px] flex-col gap-6">
         <PageHeader
-          title="Anomali AI"
+          title="Anomali"
           subtitle={
             <span className="inline-flex items-center gap-1">
               Perangkat yang perilakunya menyimpang dari kebiasaan, dideteksi otomatis.
