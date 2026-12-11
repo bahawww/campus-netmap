@@ -13,6 +13,7 @@ import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { TableSkeleton } from '../components/Skeletons'
 import { num, pct, dateTime, formatDurationMin } from '../format'
 import { anomalyStateLabel, sevDot, sevLabel } from '../alarmView'
+import { personName } from '../labels'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
@@ -72,7 +73,7 @@ export default function Anomalies() {
     const list = items.filter((x) => {
       if (sev !== 'semua' && x.severity !== sev) return false
       if (stateFilter !== 'semua' && x.state !== stateFilter) return false
-      if (ql && !`${x.deviceName} ${x.device} ${x.title} ${x.handler ?? ''}`.toLowerCase().includes(ql)) return false
+      if (ql && !`${x.deviceName} ${x.device} ${x.title} ${x.handler ?? ''} ${personName(x.handler)}`.toLowerCase().includes(ql)) return false
       return true
     })
     if (!sortDir) return list
@@ -164,7 +165,7 @@ export default function Anomalies() {
       key: 'handler',
       header: 'Penanganan',
       width: proportional(1, { minWidth: 88 }),
-      renderCell: (x: AnomalyRecord) => <span className="block truncate text-(--color-muted)" title={x.handler ?? 'Menunggu'}>{x.handler ?? 'Menunggu'}</span>,
+      renderCell: (x: AnomalyRecord) => <span className="block truncate text-(--color-muted)" title={personName(x.handler) || 'Menunggu'}>{personName(x.handler) || 'Menunggu'}</span>,
     },
     {
       key: 'durasi',
@@ -407,7 +408,7 @@ export default function Anomalies() {
                           emphasis={x.state === 'aktif'}
                           title={x.title}
                           // Dua baris meta: empat butir satu baris meluber ke kolom skor di layar sempit (OVERLAP)
-                          meta={<><Meta items={[x.deviceName, when(x.t)]} /><Meta items={[anomalyStateLabel(x.state), x.handler]} /></>}
+                          meta={<><Meta items={[x.deviceName, when(x.t)]} /><Meta items={[anomalyStateLabel(x.state), personName(x.handler)]} /></>}
                           trail={<span className={scoreCls(x)}>{num(x.score, 2)}</span>}
                           trailSub={formatDurationMin(x.durationMin)}
                         />

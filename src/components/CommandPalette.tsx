@@ -28,6 +28,7 @@ import { editorActions } from '../editorActions'
 import { actionKbd } from '../editorKeys'
 import { useEditor } from '../editorStore'
 import { floorName } from '../dataUtil'
+import { alarmKindLabel, PAGES } from '../labels'
 import { effStatus, useLiveDevices, type St } from '../live'
 import { devicePath, navigate } from '../router'
 import { useTheme, type ThemeMode } from '../theme'
@@ -50,7 +51,7 @@ interface PaletteItem extends SearchableItem<Aux> {}
 const ST_TONE: Record<St, { tone: Tone; text: string }> = {
   up: { tone: 'success', text: 'Normal' },
   down: { tone: 'error', text: 'Mati' },
-  none: { tone: 'neutral', text: 'Tak diketahui' },
+  none: { tone: 'neutral', text: 'Tidak diketahui' },
 }
 const MAINT_STATUS = { tone: 'neutral' as Tone, text: 'Pemeliharaan' }
 const THEME_LABEL: Record<ThemeMode, string> = { system: 'Sistem', light: 'Terang', dark: 'Gelap' }
@@ -175,13 +176,13 @@ function PaletteBody({ onClose, initialQuery }: { onClose: () => void; initialQu
       let alarmCount = 0
       for (const a of alarms) {
         if (alarmCount >= alarmLimit) break
-        if (!matches(q, [a.name, a.kind, a.device, a.note ?? '', 'alarm', 'insiden'])) continue
+        if (!matches(q, [a.name, a.kind, alarmKindLabel(a.kind), a.device, a.note ?? '', 'alarm', 'insiden'])) continue
         const openState = isOpen(a)
         add({
           id: `alarm:${a.id}`,
           label: a.name,
           group: 'Alarm aktif',
-          meta: a.kind,
+          meta: alarmKindLabel(a.kind),
           icon: icon(TriangleAlert, 'text-(--color-error)'),
           status: openState ? { tone: 'error', text: 'Terbuka' } : { tone: 'warning', text: a.state === 'ack' ? 'Diakui' : 'Terdampak' },
           run: () => {
@@ -211,7 +212,7 @@ function PaletteBody({ onClose, initialQuery }: { onClose: () => void; initialQu
           id: `page:${p.href}`,
           label: p.label,
           group: 'Halaman',
-          meta: p.href,
+          meta: PAGES.find((x) => x.href === p.href)?.description,
           icon: icon(Icon),
           run: () => {
             close()

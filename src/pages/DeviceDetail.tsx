@@ -36,6 +36,7 @@ import { onLinkClick } from '../router'
 import { useMapStore } from '../store'
 import { cx } from '../ui'
 import { num, pct, unit } from '../format'
+import { alarmKindLabel } from '../labels'
 
 // Tautan untuk Button Astryx: tetap navigasi SPA dengan transisi tampilan
 const SpaLink = (props: AnchorHTMLAttributes<HTMLAnchorElement>) => <a {...props} onClick={(e) => onLinkClick(e, { transition: true })} />
@@ -225,7 +226,7 @@ function ActiveAlarmBanner({ id }: { id: string }) {
         title={title}
         description={
           <span className="flex flex-col gap-1">
-            <span>{alarm.note || `Gangguan aktif (${alarm.kind})`}</span>
+            <span>{alarm.note || `Gangguan aktif (${alarmKindLabel(alarm.kind)})`}</span>
             {failed && <span className="text-(--color-error)">Gagal menandai ditangani: {pend?.error}</span>}
           </span>
         }

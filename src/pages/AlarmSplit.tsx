@@ -21,6 +21,7 @@ import { PageHeader } from '../components/PageHeader'
 import { devicePath, navigate, onLinkClick } from '../router'
 import { useSplitNav } from '../splitNav'
 import { FMT, alarmStatusTone, dur, orderAlarms } from '../alarmView'
+import { alarmKindLabel } from '../labels'
 
 // Titik status: hanya alarm terbuka yang merah (severity lewat titik, tanpa garis kiri); ditangani dan diredam tenang
 const dotOf = (a: Alarm) => (a.state === 'open' && !a.suppressed ? 'error' : 'neutral')
@@ -109,7 +110,7 @@ function AlarmDetail({ alarm: a, all, edit, now, search, onDone, onManageMaint }
             {st.label}
           </span>
         }
-        subtitle={`Alarm #${a.id} · ${a.kind}`}
+        subtitle={`Alarm #${a.id} · ${alarmKindLabel(a.kind)}`}
       />
 
       {failed && <Banner status="error" title="Aksi alarm gagal" description={failed} />}
@@ -198,9 +199,9 @@ function AlarmDetail({ alarm: a, all, edit, now, search, onDone, onManageMaint }
         <dl className="flex flex-col divide-rule">
           {([
             ['Nama', name],
-            ['IP', <span key="ip" className="font-mono">{feature?.ip || 'tanpa IP'}</span>],
+            ['IP', feature?.ip ? <span key="ip" className="font-mono">{feature.ip}</span> : 'Tanpa IP'],
             ['Lokasi', where],
-            ['Jenis gangguan', a.kind],
+            ['Jenis gangguan', alarmKindLabel(a.kind)],
           ] as const).map(([k, v]) => (
             <div key={k} className="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)] gap-x-3 py-2.5 first:pt-0 last:pb-0">
               <dt className="text-body text-(--color-muted)">{k}</dt>
