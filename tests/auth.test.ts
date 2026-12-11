@@ -72,9 +72,11 @@ describe('halaman server (login)', () => {
     expect(html).toContain('sinkron dengan tokens.css')
     expect(html).toContain('class="login"')
     expect(html).not.toContain('login-art')
-    // Satu-satunya SVG adalah ikon mata di tombol lihat kata sandi (tanpa ilustrasi)
+    // Opsi F: satu-satunya SVG adalah deretan gedung isometrik (hiasan) di dasar halaman, di luar form
     expect(html.match(/<svg/g)?.length).toBe(1)
-    expect(html).toMatch(/class="eye"[^>]*><svg[^>]*aria-hidden="true"/)
+    expect(html).toMatch(/<\/form><svg class="skyline" viewBox="0 0 1200 200" aria-hidden="true" focusable="false">/)
+    expect(html).not.toContain('class="eye"')
+    expect(html).not.toContain('topo-img')
     expect(html).toMatch(/<div class="brand"><img class="brand-logo" src="\/favicon\.svg"[^>]*><h1>NetTwin Kampus<\/h1>/)
     expect(html).toContain('border-radius:16px')
     expect(html).toContain('--field:#F5F6F8')
@@ -92,10 +94,15 @@ describe('halaman server (login)', () => {
     expect(html).toContain('name="pass" type="password" autocomplete="current-password" required')
     // P16: lihat kata sandi, bantuan, badge Alpha, kartu di atas dan 48px di mobile
     expect(html).toContain('aria-label="Tampilkan kata sandi" aria-pressed="false"')
-    expect(html).toContain('Lupa akun atau kata sandi? Hubungi admin jaringan.')
+    expect(html).toMatch(/<button type="button" class="reveal" aria-controls="login-pass"[^>]*>Tampilkan<\/button>/)
+    // Tidak ada alur reset mandiri: "Lupa kata sandi?" membuka petunjuk untuk menghubungi admin jaringan
+    expect(html).toMatch(/<div class="pw-head"><label for="login-pass">Kata sandi<\/label><button type="button" class="forgot" aria-expanded="false" aria-controls="login-forgot"[^>]*>Lupa kata sandi\?<\/button><\/div>/)
+    expect(html).toContain('<p id="login-forgot" class="hint" hidden>Kata sandi dan akun diatur oleh admin jaringan. Hubungi admin untuk mengatur ulang kata sandi.</p>')
+    expect(html).not.toMatch(/href="[^"]*(reset|lupa|forgot)/i)
     expect(html).toContain('<span class="stage" id="stage" hidden>Alpha</span>')
     expect(html).toContain('>Nama pengguna<input')
-    expect(html).toContain('@media(max-width:639.98px){main.login{place-items:start center;padding:48px 16px 40px}}')
+    expect(html).toContain('@media(max-width:639.98px){main.login{place-items:start center;padding:48px 16px calc(var(--sky)/6 + 24px)}}')
+    expect(html).toContain('main.login{--sky:clamp(720px,100vw,1440px);padding-bottom:calc(var(--sky)/6 + 24px)}')
     expect(html).toContain('form.box input,form.box button[type=submit]{min-height:48px}')
     expect(html).toContain('<button type="submit">Masuk</button>')
     expect(html).toContain('role="alert"')
@@ -103,6 +110,24 @@ describe('halaman server (login)', () => {
     expect(html).toContain('aria-describedby="login-err"')
     expect(html).toContain("onsubmit=\"var b=this.querySelector('button[type=submit]');b.disabled=true")
     expect(html).toContain('name="returnTo" value="/alarm?state=open"')
+  })
+
+  it('opsi F: gedung isometrik dengan AP di atap dan tautan nirkabel putus-putus, warna ikut aksen', () => {
+    const html = loginPage('')
+    const svg = /<svg class="skyline"[\s\S]*?<\/svg>/.exec(html)?.[0] ?? ''
+    expect(svg.match(/class="ap"/g)?.length).toBe(8)
+    expect(svg.match(/class="link"/g)?.length).toBe(7)
+    expect(svg.match(/class="t"/g)?.length).toBe(8)
+    // Tanpa warna bawaan di dalam SVG: semua lewat currentColor = var(--acc2)
+    expect(svg).not.toMatch(/fill="#|stroke="#|style=/)
+    expect(html).toContain('stroke-dasharray:4 6')
+    expect(html).toContain('color:var(--acc2);pointer-events:none')
+    // Semua koordinat tetap di dalam viewBox
+    for (const [, x, y] of svg.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)) {
+      expect(+x).toBeGreaterThanOrEqual(0); expect(+x).toBeLessThanOrEqual(1200)
+      expect(+y).toBeGreaterThanOrEqual(0); expect(+y).toBeLessThanOrEqual(200)
+    }
+    expect(svg.length).toBeLessThan(20000)
   })
 
   it('semua hex CSS di halaman server sinkron dengan src/formwork/tokens.css', () => {
