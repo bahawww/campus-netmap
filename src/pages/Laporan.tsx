@@ -1,6 +1,7 @@
 // Laporan SLA dan uptime sebagai panel terbelah: kiri "Seluruh kampus" lalu gedung, kanan laporan pilihan (ringkasan, tabel gedung atau perangkat,
 // Pusat ekspor). Seleksi di URL: /laporan/:gedung (kampus = /laporan/kampus). Data dari /api/sla; ekspor: CSV, cetak, Excel, PDF denah, Label QR.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { slaLevel, SLA_LEVEL, type SlaLevel } from '../slaLevel'
 import { AlertTriangle, Download, FileSpreadsheet, FileText, Printer, QrCode } from '../icons'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Banner } from '@astryxdesign/core/Banner'
@@ -62,17 +63,16 @@ const pctOf = (v: number | null, d = 2) => (v === null ? '-' : pct(v, d))
 const upPct = (v: number | null, target: number) => (v === null ? '-' : pct(v < target ? Math.floor(v * 100 + 1e-9) / 100 : v, 2))
 const dur = (ms: number) => (ms ? formatDuration(ms) : '-')
 
+function LevelTag({ level }: { level: SlaLevel }) {
+  const l = SLA_LEVEL[level]
+  return <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><StatusDot variant={l.dot} label={l.label} />{l.label}</span>
+}
+
 function UptimeBar({ uptime, target }: { uptime: number | null; target: number }) {
   if (uptime === null) return null
   const clamped = Math.max(0, Math.min(100, uptime))
   const targetPos = Math.max(0, Math.min(100, target))
-  const severe = uptime < target - 1
-  const low = uptime < target
-  const fillCls = severe
-    ? 'bg-(--color-error)'
-    : low
-      ? 'bg-(--color-warning)'
-      : 'bg-(--color-success)'
+  const fillCls = SLA_LEVEL[slaLevel(uptime, target) ?? 'ok'].fill
 
   return (
     <span aria-hidden="true" className="relative inline-block h-1.5 w-12 shrink-0 overflow-hidden rounded-full bg-(--color-surface-2) print:hidden">
@@ -147,15 +147,16 @@ function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf 
         sortable: true,
         width: pixel(168),
         renderCell: (r) => {
-          const low = r.uptime !== null && r.uptime < target
+          const level = slaLevel(r.uptime, target)
+          const low = level === 'warn' || level === 'crit'
           return (
             // Batang di tepi kiri sel, angka di kanan: batang sejajar satu kolom walau lebar angka berbeda
             <span className="flex w-full items-center justify-between gap-2">
               <UptimeBar uptime={r.uptime} target={target} />
               <NumCell
-                className={low ? 'font-title text-(--color-warning)' : undefined}
+                className={low && level ? cx('font-title', SLA_LEVEL[level].text) : undefined}
                 icon={low && <AlertTriangle aria-hidden="true" className="size-4 shrink-0" />}
-                value={<>{upPct(r.uptime, target)}{low && <span className="sr-only"> (di bawah target)</span>}</>}
+                value={<>{upPct(r.uptime, target)}{low && level && <span className="sr-only"> ({SLA_LEVEL[level].label.toLowerCase()})</span>}</>}
               />
             </span>
           )
@@ -203,15 +204,15 @@ function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf 
 
       <ul aria-label={label} className="flex flex-col divide-rule @3xl:hidden print:hidden">
         {rows.map((r) => {
-          const low = r.uptime !== null && r.uptime < target
+          const level = slaLevel(r.uptime, target)
           const lowCoverage = r.coverage < 80
           return (
             <li key={r.id} className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0">
               <a href={hrefOf(r)} onClick={(e) => onLinkClick(e)} className={cx(LINK_CLS, 'flex min-h-11 items-center justify-between gap-2')}>
                 <span className="min-w-0 truncate text-body font-title" title={r.name}>{r.name}</span>
                 <span className="flex shrink-0 items-center gap-2">
-                  {low && <span className="flex items-center gap-1.5 text-caption text-(--color-muted)"><StatusDot variant="warning" label="Di bawah target" />Di bawah target</span>}
-                  <span className="whitespace-nowrap text-body font-title tabular-nums">{upPct(r.uptime, target)}</span>
+                  {level && level !== 'ok' && <span className="text-caption text-(--color-muted)"><LevelTag level={level} /></span>}
+                  <span className={cx('whitespace-nowrap text-body font-title tabular-nums', level && SLA_LEVEL[level].text)}>{upPct(r.uptime, target)}</span>
                 </span>
               </a>
               <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-caption">
@@ -437,7 +438,6 @@ export default function Laporan({ building }: { building?: string }) {
     },
   ]
 
-  const below = summary?.below ?? 0
   const sortedBuildings = useMemo(() => (rep ? [...rep.rows].sort((a, b) => compareRows(a, b, sortBy, sortDir)) : []), [rep, sortBy, sortDir])
   const sortedDevices = useMemo(() => [...(selRow?.devices ?? [])].sort((a, b) => compareRows(a, b, sortBy, sortDir)), [selRow, sortBy, sortDir])
 
@@ -456,7 +456,7 @@ export default function Laporan({ building }: { building?: string }) {
       density="compact"
       className="print:hidden"
       title="Laporan"
-      subtitle={rep && !loading && summary ? `Target ${pct(rep.target, 0)} · ${below} gedung di bawah target` : 'SLA, uptime, dan ekspor dokumen jaringan kampus.'}
+      subtitle="SLA, uptime, dan ekspor dokumen jaringan kampus."
       actions={
         <SegmentedControl label="Periode laporan" layout="fill" className="sm:w-48" value={days} onChange={(v) => setDays(v as Days)}>
           <SegmentedControlItem value="7" label="7 hari" />
@@ -485,7 +485,7 @@ export default function Laporan({ building }: { building?: string }) {
           title="Seluruh kampus"
           meta={<Meta items={rep ? [`${rep.rows.length} gedung`, `${summary?.totalIncidents ?? 0} insiden`] : ['-']} />}
           trail={
-            <span className={cx('font-title', summary?.avgUptime != null && rep && summary.avgUptime < rep.target ? 'text-(--color-warning)' : undefined)}>
+            <span className={cx('font-title', rep && SLA_LEVEL[slaLevel(summary?.avgUptime ?? null, rep.target) ?? 'ok'].text)}>
               {rep ? upPct(summary?.avgUptime ?? null, rep.target) : '-'}
             </span>
           }
@@ -497,15 +497,15 @@ export default function Laporan({ building }: { building?: string }) {
         </div>
       )}
       {rep && listRows.map((r) => {
-        const low = r.uptime !== null && r.uptime < rep.target
+        const level = slaLevel(r.uptime, rep.target)
         return (
           <SplitOption key={keyOf(r)} id={keyOf(r)} href={hrefOf(keyOf(r))} selected={effective === keyOf(r)} tabbable={nav.tabbableId === keyOf(r)}>
             <ListRow
               as="span"
               title={r.name}
               meta={<Meta items={[`${r.devices?.length ?? 0} perangkat`, `${r.incidents} insiden`]} />}
-              trail={<span className="font-title">{upPct(r.uptime, rep.target)}</span>}
-              trailSub={low ? <span className="inline-flex items-center gap-1.5"><StatusDot variant="warning" label="Di bawah target" />Di bawah target</span> : <UptimeBar uptime={r.uptime} target={rep.target} />}
+              trail={<span className={cx('font-title', level && SLA_LEVEL[level].text)}>{upPct(r.uptime, rep.target)}</span>}
+              trailSub={level && level !== 'ok' ? <LevelTag level={level} /> : <UptimeBar uptime={r.uptime} target={rep.target} />}
             />
           </SplitOption>
         )
@@ -549,26 +549,14 @@ export default function Laporan({ building }: { building?: string }) {
           title={title}
           subtitle={period ? <>Periode {days} hari, {period}.</> : `Periode ${days} hari.`}
           actions={
-            <>
-              <Button
-                variant="secondary"
-                size="sm"
-                label="Ekspor CSV"
-                icon={<Download aria-hidden="true" className="size-4 shrink-0" />}
-                isDisabled={!rep || loading || (busy !== null && busy !== 'sla-csv')}
-                isLoading={busy === 'sla-csv'}
-                onClick={doSlaCsv}
-              />
-              <Button
-                variant="secondary"
-                size="sm"
-                label="Cetak"
-                icon={<Printer aria-hidden="true" className="size-4 shrink-0" />}
-                isDisabled={!rep || loading || (busy !== null && busy !== 'print')}
-                isLoading={busy === 'print'}
-                onClick={doPrint}
-              />
-            </>
+            // Satu lokasi ekspor (H22): tombol ini hanya membawa ke Pusat ekspor di bawah
+            <Button
+              variant="secondary"
+              size="sm"
+              label="Ke pusat ekspor"
+              icon={<Download aria-hidden="true" className="size-4 shrink-0" />}
+              onClick={() => document.getElementById('ekspor')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+            />
           }
         />
 

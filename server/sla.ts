@@ -57,6 +57,16 @@ export function slaReport(topo: Topo, days: 7 | 30, by: 'device' | 'building', n
     inc.set(id, { incidents, longest })
   }
 
+  // H21: perangkat yang mati tanpa kejadian status (mis. tidak pernah merespons sejak sebelum data kejadian ada) sebelumnya
+  // tercatat "mati terlama 0" walau uptime-nya rendah. Pakai juga deretan jam berurutan yang sampelnya semua down.
+  const downHours = db.prepare('SELECT id, hour FROM rtt_hourly WHERE hour > ? AND n > 0 AND up = 0 ORDER BY id, hour').all(nowH - hours) as { id: string; hour: number }[]
+  for (const [id, list] of groupBy(downHours, (x) => x.id)) {
+    let run = 0, best = 0, prev = -Infinity
+    for (const { hour } of list) { run = hour === prev + 1 ? run + 1 : 1; best = Math.max(best, run); prev = hour }
+    const e = inc.get(id) ?? { incidents: 0, longest: 0 }
+    inc.set(id, { incidents: e.incidents, longest: Math.max(e.longest, best * H) })
+  }
+
   const dev = new Map(topo.devices.map((d) => [d.id, d]))
   const bName = new Map(topo.buildings.map((b) => [b.id, b.name]))
   const row = (id: string, name: string, building: string, n: number, up: number, rttN: number, rttSum: number, covered: number, slots: number, incidents: number, longestDown: number): SlaRow =>
