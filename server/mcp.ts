@@ -80,7 +80,7 @@ function server(user: TokenUser) {
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     description: `Uji daftar op tanpa mengubah peta. Op dijalankan berurutan pada salinan (op berikutnya melihat hasil op sebelumnya). Maksimal ${MAX_OPS} op. ` +
       'Hasil: diff, error per op (dengan kandidat bila nama ambigu), peringatan, dan planToken (berlaku 10 menit) bila tanpa error. ' +
-      'Perangkat wajib berada di dalam poligon ruangan (room/corridor). Kabel hanya antar perangkat yang ada. Jenis op: add_building (denah outline atau rect dalam meter, jumlah/nama lantai), add_floor, delete_building, add_room, update_room, delete_room, add_stair (satu salinan per lantai), add_device, move_device, update_device, delete_device, add_link, delete_link, rename. ' +
+      'Perangkat wajib berada di dalam poligon ruangan (room/corridor). Kabel hanya antar perangkat yang ada. Jenis op: add_building (denah outline atau rect dalam meter, jumlah/nama lantai), add_floor, delete_building, add_room, update_room, delete_room, add_stair (satu salinan per lantai), move_stair (geser jejak tangga di semua lantai), add_device, move_device, update_device, delete_device, add_link, delete_link, rename. ' +
       'Op berikutnya boleh memakai nama gedung/ruangan/perangkat yang baru dibuat di rencana yang sama. Untuk ruangan, polygonM (meter lokal dari sudut barat daya denah) paling mudah.',
     inputSchema: { ops: z.array(OpSchema).min(1).max(MAX_OPS) },
   }, ({ ops }) => {

@@ -111,6 +111,7 @@ Aturan perakitan (tanpa menulis data; editor, 2D, 3D, PDF, dan validator server 
 - Pola A: lajur yang digambar menjadi lajur pertama dan naik menuju bordes. Pola B: arah naik ikut mata angin, sama di semua lantai. Lari timur–barat mulai di lajur selatan, naik ke bordes setengah lantai, lalu lajur utara ke lantai berikutnya. Lari utara–selatan mulai di lajur barat. Potongan lain tidak digambar sendiri dan tidak diberi peringatan.
 - Tangga kembar (rentang lantai bertumpuk dengan jejak sama, mis. "Lantai 5–6" di [4,5,6] dan [5,6]) digambar sekali per lantai.
 - Panel editor menulis "Bagian dari tangga di sebelahnya" pada potongan yang diserap.
+- Memindah jejak tangga lewat MCP: op `move_stair` (semua salinan per lantai, nama/bentuk/landai tetap). Contoh: `scripts/gkt-move-landings.mjs` memindah bordes inti barat dan tengah GKT ke ujung timur (dry run dulu, lalu `--apply`).
 
 Cek pada data live GKT: 21 tangga rakitan, 0 pasangan lantai yang tidak layak (sebelumnya 72 peringatan `stair_size`).
 

@@ -101,8 +101,9 @@ export function ringInRing(inner: Pt[], outer: Pt[]): boolean {
     const ts = [0, 1]
     for (let j = 0; j < outer.length; j++) {
       const c = outer[j], d = outer[(j + 1) % outer.length]
-      // Silangan karena pembulatan koordinat (ujung sisi ~1 mm di luar tepi) bukan silangan sungguhan
-      if (segCross(p, q, c, d) && segProj(p, c, d).d > 2e-7 && segProj(q, c, d).d > 2e-7) return false
+      // Silangan karena pembulatan koordinat (ujung sisi ~1 mm di luar tepi, atau sisi yang lewat tepat di titik sudut denah) bukan silangan sungguhan;
+      // titik sudut denah di atas sisi dicatat di ts, jadi potongan sisi di kedua sisinya tetap dicek di bawah
+      if (segCross(p, q, c, d) && segProj(p, c, d).d > 2e-7 && segProj(q, c, d).d > 2e-7 && segProj(c, p, q).d > 2e-7 && segProj(d, p, q).d > 2e-7) return false
       const s = segProj(c, p, q)
       if (s.t > 0 && s.t < 1 && s.d <= 2e-7) ts.push(s.t)
     }
@@ -348,6 +349,11 @@ export const OpSchema = z.discriminatedUnion('op', [
     atM: localM.optional().describe('alternatif polygon: titik [x, y] meter lokal di tengah ujung bawah tangga; jejak ukuran ideal dibuat sendiri'),
     dir: z.enum(['n', 's', 'e', 'w']).optional().describe('dengan atM: arah naik (utara/selatan/timur/barat); bawaan = arah pertama yang muat, menuju tengah denah dulu'),
   }).describe('tangga: satu salinan ruangan "stair" per lantai dari fromLevel sampai toLevel, jejak sama. Isi polygon, polygonM, ATAU atM'),
+  z.object({
+    op: z.literal('move_stair'), stair: ref.describe('ID ruangan salah satu salinan tangga'), building: ref.optional(), level: levelRef.optional(),
+    polygon: z.array(lngLat).min(3).max(100).optional().describe('jejak baru, ring terbuka [bujur, lintang]'),
+    polygonM: z.array(localM).min(3).max(100).optional().describe('jejak baru dalam meter lokal gedung'),
+  }).describe('ganti jejak satu tangga di semua lantainya (semua salinan dengan id tangga sama). Nama, bentuk, landai, dan arah tetap. Isi polygon ATAU polygonM'),
   z.object({
     op: z.literal('update_room'), room: ref, building: ref.optional(), level: levelRef.optional(),
     set: z.object({ code: z.string().max(40).optional(), use: z.string().max(100).optional(), capacity: z.number().int().min(0).max(100_000).optional(), kind: z.enum(['room', 'corridor']).optional() }).strict(),
@@ -708,6 +714,17 @@ function applyOp(w: Work, op: Op, warn: (s: string) => void) {
       }
       return
     }
+    case 'move_stair': {
+      const r = roomByRef(w, op.stair, op.building, op.level), rp = props(r)
+      if (rp.kind !== 'stair') throw new RefError(`${S(rp.name).trim()} bukan tangga`)
+      const b = resolveBuilding(w, S(rp.building)), ring = shapeRing(b, op.polygon, op.polygonM)
+      const copies = rp.stair ? w.values('rooms').filter((x) => props(x).kind === 'stair' && props(x).stair === rp.stair) : [r]
+      for (const c of copies) fitFloor(b, resolveLevel(b, Number(props(c).level)), ring)
+      for (const c of copies) w.set('rooms', S(props(c).id), { ...c, geometry: { type: 'Polygon', coordinates: [closeRing(ring.map(ll))] } })
+      const doors = w.values('doors').filter((d) => copies.some((c) => props(c).id === props(d).room))
+      if (doors.length) warn(`Tangga ${S(rp.name).trim()}: ${doors.length} pintu menempel tidak ikut dipindah`)
+      return
+    }
     case 'update_room': {
       const r = roomByRef(w, op.room, op.building, op.level), rp = props(r)
       if (!Object.keys(clean(op.set)).length) throw new RefError('set kosong')
@@ -904,7 +921,7 @@ export function getFloor(doc: Doc, building: string, level: number | string) {
     bbox: { lngLat: [r8(bb.minX), r8(bb.minY), r8(bb.maxX), r8(bb.maxY)], localM: [...fr.toM([bb.minX, bb.minY]), ...fr.toM([bb.maxX, bb.maxY])] },
     rooms: rooms.map((r) => {
       const p = props(r), ring = roomRing(r)
-      return clean({ id: S(p.id), name: S(p.name).trim(), code: p.code, kind: p.kind, ...(p.kind === 'stair' ? { shape: p.shape ?? 'auto' } : {}), use: p.use, areaM2: r2(areaM2(ring)), polygon: ring.map(ll), polygonM: ring.map(fr.toM), insidePoint: ll(interiorPoint(ring)) })
+      return clean({ id: S(p.id), name: S(p.name).trim(), code: p.code, kind: p.kind, ...(p.kind === 'stair' ? { shape: p.shape ?? 'auto', stair: p.stair, ramp: p.ramp ? true : undefined } : {}), use: p.use, areaM2: r2(areaM2(ring)), polygon: ring.map(ll), polygonM: ring.map(fr.toM), insidePoint: ll(interiorPoint(ring)) })
     }),
     devices: devices.map((d) => {
       const p = props(d), pt = pointOf(d), inside = roomsAt(w, b.id, f.level, pt)[0]
