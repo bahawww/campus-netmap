@@ -45,7 +45,8 @@ import { canEditIn3d, useEdit3d, drag3dEnd, drag3dFrame, mapTwin3dClick, setTwin
 import { hitSizes, resolvePick } from './mapPick'
 import { issueRadius, issuesToGeoJSON, useIssues } from '../checks'
 import { useCoarsePointer } from '../splitNav'
-import { stairDir, stairInfo, stairLines, stairParts } from '../stairs'
+import { shapeOf, stairDir, stairInfo } from '../stairs'
+import { stairPlan2d } from '../stairPlan2d'
 import { planCorners, planUrl, shiftPlan, usePlan, usePlanUpload } from '../plan'
 import UnderlayLayer from './UnderlayLayer'
 import OnionLayer from './OnionLayer'
@@ -403,7 +404,7 @@ export default function MapView({
     features: storeys.filter((f) => f.properties.kind === 'mass' || f.properties.kind === 'cap').map((f) => ({ ...f, properties: { ...f.properties, health: healthOf(f.properties.id).health, sel: !overview && f.properties.id === building.id } })),
   }), [storeys, devices, live, telemetry, overview, building.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const twinBld = useMemo(() => (overview ? { storeys: [], anchor: null } : {
-    storeys: storeys.filter((f) => f.properties.id === building.id && (f.properties.kind === 'slab' || f.properties.kind === 'wall' || f.properties.kind === 'glassWall' || f.properties.kind === 'step' || f.properties.kind === 'door' || f.properties.kind === 'roof' || f.properties.kind === 'column' || f.properties.kind === 'facade')),
+    storeys: storeys.filter((f) => f.properties.id === building.id && (f.properties.kind === 'slab' || f.properties.kind === 'wall' || f.properties.kind === 'glassWall' || f.properties.kind === 'step' || f.properties.kind === 'rail' || f.properties.kind === 'door' || f.properties.kind === 'roof' || f.properties.kind === 'column' || f.properties.kind === 'facade')),
     anchor: building.outline[0] as Pt, // jangkar RTC: koordinat lokal relatif titik ini
   }), [storeys, overview, building])
   const impact3d = useMemo(() => {
@@ -722,7 +723,7 @@ export default function MapView({
     if (p.building !== building.id || p.level !== level || (p.kind !== 'room' && p.kind !== 'stair') || hiddenFloor(p.building, p.level)) return []
     const above = p.kind === 'stair' ? stairMeta.get(p.id)?.above : undefined
     // Tangga naik diangkat di atas anak tangga tengah agar label tidak tenggelam di dalam blok tangga 3D
-    const lift = above !== undefined ? riseBetween(p.building, above, p.level) * (p.shape === 'u' ? 0.75 : 0.55) : 0
+    const lift = above !== undefined ? riseBetween(p.building, above, p.level) * (shapeOf(p, open(f.geometry.coordinates[0]), stairMeta.get(p.id)) === 'u' ? 0.75 : 0.55) : 0
     return [{ text: p.code ? `${p.code} · ${p.name}` : p.name, ring: open(f.geometry.coordinates[0]), building: p.building, level: p.level, active: p.level === level, ...(lift ? { lift } : {}) }]
   }) : []), [show3d, overview, rooms, stairMeta, twin.mode, level, building.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const pin3dItems = useMemo(() => (show3d && showPins && !overview ? pins.flatMap((p) => {
@@ -784,9 +785,12 @@ export default function MapView({
     const stairs = rooms.features.filter((f) => f.properties.kind === 'stair' && !hid('stair'))
     const xs: GeoJSON.Feature[] = rooms.features.filter((f) => f.properties.kind === 'void' && !hid('void')).flatMap((f) => { const r = open(f.geometry.coordinates[0]), b = bbox(r), p = { building: f.properties.building, level: f.properties.level, kind: 'void' }; return [[[b.minX, b.minY], [b.maxX, b.maxY]], [[b.minX, b.maxY], [b.maxX, b.minY]]].map((c) => ({ type: 'Feature' as const, properties: p, geometry: { type: 'LineString' as const, coordinates: c } })) }) // kotak ber-X
     const steps: GeoJSON.Feature[] = [...xs, ...stairs.flatMap((f) => {
-      const p = f.properties, it = info.get(p.id), dir = stairDir(it)
-      const landings = stairParts(open(f.geometry.coordinates[0]), p).filter((q) => q.flat).map((q) => close(q.pts))
-      return [...stairLines(f, it), ...landings].map((line) => ({ type: 'Feature' as const, properties: { building: p.building, level: p.level, dir }, geometry: { type: 'LineString' as const, coordinates: line } }))
+      // Simbol denah (src/stairPlan2d.ts): garis per peran (role) + teks NAIK/TURUN
+      const p = f.properties, it = info.get(p.id), dir = stairDir(it), plan = stairPlan2d(f, it)
+      return [
+        ...plan.lines.map((l) => ({ type: 'Feature' as const, properties: { building: p.building, level: p.level, dir, role: l.role }, geometry: { type: 'LineString' as const, coordinates: l.coords } })),
+        ...plan.labels.map((l) => ({ type: 'Feature' as const, properties: { building: p.building, level: p.level, dir, kind: 'stair-label', text: l.text, angle: l.angleDeg }, geometry: { type: 'Point' as const, coordinates: l.pt } })),
+      ]
     })]
     // label: kode + nama; dim: ukuran & luas (tampil saat mode edit dan zoom dekat)
     const withDir = (f: Rooms['features'][number]) => {
@@ -1429,7 +1433,7 @@ export default function MapView({
         if (!editing && buildingId && e.originalEvent && e.viewState.zoom < AUTO_OVERVIEW_ZOOM) { skipFly.current = true; setBuilding('') }
       }}
       onDblClick={onDblClick}
-      doubleClickZoom={!(drawing && poly)}
+      doubleClickZoom={!(drawing && (poly || tool === 'stair'))}
       cursor={planMove ? 'move' : drawing || placing || linking || (!editing && pinPlacing) || (editing && (tool === 'door' || tool === 'pin')) || (show3d && twin.rulerActive) ? 'crosshair' : (!show3d && editing && tool === 'select' && hover) || (show3d && editing && tool === 'select' && hover3dDev) ? 'grab' : (!show3d && editing && tool === 'select' && hoverPtr) || (show3d && hover3d) ? 'pointer' : undefined}
       style={{ width: '100%', height: '100%' }}
     >
@@ -1498,7 +1502,11 @@ export default function MapView({
       )}
 
       <Source id="steps" type="geojson" data={stepsData}>
-        <Layer id="stairs-steps" type="line" minzoom={FLOOR_ZOOM} layout={{ visibility: show3d ? 'none' : 'visible' }} filter={['all', here, ['!=', ['get', 'kind'], 'void']]} paint={{ 'line-color': pal.room.stairLine, 'line-width': 1.2 }} />
+        <Layer id="stairs-steps" type="line" minzoom={FLOOR_ZOOM} layout={{ visibility: show3d ? 'none' : 'visible' }} filter={['all', here, ['has', 'role'], ['!=', ['get', 'role'], 'hidden']]} paint={{ 'line-color': pal.room.stairLine, 'line-width': ['match', ['get', 'role'], ['walk', 'head'], 1.7, 1.2] }} />
+        <Layer id="stairs-hidden" type="line" minzoom={FLOOR_ZOOM} layout={{ visibility: show3d ? 'none' : 'visible' }} filter={['all', here, ['==', ['get', 'role'], 'hidden']]} paint={{ 'line-color': pal.room.stairLine, 'line-width': 1, 'line-dasharray': [3, 2] }} />
+        <Layer id="stairs-label" type="symbol" minzoom={20.5} filter={['all', here, ['==', ['get', 'kind'], 'stair-label']]}
+          layout={{ 'text-field': ['get', 'text'], 'text-font': ['PlusJakartaSans-Bold'], 'text-size': ['interpolate', ['exponential', 2], ['zoom'], 20.5, 6, 22, 16], 'text-rotate': ['get', 'angle'], 'text-rotation-alignment': 'map', 'text-pitch-alignment': 'map', 'text-allow-overlap': true, 'text-ignore-placement': true, visibility: show3d ? 'none' : 'visible' }}
+          paint={{ 'text-color': pal.room.stairLine, 'text-halo-color': pal.room.halo, 'text-halo-width': 1 }} />
         <Layer id="void-x" type="line" minzoom={FLOOR_ZOOM} layout={{ visibility: show3d ? 'none' : 'visible' }} filter={['all', here, ['==', ['get', 'kind'], 'void']]} paint={{ 'line-color': pal.room.voidHatch, 'line-width': 1.2 }} />
       </Source>
 
