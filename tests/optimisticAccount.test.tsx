@@ -5,6 +5,8 @@ import { useToastStore } from '../src/toast'
 
 vi.mock('../src/shell/Shell', () => ({ default: ({ children }: { children: unknown }) => children }))
 vi.mock('../src/live', () => ({ authed: (r: Response) => r }))
+// Token akses agen memuat daftarnya sendiri (diuji di agentTokens.test.tsx); di sini hanya request ganti sandi yang dihitung
+vi.mock('../src/account/AgentTokens', () => ({ AgentTokens: () => null }))
 vi.mock('../src/collab', () => ({ useMe: () => ({ name: 'Budi', username: 'budi', role: 'editor' }) }))
 const { default: Account } = await import('../src/pages/Account')
 

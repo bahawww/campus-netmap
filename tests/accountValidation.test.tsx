@@ -7,6 +7,8 @@ import { pwErrors, userErrors } from '../src/account/validate'
 
 vi.mock('../src/shell/Shell', () => ({ default: ({ children }: { children: unknown }) => children }))
 vi.mock('../src/live', () => ({ authed: (r: Response) => r }))
+// Token akses agen memuat daftarnya sendiri saat tampil (diuji di agentTokens.test.tsx); di sini hanya request ganti sandi yang dihitung
+vi.mock('../src/account/AgentTokens', () => ({ AgentTokens: () => null }))
 vi.mock('../src/collab', async (orig) => ({ ...(await orig<typeof import('../src/collab')>()), useMe: () => ({ name: 'Budi', username: 'budi', role: 'admin' }) }))
 const { default: Account } = await import('../src/pages/Account')
 const { AddUser } = await import('../src/pages/Access')
