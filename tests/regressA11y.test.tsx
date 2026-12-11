@@ -28,7 +28,7 @@ describe('regresi a11y', () => {
 
   it('169a576: tombol tampilkan sandi bisa diberi nama dan isian bertipe password', () => {
     const { container } = render(<PasswordInput label="Sandi" name="pass" />)
-    expect(container.querySelector('button')!.getAttribute('aria-label')).toBe('Tampilkan sandi')
+    expect(container.querySelector('button')!.getAttribute('aria-label')).toBe('Tampilkan kata sandi')
     expect(container.querySelector('input')!.getAttribute('type')).toBe('password')
   })
 

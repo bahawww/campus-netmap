@@ -325,11 +325,11 @@ function UserManage({ u, self, onDone }: { u: AuditUser; self: boolean; onDone: 
           {roleOp?.status === 'failed' && <p role="alert" className="text-caption text-(--color-error)">{roleOp.error}</p>}
         </form>
       </SettingRow>
-      <SettingRow title="Kata sandi" desc="Atur sandi baru lalu berikan ke pemilik akun. Semua sesinya langsung berakhir.">
+      <SettingRow title="Kata sandi" desc="Atur kata sandi baru lalu berikan ke pemilik akun. Semua sesinya langsung berakhir.">
         <form onSubmit={submitReset} className="flex max-w-md flex-col gap-3" {...webmcpFormProps({ name: 'admin_reset_user_password', description: "Reset a user's password." })}>
           {hidden('pass')}
-          <PasswordInput label="Sandi baru" name="pass" description="Minimal 8 karakter." generate autoComplete="new-password" error={passErr} />
-          <Button type="submit" size="sm" label="Reset sandi" className="self-start" />
+          <PasswordInput label="Kata sandi baru" name="pass" description="Minimal 8 karakter." generate autoComplete="new-password" error={passErr} />
+          <Button type="submit" size="sm" label="Reset kata sandi" className="self-start" />
         </form>
       </SettingRow>
       <SettingRow
@@ -385,7 +385,7 @@ export function AddUser({ onDone, onCancel, refresh }: { onDone: () => void; onC
     >
       <div className="flex flex-col">
         <h2 id="tambah-pengguna-judul" className="text-title font-title text-(--color-fg)">Tambah pengguna</h2>
-        <p className="text-caption text-(--color-muted)">Akun langsung bisa masuk. Berikan username dan sandi awal lewat jalur yang aman.</p>
+        <p className="text-caption text-(--color-muted)">Akun langsung bisa masuk. Berikan username dan kata sandi awal lewat jalur yang aman.</p>
       </div>
       <form
         onSubmit={onSubmit}
@@ -417,7 +417,7 @@ export function AddUser({ onDone, onCancel, refresh }: { onDone: () => void; onC
             onChange={(v) => { touched.current = true; setUsername(v) }}
           />
           <RolePicker defaultValue="editor" label="Peran pengguna baru" />
-          <PasswordInput label="Sandi awal" name="pass" description="Minimal 8 karakter. Buat acak menyalin sandi ke clipboard." generate autoComplete="new-password" error={errs.pass} />
+          <PasswordInput label="Kata sandi awal" name="pass" description="Minimal 8 karakter. Buat acak menyalin kata sandi ke clipboard." generate autoComplete="new-password" error={errs.pass} />
         </FormLayout>
         <div className="flex flex-wrap items-center gap-2 rule-t pt-4">
           <Button type="submit" variant="primary" size="sm" label="Tambah pengguna" />
@@ -441,7 +441,7 @@ function UserDetail({ u, self, now, log, onDone }: { u: AuditUser; self: boolean
         title={u.name}
         badge={
           <span className="flex items-center gap-2">
-            <Badge variant={toneVariant(ROLE[u.role].tone)} label={ROLE[u.role].label} />
+            <Badge variant="neutral" label={ROLE[u.role].label} />
             {u.disabled ? <Badge variant="neutral" label="Nonaktif" /> : null}
             {self && <Badge variant="neutral" label="Anda" />}
           </span>
@@ -774,7 +774,7 @@ export default function Access({ user }: { user?: string }) {
         type="search"
         label="Cari pengguna"
         isLabelHidden
-        placeholder="Cari nama atau username…"
+        placeholder="Cari pengguna…"
         value={userSearch}
         onChange={setUserSearch}
         hasClear
@@ -782,9 +782,10 @@ export default function Access({ user }: { user?: string }) {
         onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); nav.focusList() } }}
       />
       <SegmentedControl label="Filter peran pengguna" value={userRole} onChange={(v) => setUserRole(v as 'semua' | Role)} layout="fill" size="sm">
-        <SegmentedControlItem value="semua" label={`Semua ${users.length}`} />
+        {/* Angka hanya tampil setelah daftar termuat, supaya "Semua 0" tidak terbaca kosong saat memuat (H24) */}
+        <SegmentedControlItem value="semua" label={usersState.status === 'ready' ? `Semua ${users.length}` : 'Semua'} />
         {[...ROLES].reverse().map((r) => (
-          <SegmentedControlItem key={r} value={r} label={`${ROLE[r].label} ${users.filter((u) => u.role === r).length}`} />
+          <SegmentedControlItem key={r} value={r} label={usersState.status === 'ready' ? `${ROLE[r].label} ${users.filter((u) => u.role === r).length}` : ROLE[r].label} />
         ))}
       </SegmentedControl>
     </>
@@ -838,7 +839,7 @@ export default function Access({ user }: { user?: string }) {
                     {op?.status === 'failed' && <span role="alert" className="text-caption text-(--color-error)">{op.error}</span>}
                   </>
                 }
-                trail={<Badge variant={toneVariant(ROLE[u.role].tone)} label={ROLE[u.role].label} />}
+                trail={<Badge variant="neutral" label={ROLE[u.role].label} />}
                 trailSub={u.disabled ? 'Nonaktif' : u.last ? fmtRelative(u.last, usersAt) : 'Belum tercatat'}
               />
             </SplitOption>
@@ -880,12 +881,14 @@ export default function Access({ user }: { user?: string }) {
             density="compact"
             title="Akses"
             subtitle="Kelola siapa yang bisa masuk ke NetTwin dan apa yang boleh mereka ubah."
-            actions={usersState.status === 'ready' && (
+            // Tombol utama selalu tampil, juga di mobile dan saat daftar dimuat (M8); hanya hilang bila akun tidak berhak
+            actions={usersState.status !== 'denied' && (
               <Button
                 variant={adding ? 'secondary' : 'primary'}
                 size="sm"
                 label="Tambah pengguna"
                 icon={<UserPlus aria-hidden="true" className="size-4 shrink-0" />}
+                isDisabled={usersState.status !== 'ready'}
                 aria-expanded={adding}
                 onClick={() => { setTab('pengguna'); setAdding((v) => !v) }}
               />
@@ -953,7 +956,7 @@ export default function Access({ user }: { user?: string }) {
                           <section key={r} aria-labelledby={`peran-${r}`} className="flex flex-col gap-3 rounded-card border border-(--color-border) p-4">
                             <div className="flex items-center justify-between gap-2">
                               <h2 id={`peran-${r}`}>
-                                <Badge variant={toneVariant(ROLE[r].tone)} label={ROLE[r].label} />
+                                <Badge variant="neutral" label={ROLE[r].label} />
                               </h2>
                               {usersState.status === 'ready' && <span className="text-caption text-(--color-muted) tabular-nums">{members.length} akun</span>}
                             </div>

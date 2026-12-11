@@ -14,7 +14,7 @@ import { PageHeader } from '../components/PageHeader'
 import { toast, useToastStore } from '../toast'
 import { Avatar } from '../account/Avatar'
 import { PasswordInput } from '../account/PasswordInput'
-import { PERMS, ROLE, toneVariant } from '../account/roles'
+import { PERMS, ROLE } from '../account/roles'
 import { SettingRow } from '../account/SettingRow'
 import { firstInvalid, pwErrors } from '../account/validate'
 import { webmcpFormProps } from '../webmcp'
@@ -31,6 +31,8 @@ export default function Account() {
   const [open, setOpen] = useState(true)
   const [draft, setDraft] = useState<PwDraft | null>(null) // isian yang dikembalikan saat gagal; dikosongkan setelah sukses
   const [errs, setErrs] = useState<PwErr>({})
+  const [pw, setPw] = useState<PwDraft>({ old: '', pass: '', confirm: '' }) // isian terkini, hanya untuk mengaktifkan tombol
+  const pwValid = !firstInvalid(pwErrors(pw), ['old', 'pass', 'confirm'])
   const [failCount, setFailCount] = useState(0)
   const [sending, setSending] = useState(false) // request sandi masih jalan: baris diberi garis putus
   const formRef = useRef<HTMLFormElement>(null)
@@ -47,6 +49,7 @@ export default function Account() {
     setSending(false)
     toast.error(message, { action: { label: 'Coba lagi', onClick: () => start(d) } })
     setDraft(d)
+    setPw(d)
     setErrs(errFor(message))
     setOpen(true)
     setFailCount((n) => n + 1)
@@ -55,7 +58,7 @@ export default function Account() {
   const send = async (d: PwDraft) => {
     try {
       const r = authed(await fetch('/api/account/password', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ old: d.old, pass: d.pass }) }))
-      const res = r.headers.get('content-type')?.includes('json') ? ((await r.json()) as { ok: boolean; message: string }) : { ok: false, message: `Gagal mengganti sandi (${r.status})` }
+      const res = r.headers.get('content-type')?.includes('json') ? ((await r.json()) as { ok: boolean; message: string }) : { ok: false, message: `Gagal mengganti kata sandi (${r.status})` }
       if (res.ok) { setDraft(null); return location.assign('/login') } // semua sesi akun ini sudah dicabut server
       fail(d, res.message)
     } catch {
@@ -77,9 +80,10 @@ export default function Account() {
 
   function start(d: PwDraft) {
     setErrs({})
+    setPw({ old: '', pass: '', confirm: '' })
     setOpen(false)
     setSending(true)
-    okToast.current = toast.success('Password diganti')
+    okToast.current = toast.success('Kata sandi diganti')
     void send(d)
   }
 
@@ -94,7 +98,7 @@ export default function Account() {
             <span className="truncate text-title font-title text-(--color-fg)" title={name}>{name}</span>
             <span className="flex flex-wrap items-center gap-2">
               <span className="font-mono text-caption text-(--color-muted)">@{username || '…'}</span>
-              {role && <Badge variant={toneVariant(ROLE[role].tone)} label={ROLE[role].label} />}
+              {role && <Badge variant="neutral" label={ROLE[role].label} />}
             </span>
           </div>
         </div>
@@ -116,7 +120,7 @@ export default function Account() {
             </ul>
           </SettingRow>
 
-          <SettingRow title="Kata sandi" desc="Minimal 8 karakter. Setelah diganti, semua sesi akun ini keluar dan Anda masuk lagi dengan sandi baru.">
+          <SettingRow title="Kata sandi" desc="Minimal 8 karakter. Setelah diganti, semua sesi akun ini keluar dan Anda masuk lagi dengan kata sandi baru.">
             {open ? (
               <form
                 ref={formRef}
@@ -125,12 +129,13 @@ export default function Account() {
                 {...webmcpFormProps({ name: 'change_password', description: "Change the current user's password." })}
               >
                 <FormLayout>
-                  <PasswordInput label="Sandi sekarang" name="old" autoComplete="current-password" defaultValue={draft?.old} error={errs.old} />
-                  <PasswordInput label="Sandi baru" name="pass" autoComplete="new-password" defaultValue={draft?.pass} error={errs.pass} />
-                  <PasswordInput label="Ulangi sandi baru" name="confirm" autoComplete="new-password" defaultValue={draft?.confirm} error={errs.confirm} />
+                  <PasswordInput label="Kata sandi sekarang" name="old" autoComplete="current-password" defaultValue={draft?.old} error={errs.old} onValue={(v) => setPw((p) => ({ ...p, old: v }))} />
+                  <PasswordInput label="Kata sandi baru" name="pass" autoComplete="new-password" defaultValue={draft?.pass} error={errs.pass} onValue={(v) => setPw((p) => ({ ...p, pass: v }))} />
+                  <PasswordInput label="Ulangi kata sandi baru" name="confirm" autoComplete="new-password" defaultValue={draft?.confirm} error={errs.confirm} onValue={(v) => setPw((p) => ({ ...p, confirm: v }))} />
                 </FormLayout>
                 {errs.form && <Banner status="error" title={errs.form} />}
-                <Button type="submit" variant="primary" size="sm" label="Ganti kata sandi" className="self-start" />
+                {/* Aktif hanya bila ketiga isian valid (H25); syaratnya tertulis di deskripsi baris */}
+                <Button type="submit" variant="primary" size="sm" label="Ganti kata sandi" className="self-start" isDisabled={!pwValid} />
               </form>
             ) : (
               <span data-pending={sending ? 'pending' : undefined} className="self-start">
