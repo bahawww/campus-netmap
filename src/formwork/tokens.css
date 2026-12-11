@@ -189,13 +189,6 @@
   --glass-shadow: 0 8px 24px -6px rgb(25 28 36 / 0.08);
   --cta-border: transparent;
 
-  /* Scrim progressive blur (channel RGB terpisah). */
-  --scrim-base-rgb: 255 255 255;
-  --scrim-surface-rgb: 245 246 248;
-  --scrim-top-alpha: 0.84;
-  --scrim-mid-alpha: 0.36;
-  --edge-top: 64px; /* header 52px + pudar 12px; konten mulai di bawahnya (pt main) agar tidak kabur saat diam */
-
   /* Garis rambut struktur (PLAN D9). Nama --rule-*, bukan --hairline-* (namespace itu milik figur Hairline).
      Warna = teks tema yang ditipiskan (tembus pandang), bukan abu-abu padat: satu garis tetap terbaca tipis di atas
      setiap permukaan (latar halaman, kartu Astryx, kolom daftar) karena kontrasnya ikut permukaan di bawahnya.
@@ -240,52 +233,6 @@ dialog::backdrop {
   backdrop-filter: blur(var(--blur-micro));
 }
 
-/* Zona 1: progressive blur 4 lapis di tepi atas area gulir (spec §5B), disesuaikan ke header 52px.
-   Tepi bawah sengaja tanpa blur (keputusan owner 2026-11-29). */
-.p-blur {
-  --blur-dir: to bottom;
-  --scrim-rgb: var(--scrim-base-rgb);
-  position: absolute;
-  inset-inline: 0;
-  pointer-events: none;
-  z-index: 40;
-}
-.p-blur--top { top: 0; height: var(--edge-top); --blur-dir: to bottom; }
-.p-blur > div { position: absolute; inset: 0; }
-.p-blur .l1 {
-  -webkit-backdrop-filter: blur(1px); backdrop-filter: blur(1px);
-  -webkit-mask-image: linear-gradient(var(--blur-dir), #000 0%, #000 75%, transparent 100%);
-  mask-image: linear-gradient(var(--blur-dir), #000 0%, #000 75%, transparent 100%);
-}
-.p-blur .l2 {
-  -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px);
-  -webkit-mask-image: linear-gradient(var(--blur-dir), #000 0%, #000 50%, transparent 80%);
-  mask-image: linear-gradient(var(--blur-dir), #000 0%, #000 50%, transparent 80%);
-}
-.p-blur .l3 {
-  -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
-  -webkit-mask-image: linear-gradient(var(--blur-dir), #000 0%, #000 25%, transparent 60%);
-  mask-image: linear-gradient(var(--blur-dir), #000 0%, #000 25%, transparent 60%);
-}
-.p-blur .l4 {
-  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
-  -webkit-mask-image: linear-gradient(var(--blur-dir), #000 0%, transparent 40%);
-  mask-image: linear-gradient(var(--blur-dir), #000 0%, transparent 40%);
-}
-.p-blur .scrim {
-  background: linear-gradient(
-    var(--blur-dir),
-    rgb(var(--scrim-rgb) / var(--scrim-top-alpha)) 0%,
-    rgb(var(--scrim-rgb) / var(--scrim-mid-alpha)) 55%,
-    rgb(var(--scrim-rgb) / 0) 100%
-  );
-}
-/* Tidak ada blur bertumpuk saat modal/drawer terbuka (spec checklist). */
-:root:has(dialog[open]) .p-blur { display: none; }
-@media (max-width: 768px) {
-  .p-blur .l2, .p-blur .l3 { display: none; }
-}
-
 /* Zona 3: pudar tepi horizontal tanpa blur. Hanya sisi yang menyembunyikan konten yang dipudarkan
    (scroll-driven animation); tanpa dukungan atau tanpa overflow: tidak dipudarkan. */
 @property --fade-l { syntax: '<length>'; inherits: false; initial-value: 0px; }
@@ -306,17 +253,13 @@ dialog::backdrop {
 /* Fallback padat: tanpa dukungan, kurangi transparansi, cetak (spec §5F). */
 @supports not (backdrop-filter: blur(1px)) {
   .glass { background-color: var(--fw-bg); }
-  .p-blur .scrim { background: rgb(var(--scrim-rgb) / 0.96); }
 }
 @media (prefers-reduced-transparency: reduce) {
   .glass { background-color: var(--fw-surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
-  .p-blur .l1, .p-blur .l2, .p-blur .l3, .p-blur .l4 { -webkit-backdrop-filter: none; backdrop-filter: none; }
-  .p-blur .scrim { background: rgb(var(--scrim-rgb) / 0.96); }
   dialog::backdrop { -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 @media print {
   .glass { background-color: var(--fw-bg); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
-  .p-blur { display: none; }
 }
 
 .dark {
@@ -376,10 +319,6 @@ dialog::backdrop {
   --glass-rim: rgb(238 240 244 / 0.18);
   --glass-shadow: 0 14px 36px -8px rgb(6 7 10 / 0.55);
   --cta-border: transparent;
-  --scrim-base-rgb: 18 20 26;
-  --scrim-surface-rgb: 25 28 36;
-  --scrim-top-alpha: 0.88;
-  --scrim-mid-alpha: 0.42;
 }
 
 /* Animasi masuk (opacity + geser 4px), bertahap per --i langkah --motion-stagger; dibatasi 8 langkah agar daftar panjang tidak merayap.
