@@ -12,6 +12,7 @@ import { cx } from '../ui'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { PageHeader } from '../components/PageHeader'
 import { toast, useToastStore } from '../toast'
+import { AgentTokens } from '../account/AgentTokens'
 import { Avatar } from '../account/Avatar'
 import { PasswordInput } from '../account/PasswordInput'
 import { PERMS, ROLE } from '../account/roles'
@@ -142,6 +143,10 @@ export default function Account() {
                 <Button variant="secondary" size="sm" label="Ganti kata sandi" onClick={() => setOpen(true)} />
               </span>
             )}
+          </SettingRow>
+
+          <SettingRow title="Token akses agen" desc="Untuk agen seperti Claude yang membaca atau menyunting peta lewat MCP. Hak token mengikuti peran Anda. Cabut token yang tidak dipakai.">
+            <AgentTokens viewer={role === 'viewer'} />
           </SettingRow>
 
           {role === 'admin' && (

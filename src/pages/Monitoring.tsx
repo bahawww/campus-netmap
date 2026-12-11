@@ -27,6 +27,7 @@ import { floorName } from '../dataUtil'
 import { AreaChart } from '../formwork/AreaChart'
 import { StatStrip } from '../formwork/StatStrip'
 import { PageHeader } from '../components/PageHeader'
+import { TrafficSection } from './NetworkPressure'
 import { MonitoringSkeleton } from '../components/Skeletons'
 import { ErrorState } from '../components/ErrorState'
 import { DataState } from '../components/DataState'
@@ -625,6 +626,9 @@ function Monitoring({ data }: { data: Data }) {
             </Panel>
           </div>
         )}
+
+        {/* Trafik router core dan tekanan infrastruktur (dipindah dari Ringkasan) */}
+        <TrafficSection />
 
         {/* Baris bawah penuh: Ringkasan per gedung (tanpa sel bento yatim) */}
         <Panel

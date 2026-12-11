@@ -15,6 +15,14 @@ const conns = new WeakMap<object, User>()
 // Socket terbuka per pengguna: dutup saat akun dinonaktifkan, diturunkan peran, atau kata sandinya diganti
 const sockets = new Map<number, Set<WebSocket>>()
 
+/** Origin transaksi atas nama pengguna dari luar WebSocket (mis. AI lewat MCP). Didaftarkan di conns supaya validator
+ *  mengenali pelakunya dan memeriksa setiap entitas seperti suntingan editor biasa (origin tak terdaftar = ditolak). */
+export function agentOrigin(user: User, via: string): object {
+  const origin = { via, user: user.username }
+  conns.set(origin, user)
+  return origin
+}
+
 // Pesan y-websocket: varUint jenis, lalu varUint subjenis sync (konstanta dari server/y.ts, semuanya < 128 = satu byte)
 // Dibaca seperti lib0 readVarUint (byte lanjutan 0x80 boleh berulang, termasuk bentuk tidak kanonik seperti 80 00), supaya filter dan Yjs membaca pesan yang sama.
 function varUint(m: Uint8Array, at: number): [number, number] | null {

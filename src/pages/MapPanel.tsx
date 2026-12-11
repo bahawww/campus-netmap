@@ -34,7 +34,7 @@ const SWATCH: Record<BState, string> = {
   unknown: 'border-(--color-sig-unknown) bg-(--color-map-ground)',
   empty: 'border-(--color-sig-unknown) bg-(--color-map-ground)',
 }
-const MAP_HEIGHT = 'h-[340px] sm:h-[420px] lg:h-[480px]'
+const MAP_HEIGHT = 'h-[360px] sm:h-[460px] lg:h-[560px]'
 const PAD = 28
 // Kampus memanjang utara-selatan di kotak yang lebar: putar 90° agar gedung tidak mengecil (lebar dikoreksi cos lintang)
 export const campusBearing = (bounds: [[number, number], [number, number]] | null): 0 | 90 => {
@@ -164,7 +164,7 @@ export default function MapPanel({ className }: { className?: string }) {
       title="Peta kampus"
       subtitle="Warna gedung mengikuti perangkat terburuknya"
       meta={
-        <Button href="/digital-twin" label="Buka digital twin" variant="secondary" size="sm" onClick={(e) => onLinkClick(e, { transition: true })} />
+        <Button href="/digital-twin" label="Buka digital twin" variant="primary" size="sm" onClick={(e) => onLinkClick(e, { transition: true })} />
       }
       footer={
         <>
@@ -212,8 +212,11 @@ export default function MapPanel({ className }: { className?: string }) {
               attributionControl={false}
               interactiveLayerIds={['bld-fill']}
               cursor={hot ? 'pointer' : ''}
-              onLoad={(e) => { e.target.getCanvas().tabIndex = -1; if (bounds) e.target.fitBounds(bounds, { padding: PAD, bearing, duration: 0 }) }}
+              onLoad={(e) => { e.target.getCanvas().tabIndex = -1; if (bounds) e.target.fitBounds(bounds, { padding: PAD, bearing, duration: 0 }); requestAnimationFrame(placeLabels) }}
+              // Label ditempatkan saat peta diam, dan juga tiap selesai dibingkai ulang: ubin basemap yang gagal dimuat
+              // (jaringan tertutup) bisa menunda idle tanpa batas, padahal posisi gedung sudah pasti
               onIdle={placeLabels} // jalur papan ketik = daftar gedung, bukan kanvas
+              onMoveEnd={placeLabels}
               onMouseMove={onMove}
               onMouseLeave={() => setHot(null)}
               onClick={(e) => { const id = e.features?.[0]?.properties?.id as string | undefined; if (id) open(id) }}
