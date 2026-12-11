@@ -24,12 +24,12 @@ export default function ArraySection({ ctx }: { ctx: EditorCtx }) {
         <PropRow label="Jumlah"><NumScrub label="" ariaLabel="Jumlah" value={p.n} min={1} max={100} onCommit={(v) => p.set({ n: Math.round(clamp(v, 1, 100)) })} /></PropRow>
         <PropRow label="Geser X"><NumScrub label="" ariaLabel="Geser X (m)" value={p.dx} digits={1} step={0.5} unit="m" onCommit={(v) => p.set({ dx: clamp(v, -500, 500) })} /></PropRow>
         <PropRow label="Geser Y"><NumScrub label="" ariaLabel="Geser Y (m)" value={p.dy} digits={1} step={0.5} unit="m" onCommit={(v) => p.set({ dy: clamp(v, -500, 500) })} /></PropRow>
-        <Button label={`Ulangi ${p.n}×`} variant="secondary" size="sm" width="100%" isDisabled={!p.dx && !p.dy} onClick={runRepeat} />
+        <Button className="pointer-coarse:min-h-11" label={`Ulangi ${p.n}×`} variant="secondary" size="sm" width="100%" isDisabled={!p.dx && !p.dy} onClick={runRepeat} />
         <p className={hint}>Salinan ke-k bergeser k × (X, Y); kabel antar perangkat terpilih ikut tiap salinan. Satu Ctrl+Z membatalkan semuanya.</p>
       </>}
       {corridor && <>
         <PropRow label="AP tiap"><NumScrub label="" ariaLabel="AP tiap (m)" value={p.apStep} digits={1} min={2} max={100} unit="m" onCommit={(v) => p.set({ apStep: clamp(v, 2, 100) })} /></PropRow>
-        <Button label={nAp ? `Tambah ${nAp} AP di koridor` : 'Tidak ada titik AP baru'} variant="secondary" size="sm" width="100%" isDisabled={!nAp} onClick={runCorridorAps} />
+        <Button className="pointer-coarse:min-h-11" label={nAp ? `Tambah ${nAp} AP di koridor` : 'Tidak ada titik AP baru'} variant="secondary" size="sm" width="100%" isDisabled={!nAp} onClick={runCorridorAps} />
       </>}
     </Fold>
   )

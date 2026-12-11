@@ -45,6 +45,8 @@ interface EditorState {
   linkFrom: string | null // perangkat asal kabel yang sedang dibuat
   grid: number // ukuran grid dalam meter, 0 = mati
   selectedIds: string[] // id ruangan, perangkat, dan/atau kabel
+  multiTap: boolean // ketuk peta menambah/mengurangi pilihan seperti Shift+klik (ponsel: tombol Pilih banyak); mati bila pilihan kosong atau keluar mode edit
+  setMultiTap: (v: boolean) => void
   draft: Pt[] // titik yang sudah diklik saat menggambar
   cursor: Pt | null // posisi mouse untuk pratinjau
   guides: Guide[] // garis bantu (snap) yang sedang tampil
@@ -496,6 +498,7 @@ export const useEditor = create<EditorState>((set, get) => {
     linkFrom: null,
     grid: 0,
     selectedIds: [],
+    multiTap: false,
     draft: [],
     cursor: null,
     guides: [],
@@ -513,7 +516,7 @@ export const useEditor = create<EditorState>((set, get) => {
       if (id === linkFrom) return set({ linkFrom: null })
       const lid = useDataStore.getState().addLink(linkFrom, id, linkKind)
       // Shift+klik = kipas: asal tetap untuk kabel berikutnya
-      set({ ...(mods.shift ? {} : { linkFrom: null, cursor: null }), selectedIds: lid ? [lid] : [] })
+      set({ ...(mods.shift || get().multiTap ? {} : { linkFrom: null, cursor: null }), selectedIds: lid ? [lid] : [] })
     },
 
     // Seret kotak: tambah (atau kurangi) isi kotak ke pilihan
@@ -584,11 +587,12 @@ export const useEditor = create<EditorState>((set, get) => {
       set({ draft: [], cursor: null, guides: [], tool: 'select', mode: 'rooms', selectedIds: [], notice: '' })
     },
 
-    setMode: (mode) => set({ holeMode: false, shape: 'building', mode, tool: 'select', selectedIds: [], draft: [], cursor: null, guides: [], linkFrom: null, notice: '' }),
+    setMode: (mode) => set({ holeMode: false, shape: 'building', mode, tool: 'select', selectedIds: [], multiTap: false, draft: [], cursor: null, guides: [], linkFrom: null, notice: '' }),
 
-    setEditing: (editing) => set((s) => editing && s.locked ? {} : ({ ...(s.gridAuto && s.grid === 1 ? { grid: 0 } : {}), gridAuto: false, holeMode: false, shape: 'building', help: false, editing, focus: false, mode: 'rooms', notice: '', tool: 'select', selectedIds: [], draft: [], cursor: null, guides: [], linkFrom: null })),
-    setTool: (tool, deviceType) => set((s) => ({ holeMode: false, tool, notice: '', numInput: '', snapMark: null, snapLabel: '', mode: tool === 'brect' || tool === 'bpoly' ? 'building' : s.mode, deviceType: deviceType ?? s.deviceType, draft: [], cursor: null, guides: [], selectedIds: [], linkFrom: null })),
-    select: (selectedIds) => set({ selectedIds }),
+    setEditing: (editing) => set((s) => editing && s.locked ? {} : ({ ...(s.gridAuto && s.grid === 1 ? { grid: 0 } : {}), gridAuto: false, holeMode: false, shape: 'building', help: false, editing, focus: false, mode: 'rooms', notice: '', tool: 'select', selectedIds: [], multiTap: false, draft: [], cursor: null, guides: [], linkFrom: null })),
+    setTool: (tool, deviceType) => set((s) => ({ holeMode: false, tool, notice: '', numInput: '', snapMark: null, snapLabel: '', mode: tool === 'brect' || tool === 'bpoly' ? 'building' : s.mode, deviceType: deviceType ?? s.deviceType, draft: [], cursor: null, guides: [], selectedIds: [], multiTap: false, linkFrom: null })),
+    select: (selectedIds) => set(selectedIds.length ? { selectedIds } : { selectedIds, multiTap: false }), // pilihan kosong = mode pilih banyak mati
+    setMultiTap: (multiTap) => set({ multiTap }),
     toggle: (id) => set((s) => ({ selectedIds: s.selectedIds.includes(id) ? s.selectedIds.filter((i) => i !== id) : [...s.selectedIds, id] })),
     selectAll: () => set({ tool: 'select', selectedIds: [...pickableHere(roomsHere()), ...pickableHere(devicesHere())].map((f) => f.properties.id) }),
     selectNext: (dir) => {

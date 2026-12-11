@@ -44,11 +44,11 @@ export default function StampsSection({ ctx }: { ctx: EditorCtx }) {
     <div className="flex flex-col gap-1.5">
       <p className={hint}>Klik untuk memilih, klik lagi untuk menaruh di tengah tampilan. <kbd className={kbd}>G</kbd> menaruh di posisi kursor.</p>
       <ul className="m-0 grid list-none grid-cols-1 gap-1.5 p-0">{[...BUILTIN_STAMPS, ...custom].map(card)}</ul>
-      {armed && <Button label="Lepas stamp" variant="ghost" size="sm" width="100%" onClick={() => arm(null)} />}
+      {armed && <Button className="pointer-coarse:min-h-11" label="Lepas stamp" variant="ghost" size="sm" width="100%" onClick={() => arm(null)} />}
       {canSave && (
         <form className="flex flex-col gap-1.5" onSubmit={(e) => { e.preventDefault(); if (saveSelectionAsStamp(name.trim())) setName('') }}>
           <TextInput label="Nama stamp baru" isLabelHidden size="sm" placeholder="Nama stamp" value={name} onChange={(v) => setName(v.slice(0, 40))} />
-          <Button label="Simpan pilihan sebagai stamp" type="submit" variant="secondary" size="sm" width="100%" />
+          <Button className="pointer-coarse:min-h-11" label="Simpan pilihan sebagai stamp" type="submit" variant="secondary" size="sm" width="100%" />
         </form>
       )}
     </div>

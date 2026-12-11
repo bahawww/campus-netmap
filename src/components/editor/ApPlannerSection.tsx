@@ -71,7 +71,7 @@ export default function ApPlannerSection({ ctx }: { ctx: EditorCtx }) {
         <PropRow label="Maks AP baru"><NumScrub label="" ariaLabel="Maks AP baru" value={maxNew} min={1} max={20} onCommit={setMaxNew} /></PropRow>
         <PropRow label="Area mati ≤"><NumScrub label="" ariaLabel="Target area tanpa sinyal (%)" value={targetDeadPct} min={0} max={100} unit="%" onCommit={setTargetDeadPct} /></PropRow>
         <PropRow label="Daya pancar"><NumScrub label="" ariaLabel="Daya pancar (dBm)" value={txPower} min={0} max={30} unit="dBm" onCommit={setTxPower} /></PropRow>
-        <Button label="Hitung" variant="secondary" size="sm" width="100%" onClick={runPlan} />
+        <Button className="pointer-coarse:min-h-11" label="Hitung" variant="secondary" size="sm" width="100%" onClick={runPlan} />
 
         {activePreview && (
           <div className="space-y-2 rounded-ctl bg-(--color-surface) p-2.5">
@@ -99,7 +99,7 @@ export default function ApPlannerSection({ ctx }: { ctx: EditorCtx }) {
                 </ol>
                 <div className={cx(row, 'my-0')}>
                   <Button label={`Terapkan ${activePreview.items.length} AP`} variant="primary" size="sm" className="flex-1" onClick={applyPlan} />
-                  <Button label="Batal" variant="secondary" size="sm" onClick={clear} />
+                  <Button className="pointer-coarse:min-h-11" label="Batal" variant="secondary" size="sm" onClick={clear} />
                 </div>
               </>
             ) : (
@@ -109,7 +109,7 @@ export default function ApPlannerSection({ ctx }: { ctx: EditorCtx }) {
                     ? 'Target sinyal sudah tercapai tanpa AP baru.'
                     : 'Tidak ada titik kandidat AP di ruangan atau koridor lantai ini.'}
                 </p>
-                <Button label="Batal" variant="secondary" size="sm" width="100%" onClick={clear} />
+                <Button className="pointer-coarse:min-h-11" label="Batal" variant="secondary" size="sm" width="100%" onClick={clear} />
               </>
             )}
           </div>

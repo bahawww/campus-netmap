@@ -26,7 +26,7 @@ export function FloorCopySection({ ctx }: { ctx: EditorCtx }) {
       {others.map((f) => (
         <SwitchRow key={f.level} label={f.name} value={picked.includes(f.level)} onChange={(v) => { setMsg(''); setWant(v ? [...picked, f.level] : picked.filter((l) => l !== f.level)) }} />
       ))}
-      <Button label={`Salin ke ${picked.length} lantai`} variant="secondary" size="sm" width="100%" isDisabled={!picked.length} onClick={run} />
+      <Button className="pointer-coarse:min-h-11" label={`Salin ke ${picked.length} lantai`} variant="secondary" size="sm" width="100%" isDisabled={!picked.length} onClick={run} />
       {msg && <p role="status" className={hint}>{msg}</p>}
     </Fold>
   )

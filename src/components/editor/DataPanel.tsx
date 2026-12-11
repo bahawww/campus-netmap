@@ -28,13 +28,13 @@ export default function DataPanel({ ctx }: { ctx: EditorCtx }) {
       </div>
       <h2 className={cx(h2, 'mt-0')}>Ekspor &amp; impor</h2>
       <div className={tools}>
-        <Button label="Ekspor JSON" variant="secondary" size="md" onClick={() => {
+        <Button className="pointer-coarse:min-h-11" label="Ekspor JSON" variant="secondary" size="md" onClick={() => {
           const a = document.createElement('a')
           a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }))
           a.download = 'netmap-export.json'
           a.click()
         }} />
-        <Button label="Ekspor CSV" variant="secondary" size="md" onClick={() => {
+        <Button className="pointer-coarse:min-h-11" label="Ekspor CSV" variant="secondary" size="md" onClick={() => {
           const bn = (id: string) => data.buildings.find((b) => b.id === id)
           const fl = (id: string, lv: number) => bn(id)?.floors.find((f) => f.level === lv)?.name ?? lv
           download('netmap-perangkat.csv', csv([['id', 'nama', 'jenis', 'model', 'ip', 'mac', 'port', 'status', 'gedung', 'lantai', 'ruang', 'catatan'],
@@ -42,7 +42,7 @@ export default function DataPanel({ ctx }: { ctx: EditorCtx }) {
           download('netmap-kabel.csv', csv([['id', 'dari', 'port_dari', 'ke', 'port_ke', 'jenis', 'label', 'panjang_m'],
             ...data.links.map((l) => [l.id, devName(l.a), l.portA ?? '', devName(l.b), l.portB ?? '', l.kind, l.label ?? '', lenOf(l).toFixed(1)])]), 'text/csv')
         }} />
-        <label className="inline-flex h-8 flex-1 cursor-pointer items-center justify-center rounded-ctl border border-(--color-border-strong) bg-(--color-bg) px-3 text-body font-title whitespace-nowrap text-(--color-fg) hover:bg-(--color-surface)">Impor JSON
+        <label className="inline-flex h-8 flex-1 cursor-pointer pointer-coarse:h-11 items-center justify-center rounded-ctl border border-(--color-border-strong) bg-(--color-bg) px-3 text-body font-title whitespace-nowrap text-(--color-fg) hover:bg-(--color-surface)">Impor JSON
           <input type="file" accept="application/json" hidden onChange={async (e) => {
             const f = e.target.files?.[0]
             e.target.value = ''

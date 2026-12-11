@@ -51,18 +51,18 @@ export default function CablingSection({ ctx }: { ctx: EditorCtx }) {
             {why.length > 0 && <p className={hint}>Dilewati: {why.map(([r, n]) => `${n} ${WHY[r]}`).join(' · ')}</p>}
             {plan.noPortData > 0 && <p className={hint}>{plan.noPortData} switch/router belum punya jumlah port: kabel dibuat tanpa nomor port. Isi jumlah port di Properti-nya untuk penomoran otomatis.</p>}
             <SwitchRow label="Rutekan lewat koridor" value={route} onChange={setRoute} />
-            <Button label={`Sambungkan (${plan.items.length})`} variant="primary" size="sm" isDisabled={!plan.items.length} onClick={() => runAutoConnect(plan.items, route)} />
+            <Button className="pointer-coarse:min-h-11" label={`Sambungkan (${plan.items.length})`} variant="primary" size="sm" isDisabled={!plan.items.length} onClick={() => runAutoConnect(plan.items, route)} />
         </Fold>
       )}
       {links.length >= 2 && (
         <Fold icon={Cable} label={`Ubah ${links.length} kabel`}>
-            <SegmentedControl label="Jenis semua kabel terpilih" value={kind ?? ''} onChange={(k) => setLinksKind(ids, k as LinkKind)} size="sm" layout="fill">{KIND_OPTS.map((o) => <SegmentedControlItem key={o.value} value={o.value} label={o.label} />)}</SegmentedControl>
+            <SegmentedControl className="pointer-coarse:[&_button]:min-h-11 pointer-coarse:[&_[role=radio]]:min-h-11" label="Jenis semua kabel terpilih" value={kind ?? ''} onChange={(k) => setLinksKind(ids, k as LinkKind)} size="sm" layout="fill">{KIND_OPTS.map((o) => <SegmentedControlItem key={o.value} value={o.value} label={o.label} />)}</SegmentedControl>
             <div className={tools}>
-              <Button label="Lurus" variant="secondary" size="md" onClick={() => routeLinks(ids, 'straight')} />
-              <Button label="Siku otomatis" variant="secondary" size="md" onClick={() => routeLinks(ids, 'orth')} />
-              <Button label="Lewat koridor" variant="secondary" size="md" onClick={() => runAutoRoute(ids)} />
+              <Button className="pointer-coarse:min-h-11" label="Lurus" variant="secondary" size="md" onClick={() => routeLinks(ids, 'straight')} />
+              <Button className="pointer-coarse:min-h-11" label="Siku otomatis" variant="secondary" size="md" onClick={() => routeLinks(ids, 'orth')} />
+              <Button className="pointer-coarse:min-h-11" label="Lewat koridor" variant="secondary" size="md" onClick={() => runAutoRoute(ids)} />
             </div>
-            <Button label={`Isi port kosong (${fillN})`} variant="secondary" size="md" isDisabled={!fillN} tooltip="Port bebas terkecil di switch/perangkat yang jumlah portnya diisi" onClick={() => fillLinkPorts(ids)} />
+            <Button className="pointer-coarse:min-h-11" label={`Isi port kosong (${fillN})`} variant="secondary" size="md" isDisabled={!fillN} tooltip="Port bebas terkecil di switch/perangkat yang jumlah portnya diisi" onClick={() => fillLinkPorts(ids)} />
         </Fold>
       )}
     </>

@@ -52,7 +52,7 @@ export default function CheckTab({ ctx }: { ctx: EditorCtx }) {
                       </span>
                     </button>
                     {fixKind(x.key) && (
-                      <Button label={`Perbaiki: ${x.text}`} variant="secondary" size="sm" className="mr-2" tooltip={fixKind(x.key) === 'ip' ? 'Ganti dengan IP bebas di subnet lantainya' : 'Buka ruangan dan isi namanya'} onClick={() => fix(x)}>Perbaiki</Button>
+                      <Button label={`Perbaiki: ${x.text}`} variant="secondary" size="sm" className="mr-2 pointer-coarse:min-h-11" tooltip={fixKind(x.key) === 'ip' ? 'Ganti dengan IP bebas di subnet lantainya' : 'Buka ruangan dan isi namanya'} onClick={() => fix(x)}>Perbaiki</Button>
                     )}
                   </li>
                 )

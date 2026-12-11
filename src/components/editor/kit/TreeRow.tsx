@@ -50,13 +50,13 @@ export function TreeRow({ level, icon: Ic, label, meta, selected = false, expand
       )}
     >
       {parent
-        ? <ChevronRight aria-hidden onClick={(e) => { e.stopPropagation(); onToggle?.() }} className={cx('size-4 shrink-0 text-(--color-muted) transition-transform duration-(--motion-dur-fast) motion-reduce:transition-none', expanded && 'rotate-90')} />
+        ? <span aria-hidden onClick={(e) => { e.stopPropagation(); onToggle?.() }} className="grid size-4 shrink-0 place-items-center pointer-coarse:size-11"><ChevronRight className={cx('size-4 shrink-0 text-(--color-muted) transition-transform duration-(--motion-dur-fast) motion-reduce:transition-none', expanded && 'rotate-90')} /></span>
         : <span aria-hidden className="size-4 shrink-0" />}
       {Ic && <Ic aria-hidden className={cx('size-4 shrink-0', selected ? 'text-(--color-accent)' : 'text-(--color-muted)')} />}
       <span className="min-w-0 flex-1 truncate" title={label}>{label}</span>
       {status}
-      {actions && <span onClick={(e) => e.stopPropagation()} className="hidden shrink-0 items-center gap-0.5 text-(--color-muted) group-hover/row:flex group-focus-within/row:flex">{actions}</span>}
-      {meta && <span className={cx('shrink-0 font-mono text-micro tabular-nums text-(--color-muted)', !!actions && 'group-hover/row:hidden group-focus-within/row:hidden')}>{meta}</span>}
+      {actions && <span onClick={(e) => e.stopPropagation()} className="hidden shrink-0 items-center gap-0.5 text-(--color-muted) pointer-coarse:flex group-hover/row:flex group-focus-within/row:flex">{actions}</span>}
+      {meta && <span className={cx('shrink-0 font-mono text-micro tabular-nums text-(--color-muted)', !!actions && 'group-hover/row:hidden group-focus-within/row:hidden pointer-coarse:hidden')}>{meta}</span>}
     </div>
   )
 }

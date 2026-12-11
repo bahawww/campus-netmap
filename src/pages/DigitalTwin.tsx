@@ -27,6 +27,8 @@ import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/Segme
 import type { Data } from '../dataStore'
 import Shell from '../shell/Shell'
 import { useEditRail } from '../shell/editRail'
+import MobileNav from '../components/editor/MobileNav'
+import { useMobileEdit } from '../components/editor/mobileTab'
 import { devicePath, navigate, useQueryState, useRoute } from '../router'
 import { decodeTwinView, type TwinViewState } from '../twinView'
 
@@ -34,10 +36,11 @@ import { decodeTwinView, type TwinViewState } from '../twinView'
 const loadTopology = () => import('../components/Topology')
 const Topology = lazy(loadTopology)
 // Alat edit (panel, toolbar, HUD) satu chunk terpisah: pengguna mode lihat tidak mengunduhnya. Dimuat saat kursor/jari menyentuh tombol Edit.
-const loadEditor = () => Promise.all([import('../components/EditorPanel'), import('../components/Toolbar'), import('../components/Hud')])
+const loadEditor = () => Promise.all([import('../components/EditorPanel'), import('../components/Toolbar'), import('../components/Hud'), import('../components/editor/SelectionBar')])
 const EditorPanel = lazy(() => loadEditor().then(([m]) => m))
 const Toolbar = lazy(() => loadEditor().then(([, m]) => m))
 const Hud = lazy(() => loadEditor().then(([, , m]) => m))
+const SelectionBar = lazy(() => loadEditor().then(([, , , m]) => m))
 
 const SIDE_MIN = 256, SIDE_DEFAULT = 312
 const sideMax = () => Math.max(SIDE_MIN, Math.floor(window.innerWidth * 0.7))
@@ -113,14 +116,18 @@ function useSidebar() {
 }
 
 // Ponsel (<= 700px): peta di atas, panel jadi bottom sheet di bawah. Urutan DOM mengikuti urutan visual supaya Tab tidak melompat.
-function useMobile() {
-  const [m, setM] = useState(() => window.matchMedia('(max-width: 700px)').matches)
+// Mode edit memakai EDIT_MQ: ponsel miring (layar pendek + jari) juga dapat tata letak ponsel, bukan dua kolom desktop.
+const VIEW_MQ = '(max-width: 700px)'
+const EDIT_MQ = '(max-width: 700px), (pointer: coarse) and (max-height: 500px)'
+function useMobile(q = VIEW_MQ) {
+  const [m, setM] = useState(() => window.matchMedia(q).matches)
   useEffect(() => {
-    const mq = window.matchMedia('(max-width: 700px)')
+    const mq = window.matchMedia(q)
+    setM(mq.matches)
     const on = () => setM(mq.matches)
     mq.addEventListener('change', on)
     return () => mq.removeEventListener('change', on)
-  }, [])
+  }, [q])
   return m
 }
 
@@ -406,8 +413,12 @@ export default function DigitalTwin() {
 
 function TwinBody() {
   const data = useDataStore((s) => s.data), load = useDataStore((s) => s.load), error = useDataStore((s) => s.error)
-  const mobile = useMobile()
   const editing = useEditor((s) => s.editing), setEditing = useEditor((s) => s.setEditing)
+  const mobile = useMobile(editing ? EDIT_MQ : VIEW_MQ)
+  const edTab = useMobileEdit((s) => s.tab)
+  // Ponsel: memilih alat gambar menutup lembar supaya peta lega; keluar edit = kembali ke tab Alat
+  const edTool = useEditor((s) => s.tool)
+  useEffect(() => { if (edTool !== 'select' || !editing) useMobileEdit.getState().setTab(null) }, [edTool, editing])
   const buildingId = useMapStore((s) => s.buildingId)
   const level = useMapStore((s) => s.level)
   const inspecting = useMapStore((s) => s.inspecting)
@@ -702,7 +713,7 @@ function TwinBody() {
   const mainEl = (
     <div key="main" ref={mainRef} className="relative min-h-0 min-w-0 flex-1 overflow-hidden" style={{ viewTransitionName: 'netmap-map' }}>
       {!editing && <ConnectionStatus />}
-      <MapView {...data} padLeft={padLeft} padRight={padRight} detailCta={detailCta} onOpenDetail={openDetailFromMap} initialCamera={camera} initialTwin={initialTwin} onDeviceDetail={(id) => navigate(devicePath(id))} />
+      <MapView {...data} mobileEdit={mobile && editing} padLeft={padLeft} padRight={padRight} detailCta={detailCta} onOpenDetail={openDetailFromMap} initialCamera={camera} initialTwin={initialTwin} onDeviceDetail={(id) => navigate(devicePath(id))} />
       {view === 'topologi' && !editing && (
         <div className="absolute inset-y-0 right-0 z-5" style={{ left: padLeft }}>
           <Suspense fallback={<div className="absolute inset-0 bg-(--color-bg) p-6 pt-16"><PanelSkeleton label="Memuat diagram topologi…" /></div>}>
@@ -717,7 +728,7 @@ function TwinBody() {
       {showBottomDock && (
         <div
           ref={edDesk ? setDockEl : undefined}
-          className="pointer-events-none absolute bottom-3 z-6 flex flex-col items-center gap-2 px-3 right-0 max-[700px]:bottom-8"
+          className={cx('pointer-events-none absolute bottom-3 z-6 flex flex-col items-center gap-2 px-3 right-0', !editing && 'max-[700px]:bottom-8')}
           style={{ left: padLeft, right: edDesk ? padRight : 0 }}
         >
           {showFollow && (
@@ -737,7 +748,8 @@ function TwinBody() {
               </button>
             </div>
           )}
-          {editing && <Suspense fallback={null}>{!mobile && <Toolbar side="bottom" />}<Hud /></Suspense>}
+          {editing && !mobile && <Suspense fallback={null}><Toolbar side="bottom" /><Hud /></Suspense>}
+          {editing && mobile && edTab === null && <Suspense fallback={null}><SelectionBar /><Hud mobile /><Toolbar side="bottom" mobile /></Suspense>}
           {sim && !editing && <SimPanel data={data} />}
           {replay && !editing && <ReplayBar />}
           {/* DiffBar memilih sendiri kapan tampil (banding aktif / pemulihan tertunda) supaya halaman ini tidak render ulang */}
@@ -745,9 +757,9 @@ function TwinBody() {
         </div>
       )}
       {mobile && editing && (
-        <div className="pointer-events-none absolute inset-x-3 top-3 z-6 flex flex-col gap-2">
+        // ponsel miring + lembar terbuka: bilah atas memendek ke kiri panel kanan supaya Selesai tetap terlihat
+        <div className={cx('pointer-events-none absolute inset-x-3 top-3 z-6 flex flex-col gap-2', edTab !== null && '[@media(max-height:500px)]:right-[calc(min(380px,55vw)+12px)]')}>
           <div ref={setTopHost} className="pointer-events-auto" />
-          <Suspense fallback={null}><Toolbar side="top" /></Suspense>
         </div>
       )}
       {!mobile && !editing && (
@@ -766,10 +778,18 @@ function TwinBody() {
           </div>
         </>
       )}
-      {buildingId && <FloorSwitcher floors={(data.buildings.find((b) => b.id === buildingId) ?? data.buildings[0]).floors} right={edDesk ? edRailRight : undefined} />}
+      {buildingId && (!mobile || !editing || edTab === null) && <FloorSwitcher floors={(data.buildings.find((b) => b.id === buildingId) ?? data.buildings[0]).floors} right={edDesk ? edRailRight : undefined} mobileEdit={mobile && editing} />}
     </div>
   )
 
+  // Editor ponsel: peta, lembar tab (bila terbuka), navbar bawah
+  if (editing && mobile) return (
+    <div className="relative flex h-full w-full min-w-0 flex-col overflow-hidden overscroll-none">
+      {mainEl}
+      <Suspense fallback={null}><EditorPanel mobile topHost={topHost} /></Suspense>
+      <MobileNav />
+    </div>
+  )
   return (
     <div className="relative flex h-full w-full min-w-0 overflow-hidden max-[700px]:flex-col">
       {mobile ? [mainEl, sideEl] : editing ? mainEl : [sideEl, mainEl]}
