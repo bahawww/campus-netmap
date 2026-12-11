@@ -3,7 +3,7 @@ import { create } from 'zustand'
 import { areaM2, center, floorShape, halfwayAlong, linkPath, open, pointInRing, polysOverlap, unionPolys, type Pt } from './geo'
 import { outsideShape, shapeInsideBuilding } from './dataFloor'
 import { num } from './format'
-import { stairInfo, stairSpec } from './stairs'
+import { stairInfo } from './stairs'
 import type { Data } from './dataStore'
 import { linkMeta } from './links'
 import { poeUsage } from './poe'
@@ -32,7 +32,7 @@ export function findIssues(d: Data): Issue[] {
       const it = info.get(p.id)
       if (it?.above === undefined && it?.below === undefined) add('err', `Tangga "${p.name || 'tanpa nama'}" hanya di satu lantai`, f, [p.id], `st-${p.id}`)
       else {
-        const sp = stairSpec(p, f.geometry.coordinates[0], it); if (sp?.warn) add('warn', `Tangga "${p.name || 'tanpa nama'}": ${sp.warn}`, f, [p.id], `sp-${p.id}`)
+        // ukuran anak tangga tidak diperiksa: tangga menghitung sendiri (src/stairs.ts); panel tangga menawarkan "Perbesar otomatis"
         const skipped = p.level === it.levels[0] && d.buildings.find((b) => b.id === p.building)?.floors.some((x) => x.level > it.levels[0] && x.level < it.levels[it.levels.length - 1] && !it.levels.includes(x.level))
         if (skipped) add('warn', `Tangga "${p.name || 'tanpa nama'}" melompati lantai (tidak ada salinan di lantai antara)`, f, [p.id], `sk-${p.id}`)
       }

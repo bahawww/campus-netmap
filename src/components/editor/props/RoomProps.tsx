@@ -1,14 +1,16 @@
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { Selector } from '@astryxdesign/core/Selector'
 import { useDataStore } from '../../../dataStore'
-import { AlertTriangle, ArrowUpDown, Trash, DoorOpen, Footprints, RotateCw, Router as RouterIcon, Server, Waypoints, Wifi, Copy, Merge, type Icon } from '../../../icons'
+import { ArrowUpDown, Trash, DoorOpen, Footprints, Maximize2, RotateCw, Router as RouterIcon, Server, Waypoints, Wifi, Copy, Merge, type Icon } from '../../../icons'
 import { insideNear, pointInRing, resizeToM, translate, type Pt } from '../../../geo'
 import { num, pct, unit } from '../../../format'
 import { resolveStoredColor } from '../../../mapPalette'
 import { WALL_MAT_LABEL } from '../../../rf'
-import { SHAPES, shapeOf, stairInfo, stairSpec } from '../../../stairs'
-import { cx, err, hint, input } from '../../../ui'
-import type { DeviceType, WallMaterial } from '../../../types'
+import { SHAPES, prefOf, stairInfo, stairRise, stairSpec } from '../../../stairs'
+import { comfortSize, growStair, stairDims } from '../../../dataStairs'
+import type { StairLayout } from '../../../../server/stairCalc.ts'
+import { hint, input } from '../../../ui'
+import type { DeviceType, RoomProps as RoomPropsT, WallMaterial } from '../../../types'
 import { RoomRackSection } from '../../RackSection'
 import { hasWalls3d } from '../../storeys3d'
 import { ChipButton, NumScrub, OptionSegment, PropRow, PropSection, Swatches, SwitchRow } from '../kit'
@@ -26,12 +28,30 @@ import { FLOOR_SWATCHES, joinMeta, moveToM, posM, swatchValue, stack } from './l
 const QUICK: ['door' | 'stair' | DeviceType, Icon, string][] = [['ap', Wifi, 'AP'], ['switch', Waypoints, 'Switch'], ['router', RouterIcon, 'Router'], ['server', Server, 'Server'], ['door', DoorOpen, 'Pintu'], ['stair', Footprints, 'Tangga']]
 const USES = ['Kelas', 'Laboratorium', 'Kantor', 'Ruang dosen', 'Ruang server', 'Ruang rapat', 'Aula', 'Perpustakaan', 'Gudang', 'Toilet', 'Mushola', 'Kantin']
 
+// Ringkasan netral tangga, mis. "Otomatis: U · 20 anak tangga · tanjakan 17,5 cm · injakan 30 cm · bordes 1,2 m"
+const SHAPE_LABEL = Object.fromEntries(SHAPES) as Record<string, string>
+export function stairSummary(l: StairLayout): string {
+  const shape = `${l.pref === 'auto' ? 'Otomatis: ' : ''}${SHAPE_LABEL[l.shape]}`
+  const mid = l.landings.find((x) => x.kind === 'mid'), bordes = mid ? (mid.t1 - mid.t0) * l.lenM : 0
+  const parts = l.ramp
+    ? [shape, `kemiringan ${pct(l.slope * 100, 0)}`, `naik ${unit(l.rise, 'm', 2)}`]
+    : [shape, `${l.risers} anak tangga`, `tanjakan ${num(l.riser * 100, 1)} cm`, `injakan ${num(l.tread * 100, 0)} cm`]
+  if (bordes > 0.05) parts.push(`bordes ${unit(bordes, 'm', 1)}`)
+  return parts.join(' · ')
+}
+// Jejak lebih besar yang nyaman dan muat (ujung bawah tetap), atau null kalau tidak perlu / tidak bisa
+function growPts(pts: Pt[], p: Pick<RoomPropsT, 'shape' | 'ramp' | 'axis' | 'rev'>, rise: number, fits: (q: Pt[]) => boolean): Pt[] | null {
+  const d = stairDims(pts, p), want = comfortSize(d.lenM, d.widthM, rise, prefOf(p), !!p.ramp)
+  return want.lenM > d.lenM + 0.01 || want.widthM > d.widthM + 0.01 ? growStair(pts, p, want, fits, 0) : null
+}
+
 export function RoomProps({ ctx }: { ctx: EditorCtx }) {
   const { data, updateRoom, setPts, setStairRange, ed, floors, room, pts, size, c, building } = ctx
   if (!room || !pts || !size || !c) return null
   const rp = room.properties
   const isStair = rp.kind === 'stair'
-  const it = isStair ? stairInfo(data.rooms.features).get(rp.id) : undefined
+  const infos = isStair ? stairInfo(data.rooms.features) : undefined
+  const it = infos?.get(rp.id)
   const segs = it?.segs ?? []
   const kindLabel = isStair ? (rp.ramp ? 'Landai' : 'Tangga') : KINDS.find((k) => k[0] === rp.kind)![2]
   const fname = (lv: number) => floors.find((f) => f.level === lv)?.name ?? String(lv + 1)
@@ -62,24 +82,21 @@ export function RoomProps({ ctx }: { ctx: EditorCtx }) {
           const lv = it.levels, lo = lv[0], hi = lv[lv.length - 1]
           const spec = stairSpec(rp, room.geometry.coordinates[0], it)
           const range = (a: number, b: number) => { if (a <= b) setStairRange(rp.stair!, a, b) }
+          const grow = spec && spec.layout.fit !== 'ok' ? growPts(pts, rp, Math.max(...segs.map((f) => stairRise(f.properties, infos?.get(f.properties.id)))), (q) => useDataStore.getState().canPlace([[rp.id, q]])) : null
           return (
             <PropSection title={lv.length < 2 ? kindLabel : `${kindLabel} ${fname(lo)} – ${fname(hi)}`}>
-              {lv.length < 2 && <p className={cx(err, 'flex items-center gap-1')}><AlertTriangle aria-hidden className="size-4 shrink-0" /><span><strong>Hanya di satu lantai.</strong> Atur &ldquo;Sampai&rdquo; di bawah.</span></p>}
-              {spec && <p className={hint}>
-                {rp.ramp
-                  ? `Naik ${unit(spec.rise, 'm', 2)} sepanjang ${unit(spec.run, 'm', 1)} (${pct((spec.rise / spec.run) * 100, 0)})`
-                  : `${spec.risers} anak tangga per lajur · tinggi ${num(spec.riser * 100, 1)} cm · injakan ${num(spec.tread * 100, 0)} cm · lajur ${unit(spec.run, 'm', 1)}`}
-                {spec.warn && <span className="mt-0.5 flex items-center gap-1 font-title text-(--color-error)"><AlertTriangle aria-hidden className="size-4 shrink-0" />{spec.warn}</span>}
-              </p>}
-              <OptionSegment label="Bentuk tangga" size="sm" value={shapeOf(rp)} onChange={(k) => updateRoom(rp.id, { shape: k === 'straight' ? undefined : (k as ReturnType<typeof shapeOf>) })} options={SHAPES.map(([k, t]) => ({ value: k, label: t }))} />
+              {lv.length < 2 && <p className={hint}>Tangga ini baru di satu lantai. Pilih lantai tujuan di &ldquo;Sampai lantai&rdquo;.</p>}
+              {spec && <p className={hint}>{stairSummary(spec.layout)}</p>}
+              {grow && <div className="flex flex-wrap gap-1.5"><ChipButton icon={Maximize2} label="Perbesar otomatis" onClick={() => setPts([[rp.id, grow]])} /></div>}
+              <OptionSegment label="Bentuk tangga" size="sm" value={prefOf(rp)} onChange={(k) => updateRoom(rp.id, { shape: k === 'auto' ? undefined : (k as Exclude<ReturnType<typeof prefOf>, 'auto'>) })} options={SHAPES.map(([k, t]) => ({ value: k, label: t }))} />
               <OptionSegment label="Anak tangga atau landai" size="sm" value={rp.ramp ? 'ramp' : 'steps'} onChange={(k) => updateRoom(rp.id, { ramp: k === 'ramp' ? true : undefined })} options={[{ value: 'steps', label: 'Anak tangga' }, { value: 'ramp', label: 'Landai' }]} />
               <div className="grid grid-cols-2 gap-1.5">
                 <Selector label="Dari lantai" size="sm" value={String(lo)} onChange={(v) => range(Number(v), hi)} options={floors.filter((f) => f.level <= hi).map((f) => ({ value: String(f.level), label: f.name }))} />
                 <Selector label="Sampai lantai" size="sm" value={String(hi)} onChange={(v) => range(lo, Number(v))} options={floors.filter((f) => f.level >= lo).map((f) => ({ value: String(f.level), label: f.name }))} />
               </div>
               <div className="flex flex-wrap gap-1.5">
-                <ChipButton icon={ArrowUpDown} label="Balik arah" onClick={() => updateRoom(rp.id, { rev: rp.rev ? undefined : true })} />
-                <ChipButton icon={RotateCw} label="Putar anak tangga" onClick={() => updateRoom(rp.id, { axis: rp.axis ? undefined : true })} />
+                <ChipButton icon={ArrowUpDown} label="Balik arah naik" onClick={() => updateRoom(rp.id, { rev: rp.rev ? undefined : true })} />
+                <ChipButton icon={RotateCw} label="Putar arah tangga" onClick={() => updateRoom(rp.id, { axis: rp.axis ? undefined : true })} />
               </div>
               <p className={hint}>Jejak sama di semua lantainya: geser, ubah ukuran, atau ganti bentuk di satu lantai, lantai lain ikut.</p>
             </PropSection>

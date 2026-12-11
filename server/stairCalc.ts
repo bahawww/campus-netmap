@@ -121,12 +121,17 @@ function build(shape: StairShape, lenM: number, widthM: number, rise: number, ra
   const slope = ramp ? rise / Math.max(...flights.map((f) => Math.abs(f.tB - f.tA) * L), 0.01) * (flights.length > 1 ? 0.5 : 1) : g > 0 ? r / g : 0
   const fit: StairFit = ramp
     ? slope <= STAIR.RAMP_MAX + 1e-9 ? 'ok' : slope <= 1 / 8 ? 'compact' : 'tight'
-    : g >= STAIR.G_OK - 1e-9 && laneM >= STAIR.LANE_MIN - 1e-9 ? 'ok' : g >= STAIR.G_TIGHT - 1e-9 && laneM >= 0.7 ? 'compact' : 'tight'
+    : g >= STAIR.G_OK - 1e-9 && laneM >= STAIR.LANE_MIN - 1e-9 && Math.max(...flights.map((f) => f.risers)) <= STAIR.FLIGHT_MAX ? 'ok'
+      : g >= STAIR.G_TIGHT - 1e-9 && laneM >= 0.7 ? 'compact' : 'tight'
   return { shape, pref: shape, ramp, rise, lenM: L, widthM: W, laneM, risers: n, riser: r, tread: g, flights, landings, fit, need: { lenM: Math.max(needLen, 0), widthM: needW }, slope }
 }
 
 // Nilai kenyamanan (makin kecil makin baik): injakan < 30 cm, lajur < 1 m, lajur > 16 tanjakan tanpa bordes
 function penalty(l: StairLayout): number {
+  // kelas lebih dulu: nyaman (ok) selalu menang dari agak curam (compact), dan keduanya menang dari tidak layak (tight)
+  return (l.fit === 'tight' ? 2e4 : l.fit === 'compact' ? 1e4 : 0) + penaltyIn(l)
+}
+function penaltyIn(l: StairLayout): number {
   if (l.ramp) return Math.max(0, l.slope - STAIR.RAMP_MAX) * 2000 + Math.max(0, STAIR.LANE_OK - l.laneM) * 400
   const maxFlight = Math.max(0, ...l.flights.map((f) => f.risers))
   return Math.max(0, STAIR.G_IDEAL - l.tread) * 1000 + Math.max(0, STAIR.LANE_OK - l.laneM) * 400 + Math.max(0, maxFlight - STAIR.FLIGHT_MAX) * 10

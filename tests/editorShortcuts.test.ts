@@ -25,7 +25,7 @@ function legacy(e: KeyboardEvent) {
     if (k === 'm') { s.setTool('ruler'); return }
     if (!bm && k === 'd') { s.setTool('door'); return }
     if (!bm && k === 'o') { s.setTool('void'); return }
-    if (!bm && k === 't') { if (s.tool === 'stair') s.setStairKind(s.stairKind === 'straight' ? 'landing' : s.stairKind === 'landing' ? 'u' : 'straight'); else s.setTool('stair'); return }
+    if (!bm && k === 't') { if (s.tool === 'stair') s.setStairKind(s.stairKind === 'auto' ? 'straight' : s.stairKind === 'straight' ? 'landing' : s.stairKind === 'landing' ? 'u' : 'auto'); else s.setTool('stair'); return }
     if (!bm && k === 's') { const ids = s.selectedIds; s.setTool('split'); s.select(ids); return }
     if (k === 'u') { toggle(); return }
     if (k === 'x') { s.toggleFocus(); return }

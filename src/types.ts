@@ -77,7 +77,7 @@ export interface RoomProps {
   level: number
   kind: 'room' | 'corridor' | 'stair' | 'void' // void = bukaan tanpa lantai (kotak ber-X)
   stair?: string // tangga: id tangga; tiap lantai yang dilalui menyimpan satu salinan dengan jejak sama (lihat src/stairs.ts)
-  shape?: StairShape // tangga: bentuk isi jejak; kosong = lurus
+  shape?: StairShape // tangga: bentuk dikunci pengguna; kosong = Otomatis (dipilih dari ukuran jejak dan tinggi lantai)
   ramp?: boolean // landai (panah arah), bukan anak tangga
   axis?: boolean // tangga: anak tangga diputar 90° (lari sepanjang sisi pendek)
   rev?: boolean // tangga: ujung bawah/atas ditukar (panah naik berbalik)

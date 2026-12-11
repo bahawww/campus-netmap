@@ -30,9 +30,9 @@ export const toolActions: EditorAction[] = [
   tool('poly', 'Ruangan poligon', 'P', Hexagon, 'Klik titik pertama poligon', 'rooms'),
   tool('bpoly', 'Gedung poligon', 'P', Hexagon, 'Klik titik pertama poligon', 'building'),
   {
-    ...tool('stair', 'Tangga', 'T', Footprints, 'Klik ujung bawah tangga · T lagi = ganti bentuk', 'rooms'),
+    ...tool('stair', 'Tangga', 'T', Footprints, 'Klik 2× = tangga ukuran pas · atau gambar kotak · T lagi = ganti bentuk', 'rooms'),
     // T lagi = ganti bentuk
-    run: () => { const s = ed(); if (s.tool === 'stair') s.setStairKind(s.stairKind === 'straight' ? 'landing' : s.stairKind === 'landing' ? 'u' : 'straight'); else s.setTool('stair') },
+    run: () => { const s = ed(); if (s.tool === 'stair') s.setStairKind(s.stairKind === 'auto' ? 'straight' : s.stairKind === 'straight' ? 'landing' : s.stairKind === 'landing' ? 'u' : 'auto'); else s.setTool('stair') },
   },
   tool('void', 'Void (bukaan)', 'O', SquareDashed, 'Klik sudut pertama void (ruang kosong tanpa lantai)', 'rooms'),
   tool('door', 'Pintu', 'D', DoorOpen, 'Klik sisi ruangan untuk pintu · seret tanda = geser', 'rooms'),
