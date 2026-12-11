@@ -159,15 +159,12 @@ function RailFooter() {
   )
 }
 
-// Logo NetTwin: kubus yang satu sisinya larut jadi titik (fisik -> data). Potongan kecil (2x2 titik) sama dengan public/favicon.svg.
+// Logo NetTwin "Cermin Kembar": segi enam dibelah dua, kiri padat (gedung nyata), kanan garis (kembaran digital). Bentuknya sama dengan public/favicon.svg.
 function LogoMark({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 256 256" aria-hidden="true" className={className} fill="currentColor">
-      <path d="M131.7 19.5L221.8 71.5L131.7 123.5L41.6 71.5ZM36.4 80.5L126.5 132.5L126.5 236.5L36.4 184.5Z" />
-      <circle cx="159.4" cy="145.5" r="22" />
-      <circle cx="159.4" cy="197.5" r="22" />
-      <circle cx="201.7" cy="121.1" r="14" />
-      <circle cx="201.7" cy="173.1" r="14" />
+    <svg viewBox="0 0 64 64" aria-hidden="true" className={className} fill="currentColor">
+      <path d="M29.6 5.4L29.6 58.6L7.75 46L7.75 18Z" />
+      <path fillRule="evenodd" d="M34.4 5.4L56.25 18L56.25 46L34.4 58.6ZM39.86 45.3L50.79 39L50.79 25L39.86 18.7Z" />
     </svg>
   )
 }
