@@ -1,6 +1,6 @@
 import { bbox, center, mPerDeg, open, orientStair, rectRing, stairRails, stairRun, stairSteps, type Pt } from './geo'
-import { num } from './format'
-import { riseBetween } from './links'
+import { floorH, riseBetween } from './links'
+import { stairLayout, stairNote, type Flight, type Landing, type StairLayout, type StairPref } from '../server/stairCalc.ts'
 import type { Building, Rooms, RoomProps, StairShape } from './types'
 import { uid } from './uid'
 
@@ -12,8 +12,6 @@ import { uid } from './uid'
 type Room = Rooms['features'][number]
 
 export const newStairId = () => uid('s')
-export const shapeOf = (p: Pick<RoomProps, 'shape'>): StairShape => p.shape ?? 'straight'
-export const SHAPES: [StairShape, string][] = [['straight', 'Lurus'], ['landing', 'Bordes tengah'], ['u', 'U']]
 
 // Semua tangga: id tangga → salinan urut lantai
 export function stairIndex(rooms: Room[]): Map<string, Room[]> {
@@ -60,50 +58,69 @@ export function syncStairs(prev: Room[], next: Room[]): Room[] {
 export const autoName = (n: string) => !n || /^Tangga( ke .+| .+ – .+)?$/.test(n)
 export const stairName = (fname: (l: number) => string, levels: number[]) => (levels.length > 1 ? `Tangga ${fname(levels[0])} – ${fname(levels[levels.length - 1])}` : 'Tangga')
 
-// Bagian isi jejak menurut bentuk. Tiap bagian: cincin dengan sisi pertama searah jalan naik, `axis` untuk stairSteps, flat = bordes.
-// Lajur U kedua berjalan balik (dari ujung bordes ke ujung bawah).
+// ---- Tangga pintar (rumus di server/stairCalc.ts, sama dengan server/MCP) ----
+// Bentuk tersimpan = pilihan pengguna; kosong = Otomatis (bentuk dipilih dari ukuran jejak dan tinggi lantai).
+// Jumlah anak tangga, tanjakan, injakan, dan bordes selalu dihitung, tidak pernah diisi manual.
 const lerp = (a: Pt, b: Pt, f: number): Pt => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]
-export interface StairPart { pts: Pt[]; axis?: boolean; flat?: boolean }
-export function stairParts(ring: Pt[], p: Pick<RoomProps, 'shape' | 'axis' | 'rev'>): StairPart[] {
-  const shape = shapeOf(p)
+export const prefOf = (p: Pick<RoomProps, 'shape'>): StairPref => p.shape ?? 'auto'
+// Tinggi satu lantai tangga dari salinan ini: ke lantai atas; lantai teratas: dari lantai bawah; satu lantai saja: tinggi lantainya
+export function stairRise(p: Pick<RoomProps, 'building' | 'level'>, it: StairInfo | undefined): number {
+  const to = it?.above ?? it?.below
+  return to === undefined ? floorH(p.building, p.level) : riseBetween(p.building, to, p.level)
+}
+export interface StairBox { pts: Pt[] } // 4 titik: [awal·w0, akhir·w0, akhir·w1, awal·w1] (sisi pertama searah jalan naik)
+export interface StairGeo {
+  layout: StairLayout
+  P: (t: number, w: number) => Pt // titik pada jejak: t sepanjang lari (0 = ujung bawah), w melintang (0..1)
+  flights: (StairBox & { f: Flight })[]
+  landings: (StairBox & { l: Landing })[]
+}
+// Tata letak tangga untuk jejak `ring` (kotak 4 titik; poligon lain = kotak terorientasinya)
+export function stairGeo(ring: Pt[], p: Pick<RoomProps, 'shape' | 'ramp' | 'axis' | 'rev'>, rise: number): StairGeo {
   const [[l0, l1], [r0, r1]] = stairRails(ring, p.axis, p.rev)
-  const P = (t: number, w: number) => lerp(lerp(l0, l1, t), lerp(r0, r1, t), w)
   const m = mPerDeg(l0[1])
   const len = (a: Pt, b: Pt) => Math.hypot((b[0] - a[0]) * m.x, (b[1] - a[1]) * m.y)
-  const part = (pts: Pt[], flat?: boolean): StairPart => ({ pts, axis: len(pts[0], pts[1]) < len(pts[1], pts[2]), flat })
-  const box = (t0: number, t1: number, w0: number, w1: number) => [P(t0, w0), P(t1, w0), P(t1, w1), P(t0, w1)]
-  if (shape === 'straight') return [part(box(0, 1, 0, 1))] // urutan cincin membawa arah (rev), sama seperti bentuk lain
-  return shape === 'landing'
-    ? [part(box(0, 0.4, 0, 1)), part(box(0.4, 0.6, 0, 1), true), part(box(0.6, 1, 0, 1))]
-    : [part(box(0, 0.8, 0, 0.5)), part(box(0.8, 1, 0, 1), true), part(box(0.8, 0, 0.5, 1))]
+  const P = (t: number, w: number) => lerp(lerp(l0, l1, t), lerp(r0, r1, t), w)
+  const layout = stairLayout(len(l0, l1), len(l0, r0), rise, prefOf(p), !!p.ramp)
+  return {
+    layout, P,
+    flights: layout.flights.map((f) => ({ f, pts: [P(f.tA, f.w0), P(f.tB, f.w0), P(f.tB, f.w1), P(f.tA, f.w1)] })),
+    landings: layout.landings.map((l) => ({ l, pts: [P(l.t0, l.w0), P(l.t1, l.w0), P(l.t1, l.w1), P(l.t0, l.w1)] })),
+  }
 }
-const FLIGHT = { straight: 1, landing: 0.4, u: 0.8 } // panjang satu lajur terhadap panjang jejak
+// axis untuk stairRails/stairSteps supaya rel mengikuti sisi pertama kotak (searah jalan)
+export function alongFirst(pts: Pt[]): boolean {
+  const m = mPerDeg(pts[0][1]), len = (a: Pt, b: Pt) => Math.hypot((b[0] - a[0]) * m.x, (b[1] - a[1]) * m.y)
+  return len(pts[0], pts[1]) < len(pts[1], pts[2])
+}
+export const stairGeoOf = (f: Pick<Room, 'geometry' | 'properties'>, it: StairInfo | undefined) => stairGeo(open(f.geometry.coordinates[0] as Pt[]), f.properties, stairRise(f.properties, it))
+// Bentuk yang benar-benar dipakai (Otomatis sudah dipilihkan)
+export const shapeOf = (p: Pick<RoomProps, 'shape' | 'ramp' | 'axis' | 'rev' | 'building' | 'level'>, ring?: number[][], it?: StairInfo): StairShape =>
+  p.shape ?? (ring ? stairGeo(open(ring as Pt[]), p, stairRise(p, it)).layout.shape : 'straight')
+export const SHAPES: [StairPref, string][] = [['auto', 'Otomatis'], ['straight', 'Lurus'], ['landing', 'Bordes tengah'], ['u', 'U']]
 
-// Spesifikasi satu lajur di lantai ini (ke lantai atas; lantai teratas: dari lantai bawah). Bordes/U: tinggi dibagi dua lajur.
-// Aturan nyaman: optrede ≤ 18 cm, antrede ≥ 25 cm, 2R+G 57–66 cm. Landai maks. 1:12.
-export interface StairSpec { rise: number; run: number; risers: number; riser: number; tread: number; warn: string }
+// Kompatibel dengan pemanggil lama: bagian isi jejak (lajur + bordes). Sisi pertama tiap bagian searah jalan naik.
+export interface StairPart { pts: Pt[]; axis?: boolean; flat?: boolean }
+export function stairParts(ring: Pt[], p: Pick<RoomProps, 'shape' | 'ramp' | 'axis' | 'rev'>, rise = 3.5): StairPart[] {
+  const g = stairGeo(ring, p, rise)
+  return [...g.flights.map((q) => ({ pts: q.pts, axis: alongFirst(q.pts) })), ...g.landings.map((q) => ({ pts: q.pts, flat: true }))]
+}
+
+// Ringkasan satu lantai tangga (panel editor, PDF). warn tidak lagi dipakai di editor: tangga menyesuaikan sendiri.
+export interface StairSpec { rise: number; run: number; risers: number; riser: number; tread: number; warn: string; layout: StairLayout }
 export function stairSpec(p: Pick<RoomProps, 'shape' | 'ramp' | 'axis' | 'rev' | 'level' | 'building'>, ring: number[][], it: StairInfo | undefined): StairSpec | null {
   const to = it?.above ?? it?.below
   if (to === undefined) return null
-  const shape = shapeOf(p)
-  const rise = riseBetween(p.building, to, p.level) / (shape === 'straight' ? 1 : 2)
-  const run = stairRun(open(ring as Pt[]), p.axis, p.rev).lenM * FLIGHT[shape]
-  if (p.ramp) {
-    const slope = rise / run
-    return { rise, run, risers: 0, riser: 0, tread: 0, warn: slope > 1 / 12 ? `Landai ${num(slope * 100)}% (maks. 8%, butuh lajur ${num(rise * 12, 1)} m)` : '' }
-  }
-  const risers = Math.max(2, Math.ceil(rise / 0.175)), riser = rise / risers, tread = run / (risers - 1)
-  const warn = riser > 0.18 ? 'Optrede > 18 cm' : tread < 0.25 ? `Terlalu curam: antrede ${num(tread * 100)} cm (butuh lajur ≥ ${num(0.25 * (risers - 1), 1)} m)` : 2 * riser + tread > 0.66 ? 'Antrede terlalu lebar (2R+G > 66 cm)' : ''
-  return { rise, run, risers, riser, tread, warn }
+  const g = stairGeo(open(ring as Pt[]), p, riseBetween(p.building, to, p.level)), l = g.layout
+  return { rise: l.rise, run: Math.max(...l.flights.map((f) => Math.abs(f.tB - f.tA))) * l.lenM, risers: l.risers, riser: l.riser, tread: l.tread, warn: stairNote(l), layout: l }
 }
 
 // Arah dari lantai ini: naik kalau masih ada lantai di atas, turun kalau ini ujung atas
 export const stairDir = (it: StairInfo | undefined) => (it?.above !== undefined ? 'up' as const : it?.below !== undefined ? 'down' as const : 'none' as const)
-// Garis anak tangga + panah semua bagian salinan ini (peta & PDF)
+// Garis anak tangga + panah semua lajur salinan ini (peta & PDF)
 export function stairLines(f: Room, it: StairInfo | undefined): Pt[][] {
-  const p = f.properties, ring = open(f.geometry.coordinates[0]), sp = stairSpec(p, f.geometry.coordinates[0], it)
-  const n = sp && !p.ramp ? sp.risers - 1 : undefined
-  return stairParts(ring, p).flatMap((q) => stairSteps(q.pts, { ramp: p.ramp, flat: q.flat, axis: q.axis, dir: stairDir(it), n }))
+  const g = stairGeoOf(f, it), dir = stairDir(it)
+  return g.flights.flatMap((q) => stairSteps(q.pts, { ramp: f.properties.ramp, axis: alongFirst(q.pts), dir, n: q.f.risers ? Math.max(q.f.risers - 1, 1) : undefined }))
 }
 
 // ---- Migrasi v2: rantai segmen (`seq`, bordes `flat` terpisah) → jejak + rentang + bentuk. Deterministik (hanya dari data).
