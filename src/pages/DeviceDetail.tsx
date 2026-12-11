@@ -37,7 +37,7 @@ import { onLinkClick } from '../router'
 import { useMapStore } from '../store'
 import { cx } from '../ui'
 import { num, pct, unit } from '../format'
-import { alarmKindLabel } from '../labels'
+import { alarmKindLabel, stripCopy } from '../labels'
 
 // Tautan untuk Button Astryx: tetap navigasi SPA dengan transisi tampilan
 const SpaLink = (props: AnchorHTMLAttributes<HTMLAnchorElement>) => <a {...props} onClick={(e) => onLinkClick(e, { transition: true })} />
@@ -147,7 +147,7 @@ function Location({ id, d }: { id: string; d: Detail }) {
   return (
     <Panel
       title="Lokasi di digital twin"
-      subtitle={`${d.device.buildingName} ${d.device.floorName}${d.device.room ? `, ${d.device.room}` : ''}`}
+      subtitle={`${stripCopy(d.device.buildingName)} ${stripCopy(d.device.floorName)}${d.device.room ? `, ${stripCopy(d.device.room)}` : ''}`}
       footer={
         <Button size="sm" variant="ghost" label="Buka di peta penuh" href={href} as={SpaLink} endContent={<ArrowRight aria-hidden="true" className="size-4 shrink-0" />} />
       }
@@ -196,7 +196,7 @@ function PortSummary({ id, name }: { id: string; name: string }) {
           ? `${u.used}/${u.total}, sisa ${u.free}${u.over ? ' (kabel melebihi port)' : ''}`
           : u?.used
             ? `${u.used} kabel, kapasitas belum diisi`
-            : '-'}
+            : 'Belum dipetakan'}
       </span>
       {u?.total ? (
         <ProgressBar
@@ -308,10 +308,16 @@ function Why({ d }: { d: Detail }) {
 
 type PortRow = Detail['ports']['rows'][number]
 
+const PORT_PREVIEW = 5
+
 function Ports({ d, className }: { d: Detail; className?: string }) {
   const [filter, setFilter] = useState<'all' | 'issue'>('all')
+  const [expanded, setExpanded] = useState(false)
   const issueCount = d.ports.rows.filter((p) => p.status !== 'up' || p.errors !== '0').length
-  const rows = filter === 'issue' ? d.ports.rows.filter((p) => p.status !== 'up' || p.errors !== '0') : d.ports.rows
+  const filtered = filter === 'issue' ? d.ports.rows.filter((p) => p.status !== 'up' || p.errors !== '0') : d.ports.rows
+  // H17: lima baris pertama, lalu tombol Tampilkan semua (N) bila port lebih banyak
+  const rows = expanded ? filtered : filtered.slice(0, PORT_PREVIEW)
+  const more = filtered.length - rows.length
 
   return (
     <Panel
@@ -391,6 +397,16 @@ function Ports({ d, className }: { d: Detail; className?: string }) {
           />
         )}
       </div>
+      {(more > 0 || (expanded && filtered.length > PORT_PREVIEW)) && (
+        <div className="pt-3">
+          <Button
+            size="sm"
+            variant="ghost"
+            label={expanded ? 'Tampilkan lebih sedikit' : `Tampilkan semua (${filtered.length})`}
+            onClick={() => setExpanded((v) => !v)}
+          />
+        </div>
+      )}
       </div>
     </Panel>
   )
@@ -540,8 +556,9 @@ export default function DeviceDetailPane({ id, onClose }: { id: string; onClose:
               <span className="text-caption">tanpa IP</span>
             )}
             <Meta
-              className="flex-1"
-              items={[d.info.role, `${d.device.buildingName} ${d.device.floorName}`, d.device.room]}
+              // M7: lokasi boleh dua baris di ponsel, tidak dipotong "Rua…"; H16: tanpa akhiran (salin)
+              className="flex-1 max-sm:[&_*]:whitespace-normal max-sm:[&_*]:overflow-visible"
+              items={[d.info.role, `${stripCopy(d.device.buildingName)} ${stripCopy(d.device.floorName)}`, stripCopy(d.device.room)]}
             />
           </span>
         }

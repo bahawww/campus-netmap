@@ -53,3 +53,6 @@ function sentence(raw: string) {
   const s = raw.replace(/[-_]+/g, ' ').trim()
   return s ? s[0].toUpperCase() + s.slice(1) : raw
 }
+
+/** H16: buang akhiran "(salin)" yang tertinggal dari menggandakan gedung atau ruang ("Ruang 2.1 (salin) (salin)" -> "Ruang 2.1"). */
+export const stripCopy = (s: string | null | undefined): string => (s ?? '').replace(/(\s*\(salin\))+\s*$/i, '').trim()

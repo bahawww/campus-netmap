@@ -172,7 +172,19 @@ function device(i: MetricsInput, id: string): DeviceDetail | null {
     if (k === 4) return { name: `Gi1/0/${Math.min(portTotal, 24)}`, vlan: '30', status: 'down', utilPct: 0, errors: `${Math.round(between(pr, 40, 400))} CRC` }
     return { name: `Gi1/0/${[3, 7, 18][k - 1] ?? k}`, vlan: String([10, 20, 30][k % 3]), status: 'up', utilPct: Math.round(between(pr, 2, 30)), errors: '0' }
   }
+  // H17: kirim semua port (bukan hanya 5) agar "Tampilkan semua" di klien menampilkan jumlah yang sama dengan total.
+  // Lima baris pertama tetap baris yang menarik (uplink, anomali, error); sisanya port akses biasa dengan nomor yang belum dipakai.
   const rows = Array.from({ length: Math.min(5, portTotal) }, (_, k) => portRow(k))
+  const used = new Set(rows.map((x) => x.name))
+  for (let n = 1; rows.length < Math.min(portTotal, 48) && n <= 48; n++) {
+    const name = `Gi1/0/${n}`
+    if (used.has(name)) continue
+    used.add(name)
+    const pr = rng(`port:${id}:extra:${n}`)
+    rows.push(m.health === 'down'
+      ? { name, vlan: String([10, 20, 30][n % 3]), status: 'down', utilPct: 0, errors: '0' }
+      : { name, vlan: String([10, 20, 30][n % 3]), status: 'up', utilPct: Math.round(between(pr, 0, 25)), errors: '0' })
+  }
   const recommendations = a ? [
     { title: `Cek klien di ${rows[1]?.name ?? 'port anomali'}`, detail: `VLAN 20, sumber trafik ${kindOf(d.type).metric} terbesar` },
     { title: 'Terapkan rate limit sementara', detail: 'Batas per port selama investigasi' },
@@ -181,7 +193,7 @@ function device(i: MetricsInput, id: string): DeviceDetail | null {
   return {
     device: { ...m, room: d.room, buildingName: (b?.name ?? d.building).trim(), floorName: (b?.floors.find((f) => f.level === d.level)?.name ?? `Lantai ${d.level + 1}`).trim() },
     stats: { cpu, cpuDelta: cpu - cpuAvg7d, cpuAvg7d, mem: Math.round(between(r, 30, 70)), memDelta: 2, memTotalGb, latency: m.latencyMs ?? 0, latencyDelta: round((m.latencyMs ?? 0) - baseline), baseline, uptimeDays, lastReboot },
-    info: { role, model, firmware, vlans: '10, 20, 30', uplink: up ? `Te1/1/1 ke ${up.name}` : 'Tidak ada', polling: 'Data dummy, tiap 30 dtk' },
+    info: { role, model, firmware, vlans: '10, 20, 30', uplink: up ? `Te1/1/1 ke ${up.name}` : 'Tidak ada', polling: 'Tiap 30 detik' },
     anomaly, ports: { total: portTotal, rows }, recommendations,
   }
 }
