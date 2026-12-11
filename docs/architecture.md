@@ -81,6 +81,8 @@ Variabel lingkungan:
 | `NETMAP_LIBRENMS_URL`, `NETMAP_LIBRENMS_TOKEN` | Sumber status dari LibreNMS (API v0). Diisi = mode LibreNMS, mengalahkan probe dan ping |
 | `NETMAP_LIBRENMS_PUBLIC_URL` | Alamat LibreNMS untuk tautan di browser (bawaan = `NETMAP_LIBRENMS_URL`) |
 | `NETMAP_LIBRENMS_INTERVAL` | Detik antar pengambilan data LibreNMS (bawaan 60) |
+| `NETMAP_VENDOR_MODE` | Lapisan adapter multi-vendor: `off` (bawaan), `mock`, `live`. Rincian dan variabel lain di [multivendor.md](multivendor.md) |
+| `NETMAP_MONITOR_SOURCE` | `vendors` = status monitor dari lapisan vendor (mengalahkan LibreNMS, probe, ping). Kosong = perilaku lama |
 
 Isi folder data: `netmap.db` (+ `-wal`, `-shm`), `plans/` (gambar denah), `backup/netmap-YYYYMMDD.db` (harian, 14 terakhir). File lama `versions/*.json` dan `status.json` diimpor sekali ke database lalu dibiarkan.
 
@@ -103,6 +105,7 @@ server/            kode server (Node 22, TypeScript dijalankan langsung)
   collab.ts        WebSocket /collab, viewer read-only
   validate.ts      validasi entitas per transaksi dari klien
   monitor.ts       status perangkat (probe/ping), riwayat RTT, Telegram
+  vendors/         adapter multi-vendor (SNMP generik, MikroTik REST, Cisco, LibreNMS, mock), lihat docs/multivendor.md
   versions.ts      snapshot data + /api/versions
   plans.ts         gambar denah latar /api/plans
   backup.ts        backup harian VACUUM INTO

@@ -1,0 +1,21 @@
+{
+  "_catatan": "Respons LibreNMS API v0 tiruan: devices, alerts, ports (dengan kolom per port) dan resources/links.",
+  "devices": [
+    { "device_id": 11, "hostname": "10.0.3.1", "sysName": "rt-gedung-b", "ip": "10.0.3.1", "overwrite_ip": null, "status": 1, "status_reason": "",
+      "disabled": 0, "ignore": 0, "uptime": 86400, "last_polled": "2026-12-11 09:00:00", "last_ping_timetaken": 2.5, "os": "routeros", "hardware": "RB4011iGS+" },
+    { "device_id": 12, "hostname": "10.0.3.2", "sysName": "sw-gedung-b", "ip": "10.0.3.2", "overwrite_ip": null, "status": 0, "status_reason": "icmp",
+      "disabled": 0, "ignore": 0, "uptime": 0, "last_polled": "2026-12-11 08:55:00", "last_ping_timetaken": 0, "os": "arubaos", "hardware": "Aruba 2930F" },
+    { "device_id": 13, "hostname": "10.0.3.3", "sysName": "ap-mati", "ip": "10.0.3.3", "overwrite_ip": null, "status": 1, "status_reason": "",
+      "disabled": 1, "ignore": 0, "uptime": 10, "last_polled": "2026-12-11 08:00:00", "last_ping_timetaken": 1, "os": "arubaos", "hardware": "AP-515" }
+  ],
+  "alerts": [],
+  "ports": [
+    { "port_id": 101, "device_id": 11, "ifName": "ether1", "ifAlias": "ke ISP", "ifAdminStatus": "up", "ifOperStatus": "up", "ifSpeed": 1000000000,
+      "ifInOctets_rate": 1250000, "ifOutOctets_rate": 250000, "ifInErrors": 0, "ifOutErrors": 0 },
+    { "port_id": 102, "device_id": 11, "ifName": "ether2", "ifAlias": "", "ifAdminStatus": "up", "ifOperStatus": "down", "ifSpeed": 1000000000,
+      "ifInOctets_rate": 0, "ifOutOctets_rate": 0, "ifInErrors": 5, "ifOutErrors": 0 }
+  ],
+  "links": [
+    { "id": 1, "local_device_id": 11, "local_port_id": 101, "remote_hostname": "isp-gw", "remote_port": "xe-0/0/1", "remote_platform": "Juniper MX204", "protocol": "lldp" }
+  ]
+}
