@@ -1,4 +1,4 @@
-// Akun saya: profil, izin peran, ganti kata sandi (WebMCP change_password), dan keluar. Satu-satunya tempat tombol Keluar.
+// Akun saya: profil, izin peran, ganti kata sandi (WebMCP change_password), dan keluar. Keluar juga ada di menu avatar topbar.
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Check, LogOut, Minus } from '../icons'
 import { Banner } from '@astryxdesign/core/Banner'

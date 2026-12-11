@@ -120,6 +120,7 @@ export {
   Undo2,
   Upload,
   UserPlus,
+  UserRound,
   Users,
   Waypoints,
   Wifi,

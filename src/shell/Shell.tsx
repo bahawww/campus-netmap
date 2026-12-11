@@ -6,6 +6,8 @@ import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Breadcrumbs, BreadcrumbItem } from '@astryxdesign/core/Breadcrumbs'
 import { Button } from '@astryxdesign/core/Button'
 import { IconButton } from '@astryxdesign/core/IconButton'
+import { DropdownMenu } from '@astryxdesign/core/DropdownMenu'
+import { Tooltip } from '@astryxdesign/core/Tooltip'
 import { Kbd } from '@astryxdesign/core/Kbd'
 import { SideNav, SideNavHeading, SideNavItem, SideNavSection } from '@astryxdesign/core/SideNav'
 import { TopNav } from '@astryxdesign/core/TopNav'
@@ -22,6 +24,9 @@ import {
   Server,
   Sun,
   TriangleAlert,
+  Check,
+  LogOut,
+  UserRound,
   Users,
 } from '../icons'
 import { isOpen, refreshAlarms, useAlarms } from '../alarms'
@@ -30,7 +35,8 @@ import '../rejectNotice'
 import { fmtAgo, refreshLive, SOURCE_NAME, useLive } from '../live'
 import { fmtAge, refreshMetrics, useMetrics, useSyncAge } from '../metrics/client'
 import { CONNECTION, useConnection } from '../connection'
-import { isSectionChange, onLinkClick, useRoute } from '../router'
+import { isSectionChange, navigate, onLinkClick, useRoute } from '../router'
+import { PRODUCT_NAME } from '../labels'
 import { createPortal } from 'react-dom'
 import { cx, floating } from '../ui'
 import { Avatar } from '../account/Avatar'
@@ -169,24 +175,60 @@ function LogoMark({ className }: { className?: string }) {
 }
 
 // Akun di topbar kanan: avatar saja, tautan ke halaman Akun saya (profil, kata sandi, keluar) di dalam app.
+// H26: avatar membuka menu akun (Akun saya, Akses untuk admin, Tema, Keluar), juga jalan ke Akses dan Akun di ponsel (M1)
+const THEME_ORDER: ThemeMode[] = ['light', 'dark', 'system']
 function UserBlock() {
   const { name, username, role } = useMe()
-  const active = useRoute((s) => isActive(s.path, '/akun'))
-  const label = `Akun saya: ${name}${role ? ` (${ROLE[role].label})` : ''}`
+  const active = useRoute((s) => isActive(s.path, '/akun') || isActive(s.path, '/akses'))
+  const mode = useTheme((s) => s.mode)
+  const setMode = useTheme((s) => s.setMode)
+  const roleLabel = role ? ROLE[role].label : ''
+  const label = `Menu akun: ${name}${roleLabel ? ` (${roleLabel})` : ''}`
   return (
-    <a
-      href="/akun"
-      aria-current={active ? 'page' : undefined}
-      aria-label={label}
-      title={label}
-      onClick={spa}
-      className={cx(
-        'inline-flex size-8 shrink-0 items-center justify-center rounded-full transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:size-11',
-        active ? 'ring-2 ring-(--color-accent)' : 'hover:bg-(--color-surface)',
+    <DropdownMenu
+      placement="below"
+      alignment="end"
+      menuWidth={240}
+      header={
+        <div className="px-3 pt-2 pb-1">
+          <p className="truncate font-title text-body text-(--color-fg)">{name}</p>
+          {roleLabel && <p className="text-caption text-(--color-muted)">{roleLabel}</p>}
+        </div>
+      }
+      items={[
+        { id: 'akun', label: 'Akun saya', icon: <UserRound aria-hidden="true" className="size-4" />, href: '/akun', onClick: (e: ReactMouseEvent) => { e.preventDefault(); navigate('/akun') } },
+        ...(role === 'admin' ? [{ id: 'akses', label: 'Akses', icon: <Users aria-hidden="true" className="size-4" />, href: '/akses', onClick: (e: ReactMouseEvent) => { e.preventDefault(); navigate('/akses') } }] : []),
+        { type: 'divider' as const },
+        {
+          type: 'section' as const,
+          id: 'tema',
+          title: 'Tema',
+          items: THEME_ORDER.map((m) => ({
+            id: `tema-${m}`,
+            label: THEME_NAME[m],
+            icon: (() => { const I = THEME_ICON[m]; return <I aria-hidden="true" className="size-4" /> })(),
+            endContent: mode === m ? <Check aria-label="dipakai" className="size-4" /> : undefined,
+            onClick: () => setMode(m),
+          })),
+        },
+        { type: 'divider' as const },
+        { id: 'keluar', label: 'Keluar', icon: <LogOut aria-hidden="true" className="size-4" />, href: '/logout' },
+      ]}
+      renderTrigger={(p) => (
+        <button
+          {...p}
+          type="button"
+          aria-label={label}
+          title={label}
+          className={cx(
+            'inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:size-11',
+            active ? 'ring-2 ring-(--color-accent)' : 'hover:bg-(--color-surface)',
+          )}
+        >
+          <Avatar name={name} seed={username || name} size="sm" />
+        </button>
       )}
-    >
-      <Avatar name={name} seed={username || name} size="sm" />
-    </a>
+    />
   )
 }
 
@@ -340,14 +382,19 @@ function ThemeCycle() {
   const mode = useTheme((s) => s.mode)
   const cycle = useTheme((s) => s.cycle)
   const I = THEME_ICON[mode]
+  // H5: tooltip terlihat untuk ikon tema; di ponsel tema ada di menu avatar
   return (
-    <IconButton
-      label={`Tema: ${THEME_NAME[mode]}. Klik untuk ganti`}
-      variant="ghost"
-      size="md"
-      icon={<I aria-hidden="true" className="size-4" />}
-      onClick={cycle}
-    />
+    <span className="max-sm:hidden">
+      <Tooltip content={`Tema: ${THEME_NAME[mode]}. Klik untuk ganti`}>
+        <IconButton
+          label={`Tema: ${THEME_NAME[mode]}. Klik untuk ganti`}
+          variant="ghost"
+          size="md"
+          icon={<I aria-hidden="true" className="size-4" />}
+          onClick={cycle}
+        />
+      </Tooltip>
+    </span>
   )
 }
 
@@ -450,13 +497,13 @@ export function ShellFrame({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  const normalizedCrumbs = crumbs.map((c, i) =>
-    i === 0 && c.label === 'Jaringan kampus' ? { ...c, label: 'NetTwin Kampus' } : c,
-  )
+  // H5: breadcrumb mulai dari halaman; akar produk (nama lama Jaringan kampus) dibuang bila ada halaman sesudahnya
+  const isRoot = (c: Crumb) => c.label === 'Jaringan kampus' || c.label === PRODUCT_NAME
+  const normalizedCrumbs = crumbs.length > 1 && isRoot(crumbs[0]) ? crumbs.slice(1) : crumbs.map((c) => (isRoot(c) ? { ...c, label: PRODUCT_NAME } : c))
   const page = normalizedCrumbs[normalizedCrumbs.length - 1]?.label
-  // Judul tab mengikuti halaman aktif
+  // L4: judul tab memakai satu nama produk
   useEffect(() => {
-    document.title = page ? `${page} · Campus Netmap` : 'Campus Netmap'
+    document.title = page && page !== PRODUCT_NAME ? `${page} · ${PRODUCT_NAME}` : PRODUCT_NAME
   }, [page])
 
   const last = normalizedCrumbs.length - 1
@@ -474,7 +521,7 @@ export function ShellFrame({ children }: { children: ReactNode }) {
             topNav={(
               <TopNav
                 label="Navigasi utama"
-                heading={phone ? <span className="min-w-0 truncate font-title text-body text-(--color-fg)">{page ?? 'NetTwin Kampus'}</span> : undefined}
+                heading={phone ? <span className="min-w-0 truncate font-title text-body text-(--color-fg)">{page ?? PRODUCT_NAME}</span> : undefined}
                 startContent={(
                   <div className="flex min-w-0 items-center gap-2">
                     {/* Breadcrumb penuh mulai lg; di bawahnya judul halaman lewat heading */}
@@ -504,7 +551,7 @@ export function ShellFrame({ children }: { children: ReactNode }) {
                       className="inline-flex h-8 pointer-coarse:h-11 cursor-pointer items-center gap-2 rounded-ctl border border-(--color-border) bg-(--color-surface) pr-2 pl-2.5 text-caption text-(--color-muted) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:border-(--color-border-strong) hover:text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11 max-md:size-8 max-md:justify-center max-md:p-0"
                     >
                       <Search aria-hidden="true" className="size-4 shrink-0" />
-                      <span className="max-md:hidden">Cari…</span>
+                      <span className="max-md:hidden">Cari atau tekan</span>
                       <span className="max-md:hidden"><Kbd keys="mod+k" /></span>
                     </button>
                     <StatusPill />
@@ -520,7 +567,7 @@ export function ShellFrame({ children }: { children: ReactNode }) {
             sideNav={(
               <SideNav
                 collapsible={{ isCollapsed: railed, onCollapsedChange: (v) => { if (!editing) setCollapsed(v) } }}
-                header={<SideNavHeading heading="NetTwin Kampus" subheading="Pemantauan jaringan" icon={<LogoMark className="size-8 text-(--color-accent)" />} />}
+                header={<SideNavHeading heading={PRODUCT_NAME} subheading="Pemantauan jaringan" icon={<LogoMark className="size-8 text-(--color-accent)" />} />}
                 footer={<RailFooter />}
               >
                 <NavSections />

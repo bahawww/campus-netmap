@@ -73,6 +73,27 @@ describe('caafcfb shell: badge Live mengikuti status sinkron', () => {
   })
 })
 
+describe('P1 shell: header', () => {
+  it('breadcrumb mulai dari halaman (tanpa nama produk), judul tab memakai NetTwin Kampus', () => {
+    render(<Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Alarm' }]}>isi</Shell>)
+    const bc = screen.getByRole('navigation', { name: 'Breadcrumb' })
+    expect(bc.textContent).toBe('Alarm')
+    expect(document.title).toBe('Alarm · NetTwin Kampus')
+  })
+  it('H26: avatar membuka menu dengan Akun saya, Tema, dan Keluar', async () => {
+    const { useMe } = await import('../src/collab')
+    useMe.setState({ name: 'Bahar', username: 'bahar', role: 'admin' })
+    render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
+    const trigger = screen.getByRole('button', { name: /Menu akun: Bahar/ })
+    expect(trigger.getAttribute('aria-haspopup')).toBeTruthy()
+    act(() => { fireEvent.click(trigger) })
+    expect(await screen.findByText('Akun saya')).toBeTruthy()
+    expect(screen.getAllByText('Akses').length).toBeGreaterThan(1) // sidebar + menu avatar
+    expect(screen.getByText('Keluar')).toBeTruthy()
+    expect(screen.getByText('Gelap')).toBeTruthy()
+  })
+})
+
 describe('e3ad5b6 shell: isi halaman ada di <main> Astryx di semua mode bleed', () => {
   it.each([[false], [true], ['split' as const]])('isi dirender di dalam main (bleed=%s)', (bleed) => {
     render(<Shell crumbs={[{ label: 'X' }]} bleed={bleed}>isi</Shell>)
