@@ -1,0 +1,557 @@
+import { randomBytes } from 'node:crypto'
+import type { Doc } from 'yjs'
+import { z } from 'zod'
+import { KINDS, type Kind } from './kinds.ts'
+import { checkEntity } from './validate.ts'
+
+// Logika peta untuk MCP (server/mcp.ts): baca peta dengan satuan eksplisit, dan rencanakan suntingan tanpa menyentuh dokumen.
+// Server tidak bisa meng-import src/geo.ts (impor tanpa ekstensi), jadi rumus geometri di sini disalin dari sana dan harus tetap sama:
+// koordinat GeoJSON [bujur, lintang] WGS84, meter lokal = pendekatan equirectangular (110574 m per derajat lintang).
+
+export type Pt = [number, number]
+type Obj = Record<string, unknown>
+
+// ---- Geometri (sama dengan src/geo.ts)
+const M_PER_DEG_LAT = 110574
+const M_PER_DEG_LNG = 111320
+export const mPerDeg = (lat: number) => ({ x: M_PER_DEG_LNG * Math.cos((lat * Math.PI) / 180), y: M_PER_DEG_LAT })
+export function pointInRing(p: Pt, ring: Pt[]) {
+  let inside = false
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[j]
+    if (yi > p[1] !== yj > p[1] && p[0] < ((xj - xi) * (p[1] - yi)) / (yj - yi) + xi) inside = !inside
+  }
+  return inside
+}
+function distToRing(p: Pt, ring: Pt[]) {
+  let min = Infinity
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i], b = ring[(i + 1) % ring.length]
+    const dx = b[0] - a[0], dy = b[1] - a[1]
+    const t = dx || dy ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy))) : 0
+    min = Math.min(min, Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy))
+  }
+  return min
+}
+// Di dalam ring atau menempel di tepinya (toleransi ~2 cm), sama dengan inRing di src/geo.ts
+export const inRing = (p: Pt, ring: Pt[]) => pointInRing(p, ring) || distToRing(p, ring) < 2e-7
+// Ring GeoJSON ditutup (titik akhir = titik awal); di sini ring terbuka
+const openRing = (ring: Pt[]) => (ring.length > 1 && ring[0][0] === ring[ring.length - 1][0] && ring[0][1] === ring[ring.length - 1][1] ? ring.slice(0, -1) : ring)
+const closeRing = (pts: Pt[]): Pt[] => [...pts, pts[0]]
+function bbox(pts: Pt[]) {
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
+  for (const [x, y] of pts) { minX = Math.min(minX, x); minY = Math.min(minY, y); maxX = Math.max(maxX, x); maxY = Math.max(maxY, y) }
+  return { minX, minY, maxX, maxY }
+}
+function areaM2(pts: Pt[]) {
+  const m = mPerDeg(pts[0][1])
+  let a = 0
+  for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length]; a += p[0] * m.x * q[1] * m.y - q[0] * m.x * p[1] * m.y }
+  return Math.abs(a) / 2
+}
+const distM = (a: Pt, b: Pt) => { const m = mPerDeg((a[1] + b[1]) / 2); return Math.hypot((a[0] - b[0]) * m.x, (a[1] - b[1]) * m.y) }
+// Titik di dalam poligon (bisa cekung): tengah bbox bila di dalam, kalau tidak titik grid yang paling jauh dari tepi
+function interiorPoint(ring: Pt[]): Pt {
+  const b = bbox(ring), c: Pt = [(b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2]
+  if (pointInRing(c, ring) && distToRing(c, ring) > 1e-6) return c
+  let best: Pt = c, bestD = -1
+  for (let i = 1; i < 20; i++) for (let j = 1; j < 20; j++) {
+    const p: Pt = [b.minX + ((b.maxX - b.minX) * i) / 20, b.minY + ((b.maxY - b.minY) * j) / 20]
+    if (!pointInRing(p, ring)) continue
+    const d = distToRing(p, ring)
+    if (d > bestD) { bestD = d; best = p }
+  }
+  return best
+}
+const r8 = (n: number) => Math.round(n * 1e8) / 1e8 // ~1 mm
+const r2 = (n: number) => Math.round(n * 100) / 100
+const ll = (p: Pt): Pt => [r8(p[0]), r8(p[1])]
+
+// ---- Bentuk data (lihat src/types.ts)
+const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v)
+const props = (v: unknown) => (isObj(v) && isObj(v.properties) ? v.properties : {}) as Obj
+const geom = (v: unknown) => (isObj(v) && isObj(v.geometry) ? v.geometry : {}) as Obj
+const S = (v: unknown) => (v === undefined || v === null ? '' : String(v))
+const norm = (s: unknown) => S(s).trim().toLowerCase()
+type Floor = { level: number; name: string; outline?: Pt[] }
+type Building = { id: string; name: string; center: Pt; outline: Pt[]; holes?: Pt[][]; floors: Floor[] }
+const roomRing = (r: unknown) => openRing(((geom(r).coordinates as Pt[][] | undefined)?.[0] ?? []) as Pt[])
+const roomHoles = (r: unknown) => (((geom(r).coordinates as Pt[][] | undefined) ?? []).slice(1) as Pt[][]).map(openRing)
+const inRoom = (p: Pt, r: unknown) => inRing(p, roomRing(r)) && !roomHoles(r).some((h) => pointInRing(p, h))
+const pointOf = (d: unknown) => (geom(d).coordinates as Pt | undefined) ?? [0, 0]
+
+// ---- Sistem koordinat: dikembalikan di setiap jawaban supaya agen tidak menebak satuan
+export function frameOf(b: Building) {
+  const bb = bbox(openRing(b.outline)), m = mPerDeg((bb.minY + bb.maxY) / 2)
+  const origin: Pt = [bb.minX, bb.minY]
+  return {
+    origin, m,
+    toM: (p: Pt): Pt => [r2((p[0] - origin[0]) * m.x), r2((p[1] - origin[1]) * m.y)],
+    fromM: (q: Pt): Pt => [origin[0] + q[0] / m.x, origin[1] + q[1] / m.y],
+    info: {
+      crs: 'EPSG:4326 (WGS84), koordinat GeoJSON',
+      order: '[bujur/longitude, lintang/latitude], derajat desimal',
+      localM: {
+        origin: ll(origin),
+        originNote: 'sudut barat daya (kiri bawah) kotak batas denah gedung ini',
+        axes: 'x = meter ke timur, y = meter ke utara',
+        metersPerDegree: { lng: r2(m.x), lat: M_PER_DEG_LAT },
+        note: 'pendekatan lokal (equirectangular), sama dengan editor; galat < 1 cm untuk ukuran gedung',
+      },
+      units: { length: 'meter', area: 'm²', doorWidth: 'meter', level: 'bilangan bulat 0..n-1 dari bawah (0 = lantai paling bawah), nama lantai di floorName' },
+    },
+  }
+}
+
+// ---- Salinan kerja dokumen: dibaca dari doc, diubah per op, tidak pernah menulis ke doc
+export class Work {
+  maps: Record<Kind, Map<string, unknown>>
+  touched = new Map<string, { kind: Kind; key: string; before: unknown }>()
+  constructor(doc: Doc) {
+    this.maps = Object.fromEntries(KINDS.map((k) => [k, new Map(doc.getMap(k).entries())])) as Record<Kind, Map<string, unknown>>
+  }
+  private touch(kind: Kind, key: string) {
+    const id = `${kind}/${key}`
+    if (!this.touched.has(id)) this.touched.set(id, { kind, key, before: this.maps[kind].get(key) })
+  }
+  set(kind: Kind, key: string, v: unknown) { this.touch(kind, key); this.maps[kind].set(key, v) }
+  del(kind: Kind, key: string) { this.touch(kind, key); this.maps[kind].delete(key) }
+  get(kind: Kind, key: string) { return this.maps[kind].get(key) }
+  values(kind: Kind) { return [...this.maps[kind].values()] }
+  /** Bentuk minimal Y.Doc untuk checkEntity (relation hanya memakai getMap().has/get) */
+  asDoc() { return { getMap: (k: string) => this.maps[k as Kind] } as unknown as Doc }
+  /** Perubahan bersih: entitas yang akhirnya sama dengan semula dibuang */
+  changes() {
+    return [...this.touched.values()].map((t) => ({ ...t, after: this.maps[t.kind].get(t.key) }))
+      .filter((c) => JSON.stringify(c.before) !== JSON.stringify(c.after))
+  }
+}
+
+// ---- Resolusi nama → ID. Ambigu = ditolak dengan daftar kandidat (agen memilih ID, bukan menebak).
+export interface Candidate { id: string; name: string; building?: string; level?: number; detail?: string }
+export class RefError extends Error {
+  candidates: Candidate[]
+  constructor(message: string, candidates: Candidate[] = []) { super(message); this.candidates = candidates }
+}
+const pick = <T>(what: string, ref: string, hits: T[], cand: (x: T) => Candidate, near: () => T[]): T => {
+  if (hits.length === 1) return hits[0]
+  if (hits.length > 1) throw new RefError(`${what} "${ref}" ambigu (${hits.length} cocok). Pakai ID.`, hits.slice(0, 20).map(cand))
+  throw new RefError(`${what} "${ref}" tidak ditemukan`, near().slice(0, 5).map(cand))
+}
+
+export function resolveBuilding(w: Work, ref: string): Building {
+  const all = w.values('buildings') as Building[], n = norm(ref)
+  const byId = all.filter((b) => b.id === ref)
+  return pick('Gedung', ref, byId.length ? byId : all.filter((b) => norm(b.name) === n), (b) => ({ id: b.id, name: S(b.name).trim() }),
+    () => all.filter((b) => norm(b.name).includes(n) || n.includes(norm(b.name))))
+}
+export function resolveLevel(b: Building, ref: number | string): Floor {
+  const f = typeof ref === 'number' ? b.floors.find((x) => x.level === ref) : b.floors.find((x) => norm(x.name) === norm(ref)) ?? (/^\d+$/.test(String(ref).trim()) ? b.floors.find((x) => x.level === Number(ref)) : undefined)
+  if (!f) throw new RefError(`Lantai "${ref}" tidak ada di gedung ${S(b.name).trim()}`, b.floors.map((x) => ({ id: String(x.level), name: S(x.name).trim(), detail: 'level' })))
+  return f
+}
+const devCand = (w: Work) => (d: unknown): Candidate => {
+  const p = props(d), b = w.get('buildings', S(p.building)) as Building | undefined
+  return { id: S(p.id), name: S(p.name), building: b ? S(b.name).trim() : S(p.building), level: Number(p.level), detail: `${S(p.type)} ${S(p.ip)} ruang ${S(p.room)}` }
+}
+export function resolveDevice(w: Work, ref: string): Obj {
+  const all = w.values('devices'), n = norm(ref)
+  const byId = all.filter((d) => props(d).id === ref)
+  const byName = byId.length ? byId : all.filter((d) => norm(props(d).name) === n)
+  const hits = byName.length ? byName : all.filter((d) => S(props(d).ip) === ref.trim())
+  return pick('Perangkat', ref, hits, devCand(w), () => all.filter((d) => norm(props(d).name).includes(n))) as Obj
+}
+const roomCand = (w: Work) => (r: unknown): Candidate => {
+  const p = props(r), b = w.get('buildings', S(p.building)) as Building | undefined
+  return { id: S(p.id), name: S(p.name).trim(), building: b ? S(b.name).trim() : S(p.building), level: Number(p.level), detail: `${S(p.kind)}${p.code ? ` kode ${S(p.code)}` : ''}` }
+}
+export function resolveRoom(w: Work, ref: string, bid?: string, level?: number): Obj {
+  const all = w.values('rooms').filter((r) => (bid === undefined || props(r).building === bid) && (level === undefined || props(r).level === level))
+  const n = norm(ref)
+  const byId = all.filter((r) => props(r).id === ref)
+  const byCode = byId.length ? byId : all.filter((r) => props(r).code && norm(props(r).code) === n)
+  const hits = byCode.length ? byCode : all.filter((r) => norm(props(r).name) === n)
+  return pick('Ruangan', ref, hits, roomCand(w), () => all.filter((r) => norm(props(r).name).includes(n) || norm(props(r).code).includes(n))) as Obj
+}
+
+// Ruangan yang memuat titik di gedung/lantai itu: ruang diutamakan daripada koridor (seperti roomAt di src/dataUtil.ts)
+export function roomsAt(w: Work, bid: string, level: number, p: Pt) {
+  const hit = w.values('rooms').filter((r) => props(r).building === bid && props(r).level === level && inRoom(p, r))
+  return [...hit.filter((r) => props(r).kind === 'room'), ...hit.filter((r) => props(r).kind !== 'room')]
+}
+
+// ---- Skema op (zod): dipakai untuk inputSchema MCP dan validasi
+const lngLat = z.tuple([z.number().min(-180).max(180), z.number().min(-90).max(90)]).describe('[bujur, lintang] WGS84, derajat desimal')
+const localM = z.tuple([z.number(), z.number()]).describe('[x, y] meter dari origin localM gedung (x ke timur, y ke utara)')
+const ref = z.string().min(1).max(200)
+const levelRef = z.union([z.number().int(), z.string().min(1).max(100)]).describe('level (bilangan bulat 0..n-1) atau nama lantai')
+const at = z.object({
+  room: ref.optional().describe('ID, kode, atau nama ruangan. Tanpa titik: perangkat ditaruh di titik dalam ruangan itu'),
+  lngLat: lngLat.optional(),
+  localM: localM.optional(),
+}).describe('Posisi perangkat. Isi room, lngLat, atau localM (boleh room + titik). Titik wajib di dalam poligon ruangan.')
+const devType = z.enum(['router', 'switch', 'ap', 'server'])
+const devFields = {
+  ip: z.string().max(100).optional(),
+  model: z.string().max(200).optional(),
+  mac: z.string().max(40).optional(),
+  status: z.enum(['up', 'down']).optional(),
+  notes: z.string().max(5000).optional(),
+  ports: z.number().int().min(0).max(1000).optional(),
+  txPower: z.number().optional(),
+  band: z.enum(['2.4', '5', '6']).optional(),
+  channel: z.number().int().min(1).max(233).optional(),
+}
+export const OpSchema = z.discriminatedUnion('op', [
+  z.object({ op: z.literal('add_device'), name: z.string().min(1).max(200), type: devType, building: ref, level: levelRef, at, ...devFields }),
+  z.object({ op: z.literal('move_device'), device: ref, at, building: ref.optional(), level: levelRef.optional() }),
+  z.object({ op: z.literal('update_device'), device: ref, set: z.object({ type: devType.optional(), ...devFields }).strict() }),
+  z.object({ op: z.literal('delete_device'), device: ref, withLinks: z.boolean().optional().describe('true = ikut hapus kabelnya. Tanpa ini perangkat berkabel ditolak') }),
+  z.object({ op: z.literal('add_link'), a: ref, b: ref, kind: z.enum(['utp', 'fiber', 'wireless']), portA: z.string().max(40).optional(), portB: z.string().max(40).optional(), label: z.string().max(200).optional() }),
+  z.object({ op: z.literal('delete_link'), link: ref.optional().describe('ID kabel'), a: ref.optional(), b: ref.optional() }),
+  z.object({
+    op: z.literal('add_room'), building: ref, level: levelRef, name: z.string().min(1).max(200),
+    kind: z.enum(['room', 'corridor', 'stair', 'void']).optional(), code: z.string().max(40).optional(), use: z.string().max(100).optional(),
+    polygon: z.array(lngLat).min(3).max(500).optional().describe('ring terbuka [bujur, lintang]'),
+    polygonM: z.array(localM).min(3).max(500).optional().describe('ring terbuka dalam meter lokal gedung'),
+  }),
+  z.object({ op: z.literal('rename'), kind: z.enum(['device', 'room', 'building']), ref, name: z.string().min(1).max(200), building: ref.optional(), level: levelRef.optional() }),
+])
+export type Op = z.infer<typeof OpSchema>
+export const MAX_OPS = 200
+
+// ID seperti src/uid.ts: awalan terbaca + waktu + acak (antar-klien tidak bertabrakan)
+let seq = 0
+const uid = (prefix: string) => `${prefix}-${Date.now().toString(36)}${(seq++ % 46656).toString(36).padStart(3, '0')}${randomBytes(6).toString('base64url').toLowerCase().replace(/[^a-z0-9]/g, '0').slice(0, 8)}`
+const PREFIX: Record<string, string> = { router: 'RT', switch: 'SW', ap: 'AP', server: 'SRV' }
+function deviceId(w: Work, type: string) {
+  const pre = PREFIX[type], ids = [...w.maps.devices.keys()]
+  let n = 1
+  while (ids.some((u) => u === `${pre}-${n}` || u.startsWith(`${pre}-${n}-`))) n++
+  return uid(`${pre}-${n}`)
+}
+// IP otomatis seperti freeIp di src/dataUtil.ts: host bebas pertama 10.0.<lantai+1>.10..
+function freeIp(w: Work, level: number) {
+  const used = new Set(w.values('devices').map((d) => S(props(d).ip)))
+  let h = 10
+  while (used.has(`10.0.${level + 1}.${h}`) && h < 254) h++
+  return `10.0.${level + 1}.${h}`
+}
+
+// ---- Satu op diterapkan ke salinan kerja. Galat = throw RefError.
+function place(w: Work, b: Building, level: number, a: z.infer<typeof at>): { p: Pt; room: string } {
+  const f = frameOf(b)
+  if (a.lngLat && a.localM) throw new RefError('Isi lngLat atau localM, jangan keduanya')
+  let p: Pt | null = a.lngLat ? [a.lngLat[0], a.lngLat[1]] : a.localM ? f.fromM(a.localM) : null
+  if (a.room) {
+    const r = resolveRoom(w, a.room, b.id, level)
+    const rp = props(r)
+    if (rp.kind === 'stair' || rp.kind === 'void') throw new RefError(`Ruangan ${S(rp.name)} berjenis ${S(rp.kind)}: perangkat tidak boleh di sana`)
+    p ??= interiorPoint(roomRing(r))
+    if (!inRoom(p, r)) throw new RefError(`Titik ${JSON.stringify(ll(p))} (localM ${JSON.stringify(f.toM(p))}) di luar poligon ruangan ${S(rp.name).trim()}`)
+    return { p, room: S(rp.name) }
+  }
+  if (!p) throw new RefError('Posisi kosong: isi at.room, at.lngLat, atau at.localM')
+  const hit = roomsAt(w, b.id, level, p).filter((r) => props(r).kind === 'room' || props(r).kind === 'corridor')
+  if (!hit.length) {
+    const near = w.values('rooms').filter((r) => props(r).building === b.id && props(r).level === level && (props(r).kind === 'room' || props(r).kind === 'corridor'))
+      .map((r) => ({ r, d: distM(p, interiorPoint(roomRing(r))) })).sort((x, y) => x.d - y.d).slice(0, 3)
+    throw new RefError(`Titik ${JSON.stringify(ll(p))} (localM ${JSON.stringify(f.toM(p))}) tidak berada di dalam ruangan mana pun di lantai ini`, near.map(({ r, d }) => ({ ...roomCand(w)(r), detail: `${Math.round(d * 10) / 10} m dari titik` })))
+  }
+  return { p, room: S(props(hit[0]).name) }
+}
+const nameTaken = (w: Work, name: string, exceptId?: string) => w.values('devices').find((d) => norm(props(d).name) === norm(name) && props(d).id !== exceptId)
+const ipTaken = (w: Work, ip: string, exceptId?: string) => (ip ? w.values('devices').find((d) => S(props(d).ip) === ip && props(d).id !== exceptId) : undefined)
+const clean = (o: Obj) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined))
+
+function applyOp(w: Work, op: Op, warn: (s: string) => void) {
+  switch (op.op) {
+    case 'add_device': {
+      const b = resolveBuilding(w, op.building), f = resolveLevel(b, op.level)
+      if (nameTaken(w, op.name)) throw new RefError(`Nama perangkat "${op.name}" sudah dipakai. Nama harus unik supaya bisa dirujuk.`, [devCand(w)(nameTaken(w, op.name))])
+      if (op.ip && ipTaken(w, op.ip)) throw new RefError(`IP ${op.ip} sudah dipakai`, [devCand(w)(ipTaken(w, op.ip))])
+      const { p, room } = place(w, b, f.level, op.at)
+      const id = deviceId(w, op.type)
+      const { op: _o, name, type, building: _b, level: _l, at: _a, ip, status, ...rest } = op
+      w.set('devices', id, { type: 'Feature', properties: clean({ id, building: b.id, level: f.level, type, name, ip: ip ?? freeIp(w, f.level), status: status ?? 'up', room, ...rest }), geometry: { type: 'Point', coordinates: p } })
+      return
+    }
+    case 'move_device': {
+      const d = resolveDevice(w, op.device), p = props(d)
+      const b = op.building ? resolveBuilding(w, op.building) : (w.get('buildings', S(p.building)) as Building | undefined)
+      if (!b) throw new RefError(`Gedung perangkat ${S(p.name)} tidak ada`)
+      const f = resolveLevel(b, op.level ?? Number(p.level))
+      const pos = place(w, b, f.level, op.at)
+      w.set('devices', S(p.id), { ...d, properties: { ...p, building: b.id, level: f.level, room: pos.room }, geometry: { type: 'Point', coordinates: pos.p } })
+      return
+    }
+    case 'update_device': {
+      const d = resolveDevice(w, op.device), p = props(d)
+      if (op.set.ip && ipTaken(w, op.set.ip, S(p.id))) throw new RefError(`IP ${op.set.ip} sudah dipakai`, [devCand(w)(ipTaken(w, op.set.ip, S(p.id)))])
+      if (!Object.keys(clean(op.set)).length) throw new RefError('set kosong')
+      w.set('devices', S(p.id), { ...d, properties: { ...p, ...clean(op.set) } })
+      return
+    }
+    case 'delete_device': {
+      const d = resolveDevice(w, op.device), id = S(props(d).id)
+      const links = w.values('links').filter((l) => isObj(l) && (l.a === id || l.b === id)) as Obj[]
+      if (links.length && !op.withLinks) throw new RefError(`Perangkat ${S(props(d).name)} masih punya ${links.length} kabel. Hapus kabelnya dulu atau isi withLinks: true.`, links.map((l) => ({ id: S(l.id), name: `${S(l.a)} ↔ ${S(l.b)}`, detail: S(l.kind) })))
+      for (const l of links) w.del('links', S(l.id))
+      w.del('devices', id)
+      return
+    }
+    case 'add_link': {
+      const a = props(resolveDevice(w, op.a)), b = props(resolveDevice(w, op.b))
+      if (a.id === b.id) throw new RefError('Kabel ke perangkat itu sendiri')
+      if (w.values('links').some((l) => isObj(l) && ((l.a === a.id && l.b === b.id) || (l.a === b.id && l.b === a.id)))) warn(`Sudah ada kabel antara ${S(a.name)} dan ${S(b.name)}; kabel kedua tetap ditambahkan`)
+      const id = uid('l')
+      w.set('links', id, clean({ id, a: a.id, b: b.id, kind: op.kind, route: 'straight', portA: op.portA, portB: op.portB, label: op.label }))
+      return
+    }
+    case 'delete_link': {
+      if (op.link) {
+        if (!w.get('links', op.link)) throw new RefError(`Kabel ${op.link} tidak ada`)
+        w.del('links', op.link)
+        return
+      }
+      if (!op.a || !op.b) throw new RefError('Isi link (ID kabel), atau a dan b')
+      const a = S(props(resolveDevice(w, op.a)).id), b = S(props(resolveDevice(w, op.b)).id)
+      const hits = w.values('links').filter((l) => isObj(l) && ((l.a === a && l.b === b) || (l.a === b && l.b === a))) as Obj[]
+      const l = pick('Kabel', `${op.a} ↔ ${op.b}`, hits, (x) => ({ id: S(x.id), name: `${S(x.a)} ↔ ${S(x.b)}`, detail: `${S(x.kind)} ${S(x.portA)}/${S(x.portB)}` }), () => [])
+      w.del('links', S(l.id))
+      return
+    }
+    case 'add_room': {
+      const b = resolveBuilding(w, op.building), f = resolveLevel(b, op.level), fr = frameOf(b)
+      if (!!op.polygon === !!op.polygonM) throw new RefError('Isi tepat satu: polygon (bujur/lintang) atau polygonM (meter lokal)')
+      const ring = openRing(op.polygon ? op.polygon.map((q) => [q[0], q[1]] as Pt) : op.polygonM!.map((q) => fr.fromM(q)))
+      if (ring.length < 3) throw new RefError('Poligon butuh minimal 3 titik berbeda')
+      const area = areaM2(ring)
+      if (area < 0.5) throw new RefError(`Luas poligon ${r2(area)} m² terlalu kecil (min 0,5 m²)`)
+      const outline = openRing(f.outline ?? b.outline), holes = (b.holes ?? []).map(openRing)
+      const out = ring.filter((q) => !inRing(q, outline) || holes.some((h) => pointInRing(q, h)))
+      if (out.length) throw new RefError(`${out.length} titik poligon di luar denah ${f.outline ? 'lantai' : 'gedung'} ${S(b.name).trim()}: ${JSON.stringify(out.slice(0, 3).map((q) => fr.toM(q)))} (localM)`)
+      const kind = op.kind ?? 'room'
+      if (kind === 'room') {
+        const clash = w.values('rooms').filter((r) => props(r).building === b.id && props(r).level === f.level && props(r).kind === 'room' &&
+          (ring.some((q) => pointInRing(q, roomRing(r)) && distToRing(q, roomRing(r)) > 2e-7) || roomRing(r).some((q) => pointInRing(q, ring) && distToRing(q, ring) > 2e-7)))
+        if (clash.length) warn(`Ruangan baru ${op.name} tumpang tindih dengan ${clash.map((r) => S(props(r).name).trim()).slice(0, 5).join(', ')}`)
+      }
+      if (w.values('rooms').some((r) => props(r).building === b.id && props(r).level === f.level && norm(props(r).name) === norm(op.name))) warn(`Nama ruangan ${op.name} sudah ada di lantai ini`)
+      const id = uid('r')
+      w.set('rooms', id, { type: 'Feature', properties: clean({ id, building: b.id, level: f.level, kind, name: op.name, code: op.code, use: op.use }), geometry: { type: 'Polygon', coordinates: [closeRing(ring)] } })
+      return
+    }
+    case 'rename': {
+      if (op.kind === 'building') {
+        const b = resolveBuilding(w, op.ref)
+        w.set('buildings', b.id, { ...b, name: op.name })
+        return
+      }
+      if (op.kind === 'device') {
+        const d = resolveDevice(w, op.ref), p = props(d)
+        if (nameTaken(w, op.name, S(p.id))) throw new RefError(`Nama perangkat "${op.name}" sudah dipakai`, [devCand(w)(nameTaken(w, op.name, S(p.id)))])
+        w.set('devices', S(p.id), { ...d, properties: { ...p, name: op.name } })
+        return
+      }
+      const b = op.building ? resolveBuilding(w, op.building) : undefined
+      const r = resolveRoom(w, op.ref, b?.id, b && op.level !== undefined ? resolveLevel(b, op.level).level : undefined), rp = props(r)
+      w.set('rooms', S(rp.id), { ...r, properties: { ...rp, name: op.name } })
+      // perangkat menyimpan NAMA ruangannya: ikut diganti untuk perangkat yang memang berada di dalam ruangan ini
+      for (const d of w.values('devices')) {
+        const p = props(d)
+        if (p.building === rp.building && p.level === rp.level && p.room === rp.name && inRoom(pointOf(d), r)) w.set('devices', S(p.id), { ...(d as Obj), properties: { ...p, room: op.name } })
+      }
+      return
+    }
+  }
+}
+
+// ---- Ringkasan diff untuk manusia dan agen
+const label = (kind: Kind, v: unknown) => (kind === 'links' ? `${S((v as Obj).a)} ↔ ${S((v as Obj).b)}` : kind === 'buildings' ? S((v as Obj).name) : S(props(v).name))
+const KIND_ID: Record<Kind, string> = { buildings: 'gedung', rooms: 'ruangan', devices: 'perangkat', links: 'kabel', doors: 'pintu', pins: 'pin', views: 'tampilan' }
+function fieldsDiff(a: unknown, b: unknown) {
+  const out: Record<string, [unknown, unknown]> = {}
+  const flat = (v: unknown) => (isObj(v) && isObj(v.properties) ? { ...v.properties, ...(isObj(v.geometry) ? { coordinates: v.geometry.coordinates } : {}) } : (v as Obj))
+  const x = flat(a), y = flat(b)
+  for (const k of new Set([...Object.keys(x), ...Object.keys(y)])) if (JSON.stringify(x[k]) !== JSON.stringify(y[k])) out[k] = [x[k], y[k]]
+  return out
+}
+export type Change = { kind: Kind; key: string; before: unknown; after: unknown }
+export function describe(changes: Change[]) {
+  return changes.map((c) => ({
+    action: c.before === undefined ? 'tambah' : c.after === undefined ? 'hapus' : 'ubah',
+    kind: c.kind, id: c.key, name: label(c.kind, c.after ?? c.before),
+    ...(c.before !== undefined && c.after !== undefined ? { fields: fieldsDiff(c.before, c.after) } : {}),
+    ...(c.before === undefined ? { value: c.after } : {}),
+  }))
+}
+export function summarize(changes: Change[]) {
+  const n = new Map<string, number>()
+  for (const d of describe(changes)) n.set(`${d.action} ${KIND_ID[d.kind]}`, (n.get(`${d.action} ${KIND_ID[d.kind]}`) ?? 0) + 1)
+  return [...n].map(([k, v]) => `${k} ${v}`).join(', ') || 'tanpa perubahan'
+}
+
+/** Validasi akhir semua perubahan terhadap salinan kerja: aturan validator server (checkEntity) + titik perangkat di dalam ruangan + rujukan. */
+export function checkChanges(w: Work, changes: Change[]) {
+  const errors: { kind: Kind; id: string; name: string; error: string }[] = []
+  const d = w.asDoc()
+  for (const c of changes) {
+    if (c.after !== undefined) {
+      const e = checkEntity(d, c.kind, c.key, c.after, c.before)
+      if (e) errors.push({ kind: c.kind, id: c.key, name: label(c.kind, c.after), error: e })
+      if (c.kind === 'devices') {
+        const p = props(c.after)
+        const moved = c.before === undefined || JSON.stringify(geom(c.before).coordinates) !== JSON.stringify(geom(c.after).coordinates) || props(c.before).level !== p.level || props(c.before).building !== p.building
+        if (moved && !roomsAt(w, S(p.building), Number(p.level), pointOf(c.after)).some((r) => props(r).kind === 'room' || props(r).kind === 'corridor')) errors.push({ kind: c.kind, id: c.key, name: S(p.name), error: 'titik perangkat di luar poligon ruangan' })
+      }
+    } else {
+      if (c.kind === 'devices' && w.values('links').some((l) => isObj(l) && (l.a === c.key || l.b === c.key))) errors.push({ kind: c.kind, id: c.key, name: label(c.kind, c.before), error: 'masih dirujuk kabel' })
+      if (c.kind === 'rooms' && w.values('doors').some((x) => props(x).room === c.key)) errors.push({ kind: c.kind, id: c.key, name: label(c.kind, c.before), error: 'masih dirujuk pintu' })
+    }
+  }
+  return errors
+}
+
+export interface PlanResult {
+  ok: boolean
+  errors: { index?: number; op?: string; error: string; candidates?: Candidate[]; kind?: Kind; id?: string; name?: string }[]
+  warnings: string[]
+  changes: Change[]
+}
+/** Dry run: semua op diterapkan ke salinan kerja secara berurutan (op berikutnya melihat hasil op sebelumnya). Doc tidak disentuh. */
+export function plan(doc: Doc, ops: Op[]): PlanResult {
+  const w = new Work(doc), errors: PlanResult['errors'] = [], warnings: string[] = []
+  ops.forEach((op, index) => {
+    try { applyOp(w, op, (s) => warnings.push(`op ${index}: ${s}`)) } catch (e) {
+      if (e instanceof RefError) errors.push({ index, op: op.op, error: e.message, ...(e.candidates.length ? { candidates: e.candidates } : {}) })
+      else throw e
+    }
+  })
+  const changes = w.changes()
+  if (!errors.length) errors.push(...checkChanges(w, changes))
+  if (!errors.length && !changes.length) errors.push({ error: 'Rencana tidak mengubah apa pun' })
+  return { ok: !errors.length, errors, warnings, changes }
+}
+
+/** Saat apply: pastikan entitas yang disentuh belum berubah sejak rencana dibuat, lalu validasi ulang terhadap isi dokumen sekarang. */
+export function recheck(doc: Doc, changes: Change[]) {
+  const conflicts = changes.filter((c) => JSON.stringify(doc.getMap(c.kind).get(c.key)) !== JSON.stringify(c.before)).map((c) => ({ kind: c.kind, id: c.key, name: label(c.kind, c.before ?? c.after) }))
+  if (conflicts.length) return { conflicts, errors: [] }
+  const w = new Work(doc)
+  for (const c of changes) { if (c.after === undefined) w.del(c.kind, c.key); else w.set(c.kind, c.key, c.after) }
+  return { conflicts, errors: checkChanges(w, changes) }
+}
+
+// ---- Tool baca
+const floorName = (b: Building, level: number) => S(b.floors.find((f) => f.level === level)?.name).trim() || String(level + 1)
+const bname = (w: Work, id: unknown) => S((w.get('buildings', S(id)) as Building | undefined)?.name).trim()
+
+export function listBuildings(doc: Doc) {
+  const w = new Work(doc)
+  return {
+    coords: { crs: 'EPSG:4326 (WGS84)', order: '[bujur, lintang]', note: 'get_floor memberi poligon dalam bujur/lintang dan meter lokal per gedung (localM)' },
+    buildings: (w.values('buildings') as Building[]).map((b) => {
+      const fr = frameOf(b), ring = openRing(b.outline), bb = bbox(ring)
+      const count = (k: Kind, level: number) => w.values(k).filter((v) => props(v).building === b.id && props(v).level === level).length
+      return {
+        id: b.id, name: S(b.name).trim(), center: ll(b.center),
+        bboxLngLat: [r8(bb.minX), r8(bb.minY), r8(bb.maxX), r8(bb.maxY)], sizeM: fr.toM([bb.maxX, bb.maxY]), localMOrigin: ll(fr.origin),
+        floors: [...b.floors].sort((x, y) => x.level - y.level).map((f) => ({ level: f.level, name: S(f.name).trim(), rooms: count('rooms', f.level), devices: count('devices', f.level), doors: count('doors', f.level) })),
+      }
+    }),
+  }
+}
+
+export function getFloor(doc: Doc, building: string, level: number | string) {
+  const w = new Work(doc), b = resolveBuilding(w, building), f = resolveLevel(b, level), fr = frameOf(b)
+  const on = (v: unknown) => props(v).building === b.id && props(v).level === f.level
+  const rooms = w.values('rooms').filter(on)
+  const devices = w.values('devices').filter(on)
+  const devIds = new Set(devices.map((d) => S(props(d).id)))
+  const outline = openRing(f.outline ?? b.outline), bb = bbox(outline)
+  return {
+    building: { id: b.id, name: S(b.name).trim() }, level: f.level, floorName: S(f.name).trim(),
+    coords: fr.info,
+    outline: { lngLat: outline.map(ll), localM: outline.map(fr.toM), source: f.outline ? 'lantai' : 'gedung' },
+    bbox: { lngLat: [r8(bb.minX), r8(bb.minY), r8(bb.maxX), r8(bb.maxY)], localM: [...fr.toM([bb.minX, bb.minY]), ...fr.toM([bb.maxX, bb.maxY])] },
+    rooms: rooms.map((r) => {
+      const p = props(r), ring = roomRing(r)
+      return clean({ id: S(p.id), name: S(p.name).trim(), code: p.code, kind: p.kind, use: p.use, areaM2: r2(areaM2(ring)), polygon: ring.map(ll), polygonM: ring.map(fr.toM), insidePoint: ll(interiorPoint(ring)) })
+    }),
+    devices: devices.map((d) => {
+      const p = props(d), pt = pointOf(d), inside = roomsAt(w, b.id, f.level, pt)[0]
+      return clean({ id: S(p.id), name: S(p.name), type: p.type, ip: p.ip, status: p.status, model: p.model, room: p.room, roomId: inside ? S(props(inside).id) : null, lngLat: ll(pt), localM: fr.toM(pt) })
+    }),
+    doors: w.values('doors').filter(on).map((x) => {
+      const p = props(x), line = ((geom(x).coordinates as Pt[] | undefined) ?? [])
+      return { id: S(p.id), roomId: S(p.room), roomName: S(props(w.get('rooms', S(p.room))).name).trim(), widthM: p.width, line: line.map(ll), lineM: line.map(fr.toM) }
+    }),
+    links: (w.values('links') as Obj[]).filter((l) => devIds.has(S(l.a)) || devIds.has(S(l.b))).map((l) => linkInfo(w, l)),
+  }
+}
+
+function linkInfo(w: Work, l: Obj, from?: string) {
+  const end = (id: unknown) => {
+    const d = w.get('devices', S(id)), p = props(d)
+    return d ? { id: S(p.id), name: S(p.name), type: p.type, building: bname(w, p.building), level: p.level, room: p.room } : { id: S(id), missing: true }
+  }
+  const a = w.get('devices', S(l.a)), b = w.get('devices', S(l.b))
+  let lengthM: number | null = null
+  if (a && b) {
+    const via = (Array.isArray(l.via) ? l.via : []) as Pt[], pa = pointOf(a), pb = pointOf(b)
+    const path = via.length ? [pa, ...via, pb] : l.route === 'orth' && Math.abs(pa[0] - pb[0]) > 1e-7 && Math.abs(pa[1] - pb[1]) > 1e-7 ? [pa, [(pa[0] + pb[0]) / 2, pa[1]] as Pt, [(pa[0] + pb[0]) / 2, pb[1]] as Pt, pb] : [pa, pb]
+    lengthM = r2(path.slice(1).reduce((s, q, i) => s + distM(path[i], q), 0))
+  }
+  const crossFloor = !!a && !!b && (props(a).building !== props(b).building || props(a).level !== props(b).level)
+  const base = clean({ id: S(l.id), kind: l.kind, portA: l.portA, portB: l.portB, label: l.label, lengthM, lengthNote: crossFloor ? 'panjang horizontal di peta saja, tanpa naik/turun lantai' : undefined, crossFloor })
+  if (from) {
+    const mine = l.a === from ? 'a' : 'b'
+    return { ...base, localPort: mine === 'a' ? l.portA : l.portB, peer: end(mine === 'a' ? l.b : l.a), peerPort: mine === 'a' ? l.portB : l.portA }
+  }
+  return { ...base, a: end(l.a), b: end(l.b) }
+}
+
+export function findDevices(doc: Doc, query: string, opts: { building?: string; type?: string; limit?: number } = {}) {
+  const w = new Work(doc), q = norm(query)
+  const bid = opts.building ? resolveBuilding(w, opts.building).id : undefined
+  const scored = w.values('devices').filter((d) => (!bid || props(d).building === bid) && (!opts.type || props(d).type === opts.type)).map((d) => {
+    const p = props(d), fields = [p.id, p.name, p.ip, p.mac, p.model, p.room].map(norm)
+    const s = !q ? 1 : fields.some((x) => x === q) ? 3 : fields.some((x) => x.startsWith(q)) ? 2 : fields.some((x) => x.includes(q)) ? 1 : 0
+    return { d, s }
+  }).filter((x) => x.s > 0).sort((x, y) => y.s - x.s || S(props(x.d).name).localeCompare(S(props(y.d).name)))
+  const limit = Math.min(Math.max(opts.limit ?? 20, 1), 100)
+  return {
+    total: scored.length,
+    devices: scored.slice(0, limit).map(({ d }) => {
+      const p = props(d), b = w.get('buildings', S(p.building)) as Building | undefined
+      return clean({ id: S(p.id), name: S(p.name), type: p.type, ip: p.ip, mac: p.mac, model: p.model, status: p.status, building: { id: S(p.building), name: b ? S(b.name).trim() : '' }, level: p.level, floorName: b ? floorName(b, Number(p.level)) : undefined, room: p.room, lngLat: ll(pointOf(d)), localM: b ? frameOf(b).toM(pointOf(d)) : undefined })
+    }),
+  }
+}
+
+export function getLinks(doc: Doc, device: string) {
+  const w = new Work(doc), d = resolveDevice(w, device), id = S(props(d).id)
+  return { device: { id, name: S(props(d).name), type: props(d).type }, links: (w.values('links') as Obj[]).filter((l) => l.a === id || l.b === id).map((l) => linkInfo(w, l, id)) }
+}
+
+/** Periksa seluruh peta: aturan validator server, perangkat di luar ruangan, nama ruangan perangkat tidak cocok, IP/nama ganda. */
+export function validateMap(doc: Doc) {
+  const w = new Work(doc), errors: Obj[] = [], warnings: Obj[] = [], CAP = 200
+  for (const k of KINDS) for (const [key, v] of w.maps[k]) {
+    const e = checkEntity(doc, k, key, v, v)
+    if (e && errors.length < CAP) errors.push({ kind: k, id: key, name: label(k, v), error: e })
+  }
+  const seenIp = new Map<string, string>(), seenName = new Map<string, string>()
+  for (const d of w.values('devices')) {
+    const p = props(d), id = S(p.id)
+    const hit = roomsAt(w, S(p.building), Number(p.level), pointOf(d))
+    if (!hit.length) warnings.push({ kind: 'devices', id, name: S(p.name), warning: 'perangkat di luar poligon ruangan mana pun' })
+    else if (!hit.some((r) => S(props(r).name) === S(p.room))) warnings.push({ kind: 'devices', id, name: S(p.name), warning: `room "${S(p.room)}" tidak cocok dengan ruangan di titiknya ("${S(props(hit[0]).name).trim()}")` })
+    const ip = S(p.ip)
+    if (ip && seenIp.has(ip)) warnings.push({ kind: 'devices', id, name: S(p.name), warning: `IP ${ip} sama dengan ${seenIp.get(ip)}` }); else seenIp.set(ip, S(p.name))
+    const n = norm(p.name)
+    if (seenName.has(n)) warnings.push({ kind: 'devices', id, name: S(p.name), warning: `nama sama dengan perangkat ${seenName.get(n)} (rujuk dengan ID)` }); else seenName.set(n, id)
+  }
+  return { ok: !errors.length, counts: Object.fromEntries(KINDS.map((k) => [k, w.maps[k].size])), errors, warnings: warnings.slice(0, CAP), truncated: warnings.length > CAP }
+}
