@@ -207,5 +207,6 @@ export function stairPlanOf(g: StairGeo, o: PlanOpts): StairPlan {
 
 // Simbol denah satu salinan tangga (fitur ruangan kind 'stair') dengan info lantai bawah/atasnya
 export function stairPlan2d(f: Pick<Room, 'geometry' | 'properties'>, it: StairInfo | undefined): StairPlan {
+  if (it?.absorbed) return { lines: [], labels: [] } // bordes yang dirakit ke tangga lain: sudah tergambar di tangga itu
   return stairPlanOf(stairGeoOf(f, it), { above: it?.above !== undefined, below: it?.below !== undefined })
 }

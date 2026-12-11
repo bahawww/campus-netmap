@@ -82,11 +82,13 @@ export function RoomProps({ ctx }: { ctx: EditorCtx }) {
           const lv = it.levels, lo = lv[0], hi = lv[lv.length - 1]
           const spec = stairSpec(rp, room.geometry.coordinates[0], it)
           const range = (a: number, b: number) => { if (a <= b) setStairRange(rp.stair!, a, b) }
-          const grow = spec && spec.layout.fit !== 'ok' ? growPts(pts, rp, Math.max(...segs.map((f) => stairRise(f.properties, infos?.get(f.properties.id)))), (q) => useDataStore.getState().canPlace([[rp.id, q]])) : null
+          const grow = spec && spec.layout.fit !== 'ok' && !it.absorbed && !it.fp ? growPts(pts, rp, Math.max(...segs.map((f) => stairRise(f.properties, infos?.get(f.properties.id)))), (q) => useDataStore.getState().canPlace([[rp.id, q]])) : null
           return (
             <PropSection title={lv.length < 2 ? kindLabel : `${kindLabel} ${fname(lo)} – ${fname(hi)}`}>
               {lv.length < 2 && <p className={hint}>Tangga ini baru di satu lantai. Pilih lantai tujuan di &ldquo;Sampai lantai&rdquo;.</p>}
-              {spec && <p className={hint}>{stairSummary(spec.layout)}</p>}
+              {it.absorbed
+                ? <p className={hint}>Bagian dari tangga di sebelahnya: potongan lajur dan bordes yang menempel digabung otomatis jadi satu tangga U.</p>
+                : spec && <p className={hint}>{stairSummary(spec.layout)}{it.fp ? '. Digabung otomatis dengan bordes dan lajur yang menempel.' : ''}</p>}
               {grow && <div className="flex flex-wrap gap-1.5"><ChipButton icon={Maximize2} label="Perbesar otomatis" onClick={() => setPts([[rp.id, grow]])} /></div>}
               <OptionSegment label="Bentuk tangga" size="sm" value={prefOf(rp)} onChange={(k) => updateRoom(rp.id, { shape: k === 'auto' ? undefined : (k as Exclude<ReturnType<typeof prefOf>, 'auto'>) })} options={SHAPES.map(([k, t]) => ({ value: k, label: t }))} />
               <OptionSegment label="Anak tangga atau landai" size="sm" value={rp.ramp ? 'ramp' : 'steps'} onChange={(k) => updateRoom(rp.id, { ramp: k === 'ramp' ? true : undefined })} options={[{ value: 'steps', label: 'Anak tangga' }, { value: 'ramp', label: 'Landai' }]} />

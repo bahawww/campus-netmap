@@ -1,7 +1,7 @@
 import type { Building, ColumnMode, DeviceProps, Doors, RoomProps, Rooms } from '../types'
 import { center, close, distM, floorShape, mPerDeg, open, pointInRing, polysOverlap, rectAround, ringNearRingM, subtractPolys, type Pt } from '../geo'
 import { elevation, floorH, riseBetween } from '../links'
-import { stairGeo, stairInfo, type StairInfo } from '../stairs'
+import { stairFootprint, stairGeo, stairInfo, type StairInfo } from '../stairs'
 
 // Tampilan 3D per lantai (kopong): pelat berlubang (void + halaman dalam), dinding ruangan (padat & kaca), kusen pintu, kolom struktur, fasad kaca, dan atap+parapet
 export const SLAB_H = 0.3 // m tebal pelat lantai
@@ -159,9 +159,10 @@ function stairStepFeatures(bid: string, r: Rooms['features'][number], it: StairI
   if (L < 0 || it?.above === undefined) return []
   const rise = riseBetween(bid, it.above, L)
   if (!(rise > 0)) return []
-  const ring = open(r.geometry.coordinates[0] as Pt[])
+  if (it.absorbed) return [] // potongan yang dirakit ke tangga lain (server/stairMerge.ts): digambar oleh tangga itu
+  const { ring, p: sp, well } = stairFootprint(r, it) // jejak semu bila lajur + bordes digambar terpisah
   if (ring.length < 3) return []
-  const g = stairGeo(ring, r.properties, rise), lay = g.layout
+  const g = stairGeo(ring, sp, rise, well), lay = g.layout
   const zL = elevation(bid, L), ground = it.below === undefined
   const dw = (m: number) => m / lay.widthM, dt = (m: number) => m / lay.lenM
   const out: StoreyFeature[] = []
@@ -499,9 +500,9 @@ export function buildStoreys3d(buildings: Building[], rooms: Rooms, doors?: Door
       // dan tidak bertumpuk/menempel halaman, void, atau lubang tangga lain (lubang menempel = segitiga rusak di ExtrudeGeometry).
       for (const s of bStairs) {
         if (s.properties.level !== f.level) continue
-        const below = sInfo.get(s.properties.id)?.below
-        if (below === undefined || below < 0) continue
-        const hr = open(s.geometry.coordinates[0] as Pt[])
+        const si = sInfo.get(s.properties.id), below = si?.below
+        if (below === undefined || below < 0 || si?.absorbed) continue
+        const hr = stairFootprint(s, si).ring
         if (hr.length < 3) continue
         const sp = slabPieces.find((x) => !ringNearRingM(hr, x.outer, 0.02))
         if (!sp) continue

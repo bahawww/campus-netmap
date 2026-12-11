@@ -2,6 +2,7 @@ import { bbox, center, mPerDeg, open, orientStair, rectRing, stairRails, stairRu
 import { floorH, riseBetween } from './links'
 import { stairPlan2d } from './stairPlan2d'
 import { stairLayout, stairNote, type Flight, type Landing, type StairLayout, type StairPref } from '../server/stairCalc.ts'
+import { assembleStairs, type StairFootprint } from '../server/stairMerge.ts'
 import type { Building, Rooms, RoomProps, StairShape } from './types'
 import { uid } from './uid'
 
@@ -22,18 +23,29 @@ export function stairIndex(rooms: Room[]): Map<string, Room[]> {
   return m
 }
 
-// Per salinan: semua salinan tangganya, lantai yang dilalui, lantai terdekat di bawah/atas (undefined = ujung tangga)
-export interface StairInfo { segs: Room[]; levels: number[]; below?: number; above?: number }
+// Per salinan: semua salinan tangganya, lantai yang dilalui, lantai terdekat di bawah/atas (undefined = ujung tangga).
+// fp = jejak semu bila lajur ini dirakit dengan bordes yang digambar terpisah (server/stairMerge.ts);
+// absorbed = potongan bordes yang sudah menjadi bagian tangga lain (tidak digambar sendiri di 2D/3D).
+export interface StairInfo { segs: Room[]; levels: number[]; below?: number; above?: number; fp?: StairFootprint; absorbed?: string }
 export function stairInfo(rooms: Room[]): Map<string, StairInfo> {
   const out = new Map<string, StairInfo>()
-  stairIndex(rooms).forEach((segs) => {
+  const idx = stairIndex(rooms)
+  const asm = assembleStairs([...idx.values()].flat().map((f) => ({ ...f.properties, stair: f.properties.stair!, ring: open(f.geometry.coordinates[0] as Pt[]) })), (bid, a, b) => riseBetween(bid, a, b))
+  idx.forEach((segs, sid) => {
     const levels = [...new Set(segs.map((f) => f.properties.level))]
+    const fp = asm.fp.get(sid)
     for (const f of segs) {
-      const l = f.properties.level
-      out.set(f.properties.id, { segs, levels, below: levels.filter((x) => x < l).pop(), above: levels.find((x) => x > l) })
+      const l = f.properties.level, absorbed = asm.absorbed.get(f.properties.id)
+      out.set(f.properties.id, { segs, levels, below: levels.filter((x) => x < l).pop(), above: levels.find((x) => x > l), ...(fp ? { fp } : {}), ...(absorbed ? { absorbed } : {}) })
     }
   })
   return out
+}
+// Jejak, sifat arah, dan celah tengah yang dipakai untuk menggambar salinan ini (jejak semu bila dirakit, selain itu jejaknya sendiri)
+export function stairFootprint<P extends Pick<RoomProps, 'axis' | 'rev' | 'shape' | 'ramp'>>(f: { geometry: { coordinates: number[][][] }; properties: P }, it: StairInfo | undefined): { ring: Pt[]; p: P; well?: number } {
+  return it?.fp
+    ? { ring: it.fp.ring, p: { ...f.properties, axis: it.fp.axis, rev: undefined, ...(it.fp.shape ? { shape: it.fp.shape, ramp: undefined } : {}) }, well: it.fp.well }
+    : { ring: open(f.geometry.coordinates[0] as Pt[]), p: f.properties }
 }
 
 // Sifat yang sama di semua salinan satu tangga
@@ -77,12 +89,12 @@ export interface StairGeo {
   landings: (StairBox & { l: Landing })[]
 }
 // Tata letak tangga untuk jejak `ring` (kotak 4 titik; poligon lain = kotak terorientasinya)
-export function stairGeo(ring: Pt[], p: Pick<RoomProps, 'shape' | 'ramp' | 'axis' | 'rev'>, rise: number): StairGeo {
+export function stairGeo(ring: Pt[], p: Pick<RoomProps, 'shape' | 'ramp' | 'axis' | 'rev'>, rise: number, well?: number): StairGeo {
   const [[l0, l1], [r0, r1]] = stairRails(ring, p.axis, p.rev)
   const m = mPerDeg(l0[1])
   const len = (a: Pt, b: Pt) => Math.hypot((b[0] - a[0]) * m.x, (b[1] - a[1]) * m.y)
   const P = (t: number, w: number) => lerp(lerp(l0, l1, t), lerp(r0, r1, t), w)
-  const layout = stairLayout(len(l0, l1), len(l0, r0), rise, prefOf(p), !!p.ramp)
+  const layout = stairLayout(len(l0, l1), len(l0, r0), rise, prefOf(p), !!p.ramp, well)
   return {
     layout, P,
     flights: layout.flights.map((f) => ({ f, pts: [P(f.tA, f.w0), P(f.tB, f.w0), P(f.tB, f.w1), P(f.tA, f.w1)] })),
@@ -94,10 +106,10 @@ export function alongFirst(pts: Pt[]): boolean {
   const m = mPerDeg(pts[0][1]), len = (a: Pt, b: Pt) => Math.hypot((b[0] - a[0]) * m.x, (b[1] - a[1]) * m.y)
   return len(pts[0], pts[1]) < len(pts[1], pts[2])
 }
-export const stairGeoOf = (f: Pick<Room, 'geometry' | 'properties'>, it: StairInfo | undefined) => stairGeo(open(f.geometry.coordinates[0] as Pt[]), f.properties, stairRise(f.properties, it))
+export const stairGeoOf = (f: Pick<Room, 'geometry' | 'properties'>, it: StairInfo | undefined) => { const { ring, p, well } = stairFootprint(f, it); return stairGeo(ring, p, stairRise(f.properties, it), well) }
 // Bentuk yang benar-benar dipakai (Otomatis sudah dipilihkan)
 export const shapeOf = (p: Pick<RoomProps, 'shape' | 'ramp' | 'axis' | 'rev' | 'building' | 'level'>, ring?: number[][], it?: StairInfo): StairShape =>
-  p.shape ?? (ring ? stairGeo(open(ring as Pt[]), p, stairRise(p, it)).layout.shape : 'straight')
+  it?.fp?.shape ?? p.shape ?? (ring ? (({ ring: r, p: q, well }) => stairGeo(r, q, stairRise(p, it), well))(stairFootprint({ geometry: { coordinates: [ring] }, properties: p }, it)).layout.shape : 'straight')
 export const SHAPES: [StairPref, string][] = [['auto', 'Otomatis'], ['straight', 'Lurus'], ['landing', 'Bordes tengah'], ['u', 'U']]
 
 // Kompatibel dengan pemanggil lama: bagian isi jejak (lajur + bordes). Sisi pertama tiap bagian searah jalan naik.
@@ -112,7 +124,8 @@ export interface StairSpec { rise: number; run: number; risers: number; riser: n
 export function stairSpec(p: Pick<RoomProps, 'shape' | 'ramp' | 'axis' | 'rev' | 'level' | 'building'>, ring: number[][], it: StairInfo | undefined): StairSpec | null {
   const to = it?.above ?? it?.below
   if (to === undefined) return null
-  const g = stairGeo(open(ring as Pt[]), p, riseBetween(p.building, to, p.level)), l = g.layout
+  const fp = stairFootprint({ geometry: { coordinates: [ring] }, properties: p }, it)
+  const g = stairGeo(fp.ring, fp.p, riseBetween(p.building, to, p.level), fp.well), l = g.layout
   return { rise: l.rise, run: Math.max(...l.flights.map((f) => Math.abs(f.tB - f.tA))) * l.lenM, risers: l.risers, riser: l.riser, tread: l.tread, warn: stairNote(l), layout: l }
 }
 
