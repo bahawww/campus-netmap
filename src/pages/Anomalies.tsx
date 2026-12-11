@@ -1,4 +1,5 @@
 // Anomali AI: tren 7 hari, antrean anomali aktif, dan riwayat deteksi dengan filter keparahan/status tersinkron ke URL.
+import { anomalyCounts } from '../alarmCounts'
 import { useMemo, useState } from 'react'
 import { refreshMetrics, useMetrics, useMetricsGet } from '../metrics/client'
 import type { AnomalyHistory, AnomalyRecord } from '../metrics/types'
@@ -65,8 +66,10 @@ export default function Anomalies() {
   const items = useMemo(() => h?.items ?? [], [h?.items])
   const active = useMemo(() => items.filter((x) => x.state === 'aktif'), [items])
   const activeCrit = useMemo(() => active.filter((a) => a.severity === 'critical').length, [active])
-  const week = useMemo(() => (h ? h.days.reduce((s, d) => s + d.critical + d.warning, 0) : 0), [h])
-  const crit = useMemo(() => (h ? h.days.reduce((s, d) => s + d.critical, 0) : 0), [h])
+  // F6: header dan KPI membaca hitungan yang sama dari daftar kejadian (rentang 7 hari yang sama dengan grafik)
+  const counts = useMemo(() => anomalyCounts(items), [items])
+  const week = counts.total
+  const crit = counts.kritis
 
   const filtered = useMemo(() => {
     const ql = q.trim().toLowerCase()
@@ -188,7 +191,7 @@ export default function Anomalies() {
               className="tabular-nums"
               items={[
                 <><Ticker value={active.length} /> aktif</>,
-                <><Ticker value={items.length} /> kejadian dalam 7 hari</>,
+                <><Ticker value={week} /> kejadian dalam 7 hari</>,
               ]}
             />
           )}

@@ -197,7 +197,8 @@ function anomalyHistory(i: MetricsInput): AnomalyHistory {
     const r = rng(`hist:${k}`)
     const d = devs[Math.floor(r() * devs.length)]
     const score = round(between(r, 0.8, 0.97), 2)
-    const t = i.now - Math.round(between(r, 0.15, 6.9) * day)
+    // Tetap di dalam rentang grafik 7 hari (mulai tengah malam 6 hari lalu), jadi jumlah per hari = jumlah kejadian
+    const t = i.now - Math.round(between(r, 0.15, (i.now - (today - 6 * day)) / day - 0.01) * day)
     const durationMin = Math.round(between(r, 4, 95))
     return { id: `h-${k}`, device: d.id, deviceName: d.name, title: kindOf(d.type).title, detail: d.name, score, threshold: THRESHOLD, severity: score >= 0.9 ? 'critical' : 'warning', t, state: r() > 0.2 ? 'ditutup' : 'ditangani', handler: handlers[Math.floor(r() * handlers.length)], durationMin }
   }) : []
