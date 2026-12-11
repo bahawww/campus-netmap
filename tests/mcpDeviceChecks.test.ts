@@ -144,3 +144,25 @@ describe('MCP: aturan perangkat dan kabel sama dengan editor', () => {
     expect(utp).toBeGreaterThan(5)
   })
 })
+
+describe('MCP: validate_map per gedung dan ringkasan per jenis', () => {
+  it('building membatasi ke satu gedung (kabel ikut bila salah satu ujungnya di gedung itu); summary dihitung sebelum dipotong', () => {
+    const doc = baseDoc()
+    doc.getMap('buildings').set('B2', { id: 'B2', name: 'Gedung Lain', center: at(230, 10), outline: box(200, 0, 260, 20), zoom: 19, floors: [{ level: 0, name: 'Lantai 1' }] })
+    const dev = (id: string, b: string, x: number, ip: string) => doc.getMap('devices').set(id, { type: 'Feature', geometry: { type: 'Point', coordinates: at(x, 5) }, properties: { id, name: id, type: 'ap', building: b, level: 0, ip, room: 'Ruang Server' } })
+    for (let i = 0; i < 230; i++) dev(`X${i}`, 'B2', 201 + (i % 50), '10.9.9.9') // 229 IP ganda + 230 di luar ruangan
+    dev('A1', 'B1', 5, '10.1.1.1')
+    dev('A2', 'B1', 10, 'bukan-ip')
+    doc.getMap('links').set('LX', { id: 'LX', a: 'A1', b: 'X0', kind: 'utp' })
+    const all = validateMap(doc)
+    expect(all.truncated).toBe(true)
+    expect(all.warnings.length).toBe(200)
+    expect(all.warningCount).toBe(229 + 230 + 1 + 1)
+    expect(all.summary).toMatchObject({ duplicate_ip: 229, outside_room: 230, invalid_ip: 1, utp_length: 1 })
+    const one = validateMap(doc, { building: 'Gedung T' })
+    expect(one.truncated).toBe(false)
+    expect(one.building).toBe('B1')
+    expect(one.warnings.map((x) => `${x.id}:${x.type}`).sort()).toEqual(['A2:invalid_ip', 'LX:utp_length'])
+    expect(() => validateMap(doc, { building: 'Tidak Ada' })).toThrow()
+  })
+})

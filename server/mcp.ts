@@ -66,13 +66,14 @@ function server(user: TokenUser) {
   }, ({ query, building, type, limit }) => guard(() => findDevices(doc, query, { building, type, limit })))
   s.registerTool('get_links', {
     title: 'Kabel perangkat', annotations: READ,
-    description: 'Semua kabel satu perangkat: lawan sambungan, port, jenis kabel, dan panjang horizontal di peta (meter).',
+    description: 'Semua kabel satu perangkat: lawan sambungan, port, jenis kabel, lengthM (jalur mendatar di peta) dan cableM (panjang kabel ditambah naik/turun lantai, seperti editor), dalam meter.',
     inputSchema: { deviceId: z.string().min(1).max(200).describe('ID, nama, atau IP perangkat') },
   }, ({ deviceId }) => guard(() => getLinks(doc, deviceId)))
   s.registerTool('validate_map', {
     title: 'Periksa peta', annotations: READ,
-    description: 'Periksa seluruh peta dengan aturan validator server, ditambah: perangkat di luar ruangan, nama ruangan perangkat tidak cocok, IP atau nama ganda.',
-  }, () => guard(() => validateMap(doc)))
+    description: 'Periksa peta dengan aturan validator server, ditambah aturan tab Cek editor: perangkat di luar ruangan, nama ruangan perangkat tidak cocok, IP atau nama ganda, IP bukan IPv4, MAC salah, port penuh, kabel UTP > 90/100 m, dan ukuran anak tangga. Isi building untuk memeriksa satu gedung saja. summary = jumlah peringatan per jenis (dihitung sebelum daftar dipotong 200).',
+    inputSchema: { building: z.string().min(1).max(200).optional().describe('ID atau nama gedung; kosong = seluruh peta') },
+  }, ({ building }) => guard(() => validateMap(doc, { building })))
 
   s.registerTool('plan_changes', {
     title: 'Rencanakan suntingan (dry run)',

@@ -426,18 +426,18 @@ function cableM(w: Work, l: Obj): { flat: number; total: number } | null {
 const utpWarning = (m: number) => (m > 100 ? `${fmt(m, 1)} m, lewat batas UTP 100 m (pakai fiber atau tambah switch di tengah)` : m > 90 ? `${fmt(m, 1)} m, mendekati batas UTP 100 m` : '')
 /** Peringatan port penuh dan kabel UTP terlalu panjang untuk perangkat/kabel tertentu */
 function deviceLinkWarnings(w: Work, devIds: Set<string>, linkIds: Set<string>) {
-  const out: { kind: Kind; id: string; name: string; warning: string }[] = []
+  const out: { kind: Kind; id: string; name: string; warning: string; type: string }[] = []
   for (const id of devIds) {
     const d = w.get('devices', id)
     if (!d) continue
     const u = portUse(w, d)
-    if (u.over) out.push({ kind: 'devices', id, name: S(props(d).name), warning: `${u.used} port terpakai kabel, padahal hanya ${u.total} port` })
+    if (u.over) out.push({ kind: 'devices', id, name: S(props(d).name), warning: `${u.used} port terpakai kabel, padahal hanya ${u.total} port`, type: 'ports_over' })
   }
   for (const id of linkIds) {
     const l = w.get('links', id) as Obj | undefined
     if (!l || l.kind !== 'utp') continue
     const m = cableM(w, l), why = m ? utpWarning(m.total) : ''
-    if (why) out.push({ kind: 'links', id, name: S(l.label) || `${S(props(w.get('devices', S(l.a))).name)} ↔ ${S(props(w.get('devices', S(l.b))).name)}`, warning: `kabel UTP ${why}` })
+    if (why) out.push({ kind: 'links', id, name: S(l.label) || `${S(props(w.get('devices', S(l.a))).name)} ↔ ${S(props(w.get('devices', S(l.b))).name)}`, warning: `kabel UTP ${why}`, type: 'utp_length' })
   }
   return out
 }
@@ -866,11 +866,19 @@ export function getLinks(doc: Doc, device: string) {
 }
 
 /** Periksa seluruh peta: aturan validator server, perangkat di luar ruangan, nama ruangan perangkat tidak cocok, IP/nama ganda. */
-export function validateMap(doc: Doc) {
+// Entitas milik gedung `bid`: gedung itu sendiri, ruangan/perangkat/pintu/pin/tampilan dengan building = bid, kabel bila salah satu ujungnya di gedung itu
+function inBuilding(w: Work, k: Kind, key: string, v: unknown, bid: string) {
+  if (k === 'buildings') return key === bid
+  if (k === 'links') { const l = v as Obj; return [l?.a, l?.b].some((id) => props(w.get('devices', S(id))).building === bid) }
+  const o = v as Obj
+  return props(v).building === bid || o?.building === bid
+}
+export function validateMap(doc: Doc, opts: { building?: string } = {}) {
   const w = new Work(doc), errors: Obj[] = [], warnings: Obj[] = [], CAP = 200
+  const only = opts.building ? S(resolveBuilding(w, opts.building).id) : undefined
   for (const k of KINDS) for (const [key, v] of w.maps[k]) {
     const e = checkEntity(doc, k, key, v, v)
-    if (e && errors.length < CAP) errors.push({ kind: k, id: key, name: label(k, v), error: e })
+    if (e && (!only || inBuilding(w, k, key, v, only)) && errors.length < CAP) errors.push({ kind: k, id: key, name: label(k, v), error: e })
   }
   const flights = new Map<string, Obj[]>()
   for (const r of w.values('rooms')) { const p = props(r); if (p.kind === 'stair' && p.stair) flights.set(S(p.stair), [...(flights.get(S(p.stair)) ?? []), r as Obj]) }
@@ -879,22 +887,26 @@ export function validateMap(doc: Doc) {
     copies.forEach((r, i) => {
       const p = props(r), b = w.get('buildings', S(p.building)) as Building | undefined, to = copies[i + 1] ?? copies[i - 1]
       const sw = b && to ? stairWarning(b, roomRing(r), p, Number(p.level), Number(props(to).level)) : ''
-      if (sw) warnings.push({ kind: 'rooms', id: S(p.id), name: S(p.name), warning: `tangga: ${sw}` })
+      if (sw) warnings.push({ kind: 'rooms', id: S(p.id), name: S(p.name), warning: `tangga: ${sw}`, type: 'stair_size' })
     })
   }
   const seenIp = new Map<string, string>(), seenName = new Map<string, string>()
   for (const d of w.values('devices')) {
     const p = props(d), id = S(p.id)
     const hit = roomsAt(w, S(p.building), Number(p.level), pointOf(d))
-    if (!hit.length) warnings.push({ kind: 'devices', id, name: S(p.name), warning: 'perangkat di luar poligon ruangan mana pun' })
-    else if (!hit.some((r) => S(props(r).name) === S(p.room))) warnings.push({ kind: 'devices', id, name: S(p.name), warning: `room "${S(p.room)}" tidak cocok dengan ruangan di titiknya ("${S(props(hit[0]).name).trim()}")` })
+    if (!hit.length) warnings.push({ kind: 'devices', id, name: S(p.name), warning: 'perangkat di luar poligon ruangan mana pun', type: 'outside_room' })
+    else if (!hit.some((r) => S(props(r).name) === S(p.room))) warnings.push({ kind: 'devices', id, name: S(p.name), warning: `room "${S(p.room)}" tidak cocok dengan ruangan di titiknya ("${S(props(hit[0]).name).trim()}")`, type: 'room_mismatch' })
     const ip = S(p.ip)
-    if (ip && seenIp.has(ip)) warnings.push({ kind: 'devices', id, name: S(p.name), warning: `IP ${ip} sama dengan ${seenIp.get(ip)}` }); else seenIp.set(ip, S(p.name))
-    if (ip && !isIPv4(ip)) warnings.push({ kind: 'devices', id, name: S(p.name), warning: `IP "${ip}" tidak valid (bukan IPv4)` })
-    if (p.mac && !isMac(S(p.mac))) warnings.push({ kind: 'devices', id, name: S(p.name), warning: `MAC "${S(p.mac)}" tidak valid` })
+    if (ip && seenIp.has(ip)) warnings.push({ kind: 'devices', id, name: S(p.name), warning: `IP ${ip} sama dengan ${seenIp.get(ip)}`, type: 'duplicate_ip' }); else seenIp.set(ip, S(p.name))
+    if (ip && !isIPv4(ip)) warnings.push({ kind: 'devices', id, name: S(p.name), warning: `IP "${ip}" tidak valid (bukan IPv4)`, type: 'invalid_ip' })
+    if (p.mac && !isMac(S(p.mac))) warnings.push({ kind: 'devices', id, name: S(p.name), warning: `MAC "${S(p.mac)}" tidak valid`, type: 'invalid_mac' })
     const n = norm(p.name)
-    if (seenName.has(n)) warnings.push({ kind: 'devices', id, name: S(p.name), warning: `nama sama dengan perangkat ${seenName.get(n)} (rujuk dengan ID)` }); else seenName.set(n, id)
+    if (seenName.has(n)) warnings.push({ kind: 'devices', id, name: S(p.name), warning: `nama sama dengan perangkat ${seenName.get(n)} (rujuk dengan ID)`, type: 'duplicate_name' }); else seenName.set(n, id)
   }
   warnings.push(...deviceLinkWarnings(w, new Set(w.maps.devices.keys()), new Set(w.maps.links.keys())))
-  return { ok: !errors.length, counts: Object.fromEntries(KINDS.map((k) => [k, w.maps[k].size])), errors, warnings: warnings.slice(0, CAP), truncated: warnings.length > CAP }
+  const shown = only ? warnings.filter((x) => inBuilding(w, x.kind as Kind, S(x.id), w.get(x.kind as Kind, S(x.id)), only)) : warnings
+  // ringkasan per jenis dihitung sebelum dipotong, supaya agen tahu apa saja yang ada walau daftar dipotong 200
+  const summary: Record<string, number> = {}
+  for (const x of shown) summary[S(x.type)] = (summary[S(x.type)] ?? 0) + 1
+  return { ok: !errors.length, ...(only ? { building: only } : {}), counts: Object.fromEntries(KINDS.map((k) => [k, w.maps[k].size])), errors, warningCount: shown.length, summary, warnings: shown.slice(0, CAP), truncated: shown.length > CAP }
 }

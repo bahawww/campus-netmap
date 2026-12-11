@@ -124,8 +124,7 @@ test('simpan versi lalu kembalikan', async ({ page }) => {
       await visibleButton(page, 'Data & riwayat').click()
     } else {
       await visibleButton(page, 'Opsi sesi edit').click()
-      // Keyboard, bukan klik: di desktop menu ini tertutup panel Properti (lihat tes "menu Opsi sesi edit bisa diklik")
-      await page.getByRole('menuitem', { name: 'Data & riwayat' }).press('Enter')
+      await page.getByRole('menuitem', { name: 'Data & riwayat' }).click()
     }
     const summary = page.locator('summary', { hasText: 'Riwayat & versi' }).filter({ visible: true }).first()
     await summary.click()
@@ -163,13 +162,10 @@ test('simpan versi lalu kembalikan', async ({ page }) => {
   })
 })
 
-// Bug yang diketahui (desktop): menu "Opsi sesi edit" tergambar di belakang panel Properti, jadi item menu tidak bisa diklik
-// dengan mouse. Penyebab: kartu TopRight memakai map-float (backdrop-filter = stacking context), z-30 menu terkurung di dalamnya.
-// Perbaikan ada di src/components/editor/TopBar.tsx (di luar cakupan branch ini). Saat bug diperbaiki, tes ini akan
-// "lulus padahal ditandai gagal": hapus test.fail() di bawah.
+// Regresi (desktop): menu "Opsi sesi edit" dulu tergambar di belakang panel Properti (kartu map-float = stacking context,
+// z-30 menu terkurung di dalamnya), jadi item menu tidak bisa diklik dengan mouse. Diperbaiki dengan z-10 di pembungkus TopRight.
 test('menu Opsi sesi edit bisa diklik di desktop', async ({ page }) => {
   test.skip(isMobile(page), 'hanya desktop')
-  test.fail(true, 'bug diketahui: menu tertutup panel Properti')
   await openTwin(page, { b: LTT.id, floor: 0 })
   await enterEditor(page)
   await visibleButton(page, 'Opsi sesi edit').click()

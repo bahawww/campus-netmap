@@ -19,7 +19,7 @@ TL;DR: `npm test` menjalankan tes unit (vitest). `npm run test:e2e` menjalankan 
 |---|---|
 | `e2e/login.spec.ts` | Halaman tanpa sesi pindah ke `/login`. Sandi salah ditolak. Sandi benar masuk, `/api/me` = admin. |
 | `e2e/twin.spec.ts` | Buka digital twin dari navigasi. Ganti lantai LTT (Lantai 1 ke Lantai 2). Cari perangkat `AP 6`, hasilnya tampil di popup peta. |
-| `e2e/editor.spec.ts` | Masuk editor. Tambah AP, pindah AP, urungkan pindah, tambah kabel AP ke Switch 2, urungkan kabel, hapus AP. Simpan versi bernama, ubah data, lalu kembalikan versi. Satu tes ditandai `test.fail` untuk bug yang diketahui (lihat di bawah). |
+| `e2e/editor.spec.ts` | Masuk editor. Tambah AP, pindah AP, urungkan pindah, tambah kabel AP ke Switch 2, urungkan kabel, hapus AP. Simpan versi bernama, ubah data, lalu kembalikan versi. Tes `menu Opsi sesi edit bisa diklik di desktop` menjaga agar menu ⋮ tidak tertutup panel Properti lagi. |
 | `e2e/logout.spec.ts` | Login lewat form, keluar dari halaman Akun, sesi lama tidak berlaku lagi. |
 
 Setiap tes jalan di project `desktop` (1440 x 900) dan `mobile` (375 x 812).
@@ -74,8 +74,10 @@ Setelah mengubah kode `src/` atau `server/`, jalankan `npm run build` lagi sebel
 
 ## Bug yang diketahui
 
-- Desktop, editor: menu **Opsi sesi edit** tergambar di belakang panel Properti, jadi item **Data & riwayat** tidak bisa diklik dengan mouse. Keyboard (Tab lalu Enter) masih bisa. Penyebab: kartu bilah atas memakai `map-float` (backdrop-filter membuat stacking context), sehingga `z-30` menu terkurung. Perbaikan di `src/components/editor/TopBar.tsx`. Tes `menu Opsi sesi edit bisa diklik di desktop` ditandai `test.fail`. Di laporan `list` tes ini tampil dengan tanda ✘ tapi dihitung lulus, karena gagalnya memang diharapkan. Setelah bug diperbaiki, tes itu akan dilaporkan gagal; hapus `test.fail` di tes itu.
-- Data seed: `AP 3`, `AP 6`, dan `AP 26` memakai IP yang sama (`10.0.1.13`).
+Belum ada. Dua bug yang ditemukan saat E2E pertama sudah diperbaiki:
+
+- Desktop, editor: menu **Opsi sesi edit** dulu tergambar di belakang panel Properti (kartu `map-float` memakai backdrop-filter sehingga membuat stacking context, dan `z-30` menu terkurung). Perbaikan: `z-10` di pembungkus bilah kanan atas (`src/components/editor/TopBar.tsx`).
+- Data seed: beberapa perangkat (misalnya `AP 3`, `AP 6`, `AP 26`) dulu memakai IP yang sama. Sekarang semua IP seed unik, dijaga `tests/seedData.test.ts`. Database yang sudah terisi dari seed lama tidak ikut berubah.
 
 ## CI
 
