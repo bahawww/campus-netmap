@@ -175,7 +175,7 @@ export default function TopologyTree({ data, onGraph }: { data: Data; onGraph: (
   const [showAp, setShowAp] = useState(false)
   // Perangkat yang dipilih di tempat lain (peta, palette) juga terpilih di pohon
   const picked = useMapStore((m) => m.selectedId)
-  const [sel, setSel] = useState<string | null>(picked)
+  const [sel, setSel] = useState<string | null>(phone ? null : picked) // ponsel: lembar detail tidak membuka sendiri saat masuk
   const [seen, setSeen] = useState(picked)
   if (picked !== seen) { setSeen(picked); setSel(picked) }
   const [folded, setFolded] = useState<Set<string>>(new Set())
@@ -317,7 +317,7 @@ export default function TopologyTree({ data, onGraph }: { data: Data; onGraph: (
         {legend('Putus', s.lineBroken)}
       </div>
       {phone && (
-        <BottomSheet isOpen={!!selDev} onOpenChange={(v) => !v && setSel(null)} label="Detail perangkat" height="60dvh">
+        <BottomSheet isOpen={!!selDev} onOpenChange={(v) => { if (!v) { setSel(null); if (picked === sel) useMapStore.getState().select(null) } }} label="Detail perangkat" height="60dvh">
           {detail}
         </BottomSheet>
       )}

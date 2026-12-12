@@ -568,7 +568,7 @@ export default function DeviceDetailPane({ id, onClose }: { id: string; onClose:
             )}
             <Meta
               // M7: lokasi boleh dua baris di ponsel (pindah utuh, bukan patah di tengah kata); H16: tanpa akhiran (salin)
-              className="flex-1 max-sm:flex-wrap"
+              className="flex-1 max-sm:flex-wrap max-sm:[&>span]:shrink max-sm:[&>span]:whitespace-normal"
               items={[d.info.role, `${stripCopy(d.device.buildingName)} ${stripCopy(d.device.floorName)}`, stripCopy(d.device.room)]}
             />
           </span>

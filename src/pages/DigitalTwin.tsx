@@ -722,7 +722,7 @@ function TwinBody() {
   // Editor desktop: rail lantai (44) di kiri kolom Properti (atau di tepi bila Properti disembunyikan) + jarak 12
   // Rail dan kontrol mengikuti kolom kanan yang benar-benar tampil; padding peta tetap supaya peta tidak bergeser saat memilih
   const edRailRight = edPanel ? 320 : 12
-  const edPad = inspHidden && !help ? 12 : 320
+  const edPad = inspHidden && !edPanel ? 12 : 320
   const padRight = edDesk ? (buildingId ? edPad + 56 : edPad - 12) : inspVisible ? 396 : 0 // kartu inspektor 320 + jarak 12 + pil lantai 64
   const showFollow = followId !== null && !!followed
   const showBottomDock = showFollow || editing || (sim && !editing) || (replay && !editing) || ((diffActive || restoreLocked) && !editing)
@@ -795,7 +795,7 @@ function TwinBody() {
           </div>
         </>
       )}
-      {buildingId && (!mobile || !editing || edTab === null) && <FloorSwitcher floors={(data.buildings.find((b) => b.id === buildingId) ?? data.buildings[0]).floors} right={edDesk ? edRailRight : undefined} mobileEdit={mobile && editing} />}
+      {buildingId && (!mobile || !editing || edTab === null) && <FloorSwitcher floors={(data.buildings.find((b) => b.id === buildingId) ?? data.buildings[0]).floors} right={edDesk ? edRailRight : undefined} below={edDesk && !edPanel ? 280 : undefined} mobileEdit={mobile && editing} />}
     </div>
   )
 
