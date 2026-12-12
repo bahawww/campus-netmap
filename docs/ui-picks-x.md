@@ -47,3 +47,8 @@
 - Menu "Log" di grup Insiden; ponsel: sub-menu Alarm | Log. Tab Perangkat (syslog + perangkat mati/hidup), Aktivitas pengguna dan Perubahan peta (dari log audit, admin saja).
 - Penerima syslog UDP mati secara bawaan (`NETMAP_SYSLOG_PORT`). Isi pesan syslog hanya terlihat editor ke atas; viewer hanya melihat mati/hidup.
 - Chip filter memakai Popover + FacetList yang sudah ada (bukan PowerSearch): tingkat, gedung, teks, rentang.
+
+## Terminal web F (Konsol, tahap 1)
+- Tab "Konsol" di detail perangkat, admin saja (klien dan server). Perintah tetap: ping, ping uplink, traceroute, cek port 22/23/80/443, nama DNS balik; argv tanpa shell, IP dari data peta dan harus alamat IP sah, tiap jalankan masuk audit.
+- "Ping gateway/Traceroute ke core" di mockup diganti dengan yang benar-benar bisa dijalankan dari server NetTwin. Tidak ada shell, SSH, atau "Minta akses tulis".
+- `traceroute` bergantung pada ketersediaannya di server; bila tidak ada, keluaran mengatakannya.

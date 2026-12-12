@@ -22,6 +22,8 @@ import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Table } from '@astryxdesign/core/Table'
 import { Tab, TabList } from '@astryxdesign/core/TabList'
+import { DeviceConsole } from '../components/DeviceConsole'
+import { usePhone } from '../shell/phone'
 import { toast } from '../toast'
 import { retryData, useDataStore } from '../dataStore'
 import { AreaChart } from '../formwork/AreaChart'
@@ -33,7 +35,7 @@ import { authed } from '../live'
 import { useMetrics } from '../metrics/client'
 import type { DeviceDetail as Detail, Health } from '../metrics/types'
 import { nearlyFull, portUsage } from '../ports'
-import { onLinkClick } from '../router'
+import { onLinkClick, useQueryState } from '../router'
 import { useMapStore } from '../store'
 import { cx } from '../ui'
 import { num, pct, unit } from '../format'
@@ -214,6 +216,7 @@ function ActiveAlarmBanner({ id }: { id: string }) {
   const alarms = useAlarms((s) => s.active)
   const role = useMe((s) => s.role)
   const alarm = alarms.find((a) => a.device === id && a.state !== 'resolved')
+  const phone = usePhone()
   const pend = usePending((s) => s.ops.find((o) => o.target === `alarm:${alarm?.id}`))
   if (!alarm) return null
 
@@ -229,6 +232,13 @@ function ActiveAlarmBanner({ id }: { id: string }) {
   const failed = pend?.status === 'failed'
   const title = open ? 'Alarm terbuka' : alarm.suppressed ? 'Diredam pemeliharaan' : `Ditangani${alarm.ack_by ? ` oleh ${alarm.ack_by}` : ''}`
 
+  const actions = (
+    <span className="flex flex-wrap items-center gap-2">
+      {open && canEdit(role) && <Button size="sm" variant="primary" label="Tangani" onClick={handleAck} />}
+      <Button size="sm" variant="secondary" label="Buka di Alarm" href="/alarm" as={SpaLink} />
+    </span>
+  )
+
   return (
     <div role="region" data-pending={pend?.status} aria-label="Status alarm perangkat">
       <Banner
@@ -239,14 +249,11 @@ function ActiveAlarmBanner({ id }: { id: string }) {
           <span className="flex flex-col gap-1">
             <span>{alarm.note || `Gangguan aktif (${alarmKindLabel(alarm.kind)})`}</span>
             {failed && <span className="text-(--color-error)">Gagal menandai ditangani: {pend?.error}</span>}
+            {/* Ponsel: tombol di bawah teks; di samping, judulnya tinggal selebar beberapa huruf */}
+            {phone && actions}
           </span>
         }
-        endContent={
-          <span className="flex flex-wrap items-center gap-2">
-            {open && canEdit(role) && <Button size="sm" variant="primary" label="Tangani" onClick={handleAck} />}
-            <Button size="sm" variant="secondary" label="Buka di Alarm" href="/alarm" as={SpaLink} />
-          </span>
-        }
+        endContent={phone ? undefined : actions}
       />
     </div>
   )
@@ -466,6 +473,10 @@ export default function DeviceDetailPane({ id, onClose }: { id: string; onClose:
   const { d, missing, error, retry } = useDetail(id)
   const maint = useAlarms((s) => s.maint)
   const [copied, setCopied] = useState(false)
+  // Konsol hanya untuk admin (server juga menolak selain admin)
+  const admin = useMe((st) => st.role) === 'admin'
+  const [tabParam, setTab] = useQueryState<'ringkasan' | 'konsol'>('tab', 'ringkasan', ['ringkasan', 'konsol'])
+  const tab = admin ? tabParam : 'ringkasan'
 
   const mapHref = `/digital-twin?node=${encodeURIComponent(id)}`
   const toMap = <Button size="md" variant="secondary" icon={<MapIcon aria-hidden="true" className="size-4" />} label="Lihat di peta" href={mapHref} as={SpaLink} />
@@ -567,6 +578,14 @@ export default function DeviceDetailPane({ id, onClose }: { id: string; onClose:
 
       <ActiveAlarmBanner id={id} />
 
+      {admin && (
+        <TabList role="tablist" aria-label="Bagian detail perangkat" value={tab} onChange={(v) => setTab(v as 'ringkasan' | 'konsol')}>
+          <Tab value="ringkasan" label="Ringkasan" />
+          <Tab value="konsol" label="Konsol" />
+        </TabList>
+      )}
+
+      {tab === 'konsol' ? <DeviceConsole key={id} id={id} name={d.device.name} /> : (<>
       <StatStrip
         fit
         label={`Ringkasan ${d.device.name}`}
@@ -632,6 +651,7 @@ export default function DeviceDetailPane({ id, onClose }: { id: string; onClose:
           <PortSummary id={id} name={d.device.name} />
         </MetadataList>
       </Panel>
+      </>)}
     </div>
   )
 }
