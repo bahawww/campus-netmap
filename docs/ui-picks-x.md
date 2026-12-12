@@ -10,3 +10,7 @@
 
 ## Profil R
 - "Ubah nama tampil" dan "terakhir diganti" di mockup butuh backend baru: tidak dibuat (nama tampil baca saja).
+
+## Dropdown R
+- Segmen status berlabel "Waspada" (bukan "Peringatan") supaya muat di 375 px; "Tanpa data" hanya muncul bila ada perangkat tanpa data.
+- Menu akun memakai popover (bukan menu) agar baris Tema bisa berupa tiga tombol ikon.

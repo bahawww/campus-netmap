@@ -1,18 +1,22 @@
 // Inventaris perangkat (/perangkat, /perangkat/:id): panel terbelah. Kiri daftar dengan faset tersinkron URL (status, jenis
 // termasuk Server, gedung, port, pencarian, urutan), kanan detail perangkat terpilih (DeviceDetail). Status live dari
 // useDataStore + useLiveDevices; metrik dari /api/metrics.
-import { Fragment, Suspense, lazy, useId, useMemo, useRef, useState, type AnchorHTMLAttributes } from 'react'
-import { ArrowDown, ArrowUp, ChevronRight, RotateCcw, Search } from '../icons'
+import { Fragment, Suspense, lazy, useMemo, useRef, useState, type AnchorHTMLAttributes } from 'react'
+import { ArrowDown, ArrowUp, ChevronDown, Search, SlidersHorizontal, X } from '../icons'
 import { useAlarms } from '../alarms'
-import { Badge } from '@astryxdesign/core/Badge'
+import { BottomSheet } from '@astryxdesign/core/BottomSheet'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { IconButton } from '@astryxdesign/core/IconButton'
-import { Selector } from '@astryxdesign/core/Selector'
-import { Tab, TabList } from '@astryxdesign/core/TabList'
+import { DropdownMenu } from '@astryxdesign/core/DropdownMenu'
+import { Popover } from '@astryxdesign/core/Popover'
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
+import { ToggleButton } from '@astryxdesign/core/ToggleButton'
 import { TextInput } from '@astryxdesign/core/TextInput'
+import { colorVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex'
+import * as stylex from '@stylexjs/stylex'
 import DeviceIcon from '../components/DeviceIcon'
 import { DeviceStatus, type DeviceStatusTone } from '../components/DeviceStatus'
 import { PageHeader } from '../components/PageHeader'
@@ -20,7 +24,8 @@ import { ListRow, Meta } from '../components/Row'
 import { ListSkeleton, SplitEmpty, SplitOption, SplitPane } from '../components/SplitPane'
 import { PanelSkeleton } from '../components/Skeletons'
 import { DataState } from '../components/DataState'
-import { cx } from '../ui'
+import { FacetList, type FacetOption } from '../components/FacetList'
+import { usePhone } from '../shell/phone'
 import { retryData, useDataStore } from '../dataStore'
 import { countStatus, effStatus, useLiveDevices, type St } from '../live'
 import { refreshMetrics, useMetrics } from '../metrics/client'
@@ -43,8 +48,7 @@ const TYPE_LABEL: Record<string, string> = {
   server: 'Server',
 }
 
-type StatusFilter = 'all' | St
-type TypeFilter = 'all' | 'router' | 'switch' | 'ap' | 'server'
+type StatusFilter = 'all' | St | 'warn'
 type PortFilter = 'all' | 'full'
 type SortKey = 'name' | 'status' | 'latency' | 'loss' | 'score' | 'port'
 type SortOrder = 'asc' | 'desc'
@@ -58,8 +62,11 @@ const SORT_LABEL: Record<SortKey, string> = {
   port: 'Port',
 }
 
-const STATUS_VALS = ['all', 'up', 'down', 'none'] as const
-const TYPE_VALS = ['all', 'router', 'switch', 'ap', 'server'] as const
+const STATUS_VALS = ['all', 'up', 'warn', 'down', 'none'] as const
+const TYPE_VALS = ['router', 'switch', 'ap', 'server'] as const
+const STATUS_LABEL: Record<StatusFilter, string> = { all: 'Semua', up: 'Hidup', warn: 'Waspada', down: 'Mati', none: 'Tanpa data' }
+// Nilai multi-pilih di URL dipisah koma: ?gedung=a,d
+const csv = (v: string) => v.split(',').filter(Boolean)
 const PORT_VALS = ['all', 'full'] as const
 const SORT_VALS = ['name', 'status', 'latency', 'loss', 'score', 'port'] as const
 const DIR_VALS = ['asc', 'desc'] as const
@@ -90,6 +97,22 @@ interface DeviceRow {
   portUse?: PortUse
 }
 
+const styles = stylex.create({
+  header: { display: 'flex', flexDirection: 'column', gap: spacingVars['--spacing-2'] },
+  chips: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: spacingVars['--spacing-1'] },
+  chip: { display: 'inline-flex', alignItems: 'center', gap: 2, maxWidth: '100%' },
+  chipLabel: { display: 'inline-block', maxWidth: 190, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  sort: { marginInlineStart: 'auto' },
+  popover: { padding: spacingVars['--spacing-2'] },
+  toggle: { borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-border'] },
+  toggleOn: { borderColor: colorVars['--color-accent'] },
+  sheet: { display: 'flex', flexDirection: 'column', gap: spacingVars['--spacing-4'], padding: spacingVars['--spacing-4'] },
+  sheetHead: { display: 'flex', alignItems: 'center', justifyContent: 'space-between' },
+  title: { fontSize: 16, fontWeight: 600, color: colorVars['--color-text-primary'] },
+  label: { fontSize: 12, color: colorVars['--color-text-secondary'], marginBlockEnd: spacingVars['--spacing-1'] },
+  foot: { position: 'sticky', bottom: 0, display: 'grid', paddingBlock: spacingVars['--spacing-2'], backgroundColor: colorVars['--color-background-surface'] },
+})
+
 export default function Devices({ id }: { id?: string }) {
   const devs = useMetrics((s) => s.devices)
   const metricsErr = useMetrics((s) => s.error)
@@ -100,7 +123,7 @@ export default function Devices({ id }: { id?: string }) {
 
   // Semua filter & urutan tersinkron ke URL agar bertahan saat Back/Forward
   const [statusFilter, setStatusFilter] = useQueryState<StatusFilter>('status', 'all', STATUS_VALS)
-  const [typeFilter, setTypeFilter] = useQueryState<TypeFilter>('jenis', 'all', TYPE_VALS)
+  const [typeFilter, setTypeFilter] = useQueryState<string>('jenis', '')
   const [buildingFilter, setBuildingFilter] = useQueryState<string>('gedung', '')
   const [portFilter, setPortFilter] = useQueryState<PortFilter>('port', 'all', PORT_VALS)
   const [q, setQ] = useQueryState<string>('q', '')
@@ -172,54 +195,71 @@ export default function Devices({ id }: { id?: string }) {
     [data, mapDevs, live],
   )
 
-  const activeBuilding = buildings.some((b) => b.id === buildingFilter) ? buildingFilter : ''
+  const activeTypes = csv(typeFilter).filter((t) => (TYPE_VALS as readonly string[]).includes(t))
+  const activeBuildings = csv(buildingFilter).filter((v) => buildings.some((b) => b.id === v))
 
-  const rows = useMemo(() => {
-    const kw = q.trim().toLowerCase()
-    const filtered = all.filter((d) => {
-      if (statusFilter !== 'all' && d.st !== statusFilter) return false
-      if (typeFilter !== 'all' && d.type !== typeFilter) return false
-      if (activeBuilding && d.building !== activeBuilding) return false
-      if (portFilter === 'full' && (!d.portUse || !nearlyFull(d.portUse))) return false
-      if (kw && !`${d.name} ${d.ip} ${d.id} ${d.location}`.toLowerCase().includes(kw)) return false
-      return true
-    })
+  // Tiap faset menghitung dari saringan LAIN, supaya angkanya menjawab "kalau ini saya pilih, ada berapa"
+  const kw = q.trim().toLowerCase()
+  const passes = (d: DeviceRow, skip?: 'status' | 'jenis' | 'gedung') => {
+    if (skip !== 'status' && statusFilter !== 'all' && (statusFilter === 'warn' ? d.statusTone !== 'warning' : d.st !== statusFilter)) return false
+    if (skip !== 'jenis' && activeTypes.length && !activeTypes.includes(d.type)) return false
+    if (skip !== 'gedung' && activeBuildings.length && !activeBuildings.includes(d.building)) return false
+    if (portFilter === 'full' && (!d.portUse || !nearlyFull(d.portUse))) return false
+    return !kw || `${d.name} ${d.ip} ${d.id} ${d.location}`.toLowerCase().includes(kw)
+  }
+  const facet = (key: 'jenis' | 'gedung', value: string, label: string): FacetOption => {
+    const hit = all.filter((d) => (key === 'jenis' ? d.type : d.building) === value && passes(d, key))
+    return { value, label, total: hit.length, down: hit.filter((d) => d.st === 'down').length }
+  }
+  const typeOptions = TYPE_VALS.map((t) => facet('jenis', t, TYPE_LABEL[t]!))
+  const buildingOptions = buildings.map((b) => facet('gedung', b.id, b.name))
+  const statusBase = all.filter((d) => passes(d, 'status'))
+  const statusCount: Record<StatusFilter, number> = {
+    all: statusBase.length,
+    up: statusBase.filter((d) => d.st === 'up').length,
+    warn: statusBase.filter((d) => d.statusTone === 'warning').length,
+    down: statusBase.filter((d) => d.st === 'down').length,
+    none: statusBase.filter((d) => d.st === 'none').length,
+  }
 
-    const mult = sortDir === 'asc' ? 1 : -1
-    return [...filtered].sort((a, b) => {
-      let cmp = 0
-      if (sortBy === 'name') {
-        cmp = a.name.localeCompare(b.name)
-      } else if (sortBy === 'status') {
-        cmp = STATUS_RANK[a.statusTone] - STATUS_RANK[b.statusTone]
-      } else if (sortBy === 'latency') {
-        const av = a.st === 'down' ? Number.POSITIVE_INFINITY : (a.latencyMs ?? -1)
-        const bv = b.st === 'down' ? Number.POSITIVE_INFINITY : (b.latencyMs ?? -1)
-        cmp = av - bv
-      } else if (sortBy === 'loss') {
-        cmp = (a.lossPct ?? -1) - (b.lossPct ?? -1)
-      } else if (sortBy === 'score') {
-        cmp = (a.score ?? -1) - (b.score ?? -1)
-      } else if (sortBy === 'port') {
-        cmp = (a.portUse?.pct ?? -1) - (b.portUse?.pct ?? -1)
-      }
-      return cmp !== 0 ? cmp * mult : a.name.localeCompare(b.name)
-    })
-  }, [all, statusFilter, typeFilter, activeBuilding, portFilter, q, sortBy, sortDir])
+  const filtered = all.filter((d) => passes(d))
+  const mult = sortDir === 'asc' ? 1 : -1
+  const rows = filtered.sort((a, b) => {
+    let cmp = 0
+    if (sortBy === 'name') {
+      cmp = a.name.localeCompare(b.name)
+    } else if (sortBy === 'status') {
+      cmp = STATUS_RANK[a.statusTone] - STATUS_RANK[b.statusTone]
+    } else if (sortBy === 'latency') {
+      const av = a.st === 'down' ? Number.POSITIVE_INFINITY : (a.latencyMs ?? -1)
+      const bv = b.st === 'down' ? Number.POSITIVE_INFINITY : (b.latencyMs ?? -1)
+      cmp = av - bv
+    } else if (sortBy === 'loss') {
+      cmp = (a.lossPct ?? -1) - (b.lossPct ?? -1)
+    } else if (sortBy === 'score') {
+      cmp = (a.score ?? -1) - (b.score ?? -1)
+    } else if (sortBy === 'port') {
+      cmp = (a.portUse?.pct ?? -1) - (b.portUse?.pct ?? -1)
+    }
+    return cmp !== 0 ? cmp * mult : a.name.localeCompare(b.name)
+  })
 
   const warn = all.filter((d) => d.score !== null && d.score >= 0.8).length
 
-  const advancedActive = (typeFilter !== 'all' ? 1 : 0) + (activeBuilding ? 1 : 0) + (portFilter !== 'all' ? 1 : 0)
-  const hasFilters = statusFilter !== 'all' || advancedActive > 0 || !!q.trim()
-  const [advancedOpen, setAdvancedOpen] = useState(advancedActive > 0)
-  const advancedId = useId()
+  const activeCount = (activeTypes.length ? 1 : 0) + (activeBuildings.length ? 1 : 0) + (portFilter !== 'all' ? 1 : 0)
+  const phone = usePhone()
+  const [sheetOpen, setSheetOpen] = useState(false)
 
   const resetFilters = () => {
     setStatusFilter('all')
-    setTypeFilter('all')
+    setTypeFilter('')
     setBuildingFilter('')
     setPortFilter('all')
     setQ('')
+  }
+  const setSort = (k: SortKey) => {
+    setSortBy(k)
+    setSortDir(k === 'name' || k === 'status' ? 'asc' : 'desc')
   }
 
   // Seleksi hidup di URL (/perangkat/:id); filter di query string ikut terbawa saat berpindah perangkat
@@ -228,7 +268,7 @@ export default function Devices({ id }: { id?: string }) {
   const closeDetail = () => navigate(`/perangkat${search}`)
   const detailRef = useRef<HTMLElement | null>(null)
   const listRef = useRef<HTMLDivElement>(null)
-  const ids = useMemo(() => rows.map((d) => d.id), [rows])
+  const ids = rows.map((d) => d.id)
   const nav = useSplitNav({
     ids,
     selectedId: id ?? null,
@@ -241,8 +281,21 @@ export default function Devices({ id }: { id?: string }) {
 
   const crumbs = [{ label: 'Jaringan kampus', href: '/' }, { label: 'Perangkat', href: id ? `/perangkat${search}` : undefined }, ...(id ? [{ label: all.find((d) => d.id === id)?.name ?? metricsById.get(id)?.name ?? id }] : [])] // H15: nama, bukan ID
 
+  const facets = [
+    { key: 'Jenis', options: typeOptions, selected: activeTypes, set: (v: string[]) => setTypeFilter(v.join(',')) },
+    { key: 'Gedung', options: buildingOptions, selected: activeBuildings, set: (v: string[]) => setBuildingFilter(v.join(',')) },
+  ]
+  const chipText = (f: (typeof facets)[number]) => (f.selected.length ? `${f.key}: ${f.options.filter((o) => f.selected.includes(o.value)).map((o) => o.label).join(', ')}` : f.key)
+  const removeButton = (label: string, onClick: () => void) => (
+    <IconButton size="sm" variant="ghost" label={`Hapus saringan ${label}`} icon={<X aria-hidden="true" className="size-3.5" />} onClick={onClick} />
+  )
+  const sortArrow = sortDir === 'asc' ? <ArrowUp aria-hidden="true" className="size-4" /> : <ArrowDown aria-hidden="true" className="size-4" />
+  // "Tanpa data" hanya muncul bila memang ada, supaya segmen tetap muat
+  const segments = STATUS_VALS.filter((v) => v !== 'none' || statusCount.none > 0 || statusFilter === 'none')
+  const portCheckbox = <CheckboxInput label="Port hampir penuh" value={portFilter === 'full'} onChange={(on) => setPortFilter(on ? 'full' : 'all')} />
+
   const listHeader = (
-    <>
+    <div {...stylex.props(styles.header)}>
       <div className="flex items-baseline justify-between gap-2">
         <span className="text-body font-title text-(--color-fg)">Daftar perangkat</span>
         {data && (
@@ -263,92 +316,109 @@ export default function Devices({ id }: { id?: string }) {
         onChange={setQ}
         onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); nav.focusList() } }}
       />
-      {/* Ditarik sebesar padding tab supaya teks tab pertama segaris dengan label daftar */}
-      <div className="-ms-(--spacing-3) scroll-fade-x">
-        <TabList role="tablist" aria-label="Saring status" value={statusFilter} onChange={(v) => setStatusFilter(v as StatusFilter)} size="sm">
-          <Tab value="all" label="Semua" />
-          <Tab value="up" label="Online" />
-          <Tab value="down" label="Mati" />
-          <Tab value="none" label="Tanpa data" />
-        </TabList>
+      <div className="scroll-fade-x">
+        <SegmentedControl label="Saring status" value={statusFilter} onChange={(v) => setStatusFilter(v as StatusFilter)} size="sm" layout={phone ? 'hug' : 'fill'}>
+          {segments.map((v) => (
+            <SegmentedControlItem key={v} value={v} label={`${STATUS_LABEL[v]} ${statusCount[v]}`} />
+          ))}
+        </SegmentedControl>
       </div>
-      {/* Baris disclosure selebar header: hover sampai tepi, garis rambut header tepat di bawahnya */}
-      <div className="-mx-(--split-x) -mb-3 flex flex-col">
-        <div className="flex items-center">
-          <button
-            type="button"
-            aria-expanded={advancedOpen}
-            aria-controls={advancedId}
-            onClick={() => setAdvancedOpen((v) => !v)}
-            className="flex min-h-10 min-w-0 flex-1 items-center gap-2 px-(--split-x) py-2 text-left text-body text-(--color-fg) transition-[background-color] duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--color-accent)"
-          >
-            <ChevronRight
-              aria-hidden="true"
-              className={cx('size-4 shrink-0 text-(--color-muted) transition-[rotate] duration-(--motion-dur-fast) ease-(--motion-ease-out) motion-reduce:transition-none', advancedOpen && 'rotate-90')}
-            />
-            <span className="truncate">Jenis, gedung, urutan</span>
-            {advancedActive > 0 && (
-              <span className="shrink-0">
-                <Badge label={String(advancedActive)} />
-                <span className="sr-only"> filter aktif</span>
-              </span>
-            )}
-          </button>
-          {hasFilters && (
-            <span className="shrink-0 pr-[calc(var(--split-x)_-_0.75rem)]">
-              <Button size="sm" variant="ghost" label="Reset" icon={<RotateCcw aria-hidden="true" className="size-4 shrink-0" />} onClick={resetFilters} />
+      <div {...stylex.props(styles.chips)}>
+        {phone ? (
+          <Button size="sm" variant="secondary" label={activeCount ? `Filter ${activeCount}` : 'Filter'} icon={<SlidersHorizontal aria-hidden="true" className="size-4" />} onClick={() => setSheetOpen(true)} />
+        ) : (
+          facets.map((f) => (
+            <span key={f.key} {...stylex.props(styles.chip)}>
+              <Popover
+                label={`Saring ${f.key.toLowerCase()}`}
+                placement="below"
+                alignment="start"
+                width={320}
+                content={<div {...stylex.props(styles.popover)}><FacetList label={f.key} options={f.options} selected={f.selected} onChange={f.set} /></div>}
+              >
+                <Button size="sm" variant={f.selected.length ? 'secondary' : 'ghost'} label={chipText(f)} endContent={<ChevronDown aria-hidden="true" className="size-4" />}>
+                  <span {...stylex.props(styles.chipLabel)}>{chipText(f)}</span>
+                </Button>
+              </Popover>
+              {f.selected.length > 0 && removeButton(f.key, () => f.set([]))}
             </span>
-          )}
-        </div>
-        <div id={advancedId} hidden={!advancedOpen} className="enter grid grid-cols-2 gap-2 rule-t px-(--split-x) py-3">
-        <Selector
-          label="Filter jenis"
-          isLabelHidden
-          value={typeFilter}
-          onChange={(v) => setTypeFilter((v ?? 'all') as TypeFilter)}
-          options={[{ value: 'all', label: 'Semua jenis' }, ...TYPE_VALS.filter((t) => t !== 'all').map((t) => ({ value: t, label: TYPE_LABEL[t] }))]}
-        />
-        <Selector
-          label="Filter gedung"
-          isLabelHidden
-          isDisabled={!data}
-          value={activeBuilding || 'all'}
-          onChange={(v) => setBuildingFilter(!v || v === 'all' ? '' : v)}
-          options={[
-            { value: 'all', label: 'Semua gedung' },
-            ...buildings.map((b) => ({ value: b.id, label: `${b.name} (${b.total}${b.down ? `, ${b.down} mati` : ''})` })),
-          ]}
-        />
-        <div className="flex items-center gap-1">
-          <Selector
-            label="Urutkan menurut"
-            isLabelHidden
-            value={sortBy}
-            onChange={(v) => {
-              const k = (v ?? 'name') as SortKey
-              setSortBy(k)
-              setSortDir(k === 'name' || k === 'status' ? 'asc' : 'desc')
-            }}
-            options={SORT_VALS.map((k) => ({ value: k, label: SORT_LABEL[k] }))}
-          />
-          <IconButton
-            label={sortDir === 'asc' ? 'Urutan naik, ganti ke turun' : 'Urutan turun, ganti ke naik'}
-            icon={sortDir === 'asc' ? <ArrowUp aria-hidden="true" className="size-4" /> : <ArrowDown aria-hidden="true" className="size-4" />}
-            onClick={() => setSortDir(sortDir === 'asc' ? 'desc' : 'asc')}
-            className="shrink-0"
-          />
-        </div>
-        {/* Label satu baris: di 1024 (rail + daftar sempit) kolomnya ±150px dan label sempat terbelah dua */}
-        <div className="flex min-w-0 items-center whitespace-nowrap">
-          <CheckboxInput
-            label="Port hampir penuh"
-            value={portFilter === 'full'}
-            onChange={(checked) => setPortFilter(checked ? 'full' : 'all')}
-          />
-        </div>
-        </div>
+          ))
+        )}
+        {phone && facets.filter((f) => f.selected.length).map((f) => (
+          <span key={f.key} {...stylex.props(styles.chip)}>
+            <span {...stylex.props(styles.chipLabel)}>{chipText(f)}</span>
+            {removeButton(f.key, () => f.set([]))}
+          </span>
+        ))}
+        {!phone && (
+          <span {...stylex.props(styles.sort)}>
+            <DropdownMenu
+              button={{ size: 'sm', variant: 'ghost', label: `Urut: ${SORT_LABEL[sortBy]}, ${sortDir === 'asc' ? 'naik' : 'turun'}`, icon: sortArrow, children: SORT_LABEL[sortBy] }}
+              alignment="end"
+              items={[
+                ...SORT_VALS.map((k) => ({ id: k, label: SORT_LABEL[k], endContent: k === sortBy ? <span aria-label="dipakai">✓</span> : undefined, onClick: () => setSort(k) })),
+                { type: 'divider' as const },
+                { id: 'asc', label: 'Naik', endContent: sortDir === 'asc' ? <span aria-label="dipakai">✓</span> : undefined, onClick: () => setSortDir('asc') },
+                { id: 'desc', label: 'Turun', endContent: sortDir === 'desc' ? <span aria-label="dipakai">✓</span> : undefined, onClick: () => setSortDir('desc') },
+              ]}
+            />
+          </span>
+        )}
       </div>
-    </>
+      {!phone && (
+        <div className="flex items-center justify-between gap-2">
+          {portCheckbox}
+          {(activeCount > 0 || statusFilter !== 'all' || !!kw) && <Button size="sm" variant="ghost" label="Hapus semua" onClick={resetFilters} />}
+        </div>
+      )}
+      {phone && (
+        <BottomSheet isOpen={sheetOpen} onOpenChange={setSheetOpen} label="Filter" height="tall">
+          <div {...stylex.props(styles.sheet)}>
+            <div {...stylex.props(styles.sheetHead)}>
+              <h2 {...stylex.props(styles.title)}>Filter</h2>
+              <Button size="sm" variant="ghost" label="Reset" onClick={resetFilters} />
+            </div>
+            <div>
+              <p {...stylex.props(styles.label)}>Status</p>
+              <div {...stylex.props(styles.chips)}>
+                {segments.map((v) => (
+                  <ToggleButton key={v} size="sm" xstyle={[styles.toggle, statusFilter === v && styles.toggleOn]} label={`${STATUS_LABEL[v]} ${statusCount[v]}`} isPressed={statusFilter === v} onPressedChange={() => setStatusFilter(v)} />
+                ))}
+              </div>
+            </div>
+            <div>
+              <p {...stylex.props(styles.label)}>Jenis</p>
+              <div {...stylex.props(styles.chips)}>
+                {typeOptions.map((o) => {
+                  const on = activeTypes.includes(o.value)
+                  return (
+                    <ToggleButton key={o.value} size="sm" xstyle={[styles.toggle, on && styles.toggleOn]} label={`${o.label} ${o.total}`} isPressed={on} isDisabled={!o.total && !on}
+                      onPressedChange={() => setTypeFilter((on ? activeTypes.filter((t) => t !== o.value) : [...activeTypes, o.value]).join(','))} />
+                  )
+                })}
+              </div>
+            </div>
+            <div>
+              <p {...stylex.props(styles.label)}>Gedung</p>
+              <FacetList label="Gedung" options={buildingOptions} selected={activeBuildings} onChange={(v) => setBuildingFilter(v.join(','))} />
+            </div>
+            <div>
+              <p {...stylex.props(styles.label)}>Urutkan</p>
+              <div {...stylex.props(styles.chips)}>
+                {SORT_VALS.map((k) => (
+                  <ToggleButton key={k} size="sm" xstyle={[styles.toggle, sortBy === k && styles.toggleOn]} label={SORT_LABEL[k]} isPressed={sortBy === k} onPressedChange={() => setSort(k)} />
+                ))}
+                <IconButton size="sm" variant="secondary" label={sortDir === 'asc' ? 'Urutan naik, ganti ke turun' : 'Urutan turun, ganti ke naik'} icon={sortArrow} onClick={() => setSortDir(sortDir === 'asc' ? 'desc' : 'asc')} />
+              </div>
+            </div>
+            {portCheckbox}
+            <div {...stylex.props(styles.foot)}>
+              <Button variant="primary" label={`Tampilkan ${rows.length} perangkat`} onClick={() => setSheetOpen(false)} />
+            </div>
+          </div>
+        </BottomSheet>
+      )}
+    </div>
   )
 
   const list = !data ? (
