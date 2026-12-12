@@ -22,6 +22,8 @@ export {
   ArrowUp,
   ArrowUpDown,
   ArrowUpRight,
+  AtSign,
+  Bell,
   Building2,
   Cable,
   Check,

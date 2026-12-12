@@ -36,3 +36,9 @@
 - Panel Properti hanya muncul untuk pilihan, "Lantai", Bantuan, atau Data & riwayat.
 - Tidak dibuat dari mockup: lencana "Draf" dan tombol kembali (edit tersimpan langsung, tidak ada konsep draf), tab Pilihan/Lantai (diganti tombol "Lantai"). Snap/Grid/Ortho tetap di HUD bawah.
 - Chip masalah dan menu Otomatis hanya desktop; ponsel tetap memakai tab bawah dan "Selesai".
+
+## Notifikasi F
+- Tabel `notifications` + `notification_reads` (dibaca/tunda per pengguna), API `/api/notifications`. Sumber: alarm baru, perangkat pulih, maintenance dijadwalkan, sebutan `@username` di catatan alarm.
+- Kritis (toast menetap) = perangkat bukan AP, atau ada perangkat lain ikut terputus. Ponsel: satu toast, di atas navbar bawah.
+- Jam tenang nyata lewat `NETMAP_QUIET_HOURS` (menahan pesan pulih dan pengingat eskalasi Telegram). Email tidak ada pengirimnya di server, jadi tertulis "belum tersedia".
+- Tidak dibuat dari mockup: baris "Laporan siap" (server tidak membuat laporan).

@@ -7,6 +7,7 @@ import type { ServerPlugin } from './host.ts'
 import { dataDir, db, meta, tx } from './db.ts'
 import { doc } from './doc.ts'
 import { pruneAudit } from './audit.ts'
+import { isQuiet, pruneNotifications } from './notifications.ts'
 import { correlate, escalate, MAX_ESCALATIONS, onStatus } from './alarms.ts'
 import { releaseSuppressed, statusChange } from './maintenance.ts'
 import { fetchLnms, matchDevices, type LnmsAlert, type LnmsDevice, type LnmsPorts } from './librenms.ts'
@@ -52,6 +53,9 @@ const TG_TOKEN = process.env.NETMAP_TELEGRAM_TOKEN, TG_CHAT = process.env.NETMAP
 const TG_ESCALATE = process.env.NETMAP_TELEGRAM_ESCALATE_CHAT || TG_CHAT
 const ESCALATE_MIN = process.env.NETMAP_ESCALATE_MIN ? Number(process.env.NETMAP_ESCALATE_MIN) : 15 // menit; kosong = 15, 0 = mati
 const outbox = new Map<string, string[]>()
+// Jam tenang (NETMAP_QUIET_HOURS, mis. 22-06): pesan pulih dan pengingat eskalasi ditahan; DOWN baru tetap dikirim
+const quiet = () => isQuiet(process.env.NETMAP_QUIET_HOURS)
+
 function notify(line: string, log: (s: string) => void, chat = TG_CHAT) {
   if (!TG_TOKEN || !chat) return
   const box = outbox.get(chat)
@@ -150,7 +154,7 @@ export function monitor(): ServerPlugin {
             if (next !== cur.status) {
               cur.status = next; cur.since = now
               putEvent.run(now, r.id, d.name, next)
-              if (statusChange(r.id, d.building ?? '', d.name, next, now)) { if (next === 'down') fresh.push(d); else notify(`🟢 UP  ${d.name} (${d.ip})`, log) }
+              if (statusChange(r.id, d.building ?? '', d.name, next, now)) { if (next === 'down') fresh.push(d); else if (!quiet()) notify(`🟢 UP  ${d.name} (${d.ip})`, log) }
             }
             putState.run(r.id, JSON.stringify(cur))
           }
@@ -192,6 +196,7 @@ export function monitor(): ServerPlugin {
       }
       // Eskalasi alarm yang belum di-ack, ikut tick monitor (semua mode)
       const escalateTick = () => {
+        if (quiet()) return // jam tenang: pengingat ditahan, hitungannya tidak terpakai
         const now = Date.now()
         for (const a of escalate(ESCALATE_MIN, now)) notify(`⏫ Belum ditangani ${Math.round((now - a.opened) / 60_000)} mnt  ${a.name || a.device} (eskalasi ${a.escalations}/${MAX_ESCALATIONS})`, log, TG_ESCALATE)
       }
@@ -220,6 +225,7 @@ export function monitor(): ServerPlugin {
         db.prepare('DELETE FROM status_events WHERE t < ?').run(cut * 3_600_000)
         db.prepare('DELETE FROM status_events WHERE seq <= (SELECT MAX(seq) FROM status_events) - ?').run(MAX_EVENTS)
         pruneAudit()
+        pruneNotifications()
       }
       // Mode vendors: tiap putaran poll VendorHub menjadi satu putaran apply(). ok = UP, down = gagal (DOWN setelah 2 kali),
       // error/unmanaged = tidak diketahui (status dibuang, sama seperti perangkat yang tidak cocok di LibreNMS).

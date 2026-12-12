@@ -13,6 +13,7 @@ import { Theme } from '@astryxdesign/core/theme'
 import { InternationalizationProvider } from '@astryxdesign/core/i18n'
 import { idID } from './astryx-id'
 import { LayerProvider } from '@astryxdesign/core/Layer'
+import { usePhone } from './shell/phone'
 import { themes, defaultThemeSlug } from './astryx-themes'
 import { useTheme } from './theme'
 
@@ -45,6 +46,7 @@ const PAGES = [Overview, Alarms, Devices, DigitalTwin, Laporan, Monitoring, Acce
 export default function App() {
   const path = useRoute((s) => s.path)
   const mode = useTheme((s) => s.mode) // light | dark | system, sama dengan kelas .dark di src/theme.ts
+  const phone = usePhone()
   useEffect(() => { void useDataStore.getState().load(); startLive(); startMetrics(); startAlarms() }, [])
   useEffect(() => {
     // Satu chunk per jeda idle agar tidak berebut dengan render halaman pertama
@@ -88,6 +90,7 @@ export default function App() {
         )}
     </Suspense>
   )
+  // Ponsel: toast di atas navbar bawah, supaya toast alarm yang menetap tidak menutupi navigasi
   // Toast sekali untuk semua halaman, di luar Suspense supaya tetap ada saat chunk dimuat
   return (
     <Theme theme={themes[defaultThemeSlug]} mode={mode}>
@@ -95,7 +98,7 @@ export default function App() {
     <InternationalizationProvider locale="id-ID" messages={{ 'id-ID': idID }}>
     {/* Chrome (sidebar, topbar, palette) dipasang sekali; halaman hanya mengganti isi. Halaman cek Astryx tanpa frame. */}
     {path === '/__astryx' ? routes : <ShellFrame>{routes}</ShellFrame>}
-    <LayerProvider toast={{ maxVisible: MAX_VISIBLE }}>
+    <LayerProvider toast={{ maxVisible: MAX_VISIBLE, inset: phone ? { bottom: 64 } : undefined }}>
       <Toaster />
     </LayerProvider>
     </InternationalizationProvider>

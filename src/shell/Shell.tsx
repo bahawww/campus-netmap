@@ -48,6 +48,7 @@ import { ROLE } from '../account/roles'
 import { useTheme, type ThemeMode } from '../theme'
 import { useEditRail } from './editRail'
 import { usePhone } from './phone'
+import { NotificationBell } from './NotificationBell'
 import { BottomNav, isActive, subGroupFor, SubSwitch } from './BottomNav'
 
 // CommandPalette menarik yjs/editorStore: dimuat malas, di-prefetch saat idle dan saat Ctrl/Cmd+K pertama
@@ -699,6 +700,7 @@ export function ShellFrame({ children }: { children: ReactNode }) {
                     {phone && <span ref={setActionsEl} className="hidden" />}
                     <span ref={setMobileActionsEl} className="flex items-center gap-2 empty:hidden lg:hidden" />
                     {/* Desktop: kanan atas hanya tombol tema lalu avatar; ruang di kirinya sengaja kosong */}
+                    <NotificationBell />
                     {phone ? <ThemeCycle /> : <ThemeToggle />}
                     <UserBlock />
                   </div>
