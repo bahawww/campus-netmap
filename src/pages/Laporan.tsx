@@ -2,7 +2,7 @@
 // Pusat ekspor). Seleksi di URL: /laporan/:gedung (kampus = /laporan/kampus). Data dari /api/sla; ekspor: CSV, cetak, Excel, PDF denah, Label QR.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { slaLevel, SLA_LEVEL, type SlaLevel } from '../slaLevel'
-import { AlertTriangle, Download, FileSpreadsheet, FileText, Printer, QrCode } from '../icons'
+import { AlertTriangle, Download, FileSpreadsheet, FileText, Printer, QrCode, Send } from '../icons'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
@@ -18,6 +18,8 @@ import Shell from '../shell/Shell'
 import { cx } from '../ui'
 import { ListSkeleton, SplitEmpty, SplitOption, SplitPane } from '../components/SplitPane'
 import { PageHeader } from '../components/PageHeader'
+import { DayGrid } from '../components/DayGrid'
+import { ReportSchedule } from '../components/ReportSchedule'
 import { Panel } from '../components/Panel'
 import { ListRow, Meta, NumCell, Ticker } from '../components/Row'
 import { EmptyFigure } from '../components/EmptyFigure'
@@ -47,6 +49,8 @@ interface Report {
   from: number
   to: number
   rows: Row[]
+  grid?: Record<string, string> // 30 karakter per gedung, lihat server/sla.ts dayGrid
+  prevIncidents?: number | null
 }
 type Days = '7' | '30'
 type ExportKey = 'sla-csv' | 'print' | 'xlsx' | 'pdf' | 'labels'
@@ -102,7 +106,7 @@ function compareRows(a: Row, b: Row, key: SortKey, dir: SortDir): number {
 function Stat({ label, value, sub, warn }: { label: string; value: string; sub: string; warn?: boolean }) {
   return (
     <div className="flex min-w-0 flex-col gap-1 bg-(--color-bg) p-4">
-      <span className="truncate text-caption text-(--color-muted)" title={label}>{label}</span>
+      <span className="text-caption text-(--color-muted)">{label}</span>
       <span className={cx('whitespace-nowrap text-value font-title tabular-nums', warn ? 'text-(--color-warning)' : 'text-(--color-fg)')}><Ticker value={value} /></span>
       <span className="line-clamp-2 break-words text-caption text-(--color-subtle) tabular-nums" title={sub}>{sub}</span>
     </div>
@@ -115,7 +119,8 @@ const LINK_CLS = 'rounded-chip text-(--color-fg) hover:underline focus-visible:o
 // Wadah, bukan viewport, karena detail berbagi lebar dengan daftar.
 // Lebar kolom eksplisit: Table Astryx memakai table-layout fixed dan membagi rata tanpa width (Uptime terpotong di 1440).
 // Jumlah kolom angka 568px; nama mengisi sisanya (>= 120px pada lebar tabel terkecil, 688px di ambang @3xl).
-function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf }: {
+function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf, grid }: {
+  grid?: Record<string, string>
   rows: Row[]
   first: string // judul kolom pertama
   label: string
@@ -131,12 +136,13 @@ function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf 
         key: 'name',
         header: first,
         sortable: true,
-        width: proportional(1, { minWidth: 112 }),
-        // Nama di baris 1 (terpotong + title), jumlah perangkat di baris 2: sama untuk setiap baris
+        width: proportional(1, { minWidth: grid ? 216 : 112 }),
+        // Nama di baris 1 (terpotong + title), jumlah perangkat di baris 2: sama untuk setiap baris. Per gedung: kotak 30 hari di bawahnya
         renderCell: (r) => (
           <span className="flex min-w-0 flex-col">
             <a href={hrefOf(r)} onClick={(e) => onLinkClick(e)} title={r.name} className={cx(LINK_CLS, 'block truncate font-title')}>{r.name}</a>
             {r.devices && <span className="whitespace-nowrap text-caption text-(--color-muted) tabular-nums">{r.devices.length} perangkat</span>}
+            {grid && <span className="pt-1"><DayGrid days={grid[r.id] ?? '-'.repeat(30)} /></span>}
           </span>
         ),
       },
@@ -145,14 +151,14 @@ function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf 
         header: 'Uptime',
         align: 'end',
         sortable: true,
-        width: pixel(168),
+        width: pixel(grid ? 96 : 168),
         renderCell: (r) => {
           const level = slaLevel(r.uptime, target)
           const low = level === 'warn' || level === 'crit'
           return (
             // Batang di tepi kiri sel, angka di kanan: batang sejajar satu kolom walau lebar angka berbeda
             <span className="flex w-full items-center justify-between gap-2">
-              <UptimeBar uptime={r.uptime} target={target} />
+              {grid ? <span /> : <UptimeBar uptime={r.uptime} target={target} />}
               <NumCell
                 className={low && level ? cx('font-title', SLA_LEVEL[level].text) : undefined}
                 icon={low && <AlertTriangle aria-hidden="true" className="size-4 shrink-0" />}
@@ -162,8 +168,8 @@ function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf 
           )
         },
       },
-      { key: 'rtt', header: 'RTT', align: 'end', sortable: true, width: pixel(88), renderCell: (r) => <span className="whitespace-nowrap tabular-nums">{r.rtt === null ? '-' : unit(r.rtt, 'ms', 1)}</span> },
-      { key: 'incidents', header: 'Insiden', align: 'end', sortable: true, width: pixel(88), renderCell: (r) => <span className="tabular-nums">{r.incidents}</span> },
+      { key: 'rtt', header: 'RTT', align: 'end', sortable: true, width: pixel(grid ? 72 : 88), renderCell: (r) => <span className="whitespace-nowrap tabular-nums">{r.rtt === null ? '-' : unit(r.rtt, 'ms', 1)}</span> },
+      { key: 'incidents', header: 'Insiden', align: 'end', sortable: true, width: pixel(grid ? 80 : 88), renderCell: (r) => <span className="tabular-nums">{r.incidents}</span> },
       { key: 'longestDown', header: 'Mati terlama', align: 'end', sortable: true, width: pixel(112), renderCell: (r) => <span className="whitespace-nowrap tabular-nums">{dur(r.longestDown)}</span> },
       {
         key: 'coverage',
@@ -185,7 +191,7 @@ function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf 
         },
       },
     ],
-    [first, target, hrefOf],
+    [first, target, hrefOf, grid],
   )
   // Urutan dihitung induk (rows sudah terurut); plugin hanya menggambar indikator dan menerima klik header
   const sortPlugin = useTableSortable<Row, SortKey>({
@@ -215,6 +221,7 @@ function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf 
                   <span className={cx('whitespace-nowrap text-body font-title tabular-nums', level && SLA_LEVEL[level].text)}>{upPct(r.uptime, target)}</span>
                 </span>
               </a>
+              {grid && <DayGrid days={grid[r.id] ?? '-'.repeat(30)} />}
               <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-caption">
                 <div className="flex justify-between gap-2"><dt className="text-(--color-muted)">RTT</dt><dd className="whitespace-nowrap tabular-nums text-(--color-fg)">{r.rtt === null ? '-' : unit(r.rtt, 'ms', 1)}</dd></div>
                 <div className="flex justify-between gap-2"><dt className="text-(--color-muted)">Insiden</dt><dd className="tabular-nums text-(--color-fg)">{r.incidents}</dd></div>
@@ -239,6 +246,7 @@ export default function Laporan({ building }: { building?: string }) {
   const [sortBy, setSortBy] = useState<SortKey>('uptime')
   const [sortDir, setSortDir] = useState<Exclude<SortDir, null>>('asc')
   const [printedAt, setPrintedAt] = useState<string>('')
+  const [scheduling, setScheduling] = useState(false)
   const data = useDataStore((s) => s.data)
   const search = useRoute((s) => s.search)
   const wide = useWide()
@@ -302,7 +310,9 @@ export default function Laporan({ building }: { building?: string }) {
     const below = withUptime.length - met
     const totalIncidents = rep.rows.reduce((acc, r) => acc + r.incidents, 0)
     const avgCoverage = rep.rows.reduce((acc, r) => acc + r.coverage, 0) / rep.rows.length
-    return { avgUptime, met, monitored: withUptime.length, below, totalIncidents, avgCoverage }
+    const belowNames = withUptime.filter((r) => (r.uptime ?? 0) < rep.target).map((r) => r.name)
+    const worst = rep.rows.reduce<Row | null>((w, r) => (r.longestDown > (w?.longestDown ?? 0) ? r : w), null)
+    return { avgUptime, met, monitored: withUptime.length, below, belowNames, worst, totalIncidents, avgCoverage }
   }, [rep])
 
   // Seleksi: URL menang; di layar lebar tanpa seleksi, kanan menampilkan seluruh kampus (kiri menandainya terpilih)
@@ -456,7 +466,7 @@ export default function Laporan({ building }: { building?: string }) {
       density="compact"
       className="print:hidden"
       title="Laporan"
-      subtitle="SLA, uptime, dan ekspor dokumen jaringan kampus."
+      subtitle={`SLA, uptime, dan ekspor dokumen jaringan kampus.${rep ? ` Target uptime ${pct(rep.target, 1)}.` : ''}`}
       actions={
         <SegmentedControl label="Periode laporan" layout="fill" className="sm:w-48" value={days} onChange={(v) => setDays(v as Days)}>
           <SegmentedControlItem value="7" label="7 hari" />
@@ -549,7 +559,9 @@ export default function Laporan({ building }: { building?: string }) {
           title={title}
           subtitle={period ? <>Periode {days} hari, {period}.</> : `Periode ${days} hari.`}
           actions={
-            // Satu lokasi ekspor (H22): tombol ini hanya membawa ke Pusat ekspor di bawah
+            // Satu lokasi ekspor (H22): "Ke pusat ekspor" hanya membawa ke bagian di bawah
+            <>
+            <Button variant="secondary" size="sm" label="Kirim terjadwal" icon={<Send aria-hidden="true" className="size-4 shrink-0" />} onClick={() => setScheduling(true)} />
             <Button
               variant="secondary"
               size="sm"
@@ -557,6 +569,7 @@ export default function Laporan({ building }: { building?: string }) {
               icon={<Download aria-hidden="true" className="size-4 shrink-0" />}
               onClick={() => document.getElementById('ekspor')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
             />
+            </>
           }
         />
 
@@ -572,14 +585,14 @@ export default function Laporan({ building }: { building?: string }) {
           </section>
         ) : rep && effective === CAMPUS && summary ? (
           <section aria-label="Ringkasan SLA kampus" className="fade-in grid grid-cols-2 gap-px overflow-hidden rounded-card border border-(--color-hairline) bg-(--color-hairline) bg-clip-padding @3xl:grid-cols-4">
-            <Stat label="Uptime rata-rata" value={upPct(summary.avgUptime, rep.target)} sub={`Target ${pct(rep.target, 0)}`} warn={summary.avgUptime !== null && summary.avgUptime < rep.target} />
-            <Stat label="Memenuhi target" value={`${summary.met}/${summary.monitored}`} sub={summary.below > 0 ? `${summary.below} gedung di bawah target` : 'Semua gedung sesuai target'} />
-            <Stat label="Total insiden" value={String(summary.totalIncidents)} sub={`Dalam ${days} hari terakhir`} />
-            <Stat label="Cakupan data" value={pctOf(summary.avgCoverage, 1)} sub={summary.avgCoverage < 80 ? 'Sampel pemantauan sebagian' : 'Rata-rata sampel tersedia'} warn={summary.avgCoverage < 80} />
+            <Stat label="Uptime rata-rata" value={upPct(summary.avgUptime, rep.target)} sub={`Target ${pct(rep.target, 1)}${summary.avgCoverage < 80 ? `, sampel baru ${pctOf(summary.avgCoverage, 0)}` : ''}`} warn={summary.avgUptime !== null && summary.avgUptime < rep.target} />
+            <Stat label="Gedung di bawah target" value={`${summary.below} dari ${summary.monitored}`} sub={summary.below ? summary.belowNames.join(', ') : 'Semua gedung sesuai target'} warn={summary.below > 0} />
+            <Stat label="Total insiden" value={String(summary.totalIncidents)} sub={rep.prevIncidents == null ? `Dalam ${days} hari terakhir` : `${summary.totalIncidents - rep.prevIncidents >= 0 ? '+' : ''}${summary.totalIncidents - rep.prevIncidents} dari ${days} hari sebelumnya`} />
+            <Stat label="Down terlama" value={dur(summary.worst?.longestDown ?? 0)} sub={summary.worst ? summary.worst.name : 'Tidak ada yang mati'} />
           </section>
         ) : rep && selRow ? (
           <section aria-label={`Ringkasan SLA ${selRow.name}`} className="fade-in grid grid-cols-2 gap-px overflow-hidden rounded-card border border-(--color-hairline) bg-(--color-hairline) bg-clip-padding @3xl:grid-cols-4">
-            <Stat label="Uptime" value={upPct(selRow.uptime, rep.target)} sub={`Target ${pct(rep.target, 0)}`} warn={selRow.uptime !== null && selRow.uptime < rep.target} />
+            <Stat label="Uptime" value={upPct(selRow.uptime, rep.target)} sub={`Target ${pct(rep.target, 1)}`} warn={selRow.uptime !== null && selRow.uptime < rep.target} />
             <Stat label="RTT rata-rata" value={selRow.rtt === null ? '-' : unit(selRow.rtt, 'ms', 1)} sub={`${selRow.devices?.length ?? 0} perangkat`} />
             <Stat label="Insiden" value={String(selRow.incidents)} sub={`Down terlama ${dur(selRow.longestDown)}`} />
             <Stat label="Cakupan data" value={pctOf(selRow.coverage, 1)} sub={selRow.coverage < 80 ? 'Sampel pemantauan sebagian' : 'Sampel tersedia'} warn={selRow.coverage < 80} />
@@ -592,7 +605,7 @@ export default function Laporan({ building }: { building?: string }) {
             as="section"
             container={false}
             title={reportLabel}
-            subtitle="Uptime dihitung dari sampel pemantauan; jam tanpa sampel tidak dihitung sebagai down."
+            subtitle={effective === CAMPUS && rep?.grid ? 'Satu kotak = 1 hari. Penuh hijau semua online, separuh kuning gangguan sebagian, merah gedung mati, kosong tanpa data.' : 'Uptime dihitung dari sampel pemantauan; jam tanpa sampel tidak dihitung sebagai down.'}
           >
             {loading ? (
               <TableSkeleton rows={5} cols={6} label="Memuat tabel laporan SLA…" />
@@ -603,7 +616,7 @@ export default function Laporan({ building }: { building?: string }) {
                 description={`Tidak ada sampel status dalam ${days} hari terakhir. Laporan terisi setelah pemantau berjalan.`}
               />
             ) : effective === CAMPUS ? (
-              <RowsView rows={sortedBuildings} first="Gedung" label={`SLA dan uptime per gedung ${days} hari terakhir`} target={rep.target} sortBy={sortBy} sortDir={sortDir} onSort={handleSort} hrefOf={(r) => hrefOf(keyOf(r))} />
+              <RowsView grid={rep.grid} rows={sortedBuildings} first="Gedung" label={`SLA dan uptime per gedung ${days} hari terakhir`} target={rep.target} sortBy={sortBy} sortDir={sortDir} onSort={handleSort} hrefOf={(r) => hrefOf(keyOf(r))} />
             ) : sortedDevices.length ? (
               <RowsView rows={sortedDevices} first="Perangkat" label={`SLA dan uptime perangkat ${days} hari terakhir`} target={rep.target} sortBy={sortBy} sortDir={sortDir} onSort={handleSort} hrefOf={(r) => devicePath(r.id)} />
             ) : (
@@ -611,6 +624,8 @@ export default function Laporan({ building }: { building?: string }) {
             )}
           </Panel>
         )}
+
+        <div className="print:hidden"><ReportSchedule isOpen={scheduling} onOpenChange={setScheduling} /></div>
 
         <Panel
           as="section"

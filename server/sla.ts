@@ -15,7 +15,8 @@ export interface SlaRow {
   n: number; up: number
   devices?: SlaRow[]
 }
-export interface SlaReport { days: number; by: 'device' | 'building'; target: number; from: number; to: number; rows: SlaRow[] }
+export interface SlaReport { days: number; by: 'device' | 'building'; target: number; from: number; to: number; rows: SlaRow[]; prevIncidents: number | null }
+export type SlaTopo = Topo
 type Topo = { buildings: { id: string; name: string }[]; devices: { id: string; name: string; building: string }[] }
 
 export const DAYS = [7, 30] as const
@@ -78,7 +79,9 @@ export function slaReport(topo: Topo, days: 7 | 30, by: 'device' | 'building', n
     return { row: row(id, d?.name ?? id, bName.get(b) ?? (b || 'Tanpa gedung'), r?.n ?? 0, r?.up ?? 0, r?.rtt_n ?? 0, r?.rtt_sum ?? 0, r?.hours ?? 0, hours, e?.incidents ?? 0, e?.longest ?? 0), b, rttN: r?.rtt_n ?? 0, covered: r?.hours ?? 0 }
   }).sort((x, y) => x.row.name.localeCompare(y.row.name))
 
-  const base = { days, by, target, from, to: now }
+  // Pembanding hanya untuk 7 hari: kejadian disimpan 30 hari, jadi 30 hari tidak punya periode sebelumnya
+  const prevIncidents = days === 7 ? Number((db.prepare("SELECT COUNT(*) AS n FROM status_events WHERE status = 'down' AND t >= ? AND t < ?").get(from - days * 86_400_000, from) as { n: number }).n) : null
+  const base = { days, by, target, from, to: now, prevIncidents }
   if (by === 'device') return { ...base, rows: devRows.map((x) => x.row) }
   const rows = [...groupBy(devRows, (x) => x.b)].map(([b, list]) => {
     const sum = (f: (x: (typeof list)[number]) => number) => list.reduce((s, x) => s + f(x), 0)
@@ -89,6 +92,31 @@ export function slaReport(topo: Topo, days: 7 | 30, by: 'device' | 'building', n
     }
   }).sort((x, y) => x.name.localeCompare(y.name))
   return { ...base, rows }
+}
+
+/** Satu karakter per hari (terlama dulu) per gedung: u semua online, p gangguan sebagian, d ada jam saat seluruh gedung mati, - tanpa data. */
+export function dayGrid(topo: Topo, now = Date.now(), days = 30, timeZone = process.env.NETMAP_TZ || 'Asia/Jakarta') {
+  const fmt = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
+  const slot = new Map(Array.from({ length: days }, (_, i) => [fmt.format(now - (days - 1 - i) * 86_400_000), i]))
+  const building = new Map(topo.devices.map((d) => [d.id, d.building]))
+  // jam → gedung → jumlah sampel dan yang hidup
+  const hours = new Map<string, { n: number; up: number; hour: number; b: string }>()
+  for (const r of db.prepare('SELECT id, hour, n, up FROM rtt_hourly WHERE hour > ? AND n > 0').all(Math.floor(now / H) - days * 24) as { id: string; hour: number; n: number; up: number }[]) {
+    const b = building.get(r.id)
+    if (b === undefined) continue
+    const k = `${b} ${r.hour}`, x = hours.get(k) ?? { n: 0, up: 0, hour: r.hour, b }
+    x.n += r.n; x.up += r.up
+    hours.set(k, x)
+  }
+  const rank = { '-': 0, u: 1, p: 2, d: 3 } as const
+  const out: Record<string, (keyof typeof rank)[]> = Object.fromEntries(topo.buildings.map((b) => [b.id, Array(days).fill('-')]))
+  for (const x of hours.values()) {
+    const i = slot.get(fmt.format(x.hour * H)), row = out[x.b]
+    if (i === undefined || !row) continue
+    const mark = x.up === x.n ? 'u' : x.up === 0 ? 'd' : 'p'
+    if (rank[mark] > rank[row[i]]) row[i] = mark
+  }
+  return Object.fromEntries(Object.entries(out).map(([b, row]) => [b, row.join('')]))
 }
 
 const json = (res: ServerResponse, code: number, v: unknown) => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(v)) }
@@ -103,7 +131,8 @@ export function sla(): ServerPlugin {
         if (req.method !== 'GET' || path !== '/') return json(res, 404, { error: 'url' })
         const p = parseSlaQuery(qs)
         if (!p) return json(res, 400, { error: 'days 7|30, by device|building' })
-        json(res, 200, slaReport(readTopo(), p.days, p.by))
+        const topo = readTopo()
+        json(res, 200, { ...slaReport(topo, p.days, p.by), ...(p.by === 'building' && { grid: dayGrid(topo) }) })
       })
     },
   }
