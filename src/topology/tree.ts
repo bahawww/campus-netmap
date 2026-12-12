@@ -1,21 +1,22 @@
-// Pohon topologi per gedung (Topologi R): BFS dari router, perangkat jaringan bertingkat, AP menempel ke induknya.
+// Pohon topologi atas-bawah (Topologi B): gateway → router gedung → switch → AP.
 import type { DeviceProps, Link } from '../types'
 
-export interface ApLeaf { p: DeviceProps; link?: Link }
-export interface TreeNode extends ApLeaf { kids: TreeNode[]; aps: ApLeaf[] }
-export interface Tree { core: DeviceProps[]; columns: { id: string; roots: TreeNode[] }[]; extra: Link[] }
+export interface TreeNode { p: DeviceProps; link?: Link; kids: TreeNode[] }
+export interface Tree { roots: TreeNode[]; extra: Link[] }
+
+const byName = (a: DeviceProps, b: DeviceProps) => a.name.localeCompare(b.name, 'id', { numeric: true })
 
 export function buildTree(devices: DeviceProps[], links: Link[]): Tree {
-  const byName = (a: DeviceProps, b: DeviceProps) => a.name.localeCompare(b.name, 'id', { numeric: true })
   const byId = new Map(devices.map((p) => [p.id, p]))
   const adj = new Map<string, { to: string; link: Link }[]>()
   for (const l of links) {
     if (!byId.has(l.a) || !byId.has(l.b)) continue
     for (const [x, y] of [[l.a, l.b], [l.b, l.a]] as const) adj.set(x, [...(adj.get(x) ?? []), { to: y, link: l }])
   }
-  const core = devices.filter((p) => p.type === 'router').sort(byName)
-  const parent = new Map<string, { id: string; link: Link } | null>(core.map((p) => [p.id, null]))
-  const walk = (queue: string[]) => {
+  const parent = new Map<string, { id: string; link: Link } | null>()
+  const walk = (start: string) => {
+    parent.set(start, null)
+    const queue = [start]
     const held: string[] = [] // AP baru meneruskan bila tidak ada jalur lain (jembatan nirkabel), sama dengan konsol
     for (let id = queue.shift(); id; id = queue.shift() ?? held.shift()) {
       for (const { to, link } of [...(adj.get(id) ?? [])].sort((a, b) => byName(byId.get(a.to)!, byId.get(b.to)!))) {
@@ -25,24 +26,56 @@ export function buildTree(devices: DeviceProps[], links: Link[]): Tree {
       }
     }
   }
-  walk(core.map((p) => p.id))
+  // Gateway = router yang menghubungkan paling banyak gedung lain, lalu paling banyak router, lalu paling banyak kabel
+  const score = (p: DeviceProps) => {
+    const near = (adj.get(p.id) ?? []).map((e) => byId.get(e.to)!).filter((q) => q.type === 'router')
+    return [new Set(near.filter((q) => q.building !== p.building).map((q) => q.building)).size, near.length, adj.get(p.id)?.length ?? 0]
+  }
+  const routers = devices.filter((p) => p.type === 'router').map((p) => ({ p, s: score(p) }))
+    .sort((a, b) => b.s[0] - a.s[0] || b.s[1] - a.s[1] || b.s[2] - a.s[2] || byName(a.p, b.p))
+  for (const { p } of routers) if (!parent.has(p.id)) walk(p.id)
   // sisa yang tak terjangkau router: switch dulu, supaya AP menempel ke switch-nya
   for (const p of [...devices].sort((a, b) => Number(a.type === 'ap') - Number(b.type === 'ap') || byName(a, b))) {
-    if (parent.has(p.id)) continue
-    parent.set(p.id, null)
-    walk([p.id])
+    if (!parent.has(p.id)) walk(p.id)
   }
 
-  const nodes = new Map<string, TreeNode>(devices.filter((p) => p.type !== 'router').map((p) => [p.id, { p, link: parent.get(p.id)?.link, kids: [], aps: [] }]))
-  const columns = new Map<string, TreeNode[]>()
-  const forwards = new Set([...parent.values()].map((x) => x?.id)) // AP yang punya turunan tampil sebagai simpul, bukan daun
+  const nodes = new Map<string, TreeNode>(devices.map((p) => [p.id, { p, link: parent.get(p.id)?.link, kids: [] }]))
+  const roots: TreeNode[] = []
   for (const node of [...nodes.values()].sort((a, b) => byName(a.p, b.p))) {
     const up = nodes.get(parent.get(node.p.id)?.id ?? '')
-    if (up && up.p.building === node.p.building) (node.p.type === 'ap' && !forwards.has(node.p.id) ? up.aps : up.kids).push(node)
-    else columns.set(node.p.building, [...(columns.get(node.p.building) ?? []), node])
+    if (up) up.kids.push(node)
+    else roots.push(node)
   }
-  // akar dengan uplink lebih dulu, yang belum tersambung di bawahnya
-  for (const roots of columns.values()) roots.sort((a, b) => Number(!a.link) - Number(!b.link))
+  // jaringan terbesar di kiri
+  const size = (n: TreeNode): number => n.kids.reduce((s, k) => s + size(k), 1)
+  roots.sort((a, b) => size(b) - size(a))
   const used = new Set([...parent.values()].flatMap((x) => (x ? [x.link.id] : [])))
-  return { core, columns: [...columns].map(([id, roots]) => ({ id, roots })), extra: links.filter((l) => !used.has(l.id) && byId.has(l.a) && byId.has(l.b)) }
+  return { roots, extra: links.filter((l) => !used.has(l.id) && byId.has(l.a) && byId.has(l.b)) }
+}
+
+/** Sorot: hanya perangkat terpilih dan jalur ke akarnya yang tampil; sisanya dilipat per gedung. */
+export interface Folded { building: string; devices: DeviceProps[]; root: string }
+export function fold(roots: TreeNode[], keep: (p: DeviceProps) => boolean): { shown: TreeNode[]; folded: Folded[] } {
+  const folded = new Map<string, Folded>()
+  const visit = (n: TreeNode, root: string): TreeNode | null => {
+    const kids = n.kids.flatMap((k) => visit(k, root) ?? [])
+    if (kids.length || keep(n.p)) return { ...n, kids }
+    const key = `${root}/${n.p.building}`
+    const f = folded.get(key) ?? { building: n.p.building, devices: [], root }
+    f.devices.push(n.p)
+    folded.set(key, f)
+    return null
+  }
+  const shown = roots.flatMap((r) => visit(r, r.p.id) ?? [])
+  return { shown, folded: [...folded.values()] }
+}
+
+// Kecepatan hanya ditulis bila data membuktikannya: label kabel ("10 GbE") atau nama port (Te/xe, Gi)
+export function linkSpeed(l: Link): string | null {
+  const m = /(\d+(?:\.\d+)?)\s*(G|M)(?:bE|bps|b\/s)/i.exec(l.label ?? '')
+  if (m) return `${m[1]} ${m[2]!.toUpperCase()}bE`
+  const ports = [l.portA, l.portB].filter((x): x is string => !!x)
+  if (ports.some((x) => /^(te|xe-|tengig)/i.test(x))) return '10 GbE'
+  if (ports.some((x) => /^(gi|ge-|gig)/i.test(x))) return '1 GbE'
+  return null
 }
