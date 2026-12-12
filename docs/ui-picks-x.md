@@ -20,10 +20,14 @@
 - "Gedung lain..." di submenu lantai tidak dibuat: data store tidak punya operasi pindah antar gedung.
 - "Semua aksi untuk objek ini" membuka palette Ctrl K (palette hanya menawarkan aksi yang berlaku untuk pilihan).
 
-## Topologi R
-- Pohon per gedung jadi tampilan bawaan; grafik lama (ring, pola, simulasi kabel) tetap ada lewat "Lihat grafik".
-- Mockup yang tidak dibuat: filter "Tipe", zoom/"Pas layar" pada pohon (pohon digulir), bar "Status 24 jam" di detail, label kecepatan 10G/1G (data kabel tidak punya kecepatan).
-- Perbaikan sekalian: tautan langsung `?view=topologi` dulu selalu jatuh kembali ke Peta.
+## Topologi B (pola UniFi, menggantikan R)
+- Pohon atas-bawah dari gateway (router yang menghubungkan paling banyak gedung lain) di kanvas geser/zoom; AP disusun dua kolom, lebih dari 4 diringkas "+N".
+- Spotlight: awalnya gedung perangkat terpilih atau yang paling banyak bermasalah; gedung lain dilipat jadi kartu dengan lencana "N mati". Grafik lama tetap lewat "Lihat grafik".
+- Toast alarm kritis ditahan selama di Topologi (menutupi panel detail dan tombol zoom); lonceng tetap menghitung.
+- Tidak ada sumber datanya, jadi tidak digambar: jumlah klien per AP (lingkaran klien, grafik klien 24 jam, garis nirkabel ke klien, "Tampilkan klien" dinonaktifkan). Grafik 24 jam diganti latensi ping.
+- Kecepatan kabel hanya ditulis bila label atau nama port membuktikannya (Te/xe = 10 GbE, Gi = 1 GbE); selain itu jenis kabelnya, jadi toggle bernama "Label kabel".
+- "Mulai ulang" dan "Jaringan virtual" dinonaktifkan: belum ada API.
+- Ponsel: lembar detail setinggi ~62% dan isinya digulir, bukan ditarik ke atas (BottomSheet selalu membuka di titik tertinggi).
 
 ## Digital twin R
 - Panel pohon gedung (TwinNav) dihapus; satu panel kiri (280 px) = panel perangkat: pencarian, "Perlu perhatian", gedung, jenis, lapisan, Edit peta. Satu kartu detail di kanan; gelembung peta disembunyikan selama kartu tersedia.
