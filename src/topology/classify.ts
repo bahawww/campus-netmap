@@ -1,4 +1,4 @@
-import { biconnected, findRings, pairKey, type TEdge, type TNode } from './layout'
+import { biconnected, findRings, pairKey, type TEdge, type TNode } from './rings'
 
 // Deteksi pola topologi jaringan dari graf perangkat-kabel (fungsi murni, deterministik).
 //  ring  : siklus sederhana ≥ 3 simpul (dari findRings: uplink router ke ring tidak menggagalkan deteksi)
@@ -35,7 +35,7 @@ export function classifyTopology(nodes: TNode[], edges: TEdge[]): Classification
     vs.forEach((v) => cyclic.add(v))
     const set = new Set(vs)
     if (blk.length === vs.length) {
-      // siklus sederhana = ring. findRings memisah router/non-router (demi layout), jadi siklus yang memuat router belum tercatat: laporkan di sini
+      // siklus sederhana = ring. findRings memisah router/non-router, jadi siklus yang memuat router belum tercatat: laporkan di sini
       if (!rings.some((r) => r.members.every((m) => set.has(m)))) patterns.push({ id: 'ring:' + vs[0], kind: 'ring', members: vs, edges: blk.flatMap(([a, b]) => es(a, b)) })
       continue
     }

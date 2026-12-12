@@ -6,7 +6,7 @@ import {
 import { EXPLODE_DEFAULT, EXPLODE_MAX } from '../../src/links'
 import { buildingHealth, countStatus, effStatus, type LiveState } from '../../src/live'
 import { classifyTopology, patternHealth } from '../../src/topology/classify'
-import { type TEdge, type TNode } from '../../src/topology/layout'
+import { type TEdge, type TNode } from '../../src/topology/rings'
 import { buildGraph, impactOf } from '../../server/graph'
 import { findSpof } from '../../src/analysis'
 import type { Devices, Link } from '../../src/types'

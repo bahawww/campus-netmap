@@ -49,9 +49,9 @@ flowchart LR
 | State UI | Zustand |
 | Kolaborasi | Yjs (CRDT) + `y-websocket` (util server dipasang di `server/collab.ts`) |
 | Server | Node 22 `node:http` + `node:sqlite`, TypeScript dijalankan langsung (type stripping), tanpa framework |
-| Tes | `vitest` (unit, validator, integrasi server) + uji properti topologi |
+| Tes | `vitest` (unit, validator, integrasi server) |
 | Graf / analisis | `graphology`, `graphology-shortest-path` |
-| Diagram topologi | `@xyflow/react` untuk menggambar; tata letak ditulis sendiri di `src/topology/layout.ts` |
+| Pohon topologi | `@xyflow/react` untuk menggambar; susunan pohon ditulis sendiri di `src/topology/tree.ts` + `tidy.ts` |
 | Laporan | `jspdf`, `jspdf-autotable`, `write-excel-file`, `uqr` untuk label QR (dimuat saat dibutuhkan) |
 
 Geometri (snap, offset, putar, titik-dalam-poligon, dsb.) ditulis sendiri di `src/geo.ts` tanpa library, karena skalanya kecil (satu gedung) dan memakai pendekatan meter-per-derajat lokal.
@@ -126,7 +126,8 @@ src/
   links.ts                   panjang & cakupan kabel (lantai / antar lantai / backbone)
   coverage.ts                perkiraan sinyal WiFi
   analysis.ts                graf jaringan, jalur terpendek, analisis dampak
-  topology/layout.ts         mesin tata letak topologi (murni, tanpa library)
+  topology/tree.ts, tidy.ts  susunan pohon topologi (murni, tanpa library)
+  topology/rings.ts          ring dan blok biconnected untuk classify.ts
   report.ts                  ekspor PDF, Excel, label QR
   live.ts                    status live (polling), riwayat per jam, klien API versi
   collab.ts                  Y.Doc, WebSocket, undo, kehadiran, log, pengguna dari /api/me
@@ -243,15 +244,8 @@ Snap ke titik/sisi/garis bantu/grid, ortho 45°, ketik ukuran saat menggambar, m
 ## 9. Modul analisis dan laporan
 
 - **`analysis.ts`**: membangun graf (`graphology`) dari kabel, bobot = panjang dari `links.ts`. `shortestPath` memakai Dijkstra dua arah. `impactOf` menghitung perangkat yang terputus dari router (atau simpul berderajat tertinggi kalau tidak ada router) bila satu simpul dianggap mati.
-- **`topology/layout.ts`**: mesin tata letak diagram topologi lama (tidak lagi dipakai aplikasi; `findRings`/`biconnected` masih dipakai `classify.ts`), fungsi murni `layoutTopology(nodes, edges, groups, opts) → { nodes, groups, clusters, edges }`.
-  1. **Kedalaman** = jarak hop dari router (tanpa router: simpul berderajat tertinggi per komponen). Semua simpul sekedalaman berada di baris yang sama di seluruh diagram (core → distribusi → akses).
-  2. **Jalur** = satu gedung (bingkai). Urutan jalur dipilih agar total jarak kabel antar-gedung minimum (permutasi penuh sampai 7 gedung, selebihnya penyisipan rakus).
-  3. **Pohon rapi** per jalur: induk = tetangga satu tingkat di atas, berada di tengah anak-anaknya; anak diurutkan menurut arah kabel luarnya agar backbone tidak silang.
-  4. **Sisir**: tiga atau lebih daun berderajat 1 di bawah satu induk (umumnya AP) dikelompokkan menjadi dua kolom dengan tulang punggung tengah.
-  4b. **Ring**: siklus sederhana ≥ 3 simpul (dideteksi lewat blok biconnected pada graf router dan graf non-router, jadi uplink dari router tidak menggagalkan deteksi) dikontraksi saat menghitung kedalaman. Semua anggota satu baris, berurutan sesuai cincin dan berdampingan; kabel penutup cincin dirutekan di celah bawah baris. Bila anggotanya berdampingan dalam satu jalur, mesin mengeluarkan bingkai ring.
-  5. **Rute kabel ortogonal** lewat jalur (track) di celah antar baris; jalur dipilih dengan penjadwalan interval sehingga kabel tidak saling menumpuk. Kabel sebaris yang bersebelahan digambar lurus.
-  Arah RIGHT hanya memetakan koordinat abstrak (cross, layer) ke (y, x). Hasil tidak bergantung urutan masukan (diurutkan dulu menurut id), karena urutan iterasi Yjs bisa berbeda antar klien. `scripts/check-topology.mts` adalah uji properti: pada ribuan jaringan acak ia memeriksa tidak ada simpul tumpang tindih, bingkai hanya memuat isinya, semua kabel berujung di simpulnya dan tidak menembus simpul lain, serta determinisme (`npx tsx scripts/check-topology.mts`).
-- **`topology/classify.ts`**: deteksi pola topologi dari graf lengkap (termasuk AP), fungsi murni dan deterministik. Ring (dari `findRings`), mesh (blok biconnected ≥ 4 simpul yang bukan siklus; full bila semua pasangan tersambung), star (hub dengan ≥ 3 ujung berderajat 1), bus (rantai ≥ 4 router/switch/server yang simpul tengahnya hanya punya 2 tetangga jaringan; AP yang menggantung tidak memutus rantai), tree (komponen tanpa siklus dengan ≥ 2 hub), point-to-point (komponen 2 perangkat). Ringkasan: satu jenis = nama jenis itu, lebih dari satu = "Hybrid (…)"; star yang seluruhnya di dalam tree dianggap bagian tree. `patternHealth` generik: semua UP = Normal, semua DOWN = Mati, anggota UP masih tersambung lewat kabel pola = berkurang, terpecah = terpisah/terputus. Toolbar Topologi menampilkan satu chip per jenis (klik: semua → satu per satu → selesai) dan penanda peran di kartu perangkat. Uji: `tests/classify.test.ts`.
+- **`topology/tree.ts`, `topology/tidy.ts`**: pohon dari gateway (router yang menghubungkan paling banyak gedung lain), gedung di luar sorotan dilipat, kabel di luar pohon disimpan sebagai jalur cadangan; `tidy` menghitung posisi (AP dua kolom). Fungsi murni.
+- **`topology/classify.ts`**: deteksi pola topologi dari graf lengkap (termasuk AP), fungsi murni dan deterministik. Ring (dari `findRings` di `topology/rings.ts`), mesh (blok biconnected ≥ 4 simpul yang bukan siklus; full bila semua pasangan tersambung), star (hub dengan ≥ 3 ujung berderajat 1), bus (rantai ≥ 4 router/switch/server yang simpul tengahnya hanya punya 2 tetangga jaringan; AP yang menggantung tidak memutus rantai), tree (komponen tanpa siklus dengan ≥ 2 hub), point-to-point (komponen 2 perangkat). Ringkasan: satu jenis = nama jenis itu, lebih dari satu = "Hybrid (…)"; star yang seluruhnya di dalam tree dianggap bagian tree. `patternHealth` generik: semua UP = Normal, semua DOWN = Mati, anggota UP masih tersambung lewat kabel pola = berkurang, terpecah = terpisah/terputus. Toolbar Topologi menampilkan satu chip per jenis (klik: semua → satu per satu → selesai) dan penanda peran di kartu perangkat. Uji: `tests/classify.test.ts`.
 - **`coverage.ts`**: model log-distance, RSSI = Tx − 40 − 30·log10(d) − (jumlah tembok × redaman). Tembok = sisi ruangan tanpa duplikat. Grid maksimal sekitar 3000 sel. Hasil di-cache per argumen. Ini perkiraan, bukan hasil ukur.
 - **`report.ts`**: PDF (denah vektor per lantai + tabel perangkat dan kabel), Excel (sheet Perangkat dan Kabel), dan label QR A4 (3 × 8) yang membuka `/d/<id>`.
 
@@ -277,7 +271,7 @@ Snap ke titik/sisi/garis bantu/grid, ortho 45°, ketik ukuran saat menggambar, m
 
 ```bash
 npm run dev                         # pengembangan (Vite + plugin server)
-npm test                            # vitest (unit + integrasi server) + uji properti topologi
+npm test                            # vitest (unit + integrasi server)
 npm run typecheck && npm run lint   # sama dengan CI (.github/workflows/ci.yml)
 docker build -t campus-netmap:beta .
 docker logs --tail 50 campus-netmap-beta
