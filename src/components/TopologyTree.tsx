@@ -418,7 +418,8 @@ export default function TopologyTree({ data, onGraph }: { data: Data; onGraph: (
       : tone === 'maintenance' ? 'Terputus: jalur ke atas melewati perangkat yang mati.'
         : anomaly ? `${anomaly.title}. ${anomaly.detail}` : tone === 'warning' ? 'Metrik perangkat ini di atas batas normal.' : null
     const channel = selDev.type === 'ap' ? (selDev.channel ? `${selDev.channel}${selDev.band ? ` · ${selDev.band} GHz` : ''}` : '—') : null
-    const usage = load ? `${load.utilPct}%` : '—'
+    const dead = tone === 'down' || tone === 'maintenance'
+    const usage = load && !dead ? `${load.utilPct}%` : '—'
     const stat = (label: string, value: string, hint?: string) => (
       <div {...stylex.props(s.card, phone && s.small)}>
         <span {...stylex.props(s.muted)}>{label}</span>
@@ -429,7 +430,7 @@ export default function TopologyTree({ data, onGraph }: { data: Data; onGraph: (
     const stats = (
       <div {...stylex.props(phone ? s.pills : s.cards)}>
         {stat('Klien', '—', 'belum ada sumber data')}
-        {stat('Pemakaian', usage, load ? 'kabel uplink' : 'tidak diukur')}
+        {stat('Pemakaian', usage, dead ? 'tidak merespons' : load ? 'kabel uplink' : 'tidak diukur')}
         {stat(channel ? 'Kanal' : 'Port', channel ?? `${cables.length}${selDev.ports ? ` / ${selDev.ports}` : ''}`, channel ? undefined : 'terpakai')}
         {!phone && stat('Uplink', upDev?.name ?? (selDev.type === 'router' ? 'Inti' : 'Tidak ada'), parent ? KIND[parent.link.kind] : undefined)}
       </div>
@@ -509,7 +510,9 @@ export default function TopologyTree({ data, onGraph }: { data: Data; onGraph: (
   )
   const spotPick = !spot && <Selector label="Spotlight gedung" isLabelHidden size="sm" placeholder="Spotlight gedung" value={undefined} onChange={(v) => setSpot(v ?? null)} options={data.buildings.filter((b) => devices.some((p) => p.building === b.id)).map((b) => ({ value: b.id, label: b.name.trim() }))} />
   const foldedCount = new Set(folded.map((f) => f.building)).size
-  const foldedNote = foldedCount > 0 && <span {...stylex.props(s.muted)}>{foldedCount} gedung dilipat</span>
+  // kartu lipatan bisa berada di luar layar: jumlah mati di dalamnya tetap tertulis di bilah
+  const foldedDown = folded.reduce((n, f) => n + f.devices.filter((p) => effStatus(p, live) === 'down').length, 0)
+  const foldedNote = foldedCount > 0 && <span {...stylex.props(foldedDown ? s.alert : s.muted)}>{foldedCount} gedung dilipat{foldedDown ? ` · ${foldedDown} mati di dalamnya` : ''}</span>
   const extra = tree.extra.length > 0 && <span {...stylex.props(s.muted)} title={tree.extra.map((l) => `${byId.get(l.a)?.name} ↔ ${byId.get(l.b)?.name}`).join('\n')}>{tree.extra.length} jalur cadangan</span>
   const search = (
     <div {...stylex.props(s.search)}>
@@ -586,7 +589,7 @@ export default function TopologyTree({ data, onGraph }: { data: Data; onGraph: (
         {!phone && detail && <aside {...stylex.props(s.drawer)}>{detail}</aside>}
       </div>
       {phone && (
-        <BottomSheet isOpen={!!selDev} onOpenChange={(v) => !v && close()} label="Detail perangkat" height="tall" snapPoints={[0.55]}>
+        <BottomSheet isOpen={!!selDev} onOpenChange={(v) => !v && close()} label="Detail perangkat" height="capped">
           {detail}
         </BottomSheet>
       )}

@@ -27,6 +27,7 @@
 - Tidak ada sumber datanya, jadi tidak digambar: jumlah klien per AP (lingkaran klien, grafik klien 24 jam, garis nirkabel ke klien, "Tampilkan klien" dinonaktifkan). Grafik 24 jam diganti latensi ping.
 - Kecepatan kabel hanya ditulis bila label atau nama port membuktikannya (Te/xe = 10 GbE, Gi = 1 GbE); selain itu jenis kabelnya, jadi toggle bernama "Label kabel".
 - "Mulai ulang" dan "Jaringan virtual" dinonaktifkan: belum ada API.
+- Ponsel: lembar detail setinggi ~62% dan isinya digulir, bukan ditarik ke atas (BottomSheet selalu membuka di titik tertinggi).
 
 ## Digital twin R
 - Panel pohon gedung (TwinNav) dihapus; satu panel kiri (280 px) = panel perangkat: pencarian, "Perlu perhatian", gedung, jenis, lapisan, Edit peta. Satu kartu detail di kanan; gelembung peta disembunyikan selama kartu tersedia.
