@@ -2,7 +2,7 @@
 import type { DeviceProps, Link } from '../types'
 
 export interface TreeNode { p: DeviceProps; link?: Link; kids: TreeNode[] }
-export interface Tree { roots: TreeNode[]; extra: Link[] }
+export interface Tree { roots: TreeNode[]; extra: Link[]; gateway?: string }
 
 const byName = (a: DeviceProps, b: DeviceProps) => a.name.localeCompare(b.name, 'id', { numeric: true })
 
@@ -50,32 +50,42 @@ export function buildTree(devices: DeviceProps[], links: Link[]): Tree {
   const size = (n: TreeNode): number => n.kids.reduce((s, k) => s + size(k), 1)
   roots.sort((a, b) => size(b) - size(a))
   const used = new Set([...parent.values()].flatMap((x) => (x ? [x.link.id] : [])))
-  return { roots, extra: links.filter((l) => !used.has(l.id) && byId.has(l.a) && byId.has(l.b)) }
+  return { roots, gateway: routers[0]?.p.id, extra: links.filter((l) => !used.has(l.id) && byId.has(l.a) && byId.has(l.b)) }
 }
 
 /** Sorot: hanya perangkat terpilih dan jalur ke akarnya yang tampil; sisanya dilipat per gedung. */
-export interface Folded { building: string; devices: DeviceProps[]; root: string }
+export interface Folded { building: string; devices: DeviceProps[]; parent?: string } // parent = simpul tampil terdekat di atasnya
 export function fold(roots: TreeNode[], keep: (p: DeviceProps) => boolean): { shown: TreeNode[]; folded: Folded[] } {
   const folded = new Map<string, Folded>()
-  const visit = (n: TreeNode, root: string): TreeNode | null => {
-    const kids = n.kids.flatMap((k) => visit(k, root) ?? [])
-    if (kids.length || keep(n.p)) return { ...n, kids }
-    const key = `${root}/${n.p.building}`
-    const f = folded.get(key) ?? { building: n.p.building, devices: [], root }
-    f.devices.push(n.p)
-    folded.set(key, f)
-    return null
+  const kept = new Set<TreeNode>()
+  const mark = (n: TreeNode): boolean => {
+    const below = n.kids.map(mark).includes(true)
+    if (below || keep(n.p)) kept.add(n)
+    return kept.has(n)
   }
-  const shown = roots.flatMap((r) => visit(r, r.p.id) ?? [])
+  roots.forEach(mark)
+  const visit = (n: TreeNode, parent?: string): TreeNode | null => {
+    const show = kept.has(n)
+    if (!show) {
+      const key = `${parent ?? ''}/${n.p.building}`
+      const f = folded.get(key) ?? { building: n.p.building, devices: [], parent }
+      f.devices.push(n.p)
+      folded.set(key, f)
+    }
+    const kids = n.kids.flatMap((k) => visit(k, show ? n.p.id : parent) ?? [])
+    return show ? { ...n, kids } : null
+  }
+  const shown = roots.flatMap((r) => visit(r) ?? [])
   return { shown, folded: [...folded.values()] }
 }
 
 // Kecepatan hanya ditulis bila data membuktikannya: label kabel ("10 GbE") atau nama port (Te/xe, Gi)
 export function linkSpeed(l: Link): string | null {
   const m = /(\d+(?:\.\d+)?)\s*(G|M)(?:bE|bps|b\/s)/i.exec(l.label ?? '')
-  if (m) return `${m[1]} ${m[2]!.toUpperCase()}bE`
+  if (m) return `${m[1]} ${m[2]!.toUpperCase() === 'G' ? 'GbE' : 'Mbps'}`
   const ports = [l.portA, l.portB].filter((x): x is string => !!x)
-  if (ports.some((x) => /^(te|xe-|tengig)/i.test(x))) return '10 GbE'
+  // dua ujung berbeda: yang lebih lambat yang berlaku
   if (ports.some((x) => /^(gi|ge-|gig)/i.test(x))) return '1 GbE'
+  if (ports.some((x) => /^(te|xe-|tengig)/i.test(x))) return '10 GbE'
   return null
 }

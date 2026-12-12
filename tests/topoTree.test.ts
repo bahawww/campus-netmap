@@ -35,9 +35,16 @@ describe('pohon topologi dari gateway', () => {
     const f = fold(t.roots, (p) => p.building === 'y')
     expect(ids(f.shown)).toEqual(['r2', 'lone'])
     expect(ids(f.shown[0]!.kids)).toEqual(['r3'])
-    expect(f.folded.map((x) => [x.building, x.root, x.devices.map((p) => p.id).sort()])).toEqual([['x', 'r2', ['r1', 'r4', 'r5']], ['z', 'dc', ['dc']]])
+    expect(f.folded.map((x) => [x.building, x.parent, x.devices.map((p) => p.id).sort()])).toEqual([['x', 'r2', ['r1', 'r4', 'r5']], ['z', undefined, ['dc']]])
+    expect(t.gateway).toBe('r2')
+  })
+  it('gedung terlipat menempel ke perangkat tampil terdekat, bukan ke gateway', () => {
+    const t4 = buildTree([d('g', 'router', 'y'), d('s', 'switch', 'y'), d('z', 'switch', 'z')], [l('g', 's'), l('s', 'z')])
+    expect(fold(t4.roots, (p) => p.building === 'y').folded.map((x) => [x.building, x.parent])).toEqual([['z', 's']])
   })
   it('kecepatan hanya dari label atau nama port', () => {
+    expect(linkSpeed({ ...l('a', 'b'), label: '1000 Mbps' })).toBe('1000 Mbps')
+    expect(linkSpeed({ ...l('a', 'b'), portA: 'Gi1/0/1', portB: 'Te1/1/1' })).toBe('1 GbE')
     expect(linkSpeed({ ...l('a', 'b'), portA: 'Te1/1/1' })).toBe('10 GbE')
     expect(linkSpeed({ ...l('a', 'b'), portB: 'Gi1/0/2' })).toBe('1 GbE')
     expect(linkSpeed({ ...l('a', 'b'), label: 'Backbone 10Gbps' })).toBe('10 GbE')

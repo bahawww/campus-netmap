@@ -19,7 +19,7 @@ import { buildGraph, impactOf, useAnalysis } from '../analysis'
 import type { Data } from '../dataStore'
 import { floorName } from '../dataUtil'
 import { Maximize2, Minus, Plus, Search, X } from '../icons'
-import { effStatus, useLive, useLiveDevices } from '../live'
+import { effStatus, history, useLive, useLiveDevices, type HourStat } from '../live'
 import { useMetrics } from '../metrics/client'
 import { usePhone } from '../shell/phone'
 import { useMapStore } from '../store'
@@ -108,7 +108,7 @@ interface DevData extends Record<string, unknown> { p: DeviceProps; tone: Status
 interface FoldData extends Record<string, unknown> { building: string; title: string; summary: string; down: number }
 interface MoreData extends Record<string, unknown> { parent: string; count: number; down: number }
 type WireState = 'ok' | 'warn' | 'down' | 'cut' | 'fold'
-interface WireData extends Record<string, unknown> { trunk?: number; card?: boolean; label?: string; wireless?: boolean; fiber?: boolean; state: WireState; on?: boolean }
+interface WireData extends Record<string, unknown> { trunk?: number; card?: boolean; extra?: boolean; label?: string; wireless?: boolean; fiber?: boolean; state: WireState; on?: boolean }
 
 const Act = createContext({ pick: (() => {}) as (id: string) => void, open: (() => {}) as (b: string) => void, more: (() => {}) as (id: string) => void })
 
@@ -177,7 +177,7 @@ function Wire({ id, sourceX, sourceY, targetX, targetY, data }: EdgeProps<Edge<W
   const path = w.trunk !== undefined
     ? `M ${sourceX} ${sourceY} V ${midY} H ${w.trunk} V ${targetY + into} H ${side}`
     : `M ${sourceX} ${sourceY} V ${targetY - 26} H ${targetX} V ${targetY}`
-  const dashed = w.wireless || w.state === 'down' || w.state === 'fold'
+  const dashed = w.extra || w.wireless || w.state === 'down' || w.state === 'fold'
   const color = w.on ? 'var(--color-accent)' : w.wireless && w.state === 'ok' ? 'var(--color-success)' : WIRE_COLOR[w.state]
   return (
     <>
@@ -227,14 +227,12 @@ function ZoomButtons() {
 }
 
 // ---- Panel detail
-interface Hour { t: number; n: number; up: number; avg: number | null }
 function Latency({ id, limit }: { id: string; limit?: number }) {
-  const [rows, setRows] = useState<{ id: string; list: Hour[] | null; hour: number }>()
+  const [rows, setRows] = useState<{ id: string; list: HourStat[] | null; hour: number }>()
   useEffect(() => {
     let live = true
-    fetch(`/api/history/${encodeURIComponent(id)}?hours=24`)
-      .then((r) => (r.ok ? (r.json() as Promise<Hour[]>) : Promise.reject(new Error(String(r.status)))))
-      .then((list) => { if (live) setRows({ id, list, hour: Math.floor(Date.now() / 3_600_000) }) })
+    history(id, 24)
+      .then((list) => { if (live) setRows({ id, list: Array.isArray(list) ? list : null, hour: Math.floor(Date.now() / 3_600_000) }) })
       .catch(() => { if (live) setRows({ id, list: null, hour: 0 }) })
     return () => { live = false }
   }, [id])
@@ -337,7 +335,7 @@ export default function TopologyTree({ data, onGraph }: { data: Data; onGraph: (
     const self: LNode = { id: n.p.id, kids: [] }
     lnodes.set(n.p.id, self)
     const tone = toneOf(n.p)
-    nodes.push({ id: n.p.id, type: 'dev', position: { x: 0, y: 0 }, data: { p: n.p, tone, on: sel === n.p.id || lit.has(n.p.id), dim: !!match && !match.has(n.p.id), gateway: n.p.id === tree.roots[0]?.p.id && n.p.type === 'router' } satisfies DevData })
+    nodes.push({ id: n.p.id, type: 'dev', position: { x: 0, y: 0 }, data: { p: n.p, tone, on: sel === n.p.id || lit.has(n.p.id), dim: !!match && !match.has(n.p.id), gateway: n.p.id === tree.gateway } satisfies DevData })
     const aps = n.kids.filter((k) => k.p.type === 'ap' && !k.kids.length)
     let hidden: TreeNode[] = []
     if (aps.length > AP_MAX && !more.has(n.p.id)) {
@@ -366,22 +364,28 @@ export default function TopologyTree({ data, onGraph }: { data: Data; onGraph: (
   }
   shown.forEach((r) => layout.push(add(r)))
   for (const f of folded) {
-    const id = `fold:${f.root}/${f.building}`
+    const id = `fold:${f.parent ?? ''}/${f.building}`
     const n = (type: string) => f.devices.filter((p) => p.type === type).length
     const summary = [['router', 'router'], ['switch', 'switch'], ['server', 'server'], ['ap', 'AP']].flatMap(([t, word]) => (n(t!) ? `${n(t!)} ${word}` : [])).join(' · ')
     const down = f.devices.filter((p) => effStatus(p, live) === 'down').length
     nodes.push({ id, type: 'fold', position: { x: 0, y: 0 }, data: { building: f.building, title: bName(f.building), summary, down } satisfies FoldData })
-    const parent = lnodes.get(f.root)
-    if (parent) { parent.kids.push({ id, kids: [] }); wire(f.root, id, { state: 'fold', card: true }) }
+    const parent = f.parent ? lnodes.get(f.parent) : undefined
+    if (parent) { parent.kids.push({ id, kids: [] }); wire(f.parent!, id, { state: 'fold', card: true }) }
     else layout.push({ id, kids: [] })
   }
   const at = tidy(layout)
+  // jalur cadangan: digambar hanya bila disorot atau menempel ke perangkat terpilih, supaya pohon tetap bersih
+  for (const l of tree.extra) {
+    if (!at.has(l.a) || !at.has(l.b) || !(path.has(l.id) || l.a === sel || l.b === sel)) continue
+    const [from, to] = at.get(l.a)!.y <= at.get(l.b)!.y ? [l.a, l.b] : [l.b, l.a]
+    edges.push({ id: `extra:${l.id}`, source: from, target: to, type: 'wire', data: { state: 'ok', extra: true, wireless: l.kind === 'wireless', on: path.has(l.id) } })
+  }
   for (const node of nodes) {
     const p = at.get(node.id)!
     node.position = { x: p.x - NODE_W / 2, y: p.y }
     node.style = { pointerEvents: 'all' }
   }
-  for (const e of edges) e.data!.trunk = at.get(e.target)?.trunk
+  for (const e of edges) if (!e.data!.extra) e.data!.trunk = at.get(e.target)?.trunk
 
   const pick = (id: string) => {
     if (sim) return useAnalysis.getState().toggleSimDevice(id)
@@ -503,20 +507,28 @@ export default function TopologyTree({ data, onGraph }: { data: Data; onGraph: (
     </span>
   )
   const spotPick = !spot && <Selector label="Spotlight gedung" isLabelHidden size="sm" placeholder="Spotlight gedung" value={undefined} onChange={(v) => setSpot(v ?? null)} options={data.buildings.filter((b) => devices.some((p) => p.building === b.id)).map((b) => ({ value: b.id, label: b.name.trim() }))} />
-  const foldedNote = folded.length > 0 && <span {...stylex.props(s.muted)}>{folded.length} gedung dilipat</span>
+  const foldedCount = new Set(folded.map((f) => f.building)).size
+  const foldedNote = foldedCount > 0 && <span {...stylex.props(s.muted)}>{foldedCount} gedung dilipat</span>
+  const extra = tree.extra.length > 0 && <span {...stylex.props(s.muted)} title={tree.extra.map((l) => `${byId.get(l.a)?.name} ↔ ${byId.get(l.b)?.name}`).join('\n')}>{tree.extra.length} jalur cadangan</span>
   const search = (
     <div {...stylex.props(s.search)}>
       <TextInput type="search" size="sm" label="Cari perangkat di topologi" isLabelHidden placeholder="Cari perangkat, IP, gedung" startIcon={<Search aria-hidden="true" className="size-4" />} value={query} onChange={setQuery} hasClear />
     </div>
   )
   const alert = downIds.length > 0 && <span {...stylex.props(s.alert)} role="status">{downIds.length} mati{cutAp ? ` · ${cutAp} AP terdampak` : ''}</span>
-  const tools = (
+  const basic = (
     <>
       {hl && <Button size="sm" variant="secondary" label="Hapus sorotan" onClick={() => useAnalysis.getState().set(null)} />}
       <ToggleButton size="sm" label="Label kabel" isPressed={labels} onPressedChange={setLabels} />
+      <Button size="sm" variant="ghost" label="Lihat grafik" onClick={onGraph} />
+    </>
+  )
+  const tools = (
+    <>
+      {basic}
       <ToggleButton size="sm" label="Tampilkan klien" isDisabled tooltip="Data klien belum tersedia" />
       <Button size="sm" variant="secondary" label="Jaringan virtual" icon={<Plus aria-hidden="true" className="size-4" />} isDisabled tooltip="Belum tersedia: VLAN belum dimodelkan" />
-      <Button size="sm" variant="ghost" label="Lihat grafik" onClick={onGraph} />
+      <IconButton size="sm" variant="ghost" label="Layar penuh" tooltip="Layar penuh" icon={<Maximize2 aria-hidden="true" className="size-4" />} onClick={() => void (document.fullscreenElement ? document.exitFullscreen() : rootRef.current?.requestFullscreen?.())} />
     </>
   )
 
@@ -536,12 +548,14 @@ export default function TopologyTree({ data, onGraph }: { data: Data; onGraph: (
             {foldedNote}
             <span {...stylex.props(s.spacer)} />
             {alert}
+            {basic}
           </>
         ) : (
           <>
             {spotChip || spotPick}
             {foldedNote}
             {alert}
+            {extra}
             <span {...stylex.props(s.spacer)} />
             {search}
             {tools}
@@ -554,7 +568,7 @@ export default function TopologyTree({ data, onGraph }: { data: Data; onGraph: (
             <Act.Provider value={act}>
               <ReactFlowProvider>
                 <ReactFlow aria-label="Pohon topologi" nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} nodesDraggable={false} nodesConnectable={false} nodesFocusable={false} edgesFocusable={false} elementsSelectable={false} minZoom={0.05} maxZoom={1.8} zoomOnDoubleClick={false} onlyRenderVisibleElements={nodes.length > 200} onPaneClick={() => !phone && setSel(null)}>
-                  <Camera at={at} focus={(sel && at.has(sel) ? sel : undefined) ?? shown.flatMap(function find(n: TreeNode): string[] { return n.p.building === spot ? [n.p.id] : n.kids.flatMap(find) })[0] ?? shown[0]?.p.id} shape={`${spot}|${kw}|${phone}|${liveOk}`} box={boxRef} />
+                  <Camera at={at} focus={(sel && at.has(sel) ? sel : undefined) ?? [...(match ?? [])].find((id) => at.has(id)) ?? shown.flatMap(function find(n: TreeNode): string[] { return n.p.building === spot ? [n.p.id] : n.kids.flatMap(find) })[0] ?? shown[0]?.p.id} shape={`${spot}|${kw}|${phone}|${seen}`} box={boxRef} />
                   <ZoomButtons />
                 </ReactFlow>
               </ReactFlowProvider>
