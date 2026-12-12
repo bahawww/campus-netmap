@@ -527,12 +527,13 @@ function Inner({ data }: { data: Data }) {
 // Bawaan: pohon per gedung (Topologi R). Grafik otomatis (ring, pola, simulasi kabel) lewat "Lihat grafik".
 export default function Topology({ data }: { data: Data }) {
   const [graph, setGraph] = useState(() => store('netmap-topo-view', 'tree') === 'graph')
+  const sim = useAnalysis((s) => s.sim) // simulasi butuh grafik: hanya di sana kabel bisa diklik
   const show = (g: boolean) => { setGraph(g); save('netmap-topo-view', g ? 'graph' : 'tree') }
   return (
-    <div className={cx('absolute inset-0 z-5 box-border flex flex-col bg-(--color-bg)', graph && 'pt-13')}>
-      {graph ? (
+    <div className={cx('absolute inset-0 z-5 box-border flex flex-col bg-(--color-bg)', (graph || sim) && 'pt-13')}>
+      {graph || sim ? (
         <>
-          <span className="absolute top-3 left-3 z-10"><Button size="sm" label="Kembali ke pohon" onClick={() => show(false)} /></span>
+          {!sim && <span className="absolute top-3 left-3 z-10"><Button size="sm" label="Kembali ke pohon" onClick={() => show(false)} /></span>}
           <ReactFlowProvider><Inner data={data} /></ReactFlowProvider>
         </>
       ) : <TopologyTree data={data} onGraph={() => show(true)} />}

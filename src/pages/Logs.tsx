@@ -29,7 +29,6 @@ interface Audit { seq: number; t: number; user: string | null; action: string; t
 const LEVEL_LABEL: Record<Level, string> = { error: 'Error', warning: 'Peringatan', info: 'Info' }
 const RANGES = [{ id: '15m', label: '15 menit terakhir', ms: 900_000 }, { id: '1j', label: '1 jam terakhir', ms: 3_600_000 }, { id: '24j', label: '24 jam terakhir', ms: 86_400_000 }, { id: '7h', label: '7 hari terakhir', ms: 7 * 86_400_000 }]
 type Tab = 'perangkat' | 'aktivitas' | 'peta'
-const MAP_ACTION = /^(peta|versi|denah)\./
 
 const clock = new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' })
 const day = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short' })
@@ -135,7 +134,11 @@ export default function Logs() {
     if (text) q.set('q', text)
     return `/api/logs?${q}`
   }, [at, span.ms, level, building, text])
-  const auditUrl = useMemo(() => () => '/api/audit?limit=500', [])
+  // Rentang dan tab disaring di server: 500 baris terbaru dari semua aksi bisa menutupi yang dicari
+  const auditUrl = useMemo(() => () => {
+    const to = at ? Number(at) + 150_000 : Date.now()
+    return `/api/audit?limit=500&from=${at ? Number(at) - 150_000 : to - span.ms}&to=${to}&map=${tab === 'peta' ? 1 : 0}`
+  }, [at, span.ms, tab])
   const dev = useLoad<Data>(tab === 'perangkat' ? logUrl : null, live && !at)
   const aud = useLoad<Audit[]>(tab !== 'perangkat' ? auditUrl : null, live)
 
@@ -145,8 +148,7 @@ export default function Logs() {
   const picked = rows.find((r) => r.id === selected) ?? null
   const buildingOf = (id: string | null) => buildings.find((b) => b.id === data?.devices.features.find((f) => f.properties.id === id)?.properties.building)?.name ?? ''
   const needle = text.toLowerCase()
-  const auditRows = (aud.data ?? []).filter((a) => (tab === 'peta' ? MAP_ACTION.test(a.action) : !MAP_ACTION.test(a.action))
-    && a.t >= from && a.t <= to && (!needle || `${a.user} ${a.action} ${a.target} ${a.detail}`.toLowerCase().includes(needle)))
+  const auditRows = (aud.data ?? []).filter((a) => (!needle || `${a.user} ${a.action} ${a.target} ${a.detail}`.toLowerCase().includes(needle)))
 
   const exportCsv = () => {
     if (tab === 'perangkat') download('log-perangkat.csv', toCsv(['waktu', 'perangkat', 'ip', 'tingkat', 'program', 'pesan', 'alarm'], rows.map((r) => [new Date(r.t).toISOString(), r.host, r.ip, r.level, r.program, r.message, r.alarm])))
@@ -238,6 +240,8 @@ export default function Logs() {
         ) : (
           <div {...stylex.props(s.listWrap)}>
             {loading ? <p {...stylex.props(s.empty)}>Memuat…</p> : !auditRows.length ? <p {...stylex.props(s.empty)}>Tidak ada catatan pada rentang ini.</p> : (
+              <>
+              {aud.data?.length === 500 && <p role="status" {...stylex.props(s.sub)}>Hanya 500 catatan terbaru pada rentang ini. Persempit rentang untuk yang lebih lama.</p>}
               <ul {...stylex.props(s.list)} aria-label="Daftar aktivitas">
                 {auditRows.map((a) => (
                   <li key={a.seq} {...stylex.props(s.row, s.static)}>
@@ -247,6 +251,7 @@ export default function Logs() {
                   </li>
                 ))}
               </ul>
+              </>
             )}
           </div>
         )}

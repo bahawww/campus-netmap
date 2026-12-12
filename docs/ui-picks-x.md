@@ -52,7 +52,7 @@
 ## Terminal web F (Konsol, tahap 1)
 - Tab "Konsol" di detail perangkat, admin saja (klien dan server). Perintah tetap: ping, ping uplink, traceroute, cek port 22/23/80/443, nama DNS balik; argv tanpa shell, IP dari data peta dan harus alamat IP sah, tiap jalankan masuk audit.
 - "Ping gateway/Traceroute ke core" di mockup diganti dengan yang benar-benar bisa dijalankan dari server NetTwin. Tidak ada shell, SSH, atau "Minta akses tulis".
-- `traceroute` bergantung pada ketersediaannya di server; bila tidak ada, keluaran mengatakannya.
+- Traceroute memakai `tracepath` (tanpa raw socket; image memasang `iputils-tracepath`); bila tidak ada di server, keluaran mengatakannya.
 
 ## Laporan E
 - KPI: uptime rata-rata, gedung di bawah target (dengan nama), total insiden (pembanding hanya untuk 7 hari), down terlama. Kotak 30 hari per gedung di tabel dan daftar ponsel.

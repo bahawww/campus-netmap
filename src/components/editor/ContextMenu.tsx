@@ -150,12 +150,14 @@ function useTarget(kind: MenuKind): { name: string; type: string; tone?: 'up' | 
   if (kind === 'multi') return { name: `${ids.length} objek`, type: 'Pilihan' }
   const id = ids[0]!
   if (kind === 'device') {
-    const p = d.devices.features.find((f) => f.properties.id === id)!.properties
+    const p = d.devices.features.find((f) => f.properties.id === id)?.properties
+    if (!p) return null
     const st = effStatus(p, live)
     return { name: p.name, type: TYPE[p.type] ?? 'Perangkat', tone: st === 'none' ? 'unknown' : st }
   }
   if (kind === 'link') {
-    const l = d.links.find((x) => x.id === id)!
+    const l = d.links.find((x) => x.id === id)
+    if (!l) return null
     const nameOf = (v: string) => d.devices.features.find((f) => f.properties.id === v)?.properties.name ?? v
     return { name: `${nameOf(l.a)} – ${nameOf(l.b)}`, type: 'Kabel' }
   }

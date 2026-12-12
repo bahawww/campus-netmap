@@ -89,7 +89,7 @@ export function alarms(): ServerPlugin {
         const user = reqUser(req)
         if (!can(user, 'editor')) return json(res, 403, { error: 'Hanya editor' })
         const id = Number(m[1])
-        const cur = db.prepare('SELECT state, name, device FROM alarms WHERE id = ?').get(id) as { state: AlarmState; name: string; device: string } | undefined
+        const cur = db.prepare('SELECT state, name, device, note FROM alarms WHERE id = ?').get(id) as { state: AlarmState; name: string; device: string; note: string | null } | undefined
         if (!cur) return json(res, 404, { error: 'tidak ada' })
         if (m[2] === 'ack') {
           if (cur.state !== 'open') return json(res, 409, { error: `alarm sudah ${cur.state}` })
@@ -100,7 +100,7 @@ export function alarms(): ServerPlugin {
           if (typeof b.note !== 'string' || b.note.length > 500) return json(res, 400, { error: 'note: teks maks 500 karakter' })
           db.prepare('UPDATE alarms SET note = ? WHERE id = ?').run(b.note.trim() || null, id)
           audit(user, 'alarm.catatan', `#${id} ${cur.name}`, b.note.trim() || null)
-          mentions(b.note, user!.name, { id, name: cur.name, device: cur.device })
+          mentions(b.note, user!, { id, name: cur.name, device: cur.device }, cur.note ?? '')
         }
         json(res, 200, db.prepare('SELECT * FROM alarms WHERE id = ?').get(id))
       })

@@ -21,12 +21,14 @@ export function addNotification(n: { kind: NotifKind; title: string; body?: stri
 }
 
 /** "@username" di catatan alarm: satu notifikasi per pengguna yang benar-benar ada (selain penulisnya sendiri). */
-export function mentions(note: string, author: string, alarm: { id: number; name: string; device: string }, now = Date.now()) {
-  const names = new Set([...note.matchAll(/@([\w.-]{2,32})/g)].map((m) => m[1].replace(/[.-]+$/, '')))
+export function mentions(note: string, author: { username: string; name: string }, alarm: { id: number; name: string; device: string }, previous = '', now = Date.now()) {
+  const tags = (s: string) => new Set([...s.matchAll(/@([\w.-]{2,32})/g)].map((m) => m[1].replace(/[.-]+$/, '').toLowerCase()))
+  const old = tags(previous)
+  const names = [...tags(note)].filter((n) => !old.has(n)) // simpan ulang catatan tidak memberi tahu lagi
   const find = db.prepare('SELECT username, name FROM users WHERE username = ? AND disabled = 0')
   for (const x of names) {
     const u = find.get(x) as { username: string; name: string } | undefined
-    if (u && u.name !== author) addNotification({ kind: 'mention', title: `${author} menyebut Anda di alarm ${alarm.name}`, body: note, device: alarm.device, alarmId: alarm.id, user: u.username }, now)
+    if (u && u.username !== author.username) addNotification({ kind: 'mention', title: `${author.name} menyebut Anda di alarm ${alarm.name}`, body: note, device: alarm.device, alarmId: alarm.id, user: u.username }, now)
   }
 }
 

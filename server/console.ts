@@ -52,7 +52,7 @@ function commandsFor(dev: TopoDevice, topo: Topo): Command[] {
   return [
     run('ping', 'Ping perangkat', 'ping', ['-c', '4', '-W', '2', ip]),
     ...(up && isIP(up.ip) ? [run('ping-uplink', `Ping uplink (${up.name})`, 'ping', ['-c', '4', '-W', '2', up.ip])] : []),
-    run('traceroute', 'Traceroute ke perangkat', 'traceroute', ['-n', '-q', '1', '-w', '1', '-m', '12', ip]),
+    run('traceroute', 'Traceroute ke perangkat', 'tracepath', ['-n', '-m', '12', ip]), // tracepath: tanpa raw socket, jalan sebagai user node
     {
       id: 'ports', label: 'Cek port manajemen', line: `cek TCP ${PORTS.join(',')} ${ip}`,
       run: async () => ({ ok: true, output: (await Promise.all(PORTS.map((p) => port(ip, p)))).join('\n') }),

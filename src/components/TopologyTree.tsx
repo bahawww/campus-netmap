@@ -262,6 +262,7 @@ export default function TopologyTree({ data, onGraph }: { data: Data; onGraph: (
         <Selector label="Gedung" isLabelHidden size="sm" value={building} onChange={(v) => setBuilding(v ?? 'all')} options={[{ value: 'all', label: 'Semua gedung' }, ...tree.columns.map((col) => ({ value: col.id, label: bName(col.id) }))]} />
         {downIds.length > 0 && <span {...stylex.props(s.alert)} role="status">{downIds.length} mati{cutAp ? ` · ${cutAp} AP terdampak` : ''}</span>}
         <span {...stylex.props(s.spacer)} />
+        {hl && <Button size="sm" variant="secondary" label="Hapus sorotan" onClick={() => useAnalysis.getState().set(null)} />}
         <ToggleButton size="sm" label="Tampilkan AP" isPressed={showAp} onPressedChange={setShowAp} />
         <Button size="sm" variant="ghost" label="Lihat grafik" onClick={onGraph} />
         {!phone && <IconButton size="sm" variant="ghost" label="Layar penuh" tooltip="Layar penuh" icon={<Maximize2 aria-hidden="true" className="size-4" />} onClick={() => void (document.fullscreenElement ? document.exitFullscreen() : rootRef.current?.requestFullscreen?.())} />}

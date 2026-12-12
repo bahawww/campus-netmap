@@ -52,11 +52,11 @@ export function startSyslog(port: string | undefined, devices: () => TopoDevice[
   let second = 0, count = 0, byIp = new Map<string, string>(), mapped = 0
   sock.on('message', (buf, from) => {
     const now = Date.now()
-    if (now - second >= 1000) { second = now; count = 0 }
-    if (++count > 200) return // pagar banjir: paling banyak 200 pesan per detik
     if (now - mapped >= 30_000) { mapped = now; byIp = new Map(devices().filter((d) => d.ip).map((d) => [d.ip, d.id])) }
     const device = byIp.get(from.address)
     if (!device) return
+    if (now - second >= 1000) { second = now; count = 0 }
+    if (++count > 200) return // pagar banjir: 200 pesan per detik, dihitung hanya dari perangkat terdaftar
     try { addLog({ device, ip: from.address, ...parseSyslog(buf.toString('utf8', 0, 2048)) }, now) } catch (e) { log(`netmap: syslog gagal disimpan: ${e}`) }
   })
   sock.on('error', (e) => { log(`netmap: penerima syslog: ${e.message}`); sock.close() })
@@ -97,7 +97,8 @@ export function logs(): ServerPlugin {
   return {
     name: 'netmap-logs',
     install(server) {
-      const sock = startSyslog(process.env.NETMAP_SYSLOG_PORT, () => readTopo().devices, console.log)
+      let sock = startSyslog(process.env.NETMAP_SYSLOG_PORT, () => readTopo().devices, console.log)
+      sock?.on('close', () => { sock = null }) // gagal bind: halaman Log tidak boleh mengaku menerima
       server.httpServer?.on('close', () => sock?.close())
       server.middlewares.use('/api/logs', (req, res) => {
         const [path, qs] = (req.url ?? '/').split('?')

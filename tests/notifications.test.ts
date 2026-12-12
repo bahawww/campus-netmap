@@ -76,7 +76,8 @@ describe('notifikasi', () => {
   })
 
   it('sebutan di catatan alarm hanya untuk yang disebut', () => {
-    N.mentions('cek @Budi ya, @tidakada', 'Ani', { id: 7, name: 'SW-1', device: 'sw1' }, NOW)
+    N.mentions('cek @Budi ya, @tidakada', { username: 'ani', name: 'Ani' }, { id: 7, name: 'SW-1', device: 'sw1' }, '', NOW)
+    N.mentions('cek @budi lagi', { username: 'ani', name: 'Ani' }, { id: 7, name: 'SW-1', device: 'sw1' }, 'cek @Budi ya', NOW)
     expect(list(budi, 'budi')).toMatchObject([{ kind: 'mention', title: 'Ani menyebut Anda di alarm SW-1', body: 'cek @Budi ya, @tidakada' }])
     expect(list(ani)).toEqual([])
   })

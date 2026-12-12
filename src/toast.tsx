@@ -43,7 +43,12 @@ export const useToastStore = create<ToastState>((set) => ({
     const durationMs = o.durationMs ?? (tone === 'error' ? 4800 : 3200)
     const id = nextId++
     // Maks 3 terlihat: yang paling lama dibuang (Toaster menutup versi Astryx-nya)
-    set((s) => ({ items: [...s.items.slice(-(MAX_VISIBLE - 1)), { id, tone, message, durationMs, action: o.action, actions: o.actions }] }))
+    set((s) => {
+      const items = [...s.items, { id, tone, message, durationMs, action: o.action, actions: o.actions }]
+      // Toast menetap (alarm kritis) tidak boleh tergusur toast biasa
+      while (items.length > MAX_VISIBLE) items.splice(Math.max(items.findIndex((t) => t.durationMs > 0 && t.id !== id), 0), 1)
+      return { items }
+    })
     return id
   },
   dismiss: (id) => set((s) => ({ items: s.items.filter((t) => t.id !== id) })),
