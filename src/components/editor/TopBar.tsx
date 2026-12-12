@@ -202,7 +202,7 @@ export function TopRight({ ctx, mobile, floor }: { ctx: EditorCtx; mobile?: bool
     // z-10: kartu map-float (efek kaca glass) membuat stacking context sendiri, jadi z-30 menu ⋮ dan konfirmasi terkurung di dalamnya.
     // Tanpa z-index di pembungkus ini, panel Properti (saudara sesudahnya) tergambar di atas menu dan menutupi "Data & riwayat".
     <div className={cx('relative z-10', mobile ? 'max-w-full' : 'flex flex-col items-end')}>
-      <div className={cx(card, 'flex h-[52px] items-center gap-1.5 p-1.5', mobile ? 'gap-0.5 p-1 pl-1' : 'w-max min-w-full gap-1 pl-3')}>
+      <div className={cx(card, 'flex h-[52px] items-center gap-1.5 p-1.5', mobile ? 'gap-0.5 p-1 pl-1' : 'relative z-[2] w-max min-w-full gap-1 pl-3')}>
         {mobile && <div className="min-w-0 flex-1"><BuildingFloor compact /></div>}
         {!mobile && <Peers ctx={ctx} />}
         {mobile ? (

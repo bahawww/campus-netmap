@@ -113,14 +113,14 @@ export default function EditorPanel({ mobile, topHost, lapisanHidden, propsHidde
 }) {
   const ctx = useEditorCtx()
   const [lapOpen, setLapOpen] = useState(false) // strip sempit: panel Lapisan dibuka di slot yang sama
-  if (!ctx) return null
-  const rooms = ctx.ed.mode !== 'building'
-
   const [floorOpen, setFloorOpen] = useState(false)
   const wantFloor = useAddFloor((s) => s.want)
   const wantAp = useApPlannerOpen((s) => s.want)
   // Permintaan dari dok/palette membuka panel lantai dan tetap terbuka setelah permintaannya dikonsumsi
   useEffect(() => { if (wantFloor || wantAp) setFloorOpen(true) }, [wantFloor, wantAp])
+  if (!ctx) return null
+  const rooms = ctx.ed.mode !== 'building'
+
   if (mobile) return <MobileSheet ctx={ctx} topHost={topHost} />
 
   const showLap = rooms && !lapisanHidden

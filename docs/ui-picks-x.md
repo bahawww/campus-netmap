@@ -40,6 +40,7 @@
 ## Notifikasi F
 - Tabel `notifications` + `notification_reads` (dibaca/tunda per pengguna), API `/api/notifications`. Sumber: alarm baru, perangkat pulih, maintenance dijadwalkan, sebutan `@username` di catatan alarm.
 - Kritis (toast menetap) = perangkat bukan AP, atau ada perangkat lain ikut terputus. Ponsel: satu toast, di atas navbar bawah.
+- Toast kritis ditahan (muncul lagi sesudahnya) saat mengedit peta, dan di ponsel saat di Digital twin, supaya tidak menutupi tombol. Lonceng tetap menghitung.
 - Jam tenang nyata lewat `NETMAP_QUIET_HOURS` (menahan pesan pulih dan pengingat eskalasi Telegram). Email tidak ada pengirimnya di server, jadi tertulis "belum tersedia".
 - Tidak dibuat dari mockup: baris "Laporan siap" (server tidak membuat laporan).
 

@@ -12,7 +12,8 @@ import { alarmAction, useAlarms } from '../alarms'
 import { useMe } from '../collab'
 import { AtSign, Bell, CheckCircle2, TriangleAlert, Wrench } from '../icons'
 import { markRead, needsAction, snooze, startNotifications, useNotifications, type Notif } from '../notifications'
-import { navigate } from '../router'
+import { navigate, useRoute } from '../router'
+import { useEditRail } from './editRail'
 import { useToastStore } from '../toast'
 import { usePhone } from './phone'
 
@@ -28,7 +29,11 @@ function useCriticalToasts(items: Notif[], panelOpen: boolean) {
   const shown = useRef(new Map<number, number>())
   const phone = usePhone()
   const max = phone ? 1 : 2 // ponsel: satu saja, sisanya tetap ada di lonceng
-  const covered = phone && panelOpen // lembar notifikasi terbuka: toast yang sama tidak menutupinya, muncul lagi setelah ditutup
+  const onMap = useRoute((st) => st.path === '/digital-twin')
+  const editing = useEditRail((st) => st.on)
+  // Toast ditahan (muncul lagi sesudahnya) bila menutupi kerja: lembar notifikasi terbuka, mengedit peta, atau peta di ponsel
+  // (tombol panel ada di bawah layar; perangkat mati sudah merah di peta dan lonceng tetap menghitung)
+  const covered = editing || (phone && (panelOpen || onMap))
   useEffect(() => {
     if (!role) return
     if (covered) {
