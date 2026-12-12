@@ -331,12 +331,13 @@ export default function TopologyTree({ data, onGraph }: { data: Data; onGraph: (
   const lnodes = new Map<string, LNode>()
   const important = (p: DeviceProps) => (p.id === sel || lit.has(p.id) || match?.has(p.id) ? 2 : effStatus(p, live) === 'down' ? 1 : 0)
   const wire = (from: string, to: string, data: WireData) => edges.push({ id: `${from}>${to}`, source: from, target: to, type: 'wire', data })
+  const feeds = new Set(folded.map((f) => f.parent)) // AP yang menyuapi kartu lipatan tidak boleh ikut diringkas
   const add = (n: TreeNode): LNode => {
     const self: LNode = { id: n.p.id, kids: [] }
     lnodes.set(n.p.id, self)
     const tone = toneOf(n.p)
     nodes.push({ id: n.p.id, type: 'dev', position: { x: 0, y: 0 }, data: { p: n.p, tone, on: sel === n.p.id || lit.has(n.p.id), dim: !!match && !match.has(n.p.id), gateway: n.p.id === tree.gateway } satisfies DevData })
-    const aps = n.kids.filter((k) => k.p.type === 'ap' && !k.kids.length)
+    const aps = n.kids.filter((k) => k.p.type === 'ap' && !k.kids.length && !feeds.has(k.p.id))
     let hidden: TreeNode[] = []
     if (aps.length > AP_MAX && !more.has(n.p.id)) {
       const order = [...aps].sort((a, b) => important(b.p) - important(a.p))
