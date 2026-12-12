@@ -1,4 +1,5 @@
 // Notifikasi F: lonceng di topbar. Desktop popover, ponsel bottom sheet. Alarm kritis juga jadi toast yang menetap sampai ditangani.
+import { useMapStore } from '../store'
 import { useEffect, useRef, useState } from 'react'
 import { BottomSheet } from '@astryxdesign/core/BottomSheet'
 import { Button } from '@astryxdesign/core/Button'
@@ -33,7 +34,8 @@ function useCriticalToasts(items: Notif[], panelOpen: boolean) {
   const editing = useEditRail((st) => st.on)
   // Toast ditahan (muncul lagi sesudahnya) bila menutupi kerja: lembar notifikasi terbuka, mengedit peta, atau peta di ponsel
   // (tombol panel ada di bawah layar; perangkat mati sudah merah di peta dan lonceng tetap menghitung)
-  const covered = editing || (phone && (panelOpen || onMap))
+  const topo = useMapStore((st) => st.view === 'topologi') // panel detail dan tombol zoom ada di kanan bawah
+  const covered = editing || (onMap && topo) || (phone && (panelOpen || onMap))
   useEffect(() => {
     if (!role) return
     if (covered) {
