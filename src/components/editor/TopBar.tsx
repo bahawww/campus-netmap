@@ -6,7 +6,13 @@ import { follow, redo, undo, undoAll, useUndo } from '../../collab'
 import { useDataStore } from '../../dataStore'
 import { useMapStore } from '../../store'
 import { useAddFloor } from '../../addFloorActions'
-import { Check, Database, Eye, MoreVertical, Plus, Redo2, RefreshCw, RotateCcw, Search, Undo2, WifiOff } from '../../icons'
+import { DropdownMenu } from '@astryxdesign/core/DropdownMenu'
+import { Popover } from '@astryxdesign/core/Popover'
+import { ToggleButton } from '@astryxdesign/core/ToggleButton'
+import { useIssues } from '../../checks'
+import { editorActions } from '../../editorActions'
+import CheckTab from './CheckTab'
+import { Check, Database, Eye, MoreVertical, Plus, Redo2, RefreshCw, RotateCcw, Search, TriangleAlert, Undo2, WifiOff } from '../../icons'
 import { cx, textOn } from '../../ui'
 import { ConfirmAction } from '../ConfirmAction'
 import type { EditorCtx } from './ctx'
@@ -146,8 +152,44 @@ function SessionMenu({ ctx, onConfirm, mobile }: { ctx: EditorCtx; onConfirm: (o
   )
 }
 
+// Baris kedua (Edit peta R): masalah denah jadi satu chip, aksi otomatis jadi satu menu, dan setelan lantai dibuka bila perlu
+function PlanRow({ ctx, floor }: { ctx: EditorCtx; floor: { open: boolean; toggle: () => void; show: () => void } }) {
+  const n = useIssues((s) => s.issues.length)
+  const auto = editorActions()
+  const item = (id: string, text?: string) => {
+    const a = auto.find((x) => x.id === id)
+    return a ? [{ id, label: text ?? a.label, isDisabled: !a.enabled(), onClick: () => a.run() }] : []
+  }
+  return (
+    <div className={cx(card, 'mt-2 flex w-full items-center gap-1 p-1')}>
+      <Popover
+        label="Periksa denah"
+        placement="below"
+        alignment="end"
+        width={340}
+        content={<div className="max-h-[60dvh] overflow-y-auto p-3"><CheckTab ctx={ctx} /></div>}
+      >
+        <Button size="sm" variant="ghost" label={n ? `${n} masalah` : 'Denah beres'} icon={n ? <TriangleAlert aria-hidden="true" className="size-4 text-(--color-warning)" /> : <Check aria-hidden="true" className="size-4 text-(--color-success)" />} />
+      </Popover>
+      <DropdownMenu
+        button={{ size: 'sm', variant: 'ghost', label: 'Otomatis' }}
+        hasChevron
+        alignment="end"
+        items={[
+          ...item('ap-plan'),
+          ...item('link-autoroute-floor'),
+          ...item('auto-number'),
+          { id: 'floor-tools', label: 'Stamp dan denah latar', onClick: floor.show },
+        ]}
+      />
+      <span className="flex-1" />
+      {!ctx.bmode && <ToggleButton size="sm" label="Lantai" isPressed={floor.open} onPressedChange={floor.toggle} tooltip="Setelan lantai dan gedung" />}
+    </div>
+  )
+}
+
 // Atas kanan (296 px): sesi = kolaborator, status simpan, urungkan/ulangi, Selesai, menu ⋮. `mobile`: satu bar 52 px, gedung·lantai di kiri, status berupa ikon, tanpa kolaborator, target ≥44 px.
-export function TopRight({ ctx, mobile }: { ctx: EditorCtx; mobile?: boolean }) {
+export function TopRight({ ctx, mobile, floor }: { ctx: EditorCtx; mobile?: boolean; floor?: { open: boolean; toggle: () => void; show: () => void } }) {
   const canUndo = useUndo((s) => s.canUndo)
   const canRedo = useUndo((s) => s.canRedo)
   const [confirm, setConfirm] = useState(false)
@@ -159,8 +201,8 @@ export function TopRight({ ctx, mobile }: { ctx: EditorCtx; mobile?: boolean }) 
   return (
     // z-10: kartu map-float (efek kaca glass) membuat stacking context sendiri, jadi z-30 menu ⋮ dan konfirmasi terkurung di dalamnya.
     // Tanpa z-index di pembungkus ini, panel Properti (saudara sesudahnya) tergambar di atas menu dan menutupi "Data & riwayat".
-    <div className={cx('relative z-10', mobile && 'max-w-full')}>
-      <div className={cx(card, 'flex h-[52px] items-center gap-1.5 p-1.5', mobile ? 'gap-0.5 p-1 pl-1' : 'pl-3')}>
+    <div className={cx('relative z-10', mobile ? 'max-w-full' : 'flex flex-col items-end')}>
+      <div className={cx(card, 'flex h-[52px] items-center gap-1.5 p-1.5', mobile ? 'gap-0.5 p-1 pl-1' : 'relative z-[2] w-max min-w-full gap-1 pl-3')}>
         {mobile && <div className="min-w-0 flex-1"><BuildingFloor compact /></div>}
         {!mobile && <Peers ctx={ctx} />}
         {mobile ? (
@@ -179,9 +221,10 @@ export function TopRight({ ctx, mobile }: { ctx: EditorCtx; mobile?: boolean }) 
         <IconButton label="Ulangi" tooltip={mobile ? undefined : 'Ulangi (Ctrl+Y)'} variant="ghost" size="sm" className={big} isDisabled={!canRedo} icon={<Redo2 aria-hidden="true" className="size-4 shrink-0" />} onClick={() => redo()} />
         {mobile
           ? <Button variant="primary" size="sm" label="Selesai" className="min-h-11 shrink-0 px-3" onClick={() => setEditing(false)} />
-          : <Button variant="primary" size="sm" label="Selesai" icon={<Check aria-hidden="true" className="size-4 shrink-0" />} onClick={() => setEditing(false)} />}
+          : <Button variant="primary" size="sm" label="Selesai edit" className="shrink-0 whitespace-nowrap" onClick={() => setEditing(false)} />}
         <SessionMenu ctx={ctx} onConfirm={setConfirm} mobile={mobile} />
       </div>
+      {!mobile && floor && <PlanRow ctx={ctx} floor={floor} />}
       <ConfirmAction
         open={confirm && past}
         onOpenChange={setConfirm}

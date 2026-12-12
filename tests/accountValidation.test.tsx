@@ -13,6 +13,7 @@ vi.mock('../src/collab', async (orig) => ({ ...(await orig<typeof import('../src
 const { default: Account } = await import('../src/pages/Account')
 const { AddUser } = await import('../src/pages/Access')
 
+const openPw = () => fireEvent.click(screen.getByRole('button', { name: 'Ganti' }))
 const fill = (label: string, value: string) => { fireEvent.change(screen.getByLabelText(label), { target: { value } }) }
 
 beforeEach(() => { useToastStore.setState({ items: [] }) })
@@ -41,6 +42,7 @@ describe('Akun: validasi ganti sandi sebelum optimistic', () => {
     const fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)
     render(<Account />)
+    openPw()
     fill('Kata sandi baru', 'baru-sekali')
     fill('Ulangi kata sandi baru', 'baru-sekali')
     fireEvent.submit(screen.getByRole('button', { name: 'Ganti kata sandi' }).closest('form')!)
@@ -56,6 +58,7 @@ describe('Akun: validasi ganti sandi sebelum optimistic', () => {
     const fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)
     render(<Account />)
+    openPw()
     fill('Kata sandi sekarang', 'lama-sekali')
     fill('Kata sandi baru', 'pendek')
     fill('Ulangi kata sandi baru', 'pendek')

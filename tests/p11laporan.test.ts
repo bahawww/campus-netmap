@@ -20,9 +20,10 @@ describe('P11: Laporan', () => {
     expect(src).not.toContain('label="Di bawah target"')
   })
   it('H19: subjudul halaman tetap, ringkasan target ada di KPI', () => {
-    expect(src).toContain('subtitle="SLA, uptime, dan ekspor dokumen jaringan kampus."')
+    // Laporan E: target ikut disebut di subjudul (permintaan desain), KPI "Gedung di bawah target" menggantikan "Memenuhi target"
+    expect(src).toContain('SLA, uptime, dan ekspor dokumen jaringan kampus.${rep ? ` Target uptime')
     expect(src).not.toContain('· ${below} gedung')
-    expect(src).toContain('label="Memenuhi target"')
+    expect(src).toContain('label="Gedung di bawah target"')
   })
   it('H22: tombol ekspor hanya di Pusat ekspor', () => {
     expect(src.match(/label="Ekspor CSV"/g)).toBeNull()

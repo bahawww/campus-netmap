@@ -13,6 +13,8 @@ export interface ToastAction {
 export interface ToastOptions {
   durationMs?: number
   action?: ToastAction
+  /** Lebih dari satu tombol (toast alarm kritis); toast seperti ini menetap sampai dipilih atau ditutup */
+  actions?: ToastAction[]
 }
 
 export interface ToastItem {
@@ -21,6 +23,7 @@ export interface ToastItem {
   message: string
   durationMs: number
   action?: ToastAction
+  actions?: ToastAction[]
 }
 
 interface ToastState {
@@ -40,7 +43,12 @@ export const useToastStore = create<ToastState>((set) => ({
     const durationMs = o.durationMs ?? (tone === 'error' ? 4800 : 3200)
     const id = nextId++
     // Maks 3 terlihat: yang paling lama dibuang (Toaster menutup versi Astryx-nya)
-    set((s) => ({ items: [...s.items.slice(-(MAX_VISIBLE - 1)), { id, tone, message, durationMs, action: o.action }] }))
+    set((s) => {
+      const items = [...s.items, { id, tone, message, durationMs, action: o.action, actions: o.actions }]
+      // Toast menetap (alarm kritis) tidak boleh tergusur toast biasa
+      while (items.length > MAX_VISIBLE) items.splice(Math.max(items.findIndex((t) => t.durationMs > 0 && t.id !== id), 0), 1)
+      return { items }
+    })
     return id
   },
   dismiss: (id) => set((s) => ({ items: s.items.filter((t) => t.id !== id) })),
@@ -55,14 +63,16 @@ export const toast = {
 
 // Astryx hanya punya info dan error; success dan warning netral, nadanya dibawa teks dan ikon di pesan
 function toAstryx(t: ToastItem, hide: (id: number) => void): AstryxToastOptions {
-  const { action } = t
+  const actions = t.actions ?? (t.action && [t.action])
+  const buttons = actions?.map((a) => <Button key={a.label} label={a.label} variant="ghost" size="sm" onClick={() => { a.onClick(); hide(t.id) }} />)
   return {
-    body: t.message,
+    // Dua tombol atau lebih diletakkan di bawah teks: di samping teks, di ponsel teksnya tinggal selebar beberapa huruf
+    body: buttons && buttons.length > 1 ? <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}><span>{t.message}</span><span style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>{buttons}</span></span> : t.message,
     type: t.tone === 'error' ? 'error' : 'info',
     // Aksi tidak auto-hide: Astryx tidak menjeda timer saat hover/fokus, jadi tombol Urungkan/Coba lagi dibiarkan sampai dipilih atau ditutup
-    isAutoHide: t.durationMs > 0 && !action,
+    isAutoHide: t.durationMs > 0 && !actions,
     autoHideDuration: t.durationMs,
-    endContent: action ? <Button label={action.label} variant="ghost" size="sm" onClick={() => { action.onClick(); hide(t.id) }} /> : undefined,
+    endContent: buttons?.length === 1 ? buttons[0] : undefined,
     onHide: () => hide(t.id),
   }
 }

@@ -23,11 +23,11 @@ describe('Anomali tidak ada lagi di UI', () => {
     expect(screen.queryAllByRole('link', { name: /^Anomali/ })).toEqual([])
     sessionStorage.removeItem('fw.rail.narrow')
   })
-  it('halaman Alarm di ponsel tidak lagi punya sub-menu Alarm | Anomali', () => {
-    expect(subGroupFor('/alarm')).toBeUndefined()
+  it('halaman Alarm di ponsel tidak lagi punya sub-menu Alarm | Anomali (sekarang Alarm | Log)', () => {
+    expect(subGroupFor('/alarm')?.map((i) => i.label)).toEqual(['Alarm', 'Log'])
     useRoute.setState({ path: '/alarm' })
     const { container } = render(<SubSwitch inset={false} />)
-    expect(container.textContent).toBe('')
+    expect(container.textContent).not.toContain('Anomali')
   })
   it('halaman dihapus, Ctrl K dan tab Alarm tanpa Anomali, rute lama dialihkan ke Digital twin', () => {
     expect(existsSync(join(root, 'src/pages/Anomalies.tsx'))).toBe(false)

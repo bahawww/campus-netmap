@@ -1,6 +1,6 @@
 import type { MouseEvent } from 'react'
 import { Kbd } from '@astryxdesign/core/Kbd'
-import { ChevronDown, type Icon } from '../../../icons'
+import { ChevronDown, ChevronRight, type Icon } from '../../../icons'
 import { cx } from '../../../ui'
 
 export interface ActionRowProps {
@@ -14,12 +14,14 @@ export interface ActionRowProps {
   expanded?: boolean
   /** role=menuitem untuk menu klik kanan; bawaan tombol biasa */
   role?: 'menuitem'
+  /** baris pembuka submenu: panah kanan, aria-haspopup */
+  hasSubmenu?: boolean
   /** roving tabindex di menu */
   tabIndex?: number
   onClick: (e: MouseEvent<HTMLButtonElement>) => void
 }
 
-export function ActionRow({ icon: Ic, label, kbd, danger, disabled, expanded, role, tabIndex, onClick }: ActionRowProps) {
+export function ActionRow({ icon: Ic, label, kbd, danger, disabled, expanded, hasSubmenu, role, tabIndex, onClick }: ActionRowProps) {
   return (
     <button
       type="button"
@@ -27,6 +29,7 @@ export function ActionRow({ icon: Ic, label, kbd, danger, disabled, expanded, ro
       tabIndex={tabIndex}
       disabled={disabled}
       aria-keyshortcuts={kbd}
+      aria-haspopup={hasSubmenu ? 'menu' : undefined}
       aria-expanded={expanded}
       onClick={onClick}
       className={cx(
@@ -37,7 +40,8 @@ export function ActionRow({ icon: Ic, label, kbd, danger, disabled, expanded, ro
       {Ic && <Ic className={cx('size-4 shrink-0', !danger && 'text-(--color-muted)')} aria-hidden />}
       <span className="min-w-0 flex-1 truncate" title={label}>{label}</span>
       {kbd && <span className="pointer-coarse:hidden"><Kbd keys={kbd} /></span>}
-      {expanded !== undefined && <ChevronDown aria-hidden className={cx('size-4 shrink-0 text-(--color-muted) transition-transform motion-reduce:transition-none', expanded && 'rotate-180')} />}
+      {hasSubmenu && <ChevronRight aria-hidden className="size-4 shrink-0 text-(--color-muted)" />}
+      {expanded !== undefined && !hasSubmenu && <ChevronDown aria-hidden className={cx('size-4 shrink-0 text-(--color-muted) transition-transform motion-reduce:transition-none', expanded && 'rotate-180')} />}
     </button>
   )
 }

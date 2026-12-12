@@ -13,7 +13,7 @@ import { GROUP_CATS, buildBuildingNodes, buildFloorNodes, buildSearchNodes, issu
 import { useCollapsed } from './lapisan/useCollapsed'
 
 // Panel kiri: apa yang ada di lantai aktif. Pohon + cari + mata/gembok per grup + kaki Periksa.
-export default function Lapisan({ ctx }: { ctx: EditorCtx }) {
+export default function Lapisan({ ctx, noCheck }: { ctx: EditorCtx; noCheck?: boolean }) {
   const { data, building, level, bmode, selectedIds, select, setTool, goTo, setBuilding, query, setQuery, updateRoom, routeLinks, floorLinks } = ctx
   const issues = useIssues((s) => s.issues)
   const layers = useEditorLayers((s) => s.layers)
@@ -118,17 +118,20 @@ export default function Lapisan({ ctx }: { ctx: EditorCtx }) {
               ? <p className="px-2 py-3 text-caption text-(--color-muted)">Tidak ada yang cocok di semua gedung.</p>
               : <Tree label={bmode ? 'Daftar gedung' : q ? 'Hasil cari' : `Objek ${floorName}`} nodes={nodes} selected={selected} onActivate={activate} onToggle={(n) => toggle(n.key)} onEye={bmode || q ? undefined : onEye} onLock={bmode || q ? undefined : onLock} />}
           </div>
+          {/* desktop: daftar masalah pindah ke chip di bilah atas */}
+          {!noCheck && (
           <button
-            type="button"
-            onClick={() => setView('issues')}
-            className={cx(
-              'flex h-9 shrink-0 cursor-pointer items-center gap-2 border-t border-(--color-border) px-3 text-left text-caption hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-(--color-accent) pointer-coarse:h-11',
-              issues.length ? (errs ? 'text-(--color-error)' : 'text-(--color-warning)') : 'text-(--color-muted)',
-            )}
-          >
-            {issues.length ? <CircleAlert aria-hidden className="size-4 shrink-0" /> : <CheckCircle2 aria-hidden className="size-4 shrink-0 text-(--color-success)" />}
-            <span className="min-w-0 flex-1 truncate">{issues.length ? <>Periksa denah · <span className="tabular-nums">{issues.length}</span> masalah</> : 'Denah bersih'}</span>
-          </button>
+              type="button"
+              onClick={() => setView('issues')}
+              className={cx(
+                'flex h-9 shrink-0 cursor-pointer items-center gap-2 border-t border-(--color-border) px-3 text-left text-caption hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-(--color-accent) pointer-coarse:h-11',
+                issues.length ? (errs ? 'text-(--color-error)' : 'text-(--color-warning)') : 'text-(--color-muted)',
+              )}
+            >
+              {issues.length ? <CircleAlert aria-hidden className="size-4 shrink-0" /> : <CheckCircle2 aria-hidden className="size-4 shrink-0 text-(--color-success)" />}
+              <span className="min-w-0 flex-1 truncate">{issues.length ? <>Periksa denah · <span className="tabular-nums">{issues.length}</span> masalah</> : 'Denah bersih'}</span>
+            </button>
+          )}
         </>
       )}
     </section>

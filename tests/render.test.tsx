@@ -96,7 +96,7 @@ describe('P1 shell: header', () => {
     expect(await screen.findByText('Akun saya')).toBeTruthy()
     expect(screen.getAllByText('Akses').length).toBeGreaterThan(1) // sidebar + menu avatar
     expect(screen.getByText('Keluar')).toBeTruthy()
-    expect(screen.getByText('Gelap')).toBeTruthy()
+    expect(screen.getByRole('radio', { name: 'Gelap' })).toBeTruthy()
   })
 })
 

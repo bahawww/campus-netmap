@@ -23,6 +23,7 @@ export function AgentTokens({ viewer }: { viewer: boolean }) {
   const [busy, setBusy] = useState(false)
   const [fresh, setFresh] = useState<{ name: string; token: string } | null>(null)
   const [confirm, setConfirm] = useState<number | null>(null)
+  const [open, setOpen] = useState(false) // ringkasan dulu; daftar dan form baru tampil lewat Kelola
 
   const load = useCallback(async () => {
     try {
@@ -61,8 +62,17 @@ export function AgentTokens({ viewer }: { viewer: boolean }) {
     try { await navigator.clipboard.writeText(text); toast.success('Token disalin') } catch { toast.error('Gagal menyalin. Salin manual dari kotak di atas.') }
   }
 
+  const used = list?.filter((t) => t.last_used).sort((a, b) => b.last_used! - a.last_used!)[0]
   return (
-    <div className="flex max-w-xl flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-4">
+      <div className="flex items-center gap-3">
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="text-body font-title text-(--color-fg)">{list === null ? 'Memuat token…' : list.length ? `${list.length} token aktif` : 'Belum ada token'}</span>
+          <span className="text-caption text-(--color-muted)">{used ? `Terakhir dipakai ${date(used.last_used!)} oleh ${used.name}` : 'Untuk agen seperti Claude yang membaca atau menyunting peta lewat MCP.'}</span>
+        </span>
+        <Button variant="secondary" size="sm" label={open ? 'Tutup' : 'Kelola'} aria-expanded={open} onClick={() => setOpen((v) => !v)} />
+      </div>
+      {open && <>
       {fresh && (
         <Banner
           status="success"
@@ -104,6 +114,7 @@ export function AgentTokens({ viewer }: { viewer: boolean }) {
       {viewer
         ? <p className="text-caption text-(--color-muted)">Peran viewer: token hanya bisa membaca peta.</p>
         : <CheckboxInput label="Baca saja (agen tidak bisa menyunting peta)" value={readOnly} onChange={setReadOnly} />}
+      </>}
     </div>
   )
 }

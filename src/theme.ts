@@ -1,4 +1,7 @@
 import { create } from 'zustand'
+import { paletteCssVars } from './mapPalette'
+
+for (const [k, v] of Object.entries(paletteCssVars())) document.documentElement.style?.setProperty(k, v)
 
 // Tema: 'system' mengikuti OS. Pilihan disimpan di localStorage; skrip kecil di index.html memasang kelas .dark
 // sebelum React jalan supaya tidak ada kedipan terang.

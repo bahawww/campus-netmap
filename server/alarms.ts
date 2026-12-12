@@ -3,6 +3,7 @@ import type { ServerPlugin } from './host.ts'
 import { audit } from './audit.ts'
 import { can, reqUser } from './auth.ts'
 import { db } from './db.ts'
+import { addNotification, mentions } from './notifications.ts'
 import { buildGraph, rootCause } from './graph.ts'
 import { readTopo } from './metrics/index.ts'
 
@@ -14,9 +15,16 @@ const STATES: AlarmState[] = ['open', 'ack', 'resolved']
 
 /** Status 'unknown' (sumber basi) dan nilai lain diabaikan: hanya up/down yang mengubah alarm. suppressed: dibuka saat maintenance (server/maintenance.ts). */
 export function onStatus(device: string, name: string, status: string, now = Date.now(), suppressed = false) {
-  if (status === 'down') db.prepare(`INSERT INTO alarms (device, name, kind, opened, state, suppressed) SELECT ?, ?, 'down', ?, 'open', ?
-    WHERE NOT EXISTS (SELECT 1 FROM alarms WHERE device = ? AND state IN ('open','ack'))`).run(device, name, now, suppressed ? 1 : 0, device)
-  else if (status === 'up') db.prepare("UPDATE alarms SET state = 'resolved', resolved_at = ? WHERE device = ? AND state IN ('open','ack')").run(now, device)
+  if (status === 'down') {
+    const r = db.prepare(`INSERT INTO alarms (device, name, kind, opened, state, suppressed) SELECT ?, ?, 'down', ?, 'open', ?
+      WHERE NOT EXISTS (SELECT 1 FROM alarms WHERE device = ? AND state IN ('open','ack'))`).run(device, name, now, suppressed ? 1 : 0, device)
+    if (r.changes) addNotification({ kind: 'alarm', title: `${name} mati`, device, alarmId: Number(r.lastInsertRowid) }, now)
+  } else if (status === 'up') {
+    const cur = db.prepare("SELECT id, opened, parent, suppressed FROM alarms WHERE device = ? AND state IN ('open','ack')").get(device) as Pick<Alarm, 'id' | 'opened' | 'parent' | 'suppressed'> | undefined
+    db.prepare("UPDATE alarms SET state = 'resolved', resolved_at = ? WHERE device = ? AND state IN ('open','ack')").run(now, device)
+    // Anak ikut pulih bersama akarnya, maintenance diam: tidak perlu baris sendiri
+    if (cur && cur.parent === null && !cur.suppressed) addNotification({ kind: 'system', title: `${name} pulih`, body: `Mati ${Math.max(1, Math.round((now - cur.opened) / 60_000))} menit`, device, alarmId: cur.id }, now)
+  }
 }
 
 /** Korelasi root cause atas alarm aktif (perangkat DOWN): alarm anak diberi parent = id alarm akarnya, akar/alarm sendiri parent NULL.
@@ -81,7 +89,7 @@ export function alarms(): ServerPlugin {
         const user = reqUser(req)
         if (!can(user, 'editor')) return json(res, 403, { error: 'Hanya editor' })
         const id = Number(m[1])
-        const cur = db.prepare('SELECT state, name FROM alarms WHERE id = ?').get(id) as { state: AlarmState; name: string } | undefined
+        const cur = db.prepare('SELECT state, name, device, note FROM alarms WHERE id = ?').get(id) as { state: AlarmState; name: string; device: string; note: string | null } | undefined
         if (!cur) return json(res, 404, { error: 'tidak ada' })
         if (m[2] === 'ack') {
           if (cur.state !== 'open') return json(res, 409, { error: `alarm sudah ${cur.state}` })
@@ -92,6 +100,7 @@ export function alarms(): ServerPlugin {
           if (typeof b.note !== 'string' || b.note.length > 500) return json(res, 400, { error: 'note: teks maks 500 karakter' })
           db.prepare('UPDATE alarms SET note = ? WHERE id = ?').run(b.note.trim() || null, id)
           audit(user, 'alarm.catatan', `#${id} ${cur.name}`, b.note.trim() || null)
+          mentions(b.note, user!, { id, name: cur.name, device: cur.device }, cur.note ?? '')
         }
         json(res, 200, db.prepare('SELECT * FROM alarms WHERE id = ?').get(id))
       })

@@ -10,6 +10,7 @@ RUN npm run build
 
 FROM node:22-alpine
 WORKDIR /app
+RUN apk add --no-cache iputils-tracepath
 ENV NODE_ENV=production NETMAP_DATA=/data PORT=5173 NODE_OPTIONS="--disable-warning=ExperimentalWarning"
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force

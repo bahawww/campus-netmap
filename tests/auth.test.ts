@@ -92,7 +92,7 @@ describe('halaman server (login)', () => {
     expect(html).toContain(`href="/apple-touch-icon.png?v=${ICON_V}"`)
     expect(html).toContain('border-radius:16px')
     expect(html).toContain('--field:#F5F6F8')
-    expect(html).toContain('--cta:#4962D1')
+    expect(html).toContain('--cta:#2B4FD6')
     expect(html).toContain('border-radius:980px')
     expect(html).toContain('@media(prefers-color-scheme:dark)')
     expect(html).toContain('@media(max-width:719.98px)')
@@ -142,15 +142,13 @@ describe('halaman server (login)', () => {
     expect(svg.length).toBeLessThan(20000)
   })
 
-  it('semua hex CSS di halaman server sinkron dengan src/formwork/tokens.css', () => {
-    const tokens = readFileSync(new URL('../src/formwork/tokens.css', import.meta.url), 'utf8')
-    const tokenHexes = new Set([...tokens.matchAll(/#[0-9a-fA-F]{6}\b/g)].map((m) => m[0].toUpperCase()))
-    const html = loginPage('')
-    const style = /<style>([\s\S]*?)<\/style>/.exec(html)?.[1] ?? ''
-    const used = [...style.matchAll(/#[0-9a-fA-F]{3,8}\b/g)].map((m) => m[0].toUpperCase())
-    expect(used.length).toBeGreaterThan(0)
-    const stray = used.filter((h) => !tokenHexes.has(h))
-    expect(stray).toEqual([])
+  it('satu biru: tombol dan aksen halaman server = aksen tema Astryx netmap (#2B4FD6)', () => {
+    const theme = readFileSync(new URL('../src/themes/netmap/netmap.css', import.meta.url), 'utf8')
+    const accent = /--color-accent: light-dark\((#[0-9a-fA-F]{6})/.exec(theme)![1].toUpperCase()
+    const style = /<style>([\s\S]*?)<\/style>/.exec(loginPage(''))?.[1] ?? ''
+    expect(style).toContain(`--cta:${accent}`)
+    expect(style).toContain(`--acc:${accent}`)
+    expect(style).not.toContain('#4962D1')
   })
 })
 

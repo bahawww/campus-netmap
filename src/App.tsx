@@ -13,6 +13,7 @@ import { Theme } from '@astryxdesign/core/theme'
 import { InternationalizationProvider } from '@astryxdesign/core/i18n'
 import { idID } from './astryx-id'
 import { LayerProvider } from '@astryxdesign/core/Layer'
+import { usePhone } from './shell/phone'
 import { themes, defaultThemeSlug } from './astryx-themes'
 import { useTheme } from './theme'
 
@@ -40,11 +41,13 @@ const Account = page(() => import('./pages/Account'))
 const Monitoring = page(() => import('./pages/Monitoring'))
 const Alarms = page(() => import('./pages/Alarms'))
 const Laporan = page(() => import('./pages/Laporan'))
-const PAGES = [Overview, Alarms, Devices, DigitalTwin, Laporan, Monitoring, Access, Account] // urutan prefetch: yang paling sering dibuka dulu
+const Logs = page(() => import('./pages/Logs'))
+const PAGES = [Overview, Alarms, Devices, DigitalTwin, Laporan, Monitoring, Logs, Access, Account] // urutan prefetch: yang paling sering dibuka dulu
 
 export default function App() {
   const path = useRoute((s) => s.path)
   const mode = useTheme((s) => s.mode) // light | dark | system, sama dengan kelas .dark di src/theme.ts
+  const phone = usePhone()
   useEffect(() => { void useDataStore.getState().load(); startLive(); startMetrics(); startAlarms() }, [])
   useEffect(() => {
     // Satu chunk per jeda idle agar tidak berebut dengan render halaman pertama
@@ -79,6 +82,7 @@ export default function App() {
         : path === '/akses' || userDetail ? <Access user={userDetail ? decodeURIComponent(userDetail[1]) : undefined} />
         : path === '/akun' ? <Account />
         : path === '/pemantauan' ? <Monitoring />
+        : path === '/log' ? <Logs />
         : path === '/alarm' || alarmDetail ? <Alarms id={alarmDetail ? decodeURIComponent(alarmDetail[1]) : undefined} />
         : path === '/laporan' || reportDetail ? <Laporan building={reportDetail ? decodeURIComponent(reportDetail[1]) : undefined} />
         : (
@@ -88,6 +92,7 @@ export default function App() {
         )}
     </Suspense>
   )
+  // Ponsel: toast di atas navbar bawah, supaya toast alarm yang menetap tidak menutupi navigasi
   // Toast sekali untuk semua halaman, di luar Suspense supaya tetap ada saat chunk dimuat
   return (
     <Theme theme={themes[defaultThemeSlug]} mode={mode}>
@@ -95,7 +100,7 @@ export default function App() {
     <InternationalizationProvider locale="id-ID" messages={{ 'id-ID': idID }}>
     {/* Chrome (sidebar, topbar, palette) dipasang sekali; halaman hanya mengganti isi. Halaman cek Astryx tanpa frame. */}
     {path === '/__astryx' ? routes : <ShellFrame>{routes}</ShellFrame>}
-    <LayerProvider toast={{ maxVisible: MAX_VISIBLE }}>
+    <LayerProvider toast={{ maxVisible: MAX_VISIBLE, inset: phone ? { bottom: 64 } : undefined }}>
       <Toaster />
     </LayerProvider>
     </InternationalizationProvider>

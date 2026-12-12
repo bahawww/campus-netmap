@@ -22,8 +22,14 @@ export function audit(who: Who, action: string, target?: string | null, detail?:
 
 export const pruneAudit = (now = Date.now()) => db.prepare('DELETE FROM audit WHERE t < ?').run(now - KEEP_DAYS * 86_400_000).changes
 
-export const listAudit = (limit: number, before?: number) =>
-  db.prepare(`SELECT * FROM audit ${before ? 'WHERE seq < ?' : ''} ORDER BY seq DESC LIMIT ?`).all(...(before ? [before, limit] : [limit])) as unknown as AuditEntry[]
+const MAP = "(action LIKE 'peta.%' OR action LIKE 'versi.%' OR action LIKE 'denah.%')"
+export const listAudit = (limit: number, before?: number, f?: { from: number; to: number; map?: boolean }) => {
+  const where: string[] = [], args: number[] = []
+  if (before) { where.push('seq < ?'); args.push(before) }
+  if (f) { where.push('t BETWEEN ? AND ?'); args.push(f.from, f.to) }
+  if (f?.map !== undefined) where.push(f.map ? MAP : `NOT ${MAP}`)
+  return db.prepare(`SELECT * FROM audit ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY seq DESC LIMIT ?`).all(...args, limit) as unknown as AuditEntry[]
+}
 
 // GET /api/audit?limit=1..500&before=<seq> → entri terbaru dulu · GET /api/audit/users → pengguna asli + aktivitas terakhir. Hanya admin.
 export function auditLog(): ServerPlugin {
@@ -47,7 +53,10 @@ export function auditLog(): ServerPlugin {
         if (!Number.isInteger(limit) || limit < 1 || limit > 500) return json(res, 400, { error: 'limit 1–500' })
         const before = q.has('before') ? Number(q.get('before')) : undefined
         if (before !== undefined && (!Number.isSafeInteger(before) || before < 1)) return json(res, 400, { error: 'before: seq bilangan bulat positif' })
-        json(res, 200, listAudit(limit, before))
+        const from = Number(q.get('from') ?? 0), to = Number(q.get('to') ?? Number.MAX_SAFE_INTEGER)
+        if (!Number.isSafeInteger(from) || !Number.isSafeInteger(to)) return json(res, 400, { error: 'from/to' })
+        const map = q.get('map')
+        json(res, 200, listAudit(limit, before, { from, to, map: map === null ? undefined : map === '1' }))
       })
     },
   }

@@ -70,7 +70,7 @@ describe('Fase 6a — kontrak fungsional Ringkasan, Perangkat, Detail, dan MapPa
       expect(src).toContain(`useQueryState`)
       expect(src).toContain(key)
     }
-    for (const sym of ['DeviceStatus', 'DeviceIcon', 'TextInput', 'Selector', 'EmptyState', 'Banner']) {
+    for (const sym of ['DeviceStatus', 'DeviceIcon', 'TextInput', 'FacetList', 'BottomSheet', 'EmptyState', 'Banner']) {
       expect(src).toContain(sym)
     }
   })

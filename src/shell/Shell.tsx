@@ -6,7 +6,10 @@ import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Breadcrumbs, BreadcrumbItem } from '@astryxdesign/core/Breadcrumbs'
 import { Button } from '@astryxdesign/core/Button'
 import { IconButton } from '@astryxdesign/core/IconButton'
-import { DropdownMenu } from '@astryxdesign/core/DropdownMenu'
+import { Popover } from '@astryxdesign/core/Popover'
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
+import { colorVars, radiusVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex'
+import * as stylex from '@stylexjs/stylex'
 import { Tooltip } from '@astryxdesign/core/Tooltip'
 import { Kbd } from '@astryxdesign/core/Kbd'
 import { SideNav, SideNavItem, SideNavSection, useSideNavCollapse } from '@astryxdesign/core/SideNav'
@@ -21,11 +24,11 @@ import {
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
+  ScrollText,
   Search,
   Server,
   Sun,
   TriangleAlert,
-  Check,
   LogOut,
   UserRound,
   Users,
@@ -36,7 +39,7 @@ import '../rejectNotice'
 import { fmtAgo, refreshLive, SOURCE_NAME, useLive } from '../live'
 import { fmtAge, refreshMetrics, useMetrics, useSyncAge } from '../metrics/client'
 import { CONNECTION, useConnection } from '../connection'
-import { isSectionChange, navigate, onLinkClick, useRoute } from '../router'
+import { isSectionChange, onLinkClick, useRoute } from '../router'
 import { CAMPUS, PRODUCT_NAME } from '../labels'
 import { useDataStore } from '../dataStore'
 import { createPortal } from 'react-dom'
@@ -46,6 +49,7 @@ import { ROLE } from '../account/roles'
 import { useTheme, type ThemeMode } from '../theme'
 import { useEditRail } from './editRail'
 import { usePhone } from './phone'
+import { NotificationBell } from './NotificationBell'
 import { BottomNav, isActive, subGroupFor, SubSwitch } from './BottomNav'
 
 // CommandPalette menarik yjs/editorStore: dimuat malas, di-prefetch saat idle dan saat Ctrl/Cmd+K pertama
@@ -90,6 +94,7 @@ const NAV_GROUPS: readonly { label: string; items: readonly NavItem[] }[] = [
     label: 'Insiden',
     items: [
       { href: '/alarm', label: 'Alarm', icon: TriangleAlert },
+      { href: '/log', label: 'Log', icon: ScrollText },
     ],
   },
   {
@@ -239,58 +244,89 @@ function LogoMark({ className }: { className?: string }) {
 // Akun di topbar kanan: avatar saja, tautan ke halaman Akun saya (profil, kata sandi, keluar) di dalam app.
 // H26: avatar membuka menu akun (Akun saya, Akses untuk admin, Tema, Keluar), juga jalan ke Akses dan Akun di ponsel (M1)
 const THEME_ORDER: ThemeMode[] = ['light', 'dark', 'system']
+const menu = stylex.create({
+  panel: { display: 'flex', flexDirection: 'column', gap: 2, padding: spacingVars['--spacing-1'] },
+  head: { display: 'flex', alignItems: 'center', gap: spacingVars['--spacing-2'], padding: spacingVars['--spacing-2'] },
+  who: { display: 'flex', flexDirection: 'column', minWidth: 0, flex: 1 },
+  name: { fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: colorVars['--color-text-primary'] },
+  user: { fontSize: 12, color: colorVars['--color-text-secondary'] },
+  item: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: spacingVars['--spacing-2'],
+    minHeight: { default: 32, '@media (pointer: coarse)': 44 },
+    paddingInline: spacingVars['--spacing-2'],
+    borderRadius: radiusVars['--radius-inner'],
+    color: colorVars['--color-text-primary'],
+    textDecoration: 'none',
+    backgroundColor: { default: null, ':hover': colorVars['--color-background-muted'] },
+    outlineColor: colorVars['--color-accent'],
+  },
+  theme: { justifyContent: 'space-between', backgroundColor: 'transparent' },
+  rule: { borderWidth: 0, borderTopWidth: 1, borderTopStyle: 'solid', borderColor: colorVars['--color-border'], marginBlock: spacingVars['--spacing-1'], marginInline: 0 },
+})
+
+// Menu akun (Dropdown R): popover, bukan menu, supaya baris tema bisa berupa tiga tombol ikon. Ponsel: bottom sheet.
 function UserBlock() {
   const { name, username, role } = useMe()
   const active = useRoute((s) => isActive(s.path, '/akun') || isActive(s.path, '/akses'))
   const mode = useTheme((s) => s.mode)
   const setMode = useTheme((s) => s.setMode)
+  const [open, setOpen] = useState(false)
   const roleLabel = role ? ROLE[role].label : ''
   const label = `Menu akun: ${name}${roleLabel ? ` (${roleLabel})` : ''}`
+  const link = (href: string, text: string, icon: ReactNode) => (
+    <a href={href} {...stylex.props(menu.item)} onClick={(e) => { setOpen(false); onLinkClick(e) }}>{icon}{text}</a>
+  )
   return (
-    <DropdownMenu
+    <Popover
+      label="Menu akun"
       placement="below"
       alignment="end"
-      menuWidth={240}
-      header={
-        <div className="px-3 pt-2 pb-1">
-          <p className="truncate font-title text-body text-(--color-fg)">{name}</p>
-          {roleLabel && <p className="text-caption text-(--color-muted)">{roleLabel}</p>}
+      width={260}
+      isOpen={open}
+      onOpenChange={setOpen}
+      hasCloseButton={false}
+      // Isi hanya dirender saat terbuka: tautan di menu tertutup tidak boleh ikut ada di DOM
+      content={open && (
+        <div {...stylex.props(menu.panel)}>
+          <div {...stylex.props(menu.head)}>
+            <Avatar name={name} seed={username || name} size="sm" />
+            <span {...stylex.props(menu.who)}>
+              <span {...stylex.props(menu.name)}>{name}</span>
+              {username && <span {...stylex.props(menu.user)}>@{username}</span>}
+            </span>
+            {roleLabel && <Badge label={roleLabel} />}
+          </div>
+          <hr {...stylex.props(menu.rule)} />
+          {link('/akun', 'Akun saya', <UserRound aria-hidden="true" className="size-4" />)}
+          {role === 'admin' && link('/akses', 'Akses', <Users aria-hidden="true" className="size-4" />)}
+          <div {...stylex.props(menu.item, menu.theme)}>
+            <span>Tema</span>
+            <SegmentedControl label="Tema" value={mode} onChange={(m) => setMode(m as ThemeMode)} size="sm">
+              {THEME_ORDER.map((m) => {
+                const I = THEME_ICON[m]
+                return <SegmentedControlItem key={m} value={m} label={THEME_NAME[m]} isLabelHidden icon={<I aria-hidden="true" className="size-4" />} />
+              })}
+            </SegmentedControl>
+          </div>
+          <hr {...stylex.props(menu.rule)} />
+          <a href="/logout" {...stylex.props(menu.item)}><LogOut aria-hidden="true" className="size-4" />Keluar</a>
         </div>
-      }
-      items={[
-        { id: 'akun', label: 'Akun saya', icon: <UserRound aria-hidden="true" className="size-4" />, href: '/akun', onClick: (e: ReactMouseEvent) => { e.preventDefault(); navigate('/akun') } },
-        ...(role === 'admin' ? [{ id: 'akses', label: 'Akses', icon: <Users aria-hidden="true" className="size-4" />, href: '/akses', onClick: (e: ReactMouseEvent) => { e.preventDefault(); navigate('/akses') } }] : []),
-        { type: 'divider' as const },
-        {
-          type: 'section' as const,
-          id: 'tema',
-          title: 'Tema',
-          items: THEME_ORDER.map((m) => ({
-            id: `tema-${m}`,
-            label: THEME_NAME[m],
-            icon: (() => { const I = THEME_ICON[m]; return <I aria-hidden="true" className="size-4" /> })(),
-            endContent: mode === m ? <Check aria-label="dipakai" className="size-4" /> : undefined,
-            onClick: () => setMode(m),
-          })),
-        },
-        { type: 'divider' as const },
-        { id: 'keluar', label: 'Keluar', icon: <LogOut aria-hidden="true" className="size-4" />, href: '/logout' },
-      ]}
-      renderTrigger={(p) => (
-        <button
-          {...p}
-          type="button"
-          aria-label={label}
-          title={label}
-          className={cx(
-            'inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:size-11',
-            active ? 'ring-2 ring-(--color-accent)' : 'hover:bg-(--color-surface)',
-          )}
-        >
-          <Avatar name={name} seed={username || name} size="sm" />
-        </button>
       )}
-    />
+    >
+      <button
+        type="button"
+        aria-label={label}
+        title={label}
+        className={cx(
+          'inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:size-11',
+          active ? 'ring-2 ring-(--color-accent)' : 'hover:bg-(--color-surface)',
+        )}
+      >
+        <Avatar name={name} seed={username || name} size="sm" />
+      </button>
+    </Popover>
   )
 }
 
@@ -402,7 +438,7 @@ function StatusPill() {
         <div
           role="dialog"
           aria-label="Rincian status koneksi"
-          className="pop absolute top-full right-0 z-40 mt-2 w-72 max-w-[calc(100vw-24px)] rounded-card border border-(--color-border) bg-(--color-bg) p-4 text-body text-(--color-fg) shadow-float"
+          className="pop absolute top-full right-0 z-40 mt-2 w-72 lg:right-auto lg:left-0 max-w-[calc(100vw-24px)] rounded-card border border-(--color-border) bg-(--color-bg) p-4 text-body text-(--color-fg) shadow-float"
         >
           <div className="mb-3 flex items-center justify-between gap-2 rule-b pb-2">
             <span className="font-title text-(--color-fg)">Status koneksi</span>
@@ -666,6 +702,7 @@ export function ShellFrame({ children }: { children: ReactNode }) {
                     {phone && <span ref={setActionsEl} className="hidden" />}
                     <span ref={setMobileActionsEl} className="flex items-center gap-2 empty:hidden lg:hidden" />
                     {/* Desktop: kanan atas hanya tombol tema lalu avatar; ruang di kirinya sengaja kosong */}
+                    <NotificationBell />
                     {phone ? <ThemeCycle /> : <ThemeToggle />}
                     <UserBlock />
                   </div>

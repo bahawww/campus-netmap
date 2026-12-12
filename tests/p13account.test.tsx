@@ -10,6 +10,7 @@ vi.mock('../src/live', () => ({ authed: (r: Response) => r }))
 vi.mock('../src/collab', async (orig) => ({ ...(await orig<typeof import('../src/collab')>()), useMe: () => ({ name: 'Budi', username: 'budi', role: 'admin' }) }))
 const { default: Account } = await import('../src/pages/Account')
 
+const openPw = () => fireEvent.click(screen.getByRole('button', { name: 'Ganti' }))
 const fill = (label: string, value: string) => { fireEvent.change(screen.getByLabelText(label), { target: { value } }) }
 const submitBtn = () => screen.getByRole('button', { name: 'Ganti kata sandi' }) as HTMLButtonElement
 const isOff = (b: HTMLButtonElement) => b.disabled || b.getAttribute('aria-disabled') === 'true'
@@ -20,6 +21,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 describe('P13: Akun', () => {
   it('H25: tombol ganti mati sampai ketiga isian valid', () => {
     render(<Account />)
+    openPw()
     expect(isOff(submitBtn())).toBe(true)
     fill('Kata sandi sekarang', 'lama-sekali')
     fill('Kata sandi baru', 'baru-sekali')

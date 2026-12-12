@@ -19,60 +19,60 @@ export const netmapTheme = {
   name: 'netmap',
   __built: true,
   tokens: {
-    "--font-size-4xs": "0.375rem",
-    "--font-size-3xs": "0.4375rem",
+    "--font-size-4xs": "0.3125rem",
+    "--font-size-3xs": "0.375rem",
     "--font-size-2xs": "0.5rem",
-    "--font-size-xs": "0.625rem",
-    "--font-size-sm": "0.75rem",
-    "--font-size-base": "0.875rem",
-    "--font-size-lg": "1.0625rem",
-    "--font-size-xl": "1.25rem",
-    "--font-size-2xl": "1.5rem",
-    "--font-size-3xl": "1.8125rem",
-    "--font-size-4xl": "2.1875rem",
-    "--font-size-5xl": "2.625rem",
+    "--font-size-xs": "0.5625rem",
+    "--font-size-sm": "0.6875rem",
+    "--font-size-base": "0.8125rem",
+    "--font-size-lg": "1rem",
+    "--font-size-xl": "1.1875rem",
+    "--font-size-2xl": "1.375rem",
+    "--font-size-3xl": "1.6875rem",
+    "--font-size-4xl": "2rem",
+    "--font-size-5xl": "2.4375rem",
     "--text-heading-1-size": "var(--font-size-2xl)",
     "--text-heading-1-weight": "var(--font-weight-semibold)",
-    "--text-heading-1-leading": "1.3333",
+    "--text-heading-1-leading": "1.4545",
     "--text-heading-2-size": "var(--font-size-xl)",
     "--text-heading-2-weight": "var(--font-weight-semibold)",
-    "--text-heading-2-leading": "1.4",
+    "--text-heading-2-leading": "1.4737",
     "--text-heading-3-size": "var(--font-size-lg)",
     "--text-heading-3-weight": "var(--font-weight-bold)",
-    "--text-heading-3-leading": "1.4118",
+    "--text-heading-3-leading": "1.5",
     "--text-heading-4-size": "var(--font-size-base)",
     "--text-heading-4-weight": "var(--font-weight-bold)",
-    "--text-heading-4-leading": "1.4286",
+    "--text-heading-4-leading": "1.5385",
     "--text-heading-5-size": "var(--font-size-sm)",
     "--text-heading-5-weight": "var(--font-weight-semibold)",
-    "--text-heading-5-leading": "1.6667",
+    "--text-heading-5-leading": "1.4545",
     "--text-heading-6-size": "var(--font-size-xs)",
     "--text-heading-6-weight": "var(--font-weight-semibold)",
-    "--text-heading-6-leading": "1.6",
+    "--text-heading-6-leading": "1.7778",
     "--text-body-size": "var(--font-size-base)",
     "--text-body-weight": "var(--font-weight-normal)",
-    "--text-body-leading": "1.4286",
+    "--text-body-leading": "1.5385",
     "--text-large-size": "var(--font-size-lg)",
     "--text-large-weight": "var(--font-weight-semibold)",
-    "--text-large-leading": "1.4118",
+    "--text-large-leading": "1.5",
     "--text-label-size": "var(--font-size-base)",
     "--text-label-weight": "var(--font-weight-medium)",
-    "--text-label-leading": "1.4286",
+    "--text-label-leading": "1.5385",
     "--text-code-size": "var(--font-size-base)",
     "--text-code-weight": "var(--font-weight-normal)",
-    "--text-code-leading": "1.4286",
+    "--text-code-leading": "1.5385",
     "--text-supporting-size": "var(--font-size-sm)",
     "--text-supporting-weight": "var(--font-weight-normal)",
-    "--text-supporting-leading": "1.6667",
+    "--text-supporting-leading": "1.4545",
     "--text-display-1-size": "var(--font-size-5xl)",
     "--text-display-1-weight": "var(--font-weight-normal)",
-    "--text-display-1-leading": "1.2381",
+    "--text-display-1-leading": "1.2308",
     "--text-display-2-size": "var(--font-size-4xl)",
     "--text-display-2-weight": "var(--font-weight-normal)",
-    "--text-display-2-leading": "1.2571",
+    "--text-display-2-leading": "1.25",
     "--text-display-3-size": "var(--font-size-3xl)",
     "--text-display-3-weight": "var(--font-weight-normal)",
-    "--text-display-3-leading": "1.3793",
+    "--text-display-3-leading": "1.3333",
     "--duration-fast-min": "95ms",
     "--duration-fast": "125ms",
     "--duration-fast-max": "165ms",
@@ -125,7 +125,7 @@ export const netmapTheme = {
     "--color-overlay": "light-dark(#00000080, #000000CC)",
     "--color-overlay-hover": "light-dark(#0000000d, #ffffff0d)",
     "--color-overlay-pressed": "light-dark(#0000001a, #ffffff1a)",
-    "--color-text-primary": "light-dark(#000000, #ffffff)",
+    "--color-text-primary": "light-dark(#191C24, #EEF0F4)",
     "--color-text-secondary": "light-dark(#43474f, #9a9ea7)",
     "--color-text-disabled": "light-dark(#8c919b, #4e525b)",
     "--color-text-accent": "light-dark(#2342c3, #9db8f6)",
@@ -147,7 +147,7 @@ export const netmapTheme = {
     "--color-on-warning-muted": "light-dark(#5a3100, #f5b979)",
     "--color-on-error-muted": "light-dark(#750105, #f2b5ad)",
     "--color-icon-accent": "light-dark(#2342c3, #9db8f6)",
-    "--color-icon-primary": "light-dark(#000000, #ffffff)",
+    "--color-icon-primary": "light-dark(#191C24, #EEF0F4)",
     "--color-icon-secondary": "light-dark(#666a75, #9a9ea7)",
     "--color-icon-disabled": "light-dark(#8c919b, #4e525b)",
     "--color-success": "light-dark(#1f6f48, #7bbc96)",
@@ -202,9 +202,9 @@ export const netmapTheme = {
     "--color-icon-gray": "light-dark(#474747, #9e9e9e)",
     "--color-text-gray": "light-dark(#1b1b1b, #d4d4d4)",
     "--radius-none": "0px",
-    "--radius-inner": "8px",
-    "--radius-element": "10px",
-    "--radius-container": "16px",
+    "--radius-inner": "6px",
+    "--radius-element": "8px",
+    "--radius-container": "12px",
     "--radius-page": "22px",
     "--radius-chat": "var(--radius-container)",
     "--radius-full": "9999px",
@@ -222,7 +222,25 @@ export const netmapTheme = {
     "--color-icon-warning": "light-dark(#7b4700, #f5b979)",
     "--color-border-warning": "light-dark(#fbb76e, #d28d3d)",
     "--color-icon-error": "light-dark(#a42924, #f2b5ad)",
-    "--color-border-error": "light-dark(#e4bbb6, #e8786c)"
+    "--color-border-error": "light-dark(#e4bbb6, #e8786c)",
+    "--spacing-0": "0rem",
+    "--spacing-0-5": "0.109rem",
+    "--spacing-1": "0.219rem",
+    "--spacing-1-5": "0.328rem",
+    "--spacing-2": "0.438rem",
+    "--spacing-3": "0.656rem",
+    "--spacing-4": "0.875rem",
+    "--spacing-5": "1.094rem",
+    "--spacing-6": "1.313rem",
+    "--spacing-7": "1.531rem",
+    "--spacing-8": "1.75rem",
+    "--spacing-9": "1.969rem",
+    "--spacing-10": "2.188rem",
+    "--spacing-11": "2.406rem",
+    "--spacing-12": "2.625rem",
+    "--size-element-lg": "36px",
+    "--size-element-md": "32px",
+    "--size-element-sm": "28px"
   },
   localTokens: {
     "--astryx-theme-neutral-color-status-fill-accent": "light-dark(#0074e2, #6d9cfe)"
@@ -351,9 +369,6 @@ export const netmapTheme = {
       "variant:destructive": {
         "backgroundColor": "var(--color-error-muted)",
         "color": "var(--color-on-error-muted)"
-      },
-      "base": {
-        "--size-element-md": "40px"
       }
     },
     "badge": {
@@ -544,76 +559,20 @@ export const netmapTheme = {
         "backgroundColor": "var(--color-background-muted)"
       }
     },
-    "text-input": {
-      "base": {
-        "--size-element-md": "40px",
-        "--size-element-sm": "36px"
-      }
-    },
-    "text-area": {
-      "base": {
-        "--size-element-md": "40px",
-        "--size-element-sm": "36px"
-      }
-    },
-    "number-input": {
-      "base": {
-        "--size-element-md": "40px",
-        "--size-element-sm": "36px"
-      }
-    },
-    "date-input": {
-      "base": {
-        "--size-element-md": "40px",
-        "--size-element-sm": "36px"
-      }
-    },
-    "time-input": {
-      "base": {
-        "--size-element-md": "40px",
-        "--size-element-sm": "36px"
-      }
-    },
-    "date-time-input": {
-      "base": {
-        "--size-element-md": "40px",
-        "--size-element-sm": "36px"
-      }
-    },
-    "date-range-input": {
-      "base": {
-        "--size-element-md": "40px",
-        "--size-element-sm": "36px"
-      }
-    },
-    "selector": {
-      "base": {
-        "--size-element-md": "40px",
-        "--size-element-sm": "36px"
-      }
-    },
-    "multi-selector": {
-      "base": {
-        "--size-element-md": "40px",
-        "--size-element-sm": "36px"
-      }
-    },
-    "complex-selector": {
-      "base": {
-        "--size-element-md": "40px",
-        "--size-element-sm": "36px"
-      }
-    },
-    "typeahead": {
-      "base": {
-        "--size-element-md": "40px",
-        "--size-element-sm": "36px"
-      }
-    },
-    "tokenizer": {
-      "base": {
-        "--size-element-md": "40px",
-        "--size-element-sm": "36px"
+    "toast": {
+      "type:error": {
+        "@dark": {
+          "--color-on-dark": "#ffffff",
+          "--color-on-light": "#ffffff",
+          "--color-text-primary": "#ffffff",
+          "color": "#ffffff"
+        },
+        "@light": {
+          "--color-on-dark": "#ffffff",
+          "--color-on-light": "#ffffff",
+          "--color-text-primary": "#ffffff",
+          "color": "#ffffff"
+        }
       }
     }
   },
@@ -663,7 +622,7 @@ export const netmapTheme = {
   __axes: {
     "typography": {
       "scale": {
-        "base": 14,
+        "base": 13,
         "ratio": 1.2
       },
       "body": {
@@ -674,8 +633,12 @@ export const netmapTheme = {
         "family": "Plus Jakarta Sans Variable",
         "fallbacks": "ui-sans-serif, system-ui, sans-serif",
         "weights": {
-          "3": "bold",
-          "4": "bold"
+          "1": "var(--font-weight-semibold)",
+          "2": "var(--font-weight-semibold)",
+          "3": "var(--font-weight-bold)",
+          "4": "var(--font-weight-bold)",
+          "5": "var(--font-weight-semibold)",
+          "6": "var(--font-weight-semibold)"
         }
       },
       "code": {

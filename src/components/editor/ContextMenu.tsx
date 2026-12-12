@@ -1,10 +1,19 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { BottomSheet } from '@astryxdesign/core/BottomSheet'
+import { IconButton } from '@astryxdesign/core/IconButton'
+import { colorVars, radiusVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex'
+import * as stylex from '@stylexjs/stylex'
 import { createPortal } from 'react-dom'
 import type { MapRef } from 'react-map-gl/maplibre'
 import { useDataStore } from '../../dataStore'
 import { editorActions } from '../../editorActions'
 import { useUndo } from '../../collab'
-import { menuItems, menuKind, type MenuItem, type MenuKind } from '../../editorMenu'
+import { menuItems, menuKind, type FloorTarget, type MenuItem, type MenuKind } from '../../editorMenu'
+import { moveSelectionTo, neighborLevel } from '../../floorOps'
+import { ChevronLeft, Search, X } from '../../icons'
+import { effStatus, useLiveDevices } from '../../live'
+import { usePhone } from '../../shell/phone'
+import { StatusIcon } from '../StatusIcon'
 import type { Icon } from '../../icons'
 import { ActionRow } from './kit'
 import { useEditor } from '../../editorStore'
@@ -119,28 +128,134 @@ export default function ContextMenu({ mapRef }: { mapRef: RefObject<MapRef | nul
     }
   }, [editing, mapRef])
 
+  const phone = usePhone()
+  // Sheet menutup 62% bawah layar: geser peta supaya titik yang ditahan tetap terlihat di atasnya
+  useEffect(() => {
+    if (!phone || !at || at.key) return
+    const over = at.y - window.innerHeight * 0.25
+    if (over > 0) mapRef.current?.getMap().panBy?.([0, over])
+  }, [phone, at, mapRef])
   if (!editing || !at) return null
-  return createPortal(<Menu at={at} kind={kind} onClose={close} />, document.body)
+  return phone && !at.key ? <Sheet kind={kind} onClose={close} /> : createPortal(<Menu at={at} kind={kind} onClose={close} />, document.body)
 }
+
+const TYPE: Record<string, string> = { router: 'Router', switch: 'Switch', ap: 'Access point', server: 'Server' }
+
+// Kepala menu: objek apa yang sedang diubah. null = kanvas kosong.
+function useTarget(kind: MenuKind): { name: string; type: string; tone?: 'up' | 'down' | 'unknown' } | null {
+  const ids = useEditor((s) => s.selectedIds)
+  const d = useDataStore((s) => s.data)
+  const live = useLiveDevices()
+  if (kind === 'empty' || !d) return null
+  if (kind === 'multi') return { name: `${ids.length} objek`, type: 'Pilihan' }
+  const id = ids[0]!
+  if (kind === 'device') {
+    const p = d.devices.features.find((f) => f.properties.id === id)?.properties
+    if (!p) return null
+    const st = effStatus(p, live)
+    return { name: p.name, type: TYPE[p.type] ?? 'Perangkat', tone: st === 'none' ? 'unknown' : st }
+  }
+  if (kind === 'link') {
+    const l = d.links.find((x) => x.id === id)
+    if (!l) return null
+    const nameOf = (v: string) => d.devices.features.find((f) => f.properties.id === v)?.properties.name ?? v
+    return { name: `${nameOf(l.a)} – ${nameOf(l.b)}`, type: 'Kabel' }
+  }
+  if (kind === 'door') return { name: 'Pintu', type: 'Ruangan' }
+  return { name: d.rooms.features.find((f) => f.properties.id === id)?.properties.name || 'Tanpa nama', type: 'Ruangan' }
+}
+
+// Lantai gedung aktif, atas ke bawah; yang bersebelahan memakai pintasan Alt+PageUp/PageDown
+function floorTargets(): FloorTarget[] {
+  const { buildingId, level } = useMapStore.getState()
+  const b = useDataStore.getState().data?.buildings.find((x) => x.id === buildingId)
+  const up = neighborLevel(1), down = neighborLevel(-1)
+  return [...(b?.floors ?? [])].sort((x, y) => y.level - x.level).map((f) => ({
+    level: f.level, name: f.name.trim(), current: f.level === level,
+    kbd: f.level === up ? 'alt+pgup' : f.level === down ? 'alt+pgdn' : undefined,
+    run: () => { moveSelectionTo(f.level) },
+  }))
+}
+
+function useItems(kind: MenuKind) {
+  const canUndo = useUndo((s) => s.canUndo)
+  const canRedo = useUndo((s) => s.canRedo)
+  return menuItems(kind, editorActions(), { undo: canUndo, redo: canRedo }, floorTargets())
+}
+
+const openPalette = () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }))
+
+interface ListProps {
+  items: MenuItem[]
+  label: string
+  /** baris awal yang difokus; -1 = wadah */
+  initial: number
+  header?: ReactNode
+  style: CSSProperties
+  openId?: string
+  onRun: (a: MenuItem) => void
+  onSub: (a: MenuItem, row: HTMLElement, byKey: boolean) => void
+  onHover: (a: MenuItem, row: HTMLElement) => void
+  /** Escape; di submenu juga panah kiri */
+  onBack: () => void
+  isSub?: boolean
+}
+
+function List({ items, label, initial, header, style, openId, onRun, onSub, onHover, onBack, isSub }: ListProps) {
+  const ref = useRef<HTMLDivElement>(null)
+  const live = items.flatMap((a, i) => (a.disabled ? [] : [i])) // navigasi panah melewati baris nonaktif
+  const [idx, setIdx] = useState(initial)
+  const rowAt = (i: number) => ref.current?.querySelectorAll<HTMLElement>('[role=menuitem]')[i]
+  useEffect(() => { (idx >= 0 ? rowAt(idx) : ref.current)?.focus() }, [idx])
+  const run = (a: MenuItem, byKey: boolean) => { if (a.disabled) return; if (a.items) onSub(a, rowAt(items.indexOf(a))!, byKey); else onRun(a) }
+  const onKey = (e: React.KeyboardEvent) => {
+    e.stopPropagation() // tombol di menu tidak boleh sampai ke pintasan editor (panah = geser, Delete = hapus)
+    if (e.key === 'Escape' || (isSub && e.key === 'ArrowLeft')) { e.preventDefault(); return onBack() }
+    if (e.key === 'Tab') return e.preventDefault()
+    const n = live.length, k = live.indexOf(idx)
+    const to = !n ? null : e.key === 'ArrowDown' ? live[(k + 1) % n] : e.key === 'ArrowUp' ? live[k < 0 ? n - 1 : (k - 1 + n) % n] : e.key === 'Home' ? live[0] : e.key === 'End' ? live[n - 1] : null
+    if (to != null) { e.preventDefault(); setIdx(to!) }
+    else if (items[idx] && (e.key === 'Enter' || e.key === ' ' || (e.key === 'ArrowRight' && items[idx]!.items))) { e.preventDefault(); run(items[idx]!, true) }
+  }
+  return (
+    <div ref={ref} role="menu" aria-label={label} tabIndex={-1} onKeyDown={onKey} onContextMenu={(e) => e.preventDefault()} style={style} className="enter fixed z-50 max-h-[calc(100dvh-8px)] w-max max-w-[calc(100vw-8px)] min-w-60 overflow-y-auto overscroll-contain rounded-card outline-none border border-(--color-border) bg-(--color-bg) p-1 shadow-float">
+      {header}
+      {items.map((a, i) => (
+        // pointermove bergerak, bukan mouseenter: menu dari keyboard bisa muncul di bawah kursor diam dan mencuri fokus baris
+        <div key={a.id} onPointerMove={(e) => { if (!(e.movementX || e.movementY) || a.disabled) return; if (idx !== i) setIdx(i); if (openId !== a.id) onHover(a, rowAt(i)!) }}>
+          {(i > 0 ? a.group !== items[i - 1]!.group : !!header) && <div role="separator" className="mx-2 my-1 h-px bg-(--color-border)" />}
+          <ActionRow role="menuitem" icon={a.icon ?? Blank} label={a.label} kbd={a.kbd} danger={a.danger} disabled={a.disabled} hasSubmenu={!!a.items} expanded={a.items ? openId === a.id : undefined} tabIndex={i === idx ? 0 : -1} onClick={() => run(a, false)} />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+const fit = (p: number, size: number, max: number, back = size) => Math.max(4, Math.min(p + size > max - 4 ? p - back : p, max - size - 4))
 
 function Menu({ at, kind, onClose }: { at: { x: number; y: number; key?: boolean }; kind: MenuKind; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
   const [pos, setPos] = useState(at)
-  const canUndo = useUndo((s) => s.canUndo)
-  const canRedo = useUndo((s) => s.canRedo)
-  const items = menuItems(kind, editorActions(), { undo: canUndo, redo: canRedo })
-  const live = items.flatMap((a, i) => (a.disabled ? [] : [i])) // navigasi panah melewati baris nonaktif
-  // dibuka mouse: fokus di wadah (tanpa cincin di baris pertama); dibuka keyboard: baris pertama
-  const [idx, setIdx] = useState(() => (at.key ? live[0] ?? -1 : -1))
+  const [sub, setSub] = useState<{ id: string; rect: DOMRect; parentLeft: number; parentRight: number; byKey: boolean } | null>(null)
+  const items = useItems(kind)
+  const target = useTarget(kind)
+  const rows: MenuItem[] = [...items, { id: 'all-actions', label: target ? 'Semua aksi untuk objek ini' : 'Semua aksi', kbd: 'ctrl+k', icon: Search, group: 'footer', run: openPalette }]
+  const open = sub && items.find((a) => a.id === sub.id)
 
   // Balik arah di tepi layar (seperti menu OS), jepit bila tetap tidak muat
   useLayoutEffect(() => {
-    const r = ref.current?.getBoundingClientRect()
+    const r = ref.current?.firstElementChild?.getBoundingClientRect()
     if (!r) return
-    const fit = (p: number, size: number, max: number) => Math.max(4, Math.min(p + size > max - 4 ? p - size : p, max - size - 4))
     setPos({ x: fit(at.x, r.width, window.innerWidth), y: fit(at.y, r.height, window.innerHeight) })
   }, [at])
-  useEffect(() => { (idx >= 0 ? ref.current?.querySelectorAll<HTMLElement>('[role=menuitem]')[idx] : ref.current)?.focus() }, [idx])
+  // Submenu di kanan menu; pindah ke kiri bila tidak muat
+  useLayoutEffect(() => {
+    const el = ref.current?.children[1] as HTMLElement | undefined
+    if (!el || !sub) return
+    const r = el.getBoundingClientRect()
+    el.style.left = `${fit(sub.parentRight + 2, r.width, window.innerWidth, r.width + sub.parentRight - sub.parentLeft + 4)}px`
+    el.style.top = `${fit(sub.rect.top - 5, r.height, window.innerHeight, r.height - sub.rect.height - 10)}px`
+  }, [sub])
   useEffect(() => {
     const out = (e: Event) => { if (!ref.current?.contains(e.target as Node)) onClose() }
     document.addEventListener('pointerdown', out, true)
@@ -149,26 +264,96 @@ function Menu({ at, kind, onClose }: { at: { x: number; y: number; key?: boolean
     return () => { document.removeEventListener('pointerdown', out, true); window.removeEventListener('blur', onClose); window.removeEventListener('resize', onClose) }
   }, [onClose])
 
-  const run = (a: MenuItem) => { if (a.disabled) return; onClose(); a.run() }
-  const onKey = (e: React.KeyboardEvent) => {
-    e.stopPropagation() // tombol di menu tidak boleh sampai ke pintasan editor (panah = geser, Delete = hapus)
-    if (e.key === 'Escape') { e.preventDefault(); return onClose() }
-    if (e.key === 'Tab') return e.preventDefault()
-    const n = live.length, k = live.indexOf(idx)
-    const to = !n ? null : e.key === 'ArrowDown' ? live[(k + 1) % n] : e.key === 'ArrowUp' ? live[k < 0 ? n - 1 : (k - 1 + n) % n] : e.key === 'Home' ? live[0] : e.key === 'End' ? live[n - 1] : null
-    if (to != null) { e.preventDefault(); setIdx(to) }
-    else if ((e.key === 'Enter' || e.key === ' ') && items[idx]) { e.preventDefault(); run(items[idx]) }
+  const onRun = (a: MenuItem) => { onClose(); a.run() }
+  const openSub = (a: MenuItem, row: HTMLElement, byKey: boolean) => {
+    const parent = (ref.current!.firstElementChild as HTMLElement).getBoundingClientRect()
+    setSub({ id: a.id, rect: row.getBoundingClientRect(), parentLeft: parent.left, parentRight: parent.right, byKey })
+  }
+  const closeSub = () => {
+    const i = rows.findIndex((a) => a.id === sub?.id)
+    setSub(null)
+    ref.current?.firstElementChild?.querySelectorAll<HTMLElement>('[role=menuitem]')[i]?.focus()
   }
 
   return (
-    <div ref={ref} role="menu" aria-label="Aksi editor" tabIndex={-1} onKeyDown={onKey} onContextMenu={(e) => e.preventDefault()} style={{ left: pos.x, top: pos.y }} className="enter fixed z-50 max-h-[calc(100dvh-8px)] w-max max-w-[calc(100vw-8px)] min-w-60 overflow-y-auto overscroll-contain rounded-card outline-none border border-(--color-border) bg-(--color-bg) p-1 shadow-float">
-      {items.map((a, i) => (
-        // pointermove bergerak, bukan mouseenter: menu dari keyboard bisa muncul di bawah kursor diam dan mencuri fokus baris
-        <div key={a.id} onPointerMove={(e) => (e.movementX || e.movementY) && !a.disabled && idx !== i && setIdx(i)}>
-          {i > 0 && a.group !== items[i - 1].group && <div role="separator" className="mx-2 my-1 h-px bg-(--color-border)" />}
-          <ActionRow role="menuitem" icon={a.icon ?? Blank} label={a.label} kbd={a.kbd} danger={a.danger} disabled={a.disabled} tabIndex={i === idx ? 0 : -1} onClick={() => run(a)} />
-        </div>
-      ))}
+    <div ref={ref}>
+      <List
+        items={rows}
+        label="Aksi editor"
+        // dibuka mouse: fokus di wadah (tanpa cincin di baris pertama); dibuka keyboard: baris pertama
+        initial={at.key ? rows.findIndex((a) => !a.disabled) : -1}
+        style={{ left: pos.x, top: pos.y }}
+        openId={sub?.id}
+        onRun={onRun}
+        onSub={openSub}
+        onHover={(a, row) => (a.items ? openSub(a, row, false) : setSub(null))}
+        onBack={onClose}
+        header={target && (
+          <div className="flex items-center gap-2 px-2 py-1.5">
+            {target.tone && <StatusIcon tone={target.tone} />}
+            <span className="min-w-0 truncate text-body font-title text-(--color-fg)">{target.name}</span>
+            <span className="shrink-0 text-caption text-(--color-muted)">{target.type}</span>
+          </div>
+        )}
+      />
+      {open && <List key={open.id} isSub items={open.items!} label={open.label} initial={sub!.byKey ? open.items!.findIndex((a) => !a.disabled) : -1} style={{ left: sub!.parentRight + 2, top: sub!.rect.top }} onRun={onRun} onSub={() => {}} onHover={() => {}} onBack={closeSub} />}
     </div>
+  )
+}
+
+const QUICK = ['duplicate', 'copy', 'floor', 'zoom-selection']
+const QUICK_LABEL: Record<string, string> = { duplicate: 'Duplikat', copy: 'Salin', floor: 'Pindah lantai', 'zoom-selection': 'Zoom' }
+
+const sheet = stylex.create({
+  root: { display: 'flex', flexDirection: 'column', gap: spacingVars['--spacing-2'], padding: spacingVars['--spacing-3'] },
+  head: { display: 'flex', alignItems: 'center', gap: spacingVars['--spacing-2'] },
+  who: { display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0 },
+  name: { fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: colorVars['--color-text-primary'] },
+  type: { fontSize: 12, color: colorVars['--color-text-secondary'] },
+  quick: { display: 'grid', gridAutoFlow: 'column', gridAutoColumns: '1fr', gap: spacingVars['--spacing-2'] },
+  tile: {
+    display: 'flex', flexDirection: 'column', alignItems: 'center', gap: spacingVars['--spacing-1'], minHeight: 56, justifyContent: 'center',
+    fontSize: 12, color: colorVars['--color-text-primary'], backgroundColor: colorVars['--color-background-muted'], borderWidth: 0, borderRadius: radiusVars['--radius-element'],
+  },
+})
+
+// Ponsel: tahan lama membuka bottom sheet; objek tetap terlihat di atasnya. Submenu membuka di tempat.
+function Sheet({ kind, onClose }: { kind: MenuKind; onClose: () => void }) {
+  const items = useItems(kind)
+  const target = useTarget(kind)
+  const [subId, setSubId] = useState<string | null>(null)
+  const open = items.find((a) => a.id === subId)
+  const press = (a: MenuItem) => { if (a.items) return setSubId(a.id); onClose(); a.run() }
+  const quick = open ? [] : QUICK.flatMap((id) => items.find((a) => a.id === id) ?? [])
+  const rows = open ? open.items! : items.filter((a) => !quick.includes(a))
+  return (
+    <BottomSheet isOpen onOpenChange={(v) => !v && onClose()} label="Aksi editor" height="62dvh">
+      <div {...stylex.props(sheet.root)}>
+        <div {...stylex.props(sheet.head)}>
+          {open ? <IconButton label="Kembali" variant="ghost" icon={<ChevronLeft aria-hidden="true" className="size-4" />} onClick={() => setSubId(null)} /> : target?.tone && <StatusIcon tone={target.tone} />}
+          <span {...stylex.props(sheet.who)}>
+            <span {...stylex.props(sheet.name)}>{open?.label ?? target?.name ?? 'Kanvas'}</span>
+            {!open && target && <span {...stylex.props(sheet.type)}>{target.type}{target.tone === 'down' ? ' · Mati' : target.tone === 'up' ? ' · Normal' : ''}</span>}
+          </span>
+          <IconButton label="Tutup" variant="ghost" icon={<X aria-hidden="true" className="size-4" />} onClick={onClose} />
+        </div>
+        {quick.length > 0 && (
+          <div {...stylex.props(sheet.quick)}>
+            {quick.map((a) => {
+              const I = a.icon ?? Blank
+              return <button key={a.id} type="button" {...stylex.props(sheet.tile)} onClick={() => press(a)}><I aria-hidden="true" className="size-5" />{QUICK_LABEL[a.id]}</button>
+            })}
+          </div>
+        )}
+        <div>
+          {rows.map((a, i) => (
+            <div key={a.id}>
+              {i > 0 && a.group !== rows[i - 1]!.group && <div role="separator" className="mx-2 my-1 h-px bg-(--color-border)" />}
+              <ActionRow icon={a.icon ?? Blank} label={a.id === 'delete' && target?.tone ? 'Hapus perangkat' : a.label} danger={a.danger} disabled={a.disabled} hasSubmenu={!!a.items} onClick={() => press(a)} />
+            </div>
+          ))}
+        </div>
+      </div>
+    </BottomSheet>
   )
 }
