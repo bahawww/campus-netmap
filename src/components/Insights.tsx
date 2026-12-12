@@ -101,7 +101,7 @@ export function MapDisplay({ data }: { data: Data }) {
                     <p className={cx(hint, 'my-1 tabular-nums')}>
                       {cov.secondaryPct !== undefined && <>Sinyal sekunder (≥ −75 dBm): <strong className="font-title text-(--color-fg)">{pct(cov.secondaryPct, 0)}</strong></>}
                       {cov.secondaryPct !== undefined && cov.cciPct !== undefined && cov.cciPct > 0 && ' · '}
-                      {cov.cciPct !== undefined && cov.cciPct > 0 && <>Interferensi kanal sama (CCI): <strong className="font-title text-(--color-warn)">{pct(cov.cciPct, 0)}</strong></>}
+                      {cov.cciPct !== undefined && cov.cciPct > 0 && <>Interferensi kanal sama (CCI): <strong className="font-title text-(--color-warning)">{pct(cov.cciPct, 0)}</strong></>}
                     </p>
                   )}
                 </>
