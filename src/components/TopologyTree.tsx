@@ -18,7 +18,7 @@ import { useAlarms } from '../alarms'
 import { buildGraph, impactOf, useAnalysis } from '../analysis'
 import type { Data } from '../dataStore'
 import { floorName } from '../dataUtil'
-import { Maximize2, Minus, Plus, Search, X } from '../icons'
+import { Focus, Maximize2, Minus, Plus, Search, X } from '../icons'
 import { effStatus, history, useLive, useLiveDevices, type HourStat } from '../live'
 import { useMetrics } from '../metrics/client'
 import { usePhone } from '../shell/phone'
@@ -221,7 +221,7 @@ function ZoomButtons() {
     <div {...stylex.props(s.zoom)} role="group" aria-label="Perbesar peta topologi">
       <IconButton size="sm" variant="ghost" label="Perbesar" icon={<Plus aria-hidden="true" className="size-4" />} onClick={() => void rf.zoomIn({ duration: 150 })} />
       <IconButton size="sm" variant="ghost" label="Perkecil" icon={<Minus aria-hidden="true" className="size-4" />} onClick={() => void rf.zoomOut({ duration: 150 })} />
-      <IconButton size="sm" variant="ghost" label="Pas layar" icon={<Maximize2 aria-hidden="true" className="size-4" />} onClick={() => void rf.fitView({ padding: 0.08, duration: 200, maxZoom: 1, minZoom: 0.05 })} />
+      <IconButton size="sm" variant="ghost" label="Pas layar" icon={<Focus aria-hidden="true" className="size-4" />} onClick={() => void rf.fitView({ padding: 0.08, duration: 200, maxZoom: 1, minZoom: 0.05 })} />
     </div>
   )
 }
@@ -457,7 +457,7 @@ export default function TopologyTree({ data, onGraph }: { data: Data; onGraph: (
           <Tab value="ringkasan" label="Ringkasan" />
           <Tab value="klien" label="Klien" />
           <Tab value="port" label="Port" />
-          <Tab value="atur" label="Pengaturan" />
+          <Tab value="atur" label={phone ? 'Atur' : 'Pengaturan'} />
         </TabList>
         {tab === 'ringkasan' && (
           <>
@@ -519,12 +519,12 @@ export default function TopologyTree({ data, onGraph }: { data: Data; onGraph: (
   const basic = (
     <>
       {hl && <Button size="sm" variant="secondary" label="Hapus sorotan" onClick={() => useAnalysis.getState().set(null)} />}
-      <ToggleButton size="sm" label="Label kabel" isPressed={labels} onPressedChange={setLabels} />
       <Button size="sm" variant="ghost" label="Lihat grafik" onClick={onGraph} />
     </>
   )
   const tools = (
     <>
+      <ToggleButton size="sm" label="Label kabel" isPressed={labels} onPressedChange={setLabels} />
       {basic}
       <ToggleButton size="sm" label="Tampilkan klien" isDisabled tooltip="Data klien belum tersedia" />
       <Button size="sm" variant="secondary" label="Jaringan virtual" icon={<Plus aria-hidden="true" className="size-4" />} isDisabled tooltip="Belum tersedia: VLAN belum dimodelkan" />
