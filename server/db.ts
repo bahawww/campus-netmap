@@ -43,6 +43,10 @@ const MIGRATIONS = [
    CREATE TABLE notification_reads (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
      notification_id INTEGER NOT NULL REFERENCES notifications(id) ON DELETE CASCADE, read_at INTEGER, snooze_until INTEGER, PRIMARY KEY (user_id, notification_id));
    INSERT INTO notifications (t, kind, title, device, alarm_id) SELECT opened, 'alarm', name || ' mati', device, id FROM alarms WHERE state IN ('open','ack');`,
+  // Syslog perangkat (server/logs.ts), 30 hari / 100 ribu baris
+  `CREATE TABLE logs (id INTEGER PRIMARY KEY AUTOINCREMENT, t INTEGER NOT NULL, device TEXT, host TEXT NOT NULL, ip TEXT NOT NULL,
+     level TEXT NOT NULL CHECK (level IN ('error','warning','info')), program TEXT NOT NULL, message TEXT NOT NULL);
+   CREATE INDEX logs_t ON logs (t);`,
 ]
 
 // Satu koneksi per proses, juga saat Vite me-restart server (modul config dimuat ulang, globalThis tetap)

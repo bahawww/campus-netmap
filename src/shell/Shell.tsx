@@ -24,6 +24,7 @@ import {
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
+  ScrollText,
   Search,
   Server,
   Sun,
@@ -93,6 +94,7 @@ const NAV_GROUPS: readonly { label: string; items: readonly NavItem[] }[] = [
     label: 'Insiden',
     items: [
       { href: '/alarm', label: 'Alarm', icon: TriangleAlert },
+      { href: '/log', label: 'Log', icon: ScrollText },
     ],
   },
   {

@@ -10,8 +10,9 @@ import { Search } from '../icons'
 export interface FacetOption {
   value: string
   label: string
-  total: number
-  down: number
+  /** Tanpa jumlah: filter yang tidak menghitung (Log) */
+  total?: number
+  down?: number
 }
 
 const styles = stylex.create({
@@ -92,17 +93,17 @@ export function FacetList({ label, options, selected, onChange }: { label: strin
                       label={o.label}
                       size="sm"
                       value={on}
-                      isDisabled={!o.total && !on}
+                      isDisabled={o.total === 0 && !on}
                       onChange={(checked) => onChange(checked ? [...selected, o.value] : selected.filter((v) => v !== o.value))}
                     />
                   </div>
-                  {o.total > 0 && (
+                  {(o.total ?? 0) > 0 && (
                     <button type="button" {...stylex.props(styles.only)} aria-label={`Hanya ${o.label}`} onClick={() => onChange([o.value])}>
                       Hanya ini
                     </button>
                   )}
                   <span {...stylex.props(styles.count)}>
-                    {o.down > 0 && <span {...stylex.props(styles.down)}>{o.down} mati</span>}
+                    {(o.down ?? 0) > 0 && <span {...stylex.props(styles.down)}>{o.down} mati</span>}
                     {o.total}
                   </span>
                 </div>

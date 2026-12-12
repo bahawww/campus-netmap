@@ -18,6 +18,7 @@ import {
   Sun,
   TriangleAlert,
   Users,
+  ScrollText,
   type Icon,
 } from '../icons'
 import { isOpen, useAlarms } from '../alarms'
@@ -198,6 +199,7 @@ function PaletteBody({ onClose, initialQuery }: { onClose: () => void; initialQu
         { href: '/', label: 'Ringkasan', keywords: 'overview home beranda dashboard', icon: LayoutGrid },
         { href: '/digital-twin', label: 'Digital twin', keywords: 'peta map topologi denah gedung', icon: MapIcon },
         { href: '/alarm', label: 'Alarm', keywords: 'insiden gangguan alert maintenance', icon: TriangleAlert },
+        { href: '/log', label: 'Log', keywords: 'syslog aktivitas audit perubahan peta', icon: ScrollText },
         { href: '/perangkat', label: 'Perangkat', keywords: 'inventaris device router switch ap server', icon: Server },
         { href: '/pemantauan', label: 'Pemantauan', keywords: 'monitoring rtt ping librenms telemetri', icon: Gauge },
         { href: '/laporan', label: 'Laporan', keywords: 'sla uptime ekspor csv pdf excel qr', icon: FileText },

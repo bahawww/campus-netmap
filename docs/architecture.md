@@ -80,6 +80,7 @@ Variabel lingkungan:
 | `NETMAP_TELEGRAM_TOKEN`, `NETMAP_TELEGRAM_CHAT` | Notifikasi UP/DOWN (opsional) |
 | `NETMAP_ESCALATE_MIN` | Alarm open yang belum di-ack dikirim ulang tiap N menit, maks 3 kali (bawaan 15, 0 = mati) |
 | `NETMAP_TELEGRAM_ESCALATE_CHAT` | Chat Telegram khusus eskalasi (opsional; kosong = chat biasa) |
+| `NETMAP_SYSLOG_PORT` | Penerima syslog UDP untuk menu Log, mis. `5514` (bawaan mati; 1024-65535). Hanya pesan dari IP perangkat terdaftar yang disimpan; di Docker port itu harus dipublikasikan sebagai UDP |
 | `NETMAP_QUIET_HOURS` | Jam tenang Telegram, mis. `22-06`: pesan pulih dan pengingat eskalasi ditahan, DOWN baru tetap dikirim (kosong = mati) |
 | `NETMAP_TZ` | Zona waktu jam tenang dan teks notifikasi (bawaan `Asia/Jakarta`) |
 | `NETMAP_LIBRENMS_URL`, `NETMAP_LIBRENMS_TOKEN` | Sumber status dari LibreNMS (API v0). Diisi = mode LibreNMS, mengalahkan probe dan ping |

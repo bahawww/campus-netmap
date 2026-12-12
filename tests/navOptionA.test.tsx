@@ -72,7 +72,7 @@ describe('opsi A: sidebar berkelompok di desktop', () => {
     render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
     const nav = document.querySelector('nav[style*="width: 240px"]') as HTMLElement
     expect(within(nav).queryAllByRole('button')).toHaveLength(0)
-    expect(within(nav).getAllByRole('link').map((l) => l.textContent)).toEqual(['Ringkasan', 'Digital twin', 'Pemantauan', 'Alarm', 'Perangkat', 'Laporan', 'Akses'])
+    expect(within(nav).getAllByRole('link').map((l) => l.textContent)).toEqual(['Ringkasan', 'Digital twin', 'Pemantauan', 'Alarm', 'Log', 'Perangkat', 'Laporan', 'Akses'])
     const banner = screen.getByRole('banner')
     expect(within(banner).getAllByRole('button', { name: /^Cari atau lompat/ })).toHaveLength(1)
     expect(within(banner).getAllByRole('button', { name: /Menu akun: Bahar/ })).toHaveLength(1)

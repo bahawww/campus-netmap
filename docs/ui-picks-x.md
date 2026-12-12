@@ -42,3 +42,8 @@
 - Kritis (toast menetap) = perangkat bukan AP, atau ada perangkat lain ikut terputus. Ponsel: satu toast, di atas navbar bawah.
 - Jam tenang nyata lewat `NETMAP_QUIET_HOURS` (menahan pesan pulih dan pengingat eskalasi Telegram). Email tidak ada pengirimnya di server, jadi tertulis "belum tersedia".
 - Tidak dibuat dari mockup: baris "Laporan siap" (server tidak membuat laporan).
+
+## Log E
+- Menu "Log" di grup Insiden; ponsel: sub-menu Alarm | Log. Tab Perangkat (syslog + perangkat mati/hidup), Aktivitas pengguna dan Perubahan peta (dari log audit, admin saja).
+- Penerima syslog UDP mati secara bawaan (`NETMAP_SYSLOG_PORT`). Isi pesan syslog hanya terlihat editor ke atas; viewer hanya melihat mati/hidup.
+- Chip filter memakai Popover + FacetList yang sudah ada (bukan PowerSearch): tingkat, gedung, teks, rentang.

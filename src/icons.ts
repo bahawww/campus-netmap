@@ -103,6 +103,7 @@ export {
   Route,
   Router,
   Scissors,
+  ScrollText,
   Ruler,
   Search,
   Send,
