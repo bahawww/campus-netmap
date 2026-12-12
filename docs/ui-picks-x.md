@@ -14,3 +14,8 @@
 ## Dropdown R
 - Segmen status berlabel "Waspada" (bukan "Peringatan") supaya muat di 375 px; "Tanpa data" hanya muncul bila ada perangkat tanpa data.
 - Menu akun memakai popover (bukan menu) agar baris Tema bisa berupa tiga tombol ikon.
+
+## Popup menu R
+- Baris tetap paling banyak 11; aksi menu lain ada di "Lainnya" (urungkan/ulangi juga di sana bila ada pilihan).
+- "Gedung lain..." di submenu lantai tidak dibuat: data store tidak punya operasi pindah antar gedung.
+- "Semua aksi untuk objek ini" membuka palette Ctrl K (palette hanya menawarkan aksi yang berlaku untuk pilihan).

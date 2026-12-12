@@ -435,7 +435,7 @@ function StatusPill() {
         <div
           role="dialog"
           aria-label="Rincian status koneksi"
-          className="pop absolute top-full right-0 z-40 mt-2 w-72 max-w-[calc(100vw-24px)] rounded-card border border-(--color-border) bg-(--color-bg) p-4 text-body text-(--color-fg) shadow-float"
+          className="pop absolute top-full right-0 z-40 mt-2 w-72 lg:right-auto lg:left-0 max-w-[calc(100vw-24px)] rounded-card border border-(--color-border) bg-(--color-bg) p-4 text-body text-(--color-fg) shadow-float"
         >
           <div className="mb-3 flex items-center justify-between gap-2 rule-b pb-2">
             <span className="font-title text-(--color-fg)">Status koneksi</span>

@@ -7,11 +7,15 @@ const { menuItems, menuKind } = await import('../src/editorMenu')
 const { actionKbd } = await import('../src/editorKeys')
 
 const a = (id: string, group: EditorAction['group'], on = true): EditorAction => ({ id, label: id, group, surfaces: ['menu'], enabled: () => on, run: () => {} })
-const REG = [a('delete', 'Ubah'), a('duplicate', 'Ubah'), a('split', 'Ruangan'), a('cable', 'Jaringan'), a('arrange', 'Susun'), a('zoom', 'Tampilan'), a('all', 'Pilih'), a('off', 'Ubah', false),
+const REG = [a('delete', 'Ubah'), a('copy', 'Ubah'), a('paste', 'Ubah'), a('duplicate', 'Ubah'), a('insp-rename', 'Ubah'), a('rotate-cw', 'Ubah'), a('flip-h', 'Ubah'),
+  a('room-split', 'Ruangan'), a('cable-x', 'Jaringan'), a('arrange-left', 'Susun'), a('zoom-selection', 'Tampilan'), a('select-matching', 'Pilih'), a('floor-move-up', 'Ubah'), a('off', 'Ubah', false),
   { ...a('palette-only', 'Ubah'), surfaces: ['palette'] } as EditorAction]
-const ids = (k: Parameters<typeof menuItems>[0], can = { undo: false, redo: true }) => menuItems(k, REG, can).map((x) => x.id)
+const FLOORS = [{ level: 1, name: 'Lantai 1', current: true, run: () => {} }, { level: 2, name: 'Lantai 2', current: false, kbd: 'alt+pgup', run: () => {} }]
+const menu = (k: Parameters<typeof menuItems>[0], can = { undo: false, redo: true }) => menuItems(k, REG, can, FLOORS)
+const ids = (m: ReturnType<typeof menuItems>) => m.map((x) => x.id)
+const sub = (m: ReturnType<typeof menuItems>, id: string) => m.find((x) => x.id === id)!.items!
 
-describe('menu klik-kanan: isi kontekstual', () => {
+describe('menu klik-kanan: isi kontekstual (Popup R)', () => {
   it('jenis dari pilihan', () => {
     const d = {
       links: [{ id: 'l1' }], doors: { features: [{ properties: { id: 'p1' } }] }, devices: { features: [{ properties: { id: 'd1' } }] }, rooms: { features: [{ properties: { id: 'r1' } }] },
@@ -25,22 +29,24 @@ describe('menu klik-kanan: isi kontekstual', () => {
     expect(menuKind(['r1'], null)).toBe('empty')
   })
 
-  it('urutan grup ikut Properti per jenis; Hapus selalu terakhir; nonaktif & non-menu disembunyikan', () => {
-    expect(ids('room')).toEqual(['undo', 'redo', 'cable', 'split', 'arrange', 'duplicate', 'all', 'zoom', 'delete'])
-    expect(ids('device')).toEqual(['undo', 'redo', 'cable', 'arrange', 'duplicate', 'all', 'zoom', 'split', 'delete'])
-    expect(ids('multi')).toEqual(['undo', 'redo', 'arrange', 'split', 'cable', 'duplicate', 'all', 'zoom', 'delete'])
-    expect(ids('link')).toEqual(['undo', 'redo', 'cable', 'duplicate', 'all', 'zoom', 'split', 'arrange', 'delete'])
-    expect(ids('door')).toEqual(['undo', 'redo', 'duplicate', 'all', 'zoom', 'split', 'cable', 'arrange', 'delete'])
-    expect(ids('empty')).toEqual(['undo', 'redo', 'duplicate', 'all', 'cable', 'split', 'arrange', 'zoom', 'delete'])
+  it('pilihan: paling banyak 11 baris berurutan tetap, sisanya di submenu; Hapus terakhir', () => {
+    const m = menu('device')
+    expect(ids(m)).toEqual(['insp-rename', 'duplicate', 'copy', 'paste', 'floor', 'rotate', 'cable', 'zoom-selection', 'select-matching', 'more', 'delete'])
+    expect(m.length).toBeLessThanOrEqual(11)
+    expect(ids(sub(m, 'rotate'))).toEqual(['rotate-cw', 'flip-h'])
+    expect(ids(sub(m, 'cable'))).toEqual(['cable-x'])
+    expect(sub(m, 'floor').map((x) => [x.label, !!x.disabled])).toEqual([['Lantai 1', true], ['Lantai 2', false]])
+    // tidak ada aksi menu yang hilang; yang nonaktif dan non-menu tetap disembunyikan
+    expect(ids(sub(m, 'more'))).toEqual(['undo', 'redo', 'room-split', 'arrange-left'])
+    expect(m.at(-1)).toMatchObject({ id: 'delete', danger: true })
+    expect(m.at(-1)!.group).not.toBe(m.at(-2)!.group)
   })
 
-  it('urungkan/ulangi tetap tampil tapi nonaktif bila kosong; Hapus berbahaya dan grup sendiri', () => {
-    const m = menuItems('room', REG, { undo: false, redo: true })
+  it('kanvas kosong: urungkan/ulangi di atas, nonaktif bila kosong', () => {
+    const m = menu('empty')
     expect(m[0]).toMatchObject({ id: 'undo', disabled: true, kbd: 'ctrl+z' })
     expect(m[1]).toMatchObject({ id: 'redo', disabled: false })
-    const del = m.at(-1)!
-    expect(del).toMatchObject({ id: 'delete', danger: true })
-    expect(del.group).not.toBe(m.at(-2)!.group)
+    expect(ids(m)).not.toContain('floor')
   })
 
   it('pintasan registry ke format Kbd, nama tombol panjang disingkat', () => {
