@@ -472,7 +472,8 @@ function TwinBody() {
     const id = idle(() => { void loadTopology() })
     return () => { (window.cancelIdleCallback ?? window.clearTimeout)(id) }
   }, [ready])
-  const prevViewParamRef = useRef(viewParam)
+  // tautan langsung ?view=topologi: anggap baru berubah dari 'peta' supaya store mengikuti URL, bukan URL ditimpa store
+  const prevViewParamRef = useRef<'peta' | 'topologi'>(viewParam === 'topologi' ? 'peta' : viewParam)
   useEffect(() => {
     if (editing) {
       prevViewParamRef.current = 'peta'

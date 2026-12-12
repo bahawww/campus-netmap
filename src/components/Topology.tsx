@@ -19,6 +19,7 @@ import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/Segme
 import { floorName } from '../dataUtil'
 import { MAP } from '../mapPalette'
 import DeviceIcon from './DeviceIcon'
+import TopologyTree from './TopologyTree'
 import { unit } from '../format'
 
 const ln = 'h-[3px] w-4.5 rounded-full align-[3px]!'
@@ -523,6 +524,18 @@ function Inner({ data }: { data: Data }) {
   )
 }
 
+// Bawaan: pohon per gedung (Topologi R). Grafik otomatis (ring, pola, simulasi kabel) lewat "Lihat grafik".
 export default function Topology({ data }: { data: Data }) {
-  return <div className="absolute inset-0 z-5 box-border flex flex-col bg-(--color-bg) pt-13"><ReactFlowProvider><Inner data={data} /></ReactFlowProvider></div>
+  const [graph, setGraph] = useState(() => store('netmap-topo-view', 'tree') === 'graph')
+  const show = (g: boolean) => { setGraph(g); save('netmap-topo-view', g ? 'graph' : 'tree') }
+  return (
+    <div className="absolute inset-0 z-5 box-border flex flex-col bg-(--color-bg) pt-13">
+      {graph ? (
+        <>
+          <span className="absolute top-3 left-3 z-10"><Button size="sm" label="Kembali ke pohon" onClick={() => show(false)} /></span>
+          <ReactFlowProvider><Inner data={data} /></ReactFlowProvider>
+        </>
+      ) : <TopologyTree data={data} onGraph={() => show(true)} />}
+    </div>
+  )
 }

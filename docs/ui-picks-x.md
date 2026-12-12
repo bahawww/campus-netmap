@@ -19,3 +19,8 @@
 - Baris tetap paling banyak 11; aksi menu lain ada di "Lainnya" (urungkan/ulangi juga di sana bila ada pilihan).
 - "Gedung lain..." di submenu lantai tidak dibuat: data store tidak punya operasi pindah antar gedung.
 - "Semua aksi untuk objek ini" membuka palette Ctrl K (palette hanya menawarkan aksi yang berlaku untuk pilihan).
+
+## Topologi R
+- Pohon per gedung jadi tampilan bawaan; grafik lama (ring, pola, simulasi kabel) tetap ada lewat "Lihat grafik".
+- Mockup yang tidak dibuat: filter "Tipe", zoom/"Pas layar" pada pohon (pohon digulir), bar "Status 24 jam" di detail, label kecepatan 10G/1G (data kabel tidak punya kecepatan).
+- Perbaikan sekalian: tautan langsung `?view=topologi` dulu selalu jatuh kembali ke Peta.
