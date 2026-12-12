@@ -28,7 +28,7 @@ const PHASE7_FILES = [
 describe('kontrak Fase 7: layar peta & editor', () => {
   it('bilah atas editor memisahkan tombol "Selesai" dari "Urungkan semua" dan tidak memakai label "Batal edit"', () => {
     const src = read('src/components/editor/TopBar.tsx')
-    expect(src).toMatch(/label="Selesai"/)
+    expect(src).toMatch(/label="Selesai edit"/)
     expect(src).toContain('Urungkan semua')
     expect(src).not.toContain('Batal edit')
     expect(src).toContain('aria-haspopup="menu"')

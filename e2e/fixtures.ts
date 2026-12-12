@@ -141,7 +141,7 @@ export async function dragMap(page: Page, a: Pt, b: Pt) {
 }
 
 /** Tombol pertama yang terlihat dengan nama persis ini (desktop dan ponsel sering punya dua salinan). */
-export const visibleButton = (scope: Page | Locator, name: string) =>
+export const visibleButton = (scope: Page | Locator, name: string | RegExp) =>
   scope.getByRole('button', { name, exact: true }).filter({ visible: true }).first()
 
 // ---- Data di server
@@ -168,7 +168,7 @@ export function meters(a: Pt, b: Pt) {
 /** Masuk mode edit peta dan tunggu sinkron ke server. */
 export async function enterEditor(page: Page) {
   await visibleButton(page, 'Edit peta').click()
-  await expect(visibleButton(page, 'Selesai')).toBeVisible({ timeout: 30_000 })
+  await expect(visibleButton(page, /^Selesai( edit)?$/)).toBeVisible({ timeout: 30_000 })
   await expect(page.getByRole('status', { name: 'Tersimpan' }).first()).toBeAttached({ timeout: 30_000 })
   await waitMap(page)
 }

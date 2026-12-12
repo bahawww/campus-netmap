@@ -30,3 +30,9 @@
 - Pohon gedung → lantai tidak dipindahkan ke panel: lantai dipilih lewat rail lantai di peta seperti sebelumnya.
 - Di Topologi seluruh area dipakai pohon (panel peta, pil judul, dan kartu disembunyikan).
 - Ponsel tetap memakai bottom sheet yang sudah ada.
+
+## Edit peta R
+- Bilah atas: "Selesai edit" tidak pernah terpotong (kartu melebar ke kiri bila kolaborator hadir). Baris kedua: chip "N masalah", menu "Otomatis", tombol "Lantai".
+- Panel Properti hanya muncul untuk pilihan, "Lantai", Bantuan, atau Data & riwayat.
+- Tidak dibuat dari mockup: lencana "Draf" dan tombol kembali (edit tersimpan langsung, tidak ada konsep draf), tab Pilihan/Lantai (diganti tombol "Lantai"). Snap/Grid/Ortho tetap di HUD bawah.
+- Chip masalah dan menu Otomatis hanya desktop; ponsel tetap memakai tab bawah dan "Selesai".

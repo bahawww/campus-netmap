@@ -108,7 +108,7 @@ test('tambah, pindah, kabel, urungkan, hapus perangkat', async ({ page }) => {
     expect(end.devices.some((f) => f.properties.id === id)).toBe(false)
   })
 
-  await visibleButton(page, 'Selesai').click()
+  await visibleButton(page, /^Selesai( edit)?$/).click()
   await expect(visibleButton(page, 'Edit peta')).toBeVisible()
 })
 
