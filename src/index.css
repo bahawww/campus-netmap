@@ -52,6 +52,9 @@
   color: light-dark(var(--color-background-surface), var(--color-text-primary));
 }
 
+/* Ikon H: Lucide stroke 1,75 di seluruh UI (atribut stroke-width bawaan 2 kalah oleh CSS) */
+.lucide { stroke-width: 1.75; }
+
 /* MapLibre: popup, kontrol, dan atribusi mengikuti token di kedua mode */
 .maplibregl-map .maplibregl-popup-content { @apply map-float; color: var(--color-text-primary); } /* lebih spesifik dari maplibre-gl.css (dimuat belakangan, background putih) */
 .maplibregl-map [class*="maplibregl-popup-anchor-bottom"] .maplibregl-popup-tip { border-top-color: light-dark(var(--color-background-surface), var(--color-background-body)); }

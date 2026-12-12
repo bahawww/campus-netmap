@@ -1,22 +1,21 @@
-import { StatusDot } from '@astryxdesign/core/StatusDot'
+import { StatusIcon } from './StatusIcon'
 
 export type DeviceStatusTone = 'up' | 'down' | 'warning' | 'unknown' | 'maintenance'
 
-// Label status bahasa Indonesia; titik + teks, tanpa pil berwarna penuh
-const STATUS: Record<DeviceStatusTone, { variant: 'success' | 'warning' | 'error' | 'neutral'; label: string }> = {
-  up: { variant: 'success', label: 'Normal' },
-  down: { variant: 'error', label: 'Mati' },
-  warning: { variant: 'warning', label: 'Peringatan' },
-  unknown: { variant: 'neutral', label: 'Tak diketahui' },
-  maintenance: { variant: 'neutral', label: 'Pemeliharaan' },
+// Label status bahasa Indonesia; ikon bentuk (Ikon H) + teks, tanpa pil berwarna penuh
+const STATUS: Record<DeviceStatusTone, string> = {
+  up: 'Normal',
+  down: 'Mati',
+  warning: 'Peringatan',
+  unknown: 'Tak diketahui',
+  maintenance: 'Pemeliharaan',
 }
 
 export function DeviceStatus({ tone, label, className }: { tone: DeviceStatusTone; label?: string; className?: string }) {
-  const s = STATUS[tone]
   return (
     <span className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-caption tabular-nums text-(--color-fg) ${className ?? ''}`}>
-      <StatusDot variant={s.variant} label={label ?? s.label} />
-      {label ?? s.label}
+      <StatusIcon tone={tone} />
+      {label ?? STATUS[tone]}
     </span>
   )
 }
