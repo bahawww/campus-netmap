@@ -46,8 +46,8 @@ function download(name: string, text: string) {
 }
 
 // `url` null = sumber ini sedang tidak ditampilkan
-function useLoad<T>(url: (() => string) | null, live: boolean) {
-  const [state, set] = useState<{ data: T | null; error: boolean }>({ data: null, error: false })
+function useLoad<T>(url: (() => string) | null, live: boolean, source = '') {
+  const [state, set] = useState<{ data: T | null; error: boolean; source: string }>({ data: null, error: false, source })
   useEffect(() => {
     if (!url) return
     let off = false
@@ -56,14 +56,14 @@ function useLoad<T>(url: (() => string) | null, live: boolean) {
         const r = authed(await fetch(url()))
         if (!r.ok) throw new Error(String(r.status))
         const data = (await r.json()) as T
-        if (!off) set({ data, error: false })
-      } catch { if (!off) set((s) => ({ data: s.data, error: true })) }
+        if (!off) set({ data, error: false, source })
+      } catch { if (!off) set((s) => ({ data: s.source === source ? s.data : null, error: true, source })) }
     }
     void load()
     const timer = live ? setInterval(() => { if (!document.hidden) void load() }, 5000) : undefined
     return () => { off = true; clearInterval(timer) }
   }, [url, live]) // eslint-disable-line react-hooks/exhaustive-deps
-  return state
+  return state.source === source ? state : { data: null, error: false } // baris sumber lain tidak ditampilkan atau diekspor
 }
 
 function Histogram({ buckets, total, from, to }: { buckets: Bucket[]; total: number; from: number; to: number }) {
@@ -140,7 +140,7 @@ export default function Logs() {
     return `/api/audit?limit=500&from=${at ? Number(at) - 150_000 : to - span.ms}&to=${to}&map=${tab === 'peta' ? 1 : 0}`
   }, [at, span.ms, tab])
   const dev = useLoad<Data>(tab === 'perangkat' ? logUrl : null, live && !at)
-  const aud = useLoad<Audit[]>(tab !== 'perangkat' ? auditUrl : null, live)
+  const aud = useLoad<Audit[]>(tab !== 'perangkat' ? auditUrl : null, live, tab)
 
   const rows = dev.data?.rows ?? []
   const to = at ? Number(at) + 150_000 : Date.now()

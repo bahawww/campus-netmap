@@ -129,7 +129,7 @@ function Aps({ aps, parentDown, c }: { aps: ApLeaf[]; parentDown: boolean; c: Ct
   const [open, setOpen] = useState(false)
   if (!aps.length) return null
   const down = aps.filter((a) => c.status(a.p) === 'down').length
-  const expanded = c.showAp || open || aps.some((a) => a.p.id === c.sel || c.match?.has(a.p.id))
+  const expanded = c.showAp || open || aps.some((a) => a.p.id === c.sel || c.lit.has(a.p.id) || c.match?.has(a.p.id))
   return (
     <div {...stylex.props(s.apRow)}>
       {!expanded || !c.showAp ? (
@@ -173,7 +173,11 @@ export default function TopologyTree({ data, onGraph }: { data: Data; onGraph: (
   const [query, setQuery] = useState('')
   const [building, setBuilding] = useState('all')
   const [showAp, setShowAp] = useState(false)
-  const [sel, setSel] = useState<string | null>(null)
+  // Perangkat yang dipilih di tempat lain (peta, palette) juga terpilih di pohon
+  const picked = useMapStore((m) => m.selectedId)
+  const [sel, setSel] = useState<string | null>(picked)
+  const [seen, setSeen] = useState(picked)
+  if (picked !== seen) { setSeen(picked); setSel(picked) }
   const [folded, setFolded] = useState<Set<string>>(new Set())
   const rootRef = useRef<HTMLDivElement>(null)
 

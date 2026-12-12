@@ -42,6 +42,11 @@ export default function Account() {
   const [failCount, setFailCount] = useState(0)
   const [sending, setSending] = useState(false) // request sandi masih jalan: baris diberi garis putus
   const formRef = useRef<HTMLFormElement>(null)
+  const [formKey, setFormKey] = useState(0) // form selalu terpasang (tool WebMCP change_password); kunci baru = isian bersih
+  const toggle = (next: boolean) => {
+    setOpen(next)
+    if (!next) { setPw({ old: '', pass: '', confirm: '' }); setErrs({}); setDraft(null); setFormKey((k) => k + 1) }
+  }
 
   // Fokus ke sandi lama setelah form dibuka lagi karena gagal
   useEffect(() => {
@@ -57,6 +62,7 @@ export default function Account() {
     setDraft(d)
     setPw(d)
     setErrs(errFor(message))
+    setFormKey((k) => k + 1) // isian lama dipasang lagi
     setOpen(true)
     setFailCount((n) => n + 1)
   }
@@ -86,8 +92,7 @@ export default function Account() {
 
   function start(d: PwDraft) {
     setErrs({})
-    setPw({ old: '', pass: '', confirm: '' })
-    setOpen(false)
+    toggle(false)
     setSending(true)
     okToast.current = toast.success('Kata sandi diganti')
     void send(d)
@@ -164,9 +169,9 @@ export default function Account() {
         )}
       </div>
 
-      <Dialog isOpen={open} onOpenChange={setOpen} purpose="form" width={420} variant={phone ? 'fullscreen' : 'standard'}>
-        <DialogHeader title="Ganti kata sandi" subtitle={`Setelah diganti, semua sesi akun ini keluar, termasuk ${phone ? 'ponsel' : 'perangkat'} ini. Anda masuk lagi dengan kata sandi baru.`} onOpenChange={setOpen} />
-        {open && <form ref={formRef} onSubmit={changePassword} className="flex flex-col gap-4 p-4" {...webmcpFormProps({ name: 'change_password', description: "Change the current user's password." })}>
+      <Dialog isOpen={open} onOpenChange={toggle} purpose="form" width={420} variant={phone ? 'fullscreen' : 'standard'}>
+        <DialogHeader title="Ganti kata sandi" subtitle={`Setelah diganti, semua sesi akun ini keluar, termasuk ${phone ? 'ponsel' : 'perangkat'} ini. Anda masuk lagi dengan kata sandi baru.`} onOpenChange={toggle} />
+        <form key={formKey} ref={formRef} onSubmit={changePassword} className="flex flex-col gap-4 p-4" {...webmcpFormProps({ name: 'change_password', description: "Change the current user's password." })}>
           <FormLayout>
             <PasswordInput label="Kata sandi sekarang" name="old" autoComplete="current-password" defaultValue={draft?.old} error={errs.old} onValue={(v) => setPw((p) => ({ ...p, old: v }))} />
             <PasswordInput label="Kata sandi baru" name="pass" autoComplete="new-password" defaultValue={draft?.pass} error={errs.pass ?? hint} onValue={(v) => setPw((p) => ({ ...p, pass: v }))} />
@@ -174,11 +179,11 @@ export default function Account() {
           </FormLayout>
           {errs.form && <Banner status="error" title={errs.form} />}
           <div className="flex justify-end gap-2">
-            <Button variant="secondary" label="Batal" onClick={() => setOpen(false)} />
+            <Button variant="secondary" label="Batal" onClick={() => toggle(false)} />
             {/* Aktif hanya bila ketiga isian valid (H25) */}
             <Button type="submit" variant="primary" label="Ganti kata sandi" isDisabled={!pwValid} />
           </div>
-        </form>}
+        </form>
       </Dialog>
     </Shell>
   )

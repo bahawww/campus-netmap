@@ -27,7 +27,10 @@ describe('Akun: ganti kata sandi optimistic', () => {
     fill('Kata sandi baru', 'baru-sekali')
     fill('Ulangi kata sandi baru', 'baru-sekali')
     submit()
-    expect(screen.queryByLabelText('Kata sandi sekarang')).toBeNull()
+    // form tetap terpasang (tool WebMCP) tetapi dialognya tertutup dan isiannya bersih
+    const old = screen.getByLabelText('Kata sandi sekarang') as HTMLInputElement
+    expect(old.closest('dialog')!.open).toBe(false)
+    expect(old.value).toBe('')
     expect(useToastStore.getState().items.map((t) => t.message)).toEqual(['Kata sandi diganti'])
   })
 

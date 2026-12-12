@@ -100,7 +100,7 @@ function foldAttribution(root: HTMLElement) {
 }
 
 export default function MapView({
-  buildings, rooms, devices, links, doors, pins = [], detailCta = 'none', onOpenDetail, initialCamera, initialTwin, onDeviceDetail, noPopup, preview, padLeft = 0, padRight = 0, ctlInset, mobileEdit = false,
+  buildings, rooms, devices, links, doors, pins = [], detailCta = 'none', onOpenDetail, initialCamera, initialTwin, onDeviceDetail, noPopup, preview, padLeft = 0, padRight = 0, ctlInset, ctlTop, mobileEdit = false,
 }: {
   buildings: Building[]; rooms: Rooms; devices: Devices; links: Link[]; doors: Doors; pins?: SpatialPin[]
   detailCta?: 'always' | 'desktop' | 'mobile' | 'none'; onOpenDetail?: () => void
@@ -111,6 +111,7 @@ export default function MapView({
   padLeft?: number // lebar panel melayang di kiri (px): pusat kamera digeser ke area peta yang terlihat
   padRight?: number // lebar kartu inspektur di kanan (px), 0 bila tersembunyi
   ctlInset?: number // editor desktop: jarak kanan kontrol kamera (px), default padRight
+  ctlTop?: number // editor desktop tanpa panel kanan: kontrol kamera turun ke bawah bilah atas (px)
   mobileEdit?: boolean // editor ponsel (tegak/miring): kontrol kamera sebaris di kiri, di bawah bilah atas
   preview?: boolean // panel peta di dashboard: kontrol kamera disediakan kartu pembungkus (useMap id "netmap")
 }) {
@@ -1320,17 +1321,18 @@ export default function MapView({
 
   // Saat edit, panel Properti menutupi kanan peta: kontrol peta pindah ke kiri panel
   const ctlRight = editing && padRight ? { right: ctlInset ?? padRight } : undefined
+  const ctlAt = (offset: number) => (ctlRight && ctlTop !== undefined ? { ...ctlRight, top: ctlTop + offset } : ctlRight)
   // Edit ponsel: bilah atas + dok editor menutupi pojok kanan atas, kontrol peta jadi satu baris kiri di bawah dok
   const mEdit = (left: string) => mobileEdit && `top-19! right-auto! ${left}`
   return (
     <>
     {!preview && <>
-    <span style={ctlRight} className={cx('absolute right-3 z-2', focusOn ? 'top-9' : 'top-3', mEdit('left-3'))}>
+    <span style={ctlAt(0)} className={cx('absolute right-3 z-2', focusOn ? 'top-9' : 'top-3', mEdit('left-3'))}>
       <IconButton label="Kembali ke kampus Polines" variant="secondary" size="lg" onClick={() => { if (!editing && buildingId) { skipFly.current = true; setBuilding('') } mapRef.current?.flyTo({ ...HOME, duration: 1200 }) }} icon={
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 11.5 12 4l9 7.5" /><path d="M5.5 10v9.5h5v-6h3v6h5V10" /></svg>
       } />
     </span>
-    <span style={ctlRight} className={cx('absolute right-3 z-2', focusOn ? 'top-[82px]' : 'top-14.5', mEdit('left-15'))}>
+    <span style={ctlAt(46)} className={cx('absolute right-3 z-2', focusOn ? 'top-[82px]' : 'top-14.5', mEdit('left-15'))}>
       <IconButton label="Putar peta ke utara" variant="secondary" size="lg" onClick={() => mapRef.current?.easeTo({ bearing: 0, pitch: show3d ? PITCH_3D : 0, duration: 500 })} icon={
         <svg viewBox="0 0 24 24" width="26" height="26" style={{ transform: `rotate(${-bearing}deg)`, transition: 'transform 0.1s' }}>
         <circle cx="12" cy="12" r="10.5" fill="none" stroke="currentColor" strokeWidth="1.2" opacity="0.35" />
@@ -1342,11 +1344,11 @@ export default function MapView({
       } />
     </span>
     {can3d && (
-      <span style={ctlRight} className={cx('absolute right-3 top-26 z-2 inline-flex rounded-ctl bg-(--color-neutral)', mEdit('left-27'))}>
+      <span style={ctlAt(92)} className={cx('absolute right-3 top-26 z-2 inline-flex rounded-ctl bg-(--color-neutral)', mEdit('left-27'))}>
         <ToggleButton label="Tampilan gedung 3D" size="lg" isIconOnly icon={<span className="text-body font-title">{is3d ? '2D' : '3D'}</span>} isPressed={is3d} tooltip={is3d ? 'Tampilan 2D' : 'Tampilan gedung 3D'} onPressedChange={() => { set3d((v) => !v); setCablePopup(null); setHover(null); setHoverPtr(false); setHover3d(false); setHover3dDev(null); hoverDev.current = null; twin.setTraceSel(null) }} />
       </span>
     )}
-    {show3d && <Twin3dControls className="top-26 right-16" style={ctlRight && { right: ctlRight.right + 52 }} mobileOffsetTop={editing} mode={twin.mode} onMode={twin.setMode} explode={twin.explode} onExplode={(k) => twin.setExplode(k, false)} bookmarks={twin.bookmarks} onSave={twin.saveBookmark} onGo={twin.gotoBookmark} onRemove={twin.removeBookmark} onCapture={twin.captureView} orbiting={twin.orbiting} onOrbit={twin.toggleOrbit} section={twin.section} onSection={twin.setSection} onResetSection={twin.resetSection} rulerActive={twin.rulerActive} onRuler={twin.toggleRuler} tourActive={twin.tour.active} incidentCount={incidentStops.length} onTour={twin.toggleTour} />}
+    {show3d && <Twin3dControls className="top-26 right-16" style={ctlRight && { right: ctlRight.right + 52, ...(ctlTop !== undefined && { top: ctlTop + 92 }) }} mobileOffsetTop={editing} mode={twin.mode} onMode={twin.setMode} explode={twin.explode} onExplode={(k) => twin.setExplode(k, false)} bookmarks={twin.bookmarks} onSave={twin.saveBookmark} onGo={twin.gotoBookmark} onRemove={twin.removeBookmark} onCapture={twin.captureView} orbiting={twin.orbiting} onOrbit={twin.toggleOrbit} section={twin.section} onSection={twin.setSection} onResetSection={twin.resetSection} rulerActive={twin.rulerActive} onRuler={twin.toggleRuler} tourActive={twin.tour.active} incidentCount={incidentStops.length} onTour={twin.toggleTour} />}
     {!preview && show3d && twin.hasPrevCam && !twin.tour.active && (
       <button
         type="button"

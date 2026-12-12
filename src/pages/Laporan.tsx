@@ -50,6 +50,7 @@ interface Report {
   to: number
   rows: Row[]
   grid?: Record<string, string> // 30 karakter per gedung, lihat server/sla.ts dayGrid
+  tz?: string
   prevIncidents?: number | null
 }
 type Days = '7' | '30'
@@ -119,7 +120,8 @@ const LINK_CLS = 'rounded-chip text-(--color-fg) hover:underline focus-visible:o
 // Wadah, bukan viewport, karena detail berbagi lebar dengan daftar.
 // Lebar kolom eksplisit: Table Astryx memakai table-layout fixed dan membagi rata tanpa width (Uptime terpotong di 1440).
 // Jumlah kolom angka 568px; nama mengisi sisanya (>= 120px pada lebar tabel terkecil, 688px di ambang @3xl).
-function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf, grid }: {
+function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf, grid, tz }: {
+  tz?: string
   grid?: Record<string, string>
   rows: Row[]
   first: string // judul kolom pertama
@@ -142,7 +144,7 @@ function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf,
           <span className="flex min-w-0 flex-col">
             <a href={hrefOf(r)} onClick={(e) => onLinkClick(e)} title={r.name} className={cx(LINK_CLS, 'block truncate font-title')}>{r.name}</a>
             {r.devices && <span className="whitespace-nowrap text-caption text-(--color-muted) tabular-nums">{r.devices.length} perangkat</span>}
-            {grid && <span className="pt-1"><DayGrid days={grid[r.id] ?? '-'.repeat(30)} /></span>}
+            {grid && <span className="pt-1"><DayGrid days={grid[r.id] ?? '-'.repeat(30)} tz={tz} /></span>}
           </span>
         ),
       },
@@ -191,7 +193,7 @@ function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf,
         },
       },
     ],
-    [first, target, hrefOf, grid],
+    [first, target, hrefOf, grid, tz],
   )
   // Urutan dihitung induk (rows sudah terurut); plugin hanya menggambar indikator dan menerima klik header
   const sortPlugin = useTableSortable<Row, SortKey>({
@@ -221,7 +223,7 @@ function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf,
                   <span className={cx('whitespace-nowrap text-body font-title tabular-nums', level && SLA_LEVEL[level].text)}>{upPct(r.uptime, target)}</span>
                 </span>
               </a>
-              {grid && <DayGrid days={grid[r.id] ?? '-'.repeat(30)} />}
+              {grid && <DayGrid days={grid[r.id] ?? '-'.repeat(30)} tz={tz} />}
               <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-caption">
                 <div className="flex justify-between gap-2"><dt className="text-(--color-muted)">RTT</dt><dd className="whitespace-nowrap tabular-nums text-(--color-fg)">{r.rtt === null ? '-' : unit(r.rtt, 'ms', 1)}</dd></div>
                 <div className="flex justify-between gap-2"><dt className="text-(--color-muted)">Insiden</dt><dd className="tabular-nums text-(--color-fg)">{r.incidents}</dd></div>
@@ -616,7 +618,7 @@ export default function Laporan({ building }: { building?: string }) {
                 description={`Tidak ada sampel status dalam ${days} hari terakhir. Laporan terisi setelah pemantau berjalan.`}
               />
             ) : effective === CAMPUS ? (
-              <RowsView grid={rep.grid} rows={sortedBuildings} first="Gedung" label={`SLA dan uptime per gedung ${days} hari terakhir`} target={rep.target} sortBy={sortBy} sortDir={sortDir} onSort={handleSort} hrefOf={(r) => hrefOf(keyOf(r))} />
+              <RowsView grid={rep.grid} tz={rep.tz} rows={sortedBuildings} first="Gedung" label={`SLA dan uptime per gedung ${days} hari terakhir`} target={rep.target} sortBy={sortBy} sortDir={sortDir} onSort={handleSort} hrefOf={(r) => hrefOf(keyOf(r))} />
             ) : sortedDevices.length ? (
               <RowsView rows={sortedDevices} first="Perangkat" label={`SLA dan uptime perangkat ${days} hari terakhir`} target={rep.target} sortBy={sortBy} sortDir={sortDir} onSort={handleSort} hrefOf={(r) => devicePath(r.id)} />
             ) : (

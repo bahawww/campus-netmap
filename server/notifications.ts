@@ -32,6 +32,8 @@ export function mentions(note: string, author: { username: string; name: string 
   }
 }
 
+const VISIBLE = "(n.kind != 'alarm' OR (a.state != 'resolved' AND a.parent IS NULL AND a.suppressed = 0))"
+
 // Alarm yang diredam maintenance, alarm anak (ikut akarnya), dan alarm yang sudah pulih (diganti baris "pulih") tidak ditampilkan
 export function listNotifications(user: { id: number; username: string }, topo: Topo, now = Date.now()): Notif[] {
   const rows = db.prepare(`SELECT n.id, n.t, n.kind, n.title, n.body, n.device, n.alarm_id, r.read_at, r.snooze_until, a.state,
@@ -40,7 +42,7 @@ export function listNotifications(user: { id: number; username: string }, topo: 
     LEFT JOIN notification_reads r ON r.notification_id = n.id AND r.user_id = ?
     LEFT JOIN alarms a ON a.id = n.alarm_id
     WHERE (n.user IS NULL OR n.user = ? COLLATE NOCASE) AND (n.t > ? OR a.state = 'open')
-      AND (n.kind != 'alarm' OR (a.state != 'resolved' AND a.parent IS NULL AND a.suppressed = 0))
+      AND ${VISIBLE}
     ORDER BY n.t DESC, n.id DESC LIMIT 100`).all(user.id, user.username, now - SHOW) as unknown as (Omit<Notif, 'read' | 'snoozed' | 'critical' | 'where'> & { read_at: number | null; snooze_until: number | null })[]
   const dev = new Map(topo.devices.map((d) => [d.id, d]))
   const building = new Map(topo.buildings.map((b) => [b.id, b]))
@@ -52,17 +54,19 @@ export function listNotifications(user: { id: number; username: string }, topo: 
       read: read_at !== null,
       snoozed: snooze_until !== null && snooze_until > now ? snooze_until : null,
       // Kritis (muncul sebagai toast yang menetap): perangkat inti mati, atau ada perangkat lain ikut terputus
-      critical: r.kind === 'alarm' && (d?.type !== 'ap' || r.affected > 0),
+      critical: r.kind === 'alarm' && ((!!d && d.type !== 'ap') || r.affected > 0),
       where: b ? [b.name, b.floors.find((f) => f.level === d!.level)?.name.trim()].filter(Boolean).join(' · ') : null,
     }
   })
 }
 
-export function markRead(userId: number, ids: number[] | 'all', now = Date.now()) {
-  const upsert = db.prepare(`INSERT INTO notification_reads (user_id, notification_id, read_at) SELECT ?, id, ? FROM notifications WHERE id = ?
-    ON CONFLICT(user_id, notification_id) DO UPDATE SET read_at = COALESCE(notification_reads.read_at, excluded.read_at)`)
-  const all = ids === 'all' ? (db.prepare('SELECT id FROM notifications').all() as { id: number }[]).map((x) => x.id) : ids
-  for (const id of all) upsert.run(userId, now, id)
+/** 'all' hanya menandai yang memang terlihat oleh pengguna itu (baris diredam atau milik orang lain tidak disentuh). */
+export function markRead(userId: number, ids: number[] | 'all', now = Date.now(), username = '') {
+  const pick = ids === 'all'
+    ? `(n.user IS NULL OR n.user = ? COLLATE NOCASE) AND ${VISIBLE}`
+    : 'n.id IN (SELECT value FROM json_each(?))'
+  db.prepare(`INSERT INTO notification_reads (user_id, notification_id, read_at) SELECT ?, n.id, ? FROM notifications n LEFT JOIN alarms a ON a.id = n.alarm_id WHERE ${pick}
+    ON CONFLICT(user_id, notification_id) DO UPDATE SET read_at = COALESCE(notification_reads.read_at, excluded.read_at)`).run(userId, now, ids === 'all' ? username : JSON.stringify(ids))
 }
 
 export function snooze(userId: number, id: number, until: number) {
@@ -105,7 +109,7 @@ export function notifications(): ServerPlugin {
         if (!b) return json(res, 413, { error: 'terlalu besar' })
         const ids = b.all === true ? 'all' : Array.isArray(b.ids) && b.ids.length <= 500 && b.ids.every((x) => Number.isSafeInteger(x)) ? (b.ids as number[]) : null
         if (!ids) return json(res, 400, { error: 'ids: daftar angka, atau all: true' })
-        markRead(user!.id, ids)
+        markRead(user!.id, ids, Date.now(), user!.username)
         json(res, 200, { ok: true })
       })
     },

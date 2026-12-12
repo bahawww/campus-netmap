@@ -23,7 +23,7 @@ export function onStatus(device: string, name: string, status: string, now = Dat
     const cur = db.prepare("SELECT id, opened, parent, suppressed FROM alarms WHERE device = ? AND state IN ('open','ack')").get(device) as Pick<Alarm, 'id' | 'opened' | 'parent' | 'suppressed'> | undefined
     db.prepare("UPDATE alarms SET state = 'resolved', resolved_at = ? WHERE device = ? AND state IN ('open','ack')").run(now, device)
     // Anak ikut pulih bersama akarnya, maintenance diam: tidak perlu baris sendiri
-    if (cur && cur.parent === null && !cur.suppressed) addNotification({ kind: 'system', title: `${name} pulih`, body: `Mati ${Math.max(1, Math.round((now - cur.opened) / 60_000))} menit`, device, alarmId: cur.id }, now)
+    if (name && cur && cur.parent === null && !cur.suppressed) addNotification({ kind: 'system', title: `${name} pulih`, body: `Mati ${Math.max(1, Math.round((now - cur.opened) / 60_000))} menit`, device, alarmId: cur.id }, now)
   }
 }
 

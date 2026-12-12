@@ -44,7 +44,13 @@ function useCriticalToasts(items: Notif[], panelOpen: boolean) {
     }
     const critical = items.filter((n) => n.critical && needsAction(n, active))
     const keep = new Set(critical.map((n) => n.id))
-    for (const [id, toastId] of shown.current) if (!keep.has(id)) { useToastStore.getState().dismiss(toastId); shown.current.delete(id) }
+    const top = new Set(critical.slice(0, max).map((n) => n.id))
+    const live = new Set(useToastStore.getState().items.map((t) => t.id))
+    for (const [id, toastId] of shown.current) {
+      // sudah tidak perlu tindakan, atau tergeser alarm lebih baru (yang ditutup manual tetap tercatat)
+      if (keep.has(id) && (top.has(id) || !live.has(toastId))) continue
+      useToastStore.getState().dismiss(toastId); shown.current.delete(id)
+    }
     for (const n of critical.slice(0, max).reverse()) {
       if (shown.current.has(n.id)) continue
       const actions = [

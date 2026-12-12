@@ -46,7 +46,12 @@ export const useToastStore = create<ToastState>((set) => ({
     set((s) => {
       const items = [...s.items, { id, tone, message, durationMs, action: o.action, actions: o.actions }]
       // Toast menetap (alarm kritis) tidak boleh tergusur toast biasa
-      while (items.length > MAX_VISIBLE) items.splice(Math.max(items.findIndex((t) => t.durationMs > 0 && t.id !== id), 0), 1)
+      // toast biasa tidak menggusur yang menetap: bila semua yang lama menetap, batas dilampaui
+      while (items.length > MAX_VISIBLE) {
+        const i = items.findIndex((t) => t.durationMs > 0 && t.id !== id)
+        if (i < 0 && durationMs > 0) break
+        items.splice(Math.max(i, 0), 1)
+      }
       return { items }
     })
     return id

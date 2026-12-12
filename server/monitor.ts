@@ -54,7 +54,7 @@ const TG_TOKEN = process.env.NETMAP_TELEGRAM_TOKEN, TG_CHAT = process.env.NETMAP
 const TG_ESCALATE = process.env.NETMAP_TELEGRAM_ESCALATE_CHAT || TG_CHAT
 const ESCALATE_MIN = process.env.NETMAP_ESCALATE_MIN ? Number(process.env.NETMAP_ESCALATE_MIN) : 15 // menit; kosong = 15, 0 = mati
 const outbox = new Map<string, string[]>()
-// Jam tenang (NETMAP_QUIET_HOURS, mis. 22-06): pesan pulih dan pengingat eskalasi ditahan; DOWN baru tetap dikirim
+// Jam tenang (NETMAP_QUIET_HOURS, mis. 22-06): pesan pulih tidak dikirim dan pengingat eskalasi ditunda; DOWN baru tetap dikirim
 const quiet = () => isQuiet(process.env.NETMAP_QUIET_HOURS)
 
 function notify(line: string, log: (s: string) => void, chat = TG_CHAT) {
