@@ -24,3 +24,9 @@
 - Pohon per gedung jadi tampilan bawaan; grafik lama (ring, pola, simulasi kabel) tetap ada lewat "Lihat grafik".
 - Mockup yang tidak dibuat: filter "Tipe", zoom/"Pas layar" pada pohon (pohon digulir), bar "Status 24 jam" di detail, label kecepatan 10G/1G (data kabel tidak punya kecepatan).
 - Perbaikan sekalian: tautan langsung `?view=topologi` dulu selalu jatuh kembali ke Peta.
+
+## Digital twin R
+- Panel pohon gedung (TwinNav) dihapus; satu panel kiri (280 px) = panel perangkat: pencarian, "Perlu perhatian", gedung, jenis, lapisan, Edit peta. Satu kartu detail di kanan; gelembung peta disembunyikan selama kartu tersedia.
+- Pohon gedung → lantai tidak dipindahkan ke panel: lantai dipilih lewat rail lantai di peta seperti sebelumnya.
+- Di Topologi seluruh area dipakai pohon (panel peta, pil judul, dan kartu disembunyikan).
+- Ponsel tetap memakai bottom sheet yang sudah ada.

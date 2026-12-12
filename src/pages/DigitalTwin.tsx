@@ -5,8 +5,6 @@ import { buildGraph, impactOf, useAnalysis } from '../analysis'
 import { countStatus, useLiveDevices, useReplay } from '../live'
 import { canEdit, follow, useFollow, useMe, usePeerList } from '../collab'
 import DevicePanel from '../components/DevicePanel'
-import TwinNav, { TwinNavToggle } from '../components/TwinNav'
-import { useTwinNav } from '../components/twinNavStore'
 import DeviceDetail from '../components/DeviceDetail'
 import DiffBar from '../components/DiffBar'
 import ReplayBar from '../components/ReplayBar'
@@ -29,7 +27,6 @@ import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/Segme
 import type { Data } from '../dataStore'
 import Shell from '../shell/Shell'
 import { useEditRail } from '../shell/editRail'
-import { usePhone } from '../shell/phone'
 import MobileNav from '../components/editor/MobileNav'
 import { useMobileEdit } from '../components/editor/mobileTab'
 import { devicePath, navigate, useQueryState, useRoute } from '../router'
@@ -45,7 +42,7 @@ const Toolbar = lazy(() => loadEditor().then(([, m]) => m))
 const Hud = lazy(() => loadEditor().then(([, , m]) => m))
 const SelectionBar = lazy(() => loadEditor().then(([, , , m]) => m))
 
-const SIDE_MIN = 256, SIDE_DEFAULT = 312
+const SIDE_MIN = 256, SIDE_DEFAULT = 280
 const sideMax = () => Math.max(SIDE_MIN, Math.floor(window.innerWidth * 0.7))
 const lsGet = (k: string) => { try { return localStorage.getItem(k) } catch { return null } }
 const lsSet = (k: string, v: string) => { try { localStorage.setItem(k, v) } catch { /* abaikan */ } }
@@ -412,20 +409,13 @@ export default function DigitalTwin() {
   return (
     <Shell
       crumbs={[{ label: 'NetTwin Kampus', href: '/' }, { label: 'Digital twin' }]}
-      actions={<><TwinNavSwitch /><PinSwitch /><ReplaySwitch /><SimSwitch /><ViewSwitch /></>}
+      actions={<><PinSwitch /><ReplaySwitch /><SimSwitch /><ViewSwitch /></>}
       mobileActions={<><span className="hidden sm:inline-flex"><ViewSwitch /></span><MapActionsMenu /></>}
       bleed
     >
       <TwinBody />
     </Shell>
   )
-}
-
-// Tombol panel gedung di aksi halaman desktop; disembunyikan saat mengedit (editor punya panel sendiri)
-function TwinNavSwitch() {
-  const editing = useEditor((s) => s.editing)
-  if (editing) return null
-  return <TwinNavToggle />
 }
 
 function TwinBody() {
@@ -442,8 +432,6 @@ function TwinBody() {
   const { view, setView, focusSearch, openInspector } = useMapStore(useShallow((s) => ({ view: s.view, setView: s.setView, focusSearch: s.focusSearch, openInspector: s.openInspector })))
   const [viewParam, setViewParam] = useQueryState<'peta' | 'topologi'>('view', 'peta', VIEW_OPTS)
   const side = useSidebar()
-  const phone = usePhone()
-  const twinNavHidden = useTwinNav((s) => s.hidden)
   const [topHost, setTopHost] = useState<HTMLElement | null>(null) // ponsel: slot bilah atas editor
   const [mainW, setMainW] = useState(1440)
   const mainRef = useRef<HTMLDivElement>(null)
@@ -726,8 +714,9 @@ function TwinBody() {
   // Kamera, overlay, dan diagram topologi memberi ruang untuk panel melayang, jadi pusat peta = pusat area yang terlihat
   // Editor desktop: kolom kiri 264 (strip 44 bila kolom tengah < 700 px) dan kanan 296, masing-masing + jarak 12
   const edDesk = editing && !mobile
+  const topo = view === 'topologi' && !editing // Topologi memakai seluruh area: panel peta, pil judul, dan kartu inspektor disembunyikan
   const narrow = mainW - 288 - 320 < 700
-  const padLeft = edDesk ? (edRooms && !side.hidden ? (narrow ? 68 : 288) : 0) : !mobile && !side.hidden ? side.width + 12 : 0
+  const padLeft = edDesk ? (edRooms && !side.hidden ? (narrow ? 68 : 288) : 0) : !mobile && !side.hidden && view !== 'topologi' ? side.width + 12 : 0
   const inspVisible = !mobile && !inspHidden && !editing && viewInspector
   // Editor desktop: rail lantai (44) di kiri kolom Properti (atau di tepi bila Properti disembunyikan) + jarak 12
   const edRailRight = inspHidden && !help ? 12 : 320
@@ -738,8 +727,8 @@ function TwinBody() {
   const mainEl = (
     <div key="main" ref={mainRef} className="relative min-h-0 min-w-0 flex-1 overflow-hidden" style={{ viewTransitionName: 'netmap-map' }}>
       {!editing && <ConnectionStatus />}
-      <MapView {...data} mobileEdit={mobile && editing} padLeft={padLeft} padRight={padRight} ctlInset={edDesk && buildingId ? edRailRight + 5 : undefined} detailCta={detailCta} onOpenDetail={openDetailFromMap} initialCamera={camera} initialTwin={initialTwin} onDeviceDetail={(id) => navigate(devicePath(id))} />
-      {view === 'topologi' && !editing && (
+      <MapView {...data} noPopup={!mobile && !editing && !inspHidden} mobileEdit={mobile && editing} padLeft={padLeft} padRight={padRight} ctlInset={edDesk && buildingId ? edRailRight + 5 : undefined} detailCta={detailCta} onOpenDetail={openDetailFromMap} initialCamera={camera} initialTwin={initialTwin} onDeviceDetail={(id) => navigate(devicePath(id))} />
+      {topo && (
         <div className="absolute inset-y-0 right-0 z-5" style={{ left: padLeft }}>
           <Suspense fallback={<div className="absolute inset-0 bg-(--color-bg) p-6 pt-16"><PanelSkeleton label="Memuat diagram topologi…" /></div>}>
             <Topology data={data} />
@@ -747,7 +736,7 @@ function TwinBody() {
         </div>
       )}
       {edDesk && <Suspense fallback={null}><EditorPanel mobile={false} lapisanHidden={side.hidden} propsHidden={inspHidden} narrow={narrow} /></Suspense>}
-      {side.hidden && !mobile && !editing && (
+      {side.hidden && !mobile && !editing && !topo && (
         <span className="inline-flex absolute top-3 left-3 z-6 shadow-float"><Button label="Panel" variant="secondary" size="md" tooltip="Tampilkan panel (Ctrl+\)" icon={<PanelLeftOpen aria-hidden="true" className="size-4 shrink-0" />} onClick={() => side.setHidden(false)}><span>Panel</span>{downCount > 0 && <span className="rounded-full bg-(--color-error-fill) px-1.5 py-0.5 text-micro font-figure text-(--color-on-fill) tabular-nums">{downCount} Mati</span>}</Button></span>
       )}
       {showBottomDock && (
@@ -787,7 +776,7 @@ function TwinBody() {
           <div ref={setTopHost} className="pointer-events-auto" />
         </div>
       )}
-      {!mobile && !editing && (
+      {!mobile && !editing && !topo && (
         <>
           <div className="pointer-events-none absolute top-3 z-6 flex justify-center px-3" style={{ left: padLeft, right: inspVisible ? padRight : 64 }}>
             <TitlePill name={activeBuilding?.name ?? 'Semua gedung'} floor={activeFloor?.name.trim()} />
@@ -816,16 +805,13 @@ function TwinBody() {
       <MobileNav />
     </div>
   )
-  // Desktop (lg ke atas, mode lihat): panel gedung opsi C di kiri; panel perangkat dan peta di wadah sendiri supaya panel melayang tidak menimpanya
-  const twinNav = !phone && !mobile && !editing && !twinNavHidden
   return (
     <div className="relative flex h-full w-full min-w-0 overflow-hidden max-[700px]:flex-col">
       <h1 className="sr-only">Digital twin jaringan kampus</h1>
-      {mobile ? [mainEl, sideEl] : (
+      {mobile ? [mainEl, !topo && sideEl] : (
         <>
-          {twinNav && <TwinNav data={data} />}
-          {/* Wadah tetap ada (juga saat mengedit dan saat panel gedung ditutup), jadi peta tidak dipasang ulang ketika panel dibuka atau ditutup */}
-          <div className="relative flex min-w-0 flex-1 overflow-hidden">{editing ? mainEl : [sideEl, mainEl]}</div>
+          {/* Wadah tetap ada (juga saat mengedit dan di Topologi), jadi peta tidak dipasang ulang ketika panel hilang atau muncul */}
+          <div className="relative flex min-w-0 flex-1 overflow-hidden">{editing ? mainEl : [!topo && sideEl, mainEl]}</div>
         </>
       )}
     </div>

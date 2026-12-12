@@ -529,7 +529,7 @@ export default function Topology({ data }: { data: Data }) {
   const [graph, setGraph] = useState(() => store('netmap-topo-view', 'tree') === 'graph')
   const show = (g: boolean) => { setGraph(g); save('netmap-topo-view', g ? 'graph' : 'tree') }
   return (
-    <div className="absolute inset-0 z-5 box-border flex flex-col bg-(--color-bg) pt-13">
+    <div className={cx('absolute inset-0 z-5 box-border flex flex-col bg-(--color-bg)', graph && 'pt-13')}>
       {graph ? (
         <>
           <span className="absolute top-3 left-3 z-10"><Button size="sm" label="Kembali ke pohon" onClick={() => show(false)} /></span>

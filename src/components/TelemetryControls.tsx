@@ -21,7 +21,7 @@ export function TelemetryControls({
 
   return (
     <div className={cx('flex flex-col gap-1', className)} data-testid="telemetry-controls">
-      <div className="flex items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-1.5">
         {!compact && <span className="text-micro text-(--color-muted)">Warna</span>}
         <SegmentedControl size="sm" label="Mode warna telemetri" value={mode} onChange={(v) => setMode(v as ColorMode)}>
           {COLOR_MODES.map((m) => <SegmentedControlItem key={m.value} value={m.value} label={m.label} />)}

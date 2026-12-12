@@ -140,9 +140,9 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
   }, [floorDevicesAll, statusFilter, live])
 
   const overviewDownList = useMemo(() => {
-    if (q || !overview || statusFilter !== 'down') return []
+    if (q || !overview) return []
     return allProps.filter((d) => types[d.type] && effStatus(d, live) === 'down')
-  }, [q, overview, statusFilter, allProps, types, live])
+  }, [q, overview, allProps, types, live])
 
   const list = useMemo(() => {
     const base = q ? searchMatchedAll : floorDevicesAll
@@ -534,6 +534,16 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                         </>
                       ) : (
                         <>
+                          {overviewDownList.length > 0 && (
+                            <>
+                              <h2 className="mb-2 text-caption font-title text-(--color-fg)">Perlu perhatian</h2>
+                              <div className="mb-4 space-y-0.5">
+                                {overviewDownList.slice(0, 8).map((d) => (
+                                  <DeviceRow key={d.id} d={d} selected={d.id === selectedId} down name={d.name} line2={<>{d.ip || '–'} · {floorName(d)}</>} onSelect={() => select(d.id, d.level, d.building)} />
+                                ))}
+                              </div>
+                            </>
+                          )}
                           <h2 className="mb-2 text-caption font-title text-(--color-fg)">Gedung</h2>
                           {/* Baris dipisah garis tipis (hasDividers); bar status hanya untuk gedung yang punya perangkat mati */}
                           <div className="overflow-hidden rounded-ctl border border-(--color-hairline)">
@@ -561,6 +571,15 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                                 )
                               })}
                             </List>
+                          </div>
+                          <p className={cx(hint, 'mt-4 mb-2')} id="jenis-peta">Jenis perangkat di peta</p>
+                          <div className="flex flex-wrap gap-2" role="group" aria-labelledby="jenis-peta">
+                            {TYPES.map((t) => (
+                              <label key={t} className={cx(chip, 'tabular-nums')}>
+                                <input type="checkbox" className="sr-only" checked={types[t]} onChange={() => toggleType(t)} />
+                                <DeviceIcon type={t} label={false} className={!types[t] ? 'opacity-30' : undefined} /> {LABEL[t]} <span className="text-(--color-muted)">{allProps.filter((d) => d.type === t).length}</span>
+                              </label>
+                            ))}
                           </div>
                         </>
                       )}
@@ -618,7 +637,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
 
       {/* Lapisan, pewarnaan, sumber status: dilipat supaya daftar tetap jadi isi utama */}
       <div className="max-h-[45%] flex-none overflow-y-auto rule-t px-3 py-1">
-        <Fold icon={Layers} label="Tampilan peta">
+        <Fold icon={Layers} label="Lapisan peta">
           <MapDisplay data={data} />
         </Fold>
       </div>

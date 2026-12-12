@@ -1,10 +1,11 @@
+import { ToggleButton } from '@astryxdesign/core/ToggleButton'
 import { useEffect, useMemo, useState } from 'react'
 import type { Data } from '../dataStore'
 import { coverageCached } from '../coverage'
 import { history, useLive, type HourStat } from '../live'
 import { useMapStore } from '../store'
 import { usePinUi } from '../pins'
-import { check, chip, chk, cx, hint, label, range } from '../ui'
+import { check, chk, cx, hint, label, range } from '../ui'
 import { DeviceHistorySkeleton } from './Skeletons'
 import { MAP } from '../mapPalette'
 import { useTheme } from '../theme'
@@ -79,11 +80,10 @@ export function MapDisplay({ data }: { data: Data }) {
         <p className={hint}>Lapisan peta &amp; coverage WiFi aktif di tampilan Peta.</p>
       ) : (
         <>
-          <div className="flex flex-wrap gap-1.5">
-            <label className={chip}><input type="checkbox" className={cx(check, 'size-3.5')} checked={showLinks} onChange={() => toggleView('showLinks')} /> Kabel</label>
-            <label className={chip}><input type="checkbox" className={cx(check, 'size-3.5')} checked={showLabels} onChange={() => toggleView('showLabels')} /> Label</label>
-            <label className={chip}><input type="checkbox" className={cx(check, 'size-3.5')} checked={showPins} onChange={toggleShowPins} /> Pin isu</label>
-            <label className={chip}><input type="checkbox" className={cx(check, 'size-3.5')} checked={showCoverage} onChange={(e) => setCoverage(e.target.checked)} /> Coverage WiFi</label>
+          <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="Lapisan peta">
+            {([['Kabel', showLinks, () => toggleView('showLinks')], ['Label', showLabels, () => toggleView('showLabels')], ['Pin isu', showPins, toggleShowPins], ['Coverage WiFi', showCoverage, () => setCoverage(!showCoverage)]] as const).map(([text, on, flip]) => (
+              <ToggleButton key={text} size="sm" label={text} isPressed={on} onPressedChange={flip} />
+            ))}
           </div>
           <TelemetryControls className="mt-2.5" />
           {showCoverage && (

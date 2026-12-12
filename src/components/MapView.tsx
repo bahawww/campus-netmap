@@ -100,10 +100,11 @@ function foldAttribution(root: HTMLElement) {
 }
 
 export default function MapView({
-  buildings, rooms, devices, links, doors, pins = [], detailCta = 'none', onOpenDetail, initialCamera, initialTwin, onDeviceDetail, preview, padLeft = 0, padRight = 0, ctlInset, mobileEdit = false,
+  buildings, rooms, devices, links, doors, pins = [], detailCta = 'none', onOpenDetail, initialCamera, initialTwin, onDeviceDetail, noPopup, preview, padLeft = 0, padRight = 0, ctlInset, mobileEdit = false,
 }: {
   buildings: Building[]; rooms: Rooms; devices: Devices; links: Link[]; doors: Doors; pins?: SpatialPin[]
   detailCta?: 'always' | 'desktop' | 'mobile' | 'none'; onOpenDetail?: () => void
+  noPopup?: boolean // detail sudah ada di kartu kanan: peta tidak perlu gelembung kedua
   initialCamera?: { center: [number, number]; zoom?: number; pitch?: number; bearing?: number } // kamera awal dari URL (/digital-twin?lat=&lng=&z=&p=&br=)
   initialTwin?: Partial<TwinViewState> // state tampilan 3D awal dari URL
   onDeviceDetail?: (id: string) => void // tautan "Buka detail perangkat" di popup
@@ -1642,7 +1643,7 @@ export default function MapView({
         )
       })()}
 
-      {selected && !show3d && selected.properties.building === building.id && selected.properties.level === level && (() => {
+      {!noPopup && selected && !show3d && selected.properties.building === building.id && selected.properties.level === level && (() => {
         const st = deviceTelemetryStatus(selected.properties, live, telemetry)
         const ctaCls = detailCta === 'desktop' ? 'inline-flex max-[700px]:hidden' : detailCta === 'mobile' ? 'hidden max-[700px]:inline-flex' : 'inline-flex'
         return (
