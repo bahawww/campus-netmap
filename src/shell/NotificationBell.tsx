@@ -124,7 +124,7 @@ function Panel({ onNavigate, phone }: { onNavigate: () => void; phone: boolean }
         <Button size="sm" variant="ghost" label="Tandai semua dibaca" isDisabled={!items.some((n) => !n.read)} onClick={() => markRead('all')} />
       </div>
       <div {...stylex.props(s.tabs)}>
-        <SegmentedControl label="Jenis notifikasi" size="sm" layout="fill" value={tab} onChange={(v) => setTab(v as Tab)}>
+        <SegmentedControl label="Jenis notifikasi" size="sm" layout={phone ? 'hug' : 'fill'} value={tab} onChange={(v) => setTab(v as Tab)}>
           {TABS.map((t) => {
             const n = items.filter((x) => inTab(x, t.value)).length
             return <SegmentedControlItem key={t.value} value={t.value} label={n ? `${t.label} ${n}` : t.label} />
