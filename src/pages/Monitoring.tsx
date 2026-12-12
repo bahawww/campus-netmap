@@ -1,5 +1,6 @@
 // Halaman /pemantauan: telemetri ping/RTT, dampak perangkat down, pola topologi, kejadian, dan integrasi LibreNMS.
 // Dibangun di atas primitif bersama dan token peran --color-* (PLAN.md §6, §10 Q3).
+import { usePhone } from '../shell/phone'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ArrowRight, Download, ExternalLink, MapPin } from '../icons'
 import { retryData, useDataStore, type Data } from '../dataStore'
@@ -209,9 +210,11 @@ function Monitoring({ data }: { data: Data }) {
     return rev.filter((e) => e.status === eventFilter).slice(0, 30)
   }, [events, eventFilter])
 
+  const phone = usePhone()
   const exportBtn = (
     <Button
       label={busy ? 'Menyiapkan…' : 'Ekspor Excel'}
+      isIconOnly={phone} // bilah ponsel sempit: tombol berteks menutupi judul
       variant="secondary"
       size="md"
       isLoading={busy}

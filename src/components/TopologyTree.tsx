@@ -70,7 +70,7 @@ const s = stylex.create({
   apRow: { display: 'flex', flexWrap: 'wrap', gap: spacingVars['--spacing-1'], marginBlockStart: spacingVars['--spacing-1'], marginInlineStart: 14 },
   pill: { display: 'inline-flex', alignItems: 'center', gap: spacingVars['--spacing-1'], minHeight: { default: 26, '@media (pointer: coarse)': 40 }, paddingInline: spacingVars['--spacing-2'], borderRadius: 999, borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-border'], backgroundColor: 'transparent', fontSize: 12, cursor: 'pointer', color: colorVars['--color-text-primary'], textAlign: 'start' },
   extra: { fontSize: 12, color: colorVars['--color-text-secondary'], paddingBlockStart: spacingVars['--spacing-3'] },
-  legend: { display: 'flex', flexWrap: 'wrap', gap: spacingVars['--spacing-3'], paddingInline: spacingVars['--spacing-3'], paddingBlock: spacingVars['--spacing-2'], fontSize: 12, color: colorVars['--color-text-secondary'], borderTopWidth: 1, borderTopStyle: 'solid', borderTopColor: colorVars['--color-border'] },
+  legend: { display: 'flex', flexWrap: 'wrap', gap: spacingVars['--spacing-3'], paddingInline: spacingVars['--spacing-3'], paddingBlockStart: spacingVars['--spacing-2'], paddingBlockEnd: { default: spacingVars['--spacing-2'], [mq.phone]: 24 }, fontSize: 12, color: colorVars['--color-text-secondary'], borderTopWidth: 1, borderTopStyle: 'solid', borderTopColor: colorVars['--color-border'] },
   key: { display: 'inline-flex', alignItems: 'center', gap: spacingVars['--spacing-1'] },
   line: { display: 'inline-block', width: 18, borderTopWidth: 2, borderTopStyle: 'solid', borderTopColor: colorVars['--color-border-emphasized'] },
   lineFiber: { borderTopWidth: 4, borderTopColor: colorVars['--color-accent'] },

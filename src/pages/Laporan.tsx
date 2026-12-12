@@ -607,7 +607,7 @@ export default function Laporan({ building }: { building?: string }) {
             as="section"
             container={false}
             title={reportLabel}
-            subtitle={effective === CAMPUS && rep?.grid ? 'Satu kotak = 1 hari. Penuh hijau semua online, separuh kuning gangguan sebagian, merah gedung mati, kosong tanpa data.' : 'Uptime dihitung dari sampel pemantauan; jam tanpa sampel tidak dihitung sebagai down.'}
+            subtitle={effective === CAMPUS && rep?.grid && rep.rows.length ? 'Satu kotak = 1 hari. Penuh hijau semua online, separuh kuning gangguan sebagian, merah gedung mati, kosong tanpa data.' : 'Uptime dihitung dari sampel pemantauan; jam tanpa sampel tidak dihitung sebagai down.'}
           >
             {loading ? (
               <TableSkeleton rows={5} cols={6} label="Memuat tabel laporan SLA…" />

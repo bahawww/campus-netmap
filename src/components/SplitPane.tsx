@@ -97,7 +97,7 @@ export function SplitPane({
   return (
     // M3: di bawah lg (ponsel, tablet) tidak ada scroll bersarang: daftar dan detail ikut scroll halaman.
     // Mulai lg baru dua kolom dengan scroll masing-masing.
-    <div className="flex min-h-0 w-full min-w-0 flex-col bg-(--color-bg) lg:h-full print:block print:h-auto">
+    <div data-split className="flex min-h-0 w-full min-w-0 flex-col bg-(--color-bg) lg:h-full print:block print:h-auto">
       {band && <SplitBand hideNarrow={showDetail}>{band}</SplitBand>}
       <div className="flex min-w-0 flex-1 lg:min-h-0 print:block">
         {/* Lebar daftar = 22rem/24rem isi + 2 x 0,75rem: inset 2rem (sm+) tidak memotong meta baris yang muat di inset 1,25rem */}

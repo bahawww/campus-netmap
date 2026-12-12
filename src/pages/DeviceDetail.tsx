@@ -567,8 +567,8 @@ export default function DeviceDetailPane({ id, onClose }: { id: string; onClose:
               <span className="text-caption">tanpa IP</span>
             )}
             <Meta
-              // M7: lokasi boleh dua baris di ponsel, tidak dipotong "Rua…"; H16: tanpa akhiran (salin)
-              className="flex-1 max-sm:[&_*]:whitespace-normal max-sm:[&_*]:overflow-visible"
+              // M7: lokasi boleh dua baris di ponsel (pindah utuh, bukan patah di tengah kata); H16: tanpa akhiran (salin)
+              className="flex-1 max-sm:flex-wrap"
               items={[d.info.role, `${stripCopy(d.device.buildingName)} ${stripCopy(d.device.floorName)}`, stripCopy(d.device.room)]}
             />
           </span>

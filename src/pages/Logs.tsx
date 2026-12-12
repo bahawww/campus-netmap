@@ -205,12 +205,12 @@ export default function Logs() {
 
         {tab === 'perangkat' ? (
           <>
-            {dev.data && <Histogram buckets={dev.data.buckets} total={dev.data.total} from={from} to={to} />}
+            {dev.data && dev.data.total > 0 && <Histogram buckets={dev.data.buckets} total={dev.data.total} from={from} to={to} />}
             <div {...stylex.props(s.body)}>
               <div {...stylex.props(s.listWrap)}>
                 {loading ? <p {...stylex.props(s.empty)}>Memuat…</p> : !rows.length ? (
                   <p {...stylex.props(s.empty)}>
-                    Tidak ada log pada rentang ini.
+                    {filtered ? 'Tidak ada log yang cocok dengan saringan.' : 'Tidak ada log pada rentang ini.'}
                     {dev.data && !dev.data.receiver && ' Penerima syslog belum dinyalakan (NETMAP_SYSLOG_PORT); yang tercatat hanya perangkat mati dan hidup.'}
                   </p>
                 ) : (

@@ -72,7 +72,7 @@ function toAstryx(t: ToastItem, hide: (id: number) => void): AstryxToastOptions 
   const buttons = actions?.map((a) => <Button key={a.label} label={a.label} variant="ghost" size="sm" onClick={() => { a.onClick(); hide(t.id) }} />)
   return {
     // Dua tombol atau lebih diletakkan di bawah teks: di samping teks, di ponsel teksnya tinggal selebar beberapa huruf
-    body: buttons && buttons.length > 1 ? <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}><span>{t.message}</span><span style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>{buttons}</span></span> : t.message,
+    body: buttons && buttons.length > 1 ? <span data-sticky={t.durationMs === 0 || undefined} style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}><span>{t.message}</span><span style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>{buttons}</span></span> : t.message,
     type: t.tone === 'error' ? 'error' : 'info',
     // Aksi tidak auto-hide: Astryx tidak menjeda timer saat hover/fokus, jadi tombol Urungkan/Coba lagi dibiarkan sampai dipilih atau ditutup
     isAutoHide: t.durationMs > 0 && !actions,
