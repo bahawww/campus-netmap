@@ -37,7 +37,7 @@ const FEATURES: [string, string][] = [
   ['Kabel antar lantai & gedung', 'Alat Kabel: klik perangkat asal, ganti lantai/gedung, klik perangkat tujuan. Atau pilih perangkat > "Sambung kabel ke perangkat…". Antar lantai tampil sebagai cincin (klik = lompat ke ujung lain); antar gedung (backbone) tampil sebagai garis tebal di peta. Panjang termasuk kenaikan vertikal (3,5 m/lantai; backbone turun ke lantai dasar). Panel "Backbone & antar lantai" memantau statusnya.'],
   ['Status live', 'Server mem-ping IP semua perangkat tiap 15 detik (Mati setelah 2 kali gagal). Titik perangkat bergaris merah = Mati, riwayat naik/turun di panel kiri. Saklar "Pakai status hasil ping" bisa dimatikan.'],
   ['Analisis jaringan', 'Jalur kabel terpendek antar dua perangkat (meter, hop) dan dampak jika satu perangkat mati; hasilnya disorot di peta dan di diagram topologi.'],
-  ['Topologi', 'Tab "Topologi": diagram otomatis router, switch, dan AP. Klik perangkat untuk membukanya di peta.'],
+  ['Topologi', 'Tab "Topologi": pohon router, switch, dan AP dari gateway. Klik perangkat untuk melihat detailnya; saat Simulasi, klik perangkat atau kabel untuk menganggapnya mati.'],
   ['Coverage WiFi', 'Perkiraan sinyal AP per lantai (heatmap), memperhitungkan tembok dan daya pancar AP. Persentase area tanpa sinyal layak ikut dihitung.'],
   ['Rencana AP otomatis', 'Di Properti lantai > Isi lantai > "Rencana AP otomatis": hitung titik AP baru secara greedy memakai model sinyal yang sama dengan heatmap, pratinjau penanda bernomor di peta, lalu terapkan sekaligus dalam satu langkah undo.'],
   ['Port', 'Kotak port per perangkat: hijau = terpakai, merah = bentrok. Di mode edit bisa isi VLAN/catatan per port dan memasang kabel ke port.'],

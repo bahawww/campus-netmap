@@ -1,6 +1,6 @@
 // Topologi B (pola UniFi): pohon atas-bawah dari gateway di kanvas yang bisa digeser dan di-zoom, gedung lain dilipat
-// selama sorot aktif, panel detail bertab (ponsel: bottom sheet). Grafik lama (ring, pola, simulasi kabel) tetap ada
-// di balik "Lihat grafik". Jumlah klien tidak digambar: belum ada sumber datanya.
+// selama sorot aktif, panel detail bertab (ponsel: bottom sheet). Mode simulasi: klik perangkat atau kabel untuk
+// menganggapnya mati. Jumlah klien tidak digambar: belum ada sumber datanya.
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { BaseEdge, EdgeLabelRenderer, Handle, Position, ReactFlow, ReactFlowProvider, useReactFlow, type Edge, type EdgeProps, type Node, type NodeProps } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
@@ -49,6 +49,7 @@ const s = stylex.create({
   spacer: { flex: 1 },
   body: { flex: 1, minHeight: 0, display: 'flex' },
   canvas: { flex: 1, minWidth: 0, position: 'relative' },
+  simRoom: { marginBlockEnd: { default: 64, [mq.phone]: 150 } }, // ruang untuk panel simulasi: zoom dan legenda tidak tertutup
   empty: { position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', padding: spacingVars['--spacing-6'], textAlign: 'center', color: colorVars['--color-text-secondary'] },
   zoom: { position: 'absolute', insetInlineEnd: spacingVars['--spacing-3'], insetBlockEnd: 28, display: 'flex', flexDirection: 'column', gap: 2, padding: 2, borderRadius: radiusVars['--radius-element'], borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-border'], backgroundColor: colorVars['--color-background-surface'], zIndex: 5 },
   legend: { position: 'absolute', insetInlineStart: spacingVars['--spacing-3'], insetBlockEnd: spacingVars['--spacing-3'], maxWidth: 'calc(100% - 76px)', display: 'flex', flexWrap: 'wrap', columnGap: spacingVars['--spacing-3'], rowGap: 2, paddingInline: spacingVars['--spacing-2'], paddingBlock: spacingVars['--spacing-1'], borderRadius: radiusVars['--radius-element'], borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-border'], backgroundColor: colorVars['--color-background-surface'], fontSize: 12, color: colorVars['--color-text-secondary'], zIndex: 5 },
@@ -108,7 +109,7 @@ interface DevData extends Record<string, unknown> { p: DeviceProps; tone: Status
 interface FoldData extends Record<string, unknown> { building: string; title: string; summary: string; down: number }
 interface MoreData extends Record<string, unknown> { parent: string; count: number; down: number }
 type WireState = 'ok' | 'warn' | 'down' | 'cut' | 'fold'
-interface WireData extends Record<string, unknown> { trunk?: number; card?: boolean; extra?: boolean; label?: string; wireless?: boolean; fiber?: boolean; state: WireState; on?: boolean }
+interface WireData extends Record<string, unknown> { link?: string; sim?: boolean; trunk?: number; card?: boolean; extra?: boolean; label?: string; wireless?: boolean; fiber?: boolean; state: WireState; on?: boolean }
 
 const Act = createContext({ pick: (() => {}) as (id: string) => void, open: (() => {}) as (b: string) => void, more: (() => {}) as (id: string) => void })
 
@@ -174,14 +175,19 @@ function Wire({ id, sourceX, sourceY, targetX, targetY, data }: EdgeProps<Edge<W
   const midY = sourceY + 14
   const half = (w.card ? NODE_W : BOX) / 2, into = w.card ? 38 : BOX / 2
   const side = w.trunk !== undefined && (targetX > w.trunk ? targetX - half : targetX + half)
+  const bus = targetY - (w.extra ? 38 : 26) // jalur cadangan sedikit di atas, supaya tidak menimpa kabel pohon
   const path = w.trunk !== undefined
     ? `M ${sourceX} ${sourceY} V ${midY} H ${w.trunk} V ${targetY + into} H ${side}`
-    : `M ${sourceX} ${sourceY} V ${targetY - 26} H ${targetX} V ${targetY}`
+    : `M ${sourceX} ${sourceY} V ${bus} H ${targetX} V ${targetY}`
+  // simulasi: area klik hanya ruas milik kabel ini sendiri, karena batang dan palang dipakai bersama saudaranya
+  const hit = !w.sim || !w.link ? null : w.trunk !== undefined ? `M ${w.trunk} ${targetY + into} H ${side}`
+    : w.extra ? `M ${sourceX} ${bus} H ${targetX}` : `M ${targetX} ${bus} V ${targetY}`
   const dashed = w.extra || w.wireless || w.state === 'down' || w.state === 'fold'
   const color = w.on ? 'var(--color-accent)' : w.wireless && w.state === 'ok' ? 'var(--color-success)' : WIRE_COLOR[w.state]
   return (
     <>
-      <BaseEdge id={id} path={path} style={{ stroke: color, strokeWidth: w.on || w.fiber ? 2.5 : 1.5, strokeDasharray: dashed ? '5 4' : undefined, opacity: w.state === 'cut' ? 0.5 : 1 }} />
+      <BaseEdge id={id} path={path} interactionWidth={0} style={{ stroke: color, strokeWidth: w.on || w.fiber ? 2.5 : 1.5, strokeDasharray: dashed ? '5 4' : undefined, opacity: w.state === 'cut' ? 0.5 : 1 }} />
+      {hit && <path d={hit} data-link={w.link} fill="none" stroke="transparent" strokeWidth={24} style={{ cursor: 'pointer' }} />}
       {w.label && (
         <EdgeLabelRenderer>
           <span {...stylex.props(s.pill)} style={{ transform: `translate(-50%, -50%) translate(${targetX}px, ${targetY - 13}px)` }}>{w.label}</span>
@@ -253,13 +259,15 @@ function Latency({ id, limit }: { id: string; limit?: number }) {
   )
 }
 
-export default function TopologyTree({ data, onGraph }: { data: Data; onGraph: () => void }) {
+export default function TopologyTree({ data }: { data: Data }) {
   const phone = usePhone()
   const live = useLiveDevices()
   const liveOk = useLive((l) => l.ok)
   const metrics = useMetrics()
   const hl = useAnalysis((a) => a.hl)
   const sim = useAnalysis((a) => a.sim)
+  const simDevices = useAnalysis((a) => a.simDevices) // kosong di luar mode simulasi
+  const simLinks = useAnalysis((a) => a.simLinks)
   const alarms = useAlarms((a) => a.active)
   const setStoreView = useMapStore((m) => m.setView)
   const [, setViewParam] = useQueryState<'peta' | 'topologi'>('view', 'peta', VIEW_OPTS)
@@ -280,11 +288,12 @@ export default function TopologyTree({ data, onGraph }: { data: Data; onGraph: (
   const tree = useMemo(() => buildTree(devices, data.links), [devices, data.links])
   const graph = useMemo(() => buildGraph(data.devices, data.links), [data.devices, data.links])
   const health = useMemo(() => new Map((metrics.devices ?? []).map((m) => [m.id, m.health])), [metrics.devices])
-  const downIds = devices.filter((p) => effStatus(p, live) === 'down').map((p) => p.id)
-  const cut = new Set(downIds.length ? impactOf(graph, data.devices, downIds).affected : [])
+  const statusOf = (p: DeviceProps) => (simDevices.includes(p.id) ? 'down' : effStatus(p, live))
+  const downIds = devices.filter((p) => statusOf(p) === 'down').map((p) => p.id)
+  const cut = new Set(downIds.length || simLinks.length ? impactOf(graph, data.devices, downIds, simLinks).affected : [])
   const cutAp = [...cut].filter((id) => byId.get(id)?.type === 'ap').length
   const toneOf = (p: DeviceProps): StatusTone => {
-    const st = effStatus(p, live)
+    const st = statusOf(p)
     if (st === 'down') return 'down'
     if (cut.has(p.id)) return 'maintenance' // ikut terputus
     return health.get(p.id) === 'warning' ? 'warning' : st === 'up' ? 'up' : 'unknown'
@@ -298,7 +307,7 @@ export default function TopologyTree({ data, onGraph }: { data: Data; onGraph: (
   const [spot, setSpot] = useState<string | null | undefined>(() => (picked ? byId.get(picked)?.building : undefined))
   if (spot === undefined && liveOk && devices.length) {
     const count = new Map<string, number>()
-    for (const p of devices) if (effStatus(p, live) === 'down' || cut.has(p.id)) count.set(p.building, (count.get(p.building) ?? 0) + 1)
+    for (const p of devices) if (statusOf(p) === 'down' || cut.has(p.id)) count.set(p.building, (count.get(p.building) ?? 0) + 1)
     setSpot([...count].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null)
   }
   if (picked !== seen) {
@@ -321,22 +330,23 @@ export default function TopologyTree({ data, onGraph }: { data: Data; onGraph: (
     tree.roots.forEach(walk)
     return parent
   }, [tree])
-  const path = new Set<string>(hl?.links ?? [])
-  for (let x = sel ? up.get(sel) : undefined; x; x = up.get(x.id)) path.add(x.link.id)
+  // simulasi: warna mati/terputus yang bicara, bukan sorotan biru
+  const path = new Set<string>(sim ? [] : hl?.links ?? [])
+  for (let x = !sim && sel ? up.get(sel) : undefined; x; x = up.get(x.id)) path.add(x.link.id)
 
   // ---- simpul dan kabel yang digambar
   const nodes: Node[] = []
   const edges: Edge<WireData>[] = []
   const layout: LNode[] = []
   const lnodes = new Map<string, LNode>()
-  const important = (p: DeviceProps) => (p.id === sel || lit.has(p.id) || match?.has(p.id) ? 2 : effStatus(p, live) === 'down' ? 1 : 0)
-  const wire = (from: string, to: string, data: WireData) => edges.push({ id: `${from}>${to}`, source: from, target: to, type: 'wire', data })
+  const important = (p: DeviceProps) => (p.id === sel || lit.has(p.id) || match?.has(p.id) ? 2 : statusOf(p) === 'down' ? 1 : 0)
+  const wire = (from: string, to: string, data: WireData) => edges.push({ id: `${from}>${to}`, source: from, target: to, type: 'wire', data: { ...data, sim } })
   const feeds = new Set(folded.map((f) => f.parent)) // AP yang menyuapi kartu lipatan tidak boleh ikut diringkas
   const add = (n: TreeNode): LNode => {
     const self: LNode = { id: n.p.id, kids: [] }
     lnodes.set(n.p.id, self)
     const tone = toneOf(n.p)
-    nodes.push({ id: n.p.id, type: 'dev', position: { x: 0, y: 0 }, data: { p: n.p, tone, on: sel === n.p.id || lit.has(n.p.id), dim: !!match && !match.has(n.p.id), gateway: n.p.id === tree.gateway } satisfies DevData })
+    nodes.push({ id: n.p.id, type: 'dev', position: { x: 0, y: 0 }, data: { p: n.p, tone, on: !sim && (sel === n.p.id || lit.has(n.p.id)), dim: !!match && !match.has(n.p.id), gateway: n.p.id === tree.gateway } satisfies DevData })
     const aps = n.kids.filter((k) => k.p.type === 'ap' && !k.kids.length && !feeds.has(k.p.id))
     let hidden: TreeNode[] = []
     if (aps.length > AP_MAX && !more.has(n.p.id)) {
@@ -350,7 +360,8 @@ export default function TopologyTree({ data, onGraph }: { data: Data; onGraph: (
       const kTone = toneOf(k.p)
       const speed = k.link && linkSpeed(k.link)
       wire(n.p.id, k.p.id, {
-        state: kTone === 'down' ? 'down' : kTone === 'maintenance' ? 'cut' : kTone === 'warning' ? 'warn' : 'ok',
+        link: k.link?.id,
+        state: kTone === 'down' || (k.link && simLinks.includes(k.link.id)) ? 'down' : kTone === 'maintenance' ? 'cut' : kTone === 'warning' ? 'warn' : 'ok',
         wireless: k.link?.kind === 'wireless', fiber: k.link?.kind === 'fiber', on: !!k.link && path.has(k.link.id),
         label: labels && k.link && (k.p.type !== 'ap' || speed) ? speed ?? KIND[k.link.kind] : undefined,
       })
@@ -358,7 +369,7 @@ export default function TopologyTree({ data, onGraph }: { data: Data; onGraph: (
     if (hidden.length) {
       const id = `more:${n.p.id}`
       self.kids.push({ id, kids: [] })
-      nodes.push({ id, type: 'more', position: { x: 0, y: 0 }, data: { parent: n.p.id, count: hidden.length, down: hidden.filter((a) => effStatus(a.p, live) === 'down').length } satisfies MoreData })
+      nodes.push({ id, type: 'more', position: { x: 0, y: 0 }, data: { parent: n.p.id, count: hidden.length, down: hidden.filter((a) => statusOf(a.p) === 'down').length } satisfies MoreData })
       wire(n.p.id, id, { state: tone === 'down' || tone === 'maintenance' ? 'cut' : 'ok' })
     }
     return self
@@ -368,18 +379,18 @@ export default function TopologyTree({ data, onGraph }: { data: Data; onGraph: (
     const id = `fold:${f.parent ?? ''}/${f.building}`
     const n = (type: string) => f.devices.filter((p) => p.type === type).length
     const summary = [['router', 'router'], ['switch', 'switch'], ['server', 'server'], ['ap', 'AP']].flatMap(([t, word]) => (n(t!) ? `${n(t!)} ${word}` : [])).join(' · ')
-    const down = f.devices.filter((p) => effStatus(p, live) === 'down').length
+    const down = f.devices.filter((p) => statusOf(p) === 'down').length
     nodes.push({ id, type: 'fold', position: { x: 0, y: 0 }, data: { building: f.building, title: bName(f.building), summary, down } satisfies FoldData })
     const parent = f.parent ? lnodes.get(f.parent) : undefined
     if (parent) { parent.kids.push({ id, kids: [] }); wire(f.parent!, id, { state: 'fold', card: true }) }
     else layout.push({ id, kids: [] })
   }
   const at = tidy(layout)
-  // jalur cadangan: digambar hanya bila disorot atau menempel ke perangkat terpilih, supaya pohon tetap bersih
+  // jalur cadangan: digambar hanya bila disorot, menempel ke perangkat terpilih, atau simulasi (supaya bisa diputus)
   for (const l of tree.extra) {
-    if (!at.has(l.a) || !at.has(l.b) || !(path.has(l.id) || l.a === sel || l.b === sel)) continue
+    if (!at.has(l.a) || !at.has(l.b) || !(sim || path.has(l.id) || l.a === sel || l.b === sel)) continue
     const [from, to] = at.get(l.a)!.y <= at.get(l.b)!.y ? [l.a, l.b] : [l.b, l.a]
-    edges.push({ id: `extra:${l.id}`, source: from, target: to, type: 'wire', data: { state: 'ok', extra: true, wireless: l.kind === 'wireless', on: path.has(l.id) } })
+    edges.push({ id: `extra:${l.id}`, source: from, target: to, type: 'wire', data: { link: l.id, sim, state: simLinks.includes(l.id) ? 'down' : 'ok', extra: true, wireless: l.kind === 'wireless', on: path.has(l.id) } })
   }
   for (const node of nodes) {
     const p = at.get(node.id)!
@@ -404,7 +415,7 @@ export default function TopologyTree({ data, onGraph }: { data: Data; onGraph: (
     toMap()
   }
 
-  const selDev = sel ? byId.get(sel) : undefined
+  const selDev = sel && !sim ? byId.get(sel) : undefined
   const detail = selDev && (() => {
     const tone = toneOf(selDev)
     const cables = data.links.filter((l) => l.a === selDev.id || l.b === selDev.id)
@@ -511,7 +522,7 @@ export default function TopologyTree({ data, onGraph }: { data: Data; onGraph: (
   const spotPick = !spot && <Selector label="Spotlight gedung" isLabelHidden size="sm" placeholder="Spotlight gedung" value={undefined} onChange={(v) => setSpot(v ?? null)} options={data.buildings.filter((b) => devices.some((p) => p.building === b.id)).map((b) => ({ value: b.id, label: b.name.trim() }))} />
   const foldedCount = new Set(folded.map((f) => f.building)).size
   // kartu lipatan bisa berada di luar layar: jumlah mati di dalamnya tetap tertulis di bilah
-  const foldedDown = folded.reduce((n, f) => n + f.devices.filter((p) => effStatus(p, live) === 'down').length, 0)
+  const foldedDown = folded.reduce((n, f) => n + f.devices.filter((p) => statusOf(p) === 'down').length, 0)
   const foldedNote = foldedCount > 0 && <span {...stylex.props(foldedDown ? s.alert : s.muted)}>{foldedCount} gedung dilipat{foldedDown ? ` · ${foldedDown} mati di dalamnya` : ''}</span>
   const extra = tree.extra.length > 0 && <span {...stylex.props(s.muted)} title={tree.extra.map((l) => `${byId.get(l.a)?.name} ↔ ${byId.get(l.b)?.name}`).join('\n')}>{tree.extra.length} jalur cadangan</span>
   const search = (
@@ -522,8 +533,7 @@ export default function TopologyTree({ data, onGraph }: { data: Data; onGraph: (
   const alert = downIds.length > 0 && <span {...stylex.props(s.alert)} role="status">{downIds.length} mati{cutAp ? ` · ${cutAp} AP terdampak` : ''}</span>
   const basic = (
     <>
-      {hl && <Button size="sm" variant="secondary" label="Hapus sorotan" onClick={() => useAnalysis.getState().set(null)} />}
-      <Button size="sm" variant="ghost" label="Lihat grafik" onClick={onGraph} />
+      {hl && !sim && <Button size="sm" variant="secondary" label="Hapus sorotan" onClick={() => useAnalysis.getState().set(null)} />}
     </>
   )
   const tools = (
@@ -567,11 +577,11 @@ export default function TopologyTree({ data, onGraph }: { data: Data; onGraph: (
         )}
       </div>
       <div {...stylex.props(s.body)}>
-        <div ref={boxRef} {...stylex.props(s.canvas)}>
+        <div ref={boxRef} {...stylex.props(s.canvas, sim && s.simRoom)}>
           {!devices.length ? <p {...stylex.props(s.empty)}>Belum ada perangkat untuk digambar. Tambahkan perangkat di mode edit.</p> : (
             <Act.Provider value={act}>
               <ReactFlowProvider>
-                <ReactFlow aria-label="Pohon topologi" nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} nodesDraggable={false} nodesConnectable={false} nodesFocusable={false} edgesFocusable={false} elementsSelectable={false} minZoom={0.05} maxZoom={1.8} zoomOnDoubleClick={false} onlyRenderVisibleElements={nodes.length > 200} onPaneClick={() => !phone && setSel(null)}>
+                <ReactFlow aria-label="Pohon topologi" nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} nodesDraggable={false} nodesConnectable={false} nodesFocusable={false} edgesFocusable={false} elementsSelectable={false} minZoom={0.05} maxZoom={1.8} zoomOnDoubleClick={false} onlyRenderVisibleElements={nodes.length > 200} onPaneClick={() => !phone && setSel(null)} onEdgeClick={sim ? (_, e) => { const id = (e.data as WireData).link; if (id) useAnalysis.getState().toggleSimLink(id) } : undefined}>
                   <Camera at={at} focus={(sel && at.has(sel) ? sel : undefined) ?? [...(match ?? [])].find((id) => at.has(id)) ?? shown.flatMap(function find(n: TreeNode): string[] { return n.p.building === spot ? [n.p.id] : n.kids.flatMap(find) })[0] ?? shown[0]?.p.id} shape={`${spot}|${kw}|${phone}|${seen}`} box={boxRef} />
                   <ZoomButtons />
                 </ReactFlow>
@@ -582,7 +592,7 @@ export default function TopologyTree({ data, onGraph }: { data: Data; onGraph: (
             {key('Kabel', null)}
             {wireless && key('Nirkabel baik', s.lineGood)}
             {wireless && key('Nirkabel waspada', s.lineWarn)}
-            {downIds.length > 0 && key('Putus', s.lineDown)}
+            {(downIds.length > 0 || simLinks.length > 0) && key('Putus', s.lineDown)}
             {folded.length > 0 && key('Dilipat', s.lineDashed)}
           </div>
         </div>

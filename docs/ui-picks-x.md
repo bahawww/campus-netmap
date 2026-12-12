@@ -22,7 +22,8 @@
 
 ## Topologi B (pola UniFi, menggantikan R)
 - Pohon atas-bawah dari gateway (router yang menghubungkan paling banyak gedung lain) di kanvas geser/zoom; AP disusun dua kolom, lebih dari 4 diringkas "+N".
-- Spotlight: awalnya gedung perangkat terpilih atau yang paling banyak bermasalah; gedung lain dilipat jadi kartu dengan lencana "N mati". Grafik lama tetap lewat "Lihat grafik".
+- Spotlight: awalnya gedung perangkat terpilih atau yang paling banyak bermasalah; gedung lain dilipat jadi kartu dengan lencana "N mati".
+- Topologi hanya pohon; grafik otomatis lama (ring, pola, minimap) dibuang. Mode simulasi berjalan di pohon: klik perangkat atau kabel untuk menganggapnya mati, jalur cadangan ikut digambar.
 - Toast alarm kritis ditahan selama di Topologi (menutupi panel detail dan tombol zoom); lonceng tetap menghitung.
 - Tidak ada sumber datanya, jadi tidak digambar: jumlah klien per AP (lingkaran klien, grafik klien 24 jam, garis nirkabel ke klien, "Tampilkan klien" dinonaktifkan). Grafik 24 jam diganti latensi ping.
 - Kecepatan kabel hanya ditulis bila label atau nama port membuktikannya (Te/xe = 10 GbE, Gi = 1 GbE); selain itu jenis kabelnya, jadi toggle bernama "Label kabel".

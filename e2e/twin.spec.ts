@@ -33,3 +33,28 @@ test('cari perangkat lalu tampil di peta', async ({ page }) => {
   // Ponsel: popup peta menampilkan nama perangkat terpilih. Desktop: satu kartu detail menggantikan popup (Digital twin R)
   await expect(isMobile(page) ? page.locator('.maplibregl-popup') : page.getByRole('region', { name: 'Detail perangkat' })).toContainText('AP 6')
 })
+
+test('topologi hanya pohon, simulasi memutus perangkat dan kabel', async ({ page }) => {
+  await page.goto('/digital-twin?view=topologi')
+  const tree = page.getByLabel('Pohon topologi')
+  await expect(tree).toBeVisible()
+  await expect(page.getByRole('button', { name: /grafik|kembali ke pohon/i })).toHaveCount(0)
+
+  if (isMobile(page)) {
+    await visibleButton(page, /^Aksi peta lainnya/).click()
+    await page.getByRole('menuitemcheckbox', { name: /^Simulasi/ }).click()
+  } else await visibleButton(page, 'Simulasi').click()
+  const panel = page.getByRole('status').filter({ hasText: 'Mode simulasi' })
+  await expect(panel).toContainText('Klik perangkat atau kabel')
+
+  // lewat DOM, bukan koordinat: pohon lebih lebar dari layar dan posisinya ikut data seed
+  await tree.locator('.react-flow__edge path[data-link]').first().dispatchEvent('click')
+  await expect(panel).toContainText('1 kabel putus')
+  await tree.getByRole('button', { name: /, Switch, / }).first().dispatchEvent('click')
+  await expect(panel).toContainText('1 mati, 1 kabel putus')
+  await expect(tree.getByRole('button', { name: /, Switch, Mati$/ }).first()).toBeAttached()
+
+  await panel.getByRole('button', { name: 'Keluar' }).click()
+  await expect(panel).toHaveCount(0)
+  await expect(tree.locator('path[data-link]')).toHaveCount(0)
+})
