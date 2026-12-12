@@ -89,6 +89,7 @@ export default function Account() {
     if (first) {
       const focus = () => (formRef.current?.elements.namedItem(first) as HTMLInputElement | null)?.focus()
       if (open) return focus()
+      setPw(d)
       setOpen(true) // tool WebMCP bisa mengisi saat dialog tertutup: buka supaya galatnya terlihat
       return void requestAnimationFrame(focus)
     }

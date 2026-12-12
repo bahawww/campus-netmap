@@ -32,4 +32,9 @@ describe('pohon topologi per gedung', () => {
     expect(t2.core).toEqual([])
     expect(t2.columns[0]!.roots[0]!.aps.map((n) => n.p.id)).toEqual(['a'])
   })
+  it('jembatan nirkabel AP ke AP meneruskan jalur, dan AP itu tampil sebagai simpul', () => {
+    const t3 = buildTree([d('r', 'router', 'x'), d('a', 'ap', 'x'), d('b', 'ap', 'x'), d('s', 'switch', 'x')], [l('r', 'a'), l('a', 'b'), l('b', 's')])
+    const a = t3.columns[0]!.roots[0]!
+    expect([a.p.id, a.kids[0]!.p.id, a.kids[0]!.kids[0]!.p.id]).toEqual(['a', 'b', 's'])
+  })
 })

@@ -16,13 +16,12 @@ export function buildTree(devices: DeviceProps[], links: Link[]): Tree {
   const core = devices.filter((p) => p.type === 'router').sort(byName)
   const parent = new Map<string, { id: string; link: Link } | null>(core.map((p) => [p.id, null]))
   const walk = (queue: string[]) => {
-    for (let i = 0; i < queue.length; i++) {
-      const id = queue[i]!
-      if (byId.get(id)!.type === 'ap') continue // AP adalah daun: tidak meneruskan jalur
+    const held: string[] = [] // AP baru meneruskan bila tidak ada jalur lain (jembatan nirkabel), sama dengan konsol
+    for (let id = queue.shift(); id; id = queue.shift() ?? held.shift()) {
       for (const { to, link } of [...(adj.get(id) ?? [])].sort((a, b) => byName(byId.get(a.to)!, byId.get(b.to)!))) {
         if (parent.has(to)) continue
         parent.set(to, { id, link })
-        queue.push(to)
+        ;(byId.get(to)!.type === 'ap' ? held : queue).push(to)
       }
     }
   }
@@ -36,9 +35,10 @@ export function buildTree(devices: DeviceProps[], links: Link[]): Tree {
 
   const nodes = new Map<string, TreeNode>(devices.filter((p) => p.type !== 'router').map((p) => [p.id, { p, link: parent.get(p.id)?.link, kids: [], aps: [] }]))
   const columns = new Map<string, TreeNode[]>()
+  const forwards = new Set([...parent.values()].map((x) => x?.id)) // AP yang punya turunan tampil sebagai simpul, bukan daun
   for (const node of [...nodes.values()].sort((a, b) => byName(a.p, b.p))) {
     const up = nodes.get(parent.get(node.p.id)?.id ?? '')
-    if (up && up.p.building === node.p.building) (node.p.type === 'ap' ? up.aps : up.kids).push(node)
+    if (up && up.p.building === node.p.building) (node.p.type === 'ap' && !forwards.has(node.p.id) ? up.aps : up.kids).push(node)
     else columns.set(node.p.building, [...(columns.get(node.p.building) ?? []), node])
   }
   // akar dengan uplink lebih dulu, yang belum tersambung di bawahnya

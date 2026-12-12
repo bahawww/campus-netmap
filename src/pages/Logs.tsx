@@ -64,7 +64,7 @@ function useLoad<T>(url: (() => string) | null, live: boolean, source = '') {
     return () => { off = true; clearInterval(timer) }
   }, [url, live]) // eslint-disable-line react-hooks/exhaustive-deps
   if (state.source !== source) return { data: null, error: false, stale: true } // baris sumber lain tidak ditampilkan atau diekspor
-  return { ...state, stale: state.url !== url } // saringan belum terjawab: boleh tampil, tidak boleh diekspor
+  return { ...state, error: state.url === url && state.error, stale: state.url !== url } // saringan belum terjawab: boleh tampil, tidak boleh diekspor
 }
 
 function Histogram({ buckets, total, from, to }: { buckets: Bucket[]; total: number; from: number; to: number }) {
