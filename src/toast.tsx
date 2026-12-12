@@ -46,7 +46,12 @@ export const useToastStore = create<ToastState>((set) => ({
     set((s) => {
       const items = [...s.items, { id, tone, message, durationMs, action: o.action, actions: o.actions }]
       // Toast menetap (alarm kritis) tidak boleh tergusur toast biasa
-      while (items.length > MAX_VISIBLE) items.splice(Math.max(items.findIndex((t) => t.durationMs > 0 && t.id !== id), 0), 1)
+      // toast biasa tidak menggusur yang menetap: bila semua yang lama menetap, batas dilampaui
+      while (items.length > MAX_VISIBLE) {
+        const i = items.findIndex((t) => t.durationMs > 0 && t.id !== id)
+        if (i < 0 && durationMs > 0) break
+        items.splice(Math.max(i, 0), 1)
+      }
       return { items }
     })
     return id
@@ -67,7 +72,7 @@ function toAstryx(t: ToastItem, hide: (id: number) => void): AstryxToastOptions 
   const buttons = actions?.map((a) => <Button key={a.label} label={a.label} variant="ghost" size="sm" onClick={() => { a.onClick(); hide(t.id) }} />)
   return {
     // Dua tombol atau lebih diletakkan di bawah teks: di samping teks, di ponsel teksnya tinggal selebar beberapa huruf
-    body: buttons && buttons.length > 1 ? <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}><span>{t.message}</span><span style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>{buttons}</span></span> : t.message,
+    body: buttons && buttons.length > 1 ? <span data-sticky={t.durationMs === 0 || undefined} style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}><span>{t.message}</span><span style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>{buttons}</span></span> : t.message,
     type: t.tone === 'error' ? 'error' : 'info',
     // Aksi tidak auto-hide: Astryx tidak menjeda timer saat hover/fokus, jadi tombol Urungkan/Coba lagi dibiarkan sampai dipilih atau ditutup
     isAutoHide: t.durationMs > 0 && !actions,

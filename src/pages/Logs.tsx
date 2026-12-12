@@ -46,8 +46,8 @@ function download(name: string, text: string) {
 }
 
 // `url` null = sumber ini sedang tidak ditampilkan
-function useLoad<T>(url: (() => string) | null, live: boolean) {
-  const [state, set] = useState<{ data: T | null; error: boolean }>({ data: null, error: false })
+function useLoad<T>(url: (() => string) | null, live: boolean, source = '') {
+  const [state, set] = useState<{ data: T | null; error: boolean; source: string; url: (() => string) | null }>({ data: null, error: false, source, url })
   useEffect(() => {
     if (!url) return
     let off = false
@@ -56,14 +56,15 @@ function useLoad<T>(url: (() => string) | null, live: boolean) {
         const r = authed(await fetch(url()))
         if (!r.ok) throw new Error(String(r.status))
         const data = (await r.json()) as T
-        if (!off) set({ data, error: false })
-      } catch { if (!off) set((s) => ({ data: s.data, error: true })) }
+        if (!off) set({ data, error: false, source, url })
+      } catch { if (!off) set((s) => ({ data: s.url === url ? s.data : null, error: true, source, url })) } // saringan baru gagal: baris lama dibuang
     }
     void load()
     const timer = live ? setInterval(() => { if (!document.hidden) void load() }, 5000) : undefined
     return () => { off = true; clearInterval(timer) }
   }, [url, live]) // eslint-disable-line react-hooks/exhaustive-deps
-  return state
+  if (state.source !== source) return { data: null, error: false, stale: true } // baris sumber lain tidak ditampilkan atau diekspor
+  return { ...state, error: state.url === url && state.error, stale: state.url !== url } // saringan belum terjawab: boleh tampil, tidak boleh diekspor
 }
 
 function Histogram({ buckets, total, from, to }: { buckets: Bucket[]; total: number; from: number; to: number }) {
@@ -140,7 +141,7 @@ export default function Logs() {
     return `/api/audit?limit=500&from=${at ? Number(at) - 150_000 : to - span.ms}&to=${to}&map=${tab === 'peta' ? 1 : 0}`
   }, [at, span.ms, tab])
   const dev = useLoad<Data>(tab === 'perangkat' ? logUrl : null, live && !at)
-  const aud = useLoad<Audit[]>(tab !== 'perangkat' ? auditUrl : null, live)
+  const aud = useLoad<Audit[]>(tab !== 'perangkat' ? auditUrl : null, live, tab)
 
   const rows = dev.data?.rows ?? []
   const to = at ? Number(at) + 150_000 : Date.now()
@@ -157,7 +158,8 @@ export default function Logs() {
   const around = (r: Row) => { setAt(String(r.t)); setSelected(r.id) }
   const filtered = !!(level || building || text || at)
   const error = tab === 'perangkat' ? dev.error : aud.error
-  const loading = tab === 'perangkat' ? !dev.data : !aud.data
+  const loading = !error && (tab === 'perangkat' ? !dev.data : !aud.data)
+  const kept = !!(tab === 'perangkat' ? dev.data : aud.data)
 
   return (
     <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Log' }]}>
@@ -169,7 +171,7 @@ export default function Logs() {
           </div>
           <div {...stylex.props(s.headActions)}>
             <ToggleButton label="Live" size="sm" isPressed={live && !at} isDisabled={!!at} onPressedChange={setLive} icon={<span aria-hidden="true" {...stylex.props(s.liveDot, live && !at && s.liveOn)} />} />
-            <Button label="Ekspor" size="sm" variant="secondary" icon={<Download aria-hidden="true" width={16} height={16} />} isDisabled={tab === 'perangkat' ? !rows.length : !auditRows.length} onClick={exportCsv} />
+            <Button label="Ekspor" size="sm" variant="secondary" icon={<Download aria-hidden="true" width={16} height={16} />} isDisabled={tab === 'perangkat' ? dev.stale || !rows.length : aud.stale || !auditRows.length} onClick={exportCsv} />
           </div>
         </header>
 
@@ -201,16 +203,16 @@ export default function Logs() {
           {filtered && <Button size="sm" variant="ghost" label="Bersihkan" onClick={() => { setLevel(''); setBuilding(''); setText(''); setAt('') }} />}
         </div>
 
-        {error && <p role="alert" {...stylex.props(s.error_)}>Gagal mengambil log. Data terakhir tetap ditampilkan.</p>}
+        {error && <p role="alert" {...stylex.props(s.error_)}>Gagal mengambil log.{kept && ' Data terakhir tetap ditampilkan.'}</p>}
 
         {tab === 'perangkat' ? (
           <>
-            {dev.data && <Histogram buckets={dev.data.buckets} total={dev.data.total} from={from} to={to} />}
+            {dev.data && dev.data.total > 0 && <Histogram buckets={dev.data.buckets} total={dev.data.total} from={from} to={to} />}
             <div {...stylex.props(s.body)}>
               <div {...stylex.props(s.listWrap)}>
-                {loading ? <p {...stylex.props(s.empty)}>Memuat…</p> : !rows.length ? (
+                {loading ? <p {...stylex.props(s.empty)}>Memuat…</p> : error && !kept ? null : !rows.length ? (
                   <p {...stylex.props(s.empty)}>
-                    Tidak ada log pada rentang ini.
+                    {filtered ? 'Tidak ada log yang cocok dengan saringan.' : 'Tidak ada log pada rentang ini.'}
                     {dev.data && !dev.data.receiver && ' Penerima syslog belum dinyalakan (NETMAP_SYSLOG_PORT); yang tercatat hanya perangkat mati dan hidup.'}
                   </p>
                 ) : (
@@ -239,7 +241,7 @@ export default function Logs() {
           </>
         ) : (
           <div {...stylex.props(s.listWrap)}>
-            {loading ? <p {...stylex.props(s.empty)}>Memuat…</p> : !auditRows.length ? <p {...stylex.props(s.empty)}>Tidak ada catatan pada rentang ini.</p> : (
+            {loading ? <p {...stylex.props(s.empty)}>Memuat…</p> : error && !kept ? null : !auditRows.length ? <p {...stylex.props(s.empty)}>Tidak ada catatan pada rentang ini.</p> : (
               <>
               {aud.data?.length === 500 && <p role="status" {...stylex.props(s.sub)}>Hanya 500 catatan terbaru pada rentang ini. Persempit rentang untuk yang lebih lama.</p>}
               <ul {...stylex.props(s.list)} aria-label="Daftar aktivitas">

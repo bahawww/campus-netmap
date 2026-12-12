@@ -70,7 +70,7 @@ const s = stylex.create({
   apRow: { display: 'flex', flexWrap: 'wrap', gap: spacingVars['--spacing-1'], marginBlockStart: spacingVars['--spacing-1'], marginInlineStart: 14 },
   pill: { display: 'inline-flex', alignItems: 'center', gap: spacingVars['--spacing-1'], minHeight: { default: 26, '@media (pointer: coarse)': 40 }, paddingInline: spacingVars['--spacing-2'], borderRadius: 999, borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-border'], backgroundColor: 'transparent', fontSize: 12, cursor: 'pointer', color: colorVars['--color-text-primary'], textAlign: 'start' },
   extra: { fontSize: 12, color: colorVars['--color-text-secondary'], paddingBlockStart: spacingVars['--spacing-3'] },
-  legend: { display: 'flex', flexWrap: 'wrap', gap: spacingVars['--spacing-3'], paddingInline: spacingVars['--spacing-3'], paddingBlock: spacingVars['--spacing-2'], fontSize: 12, color: colorVars['--color-text-secondary'], borderTopWidth: 1, borderTopStyle: 'solid', borderTopColor: colorVars['--color-border'] },
+  legend: { display: 'flex', flexWrap: 'wrap', gap: spacingVars['--spacing-3'], paddingInline: spacingVars['--spacing-3'], paddingBlockStart: spacingVars['--spacing-2'], paddingBlockEnd: { default: spacingVars['--spacing-2'], [mq.phone]: 24 }, fontSize: 12, color: colorVars['--color-text-secondary'], borderTopWidth: 1, borderTopStyle: 'solid', borderTopColor: colorVars['--color-border'] },
   key: { display: 'inline-flex', alignItems: 'center', gap: spacingVars['--spacing-1'] },
   line: { display: 'inline-block', width: 18, borderTopWidth: 2, borderTopStyle: 'solid', borderTopColor: colorVars['--color-border-emphasized'] },
   lineFiber: { borderTopWidth: 4, borderTopColor: colorVars['--color-accent'] },
@@ -129,7 +129,7 @@ function Aps({ aps, parentDown, c }: { aps: ApLeaf[]; parentDown: boolean; c: Ct
   const [open, setOpen] = useState(false)
   if (!aps.length) return null
   const down = aps.filter((a) => c.status(a.p) === 'down').length
-  const expanded = c.showAp || open || aps.some((a) => a.p.id === c.sel || c.match?.has(a.p.id))
+  const expanded = c.showAp || open || aps.some((a) => a.p.id === c.sel || c.lit.has(a.p.id) || c.match?.has(a.p.id))
   return (
     <div {...stylex.props(s.apRow)}>
       {!expanded || !c.showAp ? (
@@ -173,7 +173,11 @@ export default function TopologyTree({ data, onGraph }: { data: Data; onGraph: (
   const [query, setQuery] = useState('')
   const [building, setBuilding] = useState('all')
   const [showAp, setShowAp] = useState(false)
-  const [sel, setSel] = useState<string | null>(null)
+  // Perangkat yang dipilih di tempat lain (peta, palette) juga terpilih di pohon
+  const picked = useMapStore((m) => m.selectedId)
+  const [sel, setSel] = useState<string | null>(phone ? null : picked) // ponsel: lembar detail tidak membuka sendiri saat masuk
+  const [seen, setSeen] = useState(picked)
+  if (picked !== seen) { setSeen(picked); setSel(picked) }
   const [folded, setFolded] = useState<Set<string>>(new Set())
   const rootRef = useRef<HTMLDivElement>(null)
 
@@ -201,6 +205,8 @@ export default function TopologyTree({ data, onGraph }: { data: Data; onGraph: (
     if (sim) return useAnalysis.getState().toggleSimDevice(id)
     setSel((cur) => (cur === id ? null : id))
   }
+  // ponsel: seleksi di peta ikut dilepas, supaya memilih perangkat yang sama lagi membuka lembarnya
+  const close = () => { setSel(null); if (phone && picked === sel) useMapStore.getState().select(null) }
   const ctx: Ctx = { status, cut, match, lit: new Set(hl?.devices ?? []), sel, pick, showAp }
 
   // masalah dulu: gedung dengan perangkat mati naik ke atas
@@ -227,7 +233,7 @@ export default function TopologyTree({ data, onGraph }: { data: Data; onGraph: (
             <span {...stylex.props(s.name)}>{selDev.name}</span>
             <span {...stylex.props(s.muted)}>{TYPE[selDev.type]} · {where(selDev)}</span>
           </span>
-          <IconButton label="Tutup detail" variant="ghost" size="sm" icon={<X aria-hidden="true" className="size-4" />} onClick={() => setSel(null)} />
+          <IconButton label="Tutup detail" variant="ghost" size="sm" icon={<X aria-hidden="true" className="size-4" />} onClick={close} />
         </div>
         {st === 'down' && <p {...stylex.props(s.warn)} role="status">Tidak merespons{alarm ? ` sejak ${new Date(alarm.opened).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}.</p>}
         <dl {...stylex.props(s.dl)}>
@@ -313,7 +319,7 @@ export default function TopologyTree({ data, onGraph }: { data: Data; onGraph: (
         {legend('Putus', s.lineBroken)}
       </div>
       {phone && (
-        <BottomSheet isOpen={!!selDev} onOpenChange={(v) => !v && setSel(null)} label="Detail perangkat" height="60dvh">
+        <BottomSheet isOpen={!!selDev} onOpenChange={(v) => !v && close()} label="Detail perangkat" height="60dvh">
           {detail}
         </BottomSheet>
       )}

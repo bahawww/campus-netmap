@@ -70,7 +70,7 @@ export function reports(): ServerPlugin {
   return {
     name: 'netmap-reports',
     install(server) {
-      const timer = setInterval(() => void sendDue(readTopo(), telegram).catch((e) => console.error('netmap: laporan terjadwal gagal', e)), 300_000)
+      const timer = setInterval(async () => { try { await sendDue(readTopo(), telegram) } catch (e) { console.error('netmap: laporan terjadwal gagal', e) } }, 300_000)
       server.httpServer?.on('close', () => clearInterval(timer))
       server.middlewares.use('/api/report-schedule', async (req, res) => {
         const user = reqUser(req)

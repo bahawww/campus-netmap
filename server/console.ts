@@ -39,7 +39,9 @@ export function uplink(id: string, topo: Pick<Topo, 'devices' | 'links'>): TopoD
   for (const l of topo.links) for (const [a, b] of [[l.a, l.b], [l.b, l.a]]) next.set(a, [...(next.get(a) ?? []), b])
   const parent = new Map<string, string | null>(topo.devices.filter((d) => d.type === 'router').map((d) => [d.id, null]))
   const queue = [...parent.keys()]
-  for (let at = queue.shift(); at; at = queue.shift()) for (const n of next.get(at) ?? []) if (!parent.has(n)) { parent.set(n, at); queue.push(n) }
+  const ap = new Set(topo.devices.filter((d) => d.type === 'ap').map((d) => d.id))
+  const held: string[] = [] // AP baru meneruskan bila tidak ada jalur lain (mis. jembatan nirkabel AP ke AP)
+  for (let at = queue.shift(); at; at = queue.shift() ?? held.shift()) for (const n of next.get(at) ?? []) if (!parent.has(n)) { parent.set(n, at); (ap.has(n) ? held : queue).push(n) }
   const up = parent.get(id)
   return topo.devices.find((d) => d.id === up) ?? null
 }

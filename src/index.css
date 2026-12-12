@@ -103,3 +103,13 @@ form:tool-form-active {
     --hairline-stroke: var(--color-text-primary);
   }
 }
+
+/* Ponsel/tablet: toast alarm yang menetap tidak menutupi lembar atau dialog yang sedang dipakai; muncul lagi sesudah ditutup */
+@media (max-width: 1023.98px) {
+  body:has(dialog[open]) [data-toast-id]:has([data-sticky]) { display: none; }
+}
+
+/* Ponsel: halaman panel terbelah berdaftar pendek tetap satu warna sampai bawah layar */
+@media (max-width: 1023.98px) {
+  .astryx-layout-content:has([data-split]) { background-color: var(--color-bg); }
+}

@@ -37,14 +37,10 @@ export function parseSlaQuery(qs: string): { days: 7 | 30; by: 'device' | 'build
   return { days: days as 7 | 30, by }
 }
 
-export function slaReport(topo: Topo, days: 7 | 30, by: 'device' | 'building', now = Date.now(), target = slaTarget()): SlaReport {
-  const hours = days * 24, nowH = Math.floor(now / H), from = (nowH - hours + 1) * H
-  const agg = db.prepare(`SELECT id, SUM(n) n, SUM(up) up, SUM(rtt_n) rtt_n, SUM(rtt_sum) rtt_sum, COUNT(*) hours
-    FROM rtt_hourly WHERE hour > ? AND n > 0 GROUP BY id`).all(nowH - hours) as { id: string; n: number; up: number; rtt_n: number; rtt_sum: number; hours: number }[]
-  // Status terakhir sebelum jendela (perangkat yang sudah down saat jendela mulai) + kejadian di dalam jendela
-  const prior = new Map((db.prepare('SELECT id, status, MAX(t) t FROM status_events WHERE t < ? GROUP BY id').all(from) as { id: string; status: string }[]).map((e) => [e.id, e.status]))
-  const events = db.prepare('SELECT t, id, status FROM status_events WHERE t >= ? AND t <= ? ORDER BY t, seq').all(from, now) as { t: number; id: string; status: string }[]
+const DAY = 86_400_000
 
+/** Kejadian per perangkat dalam satu jendela: transisi ke down dan lama down terpanjang. */
+function incidentsOf(prior: Map<string, string>, events: { t: number; id: string; status: string }[], from: number, to: number) {
   const inc = new Map<string, { incidents: number; longest: number }>()
   const byId = groupBy(events, (e) => e.id)
   for (const id of new Set([...byId.keys(), ...[...prior].filter(([, s]) => s === 'down').map(([k]) => k)])) {
@@ -54,9 +50,31 @@ export function slaReport(topo: Topo, days: 7 | 30, by: 'device' | 'building', n
       if (e.status !== 'down' && since !== null) { longest = Math.max(longest, e.t - since); since = null }
       last = e.status
     }
-    if (since !== null) longest = Math.max(longest, now - since)
+    if (since !== null) longest = Math.max(longest, to - since)
     inc.set(id, { incidents, longest })
   }
+  return inc
+}
+
+const statusBefore = (t: number) => new Map((db.prepare('SELECT id, status, MAX(t) t FROM status_events WHERE t < ? GROUP BY id').all(t) as { id: string; status: string }[]).map((e) => [e.id, e.status]))
+
+// Dihitung dengan cara yang sama dengan periode berjalan; null bila pemantauan belum menutupi periode itu (selisihnya menyesatkan)
+function previousIncidents(from: number, to: number): number | null {
+  const first = (db.prepare('SELECT MIN(hour) h FROM rtt_hourly').get() as { h: number | null }).h
+  if (first === null || first * H > from + DAY) return null
+  const events = db.prepare('SELECT t, id, status FROM status_events WHERE t >= ? AND t < ? ORDER BY t, seq').all(from, to) as { t: number; id: string; status: string }[]
+  return [...incidentsOf(statusBefore(from), events, from, to).values()].reduce((sum, x) => sum + x.incidents, 0)
+}
+
+export function slaReport(topo: Topo, days: 7 | 30, by: 'device' | 'building', now = Date.now(), target = slaTarget()): SlaReport {
+  const hours = days * 24, nowH = Math.floor(now / H), from = (nowH - hours + 1) * H
+  const agg = db.prepare(`SELECT id, SUM(n) n, SUM(up) up, SUM(rtt_n) rtt_n, SUM(rtt_sum) rtt_sum, COUNT(*) hours
+    FROM rtt_hourly WHERE hour > ? AND n > 0 GROUP BY id`).all(nowH - hours) as { id: string; n: number; up: number; rtt_n: number; rtt_sum: number; hours: number }[]
+  // Status terakhir sebelum jendela (perangkat yang sudah down saat jendela mulai) + kejadian di dalam jendela
+  const prior = statusBefore(from)
+  const events = db.prepare('SELECT t, id, status FROM status_events WHERE t >= ? AND t <= ? ORDER BY t, seq').all(from, now) as { t: number; id: string; status: string }[]
+
+  const inc = incidentsOf(prior, events, from, now)
 
   // H21: perangkat yang mati tanpa kejadian status (mis. tidak pernah merespons sejak sebelum data kejadian ada) sebelumnya
   // tercatat "mati terlama 0" walau uptime-nya rendah. Pakai juga deretan jam berurutan yang sampelnya semua down.
@@ -80,7 +98,7 @@ export function slaReport(topo: Topo, days: 7 | 30, by: 'device' | 'building', n
   }).sort((x, y) => x.row.name.localeCompare(y.row.name))
 
   // Pembanding hanya untuk 7 hari: kejadian disimpan 30 hari, jadi 30 hari tidak punya periode sebelumnya
-  const prevIncidents = days === 7 ? Number((db.prepare("SELECT COUNT(*) AS n FROM status_events WHERE status = 'down' AND t >= ? AND t < ?").get(from - days * 86_400_000, from) as { n: number }).n) : null
+  const prevIncidents = days === 7 ? previousIncidents(from - days * DAY, from) : null
   const base = { days, by, target, from, to: now, prevIncidents }
   if (by === 'device') return { ...base, rows: devRows.map((x) => x.row) }
   const rows = [...groupBy(devRows, (x) => x.b)].map(([b, list]) => {
@@ -132,7 +150,7 @@ export function sla(): ServerPlugin {
         const p = parseSlaQuery(qs)
         if (!p) return json(res, 400, { error: 'days 7|30, by device|building' })
         const topo = readTopo()
-        json(res, 200, { ...slaReport(topo, p.days, p.by), ...(p.by === 'building' && { grid: dayGrid(topo) }) })
+        json(res, 200, { ...slaReport(topo, p.days, p.by), ...(p.by === 'building' && { grid: dayGrid(topo), tz: process.env.NETMAP_TZ || 'Asia/Jakarta' }) })
       })
     },
   }

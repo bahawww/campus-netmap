@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useEditRail } from '../shell/editRail'
 import { createPortal } from 'react-dom'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { ChevronDown, ChevronUp, Layers, X } from '../icons'
@@ -118,14 +119,15 @@ export default function EditorPanel({ mobile, topHost, lapisanHidden, propsHidde
   const wantAp = useApPlannerOpen((s) => s.want)
   // Permintaan dari dok/palette membuka panel lantai dan tetap terbuka setelah permintaannya dikonsumsi
   useEffect(() => { if (wantFloor || wantAp) setFloorOpen(true) }, [wantFloor, wantAp])
+  // Properti hanya untuk pilihan; setelan lantai dibuka lewat "Lantai" atau aksi yang membutuhkannya (menang atas `]`)
+  const showRight = !!ctx && (ctx.ed.help || ctx.showData || floorOpen || !!wantFloor || !!wantAp || (!propsHidden && (ctx.selectedIds.length > 0 || ctx.bmode)))
+  useEffect(() => { useEditRail.setState({ right: showRight }) }, [showRight]) // rail lantai dan kontrol peta ikut bergeser
   if (!ctx) return null
   const rooms = ctx.ed.mode !== 'building'
 
   if (mobile) return <MobileSheet ctx={ctx} topHost={topHost} />
 
   const showLap = rooms && !lapisanHidden
-  // Properti hanya untuk pilihan; setelan lantai dibuka lewat tombol "Lantai" (atau aksi yang membutuhkannya)
-  const showRight = ctx.ed.help || ctx.showData || (!propsHidden && (ctx.selectedIds.length > 0 || ctx.bmode || floorOpen || wantFloor || wantAp))
   return (
     <>
       <div className="pointer-events-none absolute top-3 bottom-3 left-3 z-6 flex w-[264px] flex-col gap-3" style={narrow && lapOpen ? { bottom: 'calc(var(--ed-dock-h, 0px) + 24px)' } : undefined}>

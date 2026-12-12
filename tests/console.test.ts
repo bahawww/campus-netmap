@@ -60,6 +60,16 @@ describe('konsol diagnosis', () => {
     expect((await call('admin', 'GET', '/rt')).body.commands.map((c: { id: string }) => c.id)).not.toContain('ping-uplink')
   })
 
+  it('uplink lewat AP hanya bila tidak ada jalur lain (jembatan nirkabel)', () => {
+    const dev = (id: string, type: string) => ({ id, type }) as never
+    const link = (a: string, b: string) => ({ a, b }) as never
+    const devices = [dev('r', 'router'), dev('a', 'ap'), dev('b', 'ap'), dev('s', 'switch')]
+    expect(C.uplink('s', { devices, links: [link('r', 'a'), link('a', 'b'), link('b', 's')] })?.id).toBe('b')
+    expect(C.uplink('s', { devices, links: [link('r', 'a'), link('a', 's'), link('r', 'b'), link('b', 's')] })?.id).toBeDefined()
+    const wired = [...devices, dev('w1', 'switch'), dev('w2', 'switch')]
+    expect(C.uplink('s', { devices: wired, links: [link('r', 'w1'), link('w1', 'w2'), link('w2', 's'), link('r', 'a'), link('a', 's')] })?.id).toBe('w2')
+  })
+
   it('menolak perintah di luar daftar dan IP yang bukan alamat IP', async () => {
     const before = calls.length
     for (const command of ['rm', 'ping; rm', 'toString', '__proto__', 1]) expect((await call('admin', 'POST', '/sw', { command })).status).toBe(400)
