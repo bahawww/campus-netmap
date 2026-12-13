@@ -20,7 +20,8 @@ const styles = stylex.create({
   cell: { display: 'flex', minWidth: 0, alignItems: 'flex-start', justifyContent: 'space-between', gap: '0.75rem' },
   padFit: { padding: '1rem' },
   pad: { padding: '1.25rem' },
-  noBottomWide: { borderBottomWidth: { default: null, [wide]: 0 }, borderBottomStyle: { default: null, [wide]: 'solid' } },
+  // Satu objek: null di varian kemudian akan menghapus nilai dari ruleB, jadi lebar dasar ikut ditulis di sini
+  ruleBNarrow: { borderBottomWidth: { default: 'var(--rule-w)', [wide]: 0 }, borderBottomStyle: 'solid', borderBottomColor: 'var(--rule-color)' },
   ruleT: { borderTopWidth: 'var(--rule-w)', borderTopStyle: 'solid', borderTopColor: 'var(--rule-color)' },
   ruleB: { borderBottomWidth: 'var(--rule-w)', borderBottomStyle: 'solid', borderBottomColor: 'var(--rule-color)' },
   ruleR: { borderRightWidth: 'var(--rule-w)', borderRightStyle: 'solid', borderRightColor: 'var(--rule-color)' },
@@ -58,7 +59,7 @@ export function StatStrip({ items, label, fit = false }: { items: readonly Stat[
     <section aria-label={label} {...stylex.props(styles.strip, styles.ruleT, styles.ruleB)}>
       {items.map((s, i) => {
         return (
-          <div key={s.id} {...stylex.props(styles.cell, fit ? styles.padFit : styles.pad, i % 2 === 0 && styles.ruleR, i < 2 && styles.ruleB, i < 2 && styles.noBottomWide, i === 1 && styles.ruleRWide, i === 3 && styles.noRightWide)}>
+          <div key={s.id} {...stylex.props(styles.cell, fit ? styles.padFit : styles.pad, i % 2 === 0 && styles.ruleR, i < 2 && styles.ruleBNarrow, i === 1 && styles.ruleRWide, i === 3 && styles.noRightWide)}>
             <div {...stylex.props(styles.col)}>
               <div {...stylex.props(u.truncate, t.caption, styles.label)} title={s.label}>{s.label}</div>
               <div {...stylex.props(t.value, fw.figure, styles.value)}><Ticker value={s.value} /></div>
