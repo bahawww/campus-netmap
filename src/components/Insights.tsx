@@ -1,11 +1,14 @@
 import { ToggleButton } from '@astryxdesign/core/ToggleButton'
 import { useEffect, useMemo, useState } from 'react'
+import * as stylex from '@stylexjs/stylex'
 import type { Data } from '../dataStore'
 import { coverageCached } from '../coverage'
 import { history, useLive, type HourStat } from '../live'
 import { useMapStore } from '../store'
 import { usePinUi } from '../pins'
-import { check, chk, cx, hint, label, range } from '../ui'
+import { bp, c, motion, r } from '../styles/app.stylex'
+import { fw, t, u } from '../styles/ui'
+import { kit } from '../styles/kit'
 import { DeviceHistorySkeleton } from './Skeletons'
 import { MAP } from '../mapPalette'
 import { useTheme } from '../theme'
@@ -13,7 +16,25 @@ import { pct, unit } from '../format'
 import { TelemetryControls } from './TelemetryControls'
 
 // Baris daftar yang bisa diklik (D4): padding baris padat + hover 120ms
-export const rowBtn = 'w-full cursor-pointer rounded-ctl px-2 py-2.5 text-left transition-[background-color] duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:-outline-offset-2'
+export const rowBtnStyle = stylex.create({
+  btn: {
+    width: '100%',
+    cursor: 'pointer',
+    borderRadius: r.ctl,
+    paddingInline: '0.5rem',
+    paddingBlock: '0.625rem',
+    textAlign: 'left',
+    transitionProperty: 'background-color',
+    transitionDuration: motion.fast,
+    transitionTimingFunction: motion.ease,
+    backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface } },
+    outlineStyle: { default: null, ':focus-visible': 'solid' },
+    outlineWidth: { default: null, ':focus-visible': 2 },
+    outlineColor: { default: null, ':focus-visible': c.accent },
+  },
+}).btn
+// Sama dengan rowBtnStyle, untuk pemanggil lama yang masih memakai className string
+export const rowBtn = stylex.props(rowBtnStyle).className ?? ''
 
 // Uptime & RTT perangkat terpilih: 24 jam dan 7 hari terakhir (agregat per jam dari server)
 export function DeviceHistory({ id, name, layout = 'inline' }: { id: string; name: string; layout?: 'inline' | 'grid' }) {
@@ -28,25 +49,25 @@ export function DeviceHistory({ id, name, layout = 'inline' }: { id: string; nam
   if (layout === 'grid') {
     const h24 = since(24)
     return (
-      <div className="mt-3 grid grid-cols-3 divide-x divide-(--color-hairline) rounded-ctl border border-(--color-hairline) bg-(--color-bg) py-2 text-center tabular-nums">
-        <div>
-          <div className="text-micro font-title text-(--color-muted)">Uptime 24j</div>
-          <div className="text-caption font-title text-(--color-fg)">{uptimePct(h24)}</div>
+      <div {...stylex.props(s.grid)}>
+        <div {...stylex.props(s.cell)}>
+          <div {...stylex.props(t.micro, fw.title, s.muted)}>Uptime 24j</div>
+          <div {...stylex.props(t.caption, fw.title, s.fg)}>{uptimePct(h24)}</div>
+        </div>
+        <div {...stylex.props(s.cell)}>
+          <div {...stylex.props(t.micro, fw.title, s.muted)}>Uptime 7h</div>
+          <div {...stylex.props(t.caption, fw.title, s.fg)}>{uptimePct(rows)}</div>
         </div>
         <div>
-          <div className="text-micro font-title text-(--color-muted)">Uptime 7h</div>
-          <div className="text-caption font-title text-(--color-fg)">{uptimePct(rows)}</div>
-        </div>
-        <div>
-          <div className="text-micro font-title text-(--color-muted)">RTT 24j</div>
-          <div className="text-caption font-title text-(--color-fg)">{avg(h24)}</div>
+          <div {...stylex.props(t.micro, fw.title, s.muted)}>RTT 24j</div>
+          <div {...stylex.props(t.caption, fw.title, s.fg)}>{avg(h24)}</div>
         </div>
       </div>
     )
   }
   return (
-    <p className="mt-2 rule-t pt-2 text-caption leading-relaxed text-(--color-muted) tabular-nums">
-      <span className="font-title text-(--color-fg)">{name}</span>: <span className="whitespace-nowrap">uptime 24 jam {uptimePct(since(24))}</span> · <span className="whitespace-nowrap">7 hari {uptimePct(rows)}</span> · <span className="whitespace-nowrap">RTT {avg(since(24))}</span>
+    <p {...stylex.props(u.ruleT, t.caption, s.hist)}>
+      <span {...stylex.props(fw.title, s.fg)}>{name}</span>: <span {...stylex.props(s.nowrap)}>uptime 24 jam {uptimePct(since(24))}</span> · <span {...stylex.props(s.nowrap)}>7 hari {uptimePct(rows)}</span> · <span {...stylex.props(s.nowrap)}>RTT {avg(since(24))}</span>
     </p>
   )
 }
@@ -75,50 +96,73 @@ export function MapDisplay({ data }: { data: Data }) {
   const cov = useMemo(() => (showCoverage && building ? coverageCached(building, level, data.rooms, devices, wallDb) : null), [showCoverage, building, level, data.rooms, devices, wallDb])
 
   return (
-    <div className="space-y-2.5 text-body">
+    <div {...stylex.props(t.body)}>
       {view !== 'peta' ? (
-        <p className={hint}>Lapisan peta &amp; coverage WiFi aktif di tampilan Peta.</p>
+        <p {...stylex.props(kit.hint, s.sp)}>Lapisan peta &amp; coverage WiFi aktif di tampilan Peta.</p>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="Lapisan peta">
+          <div {...stylex.props(s.toggles, s.sp)} role="group" aria-label="Lapisan peta">
             {([['Kabel', showLinks, () => toggleView('showLinks')], ['Label', showLabels, () => toggleView('showLabels')], ['Pin isu', showPins, toggleShowPins], ['Coverage WiFi', showCoverage, () => setCoverage(!showCoverage)]] as const).map(([text, on, flip]) => (
               <ToggleButton key={text} size="sm" label={text} isPressed={on} onPressedChange={flip} />
             ))}
           </div>
-          <TelemetryControls className="mt-2.5" />
+          <TelemetryControls xstyle={s.gap} />
           {showCoverage && (
-            <div className="mt-2.5 rounded-ctl bg-(--color-surface) p-2.5">
-              <label className={cx(label, 'mt-0')}>
-                Redaman tembok: <span className="tabular-nums">{unit(wallDb, 'dB')}</span>
-                <input type="range" className={range} min={0} max={12} value={wallDb} onChange={(e) => setWallDb(Number(e.target.value))} />
+            <div {...stylex.props(s.cov, s.gap)}>
+              <label {...stylex.props(kit.label, s.mt0)}>
+                Redaman tembok: <span {...stylex.props(s.tab)}>{unit(wallDb, 'dB')}</span>
+                {/* native: Astryx tidak punya slider; satu-satunya rentang di panel peta */}
+                <input type="range" {...stylex.props(kit.range, kit.labelField)} min={0} max={12} value={wallDb} onChange={(e) => setWallDb(Number(e.target.value))} />
               </label>
               {!building ? (
-                <p className={cx(hint, 'my-1.5')}>Pilih gedung dulu.</p>
+                <p {...stylex.props(kit.hint, s.my15)}>Pilih gedung dulu.</p>
               ) : cov ? (
                 <>
-                  <p className={cx(hint, 'my-1.5 tabular-nums')}>{cov.apCount} AP di lantai ini · area tanpa sinyal layak (&lt; −75 dBm): <strong className="font-title text-(--color-fg)">{pct(cov.deadPct, 0)}</strong></p>
+                  <p {...stylex.props(kit.hint, s.my15, s.tab)}>{cov.apCount} AP di lantai ini · area tanpa sinyal layak (&lt; −75 dBm): <strong {...stylex.props(fw.title, s.fg)}>{pct(cov.deadPct, 0)}</strong></p>
                   {(cov.secondaryPct !== undefined || (cov.cciPct !== undefined && cov.cciPct > 0)) && (
-                    <p className={cx(hint, 'my-1 tabular-nums')}>
-                      {cov.secondaryPct !== undefined && <>Sinyal sekunder (≥ −75 dBm): <strong className="font-title text-(--color-fg)">{pct(cov.secondaryPct, 0)}</strong></>}
+                    <p {...stylex.props(kit.hint, s.my1, s.tab)}>
+                      {cov.secondaryPct !== undefined && <>Sinyal sekunder (≥ −75 dBm): <strong {...stylex.props(fw.title, s.fg)}>{pct(cov.secondaryPct, 0)}</strong></>}
                       {cov.secondaryPct !== undefined && cov.cciPct !== undefined && cov.cciPct > 0 && ' · '}
-                      {cov.cciPct !== undefined && cov.cciPct > 0 && <>Interferensi kanal sama (CCI): <strong className="font-title text-(--color-warning)">{pct(cov.cciPct, 0)}</strong></>}
+                      {cov.cciPct !== undefined && cov.cciPct > 0 && <>Interferensi kanal sama (CCI): <strong {...stylex.props(fw.title, s.warn)}>{pct(cov.cciPct, 0)}</strong></>}
                     </p>
                   )}
                 </>
               ) : (
-                <p className={cx(hint, 'my-1.5')}>Tidak ada AP di lantai ini.</p>
+                <p {...stylex.props(kit.hint, s.my15)}>Tidak ada AP di lantai ini.</p>
               )}
-              <div className="my-1.5 flex flex-wrap items-center gap-1 text-micro text-(--color-muted) [&>i]:inline-block [&>i]:size-3 [&>i]:rounded-chip">
-                <i style={{ background: rssi[0] }} />≥−60 <i style={{ background: rssi[1] }} />≥−70 <i style={{ background: rssi[2] }} />≥−75 <i style={{ background: rssi[3] }} />lemah
+              <div {...stylex.props(t.micro, s.legend)}>
+                <i {...stylex.props(s.sw)} style={{ background: rssi[0] }} />≥−60 <i {...stylex.props(s.sw)} style={{ background: rssi[1] }} />≥−70 <i {...stylex.props(s.sw)} style={{ background: rssi[2] }} />≥−75 <i {...stylex.props(s.sw)} style={{ background: rssi[3] }} />lemah
               </div>
-              <p className={hint}>Perkiraan model log-distance (bukan hasil ukur). Atur daya pancar AP di mode edit.</p>
+              <p {...stylex.props(kit.hint)}>Perkiraan model log-distance (bukan hasil ukur). Atur daya pancar AP di mode edit.</p>
             </div>
           )}
         </>
       )}
-      <label className={cx(chk, 'mb-0')}>
-        <input type="checkbox" className={check} checked={enabled} onChange={(e) => setEnabled(e.target.checked)} /> Pakai status hasil ping
+      <label {...stylex.props(kit.chk, s.mb0)}>
+        {/* native: di dalam baris kit.chk sidebar peta (kit.chk + kit.check), tidak tertangkap gate */}
+        <input type="checkbox" {...stylex.props(kit.check)} checked={enabled} onChange={(e) => setEnabled(e.target.checked)} /> Pakai status hasil ping
       </label>
     </div>
   )
 }
+
+const s = stylex.create({
+  grid: { marginTop: '0.75rem', display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', borderRadius: r.ctl, borderWidth: 1, borderStyle: 'solid', borderColor: c.hairline, backgroundColor: c.bg, paddingBlock: '0.5rem', textAlign: 'center', fontVariantNumeric: 'tabular-nums' },
+  cell: { borderInlineEndWidth: 1, borderInlineEndStyle: 'solid', borderInlineEndColor: c.hairline },
+  muted: { color: c.muted },
+  fg: { color: c.fg },
+  warn: { color: c.warning },
+  hist: { marginTop: '0.5rem', paddingTop: '0.5rem', lineHeight: 1.625, color: c.muted, fontVariantNumeric: 'tabular-nums' },
+  nowrap: { whiteSpace: 'nowrap' },
+  toggles: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '0.375rem' },
+  sp: { marginBottom: '0.625rem' },
+  gap: { marginTop: '0.625rem', marginBottom: '0.625rem' },
+  cov: { borderRadius: r.ctl, backgroundColor: c.surface, padding: '0.625rem' },
+  mt0: { marginTop: 0 },
+  mb0: { marginBottom: 0 },
+  tab: { fontVariantNumeric: 'tabular-nums' },
+  my15: { marginBlock: '0.375rem' },
+  my1: { marginBlock: '0.25rem' },
+  legend: { marginBlock: '0.375rem', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.25rem', color: c.muted },
+  sw: { display: 'inline-block', width: '0.75rem', height: '0.75rem', borderRadius: r.chip },
+})
