@@ -9,6 +9,8 @@ const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), 'u
 const COARSE: Array<[file: string, label: string]> = [
   ['src/components/editor/CablingSection.tsx', 'Jenis semua kabel terpilih'],
   ['src/components/editor/BulkDevice.tsx', 'Status semua perangkat terpilih (simulasi)'],
+  ['src/components/editor/AutoNumber.tsx', 'Target'],
+  ['src/components/editor/AutoNumber.tsx', 'Urutan'],
 ]
 
 describe('coarse-pointer SegmentedControl segments', () => {

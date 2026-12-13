@@ -2,7 +2,7 @@ import { useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { Eye, EyeOff, Lock, Unlock } from '../../../icons'
 import { ToggleButton } from '@astryxdesign/core/ToggleButton'
 import * as stylex from '@stylexjs/stylex'
-import { bp, c } from '../../../styles/app.stylex'
+import { bp, c, r } from '../../../styles/app.stylex'
 import { TreeRow } from '../kit'
 import { rowMarker } from '../kit/marker.stylex'
 import { ICONS } from './icons'
@@ -93,7 +93,7 @@ export function Tree({ label, nodes, selected, onActivate, onToggle, onEye, onLo
 const s = stylex.create({
   tree: { display: 'flex', flexDirection: 'column', gap: 1 },
   status: { display: 'flex', flexShrink: 0, alignItems: 'center', gap: '0.375rem' },
-  dot: { width: '0.375rem', height: '0.375rem', borderRadius: 'calc(infinity * 1px)' },
+  dot: { width: '0.375rem', height: '0.375rem', borderRadius: r.pill },
   err: { backgroundColor: c.error },
   warn: { backgroundColor: c.warning },
   mark: { width: '0.875rem', height: '0.875rem', color: c.muted },
