@@ -130,7 +130,7 @@ const s = stylex.create({
     borderRadius: 'calc(infinity * 1px)',
     backgroundColor: c.accentFill,
     color: c.onFill,
-    boxShadow: `0 0 #0000, 0 0 #0000, 0 0 #0000, 0 0 0 4px var(--color-bg), ${r.float}`,
+    boxShadow: `0 0 transparent, 0 0 transparent, 0 0 transparent, 0 0 0 4px var(--color-bg), ${r.float}`,
     transitionProperty: 'transform, translate, scale, rotate',
     transitionDuration: motion.fast,
     transitionTimingFunction: motion.ease,
@@ -160,6 +160,6 @@ const s = stylex.create({
     outlineOffset: { default: null, ':focus-visible': 2 },
     outlineColor: { default: null, ':focus-visible': c.accent },
   },
-  subOn: { backgroundColor: c.bg, color: c.fg, boxShadow: '0 0 #0000, 0 0 #0000, 0 0 #0000, 0 0 #0000, 0 1px 3px 0 #0000001a, 0 1px 2px -1px #0000001a' },
+  subOn: { backgroundColor: c.bg, color: c.fg, boxShadow: '0 0 transparent, 0 0 transparent, 0 0 transparent, 0 0 transparent, 0 1px 3px 0 #0000001a, 0 1px 2px -1px #0000001a' },
   subOff: { color: { default: c.muted, ':hover': { default: null, [bp.hover]: c.fg } } },
 })

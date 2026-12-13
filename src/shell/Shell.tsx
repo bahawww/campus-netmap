@@ -425,7 +425,7 @@ function StatusPill() {
       >
         <span {...stylex.props(sh.inlineFlex, pending && sh.hidden)}><StatusDot variant={tone} label={label} /></span>
         {/* Selama sumber belum diketahui, lebar dicadangkan untuk label kunjungan terakhir (::after tanpa teks DOM), jadi topbar tidak bergeser dan tidak ada celah sesudahnya */}
-        <span {...stylex.props(sh.rsv)} style={{ '--status-rsv': JSON.stringify(pending ? lastLabel : label) } as CSSProperties}>
+        <span {...stylex.props(sh.rsv)} style={{ '--rsv-label': JSON.stringify(pending ? lastLabel : label) } as CSSProperties}>
           <span {...stylex.props(sh.cell, sh.hideSm, pending && sh.hidden)}>{label}</span>
           {/* M6: di ponsel titik tetap diberi teks pendek (Live, Contoh), bukan titik saja */}
           <span aria-hidden="true" {...stylex.props(sh.cell, sh.showSmOnly, pending && sh.hidden)}>{conn.short}</span>
@@ -835,7 +835,7 @@ const sh = stylex.create({
     color: { default: c.muted, ':hover': { default: null, [bp.hover]: c.fg } },
   },
   avatarBtn: { display: 'inline-flex', width: { default: '2rem', [bp.coarse]: '2.75rem' }, height: { default: '2rem', [bp.coarse]: '2.75rem' }, flexShrink: 0, cursor: 'pointer', alignItems: 'center', justifyContent: 'center', borderRadius: 'calc(infinity * 1px)' },
-  avatarOn: { boxShadow: '0 0 #0000, 0 0 #0000, 0 0 #0000, 0 0 0 2px var(--color-accent), 0 0 #0000' },
+  avatarOn: { boxShadow: '0 0 transparent, 0 0 transparent, 0 0 transparent, 0 0 0 2px var(--color-accent), 0 0 transparent' },
   avatarOff: { backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface } } },
   pill: {
     display: 'inline-flex',
@@ -852,9 +852,9 @@ const sh = stylex.create({
     color: { default: c.muted, ':hover': { default: null, [bp.hover]: c.fg } },
   },
   pillErr: { color: { default: c.error, ':hover': { default: null, [bp.hover]: c.fg } } },
-  rsv: { display: 'grid', '::after': { content: 'var(--status-rsv)', visibility: 'hidden', gridColumnStart: 1, gridRowStart: 1, display: { default: null, [bp.maxSm]: 'none' } } },
+  rsv: { display: 'grid', '::after': { content: 'var(--rsv-label)', visibility: 'hidden', gridColumnStart: 1, gridRowStart: 1, display: { default: null, [bp.maxSm]: 'none' } } },
   cell: { gridColumnStart: 1, gridRowStart: 1 },
-  pop: { position: 'absolute', top: '100%', right: { default: 0, [bp.lg]: 'auto' }, left: { default: null, [bp.lg]: 0 }, zIndex: 40, marginTop: '0.5rem', width: '18rem', maxWidth: 'calc(100vw - 24px)', borderRadius: r.card, borderWidth: 1, borderStyle: 'solid', borderColor: c.border, backgroundColor: c.bg, padding: '1rem', color: c.fg, boxShadow: `0 0 #0000, 0 0 #0000, 0 0 #0000, 0 0 #0000, ${r.float}` },
+  pop: { position: 'absolute', top: '100%', right: { default: 0, [bp.lg]: 'auto' }, left: { default: null, [bp.lg]: 0 }, zIndex: 40, marginTop: '0.5rem', width: '18rem', maxWidth: 'calc(100vw - 24px)', borderRadius: r.card, borderWidth: 1, borderStyle: 'solid', borderColor: c.border, backgroundColor: c.bg, padding: '1rem', color: c.fg, boxShadow: `0 0 transparent, 0 0 transparent, 0 0 transparent, 0 0 transparent, ${r.float}` },
   popHead: { marginBottom: '0.75rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', paddingBottom: '0.5rem' },
   desc: { marginBottom: '0.75rem', color: c.muted },
   dl: { display: 'flex', flexDirection: 'column', gap: '0.5rem' },

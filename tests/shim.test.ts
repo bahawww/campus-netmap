@@ -18,6 +18,7 @@ const HEX_ALLOWLIST = new Set([
   'src/basemap.ts',
   'src/deviceIcons.ts',
   'src/ui.ts',
+  'src/shell/BottomNav.tsx', // shadow-sm segmen sub-menu: warna 10% hitam persis seperti Tailwind
   // keluaran generate `astryx theme` (sumber: themes/netmap/*.json, di-regenerasi, bukan diedit tangan)
   'src/themes/netmap/netmap.css',
   'src/themes/netmap/netmap.js',
