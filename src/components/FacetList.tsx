@@ -38,7 +38,7 @@ const styles = stylex.create({
     },
     fontSize: 12,
     color: colorVars['--color-accent'],
-    background: 'none',
+    backgroundColor: 'transparent',
     borderWidth: 0,
     cursor: 'pointer',
     paddingInline: spacingVars['--spacing-1'],
