@@ -39,10 +39,12 @@ function violations(kind: 'scale' | 'full', skipPending = true): string[] {
 }
 
 describe('aturan sudut (docs/ui-radius.md)', () => {
-  it('token radius di tokens.css tepat chip 4, inset 6, ctl 8, card 12, frame 16', () => {
+  it('radius: chip 4 dan frame 16 di tokens.css; inset 6, ctl 8, card 12 dari tema Astryx', () => {
     const css = readFileSync('src/formwork/tokens.css', 'utf8')
-    const defs = Object.fromEntries([...css.matchAll(/--radius-([a-z0-9]+):\s*([\d.]+px)/g)].map((m) => [m[1], m[2]]))
-    expect(defs).toEqual({ chip: '4px', inset: '6px', ctl: '8px', card: '12px', frame: '16px' })
+    const defs = Object.fromEntries([...css.matchAll(/--radius-([a-z0-9]+):\s*([^;]+);/g)].map((m) => [m[1], m[2]]))
+    expect(defs).toEqual({ chip: '4px', frame: '16px', inset: 'var(--radius-inner)', ctl: 'var(--radius-element)', card: 'var(--radius-container)' })
+    const theme = readFileSync('src/themes/netmap/netmap.css', 'utf8')
+    for (const [name, px] of [['inner', '6px'], ['element', '8px'], ['container', '12px']]) expect(theme).toContain(`--radius-${name}: ${px};`)
   })
 
   it('tidak ada rounded-[...] arbitrer, bawaan Tailwind (rounded, sm..3xl), atau varian sisi/sudut', () => {

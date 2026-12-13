@@ -5,8 +5,9 @@ import { webmcpFormProps, webmcpParamProps } from '../webmcp'
 
 // Tombol ganti lantai, lantai tertinggi di atas (pola umum peta indoor).
 // `right` (px): editor desktop menggeser rail ke kiri kolom Properti, satu kolom dengan kontrol kamera; 156 px atas/bawah bebas untuk kontrol & dok.
+// `below` (px): tanpa panel Properti kontrol kamera turun di bawah bilah atas, rail mulai di bawahnya.
 // `mobileEdit`: editor ponsel, di bawah bilah atas (52 + 12 + jarak) dan menyisakan ruang untuk dok alat di bawah.
-export default function FloorSwitcher({ floors, right, mobileEdit }: { floors: Floor[]; right?: number; mobileEdit?: boolean }) {
+export default function FloorSwitcher({ floors, right, below, mobileEdit }: { floors: Floor[]; right?: number; below?: number; mobileEdit?: boolean }) {
   const level = useMapStore((s) => s.level)
   const setLevel = useMapStore((s) => s.setLevel)
   return (
@@ -22,7 +23,7 @@ export default function FloorSwitcher({ floors, right, mobileEdit }: { floors: F
         description: 'Switch the active building floor level on the indoor campus map.',
         autoSubmit: true,
       })}
-      style={mobileEdit ? { top: 76, translate: 'none', maxHeight: 'max(calc(100% - 76px - 13rem), 5.75rem)' } : right === undefined ? undefined : { right, maxHeight: 'calc(100% - 312px)' }}
+      style={mobileEdit ? { top: 76, translate: 'none', maxHeight: 'max(calc(100% - 76px - 13rem), 5.75rem)' } : right === undefined ? undefined : below ? { right, top: below, translate: 'none', maxHeight: `max(calc(100% - ${below + 156}px), 5.75rem)` } : { right, maxHeight: 'calc(100% - 312px)' }}
       className={cx(floating, 'absolute top-1/2 right-3 z-6 flex max-h-[70%] -translate-y-1/2 flex-col overflow-hidden max-[700px]:top-39 max-[700px]:max-h-[calc(100%-10.5rem)] max-[700px]:translate-y-0')}
     >
       <select

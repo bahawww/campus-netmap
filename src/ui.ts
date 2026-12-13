@@ -14,14 +14,10 @@ export const textOn = (hex: string) => {
 // Isian native (token peran saja): kontrol per-ketik di editor tetap native
 const FIELD = 'min-w-0 w-full rounded-ctl border border-(--color-border-strong) bg-(--color-bg) text-(--color-fg) placeholder:text-(--color-subtle) transition-[background-color,border-color,color] duration-(--motion-dur-fast) ease-(--motion-ease-out) motion-reduce:transition-none enabled:hover:border-(--color-fg)/70 focus-visible:border-(--color-accent) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:border-(--color-border) disabled:bg-(--color-surface) disabled:text-(--color-subtle) disabled:opacity-70 pointer-coarse:min-h-11 aria-invalid:border-(--color-error) aria-invalid:bg-(--color-surface-error)/30 aria-invalid:focus-visible:outline-(--color-error)'
 export const floating = 'map-float'
-export const input = cx(FIELD, 'h-8 px-3 text-body')
-export const inputSm = cx(FIELD, 'h-7 px-2.5 text-caption')
+export const input = cx(FIELD, 'h-ctl px-3 text-body')
 export const select = cx(input, 'cursor-pointer')
 export const check = 'size-4 shrink-0 cursor-pointer accent-(--color-accent)'
 export const range = 'w-full cursor-pointer accent-(--color-accent)'
-
-// Panel kiri (sidebar)
-export const panel = 'h-full w-full overflow-y-auto border-r border-(--color-border) bg-(--color-bg) px-5 pt-4 pb-8 text-(--color-fg) max-[700px]:border-t max-[700px]:border-r-0'
 
 // Teks
 export const hint = 'text-caption leading-relaxed text-(--color-muted)'
@@ -38,7 +34,6 @@ export const tools = 'my-2 flex flex-wrap gap-2 [&>button]:flex-1'
 export const grid2 = 'grid grid-cols-2 gap-x-2'
 
 // Daftar yang bisa diklik
-export const list = 'm-0 list-none p-0'
 export const item = (sel = false) => cx('cursor-pointer rounded-ctl px-3 py-2 text-body transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out)', sel ? 'bg-(--color-surface-accent) text-(--color-accent) ring-1 ring-(--color-accent)/30' : 'text-(--color-fg) hover:bg-(--color-surface)')
 export const sub = 'mt-0.5 block text-caption text-(--color-muted)'
 

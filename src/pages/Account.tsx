@@ -1,6 +1,10 @@
-// Akun saya: profil, izin peran, ganti kata sandi (WebMCP change_password), dan keluar. Satu-satunya tempat tombol Keluar.
-import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Check, LogOut, Minus } from '../icons'
+// Akun saya: profil, izin peran, ganti kata sandi (WebMCP change_password), dan keluar. Keluar juga ada di menu avatar topbar.
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import * as stylex from '@stylexjs/stylex'
+import { colorVars, radiusVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex'
+import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog'
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
+import { Check, Lock, LogOut, Minus, Monitor, Moon, ShieldCheck, Sun, UserRound } from '../icons'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Badge } from '@astryxdesign/core/Badge'
 import { Button } from '@astryxdesign/core/Button'
@@ -10,13 +14,15 @@ import { authed } from '../live'
 import Shell from '../shell/Shell'
 import { cx } from '../ui'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
-import { PageHeader } from '../components/PageHeader'
+import { usePhone } from '../shell/phone'
+import { useTheme, type ThemeMode } from '../theme'
+import { mq } from '../styles/app.stylex'
 import { toast, useToastStore } from '../toast'
+import { AgentTokens } from '../account/AgentTokens'
 import { Avatar } from '../account/Avatar'
 import { PasswordInput } from '../account/PasswordInput'
-import { PERMS, ROLE, toneVariant } from '../account/roles'
-import { SettingRow } from '../account/SettingRow'
-import { firstInvalid, pwErrors } from '../account/validate'
+import { PERMS, ROLE } from '../account/roles'
+import { firstInvalid, PW_MIN, pwErrors } from '../account/validate'
 import { webmcpFormProps } from '../webmcp'
 import { onLinkClick } from '../router'
 
@@ -28,16 +34,23 @@ const errFor = (m: string): PwErr => (m.includes('sekarang') ? { old: m } : m.in
 
 export default function Account() {
   const { name, username, role } = useMe()
-  const [open, setOpen] = useState(true)
+  const [open, setOpen] = useState(false) // dialog ganti sandi
   const [draft, setDraft] = useState<PwDraft | null>(null) // isian yang dikembalikan saat gagal; dikosongkan setelah sukses
   const [errs, setErrs] = useState<PwErr>({})
+  const [pw, setPw] = useState<PwDraft>({ old: '', pass: '', confirm: '' }) // isian terkini, hanya untuk mengaktifkan tombol
+  const pwValid = !firstInvalid(pwErrors(pw), ['old', 'pass', 'confirm'])
   const [failCount, setFailCount] = useState(0)
   const [sending, setSending] = useState(false) // request sandi masih jalan: baris diberi garis putus
   const formRef = useRef<HTMLFormElement>(null)
+  const [formKey, setFormKey] = useState(0) // form selalu terpasang (tool WebMCP change_password); kunci baru = isian bersih
+  const toggle = (next: boolean) => {
+    setOpen(next)
+    if (!next) { setPw({ old: '', pass: '', confirm: '' }); setErrs({}); setDraft(null); setFormKey((k) => k + 1) }
+  }
 
   // Fokus ke sandi lama setelah form dibuka lagi karena gagal
   useEffect(() => {
-    if (failCount) (formRef.current?.elements.namedItem('old') as HTMLInputElement | null)?.focus()
+    if (failCount) requestAnimationFrame(() => (formRef.current?.elements.namedItem('old') as HTMLInputElement | null)?.focus())
   }, [failCount])
 
   // Form langsung tertutup dan sukses langsung diberi tahu; request jalan di belakang
@@ -47,7 +60,9 @@ export default function Account() {
     setSending(false)
     toast.error(message, { action: { label: 'Coba lagi', onClick: () => start(d) } })
     setDraft(d)
+    setPw(d)
     setErrs(errFor(message))
+    setFormKey((k) => k + 1) // isian lama dipasang lagi
     setOpen(true)
     setFailCount((n) => n + 1)
   }
@@ -55,7 +70,7 @@ export default function Account() {
   const send = async (d: PwDraft) => {
     try {
       const r = authed(await fetch('/api/account/password', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ old: d.old, pass: d.pass }) }))
-      const res = r.headers.get('content-type')?.includes('json') ? ((await r.json()) as { ok: boolean; message: string }) : { ok: false, message: `Gagal mengganti sandi (${r.status})` }
+      const res = r.headers.get('content-type')?.includes('json') ? ((await r.json()) as { ok: boolean; message: string }) : { ok: false, message: `Gagal mengganti kata sandi (${r.status})` }
       if (res.ok) { setDraft(null); return location.assign('/login') } // semua sesi akun ini sudah dicabut server
       fail(d, res.message)
     } catch {
@@ -71,42 +86,70 @@ export default function Account() {
     const bad = pwErrors(d)
     setErrs(bad)
     const first = firstInvalid(bad, ['old', 'pass', 'confirm'])
-    if (first) return (formRef.current?.elements.namedItem(first) as HTMLInputElement | null)?.focus()
+    if (first) {
+      const focus = () => (formRef.current?.elements.namedItem(first) as HTMLInputElement | null)?.focus()
+      if (open) return focus()
+      setPw(d)
+      setOpen(true) // tool WebMCP bisa mengisi saat dialog tertutup: buka supaya galatnya terlihat
+      return void requestAnimationFrame(focus)
+    }
     start(d)
   }
 
   function start(d: PwDraft) {
     setErrs({})
-    setOpen(false)
+    toggle(false)
     setSending(true)
-    okToast.current = toast.success('Password diganti')
+    okToast.current = toast.success('Kata sandi diganti')
     void send(d)
   }
 
+  const phone = usePhone()
+  const allowed = PERMS.filter((p) => !!role && p.roles.includes(role)).length
+  const [permsOpen, setPermsOpen] = useState(false)
+  const theme = useTheme((s) => s.mode)
+  const setTheme = useTheme((s) => s.setMode)
+  const hint = pw.pass && pw.pass.length < PW_MIN ? `Minimal ${PW_MIN} karakter. Sekarang ${pw.pass.length} karakter.` : undefined
+
   return (
     <Shell crumbs={[{ label: 'NetTwin Kampus', href: '/' }, { label: 'Akun saya' }]}>
-      <div className="flex max-w-4xl flex-col gap-8">
-        <PageHeader title="Akun saya" subtitle="Profil, izin, dan keamanan akun yang sedang masuk." />
-
-        <div className="flex items-center gap-4">
+      <div {...stylex.props(st.page)}>
+        <header {...stylex.props(st.hero)}>
           {username ? <Avatar name={name} seed={username} size="lg" /> : <span className="inline-flex overflow-hidden rounded-full"><Skeleton width={64} height={64} radius={0} /></span>}
           <div className="flex min-w-0 flex-col gap-1">
-            <span className="truncate text-title font-title text-(--color-fg)" title={name}>{name}</span>
-            <span className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-caption text-(--color-muted)">@{username || '…'}</span>
-              {role && <Badge variant={toneVariant(ROLE[role].tone)} label={ROLE[role].label} />}
+            <h1 className="truncate text-page font-title text-(--color-fg)" title={name}>{name}</h1>
+            <span className="flex flex-wrap items-center gap-2 text-caption text-(--color-muted)">
+              <span className="font-mono">@{username || '…'}</span>
+              {role && <><Badge variant="neutral" label={ROLE[role].label} /><span>{allowed} dari {PERMS.length} izin</span></>}
             </span>
           </div>
-        </div>
+        </header>
 
-        {/* Garis rambut bawaan nyaris tak terlihat di permukaan konten non-bleed; pakai warna border sampai token W0 diperbaiki */}
-        <div className="flex flex-col divide-rule rule-t pt-6">
-          <SettingRow title="Peran dan izin" desc={role ? `${ROLE[role].desc} Peran hanya bisa diubah oleh admin.` : 'Peran hanya bisa diubah oleh admin.'}>
-            <ul className="flex flex-col gap-2">
+        <Section icon={<ShieldCheck aria-hidden="true" className="size-4" />} title="Keamanan">
+          <Row label="Kata sandi">
+            <Value main="Terpasang" sub="Menggantinya mengeluarkan semua sesi." />
+            <span data-pending={sending ? 'pending' : undefined}><Button variant="secondary" size="sm" label="Ganti" onClick={() => setOpen(true)} /></span>
+          </Row>
+          <Row label="Token akses agen"><div className="min-w-0 flex-1"><AgentTokens viewer={role === 'viewer'} /></div></Row>
+          <Row label="Sesi">
+            <Value main="Perangkat ini" sub={thisBrowser()} />
+            <Button href="/logout" variant="secondary" size="sm" label="Keluar" icon={<LogOut aria-hidden="true" />} />
+          </Row>
+        </Section>
+
+        <Section icon={<UserRound aria-hidden="true" className="size-4" />} title="Profil">
+          <Row label="Nama tampil"><Value main={name} /></Row>
+          <Row label="Username"><Value main={<span className="font-mono">@{username || '…'}</span>} /><span className="inline-flex items-center gap-1.5 text-caption text-(--color-muted)"><Lock aria-hidden="true" className="size-3.5" />Tidak bisa diubah</span></Row>
+          <Row label="Peran dan izin">
+            <Value main={role ? `${ROLE[role].label}, ${allowed} dari ${PERMS.length} izin` : '…'} sub="Diubah oleh admin di halaman Akses." />
+            <Button variant="secondary" size="sm" label={permsOpen ? 'Sembunyikan' : 'Lihat izin'} aria-expanded={permsOpen} onClick={() => setPermsOpen((v) => !v)} />
+          </Row>
+          {permsOpen && (
+            <ul {...stylex.props(st.perms)}>
               {PERMS.map((p) => {
                 const ok = !!role && p.roles.includes(role)
                 return (
-                  <li key={p.label} className={cx('flex items-center gap-3 text-body', ok ? 'text-(--color-fg)' : 'text-(--color-subtle)')}>
+                  <li key={p.label} className={cx('flex items-center gap-2 text-body', ok ? 'text-(--color-fg)' : 'text-(--color-subtle)')}>
                     {ok ? <Check aria-hidden="true" className="size-4 shrink-0 text-(--color-success)" /> : <Minus aria-hidden="true" className="size-4 shrink-0" />}
                     {p.label}
                     <span className="sr-only">{ok ? '(diizinkan)' : '(tidak diizinkan)'}</span>
@@ -114,42 +157,88 @@ export default function Account() {
                 )
               })}
             </ul>
-          </SettingRow>
-
-          <SettingRow title="Kata sandi" desc="Minimal 8 karakter. Setelah diganti, semua sesi akun ini keluar dan Anda masuk lagi dengan sandi baru.">
-            {open ? (
-              <form
-                ref={formRef}
-                onSubmit={changePassword}
-                className="flex max-w-md flex-col gap-3"
-                {...webmcpFormProps({ name: 'change_password', description: "Change the current user's password." })}
-              >
-                <FormLayout>
-                  <PasswordInput label="Sandi sekarang" name="old" autoComplete="current-password" defaultValue={draft?.old} error={errs.old} />
-                  <PasswordInput label="Sandi baru" name="pass" autoComplete="new-password" defaultValue={draft?.pass} error={errs.pass} />
-                  <PasswordInput label="Ulangi sandi baru" name="confirm" autoComplete="new-password" defaultValue={draft?.confirm} error={errs.confirm} />
-                </FormLayout>
-                {errs.form && <Banner status="error" title={errs.form} />}
-                <Button type="submit" variant="primary" size="sm" label="Ganti kata sandi" className="self-start" />
-              </form>
-            ) : (
-              <span data-pending={sending ? 'pending' : undefined} className="self-start">
-                <Button variant="secondary" size="sm" label="Ganti kata sandi" onClick={() => setOpen(true)} />
-              </span>
-            )}
-          </SettingRow>
-
-          {role === 'admin' && (
-            <SettingRow className="lg:hidden" title="Akses" desc="Kelola pengguna dan peran.">
-              <Button href="/akses" onClick={onLinkClick} variant="secondary" size="sm" label="Buka Akses" />
-            </SettingRow>
           )}
+        </Section>
 
-          <SettingRow title="Sesi" desc="Keluar dari NetTwin di perangkat ini.">
-            <Button href="/logout" variant="secondary" size="sm" label="Keluar" icon={<LogOut aria-hidden="true" />} />
-          </SettingRow>
-        </div>
+        <Section icon={<Sun aria-hidden="true" className="size-4" />} title="Tampilan">
+          <Row label="Tema">
+            <SegmentedControl label="Tema" size="sm" value={theme} onChange={(v) => setTheme(v as ThemeMode)}>
+              <SegmentedControlItem value="light" label="Terang" icon={<Sun aria-hidden="true" className="size-4" />} />
+              <SegmentedControlItem value="dark" label="Gelap" icon={<Moon aria-hidden="true" className="size-4" />} />
+              <SegmentedControlItem value="system" label="Sistem" icon={<Monitor aria-hidden="true" className="size-4" />} />
+            </SegmentedControl>
+          </Row>
+        </Section>
+
+        {role === 'admin' && (
+          <div className="lg:hidden"><Button href="/akses" onClick={onLinkClick} variant="secondary" size="sm" label="Buka Akses" /></div>
+        )}
       </div>
+
+      <Dialog isOpen={open} onOpenChange={toggle} purpose="form" width={420} variant={phone ? 'fullscreen' : 'standard'}>
+        <DialogHeader title="Ganti kata sandi" subtitle={`Setelah diganti, semua sesi akun ini keluar, termasuk ${phone ? 'ponsel' : 'perangkat'} ini. Anda masuk lagi dengan kata sandi baru.`} onOpenChange={toggle} />
+        <form key={formKey} ref={formRef} onSubmit={changePassword} className="flex flex-col gap-4 p-4" {...webmcpFormProps({ name: 'change_password', description: "Change the current user's password." })}>
+          <FormLayout>
+            <PasswordInput label="Kata sandi sekarang" name="old" autoComplete="current-password" defaultValue={draft?.old} error={errs.old} onValue={(v) => setPw((p) => ({ ...p, old: v }))} />
+            <PasswordInput label="Kata sandi baru" name="pass" autoComplete="new-password" defaultValue={draft?.pass} error={errs.pass ?? hint} onValue={(v) => setPw((p) => ({ ...p, pass: v }))} />
+            <PasswordInput label="Ulangi kata sandi baru" name="confirm" description="Harus sama dengan kata sandi baru." autoComplete="new-password" defaultValue={draft?.confirm} error={errs.confirm} onValue={(v) => setPw((p) => ({ ...p, confirm: v }))} />
+          </FormLayout>
+          {errs.form && <Banner status="error" title={errs.form} />}
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" label="Batal" onClick={() => toggle(false)} />
+            {/* Aktif hanya bila ketiga isian valid (H25) */}
+            <Button type="submit" variant="primary" label="Ganti kata sandi" isDisabled={!pwValid} />
+          </div>
+        </form>
+      </Dialog>
     </Shell>
   )
 }
+
+// Peramban dan sistem perangkat ini, cukup untuk mengenali sesi sendiri
+function thisBrowser() {
+  const ua = typeof navigator === 'undefined' ? '' : navigator.userAgent
+  const b = /Edg\//.test(ua) ? 'Edge' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Peramban'
+  const os = /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iOS' : /Windows/.test(ua) ? 'Windows' : /Mac OS/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : ''
+  return os ? `${b} di ${os}` : b
+}
+
+function Section({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
+  return (
+    <section aria-label={title} {...stylex.props(st.card)}>
+      <h2 {...stylex.props(st.cardHead)}>{icon}{title}</h2>
+      {children}
+    </section>
+  )
+}
+const Row = ({ label, children }: { label: string; children: ReactNode }) => (
+  <div {...stylex.props(st.row)}>
+    <span {...stylex.props(st.rowLabel)}>{label}</span>
+    <div {...stylex.props(st.rowBody)}>{children}</div>
+  </div>
+)
+const Value = ({ main, sub }: { main: ReactNode; sub?: string }) => (
+  <span className="flex min-w-0 flex-1 flex-col">
+    <span className="truncate text-body font-title text-(--color-fg)">{main}</span>
+    {sub && <span className="text-caption text-(--color-muted)">{sub}</span>}
+  </span>
+)
+
+const st = stylex.create({
+  page: { display: 'flex', flexDirection: 'column', gap: spacingVars['--spacing-4'], maxWidth: 760, width: '100%', marginInline: 'auto' },
+  hero: { display: 'flex', alignItems: 'center', gap: spacingVars['--spacing-4'] },
+  card: { borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-border'], borderRadius: radiusVars['--radius-container'], overflow: 'hidden' },
+  cardHead: { display: 'flex', alignItems: 'center', gap: spacingVars['--spacing-2'], margin: 0, paddingBlock: spacingVars['--spacing-3'], paddingInline: spacingVars['--spacing-4'], fontSize: 13, fontWeight: 600 },
+  row: {
+    display: 'grid', gridTemplateColumns: { default: '180px minmax(0, 1fr)', [mq.phone]: 'minmax(0, 1fr)' }, alignItems: 'center',
+    columnGap: spacingVars['--spacing-4'], rowGap: spacingVars['--spacing-1'],
+    paddingBlock: spacingVars['--spacing-3'], paddingInline: spacingVars['--spacing-4'],
+    borderTopWidth: 1, borderTopStyle: 'solid', borderTopColor: colorVars['--color-border'],
+  },
+  rowLabel: { fontSize: 13, color: colorVars['--color-text-secondary'] },
+  rowBody: { display: 'flex', alignItems: 'center', gap: spacingVars['--spacing-3'], minWidth: 0 },
+  perms: {
+    display: 'grid', gridTemplateColumns: { default: '1fr 1fr', [mq.phone]: '1fr' }, gap: spacingVars['--spacing-2'],
+    margin: 0, listStyle: 'none', paddingBlockEnd: spacingVars['--spacing-4'], paddingInlineStart: { default: 212, [mq.phone]: spacingVars['--spacing-4'] }, paddingInlineEnd: spacingVars['--spacing-4'],
+  },
+})

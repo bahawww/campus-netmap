@@ -1,6 +1,7 @@
 // Detail perangkat kanonis, dirender di panel kanan halaman Perangkat (/perangkat/:id): identitas, status alarm aktif,
 // telemetri, analisis AI adaptif, lokasi di digital twin (tanpa membocorkan seleksi global ke /digital-twin), info perangkat,
 // port SNMP, dan rekomendasi. Satu kolom: lebar panel tergantung layar, bukan tata letak 12 kolom.
+import { DataState } from '../components/DataState'
 import { Fragment, useCallback, useEffect, useState, type AnchorHTMLAttributes } from 'react'
 import { MapProvider } from 'react-map-gl/maplibre'
 import { ArrowRight, Check, Copy, Map as MapIcon } from '../icons'
@@ -21,8 +22,10 @@ import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Table } from '@astryxdesign/core/Table'
 import { Tab, TabList } from '@astryxdesign/core/TabList'
+import { DeviceConsole } from '../components/DeviceConsole'
+import { usePhone } from '../shell/phone'
 import { toast } from '../toast'
-import { useDataStore } from '../dataStore'
+import { retryData, useDataStore } from '../dataStore'
 import { AreaChart } from '../formwork/AreaChart'
 import { type Tone } from '../formwork/styles'
 import { Panel } from '../components/Panel'
@@ -32,10 +35,11 @@ import { authed } from '../live'
 import { useMetrics } from '../metrics/client'
 import type { DeviceDetail as Detail, Health } from '../metrics/types'
 import { nearlyFull, portUsage } from '../ports'
-import { onLinkClick } from '../router'
+import { onLinkClick, useQueryState } from '../router'
 import { useMapStore } from '../store'
 import { cx } from '../ui'
 import { num, pct, unit } from '../format'
+import { alarmKindLabel, stripCopy } from '../labels'
 
 // Tautan untuk Button Astryx: tetap navigasi SPA dengan transisi tampilan
 const SpaLink = (props: AnchorHTMLAttributes<HTMLAnchorElement>) => <a {...props} onClick={(e) => onLinkClick(e, { transition: true })} />
@@ -107,6 +111,7 @@ function useSettled(key: string, ms: number) {
 
 function Location({ id, d }: { id: string; d: Detail }) {
   const data = useDataStore((s) => s.data)
+  const dataErr = useDataStore((s) => s.error)
   const settled = useSettled(id, 250)
   const f = data?.devices.features.find((x) => x.properties.id === id)
   const fId = f?.properties.id
@@ -144,7 +149,7 @@ function Location({ id, d }: { id: string; d: Detail }) {
   return (
     <Panel
       title="Lokasi di digital twin"
-      subtitle={`${d.device.buildingName} ${d.device.floorName}${d.device.room ? `, ${d.device.room}` : ''}`}
+      subtitle={`${stripCopy(d.device.buildingName)} ${stripCopy(d.device.floorName)}${d.device.room ? `, ${stripCopy(d.device.room)}` : ''}`}
       footer={
         <Button size="sm" variant="ghost" label="Buka di peta penuh" href={href} as={SpaLink} endContent={<ArrowRight aria-hidden="true" className="size-4 shrink-0" />} />
       }
@@ -154,10 +159,19 @@ function Location({ id, d }: { id: string; d: Detail }) {
         style={{ viewTransitionName: 'netmap-map' }}
       >
         {!data || !settled ? (
-          <div role="status" aria-label="Memuat lokasi peta" className="h-full w-full">
-            <Skeleton height="100%" radius={2} />
-            <span className="sr-only">Memuat lokasi peta…</span>
-          </div>
+          <DataState
+            label="lokasi peta"
+            loading
+            error={dataErr}
+            onRetry={retryData}
+            className="m-3"
+            skeleton={
+              <div role="status" aria-label="Memuat lokasi peta" className="h-full w-full">
+                <Skeleton height="100%" radius={2} />
+                <span className="sr-only">Memuat lokasi peta…</span>
+              </div>
+            }
+          />
         ) : f ? (
           <MapProvider>
             <MapView {...data} preview initialCamera={{ center: f.geometry.coordinates as [number, number], zoom: 19.5 }} />
@@ -184,7 +198,7 @@ function PortSummary({ id, name }: { id: string; name: string }) {
           ? `${u.used}/${u.total}, sisa ${u.free}${u.over ? ' (kabel melebihi port)' : ''}`
           : u?.used
             ? `${u.used} kabel, kapasitas belum diisi`
-            : '-'}
+            : 'Belum dipetakan'}
       </span>
       {u?.total ? (
         <ProgressBar
@@ -202,6 +216,7 @@ function ActiveAlarmBanner({ id }: { id: string }) {
   const alarms = useAlarms((s) => s.active)
   const role = useMe((s) => s.role)
   const alarm = alarms.find((a) => a.device === id && a.state !== 'resolved')
+  const phone = usePhone()
   const pend = usePending((s) => s.ops.find((o) => o.target === `alarm:${alarm?.id}`))
   if (!alarm) return null
 
@@ -217,6 +232,13 @@ function ActiveAlarmBanner({ id }: { id: string }) {
   const failed = pend?.status === 'failed'
   const title = open ? 'Alarm terbuka' : alarm.suppressed ? 'Diredam pemeliharaan' : `Ditangani${alarm.ack_by ? ` oleh ${alarm.ack_by}` : ''}`
 
+  const actions = (
+    <span className="flex flex-wrap items-center gap-2">
+      {open && canEdit(role) && <Button size="sm" variant="primary" label="Tangani" onClick={handleAck} />}
+      <Button size="sm" variant="secondary" label="Buka di Alarm" href="/alarm" as={SpaLink} />
+    </span>
+  )
+
   return (
     <div role="region" data-pending={pend?.status} aria-label="Status alarm perangkat">
       <Banner
@@ -225,16 +247,13 @@ function ActiveAlarmBanner({ id }: { id: string }) {
         title={title}
         description={
           <span className="flex flex-col gap-1">
-            <span>{alarm.note || `Gangguan aktif (${alarm.kind})`}</span>
+            <span>{alarm.note || `Gangguan aktif (${alarmKindLabel(alarm.kind)})`}</span>
             {failed && <span className="text-(--color-error)">Gagal menandai ditangani: {pend?.error}</span>}
+            {/* Ponsel: tombol di bawah teks; di samping, judulnya tinggal selebar beberapa huruf */}
+            {phone && actions}
           </span>
         }
-        endContent={
-          <span className="flex flex-wrap items-center gap-2">
-            {open && canEdit(role) && <Button size="sm" variant="primary" label="Tangani" onClick={handleAck} />}
-            <Button size="sm" variant="secondary" label="Buka di Alarm" href="/alarm" as={SpaLink} />
-          </span>
-        }
+        endContent={phone ? undefined : actions}
       />
     </div>
   )
@@ -247,7 +266,7 @@ function Why({ d }: { d: Detail }) {
   const max = Math.max(...a.features.map((f) => f.value), 0.5)
   return (
     <Panel
-      title="Kenapa AI menandai perangkat ini?"
+      title="Kenapa perangkat ini ditandai?"
       subtitle={a.detail}
       meta={
         <span className="flex flex-col items-start @md:items-end">
@@ -296,10 +315,16 @@ function Why({ d }: { d: Detail }) {
 
 type PortRow = Detail['ports']['rows'][number]
 
+const PORT_PREVIEW = 5
+
 function Ports({ d, className }: { d: Detail; className?: string }) {
   const [filter, setFilter] = useState<'all' | 'issue'>('all')
+  const [expanded, setExpanded] = useState(false)
   const issueCount = d.ports.rows.filter((p) => p.status !== 'up' || p.errors !== '0').length
-  const rows = filter === 'issue' ? d.ports.rows.filter((p) => p.status !== 'up' || p.errors !== '0') : d.ports.rows
+  const filtered = filter === 'issue' ? d.ports.rows.filter((p) => p.status !== 'up' || p.errors !== '0') : d.ports.rows
+  // H17: lima baris pertama, lalu tombol Tampilkan semua (N) bila port lebih banyak
+  const rows = expanded ? filtered : filtered.slice(0, PORT_PREVIEW)
+  const more = filtered.length - rows.length
 
   return (
     <Panel
@@ -379,6 +404,16 @@ function Ports({ d, className }: { d: Detail; className?: string }) {
           />
         )}
       </div>
+      {(more > 0 || (expanded && filtered.length > PORT_PREVIEW)) && (
+        <div className="pt-3">
+          <Button
+            size="sm"
+            variant="ghost"
+            label={expanded ? 'Tampilkan lebih sedikit' : `Tampilkan semua (${filtered.length})`}
+            onClick={() => setExpanded((v) => !v)}
+          />
+        </div>
+      )}
       </div>
     </Panel>
   )
@@ -438,6 +473,10 @@ export default function DeviceDetailPane({ id, onClose }: { id: string; onClose:
   const { d, missing, error, retry } = useDetail(id)
   const maint = useAlarms((s) => s.maint)
   const [copied, setCopied] = useState(false)
+  // Konsol hanya untuk admin (server juga menolak selain admin)
+  const admin = useMe((st) => st.role) === 'admin'
+  const [tabParam, setTab] = useQueryState<'ringkasan' | 'konsol'>('tab', 'ringkasan', ['ringkasan', 'konsol'])
+  const tab = admin ? tabParam : 'ringkasan'
 
   const mapHref = `/digital-twin?node=${encodeURIComponent(id)}`
   const toMap = <Button size="md" variant="secondary" icon={<MapIcon aria-hidden="true" className="size-4" />} label="Lihat di peta" href={mapHref} as={SpaLink} />
@@ -504,7 +543,6 @@ export default function DeviceDetailPane({ id, onClose }: { id: string; onClose:
       )}
 
       <PageHeader
-        as="h2"
         title={
           <span className="inline-flex min-w-0 items-center gap-2.5">
             <DeviceIcon type={d.device.type} className="size-5 shrink-0" />
@@ -529,8 +567,9 @@ export default function DeviceDetailPane({ id, onClose }: { id: string; onClose:
               <span className="text-caption">tanpa IP</span>
             )}
             <Meta
-              className="flex-1"
-              items={[d.info.role, `${d.device.buildingName} ${d.device.floorName}`, d.device.room]}
+              // M7: lokasi boleh dua baris di ponsel (pindah utuh, bukan patah di tengah kata); H16: tanpa akhiran (salin)
+              className="flex-1 max-sm:flex-wrap max-sm:[&>span]:shrink max-sm:[&>span]:whitespace-normal"
+              items={[d.info.role, `${stripCopy(d.device.buildingName)} ${stripCopy(d.device.floorName)}`, stripCopy(d.device.room)]}
             />
           </span>
         }
@@ -539,6 +578,14 @@ export default function DeviceDetailPane({ id, onClose }: { id: string; onClose:
 
       <ActiveAlarmBanner id={id} />
 
+      {admin && (
+        <TabList role="tablist" aria-label="Bagian detail perangkat" value={tab} onChange={(v) => setTab(v as 'ringkasan' | 'konsol')}>
+          <Tab value="ringkasan" label="Ringkasan" />
+          <Tab value="konsol" label="Konsol" />
+        </TabList>
+      )}
+
+      {tab === 'konsol' ? <DeviceConsole key={id} id={id} name={d.device.name} /> : (<>
       <StatStrip
         fit
         label={`Ringkasan ${d.device.name}`}
@@ -583,9 +630,9 @@ export default function DeviceDetailPane({ id, onClose }: { id: string; onClose:
         <ListRow
           role="status"
           className="rounded-card bg-(--color-surface) px-4 py-3"
-          lead={<StatusDot variant="success" label="AI normal" />}
+          lead={<StatusDot variant="success" label="Pola normal" />}
           title={`Tidak ada anomali di atas ambang ${num(0.8, 2)}`}
-          meta={<Meta items={['AI normal', 'Pemantauan trafik, latensi, dan pola klien aktif']} />}
+          meta={<Meta items={['Pola normal', 'Pemantauan trafik, latensi, dan pola klien aktif']} />}
         />
       )}
 
@@ -604,6 +651,7 @@ export default function DeviceDetailPane({ id, onClose }: { id: string; onClose:
           <PortSummary id={id} name={d.device.name} />
         </MetadataList>
       </Panel>
+      </>)}
     </div>
   )
 }

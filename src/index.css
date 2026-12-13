@@ -18,11 +18,12 @@
   :root {
     color-scheme: light;
   }
+  .dark { color-scheme: dark; }
   html, body, #root { height: 100%; }
   html, body { overflow-x: clip; }
-  body { background-color: var(--fw-bg); color: var(--fw-fg); @apply font-sans antialiased; text-wrap: pretty; }
-  :focus-visible { outline: 2px solid var(--fw-accent); outline-offset: 2px; }
-  ::selection { background: var(--fw-surface-accent); color: var(--fw-fg); }
+  body { background-color: light-dark(var(--color-background-surface), var(--color-background-body)); color: var(--color-text-primary); @apply font-sans antialiased; text-wrap: pretty; }
+  :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+  ::selection { background: var(--color-accent-muted); color: var(--color-text-primary); }
   h1, h2, h3, h4 { text-wrap: balance; }
   @media (prefers-reduced-motion: reduce) {
     *, ::before, ::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
@@ -48,39 +49,42 @@
 
 /* Permukaan terbalik (.on-ink): teks di atas --fw-ink selalu memakai --fw-on-ink di kedua mode */
 .on-ink {
-  color: var(--fw-on-ink);
+  color: light-dark(var(--color-background-surface), var(--color-text-primary));
 }
 
+/* Ikon H: Lucide stroke 1,75 di seluruh UI (atribut stroke-width bawaan 2 kalah oleh CSS) */
+.lucide { stroke-width: 1.75; }
+
 /* MapLibre: popup, kontrol, dan atribusi mengikuti token di kedua mode */
-.maplibregl-map .maplibregl-popup-content { @apply map-float; color: var(--fw-fg); } /* lebih spesifik dari maplibre-gl.css (dimuat belakangan, background putih) */
-.maplibregl-map [class*="maplibregl-popup-anchor-bottom"] .maplibregl-popup-tip { border-top-color: var(--fw-bg); }
-.maplibregl-map [class*="maplibregl-popup-anchor-top"] .maplibregl-popup-tip { border-bottom-color: var(--fw-bg); }
-.maplibregl-map .maplibregl-popup-anchor-left .maplibregl-popup-tip { border-right-color: var(--fw-bg); }
-.maplibregl-map .maplibregl-popup-anchor-right .maplibregl-popup-tip { border-left-color: var(--fw-bg); }
-.maplibregl-map .maplibregl-popup-close-button { color: var(--fw-muted); }
+.maplibregl-map .maplibregl-popup-content { @apply map-float; color: var(--color-text-primary); } /* lebih spesifik dari maplibre-gl.css (dimuat belakangan, background putih) */
+.maplibregl-map [class*="maplibregl-popup-anchor-bottom"] .maplibregl-popup-tip { border-top-color: light-dark(var(--color-background-surface), var(--color-background-body)); }
+.maplibregl-map [class*="maplibregl-popup-anchor-top"] .maplibregl-popup-tip { border-bottom-color: light-dark(var(--color-background-surface), var(--color-background-body)); }
+.maplibregl-map .maplibregl-popup-anchor-left .maplibregl-popup-tip { border-right-color: light-dark(var(--color-background-surface), var(--color-background-body)); }
+.maplibregl-map .maplibregl-popup-anchor-right .maplibregl-popup-tip { border-left-color: light-dark(var(--color-background-surface), var(--color-background-body)); }
+.maplibregl-map .maplibregl-popup-close-button { color: var(--color-text-secondary); }
 .maplibregl-map .maplibregl-ctrl.maplibregl-ctrl-attrib,
 .maplibregl-map .maplibregl-ctrl-attrib.maplibregl-compact,
-.maplibregl-map .maplibregl-ctrl-attrib.maplibregl-compact-show { background-color: var(--fw-bg); color: var(--fw-muted); }
-.maplibregl-map .maplibregl-ctrl-attrib a { color: var(--fw-fg); }
-.maplibregl-map .maplibregl-ctrl-attrib a:hover { color: var(--fw-accent); }
+.maplibregl-map .maplibregl-ctrl-attrib.maplibregl-compact-show { background-color: light-dark(var(--color-background-surface), var(--color-background-body)); color: var(--color-text-secondary); }
+.maplibregl-map .maplibregl-ctrl-attrib a { color: var(--color-text-primary); }
+.maplibregl-map .maplibregl-ctrl-attrib a:hover { color: var(--color-accent); }
 .maplibregl-map .maplibregl-ctrl-attrib-button { background-color: transparent; }
 /* Teks atribusi tak dilukis sebelum MapView melipatnya (foldAttribution menambah .nm-attrib-ready); tombol i tetap ada */
 .maplibregl-map .maplibregl-ctrl-attrib:not(.nm-attrib-ready) .maplibregl-ctrl-attrib-inner { display: none; }
 .dark .maplibregl-map .maplibregl-ctrl-attrib-button { filter: invert(1); }
-.react-flow__attribution { background: var(--fw-surface) !important; color: var(--fw-muted); }
-.react-flow__attribution a { color: var(--fw-muted); }
+.react-flow__attribution { background: var(--color-background-muted) !important; color: var(--color-text-secondary); }
+.react-flow__attribution a { color: var(--color-text-secondary); }
 
 /* WebMCP declarative form active states */
 form:tool-form-active {
-  outline: 2px solid var(--fw-accent);
+  outline: 2px solid var(--color-accent);
   outline-offset: 2px;
   border-radius: var(--radius-ctl);
-  background-color: color-mix(in oklch, var(--fw-accent) 8%, transparent);
+  background-color: color-mix(in oklch, var(--color-accent) 8%, transparent);
 }
 :tool-submit-active {
-  outline: 2px solid var(--fw-accent);
+  outline: 2px solid var(--color-accent);
   outline-offset: 2px;
-  box-shadow: 0 0 0 4px color-mix(in oklch, var(--fw-accent) 25%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in oklch, var(--color-accent) 25%, transparent);
 }
 
 /* Tanda khas optimistic: garis putus = belum dikonfirmasi server, garis merah utuh = gagal. Outline tidak menggeser tata letak; teks ::after hanya di elemen kecil (span/li) supaya tidak menempel di ujung panel. */
@@ -98,4 +102,14 @@ form:tool-form-active {
     --hairline-lo: var(--color-border);
     --hairline-stroke: var(--color-text-primary);
   }
+}
+
+/* Ponsel/tablet: toast alarm yang menetap tidak menutupi lembar atau dialog yang sedang dipakai; muncul lagi sesudah ditutup */
+@media (max-width: 1023.98px) {
+  body:has(dialog[open]) [data-toast-id]:has([data-sticky]) { display: none; }
+}
+
+/* Ponsel: halaman panel terbelah berdaftar pendek tetap satu warna sampai bawah layar */
+@media (max-width: 1023.98px) {
+  .astryx-layout-content:has([data-split]) { background-color: var(--color-bg); }
 }

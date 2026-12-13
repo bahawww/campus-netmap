@@ -1,0 +1,608 @@
+// Topologi B (pola UniFi): pohon atas-bawah dari gateway di kanvas yang bisa digeser dan di-zoom, gedung lain dilipat
+// selama sorot aktif, panel detail bertab (ponsel: bottom sheet). Mode simulasi: klik perangkat atau kabel untuk
+// menganggapnya mati. Jumlah klien tidak digambar: belum ada sumber datanya.
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { BaseEdge, EdgeLabelRenderer, Handle, Position, ReactFlow, ReactFlowProvider, useReactFlow, type Edge, type EdgeProps, type Node, type NodeProps } from '@xyflow/react'
+import '@xyflow/react/dist/style.css'
+import { BottomSheet } from '@astryxdesign/core/BottomSheet'
+import { Button } from '@astryxdesign/core/Button'
+import { IconButton } from '@astryxdesign/core/IconButton'
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
+import { Selector } from '@astryxdesign/core/Selector'
+import { Tab, TabList } from '@astryxdesign/core/TabList'
+import { TextInput } from '@astryxdesign/core/TextInput'
+import { ToggleButton } from '@astryxdesign/core/ToggleButton'
+import { colorVars, radiusVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex'
+import * as stylex from '@stylexjs/stylex'
+import { useAlarms } from '../alarms'
+import { buildGraph, impactOf, useAnalysis } from '../analysis'
+import type { Data } from '../dataStore'
+import { floorName } from '../dataUtil'
+import { Focus, Maximize2, Minus, Plus, Search, X } from '../icons'
+import { effStatus, history, useLive, useLiveDevices, type HourStat } from '../live'
+import { useMetrics } from '../metrics/client'
+import { usePhone } from '../shell/phone'
+import { useMapStore } from '../store'
+import { mq } from '../styles/app.stylex'
+import { NODE_H, NODE_W, tidy, type LNode, type Placed } from '../topology/tidy'
+import { buildTree, fold, linkSpeed, type TreeNode } from '../topology/tree'
+import type { DeviceProps, Link } from '../types'
+import { useQueryState } from '../router'
+import DeviceIcon from './DeviceIcon'
+import { StatusIcon, type StatusTone } from './StatusIcon'
+
+const KIND = { fiber: 'Fiber', utp: 'UTP', wireless: 'Nirkabel' } as const
+const TYPE = { router: 'Router', switch: 'Switch', server: 'Server', ap: 'Access point' } as const
+const STATE: Record<StatusTone, string> = { up: 'Normal', warning: 'Waspada', down: 'Mati', unknown: 'Tak diketahui', maintenance: 'Terputus' }
+const AP_MAX = 4 // daun AP per induk sebelum diringkas
+const BOX = 56 // sisi kotak ikon
+const VIEW_OPTS = ['peta', 'topologi'] as const
+
+const s = stylex.create({
+  root: { display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, backgroundColor: colorVars['--color-background-body'], color: colorVars['--color-text-primary'] },
+  bar: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: spacingVars['--spacing-2'], paddingInline: spacingVars['--spacing-3'], paddingBlock: spacingVars['--spacing-2'], borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: colorVars['--color-border'] },
+  full: { width: '100%' },
+  search: { width: { default: 220, [mq.phone]: '100%' } },
+  chip: { display: 'inline-flex', alignItems: 'center', gap: spacingVars['--spacing-1'], minHeight: 28, paddingInlineStart: spacingVars['--spacing-3'], paddingInlineEnd: 2, borderRadius: 999, backgroundColor: colorVars['--color-accent-muted'], fontSize: 13, fontWeight: 600, minWidth: 0 },
+  muted: { fontSize: 12, color: colorVars['--color-text-secondary'] },
+  alert: { fontSize: 12, fontWeight: 600, color: colorVars['--color-error'], whiteSpace: 'nowrap' },
+  spacer: { flex: 1 },
+  body: { flex: 1, minHeight: 0, display: 'flex' },
+  canvas: { flex: 1, minWidth: 0, position: 'relative' },
+  simRoom: { marginBlockEnd: { default: 64, [mq.phone]: 150 } }, // ruang untuk panel simulasi: zoom dan legenda tidak tertutup
+  empty: { position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', padding: spacingVars['--spacing-6'], textAlign: 'center', color: colorVars['--color-text-secondary'] },
+  zoom: { position: 'absolute', insetInlineEnd: spacingVars['--spacing-3'], insetBlockEnd: 28, display: 'flex', flexDirection: 'column', gap: 2, padding: 2, borderRadius: radiusVars['--radius-element'], borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-border'], backgroundColor: colorVars['--color-background-surface'], zIndex: 5 },
+  legend: { position: 'absolute', insetInlineStart: spacingVars['--spacing-3'], insetBlockEnd: spacingVars['--spacing-3'], maxWidth: 'calc(100% - 76px)', display: 'flex', flexWrap: 'wrap', columnGap: spacingVars['--spacing-3'], rowGap: 2, paddingInline: spacingVars['--spacing-2'], paddingBlock: spacingVars['--spacing-1'], borderRadius: radiusVars['--radius-element'], borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-border'], backgroundColor: colorVars['--color-background-surface'], fontSize: 12, color: colorVars['--color-text-secondary'], zIndex: 5 },
+  key: { display: 'inline-flex', alignItems: 'center', gap: spacingVars['--spacing-1'] },
+  line: { display: 'inline-block', width: 18, borderTopWidth: 2, borderTopStyle: 'solid', borderTopColor: colorVars['--color-text-secondary'] },
+  lineDashed: { borderTopStyle: 'dashed' },
+  lineGood: { borderTopStyle: 'dashed', borderTopColor: colorVars['--color-success'] },
+  lineWarn: { borderTopStyle: 'dashed', borderTopColor: colorVars['--color-warning'] },
+  lineDown: { borderTopStyle: 'dashed', borderTopColor: colorVars['--color-error'] },
+
+  node: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, width: 112, padding: 0, background: 'none', borderWidth: 0, cursor: 'pointer', color: colorVars['--color-text-primary'], lineHeight: 1.25, outlineStyle: 'none' },
+  box: { position: 'relative', display: 'grid', placeItems: 'center', width: BOX, height: BOX, borderRadius: radiusVars['--radius-container'], borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-border-emphasized'], backgroundColor: colorVars['--color-background-surface'] },
+  boxOn: { borderColor: colorVars['--color-accent'], boxShadow: `0 0 0 3px ${colorVars['--color-accent']}` },
+  boxFocus: { outlineStyle: { default: 'none', ':is(button:focus-visible > *)': 'solid' }, outlineWidth: 2, outlineOffset: 3, outlineColor: colorVars['--color-accent'] },
+  boxDown: { borderColor: colorVars['--color-error'] },
+  cut: { opacity: 0.5 },
+  dim: { opacity: 0.25 },
+  dot: { position: 'absolute', insetBlockStart: -5, insetInlineEnd: -5, display: 'grid', placeItems: 'center', width: 18, height: 18, borderRadius: 999, backgroundColor: colorVars['--color-background-surface'] },
+  name: { maxWidth: 112, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 12, fontWeight: 600, paddingInline: 2, backgroundColor: colorVars['--color-background-body'] },
+  sub: { maxWidth: 112, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 11, color: colorVars['--color-text-secondary'], paddingInline: 2, backgroundColor: colorVars['--color-background-body'] },
+  ip: { fontFamily: 'var(--font-family-code)' },
+  bad: { color: colorVars['--color-error'], fontWeight: 700 },
+  summary: { maxWidth: '100%', fontSize: 11, textAlign: 'center', textWrap: 'balance', color: colorVars['--color-text-secondary'] },
+  folded: { display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, width: 112, minHeight: 76, paddingInline: spacingVars['--spacing-1'], borderRadius: radiusVars['--radius-container'], borderWidth: 1, borderStyle: 'dashed', borderColor: colorVars['--color-border-emphasized'], backgroundColor: colorVars['--color-background-surface'], color: colorVars['--color-text-primary'], cursor: 'pointer' },
+  badge: { display: 'inline-block', paddingInline: 6, borderRadius: 999, borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-error'], color: colorVars['--color-error'], fontSize: 11, fontWeight: 700 },
+  handle: { opacity: 0, pointerEvents: 'none' },
+  pill: { position: 'absolute', top: 0, left: 0, paddingInline: 6, borderRadius: 999, borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-border'], backgroundColor: colorVars['--color-background-surface'], color: colorVars['--color-text-secondary'], fontSize: 10, lineHeight: '15px', whiteSpace: 'nowrap', pointerEvents: 'none' },
+
+  drawer: { width: 340, flexShrink: 0, overflowY: 'auto', borderInlineStartWidth: 1, borderInlineStartStyle: 'solid', borderInlineStartColor: colorVars['--color-border'], backgroundColor: colorVars['--color-background-surface'] },
+  detail: { display: 'flex', flexDirection: 'column', gap: spacingVars['--spacing-3'], padding: spacingVars['--spacing-4'], color: colorVars['--color-text-primary'] },
+  head: { display: 'flex', alignItems: 'flex-start', gap: spacingVars['--spacing-2'] },
+  headText: { display: 'flex', flexDirection: 'column', gap: 2, flex: 1, minWidth: 0 },
+  title: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: spacingVars['--spacing-2'], margin: 0, fontSize: 15, fontWeight: 600 },
+  state: { display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, fontWeight: 600, paddingInline: 8, borderRadius: 999, borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-border'] },
+  cards: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: spacingVars['--spacing-2'] },
+  pills: { display: 'flex', flexWrap: 'wrap', gap: spacingVars['--spacing-2'] },
+  card: { minWidth: 0, padding: spacingVars['--spacing-2'], borderRadius: radiusVars['--radius-element'], borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-border'] },
+  small: { flex: 1 },
+  value: { display: 'block', fontSize: 16, fontWeight: 600, fontVariantNumeric: 'tabular-nums', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  chart: { position: 'relative', display: 'flex', alignItems: 'flex-end', gap: 2, height: 64 },
+  bar24: { flex: 1, minHeight: 2, borderRadius: 1, backgroundColor: colorVars['--color-accent'] },
+  barOver: { backgroundColor: colorVars['--color-warning'] },
+  barDown: { backgroundColor: colorVars['--color-error'] },
+  barNone: { backgroundColor: colorVars['--color-border'] },
+  limit: { position: 'absolute', insetInline: 0, borderTopWidth: 1, borderTopStyle: 'dashed', borderTopColor: colorVars['--color-text-secondary'] },
+  warn: { margin: 0, borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-warning'], borderRadius: radiusVars['--radius-element'], padding: spacingVars['--spacing-2'], backgroundColor: colorVars['--color-warning-muted'], fontSize: 13 },
+  dl: { display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: spacingVars['--spacing-3'], rowGap: spacingVars['--spacing-1'], margin: 0, fontSize: 13 },
+  dt: { color: colorVars['--color-text-secondary'] },
+  dd: { margin: 0, textAlign: 'end', minWidth: 0, overflowWrap: 'anywhere' },
+  list: { listStyle: 'none', margin: 0, padding: 0, fontSize: 13 },
+  row: { display: 'flex', justifyContent: 'space-between', gap: spacingVars['--spacing-3'], paddingBlock: spacingVars['--spacing-2'], borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: colorVars['--color-border'], overflowWrap: 'anywhere' },
+  actions: { display: 'flex', gap: spacingVars['--spacing-2'], flexWrap: 'wrap' },
+})
+
+// ---- Simpul dan kabel kanvas
+interface DevData extends Record<string, unknown> { p: DeviceProps; tone: StatusTone; on: boolean; dim: boolean; gateway: boolean }
+interface FoldData extends Record<string, unknown> { building: string; title: string; summary: string; down: number }
+interface MoreData extends Record<string, unknown> { parent: string; count: number; down: number }
+type WireState = 'ok' | 'warn' | 'down' | 'cut' | 'fold'
+interface WireData extends Record<string, unknown> { link?: string; sim?: boolean; trunk?: number; card?: boolean; extra?: boolean; label?: string; wireless?: boolean; fiber?: boolean; state: WireState; on?: boolean }
+
+const Act = createContext({ pick: (() => {}) as (id: string) => void, open: (() => {}) as (b: string) => void, more: (() => {}) as (id: string) => void })
+
+const Ports = () => (
+  <>
+    <Handle type="target" position={Position.Top} isConnectable={false} {...stylex.props(s.handle)} />
+    <Handle type="source" position={Position.Bottom} isConnectable={false} {...stylex.props(s.handle)} />
+  </>
+)
+
+function DeviceNode({ data: { p, tone, on, dim, gateway } }: NodeProps<Node<DevData>>) {
+  const { pick } = useContext(Act)
+  const cut = tone === 'maintenance'
+  return (
+    <>
+      <Ports />
+      <button type="button" {...stylex.props(s.node, cut && s.cut, dim && s.dim)} aria-pressed={on} aria-label={`${p.name}, ${gateway ? 'Gateway' : TYPE[p.type]}, ${STATE[tone]}`} onClick={() => pick(p.id)}>
+        <span {...stylex.props(s.box, tone === 'down' && s.boxDown, on && s.boxOn, s.boxFocus)}>
+          <DeviceIcon type={p.type} label={false} className="size-7" />
+          <span {...stylex.props(s.dot)}><StatusIcon tone={cut ? 'unknown' : tone} size={14} /></span>
+        </span>
+        <span {...stylex.props(s.name)}>{p.name}</span>
+        <span {...stylex.props(s.sub, !cut && tone !== 'down' && s.ip, tone === 'down' && s.bad)}>{tone === 'down' ? 'Mati' : cut ? 'Terputus' : p.ip || 'tanpa IP'}</span>
+      </button>
+    </>
+  )
+}
+
+function FoldNode({ data }: NodeProps<Node<FoldData>>) {
+  const { open } = useContext(Act)
+  return (
+    <>
+      <Ports />
+      <button type="button" {...stylex.props(s.folded)} aria-label={`Sorot ${data.title}: ${data.summary}${data.down ? `, ${data.down} mati` : ''}`} onClick={() => open(data.building)}>
+        <span {...stylex.props(s.name)}>{data.title}</span>
+        <span {...stylex.props(s.summary)}>{data.summary}</span>
+        {data.down > 0 && <span {...stylex.props(s.badge)}>{data.down} mati</span>}
+      </button>
+    </>
+  )
+}
+
+function MoreNode({ data }: NodeProps<Node<MoreData>>) {
+  const { more } = useContext(Act)
+  return (
+    <>
+      <Ports />
+      <button type="button" {...stylex.props(s.node)} aria-label={`Tampilkan ${data.count} AP lagi`} onClick={() => more(data.parent)}>
+        <span {...stylex.props(s.box, s.boxFocus)}><b>+{data.count}</b></span>
+        <span {...stylex.props(s.name)}>AP lain</span>
+        {data.down > 0 && <span {...stylex.props(s.sub, s.bad)}>{data.down} mati</span>}
+      </button>
+    </>
+  )
+}
+
+const GREY = 'color-mix(in srgb, var(--color-text-secondary) 55%, transparent)'
+const WIRE_COLOR: Record<WireState, string> = { ok: GREY, warn: 'var(--color-warning)', down: 'var(--color-error)', cut: GREY, fold: GREY }
+
+function Wire({ id, sourceX, sourceY, targetX, targetY, data }: EdgeProps<Edge<WireData>>) {
+  const w = data!
+  // sisir: turun dari induk, lewat batang di tengah dua kolom, masuk dari sisi kotak
+  const midY = sourceY + 14
+  const half = (w.card ? NODE_W : BOX) / 2, into = w.card ? 38 : BOX / 2
+  const side = w.trunk !== undefined && (targetX > w.trunk ? targetX - half : targetX + half)
+  const bus = targetY - (w.extra ? 38 : 26) // jalur cadangan sedikit di atas, supaya tidak menimpa kabel pohon
+  const path = w.trunk !== undefined
+    ? `M ${sourceX} ${sourceY} V ${midY} H ${w.trunk} V ${targetY + into} H ${side}`
+    : `M ${sourceX} ${sourceY} V ${bus} H ${targetX} V ${targetY}`
+  // simulasi: area klik hanya ruas milik kabel ini sendiri, karena batang dan palang dipakai bersama saudaranya
+  const hit = !w.sim || !w.link ? null : w.trunk !== undefined ? `M ${w.trunk} ${targetY + into} H ${side}`
+    : w.extra ? `M ${sourceX} ${bus} H ${targetX}` : `M ${targetX} ${bus} V ${targetY}`
+  const dashed = w.extra || w.wireless || w.state === 'down' || w.state === 'fold'
+  const color = w.on ? 'var(--color-accent)' : w.wireless && w.state === 'ok' ? 'var(--color-success)' : WIRE_COLOR[w.state]
+  return (
+    <>
+      <BaseEdge id={id} path={path} interactionWidth={0} style={{ stroke: color, strokeWidth: w.on || w.fiber ? 2.5 : 1.5, strokeDasharray: dashed ? '5 4' : undefined, opacity: w.state === 'cut' ? 0.5 : 1 }} />
+      {hit && <path d={hit} data-link={w.link} fill="none" stroke="transparent" strokeWidth={24} style={{ cursor: 'pointer' }} />}
+      {w.label && (
+        <EdgeLabelRenderer>
+          <span {...stylex.props(s.pill)} style={{ transform: `translate(-50%, -50%) translate(${targetX}px, ${targetY - 13}px)` }}>{w.label}</span>
+        </EdgeLabelRenderer>
+      )}
+    </>
+  )
+}
+
+const nodeTypes = { dev: DeviceNode, fold: FoldNode, more: MoreNode }
+const edgeTypes = { wire: Wire }
+
+// Zoom awal tidak mengecil sampai tak terbaca: bila pohon lebih lebar, pusatkan simpul fokus dan sisanya digeser
+function Camera({ at, focus, shape, box }: { at: Map<string, Placed>; focus?: string; shape: string; box: React.RefObject<HTMLDivElement | null> }) {
+  const rf = useReactFlow()
+  const ready = rf.viewportInitialized
+  const phone = usePhone()
+  const done = useRef('')
+  useEffect(() => {
+    const el = box.current
+    if (!ready || !el || !at.size || done.current === shape) return
+    done.current = shape
+    const xs = [...at.values()].map((p) => p.x), ys = [...at.values()].map((p) => p.y)
+    const left = Math.min(...xs) - NODE_W / 2, width = Math.max(...xs) + NODE_W / 2 - left, height = Math.max(...ys) + NODE_H
+    const zoom = Math.max(phone ? 0.6 : 0.65, Math.min(1, (el.clientWidth - 24) / width, (el.clientHeight - 70) / height))
+    const f = focus ? at.get(focus) : undefined
+    const cx = width * zoom > el.clientWidth - 24 && f ? f.x : left + width / 2
+    const y = f && (f.y + NODE_H) * zoom > el.clientHeight - 70 ? el.clientHeight / 2 - (f.y + BOX / 2) * zoom : 20
+    void rf.setViewport({ x: el.clientWidth / 2 - cx * zoom, y, zoom })
+  }, [ready, shape, at, focus, box, phone, rf])
+  return null
+}
+
+function ZoomButtons() {
+  const rf = useReactFlow()
+  return (
+    <div {...stylex.props(s.zoom)} role="group" aria-label="Perbesar peta topologi">
+      <IconButton size="sm" variant="ghost" label="Perbesar" icon={<Plus aria-hidden="true" className="size-4" />} onClick={() => void rf.zoomIn({ duration: 150 })} />
+      <IconButton size="sm" variant="ghost" label="Perkecil" icon={<Minus aria-hidden="true" className="size-4" />} onClick={() => void rf.zoomOut({ duration: 150 })} />
+      <IconButton size="sm" variant="ghost" label="Pas layar" icon={<Focus aria-hidden="true" className="size-4" />} onClick={() => void rf.fitView({ padding: 0.08, duration: 200, maxZoom: 1, minZoom: 0.05 })} />
+    </div>
+  )
+}
+
+// ---- Panel detail
+function Latency({ id, limit }: { id: string; limit?: number }) {
+  const [rows, setRows] = useState<{ id: string; list: HourStat[] | null; hour: number }>()
+  useEffect(() => {
+    let live = true
+    history(id, 24)
+      .then((list) => { if (live) setRows({ id, list: Array.isArray(list) ? list : null, hour: Math.floor(Date.now() / 3_600_000) }) })
+      .catch(() => { if (live) setRows({ id, list: null, hour: 0 }) })
+    return () => { live = false }
+  }, [id])
+  if (rows?.id !== id) return <p {...stylex.props(s.muted)}>Memuat latensi 24 jam…</p>
+  if (!rows.list) return <p {...stylex.props(s.muted)}>Riwayat 24 jam gagal dimuat.</p>
+  if (!rows.list.length) return <p {...stylex.props(s.muted)}>Belum ada riwayat ping 24 jam.</p>
+  const slots = Array.from({ length: 24 }, (_, i) => rows.list!.find((r) => Math.floor(r.t / 3_600_000) === rows.hour - 23 + i))
+  const top = Math.max(limit ?? 0, ...slots.map((r) => r?.avg ?? 0), 1) * 1.1
+  const over = slots.filter((r) => r?.avg != null && limit && r.avg > limit).length
+  return (
+    <figure style={{ margin: 0 }}>
+      <figcaption {...stylex.props(s.muted)}>Latensi 24 jam{limit ? ` · ambang ${limit} ms` : ''}</figcaption>
+      <div {...stylex.props(s.chart)} role="img" aria-label={`Latensi per jam, 24 jam: ${over} jam di atas ambang, ${slots.filter((r) => r && r.up === 0).length} jam tidak merespons`}>
+        {slots.map((r, i) => <span key={i} {...stylex.props(s.bar24, !r && s.barNone, !!r && r.up === 0 && s.barDown, !!limit && !!r?.avg && r.avg > limit && s.barOver)} style={{ height: !r ? 2 : r.up === 0 ? '35%' : `${((r.avg ?? 0) / top) * 100}%` }} />)}
+        {limit ? <i {...stylex.props(s.limit)} style={{ bottom: `${(limit / top) * 100}%` }} /> : null}
+      </div>
+    </figure>
+  )
+}
+
+export default function TopologyTree({ data }: { data: Data }) {
+  const phone = usePhone()
+  const live = useLiveDevices()
+  const liveOk = useLive((l) => l.ok)
+  const metrics = useMetrics()
+  const hl = useAnalysis((a) => a.hl)
+  const sim = useAnalysis((a) => a.sim)
+  const simDevices = useAnalysis((a) => a.simDevices) // kosong di luar mode simulasi
+  const simLinks = useAnalysis((a) => a.simLinks)
+  const alarms = useAlarms((a) => a.active)
+  const setStoreView = useMapStore((m) => m.setView)
+  const [, setViewParam] = useQueryState<'peta' | 'topologi'>('view', 'peta', VIEW_OPTS)
+  const [query, setQuery] = useState('')
+  const [labels, setLabels] = useState(true)
+  const [tab, setTab] = useState('ringkasan')
+  const [more, setMore] = useState<Set<string>>(new Set())
+  const rootRef = useRef<HTMLDivElement>(null)
+  const boxRef = useRef<HTMLDivElement>(null)
+
+  // Perangkat yang dipilih di tempat lain (peta, palette, tautan) juga terpilih di pohon
+  const picked = useMapStore((m) => m.selectedId)
+  const [sel, setSel] = useState<string | null>(phone ? null : picked) // ponsel: lembar detail tidak membuka sendiri saat masuk
+  const [seen, setSeen] = useState(picked)
+
+  const devices = useMemo(() => data.devices.features.map((f) => f.properties), [data.devices])
+  const byId = useMemo(() => new Map(devices.map((p) => [p.id, p])), [devices])
+  const tree = useMemo(() => buildTree(devices, data.links), [devices, data.links])
+  const graph = useMemo(() => buildGraph(data.devices, data.links), [data.devices, data.links])
+  const health = useMemo(() => new Map((metrics.devices ?? []).map((m) => [m.id, m.health])), [metrics.devices])
+  const statusOf = (p: DeviceProps) => (simDevices.includes(p.id) ? 'down' : effStatus(p, live))
+  const downIds = devices.filter((p) => statusOf(p) === 'down').map((p) => p.id)
+  const cut = new Set(downIds.length || simLinks.length ? impactOf(graph, data.devices, downIds, simLinks).affected : [])
+  const cutAp = [...cut].filter((id) => byId.get(id)?.type === 'ap').length
+  const toneOf = (p: DeviceProps): StatusTone => {
+    const st = statusOf(p)
+    if (st === 'down') return 'down'
+    if (cut.has(p.id)) return 'maintenance' // ikut terputus
+    return health.get(p.id) === 'warning' ? 'warning' : st === 'up' ? 'up' : 'unknown'
+  }
+
+  const building = (id: string) => data.buildings.find((b) => b.id === id)
+  const bName = (id: string) => building(id)?.name.trim() ?? id
+  const where = (p: DeviceProps) => [bName(p.building), floorName(building(p.building), p.level), data.rooms.features.find((r) => r.properties.id === p.room)?.properties.name].filter(Boolean).join(' · ')
+
+  // Sorot awal: gedung perangkat terpilih, kalau tidak ada gedung dengan masalah terbanyak. undefined = belum ditentukan.
+  const [spot, setSpot] = useState<string | null | undefined>(() => (picked ? byId.get(picked)?.building : undefined))
+  if (spot === undefined && liveOk && devices.length) {
+    const count = new Map<string, number>()
+    for (const p of devices) if (statusOf(p) === 'down' || cut.has(p.id)) count.set(p.building, (count.get(p.building) ?? 0) + 1)
+    setSpot([...count].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null)
+  }
+  if (picked !== seen) {
+    setSeen(picked)
+    setSel(picked)
+    const b = picked ? byId.get(picked)?.building : undefined
+    if (spot && b) setSpot(b)
+  }
+
+  const kw = query.trim().toLowerCase()
+  const match = kw ? new Set(devices.filter((p) => `${p.name} ${p.ip} ${p.room} ${bName(p.building)}`.toLowerCase().includes(kw)).map((p) => p.id)) : null
+  const lit = new Set(hl?.devices ?? [])
+  const keep = (p: DeviceProps) => (match?.size ? match.has(p.id) : !spot || p.building === spot || p.id === sel || lit.has(p.id))
+  const { shown, folded } = fold(tree.roots, keep)
+
+  // jalur dari perangkat terpilih ke akar disorot
+  const up = useMemo(() => {
+    const parent = new Map<string, { id: string; link: Link }>()
+    const walk = (n: TreeNode) => n.kids.forEach((k) => { if (k.link) parent.set(k.p.id, { id: n.p.id, link: k.link }); walk(k) })
+    tree.roots.forEach(walk)
+    return parent
+  }, [tree])
+  // simulasi: warna mati/terputus yang bicara, bukan sorotan biru
+  const path = new Set<string>(sim ? [] : hl?.links ?? [])
+  for (let x = !sim && sel ? up.get(sel) : undefined; x; x = up.get(x.id)) path.add(x.link.id)
+
+  // ---- simpul dan kabel yang digambar
+  const nodes: Node[] = []
+  const edges: Edge<WireData>[] = []
+  const layout: LNode[] = []
+  const lnodes = new Map<string, LNode>()
+  const important = (p: DeviceProps) => (p.id === sel || lit.has(p.id) || match?.has(p.id) ? 2 : statusOf(p) === 'down' ? 1 : 0)
+  const wire = (from: string, to: string, data: WireData) => edges.push({ id: `${from}>${to}`, source: from, target: to, type: 'wire', data: { ...data, sim } })
+  const feeds = new Set(folded.map((f) => f.parent)) // AP yang menyuapi kartu lipatan tidak boleh ikut diringkas
+  const add = (n: TreeNode): LNode => {
+    const self: LNode = { id: n.p.id, kids: [] }
+    lnodes.set(n.p.id, self)
+    const tone = toneOf(n.p)
+    nodes.push({ id: n.p.id, type: 'dev', position: { x: 0, y: 0 }, data: { p: n.p, tone, on: !sim && (sel === n.p.id || lit.has(n.p.id)), dim: !!match && !match.has(n.p.id), gateway: n.p.id === tree.gateway } satisfies DevData })
+    const aps = n.kids.filter((k) => k.p.type === 'ap' && !k.kids.length && !feeds.has(k.p.id))
+    let hidden: TreeNode[] = []
+    if (aps.length > AP_MAX && !more.has(n.p.id)) {
+      const order = [...aps].sort((a, b) => important(b.p) - important(a.p))
+      const room = Math.max(AP_MAX - 1, order.filter((a) => important(a.p) === 2).length)
+      hidden = order.slice(room)
+    }
+    for (const k of n.kids) {
+      if (hidden.includes(k)) continue
+      self.kids.push(add(k))
+      const kTone = toneOf(k.p)
+      const speed = k.link && linkSpeed(k.link)
+      wire(n.p.id, k.p.id, {
+        link: k.link?.id,
+        state: kTone === 'down' || (k.link && simLinks.includes(k.link.id)) ? 'down' : kTone === 'maintenance' ? 'cut' : kTone === 'warning' ? 'warn' : 'ok',
+        wireless: k.link?.kind === 'wireless', fiber: k.link?.kind === 'fiber', on: !!k.link && path.has(k.link.id),
+        label: labels && k.link && (k.p.type !== 'ap' || speed) ? speed ?? KIND[k.link.kind] : undefined,
+      })
+    }
+    if (hidden.length) {
+      const id = `more:${n.p.id}`
+      self.kids.push({ id, kids: [] })
+      nodes.push({ id, type: 'more', position: { x: 0, y: 0 }, data: { parent: n.p.id, count: hidden.length, down: hidden.filter((a) => statusOf(a.p) === 'down').length } satisfies MoreData })
+      wire(n.p.id, id, { state: tone === 'down' || tone === 'maintenance' ? 'cut' : 'ok' })
+    }
+    return self
+  }
+  shown.forEach((r) => layout.push(add(r)))
+  for (const f of folded) {
+    const id = `fold:${f.parent ?? ''}/${f.building}`
+    const n = (type: string) => f.devices.filter((p) => p.type === type).length
+    const summary = [['router', 'router'], ['switch', 'switch'], ['server', 'server'], ['ap', 'AP']].flatMap(([t, word]) => (n(t!) ? `${n(t!)} ${word}` : [])).join(' · ')
+    const down = f.devices.filter((p) => statusOf(p) === 'down').length
+    nodes.push({ id, type: 'fold', position: { x: 0, y: 0 }, data: { building: f.building, title: bName(f.building), summary, down } satisfies FoldData })
+    const parent = f.parent ? lnodes.get(f.parent) : undefined
+    if (parent) { parent.kids.push({ id, kids: [] }); wire(f.parent!, id, { state: 'fold', card: true }) }
+    else layout.push({ id, kids: [] })
+  }
+  const at = tidy(layout)
+  // jalur cadangan: digambar hanya bila disorot, menempel ke perangkat terpilih, atau simulasi (supaya bisa diputus)
+  for (const l of tree.extra) {
+    if (!at.has(l.a) || !at.has(l.b) || !(sim || path.has(l.id) || l.a === sel || l.b === sel)) continue
+    const [from, to] = at.get(l.a)!.y <= at.get(l.b)!.y ? [l.a, l.b] : [l.b, l.a]
+    edges.push({ id: `extra:${l.id}`, source: from, target: to, type: 'wire', data: { link: l.id, sim, state: simLinks.includes(l.id) ? 'down' : 'ok', extra: true, wireless: l.kind === 'wireless', on: path.has(l.id) } })
+  }
+  for (const node of nodes) {
+    const p = at.get(node.id)!
+    node.position = { x: p.x - NODE_W / 2, y: p.y }
+    node.style = { pointerEvents: 'all' }
+  }
+  for (const e of edges) if (!e.data!.extra) e.data!.trunk = at.get(e.target)?.trunk
+
+  const pick = (id: string) => {
+    if (sim) return useAnalysis.getState().toggleSimDevice(id)
+    setSel((cur) => (cur === id ? null : id))
+    setTab('ringkasan')
+  }
+  // ponsel: seleksi di peta ikut dilepas, supaya memilih perangkat yang sama lagi membuka lembarnya
+  const close = () => { setSel(null); if (phone && picked === sel) useMapStore.getState().select(null) }
+  const act = { pick, open: (b: string) => { setQuery(''); setSpot(b) }, more: (id: string) => setMore((m) => new Set(m).add(id)) }
+  const toMap = () => { setViewParam('peta'); setStoreView('peta') }
+  const goMap = (id: string) => {
+    const p = byId.get(id)
+    if (!p) return
+    useMapStore.getState().select(p.id, p.level, p.building)
+    toMap()
+  }
+
+  const selDev = sel && !sim ? byId.get(sel) : undefined
+  const detail = selDev && (() => {
+    const tone = toneOf(selDev)
+    const cables = data.links.filter((l) => l.a === selDev.id || l.b === selDev.id)
+    const parent = up.get(selDev.id)
+    const upDev = parent && byId.get(parent.id)
+    const load = parent && metrics.links?.find((l) => l.id === parent.link.id)
+    const affected = impactOf(graph, data.devices, [selDev.id]).affected
+    const alarm = alarms.find((a) => a.device === selDev.id && a.state !== 'resolved')
+    const anomaly = metrics.anomalies?.find((a) => a.device === selDev.id)
+    const note = tone === 'down' ? `Tidak merespons${alarm ? ` sejak ${new Date(alarm.opened).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}.`
+      : tone === 'maintenance' ? 'Terputus: jalur ke atas melewati perangkat yang mati.'
+        : anomaly ? `${anomaly.title}. ${anomaly.detail}` : tone === 'warning' ? 'Metrik perangkat ini di atas batas normal.' : null
+    const channel = selDev.type === 'ap' ? (selDev.channel ? `${selDev.channel}${selDev.band ? ` · ${selDev.band} GHz` : ''}` : '—') : null
+    const dead = tone === 'down' || tone === 'maintenance'
+    const usage = load && !dead ? `${load.utilPct}%` : '—'
+    const stat = (label: string, value: string, hint?: string) => (
+      <div {...stylex.props(s.card, phone && s.small)}>
+        <span {...stylex.props(s.muted)}>{label}</span>
+        <span {...stylex.props(s.value)} title={value}>{value}</span>
+        {hint && !phone && <span {...stylex.props(s.muted)}>{hint}</span>}
+      </div>
+    )
+    const stats = (
+      <div {...stylex.props(phone ? s.pills : s.cards)}>
+        {stat('Klien', '—', 'belum ada sumber data')}
+        {stat('Pemakaian', usage, dead ? 'tidak merespons' : load ? 'kabel uplink' : 'tidak diukur')}
+        {stat(channel ? 'Kanal' : 'Port', channel ?? `${cables.length}${selDev.ports ? ` / ${selDev.ports}` : ''}`, channel ? undefined : 'terpakai')}
+        {!phone && stat('Uplink', upDev?.name ?? (selDev.type === 'router' ? 'Inti' : 'Tidak ada'), parent ? KIND[parent.link.kind] : undefined)}
+      </div>
+    )
+    const actions = (
+      <div {...stylex.props(s.actions)}>
+        <Button size="sm" variant="primary" label="Temukan di peta" onClick={() => goMap(selDev.id)} />
+        <Button size="sm" variant="secondary" label="Mulai ulang" isDisabled tooltip="Belum tersedia: NetTwin belum bisa memulai ulang perangkat" />
+      </div>
+    )
+    const cable = parent && [KIND[parent.link.kind], linkSpeed(parent.link), parent.link.portA || parent.link.portB ? `${parent.link.portA ?? '?'} ↔ ${parent.link.portB ?? '?'}` : null, selDev.poeDrawW !== undefined ? `PoE ${selDev.poeDrawW} W` : null].filter(Boolean).join(' · ')
+    const row = (k: string, v: string) => <><dt {...stylex.props(s.dt)}>{k}</dt><dd {...stylex.props(s.dd)}>{v}</dd></>
+    const list = (rows: [string, string, string][]) => <ul {...stylex.props(s.list)}>{rows.map(([key, a, b]) => <li key={key} {...stylex.props(s.row)}><span>{a}</span><span {...stylex.props(s.muted)}>{b}</span></li>)}</ul>
+    return (
+      <div {...stylex.props(s.detail)} role="region" aria-label={`Detail ${selDev.name}`}>
+        <div {...stylex.props(s.head)}>
+          <DeviceIcon type={selDev.type} label={false} className="size-8 shrink-0" />
+          <div {...stylex.props(s.headText)}>
+            <h2 {...stylex.props(s.title)}>{selDev.name}<span {...stylex.props(s.state)}><StatusIcon tone={tone === 'maintenance' ? 'unknown' : tone} size={12} />{STATE[tone]}</span></h2>
+            <span {...stylex.props(s.muted)}>{where(selDev)}{phone ? ` · ${selDev.ip || 'tanpa IP'}` : ''}</span>
+          </div>
+          <IconButton label="Tutup detail" variant="ghost" size="sm" icon={<X aria-hidden="true" className="size-4" />} onClick={close} />
+        </div>
+        {phone && <>{stats}{actions}</>}
+        <TabList role="tablist" aria-label="Detail perangkat" size="sm" layout={phone ? 'hug' : 'fill'} value={tab} onChange={setTab}>
+          <Tab value="ringkasan" label="Ringkasan" />
+          <Tab value="klien" label="Klien" />
+          <Tab value="port" label="Port" />
+          <Tab value="atur" label={phone ? 'Atur' : 'Pengaturan'} />
+        </TabList>
+        {tab === 'ringkasan' && (
+          <>
+            {!phone && stats}
+            <Latency id={selDev.id} limit={metrics.summary?.latencyTarget} />
+            {note && <p {...stylex.props(s.warn)} role="status">{note}</p>}
+            <dl {...stylex.props(s.dl)}>
+              {row('IP', selDev.ip || 'tanpa IP')}
+              {row('MAC', selDev.mac ?? '—')}
+              {row('Kabel uplink', cable || (selDev.type === 'router' ? 'Inti kampus' : 'Belum tersambung'))}
+              {affected.length > 0 && row(tone === 'down' ? 'Terdampak' : 'Ikut putus bila mati', `${affected.length} perangkat`)}
+            </dl>
+          </>
+        )}
+        {tab === 'klien' && <p {...stylex.props(s.muted)}>Daftar klien belum tersedia: NetTwin belum punya sumber data klien (perlu controller WiFi atau SNMP).</p>}
+        {tab === 'port' && (cables.length
+          ? list(cables.map((l) => {
+            const mine = l.a === selDev.id ? l.portA : l.portB
+            const other = byId.get(l.a === selDev.id ? l.b : l.a)
+            const vlan = mine ? selDev.portInfo?.[mine]?.vlan : undefined
+            return [l.id, `${mine ? `${mine} → ` : ''}${other?.name ?? '?'}`, [KIND[l.kind], vlan && `VLAN ${vlan}`].filter(Boolean).join(' · ')]
+          }))
+          : <p {...stylex.props(s.muted)}>Belum ada kabel di perangkat ini.</p>)}
+        {tab === 'atur' && (
+          <>
+            <dl {...stylex.props(s.dl)}>
+              {row('Jenis', TYPE[selDev.type])}
+              {row('Model', selDev.model ?? '—')}
+              {selDev.type === 'ap' && row('Daya pancar', `${selDev.txPower ?? 20} dBm`)}
+              {selDev.poeBudgetW !== undefined && row('Anggaran PoE', `${selDev.poeBudgetW} W`)}
+              {row('Catatan', selDev.notes || '—')}
+            </dl>
+            <p {...stylex.props(s.muted)}>Pengaturan diubah di mode edit peta.</p>
+          </>
+        )}
+        {!phone && actions}
+      </div>
+    )
+  })()
+
+  const key = (label: string, line: stylex.StyleXStyles | null) => <span {...stylex.props(s.key)}><i {...stylex.props(s.line, line)} />{label}</span>
+  const wireless = data.links.some((l) => l.kind === 'wireless')
+  const spotChip = spot && (
+    <span {...stylex.props(s.chip)}>
+      Spotlight: {bName(spot)}
+      <IconButton label="Hapus spotlight" size="sm" variant="ghost" icon={<X aria-hidden="true" className="size-4" />} onClick={() => setSpot(null)} />
+    </span>
+  )
+  const spotPick = !spot && <Selector label="Spotlight gedung" isLabelHidden size="sm" placeholder="Spotlight gedung" value={undefined} onChange={(v) => setSpot(v ?? null)} options={data.buildings.filter((b) => devices.some((p) => p.building === b.id)).map((b) => ({ value: b.id, label: b.name.trim() }))} />
+  const foldedCount = new Set(folded.map((f) => f.building)).size
+  // kartu lipatan bisa berada di luar layar: jumlah mati di dalamnya tetap tertulis di bilah
+  const foldedDown = folded.reduce((n, f) => n + f.devices.filter((p) => statusOf(p) === 'down').length, 0)
+  const foldedNote = foldedCount > 0 && <span {...stylex.props(foldedDown ? s.alert : s.muted)}>{foldedCount} gedung dilipat{foldedDown ? ` · ${foldedDown} mati di dalamnya` : ''}</span>
+  const extra = tree.extra.length > 0 && <span {...stylex.props(s.muted)} title={tree.extra.map((l) => `${byId.get(l.a)?.name} ↔ ${byId.get(l.b)?.name}`).join('\n')}>{tree.extra.length} jalur cadangan</span>
+  const search = (
+    <div {...stylex.props(s.search)}>
+      <TextInput type="search" size="sm" label="Cari perangkat di topologi" isLabelHidden placeholder="Cari perangkat, IP, gedung" startIcon={<Search aria-hidden="true" className="size-4" />} value={query} onChange={setQuery} hasClear />
+    </div>
+  )
+  const alert = downIds.length > 0 && <span {...stylex.props(s.alert)} role="status">{downIds.length} mati{cutAp ? ` · ${cutAp} AP terdampak` : ''}</span>
+  const basic = (
+    <>
+      {hl && !sim && <Button size="sm" variant="secondary" label="Hapus sorotan" onClick={() => useAnalysis.getState().set(null)} />}
+    </>
+  )
+  const tools = (
+    <>
+      <ToggleButton size="sm" label="Label kabel" isPressed={labels} onPressedChange={setLabels} />
+      {basic}
+      <ToggleButton size="sm" label="Tampilkan klien" isDisabled tooltip="Data klien belum tersedia" />
+      <Button size="sm" variant="secondary" label="Jaringan virtual" icon={<Plus aria-hidden="true" className="size-4" />} isDisabled tooltip="Belum tersedia: VLAN belum dimodelkan" />
+      <IconButton size="sm" variant="ghost" label="Layar penuh" tooltip="Layar penuh" icon={<Maximize2 aria-hidden="true" className="size-4" />} onClick={() => void (document.fullscreenElement ? document.exitFullscreen() : rootRef.current?.requestFullscreen?.())} />
+    </>
+  )
+
+  return (
+    <div ref={rootRef} {...stylex.props(s.root)}>
+      <div {...stylex.props(s.bar)}>
+        {phone ? (
+          <>
+            <div {...stylex.props(s.full)}>
+              <SegmentedControl label="Tampilan" size="sm" layout="fill" value="topologi" onChange={(v) => v === 'peta' && toMap()}>
+                <SegmentedControlItem value="peta" label="Peta" />
+                <SegmentedControlItem value="topologi" label="Topologi" />
+              </SegmentedControl>
+            </div>
+            {search}
+            {spotChip || spotPick}
+            {foldedNote}
+            <span {...stylex.props(s.spacer)} />
+            {alert}
+            {basic}
+          </>
+        ) : (
+          <>
+            {spotChip || spotPick}
+            {foldedNote}
+            {alert}
+            {extra}
+            <span {...stylex.props(s.spacer)} />
+            {search}
+            {tools}
+          </>
+        )}
+      </div>
+      <div {...stylex.props(s.body)}>
+        <div ref={boxRef} {...stylex.props(s.canvas, sim && s.simRoom)}>
+          {!devices.length ? <p {...stylex.props(s.empty)}>Belum ada perangkat untuk digambar. Tambahkan perangkat di mode edit.</p> : (
+            <Act.Provider value={act}>
+              <ReactFlowProvider>
+                <ReactFlow aria-label="Pohon topologi" nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} nodesDraggable={false} nodesConnectable={false} nodesFocusable={false} edgesFocusable={false} elementsSelectable={false} minZoom={0.05} maxZoom={1.8} zoomOnDoubleClick={false} onlyRenderVisibleElements={nodes.length > 200} onPaneClick={() => !phone && setSel(null)} onEdgeClick={sim ? (_, e) => { const id = (e.data as WireData).link; if (id) useAnalysis.getState().toggleSimLink(id) } : undefined}>
+                  <Camera at={at} focus={(sel && at.has(sel) ? sel : undefined) ?? [...(match ?? [])].find((id) => at.has(id)) ?? shown.flatMap(function find(n: TreeNode): string[] { return n.p.building === spot ? [n.p.id] : n.kids.flatMap(find) })[0] ?? shown[0]?.p.id} shape={`${spot}|${kw}|${phone}|${seen}`} box={boxRef} />
+                  <ZoomButtons />
+                </ReactFlow>
+              </ReactFlowProvider>
+            </Act.Provider>
+          )}
+          <div {...stylex.props(s.legend)}>
+            {key('Kabel', null)}
+            {wireless && key('Nirkabel baik', s.lineGood)}
+            {wireless && key('Nirkabel waspada', s.lineWarn)}
+            {(downIds.length > 0 || simLinks.length > 0) && key('Putus', s.lineDown)}
+            {folded.length > 0 && key('Dilipat', s.lineDashed)}
+          </div>
+        </div>
+        {!phone && detail && <aside {...stylex.props(s.drawer)}>{detail}</aside>}
+      </div>
+      {phone && (
+        <BottomSheet isOpen={!!selDev} onOpenChange={(v) => !v && close()} label="Detail perangkat" height="capped">
+          {detail}
+        </BottomSheet>
+      )}
+    </div>
+  )
+}

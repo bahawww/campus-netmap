@@ -4,7 +4,7 @@ import { resolve } from 'node:path'
 import type { ServerPlugin } from './host.ts'
 import { WebSocketServer, type WebSocket, type RawData } from 'ws'
 import { audit } from './audit.ts'
-import { onRevoke, reqUser, type User } from './auth.ts'
+import { onRevoke, reqUser, userOf, type User } from './auth.ts'
 import { bindDoc, doc } from './doc.ts'
 import { attachValidator, makeWhoOf } from './validate.ts'
 import { MSG_SYNC, SYNC_WRITES, setupWSConnection } from './y.ts'
@@ -14,6 +14,16 @@ import { MSG_SYNC, SYNC_WRITES, setupWSConnection } from './y.ts'
 const conns = new WeakMap<object, User>()
 // Socket terbuka per pengguna: dutup saat akun dinonaktifkan, diturunkan peran, atau kata sandinya diganti
 const sockets = new Map<number, Set<WebSocket>>()
+// Sesi dicek ulang berkala (audit S5): sesi yang kedaluwarsa atau dihapus dari tabel sessions, atau peran yang berubah, menutup socket
+const RECHECK_MS = Math.max(50, Number(process.env.NETMAP_COLLAB_RECHECK_MS) || 60_000)
+
+/** Origin transaksi atas nama pengguna dari luar WebSocket (mis. AI lewat MCP). Didaftarkan di conns supaya validator
+ *  mengenali pelakunya dan memeriksa setiap entitas seperti suntingan editor biasa (origin tak terdaftar = ditolak). */
+export function agentOrigin(user: User, via: string): object {
+  const origin = { via, user: user.username }
+  conns.set(origin, user)
+  return origin
+}
 
 // Pesan y-websocket: varUint jenis, lalu varUint subjenis sync (konstanta dari server/y.ts, semuanya < 128 = satu byte)
 // Dibaca seperti lib0 readVarUint (byte lanjutan 0x80 boleh berulang, termasuk bentuk tidak kanonik seperti 80 00), supaya filter dan Yjs membaca pesan yang sama.
@@ -73,7 +83,13 @@ export function collab(): ServerPlugin {
           let edits = 0
           const t0 = Date.now(), onUpdate = (_u: Uint8Array, origin: unknown) => { if (origin === ws) edits++ }
           doc.on('update', onUpdate)
+          const recheck = setInterval(() => {
+            const now = userOf(req)
+            if (!now || now.id !== user.id || now.role !== user.role) ws.close(4401, 'sesi berakhir')
+          }, RECHECK_MS)
+          recheck.unref?.()
           ws.on('close', () => {
+            clearInterval(recheck)
             doc.off('update', onUpdate)
             if (edits) audit(user, 'peta.edit', null, `${edits} perubahan, ${Math.max(1, Math.round((Date.now() - t0) / 60_000))} menit`)
             mine.delete(ws); if (!mine.size && sockets.get(user.id) === mine) sockets.delete(user.id)

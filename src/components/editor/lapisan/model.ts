@@ -41,7 +41,6 @@ type Link = Src['links'][number]
 export const GROUP_LABEL: Record<GroupId, string> = { room: 'Ruangan', device: 'Perangkat', link: 'Kabel', door: 'Pintu & tangga', view: 'Tampilan' }
 // Kategori layer yang digerakkan mata/gembok tiap grup (grup Tampilan: baris per kategori)
 export const GROUP_CATS: Record<GroupId, readonly LayerCat[]> = { room: ['room', 'corridor', 'void'], device: ['device'], link: ['link'], door: ['door', 'stair'], view: CATS }
-export const GROUP_ORDER: GroupId[] = ['room', 'device', 'link', 'door', 'view']
 // Bawaan: yang jarang dipakai tertutup, seperti mockup
 export const DEFAULT_COLLAPSED: readonly string[] = ['link', 'door', 'view']
 

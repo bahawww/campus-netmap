@@ -28,12 +28,11 @@ const ALL_PRIMITIVE_FILES = [
 ]
 
 describe('kontrak kelas isian native & helper jembatan (src/ui.ts)', () => {
-  it('input/inputSm/select memakai token peran dan tinggi 8/7; select menambah kursor pointer', () => {
-    expect(legacyUi.input).toContain('h-8')
+  it('input/select memakai token peran dan tinggi token ctl; select menambah kursor pointer', () => {
+    expect(legacyUi.input).toContain('h-ctl')
     expect(legacyUi.input).toContain('border-(--color-border-strong)')
     expect(legacyUi.input).toContain('focus-visible:outline-2')
     expect(legacyUi.input).toContain('pointer-coarse:min-h-11')
-    expect(legacyUi.inputSm).toContain('h-7')
     expect(legacyUi.select).toContain(legacyUi.input)
     expect(legacyUi.select).toContain('cursor-pointer')
   })
@@ -65,12 +64,12 @@ describe('pagar kebersihan primitif (anti-slop & satu sumber token)', () => {
     expect(hits).toEqual([])
   })
 
-  it('DeviceStatus memakai label Indonesia dan titik StatusDot (tanpa pil berwarna penuh)', () => {
+  it('DeviceStatus memakai label Indonesia dan ikon bentuk (tanpa pil berwarna penuh)', () => {
     const src = readFileSync(new URL('../src/components/DeviceStatus.tsx', import.meta.url), 'utf8')
     for (const label of ['Normal', 'Mati', 'Peringatan', 'Tak diketahui', 'Pemeliharaan']) {
       expect(src).toContain(`'${label}'`)
     }
-    expect(src).toContain('<StatusDot')
+    expect(src).toContain('<StatusIcon')
     expect(src).not.toMatch(/surface-(?:success|warning|error)\)|-fill\)/)
   })
 

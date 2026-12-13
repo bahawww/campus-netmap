@@ -26,16 +26,6 @@ import { floorLabel } from '../dataUtil'
 import { num, unit } from '../format'
 
 // Isi Properti objek terpilih di editor: kabel, pintu, perangkat. Kepala & aksi ada di editor/Properti.tsx, ruangan/tangga di editor/props/RoomProps.tsx.
-// Isian angka: disimpan saat Enter atau keluar dari kotak, Esc = kembalikan
-export function NumField({ label, value, digits = 2, step, min, max, disabled, onCommit }: { label: string; value: number; digits?: number; step?: string; min?: string; max?: string; disabled?: boolean; onCommit: (v: number) => void }) {
-  const txt = value.toFixed(digits)
-  return (
-    <label className={labelCls}>{label} <input className={input} type="number" step={step} min={min} max={max} disabled={disabled} key={txt} defaultValue={txt}
-      onBlur={(e) => { const v = e.target.value.trim() === '' ? NaN : Number(e.target.value); if (Number.isFinite(v) && v.toFixed(digits) !== txt) onCommit(v); else e.target.value = txt }}
-      onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.currentTarget.value = txt; e.currentTarget.blur() } }} /></label>
-  )
-}
-
 // Isian teks yang hanya menyimpan nilai valid (autosimpan per ketukan, kolaboratif lewat Yjs). Nilai salah tetap di kotak + pesan galat, data tidak berubah.
 function CheckedField({ label, name, param, placeholder, value, valid, msg, onCommit }: { label: string; name: string; param: Record<string, string>; placeholder?: string; value: string; valid: (v: string) => boolean; msg: string; onCommit: (v: string) => void }) {
   const [txt, setTxt] = useState(value)

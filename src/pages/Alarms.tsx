@@ -1,23 +1,20 @@
-// Alarm, Riwayat, Pemeliharaan & Anomali. Alarm aktif dan riwayat berupa panel terbelah (AlarmSplit, /alarm/:id); pemeliharaan dan anomali tetap halaman penuh.
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent } from 'react'
-import { fetchAlarms, isOpen, maintAction, refreshAlarms, useAlarms, type Alarm, type MaintWindow } from '../alarms'
+// Alarm, Riwayat & Pemeliharaan. Alarm aktif dan riwayat berupa panel terbelah (AlarmSplit, /alarm/:id); pemeliharaan tetap halaman penuh.
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { fetchAlarms, maintAction, refreshAlarms, useAlarms, type Alarm, type MaintWindow } from '../alarms'
 import { useDataStore } from '../dataStore'
 import { canEdit, useMe } from '../collab'
-import { refreshMetrics, useMetrics, useMetricsGet } from '../metrics/client'
-import type { AnomalyHistory, AnomalyRecord } from '../metrics/types'
-import { usePhone } from '../shell/phone'
-import { devicePath, navigate, onLinkClick, useQueryState, useRoute, writeQueryParam } from '../router'
+import { navigate, useQueryState, useRoute, writeQueryParam } from '../router'
 import Shell from '../shell/Shell'
 import { Panel } from '../components/Panel'
 import { cx } from '../ui'
 import { PageHeader } from '../components/PageHeader'
 import { ListRow, Meta, Ticker } from '../components/Row'
-import { TableSkeleton } from '../components/Skeletons'
 import { ListSkeleton, SplitBand } from '../components/SplitPane'
 import { toast, useToastStore } from '../toast'
-import { num } from '../format'
-import { FMT, anomalyStateLabel, sevDot, sevLabel } from '../alarmView'
+import { FMT } from '../alarmView'
 import { AlarmSplit } from './AlarmSplit'
+import { ALARM_BUCKET_HINT, alarmCounts, matchesTriage, type TriageFilter } from '../alarmCounts'
+import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { usePending } from '../pending'
 import { useShallow } from 'zustand/react/shallow'
 import { Button } from '@astryxdesign/core/Button'
@@ -33,10 +30,9 @@ import { Tab, TabList } from '@astryxdesign/core/TabList'
 import { Table, pixel, proportional } from '@astryxdesign/core/Table'
 import { TextInput } from '@astryxdesign/core/TextInput'
 
-type AlarmTab = 'aktif' | 'riwayat' | 'maintenance' | 'anomali'
-type TriageFilter = 'semua' | 'open' | 'ack' | 'suppressed'
+type AlarmTab = 'aktif' | 'riwayat' | 'maintenance'
 
-const TABS: readonly AlarmTab[] = ['aktif', 'riwayat', 'maintenance', 'anomali']
+const TABS: readonly AlarmTab[] = ['aktif', 'riwayat', 'maintenance']
 const TRIAGE_FILTERS: readonly TriageFilter[] = ['semua', 'open', 'ack', 'suppressed']
 const MAX_MAINT_MS = 7 * 24 * 3_600_000
 
@@ -54,7 +50,7 @@ interface MaintFormErrors {
   end?: string
 }
 
-const TAB_LABEL: Record<AlarmTab, string> = { aktif: 'Aktif', riwayat: 'Riwayat', maintenance: 'Pemeliharaan', anomali: 'Anomali' }
+const TAB_LABEL: Record<AlarmTab, string> = { aktif: 'Aktif', riwayat: 'Riwayat', maintenance: 'Pemeliharaan' }
 
 function MaintForm() {
   const data = useDataStore((s) => s.data)
@@ -338,104 +334,6 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
   )
 }
 
-function AnomaliesTab() {
-  const history = useMetricsGet<AnomalyHistory>('anomalies/history')
-  const metricsError = useMetrics((s) => s.error)
-  const items = useMemo(() => history?.items ?? [], [history?.items])
-  const active = useMemo(() => items.filter((a) => a.state === 'aktif'), [items])
-  const rows = useMemo(() => (active.length ? active : items.slice(0, 10)).map((a) => ({ ...a })), [active, items])
-
-  const columns = [
-    {
-      key: 'device',
-      header: 'Perangkat',
-      width: proportional(1),
-      renderCell: (a: AnomalyRecord) => (
-        <a href={devicePath(a.device)} onClick={(e) => onLinkClick(e)} className="font-title whitespace-nowrap text-(--color-fg) hover:underline">
-          {a.deviceName}
-        </a>
-      ),
-    },
-    // Satu aturan untuk semua baris: jenis anomali maks dua baris dengan title (D7)
-    { key: 'title', header: 'Jenis anomali', width: proportional(2), renderCell: (a: AnomalyRecord) => <span className="line-clamp-2" title={a.title}>{a.title}</span> },
-    {
-      key: 'sev',
-      header: 'Keparahan',
-      width: pixel(128),
-      renderCell: (a: AnomalyRecord) => (
-        <span className="inline-flex items-center gap-2 whitespace-nowrap text-caption text-(--color-fg)">
-          <StatusDot variant={sevDot(a.severity)} label={sevLabel(a.severity)} />
-          {sevLabel(a.severity)}
-        </span>
-      ),
-    },
-    {
-      key: 'score',
-      header: 'Skor',
-      width: pixel(80),
-      align: 'end' as const,
-      renderCell: (a: AnomalyRecord) => (
-        <span className={cx('tabular-nums whitespace-nowrap', a.severity === 'critical' ? 'text-(--color-error)' : 'text-(--color-warning)')}>
-          {num(a.score, 2)}
-        </span>
-      ),
-    },
-    { key: 'dur', header: 'Durasi', width: pixel(96), align: 'end' as const, renderCell: (a: AnomalyRecord) => <span className="tabular-nums whitespace-nowrap">{a.durationMin} mnt</span> },
-    { key: 'state', header: 'Status', width: pixel(112), renderCell: (a: AnomalyRecord) => anomalyStateLabel(a.state) },
-  ]
-
-  return (
-    <Panel
-      title="Anomali AI terkait"
-      subtitle={`Deteksi anomali model isolation forest di atas ambang skor ${num(0.8, 2)}`}
-      meta={<Button label="Buka halaman Anomali" variant="secondary" size="sm" onClick={() => navigate('/anomali')} />}
-    >
-      {metricsError && !history ? (
-        <Banner
-          status="error"
-          title="Gagal memuat data anomali"
-          description={metricsError}
-          endContent={<Button label="Coba lagi" variant="secondary" onClick={() => void refreshMetrics()} />}
-        />
-      ) : !history ? (
-        <TableSkeleton rows={4} cols={6} label="Memuat data anomali AI…" />
-      ) : rows.length === 0 ? (
-        <div className="fade-in"><EmptyState isCompact title="Tidak ada anomali AI" description="Belum ada perangkat yang melampaui ambang skor anomali 0.80." /></div>
-      ) : (
-        // D5: tabel enam kolom hanya bila wadah >= 48rem; di bawahnya baris bertumpuk. fade-in: menggantikan kerangka (M9)
-        <div className="@container fade-in">
-          <div className="hidden @3xl:block">
-            <Table data={rows} columns={columns} idKey={(a) => a.id} density="compact" />
-          </div>
-          <ul className="flex flex-col divide-rule @3xl:hidden">
-            {rows.map((a) => (
-              <li key={a.id}>
-                <ListRow
-                  as="a"
-                  href={devicePath(a.device)}
-                  onClick={(e: MouseEvent<HTMLAnchorElement>) => onLinkClick(e)}
-                  className="-mx-2 min-h-11 rounded-ctl px-2 py-2 transition-[background-color] duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface-2) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--color-accent)"
-                  lead={<StatusDot variant={sevDot(a.severity)} label={sevLabel(a.severity)} />}
-                  title={a.deviceName}
-                  emphasis
-                  meta={
-                    <>
-                      <span className="line-clamp-2 text-caption text-(--color-fg)" title={a.title}>{a.title}</span>
-                      <Meta items={[sevLabel(a.severity), anomalyStateLabel(a.state), `${a.durationMin} mnt`]} />
-                    </>
-                  }
-                  trail={<span className={a.severity === 'critical' ? 'text-(--color-error)' : 'text-(--color-warning)'}>{num(a.score, 2)}</span>}
-                  trailSub="skor"
-                />
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-    </Panel>
-  )
-}
-
 export default function Alarms({ id }: { id?: string }) {
   const active = useAlarms((s) => s.active)
   const ok = useAlarms((s) => s.ok)
@@ -445,9 +343,6 @@ export default function Alarms({ id }: { id?: string }) {
   const search = useRoute((s) => s.search)
 
   const [tab, setTab] = useQueryState<AlarmTab>('tab', 'aktif', TABS)
-  // Ponsel: Anomali AI sudah jadi sub-menu navbar bawah, jadi tab Anomali di sini disembunyikan dan tautannya dialihkan ke halamannya
-  const phone = usePhone()
-  useEffect(() => { if (phone && tab === 'anomali') navigate('/anomali', { replace: true }) }, [phone, tab])
   const [statusFilter, setStatusFilter] = useQueryState<TriageFilter>('status', 'semua', TRIAGE_FILTERS)
   const [q, setQ] = useQueryState<string>('q', '')
 
@@ -455,12 +350,6 @@ export default function Alarms({ id }: { id?: string }) {
   const [doneLoading, setDoneLoading] = useState(true)
   const [doneError, setDoneError] = useState<string | null>(null)
   const [initTried, setInitTried] = useState(false)
-
-  const anomalyHist = useMetricsGet<AnomalyHistory>('anomalies/history')
-  const activeAnomalies = useMemo(
-    () => (anomalyHist?.items ?? []).filter((a) => a.state === 'aktif').length,
-    [anomalyHist],
-  )
 
   const loadDone = useCallback((showLoading = true) => {
     if (showLoading) {
@@ -501,17 +390,14 @@ export default function Alarms({ id }: { id?: string }) {
 
   const activeMaintWindows = useMemo(() => windows.filter((w) => w.start <= now && w.end > now), [windows, now])
 
-  const openRootCount = active.filter(isOpen).length
-  const ackCount = active.filter((a) => a.state === 'ack' && !a.suppressed && !a.parent).length
-  const mutedCount = active.filter((a) => a.suppressed).length
-  const childCount = active.filter((a) => a.parent && !a.suppressed).length
+  // F6: satu partisi hitungan; terbuka + ditangani + terdampak + diredam = semua (= tab Aktif)
+  const counts = useMemo(() => alarmCounts(active), [active])
+  const { terbuka: openRootCount, ditangani: ackCount, diredam: mutedCount, terdampak: childCount } = counts
 
   const filteredActive = useMemo(() => {
     const query = q.trim().toLowerCase()
     return active.filter((a) => {
-      if (statusFilter === 'open' && (a.state !== 'open' || !!a.suppressed)) return false
-      if (statusFilter === 'ack' && (a.state !== 'ack' || !!a.suppressed)) return false
-      if (statusFilter === 'suppressed' && !a.suppressed) return false
+      if (!matchesTriage(a, statusFilter)) return false
       if (query && !`${a.name} ${a.device} ${a.note ?? ''} ${a.ack_by ?? ''}`.toLowerCase().includes(query)) return false
       return true
     })
@@ -532,10 +418,10 @@ export default function Alarms({ id }: { id?: string }) {
   const inActive = selectedId !== null && active.some((a) => a.id === selectedId)
   const inDone = selectedId !== null && done.some((a) => a.id === selectedId)
   const loaded = initTried && !doneLoading
-  // Hitungan tab (riwayat, anomali) tiba belakangan dan melebarkan tab: baris tab tampil sekali saat semuanya siap (maks 1,5 dtk), bukan bergeser (CLS)
+  // Hitungan tab riwayat tiba belakangan dan melebarkan tab: baris tab tampil sekali saat semuanya siap (maks 1,5 dtk), bukan bergeser (CLS)
   const [tabsWait, setTabsWait] = useState(true)
   useEffect(() => { const t = setTimeout(() => setTabsWait(false), 1500); return () => clearTimeout(t) }, [])
-  const tabsReady = (loaded && anomalyHist !== undefined) || !tabsWait
+  const tabsReady = loaded || !tabsWait
 
   // Tautan dalam ke alarm yang sudah selesai (atau sebaliknya) membuka tab yang memuatnya; berlaku saat seleksi atau datanya berubah
   useEffect(() => {
@@ -573,23 +459,29 @@ export default function Alarms({ id }: { id?: string }) {
 
   return (
     <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Alarm', href: selectedId !== null ? `/alarm${search}` : undefined }, ...(selectedId !== null ? [{ label: `Alarm #${selectedId}` }] : [])]} bleed="split">
-      <div className="flex h-full min-h-0 flex-col">
+      <div className="flex min-h-0 flex-col lg:h-full">
         {/* Pita di luar SplitPane agar TabList tetap terpasang lintas tab (garis tab meluncur). Layar sempit dengan detail terbuka: seluruh tinggi untuk detail. */}
         <SplitBand hideNarrow={selectedId !== null}>
           <PageHeader
             density="compact"
             title="Alarm & pemeliharaan"
-            subtitle="Buku besar insiden root-cause: alarm terbuka otomatis saat perangkat mati dan ditutup saat kembali normal."
+            subtitle="Daftar insiden dan penyebab utamanya. Alarm terbuka otomatis saat perangkat mati dan tertutup saat normal kembali."
             actions={
-              <Meta
-                items={[
-                  <><Ticker value={openRootCount} /> terbuka</>,
-                  <><Ticker value={ackCount} /> ditangani</>,
-                  childCount > 0 && <><Ticker value={childCount} /> terdampak</>,
-                  mutedCount > 0 && <><Ticker value={mutedCount} /> diredam</>,
-                ]}
-                lastTitle={mutedCount ? `${mutedCount} diredam` : childCount ? `${childCount} terdampak` : `${ackCount} ditangani`}
-              />
+              // M5: selama alarm pertama belum tiba, angka diganti kerangka, bukan 0
+              !initTried && now === 0 ? (
+                <span role="status" aria-label="Memuat hitungan alarm"><Skeleton width={200} height={16} /></span>
+              ) : (
+                <Meta
+                  items={[
+                    <span title="Semua alarm aktif, sama dengan tab Aktif"><Ticker value={counts.semua} /> aktif</span>,
+                    <span title={ALARM_BUCKET_HINT.terbuka}><Ticker value={openRootCount} /> terbuka</span>,
+                    <span title={ALARM_BUCKET_HINT.ditangani}><Ticker value={ackCount} /> ditangani</span>,
+                    childCount > 0 && <span title={ALARM_BUCKET_HINT.terdampak}><Ticker value={childCount} /> terdampak</span>,
+                    mutedCount > 0 && <span title={ALARM_BUCKET_HINT.diredam}><Ticker value={mutedCount} /> diredam</span>,
+                  ]}
+                  lastTitle={mutedCount ? `${mutedCount} diredam` : childCount ? `${childCount} terdampak` : `${ackCount} ditangani`}
+                />
+              )
             }
           />
 
@@ -604,13 +496,15 @@ export default function Alarms({ id }: { id?: string }) {
             </div>
           )}
 
-          {/* Di bawah sm keempat tab muat tanpa gulir: token jarak tab (padding dan inset garis) dirapatkan lokal */}
-          <TabList role="tablist" aria-label="Tampilan alarm" value={tab} onChange={(v) => onTab(v as AlarmTab)} className={cx('max-sm:[--spacing-3:4px]', tabsReady ? 'fade-in' : 'invisible')}>
-            <Tab value="aktif" panelId="alarm-tabpanel" label="Aktif" endContent={active.length > 0 ? <Ticker value={active.length} /> : undefined} />
+          {/* Di bawah sm ketiga tab muat tanpa gulir: token jarak tab (padding dan inset garis) dirapatkan lokal */}
+          {/* M4: bila tab tetap tidak muat (layar sempit), tab bisa digeser horizontal, tidak terpotong */}
+          <div className="-mx-1 overflow-x-auto px-1 [scrollbar-width:none]">
+          <TabList role="tablist" aria-label="Tampilan alarm" value={tab} onChange={(v) => onTab(v as AlarmTab)} className={cx('w-max min-w-full max-sm:[--spacing-3:4px]', tabsReady ? 'fade-in' : 'invisible')}>
+            <Tab value="aktif" panelId="alarm-tabpanel" label="Aktif" endContent={counts.semua > 0 ? <Ticker value={counts.semua} /> : undefined} />
             <Tab value="riwayat" panelId="alarm-tabpanel" label="Riwayat" endContent={!doneLoading && done.length > 0 ? <Ticker value={done.length} /> : undefined} />
             <Tab value="maintenance" panelId="alarm-tabpanel" label="Pemeliharaan" endContent={windows.length > 0 ? <Ticker value={windows.length} /> : undefined} />
-            {!phone && <Tab value="anomali" panelId="alarm-tabpanel" label="Anomali" endContent={activeAnomalies > 0 ? <Ticker value={activeAnomalies} /> : undefined} />}
           </TabList>
+          </div>
         </SplitBand>
 
         <div role="tabpanel" id="alarm-tabpanel" aria-label={TAB_LABEL[tab]} className="min-h-0 flex-1">
@@ -639,9 +533,9 @@ export default function Alarms({ id }: { id?: string }) {
                     />
                     {/* Lebar penuh, segmen sama lebar; hitungan tanpa kurung, angka tabular. Padding segmen dirapatkan (token lokal) agar "Ditangani 0" muat di daftar 352px (1024) */}
                     <SegmentedControl label="Filter status alarm" size="sm" layout="fill" className="w-full tabular-nums [--spacing-2:4px]" value={statusFilter} onChange={(v) => setStatusFilter(v as TriageFilter)}>
-                      <SegmentedControlItem value="semua" label={`Semua ${active.length}`} />
-                      <SegmentedControlItem value="open" label={`Terbuka ${active.filter((a) => a.state === 'open' && !a.suppressed).length}`} />
-                      <SegmentedControlItem value="ack" label={`Ditangani ${active.filter((a) => a.state === 'ack' && !a.suppressed).length}`} />
+                      <SegmentedControlItem value="semua" label={`Semua ${counts.semua}`} />
+                      <SegmentedControlItem value="open" label={`Terbuka ${openRootCount}`} />
+                      <SegmentedControlItem value="ack" label={`Ditangani ${ackCount}`} />
                       <SegmentedControlItem value="suppressed" label={`Diredam ${mutedCount}`} />
                     </SegmentedControl>
                   </>
@@ -740,12 +634,6 @@ export default function Alarms({ id }: { id?: string }) {
           {tab === 'maintenance' && (
             <div className="h-full overflow-y-auto px-(--split-x) pt-4 pb-6 sm:pt-6 sm:pb-8">
               <div className="mx-auto max-w-[1440px]"><MaintenanceTab edit={edit} now={now} /></div>
-            </div>
-          )}
-
-          {tab === 'anomali' && (
-            <div className="h-full overflow-y-auto px-(--split-x) pt-4 pb-6 sm:pt-6 sm:pb-8">
-              <div className="mx-auto max-w-[1440px]"><AnomaliesTab /></div>
             </div>
           )}
         </div>

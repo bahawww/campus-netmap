@@ -15,8 +15,8 @@ export function ConnectionStatus() {
   const waiting = usePending((s) => pendingCount(s)) + useOffline((s) => s.count)
   const msg = sync === 'offline' ? (waiting ? `${waiting} perubahan menunggu koneksi` : 'Offline: perubahan belum tersinkron')
     : sync === 'connecting' ? 'Menyambung ke server…'
-      : !ok ? 'Status live terputus'
-        : enabled && stale ? 'Status live basi' : ''
+      : !ok ? 'Status perangkat terputus'
+        : enabled && stale ? 'Status perangkat tertunda' : ''
   const bad = sync === 'offline'
   return (
     // role=status tetap ada di DOM supaya pembaca layar mengumumkan perubahannya

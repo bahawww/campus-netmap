@@ -95,9 +95,11 @@ export function SplitPane({
   }, [detailKey, showDetail])
 
   return (
-    <div className="flex h-full min-h-0 w-full min-w-0 flex-col bg-(--color-bg) print:block print:h-auto">
+    // M3: di bawah lg (ponsel, tablet) tidak ada scroll bersarang: daftar dan detail ikut scroll halaman.
+    // Mulai lg baru dua kolom dengan scroll masing-masing.
+    <div data-split className="flex min-h-0 w-full min-w-0 flex-col bg-(--color-bg) lg:h-full print:block print:h-auto">
       {band && <SplitBand hideNarrow={showDetail}>{band}</SplitBand>}
-      <div className="flex min-h-0 min-w-0 flex-1 print:block">
+      <div className="flex min-w-0 flex-1 lg:min-h-0 print:block">
         {/* Lebar daftar = 22rem/24rem isi + 2 x 0,75rem: inset 2rem (sm+) tidak memotong meta baris yang muat di inset 1,25rem */}
         <section
           aria-label={listLabel}
@@ -111,7 +113,7 @@ export function SplitPane({
           <div
             ref={scrollRef}
             onScroll={(e) => { if (!showDetail) saved.current = e.currentTarget.scrollTop }}
-            className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+            className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain"
           >
             {/* Lapisan luncur membentang setinggi daftar (wadah relatif), di bawah baris (z negatif dalam konteks z-0) */}
             <div ref={listRef} className="relative z-0">
@@ -122,18 +124,21 @@ export function SplitPane({
               />
               {list}
             </div>
+            {/* M2: ruang di bawah daftar setinggi tombol bulat bar bawah yang naik, supaya baris terakhir tidak tertutup */}
+            <div aria-hidden="true" className="h-8 lg:hidden" />
           </div>
         </section>
         <section
           ref={detailRef}
           tabIndex={-1}
           aria-label={detailLabel}
-          className={cx('min-h-0 min-w-0 flex-1 overflow-y-auto focus:outline-none print:overflow-visible', !showDetail && 'max-lg:hidden print:block')}
+          className={cx('min-w-0 flex-1 focus:outline-none lg:min-h-0 lg:overflow-y-auto print:overflow-visible', !showDetail && 'max-lg:hidden print:block')}
         >
           <div className="sticky top-0 z-10 rule-b bg-(--color-bg) p-2 lg:hidden print:hidden">
             <Button label={backLabel} variant="ghost" icon={<ArrowLeft aria-hidden="true" className="size-4" />} onClick={onBack} />
           </div>
           {detail}
+          <div aria-hidden="true" className="h-8 lg:hidden print:hidden" />
         </section>
       </div>
     </div>

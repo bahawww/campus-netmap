@@ -10,10 +10,9 @@ export interface Summary {
   source: string // 'dummy' | 'snmp'
   at: number // waktu sinkron terakhir (ms)
   pollSec: number
-  online: number; total: number; offline: number; onlineSpark: number[]
-  latencyMs: number; latencyDelta: number; latencySpark: number[]; latencyTarget: number
-  peakGbps: number; peakDeltaPct: number; peakAt: string; throughputSpark: number[]
-  anomalies: number; critical: number; warnings: number; anomalyDelta: number; anomalySpark: number[]
+  online: number; total: number; offline: number
+  latencyMs: number; latencyDelta: number; latencyTarget: number
+  anomalies: number; critical: number
   buildings: BuildingHealth[]
   nodes: number; links: number
 }
@@ -32,8 +31,3 @@ export interface DeviceDetail {
   recommendations: { title: string; detail: string }[]
 }
 
-export interface AnomalyRecord extends Anomaly { state: 'aktif' | 'ditangani' | 'ditutup'; handler?: string; durationMin: number }
-export interface AnomalyHistory { days: { label: string; critical: number; warning: number }[]; items: AnomalyRecord[]; mttrMin: number; falsePositivePct: number }
-export type Role = 'admin' | 'editor' | 'viewer'
-export interface AccessUser { id: string; name: string; username: string; role: Role; team: string; lastSeen: number; mfa: boolean; active: boolean }
-export interface AccessData { users: AccessUser[]; roles: { role: Role; label: string; count: number; perms: string[] }[]; activity: { id: string; t: number; user: string; action: string; target: string }[] }

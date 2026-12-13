@@ -49,9 +49,9 @@ flowchart LR
 | State UI | Zustand |
 | Kolaborasi | Yjs (CRDT) + `y-websocket` (util server dipasang di `server/collab.ts`) |
 | Server | Node 22 `node:http` + `node:sqlite`, TypeScript dijalankan langsung (type stripping), tanpa framework |
-| Tes | `vitest` (unit, validator, integrasi server) + uji properti topologi |
+| Tes | `vitest` (unit, validator, integrasi server) |
 | Graf / analisis | `graphology`, `graphology-shortest-path` |
-| Diagram topologi | `@xyflow/react` untuk menggambar; tata letak ditulis sendiri di `src/topology/layout.ts` |
+| Pohon topologi | `@xyflow/react` untuk menggambar; susunan pohon ditulis sendiri di `src/topology/tree.ts` + `tidy.ts` |
 | Laporan | `jspdf`, `jspdf-autotable`, `write-excel-file`, `uqr` untuk label QR (dimuat saat dibutuhkan) |
 
 Geometri (snap, offset, putar, titik-dalam-poligon, dsb.) ditulis sendiri di `src/geo.ts` tanpa library, karena skalanya kecil (satu gedung) dan memakai pendekatan meter-per-derajat lokal.
@@ -75,12 +75,19 @@ Variabel lingkungan:
 | `NETMAP_DATA` | Folder data (di image: `/data`) |
 | `NETMAP_USER`, `NETMAP_PASS` | Admin pertama, hanya dipakai saat tabel pengguna kosong |
 | `NETMAP_PROBE_TOKEN` | Token probe (≥ 16 karakter). Diisi = mode probe |
+| `NETMAP_COOKIE_SECURE` | `1` = cookie sesi selalu ber-flag `Secure` (pasang di produksi yang diakses lewat HTTPS). Kosong = `Secure` hanya bila proxy mengirim `X-Forwarded-Proto: https` |
+| `NETMAP_COLLAB_RECHECK_MS` | Selang cek ulang sesi untuk socket `/collab` yang terbuka (bawaan 60000). Sesi kedaluwarsa, dihapus, atau berganti peran = socket ditutup |
 | `NETMAP_TELEGRAM_TOKEN`, `NETMAP_TELEGRAM_CHAT` | Notifikasi UP/DOWN (opsional) |
 | `NETMAP_ESCALATE_MIN` | Alarm open yang belum di-ack dikirim ulang tiap N menit, maks 3 kali (bawaan 15, 0 = mati) |
 | `NETMAP_TELEGRAM_ESCALATE_CHAT` | Chat Telegram khusus eskalasi (opsional; kosong = chat biasa) |
+| `NETMAP_SYSLOG_PORT` | Penerima syslog UDP untuk menu Log, mis. `5514` (bawaan mati; 1024-65535). Hanya pesan dari IP perangkat terdaftar yang disimpan; di Docker port itu harus dipublikasikan sebagai UDP |
+| `NETMAP_QUIET_HOURS` | Jam tenang Telegram, mis. `22-06`: pesan pulih tidak dikirim, pengingat eskalasi ditunda, DOWN baru tetap dikirim (kosong = mati) |
+| `NETMAP_TZ` | Zona waktu jam tenang dan teks notifikasi (bawaan `Asia/Jakarta`) |
 | `NETMAP_LIBRENMS_URL`, `NETMAP_LIBRENMS_TOKEN` | Sumber status dari LibreNMS (API v0). Diisi = mode LibreNMS, mengalahkan probe dan ping |
 | `NETMAP_LIBRENMS_PUBLIC_URL` | Alamat LibreNMS untuk tautan di browser (bawaan = `NETMAP_LIBRENMS_URL`) |
 | `NETMAP_LIBRENMS_INTERVAL` | Detik antar pengambilan data LibreNMS (bawaan 60) |
+| `NETMAP_VENDOR_MODE` | Lapisan adapter multi-vendor: `off` (bawaan), `mock`, `live`. Rincian dan variabel lain di [multivendor.md](multivendor.md) |
+| `NETMAP_MONITOR_SOURCE` | `vendors` = status monitor dari lapisan vendor (mengalahkan LibreNMS, probe, ping). Kosong = perilaku lama |
 
 Isi folder data: `netmap.db` (+ `-wal`, `-shm`), `plans/` (gambar denah), `backup/netmap-YYYYMMDD.db` (harian, 14 terakhir). File lama `versions/*.json` dan `status.json` diimpor sekali ke database lalu dibiarkan.
 
@@ -103,6 +110,7 @@ server/            kode server (Node 22, TypeScript dijalankan langsung)
   collab.ts        WebSocket /collab, viewer read-only
   validate.ts      validasi entitas per transaksi dari klien
   monitor.ts       status perangkat (probe/ping), riwayat RTT, Telegram
+  vendors/         adapter multi-vendor (SNMP generik, MikroTik REST, Cisco, LibreNMS, mock), lihat docs/multivendor.md
   versions.ts      snapshot data + /api/versions
   plans.ts         gambar denah latar /api/plans
   backup.ts        backup harian VACUUM INTO
@@ -118,7 +126,8 @@ src/
   links.ts                   panjang & cakupan kabel (lantai / antar lantai / backbone)
   coverage.ts                perkiraan sinyal WiFi
   analysis.ts                graf jaringan, jalur terpendek, analisis dampak
-  topology/layout.ts         mesin tata letak topologi (murni, tanpa library)
+  topology/tree.ts, tidy.ts  susunan pohon topologi (murni, tanpa library)
+  topology/rings.ts          ring dan blok biconnected untuk classify.ts
   report.ts                  ekspor PDF, Excel, label QR
   live.ts                    status live (polling), riwayat per jam, klien API versi
   collab.ts                  Y.Doc, WebSocket, undo, kehadiran, log, pengguna dari /api/me
@@ -219,7 +228,7 @@ GET `/api/nms` (semua pengguna login): satu query ke `rtt_hourly` 7 hari terakhi
 | `EditorPanel` | Struktur gedung/lantai, properti ruangan & tangga, daftar, impor/ekspor, `HistoryPanel`, `Leaderboard`. Pintasan keyboard di `editorShortcuts.ts`; properti kabel, pintu, perangkat di `inspectors.tsx`. |
 | `DevicePanel`, `Insights` | Daftar perangkat, status live, backbone, analisis, coverage, laporan. |
 | `PortGrid` | Kotak port per perangkat; bisa diedit di mode edit. |
-| `Topology` | Menggambar diagram dari hasil `topology/layout.ts`: kartu perangkat, bingkai gedung dan ring, kabel ortogonal, hover/cari, arah, pengelompokan, lencana kesehatan ring. Anti-kedip: kanvas tersembunyi sampai fit selesai; hover/pencarian lewat konteks (array node/edge tidak berubah) dengan jeda niat 70/160 ms; status ping memakai referensi stabil `useLive.stable` (dimuat malas lewat `React.lazy`). |
+| `Topology` | Menampilkan `TopologyTree`: pohon dari gateway (`topology/tree.ts` + `topology/tidy.ts`) di kanvas geser/zoom, gedung lain dilipat, panel detail, mode simulasi (klik perangkat atau kabel). Dimuat malas lewat `React.lazy`. |
 | `FloorSwitcher` | Tombol lantai. |
 | `Monitoring` | Tab dashboard monitoring (NMS), dimuat lazy: KPI (perangkat, UP, alarm, availability & RTT 24 jam), alarm aktif diurutkan menurut dampak (`impactOf`), availability per jam, ringkasan per gedung, kesehatan pola topologi (`classify.ts`), tabel perangkat dengan sparkline RTT & uptime 24 jam/7 hari, log kejadian. Data dari `/api/status` (10 dtk) dan `/api/nms` (30 dtk). Klik perangkat = buka di peta. |
 
@@ -235,15 +244,8 @@ Snap ke titik/sisi/garis bantu/grid, ortho 45°, ketik ukuran saat menggambar, m
 ## 9. Modul analisis dan laporan
 
 - **`analysis.ts`**: membangun graf (`graphology`) dari kabel, bobot = panjang dari `links.ts`. `shortestPath` memakai Dijkstra dua arah. `impactOf` menghitung perangkat yang terputus dari router (atau simpul berderajat tertinggi kalau tidak ada router) bila satu simpul dianggap mati.
-- **`topology/layout.ts`**: mesin tata letak diagram topologi, fungsi murni `layoutTopology(nodes, edges, groups, opts) → { nodes, groups, clusters, edges }`.
-  1. **Kedalaman** = jarak hop dari router (tanpa router: simpul berderajat tertinggi per komponen). Semua simpul sekedalaman berada di baris yang sama di seluruh diagram (core → distribusi → akses).
-  2. **Jalur** = satu gedung (bingkai). Urutan jalur dipilih agar total jarak kabel antar-gedung minimum (permutasi penuh sampai 7 gedung, selebihnya penyisipan rakus).
-  3. **Pohon rapi** per jalur: induk = tetangga satu tingkat di atas, berada di tengah anak-anaknya; anak diurutkan menurut arah kabel luarnya agar backbone tidak silang.
-  4. **Sisir**: tiga atau lebih daun berderajat 1 di bawah satu induk (umumnya AP) dikelompokkan menjadi dua kolom dengan tulang punggung tengah.
-  4b. **Ring**: siklus sederhana ≥ 3 simpul (dideteksi lewat blok biconnected pada graf router dan graf non-router, jadi uplink dari router tidak menggagalkan deteksi) dikontraksi saat menghitung kedalaman. Semua anggota satu baris, berurutan sesuai cincin dan berdampingan; kabel penutup cincin dirutekan di celah bawah baris. Bila anggotanya berdampingan dalam satu jalur, mesin mengeluarkan bingkai ring. `Topology.tsx` menambah kesehatan ring: Normal / Redundansi hilang (satu rangkaian UP tersisa) / Terpisah (dua atau lebih rangkaian) / Mati.
-  5. **Rute kabel ortogonal** lewat jalur (track) di celah antar baris; jalur dipilih dengan penjadwalan interval sehingga kabel tidak saling menumpuk. Kabel sebaris yang bersebelahan digambar lurus.
-  Arah RIGHT hanya memetakan koordinat abstrak (cross, layer) ke (y, x). Hasil tidak bergantung urutan masukan (diurutkan dulu menurut id), karena urutan iterasi Yjs bisa berbeda antar klien. `scripts/check-topology.mts` adalah uji properti: pada ribuan jaringan acak ia memeriksa tidak ada simpul tumpang tindih, bingkai hanya memuat isinya, semua kabel berujung di simpulnya dan tidak menembus simpul lain, serta determinisme (`npx tsx scripts/check-topology.mts`).
-- **`topology/classify.ts`**: deteksi pola topologi dari graf lengkap (termasuk AP), fungsi murni dan deterministik. Ring (dari `findRings`), mesh (blok biconnected ≥ 4 simpul yang bukan siklus; full bila semua pasangan tersambung), star (hub dengan ≥ 3 ujung berderajat 1), bus (rantai ≥ 4 router/switch/server yang simpul tengahnya hanya punya 2 tetangga jaringan; AP yang menggantung tidak memutus rantai), tree (komponen tanpa siklus dengan ≥ 2 hub), point-to-point (komponen 2 perangkat). Ringkasan: satu jenis = nama jenis itu, lebih dari satu = "Hybrid (…)"; star yang seluruhnya di dalam tree dianggap bagian tree. `patternHealth` generik: semua UP = Normal, semua DOWN = Mati, anggota UP masih tersambung lewat kabel pola = berkurang, terpecah = terpisah/terputus. Toolbar Topologi menampilkan satu chip per jenis (klik: semua → satu per satu → selesai) dan penanda peran di kartu perangkat. Uji: `tests/classify.test.ts`.
+- **`topology/tree.ts`, `topology/tidy.ts`**: pohon dari gateway (router yang menghubungkan paling banyak gedung lain), gedung di luar sorotan dilipat, kabel di luar pohon disimpan sebagai jalur cadangan; `tidy` menghitung posisi (AP dua kolom). Fungsi murni.
+- **`topology/classify.ts`**: deteksi pola topologi dari graf lengkap (termasuk AP), fungsi murni dan deterministik. Ring (dari `findRings` di `topology/rings.ts`), mesh (blok biconnected ≥ 4 simpul yang bukan siklus; full bila semua pasangan tersambung), star (hub dengan ≥ 3 ujung berderajat 1), bus (rantai ≥ 4 router/switch/server yang simpul tengahnya hanya punya 2 tetangga jaringan; AP yang menggantung tidak memutus rantai), tree (komponen tanpa siklus dengan ≥ 2 hub), point-to-point (komponen 2 perangkat). Ringkasan: satu jenis = nama jenis itu, lebih dari satu = "Hybrid (…)"; star yang seluruhnya di dalam tree dianggap bagian tree. `patternHealth` generik: semua UP = Normal, semua DOWN = Mati, anggota UP masih tersambung lewat kabel pola = berkurang, terpecah = terpisah/terputus. Toolbar Topologi menampilkan satu chip per jenis (klik: semua → satu per satu → selesai) dan penanda peran di kartu perangkat. Uji: `tests/classify.test.ts`.
 - **`coverage.ts`**: model log-distance, RSSI = Tx − 40 − 30·log10(d) − (jumlah tembok × redaman). Tembok = sisi ruangan tanpa duplikat. Grid maksimal sekitar 3000 sel. Hasil di-cache per argumen. Ini perkiraan, bukan hasil ukur.
 - **`report.ts`**: PDF (denah vektor per lantai + tabel perangkat dan kabel), Excel (sheet Perangkat dan Kabel), dan label QR A4 (3 × 8) yang membuka `/d/<id>`.
 
@@ -269,7 +271,7 @@ Snap ke titik/sisi/garis bantu/grid, ortho 45°, ketik ukuran saat menggambar, m
 
 ```bash
 npm run dev                         # pengembangan (Vite + plugin server)
-npm test                            # vitest (unit + integrasi server) + uji properti topologi
+npm test                            # vitest (unit + integrasi server)
 npm run typecheck && npm run lint   # sama dengan CI (.github/workflows/ci.yml)
 docker build -t campus-netmap:beta .
 docker logs --tail 50 campus-netmap-beta

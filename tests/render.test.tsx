@@ -47,9 +47,15 @@ describe('b8fd241 alarm: angka 0 tidak nyasar di detail', () => {
 })
 
 describe('caafcfb shell: badge Live mengikuti status sinkron', () => {
-  const pill = () => screen.getByRole('button', { name: /Status koneksi/ }).textContent
+  // Teks terlihat di layar lebar; label pendek ponsel (M6) aria-hidden dan tidak dihitung
+  const visibleText = (el: Element) => {
+    const c = el.cloneNode(true) as Element
+    c.querySelectorAll('[aria-hidden="true"]').forEach((n) => n.remove())
+    return c.textContent
+  }
+  const pill = () => visibleText(screen.getByRole('button', { name: /Status koneksi/ }))
   const setup = (m: { error?: string }, l: { ok: boolean; enabled: boolean }, sync: 'online' | 'offline') => {
-    useMetrics.setState({ error: m.error, summary: undefined })
+    useMetrics.setState({ error: m.error, summary: { source: 'snmp' } as never })
     useLive.setState({ ...l, stale: false })
     useSync.setState({ status: sync })
     render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
@@ -62,6 +68,36 @@ describe('caafcfb shell: badge Live mengikuti status sinkron', () => {
     setup({}, { ok: false, enabled: false }, 'online'); expect(pill()).toBe('Live')
   })
   it('kolaborasi terputus: Offline', () => { setup({}, { ok: true, enabled: true }, 'offline'); expect(pill()).toBe('Offline') })
+  it('F5: sumber belum diketahui, teks terlihat dan teks pembaca layar sama (Memeriksa)', () => {
+    useMetrics.setState({ error: undefined, summary: undefined })
+    useLive.setState({ ok: true, enabled: true, stale: false })
+    useSync.setState({ status: 'online' })
+    render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
+    const btn = screen.getByRole('button', { name: /Status koneksi/ })
+    expect(visibleText(btn)).toBe('Memeriksa')
+    expect(btn.getAttribute('aria-label')).toContain('Memeriksa')
+  })
+})
+
+describe('P1 shell: header', () => {
+  it('breadcrumb mulai dari halaman (tanpa nama produk), judul tab memakai NetTwin Kampus', () => {
+    render(<Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Alarm' }]}>isi</Shell>)
+    const bc = screen.getByRole('navigation', { name: 'Breadcrumb' })
+    expect(bc.textContent).toBe('Alarm')
+    expect(document.title).toBe('Alarm · NetTwin Kampus')
+  })
+  it('H26: avatar membuka menu dengan Akun saya, Tema, dan Keluar', async () => {
+    const { useMe } = await import('../src/collab')
+    useMe.setState({ name: 'Bahar', username: 'bahar', role: 'admin' })
+    render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
+    const trigger = screen.getByRole('button', { name: /Menu akun: Bahar/ })
+    expect(trigger.getAttribute('aria-haspopup')).toBeTruthy()
+    act(() => { fireEvent.click(trigger) })
+    expect(await screen.findByText('Akun saya')).toBeTruthy()
+    expect(screen.getAllByText('Akses').length).toBeGreaterThan(1) // sidebar + menu avatar
+    expect(screen.getByText('Keluar')).toBeTruthy()
+    expect(screen.getByRole('radio', { name: 'Gelap' })).toBeTruthy()
+  })
 })
 
 describe('e3ad5b6 shell: isi halaman ada di <main> Astryx di semua mode bleed', () => {
@@ -98,11 +134,14 @@ describe('D8 sidebar otomatis rail di 1024-1279', () => {
     expect(matchMedia('(min-width: 1024px) and (max-width: 1279.98px)').matches).toBe(true)
     useAlarms.setState({ active: [alarm({ id: 1 })] })
     render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
-    expect(screen.getAllByRole('link', { name: 'Alarm, 1 terbuka' })[0].textContent).not.toContain('1') // rail: badge tersembunyi
+    // Rail 56px (opsi A); jumlah alarm tetap terlihat di atas ikon
+    expect(document.querySelector('nav[style*="width: 56px"]')).not.toBeNull()
+    expect(screen.getAllByRole('link', { name: 'Alarm, 1 terbuka' })[0].textContent).toContain('1')
     expect(localStorage.getItem('fw.rail')).toBeNull()
     cleanup()
     sessionStorage.setItem('fw.rail.narrow', '0')
     render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
+    expect(document.querySelector('nav[style*="width: 240px"]')).not.toBeNull()
     expect(screen.getAllByRole('link', { name: 'Alarm, 1 terbuka' })[0].textContent).toContain('1')
     expect(localStorage.getItem('fw.rail')).toBeNull()
     sessionStorage.removeItem('fw.rail.narrow')

@@ -13,6 +13,7 @@ import { Theme } from '@astryxdesign/core/theme'
 import { InternationalizationProvider } from '@astryxdesign/core/i18n'
 import { idID } from './astryx-id'
 import { LayerProvider } from '@astryxdesign/core/Layer'
+import { usePhone } from './shell/phone'
 import { themes, defaultThemeSlug } from './astryx-themes'
 import { useTheme } from './theme'
 
@@ -35,17 +36,18 @@ const Overview = page(() => import('./pages/Overview'))
 // Halaman cek fondasi Astryx: hanya dev, jadi di-tree-shake dari build produksi
 const AstryxSmoke = import.meta.env.DEV ? lazy(() => import('./pages/AstryxSmoke')) : null
 const Devices = page(() => import('./pages/Devices'))
-const Anomalies = page(() => import('./pages/Anomalies'))
 const Access = page(() => import('./pages/Access'))
 const Account = page(() => import('./pages/Account'))
 const Monitoring = page(() => import('./pages/Monitoring'))
 const Alarms = page(() => import('./pages/Alarms'))
 const Laporan = page(() => import('./pages/Laporan'))
-const PAGES = [Overview, Alarms, Devices, DigitalTwin, Laporan, Anomalies, Monitoring, Access, Account] // urutan prefetch: yang paling sering dibuka dulu
+const Logs = page(() => import('./pages/Logs'))
+const PAGES = [Overview, Alarms, Devices, DigitalTwin, Laporan, Monitoring, Logs, Access, Account] // urutan prefetch: yang paling sering dibuka dulu
 
 export default function App() {
   const path = useRoute((s) => s.path)
   const mode = useTheme((s) => s.mode) // light | dark | system, sama dengan kelas .dark di src/theme.ts
+  const phone = usePhone()
   useEffect(() => { void useDataStore.getState().load(); startLive(); startMetrics(); startAlarms() }, [])
   useEffect(() => {
     // Satu chunk per jeda idle agar tidak berebut dengan render halaman pertama
@@ -60,7 +62,10 @@ export default function App() {
   // Tautan lama /d/<id> (label QR yang sudah tercetak): buka perangkat itu di peta penuh
   const legacy = /^\/d\/([^/]+)$/.exec(path)
   useEffect(() => { if (legacy) navigate(`/digital-twin?node=${legacy[1]}`, { replace: true }) }, [legacy?.[1]]) // eslint-disable-line react-hooks/exhaustive-deps
-  if (legacy) return null
+  // Halaman Anomali sudah dihapus (2026-12-11): tautan lama /anomali dialihkan ke Digital twin
+  const goneAnomali = path === '/anomali'
+  useEffect(() => { if (goneAnomali) navigate('/digital-twin', { replace: true }) }, [goneAnomali])
+  if (legacy || goneAnomali) return null
 
   // Perangkat, Alarm, Laporan, Akses: panel terbelah, /perangkat/:id, /alarm/:id, /laporan/:gedung, /akses/:pengguna membuka halaman yang sama dengan item terpilih
   const detail = /^\/perangkat\/([^/]+)$/.exec(path)
@@ -74,10 +79,10 @@ export default function App() {
         : path === '/' ? <Overview />
         : path === '/digital-twin' ? <DigitalTwin />
         : path === '/perangkat' || detail ? <Devices id={detail ? decodeURIComponent(detail[1]) : undefined} />
-        : path === '/anomali' ? <Anomalies />
         : path === '/akses' || userDetail ? <Access user={userDetail ? decodeURIComponent(userDetail[1]) : undefined} />
         : path === '/akun' ? <Account />
         : path === '/pemantauan' ? <Monitoring />
+        : path === '/log' ? <Logs />
         : path === '/alarm' || alarmDetail ? <Alarms id={alarmDetail ? decodeURIComponent(alarmDetail[1]) : undefined} />
         : path === '/laporan' || reportDetail ? <Laporan building={reportDetail ? decodeURIComponent(reportDetail[1]) : undefined} />
         : (
@@ -87,6 +92,7 @@ export default function App() {
         )}
     </Suspense>
   )
+  // Ponsel: toast di atas navbar bawah, supaya toast alarm yang menetap tidak menutupi navigasi
   // Toast sekali untuk semua halaman, di luar Suspense supaya tetap ada saat chunk dimuat
   return (
     <Theme theme={themes[defaultThemeSlug]} mode={mode}>
@@ -94,7 +100,7 @@ export default function App() {
     <InternationalizationProvider locale="id-ID" messages={{ 'id-ID': idID }}>
     {/* Chrome (sidebar, topbar, palette) dipasang sekali; halaman hanya mengganti isi. Halaman cek Astryx tanpa frame. */}
     {path === '/__astryx' ? routes : <ShellFrame>{routes}</ShellFrame>}
-    <LayerProvider toast={{ maxVisible: MAX_VISIBLE }}>
+    <LayerProvider toast={{ maxVisible: MAX_VISIBLE, inset: phone ? { bottom: 64 } : undefined }}>
       <Toaster />
     </LayerProvider>
     </InternationalizationProvider>

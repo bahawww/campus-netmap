@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useEditRail } from '../shell/editRail'
 import { createPortal } from 'react-dom'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { ChevronDown, ChevronUp, Layers, X } from '../icons'
@@ -9,6 +10,8 @@ import DataPanel from './editor/DataPanel'
 import HelpPanel from './editor/HelpPanel'
 import Lapisan from './editor/Lapisan'
 import Properti from './editor/Properti'
+import { useAddFloor } from '../addFloorActions'
+import { useApPlannerOpen } from '../apPlannerActions'
 import { TopLeft, TopRight } from './editor/TopBar'
 import MobileMore from './editor/MobileMore'
 import { useMobileEdit } from './editor/mobileTab'
@@ -111,6 +114,14 @@ export default function EditorPanel({ mobile, topHost, lapisanHidden, propsHidde
 }) {
   const ctx = useEditorCtx()
   const [lapOpen, setLapOpen] = useState(false) // strip sempit: panel Lapisan dibuka di slot yang sama
+  const [floorOpen, setFloorOpen] = useState(false)
+  const wantFloor = useAddFloor((s) => s.want)
+  const wantAp = useApPlannerOpen((s) => s.want)
+  // Permintaan dari dok/palette membuka panel lantai dan tetap terbuka setelah permintaannya dikonsumsi
+  useEffect(() => { if (wantFloor || wantAp) setFloorOpen(true) }, [wantFloor, wantAp])
+  // Properti hanya untuk pilihan; setelan lantai dibuka lewat "Lantai" atau aksi yang membutuhkannya (menang atas `]`)
+  const showRight = !!ctx && (ctx.ed.help || ctx.showData || floorOpen || !!wantFloor || !!wantAp || (!propsHidden && (ctx.selectedIds.length > 0 || ctx.bmode)))
+  useEffect(() => { useEditRail.setState({ right: showRight }) }, [showRight]) // rail lantai dan kontrol peta ikut bergeser
   if (!ctx) return null
   const rooms = ctx.ed.mode !== 'building'
 
@@ -139,13 +150,13 @@ export default function EditorPanel({ mobile, topHost, lapisanHidden, propsHidde
                 <IconButton label="Tutup Lapisan" tooltip="Tutup Lapisan" variant="ghost" size="sm" icon={<X aria-hidden="true" className="size-4 shrink-0" />} onClick={() => setLapOpen(false)} />
               </span>
             )}
-            <Lapisan ctx={ctx} />
+            <Lapisan ctx={ctx} noCheck />
           </section>
         ))}
       </div>
       <div className="pointer-events-none absolute top-3 right-3 bottom-3 z-6 flex w-[296px] flex-col gap-3">
-        <TopRight ctx={ctx} />
-        {(!propsHidden || ctx.ed.help) && (
+        <TopRight ctx={ctx} floor={{ open: floorOpen, toggle: () => { ctx.select([]); setFloorOpen((v) => !v) }, show: () => { ctx.select([]); setFloorOpen(true) } }} />
+        {showRight && (
           // Properti punya kepala & bagian ber-padding sendiri; tombol lepas pilihan ada di kepalanya
           <section aria-label={ctx.ed.help ? 'Bantuan' : ctx.showData ? 'Data & riwayat' : 'Properti'} className={`${card} relative flex-1 ${ctx.ed.help || ctx.showData ? 'p-4' : 'p-1'}`}>
             <RightBody ctx={ctx} />

@@ -2,6 +2,7 @@
 // supaya badge, judul, dan angka di satu daftar mulai di x yang sama.
 import { Fragment, useState, type ButtonHTMLAttributes, type CSSProperties, type ElementType, type HTMLAttributes, type ReactNode } from 'react'
 import { cx } from '../ui'
+import { num } from '../format'
 
 // Meta baris: item dipisah titik tengah. Item falsy dibuang; semua item tidak menyusut kecuali yang terakhir,
 // yang terpotong dengan title (lastTitle, atau teksnya sendiri bila string). Pemisah sebelum item terakhir adalah teks semu
@@ -30,13 +31,14 @@ export function Meta({ items, lastTitle, className }: { items: readonly ReactNod
 
 // Angka yang berganti (M10): span ber-key nilai memutar ulang animasi tick. Bukan untuk jam atau "x dtk lalu".
 // Render pertama tanpa tick, begitu pula data pertama yang menggantikan placeholder ('-'/'—'): animasi hanya saat nilai berganti.
+// Angka (number) tampil dengan format id-ID (1446 -> 1.446); string tampil apa adanya.
 const PLACEHOLDER = new Set(['', '-', '—'])
 export function Ticker({ value, children, className }: { value: string | number; children?: ReactNode; className?: string }) {
   const key = String(value)
   const [prev, setPrev] = useState(key)
   const [changed, setChanged] = useState(false)
   if (prev !== key) { setPrev(key); if (!PLACEHOLDER.has(prev)) setChanged(true) }
-  return <span key={key} className={cx(changed && 'tick', 'inline-block tabular-nums', className)}>{children ?? value}</span>
+  return <span key={key} className={cx(changed && 'tick', 'inline-block tabular-nums', className)}>{children ?? (typeof value === 'number' ? num(value) : value)}</span>
 }
 
 // Sel angka (D5): slot ikon 16px selalu ada di KIRI angka, jadi digit sejajar walau sebagian baris tanpa ikon.

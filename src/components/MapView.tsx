@@ -45,7 +45,8 @@ import { canEditIn3d, useEdit3d, drag3dEnd, drag3dFrame, mapTwin3dClick, setTwin
 import { hitSizes, resolvePick } from './mapPick'
 import { issueRadius, issuesToGeoJSON, useIssues } from '../checks'
 import { useCoarsePointer } from '../splitNav'
-import { stairDir, stairInfo, stairLines, stairParts } from '../stairs'
+import { shapeOf, stairDir, stairInfo } from '../stairs'
+import { stairPlan2d } from '../stairPlan2d'
 import { planCorners, planUrl, shiftPlan, usePlan, usePlanUpload } from '../plan'
 import UnderlayLayer from './UnderlayLayer'
 import OnionLayer from './OnionLayer'
@@ -99,16 +100,18 @@ function foldAttribution(root: HTMLElement) {
 }
 
 export default function MapView({
-  buildings, rooms, devices, links, doors, pins = [], detailCta = 'none', onOpenDetail, initialCamera, initialTwin, onDeviceDetail, preview, padLeft = 0, padRight = 0, ctlInset, mobileEdit = false,
+  buildings, rooms, devices, links, doors, pins = [], detailCta = 'none', onOpenDetail, initialCamera, initialTwin, onDeviceDetail, noPopup, preview, padLeft = 0, padRight = 0, ctlInset, ctlTop, mobileEdit = false,
 }: {
   buildings: Building[]; rooms: Rooms; devices: Devices; links: Link[]; doors: Doors; pins?: SpatialPin[]
   detailCta?: 'always' | 'desktop' | 'mobile' | 'none'; onOpenDetail?: () => void
+  noPopup?: boolean // detail sudah ada di kartu kanan: peta tidak perlu gelembung kedua
   initialCamera?: { center: [number, number]; zoom?: number; pitch?: number; bearing?: number } // kamera awal dari URL (/digital-twin?lat=&lng=&z=&p=&br=)
   initialTwin?: Partial<TwinViewState> // state tampilan 3D awal dari URL
   onDeviceDetail?: (id: string) => void // tautan "Buka detail perangkat" di popup
   padLeft?: number // lebar panel melayang di kiri (px): pusat kamera digeser ke area peta yang terlihat
   padRight?: number // lebar kartu inspektur di kanan (px), 0 bila tersembunyi
   ctlInset?: number // editor desktop: jarak kanan kontrol kamera (px), default padRight
+  ctlTop?: number // editor desktop tanpa panel kanan: kontrol kamera turun ke bawah bilah atas (px)
   mobileEdit?: boolean // editor ponsel (tegak/miring): kontrol kamera sebaris di kiri, di bawah bilah atas
   preview?: boolean // panel peta di dashboard: kontrol kamera disediakan kartu pembungkus (useMap id "netmap")
 }) {
@@ -403,7 +406,7 @@ export default function MapView({
     features: storeys.filter((f) => f.properties.kind === 'mass' || f.properties.kind === 'cap').map((f) => ({ ...f, properties: { ...f.properties, health: healthOf(f.properties.id).health, sel: !overview && f.properties.id === building.id } })),
   }), [storeys, devices, live, telemetry, overview, building.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const twinBld = useMemo(() => (overview ? { storeys: [], anchor: null } : {
-    storeys: storeys.filter((f) => f.properties.id === building.id && (f.properties.kind === 'slab' || f.properties.kind === 'wall' || f.properties.kind === 'glassWall' || f.properties.kind === 'step' || f.properties.kind === 'door' || f.properties.kind === 'roof' || f.properties.kind === 'column' || f.properties.kind === 'facade')),
+    storeys: storeys.filter((f) => f.properties.id === building.id && (f.properties.kind === 'slab' || f.properties.kind === 'wall' || f.properties.kind === 'glassWall' || f.properties.kind === 'step' || f.properties.kind === 'rail' || f.properties.kind === 'door' || f.properties.kind === 'roof' || f.properties.kind === 'column' || f.properties.kind === 'facade')),
     anchor: building.outline[0] as Pt, // jangkar RTC: koordinat lokal relatif titik ini
   }), [storeys, overview, building])
   const impact3d = useMemo(() => {
@@ -722,7 +725,7 @@ export default function MapView({
     if (p.building !== building.id || p.level !== level || (p.kind !== 'room' && p.kind !== 'stair') || hiddenFloor(p.building, p.level)) return []
     const above = p.kind === 'stair' ? stairMeta.get(p.id)?.above : undefined
     // Tangga naik diangkat di atas anak tangga tengah agar label tidak tenggelam di dalam blok tangga 3D
-    const lift = above !== undefined ? riseBetween(p.building, above, p.level) * (p.shape === 'u' ? 0.75 : 0.55) : 0
+    const lift = above !== undefined ? riseBetween(p.building, above, p.level) * (shapeOf(p, open(f.geometry.coordinates[0]), stairMeta.get(p.id)) === 'u' ? 0.75 : 0.55) : 0
     return [{ text: p.code ? `${p.code} · ${p.name}` : p.name, ring: open(f.geometry.coordinates[0]), building: p.building, level: p.level, active: p.level === level, ...(lift ? { lift } : {}) }]
   }) : []), [show3d, overview, rooms, stairMeta, twin.mode, level, building.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const pin3dItems = useMemo(() => (show3d && showPins && !overview ? pins.flatMap((p) => {
@@ -784,9 +787,12 @@ export default function MapView({
     const stairs = rooms.features.filter((f) => f.properties.kind === 'stair' && !hid('stair'))
     const xs: GeoJSON.Feature[] = rooms.features.filter((f) => f.properties.kind === 'void' && !hid('void')).flatMap((f) => { const r = open(f.geometry.coordinates[0]), b = bbox(r), p = { building: f.properties.building, level: f.properties.level, kind: 'void' }; return [[[b.minX, b.minY], [b.maxX, b.maxY]], [[b.minX, b.maxY], [b.maxX, b.minY]]].map((c) => ({ type: 'Feature' as const, properties: p, geometry: { type: 'LineString' as const, coordinates: c } })) }) // kotak ber-X
     const steps: GeoJSON.Feature[] = [...xs, ...stairs.flatMap((f) => {
-      const p = f.properties, it = info.get(p.id), dir = stairDir(it)
-      const landings = stairParts(open(f.geometry.coordinates[0]), p).filter((q) => q.flat).map((q) => close(q.pts))
-      return [...stairLines(f, it), ...landings].map((line) => ({ type: 'Feature' as const, properties: { building: p.building, level: p.level, dir }, geometry: { type: 'LineString' as const, coordinates: line } }))
+      // Simbol denah (src/stairPlan2d.ts): garis per peran (role) + teks NAIK/TURUN
+      const p = f.properties, it = info.get(p.id), dir = stairDir(it), plan = stairPlan2d(f, it)
+      return [
+        ...plan.lines.map((l) => ({ type: 'Feature' as const, properties: { building: p.building, level: p.level, dir, role: l.role }, geometry: { type: 'LineString' as const, coordinates: l.coords } })),
+        ...plan.labels.map((l) => ({ type: 'Feature' as const, properties: { building: p.building, level: p.level, dir, kind: 'stair-label', text: l.text, angle: l.angleDeg }, geometry: { type: 'Point' as const, coordinates: l.pt } })),
+      ]
     })]
     // label: kode + nama; dim: ukuran & luas (tampil saat mode edit dan zoom dekat)
     const withDir = (f: Rooms['features'][number]) => {
@@ -1315,17 +1321,18 @@ export default function MapView({
 
   // Saat edit, panel Properti menutupi kanan peta: kontrol peta pindah ke kiri panel
   const ctlRight = editing && padRight ? { right: ctlInset ?? padRight } : undefined
+  const ctlAt = (offset: number) => (ctlRight && ctlTop !== undefined ? { ...ctlRight, top: ctlTop + offset } : ctlRight)
   // Edit ponsel: bilah atas + dok editor menutupi pojok kanan atas, kontrol peta jadi satu baris kiri di bawah dok
   const mEdit = (left: string) => mobileEdit && `top-19! right-auto! ${left}`
   return (
     <>
     {!preview && <>
-    <span style={ctlRight} className={cx('absolute right-3 z-2', focusOn ? 'top-9' : 'top-3', mEdit('left-3'))}>
+    <span style={ctlAt(0)} className={cx('absolute right-3 z-2', focusOn ? 'top-9' : 'top-3', mEdit('left-3'))}>
       <IconButton label="Kembali ke kampus Polines" variant="secondary" size="lg" onClick={() => { if (!editing && buildingId) { skipFly.current = true; setBuilding('') } mapRef.current?.flyTo({ ...HOME, duration: 1200 }) }} icon={
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 11.5 12 4l9 7.5" /><path d="M5.5 10v9.5h5v-6h3v6h5V10" /></svg>
       } />
     </span>
-    <span style={ctlRight} className={cx('absolute right-3 z-2', focusOn ? 'top-[82px]' : 'top-14.5', mEdit('left-15'))}>
+    <span style={ctlAt(46)} className={cx('absolute right-3 z-2', focusOn ? 'top-[82px]' : 'top-14.5', mEdit('left-15'))}>
       <IconButton label="Putar peta ke utara" variant="secondary" size="lg" onClick={() => mapRef.current?.easeTo({ bearing: 0, pitch: show3d ? PITCH_3D : 0, duration: 500 })} icon={
         <svg viewBox="0 0 24 24" width="26" height="26" style={{ transform: `rotate(${-bearing}deg)`, transition: 'transform 0.1s' }}>
         <circle cx="12" cy="12" r="10.5" fill="none" stroke="currentColor" strokeWidth="1.2" opacity="0.35" />
@@ -1337,11 +1344,11 @@ export default function MapView({
       } />
     </span>
     {can3d && (
-      <span style={ctlRight} className={cx('absolute right-3 top-26 z-2 inline-flex rounded-ctl bg-(--color-neutral)', mEdit('left-27'))}>
+      <span style={ctlAt(92)} className={cx('absolute right-3 top-26 z-2 inline-flex rounded-ctl bg-(--color-neutral)', mEdit('left-27'))}>
         <ToggleButton label="Tampilan gedung 3D" size="lg" isIconOnly icon={<span className="text-body font-title">{is3d ? '2D' : '3D'}</span>} isPressed={is3d} tooltip={is3d ? 'Tampilan 2D' : 'Tampilan gedung 3D'} onPressedChange={() => { set3d((v) => !v); setCablePopup(null); setHover(null); setHoverPtr(false); setHover3d(false); setHover3dDev(null); hoverDev.current = null; twin.setTraceSel(null) }} />
       </span>
     )}
-    {show3d && <Twin3dControls className="top-26 right-16" style={ctlRight && { right: ctlRight.right + 52 }} mobileOffsetTop={editing} mode={twin.mode} onMode={twin.setMode} explode={twin.explode} onExplode={(k) => twin.setExplode(k, false)} bookmarks={twin.bookmarks} onSave={twin.saveBookmark} onGo={twin.gotoBookmark} onRemove={twin.removeBookmark} onCapture={twin.captureView} orbiting={twin.orbiting} onOrbit={twin.toggleOrbit} section={twin.section} onSection={twin.setSection} onResetSection={twin.resetSection} rulerActive={twin.rulerActive} onRuler={twin.toggleRuler} tourActive={twin.tour.active} incidentCount={incidentStops.length} onTour={twin.toggleTour} />}
+    {show3d && <Twin3dControls className="top-26 right-16" style={ctlRight && { right: ctlRight.right + 52, ...(ctlTop !== undefined && { top: ctlTop + 92 }) }} mobileOffsetTop={editing} mode={twin.mode} onMode={twin.setMode} explode={twin.explode} onExplode={(k) => twin.setExplode(k, false)} bookmarks={twin.bookmarks} onSave={twin.saveBookmark} onGo={twin.gotoBookmark} onRemove={twin.removeBookmark} onCapture={twin.captureView} orbiting={twin.orbiting} onOrbit={twin.toggleOrbit} section={twin.section} onSection={twin.setSection} onResetSection={twin.resetSection} rulerActive={twin.rulerActive} onRuler={twin.toggleRuler} tourActive={twin.tour.active} incidentCount={incidentStops.length} onTour={twin.toggleTour} />}
     {!preview && show3d && twin.hasPrevCam && !twin.tour.active && (
       <button
         type="button"
@@ -1429,7 +1436,7 @@ export default function MapView({
         if (!editing && buildingId && e.originalEvent && e.viewState.zoom < AUTO_OVERVIEW_ZOOM) { skipFly.current = true; setBuilding('') }
       }}
       onDblClick={onDblClick}
-      doubleClickZoom={!(drawing && poly)}
+      doubleClickZoom={!(drawing && (poly || tool === 'stair'))}
       cursor={planMove ? 'move' : drawing || placing || linking || (!editing && pinPlacing) || (editing && (tool === 'door' || tool === 'pin')) || (show3d && twin.rulerActive) ? 'crosshair' : (!show3d && editing && tool === 'select' && hover) || (show3d && editing && tool === 'select' && hover3dDev) ? 'grab' : (!show3d && editing && tool === 'select' && hoverPtr) || (show3d && hover3d) ? 'pointer' : undefined}
       style={{ width: '100%', height: '100%' }}
     >
@@ -1498,7 +1505,11 @@ export default function MapView({
       )}
 
       <Source id="steps" type="geojson" data={stepsData}>
-        <Layer id="stairs-steps" type="line" minzoom={FLOOR_ZOOM} layout={{ visibility: show3d ? 'none' : 'visible' }} filter={['all', here, ['!=', ['get', 'kind'], 'void']]} paint={{ 'line-color': pal.room.stairLine, 'line-width': 1.2 }} />
+        <Layer id="stairs-steps" type="line" minzoom={FLOOR_ZOOM} layout={{ visibility: show3d ? 'none' : 'visible' }} filter={['all', here, ['has', 'role'], ['!=', ['get', 'role'], 'hidden']]} paint={{ 'line-color': pal.room.stairLine, 'line-width': ['match', ['get', 'role'], ['walk', 'head'], 1.7, 1.2] }} />
+        <Layer id="stairs-hidden" type="line" minzoom={FLOOR_ZOOM} layout={{ visibility: show3d ? 'none' : 'visible' }} filter={['all', here, ['==', ['get', 'role'], 'hidden']]} paint={{ 'line-color': pal.room.stairLine, 'line-width': 1, 'line-dasharray': [3, 2] }} />
+        <Layer id="stairs-label" type="symbol" minzoom={20.5} filter={['all', here, ['==', ['get', 'kind'], 'stair-label']]}
+          layout={{ 'text-field': ['get', 'text'], 'text-font': ['PlusJakartaSans-Bold'], 'text-size': ['interpolate', ['exponential', 2], ['zoom'], 20.5, 6, 22, 16], 'text-rotate': ['get', 'angle'], 'text-rotation-alignment': 'map', 'text-pitch-alignment': 'map', 'text-allow-overlap': true, 'text-ignore-placement': true, visibility: show3d ? 'none' : 'visible' }}
+          paint={{ 'text-color': pal.room.stairLine, 'text-halo-color': pal.room.halo, 'text-halo-width': 1 }} />
         <Layer id="void-x" type="line" minzoom={FLOOR_ZOOM} layout={{ visibility: show3d ? 'none' : 'visible' }} filter={['all', here, ['==', ['get', 'kind'], 'void']]} paint={{ 'line-color': pal.room.voidHatch, 'line-width': 1.2 }} />
       </Source>
 
@@ -1634,7 +1645,7 @@ export default function MapView({
         )
       })()}
 
-      {selected && !show3d && selected.properties.building === building.id && selected.properties.level === level && (() => {
+      {!noPopup && selected && !show3d && selected.properties.building === building.id && selected.properties.level === level && (() => {
         const st = deviceTelemetryStatus(selected.properties, live, telemetry)
         const ctaCls = detailCta === 'desktop' ? 'inline-flex max-[700px]:hidden' : detailCta === 'mobile' ? 'hidden max-[700px]:inline-flex' : 'inline-flex'
         return (

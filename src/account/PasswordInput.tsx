@@ -18,6 +18,7 @@ export function PasswordInput({
   generate = false,
   autoComplete,
   error,
+  onValue,
 }: {
   label: string
   name: string
@@ -26,16 +27,22 @@ export function PasswordInput({
   generate?: boolean
   autoComplete?: string
   error?: string
+  onValue?: (v: string) => void
 }) {
   const [value, setValue] = useState(defaultValue)
   const [shown, setShown] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const [top, setTop] = useState<number>()
+  const [h, setH] = useState<number>()
   useLayoutEffect(() => {
     const el = box.current
     const control = el?.querySelector('input')?.parentElement
     if (!el || !control) return
-    const place = () => setTop(control.getBoundingClientRect().top - el.getBoundingClientRect().top)
+    const place = () => {
+      const r = control.getBoundingClientRect()
+      setTop(r.top - el.getBoundingClientRect().top)
+      setH(r.height || undefined)
+    }
     place()
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(place) : null
     ro?.observe(el)
@@ -44,8 +51,9 @@ export function PasswordInput({
   const fill = () => {
     const pass = randomPassword()
     setValue(pass)
+    onValue?.(pass)
     setShown(true)
-    navigator.clipboard?.writeText(pass).then(() => toast.success('Sandi acak dibuat dan disalin'), () => toast.info('Sandi acak dibuat. Salin sebelum menyimpan.'))
+    navigator.clipboard?.writeText(pass).then(() => toast.success('Kata sandi acak dibuat dan disalin'), () => toast.info('Kata sandi acak dibuat. Salin sebelum menyimpan.'))
   }
   return (
     <div ref={box} className="flex min-w-0 items-start gap-2">
@@ -54,21 +62,21 @@ export function PasswordInput({
           label={label}
           description={description}
           htmlName={name}
-          size="sm"
+          size="md"
           type={shown ? 'text' : 'password'}
           value={value}
-          onChange={setValue}
+          onChange={(v) => { setValue(v); onValue?.(v) }}
           autoComplete={autoComplete}
           hasSpellCheck={false}
           status={error ? { type: 'error', message: error } : undefined}
           controlStyle={{ paddingInlineEnd: 32 }}
         />
-        <span className="absolute right-0 flex h-7 items-center pr-0.5" style={{ top }}>
+        <span className="absolute right-0 flex h-7 items-center pr-1" style={{ top, height: h }}>
           <Button
             variant="ghost"
             size="sm"
             isIconOnly
-            label={shown ? 'Sembunyikan sandi' : 'Tampilkan sandi'}
+            label={shown ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
             icon={shown ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
             onClick={() => setShown((v) => !v)}
           />

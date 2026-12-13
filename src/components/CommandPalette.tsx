@@ -4,7 +4,6 @@ import type { SearchSource, SearchableItem } from '@astryxdesign/core/Typeahead'
 import { Kbd } from '@astryxdesign/core/Kbd'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
 import {
-  Activity,
   Building2,
   DoorOpen,
   Download,
@@ -19,6 +18,7 @@ import {
   Sun,
   TriangleAlert,
   Users,
+  ScrollText,
   type Icon,
 } from '../icons'
 import { isOpen, useAlarms } from '../alarms'
@@ -28,6 +28,7 @@ import { editorActions } from '../editorActions'
 import { actionKbd } from '../editorKeys'
 import { useEditor } from '../editorStore'
 import { floorName } from '../dataUtil'
+import { alarmKindLabel, deviceTypeLabel, PAGES } from '../labels'
 import { effStatus, useLiveDevices, type St } from '../live'
 import { devicePath, navigate } from '../router'
 import { useTheme, type ThemeMode } from '../theme'
@@ -50,7 +51,7 @@ interface PaletteItem extends SearchableItem<Aux> {}
 const ST_TONE: Record<St, { tone: Tone; text: string }> = {
   up: { tone: 'success', text: 'Normal' },
   down: { tone: 'error', text: 'Mati' },
-  none: { tone: 'neutral', text: 'Tak diketahui' },
+  none: { tone: 'neutral', text: 'Tidak diketahui' },
 }
 const MAINT_STATUS = { tone: 'neutral' as Tone, text: 'Pemeliharaan' }
 const THEME_LABEL: Record<ThemeMode, string> = { system: 'Sistem', light: 'Terang', dark: 'Gelap' }
@@ -116,7 +117,8 @@ function PaletteBody({ onClose, initialQuery }: { onClose: () => void; initialQu
             id: `dev:${p.id}`,
             label: p.name,
             group: 'Perangkat',
-            meta: [p.ip || 'tanpa IP', bName, p.room].filter(Boolean).join(' / '),
+            // Subjudul: jenis dan lokasi (H27). IP tetap bisa dicari, tidak ditulis di subjudul
+            meta: [deviceTypeLabel(p.type), [bName, p.room].filter(Boolean).join(' / ')].filter(Boolean).join(' · '),
             icon: icon(Server),
             status: maintSet.has(p.id) ? MAINT_STATUS : ST_TONE[effStatus(p, live)],
             run: (secondary) => {
@@ -175,13 +177,13 @@ function PaletteBody({ onClose, initialQuery }: { onClose: () => void; initialQu
       let alarmCount = 0
       for (const a of alarms) {
         if (alarmCount >= alarmLimit) break
-        if (!matches(q, [a.name, a.kind, a.device, a.note ?? '', 'alarm', 'insiden'])) continue
+        if (!matches(q, [a.name, a.kind, alarmKindLabel(a.kind), a.device, a.note ?? '', 'alarm', 'insiden'])) continue
         const openState = isOpen(a)
         add({
           id: `alarm:${a.id}`,
           label: a.name,
           group: 'Alarm aktif',
-          meta: a.kind,
+          meta: alarmKindLabel(a.kind),
           icon: icon(TriangleAlert, 'text-(--color-error)'),
           status: openState ? { tone: 'error', text: 'Terbuka' } : { tone: 'warning', text: a.state === 'ack' ? 'Diakui' : 'Terdampak' },
           run: () => {
@@ -197,7 +199,7 @@ function PaletteBody({ onClose, initialQuery }: { onClose: () => void; initialQu
         { href: '/', label: 'Ringkasan', keywords: 'overview home beranda dashboard', icon: LayoutGrid },
         { href: '/digital-twin', label: 'Digital twin', keywords: 'peta map topologi denah gedung', icon: MapIcon },
         { href: '/alarm', label: 'Alarm', keywords: 'insiden gangguan alert maintenance', icon: TriangleAlert },
-        { href: '/anomali', label: 'Anomali AI', keywords: 'ai deteksi skor', icon: Activity },
+        { href: '/log', label: 'Log', keywords: 'syslog aktivitas audit perubahan peta', icon: ScrollText },
         { href: '/perangkat', label: 'Perangkat', keywords: 'inventaris device router switch ap server', icon: Server },
         { href: '/pemantauan', label: 'Pemantauan', keywords: 'monitoring rtt ping librenms telemetri', icon: Gauge },
         { href: '/laporan', label: 'Laporan', keywords: 'sla uptime ekspor csv pdf excel qr', icon: FileText },
@@ -211,7 +213,7 @@ function PaletteBody({ onClose, initialQuery }: { onClose: () => void; initialQu
           id: `page:${p.href}`,
           label: p.label,
           group: 'Halaman',
-          meta: p.href,
+          meta: PAGES.find((x) => x.href === p.href)?.description,
           icon: icon(Icon),
           run: () => {
             close()
@@ -343,7 +345,8 @@ function PaletteInput({ value, onText, onShift, placeholder }: { value: string; 
 function PaletteRow({ item, isSelected }: { item: PaletteItem; isSelected: boolean }) {
   const a = item.auxiliaryData
   return (
-    <div className={`flex min-h-10 w-full items-center gap-3 px-3 py-2 ${isSelected ? 'text-(--color-fg)' : ''}`}>
+    // Item Astryx sudah memberi padding 8px/12px; baris ini tanpa padding sendiri supaya tinggi total sekitar 44 sampai 52px (H27)
+    <div className={`flex min-h-9 w-full items-center gap-3 ${isSelected ? 'text-(--color-fg)' : ''}`}>
       {a?.icon}
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-body font-title text-(--color-fg)">{item.label}</span>

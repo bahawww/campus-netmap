@@ -1,7 +1,7 @@
 import type { Map as MLMap } from 'maplibre-gl'
 import type { MapPalette } from './mapPalette'
 
-const SHAPES = ['router', 'switch', 'ap', 'server', 'other'] as const
+const SHAPES = ['router', 'switch', 'ap', 'server', 'firewall', 'other'] as const
 type ShapeKind = (typeof SHAPES)[number]
 
 // Kanvas 80×80 dengan margin 8px di tiap sisi untuk jarak SDF ±8px + stroke hollow 9px;
@@ -25,6 +25,14 @@ function traceShape(ctx: CanvasRenderingContext2D, kind: ShapeKind) {
     ctx.closePath()
   } else if (kind === 'server') {
     ctx.roundRect(12, 4, 40, 56, 5)
+  } else if (kind === 'firewall') {
+    ctx.moveTo(32, 4)
+    ctx.lineTo(57, 13)
+    ctx.lineTo(57, 30)
+    ctx.quadraticCurveTo(55, 50, 32, 60)
+    ctx.quadraticCurveTo(9, 50, 7, 30)
+    ctx.lineTo(7, 13)
+    ctx.closePath()
   } else {
     ctx.moveTo(32, 4)
     ctx.lineTo(60, 32)
@@ -32,6 +40,16 @@ function traceShape(ctx: CanvasRenderingContext2D, kind: ShapeKind) {
     ctx.lineTo(4, 32)
     ctx.closePath()
   }
+}
+
+// Piktogram di dalam wadah (Ikon H, sama dengan DeviceIcon.tsx dalam kanvas 64×64); dipahat keluar dari bentuk padat
+const PICTOGRAM: Record<ShapeKind, string> = {
+  router: 'M18 26h26M37 19l7 7-7 7M46 40H20M27 33l-7 7 7 7',
+  switch: 'M18 24v16M27 24v16M37 24v16M46 24v16',
+  ap: 'M24 40q8-8 16 0M32 47v1',
+  server: 'M24 19h16M24 30h16M32 47v1',
+  firewall: 'M14 26h36M16 40h32M32 12v14M23 26v14M41 26v14M32 40v14',
+  other: '',
 }
 
 // Transformasi jarak Euclidean 1D (Felzenszwalb & Huttenlocher)
@@ -130,6 +148,15 @@ function drawGlyph(kind: ShapeKind, variant: 'solid' | 'hollow' | 'notch'): Imag
   } else {
     traceShape(ctx, kind)
     ctx.fill()
+    if (PICTOGRAM[kind]) {
+      ctx.save()
+      ctx.globalCompositeOperation = 'destination-out'
+      ctx.lineWidth = 6
+      ctx.lineCap = 'round'
+      ctx.lineJoin = 'round'
+      ctx.stroke(new Path2D(PICTOGRAM[kind]))
+      ctx.restore()
+    }
     if (variant === 'notch') {
       // Takik "!" di kanan atas agar peringatan terbaca tanpa warna (PLAN.md §3.2, §5)
       ctx.save()

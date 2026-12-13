@@ -1,6 +1,6 @@
 # Aturan sudut (border radius)
 
-Satu sumber kebenaran untuk sudut semua elemen di campus-netmap. Token ada di `src/formwork/tokens.css`, kelas Tailwind `rounded-<token>`.
+Satu sumber kebenaran untuk sudut semua elemen di campus-netmap. `inset`, `ctl`, `card` = radius tema Astryx netmap (inner 6, element 8, container 12; ubah lewat `astryx experimental theme editor set netmap --radius-… `); `chip` dan `frame` di `src/formwork/tokens.css`. Kelas Tailwind `rounded-<token>`.
 
 ## Skala
 
@@ -25,7 +25,7 @@ Nilai arbitrer (`rounded-[…]`) dan skala bawaan Tailwind (`rounded`, `rounded-
 5. **Kontrol interaktif tidak memakai kapsul.** Tombol, input, dan pill yang bisa diklik memakai `ctl` (atau `chip`/`inset` sesuai aturan 2), supaya semua kontrol punya sudut yang sama. Kapsul dipakai untuk status, bukan aksi. Pengecualian: tombol × kecil di dalam badge kapsul ikut kapsul (konsentris).
 6. **Ukuran ikut skala.** Elemen ≤ 20px tinggi memakai `chip` atau `full`; kontrol 28–44px memakai `ctl`; permukaan memakai `card`/`frame`.
 7. **Fokus mengikuti bentuk.** Outline fokus mengikuti radius elemen (bawaan browser); jangan beri radius khusus pada outline.
-8. **Menu dan dropdown.** Wadah `card` dengan jarak `p-1`, item `ctl` (12 − 4 = 8). Jangan pakai `p-2` + item `chip`, supaya semua menu sama.
+8. **Menu dan dropdown.** Wadah `card` dengan jarak `p-1`, item `ctl` (card 12 − p-1 4 = 8 = ctl). Jangan pakai `p-2` + item `chip`, supaya semua menu sama.
 9. **Swatch legenda persegi** memakai `rounded-none`; `chip` pada kotak 8px membuatnya jadi lingkaran.
 10. **Satu radius per elemen.** Jangan campur radius per sudut kecuali elemen menempel ke sisi wadah (misal header kartu yang di-clip: pakai `overflow-hidden` pada wadah, bukan radius per sudut).
 

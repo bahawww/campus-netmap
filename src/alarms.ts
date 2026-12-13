@@ -4,6 +4,7 @@ import { useDataStore } from './dataStore'
 import { authed } from './live'
 import { observe, overlay, runOptimistic, usePending, type PendingOp } from './pending'
 import { toast } from './toast'
+import { alarmBucket } from './alarmCounts'
 
 // Alarm aktif (open + ack) dari /api/alarms, dipoll sendiri (bukan lewat /api/status: poll itu berhenti saat sumber metrik dummy)
 export type AlarmState = 'open' | 'ack' | 'resolved'
@@ -13,7 +14,7 @@ export interface MaintWindow { id: number; title: string; start: number; end: nu
 // useAlarms berisi data server + overlay op tertunda; selector membacanya langsung
 export const useAlarms = create<{ active: Alarm[]; ok: boolean; at: number; windows: MaintWindow[]; maint: string[] }>(() => ({ active: [], ok: false, at: 0, windows: [], maint: [] }))
 /** Badge dan hitungan: alarm yang diredam maintenance dan alarm anak (terdampak akar, parent terisi) tidak dihitung */
-export const isOpen = (a: Pick<Alarm, 'state' | 'suppressed' | 'parent'>) => a.state === 'open' && !a.suppressed && !a.parent
+export const isOpen = (a: Pick<Alarm, 'state' | 'suppressed' | 'parent'>) => alarmBucket(a) === 'terbuka'
 // at = waktu poll terakhir; dipakai sebagai "sekarang" untuk durasi (render tidak memanggil Date.now)
 
 // Data server terakhir; project() menumpuk op tertunda di atasnya

@@ -7,10 +7,13 @@ import { pwErrors, userErrors } from '../src/account/validate'
 
 vi.mock('../src/shell/Shell', () => ({ default: ({ children }: { children: unknown }) => children }))
 vi.mock('../src/live', () => ({ authed: (r: Response) => r }))
+// Token akses agen memuat daftarnya sendiri saat tampil (diuji di agentTokens.test.tsx); di sini hanya request ganti sandi yang dihitung
+vi.mock('../src/account/AgentTokens', () => ({ AgentTokens: () => null }))
 vi.mock('../src/collab', async (orig) => ({ ...(await orig<typeof import('../src/collab')>()), useMe: () => ({ name: 'Budi', username: 'budi', role: 'admin' }) }))
 const { default: Account } = await import('../src/pages/Account')
 const { AddUser } = await import('../src/pages/Access')
 
+const openPw = () => fireEvent.click(screen.getByRole('button', { name: 'Ganti' }))
 const fill = (label: string, value: string) => { fireEvent.change(screen.getByLabelText(label), { target: { value } }) }
 
 beforeEach(() => { useToastStore.setState({ items: [] }) })
@@ -39,14 +42,15 @@ describe('Akun: validasi ganti sandi sebelum optimistic', () => {
     const fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)
     render(<Account />)
-    fill('Sandi baru', 'baru-sekali')
-    fill('Ulangi sandi baru', 'baru-sekali')
+    openPw()
+    fill('Kata sandi baru', 'baru-sekali')
+    fill('Ulangi kata sandi baru', 'baru-sekali')
     fireEvent.submit(screen.getByRole('button', { name: 'Ganti kata sandi' }).closest('form')!)
     expect(fetchMock).not.toHaveBeenCalled()
     expect(useToastStore.getState().items).toHaveLength(0)
-    const old = screen.getByLabelText('Sandi sekarang') as HTMLInputElement
+    const old = screen.getByLabelText('Kata sandi sekarang') as HTMLInputElement
     expect(old.getAttribute('aria-invalid')).toBe('true')
-    expect(document.getElementById(old.getAttribute('aria-describedby') ?? '')?.textContent).toBe('Sandi sekarang wajib diisi.')
+    expect(document.getElementById(old.getAttribute('aria-describedby') ?? '')?.textContent).toBe('Kata sandi sekarang wajib diisi.')
     expect(document.activeElement).toBe(old)
   })
 
@@ -54,12 +58,13 @@ describe('Akun: validasi ganti sandi sebelum optimistic', () => {
     const fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)
     render(<Account />)
-    fill('Sandi sekarang', 'lama-sekali')
-    fill('Sandi baru', 'pendek')
-    fill('Ulangi sandi baru', 'pendek')
+    openPw()
+    fill('Kata sandi sekarang', 'lama-sekali')
+    fill('Kata sandi baru', 'pendek')
+    fill('Ulangi kata sandi baru', 'pendek')
     fireEvent.submit(screen.getByRole('button', { name: 'Ganti kata sandi' }).closest('form')!)
     expect(fetchMock).not.toHaveBeenCalled()
-    const baru = screen.getByLabelText('Sandi baru') as HTMLInputElement
+    const baru = screen.getByLabelText('Kata sandi baru') as HTMLInputElement
     expect(document.getElementById(baru.getAttribute('aria-describedby') ?? '')?.textContent).toBe('Minimal 8 karakter.')
     expect(document.activeElement).toBe(baru)
   })
@@ -73,7 +78,7 @@ describe('Access: validasi tambah pengguna sebelum optimistic', () => {
     fireEvent.submit(screen.getByRole('button', { name: 'Tambah pengguna' }).closest('form')!)
     expect(fetchMock).not.toHaveBeenCalled()
     expect(screen.getByText('Nama tampil wajib diisi.')).toBeTruthy()
-    expect(screen.getByText('Sandi wajib diisi.')).toBeTruthy()
+    expect(screen.getByText('Kata sandi wajib diisi.')).toBeTruthy()
     expect(document.activeElement).toBe(screen.getByLabelText('Nama tampil'))
   })
 
@@ -83,7 +88,7 @@ describe('Access: validasi tambah pengguna sebelum optimistic', () => {
     render(<AddUser onDone={vi.fn()} onCancel={vi.fn()} refresh={vi.fn()} />)
     fill('Nama tampil', 'Rina Prasetyo')
     fill('Username', 'r')
-    fill('Sandi awal', 'sandi-awal-ok')
+    fill('Kata sandi awal', 'sandi-awal-ok')
     fireEvent.submit(screen.getByRole('button', { name: 'Tambah pengguna' }).closest('form')!)
     expect(fetchMock).not.toHaveBeenCalled()
     const u = screen.getByLabelText('Username') as HTMLInputElement

@@ -117,23 +117,23 @@ export const MAP: Record<'light' | 'dark', MapPalette> = {
       maint: '#7A6A8C',
       warn: '#9A5F00',
       down: '#C2413A',
-      select: '#4962D1',
+      select: '#2B4FD6',
     },
     surface: {
       bg: '#FFFFFF',
-      surface: '#F5F6F8',
-      surface2: '#EBEDF1',
+      surface: '#F0F1F2',
+      surface2: '#E7E9EC',
       fg: '#191C24',
-      muted: '#50545E',
-      subtle: '#5A5E68',
-      border: '#DDE0E6',
-      borderStrong: '#6F737D',
+      muted: '#43474F',
+      subtle: '#43474F',
+      border: '#D2D4D9',
+      borderStrong: '#666A75',
       ink: '#191C24',
       onInk: '#FFFFFF',
-      surfaceWarn: '#F6EAD0',
-      surfaceError: '#F6E1DC',
-      accentFill: '#4962D1',
-      errorFill: '#C2413A',
+      surfaceWarn: '#F3EEE6',
+      surfaceError: '#F7EBEA',
+      accentFill: '#2B4FD6',
+      errorFill: '#B3362F',
       onFill: '#FFFFFF',
     },
     basemap: {
@@ -159,10 +159,10 @@ export const MAP: Record<'light' | 'dark', MapPalette> = {
       outlineDown: '#C2413A',
       outlineUnknown: '#7B7F89',
     },
-    b3d: { mass: '#E4E7EE', massSel: '#CFD8F2', slab: '#D2D8E6', wall: '#707E9E', door: '#8C6A4A', roof: '#C2CADB', column: '#8B97B0', glass: '#7EA2D6', curSlab: '#C6D2F2', curWall: '#5870C8', ghostSlab: '#B5C2E2', ghostWall: '#7686AD', step: '#6B7898', edge: '#47536E', curEdge: '#4962D1', trace: '#4962D1', dim: '#B9BFCB', body: '#4A5368', light: { color: '#FFFFFF', intensity: 0.3, position: [1.5, 215, 45] } },
+    b3d: { mass: '#E4E7EE', massSel: '#CFD8F2', slab: '#D2D8E6', wall: '#707E9E', door: '#8C6A4A', roof: '#C2CADB', column: '#8B97B0', glass: '#7EA2D6', curSlab: '#C6D2F2', curWall: '#5870C8', ghostSlab: '#B5C2E2', ghostWall: '#7686AD', step: '#6B7898', edge: '#47536E', curEdge: '#2B4FD6', trace: '#2B4FD6', dim: '#B9BFCB', body: '#4A5368', light: { color: '#FFFFFF', intensity: 0.3, position: [1.5, 215, 45] } },
     floor: {
       fill: '#FFFFFF',
-      outline: '#4962D1',
+      outline: '#2B4FD6',
     },
     room: {
       roomFill: '#FFFFFF',
@@ -215,22 +215,22 @@ export const MAP: Record<'light' | 'dark', MapPalette> = {
       maint: '#B79AD0',
       warn: '#E3A04A',
       down: '#F27A72',
-      select: '#7A91E6',
+      select: '#8CA3F7',
     },
     surface: {
-      bg: '#12141A',
-      surface: '#191C24',
-      surface2: '#222631',
+      bg: '#1A1B20',
+      surface: '#24262B',
+      surface2: '#303238',
       fg: '#EEF0F4',
-      muted: '#A3A7B2',
-      subtle: '#9B9FAA',
-      border: '#2B2F3B',
-      borderStrong: '#6A6F7C',
-      ink: '#222631',
+      muted: '#9A9EA7',
+      subtle: '#9A9EA7',
+      border: '#3A3D45',
+      borderStrong: '#777B85',
+      ink: '#303238',
       onInk: '#EEF0F4',
-      surfaceWarn: '#2B2012',
-      surfaceError: '#3A1E22',
-      accentFill: '#4962D1',
+      surfaceWarn: '#362C22',
+      surfaceError: '#3A2A2C',
+      accentFill: '#2B4FD6',
       errorFill: '#C2413A',
       onFill: '#FFFFFF',
     },
@@ -260,7 +260,7 @@ export const MAP: Record<'light' | 'dark', MapPalette> = {
     b3d: { mass: '#3A4256', massSel: '#34478C', slab: '#4C5670', wall: '#8B99BD', door: '#C99A6B', roof: '#3C455C', column: '#697694', glass: '#6B88BA', curSlab: '#4B63A6', curWall: '#9CB4FF', ghostSlab: '#6E7FA8', ghostWall: '#9AAAD0', step: '#92A0C4', edge: '#B4BED8', curEdge: '#8FA8FF', trace: '#8FA8FF', dim: '#454D60', body: '#C3CBDB', light: { color: '#FFFFFF', intensity: 0.4, position: [1.5, 215, 45] } },
     floor: {
       fill: '#161922',
-      outline: '#7A91E6',
+      outline: '#8CA3F7',
     },
     room: {
       roomFill: '#1F232D',
@@ -305,6 +305,21 @@ export const MAP: Record<'light' | 'dark', MapPalette> = {
 }
 
 // Nilai default pastel lama di DB (PLAN.md §5): dipetakan saat render sebagai "tanpa warna" -> isi netral.
+/** Skala keparahan alarm/anomali; kontras >= 4,5:1 di permukaan tema (tests/severity.test.ts). */
+export const SEV = {
+  light: { critical: '#B3362F', high: '#A34700', medium: '#8A5300', low: '#2F6690', info: '#43474F' },
+  dark: { critical: '#F5877B', high: '#F29B5C', medium: '#E3A04A', low: '#82B4E3', info: '#A3A7B2' },
+} as const
+
+/** Variabel CSS dari palet ini: satu-satunya jalur warna peta/sinyal ke CSS (light-dark mengikuti color-scheme tema). */
+export function paletteCssVars(): Record<string, string> {
+  const pair = (l: string, d: string) => `light-dark(${l}, ${d})`
+  const out: Record<string, string> = { '--map-ground': pair(MAP.light.ground, MAP.dark.ground) }
+  for (const k of ['normal', 'unknown', 'maint', 'warn', 'down', 'select'] as const) out[`--sig-${k}`] = pair(MAP.light.sig[k], MAP.dark.sig[k])
+  for (const k of ['critical', 'high', 'medium', 'low', 'info'] as const) out[`--sev-${k}`] = pair(SEV.light[k], SEV.dark[k])
+  return out
+}
+
 const LEGACY_DEF = new Set(['#adb5bd', '#ffec99', '#a5d8ff', '#f1f3f5', '#ffd8a8', '#d0bfff'])
 
 export const resolveStoredColor = (c: string | null | undefined): string | null =>

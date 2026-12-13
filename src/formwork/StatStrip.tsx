@@ -7,11 +7,17 @@ import { Sparkline } from './Sparkline'
 import { Ticker } from '../components/Row'
 
 export type DeltaTone = 'positive' | 'negative' | 'neutral'
-// Delta KPI: panah + teks bernada (positif hijau, negatif merah); hanya dipakai strip ini
+// Delta KPI (H16): arah panah mengikuti tanda angka (+ naik, - turun), warna mengikuti baik atau buruk (tone).
+// Jadi CPU +17% yang buruk = panah naik berwarna merah, bukan panah turun.
+export const deltaDir = (text: ReactNode): 'up' | 'down' | null => {
+  const t = typeof text === 'string' ? text.trim() : ''
+  return t.startsWith('+') ? 'up' : t.startsWith('-') || t.startsWith('\u2212') ? 'down' : null
+}
 export function Delta({ tone = 'neutral', children }: { tone?: DeltaTone; children: ReactNode }) {
+  const dir = deltaDir(children)
   return (
     <div className={cx('inline-flex items-center gap-1 text-caption tabular-nums', tone === 'positive' ? 'text-(--color-success)' : tone === 'negative' ? 'text-(--color-error)' : 'text-(--color-muted)')}>
-      {tone === 'positive' ? <TrendingUp aria-hidden className="size-4 shrink-0" /> : tone === 'negative' ? <TrendingDown aria-hidden className="size-4" /> : null}
+      {dir === 'up' ? <TrendingUp aria-hidden className="size-4 shrink-0" /> : dir === 'down' ? <TrendingDown aria-hidden className="size-4 shrink-0" /> : null}
       {children}
     </div>
   )

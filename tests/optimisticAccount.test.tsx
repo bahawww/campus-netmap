@@ -5,10 +5,13 @@ import { useToastStore } from '../src/toast'
 
 vi.mock('../src/shell/Shell', () => ({ default: ({ children }: { children: unknown }) => children }))
 vi.mock('../src/live', () => ({ authed: (r: Response) => r }))
+// Token akses agen memuat daftarnya sendiri (diuji di agentTokens.test.tsx); di sini hanya request ganti sandi yang dihitung
+vi.mock('../src/account/AgentTokens', () => ({ AgentTokens: () => null }))
 vi.mock('../src/collab', () => ({ useMe: () => ({ name: 'Budi', username: 'budi', role: 'editor' }) }))
 const { default: Account } = await import('../src/pages/Account')
 
 // Input Astryx terkontrol: ubah lewat event change seperti pengguna sungguhan
+const openPw = () => fireEvent.click(screen.getByRole('button', { name: 'Ganti' }))
 const fill = (label: string, value: string) => { fireEvent.change(screen.getByLabelText(label), { target: { value } }) }
 const submit = () => fireEvent.submit(screen.getByRole('button', { name: 'Ganti kata sandi' }).closest('form')!)
 
@@ -19,26 +22,31 @@ describe('Akun: ganti kata sandi optimistic', () => {
   it('form tertutup dan toast sukses langsung tampil, request belum selesai', () => {
     vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
     render(<Account />)
-    fill('Sandi sekarang', 'lama-sekali')
-    fill('Sandi baru', 'baru-sekali')
-    fill('Ulangi sandi baru', 'baru-sekali')
+    openPw()
+    fill('Kata sandi sekarang', 'lama-sekali')
+    fill('Kata sandi baru', 'baru-sekali')
+    fill('Ulangi kata sandi baru', 'baru-sekali')
     submit()
-    expect(screen.queryByLabelText('Sandi sekarang')).toBeNull()
-    expect(useToastStore.getState().items.map((t) => t.message)).toEqual(['Password diganti'])
+    // form tetap terpasang (tool WebMCP) tetapi dialognya tertutup dan isiannya bersih
+    const old = screen.getByLabelText('Kata sandi sekarang') as HTMLInputElement
+    expect(old.closest('dialog')!.open).toBe(false)
+    expect(old.value).toBe('')
+    expect(useToastStore.getState().items.map((t) => t.message)).toEqual(['Kata sandi diganti'])
   })
 
   it('gagal (sandi lama salah): form terbuka lagi, isian tetap, error di field lama, fokus ke sandi lama', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ ok: false, message: 'Kata sandi sekarang salah' }), { status: 400, headers: { 'content-type': 'application/json' } })))
     render(<Account />)
-    fill('Sandi sekarang', 'salah-banget')
-    fill('Sandi baru', 'baru-sekali')
-    fill('Ulangi sandi baru', 'baru-sekali')
+    openPw()
+    fill('Kata sandi sekarang', 'salah-banget')
+    fill('Kata sandi baru', 'baru-sekali')
+    fill('Ulangi kata sandi baru', 'baru-sekali')
     submit()
     await waitFor(() => expect(screen.getByText('Kata sandi sekarang salah')).toBeTruthy())
-    const old = screen.getByLabelText('Sandi sekarang') as HTMLInputElement
+    const old = screen.getByLabelText('Kata sandi sekarang') as HTMLInputElement
     expect(document.getElementById(old.getAttribute('aria-describedby') ?? '')?.textContent).toBe('Kata sandi sekarang salah')
     expect(old.value).toBe('salah-banget')
-    expect((screen.getByLabelText('Sandi baru') as HTMLInputElement).value).toBe('baru-sekali')
+    expect((screen.getByLabelText('Kata sandi baru') as HTMLInputElement).value).toBe('baru-sekali')
     expect(old.getAttribute('aria-invalid')).toBe('true')
     await act(async () => {})
     expect(document.activeElement).toBe(old)
@@ -50,9 +58,11 @@ describe('Akun: ganti kata sandi optimistic', () => {
     const fetchMock = vi.fn(() => { n++; return n === 1 ? new Promise<Response>((res) => { release = () => res(new Response(JSON.stringify({ ok: false, message: 'Server sibuk' }), { status: 500, headers: { 'content-type': 'application/json' } })) }) : new Promise<Response>(() => {}) })
     vi.stubGlobal('fetch', fetchMock)
     const { container } = render(<Account />)
-    fill('Sandi sekarang', 'lama-sekali')
-    fill('Sandi baru', 'baru-sekali')
-    fill('Ulangi sandi baru', 'baru-sekali')
+    openPw()
+    openPw()
+    fill('Kata sandi sekarang', 'lama-sekali')
+    fill('Kata sandi baru', 'baru-sekali')
+    fill('Ulangi kata sandi baru', 'baru-sekali')
     submit()
     expect(container.querySelector('[data-pending="pending"]')).toBeTruthy()
     await act(async () => { release() })
@@ -68,10 +78,11 @@ describe('Akun: ganti kata sandi optimistic', () => {
     const fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)
     render(<Account />)
-    fill('Sandi baru', 'baru-sekali')
-    fill('Ulangi sandi baru', 'beda-sekali')
+    openPw()
+    fill('Kata sandi baru', 'baru-sekali')
+    fill('Ulangi kata sandi baru', 'beda-sekali')
     submit()
     expect(fetchMock).not.toHaveBeenCalled()
-    expect(screen.getByLabelText('Sandi sekarang')).toBeTruthy()
+    expect(screen.getByLabelText('Kata sandi sekarang')).toBeTruthy()
   })
 })

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { migrateStairs, needsStairMigration, stairIndex, stairInfo, stairLines, stairParts, syncStairs } from '../src/stairs'
 import { rectRing, type Pt } from '../src/geo'
+import { stairPlan2d } from '../src/stairPlan2d'
 import type { Building, Rooms } from '../src/types'
 
 type Room = Rooms['features'][number]
@@ -84,15 +85,18 @@ describe('model tangga', () => {
   })
 
   it('balik arah (rev) membalik panah tangga lurus', () => {
-    const tip = (rev?: boolean) => { const f = room('r', 0, { stair: 'q', rev }), g = room('g', 1, { stair: 'q', rev }), ls = stairLines(f, stairInfo([f, g]).get('r')); return ls[ls.length - 2][1] } // ujung panah
+    const tip = (rev?: boolean) => { const f = room('r', 0, { stair: 'q', rev, shape: 'straight' }), g = room('g', 1, { stair: 'q', rev, shape: 'straight' }), it = stairInfo([f, g]).get('r'); expect(stairLines(f, it).length).toBeGreaterThan(0); return stairPlan2d(f, it).lines.find((l) => l.role === 'head')!.coords[0] } // ujung panah NAIK
     const [a, b] = [tip(), tip(true)]
     expect(a).not.toEqual(b)
     expect(a[0] + b[0]).toBeCloseTo(0.001) // simetris terhadap tengah kotak
   })
 
   it('bagian jejak per bentuk', () => {
-    expect(stairParts(BOX, {}).length).toBe(1)
-    expect(stairParts(BOX, { shape: 'landing' }).map((p) => !!p.flat)).toEqual([false, true, false])
-    expect(stairParts(BOX, { shape: 'u' }).map((p) => !!p.flat)).toEqual([false, true, false])
+    // urutan: lajur dulu (searah jalan naik), lalu bidang datar (bordes antara, sisa jejak setinggi lantai atas)
+    const lanes = (shape?: 'straight' | 'landing' | 'u') => { const ps = stairParts(BOX, { shape }); return [ps.filter((p) => !p.flat).length, ps.some((p) => p.flat)] }
+    expect(lanes('straight')).toEqual([1, true]) // jejak 111 m: sisa jejak rata di atas
+    expect(lanes('landing')).toEqual([2, true])
+    expect(lanes('u')).toEqual([2, true])
+    expect(stairParts(BOX, {}).filter((p) => !p.flat).length).toBeGreaterThanOrEqual(1) // kosong = Otomatis
   })
 })

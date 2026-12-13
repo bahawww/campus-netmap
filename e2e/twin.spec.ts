@@ -1,0 +1,60 @@
+// Digital twin: buka dari navigasi, ganti lantai, cari perangkat.
+import { test, expect, LTT, openTwin, waitMap, isMobile, visibleButton } from './fixtures'
+
+test('buka digital twin dari navigasi', async ({ page }) => {
+  await page.goto('/')
+  await page.locator('a[href="/digital-twin"]').filter({ visible: true }).first().click()
+  await expect(page).toHaveURL(/\/digital-twin/)
+  await waitMap(page)
+})
+
+test('ganti lantai gedung LTT', async ({ page }) => {
+  await openTwin(page, { b: LTT.id, floor: 0 })
+  const lantai1 = page.locator('button[aria-label^="Lantai 1:"]').filter({ visible: true }).first()
+  const lantai2 = page.locator('button[aria-label^="Lantai 2:"]').filter({ visible: true }).first()
+  await expect(lantai1).toHaveAttribute('aria-pressed', 'true')
+  await lantai2.click()
+  await expect(lantai2).toHaveAttribute('aria-pressed', 'true')
+  await expect(lantai1).toHaveAttribute('aria-pressed', 'false')
+  await waitMap(page)
+})
+
+test('cari perangkat lalu tampil di peta', async ({ page }) => {
+  await openTwin(page, { b: LTT.id, floor: 0 })
+  // Ponsel: panel bawah mulai di posisi intip, kolom cari baru terlihat setelah panel diperluas
+  if (isMobile(page)) await visibleButton(page, 'Perluas panel').click()
+  const cari = page.getByRole('searchbox', { name: 'Cari perangkat, IP, MAC, atau ruangan' }).filter({ visible: true }).first()
+  await cari.fill('AP 6')
+  // Cari lewat nama lalu pilih baris yang memuat nama dan IP yang tepat. Teks baris tergabung tanpa spasi
+  // ("AP 610.0.1.20"), jadi cocokkan dua bagian itu terpisah, bukan dengan satu regex.
+  const hit = page.locator('[id^="search-hit-"]').filter({ hasText: 'AP 6' }).filter({ hasText: '10.0.1.20' })
+  await expect(hit).toHaveCount(1)
+  await hit.click()
+  // Ponsel: popup peta menampilkan nama perangkat terpilih. Desktop: satu kartu detail menggantikan popup (Digital twin R)
+  await expect(isMobile(page) ? page.locator('.maplibregl-popup') : page.getByRole('region', { name: 'Detail perangkat' })).toContainText('AP 6')
+})
+
+test('topologi hanya pohon, simulasi memutus perangkat dan kabel', async ({ page }) => {
+  await page.goto('/digital-twin?view=topologi')
+  const tree = page.getByLabel('Pohon topologi')
+  await expect(tree).toBeVisible()
+  await expect(page.getByRole('button', { name: /grafik|kembali ke pohon/i })).toHaveCount(0)
+
+  if (isMobile(page)) {
+    await visibleButton(page, /^Aksi peta lainnya/).click()
+    await page.getByRole('menuitemcheckbox', { name: /^Simulasi/ }).click()
+  } else await visibleButton(page, 'Simulasi').click()
+  const panel = page.getByRole('status').filter({ hasText: 'Mode simulasi' })
+  await expect(panel).toContainText('Klik perangkat atau kabel')
+
+  // lewat DOM, bukan koordinat: pohon lebih lebar dari layar dan posisinya ikut data seed
+  await tree.locator('.react-flow__edge path[data-link]').first().dispatchEvent('click')
+  await expect(panel).toContainText('1 kabel putus')
+  await tree.getByRole('button', { name: /, Switch, / }).first().dispatchEvent('click')
+  await expect(panel).toContainText('1 mati, 1 kabel putus')
+  await expect(tree.getByRole('button', { name: /, Switch, Mati$/ }).first()).toBeAttached()
+
+  await panel.getByRole('button', { name: 'Keluar' }).click()
+  await expect(panel).toHaveCount(0)
+  await expect(tree.locator('path[data-link]')).toHaveCount(0)
+})

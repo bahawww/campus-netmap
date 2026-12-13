@@ -1,7 +1,7 @@
 // Alarm sebagai panel terbelah: kiri daftar alarm (akar penyebab diikuti alarm terdampak), kanan detail alarm terpilih
 // (perangkat, garis waktu, catatan, dampak, aksi). Seleksi hidup di URL: /alarm/:id.
 import { useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react'
-import { ArrowRight, MapPin, MessageSquare } from '../icons'
+import { ArrowRight, MapPin, MessageSquare, Send } from '../icons'
 import { alarmAction, type Alarm } from '../alarms'
 import { usePending } from '../pending'
 import { buildGraph, impactOf, useAnalysis } from '../analysis'
@@ -21,10 +21,15 @@ import { PageHeader } from '../components/PageHeader'
 import { devicePath, navigate, onLinkClick } from '../router'
 import { useSplitNav } from '../splitNav'
 import { FMT, alarmStatusTone, dur, orderAlarms } from '../alarmView'
+import { alarmKindLabel } from '../labels'
 
-// Titik status: hanya alarm terbuka yang merah (severity lewat titik, tanpa garis kiri); ditangani dan diredam tenang
-const dotOf = (a: Alarm) => (a.state === 'open' && !a.suppressed ? 'error' : 'neutral')
-const statusText = (a: Alarm) => `${alarmStatusTone(a).label}${a.ack_by ? ` oleh ${a.ack_by}` : ''}`
+// Titik status (L7/H9): penyebab utama yang terbuka merah, alarm terdampak (anak dari penyebab lain) kuning,
+// ditangani dan diredam tenang. Warna selalu didampingi label teks yang sama untuk pembaca layar.
+const openChild = (a: Alarm) => a.state === 'open' && !a.suppressed && !!a.parent
+const dotOf = (a: Alarm) => (a.state === 'open' && !a.suppressed ? (a.parent ? 'warning' : 'error') : 'neutral')
+const dotLabel = (a: Alarm) => (openChild(a) ? 'Terdampak' : alarmStatusTone(a).label)
+const statusText = (a: Alarm) => `${dotLabel(a)}${a.ack_by ? ` oleh ${a.ack_by}` : ''}`
+
 
 function AlarmDetail({ alarm: a, all, edit, now, search, onDone, onManageMaint }: {
   alarm: Alarm
@@ -109,7 +114,7 @@ function AlarmDetail({ alarm: a, all, edit, now, search, onDone, onManageMaint }
             {st.label}
           </span>
         }
-        subtitle={`Alarm #${a.id} · ${a.kind}`}
+        subtitle={`Alarm #${a.id} · ${alarmKindLabel(a.kind)}`}
       />
 
       {failed && <Banner status="error" title="Aksi alarm gagal" description={failed} />}
@@ -183,7 +188,7 @@ function AlarmDetail({ alarm: a, all, edit, now, search, onDone, onManageMaint }
                   href={`/alarm/${x.id}${search}`}
                   onClick={(e: MouseEvent<HTMLAnchorElement>) => onLinkClick(e)}
                   className="-mx-2 min-h-11 rounded-ctl px-2 py-2 transition-[background-color] duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface-2) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--color-accent)"
-                  lead={<StatusDot variant={dotOf(x)} label={alarmStatusTone(x).label} />}
+                  lead={<StatusDot variant={dotOf(x)} label={dotLabel(x)} />}
                   title={x.name || x.device}
                   meta={<Meta items={[statusText(x), FMT(x.opened)]} />}
                   trail={<span className="text-caption text-(--color-muted)">{dur((x.resolved_at ?? now) - x.opened)}</span>}
@@ -198,9 +203,9 @@ function AlarmDetail({ alarm: a, all, edit, now, search, onDone, onManageMaint }
         <dl className="flex flex-col divide-rule">
           {([
             ['Nama', name],
-            ['IP', <span key="ip" className="font-mono">{feature?.ip || 'tanpa IP'}</span>],
+            ['IP', feature?.ip ? <span key="ip" className="font-mono">{feature.ip}</span> : 'Tanpa IP'],
             ['Lokasi', where],
-            ['Jenis gangguan', a.kind],
+            ['Jenis gangguan', alarmKindLabel(a.kind)],
           ] as const).map(([k, v]) => (
             <div key={k} className="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)] gap-x-3 py-2.5 first:pt-0 last:pb-0">
               <dt className="text-body text-(--color-muted)">{k}</dt>
@@ -255,8 +260,19 @@ export function AlarmSplit({ rows, all, selectedId, edit, now, search, listHeade
         const open = a.state === 'open' && !a.suppressed
         const lastChild = child && !ordered[i + 1]?.child
         const parent = child ? all.find((x) => x.id === a.parent) : undefined
-        const impact = [n > 0 && `${n} terdampak`, a.escalations > 0 && `${a.escalations}× Telegram`]
-        const lastImpact = impact.filter((x): x is string => !!x).pop()
+        // H8: kanal notifikasi sebagai ikon dengan tooltip, bukan teks "3× Telegr…" yang terpotong
+        const tg = a.escalations > 0 ? `Dikirim ke Telegram ${a.escalations} kali` : ''
+        const impact = [
+          n > 0 && `${n} terdampak`,
+          tg && (
+            <span key="tg" title={tg} className="inline-flex items-center gap-1">
+              <Send aria-hidden="true" className="size-3.5 shrink-0" />
+              <span aria-hidden="true">{a.escalations}</span>
+              <span className="sr-only">{tg}</span>
+            </span>
+          ),
+        ]
+        const lastImpact = tg || (n > 0 ? `${n} terdampak` : '')
         return (
           <SplitOption
             key={id}
@@ -269,7 +285,7 @@ export function AlarmSplit({ rows, all, selectedId, edit, now, search, listHeade
           >
             {/* Anatomi D4 dengan satu beda: durasi hanya di baris judul, meta membentang di bawahnya supaya "3× Telegram" tidak terpotong */}
             <span className="grid grid-cols-[1rem_minmax(0,1fr)_auto] items-center gap-x-3">
-              <span className="row-span-3 flex items-center self-center"><StatusDot variant={dotOf(a)} label={alarmStatusTone(a).label} /></span>
+              <span className="row-span-3 flex items-center self-center"><StatusDot variant={dotOf(a)} label={dotLabel(a)} /></span>
               <span className={cx('truncate text-body text-(--color-fg)', open && !child && 'font-title')} title={a.name || a.device}>{a.name || a.device}</span>
               <span className="text-caption tabular-nums whitespace-nowrap text-(--color-muted)">{dur((a.resolved_at ?? now) - a.opened)}</span>
               {/* Daftar < 24rem (1024px, ponsel): meta dua baris, status · waktu lalu dampak · eskalasi; daftar lebar: satu baris */}
