@@ -183,7 +183,7 @@ const s = stylex.create({
     touchAction: { default: 'none', [bp.short]: 'auto' }, userSelect: 'none',
   },
   grip: {
-    position: 'absolute', top: '0.375rem', left: '50%', height: '0.25rem', width: '2.5rem', translate: '-50% 0', borderRadius: 'calc(infinity * 1px)',
+    position: 'absolute', top: '0.375rem', left: '50%', height: '0.25rem', width: '2.5rem', translate: '-50% 0', borderRadius: r.pill,
     backgroundColor: 'var(--color-border-strong)', display: { default: null, [bp.short]: 'none' },
   },
   sheetTitle: { minWidth: 0, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', paddingTop: '0.25rem' },

@@ -32,9 +32,8 @@ export const FLOOR_SWATCHES = (def: string) => [def, ...TINTS]
 export const swatchValue = (hex: string, def: string) => (hex.toLowerCase() === def.toLowerCase() ? undefined : hex)
 
 // Tumpukan lipatan (Fold) di Properti: satu garis bawah untuk sekelompok bagian
-export const stack = 'border-b border-(--color-border) px-3.5 py-1'
 
-// Versi StyleX dari `stack`: {...stylex.props(stackStyles.stack)}; string `stack` dihapus koordinator setelah semua pemakai pindah
+// Baris bergaris bawah panel properti: {...stylex.props(stackStyles.stack)}
 export const stackStyles = stylex.create({
   stack: { borderBottomWidth: 1, borderBottomStyle: 'solid', borderColor: c.border, paddingInline: '0.875rem', paddingBlock: '0.25rem' },
 })

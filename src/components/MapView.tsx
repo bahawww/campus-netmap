@@ -1350,7 +1350,7 @@ export default function MapView({
         <ToggleButton label="Tampilan gedung 3D" size="lg" isIconOnly icon={<span {...stylex.props(t.body, fw.title)}>{is3d ? '2D' : '3D'}</span>} isPressed={is3d} tooltip={is3d ? 'Tampilan 2D' : 'Tampilan gedung 3D'} onPressedChange={() => { set3d((v) => !v); setCablePopup(null); setHover(null); setHoverPtr(false); setHover3d(false); setHover3dDev(null); hoverDev.current = null; twin.setTraceSel(null) }} />
       </span>
     )}
-    {show3d && <Twin3dControls className="top-26 right-16" style={ctlRight && { right: ctlRight.right + 52, ...(ctlTop !== undefined && { top: ctlTop + 92 }) }} mobileOffsetTop={editing} mode={twin.mode} onMode={twin.setMode} explode={twin.explode} onExplode={(k) => twin.setExplode(k, false)} bookmarks={twin.bookmarks} onSave={twin.saveBookmark} onGo={twin.gotoBookmark} onRemove={twin.removeBookmark} onCapture={twin.captureView} orbiting={twin.orbiting} onOrbit={twin.toggleOrbit} section={twin.section} onSection={twin.setSection} onResetSection={twin.resetSection} rulerActive={twin.rulerActive} onRuler={twin.toggleRuler} tourActive={twin.tour.active} incidentCount={incidentStops.length} onTour={twin.toggleTour} />}
+    {show3d && <Twin3dControls xstyle={s.twin3dPos} style={ctlRight && { right: ctlRight.right + 52, ...(ctlTop !== undefined && { top: ctlTop + 92 }) }} mobileOffsetTop={editing} mode={twin.mode} onMode={twin.setMode} explode={twin.explode} onExplode={(k) => twin.setExplode(k, false)} bookmarks={twin.bookmarks} onSave={twin.saveBookmark} onGo={twin.gotoBookmark} onRemove={twin.removeBookmark} onCapture={twin.captureView} orbiting={twin.orbiting} onOrbit={twin.toggleOrbit} section={twin.section} onSection={twin.setSection} onResetSection={twin.resetSection} rulerActive={twin.rulerActive} onRuler={twin.toggleRuler} tourActive={twin.tour.active} incidentCount={incidentStops.length} onTour={twin.toggleTour} />}
     {!preview && show3d && twin.hasPrevCam && !twin.tour.active && (
       // native: tombol melayang kaca (nm-map-float) di atas peta, bukan tombol aksi form
       <button
@@ -1703,6 +1703,7 @@ const focusRing = { outlineStyle: { default: null, ':focus-visible': 'solid' }, 
 const phone = '@media (width < 700px)'
 
 const s = stylex.create({
+  twin3dPos: { top: '6.5rem', right: '4rem' },
   noShrink: { flexShrink: 0 },
   // kontrol kamera kiri-atas peta; mobileEdit memindahkannya sebaris di kiri (dulu top-19! right-auto!)
   ctl: { position: 'absolute', zIndex: 2 },
@@ -1734,7 +1735,7 @@ const s = stylex.create({
     maxWidth: { default: 'calc(100% - 1.5rem)', [phone]: 'none' },
     translate: { default: '-50% 0', [phone]: '0 0' },
   },
-  tourDot: { width: '0.625rem', height: '0.625rem', flexShrink: 0, borderRadius: 'calc(infinity * 1px)' },
+  tourDot: { width: '0.625rem', height: '0.625rem', flexShrink: 0, borderRadius: r.pill },
   dotDown: { backgroundColor: c.error },
   dotWarn: { backgroundColor: c.warning },
   tourIdx: { flexShrink: 0, fontFamily: 'var(--font-mono)', color: c.muted, fontVariantNumeric: 'tabular-nums' },
@@ -1746,12 +1747,12 @@ const s = stylex.create({
   block: { display: 'block' },
   warnT: { fontWeight: 'var(--font-weight-title)', color: c.warning },
   editChip: {
-    borderRadius: 'calc(infinity * 1px)', backgroundColor: c.accentFill, paddingInline: '0.75rem', paddingBlock: '0.25rem', whiteSpace: 'nowrap', color: c.onFill,
+    borderRadius: r.pill, backgroundColor: c.accentFill, paddingInline: '0.75rem', paddingBlock: '0.25rem', whiteSpace: 'nowrap', color: c.onFill,
     boxShadow: '0 0 0 2px var(--color-bg), var(--elev-float)',
   },
   editChipAbs: { pointerEvents: 'none', position: 'absolute', zIndex: 2 },
   maint: {
-    display: 'flex', width: '1.25rem', height: '1.25rem', alignItems: 'center', justifyContent: 'center', borderRadius: 'calc(infinity * 1px)', backgroundColor: c.ink, color: c.onInk,
+    display: 'flex', width: '1.25rem', height: '1.25rem', alignItems: 'center', justifyContent: 'center', borderRadius: r.pill, backgroundColor: c.ink, color: c.onInk,
     boxShadow: '0 0 0 2px var(--color-bg), var(--elev-float)',
   },
   popHead: { marginBottom: '0.25rem', paddingRight: '1.25rem' },

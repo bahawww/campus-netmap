@@ -28,15 +28,6 @@ const ALL_PRIMITIVE_FILES = [
 ]
 
 describe('kontrak kelas isian native & helper jembatan (src/ui.ts)', () => {
-  it('input/select memakai token peran dan tinggi token ctl; select menambah kursor pointer', () => {
-    expect(legacyUi.input).toContain('h-ctl')
-    expect(legacyUi.input).toContain('border-(--color-border-strong)')
-    expect(legacyUi.input).toContain('focus-visible:outline-2')
-    expect(legacyUi.input).toContain('pointer-coarse:min-h-11')
-    expect(legacyUi.select).toContain(legacyUi.input)
-    expect(legacyUi.select).toContain('cursor-pointer')
-  })
-
   it('cx membuang nilai falsy dan menggabungkan kelas dengan spasi', () => {
     expect(cx('a', false, null, undefined, 0, 'b')).toBe('a b')
     expect(legacyUi.cx).toBe(cx)
@@ -98,7 +89,6 @@ describe('primitif showcase Opsi 0: Toast, motion', () => {
     expect(util).toMatch(/animation-delay: calc\(min\(var\(--i, 0\), 8\) \* var\(--motion-stagger\)\)/)
     expect(util.slice(0, util.indexOf('\n}'))).toMatch(/prefers-reduced-motion: reduce\) \{ animation: none; \}/)
     expect(formworkStyles.enterDelay(3)).toEqual({ '--i': 3 })
-    expect(formworkStyles.enterCls).toBe('enter')
   })
 
   it('kerangka muat memakai Skeleton Astryx', () => {

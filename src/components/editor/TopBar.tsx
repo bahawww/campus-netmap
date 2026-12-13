@@ -263,7 +263,7 @@ const s = stylex.create({
   toneError: { color: c.error },
   toneSuccess: { color: c.success },
   toneMuted: { color: c.muted },
-  dot: { width: '0.5rem', height: '0.5rem', borderRadius: 'calc(infinity * 1px)' },
+  dot: { width: '0.5rem', height: '0.5rem', borderRadius: r.pill },
   dotError: { backgroundColor: c.error },
   dotSuccess: { backgroundColor: c.success },
   dotMuted: { backgroundColor: c.muted },
@@ -274,7 +274,7 @@ const s = stylex.create({
   statusRow: { display: 'flex', alignItems: 'center', gap: '0.375rem', whiteSpace: 'nowrap', marginRight: 'auto' },
   peers: { display: 'flex', alignItems: 'center' },
   peer: {
-    position: 'relative', display: 'grid', flexShrink: 0, cursor: 'pointer', placeItems: 'center', borderRadius: 'calc(infinity * 1px)',
+    position: 'relative', display: 'grid', flexShrink: 0, cursor: 'pointer', placeItems: 'center', borderRadius: r.pill,
     width: { default: '1.75rem', [bp.coarse]: '2.75rem' }, height: { default: '1.75rem', [bp.coarse]: '2.75rem' },
     boxShadow: '0 0 0 2px var(--color-bg)',
     marginInlineEnd: { default: null, ':not(:last-child)': '-0.375rem' },
