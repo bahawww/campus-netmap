@@ -245,6 +245,83 @@ dialog::backdrop {
   animation-timeline: scroll(self inline);
 }
 
+/* ---- Kelas CSS biasa (bukan Tailwind) untuk utilitas yang tidak bisa StyleX: selektor anak, @property, scroll timeline,
+   fallback @supports. Satu-satunya kelas global app selain kelas pihak ketiga; dipakai lewat withClass() (src/styles/ui.ts).
+   Di @layer utilities supaya urutannya sama dengan utilitas Tailwind lama (di atas StyleX). */
+@layer utilities {
+  .nm-glass {
+    background-color: color-mix(in srgb, light-dark(var(--color-background-surface), var(--color-background-body)) var(--glass-alpha), transparent);
+    -webkit-backdrop-filter: blur(var(--blur-structural)) saturate(var(--glass-saturate));
+    backdrop-filter: blur(var(--blur-structural)) saturate(var(--glass-saturate));
+    border: 1px solid var(--glass-edge);
+    box-shadow: inset 0 1px 0 0 var(--glass-rim), var(--glass-shadow);
+  }
+  /* Panel melayang di atas peta: kaca + radius card + bayangan float (sama dengan popup MapLibre di index.css) */
+  .nm-map-float {
+    background-color: color-mix(in srgb, light-dark(var(--color-background-surface), var(--color-background-body)) var(--glass-alpha), transparent);
+    -webkit-backdrop-filter: blur(var(--blur-structural)) saturate(var(--glass-saturate));
+    backdrop-filter: blur(var(--blur-structural)) saturate(var(--glass-saturate));
+    border: 1px solid var(--glass-edge);
+    border-radius: var(--radius-container);
+    box-shadow: inset 0 1px 0 0 var(--glass-rim), var(--elev-float);
+  }
+  .nm-divide-rule > :not(:first-child) { border-top: var(--rule-w) solid var(--rule-color); }
+  .nm-scroll-fade-x {
+    overflow-x: auto;
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent 100%);
+    mask-image: linear-gradient(to right, transparent 0, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent 100%);
+    animation: scroll-fade-x linear both;
+    animation-timeline: scroll(self inline);
+  }
+  .nm-scroll-fade-y {
+    overflow-y: auto;
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade-t), #000 calc(100% - var(--fade-b)), transparent 100%);
+    mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade-t), #000 calc(100% - var(--fade-b)), transparent 100%);
+    animation: scroll-fade-y linear both;
+    animation-timeline: scroll(self block);
+  }
+  @supports not (backdrop-filter: blur(1px)) {
+    .nm-glass, .nm-map-float { background-color: light-dark(var(--color-background-surface), var(--color-background-body)); }
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .nm-glass, .nm-map-float { background-color: var(--color-background-muted); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  }
+  @media print {
+    .nm-glass, .nm-map-float { background-color: light-dark(var(--color-background-surface), var(--color-background-body)); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+  }
+}
+
+/* Nilai skala app sebagai variabel biasa (dulu hanya lewat @theme Tailwind). Dibaca src/styles/ui.ts dan kit.ts. */
+:root {
+  --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-weight-body: 400;
+  --font-weight-title: 600;
+  --font-weight-figure: 700;
+  --text-micro: 11px;
+  --text-micro--line-height: 14px;
+  --text-caption: 12px;
+  --text-caption--line-height: 16px;
+  --text-body: 13px;
+  --text-body--line-height: 20px;
+  --text-body-lg: 13px;
+  --text-body-lg--line-height: 20px;
+  --text-title: 16px;
+  --text-title--line-height: 22px;
+  --text-title--letter-spacing: -0.01em;
+  --text-page: 20px;
+  --text-page--line-height: 28px;
+  --text-page--letter-spacing: -0.02em;
+  --text-value: 28px;
+  --text-value--line-height: 32px;
+  --text-value--letter-spacing: -0.02em;
+  --text-wall: 40px;
+  --text-wall--line-height: 44px;
+  --text-wall--letter-spacing: -0.025em;
+  --radius-chip: 4px;
+  --radius-frame: 16px;
+}
+
 /* Fallback padat: tanpa dukungan, kurangi transparansi, cetak (spec §5F). */
 @supports not (backdrop-filter: blur(1px)) {
   .glass { background-color: light-dark(var(--color-background-surface), var(--color-background-body)); }
