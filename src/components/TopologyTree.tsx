@@ -128,6 +128,7 @@ function DeviceNode({ data: { p, tone, on, dim, gateway } }: NodeProps<Node<DevD
   return (
     <>
       <Ports />
+      {/* native: node topologi di kanvas React Flow, bukan tombol aksi biasa */}
       <button type="button" {...stylex.props(s.node, cut && s.cut, dim && s.dim)} aria-pressed={on} aria-label={`${p.name}, ${gateway ? 'Gateway' : TYPE[p.type]}, ${STATE[tone]}`} onClick={() => pick(p.id)}>
         <span {...stylex.props(s.box, tone === 'down' && s.boxDown, on && s.boxOn, s.boxFocus)}>
           <DeviceIcon type={p.type} label={false} xstyle={s.devIcon} />
@@ -145,6 +146,7 @@ function FoldNode({ data }: NodeProps<Node<FoldData>>) {
   return (
     <>
       <Ports />
+      {/* native: tile gedung terlipat di kanvas, bukan tombol aksi biasa */}
       <button type="button" {...stylex.props(s.folded)} aria-label={`Sorot ${data.title}: ${data.summary}${data.down ? `, ${data.down} mati` : ''}`} onClick={() => open(data.building)}>
         <span {...stylex.props(s.name)}>{data.title}</span>
         <span {...stylex.props(s.summary)}>{data.summary}</span>
@@ -159,6 +161,7 @@ function MoreNode({ data }: NodeProps<Node<MoreData>>) {
   return (
     <>
       <Ports />
+      {/* native: node kanvas, bukan tombol aksi biasa */}
       <button type="button" {...stylex.props(s.node)} aria-label={`Tampilkan ${data.count} AP lagi`} onClick={() => more(data.parent)}>
         <span {...stylex.props(s.box, s.boxFocus)}><b>+{data.count}</b></span>
         <span {...stylex.props(s.name)}>AP lain</span>

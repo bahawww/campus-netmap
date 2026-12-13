@@ -50,6 +50,7 @@ export default function PlanPanel({ building, level }: { building: Building; lev
       </> : <>
         <SwitchRow label="Tampilkan" kbd="U" value={!plan.hidden} onChange={(v) => set({ hidden: !v })} />
         <SwitchRow label="Kunci sudut" value={!!plan.locked} onChange={(v) => set({ locked: v })} />
+        {/* native: slider isian editor yang berubah tiap geser */}
         <label {...stylex.props(kit.label)}>Transparansi: {Math.round(plan.opacity * 100)}% <input type="range" {...stylex.props(kit.range, kit.labelField)} min={10} max={100} value={Math.round(plan.opacity * 100)} onChange={(e) => set({ opacity: Number(e.target.value) / 100 })} /></label>
         <div {...stylex.props(kit.tools)}>
           <Button xstyle={kit.toolsItem} label={adjust ? 'Selesai geser' : 'Geser denah'} variant={adjust ? 'primary' : 'secondary'} size="md" isDisabled={plan.hidden || plan.locked} icon={adjust ? <Check aria-hidden="true" {...stylex.props(styles.icon)} /> : <Move aria-hidden="true" size={16} />} onClick={() => setAdjust(!adjust)} />
@@ -80,6 +81,7 @@ export default function PlanPanel({ building, level }: { building: Building; lev
           />
         </div>
       </>}
+      {/* native: input berkas tersembunyi, dipicu tombol Astryx */}
       <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = '' }} />
       {err && <p {...stylex.props(kit.err)}>{err}</p>}
     </div>
