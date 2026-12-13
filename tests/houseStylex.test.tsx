@@ -25,7 +25,7 @@ describe('komponen rumah: StyleX', () => {
   it('kompilator memang membuang shorthand, longhand menghasilkan kelas', () => {
     const s = stylex.create({ short: { borderBottom: '1px solid red' }, long: { borderBottomWidth: 1 } })
     expect(stylex.props(s.short).className ?? '').toBe('')
-    expect(stylex.props(s.long).className).toMatch(/\bx/)
+    expect(stylex.props(s.long).className).toMatch(/\bnm/)
   })
 
   it('baris ListSkeleton membawa kelas garis rambut: lebih banyak kelas daripada pembungkus tanpa garis', () => {

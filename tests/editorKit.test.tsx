@@ -16,6 +16,6 @@ test('PropRow dan Dock: className lama tetap jalan, xstyle ikut dipasang', () =>
   render(<><PropRow label="A" className="lama-a" xstyle={x.mark}>1</PropRow><Dock label="D" className="lama-d" xstyle={x.mark}>2</Dock></>)
   for (const el of [screen.getByText('A').parentElement!, screen.getByRole('toolbar')]) {
     expect(el.className).toMatch(/lama-[ad]/)
-    expect(el.className).toMatch(/\bx[0-9a-z]{4,}\b/)
+    expect(el.className).toMatch(/\bnm[0-9a-z]{4,}\b/)
   }
 })

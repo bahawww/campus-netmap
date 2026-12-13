@@ -7,5 +7,5 @@ import { mq, net } from '../src/styles/app.stylex'
 const s = stylex.create({ a: { color: net.down, backgroundColor: colorVars['--color-background-surface'], display: { default: 'block', [mq.phone]: 'none' } } })
 
 test('StyleX dikompilasi di tes: token app dan token Astryx jadi kelas atomik', () => {
-  expect(stylex.props(s.a).className).toMatch(/\bx[0-9a-z]+/)
+  expect(stylex.props(s.a).className).toMatch(/\bnm[0-9a-z]+/)
 })

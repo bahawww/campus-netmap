@@ -115,7 +115,7 @@ const styles = stylex.create({
     gap: '0.5rem',
     gridTemplateColumns: {
       default: 'repeat(1, minmax(0, 1fr))',
-      '@container (width >= 32rem)': 'repeat(2, minmax(0, 1fr))',
+      '@container (32rem <= width < 56rem)': 'repeat(2, minmax(0, 1fr))',
       '@container (width >= 56rem)': 'repeat(3, minmax(0, 1fr))',
     },
   },
