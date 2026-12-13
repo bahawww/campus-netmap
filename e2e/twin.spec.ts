@@ -58,3 +58,22 @@ test('topologi hanya pohon, simulasi memutus perangkat dan kabel', async ({ page
   await expect(panel).toHaveCount(0)
   await expect(tree.locator('path[data-link]')).toHaveCount(0)
 })
+
+// Regresi Tailwind -> StyleX: .nm-map-float (layer utilities) mengalahkan ':hover' StyleX, jadi pil kaca tidak berubah saat
+// disorot. Hover kini lewat .nm-float-hover di tokens.css; tes ini memastikan latar benar-benar berubah ke --color-surface.
+test('pil kaca "Kontrol 3D" berubah latar saat disorot', async ({ page }) => {
+  test.skip(isMobile(page), 'hover hanya untuk penunjuk halus')
+  await page.goto(`/digital-twin?b=${LTT.id}&floor=0&3d=1`)
+  await waitMap(page)
+  const close = page.getByRole('button', { name: 'Tutup kontrol 3D' })
+  if (await close.count()) await close.first().click()
+  const pill = page.getByRole('button', { name: 'Kontrol 3D' }).filter({ visible: true }).first()
+  await expect(pill).toHaveAttribute('aria-expanded', 'false')
+  await page.mouse.move(0, 0)
+  const bg = () => pill.evaluate((e) => getComputedStyle(e).backgroundColor)
+  const idle = await bg()
+  const surface = await pill.evaluate((e) => { const p = document.createElement('i'); p.style.backgroundColor = 'var(--color-surface)'; e.parentElement!.append(p); const v = getComputedStyle(p).backgroundColor; p.remove(); return v })
+  await pill.hover()
+  await expect.poll(bg).toBe(surface)
+  expect(surface).not.toBe(idle)
+})

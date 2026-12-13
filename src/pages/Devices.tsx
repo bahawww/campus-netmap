@@ -17,6 +17,8 @@ import { ToggleButton } from '@astryxdesign/core/ToggleButton'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { colorVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex'
 import * as stylex from '@stylexjs/stylex'
+import { c } from '../styles/app.stylex'
+import { t, fw, u } from '../styles/ui'
 import DeviceIcon from '../components/DeviceIcon'
 import { DeviceStatus, type DeviceStatusTone } from '../components/DeviceStatus'
 import { PageHeader } from '../components/PageHeader'
@@ -110,6 +112,15 @@ const styles = stylex.create({
   sheetHead: { display: 'flex', alignItems: 'center', justifyContent: 'space-between' },
   title: { fontSize: 16, fontWeight: 600, color: colorVars['--color-text-primary'] },
   label: { fontSize: 12, color: colorVars['--color-text-secondary'], marginBlockEnd: spacingVars['--spacing-1'] },
+  titleRow: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '0.5rem' },
+  titleText: { color: c.fg },
+  count: { fontVariantNumeric: 'tabular-nums', color: c.muted },
+  actions: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' },
+  state: { marginInline: 'var(--split-x)', marginBlock: '0.75rem' },
+  pad: { paddingInline: 'var(--split-x)', paddingBlock: '0.75rem' },
+  mono: { fontFamily: 'var(--font-mono)' },
+  dot: { marginInline: '0.375rem', color: c.subtle },
+  err: { color: c.error },
   foot: { position: 'sticky', bottom: 0, display: 'grid', paddingBlock: spacingVars['--spacing-2'], backgroundColor: colorVars['--color-background-surface'] },
 })
 
@@ -287,19 +298,19 @@ export default function Devices({ id }: { id?: string }) {
   ]
   const chipText = (f: (typeof facets)[number]) => (f.selected.length ? `${f.key}: ${f.options.filter((o) => f.selected.includes(o.value)).map((o) => o.label).join(', ')}` : f.key)
   const removeButton = (label: string, onClick: () => void) => (
-    <IconButton size="sm" variant="ghost" label={`Hapus saringan ${label}`} icon={<X aria-hidden="true" className="size-3.5" />} onClick={onClick} />
+    <IconButton size="sm" variant="ghost" label={`Hapus saringan ${label}`} icon={<X aria-hidden="true" size={14} />} onClick={onClick} />
   )
-  const sortArrow = sortDir === 'asc' ? <ArrowUp aria-hidden="true" className="size-4" /> : <ArrowDown aria-hidden="true" className="size-4" />
+  const sortArrow = sortDir === 'asc' ? <ArrowUp aria-hidden="true" size={16} /> : <ArrowDown aria-hidden="true" size={16} />
   // "Tanpa data" hanya muncul bila memang ada, supaya segmen tetap muat
   const segments = STATUS_VALS.filter((v) => v !== 'none' || statusCount.none > 0 || statusFilter === 'none')
   const portCheckbox = <CheckboxInput label="Port hampir penuh" value={portFilter === 'full'} onChange={(on) => setPortFilter(on ? 'full' : 'all')} />
 
   const listHeader = (
     <div {...stylex.props(styles.header)}>
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="text-body font-title text-(--color-fg)">Daftar perangkat</span>
+      <div {...stylex.props(styles.titleRow)}>
+        <span {...stylex.props(t.body, fw.title, styles.titleText)}>Daftar perangkat</span>
         {data && (
-          <span className="tabular-nums text-caption text-(--color-muted)">
+          <span {...stylex.props(styles.count, t.caption)}>
             {rows.length} dari {all.length}
           </span>
         )}
@@ -308,7 +319,7 @@ export default function Devices({ id }: { id?: string }) {
         type="search"
         label="Cari hostname, IP, atau lokasi"
         isLabelHidden
-        startIcon={<Search aria-hidden="true" className="size-4" />}
+        startIcon={<Search aria-hidden="true" size={16} />}
         hasClear
         enterKeyHint="search"
         placeholder="Cari hostname, IP, atau lokasi"
@@ -316,7 +327,7 @@ export default function Devices({ id }: { id?: string }) {
         onChange={setQ}
         onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); nav.focusList() } }}
       />
-      <div className="scroll-fade-x">
+      <div className="nm-scroll-fade-x">
         <SegmentedControl label="Saring status" value={statusFilter} onChange={(v) => setStatusFilter(v as StatusFilter)} size="sm" layout={phone ? 'hug' : 'fill'}>
           {segments.map((v) => (
             <SegmentedControlItem key={v} value={v} label={`${STATUS_LABEL[v]} ${statusCount[v]}`} />
@@ -325,7 +336,7 @@ export default function Devices({ id }: { id?: string }) {
       </div>
       <div {...stylex.props(styles.chips)}>
         {phone ? (
-          <Button size="sm" variant="secondary" label={activeCount ? `Filter ${activeCount}` : 'Filter'} icon={<SlidersHorizontal aria-hidden="true" className="size-4" />} onClick={() => setSheetOpen(true)} />
+          <Button size="sm" variant="secondary" label={activeCount ? `Filter ${activeCount}` : 'Filter'} icon={<SlidersHorizontal aria-hidden="true" size={16} />} onClick={() => setSheetOpen(true)} />
         ) : (
           facets.map((f) => (
             <span key={f.key} {...stylex.props(styles.chip)}>
@@ -336,7 +347,7 @@ export default function Devices({ id }: { id?: string }) {
                 width={320}
                 content={<div {...stylex.props(styles.popover)}><FacetList label={f.key} options={f.options} selected={f.selected} onChange={f.set} /></div>}
               >
-                <Button size="sm" variant={f.selected.length ? 'secondary' : 'ghost'} label={chipText(f)} endContent={<ChevronDown aria-hidden="true" className="size-4" />}>
+                <Button size="sm" variant={f.selected.length ? 'secondary' : 'ghost'} label={chipText(f)} endContent={<ChevronDown aria-hidden="true" size={16} />}>
                   <span {...stylex.props(styles.chipLabel)}>{chipText(f)}</span>
                 </Button>
               </Popover>
@@ -366,7 +377,7 @@ export default function Devices({ id }: { id?: string }) {
         )}
       </div>
       {!phone && (
-        <div className="flex items-center justify-between gap-2">
+        <div {...stylex.props(styles.actions)}>
           {portCheckbox}
           {(activeCount > 0 || statusFilter !== 'all' || !!kw) && <Button size="sm" variant="ghost" label="Hapus semua" onClick={resetFilters} />}
         </div>
@@ -427,11 +438,11 @@ export default function Devices({ id }: { id?: string }) {
       loading
       error={dataErr}
       onRetry={retryData}
-      className="mx-(--split-x) my-3"
+      xstyle={styles.state}
       skeleton={<ListSkeleton label="Memuat daftar perangkat" />}
     />
   ) : !all.length ? (
-    <div className="px-(--split-x) py-3">
+    <div {...stylex.props(styles.pad)}>
       <EmptyState
         isCompact
         title="Belum ada perangkat"
@@ -440,7 +451,7 @@ export default function Devices({ id }: { id?: string }) {
       />
     </div>
   ) : !rows.length ? (
-    <div className="px-(--split-x) py-3">
+    <div {...stylex.props(styles.pad)}>
       <EmptyState
         isCompact
         title="Tidak ada perangkat yang cocok"
@@ -449,7 +460,7 @@ export default function Devices({ id }: { id?: string }) {
       />
     </div>
   ) : (
-    <div ref={listRef} role="listbox" aria-label="Daftar perangkat" onKeyDown={nav.onKeyDown} className="fade-in">
+    <div ref={listRef} role="listbox" aria-label="Daftar perangkat" onKeyDown={nav.onKeyDown} {...stylex.props(u.fadeIn)}>
       {rows.map((d) => (
         <SplitOption key={d.id} id={d.id} href={hrefOf(d.id)} selected={d.id === id} tabbable={d.id === nav.tabbableId}>
           <ListRow
@@ -459,16 +470,16 @@ export default function Devices({ id }: { id?: string }) {
             meta={
               <Meta
                 items={[
-                  <Fragment key="ip"><span className="font-mono">{d.ip || 'tanpa IP'}</span></Fragment>,
+                  <Fragment key="ip"><span {...stylex.props(styles.mono)}>{d.ip || 'tanpa IP'}</span></Fragment>,
                   // gedung + lantai satu item terakhir: nama gedung panjang ikut terpotong, bukan meluber
-                  <Fragment key="at">{d.buildingName}{d.floorName && <><span aria-hidden="true" className="mx-1.5 text-(--color-subtle)">·</span>{d.floorName}</>}</Fragment>,
+                  <Fragment key="at">{d.buildingName}{d.floorName && <><span aria-hidden="true" {...stylex.props(styles.dot)}>·</span>{d.floorName}</>}</Fragment>,
                 ]}
                 lastTitle={d.location}
               />
             }
             trail={<DeviceStatus tone={d.statusTone} />}
             trailSub={
-              d.st === 'down' ? <span className="text-(--color-error)">timeout</span>
+              d.st === 'down' ? <span {...stylex.props(styles.err)}>timeout</span>
                 : d.latencyMs !== undefined && d.latencyMs !== null ? unit(d.latencyMs, 'ms', 1)
                   : undefined
             }

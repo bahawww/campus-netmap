@@ -5,7 +5,9 @@ import { Card } from '@astryxdesign/core/Card'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Text } from '@astryxdesign/core/Text'
 import { onLinkClick } from '../router'
-import { cx } from '../ui'
+import * as stylex from '@stylexjs/stylex'
+import { c } from '../styles/app.stylex'
+import { t, fw, withClass } from '../styles/ui'
 
 export type Tone = 'up' | 'warning' | 'down' | 'unknown' | 'neutral'
 const DOT: Record<Tone, 'success' | 'warning' | 'error' | 'neutral'> = {
@@ -19,7 +21,7 @@ const DOT: Record<Tone, 'success' | 'warning' | 'error' | 'neutral'> = {
 // Titik status + teks; warna hanya di titik, teks tetap netral agar baris tidak berteriak
 export function StatusText({ tone, label }: { tone: Tone; label: string }) {
   return (
-    <span className="inline-flex min-w-0 shrink-0 items-center gap-1.5">
+    <span {...stylex.props(s.status)}>
       <StatusDot variant={DOT[tone]} label={label} />
       <Text as="span" type="supporting" color="secondary">{label}</Text>
     </span>
@@ -42,6 +44,7 @@ export function Panel({
   meta,
   footer,
   className,
+  xstyle,
   children,
   id,
   as: As = 'div',
@@ -52,6 +55,7 @@ export function Panel({
   meta?: ReactNode
   footer?: ReactNode
   className?: string
+  xstyle?: stylex.StyleXStyles
   children: ReactNode
   id?: string
   as?: 'div' | 'section'
@@ -59,22 +63,42 @@ export function Panel({
 }) {
   const titleId = useId()
   return (
-    <As id={id} aria-labelledby={As === 'section' ? titleId : undefined} className={cx(container && '@container', 'flex min-w-0 flex-col', className)}>
+    <As id={id} aria-labelledby={As === 'section' ? titleId : undefined} {...withClass(className, stylex.props(container && s.container, s.root, xstyle))}>
       <Card padding={4}>
-        <div className="flex flex-col gap-3">
-          <div className="flex flex-col gap-2 @md:flex-row @md:items-start @md:justify-between @md:gap-3">
-            <div className="flex min-w-0 flex-col">
-              <h2 id={titleId} className="text-title font-title text-(--color-fg)">{title}</h2>
+        <div {...stylex.props(s.stack)}>
+          <div {...stylex.props(s.head)}>
+            <div {...stylex.props(s.titles)}>
+              <h2 id={titleId} {...stylex.props(t.title, fw.title, s.fg)}>{title}</h2>
               {subtitle && (
-                <p className="line-clamp-2 text-caption text-(--color-muted)" title={typeof subtitle === 'string' ? subtitle : undefined}>{subtitle}</p>
+                <p {...stylex.props(s.clamp2, t.caption, s.muted)} title={typeof subtitle === 'string' ? subtitle : undefined}>{subtitle}</p>
               )}
             </div>
-            {meta && <div className="flex shrink-0 flex-wrap items-center gap-2">{meta}</div>}
+            {meta && <div {...stylex.props(s.meta)}>{meta}</div>}
           </div>
           {children}
-          {footer && <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rule-t pt-3 [&>[data-variant=ghost][data-size=sm]:first-child]:-ms-3">{footer}</div>}
+          {footer && <div {...withClass('nm-panel-foot', stylex.props(s.footer))}>{footer}</div>}
         </div>
       </Card>
     </As>
   )
 }
+
+const s = stylex.create({
+  status: { display: 'inline-flex', minWidth: 0, flexShrink: 0, alignItems: 'center', gap: '0.375rem' },
+  container: { containerType: 'inline-size' },
+  root: { display: 'flex', minWidth: 0, flexDirection: 'column' },
+  stack: { display: 'flex', flexDirection: 'column', gap: '0.75rem' },
+  head: {
+    display: 'flex',
+    flexDirection: { default: 'column', '@container (width >= 28rem)': 'row' },
+    alignItems: { default: null, '@container (width >= 28rem)': 'flex-start' },
+    justifyContent: { default: null, '@container (width >= 28rem)': 'space-between' },
+    gap: { default: '0.5rem', '@container (width >= 28rem)': '0.75rem' },
+  },
+  titles: { display: 'flex', minWidth: 0, flexDirection: 'column' },
+  fg: { color: c.fg },
+  muted: { color: c.muted },
+  clamp2: { WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', display: '-webkit-box', overflow: 'hidden' },
+  meta: { display: 'flex', flexShrink: 0, flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' },
+  footer: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: '0.75rem', rowGap: '0.25rem', paddingTop: '0.75rem', borderTopWidth: 'var(--rule-w)', borderTopStyle: 'solid', borderTopColor: 'var(--rule-color)' },
+})

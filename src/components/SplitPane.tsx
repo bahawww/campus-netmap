@@ -4,7 +4,9 @@ import { Kbd } from '@astryxdesign/core/Kbd'
 import { ArrowLeft } from '../icons'
 import { durations, easings, prefersReducedMotion } from '../formwork/motionTokens'
 import { onLinkClick } from '../router'
-import { cx } from '../ui'
+import * as stylex from '@stylexjs/stylex'
+import { bp, c, motion } from '../styles/app.stylex'
+import { t, fw, u, withClass } from '../styles/ui'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { EmptyFigure, type FigureName } from './EmptyFigure'
 
@@ -97,48 +99,44 @@ export function SplitPane({
   return (
     // M3: di bawah lg (ponsel, tablet) tidak ada scroll bersarang: daftar dan detail ikut scroll halaman.
     // Mulai lg baru dua kolom dengan scroll masing-masing.
-    <div data-split className="flex min-h-0 w-full min-w-0 flex-col bg-(--color-bg) lg:h-full print:block print:h-auto">
+    <div data-split {...stylex.props(s.root)}>
       {band && <SplitBand hideNarrow={showDetail}>{band}</SplitBand>}
-      <div className="flex min-w-0 flex-1 lg:min-h-0 print:block">
+      <div {...stylex.props(s.cols)}>
         {/* Lebar daftar = 22rem/24rem isi + 2 x 0,75rem: inset 2rem (sm+) tidak memotong meta baris yang muat di inset 1,25rem */}
         <section
           aria-label={listLabel}
-          className={cx(
-            'flex min-h-0 min-w-0 flex-1 flex-col lg:w-94 lg:flex-none lg:rule-r xl:w-102',
-            showDetail && 'max-lg:hidden',
-            'print:hidden',
-          )}
+          {...stylex.props(showDetail ? s.listHidden : s.list)}
         >
-          <div className="flex shrink-0 flex-col gap-2 rule-b px-(--split-x) py-3">{listHeader}</div>
+          <div {...stylex.props(s.listHeader, s.ruleB)}>{listHeader}</div>
           <div
             ref={scrollRef}
             onScroll={(e) => { if (!showDetail) saved.current = e.currentTarget.scrollTop }}
-            className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain"
+            {...stylex.props(s.scroll)}
           >
             {/* Lapisan luncur membentang setinggi daftar (wadah relatif), di bawah baris (z negatif dalam konteks z-0) */}
-            <div ref={listRef} className="relative z-0">
+            <div ref={listRef} {...stylex.props(s.listBox)}>
               <div
                 ref={glideRef}
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 -z-10 border-l-3 border-l-(--color-accent) bg-(--color-surface-accent) opacity-0 data-glide-anim:transition-[clip-path] data-glide-anim:duration-(--motion-dur-glide) data-glide-anim:ease-(--motion-ease-out) print:hidden"
+                {...stylex.props(s.glide)}
               />
               {list}
             </div>
             {/* M2: ruang di bawah daftar setinggi tombol bulat bar bawah yang naik, supaya baris terakhir tidak tertutup */}
-            <div aria-hidden="true" className="h-8 lg:hidden" />
+            <div aria-hidden="true" {...stylex.props(s.spacer)} />
           </div>
         </section>
         <section
           ref={detailRef}
           tabIndex={-1}
           aria-label={detailLabel}
-          className={cx('min-w-0 flex-1 focus:outline-none lg:min-h-0 lg:overflow-y-auto print:overflow-visible', !showDetail && 'max-lg:hidden print:block')}
+          {...stylex.props(s.detail, !showDetail && s.detailHidden)}
         >
-          <div className="sticky top-0 z-10 rule-b bg-(--color-bg) p-2 lg:hidden print:hidden">
-            <Button label={backLabel} variant="ghost" icon={<ArrowLeft aria-hidden="true" className="size-4" />} onClick={onBack} />
+          <div {...stylex.props(s.back, s.ruleB)}>
+            <Button label={backLabel} variant="ghost" icon={<ArrowLeft aria-hidden="true" size={16} />} onClick={onBack} />
           </div>
           {detail}
-          <div aria-hidden="true" className="h-8 lg:hidden print:hidden" />
+          <div aria-hidden="true" {...stylex.props(s.spacer)} />
         </section>
       </div>
     </div>
@@ -151,7 +149,7 @@ export function SplitPane({
 // dirapatkan lokal di TabList) supaya teks tab pertama segaris dengan h1. hideNarrow: di bawah lg dengan detail terbuka, pita disembunyikan.
 export function SplitBand({ hideNarrow, children }: { hideNarrow?: boolean; children: ReactNode }) {
   return (
-    <div className={cx('flex shrink-0 flex-col gap-3 rule-b px-(--split-x) pt-4 pb-3 sm:pt-6 has-[.astryx-tab-list]:pb-0 [&>.astryx-tab-list]:-ms-(--spacing-3)', hideNarrow && 'max-lg:hidden', 'print:border-0')}>
+    <div {...withClass('nm-band-tabs', stylex.props(s.band, hideNarrow && s.bandHidden))}>
       {children}
     </div>
   )
@@ -160,12 +158,12 @@ export function SplitBand({ hideNarrow, children }: { hideNarrow?: boolean; chil
 // Detail kosong (D10): figur, judul, deskripsi, dan petunjuk tombol, titik tengah di sekitar 40% tinggi panel.
 export function SplitEmpty({ figure, label, title, description }: { figure: FigureName; label: string; title: string; description?: ReactNode }) {
   return (
-    <div className="grid min-h-full grid-rows-[2fr_auto_3fr] px-6 py-8">
-      <div className="row-start-2 flex flex-col items-center gap-3 text-center">
+    <div {...stylex.props(s.empty)}>
+      <div {...stylex.props(s.emptyBody)}>
         <EmptyFigure name={figure} label={label} page surface="var(--color-bg)" />
-        <p className="text-title font-title text-(--color-fg)">{title}</p>
-        {description && <p className="max-w-sm text-body text-(--color-muted)">{description}</p>}
-        <p className="flex items-center gap-1.5 text-caption text-(--color-muted)">
+        <p {...stylex.props(t.title, fw.title, s.fg)}>{title}</p>
+        {description && <p {...stylex.props(s.desc, t.body, s.muted)}>{description}</p>}
+        <p {...stylex.props(s.hint, t.caption, s.muted)}>
           <Kbd keys="j" /> <Kbd keys="k" /> atau panah untuk berpindah
         </p>
       </div>
@@ -176,16 +174,17 @@ export function SplitEmpty({ figure, label, title, description }: { figure: Figu
 // Baris daftar: tautan sungguhan (bisa dibuka di tab baru) berperan option. Tabindex berjalan (roving) dari useSplitNav;
 // content-visibility membuat daftar panjang (500 alarm) murah tanpa virtualisasi, dan fokus/gulir tetap bekerja.
 // tree: anak di bawah induk (mis. alarm terdampak), siku garis rambut di indentasi 20px. Lead baris = titik 8px rata kiri.
-export function SplitOption({ id, href, selected, tabbable, rule, pending, tree, children, className }: {
+export function SplitOption({ id, href, selected, tabbable, rule, pending, tree, children, className, xstyle }: {
   id: string
   href: string
   selected: boolean
   tabbable: boolean
-  rule?: string // warna garis kiri saat tidak terpilih (mis. status alarm)
+  rule?: stylex.StyleXStyles // warna garis kiri saat tidak terpilih (mis. status alarm)
   pending?: string // status op tertunda (data-pending): garis putus = belum dikonfirmasi server
   tree?: 'mid' | 'last'
   children: ReactNode
   className?: string
+  xstyle?: stylex.StyleXStyles
 }) {
   return (
     <a
@@ -196,16 +195,15 @@ export function SplitOption({ id, href, selected, tabbable, rule, pending, tree,
       aria-selected={selected}
       tabIndex={tabbable ? 0 : -1}
       onClick={(e) => onLinkClick(e)}
-      className={cx(
-        'block min-h-11 rule-b border-l-3 py-2.5 pr-(--split-x) transition-[background-color] duration-(--motion-dur-fast) ease-(--motion-ease-out) [contain-intrinsic-size:auto_4rem] [content-visibility:auto] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--color-accent)',
-        selected ? 'border-l-(--color-accent) bg-(--color-surface-accent)' : cx(rule || 'border-l-transparent', 'hover:bg-(--color-surface)'),
+      {...withClass(className, stylex.props(
+        s.option,
+        s.ruleB,
+        selected ? s.optionOn : [s.optionOff, rule],
         // Siku: garis tegak tepat di bawah pusat titik lead induk (isi mulai di --split-x, titik 8px rata kiri: pusat +4px dari
         // tepi isi = --split-x + 1px di kotak padding setelah garis kiri 3px); garis datar 12px berhenti ~4px sebelum titik anak (indentasi 20px).
-        tree
-          ? cx(tree === 'mid' ? 'tree-mid' : 'tree-last', 'pl-[calc(var(--split-x)_+_17px)] [--tree-w:12px] [--tree-x:calc(var(--split-x)_+_1px_-_var(--rule-w)/2)]')
-          : 'pl-[calc(var(--split-x)_-_3px)]', // isi mulai tepat di --split-x setelah garis kiri 3px
-        className,
-      )}
+        tree ? [tree === 'mid' ? u.treeMid : u.treeLast, s.optionTree] : s.optionFlat, // isi mulai tepat di --split-x setelah garis kiri 3px
+        xstyle,
+      ))}
     >
       {children}
     </a>
@@ -214,14 +212,144 @@ export function SplitOption({ id, href, selected, tabbable, rule, pending, tree,
 
 export function ListSkeleton({ rows = 8, label }: { rows?: number; label: string }) {
   return (
-    <div role="status" aria-label={label} className="flex flex-col">
+    <div role="status" aria-label={label} {...stylex.props(s.skel)}>
       {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className="flex flex-col gap-2 rule-b px-(--split-x) py-3">
+        <div key={i} {...stylex.props(s.skelRow, s.ruleB)}>
           <Skeleton width="67%" height={16} />
           <Skeleton width="50%" height={14} />
         </div>
       ))}
-      <span className="sr-only">{label}</span>
+      <span {...stylex.props(u.srOnly)}>{label}</span>
     </div>
   )
 }
+
+// StyleX membuang shorthand borderBottom/borderRight: garis rambut ditulis per sisi
+const s = stylex.create({
+  ruleB: { borderBottomWidth: 'var(--rule-w)', borderBottomStyle: 'solid', borderBottomColor: 'var(--rule-color)' },
+  root: {
+    display: { default: 'flex', [bp.print]: 'block' },
+    minHeight: 0,
+    width: '100%',
+    minWidth: 0,
+    flexDirection: 'column',
+    backgroundColor: c.bg,
+    height: { default: null, [bp.lg]: '100%', [bp.print]: 'auto' },
+  },
+  cols: {
+    display: { default: 'flex', [bp.print]: 'block' },
+    minWidth: 0,
+    flex: 1,
+    minHeight: { default: null, [bp.lg]: 0 },
+  },
+  list: {
+    display: { default: 'flex', [bp.print]: 'none' },
+    minHeight: 0,
+    minWidth: 0,
+    flex: { default: 1, [bp.lg]: 'none' },
+    flexDirection: 'column',
+    width: { default: null, [bp.lg]: '23.5rem', [bp.xl]: '25.5rem' },
+    borderRightWidth: { default: null, [bp.lg]: 'var(--rule-w)' },
+    borderRightStyle: { default: null, [bp.lg]: 'solid' },
+    borderRightColor: { default: null, [bp.lg]: 'var(--rule-color)' },
+  },
+  listHidden: {
+    display: { default: 'flex', [bp.maxLg]: 'none', [bp.print]: 'none' },
+    minHeight: 0,
+    minWidth: 0,
+    flex: { default: 1, [bp.lg]: 'none' },
+    flexDirection: 'column',
+    width: { default: null, [bp.lg]: '23.5rem', [bp.xl]: '25.5rem' },
+    borderRightWidth: { default: null, [bp.lg]: 'var(--rule-w)' },
+    borderRightStyle: { default: null, [bp.lg]: 'solid' },
+    borderRightColor: { default: null, [bp.lg]: 'var(--rule-color)' },
+  },
+  listHeader: { display: 'flex', flexShrink: 0, flexDirection: 'column', gap: '0.5rem', paddingInline: 'var(--split-x)', paddingBlock: '0.75rem' },
+  scroll: {
+    minHeight: { default: null, [bp.lg]: 0 },
+    flex: { default: null, [bp.lg]: 1 },
+    overflowY: { default: null, [bp.lg]: 'auto' },
+    overscrollBehavior: { default: null, [bp.lg]: 'contain' },
+  },
+  listBox: { position: 'relative', zIndex: 0 },
+  glide: {
+    pointerEvents: 'none',
+    position: 'absolute',
+    inset: 0,
+    zIndex: -10,
+    borderLeftStyle: 'solid',
+    borderLeftWidth: 3,
+    borderLeftColor: c.accent,
+    backgroundColor: c.surfaceAccent,
+    opacity: 0,
+    transitionProperty: { default: null, ':is([data-glide-anim])': 'clip-path' },
+    transitionDuration: { default: null, ':is([data-glide-anim])': motion.glide },
+    transitionTimingFunction: { default: null, ':is([data-glide-anim])': motion.ease },
+    display: { default: null, [bp.print]: 'none' },
+  },
+  spacer: { height: '2rem', display: { default: null, [bp.lg]: 'none', [bp.print]: 'none' } },
+  detail: {
+    minWidth: 0,
+    flex: 1,
+    outlineStyle: { default: null, ':focus': 'none' },
+    minHeight: { default: null, [bp.lg]: 0 },
+    overflowY: { default: null, [bp.lg]: 'auto', [bp.print]: 'visible' },
+    overflowX: { default: null, [bp.print]: 'visible' },
+  },
+  detailHidden: { display: { default: null, [bp.maxLg]: 'none', [bp.print]: 'block' } },
+  back: {
+    position: 'sticky',
+    top: 0,
+    zIndex: 10,
+    backgroundColor: c.bg,
+    padding: '0.5rem',
+    display: { default: null, [bp.lg]: 'none', [bp.print]: 'none' },
+  },
+  band: {
+    display: 'flex',
+    flexShrink: 0,
+    flexDirection: 'column',
+    gap: '0.75rem',
+    borderBottomWidth: { default: 'var(--rule-w)', [bp.print]: 0 },
+    borderBottomStyle: 'solid',
+    borderBottomColor: 'var(--rule-color)',
+    paddingInline: 'var(--split-x)',
+    paddingTop: { default: '1rem', [bp.sm]: '1.5rem' },
+    paddingBottom: { default: '0.75rem', ':has(.astryx-tab-list)': 0 },
+  },
+  bandHidden: { display: { default: 'flex', [bp.maxLg]: 'none' } },
+  empty: { display: 'grid', minHeight: '100%', gridTemplateRows: '2fr auto 3fr', paddingInline: '1.5rem', paddingBlock: '2rem' },
+  emptyBody: { gridRowStart: 2, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.75rem', textAlign: 'center' },
+  fg: { color: c.fg },
+  muted: { color: c.muted },
+  desc: { maxWidth: '24rem' },
+  hint: { display: 'flex', alignItems: 'center', gap: '0.375rem' },
+  option: {
+    display: 'block',
+    minHeight: '2.75rem',
+    borderLeftStyle: 'solid',
+    borderLeftWidth: 3,
+    paddingBlock: '0.625rem',
+    paddingRight: 'var(--split-x)',
+    transitionProperty: 'background-color',
+    transitionDuration: motion.fast,
+    transitionTimingFunction: motion.ease,
+    containIntrinsicSize: 'auto 4rem',
+    contentVisibility: 'auto',
+    outlineStyle: { default: null, ':focus-visible': 'solid' },
+    outlineWidth: { default: null, ':focus-visible': 2 },
+    outlineOffset: { default: null, ':focus-visible': -2 },
+    outlineColor: { default: null, ':focus-visible': c.accent },
+  },
+  optionOn: { borderLeftColor: c.accent, backgroundColor: c.surfaceAccent },
+  optionOff: {
+    borderLeftColor: 'transparent',
+    backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface } },
+  },
+  // Siku: garis tegak tepat di bawah pusat titik lead induk (isi mulai di --split-x, titik 8px rata kiri: pusat +4px dari
+  // tepi isi = --split-x + 1px di kotak padding setelah garis kiri 3px); garis datar 12px berhenti ~4px sebelum titik anak (indentasi 20px).
+  optionTree: { paddingLeft: 'calc(var(--split-x) + 17px)', '--tree-w': '12px', '--tree-x': 'calc(var(--split-x) + 1px - var(--rule-w) / 2)' },
+  optionFlat: { paddingLeft: 'calc(var(--split-x) - 3px)' },
+  skel: { display: 'flex', flexDirection: 'column' },
+  skelRow: { display: 'flex', flexDirection: 'column', gap: '0.5rem', paddingInline: 'var(--split-x)', paddingBlock: '0.75rem' },
+})

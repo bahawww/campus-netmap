@@ -1,4 +1,5 @@
 import { Suspense, lazy, useEffect, useState, type ComponentType } from 'react'
+import * as stylex from '@stylexjs/stylex'
 import { startAlarms } from './alarms'
 import { startLive } from './live'
 import { useDataStore } from './dataStore'
@@ -16,6 +17,8 @@ import { LayerProvider } from '@astryxdesign/core/Layer'
 import { usePhone } from './shell/phone'
 import { themes, defaultThemeSlug } from './astryx-themes'
 import { useTheme } from './theme'
+import { bp, c } from './styles/app.stylex'
+import { t } from './styles/ui'
 
 // Halaman dimuat malas lalu di-prefetch saat idle. Halaman yang chunk-nya sudah ada dirender langsung, bukan lewat React.lazy:
 // lazy tetap suspend sekali pada render pertamanya, dan fallback (Shell + skeleton) ditahan React ~300 ms, jadi tiap halaman yang
@@ -87,7 +90,7 @@ export default function App() {
         : path === '/laporan' || reportDetail ? <Laporan building={reportDetail ? decodeURIComponent(reportDetail[1]) : undefined} />
         : (
           <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Tidak ditemukan' }]}>
-            <div className="mx-auto max-w-[1280px]"><EmptyState title="Halaman tidak ditemukan" description={`Tidak ada halaman di ${path}.`} actions={<a href="/" onClick={(e) => { e.preventDefault(); navigate('/') }} className="text-body text-(--color-accent) hover:underline">Kembali ke Ringkasan</a>} /></div>
+            <div {...stylex.props(styles.wrap)}><EmptyState title="Halaman tidak ditemukan" description={`Tidak ada halaman di ${path}.`} actions={<a href="/" onClick={(e) => { e.preventDefault(); navigate('/') }} {...stylex.props(t.body, styles.back)}>Kembali ke Ringkasan</a>} /></div>
           </Shell>
         )}
     </Suspense>
@@ -107,3 +110,8 @@ export default function App() {
     </Theme>
   )
 }
+
+const styles = stylex.create({
+  wrap: { marginInline: 'auto', maxWidth: 1280 },
+  back: { color: c.accent, textDecorationLine: { default: null, ':hover': { default: null, [bp.hover]: 'underline' } } },
+})

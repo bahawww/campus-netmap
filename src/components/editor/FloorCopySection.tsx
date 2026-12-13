@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { Copy } from '../../icons'
 import { copyToFloors } from '../../floorOps'
-import { hint } from '../../ui'
+import * as stylex from '@stylexjs/stylex'
+import { bp } from '../../styles/app.stylex'
+import { kit } from '../../styles/kit'
 import { Button } from '@astryxdesign/core/Button'
 import { type EditorCtx } from './ctx'
 import { Fold, SwitchRow } from './kit'
@@ -22,12 +24,16 @@ export function FloorCopySection({ ctx }: { ctx: EditorCtx }) {
   }
   return (
     <Fold icon={Copy} label="Salin ke lantai…">
-      <p className={hint}>Posisi sama; tangga tidak ikut; kabel antar perangkat tersalin ikut dibuat</p>
+      <p {...stylex.props(kit.hint)}>Posisi sama; tangga tidak ikut; kabel antar perangkat tersalin ikut dibuat</p>
       {others.map((f) => (
         <SwitchRow key={f.level} label={f.name} value={picked.includes(f.level)} onChange={(v) => { setMsg(''); setWant(v ? [...picked, f.level] : picked.filter((l) => l !== f.level)) }} />
       ))}
-      <Button className="pointer-coarse:min-h-11" label={`Salin ke ${picked.length} lantai`} variant="secondary" size="sm" width="100%" isDisabled={!picked.length} onClick={run} />
-      {msg && <p role="status" className={hint}>{msg}</p>}
+      <Button xstyle={s.coarse} label={`Salin ke ${picked.length} lantai`} variant="secondary" size="sm" width="100%" isDisabled={!picked.length} onClick={run} />
+      {msg && <p role="status" {...stylex.props(kit.hint)}>{msg}</p>}
     </Fold>
   )
 }
+
+const s = stylex.create({
+  coarse: { minHeight: { default: null, [bp.coarse]: '2.75rem' } },
+})

@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import type * as stylex from '@stylexjs/stylex'
 import { ErrorState } from './ErrorState'
 
 // F4: satu pola state data untuk setiap blok: memuat, kosong, galat, dan batas waktu.
@@ -31,12 +32,13 @@ export interface DataStateProps {
   timeoutMs?: number
   maxRetries?: number
   className?: string
+  xstyle?: stylex.StyleXStyles
   children?: ReactNode
 }
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
-export function DataState({ label, loading, error, empty, onRetry, skeleton, emptyContent, timeoutMs = DATA_TIMEOUT_MS, maxRetries = DATA_MAX_RETRIES, className, children }: DataStateProps) {
+export function DataState({ label, loading, error, empty, onRetry, skeleton, emptyContent, timeoutMs = DATA_TIMEOUT_MS, maxRetries = DATA_MAX_RETRIES, className, xstyle, children }: DataStateProps) {
   const [tries, setTries] = useState(0)
   const timedOut = useLoadTimeout(loading && !error, timeoutMs, tries)
   const exhausted = tries >= maxRetries
@@ -48,6 +50,7 @@ export function DataState({ label, loading, error, empty, onRetry, skeleton, emp
     return (
       <ErrorState
         className={className}
+        xstyle={xstyle}
         title={`Gagal memuat ${label}`}
         description={`${error}.${tail}`.replace('..', '.')}
         retryLabel={exhausted ? 'Muat ulang halaman' : 'Coba lagi'}
@@ -59,6 +62,7 @@ export function DataState({ label, loading, error, empty, onRetry, skeleton, emp
     return (
       <ErrorState
         className={className}
+        xstyle={xstyle}
         title={`${cap(label)} belum termuat`}
         description={`Server belum menjawab dalam ${Math.round(timeoutMs / 1000)} detik. Periksa koneksi, lalu coba lagi.${tail}`}
         retryLabel={exhausted ? 'Muat ulang halaman' : 'Coba lagi'}

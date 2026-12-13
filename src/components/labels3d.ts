@@ -6,6 +6,9 @@ import { EXPLODE_DEFAULT, deviceCube, elevation, explodeFactor } from '../links'
 import type { St } from '../live'
 import type { MapPalette } from '../mapPalette'
 import { SLAB_H } from './storeys3d'
+import * as stylex from '@stylexjs/stylex'
+import { c as col, r } from '../styles/app.stylex'
+import { t, fw, u } from '../styles/ui'
 
 export const LABELS_3D_LAYER_ID = 'labels-3d'
 export const LABEL_MIN_ZOOM = 18.5
@@ -183,17 +186,27 @@ const makeLabelEl = (l: Label3d): HTMLDivElement => {
 }
 
 const STATUS_ID: Record<Card3d['status'], string> = { up: 'Normal', down: 'Mati', none: 'Tak diketahui' }
-const STATUS_CLS: Record<Card3d['status'], string> = { up: 'text-(--color-success)', down: 'text-(--color-error)', none: 'text-(--color-muted)' }
+const s3 = stylex.create({
+  box: { position: 'absolute', bottom: '0.75rem', left: '50%', width: 'max-content', maxWidth: '14rem', translate: '-50% 0', paddingInline: '0.75rem', paddingBlock: '0.5rem', fontFamily: 'var(--font-sans)', color: col.fg },
+  mono: { fontFamily: 'var(--font-mono)', color: col.muted },
+  muted: { color: col.muted },
+  up: { color: col.success },
+  down: { color: col.error },
+  ruler: { translate: '-50% -50%', whiteSpace: 'nowrap', paddingInline: '0.5rem', paddingBlock: '0.125rem', fontFamily: 'var(--font-mono)', color: col.fg },
+})
+// DOM polos tanpa React: kelas StyleX diambil dari stylex.props, kelas CSS global (nm-*) ditambahkan manual
+const cls = (extra: string, ...a: stylex.StyleXStyles[]) => `${extra} ${stylex.props(...a).className ?? ''}`.trim()
+const STATUS_STYLE: Record<Card3d['status'], stylex.StyleXStyles> = { up: s3.up, down: s3.down, none: s3.muted }
 // Gaya kartu = popup peta (map-float); semua teks lewat textContent
 const makeCardEl = (c: Card3d): HTMLDivElement => {
   const root = document.createElement('div')
   const box = document.createElement('div')
-  box.className = 'map-float absolute bottom-3 left-1/2 w-max max-w-56 -translate-x-1/2 px-3 py-2 font-sans text-caption text-(--color-fg)'
-  const add = (cls: string, text: string) => { const d = document.createElement('div'); d.className = cls; d.textContent = text; box.appendChild(d) }
-  add('truncate font-title', c.name)
-  add(`text-micro font-title ${STATUS_CLS[c.status]}`, STATUS_ID[c.status])
-  add('text-micro text-(--color-muted)', `${c.type}, ${c.floor}`)
-  add('font-mono text-micro text-(--color-muted)', c.ip || 'Tanpa IP')
+  box.className = cls('nm-map-float', s3.box, t.caption)
+  const add = (className: string, text: string) => { const d = document.createElement('div'); d.className = className; d.textContent = text; box.appendChild(d) }
+  add(cls('', u.truncate, fw.title), c.name)
+  add(cls('', t.micro, fw.title, STATUS_STYLE[c.status]), STATUS_ID[c.status])
+  add(cls('', t.micro, s3.muted), `${c.type}, ${c.floor}`)
+  add(cls('', t.micro, s3.mono), c.ip || 'Tanpa IP')
   root.appendChild(box)
   return root
 }
@@ -206,10 +219,10 @@ const makePinEl = (p: Pin3d): HTMLButtonElement => {
   btn.setAttribute('aria-label', `Pin isu: ${p.title}`)
   btn.style.width = '16px'
   btn.style.height = '16px'
-  btn.style.borderRadius = 'var(--radius-full, 9999px)'
+  btn.style.borderRadius = r.pill
   btn.style.border = `2px solid ${p.bg}`
   btn.style.background = p.color
-  btn.style.boxShadow = p.selected ? '0 0 0 2px var(--color-accent)' : 'var(--shadow-float)'
+  btn.style.boxShadow = p.selected ? '0 0 0 2px var(--color-accent)' : 'var(--elev-float)'
   btn.style.opacity = p.resolved ? '0.65' : '1'
   btn.style.padding = '0'
   btn.style.display = 'flex'
@@ -220,7 +233,7 @@ const makePinEl = (p: Pin3d): HTMLButtonElement => {
   const dot = document.createElement('span')
   dot.style.width = '4px'
   dot.style.height = '4px'
-  dot.style.borderRadius = 'var(--radius-full, 9999px)'
+  dot.style.borderRadius = r.pill
   dot.style.background = p.bg
   btn.appendChild(dot)
   btn.addEventListener('click', (e) => { e.stopPropagation(); p.onClick?.(p.id) })
@@ -229,7 +242,7 @@ const makePinEl = (p: Pin3d): HTMLButtonElement => {
 
 const makeRulerEl = (r: RulerLabel3d): HTMLDivElement => {
   const box = document.createElement('div')
-  box.className = 'map-float -translate-x-1/2 -translate-y-1/2 whitespace-nowrap px-2 py-0.5 font-mono text-micro text-(--color-fg)'
+  box.className = cls('nm-map-float', t.micro, s3.ruler)
   box.textContent = r.text
   return box
 }

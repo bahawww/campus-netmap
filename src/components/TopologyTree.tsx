@@ -39,6 +39,8 @@ const BOX = 56 // sisi kotak ikon
 const VIEW_OPTS = ['peta', 'topologi'] as const
 
 const s = stylex.create({
+  devIcon: { width: '1.75rem', height: '1.75rem' },
+  headIcon: { width: '2rem', height: '2rem', flexShrink: 0 },
   root: { display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, backgroundColor: colorVars['--color-background-body'], color: colorVars['--color-text-primary'] },
   bar: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: spacingVars['--spacing-2'], paddingInline: spacingVars['--spacing-3'], paddingBlock: spacingVars['--spacing-2'], borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: colorVars['--color-border'] },
   full: { width: '100%' },
@@ -60,7 +62,7 @@ const s = stylex.create({
   lineWarn: { borderTopStyle: 'dashed', borderTopColor: colorVars['--color-warning'] },
   lineDown: { borderTopStyle: 'dashed', borderTopColor: colorVars['--color-error'] },
 
-  node: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, width: 112, padding: 0, background: 'none', borderWidth: 0, cursor: 'pointer', color: colorVars['--color-text-primary'], lineHeight: 1.25, outlineStyle: 'none' },
+  node: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, width: 112, padding: 0, backgroundColor: 'transparent', borderWidth: 0, cursor: 'pointer', color: colorVars['--color-text-primary'], lineHeight: 1.25, outlineStyle: 'none' },
   box: { position: 'relative', display: 'grid', placeItems: 'center', width: BOX, height: BOX, borderRadius: radiusVars['--radius-container'], borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-border-emphasized'], backgroundColor: colorVars['--color-background-surface'] },
   boxOn: { borderColor: colorVars['--color-accent'], boxShadow: `0 0 0 3px ${colorVars['--color-accent']}` },
   boxFocus: { outlineStyle: { default: 'none', ':is(button:focus-visible > *)': 'solid' }, outlineWidth: 2, outlineOffset: 3, outlineColor: colorVars['--color-accent'] },
@@ -126,9 +128,10 @@ function DeviceNode({ data: { p, tone, on, dim, gateway } }: NodeProps<Node<DevD
   return (
     <>
       <Ports />
+      {/* native: node topologi di kanvas React Flow, bukan tombol aksi biasa */}
       <button type="button" {...stylex.props(s.node, cut && s.cut, dim && s.dim)} aria-pressed={on} aria-label={`${p.name}, ${gateway ? 'Gateway' : TYPE[p.type]}, ${STATE[tone]}`} onClick={() => pick(p.id)}>
         <span {...stylex.props(s.box, tone === 'down' && s.boxDown, on && s.boxOn, s.boxFocus)}>
-          <DeviceIcon type={p.type} label={false} className="size-7" />
+          <DeviceIcon type={p.type} label={false} xstyle={s.devIcon} />
           <span {...stylex.props(s.dot)}><StatusIcon tone={cut ? 'unknown' : tone} size={14} /></span>
         </span>
         <span {...stylex.props(s.name)}>{p.name}</span>
@@ -143,6 +146,7 @@ function FoldNode({ data }: NodeProps<Node<FoldData>>) {
   return (
     <>
       <Ports />
+      {/* native: tile gedung terlipat di kanvas, bukan tombol aksi biasa */}
       <button type="button" {...stylex.props(s.folded)} aria-label={`Sorot ${data.title}: ${data.summary}${data.down ? `, ${data.down} mati` : ''}`} onClick={() => open(data.building)}>
         <span {...stylex.props(s.name)}>{data.title}</span>
         <span {...stylex.props(s.summary)}>{data.summary}</span>
@@ -157,6 +161,7 @@ function MoreNode({ data }: NodeProps<Node<MoreData>>) {
   return (
     <>
       <Ports />
+      {/* native: node kanvas, bukan tombol aksi biasa */}
       <button type="button" {...stylex.props(s.node)} aria-label={`Tampilkan ${data.count} AP lagi`} onClick={() => more(data.parent)}>
         <span {...stylex.props(s.box, s.boxFocus)}><b>+{data.count}</b></span>
         <span {...stylex.props(s.name)}>AP lain</span>
@@ -225,9 +230,9 @@ function ZoomButtons() {
   const rf = useReactFlow()
   return (
     <div {...stylex.props(s.zoom)} role="group" aria-label="Perbesar peta topologi">
-      <IconButton size="sm" variant="ghost" label="Perbesar" icon={<Plus aria-hidden="true" className="size-4" />} onClick={() => void rf.zoomIn({ duration: 150 })} />
-      <IconButton size="sm" variant="ghost" label="Perkecil" icon={<Minus aria-hidden="true" className="size-4" />} onClick={() => void rf.zoomOut({ duration: 150 })} />
-      <IconButton size="sm" variant="ghost" label="Pas layar" icon={<Focus aria-hidden="true" className="size-4" />} onClick={() => void rf.fitView({ padding: 0.08, duration: 200, maxZoom: 1, minZoom: 0.05 })} />
+      <IconButton size="sm" variant="ghost" label="Perbesar" icon={<Plus aria-hidden="true" size={16} />} onClick={() => void rf.zoomIn({ duration: 150 })} />
+      <IconButton size="sm" variant="ghost" label="Perkecil" icon={<Minus aria-hidden="true" size={16} />} onClick={() => void rf.zoomOut({ duration: 150 })} />
+      <IconButton size="sm" variant="ghost" label="Pas layar" icon={<Focus aria-hidden="true" size={16} />} onClick={() => void rf.fitView({ padding: 0.08, duration: 200, maxZoom: 1, minZoom: 0.05 })} />
     </div>
   )
 }
@@ -458,12 +463,12 @@ export default function TopologyTree({ data }: { data: Data }) {
     return (
       <div {...stylex.props(s.detail)} role="region" aria-label={`Detail ${selDev.name}`}>
         <div {...stylex.props(s.head)}>
-          <DeviceIcon type={selDev.type} label={false} className="size-8 shrink-0" />
+          <DeviceIcon type={selDev.type} label={false} xstyle={s.headIcon} />
           <div {...stylex.props(s.headText)}>
             <h2 {...stylex.props(s.title)}>{selDev.name}<span {...stylex.props(s.state)}><StatusIcon tone={tone === 'maintenance' ? 'unknown' : tone} size={12} />{STATE[tone]}</span></h2>
             <span {...stylex.props(s.muted)}>{where(selDev)}{phone ? ` · ${selDev.ip || 'tanpa IP'}` : ''}</span>
           </div>
-          <IconButton label="Tutup detail" variant="ghost" size="sm" icon={<X aria-hidden="true" className="size-4" />} onClick={close} />
+          <IconButton label="Tutup detail" variant="ghost" size="sm" icon={<X aria-hidden="true" size={16} />} onClick={close} />
         </div>
         {phone && <>{stats}{actions}</>}
         <TabList role="tablist" aria-label="Detail perangkat" size="sm" layout={phone ? 'hug' : 'fill'} value={tab} onChange={setTab}>
@@ -516,7 +521,7 @@ export default function TopologyTree({ data }: { data: Data }) {
   const spotChip = spot && (
     <span {...stylex.props(s.chip)}>
       Spotlight: {bName(spot)}
-      <IconButton label="Hapus spotlight" size="sm" variant="ghost" icon={<X aria-hidden="true" className="size-4" />} onClick={() => setSpot(null)} />
+      <IconButton label="Hapus spotlight" size="sm" variant="ghost" icon={<X aria-hidden="true" size={16} />} onClick={() => setSpot(null)} />
     </span>
   )
   const spotPick = !spot && <Selector label="Spotlight gedung" isLabelHidden size="sm" placeholder="Spotlight gedung" value={undefined} onChange={(v) => setSpot(v ?? null)} options={data.buildings.filter((b) => devices.some((p) => p.building === b.id)).map((b) => ({ value: b.id, label: b.name.trim() }))} />
@@ -527,7 +532,7 @@ export default function TopologyTree({ data }: { data: Data }) {
   const extra = tree.extra.length > 0 && <span {...stylex.props(s.muted)} title={tree.extra.map((l) => `${byId.get(l.a)?.name} ↔ ${byId.get(l.b)?.name}`).join('\n')}>{tree.extra.length} jalur cadangan</span>
   const search = (
     <div {...stylex.props(s.search)}>
-      <TextInput type="search" size="sm" label="Cari perangkat di topologi" isLabelHidden placeholder="Cari perangkat, IP, gedung" startIcon={<Search aria-hidden="true" className="size-4" />} value={query} onChange={setQuery} hasClear />
+      <TextInput type="search" size="sm" label="Cari perangkat di topologi" isLabelHidden placeholder="Cari perangkat, IP, gedung" startIcon={<Search aria-hidden="true" size={16} />} value={query} onChange={setQuery} hasClear />
     </div>
   )
   const alert = downIds.length > 0 && <span {...stylex.props(s.alert)} role="status">{downIds.length} mati{cutAp ? ` · ${cutAp} AP terdampak` : ''}</span>
@@ -541,8 +546,8 @@ export default function TopologyTree({ data }: { data: Data }) {
       <ToggleButton size="sm" label="Label kabel" isPressed={labels} onPressedChange={setLabels} />
       {basic}
       <ToggleButton size="sm" label="Tampilkan klien" isDisabled tooltip="Data klien belum tersedia" />
-      <Button size="sm" variant="secondary" label="Jaringan virtual" icon={<Plus aria-hidden="true" className="size-4" />} isDisabled tooltip="Belum tersedia: VLAN belum dimodelkan" />
-      <IconButton size="sm" variant="ghost" label="Layar penuh" tooltip="Layar penuh" icon={<Maximize2 aria-hidden="true" className="size-4" />} onClick={() => void (document.fullscreenElement ? document.exitFullscreen() : rootRef.current?.requestFullscreen?.())} />
+      <Button size="sm" variant="secondary" label="Jaringan virtual" icon={<Plus aria-hidden="true" size={16} />} isDisabled tooltip="Belum tersedia: VLAN belum dimodelkan" />
+      <IconButton size="sm" variant="ghost" label="Layar penuh" tooltip="Layar penuh" icon={<Maximize2 aria-hidden="true" size={16} />} onClick={() => void (document.fullscreenElement ? document.exitFullscreen() : rootRef.current?.requestFullscreen?.())} />
     </>
   )
 

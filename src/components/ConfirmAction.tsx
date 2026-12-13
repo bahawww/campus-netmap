@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { Button } from '@astryxdesign/core/Button'
 import { IconButton } from '@astryxdesign/core/IconButton'
+import * as stylex from '@stylexjs/stylex'
+import { c, r } from '../styles/app.stylex'
+import { t, fw, u, withClass } from '../styles/ui'
 import { cx } from '../ui'
 
 export interface ConfirmActionProps {
@@ -34,7 +37,9 @@ export interface ConfirmActionProps {
   onOpenChange?: (open: boolean) => void
   stopPropagation?: boolean
   className?: string
+  xstyle?: stylex.StyleXStyles
   triggerClassName?: string
+  triggerXstyle?: stylex.StyleXStyles
 }
 
 const VARIANT = { primary: 'primary', cta: 'primary', secondary: 'secondary', ghost: 'ghost', danger: 'destructive', 'danger-solid': 'destructive' } as const
@@ -62,7 +67,9 @@ export function ConfirmAction({
   onOpenChange,
   stopPropagation = false,
   className,
+  xstyle,
   triggerClassName,
+  triggerXstyle,
 }: ConfirmActionProps) {
   const controlled = open !== undefined
   const [internalOpen, setInternalOpen] = useState(false)
@@ -157,7 +164,7 @@ export function ConfirmAction({
           onClick={arm}
         />
       )
-    return <span className={cx('inline-flex', className, triggerClassName)}>{trigger}</span>
+    return <span {...withClass(cx(className, triggerClassName), stylex.props(s.trigger, xstyle, triggerXstyle))}>{trigger}</span>
   }
 
   const actionSize = size === 'lg' ? 'md' : 'sm'
@@ -168,22 +175,40 @@ export function ConfirmAction({
       aria-label={question}
       onClick={stopPropagation ? (e) => e.stopPropagation() : undefined}
       onKeyDown={onBoxKeyDown}
-      className={cx(
-        'enter flex w-full flex-col gap-2 rounded-card border p-3 text-left',
-        danger
-          ? 'border-(--color-error)/30 bg-(--color-surface-error)'
-          : 'border-(--color-border) bg-(--color-surface)',
-        className,
-      )}
+      {...withClass(className, stylex.props(u.enter, s.box, danger ? s.boxDanger : s.boxPlain, xstyle))}
     >
-      <div aria-live="polite" className="min-w-0">
-        <p className="text-caption font-title text-(--color-fg)">{question}</p>
-        {body && <p className="mt-1 text-caption whitespace-pre-line text-(--color-muted)">{body}</p>}
+      <div aria-live="polite" {...stylex.props(s.text)}>
+        <p {...stylex.props(t.caption, fw.title, s.fg)}>{question}</p>
+        {body && <p {...stylex.props(s.body, t.caption)}>{body}</p>}
       </div>
-      <div className="flex flex-wrap items-center gap-2">
+      <div {...stylex.props(s.actions)}>
         <Button label={confirmText} variant={danger ? 'destructive' : 'primary'} size={actionSize} isDisabled={disabled || loading} onClick={confirm} />
         <Button ref={cancelRef} label={cancelText} variant="secondary" size={actionSize} onClick={cancel} />
       </div>
     </div>
   )
 }
+
+const s = stylex.create({
+  trigger: { display: 'inline-flex' },
+  box: {
+    display: 'flex',
+    width: '100%',
+    flexDirection: 'column',
+    gap: '0.5rem',
+    borderRadius: r.card,
+    borderWidth: 1,
+    borderStyle: 'solid',
+    padding: '0.75rem',
+    textAlign: 'left',
+  },
+  boxDanger: {
+    borderColor: { default: c.error, '@supports (color: color-mix(in lab, red, red))': `color-mix(in oklab, ${c.error} 30%, transparent)` },
+    backgroundColor: c.surfaceError,
+  },
+  boxPlain: { borderColor: c.border, backgroundColor: c.surface },
+  text: { minWidth: 0 },
+  fg: { color: c.fg },
+  body: { marginTop: '0.25rem', whiteSpace: 'pre-line', color: c.muted },
+  actions: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' },
+})

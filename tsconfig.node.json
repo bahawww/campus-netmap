@@ -19,5 +19,5 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["vite.config.ts", "collab-server.d.ts", "server"]
+  "include": ["vite.config.ts", "stylex.options.ts", "collab-server.d.ts", "server"]
 }

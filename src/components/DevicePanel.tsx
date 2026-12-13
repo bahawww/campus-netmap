@@ -10,7 +10,10 @@ import DeviceDetail from './DeviceDetail'
 import { MapDisplay } from './Insights'
 import { Fold } from './editor/kit/Fold'
 import PinsSection from './PinsSection'
-import { chip, cx, hint, input, item, kbd, select as selectCls, sub } from '../ui'
+import * as stylex from '@stylexjs/stylex'
+import { bp, c, motion, r } from '../styles/app.stylex'
+import { t as tx, fw, u, withClass } from '../styles/ui'
+import { kit } from '../styles/kit'
 import DeviceIcon from './DeviceIcon'
 import type { Building, DeviceProps, DeviceType, Devices, RoomProps } from '../types'
 import { webmcpFormProps, webmcpParamProps } from '../webmcp'
@@ -22,6 +25,124 @@ import { EmptyFigure } from './EmptyFigure'
 import { DeviceStatus } from './DeviceStatus'
 import { List, ListItem } from '@astryxdesign/core/List'
 import { floorLabel, floorName as floorNameOf } from '../dataUtil'
+
+const TR = 'color, background-color, border-color, outline-color, text-decoration-color, fill, stroke'
+const focusRing = { default: null, ':focus-visible': 'solid' } as const
+
+const styles = stylex.create({
+  mark: { borderRadius: r.chip, backgroundColor: c.surfaceWarning, paddingInline: '0.125rem', color: c.fg },
+  // space-y-N Tailwind: margin bawah di semua anak kecuali yang terakhir
+  gap1: { marginBlockEnd: { default: '0.25rem', ':nth-last-child(1)': 0 } },
+  gapHalf: { marginBlockEnd: { default: '0.125rem', ':nth-last-child(1)': 0 } },
+  rowBtn: { display: 'block', width: '100%', textAlign: 'left' },
+  kbdOn: { backgroundColor: c.surfaceAccent, boxShadow: '0 0 0 1px var(--color-accent)' },
+  kbdOnIdle: { backgroundColor: { default: c.surfaceAccent, ':hover': { default: null, [bp.hover]: c.surface } }, boxShadow: '0 0 0 1px var(--color-accent)' },
+  rowTop: { display: 'flex', alignItems: 'center', gap: '0.5rem' },
+  rowName: { minWidth: 0, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  rowSub: { marginLeft: '1.125rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  mono: { fontFamily: 'var(--font-mono)' },
+  muted: { color: c.muted },
+  num: { fontVariantNumeric: 'tabular-nums' },
+  root: { display: 'flex', minHeight: 0, flex: 1, flexDirection: 'column', backgroundColor: 'transparent', color: c.fg },
+  top: { flex: 'none', paddingInline: '1rem', paddingTop: '1rem', paddingBottom: '0.75rem' },
+  searchRow: { display: 'flex', alignItems: 'center', gap: '0.5rem' },
+  form: { position: 'relative', minWidth: 0, flex: 1 },
+  searchIcon: { pointerEvents: 'none', position: 'absolute', top: '50%', left: '0.625rem', width: '1rem', height: '1rem', translate: '0 -50%', color: c.subtle },
+  searchInput: { paddingInline: '2rem', '::-webkit-search-cancel-button': { appearance: 'none' } },
+  clear: {
+    position: 'absolute',
+    top: '50%',
+    right: '0.375rem',
+    display: 'flex',
+    width: '1.5rem',
+    height: '1.5rem',
+    translate: '0 -50%',
+    cursor: 'pointer',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: r.chip,
+    color: { default: c.muted, ':hover': { default: null, [bp.hover]: c.fg } },
+    backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface } },
+    transitionProperty: TR,
+    transitionDuration: motion.fast,
+    transitionTimingFunction: motion.ease,
+    outlineStyle: focusRing,
+    outlineWidth: { default: null, ':focus-visible': 2 },
+    outlineColor: { default: null, ':focus-visible': c.accent },
+  },
+  kbd: { pointerEvents: 'none', position: 'absolute', top: '50%', right: '0.5rem', translate: '0 -50%' },
+  collapse: { display: { default: 'inline-flex', '@media (width < 700px)': 'none' } },
+  summary: { marginTop: '0.75rem', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem', color: c.muted, fontVariantNumeric: 'tabular-nums' },
+  down: {
+    display: 'inline-flex',
+    cursor: 'pointer',
+    alignItems: 'center',
+    gap: '0.375rem',
+    borderRadius: r.pill,
+    borderWidth: 1,
+    borderStyle: 'solid',
+    paddingInline: '0.625rem',
+    paddingBlock: '0.125rem',
+    transitionProperty: TR,
+    transitionDuration: motion.fast,
+    transitionTimingFunction: motion.ease,
+    outlineStyle: focusRing,
+    outlineWidth: { default: null, ':focus-visible': 2 },
+    outlineColor: { default: null, ':focus-visible': c.accent },
+    outlineOffset: { default: null, ':focus-visible': 2 },
+    minHeight: { default: null, [bp.coarse]: '2.75rem' },
+  },
+  downOn: { borderColor: 'color-mix(in oklab, var(--color-error) 45%, transparent)', backgroundColor: c.surfaceError, color: c.error },
+  downOff: { borderColor: c.border, color: c.fg, backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface } } },
+  dot: { width: '0.5rem', height: '0.5rem', borderRadius: r.pill },
+  dotOn: { backgroundColor: c.errorFill },
+  dotOff: { backgroundColor: c.neutral },
+  banner: { marginTop: '0.5rem', borderRadius: r.card, borderWidth: 1, borderStyle: 'solid', paddingInline: '0.625rem', paddingBlock: '0.375rem' },
+  bannerErr: { borderColor: 'color-mix(in oklab, var(--color-error) 40%, transparent)', backgroundColor: c.surfaceError, color: c.error },
+  bannerWarn: { borderColor: 'color-mix(in oklab, var(--color-warning) 40%, transparent)', backgroundColor: c.surfaceWarning, color: c.warning },
+  tools: { display: 'flex', flex: 'none', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem', backgroundColor: c.surface, paddingInline: '1rem', paddingBlock: '0.5rem' },
+  tag: { display: 'inline-flex', alignItems: 'center', gap: '0.25rem', borderRadius: r.pill, borderWidth: 1, borderStyle: 'solid', borderColor: c.border, backgroundColor: c.bg, paddingInline: '0.5rem', paddingBlock: '0.125rem', color: c.fg, fontVariantNumeric: 'tabular-nums' },
+  tagX: { cursor: 'pointer', borderRadius: r.pill, padding: '0.125rem', color: c.accent, backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surfaceAccent } } },
+  icon: { width: '1rem', height: '1rem', flexShrink: 0 },
+  body: { minHeight: 0, flex: 1, overflowX: 'hidden', overflowY: 'auto', padding: '1rem' },
+  types: { display: 'flex', flexWrap: 'wrap', gap: '0.5rem' },
+  typesTight: { marginBottom: '0.75rem' },
+  typesLoose: { marginBlock: '0.75rem' },
+  dim: { opacity: 0.3 },
+  hintTop: { marginBottom: '0.5rem' },
+  hintSec: { marginTop: '1rem', marginBottom: '0.5rem' },
+  more: { display: 'inline-flex', marginTop: '0.5rem' },
+  h2: { marginBottom: '0.5rem', color: c.fg },
+  attn: { marginBottom: '1rem' },
+  buildings: { overflow: 'hidden', borderRadius: r.ctl, borderWidth: 1, borderStyle: 'solid', borderColor: c.hairline },
+  block: { display: 'block' },
+  trunc: { display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  barTrack: { marginTop: '0.5rem', display: 'flex', height: '0.25rem', overflow: 'hidden', borderRadius: r.pill, backgroundColor: c.surface2 },
+  bar: { height: '100%', backgroundColor: c.error },
+  back: {
+    marginLeft: '-0.25rem',
+    display: 'flex',
+    width: '100%',
+    cursor: 'pointer',
+    alignItems: 'center',
+    gap: '0.25rem',
+    borderRadius: r.ctl,
+    paddingInline: '0.25rem',
+    paddingBlock: '0.25rem',
+    textAlign: 'left',
+    backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface } },
+    transitionProperty: TR,
+    transitionDuration: motion.fast,
+    transitionTimingFunction: motion.ease,
+    outlineStyle: focusRing,
+    outlineWidth: { default: null, ':focus-visible': 2 },
+    outlineColor: { default: null, ':focus-visible': c.accent },
+  },
+  backName: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  backFloor: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: c.muted },
+  layers: { maxHeight: '45%', flex: 'none', overflowY: 'auto', paddingInline: '0.75rem', paddingBlock: '0.25rem' },
+  edit: { flex: 'none', paddingInline: '1rem', paddingBlock: '0.75rem' },
+})
 
 const LABEL: Record<DeviceType, string> = { router: 'Router', switch: 'Switch', ap: 'Access point', server: 'Server' }
 const TYPES = Object.keys(LABEL) as DeviceType[]
@@ -35,7 +156,7 @@ function highlightText(text: string, q: string): ReactNode {
   return (
     <>
       {text.slice(0, idx)}
-      <mark className="rounded-chip bg-(--color-surface-warning) px-0.5 text-(--color-fg)">{text.slice(idx, idx + q.length)}</mark>
+      <mark {...stylex.props(styles.mark)}>{text.slice(idx, idx + q.length)}</mark>
       {text.slice(idx + q.length)}
     </>
   )
@@ -63,15 +184,15 @@ interface DevicePanelProps {
 }
 
 // Baris perangkat di daftar pencarian, daftar lantai, dan ringkasan "down". id/kbdActive hanya dipakai hasil pencarian (navigasi keyboard).
-function DeviceRow({ d, id, selected, kbdActive, down, name, line2, extra, onSelect }: { d: DeviceProps; id?: string; selected: boolean; kbdActive?: boolean; down: boolean; name: ReactNode; line2: ReactNode; extra?: ReactNode; onSelect: () => void }) {
+function DeviceRow({ d, id, selected, kbdActive, down, name, line2, extra, gap, onSelect }: { d: DeviceProps; id?: string; selected: boolean; kbdActive?: boolean; down: boolean; name: ReactNode; line2: ReactNode; extra?: ReactNode; gap: 'gap1' | 'gapHalf'; onSelect: () => void }) {
   return (
-    <button id={id} type="button" className={cx(item(selected), 'block w-full text-left', kbdActive && 'bg-(--color-surface-accent) ring-1 ring-(--color-accent)')} onClick={onSelect}>
-      <span className="flex items-center gap-2 font-title">
+    <button id={id} type="button" /* native: baris daftar */ {...stylex.props(kit.item, selected ? kit.itemOn : kit.itemOff, styles.rowBtn, kbdActive && (selected ? styles.kbdOn : styles.kbdOnIdle), styles[gap])} onClick={onSelect}>
+      <span {...stylex.props(styles.rowTop, fw.title)}>
         <DeviceIcon type={d.type} />
-        <span className="min-w-0 flex-1 truncate">{name}</span>
+        <span {...stylex.props(styles.rowName)}>{name}</span>
         {down && <DeviceStatus tone="down" />}
       </span>
-      <small className={cx(sub, 'ml-4.5 truncate font-mono')}>{line2}</small>
+      <small {...stylex.props(kit.sub, styles.rowSub, styles.mono)}>{line2}</small>
       {extra}
     </button>
   )
@@ -181,12 +302,12 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
   const activeFloorLabel = floorNameOf(building, level)
 
   return (
-    <aside aria-label="Panel perangkat dan eksplorasi" className="flex min-h-0 flex-1 flex-col bg-transparent text-(--color-fg)">
-      <h1 className="sr-only">Digital twin jaringan kampus</h1>
-      <div className="flex-none rule-b px-4 pt-4 pb-3">
-        <div className="flex items-center gap-2">
+    <aside aria-label="Panel perangkat dan eksplorasi" {...stylex.props(styles.root)}>
+      <h1 {...stylex.props(u.srOnly)}>Digital twin jaringan kampus</h1>
+      <div {...stylex.props(u.ruleB, styles.top)}>
+        <div {...stylex.props(styles.searchRow)}>
           <form
-            className="relative min-w-0 flex-1"
+            {...stylex.props(styles.form)}
             onSubmit={(e) => {
               e.preventDefault()
               const fd = new FormData(e.currentTarget)
@@ -201,13 +322,14 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
               autoSubmit: true,
             })}
           >
-            <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-(--color-subtle)" aria-hidden="true" />
+            <Search {...stylex.props(styles.searchIcon)} aria-hidden="true" />
             <input
+              // native: pencarian dengan petunjuk /, navigasi panah, dan parameter WebMCP
               ref={searchRef}
               name="query"
               aria-label="Cari perangkat, IP, MAC, atau ruangan"
               {...webmcpParamProps('Search query matching device name, IP, MAC address, or room name.')}
-              className={cx(input, 'pr-8 pl-8 [&::-webkit-search-cancel-button]:appearance-none')}
+              {...stylex.props(kit.field, kit.input, styles.searchInput)}
               type="search"
               placeholder="Cari perangkat, IP, MAC, ruangan…"
               aria-activedescendant={q && !inspecting && clampedIdx >= 0 ? `search-hit-${clampedIdx}` : undefined}
@@ -250,25 +372,26 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
             {query ? (
               <button
                 type="button"
-                className="absolute top-1/2 right-1.5 flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-chip text-(--color-muted) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface) hover:text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent)"
+                // native: tombol hapus di dalam kolom pencarian
+                {...stylex.props(styles.clear)}
                 title="Bersihkan pencarian"
                 aria-label="Bersihkan pencarian"
                 onClick={() => { setQuery(''); setActiveIdx(0); if (inspecting) closeInspector() }}
               >
-                <X aria-hidden="true" className="size-4 shrink-0" />
+                <X aria-hidden="true" {...stylex.props(styles.icon)} />
               </button>
             ) : (
-              <kbd className={cx(kbd, 'pointer-events-none absolute top-1/2 right-2 -translate-y-1/2')}>/</kbd>
+              <kbd {...stylex.props(kit.kbd, styles.kbd)}>/</kbd>
             )}
           </form>
           {onCollapse && (
-            <span className="inline-flex max-[700px]:hidden"><IconButton label="Sembunyikan panel" tooltip="Sembunyikan panel (Ctrl+\)" variant="ghost" size="sm" icon={<PanelLeftClose aria-hidden="true" className="size-4 shrink-0" />} onClick={onCollapse} /></span>
+            <span {...stylex.props(styles.collapse)}><IconButton label="Sembunyikan panel" tooltip="Sembunyikan panel (Ctrl+\)" variant="ghost" size="sm" icon={<PanelLeftClose aria-hidden="true" {...stylex.props(styles.icon)} />} onClick={onCollapse} /></span>
           )}
         </div>
 
         {/* Declarative WebMCP forms for status filter & device detail lookup (sr-only, synced with UI state) */}
         <form
-          className="sr-only"
+          {...stylex.props(u.srOnly)}
           onSubmit={(e) => {
             e.preventDefault()
             const st = String(new FormData(e.currentTarget).get('status') ?? 'all')
@@ -295,7 +418,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
         </form>
 
         <form
-          className="sr-only"
+          {...stylex.props(u.srOnly)}
           onSubmit={(e) => {
             e.preventDefault()
             const id = String(new FormData(e.currentTarget).get('deviceId') ?? '')
@@ -329,55 +452,51 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
         </form>
 
         {/* Ringkasan status satu baris; chip "mati" menyaring daftar (dan peta) ke perangkat mati */}
-        <div className="mt-3 flex flex-wrap items-center gap-2 text-caption text-(--color-muted) tabular-nums">
+        <div {...stylex.props(styles.summary, tx.caption)}>
           <span>{enabled ? `${counts.up}/${counts.total} normal` : `${counts.total} perangkat · ping dimatikan`}</span>
           <button
             type="button"
+            // native: chip saring bergaya pil (toggle), bukan tombol aksi
             aria-pressed={statusFilter === 'down'}
             title={statusFilter === 'down' ? 'Tampilkan semua perangkat' : 'Tampilkan hanya perangkat mati'}
             onClick={() => { if (inspecting) closeInspector(); toggleDownOnly() }}
-            className={cx(
-              'inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-title transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11',
-              statusFilter === 'down'
-                ? 'border-(--color-error)/45 bg-(--color-surface-error) text-(--color-error)'
-                : 'border-(--color-border) text-(--color-fg) hover:bg-(--color-surface)',
-            )}
+            {...stylex.props(styles.down, fw.title, statusFilter === 'down' ? styles.downOn : styles.downOff)}
           >
-            <span aria-hidden="true" className={cx('size-2 rounded-full', downCount > 0 ? 'bg-(--color-error-fill)' : 'bg-(--color-neutral)')} />
+            <span aria-hidden="true" {...stylex.props(styles.dot, downCount > 0 ? styles.dotOn : styles.dotOff)} />
             {downCount} mati
           </button>
         </div>
         {!ok ? (
-          <p className="mt-2 rounded-card border border-(--color-error)/40 bg-(--color-surface-error) px-2.5 py-1.5 text-caption text-(--color-error)">Server pemantau tidak merespons.</p>
+          <p {...stylex.props(styles.banner, styles.bannerErr, tx.caption)}>Server pemantau tidak merespons.</p>
         ) : enabled && stale && (
-          <p className="mt-2 rounded-card border border-(--color-warning)/40 bg-(--color-surface-warning) px-2.5 py-1.5 text-caption text-(--color-warning)">
+          <p {...stylex.props(styles.banner, styles.bannerWarn, tx.caption)}>
             {source === 'librenms' ? 'LibreNMS tidak bisa diakses' : 'Probe kampus tidak melapor'}{seen ? ` sejak ${fmtAgo(seen)} lalu` : ''}. Status yang tampil adalah status terakhir yang diterima.
           </p>
         )}
       </div>
 
       {toolsActive && (
-        <div className="flex flex-none flex-wrap items-center gap-2 rule-b bg-(--color-surface) px-4 py-2 text-caption">
+        <div {...stylex.props(styles.tools, u.ruleB, tx.caption)}>
           {view === 'peta' && showCoverage && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-(--color-border) bg-(--color-bg) px-2 py-0.5 font-title text-(--color-fg) tabular-nums">
+            <span {...stylex.props(styles.tag, fw.title)}>
               <span>Coverage WiFi · {wallDb} dB</span>
-              <button type="button" className="cursor-pointer rounded-full p-0.5 text-(--color-accent) hover:bg-(--color-surface-accent)" title="Tutup coverage WiFi" aria-label="Tutup coverage WiFi" onClick={() => setCoverage(false)}>
-                <X aria-hidden="true" className="size-4 shrink-0" />
+              <button type="button" /* native: bagian chip */ {...stylex.props(styles.tagX)} title="Tutup coverage WiFi" aria-label="Tutup coverage WiFi" onClick={() => setCoverage(false)}>
+                <X aria-hidden="true" {...stylex.props(styles.icon)} />
               </button>
             </span>
           )}
           {hl && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-(--color-border) bg-(--color-bg) px-2 py-0.5 font-title text-(--color-fg) tabular-nums">
+            <span {...stylex.props(styles.tag, fw.title)}>
               <span>{hl.kind === 'path' ? 'Jalur' : 'Dampak'} ({hl.devices.length})</span>
-              <button type="button" className="cursor-pointer rounded-full p-0.5 text-(--color-accent) hover:bg-(--color-surface-accent)" title="Hapus sorotan" aria-label="Hapus sorotan" onClick={() => setHl(null)}>
-                <X aria-hidden="true" className="size-4 shrink-0" />
+              <button type="button" {...stylex.props(styles.tagX)} title="Hapus sorotan" aria-label="Hapus sorotan" onClick={() => setHl(null)}>
+                <X aria-hidden="true" {...stylex.props(styles.icon)} />
               </button>
             </span>
           )}
         </div>
       )}
 
-      <div ref={bodyRef} className="scroll-fade-y min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-4">
+      <div ref={bodyRef} {...withClass('nm-scroll-fade-y', stylex.props(styles.body))}>
         {inspecting && selectedDevice ? (
           <DeviceDetail
             device={selectedDevice}
@@ -390,11 +509,11 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
           <>
               {q ? (
                 <>
-                  <div className="mb-3 flex flex-wrap gap-2">
+                  <div {...stylex.props(styles.types, styles.typesTight)}>
                     {TYPES.map((t) => (
-                      <label key={t} className={cx(chip, 'tabular-nums')}>
-                        <input type="checkbox" className="sr-only" checked={types[t]} onChange={() => toggleType(t)} />
-                        <DeviceIcon type={t} label={false} className={!types[t] ? 'opacity-30' : undefined} /> {LABEL[t]} <span className="text-(--color-muted)">{searchTypeCounts[t]}</span>
+                      <label key={t} {...stylex.props(kit.chip, styles.num)}>
+                        <input type="checkbox" {...stylex.props(u.srOnly)} checked={types[t]} onChange={() => toggleType(t)} />
+                        <DeviceIcon type={t} label={false} xstyle={!types[t] ? styles.dim : undefined} /> {LABEL[t]} <span {...stylex.props(styles.muted)}>{searchTypeCounts[t]}</span>
                       </label>
                     ))}
                   </div>
@@ -419,8 +538,8 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                     <>
                       {list.length > 0 && (
                         <>
-                          <p className={cx(hint, 'mb-2 tabular-nums')}>Perangkat ({list.length})</p>
-                          <div className="space-y-1">
+                          <p {...stylex.props(kit.hint, styles.hintTop, styles.num)}>Perangkat ({list.length})</p>
+                          <div>
                             {(showAll ? list : list.slice(0, 100)).map((d, i) => {
                               const extra = extraMatch(d, q)
                               const kbdActive = i === clampedIdx
@@ -432,10 +551,11 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                                   selected={d.id === selectedId}
                                   kbdActive={kbdActive}
                                   down={isDown(d)}
+                                  gap="gap1"
                                   name={highlightText(d.name, q)}
                                   line2={<>{d.ip ? highlightText(d.ip, q) : '–'} · {floorName(d)}</>}
                                   extra={extra && (
-                                    <small className={cx(sub, 'ml-4.5 truncate text-(--color-muted)')}>
+                                    <small {...stylex.props(kit.sub, styles.rowSub, styles.muted)}>
                                       {extra.field}: {highlightText(extra.value, q)}
                                     </small>
                                   )}
@@ -445,14 +565,14 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                             })}
                           </div>
                           {!showAll && list.length > 100 && (
-                            <span className="inline-flex mt-2"><Button label={`Tampilkan semua (${list.length})`} variant="secondary" size="sm" onClick={() => setShowAll(true)} width="100%" /></span>
+                            <span {...stylex.props(styles.more)}><Button label={`Tampilkan semua (${list.length})`} variant="secondary" size="sm" onClick={() => setShowAll(true)} width="100%" /></span>
                           )}
                         </>
                       )}
                       {rooms.length > 0 && (
                         <>
-                          <p className={cx(hint, 'mt-4 mb-2 tabular-nums')}>Ruangan ({rooms.length})</p>
-                          <div className="space-y-1">
+                          <p {...stylex.props(kit.hint, styles.hintSec, styles.num)}>Ruangan ({rooms.length})</p>
+                          <div>
                             {rooms.map((r, j) => {
                               const hitIdx = list.length + j
                               const kbdActive = hitIdx === clampedIdx
@@ -461,14 +581,14 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                                   key={r.id}
                                   id={`search-hit-${hitIdx}`}
                                   type="button"
-                                  className={cx(item(), 'block w-full text-left', kbdActive && 'bg-(--color-surface-accent) ring-1 ring-(--color-accent)')}
+                                  {...stylex.props(kit.item, kit.itemOff, styles.rowBtn, kbdActive && styles.kbdOnIdle, styles.gap1)}
                                   onClick={() => { setBuilding(r.building); setLevel(r.level); if (view !== 'peta') setView('peta') }}
                                 >
-                                  <span className="block truncate font-title">
+                                  <span {...stylex.props(styles.trunc, fw.title)}>
                                     {r.code ? <>{highlightText(r.code, q)} · </> : null}
                                     {r.name ? highlightText(r.name, q) : '(tanpa nama)'}
                                   </span>
-                                  <small className={cx(sub, 'truncate')}>{floorName(r)}{r.use ? <> · {highlightText(r.use, q)}</> : null}</small>
+                                  <small {...stylex.props(kit.sub, styles.trunc)}>{floorName(r)}{r.use ? <> · {highlightText(r.use, q)}</> : null}</small>
                                 </button>
                               )
                             })}
@@ -481,7 +601,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
               ) : (
                 <>
                   <form
-                    className="sr-only"
+                    {...stylex.props(u.srOnly)}
                     onSubmit={(e) => {
                       e.preventDefault()
                       const bId = String(new FormData(e.currentTarget).get('buildingId') ?? '')
@@ -495,7 +615,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                   >
                     <select
                       name="buildingId"
-                      className={cx(selectCls, 'text-body font-title')}
+                      {...stylex.props(kit.field, kit.input, kit.select, tx.body, fw.title)}
                       value={buildingId}
                       onChange={(e) => setBuilding(e.target.value)}
                       aria-label="Pilih gedung"
@@ -510,11 +630,11 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                     <>
                       {statusFilter === 'down' ? (
                         <>
-                          <div className="my-3 flex flex-wrap gap-2">
+                          <div {...stylex.props(styles.types, styles.typesLoose)}>
                             {TYPES.map((t) => (
-                              <label key={t} className={chip}>
-                                <input type="checkbox" className="sr-only" checked={types[t]} onChange={() => toggleType(t)} />
-                                <DeviceIcon type={t} label={false} className={!types[t] ? 'opacity-30' : undefined} /> {LABEL[t]}
+                              <label key={t} {...stylex.props(kit.chip)}>
+                                <input type="checkbox" {...stylex.props(u.srOnly)} checked={types[t]} onChange={() => toggleType(t)} />
+                                <DeviceIcon type={t} label={false} xstyle={!types[t] ? styles.dim : undefined} /> {LABEL[t]}
                               </label>
                             ))}
                           </div>
@@ -525,9 +645,9 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                               actions={<AstryxButton size="sm" label="Tampilkan semua" onClick={() => setStatusFilter('all')} />}
                             />
                           ) : (
-                            <div className="space-y-0.5">
+                            <div>
                               {overviewDownList.map((d) => (
-                                <DeviceRow key={d.id} d={d} selected={d.id === selectedId} down name={d.name} line2={<>{d.ip || '–'} · {floorName(d)}</>} onSelect={() => select(d.id, d.level, d.building)} />
+                                <DeviceRow key={d.id} d={d} selected={d.id === selectedId} down gap="gapHalf" name={d.name} line2={<>{d.ip || '–'} · {floorName(d)}</>} onSelect={() => select(d.id, d.level, d.building)} />
                               ))}
                             </div>
                           )}
@@ -536,17 +656,17 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                         <>
                           {overviewDownList.length > 0 && (
                             <>
-                              <h2 className="mb-2 text-caption font-title text-(--color-fg)">Perlu perhatian</h2>
-                              <div className="mb-4 space-y-0.5">
+                              <h2 {...stylex.props(styles.h2, tx.caption, fw.title)}>Perlu perhatian</h2>
+                              <div {...stylex.props(styles.attn)}>
                                 {overviewDownList.slice(0, 8).map((d) => (
-                                  <DeviceRow key={d.id} d={d} selected={d.id === selectedId} down name={d.name} line2={<>{d.ip || '–'} · {floorName(d)}</>} onSelect={() => select(d.id, d.level, d.building)} />
+                                  <DeviceRow key={d.id} d={d} selected={d.id === selectedId} down gap="gapHalf" name={d.name} line2={<>{d.ip || '–'} · {floorName(d)}</>} onSelect={() => select(d.id, d.level, d.building)} />
                                 ))}
                               </div>
                             </>
                           )}
-                          <h2 className="mb-2 text-caption font-title text-(--color-fg)">Gedung</h2>
+                          <h2 {...stylex.props(styles.h2, tx.caption, fw.title)}>Gedung</h2>
                           {/* Baris dipisah garis tipis (hasDividers); bar status hanya untuk gedung yang punya perangkat mati */}
-                          <div className="overflow-hidden rounded-ctl border border-(--color-hairline)">
+                          <div {...stylex.props(styles.buildings)}>
                             <List hasDividers edge="padded">
                               {buildings.map((b) => {
                                 const ds = allProps.filter((d) => d.building === b.id)
@@ -554,15 +674,15 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                                 return (
                                   <ListItem
                                     key={b.id}
-                                    label={<span className="block truncate font-title">{b.name}</span>}
+                                    label={<span {...stylex.props(styles.trunc, fw.title)}>{b.name}</span>}
                                     onClick={() => setBuilding(b.id)}
                                     endContent={down > 0 ? <DeviceStatus tone="down" label={`${down} mati`} /> : undefined}
                                     description={
-                                      <span className="block">
-                                        <span className="block text-caption text-(--color-muted) tabular-nums">{b.floors.length} lantai, {total} perangkat{none > 0 ? `, ${none} tidak dipantau` : ''}</span>
+                                      <span {...stylex.props(styles.block)}>
+                                        <span {...stylex.props(styles.block, tx.caption, styles.muted, styles.num)}>{b.floors.length} lantai, {total} perangkat{none > 0 ? `, ${none} tidak dipantau` : ''}</span>
                                         {down > 0 && (
-                                          <span className="mt-2 flex h-1 overflow-hidden rounded-full bg-(--color-surface-2)" role="img" aria-label={`${down} mati dari ${total} perangkat`}>
-                                            <span className="h-full bg-(--color-error)" style={{ width: `${(down / total) * 100}%` }} />
+                                          <span {...stylex.props(styles.barTrack)} role="img" aria-label={`${down} mati dari ${total} perangkat`}>
+                                            <span {...stylex.props(styles.bar)} style={{ width: `${(down / total) * 100}%` }} />
                                           </span>
                                         )}
                                       </span>
@@ -572,12 +692,12 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                               })}
                             </List>
                           </div>
-                          <p className={cx(hint, 'mt-4 mb-2')} id="jenis-peta">Jenis perangkat di peta</p>
-                          <div className="flex flex-wrap gap-2" role="group" aria-labelledby="jenis-peta">
+                          <p {...stylex.props(kit.hint, styles.hintSec)} id="jenis-peta">Jenis perangkat di peta</p>
+                          <div {...stylex.props(styles.types)} role="group" aria-labelledby="jenis-peta">
                             {TYPES.map((t) => (
-                              <label key={t} className={cx(chip, 'tabular-nums')}>
-                                <input type="checkbox" className="sr-only" checked={types[t]} onChange={() => toggleType(t)} />
-                                <DeviceIcon type={t} label={false} className={!types[t] ? 'opacity-30' : undefined} /> {LABEL[t]} <span className="text-(--color-muted)">{allProps.filter((d) => d.type === t).length}</span>
+                              <label key={t} {...stylex.props(kit.chip, styles.num)}>
+                                <input type="checkbox" {...stylex.props(u.srOnly)} checked={types[t]} onChange={() => toggleType(t)} />
+                                <DeviceIcon type={t} label={false} xstyle={!types[t] ? styles.dim : undefined} /> {LABEL[t]} <span {...stylex.props(styles.muted)}>{allProps.filter((d) => d.type === t).length}</span>
                               </label>
                             ))}
                           </div>
@@ -589,25 +709,26 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                       {/* Lantai dipilih lewat rail di peta; di sini cukup gedung aktif dan jalan kembali */}
                       <button
                         type="button"
-                        className="-ml-1 flex w-full cursor-pointer items-center gap-1 rounded-ctl px-1 py-1 text-left transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-(--color-accent)"
+                        // native: baris gedung aktif (ikon + dua teks terpotong), bukan tombol aksi
+                        {...stylex.props(styles.back)}
                         title="Kembali ke semua gedung"
                         onClick={() => setBuilding('')}
                       >
-                        <ChevronLeft aria-hidden="true" className="size-4 shrink-0 text-(--color-muted)" />
-                        <span className="truncate font-title">{building.name}</span>
-                        <span className="truncate text-caption text-(--color-muted)">· {activeFloorLabel}</span>
+                        <ChevronLeft aria-hidden="true" {...stylex.props(styles.icon, styles.muted)} />
+                        <span {...stylex.props(styles.backName, fw.title)}>{building.name}</span>
+                        <span {...stylex.props(styles.backFloor, tx.caption)}>· {activeFloorLabel}</span>
                       </button>
 
-                      <div className="my-3 flex flex-wrap gap-2">
+                      <div {...stylex.props(styles.types, styles.typesLoose)}>
                         {TYPES.map((t) => (
-                          <label key={t} className={cx(chip, 'tabular-nums')}>
-                            <input type="checkbox" className="sr-only" checked={types[t]} onChange={() => toggleType(t)} />
-                            <DeviceIcon type={t} label={false} className={!types[t] ? 'opacity-30' : undefined} /> {LABEL[t]} <span className="text-(--color-muted)">{floorCounts[t]}</span>
+                          <label key={t} {...stylex.props(kit.chip, styles.num)}>
+                            <input type="checkbox" {...stylex.props(u.srOnly)} checked={types[t]} onChange={() => toggleType(t)} />
+                            <DeviceIcon type={t} label={false} xstyle={!types[t] ? styles.dim : undefined} /> {LABEL[t]} <span {...stylex.props(styles.muted)}>{floorCounts[t]}</span>
                           </label>
                         ))}
                       </div>
 
-                      <p className={cx(hint, 'mb-2 tabular-nums')}>Perangkat di {activeFloorLabel} ({list.length})</p>
+                      <p {...stylex.props(kit.hint, styles.hintTop, styles.num)}>Perangkat di {activeFloorLabel} ({list.length})</p>
                       {list.length === 0 ? (
                         <AstryxEmptyState
                           isCompact
@@ -617,12 +738,12 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                           actions={<Button label="Tampilkan semua" variant="secondary" size="sm" onClick={() => { setStatusFilter('all'); TYPES.forEach((t) => { if (!types[t]) toggleType(t) }) }} />}
                         />
                       ) : (
-                        <div className="space-y-0.5">
+                        <div>
                           {(showAll ? list : list.slice(0, 100)).map((d) => (
-                            <DeviceRow key={d.id} d={d} selected={d.id === selectedId} down={isDown(d)} name={d.name} line2={<>{d.ip || '–'}{d.room ? ` · ${d.room}` : ''}</>} onSelect={() => select(d.id, d.level, d.building)} />
+                            <DeviceRow key={d.id} d={d} selected={d.id === selectedId} down={isDown(d)} gap="gapHalf" name={d.name} line2={<>{d.ip || '–'}{d.room ? ` · ${d.room}` : ''}</>} onSelect={() => select(d.id, d.level, d.building)} />
                           ))}
                           {!showAll && list.length > 100 && (
-                            <span className="inline-flex mt-2"><Button label={`Tampilkan semua (${list.length})`} variant="secondary" size="sm" onClick={() => setShowAll(true)} width="100%" /></span>
+                            <span {...stylex.props(styles.more)}><Button label={`Tampilkan semua (${list.length})`} variant="secondary" size="sm" onClick={() => setShowAll(true)} width="100%" /></span>
                           )}
                         </div>
                       )}
@@ -636,14 +757,14 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
       </div>
 
       {/* Lapisan, pewarnaan, sumber status: dilipat supaya daftar tetap jadi isi utama */}
-      <div className="max-h-[45%] flex-none overflow-y-auto rule-t px-3 py-1">
+      <div {...stylex.props(styles.layers, u.ruleT)}>
         <Fold icon={Layers} label="Lapisan peta">
           <MapDisplay data={data} />
         </Fold>
       </div>
       {canEdit(role) && onEnterEdit && (
-        <div className="flex-none rule-t px-4 py-3">
-          <Button label="Edit peta" variant="secondary" size="sm" icon={<PencilRuler aria-hidden="true" className="size-4 shrink-0" />} onPointerEnter={onPreloadEditor} onFocus={onPreloadEditor} onClick={onEnterEdit} width="100%" />
+        <div {...stylex.props(styles.edit, u.ruleT)}>
+          <Button label="Edit peta" variant="secondary" size="sm" icon={<PencilRuler aria-hidden="true" {...stylex.props(styles.icon)} />} onPointerEnter={onPreloadEditor} onFocus={onPreloadEditor} onClick={onEnterEdit} width="100%" />
         </div>
       )}
     </aside>

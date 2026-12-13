@@ -1,4 +1,7 @@
-import { cx } from '../../../ui'
+import * as stylex from '@stylexjs/stylex'
+import { bp, c, r } from '../../../styles/app.stylex'
+import { fw, t } from '../../../styles/ui'
+import { k } from './base'
 
 export interface StatusToggleProps {
   label: string
@@ -17,13 +20,24 @@ export function StatusToggle({ label, on, onChange, detail, title }: StatusToggl
       aria-pressed={on}
       title={title}
       onClick={() => onChange(!on)}
-      className={cx(
-        'flex h-7 cursor-pointer items-center gap-1.5 rounded-ctl px-2 text-caption font-title whitespace-nowrap transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) motion-reduce:transition-none hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-accent) pointer-coarse:h-11',
-        on ? 'text-(--color-fg)' : 'text-(--color-muted)',
-      )}
+      {...stylex.props(s.btn, t.caption, fw.title, k.colors, k.ring, on ? s.fg : s.muted)}
     >
-      <span aria-hidden className={cx('size-1.5 shrink-0 rounded-full', on ? 'bg-(--color-accent)' : 'border border-(--color-muted)')} />
-      {label}{detail && <span className="font-normal tabular-nums">{detail}</span>}
+      <span aria-hidden {...stylex.props(s.dot, on ? s.dotOn : s.dotOff)} />
+      {label}{detail && <span {...stylex.props(s.detail)}>{detail}</span>}
     </button>
   )
 }
+
+const s = stylex.create({
+  btn: {
+    display: 'flex', height: { default: '1.75rem', [bp.coarse]: '2.75rem' }, cursor: 'pointer', alignItems: 'center', gap: '0.375rem',
+    borderRadius: r.ctl, paddingInline: '0.5rem', whiteSpace: 'nowrap',
+    backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface } },
+  },
+  fg: { color: c.fg },
+  muted: { color: c.muted },
+  dot: { width: '0.375rem', height: '0.375rem', flexShrink: 0, borderRadius: r.pill },
+  dotOn: { backgroundColor: c.accent },
+  dotOff: { borderWidth: 1, borderStyle: 'solid', borderColor: c.muted },
+  detail: { fontWeight: 400, fontVariantNumeric: 'tabular-nums' },
+})

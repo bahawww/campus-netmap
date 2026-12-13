@@ -34,8 +34,8 @@ describe('regresi a11y', () => {
 
   it('169a576: wilayah gulir tab Peran/Log di Akses bisa difokus keyboard dan berlabel', () => {
     const src = readFileSync('src/pages/Access.tsx', 'utf8')
-    const scroller = /<div\s+([^>]*overflow-y-auto[^>]*)>/g
-    const tags = [...src.matchAll(scroller)].map((m) => m[1]).filter((a) => /aria-label=\{tab === 'peran'/.test(a))
+    const region = /<div\s+([^>]*aria-label=\{tab === 'peran'[^>]*)>/g
+    const tags = [...src.matchAll(region)].map((m) => m[1])
     expect(tags).toHaveLength(1)
     expect(tags[0]).toMatch(/role="region"/)
     expect(tags[0]).toMatch(/tabIndex=\{0\}/)
