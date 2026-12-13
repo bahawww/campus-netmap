@@ -1,7 +1,10 @@
 import { useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { Eye, EyeOff, Lock, Unlock } from '../../../icons'
 import { ToggleButton } from '@astryxdesign/core/ToggleButton'
+import * as stylex from '@stylexjs/stylex'
+import { bp, c } from '../../../styles/app.stylex'
 import { TreeRow } from '../kit'
+import { rowMarker } from '../kit/marker.stylex'
 import { ICONS } from './icons'
 import type { TNode } from './model'
 
@@ -16,15 +19,14 @@ export interface TreeProps {
 }
 
 const HINT_VIEW = 'Hanya berlaku di tampilanmu, tersimpan di browser ini'
-const quiet = 'group-hover/row:hidden group-focus-within/row:hidden'
 
 function Status({ n }: { n: TNode }) {
   if (!n.issue && !n.hidden && !n.locked) return null
   return (
-    <span className="flex shrink-0 items-center gap-1.5">
-      {n.issue && <span role="img" aria-label={n.issue === 'err' ? 'Ada masalah' : 'Ada saran'} className={`size-1.5 rounded-full ${n.issue === 'err' ? 'bg-(--color-error)' : 'bg-(--color-warning)'}`} />}
-      {n.hidden && <EyeOff aria-label="Disembunyikan" className={`size-3.5 text-(--color-muted) ${quiet}`} />}
-      {n.locked && <Lock aria-label="Terkunci" className={`size-3.5 text-(--color-muted) ${quiet}`} />}
+    <span {...stylex.props(s.status)}>
+      {n.issue && <span role="img" aria-label={n.issue === 'err' ? 'Ada masalah' : 'Ada saran'} {...stylex.props(s.dot, n.issue === 'err' ? s.err : s.warn)} />}
+      {n.hidden && <EyeOff aria-label="Disembunyikan" size={14} {...stylex.props(s.mark, s.quiet)} />}
+      {n.locked && <Lock aria-label="Terkunci" size={14} {...stylex.props(s.mark, s.quiet)} />}
     </span>
   )
 }
@@ -54,15 +56,15 @@ export function Tree({ label, nodes, selected, onActivate, onToggle, onEye, onLo
     focusKey(e.currentTarget, nodes[to].key)
   }
   return (
-    <div role="tree" aria-label={label} aria-multiselectable onKeyDown={onKeyDown} onFocus={(e) => { const k = (e.target as HTMLElement).dataset.key; if (k) setActive(k) }} className="flex flex-col gap-px">
+    <div role="tree" aria-label={label} aria-multiselectable onKeyDown={onKeyDown} onFocus={(e) => { const k = (e.target as HTMLElement).dataset.key; if (k) setActive(k) }} {...stylex.props(s.tree)}>
       {nodes.map((n) => {
         const grp = n.kind === 'group'
         const canEye = (grp && n.group !== 'view') || n.kind === 'cat'
         const canLock = canEye || (n.kind === 'room' && n.cat !== undefined)
         const actions = onEye && onLock && canLock ? (
           <>
-            {canEye && <ToggleButton size="sm" className="pointer-coarse:min-h-11 pointer-coarse:min-w-11" isIconOnly isPressed={!n.hidden} label={`Tampilkan ${n.label}`} tooltip={HINT_VIEW} icon={n.hidden ? <EyeOff aria-hidden className="size-4" /> : <Eye aria-hidden className="size-4" />} onPressedChange={() => onEye(n)} />}
-            <ToggleButton size="sm" className="pointer-coarse:min-h-11 pointer-coarse:min-w-11" isIconOnly isPressed={!!n.locked} label={`Kunci ${n.label}`} tooltip={n.kind === 'room' ? 'Kunci ruangan (L), ikut data' : HINT_VIEW} icon={n.locked ? <Lock aria-hidden className="size-4" /> : <Unlock aria-hidden className="size-4" />} onPressedChange={() => onLock(n)} />
+            {canEye && <ToggleButton size="sm" xstyle={s.touch} isIconOnly isPressed={!n.hidden} label={`Tampilkan ${n.label}`} tooltip={HINT_VIEW} icon={n.hidden ? <EyeOff aria-hidden size={16} /> : <Eye aria-hidden size={16} />} onPressedChange={() => onEye(n)} />}
+            <ToggleButton size="sm" xstyle={s.touch} isIconOnly isPressed={!!n.locked} label={`Kunci ${n.label}`} tooltip={n.kind === 'room' ? 'Kunci ruangan (L), ikut data' : HINT_VIEW} icon={n.locked ? <Lock aria-hidden size={16} /> : <Unlock aria-hidden size={16} />} onPressedChange={() => onLock(n)} />
           </>
         ) : undefined
         return (
@@ -87,3 +89,22 @@ export function Tree({ label, nodes, selected, onActivate, onToggle, onEye, onLo
     </div>
   )
 }
+
+const s = stylex.create({
+  tree: { display: 'flex', flexDirection: 'column', gap: 1 },
+  status: { display: 'flex', flexShrink: 0, alignItems: 'center', gap: '0.375rem' },
+  dot: { width: '0.375rem', height: '0.375rem', borderRadius: 9999 },
+  err: { backgroundColor: c.error },
+  warn: { backgroundColor: c.warning },
+  mark: { width: '0.875rem', height: '0.875rem', color: c.muted },
+  // sembunyi saat baris di-hover/difokus: aksi mata/gembok menggantikan penanda
+  quiet: {
+    display: {
+      default: null,
+      [stylex.when.ancestor(':hover', rowMarker)]: { default: null, [bp.hover]: 'none' },
+      [stylex.when.ancestor(':focus-within', rowMarker)]: 'none',
+    },
+  },
+  // default 0 = min-width bawaan Astryx; null akan menghapusnya
+  touch: { minHeight: { default: null, [bp.coarse]: '2.75rem' }, minWidth: { default: 0, [bp.coarse]: '2.75rem' } },
+})
