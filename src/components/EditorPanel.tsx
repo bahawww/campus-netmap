@@ -82,8 +82,8 @@ function MobileSheet({ ctx, topHost }: { ctx: EditorCtx; topHost?: HTMLElement |
         <div onPointerDown={startDrag} {...stylex.props(s.sheetHead)}>
           <span aria-hidden="true" {...stylex.props(s.grip)} />
           <h2 {...stylex.props(s.sheetTitle, t.body, fw.title)}>{title}</h2>
-          <span {...stylex.props(s.hideShort)}><IconButton label={full ? 'Perkecil panel' : 'Perbesar panel'} variant="ghost" size="md" icon={full ? <ChevronDown aria-hidden="true" size={20} /> : <ChevronUp aria-hidden="true" size={20} />} onClick={() => setFull((f) => !f)} /></span>
-          <IconButton label="Tutup panel" variant="ghost" size="md" icon={<X aria-hidden="true" size={20} />} onClick={() => setTab(null)} />
+          <span {...stylex.props(s.hideShort)}><IconButton label={full ? 'Perkecil panel' : 'Perbesar panel'} variant="ghost" size="md" icon={full ? <ChevronDown aria-hidden="true" size={20} {...stylex.props(s.noShrink)} /> : <ChevronUp aria-hidden="true" size={20} {...stylex.props(s.noShrink)} />} onClick={() => setFull((f) => !f)} /></span>
+          <IconButton label="Tutup panel" variant="ghost" size="md" icon={<X aria-hidden="true" size={20} {...stylex.props(s.noShrink)} />} onClick={() => setTab(null)} />
         </div>
         <div {...stylex.props(s.sheetBody, tab === 'properti' ? s.px1 : s.px4)}>{body}</div>
       </section>
@@ -137,14 +137,14 @@ export default function EditorPanel({ mobile, topHost, lapisanHidden, propsHidde
             onClick={() => setLapOpen(true)}
             {...withClass('nm-map-float', stylex.props(s.strip, t.caption, fw.title))}
           >
-            <Layers aria-hidden="true" size={16} />
+            <Layers aria-hidden="true" size={16} {...stylex.props(s.noShrink)} />
             <span {...stylex.props(s.vertical)}>Lapisan</span>
           </button>
         ) : (
           <section aria-label="Lapisan" {...withClass('nm-map-float', stylex.props(s.card, s.relFlex, s.p3, narrow && s.pt10))}>
             {narrow && (
               <span {...stylex.props(s.closeSlot)}>
-                <IconButton label="Tutup Lapisan" tooltip="Tutup Lapisan" variant="ghost" size="sm" icon={<X aria-hidden="true" size={16} />} onClick={() => setLapOpen(false)} />
+                <IconButton label="Tutup Lapisan" tooltip="Tutup Lapisan" variant="ghost" size="sm" icon={<X aria-hidden="true" size={16} {...stylex.props(s.noShrink)} />} onClick={() => setLapOpen(false)} />
               </span>
             )}
             <Lapisan ctx={ctx} noCheck />
@@ -166,6 +166,7 @@ export default function EditorPanel({ mobile, topHost, lapisanHidden, propsHidde
 
 
 const s = stylex.create({
+  noShrink: { flexShrink: 0 },
   sheet: {
     position: { default: 'relative', [bp.short]: 'absolute' }, zIndex: 6, display: 'flex', flex: 'none', flexDirection: 'column', overflow: 'hidden',
     borderColor: c.border, borderTopWidth: { default: 1, [bp.short]: 0 }, borderTopStyle: 'solid',
@@ -182,7 +183,7 @@ const s = stylex.create({
     touchAction: { default: 'none', [bp.short]: 'auto' }, userSelect: 'none',
   },
   grip: {
-    position: 'absolute', top: '0.375rem', left: '50%', height: '0.25rem', width: '2.5rem', translate: '-50% 0', borderRadius: 9999,
+    position: 'absolute', top: '0.375rem', left: '50%', height: '0.25rem', width: '2.5rem', translate: '-50% 0', borderRadius: 'calc(infinity * 1px)',
     backgroundColor: 'var(--color-border-strong)', display: { default: null, [bp.short]: 'none' },
   },
   sheetTitle: { minWidth: 0, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', paddingTop: '0.25rem' },

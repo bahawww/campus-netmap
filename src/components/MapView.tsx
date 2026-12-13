@@ -1360,7 +1360,7 @@ export default function MapView({
         {...withClass('nm-map-float', stylex.props(s.back, t.caption, fw.title, editing ? s.backTopEdit : s.backTop))}
         title="Kembali ke sudut kamera sebelumnya"
       >
-        <ArrowLeft aria-hidden="true" size={16} />
+        <ArrowLeft aria-hidden="true" size={16} {...stylex.props(s.noShrink)} />
         <span>Kembali sudut</span>
       </button>
     )}
@@ -1622,7 +1622,7 @@ export default function MapView({
 
       {!show3d && nearZoom && shownDevices.features.filter((f) => maint.includes(f.properties.id)).map((f) => (
         <Marker key={`maint-${f.properties.id}`} longitude={f.geometry.coordinates[0]} latitude={f.geometry.coordinates[1]} anchor="bottom-left" offset={[4, -4]} style={{ pointerEvents: 'none' }}>
-          <span title={`${f.properties.name}: maintenance`} {...stylex.props(s.maint)}><Wrench aria-hidden="true" size={12} /><span {...stylex.props(u.srOnly)}>{f.properties.name} dalam maintenance</span></span>
+          <span title={`${f.properties.name}: maintenance`} {...stylex.props(s.maint)}><Wrench aria-hidden="true" size={12} {...stylex.props(s.noShrink)} /><span {...stylex.props(u.srOnly)}>{f.properties.name} dalam maintenance</span></span>
         </Marker>
       ))}
 
@@ -1666,7 +1666,7 @@ export default function MapView({
             )}
             {onDeviceDetail && (
               <a href={`/perangkat/${encodeURIComponent(selected.properties.id)}`} onClick={(e) => { if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); onDeviceDetail(selected.properties.id) }} {...stylex.props(s.cta, t.micro, fw.title, s.ctaLink)}>
-                Buka detail perangkat <ChevronRight aria-hidden size={16} />
+                Buka detail perangkat <ChevronRight aria-hidden size={16} {...stylex.props(s.noShrink)} />
               </a>
             )}
           </Popup>
@@ -1703,6 +1703,7 @@ const focusRing = { outlineStyle: { default: null, ':focus-visible': 'solid' }, 
 const phone = '@media (width < 700px)'
 
 const s = stylex.create({
+  noShrink: { flexShrink: 0 },
   // kontrol kamera kiri-atas peta; mobileEdit memindahkannya sebaris di kiri (dulu top-19! right-auto!)
   ctl: { position: 'absolute', zIndex: 2 },
   ctlM: { top: '4.75rem', right: 'auto' },
@@ -1739,7 +1740,7 @@ const s = stylex.create({
     maxWidth: { default: 'calc(100% - 1.5rem)', [phone]: 'none' },
     translate: { default: '-50% 0', [phone]: '0 0' },
   },
-  tourDot: { width: '0.625rem', height: '0.625rem', flexShrink: 0, borderRadius: 9999 },
+  tourDot: { width: '0.625rem', height: '0.625rem', flexShrink: 0, borderRadius: 'calc(infinity * 1px)' },
   dotDown: { backgroundColor: c.error },
   dotWarn: { backgroundColor: c.warning },
   tourIdx: { flexShrink: 0, fontFamily: 'var(--font-mono)', color: c.muted, fontVariantNumeric: 'tabular-nums' },
@@ -1751,12 +1752,12 @@ const s = stylex.create({
   block: { display: 'block' },
   warnT: { fontWeight: 'var(--font-weight-title)', color: c.warning },
   editChip: {
-    borderRadius: 9999, backgroundColor: c.accentFill, paddingInline: '0.75rem', paddingBlock: '0.25rem', whiteSpace: 'nowrap', color: c.onFill,
+    borderRadius: 'calc(infinity * 1px)', backgroundColor: c.accentFill, paddingInline: '0.75rem', paddingBlock: '0.25rem', whiteSpace: 'nowrap', color: c.onFill,
     boxShadow: '0 0 0 2px var(--color-bg), var(--elev-float)',
   },
   editChipAbs: { pointerEvents: 'none', position: 'absolute', zIndex: 2 },
   maint: {
-    display: 'flex', width: '1.25rem', height: '1.25rem', alignItems: 'center', justifyContent: 'center', borderRadius: 9999, backgroundColor: c.ink, color: c.onInk,
+    display: 'flex', width: '1.25rem', height: '1.25rem', alignItems: 'center', justifyContent: 'center', borderRadius: 'calc(infinity * 1px)', backgroundColor: c.ink, color: c.onInk,
     boxShadow: '0 0 0 2px var(--color-bg), var(--elev-float)',
   },
   popHead: { marginBottom: '0.25rem', paddingRight: '1.25rem' },

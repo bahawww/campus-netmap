@@ -108,19 +108,19 @@ export default function Hud({ mobile = false }: { mobile?: boolean }) {
     <>
       {ed.numInput && !typed && (
         <span {...stylex.props(s.chip, t.body, fw.title, s.chipNum)}>
-          <Keyboard aria-hidden="true" size={16} />
+          <Keyboard aria-hidden="true" size={16} {...stylex.props(s.noShrink)} />
           {ed.numInput}
         </span>
       )}
       {ed.snapLabel && (
         <span {...stylex.props(s.chip, fw.title, s.chipSnap)}>
-          <Crosshair aria-hidden="true" size={16} />
+          <Crosshair aria-hidden="true" size={16} {...stylex.props(s.noShrink)} />
           {ed.snapLabel}
         </span>
       )}
       {ed.toolLock && (
         <span {...stylex.props(s.chip, fw.title, s.chipLock)}>
-          <Lock aria-hidden="true" size={16} />
+          <Lock aria-hidden="true" size={16} {...stylex.props(s.noShrink)} />
           Alat ditahan
         </span>
       )}
@@ -212,6 +212,7 @@ const focusRing = {
 } as const
 
 const s = stylex.create({
+  noShrink: { flexShrink: 0 },
   wrap: { pointerEvents: 'auto', width: '100%' },
   container: { containerType: 'inline-size' },
   barMobile: { display: 'flex', flexDirection: 'column', gap: '0.5rem', paddingInline: '0.75rem', paddingBlock: '0.5rem' },

@@ -87,7 +87,7 @@ export default function HelpPanel({ onClose, mobile }: { onClose: () => void; mo
   return (
     <section aria-label="Bantuan & pintasan editor">
       <div {...stylex.props(styles.head)}>
-        <Button label="Kembali" variant="ghost" size="sm" xstyle={[styles.back, touch && styles.touchH]} icon={<ArrowLeft aria-hidden="true" size={16} />} onClick={onClose} />
+        <Button label="Kembali" variant="ghost" size="sm" xstyle={[styles.back, touch && styles.touchH]} icon={<ArrowLeft aria-hidden="true" size={16} {...stylex.props(styles.noShrink)} />} onClick={onClose} />
         <h2 {...stylex.props(ts.caption, fw.title, styles.fg)}>Bantuan &amp; pintasan editor</h2>
       </div>
       {touch && (
@@ -145,6 +145,7 @@ function KeyTable({ rows }: { rows: [string, string][] }) {
 }
 
 const styles = stylex.create({
+  noShrink: { flexShrink: 0 },
   h4: { marginTop: '0.75rem', marginBottom: '0.125rem', color: c.muted },
   h3: { marginBottom: '0.25rem', color: c.muted, fontSize: 'var(--text-micro)', lineHeight: 'var(--text-micro--line-height)', fontWeight: 'var(--font-weight-title)' },
   mt5: { marginTop: '1.25rem' },

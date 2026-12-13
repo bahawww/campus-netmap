@@ -220,7 +220,7 @@ const s = stylex.create({
   col: { display: 'flex', flexDirection: 'column', gap: '0.375rem' },
   status: { marginTop: '0.5rem', color: c.muted },
   fold: { marginTop: '0.5rem' },
-  warn: { marginLeft: '0.25rem', color: c.error },
+  warn: { marginLeft: '0.25rem', flexShrink: 0, color: c.error },
   // kit.field + border-(--color-error): hover/fokus tetap menang atas warna galat, seperti urutan CSS Tailwind
   bad: {
     borderColor: {

@@ -69,7 +69,7 @@ function BuildingFloor({ compact }: { compact?: boolean }) {
           emptySearchText="Gedung tidak ditemukan"
         />
       </div>
-      <IconButton label="Tambah lantai" tooltip="Tambah lantai" variant="ghost" size="sm" icon={<Plus aria-hidden="true" size={16} />} onClick={() => useAddFloor.getState().open()} />
+      <IconButton label="Tambah lantai" tooltip="Tambah lantai" variant="ghost" size="sm" icon={<Plus aria-hidden="true" size={16} {...stylex.props(s.noShrink)} />} onClick={() => useAddFloor.getState().open()} />
     </>
   )
 }
@@ -79,7 +79,7 @@ export function TopLeft() {
   return (
     <div {...withClass('nm-map-float', stylex.props(s.card, s.topLeft))}>
       <BuildingFloor />
-      <IconButton label="Cari aksi" tooltip="Cari aksi (Ctrl+K)" variant="ghost" size="sm" icon={<Search aria-hidden="true" size={16} />} onClick={openPalette} />
+      <IconButton label="Cari aksi" tooltip="Cari aksi (Ctrl+K)" variant="ghost" size="sm" icon={<Search aria-hidden="true" size={16} {...stylex.props(s.noShrink)} />} onClick={openPalette} />
     </div>
   )
 }
@@ -134,14 +134,14 @@ function SessionMenu({ ctx, onConfirm, mobile }: { ctx: EditorCtx; onConfirm: (o
   const big = mobile ? s.big : undefined
   return (
     <div ref={wrap} {...stylex.props(s.rel)}>
-      <IconButton ref={btn} label="Opsi sesi edit" tooltip={mobile ? undefined : 'Opsi sesi edit'} variant="ghost" size="sm" xstyle={big} aria-haspopup="menu" aria-expanded={open} icon={<MoreVertical aria-hidden="true" size={16} />} onClick={() => setOpen((v) => !v)} />
+      <IconButton ref={btn} label="Opsi sesi edit" tooltip={mobile ? undefined : 'Opsi sesi edit'} variant="ghost" size="sm" xstyle={big} aria-haspopup="menu" aria-expanded={open} icon={<MoreVertical aria-hidden="true" size={16} {...stylex.props(s.noShrink)} />} onClick={() => setOpen((v) => !v)} />
       {open && (
         <div role="menu" aria-label="Opsi sesi edit" style={mobile ? { maxWidth: 'calc(100vw - 24px)' } : undefined} {...stylex.props(u.enter, s.menu)}>
           <button type="button" role="menuitem" {...stylex.props(s.item, s.itemPlain, mobile && s.itemTouch)} onClick={() => { setOpen(false); ed.setHelp(false); setShowData(true) }}>
-            <Database aria-hidden="true" size={16} {...stylex.props(s.muted)} />Data &amp; riwayat
+            <Database aria-hidden="true" size={16} {...stylex.props(s.noShrink, s.muted)} />Data &amp; riwayat
           </button>
           <button type="button" role="menuitem" disabled={!past} {...stylex.props(s.item, mobile && s.itemTouch, s.itemDanger)} title={past ? 'Kembalikan seluruh edit sesi ini; edit kolaborator tetap' : 'Belum ada perubahan di sesi ini'} onClick={() => { setOpen(false); onConfirm(true) }}>
-            <RotateCcw aria-hidden="true" size={16} />Urungkan semua
+            <RotateCcw aria-hidden="true" size={16} {...stylex.props(s.noShrink)} />Urungkan semua
           </button>
         </div>
       )}
@@ -214,8 +214,8 @@ export function TopRight({ ctx, mobile, floor }: { ctx: EditorCtx; mobile?: bool
             <span>{st.label}</span>
           </span>
         )}
-        <IconButton label="Urungkan" tooltip={mobile ? undefined : 'Urungkan (Ctrl+Z)'} variant="ghost" size="sm" xstyle={big} isDisabled={!canUndo} icon={<Undo2 aria-hidden="true" size={16} />} onClick={() => undo()} />
-        <IconButton label="Ulangi" tooltip={mobile ? undefined : 'Ulangi (Ctrl+Y)'} variant="ghost" size="sm" xstyle={big} isDisabled={!canRedo} icon={<Redo2 aria-hidden="true" size={16} />} onClick={() => redo()} />
+        <IconButton label="Urungkan" tooltip={mobile ? undefined : 'Urungkan (Ctrl+Z)'} variant="ghost" size="sm" xstyle={big} isDisabled={!canUndo} icon={<Undo2 aria-hidden="true" size={16} {...stylex.props(s.noShrink)} />} onClick={() => undo()} />
+        <IconButton label="Ulangi" tooltip={mobile ? undefined : 'Ulangi (Ctrl+Y)'} variant="ghost" size="sm" xstyle={big} isDisabled={!canRedo} icon={<Redo2 aria-hidden="true" size={16} {...stylex.props(s.noShrink)} />} onClick={() => redo()} />
         {mobile
           ? <Button variant="primary" size="sm" label="Selesai" xstyle={s.doneMobile} onClick={() => setEditing(false)} />
           : <Button variant="primary" size="sm" label="Selesai edit" xstyle={s.doneDesk} onClick={() => setEditing(false)} />}
@@ -242,6 +242,7 @@ const kSpin = stylex.keyframes({ to: { transform: 'rotate(360deg)' } })
 const trans = 'color, background-color, border-color, outline-color, text-decoration-color, fill, stroke'
 
 const s = stylex.create({
+  noShrink: { flexShrink: 0 },
   card: { pointerEvents: 'auto' },
   topLeft: { display: 'flex', height: 52, alignItems: 'center', gap: '0.25rem', padding: '0.375rem' },
   planRow: { marginTop: '0.5rem', display: 'flex', width: '100%', alignItems: 'center', gap: '0.25rem', padding: '0.25rem' },
@@ -254,13 +255,13 @@ const s = stylex.create({
   rootMobile: { maxWidth: '100%' },
   rootDesk: { display: 'flex', flexDirection: 'column', alignItems: 'flex-end' },
   bar: { display: 'flex', height: 52, alignItems: 'center' },
-  barMobile: { gap: '0.125rem', padding: '0.25rem', paddingLeft: '0.25rem' },
-  barDesk: { position: 'relative', zIndex: 2, width: 'max-content', minWidth: '100%', gap: '0.25rem', padding: '0.375rem', paddingLeft: '0.75rem' },
+  barMobile: { gap: '0.375rem', padding: '0.375rem', paddingLeft: '0.25rem' },
+  barDesk: { position: 'relative', zIndex: 2, width: 'max-content', minWidth: '100%', gap: '0.375rem', padding: '0.375rem', paddingLeft: '0.75rem' },
   big: { width: '2.75rem', height: '2.75rem' },
   toneError: { color: c.error },
   toneSuccess: { color: c.success },
   toneMuted: { color: c.muted },
-  dot: { width: '0.5rem', height: '0.5rem', borderRadius: 9999 },
+  dot: { width: '0.5rem', height: '0.5rem', borderRadius: 'calc(infinity * 1px)' },
   dotError: { backgroundColor: c.error },
   dotSuccess: { backgroundColor: c.success },
   dotMuted: { backgroundColor: c.muted },
@@ -271,7 +272,7 @@ const s = stylex.create({
   statusRow: { display: 'flex', alignItems: 'center', gap: '0.375rem', whiteSpace: 'nowrap', marginRight: 'auto' },
   peers: { display: 'flex', alignItems: 'center' },
   peer: {
-    position: 'relative', display: 'grid', flexShrink: 0, cursor: 'pointer', placeItems: 'center', borderRadius: 9999,
+    position: 'relative', display: 'grid', flexShrink: 0, cursor: 'pointer', placeItems: 'center', borderRadius: 'calc(infinity * 1px)',
     width: { default: '1.75rem', [bp.coarse]: '2.75rem' }, height: { default: '1.75rem', [bp.coarse]: '2.75rem' },
     boxShadow: '0 0 0 2px var(--color-bg)',
     marginInlineEnd: { default: null, ':not(:last-child)': '-0.375rem' },
