@@ -162,6 +162,6 @@ describe('M6 — perangkat dan rak memakai primitif Astryx', () => {
   it('ID dan IP tetap mono; angka tanggal/KPI tidak lagi memakai font-mono', () => {
     expect(files['RackElevation.tsx']).not.toContain('font-mono text-micro tabular-nums')
     expect(files['RackElevation.tsx']).not.toMatch(/font-mono text-micro leading-none/)
-    expect(files['Devices.tsx']).toContain('<span className="font-mono">{d.ip')
+    expect(files['Devices.tsx']).toContain('<span {...stylex.props(styles.mono)}>{d.ip')
   })
 })

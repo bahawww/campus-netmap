@@ -19,18 +19,30 @@ import {
   type RackFace,
 } from '../rack'
 import type { DeviceProps, Devices, RoomProps } from '../types'
-import { grid2, hint, input, label as labelCls, summary } from '../ui'
+import * as stylex from '@stylexjs/stylex'
+import { c } from '../styles/app.stylex'
+import { t } from '../styles/ui'
+import { kit } from '../styles/kit'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import type { RackElevationProps } from './RackElevation'
 import { EmptyState as AstryxEmptyState } from '@astryxdesign/core/EmptyState'
 import { EmptyFigure } from './EmptyFigure'
 
+const styles = stylex.create({
+  section: { marginTop: '0.5rem' },
+  warn: { marginLeft: '0.25rem', width: '1rem', height: '1rem', flexShrink: 0, color: c.error },
+  body: { paddingTop: '0.25rem' },
+  // space-y-2 Tailwind: margin bawah di semua anak kecuali yang terakhir
+  gap2: { marginBlockEnd: { default: '0.5rem', ':nth-last-child(1)': 0 } },
+  rule: { borderColor: c.border, borderTopWidth: 1, borderTopStyle: 'solid', paddingTop: '0.5rem' },
+})
+
 const RackElevation = lazy(() => import('./RackElevation'))
 
 export function LazyRackElevation(props: RackElevationProps) {
   return (
-    <Suspense fallback={<p className={hint}>Memuat elevasi rak…</p>}>
+    <Suspense fallback={<p {...stylex.props(kit.hint)}>Memuat elevasi rak…</p>}>
       <RackElevation {...props} />
     </Suspense>
   )
@@ -101,19 +113,19 @@ export function DeviceRackEditor({
   const datalistId = `racks-${p.building}`
 
   return (
-    <details className="group mt-2 text-caption" open={Boolean(rName)}>
-      <summary className={summary}>
+    <details {...stylex.props(stylex.defaultMarker(), styles.section, t.caption)} open={Boolean(rName)}>
+      <summary {...stylex.props(kit.summary)}>
         <span>Rak{rName ? ` · ${formatRackSummary(p)}` : ''}</span>
-        {hasErr && <AlertTriangle aria-hidden="true" className="ml-1 size-4 shrink-0 text-(--color-error)" />}
+        {hasErr && <AlertTriangle aria-hidden="true" {...stylex.props(styles.warn)} />}
       </summary>
-      <div className="space-y-2 pt-1">
-        <label className={labelCls}>
+      <div {...stylex.props(styles.body)}>
+        <label {...stylex.props(kit.label, styles.gap2)}>
           Nama rak
           <input
             name="rack"
             list={datalistId}
             maxLength={MAX_RACK_NAME}
-            className={input}
+            {...stylex.props(kit.field, kit.input, kit.labelField)}
             value={p.rack ?? ''}
             placeholder="mis. MDF-A"
             onChange={(e) => {
@@ -126,7 +138,7 @@ export function DeviceRackEditor({
           {existingRacks.map((r) => <option key={r} value={r} />)}
         </datalist>
 
-        <div className={grid2}>
+        <div {...stylex.props(kit.grid2, styles.gap2)}>
           <IntBoundField
             key={`upos-${p.id}`}
             label={`Posisi U (${MIN_U_POS}–${MAX_U_POS})`}
@@ -149,8 +161,8 @@ export function DeviceRackEditor({
           />
         </div>
 
-        <div>
-          <div className={labelCls}>Sisi rak</div>
+        <div {...stylex.props(styles.gap2)}>
+          <div {...stylex.props(kit.label)}>Sisi rak</div>
           <SegmentedControl
             label="Sisi pemasangan rak"
             value={rackFaceOf(p)}
@@ -164,7 +176,7 @@ export function DeviceRackEditor({
         </div>
 
         {rName && (
-          <div className="border-t border-(--color-border) pt-2">
+          <div {...stylex.props(styles.rule)}>
             <LazyRackElevation
               building={p.building}
               rack={rName}
@@ -209,18 +221,18 @@ export function RoomRackSection({
   const hasErr = roomRacks.some((r) => r.overlaps.length > 0 || r.overflows.length > 0)
 
   return (
-    <details className="group mt-2 text-caption" open>
-      <summary className={summary}>
+    <details {...stylex.props(stylex.defaultMarker(), styles.section, t.caption)} open>
+      <summary {...stylex.props(kit.summary)}>
         <span>Rak{roomRacks.length > 0 ? ` · ${roomRacks.length} rak` : ''}</span>
-        {hasErr && <AlertTriangle aria-hidden="true" className="ml-1 size-4 shrink-0 text-(--color-error)" />}
+        {hasErr && <AlertTriangle aria-hidden="true" {...stylex.props(styles.warn)} />}
       </summary>
-      <div className="space-y-2 pt-1">
+      <div {...stylex.props(styles.body)}>
         {roomRacks.length === 0 ? (
           <AstryxEmptyState isCompact icon={<EmptyFigure name="Cabinet" label="Cabinet: rak kosong" />} title="Belum ada rak" description="Belum ada perangkat dengan nama rak di ruangan ini. Pilih perangkat lalu isi bagian Rak." />
         ) : (
           <>
             {roomRacks.length > 1 && (
-              <SegmentedControl label="Pilih rak" size="sm" value={activeRack?.key ?? ''} onChange={setChosen}>
+              <SegmentedControl label="Pilih rak" size="sm" xstyle={styles.gap2} value={activeRack?.key ?? ''} onChange={setChosen}>
                 {roomRacks.map((r) => <SegmentedControlItem key={r.key} value={r.key} label={r.rack} />)}
               </SegmentedControl>
             )}
