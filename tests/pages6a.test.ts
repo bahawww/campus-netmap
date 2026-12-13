@@ -87,7 +87,7 @@ describe('Fase 6a — kontrak fungsional Ringkasan, Perangkat, Detail, dan MapPa
     const split = readFileSync(new URL('../src/components/SplitPane.tsx', import.meta.url), 'utf8')
     expect(split).toContain('role="option"')
     expect(split).toContain('aria-selected')
-    expect(split).toContain('[content-visibility:auto]')
+    expect(split).toContain("contentVisibility: 'auto'")
   })
 
   it('DeviceDetail membersihkan seleksi global useMapStore saat unmount dan memakai primitif UI', () => {
