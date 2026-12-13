@@ -6,7 +6,9 @@ import { canEdit, useMe } from '../collab'
 import { navigate, useQueryState, useRoute, writeQueryParam } from '../router'
 import Shell from '../shell/Shell'
 import { Panel } from '../components/Panel'
-import { cx } from '../ui'
+import * as stylex from '@stylexjs/stylex'
+import { bp, c } from '../styles/app.stylex'
+import { fw, t, u, withClass } from '../styles/ui'
 import { PageHeader } from '../components/PageHeader'
 import { ListRow, Meta, Ticker } from '../components/Row'
 import { ListSkeleton, SplitBand } from '../components/SplitPane'
@@ -37,6 +39,47 @@ const TRIAGE_FILTERS: readonly TriageFilter[] = ['semua', 'open', 'ack', 'suppre
 const MAX_MAINT_MS = 7 * 24 * 3_600_000
 
 const SCOPE: Record<MaintWindow['scope'], string> = { device: 'Perangkat', building: 'Gedung', all: 'Semua' }
+
+const styles = stylex.create({
+  col: { display: 'flex', flexDirection: 'column', gap: '1rem' },
+  end: { display: 'flex', justifyContent: 'flex-end' },
+  fg: { color: c.fg },
+  muted: { color: c.muted },
+  time: { fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', color: c.muted },
+  state: { display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', columnGap: '0.5rem', color: c.fg },
+  tab: { fontVariantNumeric: 'tabular-nums' },
+  // D5: tabel hanya bila wadah >= 48rem (@3xl)
+  box: { containerType: 'inline-size' },
+  wide: { display: { default: 'none', '@container (width >= 48rem)': 'block' } },
+  narrow: { display: { default: 'flex', '@container (width >= 48rem)': 'none' }, flexDirection: 'column' },
+  li: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.75rem',
+    paddingTop: { default: '0.625rem', ':nth-child(1)': 0 },
+    paddingBottom: { default: '0.625rem', ':nth-last-child(1)': 0 },
+  },
+  grow: { minWidth: 0, flex: 1 },
+  page: { display: 'flex', minHeight: 0, flexDirection: 'column', height: { default: null, [bp.lg]: '100%' } },
+  scroll: { marginInline: '-0.25rem', overflowX: 'auto', paddingInline: '0.25rem', scrollbarWidth: 'none' },
+  // Di bawah sm token jarak tab dirapatkan lokal (--spacing-3 Astryx)
+  tabs: { width: 'max-content', minWidth: '100%', '--spacing-3': { default: null, [bp.maxSm]: '4px' } },
+  hidden: { visibility: 'hidden' },
+  panel: { minHeight: 0, flex: 1 },
+  full: { height: '100%' },
+  head: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '0.5rem' },
+  count: { fontVariantNumeric: 'tabular-nums', color: c.muted },
+  seg: { width: '100%', fontVariantNumeric: 'tabular-nums', '--spacing-2': '4px' },
+  pad: { paddingInline: 'var(--split-x)', paddingBlock: '0.75rem' },
+  maint: {
+    height: '100%',
+    overflowY: 'auto',
+    paddingInline: 'var(--split-x)',
+    paddingTop: { default: '1rem', [bp.sm]: '1.5rem' },
+    paddingBottom: { default: '1.5rem', [bp.sm]: '2rem' },
+  },
+  maintIn: { marginInline: 'auto', maxWidth: 1440 },
+})
 
 function toLocal(t: number) {
   const d = new Date(t - new Date(t).getTimezoneOffset() * 60_000)
@@ -116,7 +159,7 @@ function MaintForm() {
   const status = (msg?: string) => (msg ? { type: 'error' as const, message: msg } : undefined)
 
   return (
-    <form noValidate className="flex flex-col gap-4" onSubmit={submit}>
+    <form noValidate {...stylex.props(styles.col)} onSubmit={submit}>
       {failed.map((o) => <Banner key={o.id} status="error" title="Jadwal ditolak server" description={o.error ?? ''} />)}
 
       <FormLayout>
@@ -182,7 +225,7 @@ function MaintForm() {
         />
       </FormLayout>
 
-      <div className="flex justify-end">
+      <div {...stylex.props(styles.end)}>
         <Button label="Jadwalkan" variant="primary" type="submit" />
       </div>
     </form>
@@ -224,7 +267,7 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
       key: 'title',
       header: 'Judul',
       width: proportional(2),
-      renderCell: (w: MaintWindow) => <span data-pending={ops.find((o) => o.target === `maint:${w.id}`)?.status} className="font-title text-(--color-fg)">{w.title}</span>,
+      renderCell: (w: MaintWindow) => <span data-pending={ops.find((o) => o.target === `maint:${w.id}`)?.status} {...stylex.props(fw.title, styles.fg)}>{w.title}</span>,
     },
     {
       key: 'scope',
@@ -232,8 +275,8 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
       width: proportional(2),
       renderCell: (w: MaintWindow) => (
         <span>
-          <span className="text-(--color-muted)">{SCOPE[w.scope]}</span>
-          {w.scope !== 'all' && <span className="text-(--color-fg)">: {targetName(w)}</span>}
+          <span {...stylex.props(styles.muted)}>{SCOPE[w.scope]}</span>
+          {w.scope !== 'all' && <span {...stylex.props(styles.fg)}>: {targetName(w)}</span>}
         </span>
       ),
     },
@@ -241,13 +284,13 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
       key: 'start',
       header: 'Mulai',
       width: pixel(128),
-      renderCell: (w: MaintWindow) => <time dateTime={new Date(w.start).toISOString()} className="text-caption tabular-nums whitespace-nowrap text-(--color-muted)">{FMT(w.start)}</time>,
+      renderCell: (w: MaintWindow) => <time dateTime={new Date(w.start).toISOString()} {...stylex.props(t.caption, styles.time)}>{FMT(w.start)}</time>,
     },
     {
       key: 'end',
       header: 'Selesai',
       width: pixel(128),
-      renderCell: (w: MaintWindow) => <time dateTime={new Date(w.end).toISOString()} className="text-caption tabular-nums whitespace-nowrap text-(--color-muted)">{FMT(w.end)}</time>,
+      renderCell: (w: MaintWindow) => <time dateTime={new Date(w.end).toISOString()} {...stylex.props(t.caption, styles.time)}>{FMT(w.end)}</time>,
     },
     {
       key: 'status',
@@ -256,10 +299,10 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
       renderCell: (w: MaintWindow) => {
         const live = w.start <= now
         return (
-          <span className="inline-flex flex-wrap items-center gap-x-2 text-caption text-(--color-fg)">
+          <span {...stylex.props(styles.state, t.caption)}>
             <StatusDot variant={live ? 'warning' : 'neutral'} label={live ? 'Aktif' : 'Terjadwal'} />
             {live ? 'Aktif' : 'Terjadwal'}
-            {w.created_by && <span className="text-(--color-muted)">oleh {w.created_by}</span>}
+            {w.created_by && <span {...stylex.props(styles.muted)}>oleh {w.created_by}</span>}
           </span>
         )
       },
@@ -280,11 +323,11 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
   const scheduledCount = windows.length - activeCount
 
   return (
-    <div className="flex flex-col gap-4">
+    <div {...stylex.props(styles.col)}>
       <Panel
         title="Jadwal maintenance"
         subtitle="Selama window aktif, alarm perangkat yang tercakup diredam dan notifikasi Telegram tidak dikirim"
-        meta={<Meta className="tabular-nums" items={[`${activeCount} aktif`, `${scheduledCount} terjadwal`]} />}
+        meta={<Meta xstyle={styles.tab} items={[`${activeCount} aktif`, `${scheduledCount} terjadwal`]} />}
       >
         {failed.map((o) => <Banner key={o.id} status="error" title="Gagal memperbarui maintenance" description={o.error ?? ''} />)}
         {rows.length === 0 ? (
@@ -296,23 +339,23 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
           />
         ) : (
           // D5: tabel hanya bila wadah >= 48rem; di bawahnya baris bertumpuk
-          <div className="@container">
-            <div className="hidden @3xl:block">
+          <div {...stylex.props(styles.box)}>
+            <div {...stylex.props(styles.wide)}>
               <Table data={rows} columns={columns} idKey={(w) => String(w.id)} />
             </div>
-            <ul className="flex flex-col divide-rule @3xl:hidden">
+            <ul {...withClass('nm-divide-rule', stylex.props(styles.narrow))}>
               {rows.map((w) => {
                 const live = w.start <= now
                 return (
-                  <li key={w.id} data-pending={ops.find((o) => o.target === `maint:${w.id}`)?.status} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
+                  <li key={w.id} data-pending={ops.find((o) => o.target === `maint:${w.id}`)?.status} {...stylex.props(styles.li)}>
                     <ListRow
-                      className="min-w-0 flex-1"
+                      xstyle={styles.grow}
                       lead={<StatusDot variant={live ? 'warning' : 'neutral'} label={live ? 'Aktif' : 'Terjadwal'} />}
                       title={w.title}
                       meta={
                         <>
                           <Meta items={[live ? 'Aktif' : 'Terjadwal', w.scope === 'all' ? SCOPE.all : `${SCOPE[w.scope]}: ${targetName(w)}`, w.created_by && `oleh ${w.created_by}`]} />
-                          <Meta className="tabular-nums" items={[`${FMT(w.start)} s.d. ${FMT(w.end)}`]} />
+                          <Meta xstyle={styles.tab} items={[`${FMT(w.start)} s.d. ${FMT(w.end)}`]} />
                         </>
                       }
                     />
@@ -459,7 +502,7 @@ export default function Alarms({ id }: { id?: string }) {
 
   return (
     <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Alarm', href: selectedId !== null ? `/alarm${search}` : undefined }, ...(selectedId !== null ? [{ label: `Alarm #${selectedId}` }] : [])]} bleed="split">
-      <div className="flex min-h-0 flex-col lg:h-full">
+      <div {...stylex.props(styles.page)}>
         {/* Pita di luar SplitPane agar TabList tetap terpasang lintas tab (garis tab meluncur). Layar sempit dengan detail terbuka: seluruh tinggi untuk detail. */}
         <SplitBand hideNarrow={selectedId !== null}>
           <PageHeader
@@ -498,8 +541,8 @@ export default function Alarms({ id }: { id?: string }) {
 
           {/* Di bawah sm ketiga tab muat tanpa gulir: token jarak tab (padding dan inset garis) dirapatkan lokal */}
           {/* M4: bila tab tetap tidak muat (layar sempit), tab bisa digeser horizontal, tidak terpotong */}
-          <div className="-mx-1 overflow-x-auto px-1 [scrollbar-width:none]">
-          <TabList role="tablist" aria-label="Tampilan alarm" value={tab} onChange={(v) => onTab(v as AlarmTab)} className={cx('w-max min-w-full max-sm:[--spacing-3:4px]', tabsReady ? 'fade-in' : 'invisible')}>
+          <div {...stylex.props(styles.scroll)}>
+          <TabList role="tablist" aria-label="Tampilan alarm" value={tab} onChange={(v) => onTab(v as AlarmTab)} xstyle={[styles.tabs, tabsReady ? u.fadeIn : styles.hidden]}>
             <Tab value="aktif" panelId="alarm-tabpanel" label="Aktif" endContent={counts.semua > 0 ? <Ticker value={counts.semua} /> : undefined} />
             <Tab value="riwayat" panelId="alarm-tabpanel" label="Riwayat" endContent={!doneLoading && done.length > 0 ? <Ticker value={done.length} /> : undefined} />
             <Tab value="maintenance" panelId="alarm-tabpanel" label="Pemeliharaan" endContent={windows.length > 0 ? <Ticker value={windows.length} /> : undefined} />
@@ -507,18 +550,18 @@ export default function Alarms({ id }: { id?: string }) {
           </div>
         </SplitBand>
 
-        <div role="tabpanel" id="alarm-tabpanel" aria-label={TAB_LABEL[tab]} className="min-h-0 flex-1">
+        <div role="tabpanel" id="alarm-tabpanel" aria-label={TAB_LABEL[tab]} {...stylex.props(styles.panel)}>
           {tab === 'aktif' && (
-            <div className="h-full">
+            <div {...stylex.props(styles.full)}>
               <AlarmSplit
                 {...split}
                 rows={filteredActive}
                 listKey={statusFilter}
                 listHeader={
                   <>
-                    <div className="flex items-baseline justify-between gap-2">
-                      <span className="text-body font-title text-(--color-fg)">Alarm aktif</span>
-                      <span className="tabular-nums text-caption text-(--color-muted)"><Ticker value={filteredActive.length} /> dari {active.length}</span>
+                    <div {...stylex.props(styles.head)}>
+                      <span {...stylex.props(t.body, fw.title, styles.fg)}>Alarm aktif</span>
+                      <span {...stylex.props(t.caption, styles.count)}><Ticker value={filteredActive.length} /> dari {active.length}</span>
                     </div>
                     <TextInput
                       type="search"
@@ -532,7 +575,7 @@ export default function Alarms({ id }: { id?: string }) {
                       placeholder="Cari perangkat atau catatan"
                     />
                     {/* Lebar penuh, segmen sama lebar; hitungan tanpa kurung, angka tabular. Padding segmen dirapatkan (token lokal) agar "Ditangani 0" muat di daftar 352px (1024) */}
-                    <SegmentedControl label="Filter status alarm" size="sm" layout="fill" className="w-full tabular-nums [--spacing-2:4px]" value={statusFilter} onChange={(v) => setStatusFilter(v as TriageFilter)}>
+                    <SegmentedControl label="Filter status alarm" size="sm" layout="fill" xstyle={styles.seg} value={statusFilter} onChange={(v) => setStatusFilter(v as TriageFilter)}>
                       <SegmentedControlItem value="semua" label={`Semua ${counts.semua}`} />
                       <SegmentedControlItem value="open" label={`Terbuka ${openRootCount}`} />
                       <SegmentedControlItem value="ack" label={`Ditangani ${ackCount}`} />
@@ -545,7 +588,7 @@ export default function Alarms({ id }: { id?: string }) {
                   (!initTried && now === 0) || (doneLoading && done.length === 0 && tabsWait) ? (
                     <ListSkeleton label="Memuat daftar alarm aktif…" />
                   ) : !ok && now === 0 ? (
-                    <div className="px-(--split-x) py-3">
+                    <div {...stylex.props(styles.pad)}>
                       <Banner
                         status="error"
                         title="Gagal memuat alarm aktif"
@@ -578,15 +621,15 @@ export default function Alarms({ id }: { id?: string }) {
           )}
 
           {tab === 'riwayat' && (
-            <div className="h-full">
+            <div {...stylex.props(styles.full)}>
               <AlarmSplit
                 {...split}
                 rows={filteredDone}
                 listHeader={
                   <>
-                    <div className="flex items-baseline justify-between gap-2">
-                      <span className="text-body font-title text-(--color-fg)">Riwayat alarm</span>
-                      <span className="tabular-nums text-caption text-(--color-muted)">100 terakhir</span>
+                    <div {...stylex.props(styles.head)}>
+                      <span {...stylex.props(t.body, fw.title, styles.fg)}>Riwayat alarm</span>
+                      <span {...stylex.props(t.caption, styles.count)}>100 terakhir</span>
                     </div>
                     <TextInput
                       type="search"
@@ -605,7 +648,7 @@ export default function Alarms({ id }: { id?: string }) {
                   doneLoading ? (
                     <ListSkeleton label="Memuat riwayat alarm…" />
                   ) : doneError ? (
-                    <div className="px-(--split-x) py-3">
+                    <div {...stylex.props(styles.pad)}>
                       <Banner
                         status="error"
                         title="Gagal memuat riwayat alarm"
@@ -632,8 +675,8 @@ export default function Alarms({ id }: { id?: string }) {
           )}
 
           {tab === 'maintenance' && (
-            <div className="h-full overflow-y-auto px-(--split-x) pt-4 pb-6 sm:pt-6 sm:pb-8">
-              <div className="mx-auto max-w-[1440px]"><MaintenanceTab edit={edit} now={now} /></div>
+            <div {...stylex.props(styles.maint)}>
+              <div {...stylex.props(styles.maintIn)}><MaintenanceTab edit={edit} now={now} /></div>
             </div>
           )}
         </div>

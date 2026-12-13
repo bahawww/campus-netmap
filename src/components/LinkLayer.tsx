@@ -1,7 +1,8 @@
 import { Marker, useMap } from 'react-map-gl/maplibre'
 import { linkPath, type Pt } from '../geo'
 import { useDataStore } from '../dataStore'
-import { handle } from '../ui'
+import * as stylex from '@stylexjs/stylex'
+import { handle } from '../styles/kit'
 import { cableSnap, flushFrame, gridPt, markDragEnd, onFrame, useEditor, useEditorStable } from '../editorStore'
 
 // Handle kabel terpilih: seret titik belok, klik titik kecil = tambah belokan, klik dua kali belokan = hapus.
@@ -27,7 +28,7 @@ export default function LinkLayer() {
         const mid: Pt = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]
         return (
           <Marker key={`lm${i}/${path.length}`} longitude={mid[0]} latitude={mid[1]} onClick={(e) => { stop(e); set([...path.slice(1, i + 1), mid, ...path.slice(i + 1, -1)]) }}>
-            <div className={handle.mid} title="Klik: tambah belokan" />
+            <div {...stylex.props(handle.base, handle.noScale, handle.ring, handle.mid)} title="Klik: tambah belokan" />
           </Marker>
         )
       })}
@@ -42,7 +43,7 @@ export default function LinkLayer() {
               set(path.slice(1, -1).map((q, j) => (j === i ? (s.label ? s.p : gridPt(raw)) : q)))
             })
           }}>
-          <div className={handle.vertex} title="Seret: pindah belokan. Klik dua kali: hapus" onDoubleClick={(e) => { e.stopPropagation(); set(path.slice(1, -1).filter((_, j) => j !== i)) }} />
+          <div {...stylex.props(handle.base, handle.ring, handle.vertex)} title="Seret: pindah belokan. Klik dua kali: hapus" onDoubleClick={(e) => { e.stopPropagation(); set(path.slice(1, -1).filter((_, j) => j !== i)) }} />
         </Marker>
       ))}
     </>

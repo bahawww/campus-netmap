@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import * as stylex from '@stylexjs/stylex'
 import { Check, Move, Upload } from '../icons'
 import { useDataStore } from '../dataStore'
 import { Button } from '@astryxdesign/core/Button'
@@ -8,8 +9,13 @@ import { fitPlan, unpin, usePlan, usePlanUpload } from '../plan'
 import { importPlan } from '../planActions'
 import type { Pt } from '../geo'
 import type { Building, FloorPlan } from '../types'
-import { err as errCls, hint, label, range, tools } from '../ui'
+import { kit } from '../styles/kit'
 import { num } from '../format'
+
+const styles = stylex.create({
+  root: { display: 'flex', flexDirection: 'column', gap: '0.375rem' },
+  icon: { width: '1rem', height: '1rem', flexShrink: 0 },
+})
 
 // Isi bagian "Denah latar" (lipatan + lazy-load di Properti lantai). Denah latar per lantai: impor gambar denah, atur posisi/skala/putaran/transparansi, lalu jiplak ruangan di atasnya
 export default function PlanPanel({ building, level }: { building: Building; level: number }) {
@@ -31,36 +37,36 @@ export default function PlanPanel({ building, level }: { building: Building; lev
     if (file) importPlan(building, level, file).catch(() => {}) // ganti gambar: posisi lama dipertahankan; alasan gagal tampil inline dari store
   }
   const fileBtn = (text: string, withIcon = false) => (
-    <Button label={text} variant="secondary" size="md" icon={withIcon ? <Upload aria-hidden="true" className="size-4 shrink-0" /> : undefined} onClick={() => input.current?.click()} />
+    <Button label={text} variant="secondary" size="md" xstyle={kit.toolsItem} icon={withIcon ? <Upload aria-hidden="true" {...stylex.props(styles.icon)} /> : undefined} onClick={() => input.current?.click()} />
   )
 
   const scaleOk = m > 0 && r > 0 && Number.isFinite(m / r)
 
   return (
-    <div className="flex flex-col gap-1.5" data-pending={uploading ? 'pending' : undefined}>
+    <div {...stylex.props(styles.root)} data-pending={uploading ? 'pending' : undefined}>
       {!plan ? <>
-        <p className={hint}>Impor gambar denah (PNG, JPG, WebP) lalu jiplak ruangan di atasnya. Gambar hanya tampil di mode edit. PDF: ekspor dulu halamannya ke PNG.</p>
-        <div className={tools}>{fileBtn('Impor denah…', true)}</div>
+        <p {...stylex.props(kit.hint)}>Impor gambar denah (PNG, JPG, WebP) lalu jiplak ruangan di atasnya. Gambar hanya tampil di mode edit. PDF: ekspor dulu halamannya ke PNG.</p>
+        <div {...stylex.props(kit.tools)}>{fileBtn('Impor denah…', true)}</div>
       </> : <>
         <SwitchRow label="Tampilkan" kbd="U" value={!plan.hidden} onChange={(v) => set({ hidden: !v })} />
         <SwitchRow label="Kunci sudut" value={!!plan.locked} onChange={(v) => set({ locked: v })} />
-        <label className={label}>Transparansi: {Math.round(plan.opacity * 100)}% <input type="range" className={range} min={10} max={100} value={Math.round(plan.opacity * 100)} onChange={(e) => set({ opacity: Number(e.target.value) / 100 })} /></label>
-        <div className={tools}>
-          <Button label={adjust ? 'Selesai geser' : 'Geser denah'} variant={adjust ? 'primary' : 'secondary'} size="md" isDisabled={plan.hidden || plan.locked} icon={adjust ? <Check aria-hidden="true" className="size-4 shrink-0" /> : <Move aria-hidden="true" className="size-4" />} onClick={() => setAdjust(!adjust)} />
-          <Button label="Pas ke gedung" variant="secondary" size="md" isDisabled={plan.locked} onClick={() => setRect(fitPlan(building.outline as Pt[], plan.ratio))} />
+        <label {...stylex.props(kit.label)}>Transparansi: {Math.round(plan.opacity * 100)}% <input type="range" {...stylex.props(kit.range, kit.labelField)} min={10} max={100} value={Math.round(plan.opacity * 100)} onChange={(e) => set({ opacity: Number(e.target.value) / 100 })} /></label>
+        <div {...stylex.props(kit.tools)}>
+          <Button xstyle={kit.toolsItem} label={adjust ? 'Selesai geser' : 'Geser denah'} variant={adjust ? 'primary' : 'secondary'} size="md" isDisabled={plan.hidden || plan.locked} icon={adjust ? <Check aria-hidden="true" {...stylex.props(styles.icon)} /> : <Move aria-hidden="true" size={16} />} onClick={() => setAdjust(!adjust)} />
+          <Button xstyle={kit.toolsItem} label="Pas ke gedung" variant="secondary" size="md" isDisabled={plan.locked} onClick={() => setRect(fitPlan(building.outline as Pt[], plan.ratio))} />
         </div>
-        {plan.corners && <div className={tools}><Button label="Lepas pin sudut" variant="secondary" size="md" isDisabled={plan.locked} onClick={() => setRect({})} /></div>}
-        <p className={hint}>Seret empat titik sudut di peta untuk menyelaraskan gambar (pin sudut). Atau seret berkas gambar ke peta.</p>
-        {adjust && <p className={hint}>Seret di peta untuk menggeser gambar. Objek lain tidak bisa dipilih selama mode ini.</p>}
+        {plan.corners && <div {...stylex.props(kit.tools)}><Button xstyle={kit.toolsItem} label="Lepas pin sudut" variant="secondary" size="md" isDisabled={plan.locked} onClick={() => setRect({})} /></div>}
+        <p {...stylex.props(kit.hint)}>Seret empat titik sudut di peta untuk menyelaraskan gambar (pin sudut). Atau seret berkas gambar ke peta.</p>
+        {adjust && <p {...stylex.props(kit.hint)}>Seret di peta untuk menggeser gambar. Objek lain tidak bisa dipilih selama mode ini.</p>}
         <PropRow label="Lebar"><NumScrub label="" ariaLabel="Lebar denah (m)" value={plan.width} digits={2} step={0.1} unit="m" disabled={plan.locked} onCommit={(v) => { if (v > 0.5 && v < 5000) setRect({ width: v }) }} /></PropRow>
         <PropRow label="Putar"><NumScrub label="" ariaLabel="Putar denah (°)" value={plan.rot} digits={1} step={0.5} unit="°" disabled={plan.locked} onCommit={(v) => setRect({ rot: ((v % 360) + 540) % 360 - 180 })} /></PropRow>
-        <p className={hint}>Kalibrasi skala: ukur satu dinding di gambar dengan penggaris, lalu isi panjang sebenarnya.</p>
+        <p {...stylex.props(kit.hint)}>Kalibrasi skala: ukur satu dinding di gambar dengan penggaris, lalu isi panjang sebenarnya.</p>
         <PropRow label="Terukur"><NumScrub label="" ariaLabel="Panjang terukur (m)" value={m} digits={2} step={0.01} min={0} unit="m" disabled={plan.locked} onCommit={setMeasured} /></PropRow>
         <PropRow label="Sebenarnya"><NumScrub label="" ariaLabel="Panjang sebenarnya (m)" value={r} digits={2} step={0.01} min={0} unit="m" disabled={plan.locked} onCommit={setReal} /></PropRow>
-        <div className={tools}>
-          <Button label={`Terapkan skala${scaleOk ? ` (×${num((r / m), 3)})` : ''}`} variant="secondary" size="md" isDisabled={!scaleOk || plan.locked} onClick={() => { setRect({ width: plan.width * (r / m) }); setMeasured(0); setReal(0) }} />
+        <div {...stylex.props(kit.tools)}>
+          <Button xstyle={kit.toolsItem} label={`Terapkan skala${scaleOk ? ` (×${num((r / m), 3)})` : ''}`} variant="secondary" size="md" isDisabled={!scaleOk || plan.locked} onClick={() => { setRect({ width: plan.width * (r / m) }); setMeasured(0); setReal(0) }} />
         </div>
-        <div className={tools}>
+        <div {...stylex.props(kit.tools)}>
           {fileBtn('Ganti gambar…')}
           <ConfirmAction
             variant="danger"
@@ -75,7 +81,7 @@ export default function PlanPanel({ building, level }: { building: Building; lev
         </div>
       </>}
       <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = '' }} />
-      {err && <p className={errCls}>{err}</p>}
+      {err && <p {...stylex.props(kit.err)}>{err}</p>}
     </div>
   )
 }
