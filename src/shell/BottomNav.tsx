@@ -160,6 +160,6 @@ const s = stylex.create({
     outlineOffset: { default: null, ':focus-visible': 2 },
     outlineColor: { default: null, ':focus-visible': c.accent },
   },
-  subOn: { backgroundColor: c.bg, color: c.fg, boxShadow: '0 1px 3px 0 #0000001a, 0 1px 2px -1px #0000001a' },
+  subOn: { backgroundColor: c.bg, color: c.fg, boxShadow: '0 0 #0000, 0 0 #0000, 0 0 #0000, 0 0 #0000, 0 1px 3px 0 #0000001a, 0 1px 2px -1px #0000001a' },
   subOff: { color: { default: c.muted, ':hover': { default: null, [bp.hover]: c.fg } } },
 })
