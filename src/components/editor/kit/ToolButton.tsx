@@ -2,7 +2,9 @@ import type { MouseEvent } from 'react'
 import { Tooltip } from '@astryxdesign/core/Tooltip'
 import { Kbd } from '@astryxdesign/core/Kbd'
 import type { Icon } from '../../../icons'
-import { cx } from '../../../ui'
+import * as stylex from '@stylexjs/stylex'
+import { bp, c, r } from '../../../styles/app.stylex'
+import { k } from './base'
 
 export interface ToolButtonProps {
   icon: Icon
@@ -30,18 +32,33 @@ export function ToolButton({ icon: Ic, label, kbd, active = false, hasVariants, 
         aria-keyshortcuts={kbd}
         disabled={disabled}
         onClick={onClick}
-        className={cx(
-          'relative grid shrink-0 cursor-pointer place-items-center rounded-ctl transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-accent) disabled:cursor-default disabled:opacity-35 pointer-coarse:size-11',
-          mobile ? 'size-11 snap-start' : 'size-[42px]',
-          active ? 'bg-(--color-accent-fill) text-(--color-on-fill)' : 'text-(--color-muted) enabled:hover:bg-(--color-surface) enabled:hover:text-(--color-fg)',
-        )}
+        {...stylex.props(s.btn, k.colors, k.ring, mobile ? s.mobile : s.desk, active ? s.on : s.off)}
       >
-        <Ic className="size-5" aria-hidden />
-        {showKbd && <span aria-hidden className={cx('absolute right-[3px] bottom-[2px] font-mono leading-none', active ? 'text-(--color-on-fill)/80' : 'text-(--color-subtle)')} style={{ fontSize: 9 }}>{kbd}</span>}
-        {hasVariants && <span aria-hidden className="absolute top-[3px] right-[3px] border-[3px] border-transparent border-t-current border-r-current opacity-55" />}
+        <Ic {...stylex.props(k.i20)} aria-hidden />
+        {showKbd && <span aria-hidden {...stylex.props(s.kbd, active ? s.kbdOn : s.kbdOff)} style={{ fontSize: 9 }}>{kbd}</span>}
+        {hasVariants && <span aria-hidden {...stylex.props(s.tri)} />}
       </button>
   )
   // sentuh: tanpa tooltip hover (di iOS tertinggal menempel setelah diketuk); nama tetap lewat aria-label
   if (mobile) return button
-  return <Tooltip content={<span className="inline-flex items-center gap-2">{label}{showKbd && <Kbd keys={kbd} />}</span>}>{button}</Tooltip>
+  return <Tooltip content={<span {...stylex.props(s.tip)}>{label}{showKbd && <Kbd keys={kbd} />}</span>}>{button}</Tooltip>
 }
+
+const s = stylex.create({
+  btn: {
+    position: 'relative', display: 'grid', flexShrink: 0, placeItems: 'center', borderRadius: r.ctl,
+    cursor: { default: 'pointer', ':disabled': 'default' }, opacity: { default: null, ':disabled': 0.35 },
+  },
+  desk: { width: { default: 42, [bp.coarse]: '2.75rem' }, height: { default: 42, [bp.coarse]: '2.75rem' } },
+  mobile: { width: '2.75rem', height: '2.75rem', scrollSnapAlign: 'start' },
+  on: { backgroundColor: c.accentFill, color: c.onFill },
+  off: {
+    color: { default: c.muted, ':enabled:hover': { default: null, [bp.hover]: c.fg } },
+    backgroundColor: { default: null, ':enabled:hover': { default: null, [bp.hover]: c.surface } },
+  },
+  kbd: { position: 'absolute', right: 3, bottom: 2, fontFamily: 'var(--font-mono)', lineHeight: 1 },
+  kbdOn: { color: 'color-mix(in oklab, var(--color-on-fill) 80%, transparent)' },
+  kbdOff: { color: c.subtle },
+  tri: { position: 'absolute', top: 3, right: 3, borderWidth: 3, borderStyle: 'solid', borderColor: 'transparent', borderTopColor: 'currentColor', borderRightColor: 'currentColor', opacity: 0.55 },
+  tip: { display: 'inline-flex', alignItems: 'center', gap: '0.5rem' },
+})

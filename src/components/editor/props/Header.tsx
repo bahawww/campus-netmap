@@ -1,6 +1,9 @@
 import { useState, type ReactNode } from 'react'
 import { X, type Icon } from '../../../icons'
-import { cx } from '../../../ui'
+import * as stylex from '@stylexjs/stylex'
+import { bp, c, r } from '../../../styles/app.stylex'
+import { fw, t, u } from '../../../styles/ui'
+import { k } from '../kit/base'
 
 // Kepala Properti: ikon jenis + nama yang bisa langsung diketik + ringkasan kecil + lepas pilihan
 export function Header({ icon: Ic, name, nameLabel = 'Nama', placeholder, onName, rename, meta, onClose, form, extra, valid }: {
@@ -26,9 +29,9 @@ export function Header({ icon: Ic, name, nameLabel = 'Nama', placeholder, onName
   if (name !== seen) { setSeen(name); setTxt(name) } // nilai berubah dari luar (undo, kolaborator): ikuti
   const bad = valid ? !valid(txt) : false
   return (
-    <header className="flex items-start gap-2 border-b border-(--color-border) px-3.5 pt-3 pb-2.5">
-      <Ic aria-hidden className="mt-1.5 size-4 shrink-0 text-(--color-accent)" />
-      <div className="min-w-0 flex-1">
+    <header {...stylex.props(s.head)}>
+      <Ic aria-hidden {...stylex.props(k.i16, k.shrink, s.icon)} />
+      <div {...stylex.props(s.body)}>
         {onName ? (
           <input
             aria-label={nameLabel}
@@ -39,17 +42,37 @@ export function Header({ icon: Ic, name, nameLabel = 'Nama', placeholder, onName
             placeholder={placeholder}
             aria-invalid={bad || undefined}
             onChange={(e) => { setTxt(e.target.value); if (!valid || valid(e.target.value)) onName(e.target.value) }}
-            className={cx('-mx-1 h-[30px] w-[calc(100%+0.5rem)] rounded-ctl border border-transparent bg-transparent px-1 font-title text-body text-(--color-fg) transition-colors duration-(--motion-dur-fast) hover:border-(--color-border) focus:border-(--color-accent) aria-invalid:border-(--color-error) focus:bg-(--color-bg) focus-visible:outline-2 focus-visible:outline-(--color-accent) motion-reduce:transition-none pointer-coarse:h-11')}
+            {...stylex.props(s.input, fw.title, t.body, k.colorsFast, k.ring0, bad && s.bad)}
           />
-        ) : <h2 className="truncate py-1 font-title text-body text-(--color-fg)" title={name}>{name}</h2>}
-        {meta && <p className="text-caption text-pretty break-words text-(--color-muted) tabular-nums">{meta}</p>}
+        ) : <h2 {...stylex.props(u.truncate, s.h2, fw.title, t.body)} title={name}>{name}</h2>}
+        {meta && <p {...stylex.props(t.caption, s.meta)}>{meta}</p>}
         {extra}
       </div>
       {onClose && (
-        <button type="button" aria-label="Lepas pilihan" title="Lepas pilihan (Esc)" onClick={onClose} className="grid size-[30px] shrink-0 cursor-pointer place-items-center rounded-ctl text-(--color-muted) hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-(--color-accent) pointer-coarse:size-11">
-          <X aria-hidden className="size-4" />
+        <button type="button" aria-label="Lepas pilihan" title="Lepas pilihan (Esc)" onClick={onClose} {...stylex.props(s.close, k.ring0)}>
+          <X aria-hidden {...stylex.props(k.i16)} />
         </button>
       )}
     </header>
   )
 }
+
+const s = stylex.create({
+  head: { display: 'flex', alignItems: 'flex-start', gap: '0.5rem', borderBottomWidth: 1, borderBottomStyle: 'solid', borderColor: c.border, paddingInline: '0.875rem', paddingTop: '0.75rem', paddingBottom: '0.625rem' },
+  icon: { marginTop: '0.375rem', color: c.accent },
+  body: { minWidth: 0, flex: 1 },
+  input: {
+    marginInline: '-0.25rem', height: { default: 30, [bp.coarse]: '2.75rem' }, width: 'calc(100% + 0.5rem)', borderRadius: r.ctl, borderWidth: 1, borderStyle: 'solid',
+    backgroundColor: { default: 'transparent', ':focus': c.bg }, paddingInline: '0.25rem', color: c.fg,
+    borderColor: { default: 'transparent', ':hover': { default: null, [bp.hover]: c.border }, ':focus': c.accent },
+  },
+  // aria-invalid menang atas hover dan fokus (urutan CSS Tailwind lama)
+  bad: { borderColor: c.error },
+  h2: { paddingBlock: '0.25rem', color: c.fg },
+  meta: { textWrap: 'pretty', overflowWrap: 'break-word', color: c.muted, fontVariantNumeric: 'tabular-nums' },
+  close: {
+    display: 'grid', width: { default: 30, [bp.coarse]: '2.75rem' }, height: { default: 30, [bp.coarse]: '2.75rem' }, flexShrink: 0, cursor: 'pointer', placeItems: 'center',
+    borderRadius: r.ctl, color: c.muted,
+    backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface } },
+  },
+})
