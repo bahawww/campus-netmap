@@ -1,5 +1,6 @@
 import * as stylex from '@stylexjs/stylex'
-import { bp, c, r } from '../../../styles/app.stylex'
+import { IconButton } from '@astryxdesign/core/IconButton'
+import { bp } from '../../../styles/app.stylex'
 import { k as kb } from '../kit/base'
 import { lazy, useState } from 'react'
 import { useAutoNumberOpen } from '../../../autoNumberActions'
@@ -58,7 +59,7 @@ export function MultiProps({ ctx }: { ctx: EditorCtx }) {
         <PropSection title="Rata & sebar">
           <div role="group" aria-label="Rata & sebar" {...stylex.props(ps.arrange)}>
             {ARRANGE.map(([k, Ic, t]) => (
-              <button key={k} type="button" aria-label={t} title={t} disabled={k.startsWith('dist') && nAr < 3} onClick={() => ed.arrange(k)} {...stylex.props(ps.iconBtn, kb.colorsFast, kb.ring0)}><Ic aria-hidden {...stylex.props(kb.i16)} /></button>
+              <IconButton key={k} label={t} variant="ghost" size="sm" isDisabled={k.startsWith('dist') && nAr < 3} onClick={() => ed.arrange(k)} xstyle={ps.touch} icon={<Ic aria-hidden {...stylex.props(kb.i16)} />} />
             ))}
           </div>
           {sel.length > 1 && <>
@@ -102,16 +103,5 @@ export function MultiProps({ ctx }: { ctx: EditorCtx }) {
 const ps = stylex.create({
   narrow: { marginTop: '0.375rem', display: 'flex', flexWrap: 'wrap', gap: '0.25rem' },
   arrange: { display: 'flex', flexWrap: 'nowrap', alignItems: 'center', justifyContent: 'space-between' },
-  iconBtn: {
-    display: 'grid',
-    width: { default: 30, [bp.coarse]: '2.75rem' },
-    height: { default: 30, [bp.coarse]: '2.75rem' },
-    flexShrink: 0,
-    placeItems: 'center',
-    cursor: { default: 'pointer', ':disabled': 'default' },
-    borderRadius: r.ctl,
-    color: c.fg,
-    backgroundColor: { default: null, ':enabled:hover': { default: null, [bp.hover]: c.surface } },
-    opacity: { default: null, ':disabled': 0.4 },
-  },
+  touch: { minHeight: { default: null, [bp.coarse]: '2.75rem' }, minWidth: { default: null, [bp.coarse]: '2.75rem' } },
 })
