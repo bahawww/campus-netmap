@@ -222,7 +222,7 @@ const makePinEl = (p: Pin3d): HTMLButtonElement => {
   btn.style.borderRadius = r.pill
   btn.style.border = `2px solid ${p.bg}`
   btn.style.background = p.color
-  btn.style.boxShadow = p.selected ? '0 0 0 2px var(--color-accent)' : 'var(--shadow-float)'
+  btn.style.boxShadow = p.selected ? '0 0 0 2px var(--color-accent)' : 'var(--elev-float)'
   btn.style.opacity = p.resolved ? '0.65' : '1'
   btn.style.padding = '0'
   btn.style.display = 'flex'
