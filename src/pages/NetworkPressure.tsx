@@ -19,9 +19,60 @@ import type { Range } from '../metrics/types'
 import { capacity } from '../ports'
 import { devicePath, onLinkClick, useQueryState } from '../router'
 import { Meta, Ticker } from '../components/Row'
-import { cx } from '../ui'
+import * as stylex from '@stylexjs/stylex'
+import { bp, c, motion, r } from '../styles/app.stylex'
+import { fw, t, u, withClass } from '../styles/ui'
 import { Panel, RouterLink, StatusText } from '../components/Panel'
 import { num, pct, THIN_SP } from '../format'
+
+const styles = stylex.create({
+  shrink0: { flexShrink: 0 },
+  fg: { color: c.fg },
+  muted: { color: c.muted },
+  tabular: { fontVariantNumeric: 'tabular-nums' },
+  minW0: { minWidth: 0 },
+  nowrap: { whiteSpace: 'nowrap' },
+  col: { display: 'flex', flexDirection: 'column' },
+  tabCol: { display: 'flex', flex: 1, flexDirection: 'column' },
+  tabCol3: { display: 'flex', flex: 1, flexDirection: 'column', gap: '0.75rem' },
+  skel: { display: 'flex', flexDirection: 'column', gap: '0.75rem', paddingBlock: '0.5rem' },
+  linkList: { display: 'flex', flexDirection: 'column', gap: '1rem', paddingBlock: '0.25rem' },
+  linkItem: { display: 'flex', flexDirection: 'column', gap: '0.5rem' },
+  between: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' },
+  relative: { position: 'relative' },
+  marker: { pointerEvents: 'none', position: 'absolute', top: '-0.125rem', bottom: '-0.125rem', left: '85%', width: 1, backgroundColor: c.fg },
+  portItem: { paddingTop: { default: '0.5rem', ':first-child': 0 }, paddingBottom: '0.5rem' },
+  rowLink: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: '0.75rem',
+    borderRadius: r.ctl,
+    paddingBlock: '0.125rem',
+    transitionProperty: 'background-color',
+    transitionDuration: motion.fast,
+    transitionTimingFunction: motion.ease,
+    backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface2 } },
+    outlineStyle: { default: null, ':focus-visible': 'solid' },
+    outlineWidth: { default: null, ':focus-visible': 2 },
+    outlineColor: { default: null, ':focus-visible': c.accent },
+    outlineOffset: { default: null, ':focus-visible': 2 },
+  },
+  grow: { minWidth: 0, flex: 1 },
+  bldBlock: { display: 'flex', flexDirection: 'column', gap: '0.25rem', paddingTop: '0.75rem' },
+  topPad: { paddingTop: '0.75rem' },
+  dlRow: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', paddingBlock: '0.25rem' },
+  baseline: { display: 'flex', alignItems: 'baseline', gap: '0.75rem' },
+  spofRow: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', paddingBlock: '0.5rem' },
+  underlineHover: { textDecorationLine: { default: null, ':hover': { default: null, [bp.hover]: 'underline' } } },
+  section: { display: 'flex', flexDirection: 'column', gap: '1rem' },
+  sectionHead: { display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: '0.75rem' },
+  sectionTitles: { display: 'flex', minWidth: 0, flex: '1 1 16rem', flexDirection: 'column', gap: '0.125rem' },
+  range: { display: 'flex', width: { default: '100%', [bp.sm]: 'auto' } },
+  grid: { display: 'grid', gridTemplateColumns: { default: 'repeat(1, minmax(0, 1fr))', [bp.xl]: 'repeat(12, minmax(0, 1fr))' }, gap: '1rem' },
+  span7: { gridColumn: { default: null, [bp.xl]: 'span 7 / span 7' } },
+  span5: { gridColumn: { default: null, [bp.xl]: 'span 5 / span 5' } },
+})
 
 // Ambang utilisasi link backbone yang dianggap padat (persen)
 const LINK_WARN_PCT = 85
@@ -59,9 +110,9 @@ export function RangeControl({ block = false }: { block?: boolean }) {
   )
 }
 
-const arrow = <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
+const arrow = <ArrowRight aria-hidden="true" size={16} {...stylex.props(styles.shrink0)} />
 
-export function ThroughputCard({ className }: { className?: string }) {
+export function ThroughputCard({ className, xstyle }: { className?: string; xstyle?: stylex.StyleXStyles }) {
   const range = useMetrics((s) => s.range)
   const t = useMetrics((s) => s.throughput[range])
   const metricsErr = useMetrics((s) => s.error)
@@ -79,6 +130,7 @@ export function ThroughputCard({ className }: { className?: string }) {
   return (
     <Panel
       className={className}
+      xstyle={xstyle}
       title="Throughput router core"
       subtitle={RANGE_SUB[range]}
       meta={
@@ -90,12 +142,12 @@ export function ThroughputCard({ className }: { className?: string }) {
       }
       footer={
         // Selagi memuat, strip footer sudah ada setinggi satu baris caption: kartu tidak memanjang saat data tiba (CLS)
-        t ? <Meta className="tabular-nums" items={[`Puncak ${num(t.peak.value, 1)}${THIN_SP}Gbps ${range === '7d' ? `hari ${t.peak.at}` : `pukul ${t.peak.at}`}`, 'Sumbu Y mulai dari 0']} />
+        t ? <Meta xstyle={styles.tabular} items={[`Puncak ${num(t.peak.value, 1)}${THIN_SP}Gbps ${range === '7d' ? `hari ${t.peak.at}` : `pukul ${t.peak.at}`}`, 'Sumbu Y mulai dari 0']} />
           : <Skeleton width={224} height={16} radius={2} />
       }
     >
       {t ? (
-        <div className="fade-in">
+        <div {...stylex.props(u.fadeIn)}>
           <AreaChart
             title="Throughput router core"
             labels={t.labels}
@@ -114,7 +166,7 @@ export function ThroughputCard({ className }: { className?: string }) {
           skeleton={
             <div role="status" aria-label="Memuat grafik throughput">
               <Skeleton width="100%" height={220} radius={2} />
-              <span className="sr-only">Memuat grafik throughput…</span>
+              <span {...stylex.props(u.srOnly)}>Memuat grafik throughput…</span>
             </div>
           }
         />
@@ -126,7 +178,7 @@ export function ThroughputCard({ className }: { className?: string }) {
 type InfraTab = 'link' | 'port' | 'spof'
 
 // Menyatukan Link backbone, Kapasitas port, dan Risiko SPOF ke 1 wadah 5-kolom agar baris 7/5 seimbang tanpa sel yatim.
-export function InfraPressureCard({ className }: { className?: string }) {
+export function InfraPressureCard({ className, xstyle }: { className?: string; xstyle?: stylex.StyleXStyles }) {
   const [tab, setTab] = useState<InfraTab>('link')
   const links = useMetrics((s) => s.links)
   const metricsErr = useMetrics((s) => s.error)
@@ -155,6 +207,7 @@ export function InfraPressureCard({ className }: { className?: string }) {
   return (
     <Panel
       className={className}
+      xstyle={xstyle}
       title="Tekanan infrastruktur"
       subtitle="Utilisasi backbone, kapasitas port, dan titik tunggal"
       footer={
@@ -189,7 +242,7 @@ export function InfraPressureCard({ className }: { className?: string }) {
         />
       </TabList>
 
-      <TabPanel id="link" value={tab} idPrefix="overview-infra" className="flex flex-1 flex-col">
+      <TabPanel id="link" value={tab} idPrefix="overview-infra" xstyle={styles.tabCol}>
         {!links ? (
           <DataState
             label="utilisasi link"
@@ -197,27 +250,27 @@ export function InfraPressureCard({ className }: { className?: string }) {
             error={metricsErr}
             onRetry={() => void refreshMetrics()}
             skeleton={
-              <div role="status" aria-label="Memuat utilisasi link" className="flex flex-col gap-3 py-2">
+              <div role="status" aria-label="Memuat utilisasi link" {...stylex.props(styles.skel)}>
                 {[0, 1, 2].map((i) => <Skeleton key={i} width="100%" height={44} radius={2} />)}
-                <span className="sr-only">Memuat utilisasi link…</span>
+                <span {...stylex.props(u.srOnly)}>Memuat utilisasi link…</span>
               </div>
             }
           />
         ) : !topLinks.length ? (
           <EmptyState isCompact title="Belum ada link backbone" description="Tambahkan koneksi ke router core pada peta." />
         ) : (
-          <ul className="fade-in flex flex-col gap-4 py-1">
+          <ul {...stylex.props(u.fadeIn, styles.linkList)}>
             {/* H3: ambang ditulis sekali di sini dan digambar sebagai garis tipis di setiap bar, bukan diulang di tiap baris */}
-            <li className="text-caption text-(--color-muted)">Garis tegak pada bar = ambang peringatan {pct(LINK_WARN_PCT, 0)}</li>
+            <li {...stylex.props(t.caption, styles.muted)}>Garis tegak pada bar = ambang peringatan {pct(LINK_WARN_PCT, 0)}</li>
             {topLinks.map((l) => (
-              <li key={l.id} className="flex flex-col gap-2">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="min-w-0 truncate text-body text-(--color-fg)" title={l.name}>{l.name}</span>
-                  <span className={cx('shrink-0 whitespace-nowrap text-body tabular-nums text-(--color-fg)', l.utilPct > LINK_WARN_PCT && 'font-title')}><Ticker value={pct(l.utilPct, 0)} /></span>
+              <li key={l.id} {...stylex.props(styles.linkItem)}>
+                <div {...stylex.props(styles.between)}>
+                  <span {...stylex.props(styles.minW0, u.truncate, t.body, styles.fg)} title={l.name}>{l.name}</span>
+                  <span {...stylex.props(styles.shrink0, styles.nowrap, t.body, styles.tabular, styles.fg, l.utilPct > LINK_WARN_PCT && fw.title)}><Ticker value={pct(l.utilPct, 0)} /></span>
                 </div>
-                <div className="relative">
+                <div {...stylex.props(styles.relative)}>
                   <ProgressBar value={l.utilPct} variant={l.utilPct > LINK_WARN_PCT ? 'warning' : 'neutral'} label={`Utilisasi ${l.name}${l.utilPct > LINK_WARN_PCT ? ', di atas ambang' : ''}`} isLabelHidden />
-                  <span aria-hidden="true" className="pointer-events-none absolute -inset-y-0.5 left-[85%] w-px bg-(--color-fg)" />
+                  <span aria-hidden="true" {...stylex.props(styles.marker)} />
                 </div>
                 <Text type="supporting" color="secondary">{l.note}</Text>
               </li>
@@ -226,7 +279,7 @@ export function InfraPressureCard({ className }: { className?: string }) {
         )}
       </TabPanel>
 
-      <TabPanel id="port" value={tab} idPrefix="overview-infra" className="flex flex-1 flex-col gap-3">
+      <TabPanel id="port" value={tab} idPrefix="overview-infra" xstyle={styles.tabCol3}>
         {!cap ? (
           <DataState
             label="kapasitas port"
@@ -234,25 +287,25 @@ export function InfraPressureCard({ className }: { className?: string }) {
             error={dataErr}
             onRetry={retryData}
             skeleton={
-              <div role="status" aria-label="Memuat kapasitas port" className="flex flex-col gap-3 py-2">
+              <div role="status" aria-label="Memuat kapasitas port" {...stylex.props(styles.skel)}>
                 {[0, 1, 2].map((i) => <Skeleton key={i} width="100%" height={40} radius={2} />)}
-                <span className="sr-only">Memuat kapasitas port…</span>
+                <span {...stylex.props(u.srOnly)}>Memuat kapasitas port…</span>
               </div>
             }
           />
         ) : (
           <>
             {cap.tight.length > 0 ? (
-              <ul className="fade-in flex flex-col divide-rule">
+              <ul {...withClass('nm-divide-rule', stylex.props(u.fadeIn, styles.col))}>
                 {cap.tight.slice(0, 4).map(({ dev, use }) => (
-                  <li key={dev.id} className="py-2 first:pt-0">
+                  <li key={dev.id} {...stylex.props(styles.portItem)}>
                     <a
                       href={devicePath(dev.id)}
                       onClick={(e) => onLinkClick(e)}
-                      className="flex items-center justify-between gap-3 rounded-ctl py-0.5 transition-[background-color] duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface-2) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2"
+                      {...stylex.props(styles.rowLink)}
                     >
-                      <span className="min-w-0 flex-1 truncate text-body text-(--color-fg)" title={dev.name}>{dev.name}</span>
-                      <span className="shrink-0 whitespace-nowrap text-caption tabular-nums text-(--color-muted)">
+                      <span {...stylex.props(styles.grow, u.truncate, t.body, styles.fg)} title={dev.name}>{dev.name}</span>
+                      <span {...stylex.props(styles.shrink0, styles.nowrap, t.caption, styles.tabular, styles.muted)}>
                         {use.over ? `${use.used}/${use.total} lebih` : `sisa ${use.free}/${use.total}`}
                       </span>
                       <StatusText tone={use.over ? 'down' : 'warning'} label={use.over ? 'Penuh' : 'Sempit'} />
@@ -265,13 +318,13 @@ export function InfraPressureCard({ className }: { className?: string }) {
             )}
 
             {cap.buildings.length > 0 && (
-              <div className="flex flex-col gap-1 rule-t pt-3">
+              <div {...stylex.props(styles.col, u.ruleT, styles.bldBlock)}>
                 <Text type="supporting" color="secondary">Port bebas per gedung</Text>
-                <dl className="flex flex-col">
+                <dl {...stylex.props(styles.col)}>
                   {cap.buildings.slice(0, 4).map((b) => (
-                    <div key={b.id} className="flex items-center justify-between gap-3 py-1">
-                      <dt className="min-w-0 truncate text-body text-(--color-fg)" title={b.name}>{b.name}</dt>
-                      <dd className="shrink-0 whitespace-nowrap text-body tabular-nums text-(--color-muted)">{b.free}/{b.total}</dd>
+                    <div key={b.id} {...stylex.props(styles.dlRow)}>
+                      <dt {...stylex.props(styles.minW0, u.truncate, t.body, styles.fg)} title={b.name}>{b.name}</dt>
+                      <dd {...stylex.props(styles.shrink0, styles.nowrap, t.body, styles.tabular, styles.muted)}>{b.free}/{b.total}</dd>
                     </div>
                   ))}
                 </dl>
@@ -279,7 +332,7 @@ export function InfraPressureCard({ className }: { className?: string }) {
             )}
 
             {cap.missing.length > 0 && (
-              <div className="rule-t pt-3">
+              <div {...stylex.props(u.ruleT, styles.topPad)}>
                 <Text type="supporting" color="secondary">
                   Belum diisi kapasitas port: {cap.missing.slice(0, 3).map((p) => p.name).join(', ')}
                   {cap.missing.length > 3 ? ` (+${cap.missing.length - 3} lainnya)` : ''}
@@ -290,7 +343,7 @@ export function InfraPressureCard({ className }: { className?: string }) {
         )}
       </TabPanel>
 
-      <TabPanel id="spof" value={tab} idPrefix="overview-infra" className="flex flex-1 flex-col gap-3">
+      <TabPanel id="spof" value={tab} idPrefix="overview-infra" xstyle={styles.tabCol3}>
         {!risks ? (
           <DataState
             label="analisis SPOF"
@@ -298,10 +351,10 @@ export function InfraPressureCard({ className }: { className?: string }) {
             error={dataErr}
             onRetry={retryData}
             skeleton={
-              <div role="status" aria-label="Memuat analisis SPOF" className="flex flex-col gap-3 py-2">
+              <div role="status" aria-label="Memuat analisis SPOF" {...stylex.props(styles.skel)}>
                 <Skeleton width={144} height={36} radius={2} />
                 <Skeleton width="100%" height={40} radius={2} />
-                <span className="sr-only">Memuat analisis SPOF…</span>
+                <span {...stylex.props(u.srOnly)}>Memuat analisis SPOF…</span>
               </div>
             }
           />
@@ -313,23 +366,23 @@ export function InfraPressureCard({ className }: { className?: string }) {
           />
         ) : (
           <>
-            <div className="fade-in flex items-baseline gap-3">
+            <div {...stylex.props(u.fadeIn, styles.baseline)}>
               <Text type="large" weight="semibold" hasTabularNumbers><Ticker value={risks.length} /></Text>
               <Text type="body" color="secondary">
                 {spofDevs} perangkat, {risks.length - spofDevs} kabel tanpa jalur cadangan
               </Text>
             </div>
-            <ul className="flex flex-col divide-rule">
+            <ul {...withClass('nm-divide-rule', stylex.props(styles.col))}>
               {risks.slice(0, 4).map((r) => (
-                <li key={`${r.kind}-${r.id}`} className="flex items-center justify-between gap-3 py-2">
+                <li key={`${r.kind}-${r.id}`} {...stylex.props(styles.spofRow)}>
                   {r.kind === 'device' ? (
-                    <a href={devicePath(r.id)} onClick={(e) => onLinkClick(e)} title={r.label} className="min-w-0 truncate text-body text-(--color-fg) hover:underline">
+                    <a href={devicePath(r.id)} onClick={(e) => onLinkClick(e)} title={r.label} {...stylex.props(styles.minW0, u.truncate, t.body, styles.fg, styles.underlineHover)}>
                       {r.label}
                     </a>
                   ) : (
-                    <span className="min-w-0 truncate text-body text-(--color-fg)" title={r.label}>{r.label}</span>
+                    <span {...stylex.props(styles.minW0, u.truncate, t.body, styles.fg)} title={r.label}>{r.label}</span>
                   )}
-                  <span className="shrink-0 whitespace-nowrap text-caption tabular-nums text-(--color-muted)">{r.isolated} terisolasi</span>
+                  <span {...stylex.props(styles.shrink0, styles.nowrap, t.caption, styles.tabular, styles.muted)}>{r.isolated} terisolasi</span>
                 </li>
               ))}
             </ul>
@@ -343,17 +396,17 @@ export function InfraPressureCard({ className }: { className?: string }) {
 // Bagian di Pemantauan: judul bagian dan rentang waktu, lalu dua kartu yang berdampingan mulai xl (7/5)
 export function TrafficSection() {
   return (
-    <section aria-labelledby="trafik-kapasitas" className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex min-w-0 flex-[1_1_16rem] flex-col gap-0.5">
-          <h2 id="trafik-kapasitas" className="text-title font-title text-(--color-fg)">Trafik dan kapasitas</h2>
+    <section aria-labelledby="trafik-kapasitas" {...stylex.props(styles.section)}>
+      <div {...stylex.props(styles.sectionHead)}>
+        <div {...stylex.props(styles.sectionTitles)}>
+          <h2 id="trafik-kapasitas" {...stylex.props(t.title, fw.title, styles.fg)}>Trafik dan kapasitas</h2>
           <Text type="supporting" color="secondary">Throughput router core, utilisasi backbone, kapasitas port, dan titik tunggal.</Text>
         </div>
-        <span className="flex w-full sm:w-auto"><RangeControl block /></span>
+        <span {...stylex.props(styles.range)}><RangeControl block /></span>
       </div>
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-        <ThroughputCard className="xl:col-span-7" />
-        <InfraPressureCard className="xl:col-span-5" />
+      <div {...stylex.props(styles.grid)}>
+        <ThroughputCard xstyle={styles.span7} />
+        <InfraPressureCard xstyle={styles.span5} />
       </div>
     </section>
   )
