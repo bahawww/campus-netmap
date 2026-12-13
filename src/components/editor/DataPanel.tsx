@@ -29,7 +29,7 @@ export default function DataPanel({ ctx }: { ctx: EditorCtx }) {
         <Button label="Kembali" variant="ghost" size="sm" xstyle={s.back} icon={<ArrowLeft aria-hidden="true" {...stylex.props(s.arrow)} />} onClick={() => setShowData(false)} />
         <span {...stylex.props(t.caption, fw.title, s.fg)}>Data &amp; riwayat</span>
       </div>
-      <h2 {...stylex.props(kit.h2, s.h2)}>Ekspor &amp; impor</h2>
+      <h2 {...stylex.props(kit.h2)}>Ekspor &amp; impor</h2>
       <div {...stylex.props(kit.tools)}>
         <Button xstyle={s.tool} label="Ekspor JSON" variant="secondary" size="md" onClick={() => {
           const a = document.createElement('a')
@@ -84,7 +84,6 @@ const s = stylex.create({
   back: { marginLeft: '-0.375rem' },
   arrow: { width: '1rem', height: '1rem', flexShrink: 0 },
   fg: { color: c.fg },
-  h2: { marginTop: 0 },
   tool: { flex: 1, minHeight: { default: null, [bp.coarse]: '2.75rem' } },
   file: {
     display: 'inline-flex', height: { default: '2rem', [bp.coarse]: '2.75rem' }, flex: 1, cursor: 'pointer', alignItems: 'center', justifyContent: 'center',
