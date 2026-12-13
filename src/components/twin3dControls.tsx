@@ -188,6 +188,7 @@ export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, on
   }
 
   if (!open) {
+    // native: pil kaca pembuka panel, bukan tombol aksi biasa
     return (
       <button
         type="button"
@@ -221,6 +222,7 @@ export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, on
         <SegmentedControl size="sm" label="Mode tampilan lantai" value={mode} onChange={(v) => onMode(v as ViewMode)}>
           {VIEW_MODES.map((m) => <SegmentedControlItem key={m.value} value={m.value} label={m.label} />)}
         </SegmentedControl>
+        {/* native: tombol ikon kecil di baris segmen; chip bilah alat (btn) di bawah juga tetap native */}
         <button
           type="button"
           aria-label="Tutup kontrol 3D"

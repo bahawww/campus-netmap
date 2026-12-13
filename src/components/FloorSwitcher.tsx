@@ -78,6 +78,7 @@ export default function FloorSwitcher({ floors, right, below, mobileEdit }: { fl
         ))}
       </select>
       <div {...stylex.props(styles.list)}>
+      {/* native: ubin lantai (segmen bergaya, aria-pressed) */}
       {[...floors].reverse().map((f) => (
         <button
           key={f.level}

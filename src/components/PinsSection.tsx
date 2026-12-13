@@ -7,7 +7,7 @@ import { fmtAgo } from '../live'
 import { filterPins, usePinUi, type SpatialPin } from '../pins'
 import { useMapStore } from '../store'
 import * as stylex from '@stylexjs/stylex'
-import { bp, c, r } from '../styles/app.stylex'
+import { c, r } from '../styles/app.stylex'
 import { kit } from '../styles/kit'
 import { t, fw, u } from '../styles/ui'
 import { Badge } from '@astryxdesign/core/Badge'
@@ -22,14 +22,6 @@ const styles = stylex.create({
   title: { display: 'flex', alignItems: 'center', gap: '0.375rem', color: c.muted },
   icon: { width: 14, height: 14, flexShrink: 0 },
   tools: { display: 'flex', alignItems: 'center', gap: '0.25rem' },
-  toggle: {
-    cursor: 'pointer',
-    borderRadius: r.ctl,
-    paddingInline: '0.375rem',
-    paddingBlock: '0.125rem',
-    color: { default: c.muted, ':hover': { default: c.muted, [bp.hover]: c.fg } },
-    backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface } },
-  },
   placing: {
     marginBottom: '0.5rem',
     borderRadius: r.ctl,
@@ -89,13 +81,7 @@ export default function PinsSection({ data }: { data: Data }) {
         </div>
         <div {...stylex.props(styles.tools)}>
           {totalScope > openCount && (
-            <button
-              type="button"
-              {...stylex.props(styles.toggle, t.micro)}
-              onClick={() => setShowResolved((v) => !v)}
-            >
-              {showResolved ? 'Aktif saja' : `Semua (${totalScope})`}
-            </button>
+            <Button label={showResolved ? 'Aktif saja' : `Semua (${totalScope})`} type="button" variant="ghost" size="sm" onClick={() => setShowResolved((v) => !v)} />
           )}
         </div>
       </div>
