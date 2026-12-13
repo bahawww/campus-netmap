@@ -5,7 +5,9 @@ import { useIssues } from '../../checks'
 import { useEditor } from '../../editorStore'
 import { useEditorLayers } from '../../editorLayers'
 import { resetLayers, setLayer } from '../../editorLayerActions'
-import { cx } from '../../ui'
+import * as stylex from '@stylexjs/stylex'
+import { bp, c, r } from '../../styles/app.stylex'
+import { fw, t, u } from '../../styles/ui'
 import { type EditorCtx } from './ctx'
 import CheckTab from './CheckTab'
 import { Tree } from './lapisan/Tree'
@@ -78,27 +80,28 @@ export default function Lapisan({ ctx, noCheck }: { ctx: EditorCtx; noCheck?: bo
 
   const errs = issues.filter((x) => x.sev === 'err').length
   return (
-    <section aria-label="Lapisan" className="flex h-full min-h-0 flex-col text-body">
+    <section aria-label="Lapisan" {...stylex.props(styles.root, t.body)}>
       {view === 'issues' ? (
         <>
-          <header className="flex h-10 shrink-0 items-center gap-1 border-b border-(--color-border) px-2">
-            <button type="button" onClick={() => setView('tree')} className="flex h-7 cursor-pointer items-center gap-1.5 rounded-ctl px-1.5 text-caption text-(--color-fg) hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-(--color-accent) pointer-coarse:min-h-11">
-              <ArrowLeft aria-hidden className="size-4" /> Lapisan
+          <header {...stylex.props(styles.headBack)}>
+            {/* native: baris tombol kembali rapat 28 px; Button Astryx lebih lebar dan bergeser */}
+            <button type="button" onClick={() => setView('tree')} {...stylex.props(styles.back, t.caption)}>
+              <ArrowLeft aria-hidden size={16} /> Lapisan
             </button>
           </header>
-          <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2"><CheckTab ctx={ctx} /></div>
+          <div {...stylex.props(styles.issuesBody)}><CheckTab ctx={ctx} /></div>
         </>
       ) : (
         <>
-          <header className="flex h-10 shrink-0 items-center gap-2 px-3">
-            <h2 className="m-0 min-w-0 flex-1 truncate font-title text-caption text-(--color-fg)" title={bmode ? 'Gedung' : `Lapisan · ${building.name}, ${floorName}`}>
-              {bmode ? 'Gedung' : <>Lapisan <span className="text-(--color-muted)">· {floorName}</span></>}
+          <header {...stylex.props(styles.head)}>
+            <h2 {...stylex.props(styles.h2, u.truncate, fw.title, t.caption)} title={bmode ? 'Gedung' : `Lapisan · ${building.name}, ${floorName}`}>
+              {bmode ? 'Gedung' : <>Lapisan <span {...stylex.props(styles.muted)}>· {floorName}</span></>}
             </h2>
-            <span className="shrink-0 font-mono text-micro tabular-nums text-(--color-muted)" title={bmode ? 'jumlah gedung' : 'objek di lantai ini'}>{bmode ? data.buildings.length : objCount}</span>
+            <span {...stylex.props(styles.count, t.micro)} title={bmode ? 'jumlah gedung' : 'objek di lantai ini'}>{bmode ? data.buildings.length : objCount}</span>
           </header>
           {!bmode && (
-            <label className="mx-2 mb-1.5 flex h-8 shrink-0 items-center gap-2 rounded-ctl border border-(--color-border) bg-(--color-bg) px-2 focus-within:outline-2 focus-within:outline-(--color-accent) pointer-coarse:h-11">
-              <Search aria-hidden className="size-4 shrink-0 text-(--color-muted)" />
+            <label {...stylex.props(styles.search)}>
+              <Search aria-hidden {...stylex.props(styles.searchIcon)} />
               <input
                 ref={searchRef}
                 type="search"
@@ -108,14 +111,14 @@ export default function Lapisan({ ctx, noCheck }: { ctx: EditorCtx; noCheck?: bo
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Escape' && query) { e.stopPropagation(); setQuery('') } }}
-                className="min-w-0 flex-1 bg-transparent text-caption text-(--color-fg) outline-none placeholder:text-(--color-subtle)"
+                {...stylex.props(styles.searchInput, t.caption)}
               />
               {!query && <Kbd keys="/" />}
             </label>
           )}
-          <div className="min-h-0 flex-1 overflow-y-auto px-1 pb-2">
+          <div {...stylex.props(styles.scroll)}>
             {q && !bmode && !nodes.length
-              ? <p className="px-2 py-3 text-caption text-(--color-muted)">Tidak ada yang cocok di semua gedung.</p>
+              ? <p {...stylex.props(styles.empty, t.caption)}>Tidak ada yang cocok di semua gedung.</p>
               : <Tree label={bmode ? 'Daftar gedung' : q ? 'Hasil cari' : `Objek ${floorName}`} nodes={nodes} selected={selected} onActivate={activate} onToggle={(n) => toggle(n.key)} onEye={bmode || q ? undefined : onEye} onLock={bmode || q ? undefined : onLock} />}
           </div>
           {/* desktop: daftar masalah pindah ke chip di bilah atas */}
@@ -123,13 +126,10 @@ export default function Lapisan({ ctx, noCheck }: { ctx: EditorCtx; noCheck?: bo
           <button
               type="button"
               onClick={() => setView('issues')}
-              className={cx(
-                'flex h-9 shrink-0 cursor-pointer items-center gap-2 border-t border-(--color-border) px-3 text-left text-caption hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-(--color-accent) pointer-coarse:h-11',
-                issues.length ? (errs ? 'text-(--color-error)' : 'text-(--color-warning)') : 'text-(--color-muted)',
-              )}
+              {...stylex.props(styles.foot, t.caption, issues.length ? (errs ? styles.footErr : styles.footWarn) : styles.footOk)}
             >
-              {issues.length ? <CircleAlert aria-hidden className="size-4 shrink-0" /> : <CheckCircle2 aria-hidden className="size-4 shrink-0 text-(--color-success)" />}
-              <span className="min-w-0 flex-1 truncate">{issues.length ? <>Periksa denah · <span className="tabular-nums">{issues.length}</span> masalah</> : 'Denah bersih'}</span>
+              {issues.length ? <CircleAlert aria-hidden size={16} {...stylex.props(styles.shrink)} /> : <CheckCircle2 aria-hidden size={16} {...stylex.props(styles.shrink, styles.ok)} />}
+              <span {...stylex.props(styles.footText, u.truncate)}>{issues.length ? <>Periksa denah · <span {...stylex.props(styles.tabular)}>{issues.length}</span> masalah</> : 'Denah bersih'}</span>
             </button>
           )}
         </>
@@ -137,3 +137,75 @@ export default function Lapisan({ ctx, noCheck }: { ctx: EditorCtx; noCheck?: bo
     </section>
   )
 }
+
+const ring = { outlineStyle: { default: null, ':focus-visible': 'solid' }, outlineWidth: { default: null, ':focus-visible': 2 }, outlineColor: { default: null, ':focus-visible': c.accent } } as const
+
+const styles = stylex.create({
+  root: { display: 'flex', height: '100%', minHeight: 0, flexDirection: 'column' },
+  headBack: { display: 'flex', height: '2.5rem', flexShrink: 0, alignItems: 'center', gap: '0.25rem', borderBottomWidth: 1, borderBottomStyle: 'solid', borderColor: c.border, paddingInline: '0.5rem' },
+  back: {
+    display: 'flex',
+    height: '1.75rem',
+    cursor: 'pointer',
+    alignItems: 'center',
+    gap: '0.375rem',
+    borderRadius: r.ctl,
+    paddingInline: '0.375rem',
+    color: c.fg,
+    backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface } },
+    minHeight: { default: null, [bp.coarse]: '2.75rem' },
+    ...ring,
+  },
+  issuesBody: { minHeight: 0, flex: 1, overflowY: 'auto', paddingInline: '0.5rem', paddingBottom: '0.5rem' },
+  head: { display: 'flex', height: '2.5rem', flexShrink: 0, alignItems: 'center', gap: '0.5rem', paddingInline: '0.75rem' },
+  h2: { margin: 0, minWidth: 0, flex: 1, color: c.fg },
+  muted: { color: c.muted },
+  count: { flexShrink: 0, fontFamily: 'var(--font-mono)', fontVariantNumeric: 'tabular-nums', color: c.muted },
+  search: {
+    marginInline: '0.5rem',
+    marginBottom: '0.375rem',
+    display: 'flex',
+    height: { default: '2rem', [bp.coarse]: '2.75rem' },
+    flexShrink: 0,
+    alignItems: 'center',
+    gap: '0.5rem',
+    borderRadius: r.ctl,
+    borderWidth: 1,
+    borderStyle: 'solid',
+    borderColor: c.border,
+    backgroundColor: c.bg,
+    paddingInline: '0.5rem',
+    outlineStyle: { default: null, ':focus-within': 'solid' },
+    outlineWidth: { default: null, ':focus-within': 2 },
+    outlineColor: { default: null, ':focus-within': c.accent },
+  },
+  searchIcon: { width: 16, height: 16, flexShrink: 0, color: c.muted },
+  searchInput: { minWidth: 0, flex: 1, backgroundColor: 'transparent', color: c.fg, outlineStyle: 'none', '::placeholder': { color: c.subtle } },
+  scroll: { minHeight: 0, flex: 1, overflowY: 'auto', paddingInline: '0.25rem', paddingBottom: '0.5rem' },
+  empty: { paddingInline: '0.5rem', paddingBlock: '0.75rem', color: c.muted },
+  foot: {
+    display: 'flex',
+    height: { default: '2.25rem', [bp.coarse]: '2.75rem' },
+    flexShrink: 0,
+    cursor: 'pointer',
+    alignItems: 'center',
+    gap: '0.5rem',
+    borderTopWidth: 1,
+    borderTopStyle: 'solid',
+    borderColor: c.border,
+    paddingInline: '0.75rem',
+    textAlign: 'left',
+    backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface } },
+    outlineStyle: { default: null, ':focus-visible': 'solid' },
+    outlineWidth: { default: null, ':focus-visible': 2 },
+    outlineOffset: { default: null, ':focus-visible': -2 },
+    outlineColor: { default: null, ':focus-visible': c.accent },
+  },
+  footErr: { color: c.error },
+  footWarn: { color: c.warning },
+  footOk: { color: c.muted },
+  shrink: { flexShrink: 0 },
+  ok: { color: c.success },
+  footText: { minWidth: 0, flex: 1 },
+  tabular: { fontVariantNumeric: 'tabular-nums' },
+})

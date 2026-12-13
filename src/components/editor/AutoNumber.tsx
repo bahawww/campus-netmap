@@ -4,7 +4,10 @@ import { useDataStore } from '../../dataStore'
 import { duplicates, planNumbering, readingOrder } from '../../autoNumber'
 import { useAutoNumberOpen } from '../../autoNumberActions'
 import { center, open, type Pt } from '../../geo'
-import { hint } from '../../ui'
+import * as stylex from '@stylexjs/stylex'
+import { bp, c } from '../../styles/app.stylex'
+import { fw, t } from '../../styles/ui'
+import { kit } from '../../styles/kit'
 import { Button } from '@astryxdesign/core/Button'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { type EditorCtx } from './ctx'
@@ -75,38 +78,50 @@ export default function AutoNumber({ ctx }: { ctx: EditorCtx }) {
   const apply = () => renameMany(changed.map((p) => ({ id: p.id, field: eff, value: p.next })))
 
   return (
-    <div ref={ref} className="flex flex-col gap-1.5">
+    <div ref={ref} {...stylex.props(s.root)}>
         {hasRooms
-          ? <SegmentedControl className="pointer-coarse:[&_button]:min-h-11 pointer-coarse:[&_[role=radio]]:min-h-11" label="Target" value={eff} onChange={(v) => setTarget2(v as typeof eff)} size="sm" layout="fill"><SegmentedControlItem value="code" label="Kode ruangan" /><SegmentedControlItem value="name" label="Nama" /></SegmentedControl>
-          : <p className={hint}>Perangkat hanya bisa diberi nama.</p>}
+          ? <SegmentedControl className="nm-coarse-kids" label="Target" value={eff} onChange={(v) => setTarget2(v as typeof eff)} size="sm" layout="fill"><SegmentedControlItem value="code" label="Kode ruangan" /><SegmentedControlItem value="name" label="Nama" /></SegmentedControl>
+          : <p {...stylex.props(kit.hint)}>Perangkat hanya bisa diberi nama.</p>}
         <TextInput label="Pola" size="sm" value={pattern} onChange={setPat} description={`Token: ${TOKENS}`} />
         <PropRow label="Mulai"><NumScrub label="" ariaLabel="Mulai" value={start} min={0} onCommit={(v) => setStart(Math.round(v))} /></PropRow>
         <PropRow label="Langkah"><NumScrub label="" ariaLabel="Langkah" value={step} min={1} onCommit={(v) => setStep(Math.round(v))} /></PropRow>
-        <SegmentedControl className="pointer-coarse:[&_button]:min-h-11 pointer-coarse:[&_[role=radio]]:min-h-11" label="Urutan" value={order} onChange={(v) => setOrder(v as typeof order)} size="sm" layout="fill"><SegmentedControlItem value="pos" label="Posisi di denah" /><SegmentedControlItem value="pick" label="Urutan pilih" /></SegmentedControl>
-        {lockedN > 0 && <p className={hint}>{lockedN} ruangan terkunci dilewati.</p>}
-        {eff === 'code' && selDevs.length > 0 && <p className={hint}>Perangkat tidak punya kode; hanya ruangan yang diberi nomor.</p>}
-        {items.length === 0 && <p className={hint}>Tidak ada objek yang bisa diberi nomor.</p>}
+        <SegmentedControl className="nm-coarse-kids" label="Urutan" value={order} onChange={(v) => setOrder(v as typeof order)} size="sm" layout="fill"><SegmentedControlItem value="pos" label="Posisi di denah" /><SegmentedControlItem value="pick" label="Urutan pilih" /></SegmentedControl>
+        {lockedN > 0 && <p {...stylex.props(kit.hint)}>{lockedN} ruangan terkunci dilewati.</p>}
+        {eff === 'code' && selDevs.length > 0 && <p {...stylex.props(kit.hint)}>Perangkat tidak punya kode; hanya ruangan yang diberi nomor.</p>}
+        {items.length === 0 && <p {...stylex.props(kit.hint)}>Tidak ada objek yang bisa diberi nomor.</p>}
         {plan.length > 0 && (
-          <table className="my-2 w-full text-caption">
+          <table {...stylex.props(s.table, t.caption)}>
             <thead>
-              <tr className="text-left text-(--color-muted)">
-                <th className="font-title py-1 font-normal">Lama</th>
-                <th className="font-title py-1 font-normal">Baru</th>
+              <tr {...stylex.props(s.headRow)}>
+                <th {...stylex.props(s.th, fw.title)}>Lama</th>
+                <th {...stylex.props(s.th, fw.title)}>Baru</th>
               </tr>
             </thead>
             <tbody>
               {plan.slice(0, PREVIEW).map((p) => (
-                <tr key={p.id} className={dup.includes(p.next) ? 'text-(--color-warning)' : 'text-(--color-fg)'}>
-                  <td className="py-0.5">{byId.get(p.id)?.old || '—'}</td>
-                  <td className="py-0.5 font-title">{p.next}</td>
+                <tr key={p.id} {...stylex.props(dup.includes(p.next) ? s.warn : s.fg)}>
+                  <td {...stylex.props(s.td)}>{byId.get(p.id)?.old || '—'}</td>
+                  <td {...stylex.props(s.td, fw.title)}>{p.next}</td>
                 </tr>
               ))}
-              {plan.length > PREVIEW && <tr><td colSpan={2} className="py-0.5 text-(--color-muted)">+{plan.length - PREVIEW} lagi</td></tr>}
+              {plan.length > PREVIEW && <tr><td colSpan={2} {...stylex.props(s.td, s.muted)}>+{plan.length - PREVIEW} lagi</td></tr>}
             </tbody>
           </table>
         )}
-        {dup.length > 0 && <p className="text-caption text-(--color-warning)">Bentrok dengan nilai yang sudah ada atau sesama dalam rencana: {dup.join(', ')}.</p>}
-        <Button className="pointer-coarse:min-h-11" label={`Terapkan ke ${changed.length} objek`} variant="primary" size="sm" isDisabled={changed.length === 0} onClick={apply} />
+        {dup.length > 0 && <p {...stylex.props(t.caption, s.warn)}>Bentrok dengan nilai yang sudah ada atau sesama dalam rencana: {dup.join(', ')}.</p>}
+        <Button xstyle={s.touch} label={`Terapkan ke ${changed.length} objek`} variant="primary" size="sm" isDisabled={changed.length === 0} onClick={apply} />
     </div>
   )
 }
+
+const s = stylex.create({
+  root: { display: 'flex', flexDirection: 'column', gap: '0.375rem' },
+  touch: { minHeight: { default: null, [bp.coarse]: '2.75rem' } },
+  table: { marginBlock: '0.5rem', width: '100%' },
+  headRow: { textAlign: 'left', color: c.muted },
+  th: { paddingBlock: '0.25rem' },
+  td: { paddingBlock: '0.125rem' },
+  warn: { color: c.warning },
+  fg: { color: c.fg },
+  muted: { color: c.muted },
+})
