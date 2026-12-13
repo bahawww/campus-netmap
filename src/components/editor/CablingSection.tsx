@@ -59,7 +59,7 @@ export default function CablingSection({ ctx }: { ctx: EditorCtx }) {
       )}
       {links.length >= 2 && (
         <Fold icon={Cable} label={`Ubah ${links.length} kabel`}>
-            <SegmentedControl xstyle={s.coarse} label="Jenis semua kabel terpilih" value={kind ?? ''} onChange={(k) => setLinksKind(ids, k as LinkKind)} size="sm" layout="fill">{KIND_OPTS.map((o) => <SegmentedControlItem key={o.value} value={o.value} label={o.label} />)}</SegmentedControl>
+            <SegmentedControl className="nm-coarse-kids" label="Jenis semua kabel terpilih" value={kind ?? ''} onChange={(k) => setLinksKind(ids, k as LinkKind)} size="sm" layout="fill">{KIND_OPTS.map((o) => <SegmentedControlItem key={o.value} value={o.value} label={o.label} />)}</SegmentedControl>
             <div {...stylex.props(kit.tools)}>
               <Button xstyle={s.toolsItem} label="Lurus" variant="secondary" size="md" onClick={() => routeLinks(ids, 'straight')} />
               <Button xstyle={s.toolsItem} label="Siku otomatis" variant="secondary" size="md" onClick={() => routeLinks(ids, 'orth')} />

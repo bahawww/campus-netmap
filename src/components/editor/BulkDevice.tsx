@@ -6,7 +6,7 @@ import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Selector } from '@astryxdesign/core/Selector'
 import { Router } from '../../icons'
 import * as stylex from '@stylexjs/stylex'
-import { bp, c } from '../../styles/app.stylex'
+import { c } from '../../styles/app.stylex'
 import { fw, t } from '../../styles/ui'
 import { kit } from '../../styles/kit'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
@@ -67,7 +67,7 @@ export function BulkDevice({ ctx }: { ctx: EditorCtx }) {
       <PropRow label="Jenis"><Selector label="Jenis" isLabelHidden size="sm" width="100%" placeholder={MIX} value={type ?? undefined} onChange={(v) => put({ type: v as DeviceType })} options={DEVICES.map((d) => ({ value: d.id, label: d.label }))} /></PropRow>
       <BulkField label="Model" shown={same(devs, (p) => p.model)} parse={text(200)} onCommit={(v) => put({ model: v as string | undefined })} onError={setMsg} />
       <div {...stylex.props(t.caption, fw.title, s.muted)}>Status (simulasi){sim === null && <span {...stylex.props(s.mix)}>{MIX}</span>}
-        <SegmentedControl label="Status semua perangkat terpilih (simulasi)" value={sim ?? ''} onChange={(m) => put(m === 'ping' ? { sim: undefined } : { sim: true, status: m as 'up' | 'down' })} size="sm" layout="hug" xstyle={s.seg}>
+        <SegmentedControl label="Status semua perangkat terpilih (simulasi)" value={sim ?? ''} onChange={(m) => put(m === 'ping' ? { sim: undefined } : { sim: true, status: m as 'up' | 'down' })} size="sm" layout="hug" className="nm-coarse-kids" xstyle={s.seg}>
           <SegmentedControlItem value="ping" label="Ping" />
           <SegmentedControlItem value="up" label="Normal" icon={<StatusDot variant="success" label="Normal" />} />
           <SegmentedControlItem value="down" label="Mati" icon={<StatusDot variant="error" label="Mati" />} />
@@ -93,5 +93,5 @@ export function BulkDevice({ ctx }: { ctx: EditorCtx }) {
 const s = stylex.create({
   muted: { color: c.muted },
   mix: { marginLeft: '0.25rem', fontWeight: 400 },
-  seg: { marginBlock: '0.25rem', minHeight: { default: null, [bp.coarse]: '2.75rem' } },
+  seg: { marginBlock: '0.25rem' },
 })

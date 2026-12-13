@@ -1,7 +1,7 @@
 import * as stylex from '@stylexjs/stylex'
 import { Trophy } from '../icons'
 import { logArr, useLog, useMe } from '../collab'
-import { c } from '../styles/app.stylex'
+import { c, r } from '../styles/app.stylex'
 import { fw, t, withClass } from '../styles/ui'
 import { kit } from '../styles/kit'
 import { ListRow } from './Row'
@@ -61,8 +61,8 @@ const s = stylex.create({
   list: { marginBlock: '0.5rem', listStyleType: 'none', padding: 0 },
   rowPad: { paddingBlock: '0.5rem' },
   rank: { width: '100%', textAlign: 'right', color: c.muted, fontVariantNumeric: 'tabular-nums' },
-  track: { marginTop: '0.375rem', display: 'block', height: '0.375rem', borderRadius: 'calc(infinity * 1px)', backgroundColor: c.surface2 },
-  bar: { display: 'block', height: '100%', borderRadius: 'calc(infinity * 1px)' },
+  track: { marginTop: '0.375rem', display: 'block', height: '0.375rem', borderRadius: r.pill, backgroundColor: c.surface2 },
+  bar: { display: 'block', height: '100%', borderRadius: r.pill },
   barMe: { backgroundColor: c.accentFill },
   barOther: { backgroundColor: 'var(--color-chart-2)' },
 })

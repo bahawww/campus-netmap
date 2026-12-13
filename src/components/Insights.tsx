@@ -6,7 +6,7 @@ import { coverageCached } from '../coverage'
 import { history, useLive, type HourStat } from '../live'
 import { useMapStore } from '../store'
 import { usePinUi } from '../pins'
-import { bp, c, motion, r } from '../styles/app.stylex'
+import { c, r } from '../styles/app.stylex'
 import { fw, t, u } from '../styles/ui'
 import { kit } from '../styles/kit'
 import { DeviceHistorySkeleton } from './Skeletons'
@@ -14,27 +14,6 @@ import { MAP } from '../mapPalette'
 import { useTheme } from '../theme'
 import { pct, unit } from '../format'
 import { TelemetryControls } from './TelemetryControls'
-
-// Baris daftar yang bisa diklik (D4): padding baris padat + hover 120ms
-export const rowBtnStyle = stylex.create({
-  btn: {
-    width: '100%',
-    cursor: 'pointer',
-    borderRadius: r.ctl,
-    paddingInline: '0.5rem',
-    paddingBlock: '0.625rem',
-    textAlign: 'left',
-    transitionProperty: 'background-color',
-    transitionDuration: motion.fast,
-    transitionTimingFunction: motion.ease,
-    backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface } },
-    outlineStyle: { default: null, ':focus-visible': 'solid' },
-    outlineWidth: { default: null, ':focus-visible': 2 },
-    outlineColor: { default: null, ':focus-visible': c.accent },
-  },
-}).btn
-// Sama dengan rowBtnStyle, untuk pemanggil lama yang masih memakai className string
-export const rowBtn = stylex.props(rowBtnStyle).className ?? ''
 
 // Uptime & RTT perangkat terpilih: 24 jam dan 7 hari terakhir (agregat per jam dari server)
 export function DeviceHistory({ id, name, layout = 'inline' }: { id: string; name: string; layout?: 'inline' | 'grid' }) {

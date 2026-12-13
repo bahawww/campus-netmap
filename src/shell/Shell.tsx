@@ -784,7 +784,7 @@ const sh = stylex.create({
     minHeight: { default: null, [bp.coarse]: '2.75rem' },
     '::placeholder': { color: c.subtle },
   },
-  railBadge: { position: 'absolute', top: '-0.375rem', left: '0.75rem', minWidth: '1rem', borderRadius: 'calc(infinity * 1px)', backgroundColor: c.errorFill, paddingInline: '0.25rem', textAlign: 'center', lineHeight: '1rem', color: c.onFill, fontVariantNumeric: 'tabular-nums' },
+  railBadge: { position: 'absolute', top: '-0.375rem', left: '0.75rem', minWidth: '1rem', borderRadius: r.pill, backgroundColor: c.errorFill, paddingInline: '0.25rem', textAlign: 'center', lineHeight: '1rem', color: c.onFill, fontVariantNumeric: 'tabular-nums' },
   count: { color: c.muted, fontVariantNumeric: 'tabular-nums' },
   brandBar: { boxSizing: 'border-box', display: 'flex', height: '3.25rem', flexShrink: 0, alignItems: 'center', paddingInline: '0.5rem' },
   brandBtn: { display: 'inline-flex', minWidth: 0, cursor: { default: 'pointer', ':disabled': 'default' }, alignItems: 'center', gap: '0.5rem', borderRadius: r.ctl, textAlign: 'left' },
@@ -834,7 +834,7 @@ const sh = stylex.create({
     paddingLeft: { default: '0.625rem', [bp.maxMd]: 0 },
     color: { default: c.muted, ':hover': { default: null, [bp.hover]: c.fg } },
   },
-  avatarBtn: { display: 'inline-flex', width: { default: '2rem', [bp.coarse]: '2.75rem' }, height: { default: '2rem', [bp.coarse]: '2.75rem' }, flexShrink: 0, cursor: 'pointer', alignItems: 'center', justifyContent: 'center', borderRadius: 'calc(infinity * 1px)' },
+  avatarBtn: { display: 'inline-flex', width: { default: '2rem', [bp.coarse]: '2.75rem' }, height: { default: '2rem', [bp.coarse]: '2.75rem' }, flexShrink: 0, cursor: 'pointer', alignItems: 'center', justifyContent: 'center', borderRadius: r.pill },
   avatarOn: { boxShadow: '0 0 transparent, 0 0 transparent, 0 0 transparent, 0 0 0 2px var(--color-accent), 0 0 transparent' },
   avatarOff: { backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface } } },
   pill: {
