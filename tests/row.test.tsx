@@ -16,6 +16,22 @@ const extra = (a: Element | null | undefined, b: Element | null | undefined) => 
 const lastItemOf = (items: string[]) => { const host = document.body.appendChild(document.createElement('div')); const { unmount } = render(<Meta items={items} />, { container: host }); const k = cls(host.firstElementChild!.lastElementChild); unmount(); host.remove(); return k }
 
 describe('Meta', () => {
+  // Bug (gate pd-ap.d): wrapNarrow memberi titik · whiteSpace nowrap; Tailwind lama hanya [&>span]:shrink/whitespace-normal di ponsel,
+  // jadi titik mewarisi white-space Meta. Titik boleh dapat shrink ponsel, tapi kelas white-space item tidak boleh ikut ke titik.
+  it('wrapNarrow: titik hanya mendapat shrink ponsel, bukan white-space item', () => {
+    const parts = (wrap: boolean) => {
+      const { container, unmount } = render(<Meta wrapNarrow={wrap} items={['AP', 'LTB Lantai 1', 'R. 101']} />)
+      const kids = [...container.firstElementChild!.children]
+      const out = { dot: kids.find((e) => e.getAttribute('aria-hidden') === 'true')!.cloneNode() as Element, item: kids[0].cloneNode() as Element }
+      unmount()
+      return out
+    }
+    const plain = parts(false), wrap = parts(true)
+    const dotExtra = extra(wrap.dot, plain.dot), itemExtra = extra(wrap.item, plain.item)
+    expect(dotExtra.length).toBeGreaterThan(0)
+    expect(itemExtra.length).toBeGreaterThan(dotExtra.length)
+  })
+
   it('membuang item falsy; n-1 pemisah: aria-hidden di antara item, teks semu meta-sep di item terakhir', () => {
     const { container } = render(<Meta items={['Terbuka', null, '03 Des, 21.50', false, undefined, '', '3× Telegram']} />)
     const seps = container.querySelectorAll('[aria-hidden="true"]')

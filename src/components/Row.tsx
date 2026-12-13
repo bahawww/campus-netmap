@@ -23,7 +23,7 @@ export function Meta({ items, lastTitle, wrapNarrow, className, xstyle }: { item
           </span>
         ) : (
           <Fragment key={i}>
-            {i > 0 && <span aria-hidden="true" {...stylex.props(s.dot, wrapNarrow && s.narrowItem)}>·</span>}
+            {i > 0 && <span aria-hidden="true" {...stylex.props(s.dot, wrapNarrow && s.narrowDot)}>·</span>}
             <span {...stylex.props(s.item, wrapNarrow && s.narrowItem)}>{item}</span>
           </Fragment>
         )
@@ -111,6 +111,8 @@ const s = stylex.create({
   dot: { marginInline: '0.375rem', flexShrink: 0, color: c.subtle },
   item: { flexShrink: 0, whiteSpace: 'nowrap' },
   narrowItem: { flexShrink: { default: 0, [bp.maxSm]: 1 }, whiteSpace: { default: 'nowrap', [bp.maxSm]: 'normal' } },
+  // Titik mewarisi white-space dari Meta (Tailwind lama: hanya shrink di ponsel), jadi tanpa nowrap
+  narrowDot: { flexShrink: { default: 0, [bp.maxSm]: 1 } },
   narrowLast: { whiteSpace: { default: 'nowrap', [bp.maxSm]: 'normal' } },
   ticker: { display: 'inline-block', fontVariantNumeric: 'tabular-nums' },
   num: { display: 'inline-flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.25rem', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' },
