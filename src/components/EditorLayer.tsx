@@ -4,7 +4,8 @@ import { angleDeg, areaM2, bbox, center, mPerDeg, open, rotatePt, scaleAround, s
 import { useDataStore } from '../dataStore'
 import { useMapStore } from '../store'
 import { categoryOf, isPickable, useEditorLayers } from '../editorLayers'
-import { handle } from '../ui'
+import * as stylex from '@stylexjs/stylex'
+import { handle } from '../styles/kit'
 import { devicePt, flushFrame, justDragged, markDragEnd, mods, onFrame, othersBoxes, snapMove, snapPoint, useEditor, useEditorStable } from '../editorStore'
 import { beginDragUndo, deltaLabel, dragUndoOpen, endDragUndo, pushEdge, pushOffset, spaceSnap } from '../dragAssist'
 import { unit } from '../format'
@@ -82,14 +83,14 @@ export default function EditorLayer() {
     const [a, b] = f.geometry.coordinates
     return (
       <Marker key={f.properties.id} longitude={(a[0] + b[0]) / 2} latitude={(a[1] + b[1]) / 2} {...drag} onDrag={(e) => { const q: Pt = [e.lngLat.lng, e.lngLat.lat]; frame(() => moveDoor(f.properties.id, q)) }}>
-        <div className={handle.dev} title="Seret: geser pintu di sepanjang sisi ruangan" />
+        <div {...stylex.props(handle.base, handle.dev)} title="Seret: geser pintu di sepanjang sisi ruangan" />
       </Marker>
     )
   })
   const devMarkers = selDev.map((f) => (
     <Marker key={f.properties.id} longitude={f.geometry.coordinates[0]} latitude={f.geometry.coordinates[1]} {...drag}
       onDrag={(e) => { const q: Pt = [e.lngLat.lng, e.lngLat.lat]; frame(() => { const s = devicePt(q, map.getZoom(), [f.properties.id]); setGuides(s.guides); setSnap(s.label, null); moveDevices([[f.properties.id, s.p]]) }) }}>
-      <div className={handle.dev} title={`Seret: pindah ${f.properties.name}`} />
+      <div {...stylex.props(handle.base, handle.dev)} title={`Seret: pindah ${f.properties.name}`} />
     </Marker>
   ))
   if (!items.length) return <>{devMarkers}{doorMarkers}</>
@@ -126,7 +127,7 @@ export default function EditorLayer() {
   const mover = (
     // Digambar sedikit di bawah titik tengah supaya tidak menutupi nama & ukuran ruangan (posisi geser tetap titik tengah)
     <Marker longitude={c[0]} latitude={c[1]} offset={bmode ? [0, 0] : [0, 30]} {...drag} onDragStart={() => { moveFrom = c; begin() }} onDrag={(e) => { const { lng, lat } = e.lngLat; frame(() => move(lng, lat)) }}>
-      <div className={handle.move} title="Seret: geser" />
+      <div {...stylex.props(handle.base, handle.ring, handle.move)} title="Seret: geser" />
     </Marker>
   )
 
@@ -199,13 +200,13 @@ export default function EditorLayer() {
       onDrag={(e) => { const q: Pt = [e.lngLat.lng, e.lngLat.lat], sh = mods.shift; frame(() => rotate(q, sh)) }}
       onDragStart={() => { rot = null; begin() }}
       onDragEnd={() => { flushFrame(); endDragUndo(); handleDrag = false; rot = null; markDragEnd() }}>
-      <div data-nograb className={handle.rotate} title="Seret: putar bebas (tahan Shift: kelipatan 15°)" />
+      <div data-nograb {...stylex.props(handle.base, handle.rotate)} title="Seret: putar bebas (tahan Shift: kelipatan 15°)" />
     </Marker>
   )
 
   const resizers = CORNERS.map((k, i) => (
     <Marker key={`c${i}`} longitude={b[k.x]} latitude={b[k.y]} offset={k.off} {...drag} onDrag={(e) => { const q: Pt = [e.lngLat.lng, e.lngLat.lat]; frame(() => resize(i, q)) }}>
-      <div data-nograb className={handle.resize} title="Seret: ubah ukuran" />
+      <div data-nograb {...stylex.props(handle.base, handle.ring, handle.resize)} title="Seret: ubah ukuran" />
     </Marker>
   ))
   if (items.length > 1) return <>{resizers}{rotator}{mover}{devMarkers}{doorMarkers}</>
@@ -242,7 +243,7 @@ export default function EditorLayer() {
             onDragStart={() => { push = { pts, i }; begin() }}
             onDrag={(e) => { const q: Pt = [e.lngLat.lng, e.lngLat.lat]; frame(() => pushTo(q)) }}
             onDragEnd={() => { drag.onDragEnd(); push = null }}>
-            <div data-nograb className={handle.mid} title="Klik: tambah titik. Seret: dorong dinding" />
+            <div data-nograb {...stylex.props(handle.base, handle.noScale, handle.ring, handle.mid)} title="Klik: tambah titik. Seret: dorong dinding" />
           </Marker>
         )
       })}
@@ -256,7 +257,7 @@ export default function EditorLayer() {
             apply([[id, pts.map((r, j) => (j === i ? s.p : r))]])
           })
         }}>
-          <div data-nograb className={handle.vertex} title="Seret: ubah bentuk. Klik dua kali: hapus titik" onClick={(e) => {
+          <div data-nograb {...stylex.props(handle.base, handle.ring, handle.vertex)} title="Seret: ubah bentuk. Klik dua kali: hapus titik" onClick={(e) => {
             if (!touchOnly() || justDragged() || !twiceTapped(`${id}:${i}`)) return
             e.stopPropagation()
             if (pts.length > 3) apply([[id, pts.filter((_, j) => j !== i)]])
