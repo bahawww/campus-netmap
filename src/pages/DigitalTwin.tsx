@@ -34,6 +34,8 @@ import * as stylex from '@stylexjs/stylex'
 import { bp, c, motion, r } from '../styles/app.stylex'
 import { t, fw, u, withClass } from '../styles/ui'
 
+// Inline: kelas utilitas nm-map-float (layer utilities) mengalahkan StyleX untuk border-color, jadi tepi hangat dipasang lewat style
+const SIM_EDGE = { borderColor: 'color-mix(in oklab, var(--color-warning) 45%, transparent)' }
 const MOBILE = '@media (width < 700px)'
 const WIDE = '@media (width >= 701px)'
 const outline = {
@@ -95,7 +97,7 @@ const styles = stylex.create({
   itemOnWarn: { backgroundColor: c.surfaceWarning, color: c.warning },
   itemOff: { color: c.fg, backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface } } },
   grow: { flex: 1 },
-  simPanel: { pointerEvents: 'auto', display: 'flex', maxWidth: '100%', flexWrap: 'wrap', alignItems: 'center', columnGap: '0.75rem', rowGap: '0.5rem', borderColor: 'color-mix(in oklab, var(--color-warning) 45%, transparent)', paddingInline: '0.75rem', paddingBlock: '0.5rem', color: c.fg },
+  simPanel: { pointerEvents: 'auto', display: 'flex', maxWidth: '100%', flexWrap: 'wrap', alignItems: 'center', columnGap: '0.75rem', rowGap: '0.5rem', paddingInline: '0.75rem', paddingBlock: '0.5rem', color: c.fg },
   warn: { color: c.warning },
   num: { fontVariantNumeric: 'tabular-nums' },
   simTools: { marginLeft: 'auto', display: 'flex', gap: '0.5rem' },
@@ -543,7 +545,7 @@ function SimPanel({ data }: { data: Data }) {
     return new Set([...simDevices, ...imp.affected].map((id) => b.get(id))).size
   }, [imp, simDevices, data.devices])
   return (
-    <div role="status" {...withClass('nm-map-float', stylex.props(u.enter, t.caption, styles.simPanel))}>
+    <div role="status" {...withClass('nm-map-float', stylex.props(u.enter, t.caption, styles.simPanel))} style={SIM_EDGE}>
       <span {...stylex.props(fw.title, styles.warn)}>Mode simulasi</span>
       {imp ? (
         <span {...stylex.props(styles.num)}>{simDevices.length} mati, {simLinks.length} kabel putus, <span {...stylex.props(fw.title)}>{imp.affected.length}</span> perangkat terdampak, {buildings} gedung, {imp.lostLinks.length} kabel hilang</span>

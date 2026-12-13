@@ -30,8 +30,9 @@ const styles = stylex.create({
     ...outline,
     opacity: { default: null, ':disabled': 0.4 },
   },
-  onBtn: { backgroundColor: { default: c.accent, ':hover': { default: c.accent, [bp.hover]: c.accent } }, color: c.bg },
-  axisBtn: { width: '1.5rem', paddingInline: 0, textAlign: 'center' },
+  // Meniru urutan CSS Tailwind lama: warna teks tetap c.fg (text-bg kalah) dan hover tetap surface2; w-6 menang, px-0 kalah dari px-2
+  onBtn: { backgroundColor: { default: c.accent, ':hover': { default: c.accent, [bp.hover]: c.surface2 } } },
+  axisBtn: { width: '1.5rem', textAlign: 'center' },
   open: {
     display: 'inline-flex',
     height: '2.5rem',
@@ -50,7 +51,6 @@ const styles = stylex.create({
   openMobile: { position: 'absolute', zIndex: 6, top: '0.75rem', left: '0.75rem' },
   openMobileTop: { top: '11.25rem', left: '9.75rem' },
   openDesktop: { position: 'absolute', zIndex: 2 },
-  openActive: { borderColor: c.accent },
   icon: { width: 16, height: 16, flexShrink: 0 },
   dot: { width: 8, height: 8, flexShrink: 0, borderRadius: 9999, backgroundColor: c.accent },
   sheet: {
@@ -198,9 +198,8 @@ export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, on
         {...withClass(['nm-map-float', !mobile && className].filter(Boolean).join(' '), stylex.props(
           t.caption, fw.title, styles.open,
           mobile ? [styles.openMobile, mobileOffsetTop && styles.openMobileTop] : [styles.openDesktop, xstyle],
-          hasActive && styles.openActive,
         ))}
-        style={mobile ? undefined : style}
+        style={{ ...(mobile ? undefined : style), ...(hasActive && { borderColor: 'var(--color-accent)' }) }}
       >
         <SlidersHorizontal aria-hidden="true" {...stylex.props(styles.icon)} />
         <span>Kontrol 3D</span>
