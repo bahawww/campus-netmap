@@ -66,11 +66,11 @@ function ToolOptions({ lockAction, bmode, mobile = false }: { lockAction?: Edito
   const lock = !bmode && lockAction && ed.tool !== 'select' && ed.tool !== 'ruler' && ed.tool !== 'pin'
   if (!body && !lock) return null
   return (
-    // nm-tool-options: anak langsung *:shrink-0 (+ *:snap-start di ponsel) dan [&_button]/[&_input]:min-h-11 butuh selektor anak (CSS biasa)
+    // nm-tool-options(-m): selektor anak (shrink-0, snap-start, min-h-11 di ponsel) ada di CSS biasa karena anaknya komponen lain
     <div
       role="group"
       aria-label="Opsi alat"
-      {...withClass('nm-tool-options', stylex.props(
+      {...withClass(mobile ? 'nm-tool-options nm-tool-options-m' : 'nm-tool-options', stylex.props(
         // baris sendiri di atas strip alat, bergulir horizontal; kontrol ≥44 px (input/tombol di dalamnya)
         // opsi tidak dipadatkan sampai labelnya terpotong; baris bergulir di ponsel
         mobile ? s.optMobile : [s.optDesk, wide ? s.optWide : s.optNarrow],
