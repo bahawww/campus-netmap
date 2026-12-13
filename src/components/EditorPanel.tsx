@@ -4,7 +4,9 @@ import { createPortal } from 'react-dom'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { ChevronDown, ChevronUp, Layers, X } from '../icons'
 import { useEditor } from '../editorStore'
-import { cx } from '../ui'
+import * as stylex from '@stylexjs/stylex'
+import { bp, c, motion, r } from '../styles/app.stylex'
+import { fw, t, u, withClass } from '../styles/ui'
 import { useEditorCtx, type EditorCtx } from './editor/ctx'
 import DataPanel from './editor/DataPanel'
 import HelpPanel from './editor/HelpPanel'
@@ -74,26 +76,20 @@ function MobileSheet({ ctx, topHost }: { ctx: EditorCtx; topHost?: HTMLElement |
         ref={ref}
         aria-label={title}
         style={{ height: dragH !== null ? `${dragH}px` : undefined }}
-        className={cx(
-          'enter relative z-6 flex flex-none flex-col overflow-hidden border-t border-(--color-border) bg-(--color-bg) text-(--color-fg) shadow-float',
-          dragH === null && (full ? 'h-[88%]' : 'h-[48%]'),
-          // ponsel miring: panel kanan setinggi peta, tanpa pegangan seret
-          '[@media(max-height:500px)]:absolute [@media(max-height:500px)]:top-0 [@media(max-height:500px)]:right-0 [@media(max-height:500px)]:bottom-[calc(3.5rem+env(safe-area-inset-bottom))] [@media(max-height:500px)]:h-auto! [@media(max-height:500px)]:w-[min(380px,55vw)] [@media(max-height:500px)]:border-t-0 [@media(max-height:500px)]:border-l',
-        )}
+        // ponsel miring (s.sheet): panel kanan setinggi peta, tanpa pegangan seret; tinggi lewat media, bukan !important (dragH selalu null di sana)
+        {...stylex.props(u.enter, s.sheet, dragH === null && (full ? s.sheetFull : s.sheetHalf))}
       >
-        <div onPointerDown={startDrag} className="flex h-11 flex-none touch-none items-center gap-2 pr-1 pl-4 select-none [@media(max-height:500px)]:touch-auto">
-          <span aria-hidden="true" className="absolute top-1.5 left-1/2 h-1 w-10 -translate-x-1/2 rounded-full bg-(--color-border-strong) [@media(max-height:500px)]:hidden" />
-          <h2 className="min-w-0 flex-1 truncate pt-1 text-body font-title">{title}</h2>
-          <span className="[@media(max-height:500px)]:hidden"><IconButton label={full ? 'Perkecil panel' : 'Perbesar panel'} variant="ghost" size="md" icon={full ? <ChevronDown aria-hidden="true" className="size-5 shrink-0" /> : <ChevronUp aria-hidden="true" className="size-5 shrink-0" />} onClick={() => setFull((f) => !f)} /></span>
-          <IconButton label="Tutup panel" variant="ghost" size="md" icon={<X aria-hidden="true" className="size-5 shrink-0" />} onClick={() => setTab(null)} />
+        <div onPointerDown={startDrag} {...stylex.props(s.sheetHead)}>
+          <span aria-hidden="true" {...stylex.props(s.grip)} />
+          <h2 {...stylex.props(s.sheetTitle, t.body, fw.title)}>{title}</h2>
+          <span {...stylex.props(s.hideShort)}><IconButton label={full ? 'Perkecil panel' : 'Perbesar panel'} variant="ghost" size="md" icon={full ? <ChevronDown aria-hidden="true" size={20} /> : <ChevronUp aria-hidden="true" size={20} />} onClick={() => setFull((f) => !f)} /></span>
+          <IconButton label="Tutup panel" variant="ghost" size="md" icon={<X aria-hidden="true" size={20} />} onClick={() => setTab(null)} />
         </div>
-        <div className={cx('min-h-0 flex-1 overflow-y-auto overscroll-contain pb-4', tab === 'properti' ? 'px-1' : 'px-4')}>{body}</div>
+        <div {...stylex.props(s.sheetBody, tab === 'properti' ? s.px1 : s.px4)}>{body}</div>
       </section>
     </>
   )
 }
-
-const card = 'map-float pointer-events-auto min-h-0 overflow-y-auto'
 
 // Isi kolom kanan: bantuan > data & riwayat > properti (Properti juga menangani mode gedung)
 function RightBody({ ctx }: { ctx: EditorCtx }) {
@@ -130,35 +126,36 @@ export default function EditorPanel({ mobile, topHost, lapisanHidden, propsHidde
   const showLap = rooms && !lapisanHidden
   return (
     <>
-      <div className="pointer-events-none absolute top-3 bottom-3 left-3 z-6 flex w-[264px] flex-col gap-3" style={narrow && lapOpen ? { bottom: 'calc(var(--ed-dock-h, 0px) + 24px)' } : undefined}>
+      <div {...stylex.props(s.colLeft)} style={narrow && lapOpen ? { bottom: 'calc(var(--ed-dock-h, 0px) + 24px)' } : undefined}>
         <TopLeft />
         {showLap && (narrow && !lapOpen ? (
+          // native: tab Lapisan berbentuk strip vertikal, bukan tombol aksi biasa
           <button
             type="button"
             aria-label="Lapisan"
             title="Buka Lapisan"
             onClick={() => setLapOpen(true)}
-            className="map-float pointer-events-auto flex w-11 cursor-pointer flex-col items-center gap-2 py-3 text-caption font-title text-(--color-muted) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:text-(--color-fg) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-accent)"
+            {...withClass('nm-map-float', stylex.props(s.strip, t.caption, fw.title))}
           >
-            <Layers aria-hidden="true" className="size-4 shrink-0" />
-            <span className="[writing-mode:vertical-rl]">Lapisan</span>
+            <Layers aria-hidden="true" size={16} />
+            <span {...stylex.props(s.vertical)}>Lapisan</span>
           </button>
         ) : (
-          <section aria-label="Lapisan" className={`${card} relative flex-1 p-3 ${narrow ? 'pt-10' : ''}`}>
+          <section aria-label="Lapisan" {...withClass('nm-map-float', stylex.props(s.card, s.relFlex, s.p3, narrow && s.pt10))}>
             {narrow && (
-              <span className="absolute top-2 right-2 z-1">
-                <IconButton label="Tutup Lapisan" tooltip="Tutup Lapisan" variant="ghost" size="sm" icon={<X aria-hidden="true" className="size-4 shrink-0" />} onClick={() => setLapOpen(false)} />
+              <span {...stylex.props(s.closeSlot)}>
+                <IconButton label="Tutup Lapisan" tooltip="Tutup Lapisan" variant="ghost" size="sm" icon={<X aria-hidden="true" size={16} />} onClick={() => setLapOpen(false)} />
               </span>
             )}
             <Lapisan ctx={ctx} noCheck />
           </section>
         ))}
       </div>
-      <div className="pointer-events-none absolute top-3 right-3 bottom-3 z-6 flex w-[296px] flex-col gap-3">
+      <div {...stylex.props(s.colRight)}>
         <TopRight ctx={ctx} floor={{ open: floorOpen, toggle: () => { ctx.select([]); setFloorOpen((v) => !v) }, show: () => { ctx.select([]); setFloorOpen(true) } }} />
         {showRight && (
           // Properti punya kepala & bagian ber-padding sendiri; tombol lepas pilihan ada di kepalanya
-          <section aria-label={ctx.ed.help ? 'Bantuan' : ctx.showData ? 'Data & riwayat' : 'Properti'} className={`${card} relative flex-1 ${ctx.ed.help || ctx.showData ? 'p-4' : 'p-1'}`}>
+          <section aria-label={ctx.ed.help ? 'Bantuan' : ctx.showData ? 'Data & riwayat' : 'Properti'} {...withClass('nm-map-float', stylex.props(s.card, s.relFlex, ctx.ed.help || ctx.showData ? s.p4 : s.p1))}>
             <RightBody ctx={ctx} />
           </section>
         )}
@@ -167,3 +164,47 @@ export default function EditorPanel({ mobile, topHost, lapisanHidden, propsHidde
   )
 }
 
+
+const s = stylex.create({
+  sheet: {
+    position: { default: 'relative', [bp.short]: 'absolute' }, zIndex: 6, display: 'flex', flex: 'none', flexDirection: 'column', overflow: 'hidden',
+    borderColor: c.border, borderTopWidth: { default: 1, [bp.short]: 0 }, borderTopStyle: 'solid',
+    borderLeftWidth: { default: null, [bp.short]: 1 }, borderLeftStyle: { default: null, [bp.short]: 'solid' },
+    backgroundColor: c.bg, color: c.fg, boxShadow: r.float,
+    top: { default: null, [bp.short]: 0 }, right: { default: null, [bp.short]: 0 },
+    bottom: { default: null, [bp.short]: 'calc(3.5rem + env(safe-area-inset-bottom))' },
+    width: { default: null, [bp.short]: 'min(380px, 55vw)' },
+  },
+  sheetFull: { height: { default: '88%', [bp.short]: 'auto' } },
+  sheetHalf: { height: { default: '48%', [bp.short]: 'auto' } },
+  sheetHead: {
+    display: 'flex', height: '2.75rem', flex: 'none', alignItems: 'center', gap: '0.5rem', paddingRight: '0.25rem', paddingLeft: '1rem',
+    touchAction: { default: 'none', [bp.short]: 'auto' }, userSelect: 'none',
+  },
+  grip: {
+    position: 'absolute', top: '0.375rem', left: '50%', height: '0.25rem', width: '2.5rem', translate: '-50% 0', borderRadius: 9999,
+    backgroundColor: 'var(--color-border-strong)', display: { default: null, [bp.short]: 'none' },
+  },
+  sheetTitle: { minWidth: 0, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', paddingTop: '0.25rem' },
+  hideShort: { display: { default: null, [bp.short]: 'none' } },
+  sheetBody: { minHeight: 0, flex: 1, overflowY: 'auto', overscrollBehavior: 'contain', paddingBottom: '1rem' },
+  px1: { paddingInline: '0.25rem' },
+  px4: { paddingInline: '1rem' },
+  card: { pointerEvents: 'auto', minHeight: 0, overflowY: 'auto' },
+  relFlex: { position: 'relative', flex: 1 },
+  p1: { padding: '0.25rem' },
+  p3: { padding: '0.75rem' },
+  p4: { padding: '1rem' },
+  pt10: { paddingTop: '2.5rem' },
+  colLeft: { pointerEvents: 'none', position: 'absolute', top: '0.75rem', bottom: '0.75rem', left: '0.75rem', zIndex: 6, display: 'flex', width: 264, flexDirection: 'column', gap: '0.75rem' },
+  colRight: { pointerEvents: 'none', position: 'absolute', top: '0.75rem', right: '0.75rem', bottom: '0.75rem', zIndex: 6, display: 'flex', width: 296, flexDirection: 'column', gap: '0.75rem' },
+  strip: {
+    pointerEvents: 'auto', display: 'flex', width: '2.75rem', cursor: 'pointer', flexDirection: 'column', alignItems: 'center', gap: '0.5rem', paddingBlock: '0.75rem',
+    color: { default: c.muted, ':hover': { default: null, [bp.hover]: c.fg } },
+    transitionProperty: 'color, background-color, border-color, outline-color, text-decoration-color, fill, stroke', transitionDuration: motion.fast, transitionTimingFunction: motion.ease,
+    outlineStyle: { default: null, ':focus-visible': 'solid' }, outlineWidth: { default: null, ':focus-visible': 2 },
+    outlineOffset: { default: null, ':focus-visible': 2 }, outlineColor: { default: null, ':focus-visible': c.accent },
+  },
+  vertical: { writingMode: 'vertical-rl' },
+  closeSlot: { position: 'absolute', top: '0.5rem', right: '0.5rem', zIndex: 1 },
+})
