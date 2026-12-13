@@ -1,8 +1,11 @@
 import { useState } from 'react'
 import { ArrowLeft } from '../../icons'
 import { editorActions, type ActionGroup } from '../../editorActions'
-import { cx, kbd } from '../../ui'
 import { Button } from '@astryxdesign/core/Button'
+import * as stylex from '@stylexjs/stylex'
+import { c } from '../../styles/app.stylex'
+import { fw, t as ts } from '../../styles/ui'
+import { kit } from '../../styles/kit'
 
 // Tombol dan gestur yang bukan aksi registry; pintasan aksi digenerate dari registry (KeyTable di bawah)
 const SPECIAL: [string, string][] = [
@@ -75,48 +78,48 @@ export default function HelpPanel({ onClose, mobile }: { onClose: () => void; mo
     <>
       {GROUPS.map((g) => {
         const rows = shown.filter((a) => a.group === g).map((a): [string, string] => [a.shortcut!, a.label])
-        return rows.length > 0 && <div key={g}><h4 className="mt-3 mb-0.5 text-micro text-(--color-muted)">{g}</h4><KeyTable rows={rows} /></div>
+        return rows.length > 0 && <div key={g}><h4 {...stylex.props(ts.micro, styles.h4)}>{g}</h4><KeyTable rows={rows} /></div>
       })}
-      <h4 className="mt-3 mb-0.5 text-micro text-(--color-muted)">Tombol dan gestur lain</h4>
+      <h4 {...stylex.props(ts.micro, styles.h4)}>Tombol dan gestur lain</h4>
       <KeyTable rows={SPECIAL} />
     </>
   )
   return (
     <section aria-label="Bantuan & pintasan editor">
-      <div className="mb-3 flex items-center justify-between gap-2 border-b border-(--color-border) pb-2">
-        <Button label="Kembali" variant="ghost" size="sm" className={cx('-ml-1.5', touch && 'min-h-11')} icon={<ArrowLeft aria-hidden="true" className="size-4 shrink-0" />} onClick={onClose} />
-        <h2 className="text-caption font-title text-(--color-fg)">Bantuan &amp; pintasan editor</h2>
+      <div {...stylex.props(styles.head)}>
+        <Button label="Kembali" variant="ghost" size="sm" xstyle={[styles.back, touch && styles.touchH]} icon={<ArrowLeft aria-hidden="true" size={16} {...stylex.props(styles.noShrink)} />} onClick={onClose} />
+        <h2 {...stylex.props(ts.caption, fw.title, styles.fg)}>Bantuan &amp; pintasan editor</h2>
       </div>
       {touch && (
         <>
-          <h3 className="mb-1 text-micro font-title text-(--color-muted)">Gerakan sentuh</h3>
-          <dl className="mb-5 space-y-2">
+          <h3 {...stylex.props(styles.h3)}>Gerakan sentuh</h3>
+          <dl {...stylex.props(styles.dlTouch)}>
             {TOUCH.map(([t, d]) => (
-              <div key={t}>
-                <dt className="text-body font-title text-(--color-fg)">{t}</dt>
-                <dd className="text-caption leading-relaxed text-(--color-muted)">{d}</dd>
+              <div key={t} {...stylex.props(styles.item)}>
+                <dt {...stylex.props(ts.body, fw.title, styles.fg)}>{t}</dt>
+                <dd {...stylex.props(ts.caption, styles.dd)}>{d}</dd>
               </div>
             ))}
           </dl>
         </>
       )}
-      <h3 className="mb-1 text-micro font-title text-(--color-muted)">Fitur penting</h3>
-      <dl className="space-y-2">
+      <h3 {...stylex.props(styles.h3)}>Fitur penting</h3>
+      <dl {...stylex.props(styles.dl)}>
         {FEATURES.map(([t, d]) => (
-          <div key={t}>
-            <dt className="text-body font-title text-(--color-fg)">{t}</dt>
-            <dd className="text-caption leading-relaxed text-(--color-muted)">{d}</dd>
+          <div key={t} {...stylex.props(styles.item)}>
+            <dt {...stylex.props(ts.body, fw.title, styles.fg)}>{t}</dt>
+            <dd {...stylex.props(ts.caption, styles.dd)}>{d}</dd>
           </div>
         ))}
       </dl>
       {touch ? (
-        <details className="mt-5">
-          <summary className="flex min-h-11 cursor-pointer items-center text-micro font-title text-(--color-muted)">Pintasan keyboard (keyboard fisik)</summary>
+        <details {...stylex.props(styles.mt5)}>
+          <summary {...stylex.props(ts.micro, fw.title, styles.summary)}>Pintasan keyboard (keyboard fisik)</summary>
           {keys}
         </details>
       ) : (
         <>
-          <h3 className="mt-5 mb-1 text-micro font-title text-(--color-muted)">Pintasan keyboard</h3>
+          <h3 {...stylex.props(styles.h3, styles.mt5)}>Pintasan keyboard</h3>
           {keys}
         </>
       )}
@@ -126,17 +129,46 @@ export default function HelpPanel({ onClose, mobile }: { onClose: () => void; mo
 
 function KeyTable({ rows }: { rows: [string, string][] }) {
   return (
-    <table className="w-full text-caption">
+    <table {...stylex.props(ts.caption, styles.table)}>
       <tbody>
         {rows.map(([k, d]) => (
-          <tr key={`${k}|${d}`} className="border-b border-(--color-border)/50 last:border-0">
-            <td className="py-1.5 pr-2.5 align-top">
-              <kbd className={cx(kbd, 'inline-block whitespace-normal')}>{k}</kbd>
+          <tr key={`${k}|${d}`} {...stylex.props(styles.tr)}>
+            <td {...stylex.props(styles.keyCell)}>
+              <kbd {...stylex.props(kit.kbd, styles.kbd)}>{k}</kbd>
             </td>
-            <td className="py-1.5 text-(--color-muted)">{d}</td>
+            <td {...stylex.props(styles.descCell)}>{d}</td>
           </tr>
         ))}
       </tbody>
     </table>
   )
 }
+
+const styles = stylex.create({
+  noShrink: { flexShrink: 0 },
+  h4: { marginTop: '0.75rem', marginBottom: '0.125rem', color: c.muted },
+  h3: { marginBottom: '0.25rem', color: c.muted, fontSize: 'var(--text-micro)', lineHeight: 'var(--text-micro--line-height)', fontWeight: 'var(--font-weight-title)' },
+  mt5: { marginTop: '1.25rem' },
+  head: {
+    marginBottom: '0.75rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', paddingBottom: '0.5rem',
+    borderColor: c.border, borderBottomWidth: 1, borderBottomStyle: 'solid',
+  },
+  back: { marginLeft: '-0.375rem' },
+  touchH: { minHeight: '2.75rem' },
+  fg: { color: c.fg },
+  dl: { margin: 0 },
+  dlTouch: { marginBottom: '1.25rem' },
+  item: { marginBlockEnd: { default: null, ':not(:last-child)': '0.5rem' } },
+  dd: { lineHeight: 1.625, color: c.muted },
+  summary: { display: 'flex', minHeight: '2.75rem', cursor: 'pointer', alignItems: 'center', color: c.muted },
+  table: { width: '100%' },
+  tr: {
+    borderColor: 'color-mix(in oklab, var(--color-border) 50%, transparent)',
+    borderBottomWidth: { default: 1, ':last-child': 0 },
+    borderBottomStyle: 'solid',
+  },
+  keyCell: { paddingBlock: '0.375rem', paddingRight: '0.625rem', verticalAlign: 'top' },
+  descCell: { paddingBlock: '0.375rem', color: c.muted },
+  // whitespace-normal ikut ditulis di kelas lama, tapi whitespace-nowrap dari kbd menang di CSS Tailwind: tetap nowrap
+  kbd: { display: 'inline-block' },
+})

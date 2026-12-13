@@ -4,7 +4,9 @@ import { useSync } from '../collab'
 import { useEditor, usePointer } from '../editorStore'
 import { useDataStore } from '../dataStore'
 import { bbox, mPerDeg, type Pt } from '../geo'
-import { cx, floating } from '../ui'
+import * as stylex from '@stylexjs/stylex'
+import { bp, c, motion, r } from '../styles/app.stylex'
+import { fw, t, u, withClass } from '../styles/ui'
 import { useMapStore } from '../store'
 import { unit } from '../format'
 import { toolHint } from '../editorTools'
@@ -100,51 +102,51 @@ export default function Hud({ mobile = false }: { mobile?: boolean }) {
   const text = mobile ? hintTouch(ed, nSel) : hint(ed, nSel)
   const steps = mobile ? touchSteps(ed) : []
   const typed = mobile && NUMERIC.includes(ed.tool) && ed.draft.length > 0 // ukuran diketik lewat kolom, bukan chip
-  const btnBase = 'inline-flex h-11 min-w-11 flex-none cursor-pointer items-center justify-center gap-1 rounded-ctl border px-3 text-body font-title whitespace-nowrap disabled:cursor-default disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-accent)'
-  const btn = cx(btnBase, 'border-(--color-border) bg-(--color-bg) text-(--color-fg) enabled:active:bg-(--color-surface)')
-  const btnPrimary = cx(btnBase, 'border-transparent bg-(--color-accent-fill) text-(--color-on-fill) enabled:active:opacity-85')
+  const btn = stylex.props(s.btnBase, s.btnPlain)
+  const btnPrimary = stylex.props(s.btnBase, s.btnPrimary)
   const chips = (
     <>
       {ed.numInput && !typed && (
-        <span className="inline-flex flex-none items-center gap-1 rounded-chip bg-(--color-accent-fill) px-2 py-0.5 text-body font-title text-(--color-on-fill)">
-          <Keyboard aria-hidden="true" className="size-4 shrink-0" />
+        <span {...stylex.props(s.chip, t.body, fw.title, s.chipNum)}>
+          <Keyboard aria-hidden="true" size={16} {...stylex.props(s.noShrink)} />
           {ed.numInput}
         </span>
       )}
       {ed.snapLabel && (
-        <span className="inline-flex flex-none items-center gap-1 rounded-chip bg-(--color-surface-success) px-2 py-0.5 font-title text-(--color-success)">
-          <Crosshair aria-hidden="true" className="size-4 shrink-0" />
+        <span {...stylex.props(s.chip, fw.title, s.chipSnap)}>
+          <Crosshair aria-hidden="true" size={16} {...stylex.props(s.noShrink)} />
           {ed.snapLabel}
         </span>
       )}
       {ed.toolLock && (
-        <span className="inline-flex flex-none items-center gap-1 rounded-chip bg-(--color-surface-accent) px-2 py-0.5 font-title text-(--color-accent)">
-          <Lock aria-hidden="true" className="size-4 shrink-0" />
+        <span {...stylex.props(s.chip, fw.title, s.chipLock)}>
+          <Lock aria-hidden="true" size={16} {...stylex.props(s.noShrink)} />
           Alat ditahan
         </span>
       )}
       {ed.notice && (
-        <span role="status" className="flex-none rounded-chip bg-(--color-surface-error) px-2 py-0.5 font-title text-(--color-error)">
+        <span role="status" {...stylex.props(s.notice, fw.title)}>
           {ed.notice}
         </span>
       )}
-      {local && <span className="flex-none text-(--color-muted) tabular-nums">x {unit(local[0], 'm', 2)} · y {unit(local[1], 'm', 2)}</span>}
-      {sync !== 'online' && <span className="flex-none font-title text-(--color-error)">Offline</span>}
+      {local && <span {...stylex.props(s.local)}>x {unit(local[0], 'm', 2)} · y {unit(local[1], 'm', 2)}</span>}
+      {sync !== 'online' && <span {...stylex.props(s.offline, fw.title)}>Offline</span>}
     </>
   )
 
   if (mobile) return (
     // Ponsel: petunjuk + chip, lalu satu baris langkah gambar dan ukuran ketikan; sakelar bantu dan "Tahan alat" ada di Lainnya / baris opsi alat
-    <div className="pointer-events-auto w-full">
-      <div className={cx(floating, 'enter flex flex-col gap-2 px-3 py-2 text-caption')}>
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="min-w-0 flex-[1_1_12rem]" title={text}>{text}</span>
+    <div {...stylex.props(s.wrap)}>
+      <div {...withClass('nm-map-float', stylex.props(u.enter, s.barMobile, t.caption))}>
+        <div {...stylex.props(s.hintRow)}>
+          <span {...stylex.props(s.hintM)} title={text}>{text}</span>
           {chips}
         </div>
         {(steps.length > 0 || typed) && (
-          <div role="group" aria-label="Langkah gambar" className="flex items-center gap-2">
+          <div role="group" aria-label="Langkah gambar" {...stylex.props(s.steps)}>
             {typed && (
               <>
+                {/* native: isian ukuran, kontrol per-ketik di editor */}
                 <input
                   type="text"
                   inputMode="decimal"
@@ -154,18 +156,19 @@ export default function Hud({ mobile = false }: { mobile?: boolean }) {
                   value={ed.numInput}
                   onChange={(e) => ed.setNumInput(e.target.value.toLowerCase().replace(',', '.').replace(/[^0-9.xa]/g, ''))}
                   onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); ed.commitTyped() } }}
-                  className="h-11 w-0 min-w-0 flex-1 rounded-ctl border border-(--color-border-strong) bg-(--color-bg) px-3 text-(--color-fg) tabular-nums focus-visible:outline-2 focus-visible:outline-(--color-accent)"
+                  {...stylex.props(s.numField)}
                 />
                 {/* papan angka desimal tidak punya huruf x / a */}
-                <button type="button" aria-label={RECT.includes(ed.tool) ? 'Pemisah lebar dan tinggi (x)' : 'Pemisah panjang dan sudut (a)'} onClick={() => ed.setNumInput(ed.numInput + (RECT.includes(ed.tool) ? 'x' : 'a'))} className={btn}>
+                <button type="button" aria-label={RECT.includes(ed.tool) ? 'Pemisah lebar dan tinggi (x)' : 'Pemisah panjang dan sudut (a)'} onClick={() => ed.setNumInput(ed.numInput + (RECT.includes(ed.tool) ? 'x' : 'a'))} {...btn}>
                   {RECT.includes(ed.tool) ? '×' : '∠'}
                 </button>
-                {ed.numInput && <button type="button" onClick={() => ed.commitTyped()} className={btnPrimary}>OK</button>}
+                {ed.numInput && <button type="button" onClick={() => ed.commitTyped()} {...btnPrimary}>OK</button>}
               </>
             )}
-            {!typed && <span className="flex-1" />}
+            {!typed && <span {...stylex.props(s.flex1)} />}
+            {/* native: tombol langkah gambar target sentuh 44 px berbingkai; Astryx Button lg 38 px tanpa bingkai (dicoba, lebih buruk) */}
             {steps.map((st) => (
-              <button key={st.label} type="button" disabled={st.disabled} onClick={st.run} className={st.primary ? btnPrimary : btn}>
+              <button key={st.label} type="button" disabled={st.disabled} onClick={st.run} {...(st.primary ? btnPrimary : btn)}>
                 {st.label}
               </button>
             ))}
@@ -177,23 +180,24 @@ export default function Hud({ mobile = false }: { mobile?: boolean }) {
 
   return (
     // Bilah sempit (ponsel/tablet): petunjuk dapat baris sendiri, tidak dipotong jadi "Klik p…"
-    <div className="@container pointer-events-auto w-full">
-    <div className={cx(floating, 'enter flex min-h-10 w-full flex-wrap items-center gap-x-3 pr-1.5 pl-3 text-caption @max-[519px]:py-1')}>
-      <span className="min-w-0 flex-1 truncate @max-[519px]:basis-full @max-[519px]:whitespace-normal" title={text}>{text}</span>
+    <div {...stylex.props(s.wrap, s.container)}>
+    <div {...withClass('nm-map-float', stylex.props(u.enter, s.bar, t.caption))}>
+      <span {...stylex.props(u.truncate, s.hintD)} title={text}>{text}</span>
       {chips}
-      <div role="group" aria-label="Bantu gambar" className="flex flex-none items-center max-[700px]:overflow-x-auto">
+      <div role="group" aria-label="Bantu gambar" {...stylex.props(s.aids)}>
         <StatusToggle label="Snap" on={ed.snapOn} onChange={ed.toggleSnap} title="Snap ke titik, tengah, dan garis sejajar (F3 · tahan Alt = mati sementara)" />
         <StatusToggle label="Grid" detail={ed.grid ? fmtGrid(ed.grid) : undefined} on={ed.grid > 0} onChange={() => ed.setGrid(nextGrid(ed.grid))} title="Grid snap: klik bergilir mati, 0,5, 1, 2, 5 m" />
         <StatusToggle label="Ortho" on={ed.ortho} onChange={ed.toggleOrtho} title="Ortho 45° (F8 · tahan Shift)" />
         <StatusToggle label="Magnet" on={ed.wallMagnet} onChange={ed.toggleWallMagnet} title="Magnet tembok untuk perangkat dan belokan kabel" />
-        <span aria-hidden className="mx-1 h-4 w-px bg-(--color-border)" />
+        <span aria-hidden {...stylex.props(s.sep)} />
+        {/* native: sakelar ? kecil (aria-pressed) di bilah status, bukan tombol aksi biasa */}
         <button
           type="button"
           aria-label="Bantuan dan pintasan"
           aria-pressed={ed.help}
           title="Bantuan dan pintasan (?)"
           onClick={() => ed.setHelp(!ed.help)}
-          className={cx('grid size-7 cursor-pointer place-items-center rounded-ctl text-caption font-title transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-accent) pointer-coarse:size-11', ed.help ? 'bg-(--color-surface-accent) text-(--color-accent)' : 'text-(--color-muted)')}
+          {...stylex.props(s.helpBtn, t.caption, fw.title, ed.help ? s.helpOn : s.helpOff)}
         >
           ?
         </button>
@@ -202,3 +206,67 @@ export default function Hud({ mobile = false }: { mobile?: boolean }) {
     </div>
   )
 }
+
+const focusRing = {
+  outlineStyle: { default: null, ':focus-visible': 'solid' },
+  outlineWidth: { default: null, ':focus-visible': 2 },
+  outlineOffset: { default: null, ':focus-visible': 2 },
+  outlineColor: { default: null, ':focus-visible': c.accent },
+} as const
+
+const s = stylex.create({
+  noShrink: { flexShrink: 0 },
+  wrap: { pointerEvents: 'auto', width: '100%' },
+  container: { containerType: 'inline-size' },
+  barMobile: { display: 'flex', flexDirection: 'column', gap: '0.5rem', paddingInline: '0.75rem', paddingBlock: '0.5rem' },
+  hintRow: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: '0.5rem', rowGap: '0.25rem' },
+  hintM: { minWidth: 0, flex: '1 1 12rem' },
+  steps: { display: 'flex', alignItems: 'center', gap: '0.5rem' },
+  flex1: { flex: 1 },
+  bar: {
+    display: 'flex', minHeight: '2.5rem', width: '100%', flexWrap: 'wrap', alignItems: 'center', columnGap: '0.75rem', paddingRight: '0.375rem', paddingLeft: '0.75rem',
+    paddingBlock: { default: null, '@container (width < 519px)': '0.25rem' },
+  },
+  hintD: {
+    minWidth: 0, flex: 1,
+    flexBasis: { default: null, '@container (width < 519px)': '100%' },
+    whiteSpace: { default: 'nowrap', '@container (width < 519px)': 'normal' },
+  },
+  aids: { display: 'flex', flex: 'none', alignItems: 'center', overflowX: { default: null, '@media (width < 700px)': 'auto' } },
+  sep: { marginInline: '0.25rem', height: '1rem', width: 1, backgroundColor: c.border },
+  helpBtn: {
+    display: 'grid', width: { default: '1.75rem', [bp.coarse]: '2.75rem' }, height: { default: '1.75rem', [bp.coarse]: '2.75rem' }, cursor: 'pointer', placeItems: 'center', borderRadius: r.ctl,
+    transitionProperty: 'color, background-color, border-color, outline-color, text-decoration-color, fill, stroke', transitionDuration: motion.fast, transitionTimingFunction: motion.ease,
+    ...focusRing,
+  },
+  helpOn: { color: c.accent, backgroundColor: { default: c.surfaceAccent, ':hover': { default: null, [bp.hover]: c.surface } } },
+  helpOff: { color: c.muted, backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface } } },
+  chip: { display: 'inline-flex', flex: 'none', alignItems: 'center', gap: '0.25rem', borderRadius: r.chip, paddingInline: '0.5rem', paddingBlock: '0.125rem' },
+  chipNum: { backgroundColor: c.accentFill, color: c.onFill },
+  chipSnap: { backgroundColor: c.surfaceSuccess, color: c.success },
+  chipLock: { backgroundColor: c.surfaceAccent, color: c.accent },
+  notice: { flex: 'none', borderRadius: r.chip, backgroundColor: c.surfaceError, paddingInline: '0.5rem', paddingBlock: '0.125rem', color: c.error },
+  local: { flex: 'none', color: c.muted, fontVariantNumeric: 'tabular-nums' },
+  offline: { flex: 'none', color: c.error },
+  numField: {
+    height: '2.75rem', width: 0, minWidth: 0, flex: 1, borderRadius: r.ctl,
+    borderColor: c.borderStrong, borderWidth: 1, borderStyle: 'solid', backgroundColor: c.bg, paddingInline: '0.75rem', color: c.fg, fontVariantNumeric: 'tabular-nums',
+    outlineStyle: { default: null, ':focus-visible': 'solid' }, outlineWidth: { default: null, ':focus-visible': 2 }, outlineColor: { default: null, ':focus-visible': c.accent },
+  },
+  btnBase: {
+    display: 'inline-flex', height: '2.75rem', minWidth: '2.75rem', flex: 'none', cursor: { default: 'pointer', ':disabled': 'default' }, alignItems: 'center', justifyContent: 'center', gap: '0.25rem',
+    borderRadius: r.ctl, borderWidth: 1, borderStyle: 'solid', paddingInline: '0.75rem', fontSize: 'var(--text-body)', lineHeight: 'var(--text-body--line-height)',
+    fontWeight: 'var(--font-weight-title)', whiteSpace: 'nowrap',
+    ...focusRing,
+  },
+  btnPlain: {
+    borderColor: c.border, color: c.fg,
+    backgroundColor: { default: c.bg, ':enabled:active': c.surface },
+    opacity: { default: null, ':disabled': 0.4 },
+  },
+  btnPrimary: {
+    borderColor: 'transparent', color: c.onFill,
+    backgroundColor: c.accentFill,
+    opacity: { default: null, ':disabled': 0.4, ':enabled:active': 0.85 },
+  },
+})
