@@ -36,7 +36,7 @@ const s = stylex.create({
   },
   fg: { color: c.fg },
   muted: { color: c.muted },
-  dot: { width: '0.375rem', height: '0.375rem', flexShrink: 0, borderRadius: 'calc(infinity * 1px)' },
+  dot: { width: '0.375rem', height: '0.375rem', flexShrink: 0, borderRadius: r.pill },
   dotOn: { backgroundColor: c.accent },
   dotOff: { borderWidth: 1, borderStyle: 'solid', borderColor: c.muted },
   detail: { fontWeight: 400, fontVariantNumeric: 'tabular-nums' },

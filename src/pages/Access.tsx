@@ -37,7 +37,7 @@ import { navigate, onLinkClick, useQueryState, useRoute, userPath } from '../rou
 import { useSplitNav } from '../splitNav'
 import Shell from '../shell/Shell'
 import * as stylex from '@stylexjs/stylex'
-import { bp, c } from '../styles/app.stylex'
+import { bp, c, r } from '../styles/app.stylex'
 import { fw, t, u as ux, withClass } from '../styles/ui'
 import { ListSkeleton, SplitBand, SplitEmpty, SplitOption, SplitPane } from '../components/SplitPane'
 import { ListRow, Meta } from '../components/Row'
@@ -1197,8 +1197,8 @@ const st = stylex.create({
   permList: { display: 'flex', flexDirection: 'column', gap: '0.5rem', paddingTop: '0.75rem' },
   members: { marginTop: 'auto', display: 'flex', alignItems: 'center', gap: '0.5rem', paddingTop: '0.75rem' },
   stack: { display: 'flex' },
-  ring: { borderRadius: 2147483647, boxShadow: `0 0 0 2px ${c.bg}` },
-  ringOverlap: { borderRadius: 2147483647, boxShadow: `0 0 0 2px ${c.bg}`, marginInlineEnd: '-0.5rem' },
+  ring: { borderRadius: r.pill, boxShadow: `0 0 0 2px ${c.bg}` },
+  ringOverlap: { borderRadius: r.pill, boxShadow: `0 0 0 2px ${c.bg}`, marginInlineEnd: '-0.5rem' },
   filters: {
     display: 'grid', gap: '0.75rem',
     gridTemplateColumns: { default: 'repeat(1,minmax(0,1fr))', [cLg]: 'repeat(2,minmax(0,1fr))', [c4xl]: 'repeat(12,minmax(0,1fr))' },

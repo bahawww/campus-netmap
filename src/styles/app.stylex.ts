@@ -85,6 +85,8 @@ export const r = stylex.defineConsts({
   frame: 'var(--radius-frame)',
   float: 'var(--elev-float)',
   modal: 'var(--elev-modal)',
+  // rounded-full Tailwind: calc(infinity * 1px), di Chrome dihitung 3.35544e7px (bukan 9999)
+  pill: 'calc(infinity * 1px)',
   ctlH: 'var(--size-element-md)',
   ctlSmH: 'var(--size-element-sm)',
 })

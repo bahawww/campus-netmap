@@ -41,7 +41,7 @@ const s = stylex.create({
   cmpHead: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' },
   counts: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: '0.75rem', rowGap: '0.25rem', fontVariantNumeric: 'tabular-nums' },
   count: { display: 'inline-flex', alignItems: 'center', gap: '0.25rem' },
-  dot: { width: '0.5rem', height: '0.5rem', borderRadius: 9999 },
+  dot: { width: '0.5rem', height: '0.5rem', borderRadius: r.pill },
   verHead: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' },
   verActs: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.375rem' },
 })

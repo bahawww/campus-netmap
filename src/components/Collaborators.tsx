@@ -8,7 +8,7 @@ import { fw, t } from '../styles/ui'
 
 const styles = stylex.create({
   root: { display: 'flex', alignItems: 'flex-start', gap: '0.125rem' },
-  name: { marginTop: '0.625rem', borderRadius: 9999, paddingInline: '0.375rem', paddingBlock: 1, whiteSpace: 'nowrap', boxShadow: r.float },
+  name: { marginTop: '0.625rem', borderRadius: r.pill, paddingInline: '0.375rem', paddingBlock: 1, whiteSpace: 'nowrap', boxShadow: r.float },
 })
 
 // Kursor orang lain yang sedang mengedit gedung + lantai yang sama

@@ -13,7 +13,7 @@ const styles = stylex.create({
   tipTitle: { marginBottom: '0.25rem', fontVariantNumeric: 'tabular-nums' },
   tipRow: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', color: c.muted },
   keyItem: { display: 'inline-flex', alignItems: 'center', gap: '0.375rem' },
-  swatch: { height: '0.125rem', width: '0.75rem', borderRadius: 9999 },
+  swatch: { height: '0.125rem', width: '0.75rem', borderRadius: r.pill },
   tipVal: { fontVariantNumeric: 'tabular-nums', color: c.fg },
   fig: { margin: 0, display: 'flex', flexDirection: 'column', gap: '0.375rem' },
   legend: { display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', columnGap: '1rem', rowGap: '0.25rem', color: c.muted },

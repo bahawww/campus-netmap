@@ -1,7 +1,7 @@
 import { useEditor } from '../../editorStore'
 import { Layers, MoreHorizontal, PencilRuler, SlidersHorizontal, type Icon } from '../../icons'
 import * as stylex from '@stylexjs/stylex'
-import { c, motion } from '../../styles/app.stylex'
+import { c, motion, r } from '../../styles/app.stylex'
 import { fw, t as text } from '../../styles/ui'
 import { useMobileEdit, type MobileTab } from './mobileTab'
 
@@ -62,9 +62,9 @@ const s = stylex.create({
   },
   tabOn: { color: c.accent },
   tabOff: { color: { default: c.muted, ':active': c.fg } },
-  pill: { display: 'grid', height: '1.75rem', width: '3.5rem', placeItems: 'center', borderRadius: 2147483647, transitionProperty: FADE, transitionDuration: motion.fast, transitionTimingFunction: motion.ease },
+  pill: { display: 'grid', height: '1.75rem', width: '3.5rem', placeItems: 'center', borderRadius: r.pill, transitionProperty: FADE, transitionDuration: motion.fast, transitionTimingFunction: motion.ease },
   pillOn: { backgroundColor: c.surfaceAccent },
   ic: { width: '1.25rem', height: '1.25rem' },
-  badge: { position: 'absolute', top: '0.375rem', left: 'calc(50% + 10px)', minWidth: '1rem', borderRadius: 2147483647, backgroundColor: c.accentFill, paddingInline: '0.25rem', textAlign: 'center', color: c.onFill, fontVariantNumeric: 'tabular-nums' },
+  badge: { position: 'absolute', top: '0.375rem', left: 'calc(50% + 10px)', minWidth: '1rem', borderRadius: r.pill, backgroundColor: c.accentFill, paddingInline: '0.25rem', textAlign: 'center', color: c.onFill, fontVariantNumeric: 'tabular-nums' },
   badgeLead: { lineHeight: '1rem' },
 })

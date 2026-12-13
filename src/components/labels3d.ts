@@ -6,6 +6,7 @@ import { EXPLODE_DEFAULT, deviceCube, elevation, explodeFactor } from '../links'
 import type { St } from '../live'
 import type { MapPalette } from '../mapPalette'
 import { SLAB_H } from './storeys3d'
+import { r } from '../styles/app.stylex'
 
 export const LABELS_3D_LAYER_ID = 'labels-3d'
 export const LABEL_MIN_ZOOM = 18.5
@@ -206,7 +207,7 @@ const makePinEl = (p: Pin3d): HTMLButtonElement => {
   btn.setAttribute('aria-label', `Pin isu: ${p.title}`)
   btn.style.width = '16px'
   btn.style.height = '16px'
-  btn.style.borderRadius = 'var(--radius-full, 9999px)'
+  btn.style.borderRadius = r.pill
   btn.style.border = `2px solid ${p.bg}`
   btn.style.background = p.color
   btn.style.boxShadow = p.selected ? '0 0 0 2px var(--color-accent)' : 'var(--shadow-float)'
@@ -220,7 +221,7 @@ const makePinEl = (p: Pin3d): HTMLButtonElement => {
   const dot = document.createElement('span')
   dot.style.width = '4px'
   dot.style.height = '4px'
-  dot.style.borderRadius = 'var(--radius-full, 9999px)'
+  dot.style.borderRadius = r.pill
   dot.style.background = p.bg
   btn.appendChild(dot)
   btn.addEventListener('click', (e) => { e.stopPropagation(); p.onClick?.(p.id) })

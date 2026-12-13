@@ -21,7 +21,7 @@ const styles = stylex.create({
   muted: { color: c.muted },
   counts: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem', fontVariantNumeric: 'tabular-nums' },
   count: { display: 'inline-flex', alignItems: 'center', gap: '0.25rem' },
-  dot: { width: '0.5rem', height: '0.5rem', borderRadius: 9999 },
+  dot: { width: '0.5rem', height: '0.5rem', borderRadius: r.pill },
   exit: { marginLeft: 'auto' },
 })
 

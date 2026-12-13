@@ -15,7 +15,7 @@ import Shell from '../shell/Shell'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { usePhone } from '../shell/phone'
 import { useTheme, type ThemeMode } from '../theme'
-import { bp, c, mq } from '../styles/app.stylex'
+import { bp, c, mq, r } from '../styles/app.stylex'
 import { fw, t, u } from '../styles/ui'
 import { toast, useToastStore } from '../toast'
 import { AgentTokens } from '../account/AgentTokens'
@@ -225,7 +225,7 @@ const Value = ({ main, sub }: { main: ReactNode; sub?: string }) => (
 )
 
 const st = stylex.create({
-  skel: { display: 'inline-flex', overflow: 'hidden', borderRadius: 2147483647 },
+  skel: { display: 'inline-flex', overflow: 'hidden', borderRadius: r.pill },
   heroText: { display: 'flex', minWidth: 0, flexDirection: 'column', gap: '0.25rem' },
   heroMeta: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem', color: c.muted },
   fg: { color: c.fg },

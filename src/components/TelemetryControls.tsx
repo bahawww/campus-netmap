@@ -14,7 +14,7 @@ const styles = stylex.create({
   grad: { display: 'inline-flex', alignItems: 'center', gap: '0.375rem', fontVariantNumeric: 'tabular-nums' },
   bar: { display: 'inline-block', height: '0.5rem', width: '4rem', borderRadius: r.chip },
   item: { display: 'inline-flex', alignItems: 'center', gap: '0.25rem' },
-  dot: { display: 'inline-block', width: '0.625rem', height: '0.625rem', flexShrink: 0, borderRadius: 9999 },
+  dot: { display: 'inline-block', width: '0.625rem', height: '0.625rem', flexShrink: 0, borderRadius: r.pill },
 })
 
 // Pemilih mode warna-per-properti (Status / Utilisasi / Latensi / Jenis) + legenda ringkas.

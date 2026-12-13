@@ -55,10 +55,10 @@ const styles = stylex.create({
     width: '3rem',
     flexShrink: 0,
     overflow: 'hidden',
-    borderRadius: 'calc(infinity * 1px)',
+    borderRadius: r.pill,
     backgroundColor: c.surface2,
   },
-  barFill: { display: 'block', height: '100%', transformOrigin: '0', borderRadius: 'calc(infinity * 1px)' },
+  barFill: { display: 'block', height: '100%', transformOrigin: '0', borderRadius: r.pill },
   barMark: {
     position: 'absolute',
     top: 0,
