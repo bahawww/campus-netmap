@@ -21,6 +21,7 @@ import DeviceIcon from './DeviceIcon'
 import { Badge } from '@astryxdesign/core/Badge'
 import { Button } from '@astryxdesign/core/Button'
 import { IconButton } from '@astryxdesign/core/IconButton'
+import { Selector } from '@astryxdesign/core/Selector'
 import { DeviceStatus } from './DeviceStatus'
 import { toast } from '../toast'
 import { floorLabel as floorLabelOf, floorName } from '../dataUtil'
@@ -295,12 +296,14 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
         )}
         {pathOpen && (
           <div {...stylex.props(s.gap15)}>
-            <label {...stylex.props(kit.label)}>Jalur ke
-              <select {...stylex.props(kit.field, kit.input, kit.select, kit.labelField)} value={pathTo} onChange={(e) => pickPathTo(e.target.value)}>
-                <option value="">(pilih perangkat tujuan)</option>
-                {pathTargets.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-              </select>
-            </label>
+            <Selector
+              label="Jalur ke"
+              size="sm"
+              placeholder="(pilih perangkat tujuan)"
+              value={pathTo || undefined}
+              onChange={(v) => pickPathTo(v ?? '')}
+              options={pathTargets.map((d) => ({ value: d.id, label: d.name }))}
+            />
             {pathTo && (path
               ? <p {...stylex.props(kit.hint, s.hintGap, s.num)}><strong {...stylex.props(fw.title, s.fg)}>{unit(path.meters, 'm', 1)}</strong> · {path.links.length} kabel · {path.nodes.map(nameOf).join(' → ')}</p>
               : <p {...stylex.props(kit.hint, s.hintGap)}>Tidak ada jalur kabel antara keduanya.</p>)}
@@ -335,6 +338,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
               return (
                 <ListRow
                   key={link.id}
+                  // native: baris daftar berupa tombol (ListRow)
                   as="button"
                   type="button"
                   xstyle={s.rowBtn}

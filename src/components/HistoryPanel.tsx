@@ -81,6 +81,7 @@ export default function HistoryPanel() {
       {open && <>{/* isi hanya dirender saat dibuka */}
       <h3 {...stylex.props(kit.h3)}>Versi data</h3>
       <div {...stylex.props(kit.row)}>
+        {/* native: isian panel editor (kit.field) */}
         <input {...stylex.props(kit.field, kit.input)} aria-label="Nama versi" value={label} placeholder="Nama versi (mis. sebelum bimbingan)" onChange={(e) => setLabel(e.target.value)} />
         <Button label="Simpan versi" variant="secondary" size="md" onClick={() => { saveVersion(label.trim() || 'Manual'); setLabel('') }} />
       </div>
