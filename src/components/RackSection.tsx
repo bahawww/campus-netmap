@@ -122,6 +122,7 @@ export function DeviceRackEditor({
         <label {...stylex.props(kit.label, styles.gap2)}>
           Nama rak
           <input
+            // native: isian editor per ketikan (kit.field)
             name="rack"
             list={datalistId}
             maxLength={MAX_RACK_NAME}

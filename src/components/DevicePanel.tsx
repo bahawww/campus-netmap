@@ -78,7 +78,7 @@ const styles = stylex.create({
     cursor: 'pointer',
     alignItems: 'center',
     gap: '0.375rem',
-    borderRadius: 9999,
+    borderRadius: '2147483647px',
     borderWidth: 1,
     borderStyle: 'solid',
     paddingInline: '0.625rem',
@@ -94,15 +94,15 @@ const styles = stylex.create({
   },
   downOn: { borderColor: 'color-mix(in oklab, var(--color-error) 45%, transparent)', backgroundColor: c.surfaceError, color: c.error },
   downOff: { borderColor: c.border, color: c.fg, backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface } } },
-  dot: { width: '0.5rem', height: '0.5rem', borderRadius: 9999 },
+  dot: { width: '0.5rem', height: '0.5rem', borderRadius: '2147483647px' },
   dotOn: { backgroundColor: c.errorFill },
   dotOff: { backgroundColor: c.neutral },
   banner: { marginTop: '0.5rem', borderRadius: r.card, borderWidth: 1, borderStyle: 'solid', paddingInline: '0.625rem', paddingBlock: '0.375rem' },
   bannerErr: { borderColor: 'color-mix(in oklab, var(--color-error) 40%, transparent)', backgroundColor: c.surfaceError, color: c.error },
   bannerWarn: { borderColor: 'color-mix(in oklab, var(--color-warning) 40%, transparent)', backgroundColor: c.surfaceWarning, color: c.warning },
   tools: { display: 'flex', flex: 'none', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem', backgroundColor: c.surface, paddingInline: '1rem', paddingBlock: '0.5rem' },
-  tag: { display: 'inline-flex', alignItems: 'center', gap: '0.25rem', borderRadius: 9999, borderWidth: 1, borderStyle: 'solid', borderColor: c.border, backgroundColor: c.bg, paddingInline: '0.5rem', paddingBlock: '0.125rem', color: c.fg, fontVariantNumeric: 'tabular-nums' },
-  tagX: { cursor: 'pointer', borderRadius: 9999, padding: '0.125rem', color: c.accent, backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surfaceAccent } } },
+  tag: { display: 'inline-flex', alignItems: 'center', gap: '0.25rem', borderRadius: '2147483647px', borderWidth: 1, borderStyle: 'solid', borderColor: c.border, backgroundColor: c.bg, paddingInline: '0.5rem', paddingBlock: '0.125rem', color: c.fg, fontVariantNumeric: 'tabular-nums' },
+  tagX: { cursor: 'pointer', borderRadius: '2147483647px', padding: '0.125rem', color: c.accent, backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surfaceAccent } } },
   icon: { width: '1rem', height: '1rem', flexShrink: 0 },
   body: { minHeight: 0, flex: 1, overflowX: 'hidden', overflowY: 'auto', padding: '1rem' },
   types: { display: 'flex', flexWrap: 'wrap', gap: '0.5rem' },
@@ -117,7 +117,7 @@ const styles = stylex.create({
   buildings: { overflow: 'hidden', borderRadius: r.ctl, borderWidth: 1, borderStyle: 'solid', borderColor: c.hairline },
   block: { display: 'block' },
   trunc: { display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-  barTrack: { marginTop: '0.5rem', display: 'flex', height: '0.25rem', overflow: 'hidden', borderRadius: 9999, backgroundColor: c.surface2 },
+  barTrack: { marginTop: '0.5rem', display: 'flex', height: '0.25rem', overflow: 'hidden', borderRadius: '2147483647px', backgroundColor: c.surface2 },
   bar: { height: '100%', backgroundColor: c.error },
   back: {
     marginLeft: '-0.25rem',
@@ -186,7 +186,7 @@ interface DevicePanelProps {
 // Baris perangkat di daftar pencarian, daftar lantai, dan ringkasan "down". id/kbdActive hanya dipakai hasil pencarian (navigasi keyboard).
 function DeviceRow({ d, id, selected, kbdActive, down, name, line2, extra, gap, onSelect }: { d: DeviceProps; id?: string; selected: boolean; kbdActive?: boolean; down: boolean; name: ReactNode; line2: ReactNode; extra?: ReactNode; gap: 'gap1' | 'gapHalf'; onSelect: () => void }) {
   return (
-    <button id={id} type="button" {...stylex.props(kit.item, selected ? kit.itemOn : kit.itemOff, styles.rowBtn, kbdActive && (selected ? styles.kbdOn : styles.kbdOnIdle), styles[gap])} onClick={onSelect}>
+    <button id={id} type="button" /* native: baris daftar */ {...stylex.props(kit.item, selected ? kit.itemOn : kit.itemOff, styles.rowBtn, kbdActive && (selected ? styles.kbdOn : styles.kbdOnIdle), styles[gap])} onClick={onSelect}>
       <span {...stylex.props(styles.rowTop, fw.title)}>
         <DeviceIcon type={d.type} />
         <span {...stylex.props(styles.rowName)}>{name}</span>
@@ -324,6 +324,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
           >
             <Search {...stylex.props(styles.searchIcon)} aria-hidden="true" />
             <input
+              // native: pencarian dengan petunjuk /, navigasi panah, dan parameter WebMCP
               ref={searchRef}
               name="query"
               aria-label="Cari perangkat, IP, MAC, atau ruangan"
@@ -371,6 +372,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
             {query ? (
               <button
                 type="button"
+                // native: tombol hapus di dalam kolom pencarian
                 {...stylex.props(styles.clear)}
                 title="Bersihkan pencarian"
                 aria-label="Bersihkan pencarian"
@@ -454,6 +456,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
           <span>{enabled ? `${counts.up}/${counts.total} normal` : `${counts.total} perangkat · ping dimatikan`}</span>
           <button
             type="button"
+            // native: chip saring bergaya pil (toggle), bukan tombol aksi
             aria-pressed={statusFilter === 'down'}
             title={statusFilter === 'down' ? 'Tampilkan semua perangkat' : 'Tampilkan hanya perangkat mati'}
             onClick={() => { if (inspecting) closeInspector(); toggleDownOnly() }}
@@ -477,7 +480,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
           {view === 'peta' && showCoverage && (
             <span {...stylex.props(styles.tag, fw.title)}>
               <span>Coverage WiFi · {wallDb} dB</span>
-              <button type="button" {...stylex.props(styles.tagX)} title="Tutup coverage WiFi" aria-label="Tutup coverage WiFi" onClick={() => setCoverage(false)}>
+              <button type="button" /* native: bagian chip */ {...stylex.props(styles.tagX)} title="Tutup coverage WiFi" aria-label="Tutup coverage WiFi" onClick={() => setCoverage(false)}>
                 <X aria-hidden="true" {...stylex.props(styles.icon)} />
               </button>
             </span>
@@ -706,6 +709,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                       {/* Lantai dipilih lewat rail di peta; di sini cukup gedung aktif dan jalan kembali */}
                       <button
                         type="button"
+                        // native: baris gedung aktif (ikon + dua teks terpotong), bukan tombol aksi
                         {...stylex.props(styles.back)}
                         title="Kembali ke semua gedung"
                         onClick={() => setBuilding('')}

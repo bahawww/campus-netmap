@@ -46,8 +46,8 @@ const styles = stylex.create({
   poeHead: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.25rem' },
   poeOver: { color: c.error },
   poeWarn: { color: c.warning },
-  track: { marginTop: '0.25rem', height: '0.375rem', width: '100%', overflow: 'hidden', borderRadius: 9999, backgroundColor: c.surface },
-  bar: { height: '100%', borderRadius: 9999, transitionProperty: 'width', transitionDuration: motion.fast, transitionTimingFunction: motion.ease },
+  track: { marginTop: '0.25rem', height: '0.375rem', width: '100%', overflow: 'hidden', borderRadius: '2147483647px', backgroundColor: c.surface },
+  bar: { height: '100%', borderRadius: '2147483647px', transitionProperty: 'width', transitionDuration: motion.fast, transitionTimingFunction: motion.ease },
   barOver: { backgroundColor: c.errorFill },
   barWarn: { backgroundColor: c.warningFill },
   barOk: { backgroundColor: c.successFill },
@@ -99,6 +99,7 @@ export default function PortGrid({ dev, links, names, devices, editable }: { dev
             <button
               key={n}
               type="button"
+              // native: petak port (tile)
               aria-pressed={sel === n}
               {...stylex.props(styles.port, t.micro, fw.title, cls, sel === n && styles.portSel)}
               onClick={() => setSel(sel === n ? null : n)}

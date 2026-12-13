@@ -103,7 +103,7 @@ const styles = stylex.create({
     backgroundColor: { default: c.bg, ':hover': { default: null, [bp.hover]: c.surface2 } },
     color: c.fg,
   },
-  led: { width: '0.375rem', height: '0.375rem', flexShrink: 0, borderRadius: 9999 },
+  led: { width: '0.375rem', height: '0.375rem', flexShrink: 0, borderRadius: '2147483647px' },
   ledUp: { backgroundColor: c.success },
   ledDown: { backgroundColor: c.error },
   ledNone: { backgroundColor: c.neutral },
@@ -262,6 +262,7 @@ export default function RackElevation({ building, rack, devices, links, selected
                 <button
                   key={slot.dev.id}
                   type="button"
+                  // native: blok perangkat di rak (tile)
                   data-rack-device={slot.dev.id}
                   aria-current={selected ? 'true' : undefined}
                   aria-label={`${slot.dev.name}, ${uSpan}, status ${LED_LABEL[st]}${bad ? ', bermasalah' : ''}`}
@@ -312,6 +313,7 @@ export default function RackElevation({ building, rack, devices, links, selected
                 <button
                   key={d.id}
                   type="button"
+                  // native: chip perangkat (tile)
                   data-rack-device={d.id}
                   aria-current={selected ? 'true' : undefined}
                   {...stylex.props(styles.chipBtn, t.micro, selected ? styles.chipSel : styles.chipIdle)}
