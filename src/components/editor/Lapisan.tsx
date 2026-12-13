@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
-import { Button } from '@astryxdesign/core/Button'
 import { Kbd } from '@astryxdesign/core/Kbd'
 import { ArrowLeft, CheckCircle2, CircleAlert, Search } from '../../icons'
 import { useIssues } from '../../checks'
@@ -85,7 +84,10 @@ export default function Lapisan({ ctx, noCheck }: { ctx: EditorCtx; noCheck?: bo
       {view === 'issues' ? (
         <>
           <header {...stylex.props(styles.headBack)}>
-            <Button label="Lapisan" variant="ghost" size="sm" icon={<ArrowLeft aria-hidden size={16} />} onClick={() => setView('tree')} xstyle={styles.touch} />
+            {/* native: baris tombol kembali rapat 28 px; Button Astryx lebih lebar dan bergeser */}
+            <button type="button" onClick={() => setView('tree')} {...stylex.props(styles.back, t.caption)}>
+              <ArrowLeft aria-hidden size={16} /> Lapisan
+            </button>
           </header>
           <div {...stylex.props(styles.issuesBody)}><CheckTab ctx={ctx} /></div>
         </>
@@ -136,11 +138,24 @@ export default function Lapisan({ ctx, noCheck }: { ctx: EditorCtx; noCheck?: bo
   )
 }
 
+const ring = { outlineStyle: { default: null, ':focus-visible': 'solid' }, outlineWidth: { default: null, ':focus-visible': 2 }, outlineColor: { default: null, ':focus-visible': c.accent } } as const
 
 const styles = stylex.create({
   root: { display: 'flex', height: '100%', minHeight: 0, flexDirection: 'column' },
   headBack: { display: 'flex', height: '2.5rem', flexShrink: 0, alignItems: 'center', gap: '0.25rem', borderBottomWidth: 1, borderBottomStyle: 'solid', borderColor: c.border, paddingInline: '0.5rem' },
-  touch: { minHeight: { default: null, [bp.coarse]: '2.75rem' } },
+  back: {
+    display: 'flex',
+    height: '1.75rem',
+    cursor: 'pointer',
+    alignItems: 'center',
+    gap: '0.375rem',
+    borderRadius: r.ctl,
+    paddingInline: '0.375rem',
+    color: c.fg,
+    backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface } },
+    minHeight: { default: null, [bp.coarse]: '2.75rem' },
+    ...ring,
+  },
   issuesBody: { minHeight: 0, flex: 1, overflowY: 'auto', paddingInline: '0.5rem', paddingBottom: '0.5rem' },
   head: { display: 'flex', height: '2.5rem', flexShrink: 0, alignItems: 'center', gap: '0.5rem', paddingInline: '0.75rem' },
   h2: { margin: 0, minWidth: 0, flex: 1, color: c.fg },

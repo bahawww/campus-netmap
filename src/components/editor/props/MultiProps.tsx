@@ -103,5 +103,6 @@ export function MultiProps({ ctx }: { ctx: EditorCtx }) {
 const ps = stylex.create({
   narrow: { marginTop: '0.375rem', display: 'flex', flexWrap: 'wrap', gap: '0.25rem' },
   arrange: { display: 'flex', flexWrap: 'nowrap', alignItems: 'center', justifyContent: 'space-between' },
-  touch: { minHeight: { default: null, [bp.coarse]: '2.75rem' }, minWidth: { default: null, [bp.coarse]: '2.75rem' } },
+  // 30 px seperti tombol lama; IconButton sm bawaan 28 px menggeser isi di bawahnya
+  touch: { width: { default: 30, [bp.coarse]: '2.75rem' }, height: { default: 30, [bp.coarse]: '2.75rem' } },
 })
