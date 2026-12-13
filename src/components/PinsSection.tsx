@@ -6,12 +6,58 @@ import { floorLabel } from '../dataUtil'
 import { fmtAgo } from '../live'
 import { filterPins, usePinUi, type SpatialPin } from '../pins'
 import { useMapStore } from '../store'
-import { cx, hint, item, sub } from '../ui'
+import * as stylex from '@stylexjs/stylex'
+import { bp, c, r } from '../styles/app.stylex'
+import { kit } from '../styles/kit'
+import { t, fw, u } from '../styles/ui'
 import { Badge } from '@astryxdesign/core/Badge'
 import PinEditForm from './PinEditForm'
 import { Button } from '@astryxdesign/core/Button'
 
 const NO_PINS: SpatialPin[] = []
+
+const styles = stylex.create({
+  root: { marginTop: '1rem', paddingTop: '0.75rem' },
+  head: { marginBottom: '0.5rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' },
+  title: { display: 'flex', alignItems: 'center', gap: '0.375rem', color: c.muted },
+  icon: { width: 14, height: 14, flexShrink: 0 },
+  tools: { display: 'flex', alignItems: 'center', gap: '0.25rem' },
+  toggle: {
+    cursor: 'pointer',
+    borderRadius: r.ctl,
+    paddingInline: '0.375rem',
+    paddingBlock: '0.125rem',
+    color: { default: c.muted, ':hover': { default: c.muted, [bp.hover]: c.fg } },
+    backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface } },
+  },
+  placing: {
+    marginBottom: '0.5rem',
+    borderRadius: r.ctl,
+    borderWidth: 1,
+    borderStyle: 'solid',
+    borderColor: 'color-mix(in oklab, var(--color-warning) 40%, transparent)',
+    backgroundColor: c.surfaceWarning,
+    paddingInline: '0.625rem',
+    paddingBlock: '0.375rem',
+    color: c.warning,
+  },
+  // Bekas space-y-1 / space-y-1.5: margin bawah semua anak kecuali yang terakhir (':nth-last-child(1)', bukan ':last-child')
+  gap1: { marginBlockEnd: { default: '0.25rem', ':nth-last-child(1)': 0 } },
+  gap15: { marginBlockEnd: { default: '0.375rem', ':nth-last-child(1)': 0 } },
+  card: { borderRadius: r.ctl },
+  cardSel: { backgroundColor: c.surface, boxShadow: '0 0 0 1px var(--color-border)' },
+  itemBtn: { display: 'block', width: '100%', textAlign: 'left' },
+  line: { display: 'flex', alignItems: 'center', gap: '0.5rem' },
+  dot: { width: 8, height: 8, flexShrink: 0, borderRadius: 9999, backgroundColor: c.warning },
+  dotResolved: { backgroundColor: c.muted },
+  name: { minWidth: 0, flex: 1 },
+  nameResolved: { textDecorationLine: 'line-through', opacity: 0.7 },
+  check: { width: 14, height: 14, flexShrink: 0, color: c.muted },
+  sub: { marginLeft: '1rem', fontVariantNumeric: 'tabular-nums' },
+  detail: { paddingInline: '0.625rem', paddingTop: '0.125rem', paddingBottom: '0.5rem' },
+  note: { margin: 0, lineHeight: 1.375, overflowWrap: 'break-word', color: c.fg },
+  actions: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.375rem' },
+})
 
 // Daftar pin isu spasial di panel samping: klik = terbang ke posisi + pulihkan sudut 3D.
 export default function PinsSection({ data }: { data: Data }) {
@@ -34,18 +80,18 @@ export default function PinsSection({ data }: { data: Data }) {
   )
 
   return (
-    <section aria-label="Daftar pin isu" className="mt-4 rule-t pt-3">
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 text-micro font-title text-(--color-muted)">
-          <MapPin aria-hidden="true" className="size-3.5 shrink-0" />
+    <section aria-label="Daftar pin isu" {...stylex.props(styles.root, u.ruleT)}>
+      <div {...stylex.props(styles.head)}>
+        <div {...stylex.props(styles.title, t.micro, fw.title)}>
+          <MapPin aria-hidden="true" {...stylex.props(styles.icon)} />
           <span>Pin isu</span>
           {openCount > 0 && <Badge variant="warning" label={`${openCount} aktif`} />}
         </div>
-        <div className="flex items-center gap-1">
+        <div {...stylex.props(styles.tools)}>
           {totalScope > openCount && (
             <button
               type="button"
-              className="cursor-pointer rounded-ctl px-1.5 py-0.5 text-micro text-(--color-muted) hover:bg-(--color-surface) hover:text-(--color-fg)"
+              {...stylex.props(styles.toggle, t.micro)}
               onClick={() => setShowResolved((v) => !v)}
             >
               {showResolved ? 'Aktif saja' : `Semua (${totalScope})`}
@@ -55,46 +101,46 @@ export default function PinsSection({ data }: { data: Data }) {
       </div>
 
       {placing && (
-        <p className="mb-2 rounded-ctl border border-(--color-warning)/40 bg-(--color-surface-warning) px-2.5 py-1.5 text-micro text-(--color-warning)">
+        <p {...stylex.props(styles.placing, t.micro)}>
           Klik lokasi di peta untuk menaruh pin isu baru.
         </p>
       )}
 
       {list.length === 0 ? (
-        <p className={hint}>{showResolved ? 'Belum ada pin isu.' : 'Tidak ada isu aktif.'}</p>
+        <p {...stylex.props(kit.hint)}>{showResolved ? 'Belum ada pin isu.' : 'Tidak ada isu aktif.'}</p>
       ) : (
-        <div className="space-y-1">
+        <div>
           {list.map((p) => {
             const sel = p.id === selectedPinId
             const resolved = p.status === 'resolved'
             return (
-              <div key={p.id} className={cx('rounded-ctl', sel && 'bg-(--color-surface) ring-1 ring-(--color-border)')}>
+              <div key={p.id} {...stylex.props(styles.card, sel && styles.cardSel, styles.gap1)}>
                 <button
                   type="button"
-                  className={cx(item(sel), 'block w-full text-left')}
+                  {...stylex.props(kit.item, sel ? kit.itemOn : kit.itemOff, styles.itemBtn)}
                   onClick={() => flyToPin(p)}
                 >
-                  <span className="flex items-center gap-2 font-title">
+                  <span {...stylex.props(styles.line, fw.title)}>
                     <span
                       aria-hidden="true"
-                      className={cx('size-2 shrink-0 rounded-full', resolved ? 'bg-(--color-muted)' : 'bg-(--color-warning)')}
+                      {...stylex.props(styles.dot, resolved && styles.dotResolved)}
                     />
-                    <span className={cx('min-w-0 flex-1 truncate', resolved && 'line-through opacity-70')}>{p.title}</span>
-                    {resolved && <Check aria-hidden="true" className="size-3.5 shrink-0 text-(--color-muted)" />}
+                    <span {...stylex.props(styles.name, u.truncate, resolved && styles.nameResolved)}>{p.title}</span>
+                    {resolved && <Check aria-hidden="true" {...stylex.props(styles.check)} />}
                   </span>
-                  <small className={cx(sub, 'ml-4 truncate tabular-nums')}>
+                  <small {...stylex.props(kit.sub, u.truncate, styles.sub)}>
                     {floorLabel(data.buildings, p, true)} · {p.author || 'Anonim'} · {fmtAgo(p.createdAt)} lalu
                   </small>
                 </button>
                 {sel && (
-                  <div className="space-y-1.5 px-2.5 pt-0.5 pb-2">
+                  <div {...stylex.props(styles.detail)}>
                     {editable && editingPinId === p.id ? (
                       <PinEditForm pin={p} onDone={() => setEditingPinId(null)} />
                     ) : (
                       <>
-                        {p.note && <p className="m-0 text-micro leading-snug break-words text-(--color-fg)">{p.note}</p>}
+                        {p.note && <p {...stylex.props(t.micro, styles.note, styles.gap15)}>{p.note}</p>}
                         {editable && (
-                          <div className="flex flex-wrap items-center gap-1.5">
+                          <div {...stylex.props(styles.actions, styles.gap15)}>
                             <Button label="Ubah" type="button" variant="secondary" size="sm" onClick={() => setEditingPinId(p.id)} />
                             <Button label={resolved ? 'Buka lagi' : 'Tandai selesai'} type="button" variant="secondary" size="sm" onClick={() => useDataStore.getState().resolvePin(p.id, !resolved)} />
                             <Button label="Hapus" type="button" variant="destructive" size="sm" onClick={() => { useDataStore.getState().removePin(p.id); selectPin(null) }} />

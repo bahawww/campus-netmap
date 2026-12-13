@@ -16,7 +16,6 @@ import { useEditor } from '../editorStore'
 import { useMapStore } from '../store'
 import { usePinUi } from '../pins'
 import { rectAround } from '../geo'
-import { cx, floating } from '../ui'
 import { Button } from '@astryxdesign/core/Button'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { ToggleButton } from '@astryxdesign/core/ToggleButton'
@@ -31,6 +30,197 @@ import MobileNav from '../components/editor/MobileNav'
 import { useMobileEdit } from '../components/editor/mobileTab'
 import { devicePath, navigate, useQueryState, useRoute } from '../router'
 import { decodeTwinView, type TwinViewState } from '../twinView'
+import * as stylex from '@stylexjs/stylex'
+import { bp, c, motion, r } from '../styles/app.stylex'
+import { t, fw, u, withClass } from '../styles/ui'
+
+const MOBILE = '@media (width < 700px)'
+const WIDE = '@media (width >= 701px)'
+const outline = {
+  outlineStyle: { default: null, ':focus-visible': 'solid' },
+  outlineWidth: { default: null, ':focus-visible': 2 },
+  outlineColor: { default: null, ':focus-visible': c.accent },
+} as const
+const outlineOff = { ...outline, outlineOffset: { default: null, ':focus-visible': 2 } } as const
+const fade = 'color, background-color, border-color, outline-color, text-decoration-color, fill, stroke'
+
+const styles = stylex.create({
+  icon: { width: 16, height: 16, flexShrink: 0 },
+  // Pengganti min-[701px]:map-float (kaca hanya di lebar >= 701 px, jadi tidak bisa memakai kelas nm-map-float)
+  glassWide: {
+    backgroundColor: { default: null, [MOBILE]: c.bg, [WIDE]: 'color-mix(in srgb, light-dark(var(--color-background-surface), var(--color-background-body)) var(--glass-alpha), transparent)' },
+    WebkitBackdropFilter: { default: null, [WIDE]: 'blur(var(--blur-structural)) saturate(var(--glass-saturate))' },
+    backdropFilter: { default: null, [WIDE]: 'blur(var(--blur-structural)) saturate(var(--glass-saturate))' },
+    borderStyle: { default: null, [MOBILE]: 'solid', [WIDE]: 'solid' },
+    borderColor: { default: null, [MOBILE]: c.border, [WIDE]: 'var(--glass-edge)' },
+    borderTopWidth: { default: null, [MOBILE]: 1, [WIDE]: 1 },
+    borderRightWidth: { default: null, [WIDE]: 1 },
+    borderBottomWidth: { default: null, [WIDE]: 1 },
+    borderLeftWidth: { default: null, [WIDE]: 1 },
+    boxShadow: { default: null, [WIDE]: 'inset 0 1px 0 0 var(--glass-rim), var(--elev-float)' },
+  },
+  menuBtn: {
+    display: 'inline-flex',
+    width: { default: '2rem', [bp.coarse]: '2.75rem' },
+    height: { default: '2rem', [bp.coarse]: '2.75rem' },
+    flexShrink: 0,
+    cursor: { default: 'pointer', ':disabled': 'not-allowed' },
+    opacity: { default: null, ':disabled': 0.5 },
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: r.ctl,
+    borderWidth: 1,
+    borderStyle: 'solid',
+    transitionProperty: 'background-color, border-color, color',
+    transitionDuration: motion.fast,
+    transitionTimingFunction: motion.ease,
+    ...outline,
+  },
+  menuBtnOn: { borderColor: c.accent, backgroundColor: c.surfaceAccent, color: c.accent },
+  menuBtnOff: { borderColor: c.border, backgroundColor: { default: c.bg, ':hover': { default: c.bg, [bp.hover]: c.surface } }, color: c.fg },
+  menuWrap: { position: 'relative' },
+  menu: { position: 'absolute', top: '100%', right: 0, zIndex: 40, marginTop: '0.5rem', display: 'flex', width: '12rem', flexDirection: 'column', gap: '0.125rem', borderRadius: r.card, padding: '0.25rem' },
+  item: {
+    display: 'flex',
+    minHeight: { default: '2.25rem', [bp.coarse]: '2.75rem' },
+    width: '100%',
+    cursor: 'pointer',
+    alignItems: 'center',
+    gap: '0.5rem',
+    borderRadius: r.ctl,
+    paddingInline: '0.75rem',
+    paddingBlock: '0.5rem',
+    textAlign: 'left',
+    transitionProperty: fade,
+    transitionDuration: motion.fast,
+    transitionTimingFunction: motion.ease,
+    ...outlineOff,
+  },
+  itemTopo: { display: { default: 'flex', [bp.sm]: 'none' } },
+  itemOnAccent: { backgroundColor: c.surfaceAccent, color: c.accent },
+  itemOnWarn: { backgroundColor: c.surfaceWarning, color: c.warning },
+  itemOff: { color: c.fg, backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface } } },
+  grow: { flex: 1 },
+  simPanel: { pointerEvents: 'auto', display: 'flex', maxWidth: '100%', flexWrap: 'wrap', alignItems: 'center', columnGap: '0.75rem', rowGap: '0.5rem', borderColor: 'color-mix(in oklab, var(--color-warning) 45%, transparent)', paddingInline: '0.75rem', paddingBlock: '0.5rem', color: c.fg },
+  warn: { color: c.warning },
+  num: { fontVariantNumeric: 'tabular-nums' },
+  simTools: { marginLeft: 'auto', display: 'flex', gap: '0.5rem' },
+  pill: { pointerEvents: 'auto', display: 'flex', maxWidth: '100%', alignItems: 'center', gap: '0.75rem', padding: '0.375rem', paddingLeft: '1rem' },
+  pillName: { minWidth: '4rem', color: c.fg },
+  pillFloor: { color: c.muted },
+  kbd: { display: { default: 'none', '@media (width >= 900px)': 'inline' }, borderRadius: r.chip, backgroundColor: c.surface2, paddingInline: '0.375rem', paddingBlock: '0.125rem', fontFamily: 'var(--font-mono)', color: c.muted },
+  switchWide: { display: { default: 'none', [bp.sm]: 'inline-flex' } },
+  fill: { display: 'flex', height: '100%' },
+  loader: { margin: 'auto', width: '100%', maxWidth: '28rem', padding: '1rem' },
+  skelSide: { width: '20rem', borderRightWidth: 1, borderStyle: 'solid', borderColor: c.border, backgroundColor: c.bg, display: { default: null, [MOBILE]: 'none' } },
+  skelMain: { flex: 1, backgroundColor: c.surface },
+  empty: { display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '1rem', color: c.muted },
+  side: {
+    position: { default: 'relative', [WIDE]: 'absolute' },
+    zIndex: 6,
+    display: 'flex',
+    flex: 'none',
+    flexDirection: 'column',
+    height: { default: null, [MOBILE]: 'var(--sheet-h)' },
+    width: { default: null, [MOBILE]: '100%', [WIDE]: 'var(--side-w)' },
+    maxWidth: { default: null, [MOBILE]: '100%' },
+    minWidth: { default: null, [MOBILE]: 0 },
+    overflow: { default: null, [MOBILE]: 'hidden' },
+    top: { default: null, [WIDE]: '0.75rem' },
+    bottom: { default: null, [WIDE]: '0.75rem' },
+    left: { default: null, [WIDE]: '0.75rem' },
+    borderRadius: { default: null, [WIDE]: r.card },
+  },
+  sideHidden: { display: { default: 'flex', [WIDE]: 'none' } },
+  grab: { display: { default: 'none', [MOBILE]: 'flex' }, touchAction: 'none', flexDirection: 'column', backgroundColor: c.bg, paddingInline: '1rem', userSelect: 'none' },
+  grabPeek: { height: '3.5rem', justifyContent: 'center', gap: '0.25rem' },
+  grabOpen: { height: '1.75rem', alignItems: 'center', justifyContent: 'center' },
+  handle: { marginInline: 'auto', height: '0.25rem', width: '2.5rem', borderRadius: 9999, backgroundColor: c.borderStrong },
+  peekRow: { display: 'flex', width: '100%', alignItems: 'center', gap: '0.5rem' },
+  peekName: { minWidth: 0, flex: 1, color: c.fg },
+  badge: { borderRadius: 9999, backgroundColor: c.errorFill, paddingInline: '0.375rem', paddingBlock: '0.125rem', color: c.onFill, fontVariantNumeric: 'tabular-nums' },
+  noShrink: { flexShrink: 0 },
+  // sr-only yang tampil saat fokus (sr-only + focus:not-sr-only + focus:size-6 ...)
+  cycle: {
+    position: { default: 'absolute', ':focus': 'static' },
+    width: { default: 1, ':focus': '1.5rem' },
+    height: { default: 1, ':focus': '1.5rem' },
+    padding: 0,
+    margin: { default: -1, ':focus': 0 },
+    overflow: { default: 'hidden', ':focus': 'visible' },
+    clipPath: { default: 'inset(50%)', ':focus': 'none' },
+    whiteSpace: { default: 'nowrap', ':focus': 'normal' },
+    borderWidth: 0,
+    display: { default: null, ':focus': 'flex' },
+    alignItems: { default: null, ':focus': 'center' },
+    justifyContent: { default: null, ':focus': 'center' },
+    borderRadius: { default: null, ':focus': r.chip },
+    backgroundColor: { default: null, ':focus': c.surface },
+    ...outline,
+  },
+  body: { display: 'flex', minHeight: 0, flex: 1, flexDirection: 'column', overflow: { default: null, [WIDE]: 'hidden' }, borderRadius: { default: null, [WIDE]: r.card } },
+  bodyPeek: { display: { default: 'flex', [MOBILE]: 'none' } },
+  sep: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    right: '-0.25rem',
+    zIndex: 5,
+    width: '0.5rem',
+    cursor: 'col-resize',
+    touchAction: 'none',
+    transitionProperty: fade,
+    transitionDuration: motion.fast,
+    transitionTimingFunction: motion.ease,
+    backgroundColor: {
+      default: null,
+      ':hover': { default: null, [bp.hover]: 'color-mix(in oklab, var(--color-accent) 30%, transparent)' },
+      ':focus-visible': 'color-mix(in oklab, var(--color-accent) 40%, transparent)',
+      ':active': 'color-mix(in oklab, var(--color-accent) 40%, transparent)',
+    },
+    display: { default: null, [MOBILE]: 'none' },
+    ...outline,
+  },
+  main: { position: 'relative', minHeight: 0, minWidth: 0, flex: 1, overflow: 'hidden' },
+  topo: { position: 'absolute', top: 0, bottom: 0, right: 0, zIndex: 5 },
+  topoFallback: { position: 'absolute', inset: 0, backgroundColor: c.bg, padding: '1.5rem', paddingTop: '4rem' },
+  panelBtn: { display: 'inline-flex', position: 'absolute', top: '0.75rem', left: '0.75rem', zIndex: 6, boxShadow: r.float },
+  dock: { pointerEvents: 'none', position: 'absolute', bottom: '0.75rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem', paddingInline: '0.75rem', right: 0, zIndex: 6 },
+  dockMobile: { bottom: { default: '0.75rem', [MOBILE]: '2rem' } },
+  dockEdit: { zIndex: 7 },
+  follow: { pointerEvents: 'auto', display: 'flex', maxWidth: '100%', flexWrap: 'wrap', alignItems: 'center', gap: '0.75rem', borderRadius: r.card, backgroundColor: c.ink, paddingInline: '1rem', paddingBlock: '0.5rem', color: c.onInk, boxShadow: r.float },
+  followName: { display: 'inline-flex', minWidth: 0, alignItems: 'center', gap: '0.5rem' },
+  followDot: { width: 8, height: 8, flexShrink: 0, borderRadius: 9999 },
+  followStop: {
+    display: 'inline-flex',
+    minHeight: { default: '1.75rem', [bp.coarse]: '2.75rem' },
+    cursor: 'pointer',
+    alignItems: 'center',
+    borderRadius: r.ctl,
+    borderWidth: 1,
+    borderStyle: 'solid',
+    borderColor: 'color-mix(in oklab, var(--color-on-ink) 35%, transparent)',
+    paddingInline: '0.75rem',
+    paddingBlock: '0.125rem',
+    color: c.onInk,
+    transitionProperty: fade,
+    transitionDuration: motion.fast,
+    transitionTimingFunction: motion.ease,
+    backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: 'color-mix(in oklab, var(--color-on-ink) 15%, transparent)' } },
+    ...outlineOff,
+  },
+  mobTop: { pointerEvents: 'none', position: 'absolute', insetInline: '0.75rem', top: '0.75rem', zIndex: 6, display: 'flex', flexDirection: 'column', gap: '0.5rem' },
+  mobTopTab: { right: { default: null, [bp.short]: 'calc(min(380px,55vw) + 12px)' } },
+  auto: { pointerEvents: 'auto' },
+  pillBox: { pointerEvents: 'none', position: 'absolute', top: '0.75rem', zIndex: 6, display: 'flex', justifyContent: 'center', paddingInline: '0.75rem' },
+  insp: { pointerEvents: 'none', position: 'absolute', top: '0.75rem', right: '4rem', bottom: '9rem', zIndex: 6, display: 'flex', width: '20rem', flexDirection: 'column' },
+  inspHidden: { display: 'none' },
+  inspCard: { pointerEvents: 'auto', display: 'flex', maxHeight: '100%', minHeight: 0, flexDirection: 'column', overflow: 'hidden' },
+  inspScroll: { minHeight: 0, flex: 1, overflowX: 'hidden', overflowY: 'auto', padding: '1rem' },
+  mobRoot: { position: 'relative', display: 'flex', height: '100%', width: '100%', minWidth: 0, flexDirection: 'column', overflow: 'hidden', overscrollBehavior: 'none' },
+  root: { position: 'relative', display: 'flex', height: '100%', width: '100%', minWidth: 0, overflow: 'hidden', flexDirection: { default: null, [MOBILE]: 'column' } },
+  rootWide: { position: 'relative', display: 'flex', minWidth: 0, flex: 1, overflow: 'hidden' },
+})
 
 // Chunk topologi (React Flow) dimuat lebih awal: saat idle setelah data siap, dan saat kursor/jari menyentuh tab, jadi klik tidak menunggu unduhan
 const loadTopology = () => import('../components/Topology')
@@ -160,7 +350,7 @@ function SimSwitch() {
   const ready = useMapReady()
   if (editing) return null
   return (
-    <ToggleButton label="Simulasi" size="sm" isPressed={sim} isDisabled={!ready} tooltip={ready ? 'Klik perangkat atau kabel untuk menganggapnya mati; tidak mengubah data peta' : NOT_READY_TIP} icon={<FlaskConical aria-hidden="true" className="size-4 shrink-0" />} onPressedChange={() => { if (!sim) exitReplay(); setSim(!sim) }} />
+    <ToggleButton label="Simulasi" size="sm" isPressed={sim} isDisabled={!ready} tooltip={ready ? 'Klik perangkat atau kabel untuk menganggapnya mati; tidak mengubah data peta' : NOT_READY_TIP} icon={<FlaskConical aria-hidden="true" {...stylex.props(styles.icon)} />} onPressedChange={() => { if (!sim) exitReplay(); setSim(!sim) }} />
   )
 }
 
@@ -172,7 +362,7 @@ function PinSwitch() {
   const ready = useMapReady()
   if (editing || !canEdit(role)) return null
   return (
-    <ToggleButton label="Pin isu" size="sm" isPressed={placing} isDisabled={!ready} tooltip={ready ? 'Klik titik di peta 2D/3D untuk menaruh pin isu bersama' : NOT_READY_TIP} icon={<MapPin aria-hidden="true" className="size-4 shrink-0" />} onPressedChange={() => { if (!placing) { exitReplay(); useAnalysis.getState().setSim(false) } togglePlacing() }} />
+    <ToggleButton label="Pin isu" size="sm" isPressed={placing} isDisabled={!ready} tooltip={ready ? 'Klik titik di peta 2D/3D untuk menaruh pin isu bersama' : NOT_READY_TIP} icon={<MapPin aria-hidden="true" {...stylex.props(styles.icon)} />} onPressedChange={() => { if (!placing) { exitReplay(); useAnalysis.getState().setSim(false) } togglePlacing() }} />
   )
 }
 
@@ -184,7 +374,7 @@ function ReplaySwitch() {
   const ready = useMapReady()
   if (editing) return null
   return (
-    <ToggleButton label="Putar ulang" size="sm" isPressed={on} isDisabled={!ready} tooltip={ready ? 'Lihat status perangkat pada waktu lampau' : NOT_READY_TIP} icon={<History aria-hidden="true" className="size-4 shrink-0" />} onPressedChange={() => { if (on) exitReplay(); else { useAnalysis.getState().setSim(false); useReplay.setState({ on: true }) } }} />
+    <ToggleButton label="Putar ulang" size="sm" isPressed={on} isDisabled={!ready} tooltip={ready ? 'Lihat status perangkat pada waktu lampau' : NOT_READY_TIP} icon={<History aria-hidden="true" {...stylex.props(styles.icon)} />} onPressedChange={() => { if (on) exitReplay(); else { useAnalysis.getState().setSim(false); useReplay.setState({ on: true }) } }} />
   )
 }
 
@@ -273,7 +463,7 @@ function MapActionsMenu() {
   }
 
   return (
-    <div ref={wrapRef} className="relative">
+    <div ref={wrapRef} {...stylex.props(styles.menuWrap)}>
       <button
         ref={triggerRef}
         type="button"
@@ -284,36 +474,28 @@ function MapActionsMenu() {
         aria-expanded={open}
         disabled={!ready}
         onClick={() => setOpen((v) => !v)}
-        className={cx(
-          'inline-flex size-8 shrink-0 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 items-center justify-center rounded-ctl border transition-[background-color,border-color,color] duration-(--motion-dur-fast) ease-(--motion-ease-out) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:size-11',
-          sim || replayOn || placing
-            ? 'border-(--color-accent) bg-(--color-surface-accent) text-(--color-accent)'
-            : 'border-(--color-border) bg-(--color-bg) text-(--color-fg) hover:bg-(--color-surface)',
-        )}
+        {...stylex.props(styles.menuBtn, sim || replayOn || placing ? styles.menuBtnOn : styles.menuBtnOff)}
       >
-        <MoreHorizontal aria-hidden="true" className="size-4 shrink-0" />
+        <MoreHorizontal aria-hidden="true" {...stylex.props(styles.icon)} />
       </button>
-      {!ready && <span id="twin-not-ready" className="sr-only">{NOT_READY_TIP}</span>}
+      {!ready && <span id="twin-not-ready" {...stylex.props(u.srOnly)}>{NOT_READY_TIP}</span>}
       {open && (
         <div
           ref={menuRef}
           role="menu"
           aria-label="Aksi peta lainnya"
           onKeyDown={onMenuKey}
-          className="glass enter absolute top-full right-0 z-40 mt-2 flex w-48 flex-col gap-0.5 rounded-card p-1"
+          {...withClass('nm-glass', stylex.props(u.enter, styles.menu))}
         >
           <button
             type="button"
             role="menuitemcheckbox"
             aria-checked={viewParam === 'topologi'}
             onClick={toggleView}
-            className={cx(
-              'flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-ctl px-3 py-2 text-left text-body transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11 sm:hidden',
-              viewParam === 'topologi' ? 'bg-(--color-surface-accent) font-title text-(--color-accent)' : 'text-(--color-fg) hover:bg-(--color-surface)',
-            )}
+            {...stylex.props(styles.item, t.body, styles.itemTopo, viewParam === 'topologi' ? [styles.itemOnAccent, fw.title] : styles.itemOff)}
           >
-            <span className="flex-1">Tampilan Topologi</span>
-            {viewParam === 'topologi' && <span className="text-micro">Aktif</span>}
+            <span {...stylex.props(styles.grow)}>Tampilan Topologi</span>
+            {viewParam === 'topologi' && <span {...stylex.props(t.micro)}>Aktif</span>}
           </button>
           {canEdit(role) && (
             <button
@@ -321,14 +503,11 @@ function MapActionsMenu() {
               role="menuitemcheckbox"
               aria-checked={placing}
               onClick={togglePin}
-              className={cx(
-                'flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-ctl px-3 py-2 text-left text-body transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11',
-                placing ? 'bg-(--color-surface-warning) font-title text-(--color-warning)' : 'text-(--color-fg) hover:bg-(--color-surface)',
-              )}
+              {...stylex.props(styles.item, t.body, placing ? [styles.itemOnWarn, fw.title] : styles.itemOff)}
             >
-              <MapPin aria-hidden="true" className="size-4 shrink-0" />
-              <span className="flex-1">Pin isu</span>
-              {placing && <span className="text-micro">Aktif</span>}
+              <MapPin aria-hidden="true" {...stylex.props(styles.icon)} />
+              <span {...stylex.props(styles.grow)}>Pin isu</span>
+              {placing && <span {...stylex.props(t.micro)}>Aktif</span>}
             </button>
           )}
           <button
@@ -336,28 +515,22 @@ function MapActionsMenu() {
             role="menuitemcheckbox"
             aria-checked={replayOn}
             onClick={toggleReplay}
-            className={cx(
-              'flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-ctl px-3 py-2 text-left text-body transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11',
-              replayOn ? 'bg-(--color-surface-accent) font-title text-(--color-accent)' : 'text-(--color-fg) hover:bg-(--color-surface)',
-            )}
+            {...stylex.props(styles.item, t.body, replayOn ? [styles.itemOnAccent, fw.title] : styles.itemOff)}
           >
-            <History aria-hidden="true" className="size-4 shrink-0" />
-            <span className="flex-1">Putar ulang</span>
-            {replayOn && <span className="text-micro">Aktif</span>}
+            <History aria-hidden="true" {...stylex.props(styles.icon)} />
+            <span {...stylex.props(styles.grow)}>Putar ulang</span>
+            {replayOn && <span {...stylex.props(t.micro)}>Aktif</span>}
           </button>
           <button
             type="button"
             role="menuitemcheckbox"
             aria-checked={sim}
             onClick={toggleSim}
-            className={cx(
-              'flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-ctl px-3 py-2 text-left text-body transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11',
-              sim ? 'bg-(--color-surface-warning) font-title text-(--color-warning)' : 'text-(--color-fg) hover:bg-(--color-surface)',
-            )}
+            {...stylex.props(styles.item, t.body, sim ? [styles.itemOnWarn, fw.title] : styles.itemOff)}
           >
-            <FlaskConical aria-hidden="true" className="size-4 shrink-0" />
-            <span className="flex-1">Simulasi</span>
-            {sim && <span className="text-micro">Aktif</span>}
+            <FlaskConical aria-hidden="true" {...stylex.props(styles.icon)} />
+            <span {...stylex.props(styles.grow)}>Simulasi</span>
+            {sim && <span {...stylex.props(t.micro)}>Aktif</span>}
           </button>
         </div>
       )}
@@ -377,12 +550,12 @@ function SimPanel({ data }: { data: Data }) {
     return new Set([...simDevices, ...imp.affected].map((id) => b.get(id))).size
   }, [imp, simDevices, data.devices])
   return (
-    <div role="status" className={cx(floating, 'enter pointer-events-auto flex max-w-full flex-wrap items-center gap-x-3 gap-y-2 border-(--color-warning)/45 px-3 py-2 text-caption text-(--color-fg)')}>
-      <span className="font-title text-(--color-warning)">Mode simulasi</span>
+    <div role="status" {...withClass('nm-map-float', stylex.props(u.enter, t.caption, styles.simPanel))}>
+      <span {...stylex.props(fw.title, styles.warn)}>Mode simulasi</span>
       {imp ? (
-        <span className="tabular-nums">{simDevices.length} mati, {simLinks.length} kabel putus, <span className="font-title">{imp.affected.length}</span> perangkat terdampak, {buildings} gedung, {imp.lostLinks.length} kabel hilang</span>
+        <span {...stylex.props(styles.num)}>{simDevices.length} mati, {simLinks.length} kabel putus, <span {...stylex.props(fw.title)}>{imp.affected.length}</span> perangkat terdampak, {buildings} gedung, {imp.lostLinks.length} kabel hilang</span>
       ) : <span>Klik perangkat atau kabel untuk menganggapnya mati. Bukan insiden nyata.</span>}
-      <span className="ml-auto flex gap-2">
+      <span {...stylex.props(styles.simTools)}>
         <Button label="Reset" size="sm" variant="secondary" isDisabled={!imp} onClick={resetSim} />
         <Button label="Keluar" size="sm" variant="secondary" onClick={() => setSim(false)} />
       </span>
@@ -393,9 +566,9 @@ function SimPanel({ data }: { data: Data }) {
 // Pil judul tipis di atas peta: gedung + lantai aktif, hint Ctrl K (mode lihat; saat mengedit diganti bilah atas editor)
 function TitlePill({ name, floor }: { name: string; floor?: string }) {
   return (
-    <div className="map-float pointer-events-auto flex max-w-full items-center gap-3 p-1.5 pl-4 text-caption">
-      <span className="min-w-16 truncate font-title text-(--color-fg)">{name}{floor ? <span className="font-body text-(--color-muted)"> · {floor}</span> : null}</span>
-      <kbd className="hidden rounded-chip bg-(--color-surface-2) px-1.5 py-0.5 font-mono text-micro text-(--color-muted) min-[900px]:inline" title="Cari dan buka perintah">Ctrl K</kbd>
+    <div {...withClass('nm-map-float', stylex.props(t.caption, styles.pill))}>
+      <span {...stylex.props(u.truncate, fw.title, styles.pillName)}>{name}{floor ? <span {...stylex.props(fw.body, styles.pillFloor)}> · {floor}</span> : null}</span>
+      <kbd {...stylex.props(t.micro, styles.kbd)} title="Cari dan buka perintah">Ctrl K</kbd>
     </div>
   )
 }
@@ -410,7 +583,7 @@ export default function DigitalTwin() {
     <Shell
       crumbs={[{ label: 'NetTwin Kampus', href: '/' }, { label: 'Digital twin' }]}
       actions={<><PinSwitch /><ReplaySwitch /><SimSwitch /><ViewSwitch /></>}
-      mobileActions={<><span className="hidden sm:inline-flex"><ViewSwitch /></span><MapActionsMenu /></>}
+      mobileActions={<><span {...stylex.props(styles.switchWide)}><ViewSwitch /></span><MapActionsMenu /></>}
       bleed
     >
       <TwinBody />
@@ -579,18 +752,18 @@ function TwinBody() {
   // (setelah 3 kali Coba lagi, tombol berganti Muat ulang halaman), bukan kembali ke kerangka tanpa akhir.
   if (!data) {
     return (
-      <div className="flex h-full">
-        <h1 className="sr-only">Digital twin jaringan kampus</h1>
+      <div {...stylex.props(styles.fill)}>
+        <h1 {...stylex.props(u.srOnly)}>Digital twin jaringan kampus</h1>
         <DataState
           label="data peta"
           loading
           error={error}
           onRetry={retryData}
-          className="m-auto w-full max-w-md p-4"
+          xstyle={styles.loader}
           skeleton={
             <>
-              <div className="w-80 border-r border-(--color-border) bg-(--color-bg) max-[700px]:hidden"><PanelSkeleton /></div>
-              <div className="flex-1 bg-(--color-surface)" />
+              <div {...stylex.props(styles.skelSide)}><PanelSkeleton /></div>
+              <div {...stylex.props(styles.skelMain)} />
             </>
           }
         />
@@ -600,8 +773,8 @@ function TwinBody() {
   // Semua gedung terhapus (mis. dua orang menghapus bersamaan): beri satu gedung kosong supaya peta tetap bisa dipakai
   if (!data.buildings.length) {
     return (
-      <div className="flex items-center gap-2 p-4 text-body text-(--color-muted)">
-        <h1 className="sr-only">Digital twin jaringan kampus</h1>
+      <div {...stylex.props(t.body, styles.empty)}>
+        <h1 {...stylex.props(u.srOnly)}>Digital twin jaringan kampus</h1>
         <span>Belum ada gedung.</span>
         <Button label="Buat gedung" variant="primary" onClick={() => useDataStore.getState().addBuilding('Gedung 1', rectAround([110.43417, -7.05281], 40, 30))} />
       </div>
@@ -660,36 +833,36 @@ function TwinBody() {
   const sideEl = (
     <Fragment key="side">
       <div
-        className={cx('relative z-6 flex flex-none flex-col max-[700px]:bg-(--color-bg) max-[700px]:h-(--sheet-h) max-[700px]:w-full max-[700px]:max-w-full max-[700px]:min-w-0 max-[700px]:overflow-hidden max-[700px]:border-t max-[700px]:border-(--color-border) min-[701px]:absolute min-[701px]:inset-y-3 min-[701px]:left-3 min-[701px]:w-(--side-w) min-[701px]:map-float', side.hidden && 'min-[701px]:hidden')}
+        {...withClass('', stylex.props(styles.side, styles.glassWide, side.hidden && styles.sideHidden))}
         style={{ '--side-w': `${side.width}px`, '--sheet-h': side.sheetHeightCss } as React.CSSProperties}
       >
         <div
-          className={cx('hidden touch-none flex-col bg-(--color-bg) px-4 select-none max-[700px]:flex', side.sheet === 'peek' ? 'h-14 justify-center gap-1' : 'h-7 items-center justify-center rule-b')}
+          {...stylex.props(styles.grab, side.sheet === 'peek' ? styles.grabPeek : [styles.grabOpen, u.ruleB])}
           onPointerDown={side.startSheetDrag}
         >
-          <span className="mx-auto h-1 w-10 rounded-full bg-(--color-border-strong)" />
+          <span {...stylex.props(styles.handle)} />
           {side.sheet === 'peek' && (
-            <div className="flex w-full items-center gap-2 text-caption">
-              <span className="min-w-0 flex-1 truncate font-title text-(--color-fg)">{peekLabel}</span>
-              {downCount > 0 && <span className="shrink-0 rounded-full bg-(--color-error-fill) px-1.5 py-0.5 text-micro font-figure text-(--color-on-fill) tabular-nums">{downCount} Mati</span>}
+            <div {...stylex.props(t.caption, styles.peekRow)}>
+              <span {...stylex.props(u.truncate, fw.title, styles.peekName)}>{peekLabel}</span>
+              {downCount > 0 && <span {...stylex.props(t.micro, fw.figure, styles.badge, styles.noShrink)}>{downCount} Mati</span>}
               {!editing && canEdit(role) && (
-                <IconButton label="Edit peta" variant="secondary" size="sm" icon={<PencilRuler aria-hidden="true" className="size-4 shrink-0" />} onPointerDown={(e) => e.stopPropagation()} onPointerEnter={() => void loadEditor()} onClick={enterEdit} />
+                <IconButton label="Edit peta" variant="secondary" size="sm" icon={<PencilRuler aria-hidden="true" {...stylex.props(styles.icon)} />} onPointerDown={(e) => e.stopPropagation()} onPointerEnter={() => void loadEditor()} onClick={enterEdit} />
               )}
-              <IconButton label="Perluas panel" variant="ghost" size="sm" icon={<ChevronUp aria-hidden="true" className="size-4 shrink-0" />} onPointerDown={(e) => e.stopPropagation()} onClick={side.cycleSheet} />
+              <IconButton label="Perluas panel" variant="ghost" size="sm" icon={<ChevronUp aria-hidden="true" {...stylex.props(styles.icon)} />} onPointerDown={(e) => e.stopPropagation()} onClick={side.cycleSheet} />
             </div>
           )}
           {side.sheet !== 'peek' && (
             <button
               type="button"
-              className="sr-only focus:not-sr-only focus:flex focus:size-6 focus:items-center focus:justify-center focus:rounded-chip focus:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-(--color-accent)"
+              {...stylex.props(styles.cycle)}
               aria-label="Ubah tinggi panel"
               onClick={side.cycleSheet}
             >
-              {side.sheet === 'full' ? <ChevronDown aria-hidden="true" className="size-4 shrink-0" /> : <ChevronUp aria-hidden="true" className="size-4" />}
+              {side.sheet === 'full' ? <ChevronDown aria-hidden="true" {...stylex.props(styles.icon)} /> : <ChevronUp aria-hidden="true" size={16} />}
             </button>
           )}
         </div>
-        <div className={cx('flex min-h-0 flex-1 flex-col min-[701px]:overflow-hidden min-[701px]:rounded-card', side.sheet === 'peek' && 'max-[700px]:hidden')}>
+        <div {...stylex.props(styles.body, side.sheet === 'peek' && styles.bodyPeek)}>
           {editing
             ? <Suspense fallback={<PanelSkeleton label="Memuat editor…" />}><EditorPanel mobile topHost={topHost} /></Suspense>
             : <DevicePanel buildings={data.buildings} devices={data.devices} data={data} onCollapse={() => side.setHidden(true)} onEnterEdit={enterEdit} onEditDevice={enterEditDevice} onPreloadEditor={() => void loadEditor()} externalDetail={!mobile} />}
@@ -702,7 +875,7 @@ function TwinBody() {
           aria-valuemin={SIDE_MIN}
           aria-valuemax={sideMax()}
           tabIndex={0}
-          className="absolute inset-y-0 -right-1 z-5 w-2 cursor-col-resize touch-none transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-accent)/30 focus-visible:bg-(--color-accent)/40 focus-visible:outline-2 focus-visible:outline-(--color-accent) active:bg-(--color-accent)/40 max-[700px]:hidden"
+          {...stylex.props(styles.sep)}
           title="Seret atau tekan panah kiri/kanan: ubah lebar. Klik dua kali: lebar awal"
           onPointerDown={side.startDrag}
           onDoubleClick={side.reset}
@@ -728,37 +901,37 @@ function TwinBody() {
   const showBottomDock = showFollow || editing || (sim && !editing) || (replay && !editing) || ((diffActive || restoreLocked) && !editing)
 
   const mainEl = (
-    <div key="main" ref={mainRef} className="relative min-h-0 min-w-0 flex-1 overflow-hidden" style={{ viewTransitionName: 'netmap-map' }}>
+    <div key="main" ref={mainRef} {...stylex.props(styles.main)} style={{ viewTransitionName: 'netmap-map' }}>
       {!editing && <ConnectionStatus />}
       <MapView {...data} noPopup={inspVisible} mobileEdit={mobile && editing} padLeft={padLeft} padRight={padRight} ctlInset={edDesk && buildingId ? edRailRight + 5 : undefined} ctlTop={edDesk && buildingId && !edPanel ? 132 : undefined} detailCta={detailCta} onOpenDetail={openDetailFromMap} initialCamera={camera} initialTwin={initialTwin} onDeviceDetail={(id) => navigate(devicePath(id))} />
       {topo && (
-        <div className="absolute inset-y-0 right-0 z-5" style={{ left: padLeft }}>
-          <Suspense fallback={<div className="absolute inset-0 bg-(--color-bg) p-6 pt-16"><PanelSkeleton label="Memuat diagram topologi…" /></div>}>
+        <div {...stylex.props(styles.topo)} style={{ left: padLeft }}>
+          <Suspense fallback={<div {...stylex.props(styles.topoFallback)}><PanelSkeleton label="Memuat diagram topologi…" /></div>}>
             <Topology data={data} />
           </Suspense>
         </div>
       )}
       {edDesk && <Suspense fallback={null}><EditorPanel mobile={false} lapisanHidden={side.hidden} propsHidden={inspHidden} narrow={narrow} /></Suspense>}
       {side.hidden && !mobile && !editing && !topo && (
-        <span className="inline-flex absolute top-3 left-3 z-6 shadow-float"><Button label="Panel" variant="secondary" size="md" tooltip="Tampilkan panel (Ctrl+\)" icon={<PanelLeftOpen aria-hidden="true" className="size-4 shrink-0" />} onClick={() => side.setHidden(false)}><span>Panel</span>{downCount > 0 && <span className="rounded-full bg-(--color-error-fill) px-1.5 py-0.5 text-micro font-figure text-(--color-on-fill) tabular-nums">{downCount} Mati</span>}</Button></span>
+        <span {...stylex.props(styles.panelBtn)}><Button label="Panel" variant="secondary" size="md" tooltip="Tampilkan panel (Ctrl+\)" icon={<PanelLeftOpen aria-hidden="true" {...stylex.props(styles.icon)} />} onClick={() => side.setHidden(false)}><span>Panel</span>{downCount > 0 && <span {...stylex.props(t.micro, fw.figure, styles.badge)}>{downCount} Mati</span>}</Button></span>
       )}
       {showBottomDock && (
         <div
           ref={edDesk ? setDockEl : undefined}
-          className={cx('pointer-events-none absolute bottom-3 flex flex-col items-center gap-2 px-3 right-0', !editing && 'max-[700px]:bottom-8', editing && mobile ? 'z-7 [@media(max-height:500px)]:pr-19' : 'z-6')}
+          {...stylex.props(styles.dock, !editing && styles.dockMobile, editing && mobile && styles.dockEdit)}
           style={{ left: padLeft, right: edDesk ? padRight : 0 }}
         >
           {showFollow && (
-            <div className="on-ink enter pointer-events-auto flex max-w-full flex-wrap items-center gap-3 rounded-card bg-(--color-ink) px-4 py-2 text-body text-(--color-on-ink) shadow-float">
-              <Eye aria-hidden="true" className="size-4 shrink-0" />
-              <span className="inline-flex min-w-0 items-center gap-2 truncate">
+            <div {...stylex.props(u.enter, t.body, styles.follow)}>
+              <Eye aria-hidden="true" {...stylex.props(styles.icon)} />
+              <span {...stylex.props(u.truncate, styles.followName)}>
                 <span>Menonton</span>
-                <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: followed.user.color }} />
-                <span className="truncate font-title text-(--color-on-ink)">{followed.user.name}</span>
+                <span aria-hidden="true" {...stylex.props(styles.followDot)} style={{ background: followed.user.color }} />
+                <span {...stylex.props(u.truncate, fw.title)}>{followed.user.name}</span>
               </span>
               <button
                 type="button"
-                className="inline-flex min-h-7 cursor-pointer items-center rounded-ctl border border-(--color-on-ink)/35 px-3 py-0.5 text-caption font-title text-(--color-on-ink) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:bg-(--color-on-ink)/15 focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:min-h-11"
+                {...stylex.props(t.caption, fw.title, styles.followStop)}
                 onClick={() => follow(null)}
               >
                 Berhenti
@@ -775,19 +948,19 @@ function TwinBody() {
       )}
       {mobile && editing && (
         // ponsel miring + lembar terbuka: bilah atas memendek ke kiri panel kanan supaya Selesai tetap terlihat
-        <div className={cx('pointer-events-none absolute inset-x-3 top-3 z-6 flex flex-col gap-2', edTab !== null && '[@media(max-height:500px)]:right-[calc(min(380px,55vw)+12px)]')}>
-          <div ref={setTopHost} className="pointer-events-auto" />
+        <div {...stylex.props(styles.mobTop, edTab !== null && styles.mobTopTab)}>
+          <div ref={setTopHost} {...stylex.props(styles.auto)} />
         </div>
       )}
       {!mobile && !editing && !topo && (
         <>
-          <div className="pointer-events-none absolute top-3 z-6 flex justify-center px-3" style={{ left: padLeft, right: inspVisible ? padRight : 64 }}>
+          <div {...stylex.props(styles.pillBox)} style={{ left: padLeft, right: inspVisible ? padRight : 64 }}>
             <TitlePill name={activeBuilding?.name ?? 'Semua gedung'} floor={activeFloor?.name.trim()} />
           </div>
-          <div className={cx('pointer-events-none absolute top-3 right-16 bottom-36 z-6 flex w-80 flex-col', inspHidden && 'hidden')}>
+          <div {...stylex.props(styles.insp, inspHidden && styles.inspHidden)}>
             {viewInspector && selectedDevice && (
-              <section aria-label="Detail perangkat" className="map-float pointer-events-auto flex max-h-full min-h-0 flex-col overflow-hidden">
-                <div className="scroll-fade-y min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-4">
+              <section aria-label="Detail perangkat" {...withClass('nm-map-float', stylex.props(styles.inspCard))}>
+                <div {...withClass('nm-scroll-fade-y', stylex.props(styles.inspScroll))}>
                   <DeviceDetail device={selectedDevice} data={data} onBack={() => useMapStore.getState().select(null)} onEdit={enterEditDevice} onPreloadEditor={() => void loadEditor()} />
                 </div>
               </section>
@@ -801,20 +974,20 @@ function TwinBody() {
 
   // Editor ponsel: peta, lembar tab (bila terbuka), navbar bawah
   if (editing && mobile) return (
-    <div className="relative flex h-full w-full min-w-0 flex-col overflow-hidden overscroll-none">
-      <h1 className="sr-only">Digital twin jaringan kampus</h1>
+    <div {...stylex.props(styles.mobRoot)}>
+      <h1 {...stylex.props(u.srOnly)}>Digital twin jaringan kampus</h1>
       {mainEl}
       <Suspense fallback={null}><EditorPanel mobile topHost={topHost} /></Suspense>
       <MobileNav />
     </div>
   )
   return (
-    <div className="relative flex h-full w-full min-w-0 overflow-hidden max-[700px]:flex-col">
-      <h1 className="sr-only">Digital twin jaringan kampus</h1>
+    <div {...stylex.props(styles.root)}>
+      <h1 {...stylex.props(u.srOnly)}>Digital twin jaringan kampus</h1>
       {mobile ? [mainEl, !topo && sideEl] : (
         <>
           {/* Wadah tetap ada (juga saat mengedit dan di Topologi), jadi peta tidak dipasang ulang ketika panel hilang atau muncul */}
-          <div className="relative flex min-w-0 flex-1 overflow-hidden">{editing ? mainEl : [!topo && sideEl, mainEl]}</div>
+          <div {...stylex.props(styles.rootWide)}>{editing ? mainEl : [!topo && sideEl, mainEl]}</div>
         </>
       )}
     </div>
