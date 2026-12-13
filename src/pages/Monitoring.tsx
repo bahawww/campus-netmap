@@ -747,6 +747,7 @@ function Monitoring({ data }: { data: Data }) {
                 const bBadge = BLD_TONE[r.health]
                 return (
                   <li key={r.b.id}>
+                    {/* native: ubin gedung (judul + status), bukan tombol aksi biasa */}
                     <button
                       type="button"
                       onClick={() => navigate(`/digital-twin?b=${encodeURIComponent(r.b.id)}`)}
