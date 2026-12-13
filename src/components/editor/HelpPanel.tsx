@@ -169,5 +169,6 @@ const styles = stylex.create({
   },
   keyCell: { paddingBlock: '0.375rem', paddingRight: '0.625rem', verticalAlign: 'top' },
   descCell: { paddingBlock: '0.375rem', color: c.muted },
-  kbd: { display: 'inline-block', whiteSpace: 'normal' },
+  // whitespace-normal ikut ditulis di kelas lama, tapi whitespace-nowrap dari kbd menang di CSS Tailwind: tetap nowrap
+  kbd: { display: 'inline-block' },
 })
