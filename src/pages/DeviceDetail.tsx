@@ -92,7 +92,6 @@ const styles = stylex.create({
   titleName: { minWidth: 0, overflowWrap: 'break-word' },
   sub: { display: 'flex', minWidth: 0, flexWrap: 'wrap', alignItems: 'center', columnGap: '0.75rem', rowGap: '0.25rem' },
   ip: { display: 'inline-flex', flexShrink: 0, alignItems: 'center', gap: '0.25rem', borderRadius: r.ctl, backgroundColor: c.surface, paddingBlock: '0.125rem', paddingRight: '0.125rem', paddingLeft: '0.5rem', fontFamily: 'var(--font-mono)', color: c.fg },
-  // M7: lokasi boleh dua baris di ponsel; anak span Meta (dulu max-sm:[&>span]:shrink/whitespace-normal) tak terjangkau dari sini
   subMeta: { flex: 1, flexWrap: { default: null, [bp.maxSm]: 'wrap' } },
   anomalyOk: { borderRadius: r.card, backgroundColor: c.surface, paddingInline: '1rem', paddingBlock: '0.75rem' },
 })
@@ -622,6 +621,7 @@ export default function DeviceDetailPane({ id, onClose }: { id: string; onClose:
             )}
             <Meta
               // M7: lokasi boleh dua baris di ponsel (pindah utuh, bukan patah di tengah kata); H16: tanpa akhiran (salin)
+              wrapNarrow
               xstyle={styles.subMeta}
               items={[d.info.role, `${stripCopy(d.device.buildingName)} ${stripCopy(d.device.floorName)}`, stripCopy(d.device.room)]}
             />

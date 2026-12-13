@@ -33,8 +33,6 @@ const s = stylex.create({
   // space-y-2 dulu: jarak di bawah Skeleton yang bukan terakhir
   skelGap: { marginBottom: { default: '0.5rem', ':last-child': 0 } },
   liCol: { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.25rem' },
-  // kit.section hanya mewarnai sisi atas; border-t Tailwind mewarnai keempat sisi
-  sect: { borderColor: c.border },
   muted: { color: c.muted },
   subtle: { color: c.subtle },
   fg: { color: c.fg },
@@ -76,7 +74,7 @@ export default function HistoryPanel() {
   useEffect(() => { if (open) reload() }, [open, reload])
 
   return (
-    <details {...stylex.props(kit.section, s.sect)} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
+    <details {...stylex.props(kit.section)} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
       <summary {...stylex.props(kit.summary)}>Riwayat &amp; versi</summary>
       {open && <>{/* isi hanya dirender saat dibuka */}
       <h3 {...stylex.props(kit.h3)}>Versi data</h3>

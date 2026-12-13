@@ -80,7 +80,7 @@ export const kit = stylex.create({
   sub: { marginTop: '0.125rem', display: 'block', fontSize: 'var(--text-caption)', lineHeight: 'var(--text-caption--line-height)', color: c.muted },
 
   // Bagian lipat (details): kit.section pada <details>, kit.summary pada <summary>; panah ▶ berputar saat [open]
-  section: { marginTop: '1rem', borderTopWidth: 1, borderTopStyle: 'solid', borderTopColor: c.border, paddingTop: '0.75rem' },
+  section: { marginTop: '1rem', borderTopWidth: 1, borderTopStyle: 'solid', borderColor: c.border, paddingTop: '0.75rem' }, // border-t border-(--c): warna di keempat sisi
   summary: {
     display: 'flex',
     cursor: 'pointer',

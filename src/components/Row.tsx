@@ -2,14 +2,15 @@
 // supaya badge, judul, dan angka di satu daftar mulai di x yang sama.
 import { Fragment, useState, type ButtonHTMLAttributes, type CSSProperties, type ElementType, type HTMLAttributes, type ReactNode } from 'react'
 import * as stylex from '@stylexjs/stylex'
-import { c } from '../styles/app.stylex'
+import { bp, c } from '../styles/app.stylex'
 import { t, fw, u, withClass } from '../styles/ui'
 import { num } from '../format'
 
 // Meta baris: item dipisah titik tengah. Item falsy dibuang; semua item tidak menyusut kecuali yang terakhir,
 // yang terpotong dengan title (lastTitle, atau teksnya sendiri bila string). Pemisah sebelum item terakhir adalah teks semu
 // (meta-sep) di dalam elemen yang terpotong: bila baris terlalu sempit, item dan titiknya hilang bersama, tanpa · menggantung.
-export function Meta({ items, lastTitle, className, xstyle }: { items: readonly ReactNode[]; lastTitle?: string; className?: string; xstyle?: stylex.StyleXStyles }) {
+// wrapNarrow: di ponsel (< 40rem) item boleh menyusut dan berganti baris (lokasi perangkat dua baris, M7).
+export function Meta({ items, lastTitle, wrapNarrow, className, xstyle }: { items: readonly ReactNode[]; lastTitle?: string; wrapNarrow?: boolean; className?: string; xstyle?: stylex.StyleXStyles }) {
   // Angka 0 sengaja ikut dibuang (pola `n && '…'`): meta "0 alarm" tidak berguna di baris
   const shown = items.filter((x) => x !== null && x !== undefined && x !== false && x !== '' && x !== 0)
   return (
@@ -17,13 +18,13 @@ export function Meta({ items, lastTitle, className, xstyle }: { items: readonly 
       {shown.map((item, i) => {
         const last = i === shown.length - 1
         return last ? (
-          <span key={i} {...stylex.props(s.minW0, u.truncate, i > 0 && u.metaSep)} title={lastTitle ?? (typeof item === 'string' ? item : undefined)}>
+          <span key={i} {...stylex.props(s.minW0, u.truncate, i > 0 && u.metaSep, wrapNarrow && s.narrowLast)} title={lastTitle ?? (typeof item === 'string' ? item : undefined)}>
             {item}
           </span>
         ) : (
           <Fragment key={i}>
-            {i > 0 && <span aria-hidden="true" {...stylex.props(s.dot)}>·</span>}
-            <span {...stylex.props(s.item)}>{item}</span>
+            {i > 0 && <span aria-hidden="true" {...stylex.props(s.dot, wrapNarrow && s.narrowItem)}>·</span>}
+            <span {...stylex.props(s.item, wrapNarrow && s.narrowItem)}>{item}</span>
           </Fragment>
         )
       })}
@@ -109,6 +110,8 @@ const s = stylex.create({
   minW0: { minWidth: 0 },
   dot: { marginInline: '0.375rem', flexShrink: 0, color: c.subtle },
   item: { flexShrink: 0, whiteSpace: 'nowrap' },
+  narrowItem: { flexShrink: { default: 0, [bp.maxSm]: 1 }, whiteSpace: { default: 'nowrap', [bp.maxSm]: 'normal' } },
+  narrowLast: { whiteSpace: { default: 'nowrap', [bp.maxSm]: 'normal' } },
   ticker: { display: 'inline-block', fontVariantNumeric: 'tabular-nums' },
   num: { display: 'inline-flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.25rem', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' },
   numIcon: { display: 'inline-flex', width: '1rem', height: '1rem', flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
