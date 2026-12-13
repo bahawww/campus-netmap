@@ -173,7 +173,7 @@ export function NotificationBell() {
   const label = unread ? `Notifikasi, ${unread} belum dibaca` : 'Notifikasi'
   const trigger = (
     <span {...stylex.props(s.bell)}>
-      <IconButton label={label} variant="ghost" size="md" icon={<Bell aria-hidden="true" className="size-4" />} onClick={phone ? () => setOpen(true) : undefined} />
+      <IconButton label={label} variant="ghost" size="md" icon={<Bell aria-hidden="true" {...stylex.props(s.bellIcon)} />} onClick={phone ? () => setOpen(true) : undefined} />
       {unread > 0 && <span aria-hidden="true" {...stylex.props(s.badge)}>{unread > 9 ? '9+' : unread}</span>}
     </span>
   )
@@ -198,6 +198,7 @@ export function NotificationBell() {
 }
 
 const s = stylex.create({
+  bellIcon: { width: '1rem', height: '1rem' },
   bell: { position: 'relative', display: 'inline-flex' },
   badge: {
     position: 'absolute', top: 1, right: 0, minWidth: 16, paddingInline: 4, borderRadius: 999, fontSize: 10, lineHeight: '16px', textAlign: 'center',
