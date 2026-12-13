@@ -5,7 +5,10 @@ import type { DeviceProps, DeviceType, WifiBand } from '../../types'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Selector } from '@astryxdesign/core/Selector'
 import { Router } from '../../icons'
-import { err, grid2, input, label as labelCls } from '../../ui'
+import * as stylex from '@stylexjs/stylex'
+import { bp, c } from '../../styles/app.stylex'
+import { fw, t } from '../../styles/ui'
+import { kit } from '../../styles/kit'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { DEVICES } from '../editorConsts'
 import { type EditorCtx } from './ctx'
@@ -34,8 +37,8 @@ function same(ps: DeviceProps[], get: (p: DeviceProps) => unknown): string | nul
 function BulkField({ label, shown, type = 'text', parse, onCommit, onError }: { label: string; shown: string | null; type?: string; parse: (s: string) => Parsed; onCommit: (v: string | number | undefined) => void; onError: (m: string) => void }) {
   const txt = shown ?? ''
   return (
-    <label className={labelCls}>{label}
-      <input className={`${input}`} type={type} key={txt} defaultValue={txt} placeholder={shown === null ? MIX : undefined}
+    <label {...stylex.props(kit.label)}>{label}
+      <input {...stylex.props(kit.field, kit.input, kit.labelField)} type={type} key={txt} defaultValue={txt} placeholder={shown === null ? MIX : undefined}
         onBlur={(e) => {
           if (e.target.value === txt) return
           const r = parse(e.target.value)
@@ -63,26 +66,32 @@ export function BulkDevice({ ctx }: { ctx: EditorCtx }) {
       {/* nilai berbeda-beda = tanpa nilai + placeholder "campuran" */}
       <PropRow label="Jenis"><Selector label="Jenis" isLabelHidden size="sm" width="100%" placeholder={MIX} value={type ?? undefined} onChange={(v) => put({ type: v as DeviceType })} options={DEVICES.map((d) => ({ value: d.id, label: d.label }))} /></PropRow>
       <BulkField label="Model" shown={same(devs, (p) => p.model)} parse={text(200)} onCommit={(v) => put({ model: v as string | undefined })} onError={setMsg} />
-      <div className="text-caption font-title text-(--color-muted)">Status (simulasi){sim === null && <span className="ml-1 font-normal">{MIX}</span>}
-        <SegmentedControl label="Status semua perangkat terpilih (simulasi)" value={sim ?? ''} onChange={(m) => put(m === 'ping' ? { sim: undefined } : { sim: true, status: m as 'up' | 'down' })} size="sm" layout="hug" className="my-1 pointer-coarse:[&_button]:min-h-11 pointer-coarse:[&_[role=radio]]:min-h-11">
+      <div {...stylex.props(t.caption, fw.title, s.muted)}>Status (simulasi){sim === null && <span {...stylex.props(s.mix)}>{MIX}</span>}
+        <SegmentedControl label="Status semua perangkat terpilih (simulasi)" value={sim ?? ''} onChange={(m) => put(m === 'ping' ? { sim: undefined } : { sim: true, status: m as 'up' | 'down' })} size="sm" layout="hug" xstyle={s.seg}>
           <SegmentedControlItem value="ping" label="Ping" />
           <SegmentedControlItem value="up" label="Normal" icon={<StatusDot variant="success" label="Normal" />} />
           <SegmentedControlItem value="down" label="Mati" icon={<StatusDot variant="error" label="Mati" />} />
         </SegmentedControl>
       </div>
-      <div className={grid2}>
+      <div {...stylex.props(kit.grid2)}>
         <BulkField label="Daya PoE (W)" type="number" shown={same(devs, (p) => p.poeDrawW)} parse={numIn(0, 100)} onCommit={(v) => put({ poeDrawW: v as number | undefined })} onError={setMsg} />
         <BulkField label="Rak" shown={same(devs, (p) => p.rack)} parse={text(40)} onCommit={(v) => put({ rack: v as string | undefined })} onError={setMsg} />
       </div>
       {aps.length > 0 && <>
-        <p className="text-micro text-(--color-muted)">WiFi · hanya {aps.length} AP</p>
+        <p {...stylex.props(t.micro, s.muted)}>WiFi · hanya {aps.length} AP</p>
         <PropRow label="Pita"><Selector label="Pita frekuensi" isLabelHidden size="sm" width="100%" placeholder={MIX} value={band === null ? undefined : band || 'def'} onChange={(v) => put({ band: (v === 'def' ? undefined : v) as WifiBand | undefined }, aps)} options={BANDS} /></PropRow>
-        <div className={grid2}>
+        <div {...stylex.props(kit.grid2)}>
           <BulkField label="Kanal" type="number" shown={same(aps, (p) => p.channel)} parse={numIn(1, 233, true)} onCommit={(v) => put({ channel: v as number | undefined }, aps)} onError={setMsg} />
           <BulkField label="Daya pancar (dBm)" type="number" shown={same(aps, (p) => p.txPower)} parse={finite} onCommit={(v) => put({ txPower: v as number | undefined }, aps)} onError={setMsg} />
         </div>
       </>}
-      {msg && <p className={err} role="alert">{msg}</p>}
+      {msg && <p {...stylex.props(kit.err)} role="alert">{msg}</p>}
     </Fold>
   )
 }
+
+const s = stylex.create({
+  muted: { color: c.muted },
+  mix: { marginLeft: '0.25rem', fontWeight: 400 },
+  seg: { marginBlock: '0.25rem', minHeight: { default: null, [bp.coarse]: '2.75rem' } },
+})

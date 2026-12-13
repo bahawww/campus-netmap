@@ -2,7 +2,10 @@ import { useState } from 'react'
 import HistoryPanel from '../HistoryPanel'
 import Leaderboard from '../Leaderboard'
 import type { Data } from '../../dataStore'
-import { cx, h2, tools } from '../../ui'
+import * as stylex from '@stylexjs/stylex'
+import { bp, c, r } from '../../styles/app.stylex'
+import { fw, t } from '../../styles/ui'
+import { kit } from '../../styles/kit'
 import { ArrowLeft } from '../../icons'
 import { Button } from '@astryxdesign/core/Button'
 import { ConfirmAction } from '../ConfirmAction'
@@ -22,19 +25,19 @@ export default function DataPanel({ ctx }: { ctx: EditorCtx }) {
   const [pendingImport, setPendingImport] = useState<Data | null>(null)
   return (
     <div>
-      <div className="mb-3 flex items-center justify-between gap-2 border-b border-(--color-border) pb-2">
-        <Button label="Kembali" variant="ghost" size="sm" className="-ml-1.5" icon={<ArrowLeft aria-hidden="true" className="size-4 shrink-0" />} onClick={() => setShowData(false)} />
-        <span className="text-caption font-title text-(--color-fg)">Data &amp; riwayat</span>
+      <div {...stylex.props(s.head)}>
+        <Button label="Kembali" variant="ghost" size="sm" xstyle={s.back} icon={<ArrowLeft aria-hidden="true" {...stylex.props(s.arrow)} />} onClick={() => setShowData(false)} />
+        <span {...stylex.props(t.caption, fw.title, s.fg)}>Data &amp; riwayat</span>
       </div>
-      <h2 className={cx(h2, 'mt-0')}>Ekspor &amp; impor</h2>
-      <div className={tools}>
-        <Button className="pointer-coarse:min-h-11" label="Ekspor JSON" variant="secondary" size="md" onClick={() => {
+      <h2 {...stylex.props(kit.h2, s.h2)}>Ekspor &amp; impor</h2>
+      <div {...stylex.props(kit.tools)}>
+        <Button xstyle={s.tool} label="Ekspor JSON" variant="secondary" size="md" onClick={() => {
           const a = document.createElement('a')
           a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }))
           a.download = 'netmap-export.json'
           a.click()
         }} />
-        <Button className="pointer-coarse:min-h-11" label="Ekspor CSV" variant="secondary" size="md" onClick={() => {
+        <Button xstyle={s.tool} label="Ekspor CSV" variant="secondary" size="md" onClick={() => {
           const bn = (id: string) => data.buildings.find((b) => b.id === id)
           const fl = (id: string, lv: number) => bn(id)?.floors.find((f) => f.level === lv)?.name ?? lv
           download('netmap-perangkat.csv', csv([['id', 'nama', 'jenis', 'model', 'ip', 'mac', 'port', 'status', 'gedung', 'lantai', 'ruang', 'catatan'],
@@ -42,7 +45,7 @@ export default function DataPanel({ ctx }: { ctx: EditorCtx }) {
           download('netmap-kabel.csv', csv([['id', 'dari', 'port_dari', 'ke', 'port_ke', 'jenis', 'label', 'panjang_m'],
             ...data.links.map((l) => [l.id, devName(l.a), l.portA ?? '', devName(l.b), l.portB ?? '', l.kind, l.label ?? '', lenOf(l).toFixed(1)])]), 'text/csv')
         }} />
-        <label className="inline-flex h-8 flex-1 cursor-pointer pointer-coarse:h-11 items-center justify-center rounded-ctl border border-(--color-border-strong) bg-(--color-bg) px-3 text-body font-title whitespace-nowrap text-(--color-fg) hover:bg-(--color-surface)">Impor JSON
+        <label {...stylex.props(s.file, t.body, fw.title)}>Impor JSON
           <input type="file" accept="application/json" hidden onChange={async (e) => {
             const f = e.target.files?.[0]
             e.target.value = ''
@@ -62,7 +65,7 @@ export default function DataPanel({ ctx }: { ctx: EditorCtx }) {
         body="Seluruh data peta diganti dengan isi file. Bisa di-undo."
         confirmText="Ganti"
         danger
-        className="my-2"
+        xstyle={s.confirm}
         onConfirm={() => {
           if (!pendingImport) return
           importAll(pendingImport)
@@ -75,3 +78,19 @@ export default function DataPanel({ ctx }: { ctx: EditorCtx }) {
     </div>
   )
 }
+
+const s = stylex.create({
+  head: { marginBottom: '0.75rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', borderBottomWidth: 1, borderBottomStyle: 'solid', borderColor: c.border, paddingBottom: '0.5rem' },
+  back: { marginLeft: '-0.375rem' },
+  arrow: { width: '1rem', height: '1rem', flexShrink: 0 },
+  fg: { color: c.fg },
+  h2: { marginTop: 0 },
+  tool: { flex: 1, minHeight: { default: null, [bp.coarse]: '2.75rem' } },
+  file: {
+    display: 'inline-flex', height: { default: '2rem', [bp.coarse]: '2.75rem' }, flex: 1, cursor: 'pointer', alignItems: 'center', justifyContent: 'center',
+    borderRadius: r.ctl, borderWidth: 1, borderStyle: 'solid', borderColor: c.borderStrong,
+    backgroundColor: { default: c.bg, ':hover': { default: null, [bp.hover]: c.surface } },
+    paddingInline: '0.75rem', whiteSpace: 'nowrap', color: c.fg,
+  },
+  confirm: { marginBlock: '0.5rem' },
+})
