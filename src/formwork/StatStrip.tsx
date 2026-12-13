@@ -3,12 +3,13 @@
 import type { ReactNode } from 'react'
 import { TrendingDown, TrendingUp } from '../icons'
 import * as stylex from '@stylexjs/stylex'
-import { bp, c, r } from '../styles/app.stylex'
+import { bp, c } from '../styles/app.stylex'
 import { fw, t, u } from '../styles/ui'
 import { Sparkline } from './Sparkline'
 import { Ticker } from '../components/Row'
 
 const wide = '@container (width >= 42rem)'
+// Garis tipis app (--rule-*) per sisi sebagai longhand: shorthand border-* dibuang StyleX (u.ruleT/B/R belum jalan)
 const styles = stylex.create({
   delta: { display: 'inline-flex', alignItems: 'center', gap: '0.25rem', fontVariantNumeric: 'tabular-nums' },
   positive: { color: c.success },
@@ -20,7 +21,10 @@ const styles = stylex.create({
   padFit: { padding: '1rem' },
   pad: { padding: '1.25rem' },
   noBottomWide: { borderBottomWidth: { default: null, [wide]: 0 }, borderBottomStyle: { default: null, [wide]: 'solid' } },
-  ruleRWide: { borderRight: { default: null, [wide]: r.rule } },
+  ruleT: { borderTopWidth: 'var(--rule-w)', borderTopStyle: 'solid', borderTopColor: 'var(--rule-color)' },
+  ruleB: { borderBottomWidth: 'var(--rule-w)', borderBottomStyle: 'solid', borderBottomColor: 'var(--rule-color)' },
+  ruleR: { borderRightWidth: 'var(--rule-w)', borderRightStyle: 'solid', borderRightColor: 'var(--rule-color)' },
+  ruleRWide: { borderRightWidth: { default: null, [wide]: 'var(--rule-w)' }, borderRightStyle: { default: null, [wide]: 'solid' }, borderRightColor: { default: null, [wide]: 'var(--rule-color)' } },
   noRightWide: { borderRightWidth: { default: null, [wide]: 0 }, borderRightStyle: { default: null, [wide]: 'solid' } },
   col: { display: 'flex', minWidth: 0, flexDirection: 'column', gap: '0.25rem' },
   label: { color: c.muted },
@@ -51,10 +55,10 @@ export interface Stat { id: string; label: string; value: string; delta?: string
 // Kolom mengikuti lebar wadah (D8: 4 kolom mulai @2xl (42rem: panel detail 1440 ≈ 47rem tetap 4 kolom), selain itu 2). fit: padding rapat untuk panel detail yang sempit.
 export function StatStrip({ items, label, fit = false }: { items: readonly Stat[]; label: string; fit?: boolean }) {
   const strip = (
-    <section aria-label={label} {...stylex.props(styles.strip, u.ruleT, u.ruleB)}>
+    <section aria-label={label} {...stylex.props(styles.strip, styles.ruleT, styles.ruleB)}>
       {items.map((s, i) => {
         return (
-          <div key={s.id} {...stylex.props(styles.cell, fit ? styles.padFit : styles.pad, i % 2 === 0 && u.ruleR, i < 2 && u.ruleB, i < 2 && styles.noBottomWide, i === 1 && styles.ruleRWide, i === 3 && styles.noRightWide)}>
+          <div key={s.id} {...stylex.props(styles.cell, fit ? styles.padFit : styles.pad, i % 2 === 0 && styles.ruleR, i < 2 && styles.ruleB, i < 2 && styles.noBottomWide, i === 1 && styles.ruleRWide, i === 3 && styles.noRightWide)}>
             <div {...stylex.props(styles.col)}>
               <div {...stylex.props(u.truncate, t.caption, styles.label)} title={s.label}>{s.label}</div>
               <div {...stylex.props(t.value, fw.figure, styles.value)}><Ticker value={s.value} /></div>
