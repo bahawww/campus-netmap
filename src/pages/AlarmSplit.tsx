@@ -238,7 +238,7 @@ function AlarmDetail({ alarm: a, all, edit, now, search, onDone, onManageMaint }
           {steps.map((s, i) => (
             <li
               key={s.key}
-              {...stylex.props(styles.step, i === 0 && styles.stepFirst, i === steps.length - 1 && styles.stepLast, t.body)}
+              {...stylex.props(styles.step, i === 0 && styles.stepFirst, i === steps.length - 1 && styles.stepLast)}
             >
               <span {...stylex.props(styles.dotCell)}><StatusDot variant={s.tone} label={s.label} /></span>
               <span {...stylex.props(styles.stepLabel, t.body)}>{s.label}</span>
