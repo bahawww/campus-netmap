@@ -4,9 +4,9 @@ import { c } from '../styles/app.stylex'
 import { fw, t, withClass } from '../styles/ui'
 
 const wide = '@container (width >= 42rem)'
-// '0px' bukan 0: kelas :last-child { padding-bottom: 0 } yang sama dipakai Astryx (Toast) dan belum ikut ke CSS bundel; menulis 0 mengaktifkannya dan menggeser tumpukan toast 7px
+// ':nth-last-child(1)', bukan ':last-child': rule padding-bottom pada :last-child ikut mengubah tumpukan Toast Astryx (bergeser 7px)
 const styles = stylex.create({
-  root: { containerType: 'inline-size', paddingTop: { default: '1.25rem', ':first-child': '0px' }, paddingBottom: { default: '1.25rem', ':last-child': '0px' } },
+  root: { containerType: 'inline-size', paddingTop: { default: '1.25rem', ':first-child': 0 }, paddingBottom: { default: '1.25rem', ':nth-last-child(1)': 0 } },
   grid: { display: 'grid', gap: { default: '0.75rem', [wide]: '2rem' }, gridTemplateColumns: { default: null, [wide]: '16rem minmax(0,1fr)' } },
   head: { display: 'flex', flexDirection: 'column', gap: '0.25rem' },
   title: { color: c.fg },
