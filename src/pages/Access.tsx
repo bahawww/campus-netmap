@@ -1116,7 +1116,7 @@ export default function Access({ user }: { user?: string }) {
 }
 
 const cMd = '@container (width >= 28rem)'
-const cLg = '@container (width >= 32rem)'
+const cLg = '@container (32rem <= width < 56rem)' // dua rentang yang saling lepas: urutan rule container StyleX tidak terjamin, jadi tidak boleh tumpang tindih
 const c3xl = '@container (width >= 48rem)'
 const c4xl = '@container (width >= 56rem)'
 const st = stylex.create({
