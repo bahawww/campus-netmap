@@ -85,9 +85,11 @@ describe('primitif showcase Opsi 0: Toast, motion', () => {
     const css = readFileSync(new URL('../src/formwork/tokens.css', import.meta.url), 'utf8')
     expect(durations.stagger).toBe('40ms')
     expect(css).toContain(`--motion-stagger: ${durations.stagger};`)
-    const util = css.slice(css.indexOf('@utility enter'))
-    expect(util).toMatch(/animation-delay: calc\(min\(var\(--i, 0\), 8\) \* var\(--motion-stagger\)\)/)
-    expect(util.slice(0, util.indexOf('\n}'))).toMatch(/prefers-reduced-motion: reduce\) \{ animation: none; \}/)
+    // Animasi masuk kini gaya StyleX u.enter (src/styles/ui.ts), bukan @utility Tailwind
+    const ui = readFileSync(new URL('../src/styles/ui.ts', import.meta.url), 'utf8')
+    const enter = ui.slice(ui.indexOf('  enter: {'), ui.indexOf('\n', ui.indexOf('  enter: {')))
+    expect(enter).toContain("animationDelay: 'calc(min(var(--i, 0), 8) * var(--motion-stagger))'")
+    expect(enter).toMatch(/animationName: \{ default: kEnter, \[bp\.reduce\]: 'none' \}/)
     expect(formworkStyles.enterDelay(3)).toEqual({ '--i': 3 })
   })
 

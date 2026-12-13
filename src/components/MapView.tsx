@@ -1357,7 +1357,7 @@ export default function MapView({
         type="button"
         onClick={twin.returnCamera}
         style={{ left: padLeft + 12 }}
-        {...withClass('nm-map-float', stylex.props(s.back, t.caption, fw.title, editing ? s.backTopEdit : s.backTop))}
+        {...withClass('nm-map-float nm-float-hover', stylex.props(s.back, t.caption, fw.title, editing ? s.backTopEdit : s.backTop))}
         title="Kembali ke sudut kamera sebelumnya"
       >
         <ArrowLeft aria-hidden="true" size={16} {...stylex.props(s.noShrink)} />
@@ -1720,7 +1720,7 @@ const s = stylex.create({
   ctl3d: { display: 'inline-flex', borderRadius: r.ctl, backgroundColor: c.neutral },
   back: {
     position: 'absolute', zIndex: 6, display: 'inline-flex', height: '2.25rem', cursor: 'pointer', alignItems: 'center', gap: '0.375rem', paddingInline: '0.75rem',
-    color: c.fg, backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface } },
+    color: c.fg,
     minHeight: { default: null, [bp.coarse]: '2.75rem' },
     bottom: { default: null, '@media (width >= 701px)': '0.75rem' },
     ...focusRing,
