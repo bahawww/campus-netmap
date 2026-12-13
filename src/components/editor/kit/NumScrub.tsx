@@ -1,6 +1,9 @@
 import { useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { num } from '../../../format'
-import { cx } from '../../../ui'
+import * as stylex from '@stylexjs/stylex'
+import { bp, c, r } from '../../../styles/app.stylex'
+import { fw, t } from '../../../styles/ui'
+import { k } from './base'
 
 export interface NumScrubProps {
   /** label pendek di kiri (mis. "L", "X", "Sudut"); seret ke kiri/kanan untuk mengubah nilai. Kosong = tanpa label (baris PropRow sudah berlabel), tetap bisa diubah lewat ketik/panah */
@@ -76,10 +79,10 @@ export function NumScrub({ label, ariaLabel, value, onCommit, onPreview, step = 
   const blur = () => { const d = draftRef.current; setD(null); if (d !== null) commit(parse(d)) }
 
   return (
-    <div className={cx('flex h-[30px] min-w-0 items-center rounded-ctl border border-transparent bg-(--color-surface) tabular-nums transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) motion-reduce:transition-none hover:border-(--color-border) focus-within:border-(--color-accent) focus-within:bg-(--color-bg) focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-(--color-accent) pointer-coarse:h-11', disabled && 'opacity-50')}>
+    <div {...stylex.props(s.box, k.colors, disabled && s.off)}>
       {label ? (
-        <label htmlFor={id} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; setLive(null) }} className={cx('min-w-[26px] shrink-0 touch-none pointer-coarse:touch-auto pointer-coarse:min-w-11 px-1.5 text-center text-caption font-title text-(--color-muted) select-none', !disabled && 'cursor-ew-resize')}>{label}</label>
-      ) : <span aria-hidden className="w-2 shrink-0" />}
+        <label htmlFor={id} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; setLive(null) }} {...stylex.props(s.label, t.caption, fw.title, !disabled && s.scrub)}>{label}</label>
+      ) : <span aria-hidden {...stylex.props(s.gap)} />}
       <input
         id={id}
         type="text"
@@ -91,9 +94,25 @@ export function NumScrub({ label, ariaLabel, value, onCommit, onPreview, step = 
         onChange={(e) => setD(e.target.value)}
         onKeyDown={key}
         onBlur={blur}
-        className="h-full min-w-0 flex-1 bg-transparent text-body text-(--color-fg) outline-none"
+        {...stylex.props(s.input, t.body)}
       />
-      {unit && <span aria-hidden className="pr-2 text-caption text-(--color-muted)">{unit}</span>}
+      {unit && <span aria-hidden {...stylex.props(s.unit, t.caption)}>{unit}</span>}
     </div>
   )
 }
+
+const s = stylex.create({
+  box: {
+    display: 'flex', height: { default: 30, [bp.coarse]: '2.75rem' }, minWidth: 0, alignItems: 'center', borderRadius: r.ctl,
+    borderWidth: 1, borderStyle: 'solid', backgroundColor: { default: c.surface, ':focus-within': c.bg }, fontVariantNumeric: 'tabular-nums',
+    borderColor: { default: 'transparent', ':focus-within': c.accent, ':hover': { default: null, [bp.hover]: c.border } },
+    outlineStyle: { default: null, ':focus-within': 'solid' }, outlineWidth: { default: null, ':focus-within': 2 },
+    outlineOffset: { default: null, ':focus-within': 1 }, outlineColor: { default: null, ':focus-within': c.accent },
+  },
+  off: { opacity: 0.5 },
+  label: { minWidth: { default: 26, [bp.coarse]: '2.75rem' }, flexShrink: 0, touchAction: { default: 'none', [bp.coarse]: 'auto' }, paddingInline: '0.375rem', textAlign: 'center', color: c.muted, userSelect: 'none' },
+  scrub: { cursor: 'ew-resize' },
+  gap: { width: '0.5rem', flexShrink: 0 },
+  input: { height: '100%', minWidth: 0, flex: 1, backgroundColor: 'transparent', color: c.fg, outlineStyle: 'none' },
+  unit: { paddingRight: '0.5rem', color: c.muted },
+})

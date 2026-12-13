@@ -1,6 +1,9 @@
 import type { MouseEvent } from 'react'
+import * as stylex from '@stylexjs/stylex'
 import type { Icon } from '../../../icons'
-import { cx } from '../../../ui'
+import { bp, c, r } from '../../../styles/app.stylex'
+import { fw, t } from '../../../styles/ui'
+import { k } from './base'
 
 export interface ChipButtonProps {
   icon?: Icon
@@ -17,9 +20,22 @@ export const ChipButton = ({ icon: Ic, label, disabled, pressed, onClick }: Chip
     disabled={disabled}
     aria-pressed={pressed}
     onClick={onClick}
-    className={cx('flex h-[30px] cursor-pointer items-center gap-1.5 pointer-coarse:h-11 rounded-ctl border border-(--color-border) bg-(--color-bg) px-2.5 text-caption font-title whitespace-nowrap text-(--color-fg) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) motion-reduce:transition-none enabled:hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-accent) disabled:cursor-default disabled:opacity-40 pointer-coarse:h-11', pressed && 'border-(--color-accent) bg-(--color-surface-accent)')}
+    {...stylex.props(s.chip, t.caption, fw.title, k.colors, k.ring, pressed && s.on)}
   >
-    {Ic && <Ic className="size-4 text-(--color-muted)" aria-hidden />}
+    {Ic && <Ic {...stylex.props(k.i16, s.icon)} aria-hidden />}
     {label}
   </button>
 )
+
+
+const s = stylex.create({
+  chip: {
+    display: 'flex', height: { default: 30, [bp.coarse]: '2.75rem' }, cursor: { default: 'pointer', ':disabled': 'default' }, alignItems: 'center', gap: '0.375rem',
+    borderRadius: r.ctl, borderWidth: 1, borderStyle: 'solid', borderColor: c.border, paddingInline: '0.625rem',
+    whiteSpace: 'nowrap', color: c.fg,
+    backgroundColor: { default: c.bg, ':enabled:hover': { default: null, [bp.hover]: c.surface } },
+    opacity: { default: null, ':disabled': 0.4 },
+  },
+  on: { borderColor: c.accent, backgroundColor: { default: c.surfaceAccent, ':enabled:hover': { default: null, [bp.hover]: c.surface } } },
+  icon: { color: c.muted },
+})

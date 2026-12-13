@@ -1,3 +1,5 @@
+import * as stylex from '@stylexjs/stylex'
+import { c } from '../../../styles/app.stylex'
 import { MAP } from '../../../mapPalette'
 import { bbox, mPerDeg, translate, type Pt } from '../../../geo'
 
@@ -31,3 +33,8 @@ export const swatchValue = (hex: string, def: string) => (hex.toLowerCase() === 
 
 // Tumpukan lipatan (Fold) di Properti: satu garis bawah untuk sekelompok bagian
 export const stack = 'border-b border-(--color-border) px-3.5 py-1'
+
+// Versi StyleX dari `stack`: {...stylex.props(stackStyles.stack)}; string `stack` dihapus koordinator setelah semua pemakai pindah
+export const stackStyles = stylex.create({
+  stack: { borderBottomWidth: 1, borderBottomStyle: 'solid', borderColor: c.border, paddingInline: '0.875rem', paddingBlock: '0.25rem' },
+})

@@ -1,4 +1,7 @@
 import { Suspense, useState, type ReactNode } from 'react'
+import * as stylex from '@stylexjs/stylex'
+import { c } from '../../../styles/app.stylex'
+import { t } from '../../../styles/ui'
 import { type Icon } from '../../../icons'
 import { ActionRow } from './ActionRow'
 
@@ -22,10 +25,15 @@ export function Fold({ icon, label, children, defaultOpen = false, open, onOpenC
     <div>
       <ActionRow icon={icon} label={label} expanded={isOpen} onClick={() => { setOwn(!isOpen); onOpenChange?.(!isOpen) }} />
       {isOpen && (
-        <div className="flex flex-col gap-1.5 pt-1 pb-2 pl-2">
-          <Suspense fallback={<p className="flex h-8 items-center text-caption text-(--color-muted)">Memuat…</p>}>{children}</Suspense>
+        <div {...stylex.props(s.body)}>
+          <Suspense fallback={<p {...stylex.props(s.wait, t.caption)}>Memuat…</p>}>{children}</Suspense>
         </div>
       )}
     </div>
   )
 }
+
+const s = stylex.create({
+  body: { display: 'flex', flexDirection: 'column', gap: '0.375rem', paddingTop: '0.25rem', paddingBottom: '0.5rem', paddingLeft: '0.5rem' },
+  wait: { display: 'flex', height: '2rem', alignItems: 'center', color: c.muted },
+})

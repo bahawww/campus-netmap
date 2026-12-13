@@ -1,4 +1,7 @@
-import { cx } from '../../../ui'
+import * as stylex from '@stylexjs/stylex'
+import { bp, c, r } from '../../../styles/app.stylex'
+import { t } from '../../../styles/ui'
+import { k } from './base'
 
 export interface SwatchesProps {
   label: string
@@ -12,17 +15,27 @@ export interface SwatchesProps {
 // Terpilih = outline aksen 2 px offset 2; kotak terakhir "kustom" (color picker native)
 export function Swatches({ label, colors, value, onChange }: SwatchesProps) {
   const custom = !!value && !colors.includes(value)
-  const box = 'size-[22px] shrink-0 cursor-pointer rounded-chip border border-(--color-border-strong)/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-accent) pointer-coarse:size-11'
-  const sel = 'outline-2 outline-offset-2 outline-(--color-accent)'
   return (
-    <div role="group" aria-label={label} className="flex flex-wrap items-center gap-1">
-      {colors.map((c) => (
-        <button key={c} type="button" aria-label={c} aria-pressed={c === value} onClick={() => onChange(c)} className={cx(box, c === value && sel)} style={{ background: c }} />
+    <div role="group" aria-label={label} {...stylex.props(s.wrap)}>
+      {colors.map((col) => (
+        <button key={col} type="button" aria-label={col} aria-pressed={col === value} onClick={() => onChange(col)} {...stylex.props(s.box, k.ring, col === value && s.sel)} style={{ background: col }} />
       ))}
-      <label className={cx(box, 'relative overflow-hidden bg-(--color-surface)', custom && sel)} title="Warna kustom">
-        <input type="color" aria-label="Warna kustom" key={custom ? value : 'none'} defaultValue={custom ? value : undefined} onChange={(e) => onChange(e.target.value)} className="absolute inset-0 size-full cursor-pointer opacity-0" />
-        <span aria-hidden className="grid size-full place-items-center text-micro text-(--color-muted)" style={custom ? { background: value } : undefined}>{custom ? '' : '+'}</span>
+      <label {...stylex.props(s.box, k.ring, s.custom, custom && s.sel)} title="Warna kustom">
+        <input type="color" aria-label="Warna kustom" key={custom ? value : 'none'} defaultValue={custom ? value : undefined} onChange={(e) => onChange(e.target.value)} {...stylex.props(s.picker)} />
+        <span aria-hidden {...stylex.props(s.plus, t.micro)} style={custom ? { background: value } : undefined}>{custom ? '' : '+'}</span>
       </label>
     </div>
   )
 }
+
+const s = stylex.create({
+  wrap: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.25rem' },
+  box: {
+    width: { default: 22, [bp.coarse]: '2.75rem' }, height: { default: 22, [bp.coarse]: '2.75rem' }, flexShrink: 0, cursor: 'pointer', borderRadius: r.chip,
+    borderWidth: 1, borderStyle: 'solid', borderColor: 'color-mix(in oklab, var(--color-border-strong) 40%, transparent)',
+  },
+  sel: { outlineStyle: 'solid', outlineWidth: 2, outlineOffset: 2, outlineColor: c.accent },
+  custom: { position: 'relative', overflow: 'hidden', backgroundColor: c.surface },
+  picker: { position: 'absolute', inset: 0, width: '100%', height: '100%', cursor: 'pointer', opacity: 0 },
+  plus: { display: 'grid', width: '100%', height: '100%', placeItems: 'center', color: c.muted },
+})
