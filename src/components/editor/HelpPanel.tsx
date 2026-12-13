@@ -78,9 +78,9 @@ export default function HelpPanel({ onClose, mobile }: { onClose: () => void; mo
     <>
       {GROUPS.map((g) => {
         const rows = shown.filter((a) => a.group === g).map((a): [string, string] => [a.shortcut!, a.label])
-        return rows.length > 0 && <div key={g}><h4 {...stylex.props(styles.h4)}>{g}</h4><KeyTable rows={rows} /></div>
+        return rows.length > 0 && <div key={g}><h4 {...stylex.props(ts.micro, styles.h4)}>{g}</h4><KeyTable rows={rows} /></div>
       })}
-      <h4 {...stylex.props(styles.h4)}>Tombol dan gestur lain</h4>
+      <h4 {...stylex.props(ts.micro, styles.h4)}>Tombol dan gestur lain</h4>
       <KeyTable rows={SPECIAL} />
     </>
   )
