@@ -76,7 +76,7 @@ export function Panel({
             {meta && <div {...stylex.props(s.meta)}>{meta}</div>}
           </div>
           {children}
-          {footer && <div {...withClass('[&>[data-variant=ghost][data-size=sm]:first-child]:-ms-3', stylex.props(s.footer))}>{footer}</div>}
+          {footer && <div {...withClass('nm-panel-foot', stylex.props(s.footer))}>{footer}</div>}
         </div>
       </Card>
     </As>

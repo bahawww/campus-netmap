@@ -149,7 +149,7 @@ export function SplitPane({
 // dirapatkan lokal di TabList) supaya teks tab pertama segaris dengan h1. hideNarrow: di bawah lg dengan detail terbuka, pita disembunyikan.
 export function SplitBand({ hideNarrow, children }: { hideNarrow?: boolean; children: ReactNode }) {
   return (
-    <div {...withClass('[&>.astryx-tab-list]:-ms-(--spacing-3)', stylex.props(s.band, hideNarrow && s.bandHidden))}>
+    <div {...withClass('nm-band-tabs', stylex.props(s.band, hideNarrow && s.bandHidden))}>
       {children}
     </div>
   )

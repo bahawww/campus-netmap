@@ -42,7 +42,7 @@ export function PageHeader({
           : <Text as="div" type="supporting" color="secondary">{subtitle}</Text>)}
       </div>
       {/* Pita ringkas di bawah sm: aksi turun selebar penuh dan isinya merentang (D8: kontrol segmen selebar penuh) */}
-      {actions && <div {...withClass(compact && 'max-sm:[&>*]:flex-1', stylex.props(s.actions, compact && s.actionsCompact))}>{actions}</div>}
+      {actions && <div {...withClass(compact && 'nm-fill-kids', stylex.props(s.actions, compact && s.actionsCompact))}>{actions}</div>}
     </header>
   )
 }

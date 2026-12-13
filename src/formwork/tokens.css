@@ -265,6 +265,9 @@ dialog::backdrop {
     border-radius: var(--radius-container);
     box-shadow: inset 0 1px 0 0 var(--glass-rim), var(--elev-float);
   }
+  .nm-panel-foot > [data-variant=ghost][data-size=sm]:first-child { margin-inline-start: -0.75rem; }
+  .nm-band-tabs > .astryx-tab-list { margin-inline-start: calc(var(--spacing-3) * -1); }
+  @media (width < 40rem) { .nm-fill-kids > * { flex: 1; } }
   .nm-divide-rule > :not(:first-child) { border-top: var(--rule-w) solid var(--rule-color); }
   .nm-scroll-fade-x {
     overflow-x: auto;
