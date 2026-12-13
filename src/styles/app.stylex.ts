@@ -87,5 +87,4 @@ export const r = stylex.defineConsts({
   modal: 'var(--elev-modal)',
   ctlH: 'var(--size-element-md)',
   ctlSmH: 'var(--size-element-sm)',
-  rule: 'var(--rule-w) solid var(--rule-color)',
 })

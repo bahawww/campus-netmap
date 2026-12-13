@@ -60,7 +60,7 @@ const s = stylex.create({
   lineWarn: { borderTopStyle: 'dashed', borderTopColor: colorVars['--color-warning'] },
   lineDown: { borderTopStyle: 'dashed', borderTopColor: colorVars['--color-error'] },
 
-  node: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, width: 112, padding: 0, background: 'none', borderWidth: 0, cursor: 'pointer', color: colorVars['--color-text-primary'], lineHeight: 1.25, outlineStyle: 'none' },
+  node: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, width: 112, padding: 0, backgroundColor: 'transparent', borderWidth: 0, cursor: 'pointer', color: colorVars['--color-text-primary'], lineHeight: 1.25, outlineStyle: 'none' },
   box: { position: 'relative', display: 'grid', placeItems: 'center', width: BOX, height: BOX, borderRadius: radiusVars['--radius-container'], borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-border-emphasized'], backgroundColor: colorVars['--color-background-surface'] },
   boxOn: { borderColor: colorVars['--color-accent'], boxShadow: `0 0 0 3px ${colorVars['--color-accent']}` },
   boxFocus: { outlineStyle: { default: 'none', ':is(button:focus-visible > *)': 'solid' }, outlineWidth: 2, outlineOffset: 3, outlineColor: colorVars['--color-accent'] },

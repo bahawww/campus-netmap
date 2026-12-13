@@ -28,7 +28,6 @@ const kPop = stylex.keyframes({ from: { opacity: 0, transform: 'scale(0.97)' } }
 const kFade = stylex.keyframes({ from: { opacity: 0 } })
 const kTick = stylex.keyframes({ from: { opacity: 0.4, transform: 'translateY(2px)' } })
 
-const rule = 'var(--rule-w) solid var(--rule-color)'
 const treeLine = { content: "''", position: 'absolute', left: 'var(--tree-x, 10px)', backgroundColor: 'var(--rule-color)' } as const
 
 export const u = stylex.create({
@@ -38,10 +37,11 @@ export const u = stylex.create({
   pop: { animationName: { default: kPop, [bp.reduce]: 'none' }, animationDuration: 'var(--motion-dur-pop)', animationTimingFunction: 'var(--motion-ease-out)', animationFillMode: 'backwards', transformOrigin: 'var(--pop-origin, top right)' },
   fadeIn: { animationName: { default: kFade, [bp.reduce]: 'none' }, animationDuration: 'var(--motion-dur-swap)', animationTimingFunction: 'var(--motion-ease-out)', animationFillMode: 'backwards' },
   tick: { animationName: { default: kTick, [bp.reduce]: 'none' }, animationDuration: 'var(--motion-dur-swap)', animationTimingFunction: 'var(--motion-ease-out)', animationFillMode: 'backwards' },
-  ruleT: { borderTop: rule },
-  ruleB: { borderBottom: rule },
-  ruleL: { borderLeft: rule },
-  ruleR: { borderRight: rule },
+  // Longhand, bukan borderTop: StyleX membuang shorthand border* tanpa error (tests/properties/stylexShorthand.prop.test.ts)
+  ruleT: { borderTopWidth: 'var(--rule-w)', borderTopStyle: 'solid', borderTopColor: 'var(--rule-color)' },
+  ruleB: { borderBottomWidth: 'var(--rule-w)', borderBottomStyle: 'solid', borderBottomColor: 'var(--rule-color)' },
+  ruleL: { borderLeftWidth: 'var(--rule-w)', borderLeftStyle: 'solid', borderLeftColor: 'var(--rule-color)' },
+  ruleR: { borderRightWidth: 'var(--rule-w)', borderRightStyle: 'solid', borderRightColor: 'var(--rule-color)' },
   // Siku pohon: --tree-x posisi garis tegak, --tree-w panjang garis datar
   treeMid: {
     position: 'relative',
