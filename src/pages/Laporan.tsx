@@ -43,7 +43,10 @@ const styles = stylex.create({
   trunc: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
   col: { display: 'flex', flexDirection: 'column' },
   full: { width: '100%' },
-  noPrint: { display: { default: null, [bp.print]: 'none' } },
+  // default berisi display aslinya: null akan menghapus display milik komponen (xstyle jatuh sesudahnya)
+  noPrintFlex: { display: { default: 'flex', [bp.print]: 'none' } },
+  noPrintGrid: { display: { default: 'grid', [bp.print]: 'none' } },
+  noPrint: { display: { default: 'block', [bp.print]: 'none' } },
   levelTag: { display: 'inline-flex', alignItems: 'center', gap: '0.375rem', whiteSpace: 'nowrap' },
   bar: {
     position: 'relative',
@@ -587,7 +590,7 @@ export default function Laporan({ building }: { building?: string }) {
   const band = (
     <PageHeader
       density="compact"
-      xstyle={styles.noPrint}
+      xstyle={styles.noPrintFlex}
       title="Laporan"
       subtitle={`SLA, uptime, dan ekspor dokumen jaringan kampus.${rep ? ` Target uptime ${pct(rep.target, 1)}.` : ''}`}
       actions={
@@ -678,7 +681,7 @@ export default function Laporan({ building }: { building?: string }) {
 
         <PageHeader
           as="h2"
-          xstyle={styles.noPrint}
+          xstyle={styles.noPrintFlex}
           title={title}
           subtitle={period ? <>Periode {days} hari, {period}.</> : `Periode ${days} hari.`}
           actions={
@@ -697,7 +700,7 @@ export default function Laporan({ building }: { building?: string }) {
         />
 
         {loading ? (
-          <section aria-label="Memuat ringkasan SLA" {...stylex.props(styles.summary, styles.noPrint)}>
+          <section aria-label="Memuat ringkasan SLA" {...stylex.props(styles.summary, styles.noPrintGrid)}>
             {Array.from({ length: 4 }, (_, i) => (
               <div key={i} {...stylex.props(styles.skelStat)}>
                 <Skeleton width={96} height={14} />
@@ -753,7 +756,7 @@ export default function Laporan({ building }: { building?: string }) {
         <Panel
           as="section"
           id="ekspor"
-          xstyle={styles.noPrint}
+          xstyle={styles.noPrintFlex}
           title="Pusat ekspor"
           subtitle={`Semua format dokumen dalam satu tempat. PDF denah dan Label QR mengikuti pilihan di daftar: ${scopeName}.`}
         >
