@@ -1367,7 +1367,6 @@ export default function MapView({
     {!preview && show3d && twin.tour.active && (() => {
       const stop = twin.tour.stops[twin.tour.index]
       if (!stop) return null
-      const hudBtn = stylex.props(s.hudBtn)
       return (
         <div
           role="region"
@@ -1378,10 +1377,10 @@ export default function MapView({
           <span {...stylex.props(s.tourIdx, t.micro)}>{twin.tour.index + 1}/{twin.tour.stops.length}</span>
           <span {...stylex.props(s.tourName, u.truncate, fw.title)}>{stop.name} <span {...stylex.props(fw.body, s.muted)}>· {stop.buildingName} · {stop.floorName}</span></span>
           <div {...stylex.props(s.tourBtns)}>
-            <button type="button" {...hudBtn} onClick={twin.tourPrev} aria-label="Insiden sebelumnya" title="Insiden sebelumnya"><ArrowLeft aria-hidden="true" size={16} /></button>
-            <button type="button" {...hudBtn} onClick={twin.tourTogglePause} aria-label={twin.tour.paused ? 'Lanjutkan tur' : 'Jeda tur'} title={twin.tour.paused ? 'Lanjutkan tur' : 'Jeda tur'}>{twin.tour.paused ? <Play aria-hidden="true" size={16} /> : <Pause aria-hidden="true" size={16} />}</button>
-            <button type="button" {...hudBtn} onClick={twin.tourNext} aria-label="Insiden berikutnya" title="Insiden berikutnya"><ArrowRight aria-hidden="true" size={16} /></button>
-            <button type="button" {...hudBtn} onClick={twin.stopTour} aria-label="Tutup tur insiden" title="Tutup tur insiden"><X aria-hidden="true" size={16} /></button>
+            <IconButton label="Insiden sebelumnya" variant="ghost" size="sm" onClick={twin.tourPrev} icon={<ArrowLeft aria-hidden="true" size={16} />} />
+            <IconButton label={twin.tour.paused ? 'Lanjutkan tur' : 'Jeda tur'} variant="ghost" size="sm" onClick={twin.tourTogglePause} icon={twin.tour.paused ? <Play aria-hidden="true" size={16} /> : <Pause aria-hidden="true" size={16} />} />
+            <IconButton label="Insiden berikutnya" variant="ghost" size="sm" onClick={twin.tourNext} icon={<ArrowRight aria-hidden="true" size={16} />} />
+            <IconButton label="Tutup tur insiden" variant="ghost" size="sm" onClick={twin.stopTour} icon={<X aria-hidden="true" size={16} />} />
           </div>
         </div>
       )
@@ -1660,6 +1659,7 @@ export default function MapView({
               {selected.properties.ip && <code {...stylex.props(s.code)}>{selected.properties.ip}</code>}
             </div>
             {onOpenDetail && detailCta !== 'none' && (
+              // native: tautan-tombol kecil di dalam popup peta (MapLibre), responsif lewat gaya tampilan
               <button type="button" {...stylex.props(s.cta, t.micro, fw.title, ctaDisplay)} onClick={onOpenDetail}>
                 Lihat detail →
               </button>
@@ -1726,12 +1726,6 @@ const s = stylex.create({
   },
   backTop: { top: { default: null, [phone]: '4rem' } },
   backTopEdit: { top: { default: null, [phone]: '7rem' } },
-  hudBtn: {
-    display: 'inline-flex', flexShrink: 0, cursor: 'pointer', alignItems: 'center', justifyContent: 'center', borderRadius: r.ctl, color: c.fg,
-    width: { default: '1.75rem', [bp.coarse]: '2.25rem' }, height: { default: '1.75rem', [bp.coarse]: '2.25rem' },
-    backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface2 } },
-    ...focusRing,
-  },
   tour: {
     position: 'absolute', zIndex: 8, display: 'flex', alignItems: 'center', gap: '0.5rem', paddingInline: '0.75rem', paddingBlock: '0.375rem', color: c.fg,
     bottom: { default: '0.75rem', [phone]: '0.5rem' },

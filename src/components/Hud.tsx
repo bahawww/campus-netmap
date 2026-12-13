@@ -146,6 +146,7 @@ export default function Hud({ mobile = false }: { mobile?: boolean }) {
           <div role="group" aria-label="Langkah gambar" {...stylex.props(s.steps)}>
             {typed && (
               <>
+                {/* native: isian ukuran, kontrol per-ketik di editor */}
                 <input
                   type="text"
                   inputMode="decimal"
@@ -165,6 +166,7 @@ export default function Hud({ mobile = false }: { mobile?: boolean }) {
               </>
             )}
             {!typed && <span {...stylex.props(s.flex1)} />}
+            {/* native: tombol langkah gambar target sentuh 44 px berbingkai; Astryx Button lg 38 px tanpa bingkai (dicoba, lebih buruk) */}
             {steps.map((st) => (
               <button key={st.label} type="button" disabled={st.disabled} onClick={st.run} {...(st.primary ? btnPrimary : btn)}>
                 {st.label}
@@ -188,6 +190,7 @@ export default function Hud({ mobile = false }: { mobile?: boolean }) {
         <StatusToggle label="Ortho" on={ed.ortho} onChange={ed.toggleOrtho} title="Ortho 45° (F8 · tahan Shift)" />
         <StatusToggle label="Magnet" on={ed.wallMagnet} onChange={ed.toggleWallMagnet} title="Magnet tembok untuk perangkat dan belokan kabel" />
         <span aria-hidden {...stylex.props(s.sep)} />
+        {/* native: sakelar ? kecil (aria-pressed) di bilah status, bukan tombol aksi biasa */}
         <button
           type="button"
           aria-label="Bantuan dan pintasan"

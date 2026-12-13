@@ -100,6 +100,7 @@ function Peers({ ctx }: { ctx: EditorCtx }) {
   return (
     <div {...stylex.props(s.peers)} role="group" aria-label="Kolaborator">
       {peers.map((p) => (
+        // native: avatar kolaborator = sakelar bulat berwarna pengguna, bukan tombol aksi
         <button
           key={p.id}
           type="button"
@@ -137,6 +138,7 @@ function SessionMenu({ ctx, onConfirm, mobile }: { ctx: EditorCtx; onConfirm: (o
       <IconButton ref={btn} label="Opsi sesi edit" tooltip={mobile ? undefined : 'Opsi sesi edit'} variant="ghost" size="sm" xstyle={big} aria-haspopup="menu" aria-expanded={open} icon={<MoreVertical aria-hidden="true" size={16} {...stylex.props(s.noShrink)} />} onClick={() => setOpen((v) => !v)} />
       {open && (
         <div role="menu" aria-label="Opsi sesi edit" style={mobile ? { maxWidth: 'calc(100vw - 24px)' } : undefined} {...stylex.props(u.enter, s.menu)}>
+          {/* native: butir menu role=menuitem pada menu kustom */}
           <button type="button" role="menuitem" {...stylex.props(s.item, s.itemPlain, mobile && s.itemTouch)} onClick={() => { setOpen(false); ed.setHelp(false); setShowData(true) }}>
             <Database aria-hidden="true" size={16} {...stylex.props(s.noShrink, s.muted)} />Data &amp; riwayat
           </button>
