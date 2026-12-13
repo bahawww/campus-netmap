@@ -5,7 +5,7 @@ import { ArrowLeft } from '../icons'
 import { durations, easings, prefersReducedMotion } from '../formwork/motionTokens'
 import { onLinkClick } from '../router'
 import * as stylex from '@stylexjs/stylex'
-import { bp, c, motion, r } from '../styles/app.stylex'
+import { bp, c, motion } from '../styles/app.stylex'
 import { t, fw, u, withClass } from '../styles/ui'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { EmptyFigure, type FigureName } from './EmptyFigure'
@@ -107,7 +107,7 @@ export function SplitPane({
           aria-label={listLabel}
           {...stylex.props(showDetail ? s.listHidden : s.list)}
         >
-          <div {...stylex.props(s.listHeader, u.ruleB)}>{listHeader}</div>
+          <div {...stylex.props(s.listHeader, s.ruleB)}>{listHeader}</div>
           <div
             ref={scrollRef}
             onScroll={(e) => { if (!showDetail) saved.current = e.currentTarget.scrollTop }}
@@ -132,7 +132,7 @@ export function SplitPane({
           aria-label={detailLabel}
           {...stylex.props(s.detail, !showDetail && s.detailHidden)}
         >
-          <div {...stylex.props(s.back, u.ruleB)}>
+          <div {...stylex.props(s.back, s.ruleB)}>
             <Button label={backLabel} variant="ghost" icon={<ArrowLeft aria-hidden="true" size={16} />} onClick={onBack} />
           </div>
           {detail}
@@ -197,7 +197,7 @@ export function SplitOption({ id, href, selected, tabbable, rule, pending, tree,
       onClick={(e) => onLinkClick(e)}
       {...withClass(className, stylex.props(
         s.option,
-        u.ruleB,
+        s.ruleB,
         selected ? s.optionOn : [s.optionOff, rule],
         // Siku: garis tegak tepat di bawah pusat titik lead induk (isi mulai di --split-x, titik 8px rata kiri: pusat +4px dari
         // tepi isi = --split-x + 1px di kotak padding setelah garis kiri 3px); garis datar 12px berhenti ~4px sebelum titik anak (indentasi 20px).
@@ -214,7 +214,7 @@ export function ListSkeleton({ rows = 8, label }: { rows?: number; label: string
   return (
     <div role="status" aria-label={label} {...stylex.props(s.skel)}>
       {Array.from({ length: rows }, (_, i) => (
-        <div key={i} {...stylex.props(s.skelRow, u.ruleB)}>
+        <div key={i} {...stylex.props(s.skelRow, s.ruleB)}>
           <Skeleton width="67%" height={16} />
           <Skeleton width="50%" height={14} />
         </div>
@@ -224,7 +224,9 @@ export function ListSkeleton({ rows = 8, label }: { rows?: number; label: string
   )
 }
 
+// StyleX membuang shorthand borderBottom/borderRight: garis rambut ditulis per sisi
 const s = stylex.create({
+  ruleB: { borderBottomWidth: 'var(--rule-w)', borderBottomStyle: 'solid', borderBottomColor: 'var(--rule-color)' },
   root: {
     display: { default: 'flex', [bp.print]: 'block' },
     minHeight: 0,
@@ -247,7 +249,9 @@ const s = stylex.create({
     flex: { default: 1, [bp.lg]: 'none' },
     flexDirection: 'column',
     width: { default: null, [bp.lg]: '23.5rem', [bp.xl]: '25.5rem' },
-    borderRight: { default: null, [bp.lg]: r.rule },
+    borderRightWidth: { default: null, [bp.lg]: 'var(--rule-w)' },
+    borderRightStyle: { default: null, [bp.lg]: 'solid' },
+    borderRightColor: { default: null, [bp.lg]: 'var(--rule-color)' },
   },
   listHidden: {
     display: { default: 'flex', [bp.maxLg]: 'none', [bp.print]: 'none' },
@@ -256,7 +260,9 @@ const s = stylex.create({
     flex: { default: 1, [bp.lg]: 'none' },
     flexDirection: 'column',
     width: { default: null, [bp.lg]: '23.5rem', [bp.xl]: '25.5rem' },
-    borderRight: { default: null, [bp.lg]: r.rule },
+    borderRightWidth: { default: null, [bp.lg]: 'var(--rule-w)' },
+    borderRightStyle: { default: null, [bp.lg]: 'solid' },
+    borderRightColor: { default: null, [bp.lg]: 'var(--rule-color)' },
   },
   listHeader: { display: 'flex', flexShrink: 0, flexDirection: 'column', gap: '0.5rem', paddingInline: 'var(--split-x)', paddingBlock: '0.75rem' },
   scroll: {
@@ -304,7 +310,9 @@ const s = stylex.create({
     flexShrink: 0,
     flexDirection: 'column',
     gap: '0.75rem',
-    borderBottom: { default: r.rule, [bp.print]: '0 solid var(--rule-color)' },
+    borderBottomWidth: { default: 'var(--rule-w)', [bp.print]: 0 },
+    borderBottomStyle: 'solid',
+    borderBottomColor: 'var(--rule-color)',
     paddingInline: 'var(--split-x)',
     paddingTop: { default: '1rem', [bp.sm]: '1.5rem' },
     paddingBottom: { default: '0.75rem', ':has(.astryx-tab-list)': 0 },

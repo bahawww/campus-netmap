@@ -7,7 +7,7 @@ import { Text } from '@astryxdesign/core/Text'
 import { onLinkClick } from '../router'
 import * as stylex from '@stylexjs/stylex'
 import { c } from '../styles/app.stylex'
-import { t, fw, u, withClass } from '../styles/ui'
+import { t, fw, withClass } from '../styles/ui'
 
 export type Tone = 'up' | 'warning' | 'down' | 'unknown' | 'neutral'
 const DOT: Record<Tone, 'success' | 'warning' | 'error' | 'neutral'> = {
@@ -76,7 +76,7 @@ export function Panel({
             {meta && <div {...stylex.props(s.meta)}>{meta}</div>}
           </div>
           {children}
-          {footer && <div {...withClass('[&>[data-variant=ghost][data-size=sm]:first-child]:-ms-3', stylex.props(s.footer, u.ruleT))}>{footer}</div>}
+          {footer && <div {...withClass('[&>[data-variant=ghost][data-size=sm]:first-child]:-ms-3', stylex.props(s.footer))}>{footer}</div>}
         </div>
       </Card>
     </As>
@@ -100,5 +100,5 @@ const s = stylex.create({
   muted: { color: c.muted },
   clamp2: { WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', display: '-webkit-box', overflow: 'hidden' },
   meta: { display: 'flex', flexShrink: 0, flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' },
-  footer: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: '0.75rem', rowGap: '0.25rem', paddingTop: '0.75rem' },
+  footer: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: '0.75rem', rowGap: '0.25rem', paddingTop: '0.75rem', borderTopWidth: 'var(--rule-w)', borderTopStyle: 'solid', borderTopColor: 'var(--rule-color)' },
 })
