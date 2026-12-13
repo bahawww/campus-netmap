@@ -29,7 +29,7 @@ const styles = stylex.create({
   fg: { color: c.fg },
   actions: { display: 'flex', alignItems: 'center', gap: '0.375rem', paddingTop: '0.125rem' },
   line: { display: 'flex', alignItems: 'center', gap: '0.375rem' },
-  dot: { width: 8, height: 8, flexShrink: 0, borderRadius: 9999, backgroundColor: c.warning },
+  dot: { width: 8, height: 8, flexShrink: 0, borderRadius: 'calc(infinity * 1px)', backgroundColor: c.warning },
   dotResolved: { backgroundColor: c.muted },
   name: { minWidth: 0 },
   note: { margin: 0, lineHeight: 1.375, overflowWrap: 'break-word' },

@@ -40,7 +40,7 @@ const styles = stylex.create({
   cardSel: { backgroundColor: c.surface, boxShadow: '0 0 0 1px var(--color-border)' },
   itemBtn: { display: 'block', width: '100%', textAlign: 'left' },
   line: { display: 'flex', alignItems: 'center', gap: '0.5rem' },
-  dot: { width: 8, height: 8, flexShrink: 0, borderRadius: 9999, backgroundColor: c.warning },
+  dot: { width: 8, height: 8, flexShrink: 0, borderRadius: 'calc(infinity * 1px)', backgroundColor: c.warning },
   dotResolved: { backgroundColor: c.muted },
   name: { minWidth: 0, flex: 1 },
   nameResolved: { textDecorationLine: 'line-through', opacity: 0.7 },

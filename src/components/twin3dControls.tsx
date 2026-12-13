@@ -52,7 +52,7 @@ const styles = stylex.create({
   openMobileTop: { top: '11.25rem', left: '9.75rem' },
   openDesktop: { position: 'absolute', zIndex: 2 },
   icon: { width: 16, height: 16, flexShrink: 0 },
-  dot: { width: 8, height: 8, flexShrink: 0, borderRadius: 9999, backgroundColor: c.accent },
+  dot: { width: 8, height: 8, flexShrink: 0, borderRadius: 'calc(infinity * 1px)', backgroundColor: c.accent },
   sheet: {
     position: 'absolute',
     insetInline: '0.5rem',

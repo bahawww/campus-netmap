@@ -130,10 +130,10 @@ const styles = stylex.create({
   grab: { display: { default: 'none', [MOBILE]: 'flex' }, touchAction: 'none', flexDirection: 'column', backgroundColor: c.bg, paddingInline: '1rem', userSelect: 'none' },
   grabPeek: { height: '3.5rem', justifyContent: 'center', gap: '0.25rem' },
   grabOpen: { height: '1.75rem', alignItems: 'center', justifyContent: 'center' },
-  handle: { marginInline: 'auto', height: '0.25rem', width: '2.5rem', borderRadius: 9999, backgroundColor: c.borderStrong },
+  handle: { marginInline: 'auto', height: '0.25rem', width: '2.5rem', borderRadius: 'calc(infinity * 1px)', backgroundColor: c.borderStrong },
   peekRow: { display: 'flex', width: '100%', alignItems: 'center', gap: '0.5rem' },
   peekName: { minWidth: 0, flex: 1, color: c.fg },
-  badge: { borderRadius: 9999, backgroundColor: c.errorFill, paddingInline: '0.375rem', paddingBlock: '0.125rem', color: c.onFill, fontVariantNumeric: 'tabular-nums' },
+  badge: { borderRadius: 'calc(infinity * 1px)', backgroundColor: c.errorFill, paddingInline: '0.375rem', paddingBlock: '0.125rem', color: c.onFill, fontVariantNumeric: 'tabular-nums' },
   noShrink: { flexShrink: 0 },
   // sr-only yang tampil saat fokus (sr-only + focus:not-sr-only + focus:size-6 ...)
   cycle: {
@@ -185,7 +185,7 @@ const styles = stylex.create({
   dockEdit: { zIndex: 7 },
   follow: { pointerEvents: 'auto', display: 'flex', maxWidth: '100%', flexWrap: 'wrap', alignItems: 'center', gap: '0.75rem', borderRadius: r.card, backgroundColor: c.ink, paddingInline: '1rem', paddingBlock: '0.5rem', color: c.onInk, boxShadow: r.float },
   followName: { display: 'inline-flex', minWidth: 0, alignItems: 'center', gap: '0.5rem' },
-  followDot: { width: 8, height: 8, flexShrink: 0, borderRadius: 9999 },
+  followDot: { width: 8, height: 8, flexShrink: 0, borderRadius: 'calc(infinity * 1px)' },
   followStop: {
     display: 'inline-flex',
     minHeight: { default: '1.75rem', [bp.coarse]: '2.75rem' },
