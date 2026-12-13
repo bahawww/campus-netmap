@@ -46,18 +46,12 @@ const fade = 'color, background-color, border-color, outline-color, text-decorat
 
 const styles = stylex.create({
   icon: { width: 16, height: 16, flexShrink: 0 },
-  // Pengganti min-[701px]:map-float (kaca hanya di lebar >= 701 px, jadi tidak bisa memakai kelas nm-map-float)
-  glassWide: {
-    backgroundColor: { default: null, [MOBILE]: c.bg, [WIDE]: 'color-mix(in srgb, light-dark(var(--color-background-surface), var(--color-background-body)) var(--glass-alpha), transparent)' },
-    WebkitBackdropFilter: { default: null, [WIDE]: 'blur(var(--blur-structural)) saturate(var(--glass-saturate))' },
-    backdropFilter: { default: null, [WIDE]: 'blur(var(--blur-structural)) saturate(var(--glass-saturate))' },
-    borderStyle: { default: null, [MOBILE]: 'solid', [WIDE]: 'solid' },
-    borderColor: { default: null, [MOBILE]: c.border, [WIDE]: 'var(--glass-edge)' },
-    borderTopWidth: { default: null, [MOBILE]: 1, [WIDE]: 1 },
-    borderRightWidth: { default: null, [WIDE]: 1 },
-    borderBottomWidth: { default: null, [WIDE]: 1 },
-    borderLeftWidth: { default: null, [WIDE]: 1 },
-    boxShadow: { default: null, [WIDE]: 'inset 0 1px 0 0 var(--glass-rim), var(--elev-float)' },
+  // Ponsel: latar polos + garis atas; desktop memakai kelas nm-map-float (kaca) lewat withClass di bawah
+  sheetEdge: {
+    backgroundColor: { default: null, [MOBILE]: c.bg },
+    borderStyle: { default: null, [MOBILE]: 'solid' },
+    borderColor: { default: null, [MOBILE]: c.border },
+    borderTopWidth: { default: null, [MOBILE]: 1 },
   },
   menuBtn: {
     display: 'inline-flex',
@@ -129,7 +123,6 @@ const styles = stylex.create({
     top: { default: null, [WIDE]: '0.75rem' },
     bottom: { default: null, [WIDE]: '0.75rem' },
     left: { default: null, [WIDE]: '0.75rem' },
-    borderRadius: { default: null, [WIDE]: r.card },
   },
   sideHidden: { display: { default: 'flex', [WIDE]: 'none' } },
   grab: { display: { default: 'none', [MOBILE]: 'flex' }, touchAction: 'none', flexDirection: 'column', backgroundColor: c.bg, paddingInline: '1rem', userSelect: 'none' },
@@ -833,7 +826,7 @@ function TwinBody() {
   const sideEl = (
     <Fragment key="side">
       <div
-        {...withClass('', stylex.props(styles.side, styles.glassWide, side.hidden && styles.sideHidden))}
+        {...withClass(mobile ? '' : 'nm-map-float', stylex.props(styles.side, styles.sheetEdge, side.hidden && styles.sideHidden))}
         style={{ '--side-w': `${side.width}px`, '--sheet-h': side.sheetHeightCss } as React.CSSProperties}
       >
         <div
