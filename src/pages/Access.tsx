@@ -36,7 +36,9 @@ import { csvCell } from '../report'
 import { navigate, onLinkClick, useQueryState, useRoute, userPath } from '../router'
 import { useSplitNav } from '../splitNav'
 import Shell from '../shell/Shell'
-import { cx } from '../ui'
+import * as stylex from '@stylexjs/stylex'
+import { bp, c } from '../styles/app.stylex'
+import { fw, t, u as ux, withClass } from '../styles/ui'
 import { ListSkeleton, SplitBand, SplitEmpty, SplitOption, SplitPane } from '../components/SplitPane'
 import { ListRow, Meta } from '../components/Row'
 import { PageHeader } from '../components/PageHeader'
@@ -227,15 +229,15 @@ function submitUserForm(e: FormEvent<HTMLFormElement>, onDone: () => void) {
 // Anatomi sama dengan components/Panel (D3): judul 16px, subjudul clamp-2, meta rata kanan yang turun di wadah < 28rem.
 function Panel({ title, subtitle, meta, children }: { title: string; subtitle?: string; meta?: ReactNode; children: ReactNode }) {
   return (
-    <div className="@container min-w-0">
+    <div {...stylex.props(st.pRoot)}>
       <Card variant="transparent">
-        <div className="flex flex-col gap-3">
-          <div className="flex flex-col gap-2 @md:flex-row @md:items-start @md:justify-between @md:gap-3">
-            <div className="flex min-w-0 flex-col">
-              <h3 className="text-title font-title text-(--color-fg)">{title}</h3>
-              {subtitle && <p className="line-clamp-2 text-caption text-(--color-muted)" title={subtitle}>{subtitle}</p>}
+        <div {...stylex.props(st.col3)}>
+          <div {...stylex.props(st.pHead)}>
+            <div {...stylex.props(st.titles)}>
+              <h3 {...stylex.props(t.title, fw.title, st.fg)}>{title}</h3>
+              {subtitle && <p {...stylex.props(st.clamp2, t.caption, st.muted)} title={subtitle}>{subtitle}</p>}
             </div>
-            {meta && <div className="flex shrink-0 flex-wrap items-center gap-2">{meta}</div>}
+            {meta && <div {...stylex.props(st.pMeta)}>{meta}</div>}
           </div>
           {children}
         </div>
@@ -246,20 +248,20 @@ function Panel({ title, subtitle, meta, children }: { title: string; subtitle?: 
 
 function InfoRow({ k, v, mono = false }: { k: string; v: string; mono?: boolean }) {
   return (
-    <div className="grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)] items-baseline gap-x-4 py-2.5 first:pt-0 last:pb-0">
-      <dt className="text-caption text-(--color-muted)">{k}</dt>
-      <dd className={cx('min-w-0 break-words text-body text-(--color-fg)', mono && 'font-mono')}>{v}</dd>
+    <div {...stylex.props(st.info)}>
+      <dt {...stylex.props(t.caption, st.muted)}>{k}</dt>
+      <dd {...stylex.props(st.dd, t.body, st.fg, mono && st.mono)}>{v}</dd>
     </div>
   )
 }
 
-const TONE_FG: Record<Tone, string> = {
-  success: 'text-(--color-success)',
-  warning: 'text-(--color-warning)',
-  error: 'text-(--color-error)',
-  accent: 'text-(--color-accent)',
-  neutral: 'text-(--color-muted)',
-}
+const TONE_FG = stylex.create({
+  success: { color: c.success },
+  warning: { color: c.warning },
+  error: { color: c.error },
+  accent: { color: c.accent },
+  neutral: { color: c.muted },
+}) satisfies Record<Tone, unknown>
 
 // Satu entri audit sebagai baris D4: ikon aksi di kolom lead, aksi sebagai judul, aktor · target · detail sebagai meta, waktu di kanan.
 // Dipakai di Aktivitas terbaru (detail pengguna) dan di Log aktivitas saat wadah terlalu sempit untuk tabel.
@@ -270,12 +272,12 @@ function AuditRow({ x, refDate, actor = true }: { x: AuditEntry; refDate: string
   return (
     <ListRow
       as="li"
-      className="py-2.5 first:pt-0 last:pb-0"
-      lead={<Icon aria-hidden="true" className={cx('size-4 shrink-0', TONE_FG[meta.tone])} />}
+      xstyle={st.auditRow}
+      lead={<Icon aria-hidden="true" size={16} {...stylex.props(st.noShrink, TONE_FG[meta.tone])} />}
       title={meta.label}
       emphasis={meta.isFail}
-      meta={<Meta items={[actor && <span key="aktor" className="font-mono">{x.user ?? 'sistem'}</span>, x.target, x.detail]} />}
-      trail={<time dateTime={iso} title={iso} className="text-caption text-(--color-muted)">{fmtAuditTime(x.t, refDate)}</time>}
+      meta={<Meta items={[actor && <span key="aktor" {...stylex.props(st.mono)}>{x.user ?? 'sistem'}</span>, x.target, x.detail]} />}
+      trail={<time dateTime={iso} title={iso} {...stylex.props(t.caption, st.muted)}>{fmtAuditTime(x.t, refDate)}</time>}
     />
   )
 }
@@ -316,27 +318,27 @@ function UserManage({ u, self, onDone }: { u: AuditUser; self: boolean; onDone: 
     </>
   )
   return (
-    <div className="flex flex-col divide-rule">
+    <div {...withClass('nm-divide-rule', stylex.props(st.col))}>
       <SettingRow title="Peran" desc="Menentukan apa yang boleh dilakukan akun ini. Sesi aktifnya dimuat ulang dengan izin baru.">
-        <form key={`${shownRole}:${roleOp?.id ?? ''}:${roleOp?.status ?? ''}`} onSubmit={submitRole} data-pending={roleOp?.status} className="flex flex-col gap-3" {...webmcpFormProps({ name: 'admin_set_user_role', description: "Change a user's role (viewer, editor, admin)." })}>
+        <form key={`${shownRole}:${roleOp?.id ?? ''}:${roleOp?.status ?? ''}`} onSubmit={submitRole} data-pending={roleOp?.status} {...stylex.props(st.col3)} {...webmcpFormProps({ name: 'admin_set_user_role', description: "Change a user's role (viewer, editor, admin)." })}>
           {hidden('role')}
           <RolePicker defaultValue={shownRole} label={`Peran ${u.username}`} />
-          <Button type="submit" size="sm" variant="secondary" label="Simpan peran" className="self-start" />
-          {roleOp?.status === 'failed' && <p role="alert" className="text-caption text-(--color-error)">{roleOp.error}</p>}
+          <Button type="submit" size="sm" variant="secondary" label="Simpan peran" xstyle={st.selfStart} />
+          {roleOp?.status === 'failed' && <p role="alert" {...stylex.props(t.caption, st.err)}>{roleOp.error}</p>}
         </form>
       </SettingRow>
       <SettingRow title="Kata sandi" desc="Atur kata sandi baru lalu berikan ke pemilik akun. Semua sesinya langsung berakhir.">
-        <form onSubmit={submitReset} className="flex max-w-md flex-col gap-3" {...webmcpFormProps({ name: 'admin_reset_user_password', description: "Reset a user's password." })}>
+        <form onSubmit={submitReset} {...stylex.props(st.formMd)} {...webmcpFormProps({ name: 'admin_reset_user_password', description: "Reset a user's password." })}>
           {hidden('pass')}
           <PasswordInput label="Kata sandi baru" name="pass" description="Minimal 8 karakter." generate autoComplete="new-password" error={passErr} />
-          <Button type="submit" size="sm" label="Reset kata sandi" className="self-start" />
+          <Button type="submit" size="sm" label="Reset kata sandi" xstyle={st.selfStart} />
         </form>
       </SettingRow>
       <SettingRow
         title="Status akun"
         desc={u.disabled ? 'Akun ini tidak bisa masuk. Riwayat dan log auditnya tetap tersimpan.' : 'Nonaktifkan untuk memblokir login tanpa menghapus akun dan riwayatnya.'}
       >
-        <form onSubmit={submit} className="flex flex-wrap items-center gap-3" {...webmcpFormProps({ name: 'admin_toggle_user_status', description: 'Enable or disable a user account.' })}>
+        <form onSubmit={submit} {...stylex.props(st.formRow)} {...webmcpFormProps({ name: 'admin_toggle_user_status', description: 'Enable or disable a user account.' })}>
           {hidden(u.disabled ? 'enable' : 'disable')}
           <Badge variant={u.disabled ? 'neutral' : 'success'} label={u.disabled ? 'Nonaktif' : 'Aktif'} />
           <Button type="submit" size="sm" label={u.disabled ? 'Aktifkan akun' : 'Nonaktifkan akun'} isDisabled={self} />
@@ -356,7 +358,7 @@ function UserManage({ u, self, onDone }: { u: AuditUser; self: boolean; onDone: 
           cancelLabel="Batal"
           onAction={() => { setConfirmDelete(false); deleteRef.current?.requestSubmit() }}
         />
-        {self && <p className="mt-2 text-caption text-(--color-subtle)">Akun Anda sendiri tidak bisa dinonaktifkan atau dihapus.</p>}
+        {self && <p {...stylex.props(st.selfNote, t.caption)}>Akun Anda sendiri tidak bisa dinonaktifkan atau dihapus.</p>}
       </SettingRow>
     </div>
   )
@@ -381,15 +383,15 @@ export function AddUser({ onDone, onCancel, refresh }: { onDone: () => void; onC
     <section
       aria-labelledby="tambah-pengguna-judul"
       onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onCancel() } }}
-      className="flex flex-col gap-5"
+      {...stylex.props(st.addRoot)}
     >
-      <div className="flex flex-col">
-        <h2 id="tambah-pengguna-judul" className="text-title font-title text-(--color-fg)">Tambah pengguna</h2>
-        <p className="text-caption text-(--color-muted)">Akun langsung bisa masuk. Berikan username dan kata sandi awal lewat jalur yang aman.</p>
+      <div {...stylex.props(st.flexCol)}>
+        <h2 id="tambah-pengguna-judul" {...stylex.props(t.title, fw.title, st.fg)}>Tambah pengguna</h2>
+        <p {...stylex.props(t.caption, st.muted)}>Akun langsung bisa masuk. Berikan username dan kata sandi awal lewat jalur yang aman.</p>
       </div>
       <form
         onSubmit={onSubmit}
-        className="flex max-w-xl flex-col gap-4"
+        {...stylex.props(st.addForm)}
         {...webmcpFormProps({ name: 'admin_add_user', description: 'Create a new user account with username, display name, role, and password.' })}
       >
         <input type="hidden" name="op" value="add" />
@@ -412,14 +414,14 @@ export function AddUser({ onDone, onCancel, refresh }: { onDone: () => void; onC
             description="Huruf, angka, titik, garis bawah, atau minus. 2 sampai 32 karakter."
             autoComplete="off"
             hasSpellCheck={false}
-            controlClassName="font-mono"
+            controlXstyle={st.mono}
             status={errs.username ? { type: 'error', message: errs.username } : undefined}
             onChange={(v) => { touched.current = true; setUsername(v) }}
           />
           <RolePicker defaultValue="editor" label="Peran pengguna baru" />
           <PasswordInput label="Kata sandi awal" name="pass" description="Minimal 8 karakter. Buat acak menyalin kata sandi ke clipboard." generate autoComplete="new-password" error={errs.pass} />
         </FormLayout>
-        <div className="flex flex-wrap items-center gap-2 rule-t pt-4">
+        <div {...stylex.props(ux.ruleT, st.addFoot)}>
           <Button type="submit" variant="primary" size="sm" label="Tambah pengguna" />
           <Button variant="ghost" size="sm" label="Batal" onClick={onCancel} />
         </div>
@@ -435,22 +437,22 @@ function UserDetail({ u, self, now, log, onDone }: { u: AuditUser; self: boolean
   const refDate = log.status === 'ready' ? new Date(log.at).toDateString() : ''
   const recent = mine.slice(0, 8)
   return (
-    <div className="flex w-full max-w-4xl flex-col gap-4 p-4 sm:p-6">
+    <div {...stylex.props(st.pane, st.detail)}>
       <PageHeader
         as="h2"
         title={u.name}
         badge={
-          <span className="flex items-center gap-2">
+          <span {...stylex.props(st.badges)}>
             <Badge variant="neutral" label={ROLE[u.role].label} />
             {u.disabled ? <Badge variant="neutral" label="Nonaktif" /> : null}
             {self && <Badge variant="neutral" label="Anda" />}
           </span>
         }
-        subtitle={<span className="font-mono">@{u.username}</span>}
+        subtitle={<span {...stylex.props(st.mono)}>@{u.username}</span>}
       />
 
       <Panel title="Akun">
-        <dl className="flex flex-col divide-rule">
+        <dl {...withClass('nm-divide-rule', stylex.props(st.col))}>
           <InfoRow k="Username" v={u.username} mono />
           <InfoRow k="Peran" v={ROLE[u.role].label} />
           <InfoRow k="Status" v={u.disabled ? 'Nonaktif, tidak bisa masuk' : 'Aktif'} />
@@ -460,13 +462,13 @@ function UserDetail({ u, self, now, log, onDone }: { u: AuditUser; self: boolean
       </Panel>
 
       <Panel title="Izin" subtitle={ROLE[u.role].desc}>
-        <ul className="flex flex-col gap-2">
+        <ul {...stylex.props(st.col2)}>
           {PERMS.map((p) => {
             const ok = p.roles.includes(u.role)
             return (
-              <li key={p.label} className={cx('grid grid-cols-[1rem_minmax(0,1fr)] gap-x-3 text-body', ok ? 'text-(--color-fg)' : 'text-(--color-subtle)')}>
-                <span className="flex h-5 items-center">{ok ? <Check aria-hidden="true" className="size-4 text-(--color-success)" /> : <Minus aria-hidden="true" className="size-4" />}</span>
-                <span>{p.label}<span className="sr-only">{ok ? ' (diizinkan)' : ' (tidak diizinkan)'}</span></span>
+              <li key={p.label} {...stylex.props(st.perm, st.permGapLg, t.body, ok ? st.fg : st.subtle)}>
+                <span {...stylex.props(st.permIcon, st.h5)}>{ok ? <Check aria-hidden="true" size={16} {...stylex.props(st.okIcon)} /> : <Minus aria-hidden="true" size={16} />}</span>
+                <span>{p.label}<span {...stylex.props(ux.srOnly)}>{ok ? ' (diizinkan)' : ' (tidak diizinkan)'}</span></span>
               </li>
             )
           })}
@@ -476,7 +478,7 @@ function UserDetail({ u, self, now, log, onDone }: { u: AuditUser; self: boolean
       <Panel
         title="Aktivitas terbaru"
         subtitle="Dari log audit: masuk, perubahan akun, alarm, dan edit peta oleh pengguna ini."
-        meta={<Button variant="ghost" size="sm" label="Lihat di log" endContent={<ArrowRight aria-hidden="true" className="size-4 shrink-0" />} href={`/akses?tab=log&aktor=${encodeURIComponent(u.username)}`} onClick={(e) => onLinkClick(e)} />}
+        meta={<Button variant="ghost" size="sm" label="Lihat di log" endContent={<ArrowRight aria-hidden="true" size={16} {...stylex.props(st.noShrink)} />} href={`/akses?tab=log&aktor=${encodeURIComponent(u.username)}`} onClick={(e) => onLinkClick(e)} />}
       >
         {log.status === 'loading' ? (
           <ListSkeleton rows={3} label="Memuat aktivitas pengguna" />
@@ -485,7 +487,7 @@ function UserDetail({ u, self, now, log, onDone }: { u: AuditUser; self: boolean
         ) : recent.length === 0 ? (
           <EmptyState isCompact title="Belum ada aktivitas" description={`Tidak ada entri atas nama ${u.username} di ${log.items.length} entri terbaru yang dimuat.`} />
         ) : (
-          <ul aria-label={`Aktivitas terbaru ${u.username}`} className="fade-in flex flex-col divide-rule">
+          <ul aria-label={`Aktivitas terbaru ${u.username}`} {...withClass('nm-divide-rule', stylex.props(ux.fadeIn, st.col))}>
             {recent.map((x) => <AuditRow key={x.seq} x={x} refDate={refDate} actor={false} />)}
           </ul>
         )}
@@ -701,7 +703,7 @@ export default function Access({ user }: { user?: string }) {
         renderCell: (x) => {
           const iso = new Date(x.t).toISOString()
           return (
-            <time dateTime={iso} title={iso} className="whitespace-nowrap tabular-nums text-(--color-muted)">
+            <time dateTime={iso} title={iso} {...stylex.props(st.nowrap, st.tabular, st.muted)}>
               {fmtAuditTime(x.t, logRefDate)}
             </time>
           )
@@ -710,7 +712,7 @@ export default function Access({ user }: { user?: string }) {
       {
         key: 'actor', width: { type: 'pixel', value: 128 },
         header: 'Aktor',
-        renderCell: (x) => <span className="font-mono whitespace-nowrap text-(--color-fg)">{x.user ?? 'sistem'}</span>,
+        renderCell: (x) => <span {...stylex.props(st.mono, st.nowrap, st.fg)}>{x.user ?? 'sistem'}</span>,
       },
       {
         key: 'action', width: { type: 'pixel', value: 208 },
@@ -718,18 +720,18 @@ export default function Access({ user }: { user?: string }) {
         renderCell: (x) => {
           const meta = actionMeta(x.action)
           const Icon = meta.icon
-          return <Badge variant={toneVariant(meta.tone)} label={meta.label} icon={<Icon aria-hidden="true" className="size-4 shrink-0" />} />
+          return <Badge variant={toneVariant(meta.tone)} label={meta.label} icon={<Icon aria-hidden="true" size={16} {...stylex.props(st.noShrink)} />} />
         },
       },
       {
         key: 'target',
         header: 'Target',
-        renderCell: (x) => <span className="break-words text-(--color-muted)">{x.target ?? '-'}</span>,
+        renderCell: (x) => <span {...stylex.props(st.wrap, st.muted)}>{x.target ?? '-'}</span>,
       },
       {
         key: 'detail',
         header: 'Detail',
-        renderCell: (x) => <span className="break-words text-(--color-muted)">{x.detail ?? '-'}</span>,
+        renderCell: (x) => <span {...stylex.props(st.wrap, st.muted)}>{x.detail ?? '-'}</span>,
       },
     ],
     [logRefDate],
@@ -763,11 +765,11 @@ export default function Access({ user }: { user?: string }) {
   const disabledCount = users.filter((u) => u.disabled).length
   const usersHeader = (
     <>
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="text-body font-title text-(--color-fg)">Daftar pengguna</span>
+      <div {...stylex.props(st.listHead)}>
+        <span {...stylex.props(t.body, fw.title, st.fg)}>Daftar pengguna</span>
         {usersState.status === 'ready' && (
           // Jumlah per peran sudah di kontrol filter; yang tersisa hanya akun nonaktif (bila ada)
-          <Meta className="shrink-0 tabular-nums" items={[disabledCount > 0 && `${disabledCount} nonaktif`, `${filteredUsers.length} dari ${users.length}`]} />
+          <Meta xstyle={st.metaFix} items={[disabledCount > 0 && `${disabledCount} nonaktif`, `${filteredUsers.length} dari ${users.length}`]} />
         )}
       </div>
       <TextInput
@@ -795,11 +797,11 @@ export default function Access({ user }: { user?: string }) {
     usersState.status === 'loading' ? (
       <ListSkeleton label="Memuat daftar pengguna…" />
     ) : usersState.status === 'denied' ? (
-      <div className="px-(--split-x) py-3">
-        <EmptyState isCompact icon={<ShieldAlert className="size-5" />} title="Daftar pengguna khusus admin" description="Akun Anda tidak memiliki izin untuk membaca daftar pengguna." />
+      <div {...stylex.props(st.splitPad)}>
+        <EmptyState isCompact icon={<ShieldAlert size={20} />} title="Daftar pengguna khusus admin" description="Akun Anda tidak memiliki izin untuk membaca daftar pengguna." />
       </div>
     ) : usersState.status === 'error' ? (
-      <div className="px-(--split-x) py-3">
+      <div {...stylex.props(st.splitPad)}>
         <Banner
           status="error"
           title="Gagal memuat daftar pengguna"
@@ -808,7 +810,7 @@ export default function Access({ user }: { user?: string }) {
         />
       </div>
     ) : filteredUsers.length === 0 ? (
-      <div className="px-(--split-x) py-3">
+      <div {...stylex.props(st.splitPad)}>
         <EmptyState
           isCompact
           title={users.length ? 'Pengguna tidak ditemukan' : 'Belum ada pengguna'}
@@ -817,7 +819,7 @@ export default function Access({ user }: { user?: string }) {
         />
       </div>
     ) : (
-      <div ref={listRef} role="listbox" aria-label="Daftar pengguna" onKeyDown={nav.onKeyDown} className="fade-in">
+      <div ref={listRef} role="listbox" aria-label="Daftar pengguna" onKeyDown={nav.onKeyDown} {...stylex.props(ux.fadeIn)}>
         {filteredUsers.map((u) => {
           const op = userOp(u.username)
           return (
@@ -828,15 +830,15 @@ export default function Access({ user }: { user?: string }) {
                 lead={<Avatar name={u.name} seed={u.username} size="sm" />}
                 titleText={u.name}
                 title={
-                  <span className="flex min-w-0 items-center gap-2">
-                    <span className={cx('truncate', u.disabled && 'text-(--color-muted)')}>{u.name}</span>
+                  <span {...stylex.props(st.nameRow)}>
+                    <span {...stylex.props(ux.truncate, !!u.disabled && st.muted)}>{u.name}</span>
                     {u.username === myUsername && <Badge variant="neutral" label="Anda" />}
                   </span>
                 }
                 meta={
                   <>
-                    <Meta className="font-mono" items={[`@${u.username}`]} />
-                    {op?.status === 'failed' && <span role="alert" className="text-caption text-(--color-error)">{op.error}</span>}
+                    <Meta xstyle={st.mono} items={[`@${u.username}`]} />
+                    {op?.status === 'failed' && <span role="alert" {...stylex.props(t.caption, st.err)}>{op.error}</span>}
                   </>
                 }
                 trail={<Badge variant="neutral" label={ROLE[u.role].label} />}
@@ -849,13 +851,13 @@ export default function Access({ user }: { user?: string }) {
     )
 
   const usersDetail = adding ? (
-    <div className="w-full max-w-4xl p-4 sm:p-6">
+    <div {...stylex.props(st.pane)}>
       <AddUser onDone={() => setAdding(false)} onCancel={() => setAdding(false)} refresh={retryUsers} />
     </div>
   ) : selUser ? (
     <UserDetail key={selUser.username} u={selUser} self={selUser.username === myUsername} now={usersAt} log={logState} onDone={retryUsers} />
   ) : user ? (
-    <div className="w-full max-w-4xl p-4 sm:p-6">
+    <div {...stylex.props(st.pane)}>
       {usersState.status === 'ready' ? (
         <EmptyState
           title="Pengguna tidak ditemukan"
@@ -874,7 +876,7 @@ export default function Access({ user }: { user?: string }) {
 
   return (
     <Shell crumbs={[{ label: 'NetTwin Kampus', href: '/' }, { label: 'Akses', href: user || adding ? `/akses${search}` : undefined }, ...(user && onUsers ? [{ label: selUser?.name ?? user }] : [])]} bleed="split">
-      <div className="flex min-h-0 flex-col lg:h-full">
+      <div {...stylex.props(st.page)}>
         {/* Di layar sempit, saat detail pengguna terbuka, kop disembunyikan supaya detail (dengan tombol kembali) memenuhi layar */}
         <SplitBand hideNarrow={showDetail}>
           <PageHeader
@@ -887,7 +889,7 @@ export default function Access({ user }: { user?: string }) {
                 variant={adding ? 'secondary' : 'primary'}
                 size="sm"
                 label="Tambah pengguna"
-                icon={<UserPlus aria-hidden="true" className="size-4 shrink-0" />}
+                icon={<UserPlus aria-hidden="true" size={16} {...stylex.props(st.noShrink)} />}
                 isDisabled={usersState.status !== 'ready'}
                 aria-expanded={adding}
                 onClick={() => { setTab('pengguna'); setAdding((v) => !v) }}
@@ -907,7 +909,7 @@ export default function Access({ user }: { user?: string }) {
 
           {!bothDenied && (
             <TabList value={tab} onChange={(v) => setTab(v as AccessTab)} role="tablist">
-              <Tab value="pengguna" label="Pengguna" icon={<Users aria-hidden="true" />} endContent={usersState.status === 'ready' ? <span className="tabular-nums text-(--color-muted)">{users.length}</span> : undefined} />
+              <Tab value="pengguna" label="Pengguna" icon={<Users aria-hidden="true" />} endContent={usersState.status === 'ready' ? <span {...stylex.props(st.tabular, st.muted)}>{users.length}</span> : undefined} />
               <Tab value="peran" label="Peran" icon={<ShieldCheck aria-hidden="true" />} />
               <Tab value="log" label="Log aktivitas" icon={<History aria-hidden="true" />} />
             </TabList>
@@ -915,18 +917,18 @@ export default function Access({ user }: { user?: string }) {
         </SplitBand>
 
         {bothDenied ? (
-          <div className="min-h-0 flex-1 overflow-y-auto px-(--split-x) py-4 sm:py-6">
+          <div {...stylex.props(st.denied)}>
             <EmptyState
-              icon={<ShieldAlert className="size-6" />}
+              icon={<ShieldAlert size={24} />}
               title="Akses terbatas untuk admin"
               description="Daftar pengguna dan log audit keamanan hanya dapat dibuka oleh akun dengan peran Admin. Hubungi administrator jaringan bila memerlukan akses."
               actions={<Button href="/" variant="secondary" size="sm" label="Kembali ke Ringkasan" onClick={(e) => onLinkClick(e)} />}
             />
           </div>
         ) : (
-          <div className="flex-1 lg:min-h-0">
+          <div {...stylex.props(st.body)}>
             {/* M3: di bawah lg tanpa scroll bersarang, isi ikut scroll halaman. Tetap terpasang saat tab lain dibuka, supaya posisi gulir daftar terjaga */}
-            <div className={cx('lg:h-full', !onUsers && 'hidden')}>
+            <div {...stylex.props(st.fullLg, !onUsers && st.none)}>
               <SplitPane
                 listLabel="Daftar pengguna"
                 detailLabel="Detail pengguna"
@@ -945,39 +947,39 @@ export default function Access({ user }: { user?: string }) {
                 role="region"
                 aria-label={tab === 'peran' ? 'Peran dan izin' : 'Log aktivitas'}
                 tabIndex={0}
-                className="px-(--split-x) py-4 lg:h-full lg:overflow-y-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--color-accent) sm:py-6"
+                {...stylex.props(st.region)}
               >
-                <div className="@container max-w-[1200px]">
+                <div {...stylex.props(st.cont)}>
                   {tab === 'peran' && (
-                    <div className="grid gap-4 @4xl:grid-cols-3">
+                    <div {...stylex.props(st.roles)}>
                       {ROLES.map((r) => {
                         const members = users.filter((u) => u.role === r)
                         return (
-                          <section key={r} aria-labelledby={`peran-${r}`} className="flex flex-col gap-3 rounded-card border border-(--color-border) p-4">
-                            <div className="flex items-center justify-between gap-2">
+                          <section key={r} aria-labelledby={`peran-${r}`} {...stylex.props(st.roleCard)}>
+                            <div {...stylex.props(st.roleHead)}>
                               <h2 id={`peran-${r}`}>
                                 <Badge variant="neutral" label={ROLE[r].label} />
                               </h2>
-                              {usersState.status === 'ready' && <span className="text-caption text-(--color-muted) tabular-nums">{members.length} akun</span>}
+                              {usersState.status === 'ready' && <span {...stylex.props(t.caption, st.muted, st.tabular)}>{members.length} akun</span>}
                             </div>
-                            <p className="text-caption text-(--color-muted) @4xl:min-h-8">{ROLE[r].desc}</p>
-                            <ul className="flex flex-col gap-2 rule-t pt-3">
+                            <p {...stylex.props(t.caption, st.muted, st.roleDesc)}>{ROLE[r].desc}</p>
+                            <ul {...stylex.props(ux.ruleT, st.permList)}>
                               {PERMS.map((p) => {
                                 const ok = p.roles.includes(r)
                                 return (
-                                  <li key={p.label} className={cx('grid grid-cols-[1rem_minmax(0,1fr)] gap-x-2 text-caption', ok ? 'text-(--color-fg)' : 'text-(--color-subtle)')}>
-                                    <span className="flex h-4 items-center">{ok ? <Check aria-hidden="true" className="size-4 text-(--color-success)" /> : <Minus aria-hidden="true" className="size-4" />}</span>
-                                    <span>{p.label}<span className="sr-only">{ok ? ' (diizinkan)' : ' (tidak diizinkan)'}</span></span>
+                                  <li key={p.label} {...stylex.props(st.perm, st.permGapSm, t.caption, ok ? st.fg : st.subtle)}>
+                                    <span {...stylex.props(st.permIcon, st.h4)}>{ok ? <Check aria-hidden="true" size={16} {...stylex.props(st.okIcon)} /> : <Minus aria-hidden="true" size={16} />}</span>
+                                    <span>{p.label}<span {...stylex.props(ux.srOnly)}>{ok ? ' (diizinkan)' : ' (tidak diizinkan)'}</span></span>
                                   </li>
                                 )
                               })}
                             </ul>
                             {members.length > 0 && (
-                              <div className="mt-auto flex items-center gap-2 rule-t pt-3">
-                                <div className="flex -space-x-2">
-                                  {members.slice(0, 5).map((u) => <Avatar key={u.id} name={u.name} seed={u.username} size="sm" className="rounded-full ring-2 ring-(--color-bg)" />)}
+                              <div {...stylex.props(ux.ruleT, st.members)}>
+                                <div {...stylex.props(st.stack)}>
+                                  {members.slice(0, 5).map((m, i, a) => <Avatar key={m.id} name={m.name} seed={m.username} size="sm" xstyle={i < a.length - 1 ? st.ringOverlap : st.ring} />)}
                                 </div>
-                                <span className="truncate text-caption text-(--color-muted)">{members.slice(0, 2).map((u) => u.name).join(', ')}{members.length > 2 ? ` +${members.length - 2}` : ''}</span>
+                                <span {...stylex.props(ux.truncate, t.caption, st.muted)}>{members.slice(0, 2).map((u) => u.name).join(', ')}{members.length > 2 ? ` +${members.length - 2}` : ''}</span>
                               </div>
                             )}
                           </section>
@@ -991,9 +993,9 @@ export default function Access({ user }: { user?: string }) {
                       title="Log audit"
                       subtitle="Catatan aktivitas masuk, perubahan akun, versi peta, alarm, pemeliharaan, dan backup."
                       meta={
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div {...stylex.props(st.pMeta2)}>
                           {logState.status === 'ready' && (
-                            <span className="text-caption text-(--color-muted) tabular-nums">
+                            <span {...stylex.props(t.caption, st.muted, st.tabular)}>
                               {filteredLog.length} dari {logItems.length} entri
                             </span>
                           )}
@@ -1001,7 +1003,7 @@ export default function Access({ user }: { user?: string }) {
                             variant="secondary"
                             size="sm"
                             label="Ekspor CSV log audit"
-                            icon={<Download aria-hidden="true" className="size-4 shrink-0" />}
+                            icon={<Download aria-hidden="true" size={16} {...stylex.props(st.noShrink)} />}
                             isLoading={exporting}
                             isDisabled={logState.status !== 'ready' || !filteredLog.length}
                             onClick={() => void handleExportCsv()}
@@ -1014,7 +1016,7 @@ export default function Access({ user }: { user?: string }) {
                       ) : logState.status === 'denied' ? (
                         <EmptyState
                           isCompact
-                          icon={<ShieldAlert className="size-5" />}
+                          icon={<ShieldAlert size={20} />}
                           title="Log audit khusus admin"
                           description="Akun Anda tidak memiliki izin untuk membaca log audit."
                         />
@@ -1026,10 +1028,10 @@ export default function Access({ user }: { user?: string }) {
                           endContent={<Button variant="secondary" size="sm" label="Coba lagi" onClick={retryLog} />}
                         />
                       ) : (
-                        <div className="flex flex-col gap-3">
+                        <div {...stylex.props(st.col3)}>
                           {/* Bilah filter tersinkron URL (?aksi=&aktor=&cari=) */}
-                          <div className="grid grid-cols-1 gap-3 @lg:grid-cols-2 @4xl:grid-cols-12">
-                            <div className="@4xl:col-span-4">
+                          <div {...stylex.props(st.filters)}>
+                            <div {...stylex.props(st.fAksi)}>
                               <Selector
                                 label="Aksi"
                                 value={aksi}
@@ -1041,7 +1043,7 @@ export default function Access({ user }: { user?: string }) {
                                 width="100%"
                               />
                             </div>
-                            <div className="@4xl:col-span-3">
+                            <div {...stylex.props(st.fAktor)}>
                               <Selector
                                 label="Aktor"
                                 value={aktor}
@@ -1053,8 +1055,8 @@ export default function Access({ user }: { user?: string }) {
                                 width="100%"
                               />
                             </div>
-                            <div className="flex items-end gap-2 @lg:col-span-2 @4xl:col-span-5">
-                              <div className="min-w-0 flex-1">
+                            <div {...stylex.props(st.fCari)}>
+                              <div {...stylex.props(st.grow)}>
                                 <TextInput
                                   type="search"
                                   label="Cari log audit"
@@ -1066,7 +1068,7 @@ export default function Access({ user }: { user?: string }) {
                                 />
                               </div>
                               {hasAuditFilter && (
-                                <Button variant="ghost" size="sm" label="Reset" icon={<RotateCcw aria-hidden="true" className="size-4 shrink-0" />} onClick={resetAuditFilters} />
+                                <Button variant="ghost" size="sm" label="Reset" icon={<RotateCcw aria-hidden="true" size={16} {...stylex.props(st.noShrink)} />} onClick={resetAuditFilters} />
                               )}
                             </div>
                           </div>
@@ -1083,19 +1085,19 @@ export default function Access({ user }: { user?: string }) {
                               actions={hasAuditFilter ? <Button variant="secondary" size="sm" label="Reset filter" onClick={resetAuditFilters} /> : undefined}
                             />
                           ) : (
-                            <div className="fade-in">
-                              <div className="hidden @3xl:block">
+                            <div {...stylex.props(ux.fadeIn)}>
+                              <div {...stylex.props(st.wide)}>
                                 <Table data={filteredLog} idKey={(x) => x.seq} columns={auditColumns} density="compact" />
                               </div>
                               {/* Wadah sempit: satu baris D4 per entri, tanpa gulir horizontal */}
-                              <ul aria-label="Log audit keamanan" className="flex flex-col divide-rule @3xl:hidden">
+                              <ul aria-label="Log audit keamanan" {...withClass('nm-divide-rule', stylex.props(st.narrow))}>
                                 {filteredLog.map((x) => <AuditRow key={x.seq} x={x} refDate={logRefDate} />)}
                               </ul>
                             </div>
                           )}
 
                           {logState.hasMore && (
-                            <div className="flex justify-center pt-1">
+                            <div {...stylex.props(st.more)}>
                               <Button variant="secondary" size="sm" label="Muat log lebih lama" isLoading={logState.loadingMore} onClick={() => void loadMoreLog()} />
                             </div>
                           )}
@@ -1112,3 +1114,99 @@ export default function Access({ user }: { user?: string }) {
     </Shell>
   )
 }
+
+const cMd = '@container (width >= 28rem)'
+const cLg = '@container (32rem <= width < 56rem)' // dua rentang yang saling lepas: urutan rule container StyleX tidak terjamin, jadi tidak boleh tumpang tindih
+const c3xl = '@container (width >= 48rem)'
+const c4xl = '@container (width >= 56rem)'
+const st = stylex.create({
+  fg: { color: c.fg },
+  muted: { color: c.muted },
+  subtle: { color: c.subtle },
+  err: { color: c.error },
+  okIcon: { color: c.success },
+  mono: { fontFamily: 'var(--font-mono)' },
+  noShrink: { flexShrink: 0 },
+  nowrap: { whiteSpace: 'nowrap' },
+  tabular: { fontVariantNumeric: 'tabular-nums' },
+  wrap: { overflowWrap: 'break-word' },
+  none: { display: 'none' },
+  grow: { minWidth: 0, flex: 1 },
+  selfStart: { alignSelf: 'flex-start' },
+  col: { display: 'flex', flexDirection: 'column' },
+  flexCol: { display: 'flex', flexDirection: 'column' },
+  col2: { display: 'flex', flexDirection: 'column', gap: '0.5rem' },
+  col3: { display: 'flex', flexDirection: 'column', gap: '0.75rem' },
+  clamp2: { WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', display: '-webkit-box', overflow: 'hidden' },
+  pRoot: { containerType: 'inline-size', minWidth: 0 },
+  pHead: {
+    display: 'flex',
+    flexDirection: { default: 'column', [cMd]: 'row' },
+    alignItems: { default: null, [cMd]: 'flex-start' },
+    justifyContent: { default: null, [cMd]: 'space-between' },
+    gap: { default: '0.5rem', [cMd]: '0.75rem' },
+  },
+  titles: { display: 'flex', minWidth: 0, flexDirection: 'column' },
+  pMeta: { display: 'flex', flexShrink: 0, flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' },
+  pMeta2: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' },
+  // ':nth-last-child(1)', bukan ':last-child': selektor :last-child ikut menggeser tumpukan Toast Astryx
+  info: {
+    display: 'grid', gridTemplateColumns: 'minmax(0,10rem) minmax(0,1fr)', alignItems: 'baseline', columnGap: '1rem',
+    paddingTop: { default: '0.625rem', ':first-child': 0 }, paddingBottom: { default: '0.625rem', ':nth-last-child(1)': 0 },
+  },
+  dd: { minWidth: 0, overflowWrap: 'break-word' },
+  auditRow: { paddingTop: { default: '0.625rem', ':first-child': 0 }, paddingBottom: { default: '0.625rem', ':nth-last-child(1)': 0 } },
+  formMd: { display: 'flex', maxWidth: '28rem', flexDirection: 'column', gap: '0.75rem' },
+  formRow: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.75rem' },
+  selfNote: { marginTop: '0.5rem', color: c.subtle },
+  addRoot: { display: 'flex', flexDirection: 'column', gap: '1.25rem' },
+  addForm: { display: 'flex', maxWidth: '36rem', flexDirection: 'column', gap: '1rem' },
+  addFoot: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem', paddingTop: '1rem' },
+  pane: { width: '100%', maxWidth: '56rem', padding: { default: '1rem', [bp.sm]: '1.5rem' } },
+  detail: { display: 'flex', flexDirection: 'column', gap: '1rem' },
+  badges: { display: 'flex', alignItems: 'center', gap: '0.5rem' },
+  perm: { display: 'grid', gridTemplateColumns: '1rem minmax(0,1fr)' },
+  permGapLg: { columnGap: '0.75rem' },
+  permGapSm: { columnGap: '0.5rem' },
+  permIcon: { display: 'flex', alignItems: 'center' },
+  h4: { height: '1rem' },
+  h5: { height: '1.25rem' },
+  listHead: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '0.5rem' },
+  metaFix: { flexShrink: 0, fontVariantNumeric: 'tabular-nums' },
+  splitPad: { paddingInline: 'var(--split-x)', paddingBlock: '0.75rem' },
+  nameRow: { display: 'flex', minWidth: 0, alignItems: 'center', gap: '0.5rem' },
+  page: { display: 'flex', minHeight: 0, flexDirection: 'column', height: { default: null, [bp.lg]: '100%' } },
+  denied: { minHeight: 0, flex: 1, overflowY: 'auto', paddingInline: 'var(--split-x)', paddingBlock: { default: '1rem', [bp.sm]: '1.5rem' } },
+  body: { flex: 1, minHeight: { default: null, [bp.lg]: 0 } },
+  fullLg: { height: { default: null, [bp.lg]: '100%' } },
+  region: {
+    paddingInline: 'var(--split-x)',
+    paddingBlock: { default: '1rem', [bp.sm]: '1.5rem' },
+    height: { default: null, [bp.lg]: '100%' },
+    overflowY: { default: null, [bp.lg]: 'auto' },
+    outlineStyle: { default: null, ':focus-visible': 'solid' },
+    outlineWidth: { default: null, ':focus-visible': 2 },
+    outlineOffset: { default: null, ':focus-visible': -2 },
+    outlineColor: { default: null, ':focus-visible': c.accent },
+  },
+  cont: { containerType: 'inline-size', maxWidth: 1200 },
+  roles: { display: 'grid', gap: '1rem', gridTemplateColumns: { default: null, [c4xl]: 'repeat(3,minmax(0,1fr))' } },
+  roleCard: { display: 'flex', flexDirection: 'column', gap: '0.75rem', borderRadius: 'var(--radius-container)', borderWidth: 1, borderStyle: 'solid', borderColor: c.border, padding: '1rem' },
+  roleHead: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' },
+  roleDesc: { minHeight: { default: null, [c4xl]: '2rem' } },
+  permList: { display: 'flex', flexDirection: 'column', gap: '0.5rem', paddingTop: '0.75rem' },
+  members: { marginTop: 'auto', display: 'flex', alignItems: 'center', gap: '0.5rem', paddingTop: '0.75rem' },
+  stack: { display: 'flex' },
+  ring: { borderRadius: 2147483647, boxShadow: `0 0 0 2px ${c.bg}` },
+  ringOverlap: { borderRadius: 2147483647, boxShadow: `0 0 0 2px ${c.bg}`, marginInlineEnd: '-0.5rem' },
+  filters: {
+    display: 'grid', gap: '0.75rem',
+    gridTemplateColumns: { default: 'repeat(1,minmax(0,1fr))', [cLg]: 'repeat(2,minmax(0,1fr))', [c4xl]: 'repeat(12,minmax(0,1fr))' },
+  },
+  fAksi: { gridColumn: { default: null, [c4xl]: 'span 4 / span 4' } },
+  fAktor: { gridColumn: { default: null, [c4xl]: 'span 3 / span 3' } },
+  fCari: { display: 'flex', alignItems: 'flex-end', gap: '0.5rem', gridColumn: { default: null, [cLg]: 'span 2 / span 2', [c4xl]: 'span 5 / span 5' } },
+  wide: { display: { default: 'none', [c3xl]: 'block' } },
+  narrow: { display: { default: 'flex', [c3xl]: 'none' }, flexDirection: 'column' },
+  more: { display: 'flex', justifyContent: 'center', paddingTop: '0.25rem' },
+})
