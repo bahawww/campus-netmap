@@ -66,7 +66,7 @@ export function bootstrapAdmin(user?: string, pass?: string) {
 }
 
 // ---- Sesi: cookie berisi token acak, database hanya menyimpan sha256-nya
-const sha = (s: string) => createHash('sha256').update(s).digest('hex')
+export const sha = (s: string) => createHash('sha256').update(s).digest('hex')
 const sidOf = (req: IncomingMessage) => /(?:^|;\s*)netmap_sid=([0-9a-f]{48})/.exec(req.headers.cookie ?? '')?.[1]
 export function userOf(req: IncomingMessage): User | null {
   const sid = sidOf(req)

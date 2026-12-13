@@ -1,7 +1,7 @@
 import type { ServerPlugin } from './host.ts'
 import { can, reqUser } from './auth.ts'
 import { audit } from './audit.ts'
-import { body, json } from './alarms.ts'
+import { body, json } from './http.ts'
 import { meta } from './db.ts'
 import { addNotification, channels } from './notifications.ts'
 import { readTopo } from './metrics/index.ts'

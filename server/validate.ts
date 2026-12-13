@@ -1,6 +1,6 @@
 import type { Doc, Transaction, YMapEvent, YArrayEvent } from 'yjs'
 import { KINDS, RESTORE, SERVER, idOf, type Kind } from './kinds.ts'
-import { checkPin, expectedPinAuthor } from './pins.ts'
+import { checkPin, expectedPinAuthor, id, inRange, int, isObj, num, opt, pt, type V } from './pins.ts'
 
 // Validasi di server: setiap perubahan dari koneksi WebSocket diperiksa per entitas.
 // Entitas yang tidak valid dikembalikan ke nilai sebelumnya (atau dihapus bila baru), lalu dicatat di log riwayat.
@@ -12,15 +12,8 @@ const MAX_PTS = 5000
 const MAX_LOG_X = 500 // teks satu entri log dari klien
 const MAX_LOG_ENTRY = 1024 // satu entri log dari klien (JSON)
 
-type V = unknown
-const isObj = (v: V): v is Record<string, V> => typeof v === 'object' && v !== null && !Array.isArray(v)
-const num = (v: V) => typeof v === 'number' && Number.isFinite(v)
-const int = (v: V) => Number.isInteger(v) && Math.abs(v as number) <= 1000
 const str = (v: V, max = 200) => typeof v === 'string' && v.length <= max
-const id = (v: V) => typeof v === 'string' && v.length > 0 && v.length <= 80
-const pt = (v: V) => Array.isArray(v) && (v.length === 2 || (v.length === 3 && num(v[2]))) && num(v[0]) && num(v[1]) && Math.abs(v[0] as number) <= 180 && Math.abs(v[1] as number) <= 90 // elemen ke-3 (ketinggian) opsional, wajib angka
 const pts = (v: V, min: number) => Array.isArray(v) && v.length >= min && v.length <= MAX_PTS && v.every(pt)
-const opt = (v: V, f: (x: V) => boolean) => v === undefined || v === null || f(v)
 const oneOf = (...xs: string[]) => (v: V) => typeof v === 'string' && xs.includes(v)
 const color = (v: V) => str(v, 32)
 
@@ -37,7 +30,6 @@ const quadOk = (c: V) => {
   const area = Math.abs(q.reduce((a, p, i) => a + p[0] * q[(i + 1) % 4][1] - q[(i + 1) % 4][0] * p[1], 0)) / 2
   return area > 1e-14 && !segCross(q[0], q[1], q[2], q[3]) && !segCross(q[1], q[2], q[3], q[0])
 }
-const inRange = (lo: number, hi: number) => (x: V) => num(x) && (x as number) >= lo && (x as number) <= hi
 
 const floor = (f: V) => isObj(f) && int(f.level) && str(f.name, 100) && opt(f.color, color) && opt(f.height, (h) => num(h) && (h as number) > 0 && (h as number) < 100) && opt(f.slabDb, inRange(0, 40)) && opt(f.outline, (o) => pts(o, 3)) &&
   opt(f.plan, (p) => isObj(p) && str(p.file, 64) && pt(p.center) && inRange(0.01, 100_000)(p.width) && inRange(1e-3, 1e3)(p.ratio) && inRange(-360, 360)(p.rot) && inRange(0, 1)(p.opacity) &&

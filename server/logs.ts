@@ -1,7 +1,7 @@
 import { createSocket, type Socket } from 'node:dgram'
 import type { ServerPlugin } from './host.ts'
 import { can, reqUser } from './auth.ts'
-import { json } from './alarms.ts'
+import { json } from './http.ts'
 import { db } from './db.ts'
 import { readTopo } from './metrics/index.ts'
 import type { Topo, TopoDevice } from './metrics/provider.ts'
