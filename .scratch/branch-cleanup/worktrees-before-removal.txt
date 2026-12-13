@@ -1,0 +1,524 @@
+worktree /opt/campus-netmap
+HEAD 8857c73f9e8abf09b2ffee66cd9fedf61b0513bf
+branch refs/heads/alpha
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-029cd048-df19790f22959b80
+HEAD c72b9237065af63985c3c061fbd5cefb69a6f142
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-041306fa-3212145c63e5ea68
+HEAD 4e88417c3d474f6fcf83500a69462566eac4bd82
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-057a6efd-a737c60643430147
+HEAD 58496fa74740a02165d51bc762d9e6afe1660d0f
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-08e15f91-5808af07851cb734
+HEAD 2a3eb2932c7e5626bd20e02d85c38380a0ed1abb
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-0ce837e3-66dbbd0df5bcdf94
+HEAD 5ed05c1e70c28b800b95b528780dce09b3e15d5b
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-1258ec19-e6a3fba77d290b27
+HEAD e2841f5b3ce8a6cf87b8ab4a0495b8582909d4c1
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-130a5402-53726e337153ff4a
+HEAD 712618af89cba2790d6b0ed653f22d08933bb4b7
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-18cec690-cedddbafb246a5b1
+HEAD c8cc1aae157c1c05c863ff5046b1069573578e28
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-28caf528-b08cbb7fb895da8a
+HEAD 1e17f234fc6a3f890a420cf82f82c505e9ea8b48
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-2a2d313b-88a2b1319468c8bf
+HEAD 23119d8c428a9326456329c5d15f263db43f7124
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-2c7c2a10-297b932df327b6f0
+HEAD 1b3e368f84f5c9ce3b9e731816ec0a9cf0d611d9
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-2d93191d-8dee4facc2ecccfa
+HEAD d7ceedda756ace67b567c36822ec3eb48f9d13ab
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-309f0989-7c583cb2db714e04
+HEAD d9208a8a54e5dab73e54cb5e6435f9679a84c394
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-31b8f3b4-eb66d6e1eb0a540f
+HEAD 50ebc768d4964a6b7a16827e8803292ba71530fe
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-32246a66-62019257a16255bd
+HEAD e7bbceb70f39535eb6778446afd80f25c0c370f9
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-323a7d56-87c5c8f3cbe97313
+HEAD 7a1a0837e47689be512c71c97317c2aeb94f73a7
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-33d8c176-3a543af0ae7402c9
+HEAD e9e17651524411840b7c1c27deb91df14768b4bf
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-3d5fba12-fb0166bdd440035d
+HEAD d3699b8c3ed4d6fa8edbeba72b0b450a6b573fc5
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-3dcbab81-fb3ee4c44d452fc3
+HEAD 327865ed486e94766013c091109a4d1bfe30c32a
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-3dcccc34-69a0c08e70ff83d0
+HEAD 7d21514688aadef7fe3c2052a71e8bf88e303746
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-3e6b6364-00162c92505041ec
+HEAD 95d4f5bd8ad488c99cb36cd25eb623b131bbc8b8
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-402f81ed-23ebce04cc399bd7
+HEAD 3774c7abb173d4c7845c785a9f302bc73c4c2de8
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-40cbe004-a3cb70130c4c12e6
+HEAD 327865ed486e94766013c091109a4d1bfe30c32a
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-43fc7469-d0673910b74a8e06
+HEAD 50ebc768d4964a6b7a16827e8803292ba71530fe
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-43fc7469-d0673910b74a8e06/_a1a
+HEAD 4e88417c3d474f6fcf83500a69462566eac4bd82
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-43fc7469-d0673910b74a8e06/_base
+HEAD efae556ce0207fe524662b7e1e35e167f026021c
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-4593fd1d-74c2d776733c72f4
+HEAD e8a054e27d4468e389e3b69c6acdf295c7aa9780
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-4892a1a3-651d20dbbe868d47
+HEAD 2d5a115fdcc137564cb8d7e429ff5c2ea0738408
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-4b48a052-efd5e9f9a097294d
+HEAD d62a2a6aa95ff7835a84e819824ebe0de98b5012
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-550ae9c5-b48730344eb572b6
+HEAD e5d4b86b0f421eafd0a11f40e7d89966af591c17
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-55795dd2-c89f4e8a5c5cfcef
+HEAD c4f62906d07fdcd3578c6e4ea02c1c45dda80ce6
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-5818470b-460b6244aed518e9
+HEAD 5ab0892278c6174c9ae2530e27b510dc64184542
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-59e94346-ddebbf800887a646
+HEAD d77e80671502cd652cd7bb64824f0b6f8e88f94d
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-5a78df95-f8ea547d1c1acf89
+HEAD 0f67f563c1cf7453773131f890e77c3c0327396b
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-5ca0a188-016c61b84ff77217
+HEAD 7d21514688aadef7fe3c2052a71e8bf88e303746
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-5e60c4ac-5e8cec77da180f3a
+HEAD 83cc94ec58a16ecdad22139bee916e4f38fccb30
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-616c19a6-c4c421f2ad84d30b
+HEAD 40d406a36b0d02552464941830046f826ad7e7aa
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-66946dee-7d0432a7b09a6ad2
+HEAD 3774c7abb173d4c7845c785a9f302bc73c4c2de8
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-67565f45-c352c3fb5427ffb8
+HEAD 904ae9e6cb14463c0931ee29cad8955b2b46ee9f
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-730945ea-61df6ccecb72641b
+HEAD 0d12b19754b0c3bd53f7d48bb9cca9aa7759a084
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-753fc54c-4651d05db483bac0
+HEAD 98e2e97f23c4f545b996e1dd49ed1004cd533366
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-7886f739-6cc54dc934fe06d2
+HEAD 97e15a4b9ec106debc084c7d95e5a97e5e23731e
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-7d722f6b-7b155b6c54d689bc
+HEAD e2e7114d183fb10354e2dc5609f1f7d1446f171b
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-7f513f99-77e7d522091718c5
+HEAD 97fb853d05577ff6f9ebea5f4dd778bf935f99fc
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-80241068-410f5cd507d9a87b
+HEAD c286d48bee22e24951ff1d0d9ae6d959642573d4
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-81291db0-98349ef5a7be66f9
+HEAD 2d5a115fdcc137564cb8d7e429ff5c2ea0738408
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-83089925-d13db09acff92cb7
+HEAD fb384e8521e6c679bcf252e81c04b277c631c2c8
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-870fd477-01f736ca524f329c
+HEAD 92e5faf093975a06dd255c2a042984f9e0d5485f
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-88f82b6f-8531a215708679ab
+HEAD 8a3985374dc03896b4427e50fb41090ab166ed26
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-89df8525-5617ed6e3eaba3cc
+HEAD 8747a7ffc7ee25e3ebe33f7f622b4f00c8d4ab1f
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-8e298837-e316c6ebe66e2fe8
+HEAD 2a5004b7097980c1214c31abb7a1132386af7cd9
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-91f62d28-4cbca44795a94b8c
+HEAD 06169f2e5731062ac1e1c73b6e0c7a23d4b2d628
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-94d90bb9-fa6d691e41114824
+HEAD 2b0546dd98033bad7d4a879c77dd5500c05dd6ee
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-96681b1d-437a942153f8fa06
+HEAD 2a5004b7097980c1214c31abb7a1132386af7cd9
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-96a58fb6-185aa05a259017f8
+HEAD 5fef41d2a94563b90936fb36e61ae8ca1154ba61
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-979a3478-8148a23adc7d6468
+HEAD e2841f5b3ce8a6cf87b8ab4a0495b8582909d4c1
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-9bab2dda-394dad9959c83e17
+HEAD e9e17651524411840b7c1c27deb91df14768b4bf
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-a2867a77-db2893ff2d4c84d8
+HEAD b68c2d342e144e54115a8f3b1d4bf716989d34c7
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-a50e32c1-ee7b024e1f198cca
+HEAD 32bfdaa1ef3d33cc5bf1bee7be39d7abdcdd475a
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-a57f6213-35995a7d513248c9
+HEAD e85a296c2ee0ecae9e81d866b0d818120827afe4
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-a5acd6f4-2ef53b167f162076
+HEAD b9b119637acd0d8581d696a8d08600824c18c82a
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-a784ff1e-fbccc9cd16afcaa5
+HEAD 42f24c9a0230c0a1d7a647d8103cd002b81eaffd
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-afaa1424-6f19e91088a209bd
+HEAD d77e80671502cd652cd7bb64824f0b6f8e88f94d
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-b057ea52-e4bf992b4fd73b48
+HEAD c7920116623885eb38f51818d33bd7a6e1e14e11
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-b54f2c53-d4b3b0e7d5dca8f8
+HEAD 5da88f0504f993568631b81f5c3fea8a8cbec988
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-b5bb3363-715f64c138d0e70f
+HEAD 0f9bac87ab004a7d995a6a9a021b33fba244dc7f
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-c8b447c2-7d76de325e1dfbda
+HEAD 5b5260d813b90859e646349f02b125f813f9b58d
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-c9ad72b0-5c2957d7bcb100f1
+HEAD 88ca82e184fc011f2ebb68045746bb340dadfe72
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-ca229c7a-6a84018f7cbd50dd
+HEAD 6c2acc0143f2d9649ecc7ff67de4be7050a2298d
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-ca251f72-8398643339f1e60c
+HEAD 0fea57a4338dceffeed97e6a7412a785730eb689
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-d0b90e34-56748d62db5fb058
+HEAD f3684eda0ed800f8170b19f4c1dd8fe4ae8c2afa
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-d30ed180-2c4387c7e1b32937
+HEAD 02d22d2091f78d4f977fd59e540ae4cc2346a310
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-d665560b-1135b094edff2ab2
+HEAD 63c6642c44e471ce978e9ee10e9392f628a946d7
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-de3f2a41-e080df8114d7efd3
+HEAD 1e17f234fc6a3f890a420cf82f82c505e9ea8b48
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-def21335-f7e237ca859b8d74
+HEAD 23119d8c428a9326456329c5d15f263db43f7124
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-e27e09fa-100a4d8feba7f0ea
+HEAD 213fd976f3c6c4a2905b1b2432e0a667c2bb4dde
+branch refs/heads/feat/twin-basemap-dim
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-e7ed66b5-13e0139e4c451023
+HEAD 5a83e2336fcdac038863247b09a6df95fe828957
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-e909dae8-74172543e774c216
+HEAD c111e0728b80d5cb80ae0c6c7b1e29e8f3b598d0
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-ea3969d1-625588cf57d5e4ab
+HEAD 4e88417c3d474f6fcf83500a69462566eac4bd82
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-eb35ccd8-670a8dfc64c9e55c
+HEAD 73262c1bb7593010a99be98698b7c032a639e0cd
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-ec1de31f-e1c5867e2ecb623a
+HEAD 2a893573b8193a9c97bb752551a7f63fe2487bc8
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-ec6ba724-f149d27e40a9a322
+HEAD fe2ce75564cd613504ca8613b293d106635d7cf9
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-efbab3ca-082f9aa817d745fe
+HEAD 2bf2fd8d8d118112a91693e2622975fe3235cea3
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-f1bb3f53-bbde1c07b3dddb30
+HEAD 256119055ca111ac0ba9dce22909594d24e45f82
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-f49aa5f3-304cd16c71c6efd7
+HEAD cacfcb3a786c054ed13f7e13da8dd8189ee97055
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-f834c9a2-8a313e2cd52ee286
+HEAD 324c400ea3cdd5586bb1cac6696a8d71cdc47ecd
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-fbf84137-ecc7009976192657
+HEAD 796e62c428a64d8be8f46dca9d81bccf4cb0a67d
+detached
+
+worktree /home/bahar/.t3/worktrees/campus-netmap/t3-fdcc42a8-8b3365b9458842d5
+HEAD b02c2973fc490a8c6d17afdefdd95260a5930a08
+detached
+
+worktree /opt/campus-netmap-3d
+HEAD 4bd9fdaa175b683a58e0d5776363ff54e58bd007
+detached
+
+worktree /opt/campus-netmap-beta
+HEAD 3a1d2d38ee2ae9e08523c027881b1466061e4612
+detached
+
+worktree /opt/campus-netmap-gaps
+HEAD 7a1a0837e47689be512c71c97317c2aeb94f73a7
+detached
+
+worktree /opt/campus-netmap-polish
+HEAD b69ca112e0285ba88c4d4b497583e0c80b9baf73
+detached
+
+worktree /opt/campus-netmap-v3
+HEAD c286d48bee22e24951ff1d0d9ae6d959642573d4
+detached
+
+worktree /opt/campus-netmap-v4
+HEAD 81fc1ec85888230b5d994a5d52017c17920fd195
+detached
+
+worktree /opt/campus-netmap/.claude/worktrees/agent-a5033f9c5695e5ed6
+HEAD 922ff81a3bdadb991e53f51d175cae928b07d454
+detached
+
+worktree /opt/campus-netmap/.claude/worktrees/agent-aad88c72a5edf2ef3
+HEAD 8de1cb11c04b29971133f72d98571d7eafe7a583
+detached
+
+worktree /opt/campus-netmap/.claude/worktrees/opt-f
+HEAD e638df91c06b85e8f7679cfdf3d938affc8d20a9
+detached
+
+worktree /opt/campus-netmap/.claude/worktrees/opt-h1
+HEAD d3f3905e3cc88b1a45c7b59c115e18429b0738ae
+detached
+
+worktree /opt/campus-netmap/.claude/worktrees/opt-h2
+HEAD 908bd2406865c0e022134061650c05a293de4811
+detached
+
+worktree /opt/campus-netmap/.claude/worktrees/opt-h3
+HEAD d2f3acba5500db3b1fa6286af5b45ce701561efe
+detached
+
+worktree /opt/campus-netmap/.claude/worktrees/opt-i18n
+HEAD 998369f0075e63e6e80b37870b7f09fb7842dc91
+detached
+
+worktree /opt/campus-netmap/.claude/worktrees/opt-int
+HEAD 175f5ea8bc630478ac9d716ee5e55dba22cd34d6
+detached
+
+worktree /opt/campus-netmap/.claude/worktrees/opt-m1
+HEAD f862ddb1aa57d6444d19986e43acee1256212cc3
+detached
+
+worktree /opt/campus-netmap/.claude/worktrees/opt-m10
+HEAD a7849cdc07fb09716fec9834eb28e9cdc2716100
+detached
+
+worktree /opt/campus-netmap/.claude/worktrees/opt-m10b
+HEAD 1593442749442f4dc59b72f6daffff35a05c3faa
+detached
+
+worktree /opt/campus-netmap/.claude/worktrees/opt-m2
+HEAD 60cb471165edcff084bed0e606ebbe69620f6954
+detached
+
+worktree /opt/campus-netmap/.claude/worktrees/opt-m3
+HEAD ae727f96a682a14001e758638451a5470437bbcc
+detached
+
+worktree /opt/campus-netmap/.claude/worktrees/opt-m4
+HEAD 0121c6f51f9a38f8248bbc1789a27785714d68f4
+detached
+
+worktree /opt/campus-netmap/.claude/worktrees/opt-m5
+HEAD ad59bf0a409093add7dde7c5e97d5adafee9d188
+detached
+
+worktree /opt/campus-netmap/.claude/worktrees/opt-m6
+HEAD 95d3cc97908d8701429a5a0d2e3ce81767a97c59
+detached
+
+worktree /opt/campus-netmap/.claude/worktrees/opt-m7
+HEAD 89d0326b5091b2857c5f060e414a62f7c6046ac3
+detached
+
+worktree /opt/campus-netmap/.claude/worktrees/opt-m8
+HEAD 9e5d189f8151a4168ba0488b9643dd333c059ce7
+detached
+
+worktree /opt/campus-netmap/.claude/worktrees/opt-m9
+HEAD b8f1f480b0b93841c9f5e7a0a1c18cc8789e7325
+detached
+
+worktree /opt/campus-netmap/.claude/worktrees/opt-o10
+HEAD 7cd8b8c1fa90894de09150e329dedfc69a4ed2b3
+detached
+
+worktree /opt/campus-netmap/.claude/worktrees/opt-o12
+HEAD 6f73d5476d759f5e50aad2b6db8d117ede405b3c
+detached
+
+worktree /opt/campus-netmap/.claude/worktrees/opt-o34
+HEAD 161276ca305738f115fd3a370fbcf9ffe201dc7e
+detached
+
+worktree /opt/campus-netmap/.claude/worktrees/opt-o5
+HEAD d744799c89c7d98eb74c4c9bb95f75ede70a0ecd
+detached
+
+worktree /opt/campus-netmap/.claude/worktrees/opt-o6
+HEAD a18f7d6427777e58e009d16f4c77597af744ebcb
+detached
+
+worktree /opt/campus-netmap/.claude/worktrees/opt-o78
+HEAD c32f3c5483c9fdc243503519680a6dd238a40953
+detached
+
+worktree /opt/campus-netmap/.claude/worktrees/opt-o9
+HEAD 95ac544c5a272c5cb7207316fdf103839a8c2186
+detached
+
+worktree /opt/campus-netmap/.claude/worktrees/opt-p
+HEAD c33e8ad4addc06a754c61837df02b43ecc266bc7
+detached
+
+worktree /opt/campus-netmap/.claude/worktrees/opt-v1
+HEAD d3b9ccfc2e9053a653b91899ac5c732122447f46
+detached
+
+worktree /opt/goat/int
+HEAD a81305a153836dbce7e7055de6f9b5267c2d8b0a
+detached
+
+worktree /opt/goat/s1
+HEAD b258d4f7546feb2355274934cfd9a0fffe9ec43c
+detached
+
+worktree /opt/goat/s2
+HEAD 90bba4dd5d0a4d6a73c20ae309d4b11705acfaaf
+detached
+
+worktree /opt/goat/s3
+HEAD d162ee6d765f97b1a0c7604deab98bebe4585b52
+detached
+
+worktree /opt/goat/s4
+HEAD 665de127a90d758e41445d23f0842b3f29559f35
+detached
+
+worktree /opt/goat/s5
+HEAD b32f8c5318b93bb2dee86b4ca31064c489b4361a
+detached
+
+worktree /opt/goat/s6
+HEAD 2b889f4926328d3d9e5fdd12653abc12829d1a97
+detached
+
+worktree /opt/goat/s7
+HEAD 6c338b1e11273d21da5f6d3911d198571f7d827f
+detached
+
