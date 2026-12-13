@@ -1,3 +1,6 @@
+import * as stylex from '@stylexjs/stylex'
+import { c } from '../styles/app.stylex'
+import { t, withClass } from '../styles/ui'
 import { StatusIcon } from './StatusIcon'
 
 export type DeviceStatusTone = 'up' | 'down' | 'warning' | 'unknown' | 'maintenance'
@@ -11,9 +14,13 @@ const STATUS: Record<DeviceStatusTone, string> = {
   maintenance: 'Pemeliharaan',
 }
 
-export function DeviceStatus({ tone, label, className }: { tone: DeviceStatusTone; label?: string; className?: string }) {
+const styles = stylex.create({
+  root: { display: 'inline-flex', flexShrink: 0, alignItems: 'center', gap: '0.375rem', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums', color: c.fg },
+})
+
+export function DeviceStatus({ tone, label, className, xstyle }: { tone: DeviceStatusTone; label?: string; className?: string; xstyle?: stylex.StyleXStyles }) {
   return (
-    <span className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-caption tabular-nums text-(--color-fg) ${className ?? ''}`}>
+    <span {...withClass(className, stylex.props(styles.root, t.caption, xstyle))}>
       <StatusIcon tone={tone} />
       {label ?? STATUS[tone]}
     </span>

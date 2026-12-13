@@ -75,7 +75,7 @@ export function FacetList({ label, options, selected, onChange }: { label: strin
         label={`Cari ${label.toLowerCase()}`}
         isLabelHidden
         placeholder={`Cari ${label.toLowerCase()}`}
-        startIcon={<Search aria-hidden="true" className="size-4" />}
+        startIcon={<Search aria-hidden="true" size={16} />}
         value={kw}
         onChange={setKw}
         size="sm"
