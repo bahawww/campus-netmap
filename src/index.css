@@ -4,6 +4,7 @@
 @import "@astryxdesign/core/astryx.css";
 @import "@astryxdesign/theme-neutral/theme.css";
 @import "./formwork/tokens.css"; /* tanpa layer: memuat @utility, yang tidak boleh bersarang di @layer */
+@import "./styles/astryx-pins.css"; /* @layer components: tampilan Astryx baseline, lihat kepala file */
 @import "tailwindcss/utilities.css" layer(utilities);
 
 @custom-variant dark (&:where(.dark, .dark *));
