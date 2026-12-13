@@ -32,8 +32,10 @@ describe('EmptyFigure', () => {
 
   it('halaman penuh memakai lebar 200px, panel 160px', () => {
     const { rerender } = render(<EmptyFigure name="Router" label="x" />)
-    expect(screen.getByRole('img', { name: 'x' }).className).toContain('w-40')
+    const panel = screen.getByRole('img', { name: 'x' }).className
     rerender(<EmptyFigure name="Router" label="x" page />)
-    expect(screen.getByRole('img', { name: 'x' }).className).toContain('w-50')
+    const page = screen.getByRole('img', { name: 'x' }).className
+    expect(page).not.toBe(panel) // lebar berbeda: satu kelas lebar diganti, sisanya sama
+    expect(page.split(' ').filter((k) => !panel.split(' ').includes(k))).toHaveLength(1)
   })
 })

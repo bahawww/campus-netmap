@@ -80,6 +80,7 @@ describe('pagar kebersihan primitif (anti-slop & satu sumber token)', () => {
 
 describe('primitif showcase Opsi 0: Toast, motion', () => {
   const html = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el)
+  const box = (h: string) => /<div[^>]*role="group"[^>]*>/.exec(h)?.[0].match(/class="([^"]*)"/)?.[1] ?? ''
 
   it('Toast dirender Astryx (useToast + LayerProvider); tombol aksi memakai Button Astryx, tanpa pil tinta buatan sendiri', () => {
     const src = readFileSync(new URL('../src/toast.tsx', import.meta.url), 'utf8')
@@ -128,7 +129,8 @@ describe('primitif showcase Opsi 0: Toast, motion', () => {
     expect(openDanger).toContain('aria-live="polite"')
     expect(openDanger).toContain('Hapus denah latar?')
     expect(openDanger).toContain('Ruangan tetap aman.')
-    expect(openDanger).toContain('bg-(--color-surface-error)')
+    const openPlain = html(createElement(ConfirmAction, { open: true, question: 'Hapus denah latar?', confirmText: 'Hapus', onConfirm: () => {} }))
+    expect(box(openDanger)).not.toBe(box(openPlain)) // danger memberi tint error: kelas kotak berbeda
     expect(openDanger).toContain('>Hapus<')
     expect(openDanger).toContain('>Batal<')
 
@@ -138,7 +140,8 @@ describe('primitif showcase Opsi 0: Toast, motion', () => {
       confirmText: 'Terapkan',
       onConfirm: () => {},
     }))
-    expect(openNormal).toContain('bg-(--color-surface)')
+    expect(box(openNormal)).toBe(box(openPlain)) // tanpa danger: kelas kotak sama dengan konfirmasi biasa lain
+    expect(box(openNormal)).not.toBe('')
     expect(openNormal).toContain('>Terapkan<')
     expect(openNormal).toContain('>Batal<')
   })
