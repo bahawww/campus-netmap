@@ -15,7 +15,9 @@ import { devicePath, navigate, onLinkClick, reportPath, useQueryState, useRoute 
 import { useSplitNav, useWide } from '../splitNav'
 import { exportSlaCsv } from '../report'
 import Shell from '../shell/Shell'
-import { cx } from '../ui'
+import * as stylex from '@stylexjs/stylex'
+import { bp, c, r } from '../styles/app.stylex'
+import { fw, t, u, withClass } from '../styles/ui'
 import { ListSkeleton, SplitEmpty, SplitOption, SplitPane } from '../components/SplitPane'
 import { PageHeader } from '../components/PageHeader'
 import { DayGrid } from '../components/DayGrid'
@@ -29,6 +31,130 @@ import { toast } from '../toast'
 import { pct, unit, dateTime, formatDuration } from '../format'
 
 type SortDir = 'asc' | 'desc'
+
+const styles = stylex.create({
+  shrink0: { flexShrink: 0 },
+  fg: { color: c.fg },
+  muted: { color: c.muted },
+  warn: { color: c.warning },
+  tabular: { fontVariantNumeric: 'tabular-nums' },
+  nowrap: { whiteSpace: 'nowrap' },
+  minW0: { minWidth: 0 },
+  trunc: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  col: { display: 'flex', flexDirection: 'column' },
+  full: { width: '100%' },
+  // default berisi display aslinya: null akan menghapus display milik komponen (xstyle jatuh sesudahnya)
+  noPrintFlex: { display: { default: 'flex', [bp.print]: 'none' } },
+  noPrintGrid: { display: { default: 'grid', [bp.print]: 'none' } },
+  noPrint: { display: { default: 'block', [bp.print]: 'none' } },
+  levelTag: { display: 'inline-flex', alignItems: 'center', gap: '0.375rem', whiteSpace: 'nowrap' },
+  bar: {
+    position: 'relative',
+    display: { default: 'inline-block', [bp.print]: 'none' },
+    height: '0.375rem',
+    width: '3rem',
+    flexShrink: 0,
+    overflow: 'hidden',
+    borderRadius: 'calc(infinity * 1px)',
+    backgroundColor: c.surface2,
+  },
+  barFill: { display: 'block', height: '100%', transformOrigin: '0', borderRadius: 'calc(infinity * 1px)' },
+  barMark: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    width: '0.125rem',
+    backgroundColor: 'color-mix(in oklab, var(--color-fg) 60%, transparent)',
+  },
+  stat: { display: 'flex', minWidth: 0, flexDirection: 'column', gap: '0.25rem', backgroundColor: c.bg, padding: '1rem' },
+  statVal: { whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' },
+  statSub: {
+    WebkitLineClamp: 2,
+    WebkitBoxOrient: 'vertical',
+    display: '-webkit-box',
+    overflow: 'hidden',
+    overflowWrap: 'break-word',
+    fontVariantNumeric: 'tabular-nums',
+    color: c.subtle,
+  },
+  link: {
+    borderRadius: r.chip,
+    color: c.fg,
+    textDecorationLine: { default: null, ':hover': { default: null, [bp.hover]: 'underline' } },
+    outlineStyle: { default: null, ':focus-visible': 'solid' },
+    outlineWidth: { default: null, ':focus-visible': 2 },
+    outlineColor: { default: null, ':focus-visible': c.accent },
+    outlineOffset: { default: null, ':focus-visible': 2 },
+  },
+  linkName: { display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  linkRow: { display: 'flex', minHeight: '2.75rem', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' },
+  nameCell: { display: 'flex', minWidth: 0, flexDirection: 'column' },
+  gridPad: { paddingTop: '0.25rem' },
+  upCell: { display: 'flex', width: '100%', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' },
+  covCell: { display: 'inline-flex' },
+  rowsWide: { display: { default: 'none', '@container (width >= 48rem)': 'block', [bp.print]: 'block' } },
+  rowsNarrow: {
+    display: { default: 'flex', '@container (width >= 48rem)': 'none', [bp.print]: 'none' },
+    flexDirection: 'column',
+  },
+  card: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '0.5rem',
+    paddingTop: { default: '0.75rem', ':first-child': 0 },
+    paddingBottom: { default: '0.75rem', ':nth-last-child(1)': 0 },
+  },
+  cardHead: { flexShrink: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' },
+  dl: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', columnGap: '1rem', rowGap: '0.25rem' },
+  dlRow: { display: 'flex', justifyContent: 'space-between', gap: '0.5rem' },
+  split: { paddingInline: 'var(--split-x)', paddingBlock: '0.75rem' },
+  listHead: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '0.5rem' },
+  periodSel: { width: { default: null, [bp.sm]: '12rem' } },
+  pad: { padding: { default: '1rem', [bp.sm]: '1.5rem' } },
+  page: { marginInline: 'auto', width: '100%', maxWidth: 960 },
+  wrap: { containerType: 'inline-size', width: '100%' },
+  inner: { display: 'flex', flexDirection: 'column', gap: '1rem' },
+  printHead: { display: { default: 'none', [bp.print]: 'block' }, paddingBottom: '0.75rem' },
+  printTitle: { fontSize: '1.25rem', lineHeight: 'calc(1.75 / 1.25)', color: c.fg },
+  printMeta: { marginTop: '0.25rem', fontVariantNumeric: 'tabular-nums', color: c.muted },
+  summary: {
+    display: 'grid',
+    gridTemplateColumns: { default: 'repeat(2, minmax(0, 1fr))', '@container (width >= 48rem)': 'repeat(4, minmax(0, 1fr))' },
+    gap: 1,
+    overflow: 'hidden',
+    borderRadius: r.card,
+    borderWidth: 1,
+    borderStyle: 'solid',
+    borderColor: c.hairline,
+    backgroundColor: c.hairline,
+    backgroundClip: 'padding-box',
+  },
+  skelStat: { display: 'flex', flexDirection: 'column', gap: '0.5rem', backgroundColor: c.bg, padding: '1rem' },
+  exportItem: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: '0.75rem',
+    paddingTop: { default: '0.75rem', ':first-child': '0.25rem' },
+    paddingBottom: { default: '0.75rem', ':nth-last-child(1)': '0.25rem' },
+  },
+  exportMain: { display: 'flex', minWidth: 0, flex: '1 1 14rem', alignItems: 'flex-start', gap: '0.75rem' },
+  exportIcon: { marginTop: '0.125rem', flexShrink: 0, color: c.muted },
+  exportText: { display: 'flex', minWidth: 0, flexDirection: 'column', gap: '0.125rem' },
+  exportBtn: { minWidth: '9rem', flexShrink: 0 },
+})
+
+// Teks dan isi batang menurut tingkat SLA ('ok' tanpa warna teks)
+const lv = stylex.create({
+  warnText: { color: c.warning },
+  critText: { color: c.error },
+  okFill: { backgroundColor: c.success },
+  warnFill: { backgroundColor: c.warning },
+  critFill: { backgroundColor: c.error },
+})
+const lvText = (l: SlaLevel | null | undefined) => (l === 'warn' ? lv.warnText : l === 'crit' ? lv.critText : null)
+const lvFill = (l: SlaLevel) => (l === 'warn' ? lv.warnFill : l === 'crit' ? lv.critFill : lv.okFill)
 
 // Salinan bentuk SlaRow di server/sla.ts (klien tidak meng-import dari server/)
 interface Row extends Record<string, unknown> {
@@ -70,23 +196,23 @@ const dur = (ms: number) => (ms ? formatDuration(ms) : '-')
 
 function LevelTag({ level }: { level: SlaLevel }) {
   const l = SLA_LEVEL[level]
-  return <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><StatusDot variant={l.dot} label={l.label} />{l.label}</span>
+  return <span {...stylex.props(styles.levelTag)}><StatusDot variant={l.dot} label={l.label} />{l.label}</span>
 }
 
 function UptimeBar({ uptime, target }: { uptime: number | null; target: number }) {
   if (uptime === null) return null
   const clamped = Math.max(0, Math.min(100, uptime))
   const targetPos = Math.max(0, Math.min(100, target))
-  const fillCls = SLA_LEVEL[slaLevel(uptime, target) ?? 'ok'].fill
+  const fill = lvFill(slaLevel(uptime, target) ?? 'ok')
 
   return (
-    <span aria-hidden="true" className="relative inline-block h-1.5 w-12 shrink-0 overflow-hidden rounded-full bg-(--color-surface-2) print:hidden">
+    <span aria-hidden="true" {...stylex.props(styles.bar)}>
       <span
-        className={cx('block h-full origin-left rounded-full', fillCls)}
+        {...stylex.props(styles.barFill, fill)}
         style={{ transform: `scaleX(${clamped / 100})` }}
       />
       <span
-        className="absolute top-0 bottom-0 w-0.5 bg-(--color-fg)/60"
+        {...stylex.props(styles.barMark)}
         style={{ left: `${targetPos}%` }}
       />
     </span>
@@ -106,15 +232,13 @@ function compareRows(a: Row, b: Row, key: SortKey, dir: SortDir): number {
 
 function Stat({ label, value, sub, warn }: { label: string; value: string; sub: string; warn?: boolean }) {
   return (
-    <div className="flex min-w-0 flex-col gap-1 bg-(--color-bg) p-4">
-      <span className="text-caption text-(--color-muted)">{label}</span>
-      <span className={cx('whitespace-nowrap text-value font-title tabular-nums', warn ? 'text-(--color-warning)' : 'text-(--color-fg)')}><Ticker value={value} /></span>
-      <span className="line-clamp-2 break-words text-caption text-(--color-subtle) tabular-nums" title={sub}>{sub}</span>
+    <div {...stylex.props(styles.stat)}>
+      <span {...stylex.props(t.caption, styles.muted)}>{label}</span>
+      <span {...stylex.props(styles.statVal, t.value, fw.title, warn ? styles.warn : styles.fg)}><Ticker value={value} /></span>
+      <span {...stylex.props(styles.statSub, t.caption)} title={sub}>{sub}</span>
     </div>
   )
 }
-
-const LINK_CLS = 'rounded-chip text-(--color-fg) hover:underline focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2'
 
 // Tabel (lebar wadah >= 48rem, Table Astryx dengan kolom urut) atau daftar kartu (sempit, tanpa gulir horizontal di 390px).
 // Wadah, bukan viewport, karena detail berbagi lebar dengan daftar.
@@ -141,10 +265,10 @@ function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf,
         width: proportional(1, { minWidth: grid ? 216 : 112 }),
         // Nama di baris 1 (terpotong + title), jumlah perangkat di baris 2: sama untuk setiap baris. Per gedung: kotak 30 hari di bawahnya
         renderCell: (r) => (
-          <span className="flex min-w-0 flex-col">
-            <a href={hrefOf(r)} onClick={(e) => onLinkClick(e)} title={r.name} className={cx(LINK_CLS, 'block truncate font-title')}>{r.name}</a>
-            {r.devices && <span className="whitespace-nowrap text-caption text-(--color-muted) tabular-nums">{r.devices.length} perangkat</span>}
-            {grid && <span className="pt-1"><DayGrid days={grid[r.id] ?? '-'.repeat(30)} tz={tz} /></span>}
+          <span {...stylex.props(styles.nameCell)}>
+            <a href={hrefOf(r)} onClick={(e) => onLinkClick(e)} title={r.name} {...stylex.props(styles.link, styles.linkName, fw.title)}>{r.name}</a>
+            {r.devices && <span {...stylex.props(styles.nowrap, t.caption, styles.muted, styles.tabular)}>{r.devices.length} perangkat</span>}
+            {grid && <span {...stylex.props(styles.gridPad)}><DayGrid days={grid[r.id] ?? '-'.repeat(30)} tz={tz} /></span>}
           </span>
         ),
       },
@@ -159,20 +283,20 @@ function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf,
           const low = level === 'warn' || level === 'crit'
           return (
             // Batang di tepi kiri sel, angka di kanan: batang sejajar satu kolom walau lebar angka berbeda
-            <span className="flex w-full items-center justify-between gap-2">
+            <span {...stylex.props(styles.upCell)}>
               {grid ? <span /> : <UptimeBar uptime={r.uptime} target={target} />}
               <NumCell
-                className={low && level ? cx('font-title', SLA_LEVEL[level].text) : undefined}
-                icon={low && <AlertTriangle aria-hidden="true" className="size-4 shrink-0" />}
-                value={<>{upPct(r.uptime, target)}{low && level && <span className="sr-only"> ({SLA_LEVEL[level].label.toLowerCase()})</span>}</>}
+                xstyle={low && level ? [fw.title, lvText(level)] : undefined}
+                icon={low && <AlertTriangle aria-hidden="true" size={16} {...stylex.props(styles.shrink0)} />}
+                value={<>{upPct(r.uptime, target)}{low && level && <span {...stylex.props(u.srOnly)}> ({SLA_LEVEL[level].label.toLowerCase()})</span>}</>}
               />
             </span>
           )
         },
       },
-      { key: 'rtt', header: 'RTT', align: 'end', sortable: true, width: pixel(grid ? 72 : 88), renderCell: (r) => <span className="whitespace-nowrap tabular-nums">{r.rtt === null ? '-' : unit(r.rtt, 'ms', 1)}</span> },
-      { key: 'incidents', header: 'Insiden', align: 'end', sortable: true, width: pixel(grid ? 80 : 88), renderCell: (r) => <span className="tabular-nums">{r.incidents}</span> },
-      { key: 'longestDown', header: 'Mati terlama', align: 'end', sortable: true, width: pixel(112), renderCell: (r) => <span className="whitespace-nowrap tabular-nums">{dur(r.longestDown)}</span> },
+      { key: 'rtt', header: 'RTT', align: 'end', sortable: true, width: pixel(grid ? 72 : 88), renderCell: (r) => <span {...stylex.props(styles.nowrap, styles.tabular)}>{r.rtt === null ? '-' : unit(r.rtt, 'ms', 1)}</span> },
+      { key: 'incidents', header: 'Insiden', align: 'end', sortable: true, width: pixel(grid ? 80 : 88), renderCell: (r) => <span {...stylex.props(styles.tabular)}>{r.incidents}</span> },
+      { key: 'longestDown', header: 'Mati terlama', align: 'end', sortable: true, width: pixel(112), renderCell: (r) => <span {...stylex.props(styles.nowrap, styles.tabular)}>{dur(r.longestDown)}</span> },
       {
         key: 'coverage',
         header: 'Cakupan',
@@ -182,11 +306,11 @@ function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf,
         renderCell: (r) => {
           const lowCoverage = r.coverage < 80
           return (
-            <span className="inline-flex" title={lowCoverage ? 'Cakupan sampel di bawah 80%; angka uptime mungkin kurang mewakili' : undefined}>
+            <span {...stylex.props(styles.covCell)} title={lowCoverage ? 'Cakupan sampel di bawah 80%; angka uptime mungkin kurang mewakili' : undefined}>
               <NumCell
-                className={lowCoverage ? 'text-(--color-warning)' : 'text-(--color-muted)'}
-                icon={lowCoverage && <AlertTriangle aria-hidden="true" className="size-4 shrink-0" />}
-                value={<>{pctOf(r.coverage, 1)}{lowCoverage && <span className="sr-only"> (cakupan sampel rendah)</span>}</>}
+                xstyle={lowCoverage ? styles.warn : styles.muted}
+                icon={lowCoverage && <AlertTriangle aria-hidden="true" size={16} {...stylex.props(styles.shrink0)} />}
+                value={<>{pctOf(r.coverage, 1)}{lowCoverage && <span {...stylex.props(u.srOnly)}> (cakupan sampel rendah)</span>}</>}
               />
             </span>
           )
@@ -205,30 +329,30 @@ function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf,
     allowUnsortedState: false,
   })
   return (
-    <div className="fade-in">
-      <div className="hidden @3xl:block print:block">
+    <div {...stylex.props(u.fadeIn)}>
+      <div {...stylex.props(styles.rowsWide)}>
         <Table data={rows} idKey={(r) => r.id} columns={columns} density="compact" plugins={{ sort: sortPlugin }} />
       </div>
 
-      <ul aria-label={label} className="flex flex-col divide-rule @3xl:hidden print:hidden">
+      <ul aria-label={label} {...withClass('nm-divide-rule', stylex.props(styles.rowsNarrow))}>
         {rows.map((r) => {
           const level = slaLevel(r.uptime, target)
           const lowCoverage = r.coverage < 80
           return (
-            <li key={r.id} className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0">
-              <a href={hrefOf(r)} onClick={(e) => onLinkClick(e)} className={cx(LINK_CLS, 'flex min-h-11 items-center justify-between gap-2')}>
-                <span className="min-w-0 truncate text-body font-title" title={r.name}>{r.name}</span>
-                <span className="flex shrink-0 items-center gap-2">
-                  {level && level !== 'ok' && <span className="text-caption text-(--color-muted)"><LevelTag level={level} /></span>}
-                  <span className={cx('whitespace-nowrap text-body font-title tabular-nums', level && SLA_LEVEL[level].text)}>{upPct(r.uptime, target)}</span>
+            <li key={r.id} {...stylex.props(styles.card)}>
+              <a href={hrefOf(r)} onClick={(e) => onLinkClick(e)} {...stylex.props(styles.link, styles.linkRow)}>
+                <span {...stylex.props(styles.minW0, styles.trunc, t.body, fw.title)} title={r.name}>{r.name}</span>
+                <span {...stylex.props(styles.cardHead)}>
+                  {level && level !== 'ok' && <span {...stylex.props(t.caption, styles.muted)}><LevelTag level={level} /></span>}
+                  <span {...stylex.props(styles.nowrap, t.body, fw.title, styles.tabular, lvText(level))}>{upPct(r.uptime, target)}</span>
                 </span>
               </a>
               {grid && <DayGrid days={grid[r.id] ?? '-'.repeat(30)} tz={tz} />}
-              <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-caption">
-                <div className="flex justify-between gap-2"><dt className="text-(--color-muted)">RTT</dt><dd className="whitespace-nowrap tabular-nums text-(--color-fg)">{r.rtt === null ? '-' : unit(r.rtt, 'ms', 1)}</dd></div>
-                <div className="flex justify-between gap-2"><dt className="text-(--color-muted)">Insiden</dt><dd className="tabular-nums text-(--color-fg)">{r.incidents}</dd></div>
-                <div className="flex justify-between gap-2"><dt className="text-(--color-muted)">Down terlama</dt><dd className="whitespace-nowrap tabular-nums text-(--color-fg)">{dur(r.longestDown)}</dd></div>
-                <div className="flex justify-between gap-2"><dt className="text-(--color-muted)">Cakupan</dt><dd className={cx('whitespace-nowrap tabular-nums', lowCoverage ? 'text-(--color-warning)' : 'text-(--color-fg)')}>{pctOf(r.coverage, 1)}</dd></div>
+              <dl {...stylex.props(styles.dl, t.caption)}>
+                <div {...stylex.props(styles.dlRow)}><dt {...stylex.props(styles.muted)}>RTT</dt><dd {...stylex.props(styles.nowrap, styles.tabular, styles.fg)}>{r.rtt === null ? '-' : unit(r.rtt, 'ms', 1)}</dd></div>
+                <div {...stylex.props(styles.dlRow)}><dt {...stylex.props(styles.muted)}>Insiden</dt><dd {...stylex.props(styles.tabular, styles.fg)}>{r.incidents}</dd></div>
+                <div {...stylex.props(styles.dlRow)}><dt {...stylex.props(styles.muted)}>Down terlama</dt><dd {...stylex.props(styles.nowrap, styles.tabular, styles.fg)}>{dur(r.longestDown)}</dd></div>
+                <div {...stylex.props(styles.dlRow)}><dt {...stylex.props(styles.muted)}>Cakupan</dt><dd {...stylex.props(styles.nowrap, styles.tabular, lowCoverage ? styles.warn : styles.fg)}>{pctOf(r.coverage, 1)}</dd></div>
               </dl>
             </li>
           )
@@ -466,11 +590,11 @@ export default function Laporan({ building }: { building?: string }) {
   const band = (
     <PageHeader
       density="compact"
-      className="print:hidden"
+      xstyle={styles.noPrintFlex}
       title="Laporan"
       subtitle={`SLA, uptime, dan ekspor dokumen jaringan kampus.${rep ? ` Target uptime ${pct(rep.target, 1)}.` : ''}`}
       actions={
-        <SegmentedControl label="Periode laporan" layout="fill" className="sm:w-48" value={days} onChange={(v) => setDays(v as Days)}>
+        <SegmentedControl label="Periode laporan" layout="fill" xstyle={styles.periodSel} value={days} onChange={(v) => setDays(v as Days)}>
           <SegmentedControlItem value="7" label="7 hari" />
           <SegmentedControlItem value="30" label="30 hari" />
         </SegmentedControl>
@@ -479,32 +603,32 @@ export default function Laporan({ building }: { building?: string }) {
   )
 
   const listHeader = (
-    <div className="flex items-baseline justify-between gap-2">
-      <span className="text-body font-title text-(--color-fg)">Gedung</span>
-      {rep && !loading && <span className="tabular-nums text-caption text-(--color-muted)">{rep.rows.length} gedung</span>}
+    <div {...stylex.props(styles.listHead)}>
+      <span {...stylex.props(t.body, fw.title, styles.fg)}>Gedung</span>
+      {rep && !loading && <span {...stylex.props(styles.tabular, t.caption, styles.muted)}>{rep.rows.length} gedung</span>}
     </div>
   )
 
   const list = err ? (
-    <div className="px-(--split-x) py-3">{retryState}</div>
+    <div {...stylex.props(styles.split)}>{retryState}</div>
   ) : loading && !rep ? (
     <ListSkeleton label="Memuat daftar gedung" />
   ) : (
-    <div ref={listRef} role="listbox" aria-label="Daftar laporan" aria-busy={loading} onKeyDown={nav.onKeyDown} className="fade-in">
+    <div ref={listRef} role="listbox" aria-label="Daftar laporan" aria-busy={loading} onKeyDown={nav.onKeyDown} {...stylex.props(u.fadeIn)}>
       <SplitOption id={CAMPUS} href={hrefOf(CAMPUS)} selected={effective === CAMPUS} tabbable={nav.tabbableId === CAMPUS}>
         <ListRow
           as="span"
           title="Seluruh kampus"
           meta={<Meta items={rep ? [`${rep.rows.length} gedung`, `${summary?.totalIncidents ?? 0} insiden`] : ['-']} />}
           trail={
-            <span className={cx('font-title', rep && SLA_LEVEL[slaLevel(summary?.avgUptime ?? null, rep.target) ?? 'ok'].text)}>
+            <span {...stylex.props(fw.title, rep && lvText(slaLevel(summary?.avgUptime ?? null, rep.target) ?? 'ok'))}>
               {rep ? upPct(summary?.avgUptime ?? null, rep.target) : '-'}
             </span>
           }
         />
       </SplitOption>
       {rep && listRows.length === 0 && (
-        <div className="px-(--split-x) py-3">
+        <div {...stylex.props(styles.split)}>
           <EmptyState isCompact title="Belum ada data pemantauan" description={`Tidak ada sampel status dalam ${days} hari terakhir.`} />
         </div>
       )}
@@ -516,7 +640,7 @@ export default function Laporan({ building }: { building?: string }) {
               as="span"
               title={r.name}
               meta={<Meta items={[`${r.devices?.length ?? 0} perangkat`, `${r.incidents} insiden`]} />}
-              trail={<span className={cx('font-title', level && SLA_LEVEL[level].text)}>{upPct(r.uptime, rep.target)}</span>}
+              trail={<span {...stylex.props(fw.title, lvText(level))}>{upPct(r.uptime, rep.target)}</span>}
               trailSub={level && level !== 'ok' ? <LevelTag level={level} /> : <UptimeBar uptime={r.uptime} target={rep.target} />}
             />
           </SplitOption>
@@ -529,12 +653,12 @@ export default function Laporan({ building }: { building?: string }) {
   const showReport = effective === CAMPUS || !!selRow
   const reportLabel = effective === CAMPUS ? `SLA dan uptime per gedung, ${days} hari terakhir` : `SLA dan uptime perangkat ${selRow?.name ?? ''}, ${days} hari terakhir`
   // Tanggal tidak terbelah di tengah saat subjudul membungkus
-  const period = rep && !loading ? <><span className="whitespace-nowrap">{fmtDate(rep.from)}</span> s.d. <span className="whitespace-nowrap">{fmtDate(rep.to)}</span></> : null
+  const period = rep && !loading ? <><span {...stylex.props(styles.nowrap)}>{fmtDate(rep.from)}</span> s.d. <span {...stylex.props(styles.nowrap)}>{fmtDate(rep.to)}</span></> : null
 
   const detail = !effective ? null : err ? (
-    <div className="p-4 sm:p-6">{retryState}</div>
+    <div {...stylex.props(styles.pad)}>{retryState}</div>
   ) : !loading && rep && effective !== CAMPUS && !selRow ? (
-    <div className="mx-auto w-full max-w-[960px] p-4 sm:p-6">
+    <div {...stylex.props(styles.page, styles.pad)}>
       <EmptyState
         title="Gedung tidak ditemukan"
         description={`Tidak ada data pemantauan untuk "${effective}" dalam ${days} hari terakhir.`}
@@ -542,12 +666,12 @@ export default function Laporan({ building }: { building?: string }) {
       />
     </div>
   ) : (
-    <div className="@container w-full">
-      <div className="mx-auto flex w-full max-w-[960px] flex-col gap-4 p-4 sm:p-6">
+    <div {...stylex.props(styles.wrap)}>
+      <div {...stylex.props(styles.page, styles.inner, styles.pad)}>
         {/* Kop laporan khusus mode cetak */}
-        <div className="hidden rule-b pb-3 print:block">
-          <p className="text-xl font-title text-(--color-fg)">Laporan SLA dan uptime NetTwin Kampus: {title}</p>
-          <p className="mt-1 text-caption text-(--color-muted) tabular-nums">
+        <div {...stylex.props(u.ruleB, styles.printHead)}>
+          <p {...stylex.props(styles.printTitle, fw.title)}>Laporan SLA dan uptime NetTwin Kampus: {title}</p>
+          <p {...stylex.props(t.caption, styles.printMeta)}>
             Periode {days} hari
             {rep ? ` (${fmtDate(rep.from)} s.d. ${fmtDate(rep.to)})` : ''}
             {rep ? `, target SLA ${pct(rep.target, 0)}` : ''}
@@ -557,18 +681,18 @@ export default function Laporan({ building }: { building?: string }) {
 
         <PageHeader
           as="h2"
-          className="print:hidden"
+          xstyle={styles.noPrintFlex}
           title={title}
           subtitle={period ? <>Periode {days} hari, {period}.</> : `Periode ${days} hari.`}
           actions={
             // Satu lokasi ekspor (H22): "Ke pusat ekspor" hanya membawa ke bagian di bawah
             <>
-            <Button variant="secondary" size="sm" label="Kirim terjadwal" icon={<Send aria-hidden="true" className="size-4 shrink-0" />} onClick={() => setScheduling(true)} />
+            <Button variant="secondary" size="sm" label="Kirim terjadwal" icon={<Send aria-hidden="true" size={16} {...stylex.props(styles.shrink0)} />} onClick={() => setScheduling(true)} />
             <Button
               variant="secondary"
               size="sm"
               label="Ke pusat ekspor"
-              icon={<Download aria-hidden="true" className="size-4 shrink-0" />}
+              icon={<Download aria-hidden="true" size={16} {...stylex.props(styles.shrink0)} />}
               onClick={() => document.getElementById('ekspor')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
             />
             </>
@@ -576,9 +700,9 @@ export default function Laporan({ building }: { building?: string }) {
         />
 
         {loading ? (
-          <section aria-label="Memuat ringkasan SLA" className="grid grid-cols-2 gap-px overflow-hidden rounded-card border border-(--color-hairline) bg-(--color-hairline) bg-clip-padding @3xl:grid-cols-4 print:hidden">
+          <section aria-label="Memuat ringkasan SLA" {...stylex.props(styles.summary, styles.noPrintGrid)}>
             {Array.from({ length: 4 }, (_, i) => (
-              <div key={i} className="flex flex-col gap-2 bg-(--color-bg) p-4">
+              <div key={i} {...stylex.props(styles.skelStat)}>
                 <Skeleton width={96} height={14} />
                 <Skeleton width={80} height={28} />
                 <Skeleton width={112} height={12} />
@@ -586,14 +710,14 @@ export default function Laporan({ building }: { building?: string }) {
             ))}
           </section>
         ) : rep && effective === CAMPUS && summary ? (
-          <section aria-label="Ringkasan SLA kampus" className="fade-in grid grid-cols-2 gap-px overflow-hidden rounded-card border border-(--color-hairline) bg-(--color-hairline) bg-clip-padding @3xl:grid-cols-4">
+          <section aria-label="Ringkasan SLA kampus" {...stylex.props(styles.summary, u.fadeIn)}>
             <Stat label="Uptime rata-rata" value={upPct(summary.avgUptime, rep.target)} sub={`Target ${pct(rep.target, 1)}${summary.avgCoverage < 80 ? `, sampel baru ${pctOf(summary.avgCoverage, 0)}` : ''}`} warn={summary.avgUptime !== null && summary.avgUptime < rep.target} />
             <Stat label="Gedung di bawah target" value={`${summary.below} dari ${summary.monitored}`} sub={summary.below ? summary.belowNames.join(', ') : 'Semua gedung sesuai target'} warn={summary.below > 0} />
             <Stat label="Total insiden" value={String(summary.totalIncidents)} sub={rep.prevIncidents == null ? `Dalam ${days} hari terakhir` : `${summary.totalIncidents - rep.prevIncidents >= 0 ? '+' : ''}${summary.totalIncidents - rep.prevIncidents} dari ${days} hari sebelumnya`} />
             <Stat label="Down terlama" value={dur(summary.worst?.longestDown ?? 0)} sub={summary.worst ? summary.worst.name : 'Tidak ada yang mati'} />
           </section>
         ) : rep && selRow ? (
-          <section aria-label={`Ringkasan SLA ${selRow.name}`} className="fade-in grid grid-cols-2 gap-px overflow-hidden rounded-card border border-(--color-hairline) bg-(--color-hairline) bg-clip-padding @3xl:grid-cols-4">
+          <section aria-label={`Ringkasan SLA ${selRow.name}`} {...stylex.props(styles.summary, u.fadeIn)}>
             <Stat label="Uptime" value={upPct(selRow.uptime, rep.target)} sub={`Target ${pct(rep.target, 1)}`} warn={selRow.uptime !== null && selRow.uptime < rep.target} />
             <Stat label="RTT rata-rata" value={selRow.rtt === null ? '-' : unit(selRow.rtt, 'ms', 1)} sub={`${selRow.devices?.length ?? 0} perangkat`} />
             <Stat label="Insiden" value={String(selRow.incidents)} sub={`Down terlama ${dur(selRow.longestDown)}`} />
@@ -627,31 +751,32 @@ export default function Laporan({ building }: { building?: string }) {
           </Panel>
         )}
 
-        <div className="print:hidden"><ReportSchedule isOpen={scheduling} onOpenChange={setScheduling} /></div>
+        <div {...stylex.props(styles.noPrint)}><ReportSchedule isOpen={scheduling} onOpenChange={setScheduling} /></div>
 
         <Panel
           as="section"
           id="ekspor"
-          className="print:hidden"
+          xstyle={styles.noPrintFlex}
           title="Pusat ekspor"
           subtitle={`Semua format dokumen dalam satu tempat. PDF denah dan Label QR mengikuti pilihan di daftar: ${scopeName}.`}
         >
-          <ul className="flex flex-col divide-rule">
+          <ul {...withClass('nm-divide-rule', stylex.props(styles.col))}>
             {exportRows.map((item) => {
               const Icon = item.icon
               const isBusy = busy === item.key
               return (
-                <li key={item.key} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-1 last:pb-1">
-                  <div className="flex min-w-0 flex-1 basis-56 items-start gap-3">
-                    <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-(--color-muted)" />
-                    <div className="flex min-w-0 flex-col gap-0.5">
-                      <span className="text-body font-title text-(--color-fg)">{item.title}</span>
-                      <span className="text-caption text-(--color-muted)">{item.desc}</span>
+                <li key={item.key} {...stylex.props(styles.exportItem)}>
+                  <div {...stylex.props(styles.exportMain)}>
+                    <Icon aria-hidden="true" size={16} {...stylex.props(styles.exportIcon)} />
+                    <div {...stylex.props(styles.exportText)}>
+                      <span {...stylex.props(t.body, fw.title, styles.fg)}>{item.title}</span>
+                      <span {...stylex.props(t.caption, styles.muted)}>{item.desc}</span>
                     </div>
                   </div>
                   {/* Tombol aksi selebar sama (D4) */}
-                  <span className="min-w-36 shrink-0 [&>*]:w-full">
+                  <span {...stylex.props(styles.exportBtn)}>
                     <Button
+                      xstyle={styles.full}
                       variant="secondary"
                       size="sm"
                       label={item.actionLabel}
