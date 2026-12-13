@@ -45,7 +45,6 @@ const styles = stylex.create({
     transitionProperty: 'color, background-color, border-color, outline-color, text-decoration-color, fill, stroke',
     transitionDuration: motion.fast,
     transitionTimingFunction: motion.ease,
-    backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface } },
     ...outline,
   },
   openMobile: { position: 'absolute', zIndex: 6, top: '0.75rem', left: '0.75rem' },
@@ -196,7 +195,7 @@ export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, on
         aria-label="Kontrol 3D"
         title="Buka kontrol 3D"
         onClick={() => setOpen(true)}
-        {...withClass(['nm-map-float', !mobile && className].filter(Boolean).join(' '), stylex.props(
+        {...withClass(['nm-map-float nm-float-hover', !mobile && className].filter(Boolean).join(' '), stylex.props(
           t.caption, fw.title, styles.open,
           mobile ? [styles.openMobile, mobileOffsetTop && styles.openMobileTop] : [styles.openDesktop, xstyle],
         ))}

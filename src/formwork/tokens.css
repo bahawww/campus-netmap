@@ -274,6 +274,8 @@ dialog::backdrop {
   :is(.nm-tool-options-m > *) { scroll-snap-align: start; }
   .nm-tool-options-m button, .nm-tool-options-m input { min-height: 2.75rem; }
   /* SegmentedControl editor di layar sentuh: tiap segmen (button/role=radio, internal Astryx) minimal 44 px */
+  /* Pil kaca yang bisa diklik: hover harus menang atas latar kaca .nm-map-float (sama-sama layer utilities) */
+  @media (hover: hover) { .nm-map-float.nm-float-hover:hover { background-color: var(--color-surface); } }
   @media (pointer: coarse) { .nm-coarse-kids button, .nm-coarse-kids [role=radio] { min-height: 2.75rem; } }
   .nm-panel-foot > [data-variant=ghost][data-size=sm]:first-child { margin-inline-start: -0.75rem; }
   .nm-band-tabs > .astryx-tab-list { margin-inline-start: calc(var(--spacing-3) * -1); }
