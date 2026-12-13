@@ -1,18 +1,10 @@
-@import "tailwindcss/theme.css" layer(theme);
-@import "tailwindcss/preflight.css" layer(base);
+@import "./styles/preflight.css" layer(base);
 @import "@astryxdesign/core/reset.css";
 @import "@astryxdesign/core/astryx.css";
 @import "@astryxdesign/theme-neutral/theme.css";
-@import "./formwork/tokens.css"; /* tanpa layer: memuat @utility, yang tidak boleh bersarang di @layer */
-@import "tailwindcss/utilities.css" layer(utilities);
+@import "./formwork/tokens.css";
 
-@custom-variant dark (&:where(.dark, .dark *));
-
-/* Semua warna dan elevasi berasal dari src/formwork/tokens.css (palet "Batu & Petrol"). */
-@theme {
-  --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
-}
+/* Semua warna, font, dan elevasi berasal dari src/formwork/tokens.css (palet "Batu & Petrol"). */
 
 @layer base {
   :root {
@@ -21,7 +13,7 @@
   .dark { color-scheme: dark; }
   html, body, #root { height: 100%; }
   html, body { overflow-x: clip; }
-  body { background-color: light-dark(var(--color-background-surface), var(--color-background-body)); color: var(--color-text-primary); @apply font-sans antialiased; text-wrap: pretty; }
+  body { background-color: light-dark(var(--color-background-surface), var(--color-background-body)); color: var(--color-text-primary); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-wrap: pretty; }
   :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
   ::selection { background: var(--color-accent-muted); color: var(--color-text-primary); }
   h1, h2, h3, h4 { text-wrap: balance; }
@@ -41,12 +33,6 @@
   }
 }
 
-/* Panel melayang di atas peta: kaca (blur structural) + radius card + bayangan float. Satu sumber untuk panel dan popup MapLibre. */
-@utility map-float {
-  @apply glass rounded-card;
-  box-shadow: inset 0 1px 0 0 var(--glass-rim), var(--elev-float);
-}
-
 /* Permukaan terbalik (.on-ink): teks di atas --fw-ink selalu memakai --fw-on-ink di kedua mode */
 .on-ink {
   color: light-dark(var(--color-background-surface), var(--color-text-primary));
@@ -56,7 +42,7 @@
 .lucide { stroke-width: 1.75; }
 
 /* MapLibre: popup, kontrol, dan atribusi mengikuti token di kedua mode */
-.maplibregl-map .maplibregl-popup-content { @apply map-float; color: var(--color-text-primary); } /* lebih spesifik dari maplibre-gl.css (dimuat belakangan, background putih) */
+/* Popup MapLibre: kaca .nm-map-float ada di src/formwork/tokens.css (satu-satunya file yang boleh blur). */
 .maplibregl-map [class*="maplibregl-popup-anchor-bottom"] .maplibregl-popup-tip { border-top-color: light-dark(var(--color-background-surface), var(--color-background-body)); }
 .maplibregl-map [class*="maplibregl-popup-anchor-top"] .maplibregl-popup-tip { border-bottom-color: light-dark(var(--color-background-surface), var(--color-background-body)); }
 .maplibregl-map .maplibregl-popup-anchor-left .maplibregl-popup-tip { border-right-color: light-dark(var(--color-background-surface), var(--color-background-body)); }

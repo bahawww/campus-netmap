@@ -1,39 +1,8 @@
-/* Satu sumber token: tema Astryx "netmap" (themes/netmap, satu biru #2B4FD6). File ini hanya memberi nama Tailwind ke
-   variabel Astryx dan memuat utility app. Tidak ada hex di sini: warna peta/sinyal/keparahan ada di src/mapPalette.ts
+/* Satu sumber token: tema Astryx "netmap" (themes/netmap, satu biru #2B4FD6). File ini memberi nama app ke
+   variabel Astryx dan memuat kelas global nm-* yang tidak bisa ditulis dengan StyleX. Tidak ada hex di sini: warna peta/sinyal/keparahan ada di src/mapPalette.ts
    (dipasang sebagai --map-ground, --sig-*, --sev-* oleh src/theme.ts). Mode gelap hanya lewat light-dark(). */
 
-@theme {
-  --font-weight-body: 400;
-  --font-weight-title: 600;
-  --font-weight-figure: 700;
-
-  --text-micro: 11px;
-  --text-micro--line-height: 14px;
-  --text-caption: 12px;
-  --text-caption--line-height: 16px;
-  --text-body: 13px;
-  --text-body--line-height: 20px;
-  --text-body-lg: 13px; /* satu ukuran isi; dulu 14 px bercampur dengan 13 px */
-  --text-body-lg--line-height: 20px;
-  --text-title: 16px;
-  --text-title--line-height: 22px;
-  --text-title--letter-spacing: -0.01em;
-  --text-page: 20px;
-  --text-page--line-height: 28px;
-  --text-page--letter-spacing: -0.02em;
-  --text-value: 28px;
-  --text-value--line-height: 32px;
-  --text-value--letter-spacing: -0.02em;
-  --text-wall: 40px;
-  --text-wall--line-height: 44px;
-  --text-wall--letter-spacing: -0.025em;
-
-  /* Skala radius (docs/ui-radius.md). Konsentris: inset (6) = ctl (8) - p-0.5 (2). */
-  --radius-chip: 4px;
-  --radius-frame: 16px;
-}
-
-/* Nama warna app. Komponen membacanya langsung (text-(--color-muted)), jadi variabelnya harus ada di :root.
+/* Nama warna app. Komponen membacanya langsung (var(--color-muted), lihat c di src/styles/app.stylex.ts), jadi variabelnya harus ada di :root.
    Nama --color-accent, -border, -error, -success, -warning, -neutral milik Astryx sendiri: tidak dideklarasikan ulang. */
 :root {
   --color-bg: light-dark(var(--color-background-surface), var(--color-background-body));
@@ -86,71 +55,6 @@
   --color-badge-neutral-fg: var(--color-text-secondary);
 }
 
-/* reference: Tailwind hanya membuat utility-nya, tanpa mendeklarasikan variabel. */
-@theme inline reference {
-  --radius-inset: var(--radius-inner);
-  --radius-ctl: var(--radius-element);
-  --radius-card: var(--radius-container);
-  --spacing-ctl: var(--size-element-md);
-  --spacing-ctl-sm: var(--size-element-sm);
-  --shadow-float: var(--elev-float);
-  --shadow-modal: var(--elev-modal);
-
-  --color-bg: var(--color-bg);
-  --color-surface: var(--color-surface);
-  --color-surface-2: var(--color-surface-2);
-  --color-fg: var(--color-fg);
-  --color-muted: var(--color-muted);
-  --color-subtle: var(--color-subtle);
-  --color-neutral: var(--color-neutral);
-  --color-border: var(--color-border);
-  --color-border-strong: var(--color-border-strong);
-  --color-accent: var(--color-accent);
-  --color-success: var(--color-success);
-  --color-warning: var(--color-warning);
-  --color-error: var(--color-error);
-  --color-surface-accent: var(--color-surface-accent);
-  --color-surface-success: var(--color-surface-success);
-  --color-surface-warning: var(--color-surface-warning);
-  --color-surface-error: var(--color-surface-error);
-  --color-accent-fill: var(--color-accent-fill);
-  --color-error-fill: var(--color-error-fill);
-  --color-success-fill: var(--color-success-fill);
-  --color-warning-fill: var(--color-warning-fill);
-  --color-on-fill: var(--color-on-fill);
-  --color-cta: var(--color-cta);
-  --color-cta-hover: var(--color-cta-hover);
-  --color-on-cta: var(--color-on-cta);
-  --color-ink: var(--color-ink);
-  --color-on-ink: var(--color-on-ink);
-  --color-hairline: var(--color-hairline);
-  --color-chart-1: var(--color-chart-1);
-  --color-chart-2: var(--color-chart-2);
-  --color-chart-3: var(--color-chart-3);
-  --color-chart-4: var(--color-chart-4);
-  --color-chart-5: var(--color-chart-5);
-  --color-chart-neutral: var(--color-chart-neutral);
-  --color-chart-critical: var(--color-chart-critical);
-  --color-chart-warning: var(--color-chart-warning);
-  --color-map-ground: var(--color-map-ground);
-  --color-sig-normal: var(--color-sig-normal);
-  --color-sig-unknown: var(--color-sig-unknown);
-  --color-sig-maint: var(--color-sig-maint);
-  --color-sig-warn: var(--color-sig-warn);
-  --color-sig-down: var(--color-sig-down);
-  --color-sig-select: var(--color-sig-select);
-  --color-status-normal: var(--color-status-normal);
-  --color-status-warning: var(--color-status-warning);
-  --color-status-down: var(--color-status-down);
-  --color-status-unknown: var(--color-status-unknown);
-  --color-sev-critical: var(--color-sev-critical);
-  --color-sev-high: var(--color-sev-high);
-  --color-sev-medium: var(--color-sev-medium);
-  --color-sev-low: var(--color-sev-low);
-  --color-sev-info: var(--color-sev-info);
-  --color-badge-neutral-bg: var(--color-badge-neutral-bg);
-  --color-badge-neutral-fg: var(--color-badge-neutral-fg);
-}
 
 :root {
   --elev-float: 0 1px 2px color-mix(in srgb, black 4%, transparent), 0 8px 24px -8px light-dark(color-mix(in srgb, black 12%, transparent), color-mix(in srgb, black 60%, transparent));
@@ -205,22 +109,15 @@
 /* ---- Blur: satu-satunya file yang boleh memakai backdrop-filter (tests/shim.test.ts). ----
    Hanya di atas konten yang bergerak/bergulir; kartu di atas latar polos tetap padat. */
 
-/* Panel kaca melayang (spec §5D): rim light dari atas, tepi luar redup, satu saturate. */
-@utility glass {
+/* Popup MapLibre = .nm-map-float: kaca + radius card + bayangan float. Lebih spesifik dari maplibre-gl.css (dimuat belakangan, background putih). */
+.maplibregl-map .maplibregl-popup-content {
   background-color: color-mix(in srgb, light-dark(var(--color-background-surface), var(--color-background-body)) var(--glass-alpha), transparent);
   -webkit-backdrop-filter: blur(var(--blur-structural)) saturate(var(--glass-saturate));
   backdrop-filter: blur(var(--blur-structural)) saturate(var(--glass-saturate));
   border: 1px solid var(--glass-edge);
-  box-shadow: inset 0 1px 0 0 var(--glass-rim), var(--glass-shadow);
-}
-
-/* Tombol aksi utama: padat, tajam, tanpa glow. Maksimal satu per tampilan. */
-@utility cta-solid {
-  border-color: transparent;
-  background-color: var(--color-accent);
-  color: var(--color-on-accent);
-  box-shadow: none;
-  &:enabled:hover { background-color: color-mix(in oklab, var(--color-accent) 86%, var(--color-text-primary)); }
+  border-radius: var(--radius-container);
+  box-shadow: inset 0 1px 0 0 var(--glass-rim), var(--elev-float);
+  color: var(--color-text-primary);
 }
 
 dialog::backdrop {
@@ -237,17 +134,10 @@ dialog::backdrop {
   8%, 92% { --fade-l: 24px; --fade-r: 24px; }
   100% { --fade-l: 24px; --fade-r: 0px; }
 }
-@utility scroll-fade-x {
-  overflow-x: auto;
-  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent 100%);
-  mask-image: linear-gradient(to right, transparent 0, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent 100%);
-  animation: scroll-fade-x linear both;
-  animation-timeline: scroll(self inline);
-}
 
 /* ---- Kelas CSS biasa (bukan Tailwind) untuk utilitas yang tidak bisa StyleX: selektor anak, @property, scroll timeline,
    fallback @supports. Satu-satunya kelas global app selain kelas pihak ketiga; dipakai lewat withClass() (src/styles/ui.ts).
-   Di @layer utilities supaya urutannya sama dengan utilitas Tailwind lama (di atas StyleX). */
+   Di @layer utilities (di atas StyleX, src/layers.css) supaya menang atas gaya komponen. */
 @layer utilities {
   .nm-glass {
     background-color: color-mix(in srgb, light-dark(var(--color-background-surface), var(--color-background-body)) var(--glass-alpha), transparent);
@@ -294,7 +184,7 @@ dialog::backdrop {
   }
 }
 
-/* Nilai skala app sebagai variabel biasa (dulu hanya lewat @theme Tailwind). Dibaca src/styles/ui.ts dan kit.ts. */
+/* Nilai skala app sebagai variabel biasa. Dibaca src/styles/ui.ts dan kit.ts. */
 :root {
   --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -326,26 +216,8 @@ dialog::backdrop {
 }
 
 /* Fallback padat: tanpa dukungan, kurangi transparansi, cetak (spec §5F). */
-@supports not (backdrop-filter: blur(1px)) {
-  .glass { background-color: light-dark(var(--color-background-surface), var(--color-background-body)); }
-}
 @media (prefers-reduced-transparency: reduce) {
-  .glass { background-color: var(--color-background-muted); -webkit-backdrop-filter: none; backdrop-filter: none; }
   dialog::backdrop { -webkit-backdrop-filter: none; backdrop-filter: none; }
-}
-@media print {
-  .glass { background-color: light-dark(var(--color-background-surface), var(--color-background-body)); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
-}
-
-/* Animasi masuk (opacity + geser 4px), bertahap per --i langkah --motion-stagger; dibatasi 8 langkah agar daftar panjang tidak merayap.
-   Indeks diberi lewat enterDelay(i) di src/formwork/styles.ts. Mati di reduced-motion. */
-@keyframes fw-enter {
-  from { opacity: 0; transform: translateY(var(--motion-enter-y)); }
-}
-@utility enter {
-  animation: fw-enter var(--motion-dur-base) var(--motion-ease-out) backwards; /* backwards, bukan both: fill maju permanen membuat will-change/stacking context abadi */
-  animation-delay: calc(min(var(--i, 0), 8) * var(--motion-stagger));
-  @media (prefers-reduced-motion: reduce) { animation: none; }
 }
 
 /* Panel peta membesar ke halaman penuh (View Transitions API). Tanpa dukungan: navigasi biasa. */
@@ -379,28 +251,6 @@ dialog::backdrop {
   }
 }
 
-/* ---- Garis rambut struktur (PLAN D9): baris, tabel, header/footer panel, pita split. Border kontrol tetap --color-border. */
-@utility rule-t { border-top: var(--rule-w) solid var(--rule-color); }
-@utility rule-b { border-bottom: var(--rule-w) solid var(--rule-color); }
-@utility rule-l { border-left: var(--rule-w) solid var(--rule-color); }
-@utility rule-r { border-right: var(--rule-w) solid var(--rule-color); }
-@utility divide-rule {
-  & > :not(:first-child) { border-top: var(--rule-w) solid var(--rule-color); }
-}
-
-/* Siku pohon di kolom lead (anak di bawah induk): garis tegak + garis datar dari ::before/::after.
-   --tree-x = posisi garis tegak dari tepi kiri elemen, --tree-w = panjang garis datar. Elemen perlu padding kiri >= x + w. */
-@utility tree-mid {
-  position: relative;
-  &::before { content: ''; position: absolute; left: var(--tree-x, 10px); top: 0; bottom: 0; width: var(--rule-w); background: var(--rule-color); }
-  &::after { content: ''; position: absolute; left: var(--tree-x, 10px); top: 50%; width: var(--tree-w, 8px); height: var(--rule-w); background: var(--rule-color); }
-}
-@utility tree-last {
-  position: relative;
-  &::before { content: ''; position: absolute; left: var(--tree-x, 10px); top: 0; height: 50%; width: var(--rule-w); background: var(--rule-color); }
-  &::after { content: ''; position: absolute; left: var(--tree-x, 10px); top: 50%; width: var(--tree-w, 8px); height: var(--rule-w); background: var(--rule-color); }
-}
-
 /* Pudar tepi vertikal area gulir (pasangan scroll-fade-x): sisi yang menyembunyikan konten saja, 16px. */
 @property --fade-t { syntax: '<length>'; inherits: false; initial-value: 0px; }
 @property --fade-b { syntax: '<length>'; inherits: false; initial-value: 0px; }
@@ -409,38 +259,6 @@ dialog::backdrop {
   8%, 92% { --fade-t: 16px; --fade-b: 16px; }
   100% { --fade-t: 16px; --fade-b: 0px; }
 }
-/* Pemisah · sebelum item meta terakhir (Row.tsx Meta) sebagai teks semu: ikut terpotong elipsis bersama itemnya, jadi
-   tidak pernah tertinggal sendirian saat baris sempit. Teks alternatif kosong: tidak dibacakan pembaca layar. */
-@utility meta-sep {
-  &::before { content: '·' / ''; margin-inline: 0.375rem; color: var(--color-text-secondary); }
-}
-
-@utility scroll-fade-y {
-  overflow-y: auto;
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade-t), #000 calc(100% - var(--fade-b)), transparent 100%);
-  mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade-t), #000 calc(100% - var(--fade-b)), transparent 100%);
-  animation: scroll-fade-y linear both;
-  animation-timeline: scroll(self block);
-}
-
-/* ---- Gerak kecil (PLAN M6, M9, M10). Hanya opacity + transform; mati di reduced-motion. */
-@keyframes fw-pop { from { opacity: 0; transform: scale(0.97); } }
-@utility pop {
-  transform-origin: var(--pop-origin, top right);
-  animation: fw-pop var(--motion-dur-pop) var(--motion-ease-out) backwards;
-  @media (prefers-reduced-motion: reduce) { animation: none; }
-}
-@keyframes fw-fade-in { from { opacity: 0; } }
-@utility fade-in {
-  animation: fw-fade-in var(--motion-dur-swap) var(--motion-ease-out) backwards;
-  @media (prefers-reduced-motion: reduce) { animation: none; }
-}
-@keyframes fw-tick { from { opacity: 0.4; transform: translateY(2px); } }
-@utility tick {
-  animation: fw-tick var(--motion-dur-swap) var(--motion-ease-out) backwards;
-  @media (prefers-reduced-motion: reduce) { animation: none; }
-}
-
 /* M2 split-glide: SplitPane menggambar sorotan pilihan di satu lapisan yang meluncur (clip-path).
    Setelah lapisan terukur, baris terpilih melepas latar dan garis kirinya sendiri. Tanpa @layer supaya menang atas
    utilitas tanpa !important. Cetak memakai gaya baris biasa. */
