@@ -96,6 +96,7 @@ function PastRow({ n, onNavigate }: { n: Notif; onNavigate: () => void }) {
   const I = recovered ? CheckCircle2 : KIND_ICON[n.kind]
   return (
     <li>
+      {/* native: baris daftar notifikasi, bukan tombol aksi */}
       <button type="button" {...stylex.props(s.past)} onClick={() => { markRead([n.id]); if (n.device) { onNavigate(); openMap(n) } }}>
         <I aria-hidden="true" {...stylex.props(s.icon, recovered && s.up)} />
         <span {...stylex.props(s.text)}>

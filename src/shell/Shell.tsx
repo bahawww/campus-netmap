@@ -63,6 +63,7 @@ function PaletteFallback({ onText, onClose }: { onText: (t: string) => void; onC
     <div {...stylex.props(sh.overlay)}>
       <div {...withClass('nm-map-float', stylex.props(sh.palBox))}>
         <input
+          // native: kolom isian fallback sementara, harus ringan selama chunk palette dimuat
           autoFocus
           type="search"
           aria-label="Cari perangkat, gedung, ruangan, alarm, halaman, atau aksi"
@@ -189,6 +190,7 @@ function BrandToggle({ railed, disabled, onToggle }: { railed: boolean; disabled
     <div {...stylex.props(sh.brandBar, u.ruleR)} style={{ width: railed ? SIDE_RAIL : SIDE_OPEN }}>
       <Tooltip content={`${act} (${TOGGLE_KEY})`}>
         <button
+          // native: tombol logo berpindah ikon saat hover (marker grup), bukan tombol aksi biasa
           type="button"
           aria-label={`${PRODUCT_NAME} ${CAMPUS.short}, ${act.toLowerCase()}`}
           aria-keyshortcuts={IS_APPLE ? 'Meta+B' : 'Control+B'}
@@ -217,6 +219,7 @@ function BrandToggle({ railed, disabled, onToggle }: { railed: boolean; disabled
 function TopSearch({ onOpen }: { onOpen: () => void }) {
   return (
     <button
+      // native: pemicu berbentuk kolom cari, bukan tombol aksi biasa
       type="button"
       aria-label={`Cari atau lompat (${SHORTCUT})`}
       title={`Cari halaman, perangkat, atau alarm (${SHORTCUT})`}
@@ -315,6 +318,7 @@ function UserBlock() {
       )}
     >
       <button
+        // native: pemicu popover berbentuk avatar bulat dengan cincin aktif
         type="button"
         aria-label={label}
         title={label}
@@ -409,6 +413,7 @@ function StatusPill() {
   return (
     <div ref={wrapRef} {...stylex.props(sh.rel)}>
       <button
+        // native: pemicu popover status, jangkarnya triggerRef untuk fokus
         ref={triggerRef}
         type="button"
         aria-haspopup="dialog"
@@ -679,6 +684,7 @@ export function ShellFrame({ children }: { children: ReactNode }) {
                     {/* Desktop: cari di tengah topbar. Ponsel: tetap seperti sebelumnya */}
                     {phone && (
                       <button
+                        // native: pemicu palette berbentuk kolom cari mini di topbar ponsel
                         type="button"
                         aria-label={`Cari cepat (${SHORTCUT})`}
                         title={`Cari perangkat, gedung, halaman (${SHORTCUT})`}

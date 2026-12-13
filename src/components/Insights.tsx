@@ -111,6 +111,7 @@ export function MapDisplay({ data }: { data: Data }) {
             <div {...stylex.props(s.cov, s.gap)}>
               <label {...stylex.props(kit.label, s.mt0)}>
                 Redaman tembok: <span {...stylex.props(s.tab)}>{unit(wallDb, 'dB')}</span>
+                {/* native: Astryx tidak punya slider; satu-satunya rentang di panel peta */}
                 <input type="range" {...stylex.props(kit.range, kit.labelField)} min={0} max={12} value={wallDb} onChange={(e) => setWallDb(Number(e.target.value))} />
               </label>
               {!building ? (
@@ -138,6 +139,7 @@ export function MapDisplay({ data }: { data: Data }) {
         </>
       )}
       <label {...stylex.props(kit.chk, s.mb0)}>
+        {/* native: di dalam baris kit.chk sidebar peta (kit.chk + kit.check), tidak tertangkap gate */}
         <input type="checkbox" {...stylex.props(kit.check)} checked={enabled} onChange={(e) => setEnabled(e.target.checked)} /> Pakai status hasil ping
       </label>
     </div>
