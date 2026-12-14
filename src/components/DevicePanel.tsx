@@ -509,7 +509,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
           <>
               {q ? (
                 <>
-                  {/* Semua hitungan 0: chip tipe tak bisa menolong dan di ponsel sentuh (2 baris 44px) mendorong judul kosong keluar lembar */}
+                  {/* Chip tipe hanya bila ada yang bisa disaring: di ponsel sentuh 2 baris 44px mendorong judul kosong keluar lembar setengah (126px). Sama di tampilan mati dan lantai */}
                   {TYPES.some((t) => searchTypeCounts[t] > 0) && <div {...stylex.props(styles.types, styles.typesTight)}>
                     {TYPES.map((t) => (
                       <label key={t} {...stylex.props(kit.chip, styles.num)}>
@@ -631,14 +631,14 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                     <>
                       {statusFilter === 'down' ? (
                         <>
-                          <div {...stylex.props(styles.types, styles.typesLoose)}>
+                          {downCount > 0 && <div {...stylex.props(styles.types, styles.typesLoose)}>
                             {TYPES.map((t) => (
                               <label key={t} {...stylex.props(kit.chip)}>
                                 <input type="checkbox" {...stylex.props(u.srOnly)} checked={types[t]} onChange={() => toggleType(t)} />
                                 <DeviceIcon type={t} label={false} xstyle={!types[t] ? styles.dim : undefined} /> {LABEL[t]}
                               </label>
                             ))}
-                          </div>
+                          </div>}
                           {overviewDownList.length === 0 ? (
                             <AstryxEmptyState icon={<EmptyFigure name="Hub" label="Hub: tidak ada perangkat mati" wideOnly />}
                               isCompact
@@ -720,20 +720,20 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                         <span {...stylex.props(styles.backFloor, tx.caption)}>· {activeFloorLabel}</span>
                       </button>
 
-                      <div {...stylex.props(styles.types, styles.typesLoose)}>
+                      {TYPES.some((t) => floorCounts[t] > 0) && <div {...stylex.props(styles.types, styles.typesLoose)}>
                         {TYPES.map((t) => (
                           <label key={t} {...stylex.props(kit.chip, styles.num)}>
                             <input type="checkbox" {...stylex.props(u.srOnly)} checked={types[t]} onChange={() => toggleType(t)} />
                             <DeviceIcon type={t} label={false} xstyle={!types[t] ? styles.dim : undefined} /> {LABEL[t]} <span {...stylex.props(styles.muted)}>{floorCounts[t]}</span>
                           </label>
                         ))}
-                      </div>
+                      </div>}
 
                       <p {...stylex.props(kit.hint, styles.hintTop, styles.num)}>Perangkat di {activeFloorLabel} ({list.length})</p>
                       {list.length === 0 ? (
                         <AstryxEmptyState
                           isCompact
-                          icon={<EmptyFigure name="Elevator" label="Elevator: lantai ini kosong" surface="var(--color-bg)" />}
+                          icon={<EmptyFigure name="Elevator" label="Elevator: lantai ini kosong" surface="var(--color-bg)" wideOnly />}
                           title="Tidak ada perangkat di lantai ini"
                           description="Tidak ada perangkat yang cocok dengan filter di lantai ini."
                           actions={<Button label="Tampilkan semua" variant="secondary" size="sm" onClick={() => { setStatusFilter('all'); TYPES.forEach((t) => { if (!types[t]) toggleType(t) }) }} />}
