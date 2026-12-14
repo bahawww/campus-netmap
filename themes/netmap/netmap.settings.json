@@ -610,6 +610,46 @@
       "value": "4px",
       "source": "property",
       "on": "segmented-control-item"
+    },
+    {
+      "thing": "--color-info-muted",
+      "value": "#0071E31F",
+      "source": "token",
+      "mode": "light"
+    },
+    {
+      "thing": "--color-info-muted",
+      "value": "#0A84FF33",
+      "source": "token",
+      "mode": "dark"
+    },
+    {
+      "thing": "background-color",
+      "value": "#FFFFFF",
+      "source": "property",
+      "on": "toast",
+      "mode": "light"
+    },
+    {
+      "thing": "background-color",
+      "value": "#2C2C2E",
+      "source": "property",
+      "on": "toast",
+      "mode": "dark"
+    },
+    {
+      "thing": "color",
+      "value": "#1D1D1F",
+      "source": "property",
+      "on": "toast",
+      "mode": "light"
+    },
+    {
+      "thing": "color",
+      "value": "#F5F5F7",
+      "source": "property",
+      "on": "toast",
+      "mode": "dark"
     }
   ],
   "lifted": [],

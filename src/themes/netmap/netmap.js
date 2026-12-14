@@ -136,7 +136,7 @@ export const netmapTheme = {
     "--color-on-error": "light-dark(#ffffff, #111112)",
     "--color-on-warning": "light-dark(#ffffff, #111112)",
     "--color-info": "light-dark(#0074e2, #6d9cfe)",
-    "--color-info-muted": "light-dark(#b9d7ff, #88bcff3D)",
+    "--color-info-muted": "light-dark(#0071E31F, #0A84FF33)",
     "--color-on-info": "light-dark(#ffffff, #111111)",
     "--color-text-info": "light-dark(#0067ce, #a1caff)",
     "--color-text-success": "light-dark(#1F7A35, #30D158)",
@@ -687,6 +687,22 @@ export const netmapTheme = {
       }
     },
     "toast": {
+      "base": {
+        "@light": {
+          "backgroundColor": "#FFFFFF",
+          "--color-on-dark": "#1D1D1F",
+          "--color-on-light": "#1D1D1F",
+          "--color-text-primary": "#1D1D1F",
+          "color": "#1D1D1F"
+        },
+        "@dark": {
+          "backgroundColor": "#2C2C2E",
+          "--color-on-dark": "#F5F5F7",
+          "--color-on-light": "#F5F5F7",
+          "--color-text-primary": "#F5F5F7",
+          "color": "#F5F5F7"
+        }
+      },
       "type:error": {
         "@dark": {
           "--color-on-dark": "#ffffff",
