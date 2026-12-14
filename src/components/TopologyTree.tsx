@@ -20,6 +20,8 @@ import { floorName } from '../dataUtil'
 import { Focus, Maximize2, Minus, Plus, Search, X } from '../icons'
 import { mf } from './mapFloat'
 import { refocus } from './refocus'
+import { pct, unit } from '../format'
+import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { effStatus, history, useLive, useLiveDevices, type HourStat } from '../live'
 import { useMetrics } from '../metrics/client'
 import { usePhone } from '../shell/phone'
@@ -36,8 +38,9 @@ import { StatusIcon, type StatusTone } from './StatusIcon'
 
 const KIND = { fiber: 'Fiber', utp: 'UTP', wireless: 'Nirkabel' } as const
 const TYPE = { router: 'Router', switch: 'Switch', server: 'Server', ap: 'Access point' } as const
-// 'maintenance' di pohon ini berarti ikut terputus (jalur ke atas mati), bukan pemeliharaan terjadwal: labelnya Terputus
-const STATE: Record<StatusTone, string> = { ...STATUS_LABEL, maintenance: 'Terputus' }
+// 'cut' = ikut terputus (jalur ke atas melewati perangkat mati); nada sendiri, bukan 'maintenance' (pemeliharaan terjadwal)
+type TreeTone = Exclude<StatusTone, 'maintenance'> | 'cut'
+const STATE: Record<TreeTone, string> = { up: STATUS_LABEL.up, warning: STATUS_LABEL.warning, down: STATUS_LABEL.down, unknown: STATUS_LABEL.unknown, cut: 'Terputus' }
 const MICRO = 'var(--text-micro)', CAPTION = 'var(--text-caption)'
 const AP_MAX = 4 // daun AP per induk sebelum diringkas
 const BOX = 56 // sisi kotak ikon
@@ -127,7 +130,7 @@ const s = stylex.create({
 })
 
 // ---- Simpul dan kabel kanvas
-interface DevData extends Record<string, unknown> { p: DeviceProps; tone: StatusTone; on: boolean; dim: boolean; gateway: boolean }
+interface DevData extends Record<string, unknown> { p: DeviceProps; tone: TreeTone; on: boolean; dim: boolean; gateway: boolean }
 interface FoldData extends Record<string, unknown> { building: string; title: string; summary: string; down: number }
 interface MoreData extends Record<string, unknown> { parent: string; count: number; down: number }
 type WireState = 'ok' | 'warn' | 'down' | 'cut' | 'fold'
@@ -144,7 +147,7 @@ const Ports = () => (
 
 function DeviceNode({ data: { p, tone, on, dim, gateway } }: NodeProps<Node<DevData>>) {
   const { pick } = useContext(Act)
-  const cut = tone === 'maintenance'
+  const cut = tone === 'cut'
   return (
     <>
       <Ports />
@@ -155,7 +158,7 @@ function DeviceNode({ data: { p, tone, on, dim, gateway } }: NodeProps<Node<DevD
           <span {...stylex.props(s.dot)}><StatusIcon tone={cut ? 'unknown' : tone} size={14} /></span>
         </span>
         <span {...stylex.props(s.name)} title={p.name}>{p.name}</span>
-        <span {...stylex.props(s.sub, !cut && tone !== 'down' && s.ip, tone === 'down' && s.bad)}>{tone === 'down' ? 'Mati' : cut ? 'Terputus' : p.ip || 'tanpa IP'}</span>
+        <span {...stylex.props(s.sub, !cut && tone !== 'down' && s.ip, tone === 'down' && s.bad)}>{tone === 'down' || cut ? STATE[tone] : p.ip || 'tanpa IP'}</span>
       </button>
     </>
   )
@@ -283,12 +286,12 @@ function Latency({ id, limit }: { id: string; limit?: number }) {
   const last = [...slots].reverse().find((r) => r?.avg != null)?.avg
   return (
     <figure style={{ margin: 0 }}>
-      <figcaption {...stylex.props(s.muted)}>Latensi 24 jam{last != null ? ` · terakhir ${Math.round(last)} ms` : ''}</figcaption>
+      <figcaption {...stylex.props(s.muted)}>Latensi 24 jam{last != null ? ` · terakhir ${unit(last, 'ms')}` : ''}</figcaption>
       <div {...stylex.props(s.chart)} role="img" aria-label={`Latensi per jam, 24 jam: ${over} jam di atas ambang, ${slots.filter((r) => r && r.up === 0).length} jam tidak merespons`}>
         {slots.map((r, i) => <span key={i} {...stylex.props(s.bar24, !r && s.barNone, !!r && r.up === 0 && s.barDown, !!limit && !!r?.avg && r.avg > limit && s.barOver)} style={{ height: !r ? 2 : r.up === 0 ? '35%' : `${((r.avg ?? 0) / top) * 100}%` }} />)}
-        {limit ? <i {...stylex.props(s.limit)} style={{ bottom: `${(limit / top) * 100}%` }}><i {...stylex.props(s.limitLabel)}>ambang {limit} ms</i></i> : null}
+        {limit ? <i {...stylex.props(s.limit)} style={{ bottom: `${(limit / top) * 100}%` }}><i {...stylex.props(s.limitLabel)}>ambang {unit(limit, 'ms')}</i></i> : null}
       </div>
-      <div {...stylex.props(s.axis)} aria-hidden="true"><span>24 jam lalu</span><span>0–{Math.round(top)} ms</span><span>sekarang</span></div>
+      <div {...stylex.props(s.axis)} aria-hidden="true"><span>24 jam lalu</span><span>0–{unit(top, 'ms')}</span><span>sekarang</span></div>
     </figure>
   )
 }
@@ -326,10 +329,10 @@ export default function TopologyTree({ data }: { data: Data }) {
   const downIds = devices.filter((p) => statusOf(p) === 'down').map((p) => p.id)
   const cut = new Set(downIds.length || simLinks.length ? impactOf(graph, data.devices, downIds, simLinks).affected : [])
   const cutAp = [...cut].filter((id) => byId.get(id)?.type === 'ap').length
-  const toneOf = (p: DeviceProps): StatusTone => {
+  const toneOf = (p: DeviceProps): TreeTone => {
     const st = statusOf(p)
     if (st === 'down') return 'down'
-    if (cut.has(p.id)) return 'maintenance' // ikut terputus
+    if (cut.has(p.id)) return 'cut'
     return health.get(p.id) === 'warning' ? 'warning' : st === 'up' ? 'up' : 'unknown'
   }
 
@@ -395,7 +398,7 @@ export default function TopologyTree({ data }: { data: Data }) {
       const speed = k.link && linkSpeed(k.link)
       wire(n.p.id, k.p.id, {
         link: k.link?.id,
-        state: kTone === 'down' || (k.link && simLinks.includes(k.link.id)) ? 'down' : kTone === 'maintenance' ? 'cut' : kTone === 'warning' ? 'warn' : 'ok',
+        state: kTone === 'down' || (k.link && simLinks.includes(k.link.id)) ? 'down' : kTone === 'cut' ? 'cut' : kTone === 'warning' ? 'warn' : 'ok',
         wireless: k.link?.kind === 'wireless', fiber: k.link?.kind === 'fiber', on: !!k.link && path.has(k.link.id),
         label: labels && k.link && (k.p.type !== 'ap' || speed) ? speed ?? KIND[k.link.kind] : undefined,
       })
@@ -404,7 +407,7 @@ export default function TopologyTree({ data }: { data: Data }) {
       const id = `more:${n.p.id}`
       self.kids.push({ id, kids: [] })
       nodes.push({ id, type: 'more', position: { x: 0, y: 0 }, data: { parent: n.p.id, count: hidden.length, down: hidden.filter((a) => statusOf(a.p) === 'down').length } satisfies MoreData })
-      wire(n.p.id, id, { state: tone === 'down' || tone === 'maintenance' ? 'cut' : 'ok' })
+      wire(n.p.id, id, { state: tone === 'down' || tone === 'cut' ? 'cut' : 'ok' })
     }
     return self
   }
@@ -480,11 +483,11 @@ export default function TopologyTree({ data }: { data: Data }) {
     const alarm = alarms.find((a) => a.device === selDev.id && a.state !== 'resolved')
     const anomaly = metrics.anomalies?.find((a) => a.device === selDev.id)
     const note = tone === 'down' ? `Tidak merespons${alarm ? ` sejak ${new Date(alarm.opened).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}.`
-      : tone === 'maintenance' ? 'Terputus: jalur ke atas melewati perangkat yang mati.'
+      : tone === 'cut' ? 'Terputus: jalur ke atas melewati perangkat yang mati.'
         : anomaly ? `${anomaly.title}. ${anomaly.detail}` : tone === 'warning' ? 'Metrik perangkat ini di atas batas normal.' : null
     const channel = selDev.type === 'ap' ? (selDev.channel ? `${selDev.channel}${selDev.band ? ` · ${selDev.band} GHz` : ''}` : '—') : null
-    const dead = tone === 'down' || tone === 'maintenance'
-    const usage = load && !dead ? `${load.utilPct}%` : '—'
+    const dead = tone === 'down' || tone === 'cut'
+    const usage = load && !dead ? pct(load.utilPct, 0) : '—'
     const stat = (label: string, value: string, hint?: string) => (
       <div {...stylex.props(s.card)}>
         <span {...stylex.props(s.muted)}>{label}</span>
@@ -512,7 +515,7 @@ export default function TopologyTree({ data }: { data: Data }) {
         <div {...stylex.props(s.head)}>
           <DeviceIcon type={selDev.type} label={false} xstyle={s.headIcon} />
           <div {...stylex.props(s.headText)}>
-            <h2 {...stylex.props(s.title)}>{selDev.name}<span {...stylex.props(s.state)}><StatusIcon tone={tone === 'maintenance' ? 'unknown' : tone} size={12} />{STATE[tone]}</span></h2>
+            <h2 {...stylex.props(s.title)}>{selDev.name}<span {...stylex.props(s.state)}><StatusIcon tone={tone === 'cut' ? 'unknown' : tone} size={12} />{STATE[tone]}</span></h2>
             <span {...stylex.props(s.muted)}>{where(selDev)}{phone ? ` · ${selDev.ip || 'tanpa IP'}` : ''}</span>
           </div>
           <IconButton label="Tutup detail" variant="ghost" size="sm" icon={<X aria-hidden="true" size={16} />} onClick={close} />
@@ -621,7 +624,7 @@ export default function TopologyTree({ data }: { data: Data }) {
       </div>
       <div {...stylex.props(s.body)}>
         <div ref={boxRef} {...stylex.props(s.canvas, sim && s.simRoom, phone && !!detail && s.canvasSplit)}>
-          {!devices.length ? <p {...stylex.props(s.empty)}>Belum ada perangkat untuk digambar. Tambahkan perangkat di mode edit.</p> : (
+          {!devices.length ? <div {...stylex.props(s.empty)}><EmptyState isCompact title="Belum ada perangkat" description="Tambahkan perangkat di mode edit untuk menggambar topologi." /></div> : (
             <Act.Provider value={act}>
               <ReactFlowProvider>
                 <ReactFlow aria-label="Pohon topologi" nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} nodesDraggable={false} nodesConnectable={false} nodesFocusable={false} edgesFocusable={false} elementsSelectable={false} minZoom={0.05} maxZoom={1.8} zoomOnDoubleClick={false} onlyRenderVisibleElements={nodes.length > 200} proOptions={{ hideAttribution: true }} onPaneClick={() => !phone && setSel(null)} onEdgeClick={sim ? (_, e) => { const id = (e.data as WireData).link; if (id) useAnalysis.getState().toggleSimLink(id) } : undefined}>

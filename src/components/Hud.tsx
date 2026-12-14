@@ -88,7 +88,7 @@ const RECT = ['rect', 'brect', 'stair', 'void']
 
 const GRIDS = [0, 0.5, 1, 2, 5]
 const nextGrid = (g: number) => GRIDS[(GRIDS.indexOf(g) + 1) % GRIDS.length]
-const fmtGrid = (g: number) => `${g} m`.replace('.', ',')
+const fmtGrid = (g: number) => unit(g, 'm', g % 1 ? 1 : 0)
 
 // Bilah status satu baris di bawah dok: petunjuk alat aktif di kiri; kanan = sakelar Snap, Grid (klik bergilir), Ortho, Magnet, lalu bantuan
 export default function Hud({ mobile = false }: { mobile?: boolean }) {
@@ -242,11 +242,11 @@ const s = stylex.create({
   },
   helpOn: { color: c.accent, backgroundColor: { default: c.surfaceAccent, ':hover': { default: null, [bp.hover]: c.surface } } },
   helpOff: { color: c.muted, backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface } } },
-  chip: { display: 'inline-flex', flex: 'none', alignItems: 'center', gap: '0.25rem', borderRadius: r.chip, paddingInline: '0.5rem', paddingBlock: '0.125rem' },
+  chip: { display: 'inline-flex', flex: 'none', alignItems: 'center', gap: '0.25rem', borderRadius: r.pill, paddingInline: '0.5rem', paddingBlock: '0.125rem' },
   chipNum: { backgroundColor: c.accentFill, color: c.onFill },
   chipSnap: { backgroundColor: c.surfaceSuccess, color: c.success },
   chipLock: { backgroundColor: c.surfaceAccent, color: c.accent },
-  notice: { flex: 'none', borderRadius: r.chip, backgroundColor: c.surfaceError, paddingInline: '0.5rem', paddingBlock: '0.125rem', color: c.error },
+  notice: { flex: 'none', borderRadius: r.pill, backgroundColor: c.surfaceError, paddingInline: '0.5rem', paddingBlock: '0.125rem', color: c.error },
   local: { flex: 'none', color: c.muted, fontVariantNumeric: 'tabular-nums' },
   offline: { flex: 'none', color: c.error },
   numField: {

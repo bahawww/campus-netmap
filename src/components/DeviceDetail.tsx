@@ -209,7 +209,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
             {device.sim
               ? '(simulasi)'
               : liveEntry
-                ? `${liveEntry.status === 'up' && liveEntry.rtt !== undefined ? `${liveEntry.rtt} ms · ` : ''}sejak ${fmtAgo(liveEntry.since)}`
+                ? `${liveEntry.status === 'up' && liveEntry.rtt !== undefined ? `${unit(liveEntry.rtt, 'ms', 1)} · ` : ''}sejak ${fmtAgo(liveEntry.since)}`
                 : 'belum ada hasil ping'}
           </span>
         </div>
