@@ -23,7 +23,7 @@ describe('P11: Laporan', () => {
     // Laporan E: target ikut disebut di subjudul (permintaan desain), KPI "Gedung di bawah target" menggantikan "Memenuhi target"
     expect(src).toContain('SLA, uptime, dan ekspor dokumen jaringan kampus.${rep ? ` Target uptime')
     expect(src).not.toContain('· ${below} gedung')
-    expect(src).toContain('label="Gedung di bawah target"')
+    expect(src).toMatch(/label[=:] ?['"]Gedung di bawah target['"]/) // KPI lewat KpiTiles bersama (objek item, bukan prop JSX)
   })
   it('H22: tombol ekspor hanya di Pusat ekspor', () => {
     expect(src.match(/label="Ekspor CSV"/g)).toBeNull()

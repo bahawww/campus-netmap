@@ -107,8 +107,9 @@ describe('Fase 6c: kontrak halaman Laporan dan Access', () => {
     }
     expect(laporanSrc).toContain('<TableSkeleton')
     expect(laporanSrc).not.toContain('title="Memuat laporan"')
-    expect(laporanSrc).toContain('<Banner')
-    expect(laporanSrc).toContain('onClick={retry}')
+    // Galat memuat lewat DataState (batas waktu + Coba lagi terbatas), bukan Banner sendiri
+    expect(laporanSrc).toContain('<DataState')
+    expect(laporanSrc).toContain('onRetry={retry}')
     expect(laporanSrc).toContain("rowsNarrow") // ul kartu: display none dari @container (width >= 48rem); daftar kartu saat wadah detail sempit (bebas gulir horizontal di 390px)
     expect(laporanSrc).toContain('role="listbox"') // daftar gedung panel terbelah (/laporan/:gedung)
   })
