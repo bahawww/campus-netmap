@@ -696,6 +696,8 @@ function TwinBody() {
   }, [side.hidden, side.sheet, editing])
 
   const { setHidden, setSheet } = side
+  // Tombol pengubah tinggi berganti (Perluas panel <-> Ubah tinggi panel): fokus ikut ke tombol yang tampil
+  const cycleSheetFocus = () => { side.cycleSheet(); refocus('[aria-label="Ubah tinggi panel"]', '[aria-label="Perluas panel"]') }
   // Ponsel, lembar penuh: strip peta tinggal ~100 px. Kontrol peta disembunyikan; putar ulang / simulasi butuh peta, jadi lembar turun ke setengah.
   const sheetFull = mobile && !editing && side.sheet === 'full'
   useEffect(() => { if (sheetFull && (replay || sim)) setSheet('half') }, [sheetFull, replay, sim, setSheet])
@@ -894,7 +896,7 @@ function TwinBody() {
               {!editing && canEdit(role) && (
                 <IconButton label="Edit peta" variant="secondary" size="md" icon={<PencilRuler aria-hidden="true" {...stylex.props(styles.icon)} />} onPointerDown={(e) => e.stopPropagation()} onPointerEnter={() => void loadEditor()} onClick={enterEdit} />
               )}
-              <IconButton label="Perluas panel" variant="ghost" size="md" icon={<ChevronUp aria-hidden="true" {...stylex.props(styles.icon)} />} onPointerDown={(e) => e.stopPropagation()} onClick={side.cycleSheet} />
+              <IconButton label="Perluas panel" variant="ghost" size="md" icon={<ChevronUp aria-hidden="true" {...stylex.props(styles.icon)} />} onPointerDown={(e) => e.stopPropagation()} onClick={cycleSheetFocus} />
             </div>
           )}
           {side.sheet !== 'peek' && (
@@ -902,7 +904,7 @@ function TwinBody() {
               type="button"
               {...stylex.props(styles.cycle)}
               aria-label="Ubah tinggi panel"
-              onClick={side.cycleSheet}
+              onClick={cycleSheetFocus}
             >
               {side.sheet === 'full' ? <ChevronDown aria-hidden="true" size={20} {...stylex.props(styles.noShrink)} /> : <ChevronUp aria-hidden="true" size={20} {...stylex.props(styles.noShrink)} />}
             </button>
@@ -951,7 +953,7 @@ function TwinBody() {
       {!editing && <ConnectionStatus />}
       {/* Topologi menutupi peta: subtree peta inert supaya Tab tidak masuk ke kontrol yang tak terlihat */}
       <div inert={topo || undefined} {...stylex.props(styles.contents)}>
-      <MapView {...data} noPopup={inspVisible} mobileEdit={mobile && editing} padLeft={padLeft} padRight={padRight} ctlInset={edDesk && buildingId ? edRailRight + 5 : undefined} ctlTop={edDesk && buildingId && !edPanel ? 132 : undefined} chromeHidden={sheetFull} detailCta={detailCta} onOpenDetail={openDetailFromMap} initialCamera={camera} initialTwin={initialTwin} onDeviceDetail={(id) => navigate(devicePath(id))} />
+      <MapView {...data} noPopup={inspVisible || (mobile && side.sheet !== 'peek')} mobileEdit={mobile && editing} padLeft={padLeft} padRight={padRight} ctlInset={edDesk && buildingId ? edRailRight + 5 : undefined} ctlTop={edDesk && buildingId && !edPanel ? 132 : undefined} chromeHidden={sheetFull} detailCta={detailCta} onOpenDetail={openDetailFromMap} initialCamera={camera} initialTwin={initialTwin} onDeviceDetail={(id) => navigate(devicePath(id))} />
       </div>
       {topo && (
         <div {...stylex.props(styles.topo)} style={{ left: padLeft }}>

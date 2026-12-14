@@ -47,6 +47,7 @@ const styles = stylex.create({
   num: { fontVariantNumeric: 'tabular-nums' },
   root: { display: 'flex', minHeight: 0, flex: 1, flexDirection: 'column', backgroundColor: 'transparent', color: c.fg },
   top: { flex: 'none', paddingInline: '1rem', paddingTop: '1rem', paddingBottom: '0.75rem' },
+  topHidden: { display: 'none' },
   searchRow: { display: 'flex', alignItems: 'center', gap: '0.5rem' },
   form: { position: 'relative', minWidth: 0, flex: 1 },
   searchIcon: { pointerEvents: 'none', position: 'absolute', top: '50%', left: '0.625rem', width: '1rem', height: '1rem', translate: '0 -50%', color: c.subtle },
@@ -191,7 +192,7 @@ interface DevicePanelProps {
 // Baris perangkat di daftar pencarian, daftar lantai, dan ringkasan "down". id/kbdActive hanya dipakai hasil pencarian (navigasi keyboard).
 function DeviceRow({ d, id, selected, kbdActive, down, name, line2, extra, gap, onSelect }: { d: DeviceProps; id?: string; selected: boolean; kbdActive?: boolean; down: boolean; name: ReactNode; line2: ReactNode; extra?: ReactNode; gap: 'gap1' | 'gapHalf'; onSelect: () => void }) {
   return (
-    <button id={id} type="button" data-dev-row={d.id} /* native: baris daftar */ {...stylex.props(kit.item, selected ? kit.itemOn : kit.itemOff, styles.rowBtn, kbdActive && (selected ? styles.kbdOn : styles.kbdOnIdle), styles[gap])} onClick={onSelect}>
+    <button id={id} type="button" data-dev-row={d.id} /* native: baris daftar */ {...stylex.props(kit.item, selected ? kit.itemOn : kit.itemOff, styles.rowBtn, kbdActive && (selected ? styles.kbdOn : styles.kbdOnIdle), styles[gap])} onClick={() => { onSelect(); refocus(TWIN_FOCUS.row(d.id), '[data-insp-title]') }}>
       <span {...stylex.props(styles.rowTop, fw.title)}>
         <DeviceIcon type={d.type} />
         <span {...stylex.props(styles.rowName)}>{name}</span>
@@ -325,7 +326,8 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
 
   return (
     <aside aria-label="Panel perangkat dan eksplorasi" {...stylex.props(styles.root)}>
-      <div {...stylex.props(u.ruleB, styles.top)}>
+      {/* Lembar ponsel + inspektor: cari dan ringkasan disembunyikan supaya detail dapat seluruh tinggi lembar (Kembali memunculkannya lagi) */}
+      <div {...stylex.props(u.ruleB, styles.top, inspecting && styles.topHidden)}>
         <div {...stylex.props(styles.searchRow)}>
           <form
             {...stylex.props(styles.form)}

@@ -865,7 +865,8 @@ export default function MapView({
   useEffect(() => {
     const m = mapRef.current?.getMap()
     if (!m || !selLngLat || editing || show3d || !window.matchMedia('(width < 700px)').matches) return
-    const go = () => m.easeTo({ center: [selLngLat[0], selLngLat[1]], duration: 400 })
+    // titik sedikit di bawah tengah: popup berjangkar bawah (di atas titik) dapat ruang, jauh dari kolom kontrol kanan
+    const go = () => m.easeTo({ center: [selLngLat[0], selLngLat[1]], offset: [0, 60], duration: 400 })
     const id = requestAnimationFrame(() => { if (m.isMoving()) m.once('moveend', go); else go() })
     return () => { cancelAnimationFrame(id); m.off('moveend', go) }
   }, [selectedId]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -1660,7 +1661,7 @@ export default function MapView({
         const st = deviceTelemetryStatus(selected.properties, live, telemetry)
         const ctaDisplay = detailCta === 'desktop' ? s.ctaDesktop : detailCta === 'mobile' ? s.ctaMobile : s.ctaBoth
         return (
-          <Popup longitude={selected.geometry.coordinates[0]} latitude={selected.geometry.coordinates[1]} onClose={() => select(null)} closeOnClick={false} closeButton={false} focusAfterOpen={false} maxWidth="230px" className="nm-popup">
+          <Popup longitude={selected.geometry.coordinates[0]} latitude={selected.geometry.coordinates[1]} anchor={!editing && window.matchMedia('(width < 700px)').matches ? 'bottom' : undefined} onClose={() => select(null)} closeOnClick={false} closeButton={false} focusAfterOpen={false} maxWidth="230px" className="nm-popup">
             {/* native: tombol tutup popup MapLibre (label Indonesia, 44 px di layar sentuh) */}
             <button type="button" aria-label="Tutup" title="Tutup" {...stylex.props(s.popClose)} onClick={() => select(null)}><X aria-hidden="true" size={16} /></button>
             <div {...stylex.props(s.popHead, s.popHeadFlex)}>

@@ -194,7 +194,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
           <DeviceIcon type={device.type} xstyle={s.devIcon} />
           <div {...stylex.props(s.headBody)}>
             <div {...stylex.props(s.nameRow)}>
-              <h2 {...stylex.props(s.name, u.truncate, t.title, fw.title)} title={device.name}>{device.name}</h2>
+              <h2 data-insp-title tabIndex={-1} {...stylex.props(s.name, u.truncate, t.title, fw.title)} title={device.name}>{device.name}</h2>
               <Badge variant="neutral" label={TYPE_LABEL[device.type]} />
             </div>
             <p {...stylex.props(s.loc, u.truncate, t.caption)} title={locationText}>{locationText}</p>
@@ -240,7 +240,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
           <div {...stylex.props(s.dlRow)}>
             <dt {...stylex.props(s.muted)}>IP</dt>
             <dd {...stylex.props(s.dd)}>
-              <code {...stylex.props(u.truncate, s.mono)}>{device.ip || '–'}</code>
+              <code {...stylex.props(u.truncate, s.mono)}>{device.ip || '—'}</code>
               {device.ip && (
                 <IconButton label="Salin IP" variant="ghost" size="sm" icon={copied === 'ip' ? <Check aria-hidden="true" size={16} {...stylex.props(s.iconOk)} /> : <Copy aria-hidden="true" size={16} />} onClick={() => copyText('ip', device.ip)} />
               )}

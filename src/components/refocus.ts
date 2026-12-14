@@ -1,16 +1,18 @@
 // Kontrol yang menutup dirinya sendiri dilepas dari DOM dan fokus jatuh ke <body>. refocus() memindahkan fokus ke pemicu
-// pertama yang terlihat (selector berurutan) setelah render, menunggu sampai ~30 frame untuk bagian yang dimuat lambat.
+// pertama yang terlihat (selector berurutan) setelah render, menunggu sampai ~60 frame untuk bagian yang dimuat lambat.
 // Tidak merebut fokus bila pengguna sudah memfokus elemen lain.
+// Kontrol pemanggil boleh tetap memegang fokus selama animasi keluar; yang dihormati hanya fokus yang pindah sesudah panggilan.
 export function refocus(...selectors: string[]) {
   let n = 0
+  const start = document.activeElement
   const tick = () => {
     const cur = document.activeElement
-    if (cur && cur !== document.body && cur.isConnected) return
+    if (cur && cur !== document.body && cur !== start && cur.isConnected) return
     for (const sel of selectors) {
       const el = [...document.querySelectorAll<HTMLElement>(sel)].find((e) => e.getClientRects().length > 0 && !e.closest('[inert]'))
       if (el) { el.focus(); return }
     }
-    if (++n < 30) requestAnimationFrame(tick)
+    if (++n < 60) requestAnimationFrame(tick)
   }
   requestAnimationFrame(tick)
 }
