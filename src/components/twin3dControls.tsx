@@ -5,6 +5,7 @@ import { TelemetryControls } from './TelemetryControls'
 import * as stylex from '@stylexjs/stylex'
 import { bp, c, motion, r } from '../styles/app.stylex'
 import { t, fw, u, withClass } from '../styles/ui'
+import { mf } from './mapFloat'
 import { BOOKMARK_MAX, VIEW_MODES, type CamBookmark, type TwinViewState, type ViewMode } from './twin3d'
 import { DEFAULT_SECTION, type SectionAxis, type SectionState } from './twin3dSection'
 import { TwinViewBar } from './TwinViewBar'
@@ -47,6 +48,7 @@ const styles = stylex.create({
     transitionTimingFunction: motion.ease,
     ...outline,
   },
+  openActive: { borderColor: c.accent },
   openMobile: { position: 'absolute', zIndex: 6, top: '0.75rem', left: '0.75rem' },
   openMobileTop: { top: '11.25rem', left: '9.75rem' },
   openDesktop: { position: 'absolute', zIndex: 2 },
@@ -72,9 +74,9 @@ const styles = stylex.create({
     maxHeight: 'calc(100% - 7.5rem)',
     maxWidth: 'calc(100% - 5rem)',
     flexDirection: 'column',
-    gap: '0.375rem',
+    gap: '0.5rem',
     overflowY: 'auto',
-    padding: '0.5rem',
+    padding: '0.75rem',
     color: c.fg,
   },
   head: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' },
@@ -187,7 +189,7 @@ export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, on
   }
 
   if (!open) {
-    // native: pil kaca pembuka panel, bukan tombol aksi biasa
+    // native: pil padat pembuka panel, bukan tombol aksi biasa
     return (
       <button
         type="button"
@@ -195,11 +197,12 @@ export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, on
         aria-label="Kontrol 3D"
         title="Buka kontrol 3D"
         onClick={() => setOpen(true)}
-        {...withClass(['nm-map-float nm-float-hover', !mobile && className].filter(Boolean).join(' '), stylex.props(
-          t.caption, fw.title, styles.open,
+        {...withClass(!mobile ? className : undefined, stylex.props(
+          t.caption, fw.title, mf.float, mf.press, mf.pill, styles.open,
+          hasActive && styles.openActive,
           mobile ? [styles.openMobile, mobileOffsetTop && styles.openMobileTop] : [styles.openDesktop, xstyle],
         ))}
-        style={{ ...(mobile ? undefined : style), ...(hasActive && { borderColor: 'var(--color-accent)' }) }}
+        style={mobile ? undefined : style}
       >
         <SlidersHorizontal aria-hidden="true" {...stylex.props(styles.icon)} />
         <span>Kontrol 3D</span>
@@ -211,8 +214,8 @@ export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, on
   return (
     <div
       {...(mobile
-        ? withClass('nm-map-float', stylex.props(u.enter, t.caption, styles.sheet))
-        : withClass(`nm-map-float ${className ?? ''}`.trim(), stylex.props(t.caption, styles.panel, xstyle)))}
+        ? stylex.props(u.enter, t.caption, mf.float, styles.sheet)
+        : withClass(className, stylex.props(t.caption, mf.float, styles.panel, xstyle)))}
       style={mobile ? undefined : style}
       role="group"
       aria-label="Kontrol 3D"

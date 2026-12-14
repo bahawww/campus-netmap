@@ -331,7 +331,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
               {...webmcpParamProps('Search query matching device name, IP, MAC address, or room name.')}
               {...stylex.props(kit.field, kit.input, styles.searchInput)}
               type="search"
-              placeholder="Cari perangkat, IP, MAC, ruangan…"
+              placeholder="Cari perangkat atau IP"
               aria-activedescendant={q && !inspecting && clampedIdx >= 0 ? `search-hit-${clampedIdx}` : undefined}
               value={query}
               onChange={(e) => {

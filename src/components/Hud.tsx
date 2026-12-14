@@ -6,7 +6,8 @@ import { useDataStore } from '../dataStore'
 import { bbox, mPerDeg, type Pt } from '../geo'
 import * as stylex from '@stylexjs/stylex'
 import { bp, c, motion, r } from '../styles/app.stylex'
-import { fw, t, u, withClass } from '../styles/ui'
+import { fw, t, u } from '../styles/ui'
+import { mf } from './mapFloat'
 import { useMapStore } from '../store'
 import { unit } from '../format'
 import { toolHint } from '../editorTools'
@@ -137,7 +138,7 @@ export default function Hud({ mobile = false }: { mobile?: boolean }) {
   if (mobile) return (
     // Ponsel: petunjuk + chip, lalu satu baris langkah gambar dan ukuran ketikan; sakelar bantu dan "Tahan alat" ada di Lainnya / baris opsi alat
     <div {...stylex.props(s.wrap)}>
-      <div {...withClass('nm-map-float', stylex.props(u.enter, s.barMobile, t.caption))}>
+      <div {...stylex.props(u.enter, mf.float, s.barMobile, t.caption)}>
         <div {...stylex.props(s.hintRow)}>
           <span {...stylex.props(s.hintM)} title={text}>{text}</span>
           {chips}
@@ -181,7 +182,7 @@ export default function Hud({ mobile = false }: { mobile?: boolean }) {
   return (
     // Bilah sempit (ponsel/tablet): petunjuk dapat baris sendiri, tidak dipotong jadi "Klik p…"
     <div {...stylex.props(s.wrap, s.container)}>
-    <div {...withClass('nm-map-float', stylex.props(u.enter, s.bar, t.caption))}>
+    <div {...stylex.props(u.enter, mf.float, s.bar, t.caption)}>
       <span {...stylex.props(u.truncate, s.hintD)} title={text}>{text}</span>
       {chips}
       <div role="group" aria-label="Bantu gambar" {...stylex.props(s.aids)}>

@@ -9,6 +9,7 @@ import { SLAB_H } from './storeys3d'
 import * as stylex from '@stylexjs/stylex'
 import { c as col, r } from '../styles/app.stylex'
 import { t, fw, u } from '../styles/ui'
+import { mf } from './mapFloat'
 
 export const LABELS_3D_LAYER_ID = 'labels-3d'
 export const LABEL_MIN_ZOOM = 18.5
@@ -197,11 +198,11 @@ const s3 = stylex.create({
 // DOM polos tanpa React: kelas StyleX diambil dari stylex.props, kelas CSS global (nm-*) ditambahkan manual
 const cls = (extra: string, ...a: stylex.StyleXStyles[]) => `${extra} ${stylex.props(...a).className ?? ''}`.trim()
 const STATUS_STYLE: Record<Card3d['status'], stylex.StyleXStyles> = { up: s3.up, down: s3.down, none: s3.muted }
-// Gaya kartu = popup peta (map-float); semua teks lewat textContent
+// Gaya kartu = permukaan padat chrome peta (mf.float); semua teks lewat textContent
 const makeCardEl = (c: Card3d): HTMLDivElement => {
   const root = document.createElement('div')
   const box = document.createElement('div')
-  box.className = cls('nm-map-float', s3.box, t.caption)
+  box.className = cls('', mf.float, s3.box, t.caption)
   const add = (className: string, text: string) => { const d = document.createElement('div'); d.className = className; d.textContent = text; box.appendChild(d) }
   add(cls('', u.truncate, fw.title), c.name)
   add(cls('', t.micro, fw.title, STATUS_STYLE[c.status]), STATUS_ID[c.status])
@@ -242,7 +243,7 @@ const makePinEl = (p: Pin3d): HTMLButtonElement => {
 
 const makeRulerEl = (r: RulerLabel3d): HTMLDivElement => {
   const box = document.createElement('div')
-  box.className = cls('nm-map-float', t.micro, s3.ruler)
+  box.className = cls('', mf.float, mf.pill, t.micro, s3.ruler)
   box.textContent = r.text
   return box
 }
