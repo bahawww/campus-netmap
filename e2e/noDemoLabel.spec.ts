@@ -1,0 +1,16 @@
+// Pemilik (14 Des 2026): tidak ada tulisan atau keterangan "Data contoh" di seluruh UI. Server tes memakai sumber dummy,
+// jadi kalau pil status atau keterangan peta kembali menampilkannya, tes ini gagal.
+import { test, expect } from './fixtures'
+
+const PAGES = ['/', '/digital-twin', '/pemantauan', '/perangkat', '/alarm', '/laporan', '/log', '/akun', '/akses']
+
+for (const path of PAGES) {
+  test(`tanpa keterangan data contoh: ${path}`, async ({ page }) => {
+    await page.goto(path)
+    await page.waitForLoadState('networkidle')
+    await page.waitForTimeout(2000) // pil status muncul setelah sumber metrik diketahui (≤1,5 dtk)
+    await expect(page.getByText(/data contoh/i)).toHaveCount(0)
+    await expect(page.getByText(/^\s*Contoh\s*$/)).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /Status koneksi: Data contoh/ })).toHaveCount(0)
+  })
+}

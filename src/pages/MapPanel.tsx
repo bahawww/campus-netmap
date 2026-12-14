@@ -8,7 +8,6 @@ import type { ExpressionSpecification } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { DataState } from '../components/DataState'
-import { CONNECTION } from '../connection'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { CardListSkeleton } from '../components/Skeletons'
 import { Button } from '@astryxdesign/core/Button'
@@ -17,7 +16,6 @@ import { Panel } from '../components/Panel'
 import { useBaseStyle } from '../basemap'
 import { bbox, close } from '../geo'
 import { MAP } from '../mapPalette'
-import { useMetrics } from '../metrics/client'
 import { STATE_LABEL, countsText, type BState } from '../overview'
 import { useOverview } from '../overviewHooks'
 import { enterDelay } from '../formwork/styles'
@@ -100,7 +98,6 @@ function MapSkeleton() {
 export default function MapPanel({ className, xstyle }: { className?: string; xstyle?: stylex.StyleXStyles }) {
   const data = useDataStore((s) => s.data)
   const dataError = useDataStore((s) => s.error)
-  const dummy = useMetrics((s) => s.summary?.source === 'dummy')
   const ov = useOverview()
   const dark = useTheme((s) => s.dark)
   const pal = (dark ? MAP.dark : MAP.light)
@@ -208,7 +205,6 @@ export default function MapPanel({ className, xstyle }: { className?: string; xs
       footer={
         <>
           <span {...stylex.props(t.caption, s.muted)}>Klik gedung untuk membuka digital twin dengan gedung itu terpilih</span>
-          {dummy && <span {...stylex.props(t.caption, s.muted)}>{CONNECTION.demo.label}</span>}
         </>
       }
     >
