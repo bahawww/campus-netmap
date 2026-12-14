@@ -1,11 +1,9 @@
 // Anotasi seri availability yang datar (S11): garis "stabil ... sejak ..." menggantikan area kosong.
-import { pct } from './format'
+import { pct, time } from './format'
 import type { HourPoint } from './live'
 
-export const hhmm = (t: number) => {
-  const d = new Date(t)
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
-}
+// Jam:menit id-ID (pemisah titik), sama dengan jam di halaman lain
+export const hhmm = (t: number) => time(t)
 
 // Null bila data kurang dari 3 jam atau nilai terakhir belum stabil selama 3 jam berturut-turut
 export function flatNote(hours: readonly HourPoint[]): string | null {

@@ -70,27 +70,27 @@ function OverviewKpis() {
       {
         id: 'online',
         label: 'Perangkat normal',
-        value: p === null ? '-' : pct(p, Number.isInteger(p) ? 0 : 1),
+        value: p === null ? '—' : pct(p, Number.isInteger(p) ? 0 : 1),
         note: cn ? (cn.monitored ? `${num(cn.up)} dari ${num(cn.monitored)} terpantau` : 'Belum ada perangkat dipantau') : 'Memuat…',
       },
       {
         id: 'down',
         label: 'Mati',
-        value: cn ? cn.down : '-',
+        value: cn ? num(cn.down) : '—',
         tone: cn?.down ? 'down' : undefined,
         note: cn ? (cn.down ? 'Perangkat tidak merespons ping' : 'Semua perangkat terpantau merespons') : 'Memuat…',
       },
       {
         id: 'check',
         label: 'Peringatan',
-        value: ov ? check : '-',
+        value: ov ? num(check) : '—',
         tone: check ? 'warn' : undefined,
         note: 'Anomali atau latensi di atas target',
       },
       {
         id: 'twin',
         label: 'Gedung',
-        value: data ? data.buildings.length : '-',
+        value: data ? num(data.buildings.length) : '—',
         note: data ? `${num(floors)} lantai, ${num(data.rooms.features.length)} ruangan, ${num(data.devices.features.length)} perangkat` : 'Memuat…',
       },
     ]
