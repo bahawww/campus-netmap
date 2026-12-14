@@ -357,12 +357,14 @@ const s = stylex.create({
   tabs: { width: 'max-content', minWidth: '100%' },
   liveDot: { width: 8, height: 8, borderRadius: rad.pill, backgroundColor: net.up },
   filters: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: spacingVars['--spacing-2'] },
-  // Ponsel: satu baris chip yang digeser; ujung kanan diberi ruang supaya chip terakhir tidak tampak terpotong
+  // Ponsel: satu baris chip yang digeser
   chips: {
     display: 'flex', alignItems: 'center', gap: spacingVars['--spacing-2'], minWidth: 0,
     flexWrap: { default: 'wrap', [mq.phone]: 'nowrap' }, overflowX: { default: null, [mq.phone]: 'auto' },
     flex: { default: '0 1 auto', [mq.phone]: '1 1 100%' },
-    paddingInlineEnd: { default: null, [mq.phone]: spacingVars['--spacing-4'] }, scrollPaddingInline: { default: null, [mq.phone]: spacingVars['--spacing-4'] },
+    // Ponsel: baris chip memanjang sampai tepi layar (seperti iOS), jadi chip terpotong di tepi layar, bukan di tengah gutter
+    marginInline: { default: null, [mq.phone]: 'calc(var(--split-x) * -1)' },
+    paddingInline: { default: null, [mq.phone]: 'var(--split-x)' }, scrollPaddingInline: { default: null, [mq.phone]: 'var(--split-x)' },
   },
   keep: { display: 'inline-flex', flexShrink: 0 },
   // Daftar faset di popover tidak sampai ke bilah tab bawah ponsel
