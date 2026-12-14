@@ -776,6 +776,10 @@ export default function Access({ user }: { user?: string }) {
   const resetUserFilters = () => { setUserSearch(''); setUserRole('semua') }
 
   const disabledCount = users.filter((u) => u.disabled).length
+  const roleLabel = (r: Role) => {
+    const n = usersState.status === 'ready' ? users.filter((u) => u.role === r).length : 0
+    return n ? `${ROLE[r].label} ${n}` : ROLE[r].label
+  }
   const usersHeader = (
     <>
       <div {...stylex.props(st.listHead)}>
@@ -796,13 +800,17 @@ export default function Access({ user }: { user?: string }) {
         startIcon="search"
         onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); nav.focusList() } }}
       />
+      {/* Kolom daftar sempit (tablet): kontrol bergulir mendatar, label + jumlah tetap utuh */}
+      <div {...stylex.props(st.segScroll)}><div {...stylex.props(st.segMin)}>
       <SegmentedControl label="Filter peran pengguna" value={userRole} onChange={(v) => setUserRole(v as 'semua' | Role)} layout="fill">
-        {/* Angka hanya tampil setelah daftar termuat, supaya "Semua 0" tidak terbaca kosong saat memuat (H24) */}
-        <SegmentedControlItem value="semua" label={usersState.status === 'ready' ? `Semua ${users.length}` : 'Semua'} />
+        {/* Total sudah di kop daftar ("7 dari 7"). Angka per peran tampil setelah daftar termuat (H24) dan hanya bila > 0,
+            supaya empat segmen muat utuh di kolom daftar tablet 311px */}
+        <SegmentedControlItem value="semua" label="Semua" />
         {[...ROLES].reverse().map((r) => (
-          <SegmentedControlItem key={r} value={r} label={usersState.status === 'ready' ? `${ROLE[r].label} ${users.filter((u) => u.role === r).length}` : ROLE[r].label} />
+          <SegmentedControlItem key={r} value={r} label={roleLabel(r)} />
         ))}
       </SegmentedControl>
+      </div></div>
     </>
   )
 
@@ -1132,6 +1140,8 @@ const cLg = '@container (32rem <= width < 56rem)' // dua rentang yang saling lep
 const c3xl = '@container (width >= 48rem)'
 const c4xl = '@container (width >= 56rem)'
 const st = stylex.create({
+  segScroll: { overflowX: 'auto', scrollbarWidth: 'none', minWidth: 0 },
+  segMin: { minWidth: 'max-content' },
   fg: { color: c.fg },
   // Ponsel: kontrol Astryx setinggi 44px walau pointer tidak terdeteksi kasar (target sentuh WCAG 2.5.5)
 
