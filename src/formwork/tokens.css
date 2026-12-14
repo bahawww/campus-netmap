@@ -167,8 +167,8 @@
     backdrop-filter: var(--material-filter);
     border-color: var(--hairline);
   }
-  /* Popover, menu tarik-turun, daftar pilihan, kartu hover Astryx: material yang sama (permukaan Astryx = kelas semantik) */
-  :is(.astryx-popover, .astryx-dropdown-menu, .astryx-selector-popup, .astryx-hover-card) {
+  /* Popover, menu tarik-turun, daftar pilihan, kartu hover, dan palet perintah (dialog berlabel "Pencarian cepat", src/components/CommandPalette.tsx) Astryx: material yang sama. Scrim dialog tidak diblur. */
+  :is(.astryx-popover, .astryx-dropdown-menu, .astryx-selector-popup, .astryx-hover-card, .astryx-dialog[aria-label="Pencarian cepat"]) {
     background-color: var(--material-bg);
     -webkit-backdrop-filter: var(--material-filter);
     backdrop-filter: var(--material-filter);
@@ -217,10 +217,10 @@
     animation-timeline: scroll(self block);
   }
   @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-    .nm-material, .nm-map-float, :is(.astryx-popover, .astryx-dropdown-menu, .astryx-selector-popup, .astryx-hover-card) { background-color: var(--material-solid); }
+    .nm-material, .nm-map-float, :is(.astryx-popover, .astryx-dropdown-menu, .astryx-selector-popup, .astryx-hover-card, .astryx-dialog[aria-label="Pencarian cepat"]) { background-color: var(--material-solid); }
   }
   @media (prefers-reduced-transparency: reduce) {
-    .nm-material, .nm-map-float, :is(.astryx-popover, .astryx-dropdown-menu, .astryx-selector-popup, .astryx-hover-card) { background-color: var(--material-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+    .nm-material, .nm-map-float, :is(.astryx-popover, .astryx-dropdown-menu, .astryx-selector-popup, .astryx-hover-card, .astryx-dialog[aria-label="Pencarian cepat"]) { background-color: var(--material-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
   }
   @media print {
     .nm-material, .nm-map-float { background-color: var(--material-solid); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
