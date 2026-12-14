@@ -425,7 +425,7 @@ export function AddUser({ onDone, onCancel, refresh }: { onDone: () => void; onC
           <PasswordInput label="Kata sandi awal" name="pass" description="Minimal 8 karakter. Buat acak menyalin kata sandi ke clipboard." generate autoComplete="new-password" error={errs.pass} />
         </FormLayout>
         <div {...stylex.props(ux.ruleT, st.addFoot)}>
-          <Button type="submit" variant="primary" label="Tambah pengguna" xstyle={st.pill} />
+          <Button type="submit" variant="primary" label="Tambah pengguna" />
           <Button variant="ghost" label="Batal" onClick={onCancel} />
         </div>
       </form>
@@ -894,8 +894,6 @@ export default function Access({ user }: { user?: string }) {
             actions={usersState.status !== 'denied' && (
               <Button
                 variant={adding ? 'secondary' : 'primary'}
-                xstyle={st.pill}
-               
                 label="Tambah pengguna"
                 icon={<UserPlus aria-hidden="true" size={16} {...stylex.props(st.noShrink)} />}
                 isDisabled={usersState.status !== 'ready'}
@@ -1146,7 +1144,6 @@ const st = stylex.create({
   none: { display: 'none' },
   grow: { minWidth: 0, flex: 1 },
   selfStart: { alignSelf: 'flex-start' },
-  pill: { borderRadius: r.pill },
   col: { display: 'flex', flexDirection: 'column' },
   flexCol: { display: 'flex', flexDirection: 'column' },
   col2: { display: 'flex', flexDirection: 'column', gap: '0.5rem' },

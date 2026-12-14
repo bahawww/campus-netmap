@@ -11,7 +11,7 @@ import { TextInput } from '@astryxdesign/core/TextInput'
 import { Copy } from '../icons'
 import { authed } from '../live'
 import { toast } from '../toast'
-import { c, r } from '../styles/app.stylex'
+import { c } from '../styles/app.stylex'
 import { t, u, withClass } from '../styles/ui'
 
 interface Token { id: number; name: string; prefix: string; scope: 'read' | 'write'; created: number; expires: number | null; last_used: number | null }
@@ -114,7 +114,7 @@ export function AgentTokens({ viewer }: { viewer: boolean }) {
       <span {...stylex.props(st.form)}>
         <TextInput label="Nama token" placeholder="mis. Asisten di laptop" value={name} onChange={setName} onEnter={() => void create()} width={220} />
         <Selector label="Masa berlaku" variant="input" width={140} value={days} onChange={(v) => setDays(String(v))} options={DAYS} />
-        <Button variant="primary" label="Buat token" isDisabled={!name.trim() || busy} onClick={() => void create()} xstyle={st.pill} />
+        <Button variant="primary" label="Buat token" isDisabled={!name.trim() || busy} onClick={() => void create()} />
       </span>
       {viewer
         ? <p {...stylex.props(t.caption, st.muted)}>Peran viewer: token hanya bisa membaca peta.</p>
@@ -137,5 +137,4 @@ const st = stylex.create({
   item: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: '0.75rem', rowGap: '0.25rem', paddingBlock: '0.5rem' },
   name: { display: 'flex', alignItems: 'center', gap: '0.5rem', color: c.fg },
   form: { display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: '0.75rem' },
-  pill: { borderRadius: r.pill },
 })

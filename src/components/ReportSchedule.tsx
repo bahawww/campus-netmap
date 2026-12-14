@@ -9,7 +9,7 @@ import { authed } from '../live'
 import { toast } from '../toast'
 import { dateTime } from '../format'
 import { Send } from '../icons'
-import { c, r } from '../styles/app.stylex'
+import { c } from '../styles/app.stylex'
 import { fw, t } from '../styles/ui'
 
 type Freq = 'off' | 'weekly' | 'monthly'
@@ -68,7 +68,7 @@ export function ReportSchedule({ isOpen, onOpenChange }: { isOpen: boolean; onOp
           </SegmentedControl>
           <p {...stylex.props(t.caption, s.muted)}>{freq === 'off' ? 'Tidak ada kiriman.' : `${WHEN[freq]} WIB.`} {plan && !plan.telegram && 'Telegram belum diatur di server, jadi jadwal tersimpan tetapi belum terkirim.'} {!canEdit && 'Hanya editor yang bisa mengubah jadwal.'}</p>
           <div {...stylex.props(s.actions)}>
-            <Button variant="primary" label="Simpan jadwal" xstyle={s.pill} isLoading={busy} isDisabled={!canEdit} onClick={() => void save()} />
+            <Button variant="primary" label="Simpan jadwal" isLoading={busy} isDisabled={!canEdit} onClick={() => void save()} />
             <Button variant="ghost" label="Batal" onClick={() => onOpenChange(false)} />
           </div>
         </div>
@@ -87,7 +87,6 @@ const s = stylex.create({
   muted: { color: c.muted, margin: 0 },
   btn: { minWidth: '9rem', flexShrink: 0 },
   full: { width: '100%' },
-  pill: { borderRadius: r.pill },
   editor: { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.75rem', paddingInlineStart: '1.75rem' },
   actions: { display: 'flex', flexWrap: 'wrap', gap: '0.5rem' },
 })

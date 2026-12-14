@@ -203,7 +203,7 @@ export default function Account() {
           <div {...stylex.props(st.actions)}>
             <Button variant="secondary" label="Batal" onClick={() => toggle(false)} />
             {/* Aktif hanya bila ketiga isian valid (H25) */}
-            <Button type="submit" variant="primary" label="Ganti kata sandi" isDisabled={!pwValid} xstyle={st.pill} />
+            <Button type="submit" variant="primary" label="Ganti kata sandi" isDisabled={!pwValid} />
           </div>
         </form>
       </Dialog>
@@ -266,7 +266,6 @@ const st = stylex.create({
   okIcon: { color: c.success },
   form: { display: 'flex', flexDirection: 'column', gap: '1rem', padding: '1rem' },
   actions: { display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' },
-  pill: { borderRadius: r.pill },
   section: { display: 'flex', flexDirection: 'column', gap: '0.5rem' },
   sectionHead: { margin: 0, paddingInline: '1rem', color: c.muted },
   // Kartu padat (bukan kaca): permukaan, garis rambut, bayangan lembut. Garis antarbaris menjorok 16px dari kiri.
