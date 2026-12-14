@@ -25,6 +25,7 @@ import { fw, t, u, withClass } from '../styles/ui'
 import { Panel, RouterLink, StatusText } from '../components/Panel'
 import { num, pct, THIN_SP } from '../format'
 import { EmptyFigure } from '../components/EmptyFigure'
+import { dash } from './dashUi'
 
 const styles = stylex.create({
   shrink0: { flexShrink: 0 },
@@ -33,6 +34,7 @@ const styles = stylex.create({
   tabular: { fontVariantNumeric: 'tabular-nums' },
   minW0: { minWidth: 0 },
   nowrap: { whiteSpace: 'nowrap' },
+  wrap: { overflowWrap: 'anywhere' },
   col: { display: 'flex', flexDirection: 'column' },
   tabCol: { display: 'flex', flex: 1, flexDirection: 'column' },
   tabCol3: { display: 'flex', flex: 1, flexDirection: 'column', gap: '0.75rem' },
@@ -66,11 +68,9 @@ const styles = stylex.create({
   baseline: { display: 'flex', alignItems: 'baseline', gap: '0.75rem' },
   spofRow: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', paddingBlock: '0.5rem' },
   underlineHover: { textDecorationLine: { default: null, ':hover': { default: null, [bp.hover]: 'underline' } } },
-  section: { display: 'flex', flexDirection: 'column', gap: '1rem' },
-  sectionHead: { display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: '0.75rem' },
-  sectionTitles: { display: 'flex', minWidth: 0, flex: '1 1 16rem', flexDirection: 'column', gap: '0.125rem' },
-  range: { display: 'flex', width: { default: '100%', [bp.sm]: 'auto' } },
-  grid: { display: 'grid', gridTemplateColumns: { default: 'repeat(1, minmax(0, 1fr))', [bp.xl]: 'repeat(12, minmax(0, 1fr))' }, gap: '1rem' },
+  // Kontrol segmen tidak boleh menyusut: label terpilih ("24 jam") terpotong bila wadahnya menyempit
+  range: { display: 'flex', flexShrink: 0 },
+  grid: { display: 'grid', alignItems: 'flex-start', gridTemplateColumns: { default: 'repeat(1, minmax(0, 1fr))', [bp.xl]: 'repeat(12, minmax(0, 1fr))' }, gap: { default: '1rem', [bp.sm]: '1.5rem' } },
   span7: { gridColumn: { default: null, [bp.xl]: 'span 7 / span 7' } },
   span5: { gridColumn: { default: null, [bp.xl]: 'span 5 / span 5' } },
 })
@@ -105,7 +105,7 @@ export function RangeControl({ block = false }: { block?: boolean }) {
   }
 
   return (
-    <SegmentedControl value={urlRange} onChange={(v) => onChange(v as Range)} label="Rentang waktu" layout={block ? 'fill' : 'hug'}>
+    <SegmentedControl value={urlRange} onChange={(v) => onChange(v as Range)} label="Rentang waktu" size="sm" layout={block ? 'fill' : 'hug'}>
       {RANGE_OPTS.map((o) => <SegmentedControlItem key={o.value} value={o.value} label={o.label} />)}
     </SegmentedControl>
   )
@@ -134,24 +134,27 @@ export function ThroughputCard({ className, xstyle }: { className?: string; xsty
       xstyle={xstyle}
       title="Throughput router core"
       subtitle={RANGE_SUB[range]}
-      meta={
-        <SegmentedControl label="Arah trafik" size="sm" value={dir} onChange={(v) => setDir(v as 'both' | 'in' | 'out')}>
-          <SegmentedControlItem value="both" label="Keduanya" />
-          <SegmentedControlItem value="in" label="Unduh" />
-          <SegmentedControlItem value="out" label="Unggah" />
-        </SegmentedControl>
-      }
+      // Rentang waktu milik kartu ini (dulu judul bagian terpisah di luar kartu); arah trafik di atas grafik
+      meta={<span {...stylex.props(styles.range)}><RangeControl /></span>}
       footer={
         // Selagi memuat, strip footer sudah ada setinggi satu baris caption: kartu tidak memanjang saat data tiba (CLS)
         t ? <Meta xstyle={styles.tabular} items={[`Puncak ${num(t.peak.value, 1)}${THIN_SP}Gbps ${range === '7d' ? `hari ${t.peak.at}` : `pukul ${t.peak.at}`}`, 'Sumbu Y mulai dari 0']} />
           : <Skeleton width={224} height={16} radius={2} />
       }
     >
+      <span {...stylex.props(styles.range)}>
+        <SegmentedControl label="Arah trafik" size="sm" value={dir} onChange={(v) => setDir(v as 'both' | 'in' | 'out')}>
+          <SegmentedControlItem value="both" label="Keduanya" />
+          <SegmentedControlItem value="in" label="Unduh" />
+          <SegmentedControlItem value="out" label="Unggah" />
+        </SegmentedControl>
+      </span>
       {t ? (
         <div {...stylex.props(u.fadeIn)}>
           <AreaChart
             title="Throughput router core"
-            labels={t.labels}
+            // Jam dari server berupa "00", "02": tulis sebagai jam penuh agar formatnya sama dengan grafik ketersediaan
+            labels={t.labels.map((l) => (/^\d{2}$/.test(l) ? `${l}:00` : l))}
             series={series}
             unit={`${THIN_SP}Gbps`}
             height={220}
@@ -266,7 +269,7 @@ export function InfraPressureCard({ className, xstyle }: { className?: string; x
             {topLinks.map((l) => (
               <li key={l.id} {...stylex.props(styles.linkItem)}>
                 <div {...stylex.props(styles.between)}>
-                  <span {...stylex.props(styles.minW0, u.truncate, t.body, styles.fg)} title={l.name}>{l.name}</span>
+                  <span {...stylex.props(styles.minW0, styles.wrap, t.body, styles.fg)}>{l.name}</span>
                   <span {...stylex.props(styles.shrink0, styles.nowrap, t.body, styles.tabular, styles.fg, l.utilPct > LINK_WARN_PCT && fw.title)}><Ticker value={pct(l.utilPct, 0)} /></span>
                 </div>
                 <div {...stylex.props(styles.relative)}>
@@ -394,21 +397,12 @@ export function InfraPressureCard({ className, xstyle }: { className?: string; x
   )
 }
 
-// Bagian di Pemantauan: judul bagian dan rentang waktu, lalu dua kartu yang berdampingan mulai xl (7/5)
+// Bagian di Pemantauan: dua kartu berdampingan mulai xl (7/5, rasio sama dengan baris lain di halaman). Rentang waktu ada di kartu throughput.
 export function TrafficSection() {
   return (
-    <section aria-labelledby="trafik-kapasitas" {...stylex.props(styles.section)}>
-      <div {...stylex.props(styles.sectionHead)}>
-        <div {...stylex.props(styles.sectionTitles)}>
-          <h2 id="trafik-kapasitas" {...stylex.props(t.title, fw.title, styles.fg)}>Trafik dan kapasitas</h2>
-          <Text type="supporting" color="secondary">Throughput router core, utilisasi backbone, kapasitas port, dan titik tunggal.</Text>
-        </div>
-        <span {...stylex.props(styles.range)}><RangeControl block /></span>
-      </div>
-      <div {...stylex.props(styles.grid)}>
-        <ThroughputCard xstyle={styles.span7} />
-        <InfraPressureCard xstyle={styles.span5} />
-      </div>
+    <section aria-label="Trafik dan kapasitas" {...stylex.props(styles.grid)}>
+      <ThroughputCard xstyle={[dash.card, styles.span7] as unknown as stylex.StyleXStyles} />
+      <InfraPressureCard xstyle={[dash.card, styles.span5] as unknown as stylex.StyleXStyles} />
     </section>
   )
 }
