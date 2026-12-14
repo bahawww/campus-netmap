@@ -182,8 +182,8 @@ function PlanRow({ ctx, floor }: { ctx: EditorCtx; floor: { open: boolean; toggl
           { id: 'floor-tools', label: 'Stamp dan denah latar', onClick: floor.show },
         ]}
       /></span>
-      <span {...stylex.props(s.flex1)} />
-      {!ctx.bmode && <ToggleButton size="sm" label="Lantai" isPressed={floor.open} onPressedChange={floor.toggle} tooltip="Setelan lantai dan gedung" />}
+      {/* Lantai rata kanan; baris selebar isinya supaya tidak terpotong jadi "L…" */}
+      {!ctx.bmode && <span {...stylex.props(s.noShrink, s.pushEnd)}><ToggleButton size="sm" label="Lantai" isPressed={floor.open} onPressedChange={floor.toggle} tooltip="Setelan lantai dan gedung" /></span>}
     </div>
   )
 }
@@ -249,10 +249,11 @@ const s = stylex.create({
   contents: { display: 'contents' },
   card: { pointerEvents: 'auto' },
   topLeft: { display: 'flex', height: 52, alignItems: 'center', gap: '0.25rem', padding: '0.5rem' },
-  planRow: { marginTop: '0.5rem', display: 'flex', width: '100%', alignItems: 'center', gap: '0.25rem', padding: '0.25rem' },
+  // max-content (seperti barDesk): label tidak pernah terpotong; minWidth 100% menjaga lebar kolom 296 bila cukup
+  planRow: { marginTop: '0.5rem', display: 'flex', width: 'max-content', minWidth: '100%', alignItems: 'center', gap: '0.25rem', padding: '0.25rem' },
+  pushEnd: { marginLeft: 'auto' },
   compact: { display: 'flex', minHeight: '2.75rem', minWidth: 0, alignItems: 'center' },
   grow: { minWidth: 0, flex: 1 },
-  flex1: { flex: 1 },
   rel: { position: 'relative' },
   // z-10: kartu nm-map-float (efek kaca glass) membuat stacking context sendiri, jadi z-30 menu ⋮ dan konfirmasi terkurung di dalamnya
   z10: { zIndex: 10 },
