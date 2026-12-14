@@ -82,7 +82,6 @@ const styles = stylex.create({
   },
   maintIn: { marginInline: 'auto', maxWidth: 1440 },
   // Subjudul di luar PageHeader: PageHeader ringkas memotong subjudul di dua baris, padahal kalimatnya harus utuh
-  lede: { marginTop: '-0.5rem', maxWidth: '48rem', color: c.muted },
   form: { maxWidth: '40rem' },
 })
 
@@ -514,6 +513,7 @@ export default function Alarms({ id }: { id?: string }) {
           <PageHeader
             density="compact"
             title="Alarm & pemeliharaan"
+            subtitle="Daftar insiden dan penyebab utamanya. Alarm terbuka otomatis saat perangkat mati dan tertutup saat normal kembali."
             actions={
               // M5: selama alarm pertama belum tiba, angka diganti kerangka, bukan 0
               !initTried && now === 0 ? (
@@ -532,7 +532,6 @@ export default function Alarms({ id }: { id?: string }) {
               )
             }
           />
-          <p {...stylex.props(t.body, styles.lede)}>Daftar insiden dan penyebab utamanya. Alarm terbuka otomatis saat perangkat mati dan tertutup saat normal kembali.</p>
 
           {tab === 'aktif' && activeMaintWindows.length > 0 && (
             <div role="status">

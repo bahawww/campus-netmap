@@ -443,6 +443,7 @@ function UserDetail({ u, self, now, log, onDone }: { u: AuditUser; self: boolean
     <div {...stylex.props(st.pane, st.detail)}>
       <PageHeader
         as="h2"
+        size="detail"
         title={u.name}
         badge={
           <span {...stylex.props(st.badges)}>

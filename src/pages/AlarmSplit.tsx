@@ -185,6 +185,7 @@ function AlarmDetail({ alarm: a, all, edit, now, search, onDone, onManageMaint }
     <div data-pending={pend?.status} {...stylex.props(styles.detail)}>
       <PageHeader
         as="h2"
+        size="detail"
         title={name}
         badge={
           <span {...stylex.props(styles.badge, t.caption)}>

@@ -12,6 +12,7 @@ export const t = stylex.create({
   body: { fontSize: 'var(--text-body)', lineHeight: 'var(--text-body--line-height)' },
   bodyLg: { fontSize: 'var(--text-body-lg)', lineHeight: 'var(--text-body-lg--line-height)' },
   title: { fontSize: 'var(--text-title)', lineHeight: 'var(--text-title--line-height)', letterSpacing: 'var(--text-title--letter-spacing)' },
+  detail: { fontSize: 'var(--text-detail)', lineHeight: 'var(--text-detail--line-height)', letterSpacing: 'var(--text-detail--letter-spacing)' },
   page: { fontSize: 'var(--text-page)', lineHeight: 'var(--text-page--line-height)', letterSpacing: 'var(--text-page--letter-spacing)' },
   value: { fontSize: 'var(--text-value)', lineHeight: 'var(--text-value--line-height)', letterSpacing: 'var(--text-value--letter-spacing)' },
   wall: { fontSize: 'var(--text-wall)', lineHeight: 'var(--text-wall--line-height)', letterSpacing: 'var(--text-wall--letter-spacing)' },

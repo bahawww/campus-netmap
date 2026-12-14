@@ -679,6 +679,7 @@ export default function Laporan({ building }: { building?: string }) {
 
         <PageHeader
           as="h2"
+          size="detail"
           xstyle={styles.noPrintFlex}
           title={title}
           subtitle={period ? <>Periode {days} hari, {period}.</> : `Periode ${days} hari.`}

@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react'
 import { Heading } from '@astryxdesign/core/Heading'
-import { Text } from '@astryxdesign/core/Text'
 import * as stylex from '@stylexjs/stylex'
 import { bp, c } from '../styles/app.stylex'
-import { t, withClass } from '../styles/ui'
+import { fw, t, withClass } from '../styles/ui'
 
-// Header halaman kanonis: judul, subjudul satu baris, aksi rata kanan (turun ke bawah judul di layar sempit). Breadcrumb tetap di Shell (topbar).
+// Header halaman kanonis: judul 28 (30 di ponsel/tablet), subjudul 14 sekunder yang membungkus (tidak pernah dipotong), aksi rata kanan
+// (turun ke bawah judul di layar sempit). Ukuran judul tidak ikut level semantik: h1/h2 hanya struktur, size='detail' = judul panel detail 20.
+// Breadcrumb tetap di Shell (topbar).
 export function PageHeader({
   title,
   badge,
@@ -15,6 +16,7 @@ export function PageHeader({
   xstyle,
   as = 'h1',
   density,
+  size = 'page',
 }: {
   title: ReactNode
   badge?: ReactNode
@@ -23,10 +25,11 @@ export function PageHeader({
   className?: string
   xstyle?: stylex.StyleXStyles
   as?: 'h1' | 'h2' // panel terbelah: h1 dipegang daftar, judul detail jadi h2
-  density?: 'compact' // pita di atas panel terbelah (SplitPane band): skala judul sama, subjudul maks dua baris, jarak rapat
+  density?: 'compact' // pita di atas panel terbelah (SplitPane band): skala judul sama, jarak rapat
+  size?: 'page' | 'detail' // detail: judul panel detail di halaman terbelah (nama perangkat, alarm, pengguna)
 }) {
   const compact = density === 'compact'
-  const heading = <Heading level={as === 'h2' ? 2 : 1} weight="semibold" xstyle={s.heading}>{title}</Heading>
+  const heading = <Heading level={as === 'h2' ? 2 : 1} weight="semibold" xstyle={[s.heading, size === 'detail' ? t.detail : t.page, fw.title]}>{title}</Heading>
   return (
     <header {...withClass(className, stylex.props(s.header, compact ? s.headerCompact : s.headerRoomy, xstyle))}>
       {/* Blok judul mengisi sisa baris (basis 16rem): subjudul panjang membungkus di bawah judul, aksi tetap di kanan sampai wadah terlalu sempit */}
@@ -37,9 +40,7 @@ export function PageHeader({
             {badge}
           </div>
         ) : heading}
-        {subtitle && (compact
-          ? <div {...stylex.props(s.clamp2, t.body, s.muted)} title={typeof subtitle === 'string' ? subtitle : undefined}>{subtitle}</div>
-          : <Text as="div" type="supporting" color="secondary">{subtitle}</Text>)}
+        {subtitle && <div {...stylex.props(t.body, s.sub)}>{subtitle}</div>}
       </div>
       {/* Pita ringkas di bawah sm: aksi turun selebar penuh dan isinya merentang (D8: kontrol segmen selebar penuh) */}
       {actions && <div {...withClass(compact && 'nm-fill-kids', stylex.props(s.actions, compact && s.actionsCompact))}>{actions}</div>}
@@ -56,8 +57,7 @@ const s = stylex.create({
   titlesCompact: { gap: 0 },
   titlesRoomy: { gap: '0.25rem' },
   badge: { display: 'flex', minWidth: 0, flexWrap: 'wrap', alignItems: 'center', columnGap: '0.75rem', rowGap: '0.25rem' },
-  clamp2: { WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', display: '-webkit-box', overflow: 'hidden' },
-  muted: { color: c.muted },
+  sub: { color: c.muted, overflowWrap: 'break-word' },
   actions: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' },
   actionsCompact: { flexBasis: { default: null, [bp.maxSm]: '100%' } },
 })

@@ -19,7 +19,6 @@ import { useDataStore } from '../dataStore'
 import { authed } from '../live'
 import { devicePath, navigate, useQueryState } from '../router'
 import { c, mq, net } from '../styles/app.stylex'
-import { t } from '../styles/ui'
 import { EmptyFigure } from '../components/EmptyFigure'
 import { ChevronDown, Download, Play, Search, X } from '../icons'
 
@@ -189,7 +188,7 @@ export default function Logs() {
       <div {...stylex.props(s.page)}>
         <PageHeader
           title="Log"
-          subtitle={<span {...stylex.props(t.body, s.sub)}>Syslog perangkat dan aktivitas pengguna di satu tempat.</span>}
+          subtitle="Syslog perangkat dan aktivitas pengguna di satu tempat."
           actions={<>
             <ToggleButton
               label={liveOn ? 'Live aktif' : 'Live'}
@@ -324,7 +323,6 @@ export default function Logs() {
 const s = stylex.create({
   // Ponsel/tablet: kontrol setinggi 44px (target sentuh) walau peramban tidak melaporkan pointer kasar
   page: { display: 'flex', flexDirection: 'column', gap: spacingVars['--spacing-4'], minWidth: 0 },
-  sub: { color: c.muted },
   liveBtn: { borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-border'] },
   liveBtnOn: { borderColor: net.up, color: c.fg },
   liveDot: { width: 8, height: 8, borderRadius: 999, backgroundColor: net.up },
