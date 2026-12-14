@@ -43,7 +43,7 @@ const s = stylex.create({
   solid: { borderWidth: 1, borderStyle: 'solid', borderColor: c.border, backgroundColor: 'var(--color-background-surface)', boxShadow: r.float },
   north: { borderRadius: r.pill, position: 'absolute', top: '0.75rem', right: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.25rem', paddingInline: '0.625rem', paddingBlock: '0.25rem', color: c.muted },
   inlineBlock: { display: 'inline-block' },
-  tip: { borderRadius: 'var(--radius-control)', pointerEvents: 'none', position: 'absolute', zIndex: 10, display: 'flex', maxWidth: '15rem', flexDirection: 'column', gap: '0.125rem', paddingInline: '0.75rem', paddingBlock: '0.5rem' },
+  tip: { borderRadius: r.tile, pointerEvents: 'none', position: 'absolute', zIndex: 10, display: 'flex', maxWidth: '15rem', flexDirection: 'column', gap: '0.125rem', paddingInline: '0.75rem', paddingBlock: '0.5rem' },
   fg: { color: c.fg },
   box: { containerType: 'inline-size' },
   // Dua kolom bila tiap baris muat; garis rambut ada di atas SETIAP baris dan clip-path memangkas 1px teratas daftar,

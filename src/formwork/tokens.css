@@ -70,9 +70,9 @@
   /* Bentuk */
   --radius-card: 18px;
   --radius-tile: 12px;
-  --radius-control: 10px;
-  --radius-ctl: var(--radius-control);
+  --radius-ctl: 10px;
   --radius-pill: 980px;
+  /* Bentuk: kartu 18, ubin/popover/menu 12, kontrol/baris/isian 10, pil 980. Satu-satunya definisi; app memakai r.* (app.stylex.ts). */
 
   /* Garis rambut: satu warna transparan, terbaca di atas halaman maupun kartu */
   --hairline: light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.1));
@@ -308,6 +308,9 @@
 
 /* M3 tab-glide: garis bawah tab Astryx diluncurkan oleh src/components/Glide.tsx (WAAPI transform pada
    .astryx-tab-indicator bawaan). Tidak ada gaya bawaan yang ditimpa. */
+
+/* Radius Astryx dipetakan ke token app: Card/Section = kartu 18, kontrol = 10, jempol bersegmen = 8 (10 - sisipan 2). */
+[data-astryx-theme] { --radius-container: var(--radius-card); --radius-element: var(--radius-ctl); --radius-inner: calc(var(--radius-ctl) - 2px); }
 
 /* Layar sentuh: semua ukuran kontrol Astryx 44 px (target sentuh WCAG 2.5.5). Dipasang di [data-astryx-theme], elemen yang sama
    tempat tema menaruh --size-element-*; tanpa layer supaya menang atas @layer astryx-theme (di :root kalah oleh pewarisan). */

@@ -173,7 +173,7 @@ export function AttentionPanel({ className, xstyle }: { className?: string; xsty
 export default function Overview() {
   return (
     <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Ringkasan' }]}>
-      <div {...stylex.props(s.page, dash.page)}>
+      <div {...stylex.props(s.page)}>
         <PageHeader title="Ringkasan kampus" subtitle="Status gedung, lantai, ruangan, dan perangkat jaringan kampus saat ini." />
 
         {/* L2: tidak ada banner error halaman; setiap kartu menampilkan error dan Coba lagi-nya sendiri lewat DataState */}

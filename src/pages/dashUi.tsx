@@ -1,26 +1,22 @@
 // Primitif dasbor Ringkasan + Pemantauan (hanya dipakai dua halaman ini): ubin KPI berkartu, daftar berkelompok gaya iOS
 // (baris inset, garis rambut yang mulai setelah lead, chevron), dan gaya kartu 18px untuk Panel bersama.
-// Semua warna lewat token peran; radius dan bayangan memakai var tema dengan cadangan (token tema digabung belakangan).
+// Semua warna lewat token peran; radius lewat r.* (kartu 18 / ubin 12 / kontrol 10), sama dengan Card Astryx di semua halaman.
 import type { MouseEvent, ReactNode } from 'react'
 import * as stylex from '@stylexjs/stylex'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { ChevronRight } from '../icons'
 import { onLinkClick } from '../router'
-import { bp, c, motion } from '../styles/app.stylex'
+import { bp, c, motion, r } from '../styles/app.stylex'
 import { fw, t } from '../styles/ui'
 import { Ticker } from '../components/Row'
 
-const RADIUS_CARD = 'var(--radius-card)'
-const RADIUS_TILE = 'var(--radius-tile)'
 const SHADOW_1 = 'var(--shadow-1)'
 
 export const dash = stylex.create({
-  // Akar halaman: Card Astryx di dalam Panel membaca --radius-container; di dua halaman ini kartu = 18px
-  page: { '--radius-container': RADIUS_CARD },
   // Pembungkus Panel (xstyle): bayangan lembut + radius sama dengan Card di dalamnya. Tema gelap: bayangan nyaris tak terlihat, permukaan + garis rambut yang bekerja
-  card: { borderRadius: RADIUS_CARD, boxShadow: SHADOW_1 },
+  card: { borderRadius: r.card, boxShadow: SHADOW_1 },
   // Kotak dalam kartu (peta): 12px
-  tile: { borderRadius: RADIUS_TILE },
+  tile: { borderRadius: r.tile },
 })
 
 export type Tone = 'down' | 'warn' | 'up' | 'neutral'
@@ -57,7 +53,7 @@ const k = stylex.create({
     minWidth: 0,
     flexDirection: 'column',
     gap: '0.25rem',
-    borderRadius: RADIUS_CARD,
+    borderRadius: r.card,
     borderWidth: 1,
     borderStyle: 'solid',
     borderColor: c.border,
@@ -168,7 +164,7 @@ const g = stylex.create({
     minHeight: '2.75rem',
     alignItems: 'center',
     gap: '0.75rem',
-    borderRadius: 'var(--radius-control)',
+    borderRadius: r.ctl,
     paddingInline: '0.5rem',
     paddingBlock: '0.625rem',
     color: c.fg,

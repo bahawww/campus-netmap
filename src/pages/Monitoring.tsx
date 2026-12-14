@@ -340,7 +340,7 @@ function Monitoring({ data }: { data: Data }) {
 
   return (
     <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Pemantauan' }]} mobileActions={exportBtn}>
-      <div {...stylex.props(styles.page, dash.page, t.body)}>
+      <div {...stylex.props(styles.page, t.body)}>
         {/* Satu aksi sekunder per area: tautan ke alarm dan perangkat ada di kartu masing-masing, bukan di header */}
         <PageHeader
           title="Pemantauan telemetri"

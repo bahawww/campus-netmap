@@ -6,7 +6,7 @@ import { IconButton } from '@astryxdesign/core/IconButton'
 import { Popover } from '@astryxdesign/core/Popover'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { Timestamp } from '@astryxdesign/core/Timestamp'
-import { colorVars, radiusVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex'
+import { colorVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex'
 import * as stylex from '@stylexjs/stylex'
 import { alarmAction, useAlarms } from '../alarms'
 import { useMe } from '../collab'
@@ -183,7 +183,7 @@ const s = stylex.create({
   },
   past: {
     display: 'flex', width: '100%', gap: spacingVars['--spacing-2'], paddingBlock: spacingVars['--spacing-2'], paddingInline: spacingVars['--spacing-3'],
-    borderWidth: 0, textAlign: 'left', cursor: 'pointer', font: 'inherit', borderRadius: radiusVars['--radius-inner'],
+    borderWidth: 0, textAlign: 'left', cursor: 'pointer', font: 'inherit', borderRadius: r.ctl,
     backgroundColor: { default: 'transparent', ':hover': colorVars['--color-background-muted'] },
     outlineColor: colorVars['--color-accent'], outlineOffset: -2,
   },

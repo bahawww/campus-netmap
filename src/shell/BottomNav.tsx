@@ -127,12 +127,12 @@ const s = stylex.create({
   subPlain: { paddingBottom: '1rem' },
   lgHide: { display: { default: null, [bp.lg]: 'none' } },
   // Kontrol bersegmen gaya iOS: trek abu 12%, jempol putih berbayang
-  seg: { display: 'inline-flex', borderRadius: mat.radiusCtl, backgroundColor: mat.fieldFill, padding: 2 },
+  seg: { display: 'inline-flex', borderRadius: r.ctl, backgroundColor: mat.fieldFill, padding: 2 },
   sub: {
     display: 'inline-flex',
     height: { default: '2rem', [bp.coarse]: '2.75rem' },
     alignItems: 'center',
-    borderRadius: 'calc(var(--radius-control) - 2px)',
+    borderRadius: r.inset,
     paddingInline: '1rem',
     textDecoration: 'none',
     transitionProperty: 'color, background-color, box-shadow',

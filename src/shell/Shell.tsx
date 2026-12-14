@@ -8,7 +8,7 @@ import { Button } from '@astryxdesign/core/Button'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { Popover } from '@astryxdesign/core/Popover'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
-import { colorVars, radiusVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex'
+import { colorVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex'
 import * as stylex from '@stylexjs/stylex'
 import { Tooltip } from '@astryxdesign/core/Tooltip'
 import { Kbd } from '@astryxdesign/core/Kbd'
@@ -267,7 +267,7 @@ const menu = stylex.create({
     gap: spacingVars['--spacing-2'],
     minHeight: { default: 32, '@media (pointer: coarse)': 44 },
     paddingInline: spacingVars['--spacing-2'],
-    borderRadius: radiusVars['--radius-inner'],
+    borderRadius: r.ctl,
     color: colorVars['--color-text-primary'],
     textDecoration: 'none',
     backgroundColor: { default: null, ':hover': colorVars['--color-background-muted'] },
@@ -802,12 +802,12 @@ const sh = stylex.create({
   hideMd: { display: { default: null, [bp.maxMd]: 'none' } },
   showSmOnly: { display: { default: null, [bp.sm]: 'none' } },
   overlay: { position: 'fixed', inset: 0, zIndex: 50, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', backgroundColor: 'color-mix(in srgb, black 24%, transparent)', paddingInline: '1rem', paddingTop: '15vh' },
-  palBox: { width: '100%', maxWidth: '40rem', padding: '0.75rem', boxSizing: 'border-box', borderRadius: mat.radiusCard, borderWidth: 1, borderStyle: 'solid', borderColor: mat.hairline, backgroundColor: mat.card, boxShadow: mat.shadowFloat },
+  palBox: { width: '100%', maxWidth: '40rem', padding: '0.75rem', boxSizing: 'border-box', borderRadius: r.tile, borderWidth: 1, borderStyle: 'solid', borderColor: mat.hairline, backgroundColor: mat.card, boxShadow: mat.shadowFloat },
   palInput: {
     height: '2.5rem',
     width: '100%',
     boxSizing: 'border-box',
-    borderRadius: mat.radiusCtl,
+    borderRadius: r.ctl,
     borderWidth: 0,
     backgroundColor: mat.fieldFill,
     paddingInline: '0.75rem',
@@ -818,7 +818,7 @@ const sh = stylex.create({
   railBadge: { position: 'absolute', top: '-0.375rem', left: '0.75rem', boxShadow: '0 0 0 2px var(--color-bg)', minWidth: '1rem', borderRadius: r.pill, backgroundColor: c.errorFill, paddingInline: '0.25rem', textAlign: 'center', lineHeight: '1rem', color: c.onFill, fontVariantNumeric: 'tabular-nums' },
   count: { color: c.muted, fontVariantNumeric: 'tabular-nums' },
   brandBar: { boxSizing: 'border-box', display: 'flex', height: '3.25rem', flexShrink: 0, alignItems: 'center', paddingInline: '0.5rem' },
-  brandBtn: { display: 'inline-flex', minWidth: 0, cursor: { default: 'pointer', ':disabled': 'default' }, alignItems: 'center', gap: '0.625rem', borderRadius: mat.radiusCtl, textAlign: 'left' },
+  brandBtn: { display: 'inline-flex', minWidth: 0, cursor: { default: 'pointer', ':disabled': 'default' }, alignItems: 'center', gap: '0.625rem', borderRadius: r.ctl, textAlign: 'left' },
   brandHover: { backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: mat.fieldFill } } },
   brandName: { fontSize: 15, lineHeight: '18px', fontWeight: 600, letterSpacing: '-0.01em', color: c.fg, whiteSpace: 'nowrap' },
   brandSub: { fontSize: 12, lineHeight: '16px', color: c.muted, whiteSpace: 'nowrap' },
@@ -839,7 +839,7 @@ const sh = stylex.create({
     cursor: 'pointer',
     alignItems: 'center',
     gap: '0.5rem',
-    borderRadius: mat.radiusCtl,
+    borderRadius: r.ctl,
     borderWidth: 0,
     backgroundColor: mat.fieldFill,
     paddingRight: '0.375rem',
@@ -860,7 +860,7 @@ const sh = stylex.create({
     alignItems: 'center',
     justifyContent: { default: null, [bp.maxMd]: 'center' },
     gap: '0.5rem',
-    borderRadius: { default: mat.radiusCtl, [bp.maxMd]: r.pill },
+    borderRadius: { default: r.ctl, [bp.maxMd]: r.pill },
     borderWidth: 0,
     fontSize: 14,
     backgroundColor: { default: mat.fieldFill, [bp.maxMd]: { default: 'transparent', ':active': mat.fieldFill } },
@@ -888,7 +888,7 @@ const sh = stylex.create({
   pillErr: { color: { default: c.error, ':hover': { default: null, [bp.hover]: c.fg } } },
   rsv: { display: 'grid', '::after': { content: 'var(--rsv-label)', visibility: 'hidden', gridColumnStart: 1, gridRowStart: 1, display: { default: null, [bp.maxSm]: 'none' } } },
   cell: { gridColumnStart: 1, gridRowStart: 1 },
-  pop: { position: 'absolute', top: '100%', right: { default: 0, [bp.lg]: 'auto' }, left: { default: null, [bp.lg]: 0 }, zIndex: 40, marginTop: '0.5rem', width: '18rem', maxWidth: 'calc(100vw - 24px)', borderRadius: r.card, borderWidth: 1, borderStyle: 'solid', borderColor: c.border, backgroundColor: c.bg, padding: '1rem', color: c.fg, boxShadow: `0 0 transparent, 0 0 transparent, 0 0 transparent, 0 0 transparent, ${r.float}` },
+  pop: { position: 'absolute', top: '100%', right: { default: 0, [bp.lg]: 'auto' }, left: { default: null, [bp.lg]: 0 }, zIndex: 40, marginTop: '0.5rem', width: '18rem', maxWidth: 'calc(100vw - 24px)', borderRadius: r.tile, borderWidth: 1, borderStyle: 'solid', borderColor: c.border, backgroundColor: c.bg, padding: '1rem', color: c.fg, boxShadow: `0 0 transparent, 0 0 transparent, 0 0 transparent, 0 0 transparent, ${r.float}` },
   popHead: { marginBottom: '0.75rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', paddingBottom: '0.5rem' },
   desc: { marginBottom: '0.75rem', color: c.muted },
   dl: { display: 'flex', flexDirection: 'column', gap: '0.5rem' },

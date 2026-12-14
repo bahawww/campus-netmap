@@ -129,7 +129,7 @@ const s = stylex.create({
     boxSizing: 'border-box',
     padding: '0.75rem',
     paddingLeft: '0.875rem',
-    borderRadius: mat.radiusCard,
+    borderRadius: r.card,
     borderWidth: 1,
     borderStyle: 'solid',
     borderColor: mat.hairline,
