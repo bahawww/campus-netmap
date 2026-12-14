@@ -11,6 +11,7 @@ import { ToggleButton } from '@astryxdesign/core/ToggleButton'
 import { colorVars, radiusVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex'
 import * as stylex from '@stylexjs/stylex'
 import Shell from '../shell/Shell'
+import { PageHeader } from '../components/PageHeader'
 import { usePhone } from '../shell/phone'
 import { FacetList } from '../components/FacetList'
 import { useMe } from '../collab'
@@ -164,16 +165,14 @@ export default function Logs() {
   return (
     <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Log' }]}>
       <div {...stylex.props(s.page)}>
-        <header {...stylex.props(s.head)}>
-          <div>
-            <h1 {...stylex.props(s.h1)}>Log</h1>
-            <p {...stylex.props(s.sub)}>Syslog perangkat dan aktivitas pengguna di satu tempat.</p>
-          </div>
-          <div {...stylex.props(s.headActions)}>
+        <PageHeader
+          title="Log"
+          subtitle="Syslog perangkat dan aktivitas pengguna di satu tempat."
+          actions={<>
             <ToggleButton label="Live" size="sm" isPressed={live && !at} isDisabled={!!at} onPressedChange={setLive} icon={<span aria-hidden="true" {...stylex.props(s.liveDot, live && !at && s.liveOn)} />} />
             <Button label="Ekspor" size="sm" variant="secondary" icon={<Download aria-hidden="true" width={16} height={16} />} isDisabled={tab === 'perangkat' ? dev.stale || !rows.length : aud.stale || !auditRows.length} onClick={exportCsv} />
-          </div>
-        </header>
+          </>}
+        />
 
         {admin && (
           <SegmentedControl label="Sumber log" size="sm" value={tab} onChange={(v) => { setTab(v as Tab); setSelected(null) }}>
@@ -263,11 +262,8 @@ export default function Logs() {
 }
 
 const s = stylex.create({
-  page: { display: 'flex', flexDirection: 'column', gap: spacingVars['--spacing-3'], maxWidth: 1280, marginInline: 'auto', minWidth: 0 },
-  head: { display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: spacingVars['--spacing-2'] },
-  h1: { margin: 0, fontSize: 24, fontWeight: 600, color: colorVars['--color-text-primary'] },
+  page: { display: 'flex', flexDirection: 'column', gap: spacingVars['--spacing-3'], minWidth: 0 },
   sub: { margin: 0, color: colorVars['--color-text-secondary'] },
-  headActions: { display: 'flex', gap: spacingVars['--spacing-2'] },
   liveDot: { width: 8, height: 8, borderRadius: 999, backgroundColor: net.none },
   liveOn: { backgroundColor: net.up },
   filters: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: spacingVars['--spacing-2'] },
