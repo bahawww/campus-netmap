@@ -417,7 +417,7 @@ function StatusPill() {
   if (conn.key === 'demo' || (pending && !lastLabel)) return null
 
   return (
-    <div ref={wrapRef} {...stylex.props(sh.rel)}>
+    <div ref={wrapRef} data-pill {...stylex.props(sh.rel)}>
       <button
         // native: pemicu popover status, jangkarnya triggerRef untuk fokus
         ref={triggerRef}
@@ -729,10 +729,10 @@ export function ShellFrame({ children }: { children: ReactNode }) {
               {sub && <SubSwitch inset={!!bleed} />}
               {/* Revisi desktop: baris atas konten memegang status Live dan aksi halaman (dulu di topbar) */}
               {!phone && (
-                <div {...stylex.props(sh.topRow, bleed ? sh.topRowBleed : sh.topRowGap, bleed && u.ruleB)}>
+                <div data-toprow {...stylex.props(sh.topRow, bleed ? sh.topRowBleed : sh.topRowGap, bleed && u.ruleB)}>
                   <StatusPill />
                   <span {...stylex.props(sh.grow)} />
-                  <span ref={setActionsEl} {...stylex.props(sh.actions)} />
+                  <span ref={setActionsEl} data-actions {...stylex.props(sh.actions)} />
                 </div>
               )}
               {/* Pembungkus flex: di ponsel saat ada sub-menu; di desktop untuk halaman penuh supaya peta mengisi sisa tinggi di bawah baris atas */}

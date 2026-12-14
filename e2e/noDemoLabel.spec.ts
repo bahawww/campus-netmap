@@ -12,5 +12,9 @@ for (const path of PAGES) {
     await expect(page.getByText(/data contoh/i)).toHaveCount(0)
     await expect(page.getByText(/^\s*Contoh\s*$/)).toHaveCount(0)
     await expect(page.getByRole('button', { name: /Status koneksi: Data contoh/ })).toHaveCount(0)
+    // Pil hilang = baris atas desktop tanpa aksi tidak boleh tinggal sebagai celah kosong di atas judul
+    const emptyRowShown = await page.evaluate(() => [...document.querySelectorAll('[data-toprow]')].some((r) =>
+      r.getBoundingClientRect().height > 0 && !r.querySelector('[data-pill]') && !r.querySelector('[data-actions]')?.childElementCount))
+    expect(emptyRowShown).toBe(false)
   })
 }
