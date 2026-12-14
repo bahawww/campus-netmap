@@ -520,7 +520,7 @@ function ThemeToggle() {
   return (
     <Tooltip content={label}>
       <span {...stylex.props(sh.circle)}>
-        <IconButton label={label} variant="ghost" size="sm" icon={<I aria-hidden="true" {...stylex.props(sh.sz18)} />} onClick={() => setMode(dark ? 'light' : 'dark')} />
+        <IconButton label={label} variant="ghost" size="md" icon={<I aria-hidden="true" {...stylex.props(sh.sz18)} />} onClick={() => setMode(dark ? 'light' : 'dark')} />
       </span>
     </Tooltip>
   )
@@ -785,7 +785,8 @@ const sh = stylex.create({
   tab: { fontVariantNumeric: 'tabular-nums' },
   grow: { flex: 1 },
   sz16: { width: '1rem', height: '1rem' },
-  sz18: { width: '1.125rem', height: '1.125rem' },
+  // Ikon navigasi/kontrol bilah: 20 px (inline 16)
+  sz18: { width: '1.25rem', height: '1.25rem' },
   accent: { color: c.accent },
   // Tombol ikon bundar 32 px (44 px di layar sentuh): tema, lonceng, cari ponsel
   circle: { display: 'inline-flex', borderRadius: r.pill, overflow: 'hidden' },

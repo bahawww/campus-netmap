@@ -1,5 +1,5 @@
 // Notifikasi F: lonceng di topbar. Desktop popover, ponsel bottom sheet. Alarm kritis juga tampil sebagai kapsul di bilah atas (CriticalAlarm.tsx).
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { BottomSheet } from '@astryxdesign/core/BottomSheet'
 import { Button } from '@astryxdesign/core/Button'
 import { IconButton } from '@astryxdesign/core/IconButton'
@@ -77,10 +77,13 @@ function Panel({ onNavigate, phone }: { onNavigate: () => void; phone: boolean }
   const rows = items.filter((n) => inTab(n, tab))
   const todo = rows.filter((n) => needsAction(n, active))
   const past = rows.filter((n) => !needsAction(n, active))
+  // Fokus awal di judul, bukan di "Tandai semua dibaca": Enter/Spasi kedua tidak boleh menandai semuanya tanpa sengaja
+  const heading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => { if (!phone) heading.current?.focus() }, [phone])
   return (
     <div {...stylex.props(s.panel, phone && s.sheet)}>
       <div {...stylex.props(s.head)}>
-        <h2 {...stylex.props(s.h)}>Notifikasi</h2>
+        <h2 ref={heading} tabIndex={-1} {...stylex.props(s.h)}>Notifikasi</h2>
         <Button size="sm" variant="ghost" label="Tandai semua dibaca" isDisabled={!items.some((n) => !n.read)} onClick={() => markRead('all')} />
       </div>
       <div {...stylex.props(s.tabs)}>
@@ -131,7 +134,7 @@ export function NotificationBell() {
   const trigger = (
     <span {...stylex.props(s.bell)}>
       <span {...stylex.props(s.circle)}>
-        <IconButton label={label} variant="ghost" size={phone ? 'lg' : 'sm'} icon={<Bell aria-hidden="true" {...stylex.props(s.bellIcon)} />} onClick={phone ? () => setOpen(true) : undefined} />
+        <IconButton label={label} variant="ghost" size={phone ? 'lg' : 'md'} icon={<Bell aria-hidden="true" {...stylex.props(s.bellIcon)} />} onClick={phone ? () => setOpen(true) : undefined} />
       </span>
       {unread > 0 && <span aria-hidden="true" {...stylex.props(s.badge)}>{unread > 99 ? '99+' : unread}</span>}
     </span>
@@ -149,7 +152,7 @@ export function NotificationBell() {
     )
   }
   return (
-    <Popover label="Notifikasi" placement="below" alignment="end" width={400} isOpen={open} onOpenChange={setOpen} hasCloseButton={false}
+    <Popover label="Notifikasi" placement="below" alignment="end" width={400} isOpen={open} onOpenChange={setOpen} hasCloseButton={false} hasAutoFocus={false}
       content={open && <Panel phone={false} onNavigate={() => setOpen(false)} />}>
       {trigger}
     </Popover>
@@ -157,7 +160,7 @@ export function NotificationBell() {
 }
 
 const s = stylex.create({
-  bellIcon: { width: '1.125rem', height: '1.125rem' },
+  bellIcon: { width: '1.25rem', height: '1.25rem' },
   bell: { position: 'relative', display: 'inline-flex' },
   // Lingkaran 32 px (44 px di layar sentuh), sama dengan tombol tema dan avatar
   circle: { display: 'inline-flex', borderRadius: r.pill, overflow: 'hidden' },
@@ -170,7 +173,7 @@ const s = stylex.create({
   panel: { display: 'flex', flexDirection: 'column', minHeight: 0 },
   sheet: { height: '100%' },
   head: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: spacingVars['--spacing-2'], paddingInline: spacingVars['--spacing-3'], paddingBlock: spacingVars['--spacing-1'] },
-  h: { margin: 0, fontSize: 15, fontWeight: 600, color: colorVars['--color-text-primary'] },
+  h: { margin: 0, fontSize: 'var(--text-title)', lineHeight: 'var(--text-title--line-height)', fontWeight: 600, color: colorVars['--color-text-primary'], outlineStyle: 'none' },
   tabs: { paddingInline: spacingVars['--spacing-3'], paddingBottom: spacingVars['--spacing-2'] },
   scroll: { overflowY: 'auto', maxHeight: 'min(440px, 60dvh)', borderTopWidth: 1, borderTopStyle: 'solid', borderTopColor: colorVars['--color-border'] },
   scrollSheet: { flex: 1, minHeight: 0, maxHeight: 'none' },
