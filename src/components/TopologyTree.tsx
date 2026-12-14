@@ -1,10 +1,9 @@
 // Topologi B (pola UniFi): pohon atas-bawah dari gateway di kanvas yang bisa digeser dan di-zoom, gedung lain dilipat
-// selama sorot aktif, panel detail bertab (ponsel: bottom sheet). Mode simulasi: klik perangkat atau kabel untuk
+// selama sorot aktif, panel detail bertab (ponsel: panel sebaris di bawah kanvas, tanpa scrim). Mode simulasi: klik perangkat atau kabel untuk
 // menganggapnya mati. Jumlah klien tidak digambar: belum ada sumber datanya.
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { BaseEdge, EdgeLabelRenderer, Handle, Position, ReactFlow, ReactFlowProvider, useReactFlow, type Edge, type EdgeProps, type Node, type NodeProps } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { BottomSheet } from '@astryxdesign/core/BottomSheet'
 import { Button } from '@astryxdesign/core/Button'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
@@ -19,11 +18,12 @@ import { buildGraph, impactOf, useAnalysis } from '../analysis'
 import type { Data } from '../dataStore'
 import { floorName } from '../dataUtil'
 import { Focus, Maximize2, Minus, Plus, Search, X } from '../icons'
+import { mf } from './mapFloat'
 import { effStatus, history, useLive, useLiveDevices, type HourStat } from '../live'
 import { useMetrics } from '../metrics/client'
 import { usePhone } from '../shell/phone'
 import { useMapStore } from '../store'
-import { mq } from '../styles/app.stylex'
+import { bp, mq } from '../styles/app.stylex'
 import { NODE_H, NODE_W, tidy, type LNode, type Placed } from '../topology/tidy'
 import { buildTree, fold, linkSpeed, type TreeNode } from '../topology/tree'
 import type { DeviceProps, Link } from '../types'
@@ -42,19 +42,31 @@ const s = stylex.create({
   devIcon: { width: '1.75rem', height: '1.75rem' },
   headIcon: { width: '2rem', height: '2rem', flexShrink: 0 },
   root: { display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, backgroundColor: colorVars['--color-background-body'], color: colorVars['--color-text-primary'] },
-  bar: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: spacingVars['--spacing-2'], paddingInline: spacingVars['--spacing-3'], paddingBlock: spacingVars['--spacing-2'], borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: colorVars['--color-border'] },
+  bar: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: spacingVars['--spacing-3'], rowGap: spacingVars['--spacing-2'], paddingInline: { default: spacingVars['--spacing-4'], [mq.phone]: spacingVars['--spacing-3'] }, paddingBlock: spacingVars['--spacing-2'], backgroundColor: colorVars['--color-background-surface'], borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: colorVars['--color-border'] },
+  facts: { display: 'flex', flexWrap: 'wrap', columnGap: spacingVars['--spacing-3'], rowGap: 2, minWidth: 0, flexDirection: { default: 'row', [mq.phone]: 'column' }, alignSelf: { default: null, [mq.phone]: 'stretch' }, alignItems: { default: 'center', [mq.phone]: 'flex-start' } },
+  sep: { width: 1, height: 14, backgroundColor: colorVars['--color-border'], display: { default: null, [mq.phone]: 'none' } },
   full: { width: '100%' },
   search: { width: { default: 220, [mq.phone]: '100%' } },
-  chip: { display: 'inline-flex', alignItems: 'center', gap: spacingVars['--spacing-1'], minHeight: 28, paddingInlineStart: spacingVars['--spacing-3'], paddingInlineEnd: 2, borderRadius: 999, backgroundColor: colorVars['--color-accent-muted'], fontSize: 13, fontWeight: 600, minWidth: 0 },
-  muted: { fontSize: 12, color: colorVars['--color-text-secondary'] },
-  alert: { fontSize: 12, fontWeight: 600, color: colorVars['--color-error'], whiteSpace: 'nowrap' },
+  chip: { display: 'inline-flex', alignItems: 'center', gap: spacingVars['--spacing-1'], minHeight: 28, paddingInlineStart: spacingVars['--spacing-3'], paddingInlineEnd: 2, borderRadius: 999, backgroundColor: 'color-mix(in srgb, var(--color-accent) 12%, transparent)', color: colorVars['--color-text-primary'], fontSize: 13, fontWeight: 600, minWidth: 0 },
+  muted: { fontSize: 13, color: colorVars['--color-text-secondary'], fontVariantNumeric: 'tabular-nums' },
+  alert: { display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 600, color: colorVars['--color-error'], fontVariantNumeric: 'tabular-nums' },
+  alertDot: { width: 8, height: 8, borderRadius: 999, backgroundColor: colorVars['--color-error'] },
   spacer: { flex: 1 },
-  body: { flex: 1, minHeight: 0, display: 'flex' },
+  body: { flex: 1, minHeight: 0, display: 'flex', flexDirection: { default: 'row', [mq.phone]: 'column' } },
   canvas: { flex: 1, minWidth: 0, position: 'relative' },
   simRoom: { marginBlockEnd: { default: 64, [mq.phone]: 150 } }, // ruang untuk panel simulasi: zoom dan legenda tidak tertutup
+  canvasSplit: { flex: 'none', height: '42%' }, // ponsel + detail terbuka: kanvas di atas, detail sebaris di bawah
   empty: { position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', padding: spacingVars['--spacing-6'], textAlign: 'center', color: colorVars['--color-text-secondary'] },
-  zoom: { position: 'absolute', insetInlineEnd: spacingVars['--spacing-3'], insetBlockEnd: 28, display: 'flex', flexDirection: 'column', gap: 2, padding: 2, borderRadius: radiusVars['--radius-element'], borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-border'], backgroundColor: colorVars['--color-background-surface'], zIndex: 5 },
-  legend: { position: 'absolute', insetInlineStart: spacingVars['--spacing-3'], insetBlockEnd: spacingVars['--spacing-3'], maxWidth: 'calc(100% - 76px)', display: 'flex', flexWrap: 'wrap', columnGap: spacingVars['--spacing-3'], rowGap: 2, paddingInline: spacingVars['--spacing-2'], paddingBlock: spacingVars['--spacing-1'], borderRadius: radiusVars['--radius-container'], borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-border'], backgroundColor: colorVars['--color-background-surface'], fontSize: 12, color: colorVars['--color-text-secondary'], zIndex: 5 },
+  zoom: { position: 'absolute', insetInlineEnd: spacingVars['--spacing-3'], insetBlockStart: spacingVars['--spacing-3'], display: 'flex', flexDirection: 'column', overflow: 'hidden', padding: 0, borderRadius: radiusVars['--radius-container'], zIndex: 5 },
+  zoomBtn: {
+    display: 'grid', placeItems: 'center', padding: 0, borderWidth: 0, cursor: 'pointer', color: colorVars['--color-text-primary'],
+    width: { default: 40, [bp.coarse]: 44 }, height: { default: 40, [bp.coarse]: 44 },
+    backgroundColor: { default: 'transparent', ':hover': { default: null, [bp.hover]: 'color-mix(in srgb, var(--color-text-primary) 8%, transparent)' } },
+    outlineStyle: { default: null, ':focus-visible': 'solid' }, outlineWidth: 2, outlineOffset: -3, outlineColor: colorVars['--color-accent'],
+  },
+  ico: { flexShrink: 0 },
+  zoomRule: { height: 1, marginInline: 8, backgroundColor: colorVars['--color-border'] },
+  legend: { position: 'absolute', insetInlineStart: spacingVars['--spacing-3'], insetBlockStart: spacingVars['--spacing-3'], maxWidth: 'calc(100% - 84px)', display: 'flex', flexWrap: 'wrap', columnGap: spacingVars['--spacing-4'], rowGap: 2, paddingInline: spacingVars['--spacing-3'], paddingBlock: 6, fontSize: 12, color: colorVars['--color-text-secondary'], zIndex: 5 },
   key: { display: 'inline-flex', alignItems: 'center', gap: spacingVars['--spacing-1'] },
   line: { display: 'inline-block', width: 18, borderTopWidth: 2, borderTopStyle: 'solid', borderTopColor: colorVars['--color-text-secondary'] },
   lineDashed: { borderTopStyle: 'dashed' },
@@ -70,26 +82,26 @@ const s = stylex.create({
   cut: { opacity: 0.5 },
   dim: { opacity: 0.25 },
   dot: { position: 'absolute', insetBlockStart: -5, insetInlineEnd: -5, display: 'grid', placeItems: 'center', width: 18, height: 18, borderRadius: 999, backgroundColor: colorVars['--color-background-surface'] },
-  name: { maxWidth: 112, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 12, fontWeight: 600, paddingInline: 2, backgroundColor: colorVars['--color-background-body'] },
-  sub: { maxWidth: 112, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 11, color: colorVars['--color-text-secondary'], paddingInline: 2, backgroundColor: colorVars['--color-background-body'] },
+  name: { maxWidth: 112, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 13, fontWeight: 600, paddingInline: 2, backgroundColor: colorVars['--color-background-body'] },
+  sub: { maxWidth: 112, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 12, color: colorVars['--color-text-secondary'], paddingInline: 2, backgroundColor: colorVars['--color-background-body'] },
   ip: { fontFamily: 'var(--font-family-code)' },
   bad: { color: colorVars['--color-error'], fontWeight: 700 },
   summary: { maxWidth: '100%', fontSize: 11, textAlign: 'center', textWrap: 'balance', color: colorVars['--color-text-secondary'] },
   folded: { display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, width: 112, minHeight: 76, paddingInline: spacingVars['--spacing-1'], borderRadius: radiusVars['--radius-container'], borderWidth: 1, borderStyle: 'dashed', borderColor: colorVars['--color-border-emphasized'], backgroundColor: colorVars['--color-background-surface'], color: colorVars['--color-text-primary'], cursor: 'pointer' },
   badge: { display: 'inline-block', paddingInline: 6, borderRadius: 999, borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-error'], color: colorVars['--color-error'], fontSize: 11, fontWeight: 700 },
   handle: { opacity: 0, pointerEvents: 'none' },
-  pill: { position: 'absolute', top: 0, left: 0, paddingInline: 6, borderRadius: 999, borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-border'], backgroundColor: colorVars['--color-background-surface'], color: colorVars['--color-text-secondary'], fontSize: 10, lineHeight: '15px', whiteSpace: 'nowrap', pointerEvents: 'none' },
+  pill: { position: 'absolute', top: 0, left: 0, paddingInline: 6, borderRadius: 999, borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-border'], backgroundColor: colorVars['--color-background-surface'], color: colorVars['--color-text-secondary'], fontSize: 11, lineHeight: '16px', whiteSpace: 'nowrap', pointerEvents: 'none' },
 
   drawer: { width: 340, flexShrink: 0, overflowY: 'auto', borderInlineStartWidth: 1, borderInlineStartStyle: 'solid', borderInlineStartColor: colorVars['--color-border'], backgroundColor: colorVars['--color-background-surface'] },
+  // ponsel: panel detail sebaris di bawah kanvas (bukan lembar modal); ruang bawah untuk tombol bulat navigasi bawah
+  drawerPhone: { width: 'auto', flex: 1, minHeight: 0, borderInlineStartWidth: 0, borderTopWidth: 1, borderTopStyle: 'solid', borderTopColor: colorVars['--color-border'], paddingBlockEnd: 32 },
   detail: { display: 'flex', flexDirection: 'column', gap: spacingVars['--spacing-3'], padding: spacingVars['--spacing-4'], color: colorVars['--color-text-primary'] },
   head: { display: 'flex', alignItems: 'flex-start', gap: spacingVars['--spacing-2'] },
   headText: { display: 'flex', flexDirection: 'column', gap: 2, flex: 1, minWidth: 0 },
-  title: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: spacingVars['--spacing-2'], margin: 0, fontSize: 15, fontWeight: 600 },
-  state: { display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, fontWeight: 600, paddingInline: 8, borderRadius: 999, borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-border'] },
-  cards: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: spacingVars['--spacing-2'] },
-  pills: { display: 'flex', flexWrap: 'wrap', gap: spacingVars['--spacing-2'] },
-  card: { minWidth: 0, padding: spacingVars['--spacing-2'], borderRadius: radiusVars['--radius-container'], borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-border'] },
-  small: { flex: 1 },
+  title: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: spacingVars['--spacing-2'], margin: 0, fontSize: 17, fontWeight: 600, letterSpacing: '-0.01em' },
+  state: { display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, fontWeight: 600, paddingInline: 8, borderRadius: 999, backgroundColor: 'color-mix(in srgb, var(--color-text-primary) 6%, transparent)' },
+  cards: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: spacingVars['--spacing-2'] },
+  card: { display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, paddingInline: spacingVars['--spacing-3'], paddingBlock: spacingVars['--spacing-2'], borderRadius: radiusVars['--radius-container'], backgroundColor: 'color-mix(in srgb, var(--color-text-primary) 4%, transparent)' },
   value: { display: 'block', fontSize: 16, fontWeight: 600, fontVariantNumeric: 'tabular-nums', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
   chart: { position: 'relative', display: 'flex', alignItems: 'flex-end', gap: 2, height: 64 },
   bar24: { flex: 1, minHeight: 2, borderRadius: 1, backgroundColor: colorVars['--color-accent'] },
@@ -97,7 +109,10 @@ const s = stylex.create({
   barDown: { backgroundColor: colorVars['--color-error'] },
   barNone: { backgroundColor: colorVars['--color-border'] },
   limit: { position: 'absolute', insetInline: 0, borderTopWidth: 1, borderTopStyle: 'dashed', borderTopColor: colorVars['--color-text-secondary'] },
-  warn: { margin: 0, borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-warning'], borderRadius: radiusVars['--radius-container'], padding: spacingVars['--spacing-2'], backgroundColor: colorVars['--color-warning-muted'], fontSize: 13 },
+  limitLabel: { position: 'absolute', insetInlineEnd: 0, bottom: 2, paddingInline: 4, fontSize: 11, fontStyle: 'normal', lineHeight: '14px', color: colorVars['--color-text-secondary'], backgroundColor: colorVars['--color-background-surface'], fontVariantNumeric: 'tabular-nums' },
+  axis: { display: 'flex', justifyContent: 'space-between', marginBlockStart: 4, fontSize: 11, color: colorVars['--color-text-secondary'], fontVariantNumeric: 'tabular-nums' },
+  warn: { margin: 0, borderRadius: radiusVars['--radius-container'], paddingInline: spacingVars['--spacing-3'], paddingBlock: spacingVars['--spacing-2'], backgroundColor: 'color-mix(in srgb, var(--color-warning) 12%, transparent)', fontSize: 13 },
+  warnDown: { backgroundColor: 'color-mix(in srgb, var(--color-error) 12%, transparent)' },
   dl: { display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: spacingVars['--spacing-3'], rowGap: spacingVars['--spacing-1'], margin: 0, fontSize: 13 },
   dt: { color: colorVars['--color-text-secondary'] },
   dd: { margin: 0, textAlign: 'end', minWidth: 0, overflowWrap: 'anywhere' },
@@ -134,7 +149,7 @@ function DeviceNode({ data: { p, tone, on, dim, gateway } }: NodeProps<Node<DevD
           <DeviceIcon type={p.type} label={false} xstyle={s.devIcon} />
           <span {...stylex.props(s.dot)}><StatusIcon tone={cut ? 'unknown' : tone} size={14} /></span>
         </span>
-        <span {...stylex.props(s.name)}>{p.name}</span>
+        <span {...stylex.props(s.name)} title={p.name}>{p.name}</span>
         <span {...stylex.props(s.sub, !cut && tone !== 'down' && s.ip, tone === 'down' && s.bad)}>{tone === 'down' ? 'Mati' : cut ? 'Terputus' : p.ip || 'tanpa IP'}</span>
       </button>
     </>
@@ -205,7 +220,7 @@ function Wire({ id, sourceX, sourceY, targetX, targetY, data }: EdgeProps<Edge<W
 const nodeTypes = { dev: DeviceNode, fold: FoldNode, more: MoreNode }
 const edgeTypes = { wire: Wire }
 
-// Zoom awal tidak mengecil sampai tak terbaca: bila pohon lebih lebar, pusatkan simpul fokus dan sisanya digeser
+// Zoom awal tidak mengecil sampai tak terbaca (label 13 px tetap >= 11 px di layar): bila pohon lebih lebar, pusatkan simpul fokus dan sisanya digeser
 function Camera({ at, focus, shape, box }: { at: Map<string, Placed>; focus?: string; shape: string; box: React.RefObject<HTMLDivElement | null> }) {
   const rf = useReactFlow()
   const ready = rf.viewportInitialized
@@ -217,7 +232,7 @@ function Camera({ at, focus, shape, box }: { at: Map<string, Placed>; focus?: st
     done.current = shape
     const xs = [...at.values()].map((p) => p.x), ys = [...at.values()].map((p) => p.y)
     const left = Math.min(...xs) - NODE_W / 2, width = Math.max(...xs) + NODE_W / 2 - left, height = Math.max(...ys) + NODE_H
-    const zoom = Math.max(phone ? 0.6 : 0.65, Math.min(1, (el.clientWidth - 24) / width, (el.clientHeight - 70) / height))
+    const zoom = Math.max(phone ? 0.75 : 0.85, Math.min(1, (el.clientWidth - 24) / width, (el.clientHeight - 70) / height))
     const f = focus ? at.get(focus) : undefined
     const cx = width * zoom > el.clientWidth - 24 && f ? f.x : left + width / 2
     const y = f && (f.y + NODE_H) * zoom > el.clientHeight - 70 ? el.clientHeight / 2 - (f.y + BOX / 2) * zoom : 20
@@ -226,13 +241,20 @@ function Camera({ at, focus, shape, box }: { at: Map<string, Placed>; focus?: st
   return null
 }
 
+// Grup zoom padat, satu keluarga dengan kontrol kamera peta (MapView)
 function ZoomButtons() {
   const rf = useReactFlow()
+  const btn = (label: string, icon: React.ReactNode, onClick: () => void) => (
+    // native: tombol bulat kontrol kanvas, ukuran 40/44 px sendiri
+    <button type="button" aria-label={label} title={label} onClick={onClick} {...stylex.props(s.zoomBtn)}>{icon}</button>
+  )
   return (
-    <div {...stylex.props(s.zoom)} role="group" aria-label="Perbesar peta topologi">
-      <IconButton size="sm" variant="ghost" label="Perbesar" icon={<Plus aria-hidden="true" size={16} />} onClick={() => void rf.zoomIn({ duration: 150 })} />
-      <IconButton size="sm" variant="ghost" label="Perkecil" icon={<Minus aria-hidden="true" size={16} />} onClick={() => void rf.zoomOut({ duration: 150 })} />
-      <IconButton size="sm" variant="ghost" label="Pas layar" icon={<Focus aria-hidden="true" size={16} />} onClick={() => void rf.fitView({ padding: 0.08, duration: 200, maxZoom: 1, minZoom: 0.05 })} />
+    <div {...stylex.props(mf.float, s.zoom)} role="group" aria-label="Perbesar peta topologi">
+      {btn('Perbesar', <Plus aria-hidden="true" size={18} {...stylex.props(s.ico)} />, () => void rf.zoomIn({ duration: 150 }))}
+      <span aria-hidden="true" {...stylex.props(s.zoomRule)} />
+      {btn('Perkecil', <Minus aria-hidden="true" size={18} {...stylex.props(s.ico)} />, () => void rf.zoomOut({ duration: 150 }))}
+      <span aria-hidden="true" {...stylex.props(s.zoomRule)} />
+      {btn('Pas layar', <Focus aria-hidden="true" size={18} {...stylex.props(s.ico)} />, () => void rf.fitView({ padding: 0.08, duration: 200, maxZoom: 1, minZoom: 0.05 }))}
     </div>
   )
 }
@@ -253,13 +275,15 @@ function Latency({ id, limit }: { id: string; limit?: number }) {
   const slots = Array.from({ length: 24 }, (_, i) => rows.list!.find((r) => Math.floor(r.t / 3_600_000) === rows.hour - 23 + i))
   const top = Math.max(limit ?? 0, ...slots.map((r) => r?.avg ?? 0), 1) * 1.1
   const over = slots.filter((r) => r?.avg != null && limit && r.avg > limit).length
+  const last = [...slots].reverse().find((r) => r?.avg != null)?.avg
   return (
     <figure style={{ margin: 0 }}>
-      <figcaption {...stylex.props(s.muted)}>Latensi 24 jam{limit ? ` · ambang ${limit} ms` : ''}</figcaption>
+      <figcaption {...stylex.props(s.muted)}>Latensi 24 jam{last != null ? ` · terakhir ${Math.round(last)} ms` : ''}</figcaption>
       <div {...stylex.props(s.chart)} role="img" aria-label={`Latensi per jam, 24 jam: ${over} jam di atas ambang, ${slots.filter((r) => r && r.up === 0).length} jam tidak merespons`}>
         {slots.map((r, i) => <span key={i} {...stylex.props(s.bar24, !r && s.barNone, !!r && r.up === 0 && s.barDown, !!limit && !!r?.avg && r.avg > limit && s.barOver)} style={{ height: !r ? 2 : r.up === 0 ? '35%' : `${((r.avg ?? 0) / top) * 100}%` }} />)}
-        {limit ? <i {...stylex.props(s.limit)} style={{ bottom: `${(limit / top) * 100}%` }} /> : null}
+        {limit ? <i {...stylex.props(s.limit)} style={{ bottom: `${(limit / top) * 100}%` }}><i {...stylex.props(s.limitLabel)}>ambang {limit} ms</i></i> : null}
       </div>
+      <div {...stylex.props(s.axis)} aria-hidden="true"><span>24 jam lalu</span><span>0–{Math.round(top)} ms</span><span>sekarang</span></div>
     </figure>
   )
 }
@@ -437,24 +461,22 @@ export default function TopologyTree({ data }: { data: Data }) {
     const dead = tone === 'down' || tone === 'maintenance'
     const usage = load && !dead ? `${load.utilPct}%` : '—'
     const stat = (label: string, value: string, hint?: string) => (
-      <div {...stylex.props(s.card, phone && s.small)}>
+      <div {...stylex.props(s.card)}>
         <span {...stylex.props(s.muted)}>{label}</span>
         <span {...stylex.props(s.value)} title={value}>{value}</span>
-        {hint && !phone && <span {...stylex.props(s.muted)}>{hint}</span>}
+        {hint && <span {...stylex.props(s.muted)}>{hint}</span>}
       </div>
     )
     const stats = (
-      <div {...stylex.props(phone ? s.pills : s.cards)}>
-        {stat('Klien', '—', 'belum ada sumber data')}
+      <div {...stylex.props(s.cards)}>
         {stat('Pemakaian', usage, dead ? 'tidak merespons' : load ? 'kabel uplink' : 'tidak diukur')}
         {stat(channel ? 'Kanal' : 'Port', channel ?? `${cables.length}${selDev.ports ? ` / ${selDev.ports}` : ''}`, channel ? undefined : 'terpakai')}
-        {!phone && stat('Uplink', upDev?.name ?? (selDev.type === 'router' ? 'Inti' : 'Tidak ada'), parent ? KIND[parent.link.kind] : undefined)}
+        {stat('Uplink', upDev?.name ?? (selDev.type === 'router' ? 'Inti' : 'Tidak ada'), parent ? KIND[parent.link.kind] : undefined)}
       </div>
     )
     const actions = (
       <div {...stylex.props(s.actions)}>
-        <Button size="sm" variant="primary" label="Temukan di peta" onClick={() => goMap(selDev.id)} />
-        <Button size="sm" variant="secondary" label="Mulai ulang" isDisabled tooltip="Belum tersedia: NetTwin belum bisa memulai ulang perangkat" />
+        <Button size={phone ? 'md' : 'sm'} variant="primary" label="Temukan di peta" onClick={() => goMap(selDev.id)} />
       </div>
     )
     const cable = parent && [KIND[parent.link.kind], linkSpeed(parent.link), parent.link.portA || parent.link.portB ? `${parent.link.portA ?? '?'} ↔ ${parent.link.portB ?? '?'}` : null, selDev.poeDrawW !== undefined ? `PoE ${selDev.poeDrawW} W` : null].filter(Boolean).join(' · ')
@@ -470,18 +492,16 @@ export default function TopologyTree({ data }: { data: Data }) {
           </div>
           <IconButton label="Tutup detail" variant="ghost" size="sm" icon={<X aria-hidden="true" size={16} />} onClick={close} />
         </div>
-        {phone && <>{stats}{actions}</>}
-        <TabList role="tablist" aria-label="Detail perangkat" size="sm" layout={phone ? 'hug' : 'fill'} value={tab} onChange={setTab}>
+        <TabList role="tablist" aria-label="Detail perangkat" size="sm" layout="fill" value={tab} onChange={setTab}>
           <Tab value="ringkasan" label="Ringkasan" />
-          <Tab value="klien" label="Klien" />
           <Tab value="port" label="Port" />
-          <Tab value="atur" label={phone ? 'Atur' : 'Pengaturan'} />
+          <Tab value="atur" label="Pengaturan" />
         </TabList>
         {tab === 'ringkasan' && (
           <>
-            {!phone && stats}
+            {stats}
             <Latency id={selDev.id} limit={metrics.summary?.latencyTarget} />
-            {note && <p {...stylex.props(s.warn)} role="status">{note}</p>}
+            {note && <p {...stylex.props(s.warn, tone === 'down' && s.warnDown)} role="status">{note}</p>}
             <dl {...stylex.props(s.dl)}>
               {row('IP', selDev.ip || 'tanpa IP')}
               {row('MAC', selDev.mac ?? '—')}
@@ -490,7 +510,6 @@ export default function TopologyTree({ data }: { data: Data }) {
             </dl>
           </>
         )}
-        {tab === 'klien' && <p {...stylex.props(s.muted)}>Daftar klien belum tersedia: NetTwin belum punya sumber data klien (perlu controller WiFi atau SNMP).</p>}
         {tab === 'port' && (cables.length
           ? list(cables.map((l) => {
             const mine = l.a === selDev.id ? l.portA : l.portB
@@ -511,7 +530,7 @@ export default function TopologyTree({ data }: { data: Data }) {
             <p {...stylex.props(s.muted)}>Pengaturan diubah di mode edit peta.</p>
           </>
         )}
-        {!phone && actions}
+        {actions}
       </div>
     )
   })()
@@ -528,25 +547,23 @@ export default function TopologyTree({ data }: { data: Data }) {
   const foldedCount = new Set(folded.map((f) => f.building)).size
   // kartu lipatan bisa berada di luar layar: jumlah mati di dalamnya tetap tertulis di bilah
   const foldedDown = folded.reduce((n, f) => n + f.devices.filter((p) => statusOf(p) === 'down').length, 0)
-  const foldedNote = foldedCount > 0 && <span {...stylex.props(foldedDown ? s.alert : s.muted)}>{foldedCount} gedung dilipat{foldedDown ? ` · ${foldedDown} mati di dalamnya` : ''}</span>
+  // Bilah status: satu fakta merah (mati + terdampak), sisanya netral, dipisah garis tipis
+  const foldedNote = foldedCount > 0 && <span {...stylex.props(s.muted)}>{foldedCount} gedung dilipat{foldedDown ? `, ${foldedDown} mati di dalamnya` : ''}</span>
   const extra = tree.extra.length > 0 && <span {...stylex.props(s.muted)} title={tree.extra.map((l) => `${byId.get(l.a)?.name} ↔ ${byId.get(l.b)?.name}`).join('\n')}>{tree.extra.length} jalur cadangan</span>
   const search = (
     <div {...stylex.props(s.search)}>
-      <TextInput type="search" size="sm" label="Cari perangkat di topologi" isLabelHidden placeholder="Cari perangkat, IP, gedung" startIcon={<Search aria-hidden="true" size={16} />} value={query} onChange={setQuery} hasClear />
+      <TextInput type="search" size={phone ? 'md' : 'sm'} label="Cari perangkat di topologi" isLabelHidden placeholder="Cari perangkat, IP, gedung" startIcon={<Search aria-hidden="true" size={16} />} value={query} onChange={setQuery} hasClear />
     </div>
   )
-  const alert = downIds.length > 0 && <span {...stylex.props(s.alert)} role="status">{downIds.length} mati{cutAp ? ` · ${cutAp} AP terdampak` : ''}</span>
-  const basic = (
-    <>
-      {hl && !sim && <Button size="sm" variant="secondary" label="Hapus sorotan" onClick={() => useAnalysis.getState().set(null)} />}
-    </>
-  )
+  const alert = downIds.length > 0 && <span {...stylex.props(s.alert)} role="status"><span aria-hidden="true" {...stylex.props(s.alertDot)} />{downIds.length} mati{cutAp ? ` · ${cutAp} AP terdampak` : ''}</span>
+  const sep = <span aria-hidden="true" {...stylex.props(s.sep)} />
+  const facts = [alert, foldedNote, !phone && extra].filter(Boolean)
+  const factRow = facts.length > 0 && <div {...stylex.props(s.facts)}>{facts.map((f, i) => <Fragment key={i}>{i > 0 && sep}{f}</Fragment>)}</div>
+  const basic = hl && !sim && <Button size={phone ? 'md' : 'sm'} variant="secondary" label="Hapus sorotan" onClick={() => useAnalysis.getState().set(null)} />
   const tools = (
     <>
       <ToggleButton size="sm" label="Label kabel" isPressed={labels} onPressedChange={setLabels} />
       {basic}
-      <ToggleButton size="sm" label="Tampilkan klien" isDisabled tooltip="Data klien belum tersedia" />
-      <Button size="sm" variant="secondary" label="Jaringan virtual" icon={<Plus aria-hidden="true" size={16} />} isDisabled tooltip="Belum tersedia: VLAN belum dimodelkan" />
       <IconButton size="sm" variant="ghost" label="Layar penuh" tooltip="Layar penuh" icon={<Maximize2 aria-hidden="true" size={16} />} onClick={() => void (document.fullscreenElement ? document.exitFullscreen() : rootRef.current?.requestFullscreen?.())} />
     </>
   )
@@ -557,24 +574,20 @@ export default function TopologyTree({ data }: { data: Data }) {
         {phone ? (
           <>
             <div {...stylex.props(s.full)}>
-              <SegmentedControl label="Tampilan" size="sm" layout="fill" value="topologi" onChange={(v) => v === 'peta' && toMap()}>
+              <SegmentedControl label="Tampilan" size="md" layout="fill" value="topologi" onChange={(v) => v === 'peta' && toMap()}>
                 <SegmentedControlItem value="peta" label="Peta" />
                 <SegmentedControlItem value="topologi" label="Topologi" />
               </SegmentedControl>
             </div>
             {search}
             {spotChip || spotPick}
-            {foldedNote}
-            <span {...stylex.props(s.spacer)} />
-            {alert}
             {basic}
+            {factRow}
           </>
         ) : (
           <>
             {spotChip || spotPick}
-            {foldedNote}
-            {alert}
-            {extra}
+            {factRow}
             <span {...stylex.props(s.spacer)} />
             {search}
             {tools}
@@ -582,18 +595,18 @@ export default function TopologyTree({ data }: { data: Data }) {
         )}
       </div>
       <div {...stylex.props(s.body)}>
-        <div ref={boxRef} {...stylex.props(s.canvas, sim && s.simRoom)}>
+        <div ref={boxRef} {...stylex.props(s.canvas, sim && s.simRoom, phone && !!detail && s.canvasSplit)}>
           {!devices.length ? <p {...stylex.props(s.empty)}>Belum ada perangkat untuk digambar. Tambahkan perangkat di mode edit.</p> : (
             <Act.Provider value={act}>
               <ReactFlowProvider>
-                <ReactFlow aria-label="Pohon topologi" nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} nodesDraggable={false} nodesConnectable={false} nodesFocusable={false} edgesFocusable={false} elementsSelectable={false} minZoom={0.05} maxZoom={1.8} zoomOnDoubleClick={false} onlyRenderVisibleElements={nodes.length > 200} onPaneClick={() => !phone && setSel(null)} onEdgeClick={sim ? (_, e) => { const id = (e.data as WireData).link; if (id) useAnalysis.getState().toggleSimLink(id) } : undefined}>
-                  <Camera at={at} focus={(sel && at.has(sel) ? sel : undefined) ?? [...(match ?? [])].find((id) => at.has(id)) ?? shown.flatMap(function find(n: TreeNode): string[] { return n.p.building === spot ? [n.p.id] : n.kids.flatMap(find) })[0] ?? shown[0]?.p.id} shape={`${spot}|${kw}|${phone}|${seen}`} box={boxRef} />
+                <ReactFlow aria-label="Pohon topologi" nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} nodesDraggable={false} nodesConnectable={false} nodesFocusable={false} edgesFocusable={false} elementsSelectable={false} minZoom={0.05} maxZoom={1.8} zoomOnDoubleClick={false} onlyRenderVisibleElements={nodes.length > 200} proOptions={{ hideAttribution: true }} onPaneClick={() => !phone && setSel(null)} onEdgeClick={sim ? (_, e) => { const id = (e.data as WireData).link; if (id) useAnalysis.getState().toggleSimLink(id) } : undefined}>
+                  <Camera at={at} focus={(sel && at.has(sel) ? sel : undefined) ?? [...(match ?? [])].find((id) => at.has(id)) ?? shown.flatMap(function find(n: TreeNode): string[] { return n.p.building === spot ? [n.p.id] : n.kids.flatMap(find) })[0] ?? shown[0]?.p.id} shape={`${spot}|${kw}|${phone}|${seen}|${phone && detail ? sel : ''}`} box={boxRef} />
                   <ZoomButtons />
                 </ReactFlow>
               </ReactFlowProvider>
             </Act.Provider>
           )}
-          <div {...stylex.props(s.legend)}>
+          <div {...stylex.props(mf.float, mf.pill, s.legend)}>
             {key('Kabel', null)}
             {wireless && key('Nirkabel baik', s.lineGood)}
             {wireless && key('Nirkabel waspada', s.lineWarn)}
@@ -601,13 +614,8 @@ export default function TopologyTree({ data }: { data: Data }) {
             {folded.length > 0 && key('Dilipat', s.lineDashed)}
           </div>
         </div>
-        {!phone && detail && <aside {...stylex.props(s.drawer)}>{detail}</aside>}
+        {detail && <aside aria-label="Detail perangkat" {...stylex.props(s.drawer, phone && s.drawerPhone)}>{detail}</aside>}
       </div>
-      {phone && (
-        <BottomSheet isOpen={!!selDev} onOpenChange={(v) => !v && close()} label="Detail perangkat" height="capped">
-          {detail}
-        </BottomSheet>
-      )}
     </div>
   )
 }
