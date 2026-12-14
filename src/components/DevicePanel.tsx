@@ -519,7 +519,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                   </div>
 
                   {!list.length && !rooms.length ? (
-                    <AstryxEmptyState
+                    <AstryxEmptyState icon={<EmptyFigure name="Sieve" label="Sieve: filter tanpa hasil" />}
                       isCompact
                       title="Tidak ada perangkat atau ruangan yang cocok"
                       description="Coba ubah kata kunci pencarian atau reset filter status."
@@ -639,7 +639,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                             ))}
                           </div>
                           {overviewDownList.length === 0 ? (
-                            <AstryxEmptyState
+                            <AstryxEmptyState icon={<EmptyFigure name="Hub" label="Hub: tidak ada perangkat mati" />}
                               isCompact
                               title={downCount === 0 ? 'Tidak ada perangkat mati' : 'Tidak ada perangkat mati untuk filter ini'}
                               actions={<AstryxButton size="sm" label="Tampilkan semua" onClick={() => setStatusFilter('all')} />}

@@ -42,6 +42,7 @@ import { bp, c, r } from '../styles/app.stylex'
 import { t, fw, u as ut, withClass } from '../styles/ui'
 import { num, pct, unit } from '../format'
 import { alarmKindLabel, stripCopy } from '../labels'
+import { EmptyFigure } from '../components/EmptyFigure'
 
 // Tautan untuk Button Astryx: tetap navigasi SPA dengan transisi tampilan
 const styles = stylex.create({
@@ -405,7 +406,7 @@ function Ports({ d, className }: { d: Detail; className?: string }) {
           idKey="name"
           density="compact"
           emptyState={
-            <EmptyState
+            <EmptyState icon={<EmptyFigure name="Patch" label="Patch: tidak ada antarmuka" />}
               isCompact
               title="Tidak ada antarmuka untuk ditampilkan"
               description={filter === 'issue' ? 'Semua antarmuka beroperasi normal tanpa error.' : 'Belum ada data antarmuka dari perangkat ini.'}
@@ -451,7 +452,7 @@ function Ports({ d, className }: { d: Detail; className?: string }) {
             ))}
           </ul>
         ) : (
-          <EmptyState
+          <EmptyState icon={<EmptyFigure name="Patch" label="Patch: tidak ada antarmuka" />}
             isCompact
             title="Tidak ada antarmuka untuk ditampilkan"
             description={filter === 'issue' ? 'Semua antarmuka beroperasi normal tanpa error.' : 'Belum ada data antarmuka dari perangkat ini.'}
@@ -498,7 +499,7 @@ function Recommendations({ d, className }: { d: Detail; className?: string }) {
           ))}
         </ol>
       ) : (
-        <EmptyState isCompact title="Tidak ada tindakan mendesak" description="Perangkat tidak memerlukan intervensi saat ini." />
+        <EmptyState icon={<EmptyFigure name="Hub" label="Hub: tidak ada tindakan mendesak" />} isCompact title="Tidak ada tindakan mendesak" description="Perangkat tidak memerlukan intervensi saat ini." />
       )}
     </Panel>
   )
@@ -540,7 +541,7 @@ export default function DeviceDetailPane({ id, onClose }: { id: string; onClose:
   if (missing) {
     return (
       <div {...stylex.props(styles.frame)}>
-        <EmptyState
+        <EmptyState icon={<EmptyFigure name="Query" label="Query: perangkat tidak ditemukan" page />}
           title="Perangkat tidak ditemukan"
           description={`Tidak ada perangkat dengan ID ${id} di peta. Mungkin sudah dihapus atau diganti namanya.`}
           actions={<Button variant="secondary" label="Kembali ke daftar perangkat" onClick={onClose} />}

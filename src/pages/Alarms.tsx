@@ -600,7 +600,7 @@ export default function Alarms({ id }: { id?: string }) {
                 }
                 empty={
                   active.length > 0 ? (
-                    <EmptyState
+                    <EmptyState icon={<EmptyFigure name="Sieve" label="Sieve: filter tanpa hasil" />}
                       isCompact
                       title="Tidak ada alarm yang cocok"
                       description="Coba ubah filter status atau kata kunci pencarian."
@@ -660,14 +660,14 @@ export default function Alarms({ id }: { id?: string }) {
                 }
                 empty={
                   done.length > 0 ? (
-                    <EmptyState
+                    <EmptyState icon={<EmptyFigure name="Loupe" label="Loupe: pencarian riwayat tanpa hasil" />}
                       isCompact
                       title="Tidak ada riwayat yang cocok"
                       description="Coba ubah kata kunci pencarian."
                       actions={<Button label="Bersihkan pencarian" variant="secondary" onClick={() => setQ('')} />}
                     />
                   ) : (
-                    <EmptyState isCompact title="Belum ada riwayat" description="Alarm yang sudah selesai akan tercatat di sini." />
+                    <EmptyState icon={<EmptyFigure name="Drawer" label="Drawer: belum ada riwayat" />} isCompact title="Belum ada riwayat" description="Alarm yang sudah selesai akan tercatat di sini." />
                   )
                 }
               />

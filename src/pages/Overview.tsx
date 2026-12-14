@@ -23,6 +23,7 @@ import Shell from '../shell/Shell'
 import { PageHeader } from '../components/PageHeader'
 import { Panel, RouterLink } from '../components/Panel'
 import { num } from '../format'
+import { EmptyFigure } from '../components/EmptyFigure'
 
 const s = stylex.create({
   muted: { color: clr.muted },
@@ -163,7 +164,7 @@ export function AttentionPanel({ className, xstyle }: { className?: string; xsty
             <Text type="body" weight="semibold" hasTabularNumbers>{sentence}</Text>
           </div>
           {!attention.length ? (
-            <EmptyState isCompact title="Semua perangkat normal" description="Tidak ada perangkat mati, beranomali, atau berlatensi di atas target." />
+            <EmptyState icon={<EmptyFigure name="Hub" label="Hub: semua perangkat normal" />} isCompact title="Semua perangkat normal" description="Tidak ada perangkat mati, beranomali, atau berlatensi di atas target." />
           ) : (
             <>
               <ol id="perlu-perhatian-list" aria-label="Perlu perhatian" {...withClass('nm-divide-rule', stylex.props(s.queue, u.ruleT))}>

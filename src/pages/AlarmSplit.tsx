@@ -24,6 +24,7 @@ import { devicePath, navigate, onLinkClick } from '../router'
 import { useSplitNav } from '../splitNav'
 import { FMT, alarmStatusTone, dur, orderAlarms } from '../alarmView'
 import { alarmKindLabel } from '../labels'
+import { EmptyFigure } from '../components/EmptyFigure'
 
 // Titik status (L7/H9): penyebab utama yang terbuka merah, alarm terdampak (anak dari penyebab lain) kuning,
 // ditangani dan diredam tenang. Warna selalu didampingi label teks yang sama untuk pembaca layar.
@@ -405,7 +406,7 @@ export function AlarmSplit({ rows, all, selectedId, edit, now, search, listHeade
         ) : selectedId !== null ? (
           <div {...stylex.props(styles.missing)}>
             {loaded ? (
-              <EmptyState
+              <EmptyState icon={<EmptyFigure name="Query" label="Query: alarm tidak ditemukan" page />}
                 title="Alarm tidak ditemukan"
                 description={`Alarm #${selectedId} tidak ada di daftar aktif maupun 100 riwayat terakhir.`}
                 actions={<Button label="Kembali ke daftar alarm" variant="secondary" onClick={onClose} />}

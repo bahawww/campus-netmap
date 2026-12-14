@@ -24,6 +24,7 @@ import { bp, c, motion, r } from '../styles/app.stylex'
 import { fw, t, u, withClass } from '../styles/ui'
 import { Panel, RouterLink, StatusText } from '../components/Panel'
 import { num, pct, THIN_SP } from '../format'
+import { EmptyFigure } from '../components/EmptyFigure'
 
 const styles = stylex.create({
   shrink0: { flexShrink: 0 },
@@ -257,7 +258,7 @@ export function InfraPressureCard({ className, xstyle }: { className?: string; x
             }
           />
         ) : !topLinks.length ? (
-          <EmptyState isCompact title="Belum ada link backbone" description="Tambahkan koneksi ke router core pada peta." />
+          <EmptyState icon={<EmptyFigure name="Plug" label="Plug: belum ada link backbone" />} isCompact title="Belum ada link backbone" description="Tambahkan koneksi ke router core pada peta." />
         ) : (
           <ul {...stylex.props(u.fadeIn, styles.linkList)}>
             {/* H3: ambang ditulis sekali di sini dan digambar sebagai garis tipis di setiap bar, bukan diulang di tiap baris */}
@@ -359,7 +360,7 @@ export function InfraPressureCard({ className, xstyle }: { className?: string; x
             }
           />
         ) : !risks.length ? (
-          <EmptyState
+          <EmptyState icon={<EmptyFigure name="Settle" label="Settle: tidak ada titik tunggal" />}
             isCompact
             title="Tidak ada titik tunggal"
             description="Semua perangkat dan jalur memiliki redundansi pada graf kabel saat ini."

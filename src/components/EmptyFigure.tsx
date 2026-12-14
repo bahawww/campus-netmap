@@ -13,6 +13,17 @@ const FIGURES = {
   Sieve: lazy(() => import('@lucasmarkes/hairline/react').then((m) => ({ default: m.Sieve }))),
   Hub: lazy(() => import('@lucasmarkes/hairline/react').then((m) => ({ default: m.Hub }))),
   Plot: lazy(() => import('@lucasmarkes/hairline/react').then((m) => ({ default: m.Plot }))),
+  Drawer: lazy(() => import('@lucasmarkes/hairline/react').then((m) => ({ default: m.Drawer }))),
+  Terrain: lazy(() => import('@lucasmarkes/hairline/react').then((m) => ({ default: m.Terrain }))),
+  Rebuild: lazy(() => import('@lucasmarkes/hairline/react').then((m) => ({ default: m.Rebuild }))),
+  Settle: lazy(() => import('@lucasmarkes/hairline/react').then((m) => ({ default: m.Settle }))),
+  Dish: lazy(() => import('@lucasmarkes/hairline/react').then((m) => ({ default: m.Dish }))),
+  Patch: lazy(() => import('@lucasmarkes/hairline/react').then((m) => ({ default: m.Patch }))),
+  Terminal: lazy(() => import('@lucasmarkes/hairline/react').then((m) => ({ default: m.Terminal }))),
+  Padlock: lazy(() => import('@lucasmarkes/hairline/react').then((m) => ({ default: m.Padlock }))),
+  Plug: lazy(() => import('@lucasmarkes/hairline/react').then((m) => ({ default: m.Plug }))),
+  Phosphor: lazy(() => import('@lucasmarkes/hairline/react').then((m) => ({ default: m.Phosphor }))),
+  Loupe: lazy(() => import('@lucasmarkes/hairline/react').then((m) => ({ default: m.Loupe }))),
 }
 
 export type FigureName = keyof typeof FIGURES

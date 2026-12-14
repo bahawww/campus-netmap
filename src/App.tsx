@@ -19,6 +19,7 @@ import { themes, defaultThemeSlug } from './astryx-themes'
 import { useTheme } from './theme'
 import { bp, c } from './styles/app.stylex'
 import { t } from './styles/ui'
+import { EmptyFigure } from './components/EmptyFigure'
 
 // Halaman dimuat malas lalu di-prefetch saat idle. Halaman yang chunk-nya sudah ada dirender langsung, bukan lewat React.lazy:
 // lazy tetap suspend sekali pada render pertamanya, dan fallback (Shell + skeleton) ditahan React ~300 ms, jadi tiap halaman yang
@@ -90,7 +91,7 @@ export default function App() {
         : path === '/laporan' || reportDetail ? <Laporan building={reportDetail ? decodeURIComponent(reportDetail[1]) : undefined} />
         : (
           <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Tidak ditemukan' }]}>
-            <div {...stylex.props(styles.wrap)}><EmptyState title="Halaman tidak ditemukan" description={`Tidak ada halaman di ${path}.`} actions={<a href="/" onClick={(e) => { e.preventDefault(); navigate('/') }} {...stylex.props(t.body, styles.back)}>Kembali ke Ringkasan</a>} /></div>
+            <div {...stylex.props(styles.wrap)}><EmptyState icon={<EmptyFigure name="Query" label="Query: halaman tidak ditemukan" page />} title="Halaman tidak ditemukan" description={`Tidak ada halaman di ${path}.`} actions={<a href="/" onClick={(e) => { e.preventDefault(); navigate('/') }} {...stylex.props(t.body, styles.back)}>Kembali ke Ringkasan</a>} /></div>
           </Shell>
         )}
     </Suspense>

@@ -518,7 +518,7 @@ function Monitoring({ data }: { data: Data }) {
         <div {...stylex.props(styles.grid)}>
           <Panel xstyle={styles.span6} title="Pola topologi" subtitle={cls.overall} meta={<Text type="supporting" color="secondary" hasTabularNumbers><Ticker value={patterns.length} /> pola</Text>}>
             {!patterns.length ? (
-              <EmptyState
+              <EmptyState icon={<EmptyFigure name="Rebuild" label="Rebuild: belum ada pola topologi" />}
                 isCompact
                 title="Belum ada pola topologi"
                 description="Tambahkan kabel antar perangkat di mode edit Digital Twin."
@@ -600,7 +600,7 @@ function Monitoring({ data }: { data: Data }) {
             }
           >
             {!filteredEvents.length ? (
-              <EmptyState
+              <EmptyState icon={<EmptyFigure name="Phosphor" label="Phosphor: belum ada perubahan status" />}
                 isCompact
                 title="Belum ada perubahan status"
                 description={events.length > 0 ? 'Tidak ada kejadian yang cocok dengan filter ini.' : 'Transisi perangkat mati atau pulih akan tercatat di sini.'}
@@ -653,7 +653,7 @@ function Monitoring({ data }: { data: Data }) {
               }
             >
               {!lAlerts.length ? (
-                <EmptyState isCompact title="Tidak ada alert LibreNMS" description="Semua rule alert pada server LibreNMS berada dalam keadaan normal." />
+                <EmptyState icon={<EmptyFigure name="Dish" label="Dish: tidak ada alert LibreNMS" />} isCompact title="Tidak ada alert LibreNMS" description="Semua rule alert pada server LibreNMS berada dalam keadaan normal." />
               ) : (
                 <div tabIndex={0} role="region" aria-label="Daftar alert LibreNMS" {...stylex.props(styles.scroll)}>
                   <ul {...withClass('nm-divide-rule', stylex.props(styles.col))}>
@@ -688,7 +688,7 @@ function Monitoring({ data }: { data: Data }) {
               meta={<Text type="supporting" color="secondary" hasTabularNumbers>{lMatched} dari {devs.length} cocok</Text>}
             >
               {!L.unmatchedLnms.length && !L.unmatchedNet.length ? (
-                <EmptyState isCompact title="Semua perangkat cocok" description="Seluruh perangkat peta dan LibreNMS telah terhubung." />
+                <EmptyState icon={<EmptyFigure name="Patch" label="Patch: semua perangkat cocok" />} isCompact title="Semua perangkat cocok" description="Seluruh perangkat peta dan LibreNMS telah terhubung." />
               ) : (
                 <div {...stylex.props(styles.stack3)}>
                   {L.unmatchedLnms.length > 0 && (
@@ -740,7 +740,7 @@ function Monitoring({ data }: { data: Data }) {
           meta={<Button label="Tabel perangkat" variant="secondary" size="sm" href="/perangkat" as={RouterLink} />}
         >
           {!perBuilding.length ? (
-            <EmptyState isCompact title="Belum ada perangkat" description="Tambahkan gedung dan perangkat pada peta Digital Twin." />
+            <EmptyState icon={<EmptyFigure name="Router" label="Router: belum ada perangkat" />} isCompact title="Belum ada perangkat" description="Tambahkan gedung dan perangkat pada peta Digital Twin." />
           ) : (
             <ul {...stylex.props(styles.bldGrid)}>
               {perBuilding.map((r) => {

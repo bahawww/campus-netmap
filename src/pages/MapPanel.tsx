@@ -26,6 +26,7 @@ import { useTheme } from '../theme'
 import { bp, c, motion, r } from '../styles/app.stylex'
 import { fw, t, u, withClass } from '../styles/ui'
 import { calloutSpot, labelSpot, type LabelBox, type Leader } from '../mapPanelLabel'
+import { EmptyFigure } from '../components/EmptyFigure'
 
 const twinPath = (id: string) => `/digital-twin?b=${encodeURIComponent(id)}`
 // Penanda daftar = token yang nilainya sama dengan warna isi gedung di peta (mapPalette.bld)
@@ -221,7 +222,7 @@ export default function MapPanel({ className, xstyle }: { className?: string; xs
           skeleton={<><MapSkeleton /><CardListSkeleton /></>}
         />
       ) : !bounds ? (
-        <EmptyState isCompact title="Belum ada gedung" description="Tambahkan gedung di editor peta Digital Twin." />
+        <EmptyState icon={<EmptyFigure name="Terrain" label="Terrain: belum ada gedung" />} isCompact title="Belum ada gedung" description="Tambahkan gedung di editor peta Digital Twin." />
       ) : (
         <>
           {/* Daftar gedung tidak menunggu style basemap: kerangka hanya di kotak peta, jadi panel tidak memanjang saat peta siap (CLS) */}

@@ -36,6 +36,7 @@ import { unit } from '../format'
 import { devicePath, navigate, onLinkClick, useQueryState, useRoute } from '../router'
 import Shell from '../shell/Shell'
 import { useSplitNav } from '../splitNav'
+import { EmptyFigure } from '../components/EmptyFigure'
 
 // Detail membawa peta (maplibre): dimuat saat perangkat pertama dipilih, bukan bersama daftar
 const DeviceDetailPane = lazy(() => import('./DeviceDetail'))
@@ -443,7 +444,7 @@ export default function Devices({ id }: { id?: string }) {
     />
   ) : !all.length ? (
     <div {...stylex.props(styles.pad)}>
-      <EmptyState
+      <EmptyState icon={<EmptyFigure name="Router" label="Router: belum ada perangkat" />}
         isCompact
         title="Belum ada perangkat"
         description="Tambahkan perangkat melalui mode edit pada peta Digital Twin untuk mulai memantau."
@@ -452,7 +453,7 @@ export default function Devices({ id }: { id?: string }) {
     </div>
   ) : !rows.length ? (
     <div {...stylex.props(styles.pad)}>
-      <EmptyState
+      <EmptyState icon={<EmptyFigure name="Sieve" label="Sieve: filter tanpa hasil" />}
         isCompact
         title="Tidak ada perangkat yang cocok"
         description="Ubah kombinasi filter status, jenis, gedung, port, atau kata kunci pencarian."
