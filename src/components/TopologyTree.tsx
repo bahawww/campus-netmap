@@ -22,6 +22,7 @@ import { mf } from './mapFloat'
 import { refocus } from './refocus'
 import { pct, unit } from '../format'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
+import { EmptyFigure } from './EmptyFigure'
 import { effStatus, history, useLive, useLiveDevices, type HourStat } from '../live'
 import { useMetrics } from '../metrics/client'
 import { usePhone } from '../shell/phone'
@@ -624,7 +625,7 @@ export default function TopologyTree({ data }: { data: Data }) {
       </div>
       <div {...stylex.props(s.body)}>
         <div ref={boxRef} {...stylex.props(s.canvas, sim && s.simRoom, phone && !!detail && s.canvasSplit)}>
-          {!devices.length ? <div {...stylex.props(s.empty)}><EmptyState isCompact title="Belum ada perangkat" description="Tambahkan perangkat di mode edit untuk menggambar topologi." /></div> : (
+          {!devices.length ? <div {...stylex.props(s.empty)}><EmptyState isCompact icon={<EmptyFigure name="Branches" label="Branches: belum ada topologi" />} title="Belum ada perangkat" description="Tambahkan perangkat di mode edit untuk menggambar topologi." /></div> : (
             <Act.Provider value={act}>
               <ReactFlowProvider>
                 <ReactFlow aria-label="Pohon topologi" nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} nodesDraggable={false} nodesConnectable={false} nodesFocusable={false} edgesFocusable={false} elementsSelectable={false} minZoom={0.05} maxZoom={1.8} zoomOnDoubleClick={false} onlyRenderVisibleElements={nodes.length > 200} proOptions={{ hideAttribution: true }} onPaneClick={() => !phone && setSel(null)} onEdgeClick={sim ? (_, e) => { const id = (e.data as WireData).link; if (id) useAnalysis.getState().toggleSimLink(id) } : undefined}>

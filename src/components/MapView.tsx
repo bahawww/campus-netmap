@@ -1663,7 +1663,7 @@ export default function MapView({
         return (
           <Popup longitude={selected.geometry.coordinates[0]} latitude={selected.geometry.coordinates[1]} anchor={!editing && window.matchMedia('(width < 700px)').matches ? 'bottom' : undefined} onClose={() => select(null)} closeOnClick={false} closeButton={false} focusAfterOpen={false} maxWidth="230px" className="nm-popup">
             {/* native: tombol tutup popup MapLibre (label Indonesia, 44 px di layar sentuh) */}
-            <button type="button" aria-label="Tutup" title="Tutup" {...stylex.props(s.popClose)} onClick={() => select(null)}><X aria-hidden="true" size={16} /></button>
+            <button type="button" aria-label="Tutup" title="Tutup" {...stylex.props(s.popClose)} onClick={() => select(null)}><X aria-hidden="true" size={16} {...stylex.props(s.noShrink)} /></button>
             <div {...stylex.props(s.popHead, s.popHeadFlex)}>
               <DeviceIcon type={selected.properties.type} />
               <b {...stylex.props(u.truncate, s.minW0, t.caption, fw.title, s.fg)}>{selected.properties.name}</b>
@@ -1689,7 +1689,7 @@ export default function MapView({
       })()}
       {show3d && cablePopup && (
         <Popup longitude={cablePopup.lng} latitude={cablePopup.lat} onClose={() => setCablePopup(null)} closeOnClick={false} closeButton={false} focusAfterOpen={false} maxWidth="230px" className="nm-popup">
-          <button type="button" aria-label="Tutup" title="Tutup" {...stylex.props(s.popClose)} onClick={() => setCablePopup(null)}><X aria-hidden="true" size={16} /></button>
+          <button type="button" aria-label="Tutup" title="Tutup" {...stylex.props(s.popClose)} onClick={() => setCablePopup(null)}><X aria-hidden="true" size={16} {...stylex.props(s.noShrink)} /></button>
           <div {...stylex.props(s.popHead)}>
             <b {...stylex.props(u.truncate, s.block, t.caption, fw.title, s.fg)}>{cablePopup.label}</b>
           </div>
