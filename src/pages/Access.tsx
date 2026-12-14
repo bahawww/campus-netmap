@@ -55,6 +55,7 @@ import { relTime, time, dateTime } from '../format'
 import { observe, overlay, runOptimistic, usePending } from '../pending'
 import { applyUserOp, newUserRow, type UserPatch } from '../account/userOps'
 import { EmptyFigure } from '../components/EmptyFigure'
+import { usePhone } from '../shell/phone'
 
 interface AuditUser {
   id: number
@@ -526,6 +527,8 @@ function exportAuditCsv(rows: readonly AuditEntry[]) {
 export default function Access({ user }: { user?: string }) {
   const myUsername = useMe((s) => s.username)
   const [tab, setTab] = useQueryState<AccessTab>('tab', 'pengguna', TABS)
+  // Ponsel: ikon tab dibuang supaya ketiga tab muat di 375 px tanpa terpotong
+  const phone = usePhone()
   const [adding, setAdding] = useState(false)
   const [usersState, setUsersState] = useState<UsersState>({ status: 'loading' })
   const [logState, setLogState] = useState<LogState>({ status: 'loading' })
@@ -909,9 +912,9 @@ export default function Access({ user }: { user?: string }) {
 
           {!bothDenied && (
             <TabList value={tab} onChange={(v) => setTab(v as AccessTab)} role="tablist">
-              <Tab value="pengguna" label="Pengguna" icon={<Users aria-hidden="true" />} endContent={usersState.status === 'ready' ? <span {...stylex.props(st.tabular, st.muted)}>{users.length}</span> : undefined} />
-              <Tab value="peran" label="Peran" icon={<ShieldCheck aria-hidden="true" />} />
-              <Tab value="log" label="Log aktivitas" icon={<History aria-hidden="true" />} />
+              <Tab value="pengguna" label="Pengguna" icon={phone ? undefined : <Users aria-hidden="true" />} endContent={usersState.status === 'ready' ? <span {...stylex.props(st.tabular, st.muted)}>{users.length}</span> : undefined} />
+              <Tab value="peran" label="Peran" icon={phone ? undefined : <ShieldCheck aria-hidden="true" />} />
+              <Tab value="log" label="Log aktivitas" icon={phone ? undefined : <History aria-hidden="true" />} />
             </TabList>
           )}
         </SplitBand>
