@@ -2,7 +2,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import * as stylex from '@stylexjs/stylex'
 import { colorVars } from '@astryxdesign/core/theme/tokens.stylex'
-import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { Check, ChevronRight, Lock, LogOut, Minus, Monitor, Moon, Sun } from '../icons'
 import { Banner } from '@astryxdesign/core/Banner'
@@ -44,10 +43,15 @@ export default function Account() {
   const [sending, setSending] = useState(false) // request sandi masih jalan: baris diberi garis putus
   const formRef = useRef<HTMLFormElement>(null)
   const [formKey, setFormKey] = useState(0) // form selalu terpasang (tool WebMCP change_password); kunci baru = isian bersih
+  const gantiRef = useRef<HTMLSpanElement>(null)
   const toggle = (next: boolean) => {
     setOpen(next)
     if (!next) { setPw({ old: '', pass: '', confirm: '' }); setErrs({}); setDraft(null); setFormKey((k) => k + 1) }
   }
+  // Form di tempat (bukan dialog): buka = fokus ke sandi lama, tutup = fokus kembali ke tombol yang membukanya
+  const focusOld = () => requestAnimationFrame(() => (formRef.current?.elements.namedItem('old') as HTMLInputElement | null)?.focus())
+  const openForm = () => { setOpen(true); focusOld() }
+  const closeForm = () => { toggle(false); requestAnimationFrame(() => gantiRef.current?.querySelector('button')?.focus()) }
 
   // Fokus ke sandi lama setelah form dibuka lagi karena gagal
   useEffect(() => {
@@ -91,7 +95,7 @@ export default function Account() {
       const focus = () => (formRef.current?.elements.namedItem(first) as HTMLInputElement | null)?.focus()
       if (open) return focus()
       setPw(d)
-      setOpen(true) // tool WebMCP bisa mengisi saat dialog tertutup: buka supaya galatnya terlihat
+      setOpen(true) // tool WebMCP bisa mengisi saat form tertutup: buka supaya galatnya terlihat
       return void requestAnimationFrame(focus)
     }
     start(d)
@@ -115,7 +119,7 @@ export default function Account() {
   return (
     <Shell crumbs={[{ label: 'NetTwin Kampus', href: '/' }, { label: 'Akun saya' }]}>
       <div {...stylex.props(st.page)}>
-        <PageHeader density="compact" title="Akun saya" subtitle="Profil, keamanan, dan tampilan akun Anda." />
+        <PageHeader title="Akun saya" subtitle="Profil, keamanan, dan tampilan akun Anda." />
 
         <div {...stylex.props(st.groups)}>
           <section aria-label="Identitas" {...stylex.props(st.card, st.hero)}>
@@ -131,8 +135,34 @@ export default function Account() {
 
           <Section title="Keamanan">
             <Row label="Kata sandi" desc="Terpasang. Menggantinya mengeluarkan semua sesi.">
-              <span data-pending={sending ? 'pending' : undefined}><Button variant="secondary" label="Ganti" onClick={() => setOpen(true)} /></span>
+              <span ref={gantiRef} data-pending={sending ? 'pending' : undefined}>
+                <Button variant="secondary" label={open ? 'Tutup' : 'Ganti'} aria-expanded={open} aria-controls="ganti-sandi" onClick={() => (open ? closeForm() : openForm())} />
+              </span>
             </Row>
+            {/* Selalu terpasang (tool WebMCP change_password); tersembunyi sampai dibuka */}
+            <div
+              id="ganti-sandi"
+              role="group"
+              aria-label="Ganti kata sandi"
+              hidden={!open}
+              onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); closeForm() } }}
+              {...stylex.props(st.pwPanel)}
+            >
+              <form key={formKey} ref={formRef} onSubmit={changePassword} {...stylex.props(st.form)} {...webmcpFormProps({ name: 'change_password', description: "Change the current user's password." })}>
+                <p {...stylex.props(t.caption, st.muted)}>Setelah diganti, semua sesi akun ini keluar, termasuk {phone ? 'ponsel' : 'perangkat'} ini. Anda masuk lagi dengan kata sandi baru.</p>
+                <FormLayout>
+                  <PasswordInput label="Kata sandi sekarang" name="old" autoComplete="current-password" defaultValue={draft?.old} error={errs.old} onValue={(v) => setPw((p) => ({ ...p, old: v }))} />
+                  <PasswordInput label="Kata sandi baru" name="pass" autoComplete="new-password" defaultValue={draft?.pass} error={errs.pass ?? hint} onValue={(v) => setPw((p) => ({ ...p, pass: v }))} />
+                  <PasswordInput label="Ulangi kata sandi baru" name="confirm" description="Harus sama dengan kata sandi baru." autoComplete="new-password" defaultValue={draft?.confirm} error={errs.confirm} onValue={(v) => setPw((p) => ({ ...p, confirm: v }))} />
+                </FormLayout>
+                {errs.form && <Banner status="error" title={errs.form} />}
+                <div {...stylex.props(st.actions)}>
+                  {/* Aktif hanya bila ketiga isian valid (H25) */}
+                  <Button type="submit" variant="primary" label="Ganti kata sandi" isDisabled={!pwValid} />
+                  <Button variant="ghost" label="Batal" onClick={closeForm} />
+                </div>
+              </form>
+            </div>
             <Row block><AgentTokens viewer={role === 'viewer'} /></Row>
             <Row label="Sesi" desc="Perangkat ini">
               <span {...stylex.props(t.body, st.muted)}>{thisBrowser()}</span>
@@ -142,7 +172,7 @@ export default function Account() {
           <Section title="Profil">
             <Row label="Nama tampil"><span {...stylex.props(t.body, st.muted, st.wrap, st.end)}>{name}</span></Row>
             <Row label="Username" desc="Tidak bisa diubah.">
-              <span {...stylex.props(st.locked, t.body)}><Lock aria-hidden="true" size={14} {...stylex.props(st.noShrink)} /><span {...stylex.props(st.mono)}>@{username || '…'}</span></span>
+              <span {...stylex.props(st.locked, t.body)}><Lock aria-hidden="true" size={16} {...stylex.props(st.noShrink)} /><span {...stylex.props(st.mono)}>@{username || '…'}</span></span>
             </Row>
             <Row label="Peran dan izin" desc={role ? `${ROLE[role].label}, ${allowed} dari ${PERMS.length} izin. Diubah oleh admin di halaman Akses.` : 'Diubah oleh admin di halaman Akses.'}>
               <Button variant="secondary" label={permsOpen ? 'Sembunyikan' : 'Lihat izin'} aria-expanded={permsOpen} onClick={() => setPermsOpen((v) => !v)} />
@@ -191,22 +221,6 @@ export default function Account() {
         </div>
       </div>
 
-      <Dialog isOpen={open} onOpenChange={toggle} purpose="form" width={420} variant={phone ? 'fullscreen' : 'standard'}>
-        <DialogHeader title="Ganti kata sandi" subtitle={`Setelah diganti, semua sesi akun ini keluar, termasuk ${phone ? 'ponsel' : 'perangkat'} ini. Anda masuk lagi dengan kata sandi baru.`} onOpenChange={toggle} />
-        <form key={formKey} ref={formRef} onSubmit={changePassword} {...stylex.props(st.form)} {...webmcpFormProps({ name: 'change_password', description: "Change the current user's password." })}>
-          <FormLayout>
-            <PasswordInput label="Kata sandi sekarang" name="old" autoComplete="current-password" defaultValue={draft?.old} error={errs.old} onValue={(v) => setPw((p) => ({ ...p, old: v }))} />
-            <PasswordInput label="Kata sandi baru" name="pass" autoComplete="new-password" defaultValue={draft?.pass} error={errs.pass ?? hint} onValue={(v) => setPw((p) => ({ ...p, pass: v }))} />
-            <PasswordInput label="Ulangi kata sandi baru" name="confirm" description="Harus sama dengan kata sandi baru." autoComplete="new-password" defaultValue={draft?.confirm} error={errs.confirm} onValue={(v) => setPw((p) => ({ ...p, confirm: v }))} />
-          </FormLayout>
-          {errs.form && <Banner status="error" title={errs.form} />}
-          <div {...stylex.props(st.actions)}>
-            <Button variant="secondary" label="Batal" onClick={() => toggle(false)} />
-            {/* Aktif hanya bila ketiga isian valid (H25) */}
-            <Button type="submit" variant="primary" label="Ganti kata sandi" isDisabled={!pwValid} />
-          </div>
-        </form>
-      </Dialog>
     </Shell>
   )
 }
@@ -260,12 +274,14 @@ const st = stylex.create({
   end: { textAlign: 'end' },
   mono: { fontFamily: 'var(--font-mono)' },
   grow: { minWidth: 0, flex: 1 },
-  locked: { display: 'inline-flex', alignItems: 'center', gap: '0.375rem', color: c.muted },
+  locked: { display: 'inline-flex', alignItems: 'center', gap: '0.5rem', color: c.muted },
   perm: { display: 'flex', alignItems: 'center', gap: '0.5rem' },
   noShrink: { flexShrink: 0 },
   okIcon: { color: c.success },
-  form: { display: 'flex', flexDirection: 'column', gap: '1rem', padding: '1rem' },
-  actions: { display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' },
+  form: { display: 'flex', maxWidth: '28rem', flexDirection: 'column', gap: '1rem' },
+  actions: { display: 'flex', flexWrap: 'wrap', gap: '0.5rem' },
+  // Tanpa display: atribut hidden harus tetap menyembunyikannya
+  pwPanel: { paddingBlock: '1rem', paddingInlineEnd: '1rem', borderTopWidth: 1, borderTopStyle: 'solid', borderTopColor: c.hairline },
   section: { display: 'flex', flexDirection: 'column', gap: '0.5rem' },
   sectionHead: { margin: 0, paddingInline: '1rem', color: c.muted },
   // Kartu padat (bukan kaca): permukaan, garis rambut, bayangan lembut. Garis antarbaris menjorok 16px dari kiri.
@@ -294,7 +310,7 @@ const st = stylex.create({
   },
   rowBlock: { alignItems: 'flex-start' },
   blockBody: { display: 'block', flex: '1 1 100%' },
-  labelCol: { display: 'flex', minWidth: 0, flex: '1 1 12rem', flexDirection: 'column', gap: '0.125rem' },
+  labelCol: { display: 'flex', minWidth: 0, flex: '1 1 12rem', flexDirection: 'column', gap: '0.25rem' },
   rowBody: { display: 'flex', flexShrink: 0, maxWidth: '100%', alignItems: 'center', justifyContent: 'flex-end', gap: '0.75rem', minWidth: 0 },
   link: {
     color: c.fg,
