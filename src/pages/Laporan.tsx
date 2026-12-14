@@ -629,7 +629,7 @@ export default function Laporan({ building }: { building?: string }) {
       </SplitOption>
       {rep && listRows.length === 0 && (
         <div {...stylex.props(styles.split)}>
-          <EmptyState isCompact title="Belum ada data pemantauan" description={`Tidak ada sampel status dalam ${days} hari terakhir.`} />
+          <EmptyState icon={<EmptyFigure name="Plot" label="Plot: belum ada data pemantauan" />} isCompact title="Belum ada data pemantauan" description={`Tidak ada sampel status dalam ${days} hari terakhir.`} />
         </div>
       )}
       {rep && listRows.map((r) => {
@@ -659,7 +659,7 @@ export default function Laporan({ building }: { building?: string }) {
     <div {...stylex.props(styles.pad)}>{retryState}</div>
   ) : !loading && rep && effective !== CAMPUS && !selRow ? (
     <div {...stylex.props(styles.page, styles.pad)}>
-      <EmptyState
+      <EmptyState icon={<EmptyFigure name="Query" label="Query: gedung tidak ditemukan" page />}
         title="Gedung tidak ditemukan"
         description={`Tidak ada data pemantauan untuk "${effective}" dalam ${days} hari terakhir.`}
         actions={<Button variant="secondary" label="Kembali ke daftar laporan" onClick={closeDetail} />}

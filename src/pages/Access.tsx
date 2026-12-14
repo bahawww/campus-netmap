@@ -12,7 +12,6 @@ import {
   LogIn,
   Minus,
   RotateCcw,
-  ShieldAlert,
   ShieldCheck,
   UserPlus,
   Users,
@@ -55,6 +54,7 @@ import { SettingRow } from '../account/SettingRow'
 import { relTime, time, dateTime } from '../format'
 import { observe, overlay, runOptimistic, usePending } from '../pending'
 import { applyUserOp, newUserRow, type UserPatch } from '../account/userOps'
+import { EmptyFigure } from '../components/EmptyFigure'
 
 interface AuditUser {
   id: number
@@ -483,9 +483,9 @@ function UserDetail({ u, self, now, log, onDone }: { u: AuditUser; self: boolean
         {log.status === 'loading' ? (
           <ListSkeleton rows={3} label="Memuat aktivitas pengguna" />
         ) : log.status !== 'ready' ? (
-          <EmptyState isCompact title="Log audit tidak tersedia" description="Aktivitas pengguna ikut log audit yang belum bisa dimuat. Buka tab Log aktivitas untuk mencoba lagi." />
+          <EmptyState icon={<EmptyFigure name="Terminal" label="Terminal: log audit tidak tersedia" />} isCompact title="Log audit tidak tersedia" description="Aktivitas pengguna ikut log audit yang belum bisa dimuat. Buka tab Log aktivitas untuk mencoba lagi." />
         ) : recent.length === 0 ? (
-          <EmptyState isCompact title="Belum ada aktivitas" description={`Tidak ada entri atas nama ${u.username} di ${log.items.length} entri terbaru yang dimuat.`} />
+          <EmptyState icon={<EmptyFigure name="Terminal" label="Terminal: belum ada aktivitas" />} isCompact title="Belum ada aktivitas" description={`Tidak ada entri atas nama ${u.username} di ${log.items.length} entri terbaru yang dimuat.`} />
         ) : (
           <ul aria-label={`Aktivitas terbaru ${u.username}`} {...withClass('nm-divide-rule', stylex.props(ux.fadeIn, st.col))}>
             {recent.map((x) => <AuditRow key={x.seq} x={x} refDate={refDate} actor={false} />)}
@@ -798,7 +798,7 @@ export default function Access({ user }: { user?: string }) {
       <ListSkeleton label="Memuat daftar pengguna…" />
     ) : usersState.status === 'denied' ? (
       <div {...stylex.props(st.splitPad)}>
-        <EmptyState isCompact icon={<ShieldAlert size={20} />} title="Daftar pengguna khusus admin" description="Akun Anda tidak memiliki izin untuk membaca daftar pengguna." />
+        <EmptyState isCompact icon={<EmptyFigure name="Padlock" label="Padlock: khusus admin" />} title="Daftar pengguna khusus admin" description="Akun Anda tidak memiliki izin untuk membaca daftar pengguna." />
       </div>
     ) : usersState.status === 'error' ? (
       <div {...stylex.props(st.splitPad)}>
@@ -811,7 +811,7 @@ export default function Access({ user }: { user?: string }) {
       </div>
     ) : filteredUsers.length === 0 ? (
       <div {...stylex.props(st.splitPad)}>
-        <EmptyState
+        <EmptyState icon={users.length ? <EmptyFigure name="Sieve" label="Sieve: filter tanpa hasil" /> : <EmptyFigure name="Lockers" label="Lockers: belum ada pengguna" />}
           isCompact
           title={users.length ? 'Pengguna tidak ditemukan' : 'Belum ada pengguna'}
           description={users.length ? 'Ubah kata kunci pencarian atau filter peran.' : 'Tambahkan akun lewat tombol Tambah pengguna.'}
@@ -859,7 +859,7 @@ export default function Access({ user }: { user?: string }) {
   ) : user ? (
     <div {...stylex.props(st.pane)}>
       {usersState.status === 'ready' ? (
-        <EmptyState
+        <EmptyState icon={<EmptyFigure name="Query" label="Query: pengguna tidak ditemukan" page />}
           title="Pengguna tidak ditemukan"
           description={`Tidak ada akun dengan username ${user}. Mungkin sudah dihapus.`}
           actions={<Button variant="secondary" label="Kembali ke daftar pengguna" onClick={closeDetail} />}
@@ -867,7 +867,7 @@ export default function Access({ user }: { user?: string }) {
       ) : usersState.status === 'loading' ? (
         <ListSkeleton rows={4} label="Memuat detail pengguna" />
       ) : (
-        <EmptyState isCompact title="Detail tidak tersedia" description="Daftar pengguna belum bisa dimuat. Kembali ke daftar untuk mencoba lagi." />
+        <EmptyState icon={<EmptyFigure name="Query" label="Query: detail tidak tersedia" />} isCompact title="Detail tidak tersedia" description="Daftar pengguna belum bisa dimuat. Kembali ke daftar untuk mencoba lagi." />
       )}
     </div>
   ) : (
@@ -919,7 +919,7 @@ export default function Access({ user }: { user?: string }) {
         {bothDenied ? (
           <div {...stylex.props(st.denied)}>
             <EmptyState
-              icon={<ShieldAlert size={24} />}
+              icon={<EmptyFigure name="Padlock" label="Padlock: akses terbatas untuk admin" page />}
               title="Akses terbatas untuk admin"
               description="Daftar pengguna dan log audit keamanan hanya dapat dibuka oleh akun dengan peran Admin. Hubungi administrator jaringan bila memerlukan akses."
               actions={<Button href="/" variant="secondary" size="sm" label="Kembali ke Ringkasan" onClick={(e) => onLinkClick(e)} />}
@@ -1016,7 +1016,7 @@ export default function Access({ user }: { user?: string }) {
                       ) : logState.status === 'denied' ? (
                         <EmptyState
                           isCompact
-                          icon={<ShieldAlert size={20} />}
+                          icon={<EmptyFigure name="Padlock" label="Padlock: log audit khusus admin" />}
                           title="Log audit khusus admin"
                           description="Akun Anda tidak memiliki izin untuk membaca log audit."
                         />
@@ -1074,7 +1074,7 @@ export default function Access({ user }: { user?: string }) {
                           </div>
 
                           {filteredLog.length === 0 ? (
-                            <EmptyState
+                            <EmptyState icon={<EmptyFigure name="Terminal" label="Terminal: belum ada aktivitas" />}
                               isCompact
                               title={hasAuditFilter ? 'Tidak ada log yang cocok' : 'Belum ada aktivitas tercatat'}
                               description={
