@@ -12,7 +12,6 @@ import { IconButton } from '@astryxdesign/core/IconButton'
 import { DropdownMenu } from '@astryxdesign/core/DropdownMenu'
 import { Popover } from '@astryxdesign/core/Popover'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
-import { ToggleButton } from '@astryxdesign/core/ToggleButton'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { spacingVars } from '@astryxdesign/core/theme/tokens.stylex'
 import * as stylex from '@stylexjs/stylex'
@@ -318,6 +317,19 @@ export default function Devices({ id }: { id?: string }) {
     <IconButton size="sm" variant="ghost" label={`Hapus saringan ${label}`} icon={<X aria-hidden="true" size={16} />} onClick={onClick} />
   )
   const sortArrow = sortDir === 'asc' ? <ArrowUp aria-hidden="true" size={16} /> : <ArrowDown aria-hidden="true" size={16} />
+  // Satu kontrol urut untuk desktop dan panel filter ponsel (di ponsel tampil sebagai pil netral seperti chip filter)
+  const sortMenu = (
+    <DropdownMenu
+      button={{ size: 'md', variant: phone ? 'secondary' : 'ghost', label: `Urut: ${SORT_LABEL[sortBy]}, ${sortDir === 'asc' ? 'naik' : 'turun'}`, icon: sortArrow, children: SORT_LABEL[sortBy] }}
+      alignment={phone ? 'start' : 'end'}
+      items={[
+        ...SORT_VALS.map((k) => ({ id: k, label: SORT_LABEL[k], endContent: k === sortBy ? <span aria-label="dipakai">✓</span> : undefined, onClick: () => setSort(k) })),
+        { type: 'divider' as const },
+        { id: 'asc', label: 'Naik', endContent: sortDir === 'asc' ? <span aria-label="dipakai">✓</span> : undefined, onClick: () => setSortDir('asc') },
+        { id: 'desc', label: 'Turun', endContent: sortDir === 'desc' ? <span aria-label="dipakai">✓</span> : undefined, onClick: () => setSortDir('desc') },
+      ]}
+    />
+  )
   // "Tanpa data" hanya muncul bila memang ada, supaya segmen tetap muat
   const segments = STATUS_VALS.filter((v) => v !== 'none' || statusCount.none > 0 || statusFilter === 'none')
   const portCheckbox = <CheckboxInput label="Port hampir penuh" value={portFilter === 'full'} onChange={(on) => setPortFilter(on ? 'full' : 'all')} />
@@ -382,16 +394,7 @@ export default function Devices({ id }: { id?: string }) {
           {portCheckbox}
           {(activeCount > 0 || statusFilter !== 'all' || !!kw) && <Button size="md" variant="ghost" label="Hapus semua" onClick={resetFilters} />}
           <span {...stylex.props(styles.sort)}>
-            <DropdownMenu
-              button={{ size: 'md', variant: 'ghost', label: `Urut: ${SORT_LABEL[sortBy]}, ${sortDir === 'asc' ? 'naik' : 'turun'}`, icon: sortArrow, children: SORT_LABEL[sortBy] }}
-              alignment="end"
-              items={[
-                ...SORT_VALS.map((k) => ({ id: k, label: SORT_LABEL[k], endContent: k === sortBy ? <span aria-label="dipakai">✓</span> : undefined, onClick: () => setSort(k) })),
-                { type: 'divider' as const },
-                { id: 'asc', label: 'Naik', endContent: sortDir === 'asc' ? <span aria-label="dipakai">✓</span> : undefined, onClick: () => setSortDir('asc') },
-                { id: 'desc', label: 'Turun', endContent: sortDir === 'desc' ? <span aria-label="dipakai">✓</span> : undefined, onClick: () => setSortDir('desc') },
-              ]}
-            />
+            {sortMenu}
           </span>
         </div>
       )}
@@ -403,15 +406,7 @@ export default function Devices({ id }: { id?: string }) {
             </div>
             <div>
               <p {...stylex.props(t.caption, styles.label)}>Jenis</p>
-              <div {...stylex.props(styles.chips)}>
-                {typeOptions.map((o) => {
-                  const on = activeTypes.includes(o.value)
-                  return (
-                    <ToggleButton key={o.value} size="md" label={`${o.label} ${o.total}`} isPressed={on} isDisabled={!o.total && !on}
-                      onPressedChange={() => setTypeFilter((on ? activeTypes.filter((t) => t !== o.value) : [...activeTypes, o.value]).join(','))} />
-                  )
-                })}
-              </div>
+              <FacetList label="Jenis" options={typeOptions} selected={activeTypes} onChange={(v) => setTypeFilter(v.join(','))} />
             </div>
             <div>
               <p {...stylex.props(t.caption, styles.label)}>Gedung</p>
@@ -419,12 +414,7 @@ export default function Devices({ id }: { id?: string }) {
             </div>
             <div>
               <p {...stylex.props(t.caption, styles.label)}>Urutkan</p>
-              <div {...stylex.props(styles.chips)}>
-                {SORT_VALS.map((k) => (
-                  <ToggleButton key={k} size="md" label={SORT_LABEL[k]} isPressed={sortBy === k} onPressedChange={() => setSort(k)} />
-                ))}
-                <IconButton size="md" variant="secondary" label={sortDir === 'asc' ? 'Urutan naik, ganti ke turun' : 'Urutan turun, ganti ke naik'} icon={sortArrow} onClick={() => setSortDir(sortDir === 'asc' ? 'desc' : 'asc')} />
-              </div>
+              {sortMenu}
             </div>
             {portCheckbox}
             {/* Saringan langsung berlaku (FacetList): tombol ini hanya menutup panel */}

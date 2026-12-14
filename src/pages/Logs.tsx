@@ -274,7 +274,7 @@ export default function Logs() {
                       isCompact
                       icon={<EmptyFigure name="Terminal" label="Terminal: tidak ada log" wideOnly />}
                       title={filtered ? 'Tidak ada log yang cocok' : 'Tidak ada log pada rentang ini'}
-                      description={dev.data && !dev.data.receiver ? 'Penerima syslog belum dinyalakan (NETMAP_SYSLOG_PORT); yang tercatat hanya perangkat mati dan hidup.' : filtered ? 'Ubah tingkat, gedung, atau kata kunci.' : 'Coba rentang waktu yang lebih panjang.'}
+                      description={dev.data && !dev.data.receiver ? 'Penerima syslog belum dinyalakan (NETMAP_SYSLOG_PORT); yang tercatat hanya perangkat mati dan pulih.' : filtered ? 'Ubah tingkat, gedung, atau kata kunci.' : 'Coba rentang waktu yang lebih panjang.'}
                       actions={emptyAction}
                     />
                   </div>

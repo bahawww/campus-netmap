@@ -1,9 +1,9 @@
-// StatStrip: KPI tanpa kartu, dipisah garis tipis (ui/StatStrip.tsx).
+// StatStrip: KPI dalam satu ubin bersudut kartu (18), sel dipisah garis tipis (ui/StatStrip.tsx).
 // Dipindah dari ui.tsx karena memakai Sparkline (recharts); ui.tsx harus tetap bebas recharts.
 import type { ReactNode } from 'react'
 import { TrendingDown, TrendingUp } from '../icons'
 import * as stylex from '@stylexjs/stylex'
-import { bp, c } from '../styles/app.stylex'
+import { bp, c, r } from '../styles/app.stylex'
 import { fw, t, u } from '../styles/ui'
 import { Sparkline } from './Sparkline'
 import { Ticker } from '../components/Row'
@@ -16,14 +16,12 @@ const styles = stylex.create({
   negative: { color: c.error },
   neutral: { color: c.muted },
   icon: { flexShrink: 0 },
-  strip: { display: 'grid', gridTemplateColumns: { default: 'repeat(2,minmax(0,1fr))', [wide]: 'repeat(4,minmax(0,1fr))' }, backgroundColor: c.bg },
+  strip: { display: 'grid', gridTemplateColumns: { default: 'repeat(2,minmax(0,1fr))', [wide]: 'repeat(4,minmax(0,1fr))' }, backgroundColor: c.bg, borderRadius: r.card, overflow: 'hidden' },
   cell: { display: 'flex', minWidth: 0, alignItems: 'flex-start', justifyContent: 'space-between', gap: '0.75rem' },
   padFit: { padding: '1rem' },
   pad: { padding: '1.25rem' },
   // Satu objek: null di varian kemudian akan menghapus nilai dari ruleB, jadi lebar dasar ikut ditulis di sini
   ruleBNarrow: { borderBottomWidth: { default: 'var(--rule-w)', [wide]: 0 }, borderBottomStyle: 'solid', borderBottomColor: 'var(--rule-color)' },
-  ruleT: { borderTopWidth: 'var(--rule-w)', borderTopStyle: 'solid', borderTopColor: 'var(--rule-color)' },
-  ruleB: { borderBottomWidth: 'var(--rule-w)', borderBottomStyle: 'solid', borderBottomColor: 'var(--rule-color)' },
   ruleR: { borderRightWidth: 'var(--rule-w)', borderRightStyle: 'solid', borderRightColor: 'var(--rule-color)' },
   ruleRWide: { borderRightWidth: { default: null, [wide]: 'var(--rule-w)' }, borderRightStyle: { default: null, [wide]: 'solid' }, borderRightColor: { default: null, [wide]: 'var(--rule-color)' } },
   noRightWide: { borderRightWidth: { default: null, [wide]: 0 }, borderRightStyle: { default: null, [wide]: 'solid' } },
@@ -56,7 +54,7 @@ export interface Stat { id: string; label: string; value: string; delta?: string
 // Kolom mengikuti lebar wadah (D8: 4 kolom mulai @2xl (42rem: panel detail 1440 ≈ 47rem tetap 4 kolom), selain itu 2). fit: padding rapat untuk panel detail yang sempit.
 export function StatStrip({ items, label, fit = false }: { items: readonly Stat[]; label: string; fit?: boolean }) {
   const strip = (
-    <section aria-label={label} {...stylex.props(styles.strip, styles.ruleT, styles.ruleB)}>
+    <section aria-label={label} {...stylex.props(styles.strip)}>
       {items.map((s, i) => {
         return (
           <div key={s.id} {...stylex.props(styles.cell, fit ? styles.padFit : styles.pad, i % 2 === 0 && styles.ruleR, i < 2 && styles.ruleBNarrow, i === 1 && styles.ruleRWide, i === 3 && styles.noRightWide)}>
