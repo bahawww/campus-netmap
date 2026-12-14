@@ -124,10 +124,9 @@ const styles = stylex.create({
   actions: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' },
   state: { marginInline: 'var(--split-x)', marginBlock: '0.75rem' },
   pad: { paddingInline: 'var(--split-x)', paddingBlock: '0.75rem' },
-  mono: { fontFamily: 'var(--font-mono)' },
+  mono: { fontFamily: 'var(--font-mono)', whiteSpace: 'nowrap' },
   // Meta baris: IP lalu gedung · lantai; lokasi panjang turun ke baris kedua utuh, tidak dipotong
   meta: { color: c.muted, overflowWrap: 'anywhere' },
-  ip: { whiteSpace: 'nowrap' },
   dot: { marginInline: '0.375rem', color: c.subtle },
   err: { color: c.error },
 })
@@ -188,8 +187,8 @@ export default function Devices({ id }: { id?: string }) {
           type: p.type,
           building: p.building,
           level: p.level,
-          location: at ? `${at.b} ${at.f}` : '—',
-          buildingName: at?.b ?? '—',
+          location: at ? `${at.b} ${at.f}` : '-',
+          buildingName: at?.b ?? '-',
           floorName: at?.f ?? '',
           st,
           statusTone,
@@ -468,7 +467,7 @@ export default function Devices({ id }: { id?: string }) {
             emphasis={d.st === 'down'}
             meta={
               <span {...stylex.props(t.caption, styles.meta)}>
-                <span {...stylex.props(styles.mono, styles.ip)}>{d.ip || 'tanpa IP'}</span>
+                <span {...stylex.props(styles.mono)}>{d.ip || 'tanpa IP'}</span>
                 <span aria-hidden="true" {...stylex.props(styles.dot)}>·</span>
                 {d.buildingName}
                 {d.floorName && <><span aria-hidden="true" {...stylex.props(styles.dot)}>·</span>{d.floorName}</>}

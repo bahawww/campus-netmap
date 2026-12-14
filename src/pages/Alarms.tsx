@@ -5,7 +5,6 @@ import { useDataStore } from '../dataStore'
 import { canEdit, useMe } from '../collab'
 import { navigate, useQueryState, useRoute, writeQueryParam } from '../router'
 import Shell from '../shell/Shell'
-import { usePhone } from '../shell/phone'
 import { Panel } from '../components/Panel'
 import * as stylex from '@stylexjs/stylex'
 import { bp, c } from '../styles/app.stylex'
@@ -13,6 +12,7 @@ import { fw, t, u, withClass } from '../styles/ui'
 import { PageHeader } from '../components/PageHeader'
 import { ListRow, Meta, Ticker } from '../components/Row'
 import { ListSkeleton, SplitBand } from '../components/SplitPane'
+import { DataState } from '../components/DataState'
 import { toast, useToastStore } from '../toast'
 import { FMT } from '../alarmView'
 import { AlarmSplit } from './AlarmSplit'
@@ -57,11 +57,10 @@ const styles = stylex.create({
     display: 'flex',
     alignItems: 'center',
     gap: '0.75rem',
-    paddingTop: { default: '0.625rem', ':nth-child(1)': 0 },
-    paddingBottom: { default: '0.625rem', ':nth-last-child(1)': 0 },
+    paddingTop: { default: '0.75rem', ':nth-child(1)': 0 },
+    paddingBottom: { default: '0.75rem', ':nth-last-child(1)': 0 },
   },
   grow: { minWidth: 0, flex: 1 },
-  // Ponsel/tablet: kontrol setinggi 44px (target sentuh) walau peramban tidak melaporkan pointer kasar
   page: { display: 'flex', minHeight: 0, flexDirection: 'column', height: { default: null, [bp.lg]: '100%' } },
   scroll: { marginInline: '-0.25rem', overflowX: 'auto', paddingInline: '0.25rem', scrollbarWidth: 'none' },
   // Di bawah sm token jarak tab dirapatkan lokal (--spacing-3 Astryx)
@@ -71,8 +70,9 @@ const styles = stylex.create({
   full: { height: '100%' },
   head: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '0.5rem' },
   count: { fontVariantNumeric: 'tabular-nums', color: c.muted },
-  seg: { width: '100%', fontVariantNumeric: 'tabular-nums', '--spacing-2': '4px' },
-  pad: { paddingInline: 'var(--split-x)', paddingBlock: '0.75rem' },
+  // Segmen selebar labelnya (hitungan tidak pernah dipotong); lebih lebar dari daftar = digeser horizontal
+  seg: { width: 'max-content', minWidth: '100%', fontVariantNumeric: 'tabular-nums' },
+  dataState: { marginInline: 'var(--split-x)', marginBlock: '0.75rem' },
   maint: {
     height: '100%',
     overflowY: 'auto',
@@ -388,7 +388,6 @@ export default function Alarms({ id }: { id?: string }) {
   const windows = useAlarms((s) => s.windows)
   const edit = canEdit(useMe((s) => s.role))
   const search = useRoute((s) => s.search)
-  const phone = usePhone()
 
   const [tab, setTab] = useQueryState<AlarmTab>('tab', 'aktif', TABS)
   const [statusFilter, setStatusFilter] = useQueryState<TriageFilter>('status', 'semua', TRIAGE_FILTERS)
@@ -578,18 +577,19 @@ export default function Alarms({ id }: { id?: string }) {
                       onChange={(v) => setQ(v)}
                       placeholder="Cari perangkat atau catatan"
                     />
-                    {/* Lebar penuh, segmen sama lebar; hitungan tanpa kurung, angka tabular. Padding segmen dirapatkan (token lokal) agar "Ditangani 0" muat di daftar 352px (1024) */}
-                    <SegmentedControl label="Filter status alarm" size="sm" layout="fill" xstyle={styles.seg} value={statusFilter} onChange={(v) => setStatusFilter(v as TriageFilter)}>
-                      {/* Ponsel (335px): 4 segmen ~80px, hitungan tak muat; label kata saja, hitungan di aria-label */}
+                    {/* Segmen mengisi lebar daftar; hitungan selalu tampil (sama dengan Perangkat), daftar sempit menggeser segmen horizontal */}
+                    <div className="nm-scroll-fade-x">
+                    <SegmentedControl label="Filter status alarm" size="md" layout="fill" xstyle={styles.seg} value={statusFilter} onChange={(v) => setStatusFilter(v as TriageFilter)}>
                       {([
                         ['semua', 'Semua', counts.semua],
                         ['open', 'Terbuka', openRootCount],
                         ['ack', 'Ditangani', ackCount],
                         ['suppressed', 'Diredam', mutedCount],
                       ] as const).map(([v, word, n]) => (
-                        <SegmentedControlItem key={v} value={v} label={phone ? word : `${word} ${n}`} aria-label={`${word} ${n}`} />
+                        <SegmentedControlItem key={v} value={v} label={`${word} ${n}`} />
                       ))}
                     </SegmentedControl>
+                    </div>
                   </>
                 }
                 listState={
@@ -597,14 +597,7 @@ export default function Alarms({ id }: { id?: string }) {
                   (!initTried && now === 0) || (doneLoading && done.length === 0 && tabsWait) ? (
                     <ListSkeleton label="Memuat daftar alarm aktif…" />
                   ) : !ok && now === 0 ? (
-                    <div {...stylex.props(styles.pad)}>
-                      <Banner
-                        status="error"
-                        title="Gagal memuat alarm aktif"
-                        description="Server tidak merespons permintaan /api/alarms."
-                        endContent={<Button label="Coba lagi" variant="secondary" onClick={() => void refreshAlarms()} />}
-                      />
-                    </div>
+                    <DataState label="alarm aktif" loading={false} error="Server tidak merespons permintaan /api/alarms" onRetry={() => void refreshAlarms()} xstyle={styles.dataState} skeleton={null} />
                   ) : null
                 }
                 empty={
@@ -653,17 +646,9 @@ export default function Alarms({ id }: { id?: string }) {
                   </>
                 }
                 listState={
-                  doneLoading ? (
-                    <ListSkeleton label="Memuat riwayat alarm…" />
-                  ) : doneError ? (
-                    <div {...stylex.props(styles.pad)}>
-                      <Banner
-                        status="error"
-                        title="Gagal memuat riwayat alarm"
-                        description={doneError}
-                        endContent={<Button label="Coba lagi" variant="secondary" onClick={() => void loadDone()} />}
-                      />
-                    </div>
+                  // Satu pola galat/batas waktu (DataState): kerangka tidak menunggu tanpa akhir
+                  doneLoading || doneError ? (
+                    <DataState label="riwayat alarm" loading={doneLoading} error={doneError} onRetry={() => void loadDone()} xstyle={styles.dataState} skeleton={<ListSkeleton label="Memuat riwayat alarm…" />} />
                   ) : null
                 }
                 empty={
