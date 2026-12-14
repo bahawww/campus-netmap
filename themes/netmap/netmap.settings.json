@@ -471,6 +471,63 @@
       "when": "variant:primary",
       "state": "hover",
       "mode": "dark"
+    },
+    {
+      "thing": "background-color",
+      "value": "#FFFFFF",
+      "source": "property",
+      "on": "card",
+      "mode": "light"
+    },
+    {
+      "thing": "background-color",
+      "value": "#1C1C1E",
+      "source": "property",
+      "on": "card",
+      "mode": "dark"
+    },
+    {
+      "thing": "--color-icon-success",
+      "value": "#248A3D",
+      "source": "token",
+      "mode": "light"
+    },
+    {
+      "thing": "--color-icon-success",
+      "value": "#30D158",
+      "source": "token",
+      "mode": "dark"
+    },
+    {
+      "thing": "--color-icon-warning",
+      "value": "#B25000",
+      "source": "token",
+      "mode": "light"
+    },
+    {
+      "thing": "--color-icon-warning",
+      "value": "#FF9F0A",
+      "source": "token",
+      "mode": "dark"
+    },
+    {
+      "thing": "--color-icon-error",
+      "value": "#D70015",
+      "source": "token",
+      "mode": "light"
+    },
+    {
+      "thing": "--color-icon-error",
+      "value": "#FF453A",
+      "source": "token",
+      "mode": "dark"
+    },
+    {
+      "thing": "background-color",
+      "value": "#2C2C2E",
+      "source": "property",
+      "on": "progress-bar-track",
+      "mode": "dark"
     }
   ],
   "lifted": [],
