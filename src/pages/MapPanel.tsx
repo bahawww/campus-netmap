@@ -13,6 +13,8 @@ import { CardListSkeleton } from '../components/Skeletons'
 import { Button } from '@astryxdesign/core/Button'
 import { retryData, useDataStore } from '../dataStore'
 import { Panel } from '../components/Panel'
+import { StatusDot } from '@astryxdesign/core/StatusDot'
+import { GroupRow, dash } from './dashUi'
 import { useBaseStyle } from '../basemap'
 import { bbox, close } from '../geo'
 import { MAP } from '../mapPalette'
@@ -21,56 +23,35 @@ import { useOverview } from '../overviewHooks'
 import { enterDelay } from '../formwork/styles'
 import { navigate, onLinkClick } from '../router'
 import { useTheme } from '../theme'
-import { bp, c, motion, r } from '../styles/app.stylex'
-import { fw, t, u, withClass } from '../styles/ui'
+import { bp, c, r } from '../styles/app.stylex'
+import { fw, t, u } from '../styles/ui'
 import { calloutSpot, labelSpot, type LabelBox, type Leader } from '../mapPanelLabel'
 import { EmptyFigure } from '../components/EmptyFigure'
 
 const twinPath = (id: string) => `/digital-twin?b=${encodeURIComponent(id)}`
 // Penanda daftar = token yang nilainya sama dengan warna isi gedung di peta (mapPalette.bld)
 const s = stylex.create({
-  // Penanda daftar = token yang nilainya sama dengan warna isi gedung di peta (mapPalette.bld)
-  swDown: { borderColor: 'var(--color-sig-down)', backgroundColor: c.surfaceError },
-  swWarn: { borderStyle: 'dashed', borderColor: 'var(--color-sig-warn)', backgroundColor: c.surfaceWarning },
-  swUp: { borderColor: c.borderStrong, backgroundColor: c.bg },
-  swUnknown: { borderColor: 'var(--color-sig-unknown)', backgroundColor: 'var(--color-map-ground)' },
   mapHeight: { height: { default: '360px', [bp.sm]: '460px', [bp.lg]: '560px' } },
   rel: { position: 'relative' },
   muted: { color: c.muted },
-  mapBox: { position: 'relative', width: '100%', overflow: 'hidden', borderRadius: r.ctl, borderWidth: 1, borderStyle: 'solid', borderColor: c.border },
+  mapBox: { position: 'relative', width: '100%', overflow: 'hidden', borderWidth: 1, borderStyle: 'solid', borderColor: c.border },
   lblWrap: { display: 'block', maxWidth: '7em', textAlign: 'center' },
   lbl: { borderRadius: r.chip, backgroundColor: 'color-mix(in oklab, var(--color-bg) 85%, transparent)', WebkitBoxDecorationBreak: 'clone', boxDecorationBreak: 'clone', paddingInline: '0.25rem', paddingBlock: 1, color: c.fg },
   hidden: { visibility: 'hidden' },
   leaders: { pointerEvents: 'none', position: 'absolute', inset: 0, width: '100%', height: '100%', color: c.fg },
-  north: { borderRadius: r.chip, position: 'absolute', top: '0.5rem', right: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.25rem', paddingInline: '0.5rem', paddingBlock: '0.125rem', color: c.muted },
+  // Lencana dan tooltip di atas peta: permukaan padat + garis rambut + bayangan lembut (tanpa kaca/blur)
+  solid: { borderWidth: 1, borderStyle: 'solid', borderColor: c.border, backgroundColor: 'var(--color-background-surface)', boxShadow: r.float },
+  north: { borderRadius: r.pill, position: 'absolute', top: '0.75rem', right: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.25rem', paddingInline: '0.625rem', paddingBlock: '0.25rem', color: c.muted },
   inlineBlock: { display: 'inline-block' },
-  tip: { pointerEvents: 'none', position: 'absolute', zIndex: 10, display: 'flex', maxWidth: '15rem', flexDirection: 'column', gap: '0.125rem', paddingInline: '0.75rem', paddingBlock: '0.5rem' },
+  tip: { borderRadius: '10px', pointerEvents: 'none', position: 'absolute', zIndex: 10, display: 'flex', maxWidth: '15rem', flexDirection: 'column', gap: '0.125rem', paddingInline: '0.75rem', paddingBlock: '0.5rem' },
   fg: { color: c.fg },
   box: { containerType: 'inline-size' },
-  list: { display: 'grid', gridTemplateColumns: { default: 'repeat(1, minmax(0, 1fr))', '@container (width >= 28rem)': 'repeat(2, minmax(0, 1fr))' }, gap: '0.5rem' },
-  card: {
-    display: 'grid',
-    gridTemplateColumns: 'minmax(0,1fr) auto',
-    alignItems: 'center',
-    columnGap: '0.75rem',
-    borderRadius: r.ctl,
-    backgroundColor: { default: c.bg, ':hover': { default: null, [bp.hover]: c.surface2 } },
-    paddingInline: '0.75rem',
-    paddingBlock: '0.625rem',
-    transitionProperty: 'background-color',
-    transitionDuration: motion.fast,
-    transitionTimingFunction: motion.ease,
-    outlineStyle: { default: null, ':focus-visible': 'solid' },
-    outlineWidth: { default: null, ':focus-visible': 2 },
-    outlineColor: { default: null, ':focus-visible': c.accent },
-    outlineOffset: { default: null, ':focus-visible': 2 },
-  },
-  state: { display: 'flex', alignItems: 'center', gap: '0.375rem', whiteSpace: 'nowrap', color: c.muted },
-  swatch: { width: '0.75rem', height: '0.75rem', flexShrink: 0, borderRadius: 0, borderWidth: 2, borderStyle: 'solid' },
-  counts: { gridColumn: 'span 2 / span 2', color: c.muted, fontVariantNumeric: 'tabular-nums' },
-  more: { marginTop: '0.5rem', marginInlineStart: '-0.75rem', display: 'flex' },
+  // Dua kolom bila tiap baris muat; garis rambut ada di atas SETIAP baris dan clip-path memangkas 1px teratas daftar,
+  // jadi baris pertama tiap kolom tampil tanpa garis berapa pun jumlah kolomnya
+  list: { display: 'grid', gridTemplateColumns: { default: 'repeat(1, minmax(0, 1fr))', '@container (width >= 36rem)': 'repeat(2, minmax(0, 1fr))' }, columnGap: '1.5rem', clipPath: 'inset(1px 0 0 0)', marginTop: -1 },
+  more: { marginTop: '0.25rem', marginInlineStart: '-0.75rem', display: 'flex' },
 })
-const SWATCH: Record<BState, stylex.StyleXStyles> = { down: s.swDown, warn: s.swWarn, up: s.swUp, unknown: s.swUnknown, empty: s.swUnknown }
+const DOT: Record<BState, 'error' | 'warning' | 'success' | 'neutral'> = { down: 'error', warn: 'warning', up: 'success', unknown: 'neutral', empty: 'neutral' }
 const PAD = 28
 // Kampus memanjang utara-selatan di kotak yang lebar: putar 90° agar gedung tidak mengecil (lebar dikoreksi cos lintang)
 export const campusBearing = (bounds: [[number, number], [number, number]] | null): 0 | 90 => {
@@ -196,16 +177,11 @@ export default function MapPanel({ className, xstyle }: { className?: string; xs
   return (
     <Panel
       className={className}
-      xstyle={xstyle}
+      xstyle={[dash.card, xstyle] as unknown as stylex.StyleXStyles}
       title="Peta kampus"
-      subtitle="Warna gedung mengikuti perangkat terburuknya"
+      subtitle="Warna gedung mengikuti perangkat terburuknya. Klik gedung untuk membukanya di digital twin."
       meta={
         <Button href="/digital-twin" label="Buka digital twin" variant="primary" size="sm" onClick={(e) => onLinkClick(e, { transition: true })} />
-      }
-      footer={
-        <>
-          <span {...stylex.props(t.caption, s.muted)}>Klik gedung untuk membuka digital twin dengan gedung itu terpilih</span>
-        </>
       }
     >
       {!data || !ov ? (
@@ -227,7 +203,7 @@ export default function MapPanel({ className, xstyle }: { className?: string; xs
             ref={boxRef}
             role="img"
             aria-label="Peta kampus dengan status tiap gedung. Daftar gedung yang bisa dibuka ada di bawah peta."
-            {...stylex.props(s.mapBox, s.mapHeight)}
+            {...stylex.props(s.mapBox, dash.tile, s.mapHeight)}
             style={{ viewTransitionName: 'netmap-map' }}
           >
             <Map
@@ -298,14 +274,14 @@ export default function MapPanel({ className, xstyle }: { className?: string; xs
               </svg>
             )}
             {bearing !== 0 && (
-              <span {...withClass('nm-glass', stylex.props(t.micro, fw.title, s.north))}>
+              <span {...stylex.props(s.solid, t.micro, fw.title, s.north)}>
                 <span aria-hidden="true" {...stylex.props(s.inlineBlock)} style={{ transform: `rotate(${-bearing}deg)` }}>↑</span> Utara
               </span>
             )}
             {tip && hot && (
               <div
                 aria-hidden="true"
-                {...withClass('nm-glass', stylex.props(t.caption, s.tip))}
+                {...stylex.props(s.solid, t.caption, s.tip)}
                 style={{ left: Math.max(8, Math.min(hot.x + 12, hot.w - 244)), top: Math.max(hot.y - 8, 8), transform: 'translateY(-100%)' }}
               >
                 <span {...stylex.props(fw.title, s.fg)}>{tip.name}</span>
@@ -320,25 +296,19 @@ export default function MapPanel({ className, xstyle }: { className?: string; xs
           <div {...stylex.props(s.box, u.fadeIn)}>
             <ul id="daftar-gedung" aria-label="Daftar gedung" {...stylex.props(s.list)}>
               {(showEmpty ? listed : listed.slice(0, firstEmpty)).map((b, i) => (
-                <li key={b.id} {...stylex.props(i >= firstEmpty && u.enter)} style={i >= firstEmpty ? enterDelay(Math.min(i - firstEmpty, 8)) : undefined}>
-                  <a
-                    href={twinPath(b.id)}
-                    onClick={(e) => onLinkClick(e, { transition: true })}
-                    onMouseEnter={() => setListHot(b.id)}
-                    onMouseLeave={() => setListHot(null)}
-                    onFocus={() => setListHot(b.id)}
-                    onBlur={() => setListHot(null)}
-                    {...stylex.props(s.card)}
-                  >
-                    <span {...stylex.props(u.truncate, t.body, fw.title, s.fg)} title={b.name}>{b.name}</span>
-                    {/* Penanda = warna isi gedung di peta, jadi sekaligus legenda; labelnya teks agar status tidak hanya warna */}
-                    <span {...stylex.props(t.caption, s.state)}>
-                      <span aria-hidden="true" {...stylex.props(s.swatch, SWATCH[b.state])} />
-                      {STATE_LABEL[b.state]}
-                    </span>
-                    <span {...stylex.props(u.truncate, t.caption, s.counts)} title={countsText(b)}>{countsText(b)}</span>
-                  </a>
-                </li>
+                <GroupRow
+                  key={b.id}
+                  xstyle={i >= firstEmpty && u.enter}
+                  style={i >= firstEmpty ? enterDelay(Math.min(i - firstEmpty, 8)) : undefined}
+                  // Titik = warna isi gedung di peta (legenda); status juga tertulis agar tidak hanya warna
+                  lead={<StatusDot variant={DOT[b.state]} label={STATE_LABEL[b.state]} />}
+                  title={b.name}
+                  meta={countsText(b)}
+                  trail={STATE_LABEL[b.state]}
+                  href={twinPath(b.id)}
+                  onClick={(e) => onLinkClick(e, { transition: true })}
+                  onHover={(on) => setListHot(on ? b.id : null)}
+                />
               ))}
             </ul>
             {emptyCount > 0 && (
