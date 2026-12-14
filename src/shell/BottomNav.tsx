@@ -132,7 +132,7 @@ const s = stylex.create({
     display: 'inline-flex',
     height: { default: '2rem', [bp.coarse]: '2.75rem' },
     alignItems: 'center',
-    borderRadius: 8,
+    borderRadius: 'calc(var(--radius-control) - 2px)',
     paddingInline: '1rem',
     textDecoration: 'none',
     transitionProperty: 'color, background-color, box-shadow',
@@ -143,6 +143,6 @@ const s = stylex.create({
     outlineOffset: { default: null, ':focus-visible': 2 },
     outlineColor: { default: null, ':focus-visible': c.accent },
   },
-  subOn: { backgroundColor: mat.card, color: c.fg, boxShadow: mat.shadowSm },
+  subOn: { backgroundColor: 'var(--seg-thumb)', color: c.fg, boxShadow: mat.shadowSm },
   subOff: { color: { default: c.muted, ':hover': { default: null, [bp.hover]: c.fg } } },
 })

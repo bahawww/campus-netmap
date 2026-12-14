@@ -5,8 +5,9 @@
 /* Nama warna app. Komponen membacanya langsung (var(--color-muted), lihat c di src/styles/app.stylex.ts), jadi variabelnya harus ada di :root.
    Nama --color-accent, -border, -error, -success, -warning, -neutral milik Astryx sendiri: tidak dideklarasikan ulang. */
 :root {
-  --color-bg: light-dark(var(--color-background-surface), var(--color-background-body));
-  --color-surface: light-dark(var(--color-background-body), var(--color-background-surface));
+  /* Halaman = background-body (#F5F5F7 / #000), kartu = background-surface (putih / #1C1C1E), sama di kedua mode */
+  --color-bg: var(--color-background-body);
+  --color-surface: var(--color-background-surface);
   --color-surface-2: color-mix(in oklab, var(--color-text-primary) 8%, var(--color-background-surface));
   --color-fg: var(--color-text-primary);
   --color-muted: var(--color-text-secondary);
@@ -26,7 +27,7 @@
   --color-on-cta: var(--color-on-accent);
   --color-ink: light-dark(var(--color-text-primary), var(--color-background-surface));
   --color-on-ink: light-dark(var(--color-background-surface), var(--color-text-primary));
-  --color-hairline: var(--rule-color);
+  --color-hairline: var(--hairline);
   --color-chart-1: var(--color-data-categorical-blue);
   --color-chart-2: var(--color-data-categorical-orange);
   --color-chart-3: var(--color-data-categorical-purple);
@@ -57,8 +58,41 @@
 
 
 :root {
-  --elev-float: 0 1px 2px color-mix(in srgb, black 4%, transparent), 0 8px 24px -8px light-dark(color-mix(in srgb, black 12%, transparent), color-mix(in srgb, black 60%, transparent));
-  --elev-modal: 0 24px 48px -12px light-dark(color-mix(in srgb, black 18%, transparent), color-mix(in srgb, black 70%, transparent));
+  /* Kedalaman ala Apple: terang = bayangan sangat lembut; gelap = nyaris nol, andalkan permukaan + garis rambut */
+  --shadow-1: 0 1px 2px light-dark(rgba(0, 0, 0, 0.04), rgba(0, 0, 0, 0)), 0 1px 1px light-dark(rgba(0, 0, 0, 0.02), rgba(0, 0, 0, 0));
+  --shadow-2: 0 4px 16px light-dark(rgba(0, 0, 0, 0.06), rgba(0, 0, 0, 0.24));
+  --shadow-3: 0 12px 40px light-dark(rgba(0, 0, 0, 0.12), rgba(0, 0, 0, 0.5));
+  --shadow-sm: var(--shadow-1);
+  --shadow-float: var(--shadow-2);
+  --elev-float: var(--shadow-2);
+  --elev-modal: var(--shadow-3);
+
+  /* Bentuk */
+  --radius-card: 18px;
+  --radius-tile: 12px;
+  --radius-control: 10px;
+  --radius-ctl: var(--radius-control);
+  --radius-pill: 980px;
+
+  /* Garis rambut: satu warna transparan, terbaca di atas halaman maupun kartu */
+  --hairline: light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.1));
+
+  /* Material vibrancy (hanya chrome: bilah atas, bilah tab ponsel, kontrol/panel peta, popover, palet perintah, kartu alarm).
+     Kartu konten tetap padat. Tanpa dukungan backdrop-filter: padat (lihat .nm-material). */
+  --material-bg: light-dark(rgba(255, 255, 255, 0.82), rgba(28, 28, 30, 0.82));
+  --material-solid: var(--color-background-surface);
+  --material-filter: saturate(180%) blur(24px);
+  --bar-bg: var(--color-background-surface);
+  --bar-blur: var(--material-filter);
+
+  /* Isian netral ala iOS: trek kontrol bersegmen, kolom cari, tombol sekunder */
+  --fill-tertiary: rgba(118, 118, 128, 0.12);
+  --seg-track: var(--fill-tertiary);
+  --seg-thumb: light-dark(rgba(255, 255, 255, 1), rgba(99, 99, 102, 1));
+  --fill-secondary-btn: light-dark(rgba(232, 232, 237, 1), rgba(44, 44, 46, 1));
+
+  --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --dur-standard: 220ms;
 
   --motion-dur-fast: 120ms;
   --motion-dur-pop: 140ms;
@@ -75,18 +109,6 @@
   --z-popover: 40;
   --z-modal: 50;
   --z-toast: 60;
-
-  /* Skala blur terkunci 3 level (spec §3). Progressive blur tepi memakai 1/2/4/8px sebagai sub-langkah micro. */
-  --blur-micro: 6px;
-  --blur-structural: 16px;
-  --blur-atmospheric: 80px;
-
-  /* Kaca: α minimum agar teks tetap >= 4,5:1 di atas latar terburuk (tests/palette.test.ts). */
-  --glass-alpha: 90%;
-  --glass-saturate: 115%;
-  --glass-edge: light-dark(color-mix(in srgb, black 8%, transparent), color-mix(in srgb, white 14%, transparent));
-  --glass-rim: light-dark(color-mix(in srgb, white 90%, transparent), color-mix(in srgb, white 18%, transparent));
-  --glass-shadow: 0 8px 24px -6px light-dark(color-mix(in srgb, black 8%, transparent), color-mix(in srgb, black 55%, transparent));
 
   /* Garis rambut struktur (PLAN D9). Nama --rule-*, bukan --hairline-* (namespace itu milik figur Hairline).
      Warna = teks tema yang ditipiskan (tembus pandang), bukan abu-abu padat: satu garis tetap terbaca tipis di atas
@@ -109,20 +131,18 @@
 /* ---- Blur: satu-satunya file yang boleh memakai backdrop-filter (tests/shim.test.ts). ----
    Hanya di atas konten yang bergerak/bergulir; kartu di atas latar polos tetap padat. */
 
-/* Popup MapLibre = .nm-map-float: kaca + radius card + bayangan float. Lebih spesifik dari maplibre-gl.css (dimuat belakangan, background putih). */
+/* Popup MapLibre = material yang sama dengan .nm-map-float. Lebih spesifik dari maplibre-gl.css (dimuat belakangan, background putih). */
 .maplibregl-map .maplibregl-popup-content {
-  background-color: color-mix(in srgb, light-dark(var(--color-background-surface), var(--color-background-body)) var(--glass-alpha), transparent);
-  -webkit-backdrop-filter: blur(var(--blur-structural)) saturate(var(--glass-saturate));
-  backdrop-filter: blur(var(--blur-structural)) saturate(var(--glass-saturate));
-  border: 1px solid var(--glass-edge);
-  border-radius: var(--radius-container);
-  box-shadow: inset 0 1px 0 0 var(--glass-rim), var(--elev-float);
+  background-color: var(--material-bg);
+  -webkit-backdrop-filter: var(--material-filter);
+  backdrop-filter: var(--material-filter);
+  border: 0.5px solid var(--hairline);
+  border-radius: var(--radius-tile);
+  box-shadow: var(--shadow-2);
   color: var(--color-text-primary);
 }
-
-dialog::backdrop {
-  -webkit-backdrop-filter: blur(var(--blur-micro));
-  backdrop-filter: blur(var(--blur-micro));
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .maplibregl-map .maplibregl-popup-content { background-color: var(--material-solid); }
 }
 
 /* Zona 3: pudar tepi horizontal tanpa blur. Hanya sisi yang menyembunyikan konten yang dipudarkan
@@ -139,21 +159,22 @@ dialog::backdrop {
    fallback @supports. Satu-satunya kelas global app selain kelas pihak ketiga; dipakai lewat withClass() (src/styles/ui.ts).
    Di @layer utilities (di atas StyleX, src/layers.css) supaya menang atas gaya komponen. */
 @layer utilities {
-  .nm-glass {
-    background-color: color-mix(in srgb, light-dark(var(--color-background-surface), var(--color-background-body)) var(--glass-alpha), transparent);
-    -webkit-backdrop-filter: blur(var(--blur-structural)) saturate(var(--glass-saturate));
-    backdrop-filter: blur(var(--blur-structural)) saturate(var(--glass-saturate));
-    border: 1px solid var(--glass-edge);
-    box-shadow: inset 0 1px 0 0 var(--glass-rim), var(--glass-shadow);
+  /* Material vibrancy ala Apple: hanya chrome (bilah atas, bilah tab, kontrol peta, popover, palet, kartu alarm).
+     Latar 82% + saturate(180%) blur(24px) + garis rambut + bayangan lembut. Tanpa sorotan dalam, tanpa tepi berkilau. */
+  .nm-material {
+    background-color: var(--material-bg);
+    -webkit-backdrop-filter: var(--material-filter);
+    backdrop-filter: var(--material-filter);
+    border-color: var(--hairline);
   }
-  /* Panel melayang di atas peta: kaca + radius card + bayangan float (sama dengan popup MapLibre di index.css) */
+  /* Panel melayang di atas peta: material + radius kartu + bayangan */
   .nm-map-float {
-    background-color: color-mix(in srgb, light-dark(var(--color-background-surface), var(--color-background-body)) var(--glass-alpha), transparent);
-    -webkit-backdrop-filter: blur(var(--blur-structural)) saturate(var(--glass-saturate));
-    backdrop-filter: blur(var(--blur-structural)) saturate(var(--glass-saturate));
-    border: 1px solid var(--glass-edge);
-    border-radius: var(--radius-container);
-    box-shadow: inset 0 1px 0 0 var(--glass-rim), var(--elev-float);
+    background-color: var(--material-bg);
+    -webkit-backdrop-filter: var(--material-filter);
+    backdrop-filter: var(--material-filter);
+    border: 0.5px solid var(--hairline);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-2);
   }
   /* Popup MapLibre (MapView, PinsLayer): DOM pihak ketiga, tidak terjangkau StyleX */
   .nm-popup { font-family: var(--font-sans); font-size: var(--text-caption); line-height: var(--text-caption--line-height); color: var(--color-fg); }
@@ -165,7 +186,7 @@ dialog::backdrop {
   .nm-tool-options-m button, .nm-tool-options-m input { min-height: 2.75rem; }
   /* SegmentedControl editor di layar sentuh: tiap segmen (button/role=radio, internal Astryx) minimal 44 px */
   /* Pil kaca yang bisa diklik: hover harus menang atas latar kaca .nm-map-float (sama-sama layer utilities) */
-  @media (hover: hover) { .nm-map-float.nm-float-hover:hover { background-color: var(--color-surface); } }
+  @media (hover: hover) { :is(.nm-map-float, .nm-material).nm-float-hover:hover { background-color: var(--color-surface); } }
   @media (pointer: coarse) { .nm-coarse-kids button, .nm-coarse-kids [role=radio] { min-height: 2.75rem; } }
   .nm-panel-foot > [data-variant=ghost][data-size=sm]:first-child { margin-inline-start: -0.75rem; }
   .nm-band-tabs > .astryx-tab-list { margin-inline-start: calc(var(--spacing-3) * -1); }
@@ -187,14 +208,14 @@ dialog::backdrop {
     animation: scroll-fade-y linear both;
     animation-timeline: scroll(self block);
   }
-  @supports not (backdrop-filter: blur(1px)) {
-    .nm-glass, .nm-map-float { background-color: light-dark(var(--color-background-surface), var(--color-background-body)); }
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .nm-material, .nm-map-float { background-color: var(--material-solid); }
   }
   @media (prefers-reduced-transparency: reduce) {
-    .nm-glass, .nm-map-float { background-color: var(--color-background-muted); -webkit-backdrop-filter: none; backdrop-filter: none; }
+    .nm-material, .nm-map-float { background-color: var(--material-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
   }
   @media print {
-    .nm-glass, .nm-map-float { background-color: light-dark(var(--color-background-surface), var(--color-background-body)); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+    .nm-material, .nm-map-float { background-color: var(--material-solid); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
   }
 }
 
@@ -226,13 +247,9 @@ dialog::backdrop {
   --text-wall--line-height: 44px;
   --text-wall--letter-spacing: -0.025em;
   --radius-chip: 4px;
-  --radius-frame: 16px;
+  --radius-frame: var(--radius-card);
 }
 
-/* Fallback padat: tanpa dukungan, kurangi transparansi, cetak (spec §5F). */
-@media (prefers-reduced-transparency: reduce) {
-  dialog::backdrop { -webkit-backdrop-filter: none; backdrop-filter: none; }
-}
 
 /* Panel peta membesar ke halaman penuh (View Transitions API). Tanpa dukungan: navigasi biasa. */
 ::view-transition-group(netmap-map) {

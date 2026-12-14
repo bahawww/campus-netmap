@@ -93,10 +93,9 @@ const pair = (name: string): [string, string] => {
 }
 const appTokens = (i: 0 | 1): Mode => {
   const t = (n: string) => pair(n)[i]
-  // bg/surface bertukar di terang-gelap, sama dengan pemetaan di tokens.css
-  const bg = i === 0 ? t('background-surface') : t('background-body')
+  // bg = halaman (background-body), surface = kartu (background-surface), sama dengan pemetaan di tokens.css
   return {
-    bg, surface: i === 0 ? t('background-body') : t('background-surface'),
+    bg: t('background-body'), surface: t('background-surface'),
     fg: t('text-primary'), muted: t('text-secondary'), 'border-strong': t('icon-secondary'),
     accent: t('accent'), success: t('success'), warning: t('warning'), error: t('error'),
     cta: t('accent'), 'on-cta': t('on-accent'),
@@ -124,26 +123,28 @@ describe('tema netmap', () => {
   it('tokens.css tanpa hex: semua warna lewat tema atau mapPalette', () => {
     expect(css.replace(/\/\*[\s\S]*?\*\//g, '').match(/#[0-9a-fA-F]{3,8}\b/g)?.filter((h) => h !== '#000') ?? []).toEqual([]) // #000 = topeng pudar, bukan warna
   })
-  it('kaca (--glass-alpha): teks tetap ≥ 4,5:1 di atas latar terburuk hitam/putih', () => {
-    const m = css.match(/--glass-alpha:\s*([\d.]+)%/)
-    expect(m, '--glass-alpha di tokens.css').not.toBeNull()
-    const alpha = Math.round((Number(m![1]) / 100) * 255).toString(16).padStart(2, '0')
+  it('material (--material-bg): teks tetap ≥ 4,5:1 di atas isi yang bisa ada di bawah chrome (peta, halaman, kartu)', () => {
+    const m = css.match(/--material-bg:\s*light-dark\(rgba\(([\d\s,.]+)\),\s*rgba\(([\d\s,.]+)\)\)/)
+    expect(m, '--material-bg di tokens.css').not.toBeNull()
     const bad: string[] = []
-    for (const [mode, i] of [['light', 0], ['dark', 1]] as const)
-      for (const under of ['#000000', '#FFFFFF']) {
-        const p = appTokens(i)
+    for (const [mode, i] of [['light', 0], ['dark', 1]] as const) {
+      const [r, g, b, a] = m![i + 1].split(',').map(Number)
+      const hex = '#' + [r, g, b, Math.round(a * 255)].map((x) => x.toString(16).padStart(2, '0')).join('')
+      const p = appTokens(i), base = MAP[mode].basemap
+      const unders = [p.bg, p.surface, base.land, base.water, base.park, base.building, base.roadMajor, base.roadMinor, MAP[mode].ground]
+      for (const under of unders)
         for (const t of ['fg', 'muted']) {
-          const r = contrast(p[t], flatten(p.bg + alpha, under))
-          if (r < 4.5) bad.push(`${mode} ${t} di atas ${under}: ${r.toFixed(2)}`)
+          const ratio = contrast(p[t], flatten(hex, under))
+          if (ratio < 4.5) bad.push(`${mode} ${t} di atas ${under}: ${ratio.toFixed(2)}`)
         }
-      }
+    }
     expect(bad).toEqual([])
   })
-  it('spec: tanpa abu murni/hitam (r=g=b, kecuali #FFFFFF) di mapPalette.ts', () => {
+  it('spec: tanpa abu murni (r=g=b, kecuali #FFFFFF dan #000000 halaman gelap) di mapPalette.ts', () => {
     const map = readFileSync(new URL('../src/mapPalette.ts', import.meta.url), 'utf8').split('const LEGACY_DEF')[0]
     const gray = [...map.matchAll(/#([0-9a-fA-F]{6})\b/g)]
       .map((m) => m[1].toUpperCase())
-      .filter((h) => h !== 'FFFFFF' && h.slice(0, 2) === h.slice(2, 4) && h.slice(2, 4) === h.slice(4, 6))
+      .filter((h) => h !== 'FFFFFF' && h !== '000000' && h.slice(0, 2) === h.slice(2, 4) && h.slice(2, 4) === h.slice(4, 6))
     expect(gray).toEqual([])
   })
   it('warna kolaborator (peer) terpisah ≥ ΔE76 15 di deuteranopia dan ≥ 20 dari sig-down/sig-warn', () => {

@@ -10,9 +10,9 @@ import { bp, c, motion } from '../styles/app.stylex'
 import { fw, t } from '../styles/ui'
 import { Ticker } from '../components/Row'
 
-const RADIUS_CARD = 'var(--radius-card, 18px)'
-const RADIUS_TILE = 'var(--radius-tile, 12px)'
-const SHADOW_1 = 'var(--shadow-1, 0 1px 2px color-mix(in srgb, black 4%, transparent), 0 4px 16px color-mix(in srgb, black 6%, transparent))'
+const RADIUS_CARD = 'var(--radius-card)'
+const RADIUS_TILE = 'var(--radius-tile)'
+const SHADOW_1 = 'var(--shadow-1)'
 
 export const dash = stylex.create({
   // Akar halaman: Card Astryx di dalam Panel membaca --radius-container; di dua halaman ini kartu = 18px
@@ -168,7 +168,7 @@ const g = stylex.create({
     minHeight: '2.75rem',
     alignItems: 'center',
     gap: '0.75rem',
-    borderRadius: '10px',
+    borderRadius: 'var(--radius-control)',
     paddingInline: '0.5rem',
     paddingBlock: '0.625rem',
     color: c.fg,

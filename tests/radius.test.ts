@@ -39,12 +39,12 @@ function violations(kind: 'scale' | 'full', skipPending = true): string[] {
 }
 
 describe('aturan sudut (docs/ui-radius.md)', () => {
-  it('radius: chip 4 dan frame 16 di tokens.css; inner 6, element 8, container 12 dari tema Astryx (alias @theme Tailwind sudah dicabut)', () => {
+  it('radius: skala Apple di tokens.css (chip 4, tile 12, control 10, card 18, pill 980); inner 8, element 10, container 18 dari tema Astryx', () => {
     const css = readFileSync('src/formwork/tokens.css', 'utf8')
     const defs = Object.fromEntries([...css.matchAll(/--radius-([a-z0-9]+):\s*([^;]+);/g)].map((m) => [m[1], m[2]]))
-    expect(defs).toEqual({ chip: '4px', frame: '16px' })
+    expect(defs).toEqual({ chip: '4px', frame: 'var(--radius-card)', card: '18px', tile: '12px', control: '10px', ctl: 'var(--radius-control)', pill: '980px' })
     const theme = readFileSync('src/themes/netmap/netmap.css', 'utf8')
-    for (const [name, px] of [['inner', '6px'], ['element', '8px'], ['container', '12px']]) expect(theme).toContain(`--radius-${name}: ${px};`)
+    for (const [name, px] of [['inner', '8px'], ['element', '10px'], ['container', '18px']]) expect(theme).toContain(`--radius-${name}: ${px};`)
   })
 
   it('StyleX: radius angka hanya 0/1/2 (garis dan titik kecil) atau 999 (kapsul); selebihnya pakai token', () => {
