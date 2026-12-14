@@ -869,7 +869,8 @@ const sh = stylex.create({
     paddingLeft: { default: '0.625rem', [bp.maxMd]: 0 },
     color: { default: c.muted, ':hover': { default: null, [bp.hover]: c.fg } },
   },
-  avatarBtn: { display: 'inline-flex', width: { default: '2rem', [bp.coarse]: '2.75rem' }, height: { default: '2rem', [bp.coarse]: '2.75rem' }, flexShrink: 0, cursor: 'pointer', alignItems: 'center', justifyContent: 'center', borderRadius: r.pill },
+  // 32 px terlihat (cincin aktif pas di avatar); di layar sentuh area ketuk 44 px lewat ::after
+  avatarBtn: { position: 'relative', display: 'inline-flex', width: '2rem', height: '2rem', flexShrink: 0, cursor: 'pointer', alignItems: 'center', justifyContent: 'center', borderRadius: r.pill, marginInline: { default: null, [bp.coarse]: '0.375rem' }, '::after': { content: '""', position: 'absolute', inset: { default: 0, [bp.coarse]: '-0.375rem' } } },
   avatarOn: { boxShadow: '0 0 transparent, 0 0 transparent, 0 0 transparent, 0 0 0 2px var(--color-accent), 0 0 transparent' },
   avatarOff: { backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface } } },
   pill: {
