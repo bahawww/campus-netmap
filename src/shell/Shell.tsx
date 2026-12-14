@@ -38,7 +38,7 @@ import { cachedRole, useMe, useSync } from '../collab'
 import '../rejectNotice'
 import { fmtAgo, refreshLive, SOURCE_NAME, useLive } from '../live'
 import { fmtAge, refreshMetrics, useMetrics, useSyncAge } from '../metrics/client'
-import { CONNECTION, useConnection } from '../connection'
+import { useConnection } from '../connection'
 import { isSectionChange, onLinkClick, useRoute } from '../router'
 import { CAMPUS, PRODUCT_NAME } from '../labels'
 import { useDataStore } from '../dataStore'
@@ -375,13 +375,16 @@ function StatusPill() {
   const { label, tone } = conn
   const pending = conn.key === 'checking'
 
-  // Label terakhir yang stabil (Live / Data contoh) diingat per peramban untuk cadangan lebar saat muat berikutnya
-  const [lastLabel] = useState(() => { try { return localStorage.getItem('fw.status.label') ?? 'Data contoh' } catch { return 'Data contoh' } })
-  useEffect(() => { if (label === 'Live' || label === 'Data contoh') try { localStorage.setItem('fw.status.label', label) } catch { /* penyimpanan diblokir */ } }, [label])
+  // Label Live terakhir diingat per peramban untuk cadangan lebar saat muat berikutnya
+  const [lastLabel] = useState(() => { try { return localStorage.getItem('fw.status.label') === 'Live' ? 'Live' : '' } catch { return '' } })
+  useEffect(() => {
+    try {
+      if (label === 'Live') localStorage.setItem('fw.status.label', label)
+      else if (conn.key === 'demo') localStorage.removeItem('fw.status.label')
+    } catch { /* penyimpanan diblokir */ }
+  }, [label, conn.key])
 
-  const liveDetail = conn.key === 'demo'
-    ? CONNECTION.demo.description
-    : !liveEnabled
+  const liveDetail = !liveEnabled
       ? `${SOURCE_NAME[liveSource]} (dimatikan)`
       : !liveOk
         ? `${SOURCE_NAME[liveSource]} (terputus)`
@@ -410,6 +413,9 @@ function StatusPill() {
     }
   }
 
+  // Pemilik: tidak ada keterangan "Data contoh" di UI. Mode data contoh tanpa pil; saat memeriksa tanpa riwayat Live juga tanpa pil
+  if (conn.key === 'demo' || (pending && !lastLabel)) return null
+
   return (
     <div ref={wrapRef} {...stylex.props(sh.rel)}>
       <button
@@ -427,7 +433,7 @@ function StatusPill() {
         {/* Selama sumber belum diketahui, lebar dicadangkan untuk label kunjungan terakhir (::after tanpa teks DOM), jadi topbar tidak bergeser dan tidak ada celah sesudahnya */}
         <span {...stylex.props(sh.rsv)} style={{ '--rsv-label': JSON.stringify(pending ? lastLabel : label) } as CSSProperties}>
           <span {...stylex.props(sh.cell, sh.hideSm, pending && sh.hidden)}>{label}</span>
-          {/* M6: di ponsel titik tetap diberi teks pendek (Live, Contoh), bukan titik saja */}
+          {/* M6: di ponsel titik tetap diberi teks pendek (Live, Offline), bukan titik saja */}
           <span aria-hidden="true" {...stylex.props(sh.cell, sh.showSmOnly, pending && sh.hidden)}>{conn.short}</span>
         </span>
       </button>
