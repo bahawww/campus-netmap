@@ -1,7 +1,7 @@
 // Inventaris perangkat (/perangkat, /perangkat/:id): panel terbelah. Kiri daftar dengan faset tersinkron URL (status, jenis
 // termasuk Server, gedung, port, pencarian, urutan), kanan detail perangkat terpilih (DeviceDetail). Status live dari
 // useDataStore + useLiveDevices; metrik dari /api/metrics.
-import { Suspense, lazy, useMemo, useRef, useState, type AnchorHTMLAttributes } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useRef, useState, type AnchorHTMLAttributes } from 'react'
 import { ArrowDown, ArrowUp, ChevronDown, Search, SlidersHorizontal, X } from '../icons'
 import { useAlarms } from '../alarms'
 import { Banner } from '@astryxdesign/core/Banner'
@@ -270,6 +270,13 @@ export default function Devices({ id }: { id?: string }) {
   const filterBtn = useRef<HTMLButtonElement>(null)
   // Panel filter ponsel ditutup: fokus kembali ke tombol yang membukanya, bukan ke <body>
   const closeSheet = () => { setSheetOpen(false); requestAnimationFrame(() => filterBtn.current?.focus()) }
+  // Escape menutup panel dari mana pun fokusnya (termasuk tombol Filter sendiri)
+  useEffect(() => {
+    if (!sheetOpen) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); closeSheet() } }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [sheetOpen])
 
   const resetFilters = () => {
     setStatusFilter('all')
@@ -389,8 +396,7 @@ export default function Devices({ id }: { id?: string }) {
         </div>
       )}
       {phone && sheetOpen && (
-        <div id="perangkat-filter" role="region" aria-label="Filter perangkat" {...stylex.props(styles.sheet)}
-          onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); closeSheet() } }}>
+        <div id="perangkat-filter" role="region" aria-label="Filter perangkat" {...stylex.props(styles.sheet)}>
             <div {...stylex.props(styles.sheetHead)}>
               <span {...stylex.props(t.body, fw.title, styles.titleText)}>Filter</span>
               <Button size="md" variant="ghost" label="Reset" onClick={resetFilters} />

@@ -94,7 +94,7 @@ const styles = stylex.create({
   titleName: { minWidth: 0, overflowWrap: 'break-word' },
   sub: { display: 'flex', minWidth: 0, flexWrap: 'wrap', alignItems: 'center', columnGap: '0.75rem', rowGap: '0.25rem' },
   ip: { display: 'inline-flex', flexShrink: 0, alignItems: 'center', gap: '0.25rem', borderRadius: r.ctl, backgroundColor: c.surface, paddingBlock: '0.25rem', paddingRight: '0.25rem', paddingLeft: '0.5rem', fontFamily: 'var(--font-mono)', color: c.fg },
-  subMeta: { flex: 1, flexWrap: { default: null, [bp.maxSm]: 'wrap' } },
+  subMeta: { flex: '1 1 12rem', minWidth: 0, color: c.muted },
   anomalyOk: { borderRadius: r.card, backgroundColor: c.surface, paddingInline: '1rem', paddingBlock: '0.75rem' },
 })
 
@@ -627,12 +627,10 @@ export default function DeviceDetailPane({ id, onClose }: { id: string; onClose:
             ) : (
               <span {...stylex.props(t.caption)}>tanpa IP</span>
             )}
-            <Meta
-              // M7: lokasi boleh dua baris di ponsel (pindah utuh, bukan patah di tengah kata); H16: tanpa akhiran (salin)
-              wrapNarrow
-              xstyle={styles.subMeta}
-              items={[d.info.role, `${stripCopy(d.device.buildingName)} ${stripCopy(d.device.floorName)}`, stripCopy(d.device.room)]}
-            />
+            {/* Teks biasa yang membungkus per kata; titik pemisah menempel ke kata sebelumnya (nbsp) supaya baris baru tidak diawali '·'. H16: tanpa akhiran (salin) */}
+            <span {...stylex.props(t.caption, styles.subMeta)}>
+              {[d.info.role, `${stripCopy(d.device.buildingName)} ${stripCopy(d.device.floorName)}`, stripCopy(d.device.room)].filter(Boolean).join('\u00a0· ')}
+            </span>
           </span>
         }
         actions={toMap}

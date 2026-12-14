@@ -26,6 +26,7 @@ import { c, mq, net, r as rad } from '../styles/app.stylex'
 import { fw, t as ty } from '../styles/ui'
 import { EmptyFigure } from '../components/EmptyFigure'
 import { ChevronDown, Download, Play, Search, X } from '../icons'
+import { auditAction } from '../auditLabels'
 
 type Level = 'error' | 'warning' | 'info'
 interface Row { id: string; t: number; device: string | null; host: string; ip: string; level: Level; program: string; message: string; alarm: number | null }
@@ -176,7 +177,7 @@ export default function Logs() {
   const picked = rows.find((r) => r.id === selected) ?? null
   const buildingOf = (id: string | null) => buildings.find((b) => b.id === data?.devices.features.find((f) => f.properties.id === id)?.properties.building)?.name ?? ''
   const needle = text.toLowerCase()
-  const auditRows = (aud.data ?? []).filter((a) => (!needle || `${a.user} ${a.action} ${a.target} ${a.detail}`.toLowerCase().includes(needle)))
+  const auditRows = (aud.data ?? []).filter((a) => (!needle || `${a.user} ${a.action} ${auditAction(a.action)} ${a.target} ${a.detail}`.toLowerCase().includes(needle)))
 
   const sameDay = new Date(from).toDateString() === new Date(to).toDateString()
   // Tutup detail samping: fokus kembali ke baris asalnya
@@ -336,7 +337,7 @@ export default function Logs() {
                   <li key={a.seq} {...stylex.props(s.item, s.row, ty.body, s.rowAudit)}>
                     <span {...stylex.props(s.time, ty.caption)}>{when(a.t, !sameDay)}</span>
                     <span {...stylex.props(s.host, fw.title)}>{a.user ?? 'tak dikenal'}</span>
-                    <span {...stylex.props(s.msg)}>{[a.action, a.target, a.detail].filter(Boolean).join(' · ')}</span>
+                    <span {...stylex.props(s.msg)}>{[auditAction(a.action), a.target, a.detail].filter(Boolean).join(' · ')}</span>
                   </li>
                 ))}
               </ul>
