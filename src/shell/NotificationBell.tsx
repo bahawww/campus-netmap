@@ -1,4 +1,4 @@
-// Notifikasi F: lonceng di topbar. Desktop popover, ponsel bottom sheet. Alarm kritis tampil sebagai kartu ringkas (CriticalAlarm.tsx).
+// Notifikasi F: lonceng di topbar. Desktop popover, ponsel bottom sheet. Alarm kritis juga tampil sebagai kapsul di bilah atas (CriticalAlarm.tsx).
 import { useEffect, useState } from 'react'
 import { BottomSheet } from '@astryxdesign/core/BottomSheet'
 import { Button } from '@astryxdesign/core/Button'
@@ -37,7 +37,7 @@ function ActionRow({ n, onNavigate, phone }: { n: Notif; onNavigate: () => void;
         </div>
         {meta(n) && <span {...stylex.props(s.meta)}>{meta(n)}</span>}
         <div {...stylex.props(s.buttons)}>
-          {canAck() && n.alarm_id !== null && <Button size={size} variant="primary" label="Akui" onClick={() => { alarmAction(n.alarm_id!, 'ack'); markRead([n.id]) }} />}
+          {canAck() && n.alarm_id !== null && <Button size={size} variant="secondary" label="Akui" onClick={() => { alarmAction(n.alarm_id!, 'ack'); markRead([n.id]) }} />}
           <Button size={size} variant="secondary" label="Buka di peta" onClick={() => { markRead([n.id]); onNavigate(); openMap(n) }} />
           <Button size={size} variant="ghost" label="Tunda 1 jam" onClick={() => snooze(n.id)} />
         </div>
@@ -133,7 +133,7 @@ export function NotificationBell() {
       <span {...stylex.props(s.circle)}>
         <IconButton label={label} variant="ghost" size={phone ? 'lg' : 'sm'} icon={<Bell aria-hidden="true" {...stylex.props(s.bellIcon)} />} onClick={phone ? () => setOpen(true) : undefined} />
       </span>
-      {unread > 0 && <span aria-hidden="true" {...stylex.props(s.badge)}>{unread > 9 ? '9+' : unread}</span>}
+      {unread > 0 && <span aria-hidden="true" {...stylex.props(s.badge)}>{unread > 99 ? '99+' : unread}</span>}
     </span>
   )
   if (phone) {

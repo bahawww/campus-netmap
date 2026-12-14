@@ -676,7 +676,7 @@ export function ShellFrame({ children }: { children: ReactNode }) {
                 className="nm-material"
                 style={phone ? undefined : { padding: 0, paddingInlineEnd: 16 }}
                 heading={phone
-                  ? <span {...stylex.props(u.truncate, fw.title, t.body, sh.minW0, sh.fg)}>{page ?? PRODUCT_NAME}</span>
+                  ? <span {...stylex.props(fw.title, t.body, sh.phoneTitle, sh.fg)}>{page ?? PRODUCT_NAME}</span>
                   : <BrandToggle railed={railed} disabled={editing} onToggle={toggleRail} />}
                 centerContent={phone ? undefined : <TopSearch onOpen={openPalette} />}
                 startContent={(
@@ -711,8 +711,8 @@ export function ShellFrame({ children }: { children: ReactNode }) {
                         {...stylex.props(sh.phoneSearch, sh.colorsFast, sh.ring)}
                       >
                         <Search aria-hidden="true" {...stylex.props(sh.sz18)} />
-                        <span {...stylex.props(sh.hideMd)}>Cari atau tekan</span>
-                        <span {...stylex.props(sh.hideMd)}><Kbd keys="mod+k" /></span>
+                        <span {...stylex.props(sh.hideTouch)}>Cari atau tekan</span>
+                        <span {...stylex.props(sh.hideTouch)}><Kbd keys="mod+k" /></span>
                       </button>
                     )}
                     {phone && <StatusPill />}
@@ -720,6 +720,8 @@ export function ShellFrame({ children }: { children: ReactNode }) {
                     {phone && <span ref={setActionsEl} {...stylex.props(sh.none)} />}
                     <span ref={setMobileActionsEl} {...stylex.props(sh.mobActions)} />
                     {/* Desktop: kanan atas hanya tombol tema lalu avatar; ruang di kirinya sengaja kosong */}
+                    {/* Alarm kritis: kapsul status di bilah atas, popover non-modal; tidak menggeser atau menutupi isi */}
+                    <CriticalAlarm />
                     <NotificationBell />
                     {phone ? <ThemeCycle /> : <ThemeToggle />}
                     <UserBlock />
@@ -746,8 +748,6 @@ export function ShellFrame({ children }: { children: ReactNode }) {
                 <div data-toprow {...stylex.props(sh.topRow, bleed ? sh.topRowBleed : sh.topRowGap, bleed && u.ruleB)}>
                   <StatusPill />
                   <span {...stylex.props(sh.grow)} />
-                  <CriticalAlarm />
-                  <span {...stylex.props(sh.grow)} />
                   <span ref={setActionsEl} data-actions {...stylex.props(sh.actions)} />
                 </div>
               )}
@@ -756,8 +756,6 @@ export function ShellFrame({ children }: { children: ReactNode }) {
             </div>
           </AppShell>
         </div>
-        {/* Ponsel: kartu alarm kritis di alur normal tepat di atas navbar bawah, jadi tidak menutupi isi */}
-        {phone && <CriticalAlarm />}
         {!phoneEditing && <BottomNav />}
       </div>
 
@@ -785,7 +783,6 @@ const sh = stylex.create({
   subtle: { color: c.subtle },
   err: { color: c.error },
   tab: { fontVariantNumeric: 'tabular-nums' },
-  minW0: { minWidth: 0 },
   grow: { flex: 1 },
   sz16: { width: '1rem', height: '1rem' },
   sz18: { width: '1.125rem', height: '1.125rem' },
@@ -799,7 +796,10 @@ const sh = stylex.create({
   capsule: { display: 'inline-grid', placeItems: 'center', minWidth: 18, height: 18, boxSizing: 'border-box', paddingInline: 5, borderRadius: r.pill, backgroundColor: c.errorFill, color: c.onFill, fontSize: 11, lineHeight: '18px', fontWeight: 600, fontVariantNumeric: 'tabular-nums' },
   icon16: { width: '1rem', height: '1rem', flexShrink: 0 },
   hideSm: { display: { default: null, [bp.maxSm]: 'none' } },
-  hideMd: { display: { default: null, [bp.maxMd]: 'none' } },
+  // Petunjuk papan ketik: tidak di ponsel/tablet sentuh (tanpa papan ketik)
+  hideTouch: { display: { default: null, [bp.maxMd]: 'none', [bp.coarse]: 'none' } },
+  // Judul halaman ponsel: membungkus, tidak dipotong; sejajar talang konten
+  phoneTitle: { minWidth: 0, overflowWrap: 'break-word', paddingInlineStart: '0.5rem' },
   showSmOnly: { display: { default: null, [bp.sm]: 'none' } },
   overlay: { position: 'fixed', inset: 0, zIndex: 50, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', backgroundColor: 'color-mix(in srgb, black 24%, transparent)', paddingInline: '1rem', paddingTop: '15vh' },
   palBox: { width: '100%', maxWidth: '40rem', padding: '0.75rem', boxSizing: 'border-box', borderRadius: r.tile, borderWidth: 1, borderStyle: 'solid', borderColor: mat.hairline, backgroundColor: mat.card, boxShadow: mat.shadowFloat },
