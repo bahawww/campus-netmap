@@ -29,7 +29,7 @@ export function BottomNav() {
   const path = useRoute((s) => s.path)
   const openAlarms = useAlarms((s) => s.active.filter(isOpen).length)
   return (
-    <nav aria-label="Navigasi utama ponsel" {...stylex.props(s.nav)}>
+    <nav aria-label="Navigasi utama ponsel" data-vt-bottomnav {...stylex.props(s.nav)}>
       {/* Layar pendek (ponsel miring): ringkas tanpa label, sama dengan predikat max-height:500px editor */}
       <ul {...stylex.props(s.list)}>
         {ITEMS.map(({ href, label, icon: Ic, on }) => {
