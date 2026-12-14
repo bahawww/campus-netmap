@@ -138,7 +138,7 @@ export function ThroughputCard({ className, xstyle }: { className?: string; xsty
       meta={<span {...stylex.props(styles.range)}><RangeControl /></span>}
       footer={
         // Selagi memuat, strip footer sudah ada setinggi satu baris caption: kartu tidak memanjang saat data tiba (CLS)
-        t ? <Meta xstyle={styles.tabular} items={[`Puncak ${num(t.peak.value, 1)}${THIN_SP}Gbps ${range === '7d' ? `hari ${t.peak.at}` : `pukul ${t.peak.at}`}`, 'Sumbu Y mulai dari 0']} />
+        t ? <Meta xstyle={styles.tabular} items={[`Puncak ${num(t.peak.value, 1)}${THIN_SP}Gbps ${range === '7d' ? `hari ${t.peak.at}` : `pukul ${t.peak.at.replace(':', '.')}`}`, 'Sumbu Y mulai dari 0']} />
           : <Skeleton width={224} height={16} radius={2} />
       }
     >
@@ -154,7 +154,7 @@ export function ThroughputCard({ className, xstyle }: { className?: string; xsty
           <AreaChart
             title="Throughput router core"
             // Jam dari server berupa "00", "02": tulis sebagai jam penuh agar formatnya sama dengan grafik ketersediaan
-            labels={t.labels.map((l) => (/^\d{2}$/.test(l) ? `${l}:00` : l))}
+            labels={t.labels.map((l) => (/^\d{2}$/.test(l) ? `${l}.00` : l))}
             series={series}
             unit={`${THIN_SP}Gbps`}
             height={220}
@@ -169,7 +169,7 @@ export function ThroughputCard({ className, xstyle }: { className?: string; xsty
           onRetry={() => void refreshMetrics()}
           skeleton={
             <div role="status" aria-label="Memuat grafik throughput">
-              <Skeleton width="100%" height={220} radius={2} />
+              <Skeleton width="100%" height={220} radius={3} />
               <span {...stylex.props(u.srOnly)}>Memuat grafik throughput…</span>
             </div>
           }

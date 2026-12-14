@@ -61,7 +61,7 @@ export function buildingStatuses(buildings: Pick<Building, 'id' | 'name'>[], dev
 export function countsText(b: Pick<BuildingStatus, 'total' | 'monitored' | 'down' | 'issues'>) {
   if (!b.total) return 'Belum ada perangkat'
   if (!b.monitored) return `${b.total} perangkat, belum dipantau`
-  return [`${b.total} perangkat`, b.down ? `${b.down} mati` : null, b.issues - b.down ? `${b.issues - b.down} perlu dicek` : null].filter(Boolean).join(', ')
+  return [`${num(b.total)} perangkat`, b.down ? `${num(b.down)} mati` : null, b.issues - b.down ? `${num(b.issues - b.down)} peringatan` : null].filter(Boolean).join(', ')
 }
 
 export interface Attention { id: string; name: string; building: string; level: Level; detail: string; href: string; action: string }

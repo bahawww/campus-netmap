@@ -741,12 +741,12 @@ export default function Access({ user }: { user?: string }) {
       {
         key: 'target',
         header: 'Target',
-        renderCell: (x) => <span {...stylex.props(st.wrap, st.muted)}>{x.target ?? '-'}</span>,
+        renderCell: (x) => <span {...stylex.props(st.wrap, st.muted)}>{x.target ?? '—'}</span>,
       },
       {
         key: 'detail',
         header: 'Detail',
-        renderCell: (x) => <span {...stylex.props(st.wrap, st.muted)}>{x.detail ?? '-'}</span>,
+        renderCell: (x) => <span {...stylex.props(st.wrap, st.muted)}>{x.detail ?? '—'}</span>,
       },
     ],
     [logRefDate],

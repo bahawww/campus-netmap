@@ -1,4 +1,4 @@
-// Ringkasan kampus (/): empat ubin KPI (online, mati, perlu dicek, isi twin), lalu peta kampus besar (gedung berwarna status
+// Ringkasan kampus (/): empat ubin KPI (normal, mati, peringatan, isi twin), lalu peta kampus besar (gedung berwarna status
 // terburuk, klik = buka gedung di digital twin) dengan rel kanan "Perlu perhatian" berupa daftar berkelompok.
 // Grafik trafik dan tekanan infrastruktur (gaya NOC) ada di Pemantauan (pages/NetworkPressure.tsx).
 import { Suspense, lazy, useMemo, useState } from 'react'
@@ -57,7 +57,7 @@ const LEVEL_DOT: Record<Level, { variant: 'error' | 'warning'; label: string }> 
 const MAX_ATTENTION = 6
 const arrow = <ArrowRight aria-hidden="true" {...stylex.props(s.icon)} />
 
-// Empat angka kepala: status live (online, mati, perlu dicek) lalu isi digital twin dari denah (bukan telemetri)
+// Empat angka kepala: status live (normal, mati, peringatan) lalu isi digital twin dari denah (bukan telemetri)
 function OverviewKpis() {
   const ov = useOverview()
   const data = useDataStore((st) => st.data)

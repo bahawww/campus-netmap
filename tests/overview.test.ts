@@ -113,10 +113,10 @@ describe('kalimat status', () => {
 })
 
 describe('countsText', () => {
-  it('kosong, belum dipantau, dan rincian mati / perlu dicek', () => {
+  it('kosong, belum dipantau, dan rincian mati / peringatan', () => {
     expect(countsText({ total: 0, monitored: 0, down: 0, issues: 0 })).toBe('Belum ada perangkat')
     expect(countsText({ total: 3, monitored: 0, down: 0, issues: 0 })).toBe('3 perangkat, belum dipantau')
-    expect(countsText({ total: 8, monitored: 8, down: 1, issues: 3 })).toBe('8 perangkat, 1 mati, 2 perlu dicek')
+    expect(countsText({ total: 8, monitored: 8, down: 1, issues: 3 })).toBe('8 perangkat, 1 mati, 2 peringatan')
     expect(countsText({ total: 8, monitored: 8, down: 0, issues: 0 })).toBe('8 perangkat')
   })
 })

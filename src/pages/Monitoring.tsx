@@ -61,15 +61,13 @@ const styles = stylex.create({
   tabular: { fontVariantNumeric: 'tabular-nums' },
   grow: { minWidth: 0, flex: 1 },
   col: { display: 'flex', flexDirection: 'column' },
-  // Kartu sebaris sama tinggi (tepi bawah rata), bukan kartu pendek dengan ruang kosong di bawahnya
-  grid: { display: 'grid', alignItems: 'stretch', gap: { default: '1rem', [bp.sm]: '1.5rem' }, gridTemplateColumns: { default: 'repeat(1, minmax(0, 1fr))', [bp.xl]: 'repeat(12, minmax(0, 1fr))' } },
+  grid: { display: 'grid', alignItems: 'flex-start', gap: { default: '1rem', [bp.sm]: '1.5rem' }, gridTemplateColumns: { default: 'repeat(1, minmax(0, 1fr))', [bp.xl]: 'repeat(12, minmax(0, 1fr))' } },
   span7: { gridColumn: { default: null, [bp.xl]: 'span 7 / span 7' } },
   span5: { gridColumn: { default: null, [bp.xl]: 'span 5 / span 5' } },
   chart: { display: 'flex', flexDirection: 'column', gap: '0.5rem' },
   wide: { display: { default: 'none', '@container (width >= 48rem)': 'block' } },
   narrow: { display: { default: 'flex', '@container (width >= 48rem)': 'none' }, flexDirection: 'column' },
   cell: { display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-  evMeta: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' },
   time: { fontVariantNumeric: 'tabular-nums', color: c.subtle },
   scroll: { maxHeight: '20rem', overflowY: 'auto' },
   alertItem: {
@@ -379,7 +377,7 @@ function Monitoring({ data }: { data: Data }) {
             }
           >
             {!stats && !nmsErr ? (
-              <Skeleton width="100%" height={220} radius={2} />
+              <Skeleton width="100%" height={220} radius={3} />
             ) : nmsErr && !stats ? (
               <ErrorState
                 title="Gagal memuat statistik per jam"
@@ -469,7 +467,7 @@ function Monitoring({ data }: { data: Data }) {
             footer={
               patterns.length > PATTERNS_SHOWN ? (
                 <Button
-                  label={allPatterns ? 'Tampilkan lebih sedikit' : `Tampilkan semua (${patterns.length})`}
+                  label={allPatterns ? 'Tampilkan lebih sedikit' : `Tampilkan semua (${num(patterns.length)})`}
                   variant="ghost"
                   size="sm"
                   aria-expanded={allPatterns}
@@ -529,32 +527,35 @@ function Monitoring({ data }: { data: Data }) {
           <Panel
             xstyle={[dash.card, styles.span5] as unknown as stylex.StyleXStyles}
             title="Kejadian status terbaru"
-            subtitle="Sesi server ini, maksimal 30 kejadian"
+            subtitle="30 kejadian terakhir sesi server ini"
             meta={
-              <div {...stylex.props(styles.evMeta)}>
-                <SegmentedControl
-                  label="Filter kejadian"
-                  value={eventFilter}
-                  onChange={(v) => setEventFilter(v as EventFilter)}
-                >
-                  <SegmentedControlItem value="semua" label="Semua" />
-                  <SegmentedControlItem value="down" label="Mati" />
-                  <SegmentedControlItem value="up" label="Pulih" />
-                </SegmentedControl>
-                {events.length > 0 && (
-                  <Button label="Unduh CSV" size="sm" variant="secondary" icon={<Download aria-hidden="true" size={16} {...stylex.props(styles.shrink0)} />} onClick={() => exportEventsCsv(events)} />
-                )}
-              </div>
+              <SegmentedControl
+                label="Filter kejadian"
+                value={eventFilter}
+                onChange={(v) => setEventFilter(v as EventFilter)}
+              >
+                <SegmentedControlItem value="semua" label="Semua" />
+                <SegmentedControlItem value="down" label="Mati" />
+                <SegmentedControlItem value="up" label="Pulih" />
+              </SegmentedControl>
             }
+            // Unduhan tersier di kaki kartu: kepala kartu sempit tetap memuat judul utuh
             footer={
-              filteredEvents.length > EVENTS_SHOWN ? (
-                <Button
-                  label={allEvents ? 'Tampilkan lebih sedikit' : `Tampilkan semua (${filteredEvents.length})`}
-                  variant="ghost"
-                  size="sm"
-                  aria-expanded={allEvents}
-                  onClick={() => setAllEvents((v) => !v)}
-                />
+              events.length > 0 || filteredEvents.length > EVENTS_SHOWN ? (
+                <>
+                  {filteredEvents.length > EVENTS_SHOWN && (
+                    <Button
+                      label={allEvents ? 'Tampilkan lebih sedikit' : `Tampilkan semua (${num(filteredEvents.length)})`}
+                      variant="ghost"
+                      size="sm"
+                      aria-expanded={allEvents}
+                      onClick={() => setAllEvents((v) => !v)}
+                    />
+                  )}
+                  {events.length > 0 && (
+                    <Button label="Unduh CSV" size="sm" variant="ghost" icon={<Download aria-hidden="true" size={16} {...stylex.props(styles.shrink0)} />} onClick={() => exportEventsCsv(events)} />
+                  )}
+                </>
               ) : undefined
             }
           >
