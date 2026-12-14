@@ -382,6 +382,8 @@ export default function Devices({ id }: { id?: string }) {
             </span>
           ))
         )}
+        {/* Di baris chip (boleh membungkus), bukan di baris urut: baris urut tetap satu baris di kolom 343px */}
+        {!phone && (activeCount > 0 || statusFilter !== 'all' || !!kw) && <Button size="md" variant="ghost" label="Hapus semua" onClick={resetFilters} />}
         {phone && facets.filter((f) => f.selected.length).map((f) => (
           <span key={f.key} {...stylex.props(styles.chip)}>
             <span {...stylex.props(styles.chipLabel)}>{chipText(f)}</span>
@@ -392,7 +394,6 @@ export default function Devices({ id }: { id?: string }) {
       {!phone && (
         <div {...stylex.props(styles.actions)}>
           {portCheckbox}
-          {(activeCount > 0 || statusFilter !== 'all' || !!kw) && <Button size="md" variant="ghost" label="Hapus semua" onClick={resetFilters} />}
           <span {...stylex.props(styles.sort)}>
             {sortMenu}
           </span>
@@ -406,11 +407,11 @@ export default function Devices({ id }: { id?: string }) {
             </div>
             <div>
               <p {...stylex.props(t.caption, styles.label)}>Jenis</p>
-              <FacetList label="Jenis" options={typeOptions} selected={activeTypes} onChange={(v) => setTypeFilter(v.join(','))} />
+              <FacetList inline label="Jenis" options={typeOptions} selected={activeTypes} onChange={(v) => setTypeFilter(v.join(','))} />
             </div>
             <div>
               <p {...stylex.props(t.caption, styles.label)}>Gedung</p>
-              <FacetList label="Gedung" options={buildingOptions} selected={activeBuildings} onChange={(v) => setBuildingFilter(v.join(','))} />
+              <FacetList inline label="Gedung" options={buildingOptions} selected={activeBuildings} onChange={(v) => setBuildingFilter(v.join(','))} />
             </div>
             <div>
               <p {...stylex.props(t.caption, styles.label)}>Urutkan</p>
