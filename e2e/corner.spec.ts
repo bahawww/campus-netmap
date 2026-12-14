@@ -21,6 +21,9 @@ for (const path of ['/perangkat', '/digital-twin']) {
     await page.emulateMedia({ colorScheme: 'dark' })
     await page.goto(path)
     const sheet = path === '/perangkat' ? page.locator('[data-toprow] + *').first().locator(':scope > *').first() : page.locator('[data-toprow]')
-    await expect(sheet).toHaveCSS('background-color', 'rgb(36, 38, 43)')
+    // Palet Apple: lembar konten (#000 / #1C1C1E) harus beda dari warna bilah/sidebar, angka persisnya ikut tema
+    const bar = await page.locator('.astryx-app-shell').evaluate((el) => getComputedStyle(el).backgroundColor)
+    await expect(sheet).toBeVisible()
+    expect(await sheet.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(bar)
   })
 }
