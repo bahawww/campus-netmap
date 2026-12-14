@@ -62,7 +62,7 @@ const styles = stylex.create({
   },
   grow: { minWidth: 0, flex: 1 },
   // Ponsel/tablet: kontrol setinggi 44px (target sentuh) walau peramban tidak melaporkan pointer kasar
-  page: { display: 'flex', minHeight: 0, flexDirection: 'column', height: { default: null, [bp.lg]: '100%' }, '--size-element-sm': { default: null, [bp.maxLg]: '44px' }, '--size-element-md': { default: null, [bp.maxLg]: '44px' }, '--size-element-lg': { default: null, [bp.maxLg]: '44px' } },
+  page: { display: 'flex', minHeight: 0, flexDirection: 'column', height: { default: null, [bp.lg]: '100%' } },
   scroll: { marginInline: '-0.25rem', overflowX: 'auto', paddingInline: '0.25rem', scrollbarWidth: 'none' },
   // Di bawah sm token jarak tab dirapatkan lokal (--spacing-3 Astryx)
   tabs: { width: 'max-content', minWidth: '100%', '--spacing-3': { default: null, [bp.maxSm]: '4px' } },

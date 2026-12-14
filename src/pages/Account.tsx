@@ -114,7 +114,7 @@ export default function Account() {
 
   return (
     <Shell crumbs={[{ label: 'NetTwin Kampus', href: '/' }, { label: 'Akun saya' }]}>
-      <div {...stylex.props(st.page, st.touch)}>
+      <div {...stylex.props(st.page)}>
         <PageHeader density="compact" title="Akun saya" subtitle="Profil, keamanan, dan tampilan akun Anda." />
 
         <div {...stylex.props(st.groups)}>
@@ -174,7 +174,7 @@ export default function Account() {
 
           <Section title="Tampilan">
             <Row label="Tema" desc="Sistem mengikuti pengaturan perangkat.">
-              <SegmentedControl label="Tema" className="nm-coarse-kids" value={theme} onChange={(v) => setTheme(v as ThemeMode)}>
+              <SegmentedControl label="Tema" value={theme} onChange={(v) => setTheme(v as ThemeMode)}>
                 <SegmentedControlItem value="light" label="Terang" icon={<Sun aria-hidden="true" size={16} />} />
                 <SegmentedControlItem value="dark" label="Gelap" icon={<Moon aria-hidden="true" size={16} />} />
                 <SegmentedControlItem value="system" label="Sistem" icon={<Monitor aria-hidden="true" size={16} />} />
@@ -247,7 +247,6 @@ const st = stylex.create({
   skel: { display: 'inline-flex', overflow: 'hidden', borderRadius: r.pill },
   page: { display: 'flex', flexDirection: 'column', gap: '1.5rem', width: '100%' },
   // Ponsel: kontrol Astryx setinggi 44px walau pointer tidak terdeteksi kasar (target sentuh WCAG 2.5.5)
-  touch: { '--size-element-sm': { default: null, [mq.phone]: '44px' }, '--size-element-md': { default: null, [mq.phone]: '44px' }, '--size-element-lg': { default: null, [mq.phone]: '44px' } },
 
   groups: { display: 'flex', flexDirection: 'column', gap: '1.5rem', maxWidth: 720, width: '100%' },
   hero: { display: 'flex', alignItems: 'center', gap: '1rem', padding: '1rem' },

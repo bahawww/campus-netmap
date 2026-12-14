@@ -67,7 +67,7 @@ export function BulkDevice({ ctx }: { ctx: EditorCtx }) {
       <PropRow label="Jenis"><Selector label="Jenis" isLabelHidden size="sm" width="100%" placeholder={MIX} value={type ?? undefined} onChange={(v) => put({ type: v as DeviceType })} options={DEVICES.map((d) => ({ value: d.id, label: d.label }))} /></PropRow>
       <BulkField label="Model" shown={same(devs, (p) => p.model)} parse={text(200)} onCommit={(v) => put({ model: v as string | undefined })} onError={setMsg} />
       <div {...stylex.props(t.caption, fw.title, s.muted)}>Status (simulasi){sim === null && <span {...stylex.props(s.mix)}>{MIX}</span>}
-        <SegmentedControl label="Status semua perangkat terpilih (simulasi)" value={sim ?? ''} onChange={(m) => put(m === 'ping' ? { sim: undefined } : { sim: true, status: m as 'up' | 'down' })} size="sm" layout="hug" className="nm-coarse-kids" xstyle={s.seg}>
+        <SegmentedControl label="Status semua perangkat terpilih (simulasi)" value={sim ?? ''} onChange={(m) => put(m === 'ping' ? { sim: undefined } : { sim: true, status: m as 'up' | 'down' })} size="sm" layout="hug" xstyle={s.seg}>
           <SegmentedControlItem value="ping" label="Ping" />
           <SegmentedControlItem value="up" label="Normal" icon={<StatusDot variant="success" label="Normal" />} />
           <SegmentedControlItem value="down" label="Mati" icon={<StatusDot variant="error" label="Mati" />} />

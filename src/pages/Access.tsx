@@ -35,7 +35,7 @@ import { navigate, onLinkClick, useQueryState, useRoute, userPath } from '../rou
 import { useSplitNav } from '../splitNav'
 import Shell from '../shell/Shell'
 import * as stylex from '@stylexjs/stylex'
-import { bp, c, mq, r } from '../styles/app.stylex'
+import { bp, c, r } from '../styles/app.stylex'
 import { fw, t, u as ux, withClass } from '../styles/ui'
 import { ListSkeleton, SplitBand, SplitEmpty, SplitOption, SplitPane } from '../components/SplitPane'
 import { ListRow, Meta } from '../components/Row'
@@ -788,8 +788,8 @@ export default function Access({ user }: { user?: string }) {
         startIcon="search"
         onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); nav.focusList() } }}
       />
-      {/* size sm: empat label berangka muat utuh di 390px; tinggi sentuh 44px dari nm-coarse-kids */}
-      <SegmentedControl label="Filter peran pengguna" className="nm-coarse-kids" value={userRole} onChange={(v) => setUserRole(v as 'semua' | Role)} layout="fill" size="sm">
+      {/* size sm: empat label berangka muat utuh di 390px; tinggi sentuh 44px dari token layar sentuh (tokens.css) */}
+      <SegmentedControl label="Filter peran pengguna" value={userRole} onChange={(v) => setUserRole(v as 'semua' | Role)} layout="fill" size="sm">
         {/* Angka hanya tampil setelah daftar termuat, supaya "Semua 0" tidak terbaca kosong saat memuat (H24) */}
         <SegmentedControlItem value="semua" label={usersState.status === 'ready' ? `Semua ${users.length}` : 'Semua'} />
         {[...ROLES].reverse().map((r) => (
@@ -882,7 +882,7 @@ export default function Access({ user }: { user?: string }) {
 
   return (
     <Shell crumbs={[{ label: 'NetTwin Kampus', href: '/' }, { label: 'Akses', href: user || adding ? `/akses${search}` : undefined }, ...(user && onUsers ? [{ label: selUser?.name ?? user }] : [])]} bleed="split">
-      <div {...stylex.props(st.page, st.touch)}>
+      <div {...stylex.props(st.page)}>
         {/* Di layar sempit, saat detail pengguna terbuka, kop disembunyikan supaya detail (dengan tombol kembali) memenuhi layar */}
         <SplitBand hideNarrow={showDetail}>
           <PageHeader
@@ -1132,7 +1132,6 @@ const c4xl = '@container (width >= 56rem)'
 const st = stylex.create({
   fg: { color: c.fg },
   // Ponsel: kontrol Astryx setinggi 44px walau pointer tidak terdeteksi kasar (target sentuh WCAG 2.5.5)
-  touch: { '--size-element-sm': { default: null, [mq.phone]: '44px' }, '--size-element-md': { default: null, [mq.phone]: '44px' }, '--size-element-lg': { default: null, [mq.phone]: '44px' } },
 
   muted: { color: c.muted },
   subtle: { color: c.subtle },

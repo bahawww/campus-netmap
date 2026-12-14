@@ -80,12 +80,12 @@ export default function AutoNumber({ ctx }: { ctx: EditorCtx }) {
   return (
     <div ref={ref} {...stylex.props(s.root)}>
         {hasRooms
-          ? <SegmentedControl className="nm-coarse-kids" label="Target" value={eff} onChange={(v) => setTarget2(v as typeof eff)} size="sm" layout="fill"><SegmentedControlItem value="code" label="Kode ruangan" /><SegmentedControlItem value="name" label="Nama" /></SegmentedControl>
+          ? <SegmentedControl label="Target" value={eff} onChange={(v) => setTarget2(v as typeof eff)} size="sm" layout="fill"><SegmentedControlItem value="code" label="Kode ruangan" /><SegmentedControlItem value="name" label="Nama" /></SegmentedControl>
           : <p {...stylex.props(kit.hint)}>Perangkat hanya bisa diberi nama.</p>}
         <TextInput label="Pola" size="sm" value={pattern} onChange={setPat} description={`Token: ${TOKENS}`} />
         <PropRow label="Mulai"><NumScrub label="" ariaLabel="Mulai" value={start} min={0} onCommit={(v) => setStart(Math.round(v))} /></PropRow>
         <PropRow label="Langkah"><NumScrub label="" ariaLabel="Langkah" value={step} min={1} onCommit={(v) => setStep(Math.round(v))} /></PropRow>
-        <SegmentedControl className="nm-coarse-kids" label="Urutan" value={order} onChange={(v) => setOrder(v as typeof order)} size="sm" layout="fill"><SegmentedControlItem value="pos" label="Posisi di denah" /><SegmentedControlItem value="pick" label="Urutan pilih" /></SegmentedControl>
+        <SegmentedControl label="Urutan" value={order} onChange={(v) => setOrder(v as typeof order)} size="sm" layout="fill"><SegmentedControlItem value="pos" label="Posisi di denah" /><SegmentedControlItem value="pick" label="Urutan pilih" /></SegmentedControl>
         {lockedN > 0 && <p {...stylex.props(kit.hint)}>{lockedN} ruangan terkunci dilewati.</p>}
         {eff === 'code' && selDevs.length > 0 && <p {...stylex.props(kit.hint)}>Perangkat tidak punya kode; hanya ruangan yang diberi nomor.</p>}
         {items.length === 0 && <p {...stylex.props(kit.hint)}>Tidak ada objek yang bisa diberi nomor.</p>}

@@ -17,7 +17,7 @@ import { exportSlaCsv } from '../report'
 import Shell from '../shell/Shell'
 import * as stylex from '@stylexjs/stylex'
 import { colorVars } from '@astryxdesign/core/theme/tokens.stylex'
-import { bp, c, mq, r } from '../styles/app.stylex'
+import { bp, c, r } from '../styles/app.stylex'
 import { fw, t, u, withClass } from '../styles/ui'
 import { ListSkeleton, SplitEmpty, SplitOption, SplitPane } from '../components/SplitPane'
 import { PageHeader } from '../components/PageHeader'
@@ -36,7 +36,6 @@ type SortDir = 'asc' | 'desc'
 const styles = stylex.create({
   shrink0: { flexShrink: 0 },
   // Ponsel: kontrol Astryx setinggi 44px walau pointer tidak terdeteksi kasar (target sentuh WCAG 2.5.5)
-  touch: { display: 'contents', '--size-element-sm': { default: null, [mq.phone]: '44px' }, '--size-element-md': { default: null, [mq.phone]: '44px' }, '--size-element-lg': { default: null, [mq.phone]: '44px' } },
 
   fg: { color: c.fg },
   muted: { color: c.muted },
@@ -592,7 +591,7 @@ export default function Laporan({ building }: { building?: string }) {
       title="Laporan"
       subtitle={`SLA, uptime, dan ekspor dokumen jaringan kampus.${rep ? ` Target uptime ${pct(rep.target, 1)}.` : ''}`}
       actions={
-        <SegmentedControl label="Periode laporan" layout="fill" className="nm-coarse-kids" xstyle={styles.periodSel} value={days} onChange={(v) => setDays(v as Days)}>
+        <SegmentedControl label="Periode laporan" layout="fill" xstyle={styles.periodSel} value={days} onChange={(v) => setDays(v as Days)}>
           <SegmentedControlItem value="7" label="7 hari" />
           <SegmentedControlItem value="30" label="30 hari" />
         </SegmentedControl>
@@ -795,7 +794,6 @@ export default function Laporan({ building }: { building?: string }) {
 
   return (
     <Shell crumbs={[{ label: 'NetTwin Kampus', href: '/' }, { label: 'Laporan', href: building ? `/laporan${search}` : undefined }, ...(building ? [{ label: selRow?.name ?? (building === CAMPUS ? 'Seluruh kampus' : building) }] : [])]} bleed="split">
-      <div {...stylex.props(styles.touch)}>
       <SplitPane
         listLabel="Daftar laporan"
         detailLabel="Laporan"
@@ -811,7 +809,6 @@ export default function Laporan({ building }: { building?: string }) {
           <SplitEmpty figure="Plot" label="Plot: pilih laporan" title="Pilih laporan" description="Pilih seluruh kampus atau satu gedung untuk melihat SLA, uptime, dan opsi ekspornya." />
         )}
       />
-      </div>
     </Shell>
   )
 }

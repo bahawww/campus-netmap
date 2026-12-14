@@ -192,10 +192,8 @@
   :is(.nm-tool-options > *) { flex-shrink: 0; }
   :is(.nm-tool-options-m > *) { scroll-snap-align: start; }
   .nm-tool-options-m button, .nm-tool-options-m input { min-height: 2.75rem; }
-  /* SegmentedControl editor di layar sentuh: tiap segmen (button/role=radio, internal Astryx) minimal 44 px */
   /* Pil kaca yang bisa diklik: hover harus menang atas latar kaca .nm-map-float (sama-sama layer utilities) */
   @media (hover: hover) { :is(.nm-map-float, .nm-material).nm-float-hover:hover { background-color: var(--color-surface); } }
-  @media (pointer: coarse) { .nm-coarse-kids button, .nm-coarse-kids [role=radio] { min-height: 2.75rem; } }
   .nm-panel-foot > [data-variant=ghost][data-size=sm]:first-child { margin-inline-start: -0.75rem; }
   .nm-band-tabs > .astryx-tab-list { margin-inline-start: calc(var(--spacing-3) * -1); }
   @media (width < 40rem) { .nm-fill-kids > * { flex: 1; } }
@@ -311,7 +309,15 @@
 /* M3 tab-glide: garis bawah tab Astryx diluncurkan oleh src/components/Glide.tsx (WAAPI transform pada
    .astryx-tab-indicator bawaan). Tidak ada gaya bawaan yang ditimpa. */
 
-/* Layar sentuh: kontrol 44 px (target sentuh WCAG 2.5.5). Tanpa layer supaya menang atas tema. */
+/* Layar sentuh: semua ukuran kontrol Astryx 44 px (target sentuh WCAG 2.5.5). Dipasang di [data-astryx-theme], elemen yang sama
+   tempat tema menaruh --size-element-*; tanpa layer supaya menang atas @layer astryx-theme (di :root kalah oleh pewarisan). */
 @media (pointer: coarse) {
-  :root { --size-element-sm: 36px; --size-element-md: 44px; --size-element-lg: 44px; }
+  [data-astryx-theme] { --size-element-sm: 44px; --size-element-md: 44px; --size-element-lg: 44px; }
 }
+
+/* Kontrol bersegmen gaya iOS: trek = tinggi kontrol, sisipan 2 px, jadi trek radius-ctl 10 dan jempol 8 (konsentris).
+   Tinggi segmen = ukuran kontrol - 4 px: 44 px di layar sentuh tanpa kelas tambahan per halaman. */
+.astryx-segmented-control { padding: 2px; --_segmented-control-padding: 2px; --_segmented-control-radius: var(--radius-ctl); }
+.astryx-segmented-control-item[data-size="sm"] { height: calc(var(--size-element-sm) - 4px); }
+.astryx-segmented-control-item[data-size="md"] { height: calc(var(--size-element-md) - 4px); }
+.astryx-segmented-control-item[data-size="lg"] { height: calc(var(--size-element-lg) - 4px); }

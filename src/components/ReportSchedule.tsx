@@ -61,7 +61,7 @@ export function ReportSchedule({ isOpen, onOpenChange }: { isOpen: boolean; onOp
       {isOpen && (
         <div id="jadwal-laporan" role="group" aria-label="Kirim terjadwal" {...stylex.props(s.editor)}>
           <p {...stylex.props(t.caption, s.muted)}>Ringkasan SLA kampus (uptime, gedung di bawah target, insiden) dikirim ke chat Telegram notifikasi.</p>
-          <SegmentedControl label="Jadwal kirim" className="nm-coarse-kids" value={freq} onChange={(v) => setFreq(v as Freq)} isDisabled={!canEdit}>
+          <SegmentedControl label="Jadwal kirim" value={freq} onChange={(v) => setFreq(v as Freq)} isDisabled={!canEdit}>
             <SegmentedControlItem value="off" label="Mati" />
             <SegmentedControlItem value="weekly" label="Mingguan" />
             <SegmentedControlItem value="monthly" label="Bulanan" />

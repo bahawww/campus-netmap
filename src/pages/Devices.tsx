@@ -16,7 +16,7 @@ import { ToggleButton } from '@astryxdesign/core/ToggleButton'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { colorVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex'
 import * as stylex from '@stylexjs/stylex'
-import { bp, c } from '../styles/app.stylex'
+import { c } from '../styles/app.stylex'
 import { t, fw, u } from '../styles/ui'
 import DeviceIcon from '../components/DeviceIcon'
 import { DeviceStatus, type DeviceStatusTone } from '../components/DeviceStatus'
@@ -102,7 +102,7 @@ interface DeviceRow {
 
 const styles = stylex.create({
   // Ponsel/tablet: kontrol setinggi 44px (target sentuh) walau peramban tidak melaporkan pointer kasar
-  header: { display: 'flex', flexDirection: 'column', gap: spacingVars['--spacing-2'], '--size-element-sm': { default: null, [bp.maxLg]: '44px' }, '--size-element-md': { default: null, [bp.maxLg]: '44px' }, '--size-element-lg': { default: null, [bp.maxLg]: '44px' } },
+  header: { display: 'flex', flexDirection: 'column', gap: spacingVars['--spacing-2'] },
   chips: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: spacingVars['--spacing-1'] },
   chip: { display: 'inline-flex', alignItems: 'center', gap: 2, maxWidth: '100%' },
   // Nama gedung terpilih membungkus, tidak dipotong
