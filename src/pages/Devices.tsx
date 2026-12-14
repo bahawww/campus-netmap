@@ -109,7 +109,7 @@ const styles = stylex.create({
   chipLabel: { display: 'inline-block', whiteSpace: 'normal', textAlign: 'start', overflowWrap: 'anywhere' },
   sort: { marginInlineStart: 'auto', flexShrink: 0 },
   // Segmen status selebar isinya (tidak pernah memotong "Peringatan 3"); bila lebih lebar dari daftar, digeser horizontal
-  seg: { width: 'max-content', minWidth: '100%' },
+  seg: { width: '100%', fontVariantNumeric: 'tabular-nums' },
   popover: { padding: spacingVars['--spacing-2'] },
   // Panel filter ponsel: menyatu di kepala daftar (bukan lembar modal), dipisah garis rambut
   sheet: {
@@ -337,13 +337,11 @@ export default function Devices({ id }: { id?: string }) {
         onChange={setQ}
         onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); nav.focusList() } }}
       />
-      <div className="nm-scroll-fade-x">
-        <SegmentedControl label="Saring status" value={statusFilter} onChange={(v) => setStatusFilter(v as StatusFilter)} size="md" layout="fill" xstyle={styles.seg}>
-          {segments.map((v) => (
-            <SegmentedControlItem key={v} value={v} label={`${FILTER_LABEL[v]} ${statusCount[v]}`} />
-          ))}
-        </SegmentedControl>
-      </div>
+      <SegmentedControl label="Saring status" value={statusFilter} onChange={(v) => setStatusFilter(v as StatusFilter)} size="sm" layout="fill" xstyle={styles.seg}>
+        {segments.map((v) => (
+          <SegmentedControlItem key={v} value={v} label={v === 'all' ? FILTER_LABEL[v] : `${FILTER_LABEL[v]} ${statusCount[v]}`} />
+        ))}
+      </SegmentedControl>
       <div {...stylex.props(styles.chips)}>
         {phone ? (
           <Button ref={filterBtn} size="md" variant="secondary" label={activeCount ? `Filter ${activeCount}` : 'Filter'} aria-expanded={sheetOpen} aria-controls="perangkat-filter" icon={<SlidersHorizontal aria-hidden="true" size={16} />} onClick={() => setSheetOpen(!sheetOpen)} />

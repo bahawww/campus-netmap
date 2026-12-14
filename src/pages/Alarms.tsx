@@ -71,7 +71,7 @@ const styles = stylex.create({
   head: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '0.5rem' },
   count: { fontVariantNumeric: 'tabular-nums', color: c.muted },
   // Segmen selebar labelnya (hitungan tidak pernah dipotong); lebih lebar dari daftar = digeser horizontal
-  seg: { width: 'max-content', minWidth: '100%', fontVariantNumeric: 'tabular-nums' },
+  seg: { width: '100%', fontVariantNumeric: 'tabular-nums' },
   dataState: { marginInline: 'var(--split-x)', marginBlock: '0.75rem' },
   maint: {
     height: '100%',
@@ -577,19 +577,17 @@ export default function Alarms({ id }: { id?: string }) {
                       onChange={(v) => setQ(v)}
                       placeholder="Cari perangkat atau catatan"
                     />
-                    {/* Segmen mengisi lebar daftar; hitungan selalu tampil (sama dengan Perangkat), daftar sempit menggeser segmen horizontal */}
-                    <div className="nm-scroll-fade-x">
-                    <SegmentedControl label="Filter status alarm" size="md" layout="fill" xstyle={styles.seg} value={statusFilter} onChange={(v) => setStatusFilter(v as TriageFilter)}>
+                    {/* Hitungan per status tetap tampil (Diredam 0 terlihat kosong); Semua tanpa angka karena sudah ada di 'N dari M' di atasnya */}
+                    <SegmentedControl label="Filter status alarm" size="sm" layout="fill" xstyle={styles.seg} value={statusFilter} onChange={(v) => setStatusFilter(v as TriageFilter)}>
                       {([
                         ['semua', 'Semua', counts.semua],
                         ['open', 'Terbuka', openRootCount],
                         ['ack', 'Ditangani', ackCount],
                         ['suppressed', 'Diredam', mutedCount],
                       ] as const).map(([v, word, n]) => (
-                        <SegmentedControlItem key={v} value={v} label={`${word} ${n}`} />
+                        <SegmentedControlItem key={v} value={v} label={v === 'semua' ? word : `${word} ${n}`} />
                       ))}
                     </SegmentedControl>
-                    </div>
                   </>
                 }
                 listState={

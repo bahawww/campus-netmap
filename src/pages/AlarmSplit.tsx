@@ -102,12 +102,12 @@ const styles = stylex.create({
   opt: { display: 'grid', gridTemplateColumns: '1rem minmax(0,1fr) auto', alignItems: 'center', columnGap: '0.75rem' },
   optDot: { gridRow: 'span 3 / span 3', display: 'flex', alignItems: 'center', alignSelf: 'center' },
   optTitle: { minWidth: 0, overflowWrap: 'anywhere', color: c.fg },
-  // Daftar lebar: satu baris yang membungkus (dampak turun utuh ke baris berikut), bukan melebar melewati tepi kolom
-  optMeta: { gridColumn: 'span 2 / span 2', display: 'flex', minWidth: 0, flexWrap: 'wrap', flexDirection: { default: 'column', '@container (width >= 24rem)': 'row' } },
+  // Kolom daftar split (~25rem) terlalu sempit untuk satu baris: dampak turun ke baris sendiri, jadi tidak ada baris yang diawali '·' yatim
+  optMeta: { gridColumn: 'span 2 / span 2', display: 'flex', minWidth: 0, flexWrap: 'wrap', flexDirection: { default: 'column', '@container (width >= 36rem)': 'row' } },
   metaA: { fontVariantNumeric: 'tabular-nums', minWidth: 0 },
   metaBWrap: { display: 'flex', minWidth: 0, alignItems: 'center' },
   metaB: { fontVariantNumeric: 'tabular-nums' },
-  sep: { marginInline: '0.375rem', display: { default: 'none', '@container (width >= 24rem)': 'inline' }, flexShrink: 0, color: c.subtle },
+  sep: { marginInline: '0.375rem', display: { default: 'none', '@container (width >= 36rem)': 'inline' }, flexShrink: 0, color: c.subtle },
   optNote: { gridColumn: 'span 2 / span 2', minWidth: 0, overflowWrap: 'anywhere', color: c.muted },
 })
 
@@ -387,7 +387,7 @@ export function AlarmSplit({ rows, all, selectedId, edit, now, search, listHeade
               <span {...stylex.props(styles.optDot)}><StatusDot variant={dotOf(a)} label={dotLabel(a)} /></span>
               <span {...stylex.props(t.body, styles.optTitle, open && !child && fw.title)}>{a.name || a.device}</span>
               <span {...stylex.props(styles.time, t.caption)}>{dur((a.resolved_at ?? now) - a.opened)}</span>
-              {/* Daftar < 24rem (1024px, ponsel): meta dua baris, status · waktu lalu dampak · eskalasi; daftar lebar: satu baris */}
+              {/* Daftar < 36rem (kolom split, ponsel): meta dua baris, status · waktu lalu dampak · eskalasi; daftar lebar: satu baris */}
               <span {...stylex.props(styles.optMeta)}>
                 <Meta xstyle={styles.metaA} items={[statusText(a), FMT(a.opened)]} />
                 {lastImpact && (

@@ -31,7 +31,8 @@ describe('Dropdown R: filter perangkat', () => {
     render(<Devices />)
     expect(listed()).toEqual(['ap-1', 'ap-2'])
     const seg = screen.getByRole('radiogroup', { name: 'Saring status' })
-    expect(within(seg).getByRole('radio', { name: /Semua\s*2/ })).toBeTruthy()
+    // Semua tanpa angka: totalnya sudah ada di 'N dari M' di kepala daftar
+    expect(within(seg).getByRole('radio', { name: 'Semua' })).toBeTruthy()
     expect(within(seg).getByRole('radio', { name: /Mati\s*1/ })).toBeTruthy()
   })
 
