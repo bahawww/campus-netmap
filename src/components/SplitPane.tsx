@@ -306,9 +306,11 @@ const s = stylex.create({
     padding: '0.5rem',
     display: { default: null, [bp.lg]: 'none', [bp.print]: 'none' },
   },
+  // Pita = latar halaman (sama dengan Alarm/Akses yang memasang SplitBand di luar SplitPane): sudut main terlihat, kolom di bawahnya kartu
   band: {
     display: 'flex',
     flexShrink: 0,
+    backgroundColor: c.bg,
     flexDirection: 'column',
     gap: '0.75rem',
     borderBottomWidth: { default: 'var(--rule-w)', [bp.print]: 0 },

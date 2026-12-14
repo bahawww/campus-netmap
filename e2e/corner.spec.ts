@@ -14,16 +14,23 @@ for (const path of PAGES) {
   })
 }
 
-// Mode gelap: halaman penuh dulu dicat warna yang sama dengan sidebar, jadi sudutnya tidak kelihatan walau radiusnya ada
+// Mode gelap: halaman penuh dulu dicat warna yang sama dengan sidebar, jadi sudutnya tidak kelihatan walau radiusnya ada.
+// Palet Apple: yang dicat tepat di sudut main (lembar konten) harus beda dari warna bilah/sidebar; angka persisnya ikut tema.
 for (const path of ['/perangkat', '/digital-twin']) {
   test(`sudut kelihatan di mode gelap: ${path}`, async ({ page }) => {
     test.skip(test.info().project.name !== 'desktop', 'di bawah lg tidak ada sidebar')
     await page.emulateMedia({ colorScheme: 'dark' })
     await page.goto(path)
-    const sheet = path === '/perangkat' ? page.locator('[data-toprow] + *').first().locator(':scope > *').first() : page.locator('[data-toprow]')
-    // Palet Apple: lembar konten (#000 / #1C1C1E) harus beda dari warna bilah/sidebar, angka persisnya ikut tema
-    const bar = await page.locator('.astryx-app-shell').evaluate((el) => getComputedStyle(el).backgroundColor)
-    await expect(sheet).toBeVisible()
-    expect(await sheet.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(bar)
+    await page.waitForLoadState('networkidle')
+    const { corner, bar } = await page.evaluate(() => {
+      const main = document.querySelector('[role=main]')!.getBoundingClientRect()
+      const paint = (el: Element | null): string => {
+        for (; el; el = el.parentElement) { const c = getComputedStyle(el).backgroundColor; if (c !== 'rgba(0, 0, 0, 0)' && c !== 'transparent') return c }
+        return ''
+      }
+      return { corner: paint(document.elementFromPoint(main.left + 24, main.top + 4)), bar: getComputedStyle(document.querySelector('.astryx-app-shell')!).backgroundColor }
+    })
+    expect(corner).not.toBe('')
+    expect(corner).not.toBe(bar)
   })
 }
