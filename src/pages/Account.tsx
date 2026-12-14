@@ -203,7 +203,7 @@ export default function Account() {
           </Section>
 
           <Section title="Tampilan">
-            <Row label="Tema" desc="Sistem mengikuti pengaturan perangkat.">
+            <Row label="Tema" desc={{ system: 'Mengikuti pengaturan perangkat.', light: 'Selalu terang.', dark: 'Selalu gelap.' }[theme]}>
               <SegmentedControl label="Tema" value={theme} onChange={(v) => setTheme(v as ThemeMode)}>
                 <SegmentedControlItem value="light" label="Terang" icon={<Sun aria-hidden="true" size={16} />} />
                 <SegmentedControlItem value="dark" label="Gelap" icon={<Moon aria-hidden="true" size={16} />} />

@@ -998,7 +998,7 @@ export default function Access({ user }: { user?: string }) {
                             {members.length > 0 && (
                               <div {...stylex.props(ux.ruleT, st.members)}>
                                 <div {...stylex.props(st.stack)}>
-                                  {members.slice(0, 5).map((m, i, a) => <Avatar key={m.id} name={m.name} seed={m.username} size="sm" xstyle={i < a.length - 1 ? st.ringOverlap : st.ring} />)}
+                                  {members.slice(0, 3).map((m, i, a) => <Avatar key={m.id} name={m.name} seed={m.username} size="sm" xstyle={i < a.length - 1 ? st.ringOverlap : st.ring} />)}
                                 </div>
                                 <span {...stylex.props(ux.truncate, t.caption, st.muted)}>{members.slice(0, 2).map((u) => u.name).join(', ')}{members.length > 2 ? ` +${members.length - 2}` : ''}</span>
                               </div>

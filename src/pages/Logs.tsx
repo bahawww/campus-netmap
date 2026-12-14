@@ -43,7 +43,7 @@ const clock = new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-dig
 const day = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short' })
 const hm = new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 // withDate: rentang melewati tengah malam, jadi tiap baris memuat tanggal supaya dua "12.31.51" tidak tertukar
-const when = (t: number, withDate = false) => (!withDate && new Date(t).toDateString() === new Date().toDateString() ? clock.format(t) : `${day.format(t)} ${clock.format(t)}`)
+const when = (t: number, withDate = false) => (!withDate && new Date(t).toDateString() === new Date().toDateString() ? clock.format(t) : `${day.format(t)}, ${clock.format(t)}`)
 
 // Awalan = + - @ dijalankan sebagai rumus oleh spreadsheet: diberi tanda kutip dulu
 const cell = (v: unknown) => { const s = String(v ?? ''); return `"${(/^[=+\-@\t\r]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"` }
@@ -239,7 +239,7 @@ export default function Logs() {
 
         <div {...stylex.props(s.filters)}>
           <div {...stylex.props(s.search)}>
-            <TextInput type="search" label="Cari log" isLabelHidden size={ctl} hasClear value={text} onChange={setText} placeholder="Cari pesan, perangkat, atau IP" startIcon={<Search aria-hidden="true" size={16} />} />
+            <TextInput type="search" label="Cari log" isLabelHidden size={ctl} hasClear value={text} onChange={setText} placeholder={tab === 'aktivitas' ? 'Cari pengguna atau aksi' : tab === 'peta' ? 'Cari perubahan atau pengguna' : 'Cari pesan, perangkat, atau IP'} startIcon={<Search aria-hidden="true" size={16} />} />
           </div>
           {/* Ponsel: chip saringan satu baris yang bisa digeser, supaya daftar tidak terdorong jauh ke bawah */}
           <div className="nm-scroll-fade-x" {...stylex.props(s.chips)}>
@@ -271,7 +271,6 @@ export default function Logs() {
                 {loading || (error && !kept) ? <DataState label="log" loading={loading} error={error ? 'Server tidak merespons' : null} onRetry={retry} skeleton={<ListSkeleton label="Memuat log" />} /> : !rows.length ? (
                   <div {...stylex.props(s.emptyBox)}>
                     <EmptyState
-                      isCompact
                       icon={<EmptyFigure name="Terminal" label="Terminal: tidak ada log" wideOnly />}
                       title={filtered ? 'Tidak ada log yang cocok' : 'Tidak ada log pada rentang ini'}
                       description={dev.data && !dev.data.receiver ? 'Penerima syslog belum dinyalakan (NETMAP_SYSLOG_PORT); yang tercatat hanya perangkat mati dan pulih.' : filtered ? 'Ubah tingkat, gedung, atau kata kunci.' : 'Coba rentang waktu yang lebih panjang.'}
@@ -321,7 +320,6 @@ export default function Logs() {
             {loading || (error && !kept) ? <DataState label="catatan aktivitas" loading={loading} error={error ? 'Server tidak merespons' : null} onRetry={retry} skeleton={<ListSkeleton label="Memuat catatan" />} /> : !auditRows.length ? (
               <div {...stylex.props(s.emptyBox)}>
                 <EmptyState
-                  isCompact
                   icon={<EmptyFigure name="Drawer" label="Drawer: tidak ada catatan" wideOnly />}
                   title="Tidak ada catatan pada rentang ini"
                   description={text ? 'Ubah kata kunci pencarian.' : 'Coba rentang waktu yang lebih panjang.'}
@@ -396,7 +394,8 @@ const s = stylex.create({
   rowAudit: { gridTemplateColumns: { default: '96px minmax(96px, 160px) minmax(0, 1fr)', [mq.phone]: 'minmax(0, 1fr) auto' } },
   btn: {
     borderWidth: 0, minHeight: 48, cursor: 'pointer', outlineColor: c.accent, outlineOffset: -2,
-    backgroundColor: { default: 'transparent', ':hover': colorVars['--color-background-muted'] },
+    // Hover hanya untuk penunjuk yang bisa melayang: di layar sentuh baris yang diketuk tidak tertinggal abu-abu
+    backgroundColor: { default: 'transparent', ':hover': { default: null, '@media (hover: hover)': colorVars['--color-background-muted'] } },
     transitionProperty: 'background-color', transitionDuration: 'var(--motion-dur-fast)', transitionTimingFunction: 'var(--motion-ease-out)',
   },
   // Terpilih: isian aksen lembut, sama dengan baris terpilih di Perangkat dan Alarm

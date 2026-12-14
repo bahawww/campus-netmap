@@ -329,15 +329,15 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
   return (
     <div {...stylex.props(styles.col)}>
       <Panel
-        title="Jadwal maintenance"
-        subtitle="Selama window aktif, alarm perangkat yang tercakup diredam dan notifikasi Telegram tidak dikirim"
+        title="Jadwal pemeliharaan"
+        subtitle="Selama jendela pemeliharaan aktif, alarm perangkat yang tercakup diredam dan notifikasi Telegram tidak dikirim"
         meta={<Meta xstyle={styles.tab} items={[`${activeCount} aktif`, `${scheduledCount} terjadwal`]} />}
       >
         {failed.map((o) => <Banner key={o.id} status="error" title="Gagal memperbarui maintenance" description={o.error ?? ''} />)}
         {rows.length === 0 ? (
           <EmptyState
             isCompact
-            icon={<EmptyFigure name="Cabinet" label="Cabinet: belum ada window maintenance" wideOnly />}
+            icon={<EmptyFigure name="Cabinet" label="Cabinet: belum ada jendela pemeliharaan" wideOnly />}
             title="Tidak ada maintenance"
             description="Window aktif dan terjadwal muncul di sini."
           />
@@ -373,7 +373,7 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
       </Panel>
 
       {edit && (
-        <Panel title="Buat window" subtitle="Durasi maksimal 7 hari">
+        <Panel title="Buat jendela pemeliharaan" subtitle="Durasi maksimal 7 hari">
           <div {...stylex.props(styles.form)}><MaintForm /></div>
         </Panel>
       )}

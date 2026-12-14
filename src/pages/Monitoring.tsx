@@ -393,7 +393,8 @@ function Monitoring({ data }: { data: Data }) {
                   height={220}
                   domain={mode === 'avail' ? [0, 100] : undefined}
                   unit={mode === 'avail' ? '%' : `${THIN_SP}ms`}
-                  fmt={(v) => num(v, mode === 'avail' ? 0 : 1)}
+                  // Latensi: pembulatan yang sama dengan KPI (ms(): < 10 satu desimal, selebihnya bulat), jadi legenda dan KPI sepakat
+                  fmt={(v) => (mode === 'avail' ? num(v, 0) : num(v < 10 ? v : Math.round(v), v < 10 ? 1 : 0))}
                   emptyText="Belum ada data pemantauan 24 jam terakhir."
                   series={[
                     mode === 'avail'

@@ -343,6 +343,13 @@
 .astryx-segmented-control-item[data-size="sm"] { height: calc(var(--size-element-sm) - 4px); }
 .astryx-segmented-control-item[data-size="md"] { height: calc(var(--size-element-md) - 4px); }
 .astryx-segmented-control-item[data-size="lg"] { height: calc(var(--size-element-lg) - 4px); }
+/* Jempol bersegmen terpilih membaca satu token di kedua skema (gelap: #636366, sama dengan sakelar Alarm/Log ponsel) */
+.astryx-segmented-control-item[data-selected="selected"] { background-color: var(--seg-thumb); }
+/* Tabel Astryx: sel isi kolom pertama/terakhir berpadding sama dengan kepala (16 px), jadi teks sel segaris dengan kepala dan judul kartu */
+.astryx-table-cell:first-child { padding-inline-start: 1rem; }
+.astryx-table-cell:last-child { padding-inline-end: 1rem; }
+/* Palet: baris aktif papan ketik terlihat (isian netral bersudut kontrol), bukan hanya warna teks */
+.astryx-command-palette-item[data-highlighted] { background-color: var(--fill-tertiary); border-radius: var(--radius-ctl); }
 /* Layar sentuh: segmen sendiri 44 px (trek 48), bukan 40 */
 @media (pointer: coarse) {
   .astryx-segmented-control-item[data-size] { height: 44px; }

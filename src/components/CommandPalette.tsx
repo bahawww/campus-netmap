@@ -91,6 +91,12 @@ function PaletteBody({ onClose, initialQuery }: { onClose: () => void; initialQu
   const lastRef = useRef<PaletteItem[]>([])
   const closeRef = useRef(onClose)
   useEffect(() => { closeRef.current = onClose }, [onClose])
+  // Chunk palet bisa selesai dimuat (dan state awal dibaca) sebelum ketikan di kolom sementara selesai: baca ulang saat commit
+  const lateSeed = useRef(initialQuery)
+  useLayoutEffect(() => {
+    const q = lateSeed.current?.() ?? ''
+    if (q && q !== seedRef.current) { seedRef.current = q; setText(q) }
+  }, [])
 
   const data = useDataStore((s) => s.data)
   const live = useLiveDevices()
@@ -351,6 +357,9 @@ function PaletteInput({ value, onText, onShift, placeholder }: { value: string; 
   valueRef.current = value
   const textRef = useRef(onText)
   textRef.current = onText
+  const ctxRef = useRef(ctx)
+  ctxRef.current = ctx
+  const synced = useRef(value)
   // Ketikan pertama tidak boleh hilang selama animasi buka: huruf yang jatuh di luar isian (sebelum Astryx memindahkan fokus)
   // ditambahkan ke query lalu fokus dipindah ke isian. Fokus tidak direbut lebih awal: Astryx mencatat pemicu untuk Esc.
   useLayoutEffect(() => {
@@ -361,18 +370,25 @@ function PaletteInput({ value, onText, onShift, placeholder }: { value: string; 
       e.preventDefault()
       const v = valueRef.current + e.key
       textRef.current(v)
-      ctx?.setSearch(v)
+      synced.current = v
+      ctxRef.current?.setSearch(v)
       el.focus()
     }
     document.addEventListener('keydown', onKey, true)
     return () => document.removeEventListener('keydown', onKey, true)
-  }, [ctx])
+  }, [])
+  // Query awal yang terlambat (dibaca ulang saat commit) diteruskan ke pencarian Astryx
+  useEffect(() => {
+    if (synced.current === value) return
+    synced.current = value
+    ctx?.setSearch(value)
+  }, [ctx, value])
   return (
     <CommandPaletteInput
       label="Cari perangkat, gedung, ruangan, alarm, halaman, atau aksi"
       placeholder={placeholder}
       value={value}
-      onValueChange={(v) => { onText(v); ctx?.setSearch(v) }}
+      onValueChange={(v) => { onText(v); synced.current = v; ctx?.setSearch(v) }}
       onKeyDown={(e) => { if (e.key === 'Enter') onShift(e.shiftKey) }}
     />
   )

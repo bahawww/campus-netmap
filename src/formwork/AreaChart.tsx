@@ -95,6 +95,8 @@ export function AreaChart({
   const hasData = labels.length > 0 && all.length > 0
   const yDomain: [number, number] = domain ? [domain[0], Math.max(domain[0] + 1e-6, domain[1])] : [0, niceMax(Math.max(0, ...all))]
   const ticks = yDomain[0] === 0 && yDomain[1] === 100 ? [0, 50, 100] : [0, 1, 2].map((i) => yDomain[0] + ((yDomain[1] - yDomain[0]) * i) / 2)
+  // Langkah sumbu bulat: tanpa desimal ('20', bukan '20,0'), sama dengan sumbu ketersediaan
+  const wholeTicks = ticks.every((v) => Number.isInteger(v))
   const readout = (i: number) => `${labels[i]}: ${series.map((s) => (isNum(s.values[i]) ? `${s.name} ${fmt(s.values[i]!)}${unit}` : `${s.name} tanpa data`)).join(', ')}`
 
   const Tip = ({ active, label, payload }: TooltipContentProps<ValueType, NameType>) => {
@@ -147,7 +149,7 @@ export function AreaChart({
             </defs>
             <CartesianGrid vertical={false} stroke="var(--color-border)" strokeOpacity={0.45} />
             <XAxis dataKey="label" tickLine={false} axisLine={false} tick={tick} tickMargin={6} minTickGap={32} />
-            <YAxis tickLine={false} axisLine={false} tick={tick} tickMargin={4} domain={yDomain} ticks={ticks} tickFormatter={(v: number) => fmt(v)} width={44} allowDataOverflow />
+            <YAxis tickLine={false} axisLine={false} tick={tick} tickMargin={4} domain={yDomain} ticks={ticks} tickFormatter={(v: number) => (wholeTicks ? v.toLocaleString('id-ID', { maximumFractionDigits: 0 }) : fmt(v))} width={44} allowDataOverflow />
             {hasData && <Tooltip content={Tip} cursor={{ stroke: 'var(--color-border-strong)', strokeWidth: 1, strokeOpacity: 0.6 }} />}
             {marker && marker.index >= 0 && marker.index < labels.length && (
               <ReferenceLine x={labels[marker.index]} stroke="var(--color-error)" strokeDasharray="2 2" label={{ value: marker.label, position: 'insideTopRight', fill: 'var(--color-error)', fontSize: 12 }} />

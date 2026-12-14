@@ -256,7 +256,7 @@ function AlarmDetail({ alarm: a, all, edit, now, search, onDone, onManageMaint }
               <span {...stylex.props(styles.stepLabel, t.body)}>{s.label}</span>
               {s.at !== undefined
                 ? <time dateTime={new Date(s.at).toISOString()} {...stylex.props(styles.time, t.caption)}>{FMT(s.at)}</time>
-                : <span aria-hidden="true" {...stylex.props(styles.dash, t.caption)}>-</span>}
+                : <span aria-hidden="true" />}
             </li>
           ))}
         </ol>
