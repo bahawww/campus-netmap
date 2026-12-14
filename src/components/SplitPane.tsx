@@ -6,7 +6,7 @@ import { durations, easings, prefersReducedMotion } from '../formwork/motionToke
 import { onLinkClick } from '../router'
 import * as stylex from '@stylexjs/stylex'
 import { colorVars } from '@astryxdesign/core/theme/tokens.stylex'
-import { bp, c, motion } from '../styles/app.stylex'
+import { bp, c, motion, r } from '../styles/app.stylex'
 import { t, fw, u, withClass } from '../styles/ui'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { EmptyFigure, type FigureName } from './EmptyFigure'
@@ -79,9 +79,9 @@ export function SplitPane({
         return
       }
       const b = box.getBoundingClientRect()
-      const r = sel.getBoundingClientRect()
-      const top = r.top - b.top
-      layer.style.clipPath = `inset(${top}px 0 ${Math.max(0, b.height - top - r.height)}px 0)`
+      const rect = sel.getBoundingClientRect()
+      const top = rect.top - b.top
+      layer.style.clipPath = `inset(${top}px 0.5rem ${Math.max(0, b.height - top - rect.height)}px 0.5rem round var(--radius-ctl))`
       layer.style.opacity = '1'
       if (box.dataset.glideReady === undefined) {
         box.dataset.glideReady = ''
@@ -278,9 +278,6 @@ const s = stylex.create({
     position: 'absolute',
     inset: 0,
     zIndex: -10,
-    borderLeftStyle: 'solid',
-    borderLeftWidth: 3,
-    borderLeftColor: c.accent,
     backgroundColor: c.surfaceAccent,
     opacity: 0,
     transitionProperty: { default: null, ':is([data-glide-anim])': 'clip-path' },
@@ -330,10 +327,15 @@ const s = stylex.create({
   option: {
     display: 'block',
     minHeight: '2.75rem',
+    // Pilihan ala iOS: pil isian bersudut kontrol, tersisip 8 px dari tepi kolom (tanpa garis aksen kiri). Garis kiri 3 px
+    // transparan dipertahankan supaya geometri siku pohon tetap.
+    marginInline: '0.5rem',
+    borderRadius: r.ctl,
     borderLeftStyle: 'solid',
     borderLeftWidth: 3,
+    borderLeftColor: 'transparent',
     paddingBlock: '0.625rem',
-    paddingRight: 'var(--split-x)',
+    paddingRight: 'calc(var(--split-x) - 0.5rem)',
     transitionProperty: 'background-color',
     transitionDuration: motion.fast,
     transitionTimingFunction: motion.ease,
@@ -344,15 +346,14 @@ const s = stylex.create({
     outlineOffset: { default: null, ':focus-visible': -2 },
     outlineColor: { default: null, ':focus-visible': c.accent },
   },
-  optionOn: { borderLeftColor: c.accent, backgroundColor: c.surfaceAccent },
+  optionOn: { backgroundColor: c.surfaceAccent },
   optionOff: {
-    borderLeftColor: 'transparent',
     backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface } },
   },
   // Siku: garis tegak tepat di bawah pusat titik lead induk (isi mulai di --split-x, titik 8px rata kiri: pusat +4px dari
   // tepi isi = --split-x + 1px di kotak padding setelah garis kiri 3px); garis datar 12px berhenti ~4px sebelum titik anak (indentasi 20px).
-  optionTree: { paddingLeft: 'calc(var(--split-x) + 17px)', '--tree-w': '12px', '--tree-x': 'calc(var(--split-x) + 1px - var(--rule-w) / 2)' },
-  optionFlat: { paddingLeft: 'calc(var(--split-x) - 3px)' },
+  optionTree: { paddingLeft: 'calc(var(--split-x) + 17px - 0.5rem)', '--tree-w': '12px', '--tree-x': 'calc(var(--split-x) + 1px - 0.5rem - var(--rule-w) / 2)' },
+  optionFlat: { paddingLeft: 'calc(var(--split-x) - 3px - 0.5rem)' },
   skel: { display: 'flex', flexDirection: 'column' },
   skelRow: { display: 'flex', flexDirection: 'column', gap: '0.5rem', paddingInline: 'var(--split-x)', paddingBlock: '0.75rem' },
 })

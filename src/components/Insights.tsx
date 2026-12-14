@@ -126,14 +126,15 @@ export function MapDisplay({ data }: { data: Data }) {
 }
 
 const s = stylex.create({
-  grid: { marginTop: '0.75rem', display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', borderRadius: r.ctl, borderWidth: 1, borderStyle: 'solid', borderColor: c.hairline, backgroundColor: c.bg, paddingBlock: '0.5rem', textAlign: 'center', fontVariantNumeric: 'tabular-nums' },
+  grid: { marginTop: '0.75rem', display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', borderRadius: r.tile, borderWidth: 0, backgroundColor: 'var(--fill-tertiary)', paddingBlock: '0.5rem', textAlign: 'center', fontVariantNumeric: 'tabular-nums' },
   cell: { borderInlineEndWidth: 1, borderInlineEndStyle: 'solid', borderInlineEndColor: c.hairline },
   muted: { color: c.muted },
   fg: { color: c.fg },
   warn: { color: c.warning },
   hist: { marginTop: '0.5rem', paddingTop: '0.5rem', lineHeight: 1.625, color: c.muted, fontVariantNumeric: 'tabular-nums' },
   nowrap: { whiteSpace: 'nowrap' },
-  toggles: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '0.375rem' },
+  // Lebar alami per tombol, membungkus: label utuh ('Coverage WiFi'), tanpa elipsis
+  toggles: { display: 'flex', flexWrap: 'wrap', gap: '0.5rem' },
   sp: { marginBottom: '0.625rem' },
   gap: { marginTop: '0.625rem', marginBottom: '0.625rem' },
   cov: { borderRadius: r.ctl, backgroundColor: c.surface, padding: '0.625rem' },

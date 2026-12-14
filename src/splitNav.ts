@@ -76,7 +76,12 @@ export function useSplitNav({ ids, selectedId, onSelect, onOpen, onClear, listRe
     const el = [...(listRef.current?.querySelectorAll<HTMLElement>('[data-id]') ?? [])].find((n) => n.dataset.id === id)
     if (!el) return
     if (focus) el.focus({ preventScroll: true })
-    el.scrollIntoView({ block: 'nearest' })
+    if (focus) { el.scrollIntoView({ block: 'nearest' }); return }
+    // Sinkron pilihan (mis. dibuka dari Ringkasan): 'nearest' menaruh baris tepat di bawah kepala daftar yang lengket.
+    // Baris yang tidak terlihat (tertutup kepala atau di luar layar) ditengahkan; yang terlihat dibiarkan supaya daftar tidak melompat.
+    const r = el.getBoundingClientRect()
+    const hit = document.elementFromPoint(r.left + 8, r.top + r.height / 2)
+    if (!hit || !el.contains(hit)) el.scrollIntoView({ block: 'center' })
   }, [listRef])
 
   const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {

@@ -1873,7 +1873,7 @@
   }
 
   .astryx-banner-frame {
-    background-color: var(--color-background-muted);
+    background-color: transparent;
   }
 
   :is(.astryx-toast):where(:scope[data-theme="dark"] *):where(:not(:scope [data-astryx-media] *)) {

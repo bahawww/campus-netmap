@@ -1019,7 +1019,8 @@ function TwinBody() {
           </div>
         </>
       )}
-      {buildingId && !sheetFull && (!mobile || !editing || edTab === null) && <FloorSwitcher floors={(data.buildings.find((b) => b.id === buildingId) ?? data.buildings[0]).floors} right={edDesk ? edRailRight : undefined} below={edDesk && !edPanel ? 280 : undefined} mobileEdit={mobile && editing} />}
+      {/* Gedung satu lantai: tanpa pemilih lantai (lingkaran '1' yatim), kecuali saat menyunting (menambah lantai) */}
+      {buildingId && !sheetFull && (!mobile || !editing || edTab === null) && (editing || (data.buildings.find((b) => b.id === buildingId) ?? data.buildings[0]).floors.length > 1) && <FloorSwitcher floors={(data.buildings.find((b) => b.id === buildingId) ?? data.buildings[0]).floors} right={edDesk ? edRailRight : undefined} below={edDesk && !edPanel ? 280 : undefined} mobileEdit={mobile && editing} />}
     </div>
   )
 

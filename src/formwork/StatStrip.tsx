@@ -16,7 +16,7 @@ const styles = stylex.create({
   negative: { color: c.error },
   neutral: { color: c.muted },
   icon: { flexShrink: 0 },
-  strip: { display: 'grid', gridTemplateColumns: { default: 'repeat(2,minmax(0,1fr))', [wide]: 'repeat(4,minmax(0,1fr))' }, backgroundColor: c.bg, borderRadius: r.card, overflow: 'hidden' },
+  strip: { display: 'grid', gridTemplateColumns: { default: 'repeat(2,minmax(0,1fr))', [wide]: 'repeat(4,minmax(0,1fr))' }, backgroundColor: 'var(--fill-tertiary)', borderRadius: r.card, overflow: 'hidden' },
   cell: { display: 'flex', minWidth: 0, alignItems: 'flex-start', justifyContent: 'space-between', gap: '0.75rem' },
   padFit: { padding: '1rem' },
   pad: { padding: '1.25rem' },

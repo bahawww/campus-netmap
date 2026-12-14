@@ -10,8 +10,8 @@ import { colorVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex'
 import * as stylex from '@stylexjs/stylex'
 import { alarmAction, useAlarms } from '../alarms'
 import { useMe } from '../collab'
-import { AtSign, Bell, CheckCircle2, TriangleAlert, Wrench } from '../icons'
-import { markRead, needsAction, snooze, startNotifications, useNotifications, type Notif } from '../notifications'
+import { AtSign, Bell, CheckCircle2, ChevronRight, TriangleAlert, Wrench } from '../icons'
+import { markRead, needsAction, notifTitle, snooze, startNotifications, useNotifications, type Notif } from '../notifications'
 import { navigate } from '../router'
 import { bp, r } from '../styles/app.stylex'
 import { usePhone } from './phone'
@@ -25,21 +25,23 @@ type Tab = 'semua' | 'alarm' | 'mention' | 'system'
 const TABS: { value: Tab; label: string }[] = [{ value: 'semua', label: 'Semua' }, { value: 'alarm', label: 'Alarm' }, { value: 'mention', label: 'Disebut' }, { value: 'system', label: 'Sistem' }]
 const inTab = (n: Notif, t: Tab) => t === 'semua' || n.kind === t
 
-function ActionRow({ n, onNavigate, phone }: { n: Notif; onNavigate: () => void; phone: boolean }) {
+// Baris pertama membawa aksi lengkap; baris berikutnya hanya Akui (ketuk judul membuka peta), supaya popover bukan dinding pil
+function ActionRow({ n, onNavigate, phone, full }: { n: Notif; onNavigate: () => void; phone: boolean; full: boolean }) {
   const size = phone ? 'lg' : 'sm'
+  const ack = canAck() && n.alarm_id !== null
   return (
     <li {...stylex.props(s.action)}>
       <TriangleAlert aria-hidden="true" {...stylex.props(s.icon, s.down)} />
       <div {...stylex.props(s.text)}>
         <div {...stylex.props(s.line)}>
-          <span {...stylex.props(s.title, !n.read && s.unread)}>{n.title}</span>
+          <span {...stylex.props(s.title, !n.read && s.unread)}>{notifTitle(n)}</span>
           <span {...stylex.props(s.time)}><Timestamp value={n.t / 1000} format="relative" isLive /></span>
         </div>
         {meta(n) && <span {...stylex.props(s.meta)}>{meta(n)}</span>}
         <div {...stylex.props(s.buttons)}>
-          {canAck() && n.alarm_id !== null && <Button size={size} variant="secondary" label="Akui" onClick={() => { alarmAction(n.alarm_id!, 'ack'); markRead([n.id]) }} />}
-          <Button size={size} variant="secondary" label="Buka di peta" onClick={() => { markRead([n.id]); onNavigate(); openMap(n) }} />
-          <Button size={size} variant="ghost" label="Tunda 1 jam" onClick={() => snooze(n.id)} />
+          {ack && <Button size={size} variant={full ? 'secondary' : 'ghost'} label="Akui" onClick={() => { alarmAction(n.alarm_id!, 'ack'); markRead([n.id]) }} />}
+          {(full || !ack) && <Button size={size} variant={full ? 'secondary' : 'ghost'} label="Buka di peta" onClick={() => { markRead([n.id]); onNavigate(); openMap(n) }} />}
+          {full && <Button size={size} variant="ghost" label="Tunda 1 jam" onClick={() => snooze(n.id)} />}
         </div>
       </div>
     </li>
@@ -58,7 +60,7 @@ function PastRow({ n, onNavigate }: { n: Notif; onNavigate: () => void }) {
         <I aria-hidden="true" {...stylex.props(s.icon, recovered && s.up)} />
         <span {...stylex.props(s.text)}>
           <span {...stylex.props(s.line)}>
-            <span {...stylex.props(s.title, !n.read && s.unread)}>{n.title}{!n.read && <span {...stylex.props(s.dot)} />}</span>
+            <span {...stylex.props(s.title, !n.read && s.unread)}>{notifTitle(n)}{!n.read && <span {...stylex.props(s.dot)} />}</span>
             <span {...stylex.props(s.time)}><Timestamp value={n.t / 1000} format="relative" isLive hasTooltip={false} /></span>
           </span>
           {meta(n) && <span {...stylex.props(s.meta)}>{meta(n)}{n.snoozed ? ' · ditunda' : ''}</span>}
@@ -87,11 +89,9 @@ function Panel({ onNavigate, phone }: { onNavigate: () => void; phone: boolean }
         <Button size="sm" variant="ghost" label="Tandai semua dibaca" isDisabled={!items.some((n) => !n.read)} onClick={() => markRead('all')} />
       </div>
       <div {...stylex.props(s.tabs)}>
-        <SegmentedControl label="Jenis notifikasi" size="sm" layout={phone ? 'hug' : 'fill'} value={tab} onChange={(v) => setTab(v as Tab)}>
-          {TABS.map((t) => {
-            const n = items.filter((x) => inTab(x, t.value)).length
-            return <SegmentedControlItem key={t.value} value={t.value} label={n ? `${t.label} ${n}` : t.label} />
-          })}
+        {/* Tanpa angka per tab: jumlah riwayat ('Alarm 18') bertabrakan dengan lencana alarm terbuka di menu samping */}
+        <SegmentedControl label="Jenis notifikasi" size="sm" layout="fill" value={tab} onChange={(v) => setTab(v as Tab)}>
+          {TABS.map((t) => <SegmentedControlItem key={t.value} value={t.value} label={t.label} />)}
         </SegmentedControl>
       </div>
       <div {...stylex.props(s.scroll, phone && s.scrollSheet)}>
@@ -99,7 +99,7 @@ function Panel({ onNavigate, phone }: { onNavigate: () => void; phone: boolean }
         {todo.length > 0 && (
           <>
             <h3 {...stylex.props(s.section)}>Perlu tindakan</h3>
-            <ul {...stylex.props(s.list)}>{todo.map((n) => <ActionRow key={n.id} n={n} phone={phone} onNavigate={onNavigate} />)}</ul>
+            <ul {...stylex.props(s.list)}>{todo.map((n, i) => <ActionRow key={n.id} n={n} full={i === 0} phone={phone} onNavigate={onNavigate} />)}</ul>
           </>
         )}
         {past.length > 0 && (
@@ -111,12 +111,16 @@ function Panel({ onNavigate, phone }: { onNavigate: () => void; phone: boolean }
       </div>
       {channels && (
         <div {...stylex.props(s.foot)}>
-          <div {...stylex.props(s.channels)}>
-            <span>Telegram: {channels.telegram ? 'aktif' : 'belum diatur'}</span>
-            <span>Email: belum tersedia</span>
-            <span>{channels.quiet ? `Tenang ${channels.quiet.split('-').map((h) => `${h.padStart(2, '0')}.00`).join('–')}` : 'Tanpa jam tenang'}</span>
-            <Button size="sm" variant="ghost" label="Atur" aria-expanded={help} onClick={() => setHelp((v) => !v)} />
-          </div>
+          {/* native: satu baris grup ala iOS (judul, ringkasan, chevron) yang membuka keterangan pengaturan di tempat */}
+          <button type="button" aria-expanded={help} onClick={() => setHelp((v) => !v)} {...stylex.props(s.chanRow)}>
+            <span {...stylex.props(s.text)}>
+              <span {...stylex.props(s.title)}>Kanal & jam tenang</span>
+              <span {...stylex.props(s.meta)}>
+                {[`Telegram ${channels.telegram ? 'aktif' : 'belum diatur'}`, 'Email belum tersedia', channels.quiet ? `Tenang ${channels.quiet.split('-').map((h) => `${h.padStart(2, '0')}.00`).join('–')}` : 'Tanpa jam tenang'].join(' · ')}
+              </span>
+            </span>
+            <ChevronRight aria-hidden="true" {...stylex.props(s.icon, s.chev, help && s.chevOpen)} />
+          </button>
           {help && <p {...stylex.props(s.help)}>Kanal diatur admin server: NETMAP_TELEGRAM_TOKEN dan NETMAP_TELEGRAM_CHAT, jam tenang NETMAP_QUIET_HOURS (mis. 22-06).</p>}
         </div>
       )}
@@ -180,10 +184,14 @@ const s = stylex.create({
   section: { margin: 0, paddingInline: spacingVars['--spacing-3'], paddingTop: spacingVars['--spacing-2'], paddingBottom: spacingVars['--spacing-1'], fontSize: 'var(--text-caption)', fontWeight: 600, color: colorVars['--color-text-secondary'] },
   list: { margin: 0, padding: 0, listStyle: 'none' },
   empty: { margin: 0, padding: spacingVars['--spacing-6'], textAlign: 'center', color: colorVars['--color-text-secondary'] },
-  action: {
-    display: 'flex', gap: spacingVars['--spacing-2'], paddingBlock: spacingVars['--spacing-2'], paddingInline: spacingVars['--spacing-3'],
-    borderLeftWidth: 3, borderLeftStyle: 'solid', borderLeftColor: 'var(--color-error)',
+  action: { display: 'flex', gap: spacingVars['--spacing-2'], paddingBlock: spacingVars['--spacing-2'], paddingInline: spacingVars['--spacing-3'] },
+  chanRow: {
+    display: 'flex', alignItems: 'center', width: '100%', minHeight: 44, gap: spacingVars['--spacing-2'], paddingBlock: spacingVars['--spacing-2'], paddingInline: 0,
+    borderWidth: 0, backgroundColor: 'transparent', textAlign: 'left', cursor: 'pointer', font: 'inherit', borderRadius: r.ctl,
+    outlineColor: colorVars['--color-accent'], outlineOffset: -2,
   },
+  chev: { marginTop: 0, transitionProperty: 'transform', transitionDuration: '200ms', transitionTimingFunction: 'ease-out' },
+  chevOpen: { transform: 'rotate(90deg)' },
   past: {
     display: 'flex', width: '100%', gap: spacingVars['--spacing-2'], paddingBlock: spacingVars['--spacing-2'], paddingInline: spacingVars['--spacing-3'],
     borderWidth: 0, textAlign: 'left', cursor: 'pointer', font: 'inherit', borderRadius: r.ctl,

@@ -683,7 +683,7 @@ export const netmapTheme = {
     },
     "banner-frame": {
       "base": {
-        "backgroundColor": "var(--color-background-muted)"
+        "backgroundColor": "transparent"
       }
     },
     "toast": {

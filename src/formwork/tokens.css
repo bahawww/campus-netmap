@@ -308,10 +308,10 @@
   100% { --fade-t: 16px; --fade-b: 0px; }
 }
 /* M2 split-glide: SplitPane menggambar sorotan pilihan di satu lapisan yang meluncur (clip-path).
-   Setelah lapisan terukur, baris terpilih melepas latar dan garis kirinya sendiri. Tanpa @layer supaya menang atas
+   Setelah lapisan terukur, baris terpilih melepas latarnya sendiri. Tanpa @layer supaya menang atas
    utilitas tanpa !important. Cetak memakai gaya baris biasa. */
 @media screen {
-  [data-glide-ready] [role=option][aria-selected=true] { background-color: transparent; border-left-color: transparent; }
+  [data-glide-ready] [role=option][aria-selected=true] { background-color: transparent; }
 }
 
 /* M3 tab-glide: garis bawah tab Astryx diluncurkan oleh src/components/Glide.tsx (WAAPI transform pada

@@ -8,7 +8,7 @@ import * as stylex from '@stylexjs/stylex'
 import { alarmAction, useAlarms } from '../alarms'
 import { useMe } from '../collab'
 import { TriangleAlert } from '../icons'
-import { markRead, needsAction, snooze, useNotifications } from '../notifications'
+import { markRead, needsAction, notifTitle, snooze, useNotifications } from '../notifications'
 import { bp, c, motion, r } from '../styles/app.stylex'
 import { fw, t, u } from '../styles/ui'
 import { useEditRail } from './editRail'
@@ -47,7 +47,7 @@ export function CriticalAlarm() {
   if (!top || editing) return status
   const n = list.length
   const heading = `${n} alarm kritis`
-  const others = list.slice(1, 3).map((x) => x.title).join(', ') + (n > 3 ? `, dan ${n - 3} lainnya` : '')
+  const others = list.slice(1, 3).map(notifTitle).join(', ') + (n > 3 ? `, dan ${n - 3} lainnya` : '')
   const done = () => setOpen(false)
 
   return (
@@ -65,7 +65,7 @@ export function CriticalAlarm() {
         content={open && (
           <div data-sticky {...stylex.props(s.panel)}>
             <div {...stylex.props(t.caption, fw.title, s.eyebrow)}><TriangleAlert aria-hidden="true" {...stylex.props(s.i16)} />{heading}</div>
-            <div {...stylex.props(t.title, fw.title, s.title)}>{top.title}</div>
+            <div {...stylex.props(t.title, fw.title, s.title)}>{notifTitle(top)}</div>
             {meta(top) && <div {...stylex.props(t.caption, s.meta)}>{meta(top)}</div>}
             {n > 1 && <div {...stylex.props(t.caption, s.meta)}>Juga: {others}</div>}
             <div {...stylex.props(s.actions)}>
@@ -80,13 +80,13 @@ export function CriticalAlarm() {
           // native: kapsul status di bilah atas; Popover memasang aria-expanded dan penanganan klik
           type="button"
           data-critical
-          aria-label={`${heading}: ${top.title}. Buka rincian`}
+          aria-label={`${heading}: ${notifTitle(top)}. Buka rincian`}
           {...stylex.props(s.capsule, s.ring)}
         >
           <span aria-hidden="true" {...stylex.props(s.dot)} />
           <span {...stylex.props(s.count)}>{n}</span>
           <span aria-hidden="true" {...stylex.props(s.word)}>alarm kritis</span>
-          <span aria-hidden="true" {...stylex.props(s.which)}><span {...stylex.props(s.sep)}>·</span>{top.title}</span>
+          <span aria-hidden="true" {...stylex.props(s.which)}><span {...stylex.props(s.sep)}>·</span>{notifTitle(top)}</span>
         </button>
       </Popover>
     </>
