@@ -101,6 +101,11 @@ form:tool-form-active {
   .astryx-layout-content:has([data-split]) { background-color: var(--color-bg); }
 }
 
+/* Permukaan halaman: chrome (bilah atas, sidebar, sudut di luar area konten) = warna bilah; area konten = latar halaman
+   (#F5F5F7 / #000) di semua lebar, supaya kartu putih / #1C1C1E selalu terbaca sebagai kartu */
+.astryx-app-shell { background-color: var(--bar-bg); }
+.astryx-app-shell [role='main'] { background-color: var(--color-bg); }
+
 /* Sudut area konten (docs/ui-radius.md): AppShell hanya membulatkan latar di belakang main, jadi halaman penuh (peta, panel terbelah) dan isi yang digulir menutupinya. main sendiri yang dibulatkan supaya memotong isinya. lg = sidebar inline, sama dengan AppShell. */
 @media screen and (min-width: 1024px) {
   .astryx-app-shell [role='main'] {

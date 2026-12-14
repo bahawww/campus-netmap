@@ -528,6 +528,54 @@
       "source": "property",
       "on": "progress-bar-track",
       "mode": "dark"
+    },
+    {
+      "thing": "--color-error-muted",
+      "value": "#D700151F",
+      "source": "token",
+      "mode": "light"
+    },
+    {
+      "thing": "--color-error-muted",
+      "value": "#FF453A29",
+      "source": "token",
+      "mode": "dark"
+    },
+    {
+      "thing": "--color-warning-muted",
+      "value": "#B250001F",
+      "source": "token",
+      "mode": "light"
+    },
+    {
+      "thing": "--color-warning-muted",
+      "value": "#FF9F0A29",
+      "source": "token",
+      "mode": "dark"
+    },
+    {
+      "thing": "--color-success-muted",
+      "value": "#248A3D1F",
+      "source": "token",
+      "mode": "light"
+    },
+    {
+      "thing": "--color-success-muted",
+      "value": "#30D15829",
+      "source": "token",
+      "mode": "dark"
+    },
+    {
+      "thing": "--color-accent-muted",
+      "value": "#0071E31F",
+      "source": "token",
+      "mode": "light"
+    },
+    {
+      "thing": "--color-accent-muted",
+      "value": "#0A84FF33",
+      "source": "token",
+      "mode": "dark"
     }
   ],
   "lifted": [],
