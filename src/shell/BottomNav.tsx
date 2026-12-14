@@ -12,10 +12,10 @@ export const isActive = (path: string, href: string) => (href === '/' ? path ===
 // `on`: awalan rute yang menyalakan item (Pemantauan juga untuk Laporan)
 const ITEMS: { href: string; label: string; icon: Icon; on: readonly string[] }[] = [
   { href: '/', label: 'Ringkasan', icon: LayoutGrid, on: ['/'] },
-  { href: '/alarm', label: 'Alarm', icon: TriangleAlert, on: ['/alarm', '/log'] },
-  { href: '/digital-twin', label: 'Digital twin', icon: MapIcon, on: ['/digital-twin'] },
-  { href: '/perangkat', label: 'Perangkat', icon: Server, on: ['/perangkat'] },
   { href: '/pemantauan', label: 'Pemantauan', icon: Gauge, on: ['/pemantauan', '/laporan'] },
+  { href: '/digital-twin', label: 'Digital twin', icon: MapIcon, on: ['/digital-twin'] },
+  { href: '/alarm', label: 'Alarm', icon: TriangleAlert, on: ['/alarm', '/log'] },
+  { href: '/perangkat', label: 'Perangkat', icon: Server, on: ['/perangkat'] },
 ]
 
 // Rute yang digabung di satu item navbar: sub-menu kecil menggantikan sidebar di ponsel
