@@ -290,7 +290,7 @@ function ActiveAlarmBanner({ id }: { id: string }) {
 
   const actions = (
     <span {...stylex.props(styles.alarmActs)}>
-      {open && canEdit(role) && <Button size="sm" variant="primary" label="Tangani" onClick={handleAck} />}
+      {open && canEdit(role) && <Button size="sm" variant="primary" label="Akui" onClick={handleAck} />}
       <Button size="sm" variant="secondary" label="Buka di Alarm" href={`/alarm/${alarm.id}`} as={SpaLink} />
     </span>
   )
