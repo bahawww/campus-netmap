@@ -57,13 +57,19 @@ describe('Dropdown R: filter perangkat', () => {
     expect(listed()).toHaveLength(4)
   })
 
-  it('ponsel: satu tombol Filter membuka bottom sheet', async () => {
+  it('ponsel: satu tombol Filter membuka panel filter di halaman (bukan lembar modal)', async () => {
     const real = window.matchMedia
     window.matchMedia = ((q: string) => ({ ...real(q), matches: q.includes('max-width: 1023.98px'), addEventListener: () => {}, removeEventListener: () => {} })) as never
     try {
       render(<Devices />)
-      act(() => { fireEvent.click(screen.getByRole('button', { name: /^Filter/ })) })
-      expect(await screen.findByRole('button', { name: 'Tampilkan 4 perangkat' })).toBeTruthy()
+      const toggle = screen.getByRole('button', { name: /^Filter/ })
+      expect(toggle.getAttribute('aria-expanded')).toBe('false')
+      act(() => { fireEvent.click(toggle) })
+      expect(toggle.getAttribute('aria-expanded')).toBe('true')
+      expect(screen.getByRole('region', { name: 'Filter perangkat' })).toBeTruthy()
+      expect(screen.queryByRole('dialog')).toBeNull()
+      act(() => { fireEvent.click(screen.getByRole('button', { name: 'Tampilkan 4 perangkat' })) })
+      expect(screen.queryByRole('region', { name: 'Filter perangkat' })).toBeNull()
     } finally { window.matchMedia = real }
   })
 })
