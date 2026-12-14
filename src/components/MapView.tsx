@@ -56,6 +56,7 @@ import { fw, t, u, withClass } from '../styles/ui'
 import { mf } from './mapFloat'
 import { kit } from '../styles/kit'
 import { IconButton } from '@astryxdesign/core/IconButton'
+import { STATUS_LABEL } from '../labels'
 import { floorLabel } from '../dataUtil'
 import { floorBelow } from '../dataFloor'
 import { MAP, resolveStoredColor } from '../mapPalette'
@@ -858,6 +859,15 @@ export default function MapView({
   const hlIds = (a: string[] | undefined): FilterSpecification => ids(a ?? [])
   const hlColor = hl?.kind === 'impact' ? pal.sig.down : pal.sig.select
   const selected = devices.features.find((f) => f.properties.id === selectedId)
+  // Ponsel: popup perangkat bisa jatuh di bawah kolom kontrol kanan; geser kamera supaya titik terpilih di tengah strip peta
+  const selLngLat = selected?.geometry.coordinates
+  useEffect(() => {
+    const m = mapRef.current?.getMap()
+    if (!m || !selLngLat || editing || show3d || !window.matchMedia('(width < 700px)').matches) return
+    const go = () => m.easeTo({ center: [selLngLat[0], selLngLat[1]], duration: 400 })
+    const id = requestAnimationFrame(() => { if (m.isMoving()) m.once('moveend', go); else go() })
+    return () => { cancelAnimationFrame(id); m.off('moveend', go) }
+  }, [selectedId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Titik bidik kursor: OSNAP/garis bantu/grid, atau dikunci ortho (Shift/F8) dan persegi (Shift saat kotak)
   const aim = (e: MapLayerMouseEvent): { p: Pt; guides: Guide[]; label: string; mark: Pt | null } => {
@@ -1649,13 +1659,15 @@ export default function MapView({
         const st = deviceTelemetryStatus(selected.properties, live, telemetry)
         const ctaDisplay = detailCta === 'desktop' ? s.ctaDesktop : detailCta === 'mobile' ? s.ctaMobile : s.ctaBoth
         return (
-          <Popup longitude={selected.geometry.coordinates[0]} latitude={selected.geometry.coordinates[1]} onClose={() => select(null)} closeOnClick={false} focusAfterOpen={false} maxWidth="230px" className="nm-popup">
+          <Popup longitude={selected.geometry.coordinates[0]} latitude={selected.geometry.coordinates[1]} onClose={() => select(null)} closeOnClick={false} closeButton={false} focusAfterOpen={false} maxWidth="230px" className="nm-popup">
+            {/* native: tombol tutup popup MapLibre (label Indonesia, 44 px di layar sentuh) */}
+            <button type="button" aria-label="Tutup" title="Tutup" {...stylex.props(s.popClose)} onClick={() => select(null)}><X aria-hidden="true" size={16} /></button>
             <div {...stylex.props(s.popHead, s.popHeadFlex)}>
               <DeviceIcon type={selected.properties.type} />
               <b {...stylex.props(u.truncate, s.minW0, t.caption, fw.title, s.fg)}>{selected.properties.name}</b>
             </div>
             <div {...stylex.props(s.popMeta, t.micro)}>
-              <span {...stylex.props(st === 'up' ? kit.stUp : st === 'warn' ? s.warnT : st === 'down' ? kit.stDown : s.muted)}>{st === 'up' ? 'Normal' : st === 'warn' ? 'Degradasi' : st === 'down' ? 'Mati' : 'Tak diketahui'}</span>
+              <span {...stylex.props(st === 'up' ? kit.stUp : st === 'warn' ? s.warnT : st === 'down' ? kit.stDown : s.muted)}>{st === 'up' ? STATUS_LABEL.up : st === 'warn' ? STATUS_LABEL.warning : st === 'down' ? STATUS_LABEL.down : STATUS_LABEL.unknown}</span>
               {selected.properties.sim ? <span {...stylex.props(s.muted)}>(sim)</span> : null}
               {selected.properties.ip && <code {...stylex.props(s.code)}>{selected.properties.ip}</code>}
             </div>
@@ -1674,12 +1686,13 @@ export default function MapView({
         )
       })()}
       {show3d && cablePopup && (
-        <Popup longitude={cablePopup.lng} latitude={cablePopup.lat} onClose={() => setCablePopup(null)} closeOnClick={false} focusAfterOpen={false} maxWidth="230px" className="nm-popup">
+        <Popup longitude={cablePopup.lng} latitude={cablePopup.lat} onClose={() => setCablePopup(null)} closeOnClick={false} closeButton={false} focusAfterOpen={false} maxWidth="230px" className="nm-popup">
+          <button type="button" aria-label="Tutup" title="Tutup" {...stylex.props(s.popClose)} onClick={() => setCablePopup(null)}><X aria-hidden="true" size={16} /></button>
           <div {...stylex.props(s.popHead)}>
             <b {...stylex.props(u.truncate, s.block, t.caption, fw.title, s.fg)}>{cablePopup.label}</b>
           </div>
           <div {...stylex.props(t.micro)}>
-            <span {...stylex.props(cablePopup.down ? kit.stDown : cablePopup.warn ? s.warnT : kit.stUp)}>{cablePopup.down ? 'Mati' : cablePopup.warn ? 'Degradasi' : 'Normal'}</span>
+            <span {...stylex.props(cablePopup.down ? kit.stDown : cablePopup.warn ? s.warnT : kit.stUp)}>{cablePopup.down ? STATUS_LABEL.down : cablePopup.warn ? STATUS_LABEL.warning : STATUS_LABEL.up}</span>
           </div>
         </Popup>
       )}
@@ -1769,7 +1782,13 @@ const s = stylex.create({
     display: 'flex', width: '1.25rem', height: '1.25rem', alignItems: 'center', justifyContent: 'center', borderRadius: r.pill, backgroundColor: c.ink, color: c.onInk,
     boxShadow: '0 0 0 2px var(--color-bg), var(--elev-float)',
   },
-  popHead: { marginBottom: '0.25rem', paddingRight: '1.25rem' },
+  popHead: { marginBottom: '0.25rem', paddingRight: { default: '1.5rem', [bp.coarse]: '2rem' } },
+  popClose: {
+    position: 'absolute', top: 0, right: 0, display: 'grid', placeItems: 'center', padding: 0, borderWidth: 0, cursor: 'pointer',
+    width: { default: '1.75rem', [bp.coarse]: '2.75rem' }, height: { default: '1.75rem', [bp.coarse]: '2.75rem' },
+    borderRadius: r.ctl, color: { default: c.muted, ':hover': { default: c.muted, [bp.hover]: c.fg } }, backgroundColor: 'transparent',
+    ...focusRing, outlineOffset: { default: null, ':focus-visible': -2 },
+  },
   popHeadFlex: { display: 'flex', alignItems: 'center', gap: '0.375rem' },
   popMeta: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: '0.5rem', rowGap: '0.125rem' },
   code: { fontFamily: 'var(--font-mono)', color: c.muted, fontVariantNumeric: 'tabular-nums' },

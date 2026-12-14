@@ -9,6 +9,7 @@ import { c } from '../styles/app.stylex'
 import { t as ty, fw, withClass } from '../styles/ui'
 import { mf } from './mapFloat'
 import { dateTime } from '../format'
+import { TWIN_FOCUS, refocus } from './refocus'
 
 // Putar ulang status peta dari /api/status/at (status_events di server). Status historis ditaruh di useReplay (src/live.ts)
 // sehingga warna peta mengikuti waktu yang dipilih; status live tidak menimpa selama mode ini aktif.
@@ -80,7 +81,7 @@ export default function ReplayBar() {
     return () => clearInterval(id)
   }, [active, speed, range])
 
-  const exit = () => useReplay.setState({ on: false, t: null, devices: {} })
+  const exit = () => { useReplay.setState({ on: false, t: null, devices: {} }); refocus(TWIN_FOCUS.replay, TWIN_FOCUS.more) }
   const min = range?.oldest ?? 0, max = range?.now ?? 0, span = Math.max(1, max - min)
   const shown = useReplay((s) => s.t)
 

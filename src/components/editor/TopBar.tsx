@@ -170,7 +170,8 @@ function PlanRow({ ctx, floor }: { ctx: EditorCtx; floor: { open: boolean; toggl
       >
         <Button size="sm" variant="ghost" label={n ? `${n} masalah` : 'Denah beres'} icon={n ? <TriangleAlert aria-hidden="true" size={16} {...stylex.props(s.warn)} /> : <Check aria-hidden="true" size={16} {...stylex.props(s.ok)} />} />
       </Popover>
-      <DropdownMenu
+      {/* noShrink: label tombol Astryx terpotong (Otoma…) bila baris menyempit */}
+      <span {...stylex.props(s.noShrink)}><DropdownMenu
         button={{ size: 'sm', variant: 'ghost', label: 'Otomatis' }}
         hasChevron
         alignment="end"
@@ -180,7 +181,7 @@ function PlanRow({ ctx, floor }: { ctx: EditorCtx; floor: { open: boolean; toggl
           ...item('auto-number'),
           { id: 'floor-tools', label: 'Stamp dan denah latar', onClick: floor.show },
         ]}
-      />
+      /></span>
       <span {...stylex.props(s.flex1)} />
       {!ctx.bmode && <ToggleButton size="sm" label="Lantai" isPressed={floor.open} onPressedChange={floor.toggle} tooltip="Setelan lantai dan gedung" />}
     </div>
@@ -219,8 +220,8 @@ export function TopRight({ ctx, mobile, floor }: { ctx: EditorCtx; mobile?: bool
         <IconButton label="Urungkan" tooltip={mobile ? undefined : 'Urungkan (Ctrl+Z)'} variant="ghost" size="sm" xstyle={big} isDisabled={!canUndo} icon={<Undo2 aria-hidden="true" size={16} {...stylex.props(s.noShrink)} />} onClick={() => undo()} />
         <IconButton label="Ulangi" tooltip={mobile ? undefined : 'Ulangi (Ctrl+Y)'} variant="ghost" size="sm" xstyle={big} isDisabled={!canRedo} icon={<Redo2 aria-hidden="true" size={16} {...stylex.props(s.noShrink)} />} onClick={() => redo()} />
         {mobile
-          ? <Button variant="primary" size="sm" label="Selesai" xstyle={s.doneMobile} onClick={() => setEditing(false)} />
-          : <Button variant="primary" size="sm" label="Selesai edit" xstyle={s.doneDesk} onClick={() => setEditing(false)} />}
+          ? <span data-editor-done {...stylex.props(s.contents)}><Button variant="primary" size="sm" label="Selesai" xstyle={s.doneMobile} onClick={() => setEditing(false)} /></span>
+          : <span data-editor-done {...stylex.props(s.contents)}><Button variant="primary" size="sm" label="Selesai edit" xstyle={s.doneDesk} onClick={() => setEditing(false)} /></span>}
         <SessionMenu ctx={ctx} onConfirm={setConfirm} mobile={mobile} />
       </div>
       {!mobile && floor && <PlanRow ctx={ctx} floor={floor} />}
@@ -245,6 +246,7 @@ const trans = 'color, background-color, border-color, outline-color, text-decora
 
 const s = stylex.create({
   noShrink: { flexShrink: 0 },
+  contents: { display: 'contents' },
   card: { pointerEvents: 'auto' },
   topLeft: { display: 'flex', height: 52, alignItems: 'center', gap: '0.25rem', padding: '0.375rem' },
   planRow: { marginTop: '0.5rem', display: 'flex', width: '100%', alignItems: 'center', gap: '0.25rem', padding: '0.25rem' },
@@ -283,7 +285,7 @@ const s = stylex.create({
   },
   peerOn: { boxShadow: '0 0 0 2px var(--color-accent)' },
   menu: {
-    position: 'absolute', top: '100%', right: 0, zIndex: 30, marginTop: '0.5rem', width: '14rem', borderRadius: r.card, padding: '0.25rem',
+    position: 'absolute', top: '100%', right: 0, zIndex: 30, marginTop: '0.5rem', width: '14rem', borderRadius: r.tile, padding: '0.25rem',
     borderColor: c.border, borderWidth: 1, borderStyle: 'solid', backgroundColor: c.bg, boxShadow: r.float,
   },
   item: {

@@ -25,6 +25,7 @@ import { EmptyFigure } from './EmptyFigure'
 import { DeviceStatus } from './DeviceStatus'
 import { List, ListItem } from '@astryxdesign/core/List'
 import { floorLabel, floorName as floorNameOf } from '../dataUtil'
+import { TWIN_FOCUS, refocus } from './refocus'
 
 const TR = 'color, background-color, border-color, outline-color, text-decoration-color, fill, stroke'
 const focusRing = { default: null, ':focus-visible': 'solid' } as const
@@ -39,7 +40,8 @@ const styles = stylex.create({
   kbdOnIdle: { backgroundColor: { default: c.surfaceAccent, ':hover': { default: null, [bp.hover]: c.surface } }, boxShadow: '0 0 0 1px var(--color-accent)' },
   rowTop: { display: 'flex', alignItems: 'center', gap: '0.5rem' },
   rowName: { minWidth: 0, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-  rowSub: { marginLeft: '1.125rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  // Meta (IP · gedung · lantai) membungkus ke baris kedua, tidak memotong kata
+  rowSub: { marginLeft: '1.5rem', overflowWrap: 'anywhere' },
   mono: { fontFamily: 'var(--font-mono)' },
   muted: { color: c.muted },
   num: { fontVariantNumeric: 'tabular-nums' },
@@ -52,15 +54,15 @@ const styles = stylex.create({
   clear: {
     position: 'absolute',
     top: '50%',
-    right: '0.375rem',
+    right: { default: '0.5rem', [bp.coarse]: 0 },
     display: 'flex',
-    width: '1.5rem',
-    height: '1.5rem',
+    width: { default: '1.5rem', [bp.coarse]: '2.75rem' },
+    height: { default: '1.5rem', [bp.coarse]: '2.75rem' },
     translate: '0 -50%',
     cursor: 'pointer',
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: r.chip,
+    borderRadius: r.ctl,
     color: { default: c.muted, ':hover': { default: null, [bp.hover]: c.fg } },
     backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface } },
     transitionProperty: TR,
@@ -77,12 +79,12 @@ const styles = stylex.create({
     display: 'inline-flex',
     cursor: 'pointer',
     alignItems: 'center',
-    gap: '0.375rem',
-    borderRadius: r.ctl,
+    gap: '0.5rem',
+    borderRadius: r.pill,
     borderWidth: 1,
     borderStyle: 'solid',
-    paddingInline: '0.625rem',
-    paddingBlock: '0.125rem',
+    paddingInline: '0.75rem',
+    paddingBlock: '0.25rem',
     transitionProperty: TR,
     transitionDuration: motion.fast,
     transitionTimingFunction: motion.ease,
@@ -97,7 +99,7 @@ const styles = stylex.create({
   dot: { width: '0.5rem', height: '0.5rem', borderRadius: r.pill },
   dotOn: { backgroundColor: c.errorFill },
   dotOff: { backgroundColor: c.neutral },
-  banner: { marginTop: '0.5rem', borderRadius: r.card, borderWidth: 1, borderStyle: 'solid', paddingInline: '0.625rem', paddingBlock: '0.375rem' },
+  banner: { marginTop: '0.5rem', borderRadius: r.tile, borderWidth: 1, borderStyle: 'solid', paddingInline: '0.75rem', paddingBlock: '0.5rem' },
   bannerErr: { borderColor: 'color-mix(in oklab, var(--color-error) 40%, transparent)', backgroundColor: c.surfaceError, color: c.error },
   bannerWarn: { borderColor: 'color-mix(in oklab, var(--color-warning) 40%, transparent)', backgroundColor: c.surfaceWarning, color: c.warning },
   tools: { display: 'flex', flex: 'none', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem', backgroundColor: c.surface, paddingInline: '1rem', paddingBlock: '0.5rem' },
@@ -114,7 +116,7 @@ const styles = stylex.create({
   more: { display: 'inline-flex', marginTop: '0.5rem' },
   h2: { marginBottom: '0.5rem', color: c.fg },
   attn: { marginBottom: '1rem' },
-  buildings: { overflow: 'hidden', borderRadius: r.ctl, borderWidth: 1, borderStyle: 'solid', borderColor: c.hairline },
+  buildings: { overflow: 'hidden', borderRadius: r.tile, borderWidth: 1, borderStyle: 'solid', borderColor: c.hairline },
   block: { display: 'block' },
   trunc: { display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
   barTrack: { marginTop: '0.5rem', display: 'flex', height: '0.25rem', overflow: 'hidden', borderRadius: r.pill, backgroundColor: c.surface2 },
@@ -142,6 +144,9 @@ const styles = stylex.create({
   backFloor: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: c.muted },
   layers: { maxHeight: '45%', flex: 'none', overflowY: 'auto', paddingInline: '0.75rem', paddingBlock: '0.25rem' },
   edit: { flex: 'none', paddingInline: '1rem', paddingBlock: '0.75rem' },
+  // Lembar ponsel: Lapisan + Edit peta ikut digulir bersama daftar, supaya lembar setengah memberi ruang ke isi
+  footInline: { marginInline: '-1rem', maxHeight: 'none', overflowY: 'visible' },
+  footTop: { marginTop: '1rem' },
 })
 
 const LABEL: Record<DeviceType, string> = { router: 'Router', switch: 'Switch', ap: 'Access point', server: 'Server' }
@@ -186,7 +191,7 @@ interface DevicePanelProps {
 // Baris perangkat di daftar pencarian, daftar lantai, dan ringkasan "down". id/kbdActive hanya dipakai hasil pencarian (navigasi keyboard).
 function DeviceRow({ d, id, selected, kbdActive, down, name, line2, extra, gap, onSelect }: { d: DeviceProps; id?: string; selected: boolean; kbdActive?: boolean; down: boolean; name: ReactNode; line2: ReactNode; extra?: ReactNode; gap: 'gap1' | 'gapHalf'; onSelect: () => void }) {
   return (
-    <button id={id} type="button" /* native: baris daftar */ {...stylex.props(kit.item, selected ? kit.itemOn : kit.itemOff, styles.rowBtn, kbdActive && (selected ? styles.kbdOn : styles.kbdOnIdle), styles[gap])} onClick={onSelect}>
+    <button id={id} type="button" data-dev-row={d.id} /* native: baris daftar */ {...stylex.props(kit.item, selected ? kit.itemOn : kit.itemOff, styles.rowBtn, kbdActive && (selected ? styles.kbdOn : styles.kbdOnIdle), styles[gap])} onClick={onSelect}>
       <span {...stylex.props(styles.rowTop, fw.title)}>
         <DeviceIcon type={d.type} />
         <span {...stylex.props(styles.rowName)}>{name}</span>
@@ -300,10 +305,26 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
   }
 
   const activeFloorLabel = floorNameOf(building, level)
+  // Lembar ponsel (detail tidak di kartu kanan): footer masuk ke area gulir
+  const sheet = !externalDetail
+  const footer = (
+    <>
+      {/* Lapisan, pewarnaan, sumber status: dilipat supaya daftar tetap jadi isi utama */}
+      <div {...stylex.props(styles.layers, u.ruleT, sheet && [styles.footInline, styles.footTop])}>
+        <Fold icon={Layers} label="Lapisan peta">
+          <MapDisplay data={data} />
+        </Fold>
+      </div>
+      {canEdit(role) && onEnterEdit && (
+        <div data-twin="edit" {...stylex.props(styles.edit, u.ruleT, sheet && styles.footInline)}>
+          <Button label="Edit peta" variant="secondary" size="sm" icon={<PencilRuler aria-hidden="true" {...stylex.props(styles.icon)} />} onPointerEnter={onPreloadEditor} onFocus={onPreloadEditor} onClick={onEnterEdit} width="100%" />
+        </div>
+      )}
+    </>
+  )
 
   return (
     <aside aria-label="Panel perangkat dan eksplorasi" {...stylex.props(styles.root)}>
-      <h1 {...stylex.props(u.srOnly)}>Digital twin jaringan kampus</h1>
       <div {...stylex.props(u.ruleB, styles.top)}>
         <div {...stylex.props(styles.searchRow)}>
           <form
@@ -331,7 +352,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
               {...webmcpParamProps('Search query matching device name, IP, MAC address, or room name.')}
               {...stylex.props(kit.field, kit.input, styles.searchInput)}
               type="search"
-              placeholder="Cari perangkat atau IP"
+              placeholder="Cari perangkat, IP"
               aria-activedescendant={q && !inspecting && clampedIdx >= 0 ? `search-hit-${clampedIdx}` : undefined}
               value={query}
               onChange={(e) => {
@@ -385,11 +406,12 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
             )}
           </form>
           {onCollapse && (
-            <span {...stylex.props(styles.collapse)}><IconButton label="Sembunyikan panel" tooltip="Sembunyikan panel (Ctrl+\)" variant="ghost" size="sm" icon={<PanelLeftClose aria-hidden="true" {...stylex.props(styles.icon)} />} onClick={onCollapse} /></span>
+            <span data-twin="panel-close" {...stylex.props(styles.collapse)}><IconButton label="Sembunyikan panel" tooltip="Sembunyikan panel (Ctrl+\)" variant="ghost" size="sm" icon={<PanelLeftClose aria-hidden="true" {...stylex.props(styles.icon)} />} onClick={onCollapse} /></span>
           )}
         </div>
 
-        {/* Declarative WebMCP forms for status filter & device detail lookup (sr-only, synced with UI state) */}
+        {/* Declarative WebMCP forms for status filter & device detail lookup (sr-only, synced with UI state).
+            tabIndex -1: tak terlihat, jadi di luar urutan Tab; agen tetap mengirimnya lewat WebMCP */}
         <form
           {...stylex.props(u.srOnly)}
           onSubmit={(e) => {
@@ -407,6 +429,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
           <select
             name="status"
             aria-label="Filter status perangkat"
+            tabIndex={-1}
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value === 'down' ? 'down' : 'all')}
             {...webmcpParamProps('Status filter: "down" to show only DOWN devices, or "all" to show all devices.')}
@@ -414,7 +437,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
             <option value="all">Semua status</option>
             <option value="down">DOWN saja</option>
           </select>
-          <button type="submit">Terapkan filter status</button>
+          <button type="submit" tabIndex={-1}>Terapkan filter status</button>
         </form>
 
         <form
@@ -434,6 +457,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
           <select
             name="deviceId"
             aria-label="Pilih perangkat untuk detail"
+            tabIndex={-1}
             value={selectedId ?? ''}
             onChange={(e) => {
               const feat = devices.features.find((f) => f.properties.id === e.target.value)
@@ -448,7 +472,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
               </option>
             ))}
           </select>
-          <button type="submit">Buka detail perangkat</button>
+          <button type="submit" tabIndex={-1}>Buka detail perangkat</button>
         </form>
 
         {/* Ringkasan status satu baris; chip "mati" menyaring daftar (dan peta) ke perangkat mati */}
@@ -501,7 +525,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
           <DeviceDetail
             device={selectedDevice}
             data={data}
-            onBack={() => select(null)}
+            onBack={() => { const id = selectedId; select(null); if (id) refocus(TWIN_FOCUS.row(id), TWIN_FOCUS.search) }}
             onEdit={onEditDevice}
             onPreloadEditor={onPreloadEditor}
           />
@@ -620,6 +644,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                       value={buildingId}
                       onChange={(e) => setBuilding(e.target.value)}
                       aria-label="Pilih gedung"
+                      tabIndex={-1}
                       {...webmcpParamProps('Building ID to focus on, or empty string for all buildings.')}
                     >
                       <option value="">Semua gedung</option>
@@ -755,19 +780,10 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
               )}
           </>
         )}
+        {sheet && !(inspecting && selectedDevice) && footer}
       </div>
 
-      {/* Lapisan, pewarnaan, sumber status: dilipat supaya daftar tetap jadi isi utama */}
-      <div {...stylex.props(styles.layers, u.ruleT)}>
-        <Fold icon={Layers} label="Lapisan peta">
-          <MapDisplay data={data} />
-        </Fold>
-      </div>
-      {canEdit(role) && onEnterEdit && (
-        <div {...stylex.props(styles.edit, u.ruleT)}>
-          <Button label="Edit peta" variant="secondary" size="sm" icon={<PencilRuler aria-hidden="true" {...stylex.props(styles.icon)} />} onPointerEnter={onPreloadEditor} onFocus={onPreloadEditor} onClick={onEnterEdit} width="100%" />
-        </div>
-      )}
+      {!sheet && footer}
     </aside>
   )
 }

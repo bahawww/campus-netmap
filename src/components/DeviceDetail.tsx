@@ -14,6 +14,7 @@ import { LazyRackElevation } from './RackSection'
 import StatusSwitch from './StatusSwitch'
 import { formatRackSummary, rackName } from '../rack'
 import * as stylex from '@stylexjs/stylex'
+import { refocus } from './refocus'
 import { bp, c, motion, r } from '../styles/app.stylex'
 import { kit } from '../styles/kit'
 import { t, fw, u, withClass } from '../styles/ui'
@@ -113,10 +114,11 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
   // writeText hanya ada di konteks aman (https/localhost); di http biasa pakai textarea tersembunyi + execCommand
   const writeClip = async (text: string) => {
     try { await navigator.clipboard.writeText(text); return true } catch { /* coba cadangan */ }
+    const prev = document.activeElement as HTMLElement | null // textarea cadangan mencuri fokus; kembalikan ke tombol salin
     const ta = document.createElement('textarea')
     ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0'
     document.body.appendChild(ta); ta.select()
-    try { return document.execCommand('copy') } catch { return false } finally { ta.remove() }
+    try { return document.execCommand('copy') } catch { return false } finally { ta.remove(); prev?.focus() }
   }
   const copyText = async (kind: 'ip' | 'mac' | 'qr', text: string) => {
     if (!(await writeClip(text))) { toast.error('Gagal menyalin ke clipboard.'); return }
@@ -285,7 +287,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
 
       <section {...stylex.props(u.ruleT, s.sect, s.gap3)}>
         <div {...stylex.props(s.actRow, s.gap15)}>
-          <Button label="Fokus 3D" variant="secondary" size="sm" xstyle={s.grow} icon={<Focus aria-hidden="true" size={16} {...stylex.props(s.icon)} />} onClick={() => requestFocus3d(device.id)} />
+          <Button label="Fokus 3D" variant="secondary" size="sm" xstyle={s.grow} icon={<Focus aria-hidden="true" size={16} {...stylex.props(s.icon)} />} onClick={() => { requestFocus3d(device.id); refocus('[aria-label="Tampilan gedung 3D"]', '[aria-label="Kontrol 3D"]') }} />
           <ToggleButton label="Jalur dari sini" isPressed={pathOpen} size="sm" xstyle={s.grow} icon={<Route aria-hidden="true" size={16} {...stylex.props(s.icon)} />} onPressedChange={togglePath} />
           <Button label="Cek dampak mati" variant="secondary" size="sm" xstyle={s.grow} icon={<ZapOff aria-hidden="true" size={16} {...stylex.props(s.icon)} />} onClick={runImpact} />
         </div>

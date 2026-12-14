@@ -36,6 +36,7 @@ import * as stylex from '@stylexjs/stylex'
 import { bp, c, motion, r } from '../styles/app.stylex'
 import { t, fw, u, withClass } from '../styles/ui'
 import { mf } from '../components/mapFloat'
+import { TWIN_FOCUS, refocus } from '../components/refocus'
 
 const MOBILE = '@media (width < 700px)'
 const WIDE = '@media (width >= 701px)'
@@ -49,6 +50,7 @@ const fade = 'color, background-color, border-color, outline-color, text-decorat
 
 const styles = stylex.create({
   icon: { width: 16, height: 16, flexShrink: 0 },
+  icon20: { width: 20, height: 20, flexShrink: 0 },
   // Ponsel: latar polos + garis atas; desktop memakai permukaan padat mf.float (dipasang sesudahnya: kunci null di sini akan menimpanya)
   sheetEdge: {
     backgroundColor: { default: null, [MOBILE]: c.bg },
@@ -56,27 +58,29 @@ const styles = stylex.create({
     borderColor: { default: null, [MOBILE]: c.border },
     borderTopWidth: { default: null, [MOBILE]: 1 },
   },
+  // Bulat 32 px seperti lonceng/tema di bilah atas; area sentuh 44 px lewat ::after di layar sentuh
   menuBtn: {
+    position: 'relative',
     display: 'inline-flex',
-    width: { default: '2rem', [bp.coarse]: '2.75rem' },
-    height: { default: '2rem', [bp.coarse]: '2.75rem' },
+    width: '2rem',
+    height: '2rem',
     flexShrink: 0,
     cursor: { default: 'pointer', ':disabled': 'not-allowed' },
     opacity: { default: null, ':disabled': 0.5 },
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: r.ctl,
-    borderWidth: 1,
-    borderStyle: 'solid',
+    borderRadius: r.pill,
+    borderWidth: 0,
+    '::after': { content: { default: null, [bp.coarse]: '""' }, position: 'absolute', inset: '-0.375rem' },
     transitionProperty: 'background-color, border-color, color',
     transitionDuration: motion.fast,
     transitionTimingFunction: motion.ease,
     ...outline,
   },
-  menuBtnOn: { borderColor: c.accent, backgroundColor: c.surfaceAccent, color: c.accent },
-  menuBtnOff: { borderColor: c.border, backgroundColor: { default: c.surface, ':hover': { default: c.surface, [bp.hover]: c.surface2 } }, color: c.fg },
+  menuBtnOn: { backgroundColor: c.surfaceAccent, color: c.accent },
+  menuBtnOff: { backgroundColor: { default: 'transparent', ':hover': { default: 'transparent', [bp.hover]: c.surface2 } }, color: c.fg },
   menuWrap: { position: 'relative' },
-  menu: { position: 'absolute', top: '100%', right: 0, zIndex: 40, marginTop: '0.5rem', display: 'flex', width: '13rem', flexDirection: 'column', gap: '0.125rem', borderRadius: r.card, padding: '0.25rem' },
+  menu: { position: 'absolute', top: '100%', right: 0, zIndex: 40, marginTop: '0.5rem', display: 'flex', width: '13rem', flexDirection: 'column', gap: '0.25rem', borderRadius: r.tile, padding: '0.25rem' },
   item: {
     display: 'flex',
     minHeight: { default: '2.25rem', [bp.coarse]: '2.75rem' },
@@ -217,6 +221,7 @@ const styles = stylex.create({
   mobRoot: { position: 'relative', display: 'flex', height: '100%', width: '100%', minWidth: 0, flexDirection: 'column', overflow: 'hidden', overscrollBehavior: 'none' },
   root: { position: 'relative', display: 'flex', height: '100%', width: '100%', minWidth: 0, overflow: 'hidden', flexDirection: { default: null, [MOBILE]: 'column' } },
   rootWide: { position: 'relative', display: 'flex', minWidth: 0, flex: 1, overflow: 'hidden' },
+  contents: { display: 'contents' },
 })
 
 // Chunk topologi (React Flow) dimuat lebih awal: saat idle setelah data siap, dan saat kursor/jari menyentuh tab, jadi klik tidak menunggu unduhan
@@ -347,7 +352,7 @@ function SimSwitch() {
   const ready = useMapReady()
   if (editing) return null
   return (
-    <ToggleButton label="Simulasi" size="sm" isPressed={sim} isDisabled={!ready} tooltip={ready ? 'Klik perangkat atau kabel untuk menganggapnya mati; tidak mengubah data peta' : NOT_READY_TIP} icon={<FlaskConical aria-hidden="true" {...stylex.props(styles.icon)} />} onPressedChange={() => { if (!sim) exitReplay(); setSim(!sim) }} />
+    <span data-twin="sim" {...stylex.props(styles.contents)}><ToggleButton label="Simulasi" size="sm" isPressed={sim} isDisabled={!ready} tooltip={ready ? 'Klik perangkat atau kabel untuk menganggapnya mati; tidak mengubah data peta' : NOT_READY_TIP} icon={<FlaskConical aria-hidden="true" {...stylex.props(styles.icon)} />} onPressedChange={() => { if (!sim) exitReplay(); setSim(!sim) }} /></span>
   )
 }
 
@@ -369,6 +374,9 @@ function PinSwitch() {
 
 // Tombol mode "Putar ulang" di header: slider waktu status historis (components/ReplayBar). Disembunyikan saat mengedit.
 const exitReplay = () => useReplay.setState({ on: false, t: null, devices: {} })
+// Keluar dari bilah putar ulang / simulasi (tombol atau Escape): fokus kembali ke sakelar header, di ponsel ke menu "..."
+export const leaveReplay = () => { exitReplay(); refocus(TWIN_FOCUS.replay, TWIN_FOCUS.more) }
+const exitSim = () => { useAnalysis.getState().setSim(false); refocus(TWIN_FOCUS.sim, TWIN_FOCUS.more) }
 function ReplaySwitch() {
   const on = useReplay((s) => s.on)
   const editing = useEditor((s) => s.editing)
@@ -376,7 +384,7 @@ function ReplaySwitch() {
   const topo = useTopoView()
   if (editing || topo) return null
   return (
-    <ToggleButton label="Putar ulang" size="sm" isPressed={on} isDisabled={!ready} tooltip={ready ? 'Lihat status perangkat pada waktu lampau' : NOT_READY_TIP} icon={<History aria-hidden="true" {...stylex.props(styles.icon)} />} onPressedChange={() => { if (on) exitReplay(); else { useAnalysis.getState().setSim(false); useReplay.setState({ on: true }) } }} />
+    <span data-twin="replay" {...stylex.props(styles.contents)}><ToggleButton label="Putar ulang" size="sm" isPressed={on} isDisabled={!ready} tooltip={ready ? 'Lihat status perangkat pada waktu lampau' : NOT_READY_TIP} icon={<History aria-hidden="true" {...stylex.props(styles.icon)} />} onPressedChange={() => { if (on) exitReplay(); else { useAnalysis.getState().setSim(false); useReplay.setState({ on: true }) } }} /></span>
   )
 }
 
@@ -469,6 +477,7 @@ function MapActionsMenu() {
       <button
         ref={triggerRef}
         type="button"
+        data-twin="more"
         aria-label={sim || replayOn || placing ? 'Aksi peta lainnya (aktif)' : 'Aksi peta lainnya'}
         aria-describedby={ready ? undefined : 'twin-not-ready'}
         title={ready ? 'Aksi peta lainnya' : NOT_READY_TIP}
@@ -478,7 +487,7 @@ function MapActionsMenu() {
         onClick={() => setOpen((v) => !v)}
         {...stylex.props(styles.menuBtn, sim || replayOn || placing ? styles.menuBtnOn : styles.menuBtnOff)}
       >
-        <MoreHorizontal aria-hidden="true" {...stylex.props(styles.icon)} />
+        <MoreHorizontal aria-hidden="true" size={20} {...stylex.props(styles.icon20)} />
       </button>
       {!ready && <span id="twin-not-ready" {...stylex.props(u.srOnly)}>{NOT_READY_TIP}</span>}
       {open && (
@@ -543,7 +552,7 @@ function MapActionsMenu() {
 
 // Hasil simulasi: sorotan dampak + panel kecil di dock status bawah. State hanya di useAnalysis (lokal), bukan dokumen Yjs.
 function SimPanel({ data }: { data: Data }) {
-  const { simDevices, simLinks, resetSim, setSim, setHl } = useAnalysis(useShallow((s) => ({ simDevices: s.simDevices, simLinks: s.simLinks, resetSim: s.resetSim, setSim: s.setSim, setHl: s.set })))
+  const { simDevices, simLinks, resetSim, setHl } = useAnalysis(useShallow((s) => ({ simDevices: s.simDevices, simLinks: s.simLinks, resetSim: s.resetSim, setHl: s.set })))
   const g = useMemo(() => buildGraph(data.devices, data.links), [data.devices, data.links])
   const imp = useMemo(() => (simDevices.length || simLinks.length ? impactOf(g, data.devices, simDevices, simLinks) : null), [g, data.devices, simDevices, simLinks])
   useEffect(() => { setHl(imp ? { kind: 'impact', devices: [...simDevices, ...imp.affected], links: imp.lostLinks } : null) }, [imp, simDevices, setHl])
@@ -561,7 +570,7 @@ function SimPanel({ data }: { data: Data }) {
       ) : <span>Klik perangkat atau kabel untuk menganggapnya mati. Bukan insiden nyata.</span>}
       <span {...stylex.props(styles.simTools)}>
         <Button label="Reset" size="sm" variant="secondary" isDisabled={!imp} onClick={resetSim} />
-        <Button label="Keluar" size="sm" variant="secondary" onClick={() => setSim(false)} />
+        <Button label="Keluar" size="sm" variant="secondary" onClick={exitSim} />
       </span>
     </div>
   )
@@ -624,6 +633,14 @@ function TwinBody() {
     useEditRail.setState({ on: editing && !mobile, phone: editing && mobile })
     return () => useEditRail.setState({ on: false, phone: false })
   }, [editing, mobile])
+  // Masuk/keluar edit menukar seluruh panel: fokus ke bilah atas editor (Selesai) atau kembali ke tombol Edit peta
+  const wasEditing = useRef(editing)
+  useEffect(() => {
+    if (wasEditing.current === editing) return
+    wasEditing.current = editing
+    if (editing) refocus('[data-editor-done] button', '[data-editor-done]')
+    else refocus(TWIN_FOCUS.edit, TWIN_FOCUS.search)
+  }, [editing])
   const live = useLiveDevices()
   const followId = useFollow((s) => s.id)
   const role = useMe((s) => s.role)
@@ -704,9 +721,18 @@ function TwinBody() {
       if (!mod && !e.altKey && !editing) {
         if (e.key === 'Escape') {
           const st = useMapStore.getState()
+          if (e.defaultPrevented) return
           if (st.inspecting || st.selectedId) {
             e.preventDefault()
+            const id = st.selectedId
             st.select(null)
+            if (id) refocus(TWIN_FOCUS.row(id), TWIN_FOCUS.search)
+          } else if (useReplay.getState().on) {
+            e.preventDefault()
+            leaveReplay()
+          } else if (useAnalysis.getState().sim) {
+            e.preventDefault()
+            exitSim()
           }
           return
         }
@@ -872,7 +898,7 @@ function TwinBody() {
         <div {...stylex.props(styles.body, side.sheet === 'peek' && styles.bodyPeek)}>
           {editing
             ? <Suspense fallback={<PanelSkeleton label="Memuat editor…" />}><EditorPanel mobile topHost={topHost} /></Suspense>
-            : <DevicePanel buildings={data.buildings} devices={data.devices} data={data} onCollapse={() => side.setHidden(true)} onEnterEdit={enterEdit} onEditDevice={enterEditDevice} onPreloadEditor={() => void loadEditor()} externalDetail={!mobile} />}
+            : <DevicePanel buildings={data.buildings} devices={data.devices} data={data} onCollapse={() => { side.setHidden(true); refocus(TWIN_FOCUS.panelOpen) }} onEnterEdit={enterEdit} onEditDevice={enterEditDevice} onPreloadEditor={() => void loadEditor()} externalDetail={!mobile} />}
         </div>
         <div
           role="separator"
@@ -910,7 +936,10 @@ function TwinBody() {
   const mainEl = (
     <div key="main" ref={mainRef} {...stylex.props(styles.main)} style={{ viewTransitionName: 'netmap-map' }}>
       {!editing && <ConnectionStatus />}
+      {/* Topologi menutupi peta: subtree peta inert supaya Tab tidak masuk ke kontrol yang tak terlihat */}
+      <div inert={topo || undefined} {...stylex.props(styles.contents)}>
       <MapView {...data} noPopup={inspVisible} mobileEdit={mobile && editing} padLeft={padLeft} padRight={padRight} ctlInset={edDesk && buildingId ? edRailRight + 5 : undefined} ctlTop={edDesk && buildingId && !edPanel ? 132 : undefined} detailCta={detailCta} onOpenDetail={openDetailFromMap} initialCamera={camera} initialTwin={initialTwin} onDeviceDetail={(id) => navigate(devicePath(id))} />
+      </div>
       {topo && (
         <div {...stylex.props(styles.topo)} style={{ left: padLeft }}>
           <Suspense fallback={<div {...stylex.props(styles.topoFallback)}><PanelSkeleton label="Memuat diagram topologi…" /></div>}>
@@ -920,7 +949,7 @@ function TwinBody() {
       )}
       {edDesk && <Suspense fallback={null}><EditorPanel mobile={false} lapisanHidden={side.hidden} propsHidden={inspHidden} narrow={narrow} /></Suspense>}
       {side.hidden && !mobile && !editing && !topo && (
-        <span {...stylex.props(styles.panelBtn)}><Button label="Panel" variant="secondary" size="md" tooltip="Tampilkan panel (Ctrl+\)" icon={<PanelLeftOpen aria-hidden="true" {...stylex.props(styles.icon)} />} onClick={() => side.setHidden(false)}><span>Panel</span>{downCount > 0 && <span {...stylex.props(t.micro, fw.title, styles.badge)}><span aria-hidden="true" {...stylex.props(styles.badgeDot)} />{downCount} mati</span>}</Button></span>
+        <span data-twin="panel-open" {...stylex.props(styles.panelBtn)}><Button label="Panel" variant="secondary" size="md" tooltip="Tampilkan panel (Ctrl+\)" icon={<PanelLeftOpen aria-hidden="true" {...stylex.props(styles.icon)} />} onClick={() => { side.setHidden(false); refocus(TWIN_FOCUS.panelClose) }}><span>Panel</span>{downCount > 0 && <span {...stylex.props(t.micro, fw.title, styles.badge)}><span aria-hidden="true" {...stylex.props(styles.badgeDot)} />{downCount} mati</span>}</Button></span>
       )}
       {showBottomDock && (
         <div
@@ -968,7 +997,7 @@ function TwinBody() {
             {viewInspector && selectedDevice && (
               <section aria-label="Detail perangkat" {...withClass('nm-material', stylex.props(mf.float, styles.inspCard))}>
                 <div {...withClass('nm-scroll-fade-y', stylex.props(styles.inspScroll))}>
-                  <DeviceDetail device={selectedDevice} data={data} onBack={() => useMapStore.getState().select(null)} onEdit={enterEditDevice} onPreloadEditor={() => void loadEditor()} />
+                  <DeviceDetail device={selectedDevice} data={data} onBack={() => { const id = useMapStore.getState().selectedId; useMapStore.getState().select(null); if (id) refocus(TWIN_FOCUS.row(id), TWIN_FOCUS.search) }} onEdit={enterEditDevice} onPreloadEditor={() => void loadEditor()} />
                 </div>
               </section>
             )}
