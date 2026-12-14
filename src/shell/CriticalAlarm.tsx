@@ -90,12 +90,14 @@ const s = stylex.create({
   ring: { outlineStyle: { default: null, ':focus-visible': 'solid' }, outlineWidth: { default: null, ':focus-visible': 2 }, outlineColor: { default: null, ':focus-visible': c.accent }, outlineOffset: { default: null, ':focus-visible': 2 } },
   // Tinggi kontrol bilah atas (32, 44 di layar sentuh lewat token); isian merah lembut, teks merah tebal: terbaca sebagai status, bukan tombol aksi
   capsule: {
+    position: 'relative',
     display: 'inline-flex',
     alignItems: 'center',
     gap: '0.5rem',
     flexShrink: 0,
-    height: r.ctlH,
-    minWidth: r.ctlH,
+    // Selalu 32 (sejajar lonceng/avatar); di layar sentuh area ketuk diperluas ke 44 lewat ::after, bentuk tetap
+    height: '2rem',
+    minWidth: '2rem',
     boxSizing: 'border-box',
     paddingInline: '0.75rem',
     borderWidth: 0,
@@ -111,6 +113,7 @@ const s = stylex.create({
     transitionDuration: motion.base,
     transitionTimingFunction: motion.ease,
     WebkitTapHighlightColor: 'transparent',
+    '::after': { content: '""', position: 'absolute', insetInline: 0, insetBlock: { default: 0, [bp.coarse]: '-0.375rem' } },
   },
   dot: { width: 8, height: 8, flexShrink: 0, borderRadius: r.pill, backgroundColor: c.error },
   count: { fontVariantNumeric: 'tabular-nums' },

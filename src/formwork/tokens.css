@@ -328,3 +328,6 @@
 .astryx-segmented-control-item[data-size="sm"] { height: calc(var(--size-element-sm) - 4px); }
 .astryx-segmented-control-item[data-size="md"] { height: calc(var(--size-element-md) - 4px); }
 .astryx-segmented-control-item[data-size="lg"] { height: calc(var(--size-element-lg) - 4px); }
+/* layout fill: lebar segmen mengikuti label lalu sisa ruang dibagi rata (Astryx: basis 0 = lebar sama), jadi "Peringatan 3" tidak
+   dipotong elipsis selagi segmen pendek di sebelahnya masih longgar */
+.astryx-segmented-control-item { flex-basis: auto; }
