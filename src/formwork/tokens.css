@@ -244,6 +244,12 @@ dialog::backdrop {
    Nama `page` dipasang lewat kelas .vt-page di <html> hanya selama transisi (src/router.ts), supaya tidak membuat
    stacking context permanen. Transisi tidak menahan input: klik tembus ke halaman baru. */
 .vt-page [data-vt-page] { view-transition-name: page; }
+/* Lapisan View Transitions melukis di atas semua elemen, jadi potret halaman/peta menimpa navbar bawah. Navbar diberi nama sendiri supaya
+   ikut naik ke lapisan itu, di atas halaman, dan diam (potret lama disembunyikan). */
+.vt-page [data-vt-bottomnav] { view-transition-name: bottomnav; }
+::view-transition-group(bottomnav) { z-index: 1; animation: none; }
+::view-transition-old(bottomnav) { display: none; }
+::view-transition-new(bottomnav) { animation: none; }
 ::view-transition { pointer-events: none; }
 ::view-transition-group(root),
 ::view-transition-old(root),
