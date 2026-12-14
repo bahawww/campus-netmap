@@ -16,5 +16,8 @@ for (const path of PAGES) {
     const emptyRowShown = await page.evaluate(() => [...document.querySelectorAll('[data-toprow]')].some((r) =>
       r.getBoundingClientRect().height > 0 && !r.querySelector('[data-pill]') && !r.querySelector('[data-actions]')?.childElementCount))
     expect(emptyRowShown).toBe(false)
+    // Rapat: judul halaman langsung di bawah topbar (52 px + padding 24 px), tanpa baris aksi sendiri di atasnya
+    const h1 = page.locator('main h1, [data-vt-page] h1').first()
+    if (test.info().project.name === 'desktop' && await h1.count()) expect((await h1.boundingBox())!.y).toBeLessThan(110)
   })
 }
