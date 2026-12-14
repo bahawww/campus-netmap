@@ -128,8 +128,8 @@ describe('Fase 6c: kontrak halaman Laporan dan Access', () => {
     expect(accessSrc).toContain('toast.success')
     expect(accessSrc).toContain('toast.error')
     // ErrorState lokal untuk masing-masing sumber + TableSkeleton + CTA Admin + EmptyState non-admin
-    expect(accessSrc).toContain('onClick={retryUsers}')
-    expect(accessSrc).toContain('onClick={retryLog}')
+    expect(accessSrc).toContain('onRetry={retryUsers}')
+    expect(accessSrc).toContain('onRetry={retryLog}')
     expect(accessSrc).toContain('<TableSkeleton')
     // Kelola pengguna di dalam app (tab ?tab=pengguna|log), bukan lagi tautan ke halaman server /admin
     expect(accessSrc).not.toContain('href="/admin"')

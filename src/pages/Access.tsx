@@ -12,7 +12,6 @@ import {
   LogIn,
   Minus,
   RotateCcw,
-  ShieldCheck,
   UserPlus,
   Users,
   Wrench,
@@ -54,7 +53,7 @@ import { relTime, time, dateTime } from '../format'
 import { observe, overlay, runOptimistic, usePending } from '../pending'
 import { applyUserOp, newUserRow, type UserPatch } from '../account/userOps'
 import { EmptyFigure } from '../components/EmptyFigure'
-import { usePhone } from '../shell/phone'
+import { DataState } from '../components/DataState'
 
 interface AuditUser {
   id: number
@@ -287,6 +286,10 @@ function AuditRow({ x, refDate, actor = true }: { x: AuditEntry; refDate: string
 function UserManage({ u, self, onDone }: { u: AuditUser; self: boolean; onDone: () => void }) {
   const deleteRef = useRef<HTMLFormElement>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  // Konfirmasi di tempat menukar tombol: fokus pindah ke Batal saat terbuka, kembali ke Hapus saat dibatalkan
+  const deleteWrap = useRef<HTMLDivElement>(null)
+  const openConfirm = () => { setConfirmDelete(true); requestAnimationFrame(() => deleteWrap.current?.querySelector<HTMLButtonElement>('[data-batal] button, button[data-batal]')?.focus()) }
+  const cancelConfirm = () => { setConfirmDelete(false); requestAnimationFrame(() => deleteWrap.current?.querySelector('button')?.focus()) }
   const submit = (e: FormEvent<HTMLFormElement>) => submitUserForm(e, onDone)
   const [passErr, setPassErr] = useState<string>()
   // Sandi baru divalidasi dulu; salah isi tidak mengirim request
@@ -332,7 +335,7 @@ function UserManage({ u, self, onDone }: { u: AuditUser; self: boolean; onDone: 
         <form onSubmit={submitReset} {...stylex.props(st.formMd)} {...webmcpFormProps({ name: 'admin_reset_user_password', description: "Reset a user's password." })}>
           {hidden('pass')}
           <PasswordInput label="Kata sandi baru" name="pass" description="Minimal 8 karakter." generate autoComplete="new-password" error={passErr} />
-          <Button type="submit" label="Reset kata sandi" xstyle={st.selfStart} />
+          <Button type="submit" variant="secondary" label="Reset kata sandi" xstyle={st.selfStart} />
         </form>
       </SettingRow>
       <SettingRow
@@ -342,24 +345,32 @@ function UserManage({ u, self, onDone }: { u: AuditUser; self: boolean; onDone: 
         <form onSubmit={submit} {...stylex.props(st.formRow)} {...webmcpFormProps({ name: 'admin_toggle_user_status', description: 'Enable or disable a user account.' })}>
           {hidden(u.disabled ? 'enable' : 'disable')}
           <Badge variant={u.disabled ? 'neutral' : 'success'} label={u.disabled ? 'Nonaktif' : 'Aktif'} />
-          <Button type="submit" label={u.disabled ? 'Aktifkan akun' : 'Nonaktifkan akun'} isDisabled={self} />
+          <Button type="submit" variant="secondary" label={u.disabled ? 'Aktifkan akun' : 'Nonaktifkan akun'} isDisabled={self} />
         </form>
       </SettingRow>
       <SettingRow title="Hapus pengguna" danger desc="Menghapus akun secara permanen. Tidak bisa dibatalkan.">
         <form ref={deleteRef} onSubmit={submit} {...stylex.props(st.col3)} {...webmcpFormProps({ name: 'admin_delete_user', description: 'Permanently delete a user account.' })}>
           {hidden('delete')}
           {/* Konfirmasi di tempat, bukan dialog: tombol berganti jadi pertanyaan dan dua pilihan */}
+          <div ref={deleteWrap}>
           {confirmDelete ? (
-            <div role="group" aria-label={`Hapus pengguna ${u.username}?`} {...stylex.props(st.col2)}>
+            <div
+              role="group"
+              aria-label={`Hapus pengguna ${u.username}?`}
+              // Escape membatalkan konfirmasi saja, bukan menutup detail pengguna
+              onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); cancelConfirm() } }}
+              {...stylex.props(st.col2)}
+            >
               <p {...stylex.props(t.body, st.fg)}>Hapus pengguna <span {...stylex.props(st.mono)}>@{u.username}</span>? Tidak bisa dibatalkan. Sesi pengguna ini ikut berakhir.</p>
               <span {...stylex.props(st.formRow)}>
                 <Button variant="destructive" label="Ya, hapus" onClick={() => { setConfirmDelete(false); deleteRef.current?.requestSubmit() }} />
-                <Button variant="ghost" label="Batal" onClick={() => setConfirmDelete(false)} />
+                <span data-batal><Button variant="ghost" label="Batal" onClick={cancelConfirm} /></span>
               </span>
             </div>
           ) : (
-            <Button variant="secondary" label="Hapus pengguna" isDisabled={self} xstyle={[st.selfStart, st.err]} onClick={() => setConfirmDelete(true)} />
+            <Button variant="secondary" label="Hapus pengguna" isDisabled={self} xstyle={[st.selfStart, st.err]} onClick={openConfirm} />
           )}
+          </div>
         </form>
         {self && <p {...stylex.props(st.selfNote, t.caption)}>Akun Anda sendiri tidak bisa dinonaktifkan atau dihapus.</p>}
       </SettingRow>
@@ -530,8 +541,6 @@ function exportAuditCsv(rows: readonly AuditEntry[]) {
 export default function Access({ user }: { user?: string }) {
   const myUsername = useMe((s) => s.username)
   const [tab, setTab] = useQueryState<AccessTab>('tab', 'pengguna', TABS)
-  // Ponsel: ikon tab dibuang supaya ketiga tab muat di 375 px tanpa terpotong
-  const phone = usePhone()
   const [adding, setAdding] = useState(false)
   const [usersState, setUsersState] = useState<UsersState>({ status: 'loading' })
   const [logState, setLogState] = useState<LogState>({ status: 'loading' })
@@ -789,8 +798,7 @@ export default function Access({ user }: { user?: string }) {
         startIcon="search"
         onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); nav.focusList() } }}
       />
-      {/* size sm: empat label berangka muat utuh di 390px; tinggi sentuh 44px dari token layar sentuh (tokens.css) */}
-      <SegmentedControl label="Filter peran pengguna" value={userRole} onChange={(v) => setUserRole(v as 'semua' | Role)} layout="fill" size="sm">
+      <SegmentedControl label="Filter peran pengguna" value={userRole} onChange={(v) => setUserRole(v as 'semua' | Role)} layout="fill">
         {/* Angka hanya tampil setelah daftar termuat, supaya "Semua 0" tidak terbaca kosong saat memuat (H24) */}
         <SegmentedControlItem value="semua" label={usersState.status === 'ready' ? `Semua ${users.length}` : 'Semua'} />
         {[...ROLES].reverse().map((r) => (
@@ -801,20 +809,18 @@ export default function Access({ user }: { user?: string }) {
   )
 
   const usersList =
-    usersState.status === 'loading' ? (
-      <ListSkeleton label="Memuat daftar pengguna…" />
+    usersState.status === 'loading' || usersState.status === 'error' ? (
+      <DataState
+        label="daftar pengguna"
+        loading={usersState.status === 'loading'}
+        error={usersState.status === 'error' ? 'Server tidak merespons /api/audit/users. Log aktivitas tetap dapat dibuka' : null}
+        onRetry={retryUsers}
+        xstyle={st.splitPad}
+        skeleton={<ListSkeleton label="Memuat daftar pengguna…" />}
+      />
     ) : usersState.status === 'denied' ? (
       <div {...stylex.props(st.splitPad)}>
         <EmptyState isCompact icon={<EmptyFigure name="Padlock" label="Padlock: khusus admin" />} title="Daftar pengguna khusus admin" description="Akun Anda tidak memiliki izin untuk membaca daftar pengguna." />
-      </div>
-    ) : usersState.status === 'error' ? (
-      <div {...stylex.props(st.splitPad)}>
-        <Banner
-          status="error"
-          title="Gagal memuat daftar pengguna"
-          description="Server tidak merespons /api/audit/users. Log aktivitas tetap dapat dibuka."
-          endContent={<Button variant="secondary" label="Coba lagi" onClick={retryUsers} />}
-        />
       </div>
     ) : filteredUsers.length === 0 ? (
       <div {...stylex.props(st.splitPad)}>
@@ -915,9 +921,9 @@ export default function Access({ user }: { user?: string }) {
 
           {!bothDenied && (
             <TabList value={tab} onChange={(v) => setTab(v as AccessTab)} role="tablist">
-              <Tab value="pengguna" label="Pengguna" icon={phone ? undefined : <Users aria-hidden="true" />} endContent={usersState.status === 'ready' ? <span {...stylex.props(st.tabular, st.muted)}>{users.length}</span> : undefined} />
-              <Tab value="peran" label="Peran" icon={phone ? undefined : <ShieldCheck aria-hidden="true" />} />
-              <Tab value="log" label="Log aktivitas" icon={phone ? undefined : <History aria-hidden="true" />} />
+              <Tab value="pengguna" label="Pengguna" endContent={usersState.status === 'ready' ? <span {...stylex.props(st.tabular, st.muted)}>{users.length}</span> : undefined} />
+              <Tab value="peran" label="Peran" />
+              <Tab value="log" label="Log aktivitas" />
             </TabList>
           )}
         </SplitBand>
@@ -1020,21 +1026,20 @@ export default function Access({ user }: { user?: string }) {
                         </div>
                       }
                     >
-                      {logState.status === 'loading' ? (
-                        <TableSkeleton rows={6} cols={5} label="Memuat tabel log audit…" />
+                      {logState.status === 'loading' || logState.status === 'error' ? (
+                        <DataState
+                          label="log audit"
+                          loading={logState.status === 'loading'}
+                          error={logState.status === 'error' ? 'Server tidak merespons /api/audit. Data pengguna tetap tersedia' : null}
+                          onRetry={retryLog}
+                          skeleton={<TableSkeleton rows={6} cols={5} label="Memuat tabel log audit…" />}
+                        />
                       ) : logState.status === 'denied' ? (
                         <EmptyState
                           isCompact
                           icon={<EmptyFigure name="Padlock" label="Padlock: log audit khusus admin" />}
                           title="Log audit khusus admin"
                           description="Akun Anda tidak memiliki izin untuk membaca log audit."
-                        />
-                      ) : logState.status === 'error' ? (
-                        <Banner
-                          status="error"
-                          title="Gagal memuat log audit"
-                          description="Server tidak merespons /api/audit. Data pengguna di atas tetap tersedia."
-                          endContent={<Button variant="secondary" label="Coba lagi" onClick={retryLog} />}
                         />
                       ) : (
                         <div {...stylex.props(st.col3)}>
@@ -1165,17 +1170,18 @@ const st = stylex.create({
   // ':nth-last-child(1)', bukan ':last-child': selektor :last-child ikut menggeser tumpukan Toast Astryx
   info: {
     display: 'grid', gridTemplateColumns: 'minmax(0,10rem) minmax(0,1fr)', alignItems: 'baseline', columnGap: '1rem',
-    paddingTop: { default: '0.625rem', ':first-child': 0 }, paddingBottom: { default: '0.625rem', ':nth-last-child(1)': 0 },
+    paddingTop: { default: '0.75rem', ':first-child': 0 }, paddingBottom: { default: '0.75rem', ':nth-last-child(1)': 0 },
   },
   dd: { minWidth: 0, overflowWrap: 'break-word' },
-  auditRow: { paddingTop: { default: '0.625rem', ':first-child': 0 }, paddingBottom: { default: '0.625rem', ':nth-last-child(1)': 0 } },
+  auditRow: { paddingTop: { default: '0.75rem', ':first-child': 0 }, paddingBottom: { default: '0.75rem', ':nth-last-child(1)': 0 } },
   formMd: { display: 'flex', maxWidth: '28rem', flexDirection: 'column', gap: '0.75rem' },
   formRow: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.75rem' },
   selfNote: { marginTop: '0.5rem', color: c.subtle },
   addRoot: { display: 'flex', flexDirection: 'column', gap: '1.25rem' },
-  addForm: { display: 'flex', maxWidth: '36rem', flexDirection: 'column', gap: '1rem' },
+  addForm: { display: 'flex', maxWidth: '28rem', flexDirection: 'column', gap: '1rem' },
   addFoot: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem', paddingTop: '1rem' },
-  pane: { width: '100%', maxWidth: '56rem', padding: { default: '1rem', [bp.sm]: '1.5rem' } },
+  // Tepi isi segaris dengan pita dan daftar (--split-x), lebar baca sama dengan detail Laporan
+  pane: { width: '100%', maxWidth: 960, paddingInline: 'var(--split-x)', paddingBlock: { default: '1rem', [bp.sm]: '1.5rem' } },
   detail: { display: 'flex', flexDirection: 'column', gap: '1rem' },
   badges: { display: 'flex', alignItems: 'center', gap: '0.5rem' },
   perm: { display: 'grid', gridTemplateColumns: '1rem minmax(0,1fr)' },
@@ -1202,7 +1208,7 @@ const st = stylex.create({
     outlineOffset: { default: null, ':focus-visible': -2 },
     outlineColor: { default: null, ':focus-visible': c.accent },
   },
-  cont: { containerType: 'inline-size', maxWidth: 1200 },
+  cont: { containerType: 'inline-size', maxWidth: 1440 },
   roles: { display: 'grid', gap: '1rem', gridTemplateColumns: { default: null, [c4xl]: 'repeat(3,minmax(0,1fr))' } },
   roleCard: { display: 'flex', flexDirection: 'column', gap: '0.75rem', borderRadius: r.card, borderWidth: 1, borderStyle: 'solid', borderColor: c.hairline, backgroundColor: 'var(--color-background-surface)', padding: '1rem' },
   roleHead: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' },
