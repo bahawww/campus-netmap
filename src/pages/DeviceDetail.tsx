@@ -87,7 +87,8 @@ const styles = stylex.create({
   skelWrap: { display: 'flex', flexDirection: 'column', gap: '1rem' },
   skelHead: { display: 'flex', flexDirection: 'column', gap: '0.5rem' },
   skelGrid: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 1 },
-  frame: { marginInline: 'auto', display: 'flex', width: '100%', maxWidth: 960, flexDirection: 'column', gap: '1rem', padding: { default: '1rem', [bp.sm]: '1.5rem' } },
+  // Ponsel/tablet: kontrol setinggi 44px (target sentuh) walau peramban tidak melaporkan pointer kasar
+  frame: { marginInline: 'auto', display: 'flex', width: '100%', maxWidth: 960, flexDirection: 'column', gap: '1rem', padding: { default: '1rem', [bp.sm]: '1.5rem' }, '--size-element-sm': { default: null, [bp.maxLg]: '44px' }, '--size-element-md': { default: null, [bp.maxLg]: '44px' }, '--size-element-lg': { default: null, [bp.maxLg]: '44px' } },
   titleRow: { display: 'inline-flex', minWidth: 0, alignItems: 'center', gap: '0.625rem' },
   titleIcon: { width: '1.25rem', height: '1.25rem', flexShrink: 0 },
   titleName: { minWidth: 0, overflowWrap: 'break-word' },
