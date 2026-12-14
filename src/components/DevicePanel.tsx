@@ -509,14 +509,15 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
           <>
               {q ? (
                 <>
-                  <div {...stylex.props(styles.types, styles.typesTight)}>
+                  {/* Semua hitungan 0: chip tipe tak bisa menolong dan di ponsel sentuh (2 baris 44px) mendorong judul kosong keluar lembar */}
+                  {TYPES.some((t) => searchTypeCounts[t] > 0) && <div {...stylex.props(styles.types, styles.typesTight)}>
                     {TYPES.map((t) => (
                       <label key={t} {...stylex.props(kit.chip, styles.num)}>
                         <input type="checkbox" {...stylex.props(u.srOnly)} checked={types[t]} onChange={() => toggleType(t)} />
                         <DeviceIcon type={t} label={false} xstyle={!types[t] ? styles.dim : undefined} /> {LABEL[t]} <span {...stylex.props(styles.muted)}>{searchTypeCounts[t]}</span>
                       </label>
                     ))}
-                  </div>
+                  </div>}
 
                   {!list.length && !rooms.length ? (
                     <AstryxEmptyState icon={<EmptyFigure name="Sieve" label="Sieve: filter tanpa hasil" wideOnly />}
