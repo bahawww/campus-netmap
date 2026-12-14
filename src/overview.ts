@@ -5,6 +5,7 @@ import { devicePath } from './router'
 import type { Building, DeviceProps } from './types'
 import type { Anomaly, DeviceMetric } from './metrics/types'
 import { num, pct as fmtPct } from './format'
+import { STATUS_LABEL } from './labels'
 
 // Ambang anomali sama dengan tabel "Perangkat bermasalah" lama dan pembangkit data (server/metrics: THRESHOLD)
 export const ANOMALY_SCORE = 0.8
@@ -33,7 +34,7 @@ export function deviceLevel(p: Pick<DeviceProps, 'id' | 'status' | 'sim'>, f: Fa
 }
 
 export type BState = 'down' | 'warn' | 'up' | 'unknown' | 'empty'
-export const STATE_LABEL: Record<BState, string> = { down: 'Mati', warn: 'Perlu dicek', up: 'Normal', unknown: 'Tak terpantau', empty: 'Kosong' }
+export const STATE_LABEL: Record<BState, string> = { down: STATUS_LABEL.down, warn: STATUS_LABEL.warning, up: STATUS_LABEL.up, unknown: STATUS_LABEL.unknown, empty: 'Kosong' }
 export interface BuildingStatus { id: string; name: string; state: BState; total: number; monitored: number; down: number; issues: number }
 
 // Status gedung = perangkat terburuknya: ada yang mati = down, ada anomali/latensi tinggi = warn, selebihnya up bila ada yang terpantau

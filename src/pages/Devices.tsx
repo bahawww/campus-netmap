@@ -17,6 +17,7 @@ import { TextInput } from '@astryxdesign/core/TextInput'
 import { colorVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex'
 import * as stylex from '@stylexjs/stylex'
 import { c } from '../styles/app.stylex'
+import { STATUS_LABEL as STATUS } from '../labels'
 import { t, fw, u } from '../styles/ui'
 import DeviceIcon from '../components/DeviceIcon'
 import { DeviceStatus, type DeviceStatusTone } from '../components/DeviceStatus'
@@ -67,7 +68,7 @@ const SORT_LABEL: Record<SortKey, string> = {
 const STATUS_VALS = ['all', 'up', 'warn', 'down', 'none'] as const
 const TYPE_VALS = ['router', 'switch', 'ap', 'server'] as const
 // Sama dengan kata di subjudul pita dan label status baris (Peringatan), supaya satu keadaan satu nama
-const STATUS_LABEL: Record<StatusFilter, string> = { all: 'Semua', up: 'Hidup', warn: 'Peringatan', down: 'Mati', none: 'Tanpa data' }
+const FILTER_LABEL: Record<StatusFilter, string> = { all: 'Semua', up: STATUS.up, warn: STATUS.warning, down: STATUS.down, none: STATUS.unknown }
 // Nilai multi-pilih di URL dipisah koma: ?gedung=a,d
 const csv = (v: string) => v.split(',').filter(Boolean)
 const PORT_VALS = ['all', 'full'] as const
@@ -336,7 +337,7 @@ export default function Devices({ id }: { id?: string }) {
       <div className="nm-scroll-fade-x">
         <SegmentedControl label="Saring status" value={statusFilter} onChange={(v) => setStatusFilter(v as StatusFilter)} size="sm" layout={phone ? 'hug' : 'fill'}>
           {segments.map((v) => (
-            <SegmentedControlItem key={v} value={v} label={`${STATUS_LABEL[v]} ${statusCount[v]}`} />
+            <SegmentedControlItem key={v} value={v} label={`${FILTER_LABEL[v]} ${statusCount[v]}`} />
           ))}
         </SegmentedControl>
       </div>
@@ -492,7 +493,7 @@ export default function Devices({ id }: { id?: string }) {
             as={id ? 'h2' : 'h1'}
             density="compact"
             title="Perangkat"
-            subtitle={data ? [`${counts.up} hidup`, `${counts.down} mati`, warn ? `${warn} peringatan` : ''].filter(Boolean).join(' · ') : undefined}
+            subtitle={data ? [`${counts.up} normal`, `${counts.down} mati`, warn ? `${warn} peringatan` : ''].filter(Boolean).join(' · ') : undefined}
           />
         }
         listLabel="Daftar perangkat"

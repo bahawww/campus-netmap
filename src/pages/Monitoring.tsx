@@ -309,7 +309,7 @@ function Monitoring({ data }: { data: Data }) {
       id: 'online',
       label: 'Perangkat terpantau',
       value: `${counts.up}/${counts.monitored}`,
-      note: `${counts.down ? `${counts.down} perangkat offline` : 'semua terpantau online'}${counts.none ? `, ${counts.none} tanpa data` : ''}`,
+      note: `${counts.down ? `${counts.down} perangkat mati` : 'semua perangkat normal'}${counts.none ? `, ${counts.none} tanpa data` : ''}`,
     },
     {
       id: 'avail',

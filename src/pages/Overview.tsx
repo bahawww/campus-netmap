@@ -69,7 +69,7 @@ function OverviewKpis() {
     return [
       {
         id: 'online',
-        label: 'Perangkat online',
+        label: 'Perangkat normal',
         value: p === null ? '-' : pct(p, Number.isInteger(p) ? 0 : 1),
         note: cn ? (cn.monitored ? `${num(cn.up)} dari ${num(cn.monitored)} terpantau` : 'Belum ada perangkat dipantau') : 'Memuat…',
       },
@@ -82,7 +82,7 @@ function OverviewKpis() {
       },
       {
         id: 'check',
-        label: 'Perlu dicek',
+        label: 'Peringatan',
         value: ov ? check : '-',
         tone: check ? 'warn' : undefined,
         note: 'Anomali atau latensi di atas target',
