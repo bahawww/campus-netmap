@@ -90,7 +90,7 @@ export function PasswordInput({
           />
         </span>
       </div>
-      {generate && <span {...stylex.props(styles.gen)} style={{ marginTop: top }}><Button variant="secondary" size="sm" label="Buat acak" icon={<Sparkles aria-hidden="true" />} onClick={fill} /></span>}
+      {generate && <span {...stylex.props(styles.gen)} style={{ marginTop: top }}><Button variant="secondary" label="Buat acak" icon={<Sparkles aria-hidden="true" />} onClick={fill} /></span>}
     </div>
   )
 }
