@@ -25,6 +25,7 @@ import { useSplitNav } from '../splitNav'
 import { FMT, alarmStatusTone, dur, orderAlarms } from '../alarmView'
 import { alarmKindLabel } from '../labels'
 import { EmptyFigure } from '../components/EmptyFigure'
+import { usePhone } from '../shell/phone'
 
 // Titik status (L7/H9): penyebab utama yang terbuka merah, alarm terdampak (anak dari penyebab lain) kuning,
 // ditangani dan diredam tenang. Warna selalu didampingi label teks yang sama untuk pembaca layar.
@@ -45,11 +46,6 @@ const styles = stylex.create({
   // tombol langsung di baris aksi mengisi baris di bawah sm (dulu max-sm:[&>button]:grow)
   grow: { flexGrow: { default: null, [bp.maxSm]: 1 } },
   icon: { width: '1rem', height: '1rem', flexShrink: 0 },
-  link: {
-    display: 'flex',
-    marginInlineStart: { default: null, ':first-child': '-0.75rem', [bp.maxSm]: '-0.75rem' },
-    flexBasis: { default: null, [bp.maxSm]: '100%' },
-  },
   durasi: { whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums', color: c.muted },
   steps: { display: 'flex', flexDirection: 'column' },
   step: {
@@ -104,12 +100,12 @@ const styles = stylex.create({
   sendIcon: { width: '0.875rem', height: '0.875rem', flexShrink: 0 },
   opt: { display: 'grid', gridTemplateColumns: '1rem minmax(0,1fr) auto', alignItems: 'center', columnGap: '0.75rem' },
   optDot: { gridRow: 'span 3 / span 3', display: 'flex', alignItems: 'center', alignSelf: 'center' },
-  optTitle: { color: c.fg },
+  optTitle: { minWidth: 0, overflowWrap: 'anywhere', color: c.fg },
   optMeta: { gridColumn: 'span 2 / span 2', display: 'flex', minWidth: 0, flexDirection: { default: 'column', '@container (width >= 24rem)': 'row' } },
   metaA: { fontVariantNumeric: 'tabular-nums', flexShrink: { default: null, '@container (width >= 24rem)': 0 } },
   metaB: { fontVariantNumeric: 'tabular-nums' },
   sep: { marginInline: '0.375rem', display: { default: 'none', '@container (width >= 24rem)': 'inline' }, flexShrink: 0, color: c.subtle },
-  optNote: { gridColumn: 'span 2 / span 2', color: c.muted },
+  optNote: { gridColumn: 'span 2 / span 2', minWidth: 0, overflowWrap: 'anywhere', color: c.muted },
 })
 
 function AlarmDetail({ alarm: a, all, edit, now, search, onDone, onManageMaint }: {
@@ -125,6 +121,7 @@ function AlarmDetail({ alarm: a, all, edit, now, search, onDone, onManageMaint }
   const [noting, setNoting] = useState(false)
   const [draft, setDraft] = useState('')
   const pend = usePending((s) => s.ops.find((o) => o.target === `alarm:${a.id}`))
+  const size = usePhone() ? 'lg' : 'md' // ponsel: target sentuh >= 44px
 
   const st = alarmStatusTone(a)
   const name = a.name || a.device
@@ -213,11 +210,12 @@ function AlarmDetail({ alarm: a, all, edit, now, search, onDone, onManageMaint }
       <div {...stylex.props(styles.actions)}>
         {edit && a.state === 'open' && (
           // Satu-satunya aksen di panel: aksi utama alarm
-          <Button xstyle={styles.grow} label="Tangani" variant="primary" onClick={() => { alarmAction(a.id, 'ack'); toast.success(`Alarm ${name} ditangani.`); onDone() }} />
+          <Button xstyle={styles.grow} size={size} label="Tangani" variant="primary" onClick={() => { alarmAction(a.id, 'ack'); toast.success(`Alarm ${name} ditangani.`); onDone() }} />
         )}
         {edit && open && !noting && (
           <Button
             xstyle={styles.grow}
+            size={size}
             label={a.note ? 'Ubah catatan' : 'Tambah catatan'}
             variant="secondary"
             icon={<MessageSquare aria-hidden="true" {...stylex.props(styles.icon)} />}
@@ -225,12 +223,9 @@ function AlarmDetail({ alarm: a, all, edit, now, search, onDone, onManageMaint }
           />
         )}
         {kids.length > 0 && open && (
-          <Button xstyle={styles.grow} label="Sorot dampak" variant="secondary" icon={<MapPin aria-hidden="true" {...stylex.props(styles.icon)} />} onClick={highlight} />
+          <Button xstyle={styles.grow} size={size} label="Sorot dampak" variant="secondary" icon={<MapPin aria-hidden="true" {...stylex.props(styles.icon)} />} onClick={highlight} />
         )}
-        {/* -ms-3 = padding tombol ghost: teks segaris dengan tepi isi saat tautan memulai baris */}
-        <span {...stylex.props(styles.link)}>
-          <Button label="Buka perangkat" variant="ghost" endContent={<ArrowRight aria-hidden="true" {...stylex.props(styles.icon)} />} onClick={() => navigate(devicePath(a.device))} />
-        </span>
+        <Button xstyle={styles.grow} size={size} label="Buka perangkat" variant="secondary" endContent={<ArrowRight aria-hidden="true" {...stylex.props(styles.icon)} />} onClick={() => navigate(devicePath(a.device))} />
       </div>
 
       <Panel title="Garis waktu" meta={<span {...stylex.props(styles.durasi, t.caption)}>Durasi {dur((a.resolved_at ?? now) - a.opened)}</span>}>
@@ -368,7 +363,7 @@ export function AlarmSplit({ rows, all, selectedId, edit, now, search, listHeade
             {/* Anatomi D4 dengan satu beda: durasi hanya di baris judul, meta membentang di bawahnya supaya "3× Telegram" tidak terpotong */}
             <span {...stylex.props(styles.opt)}>
               <span {...stylex.props(styles.optDot)}><StatusDot variant={dotOf(a)} label={dotLabel(a)} /></span>
-              <span {...stylex.props(u.truncate, t.body, styles.optTitle, open && !child && fw.title)} title={a.name || a.device}>{a.name || a.device}</span>
+              <span {...stylex.props(t.body, styles.optTitle, open && !child && fw.title)}>{a.name || a.device}</span>
               <span {...stylex.props(styles.time, t.caption)}>{dur((a.resolved_at ?? now) - a.opened)}</span>
               {/* Daftar < 24rem (1024px, ponsel): meta dua baris, status · waktu lalu dampak · eskalasi; daftar lebar: satu baris */}
               <span {...stylex.props(styles.optMeta)}>
@@ -381,7 +376,7 @@ export function AlarmSplit({ rows, all, selectedId, edit, now, search, listHeade
                 )}
               </span>
               {child && <span {...stylex.props(u.srOnly)}>terdampak oleh {parent ? parent.name || parent.device : 'alarm induk'}</span>}
-              {a.note && <span {...stylex.props(styles.optNote, u.truncate, t.caption)} title={a.note}>{a.note}</span>}
+              {a.note && <span {...stylex.props(styles.optNote, t.caption)}>{a.note}</span>}
             </span>
           </SplitOption>
         )

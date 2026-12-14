@@ -61,7 +61,8 @@ const styles = stylex.create({
     paddingBottom: { default: '0.625rem', ':nth-last-child(1)': 0 },
   },
   grow: { minWidth: 0, flex: 1 },
-  page: { display: 'flex', minHeight: 0, flexDirection: 'column', height: { default: null, [bp.lg]: '100%' } },
+  // Ponsel/tablet: kontrol setinggi 44px (target sentuh) walau peramban tidak melaporkan pointer kasar
+  page: { display: 'flex', minHeight: 0, flexDirection: 'column', height: { default: null, [bp.lg]: '100%' }, '--size-element-sm': { default: null, [bp.maxLg]: '44px' }, '--size-element-md': { default: null, [bp.maxLg]: '44px' }, '--size-element-lg': { default: null, [bp.maxLg]: '44px' } },
   scroll: { marginInline: '-0.25rem', overflowX: 'auto', paddingInline: '0.25rem', scrollbarWidth: 'none' },
   // Di bawah sm token jarak tab dirapatkan lokal (--spacing-3 Astryx)
   tabs: { width: 'max-content', minWidth: '100%', '--spacing-3': { default: null, [bp.maxSm]: '4px' } },
@@ -80,6 +81,9 @@ const styles = stylex.create({
     paddingBottom: { default: '1.5rem', [bp.sm]: '2rem' },
   },
   maintIn: { marginInline: 'auto', maxWidth: 1440 },
+  // Subjudul di luar PageHeader: PageHeader ringkas memotong subjudul di dua baris, padahal kalimatnya harus utuh
+  lede: { marginTop: '-0.5rem', maxWidth: '48rem', color: c.muted },
+  form: { maxWidth: '40rem' },
 })
 
 function toLocal(t: number) {
@@ -334,7 +338,7 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
         {rows.length === 0 ? (
           <EmptyState
             isCompact
-            icon={<EmptyFigure name="Cabinet" label="Cabinet: belum ada window maintenance" />}
+            icon={<EmptyFigure name="Cabinet" label="Cabinet: belum ada window maintenance" wideOnly />}
             title="Tidak ada maintenance"
             description="Window aktif dan terjadwal muncul di sini."
           />
@@ -371,7 +375,7 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
 
       {edit && (
         <Panel title="Buat window" subtitle="Durasi maksimal 7 hari">
-          <MaintForm />
+          <div {...stylex.props(styles.form)}><MaintForm /></div>
         </Panel>
       )}
     </div>
@@ -510,7 +514,6 @@ export default function Alarms({ id }: { id?: string }) {
           <PageHeader
             density="compact"
             title="Alarm & pemeliharaan"
-            subtitle="Daftar insiden dan penyebab utamanya. Alarm terbuka otomatis saat perangkat mati dan tertutup saat normal kembali."
             actions={
               // M5: selama alarm pertama belum tiba, angka diganti kerangka, bukan 0
               !initTried && now === 0 ? (
@@ -529,6 +532,7 @@ export default function Alarms({ id }: { id?: string }) {
               )
             }
           />
+          <p {...stylex.props(t.body, styles.lede)}>Daftar insiden dan penyebab utamanya. Alarm terbuka otomatis saat perangkat mati dan tertutup saat normal kembali.</p>
 
           {tab === 'aktif' && activeMaintWindows.length > 0 && (
             <div role="status">
@@ -569,7 +573,6 @@ export default function Alarms({ id }: { id?: string }) {
                       type="search"
                       label="Cari alarm"
                       isLabelHidden
-                      size="sm"
                       startIcon="search"
                       hasClear
                       value={q}
@@ -642,7 +645,6 @@ export default function Alarms({ id }: { id?: string }) {
                       type="search"
                       label="Cari riwayat alarm"
                       isLabelHidden
-                      size="sm"
                       startIcon="search"
                       hasClear
                       value={q}

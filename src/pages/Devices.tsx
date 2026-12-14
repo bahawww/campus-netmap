@@ -4,7 +4,6 @@
 import { Fragment, Suspense, lazy, useMemo, useRef, useState, type AnchorHTMLAttributes } from 'react'
 import { ArrowDown, ArrowUp, ChevronDown, Search, SlidersHorizontal, X } from '../icons'
 import { useAlarms } from '../alarms'
-import { BottomSheet } from '@astryxdesign/core/BottomSheet'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
@@ -17,7 +16,7 @@ import { ToggleButton } from '@astryxdesign/core/ToggleButton'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { colorVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex'
 import * as stylex from '@stylexjs/stylex'
-import { c } from '../styles/app.stylex'
+import { bp, c } from '../styles/app.stylex'
 import { t, fw, u } from '../styles/ui'
 import DeviceIcon from '../components/DeviceIcon'
 import { DeviceStatus, type DeviceStatusTone } from '../components/DeviceStatus'
@@ -67,7 +66,8 @@ const SORT_LABEL: Record<SortKey, string> = {
 
 const STATUS_VALS = ['all', 'up', 'warn', 'down', 'none'] as const
 const TYPE_VALS = ['router', 'switch', 'ap', 'server'] as const
-const STATUS_LABEL: Record<StatusFilter, string> = { all: 'Semua', up: 'Hidup', warn: 'Waspada', down: 'Mati', none: 'Tanpa data' }
+// Sama dengan kata di subjudul pita dan label status baris (Peringatan), supaya satu keadaan satu nama
+const STATUS_LABEL: Record<StatusFilter, string> = { all: 'Semua', up: 'Hidup', warn: 'Peringatan', down: 'Mati', none: 'Tanpa data' }
 // Nilai multi-pilih di URL dipisah koma: ?gedung=a,d
 const csv = (v: string) => v.split(',').filter(Boolean)
 const PORT_VALS = ['all', 'full'] as const
@@ -101,18 +101,23 @@ interface DeviceRow {
 }
 
 const styles = stylex.create({
-  header: { display: 'flex', flexDirection: 'column', gap: spacingVars['--spacing-2'] },
+  // Ponsel/tablet: kontrol setinggi 44px (target sentuh) walau peramban tidak melaporkan pointer kasar
+  header: { display: 'flex', flexDirection: 'column', gap: spacingVars['--spacing-2'], '--size-element-sm': { default: null, [bp.maxLg]: '44px' }, '--size-element-md': { default: null, [bp.maxLg]: '44px' }, '--size-element-lg': { default: null, [bp.maxLg]: '44px' } },
   chips: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: spacingVars['--spacing-1'] },
   chip: { display: 'inline-flex', alignItems: 'center', gap: 2, maxWidth: '100%' },
-  chipLabel: { display: 'inline-block', maxWidth: 190, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  // Nama gedung terpilih membungkus, tidak dipotong
+  chipLabel: { display: 'inline-block', whiteSpace: 'normal', textAlign: 'start', overflowWrap: 'anywhere' },
   sort: { marginInlineStart: 'auto' },
   popover: { padding: spacingVars['--spacing-2'] },
   toggle: { borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-border'] },
   toggleOn: { borderColor: colorVars['--color-accent'] },
-  sheet: { display: 'flex', flexDirection: 'column', gap: spacingVars['--spacing-4'], padding: spacingVars['--spacing-4'] },
+  // Panel filter ponsel: menyatu di kepala daftar (bukan lembar modal), dipisah garis rambut
+  sheet: {
+    display: 'flex', flexDirection: 'column', gap: spacingVars['--spacing-4'], paddingBlock: spacingVars['--spacing-3'],
+    borderTopWidth: 'var(--rule-w)', borderTopStyle: 'solid', borderTopColor: 'var(--rule-color)',
+  },
   sheetHead: { display: 'flex', alignItems: 'center', justifyContent: 'space-between' },
-  title: { fontSize: 16, fontWeight: 600, color: colorVars['--color-text-primary'] },
-  label: { fontSize: 12, color: colorVars['--color-text-secondary'], marginBlockEnd: spacingVars['--spacing-1'] },
+  label: { fontSize: 13, color: colorVars['--color-text-secondary'], marginBlockEnd: spacingVars['--spacing-2'] },
   titleRow: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '0.5rem' },
   titleText: { color: c.fg },
   count: { fontVariantNumeric: 'tabular-nums', color: c.muted },
@@ -122,7 +127,6 @@ const styles = stylex.create({
   mono: { fontFamily: 'var(--font-mono)' },
   dot: { marginInline: '0.375rem', color: c.subtle },
   err: { color: c.error },
-  foot: { position: 'sticky', bottom: 0, display: 'grid', paddingBlock: spacingVars['--spacing-2'], backgroundColor: colorVars['--color-background-surface'] },
 })
 
 export default function Devices({ id }: { id?: string }) {
@@ -261,6 +265,7 @@ export default function Devices({ id }: { id?: string }) {
   const activeCount = (activeTypes.length ? 1 : 0) + (activeBuildings.length ? 1 : 0) + (portFilter !== 'all' ? 1 : 0)
   const phone = usePhone()
   const [sheetOpen, setSheetOpen] = useState(false)
+  const ctl = phone ? 'lg' : 'sm' // ponsel: target sentuh >= 44px
 
   const resetFilters = () => {
     setStatusFilter('all')
@@ -337,7 +342,7 @@ export default function Devices({ id }: { id?: string }) {
       </div>
       <div {...stylex.props(styles.chips)}>
         {phone ? (
-          <Button size="sm" variant="secondary" label={activeCount ? `Filter ${activeCount}` : 'Filter'} icon={<SlidersHorizontal aria-hidden="true" size={16} />} onClick={() => setSheetOpen(true)} />
+          <Button size={ctl} variant="secondary" label={activeCount ? `Filter ${activeCount}` : 'Filter'} aria-expanded={sheetOpen} aria-controls="perangkat-filter" icon={<SlidersHorizontal aria-hidden="true" size={16} />} onClick={() => setSheetOpen(!sheetOpen)} />
         ) : (
           facets.map((f) => (
             <span key={f.key} {...stylex.props(styles.chip)}>
@@ -348,7 +353,7 @@ export default function Devices({ id }: { id?: string }) {
                 width={320}
                 content={<div {...stylex.props(styles.popover)}><FacetList label={f.key} options={f.options} selected={f.selected} onChange={f.set} /></div>}
               >
-                <Button size="sm" variant={f.selected.length ? 'secondary' : 'ghost'} label={chipText(f)} endContent={<ChevronDown aria-hidden="true" size={16} />}>
+                <Button size="sm" variant="secondary" label={chipText(f)} endContent={<ChevronDown aria-hidden="true" size={16} />}>
                   <span {...stylex.props(styles.chipLabel)}>{chipText(f)}</span>
                 </Button>
               </Popover>
@@ -359,7 +364,7 @@ export default function Devices({ id }: { id?: string }) {
         {phone && facets.filter((f) => f.selected.length).map((f) => (
           <span key={f.key} {...stylex.props(styles.chip)}>
             <span {...stylex.props(styles.chipLabel)}>{chipText(f)}</span>
-            {removeButton(f.key, () => f.set([]))}
+            <IconButton size="lg" variant="ghost" label={`Hapus saringan ${f.key}`} icon={<X aria-hidden="true" size={16} />} onClick={() => f.set([])} />
           </span>
         ))}
         {!phone && (
@@ -383,20 +388,11 @@ export default function Devices({ id }: { id?: string }) {
           {(activeCount > 0 || statusFilter !== 'all' || !!kw) && <Button size="sm" variant="ghost" label="Hapus semua" onClick={resetFilters} />}
         </div>
       )}
-      {phone && (
-        <BottomSheet isOpen={sheetOpen} onOpenChange={setSheetOpen} label="Filter" height="tall">
-          <div {...stylex.props(styles.sheet)}>
+      {phone && sheetOpen && (
+        <div id="perangkat-filter" role="region" aria-label="Filter perangkat" {...stylex.props(styles.sheet)}>
             <div {...stylex.props(styles.sheetHead)}>
-              <h2 {...stylex.props(styles.title)}>Filter</h2>
-              <Button size="sm" variant="ghost" label="Reset" onClick={resetFilters} />
-            </div>
-            <div>
-              <p {...stylex.props(styles.label)}>Status</p>
-              <div {...stylex.props(styles.chips)}>
-                {segments.map((v) => (
-                  <ToggleButton key={v} size="sm" xstyle={[styles.toggle, statusFilter === v && styles.toggleOn]} label={`${STATUS_LABEL[v]} ${statusCount[v]}`} isPressed={statusFilter === v} onPressedChange={() => setStatusFilter(v)} />
-                ))}
-              </div>
+              <span {...stylex.props(t.body, fw.title, styles.titleText)}>Filter</span>
+              <Button size={ctl} variant="ghost" label="Reset" onClick={resetFilters} />
             </div>
             <div>
               <p {...stylex.props(styles.label)}>Jenis</p>
@@ -404,7 +400,7 @@ export default function Devices({ id }: { id?: string }) {
                 {typeOptions.map((o) => {
                   const on = activeTypes.includes(o.value)
                   return (
-                    <ToggleButton key={o.value} size="sm" xstyle={[styles.toggle, on && styles.toggleOn]} label={`${o.label} ${o.total}`} isPressed={on} isDisabled={!o.total && !on}
+                    <ToggleButton key={o.value} size={ctl} xstyle={[styles.toggle, on && styles.toggleOn]} label={`${o.label} ${o.total}`} isPressed={on} isDisabled={!o.total && !on}
                       onPressedChange={() => setTypeFilter((on ? activeTypes.filter((t) => t !== o.value) : [...activeTypes, o.value]).join(','))} />
                   )
                 })}
@@ -418,17 +414,14 @@ export default function Devices({ id }: { id?: string }) {
               <p {...stylex.props(styles.label)}>Urutkan</p>
               <div {...stylex.props(styles.chips)}>
                 {SORT_VALS.map((k) => (
-                  <ToggleButton key={k} size="sm" xstyle={[styles.toggle, sortBy === k && styles.toggleOn]} label={SORT_LABEL[k]} isPressed={sortBy === k} onPressedChange={() => setSort(k)} />
+                  <ToggleButton key={k} size={ctl} xstyle={[styles.toggle, sortBy === k && styles.toggleOn]} label={SORT_LABEL[k]} isPressed={sortBy === k} onPressedChange={() => setSort(k)} />
                 ))}
-                <IconButton size="sm" variant="secondary" label={sortDir === 'asc' ? 'Urutan naik, ganti ke turun' : 'Urutan turun, ganti ke naik'} icon={sortArrow} onClick={() => setSortDir(sortDir === 'asc' ? 'desc' : 'asc')} />
+                <IconButton size={ctl} variant="secondary" label={sortDir === 'asc' ? 'Urutan naik, ganti ke turun' : 'Urutan turun, ganti ke naik'} icon={sortArrow} onClick={() => setSortDir(sortDir === 'asc' ? 'desc' : 'asc')} />
               </div>
             </div>
             {portCheckbox}
-            <div {...stylex.props(styles.foot)}>
-              <Button variant="primary" label={`Tampilkan ${rows.length} perangkat`} onClick={() => setSheetOpen(false)} />
-            </div>
-          </div>
-        </BottomSheet>
+            <Button size={ctl} variant="primary" label={`Tampilkan ${rows.length} perangkat`} onClick={() => setSheetOpen(false)} />
+        </div>
       )}
     </div>
   )
@@ -499,7 +492,7 @@ export default function Devices({ id }: { id?: string }) {
             as={id ? 'h2' : 'h1'}
             density="compact"
             title="Perangkat"
-            subtitle={data ? [`${counts.up} online`, `${counts.down} mati`, warn ? `${warn} peringatan anomali` : ''].filter(Boolean).join(' · ') : undefined}
+            subtitle={data ? [`${counts.up} hidup`, `${counts.down} mati`, warn ? `${warn} peringatan` : ''].filter(Boolean).join(' · ') : undefined}
           />
         }
         listLabel="Daftar perangkat"

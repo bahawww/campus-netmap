@@ -1,5 +1,5 @@
 // Daftar faset multi-pilih (Dropdown R): cari, kelompok Dipilih/Lainnya, centang, jumlah mati, "Hanya ini".
-// Berlaku langsung; dipakai di popover chip (desktop) dan di bottom sheet (ponsel).
+// Berlaku langsung; dipakai di popover chip (desktop) dan di panel filter menyatu (ponsel).
 import { useState, type KeyboardEvent } from 'react'
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
 import { TextInput } from '@astryxdesign/core/TextInput'
@@ -42,6 +42,7 @@ const styles = stylex.create({
     borderWidth: 0,
     cursor: 'pointer',
     paddingInline: spacingVars['--spacing-1'],
+    alignSelf: { default: null, '@media (pointer: coarse)': 'stretch' }, // setinggi baris 44px di layar sentuh
   },
   count: { fontSize: 12, fontVariantNumeric: 'tabular-nums', color: colorVars['--color-text-secondary'], whiteSpace: 'nowrap' },
   down: { color: colorVars['--color-error'], marginInlineEnd: spacingVars['--spacing-1'] },

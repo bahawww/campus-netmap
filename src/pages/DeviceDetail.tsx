@@ -290,7 +290,7 @@ function ActiveAlarmBanner({ id }: { id: string }) {
   const actions = (
     <span {...stylex.props(styles.alarmActs)}>
       {open && canEdit(role) && <Button size="sm" variant="primary" label="Tangani" onClick={handleAck} />}
-      <Button size="sm" variant="secondary" label="Buka di Alarm" href="/alarm" as={SpaLink} />
+      <Button size="sm" variant="secondary" label="Buka di Alarm" href={`/alarm/${alarm.id}`} as={SpaLink} />
     </span>
   )
 
@@ -339,8 +339,8 @@ function Why({ d }: { d: Detail }) {
         height={200}
         marker={{ index: a.markerIndex, label: `Terdeteksi ${a.labels[a.markerIndex]}` }}
         series={[
-          { name: 'Nilai', values: a.series, tone: 'accent', label: `Nilai ${a.series[a.series.length - 1]} ${a.unit}` },
-          { name: 'Baseline', values: a.baselineSeries, tone: 'neutral', label: `Baseline ${a.baselineSeries[a.baselineSeries.length - 1]} ${a.unit}` },
+          { name: 'Nilai', values: a.series, tone: 'accent', label: `Nilai ${num(a.series[a.series.length - 1] ?? 0, 1)} ${a.unit}` },
+          { name: 'Baseline', values: a.baselineSeries, tone: 'neutral', label: `Baseline ${num(a.baselineSeries[a.baselineSeries.length - 1] ?? 0, 1)} ${a.unit}` },
         ]}
       />
       <div {...stylex.props(styles.whyBody, ut.ruleT)}>
