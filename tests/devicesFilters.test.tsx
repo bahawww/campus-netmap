@@ -31,7 +31,8 @@ describe('Dropdown R: filter perangkat', () => {
     render(<Devices />)
     expect(listed()).toEqual(['ap-1', 'ap-2'])
     const seg = screen.getByRole('radiogroup', { name: 'Saring status' })
-    expect(within(seg).getByRole('radio', { name: /Semua\s*2/ })).toBeTruthy()
+    // Semua tanpa angka: totalnya sudah ada di 'N dari M' di kepala daftar
+    expect(within(seg).getByRole('radio', { name: 'Semua' })).toBeTruthy()
     expect(within(seg).getByRole('radio', { name: /Mati\s*1/ })).toBeTruthy()
   })
 
@@ -68,7 +69,7 @@ describe('Dropdown R: filter perangkat', () => {
       expect(toggle.getAttribute('aria-expanded')).toBe('true')
       expect(screen.getByRole('region', { name: 'Filter perangkat' })).toBeTruthy()
       expect(screen.queryByRole('dialog')).toBeNull()
-      act(() => { fireEvent.click(screen.getByRole('button', { name: 'Tampilkan 4 perangkat' })) })
+      act(() => { fireEvent.click(screen.getByRole('button', { name: 'Selesai' })) })
       expect(screen.queryByRole('region', { name: 'Filter perangkat' })).toBeNull()
     } finally { window.matchMedia = real }
   })

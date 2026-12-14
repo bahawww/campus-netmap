@@ -50,7 +50,8 @@ const styles = stylex.create({
   keys: { display: { default: 'inline', '@media (pointer: coarse)': 'none' } },
 })
 
-export function FacetList({ label, options, selected, onChange }: { label: string; options: FacetOption[]; selected: string[]; onChange: (next: string[]) => void }) {
+// inline: di dalam panel (bukan popover) tanpa kaki petunjuk; panel sendiri yang menjelaskan cara menutup
+export function FacetList({ label, options, selected, onChange, inline = false }: { label: string; options: FacetOption[]; selected: string[]; onChange: (next: string[]) => void; inline?: boolean }) {
   const [kw, setKw] = useState('')
   // Kelompok dibekukan saat dibuka: baris tidak berpindah tempat (dan fokus tidak hilang) saat dicentang
   const [pinned] = useState(() => new Set(selected))
@@ -71,7 +72,8 @@ export function FacetList({ label, options, selected, onChange }: { label: strin
 
   return (
     <div {...stylex.props(styles.root)} onKeyDown={move}>
-      <TextInput
+      {/* Pencarian hanya bila daftarnya panjang; 4 jenis atau 3 tingkat cukup dipindai mata */}
+      {options.length > 6 && <TextInput
         type="search"
         label={`Cari ${label.toLowerCase()}`}
         isLabelHidden
@@ -80,22 +82,26 @@ export function FacetList({ label, options, selected, onChange }: { label: strin
         value={kw}
         onChange={setKw}
         size="sm"
-      />
+      />}
       <div {...stylex.props(styles.list)} role="group" aria-label={label}>
         {groups.map((g) => (
           <div key={g.title}>
             {pinned.size > 0 && <p {...stylex.props(styles.group)}>{g.title}</p>}
             {g.items.map((o) => {
               const on = selected.includes(o.value)
+              const disabled = o.total === 0 && !on
+              const toggle = (checked: boolean) => onChange(checked ? [...selected, o.value] : selected.filter((v) => v !== o.value))
               return (
-                <div key={o.value} {...stylex.props(styles.row, stylex.defaultMarker())}>
+                // Seluruh baris (44px di layar sentuh) ikut mencentang, bukan hanya kotak dan label 24px; tombol di dalamnya tetap bekerja sendiri
+                <div key={o.value} {...stylex.props(styles.row, stylex.defaultMarker())}
+                  onClick={(e) => { if (!disabled && !(e.target as Element).closest('button,input,label')) toggle(!on) }}>
                   <div {...stylex.props(styles.name)}>
                     <CheckboxInput
                       label={o.label}
                       size="sm"
                       value={on}
-                      isDisabled={o.total === 0 && !on}
-                      onChange={(checked) => onChange(checked ? [...selected, o.value] : selected.filter((v) => v !== o.value))}
+                      isDisabled={disabled}
+                      onChange={toggle}
                     />
                   </div>
                   {(o.total ?? 0) > 0 && (
@@ -114,10 +120,12 @@ export function FacetList({ label, options, selected, onChange }: { label: strin
         ))}
         {!groups.length && <p {...stylex.props(styles.group)}>Tidak ada yang cocok.</p>}
       </div>
-      <p {...stylex.props(styles.foot)}>
-        <span {...stylex.props(styles.keys)}>↑↓ pindah · Spasi pilih · Esc tutup</span>
-        <span>Langsung berlaku</span>
-      </p>
+      {!inline && (
+        <p {...stylex.props(styles.foot)}>
+          <span {...stylex.props(styles.keys)}>↑↓ pindah · Spasi pilih · Esc tutup</span>
+          <span>Langsung berlaku</span>
+        </p>
+      )}
     </div>
   )
 }

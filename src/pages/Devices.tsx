@@ -1,7 +1,7 @@
 // Inventaris perangkat (/perangkat, /perangkat/:id): panel terbelah. Kiri daftar dengan faset tersinkron URL (status, jenis
 // termasuk Server, gedung, port, pencarian, urutan), kanan detail perangkat terpilih (DeviceDetail). Status live dari
 // useDataStore + useLiveDevices; metrik dari /api/metrics.
-import { Fragment, Suspense, lazy, useMemo, useRef, useState, type AnchorHTMLAttributes } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useRef, useState, type AnchorHTMLAttributes } from 'react'
 import { ArrowDown, ArrowUp, ChevronDown, Search, SlidersHorizontal, X } from '../icons'
 import { useAlarms } from '../alarms'
 import { Banner } from '@astryxdesign/core/Banner'
@@ -12,9 +12,8 @@ import { IconButton } from '@astryxdesign/core/IconButton'
 import { DropdownMenu } from '@astryxdesign/core/DropdownMenu'
 import { Popover } from '@astryxdesign/core/Popover'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
-import { ToggleButton } from '@astryxdesign/core/ToggleButton'
 import { TextInput } from '@astryxdesign/core/TextInput'
-import { colorVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex'
+import { spacingVars } from '@astryxdesign/core/theme/tokens.stylex'
 import * as stylex from '@stylexjs/stylex'
 import { c } from '../styles/app.stylex'
 import { STATUS_LABEL as STATUS } from '../labels'
@@ -22,7 +21,7 @@ import { t, fw, u } from '../styles/ui'
 import DeviceIcon from '../components/DeviceIcon'
 import { DeviceStatus, type DeviceStatusTone } from '../components/DeviceStatus'
 import { PageHeader } from '../components/PageHeader'
-import { ListRow, Meta } from '../components/Row'
+import { ListRow } from '../components/Row'
 import { ListSkeleton, SplitEmpty, SplitOption, SplitPane } from '../components/SplitPane'
 import { PanelSkeleton } from '../components/Skeletons'
 import { DataState } from '../components/DataState'
@@ -102,30 +101,31 @@ interface DeviceRow {
 }
 
 const styles = stylex.create({
-  // Ponsel/tablet: kontrol setinggi 44px (target sentuh) walau peramban tidak melaporkan pointer kasar
   header: { display: 'flex', flexDirection: 'column', gap: spacingVars['--spacing-2'] },
   chips: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: spacingVars['--spacing-1'] },
-  chip: { display: 'inline-flex', alignItems: 'center', gap: 2, maxWidth: '100%' },
+  chip: { display: 'inline-flex', alignItems: 'center', gap: spacingVars['--spacing-1'], maxWidth: '100%' },
   // Nama gedung terpilih membungkus, tidak dipotong
   chipLabel: { display: 'inline-block', whiteSpace: 'normal', textAlign: 'start', overflowWrap: 'anywhere' },
-  sort: { marginInlineStart: 'auto' },
+  sort: { marginInlineStart: 'auto', flexShrink: 0 },
+  // Segmen status selebar isinya (tidak pernah memotong "Peringatan 3"); bila lebih lebar dari daftar, digeser horizontal
+  seg: { width: '100%', fontVariantNumeric: 'tabular-nums' },
   popover: { padding: spacingVars['--spacing-2'] },
-  toggle: { borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-border'] },
-  toggleOn: { borderColor: colorVars['--color-accent'] },
   // Panel filter ponsel: menyatu di kepala daftar (bukan lembar modal), dipisah garis rambut
   sheet: {
     display: 'flex', flexDirection: 'column', gap: spacingVars['--spacing-4'], paddingBlock: spacingVars['--spacing-3'],
     borderTopWidth: 'var(--rule-w)', borderTopStyle: 'solid', borderTopColor: 'var(--rule-color)',
   },
   sheetHead: { display: 'flex', alignItems: 'center', justifyContent: 'space-between' },
-  label: { fontSize: 13, color: colorVars['--color-text-secondary'], marginBlockEnd: spacingVars['--spacing-2'] },
+  label: { color: c.muted, marginBlockEnd: spacingVars['--spacing-2'] },
   titleRow: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '0.5rem' },
   titleText: { color: c.fg },
   count: { fontVariantNumeric: 'tabular-nums', color: c.muted },
-  actions: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' },
+  actions: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' },
   state: { marginInline: 'var(--split-x)', marginBlock: '0.75rem' },
   pad: { paddingInline: 'var(--split-x)', paddingBlock: '0.75rem' },
-  mono: { fontFamily: 'var(--font-mono)' },
+  mono: { fontFamily: 'var(--font-mono)', whiteSpace: 'nowrap' },
+  // Meta baris: IP lalu gedung · lantai; lokasi panjang turun ke baris kedua utuh, tidak dipotong
+  meta: { color: c.muted, overflowWrap: 'anywhere' },
   dot: { marginInline: '0.375rem', color: c.subtle },
   err: { color: c.error },
 })
@@ -266,7 +266,17 @@ export default function Devices({ id }: { id?: string }) {
   const activeCount = (activeTypes.length ? 1 : 0) + (activeBuildings.length ? 1 : 0) + (portFilter !== 'all' ? 1 : 0)
   const phone = usePhone()
   const [sheetOpen, setSheetOpen] = useState(false)
-  const ctl = phone ? 'lg' : 'sm' // ponsel: target sentuh >= 44px
+  const filterBtn = useRef<HTMLButtonElement>(null)
+  // Panel filter ponsel ditutup: fokus kembali ke tombol yang membukanya, bukan ke <body>
+  const closeSheet = () => { setSheetOpen(false); requestAnimationFrame(() => filterBtn.current?.focus()) }
+  // Escape menutup panel dari mana pun fokusnya (termasuk tombol Filter sendiri)
+  useEffect(() => {
+    if (!sheetOpen) return
+    // Escape di menu urut cukup menutup menunya, panel tetap terbuka
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented && !(e.target as Element | null)?.closest?.('[role=menu]')) { e.preventDefault(); closeSheet() } }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [sheetOpen])
 
   const resetFilters = () => {
     setStatusFilter('all')
@@ -305,9 +315,22 @@ export default function Devices({ id }: { id?: string }) {
   ]
   const chipText = (f: (typeof facets)[number]) => (f.selected.length ? `${f.key}: ${f.options.filter((o) => f.selected.includes(o.value)).map((o) => o.label).join(', ')}` : f.key)
   const removeButton = (label: string, onClick: () => void) => (
-    <IconButton size="sm" variant="ghost" label={`Hapus saringan ${label}`} icon={<X aria-hidden="true" size={14} />} onClick={onClick} />
+    <IconButton size="sm" variant="ghost" label={`Hapus saringan ${label}`} icon={<X aria-hidden="true" size={16} />} onClick={onClick} />
   )
   const sortArrow = sortDir === 'asc' ? <ArrowUp aria-hidden="true" size={16} /> : <ArrowDown aria-hidden="true" size={16} />
+  // Satu kontrol urut untuk desktop dan panel filter ponsel (di ponsel tampil sebagai pil netral seperti chip filter)
+  const sortMenu = (
+    <DropdownMenu
+      button={{ size: 'md', variant: phone ? 'secondary' : 'ghost', label: `Urut: ${SORT_LABEL[sortBy]}, ${sortDir === 'asc' ? 'naik' : 'turun'}`, icon: sortArrow, children: SORT_LABEL[sortBy] }}
+      alignment={phone ? 'start' : 'end'}
+      items={[
+        ...SORT_VALS.map((k) => ({ id: k, label: SORT_LABEL[k], endContent: k === sortBy ? <span aria-label="dipakai">✓</span> : undefined, onClick: () => setSort(k) })),
+        { type: 'divider' as const },
+        { id: 'asc', label: 'Naik', endContent: sortDir === 'asc' ? <span aria-label="dipakai">✓</span> : undefined, onClick: () => setSortDir('asc') },
+        { id: 'desc', label: 'Turun', endContent: sortDir === 'desc' ? <span aria-label="dipakai">✓</span> : undefined, onClick: () => setSortDir('desc') },
+      ]}
+    />
+  )
   // "Tanpa data" hanya muncul bila memang ada, supaya segmen tetap muat
   const segments = STATUS_VALS.filter((v) => v !== 'none' || statusCount.none > 0 || statusFilter === 'none')
   const portCheckbox = <CheckboxInput label="Port hampir penuh" value={portFilter === 'full'} onChange={(on) => setPortFilter(on ? 'full' : 'all')} />
@@ -334,16 +357,14 @@ export default function Devices({ id }: { id?: string }) {
         onChange={setQ}
         onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); nav.focusList() } }}
       />
-      <div className="nm-scroll-fade-x">
-        <SegmentedControl label="Saring status" value={statusFilter} onChange={(v) => setStatusFilter(v as StatusFilter)} size="sm" layout={phone ? 'hug' : 'fill'}>
-          {segments.map((v) => (
-            <SegmentedControlItem key={v} value={v} label={`${FILTER_LABEL[v]} ${statusCount[v]}`} />
-          ))}
-        </SegmentedControl>
-      </div>
+      <SegmentedControl label="Saring status" value={statusFilter} onChange={(v) => setStatusFilter(v as StatusFilter)} size="sm" layout="fill" xstyle={styles.seg}>
+        {segments.map((v) => (
+          <SegmentedControlItem key={v} value={v} label={v === 'all' ? FILTER_LABEL[v] : `${FILTER_LABEL[v]} ${statusCount[v]}`} />
+        ))}
+      </SegmentedControl>
       <div {...stylex.props(styles.chips)}>
         {phone ? (
-          <Button size={ctl} variant="secondary" label={activeCount ? `Filter ${activeCount}` : 'Filter'} aria-expanded={sheetOpen} aria-controls="perangkat-filter" icon={<SlidersHorizontal aria-hidden="true" size={16} />} onClick={() => setSheetOpen(!sheetOpen)} />
+          <Button ref={filterBtn} size="md" variant="secondary" label={activeCount ? `Filter ${activeCount}` : 'Filter'} aria-expanded={sheetOpen} aria-controls="perangkat-filter" icon={<SlidersHorizontal aria-hidden="true" size={16} />} onClick={() => setSheetOpen(!sheetOpen)} />
         ) : (
           facets.map((f) => (
             <span key={f.key} {...stylex.props(styles.chip)}>
@@ -354,7 +375,7 @@ export default function Devices({ id }: { id?: string }) {
                 width={320}
                 content={<div {...stylex.props(styles.popover)}><FacetList label={f.key} options={f.options} selected={f.selected} onChange={f.set} /></div>}
               >
-                <Button size="sm" variant="secondary" label={chipText(f)} endContent={<ChevronDown aria-hidden="true" size={16} />}>
+                <Button size="md" variant="secondary" label={chipText(f)} endContent={<ChevronDown aria-hidden="true" size={16} />}>
                   <span {...stylex.props(styles.chipLabel)}>{chipText(f)}</span>
                 </Button>
               </Popover>
@@ -362,66 +383,44 @@ export default function Devices({ id }: { id?: string }) {
             </span>
           ))
         )}
+        {/* Hanya bila 2+ saringan aktif: satu saringan sudah punya tombol hapusnya sendiri (×, Semua, hapus pencarian) */}
+        {!phone && activeCount + (statusFilter !== 'all' ? 1 : 0) + (kw ? 1 : 0) >= 2 && <Button size="md" variant="ghost" label="Hapus semua" onClick={resetFilters} />}
         {phone && facets.filter((f) => f.selected.length).map((f) => (
           <span key={f.key} {...stylex.props(styles.chip)}>
             <span {...stylex.props(styles.chipLabel)}>{chipText(f)}</span>
-            <IconButton size="lg" variant="ghost" label={`Hapus saringan ${f.key}`} icon={<X aria-hidden="true" size={16} />} onClick={() => f.set([])} />
+            <IconButton size="md" variant="ghost" label={`Hapus saringan ${f.key}`} icon={<X aria-hidden="true" size={16} />} onClick={() => f.set([])} />
           </span>
         ))}
-        {!phone && (
-          <span {...stylex.props(styles.sort)}>
-            <DropdownMenu
-              button={{ size: 'sm', variant: 'ghost', label: `Urut: ${SORT_LABEL[sortBy]}, ${sortDir === 'asc' ? 'naik' : 'turun'}`, icon: sortArrow, children: SORT_LABEL[sortBy] }}
-              alignment="end"
-              items={[
-                ...SORT_VALS.map((k) => ({ id: k, label: SORT_LABEL[k], endContent: k === sortBy ? <span aria-label="dipakai">✓</span> : undefined, onClick: () => setSort(k) })),
-                { type: 'divider' as const },
-                { id: 'asc', label: 'Naik', endContent: sortDir === 'asc' ? <span aria-label="dipakai">✓</span> : undefined, onClick: () => setSortDir('asc') },
-                { id: 'desc', label: 'Turun', endContent: sortDir === 'desc' ? <span aria-label="dipakai">✓</span> : undefined, onClick: () => setSortDir('desc') },
-              ]}
-            />
-          </span>
-        )}
       </div>
       {!phone && (
         <div {...stylex.props(styles.actions)}>
           {portCheckbox}
-          {(activeCount > 0 || statusFilter !== 'all' || !!kw) && <Button size="sm" variant="ghost" label="Hapus semua" onClick={resetFilters} />}
+          <span {...stylex.props(styles.sort)}>
+            {sortMenu}
+          </span>
         </div>
       )}
       {phone && sheetOpen && (
         <div id="perangkat-filter" role="region" aria-label="Filter perangkat" {...stylex.props(styles.sheet)}>
             <div {...stylex.props(styles.sheetHead)}>
               <span {...stylex.props(t.body, fw.title, styles.titleText)}>Filter</span>
-              <Button size={ctl} variant="ghost" label="Reset" onClick={resetFilters} />
+              <Button size="md" variant="ghost" label="Reset" onClick={resetFilters} />
             </div>
             <div>
-              <p {...stylex.props(styles.label)}>Jenis</p>
-              <div {...stylex.props(styles.chips)}>
-                {typeOptions.map((o) => {
-                  const on = activeTypes.includes(o.value)
-                  return (
-                    <ToggleButton key={o.value} size={ctl} xstyle={[styles.toggle, on && styles.toggleOn]} label={`${o.label} ${o.total}`} isPressed={on} isDisabled={!o.total && !on}
-                      onPressedChange={() => setTypeFilter((on ? activeTypes.filter((t) => t !== o.value) : [...activeTypes, o.value]).join(','))} />
-                  )
-                })}
-              </div>
+              <p {...stylex.props(t.caption, styles.label)}>Jenis</p>
+              <FacetList inline label="Jenis" options={typeOptions} selected={activeTypes} onChange={(v) => setTypeFilter(v.join(','))} />
             </div>
             <div>
-              <p {...stylex.props(styles.label)}>Gedung</p>
-              <FacetList label="Gedung" options={buildingOptions} selected={activeBuildings} onChange={(v) => setBuildingFilter(v.join(','))} />
+              <p {...stylex.props(t.caption, styles.label)}>Gedung</p>
+              <FacetList inline label="Gedung" options={buildingOptions} selected={activeBuildings} onChange={(v) => setBuildingFilter(v.join(','))} />
             </div>
             <div>
-              <p {...stylex.props(styles.label)}>Urutkan</p>
-              <div {...stylex.props(styles.chips)}>
-                {SORT_VALS.map((k) => (
-                  <ToggleButton key={k} size={ctl} xstyle={[styles.toggle, sortBy === k && styles.toggleOn]} label={SORT_LABEL[k]} isPressed={sortBy === k} onPressedChange={() => setSort(k)} />
-                ))}
-                <IconButton size={ctl} variant="secondary" label={sortDir === 'asc' ? 'Urutan naik, ganti ke turun' : 'Urutan turun, ganti ke naik'} icon={sortArrow} onClick={() => setSortDir(sortDir === 'asc' ? 'desc' : 'asc')} />
-              </div>
+              <p {...stylex.props(t.caption, styles.label)}>Urutkan</p>
+              {sortMenu}
             </div>
             {portCheckbox}
-            <Button size={ctl} variant="primary" label={`Tampilkan ${rows.length} perangkat`} onClick={() => setSheetOpen(false)} />
+            {/* Saringan langsung berlaku (FacetList): tombol ini hanya menutup panel */}
+            <Button size="md" variant="primary" label="Selesai" onClick={closeSheet} />
         </div>
       )}
     </div>
@@ -463,14 +462,12 @@ export default function Devices({ id }: { id?: string }) {
             title={d.name}
             emphasis={d.st === 'down'}
             meta={
-              <Meta
-                items={[
-                  <Fragment key="ip"><span {...stylex.props(styles.mono)}>{d.ip || 'tanpa IP'}</span></Fragment>,
-                  // gedung + lantai satu item terakhir: nama gedung panjang ikut terpotong, bukan meluber
-                  <Fragment key="at">{d.buildingName}{d.floorName && <><span aria-hidden="true" {...stylex.props(styles.dot)}>·</span>{d.floorName}</>}</Fragment>,
-                ]}
-                lastTitle={d.location}
-              />
+              <span {...stylex.props(t.caption, styles.meta)}>
+                <span {...stylex.props(styles.mono)}>{d.ip || 'tanpa IP'}</span>
+                <span aria-hidden="true" {...stylex.props(styles.dot)}>·</span>
+                {d.buildingName}
+                {d.floorName && <><span aria-hidden="true" {...stylex.props(styles.dot)}>·</span>{d.floorName}</>}
+              </span>
             }
             trail={<DeviceStatus tone={d.statusTone} />}
             trailSub={

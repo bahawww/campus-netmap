@@ -55,7 +55,7 @@ const styles = stylex.create({
   accent: { color: c.accent },
   num: { fontVariantNumeric: 'tabular-nums' },
   mono: { fontFamily: 'var(--font-mono)' },
-  mapBox: { position: 'relative', height: 220, overflow: 'hidden', borderRadius: r.ctl, borderWidth: 1, borderStyle: 'solid', borderColor: c.border, backgroundColor: c.surface },
+  mapBox: { position: 'relative', height: 220, overflow: 'hidden', borderRadius: r.tile, borderWidth: 'var(--rule-w)', borderStyle: 'solid', borderColor: c.hairline, backgroundColor: c.surface },
   m3: { margin: '0.75rem' },
   full: { height: '100%', width: '100%' },
   noPos: { display: 'flex', height: '100%', alignItems: 'center', justifyContent: 'center', padding: '1rem', textAlign: 'center', color: c.muted },
@@ -78,23 +78,23 @@ const styles = stylex.create({
   container: { containerType: 'inline-size' },
   table: { display: { default: 'none', '@container (width >= 36rem)': 'block' } },
   cards: { display: { default: null, '@container (width >= 36rem)': 'none' } },
-  cardList: { marginBlock: '-0.625rem' },
-  portRow: { paddingBlock: '0.625rem' },
+  cardList: { marginBlock: '-0.75rem' },
+  portRow: { paddingBlock: '0.75rem' },
   more: { paddingTop: '0.75rem' },
   recRow: { display: 'flex', alignItems: 'flex-start', gap: '0.75rem' },
-  recNum: { display: 'flex', width: '1.5rem', height: '1.5rem', flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderRadius: r.chip, borderWidth: 1, borderStyle: 'solid', borderColor: c.border, color: c.fg, fontVariantNumeric: 'tabular-nums' },
+  recNum: { display: 'flex', width: '1.5rem', height: '1.5rem', flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderRadius: r.pill, borderWidth: 'var(--rule-w)', borderStyle: 'solid', borderColor: c.borderStrong, color: c.fg, fontVariantNumeric: 'tabular-nums' },
   recBody: { display: 'flex', minWidth: 0, flexDirection: 'column' },
   skelWrap: { display: 'flex', flexDirection: 'column', gap: '1rem' },
   skelHead: { display: 'flex', flexDirection: 'column', gap: '0.5rem' },
-  skelGrid: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 1 },
-  // Ponsel/tablet: kontrol setinggi 44px (target sentuh) walau peramban tidak melaporkan pointer kasar
-  frame: { marginInline: 'auto', display: 'flex', width: '100%', maxWidth: 960, flexDirection: 'column', gap: '1rem', padding: { default: '1rem', [bp.sm]: '1.5rem' } },
-  titleRow: { display: 'inline-flex', minWidth: 0, alignItems: 'center', gap: '0.625rem' },
+  skelGrid: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '0.75rem' },
+  // Tepi isi sejajar dengan pita dan daftar (--split-x), bukan 16/24 sendiri
+  frame: { marginInline: 'auto', display: 'flex', width: '100%', maxWidth: 960, flexDirection: 'column', gap: '1rem', paddingInline: 'var(--split-x)', paddingBlock: { default: '1rem', [bp.sm]: '1.5rem' } },
+  titleRow: { display: 'inline-flex', minWidth: 0, alignItems: 'center', gap: '0.5rem' },
   titleIcon: { width: '1.25rem', height: '1.25rem', flexShrink: 0 },
   titleName: { minWidth: 0, overflowWrap: 'break-word' },
   sub: { display: 'flex', minWidth: 0, flexWrap: 'wrap', alignItems: 'center', columnGap: '0.75rem', rowGap: '0.25rem' },
-  ip: { display: 'inline-flex', flexShrink: 0, alignItems: 'center', gap: '0.25rem', borderRadius: r.ctl, backgroundColor: c.surface, paddingBlock: '0.125rem', paddingRight: '0.125rem', paddingLeft: '0.5rem', fontFamily: 'var(--font-mono)', color: c.fg },
-  subMeta: { flex: 1, flexWrap: { default: null, [bp.maxSm]: 'wrap' } },
+  ip: { display: 'inline-flex', flexShrink: 0, alignItems: 'center', gap: '0.25rem', borderRadius: r.ctl, backgroundColor: c.surface, paddingBlock: '0.25rem', paddingRight: '0.25rem', paddingLeft: '0.5rem', fontFamily: 'var(--font-mono)', color: c.fg },
+  subMeta: { flex: '1 1 12rem', minWidth: 0, color: c.muted },
   anomalyOk: { borderRadius: r.card, backgroundColor: c.surface, paddingInline: '1rem', paddingBlock: '0.75rem' },
 })
 
@@ -223,7 +223,7 @@ function Location({ id, d }: { id: string; d: Detail }) {
             xstyle={styles.m3}
             skeleton={
               <div role="status" aria-label="Memuat lokasi peta" {...stylex.props(styles.full)}>
-                <Skeleton height="100%" radius={2} />
+                <Skeleton height="100%" radius={3} />
                 <span {...stylex.props(ut.srOnly)}>Memuat lokasi peta…</span>
               </div>
             }
@@ -268,7 +268,7 @@ function PortSummary({ id, name }: { id: string; name: string }) {
   )
 }
 
-function ActiveAlarmBanner({ id }: { id: string }) {
+function ActiveAlarmBanner({ id, recovered }: { id: string; recovered: boolean }) {
   const alarms = useAlarms((s) => s.active)
   const role = useMe((s) => s.role)
   const alarm = alarms.find((a) => a.device === id && a.state !== 'resolved')
@@ -286,7 +286,12 @@ function ActiveAlarmBanner({ id }: { id: string }) {
 
   // Gagal ditampilkan inline di bawah status; toast + Coba lagi tetap dari watch() di alarms.ts
   const failed = pend?.status === 'failed'
-  const title = open ? 'Alarm terbuka' : alarm.suppressed ? 'Diredam pemeliharaan' : `Ditangani${alarm.ack_by ? ` oleh ${alarm.ack_by}` : ''}`
+  const by = alarm.ack_by ? ` oleh ${alarm.ack_by}` : ''
+  // Perangkat sudah Normal tapi alarm belum ditutup server: jangan tulis "Gangguan aktif (Mati)" di bawah judul Normal
+  const title = recovered ? 'Pulih, alarm belum ditutup' : open ? 'Alarm terbuka' : alarm.suppressed ? 'Diredam pemeliharaan' : `Ditangani${by}`
+  const desc = recovered
+    ? `Perangkat sudah normal kembali. Gangguan sebelumnya: ${alarmKindLabel(alarm.kind)}${open ? '' : alarm.suppressed ? ', diredam' : `, ditangani${by}`}.`
+    : alarm.note || `Gangguan aktif (${alarmKindLabel(alarm.kind)})`
 
   const actions = (
     <span {...stylex.props(styles.alarmActs)}>
@@ -298,12 +303,12 @@ function ActiveAlarmBanner({ id }: { id: string }) {
   return (
     <div role="region" data-pending={pend?.status} aria-label="Status alarm perangkat">
       <Banner
-        status={open ? 'error' : alarm.suppressed ? 'warning' : 'info'}
+        status={recovered ? 'info' : open ? 'error' : alarm.suppressed ? 'warning' : 'info'}
         collapsible={false}
         title={title}
         description={
           <span {...stylex.props(styles.alarmDesc)}>
-            <span>{alarm.note || `Gangguan aktif (${alarmKindLabel(alarm.kind)})`}</span>
+            <span>{desc}</span>
             {failed && <span {...stylex.props(styles.err)}>Gagal menandai ditangani: {pend?.error}</span>}
             {/* Ponsel: tombol di bawah teks; di samping, judulnya tinggal selebar beberapa huruf */}
             {phone && actions}
@@ -391,7 +396,7 @@ function Ports({ d, className }: { d: Detail; className?: string }) {
         <div {...stylex.props(styles.metaWrap)}>
           <Meta xstyle={styles.num} items={[`${d.ports.total} port`, `${rows.length} ditampilkan`]} />
           {issueCount > 0 && (
-            <TabList role="tablist" aria-label="Saring antarmuka" value={filter} onChange={(v) => setFilter(v as 'all' | 'issue')} size="sm">
+            <TabList role="tablist" aria-label="Saring antarmuka" value={filter} onChange={(v) => setFilter(v as 'all' | 'issue')}>
               <Tab value="all" label="Semua" />
               <Tab value="issue" label={`Bermasalah (${issueCount})`} />
             </TabList>
@@ -514,9 +519,9 @@ function DetailSkeleton() {
         <Skeleton width={256} height={16} />
       </div>
       <div {...stylex.props(styles.skelGrid)}>
-        {[0, 1, 2, 3].map((i) => <Skeleton key={i} height={80} radius={0} index={i} />)}
+        {[0, 1, 2, 3].map((i) => <Skeleton key={i} height={80} radius={4} index={i} />)}
       </div>
-      <Skeleton height={192} radius={3} />
+      <Skeleton height={192} radius={4} />
       <div aria-label="Memuat tabel antarmuka" {...stylex.props(styles.skelHead)}>
         {[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} height={28} index={i} />)}
       </div>
@@ -598,6 +603,7 @@ export default function DeviceDetailPane({ id, onClose }: { id: string; onClose:
       )}
 
       <PageHeader
+        size="detail"
         title={
           <span {...stylex.props(styles.titleRow)}>
             <DeviceIcon type={d.device.type} xstyle={styles.titleIcon} />
@@ -621,18 +627,16 @@ export default function DeviceDetailPane({ id, onClose }: { id: string; onClose:
             ) : (
               <span {...stylex.props(t.caption)}>tanpa IP</span>
             )}
-            <Meta
-              // M7: lokasi boleh dua baris di ponsel (pindah utuh, bukan patah di tengah kata); H16: tanpa akhiran (salin)
-              wrapNarrow
-              xstyle={styles.subMeta}
-              items={[d.info.role, `${stripCopy(d.device.buildingName)} ${stripCopy(d.device.floorName)}`, stripCopy(d.device.room)]}
-            />
+            {/* Teks biasa yang membungkus per kata; titik pemisah menempel ke kata sebelumnya (nbsp) supaya baris baru tidak diawali '·'. H16: tanpa akhiran (salin) */}
+            <span {...stylex.props(t.caption, styles.subMeta)}>
+              {[d.info.role, `${stripCopy(d.device.buildingName)} ${stripCopy(d.device.floorName)}`, stripCopy(d.device.room)].filter(Boolean).join('\u00a0· ')}
+            </span>
           </span>
         }
         actions={toMap}
       />
 
-      <ActiveAlarmBanner id={id} />
+      <ActiveAlarmBanner id={id} recovered={!inMaint && d.device.health === 'online'} />
 
       {admin && (
         <TabList role="tablist" aria-label="Bagian detail perangkat" value={tab} onChange={(v) => setTab(v as 'ringkasan' | 'konsol')}>
@@ -673,7 +677,7 @@ export default function DeviceDetailPane({ id, onClose }: { id: string; onClose:
           {
             id: 'up',
             label: 'Uptime',
-            value: d.device.health === 'down' || s.uptimeDays === 0 ? 'Mati' : `${s.uptimeDays} hari`,
+            value: d.device.health === 'down' || s.uptimeDays === 0 ? 'Mati' : `${num(s.uptimeDays)} hari`,
             tone: d.device.health === 'down' || s.uptimeDays === 0 ? 'negative' : 'positive',
             note: s.uptimeDays ? `reboot terakhir ${s.lastReboot}` : 'sedang tidak merespons',
           },
