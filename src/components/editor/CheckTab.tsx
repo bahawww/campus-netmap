@@ -69,7 +69,7 @@ export default function CheckTab({ ctx }: { ctx: EditorCtx }) {
 }
 
 const s = stylex.create({
-  ok: { display: 'flex', alignItems: 'center', gap: '0.375rem' },
+  ok: { display: 'flex', alignItems: 'center', gap: '0.5rem' },
   icon: { width: '1rem', height: '1rem', flexShrink: 0 },
   success: { color: c.success },
   h3: { marginTop: '1rem' },
@@ -78,7 +78,7 @@ const s = stylex.create({
   item: { display: 'flex', alignItems: 'center' },
   divide: { borderBottomWidth: 1, borderBottomStyle: 'solid', borderColor: c.border },
   open: {
-    display: 'flex', minWidth: 0, flex: 1, cursor: 'pointer', gap: '0.5rem', paddingInline: '0.625rem', paddingBlock: '0.5rem', textAlign: 'left',
+    display: 'flex', minWidth: 0, flex: 1, cursor: 'pointer', gap: '0.5rem', paddingInline: '0.75rem', paddingBlock: '0.5rem', textAlign: 'left',
     backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface } },
     transitionProperty: 'color, background-color, border-color, outline-color, text-decoration-color, fill, stroke', transitionDuration: motion.fast, transitionTimingFunction: 'cubic-bezier(.4,0,.2,1)',
     outlineStyle: { default: null, ':focus-visible': 'solid' }, outlineWidth: { default: null, ':focus-visible': 2 }, outlineColor: { default: null, ':focus-visible': c.accent },

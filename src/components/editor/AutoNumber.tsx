@@ -115,7 +115,7 @@ export default function AutoNumber({ ctx }: { ctx: EditorCtx }) {
 }
 
 const s = stylex.create({
-  root: { display: 'flex', flexDirection: 'column', gap: '0.375rem' },
+  root: { display: 'flex', flexDirection: 'column', gap: '0.5rem' },
   touch: { minHeight: { default: null, [bp.coarse]: '2.75rem' } },
   table: { marginBlock: '0.5rem', width: '100%' },
   headRow: { textAlign: 'left', color: c.muted },

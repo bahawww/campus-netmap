@@ -17,11 +17,11 @@ type Range = { oldest: number | null; now: number; marks: { t: number; status: '
 type Speed = '1' | '10' | '60'
 const DEBOUNCE_MS = 250, STEP_MS = 1000
 const styles = stylex.create({
-  root: { pointerEvents: 'auto', display: 'flex', width: 'min(720px,100%)', flexDirection: 'column', gap: '0.375rem', paddingInline: '1rem', paddingBlock: '0.625rem', color: c.fg },
-  head: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: '0.75rem', rowGap: '0.375rem' },
+  root: { pointerEvents: 'auto', display: 'flex', width: 'min(720px,100%)', flexDirection: 'column', gap: '0.5rem', paddingInline: '1rem', paddingBlock: '0.75rem', color: c.fg },
+  head: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: '0.75rem', rowGap: '0.5rem' },
   accent: { color: c.accent },
   num: { fontVariantNumeric: 'tabular-nums' },
-  tools: { marginLeft: 'auto', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.375rem' },
+  tools: { marginLeft: 'auto', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' },
   icon: { width: 16, height: 16, flexShrink: 0 },
   track: { position: 'relative', paddingBottom: '0.5rem' },
   range: { width: '100%', cursor: 'pointer', accentColor: c.accent },

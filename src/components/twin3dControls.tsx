@@ -42,7 +42,7 @@ const styles = stylex.create({
     minHeight: { default: null, [bp.coarse]: '2.75rem' },
     cursor: 'pointer',
     alignItems: 'center',
-    gap: '0.375rem',
+    gap: '0.5rem',
     paddingInline: '0.75rem',
     color: c.fg,
     transitionProperty: 'color, background-color, border-color, outline-color, text-decoration-color, fill, stroke',
@@ -124,10 +124,10 @@ const styles = stylex.create({
     paddingInline: { default: '0.25rem', [bp.coarse]: '0.5rem' },
     color: { default: c.muted, ':hover': { default: c.muted, [bp.hover]: c.error } },
   },
-  section: { display: 'flex', flexDirection: 'column', gap: '0.25rem', borderTopWidth: 1, borderTopStyle: 'solid', borderColor: c.border, paddingTop: '0.375rem' },
+  section: { display: 'flex', flexDirection: 'column', gap: '0.25rem', borderTopWidth: 1, borderTopStyle: 'solid', borderColor: c.border, paddingTop: '0.5rem' },
   sectionHead: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.25rem' },
-  axis: { display: 'flex', alignItems: 'center', gap: '0.375rem' },
-  tele: { borderTopWidth: 1, borderTopStyle: 'solid', borderColor: c.border, paddingTop: '0.375rem' },
+  axis: { display: 'flex', alignItems: 'center', gap: '0.5rem' },
+  tele: { borderTopWidth: 1, borderTopStyle: 'solid', borderColor: c.border, paddingTop: '0.5rem' },
 })
 const AXES: { key: SectionAxis; label: string; title: string }[] = [
   { key: 'x', label: 'X', title: 'Bidang potong sumbu X (timur–barat)' },

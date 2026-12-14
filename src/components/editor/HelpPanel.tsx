@@ -153,7 +153,7 @@ const styles = stylex.create({
     marginBottom: '0.75rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', paddingBottom: '0.5rem',
     borderColor: c.border, borderBottomWidth: 1, borderBottomStyle: 'solid',
   },
-  back: { marginLeft: '-0.375rem' },
+  back: { marginLeft: '-0.5rem' },
   touchH: { minHeight: '2.75rem' },
   fg: { color: c.fg },
   dl: { margin: 0 },
@@ -167,8 +167,8 @@ const styles = stylex.create({
     borderBottomWidth: { default: 1, ':last-child': 0 },
     borderBottomStyle: 'solid',
   },
-  keyCell: { paddingBlock: '0.375rem', paddingRight: '0.625rem', verticalAlign: 'top' },
-  descCell: { paddingBlock: '0.375rem', color: c.muted },
+  keyCell: { paddingBlock: '0.5rem', paddingRight: '0.75rem', verticalAlign: 'top' },
+  descCell: { paddingBlock: '0.5rem', color: c.muted },
   // whitespace-normal ikut ditulis di kelas lama, tapi whitespace-nowrap dari kbd menang di CSS Tailwind: tetap nowrap
   kbd: { display: 'inline-block' },
 })

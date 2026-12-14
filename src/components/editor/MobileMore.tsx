@@ -33,7 +33,7 @@ export default function MobileMore({ ctx }: { ctx: EditorCtx }) {
 
 const s = stylex.create({
   col4: { display: 'flex', flexDirection: 'column', gap: '1rem' },
-  grid: { display: 'flex', flexDirection: 'column', gap: '0.375rem', paddingBlock: '0.25rem' },
+  grid: { display: 'flex', flexDirection: 'column', gap: '0.5rem', paddingBlock: '0.25rem' },
   muted: { color: c.muted },
   rows: { display: 'flex', flexDirection: 'column', gap: '0.125rem' },
 })

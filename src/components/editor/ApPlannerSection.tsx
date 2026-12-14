@@ -122,10 +122,10 @@ export default function ApPlannerSection({ ctx }: { ctx: EditorCtx }) {
 }
 
 const s = stylex.create({
-  root: { display: 'flex', flexDirection: 'column', gap: '0.375rem' },
+  root: { display: 'flex', flexDirection: 'column', gap: '0.5rem' },
   touch: { minHeight: { default: null, [bp.coarse]: '2.75rem' } },
   // dulu space-y-2 / space-y-1: jarak bawah pada anak yang bukan terakhir
-  preview: { borderRadius: r.ctl, backgroundColor: c.surface, padding: '0.625rem' },
+  preview: { borderRadius: r.ctl, backgroundColor: c.surface, padding: '0.75rem' },
   gap2: { marginBlockEnd: { default: null, ':not(:last-child)': '0.5rem' } },
   gap1: { marginBlockEnd: { default: null, ':not(:last-child)': '0.25rem' } },
   fg: { color: c.fg },
@@ -134,7 +134,7 @@ const s = stylex.create({
   list: { margin: 0, listStyleType: 'none', padding: 0 },
   item: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', borderRadius: r.ctl, backgroundColor: c.bg, paddingInline: '0.5rem', paddingBlock: '0.25rem' },
   itemText: { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-  idx: { marginRight: '0.375rem', color: c.accent },
+  idx: { marginRight: '0.5rem', color: c.accent },
   pct: { flexShrink: 0, color: c.muted, fontVariantNumeric: 'tabular-nums' },
   row: { display: 'flex', alignItems: 'center', gap: '0.5rem', marginBlock: 0 },
   grow: { flex: 1 },

@@ -14,7 +14,7 @@ import { kit } from '../styles/kit'
 import { num } from '../format'
 
 const styles = stylex.create({
-  root: { display: 'flex', flexDirection: 'column', gap: '0.375rem' },
+  root: { display: 'flex', flexDirection: 'column', gap: '0.5rem' },
   icon: { width: '1rem', height: '1rem', flexShrink: 0 },
 })
 

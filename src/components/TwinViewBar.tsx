@@ -21,7 +21,7 @@ const styles = stylex.create({
     outlineColor: { default: null, ':focus-visible': c.accent },
     opacity: { default: null, ':disabled': 0.4 },
   },
-  root: { display: 'flex', flexDirection: 'column', gap: '0.25rem', borderTopWidth: 1, borderTopStyle: 'solid', borderColor: c.border, paddingTop: '0.375rem' },
+  root: { display: 'flex', flexDirection: 'column', gap: '0.25rem', borderTopWidth: 1, borderTopStyle: 'solid', borderColor: c.border, paddingTop: '0.5rem' },
   wrap: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.25rem' },
   form: { display: 'flex', alignItems: 'center', gap: '0.25rem' },
   input: {

@@ -34,6 +34,6 @@ export function Fold({ icon, label, children, defaultOpen = false, open, onOpenC
 }
 
 const s = stylex.create({
-  body: { display: 'flex', flexDirection: 'column', gap: '0.375rem', paddingTop: '0.25rem', paddingBottom: '0.5rem', paddingLeft: '0.5rem' },
+  body: { display: 'flex', flexDirection: 'column', gap: '0.5rem', paddingTop: '0.25rem', paddingBottom: '0.5rem', paddingLeft: '0.5rem' },
   wait: { display: 'flex', height: '2rem', alignItems: 'center', color: c.muted },
 })

@@ -64,5 +64,5 @@ export default function FloorShape({ ctx }: { ctx: EditorCtx }) {
 
 const s = stylex.create({
   fg: { color: c.fg },
-  chips: { display: 'flex', gap: '0.375rem' },
+  chips: { display: 'flex', gap: '0.5rem' },
 })

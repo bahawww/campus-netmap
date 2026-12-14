@@ -167,7 +167,7 @@ export function RoomProps({ ctx }: { ctx: EditorCtx }) {
 
 const ps = stylex.create({
   fieldset: { margin: 0, minWidth: 0, borderWidth: 0, padding: 0 },
-  wrap: { display: 'flex', flexWrap: 'wrap', gap: '0.375rem' },
-  grid: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '0.375rem' },
-  lock: { borderBottomWidth: 1, borderBottomStyle: 'solid', borderColor: c.border, paddingInline: '0.875rem', paddingBottom: '0.5rem' },
+  wrap: { display: 'flex', flexWrap: 'wrap', gap: '0.5rem' },
+  grid: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '0.5rem' },
+  lock: { borderBottomWidth: 1, borderBottomStyle: 'solid', borderColor: c.border, paddingInline: '1rem', paddingBottom: '0.5rem' },
 })

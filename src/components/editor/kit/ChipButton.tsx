@@ -30,8 +30,8 @@ export const ChipButton = ({ icon: Ic, label, disabled, pressed, onClick }: Chip
 
 const s = stylex.create({
   chip: {
-    display: 'flex', height: { default: 30, [bp.coarse]: '2.75rem' }, cursor: { default: 'pointer', ':disabled': 'default' }, alignItems: 'center', gap: '0.375rem',
-    borderRadius: r.ctl, borderWidth: 1, borderStyle: 'solid', borderColor: c.border, paddingInline: '0.625rem',
+    display: 'flex', height: { default: 30, [bp.coarse]: '2.75rem' }, cursor: { default: 'pointer', ':disabled': 'default' }, alignItems: 'center', gap: '0.5rem',
+    borderRadius: r.ctl, borderWidth: 1, borderStyle: 'solid', borderColor: c.border, paddingInline: '0.75rem',
     whiteSpace: 'nowrap', color: c.fg,
     backgroundColor: { default: c.bg, ':enabled:hover': { default: null, [bp.hover]: c.surface } },
     opacity: { default: null, ':disabled': 0.4 },

@@ -225,7 +225,7 @@ const s = stylex.create({
   steps: { display: 'flex', alignItems: 'center', gap: '0.5rem' },
   flex1: { flex: 1 },
   bar: {
-    display: 'flex', minHeight: '2.5rem', width: '100%', flexWrap: 'wrap', alignItems: 'center', columnGap: '0.75rem', paddingRight: '0.375rem', paddingLeft: '0.75rem',
+    display: 'flex', minHeight: '2.5rem', width: '100%', flexWrap: 'wrap', alignItems: 'center', columnGap: '0.75rem', paddingRight: '0.5rem', paddingLeft: '0.75rem',
     paddingBlock: { default: null, '@container (width < 519px)': '0.25rem' },
   },
   hintD: {

@@ -62,8 +62,8 @@ export function PropSection({ title, children, action, collapsible, open = true 
 const s = stylex.create({
   row: { display: 'flex', minHeight: { default: 30, [bp.coarse]: '2.75rem' }, alignItems: 'center', gap: '0.5rem' },
   label: { width: 84, flexShrink: 0, color: c.muted },
-  value: { display: 'flex', minWidth: 0, flex: 1, alignItems: 'center', justifyContent: 'flex-end', gap: '0.375rem' },
-  wrap: { borderBottomWidth: 1, borderBottomStyle: 'solid', borderColor: c.border, paddingInline: '0.875rem', paddingTop: '0.625rem', paddingBottom: '0.75rem' },
+  value: { display: 'flex', minWidth: 0, flex: 1, alignItems: 'center', justifyContent: 'flex-end', gap: '0.5rem' },
+  wrap: { borderBottomWidth: 1, borderBottomStyle: 'solid', borderColor: c.border, paddingInline: '1rem', paddingTop: '0.75rem', paddingBottom: '0.75rem' },
   title: { color: c.fg },
   toggle: {
     display: 'flex', height: { default: '1.5rem', [bp.coarse]: '2.75rem' }, width: '100%', cursor: 'pointer', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem',
@@ -71,6 +71,6 @@ const s = stylex.create({
   },
   head: { marginBottom: '0.5rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' },
   action: { display: 'flex', alignItems: 'center', gap: '0.25rem', fontWeight: 400, color: c.muted },
-  body: { display: 'flex', flexDirection: 'column', gap: '0.375rem' },
+  body: { display: 'flex', flexDirection: 'column', gap: '0.5rem' },
   bodyOpen: { paddingTop: '0.5rem' },
 })

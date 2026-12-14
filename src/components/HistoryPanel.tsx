@@ -38,13 +38,13 @@ const s = stylex.create({
   subtle: { color: c.subtle },
   fg: { color: c.fg },
   num: { fontVariantNumeric: 'tabular-nums' },
-  cmp: { marginBlock: '0.5rem', display: 'flex', flexDirection: 'column', gap: '0.375rem', borderRadius: r.card, borderWidth: 1, borderStyle: 'solid', borderColor: c.borderStrong, backgroundColor: c.surface, padding: '0.625rem' },
+  cmp: { marginBlock: '0.5rem', display: 'flex', flexDirection: 'column', gap: '0.5rem', borderRadius: r.card, borderWidth: 1, borderStyle: 'solid', borderColor: c.borderStrong, backgroundColor: c.surface, padding: '0.75rem' },
   cmpHead: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' },
   counts: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: '0.75rem', rowGap: '0.25rem', fontVariantNumeric: 'tabular-nums' },
   count: { display: 'inline-flex', alignItems: 'center', gap: '0.25rem' },
   dot: { width: '0.5rem', height: '0.5rem', borderRadius: r.pill },
   verHead: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' },
-  verActs: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.375rem' },
+  verActs: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' },
 })
 
 // Riwayat perubahan (siapa mengubah apa) + versi data (snapshot di server, bisa dikembalikan)

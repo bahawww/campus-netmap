@@ -1748,7 +1748,7 @@ const s = stylex.create({
   ctlSolo: { borderRadius: r.card, borderWidth: 1 },
   ctlOn: { color: c.accent },
   back: {
-    position: 'absolute', zIndex: 6, display: 'inline-flex', height: '2.25rem', cursor: 'pointer', alignItems: 'center', gap: '0.375rem', paddingInline: '0.75rem',
+    position: 'absolute', zIndex: 6, display: 'inline-flex', height: '2.25rem', cursor: 'pointer', alignItems: 'center', gap: '0.5rem', paddingInline: '0.75rem',
     color: c.fg,
     minHeight: { default: null, [bp.coarse]: '2.75rem' },
     bottom: { default: null, '@media (width >= 701px)': '0.75rem' },
@@ -1757,7 +1757,7 @@ const s = stylex.create({
   backTop: { top: { default: null, [phone]: '4rem' } },
   backTopEdit: { top: { default: null, [phone]: '7rem' } },
   tour: {
-    position: 'absolute', zIndex: 8, display: 'flex', alignItems: 'center', gap: '0.5rem', paddingInline: '0.75rem', paddingBlock: '0.375rem', color: c.fg,
+    position: 'absolute', zIndex: 8, display: 'flex', alignItems: 'center', gap: '0.5rem', paddingInline: '0.75rem', paddingBlock: '0.5rem', color: c.fg,
     bottom: { default: '0.75rem', [phone]: '0.5rem' },
     left: { default: '50%', [phone]: 'auto' },
     right: { default: null, [phone]: '0.5rem' },
@@ -1791,7 +1791,7 @@ const s = stylex.create({
     borderRadius: r.ctl, color: { default: c.muted, ':hover': { default: c.muted, [bp.hover]: c.fg } }, backgroundColor: 'transparent',
     ...focusRing, outlineOffset: { default: null, ':focus-visible': -2 },
   },
-  popHeadFlex: { display: 'flex', alignItems: 'center', gap: '0.375rem' },
+  popHeadFlex: { display: 'flex', alignItems: 'center', gap: '0.5rem' },
   popMeta: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: '0.5rem', rowGap: '0.125rem' },
   code: { fontFamily: 'var(--font-mono)', color: c.muted, fontVariantNumeric: 'tabular-nums' },
   cta: {

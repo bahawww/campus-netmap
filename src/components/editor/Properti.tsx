@@ -73,6 +73,6 @@ export default function Properti({ ctx }: { ctx: EditorCtx }) {
 }
 
 const ps = stylex.create({
-  body: { borderBottomWidth: 1, borderBottomStyle: 'solid', borderColor: c.border, paddingInline: '0.875rem', paddingBlock: '0.625rem' },
+  body: { borderBottomWidth: 1, borderBottomStyle: 'solid', borderColor: c.border, paddingInline: '1rem', paddingBlock: '0.75rem' },
   root: { display: 'flex', minHeight: 0, flexDirection: 'column' },
 })

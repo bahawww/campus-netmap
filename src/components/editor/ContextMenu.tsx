@@ -147,7 +147,7 @@ const m = stylex.create({
     borderRadius: r.card, outlineStyle: 'none', borderWidth: 1, borderStyle: 'solid', borderColor: c.border, backgroundColor: c.bg, padding: '0.25rem', boxShadow: r.float,
   },
   sep: { marginInline: '0.5rem', marginBlock: '0.25rem', height: 1, backgroundColor: c.border },
-  head: { display: 'flex', alignItems: 'center', gap: '0.5rem', paddingInline: '0.5rem', paddingBlock: '0.375rem' },
+  head: { display: 'flex', alignItems: 'center', gap: '0.5rem', paddingInline: '0.5rem', paddingBlock: '0.5rem' },
   who: { minWidth: 0, color: c.fg },
   kind: { flexShrink: 0, color: c.muted },
   tileIc: { width: '1.25rem', height: '1.25rem' },
