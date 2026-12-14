@@ -505,7 +505,7 @@ function MapActionsMenu() {
           aria-label="Aksi peta lainnya"
           onKeyDown={onMenuKey}
           style={{ top: at.top, right: at.right }}
-          {...withClass('nm-material', stylex.props(u.enter, mf.float, styles.menu))}
+          {...stylex.props(u.enter, mf.float, styles.menu)}
         >
           <button
             type="button"

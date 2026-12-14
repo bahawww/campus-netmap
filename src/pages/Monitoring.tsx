@@ -121,10 +121,11 @@ const PATTERNS_SHOWN = 8 // pola bermasalah lebih dulu; pola normal sisanya di b
 const TIER: Record<DeviceType, number> = { router: 0, switch: 1, server: 1, ap: 2 }
 
 const HEALTH_TONE: Record<Health, { tone: Tone; label: string }> = {
-  ok: { tone: 'up', label: 'Normal' },
-  degraded: { tone: 'warning', label: 'Sebagian mati' },
-  split: { tone: 'down', label: 'Terputus' },
-  down: { tone: 'down', label: 'Mati' },
+  // Kata status kanonis; nuansa (cabang terputus, sebagian mati) ada di h.detail / baris meta
+  ok: { tone: 'up', label: STATUS_LABEL.up },
+  degraded: { tone: 'warning', label: STATUS_LABEL.warning },
+  split: { tone: 'down', label: STATUS_LABEL.down },
+  down: { tone: 'down', label: STATUS_LABEL.down },
   unknown: { tone: 'unknown', label: STATUS_LABEL.unknown },
 }
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { CommandPalette as AstryxCommandPalette, CommandPaletteFooter, CommandPaletteInput, useCommandPaletteContext } from '@astryxdesign/core/CommandPalette'
 import type { SearchSource, SearchableItem } from '@astryxdesign/core/Typeahead'
 import * as stylex from '@stylexjs/stylex'
@@ -35,6 +35,7 @@ import { devicePath, navigate } from '../router'
 import { useTheme, type ThemeMode } from '../theme'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { EmptyFigure } from './EmptyFigure'
+import DeviceIcon from './DeviceIcon'
 import { c } from '../styles/app.stylex'
 import { fw, t, u } from '../styles/ui'
 
@@ -111,25 +112,29 @@ function PaletteBody({ onClose, initialQuery }: { onClose: () => void; initialQu
       // 1. Perangkat (Enter: peta, Shift+Enter: halaman detail)
       if (data) {
         const devLimit = q ? 8 : 4
-        let devCount = 0
-        for (const f of data.devices.features) {
-          const p = f.properties
+        // Peringkat: nama persis, lalu awalan nama, lalu sisanya (cocok lewat IP/gedung). "AP 1" mendahulukan AP 1, AP 10…, bukan AP 2 lewat 10.0.1.x
+        const rank = (name: string) => { const n = norm(name); return !q ? 0 : n === q ? 0 : n.startsWith(q) ? 1 : n.includes(q) ? 2 : 3 }
+        const devs = data.devices.features
+          .map((f) => f.properties)
+          .filter((p) => matches(q, [p.name, p.ip, p.mac, p.model, p.room, p.type, bMap.get(p.building)?.name ?? p.building]))
+          .map((p, i) => ({ p, i, k: rank(p.name) }))
+          .sort((a, b) => a.k - b.k || a.i - b.i)
+          .slice(0, devLimit)
+        for (const { p } of devs) {
           const bName = bMap.get(p.building)?.name ?? p.building
-          if (!matches(q, [p.name, p.ip, p.mac, p.model, p.room, p.type, bName])) continue
           add({
             id: `dev:${p.id}`,
             label: p.name,
             group: 'Perangkat',
             // Subjudul: jenis dan lokasi (H27). IP tetap bisa dicari, tidak ditulis di subjudul
             meta: [deviceTypeLabel(p.type), [bName, p.room].filter(Boolean).join(' / ')].filter(Boolean).join(' · '),
-            icon: icon(Server),
+            icon: <DeviceIcon type={p.type} label={false} xstyle={[s.icon, s.iconMuted]} />,
             status: maintSet.has(p.id) ? MAINT_STATUS : ST_TONE[effStatus(p, live)],
             run: (secondary) => {
               close()
               navigate(secondary ? devicePath(p.id) : `/digital-twin?node=${encodeURIComponent(p.id)}`)
             },
           })
-          if (++devCount >= devLimit) break
         }
 
         // 2. Gedung & Ruangan
@@ -342,6 +347,26 @@ function PaletteBody({ onClose, initialQuery }: { onClose: () => void; initialQu
 // Input palet: teks dikendalikan di sini supaya query awal bisa tampil, lalu diteruskan ke pencarian palet.
 function PaletteInput({ value, onText, onShift, placeholder }: { value: string; onText: (v: string) => void; onShift: (s: boolean) => void; placeholder: string }) {
   const ctx = useCommandPaletteContext()
+  const valueRef = useRef(value)
+  valueRef.current = value
+  const textRef = useRef(onText)
+  textRef.current = onText
+  // Ketikan pertama tidak boleh hilang selama animasi buka: huruf yang jatuh di luar isian (sebelum Astryx memindahkan fokus)
+  // ditambahkan ke query lalu fokus dipindah ke isian. Fokus tidak direbut lebih awal: Astryx mencatat pemicu untuk Esc.
+  useLayoutEffect(() => {
+    const field = () => document.querySelector<HTMLInputElement>('.astryx-dialog[aria-label="Pencarian cepat"] input')
+    const onKey = (e: KeyboardEvent) => {
+      const el = field()
+      if (!el || document.activeElement === el || e.key.length !== 1 || e.ctrlKey || e.metaKey || e.altKey) return
+      e.preventDefault()
+      const v = valueRef.current + e.key
+      textRef.current(v)
+      ctx?.setSearch(v)
+      el.focus()
+    }
+    document.addEventListener('keydown', onKey, true)
+    return () => document.removeEventListener('keydown', onKey, true)
+  }, [ctx])
   return (
     <CommandPaletteInput
       label="Cari perangkat, gedung, ruangan, alarm, halaman, atau aksi"
@@ -378,7 +403,8 @@ const s = stylex.create({
   icon: { width: '1rem', height: '1rem', flexShrink: 0 },
   iconMuted: { color: c.muted },
   iconErr: { color: c.error },
-  hints: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.75rem', color: c.subtle },
+  // Petunjuk papan ketik tidak berguna di layar sentuh
+  hints: { display: { default: 'flex', '@media (pointer: coarse)': 'none' }, flexWrap: 'wrap', alignItems: 'center', gap: '0.75rem', color: c.subtle },
   row: { display: 'flex', minHeight: '2.25rem', width: '100%', alignItems: 'center', gap: '0.75rem' },
   rowSel: { color: c.fg },
   col: { display: 'flex', minWidth: 0, flex: 1, flexDirection: 'column' },

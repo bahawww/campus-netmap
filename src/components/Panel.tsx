@@ -3,7 +3,6 @@
 import { forwardRef, useId, type AnchorHTMLAttributes, type ReactNode } from 'react'
 import { Card } from '@astryxdesign/core/Card'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
-import { Text } from '@astryxdesign/core/Text'
 import { onLinkClick } from '../router'
 import * as stylex from '@stylexjs/stylex'
 import { c } from '../styles/app.stylex'
@@ -23,7 +22,7 @@ export function StatusText({ tone, label }: { tone: Tone; label: string }) {
   return (
     <span {...stylex.props(s.status)}>
       <StatusDot variant={DOT[tone]} label={label} />
-      <Text as="span" type="supporting" color="secondary">{label}</Text>
+      <span aria-hidden="true" {...stylex.props(t.caption, s.muted)}>{label}</span>
     </span>
   )
 }

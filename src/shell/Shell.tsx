@@ -44,7 +44,7 @@ import { CAMPUS, PRODUCT_NAME } from '../labels'
 import { useDataStore } from '../dataStore'
 import { createPortal } from 'react-dom'
 import { bp, c, motion, r } from '../styles/app.stylex'
-import { fw, t, u, withClass } from '../styles/ui'
+import { fw, t, u } from '../styles/ui'
 import { brandMarker, mat } from './shell.stylex'
 import { Avatar } from '../account/Avatar'
 import { ROLE } from '../account/roles'
@@ -62,7 +62,7 @@ const CommandPalette = lazy(loadPalette)
 function PaletteFallback({ onText, onClose }: { onText: (t: string) => void; onClose: () => void }) {
   return (
     <div {...stylex.props(sh.overlay)}>
-      <div {...withClass('nm-material', stylex.props(sh.palBox))}>
+      <div {...stylex.props(sh.palBox)}>
         <input
           // native: kolom isian fallback sementara, harus ringan selama chunk palette dimuat
           autoFocus

@@ -27,7 +27,7 @@ import { effStatus, history, useLive, useLiveDevices, type HourStat } from '../l
 import { useMetrics } from '../metrics/client'
 import { usePhone } from '../shell/phone'
 import { useMapStore } from '../store'
-import { bp, mq, r } from '../styles/app.stylex'
+import { bp, c, mq, r } from '../styles/app.stylex'
 import { STATUS_LABEL } from '../labels'
 import { withClass } from '../styles/ui'
 import { NODE_H, NODE_W, tidy, type LNode, type Placed } from '../topology/tidy'
@@ -35,13 +35,15 @@ import { buildTree, fold, linkSpeed, type TreeNode } from '../topology/tree'
 import type { DeviceProps, Link } from '../types'
 import { useQueryState } from '../router'
 import DeviceIcon from './DeviceIcon'
+import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { StatusIcon, type StatusTone } from './StatusIcon'
 
 const KIND = { fiber: 'Fiber', utp: 'UTP', wireless: 'Nirkabel' } as const
 const TYPE = { router: 'Router', switch: 'Switch', server: 'Server', ap: 'Access point' } as const
 // 'cut' = ikut terputus (jalur ke atas melewati perangkat mati); nada sendiri, bukan 'maintenance' (pemeliharaan terjadwal)
 type TreeTone = Exclude<StatusTone, 'maintenance'> | 'cut'
-const STATE: Record<TreeTone, string> = { up: STATUS_LABEL.up, warning: STATUS_LABEL.warning, down: STATUS_LABEL.down, unknown: STATUS_LABEL.unknown, cut: 'Terputus' }
+const STATE: Record<TreeTone, string> = { up: STATUS_LABEL.up, warning: STATUS_LABEL.warning, down: STATUS_LABEL.down, unknown: STATUS_LABEL.unknown, cut: STATUS_LABEL.unknown }
+const DOT: Record<Exclude<TreeTone, 'cut'>, 'success' | 'warning' | 'error' | 'neutral'> = { up: 'success', warning: 'warning', down: 'error', unknown: 'neutral' }
 const MICRO = 'var(--text-micro)', CAPTION = 'var(--text-caption)'
 const AP_MAX = 4 // daun AP per induk sebelum diringkas
 const BOX = 56 // sisi kotak ikon
@@ -108,7 +110,8 @@ const s = stylex.create({
   head: { display: 'flex', alignItems: 'flex-start', gap: spacingVars['--spacing-2'] },
   headText: { display: 'flex', flexDirection: 'column', gap: 2, flex: 1, minWidth: 0 },
   title: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: spacingVars['--spacing-2'], margin: 0, fontSize: 'var(--text-detail)', lineHeight: 'var(--text-detail--line-height)', fontWeight: 600, letterSpacing: 'var(--text-detail--letter-spacing)' },
-  state: { display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: CAPTION, lineHeight: '24px', fontWeight: 600, paddingInline: 8, borderRadius: r.pill, backgroundColor: 'color-mix(in srgb, var(--color-text-primary) 6%, transparent)' },
+  // Titik + kata, sama dengan DeviceStatus (bukan chip berwarna)
+  state: { display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: CAPTION, lineHeight: '24px', fontWeight: 400, color: c.muted },
   cards: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: spacingVars['--spacing-2'] },
   card: { display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, paddingInline: spacingVars['--spacing-3'], paddingBlock: spacingVars['--spacing-2'], borderRadius: r.tile, backgroundColor: 'color-mix(in srgb, var(--color-text-primary) 4%, transparent)' },
   value: { display: 'block', fontSize: 'var(--text-title)', fontWeight: 600, fontVariantNumeric: 'tabular-nums', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
@@ -516,7 +519,7 @@ export default function TopologyTree({ data }: { data: Data }) {
         <div {...stylex.props(s.head)}>
           <DeviceIcon type={selDev.type} label={false} xstyle={s.headIcon} />
           <div {...stylex.props(s.headText)}>
-            <h2 {...stylex.props(s.title)}>{selDev.name}<span {...stylex.props(s.state)}><StatusIcon tone={tone === 'cut' ? 'unknown' : tone} size={12} />{STATE[tone]}</span></h2>
+            <h2 {...stylex.props(s.title)}>{selDev.name}<span {...stylex.props(s.state)}><StatusDot variant={tone === 'cut' ? 'neutral' : DOT[tone]} label={STATE[tone]} /><span aria-hidden="true">{STATE[tone]}</span></span></h2>
             <span {...stylex.props(s.muted)}>{where(selDev)}{phone ? ` · ${selDev.ip || 'tanpa IP'}` : ''}</span>
           </div>
           <IconButton label="Tutup detail" variant="ghost" size="sm" icon={<X aria-hidden="true" size={16} />} onClick={close} />
