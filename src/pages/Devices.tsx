@@ -272,7 +272,8 @@ export default function Devices({ id }: { id?: string }) {
   // Escape menutup panel dari mana pun fokusnya (termasuk tombol Filter sendiri)
   useEffect(() => {
     if (!sheetOpen) return
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); closeSheet() } }
+    // Escape di menu urut cukup menutup menunya, panel tetap terbuka
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented && !(e.target as Element | null)?.closest?.('[role=menu]')) { e.preventDefault(); closeSheet() } }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [sheetOpen])
@@ -382,8 +383,8 @@ export default function Devices({ id }: { id?: string }) {
             </span>
           ))
         )}
-        {/* Di baris chip (boleh membungkus), bukan di baris urut: baris urut tetap satu baris di kolom 343px */}
-        {!phone && (activeCount > 0 || statusFilter !== 'all' || !!kw) && <Button size="md" variant="ghost" label="Hapus semua" onClick={resetFilters} />}
+        {/* Hanya bila 2+ saringan aktif: satu saringan sudah punya tombol hapusnya sendiri (×, Semua, hapus pencarian) */}
+        {!phone && activeCount + (statusFilter !== 'all' ? 1 : 0) + (kw ? 1 : 0) >= 2 && <Button size="md" variant="ghost" label="Hapus semua" onClick={resetFilters} />}
         {phone && facets.filter((f) => f.selected.length).map((f) => (
           <span key={f.key} {...stylex.props(styles.chip)}>
             <span {...stylex.props(styles.chipLabel)}>{chipText(f)}</span>
