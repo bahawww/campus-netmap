@@ -27,9 +27,9 @@ describe('Akun: ganti kata sandi optimistic', () => {
     fill('Kata sandi baru', 'baru-sekali')
     fill('Ulangi kata sandi baru', 'baru-sekali')
     submit()
-    // form tetap terpasang (tool WebMCP) tetapi dialognya tertutup dan isiannya bersih
-    const old = screen.getByLabelText('Kata sandi sekarang') as HTMLInputElement
-    expect(old.closest('dialog')!.open).toBe(false)
+    // form tetap terpasang (tool WebMCP) tetapi panel di tempatnya tertutup (hidden, bukan dialog modal) dan isiannya bersih
+    const old = screen.getByLabelText('Kata sandi sekarang', { selector: 'input' }) as HTMLInputElement
+    expect(old.closest('[hidden]')).not.toBeNull()
     expect(old.value).toBe('')
     expect(useToastStore.getState().items.map((t) => t.message)).toEqual(['Kata sandi diganti'])
   })
@@ -58,7 +58,6 @@ describe('Akun: ganti kata sandi optimistic', () => {
     const fetchMock = vi.fn(() => { n++; return n === 1 ? new Promise<Response>((res) => { release = () => res(new Response(JSON.stringify({ ok: false, message: 'Server sibuk' }), { status: 500, headers: { 'content-type': 'application/json' } })) }) : new Promise<Response>(() => {}) })
     vi.stubGlobal('fetch', fetchMock)
     const { container } = render(<Account />)
-    openPw()
     openPw()
     fill('Kata sandi sekarang', 'lama-sekali')
     fill('Kata sandi baru', 'baru-sekali')

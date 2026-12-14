@@ -105,7 +105,7 @@ export function RangeControl({ block = false }: { block?: boolean }) {
   }
 
   return (
-    <SegmentedControl value={urlRange} onChange={(v) => onChange(v as Range)} label="Rentang waktu" size="sm" layout={block ? 'fill' : 'hug'}>
+    <SegmentedControl value={urlRange} onChange={(v) => onChange(v as Range)} label="Rentang waktu" layout={block ? 'fill' : 'hug'}>
       {RANGE_OPTS.map((o) => <SegmentedControlItem key={o.value} value={o.value} label={o.label} />)}
     </SegmentedControl>
   )
@@ -138,12 +138,12 @@ export function ThroughputCard({ className, xstyle }: { className?: string; xsty
       meta={<span {...stylex.props(styles.range)}><RangeControl /></span>}
       footer={
         // Selagi memuat, strip footer sudah ada setinggi satu baris caption: kartu tidak memanjang saat data tiba (CLS)
-        t ? <Meta xstyle={styles.tabular} items={[`Puncak ${num(t.peak.value, 1)}${THIN_SP}Gbps ${range === '7d' ? `hari ${t.peak.at}` : `pukul ${t.peak.at}`}`, 'Sumbu Y mulai dari 0']} />
+        t ? <Meta xstyle={styles.tabular} items={[`Puncak ${num(t.peak.value, 1)}${THIN_SP}Gbps ${range === '7d' ? `hari ${t.peak.at}` : `pukul ${t.peak.at.replace(':', '.')}`}`, 'Sumbu Y mulai dari 0']} />
           : <Skeleton width={224} height={16} radius={2} />
       }
     >
       <span {...stylex.props(styles.range)}>
-        <SegmentedControl label="Arah trafik" size="sm" value={dir} onChange={(v) => setDir(v as 'both' | 'in' | 'out')}>
+        <SegmentedControl label="Arah trafik" value={dir} onChange={(v) => setDir(v as 'both' | 'in' | 'out')}>
           <SegmentedControlItem value="both" label="Keduanya" />
           <SegmentedControlItem value="in" label="Unduh" />
           <SegmentedControlItem value="out" label="Unggah" />
@@ -154,7 +154,7 @@ export function ThroughputCard({ className, xstyle }: { className?: string; xsty
           <AreaChart
             title="Throughput router core"
             // Jam dari server berupa "00", "02": tulis sebagai jam penuh agar formatnya sama dengan grafik ketersediaan
-            labels={t.labels.map((l) => (/^\d{2}$/.test(l) ? `${l}:00` : l))}
+            labels={t.labels.map((l) => (/^\d{2}$/.test(l) ? `${l}.00` : l))}
             series={series}
             unit={`${THIN_SP}Gbps`}
             height={220}
@@ -169,7 +169,7 @@ export function ThroughputCard({ className, xstyle }: { className?: string; xsty
           onRetry={() => void refreshMetrics()}
           skeleton={
             <div role="status" aria-label="Memuat grafik throughput">
-              <Skeleton width="100%" height={220} radius={2} />
+              <Skeleton width="100%" height={220} radius={3} />
               <span {...stylex.props(u.srOnly)}>Memuat grafik throughput…</span>
             </div>
           }
@@ -228,7 +228,6 @@ export function InfraPressureCard({ className, xstyle }: { className?: string; x
         aria-label="Kategori tekanan infrastruktur"
         value={tab}
         onChange={(v) => setTab(v as InfraTab)}
-        size="sm"
         layout="fill"
       >
         <Tab value="link" label="Link" panelId="overview-infra-panel-link" />

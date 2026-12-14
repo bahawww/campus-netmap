@@ -115,8 +115,10 @@ export function useSplitNav({ ids, selectedId, onSelect, onOpen, onClear, listRe
   useEffect(() => {
     if (selectedId === null && had.current !== null && !wide) reveal(had.current, true)
     if (selectedId !== null && wide) reveal(selectedId, false) // hanya menggulir bila perlu; fokus tidak dicuri
+    // Membuka detail di layar sempit: baris yang diketuk hilang, fokus pindah ke panel detail (bukan jatuh ke body)
+    if (selectedId !== null && !wide && had.current === null) detailRef.current?.focus({ preventScroll: true })
     had.current = selectedId
-  }, [selectedId, wide, reveal])
+  }, [selectedId, wide, reveal, detailRef])
 
   const focusList = () => { if (tabbableId !== null) reveal(tabbableId, true) }
 

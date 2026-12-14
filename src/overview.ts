@@ -61,7 +61,7 @@ export function buildingStatuses(buildings: Pick<Building, 'id' | 'name'>[], dev
 export function countsText(b: Pick<BuildingStatus, 'total' | 'monitored' | 'down' | 'issues'>) {
   if (!b.total) return 'Belum ada perangkat'
   if (!b.monitored) return `${b.total} perangkat, belum dipantau`
-  return [`${b.total} perangkat`, b.down ? `${b.down} mati` : null, b.issues - b.down ? `${b.issues - b.down} perlu dicek` : null].filter(Boolean).join(', ')
+  return [`${num(b.total)} perangkat`, b.down ? `${num(b.down)} mati` : null, b.issues - b.down ? `${num(b.issues - b.down)} peringatan` : null].filter(Boolean).join(', ')
 }
 
 export interface Attention { id: string; name: string; building: string; level: Level; detail: string; href: string; action: string }
@@ -99,7 +99,7 @@ export function statusSentence(c: { up: number; down: number; monitored: number;
   const p = onlinePct(c.up, c.monitored)
   if (p === null) return c.total ? 'Belum ada perangkat yang dipantau' : 'Belum ada perangkat di peta'
   const online = fmtPct(p, Number.isInteger(p) ? 0 : 1)
-  if (c.down > 0) return `${c.down} mati · ${online} online`
-  if (attention > 0) return `Semua online · ${attention} perlu dicek`
-  return `Semua normal · ${online} online`
+  if (c.down > 0) return `${num(c.down)} mati · ${online} normal`
+  if (attention > 0) return `Tidak ada yang mati · ${num(attention)} peringatan`
+  return `Semua normal · ${online} merespons`
 }

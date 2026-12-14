@@ -1,4 +1,4 @@
-// Ringkasan kampus (/): empat ubin KPI (online, mati, perlu dicek, isi twin), lalu peta kampus besar (gedung berwarna status
+// Ringkasan kampus (/): empat ubin KPI (normal, mati, peringatan, isi twin), lalu peta kampus besar (gedung berwarna status
 // terburuk, klik = buka gedung di digital twin) dengan rel kanan "Perlu perhatian" berupa daftar berkelompok.
 // Grafik trafik dan tekanan infrastruktur (gaya NOC) ada di Pemantauan (pages/NetworkPressure.tsx).
 import { Suspense, lazy, useMemo, useState } from 'react'
@@ -20,7 +20,7 @@ import { useOverview } from '../overviewHooks'
 import Shell from '../shell/Shell'
 import { PageHeader } from '../components/PageHeader'
 import { Panel, RouterLink } from '../components/Panel'
-import { num, pct } from '../format'
+import { num, pct, NONE } from '../format'
 import { EmptyFigure } from '../components/EmptyFigure'
 import { GroupList, GroupRow, KpiTiles, dash, type Kpi } from './dashUi'
 
@@ -57,7 +57,7 @@ const LEVEL_DOT: Record<Level, { variant: 'error' | 'warning'; label: string }> 
 const MAX_ATTENTION = 6
 const arrow = <ArrowRight aria-hidden="true" {...stylex.props(s.icon)} />
 
-// Empat angka kepala: status live (online, mati, perlu dicek) lalu isi digital twin dari denah (bukan telemetri)
+// Empat angka kepala: status live (normal, mati, peringatan) lalu isi digital twin dari denah (bukan telemetri)
 function OverviewKpis() {
   const ov = useOverview()
   const data = useDataStore((st) => st.data)
@@ -70,27 +70,27 @@ function OverviewKpis() {
       {
         id: 'online',
         label: 'Perangkat normal',
-        value: p === null ? '-' : pct(p, Number.isInteger(p) ? 0 : 1),
+        value: p === null ? NONE : pct(p, Number.isInteger(p) ? 0 : 1),
         note: cn ? (cn.monitored ? `${num(cn.up)} dari ${num(cn.monitored)} terpantau` : 'Belum ada perangkat dipantau') : 'Memuat…',
       },
       {
         id: 'down',
         label: 'Mati',
-        value: cn ? cn.down : '-',
+        value: cn ? num(cn.down) : NONE,
         tone: cn?.down ? 'down' : undefined,
         note: cn ? (cn.down ? 'Perangkat tidak merespons ping' : 'Semua perangkat terpantau merespons') : 'Memuat…',
       },
       {
         id: 'check',
         label: 'Peringatan',
-        value: ov ? check : '-',
+        value: ov ? num(check) : NONE,
         tone: check ? 'warn' : undefined,
         note: 'Anomali atau latensi di atas target',
       },
       {
         id: 'twin',
         label: 'Gedung',
-        value: data ? data.buildings.length : '-',
+        value: data ? num(data.buildings.length) : NONE,
         note: data ? `${num(floors)} lantai, ${num(data.rooms.features.length)} ruangan, ${num(data.devices.features.length)} perangkat` : 'Memuat…',
       },
     ]

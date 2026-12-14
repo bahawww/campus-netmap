@@ -80,7 +80,7 @@ describe('W6: pengguna & akun di dalam SPA', () => {
 
   it('semua Card di Akses polos', () => {
     const cards = [...stripComments(accessSrc).matchAll(/<Card\b[^>]*>/g)].map((m) => m[0])
-    expect(cards.length).toBeGreaterThan(0)
+    // Panel lokal Akses tidak lagi memakai Card (overflow:clip memotong huruf kop); bila ada Card lagi, harus polos
     for (const c of cards) expect(c).toContain('variant="transparent"')
   })
 
@@ -107,8 +107,9 @@ describe('Fase 6c: kontrak halaman Laporan dan Access', () => {
     }
     expect(laporanSrc).toContain('<TableSkeleton')
     expect(laporanSrc).not.toContain('title="Memuat laporan"')
-    expect(laporanSrc).toContain('<Banner')
-    expect(laporanSrc).toContain('onClick={retry}')
+    // Galat memuat lewat DataState (batas waktu + Coba lagi terbatas), bukan Banner sendiri
+    expect(laporanSrc).toContain('<DataState')
+    expect(laporanSrc).toContain('onRetry={retry}')
     expect(laporanSrc).toContain("rowsNarrow") // ul kartu: display none dari @container (width >= 48rem); daftar kartu saat wadah detail sempit (bebas gulir horizontal di 390px)
     expect(laporanSrc).toContain('role="listbox"') // daftar gedung panel terbelah (/laporan/:gedung)
   })
@@ -128,8 +129,8 @@ describe('Fase 6c: kontrak halaman Laporan dan Access', () => {
     expect(accessSrc).toContain('toast.success')
     expect(accessSrc).toContain('toast.error')
     // ErrorState lokal untuk masing-masing sumber + TableSkeleton + CTA Admin + EmptyState non-admin
-    expect(accessSrc).toContain('onClick={retryUsers}')
-    expect(accessSrc).toContain('onClick={retryLog}')
+    expect(accessSrc).toContain('onRetry={retryUsers}')
+    expect(accessSrc).toContain('onRetry={retryLog}')
     expect(accessSrc).toContain('<TableSkeleton')
     // Kelola pengguna di dalam app (tab ?tab=pengguna|log), bukan lagi tautan ke halaman server /admin
     expect(accessSrc).not.toContain('href="/admin"')

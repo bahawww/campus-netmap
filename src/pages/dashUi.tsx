@@ -36,7 +36,7 @@ export function KpiTiles({ items, label }: { items: readonly Kpi[]; label: strin
               {it.tone && it.tone !== 'neutral' && <span aria-hidden="true" {...stylex.props(k.dot)}><StatusDot variant={DOT[it.tone]} label={it.label} /></span>}
               <span>{it.label}</span>
             </div>
-            <div {...stylex.props(k.value)}><Ticker value={it.value} /></div>
+            <div {...stylex.props(t.value, fw.title, k.value)}><Ticker value={it.value} /></div>
             {it.note && <div {...stylex.props(t.caption, k.note)}>{it.note}</div>}
           </div>
         ))}
@@ -54,24 +54,18 @@ const k = stylex.create({
     flexDirection: 'column',
     gap: '0.25rem',
     borderRadius: r.card,
-    borderWidth: 1,
+    borderWidth: 'var(--rule-w)',
     borderStyle: 'solid',
-    borderColor: c.border,
+    borderColor: c.hairline, // garis rambut struktural yang sama dengan kartu Akun dan daftar
     backgroundColor: 'var(--color-background-surface)',
     boxShadow: SHADOW_1,
     paddingInline: { default: '1rem', [bp.sm]: '1.25rem' },
-    paddingBlock: { default: '0.875rem', [bp.sm]: '1.125rem' },
+    paddingBlock: { default: '1rem', [bp.sm]: '1.25rem' },
   },
   dot: { display: 'inline-flex' },
   label: { display: 'flex', minWidth: 0, alignItems: 'center', gap: '0.5rem', color: c.muted },
-  value: {
-    color: c.fg,
-    fontSize: { default: '1.75rem', [bp.sm]: '2.125rem' },
-    lineHeight: 1.1,
-    fontWeight: 600,
-    letterSpacing: '-0.02em',
-    fontVariantNumeric: 'tabular-nums',
-  },
+  // Angka KPI = token --text-value (28), satu ukuran di semua lebar dan semua halaman dasbor
+  value: { color: c.fg, fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere' },
   note: { color: c.muted, overflowWrap: 'break-word', fontVariantNumeric: 'tabular-nums' },
 })
 
@@ -166,7 +160,7 @@ const g = stylex.create({
     gap: '0.75rem',
     borderRadius: r.ctl,
     paddingInline: '0.5rem',
-    paddingBlock: '0.625rem',
+    paddingBlock: '0.75rem',
     color: c.fg,
     textDecorationLine: 'none',
   },
@@ -182,7 +176,7 @@ const g = stylex.create({
     outlineOffset: { default: null, ':focus-visible': -2 },
   },
   lead: { display: 'flex', width: '0.5rem', flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
-  text: { display: 'flex', minWidth: 0, flex: 1, flexDirection: 'column', gap: '0.125rem' },
+  text: { display: 'flex', minWidth: 0, flex: 1, flexDirection: 'column', gap: '0.25rem' },
   title: { color: c.fg, overflowWrap: 'anywhere' },
   meta: { color: c.muted, overflowWrap: 'anywhere', fontVariantNumeric: 'tabular-nums' },
   trail: { flexShrink: 0, textAlign: 'right', color: c.muted, fontVariantNumeric: 'tabular-nums' },

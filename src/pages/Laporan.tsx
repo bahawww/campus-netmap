@@ -1,10 +1,9 @@
 // Laporan SLA dan uptime sebagai panel terbelah: kiri "Seluruh kampus" lalu gedung, kanan laporan pilihan (ringkasan, tabel gedung atau perangkat,
 // Pusat ekspor). Seleksi di URL: /laporan/:gedung (kampus = /laporan/kampus). Data dari /api/sla; ekspor: CSV, cetak, Excel, PDF denah, Label QR.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { slaLevel, SLA_LEVEL, type SlaLevel } from '../slaLevel'
 import { AlertTriangle, Download, FileSpreadsheet, FileText, Printer, QrCode, Send } from '../icons'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
-import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
@@ -16,7 +15,6 @@ import { useSplitNav, useWide } from '../splitNav'
 import { exportSlaCsv } from '../report'
 import Shell from '../shell/Shell'
 import * as stylex from '@stylexjs/stylex'
-import { colorVars } from '@astryxdesign/core/theme/tokens.stylex'
 import { bp, c, r } from '../styles/app.stylex'
 import { fw, t, u, withClass } from '../styles/ui'
 import { ListSkeleton, SplitEmpty, SplitOption, SplitPane } from '../components/SplitPane'
@@ -24,12 +22,13 @@ import { PageHeader } from '../components/PageHeader'
 import { DayGrid, DayLegend } from '../components/DayGrid'
 import { ReportSchedule } from '../components/ReportSchedule'
 import { Panel } from '../components/Panel'
-import { ListRow, Meta, NumCell, Ticker } from '../components/Row'
+import { ListRow, Meta, NumCell } from '../components/Row'
+import { DataState } from '../components/DataState'
+import { KpiTiles, type Kpi } from './dashUi'
 import { EmptyFigure } from '../components/EmptyFigure'
-import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { TableSkeleton } from '../components/Skeletons'
 import { toast } from '../toast'
-import { pct, unit, dateTime, formatDuration } from '../format'
+import { num, pct, unit, dateTime, formatDuration, NONE } from '../format'
 
 type SortDir = 'asc' | 'desc'
 
@@ -50,11 +49,11 @@ const styles = stylex.create({
   noPrintFlex: { display: { default: 'flex', [bp.print]: 'none' } },
   noPrintGrid: { display: { default: 'grid', [bp.print]: 'none' } },
   noPrint: { display: { default: 'block', [bp.print]: 'none' } },
-  levelTag: { display: 'inline-flex', alignItems: 'center', gap: '0.375rem', whiteSpace: 'nowrap' },
+  levelTag: { display: 'inline-flex', alignItems: 'center', gap: '0.5rem', whiteSpace: 'nowrap' },
   bar: {
     position: 'relative',
     display: { default: 'inline-block', [bp.print]: 'none' },
-    height: '0.375rem',
+    height: '0.375rem', // batang data, bukan jarak tata letak
     width: '3rem',
     flexShrink: 0,
     overflow: 'hidden',
@@ -69,12 +68,8 @@ const styles = stylex.create({
     width: '0.125rem',
     backgroundColor: 'color-mix(in oklab, var(--color-fg) 60%, transparent)',
   },
-  stat: { display: 'flex', minWidth: 0, flexDirection: 'column', gap: '0.25rem', backgroundColor: colorVars['--color-background-surface'], padding: '1rem' },
-  statVal: { whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' },
-  // Tanpa clamp: sub-baris membungkus utuh, tidak ada nama yang terpotong
-  statSub: { overflowWrap: 'break-word', fontVariantNumeric: 'tabular-nums', color: c.muted },
   link: {
-    borderRadius: r.chip,
+    borderRadius: r.ctl,
     color: c.fg,
     textDecorationLine: { default: null, ':hover': { default: null, [bp.hover]: 'underline' } },
     outlineStyle: { default: null, ':focus-visible': 'solid' },
@@ -106,26 +101,15 @@ const styles = stylex.create({
   split: { paddingInline: 'var(--split-x)', paddingBlock: '0.75rem' },
   listHead: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '0.5rem' },
   periodSel: { width: { default: null, [bp.sm]: '12rem' } },
-  pad: { padding: { default: '1rem', [bp.sm]: '1.5rem' } },
+  // Tepi isi segaris dengan pita dan daftar (--split-x)
+  pad: { paddingInline: 'var(--split-x)', paddingBlock: { default: '1rem', [bp.sm]: '1.5rem' } },
   page: { marginInline: 'auto', width: '100%', maxWidth: 960 },
   wrap: { containerType: 'inline-size', width: '100%' },
   inner: { display: 'flex', flexDirection: 'column', gap: '1rem' },
   printHead: { display: { default: 'none', [bp.print]: 'block' }, paddingBottom: '0.75rem' },
-  printTitle: { fontSize: '1.25rem', lineHeight: 'calc(1.75 / 1.25)', color: c.fg },
+  printTitle: { color: c.fg },
   printMeta: { marginTop: '0.25rem', fontVariantNumeric: 'tabular-nums', color: c.muted },
-  summary: {
-    display: 'grid',
-    gridTemplateColumns: { default: 'repeat(2, minmax(0, 1fr))', '@container (width >= 48rem)': 'repeat(4, minmax(0, 1fr))' },
-    gap: 1,
-    overflow: 'hidden',
-    borderRadius: r.card,
-    borderWidth: 1,
-    borderStyle: 'solid',
-    borderColor: c.hairline,
-    backgroundColor: c.hairline,
-    backgroundClip: 'padding-box',
-  },
-  skelStat: { display: 'flex', flexDirection: 'column', gap: '0.5rem', backgroundColor: colorVars['--color-background-surface'], padding: '1rem' },
+  summary: { display: { default: 'block', [bp.print]: 'none' } },
   exportItem: {
     display: 'flex',
     flexWrap: 'wrap',
@@ -137,7 +121,7 @@ const styles = stylex.create({
   },
   exportMain: { display: 'flex', minWidth: 0, flex: '1 1 14rem', alignItems: 'flex-start', gap: '0.75rem' },
   exportIcon: { marginTop: '0.125rem', flexShrink: 0, color: c.muted },
-  exportText: { display: 'flex', minWidth: 0, flexDirection: 'column', gap: '0.125rem' },
+  exportText: { display: 'flex', minWidth: 0, flexDirection: 'column', gap: '0.25rem' },
   exportBtn: { minWidth: '9rem', flexShrink: 0 },
 })
 
@@ -184,11 +168,14 @@ const CAMPUS = 'kampus' // kunci seleksi untuk laporan seluruh kampus
 const keyOf = (r: Row) => r.id || 'tanpa-gedung'
 const FMT_OPTS = { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' } as const
 const fmtDate = (t: number | Date) => dateTime(t, FMT_OPTS)
-const pctOf = (v: number | null, d = 2) => (v === null ? '-' : pct(v, d))
+const pctOf = (v: number | null, d = 2) => (v === null ? NONE : pct(v, d))
 // Uptime tampil 2 desimal; di bawah target dibulatkan ke bawah agar 99,996 tidak tercetak "100,00 %" di samping "Di bawah target".
 // Presisi ekspor (CSV/PDF) tidak ikut berubah.
-const upPct = (v: number | null, target: number) => (v === null ? '-' : pct(v < target ? Math.floor(v * 100 + 1e-9) / 100 : v, 2))
-const dur = (ms: number) => (ms ? formatDuration(ms) : '-')
+const upPct = (v: number | null, target: number) => (v === null ? NONE : pct(v < target ? Math.floor(v * 100 + 1e-9) / 100 : v, 2))
+const dur = (ms: number) => (ms ? formatDuration(ms) : NONE)
+const rttOf = (v: number | null) => (v === null ? NONE : unit(v, 'ms', 1))
+// Tingkat SLA ke nada titik KPI (bentuk sama dengan Ringkasan dan Pemantauan)
+const toneOf = (l: SlaLevel | null) => (l === 'crit' ? 'down' : l === 'warn' ? 'warn' : undefined)
 
 function LevelTag({ level }: { level: SlaLevel }) {
   const l = SLA_LEVEL[level]
@@ -226,16 +213,6 @@ function compareRows(a: Row, b: Row, key: SortKey, dir: SortDir): number {
   return (av - bv) * mul || a.name.localeCompare(b.name, 'id')
 }
 
-function Stat({ label, value, sub, warn }: { label: string; value: string; sub: string; warn?: boolean }) {
-  return (
-    <div {...stylex.props(styles.stat)}>
-      <span {...stylex.props(t.caption, styles.muted)}>{label}</span>
-      <span {...stylex.props(styles.statVal, t.value, fw.title, warn ? styles.warn : styles.fg)}><Ticker value={value} /></span>
-      <span {...stylex.props(styles.statSub, t.caption)}>{sub}</span>
-    </div>
-  )
-}
-
 // Tabel (lebar wadah >= 48rem, Table Astryx dengan kolom urut) atau daftar kartu (sempit, tanpa gulir horizontal di 390px).
 // Wadah, bukan viewport, karena detail berbagi lebar dengan daftar.
 // Lebar kolom eksplisit: Table Astryx memakai table-layout fixed dan membagi rata tanpa width (Uptime terpotong di 1440).
@@ -264,7 +241,7 @@ function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf,
         renderCell: (r) => (
           <span {...stylex.props(styles.nameCell)}>
             <a href={hrefOf(r)} onClick={(e) => onLinkClick(e)} title={r.name} {...stylex.props(styles.link, styles.linkName, fw.title)}>{r.name}</a>
-            {r.devices && <span {...stylex.props(styles.nowrap, t.caption, styles.muted, styles.tabular)}>{r.devices.length} perangkat</span>}
+            {r.devices && <span {...stylex.props(styles.nowrap, t.caption, styles.muted, styles.tabular)}>{num(r.devices.length)} perangkat</span>}
             {grid && <span {...stylex.props(styles.gridPad)}><DayGrid days={(grid[r.id] ?? '-'.repeat(30)).slice(-days)} tz={tz} /></span>}
           </span>
         ),
@@ -291,8 +268,8 @@ function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf,
           )
         },
       },
-      { key: 'rtt', header: 'RTT', align: 'end', sortable: true, width: pixel(grid ? 72 : 88), renderCell: (r) => <span {...stylex.props(styles.nowrap, styles.tabular)}>{r.rtt === null ? '-' : unit(r.rtt, 'ms', 1)}</span> },
-      { key: 'incidents', header: 'Insiden', align: 'end', sortable: true, width: pixel(grid ? 80 : 88), renderCell: (r) => <span {...stylex.props(styles.tabular)}>{r.incidents}</span> },
+      { key: 'rtt', header: 'RTT', align: 'end', sortable: true, width: pixel(grid ? 72 : 88), renderCell: (r) => <span {...stylex.props(styles.nowrap, styles.tabular)}>{rttOf(r.rtt)}</span> },
+      { key: 'incidents', header: 'Insiden', align: 'end', sortable: true, width: pixel(grid ? 80 : 88), renderCell: (r) => <span {...stylex.props(styles.tabular)}>{num(r.incidents)}</span> },
       { key: 'longestDown', header: 'Mati terlama', align: 'end', sortable: true, width: pixel(112), renderCell: (r) => <span {...stylex.props(styles.nowrap, styles.tabular)}>{dur(r.longestDown)}</span> },
       {
         key: 'coverage',
@@ -346,8 +323,8 @@ function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf,
               </a>
               {grid && <DayGrid days={(grid[r.id] ?? '-'.repeat(30)).slice(-days)} tz={tz} />}
               <dl {...stylex.props(styles.dl, t.caption)}>
-                <div {...stylex.props(styles.dlRow)}><dt {...stylex.props(styles.muted)}>RTT</dt><dd {...stylex.props(styles.nowrap, styles.tabular, styles.fg)}>{r.rtt === null ? '-' : unit(r.rtt, 'ms', 1)}</dd></div>
-                <div {...stylex.props(styles.dlRow)}><dt {...stylex.props(styles.muted)}>Insiden</dt><dd {...stylex.props(styles.tabular, styles.fg)}>{r.incidents}</dd></div>
+                <div {...stylex.props(styles.dlRow)}><dt {...stylex.props(styles.muted)}>RTT</dt><dd {...stylex.props(styles.nowrap, styles.tabular, styles.fg)}>{rttOf(r.rtt)}</dd></div>
+                <div {...stylex.props(styles.dlRow)}><dt {...stylex.props(styles.muted)}>Insiden</dt><dd {...stylex.props(styles.tabular, styles.fg)}>{num(r.incidents)}</dd></div>
                 <div {...stylex.props(styles.dlRow)}><dt {...stylex.props(styles.muted)}>Mati terlama</dt><dd {...stylex.props(styles.nowrap, styles.tabular, styles.fg)}>{dur(r.longestDown)}</dd></div>
                 <div {...stylex.props(styles.dlRow)}><dt {...stylex.props(styles.muted)}>Cakupan</dt><dd {...stylex.props(styles.nowrap, styles.tabular, lowCoverage ? styles.warn : styles.fg)}>{pctOf(r.coverage, 1)}</dd></div>
               </dl>
@@ -574,13 +551,9 @@ export default function Laporan({ building }: { building?: string }) {
   const sortedBuildings = useMemo(() => (rep ? [...rep.rows].sort((a, b) => compareRows(a, b, sortBy, sortDir)) : []), [rep, sortBy, sortDir])
   const sortedDevices = useMemo(() => [...(selRow?.devices ?? [])].sort((a, b) => compareRows(a, b, sortBy, sortDir)), [selRow, sortBy, sortDir])
 
-  const retryState = (
-    <Banner
-      status="error"
-      title="Gagal memuat laporan SLA"
-      description="Server tidak menjawab /api/sla. Periksa koneksi lalu coba lagi."
-      endContent={<Button variant="secondary" label="Coba lagi" onClick={retry} />}
-    />
+  // Galat dan batas waktu memuat lewat DataState (10 dtk, Coba lagi terbatas), sama dengan halaman lain
+  const slaState = (skeleton: ReactNode, xstyle?: stylex.StyleXStyles) => (
+    <DataState label="laporan SLA" loading={loading} error={err ? 'Server tidak menjawab /api/sla. Periksa koneksi lalu coba lagi' : null} onRetry={retry} skeleton={skeleton} xstyle={xstyle} />
   )
 
   // Pita halaman (satu-satunya h1) di atas daftar dan detail; periode 7/30 hari di kanan pita
@@ -606,20 +579,18 @@ export default function Laporan({ building }: { building?: string }) {
     </div>
   )
 
-  const list = err ? (
-    <div {...stylex.props(styles.split)}>{retryState}</div>
-  ) : loading && !rep ? (
-    <ListSkeleton label="Memuat daftar gedung" />
+  const list = err || (loading && !rep) ? (
+    slaState(<ListSkeleton label="Memuat daftar gedung" />, styles.split)
   ) : (
     <div ref={listRef} role="listbox" aria-label="Daftar laporan" aria-busy={loading} onKeyDown={nav.onKeyDown} {...stylex.props(u.fadeIn)}>
       <SplitOption id={CAMPUS} href={hrefOf(CAMPUS)} selected={effective === CAMPUS} tabbable={nav.tabbableId === CAMPUS}>
         <ListRow
           as="span"
           title="Seluruh kampus"
-          meta={<Meta items={rep ? [`${rep.rows.length} gedung`, `${summary?.totalIncidents ?? 0} insiden`] : ['-']} />}
+          meta={<Meta items={rep ? [`${num(rep.rows.length)} gedung`, `${num(summary?.totalIncidents ?? 0)} insiden`] : [NONE]} />}
           trail={
             <span {...stylex.props(fw.title, rep && lvText(slaLevel(summary?.avgUptime ?? null, rep.target) ?? 'ok'))}>
-              {rep ? upPct(summary?.avgUptime ?? null, rep.target) : '-'}
+              {rep ? upPct(summary?.avgUptime ?? null, rep.target) : NONE}
             </span>
           }
           trailSub={rep && (() => { const l = slaLevel(summary?.avgUptime ?? null, rep.target); return l && l !== 'ok' ? <LevelTag level={l} /> : undefined })()}
@@ -637,7 +608,7 @@ export default function Laporan({ building }: { building?: string }) {
             <ListRow
               as="span"
               title={r.name}
-              meta={<Meta items={[`${r.devices?.length ?? 0} perangkat`, `${r.incidents} insiden`]} />}
+              meta={<Meta items={[`${num(r.devices?.length ?? 0)} perangkat`, `${num(r.incidents)} insiden`]} />}
               trail={<span {...stylex.props(fw.title, lvText(level))}>{upPct(r.uptime, rep.target)}</span>}
               trailSub={level && level !== 'ok' ? <LevelTag level={level} /> : <UptimeBar uptime={r.uptime} target={rep.target} />}
             />
@@ -653,8 +624,36 @@ export default function Laporan({ building }: { building?: string }) {
   // Tanggal tidak terbelah di tengah saat subjudul membungkus
   const period = rep && !loading ? <><span {...stylex.props(styles.nowrap)}>{fmtDate(rep.from)}</span> s.d. <span {...stylex.props(styles.nowrap)}>{fmtDate(rep.to)}</span></> : null
 
+  // KPI dengan pola ubin yang sama dengan Ringkasan dan Pemantauan; nada titik menurut tingkat SLA, angka tetap warna teks
+  const kpis = useMemo<Kpi[] | null>(() => {
+    const wait = 'Memuat…'
+    if (loading || !rep) {
+      if (!loading) return null
+      const labels = effective === CAMPUS ? ['Uptime rata-rata', 'Gedung di bawah target', 'Total insiden', 'Mati terlama'] : ['Uptime', 'RTT rata-rata', 'Insiden', 'Cakupan data']
+      return labels.map((label, i) => ({ id: String(i), label, value: NONE, note: wait }))
+    }
+    if (effective === CAMPUS && summary) {
+      const delta = rep.prevIncidents == null ? null : summary.totalIncidents - rep.prevIncidents
+      return [
+        { id: 'up', label: 'Uptime rata-rata', value: upPct(summary.avgUptime, rep.target), tone: toneOf(slaLevel(summary.avgUptime, rep.target)), note: `Target ${pct(rep.target, 1)}${summary.avgCoverage < 80 ? `, sampel baru ${pctOf(summary.avgCoverage, 0)}` : ''}` },
+        { id: 'below', label: 'Gedung di bawah target', value: `${num(summary.below)} dari ${num(summary.monitored)}`, tone: summary.below ? 'warn' : undefined, note: summary.below ? `Terburuk: ${summary.belowNames.slice(0, 2).join(', ')}${summary.below > 2 ? `, dan ${num(summary.below - 2)} lainnya` : ''}` : 'Semua gedung sesuai target' },
+        { id: 'inc', label: 'Total insiden', value: num(summary.totalIncidents), note: delta === null ? `Dalam ${days} hari terakhir` : `${delta >= 0 ? '+' : '−'}${num(Math.abs(delta))} dari ${days} hari sebelumnya` },
+        { id: 'down', label: 'Mati terlama', value: dur(summary.worst?.longestDown ?? 0), note: summary.worst ? summary.worst.name : 'Tidak ada yang mati' },
+      ]
+    }
+    if (selRow) {
+      return [
+        { id: 'up', label: 'Uptime', value: upPct(selRow.uptime, rep.target), tone: toneOf(slaLevel(selRow.uptime, rep.target)), note: `Target ${pct(rep.target, 1)}` },
+        { id: 'rtt', label: 'RTT rata-rata', value: rttOf(selRow.rtt), note: `${num(selRow.devices?.length ?? 0)} perangkat` },
+        { id: 'inc', label: 'Insiden', value: num(selRow.incidents), note: `Mati terlama ${dur(selRow.longestDown)}` },
+        { id: 'cov', label: 'Cakupan data', value: pctOf(selRow.coverage, 1), tone: selRow.coverage < 80 ? 'warn' : undefined, note: selRow.coverage < 80 ? 'Sampel pemantauan sebagian' : 'Sampel tersedia' },
+      ]
+    }
+    return null
+  }, [loading, rep, effective, summary, selRow, days])
+
   const detail = !effective ? null : err ? (
-    <div {...stylex.props(styles.pad)}>{retryState}</div>
+    <div {...stylex.props(styles.page, styles.pad)}>{slaState(null)}</div>
   ) : !loading && rep && effective !== CAMPUS && !selRow ? (
     <div {...stylex.props(styles.page, styles.pad)}>
       <EmptyState icon={<EmptyFigure name="Query" label="Query: gedung tidak ditemukan" page />}
@@ -668,7 +667,7 @@ export default function Laporan({ building }: { building?: string }) {
       <div {...stylex.props(styles.page, styles.inner, styles.pad)}>
         {/* Kop laporan khusus mode cetak */}
         <div {...stylex.props(u.ruleB, styles.printHead)}>
-          <p {...stylex.props(styles.printTitle, fw.title)}>Laporan SLA dan uptime NetTwin Kampus: {title}</p>
+          <p {...stylex.props(styles.printTitle, t.title, fw.title)}>Laporan SLA dan uptime NetTwin Kampus: {title}</p>
           <p {...stylex.props(t.caption, styles.printMeta)}>
             Periode {days} hari
             {rep ? ` (${fmtDate(rep.from)} s.d. ${fmtDate(rep.to)})` : ''}
@@ -698,31 +697,7 @@ export default function Laporan({ building }: { building?: string }) {
           }
         />
 
-        {loading ? (
-          <section aria-label="Memuat ringkasan SLA" {...stylex.props(styles.summary, styles.noPrintGrid)}>
-            {Array.from({ length: 4 }, (_, i) => (
-              <div key={i} {...stylex.props(styles.skelStat)}>
-                <Skeleton width={96} height={14} />
-                <Skeleton width={80} height={28} />
-                <Skeleton width={112} height={12} />
-              </div>
-            ))}
-          </section>
-        ) : rep && effective === CAMPUS && summary ? (
-          <section aria-label="Ringkasan SLA kampus" {...stylex.props(styles.summary, u.fadeIn)}>
-            <Stat label="Uptime rata-rata" value={upPct(summary.avgUptime, rep.target)} sub={`Target ${pct(rep.target, 1)}${summary.avgCoverage < 80 ? `, sampel baru ${pctOf(summary.avgCoverage, 0)}` : ''}`} warn={summary.avgUptime !== null && summary.avgUptime < rep.target} />
-            <Stat label="Gedung di bawah target" value={`${summary.below} dari ${summary.monitored}`} sub={summary.below ? `Terburuk: ${summary.belowNames.slice(0, 2).join(', ')}${summary.below > 2 ? `, dan ${summary.below - 2} lainnya` : ''}` : 'Semua gedung sesuai target'} warn={summary.below > 0} />
-            <Stat label="Total insiden" value={String(summary.totalIncidents)} sub={rep.prevIncidents == null ? `Dalam ${days} hari terakhir` : `${summary.totalIncidents - rep.prevIncidents >= 0 ? '+' : ''}${summary.totalIncidents - rep.prevIncidents} dari ${days} hari sebelumnya`} />
-            <Stat label="Mati terlama" value={dur(summary.worst?.longestDown ?? 0)} sub={summary.worst ? summary.worst.name : 'Tidak ada yang mati'} />
-          </section>
-        ) : rep && selRow ? (
-          <section aria-label={`Ringkasan SLA ${selRow.name}`} {...stylex.props(styles.summary, u.fadeIn)}>
-            <Stat label="Uptime" value={upPct(selRow.uptime, rep.target)} sub={`Target ${pct(rep.target, 1)}`} warn={selRow.uptime !== null && selRow.uptime < rep.target} />
-            <Stat label="RTT rata-rata" value={selRow.rtt === null ? '-' : unit(selRow.rtt, 'ms', 1)} sub={`${selRow.devices?.length ?? 0} perangkat`} />
-            <Stat label="Insiden" value={String(selRow.incidents)} sub={`Mati terlama ${dur(selRow.longestDown)}`} />
-            <Stat label="Cakupan data" value={pctOf(selRow.coverage, 1)} sub={selRow.coverage < 80 ? 'Sampel pemantauan sebagian' : 'Sampel tersedia'} warn={selRow.coverage < 80} />
-          </section>
-        ) : null}
+        {kpis && <div {...stylex.props(styles.summary, !loading && u.fadeIn)}><KpiTiles items={kpis} label={selRow ? `Ringkasan SLA ${selRow.name}` : 'Ringkasan SLA kampus'} /></div>}
 
         {showReport && (
           // container={false}: kueri @3xl tabel mengukur lebar detail, bukan isi Panel
