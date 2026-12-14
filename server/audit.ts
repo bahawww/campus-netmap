@@ -1,5 +1,6 @@
-import type { IncomingMessage, ServerResponse } from 'node:http'
+import type { IncomingMessage } from 'node:http'
 import type { ServerPlugin } from './host.ts'
+import { json } from './http.ts'
 import { db } from './db.ts'
 
 // Log audit: siapa melakukan apa (login, pengguna, versi, alarm, maintenance, backup, sesi edit peta). Disimpan 180 hari.
@@ -10,7 +11,6 @@ type Who = IncomingMessage | { username: string } | string | null
 
 const nameOf = (who: Who) =>
   who === null ? 'sistem' : typeof who === 'string' ? who : 'username' in who ? who.username : (who as { user?: { username: string } | null }).user?.username ?? null
-const json = (res: ServerResponse, code: number, v: unknown) => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(v)) }
 const cap = (s: string | null | undefined, n: number) => (s == null || s === '' ? null : String(s).slice(0, n))
 
 /** Catat satu aksi. Gagal menulis tidak menggagalkan aksi aslinya (hanya dilog ke konsol). */

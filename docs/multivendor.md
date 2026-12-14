@@ -129,7 +129,7 @@ Membaca semua MIB standar di atas, lalu menambah:
 
 Keluarga OS (IOS, IOS-XE, IOS-XR, NX-OS) dan versi dibaca dari sysDescr. Link yang terlihat lewat CDP dan LLDP sekaligus disimpan sekali.
 
-**Catatan RESTCONF.** IOS-XE 16.x ke atas punya RESTCONF (RFC 8040) dengan model YANG. Data yang sama tersedia di `/restconf/data/ietf-interfaces:interfaces-state`, `Cisco-IOS-XE-process-cpu-oper:cpu-usage`, `Cisco-IOS-XE-memory-oper:memory-statistics`, dan `Cisco-IOS-XE-cdp-oper:cdp-neighbor-details` (daftar lengkap di `CISCO_RESTCONF_PATHS`). Kelebihannya data terstruktur tanpa tabel MIB. Kekurangannya hanya untuk IOS-XE dan butuh akun admin lewat HTTPS. Adapter RESTCONF belum dibuat; rencananya memakai interface `VendorAdapter` yang sama sebagai vendor tambahan.
+**Catatan RESTCONF.** IOS-XE 16.x ke atas punya RESTCONF (RFC 8040) dengan model YANG. Data yang sama tersedia di `/restconf/data/ietf-interfaces:interfaces-state`, `Cisco-IOS-XE-process-cpu-oper:cpu-usage`, `Cisco-IOS-XE-memory-oper:memory-statistics`, dan `Cisco-IOS-XE-cdp-oper:cdp-neighbor-details` (daftar lengkap di komentar `server/vendors/cisco.ts`). Kelebihannya data terstruktur tanpa tabel MIB. Kekurangannya hanya untuk IOS-XE dan butuh akun admin lewat HTTPS. Adapter RESTCONF belum dibuat; rencananya memakai interface `VendorAdapter` yang sama sebagai vendor tambahan.
 
 ### 3.3 MikroTik (`mikrotik.ts`)
 

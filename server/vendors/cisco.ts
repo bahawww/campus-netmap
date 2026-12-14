@@ -31,15 +31,6 @@ export const CISCO_OID = {
 //   neighbor  : GET /restconf/data/Cisco-IOS-XE-cdp-oper:cdp-neighbor-details, Cisco-IOS-XE-lldp-oper:lldp-entries
 // Kelebihannya: data terstruktur dan counter 64-bit tanpa tabel MIB. Kekurangannya: hanya IOS-XE, butuh HTTPS dan akun admin.
 // Rencana: CiscoRestconfAdapter dengan interface VendorAdapter yang sama, dipilih per perangkat (vendor "cisco-restconf").
-export const CISCO_RESTCONF_PATHS = {
-  hostname: '/restconf/data/Cisco-IOS-XE-native:native/hostname',
-  hardware: '/restconf/data/Cisco-IOS-XE-device-hardware-oper:device-hardware-data',
-  interfaces: '/restconf/data/ietf-interfaces:interfaces-state',
-  cpu: '/restconf/data/Cisco-IOS-XE-process-cpu-oper:cpu-usage/cpu-utilization',
-  memory: '/restconf/data/Cisco-IOS-XE-memory-oper:memory-statistics',
-  cdp: '/restconf/data/Cisco-IOS-XE-cdp-oper:cdp-neighbor-details',
-  lldp: '/restconf/data/Cisco-IOS-XE-lldp-oper:lldp-entries',
-} as const
 
 // "Cisco IOS Software [Cupertino], Catalyst L3 Switch Software (CAT9K_IOSXE), Version 17.9.4a, RELEASE SOFTWARE (fc3)"
 export function parseCiscoDescr(d: string | null): { os: string | null; version: string | null } {

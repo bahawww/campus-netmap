@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { floorShape, rectRing, type Pt } from '../src/geo'
+import { floorShape, rectRing } from '../src/geo'
 
 // Bentuk lantai per lantai: lantai bawah boleh lebih kecil dari lantai atas (Floor.outline di dalam denah gedung)
 vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
@@ -8,7 +8,6 @@ const { maps, ydoc, provider } = await import('../src/collab')
 
 const BIG = rectRing([0, 0], [0.002, 0.002]) // denah gedung = selubung (lantai 3)
 const SMALL = rectRing([0, 0], [0.001, 0.001]) // lantai 1 lebih kecil
-const ring = (pts: Pt[]) => [[...pts, pts[0]]]
 const put = (items: { id: string; v: unknown }[], m: Map<string, unknown>) => { m.clear(); items.forEach((i) => m.set(i.id, i.v)) }
 function seed(floors: unknown[]) {
   ydoc.transact(() => {

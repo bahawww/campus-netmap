@@ -1,8 +1,8 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { gunzipSync, gzipSync } from 'node:zlib'
-import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { ServerPlugin } from './host.ts'
+import { body, json } from './http.ts'
 import { dataDir, db, meta, tx } from './db.ts'
 import { capture, counts, doc, replaceAll, type MapData } from './doc.ts'
 import { KINDS, RESTORE, idOf } from './kinds.ts'
@@ -80,13 +80,6 @@ function importLegacy(log: (s: string) => void) {
 }
 
 // Badan > 10KB: selesai dengan null (dijawab 413), tidak menggantung
-const body = (req: IncomingMessage) => new Promise<Record<string, unknown> | null>((done) => {
-  let b = ''
-  req.on('data', (c) => { if (b.length <= 10_000) b += c; if (b.length > 10_000) { b = ''; done(null) } })
-  req.on('end', () => { try { done(JSON.parse(b || '{}')) } catch { done({}) } })
-  req.on('close', () => done({}))
-})
-const json = (res: ServerResponse, code: number, v: unknown) => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(v)) }
 
 export function versions(): ServerPlugin {
   return {

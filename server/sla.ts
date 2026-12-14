@@ -1,5 +1,5 @@
-import type { ServerResponse } from 'node:http'
 import type { ServerPlugin } from './host.ts'
+import { json } from './http.ts'
 import { db } from './db.ts'
 import { readTopo } from './metrics/index.ts'
 
@@ -137,7 +137,6 @@ export function dayGrid(topo: Topo, now = Date.now(), days = 30, timeZone = proc
   return Object.fromEntries(Object.entries(out).map(([b, row]) => [b, row.join('')]))
 }
 
-const json = (res: ServerResponse, code: number, v: unknown) => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(v)) }
 
 // GET /api/sla?days=7|30&by=device|building (viewer: gerbang login sudah di depan semua /api)
 export function sla(): ServerPlugin {
