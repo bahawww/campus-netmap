@@ -56,8 +56,11 @@ describe('pagar kebersihan primitif (anti-slop & satu sumber token)', () => {
 
   it('DeviceStatus memakai label Indonesia dan ikon bentuk (tanpa pil berwarna penuh)', () => {
     const src = readFileSync(new URL('../src/components/DeviceStatus.tsx', import.meta.url), 'utf8')
-    for (const label of ['Normal', 'Mati', 'Peringatan', 'Tak diketahui', 'Pemeliharaan']) {
-      expect(src).toContain(`'${label}'`)
+    // label datang dari peta bersama STATUS_LABEL (labels.ts), bukan salinan lokal
+    const labels = readFileSync(new URL('../src/labels.ts', import.meta.url), 'utf8')
+    expect(src).toContain('STATUS_LABEL')
+    for (const label of ['Normal', 'Mati', 'Peringatan', 'Tanpa data', 'Pemeliharaan']) {
+      expect(labels).toContain(`'${label}'`)
     }
     expect(src).toContain('<StatusIcon')
     expect(src).not.toMatch(/surface-(?:success|warning|error)\)|-fill\)/)

@@ -18,7 +18,7 @@ describe('TelemetryControls & Twin3dControls', () => {
     render(<TelemetryControls />)
     expect(screen.getByRole('radiogroup', { name: 'Mode warna telemetri' })).toBeTruthy()
     expect(screen.getByRole('radio', { name: 'Status' }).getAttribute('aria-checked')).toBe('true')
-    expect(screen.getByText('Degradasi')).toBeTruthy()
+    expect(screen.getByText('Peringatan')).toBeTruthy()
 
     fireEvent.click(screen.getByRole('radio', { name: 'Utilisasi' }))
     expect(useColorMode.getState().mode).toBe('util')

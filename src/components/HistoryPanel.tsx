@@ -10,6 +10,7 @@ import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { EmptyFigure } from './EmptyFigure'
 import { Badge } from '@astryxdesign/core/Badge'
 import { Button } from '@astryxdesign/core/Button'
+import { ToggleButton } from '@astryxdesign/core/ToggleButton'
 import { ConfirmAction } from './ConfirmAction'
 import { toast } from '../toast'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
@@ -147,7 +148,7 @@ export default function HistoryPanel() {
             {failed && <small role="alert" {...stylex.props(kit.hint)}>Gagal mengembalikan: {failed.error}</small>}
             {!isTemp && (
             <div {...stylex.props(s.verActs)}>
-              <Button label={diffLoadingId === v.id ? 'Memuat…' : isComparing ? 'Keluar banding' : 'Bandingkan dengan sekarang'} variant={isComparing ? 'primary' : 'secondary'} size="sm" isDisabled={diffLoadingId === v.id} onClick={async () => {
+              <ToggleButton label={isComparing ? 'Keluar banding' : 'Bandingkan dengan sekarang'} isPressed={isComparing} isLoading={diffLoadingId === v.id} size="sm" isDisabled={diffLoadingId === v.id} onPressedChange={async () => {
                   if (isComparing) { exitDiff(); return }
                   const ok = await compare(v)
                   if (!ok) toast.error('Gagal memuat snapshot versi')

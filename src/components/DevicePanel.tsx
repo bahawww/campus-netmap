@@ -109,6 +109,8 @@ const styles = stylex.create({
   icon: { width: '1rem', height: '1rem', flexShrink: 0 },
   body: { minHeight: 0, flex: 1, overflowX: 'hidden', overflowY: 'auto', padding: '1rem' },
   types: { display: 'flex', flexWrap: 'wrap', gap: '0.5rem' },
+  // Chip saring = pil (sama dengan chip '14 mati' dan Spotlight); cincin fokus dari checkbox tersembunyi
+  chip: { borderRadius: r.pill, outline: { default: null, ':has(:focus-visible)': '2px solid var(--color-accent)' }, outlineOffset: '2px' },
   typesTight: { marginBottom: '0.75rem' },
   typesLoose: { marginBlock: '0.75rem' },
   dim: { opacity: 0.3 },
@@ -537,8 +539,8 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                 <>
                   {/* Chip tipe hanya bila ada yang bisa disaring: di ponsel sentuh 2 baris 44px mendorong judul kosong keluar lembar setengah (126px). Sama di tampilan mati dan lantai */}
                   {TYPES.some((t) => searchTypeCounts[t] > 0) && <div {...stylex.props(styles.types, styles.typesTight)}>
-                    {TYPES.map((t) => (
-                      <label key={t} {...stylex.props(kit.chip, styles.num)}>
+                    {TYPES.filter((t) => searchTypeCounts[t] > 0 || !types[t]).map((t) => (
+                      <label key={t} {...stylex.props(kit.chip, styles.chip, styles.num)}>
                         <input type="checkbox" {...stylex.props(u.srOnly)} checked={types[t]} onChange={() => toggleType(t)} />
                         <DeviceIcon type={t} label={false} xstyle={!types[t] ? styles.dim : undefined} /> {LABEL[t]} <span {...stylex.props(styles.muted)}>{searchTypeCounts[t]}</span>
                       </label>
@@ -660,7 +662,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                         <>
                           {downCount > 0 && <div {...stylex.props(styles.types, styles.typesLoose)}>
                             {TYPES.map((t) => (
-                              <label key={t} {...stylex.props(kit.chip)}>
+                              <label key={t} {...stylex.props(kit.chip, styles.chip)}>
                                 <input type="checkbox" {...stylex.props(u.srOnly)} checked={types[t]} onChange={() => toggleType(t)} />
                                 <DeviceIcon type={t} label={false} xstyle={!types[t] ? styles.dim : undefined} /> {LABEL[t]}
                               </label>
@@ -723,7 +725,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                           <p {...stylex.props(kit.hint, styles.hintSec)} id="jenis-peta">Jenis perangkat di peta</p>
                           <div {...stylex.props(styles.types)} role="group" aria-labelledby="jenis-peta">
                             {TYPES.map((t) => (
-                              <label key={t} {...stylex.props(kit.chip, styles.num)}>
+                              <label key={t} {...stylex.props(kit.chip, styles.chip, styles.num)}>
                                 <input type="checkbox" {...stylex.props(u.srOnly)} checked={types[t]} onChange={() => toggleType(t)} />
                                 <DeviceIcon type={t} label={false} xstyle={!types[t] ? styles.dim : undefined} /> {LABEL[t]} <span {...stylex.props(styles.muted)}>{allProps.filter((d) => d.type === t).length}</span>
                               </label>
@@ -748,8 +750,8 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                       </button>
 
                       {TYPES.some((t) => floorCounts[t] > 0) && <div {...stylex.props(styles.types, styles.typesLoose)}>
-                        {TYPES.map((t) => (
-                          <label key={t} {...stylex.props(kit.chip, styles.num)}>
+                        {TYPES.filter((t) => floorCounts[t] > 0 || !types[t]).map((t) => (
+                          <label key={t} {...stylex.props(kit.chip, styles.chip, styles.num)}>
                             <input type="checkbox" {...stylex.props(u.srOnly)} checked={types[t]} onChange={() => toggleType(t)} />
                             <DeviceIcon type={t} label={false} xstyle={!types[t] ? styles.dim : undefined} /> {LABEL[t]} <span {...stylex.props(styles.muted)}>{floorCounts[t]}</span>
                           </label>

@@ -181,7 +181,7 @@ export default function MapPanel({ className, xstyle }: { className?: string; xs
       title="Peta kampus"
       subtitle="Warna gedung mengikuti perangkat terburuknya. Klik gedung untuk membukanya di digital twin."
       meta={
-        <Button href="/digital-twin" label="Buka digital twin" variant="primary" size="sm" onClick={(e) => onLinkClick(e, { transition: true })} />
+        <Button href="/digital-twin" label="Buka digital twin" variant="secondary" size="sm" onClick={(e) => onLinkClick(e, { transition: true })} />
       }
     >
       {!data || !ov ? (

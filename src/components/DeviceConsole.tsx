@@ -11,6 +11,7 @@ import { Play } from '../icons'
 import { authed } from '../live'
 import { ROLE } from '../account/roles'
 import { mq } from '../styles/app.stylex'
+import { unit } from '../format'
 
 interface Command { id: string; label: string; line: string }
 interface Info { ip: string; commands: Command[]; history: { t: number; user: string; detail: string }[] }
@@ -97,7 +98,7 @@ export function DeviceConsole({ id, name }: { id: string; name: string }) {
             <div key={e.key}>
               <p {...stylex.props(s.prompt)}>$ {e.line}</p>
               <pre {...stylex.props(s.out, e.ok === false && s.bad, e.ok === null && s.dim)}>{e.output}</pre>
-              {e.ms !== undefined && <p {...stylex.props(s.dim)}>{e.ok ? 'selesai' : 'gagal'} dalam {(e.ms / 1000).toFixed(1)} detik</p>}
+              {e.ms !== undefined && <p {...stylex.props(s.dim)}>{e.ok ? 'selesai' : 'gagal'} dalam {unit(e.ms / 1000, 'detik', 1)}</p>}
             </div>
           ))}
         </div>
