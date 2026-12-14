@@ -45,6 +45,14 @@ test('cari tanpa hasil: judul kosong langsung terlihat, figur hanya di layar leb
   await expect(fig).toHaveCount(isMobile(page) ? 0 : 1)
 })
 
+test('lantai tanpa perangkat: judul kosong langsung terlihat di lembar ponsel', async ({ page }) => {
+  await openTwin(page, { b: 'r-mv3gcq4lpdti', floor: 0 }) // MST lantai 1: seed tanpa perangkat
+  if (isMobile(page)) await visibleButton(page, 'Perluas panel').click()
+  await expect(page.getByText('Tidak ada perangkat di lantai ini').filter({ visible: true }).first()).toBeInViewport({ ratio: 1 })
+  // Semua hitungan 0: chip tipe tidak dirender (tidak ada yang bisa disaring)
+  await expect(page.getByRole('checkbox', { name: /^Router \d/ }).filter({ visible: true })).toHaveCount(0)
+})
+
 test('topologi hanya pohon, simulasi memutus perangkat dan kabel', async ({ page }) => {
   await page.goto('/digital-twin?view=topologi')
   const tree = page.getByLabel('Pohon topologi')
