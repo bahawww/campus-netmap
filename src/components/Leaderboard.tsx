@@ -1,6 +1,9 @@
+import * as stylex from '@stylexjs/stylex'
 import { Trophy } from '../icons'
 import { logArr, useLog, useMe } from '../collab'
-import { cx, hint, section, summary } from '../ui'
+import { c, r } from '../styles/app.stylex'
+import { fw, t, withClass } from '../styles/ui'
+import { kit } from '../styles/kit'
 import { ListRow } from './Row'
 
 // Skor = jumlah item yang diubah per orang, dihitung dari log perubahan (maks. ±500 entri terakhir, "N item" dihitung N; seret beruntun sudah digabung jadi satu baris).
@@ -21,33 +24,45 @@ export default function Leaderboard() {
   })()
   const top = rows[0]?.score || 1
   return (
-    <details className={section}>
-      <summary className={summary}>
-        <Trophy aria-hidden="true" className="size-4 shrink-0 text-(--color-muted)" />
+    <details {...stylex.props(kit.section)}>
+      <summary {...stylex.props(kit.summary)}>
+        <Trophy aria-hidden="true" {...stylex.props(s.icon)} />
         <span>Leaderboard kontributor</span>
       </summary>
-      {rows.length === 0 && <p className={cx(hint, 'my-1.5')}>Belum ada perubahan tercatat.</p>}
-      <ol className="my-2 list-none divide-rule p-0">
+      {rows.length === 0 && <p {...stylex.props(kit.hint, s.hintGap)}>Belum ada perubahan tercatat.</p>}
+      <ol {...withClass('nm-divide-rule', stylex.props(s.list))}>
         {rows.map((r, i) => (
           <ListRow
             key={r.name}
             as="li"
-            className="py-2"
+            xstyle={s.rowPad}
             leadWidth="1.5rem"
-            lead={<span className="w-full text-right text-caption text-(--color-muted) tabular-nums">{i + 1}</span>}
+            lead={<span {...stylex.props(s.rank, t.caption)}>{i + 1}</span>}
             title={r.name === me ? `${r.name} (kamu)` : r.name}
             emphasis={r.name === me}
             meta={(
-              <span className="mt-1.5 block h-1.5 rounded-full bg-(--color-surface-2)">
-                <i className={cx('block h-full rounded-full', r.name === me ? 'bg-(--color-accent-fill)' : 'bg-(--color-chart-2)')} style={{ width: `${(r.score / top) * 100}%` }} />
+              <span {...stylex.props(s.track)}>
+                <i {...stylex.props(s.bar, r.name === me ? s.barMe : s.barOther)} style={{ width: `${(r.score / top) * 100}%` }} />
               </span>
             )}
-            trail={<><span className="font-title">{r.score}</span> item</>}
+            trail={<><span {...stylex.props(fw.title)}>{r.score}</span> item</>}
             trailSub={`${r.edits} edit`}
           />
         ))}
       </ol>
-      <p className={cx(hint, 'my-1.5')}>Fitur sementara. Dihitung dari log perubahan terbaru saja.</p>
+      <p {...stylex.props(kit.hint, s.hintGap)}>Fitur sementara. Dihitung dari log perubahan terbaru saja.</p>
     </details>
   )
 }
+
+const s = stylex.create({
+  icon: { width: '1rem', height: '1rem', flexShrink: 0, color: c.muted },
+  hintGap: { marginBlock: '0.375rem' },
+  list: { marginBlock: '0.5rem', listStyleType: 'none', padding: 0 },
+  rowPad: { paddingBlock: '0.5rem' },
+  rank: { width: '100%', textAlign: 'right', color: c.muted, fontVariantNumeric: 'tabular-nums' },
+  track: { marginTop: '0.375rem', display: 'block', height: '0.375rem', borderRadius: r.pill, backgroundColor: c.surface2 },
+  bar: { display: 'block', height: '100%', borderRadius: r.pill },
+  barMe: { backgroundColor: c.accentFill },
+  barOther: { backgroundColor: 'var(--color-chart-2)' },
+})

@@ -12,11 +12,11 @@ import { FormLayout } from '@astryxdesign/core/FormLayout'
 import { useMe } from '../collab'
 import { authed } from '../live'
 import Shell from '../shell/Shell'
-import { cx } from '../ui'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { usePhone } from '../shell/phone'
 import { useTheme, type ThemeMode } from '../theme'
-import { mq } from '../styles/app.stylex'
+import { bp, c, mq, r } from '../styles/app.stylex'
+import { fw, t, u } from '../styles/ui'
 import { toast, useToastStore } from '../toast'
 import { AgentTokens } from '../account/AgentTokens'
 import { Avatar } from '../account/Avatar'
@@ -115,31 +115,31 @@ export default function Account() {
     <Shell crumbs={[{ label: 'NetTwin Kampus', href: '/' }, { label: 'Akun saya' }]}>
       <div {...stylex.props(st.page)}>
         <header {...stylex.props(st.hero)}>
-          {username ? <Avatar name={name} seed={username} size="lg" /> : <span className="inline-flex overflow-hidden rounded-full"><Skeleton width={64} height={64} radius={0} /></span>}
-          <div className="flex min-w-0 flex-col gap-1">
-            <h1 className="truncate text-page font-title text-(--color-fg)" title={name}>{name}</h1>
-            <span className="flex flex-wrap items-center gap-2 text-caption text-(--color-muted)">
-              <span className="font-mono">@{username || '…'}</span>
+          {username ? <Avatar name={name} seed={username} size="lg" /> : <span {...stylex.props(st.skel)}><Skeleton width={64} height={64} radius={0} /></span>}
+          <div {...stylex.props(st.heroText)}>
+            <h1 {...stylex.props(u.truncate, t.page, fw.title, st.fg)} title={name}>{name}</h1>
+            <span {...stylex.props(st.heroMeta, t.caption)}>
+              <span {...stylex.props(st.mono)}>@{username || '…'}</span>
               {role && <><Badge variant="neutral" label={ROLE[role].label} /><span>{allowed} dari {PERMS.length} izin</span></>}
             </span>
           </div>
         </header>
 
-        <Section icon={<ShieldCheck aria-hidden="true" className="size-4" />} title="Keamanan">
+        <Section icon={<ShieldCheck aria-hidden="true" size={16} />} title="Keamanan">
           <Row label="Kata sandi">
             <Value main="Terpasang" sub="Menggantinya mengeluarkan semua sesi." />
             <span data-pending={sending ? 'pending' : undefined}><Button variant="secondary" size="sm" label="Ganti" onClick={() => setOpen(true)} /></span>
           </Row>
-          <Row label="Token akses agen"><div className="min-w-0 flex-1"><AgentTokens viewer={role === 'viewer'} /></div></Row>
+          <Row label="Token akses agen"><div {...stylex.props(st.grow)}><AgentTokens viewer={role === 'viewer'} /></div></Row>
           <Row label="Sesi">
             <Value main="Perangkat ini" sub={thisBrowser()} />
             <Button href="/logout" variant="secondary" size="sm" label="Keluar" icon={<LogOut aria-hidden="true" />} />
           </Row>
         </Section>
 
-        <Section icon={<UserRound aria-hidden="true" className="size-4" />} title="Profil">
+        <Section icon={<UserRound aria-hidden="true" size={16} />} title="Profil">
           <Row label="Nama tampil"><Value main={name} /></Row>
-          <Row label="Username"><Value main={<span className="font-mono">@{username || '…'}</span>} /><span className="inline-flex items-center gap-1.5 text-caption text-(--color-muted)"><Lock aria-hidden="true" className="size-3.5" />Tidak bisa diubah</span></Row>
+          <Row label="Username"><Value main={<span {...stylex.props(st.mono)}>@{username || '…'}</span>} /><span {...stylex.props(st.locked, t.caption)}><Lock aria-hidden="true" size={14} />Tidak bisa diubah</span></Row>
           <Row label="Peran dan izin">
             <Value main={role ? `${ROLE[role].label}, ${allowed} dari ${PERMS.length} izin` : '…'} sub="Diubah oleh admin di halaman Akses." />
             <Button variant="secondary" size="sm" label={permsOpen ? 'Sembunyikan' : 'Lihat izin'} aria-expanded={permsOpen} onClick={() => setPermsOpen((v) => !v)} />
@@ -149,10 +149,10 @@ export default function Account() {
               {PERMS.map((p) => {
                 const ok = !!role && p.roles.includes(role)
                 return (
-                  <li key={p.label} className={cx('flex items-center gap-2 text-body', ok ? 'text-(--color-fg)' : 'text-(--color-subtle)')}>
-                    {ok ? <Check aria-hidden="true" className="size-4 shrink-0 text-(--color-success)" /> : <Minus aria-hidden="true" className="size-4 shrink-0" />}
+                  <li key={p.label} {...stylex.props(st.perm, t.body, ok ? st.fg : st.subtle)}>
+                    {ok ? <Check aria-hidden="true" size={16} {...stylex.props(st.noShrink, st.okIcon)} /> : <Minus aria-hidden="true" size={16} {...stylex.props(st.noShrink)} />}
                     {p.label}
-                    <span className="sr-only">{ok ? '(diizinkan)' : '(tidak diizinkan)'}</span>
+                    <span {...stylex.props(u.srOnly)}>{ok ? '(diizinkan)' : '(tidak diizinkan)'}</span>
                   </li>
                 )
               })}
@@ -160,31 +160,31 @@ export default function Account() {
           )}
         </Section>
 
-        <Section icon={<Sun aria-hidden="true" className="size-4" />} title="Tampilan">
+        <Section icon={<Sun aria-hidden="true" size={16} />} title="Tampilan">
           <Row label="Tema">
             <SegmentedControl label="Tema" size="sm" value={theme} onChange={(v) => setTheme(v as ThemeMode)}>
-              <SegmentedControlItem value="light" label="Terang" icon={<Sun aria-hidden="true" className="size-4" />} />
-              <SegmentedControlItem value="dark" label="Gelap" icon={<Moon aria-hidden="true" className="size-4" />} />
-              <SegmentedControlItem value="system" label="Sistem" icon={<Monitor aria-hidden="true" className="size-4" />} />
+              <SegmentedControlItem value="light" label="Terang" icon={<Sun aria-hidden="true" size={16} />} />
+              <SegmentedControlItem value="dark" label="Gelap" icon={<Moon aria-hidden="true" size={16} />} />
+              <SegmentedControlItem value="system" label="Sistem" icon={<Monitor aria-hidden="true" size={16} />} />
             </SegmentedControl>
           </Row>
         </Section>
 
         {role === 'admin' && (
-          <div className="lg:hidden"><Button href="/akses" onClick={onLinkClick} variant="secondary" size="sm" label="Buka Akses" /></div>
+          <div {...stylex.props(st.lgHide)}><Button href="/akses" onClick={onLinkClick} variant="secondary" size="sm" label="Buka Akses" /></div>
         )}
       </div>
 
       <Dialog isOpen={open} onOpenChange={toggle} purpose="form" width={420} variant={phone ? 'fullscreen' : 'standard'}>
         <DialogHeader title="Ganti kata sandi" subtitle={`Setelah diganti, semua sesi akun ini keluar, termasuk ${phone ? 'ponsel' : 'perangkat'} ini. Anda masuk lagi dengan kata sandi baru.`} onOpenChange={toggle} />
-        <form key={formKey} ref={formRef} onSubmit={changePassword} className="flex flex-col gap-4 p-4" {...webmcpFormProps({ name: 'change_password', description: "Change the current user's password." })}>
+        <form key={formKey} ref={formRef} onSubmit={changePassword} {...stylex.props(st.form)} {...webmcpFormProps({ name: 'change_password', description: "Change the current user's password." })}>
           <FormLayout>
             <PasswordInput label="Kata sandi sekarang" name="old" autoComplete="current-password" defaultValue={draft?.old} error={errs.old} onValue={(v) => setPw((p) => ({ ...p, old: v }))} />
             <PasswordInput label="Kata sandi baru" name="pass" autoComplete="new-password" defaultValue={draft?.pass} error={errs.pass ?? hint} onValue={(v) => setPw((p) => ({ ...p, pass: v }))} />
             <PasswordInput label="Ulangi kata sandi baru" name="confirm" description="Harus sama dengan kata sandi baru." autoComplete="new-password" defaultValue={draft?.confirm} error={errs.confirm} onValue={(v) => setPw((p) => ({ ...p, confirm: v }))} />
           </FormLayout>
           {errs.form && <Banner status="error" title={errs.form} />}
-          <div className="flex justify-end gap-2">
+          <div {...stylex.props(st.actions)}>
             <Button variant="secondary" label="Batal" onClick={() => toggle(false)} />
             {/* Aktif hanya bila ketiga isian valid (H25) */}
             <Button type="submit" variant="primary" label="Ganti kata sandi" isDisabled={!pwValid} />
@@ -218,13 +218,29 @@ const Row = ({ label, children }: { label: string; children: ReactNode }) => (
   </div>
 )
 const Value = ({ main, sub }: { main: ReactNode; sub?: string }) => (
-  <span className="flex min-w-0 flex-1 flex-col">
-    <span className="truncate text-body font-title text-(--color-fg)">{main}</span>
-    {sub && <span className="text-caption text-(--color-muted)">{sub}</span>}
+  <span {...stylex.props(st.value)}>
+    <span {...stylex.props(u.truncate, t.body, fw.title, st.fg)}>{main}</span>
+    {sub && <span {...stylex.props(t.caption, st.muted)}>{sub}</span>}
   </span>
 )
 
 const st = stylex.create({
+  skel: { display: 'inline-flex', overflow: 'hidden', borderRadius: r.pill },
+  heroText: { display: 'flex', minWidth: 0, flexDirection: 'column', gap: '0.25rem' },
+  heroMeta: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem', color: c.muted },
+  fg: { color: c.fg },
+  muted: { color: c.muted },
+  subtle: { color: c.subtle },
+  mono: { fontFamily: 'var(--font-mono)' },
+  grow: { minWidth: 0, flex: 1 },
+  locked: { display: 'inline-flex', alignItems: 'center', gap: '0.375rem', color: c.muted },
+  perm: { display: 'flex', alignItems: 'center', gap: '0.5rem' },
+  noShrink: { flexShrink: 0 },
+  okIcon: { color: c.success },
+  lgHide: { display: { default: null, [bp.lg]: 'none' } },
+  form: { display: 'flex', flexDirection: 'column', gap: '1rem', padding: '1rem' },
+  actions: { display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' },
+  value: { display: 'flex', minWidth: 0, flex: 1, flexDirection: 'column' },
   page: { display: 'flex', flexDirection: 'column', gap: spacingVars['--spacing-4'], maxWidth: 760, width: '100%', marginInline: 'auto' },
   hero: { display: 'flex', alignItems: 'center', gap: spacingVars['--spacing-4'] },
   card: { borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-border'], borderRadius: radiusVars['--radius-container'], overflow: 'hidden' },

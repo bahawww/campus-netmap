@@ -5,9 +5,12 @@ import { runAutoRoute } from '../../cableRouteActions'
 import { useDataStore } from '../../dataStore'
 import type { LinkKind } from '../../types'
 import { Cable, Waypoints } from '../../icons'
-import { hint, tools } from '../../ui'
 import { Button } from '@astryxdesign/core/Button'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
+import * as stylex from '@stylexjs/stylex'
+import { bp, c } from '../../styles/app.stylex'
+import { fw, t } from '../../styles/ui'
+import { kit } from '../../styles/kit'
 import { type EditorCtx } from './ctx'
 import { Fold, SwitchRow } from './kit'
 
@@ -38,33 +41,42 @@ export default function CablingSection({ ctx }: { ctx: EditorCtx }) {
       {wants && (
         <Fold icon={Waypoints} label={`Sambung ke switch terdekat (${plan.items.length})`}>
             {plan.items.length > 0 && (
-              <ul className="text-caption" aria-label="Rencana kabel">
+              <ul {...stylex.props(t.caption)} aria-label="Rencana kabel">
                 {plan.items.slice(0, PREVIEW).map((i) => (
-                  <li key={i.a} className="py-0.5 text-(--color-fg)">
-                    {name.get(i.a)} → <span className="font-title">{name.get(i.b)}</span>{i.portB && ` port ${portNo(i.portB)}`}
-                    <small className="ml-1 text-(--color-muted)">≈{Math.round(i.meters)} m{!i.portB && ' · port belum diketahui'}</small>
+                  <li key={i.a} {...stylex.props(s.li, s.fg)}>
+                    {name.get(i.a)} → <span {...stylex.props(fw.title)}>{name.get(i.b)}</span>{i.portB && ` port ${portNo(i.portB)}`}
+                    <small {...stylex.props(s.meters)}>≈{Math.round(i.meters)} m{!i.portB && ' · port belum diketahui'}</small>
                   </li>
                 ))}
-                {plan.items.length > PREVIEW && <li className="py-0.5 text-(--color-muted)">+{plan.items.length - PREVIEW} lagi</li>}
+                {plan.items.length > PREVIEW && <li {...stylex.props(s.li, s.muted)}>+{plan.items.length - PREVIEW} lagi</li>}
               </ul>
             )}
-            {why.length > 0 && <p className={hint}>Dilewati: {why.map(([r, n]) => `${n} ${WHY[r]}`).join(' · ')}</p>}
-            {plan.noPortData > 0 && <p className={hint}>{plan.noPortData} switch/router belum punya jumlah port: kabel dibuat tanpa nomor port. Isi jumlah port di Properti-nya untuk penomoran otomatis.</p>}
+            {why.length > 0 && <p {...stylex.props(kit.hint)}>Dilewati: {why.map(([r, n]) => `${n} ${WHY[r]}`).join(' · ')}</p>}
+            {plan.noPortData > 0 && <p {...stylex.props(kit.hint)}>{plan.noPortData} switch/router belum punya jumlah port: kabel dibuat tanpa nomor port. Isi jumlah port di Properti-nya untuk penomoran otomatis.</p>}
             <SwitchRow label="Rutekan lewat koridor" value={route} onChange={setRoute} />
-            <Button className="pointer-coarse:min-h-11" label={`Sambungkan (${plan.items.length})`} variant="primary" size="sm" isDisabled={!plan.items.length} onClick={() => runAutoConnect(plan.items, route)} />
+            <Button xstyle={s.coarse} label={`Sambungkan (${plan.items.length})`} variant="primary" size="sm" isDisabled={!plan.items.length} onClick={() => runAutoConnect(plan.items, route)} />
         </Fold>
       )}
       {links.length >= 2 && (
         <Fold icon={Cable} label={`Ubah ${links.length} kabel`}>
-            <SegmentedControl className="pointer-coarse:[&_button]:min-h-11 pointer-coarse:[&_[role=radio]]:min-h-11" label="Jenis semua kabel terpilih" value={kind ?? ''} onChange={(k) => setLinksKind(ids, k as LinkKind)} size="sm" layout="fill">{KIND_OPTS.map((o) => <SegmentedControlItem key={o.value} value={o.value} label={o.label} />)}</SegmentedControl>
-            <div className={tools}>
-              <Button className="pointer-coarse:min-h-11" label="Lurus" variant="secondary" size="md" onClick={() => routeLinks(ids, 'straight')} />
-              <Button className="pointer-coarse:min-h-11" label="Siku otomatis" variant="secondary" size="md" onClick={() => routeLinks(ids, 'orth')} />
-              <Button className="pointer-coarse:min-h-11" label="Lewat koridor" variant="secondary" size="md" onClick={() => runAutoRoute(ids)} />
+            <SegmentedControl className="nm-coarse-kids" label="Jenis semua kabel terpilih" value={kind ?? ''} onChange={(k) => setLinksKind(ids, k as LinkKind)} size="sm" layout="fill">{KIND_OPTS.map((o) => <SegmentedControlItem key={o.value} value={o.value} label={o.label} />)}</SegmentedControl>
+            <div {...stylex.props(kit.tools)}>
+              <Button xstyle={s.toolsItem} label="Lurus" variant="secondary" size="md" onClick={() => routeLinks(ids, 'straight')} />
+              <Button xstyle={s.toolsItem} label="Siku otomatis" variant="secondary" size="md" onClick={() => routeLinks(ids, 'orth')} />
+              <Button xstyle={s.toolsItem} label="Lewat koridor" variant="secondary" size="md" onClick={() => runAutoRoute(ids)} />
             </div>
-            <Button className="pointer-coarse:min-h-11" label={`Isi port kosong (${fillN})`} variant="secondary" size="md" isDisabled={!fillN} tooltip="Port bebas terkecil di switch/perangkat yang jumlah portnya diisi" onClick={() => fillLinkPorts(ids)} />
+            <Button xstyle={s.coarse} label={`Isi port kosong (${fillN})`} variant="secondary" size="md" isDisabled={!fillN} tooltip="Port bebas terkecil di switch/perangkat yang jumlah portnya diisi" onClick={() => fillLinkPorts(ids)} />
         </Fold>
       )}
     </>
   )
 }
+
+const s = stylex.create({
+  li: { paddingBlock: '0.125rem' },
+  fg: { color: c.fg },
+  muted: { color: c.muted },
+  meters: { marginLeft: '0.25rem', color: c.muted },
+  coarse: { minHeight: { default: null, [bp.coarse]: '2.75rem' } },
+  toolsItem: { flex: 1, minHeight: { default: null, [bp.coarse]: '2.75rem' } },
+})

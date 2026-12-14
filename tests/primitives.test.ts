@@ -28,15 +28,6 @@ const ALL_PRIMITIVE_FILES = [
 ]
 
 describe('kontrak kelas isian native & helper jembatan (src/ui.ts)', () => {
-  it('input/select memakai token peran dan tinggi token ctl; select menambah kursor pointer', () => {
-    expect(legacyUi.input).toContain('h-ctl')
-    expect(legacyUi.input).toContain('border-(--color-border-strong)')
-    expect(legacyUi.input).toContain('focus-visible:outline-2')
-    expect(legacyUi.input).toContain('pointer-coarse:min-h-11')
-    expect(legacyUi.select).toContain(legacyUi.input)
-    expect(legacyUi.select).toContain('cursor-pointer')
-  })
-
   it('cx membuang nilai falsy dan menggabungkan kelas dengan spasi', () => {
     expect(cx('a', false, null, undefined, 0, 'b')).toBe('a b')
     expect(legacyUi.cx).toBe(cx)
@@ -80,6 +71,7 @@ describe('pagar kebersihan primitif (anti-slop & satu sumber token)', () => {
 
 describe('primitif showcase Opsi 0: Toast, motion', () => {
   const html = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el)
+  const box = (h: string) => /<div[^>]*role="group"[^>]*>/.exec(h)?.[0].match(/class="([^"]*)"/)?.[1] ?? ''
 
   it('Toast dirender Astryx (useToast + LayerProvider); tombol aksi memakai Button Astryx, tanpa pil tinta buatan sendiri', () => {
     const src = readFileSync(new URL('../src/toast.tsx', import.meta.url), 'utf8')
@@ -93,11 +85,12 @@ describe('primitif showcase Opsi 0: Toast, motion', () => {
     const css = readFileSync(new URL('../src/formwork/tokens.css', import.meta.url), 'utf8')
     expect(durations.stagger).toBe('40ms')
     expect(css).toContain(`--motion-stagger: ${durations.stagger};`)
-    const util = css.slice(css.indexOf('@utility enter'))
-    expect(util).toMatch(/animation-delay: calc\(min\(var\(--i, 0\), 8\) \* var\(--motion-stagger\)\)/)
-    expect(util.slice(0, util.indexOf('\n}'))).toMatch(/prefers-reduced-motion: reduce\) \{ animation: none; \}/)
+    // Animasi masuk kini gaya StyleX u.enter (src/styles/ui.ts), bukan @utility Tailwind
+    const ui = readFileSync(new URL('../src/styles/ui.ts', import.meta.url), 'utf8')
+    const enter = ui.slice(ui.indexOf('  enter: {'), ui.indexOf('\n', ui.indexOf('  enter: {')))
+    expect(enter).toContain("animationDelay: 'calc(min(var(--i, 0), 8) * var(--motion-stagger))'")
+    expect(enter).toMatch(/animationName: \{ default: kEnter, \[bp\.reduce\]: 'none' \}/)
     expect(formworkStyles.enterDelay(3)).toEqual({ '--i': 3 })
-    expect(formworkStyles.enterCls).toBe('enter')
   })
 
   it('kerangka muat memakai Skeleton Astryx', () => {
@@ -128,7 +121,8 @@ describe('primitif showcase Opsi 0: Toast, motion', () => {
     expect(openDanger).toContain('aria-live="polite"')
     expect(openDanger).toContain('Hapus denah latar?')
     expect(openDanger).toContain('Ruangan tetap aman.')
-    expect(openDanger).toContain('bg-(--color-surface-error)')
+    const openPlain = html(createElement(ConfirmAction, { open: true, question: 'Hapus denah latar?', confirmText: 'Hapus', onConfirm: () => {} }))
+    expect(box(openDanger)).not.toBe(box(openPlain)) // danger memberi tint error: kelas kotak berbeda
     expect(openDanger).toContain('>Hapus<')
     expect(openDanger).toContain('>Batal<')
 
@@ -138,7 +132,8 @@ describe('primitif showcase Opsi 0: Toast, motion', () => {
       confirmText: 'Terapkan',
       onConfirm: () => {},
     }))
-    expect(openNormal).toContain('bg-(--color-surface)')
+    expect(box(openNormal)).toBe(box(openPlain)) // tanpa danger: kelas kotak sama dengan konfirmasi biasa lain
+    expect(box(openNormal)).not.toBe('')
     expect(openNormal).toContain('>Terapkan<')
     expect(openNormal).toContain('>Batal<')
   })

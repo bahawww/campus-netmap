@@ -1,4 +1,6 @@
-import { cx } from '../ui'
+import * as stylex from '@stylexjs/stylex'
+import { c } from '../styles/app.stylex'
+import { u, withClass } from '../styles/ui'
 
 const TYPE_LABEL: Record<string, string> = {
   router: 'Router',
@@ -19,16 +21,20 @@ const GLYPH: Record<string, { box: React.ReactNode; pic: string }> = {
   other: { box: <path d="M8 1.2 14.8 8 8 14.8 1.2 8Z" />, pic: 'M8 8v.1' },
 }
 
-export default function DeviceIcon({ type, className, label }: { type: string; className?: string; label?: string | false }) {
+const styles = stylex.create({
+  icon: { display: 'inline-block', width: '1rem', height: '1rem', flexShrink: 0, color: c.muted },
+})
+
+export default function DeviceIcon({ type, className, xstyle, label }: { type: string; className?: string; xstyle?: stylex.StyleXStyles; label?: string | false }) {
   const sr = label === false ? null : (label ?? TYPE_LABEL[type] ?? TYPE_LABEL.other)
   const g = GLYPH[type] ?? GLYPH.other
   return (
     <>
-      <svg viewBox="0 0 16 16" aria-hidden="true" className={cx('inline-block size-4 shrink-0 text-(--color-muted)', className)} fill="none" stroke="currentColor" strokeWidth={1.3} strokeLinecap="round" strokeLinejoin="round">
+      <svg viewBox="0 0 16 16" aria-hidden="true" {...withClass(className, stylex.props(styles.icon, xstyle))} fill="none" stroke="currentColor" strokeWidth={1.3} strokeLinecap="round" strokeLinejoin="round">
         {g.box}
         <path d={g.pic} data-pictogram="" />
       </svg>
-      {sr && <span className="sr-only">{sr}</span>}
+      {sr && <span {...stylex.props(u.srOnly)}>{sr}</span>}
     </>
   )
 }

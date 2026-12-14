@@ -1,6 +1,9 @@
 import { useId, useState, type ReactNode } from 'react'
+import * as stylex from '@stylexjs/stylex'
 import { ChevronDown } from '../../../icons'
-import { cx } from '../../../ui'
+import { bp, c, r } from '../../../styles/app.stylex'
+import { fw, t, withClass } from '../../../styles/ui'
+import { k } from './base'
 
 export interface PropRowProps {
   label: string
@@ -8,12 +11,13 @@ export interface PropRowProps {
   /** id kontrol yang diberi label; tanpa ini label hanya teks */
   htmlFor?: string
   className?: string
+  xstyle?: stylex.StyleXStyles
 }
 
-export const PropRow = ({ label, children, htmlFor, className }: PropRowProps) => (
-  <div className={cx('flex min-h-[30px] items-center gap-2 pointer-coarse:min-h-11', className)}>
-    <label htmlFor={htmlFor} className="w-[84px] shrink-0 text-caption text-(--color-muted)">{label}</label>
-    <div className="flex min-w-0 flex-1 items-center justify-end gap-1.5">{children}</div>
+export const PropRow = ({ label, children, htmlFor, className, xstyle }: PropRowProps) => (
+  <div {...withClass(className, stylex.props(s.row, xstyle))}>
+    <label htmlFor={htmlFor} {...stylex.props(s.label, t.caption)}>{label}</label>
+    <div {...stylex.props(s.value)}>{children}</div>
   </div>
 )
 
@@ -27,33 +31,46 @@ export interface PropSectionProps {
   open?: boolean
 }
 
-const wrap = 'border-b border-(--color-border) px-3.5 pt-2.5 pb-3'
-const titleCls = 'text-caption font-title text-(--color-fg)'
-
 export function PropSection({ title, children, action, collapsible, open = true }: PropSectionProps) {
   const id = useId()
   const [isOpen, setOpen] = useState(open)
   if (collapsible) {
     // chevron kanan sama dengan ActionRow `expanded` (Fold), supaya semua lipatan terlihat satu jenis
     return (
-      <section aria-labelledby={id} className={wrap}>
+      <section aria-labelledby={id} {...stylex.props(s.wrap)}>
         <h3>
-          <button type="button" id={id} aria-expanded={isOpen} onClick={() => setOpen(!isOpen)} className={cx(titleCls, 'flex h-6 w-full cursor-pointer items-center justify-between gap-2 rounded-ctl text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-accent) pointer-coarse:h-11')}>
+          <button type="button" id={id} aria-expanded={isOpen} onClick={() => setOpen(!isOpen)} {...stylex.props(t.caption, fw.title, s.title, s.toggle, k.ring)}>
             {title}
-            <ChevronDown aria-hidden className={cx('size-4 shrink-0 text-(--color-muted) transition-transform motion-reduce:transition-none', isOpen && 'rotate-180')} />
+            <ChevronDown aria-hidden {...stylex.props(k.i16, k.shrink, k.muted, k.turn, isOpen && k.flip)} />
           </button>
         </h3>
-        {isOpen && <div className="flex flex-col gap-1.5 pt-2">{children}</div>}
+        {isOpen && <div {...stylex.props(s.body, s.bodyOpen)}>{children}</div>}
       </section>
     )
   }
   return (
-    <section aria-labelledby={id} className={wrap}>
-      <h3 className="mb-2 flex items-center justify-between gap-2">
-        <span id={id} className={titleCls}>{title}</span>
-        {action && <span className="flex items-center gap-1 text-micro font-normal text-(--color-muted)">{action}</span>}
+    <section aria-labelledby={id} {...stylex.props(s.wrap)}>
+      <h3 {...stylex.props(s.head)}>
+        <span id={id} {...stylex.props(t.caption, fw.title, s.title)}>{title}</span>
+        {action && <span {...stylex.props(s.action, t.micro)}>{action}</span>}
       </h3>
-      <div className="flex flex-col gap-1.5">{children}</div>
+      <div {...stylex.props(s.body)}>{children}</div>
     </section>
   )
 }
+
+const s = stylex.create({
+  row: { display: 'flex', minHeight: { default: 30, [bp.coarse]: '2.75rem' }, alignItems: 'center', gap: '0.5rem' },
+  label: { width: 84, flexShrink: 0, color: c.muted },
+  value: { display: 'flex', minWidth: 0, flex: 1, alignItems: 'center', justifyContent: 'flex-end', gap: '0.375rem' },
+  wrap: { borderBottomWidth: 1, borderBottomStyle: 'solid', borderColor: c.border, paddingInline: '0.875rem', paddingTop: '0.625rem', paddingBottom: '0.75rem' },
+  title: { color: c.fg },
+  toggle: {
+    display: 'flex', height: { default: '1.5rem', [bp.coarse]: '2.75rem' }, width: '100%', cursor: 'pointer', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem',
+    borderRadius: r.ctl, textAlign: 'left',
+  },
+  head: { marginBottom: '0.5rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' },
+  action: { display: 'flex', alignItems: 'center', gap: '0.25rem', fontWeight: 400, color: c.muted },
+  body: { display: 'flex', flexDirection: 'column', gap: '0.375rem' },
+  bodyOpen: { paddingTop: '0.5rem' },
+})

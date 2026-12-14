@@ -1,7 +1,44 @@
 import { useMapStore } from '../store'
 import type { Floor } from '../types'
-import { cx, floating } from '../ui'
+import * as stylex from '@stylexjs/stylex'
+import { bp, c, motion, r } from '../styles/app.stylex'
+import { t, fw, u, withClass } from '../styles/ui'
 import { webmcpFormProps, webmcpParamProps } from '../webmcp'
+
+const styles = stylex.create({
+  root: {
+    position: 'absolute',
+    top: { default: '50%', '@media (width < 700px)': '9.75rem' },
+    right: '0.75rem',
+    zIndex: 6,
+    display: 'flex',
+    maxHeight: { default: '70%', '@media (width < 700px)': 'calc(100% - 10.5rem)' },
+    translate: { default: '0 -50%', '@media (width < 700px)': '0 0' },
+    flexDirection: 'column',
+    overflow: 'hidden',
+  },
+  list: { display: 'flex', minHeight: 0, flexDirection: 'column', gap: '0.125rem', overflowY: 'auto', padding: '0.25rem' },
+  btn: {
+    width: { default: '2.25rem', [bp.coarse]: '2.75rem' },
+    height: { default: '2.25rem', [bp.coarse]: '2.75rem' },
+    flexShrink: 0,
+    cursor: 'pointer',
+    borderRadius: r.ctl,
+    fontVariantNumeric: 'tabular-nums',
+    transitionProperty: 'color, background-color, border-color, outline-color, text-decoration-color, fill, stroke',
+    transitionDuration: motion.fast,
+    transitionTimingFunction: motion.ease,
+    outlineStyle: { default: null, ':focus-visible': 'solid' },
+    outlineWidth: { default: null, ':focus-visible': 2 },
+    outlineColor: { default: null, ':focus-visible': c.accent },
+    outlineOffset: { default: null, ':focus-visible': 2 },
+  },
+  on: { backgroundColor: c.accentFill, color: c.onFill },
+  off: {
+    color: { default: c.muted, ':hover': { default: c.muted, [bp.hover]: c.fg } },
+    backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface } },
+  },
+})
 
 // Tombol ganti lantai, lantai tertinggi di atas (pola umum peta indoor).
 // `right` (px): editor desktop menggeser rail ke kiri kolom Properti, satu kolom dengan kontrol kamera; 156 px atas/bawah bebas untuk kontrol & dok.
@@ -23,15 +60,15 @@ export default function FloorSwitcher({ floors, right, below, mobileEdit }: { fl
         description: 'Switch the active building floor level on the indoor campus map.',
         autoSubmit: true,
       })}
+      {...withClass('nm-map-float', stylex.props(styles.root))}
       style={mobileEdit ? { top: 76, translate: 'none', maxHeight: 'max(calc(100% - 76px - 13rem), 5.75rem)' } : right === undefined ? undefined : below ? { right, top: below, translate: 'none', maxHeight: `max(calc(100% - ${below + 156}px), 5.75rem)` } : { right, maxHeight: 'calc(100% - 312px)' }}
-      className={cx(floating, 'absolute top-1/2 right-3 z-6 flex max-h-[70%] -translate-y-1/2 flex-col overflow-hidden max-[700px]:top-39 max-[700px]:max-h-[calc(100%-10.5rem)] max-[700px]:translate-y-0')}
-    >
+          >
       <select
         name="level"
         value={level}
         onChange={(e) => setLevel(Number(e.target.value))}
         aria-label="Pilih lantai"
-        className="sr-only"
+        {...stylex.props(u.srOnly)}
         {...webmcpParamProps('Zero-based floor level index (0 = floor 1, 1 = floor 2, etc.).')}
       >
         {floors.map((f) => (
@@ -40,19 +77,15 @@ export default function FloorSwitcher({ floors, right, below, mobileEdit }: { fl
           </option>
         ))}
       </select>
-      <div className="flex min-h-0 flex-col gap-0.5 overflow-y-auto p-1">
+      <div {...stylex.props(styles.list)}>
+      {/* native: ubin lantai (segmen bergaya, aria-pressed) */}
       {[...floors].reverse().map((f) => (
         <button
           key={f.level}
           type="button"
           aria-label={`Lantai ${f.level + 1}: ${f.name}`}
           aria-pressed={f.level === level}
-          className={cx(
-            'size-9 shrink-0 cursor-pointer rounded-ctl text-body font-title tabular-nums transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) focus-visible:outline-2 focus-visible:outline-(--color-accent) focus-visible:outline-offset-2 pointer-coarse:size-11',
-            f.level === level
-              ? 'bg-(--color-accent-fill) text-(--color-on-fill)'
-              : 'text-(--color-muted) hover:bg-(--color-surface) hover:text-(--color-fg)',
-          )}
+          {...stylex.props(styles.btn, t.body, fw.title, f.level === level ? styles.on : styles.off)}
           onClick={() => setLevel(f.level)}
           title={f.name}
         >

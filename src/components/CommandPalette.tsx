@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { CommandPalette as AstryxCommandPalette, CommandPaletteFooter, CommandPaletteInput, useCommandPaletteContext } from '@astryxdesign/core/CommandPalette'
 import type { SearchSource, SearchableItem } from '@astryxdesign/core/Typeahead'
+import * as stylex from '@stylexjs/stylex'
 import { Kbd } from '@astryxdesign/core/Kbd'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
 import {
@@ -34,6 +35,8 @@ import { devicePath, navigate } from '../router'
 import { useTheme, type ThemeMode } from '../theme'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { EmptyFigure } from './EmptyFigure'
+import { c } from '../styles/app.stylex'
+import { fw, t, u } from '../styles/ui'
 
 type Tone = 'success' | 'warning' | 'error' | 'accent' | 'neutral'
 
@@ -65,7 +68,7 @@ const matches = (q: string, fields: (string | undefined)[]) => {
   return tokens.every((t) => hay.includes(t))
 }
 
-const icon = (I: Icon, cls = 'text-(--color-muted)') => <I aria-hidden="true" className={`size-4 shrink-0 ${cls}`} />
+const icon = (I: Icon, err = false) => <I aria-hidden="true" {...stylex.props(s.icon, err ? s.iconErr : s.iconMuted)} />
 
 // Pesan kosong satu kalimat dengan figur Query; palette Astryx tidak punya slot aksi di sini.
 const EMPTY_TEXT = (
@@ -184,7 +187,7 @@ function PaletteBody({ onClose, initialQuery }: { onClose: () => void; initialQu
           label: a.name,
           group: 'Alarm aktif',
           meta: alarmKindLabel(a.kind),
-          icon: icon(TriangleAlert, 'text-(--color-error)'),
+          icon: icon(TriangleAlert, true),
           status: openState ? { tone: 'error', text: 'Terbuka' } : { tone: 'warning', text: a.state === 'ack' ? 'Diakui' : 'Terdampak' },
           run: () => {
             close()
@@ -312,7 +315,7 @@ function PaletteBody({ onClose, initialQuery }: { onClose: () => void; initialQu
       }
       footer={
         <CommandPaletteFooter>
-          <span className="flex flex-wrap items-center gap-3 text-micro text-(--color-subtle)">
+          <span {...stylex.props(t.micro, s.hints)}>
             <span><Kbd keys="↑↓" /> pilih</span>
             <span><Kbd keys="Enter" /> buka</span>
             <span><Kbd keys="Shift+Enter" /> detail perangkat</span>
@@ -346,15 +349,15 @@ function PaletteRow({ item, isSelected }: { item: PaletteItem; isSelected: boole
   const a = item.auxiliaryData
   return (
     // Item Astryx sudah memberi padding 8px/12px; baris ini tanpa padding sendiri supaya tinggi total sekitar 44 sampai 52px (H27)
-    <div className={`flex min-h-9 w-full items-center gap-3 ${isSelected ? 'text-(--color-fg)' : ''}`}>
+    <div {...stylex.props(s.row, isSelected && s.rowSel)}>
       {a?.icon}
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-body font-title text-(--color-fg)">{item.label}</span>
-        {a?.meta && <span className="truncate text-caption text-(--color-muted) tabular-nums">{a.meta}</span>}
+      <span {...stylex.props(s.col)}>
+        <span {...stylex.props(u.truncate, t.body, fw.title, s.fg)}>{item.label}</span>
+        {a?.meta && <span {...stylex.props(u.truncate, t.caption, s.meta)}>{a.meta}</span>}
       </span>
       {a?.shortcut && <Kbd keys={a.shortcut} />}
       {a?.status && (
-        <span className="flex shrink-0 items-center gap-1.5 text-caption text-(--color-muted)">
+        <span {...stylex.props(t.caption, s.status)}>
           <StatusDot variant={a.status.tone} label={a.status.text} />
           <span aria-hidden="true">{a.status.text}</span>
         </span>
@@ -362,3 +365,16 @@ function PaletteRow({ item, isSelected }: { item: PaletteItem; isSelected: boole
     </div>
   )
 }
+
+const s = stylex.create({
+  icon: { width: '1rem', height: '1rem', flexShrink: 0 },
+  iconMuted: { color: c.muted },
+  iconErr: { color: c.error },
+  hints: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.75rem', color: c.subtle },
+  row: { display: 'flex', minHeight: '2.25rem', width: '100%', alignItems: 'center', gap: '0.75rem' },
+  rowSel: { color: c.fg },
+  col: { display: 'flex', minWidth: 0, flex: 1, flexDirection: 'column' },
+  fg: { color: c.fg },
+  meta: { color: c.muted, fontVariantNumeric: 'tabular-nums' },
+  status: { display: 'flex', flexShrink: 0, alignItems: 'center', gap: '0.375rem', color: c.muted },
+})

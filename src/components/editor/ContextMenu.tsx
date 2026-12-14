@@ -16,6 +16,8 @@ import { usePhone } from '../../shell/phone'
 import { StatusIcon } from '../StatusIcon'
 import type { Icon } from '../../icons'
 import { ActionRow } from './kit'
+import { c, r } from '../../styles/app.stylex'
+import { fw, t, u } from '../../styles/ui'
 import { useEditor } from '../../editorStore'
 import { pickableHit } from '../../editorLayers'
 import { useMapStore } from '../../store'
@@ -139,6 +141,18 @@ export default function ContextMenu({ mapRef }: { mapRef: RefObject<MapRef | nul
   return phone && !at.key ? <Sheet kind={kind} onClose={close} /> : createPortal(<Menu at={at} kind={kind} onClose={close} />, document.body)
 }
 
+const m = stylex.create({
+  list: {
+    position: 'fixed', zIndex: 50, maxHeight: 'calc(100dvh - 8px)', width: 'max-content', maxWidth: 'calc(100vw - 8px)', minWidth: '15rem', overflowY: 'auto', overscrollBehavior: 'contain',
+    borderRadius: r.card, outlineStyle: 'none', borderWidth: 1, borderStyle: 'solid', borderColor: c.border, backgroundColor: c.bg, padding: '0.25rem', boxShadow: r.float,
+  },
+  sep: { marginInline: '0.5rem', marginBlock: '0.25rem', height: 1, backgroundColor: c.border },
+  head: { display: 'flex', alignItems: 'center', gap: '0.5rem', paddingInline: '0.5rem', paddingBlock: '0.375rem' },
+  who: { minWidth: 0, color: c.fg },
+  kind: { flexShrink: 0, color: c.muted },
+  tileIc: { width: '1.25rem', height: '1.25rem' },
+})
+
 const TYPE: Record<string, string> = { router: 'Router', switch: 'Switch', ap: 'Access point', server: 'Server' }
 
 // Kepala menu: objek apa yang sedang diubah. null = kanvas kosong.
@@ -218,12 +232,12 @@ function List({ items, label, initial, header, style, openId, onRun, onSub, onHo
     else if (items[idx] && (e.key === 'Enter' || e.key === ' ' || (e.key === 'ArrowRight' && items[idx]!.items))) { e.preventDefault(); run(items[idx]!, true) }
   }
   return (
-    <div ref={ref} role="menu" aria-label={label} tabIndex={-1} onKeyDown={onKey} onContextMenu={(e) => e.preventDefault()} style={style} className="enter fixed z-50 max-h-[calc(100dvh-8px)] w-max max-w-[calc(100vw-8px)] min-w-60 overflow-y-auto overscroll-contain rounded-card outline-none border border-(--color-border) bg-(--color-bg) p-1 shadow-float">
+    <div ref={ref} role="menu" aria-label={label} tabIndex={-1} onKeyDown={onKey} onContextMenu={(e) => e.preventDefault()} {...stylex.props(u.enter, m.list)} style={style}>
       {header}
       {items.map((a, i) => (
         // pointermove bergerak, bukan mouseenter: menu dari keyboard bisa muncul di bawah kursor diam dan mencuri fokus baris
         <div key={a.id} onPointerMove={(e) => { if (!(e.movementX || e.movementY) || a.disabled) return; if (idx !== i) setIdx(i); if (openId !== a.id) onHover(a, rowAt(i)!) }}>
-          {(i > 0 ? a.group !== items[i - 1]!.group : !!header) && <div role="separator" className="mx-2 my-1 h-px bg-(--color-border)" />}
+          {(i > 0 ? a.group !== items[i - 1]!.group : !!header) && <div role="separator" {...stylex.props(m.sep)} />}
           <ActionRow role="menuitem" icon={a.icon ?? Blank} label={a.label} kbd={a.kbd} danger={a.danger} disabled={a.disabled} hasSubmenu={!!a.items} expanded={a.items ? openId === a.id : undefined} tabIndex={i === idx ? 0 : -1} onClick={() => run(a, false)} />
         </div>
       ))}
@@ -289,10 +303,10 @@ function Menu({ at, kind, onClose }: { at: { x: number; y: number; key?: boolean
         onHover={(a, row) => (a.items ? openSub(a, row, false) : setSub(null))}
         onBack={onClose}
         header={target && (
-          <div className="flex items-center gap-2 px-2 py-1.5">
+          <div {...stylex.props(m.head)}>
             {target.tone && <StatusIcon tone={target.tone} />}
-            <span className="min-w-0 truncate text-body font-title text-(--color-fg)">{target.name}</span>
-            <span className="shrink-0 text-caption text-(--color-muted)">{target.type}</span>
+            <span {...stylex.props(m.who, u.truncate, t.body, fw.title)}>{target.name}</span>
+            <span {...stylex.props(m.kind, t.caption)}>{target.type}</span>
           </div>
         )}
       />
@@ -330,25 +344,25 @@ function Sheet({ kind, onClose }: { kind: MenuKind; onClose: () => void }) {
     <BottomSheet isOpen onOpenChange={(v) => !v && onClose()} label="Aksi editor" height="62dvh">
       <div {...stylex.props(sheet.root)}>
         <div {...stylex.props(sheet.head)}>
-          {open ? <IconButton label="Kembali" variant="ghost" icon={<ChevronLeft aria-hidden="true" className="size-4" />} onClick={() => setSubId(null)} /> : target?.tone && <StatusIcon tone={target.tone} />}
+          {open ? <IconButton label="Kembali" variant="ghost" icon={<ChevronLeft aria-hidden="true" size={16} />} onClick={() => setSubId(null)} /> : target?.tone && <StatusIcon tone={target.tone} />}
           <span {...stylex.props(sheet.who)}>
             <span {...stylex.props(sheet.name)}>{open?.label ?? target?.name ?? 'Kanvas'}</span>
             {!open && target && <span {...stylex.props(sheet.type)}>{target.type}{target.tone === 'down' ? ' · Mati' : target.tone === 'up' ? ' · Normal' : ''}</span>}
           </span>
-          <IconButton label="Tutup" variant="ghost" icon={<X aria-hidden="true" className="size-4" />} onClick={onClose} />
+          <IconButton label="Tutup" variant="ghost" icon={<X aria-hidden="true" size={16} />} onClick={onClose} />
         </div>
         {quick.length > 0 && (
           <div {...stylex.props(sheet.quick)}>
             {quick.map((a) => {
               const I = a.icon ?? Blank
-              return <button key={a.id} type="button" {...stylex.props(sheet.tile)} onClick={() => press(a)}><I aria-hidden="true" className="size-5" />{QUICK_LABEL[a.id]}</button>
+              return <button key={a.id} type="button" {...stylex.props(sheet.tile)} onClick={() => press(a)}><I aria-hidden="true" {...stylex.props(m.tileIc)} />{QUICK_LABEL[a.id]}</button>
             })}
           </div>
         )}
         <div>
           {rows.map((a, i) => (
             <div key={a.id}>
-              {i > 0 && a.group !== rows[i - 1]!.group && <div role="separator" className="mx-2 my-1 h-px bg-(--color-border)" />}
+              {i > 0 && a.group !== rows[i - 1]!.group && <div role="separator" {...stylex.props(m.sep)} />}
               <ActionRow icon={a.icon ?? Blank} label={a.id === 'delete' && target?.tone ? 'Hapus perangkat' : a.label} danger={a.danger} disabled={a.disabled} hasSubmenu={!!a.items} onClick={() => press(a)} />
             </div>
           ))}

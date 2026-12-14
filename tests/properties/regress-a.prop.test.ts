@@ -196,6 +196,12 @@ describe('regresi bug terdahulu (properti)', () => {
     )
   })
 
+  it('importAll kampus kosong (tanpa gedung) tidak melempar dan menghasilkan 0 gedung', () => {
+    const empty = { buildings: [], rooms: { type: 'FeatureCollection', features: [] }, devices: { type: 'FeatureCollection', features: [] }, links: [] }
+    expect(() => useDataStore.getState().importAll(empty as never)).not.toThrow()
+    expect(useDataStore.getState().data!.buildings).toHaveLength(0)
+  })
+
   it('81d712c: importAll dengan JSON parsial/lama acak tidak pernah melempar dan selalu menghasilkan bentuk data valid', () => {
     const arbFloorLevels = fc.uniqueArray(fc.integer({ min: 0, max: 6 }), { minLength: 1, maxLength: 4 })
     const arbPartialBuilding = fc.record({

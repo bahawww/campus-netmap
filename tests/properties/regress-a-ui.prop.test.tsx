@@ -32,7 +32,7 @@ describe('regresi UI bug terdahulu', () => {
     expect(useDataStore.getState().data?.buildings).toEqual([])
 
     render(<DigitalTwin />)
-    expect(screen.getByText('Belum ada gedung.')).toBeTruthy()
+    expect(screen.getByText('Belum ada gedung')).toBeTruthy()
     const btn = screen.getByRole('button', { name: 'Buat gedung' })
     fireEvent.click(btn)
     expect(useDataStore.getState().data?.buildings.length).toBe(1)

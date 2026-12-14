@@ -2,7 +2,10 @@
 import { Gauge, LayoutGrid, Map as MapIcon, Server, TriangleAlert, type Icon } from '../icons'
 import { useAlarms, isOpen } from '../alarms'
 import { onLinkClick, useRoute } from '../router'
-import { cx } from '../ui'
+import * as stylex from '@stylexjs/stylex'
+import { bp, c, motion, r } from '../styles/app.stylex'
+import { fw, t } from '../styles/ui'
+import { navMarker } from './bottomNav.stylex'
 
 export const isActive = (path: string, href: string) => (href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`))
 
@@ -26,38 +29,35 @@ export function BottomNav() {
   const path = useRoute((s) => s.path)
   const openAlarms = useAlarms((s) => s.active.filter(isOpen).length)
   return (
-    <nav aria-label="Navigasi utama ponsel" className="relative z-7 flex-none border-t border-(--color-border) bg-(--color-bg) pb-[env(safe-area-inset-bottom)] lg:hidden">
+    <nav aria-label="Navigasi utama ponsel" {...stylex.props(s.nav)}>
       {/* Layar pendek (ponsel miring): ringkas tanpa label, sama dengan predikat max-height:500px editor */}
-      <ul className="grid h-14 grid-cols-5 [@media(max-height:500px)]:h-11">
+      <ul {...stylex.props(s.list)}>
         {ITEMS.map(({ href, label, icon: Ic, on }) => {
           const active = on.some((p) => isActive(path, p))
           const n = href === '/alarm' ? openAlarms : 0
           const center = href === '/digital-twin'
           return (
-            <li key={href} className="flex">
+            <li key={href} {...stylex.props(s.item)}>
               <a
                 href={href}
                 onClick={(e) => onLinkClick(e)}
                 aria-current={active ? 'page' : undefined}
                 aria-label={n > 0 ? `${label}, ${n} terbuka` : undefined}
-                className={cx(
-                  'group relative flex flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 text-micro font-title transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) select-none [-webkit-tap-highlight-color:transparent] focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-(--color-accent)',
-                  active ? 'text-(--color-accent)' : 'text-(--color-muted) active:text-(--color-fg)',
-                )}
+                {...stylex.props(navMarker, s.link, t.micro, fw.title, active ? s.linkOn : s.linkOff)}
               >
                 {center ? (
                   // Digital twin: tombol bulat aksen yang naik dari navbar, cincin warna latar memisahkannya dari garis atas
-                  <span className={cx('-mt-6 grid size-13 place-items-center rounded-full bg-(--color-accent-fill) text-(--color-on-fill) shadow-float ring-4 ring-(--color-bg) transition-transform duration-(--motion-dur-fast) ease-(--motion-ease-out) group-active:scale-95 [@media(max-height:500px)]:-mt-3 [@media(max-height:500px)]:size-10')}>
-                    <Ic aria-hidden="true" className="size-6 [@media(max-height:500px)]:size-5" />
+                  <span {...stylex.props(s.center)}>
+                    <Ic aria-hidden="true" {...stylex.props(s.centerIcon)} />
                   </span>
                 ) : (
-                  <span className={cx('grid h-7 w-14 place-items-center rounded-full transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out)', active && 'bg-(--color-surface-accent)')}>
-                    <Ic aria-hidden="true" className="size-5" />
+                  <span {...stylex.props(s.pill, active && s.pillOn)}>
+                    <Ic aria-hidden="true" {...stylex.props(s.pillIcon)} />
                   </span>
                 )}
-                <span className="[@media(max-height:500px)]:sr-only">{label}</span>
+                <span {...stylex.props(s.label)}>{label}</span>
                 {n > 0 && (
-                  <span aria-hidden="true" className="absolute top-1.5 left-[calc(50%+10px)] min-w-4 rounded-full bg-(--color-error-fill) px-1 text-center text-micro leading-4 text-(--color-on-fill) tabular-nums">{n > 99 ? '99+' : n}</span>
+                  <span aria-hidden="true" {...stylex.props(t.micro, s.count)}>{n > 99 ? '99+' : n}</span>
                 )}
               </a>
             </li>
@@ -75,8 +75,8 @@ export function SubSwitch({ inset }: { inset: boolean }) {
   const group = subGroupFor(path)
   if (!group) return null
   return (
-    <nav aria-label="Sub-menu" className={cx(inset ? 'px-4 pt-3 pb-1' : 'pb-4', 'lg:hidden')}>
-      <div className="inline-flex rounded-full border border-(--color-border) bg-(--color-surface) p-0.5">
+    <nav aria-label="Sub-menu" {...stylex.props(inset ? s.subInset : s.subPlain, s.lgHide)}>
+      <div {...stylex.props(s.seg)}>
         {group.map((item) => {
           const active = isActive(path, item.href)
           return (
@@ -85,10 +85,7 @@ export function SubSwitch({ inset }: { inset: boolean }) {
               href={item.href}
               onClick={(e) => onLinkClick(e)}
               aria-current={active ? 'page' : undefined}
-              className={cx(
-                'inline-flex h-8 items-center rounded-full px-3 text-caption font-title transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) pointer-coarse:h-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-accent)',
-                active ? 'bg-(--color-bg) text-(--color-fg) shadow-sm' : 'text-(--color-muted) hover:text-(--color-fg)',
-              )}
+              {...stylex.props(s.sub, t.caption, fw.title, active ? s.subOn : s.subOff)}
             >
               {item.label}
             </a>
@@ -98,3 +95,71 @@ export function SubSwitch({ inset }: { inset: boolean }) {
     </nav>
   )
 }
+
+const s = stylex.create({
+  nav: { position: 'relative', zIndex: 7, flex: 'none', borderColor: c.border, borderTopWidth: 1, borderTopStyle: 'solid', backgroundColor: c.bg, paddingBottom: 'env(safe-area-inset-bottom)', display: { default: null, [bp.lg]: 'none' } },
+  list: { display: 'grid', height: { default: '3.5rem', [bp.short]: '2.75rem' }, gridTemplateColumns: 'repeat(5, minmax(0, 1fr))' },
+  item: { display: 'flex' },
+  link: {
+    position: 'relative',
+    display: 'flex',
+    flex: 1,
+    cursor: 'pointer',
+    flexDirection: 'column',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '0.125rem',
+    transitionProperty: 'color, background-color, border-color, outline-color, text-decoration-color, fill, stroke',
+    transitionDuration: motion.fast,
+    transitionTimingFunction: motion.ease,
+    userSelect: 'none',
+    WebkitTapHighlightColor: 'transparent',
+    outlineStyle: { default: null, ':focus-visible': 'solid' },
+    outlineWidth: { default: null, ':focus-visible': 2 },
+    outlineOffset: { default: null, ':focus-visible': -4 },
+    outlineColor: { default: null, ':focus-visible': c.accent },
+  },
+  linkOn: { color: c.accent },
+  linkOff: { color: { default: c.muted, ':active': c.fg } },
+  center: {
+    marginTop: { default: '-1.5rem', [bp.short]: '-0.75rem' },
+    display: 'grid',
+    width: { default: '3.25rem', [bp.short]: '2.5rem' },
+    height: { default: '3.25rem', [bp.short]: '2.5rem' },
+    placeItems: 'center',
+    borderRadius: r.pill,
+    backgroundColor: c.accentFill,
+    color: c.onFill,
+    boxShadow: `0 0 transparent, 0 0 transparent, 0 0 transparent, 0 0 0 4px var(--color-bg), ${r.float}`,
+    transitionProperty: 'transform, translate, scale, rotate',
+    transitionDuration: motion.fast,
+    transitionTimingFunction: motion.ease,
+    scale: { default: null, [stylex.when.ancestor(':active', navMarker)]: '95%' },
+  },
+  centerIcon: { width: { default: '1.5rem', [bp.short]: '1.25rem' }, height: { default: '1.5rem', [bp.short]: '1.25rem' } },
+  pill: { display: 'grid', height: '1.75rem', width: '3.5rem', placeItems: 'center', borderRadius: r.pill, transitionProperty: 'color, background-color, border-color, outline-color, text-decoration-color, fill, stroke', transitionDuration: motion.fast, transitionTimingFunction: motion.ease },
+  pillIcon: { width: '1.25rem', height: '1.25rem' },
+  pillOn: { backgroundColor: c.surfaceAccent },
+  label: { position: { default: null, [bp.short]: 'absolute' }, width: { default: null, [bp.short]: 1 }, height: { default: null, [bp.short]: 1 }, padding: { default: null, [bp.short]: 0 }, margin: { default: null, [bp.short]: -1 }, overflow: { default: null, [bp.short]: 'hidden' }, clipPath: { default: null, [bp.short]: 'inset(50%)' }, whiteSpace: { default: null, [bp.short]: 'nowrap' }, borderWidth: { default: null, [bp.short]: 0 } },
+  count: { position: 'absolute', top: '0.375rem', left: 'calc(50% + 10px)', minWidth: '1rem', borderRadius: r.pill, backgroundColor: c.errorFill, paddingInline: '0.25rem', textAlign: 'center', lineHeight: '1rem', color: c.onFill, fontVariantNumeric: 'tabular-nums' },
+  subInset: { paddingInline: '1rem', paddingTop: '0.75rem', paddingBottom: '0.25rem' },
+  subPlain: { paddingBottom: '1rem' },
+  lgHide: { display: { default: null, [bp.lg]: 'none' } },
+  seg: { display: 'inline-flex', borderRadius: r.pill, borderWidth: 1, borderStyle: 'solid', borderColor: c.border, backgroundColor: c.surface, padding: '0.125rem' },
+  sub: {
+    display: 'inline-flex',
+    height: { default: '2rem', [bp.coarse]: '2.5rem' },
+    alignItems: 'center',
+    borderRadius: r.pill,
+    paddingInline: '0.75rem',
+    transitionProperty: 'color, background-color, border-color, outline-color, text-decoration-color, fill, stroke',
+    transitionDuration: motion.fast,
+    transitionTimingFunction: motion.ease,
+    outlineStyle: { default: null, ':focus-visible': 'solid' },
+    outlineWidth: { default: null, ':focus-visible': 2 },
+    outlineOffset: { default: null, ':focus-visible': 2 },
+    outlineColor: { default: null, ':focus-visible': c.accent },
+  },
+  subOn: { backgroundColor: c.bg, color: c.fg, boxShadow: '0 0 transparent, 0 0 transparent, 0 0 transparent, 0 0 transparent, 0 1px 3px 0 #0000001a, 0 1px 2px -1px #0000001a' },
+  subOff: { color: { default: c.muted, ':hover': { default: null, [bp.hover]: c.fg } } },
+})

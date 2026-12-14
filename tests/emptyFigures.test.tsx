@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@lucasmarkes/hairline/react', () => {
   const stub = (name: string) => () => <i data-figure={name} />
-  return { Router: stub('Router'), Elevator: stub('Elevator'), Query: stub('Query'), Cabinet: stub('Cabinet'), Branches: stub('Branches'), Relay: stub('Relay'), Lockers: stub('Lockers'), Sieve: stub('Sieve'), Hub: stub('Hub'), Plot: stub('Plot') }
+  return { Router: stub('Router'), Elevator: stub('Elevator'), Query: stub('Query'), Cabinet: stub('Cabinet'), Branches: stub('Branches'), Relay: stub('Relay'), Lockers: stub('Lockers'), Sieve: stub('Sieve'), Hub: stub('Hub'), Plot: stub('Plot'), Drawer: stub('Drawer'), Terrain: stub('Terrain'), Rebuild: stub('Rebuild'), Settle: stub('Settle'), Dish: stub('Dish'), Patch: stub('Patch'), Terminal: stub('Terminal'), Padlock: stub('Padlock'), Plug: stub('Plug'), Phosphor: stub('Phosphor'), Loupe: stub('Loupe') }
 })
 
 const { EmptyFigure } = await import('../src/components/EmptyFigure')
@@ -24,6 +24,17 @@ describe('EmptyFigure', () => {
     ['Sieve', 'Sieve: filter tanpa hasil'],
     ['Hub', 'Hub: semua normal'],
     ['Plot', 'Plot: belum ada data'],
+    ['Drawer', 'Drawer: figur'],
+    ['Terrain', 'Terrain: figur'],
+    ['Rebuild', 'Rebuild: figur'],
+    ['Settle', 'Settle: figur'],
+    ['Dish', 'Dish: figur'],
+    ['Patch', 'Patch: figur'],
+    ['Terminal', 'Terminal: figur'],
+    ['Padlock', 'Padlock: figur'],
+    ['Plug', 'Plug: figur'],
+    ['Phosphor', 'Phosphor: figur'],
+    ['Loupe', 'Loupe: figur'],
   ] as const)('%s tampil sebagai img berlabel setelah lazy dimuat', async (name, label) => {
     const { container } = render(<EmptyFigure name={name} label={label} />)
     expect(screen.getByRole('img', { name: label })).toBeTruthy()
@@ -32,8 +43,10 @@ describe('EmptyFigure', () => {
 
   it('halaman penuh memakai lebar 200px, panel 160px', () => {
     const { rerender } = render(<EmptyFigure name="Router" label="x" />)
-    expect(screen.getByRole('img', { name: 'x' }).className).toContain('w-40')
+    const panel = screen.getByRole('img', { name: 'x' }).className
     rerender(<EmptyFigure name="Router" label="x" page />)
-    expect(screen.getByRole('img', { name: 'x' }).className).toContain('w-50')
+    const page = screen.getByRole('img', { name: 'x' }).className
+    expect(page).not.toBe(panel) // lebar berbeda: satu kelas lebar diganti, sisanya sama
+    expect(page.split(' ').filter((k) => !panel.split(' ').includes(k))).toHaveLength(1)
   })
 })

@@ -34,6 +34,25 @@ test('cari perangkat lalu tampil di peta', async ({ page }) => {
   await expect(isMobile(page) ? page.locator('.maplibregl-popup') : page.getByRole('region', { name: 'Detail perangkat' })).toContainText('AP 6')
 })
 
+test('cari tanpa hasil: judul kosong langsung terlihat, figur hanya di layar lebar', async ({ page }) => {
+  await openTwin(page, { b: LTT.id, floor: 0 })
+  if (isMobile(page)) await visibleButton(page, 'Perluas panel').click()
+  await page.getByRole('searchbox', { name: 'Cari perangkat, IP, MAC, atau ruangan' }).filter({ visible: true }).first().fill('zzzqqq')
+  // Ponsel: lembar setengah hanya ~126px; figur 128px dulu mendorong judul ke luar pandangan sehingga panel tampak kosong
+  await expect(page.getByText('Tidak ada perangkat atau ruangan yang cocok').filter({ visible: true }).first()).toBeInViewport({ ratio: 1 })
+  // Slot ikon EmptyState Astryx aria-hidden, jadi cari lewat atribut, bukan peran
+  const fig = page.locator('[role=img][aria-label="Sieve: filter tanpa hasil"]').filter({ visible: true })
+  await expect(fig).toHaveCount(isMobile(page) ? 0 : 1)
+})
+
+test('lantai tanpa perangkat: judul kosong langsung terlihat di lembar ponsel', async ({ page }) => {
+  await openTwin(page, { b: 'r-mv3gcq4lpdti', floor: 0 }) // MST lantai 1: seed tanpa perangkat
+  if (isMobile(page)) await visibleButton(page, 'Perluas panel').click()
+  await expect(page.getByText('Tidak ada perangkat di lantai ini').filter({ visible: true }).first()).toBeInViewport({ ratio: 1 })
+  // Semua hitungan 0: chip tipe tidak dirender (tidak ada yang bisa disaring)
+  await expect(page.getByRole('checkbox', { name: /^Router \d/ }).filter({ visible: true })).toHaveCount(0)
+})
+
 test('topologi hanya pohon, simulasi memutus perangkat dan kabel', async ({ page }) => {
   await page.goto('/digital-twin?view=topologi')
   const tree = page.getByLabel('Pohon topologi')
@@ -57,4 +76,23 @@ test('topologi hanya pohon, simulasi memutus perangkat dan kabel', async ({ page
   await panel.getByRole('button', { name: 'Keluar' }).click()
   await expect(panel).toHaveCount(0)
   await expect(tree.locator('path[data-link]')).toHaveCount(0)
+})
+
+// Regresi Tailwind -> StyleX: .nm-map-float (layer utilities) mengalahkan ':hover' StyleX, jadi pil kaca tidak berubah saat
+// disorot. Hover kini lewat .nm-float-hover di tokens.css; tes ini memastikan latar benar-benar berubah ke --color-surface.
+test('pil kaca "Kontrol 3D" berubah latar saat disorot', async ({ page }) => {
+  test.skip(isMobile(page), 'hover hanya untuk penunjuk halus')
+  await page.goto(`/digital-twin?b=${LTT.id}&floor=0&3d=1`)
+  await waitMap(page)
+  const close = page.getByRole('button', { name: 'Tutup kontrol 3D' })
+  if (await close.count()) await close.first().click()
+  const pill = page.getByRole('button', { name: 'Kontrol 3D' }).filter({ visible: true }).first()
+  await expect(pill).toHaveAttribute('aria-expanded', 'false')
+  await page.mouse.move(0, 0)
+  const bg = () => pill.evaluate((e) => getComputedStyle(e).backgroundColor)
+  const idle = await bg()
+  const surface = await pill.evaluate((e) => { const p = document.createElement('i'); p.style.backgroundColor = 'var(--color-surface)'; e.parentElement!.append(p); const v = getComputedStyle(p).backgroundColor; p.remove(); return v })
+  await pill.hover()
+  await expect.poll(bg).toBe(surface)
+  expect(surface).not.toBe(idle)
 })

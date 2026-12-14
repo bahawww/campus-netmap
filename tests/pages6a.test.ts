@@ -87,7 +87,7 @@ describe('Fase 6a — kontrak fungsional Ringkasan, Perangkat, Detail, dan MapPa
     const split = readFileSync(new URL('../src/components/SplitPane.tsx', import.meta.url), 'utf8')
     expect(split).toContain('role="option"')
     expect(split).toContain('aria-selected')
-    expect(split).toContain('[content-visibility:auto]')
+    expect(split).toContain("contentVisibility: 'auto'")
   })
 
   it('DeviceDetail membersihkan seleksi global useMapStore saat unmount dan memakai primitif UI', () => {
@@ -162,6 +162,6 @@ describe('M6 — perangkat dan rak memakai primitif Astryx', () => {
   it('ID dan IP tetap mono; angka tanggal/KPI tidak lagi memakai font-mono', () => {
     expect(files['RackElevation.tsx']).not.toContain('font-mono text-micro tabular-nums')
     expect(files['RackElevation.tsx']).not.toMatch(/font-mono text-micro leading-none/)
-    expect(files['Devices.tsx']).toContain('<span className="font-mono">{d.ip')
+    expect(files['Devices.tsx']).toContain('<span {...stylex.props(styles.mono)}>{d.ip')
   })
 })

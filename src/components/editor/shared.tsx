@@ -1,7 +1,8 @@
+import * as stylex from '@stylexjs/stylex'
 import { useEditorStable } from '../../editorStore'
+import { bp, c, r } from '../../styles/app.stylex'
+import { k } from './kit/base'
 import { FlipHorizontal2, FlipVertical2, RotateCcw, RotateCw, UndoLeftRound, UndoRightRound, type Icon } from '../../icons'
-
-const btn = 'grid size-[30px] shrink-0 cursor-pointer place-items-center rounded-ctl text-(--color-fg) transition-colors duration-(--motion-dur-fast) hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-(--color-accent) motion-reduce:transition-none pointer-coarse:size-11 pointer-coarse:size-11'
 
 // Satu baris ikon putar & balik untuk pilihan aktif (ruangan terpilih, atau denah gedung di mode gedung); ikon tiap arah beda
 export function RotateFlip({ title }: { title?: string }) {
@@ -15,10 +16,19 @@ export function RotateFlip({ title }: { title?: string }) {
     [FlipVertical2, 'Balik vertikal', () => ed.flip('v')],
   ]
   return (
-    <div role="group" aria-label="Putar & balik" title={title} className="flex flex-nowrap items-center gap-0.5">
+    <div role="group" aria-label="Putar & balik" title={title} {...stylex.props(s.row)}>
       {items.map(([Ic, t, run]) => (
-        <button key={t} type="button" aria-label={t} title={t} onClick={run} className={btn}><Ic aria-hidden className="size-4" /></button>
+        <button key={t} type="button" aria-label={t} title={t} onClick={run} {...stylex.props(s.btn, k.colorsFast, k.ring0)}><Ic aria-hidden {...stylex.props(k.i16)} /></button>
       ))}
     </div>
   )
 }
+
+const s = stylex.create({
+  row: { display: 'flex', flexWrap: 'nowrap', alignItems: 'center', gap: '0.125rem' },
+  btn: {
+    display: 'grid', width: { default: 30, [bp.coarse]: '2.75rem' }, height: { default: 30, [bp.coarse]: '2.75rem' }, flexShrink: 0, cursor: 'pointer', placeItems: 'center',
+    borderRadius: r.ctl, color: c.fg,
+    backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface } },
+  },
+})
