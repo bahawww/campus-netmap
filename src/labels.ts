@@ -31,7 +31,8 @@ function sentence(raw: string) {
 }
 
 /** H16: buang akhiran "(salin)" yang tertinggal dari menggandakan gedung atau ruang ("Ruang 2.1 (salin) (salin)" -> "Ruang 2.1"). */
-export const stripCopy = (s: string | null | undefined): string => (s ?? '').replace(/(\s*\(salin\))+\s*$/i, '').trim()
+// Singkatan ruang/gedung menempel ke kata berikutnya (nbsp): 'R. Kelas 408' tidak pernah terbelah jadi 'R.' / 'Kelas 408'
+export const stripCopy = (s: string | null | undefined): string => (s ?? '').replace(/(\s*\(salin\))+\s*$/i, '').trim().replace(/\b(R|Gd|Lt|Rg)\. /g, '$1.\u00a0')
 
 /** Nama jenis perangkat untuk teks (subjudul hasil cari, dsb.). Jenis tak dikenal -> Lainnya. */
 const DEVICE_TYPE: Record<string, string> = { router: 'Router', switch: 'Switch', ap: 'Access point', server: 'Server' }

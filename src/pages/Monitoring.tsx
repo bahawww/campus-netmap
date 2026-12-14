@@ -61,7 +61,7 @@ const styles = stylex.create({
   tabular: { fontVariantNumeric: 'tabular-nums' },
   grow: { minWidth: 0, flex: 1 },
   col: { display: 'flex', flexDirection: 'column' },
-  grid: { display: 'grid', alignItems: 'flex-start', gap: { default: '1rem', [bp.sm]: '1.5rem' }, gridTemplateColumns: { default: 'repeat(1, minmax(0, 1fr))', [bp.xl]: 'repeat(12, minmax(0, 1fr))' } },
+  grid: { display: 'grid', alignItems: 'stretch', gap: { default: '1rem', [bp.sm]: '1.5rem' }, gridTemplateColumns: { default: 'repeat(1, minmax(0, 1fr))', [bp.xl]: 'repeat(12, minmax(0, 1fr))' } },
   span7: { gridColumn: { default: null, [bp.xl]: 'span 7 / span 7' } },
   span5: { gridColumn: { default: null, [bp.xl]: 'span 5 / span 5' } },
   chart: { display: 'flex', flexDirection: 'column', gap: '0.5rem' },
@@ -553,7 +553,7 @@ function Monitoring({ data }: { data: Data }) {
                     />
                   )}
                   {events.length > 0 && (
-                    <Button label="Unduh CSV" size="sm" variant="ghost" icon={<Download aria-hidden="true" size={16} {...stylex.props(styles.shrink0)} />} onClick={() => exportEventsCsv(events)} />
+                    <Button label="Ekspor CSV" size="sm" variant="ghost" icon={<Download aria-hidden="true" size={16} {...stylex.props(styles.shrink0)} />} onClick={() => exportEventsCsv(events)} />
                   )}
                 </>
               ) : undefined

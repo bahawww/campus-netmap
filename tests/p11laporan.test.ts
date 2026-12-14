@@ -13,8 +13,9 @@ describe('P11: Laporan', () => {
     expect(slaLevel(98.5, 99.5)).toBe('warn')
     expect(slaLevel(98.49, 99.5)).toBe('crit')
     expect(slaLevel(32.88, 99.5)).toBe('crit')
-    expect(SLA_LEVEL.ok.label).toBe('Sesuai')
-    expect(SLA_LEVEL.warn.label).toBe('Perlu perhatian')
+    // Aturan berubah: satu kosakata status (Normal/Peringatan/Kritis), sama dengan Pemantauan
+    expect(SLA_LEVEL.ok.label).toBe('Normal')
+    expect(SLA_LEVEL.warn.label).toBe('Peringatan')
     expect(SLA_LEVEL.crit.label).toBe('Kritis')
     expect(new Set(Object.values(SLA_LEVEL).map((l) => l.dot)).size).toBe(3)
     expect(src).not.toContain('label="Di bawah target"')

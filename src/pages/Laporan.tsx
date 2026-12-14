@@ -32,6 +32,18 @@ import { num, pct, unit, dateTime, formatDuration, NONE } from '../format'
 
 type SortDir = 'asc' | 'desc'
 
+// Gulir hanya panel terdekat yang memang menggulir. scrollIntoView ikut menggulir bingkai Shell (overflow hidden),
+// sehingga judul halaman tergeser ke bawah bilah atas dan tersisa pita abu-abu di bawah.
+function scrollInPane(el: HTMLElement | null, block: 'start' | 'center') {
+  if (!el) return
+  let pane = el.parentElement
+  while (pane && !(/(auto|scroll)/.test(getComputedStyle(pane).overflowY) && pane.scrollHeight > pane.clientHeight)) pane = pane.parentElement
+  const target = pane ?? document.scrollingElement
+  if (!target) return
+  const top = el.getBoundingClientRect().top - (pane ? pane.getBoundingClientRect().top : 0) + target.scrollTop
+  target.scrollTo({ top: block === 'center' ? top - (target.clientHeight - el.offsetHeight) / 2 : top, behavior: 'smooth' })
+}
+
 const styles = stylex.create({
   shrink0: { flexShrink: 0 },
   // Ponsel: kontrol Astryx setinggi 44px walau pointer tidak terdeteksi kasar (target sentuh WCAG 2.5.5)
@@ -270,7 +282,7 @@ function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf,
       },
       { key: 'rtt', header: 'RTT', align: 'end', sortable: true, width: pixel(grid ? 72 : 88), renderCell: (r) => <span {...stylex.props(styles.nowrap, styles.tabular)}>{rttOf(r.rtt)}</span> },
       { key: 'incidents', header: 'Insiden', align: 'end', sortable: true, width: pixel(grid ? 80 : 88), renderCell: (r) => <span {...stylex.props(styles.tabular)}>{num(r.incidents)}</span> },
-      { key: 'longestDown', header: 'Mati terlama', align: 'end', sortable: true, width: pixel(112), renderCell: (r) => <span {...stylex.props(styles.nowrap, styles.tabular)}>{dur(r.longestDown)}</span> },
+      { key: 'longestDown', header: 'Mati terlama', align: 'end', sortable: true, width: pixel(136), renderCell: (r) => <span {...stylex.props(styles.nowrap, styles.tabular)}>{dur(r.longestDown)}</span> },
       {
         key: 'coverage',
         header: 'Cakupan',
@@ -355,7 +367,7 @@ export default function Laporan({ building }: { building?: string }) {
 
   useEffect(() => {
     if (location.hash === '#ekspor') {
-      requestAnimationFrame(() => document.getElementById('ekspor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+      requestAnimationFrame(() => scrollInPane(document.getElementById('ekspor'), 'start'))
     }
   }, [])
 
@@ -685,13 +697,13 @@ export default function Laporan({ building }: { building?: string }) {
           actions={
             // Satu lokasi ekspor (H22): "Ke pusat ekspor" hanya membawa ke bagian di bawah
             <>
-            <Button variant="secondary" label="Kirim terjadwal" icon={<Send aria-hidden="true" size={16} {...stylex.props(styles.shrink0)} />} onClick={() => { setScheduling(true); requestAnimationFrame(() => document.getElementById('kirim-terjadwal')?.scrollIntoView({ behavior: 'smooth', block: 'center' })) }} />
+            <Button variant="secondary" label="Kirim terjadwal" icon={<Send aria-hidden="true" size={16} {...stylex.props(styles.shrink0)} />} onClick={() => { setScheduling(true); requestAnimationFrame(() => scrollInPane(document.getElementById('kirim-terjadwal'), 'center')) }} />
             <Button
               variant="secondary"
              
               label="Ke pusat ekspor"
               icon={<Download aria-hidden="true" size={16} {...stylex.props(styles.shrink0)} />}
-              onClick={() => document.getElementById('ekspor')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+              onClick={() => scrollInPane(document.getElementById('ekspor'), 'start')}
             />
             </>
           }

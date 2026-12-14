@@ -51,8 +51,8 @@ function MapPanelFallback() {
 
 const LEVEL_DOT: Record<Level, { variant: 'error' | 'warning'; label: string }> = {
   down: { variant: 'error', label: 'Mati' },
-  anomaly: { variant: 'warning', label: 'Anomali' },
-  latency: { variant: 'warning', label: 'Latensi' },
+  anomaly: { variant: 'warning', label: 'Peringatan' },
+  latency: { variant: 'warning', label: 'Peringatan' },
 }
 const MAX_ATTENTION = 6
 const arrow = <ArrowRight aria-hidden="true" {...stylex.props(s.icon)} />
@@ -71,6 +71,8 @@ function OverviewKpis() {
         id: 'online',
         label: 'Perangkat normal',
         value: p === null ? NONE : pct(p, Number.isInteger(p) ? 0 : 1),
+        // Titik hijau: triad Normal/Peringatan/Mati sejajar di ubin
+        tone: cn?.up ? 'up' : undefined,
         note: cn ? (cn.monitored ? `${num(cn.up)} dari ${num(cn.monitored)} terpantau` : 'Belum ada perangkat dipantau') : 'Memuat…',
       },
       {
@@ -116,7 +118,7 @@ export function AttentionPanel({ className, xstyle }: { className?: string; xsty
     <div {...stylex.props(s.footRow)}>
       {more > 0 ? (
         <Button
-          label={expanded ? 'Tampilkan lebih sedikit' : `Tampilkan ${more} lainnya`}
+          label={expanded ? 'Tampilkan lebih sedikit' : `Tampilkan semua (${attention.length})`}
           variant="ghost"
           size="sm"
           aria-expanded={expanded}

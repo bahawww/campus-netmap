@@ -22,6 +22,7 @@ import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Table } from '@astryxdesign/core/Table'
 import { Tab, TabList } from '@astryxdesign/core/TabList'
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { DeviceConsole } from '../components/DeviceConsole'
 import { usePhone } from '../shell/phone'
 import { toast } from '../toast'
@@ -41,7 +42,7 @@ import * as stylex from '@stylexjs/stylex'
 import { bp, c, r } from '../styles/app.stylex'
 import { t, fw, u as ut, withClass } from '../styles/ui'
 import { num, pct, unit } from '../format'
-import { alarmKindLabel, stripCopy } from '../labels'
+import { alarmKindLabel, STATUS_LABEL, stripCopy } from '../labels'
 import { EmptyFigure } from '../components/EmptyFigure'
 
 // Tautan untuk Button Astryx: tetap navigasi SPA dengan transisi tampilan
@@ -111,7 +112,7 @@ const PORT_STATUS: Record<Detail['ports']['rows'][number]['status'], { tone: Dev
   up: { tone: 'up', label: 'Normal' },
   down: { tone: 'down', label: 'Mati' },
   warning: { tone: 'warning', label: 'Peringatan' },
-  anomaly: { tone: 'warning', label: 'Anomali' },
+  anomaly: { tone: 'warning', label: 'Peringatan' },
 }
 
 const DOT: Record<DeviceStatusTone, 'success' | 'warning' | 'error' | 'neutral'> = {
@@ -268,7 +269,7 @@ function PortSummary({ id, name }: { id: string; name: string }) {
   )
 }
 
-function ActiveAlarmBanner({ id, recovered }: { id: string; recovered: boolean }) {
+function ActiveAlarmBanner({ id, recovered, now }: { id: string; recovered: boolean; now: string }) {
   const alarms = useAlarms((s) => s.active)
   const role = useMe((s) => s.role)
   const alarm = alarms.find((a) => a.device === id && a.state !== 'resolved')
@@ -290,7 +291,7 @@ function ActiveAlarmBanner({ id, recovered }: { id: string; recovered: boolean }
   // Perangkat sudah Normal tapi alarm belum ditutup server: jangan tulis "Gangguan aktif (Mati)" di bawah judul Normal
   const title = recovered ? 'Pulih, alarm belum ditutup' : open ? 'Alarm terbuka' : alarm.suppressed ? 'Diredam pemeliharaan' : `Ditangani${by}`
   const desc = recovered
-    ? `Perangkat sudah normal kembali. Gangguan sebelumnya: ${alarmKindLabel(alarm.kind)}${open ? '' : alarm.suppressed ? ', diredam' : `, ditangani${by}`}.`
+    ? `Perangkat aktif kembali (${now}). Gangguan sebelumnya: ${alarmKindLabel(alarm.kind)}${open ? '' : alarm.suppressed ? ', diredam' : `, ditangani${by}`}.`
     : alarm.note || `Gangguan aktif (${alarmKindLabel(alarm.kind)})`
 
   const actions = (
@@ -396,10 +397,10 @@ function Ports({ d, className }: { d: Detail; className?: string }) {
         <div {...stylex.props(styles.metaWrap)}>
           <Meta xstyle={styles.num} items={[`${d.ports.total} port`, `${rows.length} ditampilkan`]} />
           {issueCount > 0 && (
-            <TabList role="tablist" aria-label="Saring antarmuka" value={filter} onChange={(v) => setFilter(v as 'all' | 'issue')}>
-              <Tab value="all" label="Semua" />
-              <Tab value="issue" label={`Bermasalah (${issueCount})`} />
-            </TabList>
+            <SegmentedControl label="Saring antarmuka" size="sm" value={filter} onChange={(v) => setFilter(v as 'all' | 'issue')}>
+              <SegmentedControlItem value="all" label="Semua" />
+              <SegmentedControlItem value="issue" label={`Bermasalah ${issueCount}`} />
+            </SegmentedControl>
           )}
         </div>
       }
@@ -636,7 +637,7 @@ export default function DeviceDetailPane({ id, onClose }: { id: string; onClose:
         actions={toMap}
       />
 
-      <ActiveAlarmBanner id={id} recovered={!inMaint && d.device.health === 'online'} />
+      <ActiveAlarmBanner id={id} recovered={!inMaint && (d.device.health === 'online' || d.device.health === 'warning')} now={STATUS_LABEL[HEALTH_TONE[d.device.health]]} />
 
       {admin && (
         <TabList role="tablist" aria-label="Bagian detail perangkat" value={tab} onChange={(v) => setTab(v as 'ringkasan' | 'konsol')}>
@@ -684,9 +685,10 @@ export default function DeviceDetailPane({ id, onClose }: { id: string; onClose:
         ]}
       />
 
+      {/* Perangkat mati: tidak ada pola untuk dinilai, jadi jangan tulis "Pola normal" di bawah status Mati */}
       {d.anomaly ? (
         <Why d={d} />
-      ) : (
+      ) : d.device.health !== 'down' && (
         <ListRow
           role="status"
           xstyle={styles.anomalyOk}
