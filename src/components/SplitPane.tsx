@@ -5,6 +5,7 @@ import { ArrowLeft } from '../icons'
 import { durations, easings, prefersReducedMotion } from '../formwork/motionTokens'
 import { onLinkClick } from '../router'
 import * as stylex from '@stylexjs/stylex'
+import { colorVars } from '@astryxdesign/core/theme/tokens.stylex'
 import { bp, c, motion } from '../styles/app.stylex'
 import { t, fw, u, withClass } from '../styles/ui'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
@@ -233,7 +234,7 @@ const s = stylex.create({
     width: '100%',
     minWidth: 0,
     flexDirection: 'column',
-    backgroundColor: c.bg,
+    backgroundColor: colorVars['--color-background-surface'],
     height: { default: null, [bp.lg]: '100%', [bp.print]: 'auto' },
   },
   cols: {
@@ -301,7 +302,7 @@ const s = stylex.create({
     position: 'sticky',
     top: 0,
     zIndex: 10,
-    backgroundColor: c.bg,
+    backgroundColor: colorVars['--color-background-surface'],
     padding: '0.5rem',
     display: { default: null, [bp.lg]: 'none', [bp.print]: 'none' },
   },

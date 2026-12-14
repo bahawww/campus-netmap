@@ -100,3 +100,10 @@ form:tool-form-active {
 @media (max-width: 1023.98px) {
   .astryx-layout-content:has([data-split]) { background-color: var(--color-bg); }
 }
+
+/* Sudut area konten (docs/ui-radius.md): AppShell hanya membulatkan latar di belakang main, jadi halaman penuh (peta, panel terbelah) dan isi yang digulir menutupinya. main sendiri yang dibulatkan supaya memotong isinya. lg = sidebar inline, sama dengan AppShell. */
+@media screen and (min-width: 1024px) {
+  .astryx-app-shell [role='main'] {
+    border-start-start-radius: var(--radius-page);
+  }
+}

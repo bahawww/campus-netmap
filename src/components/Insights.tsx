@@ -143,5 +143,5 @@ const s = stylex.create({
   my15: { marginBlock: '0.375rem' },
   my1: { marginBlock: '0.25rem' },
   legend: { marginBlock: '0.375rem', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.25rem', color: c.muted },
-  sw: { display: 'inline-block', width: '0.75rem', height: '0.75rem', borderRadius: r.chip },
+  sw: { display: 'inline-block', width: '0.75rem', height: '0.75rem', borderRadius: 0 },
 })

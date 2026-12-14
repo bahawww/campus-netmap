@@ -78,7 +78,7 @@ const styles = stylex.create({
     cursor: 'pointer',
     alignItems: 'center',
     gap: '0.375rem',
-    borderRadius: r.pill,
+    borderRadius: r.ctl,
     borderWidth: 1,
     borderStyle: 'solid',
     paddingInline: '0.625rem',

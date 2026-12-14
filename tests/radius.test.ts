@@ -47,6 +47,11 @@ describe('aturan sudut (docs/ui-radius.md)', () => {
     for (const [name, px] of [['inner', '6px'], ['element', '8px'], ['container', '12px']]) expect(theme).toContain(`--radius-${name}: ${px};`)
   })
 
+  it('StyleX: radius angka hanya 0/1/2 (garis dan titik kecil) atau 999 (kapsul); selebihnya pakai token', () => {
+    const bad = SRC.flatMap(([f, src]) => [...src.matchAll(/borderRadius:\s*['"]?(\d+)/g)].filter((m) => !['0', '1', '2', '999'].includes(m[1])).map((m) => `${f} ${m[0]}`))
+    expect(bad).toEqual([])
+  })
+
   it('tidak ada rounded-[...] arbitrer, bawaan Tailwind (rounded, sm..3xl), atau varian sisi/sudut', () => {
     expect(violations('scale')).toEqual([])
   })
