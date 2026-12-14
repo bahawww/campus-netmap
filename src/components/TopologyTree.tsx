@@ -11,7 +11,7 @@ import { Selector } from '@astryxdesign/core/Selector'
 import { Tab, TabList } from '@astryxdesign/core/TabList'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { ToggleButton } from '@astryxdesign/core/ToggleButton'
-import { colorVars, radiusVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex'
+import { colorVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex'
 import * as stylex from '@stylexjs/stylex'
 import { useAlarms } from '../alarms'
 import { buildGraph, impactOf, useAnalysis } from '../analysis'
@@ -19,11 +19,16 @@ import type { Data } from '../dataStore'
 import { floorName } from '../dataUtil'
 import { Focus, Maximize2, Minus, Plus, Search, X } from '../icons'
 import { mf } from './mapFloat'
+import { refocus } from './refocus'
+import { dateTime, pct, unit } from '../format'
+import { EmptyState } from '@astryxdesign/core/EmptyState'
+import { EmptyFigure } from './EmptyFigure'
 import { effStatus, history, useLive, useLiveDevices, type HourStat } from '../live'
 import { useMetrics } from '../metrics/client'
 import { usePhone } from '../shell/phone'
 import { useMapStore } from '../store'
-import { bp, mq } from '../styles/app.stylex'
+import { bp, mq, r } from '../styles/app.stylex'
+import { STATUS_LABEL } from '../labels'
 import { withClass } from '../styles/ui'
 import { NODE_H, NODE_W, tidy, type LNode, type Placed } from '../topology/tidy'
 import { buildTree, fold, linkSpeed, type TreeNode } from '../topology/tree'
@@ -34,7 +39,10 @@ import { StatusIcon, type StatusTone } from './StatusIcon'
 
 const KIND = { fiber: 'Fiber', utp: 'UTP', wireless: 'Nirkabel' } as const
 const TYPE = { router: 'Router', switch: 'Switch', server: 'Server', ap: 'Access point' } as const
-const STATE: Record<StatusTone, string> = { up: 'Normal', warning: 'Waspada', down: 'Mati', unknown: 'Tak diketahui', maintenance: 'Terputus' }
+// 'cut' = ikut terputus (jalur ke atas melewati perangkat mati); nada sendiri, bukan 'maintenance' (pemeliharaan terjadwal)
+type TreeTone = Exclude<StatusTone, 'maintenance'> | 'cut'
+const STATE: Record<TreeTone, string> = { up: STATUS_LABEL.up, warning: STATUS_LABEL.warning, down: STATUS_LABEL.down, unknown: STATUS_LABEL.unknown, cut: 'Terputus' }
+const MICRO = 'var(--text-micro)', CAPTION = 'var(--text-caption)'
 const AP_MAX = 4 // daun AP per induk sebelum diringkas
 const BOX = 56 // sisi kotak ikon
 const VIEW_OPTS = ['peta', 'topologi'] as const
@@ -47,18 +55,18 @@ const s = stylex.create({
   facts: { display: 'flex', flexWrap: 'wrap', columnGap: spacingVars['--spacing-3'], rowGap: 2, minWidth: 0, flexDirection: { default: 'row', [mq.phone]: 'column' }, alignSelf: { default: null, [mq.phone]: 'stretch' }, alignItems: { default: 'center', [mq.phone]: 'flex-start' } },
   sep: { width: 1, height: 14, backgroundColor: colorVars['--color-border'], display: { default: null, [mq.phone]: 'none' } },
   full: { width: '100%' },
-  search: { width: { default: 220, [mq.phone]: '100%' } },
-  chip: { display: 'inline-flex', alignItems: 'center', gap: spacingVars['--spacing-1'], minHeight: 28, paddingInlineStart: spacingVars['--spacing-3'], paddingInlineEnd: 2, borderRadius: 999, backgroundColor: 'color-mix(in srgb, var(--color-accent) 12%, transparent)', color: colorVars['--color-text-primary'], fontSize: 13, fontWeight: 600, minWidth: 0 },
-  muted: { fontSize: 13, color: colorVars['--color-text-secondary'], fontVariantNumeric: 'tabular-nums' },
-  alert: { display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 600, color: colorVars['--color-error'], fontVariantNumeric: 'tabular-nums' },
-  alertDot: { width: 8, height: 8, borderRadius: 999, backgroundColor: colorVars['--color-error'] },
+  search: { width: { default: 264, [mq.phone]: '100%' } },
+  chip: { display: 'inline-flex', alignItems: 'center', gap: spacingVars['--spacing-1'], minHeight: 28, paddingInlineStart: spacingVars['--spacing-3'], paddingInlineEnd: 2, borderRadius: r.pill, backgroundColor: 'color-mix(in srgb, var(--color-accent) 12%, transparent)', color: colorVars['--color-text-primary'], fontSize: CAPTION, fontWeight: 600, minWidth: 0 },
+  muted: { fontSize: CAPTION, color: colorVars['--color-text-secondary'], fontVariantNumeric: 'tabular-nums' },
+  alert: { display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: CAPTION, fontWeight: 600, color: colorVars['--color-error'], fontVariantNumeric: 'tabular-nums' },
+  alertDot: { width: 8, height: 8, borderRadius: r.pill, backgroundColor: colorVars['--color-error'] },
   spacer: { flex: 1 },
   body: { flex: 1, minHeight: 0, display: 'flex', flexDirection: { default: 'row', [mq.phone]: 'column' } },
   canvas: { flex: 1, minWidth: 0, position: 'relative' },
   simRoom: { marginBlockEnd: { default: 64, [mq.phone]: 150 } }, // ruang untuk panel simulasi: zoom dan legenda tidak tertutup
   canvasSplit: { flex: 'none', height: '42%' }, // ponsel + detail terbuka: kanvas di atas, detail sebaris di bawah
   empty: { position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', padding: spacingVars['--spacing-6'], textAlign: 'center', color: colorVars['--color-text-secondary'] },
-  zoom: { position: 'absolute', insetInlineEnd: spacingVars['--spacing-3'], insetBlockStart: spacingVars['--spacing-3'], display: 'flex', flexDirection: 'column', overflow: 'hidden', padding: 0, borderRadius: radiusVars['--radius-container'], zIndex: 5 },
+  zoom: { position: 'absolute', insetInlineEnd: spacingVars['--spacing-3'], insetBlockStart: spacingVars['--spacing-3'], display: 'flex', flexDirection: 'column', overflow: 'hidden', padding: 0, borderRadius: r.card, zIndex: 5 },
   zoomBtn: {
     display: 'grid', placeItems: 'center', padding: 0, borderWidth: 0, cursor: 'pointer', color: colorVars['--color-text-primary'],
     width: { default: 40, [bp.coarse]: 44 }, height: { default: 40, [bp.coarse]: 44 },
@@ -67,7 +75,7 @@ const s = stylex.create({
   },
   ico: { flexShrink: 0 },
   zoomRule: { height: 1, marginInline: 8, backgroundColor: colorVars['--color-border'] },
-  legend: { position: 'absolute', insetInlineStart: spacingVars['--spacing-3'], insetBlockStart: spacingVars['--spacing-3'], maxWidth: 'calc(100% - 84px)', display: 'flex', flexWrap: 'wrap', columnGap: spacingVars['--spacing-4'], rowGap: 2, paddingInline: spacingVars['--spacing-3'], paddingBlock: 6, fontSize: 12, color: colorVars['--color-text-secondary'], zIndex: 5 },
+  legend: { position: 'absolute', insetInlineStart: spacingVars['--spacing-3'], insetBlockStart: spacingVars['--spacing-3'], maxWidth: 'calc(100% - 84px)', display: 'flex', flexWrap: 'wrap', columnGap: spacingVars['--spacing-4'], rowGap: 2, paddingInline: spacingVars['--spacing-3'], paddingBlock: spacingVars['--spacing-2'], fontSize: MICRO, color: colorVars['--color-text-secondary'], zIndex: 5 },
   key: { display: 'inline-flex', alignItems: 'center', gap: spacingVars['--spacing-1'] },
   line: { display: 'inline-block', width: 18, borderTopWidth: 2, borderTopStyle: 'solid', borderTopColor: colorVars['--color-text-secondary'] },
   lineDashed: { borderTopStyle: 'dashed' },
@@ -76,22 +84,22 @@ const s = stylex.create({
   lineDown: { borderTopStyle: 'dashed', borderTopColor: colorVars['--color-error'] },
 
   node: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, width: 112, padding: 0, backgroundColor: 'transparent', borderWidth: 0, cursor: 'pointer', color: colorVars['--color-text-primary'], lineHeight: 1.25, outlineStyle: 'none' },
-  box: { position: 'relative', display: 'grid', placeItems: 'center', width: BOX, height: BOX, borderRadius: radiusVars['--radius-container'], borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-border-emphasized'], backgroundColor: colorVars['--color-background-surface'] },
-  boxOn: { borderColor: colorVars['--color-accent'], boxShadow: `0 0 0 3px ${colorVars['--color-accent']}` },
+  box: { position: 'relative', display: 'grid', placeItems: 'center', width: BOX, height: BOX, borderRadius: r.tile, borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-border-emphasized'], backgroundColor: colorVars['--color-background-surface'] },
+  boxOn: { borderColor: colorVars['--color-accent'], boxShadow: `0 0 0 2px ${colorVars['--color-accent']}` },
   boxFocus: { outlineStyle: { default: 'none', ':is(button:focus-visible > *)': 'solid' }, outlineWidth: 2, outlineOffset: 3, outlineColor: colorVars['--color-accent'] },
   boxDown: { borderColor: colorVars['--color-error'] },
   cut: { opacity: 0.5 },
   dim: { opacity: 0.25 },
-  dot: { position: 'absolute', insetBlockStart: -5, insetInlineEnd: -5, display: 'grid', placeItems: 'center', width: 18, height: 18, borderRadius: 999, backgroundColor: colorVars['--color-background-surface'] },
-  name: { maxWidth: 112, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 13, fontWeight: 600, paddingInline: 2, backgroundColor: colorVars['--color-background-body'] },
-  sub: { maxWidth: 112, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 12, color: colorVars['--color-text-secondary'], paddingInline: 2, backgroundColor: colorVars['--color-background-body'] },
+  dot: { position: 'absolute', insetBlockStart: -5, insetInlineEnd: -5, display: 'grid', placeItems: 'center', width: 18, height: 18, borderRadius: r.pill, backgroundColor: colorVars['--color-background-surface'] },
+  name: { maxWidth: 112, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: CAPTION, fontWeight: 600, paddingInline: 2, backgroundColor: colorVars['--color-background-body'] },
+  sub: { maxWidth: 112, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: MICRO, color: colorVars['--color-text-secondary'], paddingInline: 2, backgroundColor: colorVars['--color-background-body'] },
   ip: { fontFamily: 'var(--font-family-code)' },
   bad: { color: colorVars['--color-error'], fontWeight: 700 },
-  summary: { maxWidth: '100%', fontSize: 11, textAlign: 'center', textWrap: 'balance', color: colorVars['--color-text-secondary'] },
-  folded: { display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, width: 112, minHeight: 76, paddingInline: spacingVars['--spacing-1'], borderRadius: radiusVars['--radius-container'], borderWidth: 1, borderStyle: 'dashed', borderColor: colorVars['--color-border-emphasized'], backgroundColor: colorVars['--color-background-surface'], color: colorVars['--color-text-primary'], cursor: 'pointer' },
-  badge: { display: 'inline-block', paddingInline: 6, borderRadius: 999, borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-error'], color: colorVars['--color-error'], fontSize: 11, fontWeight: 700 },
+  summary: { maxWidth: '100%', fontSize: MICRO, textAlign: 'center', textWrap: 'balance', color: colorVars['--color-text-secondary'] },
+  folded: { display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, width: 112, minHeight: 76, paddingInline: spacingVars['--spacing-1'], borderRadius: r.tile, borderWidth: 1, borderStyle: 'dashed', borderColor: colorVars['--color-border-emphasized'], backgroundColor: colorVars['--color-background-surface'], color: colorVars['--color-text-primary'], cursor: 'pointer' },
+  badge: { display: 'inline-block', paddingInline: 8, borderRadius: r.pill, borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-error'], color: colorVars['--color-error'], fontSize: MICRO, fontWeight: 600 },
   handle: { opacity: 0, pointerEvents: 'none' },
-  pill: { position: 'absolute', top: 0, left: 0, paddingInline: 6, borderRadius: 999, borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-border'], backgroundColor: colorVars['--color-background-surface'], color: colorVars['--color-text-secondary'], fontSize: 11, lineHeight: '16px', whiteSpace: 'nowrap', pointerEvents: 'none' },
+  pill: { position: 'absolute', top: 0, left: 0, paddingInline: 8, borderRadius: r.pill, borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-border'], backgroundColor: colorVars['--color-background-surface'], color: colorVars['--color-text-secondary'], fontSize: MICRO, lineHeight: '16px', whiteSpace: 'nowrap', pointerEvents: 'none' },
 
   drawer: { width: 340, flexShrink: 0, overflowY: 'auto', borderInlineStartWidth: 1, borderInlineStartStyle: 'solid', borderInlineStartColor: colorVars['--color-border'], backgroundColor: colorVars['--color-background-surface'] },
   // ponsel: panel detail sebaris di bawah kanvas (bukan lembar modal); ruang bawah untuk tombol bulat navigasi bawah
@@ -99,31 +107,31 @@ const s = stylex.create({
   detail: { display: 'flex', flexDirection: 'column', gap: spacingVars['--spacing-3'], padding: spacingVars['--spacing-4'], color: colorVars['--color-text-primary'] },
   head: { display: 'flex', alignItems: 'flex-start', gap: spacingVars['--spacing-2'] },
   headText: { display: 'flex', flexDirection: 'column', gap: 2, flex: 1, minWidth: 0 },
-  title: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: spacingVars['--spacing-2'], margin: 0, fontSize: 17, fontWeight: 600, letterSpacing: '-0.01em' },
-  state: { display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, fontWeight: 600, paddingInline: 8, borderRadius: 999, backgroundColor: 'color-mix(in srgb, var(--color-text-primary) 6%, transparent)' },
+  title: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: spacingVars['--spacing-2'], margin: 0, fontSize: 'var(--text-detail)', lineHeight: 'var(--text-detail--line-height)', fontWeight: 600, letterSpacing: 'var(--text-detail--letter-spacing)' },
+  state: { display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: CAPTION, lineHeight: '24px', fontWeight: 600, paddingInline: 8, borderRadius: r.pill, backgroundColor: 'color-mix(in srgb, var(--color-text-primary) 6%, transparent)' },
   cards: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: spacingVars['--spacing-2'] },
-  card: { display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, paddingInline: spacingVars['--spacing-3'], paddingBlock: spacingVars['--spacing-2'], borderRadius: radiusVars['--radius-container'], backgroundColor: 'color-mix(in srgb, var(--color-text-primary) 4%, transparent)' },
-  value: { display: 'block', fontSize: 16, fontWeight: 600, fontVariantNumeric: 'tabular-nums', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  card: { display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, paddingInline: spacingVars['--spacing-3'], paddingBlock: spacingVars['--spacing-2'], borderRadius: r.tile, backgroundColor: 'color-mix(in srgb, var(--color-text-primary) 4%, transparent)' },
+  value: { display: 'block', fontSize: 'var(--text-title)', fontWeight: 600, fontVariantNumeric: 'tabular-nums', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
   chart: { position: 'relative', display: 'flex', alignItems: 'flex-end', gap: 2, height: 64 },
   bar24: { flex: 1, minHeight: 2, borderRadius: 1, backgroundColor: colorVars['--color-accent'] },
   barOver: { backgroundColor: colorVars['--color-warning'] },
   barDown: { backgroundColor: colorVars['--color-error'] },
   barNone: { backgroundColor: colorVars['--color-border'] },
   limit: { position: 'absolute', insetInline: 0, borderTopWidth: 1, borderTopStyle: 'dashed', borderTopColor: colorVars['--color-text-secondary'] },
-  limitLabel: { position: 'absolute', insetInlineEnd: 0, bottom: 2, paddingInline: 4, fontSize: 11, fontStyle: 'normal', lineHeight: '14px', color: colorVars['--color-text-secondary'], backgroundColor: colorVars['--color-background-surface'], fontVariantNumeric: 'tabular-nums' },
-  axis: { display: 'flex', justifyContent: 'space-between', marginBlockStart: 4, fontSize: 11, color: colorVars['--color-text-secondary'], fontVariantNumeric: 'tabular-nums' },
-  warn: { margin: 0, borderRadius: radiusVars['--radius-container'], paddingInline: spacingVars['--spacing-3'], paddingBlock: spacingVars['--spacing-2'], backgroundColor: 'color-mix(in srgb, var(--color-warning) 12%, transparent)', fontSize: 13 },
+  limitLabel: { position: 'absolute', insetInlineEnd: 0, bottom: 2, paddingInline: 4, fontSize: MICRO, fontStyle: 'normal', lineHeight: '14px', color: colorVars['--color-text-secondary'], backgroundColor: colorVars['--color-background-surface'], fontVariantNumeric: 'tabular-nums' },
+  axis: { display: 'flex', justifyContent: 'space-between', marginBlockStart: 4, fontSize: MICRO, color: colorVars['--color-text-secondary'], fontVariantNumeric: 'tabular-nums' },
+  warn: { margin: 0, borderRadius: r.tile, paddingInline: spacingVars['--spacing-3'], paddingBlock: spacingVars['--spacing-2'], backgroundColor: 'color-mix(in srgb, var(--color-warning) 12%, transparent)', fontSize: CAPTION },
   warnDown: { backgroundColor: 'color-mix(in srgb, var(--color-error) 12%, transparent)' },
-  dl: { display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: spacingVars['--spacing-3'], rowGap: spacingVars['--spacing-1'], margin: 0, fontSize: 13 },
+  dl: { display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: spacingVars['--spacing-3'], rowGap: spacingVars['--spacing-1'], margin: 0, fontSize: CAPTION },
   dt: { color: colorVars['--color-text-secondary'] },
   dd: { margin: 0, textAlign: 'end', minWidth: 0, overflowWrap: 'anywhere' },
-  list: { listStyle: 'none', margin: 0, padding: 0, fontSize: 13 },
+  list: { listStyle: 'none', margin: 0, padding: 0, fontSize: CAPTION },
   row: { display: 'flex', justifyContent: 'space-between', gap: spacingVars['--spacing-3'], paddingBlock: spacingVars['--spacing-2'], borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: colorVars['--color-border'], overflowWrap: 'anywhere' },
   actions: { display: 'flex', gap: spacingVars['--spacing-2'], flexWrap: 'wrap' },
 })
 
 // ---- Simpul dan kabel kanvas
-interface DevData extends Record<string, unknown> { p: DeviceProps; tone: StatusTone; on: boolean; dim: boolean; gateway: boolean }
+interface DevData extends Record<string, unknown> { p: DeviceProps; tone: TreeTone; on: boolean; dim: boolean; gateway: boolean }
 interface FoldData extends Record<string, unknown> { building: string; title: string; summary: string; down: number }
 interface MoreData extends Record<string, unknown> { parent: string; count: number; down: number }
 type WireState = 'ok' | 'warn' | 'down' | 'cut' | 'fold'
@@ -140,18 +148,18 @@ const Ports = () => (
 
 function DeviceNode({ data: { p, tone, on, dim, gateway } }: NodeProps<Node<DevData>>) {
   const { pick } = useContext(Act)
-  const cut = tone === 'maintenance'
+  const cut = tone === 'cut'
   return (
     <>
       <Ports />
       {/* native: node topologi di kanvas React Flow, bukan tombol aksi biasa */}
-      <button type="button" {...stylex.props(s.node, cut && s.cut, dim && s.dim)} aria-pressed={on} aria-label={`${p.name}, ${gateway ? 'Gateway' : TYPE[p.type]}, ${STATE[tone]}`} onClick={() => pick(p.id)}>
+      <button type="button" data-dev={p.id} {...stylex.props(s.node, cut && s.cut, dim && s.dim)} aria-pressed={on} aria-label={`${p.name}, ${gateway ? 'Gateway' : TYPE[p.type]}, ${STATE[tone]}`} onClick={() => pick(p.id)}>
         <span {...stylex.props(s.box, tone === 'down' && s.boxDown, on && s.boxOn, s.boxFocus)}>
           <DeviceIcon type={p.type} label={false} xstyle={s.devIcon} />
           <span {...stylex.props(s.dot)}><StatusIcon tone={cut ? 'unknown' : tone} size={14} /></span>
         </span>
         <span {...stylex.props(s.name)} title={p.name}>{p.name}</span>
-        <span {...stylex.props(s.sub, !cut && tone !== 'down' && s.ip, tone === 'down' && s.bad)}>{tone === 'down' ? 'Mati' : cut ? 'Terputus' : p.ip || 'tanpa IP'}</span>
+        <span {...stylex.props(s.sub, !cut && tone !== 'down' && s.ip, tone === 'down' && s.bad)}>{tone === 'down' || cut ? STATE[tone] : p.ip || 'tanpa IP'}</span>
       </button>
     </>
   )
@@ -251,11 +259,11 @@ function ZoomButtons() {
   )
   return (
     <div {...withClass('nm-material', stylex.props(mf.float, s.zoom))} role="group" aria-label="Perbesar peta topologi">
-      {btn('Perbesar', <Plus aria-hidden="true" size={18} {...stylex.props(s.ico)} />, () => void rf.zoomIn({ duration: 150 }))}
+      {btn('Perbesar', <Plus aria-hidden="true" size={20} {...stylex.props(s.ico)} />, () => void rf.zoomIn({ duration: 150 }))}
       <span aria-hidden="true" {...stylex.props(s.zoomRule)} />
-      {btn('Perkecil', <Minus aria-hidden="true" size={18} {...stylex.props(s.ico)} />, () => void rf.zoomOut({ duration: 150 }))}
+      {btn('Perkecil', <Minus aria-hidden="true" size={20} {...stylex.props(s.ico)} />, () => void rf.zoomOut({ duration: 150 }))}
       <span aria-hidden="true" {...stylex.props(s.zoomRule)} />
-      {btn('Pas layar', <Focus aria-hidden="true" size={18} {...stylex.props(s.ico)} />, () => void rf.fitView({ padding: 0.08, duration: 200, maxZoom: 1, minZoom: 0.05 }))}
+      {btn('Pas layar', <Focus aria-hidden="true" size={20} {...stylex.props(s.ico)} />, () => void rf.fitView({ padding: 0.08, duration: 200, maxZoom: 1, minZoom: 0.05 }))}
     </div>
   )
 }
@@ -279,12 +287,12 @@ function Latency({ id, limit }: { id: string; limit?: number }) {
   const last = [...slots].reverse().find((r) => r?.avg != null)?.avg
   return (
     <figure style={{ margin: 0 }}>
-      <figcaption {...stylex.props(s.muted)}>Latensi 24 jam{last != null ? ` · terakhir ${Math.round(last)} ms` : ''}</figcaption>
+      <figcaption {...stylex.props(s.muted)}>Latensi 24 jam{last != null ? ` · terakhir ${unit(last, 'ms')}` : ''}</figcaption>
       <div {...stylex.props(s.chart)} role="img" aria-label={`Latensi per jam, 24 jam: ${over} jam di atas ambang, ${slots.filter((r) => r && r.up === 0).length} jam tidak merespons`}>
         {slots.map((r, i) => <span key={i} {...stylex.props(s.bar24, !r && s.barNone, !!r && r.up === 0 && s.barDown, !!limit && !!r?.avg && r.avg > limit && s.barOver)} style={{ height: !r ? 2 : r.up === 0 ? '35%' : `${((r.avg ?? 0) / top) * 100}%` }} />)}
-        {limit ? <i {...stylex.props(s.limit)} style={{ bottom: `${(limit / top) * 100}%` }}><i {...stylex.props(s.limitLabel)}>ambang {limit} ms</i></i> : null}
+        {limit ? <i {...stylex.props(s.limit)} style={{ bottom: `${(limit / top) * 100}%` }}><i {...stylex.props(s.limitLabel)}>ambang {unit(limit, 'ms')}</i></i> : null}
       </div>
-      <div {...stylex.props(s.axis)} aria-hidden="true"><span>24 jam lalu</span><span>0–{Math.round(top)} ms</span><span>sekarang</span></div>
+      <div {...stylex.props(s.axis)} aria-hidden="true"><span>24 jam lalu</span><span>0–{unit(top, 'ms')}</span><span>sekarang</span></div>
     </figure>
   )
 }
@@ -322,10 +330,10 @@ export default function TopologyTree({ data }: { data: Data }) {
   const downIds = devices.filter((p) => statusOf(p) === 'down').map((p) => p.id)
   const cut = new Set(downIds.length || simLinks.length ? impactOf(graph, data.devices, downIds, simLinks).affected : [])
   const cutAp = [...cut].filter((id) => byId.get(id)?.type === 'ap').length
-  const toneOf = (p: DeviceProps): StatusTone => {
+  const toneOf = (p: DeviceProps): TreeTone => {
     const st = statusOf(p)
     if (st === 'down') return 'down'
-    if (cut.has(p.id)) return 'maintenance' // ikut terputus
+    if (cut.has(p.id)) return 'cut'
     return health.get(p.id) === 'warning' ? 'warning' : st === 'up' ? 'up' : 'unknown'
   }
 
@@ -391,7 +399,7 @@ export default function TopologyTree({ data }: { data: Data }) {
       const speed = k.link && linkSpeed(k.link)
       wire(n.p.id, k.p.id, {
         link: k.link?.id,
-        state: kTone === 'down' || (k.link && simLinks.includes(k.link.id)) ? 'down' : kTone === 'maintenance' ? 'cut' : kTone === 'warning' ? 'warn' : 'ok',
+        state: kTone === 'down' || (k.link && simLinks.includes(k.link.id)) ? 'down' : kTone === 'cut' ? 'cut' : kTone === 'warning' ? 'warn' : 'ok',
         wireless: k.link?.kind === 'wireless', fiber: k.link?.kind === 'fiber', on: !!k.link && path.has(k.link.id),
         label: labels && k.link && (k.p.type !== 'ap' || speed) ? speed ?? KIND[k.link.kind] : undefined,
       })
@@ -400,7 +408,7 @@ export default function TopologyTree({ data }: { data: Data }) {
       const id = `more:${n.p.id}`
       self.kids.push({ id, kids: [] })
       nodes.push({ id, type: 'more', position: { x: 0, y: 0 }, data: { parent: n.p.id, count: hidden.length, down: hidden.filter((a) => statusOf(a.p) === 'down').length } satisfies MoreData })
-      wire(n.p.id, id, { state: tone === 'down' || tone === 'maintenance' ? 'cut' : 'ok' })
+      wire(n.p.id, id, { state: tone === 'down' || tone === 'cut' ? 'cut' : 'ok' })
     }
     return self
   }
@@ -435,7 +443,27 @@ export default function TopologyTree({ data }: { data: Data }) {
     setTab('ringkasan')
   }
   // ponsel: seleksi di peta ikut dilepas, supaya memilih perangkat yang sama lagi membuka lembarnya
-  const close = () => { setSel(null); if (phone && picked === sel) useMapStore.getState().select(null) }
+  // Fokus kembali ke simpul yang membuka detail (panel detail dilepas dari DOM)
+  const close = () => {
+    const id = sel
+    setSel(null)
+    if (phone && picked === sel) useMapStore.getState().select(null)
+    if (id) refocus(`[data-dev="${CSS.escape(id)}"]`)
+  }
+  const closeRef = useRef(close)
+  closeRef.current = close
+  // Escape menutup detail, sama dengan inspektor peta; berhenti di sini supaya pintasan Escape halaman tidak ikut jalan
+  useEffect(() => {
+    if (!sel) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('dialog[open]')) return
+      e.preventDefault()
+      e.stopPropagation()
+      closeRef.current()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [sel])
   const act = { pick, open: (b: string) => { setQuery(''); setSpot(b) }, more: (id: string) => setMore((m) => new Set(m).add(id)) }
   const toMap = () => { setViewParam('peta'); setStoreView('peta') }
   const goMap = (id: string) => {
@@ -455,12 +483,12 @@ export default function TopologyTree({ data }: { data: Data }) {
     const affected = impactOf(graph, data.devices, [selDev.id]).affected
     const alarm = alarms.find((a) => a.device === selDev.id && a.state !== 'resolved')
     const anomaly = metrics.anomalies?.find((a) => a.device === selDev.id)
-    const note = tone === 'down' ? `Tidak merespons${alarm ? ` sejak ${new Date(alarm.opened).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}.`
-      : tone === 'maintenance' ? 'Terputus: jalur ke atas melewati perangkat yang mati.'
+    const note = tone === 'down' ? `Tidak merespons${alarm ? ` sejak ${dateTime(alarm.opened)}` : ''}.`
+      : tone === 'cut' ? 'Terputus: jalur ke atas melewati perangkat yang mati.'
         : anomaly ? `${anomaly.title}. ${anomaly.detail}` : tone === 'warning' ? 'Metrik perangkat ini di atas batas normal.' : null
     const channel = selDev.type === 'ap' ? (selDev.channel ? `${selDev.channel}${selDev.band ? ` · ${selDev.band} GHz` : ''}` : '—') : null
-    const dead = tone === 'down' || tone === 'maintenance'
-    const usage = load && !dead ? `${load.utilPct}%` : '—'
+    const dead = tone === 'down' || tone === 'cut'
+    const usage = load && !dead ? pct(load.utilPct, 0) : '—'
     const stat = (label: string, value: string, hint?: string) => (
       <div {...stylex.props(s.card)}>
         <span {...stylex.props(s.muted)}>{label}</span>
@@ -488,7 +516,7 @@ export default function TopologyTree({ data }: { data: Data }) {
         <div {...stylex.props(s.head)}>
           <DeviceIcon type={selDev.type} label={false} xstyle={s.headIcon} />
           <div {...stylex.props(s.headText)}>
-            <h2 {...stylex.props(s.title)}>{selDev.name}<span {...stylex.props(s.state)}><StatusIcon tone={tone === 'maintenance' ? 'unknown' : tone} size={12} />{STATE[tone]}</span></h2>
+            <h2 {...stylex.props(s.title)}>{selDev.name}<span {...stylex.props(s.state)}><StatusIcon tone={tone === 'cut' ? 'unknown' : tone} size={12} />{STATE[tone]}</span></h2>
             <span {...stylex.props(s.muted)}>{where(selDev)}{phone ? ` · ${selDev.ip || 'tanpa IP'}` : ''}</span>
           </div>
           <IconButton label="Tutup detail" variant="ghost" size="sm" icon={<X aria-hidden="true" size={16} />} onClick={close} />
@@ -597,7 +625,7 @@ export default function TopologyTree({ data }: { data: Data }) {
       </div>
       <div {...stylex.props(s.body)}>
         <div ref={boxRef} {...stylex.props(s.canvas, sim && s.simRoom, phone && !!detail && s.canvasSplit)}>
-          {!devices.length ? <p {...stylex.props(s.empty)}>Belum ada perangkat untuk digambar. Tambahkan perangkat di mode edit.</p> : (
+          {!devices.length ? <div {...stylex.props(s.empty)}><EmptyState isCompact icon={<EmptyFigure name="Branches" label="Branches: belum ada topologi" />} title="Belum ada perangkat" description="Tambahkan perangkat di mode edit untuk menggambar topologi." /></div> : (
             <Act.Provider value={act}>
               <ReactFlowProvider>
                 <ReactFlow aria-label="Pohon topologi" nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} nodesDraggable={false} nodesConnectable={false} nodesFocusable={false} edgesFocusable={false} elementsSelectable={false} minZoom={0.05} maxZoom={1.8} zoomOnDoubleClick={false} onlyRenderVisibleElements={nodes.length > 200} proOptions={{ hideAttribution: true }} onPaneClick={() => !phone && setSel(null)} onEdgeClick={sim ? (_, e) => { const id = (e.data as WireData).link; if (id) useAnalysis.getState().toggleSimLink(id) } : undefined}>

@@ -1,4 +1,5 @@
 import { MercatorCoordinate, type CustomLayerInterface, type Map as MaplibreMap } from 'maplibre-gl'
+import { STATUS_LABEL } from '../labels'
 import * as THREE from 'three'
 import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js'
 import { center, insideNear, type Pt } from '../geo'
@@ -186,7 +187,7 @@ const makeLabelEl = (l: Label3d): HTMLDivElement => {
   return el
 }
 
-const STATUS_ID: Record<Card3d['status'], string> = { up: 'Normal', down: 'Mati', none: 'Tak diketahui' }
+const STATUS_ID: Record<Card3d['status'], string> = { up: STATUS_LABEL.up, down: STATUS_LABEL.down, none: STATUS_LABEL.unknown }
 const s3 = stylex.create({
   box: { position: 'absolute', bottom: '0.75rem', left: '50%', width: 'max-content', maxWidth: '14rem', translate: '-50% 0', paddingInline: '0.75rem', paddingBlock: '0.5rem', fontFamily: 'var(--font-sans)', color: col.fg },
   mono: { fontFamily: 'var(--font-mono)', color: col.muted },

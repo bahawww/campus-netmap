@@ -35,5 +35,5 @@ export const swatchValue = (hex: string, def: string) => (hex.toLowerCase() === 
 
 // Baris bergaris bawah panel properti: {...stylex.props(stackStyles.stack)}
 export const stackStyles = stylex.create({
-  stack: { borderBottomWidth: 1, borderBottomStyle: 'solid', borderColor: c.border, paddingInline: '0.875rem', paddingBlock: '0.25rem' },
+  stack: { borderBottomWidth: 1, borderBottomStyle: 'solid', borderColor: c.border, paddingInline: '1rem', paddingBlock: '0.25rem' },
 })

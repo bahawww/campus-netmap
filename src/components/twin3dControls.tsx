@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useMapStore } from '../store'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { SlidersHorizontal, X } from '../icons'
 import { TelemetryControls } from './TelemetryControls'
@@ -6,6 +7,7 @@ import * as stylex from '@stylexjs/stylex'
 import { bp, c, motion, r } from '../styles/app.stylex'
 import { t, fw, u, withClass } from '../styles/ui'
 import { mf } from './mapFloat'
+import { refocus } from './refocus'
 import { BOOKMARK_MAX, VIEW_MODES, type CamBookmark, type TwinViewState, type ViewMode } from './twin3d'
 import { DEFAULT_SECTION, type SectionAxis, type SectionState } from './twin3dSection'
 import { TwinViewBar } from './TwinViewBar'
@@ -23,9 +25,9 @@ const outline = {
 // Satu objek per properti: bg/warna tombol aktif (onBtn) dan hover-nya digabung di sini
 const styles = stylex.create({
   btn: {
-    height: { default: '1.75rem', [bp.coarse]: '2.25rem' },
+    height: r.ctlSmH,
     borderRadius: r.ctl,
-    paddingInline: { default: '0.5rem', [bp.coarse]: '0.625rem' },
+    paddingInline: { default: '0.5rem', [bp.coarse]: '0.75rem' },
     color: c.fg,
     backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface2 } },
     ...outline,
@@ -33,14 +35,14 @@ const styles = stylex.create({
   },
   // Meniru urutan CSS Tailwind lama: warna teks tetap c.fg (text-bg kalah) dan hover tetap surface2; w-6 menang, px-0 kalah dari px-2
   onBtn: { backgroundColor: { default: c.accent, ':hover': { default: c.accent, [bp.hover]: c.surface2 } } },
-  axisBtn: { width: '1.5rem', textAlign: 'center' },
+  axisBtn: { minWidth: r.ctlSmH, textAlign: 'center' },
   open: {
     display: 'inline-flex',
     height: '2.5rem',
     minHeight: { default: null, [bp.coarse]: '2.75rem' },
     cursor: 'pointer',
     alignItems: 'center',
-    gap: '0.375rem',
+    gap: '0.5rem',
     paddingInline: '0.75rem',
     color: c.fg,
     transitionProperty: 'color, background-color, border-color, outline-color, text-decoration-color, fill, stroke',
@@ -82,10 +84,8 @@ const styles = stylex.create({
   head: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' },
   close: {
     display: 'inline-flex',
-    width: '1.75rem',
-    height: '1.75rem',
-    minHeight: { default: null, [bp.coarse]: '2.25rem' },
-    minWidth: { default: null, [bp.coarse]: '2.25rem' },
+    width: r.ctlSmH,
+    height: r.ctlSmH,
     flexShrink: 0,
     cursor: 'pointer',
     alignItems: 'center',
@@ -119,14 +119,15 @@ const styles = stylex.create({
   wrap: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.25rem' },
   chip: { display: 'inline-flex', alignItems: 'center', overflow: 'hidden', borderRadius: r.ctl, backgroundColor: c.surface2 },
   del: {
-    height: { default: '1.75rem', [bp.coarse]: '2.25rem' },
+    height: r.ctlSmH,
+    minWidth: { default: null, [bp.coarse]: r.ctlSmH },
     paddingInline: { default: '0.25rem', [bp.coarse]: '0.5rem' },
     color: { default: c.muted, ':hover': { default: c.muted, [bp.hover]: c.error } },
   },
-  section: { display: 'flex', flexDirection: 'column', gap: '0.25rem', borderTopWidth: 1, borderTopStyle: 'solid', borderColor: c.border, paddingTop: '0.375rem' },
+  section: { display: 'flex', flexDirection: 'column', gap: '0.25rem', borderTopWidth: 1, borderTopStyle: 'solid', borderColor: c.border, paddingTop: '0.5rem' },
   sectionHead: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.25rem' },
-  axis: { display: 'flex', alignItems: 'center', gap: '0.375rem' },
-  tele: { borderTopWidth: 1, borderTopStyle: 'solid', borderColor: c.border, paddingTop: '0.375rem' },
+  axis: { display: 'flex', alignItems: 'center', gap: '0.5rem' },
+  tele: { borderTopWidth: 1, borderTopStyle: 'solid', borderColor: c.border, paddingTop: '0.5rem' },
 })
 const AXES: { key: SectionAxis; label: string; title: string }[] = [
   { key: 'x', label: 'X', title: 'Bidang potong sumbu X (timur–barat)' },
@@ -167,18 +168,23 @@ export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, on
     return () => mq.removeEventListener?.('change', sync)
   }, [defaultOpen])
 
+  // Panel dilepas dari DOM saat ditutup: fokus kembali ke pil "Kontrol 3D" yang membukanya
+  const pillRef = useRef<HTMLButtonElement>(null)
+  const close = () => { setOpen(false); requestAnimationFrame(() => pillRef.current?.focus()) }
+  const closeRef = useRef(close)
+  closeRef.current = close
+  // Escape menutup panel (desktop dan ponsel). Bidang potong / penggaris memakai Escape sendiri, dan pilihan perangkat dilepas lebih dulu oleh halaman.
   useEffect(() => {
-    if (!mobile || !open) return
+    if (!open) return
     const onKey = (e: KeyboardEvent) => {
-      if (document.querySelector('dialog[open]')) return
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        setOpen(false)
-      }
+      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('dialog[open]')) return
+      if (section.active || rulerActive || useMapStore.getState().selectedId) return
+      e.preventDefault()
+      closeRef.current()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [mobile, open])
+  }, [open, section.active, rulerActive])
 
   const upd = (patch: Partial<SectionState>) => onSection?.({ ...section, ...patch })
   const updAxis = (ax: SectionAxis, patch: Partial<SectionState['x']>) => onSection?.({ ...section, [ax]: { ...section[ax], ...patch } })
@@ -192,11 +198,12 @@ export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, on
     // native: pil padat pembuka panel, bukan tombol aksi biasa
     return (
       <button
+        ref={pillRef}
         type="button"
         aria-expanded={false}
         aria-label="Kontrol 3D"
         title="Buka kontrol 3D"
-        onClick={() => setOpen(true)}
+        onClick={() => { setOpen(true); refocus('[aria-label="Tutup kontrol 3D"]') }}
         {...withClass(['nm-material nm-float-hover', !mobile && className].filter(Boolean).join(' '), stylex.props(
           t.caption, fw.title, mf.float, mf.press, mf.pill, styles.open,
           hasActive && styles.openActive,
@@ -229,7 +236,7 @@ export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, on
           type="button"
           aria-label="Tutup kontrol 3D"
           title="Sembunyikan kontrol 3D"
-          onClick={() => setOpen(false)}
+          onClick={close}
           {...stylex.props(styles.close)}
         >
           <X aria-hidden="true" size={16} />

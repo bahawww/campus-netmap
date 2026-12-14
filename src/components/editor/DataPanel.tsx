@@ -81,7 +81,7 @@ export default function DataPanel({ ctx }: { ctx: EditorCtx }) {
 
 const s = stylex.create({
   head: { marginBottom: '0.75rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', borderBottomWidth: 1, borderBottomStyle: 'solid', borderColor: c.border, paddingBottom: '0.5rem' },
-  back: { marginLeft: '-0.375rem' },
+  back: { marginLeft: '-0.5rem' },
   arrow: { width: '1rem', height: '1rem', flexShrink: 0 },
   fg: { color: c.fg },
   tool: { flex: 1, minHeight: { default: null, [bp.coarse]: '2.75rem' } },

@@ -9,6 +9,7 @@ import { c } from '../styles/app.stylex'
 import { t as ty, fw, withClass } from '../styles/ui'
 import { mf } from './mapFloat'
 import { dateTime } from '../format'
+import { TWIN_FOCUS, refocus } from './refocus'
 
 // Putar ulang status peta dari /api/status/at (status_events di server). Status historis ditaruh di useReplay (src/live.ts)
 // sehingga warna peta mengikuti waktu yang dipilih; status live tidak menimpa selama mode ini aktif.
@@ -16,11 +17,11 @@ type Range = { oldest: number | null; now: number; marks: { t: number; status: '
 type Speed = '1' | '10' | '60'
 const DEBOUNCE_MS = 250, STEP_MS = 1000
 const styles = stylex.create({
-  root: { pointerEvents: 'auto', display: 'flex', width: 'min(720px,100%)', flexDirection: 'column', gap: '0.375rem', paddingInline: '1rem', paddingBlock: '0.625rem', color: c.fg },
-  head: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: '0.75rem', rowGap: '0.375rem' },
+  root: { pointerEvents: 'auto', display: 'flex', width: 'min(720px,100%)', flexDirection: 'column', gap: '0.5rem', paddingInline: '1rem', paddingBlock: '0.75rem', color: c.fg },
+  head: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: '0.75rem', rowGap: '0.5rem' },
   accent: { color: c.accent },
   num: { fontVariantNumeric: 'tabular-nums' },
-  tools: { marginLeft: 'auto', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.375rem' },
+  tools: { marginLeft: 'auto', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' },
   icon: { width: 16, height: 16, flexShrink: 0 },
   track: { position: 'relative', paddingBottom: '0.5rem' },
   range: { width: '100%', cursor: 'pointer', accentColor: c.accent },
@@ -80,7 +81,7 @@ export default function ReplayBar() {
     return () => clearInterval(id)
   }, [active, speed, range])
 
-  const exit = () => useReplay.setState({ on: false, t: null, devices: {} })
+  const exit = () => { useReplay.setState({ on: false, t: null, devices: {} }); refocus(TWIN_FOCUS.replay, TWIN_FOCUS.more) }
   const min = range?.oldest ?? 0, max = range?.now ?? 0, span = Math.max(1, max - min)
   const shown = useReplay((s) => s.t)
 

@@ -92,7 +92,7 @@ export function Tree({ label, nodes, selected, onActivate, onToggle, onEye, onLo
 
 const s = stylex.create({
   tree: { display: 'flex', flexDirection: 'column', gap: 1 },
-  status: { display: 'flex', flexShrink: 0, alignItems: 'center', gap: '0.375rem' },
+  status: { display: 'flex', flexShrink: 0, alignItems: 'center', gap: '0.5rem' },
   dot: { width: '0.375rem', height: '0.375rem', borderRadius: r.pill },
   err: { backgroundColor: c.error },
   warn: { backgroundColor: c.warning },

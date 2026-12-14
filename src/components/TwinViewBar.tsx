@@ -11,7 +11,7 @@ import { t, fw } from '../styles/ui'
 // Tombol kecil bersama (dipakai juga twin3dControls.tsx lewat salinan lokalnya)
 const styles = stylex.create({
   btn: {
-    height: { default: '1.75rem', [bp.coarse]: '2.25rem' },
+    height: r.ctlSmH,
     borderRadius: r.ctl,
     paddingInline: { default: '0.5rem', [bp.coarse]: '0.625rem' },
     color: c.fg,
@@ -21,11 +21,11 @@ const styles = stylex.create({
     outlineColor: { default: null, ':focus-visible': c.accent },
     opacity: { default: null, ':disabled': 0.4 },
   },
-  root: { display: 'flex', flexDirection: 'column', gap: '0.25rem', borderTopWidth: 1, borderTopStyle: 'solid', borderColor: c.border, paddingTop: '0.375rem' },
+  root: { display: 'flex', flexDirection: 'column', gap: '0.25rem', borderTopWidth: 1, borderTopStyle: 'solid', borderColor: c.border, paddingTop: '0.5rem' },
   wrap: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.25rem' },
   form: { display: 'flex', alignItems: 'center', gap: '0.25rem' },
   input: {
-    height: '1.75rem',
+    height: r.ctlSmH,
     minWidth: 0,
     flex: 1,
     borderRadius: r.ctl,
@@ -42,7 +42,7 @@ const styles = stylex.create({
   muted: { color: c.muted },
   chip: { display: 'inline-flex', alignItems: 'center', overflow: 'hidden', borderRadius: r.ctl, backgroundColor: c.surface2 },
   del: {
-    height: { default: '1.75rem', [bp.coarse]: '2.25rem' },
+    height: r.ctlSmH,
     paddingInline: { default: '0.25rem', [bp.coarse]: '0.5rem' },
     color: { default: c.muted, ':hover': { default: c.muted, [bp.hover]: c.error } },
   },

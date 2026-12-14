@@ -22,9 +22,9 @@ export function DeviceHistory({ id, name, layout = 'inline' }: { id: string; nam
   const rows = res?.id === id ? res.rows : null
   if (!rows || !res) return <DeviceHistorySkeleton />
   const since = (h: number) => rows.filter((r) => r.t > res.now - h * 3_600_000)
-  const uptimePct = (rs: HourStat[]) => { const n = rs.reduce((s, r) => s + r.n, 0); return n ? `${pct((100 * rs.reduce((s, r) => s + r.up, 0)) / n, 1)}` : '–' }
+  const uptimePct = (rs: HourStat[]) => { const n = rs.reduce((s, r) => s + r.n, 0); return n ? `${pct((100 * rs.reduce((s, r) => s + r.up, 0)) / n, 1)}` : '—' }
   // rata-rata berbobot jumlah sampel (n) per jam, bukan rata-rata dari rata-rata
-  const avg = (rs: HourStat[]) => { const v = rs.filter((r) => r.avg !== null && r.n > 0); const n = v.reduce((s, r) => s + r.n, 0); return n ? `${unit((v.reduce((s, r) => s + r.avg! * r.n, 0) / n), 'ms', 1)}` : '–' }
+  const avg = (rs: HourStat[]) => { const v = rs.filter((r) => r.avg !== null && r.n > 0); const n = v.reduce((s, r) => s + r.n, 0); return n ? `${unit((v.reduce((s, r) => s + r.avg! * r.n, 0) / n), 'ms', 1)}` : '—' }
   if (layout === 'grid') {
     const h24 = since(24)
     return (

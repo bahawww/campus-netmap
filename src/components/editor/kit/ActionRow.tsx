@@ -48,7 +48,7 @@ export function ActionRow({ icon: Ic, label, kbd, danger, disabled, expanded, ha
 
 const s = stylex.create({
   row: {
-    display: 'flex', height: { default: '2rem', [bp.coarse]: '2.75rem' }, width: '100%', alignItems: 'center', gap: '0.625rem', paddingInline: '0.5rem', textAlign: 'left',
+    display: 'flex', height: { default: '2rem', [bp.coarse]: '2.75rem' }, width: '100%', alignItems: 'center', gap: '0.75rem', paddingInline: '0.5rem', textAlign: 'left',
     borderRadius: r.ctl,
     cursor: { default: 'pointer', ':disabled': 'default' },
     opacity: { default: null, ':disabled': 0.4 },

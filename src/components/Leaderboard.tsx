@@ -57,11 +57,11 @@ export default function Leaderboard() {
 
 const s = stylex.create({
   icon: { width: '1rem', height: '1rem', flexShrink: 0, color: c.muted },
-  hintGap: { marginBlock: '0.375rem' },
+  hintGap: { marginBlock: '0.5rem' },
   list: { marginBlock: '0.5rem', listStyleType: 'none', padding: 0 },
   rowPad: { paddingBlock: '0.5rem' },
   rank: { width: '100%', textAlign: 'right', color: c.muted, fontVariantNumeric: 'tabular-nums' },
-  track: { marginTop: '0.375rem', display: 'block', height: '0.375rem', borderRadius: r.pill, backgroundColor: c.surface2 },
+  track: { marginTop: '0.5rem', display: 'block', height: '0.375rem', borderRadius: r.pill, backgroundColor: c.surface2 },
   bar: { display: 'block', height: '100%', borderRadius: r.pill },
   barMe: { backgroundColor: c.accentFill },
   barOther: { backgroundColor: 'var(--color-chart-2)' },

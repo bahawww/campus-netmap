@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { create } from 'zustand'
 import { effStatus, librenms, useLive, useReplay, type LiveState, type LnmsDevice, type LnmsPorts } from './live'
+import { STATUS_LABEL } from './labels'
 import type { MapPalette } from './mapPalette'
 import { useMetrics } from './metrics/client'
 import type { DeviceMetric, LinkMetric } from './metrics/types'
@@ -326,10 +327,10 @@ export function legendFor(mode: ColorMode, pal: MapPalette): LegendSpec {
   if (mode === 'status') {
     return {
       items: [
-        { color: pal.sig.normal, label: 'Normal' },
-        { color: pal.sig.warn, label: 'Degradasi' },
-        { color: pal.sig.down, label: 'Mati' },
-        { color: pal.sig.unknown, label: 'Tak diketahui' },
+        { color: pal.sig.normal, label: STATUS_LABEL.up },
+        { color: pal.sig.warn, label: STATUS_LABEL.warning },
+        { color: pal.sig.down, label: STATUS_LABEL.down },
+        { color: pal.sig.unknown, label: STATUS_LABEL.unknown },
       ],
     }
   }

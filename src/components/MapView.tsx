@@ -51,11 +51,13 @@ import { planCorners, planUrl, shiftPlan, usePlan, usePlanUpload } from '../plan
 import UnderlayLayer from './UnderlayLayer'
 import OnionLayer from './OnionLayer'
 import * as stylex from '@stylexjs/stylex'
+import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { bp, c, motion, r } from '../styles/app.stylex'
 import { fw, t, u, withClass } from '../styles/ui'
 import { mf } from './mapFloat'
 import { kit } from '../styles/kit'
 import { IconButton } from '@astryxdesign/core/IconButton'
+import { STATUS_LABEL } from '../labels'
 import { floorLabel } from '../dataUtil'
 import { floorBelow } from '../dataFloor'
 import { MAP, resolveStoredColor } from '../mapPalette'
@@ -103,19 +105,20 @@ function foldAttribution(root: HTMLElement) {
 }
 
 export default function MapView({
-  buildings, rooms, devices, links, doors, pins = [], detailCta = 'none', onOpenDetail, initialCamera, initialTwin, onDeviceDetail, noPopup, preview, padLeft = 0, padRight = 0, ctlInset, ctlTop, mobileEdit = false,
+  buildings, rooms, devices, links, doors, pins = [], detailCta = 'none', onOpenDetail, initialCamera, initialTwin, onDeviceDetail, noPopup, preview, padLeft = 0, padRight = 0, ctlInset, ctlTop, mobileEdit = false, chromeHidden = false,
 }: {
   buildings: Building[]; rooms: Rooms; devices: Devices; links: Link[]; doors: Doors; pins?: SpatialPin[]
   detailCta?: 'always' | 'desktop' | 'mobile' | 'none'; onOpenDetail?: () => void
   noPopup?: boolean // detail sudah ada di kartu kanan: peta tidak perlu gelembung kedua
   initialCamera?: { center: [number, number]; zoom?: number; pitch?: number; bearing?: number } // kamera awal dari URL (/digital-twin?lat=&lng=&z=&p=&br=)
   initialTwin?: Partial<TwinViewState> // state tampilan 3D awal dari URL
-  onDeviceDetail?: (id: string) => void // tautan "Buka detail perangkat" di popup
+  onDeviceDetail?: (id: string) => void // tautan "Buka halaman perangkat" di popup
   padLeft?: number // lebar panel melayang di kiri (px): pusat kamera digeser ke area peta yang terlihat
   padRight?: number // lebar kartu inspektur di kanan (px), 0 bila tersembunyi
   ctlInset?: number // editor desktop: jarak kanan kontrol kamera (px), default padRight
   ctlTop?: number // editor desktop tanpa panel kanan: kontrol kamera turun ke bawah bilah atas (px)
   mobileEdit?: boolean // editor ponsel (tegak/miring): kontrol kamera sebaris di kiri, di bawah bilah atas
+  chromeHidden?: boolean // ponsel, lembar penuh: strip peta terlalu pendek untuk kontrol kamera/3D, jadi disembunyikan
   preview?: boolean // panel peta di dashboard: kontrol kamera disediakan kartu pembungkus (useMap id "netmap")
 }) {
   const hitPx = hitSizes(useCoarsePointer())
@@ -858,6 +861,16 @@ export default function MapView({
   const hlIds = (a: string[] | undefined): FilterSpecification => ids(a ?? [])
   const hlColor = hl?.kind === 'impact' ? pal.sig.down : pal.sig.select
   const selected = devices.features.find((f) => f.properties.id === selectedId)
+  // Ponsel: popup perangkat bisa jatuh di bawah kolom kontrol kanan; geser kamera supaya titik terpilih di tengah strip peta
+  const selLngLat = selected?.geometry.coordinates
+  useEffect(() => {
+    const m = mapRef.current?.getMap()
+    if (!m || !selLngLat || editing || show3d || !window.matchMedia('(width < 700px)').matches) return
+    // titik sedikit di bawah tengah: popup berjangkar bawah (di atas titik) dapat ruang, jauh dari kolom kontrol kanan
+    const go = () => m.easeTo({ center: [selLngLat[0], selLngLat[1]], offset: [0, 60], duration: 400 })
+    const id = requestAnimationFrame(() => { if (m.isMoving()) m.once('moveend', go); else go() })
+    return () => { cancelAnimationFrame(id); m.off('moveend', go) }
+  }, [selectedId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Titik bidik kursor: OSNAP/garis bantu/grid, atau dikunci ortho (Shift/F8) dan persegi (Shift saat kotak)
   const aim = (e: MapLayerMouseEvent): { p: Pt; guides: Guide[]; label: string; mark: Pt | null } => {
@@ -1320,7 +1333,7 @@ export default function MapView({
     return () => { m.off('idle', apply) }
   }, [focusOn, show3d, baseStyle, dark, mapLoaded]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!baseStyle) return <p style={{ padding: 16 }}>Memuat peta...</p>
+  if (!baseStyle) return <div role="status" {...stylex.props(s.loading)}><Skeleton width="100%" height="100%" /><span {...stylex.props(u.srOnly)}>Memuat peta…</span></div>
 
   // Saat edit, panel Properti menutupi kanan peta: kontrol peta pindah ke kiri panel
   const ctlRight = editing && padRight ? { right: ctlInset ?? padRight } : undefined
@@ -1328,7 +1341,7 @@ export default function MapView({
   const ctlAt = (offset: number) => (mobileEdit ? undefined : ctlRight && ctlTop !== undefined ? { ...ctlRight, top: ctlTop + offset } : ctlRight)
   return (
     <>
-    {!preview && <>
+    {!preview && !chromeHidden && <>
     {/* Kontrol kamera: satu grup padat (rumah + kompas) dan tombol 3D terpisah di bawahnya, gaya Apple Maps */}
     <div role="group" aria-label="Kontrol kamera" style={ctlAt(0)} {...withClass('nm-material', stylex.props(s.ctl, mf.float, s.ctlGroup, mobileEdit ? [s.ctlM, s.left3, s.ctlRow] : [s.right3, focusOn ? s.top9 : s.top3]))}>
       {/* native: tombol bulat kontrol peta (ukuran dan permukaan sendiri), bukan tombol aksi form */}
@@ -1649,37 +1662,40 @@ export default function MapView({
         const st = deviceTelemetryStatus(selected.properties, live, telemetry)
         const ctaDisplay = detailCta === 'desktop' ? s.ctaDesktop : detailCta === 'mobile' ? s.ctaMobile : s.ctaBoth
         return (
-          <Popup longitude={selected.geometry.coordinates[0]} latitude={selected.geometry.coordinates[1]} onClose={() => select(null)} closeOnClick={false} focusAfterOpen={false} maxWidth="230px" className="nm-popup">
+          <Popup longitude={selected.geometry.coordinates[0]} latitude={selected.geometry.coordinates[1]} anchor={!editing && window.matchMedia('(width < 700px)').matches ? 'bottom' : undefined} onClose={() => select(null)} closeOnClick={false} closeButton={false} focusAfterOpen={false} maxWidth="230px" className="nm-popup">
+            {/* native: tombol tutup popup MapLibre (label Indonesia, 44 px di layar sentuh) */}
+            <button type="button" aria-label="Tutup" title="Tutup" {...stylex.props(s.popClose)} onClick={() => select(null)}><X aria-hidden="true" size={16} {...stylex.props(s.noShrink)} /></button>
             <div {...stylex.props(s.popHead, s.popHeadFlex)}>
               <DeviceIcon type={selected.properties.type} />
               <b {...stylex.props(u.truncate, s.minW0, t.caption, fw.title, s.fg)}>{selected.properties.name}</b>
             </div>
             <div {...stylex.props(s.popMeta, t.micro)}>
-              <span {...stylex.props(st === 'up' ? kit.stUp : st === 'warn' ? s.warnT : st === 'down' ? kit.stDown : s.muted)}>{st === 'up' ? 'Normal' : st === 'warn' ? 'Degradasi' : st === 'down' ? 'Mati' : 'Tak diketahui'}</span>
+              <span {...stylex.props(st === 'up' ? kit.stUp : st === 'warn' ? s.warnT : st === 'down' ? kit.stDown : s.muted)}>{st === 'up' ? STATUS_LABEL.up : st === 'warn' ? STATUS_LABEL.warning : st === 'down' ? STATUS_LABEL.down : STATUS_LABEL.unknown}</span>
               {selected.properties.sim ? <span {...stylex.props(s.muted)}>(sim)</span> : null}
               {selected.properties.ip && <code {...stylex.props(s.code)}>{selected.properties.ip}</code>}
             </div>
             {onOpenDetail && detailCta !== 'none' && (
               // native: tautan-tombol kecil di dalam popup peta (MapLibre), responsif lewat gaya tampilan
               <button type="button" {...stylex.props(s.cta, t.micro, fw.title, ctaDisplay)} onClick={onOpenDetail}>
-                Lihat detail →
+                Lihat detail <ChevronRight aria-hidden size={16} {...stylex.props(s.noShrink)} />
               </button>
             )}
             {onDeviceDetail && (
               <a href={`/perangkat/${encodeURIComponent(selected.properties.id)}`} onClick={(e) => { if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); onDeviceDetail(selected.properties.id) }} {...stylex.props(s.cta, t.micro, fw.title, s.ctaLink)}>
-                Buka detail perangkat <ChevronRight aria-hidden size={16} {...stylex.props(s.noShrink)} />
+                Buka halaman perangkat <ChevronRight aria-hidden size={16} {...stylex.props(s.noShrink)} />
               </a>
             )}
           </Popup>
         )
       })()}
       {show3d && cablePopup && (
-        <Popup longitude={cablePopup.lng} latitude={cablePopup.lat} onClose={() => setCablePopup(null)} closeOnClick={false} focusAfterOpen={false} maxWidth="230px" className="nm-popup">
+        <Popup longitude={cablePopup.lng} latitude={cablePopup.lat} onClose={() => setCablePopup(null)} closeOnClick={false} closeButton={false} focusAfterOpen={false} maxWidth="230px" className="nm-popup">
+          <button type="button" aria-label="Tutup" title="Tutup" {...stylex.props(s.popClose)} onClick={() => setCablePopup(null)}><X aria-hidden="true" size={16} {...stylex.props(s.noShrink)} /></button>
           <div {...stylex.props(s.popHead)}>
             <b {...stylex.props(u.truncate, s.block, t.caption, fw.title, s.fg)}>{cablePopup.label}</b>
           </div>
           <div {...stylex.props(t.micro)}>
-            <span {...stylex.props(cablePopup.down ? kit.stDown : cablePopup.warn ? s.warnT : kit.stUp)}>{cablePopup.down ? 'Mati' : cablePopup.warn ? 'Degradasi' : 'Normal'}</span>
+            <span {...stylex.props(cablePopup.down ? kit.stDown : cablePopup.warn ? s.warnT : kit.stUp)}>{cablePopup.down ? STATUS_LABEL.down : cablePopup.warn ? STATUS_LABEL.warning : STATUS_LABEL.up}</span>
           </div>
         </Popup>
       )}
@@ -1704,6 +1720,7 @@ const focusRing = { outlineStyle: { default: null, ':focus-visible': 'solid' }, 
 const phone = '@media (width < 700px)'
 
 const s = stylex.create({
+  loading: { position: 'absolute', inset: 0 },
   twin3dPos: { top: '6.5rem', right: '4rem' },
   noShrink: { flexShrink: 0 },
   // kontrol kamera kiri-atas peta; mobileEdit memindahkannya sebaris di kiri (dulu top-19! right-auto!)
@@ -1733,7 +1750,7 @@ const s = stylex.create({
   ctlSolo: { borderRadius: r.card, borderWidth: 1 },
   ctlOn: { color: c.accent },
   back: {
-    position: 'absolute', zIndex: 6, display: 'inline-flex', height: '2.25rem', cursor: 'pointer', alignItems: 'center', gap: '0.375rem', paddingInline: '0.75rem',
+    position: 'absolute', zIndex: 6, display: 'inline-flex', height: '2.25rem', cursor: 'pointer', alignItems: 'center', gap: '0.5rem', paddingInline: '0.75rem',
     color: c.fg,
     minHeight: { default: null, [bp.coarse]: '2.75rem' },
     bottom: { default: null, '@media (width >= 701px)': '0.75rem' },
@@ -1742,7 +1759,7 @@ const s = stylex.create({
   backTop: { top: { default: null, [phone]: '4rem' } },
   backTopEdit: { top: { default: null, [phone]: '7rem' } },
   tour: {
-    position: 'absolute', zIndex: 8, display: 'flex', alignItems: 'center', gap: '0.5rem', paddingInline: '0.75rem', paddingBlock: '0.375rem', color: c.fg,
+    position: 'absolute', zIndex: 8, display: 'flex', alignItems: 'center', gap: '0.5rem', paddingInline: '0.75rem', paddingBlock: '0.5rem', color: c.fg,
     bottom: { default: '0.75rem', [phone]: '0.5rem' },
     left: { default: '50%', [phone]: 'auto' },
     right: { default: null, [phone]: '0.5rem' },
@@ -1769,12 +1786,19 @@ const s = stylex.create({
     display: 'flex', width: '1.25rem', height: '1.25rem', alignItems: 'center', justifyContent: 'center', borderRadius: r.pill, backgroundColor: c.ink, color: c.onInk,
     boxShadow: '0 0 0 2px var(--color-bg), var(--elev-float)',
   },
-  popHead: { marginBottom: '0.25rem', paddingRight: '1.25rem' },
-  popHeadFlex: { display: 'flex', alignItems: 'center', gap: '0.375rem' },
+  popHead: { marginBottom: '0.25rem', paddingRight: { default: '1.5rem', [bp.coarse]: '2rem' } },
+  popClose: {
+    position: 'absolute', top: 0, right: 0, display: 'grid', placeItems: 'center', padding: 0, borderWidth: 0, cursor: 'pointer',
+    width: { default: '1.75rem', [bp.coarse]: '2.75rem' }, height: { default: '1.75rem', [bp.coarse]: '2.75rem' },
+    borderRadius: r.ctl, color: { default: c.muted, ':hover': { default: c.muted, [bp.hover]: c.fg } }, backgroundColor: 'transparent',
+    ...focusRing, outlineOffset: { default: null, ':focus-visible': -2 },
+  },
+  popHeadFlex: { display: 'flex', alignItems: 'center', gap: '0.5rem' },
   popMeta: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: '0.5rem', rowGap: '0.125rem' },
   code: { fontFamily: 'var(--font-mono)', color: c.muted, fontVariantNumeric: 'tabular-nums' },
   cta: {
-    marginTop: '0.375rem', cursor: 'pointer', alignItems: 'center', gap: '0.25rem', color: c.accent,
+    marginTop: '0.25rem', cursor: 'pointer', alignItems: 'center', gap: '0.25rem', color: c.accent, minHeight: { default: null, [bp.coarse]: '2.75rem' },
+    padding: 0, borderWidth: 0, backgroundColor: 'transparent', textAlign: 'start',
     textDecorationLine: { default: null, ':hover': { default: null, [bp.hover]: 'underline' } },
   },
   ctaLink: { display: 'flex' },

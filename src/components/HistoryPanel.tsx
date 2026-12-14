@@ -10,6 +10,7 @@ import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { EmptyFigure } from './EmptyFigure'
 import { Badge } from '@astryxdesign/core/Badge'
 import { Button } from '@astryxdesign/core/Button'
+import { ToggleButton } from '@astryxdesign/core/ToggleButton'
 import { ConfirmAction } from './ConfirmAction'
 import { toast } from '../toast'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
@@ -37,13 +38,13 @@ const s = stylex.create({
   subtle: { color: c.subtle },
   fg: { color: c.fg },
   num: { fontVariantNumeric: 'tabular-nums' },
-  cmp: { marginBlock: '0.5rem', display: 'flex', flexDirection: 'column', gap: '0.375rem', borderRadius: r.card, borderWidth: 1, borderStyle: 'solid', borderColor: c.borderStrong, backgroundColor: c.surface, padding: '0.625rem' },
+  cmp: { marginBlock: '0.5rem', display: 'flex', flexDirection: 'column', gap: '0.5rem', borderRadius: r.card, borderWidth: 1, borderStyle: 'solid', borderColor: c.borderStrong, backgroundColor: c.surface, padding: '0.75rem' },
   cmpHead: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' },
   counts: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: '0.75rem', rowGap: '0.25rem', fontVariantNumeric: 'tabular-nums' },
   count: { display: 'inline-flex', alignItems: 'center', gap: '0.25rem' },
   dot: { width: '0.5rem', height: '0.5rem', borderRadius: r.pill },
   verHead: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' },
-  verActs: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.375rem' },
+  verActs: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' },
 })
 
 // Riwayat perubahan (siapa mengubah apa) + versi data (snapshot di server, bisa dikembalikan)
@@ -147,7 +148,7 @@ export default function HistoryPanel() {
             {failed && <small role="alert" {...stylex.props(kit.hint)}>Gagal mengembalikan: {failed.error}</small>}
             {!isTemp && (
             <div {...stylex.props(s.verActs)}>
-              <Button label={diffLoadingId === v.id ? 'Memuat…' : isComparing ? 'Keluar banding' : 'Bandingkan dengan sekarang'} variant={isComparing ? 'primary' : 'secondary'} size="sm" isDisabled={diffLoadingId === v.id} onClick={async () => {
+              <ToggleButton label={isComparing ? 'Keluar banding' : 'Bandingkan dengan sekarang'} isPressed={isComparing} isLoading={diffLoadingId === v.id} size="sm" isDisabled={diffLoadingId === v.id} onPressedChange={async () => {
                   if (isComparing) { exitDiff(); return }
                   const ok = await compare(v)
                   if (!ok) toast.error('Gagal memuat snapshot versi')
