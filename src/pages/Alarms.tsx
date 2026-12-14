@@ -5,6 +5,7 @@ import { useDataStore } from '../dataStore'
 import { canEdit, useMe } from '../collab'
 import { navigate, useQueryState, useRoute, writeQueryParam } from '../router'
 import Shell from '../shell/Shell'
+import { usePhone } from '../shell/phone'
 import { Panel } from '../components/Panel'
 import * as stylex from '@stylexjs/stylex'
 import { bp, c } from '../styles/app.stylex'
@@ -384,6 +385,7 @@ export default function Alarms({ id }: { id?: string }) {
   const windows = useAlarms((s) => s.windows)
   const edit = canEdit(useMe((s) => s.role))
   const search = useRoute((s) => s.search)
+  const phone = usePhone()
 
   const [tab, setTab] = useQueryState<AlarmTab>('tab', 'aktif', TABS)
   const [statusFilter, setStatusFilter] = useQueryState<TriageFilter>('status', 'semua', TRIAGE_FILTERS)
@@ -576,10 +578,15 @@ export default function Alarms({ id }: { id?: string }) {
                     />
                     {/* Lebar penuh, segmen sama lebar; hitungan tanpa kurung, angka tabular. Padding segmen dirapatkan (token lokal) agar "Ditangani 0" muat di daftar 352px (1024) */}
                     <SegmentedControl label="Filter status alarm" size="sm" layout="fill" xstyle={styles.seg} value={statusFilter} onChange={(v) => setStatusFilter(v as TriageFilter)}>
-                      <SegmentedControlItem value="semua" label={`Semua ${counts.semua}`} />
-                      <SegmentedControlItem value="open" label={`Terbuka ${openRootCount}`} />
-                      <SegmentedControlItem value="ack" label={`Ditangani ${ackCount}`} />
-                      <SegmentedControlItem value="suppressed" label={`Diredam ${mutedCount}`} />
+                      {/* Ponsel (335px): 4 segmen ~80px, hitungan tak muat; label kata saja, hitungan di aria-label */}
+                      {([
+                        ['semua', 'Semua', counts.semua],
+                        ['open', 'Terbuka', openRootCount],
+                        ['ack', 'Ditangani', ackCount],
+                        ['suppressed', 'Diredam', mutedCount],
+                      ] as const).map(([v, word, n]) => (
+                        <SegmentedControlItem key={v} value={v} label={phone ? word : `${word} ${n}`} aria-label={`${word} ${n}`} />
+                      ))}
                     </SegmentedControl>
                   </>
                 }
