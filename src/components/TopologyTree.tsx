@@ -20,7 +20,7 @@ import { floorName } from '../dataUtil'
 import { Focus, Maximize2, Minus, Plus, Search, X } from '../icons'
 import { mf } from './mapFloat'
 import { refocus } from './refocus'
-import { pct, unit } from '../format'
+import { dateTime, pct, unit } from '../format'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { EmptyFigure } from './EmptyFigure'
 import { effStatus, history, useLive, useLiveDevices, type HourStat } from '../live'
@@ -85,7 +85,7 @@ const s = stylex.create({
 
   node: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, width: 112, padding: 0, backgroundColor: 'transparent', borderWidth: 0, cursor: 'pointer', color: colorVars['--color-text-primary'], lineHeight: 1.25, outlineStyle: 'none' },
   box: { position: 'relative', display: 'grid', placeItems: 'center', width: BOX, height: BOX, borderRadius: r.tile, borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-border-emphasized'], backgroundColor: colorVars['--color-background-surface'] },
-  boxOn: { borderColor: colorVars['--color-accent'], boxShadow: `0 0 0 3px ${colorVars['--color-accent']}` },
+  boxOn: { borderColor: colorVars['--color-accent'], boxShadow: `0 0 0 2px ${colorVars['--color-accent']}` },
   boxFocus: { outlineStyle: { default: 'none', ':is(button:focus-visible > *)': 'solid' }, outlineWidth: 2, outlineOffset: 3, outlineColor: colorVars['--color-accent'] },
   boxDown: { borderColor: colorVars['--color-error'] },
   cut: { opacity: 0.5 },
@@ -483,7 +483,7 @@ export default function TopologyTree({ data }: { data: Data }) {
     const affected = impactOf(graph, data.devices, [selDev.id]).affected
     const alarm = alarms.find((a) => a.device === selDev.id && a.state !== 'resolved')
     const anomaly = metrics.anomalies?.find((a) => a.device === selDev.id)
-    const note = tone === 'down' ? `Tidak merespons${alarm ? ` sejak ${new Date(alarm.opened).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}.`
+    const note = tone === 'down' ? `Tidak merespons${alarm ? ` sejak ${dateTime(alarm.opened)}` : ''}.`
       : tone === 'cut' ? 'Terputus: jalur ke atas melewati perangkat yang mati.'
         : anomaly ? `${anomaly.title}. ${anomaly.detail}` : tone === 'warning' ? 'Metrik perangkat ini di atas batas normal.' : null
     const channel = selDev.type === 'ap' ? (selDev.channel ? `${selDev.channel}${selDev.band ? ` · ${selDev.band} GHz` : ''}` : '—') : null

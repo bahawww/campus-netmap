@@ -51,6 +51,7 @@ import { planCorners, planUrl, shiftPlan, usePlan, usePlanUpload } from '../plan
 import UnderlayLayer from './UnderlayLayer'
 import OnionLayer from './OnionLayer'
 import * as stylex from '@stylexjs/stylex'
+import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { bp, c, motion, r } from '../styles/app.stylex'
 import { fw, t, u, withClass } from '../styles/ui'
 import { mf } from './mapFloat'
@@ -1332,7 +1333,7 @@ export default function MapView({
     return () => { m.off('idle', apply) }
   }, [focusOn, show3d, baseStyle, dark, mapLoaded]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!baseStyle) return <p style={{ padding: 16 }}>Memuat peta...</p>
+  if (!baseStyle) return <div role="status" {...stylex.props(s.loading)}><Skeleton width="100%" height="100%" /><span {...stylex.props(u.srOnly)}>Memuat peta…</span></div>
 
   // Saat edit, panel Properti menutupi kanan peta: kontrol peta pindah ke kiri panel
   const ctlRight = editing && padRight ? { right: ctlInset ?? padRight } : undefined
@@ -1719,6 +1720,7 @@ const focusRing = { outlineStyle: { default: null, ':focus-visible': 'solid' }, 
 const phone = '@media (width < 700px)'
 
 const s = stylex.create({
+  loading: { position: 'absolute', inset: 0 },
   twin3dPos: { top: '6.5rem', right: '4rem' },
   noShrink: { flexShrink: 0 },
   // kontrol kamera kiri-atas peta; mobileEdit memindahkannya sebaris di kiri (dulu top-19! right-auto!)
