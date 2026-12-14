@@ -284,7 +284,7 @@ const s = stylex.create({
   info: { backgroundColor: net.none },
   error_: { margin: 0, color: 'var(--color-error)' },
   body: { display: 'flex', alignItems: 'flex-start', gap: spacingVars['--spacing-3'], minWidth: 0 },
-  listWrap: { flex: 1, minWidth: 0, borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-border'], borderRadius: radiusVars['--radius-element'], overflow: 'hidden', backgroundColor: colorVars['--color-background-surface'] },
+  listWrap: { flex: 1, minWidth: 0, borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-border'], borderRadius: radiusVars['--radius-container'], overflow: 'hidden', backgroundColor: colorVars['--color-background-surface'] },
   list: { margin: 0, padding: 0, listStyle: 'none' },
   row: {
     display: 'grid', width: '100%', columnGap: spacingVars['--spacing-3'], alignItems: 'baseline', textAlign: 'left', font: 'inherit', fontSize: 13, color: colorVars['--color-text-primary'],
@@ -301,7 +301,7 @@ const s = stylex.create({
   alarm: { textAlign: 'right', color: colorVars['--color-accent'], fontVariantNumeric: 'tabular-nums', display: { default: null, [mq.phone]: 'none' } },
   empty: { margin: 0, padding: spacingVars['--spacing-6'], textAlign: 'center', color: colorVars['--color-text-secondary'] },
   note: { margin: 0, padding: spacingVars['--spacing-2'], fontSize: 12, textAlign: 'center', color: colorVars['--color-text-secondary'] },
-  side: { position: 'sticky', top: spacingVars['--spacing-3'], width: 300, flexShrink: 0, borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-border'], borderRadius: radiusVars['--radius-element'], backgroundColor: colorVars['--color-background-surface'] },
+  side: { position: 'sticky', top: spacingVars['--spacing-3'], width: 300, flexShrink: 0, borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-border'], borderRadius: radiusVars['--radius-container'], backgroundColor: colorVars['--color-background-surface'] },
   detail: { display: 'flex', flexDirection: 'column', gap: spacingVars['--spacing-3'], padding: spacingVars['--spacing-3'] },
   detailHead: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: spacingVars['--spacing-2'] },
   h: { margin: 0, fontSize: 15, fontWeight: 600, color: colorVars['--color-text-primary'], overflowWrap: 'anywhere' },

@@ -106,7 +106,7 @@ const styles = stylex.create({
   rangeBox: { width: { default: '4rem', [MOBILE]: 'auto' } },
   rangeOff: { opacity: { default: null, ':disabled': 0.4 } },
   kbd: {
-    borderRadius: r.ctl,
+    borderRadius: r.chip,
     borderWidth: 1,
     borderStyle: 'solid',
     borderColor: c.border,

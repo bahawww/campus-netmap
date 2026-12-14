@@ -37,7 +37,7 @@ const s = stylex.create({
   barEnd: { display: 'flex', alignItems: 'center', gap: '0.25rem' },
   icon: { flexShrink: 0 },
   iconOk: { flexShrink: 0, color: c.success },
-  card: { borderRadius: r.ctl, backgroundColor: c.surface, padding: '0.75rem' },
+  card: { borderRadius: r.card, backgroundColor: c.surface, padding: '0.75rem' },
   head: { display: 'flex', alignItems: 'flex-start', gap: '0.5rem' },
   devIcon: { marginTop: '0.25rem', width: '1rem', height: '1rem', flexShrink: 0 },
   headBody: { minWidth: 0, flex: 1 },

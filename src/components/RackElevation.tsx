@@ -56,7 +56,7 @@ const styles = stylex.create({
   muted: { color: c.muted },
   num: { fontVariantNumeric: 'tabular-nums' },
   alert: {
-    borderRadius: r.ctl,
+    borderRadius: r.card,
     borderWidth: 1,
     borderStyle: 'solid',
     borderColor: 'color-mix(in oklab, var(--color-error) 40%, transparent)',

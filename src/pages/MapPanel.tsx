@@ -66,7 +66,7 @@ const s = stylex.create({
     outlineOffset: { default: null, ':focus-visible': 2 },
   },
   state: { display: 'flex', alignItems: 'center', gap: '0.375rem', whiteSpace: 'nowrap', color: c.muted },
-  swatch: { width: '0.75rem', height: '0.75rem', flexShrink: 0, borderRadius: r.chip, borderWidth: 2, borderStyle: 'solid' },
+  swatch: { width: '0.75rem', height: '0.75rem', flexShrink: 0, borderRadius: 0, borderWidth: 2, borderStyle: 'solid' },
   counts: { gridColumn: 'span 2 / span 2', color: c.muted, fontVariantNumeric: 'tabular-nums' },
   more: { marginTop: '0.5rem', marginInlineStart: '-0.75rem', display: 'flex' },
 })
