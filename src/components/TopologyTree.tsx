@@ -24,6 +24,7 @@ import { useMetrics } from '../metrics/client'
 import { usePhone } from '../shell/phone'
 import { useMapStore } from '../store'
 import { bp, mq } from '../styles/app.stylex'
+import { withClass } from '../styles/ui'
 import { NODE_H, NODE_W, tidy, type LNode, type Placed } from '../topology/tidy'
 import { buildTree, fold, linkSpeed, type TreeNode } from '../topology/tree'
 import type { DeviceProps, Link } from '../types'
@@ -249,7 +250,7 @@ function ZoomButtons() {
     <button type="button" aria-label={label} title={label} onClick={onClick} {...stylex.props(s.zoomBtn)}>{icon}</button>
   )
   return (
-    <div {...stylex.props(mf.float, s.zoom)} role="group" aria-label="Perbesar peta topologi">
+    <div {...withClass('nm-material', stylex.props(mf.float, s.zoom))} role="group" aria-label="Perbesar peta topologi">
       {btn('Perbesar', <Plus aria-hidden="true" size={18} {...stylex.props(s.ico)} />, () => void rf.zoomIn({ duration: 150 }))}
       <span aria-hidden="true" {...stylex.props(s.zoomRule)} />
       {btn('Perkecil', <Minus aria-hidden="true" size={18} {...stylex.props(s.ico)} />, () => void rf.zoomOut({ duration: 150 }))}
@@ -606,7 +607,7 @@ export default function TopologyTree({ data }: { data: Data }) {
               </ReactFlowProvider>
             </Act.Provider>
           )}
-          <div {...stylex.props(mf.float, mf.pill, s.legend)}>
+          <div {...withClass('nm-material', stylex.props(mf.float, mf.pill, s.legend))}>
             {key('Kabel', null)}
             {wireless && key('Nirkabel baik', s.lineGood)}
             {wireless && key('Nirkabel waspada', s.lineWarn)}

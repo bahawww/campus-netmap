@@ -4,7 +4,7 @@ import { useAlarms, isOpen } from '../alarms'
 import { onLinkClick, useRoute } from '../router'
 import * as stylex from '@stylexjs/stylex'
 import { bp, c, motion, r } from '../styles/app.stylex'
-import { fw, t } from '../styles/ui'
+import { fw, t, withClass } from '../styles/ui'
 import { mat } from './shell.stylex'
 
 export const isActive = (path: string, href: string) => (href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`))
@@ -29,7 +29,7 @@ export function BottomNav() {
   const path = useRoute((s) => s.path)
   const openAlarms = useAlarms((s) => s.active.filter(isOpen).length)
   return (
-    <nav aria-label="Navigasi utama ponsel" {...stylex.props(s.nav)}>
+    <nav aria-label="Navigasi utama ponsel" {...withClass('nm-material', stylex.props(s.nav))}>
       {/* Layar pendek (ponsel miring): ringkas tanpa label, sama dengan predikat max-height:500px editor */}
       <ul {...stylex.props(s.list)}>
         {ITEMS.map(({ href, label, icon: Ic, on }) => {

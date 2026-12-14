@@ -197,7 +197,7 @@ export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, on
         aria-label="Kontrol 3D"
         title="Buka kontrol 3D"
         onClick={() => setOpen(true)}
-        {...withClass(!mobile ? className : undefined, stylex.props(
+        {...withClass(['nm-material nm-float-hover', !mobile && className].filter(Boolean).join(' '), stylex.props(
           t.caption, fw.title, mf.float, mf.press, mf.pill, styles.open,
           hasActive && styles.openActive,
           mobile ? [styles.openMobile, mobileOffsetTop && styles.openMobileTop] : [styles.openDesktop, xstyle],
@@ -214,8 +214,8 @@ export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, on
   return (
     <div
       {...(mobile
-        ? stylex.props(u.enter, t.caption, mf.float, styles.sheet)
-        : withClass(className, stylex.props(t.caption, mf.float, styles.panel, xstyle)))}
+        ? withClass('nm-material', stylex.props(u.enter, t.caption, mf.float, styles.sheet))
+        : withClass(className ? `nm-material ${className}` : 'nm-material', stylex.props(t.caption, mf.float, styles.panel, xstyle)))}
       style={mobile ? undefined : style}
       role="group"
       aria-label="Kontrol 3D"

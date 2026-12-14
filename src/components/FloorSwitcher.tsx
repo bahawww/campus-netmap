@@ -2,7 +2,7 @@ import { useMapStore } from '../store'
 import type { Floor } from '../types'
 import * as stylex from '@stylexjs/stylex'
 import { bp, c, motion, r } from '../styles/app.stylex'
-import { t, fw, u } from '../styles/ui'
+import { t, fw, u, withClass } from '../styles/ui'
 import { mf } from './mapFloat'
 import { webmcpFormProps, webmcpParamProps } from '../webmcp'
 
@@ -61,7 +61,7 @@ export default function FloorSwitcher({ floors, right, below, mobileEdit }: { fl
         description: 'Switch the active building floor level on the indoor campus map.',
         autoSubmit: true,
       })}
-      {...stylex.props(mf.float, mf.pill, styles.root)}
+      {...withClass('nm-material', stylex.props(mf.float, mf.pill, styles.root))}
       style={mobileEdit ? { top: 76, translate: 'none', maxHeight: 'max(calc(100% - 76px - 13rem), 5.75rem)' } : right === undefined ? undefined : below ? { right, top: below, translate: 'none', maxHeight: `max(calc(100% - ${below + 156}px), 5.75rem)` } : { right, maxHeight: 'calc(100% - 312px)' }}
           >
       <select

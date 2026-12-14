@@ -487,7 +487,7 @@ function MapActionsMenu() {
           role="menu"
           aria-label="Aksi peta lainnya"
           onKeyDown={onMenuKey}
-          {...stylex.props(u.enter, mf.float, styles.menu)}
+          {...withClass('nm-material', stylex.props(u.enter, mf.float, styles.menu))}
         >
           <button
             type="button"
@@ -553,7 +553,7 @@ function SimPanel({ data }: { data: Data }) {
     return new Set([...simDevices, ...imp.affected].map((id) => b.get(id))).size
   }, [imp, simDevices, data.devices])
   return (
-    <div role="status" {...stylex.props(u.enter, t.caption, mf.float, styles.simPanel)}>
+    <div role="status" {...withClass('nm-material', stylex.props(u.enter, t.caption, mf.float, styles.simPanel))}>
       <span aria-hidden="true" {...stylex.props(styles.simDot)} />
       <span {...stylex.props(fw.title)}>Mode simulasi</span>
       {imp ? (
@@ -570,7 +570,7 @@ function SimPanel({ data }: { data: Data }) {
 // Pil judul di atas peta: gedung + lantai aktif (mode lihat; saat mengedit diganti bilah atas editor). Hanya label, tidak bisa diklik.
 function TitlePill({ name, floor }: { name: string; floor?: string }) {
   return (
-    <div {...stylex.props(t.body, mf.float, mf.pill, styles.pill)}>
+    <div {...withClass('nm-material', stylex.props(t.body, mf.float, mf.pill, styles.pill))}>
       <span {...stylex.props(fw.title, styles.pillName)}>{name}{floor ? <span {...stylex.props(fw.body, styles.pillFloor)}> · {floor}</span> : null}</span>
     </div>
   )
@@ -840,7 +840,7 @@ function TwinBody() {
   const sideEl = (
     <Fragment key="side">
       <div
-        {...stylex.props(styles.side, styles.sheetEdge, !mobile && mf.float, mobile && side.sheet !== 'peek' && styles.sheetPad, side.hidden && styles.sideHidden)}
+        {...withClass(!mobile && 'nm-material', stylex.props(styles.side, styles.sheetEdge, !mobile && mf.float, mobile && side.sheet !== 'peek' && styles.sheetPad, side.hidden && styles.sideHidden))}
         style={{ '--side-w': `${side.width}px`, '--sheet-h': side.sheetHeightCss } as React.CSSProperties}
       >
         <div
@@ -966,7 +966,7 @@ function TwinBody() {
           </div>
           <div {...stylex.props(styles.insp, inspHidden && styles.inspHidden)}>
             {viewInspector && selectedDevice && (
-              <section aria-label="Detail perangkat" {...stylex.props(mf.float, styles.inspCard)}>
+              <section aria-label="Detail perangkat" {...withClass('nm-material', stylex.props(mf.float, styles.inspCard))}>
                 <div {...withClass('nm-scroll-fade-y', stylex.props(styles.inspScroll))}>
                   <DeviceDetail device={selectedDevice} data={data} onBack={() => useMapStore.getState().select(null)} onEdit={enterEditDevice} onPreloadEditor={() => void loadEditor()} />
                 </div>

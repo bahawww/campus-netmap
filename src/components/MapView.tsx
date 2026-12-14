@@ -52,7 +52,7 @@ import UnderlayLayer from './UnderlayLayer'
 import OnionLayer from './OnionLayer'
 import * as stylex from '@stylexjs/stylex'
 import { bp, c, motion, r } from '../styles/app.stylex'
-import { fw, t, u } from '../styles/ui'
+import { fw, t, u, withClass } from '../styles/ui'
 import { mf } from './mapFloat'
 import { kit } from '../styles/kit'
 import { IconButton } from '@astryxdesign/core/IconButton'
@@ -1330,7 +1330,7 @@ export default function MapView({
     <>
     {!preview && <>
     {/* Kontrol kamera: satu grup padat (rumah + kompas) dan tombol 3D terpisah di bawahnya, gaya Apple Maps */}
-    <div role="group" aria-label="Kontrol kamera" style={ctlAt(0)} {...stylex.props(s.ctl, mf.float, s.ctlGroup, mobileEdit ? [s.ctlM, s.left3, s.ctlRow] : [s.right3, focusOn ? s.top9 : s.top3])}>
+    <div role="group" aria-label="Kontrol kamera" style={ctlAt(0)} {...withClass('nm-material', stylex.props(s.ctl, mf.float, s.ctlGroup, mobileEdit ? [s.ctlM, s.left3, s.ctlRow] : [s.right3, focusOn ? s.top9 : s.top3]))}>
       {/* native: tombol bulat kontrol peta (ukuran dan permukaan sendiri), bukan tombol aksi form */}
       <button type="button" aria-label="Kembali ke kampus Polines" title="Kembali ke kampus" {...stylex.props(s.ctlBtn)} onClick={() => { if (!editing && buildingId) { skipFly.current = true; setBuilding('') } mapRef.current?.flyTo({ ...HOME, duration: 1200 }) }}>
         <House aria-hidden="true" size={20} strokeWidth={1.75} {...stylex.props(s.noShrink)} />
@@ -1346,7 +1346,7 @@ export default function MapView({
     {can3d && (
       <span style={ctlAt(92)} {...stylex.props(s.ctl, mobileEdit ? [s.ctlM, s.left27] : [s.right3, focusOn ? s.top3dF : s.top26])}>
         {/* native: sakelar bulat 2D/3D, satu keluarga dengan grup kontrol kamera */}
-        <button type="button" aria-pressed={is3d} aria-label="Tampilan gedung 3D" title={is3d ? 'Tampilan 2D' : 'Tampilan gedung 3D'} {...stylex.props(s.ctlBtn, mf.float, mf.press, s.ctlSolo, t.body, fw.title, is3d && s.ctlOn)} onClick={() => { set3d((v) => !v); setCablePopup(null); setHover(null); setHoverPtr(false); setHover3d(false); setHover3dDev(null); hoverDev.current = null; twin.setTraceSel(null) }}>
+        <button type="button" aria-pressed={is3d} aria-label="Tampilan gedung 3D" title={is3d ? 'Tampilan 2D' : 'Tampilan gedung 3D'} {...withClass(!is3d && 'nm-material nm-float-hover', stylex.props(s.ctlBtn, mf.float, mf.press, s.ctlSolo, t.body, fw.title, is3d && s.ctlOn))} onClick={() => { set3d((v) => !v); setCablePopup(null); setHover(null); setHoverPtr(false); setHover3d(false); setHover3dDev(null); hoverDev.current = null; twin.setTraceSel(null) }}>
           {is3d ? '2D' : '3D'}
         </button>
       </span>
@@ -1358,7 +1358,7 @@ export default function MapView({
         type="button"
         onClick={twin.returnCamera}
         style={{ left: padLeft + 12 }}
-        {...stylex.props(mf.float, mf.press, mf.pill, s.back, t.caption, fw.title, editing ? s.backTopEdit : s.backTop)}
+        {...withClass('nm-material nm-float-hover', stylex.props(mf.float, mf.press, mf.pill, s.back, t.caption, fw.title, editing ? s.backTopEdit : s.backTop))}
         title="Kembali ke sudut kamera sebelumnya"
       >
         <ArrowLeft aria-hidden="true" size={16} {...stylex.props(s.noShrink)} />
@@ -1372,7 +1372,7 @@ export default function MapView({
         <div
           role="region"
           aria-label="Tur insiden 3D"
-          {...stylex.props(mf.float, mf.pill, s.tour, t.caption)}
+          {...withClass('nm-material', stylex.props(mf.float, mf.pill, s.tour, t.caption))}
         >
           <span aria-hidden="true" {...stylex.props(s.tourDot, stop.status === 'down' ? s.dotDown : s.dotWarn)} />
           <span {...stylex.props(s.tourIdx, t.micro)}>{twin.tour.index + 1}/{twin.tour.stops.length}</span>

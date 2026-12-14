@@ -11,7 +11,7 @@ import { markRead, needsAction, snooze, useNotifications } from '../notification
 import { useRoute } from '../router'
 import { useMapStore } from '../store'
 import { bp, c, r } from '../styles/app.stylex'
-import { u } from '../styles/ui'
+import { u, withClass } from '../styles/ui'
 import { useEditRail } from './editRail'
 import { canAck, meta, openMap } from './NotificationBell'
 import { usePhone } from './phone'
@@ -71,7 +71,7 @@ export function CriticalAlarm() {
           onPointerLeave={() => setHold(false)}
           onFocus={() => setHold(true)}
           onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setHold(false) }}
-          {...stylex.props(s.card, u.fadeIn)}
+          {...withClass('nm-material', stylex.props(s.card, u.fadeIn))}
         >
           {!phone && <span aria-hidden="true" {...stylex.props(s.tile)}><TriangleAlert {...stylex.props(s.tileIcon)} /></span>}
           <div {...stylex.props(s.body)}>
@@ -98,7 +98,7 @@ export function CriticalAlarm() {
           aria-expanded={false}
           aria-label={`${heading}: ${top.title}. Ketuk untuk membuka`}
           onClick={() => setOpen(true)}
-          {...stylex.props(s.pill, s.ring, u.fadeIn)}
+          {...withClass('nm-material', stylex.props(s.pill, s.ring, u.fadeIn))}
         >
           <span aria-hidden="true" {...stylex.props(s.dot)} />
           <span {...stylex.props(s.pillStrong)}>{heading}</span>
@@ -129,12 +129,12 @@ const s = stylex.create({
     boxSizing: 'border-box',
     padding: '0.75rem',
     paddingLeft: '0.875rem',
-    borderRadius: mat.radiusTile,
+    borderRadius: mat.radiusCard,
     borderWidth: 1,
     borderStyle: 'solid',
     borderColor: mat.hairline,
     backgroundColor: mat.card,
-    boxShadow: mat.shadowSm,
+    boxShadow: 'var(--shadow-2)',
     color: c.fg,
   },
   tile: { display: 'grid', placeItems: 'center', flexShrink: 0, width: '2rem', height: '2rem', borderRadius: r.pill, backgroundColor: c.surfaceError, color: c.error },

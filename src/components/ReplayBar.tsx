@@ -6,7 +6,7 @@ import { Button } from '@astryxdesign/core/Button'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import * as stylex from '@stylexjs/stylex'
 import { c } from '../styles/app.stylex'
-import { t as ty, fw } from '../styles/ui'
+import { t as ty, fw, withClass } from '../styles/ui'
 import { mf } from './mapFloat'
 import { dateTime } from '../format'
 
@@ -85,7 +85,7 @@ export default function ReplayBar() {
   const shown = useReplay((s) => s.t)
 
   return (
-    <div role="region" aria-label="Putar ulang status" {...stylex.props(mf.float, styles.root, ty.caption)}>
+    <div role="region" aria-label="Putar ulang status" {...withClass('nm-material', stylex.props(mf.float, styles.root, ty.caption))}>
       <div {...stylex.props(styles.head)}>
         <span {...stylex.props(fw.title, styles.accent)}>Putar ulang</span>
         <span aria-live="polite" {...stylex.props(styles.num)}>{shown !== null ? <>Menampilkan <strong {...stylex.props(fw.title)}>{fmt(shown)}</strong></> : range && !range.oldest ? 'Belum ada riwayat status.' : 'Memuat riwayat…'}</span>
