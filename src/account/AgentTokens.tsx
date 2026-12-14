@@ -72,7 +72,7 @@ export function AgentTokens({ viewer }: { viewer: boolean }) {
         <span {...stylex.props(st.grow)}>
           <span {...stylex.props(t.body, st.fg)}>Token akses agen</span>
           <span {...stylex.props(t.caption, st.muted)}>
-            {list === null ? 'Memuat token…' : list.length ? `${list.length} token aktif${used ? `, terakhir dipakai ${date(used.last_used!)} oleh ${used.name}` : ''}.` : 'Untuk aplikasi atau asisten AI yang membaca atau mengubah peta atas nama Anda.'}
+            {list === null ? 'Memuat token…' : list.length ? `${list.length} token aktif${used ? `, terakhir dipakai ${date(used.last_used!)} oleh ${used.name}` : ''}.` : 'Untuk aplikasi atau asisten otomatis yang membaca atau mengubah peta atas nama Anda.'}
           </span>
         </span>
         <Button variant="secondary" label={open ? 'Tutup' : 'Kelola'} aria-expanded={open} onClick={() => setOpen((v) => !v)} />

@@ -102,7 +102,7 @@ form:tool-form-active {
 }
 
 /* Permukaan halaman: chrome (bilah atas, sidebar, sudut di luar area konten) = warna bilah; area konten = latar halaman
-   (#F5F5F7 / #000) di semua lebar, supaya kartu putih / #1C1C1E selalu terbaca sebagai kartu */
+   (abu terang / hitam) di semua lebar, supaya kartu putih / abu gelap selalu terbaca sebagai kartu */
 .astryx-app-shell { background-color: var(--bar-bg); }
 .astryx-app-shell [role='main'] { background-color: var(--color-bg); }
 
