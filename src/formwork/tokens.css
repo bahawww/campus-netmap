@@ -118,7 +118,7 @@
   --rule-color: color-mix(in oklab, var(--color-text-primary) 12%, transparent);
   /* Inset kiri panel terbelah: pita (h1), kepala daftar, dan isi baris mulai di x yang sama, sama dengan talang konten
      Shell (px-5, sm:px-8) supaya h1 halaman terbelah dan bukan terbelah tidak melompat saat berpindah menu */
-  --split-x: 1.25rem;
+  --split-x: 1rem;
 }
 @media (min-width: 40rem) {
   :root { --split-x: 2rem; }
@@ -315,6 +315,9 @@
 
 /* Radius Astryx dipetakan ke token app: Card/Section = kartu 18, kontrol = 10, jempol bersegmen = 8 (10 - sisipan 2). */
 [data-astryx-theme] { --radius-container: var(--radius-card); --radius-element: var(--radius-ctl); --radius-inner: calc(var(--radius-ctl) - 2px); }
+
+/* Palet perintah ditambatkan di atas (15vh, sama dengan PaletteFallback di Shell): kolom isian tidak melompat saat jumlah hasil berubah */
+.astryx-dialog[aria-label="Pencarian cepat"] { margin-block: 15vh auto; }
 
 /* Layar sentuh: semua ukuran kontrol Astryx 44 px (target sentuh WCAG 2.5.5). Dipasang di [data-astryx-theme], elemen yang sama
    tempat tema menaruh --size-element-*; tanpa layer supaya menang atas @layer astryx-theme (di :root kalah oleh pewarisan). */

@@ -260,7 +260,7 @@ const menu = stylex.create({
   head: { display: 'flex', alignItems: 'center', gap: spacingVars['--spacing-2'], padding: spacingVars['--spacing-2'] },
   who: { display: 'flex', flexDirection: 'column', minWidth: 0, flex: 1 },
   name: { fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: colorVars['--color-text-primary'] },
-  user: { fontSize: 12, color: colorVars['--color-text-secondary'] },
+  user: { fontSize: 'var(--text-caption)', lineHeight: 'var(--text-caption--line-height)', color: colorVars['--color-text-secondary'] },
   item: {
     display: 'flex',
     alignItems: 'center',
@@ -277,7 +277,7 @@ const menu = stylex.create({
   rule: { borderWidth: 0, borderTopWidth: 1, borderTopStyle: 'solid', borderColor: colorVars['--color-border'], marginBlock: spacingVars['--spacing-1'], marginInline: 0 },
 })
 
-// Menu akun (Dropdown R): popover, bukan menu, supaya baris tema bisa berupa tiga tombol ikon. Ponsel: bottom sheet.
+// Menu akun (Dropdown R): popover tertambat (juga di ponsel), bukan menu, supaya baris tema bisa berupa tiga tombol ikon.
 function UserBlock() {
   const { name, username, role } = useMe()
   const active = useRoute((s) => isActive(s.path, '/akun') || isActive(s.path, '/akses'))
@@ -745,7 +745,7 @@ export function ShellFrame({ children }: { children: ReactNode }) {
               {sub && <SubSwitch inset={!!bleed} />}
               {/* Revisi desktop: baris atas konten memegang status Live dan aksi halaman (dulu di topbar) */}
               {!phone && (
-                <div data-toprow {...stylex.props(sh.topRow, bleed ? sh.topRowBleed : sh.topRowGap, bleed && u.ruleB)}>
+                <div data-toprow {...stylex.props(sh.topRow, bleed ? sh.topRowBleed : sh.topRowGap)}>
                   <StatusPill />
                   <span {...stylex.props(sh.grow)} />
                   <span ref={setActionsEl} data-actions {...stylex.props(sh.actions)} />
@@ -821,8 +821,8 @@ const sh = stylex.create({
   brandBar: { boxSizing: 'border-box', display: 'flex', height: '3.25rem', flexShrink: 0, alignItems: 'center', paddingInline: '0.5rem' },
   brandBtn: { display: 'inline-flex', minWidth: 0, cursor: { default: 'pointer', ':disabled': 'default' }, alignItems: 'center', gap: '0.625rem', borderRadius: r.ctl, textAlign: 'left' },
   brandHover: { backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: mat.fieldFill } } },
-  brandName: { fontSize: 15, lineHeight: '18px', fontWeight: 600, letterSpacing: '-0.01em', color: c.fg, whiteSpace: 'nowrap' },
-  brandSub: { fontSize: 12, lineHeight: '16px', color: c.muted, whiteSpace: 'nowrap' },
+  brandName: { fontSize: 'var(--text-body-lg)', lineHeight: '18px', fontWeight: 600, letterSpacing: '-0.01em', color: c.fg, whiteSpace: 'nowrap' },
+  brandSub: { fontSize: 'var(--text-caption)', lineHeight: '16px', color: c.muted, whiteSpace: 'nowrap' },
   brandDisabled: {},
   brandRail: { width: '2.5rem', height: '2.5rem', justifyContent: 'center' },
   brandOpen: { padding: '0.25rem', paddingRight: '0.5rem' },
@@ -845,7 +845,7 @@ const sh = stylex.create({
     backgroundColor: mat.fieldFill,
     paddingRight: '0.375rem',
     paddingLeft: '0.75rem',
-    fontSize: 14,
+    fontSize: 'var(--text-body)',
     color: { default: c.muted, ':hover': { default: null, [bp.hover]: c.fg } },
   },
   // Placeholder utuh satu baris (tanpa potong kata); kolom 26rem cukup untuk teks dan Kbd
@@ -863,7 +863,7 @@ const sh = stylex.create({
     gap: '0.5rem',
     borderRadius: { default: r.ctl, [bp.maxMd]: r.pill },
     borderWidth: 0,
-    fontSize: 14,
+    fontSize: 'var(--text-body)',
     backgroundColor: { default: mat.fieldFill, [bp.maxMd]: { default: 'transparent', ':active': mat.fieldFill } },
     paddingRight: { default: '0.5rem', [bp.maxMd]: 0 },
     paddingLeft: { default: '0.625rem', [bp.maxMd]: 0 },
@@ -907,9 +907,9 @@ const sh = stylex.create({
   slotSub: { display: { default: null, [bp.maxLg]: 'flex' }, flexDirection: { default: null, [bp.maxLg]: 'column' } },
   slotFill: { display: 'flex', flexDirection: 'column' },
   slotBleed: { height: { default: '100%', [bp.print]: 'auto' }, paddingInline: { default: null, [bp.print]: 0 }, paddingTop: { default: null, [bp.print]: 0 }, paddingBottom: { default: null, [bp.print]: 0 } },
-  slotPad: { height: { default: null, [bp.print]: 'auto' }, paddingInline: { default: '1.25rem', [bp.sm]: '2rem', [bp.print]: 0 }, paddingTop: { default: '1rem', [bp.sm]: '1.5rem', [bp.print]: 0 }, paddingBottom: { default: '3rem', [bp.lg]: '2rem', [bp.print]: 0 } },
+  slotPad: { height: { default: null, [bp.print]: 'auto' }, paddingInline: { default: 'var(--split-x)', [bp.print]: 0 }, paddingTop: { default: '1rem', [bp.sm]: '1.5rem', [bp.print]: 0 }, paddingBottom: { default: '3rem', [bp.lg]: '2rem', [bp.print]: 0 } },
   topRow: { display: { default: 'flex', [bp.print]: 'none' }, minHeight: '2.5rem', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' },
-  topRowBleed: { flexShrink: 0, backgroundColor: 'var(--color-bg)', paddingInline: '0.75rem', paddingBlock: '0.25rem' },
+  topRowBleed: { flexShrink: 0, backgroundColor: 'var(--color-bg)', paddingInline: 'var(--split-x)', paddingBlock: '0.25rem' },
   topRowGap: { marginBottom: '1rem' },
   actions: { display: { default: 'flex', ':empty': 'none' }, flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' },
   fillWrap: { position: 'relative', minHeight: 0, flex: 1 },

@@ -123,7 +123,7 @@ const s = stylex.create({
   label: { maxWidth: '100%', paddingInline: 2, textAlign: 'center', overflowWrap: 'anywhere', position: { default: null, [bp.short]: 'absolute' }, width: { default: null, [bp.short]: 1 }, height: { default: null, [bp.short]: 1 }, padding: { default: null, [bp.short]: 0 }, margin: { default: null, [bp.short]: -1 }, overflow: { default: null, [bp.short]: 'hidden' }, clipPath: { default: null, [bp.short]: 'inset(50%)' }, whiteSpace: { default: null, [bp.short]: 'nowrap' }, borderWidth: { default: null, [bp.short]: 0 } },
   // Kapsul merah kecil di kanan atas ikon, dengan cincin warna bilah supaya terpisah dari ikon
   count: { position: 'absolute', top: -4, left: '0.875rem', minWidth: 16, height: 16, boxSizing: 'border-box', borderRadius: r.pill, backgroundColor: c.errorFill, paddingInline: 4, textAlign: 'center', fontSize: 10, lineHeight: '16px', fontWeight: 600, color: c.onFill, fontVariantNumeric: 'tabular-nums', boxShadow: '0 0 0 2px var(--color-bg)' },
-  subInset: { paddingInline: '1rem', paddingTop: '0.75rem', paddingBottom: '0.25rem' },
+  subInset: { paddingInline: 'var(--split-x)', paddingTop: '0.75rem', paddingBottom: '0.25rem' },
   subPlain: { paddingBottom: '1rem' },
   lgHide: { display: { default: null, [bp.lg]: 'none' } },
   // Kontrol bersegmen gaya iOS: trek abu 12%, jempol putih berbayang

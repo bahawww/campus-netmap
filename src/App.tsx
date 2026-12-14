@@ -113,6 +113,6 @@ export default function App() {
 }
 
 const styles = stylex.create({
-  wrap: { marginInline: 'auto', maxWidth: 1280 },
+  wrap: { marginInline: 'auto', maxWidth: 1440 },
   back: { color: c.accent, textDecorationLine: { default: null, ':hover': { default: null, [bp.hover]: 'underline' } } },
 })

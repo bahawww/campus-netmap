@@ -295,6 +295,14 @@ function PaletteBody({ onClose, initialQuery }: { onClose: () => void; initialQu
     const secondary = shiftRef.current
     shiftRef.current = false
     item?.auxiliaryData?.run(secondary)
+    // Sesudah pindah halaman fokus tidak boleh tertinggal di <body>: pindah ke judul halaman baru (atau main), seperti Esc ke pemicu
+    window.setTimeout(() => {
+      if (document.activeElement && document.activeElement !== document.body) return
+      const el = document.querySelector<HTMLElement>('[data-vt-page] h1, [role=main] h1, [role=main]')
+      if (!el) return
+      if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1')
+      el.focus({ preventScroll: true })
+    }, 120)
   }
 
   return (
@@ -352,8 +360,8 @@ function PaletteRow({ item, isSelected }: { item: PaletteItem; isSelected: boole
     <div {...stylex.props(s.row, isSelected && s.rowSel)}>
       {a?.icon}
       <span {...stylex.props(s.col)}>
-        <span {...stylex.props(u.truncate, t.body, fw.title, s.fg)}>{item.label}</span>
-        {a?.meta && <span {...stylex.props(u.truncate, t.caption, s.meta)}>{a.meta}</span>}
+        <span title={item.label} {...stylex.props(u.truncate, t.body, fw.title, s.fg)}>{item.label}</span>
+        {a?.meta && <span title={typeof a.meta === 'string' ? a.meta : undefined} {...stylex.props(u.truncate, t.caption, s.meta)}>{a.meta}</span>}
       </span>
       {a?.shortcut && <Kbd keys={a.shortcut} />}
       {a?.status && (

@@ -177,7 +177,7 @@ const s = stylex.create({
   tabs: { paddingInline: spacingVars['--spacing-3'], paddingBottom: spacingVars['--spacing-2'] },
   scroll: { overflowY: 'auto', maxHeight: 'min(440px, 60dvh)', borderTopWidth: 1, borderTopStyle: 'solid', borderTopColor: colorVars['--color-border'] },
   scrollSheet: { flex: 1, minHeight: 0, maxHeight: 'none' },
-  section: { margin: 0, paddingInline: spacingVars['--spacing-3'], paddingTop: spacingVars['--spacing-2'], paddingBottom: spacingVars['--spacing-1'], fontSize: 12, fontWeight: 600, color: colorVars['--color-text-secondary'] },
+  section: { margin: 0, paddingInline: spacingVars['--spacing-3'], paddingTop: spacingVars['--spacing-2'], paddingBottom: spacingVars['--spacing-1'], fontSize: 'var(--text-caption)', fontWeight: 600, color: colorVars['--color-text-secondary'] },
   list: { margin: 0, padding: 0, listStyle: 'none' },
   empty: { margin: 0, padding: spacingVars['--spacing-6'], textAlign: 'center', color: colorVars['--color-text-secondary'] },
   action: {
@@ -198,10 +198,10 @@ const s = stylex.create({
   title: { minWidth: 0, color: colorVars['--color-text-primary'], overflowWrap: 'anywhere' },
   unread: { fontWeight: 600 },
   dot: { display: 'inline-block', width: 6, height: 6, marginLeft: 6, borderRadius: 999, verticalAlign: 'middle', backgroundColor: colorVars['--color-accent'] },
-  time: { flexShrink: 0, fontSize: 12, color: colorVars['--color-text-secondary'] },
-  meta: { fontSize: 12, color: colorVars['--color-text-secondary'], overflowWrap: 'anywhere' },
+  time: { flexShrink: 0, fontSize: 'var(--text-caption)', color: colorVars['--color-text-secondary'] },
+  meta: { fontSize: 'var(--text-caption)', color: colorVars['--color-text-secondary'], overflowWrap: 'anywhere' },
   buttons: { display: 'flex', flexWrap: 'wrap', gap: spacingVars['--spacing-1'], marginTop: spacingVars['--spacing-1'] },
   foot: { borderTopWidth: 1, borderTopStyle: 'solid', borderTopColor: colorVars['--color-border'], paddingInline: spacingVars['--spacing-3'], paddingBlock: spacingVars['--spacing-1'] },
-  channels: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: spacingVars['--spacing-3'], fontSize: 12, color: colorVars['--color-text-secondary'] },
-  help: { margin: 0, paddingBottom: spacingVars['--spacing-2'], fontSize: 12, color: colorVars['--color-text-secondary'], overflowWrap: 'anywhere' },
+  channels: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: spacingVars['--spacing-3'], fontSize: 'var(--text-caption)', color: colorVars['--color-text-secondary'] },
+  help: { margin: 0, paddingBottom: spacingVars['--spacing-2'], fontSize: 'var(--text-caption)', color: colorVars['--color-text-secondary'], overflowWrap: 'anywhere' },
 })
