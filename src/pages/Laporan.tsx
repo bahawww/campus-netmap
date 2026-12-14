@@ -16,11 +16,12 @@ import { useSplitNav, useWide } from '../splitNav'
 import { exportSlaCsv } from '../report'
 import Shell from '../shell/Shell'
 import * as stylex from '@stylexjs/stylex'
-import { bp, c, r } from '../styles/app.stylex'
+import { colorVars } from '@astryxdesign/core/theme/tokens.stylex'
+import { bp, c, mq, r } from '../styles/app.stylex'
 import { fw, t, u, withClass } from '../styles/ui'
 import { ListSkeleton, SplitEmpty, SplitOption, SplitPane } from '../components/SplitPane'
 import { PageHeader } from '../components/PageHeader'
-import { DayGrid } from '../components/DayGrid'
+import { DayGrid, DayLegend } from '../components/DayGrid'
 import { ReportSchedule } from '../components/ReportSchedule'
 import { Panel } from '../components/Panel'
 import { ListRow, Meta, NumCell, Ticker } from '../components/Row'
@@ -34,6 +35,9 @@ type SortDir = 'asc' | 'desc'
 
 const styles = stylex.create({
   shrink0: { flexShrink: 0 },
+  // Ponsel: kontrol Astryx setinggi 44px walau pointer tidak terdeteksi kasar (target sentuh WCAG 2.5.5)
+  touch: { display: 'contents', '--size-element-sm': { default: null, [mq.phone]: '44px' }, '--size-element-md': { default: null, [mq.phone]: '44px' }, '--size-element-lg': { default: null, [mq.phone]: '44px' } },
+
   fg: { color: c.fg },
   muted: { color: c.muted },
   warn: { color: c.warning },
@@ -66,17 +70,10 @@ const styles = stylex.create({
     width: '0.125rem',
     backgroundColor: 'color-mix(in oklab, var(--color-fg) 60%, transparent)',
   },
-  stat: { display: 'flex', minWidth: 0, flexDirection: 'column', gap: '0.25rem', backgroundColor: c.bg, padding: '1rem' },
+  stat: { display: 'flex', minWidth: 0, flexDirection: 'column', gap: '0.25rem', backgroundColor: colorVars['--color-background-surface'], padding: '1rem' },
   statVal: { whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' },
-  statSub: {
-    WebkitLineClamp: 2,
-    WebkitBoxOrient: 'vertical',
-    display: '-webkit-box',
-    overflow: 'hidden',
-    overflowWrap: 'break-word',
-    fontVariantNumeric: 'tabular-nums',
-    color: c.subtle,
-  },
+  // Tanpa clamp: sub-baris membungkus utuh, tidak ada nama yang terpotong
+  statSub: { overflowWrap: 'break-word', fontVariantNumeric: 'tabular-nums', color: c.muted },
   link: {
     borderRadius: r.chip,
     color: c.fg,
@@ -129,7 +126,7 @@ const styles = stylex.create({
     backgroundColor: c.hairline,
     backgroundClip: 'padding-box',
   },
-  skelStat: { display: 'flex', flexDirection: 'column', gap: '0.5rem', backgroundColor: c.bg, padding: '1rem' },
+  skelStat: { display: 'flex', flexDirection: 'column', gap: '0.5rem', backgroundColor: colorVars['--color-background-surface'], padding: '1rem' },
   exportItem: {
     display: 'flex',
     flexWrap: 'wrap',
@@ -235,7 +232,7 @@ function Stat({ label, value, sub, warn }: { label: string; value: string; sub: 
     <div {...stylex.props(styles.stat)}>
       <span {...stylex.props(t.caption, styles.muted)}>{label}</span>
       <span {...stylex.props(styles.statVal, t.value, fw.title, warn ? styles.warn : styles.fg)}><Ticker value={value} /></span>
-      <span {...stylex.props(styles.statSub, t.caption)} title={sub}>{sub}</span>
+      <span {...stylex.props(styles.statSub, t.caption)}>{sub}</span>
     </div>
   )
 }
@@ -244,7 +241,8 @@ function Stat({ label, value, sub, warn }: { label: string; value: string; sub: 
 // Wadah, bukan viewport, karena detail berbagi lebar dengan daftar.
 // Lebar kolom eksplisit: Table Astryx memakai table-layout fixed dan membagi rata tanpa width (Uptime terpotong di 1440).
 // Jumlah kolom angka 568px; nama mengisi sisanya (>= 120px pada lebar tabel terkecil, 688px di ambang @3xl).
-function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf, grid, tz }: {
+function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf, grid, tz, days = 30 }: {
+  days?: number // kotak hari yang ditampilkan = periode laporan
   tz?: string
   grid?: Record<string, string>
   rows: Row[]
@@ -268,7 +266,7 @@ function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf,
           <span {...stylex.props(styles.nameCell)}>
             <a href={hrefOf(r)} onClick={(e) => onLinkClick(e)} title={r.name} {...stylex.props(styles.link, styles.linkName, fw.title)}>{r.name}</a>
             {r.devices && <span {...stylex.props(styles.nowrap, t.caption, styles.muted, styles.tabular)}>{r.devices.length} perangkat</span>}
-            {grid && <span {...stylex.props(styles.gridPad)}><DayGrid days={grid[r.id] ?? '-'.repeat(30)} tz={tz} /></span>}
+            {grid && <span {...stylex.props(styles.gridPad)}><DayGrid days={(grid[r.id] ?? '-'.repeat(30)).slice(-days)} tz={tz} /></span>}
           </span>
         ),
       },
@@ -317,7 +315,7 @@ function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf,
         },
       },
     ],
-    [first, target, hrefOf, grid, tz],
+    [first, target, hrefOf, grid, tz, days],
   )
   // Urutan dihitung induk (rows sudah terurut); plugin hanya menggambar indikator dan menerima klik header
   const sortPlugin = useTableSortable<Row, SortKey>({
@@ -347,11 +345,11 @@ function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf,
                   <span {...stylex.props(styles.nowrap, t.body, fw.title, styles.tabular, lvText(level))}>{upPct(r.uptime, target)}</span>
                 </span>
               </a>
-              {grid && <DayGrid days={grid[r.id] ?? '-'.repeat(30)} tz={tz} />}
+              {grid && <DayGrid days={(grid[r.id] ?? '-'.repeat(30)).slice(-days)} tz={tz} />}
               <dl {...stylex.props(styles.dl, t.caption)}>
                 <div {...stylex.props(styles.dlRow)}><dt {...stylex.props(styles.muted)}>RTT</dt><dd {...stylex.props(styles.nowrap, styles.tabular, styles.fg)}>{r.rtt === null ? '-' : unit(r.rtt, 'ms', 1)}</dd></div>
                 <div {...stylex.props(styles.dlRow)}><dt {...stylex.props(styles.muted)}>Insiden</dt><dd {...stylex.props(styles.tabular, styles.fg)}>{r.incidents}</dd></div>
-                <div {...stylex.props(styles.dlRow)}><dt {...stylex.props(styles.muted)}>Down terlama</dt><dd {...stylex.props(styles.nowrap, styles.tabular, styles.fg)}>{dur(r.longestDown)}</dd></div>
+                <div {...stylex.props(styles.dlRow)}><dt {...stylex.props(styles.muted)}>Mati terlama</dt><dd {...stylex.props(styles.nowrap, styles.tabular, styles.fg)}>{dur(r.longestDown)}</dd></div>
                 <div {...stylex.props(styles.dlRow)}><dt {...stylex.props(styles.muted)}>Cakupan</dt><dd {...stylex.props(styles.nowrap, styles.tabular, lowCoverage ? styles.warn : styles.fg)}>{pctOf(r.coverage, 1)}</dd></div>
               </dl>
             </li>
@@ -436,7 +434,7 @@ export default function Laporan({ building }: { building?: string }) {
     const below = withUptime.length - met
     const totalIncidents = rep.rows.reduce((acc, r) => acc + r.incidents, 0)
     const avgCoverage = rep.rows.reduce((acc, r) => acc + r.coverage, 0) / rep.rows.length
-    const belowNames = withUptime.filter((r) => (r.uptime ?? 0) < rep.target).map((r) => r.name)
+    const belowNames = withUptime.filter((r) => (r.uptime ?? 0) < rep.target).sort((a, b) => compareRows(a, b, 'uptime', 'asc')).map((r) => r.name)
     const worst = rep.rows.reduce<Row | null>((w, r) => (r.longestDown > (w?.longestDown ?? 0) ? r : w), null)
     return { avgUptime, met, monitored: withUptime.length, below, belowNames, worst, totalIncidents, avgCoverage }
   }, [rep])
@@ -582,7 +580,7 @@ export default function Laporan({ building }: { building?: string }) {
       status="error"
       title="Gagal memuat laporan SLA"
       description="Server tidak menjawab /api/sla. Periksa koneksi lalu coba lagi."
-      endContent={<Button variant="secondary" size="sm" label="Coba lagi" onClick={retry} />}
+      endContent={<Button variant="secondary" label="Coba lagi" onClick={retry} />}
     />
   )
 
@@ -594,7 +592,7 @@ export default function Laporan({ building }: { building?: string }) {
       title="Laporan"
       subtitle={`SLA, uptime, dan ekspor dokumen jaringan kampus.${rep ? ` Target uptime ${pct(rep.target, 1)}.` : ''}`}
       actions={
-        <SegmentedControl label="Periode laporan" layout="fill" xstyle={styles.periodSel} value={days} onChange={(v) => setDays(v as Days)}>
+        <SegmentedControl label="Periode laporan" layout="fill" className="nm-coarse-kids" xstyle={styles.periodSel} value={days} onChange={(v) => setDays(v as Days)}>
           <SegmentedControlItem value="7" label="7 hari" />
           <SegmentedControlItem value="30" label="30 hari" />
         </SegmentedControl>
@@ -625,6 +623,7 @@ export default function Laporan({ building }: { building?: string }) {
               {rep ? upPct(summary?.avgUptime ?? null, rep.target) : '-'}
             </span>
           }
+          trailSub={rep && (() => { const l = slaLevel(summary?.avgUptime ?? null, rep.target); return l && l !== 'ok' ? <LevelTag level={l} /> : undefined })()}
         />
       </SplitOption>
       {rep && listRows.length === 0 && (
@@ -687,10 +686,10 @@ export default function Laporan({ building }: { building?: string }) {
           actions={
             // Satu lokasi ekspor (H22): "Ke pusat ekspor" hanya membawa ke bagian di bawah
             <>
-            <Button variant="secondary" size="sm" label="Kirim terjadwal" icon={<Send aria-hidden="true" size={16} {...stylex.props(styles.shrink0)} />} onClick={() => setScheduling(true)} />
+            <Button variant="secondary" label="Kirim terjadwal" icon={<Send aria-hidden="true" size={16} {...stylex.props(styles.shrink0)} />} onClick={() => { setScheduling(true); requestAnimationFrame(() => document.getElementById('kirim-terjadwal')?.scrollIntoView({ behavior: 'smooth', block: 'center' })) }} />
             <Button
               variant="secondary"
-              size="sm"
+             
               label="Ke pusat ekspor"
               icon={<Download aria-hidden="true" size={16} {...stylex.props(styles.shrink0)} />}
               onClick={() => document.getElementById('ekspor')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
@@ -712,15 +711,15 @@ export default function Laporan({ building }: { building?: string }) {
         ) : rep && effective === CAMPUS && summary ? (
           <section aria-label="Ringkasan SLA kampus" {...stylex.props(styles.summary, u.fadeIn)}>
             <Stat label="Uptime rata-rata" value={upPct(summary.avgUptime, rep.target)} sub={`Target ${pct(rep.target, 1)}${summary.avgCoverage < 80 ? `, sampel baru ${pctOf(summary.avgCoverage, 0)}` : ''}`} warn={summary.avgUptime !== null && summary.avgUptime < rep.target} />
-            <Stat label="Gedung di bawah target" value={`${summary.below} dari ${summary.monitored}`} sub={summary.below ? summary.belowNames.join(', ') : 'Semua gedung sesuai target'} warn={summary.below > 0} />
+            <Stat label="Gedung di bawah target" value={`${summary.below} dari ${summary.monitored}`} sub={summary.below ? `Terburuk: ${summary.belowNames.slice(0, 2).join(', ')}${summary.below > 2 ? `, dan ${summary.below - 2} lainnya` : ''}` : 'Semua gedung sesuai target'} warn={summary.below > 0} />
             <Stat label="Total insiden" value={String(summary.totalIncidents)} sub={rep.prevIncidents == null ? `Dalam ${days} hari terakhir` : `${summary.totalIncidents - rep.prevIncidents >= 0 ? '+' : ''}${summary.totalIncidents - rep.prevIncidents} dari ${days} hari sebelumnya`} />
-            <Stat label="Down terlama" value={dur(summary.worst?.longestDown ?? 0)} sub={summary.worst ? summary.worst.name : 'Tidak ada yang mati'} />
+            <Stat label="Mati terlama" value={dur(summary.worst?.longestDown ?? 0)} sub={summary.worst ? summary.worst.name : 'Tidak ada yang mati'} />
           </section>
         ) : rep && selRow ? (
           <section aria-label={`Ringkasan SLA ${selRow.name}`} {...stylex.props(styles.summary, u.fadeIn)}>
             <Stat label="Uptime" value={upPct(selRow.uptime, rep.target)} sub={`Target ${pct(rep.target, 1)}`} warn={selRow.uptime !== null && selRow.uptime < rep.target} />
             <Stat label="RTT rata-rata" value={selRow.rtt === null ? '-' : unit(selRow.rtt, 'ms', 1)} sub={`${selRow.devices?.length ?? 0} perangkat`} />
-            <Stat label="Insiden" value={String(selRow.incidents)} sub={`Down terlama ${dur(selRow.longestDown)}`} />
+            <Stat label="Insiden" value={String(selRow.incidents)} sub={`Mati terlama ${dur(selRow.longestDown)}`} />
             <Stat label="Cakupan data" value={pctOf(selRow.coverage, 1)} sub={selRow.coverage < 80 ? 'Sampel pemantauan sebagian' : 'Sampel tersedia'} warn={selRow.coverage < 80} />
           </section>
         ) : null}
@@ -731,8 +730,9 @@ export default function Laporan({ building }: { building?: string }) {
             as="section"
             container={false}
             title={reportLabel}
-            subtitle={effective === CAMPUS && rep?.grid && rep.rows.length ? 'Satu kotak = 1 hari. Penuh hijau semua online, separuh kuning gangguan sebagian, merah gedung mati, kosong tanpa data.' : 'Uptime dihitung dari sampel pemantauan; jam tanpa sampel tidak dihitung sebagai down.'}
+            subtitle="Uptime dihitung dari sampel pemantauan; jam tanpa sampel tidak dihitung sebagai mati."
           >
+            {!loading && effective === CAMPUS && rep?.grid && rep.rows.length ? <DayLegend /> : null}
             {loading ? (
               <TableSkeleton rows={5} cols={6} label="Memuat tabel laporan SLA…" />
             ) : !rep || !rep.rows.length ? (
@@ -742,7 +742,7 @@ export default function Laporan({ building }: { building?: string }) {
                 description={`Tidak ada sampel status dalam ${days} hari terakhir. Laporan terisi setelah pemantau berjalan.`}
               />
             ) : effective === CAMPUS ? (
-              <RowsView grid={rep.grid} tz={rep.tz} rows={sortedBuildings} first="Gedung" label={`SLA dan uptime per gedung ${days} hari terakhir`} target={rep.target} sortBy={sortBy} sortDir={sortDir} onSort={handleSort} hrefOf={(r) => hrefOf(keyOf(r))} />
+              <RowsView grid={rep.grid} tz={rep.tz} days={rep.days} rows={sortedBuildings} first="Gedung" label={`SLA dan uptime per gedung ${days} hari terakhir`} target={rep.target} sortBy={sortBy} sortDir={sortDir} onSort={handleSort} hrefOf={(r) => hrefOf(keyOf(r))} />
             ) : sortedDevices.length ? (
               <RowsView rows={sortedDevices} first="Perangkat" label={`SLA dan uptime perangkat ${days} hari terakhir`} target={rep.target} sortBy={sortBy} sortDir={sortDir} onSort={handleSort} hrefOf={(r) => devicePath(r.id)} />
             ) : (
@@ -751,8 +751,6 @@ export default function Laporan({ building }: { building?: string }) {
           </Panel>
         )}
 
-        <div {...stylex.props(styles.noPrint)}><ReportSchedule isOpen={scheduling} onOpenChange={setScheduling} /></div>
-
         <Panel
           as="section"
           id="ekspor"
@@ -760,6 +758,7 @@ export default function Laporan({ building }: { building?: string }) {
           title="Pusat ekspor"
           subtitle={`Semua format dokumen dalam satu tempat. PDF denah dan Label QR mengikuti pilihan di daftar: ${scopeName}.`}
         >
+          <ReportSchedule isOpen={scheduling} onOpenChange={setScheduling} />
           <ul {...withClass('nm-divide-rule', stylex.props(styles.col))}>
             {exportRows.map((item) => {
               const Icon = item.icon
@@ -778,7 +777,7 @@ export default function Laporan({ building }: { building?: string }) {
                     <Button
                       xstyle={styles.full}
                       variant="secondary"
-                      size="sm"
+                     
                       label={item.actionLabel}
                       isLoading={isBusy}
                       isDisabled={item.disabled || (busy !== null && !isBusy)}
@@ -796,6 +795,7 @@ export default function Laporan({ building }: { building?: string }) {
 
   return (
     <Shell crumbs={[{ label: 'NetTwin Kampus', href: '/' }, { label: 'Laporan', href: building ? `/laporan${search}` : undefined }, ...(building ? [{ label: selRow?.name ?? (building === CAMPUS ? 'Seluruh kampus' : building) }] : [])]} bleed="split">
+      <div {...stylex.props(styles.touch)}>
       <SplitPane
         listLabel="Daftar laporan"
         detailLabel="Laporan"
@@ -806,11 +806,12 @@ export default function Laporan({ building }: { building?: string }) {
         detailKey={building ?? ''}
         showDetail={!!building || jump}
         onBack={closeDetail}
-        backLabel="Daftar laporan"
+        backLabel="Semua gedung"
         detail={detail ?? (
           <SplitEmpty figure="Plot" label="Plot: pilih laporan" title="Pilih laporan" description="Pilih seluruh kampus atau satu gedung untuk melihat SLA, uptime, dan opsi ekspornya." />
         )}
       />
+      </div>
     </Shell>
   )
 }

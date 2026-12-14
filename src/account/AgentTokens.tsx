@@ -11,8 +11,8 @@ import { TextInput } from '@astryxdesign/core/TextInput'
 import { Copy } from '../icons'
 import { authed } from '../live'
 import { toast } from '../toast'
-import { c } from '../styles/app.stylex'
-import { fw, t, u, withClass } from '../styles/ui'
+import { c, r } from '../styles/app.stylex'
+import { t, u, withClass } from '../styles/ui'
 
 interface Token { id: number; name: string; prefix: string; scope: 'read' | 'write'; created: number; expires: number | null; last_used: number | null }
 const DAYS = [{ value: '30', label: '30 hari' }, { value: '90', label: '90 hari' }, { value: '365', label: '1 tahun' }, { value: 'none', label: 'Tanpa batas' }]
@@ -70,10 +70,12 @@ export function AgentTokens({ viewer }: { viewer: boolean }) {
     <div {...stylex.props(st.root)}>
       <div {...stylex.props(st.head)}>
         <span {...stylex.props(st.grow)}>
-          <span {...stylex.props(t.body, fw.title, st.fg)}>{list === null ? 'Memuat token…' : list.length ? `${list.length} token aktif` : 'Belum ada token'}</span>
-          <span {...stylex.props(t.caption, st.muted)}>{used ? `Terakhir dipakai ${date(used.last_used!)} oleh ${used.name}` : 'Untuk agen seperti Claude yang membaca atau menyunting peta lewat MCP.'}</span>
+          <span {...stylex.props(t.body, st.fg)}>Token akses agen</span>
+          <span {...stylex.props(t.caption, st.muted)}>
+            {list === null ? 'Memuat token…' : list.length ? `${list.length} token aktif${used ? `, terakhir dipakai ${date(used.last_used!)} oleh ${used.name}` : ''}.` : 'Untuk aplikasi atau asisten AI yang membaca atau mengubah peta atas nama Anda.'}
+          </span>
         </span>
-        <Button variant="secondary" size="sm" label={open ? 'Tutup' : 'Kelola'} aria-expanded={open} onClick={() => setOpen((v) => !v)} />
+        <Button variant="secondary" label={open ? 'Tutup' : 'Kelola'} aria-expanded={open} onClick={() => setOpen((v) => !v)} />
       </div>
       {open && <>
       {fresh && (
@@ -83,7 +85,7 @@ export function AgentTokens({ viewer }: { viewer: boolean }) {
           description={
             <span {...stylex.props(st.fresh)}>
               <code {...stylex.props(st.code, t.caption)}>{fresh.token}</code>
-              <Button variant="secondary" size="sm" label="Salin" icon={<Copy aria-hidden="true" />} onClick={() => void copy(fresh.token)} />
+              <Button variant="secondary" label="Salin" icon={<Copy aria-hidden="true" />} onClick={() => void copy(fresh.token)} />
             </span>
           }
         />
@@ -102,7 +104,7 @@ export function AgentTokens({ viewer }: { viewer: boolean }) {
                   {tk.prefix}… · dibuat {date(tk.created)} · {tk.expires ? `berlaku sampai ${date(tk.expires)}` : 'tanpa batas'} · {tk.last_used ? `terakhir dipakai ${date(tk.last_used)}` : 'belum dipakai'}
                 </span>
               </span>
-              <Button variant={confirm === tk.id ? 'primary' : 'secondary'} size="sm" label={confirm === tk.id ? 'Yakin cabut?' : 'Cabut'} onClick={() => void revoke(tk)} />
+              <Button variant={confirm === tk.id ? 'destructive' : 'secondary'} label={confirm === tk.id ? 'Yakin cabut?' : 'Cabut'} onClick={() => void revoke(tk)} />
             </li>
           ))}
         </ul>
@@ -110,9 +112,9 @@ export function AgentTokens({ viewer }: { viewer: boolean }) {
       {list && list.length === 0 && !fresh && <p {...stylex.props(t.caption, st.muted)}>Belum ada token aktif.</p>}
 
       <span {...stylex.props(st.form)}>
-        <TextInput label="Nama token" placeholder="mis. Claude di laptop" value={name} onChange={setName} onEnter={() => void create()} width={220} size="sm" />
-        <Selector label="Masa berlaku" size="sm" variant="input" width={140} value={days} onChange={(v) => setDays(String(v))} options={DAYS} />
-        <Button variant="primary" size="sm" label="Buat token" isDisabled={!name.trim() || busy} onClick={() => void create()} />
+        <TextInput label="Nama token" placeholder="mis. Asisten di laptop" value={name} onChange={setName} onEnter={() => void create()} width={220} />
+        <Selector label="Masa berlaku" variant="input" width={140} value={days} onChange={(v) => setDays(String(v))} options={DAYS} />
+        <Button variant="primary" label="Buat token" isDisabled={!name.trim() || busy} onClick={() => void create()} xstyle={st.pill} />
       </span>
       {viewer
         ? <p {...stylex.props(t.caption, st.muted)}>Peran viewer: token hanya bisa membaca peta.</p>
@@ -135,4 +137,5 @@ const st = stylex.create({
   item: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: '0.75rem', rowGap: '0.25rem', paddingBlock: '0.5rem' },
   name: { display: 'flex', alignItems: 'center', gap: '0.5rem', color: c.fg },
   form: { display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: '0.75rem' },
+  pill: { borderRadius: r.pill },
 })

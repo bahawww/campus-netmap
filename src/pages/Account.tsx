@@ -1,10 +1,10 @@
-// Akun saya: profil, izin peran, ganti kata sandi (WebMCP change_password), dan keluar. Keluar juga ada di menu avatar topbar.
+// Akun saya (gaya Settings: kelompok kartu berbaris): profil, izin peran, ganti kata sandi (WebMCP change_password), dan keluar. Keluar juga ada di menu avatar topbar.
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import * as stylex from '@stylexjs/stylex'
-import { colorVars, radiusVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex'
+import { colorVars } from '@astryxdesign/core/theme/tokens.stylex'
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
-import { Check, Lock, LogOut, Minus, Monitor, Moon, ShieldCheck, Sun, UserRound } from '../icons'
+import { Check, ChevronRight, Lock, LogOut, Minus, Monitor, Moon, Sun } from '../icons'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Badge } from '@astryxdesign/core/Badge'
 import { Button } from '@astryxdesign/core/Button'
@@ -13,6 +13,7 @@ import { useMe } from '../collab'
 import { authed } from '../live'
 import Shell from '../shell/Shell'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
+import { PageHeader } from '../components/PageHeader'
 import { usePhone } from '../shell/phone'
 import { useTheme, type ThemeMode } from '../theme'
 import { bp, c, mq, r } from '../styles/app.stylex'
@@ -113,66 +114,81 @@ export default function Account() {
 
   return (
     <Shell crumbs={[{ label: 'NetTwin Kampus', href: '/' }, { label: 'Akun saya' }]}>
-      <div {...stylex.props(st.page)}>
-        <header {...stylex.props(st.hero)}>
-          {username ? <Avatar name={name} seed={username} size="lg" /> : <span {...stylex.props(st.skel)}><Skeleton width={64} height={64} radius={0} /></span>}
-          <div {...stylex.props(st.heroText)}>
-            <h1 {...stylex.props(u.truncate, t.page, fw.title, st.fg)} title={name}>{name}</h1>
-            <span {...stylex.props(st.heroMeta, t.caption)}>
-              <span {...stylex.props(st.mono)}>@{username || '…'}</span>
-              {role && <><Badge variant="neutral" label={ROLE[role].label} /><span>{allowed} dari {PERMS.length} izin</span></>}
-            </span>
-          </div>
-        </header>
+      <div {...stylex.props(st.page, st.touch)}>
+        <PageHeader density="compact" title="Akun saya" subtitle="Profil, keamanan, dan tampilan akun Anda." />
 
-        <Section icon={<ShieldCheck aria-hidden="true" size={16} />} title="Keamanan">
-          <Row label="Kata sandi">
-            <Value main="Terpasang" sub="Menggantinya mengeluarkan semua sesi." />
-            <span data-pending={sending ? 'pending' : undefined}><Button variant="secondary" size="sm" label="Ganti" onClick={() => setOpen(true)} /></span>
-          </Row>
-          <Row label="Token akses agen"><div {...stylex.props(st.grow)}><AgentTokens viewer={role === 'viewer'} /></div></Row>
-          <Row label="Sesi">
-            <Value main="Perangkat ini" sub={thisBrowser()} />
-            <Button href="/logout" variant="secondary" size="sm" label="Keluar" icon={<LogOut aria-hidden="true" />} />
-          </Row>
-        </Section>
+        <div {...stylex.props(st.groups)}>
+          <section aria-label="Identitas" {...stylex.props(st.card, st.hero)}>
+            {username ? <Avatar name={name} seed={username} size="lg" /> : <span {...stylex.props(st.skel)}><Skeleton width={64} height={64} radius={0} /></span>}
+            <div {...stylex.props(st.heroText)}>
+              <span {...stylex.props(st.heroName)}>
+                <span {...stylex.props(t.title, fw.title, st.fg, st.wrap)}>{name}</span>
+                {role && <Badge variant="neutral" label={ROLE[role].label} />}
+              </span>
+              <span {...stylex.props(t.caption, st.muted, st.mono)}>@{username || '…'}</span>
+            </div>
+          </section>
 
-        <Section icon={<UserRound aria-hidden="true" size={16} />} title="Profil">
-          <Row label="Nama tampil"><Value main={name} /></Row>
-          <Row label="Username"><Value main={<span {...stylex.props(st.mono)}>@{username || '…'}</span>} /><span {...stylex.props(st.locked, t.caption)}><Lock aria-hidden="true" size={14} />Tidak bisa diubah</span></Row>
-          <Row label="Peran dan izin">
-            <Value main={role ? `${ROLE[role].label}, ${allowed} dari ${PERMS.length} izin` : '…'} sub="Diubah oleh admin di halaman Akses." />
-            <Button variant="secondary" size="sm" label={permsOpen ? 'Sembunyikan' : 'Lihat izin'} aria-expanded={permsOpen} onClick={() => setPermsOpen((v) => !v)} />
-          </Row>
-          {permsOpen && (
-            <ul {...stylex.props(st.perms)}>
-              {PERMS.map((p) => {
-                const ok = !!role && p.roles.includes(role)
-                return (
-                  <li key={p.label} {...stylex.props(st.perm, t.body, ok ? st.fg : st.subtle)}>
-                    {ok ? <Check aria-hidden="true" size={16} {...stylex.props(st.noShrink, st.okIcon)} /> : <Minus aria-hidden="true" size={16} {...stylex.props(st.noShrink)} />}
-                    {p.label}
-                    <span {...stylex.props(u.srOnly)}>{ok ? '(diizinkan)' : '(tidak diizinkan)'}</span>
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-        </Section>
+          <Section title="Keamanan">
+            <Row label="Kata sandi" desc="Terpasang. Menggantinya mengeluarkan semua sesi.">
+              <span data-pending={sending ? 'pending' : undefined}><Button variant="secondary" label="Ganti" onClick={() => setOpen(true)} /></span>
+            </Row>
+            <Row block><AgentTokens viewer={role === 'viewer'} /></Row>
+            <Row label="Sesi" desc="Perangkat ini">
+              <span {...stylex.props(t.body, st.muted)}>{thisBrowser()}</span>
+            </Row>
+          </Section>
 
-        <Section icon={<Sun aria-hidden="true" size={16} />} title="Tampilan">
-          <Row label="Tema">
-            <SegmentedControl label="Tema" size="sm" value={theme} onChange={(v) => setTheme(v as ThemeMode)}>
-              <SegmentedControlItem value="light" label="Terang" icon={<Sun aria-hidden="true" size={16} />} />
-              <SegmentedControlItem value="dark" label="Gelap" icon={<Moon aria-hidden="true" size={16} />} />
-              <SegmentedControlItem value="system" label="Sistem" icon={<Monitor aria-hidden="true" size={16} />} />
-            </SegmentedControl>
-          </Row>
-        </Section>
+          <Section title="Profil">
+            <Row label="Nama tampil"><span {...stylex.props(t.body, st.muted, st.wrap, st.end)}>{name}</span></Row>
+            <Row label="Username" desc="Tidak bisa diubah.">
+              <span {...stylex.props(st.locked, t.body)}><Lock aria-hidden="true" size={14} {...stylex.props(st.noShrink)} /><span {...stylex.props(st.mono)}>@{username || '…'}</span></span>
+            </Row>
+            <Row label="Peran dan izin" desc={role ? `${ROLE[role].label}, ${allowed} dari ${PERMS.length} izin. Diubah oleh admin di halaman Akses.` : 'Diubah oleh admin di halaman Akses.'}>
+              <Button variant="secondary" label={permsOpen ? 'Sembunyikan' : 'Lihat izin'} aria-expanded={permsOpen} onClick={() => setPermsOpen((v) => !v)} />
+            </Row>
+            {permsOpen && (
+              <ul {...stylex.props(st.perms)}>
+                {PERMS.map((p) => {
+                  const ok = !!role && p.roles.includes(role)
+                  return (
+                    <li key={p.label} {...stylex.props(st.perm, t.body, ok ? st.fg : st.subtle)}>
+                      {ok ? <Check aria-hidden="true" size={16} {...stylex.props(st.noShrink, st.okIcon)} /> : <Minus aria-hidden="true" size={16} {...stylex.props(st.noShrink)} />}
+                      {p.label}
+                      <span {...stylex.props(u.srOnly)}>{ok ? '(diizinkan)' : '(tidak diizinkan)'}</span>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+            {role === 'admin' && (
+              <a href="/akses" onClick={onLinkClick} {...stylex.props(st.row, st.link)}>
+                <span {...stylex.props(st.labelCol)}>
+                  <span {...stylex.props(t.body, st.fg)}>Kelola pengguna dan peran</span>
+                  <span {...stylex.props(t.caption, st.muted)}>Tambah akun, ubah peran, dan lihat log aktivitas.</span>
+                </span>
+                <ChevronRight aria-hidden="true" size={16} {...stylex.props(st.noShrink, st.muted)} />
+              </a>
+            )}
+          </Section>
 
-        {role === 'admin' && (
-          <div {...stylex.props(st.lgHide)}><Button href="/akses" onClick={onLinkClick} variant="secondary" size="sm" label="Buka Akses" /></div>
-        )}
+          <Section title="Tampilan">
+            <Row label="Tema" desc="Sistem mengikuti pengaturan perangkat.">
+              <SegmentedControl label="Tema" className="nm-coarse-kids" value={theme} onChange={(v) => setTheme(v as ThemeMode)}>
+                <SegmentedControlItem value="light" label="Terang" icon={<Sun aria-hidden="true" size={16} />} />
+                <SegmentedControlItem value="dark" label="Gelap" icon={<Moon aria-hidden="true" size={16} />} />
+                <SegmentedControlItem value="system" label="Sistem" icon={<Monitor aria-hidden="true" size={16} />} />
+              </SegmentedControl>
+            </Row>
+          </Section>
+
+          <section aria-label="Keluar" {...stylex.props(st.card)}>
+            <a href="/logout" {...stylex.props(st.row, st.link, st.danger)}>
+              <span {...stylex.props(t.body, fw.title)}>Keluar dari perangkat ini</span>
+              <LogOut aria-hidden="true" size={16} {...stylex.props(st.noShrink)} />
+            </a>
+          </section>
+        </div>
       </div>
 
       <Dialog isOpen={open} onOpenChange={toggle} purpose="form" width={420} variant={phone ? 'fullscreen' : 'standard'}>
@@ -187,7 +203,7 @@ export default function Account() {
           <div {...stylex.props(st.actions)}>
             <Button variant="secondary" label="Batal" onClick={() => toggle(false)} />
             {/* Aktif hanya bila ketiga isian valid (H25) */}
-            <Button type="submit" variant="primary" label="Ganti kata sandi" isDisabled={!pwValid} />
+            <Button type="submit" variant="primary" label="Ganti kata sandi" isDisabled={!pwValid} xstyle={st.pill} />
           </div>
         </form>
       </Dialog>
@@ -203,58 +219,98 @@ function thisBrowser() {
   return os ? `${b} di ${os}` : b
 }
 
-function Section({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
+// Kelompok setelan bergaya Settings: judul kecil di luar kartu, baris dipisah garis rambut yang menjorok dari kiri
+function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section aria-label={title} {...stylex.props(st.card)}>
-      <h2 {...stylex.props(st.cardHead)}>{icon}{title}</h2>
-      {children}
+    <section aria-label={title} {...stylex.props(st.section)}>
+      <h2 {...stylex.props(st.sectionHead, t.caption, fw.title)}>{title}</h2>
+      <div {...stylex.props(st.card)}>{children}</div>
     </section>
   )
 }
-const Row = ({ label, children }: { label: string; children: ReactNode }) => (
-  <div {...stylex.props(st.row)}>
-    <span {...stylex.props(st.rowLabel)}>{label}</span>
-    <div {...stylex.props(st.rowBody)}>{children}</div>
-  </div>
-)
-const Value = ({ main, sub }: { main: ReactNode; sub?: string }) => (
-  <span {...stylex.props(st.value)}>
-    <span {...stylex.props(u.truncate, t.body, fw.title, st.fg)}>{main}</span>
-    {sub && <span {...stylex.props(t.caption, st.muted)}>{sub}</span>}
-  </span>
-)
+// Label (dan keterangan) di kiri, nilai atau kontrol di kanan; di ponsel kontrol turun ke bawah label. block = isi selebar baris.
+function Row({ label, desc, block, children }: { label?: string; desc?: string; block?: boolean; children: ReactNode }) {
+  return (
+    <div {...stylex.props(st.row, block && st.rowBlock)}>
+      {label && (
+        <span {...stylex.props(st.labelCol)}>
+          <span {...stylex.props(t.body, st.fg)}>{label}</span>
+          {desc && <span {...stylex.props(t.caption, st.muted)}>{desc}</span>}
+        </span>
+      )}
+      <div {...stylex.props(st.rowBody, block && st.blockBody)}>{children}</div>
+    </div>
+  )
+}
 
 const st = stylex.create({
   skel: { display: 'inline-flex', overflow: 'hidden', borderRadius: r.pill },
+  page: { display: 'flex', flexDirection: 'column', gap: '1.5rem', width: '100%' },
+  // Ponsel: kontrol Astryx setinggi 44px walau pointer tidak terdeteksi kasar (target sentuh WCAG 2.5.5)
+  touch: { '--size-element-sm': { default: null, [mq.phone]: '44px' }, '--size-element-md': { default: null, [mq.phone]: '44px' }, '--size-element-lg': { default: null, [mq.phone]: '44px' } },
+
+  groups: { display: 'flex', flexDirection: 'column', gap: '1.5rem', maxWidth: 720, width: '100%' },
+  hero: { display: 'flex', alignItems: 'center', gap: '1rem', padding: '1rem' },
   heroText: { display: 'flex', minWidth: 0, flexDirection: 'column', gap: '0.25rem' },
-  heroMeta: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem', color: c.muted },
+  heroName: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: '0.5rem', rowGap: '0.25rem' },
   fg: { color: c.fg },
   muted: { color: c.muted },
   subtle: { color: c.subtle },
+  danger: { color: c.error },
+  wrap: { minWidth: 0, overflowWrap: 'anywhere' },
+  end: { textAlign: 'end' },
   mono: { fontFamily: 'var(--font-mono)' },
   grow: { minWidth: 0, flex: 1 },
   locked: { display: 'inline-flex', alignItems: 'center', gap: '0.375rem', color: c.muted },
   perm: { display: 'flex', alignItems: 'center', gap: '0.5rem' },
   noShrink: { flexShrink: 0 },
   okIcon: { color: c.success },
-  lgHide: { display: { default: null, [bp.lg]: 'none' } },
   form: { display: 'flex', flexDirection: 'column', gap: '1rem', padding: '1rem' },
   actions: { display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' },
-  value: { display: 'flex', minWidth: 0, flex: 1, flexDirection: 'column' },
-  page: { display: 'flex', flexDirection: 'column', gap: spacingVars['--spacing-4'], maxWidth: 760, width: '100%', marginInline: 'auto' },
-  hero: { display: 'flex', alignItems: 'center', gap: spacingVars['--spacing-4'] },
-  card: { borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-border'], borderRadius: radiusVars['--radius-container'], overflow: 'hidden' },
-  cardHead: { display: 'flex', alignItems: 'center', gap: spacingVars['--spacing-2'], margin: 0, paddingBlock: spacingVars['--spacing-3'], paddingInline: spacingVars['--spacing-4'], fontSize: 13, fontWeight: 600 },
-  row: {
-    display: 'grid', gridTemplateColumns: { default: '180px minmax(0, 1fr)', [mq.phone]: 'minmax(0, 1fr)' }, alignItems: 'center',
-    columnGap: spacingVars['--spacing-4'], rowGap: spacingVars['--spacing-1'],
-    paddingBlock: spacingVars['--spacing-3'], paddingInline: spacingVars['--spacing-4'],
-    borderTopWidth: 1, borderTopStyle: 'solid', borderTopColor: colorVars['--color-border'],
+  pill: { borderRadius: r.pill },
+  section: { display: 'flex', flexDirection: 'column', gap: '0.5rem' },
+  sectionHead: { margin: 0, paddingInline: '1rem', color: c.muted },
+  // Kartu padat (bukan kaca): permukaan, garis rambut, bayangan lembut. Garis antarbaris menjorok 16px dari kiri.
+  card: {
+    overflow: 'hidden',
+    borderRadius: r.card,
+    borderWidth: 1,
+    borderStyle: 'solid',
+    borderColor: c.hairline,
+    backgroundColor: colorVars['--color-background-surface'], // putih di terang, permukaan terangkat di gelap
+    paddingInlineStart: '1rem',
   },
-  rowLabel: { fontSize: 13, color: colorVars['--color-text-secondary'] },
-  rowBody: { display: 'flex', alignItems: 'center', gap: spacingVars['--spacing-3'], minWidth: 0 },
+  row: {
+    display: 'flex',
+    flexWrap: { default: 'nowrap', [mq.phone]: 'wrap' },
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    columnGap: '1rem',
+    rowGap: '0.5rem',
+    minHeight: '3rem',
+    paddingBlock: '0.75rem',
+    paddingInlineEnd: '1rem',
+    borderTopWidth: { default: 1, ':first-child': 0 },
+    borderTopStyle: 'solid',
+    borderTopColor: c.hairline,
+  },
+  rowBlock: { alignItems: 'flex-start' },
+  blockBody: { display: 'block', flex: '1 1 100%' },
+  labelCol: { display: 'flex', minWidth: 0, flex: '1 1 12rem', flexDirection: 'column', gap: '0.125rem' },
+  rowBody: { display: 'flex', flexShrink: 0, maxWidth: '100%', alignItems: 'center', justifyContent: 'flex-end', gap: '0.75rem', minWidth: 0 },
+  link: {
+    color: c.fg,
+    textDecorationLine: 'none',
+    cursor: 'pointer',
+    backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface2 } },
+    outlineStyle: { default: null, ':focus-visible': 'solid' },
+    outlineWidth: { default: null, ':focus-visible': 2 },
+    outlineOffset: { default: null, ':focus-visible': -2 },
+    outlineColor: { default: null, ':focus-visible': c.accent },
+  },
   perms: {
-    display: 'grid', gridTemplateColumns: { default: '1fr 1fr', [mq.phone]: '1fr' }, gap: spacingVars['--spacing-2'],
-    margin: 0, listStyle: 'none', paddingBlockEnd: spacingVars['--spacing-4'], paddingInlineStart: { default: 212, [mq.phone]: spacingVars['--spacing-4'] }, paddingInlineEnd: spacingVars['--spacing-4'],
+    display: 'grid', gridTemplateColumns: { default: '1fr 1fr', [mq.phone]: '1fr' }, gap: '0.5rem',
+    margin: 0, listStyle: 'none', paddingBlock: '0.75rem', paddingInlineEnd: '1rem',
+    borderTopWidth: 1, borderTopStyle: 'solid', borderTopColor: c.hairline,
   },
 })
