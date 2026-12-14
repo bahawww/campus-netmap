@@ -29,9 +29,10 @@ const FIGURES = {
 export type FigureName = keyof typeof FIGURES
 
 // surface: latar tempat figur duduk (plate harus sama dengan permukaan di belakangnya). page: 200px di halaman penuh, 160px di panel.
-export function EmptyFigure({ name, label, page = false, surface }: { name: FigureName; label: string; page?: boolean; surface?: string }) {
+// wideOnly: sembunyi di layar < 700px, untuk panel yang jadi lembar bawah pendek di ponsel (figur mendorong teks ke luar pandangan).
+export function EmptyFigure({ name, label, page = false, surface, wideOnly = false }: { name: FigureName; label: string; page?: boolean; surface?: string; wideOnly?: boolean }) {
   const Figure = FIGURES[name]
-  const box = stylex.props(s.box, page ? s.page : s.panel)
+  const box = stylex.props(s.box, page ? s.page : s.panel, wideOnly && s.wideOnly)
   const style = surface ? ({ '--hairline-plate': surface } as CSSProperties) : undefined
   return (
     <div role="img" aria-label={label} {...box} style={{ ...box.style, ...style }}>
@@ -47,4 +48,5 @@ const s = stylex.create({
   page: { width: '12.5rem' },
   panel: { width: '10rem' },
   full: { width: '100%', height: '100%' },
+  wideOnly: { display: { default: null, '@media (width < 700px)': 'none' } },
 })
