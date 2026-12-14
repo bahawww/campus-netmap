@@ -173,7 +173,7 @@ export function buildLabels3d(items: readonly Label3dSource[], pal: MapPalette, 
 const makeLabelEl = (l: Label3d): HTMLDivElement => {
   const el = document.createElement('div')
   el.textContent = l.text
-  el.style.fontFamily = 'var(--font-sans, "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif)'
+  el.style.fontFamily = 'var(--font-sans, -apple-system, BlinkMacSystemFont, "Inter Variable", system-ui, sans-serif)'
   el.style.fontSize = l.room ? '10px' : '11px'
   el.style.fontWeight = l.room ? '600' : '700'
   if (l.dim) el.style.opacity = '0.55'

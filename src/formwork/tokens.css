@@ -221,24 +221,24 @@
 
 /* Nilai skala app sebagai variabel biasa. Dibaca src/styles/ui.ts dan kit.ts. */
 :root {
-  --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter Variable", "Segoe UI Variable", Roboto, system-ui, sans-serif;
+  --font-mono: "SF Mono", "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-weight-body: 400;
   --font-weight-title: 600;
   --font-weight-figure: 700;
   --text-micro: 11px;
   --text-micro--line-height: 14px;
-  --text-caption: 12px;
-  --text-caption--line-height: 16px;
-  --text-body: 13px;
+  --text-caption: 13px;
+  --text-caption--line-height: 18px;
+  --text-body: 14px;
   --text-body--line-height: 20px;
-  --text-body-lg: 13px;
-  --text-body-lg--line-height: 20px;
-  --text-title: 16px;
+  --text-body-lg: 15px;
+  --text-body-lg--line-height: 22px;
+  --text-title: 17px;
   --text-title--line-height: 22px;
-  --text-title--letter-spacing: -0.01em;
-  --text-page: 20px;
-  --text-page--line-height: 28px;
+  --text-title--letter-spacing: -0.015em;
+  --text-page: 28px;
+  --text-page--line-height: 34px;
   --text-page--letter-spacing: -0.02em;
   --text-value: 28px;
   --text-value--line-height: 32px;
@@ -248,6 +248,9 @@
   --text-wall--letter-spacing: -0.025em;
   --radius-chip: 4px;
   --radius-frame: var(--radius-card);
+}
+@media (width < 40rem) {
+  :root { --text-page: 30px; --text-page--line-height: 36px; }
 }
 
 
