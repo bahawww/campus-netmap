@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef } from 'react'
 import { create } from 'zustand'
 import { Button } from '@astryxdesign/core/Button'
 import { useToast, type ToastOptions as AstryxToastOptions } from '@astryxdesign/core/Toast'
+import { usePhone } from './shell/phone'
 
 export type ToastTone = 'success' | 'error' | 'warning' | 'info'
 
@@ -13,7 +14,7 @@ export interface ToastAction {
 export interface ToastOptions {
   durationMs?: number
   action?: ToastAction
-  /** Lebih dari satu tombol (toast alarm kritis); toast seperti ini menetap sampai dipilih atau ditutup */
+  /** Lebih dari satu tombol; toast seperti ini menetap sampai dipilih atau ditutup */
   actions?: ToastAction[]
 }
 
@@ -67,13 +68,13 @@ export const toast = {
 }
 
 // Astryx hanya punya info dan error; success dan warning netral, nadanya dibawa teks dan ikon di pesan
-function toAstryx(t: ToastItem, hide: (id: number) => void): AstryxToastOptions {
+function toAstryx(t: ToastItem, hide: (id: number) => void, phone: boolean): AstryxToastOptions {
   const actions = t.actions ?? (t.action && [t.action])
-  const buttons = actions?.map((a) => <Button key={a.label} label={a.label} variant="ghost" size="sm" onClick={() => { a.onClick(); hide(t.id) }} />)
+  // Ponsel: tombol aksi setinggi target sentuh 44 px
+  const buttons = actions?.map((a) => <Button key={a.label} label={a.label} variant="ghost" size={phone ? 'lg' : 'sm'} onClick={() => { a.onClick(); hide(t.id) }} />)
   return {
-    // Dua tombol atau lebih diletakkan di bawah teks. Toast menetap (alarm kritis) memotong pesannya jadi satu baris (lengkap di title)
-    // supaya kotaknya pendek dan tidak menutup isi halaman lebih dari perlu
-    body: buttons && buttons.length > 1 ? <span data-sticky={t.durationMs === 0 || undefined} style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2, minWidth: 0, maxWidth: '100%' }}><span title={t.durationMs === 0 ? t.message : undefined} style={t.durationMs === 0 ? { maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } : undefined}>{t.message}</span><span style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>{buttons}</span></span> : t.message,
+    // Dua tombol atau lebih diletakkan di bawah teks; teks membungkus, tidak dipotong
+    body: buttons && buttons.length > 1 ? <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2, minWidth: 0, maxWidth: '100%' }}><span style={{ overflowWrap: 'anywhere' }}>{t.message}</span><span style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>{buttons}</span></span> : t.message,
     type: t.tone === 'error' ? 'error' : 'info',
     // Aksi tidak auto-hide: Astryx tidak menjeda timer saat hover/fokus, jadi tombol Urungkan/Coba lagi dibiarkan sampai dipilih atau ditutup
     isAutoHide: t.durationMs > 0 && !actions,
@@ -87,6 +88,7 @@ export function Toaster() {
   const items = useToastStore((s) => s.items)
   const dismiss = useToastStore((s) => s.dismiss)
   const showToast = useToast()
+  const phone = usePhone()
   // Penutup tiap toast Astryx, dicocokkan dengan id di store
   const closers = useRef(new Map<number, () => void>())
   // Hapus dari store dan peta bersamaan, supaya penutupan tidak dipanggil dua kali
@@ -101,9 +103,9 @@ export function Toaster() {
     }
     for (const t of items) {
       if (closers.current.has(t.id)) continue
-      closers.current.set(t.id, showToast(toAstryx(t, hide)))
+      closers.current.set(t.id, showToast(toAstryx(t, hide, phone)))
     }
-  }, [items, showToast, hide])
+  }, [items, showToast, hide, phone])
 
   return null
 }

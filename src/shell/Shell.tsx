@@ -44,8 +44,8 @@ import { CAMPUS, PRODUCT_NAME } from '../labels'
 import { useDataStore } from '../dataStore'
 import { createPortal } from 'react-dom'
 import { bp, c, motion, r } from '../styles/app.stylex'
-import { fw, t, u, withClass } from '../styles/ui'
-import { brandMarker } from './shell.stylex'
+import { fw, t, u } from '../styles/ui'
+import { brandMarker, mat } from './shell.stylex'
 import { Avatar } from '../account/Avatar'
 import { ROLE } from '../account/roles'
 import { useTheme, type ThemeMode } from '../theme'
@@ -53,6 +53,7 @@ import { useEditRail } from './editRail'
 import { usePhone } from './phone'
 import { NotificationBell } from './NotificationBell'
 import { BottomNav, isActive, subGroupFor, SubSwitch } from './BottomNav'
+import { CriticalAlarm } from './CriticalAlarm'
 
 // CommandPalette menarik yjs/editorStore: dimuat malas, di-prefetch saat idle dan saat Ctrl/Cmd+K pertama
 const loadPalette = () => import('../components/CommandPalette')
@@ -61,7 +62,7 @@ const CommandPalette = lazy(loadPalette)
 function PaletteFallback({ onText, onClose }: { onText: (t: string) => void; onClose: () => void }) {
   return (
     <div {...stylex.props(sh.overlay)}>
-      <div {...withClass('nm-map-float', stylex.props(sh.palBox))}>
+      <div {...stylex.props(sh.palBox)}>
         <input
           // native: kolom isian fallback sementara, harus ringan selama chunk palette dimuat
           autoFocus
@@ -152,7 +153,15 @@ function NavSections() {
                 label={item.label}
                 icon={(
                   <span {...stylex.props(sh.rel, sh.inlineFlex)}>
-                    <Icon aria-hidden="true" {...stylex.props(sh.sz20)} />
+                    <Icon aria-hidden="true" {...stylex.props(sh.sz18)} />
+                    {isCollapsed && n > 0 && (
+                      <span aria-hidden="true" {...stylex.props(t.micro, sh.railBadge)}>{badge}</span>
+                    )}
+                  </span>
+                )}
+                selectedIcon={(
+                  <span {...stylex.props(sh.rel, sh.inlineFlex, sh.accent)}>
+                    <Icon aria-hidden="true" {...stylex.props(sh.sz18)} />
                     {isCollapsed && n > 0 && (
                       <span aria-hidden="true" {...stylex.props(t.micro, sh.railBadge)}>{badge}</span>
                     )}
@@ -161,18 +170,18 @@ function NavSections() {
                 isSelected={isActive(path, item.href)}
                 aria-label={n > 0 ? `${item.label}, ${n} terbuka` : count > 0 ? `${item.label}, ${count}` : undefined}
                 endContent={n > 0
-                  ? <Badge variant="error" label={badge} />
+                  ? <span {...stylex.props(sh.capsule)}>{badge}</span>
                   : count > 0 ? <span {...stylex.props(t.caption, sh.count)}>{count}</span> : undefined}
                 onClick={spa}
               />
             )
           })}
           {gi === NAV_GROUPS.length - 1 && role === 'admin' && (
-            <SideNavItem href="/akses" label="Akses" icon={<Users aria-hidden="true" {...stylex.props(sh.sz20)} />} isSelected={isActive(path, '/akses')} onClick={spa} />
+            <SideNavItem href="/akses" label="Akses" icon={<Users aria-hidden="true" {...stylex.props(sh.sz18)} />} selectedIcon={<Users aria-hidden="true" {...stylex.props(sh.sz18, sh.accent)} />} isSelected={isActive(path, '/akses')} onClick={spa} />
           )}
           {gi === NAV_GROUPS.length - 1 && role === null && (
             <div aria-hidden="true" inert {...stylex.props(sh.hidden)}>
-              <SideNavItem href="/akses" label="Akses" icon={<Users aria-hidden="true" {...stylex.props(sh.sz20)} />} />
+              <SideNavItem href="/akses" label="Akses" icon={<Users aria-hidden="true" {...stylex.props(sh.sz18)} />} />
             </div>
           )}
         </SideNavSection>
@@ -187,7 +196,7 @@ function BrandToggle({ railed, disabled, onToggle }: { railed: boolean; disabled
   const act = railed ? 'Lebarkan sidebar' : 'Ciutkan sidebar'
   const Panel = railed ? PanelLeftOpen : PanelLeftClose
   return (
-    <div {...stylex.props(sh.brandBar, u.ruleR)} style={{ width: railed ? SIDE_RAIL : SIDE_OPEN }}>
+    <div {...stylex.props(sh.brandBar)} style={{ width: railed ? SIDE_RAIL : SIDE_OPEN }}>
       <Tooltip content={`${act} (${TOGGLE_KEY})`}>
         <button
           // native: tombol logo berpindah ikon saat hover (marker grup), bukan tombol aksi biasa
@@ -205,8 +214,8 @@ function BrandToggle({ railed, disabled, onToggle }: { railed: boolean; disabled
           </span>
           {!railed && (
             <span {...stylex.props(sh.brandText)}>
-              <span {...stylex.props(u.truncate, fw.title, t.body, sh.fg)}>{PRODUCT_NAME}</span>
-              <span {...stylex.props(u.truncate, t.caption, sh.muted)}>{CAMPUS.short}</span>
+              <span {...stylex.props(sh.brandName)}>{PRODUCT_NAME}</span>
+              <span {...stylex.props(sh.brandSub)}>{CAMPUS.short}</span>
             </span>
           )}
         </button>
@@ -224,10 +233,10 @@ function TopSearch({ onOpen }: { onOpen: () => void }) {
       aria-label={`Cari atau lompat (${SHORTCUT})`}
       title={`Cari halaman, perangkat, atau alarm (${SHORTCUT})`}
       onClick={onOpen}
-      {...stylex.props(t.caption, sh.topSearch, sh.colorsFast, sh.ring)}
+      {...stylex.props(sh.topSearch, sh.colorsFast, sh.ring)}
     >
       <Search aria-hidden="true" {...stylex.props(sh.icon16)} />
-      <span {...stylex.props(u.truncate, sh.searchText)}>Cari halaman, perangkat, atau alarm</span>
+      <span {...stylex.props(sh.searchText)}>Cari halaman, perangkat, atau alarm</span>
       <Kbd keys="mod+k" />
     </button>
   )
@@ -493,7 +502,7 @@ function ThemeCycle() {
         <IconButton
           label={`Tema: ${THEME_NAME[mode]}. Klik untuk ganti`}
           variant="ghost"
-          size="md"
+          size="lg"
           icon={<I aria-hidden="true" {...stylex.props(sh.sz16)} />}
           onClick={cycle}
         />
@@ -510,7 +519,9 @@ function ThemeToggle() {
   const I = dark ? Sun : Moon
   return (
     <Tooltip content={label}>
-      <IconButton label={label} variant="secondary" size="md" icon={<I aria-hidden="true" {...stylex.props(sh.sz16)} />} onClick={() => setMode(dark ? 'light' : 'dark')} />
+      <span {...stylex.props(sh.circle)}>
+        <IconButton label={label} variant="ghost" size="sm" icon={<I aria-hidden="true" {...stylex.props(sh.sz18)} />} onClick={() => setMode(dark ? 'light' : 'dark')} />
+      </span>
     </Tooltip>
   )
 }
@@ -661,6 +672,7 @@ export function ShellFrame({ children }: { children: ReactNode }) {
             topNav={(
               <TopNav
                 label="Navigasi utama"
+                xstyle={sh.topBar}
                 style={phone ? undefined : { padding: 0, paddingInlineEnd: 16 }}
                 heading={phone
                   ? <span {...stylex.props(u.truncate, fw.title, t.body, sh.minW0, sh.fg)}>{page ?? PRODUCT_NAME}</span>
@@ -695,9 +707,9 @@ export function ShellFrame({ children }: { children: ReactNode }) {
                         aria-label={`Cari cepat (${SHORTCUT})`}
                         title={`Cari perangkat, gedung, halaman (${SHORTCUT})`}
                         onClick={openPalette}
-                        {...stylex.props(t.caption, sh.phoneSearch, sh.colorsFast, sh.ring)}
+                        {...stylex.props(sh.phoneSearch, sh.colorsFast, sh.ring)}
                       >
-                        <Search aria-hidden="true" {...stylex.props(sh.icon16)} />
+                        <Search aria-hidden="true" {...stylex.props(sh.sz18)} />
                         <span {...stylex.props(sh.hideMd)}>Cari atau tekan</span>
                         <span {...stylex.props(sh.hideMd)}><Kbd keys="mod+k" /></span>
                       </button>
@@ -717,6 +729,7 @@ export function ShellFrame({ children }: { children: ReactNode }) {
             sideNav={(
               <SideNav
                 style={{ width: railed ? SIDE_RAIL : SIDE_OPEN }}
+                xstyle={sh.sideBar}
                 collapsible={{ isCollapsed: railed, onCollapsedChange: (v) => { if (!editing) setCollapsed(v) }, hasButton: false }}
               >
                 <NavSections />
@@ -732,6 +745,8 @@ export function ShellFrame({ children }: { children: ReactNode }) {
                 <div data-toprow {...stylex.props(sh.topRow, bleed ? sh.topRowBleed : sh.topRowGap, bleed && u.ruleB)}>
                   <StatusPill />
                   <span {...stylex.props(sh.grow)} />
+                  <CriticalAlarm />
+                  <span {...stylex.props(sh.grow)} />
                   <span ref={setActionsEl} data-actions {...stylex.props(sh.actions)} />
                 </div>
               )}
@@ -740,6 +755,8 @@ export function ShellFrame({ children }: { children: ReactNode }) {
             </div>
           </AppShell>
         </div>
+        {/* Ponsel: kartu alarm kritis di alur normal tepat di atas navbar bawah, jadi tidak menutupi isi */}
+        {phone && <CriticalAlarm />}
         {!phoneEditing && <BottomNav />}
       </div>
 
@@ -770,57 +787,68 @@ const sh = stylex.create({
   minW0: { minWidth: 0 },
   grow: { flex: 1 },
   sz16: { width: '1rem', height: '1rem' },
-  sz20: { width: '1.25rem', height: '1.25rem' },
+  sz18: { width: '1.125rem', height: '1.125rem' },
+  accent: { color: c.accent },
+  // Tombol ikon bundar 32 px (44 px di layar sentuh): tema, lonceng, cari ponsel
+  circle: { display: 'inline-flex', borderRadius: r.pill, overflow: 'hidden' },
+  // Bilah atas: pekat dengan garis rambut bawah; sidebar: permukaan pekat dengan garis rambut kanan
+  topBar: { backgroundColor: mat.barBg, borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: mat.hairline },
+  sideBar: { backgroundColor: mat.barBg, borderRightWidth: 1, borderRightStyle: 'solid', borderRightColor: mat.hairline },
+  // Jumlah alarm: kapsul merah kecil, angka tabular
+  capsule: { display: 'inline-grid', placeItems: 'center', minWidth: 18, height: 18, boxSizing: 'border-box', paddingInline: 5, borderRadius: r.pill, backgroundColor: c.errorFill, color: c.onFill, fontSize: 11, lineHeight: '18px', fontWeight: 600, fontVariantNumeric: 'tabular-nums' },
   icon16: { width: '1rem', height: '1rem', flexShrink: 0 },
   hideSm: { display: { default: null, [bp.maxSm]: 'none' } },
   hideMd: { display: { default: null, [bp.maxMd]: 'none' } },
   showSmOnly: { display: { default: null, [bp.sm]: 'none' } },
-  overlay: { position: 'fixed', inset: 0, zIndex: 50, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', backgroundColor: 'color-mix(in oklab, var(--color-ink) 40%, transparent)', paddingInline: '1rem', paddingTop: '15vh' },
-  palBox: { width: '100%', maxWidth: '32rem', padding: '1rem' },
+  overlay: { position: 'fixed', inset: 0, zIndex: 50, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', backgroundColor: 'color-mix(in srgb, black 24%, transparent)', paddingInline: '1rem', paddingTop: '15vh' },
+  palBox: { width: '100%', maxWidth: '40rem', padding: '0.75rem', boxSizing: 'border-box', borderRadius: mat.radiusCard, borderWidth: 1, borderStyle: 'solid', borderColor: mat.hairline, backgroundColor: mat.card, boxShadow: mat.shadowFloat },
   palInput: {
     height: '2.5rem',
     width: '100%',
-    borderRadius: r.ctl,
-    borderWidth: 1,
-    borderStyle: 'solid',
-    borderColor: c.borderStrong,
-    backgroundColor: c.bg,
+    boxSizing: 'border-box',
+    borderRadius: mat.radiusCtl,
+    borderWidth: 0,
+    backgroundColor: mat.fieldFill,
     paddingInline: '0.75rem',
     color: c.fg,
     minHeight: { default: null, [bp.coarse]: '2.75rem' },
     '::placeholder': { color: c.subtle },
   },
-  railBadge: { position: 'absolute', top: '-0.375rem', left: '0.75rem', minWidth: '1rem', borderRadius: r.pill, backgroundColor: c.errorFill, paddingInline: '0.25rem', textAlign: 'center', lineHeight: '1rem', color: c.onFill, fontVariantNumeric: 'tabular-nums' },
+  railBadge: { position: 'absolute', top: '-0.375rem', left: '0.75rem', boxShadow: '0 0 0 2px var(--color-bg)', minWidth: '1rem', borderRadius: r.pill, backgroundColor: c.errorFill, paddingInline: '0.25rem', textAlign: 'center', lineHeight: '1rem', color: c.onFill, fontVariantNumeric: 'tabular-nums' },
   count: { color: c.muted, fontVariantNumeric: 'tabular-nums' },
   brandBar: { boxSizing: 'border-box', display: 'flex', height: '3.25rem', flexShrink: 0, alignItems: 'center', paddingInline: '0.5rem' },
-  brandBtn: { display: 'inline-flex', minWidth: 0, cursor: { default: 'pointer', ':disabled': 'default' }, alignItems: 'center', gap: '0.5rem', borderRadius: r.ctl, textAlign: 'left' },
-  brandHover: { backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surfaceAccent } } },
+  brandBtn: { display: 'inline-flex', minWidth: 0, cursor: { default: 'pointer', ':disabled': 'default' }, alignItems: 'center', gap: '0.625rem', borderRadius: mat.radiusCtl, textAlign: 'left' },
+  brandHover: { backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: mat.fieldFill } } },
+  brandName: { fontSize: 15, lineHeight: '18px', fontWeight: 600, letterSpacing: '-0.01em', color: c.fg, whiteSpace: 'nowrap' },
+  brandSub: { fontSize: 12, lineHeight: '16px', color: c.muted, whiteSpace: 'nowrap' },
   brandDisabled: {},
   brandRail: { width: '2.5rem', height: '2.5rem', justifyContent: 'center' },
   brandOpen: { padding: '0.25rem', paddingRight: '0.5rem' },
-  logoBox: { position: 'relative', display: 'inline-flex', width: '2rem', height: '2rem', flexShrink: 0, alignItems: 'center', justifyContent: 'center', color: c.accent },
-  logo: { width: '2rem', height: '2rem', transitionProperty: 'opacity', transitionDuration: motion.fast },
+  logoBox: { position: 'relative', display: 'inline-flex', width: '1.75rem', height: '1.75rem', flexShrink: 0, alignItems: 'center', justifyContent: 'center', color: c.accent },
+  logo: { width: '1.75rem', height: '1.75rem', transitionProperty: 'opacity', transitionDuration: motion.fast },
   logoHide: { opacity: { default: null, [stylex.when.ancestor(':hover', brandMarker)]: { default: null, [bp.hover]: 0 }, [stylex.when.ancestor(':focus-visible', brandMarker)]: 0 } },
   panelIcon: { position: 'absolute', width: '1.25rem', height: '1.25rem', opacity: { default: 0, [stylex.when.ancestor(':hover', brandMarker)]: { default: 0, [bp.hover]: 1 }, [stylex.when.ancestor(':focus-visible', brandMarker)]: 1 }, transitionProperty: 'opacity', transitionDuration: motion.fast },
   brandText: { display: 'flex', minWidth: 0, flexDirection: 'column' },
+  // Kolom cari gaya iOS: isian abu lembut tanpa bingkai, sudut 10 px
   topSearch: {
     display: 'flex',
     height: '2.25rem',
-    width: '24rem',
+    width: '26rem',
     maxWidth: '100%',
     cursor: 'pointer',
     alignItems: 'center',
     gap: '0.5rem',
-    borderRadius: r.ctl,
-    borderWidth: 1,
-    borderStyle: 'solid',
-    borderColor: { default: c.border, ':hover': { default: null, [bp.hover]: c.borderStrong } },
-    backgroundColor: c.surface,
-    paddingRight: '0.5rem',
-    paddingLeft: '0.625rem',
+    borderRadius: mat.radiusCtl,
+    borderWidth: 0,
+    backgroundColor: mat.fieldFill,
+    paddingRight: '0.375rem',
+    paddingLeft: '0.75rem',
+    fontSize: 14,
     color: { default: c.muted, ':hover': { default: null, [bp.hover]: c.fg } },
   },
-  searchText: { minWidth: 0, flex: 1, textAlign: 'left' },
+  // Placeholder utuh satu baris (tanpa potong kata); kolom 26rem cukup untuk teks dan Kbd
+  searchText: { flex: 1, textAlign: 'left', whiteSpace: 'nowrap' },
+  // Ponsel: lingkaran ikon seperti lonceng dan avatar; tablet (md+): kolom cari gaya iOS
   phoneSearch: {
     display: 'inline-flex',
     height: { default: '2rem', [bp.coarse]: '2.75rem' },
@@ -831,11 +859,10 @@ const sh = stylex.create({
     alignItems: 'center',
     justifyContent: { default: null, [bp.maxMd]: 'center' },
     gap: '0.5rem',
-    borderRadius: r.ctl,
-    borderWidth: 1,
-    borderStyle: 'solid',
-    borderColor: { default: c.border, ':hover': { default: null, [bp.hover]: c.borderStrong } },
-    backgroundColor: c.surface,
+    borderRadius: { default: mat.radiusCtl, [bp.maxMd]: r.pill },
+    borderWidth: 0,
+    fontSize: 14,
+    backgroundColor: { default: mat.fieldFill, [bp.maxMd]: { default: 'transparent', ':active': mat.fieldFill } },
     paddingRight: { default: '0.5rem', [bp.maxMd]: 0 },
     paddingLeft: { default: '0.625rem', [bp.maxMd]: 0 },
     color: { default: c.muted, ':hover': { default: null, [bp.hover]: c.fg } },
