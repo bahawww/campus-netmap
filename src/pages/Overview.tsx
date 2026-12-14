@@ -20,7 +20,7 @@ import { useOverview } from '../overviewHooks'
 import Shell from '../shell/Shell'
 import { PageHeader } from '../components/PageHeader'
 import { Panel, RouterLink } from '../components/Panel'
-import { num, pct } from '../format'
+import { num, pct, NONE } from '../format'
 import { EmptyFigure } from '../components/EmptyFigure'
 import { GroupList, GroupRow, KpiTiles, dash, type Kpi } from './dashUi'
 
@@ -70,27 +70,27 @@ function OverviewKpis() {
       {
         id: 'online',
         label: 'Perangkat normal',
-        value: p === null ? '—' : pct(p, Number.isInteger(p) ? 0 : 1),
+        value: p === null ? NONE : pct(p, Number.isInteger(p) ? 0 : 1),
         note: cn ? (cn.monitored ? `${num(cn.up)} dari ${num(cn.monitored)} terpantau` : 'Belum ada perangkat dipantau') : 'Memuat…',
       },
       {
         id: 'down',
         label: 'Mati',
-        value: cn ? num(cn.down) : '—',
+        value: cn ? num(cn.down) : NONE,
         tone: cn?.down ? 'down' : undefined,
         note: cn ? (cn.down ? 'Perangkat tidak merespons ping' : 'Semua perangkat terpantau merespons') : 'Memuat…',
       },
       {
         id: 'check',
         label: 'Peringatan',
-        value: ov ? num(check) : '—',
+        value: ov ? num(check) : NONE,
         tone: check ? 'warn' : undefined,
         note: 'Anomali atau latensi di atas target',
       },
       {
         id: 'twin',
         label: 'Gedung',
-        value: data ? num(data.buildings.length) : '—',
+        value: data ? num(data.buildings.length) : NONE,
         note: data ? `${num(floors)} lantai, ${num(data.rooms.features.length)} ruangan, ${num(data.devices.features.length)} perangkat` : 'Memuat…',
       },
     ]

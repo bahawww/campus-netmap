@@ -80,7 +80,7 @@ describe('W6: pengguna & akun di dalam SPA', () => {
 
   it('semua Card di Akses polos', () => {
     const cards = [...stripComments(accessSrc).matchAll(/<Card\b[^>]*>/g)].map((m) => m[0])
-    expect(cards.length).toBeGreaterThan(0)
+    // Panel lokal Akses tidak lagi memakai Card (overflow:clip memotong huruf kop); bila ada Card lagi, harus polos
     for (const c of cards) expect(c).toContain('variant="transparent"')
   })
 

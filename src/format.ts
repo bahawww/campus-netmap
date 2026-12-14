@@ -51,3 +51,6 @@ export function dateTime(t: number | Date, opts: Intl.DateTimeFormatOptions = { 
 
 /** Jam:menit 24 jam. */
 export const time = (t: number | Date) => dateTime(t, { hour: '2-digit', minute: '2-digit', hour12: false })
+
+/** Placeholder nilai yang tidak ada (tabel, kartu, KPI): satu karakter di semua halaman. */
+export const NONE = '—'

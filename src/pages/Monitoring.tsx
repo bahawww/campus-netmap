@@ -41,7 +41,7 @@ import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/Segme
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Table } from '@astryxdesign/core/Table'
 import { Text } from '@astryxdesign/core/Text'
-import { num, pct, unit, THIN_SP } from '../format'
+import { num, pct, unit, THIN_SP, NONE } from '../format'
 import { flatNote, hhmm } from '../availNote'
 import { Meta, Ticker } from '../components/Row'
 import { GroupList, GroupRow, KpiTiles, dash } from './dashUi'
@@ -140,7 +140,6 @@ const SEV_RANK = (s: string) => {
   return i < 0 ? 3 : i
 }
 
-const NONE = '—'
 const pctOf = (v: number | null | undefined) =>
   v === null || v === undefined ? NONE : pct(v * 100, v >= 0.9995 ? 0 : 1)
 

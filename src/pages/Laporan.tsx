@@ -28,7 +28,7 @@ import { KpiTiles, type Kpi } from './dashUi'
 import { EmptyFigure } from '../components/EmptyFigure'
 import { TableSkeleton } from '../components/Skeletons'
 import { toast } from '../toast'
-import { num, pct, unit, dateTime, formatDuration } from '../format'
+import { num, pct, unit, dateTime, formatDuration, NONE } from '../format'
 
 type SortDir = 'asc' | 'desc'
 
@@ -168,7 +168,6 @@ const CAMPUS = 'kampus' // kunci seleksi untuk laporan seluruh kampus
 const keyOf = (r: Row) => r.id || 'tanpa-gedung'
 const FMT_OPTS = { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' } as const
 const fmtDate = (t: number | Date) => dateTime(t, FMT_OPTS)
-const NONE = '—' // nilai tidak ada, sama di tabel, kartu, dan KPI
 const pctOf = (v: number | null, d = 2) => (v === null ? NONE : pct(v, d))
 // Uptime tampil 2 desimal; di bawah target dibulatkan ke bawah agar 99,996 tidak tercetak "100,00 %" di samping "Di bawah target".
 // Presisi ekspor (CSV/PDF) tidak ikut berubah.
