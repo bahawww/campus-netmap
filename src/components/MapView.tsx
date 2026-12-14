@@ -111,7 +111,7 @@ export default function MapView({
   noPopup?: boolean // detail sudah ada di kartu kanan: peta tidak perlu gelembung kedua
   initialCamera?: { center: [number, number]; zoom?: number; pitch?: number; bearing?: number } // kamera awal dari URL (/digital-twin?lat=&lng=&z=&p=&br=)
   initialTwin?: Partial<TwinViewState> // state tampilan 3D awal dari URL
-  onDeviceDetail?: (id: string) => void // tautan "Buka detail perangkat" di popup
+  onDeviceDetail?: (id: string) => void // tautan "Buka halaman perangkat" di popup
   padLeft?: number // lebar panel melayang di kiri (px): pusat kamera digeser ke area peta yang terlihat
   padRight?: number // lebar kartu inspektur di kanan (px), 0 bila tersembunyi
   ctlInset?: number // editor desktop: jarak kanan kontrol kamera (px), default padRight
@@ -1676,12 +1676,12 @@ export default function MapView({
             {onOpenDetail && detailCta !== 'none' && (
               // native: tautan-tombol kecil di dalam popup peta (MapLibre), responsif lewat gaya tampilan
               <button type="button" {...stylex.props(s.cta, t.micro, fw.title, ctaDisplay)} onClick={onOpenDetail}>
-                Lihat detail →
+                Lihat detail <ChevronRight aria-hidden size={16} {...stylex.props(s.noShrink)} />
               </button>
             )}
             {onDeviceDetail && (
               <a href={`/perangkat/${encodeURIComponent(selected.properties.id)}`} onClick={(e) => { if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); onDeviceDetail(selected.properties.id) }} {...stylex.props(s.cta, t.micro, fw.title, s.ctaLink)}>
-                Buka detail perangkat <ChevronRight aria-hidden size={16} {...stylex.props(s.noShrink)} />
+                Buka halaman perangkat <ChevronRight aria-hidden size={16} {...stylex.props(s.noShrink)} />
               </a>
             )}
           </Popup>
@@ -1795,7 +1795,8 @@ const s = stylex.create({
   popMeta: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: '0.5rem', rowGap: '0.125rem' },
   code: { fontFamily: 'var(--font-mono)', color: c.muted, fontVariantNumeric: 'tabular-nums' },
   cta: {
-    marginTop: '0.375rem', cursor: 'pointer', alignItems: 'center', gap: '0.25rem', color: c.accent,
+    marginTop: '0.25rem', cursor: 'pointer', alignItems: 'center', gap: '0.25rem', color: c.accent, minHeight: { default: null, [bp.coarse]: '2.75rem' },
+    padding: 0, borderWidth: 0, backgroundColor: 'transparent', textAlign: 'start',
     textDecorationLine: { default: null, ':hover': { default: null, [bp.hover]: 'underline' } },
   },
   ctaLink: { display: 'flex' },

@@ -30,8 +30,11 @@ test('cari perangkat lalu tampil di peta', async ({ page }) => {
   const hit = page.locator('[id^="search-hit-"]').filter({ hasText: 'AP 6' }).filter({ hasText: '10.0.1.20' })
   await expect(hit).toHaveCount(1)
   await hit.click()
-  // Ponsel: popup peta menampilkan nama perangkat terpilih. Desktop: satu kartu detail menggantikan popup (Digital twin R)
-  await expect(isMobile(page) ? page.locator('.maplibregl-popup') : page.getByRole('region', { name: 'Detail perangkat' })).toContainText('AP 6')
+  // Satu tempat detail, tanpa gelembung kedua: desktop kartu kanan, ponsel inspektor di lembar (popup tertutup kolom kontrol kanan)
+  if (isMobile(page)) {
+    await expect(page.getByRole('heading', { name: 'AP 6', exact: true }).filter({ visible: true })).toBeVisible()
+    await expect(page.locator('.maplibregl-popup')).toHaveCount(0)
+  } else await expect(page.getByRole('region', { name: 'Detail perangkat' })).toContainText('AP 6')
 })
 
 test('cari tanpa hasil: judul kosong langsung terlihat, figur hanya di layar lebar', async ({ page }) => {
