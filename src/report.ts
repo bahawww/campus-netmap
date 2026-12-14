@@ -84,7 +84,7 @@ export function exportSlaCsv(rows: SlaCsvRow[], days: number, target: number) {
   const fix = (v: number | null, d: number) => (v === null ? '' : v.toFixed(d))
   const line = (r: SlaCsvRow, dev: boolean) => [r.building, dev ? r.name : '', fix(r.uptime, 3), fix(r.rtt, 1), r.incidents, Math.round(r.longestDown / 60_000), r.coverage.toFixed(1), r.uptime !== null && r.uptime < target ? 'Di bawah target' : ''].map(csvCell).join(',')
   const body = rows.flatMap((b) => [line(b, false), ...(b.devices ?? []).map((d) => line(d, true))])
-  const head = 'Gedung,Perangkat,Uptime (%),RTT rata-rata (ms),Insiden,Down terlama (menit),Cakupan data (%),Catatan'
+  const head = 'Gedung,Perangkat,Uptime (%),RTT rata-rata (ms),Insiden,Mati terlama (menit),Cakupan data (%),Catatan'
   download(new Blob(['\ufeff' + [head, ...body].join('\r\n')], { type: 'text/csv;charset=utf-8' }), `netmap-sla-${days}hari-${stamp()}.csv`)
 }
 
