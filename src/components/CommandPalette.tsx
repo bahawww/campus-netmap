@@ -29,7 +29,7 @@ import { editorActions } from '../editorActions'
 import { actionKbd } from '../editorKeys'
 import { useEditor } from '../editorStore'
 import { floorName } from '../dataUtil'
-import { alarmKindLabel, deviceTypeLabel, PAGES } from '../labels'
+import { alarmKindLabel, deviceTypeLabel, PAGES, STATUS_LABEL } from '../labels'
 import { effStatus, useLiveDevices, type St } from '../live'
 import { devicePath, navigate } from '../router'
 import { useTheme, type ThemeMode } from '../theme'
@@ -52,11 +52,11 @@ interface Aux {
 interface PaletteItem extends SearchableItem<Aux> {}
 
 const ST_TONE: Record<St, { tone: Tone; text: string }> = {
-  up: { tone: 'success', text: 'Normal' },
-  down: { tone: 'error', text: 'Mati' },
-  none: { tone: 'neutral', text: 'Tidak diketahui' },
+  up: { tone: 'success', text: STATUS_LABEL.up },
+  down: { tone: 'error', text: STATUS_LABEL.down },
+  none: { tone: 'neutral', text: STATUS_LABEL.unknown },
 }
-const MAINT_STATUS = { tone: 'neutral' as Tone, text: 'Pemeliharaan' }
+const MAINT_STATUS = { tone: 'neutral' as Tone, text: STATUS_LABEL.maintenance }
 const THEME_LABEL: Record<ThemeMode, string> = { system: 'Sistem', light: 'Terang', dark: 'Gelap' }
 const THEME_ICON: Record<ThemeMode, typeof Monitor> = { system: Monitor, light: Sun, dark: Moon }
 

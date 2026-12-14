@@ -7,8 +7,11 @@ export const PRODUCT_NAME = 'NetTwin Kampus'
 /** Kampus di data ini. Data belum mengenal banyak kampus: pemilih kampus di sidebar hanya berisi satu pilihan. */
 export const CAMPUS = { short: 'Polines', name: 'Politeknik Negeri Semarang' } as const
 
+/** Status perangkat: satu nama per status di semua layar (titik + kata). Jangan memakai online/offline/hidup/Perlu dicek. */
+export const STATUS_LABEL = { up: 'Normal', warning: 'Peringatan', down: 'Mati', unknown: 'Tanpa data', maintenance: 'Pemeliharaan' } as const
+
 /** Jenis gangguan alarm (kolom kind di server/alarms.ts). */
-const ALARM_KIND: Record<string, string> = { down: 'Mati', up: 'Normal', flap: 'Naik turun', latency: 'Latensi tinggi', loss: 'Paket hilang' }
+const ALARM_KIND: Record<string, string> = { down: STATUS_LABEL.down, up: STATUS_LABEL.up, flap: 'Naik turun', latency: 'Latensi tinggi', loss: 'Paket hilang' }
 export const alarmKindLabel = (kind: string | null | undefined) => (kind ? ALARM_KIND[kind] ?? sentence(kind) : 'Tidak diketahui')
 
 /** Halaman aplikasi: satu daftar untuk label, deskripsi pencarian cepat, dan judul tab. */

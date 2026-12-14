@@ -101,10 +101,11 @@ const s = stylex.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: '0.1875rem',
-    fontSize: 10,
+    // Label tab iOS 10 px; di layar < 350 px mengecil sedikit supaya "Pemantauan" tetap satu kata utuh, tidak patah di tengah
+    fontSize: 'clamp(9px, 2.85vw, 10px)',
     lineHeight: '12px',
     fontWeight: 500,
-    letterSpacing: '0.01em',
+    letterSpacing: { default: '0.01em', '@media (width < 350px)': '-0.01em' },
     textDecoration: 'none',
     transitionProperty: 'color',
     transitionDuration: motion.fast,
@@ -119,8 +120,9 @@ const s = stylex.create({
   linkOn: { color: c.accent, fontWeight: 600 },
   linkOff: { color: { default: c.muted, ':active': c.fg } },
   icon: { position: 'relative', display: 'grid', placeItems: 'center', width: '1.5rem', height: '1.5rem' },
-  iconSvg: { width: '1.375rem', height: '1.375rem' },
-  label: { maxWidth: '100%', paddingInline: 2, textAlign: 'center', overflowWrap: 'anywhere', position: { default: null, [bp.short]: 'absolute' }, width: { default: null, [bp.short]: 1 }, height: { default: null, [bp.short]: 1 }, padding: { default: null, [bp.short]: 0 }, margin: { default: null, [bp.short]: -1 }, overflow: { default: null, [bp.short]: 'hidden' }, clipPath: { default: null, [bp.short]: 'inset(50%)' }, whiteSpace: { default: null, [bp.short]: 'nowrap' }, borderWidth: { default: null, [bp.short]: 0 } },
+  // Ikon bilah tab 24 px (iOS)
+  iconSvg: { width: '1.5rem', height: '1.5rem' },
+  label: { maxWidth: '100%', paddingInline: 2, textAlign: 'center', overflowWrap: 'break-word', position: { default: null, [bp.short]: 'absolute' }, width: { default: null, [bp.short]: 1 }, height: { default: null, [bp.short]: 1 }, padding: { default: null, [bp.short]: 0 }, margin: { default: null, [bp.short]: -1 }, overflow: { default: null, [bp.short]: 'hidden' }, clipPath: { default: null, [bp.short]: 'inset(50%)' }, whiteSpace: { default: null, [bp.short]: 'nowrap' }, borderWidth: { default: null, [bp.short]: 0 } },
   // Kapsul merah kecil di kanan atas ikon, dengan cincin warna bilah supaya terpisah dari ikon
   count: { position: 'absolute', top: -4, left: '0.875rem', minWidth: 16, height: 16, boxSizing: 'border-box', borderRadius: r.pill, backgroundColor: c.errorFill, paddingInline: 4, textAlign: 'center', fontSize: 10, lineHeight: '16px', fontWeight: 600, color: c.onFill, fontVariantNumeric: 'tabular-nums', boxShadow: '0 0 0 2px var(--color-bg)' },
   subInset: { paddingInline: 'var(--split-x)', paddingTop: '0.75rem', paddingBottom: '0.25rem' },
