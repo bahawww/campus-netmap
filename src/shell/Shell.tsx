@@ -908,7 +908,7 @@ const sh = stylex.create({
   slotBleed: { height: { default: '100%', [bp.print]: 'auto' }, paddingInline: { default: null, [bp.print]: 0 }, paddingTop: { default: null, [bp.print]: 0 }, paddingBottom: { default: null, [bp.print]: 0 } },
   slotPad: { height: { default: null, [bp.print]: 'auto' }, paddingInline: { default: '1.25rem', [bp.sm]: '2rem', [bp.print]: 0 }, paddingTop: { default: '1rem', [bp.sm]: '1.5rem', [bp.print]: 0 }, paddingBottom: { default: '3rem', [bp.lg]: '2rem', [bp.print]: 0 } },
   topRow: { display: { default: 'flex', [bp.print]: 'none' }, minHeight: '2.5rem', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' },
-  topRowBleed: { flexShrink: 0, backgroundColor: colorVars['--color-background-surface'], paddingInline: '0.75rem', paddingBlock: '0.25rem' },
+  topRowBleed: { flexShrink: 0, backgroundColor: 'var(--color-bg)', paddingInline: '0.75rem', paddingBlock: '0.25rem' },
   topRowGap: { marginBottom: '1rem' },
   actions: { display: { default: 'flex', ':empty': 'none' }, flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' },
   fillWrap: { position: 'relative', minHeight: 0, flex: 1 },

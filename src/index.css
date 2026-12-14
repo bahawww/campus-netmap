@@ -112,3 +112,10 @@ form:tool-form-active {
     border-start-start-radius: var(--radius-page);
   }
 }
+
+/* Judul ala Apple: heading >= 20px semibold dengan tracking -0.02em; judul halaman 28px desktop, 30px ponsel
+   (tema Astryx mengembalikan ukuran bacaan dasar di layar sentuh < 1024px, jadi ponsel diatur di sini) */
+.astryx-heading:is(h1, h2) { letter-spacing: -0.02em; }
+@media (max-width: 1023.98px) {
+  [role='main'] h1.astryx-heading { font-size: 30px; line-height: 36px; }
+}

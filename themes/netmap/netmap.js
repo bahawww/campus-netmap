@@ -31,9 +31,9 @@ export const netmapTheme = {
     "--font-size-3xl": "1.8125rem",
     "--font-size-4xl": "2.1875rem",
     "--font-size-5xl": "2.625rem",
-    "--text-heading-1-size": "var(--font-size-2xl)",
+    "--text-heading-1-size": "28px",
     "--text-heading-1-weight": "600",
-    "--text-heading-1-leading": "1.3333",
+    "--text-heading-1-leading": "1.2143",
     "--text-heading-2-size": "var(--font-size-xl)",
     "--text-heading-2-weight": "600",
     "--text-heading-2-leading": "1.4",
@@ -383,8 +383,8 @@ export const netmapTheme = {
         "@dark": {
           "backgroundColor": "#0A84FF",
           ":hover": {
-            "backgroundColor": "#409CFF",
-            "color": "#FFFFFF"
+            "color": "#FFFFFF",
+            "backgroundColor": "#0077ED"
           }
         },
         ":hover": {}
@@ -394,13 +394,15 @@ export const netmapTheme = {
         "@light": {
           "backgroundColor": "#E8E8ED",
           ":hover": {
-            "backgroundColor": "#DCDCE1"
+            "backgroundColor": "#DCDCE1",
+            "color": "#1D1D1F"
           }
         },
         "@dark": {
           "backgroundColor": "#2C2C2E",
           ":hover": {
-            "backgroundColor": "#3A3A3C"
+            "backgroundColor": "#3A3A3C",
+            "color": "#F5F5F7"
           }
         },
         ":hover": {}
@@ -459,7 +461,8 @@ export const netmapTheme = {
     },
     "segmented-control-item": {
       "base": {
-        "--color-text-secondary": "light-dark(#5f5f63, #acacaf)"
+        "--color-text-secondary": "light-dark(#5f5f63, #acacaf)",
+        "paddingInline": "4px"
       },
       "size:sm": {
         "height": "calc(var(--size-element-sm) - 8px)"

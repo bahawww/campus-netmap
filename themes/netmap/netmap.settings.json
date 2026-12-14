@@ -360,15 +360,6 @@
       "mode": "dark"
     },
     {
-      "thing": "background-color",
-      "value": "#409CFF",
-      "source": "property",
-      "on": "button",
-      "when": "variant:primary",
-      "state": "hover",
-      "mode": "dark"
-    },
-    {
       "thing": "corners",
       "value": "pill",
       "source": "dial",
@@ -576,6 +567,49 @@
       "value": "#0A84FF33",
       "source": "token",
       "mode": "dark"
+    },
+    {
+      "thing": "--text-heading-1-size",
+      "value": "28px",
+      "source": "token"
+    },
+    {
+      "thing": "--text-heading-1-leading",
+      "value": "1.2143",
+      "source": "token"
+    },
+    {
+      "thing": "background-color",
+      "value": "#0077ED",
+      "source": "property",
+      "on": "button",
+      "when": "variant:primary",
+      "state": "hover",
+      "mode": "dark"
+    },
+    {
+      "thing": "color",
+      "value": "#1D1D1F",
+      "source": "property",
+      "on": "button",
+      "when": "variant:secondary",
+      "state": "hover",
+      "mode": "light"
+    },
+    {
+      "thing": "color",
+      "value": "#F5F5F7",
+      "source": "property",
+      "on": "button",
+      "when": "variant:secondary",
+      "state": "hover",
+      "mode": "dark"
+    },
+    {
+      "thing": "padding-inline",
+      "value": "4px",
+      "source": "property",
+      "on": "segmented-control-item"
     }
   ],
   "lifted": [],
