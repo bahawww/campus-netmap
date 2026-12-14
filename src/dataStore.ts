@@ -152,7 +152,7 @@ function logChanges() {
 // Data lama belum punya id ruangan/gedung atau denah gedung: lengkapi sebelum disemai ke dokumen bersama
 function normalize(b: unknown, rooms: Rooms, devices: Devices, links: Link[], doors: Doors, pins: SpatialPin[] = []): Data {
   const buildings: Building[] = Array.isArray(b) ? b : [b as Building] // format lama: satu gedung
-  const first = buildings[0].id
+  const first = buildings[0]?.id // kampus kosong (impor/seed tanpa gedung): tidak ada gedung bawaan
   rooms.features.forEach((f) => { f.properties.id ??= newId(); f.properties.building ??= first })
   devices.features.forEach((f) => { f.properties.building ??= first })
   // Level lantai berkas lama/manual bisa berlubang (0,2) atau tak urut: server menolak gedung yang levelnya bukan 0..n-1 (invarian 1),

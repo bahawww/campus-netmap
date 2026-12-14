@@ -17,6 +17,8 @@ import { useMapStore } from '../store'
 import { usePinUi } from '../pins'
 import { rectAround } from '../geo'
 import { Button } from '@astryxdesign/core/Button'
+import { EmptyState } from '@astryxdesign/core/EmptyState'
+import { EmptyFigure } from '../components/EmptyFigure'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { ToggleButton } from '@astryxdesign/core/ToggleButton'
 import { ConnectionStatus } from '../components/ConnectionStatus'
@@ -110,7 +112,7 @@ const styles = stylex.create({
   loader: { margin: 'auto', width: '100%', maxWidth: '28rem', padding: '1rem' },
   skelSide: { width: '20rem', borderRightWidth: 1, borderStyle: 'solid', borderColor: c.border, backgroundColor: c.bg, display: { default: null, [MOBILE]: 'none' } },
   skelMain: { flex: 1, backgroundColor: c.surface },
-  empty: { display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '1rem', color: c.muted },
+  empty: { display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 1, minHeight: 0, padding: '1rem' },
   side: {
     position: { default: 'relative', [WIDE]: 'absolute' },
     zIndex: 6,
@@ -770,14 +772,18 @@ function TwinBody() {
     return (
       <div {...stylex.props(t.body, styles.empty)}>
         <h1 {...stylex.props(u.srOnly)}>Digital twin jaringan kampus</h1>
-        <span>Belum ada gedung.</span>
-        <Button label="Buat gedung" variant="primary" onClick={() => useDataStore.getState().addBuilding('Gedung 1', rectAround([110.43417, -7.05281], 40, 30))} />
+        <EmptyState
+          icon={<EmptyFigure name="Terrain" label="Terrain: belum ada gedung" page />}
+          title="Belum ada gedung"
+          description="Buat gedung pertama, lalu gambar ruangan dan pasang perangkat di mode edit."
+          actions={<Button label="Buat gedung" variant="primary" onClick={() => useDataStore.getState().addBuilding('Gedung 1', rectAround([110.43417, -7.05281], 40, 30))} />}
+        />
       </div>
     )
   }
 
   const enterEdit = () => {
-    if (!buildingId) useMapStore.getState().setBuilding(data.buildings[0].id)
+    if (!buildingId && data.buildings[0]) useMapStore.getState().setBuilding(data.buildings[0].id)
     side.setHidden(false)
     side.setSheet((s) => (s === 'peek' ? 'half' : s))
     setEditing(true)
