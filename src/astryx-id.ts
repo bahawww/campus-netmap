@@ -2,6 +2,7 @@
 // Hanya kunci komponen yang dipakai aplikasi; placeholder {…} dan sintaks plural dipertahankan persis.
 export const idID: Record<string, string> = {
   '@astryx.alertDialog.cancel': 'Batal',
+  '@astryx.appShell.skipToContent': 'Lewati ke konten',
   '@astryx.banner.dismiss': 'Tutup',
   '@astryx.banner.collapse': 'Ciutkan',
   '@astryx.banner.expand': 'Perluas',

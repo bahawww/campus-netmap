@@ -715,7 +715,8 @@ export function ShellFrame({ children }: { children: ReactNode }) {
                         <span {...stylex.props(sh.hideTouch)}><Kbd keys="mod+k" /></span>
                       </button>
                     )}
-                    {phone && <StatusPill />}
+                    {/* Status koneksi di bilah atas (desktop dan ponsel): tidak pernah menggeser judul halaman saat muncul */}
+                    <StatusPill />
                     {/* Ponsel: slot actions halaman tetap terpasang tapi tersembunyi; di desktop slot ada di baris atas konten */}
                     {phone && <span ref={setActionsEl} {...stylex.props(sh.none)} />}
                     <span ref={setMobileActionsEl} {...stylex.props(sh.mobActions)} />
@@ -746,7 +747,6 @@ export function ShellFrame({ children }: { children: ReactNode }) {
               {/* Revisi desktop: baris atas konten memegang status Live dan aksi halaman (dulu di topbar) */}
               {!phone && (
                 <div data-toprow {...stylex.props(sh.topRow, bleed ? sh.topRowBleed : sh.topRowGap)}>
-                  <StatusPill />
                   <span {...stylex.props(sh.grow)} />
                   <span ref={setActionsEl} data-actions {...stylex.props(sh.actions)} />
                 </div>
@@ -890,7 +890,7 @@ const sh = stylex.create({
   pillErr: { color: { default: c.error, ':hover': { default: null, [bp.hover]: c.fg } } },
   rsv: { display: 'grid', '::after': { content: 'var(--rsv-label)', visibility: 'hidden', gridColumnStart: 1, gridRowStart: 1, display: { default: null, [bp.maxSm]: 'none' } } },
   cell: { gridColumnStart: 1, gridRowStart: 1 },
-  pop: { position: 'absolute', top: '100%', right: { default: 0, [bp.lg]: 'auto' }, left: { default: null, [bp.lg]: 0 }, zIndex: 40, marginTop: '0.5rem', width: '18rem', maxWidth: 'calc(100vw - 24px)', borderRadius: r.tile, borderWidth: 1, borderStyle: 'solid', borderColor: c.border, backgroundColor: c.bg, padding: '1rem', color: c.fg, boxShadow: `0 0 transparent, 0 0 transparent, 0 0 transparent, 0 0 transparent, ${r.float}` },
+  pop: { position: 'absolute', top: '100%', right: 0, zIndex: 40, marginTop: '0.5rem', width: '18rem', maxWidth: 'calc(100vw - 24px)', borderRadius: r.tile, borderWidth: 1, borderStyle: 'solid', borderColor: c.border, backgroundColor: c.bg, padding: '1rem', color: c.fg, boxShadow: `0 0 transparent, 0 0 transparent, 0 0 transparent, 0 0 transparent, ${r.float}` },
   popHead: { marginBottom: '0.75rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', paddingBottom: '0.5rem' },
   desc: { marginBottom: '0.75rem', color: c.muted },
   dl: { display: 'flex', flexDirection: 'column', gap: '0.5rem' },

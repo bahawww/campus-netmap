@@ -132,7 +132,7 @@ export function NotificationBell() {
   useEffect(() => startNotifications(), [])
   const label = unread ? `Notifikasi, ${unread} belum dibaca` : 'Notifikasi'
   const trigger = (
-    <span {...stylex.props(s.bell)}>
+    <span data-bell {...stylex.props(s.bell)}>
       <span {...stylex.props(s.circle)}>
         <IconButton label={label} variant="ghost" size={phone ? 'lg' : 'md'} icon={<Bell aria-hidden="true" {...stylex.props(s.bellIcon)} />} onClick={phone ? () => setOpen(true) : undefined} />
       </span>

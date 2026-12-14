@@ -33,8 +33,15 @@ export function CriticalAlarm() {
     seen.current = top.id
     setSaid(`Alarm kritis: ${top.title}`)
   }, [top])
-  // Alarm terakhir selesai: popover ikut tertutup supaya tidak terbuka lagi kosong
-  useEffect(() => { if (!top) setOpen(false) }, [top])
+  // Alarm terakhir selesai (Akui/Tunda): popover ikut tertutup; fokus yang jatuh ke <body> pindah ke lonceng, tetangga yang stabil
+  useEffect(() => {
+    if (top) return
+    setOpen(false)
+    requestAnimationFrame(() => {
+      if (document.activeElement && document.activeElement !== document.body) return
+      document.querySelector<HTMLElement>('[data-bell] button')?.focus()
+    })
+  }, [top])
 
   const status = <span role="status" {...stylex.props(u.srOnly)}>{said}</span>
   if (!top || editing) return status
