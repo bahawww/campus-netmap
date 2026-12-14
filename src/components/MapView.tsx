@@ -1,7 +1,7 @@
 import '../maplibreWorker' // harus sebelum peta dibuat; sengaja di sini agar maplibre tidak ikut entry
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Map, { Layer, Marker, Popup, Source, type MapLayerMouseEvent, type MapLayerTouchEvent, type MapRef } from 'react-map-gl/maplibre'
-import { ArrowLeft, ArrowRight, ChevronRight, Pause, Play, Wrench, X } from '../icons'
+import { ArrowLeft, ArrowRight, ChevronRight, House, Pause, Play, Wrench, X } from '../icons'
 import { MercatorCoordinate, type ExpressionSpecification, type FilterSpecification } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { useMapStore } from '../store'
@@ -51,11 +51,11 @@ import { planCorners, planUrl, shiftPlan, usePlan, usePlanUpload } from '../plan
 import UnderlayLayer from './UnderlayLayer'
 import OnionLayer from './OnionLayer'
 import * as stylex from '@stylexjs/stylex'
-import { bp, c, r } from '../styles/app.stylex'
-import { fw, t, u, withClass } from '../styles/ui'
+import { bp, c, motion, r } from '../styles/app.stylex'
+import { fw, t, u } from '../styles/ui'
+import { mf } from './mapFloat'
 import { kit } from '../styles/kit'
 import { IconButton } from '@astryxdesign/core/IconButton'
-import { ToggleButton } from '@astryxdesign/core/ToggleButton'
 import { floorLabel } from '../dataUtil'
 import { floorBelow } from '../dataFloor'
 import { MAP, resolveStoredColor } from '../mapPalette'
@@ -1329,35 +1329,36 @@ export default function MapView({
   return (
     <>
     {!preview && <>
-    <span style={ctlAt(0)} {...stylex.props(s.ctl, mobileEdit ? [s.ctlM, s.left3] : [s.right3, focusOn ? s.top9 : s.top3])}>
-      <IconButton label="Kembali ke kampus Polines" variant="secondary" size="lg" onClick={() => { if (!editing && buildingId) { skipFly.current = true; setBuilding('') } mapRef.current?.flyTo({ ...HOME, duration: 1200 }) }} icon={
-        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 11.5 12 4l9 7.5" /><path d="M5.5 10v9.5h5v-6h3v6h5V10" /></svg>
-      } />
-    </span>
-    <span style={ctlAt(46)} {...stylex.props(s.ctl, mobileEdit ? [s.ctlM, s.left15] : [s.right3, focusOn ? s.top82 : s.top145])}>
-      <IconButton label="Putar peta ke utara" variant="secondary" size="lg" onClick={() => mapRef.current?.easeTo({ bearing: 0, pitch: show3d ? PITCH_3D : 0, duration: 500 })} icon={
-        <svg viewBox="0 0 24 24" width="26" height="26" style={{ transform: `rotate(${-bearing}deg)`, transition: 'transform 0.1s' }}>
-        <circle cx="12" cy="12" r="10.5" fill="none" stroke="currentColor" strokeWidth="1.2" opacity="0.35" />
-        <path d="M12 3.5 15.2 12H8.8Z" fill={pal.sig.down} />
-        <path d="M12 20.5 8.8 12h6.4Z" fill={pal.sig.unknown} />
-        <circle cx="12" cy="12" r="1.2" fill={pal.surface.bg} />
-        <text x="12" y="2.9" textAnchor="middle" fontSize="5" fontWeight="700" fill="currentColor" stroke={pal.surface.bg} strokeWidth="0.8" paintOrder="stroke">N</text>
-      </svg>
-      } />
-    </span>
+    {/* Kontrol kamera: satu grup padat (rumah + kompas) dan tombol 3D terpisah di bawahnya, gaya Apple Maps */}
+    <div role="group" aria-label="Kontrol kamera" style={ctlAt(0)} {...stylex.props(s.ctl, mf.float, s.ctlGroup, mobileEdit ? [s.ctlM, s.left3, s.ctlRow] : [s.right3, focusOn ? s.top9 : s.top3])}>
+      {/* native: tombol bulat kontrol peta (ukuran dan permukaan sendiri), bukan tombol aksi form */}
+      <button type="button" aria-label="Kembali ke kampus Polines" title="Kembali ke kampus" {...stylex.props(s.ctlBtn)} onClick={() => { if (!editing && buildingId) { skipFly.current = true; setBuilding('') } mapRef.current?.flyTo({ ...HOME, duration: 1200 }) }}>
+        <House aria-hidden="true" size={20} strokeWidth={1.75} {...stylex.props(s.noShrink)} />
+      </button>
+      <span aria-hidden="true" {...stylex.props(s.ctlRule, mobileEdit && s.ctlRuleV)} />
+      <button type="button" aria-label="Putar peta ke utara" title="Putar ke utara" {...stylex.props(s.ctlBtn)} onClick={() => mapRef.current?.easeTo({ bearing: 0, pitch: show3d ? PITCH_3D : 0, duration: 500 })}>
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style={{ transform: `rotate(${-bearing}deg)`, transition: 'transform 0.1s' }}>
+          <path d="M12 3 15 12H9Z" fill={pal.sig.down} />
+          <path d="M12 21 9 12h6Z" fill="currentColor" opacity="0.35" />
+        </svg>
+      </button>
+    </div>
     {can3d && (
-      <span style={ctlAt(92)} {...stylex.props(s.ctl, s.ctl3d, mobileEdit ? [s.ctlM, s.left27] : [s.right3, s.top26])}>
-        <ToggleButton label="Tampilan gedung 3D" size="lg" isIconOnly icon={<span {...stylex.props(t.body, fw.title)}>{is3d ? '2D' : '3D'}</span>} isPressed={is3d} tooltip={is3d ? 'Tampilan 2D' : 'Tampilan gedung 3D'} onPressedChange={() => { set3d((v) => !v); setCablePopup(null); setHover(null); setHoverPtr(false); setHover3d(false); setHover3dDev(null); hoverDev.current = null; twin.setTraceSel(null) }} />
+      <span style={ctlAt(92)} {...stylex.props(s.ctl, mobileEdit ? [s.ctlM, s.left27] : [s.right3, focusOn ? s.top3dF : s.top26])}>
+        {/* native: sakelar bulat 2D/3D, satu keluarga dengan grup kontrol kamera */}
+        <button type="button" aria-pressed={is3d} aria-label="Tampilan gedung 3D" title={is3d ? 'Tampilan 2D' : 'Tampilan gedung 3D'} {...stylex.props(s.ctlBtn, mf.float, mf.press, s.ctlSolo, t.body, fw.title, is3d && s.ctlOn)} onClick={() => { set3d((v) => !v); setCablePopup(null); setHover(null); setHoverPtr(false); setHover3d(false); setHover3dDev(null); hoverDev.current = null; twin.setTraceSel(null) }}>
+          {is3d ? '2D' : '3D'}
+        </button>
       </span>
     )}
     {show3d && <Twin3dControls xstyle={s.twin3dPos} style={ctlRight && { right: ctlRight.right + 52, ...(ctlTop !== undefined && { top: ctlTop + 92 }) }} mobileOffsetTop={editing} mode={twin.mode} onMode={twin.setMode} explode={twin.explode} onExplode={(k) => twin.setExplode(k, false)} bookmarks={twin.bookmarks} onSave={twin.saveBookmark} onGo={twin.gotoBookmark} onRemove={twin.removeBookmark} onCapture={twin.captureView} orbiting={twin.orbiting} onOrbit={twin.toggleOrbit} section={twin.section} onSection={twin.setSection} onResetSection={twin.resetSection} rulerActive={twin.rulerActive} onRuler={twin.toggleRuler} tourActive={twin.tour.active} incidentCount={incidentStops.length} onTour={twin.toggleTour} />}
     {!preview && show3d && twin.hasPrevCam && !twin.tour.active && (
-      // native: tombol melayang kaca (nm-map-float) di atas peta, bukan tombol aksi form
+      // native: pil padat melayang di atas peta, bukan tombol aksi form
       <button
         type="button"
         onClick={twin.returnCamera}
         style={{ left: padLeft + 12 }}
-        {...withClass('nm-map-float nm-float-hover', stylex.props(s.back, t.caption, fw.title, editing ? s.backTopEdit : s.backTop))}
+        {...stylex.props(mf.float, mf.press, mf.pill, s.back, t.caption, fw.title, editing ? s.backTopEdit : s.backTop)}
         title="Kembali ke sudut kamera sebelumnya"
       >
         <ArrowLeft aria-hidden="true" size={16} {...stylex.props(s.noShrink)} />
@@ -1371,7 +1372,7 @@ export default function MapView({
         <div
           role="region"
           aria-label="Tur insiden 3D"
-          {...withClass('nm-map-float', stylex.props(s.tour, t.caption))}
+          {...stylex.props(mf.float, mf.pill, s.tour, t.caption)}
         >
           <span aria-hidden="true" {...stylex.props(s.tourDot, stop.status === 'down' ? s.dotDown : s.dotWarn)} />
           <span {...stylex.props(s.tourIdx, t.micro)}>{twin.tour.index + 1}/{twin.tour.stops.length}</span>
@@ -1717,7 +1718,20 @@ const s = stylex.create({
   left3: { left: '0.75rem' },
   left15: { left: '3.75rem' },
   left27: { left: '6.75rem' },
-  ctl3d: { display: 'inline-flex', borderRadius: r.ctl, backgroundColor: c.neutral },
+  top3dF: { top: '8rem' },
+  ctlGroup: { display: 'flex', flexDirection: 'column', alignItems: 'center', overflow: 'hidden', padding: 0, borderRadius: r.card },
+  ctlRow: { flexDirection: 'row' },
+  ctlRule: { alignSelf: 'stretch', height: 1, marginInline: '0.5rem', backgroundColor: c.border },
+  ctlRuleV: { height: 'auto', width: 1, marginInline: 0, marginBlock: '0.5rem' },
+  ctlBtn: {
+    display: 'grid', placeItems: 'center', padding: 0, borderWidth: 0, cursor: 'pointer',
+    width: { default: '2.5rem', [bp.coarse]: '2.75rem' }, height: { default: '2.5rem', [bp.coarse]: '2.75rem' },
+    color: c.fg, backgroundColor: { default: 'transparent', ':hover': { default: null, [bp.hover]: c.surface2 } },
+    transitionProperty: 'background-color, color', transitionDuration: motion.fast, transitionTimingFunction: motion.ease,
+    outlineStyle: { default: null, ':focus-visible': 'solid' }, outlineWidth: { default: null, ':focus-visible': 2 }, outlineColor: { default: null, ':focus-visible': c.accent }, outlineOffset: { default: null, ':focus-visible': -3 },
+  },
+  ctlSolo: { borderRadius: r.card, borderWidth: 1 },
+  ctlOn: { color: c.accent },
   back: {
     position: 'absolute', zIndex: 6, display: 'inline-flex', height: '2.25rem', cursor: 'pointer', alignItems: 'center', gap: '0.375rem', paddingInline: '0.75rem',
     color: c.fg,
