@@ -19,7 +19,6 @@ import {
 import { Badge } from '@astryxdesign/core/Badge'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
-import { Card } from '@astryxdesign/core/Card'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { FormLayout } from '@astryxdesign/core/FormLayout'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
@@ -36,6 +35,7 @@ import Shell from '../shell/Shell'
 import * as stylex from '@stylexjs/stylex'
 import { bp, c, r } from '../styles/app.stylex'
 import { fw, t, u as ux, withClass } from '../styles/ui'
+import { StatusText } from '../components/Panel'
 import { ListSkeleton, SplitBand, SplitEmpty, SplitOption, SplitPane } from '../components/SplitPane'
 import { ListRow, Meta } from '../components/Row'
 import { PageHeader } from '../components/PageHeader'
@@ -229,8 +229,7 @@ function submitUserForm(e: FormEvent<HTMLFormElement>, onDone: () => void) {
 function Panel({ title, subtitle, meta, children }: { title: string; subtitle?: string; meta?: ReactNode; children: ReactNode }) {
   return (
     <section aria-label={title} {...stylex.props(st.pRoot)}>
-      {/* Card tanpa padding: kop panel segaris dengan kop detail; isi di kartu padat sendiri */}
-      <Card variant="transparent" padding={0}>
+      {/* Tanpa Card pembungkus: overflow:clip-nya memotong huruf pertama kop yang rata tepi; isi di kartu padat sendiri */}
       <div {...stylex.props(st.col2)}>
       <div {...stylex.props(st.pHead)}>
         <div {...stylex.props(st.titles)}>
@@ -241,7 +240,6 @@ function Panel({ title, subtitle, meta, children }: { title: string; subtitle?: 
       </div>
       <div {...stylex.props(st.pCard)}>{children}</div>
       </div>
-      </Card>
     </section>
   )
 }
@@ -344,7 +342,7 @@ function UserManage({ u, self, onDone }: { u: AuditUser; self: boolean; onDone: 
       >
         <form onSubmit={submit} {...stylex.props(st.formRow)} {...webmcpFormProps({ name: 'admin_toggle_user_status', description: 'Enable or disable a user account.' })}>
           {hidden(u.disabled ? 'enable' : 'disable')}
-          <Badge variant={u.disabled ? 'neutral' : 'success'} label={u.disabled ? 'Nonaktif' : 'Aktif'} />
+          <StatusText tone={u.disabled ? 'neutral' : 'up'} label={u.disabled ? 'Nonaktif' : 'Aktif'} />
           <Button type="submit" variant="secondary" label={u.disabled ? 'Aktifkan akun' : 'Nonaktifkan akun'} isDisabled={self} />
         </form>
       </SettingRow>
