@@ -7,6 +7,7 @@ import * as stylex from '@stylexjs/stylex'
 import { bp, c, motion, r } from '../styles/app.stylex'
 import { t, fw, u, withClass } from '../styles/ui'
 import { mf } from './mapFloat'
+import { refocus } from './refocus'
 import { BOOKMARK_MAX, VIEW_MODES, type CamBookmark, type TwinViewState, type ViewMode } from './twin3d'
 import { DEFAULT_SECTION, type SectionAxis, type SectionState } from './twin3dSection'
 import { TwinViewBar } from './TwinViewBar'
@@ -202,7 +203,7 @@ export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, on
         aria-expanded={false}
         aria-label="Kontrol 3D"
         title="Buka kontrol 3D"
-        onClick={() => setOpen(true)}
+        onClick={() => { setOpen(true); refocus('[aria-label="Tutup kontrol 3D"]') }}
         {...withClass(['nm-material nm-float-hover', !mobile && className].filter(Boolean).join(' '), stylex.props(
           t.caption, fw.title, mf.float, mf.press, mf.pill, styles.open,
           hasActive && styles.openActive,

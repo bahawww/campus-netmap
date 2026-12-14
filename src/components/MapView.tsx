@@ -104,7 +104,7 @@ function foldAttribution(root: HTMLElement) {
 }
 
 export default function MapView({
-  buildings, rooms, devices, links, doors, pins = [], detailCta = 'none', onOpenDetail, initialCamera, initialTwin, onDeviceDetail, noPopup, preview, padLeft = 0, padRight = 0, ctlInset, ctlTop, mobileEdit = false,
+  buildings, rooms, devices, links, doors, pins = [], detailCta = 'none', onOpenDetail, initialCamera, initialTwin, onDeviceDetail, noPopup, preview, padLeft = 0, padRight = 0, ctlInset, ctlTop, mobileEdit = false, chromeHidden = false,
 }: {
   buildings: Building[]; rooms: Rooms; devices: Devices; links: Link[]; doors: Doors; pins?: SpatialPin[]
   detailCta?: 'always' | 'desktop' | 'mobile' | 'none'; onOpenDetail?: () => void
@@ -117,6 +117,7 @@ export default function MapView({
   ctlInset?: number // editor desktop: jarak kanan kontrol kamera (px), default padRight
   ctlTop?: number // editor desktop tanpa panel kanan: kontrol kamera turun ke bawah bilah atas (px)
   mobileEdit?: boolean // editor ponsel (tegak/miring): kontrol kamera sebaris di kiri, di bawah bilah atas
+  chromeHidden?: boolean // ponsel, lembar penuh: strip peta terlalu pendek untuk kontrol kamera/3D, jadi disembunyikan
   preview?: boolean // panel peta di dashboard: kontrol kamera disediakan kartu pembungkus (useMap id "netmap")
 }) {
   const hitPx = hitSizes(useCoarsePointer())
@@ -1338,7 +1339,7 @@ export default function MapView({
   const ctlAt = (offset: number) => (mobileEdit ? undefined : ctlRight && ctlTop !== undefined ? { ...ctlRight, top: ctlTop + offset } : ctlRight)
   return (
     <>
-    {!preview && <>
+    {!preview && !chromeHidden && <>
     {/* Kontrol kamera: satu grup padat (rumah + kompas) dan tombol 3D terpisah di bawahnya, gaya Apple Maps */}
     <div role="group" aria-label="Kontrol kamera" style={ctlAt(0)} {...withClass('nm-material', stylex.props(s.ctl, mf.float, s.ctlGroup, mobileEdit ? [s.ctlM, s.left3, s.ctlRow] : [s.right3, focusOn ? s.top9 : s.top3]))}>
       {/* native: tombol bulat kontrol peta (ukuran dan permukaan sendiri), bukan tombol aksi form */}

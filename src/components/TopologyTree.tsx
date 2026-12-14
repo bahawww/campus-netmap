@@ -19,6 +19,7 @@ import type { Data } from '../dataStore'
 import { floorName } from '../dataUtil'
 import { Focus, Maximize2, Minus, Plus, Search, X } from '../icons'
 import { mf } from './mapFloat'
+import { refocus } from './refocus'
 import { effStatus, history, useLive, useLiveDevices, type HourStat } from '../live'
 import { useMetrics } from '../metrics/client'
 import { usePhone } from '../shell/phone'
@@ -443,7 +444,7 @@ export default function TopologyTree({ data }: { data: Data }) {
     const id = sel
     setSel(null)
     if (phone && picked === sel) useMapStore.getState().select(null)
-    if (id) requestAnimationFrame(() => rootRef.current?.querySelector<HTMLElement>(`[data-dev="${CSS.escape(id)}"]`)?.focus())
+    if (id) refocus(`[data-dev="${CSS.escape(id)}"]`)
   }
   const closeRef = useRef(close)
   closeRef.current = close

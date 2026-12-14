@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { ChevronDown, ChevronUp, Eye, FlaskConical, History, MapPin, MoreHorizontal, Network, PanelLeftOpen, PencilRuler } from '../icons'
 import { useShallow } from 'zustand/react/shallow'
@@ -80,7 +81,7 @@ const styles = stylex.create({
   menuBtnOn: { backgroundColor: c.surfaceAccent, color: c.accent },
   menuBtnOff: { backgroundColor: { default: 'transparent', ':hover': { default: 'transparent', [bp.hover]: c.surface2 } }, color: c.fg },
   menuWrap: { position: 'relative' },
-  menu: { position: 'absolute', top: '100%', right: 0, zIndex: 40, marginTop: '0.5rem', display: 'flex', width: '13rem', flexDirection: 'column', gap: '0.25rem', borderRadius: r.tile, padding: '0.25rem' },
+  menu: { position: 'fixed', zIndex: 60, display: 'flex', width: '13rem', flexDirection: 'column', gap: '0.25rem', borderRadius: r.tile, padding: '0.25rem' },
   item: {
     display: 'flex',
     minHeight: { default: '2.25rem', [bp.coarse]: '2.75rem' },
@@ -394,6 +395,8 @@ function MapActionsMenu() {
   const wrapRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
+  // Menu dipasang ke <body> (posisi tetap di bawah pemicu): bilah atas shell berada di bawah lapisan peta dan lembar
+  const [at, setAt] = useState<{ top: number; right: number } | null>(null)
   const sim = useAnalysis((s) => s.sim), setSim = useAnalysis((s) => s.setSim)
   const replayOn = useReplay((s) => s.on)
   const editing = useEditor((s) => s.editing)
@@ -406,7 +409,8 @@ function MapActionsMenu() {
   useEffect(() => {
     if (!open) return
     const onDown = (e: MouseEvent) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false)
+      const t = e.target as Node
+      if (!wrapRef.current?.contains(t) && !menuRef.current?.contains(t)) setOpen(false)
     }
     const onKey = (e: KeyboardEvent) => {
       if (document.querySelector('dialog[open]')) return
@@ -484,18 +488,23 @@ function MapActionsMenu() {
         aria-haspopup="menu"
         aria-expanded={open}
         disabled={!ready}
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+          const r = triggerRef.current?.getBoundingClientRect()
+          if (r) setAt({ top: r.bottom + 8, right: Math.max(8, window.innerWidth - r.right) })
+          setOpen((v) => !v)
+        }}
         {...stylex.props(styles.menuBtn, sim || replayOn || placing ? styles.menuBtnOn : styles.menuBtnOff)}
       >
         <MoreHorizontal aria-hidden="true" size={20} {...stylex.props(styles.icon20)} />
       </button>
       {!ready && <span id="twin-not-ready" {...stylex.props(u.srOnly)}>{NOT_READY_TIP}</span>}
-      {open && (
+      {open && at && createPortal(
         <div
           ref={menuRef}
           role="menu"
           aria-label="Aksi peta lainnya"
           onKeyDown={onMenuKey}
+          style={{ top: at.top, right: at.right }}
           {...withClass('nm-material', stylex.props(u.enter, mf.float, styles.menu))}
         >
           <button
@@ -544,7 +553,8 @@ function MapActionsMenu() {
             <span {...stylex.props(styles.grow)}>Simulasi</span>
             {sim && <span {...stylex.props(t.micro)}>Aktif</span>}
           </button>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   )
@@ -686,6 +696,9 @@ function TwinBody() {
   }, [side.hidden, side.sheet, editing])
 
   const { setHidden, setSheet } = side
+  // Ponsel, lembar penuh: strip peta tinggal ~100 px. Kontrol peta disembunyikan; putar ulang / simulasi butuh peta, jadi lembar turun ke setengah.
+  const sheetFull = mobile && !editing && side.sheet === 'full'
+  useEffect(() => { if (sheetFull && (replay || sim)) setSheet('half') }, [sheetFull, replay, sim, setSheet])
   // Lebar area peta menentukan tata letak editor (container, bukan viewport)
   useEffect(() => {
     const el = mainRef.current
@@ -938,7 +951,7 @@ function TwinBody() {
       {!editing && <ConnectionStatus />}
       {/* Topologi menutupi peta: subtree peta inert supaya Tab tidak masuk ke kontrol yang tak terlihat */}
       <div inert={topo || undefined} {...stylex.props(styles.contents)}>
-      <MapView {...data} noPopup={inspVisible} mobileEdit={mobile && editing} padLeft={padLeft} padRight={padRight} ctlInset={edDesk && buildingId ? edRailRight + 5 : undefined} ctlTop={edDesk && buildingId && !edPanel ? 132 : undefined} detailCta={detailCta} onOpenDetail={openDetailFromMap} initialCamera={camera} initialTwin={initialTwin} onDeviceDetail={(id) => navigate(devicePath(id))} />
+      <MapView {...data} noPopup={inspVisible} mobileEdit={mobile && editing} padLeft={padLeft} padRight={padRight} ctlInset={edDesk && buildingId ? edRailRight + 5 : undefined} ctlTop={edDesk && buildingId && !edPanel ? 132 : undefined} chromeHidden={sheetFull} detailCta={detailCta} onOpenDetail={openDetailFromMap} initialCamera={camera} initialTwin={initialTwin} onDeviceDetail={(id) => navigate(devicePath(id))} />
       </div>
       {topo && (
         <div {...stylex.props(styles.topo)} style={{ left: padLeft }}>
@@ -1004,7 +1017,7 @@ function TwinBody() {
           </div>
         </>
       )}
-      {buildingId && (!mobile || !editing || edTab === null) && <FloorSwitcher floors={(data.buildings.find((b) => b.id === buildingId) ?? data.buildings[0]).floors} right={edDesk ? edRailRight : undefined} below={edDesk && !edPanel ? 280 : undefined} mobileEdit={mobile && editing} />}
+      {buildingId && !sheetFull && (!mobile || !editing || edTab === null) && <FloorSwitcher floors={(data.buildings.find((b) => b.id === buildingId) ?? data.buildings[0]).floors} right={edDesk ? edRailRight : undefined} below={edDesk && !edPanel ? 280 : undefined} mobileEdit={mobile && editing} />}
     </div>
   )
 

@@ -197,7 +197,7 @@ function DeviceRow({ d, id, selected, kbdActive, down, name, line2, extra, gap, 
         <span {...stylex.props(styles.rowName)}>{name}</span>
         {down && <DeviceStatus tone="down" />}
       </span>
-      <small {...stylex.props(kit.sub, styles.rowSub, styles.mono)}>{line2}</small>
+      <small {...stylex.props(kit.sub, styles.rowSub)}>{line2}</small>
       {extra}
     </button>
   )
@@ -578,7 +578,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                                   down={isDown(d)}
                                   gap="gap1"
                                   name={highlightText(d.name, q)}
-                                  line2={<>{d.ip ? highlightText(d.ip, q) : '–'} · {floorName(d)}</>}
+                                  line2={<><span {...stylex.props(styles.mono)}>{d.ip ? highlightText(d.ip, q) : '—'}</span> · {floorName(d)}</>}
                                   extra={extra && (
                                     <small {...stylex.props(kit.sub, styles.rowSub, styles.muted)}>
                                       {extra.field}: {highlightText(extra.value, q)}
@@ -673,7 +673,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                           ) : (
                             <div>
                               {overviewDownList.map((d) => (
-                                <DeviceRow key={d.id} d={d} selected={d.id === selectedId} down gap="gapHalf" name={d.name} line2={<>{d.ip || '–'} · {floorName(d)}</>} onSelect={() => select(d.id, d.level, d.building)} />
+                                <DeviceRow key={d.id} d={d} selected={d.id === selectedId} down gap="gapHalf" name={d.name} line2={<><span {...stylex.props(styles.mono)}>{d.ip || '—'}</span> · {floorName(d)}</>} onSelect={() => select(d.id, d.level, d.building)} />
                               ))}
                             </div>
                           )}
@@ -685,7 +685,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                               <h2 {...stylex.props(styles.h2, tx.caption, fw.title)}>Perlu perhatian</h2>
                               <div {...stylex.props(styles.attn)}>
                                 {overviewDownList.slice(0, 8).map((d) => (
-                                  <DeviceRow key={d.id} d={d} selected={d.id === selectedId} down gap="gapHalf" name={d.name} line2={<>{d.ip || '–'} · {floorName(d)}</>} onSelect={() => select(d.id, d.level, d.building)} />
+                                  <DeviceRow key={d.id} d={d} selected={d.id === selectedId} down gap="gapHalf" name={d.name} line2={<><span {...stylex.props(styles.mono)}>{d.ip || '—'}</span> · {floorName(d)}</>} onSelect={() => select(d.id, d.level, d.building)} />
                                 ))}
                               </div>
                             </>
@@ -766,7 +766,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                       ) : (
                         <div>
                           {(showAll ? list : list.slice(0, 100)).map((d) => (
-                            <DeviceRow key={d.id} d={d} selected={d.id === selectedId} down={isDown(d)} gap="gapHalf" name={d.name} line2={<>{d.ip || '–'}{d.room ? ` · ${d.room}` : ''}</>} onSelect={() => select(d.id, d.level, d.building)} />
+                            <DeviceRow key={d.id} d={d} selected={d.id === selectedId} down={isDown(d)} gap="gapHalf" name={d.name} line2={<><span {...stylex.props(styles.mono)}>{d.ip || '—'}</span>{d.room ? ` · ${d.room}` : ''}</>} onSelect={() => select(d.id, d.level, d.building)} />
                           ))}
                           {!showAll && list.length > 100 && (
                             <span {...stylex.props(styles.more)}><Button label={`Tampilkan semua (${list.length})`} variant="secondary" size="sm" onClick={() => setShowAll(true)} width="100%" /></span>
