@@ -88,8 +88,11 @@ function mapViolations(p: Mode): string[] {
 const theme = readFileSync(new URL('../src/themes/netmap/netmap.css', import.meta.url), 'utf8')
 const pair = (name: string): [string, string] => {
   const m = new RegExp(`--color-${name}: light-dark\\((#[0-9a-fA-F]{6,8}), (#[0-9a-fA-F]{6,8})\\);`).exec(theme)
-  if (!m) throw new Error(`token tema --color-${name} tidak ada`)
-  return [m[1], m[2]]
+  if (m) return [m[1], m[2]]
+  // Nilai sama di kedua mode: tema menulisnya sekali tanpa light-dark()
+  const one = new RegExp(`--color-${name}: (#[0-9a-fA-F]{6,8});`).exec(theme)
+  if (!one) throw new Error(`token tema --color-${name} tidak ada`)
+  return [one[1], one[1]]
 }
 const appTokens = (i: 0 | 1): Mode => {
   const t = (n: string) => pair(n)[i]
@@ -106,7 +109,10 @@ describe('tema netmap', () => {
   const css = readFileSync(new URL('../src/formwork/tokens.css', import.meta.url), 'utf8')
   for (const [mode, i] of [['light', 0], ['dark', 1]] as const) {
     it(`${mode}: teks ≥ 4,5:1, grafis ≥ 3:1, tombol utama lolos`, () => {
-      expect(violations(appTokens(i))).toEqual([])
+      // Pengecualian sadar (keputusan pemilik 14 Des 2026): tombol utama gelap = biru sistem Apple #0A84FF padat + teks putih
+      // (3,65:1, lolos 3:1 komponen UI, di bawah 4,5:1 teks). Satu-satunya pelanggaran yang diterima; selain itu tetap ketat.
+      const ok = mode === 'dark' ? (v: string) => !/^on-cta\/cta 3\.6\d < 4\.5$/.test(v) : () => true
+      expect(violations(appTokens(i)).filter(ok)).toEqual([])
     })
     it(`${mode}: mapPalette sejalan dengan tema (bg, surface, fg, accent) dan sinyal peta lolos`, () => {
       const t = appTokens(i), pal = MAP[mode]
