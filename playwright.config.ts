@@ -45,7 +45,7 @@ export default defineConfig({
     },
     {
       name: 'mobile',
-      use: { browserName: 'chromium', viewport: { width: 375, height: 812 }, baseURL: base(PORTS.mobile) },
+      use: { browserName: 'chromium', viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true, baseURL: base(PORTS.mobile) }, // ponsel sungguhan: tanpa isMobile/hasTouch target sentuh 44px tak aktif dan tes lolos palsu
     },
   ],
   webServer: (['desktop', 'mobile'] as const).map((name) => ({

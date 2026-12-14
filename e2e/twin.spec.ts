@@ -34,10 +34,7 @@ test('cari perangkat lalu tampil di peta', async ({ page }) => {
   await expect(isMobile(page) ? page.locator('.maplibregl-popup') : page.getByRole('region', { name: 'Detail perangkat' })).toContainText('AP 6')
 })
 
-test('cari tanpa hasil: judul kosong langsung terlihat, figur hanya di layar lebar', async ({ page: p0, browser, storageState, baseURL, viewport }) => {
-  // Ponsel sungguhan (isMobile + hasTouch): target sentuh 44px dan teks lebih besar. Tanpa emulasi ini tes lolos padahal di HP judul terpotong
-  const ctx = isMobile(p0) ? await browser.newContext({ storageState, baseURL, viewport, isMobile: true, hasTouch: true }) : null
-  const page = ctx ? await ctx.newPage() : p0
+test('cari tanpa hasil: judul kosong langsung terlihat, figur hanya di layar lebar', async ({ page }) => {
   await openTwin(page, { b: LTT.id, floor: 0 })
   if (isMobile(page)) await visibleButton(page, 'Perluas panel').click()
   await page.getByRole('searchbox', { name: 'Cari perangkat, IP, MAC, atau ruangan' }).filter({ visible: true }).first().fill('zzzqqq')
@@ -46,7 +43,6 @@ test('cari tanpa hasil: judul kosong langsung terlihat, figur hanya di layar leb
   // Slot ikon EmptyState Astryx aria-hidden, jadi cari lewat atribut, bukan peran
   const fig = page.locator('[role=img][aria-label="Sieve: filter tanpa hasil"]').filter({ visible: true })
   await expect(fig).toHaveCount(isMobile(page) ? 0 : 1)
-  await ctx?.close()
 })
 
 test('topologi hanya pohon, simulasi memutus perangkat dan kabel', async ({ page }) => {
