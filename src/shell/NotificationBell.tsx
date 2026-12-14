@@ -1,6 +1,5 @@
-// Notifikasi F: lonceng di topbar. Desktop popover, ponsel bottom sheet. Alarm kritis juga jadi toast yang menetap sampai ditangani.
-import { useMapStore } from '../store'
-import { useEffect, useRef, useState } from 'react'
+// Notifikasi F: lonceng di topbar. Desktop popover, ponsel bottom sheet. Alarm kritis tampil sebagai kartu ringkas (CriticalAlarm.tsx).
+import { useEffect, useState } from 'react'
 import { BottomSheet } from '@astryxdesign/core/BottomSheet'
 import { Button } from '@astryxdesign/core/Button'
 import { IconButton } from '@astryxdesign/core/IconButton'
@@ -13,63 +12,21 @@ import { alarmAction, useAlarms } from '../alarms'
 import { useMe } from '../collab'
 import { AtSign, Bell, CheckCircle2, TriangleAlert, Wrench } from '../icons'
 import { markRead, needsAction, snooze, startNotifications, useNotifications, type Notif } from '../notifications'
-import { navigate, useRoute } from '../router'
-import { useEditRail } from './editRail'
-import { useToastStore } from '../toast'
+import { navigate } from '../router'
+import { bp, r } from '../styles/app.stylex'
 import { usePhone } from './phone'
 
-const canAck = () => { const r = useMe.getState().role; return r === 'editor' || r === 'admin' }
-const openMap = (n: Notif) => navigate(n.device ? `/digital-twin?node=${encodeURIComponent(n.device)}` : '/alarm')
-const meta = (n: Notif) => [n.affected ? `${n.affected} perangkat ikut terputus` : n.body, n.where].filter(Boolean).join(' · ')
+export const canAck = () => { const r = useMe.getState().role; return r === 'editor' || r === 'admin' }
+export const openMap = (n: Notif) => navigate(n.device ? `/digital-twin?node=${encodeURIComponent(n.device)}` : '/alarm')
+export const meta = (n: Notif) => [n.affected ? `${n.affected} perangkat ikut terputus` : n.body, n.where].filter(Boolean).join(' · ')
 
-
-// Toast menetap untuk alarm kritis. Ditutup otomatis begitu alarmnya ditangani, pulih, atau ditunda; yang ditutup manual tidak muncul lagi.
-function useCriticalToasts(items: Notif[], panelOpen: boolean) {
-  const active = useAlarms((s) => s.active)
-  const role = useMe((s) => s.role)
-  const shown = useRef(new Map<number, number>())
-  const phone = usePhone()
-  const max = phone ? 1 : 2 // ponsel: satu saja, sisanya tetap ada di lonceng
-  const onMap = useRoute((st) => st.path === '/digital-twin')
-  const editing = useEditRail((st) => st.on)
-  // Toast ditahan (muncul lagi sesudahnya) bila menutupi kerja: lembar notifikasi terbuka, mengedit peta, atau peta di ponsel
-  // (tombol panel ada di bawah layar; perangkat mati sudah merah di peta dan lonceng tetap menghitung)
-  const topo = useMapStore((st) => st.view === 'topologi') // panel detail dan tombol zoom ada di kanan bawah
-  const covered = editing || (onMap && topo) || (phone && (panelOpen || onMap))
-  useEffect(() => {
-    if (!role) return
-    if (covered) {
-      const live = new Set(useToastStore.getState().items.map((t) => t.id))
-      // yang sudah ditutup manual tetap tercatat, jadi tidak muncul lagi
-      for (const [id, toastId] of shown.current) if (live.has(toastId)) { useToastStore.getState().dismiss(toastId); shown.current.delete(id) }
-      return
-    }
-    const critical = items.filter((n) => n.critical && needsAction(n, active))
-    const keep = new Set(critical.map((n) => n.id))
-    const top = new Set(critical.slice(0, max).map((n) => n.id))
-    const live = new Set(useToastStore.getState().items.map((t) => t.id))
-    for (const [id, toastId] of shown.current) {
-      // sudah tidak perlu tindakan, atau tergeser alarm lebih baru (yang ditutup manual tetap tercatat)
-      if (keep.has(id) && (top.has(id) || !live.has(toastId))) continue
-      useToastStore.getState().dismiss(toastId); shown.current.delete(id)
-    }
-    for (const n of critical.slice(0, max).reverse()) {
-      if (shown.current.has(n.id)) continue
-      const actions = [
-        ...(canAck() && n.alarm_id !== null ? [{ label: 'Akui', onClick: () => { alarmAction(n.alarm_id!, 'ack'); markRead([n.id]) } }] : []),
-        { label: 'Buka di peta', onClick: () => { markRead([n.id]); openMap(n) } },
-        { label: 'Tunda', onClick: () => snooze(n.id) },
-      ]
-      shown.current.set(n.id, useToastStore.getState().push('error', meta(n) ? `${n.title} · ${meta(n)}` : n.title, { durationMs: 0, actions }))
-    }
-  }, [items, active, role, max, covered])
-}
 
 type Tab = 'semua' | 'alarm' | 'mention' | 'system'
 const TABS: { value: Tab; label: string }[] = [{ value: 'semua', label: 'Semua' }, { value: 'alarm', label: 'Alarm' }, { value: 'mention', label: 'Disebut' }, { value: 'system', label: 'Sistem' }]
 const inTab = (n: Notif, t: Tab) => t === 'semua' || n.kind === t
 
-function ActionRow({ n, onNavigate }: { n: Notif; onNavigate: () => void }) {
+function ActionRow({ n, onNavigate, phone }: { n: Notif; onNavigate: () => void; phone: boolean }) {
+  const size = phone ? 'lg' : 'sm'
   return (
     <li {...stylex.props(s.action)}>
       <TriangleAlert aria-hidden="true" {...stylex.props(s.icon, s.down)} />
@@ -80,9 +37,9 @@ function ActionRow({ n, onNavigate }: { n: Notif; onNavigate: () => void }) {
         </div>
         {meta(n) && <span {...stylex.props(s.meta)}>{meta(n)}</span>}
         <div {...stylex.props(s.buttons)}>
-          {canAck() && n.alarm_id !== null && <Button size="sm" variant="primary" label="Akui" onClick={() => { alarmAction(n.alarm_id!, 'ack'); markRead([n.id]) }} />}
-          <Button size="sm" variant="secondary" label="Buka di peta" onClick={() => { markRead([n.id]); onNavigate(); openMap(n) }} />
-          <Button size="sm" variant="ghost" label="Tunda 1 jam" onClick={() => snooze(n.id)} />
+          {canAck() && n.alarm_id !== null && <Button size={size} variant="primary" label="Akui" onClick={() => { alarmAction(n.alarm_id!, 'ack'); markRead([n.id]) }} />}
+          <Button size={size} variant="secondary" label="Buka di peta" onClick={() => { markRead([n.id]); onNavigate(); openMap(n) }} />
+          <Button size={size} variant="ghost" label="Tunda 1 jam" onClick={() => snooze(n.id)} />
         </div>
       </div>
     </li>
@@ -139,7 +96,7 @@ function Panel({ onNavigate, phone }: { onNavigate: () => void; phone: boolean }
         {todo.length > 0 && (
           <>
             <h3 {...stylex.props(s.section)}>Perlu tindakan</h3>
-            <ul {...stylex.props(s.list)}>{todo.map((n) => <ActionRow key={n.id} n={n} onNavigate={onNavigate} />)}</ul>
+            <ul {...stylex.props(s.list)}>{todo.map((n) => <ActionRow key={n.id} n={n} phone={phone} onNavigate={onNavigate} />)}</ul>
           </>
         )}
         {past.length > 0 && (
@@ -170,11 +127,12 @@ export function NotificationBell() {
   const items = useNotifications((st) => st.items)
   const unread = items.filter((n) => !n.read).length
   useEffect(() => startNotifications(), [])
-  useCriticalToasts(items, open)
   const label = unread ? `Notifikasi, ${unread} belum dibaca` : 'Notifikasi'
   const trigger = (
     <span {...stylex.props(s.bell)}>
-      <IconButton label={label} variant="ghost" size="md" icon={<Bell aria-hidden="true" {...stylex.props(s.bellIcon)} />} onClick={phone ? () => setOpen(true) : undefined} />
+      <span {...stylex.props(s.circle)}>
+        <IconButton label={label} variant="ghost" size={phone ? 'lg' : 'sm'} icon={<Bell aria-hidden="true" {...stylex.props(s.bellIcon)} />} onClick={phone ? () => setOpen(true) : undefined} />
+      </span>
       {unread > 0 && <span aria-hidden="true" {...stylex.props(s.badge)}>{unread > 9 ? '9+' : unread}</span>}
     </span>
   )
@@ -199,11 +157,15 @@ export function NotificationBell() {
 }
 
 const s = stylex.create({
-  bellIcon: { width: '1rem', height: '1rem' },
+  bellIcon: { width: '1.125rem', height: '1.125rem' },
   bell: { position: 'relative', display: 'inline-flex' },
+  // Lingkaran 32 px (44 px di layar sentuh), sama dengan tombol tema dan avatar
+  circle: { display: 'inline-flex', borderRadius: r.pill, overflow: 'hidden' },
+  // Kapsul merah kecil di pojok kanan atas, di luar lingkaran supaya tidak menutupi lonceng
   badge: {
-    position: 'absolute', top: 1, right: 0, minWidth: 16, paddingInline: 4, borderRadius: 999, fontSize: 10, lineHeight: '16px', textAlign: 'center',
+    position: 'absolute', top: { default: -3, [bp.coarse]: 2 }, right: { default: -5, [bp.coarse]: 0 }, minWidth: 16, height: 16, boxSizing: 'border-box', paddingInline: 4, borderRadius: r.pill, fontSize: 10, lineHeight: '16px', textAlign: 'center',
     fontWeight: 600, fontVariantNumeric: 'tabular-nums', pointerEvents: 'none', backgroundColor: 'var(--color-error-fill)', color: 'var(--color-on-fill)',
+    boxShadow: '0 0 0 2px var(--color-bg)',
   },
   panel: { display: 'flex', flexDirection: 'column', minHeight: 0 },
   sheet: { height: '100%' },

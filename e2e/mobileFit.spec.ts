@@ -24,26 +24,27 @@ for (const [path, sel] of [['/akses', '[role=tablist]'], ['/alarm', '[role=tabli
   })
 }
 
-// Toast alarm kritis menetap sampai ditangani: harus pendek (pesan satu baris) dan tetap di dalam layar
-test('toast alarm kritis ringkas dan di dalam layar', async ({ page }) => {
+// Kartu alarm kritis di alur halaman: teks utuh (membungkus, tanpa elipsis), di dalam layar, dan tidak menindih navbar bawah
+test('kartu alarm kritis utuh, di dalam layar, tidak menutupi navigasi', async ({ page }) => {
   await page.route('**/api/notifications', (r) => r.fulfill({ json: { items: [{
     id: 9001, t: Date.now(), kind: 'alarm', title: 'Router 14 mati', body: null, device: null, alarm_id: 9001, read: false, snoozed: null,
     state: 'open', critical: true, affected: 8, where: 'GKT · Lantai 8',
   }], channels: null } }))
   await page.goto('/perangkat')
-  const toast = page.locator('[data-sticky]').first()
-  await expect(toast).toBeVisible({ timeout: 15_000 })
-  await expect(toast.getByRole('button', { name: 'Tunda' })).toBeVisible()
+  const card = page.locator('[data-sticky]').first()
+  await expect(card).toBeVisible({ timeout: 15_000 })
+  await expect(card.getByRole('button', { name: 'Tunda' })).toBeVisible()
+  await expect(card).toContainText('8 perangkat ikut terputus · GKT · Lantai 8')
   const box = await page.evaluate(() => {
-    const el = document.querySelector('[data-sticky]')!
-    let card = el as HTMLElement
-    while (card.parentElement && card.parentElement.getBoundingClientRect().height < 200 && card.parentElement !== document.body) card = card.parentElement
-    const r = card.getBoundingClientRect(), msg = el.firstElementChild as HTMLElement
-    return { h: r.height, left: r.left, right: r.right, vw: innerWidth, msgH: msg.getBoundingClientRect().height, title: msg.title }
+    const el = document.querySelector('[data-sticky]') as HTMLElement
+    const r = el.getBoundingClientRect()
+    const clipped = [el, ...el.querySelectorAll('*')].filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow !== 'visible').length
+    const nav = document.querySelector('nav[aria-label="Navigasi utama ponsel"]')?.getBoundingClientRect()
+    return { h: r.height, left: r.left, right: r.right, bottom: r.bottom, vw: innerWidth, clipped, navTop: nav && nav.height ? nav.top : null }
   })
   expect(box.left).toBeGreaterThanOrEqual(0)
   expect(box.right).toBeLessThanOrEqual(box.vw)
-  expect(box.msgH).toBeLessThan(30) // satu baris
-  expect(box.title).toContain('8 perangkat ikut terputus')
-  expect(box.h).toBeLessThan(96)
+  expect(box.clipped).toBe(0)
+  if (box.navTop !== null) expect(box.bottom).toBeLessThanOrEqual(box.navTop)
+  expect(box.h).toBeLessThan(240)
 })
