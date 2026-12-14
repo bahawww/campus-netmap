@@ -211,7 +211,7 @@ function AlarmDetail({ alarm: a, all, edit, now, search, onDone, onManageMaint }
       <div {...stylex.props(styles.actions)}>
         {edit && a.state === 'open' && (
           // Satu-satunya aksen di panel: aksi utama alarm
-          <Button xstyle={styles.grow} size={size} label="Tangani" variant="primary" onClick={() => { alarmAction(a.id, 'ack'); toast.success(`Alarm ${name} ditangani.`); onDone() }} />
+          <Button xstyle={styles.grow} size={size} label="Akui" variant="primary" onClick={() => { alarmAction(a.id, 'ack'); toast.success(`Alarm ${name} ditangani.`); onDone() }} />
         )}
         {edit && open && !noting && (
           <Button

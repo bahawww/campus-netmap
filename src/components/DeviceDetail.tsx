@@ -21,6 +21,7 @@ import DeviceIcon from './DeviceIcon'
 import { Badge } from '@astryxdesign/core/Badge'
 import { Button } from '@astryxdesign/core/Button'
 import { IconButton } from '@astryxdesign/core/IconButton'
+import { ToggleButton } from '@astryxdesign/core/ToggleButton'
 import { Selector } from '@astryxdesign/core/Selector'
 import { DeviceStatus } from './DeviceStatus'
 import { toast } from '../toast'
@@ -285,7 +286,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
       <section {...stylex.props(u.ruleT, s.sect, s.gap3)}>
         <div {...stylex.props(s.actRow, s.gap15)}>
           <Button label="Fokus 3D" variant="secondary" size="sm" xstyle={s.grow} icon={<Focus aria-hidden="true" size={16} {...stylex.props(s.icon)} />} onClick={() => requestFocus3d(device.id)} />
-          <Button label="Jalur dari sini" variant={pathOpen ? 'primary' : 'secondary'} size="sm" xstyle={s.grow} icon={<Route aria-hidden="true" size={16} {...stylex.props(s.icon)} />} onClick={togglePath} />
+          <ToggleButton label="Jalur dari sini" isPressed={pathOpen} size="sm" xstyle={s.grow} icon={<Route aria-hidden="true" size={16} {...stylex.props(s.icon)} />} onPressedChange={togglePath} />
           <Button label="Cek dampak mati" variant="secondary" size="sm" xstyle={s.grow} icon={<ZapOff aria-hidden="true" size={16} {...stylex.props(s.icon)} />} onClick={runImpact} />
         </div>
         {hl?.kind === 'impact' && hl.source === device.id && (
