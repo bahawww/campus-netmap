@@ -27,7 +27,7 @@ import { useMetrics } from '../metrics/client'
 import { usePhone } from '../shell/phone'
 import { useMapStore } from '../store'
 import { bp, c, mq, r } from '../styles/app.stylex'
-import { STATUS_LABEL } from '../labels'
+import { LINK_KIND_LABEL, STATUS_LABEL } from '../labels'
 import { withClass } from '../styles/ui'
 import { NODE_H, NODE_W, tidy, type LNode, type Placed } from '../topology/tidy'
 import { buildTree, fold, linkSpeed, type TreeNode } from '../topology/tree'
@@ -37,7 +37,7 @@ import DeviceIcon from './DeviceIcon'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { StatusIcon, type StatusTone } from './StatusIcon'
 
-const KIND = { fiber: 'Fiber', utp: 'UTP', wireless: 'Nirkabel' } as const
+const KIND = LINK_KIND_LABEL
 const TYPE = { router: 'Router', switch: 'Switch', server: 'Server', ap: 'Access point' } as const
 // 'cut' = ikut terputus (jalur ke atas melewati perangkat mati); nada sendiri, bukan 'maintenance' (pemeliharaan terjadwal)
 type TreeTone = Exclude<StatusTone, 'maintenance'> | 'cut'

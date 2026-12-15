@@ -22,7 +22,7 @@ export const COLOR_MODES: readonly ColorModeOption[] = [
   { value: 'status', label: 'Status', title: 'Warna berdasarkan status perangkat & kabel (termasuk degradasi)' },
   { value: 'util', label: 'Utilisasi', title: 'Gradien hijau → kuning → merah dan lebar kabel menurut utilisasi' },
   { value: 'latency', label: 'Latensi', title: 'Gradien hijau → kuning → merah menurut latensi & packet loss' },
-  { value: 'kind', label: 'Jenis', title: 'Warna berdasarkan jenis kabel (Backbone/Fiber/UTP/Wireless) & perangkat' },
+  { value: 'kind', label: 'Jenis', title: 'Warna berdasarkan jenis kabel (Backbone/Fiber/UTP/Nirkabel) & perangkat' },
 ]
 
 export type DeviceTelemetryStatus = 'up' | 'warn' | 'down' | 'none'
@@ -371,7 +371,7 @@ export function legendFor(mode: ColorMode, pal: MapPalette): LegendSpec {
     items: [
       { color: pal.sig.select, label: 'Backbone / Router' },
       { color: pal.peer[0], label: 'Fiber / Switch' },
-      { color: pal.peer[2], label: 'Wireless / AP' },
+      { color: pal.peer[2], label: 'Nirkabel / AP' },
       { color: pal.link.utp, label: 'UTP' },
     ],
   }

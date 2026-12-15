@@ -29,6 +29,7 @@ import { toast } from '../toast'
 import { floorLabel as floorLabelOf, floorName } from '../dataUtil'
 import { devicePath, onLinkClick } from '../router'
 import { unit } from '../format'
+import { LINK_KIND_LABEL } from '../labels'
 
 const s = stylex.create({
   // space-y-3 dulu: margin bawah anak langsung kecuali yang terakhir (bukan flex gap: inline-flex di blok punya garis teks sendiri)
@@ -62,13 +63,12 @@ const s = stylex.create({
   impact: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', borderRadius: r.card, borderWidth: 1, borderStyle: 'solid', borderColor: 'color-mix(in oklab, var(--color-error) 40%, transparent)', backgroundColor: c.surfaceError, paddingInline: '0.75rem', paddingBlock: '0.5rem', color: c.error, fontVariantNumeric: 'tabular-nums' },
   hintGap: { marginBlock: '0.5rem' },
   h3: { marginBottom: '0.5rem', color: c.muted, fontVariantNumeric: 'tabular-nums' },
-  neighbors: { marginInline: '-0.5rem' },
+  neighbors: { marginInline: 0 }, // garis pemisah selebar isi, tanpa lengkung sudut (daftar inset iOS)
   // Baris tetangga (dulu rowBtn di Insights.tsx): padat, hover 120ms
   rowBtn: {
     width: '100%',
     cursor: 'pointer',
-    borderRadius: r.ctl,
-    paddingInline: '0.5rem',
+    paddingInline: 0,
     paddingBlock: '0.75rem',
     textAlign: 'left',
     backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface } },
@@ -348,7 +348,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
                   onClick={() => select(peer.id, peer.level, peer.building)}
                   lead={<DeviceIcon type={peer.type} />}
                   title={peer.name}
-                  meta={<Meta items={[link.kind, (myPort || peerPort) && `${myPort || '?'} → ${peerPort || '?'}`, where]} />}
+                  meta={<Meta items={[LINK_KIND_LABEL[link.kind], (myPort || peerPort) && `${myPort || '?'} → ${peerPort || '?'}`, where]} />}
                   trail={peerDown ? <DeviceStatus tone="down" /> : meta ? unit(meta.meters, 'm', 1) : undefined}
                   trailSub={peerDown && meta ? unit(meta.meters, 'm', 1) : undefined}
                 />

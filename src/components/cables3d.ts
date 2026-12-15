@@ -1,6 +1,7 @@
 import { MercatorCoordinate, type CustomLayerInterface, type Map as MaplibreMap } from 'maplibre-gl'
 import * as THREE from 'three'
 import { unit } from '../format'
+import { LINK_KIND_LABEL } from '../labels'
 import { linkPath, mPerDeg, type Pt } from '../geo'
 import { EXPLODE_DEFAULT, elevation, explodeFactor, linkMeta, linkScope } from '../links'
 import type { LiveState } from '../live'
@@ -13,7 +14,7 @@ import { clipSegmentToPlanes, type PlaneSpec } from './twin3dSection'
 export const CABLES_3D_LAYER_ID = 'cables-3d'
 export const CABLE_CEIL_Z = 2.5 // m di atas alas lantai, dekat plafon
 
-const KIND_LABEL: Record<Link['kind'], string> = { utp: 'UTP', fiber: 'Fiber', wireless: 'Wireless' }
+const KIND_LABEL: Record<Link['kind'], string> = LINK_KIND_LABEL
 const CLIP_W_EPS = 1e-6
 
 export type Pt3 = [number, number, number]

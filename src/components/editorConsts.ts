@@ -1,4 +1,5 @@
 import type { DeviceType, LinkKind } from '../types'
+import { LINK_KIND_LABEL } from '../labels'
 
 // Daftar pilihan di panel editor (dipakai EditorPanel dan inspectors)
 export const DEVICES: { id: DeviceType; label: string }[] = [{ id: 'router', label: 'Router' }, { id: 'switch', label: 'Switch' }, { id: 'ap', label: 'AP' }, { id: 'server', label: 'Server' }]
@@ -14,4 +15,4 @@ export const PRESETS: { label: string; type: DeviceType; model: string; ports: n
   { label: 'Ubiquiti UniFi U6-Lite', type: 'ap', model: 'Ubiquiti U6-Lite', ports: 1, notes: 'WiFi 6, PoE' },
   { label: 'Server rack 1U', type: 'server', model: 'Server 1U', ports: 2, notes: '' },
 ]
-export const LINKS: { id: LinkKind; label: string }[] = [{ id: 'utp', label: 'UTP' }, { id: 'fiber', label: 'Fiber' }, { id: 'wireless', label: 'Wireless' }]
+export const LINKS: { id: LinkKind; label: string }[] = (['utp', 'fiber', 'wireless'] as const).map((id) => ({ id, label: LINK_KIND_LABEL[id] }))

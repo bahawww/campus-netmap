@@ -8,6 +8,8 @@ export const PRODUCT_NAME = 'NetTwin Kampus'
 export const CAMPUS = { short: 'Polines', name: 'Politeknik Negeri Semarang' } as const
 
 /** Status perangkat: satu nama per status di semua layar (titik + kata). Jangan memakai online/offline/hidup/Perlu dicek. */
+/** Satu nama per jenis kabel di seluruh UI (detail perangkat, topologi, 3D, laporan, editor). */
+export const LINK_KIND_LABEL = { utp: 'UTP', fiber: 'Fiber', wireless: 'Nirkabel' } as const
 export const STATUS_LABEL = { up: 'Normal', warning: 'Peringatan', down: 'Mati', unknown: 'Tanpa data', maintenance: 'Pemeliharaan' } as const
 
 /** Jenis gangguan alarm (kolom kind di server/alarms.ts). */
