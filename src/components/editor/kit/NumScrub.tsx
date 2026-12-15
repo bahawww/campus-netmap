@@ -103,7 +103,7 @@ export function NumScrub({ label, ariaLabel, value, onCommit, onPreview, step = 
 
 const s = stylex.create({
   box: {
-    display: 'flex', height: { default: 30, [bp.coarse]: '2.75rem' }, minWidth: 0, alignItems: 'center', borderRadius: r.ctl,
+    display: 'flex', height: { default: 30, [bp.coarse]: '2.75rem' }, minWidth: 0, alignItems: 'center', borderRadius: r.pill,
     borderWidth: 1, borderStyle: 'solid', backgroundColor: { default: c.surface, ':focus-within': c.bg }, fontVariantNumeric: 'tabular-nums',
     borderColor: { default: 'transparent', ':focus-within': c.accent, ':hover': { default: null, [bp.hover]: c.border } },
     outlineStyle: { default: null, ':focus-within': 'solid' }, outlineWidth: { default: null, ':focus-within': 2 },

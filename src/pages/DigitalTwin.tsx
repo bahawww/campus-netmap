@@ -198,7 +198,7 @@ const styles = stylex.create({
     minHeight: { default: '1.75rem', [bp.coarse]: '2.75rem' },
     cursor: 'pointer',
     alignItems: 'center',
-    borderRadius: r.ctl,
+    borderRadius: r.pill,
     borderWidth: 1,
     borderStyle: 'solid',
     borderColor: 'color-mix(in oklab, var(--color-on-ink) 35%, transparent)',

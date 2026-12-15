@@ -180,7 +180,7 @@ main{max-width:960px;margin:0 auto;padding:36px 20px 48px}main.srv-narrow{max-wi
 h1{font-size:24px;font-weight:600;line-height:1.25;letter-spacing:-.02em;margin:0}h2{font-size:15px;font-weight:600;line-height:1.35;letter-spacing:-.01em;margin:0 0 14px}
 a{color:var(--acc2);text-decoration-color:var(--line2);text-underline-offset:3px}a.back{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;text-decoration:none;color:var(--acc2)}a.back:hover{text-decoration:underline}
 .nav-top{margin-bottom:16px}.muted{color:var(--muted);font-size:13px}.w{font-weight:600}.note{margin:14px 0 0}
-input,select,button{font:inherit;font-size:14px;min-height:40px;padding:8px 12px;border:1px solid var(--line2);border-radius:10px;background:var(--field);color:var(--fg)}
+input,select,button{font:inherit;font-size:14px;min-height:40px;padding:8px 12px;border:1px solid var(--line2);border-radius:980px;background:var(--field);color:var(--fg)}
 input::placeholder{color:var(--ph)}input:focus,select:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px var(--ring)}
 button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 button{cursor:pointer;font-weight:600;border-radius:980px;padding:8px 18px;background:var(--card);color:var(--fg);transition:background-color .15s,border-color .15s,transform .15s}
@@ -199,17 +199,17 @@ form.box input[aria-invalid=true]{border-color:var(--err)}
 form.box button[type=submit][disabled]{opacity:.7;cursor:progress}
 form.box{width:min(392px,100%);margin:0;padding:36px 32px;background:var(--card);border-radius:18px;border:0;box-shadow:var(--elev)}
 form.box .brand{display:flex;align-items:center;gap:12px;margin:0 0 6px}form.box .brand-logo{width:40px;height:40px;display:block;flex:none;fill:var(--acc)}
-form.box h1{margin:0}form.box .stage{display:inline-flex;align-items:center;margin-left:auto;padding:2px 8px;border-radius:4px;font-size:12px;font-weight:600;background:var(--chipwarn);color:var(--warn)}form.box .stage[hidden]{display:none}
+form.box h1{margin:0}form.box .stage{display:inline-flex;align-items:center;margin-left:auto;padding:2px 8px;border-radius:980px;font-size:12px;font-weight:600;background:var(--chipwarn);color:var(--warn)}form.box .stage[hidden]{display:none}
 form.box>p.muted{margin:12px 0 22px;font-size:14px;text-wrap:balance}
 form.box .pw{position:relative;display:block}form.box .pw input{padding-right:112px}
-form.box .pw .reveal{position:absolute;right:4px;bottom:4px;min-height:36px;height:36px;margin:0;padding:0 12px;border:0;border-radius:8px;background:transparent;color:var(--acc2);font-size:13px}
+form.box .pw .reveal{position:absolute;right:4px;bottom:4px;min-height:36px;height:36px;margin:0;padding:0 12px;border:0;border-radius:980px;background:transparent;color:var(--acc2);font-size:13px}
 form.box .pw .reveal:hover:not(:disabled){background:var(--hover)}
 form.box .pw-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-top:14px}form.box .pw-head label{margin-top:0}
 form.box .forgot{min-height:24px;margin:0;padding:2px 0;border:0;border-radius:4px;background:none;color:var(--acc2);font-size:13px}
 form.box .forgot:hover:not(:disabled){background:none;text-decoration:underline;text-underline-offset:3px}
 form.box .hint{margin:8px 0 0;padding:10px 12px;border-radius:10px;background:var(--chipadm);font-size:13px;color:var(--fg)}form.box .hint[hidden]{display:none}
 form.box label{display:block;font-size:13px;font-weight:500;color:var(--muted);margin-top:14px}
-form.box input{width:100%;min-height:44px;padding:10px 14px;margin-top:6px;border-radius:10px;background:var(--card)}
+form.box input{width:100%;min-height:44px;padding:10px 14px;margin-top:6px;border-radius:980px;background:var(--card)}
 form.box button[type=submit]{width:100%;min-height:44px;margin-top:24px;padding:10px 20px;border-radius:980px;font-weight:500;font-size:15px}
 .err{color:var(--err);font-weight:600}.ok{color:var(--ok);font-weight:600}
 .banner{margin:0 0 16px;padding:10px 14px;border-radius:12px;font-size:13px;line-height:1.45}

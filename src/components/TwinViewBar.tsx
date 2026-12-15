@@ -29,7 +29,7 @@ const styles = stylex.create({
     height: r.ctlSmH,
     minWidth: 0,
     flex: 1,
-    borderRadius: r.ctl,
+    borderRadius: r.pill,
     borderWidth: 1,
     borderStyle: 'solid',
     borderColor: c.border,
@@ -41,7 +41,7 @@ const styles = stylex.create({
     outlineColor: { default: null, ':focus-visible': c.accent },
   },
   muted: { color: c.muted },
-  chip: { display: 'inline-flex', alignItems: 'center', overflow: 'hidden', borderRadius: r.ctl, backgroundColor: c.surface2 },
+  chip: { display: 'inline-flex', alignItems: 'center', overflow: 'hidden', borderRadius: r.pill, backgroundColor: c.surface2 },
   del: {
     height: r.ctlSmH,
     paddingInline: { default: '0.25rem', [bp.coarse]: '0.5rem' },

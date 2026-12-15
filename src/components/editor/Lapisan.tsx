@@ -149,7 +149,7 @@ const styles = stylex.create({
     cursor: 'pointer',
     alignItems: 'center',
     gap: '0.5rem',
-    borderRadius: r.ctl,
+    borderRadius: r.pill,
     paddingInline: '0.5rem',
     color: c.fg,
     backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface } },
@@ -169,7 +169,7 @@ const styles = stylex.create({
     flexShrink: 0,
     alignItems: 'center',
     gap: '0.5rem',
-    borderRadius: r.ctl,
+    borderRadius: r.pill,
     borderWidth: 1,
     borderStyle: 'solid',
     borderColor: 'transparent', // bentuk cari bilah atas: isian tersier tanpa garis

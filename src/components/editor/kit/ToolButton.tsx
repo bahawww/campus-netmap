@@ -46,7 +46,7 @@ export function ToolButton({ icon: Ic, label, kbd, active = false, hasVariants, 
 
 const s = stylex.create({
   btn: {
-    position: 'relative', display: 'grid', flexShrink: 0, placeItems: 'center', borderRadius: r.ctl,
+    position: 'relative', display: 'grid', flexShrink: 0, placeItems: 'center', borderRadius: r.pill,
     cursor: { default: 'pointer', ':disabled': 'default' }, opacity: { default: null, ':disabled': 0.35 },
   },
   desk: { width: { default: 42, [bp.coarse]: '2.75rem' }, height: { default: 42, [bp.coarse]: '2.75rem' } },

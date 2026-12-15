@@ -650,6 +650,49 @@
       "source": "property",
       "on": "toast",
       "mode": "dark"
+    },
+    {
+      "thing": "corners",
+      "value": "pill",
+      "source": "dial",
+      "on": "button"
+    },
+    {
+      "thing": "corners",
+      "value": "pill",
+      "source": "dial",
+      "on": "segmented-control"
+    },
+    {
+      "thing": "corners",
+      "value": "pill",
+      "source": "dial",
+      "on": "text-input"
+    },
+    {
+      "thing": "corners",
+      "value": "pill",
+      "source": "dial",
+      "on": "toggle-button"
+    },
+    {
+      "thing": "corners",
+      "value": "pill",
+      "source": "dial",
+      "on": "typeahead"
+    },
+    {
+      "thing": "corners",
+      "value": "pill",
+      "source": "dial",
+      "on": "selector",
+      "only": true
+    },
+    {
+      "thing": "border-radius",
+      "value": "9999px",
+      "source": "property",
+      "on": "segmented-control-item"
     }
   ],
   "lifted": [],

@@ -459,6 +459,10 @@
     --radius-element: 9999px;
   }
 
+  .astryx-button {
+    --radius-element: 9999px;
+  }
+
   .astryx-button[data-variant="primary"] {
     --radius-element: 9999px;
   }
@@ -814,12 +818,15 @@
 
   .astryx-segmented-control {
     padding: var(--spacing-1);
+    border-radius: 9999px;
     --_segmented-control-padding: var(--spacing-1);
+    --_segmented-control-radius: 9999px;
   }
 
   .astryx-segmented-control-item {
     --color-text-secondary: light-dark(#5f5f63, #acacaf);
     padding-inline: 4px;
+    border-radius: 9999px;
   }
 
   .astryx-segmented-control-item[data-size="sm"] {
@@ -1874,6 +1881,63 @@
 
   .astryx-banner-frame {
     background-color: var(--color-background-muted);
+  }
+
+  .astryx-text-input {
+    border-radius: 9999px;
+  }
+
+  .astryx-text-area {
+    border-radius: 9999px;
+  }
+
+  .astryx-number-input {
+    border-radius: 9999px;
+    --_field-radius: 9999px;
+  }
+
+  .astryx-date-input {
+    border-radius: 9999px;
+  }
+
+  .astryx-time-input {
+    border-radius: 9999px;
+  }
+
+  .astryx-date-time-input-date-segment {
+    border-radius: 9999px;
+  }
+
+  .astryx-date-time-input-time-segment {
+    border-radius: 9999px;
+  }
+
+  .astryx-date-range-input {
+    border-radius: 9999px;
+  }
+
+  .astryx-selector {
+    border-radius: 9999px;
+  }
+
+  .astryx-multi-selector {
+    border-radius: 9999px;
+  }
+
+  .astryx-complex-selector {
+    border-radius: 9999px;
+  }
+
+  .astryx-typeahead {
+    border-radius: 9999px;
+  }
+
+  .astryx-tokenizer {
+    border-radius: 9999px;
+  }
+
+  .astryx-toggle-button {
+    border-radius: 9999px;
   }
 
   :is(.astryx-toast):where(:scope[data-theme="dark"] *):where(:not(:scope [data-astryx-media] *)) {

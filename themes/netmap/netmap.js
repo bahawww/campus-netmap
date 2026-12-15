@@ -371,6 +371,9 @@ export const netmapTheme = {
         "color": "var(--color-on-error-muted)",
         "--radius-element": "9999px"
       },
+      "base": {
+        "--radius-element": "9999px"
+      },
       "variant:primary": {
         "--radius-element": "9999px",
         "@light": {
@@ -456,13 +459,15 @@ export const netmapTheme = {
     },
     "segmented-control": {
       "base": {
-        "padding": "var(--spacing-1)"
+        "padding": "var(--spacing-1)",
+        "borderRadius": "9999px"
       }
     },
     "segmented-control-item": {
       "base": {
         "--color-text-secondary": "light-dark(#5f5f63, #acacaf)",
-        "paddingInline": "4px"
+        "paddingInline": "4px",
+        "borderRadius": "9999px"
       },
       "size:sm": {
         "height": "calc(var(--size-element-sm) - 8px)"
@@ -684,6 +689,76 @@ export const netmapTheme = {
     "banner-frame": {
       "base": {
         "backgroundColor": "var(--color-background-muted)"
+      }
+    },
+    "text-input": {
+      "base": {
+        "borderRadius": "9999px"
+      }
+    },
+    "text-area": {
+      "base": {
+        "borderRadius": "9999px"
+      }
+    },
+    "number-input": {
+      "base": {
+        "borderRadius": "9999px"
+      }
+    },
+    "date-input": {
+      "base": {
+        "borderRadius": "9999px"
+      }
+    },
+    "time-input": {
+      "base": {
+        "borderRadius": "9999px"
+      }
+    },
+    "date-time-input-date-segment": {
+      "base": {
+        "borderRadius": "9999px"
+      }
+    },
+    "date-time-input-time-segment": {
+      "base": {
+        "borderRadius": "9999px"
+      }
+    },
+    "date-range-input": {
+      "base": {
+        "borderRadius": "9999px"
+      }
+    },
+    "selector": {
+      "base": {
+        "borderRadius": "9999px"
+      }
+    },
+    "multi-selector": {
+      "base": {
+        "borderRadius": "9999px"
+      }
+    },
+    "complex-selector": {
+      "base": {
+        "borderRadius": "9999px"
+      }
+    },
+    "typeahead": {
+      "base": {
+        "borderRadius": "9999px"
+      }
+    },
+    "tokenizer": {
+      "base": {
+        "borderRadius": "9999px"
+      }
+    },
+    "toggle-button": {
+      "base": {
+        "borderRadius": "9999px"
       }
     },
     "toast": {

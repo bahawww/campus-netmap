@@ -28,7 +28,7 @@ const s = stylex.create({
   row: { display: 'flex', flexWrap: 'nowrap', alignItems: 'center', gap: '0.125rem' },
   btn: {
     display: 'grid', width: { default: 30, [bp.coarse]: '2.75rem' }, height: { default: 30, [bp.coarse]: '2.75rem' }, flexShrink: 0, cursor: 'pointer', placeItems: 'center',
-    borderRadius: r.ctl, color: c.fg,
+    borderRadius: r.pill, color: c.fg,
     backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface } },
   },
 })

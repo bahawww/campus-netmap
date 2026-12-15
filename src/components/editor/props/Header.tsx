@@ -62,7 +62,7 @@ const s = stylex.create({
   icon: { marginTop: '0.5rem', color: c.accent },
   body: { minWidth: 0, flex: 1 },
   input: {
-    marginInline: '-0.25rem', height: { default: 30, [bp.coarse]: '2.75rem' }, width: 'calc(100% + 0.5rem)', borderRadius: r.ctl, borderWidth: 1, borderStyle: 'solid',
+    marginInline: '-0.25rem', height: { default: 30, [bp.coarse]: '2.75rem' }, width: 'calc(100% + 0.5rem)', borderRadius: r.pill, borderWidth: 1, borderStyle: 'solid',
     backgroundColor: { default: 'transparent', ':focus': c.bg }, paddingInline: '0.25rem', color: c.fg,
     borderColor: { default: 'transparent', ':hover': { default: null, [bp.hover]: c.border }, ':focus': c.accent },
   },
@@ -72,7 +72,7 @@ const s = stylex.create({
   meta: { textWrap: 'pretty', overflowWrap: 'break-word', color: c.muted, fontVariantNumeric: 'tabular-nums' },
   close: {
     display: 'grid', width: { default: 30, [bp.coarse]: '2.75rem' }, height: { default: 30, [bp.coarse]: '2.75rem' }, flexShrink: 0, cursor: 'pointer', placeItems: 'center',
-    borderRadius: r.ctl, color: c.muted,
+    borderRadius: r.pill, color: c.muted,
     backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface } },
   },
 })

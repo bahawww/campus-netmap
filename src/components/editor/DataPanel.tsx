@@ -87,7 +87,7 @@ const s = stylex.create({
   tool: { flex: 1, minHeight: { default: null, [bp.coarse]: '2.75rem' } },
   file: {
     display: 'inline-flex', height: { default: '2rem', [bp.coarse]: '2.75rem' }, flex: 1, cursor: 'pointer', alignItems: 'center', justifyContent: 'center',
-    borderRadius: r.ctl, borderWidth: 1, borderStyle: 'solid', borderColor: c.borderStrong,
+    borderRadius: r.pill, borderWidth: 1, borderStyle: 'solid', borderColor: c.borderStrong,
     backgroundColor: { default: c.bg, ':hover': { default: null, [bp.hover]: c.surface } },
     paddingInline: '0.75rem', whiteSpace: 'nowrap', color: c.fg,
   },

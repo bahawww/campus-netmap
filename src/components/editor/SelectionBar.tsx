@@ -74,7 +74,7 @@ const s = stylex.create({
   count: { minWidth: 0, flex: 1, paddingInline: '0.25rem' },
   badge: { display: 'inline-flex', height: '1.5rem', minWidth: '1.5rem', alignItems: 'center', justifyContent: 'center', borderRadius: r.pill, backgroundColor: c.accentFill, paddingInline: '0.5rem', color: c.onFill, fontVariantNumeric: 'tabular-nums' },
   btn: {
-    display: 'grid', width: '2.75rem', height: '2.75rem', flex: 'none', placeItems: 'center', borderRadius: r.ctl,
+    display: 'grid', width: '2.75rem', height: '2.75rem', flex: 'none', placeItems: 'center', borderRadius: r.pill,
     cursor: { default: 'pointer', ':disabled': 'default' },
     opacity: { default: null, ':disabled': 0.4 },
     backgroundColor: { default: null, ':enabled:hover': { default: null, [bp.hover]: c.surface } },

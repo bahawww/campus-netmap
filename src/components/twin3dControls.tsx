@@ -91,7 +91,7 @@ const styles = stylex.create({
     cursor: 'pointer',
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: r.ctl,
+    borderRadius: r.pill,
     color: { default: c.muted, ':hover': { default: c.muted, [bp.hover]: c.fg } },
     backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface2 } },
     ...outline,

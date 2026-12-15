@@ -1747,7 +1747,7 @@ const s = stylex.create({
     transitionProperty: 'background-color, color', transitionDuration: motion.fast, transitionTimingFunction: motion.ease,
     outlineStyle: { default: null, ':focus-visible': 'solid' }, outlineWidth: { default: null, ':focus-visible': 2 }, outlineColor: { default: null, ':focus-visible': c.accent }, outlineOffset: { default: null, ':focus-visible': -3 },
   },
-  ctlSolo: { borderRadius: r.card, borderWidth: 1 },
+  ctlSolo: { borderRadius: r.pill, borderWidth: 1 },
   ctlOn: { color: c.accent },
   back: {
     position: 'absolute', zIndex: 6, display: 'inline-flex', height: '2.25rem', cursor: 'pointer', alignItems: 'center', gap: '0.5rem', paddingInline: '0.75rem',
@@ -1790,7 +1790,7 @@ const s = stylex.create({
   popClose: {
     position: 'absolute', top: 0, right: 0, display: 'grid', placeItems: 'center', padding: 0, borderWidth: 0, cursor: 'pointer',
     width: { default: '1.75rem', [bp.coarse]: '2.75rem' }, height: { default: '1.75rem', [bp.coarse]: '2.75rem' },
-    borderRadius: r.ctl, color: { default: c.muted, ':hover': { default: c.muted, [bp.hover]: c.fg } }, backgroundColor: 'transparent',
+    borderRadius: r.pill, color: { default: c.muted, ':hover': { default: c.muted, [bp.hover]: c.fg } }, backgroundColor: 'transparent',
     ...focusRing, outlineOffset: { default: null, ':focus-visible': -2 },
   },
   popHeadFlex: { display: 'flex', alignItems: 'center', gap: '0.5rem' },

@@ -14,7 +14,7 @@ export const kit = stylex.create({
   field: {
     minWidth: 0,
     width: '100%',
-    borderRadius: r.ctl,
+    borderRadius: r.pill,
     borderWidth: 1,
     borderStyle: 'solid',
     borderColor: {
@@ -118,7 +118,7 @@ export const kit = stylex.create({
     cursor: 'pointer',
     alignItems: 'center',
     gap: '0.5rem',
-    borderRadius: r.ctl,
+    borderRadius: r.pill,
     borderWidth: 1,
     borderStyle: 'solid',
     borderColor: { default: c.border, ':has(:checked)': 'color-mix(in oklab, var(--color-accent) 40%, transparent)' },

@@ -236,7 +236,7 @@ const s = stylex.create({
   aids: { display: 'flex', flex: 'none', alignItems: 'center', overflowX: { default: null, '@media (width < 700px)': 'auto' } },
   sep: { marginInline: '0.25rem', height: '1rem', width: 1, backgroundColor: c.border },
   helpBtn: {
-    display: 'grid', width: { default: '1.75rem', [bp.coarse]: '2.75rem' }, height: { default: '1.75rem', [bp.coarse]: '2.75rem' }, cursor: 'pointer', placeItems: 'center', borderRadius: r.ctl,
+    display: 'grid', width: { default: '1.75rem', [bp.coarse]: '2.75rem' }, height: { default: '1.75rem', [bp.coarse]: '2.75rem' }, cursor: 'pointer', placeItems: 'center', borderRadius: r.pill,
     transitionProperty: 'color, background-color, border-color, outline-color, text-decoration-color, fill, stroke', transitionDuration: motion.fast, transitionTimingFunction: motion.ease,
     ...focusRing,
   },
@@ -250,13 +250,13 @@ const s = stylex.create({
   local: { flex: 'none', color: c.muted, fontVariantNumeric: 'tabular-nums' },
   offline: { flex: 'none', color: c.error },
   numField: {
-    height: '2.75rem', width: 0, minWidth: 0, flex: 1, borderRadius: r.ctl,
+    height: '2.75rem', width: 0, minWidth: 0, flex: 1, borderRadius: r.pill,
     borderColor: c.borderStrong, borderWidth: 1, borderStyle: 'solid', backgroundColor: c.bg, paddingInline: '0.75rem', color: c.fg, fontVariantNumeric: 'tabular-nums',
     outlineStyle: { default: null, ':focus-visible': 'solid' }, outlineWidth: { default: null, ':focus-visible': 2 }, outlineColor: { default: null, ':focus-visible': c.accent },
   },
   btnBase: {
     display: 'inline-flex', height: '2.75rem', minWidth: '2.75rem', flex: 'none', cursor: { default: 'pointer', ':disabled': 'default' }, alignItems: 'center', justifyContent: 'center', gap: '0.25rem',
-    borderRadius: r.ctl, borderWidth: 1, borderStyle: 'solid', paddingInline: '0.75rem', fontSize: 'var(--text-body)', lineHeight: 'var(--text-body--line-height)',
+    borderRadius: r.pill, borderWidth: 1, borderStyle: 'solid', paddingInline: '0.75rem', fontSize: 'var(--text-body)', lineHeight: 'var(--text-body--line-height)',
     fontWeight: 'var(--font-weight-title)', whiteSpace: 'nowrap',
     ...focusRing,
   },

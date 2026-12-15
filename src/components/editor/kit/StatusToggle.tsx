@@ -31,7 +31,7 @@ export function StatusToggle({ label, on, onChange, detail, title }: StatusToggl
 const s = stylex.create({
   btn: {
     display: 'flex', height: { default: '1.75rem', [bp.coarse]: '2.75rem' }, cursor: 'pointer', alignItems: 'center', gap: '0.5rem',
-    borderRadius: r.ctl, paddingInline: '0.5rem', whiteSpace: 'nowrap',
+    borderRadius: r.pill, paddingInline: '0.5rem', whiteSpace: 'nowrap',
     backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface } },
   },
   fg: { color: c.fg },
