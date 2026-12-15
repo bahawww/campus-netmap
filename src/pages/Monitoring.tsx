@@ -93,6 +93,7 @@ const styles = stylex.create({
     columnGap: '1.5rem',
     clipPath: 'inset(1px 0 0 0)',
     marginTop: -1,
+    marginInline: '-0.5rem', // inset sama dengan GroupList: titik dan garis segaris dengan daftar lain di halaman
     gridTemplateColumns: {
       default: 'repeat(1, minmax(0, 1fr))',
       '@container (32rem <= width < 56rem)': 'repeat(2, minmax(0, 1fr))',

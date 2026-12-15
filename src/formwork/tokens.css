@@ -210,6 +210,13 @@
     .nm-panel-foot > [data-variant=ghost]:is([data-size=sm], [data-size=md], [data-size=lg]) { margin-inline-start: -0.75rem; }
   }
   .nm-band-tabs > .astryx-tab-list { margin-inline-start: calc(var(--spacing-3) * -1); }
+  /* Satu bentuk kolom cari (resep bilah atas): isian tersier tanpa garis; garis aksen hanya saat fokus */
+  .astryx-text-input:has(> input[type=search]):not(:focus-within) { background-color: var(--fill-tertiary); border-color: transparent; }
+  /* Isi bar Peringatan = warna status Peringatan (titik status), di kedua tema */
+  .astryx-progress-bar-fill[data-variant=warning] { background-color: var(--color-warning); }
+  /* Pilihan peran: tombol radio di baris pertama label, bukan di tengah blok label + deskripsi */
+  .astryx-radio-list > .astryx-item { align-items: flex-start; }
+  .astryx-radio-list > .astryx-item [data-astryx-press-box] { margin-top: 2px; }
   @media (width < 40rem) { .nm-fill-kids > * { flex: 1; } }
   /* Baris atas desktop tanpa aksi halaman: buang, jangan sisakan celah kosong (status koneksi dan alarm kritis ada di bilah atas) */
   [data-toprow]:has(> [data-actions]:empty) { display: none; }

@@ -175,7 +175,8 @@ const g = stylex.create({
     outlineColor: { default: null, ':focus-visible': c.accent },
     outlineOffset: { default: null, ':focus-visible': -2 },
   },
-  lead: { display: 'flex', width: '0.5rem', flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
+  // Titik status sejajar baris judul (bukan tengah blok judul + meta yang bisa membungkus 2-3 baris)
+  lead: { display: 'flex', width: '0.5rem', height: 'var(--text-body--line-height)', alignSelf: 'flex-start', flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
   text: { display: 'flex', minWidth: 0, flex: 1, flexDirection: 'column', gap: '0.25rem' },
   title: { color: c.fg, overflowWrap: 'anywhere' },
   meta: { color: c.muted, overflowWrap: 'anywhere', fontVariantNumeric: 'tabular-nums' },
