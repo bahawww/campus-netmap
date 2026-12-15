@@ -167,7 +167,14 @@ test('temukan rute detail dari data seed', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 740 })
   for (const [name, [list, a]] of Object.entries(DETAIL)) {
     await settle(page, list)
-    resolved[name] = await page.locator(a).first().getAttribute('href', { timeout: 3000 }).catch(() => null)
+    if (name === '/alarm/:id') {
+      // baris alarm bukan tautan <a>; id diambil dari API (alarm seed muncul setelah monitor berjalan, jadi polling)
+      const id = await expect.poll(async () => ((await (await page.request.get('/api/alarms')).json()) as { id: number }[])[0]?.id, { timeout: 20_000 }).toBeTruthy().then(
+        async () => ((await (await page.request.get('/api/alarms')).json()) as { id: number }[])[0].id, () => null)
+      resolved[name] = id === null ? null : `/alarm/${id}`
+      continue
+    }
+    resolved[name] = await page.locator(a).first().getAttribute('href', { timeout: 15_000 }).catch(() => null)
   }
 })
 

@@ -758,10 +758,11 @@ const sh = stylex.create({
   hideTouch: { display: { default: null, [bp.maxMd]: 'none', [bp.coarse]: 'none' } },
   // Judul halaman ponsel: membungkus, tidak dipotong; sejajar talang konten
   // Lebar dasar 10rem (container tak punya lebar isi); mengecil mengikuti ruang sisa di kiri tombol kanan
-  phoneBrandBox: { flex: '1 1 0%', minWidth: 0, containerType: 'inline-size' },
+  // Lebar 100vw (bukan 0%): pembungkus heading TopNav selebar isinya, container berisi-penuh akan jatuh ke 0 px dan nama selalu tersembunyi; ia menyusut ke ruang sisa kiri tombol kanan
+  phoneBrandBox: { width: '100vw', flex: '0 1 auto', minWidth: 0, marginInlineEnd: '0.5rem', containerType: 'inline-size' },
   phoneBrand: { display: 'inline-flex', alignItems: 'center', gap: '0.5rem', boxSizing: 'border-box', minHeight: '2.75rem', minWidth: '2.75rem', maxWidth: '100%', borderRadius: r.ctl, paddingInlineStart: 0, paddingInlineEnd: '0.25rem', textDecoration: 'none', color: c.fg },
   phoneLogo: { width: '1.75rem', height: '1.75rem', flexShrink: 0, color: c.accent },
-  phoneBrandName: { fontSize: '1.0625rem', lineHeight: '1.375rem', fontWeight: 600, letterSpacing: '-0.01em', whiteSpace: 'nowrap', display: { default: null, '@container (width < 10.5rem)': 'none' } },
+  phoneBrandName: { fontSize: '1.0625rem', lineHeight: '1.375rem', fontWeight: 600, letterSpacing: '-0.01em', whiteSpace: 'nowrap', display: { default: null, '@container (width < 11rem)': 'none' } },
   showSmOnly: { display: { default: null, [bp.sm]: 'none' } },
   railBadge: { position: 'absolute', top: '-0.375rem', left: '0.75rem', boxShadow: '0 0 0 2px var(--color-bg)', minWidth: '1rem', borderRadius: r.pill, backgroundColor: c.errorFill, paddingInline: '0.25rem', textAlign: 'center', lineHeight: '1rem', color: c.onFill, fontVariantNumeric: 'tabular-nums' },
   count: { color: c.muted, fontVariantNumeric: 'tabular-nums' },
