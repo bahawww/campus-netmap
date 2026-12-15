@@ -281,6 +281,11 @@
 /* M1 route-fade: hanya area konten (Shell [data-vt-page]) yang bersilang-pudar; sidebar dan topbar (root) diam.
    Nama `page` dipasang inline di satu slot saja hanya selama transisi (src/router.ts), supaya tidak membuat
    stacking context permanen dan tidak pernah ganda. Transisi tidak menahan input: klik tembus ke halaman baru. */
+/* Lapisan View Transitions melukis di atas semua elemen, jadi potret halaman/peta menimpa navbar bawah. Navbar diberi nama
+   `bottomnav` (inline oleh src/router.ts selama transisi) supaya ikut naik ke lapisan itu, di atas halaman, dan diam. */
+::view-transition-group(bottomnav) { z-index: 1; animation: none; }
+::view-transition-old(bottomnav) { display: none; }
+::view-transition-new(bottomnav) { animation: none; }
 ::view-transition { pointer-events: none; }
 ::view-transition-group(root),
 ::view-transition-old(root),

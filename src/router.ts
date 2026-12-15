@@ -46,7 +46,12 @@ function withPageTransition(go: () => void, toPath: string) {
   }
   running?.skipTransition()
   // Nama `page` hanya di satu slot: selama flushSync Shell bisa sesaat punya dua [data-vt-page], dan nama ganda membatalkan transisi
-  const name = (n: string) => doc.querySelectorAll<HTMLElement>('[data-vt-page]').forEach((el, i) => { el.style.viewTransitionName = i === 0 ? n : '' })
+  const name = (n: string) => {
+    doc.querySelectorAll<HTMLElement>('[data-vt-page]').forEach((el, i) => { el.style.viewTransitionName = i === 0 ? n : '' })
+    // navbar bawah ikut lapisan transisi supaya potret halaman tidak menimpanya
+    const nav = doc.querySelector<HTMLElement>('[data-vt-bottomnav]')
+    if (nav) nav.style.viewTransitionName = n ? 'bottomnav' : ''
+  }
   name('page')
   const t = doc.startViewTransition(() => { flushSync(go); name('page') })
   running = t
