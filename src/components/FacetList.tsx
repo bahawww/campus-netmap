@@ -110,8 +110,10 @@ export function FacetList({ label, options, selected, onChange, inline = false }
                     </button>
                   )}
                   <span {...stylex.props(styles.count)}>
-                    {(o.down ?? 0) > 0 && <span {...stylex.props(styles.down)}>{o.down} mati</span>}
-                    {o.total}
+                    {/* Semua mati (mis. saringan Mati aktif): satu angka, bukan "4 mati 4" */}
+                    {(o.down ?? 0) > 0 && o.down === o.total ? <span {...stylex.props(styles.down)}>{o.down} mati</span> : (
+                      <>{(o.down ?? 0) > 0 && <span {...stylex.props(styles.down)}>{o.down} mati dari</span>}{o.total}</>
+                    )}
                   </span>
                 </div>
               )

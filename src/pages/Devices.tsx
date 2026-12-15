@@ -219,7 +219,7 @@ export default function Devices({ id }: { id?: string }) {
   // Tiap faset menghitung dari saringan LAIN, supaya angkanya menjawab "kalau ini saya pilih, ada berapa"
   const kw = q.trim().toLowerCase()
   const passes = (d: DeviceRow, skip?: 'status' | 'jenis' | 'gedung') => {
-    if (skip !== 'status' && statusFilter !== 'all' && (statusFilter === 'warn' ? d.statusTone !== 'warning' : d.st !== statusFilter)) return false
+    if (skip !== 'status' && statusFilter !== 'all' && (statusFilter === 'warn' ? d.statusTone !== 'warning' : d.st !== statusFilter || (statusFilter === 'up' && d.statusTone === 'warning'))) return false
     if (skip !== 'jenis' && activeTypes.length && !activeTypes.includes(d.type)) return false
     if (skip !== 'gedung' && activeBuildings.length && !activeBuildings.includes(d.building)) return false
     if (portFilter === 'full' && (!d.portUse || !nearlyFull(d.portUse))) return false
@@ -234,7 +234,7 @@ export default function Devices({ id }: { id?: string }) {
   const statusBase = all.filter((d) => passes(d, 'status'))
   const statusCount: Record<StatusFilter, number> = {
     all: statusBase.length,
-    up: statusBase.filter((d) => d.st === 'up').length,
+    up: statusBase.filter((d) => d.st === 'up' && d.statusTone !== 'warning').length, // Peringatan tidak dihitung dua kali
     warn: statusBase.filter((d) => d.statusTone === 'warning').length,
     down: statusBase.filter((d) => d.st === 'down').length,
     none: statusBase.filter((d) => d.st === 'none').length,
@@ -262,7 +262,7 @@ export default function Devices({ id }: { id?: string }) {
     return cmp !== 0 ? cmp * mult : a.name.localeCompare(b.name, 'id', { numeric: true })
   })
 
-  const warn = all.filter((d) => isAnomalyWarn(d.score)).length
+  const warn = all.filter((d) => d.statusTone === 'warning').length
 
   const activeCount = (activeTypes.length ? 1 : 0) + (activeBuildings.length ? 1 : 0) + (portFilter !== 'all' ? 1 : 0)
   const phone = usePhone()
@@ -385,7 +385,7 @@ export default function Devices({ id }: { id?: string }) {
           ))
         )}
         {/* Hanya bila 2+ saringan aktif: satu saringan sudah punya tombol hapusnya sendiri (×, Semua, hapus pencarian) */}
-        {!phone && activeCount + (statusFilter !== 'all' ? 1 : 0) + (kw ? 1 : 0) >= 2 && <Button size="md" variant="ghost" label="Hapus semua" onClick={resetFilters} />}
+        {!phone && activeCount + (statusFilter !== 'all' ? 1 : 0) + (kw ? 1 : 0) >= 2 && <Button size="md" variant="ghost" label="Reset filter" onClick={resetFilters} />}
         {phone && facets.filter((f) => f.selected.length).map((f) => (
           <span key={f.key} {...stylex.props(styles.chip)}>
             <span {...stylex.props(styles.chipLabel)}>{chipText(f)}</span>
@@ -405,7 +405,7 @@ export default function Devices({ id }: { id?: string }) {
         <div id="perangkat-filter" role="region" aria-label="Filter perangkat" {...stylex.props(styles.sheet)}>
             <div {...stylex.props(styles.sheetHead)}>
               <span {...stylex.props(t.body, fw.title, styles.titleText)}>Filter</span>
-              <Button size="md" variant="ghost" label="Reset" onClick={resetFilters} />
+              <Button size="md" variant="ghost" label="Reset filter" onClick={resetFilters} />
             </div>
             <div>
               <p {...stylex.props(t.caption, styles.label)}>Jenis</p>
@@ -451,7 +451,7 @@ export default function Devices({ id }: { id?: string }) {
         isCompact
         title="Tidak ada perangkat yang cocok"
         description="Ubah kombinasi filter status, jenis, gedung, port, atau kata kunci pencarian."
-        actions={<Button size="sm" variant="secondary" label="Reset semua filter" onClick={resetFilters} />}
+        actions={<Button size="sm" variant="secondary" label="Reset filter" onClick={resetFilters} />}
       />
     </div>
   ) : (
@@ -485,13 +485,14 @@ export default function Devices({ id }: { id?: string }) {
   return (
     <Shell crumbs={crumbs} bleed="split">
       <SplitPane
+        listKey={[statusFilter, kw, typeFilter, buildingFilter, portFilter, sortBy, sortDir].join('|')}
         band={
           <PageHeader
             // L8/H15: saat detail terbuka, h1 dipegang nama perangkat di panel detail
             as={id ? 'h2' : 'h1'}
             density="compact"
             title="Perangkat"
-            subtitle={data ? [`${counts.up} normal`, `${counts.down} mati`, warn ? `${warn} peringatan` : ''].filter(Boolean).join(' · ') : undefined}
+            subtitle={data ? [`${all.filter((d) => d.st === 'up' && d.statusTone !== 'warning').length} normal`, warn ? `${warn} peringatan` : '', `${counts.down} mati`].filter(Boolean).join(' · ') : undefined} // urutan sama dengan segmen
           />
         }
         listLabel="Daftar perangkat"
