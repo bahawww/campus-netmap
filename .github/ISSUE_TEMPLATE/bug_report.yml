@@ -1,0 +1,68 @@
+name: Bug Report
+description: Report a defect in the 2D/3D digital twin, CAD editor, monitoring, topology, or server
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! For **security vulnerabilities**, please do **not** open a public issue—follow [SECURITY.md](../../SECURITY.md) instead.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected Area
+      options:
+        - 2D Map / 3D Digital Twin
+        - CAD Floorplan Editor (Desktop / Mobile)
+        - Topology & Graph Analysis
+        - Live Monitoring / LibreNMS / Probe / Alarms
+        - Real-Time Collaboration (Yjs / WebSocket)
+        - Auth / RBAC / Server / SQLite
+        - Docker / Deployment / CLI
+        - Reports (PDF / Excel / QR)
+        - Documentation / Other
+    validations:
+      required: true
+  - type: input
+    id: branch
+    attributes:
+      label: Branch or Commit SHA
+      placeholder: "e.g., main (0040d1b) or alpha"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the unexpected behavior clearly.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Open ...
+        2. Click ...
+        3. Observe ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behavior
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      placeholder: |
+        - Node.js / Docker version:
+        - Browser & OS (desktop / mobile viewport):
+        - Theme (light / dark):
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant Logs or Screenshots
+      description: Redact any tokens, passwords, or internal IPs before posting.
