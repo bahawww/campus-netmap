@@ -407,13 +407,15 @@ export default function Laporan({ building }: { building?: string }) {
     const avgUptime = withUptime.length
       ? withUptime.reduce((acc, r) => acc + (r.uptime ?? 0), 0) / withUptime.length
       : null
-    const met = withUptime.filter((r) => (r.uptime ?? 0) >= rep.target).length
-    const below = withUptime.length - met
+    // "Gedung" = gedung sungguhan; baris 'Tanpa gedung' (perangkat belum ditempatkan) tidak ikut dihitung
+    const bldUptime = withUptime.filter((r) => r.id)
+    const met = bldUptime.filter((r) => (r.uptime ?? 0) >= rep.target).length
+    const below = bldUptime.length - met
     const totalIncidents = rep.rows.reduce((acc, r) => acc + r.incidents, 0)
     const avgCoverage = rep.rows.reduce((acc, r) => acc + r.coverage, 0) / rep.rows.length
-    const belowNames = withUptime.filter((r) => (r.uptime ?? 0) < rep.target).sort((a, b) => compareRows(a, b, 'uptime', 'asc')).map((r) => r.name)
+    const belowNames = bldUptime.filter((r) => (r.uptime ?? 0) < rep.target).sort((a, b) => compareRows(a, b, 'uptime', 'asc')).map((r) => r.name)
     const worst = rep.rows.reduce<Row | null>((w, r) => (r.longestDown > (w?.longestDown ?? 0) ? r : w), null)
-    return { avgUptime, met, monitored: withUptime.length, below, belowNames, worst, totalIncidents, avgCoverage }
+    return { avgUptime, met, monitored: bldUptime.length, below, belowNames, worst, totalIncidents, avgCoverage }
   }, [rep])
 
   // Seleksi: URL menang; di layar lebar tanpa seleksi, kanan menampilkan seluruh kampus (kiri menandainya terpilih)
@@ -558,25 +560,26 @@ export default function Laporan({ building }: { building?: string }) {
   )
 
   // Pita halaman (satu-satunya h1) di atas daftar dan detail; periode 7/30 hari di kanan pita
+  const periodSeg = (
+    <SegmentedControl label="Periode laporan" layout="fill" xstyle={styles.periodSel} value={days} onChange={(v) => setDays(v as Days)}>
+      <SegmentedControlItem value="7" label="7 hari" />
+      <SegmentedControlItem value="30" label="30 hari" />
+    </SegmentedControl>
+  )
   const band = (
     <PageHeader
       density="compact"
       xstyle={styles.noPrintFlex}
       title="Laporan"
       subtitle={`SLA, uptime, dan ekspor dokumen jaringan kampus.${rep ? ` Target uptime ${pct(rep.target, 1)}.` : ''}`}
-      actions={
-        <SegmentedControl label="Periode laporan" layout="fill" xstyle={styles.periodSel} value={days} onChange={(v) => setDays(v as Days)}>
-          <SegmentedControlItem value="7" label="7 hari" />
-          <SegmentedControlItem value="30" label="30 hari" />
-        </SegmentedControl>
-      }
+      actions={periodSeg}
     />
   )
 
   const listHeader = (
     <div {...stylex.props(styles.listHead)}>
       <span {...stylex.props(t.body, fw.title, styles.fg)}>Gedung</span>
-      {rep && !loading && <span {...stylex.props(styles.tabular, t.caption, styles.muted)}>{rep.rows.length} gedung</span>}
+      {rep && !loading && <span {...stylex.props(styles.tabular, t.caption, styles.muted)}>{rep.rows.filter((r) => r.id).length} gedung</span>}
     </div>
   )
 
@@ -588,7 +591,7 @@ export default function Laporan({ building }: { building?: string }) {
         <ListRow
           as="span"
           title="Seluruh kampus"
-          meta={<Meta items={rep ? [`${num(rep.rows.length)} gedung`, `${num(summary?.totalIncidents ?? 0)} insiden`] : [NONE]} />}
+          meta={<Meta items={rep ? [`${num(rep.rows.filter((r) => r.id).length)} gedung`, `${num(summary?.totalIncidents ?? 0)} insiden`] : [NONE]} />}
           trail={
             <span {...stylex.props(fw.title, rep && lvText(slaLevel(summary?.avgUptime ?? null, rep.target) ?? 'ok'))}>
               {rep ? upPct(summary?.avgUptime ?? null, rep.target) : NONE}
@@ -697,6 +700,8 @@ export default function Laporan({ building }: { building?: string }) {
             </>
           }
         />
+        {/* Layar sempit: pita (dengan periode) tersembunyi saat detail terbuka, jadi periode juga bisa diganti di sini */}
+        {!wide && <div {...stylex.props(styles.noPrintFlex)}>{periodSeg}</div>}
 
         {kpis && <div {...stylex.props(styles.summary, !loading && u.fadeIn)}><KpiTiles items={kpis} label={selRow ? `Ringkasan SLA ${selRow.name}` : 'Ringkasan SLA kampus'} /></div>}
 
