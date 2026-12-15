@@ -102,8 +102,11 @@ describe('halaman server (login)', () => {
     // Atribut form & alert wajib tetap persis
     expect(html).toContain('toolname="login"')
     expect(html).toContain('tooldescription="Sign in to NetTwin Kampus with username and password."')
-    expect(html).toContain('name="user" autocomplete="username" autofocus required')
-    expect(html).toContain('name="pass" type="password" autocomplete="current-password" required')
+    // Setelah galat: nama tetap terisi, fokus di kata sandi
+    expect(html).toContain('name="user" autocomplete="username" required placeholder="mis. budi" value=""')
+    expect(html).toContain('name="pass" type="password" autocomplete="current-password" autofocus required')
+    expect(loginPage('salah', '/', 'budi"<')).toContain('value="budi&#34;&#60;"')
+    expect(loginPage('')).toContain('name="user" autocomplete="username" autofocus required')
     // P16: lihat kata sandi, bantuan, badge Alpha, kartu di atas dan 48px di mobile
     expect(html).toContain('aria-label="Tampilkan kata sandi" aria-pressed="false"')
     expect(html).toMatch(/<button type="button" class="reveal" aria-controls="login-pass"[^>]*>Tampilkan<\/button>/)

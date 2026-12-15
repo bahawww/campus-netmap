@@ -246,7 +246,8 @@ details.more .pop form{display:flex;gap:8px;margin:0}details.more .pop input{fle
 @media(max-width:639.98px){main.login{place-items:start center;padding:48px 16px calc(var(--sky)/6 + 24px)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.pulse-ring{opacity:.28;transform:none}}</style></head><body>${body}</body></html>`
 }
-export const loginPage = (err: string, returnTo = '/') => {
+// user: nama yang diketik sebelumnya (galat) tetap terisi; fokus pindah ke kata sandi, jadi cukup ketik ulang sandinya
+export const loginPage = (err: string, returnTo = '/', user = '') => {
   const safe = safeReturnTo(returnTo)
   const hidden = safe !== '/' ? `<input type="hidden" name="returnTo" value="${esc(safe)}">` : ''
   const bad = err ? ' aria-invalid="true" aria-describedby="login-err"' : ''
@@ -254,7 +255,7 @@ export const loginPage = (err: string, returnTo = '/') => {
   // membuka petunjuk untuk menghubungi admin jaringan), badge Alpha bila alamat alpha.*, gedung isometrik di bawah.
   const toggle = "var i=document.getElementById('login-pass'),s=i.type==='password';i.type=s?'text':'password';this.setAttribute('aria-pressed',s);this.setAttribute('aria-label',s?'Sembunyikan kata sandi':'Tampilkan kata sandi');this.textContent=s?'Sembunyikan':'Tampilkan'"
   const forgot = "var p=document.getElementById('login-forgot'),o=p.hidden;p.hidden=!o;this.setAttribute('aria-expanded',o)"
-  return page('Masuk', `<main class="login"><form class="box" method="post" action="/login" toolname="login" tooldescription="Sign in to NetTwin Kampus with username and password." onsubmit="var b=this.querySelector('button[type=submit]');b.disabled=true;b.textContent='Memeriksa…'">${hidden}<div class="brand">${LOGO}<h1>NetTwin Kampus</h1><span class="stage" id="stage" hidden>Alpha</span></div><script>if(/^alpha[.-]/.test(location.hostname))document.getElementById('stage').hidden=false</script><p class="muted">Masuk untuk memantau jaringan kampus.</p><label>Nama pengguna<input name="user" autocomplete="username" autofocus required placeholder="mis. budi"${bad}></label><div class="pw-head"><label for="login-pass">Kata sandi</label><button type="button" class="forgot" aria-expanded="false" aria-controls="login-forgot" onclick="${forgot}">Lupa kata sandi?</button></div><span class="pw"><input id="login-pass" name="pass" type="password" autocomplete="current-password" required${bad}><button type="button" class="reveal" aria-controls="login-pass" aria-label="Tampilkan kata sandi" aria-pressed="false" onclick="${toggle}">Tampilkan</button></span><p id="login-forgot" class="hint" hidden>Kata sandi dan akun diatur oleh admin jaringan. Hubungi admin untuk mengatur ulang kata sandi.</p>${err ? `<p id="login-err" class="field-err" role="alert">${esc(err)}</p>` : ''}<button type="submit">Masuk</button></form>${SKYLINE}</main>`)
+  return page('Masuk', `<main class="login"><form class="box" method="post" action="/login" toolname="login" tooldescription="Sign in to NetTwin Kampus with username and password." onsubmit="var b=this.querySelector('button[type=submit]');b.disabled=true;b.textContent='Memeriksa…'">${hidden}<div class="brand">${LOGO}<h1>NetTwin Kampus</h1><span class="stage" id="stage" hidden>Alpha</span></div><script>if(/^alpha[.-]/.test(location.hostname))document.getElementById('stage').hidden=false</script><p class="muted">Masuk untuk memantau jaringan kampus.</p><label>Nama pengguna<input name="user" autocomplete="username"${err ? '' : ' autofocus'} required placeholder="mis. budi" value="${esc(user)}"${bad}></label><div class="pw-head"><label for="login-pass">Kata sandi</label><button type="button" class="forgot" aria-expanded="false" aria-controls="login-forgot" onclick="${forgot}">Lupa kata sandi?</button></div><span class="pw"><input id="login-pass" name="pass" type="password" autocomplete="current-password"${err ? ' autofocus' : ''} required${bad}><button type="button" class="reveal" aria-controls="login-pass" aria-label="Tampilkan kata sandi" aria-pressed="false" onclick="${toggle}">Tampilkan</button></span><p id="login-forgot" class="hint" hidden>Kata sandi dan akun diatur oleh admin jaringan. Hubungi admin untuk mengatur ulang kata sandi.</p>${err ? `<p id="login-err" class="field-err" role="alert">${esc(err)}</p>` : ''}<button type="submit">Masuk</button></form>${SKYLINE}</main>`)
 }
 const html = (res: ServerResponse, code: number, body: string) => { res.writeHead(code, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY' }); res.end(body) }
 const fail500 = (res: ServerResponse, e: unknown) => { console.error('netmap: auth', e); if (!res.headersSent) { res.writeHead(500, { 'content-type': 'text/plain' }) } res.end('Kesalahan server') }
@@ -346,12 +347,12 @@ export function auth(env: { NETMAP_USER?: string; NETMAP_PASS?: string }): Serve
          try {
           const name = (f.get('user') ?? '').slice(0, 64), ip = clientIp(req)
           const returnTo = safeReturnTo(f.get('returnTo'))
-          if (blocked(`ip:${ip}`) || blocked(`u:${name.toLowerCase()}`)) return html(res, 429, loginPage('Terlalu banyak percobaan. Coba lagi 15 menit lagi.', returnTo))
+          if (blocked(`ip:${ip}`) || blocked(`u:${name.toLowerCase()}`)) return html(res, 429, loginPage('Terlalu banyak percobaan. Coba lagi 15 menit lagi.', returnTo, name))
           const u = users.byName(name)
           fail(`ip:${ip}`); fail(`u:${name.toLowerCase()}`) // dihitung sebelum await: tebakan paralel tak lolos cek blocked bersamaan
           const good = (await checkPass(f.get('pass') ?? '', u?.hash ?? DUMMY)) && !!u && !u.disabled
           // Hanya username (yang berbentuk username sah, supaya sandi yang salah ketik di kolom user tidak tersimpan), tidak pernah sandi
-          if (!good) { audit(USERNAME.test(name) ? name : '(tidak valid)', 'login.gagal', null, ip); return html(res, 401, loginPage('Nama pengguna atau kata sandi salah', returnTo)) }
+          if (!good) { audit(USERNAME.test(name) ? name : '(tidak valid)', 'login.gagal', null, ip); return html(res, 401, loginPage('Nama pengguna atau kata sandi salah', returnTo, name)) }
           const f2 = fails.get(`ip:${ip}`); if (f2 && --f2.n <= 0) fails.delete(`ip:${ip}`) // berhasil: hitungan IP dikembalikan
           const sid = randomBytes(24).toString('hex'), now = Date.now()
           db.prepare('INSERT INTO sessions (sid, user_id, created, expires) VALUES (?, ?, ?, ?)').run(sha(sid), u.id, now, now + SESSION_MS)
