@@ -275,9 +275,8 @@
 }
 
 /* M1 route-fade: hanya area konten (Shell [data-vt-page]) yang bersilang-pudar; sidebar dan topbar (root) diam.
-   Nama `page` dipasang lewat kelas .vt-page di <html> hanya selama transisi (src/router.ts), supaya tidak membuat
-   stacking context permanen. Transisi tidak menahan input: klik tembus ke halaman baru. */
-.vt-page [data-vt-page] { view-transition-name: page; }
+   Nama `page` dipasang inline di satu slot saja hanya selama transisi (src/router.ts), supaya tidak membuat
+   stacking context permanen dan tidak pernah ganda. Transisi tidak menahan input: klik tembus ke halaman baru. */
 ::view-transition { pointer-events: none; }
 ::view-transition-group(root),
 ::view-transition-old(root),
