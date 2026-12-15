@@ -49,9 +49,9 @@ import { Avatar } from '../account/Avatar'
 import { ROLE } from '../account/roles'
 import { useTheme, type ThemeMode } from '../theme'
 import { useEditRail } from './editRail'
-import { usePhone } from './phone'
+import { useMedia, usePhone } from './phone'
 import { NotificationBell } from './NotificationBell'
-import { BottomNav, isActive, subGroupFor, SubSwitch } from './BottomNav'
+import { BottomNav, isActive, subGroupFor } from './BottomNav'
 import { CriticalAlarm } from './CriticalAlarm'
 import CommandPalette from '../components/CommandPalette'
 
@@ -255,7 +255,9 @@ const menu = stylex.create({
     display: 'flex',
     alignItems: 'center',
     gap: spacingVars['--spacing-2'],
-    minHeight: { default: 32, '@media (pointer: coarse)': 44 },
+    minHeight: { default: 32, '@media (pointer: coarse)': 44, [bp.maxLg]: 48 },
+    fontSize: { default: null, [bp.maxLg]: '1rem' },
+    lineHeight: { default: null, [bp.maxLg]: '1.5rem' },
     paddingInline: spacingVars['--spacing-2'],
     borderRadius: r.ctl,
     color: colorVars['--color-text-primary'],
@@ -263,6 +265,7 @@ const menu = stylex.create({
     backgroundColor: { default: null, ':hover': colorVars['--color-background-muted'] },
     outlineColor: colorVars['--color-accent'],
   },
+  ico: { width: { default: '1rem', [bp.maxLg]: '1.5rem' }, height: { default: '1rem', [bp.maxLg]: '1.5rem' }, flexShrink: 0 },
   theme: { justifyContent: 'space-between', backgroundColor: 'transparent' },
   rule: { borderWidth: 0, borderTopWidth: 1, borderTopStyle: 'solid', borderColor: colorVars['--color-border'], marginBlock: spacingVars['--spacing-1'], marginInline: 0 },
 })
@@ -300,8 +303,8 @@ function UserBlock() {
             {roleLabel && <Badge label={roleLabel} />}
           </div>
           <hr {...stylex.props(menu.rule)} />
-          {link('/akun', 'Akun saya', <UserRound aria-hidden="true" {...stylex.props(sh.sz16)} />)}
-          {role === 'admin' && link('/akses', 'Akses', <Users aria-hidden="true" {...stylex.props(sh.sz16)} />)}
+          {link('/akun', 'Akun saya', <UserRound aria-hidden="true" {...stylex.props(menu.ico)} />)}
+          {role === 'admin' && link('/akses', 'Akses', <Users aria-hidden="true" {...stylex.props(menu.ico)} />)}
           <div {...stylex.props(menu.item, menu.theme)}>
             <span>Tema</span>
             <SegmentedControl label="Tema" value={mode} onChange={(m) => setMode(m as ThemeMode)} size="sm">
@@ -312,7 +315,7 @@ function UserBlock() {
             </SegmentedControl>
           </div>
           <hr {...stylex.props(menu.rule)} />
-          <a href="/logout" {...stylex.props(menu.item)}><LogOut aria-hidden="true" {...stylex.props(sh.sz16)} />Keluar</a>
+          <a href="/logout" {...stylex.props(menu.item)}><LogOut aria-hidden="true" {...stylex.props(menu.ico)} />Keluar</a>
         </div>
       )}
     >
@@ -478,28 +481,9 @@ function StatusPill() {
   )
 }
 
-// Tema: Sistem, Terang, Gelap; klik memutar. Lewat src/theme.ts, sama dengan pengaturan lama.
+// Tema: Sistem, Terang, Gelap. Ikon tema dan nama mode dipakai menu avatar; di ponsel tema hanya ada di menu avatar.
 const THEME_ICON = { system: Monitor, light: Sun, dark: Moon } as const
 const THEME_NAME: Record<ThemeMode, string> = { system: 'Sistem', light: 'Terang', dark: 'Gelap' }
-function ThemeCycle() {
-  const mode = useTheme((s) => s.mode)
-  const cycle = useTheme((s) => s.cycle)
-  const I = THEME_ICON[mode]
-  // H5: tooltip terlihat untuk ikon tema; di ponsel tema ada di menu avatar
-  return (
-    <span {...stylex.props(sh.hideSm)}>
-      <Tooltip content={`Tema: ${THEME_NAME[mode]}. Klik untuk ganti`}>
-        <IconButton
-          label={`Tema: ${THEME_NAME[mode]}. Klik untuk ganti`}
-          variant="ghost"
-          size="lg"
-          icon={<I aria-hidden="true" {...stylex.props(sh.sz16)} />}
-          onClick={cycle}
-        />
-      </Tooltip>
-    </span>
-  )
-}
 
 // Revisi desktop: satu tombol ikon di kiri avatar. Ikonnya mode tujuan: bulan di mode terang, matahari di mode gelap. Sistem tetap ada di menu avatar.
 function ThemeToggle() {
@@ -597,6 +581,7 @@ export function ShellFrame({ children }: { children: ReactNode }) {
 
   // Revisi: Ctrl B / Cmd B membuka dan menciutkan sidebar (desktop). Tidak di kolom isian (tebal di editor teks) dan tidak saat mengedit.
   const phone = usePhone()
+  const tiny = useMedia('(max-width: 359.98px)')
   const toggleRail = () => { if (!editing) setCollapsed(!railed) }
   useEffect(() => {
     if (phone || editing) return
@@ -651,7 +636,7 @@ export function ShellFrame({ children }: { children: ReactNode }) {
                 label="Navigasi utama"
                 xstyle={sh.topBar}
                 className="nm-material"
-                style={phone ? undefined : { padding: 0, paddingInlineEnd: 16 }}
+                style={phone ? { height: 'calc(56px + env(safe-area-inset-top))', minHeight: 'calc(56px + env(safe-area-inset-top))', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 0, paddingInline: tiny ? 12 : 16 } : { padding: 0, paddingInlineEnd: 16 }}
                 heading={phone
                   ? <PhoneBrand />
                   : <BrandToggle railed={railed} disabled={editing} onToggle={toggleRail} />}
@@ -701,7 +686,7 @@ export function ShellFrame({ children }: { children: ReactNode }) {
                     {/* Alarm kritis: kapsul status di bilah atas, popover non-modal; tidak menggeser atau menutupi isi */}
                     <CriticalAlarm />
                     <NotificationBell />
-                    {phone ? <ThemeCycle /> : <ThemeToggle />}
+                    {!phone && <ThemeToggle />}
                     <UserBlock />
                   </div>
                 )}
@@ -720,7 +705,6 @@ export function ShellFrame({ children }: { children: ReactNode }) {
             {/* Peta penuh: isi mengisi area main tanpa padding; halaman lain memakai padding standar */}
             {/* data-vt-page: area yang bersilang-pudar saat pindah halaman (M1, tokens.css) */}
             <div ref={slot} data-vt-page {...stylex.props(sh.slot, sub && sh.slotSub, fillTop && sh.slotFill, bleed ? sh.slotBleed : sh.slotPad)}>
-              {sub && <SubSwitch inset={!!bleed} />}
               {/* Revisi desktop: baris atas konten memegang status Live dan aksi halaman (dulu di topbar) */}
               {!phone && (
                 <div data-toprow {...stylex.props(sh.topRow, bleed ? sh.topRowBleed : sh.topRowGap)}>
@@ -774,10 +758,10 @@ const sh = stylex.create({
   hideTouch: { display: { default: null, [bp.maxMd]: 'none', [bp.coarse]: 'none' } },
   // Judul halaman ponsel: membungkus, tidak dipotong; sejajar talang konten
   // Lebar dasar 10rem (container tak punya lebar isi); mengecil mengikuti ruang sisa di kiri tombol kanan
-  phoneBrandBox: { width: '10rem', minWidth: 0, containerType: 'inline-size' },
-  phoneBrand: { display: 'inline-flex', alignItems: 'center', gap: '0.375rem', borderRadius: r.ctl, paddingBlock: '0.25rem', paddingInlineStart: '0.5rem', paddingInlineEnd: '0.25rem', textDecoration: 'none', color: c.fg },
-  phoneLogo: { width: '1.5rem', height: '1.5rem', flexShrink: 0, color: c.accent },
-  phoneBrandName: { fontSize: 'var(--text-body)', lineHeight: '1.25rem', fontWeight: 600, letterSpacing: '-0.01em', whiteSpace: 'nowrap', display: { default: null, '@container (width < 9.5rem)': 'none' } },
+  phoneBrandBox: { flex: '1 1 0%', minWidth: 0, containerType: 'inline-size' },
+  phoneBrand: { display: 'inline-flex', alignItems: 'center', gap: '0.5rem', boxSizing: 'border-box', minHeight: '2.75rem', minWidth: '2.75rem', maxWidth: '100%', borderRadius: r.ctl, paddingInlineStart: 0, paddingInlineEnd: '0.25rem', textDecoration: 'none', color: c.fg },
+  phoneLogo: { width: '1.75rem', height: '1.75rem', flexShrink: 0, color: c.accent },
+  phoneBrandName: { fontSize: '1.0625rem', lineHeight: '1.375rem', fontWeight: 600, letterSpacing: '-0.01em', whiteSpace: 'nowrap', display: { default: null, '@container (width < 10.5rem)': 'none' } },
   showSmOnly: { display: { default: null, [bp.sm]: 'none' } },
   railBadge: { position: 'absolute', top: '-0.375rem', left: '0.75rem', boxShadow: '0 0 0 2px var(--color-bg)', minWidth: '1rem', borderRadius: r.pill, backgroundColor: c.errorFill, paddingInline: '0.25rem', textAlign: 'center', lineHeight: '1rem', color: c.onFill, fontVariantNumeric: 'tabular-nums' },
   count: { color: c.muted, fontVariantNumeric: 'tabular-nums' },
@@ -816,10 +800,10 @@ const sh = stylex.create({
   // Ponsel: lingkaran ikon seperti lonceng dan avatar; tablet (md+): kolom cari gaya iOS
   phoneSearch: {
     display: 'inline-flex',
-    height: { default: '2rem', [bp.coarse]: '2.75rem' },
-    minHeight: { default: null, [bp.coarse]: '2.75rem' },
-    minWidth: { default: null, [bp.coarse]: '2.75rem' },
-    width: { default: null, [bp.maxMd]: '2rem' },
+    height: { default: '2rem', [bp.maxLg]: '2.75rem' },
+    minHeight: { default: null, [bp.maxLg]: '2.75rem' },
+    minWidth: { default: null, [bp.maxLg]: '2.75rem' },
+    width: { default: null, [bp.maxMd]: '2.75rem' },
     cursor: 'pointer',
     alignItems: 'center',
     justifyContent: { default: null, [bp.maxMd]: 'center' },
@@ -833,14 +817,14 @@ const sh = stylex.create({
     color: { default: c.muted, ':hover': { default: null, [bp.hover]: c.fg } },
   },
   // 32 px terlihat (cincin aktif pas di avatar); di layar sentuh area ketuk 44 px lewat ::after
-  avatarBtn: { position: 'relative', display: 'inline-flex', width: '2rem', height: '2rem', flexShrink: 0, cursor: 'pointer', alignItems: 'center', justifyContent: 'center', borderRadius: r.pill, marginInline: { default: null, [bp.coarse]: '0.375rem' }, '::after': { content: '""', position: 'absolute', inset: { default: 0, [bp.coarse]: '-0.375rem' } } },
+  avatarBtn: { position: 'relative', display: 'inline-flex', width: { default: '2rem', [bp.maxLg]: '2.75rem' }, height: { default: '2rem', [bp.maxLg]: '2.75rem' }, flexShrink: 0, cursor: 'pointer', alignItems: 'center', justifyContent: 'center', borderRadius: r.pill, marginInline: { default: null, [bp.coarse]: '0.375rem', [bp.maxLg]: 0 }, '::after': { content: '""', position: 'absolute', inset: { default: 0, [bp.coarse]: '-0.375rem', [bp.maxLg]: 0 } } },
   avatarOn: { boxShadow: '0 0 transparent, 0 0 transparent, 0 0 transparent, 0 0 0 2px var(--color-accent), 0 0 transparent' },
   avatarOff: { backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface } } },
   pill: {
     display: 'inline-flex',
-    height: { default: '2rem', [bp.coarse]: '2.75rem' },
-    minHeight: { default: null, [bp.coarse]: '2.75rem' },
-    minWidth: { default: null, [bp.coarse]: '2.75rem' },
+    height: { default: '2rem', [bp.maxLg]: '2.75rem' },
+    minHeight: { default: null, [bp.maxLg]: '2.75rem' },
+    minWidth: { default: null, [bp.maxLg]: '2.75rem' },
     cursor: 'pointer',
     alignItems: 'center',
     justifyContent: { default: null, [bp.maxSm]: 'center' },
@@ -865,7 +849,7 @@ const sh = stylex.create({
   rootFill: { minHeight: 0, flex: 1 },
   crumbRow: { display: 'flex', minWidth: 0, alignItems: 'center', gap: '0.5rem' },
   crumbs: { display: { default: 'none', [bp.lg]: 'block' }, minWidth: 0 },
-  end: { display: 'flex', flexShrink: 0, alignItems: 'center', gap: { default: '0.25rem', [bp.sm]: '0.5rem' } },
+  end: { display: 'flex', flexShrink: 0, alignItems: 'center', gap: '0.5rem' },
   mobActions: { display: { default: 'flex', ':empty': 'none', [bp.lg]: 'none' }, alignItems: 'center', gap: '0.5rem' },
   slot: { minHeight: 0, minWidth: 0 },
   slotSub: { display: { default: null, [bp.maxLg]: 'flex' }, flexDirection: { default: null, [bp.maxLg]: 'column' } },

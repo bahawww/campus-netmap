@@ -3,7 +3,7 @@ import { Gauge, LayoutGrid, Map as MapIcon, Server, type Icon } from '../icons'
 import { onLinkClick, useRoute } from '../router'
 import * as stylex from '@stylexjs/stylex'
 import { bp, c, motion, r } from '../styles/app.stylex'
-import { fw, t, withClass } from '../styles/ui'
+import { withClass } from '../styles/ui'
 import { mat } from './shell.stylex'
 
 export const isActive = (path: string, href: string) => (href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`))
@@ -38,7 +38,7 @@ export function BottomNav() {
                 aria-current={active ? 'page' : undefined}
                 {...stylex.props(s.link, active ? s.linkOn : s.linkOff)}
               >
-                <span {...stylex.props(s.icon)}>
+                <span {...stylex.props(s.icon, active && s.iconOn)}>
                   <Ic aria-hidden="true" {...stylex.props(s.iconSvg)} />
                 </span>
                 <span {...stylex.props(s.label)}>{label}</span>
@@ -51,14 +51,13 @@ export function BottomNav() {
   )
 }
 
-// Pilihan Pemantauan | Laporan. Di luar rute gabungan tidak ada yang dirender.
-// inset: halaman bleed tanpa padding, jadi sub-menu memberi jarak sendiri; halaman biasa sudah ber-padding
-export function SubSwitch({ inset }: { inset: boolean }) {
+// Pilihan Pemantauan | Laporan. Di luar rute gabungan tidak ada yang dirender. Halaman memasangnya tepat di bawah PageHeader (hanya di bawah lg).
+export function SubSwitch() {
   const path = useRoute((s) => s.path)
   const group = subGroupFor(path)
   if (!group) return null
   return (
-    <nav aria-label="Sub-menu" {...stylex.props(inset ? s.subInset : s.subPlain, s.lgHide)}>
+    <nav aria-label="Sub-menu" {...stylex.props(s.lgHide)}>
       <div {...stylex.props(s.seg)}>
         {group.map((item) => {
           const active = isActive(path, item.href)
@@ -68,7 +67,7 @@ export function SubSwitch({ inset }: { inset: boolean }) {
               href={item.href}
               onClick={(e) => onLinkClick(e)}
               aria-current={active ? 'page' : undefined}
-              {...stylex.props(s.sub, t.caption, fw.title, active ? s.subOn : s.subOff)}
+              {...withClass('nm-hit', stylex.props(s.sub, active ? s.subOn : s.subOff))}
             >
               {item.label}
             </a>
@@ -79,29 +78,30 @@ export function SubSwitch({ inset }: { inset: boolean }) {
   )
 }
 
-// Bilah tab gaya iOS: empat tab setara (ikon + label), bilah pekat dengan garis rambut atas, tanpa tombol bulat yang menutupi isi
+// Bilah tab: 4 sel setara. Tinggi isi 64 (8 + indikator 32 + 4 + label 16 + 4) + inset aman bawah; landscape pendek 56 tanpa label.
 const s = stylex.create({
   nav: { position: 'relative', zIndex: 7, flex: 'none', borderColor: c.border, borderTopWidth: 1, borderTopStyle: 'solid', backgroundColor: mat.barBg, paddingBottom: 'env(safe-area-inset-bottom)', display: { default: null, [bp.lg]: 'none' } },
-  list: { display: 'grid', height: { default: '3.25rem', [bp.short]: '2.75rem' }, gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', margin: 0, padding: 0, listStyle: 'none' },
+  list: { display: 'grid', height: { default: '4rem', [bp.short]: '3.5rem' }, gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', margin: 0, padding: 0, listStyle: 'none' },
   item: { display: 'flex' },
   link: {
     position: 'relative',
     display: 'flex',
     flex: 1,
     minWidth: 0,
+    minHeight: '3rem',
     cursor: 'pointer',
     flexDirection: 'column',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: '0.1875rem',
-    // Label tab iOS 10 px; di layar < 350 px mengecil sedikit supaya "Pemantauan" tetap satu kata utuh, tidak patah di tengah
-    fontSize: 'clamp(9px, 2.85vw, 10px)',
-    lineHeight: '12px',
+    justifyContent: { default: 'flex-start', [bp.short]: 'center' },
+    paddingTop: { default: '0.5rem', [bp.short]: 0 },
+    paddingBottom: { default: '0.25rem', [bp.short]: 0 },
+    gap: '0.25rem',
+    fontSize: '0.75rem',
+    lineHeight: '1rem',
     fontWeight: 500,
-    letterSpacing: { default: '0.01em', '@media (width < 350px)': '-0.01em' },
     textDecoration: 'none',
     transitionProperty: 'color',
-    transitionDuration: motion.fast,
+    transitionDuration: { default: '150ms', [bp.reduce]: '0ms' },
     transitionTimingFunction: motion.ease,
     userSelect: 'none',
     WebkitTapHighlightColor: 'transparent',
@@ -112,21 +112,24 @@ const s = stylex.create({
   },
   linkOn: { color: c.accent, fontWeight: 600 },
   linkOff: { color: { default: c.muted, ':active': c.fg } },
-  icon: { position: 'relative', display: 'grid', placeItems: 'center', width: '1.5rem', height: '1.5rem' },
-  // Ikon bilah tab 24 px (iOS)
+  // Pil indikator 56 x 32 radius 16 berisi ikon 24; latar hanya saat aktif
+  icon: { position: 'relative', display: 'grid', placeItems: 'center', flex: 'none', width: '3.5rem', height: '2rem', borderRadius: 999, backgroundColor: 'transparent', transitionProperty: 'background-color', transitionDuration: { default: '150ms', [bp.reduce]: '0ms' }, transitionTimingFunction: motion.ease },
+  iconOn: { backgroundColor: 'var(--nav-ind)' },
   iconSvg: { width: '1.5rem', height: '1.5rem' },
-  label: { maxWidth: '100%', paddingInline: 2, textAlign: 'center', overflowWrap: 'break-word', position: { default: null, [bp.short]: 'absolute' }, width: { default: null, [bp.short]: 1 }, height: { default: null, [bp.short]: 1 }, padding: { default: null, [bp.short]: 0 }, margin: { default: null, [bp.short]: -1 }, overflow: { default: null, [bp.short]: 'hidden' }, clipPath: { default: null, [bp.short]: 'inset(50%)' }, whiteSpace: { default: null, [bp.short]: 'nowrap' }, borderWidth: { default: null, [bp.short]: 0 } },
-  subInset: { paddingInline: 'var(--split-x)', paddingTop: '0.75rem', paddingBottom: '0.25rem' },
-  subPlain: { paddingBottom: '1rem' },
+  label: { maxWidth: '100%', whiteSpace: 'nowrap', textAlign: 'center', position: { default: null, [bp.short]: 'absolute' }, width: { default: null, [bp.short]: 1 }, height: { default: null, [bp.short]: 1 }, margin: { default: null, [bp.short]: -1 }, overflow: { default: null, [bp.short]: 'hidden' }, clipPath: { default: null, [bp.short]: 'inset(50%)' } },
   lgHide: { display: { default: null, [bp.lg]: 'none' } },
   // Kontrol bersegmen gaya iOS: trek abu 12%, jempol putih berbayang
-  seg: { display: 'inline-flex', borderRadius: r.pill, backgroundColor: mat.fieldFill, padding: 2 },
+  seg: { display: 'grid', gridAutoFlow: 'column', gridAutoColumns: 'minmax(0, 1fr)', width: '100%', borderRadius: r.pill, backgroundColor: mat.fieldFill, padding: 2 },
   sub: {
-    display: 'inline-flex',
-    height: { default: '2rem', [bp.coarse]: '2.75rem' },
+    display: 'flex',
+    height: '2.25rem',
     alignItems: 'center',
+    justifyContent: 'center',
     borderRadius: r.pill,
-    paddingInline: '1rem',
+    paddingInline: '0.75rem',
+    fontSize: '0.875rem',
+    lineHeight: '1.25rem',
+    fontWeight: 500,
     textDecoration: 'none',
     transitionProperty: 'color, background-color, box-shadow',
     transitionDuration: motion.fast,

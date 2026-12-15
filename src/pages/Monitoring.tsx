@@ -1,6 +1,6 @@
 // Halaman /pemantauan: telemetri ping/RTT, dampak perangkat down, pola topologi, kejadian, dan integrasi LibreNMS.
 // Dibangun di atas primitif bersama dan token peran --color-* (PLAN.md §6, §10 Q3).
-import { useMedia, usePhone } from '../shell/phone'
+import { useMedia } from '../shell/phone'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ArrowRight, Download, ExternalLink, MapPin } from '../icons'
 import { retryData, useDataStore, type Data } from '../dataStore'
@@ -26,6 +26,7 @@ import type { DeviceProps, DeviceType } from '../types'
 import { floorName } from '../dataUtil'
 import { AreaChart } from '../formwork/AreaChart'
 import { PageHeader } from '../components/PageHeader'
+import { SubSwitch } from '../shell/BottomNav'
 import { TrafficSection } from './NetworkPressure'
 import { MonitoringSkeleton } from '../components/Skeletons'
 import { ErrorState } from '../components/ErrorState'
@@ -61,7 +62,7 @@ const styles = stylex.create({
   tabular: { fontVariantNumeric: 'tabular-nums' },
   grow: { minWidth: 0, flex: 1 },
   col: { display: 'flex', flexDirection: 'column' },
-  grid: { display: 'grid', alignItems: 'stretch', gap: { default: '1rem', [bp.sm]: '1.5rem' }, gridTemplateColumns: { default: 'repeat(1, minmax(0, 1fr))', [bp.xl]: 'repeat(12, minmax(0, 1fr))' } },
+  grid: { display: 'grid', alignItems: 'stretch', gap: { default: '0.75rem', [bp.sm]: '1.5rem' }, gridTemplateColumns: { default: 'repeat(1, minmax(0, 1fr))', [bp.xl]: 'repeat(12, minmax(0, 1fr))' } },
   span7: { gridColumn: { default: null, [bp.xl]: 'span 7 / span 7' } },
   span5: { gridColumn: { default: null, [bp.xl]: 'span 5 / span 5' } },
   chart: { display: 'flex', flexDirection: 'column', flexGrow: 1, gap: '0.5rem' }, // grafik mengisi kartu setinggi tetangganya
@@ -105,6 +106,7 @@ const styles = stylex.create({
     display: 'inline-flex',
     alignItems: 'center',
     gap: '0.25rem',
+    minHeight: { default: null, [bp.maxLg]: '2.75rem' },
     color: c.accent,
     textDecorationLine: { default: null, ':hover': { default: null, [bp.hover]: 'underline' } },
   },
@@ -269,7 +271,6 @@ function Monitoring({ data }: { data: Data }) {
     return rev.filter((e) => e.status === eventFilter).slice(0, 30)
   }, [events, eventFilter])
 
-  const phone = usePhone()
   const narrow = useMedia('(width < 40rem)')
   const runExport = () => {
     setBusy(true)
@@ -278,10 +279,7 @@ function Monitoring({ data }: { data: Data }) {
       .catch(() => toast.error('Gagal mengekspor laporan Excel.'))
       .finally(() => setBusy(false))
   }
-  const exportBtn = phone ? (
-    // Bilah atas ponsel: lingkaran ghost 32px seperti lonceng dan tema, ikon 20px
-    <IconButton label={busy ? 'Menyiapkan Excel…' : 'Ekspor Excel'} variant="ghost" size="md" isDisabled={busy} icon={<Download aria-hidden="true" size={20} {...stylex.props(styles.shrink0)} />} onClick={runExport} />
-  ) : (
+  const exportBtn = (
     <Button
       label={busy ? 'Menyiapkan…' : 'Ekspor Excel'}
       variant="secondary"
@@ -337,14 +335,15 @@ function Monitoring({ data }: { data: Data }) {
   ]
 
   return (
-    <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Pemantauan' }]} mobileActions={exportBtn}>
+    <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Pemantauan' }]} >
       <div {...stylex.props(styles.page, t.body)}>
         {/* Satu aksi sekunder per area: tautan ke alarm dan perangkat ada di kartu masing-masing, bukan di header */}
         <PageHeader
           title="Pemantauan telemetri"
           subtitle="Telemetri ping/RTT per jam, pola kesehatan topologi, dan sinkronisasi NMS."
-          actions={!phone && exportBtn} // desktop: sejajar judul, bukan baris sendiri di atasnya
+          actions={exportBtn} // sejajar judul; di ponsel melipat ke baris di bawah judul bila sempit
         />
+        <SubSwitch />
 
         {staleMsg && (
           <div role="alert">
@@ -752,6 +751,7 @@ export default function MonitoringPage() {
           title="Pemantauan telemetri"
           subtitle="Telemetri ping/RTT per jam, pola kesehatan topologi, dan sinkronisasi NMS."
         />
+        <SubSwitch />
         <DataState
           label="data perangkat"
           loading

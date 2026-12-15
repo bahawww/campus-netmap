@@ -10,6 +10,8 @@ export const t = stylex.create({
   micro: { fontSize: 'var(--text-micro)', lineHeight: 'var(--text-micro--line-height)' },
   caption: { fontSize: 'var(--text-caption)', lineHeight: 'var(--text-caption--line-height)' },
   body: { fontSize: 'var(--text-body)', lineHeight: 'var(--text-body--line-height)' },
+  /** 14/20 tetap di ponsel (t.body jadi 15/22 di bawah lg): teks sekunder, subjudul */
+  secondary: { fontSize: 'var(--text-secondary)', lineHeight: 'var(--text-secondary--line-height)' },
   bodyLg: { fontSize: 'var(--text-body-lg)', lineHeight: 'var(--text-body-lg--line-height)' },
   title: { fontSize: 'var(--text-title)', lineHeight: 'var(--text-title--line-height)', letterSpacing: 'var(--text-title--letter-spacing)' },
   detail: { fontSize: 'var(--text-detail)', lineHeight: 'var(--text-detail--line-height)', letterSpacing: 'var(--text-detail--letter-spacing)' },

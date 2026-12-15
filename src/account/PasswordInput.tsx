@@ -4,6 +4,7 @@ import { Button } from '@astryxdesign/core/Button'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { Eye, EyeOff, Sparkles } from '../icons'
 import { toast } from '../toast'
+import { useMedia } from '../shell/phone'
 import { randomPassword } from './roles'
 
 const styles = stylex.create({
@@ -56,6 +57,7 @@ export function PasswordInput({
     ro?.observe(el)
     return () => ro?.disconnect()
   }, [])
+  const narrow = useMedia('(max-width: 1023.98px)')
   const fill = () => {
     const pass = randomPassword()
     setValue(pass)
@@ -77,7 +79,7 @@ export function PasswordInput({
           autoComplete={autoComplete}
           hasSpellCheck={false}
           status={error ? { type: 'error', message: error } : undefined}
-          controlStyle={{ paddingInlineEnd: 32 }}
+          controlStyle={{ paddingInlineEnd: narrow ? 44 : 32 }}
         />
         <span {...stylex.props(styles.eye)} style={{ top, height: h }}>
           <Button

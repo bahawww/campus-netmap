@@ -386,6 +386,7 @@ export function AlarmSplit({ rows, all, selectedId, edit, now, search, listHeade
             tabbable={id === nav.tabbableId}
             pending={ops.find((o) => o.target === `alarm:${a.id}`)?.status}
             tree={child ? (lastChild ? 'last' : 'mid') : undefined}
+            twoLine
           >
             {/* Anatomi D4 dengan satu beda: durasi hanya di baris judul, meta membentang di bawahnya supaya "3× Telegram" tidak terpotong */}
             <span {...stylex.props(styles.opt)}>

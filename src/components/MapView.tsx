@@ -1,9 +1,11 @@
 import '../maplibreWorker' // harus sebelum peta dibuat; sengaja di sini agar maplibre tidak ikut entry
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import Map, { Layer, Marker, Popup, Source, type MapLayerMouseEvent, type MapLayerTouchEvent, type MapRef } from 'react-map-gl/maplibre'
 import { ArrowLeft, ArrowRight, ChevronRight, House, Pause, Play, Wrench, X } from '../icons'
 import { MercatorCoordinate, type ExpressionSpecification, type FilterSpecification } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
+import './mapPhone.css'
 import { useMapStore } from '../store'
 import { useOffline } from '../offlineEdits'
 import { useEditor, justDragged, markDragEnd, snapMove, cableSnap, gridPt, snapPoint, devicePt, doorTarget, view, usePointer, onFrame, flushFrame } from '../editorStore'
@@ -105,7 +107,7 @@ function foldAttribution(root: HTMLElement) {
 }
 
 export default function MapView({
-  buildings, rooms, devices, links, doors, pins = [], detailCta = 'none', onOpenDetail, initialCamera, initialTwin, onDeviceDetail, noPopup, preview, padLeft = 0, padRight = 0, ctlInset, ctlTop, mobileEdit = false, chromeHidden = false,
+  buildings, rooms, devices, links, doors, pins = [], detailCta = 'none', onOpenDetail, initialCamera, initialTwin, onDeviceDetail, noPopup, preview, padLeft = 0, padRight = 0, ctlInset, ctlTop, mobileEdit = false, chromeHidden = false, ctlHost = null,
 }: {
   buildings: Building[]; rooms: Rooms; devices: Devices; links: Link[]; doors: Doors; pins?: SpatialPin[]
   detailCta?: 'always' | 'desktop' | 'mobile' | 'none'; onOpenDetail?: () => void
@@ -117,6 +119,7 @@ export default function MapView({
   padRight?: number // lebar kartu inspektur di kanan (px), 0 bila tersembunyi
   ctlInset?: number // editor desktop: jarak kanan kontrol kamera (px), default padRight
   ctlTop?: number // editor desktop tanpa panel kanan: kontrol kamera turun ke bawah bilah atas (px)
+  ctlHost?: HTMLElement | null // ponsel: kolom kanan bawah milik halaman; kontrol kamera dipasang di sini sebagai tombol terpisah 44 px berjarak 8
   mobileEdit?: boolean // editor ponsel (tegak/miring): kontrol kamera sebaris di kiri, di bawah bilah atas
   chromeHidden?: boolean // ponsel, lembar penuh: strip peta terlalu pendek untuk kontrol kamera/3D, jadi disembunyikan
   preview?: boolean // panel peta di dashboard: kontrol kamera disediakan kartu pembungkus (useMap id "netmap")
@@ -1339,27 +1342,52 @@ export default function MapView({
   const ctlRight = editing && padRight ? { right: ctlInset ?? padRight } : undefined
   // Edit ponsel: bilah atas + dok editor menutupi pojok kanan atas, kontrol peta jadi satu baris kiri di bawah dok (gaya mobileEdit menggantikan top/right inline, dulu lewat !important)
   const ctlAt = (offset: number) => (mobileEdit ? undefined : ctlRight && ctlTop !== undefined ? { ...ctlRight, top: ctlTop + offset } : ctlRight)
+  const hosted = !!ctlHost && !mobileEdit
+  const goHome = () => { if (!editing && buildingId) { skipFly.current = true; setBuilding('') } mapRef.current?.flyTo({ ...HOME, duration: 1200 }) }
+  const goNorth = () => mapRef.current?.easeTo({ bearing: 0, pitch: show3d ? PITCH_3D : 0, duration: 500 })
+  const toggle3d = () => { set3d((v) => !v); setCablePopup(null); setHover(null); setHoverPtr(false); setHover3d(false); setHover3dDev(null); hoverDev.current = null; twin.setTraceSel(null) }
+  const solo = withClass('nm-material nm-float-hover', stylex.props(s.ctlBtn, mf.float, mf.press, s.ctlSolo, t.body, fw.title))
   return (
     <>
+    {!preview && !chromeHidden && hosted && createPortal(
+      <div role="group" aria-label="Kontrol kamera" {...stylex.props(s.ctlStack)}>
+        {/* native: tombol bulat kontrol peta, masing-masing 44 px dan terpisah (jarak 8) */}
+        <button type="button" aria-label="Kembali ke kampus Polines" title="Kembali ke kampus" {...solo} onClick={goHome}>
+          <House aria-hidden="true" size={20} strokeWidth={1.75} {...stylex.props(s.noShrink)} />
+        </button>
+        <button type="button" aria-label="Putar peta ke utara" title="Putar ke utara" {...solo} onClick={goNorth}>
+          <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style={{ transform: `rotate(${-bearing}deg)`, transition: 'transform 0.1s' }}>
+            <path d="M12 3 15 12H9Z" fill={pal.sig.down} />
+            <path d="M12 21 9 12h6Z" fill="currentColor" opacity="0.35" />
+          </svg>
+        </button>
+        {can3d && (
+          <button type="button" aria-pressed={is3d} aria-label="Tampilan gedung 3D" title={is3d ? 'Tampilan 2D' : 'Tampilan gedung 3D'} {...withClass(!is3d && 'nm-material nm-float-hover', stylex.props(s.ctlBtn, mf.float, mf.press, s.ctlSolo, t.body, fw.title, is3d && s.ctlOn))} onClick={toggle3d}>
+            {is3d ? '2D' : '3D'}
+          </button>
+        )}
+      </div>,
+      ctlHost!,
+    )}
     {!preview && !chromeHidden && <>
     {/* Kontrol kamera: satu grup padat (rumah + kompas) dan tombol 3D terpisah di bawahnya, gaya Apple Maps */}
-    <div role="group" aria-label="Kontrol kamera" style={ctlAt(0)} {...withClass('nm-material', stylex.props(s.ctl, mf.float, s.ctlGroup, mobileEdit ? [s.ctlM, s.left3, s.ctlRow] : [s.right3, focusOn ? s.top9 : s.top3]))}>
+    {!hosted && <div role="group" aria-label="Kontrol kamera" style={ctlAt(0)} {...withClass('nm-material', stylex.props(s.ctl, mf.float, s.ctlGroup, mobileEdit ? [s.ctlM, s.left3, s.ctlRow] : [s.right3, focusOn ? s.top9 : s.top3, can3d ? s.ctlBotUp : s.ctlBot]))}>
       {/* native: tombol bulat kontrol peta (ukuran dan permukaan sendiri), bukan tombol aksi form */}
-      <button type="button" aria-label="Kembali ke kampus Polines" title="Kembali ke kampus" {...stylex.props(s.ctlBtn)} onClick={() => { if (!editing && buildingId) { skipFly.current = true; setBuilding('') } mapRef.current?.flyTo({ ...HOME, duration: 1200 }) }}>
+      <button type="button" aria-label="Kembali ke kampus Polines" title="Kembali ke kampus" {...stylex.props(s.ctlBtn)} onClick={goHome}>
         <House aria-hidden="true" size={20} strokeWidth={1.75} {...stylex.props(s.noShrink)} />
       </button>
       <span aria-hidden="true" {...stylex.props(s.ctlRule, mobileEdit && s.ctlRuleV)} />
-      <button type="button" aria-label="Putar peta ke utara" title="Putar ke utara" {...stylex.props(s.ctlBtn)} onClick={() => mapRef.current?.easeTo({ bearing: 0, pitch: show3d ? PITCH_3D : 0, duration: 500 })}>
+      <button type="button" aria-label="Putar peta ke utara" title="Putar ke utara" {...stylex.props(s.ctlBtn)} onClick={goNorth}>
         <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style={{ transform: `rotate(${-bearing}deg)`, transition: 'transform 0.1s' }}>
           <path d="M12 3 15 12H9Z" fill={pal.sig.down} />
           <path d="M12 21 9 12h6Z" fill="currentColor" opacity="0.35" />
         </svg>
       </button>
-    </div>
-    {can3d && (
-      <span style={ctlAt(92)} {...stylex.props(s.ctl, mobileEdit ? [s.ctlM, s.left27] : [s.right3, focusOn ? s.top3dF : s.top26])}>
+    </div>}
+    {can3d && !hosted && (
+      <span style={ctlAt(92)} {...stylex.props(s.ctl, mobileEdit ? [s.ctlM, s.left27] : [s.right3, focusOn ? s.top3dF : s.top26, s.ctlBot])}>
         {/* native: sakelar bulat 2D/3D, satu keluarga dengan grup kontrol kamera */}
-        <button type="button" aria-pressed={is3d} aria-label="Tampilan gedung 3D" title={is3d ? 'Tampilan 2D' : 'Tampilan gedung 3D'} {...withClass(!is3d && 'nm-material nm-float-hover', stylex.props(s.ctlBtn, mf.float, mf.press, s.ctlSolo, t.body, fw.title, is3d && s.ctlOn))} onClick={() => { set3d((v) => !v); setCablePopup(null); setHover(null); setHoverPtr(false); setHover3d(false); setHover3dDev(null); hoverDev.current = null; twin.setTraceSel(null) }}>
+        <button type="button" aria-pressed={is3d} aria-label="Tampilan gedung 3D" title={is3d ? 'Tampilan 2D' : 'Tampilan gedung 3D'} {...withClass(!is3d && 'nm-material nm-float-hover', stylex.props(s.ctlBtn, mf.float, mf.press, s.ctlSolo, t.body, fw.title, is3d && s.ctlOn))} onClick={toggle3d}>
           {is3d ? '2D' : '3D'}
         </button>
       </span>
@@ -1726,18 +1754,22 @@ const s = stylex.create({
   // kontrol kamera kiri-atas peta; mobileEdit memindahkannya sebaris di kiri (dulu top-19! right-auto!)
   ctl: { position: 'absolute', zIndex: 2 },
   ctlM: { top: '4.75rem', right: 'auto' },
-  right3: { right: '0.75rem' },
-  top3: { top: '0.75rem' },
-  top9: { top: '2.25rem' },
+  right3: { right: { default: '0.75rem', [phone]: '1rem' } },
+  // ponsel (bukan edit): kontrol menumpuk di kanan bawah, 16 dari tepi dan 16 di atas navbar (tinggi peta berakhir di atas navbar); grup kamera di atas tombol 3D dengan jarak 8
+  ctlBot: { bottom: { default: null, [phone]: '1rem' } },
+  ctlBotUp: { bottom: { default: null, [phone]: '4.25rem' } },
+  top3: { top: { default: '0.75rem', [phone]: 'auto' } },
+  top9: { top: { default: '2.25rem', [phone]: 'auto' } },
   top82: { top: 82 },
   top145: { top: '3.625rem' },
-  top26: { top: '6.5rem' },
+  top26: { top: { default: '6.5rem', [phone]: 'auto' } },
   left3: { left: '0.75rem' },
   left15: { left: '3.75rem' },
   left27: { left: '6.75rem' },
-  top3dF: { top: '8rem' },
+  top3dF: { top: { default: '8rem', [phone]: 'auto' } },
   ctlGroup: { display: 'flex', flexDirection: 'column', alignItems: 'center', overflow: 'hidden', padding: 0, borderRadius: r.card },
   ctlRow: { flexDirection: 'row' },
+  ctlStack: { display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.5rem' },
   ctlRule: { alignSelf: 'stretch', height: 1, marginInline: '0.5rem', backgroundColor: c.border },
   ctlRuleV: { height: 'auto', width: 1, marginInline: 0, marginBlock: '0.5rem' },
   ctlBtn: {
@@ -1760,9 +1792,9 @@ const s = stylex.create({
   backTopEdit: { top: { default: null, [phone]: '7rem' } },
   tour: {
     position: 'absolute', zIndex: 8, display: 'flex', alignItems: 'center', gap: '0.5rem', paddingInline: '0.75rem', paddingBlock: '0.5rem', color: c.fg,
-    bottom: { default: '0.75rem', [phone]: '0.5rem' },
-    left: { default: '50%', [phone]: 'auto' },
-    right: { default: null, [phone]: '0.5rem' },
+    bottom: { default: '0.75rem', [phone]: '1rem' },
+    left: { default: '50%', [phone]: '1rem' },
+    right: { default: null, [phone]: 'calc(1rem + 2.75rem + 0.5rem)' },
     maxWidth: { default: 'calc(100% - 1.5rem)', [phone]: 'none' },
     translate: { default: '-50% 0', [phone]: '0 0' },
   },

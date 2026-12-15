@@ -175,3 +175,10 @@
     }
   }
 }
+
+/* Ponsel: tombol biasa radius 12 (pil tinggal untuk chip/segmen/badge/kapsul); tema netmap memasang pil per varian */
+@layer components {
+  @media (width < 64rem) {
+    .astryx-button[data-variant] { --radius-element: 12px; }
+  }
+}

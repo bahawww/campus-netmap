@@ -29,6 +29,7 @@ import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/Segme
 import type { Data } from '../dataStore'
 import Shell from '../shell/Shell'
 import { useEditRail } from '../shell/editRail'
+import { useMedia } from '../shell/phone'
 import MobileNav from '../components/editor/MobileNav'
 import { useMobileEdit } from '../components/editor/mobileTab'
 import { devicePath, navigate, useQueryState, useRoute } from '../router'
@@ -40,6 +41,8 @@ import { mf } from '../components/mapFloat'
 import { TWIN_FOCUS, refocus } from '../components/refocus'
 
 const MOBILE = '@media (width < 700px)'
+// Sama dengan MOBILE untuk JS: di sini alat peta pindah dari header ke tumpukan kontrol peta
+const PHONE_CTL_MQ = '(width < 700px)'
 const WIDE = '@media (width >= 701px)'
 const outline = {
   outlineStyle: { default: null, ':focus-visible': 'solid' },
@@ -81,6 +84,10 @@ const styles = stylex.create({
   menuBtnOn: { backgroundColor: c.surfaceAccent, color: c.accent },
   menuBtnOff: { backgroundColor: { default: 'transparent', ':hover': { default: 'transparent', [bp.hover]: c.surface2 } }, color: c.fg },
   menuWrap: { position: 'relative' },
+  // Ponsel: tombol 44 px di tumpukan kontrol peta (kanan bawah); area sentuh sudah 44, jadi ::after pelebar dimatikan agar tidak menimpa tetangga (jarak 8)
+  ctlPhone: { width: '2.75rem', height: '2.75rem', borderWidth: 1, color: c.fg, '::after': { content: 'none' } },
+  ctlPhoneOn: { color: c.accent },
+  ctlHost: { position: 'absolute', right: '1rem', bottom: '1rem', zIndex: 6, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.5rem' },
   menu: { position: 'fixed', zIndex: 60, display: 'flex', width: '13rem', flexDirection: 'column', gap: '0.25rem', borderRadius: r.tile, padding: '0.25rem' },
   item: {
     display: 'flex',
@@ -125,6 +132,9 @@ const styles = stylex.create({
     height: { default: null, [MOBILE]: 'var(--sheet-h)' },
     width: { default: null, [MOBILE]: '100%', [WIDE]: 'var(--side-w)' },
     maxWidth: { default: null, [MOBILE]: '100%' },
+    maxHeight: { default: null, [MOBILE]: '90dvh' },
+    borderTopLeftRadius: { default: null, [MOBILE]: 20 },
+    borderTopRightRadius: { default: null, [MOBILE]: 20 },
     minWidth: { default: null, [MOBILE]: 0 },
     overflow: { default: null, [MOBILE]: 'hidden' },
     top: { default: null, [WIDE]: '0.75rem' },
@@ -137,9 +147,9 @@ const styles = stylex.create({
   grab: { display: { default: 'none', [MOBILE]: 'flex' }, touchAction: 'none', flexDirection: 'column', backgroundColor: c.bg, paddingInline: '1rem', userSelect: 'none' },
   grabPeek: { minHeight: '3.5rem', justifyContent: 'center', gap: '0.25rem', paddingBlock: '0.5rem' },
   grabOpen: { position: 'relative', height: '2.75rem', alignItems: 'center', justifyContent: 'center' },
-  handle: { marginInline: 'auto', height: '0.25rem', width: '2.5rem', borderRadius: r.pill, backgroundColor: c.borderStrong },
+  handle: { marginInline: 'auto', marginTop: { default: null, [MOBILE]: '0.5rem' }, height: 4, width: 32, borderRadius: 2, backgroundColor: c.borderStrong },
   peekRow: { display: 'flex', width: '100%', alignItems: 'center', gap: '0.5rem' },
-  peekName: { minWidth: 0, flex: 1, color: c.fg },
+  peekName: { minWidth: 0, flex: 1, color: c.fg, overflowWrap: 'break-word' },
   badge: { display: 'inline-flex', alignItems: 'center', gap: '0.5rem', borderRadius: r.pill, backgroundColor: c.surfaceError, paddingInline: '0.75rem', paddingBlock: '0.125rem', color: c.error, fontVariantNumeric: 'tabular-nums' },
   badgeDot: { width: 6, height: 6, borderRadius: r.pill, backgroundColor: c.error },
   noShrink: { flexShrink: 0 },
@@ -188,7 +198,8 @@ const styles = stylex.create({
   topoFallback: { position: 'absolute', inset: 0, backgroundColor: c.bg, padding: '1.5rem', paddingTop: '4rem' },
   panelBtn: { display: 'inline-flex', position: 'absolute', top: '0.75rem', left: '0.75rem', zIndex: 6, boxShadow: r.float },
   dock: { pointerEvents: 'none', position: 'absolute', bottom: '0.75rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem', paddingInline: '0.75rem', right: 0, zIndex: 6 },
-  dockMobile: { bottom: { default: '0.75rem', [MOBILE]: '2rem' } },
+  // ponsel: 16 di atas navbar; kanan disisakan untuk tumpukan kontrol peta (44 + jarak 16 + 8), kiri untuk tombol atribusi 44 + 12
+  dockMobile: { bottom: { default: '0.75rem', [MOBILE]: '1rem' }, paddingRight: { default: null, [MOBILE]: 'calc(1rem + 2.75rem + 0.5rem)' }, paddingLeft: { default: null, [MOBILE]: '3.5rem' } },
   dockEdit: { zIndex: 7 },
   follow: { pointerEvents: 'auto', display: 'flex', maxWidth: '100%', flexWrap: 'wrap', alignItems: 'center', gap: '0.75rem', borderRadius: r.card, backgroundColor: c.ink, paddingInline: '1rem', paddingBlock: '0.5rem', color: c.onInk, boxShadow: r.float },
   followName: { display: 'inline-flex', minWidth: 0, alignItems: 'center', gap: '0.5rem' },
@@ -348,6 +359,31 @@ function ViewSwitch() {
   )
 }
 
+// Ponsel (< 700 px): Peta/Topologi jadi satu tombol 44 px di tumpukan kontrol peta (menggantikan segmen di header)
+function ViewToggleBtn() {
+  const [view, setViewParam] = useQueryState<'peta' | 'topologi'>('view', 'peta', VIEW_OPTS)
+  const setView = useMapStore((s) => s.setView)
+  const editing = useEditor((s) => s.editing)
+  const ready = useMapReady()
+  if (editing) return null
+  const topo = view === 'topologi'
+  return (
+    <button
+      type="button"
+      aria-label="Tampilan topologi"
+      aria-pressed={topo}
+      title={ready ? 'Tampilan topologi' : NOT_READY_TIP}
+      disabled={!ready}
+      onPointerEnter={() => void loadTopology()}
+      onFocus={() => void loadTopology()}
+      onClick={() => { const next = topo ? 'peta' : 'topologi'; setViewParam(next); setView(next) }}
+      {...withClass('nm-material nm-float-hover', stylex.props(styles.menuBtn, mf.float, mf.press, styles.ctlPhone, topo && styles.ctlPhoneOn))}
+    >
+      <Network aria-hidden="true" size={20} {...stylex.props(styles.icon20)} />
+    </button>
+  )
+}
+
 // Tombol mode simulasi "bagaimana jika" di header, di samping Peta/Topologi. Disembunyikan saat mengedit.
 function SimSwitch() {
   const sim = useAnalysis((s) => s.sim), setSim = useAnalysis((s) => s.setSim)
@@ -392,7 +428,7 @@ function ReplaySwitch() {
 }
 
 // Menu overflow mobile (< lg): pindahkan Putar ulang & Simulasi (dan ganti tampilan di < sm) ke popover agar header 390px lega tanpa scroll horizontal.
-function MapActionsMenu() {
+function MapActionsMenu({ phone = false }: { phone?: boolean }) {
   const [open, setOpen] = useState(false)
   const wrapRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -492,10 +528,13 @@ function MapActionsMenu() {
         disabled={!ready}
         onClick={() => {
           const r = triggerRef.current?.getBoundingClientRect()
-          if (r) setAt({ top: r.bottom + 8, right: Math.max(8, window.innerWidth - r.right) })
+          // Ponsel: pemicu ada di tumpukan kanan, menu terbuka ke kiri pemicu supaya tidak menutupi tombol di bawahnya
+          if (r) setAt(phone ? { top: Math.max(8, Math.min(r.top, window.innerHeight - 248)), right: window.innerWidth - r.left + 8 } : { top: r.bottom + 8, right: Math.max(8, window.innerWidth - r.right) })
           setOpen((v) => !v)
         }}
-        {...stylex.props(styles.menuBtn, sim || replayOn || placing ? styles.menuBtnOn : styles.menuBtnOff)}
+        {...(phone
+          ? withClass('nm-material nm-float-hover', stylex.props(styles.menuBtn, mf.float, mf.press, styles.ctlPhone, (sim || replayOn || placing) && styles.ctlPhoneOn))
+          : stylex.props(styles.menuBtn, sim || replayOn || placing ? styles.menuBtnOn : styles.menuBtnOff))}
       >
         <MoreHorizontal aria-hidden="true" size={20} {...stylex.props(styles.icon20)} />
       </button>
@@ -509,7 +548,7 @@ function MapActionsMenu() {
           style={{ top: at.top, right: at.right }}
           {...stylex.props(u.enter, mf.float, styles.menu)}
         >
-          <button
+          {!phone && <button
             type="button"
             role="menuitemcheckbox"
             aria-checked={viewParam === 'topologi'}
@@ -519,7 +558,7 @@ function MapActionsMenu() {
             <Network aria-hidden="true" {...stylex.props(styles.icon)} />
             <span {...stylex.props(styles.grow)}>Tampilan Topologi</span>
             {viewParam === 'topologi' && <span {...stylex.props(t.micro)}>Aktif</span>}
-          </button>
+          </button>}
           {canEdit(role) && viewParam !== 'topologi' && (
             <button
               type="button"
@@ -622,11 +661,12 @@ function cameraFrom(v: Partial<TwinViewState>) {
 let editAutoPick: string | null = null
 
 export default function DigitalTwin() {
+  const phone = useMedia(PHONE_CTL_MQ)
   return (
     <Shell
       crumbs={[{ label: 'Campus NetMap', href: '/' }, { label: 'Digital twin' }]}
       actions={<><PinSwitch /><ReplaySwitch /><SimSwitch /><ViewSwitch /></>}
-      mobileActions={<><span {...stylex.props(styles.switchWide)}><ViewSwitch /></span><MapActionsMenu /></>}
+      mobileActions={phone ? undefined : <><span {...stylex.props(styles.switchWide)}><ViewSwitch /></span><MapActionsMenu /></>}
       bleed
     >
       <TwinBody />
@@ -649,6 +689,8 @@ function TwinBody() {
   const [viewParam, setViewParam] = useQueryState<'peta' | 'topologi'>('view', 'peta', VIEW_OPTS)
   const side = useSidebar()
   const [topHost, setTopHost] = useState<HTMLElement | null>(null) // ponsel: slot bilah atas editor
+  const phoneCtl = useMedia(PHONE_CTL_MQ) && !editing
+  const [ctlHost, setCtlHost] = useState<HTMLElement | null>(null) // ponsel: kolom kanan bawah, berisi Tampilan, Aksi peta, lalu kontrol kamera dari MapView
   const [mainW, setMainW] = useState(1440)
   const mainRef = useRef<HTMLDivElement>(null)
   const [inspHidden, setInspHidden] = useState(false) // ] menyembunyikan kartu inspektor kanan
@@ -919,7 +961,7 @@ function TwinBody() {
           <span {...stylex.props(styles.handle)} />
           {side.sheet === 'peek' && (
             <div {...stylex.props(t.caption, styles.peekRow)}>
-              <span {...stylex.props(u.truncate, fw.title, styles.peekName)}>{peekLabel}</span>
+              <span {...stylex.props(fw.title, styles.peekName)}>{peekLabel}</span>
               {downCount > 0 && <span {...stylex.props(t.caption, fw.title, styles.badge, styles.noShrink)}><span aria-hidden="true" {...stylex.props(styles.badgeDot)} />{downCount} mati</span>}
               {!editing && canEdit(role) && (
                 <IconButton label="Edit peta" variant="secondary" size="md" icon={<PencilRuler aria-hidden="true" {...stylex.props(styles.icon)} />} onPointerDown={(e) => e.stopPropagation()} onPointerEnter={() => void loadEditor()} onClick={enterEdit} />
@@ -981,8 +1023,14 @@ function TwinBody() {
       {!editing && <ConnectionStatus />}
       {/* Topologi menutupi peta: subtree peta inert supaya Tab tidak masuk ke kontrol yang tak terlihat */}
       <div inert={topo || undefined} {...stylex.props(styles.contents)}>
-      <MapView {...data} noPopup={inspVisible || (mobile && side.sheet !== 'peek')} mobileEdit={mobile && editing} padLeft={padLeft} padRight={padRight} ctlInset={edDesk && buildingId ? edRailRight + 5 : undefined} ctlTop={edDesk && buildingId && !edPanel ? 132 : undefined} chromeHidden={sheetFull} detailCta={detailCta} onOpenDetail={openDetailFromMap} initialCamera={camera} initialTwin={initialTwin} onDeviceDetail={(id) => navigate(devicePath(id))} />
+      <MapView {...data} ctlHost={phoneCtl && !topo ? ctlHost : null} noPopup={inspVisible || (mobile && side.sheet !== 'peek')} mobileEdit={mobile && editing} padLeft={padLeft} padRight={padRight} ctlInset={edDesk && buildingId ? edRailRight + 5 : undefined} ctlTop={edDesk && buildingId && !edPanel ? 132 : undefined} chromeHidden={sheetFull} detailCta={detailCta} onOpenDetail={openDetailFromMap} initialCamera={camera} initialTwin={initialTwin} onDeviceDetail={(id) => navigate(devicePath(id))} />
       </div>
+      {phoneCtl && !sheetFull && (
+        <div ref={setCtlHost} role="group" aria-label="Kontrol peta" {...stylex.props(styles.ctlHost)}>
+          <ViewToggleBtn />
+          <MapActionsMenu phone />
+        </div>
+      )}
       {topo && (
         <div {...stylex.props(styles.topo)} style={{ left: padLeft }}>
           <Suspense fallback={<div {...stylex.props(styles.topoFallback)}><PanelSkeleton label="Memuat diagram topologi…" /></div>}>

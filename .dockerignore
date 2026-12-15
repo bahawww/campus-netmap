@@ -12,3 +12,6 @@ tsconfig.e2e.json
 test-results
 playwright-report
 blob-report
+.worktrees
+.scratch
+graphify-out

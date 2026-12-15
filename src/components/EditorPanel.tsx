@@ -177,6 +177,8 @@ const s = stylex.create({
     top: { default: null, [bp.short]: 0 }, right: { default: null, [bp.short]: 0 },
     bottom: { default: null, [bp.short]: 'calc(3.5rem + env(safe-area-inset-bottom))' },
     width: { default: null, [bp.short]: 'min(380px, 55vw)' },
+    maxHeight: { default: '90dvh', [bp.short]: 'none' },
+    borderTopLeftRadius: { default: 20, [bp.short]: 0 }, borderTopRightRadius: { default: 20, [bp.short]: 0 },
   },
   sheetFull: { height: { default: '88%', [bp.short]: 'auto' } },
   sheetHalf: { height: { default: '48%', [bp.short]: 'auto' } },
@@ -185,7 +187,7 @@ const s = stylex.create({
     touchAction: { default: 'none', [bp.short]: 'auto' }, userSelect: 'none',
   },
   grip: {
-    position: 'absolute', top: '0.375rem', left: '50%', height: '0.25rem', width: '2.5rem', translate: '-50% 0', borderRadius: r.pill,
+    position: 'absolute', top: '0.5rem', left: '50%', height: 4, width: 32, translate: '-50% 0', borderRadius: 2,
     backgroundColor: 'var(--color-border-strong)', display: { default: null, [bp.short]: 'none' },
   },
   sheetTitle: { minWidth: 0, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', paddingTop: '0.25rem' },
