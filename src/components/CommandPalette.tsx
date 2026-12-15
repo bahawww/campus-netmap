@@ -38,6 +38,7 @@ import { EmptyFigure } from './EmptyFigure'
 import DeviceIcon from './DeviceIcon'
 import { c } from '../styles/app.stylex'
 import { scrollInPane } from '../scrollInPane'
+import { useCoarsePointer } from '../splitNav'
 import { fw, t, u } from '../styles/ui'
 
 type Tone = 'success' | 'warning' | 'error' | 'accent' | 'neutral'
@@ -74,7 +75,7 @@ const icon = (I: Icon, err = false) => <I aria-hidden="true" {...stylex.props(s.
 
 // Pesan kosong satu kalimat dengan figur Query; palette Astryx tidak punya slot aksi di sini.
 const EMPTY_TEXT = (
-  <EmptyState isCompact icon={<EmptyFigure name="Query" label="Query: pencarian tanpa hasil" />} title="Tidak ada hasil" description="Coba nama perangkat, IP, gedung, atau ruang." />
+  <EmptyState isCompact icon={<EmptyFigure name="Query" label="Query: pencarian tanpa hasil" surface="var(--color-background-surface)" />} title="Tidak ada hasil" description="Coba nama perangkat, IP, gedung, atau ruang." />
 )
 
 // Command Palette global (Ctrl+K / Cmd+K): cari lintas perangkat, gedung & ruangan, alarm aktif, halaman, dan aksi cepat.
@@ -85,6 +86,7 @@ export default function CommandPalette({ open, onClose, initialQuery }: { open: 
 }
 
 function PaletteBody({ onClose, initialQuery }: { onClose: () => void; initialQuery?: () => string }) {
+  const coarse = useCoarsePointer()
   const [seed] = useState(() => initialQuery?.() ?? '')
   const [text, setText] = useState(seed)
   const seedRef = useRef(seed)
@@ -125,7 +127,7 @@ function PaletteBody({ onClose, initialQuery }: { onClose: () => void; initialQu
           .map((f) => f.properties)
           .filter((p) => matches(q, [p.name, p.ip, p.mac, p.model, p.room, p.type, bMap.get(p.building)?.name ?? p.building]))
           .map((p, i) => ({ p, i, k: rank(p.name) }))
-          .sort((a, b) => a.k - b.k || a.i - b.i)
+          .sort((a, b) => a.k - b.k || a.p.name.localeCompare(b.p.name, 'id', { numeric: true }))
           .slice(0, devLimit)
         for (const { p } of devs) {
           const bName = bMap.get(p.building)?.name ?? p.building
@@ -330,10 +332,11 @@ function PaletteBody({ onClose, initialQuery }: { onClose: () => void; initialQu
           value={text}
           onText={(v) => { seedRef.current = ''; setText(v) }}
           onShift={(s) => { shiftRef.current = s }}
-          placeholder="Cari perangkat, IP, gedung, ruang, alarm, halaman..."
+          placeholder="Cari halaman, perangkat, atau alarm"
         />
       }
-      footer={
+      // Jari: petunjuk papan ketik tidak berguna; tanpa footer sama sekali supaya tidak ada strip kosong bergaris
+      footer={coarse ? undefined : (
         <CommandPaletteFooter>
           <span {...stylex.props(t.micro, s.hints)}>
             <span><Kbd keys="↑↓" /> pilih</span>
@@ -342,7 +345,7 @@ function PaletteBody({ onClose, initialQuery }: { onClose: () => void; initialQu
             <span><Kbd keys="Esc" /> tutup</span>
           </span>
         </CommandPaletteFooter>
-      }
+      )}
       renderItem={(item, isSelected) => <PaletteRow item={item} isSelected={isSelected} />}
       emptySearchText={EMPTY_TEXT}
       emptyBootstrapText={EMPTY_TEXT}

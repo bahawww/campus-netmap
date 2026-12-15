@@ -68,7 +68,7 @@ function PaletteFallback({ onText, onClose }: { onText: (t: string) => void; onC
           autoFocus
           type="search"
           aria-label="Cari perangkat, gedung, ruangan, alarm, halaman, atau aksi"
-          placeholder="Cari perangkat, IP, gedung, ruang, alarm, halaman..."
+          placeholder="Cari halaman, perangkat, atau alarm"
           onChange={(e) => onText(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose() } }}
           {...stylex.props(t.body, sh.palInput, sh.ring)}
