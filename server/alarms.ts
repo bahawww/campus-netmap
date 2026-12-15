@@ -29,16 +29,20 @@ export function onStatus(device: string, name: string, status: string, now = Dat
 
 /** Korelasi root cause atas alarm aktif (perangkat DOWN): alarm anak diberi parent = id alarm akarnya, akar/alarm sendiri parent NULL.
  *  Dijalankan ulang tiap putaran, jadi anak jadi akar lagi bila akarnya pulih. Hasil: perangkat anak → perangkat akar, dan topologi. */
+const CAUSE_GRACE_MS = 5 * 60_000
 export function correlate() {
-  const active = db.prepare("SELECT id, device, parent FROM alarms WHERE state IN ('open','ack')").all() as { id: number; device: string; parent: number | null }[]
+  const active = db.prepare("SELECT id, device, parent, opened FROM alarms WHERE state IN ('open','ack')").all() as { id: number; device: string; parent: number | null; opened: number }[]
   const topo = readTopo()
   if (!active.length) return { parent: new Map<string, string>(), topo }
   const devices = { features: topo.devices.map((p) => ({ properties: p })) }
   const { parent } = rootCause(buildGraph(devices, topo.links), devices, active.map((a) => a.device))
-  const idOf = new Map(active.map((a) => [a.device, a.id]))
+  const byDevice = new Map(active.map((a) => [a.device, a]))
   const set = db.prepare('UPDATE alarms SET parent = ? WHERE id = ?')
   for (const a of active) {
-    const p = idOf.get(parent.get(a.device) ?? '') ?? null
+    const pa = byDevice.get(parent.get(a.device) ?? '')
+    // Sebab tidak boleh datang sesudah akibat: akar yang mati jauh setelah anak ini (lewat tenggang) bukan penyebabnya
+    const p = pa && pa.opened <= a.opened + CAUSE_GRACE_MS ? pa.id : null
+    if (p === null) parent.delete(a.device)
     if (p !== a.parent) set.run(p, a.id)
   }
   return { parent, topo }
