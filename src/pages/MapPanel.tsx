@@ -48,7 +48,7 @@ const s = stylex.create({
   box: { containerType: 'inline-size' },
   // Dua kolom bila tiap baris muat; garis rambut ada di atas SETIAP baris dan clip-path memangkas 1px teratas daftar,
   // jadi baris pertama tiap kolom tampil tanpa garis berapa pun jumlah kolomnya
-  list: { display: 'grid', gridTemplateColumns: { default: 'repeat(1, minmax(0, 1fr))', '@container (width >= 36rem)': 'repeat(2, minmax(0, 1fr))' }, columnGap: '1.5rem', clipPath: 'inset(1px 0 0 0)', marginTop: -1 },
+  list: { display: 'grid', gridTemplateColumns: { default: 'repeat(1, minmax(0, 1fr))', '@container (width >= 36rem)': 'repeat(2, minmax(0, 1fr))' }, columnGap: '1.5rem', clipPath: 'inset(1px 0 0 0)', marginTop: -1, marginInline: '-0.5rem' }, // inset sama dengan GroupList
   more: { marginTop: '0.25rem', marginInlineStart: '-0.75rem', display: 'flex' },
 })
 const DOT: Record<BState, 'error' | 'warning' | 'success' | 'neutral'> = { down: 'error', warn: 'warning', up: 'success', unknown: 'neutral', empty: 'neutral' }

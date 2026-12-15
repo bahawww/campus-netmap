@@ -139,7 +139,7 @@ const sepLine = {
   content: '""',
   position: 'absolute',
   top: 0,
-  right: 0,
+  right: '0.5rem', // cermin inset kiri daftar (marginInline -0.5rem): garis berhenti di tepi isi kartu
   height: 'var(--rule-w, 1px)',
   backgroundColor: 'var(--rule-color)',
   pointerEvents: 'none',

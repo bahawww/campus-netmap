@@ -64,7 +64,7 @@ const styles = stylex.create({
   grid: { display: 'grid', alignItems: 'stretch', gap: { default: '1rem', [bp.sm]: '1.5rem' }, gridTemplateColumns: { default: 'repeat(1, minmax(0, 1fr))', [bp.xl]: 'repeat(12, minmax(0, 1fr))' } },
   span7: { gridColumn: { default: null, [bp.xl]: 'span 7 / span 7' } },
   span5: { gridColumn: { default: null, [bp.xl]: 'span 5 / span 5' } },
-  chart: { display: 'flex', flexDirection: 'column', gap: '0.5rem' },
+  chart: { display: 'flex', flexDirection: 'column', flexGrow: 1, gap: '0.5rem' }, // grafik mengisi kartu setinggi tetangganya
   wide: { display: { default: 'none', '@container (width >= 48rem)': 'block' } },
   narrow: { display: { default: 'flex', '@container (width >= 48rem)': 'none' }, flexDirection: 'column' },
   cell: { display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
@@ -388,6 +388,7 @@ function Monitoring({ data }: { data: Data }) {
               <div {...stylex.props(styles.chart, u.fadeIn)}>
                 {flat && <Text type="supporting" color="secondary" hasTabularNumbers>{flat}</Text>}
                 <AreaChart
+                  fill
                   title={mode === 'avail' ? 'Ketersediaan jaringan per jam' : 'Rata-rata latensi per jam'}
                   labels={hourLabels}
                   height={220}

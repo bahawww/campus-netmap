@@ -61,6 +61,8 @@ const styles = stylex.create({
     outlineOffset: { default: null, ':focus-visible': 2 },
   },
   grow: { minWidth: 0, flex: 1 },
+  // Grafik mengisi kartu yang diregangkan baris grid (sejajar dengan kartu tetangga), bukan menyisakan ruang kosong di bawah
+  chartFill: { display: 'flex', flexDirection: 'column', flexGrow: 1 },
   bldBlock: { display: 'flex', flexDirection: 'column', gap: '0.25rem', paddingTop: '0.75rem' },
   topPad: { paddingTop: '0.75rem' },
   dlRow: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', paddingBlock: '0.25rem' },
@@ -69,7 +71,7 @@ const styles = stylex.create({
   underlineHover: { textDecorationLine: { default: null, ':hover': { default: null, [bp.hover]: 'underline' } } },
   // Kontrol segmen tidak boleh menyusut: label terpilih ("24 jam") terpotong bila wadahnya menyempit
   range: { display: 'flex', flexShrink: 0 },
-  grid: { display: 'grid', alignItems: 'flex-start', gridTemplateColumns: { default: 'repeat(1, minmax(0, 1fr))', [bp.xl]: 'repeat(12, minmax(0, 1fr))' }, gap: { default: '1rem', [bp.sm]: '1.5rem' } },
+  grid: { display: 'grid', alignItems: 'stretch', gridTemplateColumns: { default: 'repeat(1, minmax(0, 1fr))', [bp.xl]: 'repeat(12, minmax(0, 1fr))' }, gap: { default: '1rem', [bp.sm]: '1.5rem' } },
   span7: { gridColumn: { default: null, [bp.xl]: 'span 7 / span 7' } },
   span5: { gridColumn: { default: null, [bp.xl]: 'span 5 / span 5' } },
 })
@@ -149,8 +151,9 @@ export function ThroughputCard({ className, xstyle }: { className?: string; xsty
         </SegmentedControl>
       </span>
       {t ? (
-        <div {...stylex.props(u.fadeIn)}>
+        <div {...stylex.props(u.fadeIn, styles.chartFill)}>
           <AreaChart
+            fill
             title="Throughput router core"
             // Jam dari server berupa "00", "02": tulis sebagai jam penuh agar formatnya sama dengan grafik ketersediaan
             labels={t.labels.map((l) => (/^\d{2}$/.test(l) ? `${l}.00` : l))}
@@ -223,11 +226,11 @@ export function InfraPressureCard({ className, xstyle }: { className?: string; x
       }
     >
       {/* Penyaring dalam kartu = kontrol bersegmen (sama dengan filter kartu lain); jumlah ikut ukuran label */}
-      <SegmentedControl label="Kategori tekanan infrastruktur" value={tab} onChange={(v) => setTab(v as InfraTab)} layout="fill">
+      <span {...stylex.props(styles.range)}><SegmentedControl label="Kategori tekanan infrastruktur" value={tab} onChange={(v) => setTab(v as InfraTab)} layout="hug">
         <SegmentedControlItem value="link" label="Link" />
         <SegmentedControlItem value="port" label={cap && cap.tight.length > 0 ? `Port ${num(cap.tight.length)}` : 'Port'} />
         <SegmentedControlItem value="spof" label={risks && risks.length > 0 ? `SPOF ${num(risks.length)}` : 'SPOF'} />
-      </SegmentedControl>
+      </SegmentedControl></span>
 
       <TabPanel id="link" value={tab} idPrefix="overview-infra" xstyle={styles.tabCol}>
         {!links ? (

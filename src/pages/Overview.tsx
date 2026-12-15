@@ -32,7 +32,7 @@ const s = stylex.create({
   page: { marginInline: 'auto', display: 'flex', maxWidth: 1440, flexDirection: 'column', gap: { default: '1.5rem', [bp.sm]: '2rem' } },
   split: { display: 'grid', gridTemplateColumns: { default: 'repeat(1, minmax(0, 1fr))', [bp.lg]: 'minmax(0,1fr) minmax(0,24rem)' }, alignItems: 'flex-start', gap: { default: '1rem', [bp.sm]: '1.5rem' } },
   side: { display: 'flex', minWidth: 0, flexDirection: 'column', gap: '1rem', position: { default: null, [bp.lg]: 'sticky' }, top: { default: null, [bp.lg]: '1rem' } },
-  footEnd: { marginInlineStart: 'auto' },
+  footEnd: { marginInlineStart: { default: null, '@media (min-width: 40rem)': 'auto' } }, // ponsel: kaki kartu space-between (tokens.css)
 })
 
 // MapPanel (maplibre) dimuat terpisah dari chunk ringkasan; kerangka ini memakai tinggi yang sama supaya kartu tidak melompat

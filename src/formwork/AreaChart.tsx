@@ -20,6 +20,10 @@ const styles = stylex.create({
   legendItem: { display: 'inline-flex', alignItems: 'center', gap: '0.375rem', fontVariantNumeric: 'tabular-nums' },
   noShrink: { flexShrink: 0 },
   plot: { position: 'relative' },
+  // fill: grafik mengisi sisa tinggi kartu yang diregangkan grid (tinggi = minimum); lapisan absolut supaya ukurannya tidak ikut mendorong kartu
+  figFill: { flexGrow: 1 },
+  plotFill: { flexGrow: 1 },
+  abs: { position: 'absolute', inset: 0 },
   empty: { pointerEvents: 'none', position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: c.muted },
 })
 
@@ -78,6 +82,7 @@ export function AreaChart({
   marker,
   emptyText = 'Belum ada data.',
   fmt = (v) => String(Math.round(v * 10) / 10),
+  fill = false,
 }: {
   title: string
   labels: readonly string[]
@@ -88,6 +93,7 @@ export function AreaChart({
   marker?: { index: number; label: string }
   emptyText?: string
   fmt?: (v: number) => string
+  fill?: boolean // tinggi tumbuh mengikuti wadah flex kolom (minimal `height`)
 }) {
   const gradId = `fw-area-${useId().replace(/\W/g, '')}`
   const data = labels.map((label, i) => Object.fromEntries([['label', label], ...series.map((s, si) => [`s${si}`, isNum(s.values[i]) ? s.values[i] : null])]))
@@ -121,7 +127,7 @@ export function AreaChart({
   }
 
   return (
-    <figure {...stylex.props(styles.fig)} aria-label={title}>
+    <figure {...stylex.props(styles.fig, fill && styles.figFill)} aria-label={title}>
       {/* Label ujung lama diganti legenda bernilai: identitas tidak hanya dari warna, nilai terakhir tetap terbaca. */}
       {hasData && (
         <div {...stylex.props(t.caption, styles.legend)}>
@@ -138,8 +144,9 @@ export function AreaChart({
           })}
         </div>
       )}
-      <div {...stylex.props(styles.plot)}>
-        <ResponsiveContainer width="100%" height={height}>
+      <div {...stylex.props(styles.plot, fill && styles.plotFill)} style={fill ? { minHeight: height } : undefined}>
+        <div {...stylex.props(fill && styles.abs)}>
+        <ResponsiveContainer width="100%" height={fill ? '100%' : height}>
           <ComposedChart data={data} margin={{ top: 12, right: 8, left: 0, bottom: 0 }} accessibilityLayer>
             <defs>
               <linearGradient id={gradId} x1="0" x2="0" y1="0" y2="1">
@@ -163,6 +170,7 @@ export function AreaChart({
             )}
           </ComposedChart>
         </ResponsiveContainer>
+        </div>
         {!hasData && (
           <p {...stylex.props(styles.empty, t.caption)}>{emptyText}</p>
         )}
