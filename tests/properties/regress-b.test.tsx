@@ -136,7 +136,7 @@ describe('regress-b: regresi peta & render alarm', () => {
           }
           expect(strayZeros).toEqual([])
 
-          const hasMaintNotice = container.textContent?.includes('Diredam oleh window maintenance') ?? false
+          const hasMaintNotice = container.textContent?.includes('Diredam oleh jendela pemeliharaan') ?? false
           expect(hasMaintNotice).toBe(suppressed !== 0 && state !== 'resolved')
         } finally {
           cleanup()

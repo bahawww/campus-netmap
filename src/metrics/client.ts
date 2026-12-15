@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { create } from 'zustand'
-import { authed, liveOverride, useLive, type LiveState } from '../live'
+import { authed, setLiveFill, type LiveState } from '../live'
 import type { Anomaly, DeviceMetric, LinkMetric, MetricEvent, Range, Summary, Throughput } from './types'
 
 // Klien /api/metrics: satu-satunya jalur frontend ke metrik (tidak tahu sumbernya dummy atau SNMP).
@@ -45,11 +45,7 @@ export async function refreshMetrics() {
 // Data dummy: warna status di peta harus sama dengan angka dashboard, jadi status peta diambil dari metrik yang sama
 const since = Date.now() - 3_600_000
 function mirrorToMap(devices: DeviceMetric[]) {
-  liveOverride.on = true
-  const next: Record<string, LiveState> = Object.fromEntries(devices.filter((d) => d.health !== 'unknown').map((d) => [d.id, { status: d.health === 'down' ? 'down' : 'up', rtt: d.latencyMs ?? undefined, since, last: Date.now() }]))
-  const prev = useLive.getState().stable
-  const same = Object.keys(next).length === Object.keys(prev).length && Object.keys(next).every((k) => prev[k]?.status === next[k].status)
-  useLive.setState({ devices: next, stable: same ? prev : next, ok: true, stale: false, at: Date.now() })
+  setLiveFill(Object.fromEntries(devices.filter((d) => d.health !== 'unknown').map((d) => [d.id, { status: d.health === 'down' ? 'down' : 'up', rtt: d.latencyMs ?? undefined, since, last: Date.now() } satisfies LiveState])))
 }
 
 let timer: ReturnType<typeof setInterval> | undefined

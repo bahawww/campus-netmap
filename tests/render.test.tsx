@@ -39,11 +39,11 @@ describe('b8fd241 alarm: angka 0 tidak nyasar di detail', () => {
     const texts: string[] = []
     for (let n = w.nextNode(); n; n = w.nextNode()) texts.push(n.textContent ?? '')
     expect(texts.filter((t) => t.trim() === '0')).toEqual([]) // `0 && <JSX/>` mencetak teks "0"
-    expect(screen.queryByText(/Diredam oleh window maintenance/)).toBeNull()
+    expect(screen.queryByText(/Diredam oleh jendela pemeliharaan/)).toBeNull()
   })
   it('alarm diredam (suppressed = 1) menampilkan pemberitahuan maintenance', () => {
     split(alarm({ suppressed: 1 }))
-    expect(screen.getByText(/Diredam oleh window maintenance/)).toBeTruthy()
+    expect(screen.getByText(/Diredam oleh jendela pemeliharaan/)).toBeTruthy()
   })
 })
 

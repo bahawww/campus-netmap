@@ -48,9 +48,9 @@ export function Ticker({ value, children, className, xstyle }: { value: string |
 export function NumCell({ value, icon, className, xstyle }: { value: ReactNode; icon?: ReactNode; className?: string; xstyle?: stylex.StyleXStyles }) {
   return (
     <span {...withClass(className, stylex.props(s.num, xstyle))}>
-      {/* Slot ikon hanya bila ada: slot kosong 16px menggeser garis dasar sel dari sel lain di baris yang sama */}
-      {icon && <span data-slot="icon" {...stylex.props(s.numIcon)}>{icon}</span>}
-      <span>{value}</span>
+      <span data-slot="icon" {...stylex.props(s.numIcon)}>{icon}</span>
+      {/* Garis dasar kotak = garis dasar angka (bukan dasar slot ikon kosong), jadi sejajar dengan sel teks di baris yang sama */}
+      <span {...stylex.props(s.numVal)}>{value}</span>
     </span>
   )
 }
@@ -117,6 +117,7 @@ const s = stylex.create({
   narrowLast: { whiteSpace: { default: 'nowrap', [bp.maxSm]: 'normal' } },
   ticker: { display: 'inline-block', fontVariantNumeric: 'tabular-nums' },
   num: { display: 'inline-flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.25rem', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' },
+  numVal: { alignSelf: 'baseline' },
   numIcon: { display: 'inline-flex', width: '1rem', height: '1rem', flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
   row: { display: 'grid', alignItems: 'center', columnGap: '0.75rem' },
   colsLeadTrail: { gridTemplateColumns: 'var(--lead) minmax(0,1fr) auto' },
