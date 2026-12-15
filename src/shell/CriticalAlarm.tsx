@@ -23,6 +23,9 @@ export function CriticalAlarm() {
   const [open, setOpen] = useState(false)
   const [said, setSaid] = useState('')
   const seen = useRef<number | null>(null)
+  // Fokus awal di judul alarm (sama dengan lonceng), bukan di Akui: satu Enter tidak boleh langsung mengakui alarm kritis
+  const titleRef = useRef<HTMLDivElement>(null)
+  useEffect(() => { if (open) requestAnimationFrame(() => titleRef.current?.focus()) }, [open])
 
   const list = role ? items.filter((n) => n.critical && needsAction(n, active)) : []
   const top = list[0]
@@ -62,16 +65,17 @@ export function CriticalAlarm() {
         isOpen={open}
         onOpenChange={setOpen}
         hasCloseButton={false}
+        hasAutoFocus={false}
         content={open && (
           <div data-sticky {...stylex.props(s.panel)}>
             <div {...stylex.props(t.caption, fw.title, s.eyebrow)}><TriangleAlert aria-hidden="true" {...stylex.props(s.i16)} />{heading}</div>
-            <div {...stylex.props(t.title, fw.title, s.title)}>{notifTitle(top)}</div>
+            <div ref={titleRef} tabIndex={-1} {...stylex.props(t.title, fw.title, s.title, s.noRing)}>{notifTitle(top)}</div>
             {meta(top) && <div {...stylex.props(t.caption, s.meta)}>{meta(top)}</div>}
             {n > 1 && <div {...stylex.props(t.caption, s.meta)}>Juga: {others}</div>}
             <div {...stylex.props(s.actions)}>
               {canAck() && top.alarm_id !== null && <Button size="md" variant="secondary" label="Akui" onClick={() => { alarmAction(top.alarm_id!, 'ack'); markRead([top.id]) }} />}
               <Button size="md" variant="secondary" label="Buka di peta" onClick={() => { markRead([top.id]); done(); openMap(top) }} />
-              <Button size="md" variant="ghost" label="Tunda 1 jam" onClick={() => snooze(top.id)} />
+              <Button size="md" variant="secondary" label="Tunda 1 jam" onClick={() => snooze(top.id)} />
             </div>
           </div>
         )}
@@ -132,6 +136,7 @@ const s = stylex.create({
   eyebrow: { display: 'flex', alignItems: 'center', gap: '0.5rem', color: c.error },
   i16: { width: 16, height: 16, flexShrink: 0 },
   title: { overflowWrap: 'anywhere' },
+  noRing: { outlineStyle: 'none' },
   meta: { color: c.muted, overflowWrap: 'anywhere', fontVariantNumeric: 'tabular-nums' },
   actions: { display: 'flex', flexWrap: 'wrap', gap: '0.5rem', paddingTop: '0.75rem', marginTop: '0.5rem', borderTopWidth: 'var(--rule-w)', borderTopStyle: 'solid', borderTopColor: mat.hairline },
 })
