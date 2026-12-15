@@ -19,10 +19,10 @@ import { floorName } from '../dataUtil'
 import { Focus, Maximize2, Minus, Plus, Search, X } from '../icons'
 import { mf } from './mapFloat'
 import { refocus } from './refocus'
-import { dateTime, pct, unit } from '../format'
+import { pct, unit } from '../format'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { EmptyFigure } from './EmptyFigure'
-import { effStatus, history, useLive, useLiveDevices, type HourStat } from '../live'
+import { effStatus, fmtAgo, history, useLive, useLiveDevices, type HourStat } from '../live'
 import { useMetrics } from '../metrics/client'
 import { usePhone } from '../shell/phone'
 import { useMapStore } from '../store'
@@ -57,7 +57,6 @@ const s = stylex.create({
   // Ponsel: spotlight + fakta status dalam satu baris geser, supaya grafik tidak terdorong ke bawah lipatan
   phoneRow: { display: 'flex', alignItems: 'center', gap: spacingVars['--spacing-3'], width: '100%', overflowX: 'auto', scrollbarWidth: 'none' },
   sep: { width: 1, height: 14, backgroundColor: colorVars['--color-border'], display: { default: null, [mq.phone]: 'none' } },
-  full: { width: '100%' },
   search: { width: { default: 264, [mq.phone]: '100%' } },
   chip: { display: 'inline-flex', flexShrink: 0, whiteSpace: 'nowrap', alignItems: 'center', gap: spacingVars['--spacing-1'], minHeight: 28, paddingInlineStart: spacingVars['--spacing-3'], paddingInlineEnd: 2, borderRadius: r.pill, backgroundColor: 'color-mix(in srgb, var(--color-accent) 12%, transparent)', color: colorVars['--color-text-primary'], fontSize: CAPTION, fontWeight: 600, minWidth: 0 },
   muted: { fontSize: CAPTION, color: colorVars['--color-text-secondary'], fontVariantNumeric: 'tabular-nums' },
@@ -115,10 +114,12 @@ const s = stylex.create({
   title: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: spacingVars['--spacing-2'], margin: 0, fontSize: 'var(--text-detail)', lineHeight: 'var(--text-detail--line-height)', fontWeight: 600, letterSpacing: 'var(--text-detail--letter-spacing)' },
   // Titik + kata, sama dengan DeviceStatus (bukan chip berwarna)
   state: { display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: CAPTION, lineHeight: '24px', fontWeight: 400, color: c.muted },
+  oneLine: { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 },
   cards: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: spacingVars['--spacing-2'] },
   card: { display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, paddingInline: spacingVars['--spacing-3'], paddingBlock: spacingVars['--spacing-2'], borderRadius: r.tile, backgroundColor: 'color-mix(in srgb, var(--color-text-primary) 4%, transparent)' },
   // Nilai utuh, membungkus (maks. dua baris): 'Switch 12' tidak boleh terpotong jadi 'Switch…'
-  value: { display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2, overflow: 'hidden', overflowWrap: 'anywhere', fontSize: 'var(--text-title)', lineHeight: 'var(--text-title--line-height)', fontWeight: 600, fontVariantNumeric: 'tabular-nums' },
+  // Satu baris per ubin supaya ketiga ubin setinggi; nilai utuh di title
+  value: { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0, fontSize: 'var(--text-title)', lineHeight: 'var(--text-title--line-height)', fontWeight: 600, fontVariantNumeric: 'tabular-nums' },
   chart: { position: 'relative', display: 'flex', alignItems: 'flex-end', gap: 2, height: 64 },
   bar24: { flex: 1, minHeight: 2, borderRadius: 1, backgroundColor: colorVars['--color-accent'] },
   barOver: { backgroundColor: colorVars['--color-warning'] },
@@ -497,7 +498,9 @@ export default function TopologyTree({ data }: { data: Data }) {
     const affected = impactOf(graph, data.devices, [selDev.id]).affected
     const alarm = alarms.find((a) => a.device === selDev.id && a.state !== 'resolved')
     const anomaly = metrics.anomalies?.find((a) => a.device === selDev.id)
-    const note = tone === 'down' ? `Tidak merespons${alarm ? ` sejak ${dateTime(alarm.opened)}` : ''}.`
+    const downSince = live[selDev.id]?.since ?? alarm?.opened
+    // Kalimat sama dengan inspektur peta (DeviceDetail): 'Mati · sejak 1 jam'
+    const note = tone === 'down' ? `${STATUS_LABEL.down}${downSince ? ` · sejak ${fmtAgo(downSince)}` : ''}`
       : tone === 'cut' ? 'Terputus: jalur ke atas melewati perangkat yang mati.'
         : anomaly ? `${anomaly.title}. ${anomaly.detail}` : tone === 'warning' ? 'Metrik perangkat ini di atas batas normal.' : null
     const channel = selDev.type === 'ap' ? (selDev.channel ? `${selDev.channel}${selDev.band ? ` · ${selDev.band} GHz` : ''}` : '—') : null
@@ -507,19 +510,19 @@ export default function TopologyTree({ data }: { data: Data }) {
       <div {...stylex.props(s.card)}>
         <span {...stylex.props(s.muted)}>{label}</span>
         <span {...stylex.props(s.value)} title={value}>{value}</span>
-        {hint && <span {...stylex.props(s.muted)}>{hint}</span>}
+        {hint && <span {...stylex.props(s.muted, s.oneLine)} title={hint}>{hint}</span>}
       </div>
     )
     const stats = (
       <div {...stylex.props(s.cards)}>
-        {stat('Pemakaian', usage, dead ? 'tidak merespons' : load ? 'kabel uplink' : 'tidak diukur')}
+        {stat('Pemakaian', usage, dead ? STATUS_LABEL.down.toLowerCase() : load ? 'kabel uplink' : 'tidak diukur')}
         {stat(channel ? 'Kanal' : 'Port', channel ?? `${cables.length}${selDev.ports ? ` / ${selDev.ports}` : ''}`, channel ? undefined : 'terpakai')}
         {stat('Uplink', upDev?.name ?? (selDev.type === 'router' ? 'Inti' : 'Tidak ada'), parent ? KIND[parent.link.kind] : undefined)}
       </div>
     )
     const actions = (
       <div {...stylex.props(s.actions)}>
-        <Button size={phone ? 'md' : 'sm'} variant="primary" label="Temukan di peta" onClick={() => goMap(selDev.id)} />
+        <Button size={phone ? 'md' : 'sm'} width="100%" variant="primary" label="Temukan di peta" onClick={() => goMap(selDev.id)} />
       </div>
     )
     const cable = parent && [KIND[parent.link.kind], linkSpeed(parent.link), parent.link.portA || parent.link.portB ? `${parent.link.portA ?? '?'} ↔ ${parent.link.portB ?? '?'}` : null, selDev.poeDrawW !== undefined ? `PoE ${selDev.poeDrawW} W` : null].filter(Boolean).join(' · ')
@@ -616,12 +619,7 @@ export default function TopologyTree({ data }: { data: Data }) {
       <div {...stylex.props(s.bar)}>
         {phone ? (
           <>
-            <div {...stylex.props(s.full)}>
-              <SegmentedControl label="Tampilan" size="md" layout="fill" value="topologi" onChange={(v) => v === 'peta' && toMap()}>
-                <SegmentedControlItem value="peta" label="Peta" />
-                <SegmentedControlItem value="topologi" label="Topologi" />
-              </SegmentedControl>
-            </div>
+            {/* Peta ⇄ Topologi: satu pintu di menu '…' (sama di kedua tampilan), bukan kontrol bersegmen yang hanya ada di sini */}
             {search}
             <div className="nm-scroll-fade-x" {...stylex.props(s.phoneRow)}>
               {spotChip || spotPick}
