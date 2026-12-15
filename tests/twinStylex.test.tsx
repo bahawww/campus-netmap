@@ -13,7 +13,7 @@ const s = stylex.create({ x: { zIndex: 99 } })
 
 // Panel memakai permukaan padat mf.float (tanpa kaca/blur); className lama dan xstyle tetap sampai ke akar
 it('Twin3dControls: akar memakai permukaan padat mf.float, className lama dan xstyle tetap diterapkan, tanpa sisa kelas Tailwind', () => {
-  render(<Twin3dControls {...props} className="top-26 right-16" xstyle={s.x} section={DEFAULT_SECTION} onSection={vi.fn()} />)
+  render(<Twin3dControls {...props} defaultOpen className="top-26 right-16" xstyle={s.x} section={DEFAULT_SECTION} onSection={vi.fn()} />)
   const root = screen.getByRole('group', { name: 'Kontrol 3D' })
   expect(root.className).not.toContain('nm-map-float')
   for (const cls of stylex.props(mf.float).className!.split(' ')) expect(root.className).toContain(cls)

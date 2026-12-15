@@ -54,6 +54,7 @@ describe('Twin3dControls + TwinViewBar', () => {
 
     render(
       <Twin3dControls
+        defaultOpen
         mode="tembus"
         onMode={() => undefined}
         explode={2}
@@ -79,6 +80,7 @@ describe('Twin3dControls + TwinViewBar', () => {
     const onGo = vi.fn()
     const { rerender } = render(
       <Twin3dControls
+        defaultOpen
         mode="terurai"
         onMode={() => undefined}
         explode={1}
@@ -101,6 +103,7 @@ describe('Twin3dControls + TwinViewBar', () => {
     useMe.setState({ name: 'Viewer', username: 'viewer', role: 'viewer' })
     rerender(
       <Twin3dControls
+        defaultOpen
         mode="terurai"
         onMode={() => undefined}
         explode={1}

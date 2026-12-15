@@ -766,6 +766,7 @@ describe('MapView pick karakterisasi (harness tanpa WebGL)', () => {
   it('pra-pick: penggaris 3D (rulerActive) dan planMove 2D ditangani sebelum pick', async () => {
     await mountMap(true)
     mapMock.twinPickAt.mockReturnValue({ hit: { kind: 'slab', level: 1, at: [0, 0] }, x: 0, y: 0, z0: 0, off: 0.3, fh: 0 })
+    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Kontrol 3D' })) })
     act(() => { fireEvent.click(screen.getByRole('button', { name: 'Ukur 3D' })) })
     expect(mapMock.captured.cursor).toBe('crosshair')
     act(() => mapMock.captured.onClick!(makeEvt([])))

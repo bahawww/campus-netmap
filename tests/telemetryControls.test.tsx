@@ -40,6 +40,7 @@ describe('TelemetryControls & Twin3dControls', () => {
     render(
       <>
         <Twin3dControls
+          defaultOpen
           mode="terurai"
           onMode={vi.fn()}
           explode={1}

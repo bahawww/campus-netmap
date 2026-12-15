@@ -34,7 +34,7 @@ describe('Twin3dControls bidang potong 3D', () => {
 
   it('menampilkan tombol Bidang potong dan memicu perubahan state saat diklik', () => {
     const onSection = vi.fn()
-    render(<Twin3dControls {...baseProps} section={DEFAULT_SECTION} onSection={onSection} />)
+    render(<Twin3dControls {...baseProps} defaultOpen section={DEFAULT_SECTION} onSection={onSection} />)
     const btn = screen.getByRole('button', { name: 'Bidang potong' })
     expect(btn.getAttribute('aria-pressed')).toBe('false')
     fireEvent.click(btn)
@@ -47,6 +47,7 @@ describe('Twin3dControls bidang potong 3D', () => {
     const onReset = vi.fn()
     render(
       <Twin3dControls
+        defaultOpen
         {...baseProps}
         section={{ ...DEFAULT_SECTION, active: true, box: true }}
         onSection={onSection}
@@ -68,6 +69,7 @@ describe('Twin3dControls tombol Ukur 3D', () => {
     const onRuler = vi.fn()
     const { rerender } = render(
       <Twin3dControls
+        defaultOpen
         mode="terurai"
         onMode={() => {}}
         explode={1}
@@ -89,6 +91,7 @@ describe('Twin3dControls tombol Ukur 3D', () => {
 
     rerender(
       <Twin3dControls
+        defaultOpen
         mode="terurai"
         onMode={() => {}}
         explode={1}
@@ -154,9 +157,11 @@ describe('Twin3dControls lipat desktop & bottom sheet mobile', () => {
     expect(screen.queryByRole('group', { name: 'Kontrol 3D' })).toBeNull()
   })
 
-  it('di desktop bisa dilipat ke tombol pil dan dibuka lagi', () => {
+  it('di desktop mulai terlipat (tidak menutupi gedung), bisa dibuka, dilipat ke tombol pil, dan dibuka lagi', () => {
     stubMobile(false)
     render(<Twin3dControls {...baseProps} />)
+    expect(screen.queryByRole('group', { name: 'Kontrol 3D' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Kontrol 3D' }))
     expect(screen.getByRole('group', { name: 'Kontrol 3D' })).toBeTruthy()
 
     fireEvent.click(screen.getByRole('button', { name: 'Tutup kontrol 3D' }))
@@ -172,7 +177,8 @@ describe('Twin3dControls lipat desktop & bottom sheet mobile', () => {
     const onTour = vi.fn()
     stubMobile(false)
     const { rerender } = render(<Twin3dControls {...baseProps} incidentCount={3} tourActive={false} onTour={onTour} />)
-    const btn = screen.getByRole('button', { name: 'Tur insiden (3)' })
+    fireEvent.click(screen.getByRole('button', { name: 'Kontrol 3D' }))
+    const btn = screen.getByRole('button', { name: 'Tur insiden · 3 perangkat' })
     expect(btn.getAttribute('aria-pressed')).toBe('false')
     fireEvent.click(btn)
     expect(onTour).toHaveBeenCalledTimes(1)
@@ -186,7 +192,7 @@ describe('Twin3dControls lipat desktop & bottom sheet mobile', () => {
     const onTourMob = vi.fn()
     render(<Twin3dControls {...baseProps} incidentCount={2} tourActive={false} onTour={onTourMob} />)
     fireEvent.click(screen.getByRole('button', { name: 'Kontrol 3D' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Tur insiden (2)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Tur insiden · 2 perangkat' }))
     expect(onTourMob).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole('group', { name: 'Kontrol 3D' })).toBeNull()
   })
