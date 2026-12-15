@@ -1,5 +1,6 @@
 // Notifikasi F: lonceng di topbar. Desktop popover, ponsel bottom sheet. Alarm kritis juga tampil sebagai kapsul di bilah atas (CriticalAlarm.tsx).
 import { useEffect, useRef, useState } from 'react'
+import { withClass } from '../styles/ui'
 import { BottomSheet } from '@astryxdesign/core/BottomSheet'
 import { Button } from '@astryxdesign/core/Button'
 import { IconButton } from '@astryxdesign/core/IconButton'
@@ -84,24 +85,28 @@ function Panel({ onNavigate, phone }: { onNavigate: () => void; phone: boolean }
   // Fokus awal di judul, bukan di "Tandai semua dibaca": Enter/Spasi kedua tidak boleh menandai semuanya tanpa sengaja
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => { if (!phone) heading.current?.focus() }, [phone])
-  return (
-    <div {...stylex.props(s.panel, phone && s.sheet)}>
-      <div {...stylex.props(s.head)}>
-        <h2 ref={heading} tabIndex={-1} {...stylex.props(s.h)}>Notifikasi</h2>
-        <Button size="sm" variant="ghost" label="Tandai semua dibaca" isDisabled={!items.some((n) => !n.read)} onClick={() => markRead('all')} />
-      </div>
-      <div {...stylex.props(s.tabs)}>
-        {/* Tanpa angka per tab: jumlah riwayat ('Alarm 18') bertabrakan dengan lencana alarm terbuka di menu samping */}
-        <SegmentedControl label="Jenis notifikasi" size="sm" layout="fill" value={tab} onChange={(v) => setTab(v as Tab)}>
-          {TABS.map((t) => <SegmentedControlItem key={t.value} value={t.value} label={t.label} />)}
-        </SegmentedControl>
-      </div>
-      {/* Alarm tidak lagi di navbar bawah ponsel; jalan pintas ke halaman Alarm selalu terlihat, tidak ikut menggulir */}
-      <a href="/alarm" onClick={(e) => { onLinkClick(e); onNavigate() }} {...stylex.props(s.allAlarms)}>
+  // Alarm tidak lagi di navbar bawah ponsel; jalan pintas ke halaman Alarm selalu terlihat. Ponsel: aksi lengket di dasar sheet
+  const allLink = (
+      <a href="/alarm" onClick={(e) => { onLinkClick(e); onNavigate() }} {...stylex.props(s.allAlarms, phone && s.allPhone)}>
         <TriangleAlert aria-hidden="true" {...stylex.props(s.icon, s.allIcon)} />
         <span {...stylex.props(s.allText)}>Lihat semua alarm{openAlarms > 0 ? ` (${openAlarms} terbuka)` : ''}</span>
         <ChevronRight aria-hidden="true" {...stylex.props(s.icon, s.allIcon)} />
       </a>
+  )
+  return (
+    // Ponsel: kontrol Astryx ikut ukuran sentuh walau layar tidak melapor pointer: coarse (44 standar, 48 utama)
+    <div {...withClass(phone && 'nm-phone-ctl', stylex.props(s.panel, phone && s.sheet))}>
+      <div {...stylex.props(s.head)}>
+        <h2 ref={heading} tabIndex={-1} {...stylex.props(s.h)}>Notifikasi</h2>
+        <Button size={phone ? 'md' : 'sm'} variant="ghost" label="Tandai semua dibaca" isDisabled={!items.some((n) => !n.read)} onClick={() => markRead('all')} />
+      </div>
+      <div {...stylex.props(s.tabs)}>
+        {/* Tanpa angka per tab: jumlah riwayat ('Alarm 18') bertabrakan dengan lencana alarm terbuka di menu samping */}
+        <SegmentedControl label="Jenis notifikasi" size={phone ? 'lg' : 'sm'} layout="fill" value={tab} onChange={(v) => setTab(v as Tab)}>
+          {TABS.map((t) => <SegmentedControlItem key={t.value} value={t.value} label={t.label} />)}
+        </SegmentedControl>
+      </div>
+      {!phone && allLink}
       <div {...stylex.props(s.scroll, phone && s.scrollSheet)}>
         {!rows.length && <p {...stylex.props(s.empty)}>Belum ada notifikasi di sini.</p>}
         {todo.length > 0 && (
@@ -132,6 +137,7 @@ function Panel({ onNavigate, phone }: { onNavigate: () => void; phone: boolean }
           {help && <p {...stylex.props(s.help)}>Kanal diatur admin server: NETMAP_TELEGRAM_TOKEN dan NETMAP_TELEGRAM_CHAT, jam tenang NETMAP_QUIET_HOURS (mis. 22-06).</p>}
         </div>
       )}
+      {phone && allLink}
     </div>
   )
 }
@@ -144,9 +150,9 @@ export function NotificationBell() {
   useEffect(() => startNotifications(), [])
   const label = unread ? `Notifikasi, ${unread} belum dibaca` : 'Notifikasi'
   const trigger = (
-    <span data-bell {...stylex.props(s.bell)}>
+    <span data-bell {...withClass(phone && 'nm-phone-ctl', stylex.props(s.bell))}>
       <span {...stylex.props(s.circle)}>
-        <IconButton label={label} variant="ghost" size={phone ? 'lg' : 'md'} icon={<Bell aria-hidden="true" {...stylex.props(s.bellIcon)} />} onClick={phone ? () => setOpen(true) : undefined} />
+        <IconButton label={label} variant="ghost" size="md" icon={<Bell aria-hidden="true" {...stylex.props(s.bellIcon)} />} onClick={phone ? () => setOpen(true) : undefined} />
       </span>
       {unread > 0 && <span aria-hidden="true" {...stylex.props(s.badge)}>{unread > 99 ? '99+' : unread}</span>}
     </span>
@@ -156,7 +162,7 @@ export function NotificationBell() {
       <>
         {trigger}
         {open && (
-          <BottomSheet isOpen onOpenChange={setOpen} label="Notifikasi" height="80dvh">
+          <BottomSheet isOpen onOpenChange={setOpen} label="Notifikasi" height="90dvh">
             <Panel phone onNavigate={() => setOpen(false)} />
           </BottomSheet>
         )}
@@ -178,7 +184,7 @@ const s = stylex.create({
   circle: { display: 'inline-flex', borderRadius: r.pill, overflow: 'hidden' },
   // Kapsul merah kecil di pojok kanan atas, di luar lingkaran supaya tidak menutupi lonceng
   badge: {
-    position: 'absolute', top: { default: -3, [bp.coarse]: 2 }, right: { default: -5, [bp.coarse]: 0 }, minWidth: 16, height: 16, boxSizing: 'border-box', paddingInline: 4, borderRadius: r.pill, fontSize: 10, lineHeight: '16px', textAlign: 'center',
+    position: 'absolute', top: { default: -3, [bp.coarse]: 2, [bp.maxLg]: 2 }, right: { default: -5, [bp.coarse]: 0, [bp.maxLg]: 0 }, minWidth: 16, height: 16, boxSizing: 'border-box', paddingInline: 4, borderRadius: r.pill, fontSize: 11, lineHeight: '16px', textAlign: 'center',
     fontWeight: 600, fontVariantNumeric: 'tabular-nums', pointerEvents: 'none', backgroundColor: 'var(--color-error-fill)', color: 'var(--color-on-fill)',
     boxShadow: '0 0 0 2px var(--color-bg)',
   },
@@ -193,6 +199,7 @@ const s = stylex.create({
     backgroundColor: { default: 'transparent', ':hover': colorVars['--color-background-muted'] },
     outlineColor: colorVars['--color-accent'], outlineOffset: -2,
   },
+  allPhone: { minHeight: 48, paddingBottom: 'calc(env(safe-area-inset-bottom) + 0.5rem)', fontSize: '1rem', lineHeight: '1.5rem', backgroundColor: colorVars['--color-background-surface'] },
   allText: { flex: 1, minWidth: 0, overflowWrap: 'anywhere' },
   allIcon: { marginTop: 0, color: 'inherit' },
   scroll: { overflowY: 'auto', maxHeight: 'min(440px, 60dvh)', borderTopWidth: 1, borderTopStyle: 'solid', borderTopColor: colorVars['--color-border'] },
@@ -202,7 +209,7 @@ const s = stylex.create({
   empty: { margin: 0, padding: spacingVars['--spacing-6'], textAlign: 'center', color: colorVars['--color-text-secondary'] },
   action: { display: 'flex', gap: spacingVars['--spacing-2'], paddingBlock: spacingVars['--spacing-2'], paddingInline: spacingVars['--spacing-3'] },
   chanRow: {
-    display: 'flex', alignItems: 'center', width: '100%', minHeight: 44, gap: spacingVars['--spacing-2'], paddingBlock: spacingVars['--spacing-2'], paddingInline: 0,
+    display: 'flex', alignItems: 'center', width: '100%', minHeight: { default: 44, [bp.maxLg]: 48 }, gap: spacingVars['--spacing-2'], paddingBlock: spacingVars['--spacing-2'], paddingInline: 0,
     borderWidth: 0, backgroundColor: 'transparent', textAlign: 'left', cursor: 'pointer', font: 'inherit', borderRadius: r.ctl,
     outlineColor: colorVars['--color-accent'], outlineOffset: -2,
   },
@@ -210,7 +217,7 @@ const s = stylex.create({
   chevOpen: { transform: 'rotate(90deg)' },
   past: {
     display: 'flex', width: '100%', gap: spacingVars['--spacing-2'], paddingBlock: spacingVars['--spacing-2'], paddingInline: spacingVars['--spacing-3'],
-    borderWidth: 0, textAlign: 'left', cursor: 'pointer', font: 'inherit', borderRadius: r.ctl,
+    borderWidth: 0, textAlign: 'left', cursor: 'pointer', font: 'inherit', borderRadius: r.ctl, minHeight: { default: null, [bp.maxLg]: 48 },
     backgroundColor: { default: 'transparent', ':hover': colorVars['--color-background-muted'] },
     outlineColor: colorVars['--color-accent'], outlineOffset: -2,
   },

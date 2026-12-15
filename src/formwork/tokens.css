@@ -83,6 +83,8 @@
   --material-solid: var(--color-background-surface);
   --material-filter: saturate(180%) blur(24px);
   --bar-bg: var(--color-background-surface);
+  /* Indikator tab aktif: aksen 14% (terang) / 22% (gelap) */
+  --nav-ind: color-mix(in srgb, var(--color-accent) light-dark(14%, 22%), transparent);
   --bar-blur: var(--material-filter);
 
   /* Isian netral ala iOS: trek kontrol bersegmen, kolom cari, tombol sekunder */
@@ -280,9 +282,21 @@
   --radius-chip: 4px;
   --radius-frame: var(--radius-card);
 }
-/* Judul halaman 30 di bawah lg (bilah ponsel/tablet), 28 di desktop */
+:root {
+  --text-secondary: 14px;
+  --text-secondary--line-height: 20px;
+  /* Ritme ponsel (SPEC): jarak section 24, jarak kartu 12, padding kartu 16 */
+  --nm-gap-section: 1.5rem;
+  --nm-gap-card: 0.75rem;
+  --nm-pad-card: 1rem;
+}
+/* Skala teks ponsel/tablet (< lg): judul halaman 24/32, isi 15/22 (14/20 = --text-secondary), judul section 17/22, caption 13/18, micro 11/14; desktop tidak berubah */
 @media (width < 64rem) {
-  :root { --text-page: 30px; --text-page--line-height: 36px; }
+  :root { --text-page: 24px; --text-page--line-height: 32px; --text-body: 15px; --text-body--line-height: 22px; }
+}
+/* Margin halaman 12 di bawah 360 px (16 di atasnya): --split-x dipakai Shell dan semua halaman */
+@media (width < 22.5rem) {
+  :root { --split-x: 0.75rem; }
 }
 
 
@@ -358,7 +372,7 @@
 /* Layar sentuh: semua ukuran kontrol Astryx 44 px (target sentuh WCAG 2.5.5). Dipasang di [data-astryx-theme], elemen yang sama
    tempat tema menaruh --size-element-*; tanpa layer supaya menang atas @layer astryx-theme (di :root kalah oleh pewarisan). */
 @media (pointer: coarse) {
-  [data-astryx-theme] { --size-element-sm: 44px; --size-element-md: 44px; --size-element-lg: 44px; }
+  [data-astryx-theme] { --size-element-sm: 36px; --size-element-md: 44px; --size-element-lg: 48px; }
 }
 
 /* Kontrol bersegmen gaya iOS: trek = tinggi kontrol, sisipan 2 px, jadi trek radius-ctl 10 dan jempol 8 (konsentris).
@@ -377,10 +391,49 @@
 .astryx-table-header-cell:last-child:not(:has(button)) { padding-inline-end: 1rem; }
 /* Palet: baris aktif papan ketik terlihat (isian netral bersudut kontrol), bukan hanya warna teks */
 .astryx-command-palette-item[data-highlighted] { background-color: var(--fill-tertiary); border-radius: var(--radius-ctl); }
-/* Layar sentuh: segmen sendiri 44 px (trek 48), bukan 40 */
-@media (pointer: coarse) {
-  .astryx-segmented-control-item[data-size] { height: 44px; }
-}
+/* Layar sentuh: segmen 36 visual (trek 40) dari --size-element-sm; area sentuh 44 lewat .nm-hit.
+   Perluasan area sentuh tanpa mengubah ukuran visual: sisipan negatif = (44 - ukuran visual) / 2. Jangan dipakai bila menimpa target tetangga. */
+.nm-hit { position: relative; }
+.nm-hit::after { content: ""; position: absolute; inset: min(0px, calc((100% - 44px) / 2)) min(0px, calc((100% - 44px) / 2)); }
 /* layout fill: lebar segmen mengikuti label lalu sisa ruang dibagi rata (Astryx: basis 0 = lebar sama), jadi "Peringatan 3" tidak
    dipotong elipsis selagi segmen pendek di sebelahnya masih longgar */
 .astryx-segmented-control-item { flex-basis: auto; }
+
+/* Segmen sentuh: jempol 36 di semua ukuran (trek 40, sisipan 2); hit 44 dari aturan hit di bawah. */
+/* Kotak segmen 44 (area sentuh penuh: ::after item terpotong oleh kontrol), jempol 36 lewat batas transparan + background-clip,
+   trek 40 digambar sebagai pita gradien di tengah kontrol 44. */
+@media (pointer: coarse) {
+  .astryx-segmented-control { padding: 0 2px; background: linear-gradient(var(--seg-track), var(--seg-track)) center / 100% 40px no-repeat; }
+  .astryx-segmented-control-item[data-size] { box-sizing: border-box; height: 44px; border-block: 4px solid transparent; background-clip: padding-box; }
+}
+/* Layar sentuh: seluruh kotak isian (44) jadi area ketik; dulu hanya baris teks 24 px di dalam kotak. Margin -1 menembus garis tepi 1 px. */
+@media (pointer: coarse) {
+  .astryx-text-input { padding-block: 0; }
+  .astryx-text-input > input { align-self: stretch; height: auto; margin-block: -1px; }
+}
+/* Panel ponsel (lonceng) di layar lebar tanpa pointer kasar: kontrol md 44, lg 48 */
+.nm-phone-ctl { --size-element-md: 44px; --size-element-lg: 48px; }
+/* Layar sentuh: radio dan kotak centang memenuhi seluruh baris Astryx (.astryx-item), jadi seluruh baris jadi target, bukan kotak 24 px */
+@media (pointer: coarse) {
+  .astryx-item div:has(> input[type="radio"], > input[type="checkbox"]) { position: static; }
+  .astryx-item input[type="radio"], .astryx-item input[type="checkbox"] { inset: 1px 0; width: 100%; height: calc(100% - 2px); }
+}
+/* Ponsel: ukuran teks Astryx terkecil (xs 10, 2xs 8, ...) naik ke minimum mutlak 11 px. Pasangan atribut menang atas tema (@scope). */
+@media (width < 64rem) {
+  [data-astryx-theme][data-astryx-theme] { --font-size-xs: 11px; --font-size-2xs: 11px; --font-size-3xs: 11px; --font-size-4xs: 11px; }
+}
+/* Layar sentuh: perluas area sentuh semua kontrol Astryx ke 46 px (44 + 2 untuk pembulatan probe) lewat ::after tanpa mengubah tata letak.
+   @layer components: di bawah stylex, jadi position absolut/sticky dari xstyle app tetap menang atas position: relative di sini.
+   Sisipan = min(0, (100% - 46px) / 2): kontrol >= 46 tidak melebar. Jarak tetangga >= 8 menjamin tidak ada tumpang tindih. */
+@layer components {
+  @media (pointer: coarse) {
+    :is(.astryx-button, .astryx-tab, .astryx-segmented-control-item, .astryx-toggle-button, .astryx-checkbox, .astryx-radio, .astryx-switch, .astryx-chip) { position: relative; }
+    :is(.astryx-button, .astryx-tab, .astryx-segmented-control-item, .astryx-toggle-button, .astryx-checkbox, .astryx-radio, .astryx-switch, .astryx-chip)::after {
+      content: ""; position: absolute; inset: min(0px, calc((100% - 46px) / 2)) min(0px, calc((100% - 46px) / 2));
+    }
+  }
+  @media (width < 64rem) {
+  /* Kelas atomik Astryx font-size: 10px (badge/label kecil, dipin di astryx-pins.css) naik ke 11 */
+  .x1k6wstc { font-size: 11px; }
+  }
+}
