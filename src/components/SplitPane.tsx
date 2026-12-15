@@ -28,6 +28,7 @@ export function SplitPane({
   onBack,
   backLabel,
   band,
+  listKey,
 }: {
   listLabel: string
   detailLabel: string
@@ -40,6 +41,7 @@ export function SplitPane({
   onBack: () => void
   backLabel: string
   band?: ReactNode
+  listKey?: string // berganti saat saringan/urutan berganti: daftar digulir kembali ke atas supaya hasil pertama terlihat
 }) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
@@ -52,6 +54,13 @@ export function SplitPane({
     if (!showDetail && scrollRef.current) scrollRef.current.scrollTop = saved.current
   }, [showDetail])
   useLayoutEffect(() => { detailRef.current?.scrollTo(0, 0) }, [detailKey, detailRef])
+  const prevListKey = useRef(listKey)
+  useLayoutEffect(() => {
+    if (prevListKey.current === listKey) return
+    prevListKey.current = listKey
+    saved.current = 0
+    scrollRef.current?.scrollTo(0, 0)
+  }, [listKey])
 
   // M5 detail-enter: isi detail memudar masuk saat seleksi berganti. Hanya opacity (detail bisa memuat peta), tanpa remount.
   useEffect(() => {
@@ -269,7 +278,9 @@ const s = stylex.create({
     borderRightColor: { default: null, [bp.lg]: 'var(--rule-color)' },
   },
   listHeader: { display: 'flex', flexShrink: 0, flexDirection: 'column', gap: '0.5rem', paddingInline: 'var(--split-x)', paddingBlock: '0.75rem' },
+  // relative: elemen sr-only (absolute) di dalamnya tidak lolos dari klip dan memanjangkan penggulir luar
   scroll: {
+    position: 'relative',
     minHeight: { default: null, [bp.lg]: 0 },
     flex: { default: null, [bp.lg]: 1 },
     overflowY: { default: null, [bp.lg]: 'auto' },
@@ -290,6 +301,8 @@ const s = stylex.create({
   },
   spacer: { height: '2rem', display: { default: null, [bp.lg]: 'none', [bp.print]: 'none' } },
   detail: {
+    position: 'relative',
+    overscrollBehavior: { default: null, [bp.lg]: 'contain' },
     minWidth: 0,
     flex: 1,
     outlineStyle: { default: null, ':focus': 'none' },

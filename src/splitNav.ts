@@ -74,14 +74,15 @@ export function useSplitNav({ ids, selectedId, onSelect, onOpen, onClear, listRe
 
   const reveal = useCallback((id: string, focus: boolean) => {
     const el = [...(listRef.current?.querySelectorAll<HTMLElement>('[data-id]') ?? [])].find((n) => n.dataset.id === id)
-    if (!el) return
+    if (!el) return false
     if (focus) el.focus({ preventScroll: true })
-    if (focus) { el.scrollIntoView({ block: 'nearest' }); return }
+    if (focus) { el.scrollIntoView({ block: 'nearest' }); return true }
     // Sinkron pilihan (mis. dibuka dari Ringkasan): 'nearest' menaruh baris tepat di bawah kepala daftar yang lengket.
     // Baris yang tidak terlihat (tertutup kepala atau di luar layar) ditengahkan; yang terlihat dibiarkan supaya daftar tidak melompat.
     const r = el.getBoundingClientRect()
     const hit = document.elementFromPoint(r.left + 8, r.top + r.height / 2)
     if (!hit || !el.contains(hit)) el.scrollIntoView({ block: 'center' })
+    return true
   }, [listRef])
 
   const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
@@ -117,13 +118,19 @@ export function useSplitNav({ ids, selectedId, onSelect, onOpen, onClear, listRe
 
   // Kembali ke daftar di layar sempit: fokus mendarat di baris terakhir yang dibuka. Layar lebar: baris terpilih dijaga terlihat.
   const had = useRef(selectedId)
+  const pending = useRef<string | null>(null) // seleksi dari URL sebelum baris dirender (data masih dimuat): ditampilkan begitu baris ada
   useEffect(() => {
     if (selectedId === null && had.current !== null && !wide) reveal(had.current, true)
-    if (selectedId !== null && wide) reveal(selectedId, false) // hanya menggulir bila perlu; fokus tidak dicuri
+    pending.current = null
+    if (selectedId !== null && wide && !reveal(selectedId, false)) pending.current = selectedId // hanya menggulir bila perlu; fokus tidak dicuri
     // Membuka detail di layar sempit: baris yang diketuk hilang, fokus pindah ke panel detail (bukan jatuh ke body)
     if (selectedId !== null && !wide && had.current === null) detailRef.current?.focus({ preventScroll: true })
     had.current = selectedId
   }, [selectedId, wide, reveal, detailRef])
+  // Sekali saja per seleksi: perubahan daftar sesudahnya (filter, data live) tidak menarik gulir kembali ke baris terpilih
+  useEffect(() => {
+    if (pending.current !== null && wide && reveal(pending.current, false)) pending.current = null
+  }, [ids, wide, reveal])
 
   const focusList = () => { if (tabbableId !== null) reveal(tabbableId, true) }
 

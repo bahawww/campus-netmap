@@ -315,7 +315,7 @@ function AlarmDetail({ alarm: a, all, edit, now, search, onDone, onManageMaint }
 // Alarm induk yang sudah selesai (riwayat) menampilkan semua anaknya saat itu.
 const isKid = (x: Alarm, p: Alarm) => x.parent === p.id && (p.resolved_at != null || x.resolved_at == null)
 
-export function AlarmSplit({ rows, all, selectedId, edit, now, search, listHeader, listState, empty, loaded, listKey, onDone, onManageMaint, onClose }: {
+export function AlarmSplit({ rows, all, selectedId, edit, now, search, listHeader, listState, empty, loaded, listKey, scrollKey, onDone, onManageMaint, onClose }: {
   rows: readonly Alarm[] // daftar tab ini setelah filter
   all: readonly Alarm[] // aktif + riwayat, untuk mencari induk dan anak
   selectedId: number | null
@@ -327,6 +327,7 @@ export function AlarmSplit({ rows, all, selectedId, edit, now, search, listHeade
   empty: ReactNode // daftar kosong
   loaded: boolean // data cukup untuk menyimpulkan alarm terpilih memang tidak ada
   listKey?: string // berganti saat filter berganti: daftar dipasang ulang dan memudar masuk
+  scrollKey?: string // berganti saat filter atau pencarian berganti: daftar digulir ke atas
   onDone: () => void
   onManageMaint: () => void
   onClose: () => void
@@ -412,6 +413,7 @@ export function AlarmSplit({ rows, all, selectedId, edit, now, search, listHeade
 
   return (
     <SplitPane
+      listKey={scrollKey}
       listLabel="Daftar alarm"
       detailLabel="Detail alarm"
       listHeader={listHeader}

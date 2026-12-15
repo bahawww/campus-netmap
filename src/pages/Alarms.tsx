@@ -32,7 +32,7 @@ import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Tab, TabList } from '@astryxdesign/core/TabList'
 import { Table, pixel, proportional } from '@astryxdesign/core/Table'
 import { TextInput } from '@astryxdesign/core/TextInput'
-import { usePhone } from '../shell/phone'
+import { useMedia, usePhone } from '../shell/phone'
 
 type AlarmTab = 'aktif' | 'riwayat' | 'maintenance'
 
@@ -384,6 +384,8 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
 
 export default function Alarms({ id }: { id?: string }) {
   const phone = usePhone()
+  // Panel daftar baru lega untuk 'Terbuka 12' di xl (25,5rem); di bawahnya (tablet, desktop kecil, ponsel) kata saja
+  const segWords = phone || !useMedia('(min-width: 1280px)')
   const active = useAlarms((s) => s.active)
   const ok = useAlarms((s) => s.ok)
   const now = useAlarms((s) => s.at)
@@ -563,6 +565,7 @@ export default function Alarms({ id }: { id?: string }) {
                 {...split}
                 rows={filteredActive}
                 listKey={statusFilter}
+                scrollKey={`${statusFilter}|${q}`}
                 listHeader={
                   <>
                     <div {...stylex.props(styles.head)}>
@@ -587,7 +590,7 @@ export default function Alarms({ id }: { id?: string }) {
                         ['ack', 'Ditangani', ackCount],
                         ['suppressed', 'Diredam', mutedCount],
                       ] as const).map(([v, word, n]) => (
-                        <SegmentedControlItem key={v} value={v} label={v === 'semua' || phone ? word : `${word} ${n}`} aria-label={v === 'semua' ? word : `${word} ${n}`} />
+                        <SegmentedControlItem key={v} value={v} label={v === 'semua' || segWords ? word : `${word} ${n}`} aria-label={v === 'semua' ? word : `${word} ${n}`} />
                       ))}
                     </SegmentedControl>
                   </>
