@@ -338,10 +338,12 @@ function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf,
   )
 }
 
+const slaCache = new Map<string, Report>()
+
 export default function Laporan({ building }: { building?: string }) {
   const [days, setDays] = useQueryState<Days>('hari', '7', DAY_OPTS)
-  const [rep, setRep] = useState<Report | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [rep, setRep] = useState<Report | null>(() => slaCache.get(days) ?? null) // stale-while-revalidate: kunjungan ulang tanpa skeleton
+  const [loading, setLoading] = useState(() => !slaCache.has(days))
   const [err, setErr] = useState(false)
   const [reloadTick, setReloadTick] = useState(0)
   const [busy, setBusy] = useState<ExportKey | null>(null)
@@ -363,7 +365,9 @@ export default function Laporan({ building }: { building?: string }) {
 
   useEffect(() => {
     let live = true
-    setLoading(true)
+    const hit = slaCache.get(days)
+    setRep(hit ?? null)
+    setLoading(!hit)
     setErr(false)
     void fetch(`/api/sla?days=${days}&by=building`)
       .then(authed)
@@ -373,6 +377,7 @@ export default function Laporan({ building }: { building?: string }) {
       })
       .then(
         (r) => {
+          slaCache.set(days, r)
           if (!live) return
           setRep(r)
           setErr(false)
@@ -571,6 +576,7 @@ export default function Laporan({ building }: { building?: string }) {
     <>
       <PageHeader
         density="compact"
+        stack
         xstyle={styles.noPrintFlex}
         title="Laporan"
         subtitle={`SLA, uptime, dan ekspor dokumen jaringan kampus.${rep ? ` Target uptime ${pct(rep.target, 1)}.` : ''}`}

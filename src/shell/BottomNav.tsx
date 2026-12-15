@@ -65,7 +65,7 @@ export function SubSwitch() {
             <a
               key={item.href}
               href={item.href}
-              onClick={(e) => onLinkClick(e)}
+              onClick={(e) => onLinkClick(e, { transition: false })}
               aria-current={active ? 'page' : undefined}
               {...withClass('nm-hit', stylex.props(s.sub, active ? s.subOn : s.subOff))}
             >

@@ -45,7 +45,7 @@ const Account = page(() => import('./pages/Account'))
 const Monitoring = page(() => import('./pages/Monitoring'))
 const Alarms = page(() => import('./pages/Alarms'))
 const Laporan = page(() => import('./pages/Laporan'))
-const PAGES = [Overview, Alarms, Devices, DigitalTwin, Laporan, Monitoring, Access, Account] // urutan prefetch: yang paling sering dibuka dulu
+const PAGES = [Overview, Devices, Monitoring, Laporan, DigitalTwin, Alarms, Access, Account] // urutan prefetch: yang paling sering dibuka dulu
 
 export default function App() {
   const path = useRoute((s) => s.path)

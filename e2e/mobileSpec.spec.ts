@@ -63,3 +63,31 @@ for (const width of [320, 375, 414]) {
     }
   })
 }
+
+// Pemantauan <-> Laporan: judul, SubSwitch dan isi pertama di y yang sama di kedua halaman, tanpa pudar seluruh halaman saat berpindah
+for (const width of [320, 375, 414]) {
+  test(`sub-menu Pemantauan|Laporan tidak melompat ${width}px`, async ({ page }) => {
+    test.skip(test.info().project.name !== 'mobile', 'khusus ponsel')
+    await page.setViewportSize({ width, height: 740 })
+    const probe = () => page.evaluate(() => {
+      const y = (e: Element | null) => Math.round(e?.getBoundingClientRect().top ?? -1)
+      const nav = document.querySelector('nav[aria-label="Sub-menu"]')
+      return { h1: y(document.querySelector('h1')), nav: y(nav), hdrH: Math.round(document.querySelector('h1')?.closest('header')?.getBoundingClientRect().height ?? -1) }
+    })
+    await page.goto('/pemantauan')
+    await page.waitForLoadState('networkidle')
+    const a = await probe()
+    await page.locator('nav[aria-label="Sub-menu"] a', { hasText: 'Laporan' }).tap()
+    await page.waitForURL('**/laporan')
+    await page.waitForLoadState('networkidle')
+    const b = await probe()
+    expect(b, `Laporan sama dengan Pemantauan @${width}`).toEqual(a)
+    await page.evaluate(() => { (window as unknown as { __op: number[] }).__op = []; const el = () => document.querySelector('[data-vt-page]'); const f = () => { (window as unknown as { __op: number[] }).__op.push(+getComputedStyle(el()!).opacity); requestAnimationFrame(f) }; f() })
+    await page.locator('nav[aria-label="Sub-menu"] a', { hasText: 'Pemantauan' }).tap()
+    await page.waitForURL('**/pemantauan')
+    await page.waitForTimeout(400)
+    const ops = await page.evaluate(() => (window as unknown as { __op: number[] }).__op)
+    expect(Math.min(...ops), 'halaman tidak memudar dari 0').toBe(1)
+    expect(await probe()).toEqual(a)
+  })
+}

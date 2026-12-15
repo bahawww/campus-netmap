@@ -58,6 +58,8 @@ import { fw, t, u, withClass } from '../styles/ui'
 const styles = stylex.create({
   page: { display: 'flex', flexDirection: 'column', gap: { default: '1.5rem', [bp.sm]: '2rem' }, maxWidth: 1440, marginInline: 'auto', color: c.fg },
   shrink0: { flexShrink: 0 },
+  // Ponsel: SubSwitch di y yang sama dengan pita Laporan (jarak 12 ke judul dan ke isi, bukan 24)
+  subTight: { marginBlock: { default: '-0.75rem', [bp.sm]: 0 } },
   muted: { color: c.muted },
   tabular: { fontVariantNumeric: 'tabular-nums' },
   grow: { minWidth: 0, flex: 1 },
@@ -341,9 +343,10 @@ function Monitoring({ data }: { data: Data }) {
         <PageHeader
           title="Pemantauan telemetri"
           subtitle="Telemetri ping/RTT per jam, pola kesehatan topologi, dan sinkronisasi NMS."
+          stack
           actions={exportBtn} // sejajar judul; di ponsel melipat ke baris di bawah judul bila sempit
         />
-        <SubSwitch />
+        <div {...stylex.props(styles.subTight)}><SubSwitch /></div>
 
         {staleMsg && (
           <div role="alert">
@@ -750,8 +753,10 @@ export default function MonitoringPage() {
         <PageHeader
           title="Pemantauan telemetri"
           subtitle="Telemetri ping/RTT per jam, pola kesehatan topologi, dan sinkronisasi NMS."
+          stack
+          actions={<Button label="Ekspor Excel" variant="secondary" size="md" isDisabled icon={<Download aria-hidden="true" size={16} {...stylex.props(styles.shrink0)} />} />}
         />
-        <SubSwitch />
+        <div {...stylex.props(styles.subTight)}><SubSwitch /></div>
         <DataState
           label="data perangkat"
           loading

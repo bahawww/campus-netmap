@@ -17,6 +17,7 @@ export function PageHeader({
   as = 'h1',
   density,
   size = 'page',
+  stack,
 }: {
   title: ReactNode
   badge?: ReactNode
@@ -26,24 +27,26 @@ export function PageHeader({
   xstyle?: stylex.StyleXStyles
   as?: 'h1' | 'h2' // panel terbelah: h1 dipegang daftar, judul detail jadi h2
   density?: 'compact' // pita di atas panel terbelah (SplitPane band): skala judul sama, jarak rapat
+  stack?: boolean // sub-menu Pemantauan|Laporan: bentuk atas sama di kedua halaman (aksi selebar penuh di bawah judul, subjudul 2 baris tercadangkan) supaya SubSwitch tidak melompat
   size?: 'page' | 'detail' // detail: judul panel detail di halaman terbelah (nama perangkat, alarm, pengguna)
 }) {
   const compact = density === 'compact'
+  const fill = compact || stack
   const heading = <Heading level={as === 'h2' ? 2 : 1} weight="semibold" xstyle={[s.heading, size === 'detail' ? t.detail : t.page, fw.title]}>{title}</Heading>
   return (
-    <header {...withClass(className, stylex.props(s.header, compact ? s.headerCompact : s.headerRoomy, xstyle))}>
+    <header {...withClass(className, stylex.props(s.header, compact ? s.headerCompact : s.headerRoomy, stack && s.headerStack, xstyle))}>
       {/* Blok judul mengisi sisa baris (basis 16rem): subjudul panjang membungkus di bawah judul, aksi tetap di kanan sampai wadah terlalu sempit */}
-      <div {...stylex.props(s.titles, compact ? s.titlesCompact : s.titlesRoomy, !compact && s.titlesPhone)}>
+      <div {...stylex.props(s.titles, compact ? s.titlesCompact : s.titlesRoomy, !compact && s.titlesPhone, stack && s.titlesStack)}>
         {badge ? (
           <div {...stylex.props(s.badge)}>
             {heading}
             {badge}
           </div>
         ) : heading}
-        {subtitle && <div {...stylex.props(t.body, t.secondary, s.sub)}>{subtitle}</div>}
+        {subtitle && <div {...stylex.props(t.body, t.secondary, s.sub, stack && s.subReserve)}>{subtitle}</div>}
       </div>
       {/* Pita ringkas di bawah sm: aksi turun selebar penuh dan isinya merentang (D8: kontrol segmen selebar penuh) */}
-      {actions && <div {...withClass(compact && 'nm-fill-kids', stylex.props(s.actions, compact && s.actionsCompact))}>{actions}</div>}
+      {actions && <div {...withClass(fill && 'nm-fill-kids', stylex.props(s.actions, fill && s.actionsCompact))}>{actions}</div>}
     </header>
   )
 }
@@ -55,6 +58,9 @@ const s = stylex.create({
   headerRoomy: { alignItems: 'flex-end', gap: '0.75rem' },
   titles: { display: 'flex', minWidth: 0, flex: '1 1 16rem', flexDirection: 'column' },
   titlesCompact: { gap: 0 },
+  headerStack: { rowGap: { default: null, [bp.maxSm]: '0.5rem' } },
+  titlesStack: { gap: { default: null, [bp.maxSm]: 0 } },
+  subReserve: { minHeight: { default: null, [bp.maxLg]: '2.5rem' } }, // 2 baris x 20
   titlesRoomy: { gap: '0.25rem' },
   // Ponsel sempit: judul boleh menyusut ke 10rem supaya satu aksi muat di sebelahnya; banyak aksi (lebar penuh) turun ke baris bawah
   titlesPhone: { flexBasis: { default: null, [bp.maxSm]: 0 }, minWidth: { default: 0, [bp.maxSm]: '10rem' } },
