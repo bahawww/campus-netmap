@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode, type Ref } from 'react'
 import { Button } from '@astryxdesign/core/Button'
 import { Kbd } from '@astryxdesign/core/Kbd'
-import { ArrowLeft } from '../icons'
+import { ArrowLeft, ChevronRight } from '../icons'
 import { durations, easings, prefersReducedMotion } from '../formwork/motionTokens'
 import { onLinkClick } from '../router'
 import * as stylex from '@stylexjs/stylex'
@@ -203,10 +203,13 @@ export function SplitOption({ id, href, selected, tabbable, rule, pending, tree,
         // Siku: garis tegak tepat di bawah pusat titik lead induk (isi mulai di --split-x, titik 8px rata kiri: pusat +4px dari
         // tepi isi = --split-x + 1px di kotak padding setelah garis kiri 3px); garis datar 12px berhenti ~4px sebelum titik anak (indentasi 20px).
         tree ? [tree === 'mid' ? u.treeMid : u.treeLast, s.optionTree] : s.optionFlat, // isi mulai tepat di --split-x setelah garis kiri 3px
+        s.optionDrill,
         xstyle,
       ))}
     >
       {children}
+      {/* Layar sempit: baris membuka halaman detail, jadi diberi chevron seperti daftar iOS (Akun) */}
+      <ChevronRight aria-hidden="true" size={16} {...stylex.props(s.drill)} />
     </a>
   )
 }
@@ -347,6 +350,8 @@ const s = stylex.create({
     outlineColor: { default: null, ':focus-visible': c.accent },
   },
   optionOn: { backgroundColor: c.surfaceAccent },
+  optionDrill: { position: 'relative', paddingRight: { default: null, [bp.maxLg]: 'calc(var(--split-x) + 1rem)' } },
+  drill: { display: { default: 'block', [bp.lg]: 'none' }, position: 'absolute', insetInlineEnd: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: c.muted, pointerEvents: 'none' },
   optionOff: {
     backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface } },
   },

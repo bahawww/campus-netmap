@@ -8,7 +8,6 @@ import { TabPanel } from '../components/TabPanel'
 import { Button } from '@astryxdesign/core/Button'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
-import { Tab, TabList } from '@astryxdesign/core/TabList'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Text } from '@astryxdesign/core/Text'
 import { retryData, useDataStore } from '../dataStore'
@@ -223,27 +222,12 @@ export function InfraPressureCard({ className, xstyle }: { className?: string; x
         </>
       }
     >
-      <TabList
-        role="tablist"
-        aria-label="Kategori tekanan infrastruktur"
-        value={tab}
-        onChange={(v) => setTab(v as InfraTab)}
-        layout="fill"
-      >
-        <Tab value="link" label="Link" panelId="overview-infra-panel-link" />
-        <Tab
-          value="port"
-          label="Port"
-          panelId="overview-infra-panel-port"
-          endContent={cap && cap.tight.length > 0 ? <Text as="span" type="supporting" color="secondary" hasTabularNumbers>{cap.tight.length}</Text> : undefined}
-        />
-        <Tab
-          value="spof"
-          label="SPOF"
-          panelId="overview-infra-panel-spof"
-          endContent={risks && risks.length > 0 ? <Text as="span" type="supporting" color="secondary" hasTabularNumbers>{risks.length}</Text> : undefined}
-        />
-      </TabList>
+      {/* Penyaring dalam kartu = kontrol bersegmen (sama dengan filter kartu lain); jumlah ikut ukuran label */}
+      <SegmentedControl label="Kategori tekanan infrastruktur" value={tab} onChange={(v) => setTab(v as InfraTab)} layout="fill">
+        <SegmentedControlItem value="link" label="Link" />
+        <SegmentedControlItem value="port" label={cap && cap.tight.length > 0 ? `Port ${num(cap.tight.length)}` : 'Port'} />
+        <SegmentedControlItem value="spof" label={risks && risks.length > 0 ? `SPOF ${num(risks.length)}` : 'SPOF'} />
+      </SegmentedControl>
 
       <TabPanel id="link" value={tab} idPrefix="overview-infra" xstyle={styles.tabCol}>
         {!links ? (

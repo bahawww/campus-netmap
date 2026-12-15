@@ -894,7 +894,7 @@ export default function Access({ user }: { user?: string }) {
   )
 
   return (
-    <Shell crumbs={[{ label: 'NetTwin Kampus', href: '/' }, { label: 'Akses', href: user || adding ? `/akses${search}` : undefined }, ...(user && onUsers ? [{ label: selUser?.name ?? user }] : [])]} bleed="split">
+    <Shell crumbs={[{ label: 'NetTwin Kampus', href: '/' }, { label: 'Akses', href: user || adding ? `/akses${search}` : undefined }, ...(adding ? [{ label: 'Tambah pengguna' }] : user && onUsers ? [{ label: selUser?.name ?? user }] : [])]} bleed="split">
       <div {...stylex.props(st.page)}>
         {/* Di layar sempit, saat detail pengguna terbuka, kop disembunyikan supaya detail (dengan tombol kembali) memenuhi layar */}
         <SplitBand hideNarrow={showDetail}>

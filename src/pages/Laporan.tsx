@@ -1,6 +1,7 @@
 // Laporan SLA dan uptime sebagai panel terbelah: kiri "Seluruh kampus" lalu gedung, kanan laporan pilihan (ringkasan, tabel gedung atau perangkat,
 // Pusat ekspor). Seleksi di URL: /laporan/:gedung (kampus = /laporan/kampus). Data dari /api/sla; ekspor: CSV, cetak, Excel, PDF denah, Label QR.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { scrollInPane } from '../scrollInPane'
 import { slaLevel, SLA_LEVEL, type SlaLevel } from '../slaLevel'
 import { AlertTriangle, Download, FileSpreadsheet, FileText, Printer, QrCode, Send } from '../icons'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
@@ -31,18 +32,6 @@ import { toast } from '../toast'
 import { num, pct, unit, dateTime, formatDuration, NONE } from '../format'
 
 type SortDir = 'asc' | 'desc'
-
-// Gulir hanya panel terdekat yang memang menggulir. scrollIntoView ikut menggulir bingkai Shell (overflow hidden),
-// sehingga judul halaman tergeser ke bawah bilah atas dan tersisa pita abu-abu di bawah.
-function scrollInPane(el: HTMLElement | null, block: 'start' | 'center') {
-  if (!el) return
-  let pane = el.parentElement
-  while (pane && !(/(auto|scroll)/.test(getComputedStyle(pane).overflowY) && pane.scrollHeight > pane.clientHeight)) pane = pane.parentElement
-  const target = pane ?? document.scrollingElement
-  if (!target) return
-  const top = el.getBoundingClientRect().top - (pane ? pane.getBoundingClientRect().top : 0) + target.scrollTop
-  target.scrollTo({ top: block === 'center' ? top - (target.clientHeight - el.offsetHeight) / 2 : top, behavior: 'smooth' })
-}
 
 const styles = stylex.create({
   shrink0: { flexShrink: 0 },

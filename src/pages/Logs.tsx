@@ -245,10 +245,10 @@ export default function Logs() {
           <div className="nm-scroll-fade-x" {...stylex.props(s.chips)}>
           {tab === 'perangkat' && (
             <>
-              <Popover label="Tingkat" placement="below" alignment="start" width={220} content={<div {...stylex.props(s.pop)}><FacetList label="Tingkat" options={(Object.keys(LEVEL_LABEL) as Level[]).map((l) => ({ value: l, label: LEVEL_LABEL[l] }))} selected={levels} onChange={(v: string[]) => setLevel(v.join(','))} /></div>}>
+              <Popover label="Tingkat" placement="below" alignment="start" width={280} content={<div {...stylex.props(s.pop)}><FacetList label="Tingkat" options={(Object.keys(LEVEL_LABEL) as Level[]).map((l) => ({ value: l, label: LEVEL_LABEL[l] }))} selected={levels} onChange={(v: string[]) => setLevel(v.join(','))} /></div>}>
                 <Button size={ctl} variant="secondary" label={levels.length ? `Tingkat: ${levels.map((l) => LEVEL_LABEL[l].toLowerCase()).join(', ')}` : 'Tingkat'} endContent={<ChevronDown aria-hidden="true" size={16} />} />
               </Popover>
-              <Popover label="Gedung" placement="below" alignment="start" width={240} content={<div {...stylex.props(s.pop)}><FacetList label="Gedung" options={buildings.map((b) => ({ value: b.id, label: b.name }))} selected={building ? [building] : []} onChange={(v: string[]) => setBuilding(v.at(-1) ?? '')} /></div>}>
+              <Popover label="Gedung" placement="below" alignment="start" width={280} content={<div {...stylex.props(s.pop)}><FacetList label="Gedung" options={buildings.map((b) => ({ value: b.id, label: b.name }))} selected={building ? [building] : []} onChange={(v: string[]) => setBuilding(v.at(-1) ?? '')} /></div>}>
                 <Button size={ctl} variant="secondary" label={building ? `Gedung: ${buildings.find((b) => b.id === building)?.name ?? building}` : 'Gedung'} endContent={<ChevronDown aria-hidden="true" size={16} />} />
               </Popover>
             </>

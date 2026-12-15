@@ -37,6 +37,7 @@ import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { EmptyFigure } from './EmptyFigure'
 import DeviceIcon from './DeviceIcon'
 import { c, r } from '../styles/app.stylex'
+import { scrollInPane } from '../scrollInPane'
 import { fw, t, u } from '../styles/ui'
 
 type Tone = 'success' | 'warning' | 'error' | 'accent' | 'neutral'
@@ -259,7 +260,7 @@ function PaletteBody({ onClose, initialQuery }: { onClose: () => void; initialQu
           run: () => {
             close()
             navigate('/laporan#ekspor')
-            requestAnimationFrame(() => document.getElementById('ekspor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+            requestAnimationFrame(() => scrollInPane(document.getElementById('ekspor'), 'start'))
           },
         },
       ]

@@ -120,7 +120,7 @@ function MaintForm() {
   const validate = (): MaintFormErrors => {
     const errs: MaintFormErrors = {}
     const title = f.title.trim()
-    if (!title) errs.title = 'Judul jadwal maintenance wajib diisi.'
+    if (!title) errs.title = 'Judul jadwal pemeliharaan wajib diisi.'
     else if (title.length > 100) errs.title = 'Judul maksimal 100 karakter.'
 
     if (f.scope !== 'all' && !f.target) {
@@ -134,7 +134,7 @@ function MaintForm() {
       errs.end = 'Waktu selesai tidak valid.'
     } else if (Number.isFinite(startMs)) {
       if (endMs <= startMs) errs.end = 'Waktu selesai harus setelah waktu mulai.'
-      else if (endMs - startMs > MAX_MAINT_MS) errs.end = 'Durasi maintenance maksimal 7 hari.'
+      else if (endMs - startMs > MAX_MAINT_MS) errs.end = 'Durasi pemeliharaan maksimal 7 hari.'
       else if (endMs <= Date.now()) errs.end = 'Waktu selesai sudah lewat.'
     }
     return errs

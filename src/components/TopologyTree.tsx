@@ -8,7 +8,6 @@ import { Button } from '@astryxdesign/core/Button'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { Selector } from '@astryxdesign/core/Selector'
-import { Tab, TabList } from '@astryxdesign/core/TabList'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { ToggleButton } from '@astryxdesign/core/ToggleButton'
 import { colorVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex'
@@ -119,7 +118,9 @@ const s = stylex.create({
   chart: { position: 'relative', display: 'flex', alignItems: 'flex-end', gap: 2, height: 64 },
   bar24: { flex: 1, minHeight: 2, borderRadius: 1, backgroundColor: colorVars['--color-accent'] },
   barOver: { backgroundColor: colorVars['--color-warning'] },
-  barDown: { backgroundColor: colorVars['--color-error'] },
+  // Jam mati bukan nilai latensi: batang arsir netral setinggi grafik, bukan batang merah yang terbaca sebagai angka
+  barDown: { backgroundColor: 'transparent', backgroundImage: 'repeating-linear-gradient(135deg, color-mix(in srgb, var(--color-text-secondary) 45%, transparent) 0 2px, transparent 2px 5px)' },
+  keySwatch: { display: 'inline-block', width: 8, height: 8, marginInlineEnd: 4, verticalAlign: 'middle', backgroundImage: 'repeating-linear-gradient(135deg, color-mix(in srgb, var(--color-text-secondary) 45%, transparent) 0 2px, transparent 2px 4px)', outlineWidth: 1, outlineStyle: 'solid', outlineColor: 'color-mix(in srgb, var(--color-text-secondary) 45%, transparent)' },
   barNone: { backgroundColor: colorVars['--color-border'] },
   limit: { position: 'absolute', insetInline: 0, borderTopWidth: 1, borderTopStyle: 'dashed', borderTopColor: colorVars['--color-text-secondary'] },
   limitLabel: { position: 'absolute', insetInlineEnd: 0, bottom: 2, paddingInline: 4, fontSize: MICRO, fontStyle: 'normal', lineHeight: '14px', color: colorVars['--color-text-secondary'], backgroundColor: colorVars['--color-background-surface'], fontVariantNumeric: 'tabular-nums' },
@@ -289,14 +290,17 @@ function Latency({ id, limit }: { id: string; limit?: number }) {
   const top = Math.max(limit ?? 0, ...slots.map((r) => r?.avg ?? 0), 1) * 1.1
   const over = slots.filter((r) => r?.avg != null && limit && r.avg > limit).length
   const last = [...slots].reverse().find((r) => r?.avg != null)?.avg
+  const downNow = slots[23]?.up === 0
+  const downHours = slots.filter((r) => r && r.up === 0).length
   return (
     <figure style={{ margin: 0 }}>
-      <figcaption {...stylex.props(s.muted)}>Latensi 24 jam{last != null ? ` · terakhir ${unit(last, 'ms')}` : ''}</figcaption>
-      <div {...stylex.props(s.chart)} role="img" aria-label={`Latensi per jam, 24 jam: ${over} jam di atas ambang, ${slots.filter((r) => r && r.up === 0).length} jam tidak merespons`}>
-        {slots.map((r, i) => <span key={i} {...stylex.props(s.bar24, !r && s.barNone, !!r && r.up === 0 && s.barDown, !!limit && !!r?.avg && r.avg > limit && s.barOver)} style={{ height: !r ? 2 : r.up === 0 ? '35%' : `${((r.avg ?? 0) / top) * 100}%` }} />)}
+      <figcaption {...stylex.props(s.muted)}>Latensi 24 jam{downNow ? ' · sekarang tidak merespons' : last != null ? ` · terakhir ${unit(last, 'ms')}` : ''}</figcaption>
+      <div {...stylex.props(s.chart)} role="img" aria-label={`Latensi per jam, 24 jam: ${over} jam di atas ambang, ${downHours} jam tidak merespons`}>
+        {slots.map((r, i) => <span key={i} {...stylex.props(s.bar24, !r && s.barNone, !!r && r.up === 0 && s.barDown, !!limit && !!r?.avg && r.avg > limit && s.barOver)} style={{ height: !r ? 2 : r.up === 0 ? '100%' : `${((r.avg ?? 0) / top) * 100}%` }} />)}
         {limit ? <i {...stylex.props(s.limit)} style={{ bottom: `${(limit / top) * 100}%` }}><i {...stylex.props(s.limitLabel)}>ambang {unit(limit, 'ms')}</i></i> : null}
       </div>
       <div {...stylex.props(s.axis)} aria-hidden="true"><span>24 jam lalu</span><span>0–{unit(top, 'ms')}</span><span>sekarang</span></div>
+      {downHours > 0 && <div {...stylex.props(s.axis)}><span><span aria-hidden="true" {...stylex.props(s.keySwatch)} /> Arsir: jam tidak merespons</span></div>}
     </figure>
   )
 }
@@ -525,11 +529,11 @@ export default function TopologyTree({ data }: { data: Data }) {
           </div>
           <IconButton label="Tutup detail" variant="ghost" size="sm" icon={<X aria-hidden="true" size={16} />} onClick={close} />
         </div>
-        <TabList role="tablist" aria-label="Detail perangkat" size="sm" layout="fill" value={tab} onChange={setTab}>
-          <Tab value="ringkasan" label="Ringkasan" />
-          <Tab value="port" label="Port" />
-          <Tab value="atur" label="Pengaturan" />
-        </TabList>
+        <SegmentedControl label="Bagian detail perangkat" size="sm" layout="fill" value={tab} onChange={setTab}>
+          <SegmentedControlItem value="ringkasan" label="Ringkasan" />
+          <SegmentedControlItem value="port" label="Port" />
+          <SegmentedControlItem value="atur" label="Pengaturan" />
+        </SegmentedControl>
         {tab === 'ringkasan' && (
           <>
             {stats}

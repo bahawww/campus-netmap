@@ -28,7 +28,7 @@ const styles = stylex.create({
     borderRadius: radiusVars['--radius-inner'],
     backgroundColor: { default: null, ':hover': colorVars['--color-background-muted'] },
   },
-  name: { flex: 1, minWidth: 0 },
+  name: { flex: 1, minWidth: 'max-content', whiteSpace: 'nowrap' }, // 'Access point' satu baris; popover melebar mengikuti label
   only: {
     opacity: {
       default: 0,
@@ -47,7 +47,7 @@ const styles = stylex.create({
   count: { fontSize: 12, fontVariantNumeric: 'tabular-nums', color: colorVars['--color-text-secondary'], whiteSpace: 'nowrap' },
   down: { color: colorVars['--color-error'], marginInlineEnd: spacingVars['--spacing-1'] },
   foot: { fontSize: 11, color: colorVars['--color-text-secondary'], display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: spacingVars['--spacing-1'] },
-  keys: { display: { default: 'inline', '@media (pointer: coarse)': 'none' } },
+  keys: { display: { default: 'inline', '@media (pointer: coarse)': 'none' }, whiteSpace: 'nowrap' },
 })
 
 // inline: di dalam panel (bukan popover) tanpa kaki petunjuk; panel sendiri yang menjelaskan cara menutup
