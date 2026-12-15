@@ -1,6 +1,5 @@
 // Navbar bawah ponsel (di bawah lg) dan sub-menu untuk rute gabungan. Di desktop keduanya disembunyikan; sidebar tetap jadi navigasi.
-import { Gauge, LayoutGrid, Map as MapIcon, Server, TriangleAlert, type Icon } from '../icons'
-import { useAlarms, isOpen } from '../alarms'
+import { Gauge, LayoutGrid, Map as MapIcon, Server, type Icon } from '../icons'
 import { onLinkClick, useRoute } from '../router'
 import * as stylex from '@stylexjs/stylex'
 import { bp, c, motion, r } from '../styles/app.stylex'
@@ -14,7 +13,6 @@ const ITEMS: { href: string; label: string; icon: Icon; on: readonly string[] }[
   { href: '/', label: 'Ringkasan', icon: LayoutGrid, on: ['/'] },
   { href: '/pemantauan', label: 'Pemantauan', icon: Gauge, on: ['/pemantauan', '/laporan'] },
   { href: '/digital-twin', label: 'Digital twin', icon: MapIcon, on: ['/digital-twin'] },
-  { href: '/alarm', label: 'Alarm', icon: TriangleAlert, on: ['/alarm'] },
   { href: '/perangkat', label: 'Perangkat', icon: Server, on: ['/perangkat'] },
 ]
 
@@ -26,26 +24,22 @@ export const subGroupFor = (path: string) => SUB_GROUPS.find((g) => g.some((i) =
 
 export function BottomNav() {
   const path = useRoute((s) => s.path)
-  const openAlarms = useAlarms((s) => s.active.filter(isOpen).length)
   return (
     <nav aria-label="Navigasi utama ponsel" data-vt-bottomnav {...withClass('nm-material', stylex.props(s.nav))}>
       {/* Layar pendek (ponsel miring): ringkas tanpa label, sama dengan predikat max-height:500px editor */}
       <ul {...stylex.props(s.list)}>
         {ITEMS.map(({ href, label, icon: Ic, on }) => {
           const active = on.some((p) => isActive(path, p))
-          const n = href === '/alarm' ? openAlarms : 0
           return (
             <li key={href} {...stylex.props(s.item)}>
               <a
                 href={href}
                 onClick={(e) => onLinkClick(e)}
                 aria-current={active ? 'page' : undefined}
-                aria-label={n > 0 ? `${label}, ${n} terbuka` : undefined}
                 {...stylex.props(s.link, active ? s.linkOn : s.linkOff)}
               >
                 <span {...stylex.props(s.icon)}>
                   <Ic aria-hidden="true" {...stylex.props(s.iconSvg)} />
-                  {n > 0 && <span aria-hidden="true" {...stylex.props(s.count)}>{n > 99 ? '99+' : n}</span>}
                 </span>
                 <span {...stylex.props(s.label)}>{label}</span>
               </a>
@@ -85,10 +79,10 @@ export function SubSwitch({ inset }: { inset: boolean }) {
   )
 }
 
-// Bilah tab gaya iOS: lima tab setara (ikon + label), bilah pekat dengan garis rambut atas, tanpa tombol bulat yang menutupi isi
+// Bilah tab gaya iOS: empat tab setara (ikon + label), bilah pekat dengan garis rambut atas, tanpa tombol bulat yang menutupi isi
 const s = stylex.create({
   nav: { position: 'relative', zIndex: 7, flex: 'none', borderColor: c.border, borderTopWidth: 1, borderTopStyle: 'solid', backgroundColor: mat.barBg, paddingBottom: 'env(safe-area-inset-bottom)', display: { default: null, [bp.lg]: 'none' } },
-  list: { display: 'grid', height: { default: '3.25rem', [bp.short]: '2.75rem' }, gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', margin: 0, padding: 0, listStyle: 'none' },
+  list: { display: 'grid', height: { default: '3.25rem', [bp.short]: '2.75rem' }, gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', margin: 0, padding: 0, listStyle: 'none' },
   item: { display: 'flex' },
   link: {
     position: 'relative',
@@ -122,8 +116,6 @@ const s = stylex.create({
   // Ikon bilah tab 24 px (iOS)
   iconSvg: { width: '1.5rem', height: '1.5rem' },
   label: { maxWidth: '100%', paddingInline: 2, textAlign: 'center', overflowWrap: 'break-word', position: { default: null, [bp.short]: 'absolute' }, width: { default: null, [bp.short]: 1 }, height: { default: null, [bp.short]: 1 }, padding: { default: null, [bp.short]: 0 }, margin: { default: null, [bp.short]: -1 }, overflow: { default: null, [bp.short]: 'hidden' }, clipPath: { default: null, [bp.short]: 'inset(50%)' }, whiteSpace: { default: null, [bp.short]: 'nowrap' }, borderWidth: { default: null, [bp.short]: 0 } },
-  // Kapsul merah kecil di kanan atas ikon, dengan cincin warna bilah supaya terpisah dari ikon
-  count: { position: 'absolute', top: -4, left: '0.875rem', minWidth: 16, height: 16, boxSizing: 'border-box', borderRadius: r.pill, backgroundColor: c.errorFill, paddingInline: 4, textAlign: 'center', fontSize: 10, lineHeight: '16px', fontWeight: 600, color: c.onFill, fontVariantNumeric: 'tabular-nums', boxShadow: '0 0 0 2px var(--color-bg)' },
   subInset: { paddingInline: 'var(--split-x)', paddingTop: '0.75rem', paddingBottom: '0.25rem' },
   subPlain: { paddingBottom: '1rem' },
   lgHide: { display: { default: null, [bp.lg]: 'none' } },
