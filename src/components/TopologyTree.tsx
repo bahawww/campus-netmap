@@ -500,8 +500,9 @@ export default function TopologyTree({ data }: { data: Data }) {
     const alarm = alarms.find((a) => a.device === selDev.id && a.state !== 'resolved')
     const anomaly = metrics.anomalies?.find((a) => a.device === selDev.id)
     const downSince = live[selDev.id]?.since ?? alarm?.opened
-    // Kalimat sama dengan inspektur peta (DeviceDetail): 'Mati · sejak 1 jam'
-    const note = tone === 'down' ? `${STATUS_LABEL.down}${downSince ? ` · sejak ${fmtAgo(downSince)}` : ''}`
+    // Sama dengan inspektur peta (DeviceDetail): 'Mati sejak 1 jam' di baris status kepala, bukan kotak terpisah
+    const since = tone === 'down' && downSince ? ` sejak ${fmtAgo(downSince)}` : ''
+    const note = tone === 'down' ? null
       : tone === 'cut' ? 'Terputus: jalur ke atas melewati perangkat yang mati.'
         : anomaly ? `${anomaly.title}. ${anomaly.detail}` : tone === 'warning' ? 'Metrik perangkat ini di atas batas normal.' : null
     const channel = selDev.type === 'ap' ? (selDev.channel ? `${selDev.channel}${selDev.band ? ` · ${selDev.band} GHz` : ''}` : '—') : null
@@ -534,7 +535,7 @@ export default function TopologyTree({ data }: { data: Data }) {
         <div {...stylex.props(s.head)}>
           <DeviceIcon type={selDev.type} label={false} xstyle={s.headIcon} />
           <div {...stylex.props(s.headText)}>
-            <h2 {...stylex.props(s.title)}>{selDev.name}<span {...stylex.props(s.state)}><StatusDot variant={tone === 'cut' ? 'neutral' : DOT[tone]} label={STATE[tone]} /><span aria-hidden="true">{STATE[tone]}</span></span></h2>
+            <h2 {...stylex.props(s.title)}>{selDev.name}<span {...stylex.props(s.state)}><StatusDot variant={tone === 'cut' ? 'neutral' : DOT[tone]} label={`${STATE[tone]}${since}`} /><span aria-hidden="true">{STATE[tone]}{since}</span></span></h2>
             <span {...stylex.props(s.muted)}>{where(selDev)}{phone ? ` · ${selDev.ip || 'tanpa IP'}` : ''}</span>
           </div>
           <IconButton label="Tutup detail" variant="ghost" size="sm" icon={<X aria-hidden="true" size={16} />} onClick={close} />
