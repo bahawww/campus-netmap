@@ -10,14 +10,16 @@ const styles = stylex.create({
   root: {
     position: 'absolute',
     top: { default: '50%', '@media (width < 700px)': '9.75rem' },
-    right: '0.75rem',
     zIndex: 6,
     display: 'flex',
-    maxHeight: { default: '70%', '@media (width < 700px)': 'calc(100% - 10.5rem)' },
+    maxHeight: { default: '70%', '@media (width < 700px)': 'calc(100% - 13.75rem)' },
     translate: { default: '0 -50%', '@media (width < 700px)': '0 0' },
     flexDirection: 'column',
     overflow: 'hidden',
   },
+  // ponsel: rail lantai pindah ke kiri supaya kolom kanan bebas untuk tumpukan kontrol peta; di bawah sisakan atribusi 44
+  right: { right: '0.75rem' },
+  rightPhone: { right: { default: '0.75rem', '@media (width < 700px)': 'auto' }, left: { default: null, '@media (width < 700px)': '1rem' } },
   list: { display: 'flex', minHeight: 0, flexDirection: 'column', gap: '0.125rem', overflowY: 'auto', padding: '0.25rem' },
   btn: {
     width: { default: '2.25rem', [bp.coarse]: '2.75rem' },
@@ -61,7 +63,7 @@ export default function FloorSwitcher({ floors, right, below, mobileEdit }: { fl
         description: 'Switch the active building floor level on the indoor campus map.',
         autoSubmit: true,
       })}
-      {...withClass('nm-material', stylex.props(mf.float, mf.pill, styles.root))}
+      {...withClass('nm-material', stylex.props(mf.float, mf.pill, styles.root, mobileEdit ? styles.right : styles.rightPhone))}
       style={mobileEdit ? { top: 76, translate: 'none', maxHeight: 'max(calc(100% - 76px - 13rem), 5.75rem)' } : right === undefined ? undefined : below ? { right, top: below, translate: 'none', maxHeight: `max(calc(100% - ${below + 156}px), 5.75rem)` } : { right, maxHeight: 'calc(100% - 312px)' }}
           >
       <select
