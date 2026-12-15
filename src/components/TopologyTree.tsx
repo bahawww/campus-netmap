@@ -605,7 +605,7 @@ export default function TopologyTree({ data }: { data: Data }) {
   const basic = hl && !sim && <Button size={phone ? 'md' : 'sm'} variant="secondary" label="Hapus sorotan" onClick={() => useAnalysis.getState().set(null)} />
   const tools = (
     <>
-      <ToggleButton size="sm" label="Label kabel" isPressed={labels} onPressedChange={setLabels} />
+      <ToggleButton className="nm-toggle-pill" size="sm" label="Label kabel" isPressed={labels} onPressedChange={setLabels} />
       {basic}
       <IconButton size="sm" variant="ghost" label="Layar penuh" tooltip="Layar penuh" icon={<Maximize2 aria-hidden="true" size={16} />} onClick={() => void (document.fullscreenElement ? document.exitFullscreen() : rootRef.current?.requestFullscreen?.())} />
     </>

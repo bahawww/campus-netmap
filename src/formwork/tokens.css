@@ -198,6 +198,10 @@
   .nm-tool-options-m button, .nm-tool-options-m input { min-height: 2.75rem; }
   /* Pil kaca yang bisa diklik: hover harus menang atas latar kaca .nm-map-float (sama-sama layer utilities) */
   @media (hover: hover) { :is(.nm-map-float, .nm-material).nm-float-hover:hover { background-color: var(--color-surface); } }
+  /* Sakelar sejajar tombol sekunder (Jalur dari sini, Label kabel, Lapisan peta): pil berisi saat mati juga, jadi tetap terbaca
+     sebagai tombol; menyala = isian aksen tipis + garis aksen, teks tetap warna utama (kontras AA di kedua skema) */
+  .nm-toggle-pill.astryx-toggle-button { border-radius: var(--radius-pill); background-color: var(--fill-secondary-btn); }
+  .nm-toggle-pill.astryx-toggle-button[data-is-pressed=true] { background-color: var(--color-surface-accent); box-shadow: inset 0 0 0 1px var(--color-accent); }
   .nm-panel-foot > [data-variant=ghost]:is([data-size=sm], [data-size=md], [data-size=lg]):first-child { margin-inline-start: -0.75rem; }
   .nm-band-tabs > .astryx-tab-list { margin-inline-start: calc(var(--spacing-3) * -1); }
   @media (width < 40rem) { .nm-fill-kids > * { flex: 1; } }
@@ -347,6 +351,9 @@
 /* Tabel Astryx: sel isi kolom pertama/terakhir berpadding sama dengan kepala (16 px), jadi teks sel segaris dengan kepala dan judul kartu */
 .astryx-table-cell:first-child { padding-inline-start: 1rem; }
 .astryx-table-cell:last-child { padding-inline-end: 1rem; }
+/* Kepala tanpa tombol urut (Log aktivitas) ikut 16 px; kepala bertombol urut (Laporan) sudah segaris lewat tombolnya */
+.astryx-table-header-cell:first-child:not(:has(button)) { padding-inline-start: 1rem; }
+.astryx-table-header-cell:last-child:not(:has(button)) { padding-inline-end: 1rem; }
 /* Palet: baris aktif papan ketik terlihat (isian netral bersudut kontrol), bukan hanya warna teks */
 .astryx-command-palette-item[data-highlighted] { background-color: var(--fill-tertiary); border-radius: var(--radius-ctl); }
 /* Layar sentuh: segmen sendiri 44 px (trek 48), bukan 40 */

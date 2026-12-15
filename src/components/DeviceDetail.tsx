@@ -39,7 +39,6 @@ const s = stylex.create({
   barEnd: { display: 'flex', alignItems: 'center', gap: '0.25rem' },
   icon: { flexShrink: 0 },
   iconOk: { flexShrink: 0, color: c.success },
-  card: { borderRadius: r.card, backgroundColor: c.surface, padding: '0.75rem' },
   head: { display: 'flex', alignItems: 'flex-start', gap: '0.5rem' },
   devIcon: { marginTop: '0.25rem', width: '1rem', height: '1rem', flexShrink: 0 },
   headBody: { minWidth: 0, flex: 1 },
@@ -189,7 +188,8 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
         </div>
       </div>
 
-      <section {...stylex.props(s.card, s.gap3)}>
+      {/* Kepala polos di atas panel (bukan kartu di dalam kartu): satu tepi kiri dengan baris di bawahnya */}
+      <section {...stylex.props(s.gap3)}>
         <div {...stylex.props(s.head)}>
           <DeviceIcon type={device.type} xstyle={s.devIcon} />
           <div {...stylex.props(s.headBody)}>
@@ -288,7 +288,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
       <section {...stylex.props(u.ruleT, s.sect, s.gap3)}>
         <div {...stylex.props(s.actRow, s.gap15)}>
           <Button label="Fokus 3D" variant="secondary" size="sm" xstyle={s.grow} icon={<Focus aria-hidden="true" size={16} {...stylex.props(s.icon)} />} onClick={() => { requestFocus3d(device.id); refocus('[aria-label="Tampilan gedung 3D"]', '[aria-label="Kontrol 3D"]') }} />
-          <ToggleButton label="Jalur dari sini" isPressed={pathOpen} size="sm" xstyle={s.grow} icon={<Route aria-hidden="true" size={16} {...stylex.props(s.icon)} />} onPressedChange={togglePath} />
+          <ToggleButton {...withClass('nm-toggle-pill', {})} label="Jalur dari sini" isPressed={pathOpen} size="sm" xstyle={s.grow} icon={<Route aria-hidden="true" size={16} {...stylex.props(s.icon)} />} onPressedChange={togglePath} />
           <Button label="Cek dampak mati" variant="secondary" size="sm" xstyle={s.grow} icon={<ZapOff aria-hidden="true" size={16} {...stylex.props(s.icon)} />} onClick={runImpact} />
         </div>
         {hl?.kind === 'impact' && hl.source === device.id && (

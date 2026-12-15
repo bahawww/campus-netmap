@@ -82,7 +82,7 @@ export function MapDisplay({ data }: { data: Data }) {
         <>
           <div {...stylex.props(s.toggles, s.sp)} role="group" aria-label="Lapisan peta">
             {([['Kabel', showLinks, () => toggleView('showLinks')], ['Label', showLabels, () => toggleView('showLabels')], ['Pin isu', showPins, toggleShowPins], ['Coverage WiFi', showCoverage, () => setCoverage(!showCoverage)]] as const).map(([text, on, flip]) => (
-              <ToggleButton key={text} size="sm" label={text} isPressed={on} onPressedChange={flip} />
+              <ToggleButton key={text} className="nm-toggle-pill" size="sm" label={text} isPressed={on} onPressedChange={flip} />
             ))}
           </div>
           <TelemetryControls xstyle={s.gap} />
