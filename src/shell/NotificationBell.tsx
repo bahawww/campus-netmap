@@ -14,6 +14,7 @@ import { AtSign, Bell, CheckCircle2, ChevronRight, TriangleAlert, Wrench } from 
 import { markRead, needsAction, notifTitle, snooze, startNotifications, useNotifications, type Notif } from '../notifications'
 import { navigate } from '../router'
 import { bp, r } from '../styles/app.stylex'
+import { withClass } from '../styles/ui'
 import { usePhone } from './phone'
 
 export const canAck = () => { const r = useMe.getState().role; return r === 'editor' || r === 'admin' }
@@ -38,7 +39,8 @@ function ActionRow({ n, onNavigate, phone, full }: { n: Notif; onNavigate: () =>
           <span {...stylex.props(s.time)}><Timestamp value={n.t / 1000} format="relative" isLive /></span>
         </div>
         {meta(n) && <span {...stylex.props(s.meta)}>{meta(n)}</span>}
-        <div {...stylex.props(s.buttons)}>
+        {/* Tombol teks pertama ditarik sebesar padding-nya (nm-panel-foot) supaya 'Akui' segaris dengan judul */}
+        <div {...withClass(full ? undefined : 'nm-panel-foot', stylex.props(s.buttons))}>
           {ack && <Button size={size} variant={full ? 'secondary' : 'ghost'} label="Akui" onClick={() => { alarmAction(n.alarm_id!, 'ack'); markRead([n.id]) }} />}
           {(full || !ack) && <Button size={size} variant={full ? 'secondary' : 'ghost'} label="Buka di peta" onClick={() => { markRead([n.id]); onNavigate(); openMap(n) }} />}
           {full && <Button size={size} variant="ghost" label="Tunda 1 jam" onClick={() => snooze(n.id)} />}

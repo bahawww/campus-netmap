@@ -30,15 +30,15 @@ export function DeviceHistory({ id, name, layout = 'inline' }: { id: string; nam
     return (
       <div {...stylex.props(s.grid)}>
         <div {...stylex.props(s.cell)}>
-          <div {...stylex.props(t.micro, fw.title, s.muted)}>Uptime 24j</div>
+          <div {...stylex.props(t.micro, fw.title, s.muted)}>Uptime 24 jam</div>
           <div {...stylex.props(t.caption, fw.title, s.fg)}>{uptimePct(h24)}</div>
         </div>
         <div {...stylex.props(s.cell)}>
-          <div {...stylex.props(t.micro, fw.title, s.muted)}>Uptime 7h</div>
+          <div {...stylex.props(t.micro, fw.title, s.muted)}>Uptime 7 hari</div>
           <div {...stylex.props(t.caption, fw.title, s.fg)}>{uptimePct(rows)}</div>
         </div>
         <div>
-          <div {...stylex.props(t.micro, fw.title, s.muted)}>RTT 24j</div>
+          <div {...stylex.props(t.micro, fw.title, s.muted)}>RTT 24 jam</div>
           <div {...stylex.props(t.caption, fw.title, s.fg)}>{avg(h24)}</div>
         </div>
       </div>

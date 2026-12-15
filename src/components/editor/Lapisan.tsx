@@ -107,7 +107,7 @@ export default function Lapisan({ ctx, noCheck }: { ctx: EditorCtx; noCheck?: bo
                 type="search"
                 aria-label="Cari ruangan, perangkat, IP di semua gedung"
                 aria-keyshortcuts="/"
-                placeholder="Cari ruangan, perangkat, IP"
+                placeholder="Cari ruangan"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Escape' && query) { e.stopPropagation(); setQuery('') } }}

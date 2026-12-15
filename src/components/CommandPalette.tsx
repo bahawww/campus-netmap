@@ -36,7 +36,7 @@ import { useTheme, type ThemeMode } from '../theme'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { EmptyFigure } from './EmptyFigure'
 import DeviceIcon from './DeviceIcon'
-import { c } from '../styles/app.stylex'
+import { c, r } from '../styles/app.stylex'
 import { fw, t, u } from '../styles/ui'
 
 type Tone = 'success' | 'warning' | 'error' | 'accent' | 'neutral'
@@ -422,7 +422,8 @@ const s = stylex.create({
   // Petunjuk papan ketik tidak berguna di layar sentuh
   hints: { display: { default: 'flex', '@media (pointer: coarse)': 'none' }, flexWrap: 'wrap', alignItems: 'center', gap: '0.75rem', color: c.subtle },
   row: { display: 'flex', minHeight: '2.25rem', width: '100%', alignItems: 'center', gap: '0.75rem' },
-  rowSel: { color: c.fg },
+  // Baris aktif papan ketik: isian netral selebar item Astryx (padding 8/12 dibalas margin negatif), sudut kontrol
+  rowSel: { color: c.fg, backgroundColor: 'var(--fill-tertiary)', borderRadius: r.ctl, marginBlock: '-0.5rem', marginInline: '-0.75rem', paddingBlock: '0.5rem', paddingInline: '0.75rem', width: 'calc(100% + 1.5rem)' },
   col: { display: 'flex', minWidth: 0, flex: 1, flexDirection: 'column' },
   fg: { color: c.fg },
   meta: { color: c.muted, fontVariantNumeric: 'tabular-nums' },

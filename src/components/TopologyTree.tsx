@@ -114,7 +114,8 @@ const s = stylex.create({
   state: { display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: CAPTION, lineHeight: '24px', fontWeight: 400, color: c.muted },
   cards: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: spacingVars['--spacing-2'] },
   card: { display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, paddingInline: spacingVars['--spacing-3'], paddingBlock: spacingVars['--spacing-2'], borderRadius: r.tile, backgroundColor: 'color-mix(in srgb, var(--color-text-primary) 4%, transparent)' },
-  value: { display: 'block', fontSize: 'var(--text-title)', fontWeight: 600, fontVariantNumeric: 'tabular-nums', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  // Nilai utuh, membungkus (maks. dua baris): 'Switch 12' tidak boleh terpotong jadi 'Switch…'
+  value: { display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2, overflow: 'hidden', overflowWrap: 'anywhere', fontSize: 'var(--text-title)', lineHeight: 'var(--text-title--line-height)', fontWeight: 600, fontVariantNumeric: 'tabular-nums' },
   chart: { position: 'relative', display: 'flex', alignItems: 'flex-end', gap: 2, height: 64 },
   bar24: { flex: 1, minHeight: 2, borderRadius: 1, backgroundColor: colorVars['--color-accent'] },
   barOver: { backgroundColor: colorVars['--color-warning'] },
